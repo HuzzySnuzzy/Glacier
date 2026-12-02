@@ -1196,6 +1196,64 @@ local function guard(key, fn, ...)
 	if not ok then warnOnce("section_" .. key, "%s error: %s", key, tostring(err)) end
 end
 
+-- HOW HIGH A RIG'S ROOT STANDS ABOVE ITS FEET, measured from its joints in
+-- their rest pose -- C0 and C1, never the parts' current CFrames, so an
+-- animation already playing cannot skew it. Accessories are left out: a tail
+-- that hangs to the floor is not a foot. Cached per puppet.
+--
+-- For the default R6 it is 3: legs 2, half a torso 1. Any rig, scaled or
+-- not, R6 or R15, gets its own answer.
+local hipHeights = setmetatable({}, { __mode = "k" })
+
+local function hipHeightOf(puppet)
+	local cached = hipHeights[puppet]
+	if cached ~= nil then return cached or nil end
+
+	local root = puppet.PrimaryPart
+	local joints = {}
+	for _, joint in ipairs(puppet:GetDescendants()) do
+		if joint:IsA("Motor6D") and joint.Part0 and joint.Part1 then
+			table.insert(joints, joint)
+		end
+	end
+
+	-- Every part's rest CFrame relative to the root, found by walking the
+	-- joints out from it in whichever direction each one points.
+	local rest = { [root] = CFrame.new() }
+	local grew = true
+	while grew do
+		grew = false
+		for _, joint in ipairs(joints) do
+			local a, b = joint.Part0, joint.Part1
+			if rest[a] and not rest[b] then
+				rest[b] = rest[a] * joint.C0 * joint.C1:Inverse()
+				grew = true
+			elseif rest[b] and not rest[a] then
+				rest[a] = rest[b] * joint.C1 * joint.C0:Inverse()
+				grew = true
+			end
+		end
+	end
+
+	local lowest = math.huge
+	for part, cf in pairs(rest) do
+		if not part:FindFirstAncestorOfClass("Accessory") then
+			local h = part.Size / 2
+			for _, x in ipairs({ -h.X, h.X }) do
+				for _, y in ipairs({ -h.Y, h.Y }) do
+					for _, z in ipairs({ -h.Z, h.Z }) do
+						lowest = math.min(lowest, (cf * Vector3.new(x, y, z)).Y)
+					end
+				end
+			end
+		end
+	end
+
+	local hip = lowest < math.huge and -lowest or nil
+	hipHeights[puppet] = hip or false
+	return hip
+end
+
 function Visuals.Update(deltaTime)
 	local body   = State.playerBody
 	local puppet = State.playerPuppet
@@ -1221,13 +1279,24 @@ function Visuals.Update(deltaTime)
 	--------------------------------------------------------------
 	local targetPitch, targetHeightOffset, forcedHeight = 0, 0, 0
 
+	local lying = State.isDiving or State.isProne
+
+	-- A rig that carries hand-tuned offsets keeps them, exactly as before.
+	-- One that does not -- the default rig a fresh build makes -- stands its
+	-- feet on the bottom of the hull, which has to be computed rather than
+	-- fixed: crouching shrinks the hull with the feet planted, so its centre
+	-- drops while the rig's root does not.
 	local fh = puppet:FindFirstChild("forcedheightoffset")
-	if fh then forcedHeight = fh.Value end
+	if fh then
+		forcedHeight = fh.Value
+		local fch = puppet:FindFirstChild("forcedcrouchedheightoffset")
+		if fch and State.isCrouching then forcedHeight += fch.Value end
+	elseif not lying then
+		local hip = hipHeightOf(puppet)
+		if hip then forcedHeight = hip - body.Size.Y / 2 end
+	end
 
-	local fch = puppet:FindFirstChild("forcedcrouchedheightoffset")
-	if fch and State.isCrouching then forcedHeight += fch.Value end
-
-	if State.isDiving or State.isProne then
+	if lying then
 		targetPitch = math.rad(-80)
 		targetHeightOffset = -(body.Size.Y / 2) + (0.8 * bodyScale)
 	end
