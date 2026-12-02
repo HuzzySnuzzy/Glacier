@@ -81,11 +81,10 @@ src/
       init.server.luau        boot: remotes, console, admin, client install
       *.server.luau           one server system each
       Registry.luau           how server systems reach each other
-      Gamemode/               gamemode modules (see its README)
+      Gamemode/               gamemodes: Custom (the default) and GunGame
       Player/                 the client controller, cloned into each
                               player's PlayerGui; its modules are the client
       Console/ menu/ fx/      ScreenGuis, also cloned into PlayerGui
-    GunGame.server.luau
 ```
 
 ## Content that lives in Studio

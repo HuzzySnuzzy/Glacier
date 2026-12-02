@@ -7,7 +7,7 @@ let systems find each other without knowing load order; GUIs on top.
 ```
             SERVER VM                                 CLIENT VM
   ┌───────────────────────────────┐       ┌───────────────────────────────┐
-  │ Gamemode modules / GunGame    │       │ Console · menu · fx (GUIs)    │
+  │ Gamemodes: Custom, GunGame    │       │ Console · menu · fx (GUIs)    │
   ├───────────────────────────────┤       ├───────────────────────────────┤
   │ Glacier (facade) · Registry   │       │ Glacier.ClientFolder()        │
   ├───────────────────────────────┤  net  ├───────────────────────────────┤
@@ -70,8 +70,12 @@ same moment as the rest, in no guaranteed order. They meet through:
 **any Humanoid model**, with state in attributes so HUDs read it for free.
 
 **Gamemodes.** `GamemodeServer` boots the module named by `mp_gamemode` from
-`Glacier1/Gamemode/` once `Registry.Lifecycle` exists. `GunGame.server.luau`
-is a second, older route: a standalone script beside Glacier1. See *Seams*.
+`Glacier1/Gamemode/` once `Registry.Lifecycle` exists -- `Custom` unless a
+script or the `gamemode` command says otherwise. A mode is a module returning
+`{ Name, Start, Stop, Status? }`; Stop must undo everything Start connected,
+because `gamemode X` stops one and starts the next in the same server. The
+join screen, Resume and respawning belong to the mode: `Custom` is free play,
+`GunGame` is the ladder with rounds.
 
 ## Client: `src/ServerScriptService/Glacier1/Player`
 
@@ -164,20 +168,16 @@ the map that loads.
 Found while mapping all of the above. None is broken today; each is where the
 engine is harder to extend than it needs to be.
 
-1. **Two gamemode systems.** GunGame runs as its own script, outside
-   GamemodeServer, so `gamemode`/`gamemode_restart` cannot stop or switch it.
-   It should be a module in `Gamemode/` -- and that is where a zombies mode
-   would go.
-2. **Server-only bindables live in ReplicatedStorage** (`OnPlayerKilled`,
+1. **Server-only bindables live in ReplicatedStorage** (`OnPlayerKilled`,
    `OnDamage`, `ConfigSet`, `ConfigExec`, `setPlayer*`, ...). Clients can see
    them. They belong in ServerStorage, reached through Glacier.
-3. **`ADMIN_USER_IDS` includes `-1`** (anyone in Studio solo play) and is
+2. **`ADMIN_USER_IDS` includes `-1`** (anyone in Studio solo play) and is
    hard-coded in `init.server.luau`.
-4. **Hooks with no caller in this repo**: `Spawnplayer`, `Respawnplayer`,
+3. **Hooks with no caller in this repo**: `Spawnplayer`, `Respawnplayer`,
    `ConfigSet`, `ConfigExec`, and the `WeaponRegistry` forwarder. Kept because
    the `Custom` gamemode in your Studio place may use them -- once it is in
    the repo, anything it does not use can go.
-5. **Bodies are per-Player.** RawBody names, lag-compensation history and
+4. **Bodies are per-Player.** RawBody names, lag-compensation history and
    PuppetSync are keyed by `Player`. For NPCs, the hit and damage side already
    works (world ray + `Health` on any Humanoid); what is missing is an NPC
    body spawner, an AI brain, and NPC deaths reaching `Glacier.On("PlayerKilled")`

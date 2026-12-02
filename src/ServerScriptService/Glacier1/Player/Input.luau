@@ -233,7 +233,9 @@ local DEFAULT_BINDS = {
 	{ "`", "toggleconsole" }, { "f3", "toggleconsole" },
 	{ "v", "thirdperson" }, { "f", "+lookatweapon" },
 	{ "e", "+use" }, { "g", "drop" },
-	{ "f1", "togglemenu" },
+	-- F1 and M: Studio takes F1 for its Help page even during a play test, so
+	-- F1 alone was no menu key at all in Studio. M is CS's team menu key.
+	{ "f1", "togglemenu" }, { "m", "togglemenu" },
 
 	-- THE SAME KEYS AS WALKING, on purpose. Nothing about how a car drives
 	-- changes on the day this shipped; what changes is that these are now

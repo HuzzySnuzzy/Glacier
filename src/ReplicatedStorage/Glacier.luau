@@ -997,6 +997,27 @@ function Glacier.On(signalName, fn)
 		error(("[Glacier] signal '%s' is not available yet -- its owner " ..
 			"hasn't run."):format(signalName), 2)
 	end
+
+	-- PLAYERJOINED IS EVERY PLAYER, not every join from now on. Server scripts
+	-- start in no fixed order, and a gamemode that connected after the first
+	-- player arrived never heard of them -- in Studio that is the only player,
+	-- so there was no join screen and every spawn request was ignored. Players
+	-- already here are replayed; `seen` makes it exactly once each, even for
+	-- one who joins between the connect and the replay.
+	if signalName == "PlayerJoined" then
+		local seen = setmetatable({}, { __mode = "k" })
+		local function once(plr, ...)
+			if seen[plr] then return end
+			seen[plr] = true
+			fn(plr, ...)
+		end
+		local conn = signal:Connect(once)
+		for _, plr in ipairs(Players:GetPlayers()) do
+			task.spawn(once, plr)
+		end
+		return conn
+	end
+
 	return signal:Connect(fn)
 end
 

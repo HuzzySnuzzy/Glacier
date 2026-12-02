@@ -168,14 +168,30 @@ local function findRawBody(plr)
 	return workspace:FindFirstChild(plr.UserId .. "RawBody")
 end
 
-local function createBody(plr, cframe)
-	local template = ReplicatedStorage:WaitForChild("Body", 10)
-	if not template then
-		warn("[Lifecycle] ReplicatedStorage.Body missing.")
-		return nil
-	end
+-- THE HULL every player is moved around in: ReplicatedStorage.Body if the
+-- place has one, otherwise a plain part of the size State.baseSize gives it on
+-- the client. It used to wait ten seconds for a Body a Rojo build never has,
+-- and then fail -- every spawn, in every fresh build.
+local function bodyTemplate()
+	local authored = ReplicatedStorage:FindFirstChild("Body")
+	if authored then return authored end
 
-	local body = template:Clone()
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Size = Vector3.new(2, 5, 2)
+	body.Anchored = true
+	body.CanCollide = false
+	body.CanTouch = false
+	body.Material = Enum.Material.SmoothPlastic
+	body.TopSurface = Enum.SurfaceType.Smooth
+	body.BottomSurface = Enum.SurfaceType.Smooth
+	body.Parent = ReplicatedStorage
+	print("[Lifecycle] no Body in the place -- made a default hull")
+	return body
+end
+
+local function createBody(plr, cframe)
+	local body = bodyTemplate():Clone()
 	body.Name = plr.UserId .. "RawBody"
 	body.Anchored = true
 

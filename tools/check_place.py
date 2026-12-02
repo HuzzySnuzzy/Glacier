@@ -41,6 +41,11 @@ ASSETS = {
 
 SCRIPT_CLASSES = {"Script", "LocalScript", "ModuleScript"}
 
+# Looked up in ReplicatedStorage but legitimately found elsewhere first.
+OPTIONAL = {
+    "MenuKit": "lives under the menu ScreenGui; ReplicatedStorage is the fallback",
+}
+
 # Place settings the engine depends on, as (service, property, value, why).
 SETTINGS = [
     ("Players", "CharacterAutoLoads", "false",
@@ -258,6 +263,38 @@ def check(place, place_rules=True):
                       if any(t.startswith("spawn_") for t in n.props.get("Tags", []))]
             if not spawns:
                 errors.append(f"start map '{start}' has no parts tagged spawn_<Team> or spawn_any")
+
+    # EVERYTHING THE CODE FETCHES FROM ReplicatedStorage, minus what the build
+    # has and what some script creates at runtime. The hand-kept ASSETS list
+    # above missed Body, and a fresh build could spawn nobody; this cannot
+    # miss one. Reported with where it is asked for.
+    fetch = re.compile(
+        r'(?:ReplicatedStorage|game:GetService\("ReplicatedStorage"\))'
+        r'(?::(?:WaitForChild|FindFirstChild)\(\s*"([A-Za-z_][\w]*)"|\.([A-Z][\w]*)\b)'
+        r'|\b(?:G|Glacier)\.(?:Remote|TryRemote)\(\s*"([A-Za-z_][\w]*)"')
+    made = re.compile(r'\.Name\s*=\s*["\']([A-Za-z_][\w]*)["\']'
+                      r'|[Ee]nsureRemote\(\s*"([A-Za-z_][\w]*)"')
+    service_members = {"WaitForChild", "FindFirstChild", "GetChildren", "GetDescendants",
+                       "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving",
+                       "Name", "Parent"}
+    created, asked = set(), {}
+    for node in root.walk():
+        if not node.source or node.cls not in SCRIPT_CLASSES:
+            continue
+        for n, line in enumerate(code_lines(node.source), 1):
+            for m in made.finditer(line):
+                created.add(m.group(1) or m.group(2))
+            for m in fetch.finditer(line):
+                name = m.group(1) or m.group(2) or m.group(3)
+                if name and name not in service_members:
+                    asked.setdefault(name, f"{node.path()}:{n}")
+    built = {c.name for c in shared.children} if shared else set()
+    listed = {name for (_, name) in ASSETS}
+    for name in sorted(asked):
+        if name in built or name in created or name in listed or name in OPTIONAL:
+            continue
+        warnings.append(f"ReplicatedStorage.{name} is asked for at {asked[name]}, "
+                        f"but nothing builds or creates it")
 
     for (service, name), hint in ASSETS.items():
         svc = root.child(service)
