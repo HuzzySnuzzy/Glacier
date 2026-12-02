@@ -1,0 +1,46 @@
+-- ModuleScript: ReplicatedStorage.MapTags
+--
+-- Every CollectionService tag a map can carry, and what it does, in one list.
+-- Glacier Map Tools draws its tag toggles from this, so a system that starts
+-- reading a new tag adds a line here and the editor offers it -- the plugin
+-- does not have to be rebuilt to know about it.
+--
+-- `name` is the tag. A name ending in "*" is a family: "spawn_*" means
+-- spawn_<TeamName>, and the editor offers one per team it can see.
+--
+-- The systems that read these keep their own copy of the string; this list
+-- is what the editor knows, not where the engine looks it up. Keep the two in
+-- step when renaming one.
+
+return {
+	{
+		name = "spawn_any",
+		label = "Spawn (any team)",
+		help = "A spawn point every team may use. Players face the part's front (-Z) -- the editor draws an arrow. Hidden when the map loads.",
+		system = "SpawnPointServer",
+	},
+	{
+		name = "spawn_*",
+		label = "Spawn",
+		help = "Only this team spawns here, and it is tried before spawn_any.",
+		system = "SpawnPointServer",
+	},
+	{
+		name = "slope",
+		label = "Clip brush",
+		help = "On a WedgePart: the sloped face gets flush collision, so walking and surfing slide on the true slope rather than a stepped one.",
+		system = "ClipBrush",
+	},
+	{
+		name = "Ladder",
+		label = "Ladder",
+		help = "A climbable volume. It does not need to collide; you climb whichever face you are nearest.",
+		system = "Physics",
+	},
+	{
+		name = "GlacierUse",
+		label = "Usable (+use)",
+		help = "Shows a use prompt when aimed at. UseVerb and UseLabel attributes set its text; a script still has to decide what using it does.",
+		system = "Interact",
+	},
+}

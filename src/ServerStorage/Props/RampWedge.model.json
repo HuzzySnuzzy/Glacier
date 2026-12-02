@@ -1,0 +1,45 @@
+{
+  "className": "WedgePart",
+  "properties": {
+    "Anchored": true,
+    "Size": [
+      8,
+      4,
+      8
+    ],
+    "CFrame": {
+      "CFrame": {
+        "position": [
+          0,
+          2,
+          0
+        ],
+        "orientation": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    "Color": [
+      0.45,
+      0.47,
+      0.5
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+  }
+}

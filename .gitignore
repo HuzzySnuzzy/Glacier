@@ -2,6 +2,8 @@
 # src/ every time and is never the thing to edit.
 /*.rbxl
 /*.rbxlx
+/*.rbxm
+/*.rbxmx
 *.rbxl.lock
 *.rbxlx.lock
 sourcemap.json

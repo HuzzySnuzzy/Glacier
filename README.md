@@ -22,6 +22,36 @@ To work live in an existing place instead, run `rojo serve` and connect from
 the Rojo Studio plugin: code syncs in, and anything in the place that is not
 in `src/` is left alone.
 
+## Map Tools (Studio plugin)
+
+A panel in Studio for building maps, built from `plugin/` in this repo:
+
+```sh
+rojo build plugin.project.json --plugin GlacierMapTools.rbxm
+```
+
+That writes it straight into Studio's plugins folder; restart Studio (or
+reload plugins) after rebuilding. It is under **Plugins > Glacier > Map Tools**.
+
+- **Maps.** *Open* moves a map out of `ReplicatedStorage.Maps` into
+  Workspace so you can edit it; *Close* puts it back. *New* starts one with a
+  floor and a spawn. Press **Play** with a map open and that map is the one
+  that loads. *Export* saves it to a file -- put it in
+  `src/ReplicatedStorage/Maps/` so the repo has it (and if the repo also has
+  that map as a `.model.json`, delete that one, or both get built).
+- **Props.** Everything in `ServerStorage.Props` (`src/ServerStorage/Props/`).
+  Click one and a preview follows the mouse, resting on whatever surface is
+  under it and snapped to the grid; **R** rotates, **Shift+R** back, click
+  places, **Esc** stops. Placed props go in the open map's `Props` folder.
+- **Tags.** The engine's tags as toggles on the selection, each saying what
+  it does: spawns, clip brushes, ladders, usables. The list is
+  `ReplicatedStorage.MapTags` -- a system that reads a new tag adds it there
+  and the panel offers it.
+- **Spawn arrows.** While the panel is open, every spawn shows which way
+  players will face.
+
+Everything it does is a single Ctrl+Z.
+
 ## Layout
 
 How the pieces talk to each other -- boot order, the client frame, the

@@ -129,6 +129,20 @@ Server-to-server **bindables**, also in ReplicatedStorage:
 - loadout plumbing for gamemodes (Player_Gametuner): `setPlayerDefaultLoadout`,
   `setPlayerSpawnReq`, `setPlayerGGLevel`
 
+## Maps and the editor
+
+A map is a Model in `ReplicatedStorage.Maps`; MapServer clones it into
+Workspace (`loadmap`, or `mp_startmap` at boot). What a map's parts DO is
+their CollectionService tags, read by the systems listed in
+`ReplicatedStorage.MapTags` -- the same list the Map Tools plugin
+(`plugin/`) draws its toggles from. Props for the editor live in
+`ServerStorage.Props`.
+
+The plugin edits a map by moving it into Workspace and setting the
+`GlacierEditing` attribute. MapServer looks for that attribute at boot: a map
+left open is moved back into Maps before anything loads, and in Studio it is
+the map that loads.
+
 ## Adding things
 
 - **A weapon or item**: a module in `Weapons/` or `Items/` returning its table
@@ -139,6 +153,9 @@ Server-to-server **bindables**, also in ReplicatedStorage:
   `sv_cheats`.
 - **A server system**: `Glacier1/Foo.server.luau`. Publish your remotes with
   `Glacier.EnsureRemote`, your API on `Registry.Foo`.
+- **A map tag**: read it in your system, and add a line to
+  `ReplicatedStorage.MapTags` so the editor offers it (the checker fails if
+  MapTags names a tag no script mentions).
 - **A gamemode**: `Glacier1/Gamemode/Foo.luau` returning
   `{ Name, Start, Stop, Status? }`; `gamemode Foo` switches to it.
 

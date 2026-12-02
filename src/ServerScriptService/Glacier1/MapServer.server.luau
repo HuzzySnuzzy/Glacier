@@ -8,6 +8,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local RunService        = game:GetService("RunService")
 local Players           = game:GetService("Players")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -307,6 +308,33 @@ MapChanged.Event:Connect(respawnEveryone)
 --=====================================================================
 -- BOOT
 --=====================================================================
+
+-- A MAP LEFT OPEN IN GLACIER MAP TOOLS. The plugin edits a map by moving it
+-- out of Maps into Workspace and marking it, so pressing Play with one open
+-- brings it into the session sitting in Workspace -- where it would stay, as
+-- a second copy under whatever map loads. It goes back into Maps here, before
+-- anything loads. And in Studio it is what loads: Play shows the map you are
+-- building, not mp_startmap.
+local EDIT_ATTR = "GlacierEditing"   -- the plugin's mark (plugin/Maps.luau); keep in step
+local opened = {}
+for _, child in ipairs(workspace:GetChildren()) do
+	if child:GetAttribute(EDIT_ATTR) then
+		child:SetAttribute(EDIT_ATTR, nil)
+		local stale = MapsFolder:FindFirstChild(child.Name)
+		if stale and stale ~= child then stale:Destroy() end
+		child.Parent = MapsFolder
+		table.insert(opened, child.Name)
+	end
+end
+
+if #opened == 1 and RunService:IsStudio() then
+	print(("[Maps] %s is open in Map Tools -- loading it instead of %s")
+		:format(opened[1], tostring(Config.Get("mp_startmap"))))
+	Config.Set("mp_startmap", opened[1])
+elseif #opened > 1 then
+	warn(("[Maps] %d maps were left open in Map Tools (%s); loading mp_startmap")
+		:format(#opened, table.concat(opened, ", ")))
+end
 
 local startMap = Config.Get("mp_startmap")
 if startMap and startMap ~= "" then

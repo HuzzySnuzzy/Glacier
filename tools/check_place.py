@@ -153,7 +153,7 @@ SCRIPT_MEMBERS = {"Parent", "Name", "Disabled", "Enabled", "Source", "ClassName"
                   "RunContext"}
 
 
-def check(place):
+def check(place, place_rules=True):
     root = load(place)
     errors, warnings = [], []
 
@@ -221,6 +221,21 @@ def check(place):
                 elif target.cls != "ModuleScript":
                     errors.append(f"{where}:{n}: requires ReplicatedStorage.{name}, a {target.cls}")
 
+    if not place_rules:
+        return root, errors, warnings
+
+    # Every tag the map editor offers must be one the engine reads, or the
+    # editor is handing out a checkbox that does nothing. A family ("spawn_*")
+    # is checked by its prefix.
+    tags_module = shared.child("MapTags") if shared else None
+    if tags_module is not None:
+        others = "\n".join(n.source for n in root.walk()
+                           if n.source and n is not tags_module)
+        for name in re.findall(r'name\s*=\s*"([^"]+)"', tags_module.source or ""):
+            needle = name[:-1] if name.endswith("*") else name
+            if f'"{needle}' not in others:
+                errors.append(f"MapTags lists '{name}', but no engine script mentions \"{needle}\"")
+
     for service, prop, want, why in SETTINGS:
         svc = root.child(service)
         got = svc.props.get(prop) if svc else None
@@ -282,6 +297,23 @@ def main():
 
     root, errors, warnings = check(place)
     scripts = sum(1 for n in root.walk() if n.cls in SCRIPT_CLASSES)
+
+    # The map editor plugin builds on its own, as a model; its scripts get the
+    # same require checks. XML, so it parses like the place does.
+    plugin_project = os.path.join(ROOT, "plugin.project.json")
+    if os.path.exists(plugin_project):
+        fd, plugin_out = tempfile.mkstemp(suffix=".rbxmx")
+        os.close(fd)
+        rojo = os.environ.get("ROJO", "rojo")
+        result = subprocess.run([rojo, "build", "plugin.project.json", "-o", plugin_out],
+                                cwd=ROOT, capture_output=True, text=True)
+        if result.returncode != 0:
+            print(result.stdout + result.stderr)
+            errors.append("the map editor plugin does not build (plugin.project.json)")
+        else:
+            proot, perrors, _ = check(plugin_out, place_rules=False)
+            errors += [f"[plugin] {e}" for e in perrors]
+            scripts += sum(1 for n in proot.walk() if n.cls in SCRIPT_CLASSES)
     for w in warnings:
         print("warning:", w)
     for e in errors:
