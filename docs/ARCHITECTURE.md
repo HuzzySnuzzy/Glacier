@@ -1,0 +1,161 @@
+# How Glacier fits together
+
+Two VMs, five layers. Shared definitions at the bottom; server systems and the
+client controller above them, each in its own VM; two rendezvous points that
+let systems find each other without knowing load order; GUIs on top.
+
+```
+            SERVER VM                                 CLIENT VM
+  ┌───────────────────────────────┐       ┌───────────────────────────────┐
+  │ Gamemode modules / GunGame    │       │ Console · menu · fx (GUIs)    │
+  ├───────────────────────────────┤       ├───────────────────────────────┤
+  │ Glacier (facade) · Registry   │       │ Glacier.ClientFolder()        │
+  ├───────────────────────────────┤  net  ├───────────────────────────────┤
+  │ Glacier1 + server systems     │◄─────►│ Player controller + modules   │
+  ├───────────────────────────────┴───────┴───────────────────────────────┤
+  │ ReplicatedStorage: Config, ItemRegistry, Weapons/, Items/, *Defs      │
+  └───────────────────────────────────────────────────────────────────────┘
+```
+
+## Shared: `src/ReplicatedStorage`
+
+Pure data and rules, required by both VMs.
+
+| Module         | What it is |
+|----------------|------------|
+| `Glacier`      | The front door. Lazily resolves any engine module or server API by name (`G.Physics`, `G.Respawn(plr)`), errors when asked for something from the wrong VM. Gamemodes and tools should only ever need this. |
+| `Config`       | Every cvar (`Define`) and console command (`Command`). Flags decide who may change a value and whether it replicates. |
+| `ItemRegistry` | Name → definition for everything you can hold. Modules in `Weapons/` and `Items/`; world models are Models named by class at the ReplicatedStorage root. `WeaponRegistry` forwards here. |
+| `Inventory`    | Slots as items, not strings. Shared so the client predicts what the server decides. |
+| `VehicleDefs`, `GrenadeDefs`, `Recoil`, `AnimDefs`, `SoundKeys`, `WeaponTuning`, `AssetId` | Definitions and pure functions for their systems. |
+
+## Server: `src/ServerScriptService/Glacier1`
+
+**Boot.** `init.server.luau` runs first in its own script and:
+
+1. creates the core remotes (config sync, console, puppet/animation relay,
+   weapon equip, sound relay);
+2. owns admin: `ADMIN_USER_IDS` is who MAY elevate, `admin` elevates, and
+   `Registry.IsAdmin` is the one rule every other system asks;
+3. installs the client: every second it makes sure each player's PlayerGui
+   holds a copy of `Player`, `Console`, `menu` and `fx`, cloning any that are
+   missing. (So a ScreenGui that resets on spawn comes back a second later and
+   its scripts run again -- GUIs must find-or-reuse what they create.)
+
+**Systems.** Every `*.server.luau` beside it is one system and starts at the
+same moment as the rest, in no guaranteed order. They meet through:
+
+- **Remotes**, published by their owner with `Glacier.EnsureRemote(name)` and
+  waited for by everyone else with `Glacier.Remote(name)`.
+- **`Registry`**, a ModuleScript returning one shared table. A system
+  publishes its API there; others poll for it.
+
+| Registry key      | Published by            | What it is |
+|-------------------|-------------------------|------------|
+| `Lifecycle`       | PlayerLifecycleServer   | Spawn, respawn, unload, kill, loadouts. Bodies are `workspace.<UserId>RawBody` with a `Puppet` (an `R6Rig` clone). |
+| `WeaponServer`    | WeaponServer            | Lag-compensated hitscan. Players are rewound from a 1s history; anything else with a Humanoid is hit by a plain world ray. |
+| `ItemServer`      | ItemServer              | What using an item does (`server.OnUse`). |
+| `Grenades`        | GrenadeServer           | Authoritative projectile sim. |
+| `Vehicles`        | VehicleServer           | Spawning and seats. Driving is simulated on the client. |
+| `Gamemode`        | GamemodeServer          | What mode is running, for the debug HUD. |
+| `IsAdmin`         | Glacier1                | The admin rule. |
+
+`Health` is a ModuleScript, not a system: CS 1.6 hitgroups and armour on
+**any Humanoid model**, with state in attributes so HUDs read it for free.
+
+**Gamemodes.** `GamemodeServer` boots the module named by `mp_gamemode` from
+`Glacier1/Gamemode/` once `Registry.Lifecycle` exists. `GunGame.server.luau`
+is a second, older route: a standalone script beside Glacier1. See *Seams*.
+
+## Client: `src/ServerScriptService/Glacier1/Player`
+
+`Player` is a LocalScript cloned into PlayerGui; its children are the client.
+`init.client.luau` requires them, calls each `Init`, pulls a config snapshot
+(`ConfigSync:FireServer()`), then runs **one** RenderStepped in this order:
+
+```
+timescale → Spectate, ServerDebug, Interact, Grenades     (always: HUD-ish)
+— stop here if there is no body —
+Input.UpdateWishDir
+Vehicle.Update            → if seated: Debug, Crosshair, Sounds; done
+Physics.Update            fixed-step kinematic sim; publishes State.tickAlpha
+Character → Weapons.PreRender → Visuals → Weapons.Update → Debug → Crosshair → Sounds
+```
+
+Stepping before drawing is deliberate (see the comment above that loop).
+Heartbeat sends the body's state to the server (`PuppetSync`).
+
+**`State` is the blackboard.** Input writes intent, Physics and Vehicle write
+motion, Weapons writes fire state, Visuals/Sounds/HUDs read. Modules talk
+through State rather than to each other wherever they can.
+
+**GUIs** (`Console/`, `menu/`, `fx/`) are LocalScripts in ScreenGuis. They
+reach the client modules through `Glacier.ClientFolder()` -- never their own
+search -- because a second copy of `Input` has different events and every key
+wired through it would silently do nothing.
+
+## The network surface
+
+| Owner                  | Remotes |
+|------------------------|---------|
+| Glacier1               | ConfigSync, ConsoleEvent, ConsoleLog, ConsoleBroadcast, PuppetSync (unreliable), AnimationSync, EquipWeaponEvent, SoundReceiver |
+| PlayerLifecycleServer  | PlayerLifecycle, InventorySync, CreateBody, CreatePuppet |
+| WeaponServer           | FireWeapon, BulletFX, RecoilSync, ReloadWeapon |
+| WeaponDropServer       | DropWeapon, PickupWeapon |
+| ItemServer             | UseItem |
+| GrenadeServer          | NadeEvent, Flashed (unreliable) |
+| VehicleServer          | EnterVehicle, ExitVehicle, VehicleSync, VehicleState |
+| FallDamageServer       | FallDamage |
+| SoundRelayServer       | SoundFX (unreliable) |
+| ServerDebugServer      | ServerDebug (unreliable) |
+| ConsoleManifestServer  | ConsoleManifest |
+| VehicleTuneServer, WeaponTuneServer | VehicleTune, WeaponTune |
+| Screenfx               | fx_Death |
+| Player_Gametuner       | ShowJoinUI, RequestSpawn |
+
+Server-to-server **bindables**, also in ReplicatedStorage:
+
+- events, surfaced as `Glacier.On(name, fn)`: `OnPlayerKilled`,
+  `OnPlayerSpawned`, `OnPlayerJoined`, `OnDamage`, `MapChanged`
+- calls, wrapped by Glacier verbs (`G.LoadMap`, `G.GetSpawnPoint`,
+  `G.SetTimescale`, ...): `SetMap`, `GetMap`, `GetSpawnPoint`,
+  `HasSpawnPoints`, `SetTimescale`
+- loadout plumbing for gamemodes (Player_Gametuner): `setPlayerDefaultLoadout`,
+  `setPlayerSpawnReq`, `setPlayerGGLevel`
+
+## Adding things
+
+- **A weapon or item**: a module in `Weapons/` or `Items/` returning its table
+  (copy `ak47.luau` or `Items/Apple.luau`), plus a Model of the same name in
+  ReplicatedStorage for how it looks.
+- **A cvar or command**: `Config.Define` / `Config.Command` in the system that
+  owns it. Flags: `REPLICATED` to sync to clients, `CHEAT` to gate behind
+  `sv_cheats`.
+- **A server system**: `Glacier1/Foo.server.luau`. Publish your remotes with
+  `Glacier.EnsureRemote`, your API on `Registry.Foo`.
+- **A gamemode**: `Glacier1/Gamemode/Foo.luau` returning
+  `{ Name, Start, Stop, Status? }`; `gamemode Foo` switches to it.
+
+## Seams worth fixing next
+
+Found while mapping all of the above. None is broken today; each is where the
+engine is harder to extend than it needs to be.
+
+1. **Two gamemode systems.** GunGame runs as its own script, outside
+   GamemodeServer, so `gamemode`/`gamemode_restart` cannot stop or switch it.
+   It should be a module in `Gamemode/` -- and that is where a zombies mode
+   would go.
+2. **Server-only bindables live in ReplicatedStorage** (`OnPlayerKilled`,
+   `OnDamage`, `ConfigSet`, `ConfigExec`, `setPlayer*`, ...). Clients can see
+   them. They belong in ServerStorage, reached through Glacier.
+3. **`ADMIN_USER_IDS` includes `-1`** (anyone in Studio solo play) and is
+   hard-coded in `init.server.luau`.
+4. **Hooks with no caller in this repo**: `Spawnplayer`, `Respawnplayer`,
+   `ConfigSet`, `ConfigExec`, and the `WeaponRegistry` forwarder. Kept because
+   the `Custom` gamemode in your Studio place may use them -- once it is in
+   the repo, anything it does not use can go.
+5. **Bodies are per-Player.** RawBody names, lag-compensation history and
+   PuppetSync are keyed by `Player`. For NPCs, the hit and damage side already
+   works (world ray + `Health` on any Humanoid); what is missing is an NPC
+   body spawner, an AI brain, and NPC deaths reaching `Glacier.On("PlayerKilled")`
+   or a sibling signal.

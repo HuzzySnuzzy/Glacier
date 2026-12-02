@@ -24,6 +24,10 @@ in `src/` is left alone.
 
 ## Layout
 
+How the pieces talk to each other -- boot order, the client frame, the
+network surface, where to add things -- is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 The folders under `src/` ARE the place. Each maps onto the service it is
 named after, and file names decide the instance class:
 
