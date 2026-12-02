@@ -25,11 +25,6 @@ local function bodyOf(player)
 	return workspace:FindFirstChild(player.UserId .. "RawBody")
 end
 
--- How far a client-claimed sound position may sit from the body the server
--- knows about. Generous enough for interpolation and RTT, tight enough that
--- a cheater can't throw phantom footsteps across the map.
-local POSITION_TOLERANCE = 25
-
 --------------------------------------------------------------------
 -- RATE LIMIT
 --------------------------------------------------------------------

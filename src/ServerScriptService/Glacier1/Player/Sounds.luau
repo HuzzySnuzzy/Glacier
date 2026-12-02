@@ -367,18 +367,6 @@ local function crouchScale()
 	return (State.isCrouching or State.isProne) and 0.4 or 1
 end
 
-local function playFootstep(speed)
-	local key = SoundKeys.StepFor(State.groundMaterial)
-	local id, def = pickSample(key)
-	if not id then return end
-
-	-- Quieter when crouched, louder the faster you move, with a little pitch
-	-- scatter so a long run doesn't sound mechanical.
-	local walk = Config.sv_maxspeed
-	local vol = math.clamp(speed / walk, 0.25, 1.2) * crouchScale()
-
-	play(id, vol * (Config.cl_footstepVolume or 0.5), 0.9 + math.random() * 0.2)
-end
 
 function Sounds.Update(deltaTime)
 	--print("SND update, pool:", pool[1] ~= nil, "queued:", #queue)

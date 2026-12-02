@@ -12,7 +12,6 @@ local ConfigSync = ReplicatedStorage:WaitForChild("ConfigSync")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 local State = require(script.State)
 local Input = require(script.Input)
-local Math = require(script.MovementMath)
 local Character = require(script.Character)
 local Physics = require(script.Physics)
 local Vehicle = require(script.Vehicle)
@@ -104,7 +103,6 @@ local function requestLoadHere()
 end
 
 
-
 local function loadHereCFrame()
 	local cam = workspace.CurrentCamera
 	local pos = cam.CFrame.Position
@@ -165,7 +163,6 @@ local unloadBusy = false
 local function requestUnload()
 	pendingUnload = true
 end
-
 
 
 local function doUnload()
@@ -397,9 +394,6 @@ RunService.Heartbeat:Connect(function()
 	
 end)
 
-local RemoteTracksCache = {}
-
-
 -- FIXED: R6 Rig bending via the HumanoidRootPart's RootJoint
 local function UpdateBoneLookPitch(puppet, lookPitchDeg)
 	if not puppet then return end
@@ -610,22 +604,6 @@ RunService.RenderStepped:Connect(function()
 	updateRemotePuppets()
 end)
 
-local AnimDefs = require(ReplicatedStorage:WaitForChild("AnimDefs"))
-local RemoteTracks = setmetatable({}, {__mode = "k"})
-local function resolveDefs(packet)
-	if packet.layer == "weapon" and packet.weapon then
-		local folder = ReplicatedStorage:FindFirstChild("Weapons")
-		local mod = folder and folder:FindFirstChild(packet.weapon)
-		if mod and mod:IsA("ModuleScript") then
-			local ok, stats = pcall(require, mod)
-			if ok then
-				return AnimDefs.WeaponSet(stats, Config.cl_sharedWeaponAnims)
-			end
-		end
-		return {}
-	end
-	return AnimDefs.PUPPET
-end
 
 AnimationSync.OnClientEvent:Connect(function(plr, packet)
 	if type(packet) ~= "table" then return end
@@ -651,7 +629,6 @@ AnimationSync.OnClientEvent:Connect(function(plr, packet)
 
 	Visuals.PlayRemoteOneShot(puppet, packet.track, packet.weapon)
 end)
-
 
 
 InventorySync.OnClientEvent:Connect(function(packet)

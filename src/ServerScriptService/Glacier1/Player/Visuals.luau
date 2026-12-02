@@ -111,40 +111,9 @@ Visuals.lastAnimSpeed      = 1
 Visuals.onWeaponEquipped   = nil
 
 
-
 --=====================================================================
 -- HELPERS
 --=====================================================================
-
-
-local weaponStatsCache = {}
-local weaponNameIndex  = nil   -- lowercased instance name -> real instance name
-
--- Weapon modules carry a lowercase `name` field ("ak47") while the
--- ModuleScript itself is "AK47". That lowercase value is what rides in the
--- PuppetSync and AnimationSync packets, and FindFirstChild is case-sensitive,
--- so a direct lookup misses and every remote puppet ends up with an empty
--- weapon track set. Resolve case-insensitively instead of forcing every
--- weapon module to rename (netKey strings are derived from `name`).
-local function resolveWeaponInstance(name)
-	local folder = ReplicatedStorage:FindFirstChild("Weapons")
-	if not folder then return nil end
-
-	local direct = folder:FindFirstChild(name)
-	if direct and direct:IsA("ModuleScript") then return direct end
-
-	if not weaponNameIndex then
-		weaponNameIndex = {}
-		for _, m in ipairs(folder:GetChildren()) do
-			if m:IsA("ModuleScript") then
-				weaponNameIndex[m.Name:lower()] = m
-			end
-		end
-	end
-
-	local hit = weaponNameIndex[name:lower()]
-	return (hit and hit.Parent) and hit or nil
-end
 
 local function statsFor(name)
 	return WeaponRegistry.Stats(name)
@@ -284,9 +253,6 @@ local function weaponNameForSlot(slot)
 	local item = Inventory.Get(State, slot)
 	return item and item.class or nil
 end
-
-
-
 
 
 local lastAppliedScale = 1
@@ -784,18 +750,6 @@ end
 -- WEAPONS
 --=====================================================================
 
-local function loadWeaponStats(weaponName)
-	local s = statsFor(weaponName)
-	if s then
-		State.currentWeaponStats = s
-		State.currentAmmo = s.magSize
-		State.reserveAmmo = s.maxReserve
-	else
-		State.currentWeaponStats = nil
-		State.currentAmmo, State.reserveAmmo = 0, 0
-	end
-	State.isReloading = false
-end
 
 -- Was: reset currentAmmo to s.magSize on every equip. That is the ammo-reset
 -- bug -- it treated a full magazine as a property of the weapon CLASS rather

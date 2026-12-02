@@ -93,10 +93,6 @@ local function syncMode()
 	return value
 end
 
-local function mode()
-	return gui:GetAttribute(MODE) or "pause"
-end
-
 setMode("join")   -- how a session starts: you have not spawned yet
 
 --=====================================================================

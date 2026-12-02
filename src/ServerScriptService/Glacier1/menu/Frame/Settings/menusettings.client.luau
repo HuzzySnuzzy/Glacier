@@ -21,14 +21,11 @@
 -- a client, so a server-owned setting in this list would render as a control
 -- that silently does nothing. The rows below are all FCVAR.CLIENT.
 
-local Players           = game:GetService("Players")
 local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
-
-local plr = Players.LocalPlayer
 
 local button = script.Parent
 local gui = button:FindFirstAncestorWhichIsA("ScreenGui")

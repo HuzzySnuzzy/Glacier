@@ -48,7 +48,6 @@ local team_Spectator = ensureTeam("Spectator", BrickColor.new("Medium stone grey
 -- business, resolved through G.Remote so a missing one names itself instead
 -- of hanging on an untimed WaitForChild.
 local fx_Death              = G.Remote("fx_Death")
-local giveloadout           = G.Remote("GiveLoadout")
 local ClearLoadoutOverrides = G.Remote("ClearLoadoutOverrides")
 
 local setPlayerSpawnReq       = G.Remote("setPlayerSpawnReq")

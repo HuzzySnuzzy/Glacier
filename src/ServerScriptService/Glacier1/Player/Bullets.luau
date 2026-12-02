@@ -209,34 +209,6 @@ end
 -- REMOTES
 --=====================================================================
 
-local statsCache = {}
-local weaponNameIndex = nil
-
--- packet.weapon carries the module's lowercase `name` field ("ak47") while
--- the ModuleScript is "AK47", and FindFirstChild is case-sensitive. Missing
--- here doesn't just break animation lookup -- it silently drops the weapon's
--- own tracer colour, width, life and chance, and its impact particle count,
--- falling back to the Config defaults on every remote shot.
-local function resolveWeaponInstance(name)
-	local folder = ReplicatedStorage:FindFirstChild("Weapons")
-	if not folder then return nil end
-
-	local direct = folder:FindFirstChild(name)
-	if direct and direct:IsA("ModuleScript") then return direct end
-
-	if not weaponNameIndex then
-		weaponNameIndex = {}
-		for _, m in ipairs(folder:GetChildren()) do
-			if m:IsA("ModuleScript") then
-				weaponNameIndex[m.Name:lower()] = m
-			end
-		end
-	end
-
-	local hit = weaponNameIndex[name:lower()]
-	return (hit and hit.Parent) and hit or nil
-end
-
 
 
 local function onBulletFX(packet)
