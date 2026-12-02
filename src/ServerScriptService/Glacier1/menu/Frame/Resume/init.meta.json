@@ -1,0 +1,45 @@
+{
+  "className": "TextButton",
+  "properties": {
+    "Text": "RESUME",
+    "Font": "Code",
+    "TextSize": 18,
+    "TextColor3": [
+      0.886,
+      0.902,
+      0.933
+    ],
+    "BackgroundColor3": [
+      0.1176,
+      0.1294,
+      0.1569
+    ],
+    "BorderSizePixel": 0,
+    "AutoButtonColor": true,
+    "Position": {
+      "UDim2": [
+        [
+          0,
+          20
+        ],
+        [
+          0,
+          20
+        ]
+      ]
+    },
+    "Size": {
+      "UDim2": [
+        [
+          1,
+          -40
+        ],
+        [
+          0,
+          44
+        ]
+      ]
+    },
+    "LayoutOrder": 0
+  }
+}

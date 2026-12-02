@@ -1,0 +1,31 @@
+{
+  "name": "Glacier",
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$path": "src/ReplicatedStorage"
+    },
+
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/ServerScriptService"
+    },
+
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
+
+    "SoundService": {
+      "$className": "SoundService"
+    },
+
+    "Lighting": {
+      "$className": "Lighting"
+    }
+  }
+}

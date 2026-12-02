@@ -1,0 +1,10 @@
+# Build output. `rojo build -o Glacier.rbxlx` writes here; it is rebuilt from
+# src/ every time and is never the thing to edit.
+/*.rbxl
+/*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+
+# Assets exported from Studio (src/**/*.rbxm, *.rbxmx) ARE committed: they are
+# the only copy of the maps, rigs and vehicles the code expects.

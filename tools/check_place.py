@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Build the place with Rojo and check that the code agrees with the tree.
+
+    python tools/check_place.py               # builds to a temp file
+    python tools/check_place.py Glacier.rbxlx # checks a place you built
+
+What it checks, in the BUILT place rather than in the source folders, because
+the built place is what Roblox runs and the folder layout is only Rojo's
+input:
+
+  * every `require(script...)` names a ModuleScript that exists there
+  * every `script.Parent:WaitForChild("X")` / `script.Parent.X` and
+    `script:WaitForChild("X")` / `script.X` names an instance that exists
+  * every `require(ReplicatedStorage:WaitForChild("X"))` names a shared module
+  * nothing is a LocalScript where a Script is wanted, or the reverse:
+    LocalScripts only run inside a client container, and one sitting directly
+    in ServerScriptService does nothing at all
+
+Things the engine needs that only exist in a Studio place (maps, vehicles,
+rigs) are reported as WARNINGS, with where to drop the export -- see
+ASSETS below. A missing script or module is an ERROR and fails the run.
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Instances the code expects that are content, not code: authored in Studio
+# and brought in by saving them as .rbxm / .rbxmx into the named folder.
+# Missing ones are warnings -- the place builds and runs, those features idle.
+ASSETS = {
+    ("ReplicatedStorage", "Maps"): "src/ReplicatedStorage/Maps.rbxm  (MapServer: loadmap)",
+    ("ReplicatedStorage", "Vehicles"): "src/ReplicatedStorage/Vehicles.rbxm  (VehicleServer)",
+    ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/R6Rig.rbxm  (the puppet every body wears)",
+    ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/viewmodel.rbxm  (first-person arms)",
+}
+
+SCRIPT_CLASSES = {"Script", "LocalScript", "ModuleScript"}
+
+
+class Node:
+    def __init__(self, cls, name, parent, source=None):
+        self.cls, self.name, self.parent, self.source = cls, name, parent, source
+        self.children = []
+
+    def child(self, name):
+        for c in self.children:
+            if c.name == name:
+                return c
+        return None
+
+    def path(self):
+        parts, at = [], self
+        while at is not None and at.cls != "DataModel":
+            parts.append(at.name)
+            at = at.parent
+        return ".".join(reversed(parts))
+
+    def walk(self):
+        yield self
+        for c in self.children:
+            yield from c.walk()
+
+    def ancestor_of_class(self, *classes):
+        at = self.parent
+        while at is not None:
+            if at.cls in classes:
+                return at
+            at = at.parent
+        return None
+
+
+def load(path):
+    root = Node("DataModel", "game", None)
+
+    def visit(item, parent):
+        props = item.find("Properties")
+        name, source = None, None
+        for p in props if props is not None else []:
+            if p.get("name") == "Name":
+                name = p.text or ""
+            elif p.get("name") == "Source":
+                source = p.text or ""
+        node = Node(item.get("class"), name, parent, source)
+        parent.children.append(node)
+        for c in item.findall("Item"):
+            visit(c, node)
+
+    for item in ET.parse(path).getroot().findall("Item"):
+        visit(item, root)
+    return root
+
+
+def code_lines(source):
+    """Source lines with comments removed, so a reference in prose is not
+    mistaken for one in code."""
+    out = []
+    in_block = False
+    for line in source.split("\n"):
+        if in_block:
+            if "]]" in line:
+                in_block = False
+                line = line.split("]]", 1)[1]
+            else:
+                out.append("")
+                continue
+        if "--[[" in line:
+            head, tail = line.split("--[[", 1)
+            if "]]" not in tail:
+                in_block = True
+            line = head
+        out.append(line.split("--", 1)[0] if "--" in line else line)
+    return out
+
+
+# script.Parent.Foo / script.Parent:WaitForChild("Foo") / script.Foo / ...
+# Group 4 is whatever follows the name inside WaitForChild( ... ), so a call
+# with a timeout -- which returns nil rather than hanging -- can be told apart
+# from one without. FindFirstChild is optional by definition and not checked.
+REF = re.compile(
+    r'\bscript((?:\.Parent)*)'
+    r'(?:\.([A-Za-z_][A-Za-z0-9_]*)|:WaitForChild\("([^"]+)"([^)]*)\))')
+REQUIRE_SCRIPT = re.compile(r'require\(\s*script((?:\.Parent)*)(?:\.([A-Za-z_][A-Za-z0-9_]*)|:WaitForChild\("([^"]+)"[^)]*\))')
+REQUIRE_SHARED = re.compile(r'require\(\s*(?:ReplicatedStorage|game:GetService\("ReplicatedStorage"\)):WaitForChild\("([^"]+)"')
+
+# Members of a Script instance, which `script.X` can mean without X being a
+# child at all.
+SCRIPT_MEMBERS = {"Parent", "Name", "Disabled", "Enabled", "Source", "ClassName",
+                  "Destroy", "Clone", "GetChildren", "GetDescendants", "IsA",
+                  "FindFirstChild", "WaitForChild", "GetAttribute", "SetAttribute",
+                  "FindFirstAncestor", "FindFirstAncestorWhichIsA",
+                  "FindFirstAncestorOfClass", "GetFullName", "AncestryChanged",
+                  "RunContext"}
+
+
+def check(place):
+    root = load(place)
+    errors, warnings = [], []
+
+    def resolve(node, ups, name):
+        at = node
+        for _ in range(ups):
+            at = at.parent if at else None
+        return (at, at.child(name) if at else None)
+
+    shared = root.child("ReplicatedStorage")
+
+    for node in root.walk():
+        if node.cls not in SCRIPT_CLASSES or node.source is None:
+            continue
+        where = node.path()
+
+        # Where it can run. A LocalScript directly in a server container never
+        # runs; under Glacier1 it is a template that gets cloned to a client,
+        # which is fine -- what is not fine is a LocalScript that is neither.
+        if node.cls == "LocalScript":
+            if not node.ancestor_of_class("Script", "ScreenGui", "LocalScript",
+                                          "StarterPlayerScripts", "StarterGui",
+                                          "StarterCharacterScripts", "PlayerGui"):
+                errors.append(f"{where}: a LocalScript here never runs")
+
+        lines = code_lines(node.source)
+        code = "\n".join(lines)
+
+        # Which VM it was written for, against which VM it will run in. A
+        # client controller saved as a Script runs on the SERVER at boot, where
+        # LocalPlayer is nil and nothing about it can work.
+        if node.cls == "Script" and re.search(r"\bLocalPlayer\b", code):
+            errors.append(f"{where}: a server Script that reads LocalPlayer -- should it be a LocalScript?")
+        if node.cls == "Script" and node.ancestor_of_class("ScreenGui"):
+            errors.append(f"{where}: a server Script inside a ScreenGui")
+
+        for n, line in enumerate(lines, 1):
+            for m in REQUIRE_SCRIPT.finditer(line):
+                ups = m.group(1).count(".Parent")
+                name = m.group(2) or m.group(3)
+                at, target = resolve(node, ups, name)
+                if target is None:
+                    errors.append(f"{where}:{n}: requires {name}, which is not in {at.path() if at else '?'}")
+                elif target.cls != "ModuleScript":
+                    errors.append(f"{where}:{n}: requires {name}, which is a {target.cls}")
+
+            for m in REF.finditer(line):
+                ups = m.group(1).count(".Parent")
+                name = m.group(2) or m.group(3)
+                if name in SCRIPT_MEMBERS or name is None:
+                    continue
+                at, target = resolve(node, ups, name)
+                if target is None and at is not None:
+                    has_timeout = m.group(3) is not None and m.group(4).strip().startswith(",")
+                    if has_timeout:
+                        warnings.append(f"{where}:{n}: waits (with a timeout) for {at.path()}.{name}")
+                    else:
+                        errors.append(f"{where}:{n}: expects {at.path()}.{name}")
+
+            for m in REQUIRE_SHARED.finditer(line):
+                name = m.group(1)
+                target = shared.child(name) if shared else None
+                if target is None:
+                    errors.append(f"{where}:{n}: requires ReplicatedStorage.{name}, which does not exist")
+                elif target.cls != "ModuleScript":
+                    errors.append(f"{where}:{n}: requires ReplicatedStorage.{name}, a {target.cls}")
+
+    for (service, name), hint in ASSETS.items():
+        svc = root.child(service)
+        if svc is None or svc.child(name) is None:
+            warnings.append(f"{service}.{name} is not in the build -- export it from Studio to {hint}")
+
+    # World models: ItemRegistry.Model looks for a Model named after each
+    # weapon and item, at the ReplicatedStorage root. Optional -- a missing one
+    # means the thing is invisible in hand and on the floor, not an error.
+    if shared is not None:
+        classes = []
+        for folder in ("Weapons", "Items"):
+            f = shared.child(folder)
+            classes += [c.name for c in (f.children if f else []) if c.cls == "ModuleScript"]
+        missing = sorted(c for c in classes
+                         if not any(k.name == c and k.cls == "Model" for k in shared.children))
+        if missing:
+            warnings.append("no world model in ReplicatedStorage for: " + ", ".join(missing)
+                            + " -- export each as src/ReplicatedStorage/<Name>.rbxm")
+
+    return root, errors, warnings
+
+
+def main():
+    if len(sys.argv) > 1:
+        place = sys.argv[1]
+    else:
+        fd, place = tempfile.mkstemp(suffix=".rbxlx")
+        os.close(fd)
+        rojo = os.environ.get("ROJO", "rojo")
+        result = subprocess.run([rojo, "build", "-o", place], cwd=ROOT,
+                                capture_output=True, text=True)
+        if result.returncode != 0:
+            print(result.stdout + result.stderr)
+            print("FAIL: rojo build")
+            return 1
+
+    root, errors, warnings = check(place)
+    scripts = sum(1 for n in root.walk() if n.cls in SCRIPT_CLASSES)
+    for w in warnings:
+        print("warning:", w)
+    for e in errors:
+        print("ERROR:", e)
+    print(f"{scripts} scripts checked, {len(errors)} errors, {len(warnings)} warnings")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
