@@ -654,7 +654,7 @@ Define("mp_warmupRespawnDelay", 1, FCVAR.REPLICATED)
 Define("mp_frozen", false, FCVAR.REPLICATED)
 
 Define("mp_map", "", FCVAR.REPLICATED)
-Define("mp_startmap", "Mirage", FCVAR.REPLICATED)   -- loaded once at boot
+Define("mp_startmap", "Dev_Baseplate", FCVAR.REPLICATED)   -- loaded once at boot; ships in the repo
 
 --=====================================================================
 -- SPECTATOR  (CS:GO observer-mode flavoured)

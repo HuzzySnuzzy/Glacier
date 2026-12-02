@@ -25,7 +25,7 @@ if not MapsFolder then
 	MapsFolder.Name = "Maps"
 	MapsFolder.Parent = ReplicatedStorage
 	warn("[Maps] ReplicatedStorage.Maps is missing -- no maps to load. "
-		.. "Export it from Studio to src/ReplicatedStorage/Maps.rbxm")
+		.. "Maps live in src/ReplicatedStorage/Maps/, one .rbxm each")
 end
 
 local MAP_TAG = "GlacierMap"

@@ -20,6 +20,7 @@ Things the engine needs that only exist in a Studio place (maps, vehicles,
 rigs) are reported as WARNINGS, with where to drop the export -- see
 ASSETS below. A missing script or module is an ERROR and fails the run.
 """
+import base64
 import os
 import re
 import subprocess
@@ -33,7 +34,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # and brought in by saving them as .rbxm / .rbxmx into the named folder.
 # Missing ones are warnings -- the place builds and runs, those features idle.
 ASSETS = {
-    ("ReplicatedStorage", "Maps"): "src/ReplicatedStorage/Maps.rbxm  (MapServer: loadmap)",
     ("ReplicatedStorage", "Vehicles"): "src/ReplicatedStorage/Vehicles.rbxm  (VehicleServer)",
     ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/R6Rig.rbxm  (the puppet every body wears)",
     ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/viewmodel.rbxm  (first-person arms)",
@@ -98,6 +98,9 @@ def load(path):
                 source = p.text or ""
             elif p.tag == "bool":
                 values[p.get("name")] = (p.text or "").strip()
+            elif p.get("name") == "Tags" and p.text:
+                raw = base64.b64decode(p.text.strip()).decode("utf-8", "replace")
+                values["Tags"] = [t for t in raw.split("\0") if t]
         node = Node(item.get("class"), name, parent, source, values)
         parent.children.append(node)
         for c in item.findall("Item"):
@@ -223,6 +226,23 @@ def check(place):
         got = svc.props.get(prop) if svc else None
         if got != want:
             errors.append(f"{service}.{prop} must be {want} (is {got or 'unset'}): {why}")
+
+    # The map the server loads at boot must be in the build, and players must
+    # be able to spawn on it. A default naming a map that only ever existed in
+    # one Studio place is how a fresh build boots into an empty void.
+    config = shared.child("Config") if shared else None
+    m = re.search(r'Define\("mp_startmap",\s*"([^"]*)"', config.source or "") if config else None
+    start = m.group(1) if m else None
+    if start:
+        maps = shared.child("Maps")
+        found = maps.child(start) if maps else None
+        if found is None:
+            errors.append(f"mp_startmap is '{start}', which is not in ReplicatedStorage.Maps")
+        else:
+            spawns = [n for n in found.walk()
+                      if any(t.startswith("spawn_") for t in n.props.get("Tags", []))]
+            if not spawns:
+                errors.append(f"start map '{start}' has no parts tagged spawn_<Team> or spawn_any")
 
     for (service, name), hint in ASSETS.items():
         svc = root.child(service)

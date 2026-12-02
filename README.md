@@ -65,12 +65,17 @@ a Rojo build runs but those features idle (no maps to load, invisible
 weapons). Save each from your Studio place with right-click > Save to File
 as `.rbxm`, into `src/ReplicatedStorage/`:
 
-- `Maps` -- the folder of maps `loadmap` clones from
 - `Vehicles` -- the vehicle library
 - `R6Rig` -- the puppet every body wears
 - `viewmodel` -- the first-person arms
 - one Model per weapon and item, named exactly like its module
   (`ak47`, `glock`, `Knife`, `HEGrenade`, ...)
+
+Maps go in `src/ReplicatedStorage/Maps/`, one `.rbxm` per map, named as
+`loadmap` should find it. `Dev_Baseplate` is built in (it is a
+`.model.json` in that folder) and is what the server loads at boot until
+`mp_startmap` says otherwise: a floor, four `spawn_any` spawns, and stairs, a
+ramp, a surf ramp, boxes and a wall to test movement against.
 
 Gamemode modules other than the ones in this repo go in
 `src/ServerScriptService/Glacier1/Gamemode/` as `.luau` files.

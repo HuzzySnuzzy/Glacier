@@ -1,0 +1,951 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Baseplate",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [
+          1024,
+          4,
+          1024
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -2,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.39,
+          0.4,
+          0.42
+        ],
+        "Material": "Concrete",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Spawn1",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [
+          4,
+          1,
+          4
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              24,
+              0.5,
+              0
+            ],
+            "orientation": [
+              [
+                0.0,
+                0,
+                1.0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.85,
+          0.45,
+          0.15
+        ],
+        "Material": "Concrete",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Tags": {
+          "Tags": [
+            "spawn_any"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Spawn2",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [
+          4,
+          1,
+          4
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -24,
+              0.5,
+              0
+            ],
+            "orientation": [
+              [
+                0.0,
+                0,
+                -1.0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1.0,
+                0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.85,
+          0.45,
+          0.15
+        ],
+        "Material": "Concrete",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Tags": {
+          "Tags": [
+            "spawn_any"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Spawn3",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [
+          4,
+          1,
+          4
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.5,
+              24
+            ],
+            "orientation": [
+              [
+                1.0,
+                0,
+                0.0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -0.0,
+                0,
+                1.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.85,
+          0.45,
+          0.15
+        ],
+        "Material": "Concrete",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Tags": {
+          "Tags": [
+            "spawn_any"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Spawn4",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [
+          4,
+          1,
+          4
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.5,
+              -24
+            ],
+            "orientation": [
+              [
+                -1.0,
+                0,
+                0.0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -0.0,
+                0,
+                -1.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.85,
+          0.45,
+          0.15
+        ],
+        "Material": "Concrete",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Tags": {
+          "Tags": [
+            "spawn_any"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Fixtures",
+      "className": "Model",
+      "children": [
+        {
+          "name": "Step1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  0.5,
+                  -60
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Step2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              2,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  1.0,
+                  -64
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Step3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              3,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  1.5,
+                  -68
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Step4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              4,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  2.0,
+                  -72
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Step5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              5,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  2.5,
+                  -76
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Step6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              6,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  3.0,
+                  -80
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Step7",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              7,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  3.5,
+                  -84
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Step8",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              8,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40,
+                  4.0,
+                  -88
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Ramp",
+          "className": "WedgePart",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              8,
+              24
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -10,
+                  4,
+                  -72
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SurfLeft",
+          "className": "WedgePart",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              96,
+              24,
+              14
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40,
+                  12,
+                  -80
+                ],
+                "orientation": [
+                  [
+                    0.0,
+                    0,
+                    1.0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    -1.0,
+                    0,
+                    0.0
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.24,
+              0.25,
+              0.27
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SurfRight",
+          "className": "WedgePart",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              96,
+              24,
+              14
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  54,
+                  12,
+                  -80
+                ],
+                "orientation": [
+                  [
+                    0.0,
+                    0,
+                    -1.0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    1.0,
+                    0,
+                    0.0
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.24,
+              0.25,
+              0.27
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Box4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              4,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -10,
+                  2.0,
+                  -40
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Box6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              6,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -2,
+                  3.0,
+                  -40
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Box10",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              10,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  6,
+                  5.0,
+                  -40
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.63,
+              0.65
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Wall",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              64,
+              16,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  8,
+                  -110
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.24,
+              0.25,
+              0.27
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      ]
+    }
+  ]
+}
