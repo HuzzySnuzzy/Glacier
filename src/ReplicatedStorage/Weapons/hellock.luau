@@ -1,5 +1,5 @@
--- ModuleScript: Flintlock
--- Location: ReplicatedStorage.Weapons.Flintlock
+-- ModuleScript: hellock  (a variant of flintlock)
+-- Location: ReplicatedStorage.Weapons.hellock
 --
 -- One shot, then four seconds of muzzle-loading. Its character is carried
 -- entirely by the accuracy cone, not the recoil pattern -- see the note on
