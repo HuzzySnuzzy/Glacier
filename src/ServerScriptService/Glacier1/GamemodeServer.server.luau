@@ -105,6 +105,15 @@ task.spawn(function()
 		task.wait()
 	end
 
+	-- An empty folder is setup still to do, not a failure: a Rojo build has
+	-- no gamemodes until their modules are added to src/.../Gamemode.
+	if #list() == 0 then
+		warn(("[Gamemode] Glacier1.Gamemode is empty, so mp_gamemode '%s' was not started. "
+			.. "Add it as src/ServerScriptService/Glacier1/Gamemode/%s.luau")
+			:format(tostring(Config.Values.mp_gamemode), tostring(Config.Values.mp_gamemode)))
+		return
+	end
+
 	local ok, reason = start(Config.Values.mp_gamemode)
 	if not ok then warn("[Gamemode] boot failed: " .. tostring(reason)) end
 end)

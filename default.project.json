@@ -2,28 +2,29 @@
   "name": "Glacier",
   "tree": {
     "$className": "DataModel",
-
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "$path": "src/ReplicatedStorage"
     },
-
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$path": "src/ServerScriptService"
     },
-
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
     "Workspace": {
       "$className": "Workspace",
       "$properties": {
         "StreamingEnabled": false
       }
     },
-
     "SoundService": {
       "$className": "SoundService"
     },
-
     "Lighting": {
       "$className": "Lighting"
     }

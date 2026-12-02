@@ -17,7 +17,6 @@
 -- where the player is. Range is checked here against the RawBody instead.
 
 local Players           = game:GetService("Players")
-local RunService        = game:GetService("RunService")
 local PhysicsService    = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

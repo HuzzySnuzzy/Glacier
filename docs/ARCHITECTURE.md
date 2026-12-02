@@ -42,6 +42,12 @@ Pure data and rules, required by both VMs.
    missing. (So a ScreenGui that resets on spawn comes back a second later and
    its scripts run again -- GUIs must find-or-reuse what they create.)
 
+**No Roblox characters.** `Players.CharacterAutoLoads` is off (set in
+`default.project.json`): bodies are Glacier's own `RawBody` + `Puppet`.
+Loading a character -- autoload, or a gamemode calling `LoadCharacter` --
+resets PlayerGui, which deletes the client controller; it is reinstalled a
+second later and every module starts over.
+
 **Systems.** Every `*.server.luau` beside it is one system and starts at the
 same moment as the rest, in no guaranteed order. They meet through:
 

@@ -41,10 +41,21 @@ ASSETS = {
 
 SCRIPT_CLASSES = {"Script", "LocalScript", "ModuleScript"}
 
+# Place settings the engine depends on, as (service, property, value, why).
+SETTINGS = [
+    ("Players", "CharacterAutoLoads", "false",
+     "Glacier builds its own bodies; a Roblox character respawning resets "
+     "PlayerGui and deletes the client controller"),
+    ("Workspace", "StreamingEnabled", "false",
+     "movement is simulated on the client against map geometry that streaming "
+     "would leave out"),
+]
+
 
 class Node:
-    def __init__(self, cls, name, parent, source=None):
+    def __init__(self, cls, name, parent, source=None, props=None):
         self.cls, self.name, self.parent, self.source = cls, name, parent, source
+        self.props = props or {}
         self.children = []
 
     def child(self, name):
@@ -79,13 +90,15 @@ def load(path):
 
     def visit(item, parent):
         props = item.find("Properties")
-        name, source = None, None
+        name, source, values = None, None, {}
         for p in props if props is not None else []:
             if p.get("name") == "Name":
                 name = p.text or ""
             elif p.get("name") == "Source":
                 source = p.text or ""
-        node = Node(item.get("class"), name, parent, source)
+            elif p.tag == "bool":
+                values[p.get("name")] = (p.text or "").strip()
+        node = Node(item.get("class"), name, parent, source, values)
         parent.children.append(node)
         for c in item.findall("Item"):
             visit(c, node)
@@ -204,6 +217,12 @@ def check(place):
                     errors.append(f"{where}:{n}: requires ReplicatedStorage.{name}, which does not exist")
                 elif target.cls != "ModuleScript":
                     errors.append(f"{where}:{n}: requires ReplicatedStorage.{name}, a {target.cls}")
+
+    for service, prop, want, why in SETTINGS:
+        svc = root.child(service)
+        got = svc.props.get(prop) if svc else None
+        if got != want:
+            errors.append(f"{service}.{prop} must be {want} (is {got or 'unset'}): {why}")
 
     for (service, name), hint in ASSETS.items():
         svc = root.child(service)

@@ -19,7 +19,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Config      = require(ReplicatedStorage:WaitForChild("Config"))
 local GrenadeDefs = require(ReplicatedStorage:WaitForChild("GrenadeDefs"))

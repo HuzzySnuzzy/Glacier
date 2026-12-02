@@ -31,9 +31,6 @@ OnPlayerJoined.Name = "OnPlayerJoined"
 
 Players.PlayerAdded:Connect(function(plr)
 	OnPlayerJoined:Fire(plr)
-	plr.CharacterAdded:Connect(function(char)
-		char.PrimaryPart:SetNetworkOwner(plr)
-	end)
 end)
 
 local function ensurePlayers() -- make sure they have the *Player* script.

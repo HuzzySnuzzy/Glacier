@@ -1,4 +1,3 @@
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 
 local sndR = {}
 

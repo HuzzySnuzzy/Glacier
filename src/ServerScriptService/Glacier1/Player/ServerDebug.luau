@@ -129,6 +129,18 @@ function ServerDebug.Init()
 		lastRecv = os.clock()
 	end)
 
+	-- Tell the server we are listening. The remote is unreliable, so say it a
+	-- few times unless a snapshot proves it landed; once is all the server
+	-- needs, and with snapshots switched off none would ever arrive to stop
+	-- an unbounded loop.
+	task.spawn(function()
+		for _ = 1, 5 do
+			if snapshot then break end
+			Remote:FireServer()
+			task.wait(2)
+		end
+	end)
+
 	-- F9 is Roblox's own dev console, so F10.
 	UserInputService.InputBegan:Connect(function(input, gpe)
 		if gpe then return end

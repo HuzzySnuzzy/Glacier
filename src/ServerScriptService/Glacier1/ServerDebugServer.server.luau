@@ -124,6 +124,13 @@ Config.Command("sv_status", {
 	end,
 })
 
+-- Only clients whose HUD has said it is listening. Sending from the moment
+-- of joining drops the first packets on the floor -- the client controller
+-- is installed a second later -- and Studio warns about every one.
+local listening = {}
+Remote.OnServerEvent:Connect(function(plr) listening[plr] = true end)
+Players.PlayerRemoving:Connect(function(plr) listening[plr] = nil end)
+
 task.spawn(function()
 	while true do
 		local hz = Config.Values.sv_debugSnapshotHz
@@ -133,10 +140,14 @@ task.spawn(function()
 			local snap = baseSnapshot()
 			local rows = rosterRows(nil)   -- built once, ping patched per client
 
-			for _, plr in ipairs(Players:GetPlayers()) do
-				snap.ping = pingOf(plr)
-				snap.roster = Config.Values.sv_cheats and rows or rosterRows(plr)
-				Remote:FireClient(plr, snap)
+			for plr in pairs(listening) do
+				-- GetPlayers never returned someone mid-departure; this table
+				-- can, for the instant before PlayerRemoving clears them.
+				if plr.Parent then
+					snap.ping = pingOf(plr)
+					snap.roster = Config.Values.sv_cheats and rows or rosterRows(plr)
+					Remote:FireClient(plr, snap)
+				end
 			end
 
 			task.wait(1 / hz)

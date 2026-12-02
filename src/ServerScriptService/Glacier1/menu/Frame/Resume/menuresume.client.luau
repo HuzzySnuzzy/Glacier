@@ -25,7 +25,6 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config  = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 
 local plr = Players.LocalPlayer
@@ -244,12 +243,6 @@ else
 	warn("[menuresume] client modules not found -- F1 will not open the menu")
 end
 
--- Also a console command, so it can be bound to anything else without this
--- script knowing, and so `togglemenu` typed into the console works.
-Config.Command("togglemenu", {
-	args = {},
-	help = "open or close the main menu",
-	run = function()
-		toggle()
-	end,
-})
+-- `togglemenu` in the console is Input's command, which fires the same
+-- ActionPressed as the key does -- so typing it and binding it to anything
+-- else both arrive above, with nothing registered here.

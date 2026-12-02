@@ -14,7 +14,6 @@
 -- from -- so nothing here may reach for a server-only module. The grenade
 -- server is reached through the Registry, which is nil on a client and is
 -- exactly why the hook below refuses rather than errors.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 return {
 	name = "HEGrenade",

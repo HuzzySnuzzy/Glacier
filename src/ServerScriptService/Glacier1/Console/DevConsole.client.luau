@@ -53,7 +53,6 @@ if not ClientModules then
 end
 
 local Input = require(ClientModules:WaitForChild("Input"))
-local State = require(ClientModules:WaitForChild("State"))
 
 local function hasFlag(flag, want)
 	return bit32.band(flag or Config.FCVAR.CLIENT, want) ~= 0

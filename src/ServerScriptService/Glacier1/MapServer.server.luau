@@ -15,7 +15,18 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 -- lifecycle is deferred inside Glacier, so requiring it here does not depend
 -- on PlayerLifecycleServer having started yet.
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-local MapsFolder = ReplicatedStorage:WaitForChild("Maps")
+-- Content, so it may not be there: a fresh Rojo build has no maps until
+-- they are exported into the repo. Waited for briefly (a single-model
+-- install moves it in at boot), then made empty, so the console commands
+-- and the map API below still come up and `loadmap` can say what is missing.
+local MapsFolder = ReplicatedStorage:WaitForChild("Maps", 5)
+if not MapsFolder then
+	MapsFolder = Instance.new("Folder")
+	MapsFolder.Name = "Maps"
+	MapsFolder.Parent = ReplicatedStorage
+	warn("[Maps] ReplicatedStorage.Maps is missing -- no maps to load. "
+		.. "Export it from Studio to src/ReplicatedStorage/Maps.rbxm")
+end
 
 local MAP_TAG = "GlacierMap"
 

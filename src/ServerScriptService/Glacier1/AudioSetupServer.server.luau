@@ -14,10 +14,6 @@ end
 -- Global master switch. Defaults to FALSE, so this line is mandatory.
 trySet(SoundService, "AcousticSimulationEnabled", true)
 
--- Glacier drives its own character audio; don't let Roblox's default
--- character Sounds get converted and doubled up on top of ours.
-trySet(SoundService, "CharacterSoundsUseNewApi", false)
-
 -- Legacy FMOD reverb applies to old Sound instances only. Leave it off so
 -- it doesn't stack with simulated reverb on anything still using Sound.
 SoundService.AmbientReverb = Enum.ReverbType.NoReverb

@@ -9,7 +9,6 @@
 --
 -- Works for anything with a Humanoid: player puppets, bots, test dummies.
 
-local Players = game:GetService("Players")
 
 local Health = {}
 
