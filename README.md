@@ -24,33 +24,48 @@ in `src/` is left alone.
 
 ## Map Tools (Studio plugin)
 
-A panel in Studio for building maps, built from `plugin/` in this repo:
+A level editor in the spirit of Hammer, inside Studio, built from `plugin/`:
 
 ```sh
 rojo build plugin.project.json --plugin GlacierMapTools.rbxm
 ```
 
 That writes it straight into Studio's plugins folder; restart Studio (or
-reload plugins) after rebuilding. It is under **Plugins > Glacier > Map Tools**.
+reload plugins) after rebuilding. **Plugins > Glacier > Map Tools.**
 
-- **Maps.** *Open* moves a map out of `ReplicatedStorage.Maps` into
-  Workspace so you can edit it; *Close* puts it back. *New* starts one with a
-  floor and a spawn. Press **Play** with a map open and that map is the one
-  that loads. *Export* saves it to a file -- put it in
-  `src/ReplicatedStorage/Maps/` so the repo has it (and if the repo also has
-  that map as a `.model.json`, delete that one, or both get built).
-- **Props.** Everything in `ServerStorage.Props` (`src/ServerStorage/Props/`).
-  Click one and a preview follows the mouse, resting on whatever surface is
-  under it and snapped to the grid; **R** rotates, **Shift+R** back, click
-  places, **Esc** stops. Placed props go in the open map's `Props` folder.
-- **Tags.** The engine's tags as toggles on the selection, each saying what
-  it does: spawns, clip brushes, ladders, usables. The list is
-  `ReplicatedStorage.MapTags` -- a system that reads a new tag adds it there
-  and the panel offers it.
-- **Spawn arrows.** While the panel is open, every spawn shows which way
-  players will face.
+**Tools** -- one at a time; while one is on it has the mouse.
 
-Everything it does is a single Ctrl+Z.
+| Tool   | Does |
+|--------|------|
+| Select | Click to select, Shift+click to add, Alt+click takes the whole group. Handles in three modes: **Move** in grid steps, **Resize** a face onto the grid (one part), **Rotate** by the grid angle. Alt+arrows / Alt+PgUp/PgDn nudge, relative to the view. |
+| Block  | Drag on any surface -- or empty space, for the ground at y = 0 -- to draw a brush rising *Height* off it: a slab for a foundation, a thin tall one for a wall. Block, wedge or cylinder. A grid is drawn under the cursor. |
+| Paint  | Click a part to give it the palette's material and colour; Alt+click picks them up. |
+| Prop   | Place things from `ServerStorage.Props` (`src/ServerStorage/Props/`), resting on the surface under the cursor; R / Shift+R turn them. |
+
+**Grid**: `[` and `]` go finer and coarser (0.125 to 64 studs), with a snap
+switch and a 15/45/90 degree angle. Remembered between sessions.
+
+**On the selection**: nudge, duplicate (in place, then nudge it off),
+delete, rotate, *Snap* back onto the grid, and **Make hollow** -- a block
+becomes a room of six walls the grid size thick. Draw the building's
+footprint, hollow it, cut the doors.
+
+**Palette**: the material and colour new brushes are drawn with and Paint
+applies.
+
+**Maps**: *Open* moves a map out of `ReplicatedStorage.Maps` into Workspace
+to edit; *Close* puts it back; *New* starts one with a floor and a spawn.
+New brushes go in the open map's `Geometry` folder, props in `Props`. Press
+**Play** with a map open and that map is the one that loads. *Export* saves
+it to a file -- put it in `src/ReplicatedStorage/Maps/` so the repo has it
+(and if the repo also has that map as a `.model.json`, delete that one, or
+both get built).
+
+**Tags**: the engine's tags as toggles on the selection, each saying what it
+does -- spawns, clip brushes, ladders, usables -- from
+`ReplicatedStorage.MapTags`. Spawn arrows show which way each spawn faces.
+
+Every change is one Ctrl+Z.
 
 ## Layout
 

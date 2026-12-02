@@ -162,18 +162,27 @@ function Maps.Export()
 	return true
 end
 
--- Where a placed prop goes: the open map's Props folder, so props travel with
--- the map. With no map open, straight into Workspace.
-function Maps.PropParent()
+-- Where new things go: a folder in the open map, so they travel with it --
+-- Geometry for drawn brushes, Props for placed props. With no map open,
+-- straight into Workspace.
+local function folderInMap(name)
 	local current = Maps.Current()
 	if not current then return workspace end
-	local props = current:FindFirstChild("Props")
-	if not props then
-		props = Instance.new("Folder")
-		props.Name = "Props"
-		props.Parent = current
+	local folder = current:FindFirstChild(name)
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = name
+		folder.Parent = current
 	end
-	return props
+	return folder
+end
+
+function Maps.PropParent()
+	return folderInMap("Props")
+end
+
+function Maps.GeometryParent()
+	return folderInMap("Geometry")
 end
 
 return Maps

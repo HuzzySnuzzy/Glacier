@@ -56,21 +56,70 @@ local function vertical(parent)
 	return frame
 end
 
--- A titled block. Returns the body to fill.
+-- A titled block that folds: click the title. Remembered by title across
+-- rebuilds, so a section you closed stays closed. Returns the body to fill.
+local folded = {}
+
 function UI.Section(parent, title)
 	local frame = vertical(parent)
 	UI.List(frame, 6)
-	UI.Label(frame, title, { bold = true, color = "BrightText" })
+
+	local header = Instance.new("TextButton")
+	header.BackgroundTransparency = 1
+	header.Font = BOLD
+	header.TextSize = 15
+	header.TextColor3 = UI.Color("BrightText")
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.Size = UDim2.new(1, 0, 0, 20)
+	header.LayoutOrder = nextOrder(frame)
+	header.Parent = frame
+
 	local body = vertical(frame)
 	UI.List(body, 4)
+
+	local function paint()
+		header.Text = (folded[title] and "+  " or "-  ") .. title
+		body.Visible = not folded[title]
+	end
+	header.Activated:Connect(function()
+		folded[title] = not folded[title]
+		paint()
+	end)
+	paint()
 	return body
 end
 
+-- A wrapping grid of equal cells, for many small buttons.
+function UI.Grid(parent, cellWidth, cellHeight)
+	local frame = vertical(parent)
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0, cellWidth, 0, cellHeight)
+	layout.CellPadding = UDim2.new(0, 4, 0, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	return frame
+end
+
+-- A colour chip. A selected one gets a thick border in the theme's text colour.
+function UI.Swatch(parent, color, onClick, selected)
+	local chip = Instance.new("TextButton")
+	chip.Text = ""
+	chip.AutoButtonColor = true
+	chip.BackgroundColor3 = color
+	chip.BorderColor3 = selected and UI.Color("BrightText") or UI.Color("Border")
+	chip.BorderSizePixel = selected and 3 or 1
+	chip.Size = UDim2.new(0, 22, 0, 22)
+	chip.LayoutOrder = nextOrder(parent)
+	chip.Parent = parent
+	chip.Activated:Connect(onClick)
+	return chip
+end
+
 -- A horizontal strip. Children given a `width` share it.
-function UI.Row(parent)
+function UI.Row(parent, height)
 	local frame = Instance.new("Frame")
 	frame.BackgroundTransparency = 1
-	frame.Size = UDim2.new(1, 0, 0, ROW)
+	frame.Size = UDim2.new(1, 0, 0, height or ROW)
 	frame.LayoutOrder = nextOrder(parent)
 	frame.Parent = parent
 	UI.List(frame, 6, true)

@@ -1,9 +1,10 @@
 -- ModuleScript: Props
 --
--- Placing props from ServerStorage.Props. Pick one and a see-through copy
--- follows the mouse: it sits ON whatever surface is under the cursor -- floor,
--- wall or ceiling -- snapped to the grid along that surface, and keeps the
--- prop's own rotation with your yaw on top. Click places a real copy.
+-- The Prop tool: placing things from ServerStorage.Props. Choose one and a
+-- see-through copy follows the mouse, resting ON whatever surface is under
+-- the cursor -- floor, wall or ceiling -- snapped to the grid along that
+-- surface, keeping the prop's own rotation with yaw on top. Click places a
+-- real copy; R / Shift+R turn it by the grid angle.
 --
 -- The preview lives under the camera with Archivable off, so it is never
 -- saved, never copied into a play session, and never selectable.
@@ -12,33 +13,24 @@ local ServerStorage = game:GetService("ServerStorage")
 local UserInputService = game:GetService("UserInputService")
 local CollectionService = game:GetService("CollectionService")
 
+local Grid = require(script.Parent.Grid)
 local History = require(script.Parent.History)
+local Tools = require(script.Parent.Tools)
 local Maps = require(script.Parent.Maps)
 
-local Props = {}
+local Props = { Name = "Prop" }
 
-Props.GRIDS = { 0, 1, 2, 4, 8 }   -- studs; 0 is off
-Props.STEPS = { 15, 45, 90 }      -- degrees per R
-Props.grid = 2
-Props.step = 45
+Props.Changed = Instance.new("BindableEvent")   -- the chosen prop changed
 
--- Fires when placement starts or stops, so the panel can show which prop is live.
-Props.Changed = Instance.new("BindableEvent")
-
-local plugin, mouse
-local active, ghost = nil, nil
+local mouse = nil
+local conns = {}
+local chosen, ghost = nil, nil
 local baseRotation = CFrame.new()
 local yaw = 0
 local lastPivot = nil
-local conns = {}
 
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
-
-function Props.Init(p)
-	plugin = p
-	mouse = p:GetMouse()
-end
 
 function Props.Folder()
 	return ServerStorage:FindFirstChild("Props")
@@ -56,8 +48,8 @@ function Props.List()
 	return out
 end
 
-function Props.Active()
-	return active
+function Props.Chosen()
+	return chosen
 end
 
 local function bounds(inst)
@@ -85,17 +77,8 @@ local function ghostify(root)
 	end
 end
 
-local function snap(v, grid, keep)
-	if grid <= 0 then return v end
-	local function s(x) return math.floor(x / grid + 0.5) * grid end
-	return Vector3.new(
-		keep == "X" and v.X or s(v.X),
-		keep == "Y" and v.Y or s(v.Y),
-		keep == "Z" and v.Z or s(v.Z))
-end
-
 local function update()
-	if not ghost then return end
+	if not (ghost and mouse) then return end
 	local ray = mouse.UnitRay
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 4096, params)
 	if not hit then return end
@@ -115,99 +98,87 @@ local function update()
 		+ math.abs(n:Dot(bbCF.UpVector)) * size.Y
 		+ math.abs(n:Dot(bbCF.LookVector)) * size.Z)
 
-	-- Snap along the surface, never off it.
 	local ax, ay, az = math.abs(n.X), math.abs(n.Y), math.abs(n.Z)
-	local keep = (ay >= ax and ay >= az) and "Y" or ((ax >= az) and "X" or "Z")
-	local center = snap(hit.Position + n * half, Props.grid, keep)
+	local keep = "Z"
+	if ay >= ax and ay >= az then keep = "Y" elseif ax >= az then keep = "X" end
+	local center = Grid.Snap(hit.Position + n * half, keep)
 
 	local pivot = CFrame.new(center - bbCF.Position) * rotation
 	ghost:PivotTo(pivot)
 	lastPivot = pivot
 end
 
-local function place()
-	if not (active and lastPivot) then return end
-	local template, pivot = active, lastPivot
-	History.Record("Place " .. template.Name, function()
-		local copy = template:Clone()
-		copy:PivotTo(pivot)
-		copy.Parent = Maps.PropParent()
-	end)
-end
-
-function Props.Stop()
-	-- Disconnected first: Deactivate below fires Deactivation, which would
-	-- otherwise call straight back into here.
-	for _, conn in ipairs(conns) do conn:Disconnect() end
-	table.clear(conns)
-
+local function clearGhost()
 	if ghost then
 		ghost:Destroy()
 		ghost = nil
 	end
-
-	local was = active
-	active, lastPivot = nil, nil
-	if was then
-		if plugin:IsActivated() then plugin:Deactivate() end
-		Props.Changed:Fire()
-	end
+	lastPivot = nil
 end
 
-function Props.Start(template)
-	Props.Stop()
-
-	local preview = template:Clone()
-	if not preview then
-		warn("[Glacier Map Tools] " .. template.Name .. " has Archivable off and cannot be copied")
+local function makeGhost()
+	clearGhost()
+	if not chosen then return end
+	local copy = chosen:Clone()
+	if not copy then
+		Tools.Say(chosen.Name .. " has Archivable off and cannot be copied", true)
 		return
 	end
-
-	active = template
 	yaw = 0
-	baseRotation = template:GetPivot().Rotation
-
-	ghost = preview
+	baseRotation = chosen:GetPivot() - chosen:GetPivot().Position
+	ghost = copy
 	ghost.Name = "__GlacierPropPreview"
 	ghost.Archivable = false
 	ghostify(ghost)
 	ghost.Parent = workspace.CurrentCamera
-	params.FilterDescendantsInstances = { ghost }
-
-	plugin:Activate(true)
-	table.insert(conns, mouse.Move:Connect(update))
-	table.insert(conns, mouse.Button1Down:Connect(place))
-	table.insert(conns, plugin.Deactivation:Connect(Props.Stop))
-	table.insert(conns, UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then return end
-		if input.KeyCode == Enum.KeyCode.R then
-			local back = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-				or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
-			yaw = (yaw + (back and -Props.step or Props.step)) % 360
-			update()
-		elseif input.KeyCode == Enum.KeyCode.Escape then
-			Props.Stop()
-		end
-	end))
-
+	params.FilterDescendantsInstances = { workspace.CurrentCamera }
 	update()
-	Props.Changed:Fire()
 end
 
-local function cycle(list, current)
-	for i, value in ipairs(list) do
-		if value == current then return list[i % #list + 1] end
+local function place()
+	if not (chosen and lastPivot) then return end
+	local template, pivot = chosen, lastPivot
+	local ok, err = History.Record("Place " .. template.Name, function()
+		local copy = template:Clone()
+		copy:PivotTo(pivot)
+		copy.Parent = Maps.PropParent()
+	end)
+	if not ok then Tools.Say(err, true) end
+end
+
+-- Choose a prop and switch to placing it; choosing the same one again stops.
+function Props.Choose(template)
+	if chosen == template and Tools.Current() == "Prop" then
+		Tools.Set("Select")
+		return
 	end
-	return list[1]
+	chosen = template
+	Props.Changed:Fire()
+	if Tools.Current() == "Prop" then makeGhost() else Tools.Set("Prop") end
 end
 
-function Props.CycleGrid()
-	Props.grid = cycle(Props.GRIDS, Props.grid)
+function Props.Enable(m)
+	mouse = m
+	table.insert(conns, m.Move:Connect(update))
+	table.insert(conns, m.Button1Down:Connect(place))
+	table.insert(conns, Grid.Changed.Event:Connect(update))
+	makeGhost()
+	if not chosen then Tools.Say("Choose a prop from the list") end
+end
+
+function Props.Disable()
+	for _, c in ipairs(conns) do c:Disconnect() end
+	conns = {}
+	mouse = nil
+	clearGhost()
+end
+
+function Props.OnKey(input)
+	if input.KeyCode ~= Enum.KeyCode.R then return end
+	local back = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+		or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+	yaw = (yaw + (back and -Grid.angle or Grid.angle)) % 360
 	update()
-end
-
-function Props.CycleStep()
-	Props.step = cycle(Props.STEPS, Props.step)
 end
 
 return Props

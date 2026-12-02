@@ -69,7 +69,7 @@ end
 function Tags.State(name, selected)
 	local count = 0
 	for _, inst in ipairs(selected) do
-		if CollectionService:HasTag(inst, name) then count += 1 end
+		if CollectionService:HasTag(inst, name) then count = count + 1 end
 	end
 	if count == 0 then return "none" end
 	if count == #selected then return "all" end

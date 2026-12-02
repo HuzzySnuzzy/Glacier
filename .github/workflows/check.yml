@@ -16,5 +16,8 @@ jobs:
           unzip -q rojo.zip -d "$HOME/bin"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
+      - name: Install a Lua 5.1 compiler (syntax-checks the plugin)
+        run: sudo apt-get install -y -q lua5.1
+
       - name: Build and check the place
         run: python3 tools/check_place.py

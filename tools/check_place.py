@@ -318,6 +318,49 @@ def check(place, place_rules=True):
     return root, errors, warnings
 
 
+# Globals Luau code in this repo may read: Roblox's and the standard
+# library's. Anything else a script reads as a global is almost always a
+# mistyped local -- which compiles, and fails only when that line runs.
+KNOWN_GLOBALS = {
+    "game", "workspace", "script", "plugin", "settings", "require", "Enum",
+    "Instance", "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2",
+    "BrickColor", "Ray", "RaycastParams", "OverlapParams", "TweenInfo",
+    "DockWidgetPluginGuiInfo", "NumberRange", "NumberSequence", "ColorSequence",
+    "PhysicalProperties", "Faces", "Axes", "Region3", "Rect",
+    "task", "math", "string", "table", "bit32", "os", "utf8", "coroutine", "debug",
+    "print", "warn", "error", "assert", "pcall", "xpcall", "type", "typeof",
+    "tostring", "tonumber", "pairs", "ipairs", "next", "select", "unpack",
+    "setmetatable", "getmetatable", "rawget", "rawset", "rawequal", "tick", "time",
+}
+
+
+def check_plugin_source(plugin_dir):
+    """Syntax and stray globals in the plugin, with a stock Lua 5.1 compiler.
+    The plugin is written in the Lua 5.1 subset of Luau for exactly this; the
+    engine uses Luau-only syntax and cannot be checked this way. Skipped, with
+    a note, where no compiler is installed."""
+    import shutil
+    luac = shutil.which("luac5.1") or shutil.which("luac")
+    if not luac:
+        return [], ["no luac on PATH -- the plugin's Lua syntax was not checked"]
+    errors = []
+    for name in sorted(os.listdir(plugin_dir)):
+        if not name.endswith(".luau"):
+            continue
+        path = os.path.join(plugin_dir, name)
+        result = subprocess.run([luac, "-l", "-p", path], capture_output=True, text=True)
+        if result.returncode != 0:
+            errors.append(f"[plugin] {name}: {result.stderr.strip()}")
+            continue
+        for m in re.finditer(r"([GS])ETGLOBAL\s.*;\s*([A-Za-z_][\w]*)", result.stdout):
+            kind, var = m.group(1), m.group(2)
+            if kind == "S":
+                errors.append(f"[plugin] {name}: assigns the global '{var}' -- a missing `local`?")
+            elif var not in KNOWN_GLOBALS:
+                errors.append(f"[plugin] {name}: reads the global '{var}' -- a mistyped local?")
+    return sorted(set(errors)), []
+
+
 def main():
     if len(sys.argv) > 1:
         place = sys.argv[1]
@@ -351,6 +394,9 @@ def main():
             proot, perrors, _ = check(plugin_out, place_rules=False)
             errors += [f"[plugin] {e}" for e in perrors]
             scripts += sum(1 for n in proot.walk() if n.cls in SCRIPT_CLASSES)
+        serrors, swarnings = check_plugin_source(os.path.join(ROOT, "plugin"))
+        errors += serrors
+        warnings += swarnings
     for w in warnings:
         print("warning:", w)
     for e in errors:
