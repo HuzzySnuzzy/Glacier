@@ -212,6 +212,49 @@ local function createBody(plr, cframe)
 	return body
 end
 
+-- THE RIG every puppet is cloned from. ReplicatedStorage.R6Rig if the place
+-- has one -- export yours there and it is used as it is. Otherwise a plain
+-- R6 is built once, the way Roblox builds a default character, and set up
+-- like a Rig Builder dummy: root anchored, so the server can pin it where
+-- PuppetSync says; limbs free, so animations move them; nothing colliding.
+-- Without this a fresh build could not spawn anybody at all.
+local rigBuilding = false
+
+local function rigTemplate()
+	local authored = ReplicatedStorage:FindFirstChild("R6Rig")
+	if authored then return authored end
+
+	-- Two spawns at once must not build two rigs.
+	while rigBuilding do task.wait() end
+	authored = ReplicatedStorage:FindFirstChild("R6Rig")
+	if authored then return authored end
+
+	rigBuilding = true
+	local ok, rig = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(
+			Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+	end)
+	rigBuilding = false
+	if not ok or not rig then
+		error("no ReplicatedStorage.R6Rig, and building a default one failed: " .. tostring(rig), 0)
+	end
+
+	for _, part in ipairs(rig:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.Anchored = (part.Name == "HumanoidRootPart")
+			part.CanCollide = false
+			part.Massless = true
+		end
+	end
+	local animate = rig:FindFirstChild("Animate")
+	if animate then animate:Destroy() end
+
+	rig.Name = "R6Rig"
+	rig.Parent = ReplicatedStorage
+	print("[Lifecycle] no R6Rig in the place -- built a default one")
+	return rig
+end
+
 local function createPuppet(plr, preferredModel)
 	local plrbody = findRawBody(plr)
 	if not plrbody then
@@ -246,7 +289,7 @@ local function createPuppet(plr, preferredModel)
 	else
 		-- Cloned here rather than unconditionally at the top: the old order
 		-- cloned R6Rig and then threw it away whenever preferredModel was set.
-		Puppet = ReplicatedStorage.R6Rig:Clone()
+		Puppet = rigTemplate():Clone()
 	end
 
 	Puppet.Name = "Puppet"
@@ -314,10 +357,14 @@ local function buildRawBody(plr, cframe)
 	local body = createBody(plr, cframe)
 	if not body then return nil end
 
-	local puppet = createPuppet(plr, lastPreferredModel[plr])
-	if not puppet then
-		body:Destroy()   -- don't leave a headless hull lying around
-		return nil
+	local built, puppet = pcall(createPuppet, plr, lastPreferredModel[plr])
+	if not built or not puppet then
+		-- Don't leave a headless hull lying around: an empty RawBody reads
+		-- as "already alive", and every later spawn request is refused.
+		body:Destroy()
+		local why = built and "the puppet could not be built" or tostring(puppet)
+		warn("[Lifecycle] " .. why)
+		return nil, why
 	end
 
 	return body
@@ -534,8 +581,8 @@ function Lifecycle_API.Spawn(plr, cframe)
 
 	destroyRawBody(plr)
 
-	local body = buildRawBody(plr, cframe)
-	if not body then return false, "buildRawBody failed" end
+	local body, why = buildRawBody(plr, cframe)
+	if not body then return false, why or "buildRawBody failed" end
 	Lifecycle_API.GiveLoadout(plr)
 	PlayerSpawned:Fire(plr, cframe)
 
@@ -792,5 +839,9 @@ Players.PlayerRemoving:Connect(function(plr)
 end)
 
 Registry.Lifecycle = Lifecycle_API
+-- Built now rather than on the first spawn, so pressing Resume does not wait
+-- on it. Failure here is reported again, to the player, by the spawn itself.
+task.spawn(function() pcall(rigTemplate) end)
+
 print("[Lifecycle] API registered")
 return nil

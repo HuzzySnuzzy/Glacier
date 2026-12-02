@@ -35,7 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Missing ones are warnings -- the place builds and runs, those features idle.
 ASSETS = {
     ("ReplicatedStorage", "Vehicles"): "src/ReplicatedStorage/Vehicles.rbxm  (VehicleServer)",
-    ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/R6Rig.rbxm  (the puppet every body wears)",
+    ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/R6Rig.rbxm  (until then a plain default rig is built at runtime)",
     ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/viewmodel.rbxm  (first-person arms)",
 }
 

@@ -96,7 +96,8 @@ weapons). Save each from your Studio place with right-click > Save to File
 as `.rbxm`, into `src/ReplicatedStorage/`:
 
 - `Vehicles` -- the vehicle library
-- `R6Rig` -- the puppet every body wears
+- `R6Rig` -- the puppet every body wears (without it, a plain default R6
+  is built at runtime)
 - `viewmodel` -- the first-person arms
 - one Model per weapon and item, named exactly like its module
   (`ak47`, `glock`, `Knife`, `HEGrenade`, ...)

@@ -296,12 +296,21 @@ local function doSpawn(player)
 	-- and nothing to retry. A refusal comes back with the spawn system's own
 	-- reason ("unassigned (Neutral)", "no spawn points tagged...") rather than
 	-- being flattened into a generic failure.
-	local ok, reason = G.Respawn(player)
+	--
+	-- PROTECTED. An error in here used to kill this thread with pending still
+	-- set, and from then on every Resume returned at the guard at the top of
+	-- this function: a button that did nothing, forever, with the only clue
+	-- one error line from the first press.
+	local called, ok, reason = pcall(G.Respawn, player)
+	if not called then ok, reason = false, ok end
 
 	pending[player] = nil
 
 	if not ok then
 		warn(("[Gungame] spawn refused for %s: %s"):format(player.Name, tostring(reason)))
+		-- Said to the player too: from their side a refusal and a broken
+		-- button look identical.
+		G.Tell(player, "[spawn] could not spawn: " .. tostring(reason), true)
 		-- Drop the latch: leaving it high means the next legitimate request
 		-- isn't a rising edge and the watcher ignores it.
 		setPlayerSpawnReq:Fire(player, false)
