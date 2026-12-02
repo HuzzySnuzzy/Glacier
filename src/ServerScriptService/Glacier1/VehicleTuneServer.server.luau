@@ -24,15 +24,7 @@ local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local VehicleDefs  = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 
-local function ensureRemote(name)
-	local remote = ReplicatedStorage:FindFirstChild(name)
-	if not remote then
-		remote = Instance.new("RemoteEvent")
-		remote.Name = name
-		remote.Parent = ReplicatedStorage
-	end
-	return remote
-end
+local ensureRemote = Glacier.EnsureRemote
 
 local VehicleTune = ensureRemote("VehicleTune")
 

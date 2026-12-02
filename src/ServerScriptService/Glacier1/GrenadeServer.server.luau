@@ -42,15 +42,7 @@ end
 -- REMOTES AND FOLDERS
 --=====================================================================
 
-local function ensureRemote(name)
-	local remote = ReplicatedStorage:FindFirstChild(name)
-	if not remote then
-		remote = Instance.new("RemoteEvent")
-		remote.Name = name
-		remote.Parent = ReplicatedStorage
-	end
-	return remote
-end
+local ensureRemote = Glacier.EnsureRemote
 
 -- Unreliable: a flash is a thing that happens now or not at all, and a
 -- retransmitted one arriving after the white has faded is worse than a

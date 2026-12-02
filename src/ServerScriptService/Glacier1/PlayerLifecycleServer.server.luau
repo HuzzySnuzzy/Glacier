@@ -38,14 +38,7 @@ local ADMIN_USER_IDS = {
 -- Find-or-create, because Glacier1 also touches ConsoleLog and script start
 -- order between the two isn't guaranteed. Two instances named "ConsoleLog"
 -- would mean the client listens to one and the server fires the other.
-local function ensureRemote(name, class)
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing then return existing end
-	local remote = Instance.new(class or "RemoteEvent")
-	remote.Name = name
-	remote.Parent = ReplicatedStorage
-	return remote
-end
+local ensureRemote = Glacier.EnsureRemote
 
 local ConsoleLog    = ensureRemote("ConsoleLog")
 local CreateBody    = ensureRemote("CreateBody")

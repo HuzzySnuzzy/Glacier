@@ -53,15 +53,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 -- REMOTES
 --=====================================================================
 
-local function ensureRemote(name)
-	local remote = ReplicatedStorage:FindFirstChild(name)
-	if not remote then
-		remote = Instance.new("RemoteEvent")
-		remote.Name = name
-		remote.Parent = ReplicatedStorage
-	end
-	return remote
-end
+local ensureRemote = Glacier.EnsureRemote
 
 local UseItem = ensureRemote("UseItem")
 

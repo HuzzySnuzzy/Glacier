@@ -40,14 +40,7 @@ local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 -- REMOTES
 --=====================================================================
 
-local function ensureRemote(name, class)
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing then return existing end
-	local remote = Instance.new(class or "RemoteEvent")
-	remote.Name = name
-	remote.Parent = ReplicatedStorage
-	return remote
-end
+local ensureRemote = require(ReplicatedStorage:WaitForChild("Glacier")).EnsureRemote
 
 local FireWeapon   = ensureRemote("FireWeapon")
 local ReloadWeapon = ensureRemote("ReloadWeapon")

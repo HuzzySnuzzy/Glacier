@@ -130,6 +130,23 @@ function Glacier.TryRemote(name)
 	return ReplicatedStorage:FindFirstChild(name)
 end	
 
+-- Find-or-create: the OWNER's half of the pair above. The script a remote
+-- belongs to calls this to publish it; everything else calls Remote and
+-- waits. Server only -- a client creating a remote makes one nobody listens
+-- to. Every server system used to carry its own copy of this.
+function Glacier.EnsureRemote(name, class)
+	if not IS_SERVER then
+		error(("[Glacier] EnsureRemote('%s') is server-only; clients use Glacier.Remote")
+			:format(tostring(name)), 2)
+	end
+	local existing = ReplicatedStorage:FindFirstChild(name)
+	if existing then return existing end
+	local remote = Instance.new(class or "RemoteEvent")
+	remote.Name = name
+	remote.Parent = ReplicatedStorage
+	return remote
+end
+
 --=====================================================================
 -- MODULE TABLE
 --=====================================================================

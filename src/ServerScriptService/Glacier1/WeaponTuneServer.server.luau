@@ -20,15 +20,7 @@ local Config       = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local WeaponTuning = require(ReplicatedStorage:WaitForChild("WeaponTuning"))
 
-local function ensureRemote(name)
-	local remote = ReplicatedStorage:FindFirstChild(name)
-	if not remote then
-		remote = Instance.new("RemoteEvent")
-		remote.Name = name
-		remote.Parent = ReplicatedStorage
-	end
-	return remote
-end
+local ensureRemote = Glacier.EnsureRemote
 
 -- Client -> server: "set this field". Server -> client: "apply this field".
 -- One remote, two directions, because the payload is identical in both.

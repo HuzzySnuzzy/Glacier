@@ -40,15 +40,7 @@ local SERVER = FCVAR.REPLICATED
 -- REMOTES
 --=====================================================================
 
-local function ensureRemote(name, class)
-	local remote = ReplicatedStorage:FindFirstChild(name)
-	if not remote then
-		remote = Instance.new(class or "RemoteEvent")
-		remote.Name = name
-		remote.Parent = ReplicatedStorage
-	end
-	return remote
-end
+local ensureRemote = Glacier.EnsureRemote
 
 local EnterVehicle = ensureRemote("EnterVehicle")
 local ExitVehicle  = ensureRemote("ExitVehicle")
