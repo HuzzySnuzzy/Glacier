@@ -299,6 +299,14 @@ Define("cl_standingCamHeight", 2, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("cl_crouchingCamHeight", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("cl_proneCamHeight", 0, FCVAR.REPLICATED + FCVAR.CHEAT)
 
+-- STAIR SMOOTHING (Source's smoothstairs). A step is climbed in one physics
+-- tick; the view follows it over about a tenth of a second instead of
+-- jolting. _speed is the slowest it catches up, in studs/s (Source's 150
+-- units/s); _rate is how much faster it goes per stud it is behind.
+Define("cl_smoothstairs", true, FCVAR.CLIENT)
+Define("cl_smoothstairs_speed", 13.6, FCVAR.CLIENT)
+Define("cl_smoothstairs_rate", 16, FCVAR.CLIENT)
+
 --=====================================================================
 -- VIEW BOB  (GoldSrc cvar names)
 --=====================================================================

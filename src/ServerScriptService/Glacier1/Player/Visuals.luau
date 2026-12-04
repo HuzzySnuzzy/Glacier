@@ -79,6 +79,58 @@ local function renderPosition(body)
 	end
 	return prev:Lerp(cur, State.tickAlpha)
 end
+
+--=====================================================================
+-- STAIR SMOOTHING  (Source: C_BasePlayer::SmoothViewOnStairs)
+--=====================================================================
+-- A step is climbed in ONE physics tick: the hull is lifted by up to
+-- sv_stepsize, and on the way down ground-stick drops it the same way. Right
+-- for the hull, wrong for the eye -- a 1.6-stud jolt per stair, up and down,
+-- is the bounce. So the camera alone trails it: on the ground, a change in
+-- height goes into stairLag instead of the view, and the lag is paid back at
+-- no less than cl_smoothstairs_speed (Source's 150 units/s), faster the
+-- further behind it is. A gentle ramp rises slower than that and is followed
+-- exactly. Jumps, landings, ladders, noclip and crouching add nothing; a lag
+-- already running when one starts is finished, not dropped.
+--
+-- View only, as in Source: shots and use traces still start at the true eye.
+local stairLag = 0          -- studs the eye trails the body (negative: below)
+local stairLastY = nil
+local stairWasEligible = false
+
+local function smoothStairs(y, dt, bodyScale, snapped)
+	if Config.cl_smoothstairs == false or snapped or not stairLastY then
+		stairLag, stairLastY, stairWasEligible = 0, y, false
+		return 0
+	end
+
+	local dy = y - stairLastY
+	stairLastY = y
+
+	local step = (Config.sv_stepsize or 1.63) * bodyScale
+	local eligible = State.isGrounded and not State.onLadder and not State.noclip
+		and not State.isInStanceTransition
+	-- Grounded this frame and the last, and no more than a step or two: one
+	-- slow frame can span two ticks, but anything bigger is a teleport.
+	if eligible and stairWasEligible and math.abs(dy) <= step * 2 then
+		stairLag -= dy
+	end
+	stairWasEligible = eligible
+
+	-- A long, fast staircase settles where catching up matches the climb
+	-- (about a step behind at full run); the clamp is only a backstop.
+	local maxLag = step * 1.5
+	stairLag = math.clamp(stairLag, -maxLag, maxLag)
+
+	local mag = math.abs(stairLag)
+	if mag > 0 then
+		local speed = math.max(Config.cl_smoothstairs_speed or 13.6,
+			(Config.cl_smoothstairs_rate or 16) * mag)
+		mag = math.max(mag - speed * dt, 0)
+		stairLag = (stairLag < 0) and -mag or mag
+	end
+	return stairLag
+end
 --=====================================================================
 -- PUBLIC STATE
 --=====================================================================
@@ -1341,7 +1393,9 @@ function Visuals.Update(deltaTime)
 	State.currentCamHeight = (State.currentCamHeight or targetCamHeight)
 		+ (targetCamHeight - (State.currentCamHeight or targetCamHeight)) * camAlpha
 	
+	local snapped = State.snapRender   -- read before renderPosition clears it
 	local renderPos = renderPosition(body)
+	local eyeLag = smoothStairs(renderPos.Y, deltaTime * (State.timeScale or 1), bodyScale, snapped)
 
 	puppet.PrimaryPart.CFrame = CFrame.new(renderPos)
 		* CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
@@ -1358,7 +1412,7 @@ function Visuals.Update(deltaTime)
 
 	local camRotation = CFrame.Angles(0, math.rad(State.cameraX - viewPunch.X), 0)
 		* CFrame.Angles(math.rad(State.cameraY + viewPunch.Y), 0, 0)
-	local baseCamCFrame = CFrame.new(renderPos + Vector3.new(0, State.currentCamHeight, 0))
+	local baseCamCFrame = CFrame.new(renderPos + Vector3.new(0, State.currentCamHeight + eyeLag, 0))
 		* camRotation
 	-- Roll pivots around the FINAL view axis, so it goes on after pitch, yaw
 	-- and view punch. Physics computes the angle from lateral velocity.
