@@ -46,7 +46,7 @@ local ITEM_FOLDERS = { Weapons = true, Items = true }
 local KNOWN = { Weapons = true, Items = true, Maps = true, Assets = true, PackInfo = true }
 
 local installed = {}   -- in install order
-local fromPack = setmetatable({}, { __mode = "k" })   -- [Instance] = true: placed by a pack
+local fromPack = setmetatable({}, { __mode = "k" })   -- [Instance] = name of the pack that placed it
 
 local function ensureFolder(parent, name)
 	local folder = parent:FindFirstChild(name)
@@ -96,10 +96,14 @@ local function place(inst, parent, pack, what)
 			inst:Destroy()
 			return false
 		end
-		table.insert(pack.notes, ("replaces the %s %s"):format(what, inst.Name))
+		-- Overriding is what load order is for, so it is reported once per
+		-- pack (below), not warned about once per thing.
+		local from = fromPack[existing] or "the place"
+		pack.replaced[from] = pack.replaced[from] or {}
+		table.insert(pack.replaced[from], inst.Name)
 		existing:Destroy()
 	end
-	fromPack[inst] = true
+	fromPack[inst] = ("%s [%s]"):format(pack.name, pack.source)
 	inst.Parent = parent
 	return true
 end
@@ -165,6 +169,7 @@ local function install(root, source)
 		source = source,
 		classes = {}, maps = {}, assets = {},
 		missingModels = {}, notes = {},
+		replaced = {},   -- [earlier pack's name] = { names }
 	}
 
 	stripScripts(root, pack)
@@ -198,6 +203,10 @@ local function install(root, source)
 	table.insert(installed, pack)
 	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d assets")
 		:format(pack.name, source, #pack.classes, #pack.maps, #pack.assets))
+	for from, names in pairs(pack.replaced) do
+		print(("[Packs] %s [%s] overrides %d from %s: %s")
+			:format(pack.name, source, #names, from, table.concat(names, ", ")))
+	end
 	for _, note in ipairs(pack.notes) do
 		warn(("[Packs] %s: %s"):format(pack.name, note))
 	end

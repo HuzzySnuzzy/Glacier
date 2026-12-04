@@ -25,8 +25,8 @@ Every pack goes through the same install, so a pack that works from the repo
 works from an asset ID.
 
 **A later pack wins.** Anything already installed under the same name is
-replaced, with a warning in the output, so a pack that overrides another goes
-after it.
+replaced, and the output says so in one line per pack ("X overrides 10 from
+Base: ..."), so a pack that overrides another goes after it.
 
 ## What a pack looks like
 

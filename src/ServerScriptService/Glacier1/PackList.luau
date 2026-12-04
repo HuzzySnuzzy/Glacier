@@ -14,5 +14,8 @@
 -- Also from the console, for trying one out: pack_load <id>, pack_list.
 
 return {
-	-- 1234567890,   -- e.g. a rifle pack
+	126380397734028,   -- GLA1 Base Pack: the core weapons, with their world models.
+	                   -- Overrides ServerStorage.Packs.Base where both have a thing;
+	                   -- Base still supplies the rest (grenades, Torch) and is what
+	                   -- you play with when this cannot load.
 }
