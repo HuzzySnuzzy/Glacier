@@ -1,0 +1,465 @@
+-- ModuleScript: Flares
+-- Camera glare and lens flare from the lights a map marks.
+--
+-- TAGS, on a Light (PointLight, SpotLight, SurfaceLight), or on the part,
+-- attachment or model holding one -- MapTags lists both, so Map Tools offers
+-- them:
+--
+--   LightGlare   a bloom halo and a horizontal streak where the light is,
+--                while you can see it, plus a faint veil over the whole view
+--                when you look straight into it
+--   LensFlare    ghosts strung across the screen through its centre, the way
+--                a camera's lens reflects a bright source
+--
+-- A light can carry both. INTENSITY is the light's Brightness times
+-- r_glare_scale (or r_flare_scale), faded by distance (r_glare_distance), by
+-- how much of it is hidden, and by whether a spot or surface light is aimed
+-- at you. A flare also fades as the light leaves the middle of the screen. A
+-- disabled light (Enabled false) gives nothing; a tag with no light under it
+-- counts as a white light of Brightness 1.
+--
+-- VISIBILITY is a ray from the camera to the light, throttled to a few per
+-- frame and eased, so a light passing behind a pillar fades rather than
+-- blinks. See-through parts let it through, dimmed by how solid they are:
+-- glass dims a glare, a wall stops it.
+--
+-- Drawn in 2D on a ScreenGui under the HUD, from rounded frames -- there are
+-- no image assets to upload or lose.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+
+local Flares = {}
+
+local TAG_GLARE = "LightGlare"   -- MapTags; keep in step
+local TAG_FLARE = "LensFlare"
+
+local MAX_DRAWN = 16          -- the brightest this many are drawn; the rest wait
+local RAYS_PER_FRAME = 8      -- occlusion tests per frame, shared by every light
+local CHECK_INTERVAL = 0.05   -- seconds between tests of any one light
+local FADE_RATE = 14          -- how fast visibility eases, per second
+
+-- The halo: concentric discs, faint and wide to small and bright, which
+-- read as one soft falloff. `size` is of the halo's diameter.
+local HALO = {
+	{ size = 1.00, alpha = 0.07 },
+	{ size = 0.62, alpha = 0.10 },
+	{ size = 0.38, alpha = 0.16 },
+	{ size = 0.20, alpha = 0.30 },
+	{ size = 0.08, alpha = 0.85, core = true },
+}
+
+-- The flare's ghosts, along the line from the light through the middle of
+-- the screen: t = 1 is the centre, 2 the light's mirror image. Each is tinted
+-- the way lens coatings tint reflections, times the light's own colour.
+local GHOSTS = {
+	{ t = 0.55, size = 0.050, alpha = 0.16, tint = Color3.fromRGB(255, 190, 120) },
+	{ t = 0.80, size = 0.022, alpha = 0.26, tint = Color3.fromRGB(170, 255, 180) },
+	{ t = 1.20, size = 0.090, alpha = 0.09, tint = Color3.fromRGB(140, 170, 255) },
+	{ t = 1.45, size = 0.032, alpha = 0.20, tint = Color3.fromRGB(255, 140, 220) },
+	{ t = 1.90, size = 0.150, alpha = 0.06, tint = Color3.fromRGB(255, 220, 160) },
+}
+
+local WHITE = Color3.new(1, 1, 1)
+
+local sources = {}   -- [tagged Instance] = source
+local gui, veil
+local frameId = 0
+
+--=====================================================================
+-- SOURCES
+--=====================================================================
+
+local function lightOf(inst)
+	if inst:IsA("Light") then return inst end
+	return inst:FindFirstChildWhichIsA("Light", true)
+end
+
+-- What the light is mounted on, and where that is. The holder is also what
+-- the occlusion ray is allowed to hit: a bulb does not hide itself.
+local function mountOf(src)
+	local at = src.light and src.light.Parent or src.inst
+	if at:IsA("Attachment") then
+		return at.Parent, at.WorldPosition, at.WorldCFrame
+	elseif at:IsA("BasePart") then
+		return at, at.Position, at.CFrame
+	elseif at:IsA("Model") then
+		local pivot = at:GetPivot()
+		return nil, pivot.Position, pivot
+	end
+	return nil, nil, nil
+end
+
+-- 0..1: how squarely a spot or surface light points at the camera. A point
+-- light shines every way and is always 1.
+local function aimFactor(light, cf, pos, camPos)
+	if not light or not cf then return 1 end
+	if not (light:IsA("SpotLight") or light:IsA("SurfaceLight")) then return 1 end
+	local facing = cf:VectorToWorldSpace(Vector3.FromNormalId(light.Face))
+	local toCam = camPos - pos
+	if toCam.Magnitude < 1e-3 then return 1 end
+	local cos = facing:Dot(toCam.Unit)
+	local edge = math.cos(math.rad(math.clamp(light.Angle, 0, 180) / 2))
+	-- Soft at the edge of the cone rather than switched.
+	return math.clamp((cos - edge) / math.max(1 - edge, 0.05) * 3, 0, 1)
+end
+
+local function hideSource(src)
+	if src.glareGui then src.glareGui.root.Visible = false end
+	if src.flareGui then src.flareGui.root.Visible = false end
+end
+
+local function dropSource(src)
+	if src.glareGui then src.glareGui.root:Destroy() end
+	if src.flareGui then src.flareGui.root:Destroy() end
+end
+
+local function add(inst, flag)
+	local src = sources[inst]
+	if not src then
+		src = { inst = inst, vis = 0, target = 0, nextCheck = 0, lightCheck = 0 }
+		sources[inst] = src
+	end
+	src[flag] = true
+end
+
+local function remove(inst, flag)
+	local src = sources[inst]
+	if not src then return end
+	src[flag] = nil
+	if not (src.glare or src.flare) then
+		dropSource(src)
+		sources[inst] = nil
+	end
+end
+
+--=====================================================================
+-- OCCLUSION
+--=====================================================================
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+local filterBody, filterPuppet, filterCam = false, false, false
+
+-- Your own hull, puppet and viewmodel (which lives under the camera) are
+-- never in the way of what you see.
+local function refreshFilter(cam)
+	if filterBody == State.playerBody and filterPuppet == State.playerPuppet and filterCam == cam then
+		return
+	end
+	filterBody, filterPuppet, filterCam = State.playerBody, State.playerPuppet, cam
+	local list = { cam }
+	if State.playerBody then table.insert(list, State.playerBody) end
+	if State.playerPuppet then table.insert(list, State.playerPuppet) end
+	rayParams.FilterDescendantsInstances = list
+end
+
+local function visibility(src, mount, from, to)
+	local dir = to - from
+	local dist = dir.Magnitude
+	if dist < 0.5 then return 1 end
+	local unit = dir / dist
+
+	local vis = 1
+	local origin = from
+	local remaining = dist - 0.3   -- stop short of the light itself
+	for _ = 1, 4 do
+		if remaining <= 0 then return vis end
+		local hit = Workspace:Raycast(origin, unit * remaining, rayParams)
+		if not hit then return vis end
+
+		local part = hit.Instance
+		if part == mount or part:IsDescendantOf(src.inst) then return vis end
+
+		-- Through what can be seen through, dimmed by how solid it is.
+		local clear = hit.Material == Enum.Material.Water and 0.5 or part.Transparency
+		if clear < 0.25 then return 0 end
+		vis *= clear
+		if vis < 0.05 then return 0 end
+
+		local travelled = (hit.Position - origin).Magnitude + 0.05
+		origin = hit.Position + unit * 0.05
+		remaining -= travelled
+	end
+	return vis
+end
+
+--=====================================================================
+-- DRAWING
+--=====================================================================
+
+local function disc(parent, z)
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.BorderSizePixel = 0
+	f.BackgroundTransparency = 1
+	f.ZIndex = z
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = f
+	f.Parent = parent
+	return f
+end
+
+local function group(name)
+	local root = Instance.new("Frame")
+	root.Name = name
+	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromOffset(0, 0)
+	root.ZIndex = 2   -- over the veil
+	root.Visible = false
+	root.Parent = gui
+	return root
+end
+
+-- Rebuilt if the ScreenGui ever goes, and every source's drawing with it.
+local function ensureGui()
+	if gui and gui.Parent then return true end
+	local plr = Players.LocalPlayer
+	local playerGui = plr and plr:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then return false end
+
+	for _, src in pairs(sources) do
+		src.glareGui, src.flareGui = nil, nil
+	end
+
+	gui = Instance.new("ScreenGui")
+	gui.Name = "GlacierFlares"
+	gui.IgnoreGuiInset = true   -- viewport pixels map straight onto it
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = -10      -- under the HUD and every menu
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+
+	veil = Instance.new("Frame")
+	veil.Name = "Veil"
+	veil.BorderSizePixel = 0
+	veil.Size = UDim2.fromScale(1, 1)
+	veil.BackgroundTransparency = 1
+	veil.ZIndex = 1
+	veil.Parent = gui
+	return true
+end
+
+local function glareGuiOf(src)
+	if src.glareGui then return src.glareGui end
+	local root = group("Glare")
+	local layers = {}
+	for i in ipairs(HALO) do layers[i] = disc(root, 2 + i) end
+
+	local streak = Instance.new("Frame")
+	streak.AnchorPoint = Vector2.new(0.5, 0.5)
+	streak.BorderSizePixel = 0
+	streak.BackgroundColor3 = WHITE
+	streak.ZIndex = 2
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fade.Parent = streak
+	streak.Parent = root
+
+	src.glareGui = { root = root, layers = layers, streak = streak }
+	return src.glareGui
+end
+
+local function flareGuiOf(src)
+	if src.flareGui then return src.flareGui end
+	local root = group("Flare")
+	local ghosts = {}
+	for i in ipairs(GHOSTS) do ghosts[i] = disc(root, 1) end
+	src.flareGui = { root = root, ghosts = ghosts }
+	return src.flareGui
+end
+
+local function multiply(a, b)
+	return Color3.new(a.R * b.R, a.G * b.G, a.B * b.B)
+end
+
+-- Saturating: twice as bright is not twice as opaque, and nothing is ever
+-- fully solid.
+local function opacityOf(intensity)
+	return 1 - math.exp(-intensity)
+end
+
+local function drawGlare(src, view, intensity)
+	local g = glareGuiOf(src)
+	local opacity = opacityOf(intensity)
+	local size = view.Y * (0.10 + 0.08 * math.min(intensity, 2))
+
+	g.root.Position = UDim2.fromOffset(src.screen.X, src.screen.Y)
+	for i, def in ipairs(HALO) do
+		local layer = g.layers[i]
+		local px = size * def.size
+		layer.Size = UDim2.fromOffset(px, px)
+		layer.BackgroundColor3 = def.core and src.color:Lerp(WHITE, 0.7) or src.color
+		layer.BackgroundTransparency = 1 - math.clamp(def.alpha * opacity, 0, 1)
+	end
+	g.streak.Size = UDim2.fromOffset(view.X * 0.35 * math.sqrt(math.min(intensity, 2)),
+		math.max(2, view.Y * 0.004))
+	g.streak.BackgroundColor3 = src.color:Lerp(WHITE, 0.4)
+	g.streak.BackgroundTransparency = 1 - 0.55 * opacity
+	g.root.Visible = true
+end
+
+local function drawFlare(src, view, center, intensity)
+	local f = flareGuiOf(src)
+	local opacity = opacityOf(intensity)
+	local toCenter = center - src.screen
+	for i, def in ipairs(GHOSTS) do
+		local ghost = f.ghosts[i]
+		local at = src.screen + toCenter * def.t
+		local px = view.Y * def.size
+		ghost.Position = UDim2.fromOffset(at.X, at.Y)
+		ghost.Size = UDim2.fromOffset(px, px)
+		ghost.BackgroundColor3 = multiply(def.tint, src.color:Lerp(WHITE, 0.5))
+		ghost.BackgroundTransparency = 1 - math.clamp(def.alpha * opacity, 0, 0.9)
+	end
+	f.root.Visible = true
+end
+
+local function hideAll()
+	for _, src in pairs(sources) do hideSource(src) end
+	if veil then veil.BackgroundTransparency = 1 end
+end
+
+--=====================================================================
+-- UPDATE
+--=====================================================================
+
+local candidates = {}
+
+local function byStrength(a, b) return a.strength > b.strength end
+
+function Flares.Update(dt)
+	local glareOn = Config.r_glare ~= false
+	local flareOn = Config.r_flare ~= false
+	local cam = Workspace.CurrentCamera
+	if not (glareOn or flareOn) or not cam or not next(sources) then
+		hideAll()
+		return
+	end
+	if not ensureGui() then return end
+	refreshFilter(cam)
+
+	frameId += 1
+	local now = os.clock()
+	local view = cam.ViewportSize
+	local center = view / 2
+	local halfDiag = math.max(center.Magnitude, 1)
+	local camPos = cam.CFrame.Position
+	local falloff = math.max(Config.r_glare_distance or 150, 1)
+	local rays = RAYS_PER_FRAME
+
+	table.clear(candidates)
+	for inst, src in pairs(sources) do
+		local active = false
+		if inst.Parent and inst:IsDescendantOf(Workspace) then
+			-- The light is found once and re-looked-for now and then, so one
+			-- added to a tagged part later is picked up.
+			if not (src.light and src.light.Parent) and now >= src.lightCheck then
+				src.light = lightOf(inst)
+				src.lightCheck = now + 1
+			end
+			local light = src.light
+			local brightness = 1
+			if light then brightness = light.Enabled and light.Brightness or 0 end
+
+			local mount, pos, cf = mountOf(src)
+			if pos and brightness > 0 then
+				local sp, onScreen = cam:WorldToViewportPoint(pos)
+				if onScreen and sp.Z > 0 then
+					local distance = (pos - camPos).Magnitude
+					local fall = 1 / (1 + (distance / falloff) ^ 2)
+					local aim = aimFactor(light, cf, pos, camPos)
+					if fall > 0.01 and aim > 0 then
+						active = true
+						if now >= src.nextCheck and rays > 0 then
+							rays -= 1
+							src.nextCheck = now + CHECK_INTERVAL
+							src.target = visibility(src, mount, camPos, pos)
+						end
+						src.screen = Vector2.new(sp.X, sp.Y)
+						src.base = brightness * fall * aim
+						src.color = light and light.Color or WHITE
+					end
+				end
+			end
+		end
+
+		if active then
+			src.vis += (src.target - src.vis) * math.min(1, FADE_RATE * dt)
+			src.strength = src.base * src.vis
+			if src.strength > 0.005 then table.insert(candidates, src) end
+		else
+			-- Gone from view: no fade to draw at a stale spot, and tested
+			-- afresh the moment it comes back.
+			src.vis, src.target, src.nextCheck = 0, 0, 0
+		end
+	end
+
+	table.sort(candidates, byStrength)
+
+	local glareScale = math.max(Config.r_glare_scale or 1, 0)
+	local flareScale = math.max(Config.r_flare_scale or 1, 0)
+	local veilAmount, veilR, veilG, veilB = 0, 0, 0, 0
+
+	for i, src in ipairs(candidates) do
+		if i > MAX_DRAWN then break end
+		src.drawn = frameId
+		local centered = 1 - math.clamp((src.screen - center).Magnitude / halfDiag, 0, 1)
+
+		local glare = (glareOn and src.glare) and src.strength * glareScale or 0
+		if glare > 0.01 then
+			drawGlare(src, view, glare)
+			-- The veil: looking straight into a light washes out the view.
+			local w = glare * centered * centered
+			veilAmount += w
+			veilR += src.color.R * w
+			veilG += src.color.G * w
+			veilB += src.color.B * w
+		elseif src.glareGui then
+			src.glareGui.root.Visible = false
+		end
+
+		local flare = (flareOn and src.flare) and src.strength * flareScale * centered or 0
+		if flare > 0.01 then
+			drawFlare(src, view, center, flare)
+		elseif src.flareGui then
+			src.flareGui.root.Visible = false
+		end
+	end
+
+	for _, src in pairs(sources) do
+		if src.drawn ~= frameId then hideSource(src) end
+	end
+
+	if veilAmount > 0.001 then
+		veil.BackgroundColor3 = Color3.new(veilR / veilAmount, veilG / veilAmount, veilB / veilAmount)
+			:Lerp(WHITE, 0.5)
+		veil.BackgroundTransparency = 1 - math.clamp(veilAmount * 0.12, 0, 0.3)
+	else
+		veil.BackgroundTransparency = 1
+	end
+end
+
+--=====================================================================
+-- INIT
+--=====================================================================
+
+function Flares.Init()
+	for tag, flag in pairs({ [TAG_GLARE] = "glare", [TAG_FLARE] = "flare" }) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do add(inst, flag) end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function(inst) add(inst, flag) end)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst) remove(inst, flag) end)
+	end
+end
+
+return Flares

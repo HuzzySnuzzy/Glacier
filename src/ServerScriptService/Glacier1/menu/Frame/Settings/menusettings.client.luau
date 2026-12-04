@@ -751,6 +751,18 @@ section("Video", "World")
 
 cvarToggle("Video", "cl_tracers", "Bullet tracers")
 
+section("Video", "Lights")
+
+cvarToggle("Video", "r_glare", "Light glare",
+	"A halo and streak around bright lights you can see, and a wash over " ..
+	"the view when you look straight into one.")
+cvarSlider("Video", "r_glare_scale", "Glare strength",
+	"Times each light's own brightness.", 0, 3, 0.05, two)
+cvarToggle("Video", "r_flare", "Lens flare",
+	"Reflections strung across the screen when you look toward a bright light.")
+cvarSlider("Video", "r_flare_scale", "Flare strength",
+	"Times each light's own brightness.", 0, 3, 0.05, two)
+
 section("Video", "Use prompts")
 
 cvarToggle("Video", "cl_usePrompts", "Show use prompts",

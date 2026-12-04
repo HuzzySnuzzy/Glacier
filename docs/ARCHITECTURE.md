@@ -99,6 +99,8 @@ Input.UpdateWishDir
 Vehicle.Update            → if seated: Debug, Crosshair, Sounds; done
 Physics.Update            fixed-step kinematic sim; publishes State.tickAlpha
 Character → Weapons.PreRender → Visuals → Weapons.Update → Debug → Crosshair → Sounds
+— then, whichever path the frame took —
+Flares.Update             glare and lens flare, from wherever the camera ended up
 ```
 
 Stepping before drawing is deliberate (see the comment above that loop).

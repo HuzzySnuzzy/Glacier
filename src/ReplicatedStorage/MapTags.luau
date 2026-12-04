@@ -38,6 +38,18 @@ return {
 		system = "Physics",
 	},
 	{
+		name = "LightGlare",
+		label = "Light glare",
+		help = "On a light, or the part holding one: a halo and streak on screen while you can see it. As strong as the light's Brightness (times r_glare_scale); a spot or surface light only glares at whoever it points at.",
+		system = "Flares",
+	},
+	{
+		name = "LensFlare",
+		label = "Lens flare",
+		help = "On a light, or the part holding one: lens ghosts across the screen when you look toward it. As strong as the light's Brightness (times r_flare_scale). Best kept for a few bright lights.",
+		system = "Flares",
+	},
+	{
 		name = "GlacierUse",
 		label = "Usable (+use)",
 		help = "Shows a use prompt when aimed at. UseVerb and UseLabel attributes set its text; a script still has to decide what using it does.",

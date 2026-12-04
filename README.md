@@ -62,7 +62,7 @@ it to a file -- put it in `src/ReplicatedStorage/Maps/` so the repo has it
 both get built).
 
 **Tags**: the engine's tags as toggles on the selection, each saying what it
-does -- spawns, clip brushes, ladders, usables -- from
+does -- spawns, clip brushes, ladders, usables, light glare and lens flare -- from
 `ReplicatedStorage.MapTags`. Spawn arrows show which way each spawn faces.
 
 Every change is one Ctrl+Z.

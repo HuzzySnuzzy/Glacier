@@ -23,6 +23,7 @@ local Interact = require(script.Interact)
 local Grenades = require(script.Grenades)
 local Bullets = require(script.Bullets)
 local Spectate = require(script.Spectate)
+local Flares = require(script.Flares)
 local SoundReceiver = require(script.SoundReceiver)
 local ServerDebug = require(script.ServerDebug)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
@@ -41,6 +42,7 @@ Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()
 Spectate.Init()
+Flares.Init()
 SoundReceiver.Init()
 ServerDebug.Init()
 Vehicle.Init()
@@ -283,7 +285,7 @@ end)
 -- Stepping first makes the accumulator fresh, so the leftover is a real
 -- fraction of a step and the lerp lands exactly where real time says it should
 -- -- one step behind, constantly, which reads as smooth rather than as lag.
-RunService.RenderStepped:Connect(function(deltaTime)
+local function frame(deltaTime)
 	local ts = math.clamp(Config.Values.host_timescale or 1, 0.01, 10)
 	State.timeScale = ts
 
@@ -358,6 +360,16 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Debug.Update(deltaTime)         -- REAL time
 	Crosshair.Update(sdt)
 	Sounds.Update(sdt)
+end
+
+RunService.RenderStepped:Connect(function(deltaTime)
+	frame(deltaTime)
+	-- AFTER the frame, whichever way it went -- dead, driving or on foot --
+	-- because it draws where lights are on screen, and that is only known
+	-- once something has placed the camera. Inside frame() it would be cut
+	-- off by the early returns, and a glare would hang on screen through a
+	-- death or a ride in a car.
+	Flares.Update(deltaTime)
 end)
 
 -- Server Sync

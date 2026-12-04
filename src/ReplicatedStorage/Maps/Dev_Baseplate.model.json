@@ -944,6 +944,237 @@
             "TopSurface": "Smooth",
             "BottomSurface": "Smooth"
           }
+        },
+        {
+          "name": "LampPole",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              12,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  16,
+                  6.0,
+                  16
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.2,
+              0.2,
+              0.22
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "LampBulb",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1.2,
+              1.2,
+              1.2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  16,
+                  12.6,
+                  16
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1.0,
+              0.82,
+              0.6
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "Tags": {
+              "Tags": [
+                "LightGlare",
+                "LensFlare"
+              ]
+            }
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 3,
+                "Range": 24,
+                "Color": [
+                  1.0,
+                  0.82,
+                  0.6
+                ],
+                "Shadows": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "WallLampPole",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              8,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  4.0,
+                  -116
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.2,
+              0.2,
+              0.22
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "WallLampBulb",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1.2,
+              1.2,
+              1.2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  8.6,
+                  -116
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.7,
+              0.85,
+              1.0
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "Tags": {
+              "Tags": [
+                "LightGlare"
+              ]
+            }
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 24,
+                "Color": [
+                  0.7,
+                  0.85,
+                  1.0
+                ],
+                "Shadows": true
+              }
+            }
+          ]
         }
       ]
     }

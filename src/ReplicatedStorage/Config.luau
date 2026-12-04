@@ -556,6 +556,19 @@ Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://5713307085", FCVAR.CLIENT)
 
 --=====================================================================
+-- LIGHT GLARE / LENS FLARE  (Player/Flares)
+--=====================================================================
+-- From lights a map tags LightGlare or LensFlare. Strength is the light's
+-- Brightness times the scale here, so a map sets how bright its lights are
+-- and each player sets how much that blinds them.
+
+Define("r_glare", true, FCVAR.CLIENT)            -- halo, streak and veil
+Define("r_flare", true, FCVAR.CLIENT)            -- lens ghosts across the screen
+Define("r_glare_scale", 1, FCVAR.CLIENT)         -- x the light's Brightness
+Define("r_flare_scale", 1, FCVAR.CLIENT)         -- x the light's Brightness
+Define("r_glare_distance", 150, FCVAR.CLIENT)    -- studs at which a light's effect has halved
+
+--=====================================================================
 -- SOUND
 --=====================================================================
 
