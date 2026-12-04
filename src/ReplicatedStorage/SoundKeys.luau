@@ -7,10 +7,16 @@ local SoundKeys = {}
 
 -- range is in studs. At Glacier's 1 stud = 11 units, 90 studs = ~1000 units,
 -- which is roughly CS:GO footstep audibility.
+--
+-- loop = true marks a CONTINUOUS asset -- a walking track rather than a
+-- single step. It is played as one loop and networked as a state (on/off,
+-- pitch) instead of as one event per stride; see Player/Sounds, LOOPS. Leave
+-- it off for single samples, which are played once per stride. The step keys
+-- below share a walking track, so they loop.
 SoundKeys.Defs = {
-	step_default = { ids = {"rbxassetid://107959629397549"}, volume = 0.5, range = 90 },
-	step_metal   = { ids = {"rbxassetid://107959629397549"}, volume = 0.6, range = 110 },
-	step_soft    = { ids = {"rbxassetid://107959629397549"}, volume = 0.35, range = 60 },
+	step_default = { ids = {"rbxassetid://107959629397549"}, volume = 0.5, range = 90, loop = true },
+	step_metal   = { ids = {"rbxassetid://107959629397549"}, volume = 0.6, range = 110, loop = true },
+	step_soft    = { ids = {"rbxassetid://107959629397549"}, volume = 0.35, range = 60, loop = true },
 
 	jump         = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 0.5, range = 60 },
 	land         = { ids = {"rbxassetid://137033663835090"}, volume = 0.6, range = 80 },
@@ -37,6 +43,14 @@ SoundKeys.Defs = {
 	reload_glock = { ids = {"rbxassetid://5445945972"}, volume = 0.85, range = 55 },
 	
 	inspect_Non = { ids = {"rbxassetid://134342749421977"}, volume = 0.85, range = 150 },
+}
+
+-- The looping sounds a player can have going at once, one per channel. The
+-- relay accepts loop state only for these names.
+SoundKeys.LoopChannels = {
+	steps = true,    -- feet
+	weapon = true,   -- a held weapon's own loop (a minigun spin, a flamethrower)
+	item = true,     -- a held item's (a torch's crackle)
 }
 
 -- Material -> step key. Anything unlisted falls back to step_default.

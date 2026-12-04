@@ -566,8 +566,8 @@ Define("cl_jumpVolume", 0.5, FCVAR.CLIENT)
 Define("cl_landVolume", 0.6, FCVAR.CLIENT)
 
 Define("cl_footstepVolume", 0.5, FCVAR.CLIENT)
-Define("cl_footstepStride", 3.2, FCVAR.CLIENT)            -- studs between steps
-Define("cl_footstepLoop", true, FCVAR.CLIENT)             -- one continuous loop vs discrete steps
+-- Loop or single steps is the ASSET's to say (SoundKeys: loop = true), not a
+-- setting: a walking track and a single step each only work one way.
 Define("cl_silentCrouch", true, FCVAR.REPLICATED)         -- local changes would desync audio feedback
 
 Define("snd_hitsound", true, FCVAR.CLIENT)
@@ -586,7 +586,7 @@ Define("snd_acousticSim", true, FCVAR.CLIENT)             -- per-emitter/listene
 -- rebuild to get around.
 Define("snd_audioApi", true, FCVAR.CLIENT)
 Define("snd_broadcast", true, FCVAR.CHEAT)                -- mute your own network audio
-Define("cl_strideLength", 4.5, FCVAR.CLIENT)              -- studs travelled per networked footstep event
+Define("cl_strideLength", 4.5, FCVAR.CLIENT)              -- studs per footstep, for single-step sounds
 
 --=====================================================================
 -- INPUT

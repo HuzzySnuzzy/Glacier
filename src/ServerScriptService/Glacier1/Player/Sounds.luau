@@ -21,11 +21,14 @@
 -- corners, reverb off surrounding geometry. Requires
 -- SoundService.AcousticSimulationEnabled = true (set it on the server).
 --
--- Two emitter paths:
+-- Three emitter paths:
 --   BODY  -- one emitter on the local hull, for sounds you make yourself
---   WORLD -- a pool of free-floating emitters, for relayed sounds from others
--- Both feed the same listener on the Camera, so both get room acoustics.
+--   WORLD -- a pool of free-floating emitters, for relayed one-shots from others
+--   LOOPS -- one emitter per looping sound of another player, riding their
+--            puppet (see LOOPS)
+-- All feed the same listener on the Camera, so all get room acoustics.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
@@ -195,12 +198,12 @@ end
 
 -- Tells the server "I made this sound here"; the server clamps the position,
 -- culls by range and relays to everyone else. Does NOT play locally -- your
--- own copy already went out through the body emitter.
+-- own copy already went out through the body emitter. One-shots only: a
+-- looping sound is a state, and goes through Sounds.SetLoop.
 function Sounds.Broadcast(key, position, pitch, volScale)
 	if not remote or not position then return end
 	if Config.snd_broadcast == false then return end
---	warn("Broadcast:",key)
-	remote:FireServer(key, position, pitch or 1, volScale or 1)
+	remote:FireServer("shot", key, position, pitch or 1, volScale or 1)
 end
 
 -- Feet, not centre: a crouched player behind a low wall should occlude, and
@@ -270,14 +273,6 @@ function Sounds.Init()
 		pool[i] = p
 	end
 
-	-- in Init, after the pool
-	runLoop = Instance.new("AudioPlayer")
-	runLoop.Name = "MoveRunLoop"
-	runLoop.Looping = true
-	runLoop.Volume = 0
-	runLoop.Parent = graph
-	wire(runLoop, emitter)
-
 	-- ---- world emitters ----
 	-- One anchor part hosting every world attachment. CanQuery is off so it
 	-- never shows up in a Blockcast sweep; AudioCanCollide is off so it never
@@ -318,14 +313,244 @@ function Sounds.Init()
 	-- ---- relay receiver ----
 	remote = ReplicatedStorage:WaitForChild("SoundFX", 10)
 	if remote then
-		print("[Sounds] Listening to",remote)
-		remote.OnClientEvent:Connect(function(key, position, pitch, volScale)
-			--print("\nReceived:",key,"\ndist:",math.floor((position - State.pos.Position).Magnitude),"\n")
-			warn(position,State.pos.Position)
-			Sounds.PlayAt(key, position, pitch, volScale)
+		remote.OnClientEvent:Connect(function(kind, ...)
+			if kind == "shot" then
+				Sounds.PlayAt(...)
+			elseif kind == "loop" then
+				Sounds.OnRemoteLoop(...)
+			end
 		end)
 	else
 		warn("[Sounds] SoundFX remote missing -- relayed audio disabled")
+	end
+
+	Players.PlayerRemoving:Connect(function(plr)
+		Sounds.DropRemote(plr.UserId)
+	end)
+end
+
+--------------------------------------------------------------------
+-- LOOPS
+--------------------------------------------------------------------
+-- A looping sound is a STATE, not an event: "my feet are making this sound,
+-- at this pitch, until I say otherwise". Sent as events -- one "play" per
+-- stride -- a looping walking track was started from the top every few
+-- studs, so everyone else heard a pile of overlapping copies of it.
+--
+-- So loops go over the wire as state, on the same unreliable remote:
+-- SetLoop(channel, key, pitch, volScale), key nil to stop, sent when it
+-- changes and again every LOOP_KEEPALIVE while it plays. Unreliable means any
+-- one packet can be lost, so nothing depends on one: a lost start is repaired
+-- by the next keepalive, a lost stop by the receiver timing the loop out
+-- (LOOP_TIMEOUT) -- a loop cannot be left stuck on. Every packet carries a
+-- sequence number, so one that arrives late cannot undo a newer one.
+--
+-- A receiver plays it from an emitter on the sender's puppet, so the sound
+-- moves with them between packets instead of sitting where they last were.
+-- A key is a loop when its SoundKeys def says `loop = true`.
+
+local LOOP_KEEPALIVE = 0.5   -- re-sent this often while it plays
+local LOOP_TIMEOUT   = 1.5   -- a receiver stops a loop it has not heard about for this long
+local LOOP_MIN_GAP   = 0.1   -- pitch and volume changes go out at most this often
+
+local localLoops = {}    -- [channel] = { player, sent = { key, pitch, vol, t, repeatStop } }
+local remoteLoops = {}   -- [userId] = { [channel] = { key, pitch, vol, seq, heard, player, att, emitter, wire, range } }
+local loopSeq = 0
+
+local function sendLoop(channel, key, pitch, vol)
+	if not remote or Config.snd_broadcast == false then return end
+	loopSeq += 1
+	-- false, not nil, for "stopped": a nil in the middle of a remote's
+	-- arguments is not something to depend on.
+	remote:FireServer("loop", channel, key or false, pitch, vol, loopSeq)
+end
+
+local function localLoop(channel)
+	local loop = localLoops[channel]
+	if not loop then
+		local p = Instance.new("AudioPlayer")
+		p.Name = "Loop_" .. channel
+		p.Looping = true
+		p.Volume = 0
+		p.Parent = graph
+		wire(p, emitter)
+		loop = { player = p, sent = {} }
+		localLoops[channel] = loop
+	end
+	return loop
+end
+
+-- What one of YOUR looping sounds is doing now: `key` from SoundKeys (nil to
+-- stop), its `pitch`, and `volScale` 0..1 -- the part of its loudness other
+-- players should hear too. `gain` is your own mix of it (cl_footstepVolume
+-- for feet) and stays here. Call it every frame with the current answer; it
+-- decides what is worth sending.
+function Sounds.SetLoop(channel, key, pitch, volScale, gain)
+	if not graph then return end
+	local loop = localLoop(channel)
+
+	local def = key and SoundKeys.Defs[key]
+	local asset = def and AssetId.Resolve(def.ids[1])
+	if not asset then key = nil end
+	pitch = math.clamp(pitch or 1, 0.5, 2)
+	volScale = math.clamp(volScale or 1, 0, 1)
+
+	-- What you hear.
+	local p = loop.player
+	if key and Config.cl_soundsEnabled ~= false then
+		if p.Asset ~= asset then
+			p.Asset = asset
+			p.TimePosition = 0
+		end
+		p.PlaybackSpeed = pitch
+		p.Volume = math.clamp(volScale * (gain or def.volume) * (Config.volume or 1), 0, 10)
+		if not p.IsPlaying then p:Play() end
+	elseif p.IsPlaying then
+		p:Stop()
+	end
+
+	-- What everyone else is told.
+	local now = os.clock()
+	local sent = loop.sent
+	if key ~= sent.key then
+		sendLoop(channel, key, pitch, volScale)
+		sent.key, sent.pitch, sent.vol, sent.t = key, pitch, volScale, now
+		-- A stop goes out twice: losing both is the only way a receiver ends
+		-- up waiting for its timeout.
+		sent.repeatStop = (key == nil) and now + 0.25 or nil
+	elseif key then
+		local changed = math.abs(pitch - sent.pitch) > 0.05 or math.abs(volScale - sent.vol) > 0.1
+		if (changed and now - sent.t >= LOOP_MIN_GAP) or now - sent.t >= LOOP_KEEPALIVE then
+			sendLoop(channel, key, pitch, volScale)
+			sent.pitch, sent.vol, sent.t = pitch, volScale, now
+		end
+	elseif sent.repeatStop and now >= sent.repeatStop then
+		sendLoop(channel, nil, 1, 0)
+		sent.repeatStop = nil
+	end
+end
+
+-- Where another player's loop plays from: their feet, on the puppet this
+-- client draws them with, or the hull while there is no puppet.
+local function anchorFor(userId)
+	local body = Workspace:FindFirstChild(userId .. "RawBody")
+	if not body then return nil end
+	local puppet = body:FindFirstChild("Puppet")
+	local root = puppet and puppet.PrimaryPart
+	if root then return root, Vector3.new(0, -2.5, 0) end
+	return body, Vector3.new(0, -body.Size.Y * 0.5 + 0.2, 0)
+end
+
+-- Rebuilt rather than assumed: a respawn destroys the puppet, and the
+-- attachment and emitter with it.
+local function placeRemote(loop, userId, def)
+	local anchor, offset = anchorFor(userId)
+	if not anchor then return false end
+
+	if not (loop.att and loop.att.Parent) then
+		local att = Instance.new("Attachment")
+		att.Name = "GlacierLoop"
+		local em = Instance.new("AudioEmitter")
+		em.Name = "Emitter"
+		em.AudioInteractionGroup = "Default"
+		trySet(em, "AcousticSimulationEnabled", Config.snd_acousticSim ~= false)
+		em.Parent = att
+		loop.att, loop.emitter, loop.range = att, em, nil
+
+		if not loop.player then
+			local p = Instance.new("AudioPlayer")
+			p.Name = "RemoteLoop" .. userId
+			p.Looping = true
+			p.Volume = 0
+			p.Parent = graph
+			loop.player = p
+		end
+		-- The old wire, if any, points at the emitter that was destroyed.
+		if loop.wire then loop.wire:Destroy() end
+		loop.wire = wire(loop.player, em)
+	end
+
+	if loop.att.Parent ~= anchor then loop.att.Parent = anchor end
+	loop.att.Position = offset
+	if loop.range ~= def.range then
+		loop.emitter:SetDistanceAttenuation(curveFor(def.range))
+		loop.range = def.range
+	end
+	return true
+end
+
+local function applyRemote(userId, loop)
+	local def = loop.key and SoundKeys.Defs[loop.key]
+	local asset = def and AssetId.Resolve(def.ids[1])
+	if not asset or Config.cl_soundsEnabled == false or not placeRemote(loop, userId, def) then
+		if loop.player and loop.player.IsPlaying then loop.player:Stop() end
+		return
+	end
+
+	local p = loop.player
+	if p.Asset ~= asset then
+		p.Asset = asset
+		p.TimePosition = 0
+	end
+	p.PlaybackSpeed = math.clamp(loop.pitch, 0.5, 2)
+	p.Volume = math.clamp(def.volume * loop.vol * (Config.volume or 1), 0, 10)
+	if not p.IsPlaying then p:Play() end
+end
+
+-- From the relay: another player's loop state, by channel.
+function Sounds.OnRemoteLoop(userId, channel, key, pitch, vol, seq)
+	if type(userId) ~= "number" or type(channel) ~= "string" then return end
+	seq = tonumber(seq) or 0
+
+	local loops = remoteLoops[userId]
+	if not loops then
+		loops = {}
+		remoteLoops[userId] = loops
+	end
+	local loop = loops[channel]
+	if not loop then
+		loop = { seq = -math.huge, heard = 0 }
+		loops[channel] = loop
+	end
+
+	-- Late and superseded -- unless the loop had gone quiet, in which case a
+	-- low number is a sender that started counting again, not an old packet.
+	local now = os.clock()
+	if seq <= loop.seq and now - loop.heard < LOOP_TIMEOUT then return end
+
+	loop.seq = seq
+	loop.heard = now
+	loop.key = (type(key) == "string" and SoundKeys.Defs[key]) and key or nil
+	loop.pitch = tonumber(loop.key and pitch) or 1
+	loop.vol = math.clamp(tonumber(vol) or 1, 0, 1)
+	applyRemote(userId, loop)
+end
+
+function Sounds.DropRemote(userId)
+	local loops = remoteLoops[userId]
+	if not loops then return end
+	for _, loop in pairs(loops) do
+		if loop.player then loop.player:Destroy() end
+		if loop.att then loop.att:Destroy() end
+	end
+	remoteLoops[userId] = nil
+end
+
+-- Every frame: time out the loops nobody stopped, and keep the rest on
+-- their owner's current puppet.
+local function updateRemoteLoops()
+	local now = os.clock()
+	for userId, loops in pairs(remoteLoops) do
+		for _, loop in pairs(loops) do
+			if loop.key and now - loop.heard > LOOP_TIMEOUT then
+				loop.key = nil
+			end
+			if loop.key then
+				applyRemote(userId, loop)
+			elseif loop.player and loop.player.IsPlaying then
+				loop.player:Stop()
+			end
+		end
 	end
 end
 
@@ -381,8 +606,7 @@ function Sounds.Update(deltaTime)
 	for _, e in ipairs(queue) do
 		if e.kind == "jump" then
 			local pitch = 0.95 + math.random() * 0.1
-			play(JUMP_SOUND_FALLBACK or select(1, pickSample("jump")),
-				Config.cl_jumpVolume or 0.5, pitch)
+			play(select(1, pickSample("jump")), Config.cl_jumpVolume or 0.5, pitch)
 			Sounds.Broadcast("jump", e.pos, pitch, 1)
 
 		elseif e.kind == "land" then
@@ -418,62 +642,52 @@ function Sounds.Update(deltaTime)
 	table.clear(queue)
 
 	-- ---- footsteps ----
-	-- Distance-based, like GoldSrc: the interval falls out of speed rather
-	-- than being a timer, so steps stay in sync whether you walk or sprint.
+	-- The def decides how feet sound, because it is a property of the ASSET:
+	-- a walking TRACK (loop = true) is one loop pitched to the pace, and is
+	-- networked as a loop; single STEPS are one sample per stride, here and
+	-- for everyone else. Playing either the other way round is wrong both
+	-- ways -- a looped step sample machine-guns, a track restarted per
+	-- stride piles up on itself.
+	local key = SoundKeys.StepFor(State.groundMaterial)
+	local def = SoundKeys.Defs[key]
+	local body = State.playerBody
+	local moving = body ~= nil and body.Parent ~= nil and not State.inVehicle
+		and State.isGrounded and speed > 1
 	local silent = Config.cl_silentCrouch
 		and (State.isCrouching or State.isProne or State.isWalking)
+	local volScale = math.clamp(speed / Config.sv_maxspeed, 0.3, 1) * crouchScale()
+	local gain = Config.cl_footstepVolume or 0.5
 
-	-- Network stride. Your own feet run off a pitched loop, but remote
-	-- listeners need discrete events, so accumulate distance and fire one
-	-- step per stride length. This is what strideAccum was always for.
-	if State.isGrounded and speed > 1 then
-		strideAccum += speed * deltaTime
-		local strideLen = Config.cl_strideLength or 4.5
-		while strideAccum >= strideLen do
-			strideAccum -= strideLen
-			if not silent then
-				Sounds.Broadcast(
-					SoundKeys.StepFor(State.groundMaterial),
-					feetPos(),
-					0.9 + math.random() * 0.2,
-					math.clamp(speed / Config.sv_maxspeed, 0.3, 1) * crouchScale())
-			end
-		end
-	else
+	if def and def.loop then
 		strideAccum = 0
-	end
-
-	if Config.cl_footstepLoop then
-		local moving = State.isGrounded and speed > 1
-		local key = SoundKeys.StepFor(State.groundMaterial)
-		local def = SoundKeys.Defs[key]
-		-- Read straight off the def rather than through pickSample, which
-		-- randomises; normalised here for the same reason it is there.
-		local loopId = def and AssetId.Resolve(def.ids[1])
-
-		if moving then
-
-			if silent then
-				if runLoop.IsPlaying then runLoop:Stop() end
-				return
-			end
-
-			if runLoop.Asset ~= loopId then
-				runLoop.Asset = loopId
-				runLoop:Play()
-			elseif not runLoop.IsPlaying then
-				runLoop:Play()
-			end
+		if moving and not silent then
 			-- Pitch tracks speed so the stride rate matches how fast you move.
 			local ratio = (speed / Config.sv_maxspeed) * (Config.cl_footstepRatio or 1)
-			runLoop.PlaybackSpeed = math.clamp(0.85 + ratio * 0.25, 0.85, 10.25)
-			local vol = math.clamp(speed / Config.sv_maxspeed, 0.3, 1) * crouchScale()
-			runLoop.Volume = math.clamp(
-				vol * (Config.cl_footstepVolume or 0.5) * (Config.volume or 1), 0, 10)
+			Sounds.SetLoop("steps", key, 0.85 + ratio * 0.25, volScale, gain)
 		else
-			if runLoop.IsPlaying then runLoop:Stop() end
+			Sounds.SetLoop("steps", nil)
+		end
+	else
+		Sounds.SetLoop("steps", nil)
+		if moving then
+			-- Distance-based, like GoldSrc: the interval falls out of speed
+			-- rather than being a timer, so steps stay in time at any pace.
+			strideAccum += speed * deltaTime
+			local strideLen = Config.cl_strideLength or 4.5
+			while strideAccum >= strideLen do
+				strideAccum -= strideLen
+				if not silent then
+					local pitch = 0.9 + math.random() * 0.2
+					play(select(1, pickSample(key)), volScale * gain, pitch)
+					Sounds.Broadcast(key, feetPos(), pitch, volScale)
+				end
+			end
+		else
+			strideAccum = 0
 		end
 	end
+
+	updateRemoteLoops()
 end
 
 return Sounds

@@ -125,7 +125,7 @@ wired through it would silently do nothing.
 | GrenadeServer          | NadeEvent, Flashed (unreliable) |
 | VehicleServer          | EnterVehicle, ExitVehicle, VehicleSync, VehicleState |
 | FallDamageServer       | FallDamage |
-| SoundRelayServer       | SoundFX (unreliable) |
+| SoundRelayServer       | SoundFX (unreliable): one-shots as events, looping sounds as state with keepalives |
 | ServerDebugServer      | ServerDebug (unreliable) |
 | ConsoleManifestServer  | ConsoleManifest |
 | VehicleTuneServer, WeaponTuneServer | VehicleTune, WeaponTune |
