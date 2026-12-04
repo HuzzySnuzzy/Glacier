@@ -13,7 +13,7 @@ let systems find each other without knowing load order; GUIs on top.
   ├───────────────────────────────┤  net  ├───────────────────────────────┤
   │ Glacier1 + server systems     │◄─────►│ Player controller + modules   │
   ├───────────────────────────────┴───────┴───────────────────────────────┤
-  │ ReplicatedStorage: Config, ItemRegistry, Weapons/, Items/, *Defs      │
+  │ ReplicatedStorage: Config, ItemRegistry, *Defs  (+ content from packs) │
   └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -25,7 +25,7 @@ Pure data and rules, required by both VMs.
 |----------------|------------|
 | `Glacier`      | The front door. Lazily resolves any engine module or server API by name (`G.Physics`, `G.Respawn(plr)`), errors when asked for something from the wrong VM. Gamemodes and tools should only ever need this. |
 | `Config`       | Every cvar (`Define`) and console command (`Command`). Flags decide who may change a value and whether it replicates. |
-| `ItemRegistry` | Name → definition for everything you can hold. Modules in `Weapons/` and `Items/`; world models are Models named by class at the ReplicatedStorage root. `WeaponRegistry` forwards here. |
+| `ItemRegistry` | Name → definition for everything you can hold. Modules in `ReplicatedStorage.Weapons` and `.Items`, which packs fill at boot (and later: the folders are watched); world models are Models named by class at the ReplicatedStorage root. `WeaponRegistry` forwards here. |
 | `Inventory`    | Slots as items, not strings. Shared so the client predicts what the server decides. |
 | `VehicleDefs`, `GrenadeDefs`, `Recoil`, `AnimDefs`, `SoundKeys`, `WeaponTuning`, `AssetId` | Definitions and pure functions for their systems. |
 
@@ -65,12 +65,20 @@ same moment as the rest, in no guaranteed order. They meet through:
 | `Vehicles`        | VehicleServer           | Spawning and seats. Driving is simulated on the client. |
 | `Gamemode`        | GamemodeServer          | What mode is running, for the debug HUD. |
 | `IsAdmin`         | Glacier1                | The admin rule. |
+| `Packs`           | PackServer              | What is installed (`Installed`), `Load(assetId)`, and `Ready` once every listed pack has been tried. |
 
 `Health` is a ModuleScript, not a system: CS 1.6 hitgroups and armour on
 **any Humanoid model**, with state in attributes so HUDs read it for free.
 
+**Content.** `PackServer` installs packs ([PACKS.md](PACKS.md)): the ones in
+`ServerStorage.Packs` as the server boots, then the asset IDs in `PackList`
+over the network. Their modules go to `ReplicatedStorage.Weapons` / `.Items`,
+their models to the ReplicatedStorage root, their maps to `Maps`. Nothing
+else in the engine knows a pack exists; it only sees content arrive.
+
 **Gamemodes.** `GamemodeServer` boots the module named by `mp_gamemode` from
-`Glacier1/Gamemode/` once `Registry.Lifecycle` exists -- `Custom` unless a
+`Glacier1/Gamemode/` once `Registry.Lifecycle` exists and `Registry.Packs`
+is ready (or ~20s have passed) -- `Custom` unless a
 script or the `gamemode` command says otherwise. A mode is a module returning
 `{ Name, Start, Stop, Status? }`; Stop must undo everything Start connected,
 because `gamemode X` stops one and starts the next in the same server. The
@@ -149,9 +157,9 @@ the map that loads.
 
 ## Adding things
 
-- **A weapon or item**: a module in `Weapons/` or `Items/` returning its table
-  (copy `ak47.luau` or `Items/Apple.luau`), plus a Model of the same name in
-  ReplicatedStorage for how it looks.
+- **A weapon or item**: in a pack ([PACKS.md](PACKS.md)): a module in its
+  `Weapons/` or `Items/` returning the table (copy `Packs/Base/Weapons/ak47.luau`
+  or `Packs/Base/Items/Apple.luau`), with its Model inside the module.
 - **A cvar or command**: `Config.Define` / `Config.Command` in the system that
   owns it. Flags: `REPLICATED` to sync to clients, `CHEAT` to gate behind
   `sv_cheats`.

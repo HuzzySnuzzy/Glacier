@@ -4,19 +4,9 @@
 -- RawBody/Puppet creation and destruction live in the PlayerLifecycleServer
 -- child script. Map load/clear lives in the MapServer child script.
 
--- INJECTION, for a copy of the engine dropped into a place as one model:
--- Glacier1.Injection.<Service>.<Thing> is moved to game.<Service>.<Thing>.
--- A Rojo build puts everything where it belongs already and has no Injection
--- folder, so this is looked for rather than waited on -- WaitForChild with no
--- timeout would park this whole script, and with it the engine, forever.
-local injection = script:FindFirstChild("Injection")
-if injection then
-	for _, service in ipairs(injection:GetChildren()) do
-		for _, child in ipairs(service:GetChildren()) do
-			child.Parent = game:GetService(service.Name)
-		end
-	end
-end
+-- The engine arrives by Rojo build, already where it belongs; content
+-- (weapons, items, maps) arrives in packs, installed by PackServer. The old
+-- Injection folder, which carried both inside this script, is gone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -405,7 +395,8 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	if weaponName == "" then return end
 
 	local arm = puppet:FindFirstChild("Right Arm")
-	local template = ReplicatedStorage:FindFirstChild(weaponName)
+	-- The registry's lookup, which also takes the lowercase netKey name.
+	local template = require(ReplicatedStorage:WaitForChild("ItemRegistry")).Model(weaponName)
 	if not (arm and template) then return end
 
 	local weapon = template:Clone()

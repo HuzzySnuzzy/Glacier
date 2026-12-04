@@ -1,0 +1,140 @@
+# Content packs
+
+Weapons, items, maps and shared models are not part of the engine. They come
+in **packs**, which `PackServer` installs into the running game when the
+server starts. A pack is one Model (or Folder) that carries everything a
+piece of content needs: the definition module and the world model, side by
+side.
+
+## Where packs come from
+
+At boot, in this order:
+
+1. **`ServerStorage.Packs`**: packs in the repo, `src/ServerStorage/Packs/`,
+   in name order. The engine's starter content is one of these: `Base`.
+2. **`Glacier1/PackList.luau`**: packs on Roblox, by asset ID, in list order.
+
+And at any time from the console, as an elevated admin:
+
+```
+pack_load 1234567890     install a pack from Roblox now
+pack_list                what is installed, from where, and what each brought
+```
+
+Every pack goes through the same install, so a pack that works from the repo
+works from an asset ID.
+
+**A later pack wins.** Anything already installed under the same name is
+replaced, with a warning in the output, so a pack that overrides another goes
+after it.
+
+## What a pack looks like
+
+```
+RiflePack                (Model or Folder; the name is up to you)
+  PackInfo               ModuleScript, optional: return { Name = "Rifles", Author = "you", Version = "1" }
+  Weapons                Folder
+    ak47                 ModuleScript: the weapon's definition
+      ak47               Model: how it looks, in hand and on the floor
+    Rifles               Folder: subfolders are fine
+      m16                ModuleScript
+        m16              Model
+  Items                  Folder: same shape as Weapons
+    Medkit               ModuleScript
+      Medkit             Model
+  Maps                   Folder
+    de_example           Model or Folder: a map, as Map Tools makes them
+  Assets                 Folder
+    R6Rig / Body / viewmodel / Vehicles
+```
+
+Where each part ends up:
+
+| In the pack                         | Installed to                               |
+|-------------------------------------|--------------------------------------------|
+| `Weapons/<name>` module             | `ReplicatedStorage.Weapons`                |
+| `Items/<name>` module               | `ReplicatedStorage.Items`                  |
+| the Model inside a module           | `ReplicatedStorage.<name>`, renamed to the module's name, where `ItemRegistry.Model` looks for it |
+| `Maps/<name>`                       | `ReplicatedStorage.Maps`, so `loadmap` and `mp_startmap` find it |
+| `Assets/<name>`                     | the `ReplicatedStorage` root                |
+
+**What the engine needs from a weapon or item** is the module: a ModuleScript
+that returns its table. Copy `Packs/Base/Weapons/ak47.luau` for a gun and
+`Packs/Base/Items/Apple.luau` for anything else; the comments in those two
+explain every field. The module's name is the item's class: what inventories
+store, what `give` takes, and the name its world model is found by.
+
+The world model is optional. Without one the item still works, and is
+invisible in hand and on the floor. Put it **inside** its module, so the two
+travel together; any Model there will do, it is renamed on install.
+
+The module is required on the server **and on every client**, so anything at
+its top must be safe on both. `ReplicatedStorage.Glacier` is; a
+ServerScriptService module is not.
+
+## What install refuses
+
+- **Scripts and LocalScripts** anywhere in a pack are deleted before
+  anything is placed. A pack is content: its modules run when the engine
+  requires them, and nothing runs just because it arrived.
+- **Engine names.** A pack may replace a Model or Part at the
+  `ReplicatedStorage` root, or anything another pack put there, but never
+  the engine itself: a weapon called `Config` is skipped, with a warning
+  telling you to rename it.
+- Anything else at a pack's top level, or anything that is not a module or a
+  folder inside `Weapons` / `Items`, is ignored with a warning.
+
+`python tools/check_place.py` runs the same checks on the packs in
+`src/ServerStorage/Packs/` before you ever press Play.
+
+## Making a pack in Studio and publishing it
+
+1. Build the pack as above, anywhere in the Explorer (ServerStorage is a good
+   place, as it does not run).
+2. Try it: drag it into `ServerStorage.Packs` and press Play. `pack_list` in
+   the console shows what it installed; warnings in the output say what it
+   skipped.
+3. Right-click the pack, **Save to Roblox**, and note the asset ID.
+4. Add the ID to `src/ServerScriptService/Glacier1/PackList.luau`, rebuild.
+
+**Ownership.** `InsertService` only loads assets owned by the game's owner,
+or by Roblox. A game owned by a group can load packs the group owns; a game
+owned by you can load packs you own. Someone else's pack has to be in the
+owner's inventory first (bought, or taken if it is free and copyable),
+otherwise `pack_load` says it could not load the asset.
+
+**Trust.** A pack's modules run on your server and on every client, with the
+same powers as the engine. Install only packs you trust, and read the
+modules of one you did not write. Stripping scripts stops a pack from doing
+something just by arriving, not a module from doing something when it is
+required.
+
+## Packs in the repo
+
+`src/ServerStorage/Packs/<Name>/` is a pack in the same shape, built by Rojo.
+To give a module its world model there, make the module a folder:
+
+```
+src/ServerStorage/Packs/MyPack/
+  PackInfo.luau
+  Weapons/
+    m16/
+      init.luau          the module (Rojo makes the folder this ModuleScript)
+      m16.rbxm           the Model, saved from Studio, as its child
+```
+
+Or put the Models in the pack's `Assets/` as `.rbxm` files, named after their
+modules.
+
+## When things happen
+
+Repo packs install as the server boots, without waiting on anything.
+PackList packs load over the network right after, and `Registry.Packs.Ready`
+turns true when every listed pack has been tried. The gamemode start and the
+start-map load wait for it (up to about 20 seconds), so a loadout or a start
+map that comes from a Roblox pack is there when it is first wanted. Clients
+pick up items whenever they arrive: `ItemRegistry` watches the folders.
+
+A map in a repo pack is not in `ReplicatedStorage.Maps` while editing, so
+Map Tools does not list it; keep maps you are still building in
+`src/ReplicatedStorage/Maps/` and move them into a pack when they ship.

@@ -105,6 +105,13 @@ task.spawn(function()
 		task.wait()
 	end
 
+	-- A gamemode hands out loadouts by name, and some of those names may come
+	-- from packs on Roblox that are still loading. Not waited on forever: a
+	-- pack that never answers costs its own content, not the server's start.
+	while not (Registry.Packs and Registry.Packs.Ready) and os.clock() < deadline + 10 do
+		task.wait(0.25)
+	end
+
 	-- An empty folder is setup still to do, not a failure: a Rojo build has
 	-- no gamemodes until their modules are added to src/.../Gamemode.
 	if #list() == 0 then

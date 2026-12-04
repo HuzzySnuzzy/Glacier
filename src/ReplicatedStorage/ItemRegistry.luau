@@ -94,18 +94,20 @@ local function build()
 	if built then return end
 	built = true
 
-	local found = false
 	for _, name in ipairs(DEFAULT_SOURCES) do
 		local folder = ReplicatedStorage:FindFirstChild(name)
-		if folder then
-			found = true
-			ItemRegistry.AddSource(folder)
-		end
+		if folder then ItemRegistry.AddSource(folder) end
 	end
 
-	if not found then
-		warn("[ItemRegistry] no ReplicatedStorage.Items or .Weapons folder.")
-	end
+	-- Content arrives in packs, installed by the server after startup, and a
+	-- client may build before the folders have replicated. A default folder
+	-- that turns up later is watched from then on, instead of the registry
+	-- staying empty for the session.
+	ReplicatedStorage.ChildAdded:Connect(function(child)
+		if child:IsA("Folder") and table.find(DEFAULT_SOURCES, child.Name) then
+			ItemRegistry.AddSource(child)
+		end
+	end)
 end
 
 -- Returns canonicalClass, definition -- or nil for an unknown name.

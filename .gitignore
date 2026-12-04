@@ -10,3 +10,4 @@ sourcemap.json
 
 # Assets exported from Studio (src/**/*.rbxm, *.rbxmx) ARE committed: they are
 # the only copy of the maps, rigs and vehicles the code expects.
+luac.out

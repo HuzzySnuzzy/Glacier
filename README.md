@@ -90,17 +90,31 @@ src/
   ReplicatedStorage/          shared by server and client
     Glacier.luau              the engine's front door: require this one
     Config.luau               every cvar and console command
-    Weapons/  Items/          one module per weapon / item
+    Maps/                     the dev map; your maps while you build them
   ServerScriptService/
     Glacier1/                 the engine (a Script; its children run too)
       init.server.luau        boot: remotes, console, admin, client install
       *.server.luau           one server system each
+      PackServer.server.luau  installs content packs at boot
+      PackList.luau           packs to install from Roblox, by asset ID
       Registry.luau           how server systems reach each other
       Gamemode/               gamemodes: Custom (the default) and GunGame
       Player/                 the client controller, cloned into each
                               player's PlayerGui; its modules are the client
       Console/ menu/ fx/      ScreenGuis, also cloned into PlayerGui
+  ServerStorage/
+    Packs/Base/               the starter weapons and items, as a pack
+    Props/                    what Map Tools places
 ```
+
+## Content packs
+
+Weapons, items, maps and models come in packs: one Model holding each
+module with its world model inside it. A pack in `src/ServerStorage/Packs/`
+is installed at boot; a pack saved to Roblox is installed by listing its
+asset ID in `Glacier1/PackList.luau`, or live with `pack_load <id>`.
+`pack_list` shows what is installed. Format, publishing and the ownership
+rule are in [docs/PACKS.md](docs/PACKS.md).
 
 ## Content that lives in Studio
 
@@ -113,8 +127,9 @@ as `.rbxm`, into `src/ReplicatedStorage/`:
 - `R6Rig` -- the puppet every body wears (without it, a plain default R6
   is built at runtime)
 - `viewmodel` -- the first-person arms
-- one Model per weapon and item, named exactly like its module
-  (`ak47`, `glock`, `Knife`, `HEGrenade`, ...)
+
+(Or ship any of them in a pack's `Assets`.) Weapon and item models go in
+their pack, each inside its module -- see [docs/PACKS.md](docs/PACKS.md).
 
 Maps go in `src/ReplicatedStorage/Maps/`, one `.rbxm` per map, named as
 `loadmap` should find it. `Dev_Baseplate` is built in (it is a

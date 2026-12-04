@@ -26,7 +26,7 @@ if not MapsFolder then
 	MapsFolder.Name = "Maps"
 	MapsFolder.Parent = ReplicatedStorage
 	warn("[Maps] ReplicatedStorage.Maps is missing -- no maps to load. "
-		.. "Maps live in src/ReplicatedStorage/Maps/, one .rbxm each")
+		.. "Maps live in src/ReplicatedStorage/Maps/, one .rbxm each, or come in a pack's Maps")
 end
 
 local MAP_TAG = "GlacierMap"
@@ -336,8 +336,18 @@ elseif #opened > 1 then
 		:format(#opened, table.concat(opened, ", ")))
 end
 
+-- A start map that comes from a pack on Roblox is not here yet: those load
+-- over the network after boot. Waited for only then, and not for long --
+-- every other start goes straight ahead.
 local startMap = Config.Get("mp_startmap")
 if startMap and startMap ~= "" then
+	if not MapsFolder:FindFirstChild(startMap) then
+		local Registry = require(script.Parent:WaitForChild("Registry"))
+		local deadline = os.clock() + 20
+		while not (Registry.Packs and Registry.Packs.Ready) and os.clock() < deadline do
+			task.wait(0.25)
+		end
+	end
 	local ok, reason = Map.Load(startMap)
 	if not ok then warn("[MapServer] " .. tostring(reason)) end
 end

@@ -291,24 +291,14 @@ end
 -- HELPERS
 --=====================================================================
 
-local statsCache = {}
-
+-- Through the registry, like every other lookup: it knows nested folders,
+-- the lowercase netKey names, and weapons that arrive in a pack after the
+-- server started. This used to search ReplicatedStorage.Weapons itself and
+-- remember a miss FOREVER, so a weapon first asked for before its pack landed
+-- could never be fired for the rest of the session.
 local function statsFor(name)
 	if name == nil then return nil end
-	local cached = statsCache[name]
-	if cached ~= nil then return cached or nil end
-
-	local folder = ReplicatedStorage:FindFirstChild("Weapons")
-	local mod = folder and folder:FindFirstChild(name)
-	if not (mod and mod:IsA("ModuleScript")) then
-		statsCache[name] = false
-		return nil
-	end
-
-	local ok, s = pcall(require, mod)
-	local result = (ok and type(s) == "table") and s or false
-	statsCache[name] = result
-	return result or nil
+	return WeaponRegistry.Stats(name)
 end
 
 local function bodyOf(p)

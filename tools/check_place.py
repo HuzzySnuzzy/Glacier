@@ -253,11 +253,17 @@ def check(place, place_rules=True):
     config = shared.child("Config") if shared else None
     m = re.search(r'Define\("mp_startmap",\s*"([^"]*)"', config.source or "") if config else None
     start = m.group(1) if m else None
+    packs = local_packs(root)
     if start:
         maps = shared.child("Maps")
         found = maps.child(start) if maps else None
+        for pack in packs:
+            pack_maps = pack.child("Maps")
+            if found is None and pack_maps is not None:
+                found = pack_maps.child(start)
         if found is None:
-            errors.append(f"mp_startmap is '{start}', which is not in ReplicatedStorage.Maps")
+            errors.append(f"mp_startmap is '{start}', which is not in ReplicatedStorage.Maps "
+                          f"or any pack's Maps in ServerStorage.Packs")
         else:
             spawns = [n for n in found.walk()
                       if any(t.startswith("spawn_") for t in n.props.get("Tags", []))]
@@ -273,7 +279,7 @@ def check(place, place_rules=True):
         r'(?::(?:WaitForChild|FindFirstChild)\(\s*"([A-Za-z_][\w]*)"|\.([A-Z][\w]*)\b)'
         r'|\b(?:G|Glacier)\.(?:Remote|TryRemote)\(\s*"([A-Za-z_][\w]*)"')
     made = re.compile(r'\.Name\s*=\s*["\']([A-Za-z_][\w]*)["\']'
-                      r'|[Ee]nsureRemote\(\s*"([A-Za-z_][\w]*)"')
+                      r'|[Ee]nsure(?:Remote|Folder)\([^"\n]*"([A-Za-z_][\w]*)"')
     service_members = {"WaitForChild", "FindFirstChild", "GetChildren", "GetDescendants",
                        "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving",
                        "Name", "Parent"}
@@ -289,6 +295,10 @@ def check(place, place_rules=True):
                 if name and name not in service_members:
                     asked.setdefault(name, f"{node.path()}:{n}")
     built = {c.name for c in shared.children} if shared else set()
+    # A local pack's Assets land at the ReplicatedStorage root at boot.
+    for pack in packs:
+        assets = pack.child("Assets")
+        built |= {c.name for c in (assets.children if assets else [])}
     listed = {name for (_, name) in ASSETS}
     for name in sorted(asked):
         if name in built or name in created or name in listed or name in OPTIONAL:
@@ -298,24 +308,82 @@ def check(place, place_rules=True):
 
     for (service, name), hint in ASSETS.items():
         svc = root.child(service)
-        if svc is None or svc.child(name) is None:
-            warnings.append(f"{service}.{name} is not in the build -- export it from Studio to {hint}")
+        if (svc is None or svc.child(name) is None) and name not in built:
+            warnings.append(f"{service}.{name} is not in the build -- export it from Studio to {hint}"
+                            f", or ship it in a pack's Assets")
 
-    # World models: ItemRegistry.Model looks for a Model named after each
-    # weapon and item, at the ReplicatedStorage root. Optional -- a missing one
-    # means the thing is invisible in hand and on the floor, not an error.
-    if shared is not None:
-        classes = []
-        for folder in ("Weapons", "Items"):
-            f = shared.child(folder)
-            classes += [c.name for c in (f.children if f else []) if c.cls == "ModuleScript"]
-        missing = sorted(c for c in classes
-                         if not any(k.name == c and k.cls == "Model" for k in shared.children))
-        if missing:
-            warnings.append("no world model in ReplicatedStorage for: " + ", ".join(missing)
-                            + " -- export each as src/ReplicatedStorage/<Name>.rbxm")
+    check_packs(packs, shared, errors, warnings)
 
     return root, errors, warnings
+
+
+def local_packs(root):
+    storage = root.child("ServerStorage")
+    folder = storage.child("Packs") if storage else None
+    return [p for p in (folder.children if folder else []) if p.cls in ("Folder", "Model")]
+
+
+PACK_CHILDREN = {"Weapons", "Items", "Maps", "Assets", "PackInfo"}
+
+
+def check_packs(packs, shared, errors, warnings):
+    """What PackServer would do with each pack in ServerStorage.Packs, done
+    ahead of time: anything it would skip, strip or warn about at boot."""
+    engine = {c.name: c.cls for c in (shared.children if shared else [])}
+    world = {c.name for c in (shared.children if shared else []) if c.cls == "Model"}
+    for pack in packs:
+        assets = pack.child("Assets")
+        world |= {c.name for c in (assets.children if assets else []) if c.cls == "Model"}
+
+    missing = []
+    for pack in packs:
+        where = f"ServerStorage.Packs.{pack.name}"
+        for node in pack.walk():
+            if node.cls in ("Script", "LocalScript"):
+                warnings.append(f"{node.path()} is a {node.cls}; packs carry no scripts that "
+                                f"run on their own, so it is removed at install")
+        info = pack.child("PackInfo")
+        if info is not None and info.cls != "ModuleScript":
+            errors.append(f"{where}.PackInfo is a {info.cls}, not a ModuleScript")
+        for child in pack.children:
+            if child.name not in PACK_CHILDREN:
+                warnings.append(f"{where}.{child.name} is ignored -- a pack holds "
+                                + ", ".join(sorted(PACK_CHILDREN)))
+
+        def items(folder):
+            for c in folder.children:
+                if c.cls == "ModuleScript":
+                    yield c
+                elif c.cls == "Folder":
+                    yield from items(c)
+                elif c.cls not in ("Script", "LocalScript"):   # reported above
+                    warnings.append(f"{c.path()} is a {c.cls}; only modules and folders "
+                                    f"go in Weapons and Items")
+
+        for kind in ("Weapons", "Items"):
+            folder = pack.child(kind)
+            for mod in (items(folder) if folder else []):
+                cls = engine.get(mod.name)
+                if cls and cls not in ("Model", "Part", "MeshPart"):
+                    errors.append(f"{mod.path()}: ReplicatedStorage.{mod.name} is the engine's "
+                                  f"{cls}; a class needs a name of its own")
+                if not (any(k.cls == "Model" for k in mod.children) or mod.name in world):
+                    missing.append(mod.name)
+        for kind in ("Maps", "Assets"):
+            folder = pack.child(kind)
+            for c in (folder.children if folder else []):
+                cls = engine.get(c.name)
+                if kind == "Assets" and cls and cls not in ("Model", "Part", "MeshPart"):
+                    errors.append(f"{c.path()}: ReplicatedStorage.{c.name} is the engine's "
+                                  f"{cls}; the pack would be refused it")
+
+    # World models: ItemRegistry.Model looks for a Model named after each
+    # weapon and item. Optional -- a missing one means the thing is invisible
+    # in hand and on the floor, not an error.
+    if missing:
+        warnings.append("no world model for: " + ", ".join(sorted(missing))
+                        + " -- put each one's Model inside its module in the pack "
+                          "(docs/PACKS.md)")
 
 
 # Globals Luau code in this repo may read: Roblox's and the standard

@@ -1,7 +1,7 @@
 --!strict
 --!native
 --------------------------------------------------------------------------------
--- Glacier1 / Injection / ReplicatedStorage / Recoil.lua
+-- ReplicatedStorage / Recoil
 -- Location: ReplicatedStorage.Recoil  (ModuleScript)
 --
 -- CS:GO-model recoil: accumulated aim punch + seeded inaccuracy.
