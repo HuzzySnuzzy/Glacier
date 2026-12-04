@@ -16,8 +16,9 @@
 --
 --   Weapons/    ModuleScripts -> ReplicatedStorage.Weapons
 --     ak47        the definition, a module as in Packs/Base/Weapons
---       ak47      (Model, inside the module) its world model ->
---                 ReplicatedStorage.ak47, where ItemRegistry.Model looks
+--     ak47        (Model, beside the module or inside it) its world
+--                 model -> ReplicatedStorage.ak47, where ItemRegistry.Model
+--                 looks
 --   Items/      the same, -> ReplicatedStorage.Items
 --   Maps/       maps -> ReplicatedStorage.Maps
 --   Assets/     anything else Glacier looks for at the ReplicatedStorage
@@ -104,12 +105,28 @@ local function place(inst, parent, pack, what)
 end
 
 -- A source folder of modules into its ReplicatedStorage folder, keeping any
--- subfolders (ItemRegistry reads nested folders). Each module's world model,
--- if it carries one, goes to the ReplicatedStorage root under the class name.
+-- subfolders (ItemRegistry reads nested folders). Each module's world model
+-- goes to the ReplicatedStorage root under the class name. The model may sit
+-- INSIDE its module or NEXT TO it with the same name -- the second is how
+-- Studio's Explorer and a Rojo folder (ak47.luau + ak47.rbxm) both lay it out.
 local function installItems(source, dest, pack)
-	for _, child in ipairs(source:GetChildren()) do
+	local children = source:GetChildren()
+
+	local modules, besides = {}, {}
+	for _, child in ipairs(children) do
 		if child:IsA("ModuleScript") then
-			local model = child:FindFirstChildWhichIsA("Model")
+			modules[child.Name] = true
+		end
+	end
+	for _, child in ipairs(children) do
+		if child:IsA("Model") and modules[child.Name] and not besides[child.Name] then
+			besides[child.Name] = child
+		end
+	end
+
+	for _, child in ipairs(children) do
+		if child:IsA("ModuleScript") then
+			local model = child:FindFirstChildWhichIsA("Model") or besides[child.Name]
 			if model then
 				model.Name = child.Name
 				place(model, ReplicatedStorage, pack, "model")
@@ -121,8 +138,13 @@ local function installItems(source, dest, pack)
 			end
 		elseif child:IsA("Folder") then
 			installItems(child, ensureFolder(dest, child.Name), pack)
+		elseif child:IsA("Model") and besides[child.Name] == child then
+			-- installed with its module, above
+		elseif child:IsA("Model") and not modules[child.Name] then
+			table.insert(pack.notes, ("ignored the Model %s in %s -- there is no module named %s for it")
+				:format(child.Name, source.Name, child.Name))
 		else
-			table.insert(pack.notes, ("ignored %s %s in %s -- only modules and folders go there")
+			table.insert(pack.notes, ("ignored %s %s in %s -- only modules, their models and folders go there")
 				:format(child.ClassName, child.Name, source.Name))
 		end
 	end

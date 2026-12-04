@@ -350,24 +350,35 @@ def check_packs(packs, shared, errors, warnings):
                 warnings.append(f"{where}.{child.name} is ignored -- a pack holds "
                                 + ", ".join(sorted(PACK_CHILDREN)))
 
+        # (module, its world model or None), as PackServer pairs them: a
+        # Model inside the module, or a Model beside it with the same name.
         def items(folder):
+            modules = {c.name for c in folder.children if c.cls == "ModuleScript"}
             for c in folder.children:
                 if c.cls == "ModuleScript":
-                    yield c
+                    inside = next((k for k in c.children if k.cls == "Model"), None)
+                    beside = next((k for k in folder.children
+                                   if k.cls == "Model" and k.name == c.name), None)
+                    yield c, inside or beside
                 elif c.cls == "Folder":
                     yield from items(c)
+                elif c.cls == "Model" and c.name in modules:
+                    pass   # a module's world model
+                elif c.cls == "Model":
+                    warnings.append(f"{c.path()} is a Model with no module named {c.name}; "
+                                    f"it is ignored")
                 elif c.cls not in ("Script", "LocalScript"):   # reported above
-                    warnings.append(f"{c.path()} is a {c.cls}; only modules and folders "
-                                    f"go in Weapons and Items")
+                    warnings.append(f"{c.path()} is a {c.cls}; only modules, their models "
+                                    f"and folders go in Weapons and Items")
 
         for kind in ("Weapons", "Items"):
             folder = pack.child(kind)
-            for mod in (items(folder) if folder else []):
+            for mod, model in (items(folder) if folder else []):
                 cls = engine.get(mod.name)
                 if cls and cls not in ("Model", "Part", "MeshPart"):
                     errors.append(f"{mod.path()}: ReplicatedStorage.{mod.name} is the engine's "
                                   f"{cls}; a class needs a name of its own")
-                if not (any(k.cls == "Model" for k in mod.children) or mod.name in world):
+                if model is None and mod.name not in world:
                     missing.append(mod.name)
         for kind in ("Maps", "Assets"):
             folder = pack.child(kind)
@@ -382,7 +393,7 @@ def check_packs(packs, shared, errors, warnings):
     # in hand and on the floor, not an error.
     if missing:
         warnings.append("no world model for: " + ", ".join(sorted(missing))
-                        + " -- put each one's Model inside its module in the pack "
+                        + " -- put a Model of the same name beside each module in the pack "
                           "(docs/PACKS.md)")
 
 

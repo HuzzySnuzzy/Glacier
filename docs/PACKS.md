@@ -35,13 +35,13 @@ RiflePack                (Model or Folder; the name is up to you)
   PackInfo               ModuleScript, optional: return { Name = "Rifles", Author = "you", Version = "1" }
   Weapons                Folder
     ak47                 ModuleScript: the weapon's definition
-      ak47               Model: how it looks, in hand and on the floor
+    ak47                 Model, same name: how it looks, in hand and on the floor
     Rifles               Folder: subfolders are fine
       m16                ModuleScript
-        m16              Model
+      m16                Model
   Items                  Folder: same shape as Weapons
     Medkit               ModuleScript
-      Medkit             Model
+    Medkit               Model
   Maps                   Folder
     de_example           Model or Folder: a map, as Map Tools makes them
   Assets                 Folder
@@ -54,7 +54,7 @@ Where each part ends up:
 |-------------------------------------|--------------------------------------------|
 | `Weapons/<name>` module             | `ReplicatedStorage.Weapons`                |
 | `Items/<name>` module               | `ReplicatedStorage.Items`                  |
-| the Model inside a module           | `ReplicatedStorage.<name>`, renamed to the module's name, where `ItemRegistry.Model` looks for it |
+| a module's Model                    | `ReplicatedStorage.<name>`, where `ItemRegistry.Model` looks for it |
 | `Maps/<name>`                       | `ReplicatedStorage.Maps`, so `loadmap` and `mp_startmap` find it |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 
@@ -65,8 +65,9 @@ explain every field. The module's name is the item's class: what inventories
 store, what `give` takes, and the name its world model is found by.
 
 The world model is optional. Without one the item still works, and is
-invisible in hand and on the floor. Put it **inside** its module, so the two
-travel together; any Model there will do, it is renamed on install.
+invisible in hand and on the floor. Put it **beside** its module with exactly
+the same name. Inside the module works too (any name; it is renamed on
+install). A Model with no module of its name is ignored, with a warning.
 
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a
@@ -81,8 +82,9 @@ ServerScriptService module is not.
   `ReplicatedStorage` root, or anything another pack put there, but never
   the engine itself: a weapon called `Config` is skipped, with a warning
   telling you to rename it.
-- Anything else at a pack's top level, or anything that is not a module or a
-  folder inside `Weapons` / `Items`, is ignored with a warning.
+- Anything else at a pack's top level, or anything inside `Weapons` / `Items`
+  that is not a module, a module's Model or a folder, is ignored with a
+  warning.
 
 `python tools/check_place.py` runs the same checks on the packs in
 `src/ServerStorage/Packs/` before you ever press Play.
@@ -112,19 +114,16 @@ required.
 ## Packs in the repo
 
 `src/ServerStorage/Packs/<Name>/` is a pack in the same shape, built by Rojo.
-To give a module its world model there, make the module a folder:
+A world model is a `.rbxm` beside its module, saved from Studio (right-click
+the Model, Save to File):
 
 ```
 src/ServerStorage/Packs/MyPack/
   PackInfo.luau
   Weapons/
-    m16/
-      init.luau          the module (Rojo makes the folder this ModuleScript)
-      m16.rbxm           the Model, saved from Studio, as its child
+    m16.luau             the module
+    m16.rbxm             its Model
 ```
-
-Or put the Models in the pack's `Assets/` as `.rbxm` files, named after their
-modules.
 
 ## When things happen
 
