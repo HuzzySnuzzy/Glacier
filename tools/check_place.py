@@ -36,7 +36,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = {
     ("ReplicatedStorage", "Vehicles"): "src/ReplicatedStorage/Vehicles.rbxm  (VehicleServer)",
     ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/R6Rig.rbxm  (until then a plain default rig is built at runtime)",
-    ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/viewmodel.rbxm  (first-person arms)",
+    ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/viewmodel.rbxm  (until then default arms are cut from the R6 rig at runtime)",
 }
 
 SCRIPT_CLASSES = {"Script", "LocalScript", "ModuleScript"}

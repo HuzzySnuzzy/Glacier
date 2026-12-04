@@ -126,7 +126,10 @@ as `.rbxm`, into `src/ReplicatedStorage/`:
 - `Vehicles` -- the vehicle library
 - `R6Rig` -- the puppet every body wears (without it, a plain default R6
   is built at runtime)
-- `viewmodel` -- the first-person arms
+- `viewmodel` -- the first-person arms: Torso, Left Arm, Right Arm (with a
+  `RightGripAttachment`) and a Humanoid; the player's Shirt, Pants and Body
+  Colors are put on it at runtime (without it, default arms are cut from the
+  R6 rig)
 
 (Or ship any of them in a pack's `Assets`.) Weapon and item models go in
 their pack, each inside its module -- see [docs/PACKS.md](docs/PACKS.md).

@@ -271,6 +271,57 @@ local function rigTemplate()
 	return rig
 end
 
+-- THE FIRST-PERSON ARMS. Visuals clones ReplicatedStorage.viewmodel for the
+-- local player and dresses it in their Shirt, Pants and Body Colors. An
+-- authored one -- from the place, or a pack's Assets -- is used as it is.
+-- Otherwise it is cut from the rig above, the way a viewmodel is made by
+-- hand: Torso and both arms, the Humanoid that makes clothing render, and
+-- the standard R6 shoulders the viewmodel animations are keyed to. The Torso
+-- is only the anchor Visuals pins under the camera, so it is invisible.
+local VIEWMODEL_PARTS = { Torso = true, ["Left Arm"] = true, ["Right Arm"] = true }
+
+local function viewmodelTemplate()
+	local authored = ReplicatedStorage:FindFirstChild("viewmodel")
+	if authored then return authored end
+
+	local vm = rigTemplate():Clone()
+	if not vm then error("ReplicatedStorage.R6Rig has Archivable off and cannot be copied", 0) end
+
+	for _, child in ipairs(vm:GetChildren()) do
+		local keep = VIEWMODEL_PARTS[child.Name] or child:IsA("Humanoid") or child:IsA("BodyColors")
+		if not keep then child:Destroy() end   -- head, legs, root, clothes, accessories, scripts
+	end
+	-- Joints to the parts that just went (Neck, the hips) hang on nothing.
+	for _, d in ipairs(vm:GetDescendants()) do
+		if d:IsA("JointInstance") and not (d.Part0 and d.Part0:IsDescendantOf(vm)
+			and d.Part1 and d.Part1:IsDescendantOf(vm)) then
+			d:Destroy()
+		end
+	end
+
+	local torso = vm:FindFirstChild("Torso")
+	local arm = vm:FindFirstChild("Right Arm")
+	if not (torso and arm and arm:FindFirstChild("RightGripAttachment")) then
+		vm:Destroy()
+		error("ReplicatedStorage.R6Rig has no Torso / Right Arm with a RightGripAttachment", 0)
+	end
+	torso.Transparency = 1
+	for _, d in ipairs(torso:GetChildren()) do
+		if d:IsA("Decal") then d:Destroy() end   -- the "roblox" logo would still draw
+	end
+	vm.PrimaryPart = torso
+
+	-- Checked again: a pack may have installed one while this was building.
+	if ReplicatedStorage:FindFirstChild("viewmodel") then
+		vm:Destroy()
+		return ReplicatedStorage.viewmodel
+	end
+	vm.Name = "viewmodel"
+	vm.Parent = ReplicatedStorage
+	print("[Lifecycle] no viewmodel in the place -- built default arms from the R6 rig")
+	return vm
+end
+
 local function createPuppet(plr, preferredModel)
 	local plrbody = findRawBody(plr)
 	if not plrbody then
@@ -857,7 +908,12 @@ end)
 Registry.Lifecycle = Lifecycle_API
 -- Built now rather than on the first spawn, so pressing Resume does not wait
 -- on it. Failure here is reported again, to the player, by the spawn itself.
-task.spawn(function() pcall(rigTemplate) end)
+-- The arms only after: they are cut from the rig.
+task.spawn(function()
+	pcall(rigTemplate)
+	local ok, err = pcall(viewmodelTemplate)
+	if not ok then warn("[Lifecycle] no viewmodel: " .. tostring(err)) end
+end)
 
 print("[Lifecycle] API registered")
 return nil
