@@ -1409,8 +1409,8 @@ local function drawWheels(rig, cf, steer, spin, contacts, dt)
 			-- its wheels exactly where the model put them and travel is a
 			-- deviation from that rather than an offset baked into it.
 			--
-			-- WheelTravel, not WheelOffset: the offset is where the ray says
-			-- the wheel should be, and a wheel does not get there instantly.
+			-- WheelTravel, not WheelOffset: on the road it IS the offset, but
+			-- a wheel leaving the road takes time to fall to droop.
 			-- `contacts` present means we know which wheels are airborne;
 			-- absent means we were told nothing, which is not the same thing.
 			local travel = VehicleDefs.WheelTravel(
@@ -1956,6 +1956,39 @@ local function pushObserved(packet)
 	while #list > MAX_SNAPSHOTS do table.remove(list, 1) end
 end
 
+-- THE ROAD UNDER SOMEBODY ELSE'S CAR. The packet carries the pose and not
+-- the contacts, so they are found here, by the same rays the driver's own
+-- sim casts (probeSuspension: same origin, same reach, same filter). Without
+-- them an observed car's wheels were held at rest against its body and rode
+-- up and down through the road with every bounce. Four rays a car a frame;
+-- the filter is rebuilt twice a second, which is more often than anyone
+-- gets in or out. The tables are reused, since this runs every frame.
+local function observedContacts(entry, model, cf)
+	local rig = entry.rig
+	local now = os.clock()
+	if not entry.params or now - (entry.paramsAt or 0) > 0.5 then
+		entry.params = castParams(model, #rig.seats)
+		entry.paramsAt = now
+	end
+
+	local contacts = entry.contacts or {}
+	entry.contacts = contacts
+	local def = rig.def
+	local down = -cf.UpVector
+	for i, wheel in ipairs(rig.wheels) do
+		local ground = wheel.ground or wheel.radius
+		local hit = workspace:Raycast(cf * wheel.offset, down * (def.suspension + ground * 2), entry.params)
+		if hit then
+			local contact = contacts[i] or {}
+			contact.distance = hit.Distance
+			contacts[i] = contact
+		else
+			contacts[i] = false
+		end
+	end
+	return contacts
+end
+
 local function drawObserved(deltaTime)
 	local interp = num(Config.cl_interp, 0.1)
 	local now = workspace:GetServerTimeNow()
@@ -2000,15 +2033,15 @@ local function drawObserved(deltaTime)
 
 				-- The lean undone, to recover the physics frame the wheels
 				-- belong in. The sender's frame is the physics one with these
-				-- two angles applied, so applying their negatives takes it
-				-- back -- and someone else's car then has its wheels flat on
-				-- the road exactly like your own.
-				local flat = cf * CFrame.Angles(math.rad(-pitch), 0, math.rad(-roll))
-				-- No contacts over the wire, so the wheels ease toward rest
-				-- rather than being told they are airborne. deltaTime so
-				-- somebody else's car has the same unhurried suspension as
-				-- your own rather than snapping between packets.
-				drawWheels(entry.rig, flat, steer, spin, nil, deltaTime)
+				-- two angles applied (renderCf), so the exact inverse of that
+				-- rotation takes it back -- negating each angle is only the
+				-- inverse when one of them is zero -- and someone else's car
+				-- then has its wheels flat on the road exactly like your own.
+				local flat = cf * CFrame.Angles(math.rad(pitch), 0, math.rad(roll)):Inverse()
+				-- On the road where there is road under them, falling to
+				-- droop where there is not -- the same rule as your own car.
+				local contacts = entry.rig and observedContacts(entry, model, flat) or nil
+				drawWheels(entry.rig, flat, steer, spin, contacts, deltaTime)
 
 				-- Someone else's car gets the same treatment from the same
 				-- code. The gear is what triggers a backfire, and comparing

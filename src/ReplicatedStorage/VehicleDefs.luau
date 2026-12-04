@@ -91,15 +91,13 @@ local DEFAULTS = {
 	springHz     = 1.5,       -- undamped natural frequency of the springs
 	springDamp   = 0.28,      -- 1 is critical; under it the car breathes
 
-	-- HOW FAST THE WHEEL ITSELF MOVES, drawn. Not the same thing as the
-	-- spring above, which is what holds the CAR up.
-	--
-	-- The two rates are deliberately different, and the difference is the
-	-- whole point. A bump drives the wheel up hard and fast -- the road is
-	-- doing it, and the road wins. Coming back down, nothing is pushing but
-	-- the spring against the weight of the wheel, so it extends and it takes
-	-- its time. A wheel that dropped into a hole instantly is a wheel with no
-	-- mass and no spring, which is what it looked like.
+	-- HOW FAST A WHEEL IN THE AIR MOVES, drawn. Not the same thing as the
+	-- spring above, which is what holds the CAR up. A wheel with the road
+	-- under it is drawn on the road, always -- see WheelTravel. These only
+	-- shape what it does off it: leaving a jump it falls to full droop at
+	-- wheelExtendRate, nothing pushing it but the spring against its weight,
+	-- so it takes its time; wheelCompressRate is for the one case of a wheel
+	-- coming back up toward rest with no road under it.
 	wheelCompressRate = 22,
 	wheelExtendRate   = 7,
 
@@ -673,21 +671,22 @@ function VehicleDefs.WheelOffset(def, wheel, contact)
 	return drop - restDrop
 end
 
--- Where the wheel is DRAWN, easing toward where the ray says it should be.
+-- Where the wheel is DRAWN.
 --
--- WheelOffset above is the target and nothing more: it is a pure function of
--- this frame's raycast, so a wheel reaching a kerb or leaving a ledge snapped
--- to its new position in a single frame. Nothing on a car moves like that.
--- A wheel has mass and a spring holding it, and both take time.
+-- ON THE ROAD, exactly where the ray says. A tyre with the road under it is
+-- on the road. This used to ease toward the ray as well, and that is what
+-- made the wheels look detached: the BODY is what moves on the springs, so
+-- every rebound lifted the wheels with it and left them hanging above the
+-- road (0.4 studs on an ordinary bounce at the sedan's 1.5 Hz), and every
+-- landing sank them into the ground while the ease caught up (a stud, at
+-- 20 studs/s). The road decides where a wheel on it is; the body bounces
+-- over it.
 --
--- Asymmetric on purpose -- see wheelCompressRate. Up is the road shoving; down
--- is a spring pushing a wheel it is barely strong enough to move.
---
--- `contacts` present but this wheel missing from it means AIRBORNE, and an
--- airborne wheel hangs at full droop. `contacts` absent entirely means we have
--- no information -- an observed car, drawn from a packet that does not carry
--- them -- and the honest answer there is the rest position, not full droop:
--- guessing droop would leave every other player's car with its wheels hanging.
+-- OFF THE ROAD, eased. `contacts` present but this wheel missing from it
+-- means AIRBORNE, and an airborne wheel falls to full droop at
+-- wheelExtendRate -- a spring pushing a wheel it is barely strong enough to
+-- move, which takes time. `contacts` absent entirely means no information,
+-- and the honest answer there is the rest position, not full droop.
 function VehicleDefs.WheelTravel(def, wheel, contact, dt, known)
 	local target
 	if contact then
@@ -699,7 +698,7 @@ function VehicleDefs.WheelTravel(def, wheel, contact, dt, known)
 	end
 
 	local current = wheel.travel
-	if current == nil or not dt or dt <= 0 then
+	if contact or current == nil or not dt or dt <= 0 then
 		wheel.travel = target
 		return target
 	end
