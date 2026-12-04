@@ -21,6 +21,8 @@
 --                 looks
 --   Items/      the same, -> ReplicatedStorage.Items
 --   Maps/       maps -> ReplicatedStorage.Maps
+--   Vehicles/   vehicle Models -> ReplicatedStorage.Vehicles; their
+--               attributes are their tuning (MaxSpeed, HP, Mass, ...)
 --   Assets/     anything else Glacier looks for at the ReplicatedStorage
 --               root by name: R6Rig, Body, viewmodel
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version }
@@ -37,13 +39,14 @@ local ServerStorage = game:GetService("ServerStorage")
 local InsertService = game:GetService("InsertService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local PackList = require(script.Parent:WaitForChild("PackList"))
 
 local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
-local KNOWN = { Weapons = true, Items = true, Maps = true, Assets = true, PackInfo = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Assets = true, PackInfo = true }
 
 local installed = {}   -- in install order
 local fromPack = setmetatable({}, { __mode = "k" })   -- [Instance] = name of the pack that placed it
@@ -63,6 +66,7 @@ end
 ensureFolder(ReplicatedStorage, "Weapons")
 ensureFolder(ReplicatedStorage, "Items")
 ensureFolder(ReplicatedStorage, "Maps")
+ensureFolder(ReplicatedStorage, "Vehicles")
 
 -- CONTENT, NOT CODE THAT RUNS ON ARRIVAL. A Script or LocalScript inside a
 -- pack would start running wherever it landed -- RunContext lets a Script run
@@ -154,6 +158,59 @@ local function installItems(source, dest, pack)
 	end
 end
 
+-- VEHICLES are Models, and their ATTRIBUTES are their data: VehicleDefs
+-- reads MaxSpeed, HP, Mass and every other setting off the model, by friendly
+-- name or field name. An attribute that names nothing, or holds the wrong
+-- type, is skipped there without a word -- the car drives, just not as
+-- written -- so it is said here, once, when the pack goes in.
+local RUNTIME_ATTRIBUTES = { Class = true, VehicleId = true, SeatCount = true }   -- set on spawn
+
+local function checkVehicle(model, pack)
+	if not (model.PrimaryPart or model:FindFirstChild("Chassis")) then
+		table.insert(pack.notes, ("vehicle %s has no PrimaryPart or part named Chassis, so "
+			.. "vehicle_spawn cannot use it (VehicleDefs.Build documents the structure)"):format(model.Name))
+	end
+	local def = VehicleDefs.GetOrDerive(model.Name)
+	for name, value in pairs(model:GetAttributes()) do
+		if not (RUNTIME_ATTRIBUTES[name] or name:match("^Seat%d+$")) then
+			local field = VehicleDefs.FieldFor(name, def)
+			if not field then
+				table.insert(pack.notes, ("vehicle %s: attribute %s is not a vehicle setting, so it does "
+					.. "nothing (vehicle_attrs lists them)"):format(model.Name, name))
+			elseif type(value) ~= type(def[field]) then
+				table.insert(pack.notes, ("vehicle %s: attribute %s is a %s, but %s is a %s -- ignored")
+					:format(model.Name, name, typeof(value), field, typeof(def[field])))
+			end
+		end
+	end
+end
+
+-- Case-insensitive, like VehicleDefs.Template's lookup: a later pack's "car"
+-- has to replace an earlier "Car", or the earlier one would still be found.
+local function installVehicles(source, pack)
+	local dest = ensureFolder(ReplicatedStorage, "Vehicles")
+	for _, model in ipairs(source:GetChildren()) do
+		if model:IsA("Model") then
+			local wanted = model.Name:lower()
+			for _, existing in ipairs(dest:GetChildren()) do
+				if existing.Name ~= model.Name and existing.Name:lower() == wanted then
+					local from = fromPack[existing] or "the place"
+					pack.replaced[from] = pack.replaced[from] or {}
+					table.insert(pack.replaced[from], existing.Name)
+					existing:Destroy()
+				end
+			end
+			checkVehicle(model, pack)
+			if place(model, dest, pack, "vehicle") then
+				table.insert(pack.vehicles, model.Name)
+			end
+		else
+			table.insert(pack.notes, ("ignored %s %s in Vehicles -- a vehicle is a Model")
+				:format(model.ClassName, model.Name))
+		end
+	end
+end
+
 local function install(root, source)
 	local meta = {}
 	local info = root:FindFirstChild("PackInfo")
@@ -167,7 +224,7 @@ local function install(root, source)
 		author = meta.Author,
 		version = meta.Version,
 		source = source,
-		classes = {}, maps = {}, assets = {},
+		classes = {}, maps = {}, vehicles = {}, assets = {},
 		missingModels = {}, notes = {},
 		replaced = {},   -- [earlier pack's name] = { names }
 	}
@@ -188,6 +245,8 @@ local function install(root, source)
 						:format(map.ClassName, map.Name))
 				end
 			end
+		elseif child.Name == "Vehicles" then
+			installVehicles(child, pack)
 		elseif child.Name == "Assets" then
 			for _, asset in ipairs(child:GetChildren()) do
 				if place(asset, ReplicatedStorage, pack, "asset") then
@@ -195,14 +254,14 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Assets and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Assets and PackInfo")
 				:format(child.Name))
 		end
 	end
 
 	table.insert(installed, pack)
-	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d assets")
-		:format(pack.name, source, #pack.classes, #pack.maps, #pack.assets))
+	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d assets")
+		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.assets))
 	for from, names in pairs(pack.replaced) do
 		print(("[Packs] %s [%s] overrides %d from %s: %s")
 			:format(pack.name, source, #names, from, table.concat(names, ", ")))
@@ -297,6 +356,9 @@ Config.Command("pack_list", {
 			if #pack.maps > 0 then
 				table.insert(lines, "    maps: " .. table.concat(pack.maps, ", "))
 			end
+			if #pack.vehicles > 0 then
+				table.insert(lines, "    vehicles: " .. table.concat(pack.vehicles, ", "))
+			end
 			if #pack.missingModels > 0 then
 				table.insert(lines, "    no world model: " .. table.concat(pack.missingModels, ", "))
 			end
@@ -316,8 +378,8 @@ Config.Command("pack_load", {
 	run = function(ctx, id)
 		local pack, err = loadAsset(id)
 		if not pack then return false, err end
-		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d assets")
-			:format(pack.name, #pack.classes, #pack.maps, #pack.assets))
+		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d vehicles, %d assets")
+			:format(pack.name, #pack.classes, #pack.maps, #pack.vehicles, #pack.assets))
 		return true
 	end,
 })

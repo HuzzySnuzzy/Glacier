@@ -34,7 +34,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # and brought in by saving them as .rbxm / .rbxmx into the named folder.
 # Missing ones are warnings -- the place builds and runs, those features idle.
 ASSETS = {
-    ("ReplicatedStorage", "Vehicles"): "src/ReplicatedStorage/Vehicles.rbxm  (VehicleServer)",
     ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/R6Rig.rbxm  (until then a plain default rig is built at runtime)",
     ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/viewmodel.rbxm  (until then default arms are cut from the R6 rig at runtime)",
 }
@@ -103,6 +102,8 @@ def load(path):
                 source = p.text or ""
             elif p.tag == "bool":
                 values[p.get("name")] = (p.text or "").strip()
+            elif p.tag == "Ref" and p.get("name") == "PrimaryPart":
+                values["PrimaryPart"] = (p.text or "").strip() not in ("", "null")
             elif p.get("name") == "Tags" and p.text:
                 raw = base64.b64decode(p.text.strip()).decode("utf-8", "replace")
                 values["Tags"] = [t for t in raw.split("\0") if t]
@@ -323,7 +324,7 @@ def local_packs(root):
     return [p for p in (folder.children if folder else []) if p.cls in ("Folder", "Model")]
 
 
-PACK_CHILDREN = {"Weapons", "Items", "Maps", "Assets", "PackInfo"}
+PACK_CHILDREN = {"Weapons", "Items", "Maps", "Vehicles", "Assets", "PackInfo"}
 
 
 def check_packs(packs, shared, errors, warnings):
@@ -380,6 +381,15 @@ def check_packs(packs, shared, errors, warnings):
                                   f"{cls}; a class needs a name of its own")
                 if model is None and mod.name not in world:
                     missing.append(mod.name)
+        # Vehicles: Models with a Chassis (or a PrimaryPart); their attributes
+        # are their tuning, and those are checked by PackServer at install.
+        vehicles = pack.child("Vehicles")
+        for c in (vehicles.children if vehicles else []):
+            if c.cls != "Model":
+                warnings.append(f"{c.path()} is a {c.cls}; a vehicle is a Model, so it is ignored")
+            elif not (c.props.get("PrimaryPart") or c.child("Chassis")):
+                warnings.append(f"{c.path()} has no PrimaryPart or part named Chassis, so "
+                                f"vehicle_spawn cannot use it")
         for kind in ("Maps", "Assets"):
             folder = pack.child(kind)
             for c in (folder.children if folder else []):

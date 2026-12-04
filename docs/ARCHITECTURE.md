@@ -73,7 +73,8 @@ same moment as the rest, in no guaranteed order. They meet through:
 **Content.** `PackServer` installs packs ([PACKS.md](PACKS.md)): the ones in
 `ServerStorage.Packs` as the server boots, then the asset IDs in `PackList`
 over the network. Their modules go to `ReplicatedStorage.Weapons` / `.Items`,
-their models to the ReplicatedStorage root, their maps to `Maps`. Nothing
+their models to the ReplicatedStorage root, their maps to `Maps`, their
+vehicles to `Vehicles` (where the attributes on each model are its tuning). Nothing
 else in the engine knows a pack exists; it only sees content arrive.
 
 **Gamemodes.** `GamemodeServer` boots the module named by `mp_gamemode` from

@@ -123,7 +123,6 @@ a Rojo build runs but those features idle (no maps to load, invisible
 weapons). Save each from your Studio place with right-click > Save to File
 as `.rbxm`, into `src/ReplicatedStorage/`:
 
-- `Vehicles` -- the vehicle library
 - `R6Rig` -- the puppet every body wears (without it, a plain default R6
   is built at runtime)
 - `viewmodel` -- the first-person arms: Torso, Left Arm, Right Arm (with a
@@ -131,8 +130,8 @@ as `.rbxm`, into `src/ReplicatedStorage/`:
   Colors are put on it at runtime (without it, default arms are cut from the
   R6 rig)
 
-(Or ship any of them in a pack's `Assets`.) Weapon and item models go in
-their pack, each inside its module -- see [docs/PACKS.md](docs/PACKS.md).
+(Or ship any of them in a pack's `Assets`.) Weapons, items, maps and
+vehicles go in packs -- see [docs/PACKS.md](docs/PACKS.md).
 
 Maps go in `src/ReplicatedStorage/Maps/`, one `.rbxm` per map, named as
 `loadmap` should find it. `Dev_Baseplate` is built in (it is a

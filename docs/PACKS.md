@@ -44,8 +44,10 @@ RiflePack                (Model or Folder; the name is up to you)
     Medkit               Model
   Maps                   Folder
     de_example           Model or Folder: a map, as Map Tools makes them
+  Vehicles               Folder
+    Sedan                Model: one vehicle; its attributes are its tuning
   Assets                 Folder
-    R6Rig / Body / viewmodel / Vehicles
+    R6Rig / Body / viewmodel
 ```
 
 Where each part ends up:
@@ -56,6 +58,7 @@ Where each part ends up:
 | `Items/<name>` module               | `ReplicatedStorage.Items`                  |
 | a module's Model                    | `ReplicatedStorage.<name>`, where `ItemRegistry.Model` looks for it |
 | `Maps/<name>`                       | `ReplicatedStorage.Maps`, so `loadmap` and `mp_startmap` find it |
+| `Vehicles/<name>`                   | `ReplicatedStorage.Vehicles`, so `vehicle_spawn <name>` finds it |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
@@ -72,6 +75,27 @@ install). A Model with no module of its name is ignored, with a warning.
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a
 ServerScriptService module is not.
+
+## Vehicles
+
+A vehicle is one Model, and **its attributes are its data**. Set `MaxSpeed`
+to 130 on the model and that car does 130; `HP`, `Mass`, `Label` and every
+other handling, sound and look setting works the same way, by its friendly
+name or its field name. `vehicle_attrs` in the console lists them all. A
+name `VehicleDefs` already knows (`sedan`, ...) starts from that class's
+numbers; any other name starts from the defaults, so a new car needs no
+code at all.
+
+The model needs the structure `VehicleDefs.Build` documents: a part named
+`Chassis` (or a PrimaryPart) and a `Wheels` folder. Vehicles are matched by
+name without regard to case, so a later pack's `car` replaces an earlier
+`Car`.
+
+Install checks every attribute: one that is not a vehicle setting, or
+holds the wrong type (a string where a number goes), would be ignored
+without a word when the car spawns, so it is warned about once, when the
+pack goes in. The attributes the engine itself sets on a spawned car
+(`Class`, `VehicleId`, `SeatCount`, `Seat1`...) are left alone.
 
 ## What install refuses
 
