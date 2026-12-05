@@ -44,7 +44,8 @@ return {
 	gameTime  = 0,
 	timeScale = 1,
 	-- Movement States
-	isSprinting = false,
+	isSprinting = false,   -- actually sprinting this tick (Physics); wantsSprint is the key
+	wantsSprint = false,
 	isCrouching = false,
 	isProne = false,
 	isGrounded = false,

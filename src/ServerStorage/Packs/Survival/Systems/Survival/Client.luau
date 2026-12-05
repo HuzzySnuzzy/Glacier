@@ -215,8 +215,19 @@ end
 local function shiftHeld() return modifier(Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift) end
 local function ctrlHeld() return modifier(Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl) end
 
--- Our ScreenGui ignores the inset, so its AbsolutePositions are in the same
--- space as GetMouseLocation.
+-- WHERE THE POINTER IS, in the space AbsolutePosition uses. GetMouseLocation
+-- counts from the very top of the screen; AbsolutePosition counts from below
+-- Roblox's top bar, even in a ScreenGui that ignores the inset. Compared raw,
+-- every drop landed one bar-height (36-58 px) BELOW the pointer: on the slot
+-- underneath, or on nothing at all, which is exactly what dragging felt
+-- like. Measured rather than assumed, off a frame pinned at the gui's top
+-- left corner, so it stays right whatever Roblox does to its top bar.
+local origin = nil
+local function pointer()
+	local at = UserInputService:GetMouseLocation()
+	return origin and (at + origin.AbsolutePosition) or at
+end
+
 local function inside(guiObject, at)
 	local p, s = guiObject.AbsolutePosition, guiObject.AbsoluteSize
 	return at.X >= p.X and at.X <= p.X + s.X and at.Y >= p.Y and at.Y <= p.Y + s.Y
@@ -291,10 +302,15 @@ local function openMenu(kind, index)
 	closeMenu()
 	local list = actionsFor(kind, index)
 	if #list == 0 then return end
+	-- At the pointer, kept on screen: a slot near the bottom opens its menu
+	-- upward rather than off the edge.
 	local at = UserInputService:GetMouseLocation()
+	local h = #list * 28 + 8
+	local view = gui.AbsoluteSize
 	menu = make("Frame", {
 		BackgroundColor3 = Color3.fromRGB(34, 37, 43), BorderSizePixel = 0, ZIndex = 20,
-		Position = UDim2.fromOffset(at.X + 2, at.Y + 2), Size = UDim2.fromOffset(130, #list * 28 + 8),
+		Position = UDim2.fromOffset(math.min(at.X + 2, view.X - 134), math.min(at.Y + 2, view.Y - h - 4)),
+		Size = UDim2.fromOffset(130, h),
 	}, gui)
 	corner(menu, 5)
 	make("UIStroke", { Color = Color3.fromRGB(70, 74, 82), Thickness = 1 }, menu)
@@ -618,7 +634,7 @@ local function bindPanelInput()
 			dragGhost = nil
 		end
 		if from.dragging then
-			local to = cellAt(UserInputService:GetMouseLocation())
+			local to = cellAt(pointer())
 			if to then dropOnto(from, to) end
 		else
 			click(from.kind, from.index)
@@ -628,7 +644,7 @@ local function bindPanelInput()
 	UserInputService.InputBegan:Connect(function(input)
 		if not isOpen then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and menu
-			and not inside(menu, UserInputService:GetMouseLocation()) then
+			and not inside(menu, pointer()) then
 			closeMenu()
 		end
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
@@ -654,6 +670,9 @@ local function buildGui()
 		Name = "Survival", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, plr:WaitForChild("PlayerGui"))
+	origin = make("Frame", {
+		Name = "Origin", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(0, 0),
+	}, gui)
 
 	-- HUD: needs, toasts, the build hint.
 	needsFrame = make("Frame", {

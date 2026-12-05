@@ -513,6 +513,10 @@ local bindRefreshers = {}
 
 if Input then
 	section("Controls", "Movement")
+	cvarToggle("Controls", "cl_shiftsprint", "Shift sprints",
+		"On: Shift sprints and Alt sneaks (Half-Life 2). Off: Shift sneaks and Alt sprints (CS). Swaps the two keys below.")
+	cvarToggle("Controls", "mv_sprintKeyToggle", "Toggle sprint", "Press once to sprint; stopping ends it.")
+	cvarToggle("Controls", "mv_walkKeyToggle", "Toggle walk", "Press once to sneak, again to stop.")
 
 	for _, entry in ipairs(Input.GetBindingList()) do
 		-- Sectioned by the order numbers the command table already carries,

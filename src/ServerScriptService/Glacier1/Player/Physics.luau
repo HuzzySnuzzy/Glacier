@@ -936,6 +936,20 @@ function Physics.Step(deltaTime)
 	local proneForSpeed  = instantSpeed and State.isProne or State.isProneStance
 	local duckedForSpeed = instantSpeed and State.isCrouching or State.isDucked
 
+	-- SPRINT: only standing, only while not also walking (the walk key
+	-- wins), and only while trying to move -- holding the key while standing
+	-- still is not sprinting, so it does not lower the gun or stop it firing.
+	-- A toggled sprint ends when you stop.
+	local wish = State.wishDir or Vector3.zero
+	local tryingToMove = Vector3.new(wish.X, 0, wish.Z).Magnitude > 0.1
+	if Config.mv_sprintKeyToggle and State.wantsSprint
+		and (not tryingToMove or State.isCrouching or State.isProne) then
+		State.wantsSprint = false
+	end
+	local sprinting = State.wantsSprint == true and Config.sv_sprint ~= false
+		and tryingToMove and not State.isWalking and not proneForSpeed and not duckedForSpeed
+	State.isSprinting = sprinting
+
 	local targetSpeed = Config.sv_maxspeed
 	if proneForSpeed then
 		targetSpeed = Config.mv_proneSpeed
@@ -943,6 +957,8 @@ function Physics.Step(deltaTime)
 		targetSpeed = Config.sv_duckspeed
 	elseif State.isWalking then
 		targetSpeed = Config.sv_walkspeed
+	elseif sprinting then
+		targetSpeed = math.max(tonumber(Config.sv_sprintspeed) or 29.1, Config.sv_maxspeed)
 	end
 
 	-- Per-weapon speed. CS:GO gives every weapon its own MaxPlayerSpeed, and

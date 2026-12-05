@@ -55,6 +55,11 @@ end
 
 Define("sv_maxspeed", 22.7, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("sv_walkspeed", 11, FCVAR.REPLICATED + FCVAR.CHEAT)
+-- SPRINT (Half-Life 2's): its own key, +sprint, beside the walk key rather
+-- than instead of it. 29.1 studs/s is HL2's 320 units. sv_sprint 0 turns it
+-- off for a mode that wants CS movement and nothing else.
+Define("sv_sprint", true, FCVAR.REPLICATED)
+Define("sv_sprintspeed", 29.1, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("sv_duckspeed", 7.5, FCVAR.REPLICATED + FCVAR.CHEAT) -- ~0.33x walk
 Define("mv_proneSpeed", 9, FCVAR.REPLICATED + FCVAR.CHEAT)
 
@@ -142,6 +147,12 @@ Define("sv_noclipspeed", 45, FCVAR.CHEAT)
 Define("sv_autobunnyhopping", false, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_crouchHold", true, FCVAR.CLIENT)               -- false = toggle crouch
 Define("mv_walkKeyToggle", false, FCVAR.CLIENT)           -- false = hold to walk
+Define("mv_sprintKeyToggle", false, FCVAR.CLIENT)         -- false = hold to sprint; true = press once, stops when you stop
+-- WHICH ONE SHIFT IS. 0: Shift walks (sneaks) and Alt sprints, as CS has it.
+-- 1: Shift sprints and Alt sneaks, as Half-Life 2 and most survival games
+-- have it. Changing it SWAPS THE KEYS of +speed and +sprint (Player/Input),
+-- so the Controls page always shows what each key really does.
+Define("cl_shiftsprint", false, FCVAR.CLIENT)
 -- Per-weapon movement speed (CS:GO MaxPlayerSpeed). Each weapon module may
 -- carry maxPlayerSpeed in studs/second; the held weapon's value becomes a
 -- ratio of sv_maxspeed and scales every stance with it. A knife runs at the

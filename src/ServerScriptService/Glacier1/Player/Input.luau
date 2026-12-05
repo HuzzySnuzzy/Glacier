@@ -155,7 +155,14 @@ local COMMANDS = {
 	-- keepOnModal: releasing these on modal enter would flip them in toggle
 	-- mode, so the source set is dropped without running the release handler.
 	["+duck"]  = { order = 6, label = "Duck",  button = true, keepOnModal = true },
-	["+speed"] = { order = 7, label = "Walk",  button = true, keepOnModal = true },
+	-- Not keepOnModal, though they toggle too: their release handlers do
+	-- nothing in toggle mode, so letting go on a menu opening is safe -- and
+	-- in hold mode it is NEEDED, or a walk held while the menu opened stays
+	-- on after it closes, with no key down.
+	["+speed"]  = { order = 7, label = "Walk / Sneak", button = true },
+	-- Half-Life 2's sprint, under its own name: CS (and this engine) already
+	-- call the walk key +speed, and a pasted CS cfg must still land on walk.
+	["+sprint"] = { order = 7.5, label = "Sprint", button = true },
 
 	["prone"] = { order = 8, label = "Prone", button = false },
 	["dive"]  = { order = 9, label = "Dive",  button = false },
@@ -231,7 +238,7 @@ COMMANDS["lastinv"] = { order = 15.3, label = "Last slot", button = false }
 -- Ordered so bind_defaults and a fresh config write out predictably.
 local DEFAULT_BINDS = {
 	{ "w", "+forward" }, { "s", "+back" }, { "a", "+moveleft" }, { "d", "+moveright" },
-	{ "space", "+jump" }, { "c", "+duck" }, { "shift", "+speed" },
+	{ "space", "+jump" }, { "c", "+duck" }, { "shift", "+speed" }, { "alt", "+sprint" },
 	{ "x", "prone" }, { "ctrl", "dive" },
 	{ "mouse1", "+attack" }, { "mouse2", "+attack2" }, { "r", "+reload" },
 	-- Tilde is the console key everyone reaches for; F3 stays as a second one
@@ -379,6 +386,13 @@ local function applyPressInner(name)
 			State.isWalking = true
 		end
 
+	elseif name == "+sprint" then
+		if Config.mv_sprintKeyToggle then
+			State.wantsSprint = not State.wantsSprint
+		else
+			State.wantsSprint = true
+		end
+
 	elseif name == "prone" then
 		if not Config.mv_canProne then return end
 		State.isProne = not State.isProne
@@ -495,6 +509,11 @@ local function applyRelease(name)
 	elseif name == "+speed" then
 		if not Config.mv_walkKeyToggle then
 			State.isWalking = false
+		end
+
+	elseif name == "+sprint" then
+		if not Config.mv_sprintKeyToggle then
+			State.wantsSprint = false
 		end
 
 	elseif name == "+attack" then
@@ -790,9 +809,21 @@ local extraDefaults = {   -- { key, command }, in definition order
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
 	{ "5", "slot5" }, { "6", "slot6" }, { "7", "slot7" },
 	{ "8", "slot8" }, { "9", "slot9" }, { "0", "slot10" },
+	{ "alt", "+sprint" },
 }
 
+-- SHIFT: SNEAK OR SPRINT (cl_shiftsprint). Walk and sprint trade keys, so
+-- every default that names one of them names the other while it is on --
+-- bind_defaults, a row's Reset and a newly added default all agree with it.
+local SHIFT_PAIR = { ["+speed"] = "+sprint", ["+sprint"] = "+speed" }
+
+local function shiftSwapped(command)
+	if Config.cl_shiftsprint and SHIFT_PAIR[command] then return SHIFT_PAIR[command] end
+	return command
+end
+
 local function applyExtraDefault(key, command)
+	command = shiftSwapped(command)
 	if #Input.GetKeysFor(command) == 0 and not Input.GetBind(key) then
 		Input.Bind(key, command)
 	end
@@ -820,10 +851,10 @@ end
 
 function Input.BindDefaults()
 	for _, pair in ipairs(DEFAULT_BINDS) do
-		Input.Bind(pair[1], pair[2])
+		Input.Bind(pair[1], shiftSwapped(pair[2]))
 	end
 	for _, pair in ipairs(GAMEPAD_DEFAULTS) do
-		Input.Bind(pair[1], pair[2])
+		Input.Bind(pair[1], shiftSwapped(pair[2]))
 	end
 	-- Ground strafing needs duck on the wheel; this is the cvar's whole
 	-- meaning, now expressed as an ordinary pair of binds.
@@ -877,13 +908,34 @@ end
 function Input.DefaultKeysFor(command)
 	local out = {}
 	for _, pair in ipairs(DEFAULT_BINDS) do
-		if pair[2] == command then table.insert(out, pair[1]) end
+		if shiftSwapped(pair[2]) == command then table.insert(out, pair[1]) end
 	end
 	for _, pair in ipairs(GAMEPAD_DEFAULTS) do
-		if pair[2] == command then table.insert(out, pair[1]) end
+		if shiftSwapped(pair[2]) == command then table.insert(out, pair[1]) end
 	end
 	return out
 end
+
+-- Turning cl_shiftsprint on or off: if Shift is on the other one of the
+-- pair, every key on walk moves to sprint and every key on sprint to walk
+-- (Alt follows Shift, and so does a gamepad's stick click). Judged by what
+-- Shift does NOW, so setting it twice, or at load over binds that already
+-- agree, changes nothing. Shift bound to something else entirely is left
+-- alone and said so.
+local function applyShiftSprint()
+	local want = Config.cl_shiftsprint and "+sprint" or "+speed"
+	local onShift = Input.GetBind("shift")
+	if onShift == want then return end
+	if onShift ~= SHIFT_PAIR[want] then
+		replyTo(("cl_shiftsprint: Shift is bound to %s, so walk and sprint were left where they are")
+			:format(tostring(onShift or "nothing")))
+		return
+	end
+	local walkKeys, sprintKeys = Input.GetKeysFor("+speed"), Input.GetKeysFor("+sprint")
+	for _, keyName in ipairs(walkKeys) do Input.Bind(keyName, "+sprint") end
+	for _, keyName in ipairs(sprintKeys) do Input.Bind(keyName, "+speed") end
+end
+Config.OnChange("cl_shiftsprint", function() applyShiftSprint() end)
 
 -- Put one command back to its shipped keys. Returns the keys it now has.
 --
