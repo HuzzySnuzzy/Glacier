@@ -23,6 +23,11 @@
 --   Maps/       maps -> ReplicatedStorage.Maps
 --   Vehicles/   vehicle Models -> ReplicatedStorage.Vehicles; their
 --               attributes are their tuning (MaxSpeed, HP, Mass, ...)
+--   Systems/    ModuleScripts -> ReplicatedStorage.PackSystems, each the
+--               code of a game feature (crafting, a shop, a mode's rules).
+--               Each returns { Server = fn, Client = fn }; the engine calls
+--               Server(ctx) here once every pack is in, and Client(ctx) on
+--               every client. See docs/PACKS.md.
 --   Assets/     anything else Glacier looks for at the ReplicatedStorage
 --               root by name: R6Rig, Body, viewmodel
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version }
@@ -46,7 +51,7 @@ local PackList = require(script.Parent:WaitForChild("PackList"))
 local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Assets = true, PackInfo = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, PackInfo = true }
 
 local installed = {}   -- in install order
 local fromPack = setmetatable({}, { __mode = "k" })   -- [Instance] = name of the pack that placed it
@@ -67,6 +72,8 @@ ensureFolder(ReplicatedStorage, "Weapons")
 ensureFolder(ReplicatedStorage, "Items")
 ensureFolder(ReplicatedStorage, "Maps")
 ensureFolder(ReplicatedStorage, "Vehicles")
+-- Made at boot even when empty: every client watches it for systems to start.
+local systemsFolder = ensureFolder(ReplicatedStorage, "PackSystems")
 
 -- CONTENT, NOT CODE THAT RUNS ON ARRIVAL. A Script or LocalScript inside a
 -- pack would start running wherever it landed -- RunContext lets a Script run
@@ -211,6 +218,60 @@ local function installVehicles(source, pack)
 	end
 end
 
+-- SYSTEMS: code a pack brings, started deliberately rather than by arriving.
+-- A system replaced by a later pack before anything started it is simply
+-- the later one; one replaced after it started keeps running until the
+-- server restarts, which is said rather than pretended otherwise.
+local started = {}   -- [name] = true once its Server half has been called
+
+local function installSystems(source, pack)
+	for _, module in ipairs(source:GetChildren()) do
+		if module:IsA("ModuleScript") then
+			if started[module.Name] then
+				table.insert(pack.notes, ("system %s is already running; the new one starts on the next server")
+					:format(module.Name))
+			end
+			if place(module, systemsFolder, pack, "system") then
+				table.insert(pack.systems, module.Name)
+			end
+		else
+			table.insert(pack.notes, ("ignored %s %s in Systems -- a system is a ModuleScript")
+				:format(module.ClassName, module.Name))
+		end
+	end
+end
+
+local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+
+local function startSystem(module)
+	if started[module.Name] then return end
+	started[module.Name] = true
+
+	local ok, def = pcall(require, module)
+	if not ok or type(def) ~= "table" then
+		warn(("[Packs] system %s failed to load: %s"):format(module.Name, tostring(def)))
+		return
+	end
+	if type(def.Server) ~= "function" then return end
+
+	-- Its own thread: a system that yields (waits for a remote, a map) must
+	-- not hold up the next one, and one that errors must not stop them.
+	task.spawn(function()
+		local ran, err = pcall(def.Server, { Glacier = Glacier, module = module })
+		if not ran then
+			warn(("[Packs] system %s errored starting: %s"):format(module.Name, tostring(err)))
+		end
+	end)
+end
+
+local function startSystems()
+	local modules = systemsFolder:GetChildren()
+	table.sort(modules, function(a, b) return a.Name < b.Name end)
+	for _, module in ipairs(modules) do
+		if module:IsA("ModuleScript") then startSystem(module) end
+	end
+end
+
 local function install(root, source)
 	local meta = {}
 	local info = root:FindFirstChild("PackInfo")
@@ -224,7 +285,7 @@ local function install(root, source)
 		author = meta.Author,
 		version = meta.Version,
 		source = source,
-		classes = {}, maps = {}, vehicles = {}, assets = {},
+		classes = {}, maps = {}, vehicles = {}, systems = {}, assets = {},
 		missingModels = {}, notes = {},
 		replaced = {},   -- [earlier pack's name] = { names }
 	}
@@ -247,6 +308,8 @@ local function install(root, source)
 			end
 		elseif child.Name == "Vehicles" then
 			installVehicles(child, pack)
+		elseif child.Name == "Systems" then
+			installSystems(child, pack)
 		elseif child.Name == "Assets" then
 			for _, asset in ipairs(child:GetChildren()) do
 				if place(asset, ReplicatedStorage, pack, "asset") then
@@ -254,14 +317,14 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Assets and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets and PackInfo")
 				:format(child.Name))
 		end
 	end
 
 	table.insert(installed, pack)
-	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d assets")
-		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.assets))
+	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d systems, %d assets")
+		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets))
 	for from, names in pairs(pack.replaced) do
 		print(("[Packs] %s [%s] overrides %d from %s: %s")
 			:format(pack.name, source, #names, from, table.concat(names, ", ")))
@@ -323,6 +386,9 @@ task.spawn(function()
 		local pack, err = loadAsset(id)
 		if not pack then warn("[Packs] " .. tostring(err)) end
 	end
+	-- Systems last, once everything they might look up -- every item, every
+	-- map -- is in place.
+	startSystems()
 	Registry.Packs.Ready = true
 	print(("[Packs] ready: %d installed"):format(#installed))
 end)
@@ -359,6 +425,9 @@ Config.Command("pack_list", {
 			if #pack.vehicles > 0 then
 				table.insert(lines, "    vehicles: " .. table.concat(pack.vehicles, ", "))
 			end
+			if #pack.systems > 0 then
+				table.insert(lines, "    systems: " .. table.concat(pack.systems, ", "))
+			end
 			if #pack.missingModels > 0 then
 				table.insert(lines, "    no world model: " .. table.concat(pack.missingModels, ", "))
 			end
@@ -378,8 +447,10 @@ Config.Command("pack_load", {
 	run = function(ctx, id)
 		local pack, err = loadAsset(id)
 		if not pack then return false, err end
-		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d vehicles, %d assets")
-			:format(pack.name, #pack.classes, #pack.maps, #pack.vehicles, #pack.assets))
+		-- Installed after boot, so its systems start now rather than never.
+		if Registry.Packs.Ready then startSystems() end
+		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d vehicles, %d systems, %d assets")
+			:format(pack.name, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets))
 		return true
 	end,
 })

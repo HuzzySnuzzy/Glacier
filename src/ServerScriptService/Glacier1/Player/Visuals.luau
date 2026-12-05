@@ -903,18 +903,18 @@ local function updateViewmodelWeapon(viewmodel)
 	stripPhysics(weapon)
 	cacheViewmodelParts(viewmodel)   -- re-cache: the weapon's parts are new
 
-	local handle = weapon.PrimaryPart
+	-- A placeholder model -- one box, no PrimaryPart, no grip -- is held by
+	-- its first part at its centre (as the server holds it on the puppet), so
+	-- content can ship as boxes and be replaced by real art later.
+	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
 	if not handle then
-		warnOnce("no_primary_" .. targetWeapon, "'%s' has no PrimaryPart.", targetWeapon)
+		warnOnce("no_primary_" .. targetWeapon, "'%s' has no parts to hold.", targetWeapon)
 		return
 	end
 
 	local armGrip = vmHand:FindFirstChild(GRIP_ATT)
+	if not armGrip then return end
 	local weaponGrip = handle:FindFirstChild("GripAttachment")
-	if not (armGrip and weaponGrip) then
-		warnOnce("no_grip_" .. targetWeapon, "Missing grip attachment for '%s'.", targetWeapon)
-		return
-	end
 
 	-- Motor6D, not RigidConstraint: only Motor6Ds are animatable, and the
 	-- joint name is what the Animation Editor keys against.
@@ -923,7 +923,7 @@ local function updateViewmodelWeapon(viewmodel)
 	grip.Part0 = vmHand
 	grip.Part1 = handle
 	grip.C0 = armGrip.CFrame
-	grip.C1 = weaponGrip.CFrame
+	grip.C1 = weaponGrip and weaponGrip.CFrame or CFrame.identity
 	grip.Parent = vmHand
 
 	-- Weapon poses live on the weapon module, so the set is rebuilt per swap.

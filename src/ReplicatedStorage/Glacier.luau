@@ -956,6 +956,20 @@ local SIGNALS = {
 		local e = ReplicatedStorage:FindFirstChild("OnDamage")
 		return e and e.Event or nil
 	end },
+	-- Somebody pressed +use on a thing tagged GlacierUse, in range: (player,
+	-- instance). In ServerStorage, which clients cannot see, and made here if
+	-- it is not there yet, so a listener never depends on UseServer having run
+	-- first.
+	Used = { vm = "server", get = function()
+		local ServerStorage = game:GetService("ServerStorage")
+		local e = ServerStorage:FindFirstChild("OnUsed")
+		if not e then
+			e = Instance.new("BindableEvent")
+			e.Name = "OnUsed"
+			e.Parent = ServerStorage
+		end
+		return e.Event
+	end },
 	-- Fires with the live model, or nil on a clear. A gamemode waiting for a
 	-- map should listen here rather than polling workspace for the tag.
 	MapChanged = { vm = "server", get = function()

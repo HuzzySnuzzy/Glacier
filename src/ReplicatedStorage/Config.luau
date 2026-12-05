@@ -1529,4 +1529,14 @@ setmetatable(Config, {
 	end
 })
 
+-- For code outside this file -- a pack's system -- to add cvars of its own.
+-- A name that already exists is left exactly as it is, value included, so a
+-- system that starts after a cfg has set its cvar does not reset it, and two
+-- halves of one system can both define it.
+function Config.Define(key, default, flag)
+	if type(key) ~= "string" or Config.Defaults[key] ~= nil then return false end
+	Define(key, default, flag)
+	return true
+end
+
 return Config

@@ -419,12 +419,28 @@ end
 -- early (duck while diving, walk with mv_canWalk off) and listeners still
 -- need to see the press -- a UI toggle shouldn't be conditional on a movement
 -- cvar.
+-- CLAIMS: a command lent to something else for a while. Build mode takes
+-- +attack to mean "place this" -- and while it holds it, a click must not
+-- also fire the gun in your hands. See Input.Claim.
+local claims = {}   -- [command] = { press = fn, release = fn }
+
 local function applyPress(name)
-	applyPressInner(name)
+	local claim = claims[name]
+	if claim then
+		if claim.press then task.spawn(claim.press) end
+	else
+		applyPressInner(name)
+	end
 	Input.ActionPressed:Fire(name)
 end
 
 local function applyRelease(name)
+	local claim = claims[name]
+	if claim then
+		if claim.release then task.spawn(claim.release) end
+		return
+	end
+
 	if name == "+jump" then
 		State.spaceHeld = false
 
@@ -659,6 +675,59 @@ function Input.UnbindAll()
 	syncActionBindings()
 end
 
+-- Lend a command to `onPress` / `onRelease` until the returned function is
+-- called. The command's own effect is suspended meanwhile -- +attack stops
+-- firing, +reload stops reloading -- and whatever it had latched is let go
+-- first, so a trigger held when the claim began is not left held. The last
+-- claim on a command wins; releasing an older one is a no-op.
+function Input.Claim(command, onPress, onRelease)
+	local claim = { press = onPress, release = onRelease }
+	if buttonDown[command] then applyRelease(command) end
+	claims[command] = claim
+
+	local released = false
+	return function()
+		if released then return end
+		released = true
+		if claims[command] == claim then claims[command] = nil end
+	end
+end
+
+-- A COMMAND FROM OUTSIDE THE ENGINE -- a pack's "inventory" key, say.
+--
+--   label, order       how the Controls menu lists it (it lists COMMANDS)
+--   modalPassthrough   keep working while a menu is open, so the key that
+--                      opened a panel can also close it
+--
+-- `defaultKey` is what it ships on, and it is only ever taken if FREE: a
+-- player who already put something on that key keeps it, and one who has
+-- bound the command elsewhere keeps that too. Saved binds loaded later get
+-- the same treatment (see LoadBindings).
+local extraDefaults = {}   -- { key, command }, in definition order
+
+local function applyExtraDefault(key, command)
+	if #Input.GetKeysFor(command) == 0 and not Input.GetBind(key) then
+		Input.Bind(key, command)
+	end
+end
+
+function Input.DefineCommand(command, def, defaultKey)
+	if type(command) ~= "string" or COMMANDS[command] then return false end
+	def = def or {}
+	COMMANDS[command] = {
+		order = def.order or 40,
+		label = def.label or command,
+		button = false,
+		modalPassthrough = def.modalPassthrough == true,
+	}
+	if defaultKey then
+		table.insert(DEFAULT_BINDS, { defaultKey, command })
+		table.insert(extraDefaults, { defaultKey, command })
+		applyExtraDefault(defaultKey, command)
+	end
+	return true
+end
+
 function Input.BindDefaults()
 	for _, pair in ipairs(DEFAULT_BINDS) do
 		Input.Bind(pair[1], pair[2])
@@ -799,6 +868,12 @@ function Input.LoadBindings(data)
 				if type(cmd) == "string" then Input.Bind(keyName, cmd) end
 			end
 		end
+	end
+
+	-- Commands a pack defined: a profile saved before the pack existed has
+	-- never heard of them, so they get their default key if it is free.
+	for _, pair in ipairs(extraDefaults) do
+		applyExtraDefault(pair[1], pair[2])
 	end
 end
 

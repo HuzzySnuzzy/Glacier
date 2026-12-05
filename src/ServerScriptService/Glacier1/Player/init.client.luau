@@ -24,6 +24,7 @@ local Grenades = require(script.Grenades)
 local Bullets = require(script.Bullets)
 local Spectate = require(script.Spectate)
 local Flares = require(script.Flares)
+local PackSystems = require(script.PackSystems)
 local SoundReceiver = require(script.SoundReceiver)
 local ServerDebug = require(script.ServerDebug)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
@@ -46,6 +47,8 @@ Flares.Init()
 SoundReceiver.Init()
 ServerDebug.Init()
 Vehicle.Init()
+-- Last: a pack system's client half may reach for any module above.
+PackSystems.Init()
 --=====================================================================
 -- Lifecycle helpers (shared by loadhere / unload)
 --=====================================================================

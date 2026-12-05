@@ -420,6 +420,17 @@ local function serviceInventoryRequests()
 		-- other. It still range-checks whatever it is handed and still falls
 		-- back to nearest when it is handed nothing, so a client that has not
 		-- aimed at anything -- or has prompts turned off -- behaves as before.
+		-- A TAGGED thing (GlacierUse) is not a pickup: the server is told
+		-- which one, and whatever server code listens on Glacier.On("Used")
+		-- decides what using it does. Sent INSTEAD of a pickup, so pressing E
+		-- on a door never also grabs the rifle lying in front of it.
+		local aimed = Interact.Target()
+		if aimed and aimed.kind == "tagged" then
+			local use = remote("UseTagged")
+			if use then use:FireServer(aimed.instance) end
+			return
+		end
+
 		local target = Interact.TargetOfKind("pickup")
 
 		local pickup = remote("PickupWeapon")

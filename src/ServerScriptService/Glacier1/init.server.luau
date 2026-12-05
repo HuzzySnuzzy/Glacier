@@ -413,21 +413,24 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 		end
 	end
 
-	local handle = weapon.PrimaryPart
+	-- A placeholder model -- one box, no PrimaryPart, no grip -- is held by
+	-- its first part at its centre, so content can ship as boxes and be
+	-- replaced by real art later. Real art should set both.
+	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
 	if not handle then
-		warn(weaponName .. " is missing a PrimaryPart!")
+		warn(weaponName .. " has no parts to hold")
 		return
 	end
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")
+	if not armGrip then return end
 	local weaponGrip = handle:FindFirstChild("GripAttachment")
-	if not (armGrip and weaponGrip) then return end
 
 	local grip = Instance.new("Motor6D")
 	grip.Name = "WeaponGrip"
 	grip.Part0 = arm
 	grip.Part1 = handle
 	grip.C0 = armGrip.CFrame
-	grip.C1 = weaponGrip.CFrame
+	grip.C1 = weaponGrip and weaponGrip.CFrame or CFrame.identity
 	grip.Parent = arm
 end)

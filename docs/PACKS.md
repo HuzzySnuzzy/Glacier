@@ -44,6 +44,8 @@ RiflePack                (Model or Folder; the name is up to you)
     Medkit               Model
   Maps                   Folder
     de_example           Model or Folder: a map, as Map Tools makes them
+  Systems                Folder
+    Crafting             ModuleScript: a game feature's code (see Systems below)
   Vehicles               Folder
     Sedan                Model: one vehicle; its attributes are its tuning
   Assets                 Folder
@@ -59,6 +61,7 @@ Where each part ends up:
 | a module's Model                    | `ReplicatedStorage.<name>`, where `ItemRegistry.Model` looks for it |
 | `Maps/<name>`                       | `ReplicatedStorage.Maps`, so `loadmap` and `mp_startmap` find it |
 | `Vehicles/<name>`                   | `ReplicatedStorage.Vehicles`, so `vehicle_spawn <name>` finds it |
+| `Systems/<name>`                    | `ReplicatedStorage.PackSystems`, and started (below) |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
@@ -96,6 +99,50 @@ holds the wrong type (a string where a number goes), would be ignored
 without a word when the car spawns, so it is warned about once, when the
 pack goes in. The attributes the engine itself sets on a spawned car
 (`Class`, `VehicleId`, `SeatCount`, `Seat1`...) are left alone.
+
+## Systems
+
+Items, maps and vehicles are content. Crafting, a shop, a mode's own rules
+are CODE, and a pack carries code as a **system**: a ModuleScript in
+`Systems/` returning
+
+```lua
+return {
+	Server = function(ctx) ... end,   -- once, on the server
+	Client = function(ctx) ... end,   -- once, on every client
+}
+```
+
+`ctx` is `{ Glacier = <the facade>, module = <the ModuleScript> }`. Either
+half can be left out. Keep each half in a child module and `require` it from
+inside the function, so neither VM loads the other's code; anything at the
+top of the system module itself runs on both.
+
+**When they start.** The server half runs once every pack is installed, so it
+sees every item and map; a `pack_load` mid-session starts its systems then.
+Each client starts every client half it finds, including systems that arrive
+after it joined -- so a client half can start before its server half has.
+Reach the server through remotes the server half publishes with
+`Glacier.EnsureRemote`, and wait for them with `Glacier.Remote(name, timeout)`.
+Each half runs in its own thread: one that errors is reported and does not
+stop the others.
+
+**What a system can use**, beyond the facade:
+
+| Hook | What it is for |
+|------|----------------|
+| `Glacier.On("Used", fn(player, instance))` | server: +use on anything tagged `GlacierUse`, already range-checked. Set `UseVerb`/`UseLabel` attributes for the prompt. |
+| `Config.Define(name, default, flag)` | add cvars; a name that exists is left alone, so both halves can define it |
+| `Config.Command(name, spec)` | console commands, as the engine's own |
+| `Input.DefineCommand(cmd, { label, order, modalPassthrough }, key)` | client: a bindable command, listed in Controls, on `key` if that key is free |
+| `Input.Claim(command, onPress, onRelease)` | client: borrow a command (left click to place instead of fire); returns the function that gives it back |
+| `Input.SetModal(owner, open)` | client: free the cursor for a panel |
+
+A system replaced by a later pack before it starts is simply the later one.
+One that has already started keeps running until the server restarts.
+
+The Survival pack (`src/ServerStorage/Packs/Survival/`,
+[SURVIVAL.md](SURVIVAL.md)) is a complete example.
 
 ## What install refuses
 

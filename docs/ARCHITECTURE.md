@@ -70,12 +70,20 @@ same moment as the rest, in no guaranteed order. They meet through:
 `Health` is a ModuleScript, not a system: CS 1.6 hitgroups and armour on
 **any Humanoid model**, with state in attributes so HUDs read it for free.
 
+**+use on tagged things.** Anything tagged `GlacierUse` gets a prompt
+(Player/Interact). Pressing +use on one sends it to `UseServer`, which checks
+it is real, in the world, and in reach of a living player, then fires
+`Glacier.On("Used", fn(player, instance))`. The engine gives it no meaning;
+whoever listens does.
+
 **Content.** `PackServer` installs packs ([PACKS.md](PACKS.md)): the ones in
 `ServerStorage.Packs` as the server boots, then the asset IDs in `PackList`
 over the network. Their modules go to `ReplicatedStorage.Weapons` / `.Items`,
 their models to the ReplicatedStorage root, their maps to `Maps`, their
-vehicles to `Vehicles` (where the attributes on each model are its tuning). Nothing
-else in the engine knows a pack exists; it only sees content arrive.
+vehicles to `Vehicles` (where the attributes on each model are its tuning), and
+their systems to `PackSystems` -- code the engine starts deliberately, the
+server half once every pack is in and the client half on every client. Apart
+from that the engine does not know a pack exists; it only sees content arrive.
 
 **Gamemodes.** `GamemodeServer` boots the module named by `mp_gamemode` from
 `Glacier1/Gamemode/` once `Registry.Lifecycle` exists and `Registry.Packs`
@@ -101,6 +109,8 @@ Physics.Update            fixed-step kinematic sim; publishes State.tickAlpha
 Character → Weapons.PreRender → Visuals → Weapons.Update → Debug → Crosshair → Sounds
 — then, whichever path the frame took —
 Flares.Update             glare and lens flare, from wherever the camera ended up
+
+PackSystems.Init (after every other Init) starts each pack system's client half.
 ```
 
 Stepping before drawing is deliberate (see the comment above that loop).
@@ -128,6 +138,7 @@ wired through it would silently do nothing.
 | VehicleServer          | EnterVehicle, ExitVehicle, VehicleSync, VehicleState |
 | FallDamageServer       | FallDamage |
 | SoundRelayServer       | SoundFX (unreliable): one-shots as events, looping sounds as state with keepalives |
+| UseServer              | UseTagged: +use on a `GlacierUse` thing, range-checked, then `Glacier.On("Used")` |
 | ServerDebugServer      | ServerDebug (unreliable) |
 | ConsoleManifestServer  | ConsoleManifest |
 | VehicleTuneServer, WeaponTuneServer | VehicleTune, WeaponTune |

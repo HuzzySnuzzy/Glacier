@@ -324,7 +324,7 @@ def local_packs(root):
     return [p for p in (folder.children if folder else []) if p.cls in ("Folder", "Model")]
 
 
-PACK_CHILDREN = {"Weapons", "Items", "Maps", "Vehicles", "Assets", "PackInfo"}
+PACK_CHILDREN = {"Weapons", "Items", "Maps", "Vehicles", "Systems", "Assets", "PackInfo"}
 
 
 def check_packs(packs, shared, errors, warnings):
@@ -381,6 +381,14 @@ def check_packs(packs, shared, errors, warnings):
                                   f"{cls}; a class needs a name of its own")
                 if model is None and mod.name not in world:
                     missing.append(mod.name)
+        # Systems: ModuleScripts the engine starts (Server/Client halves).
+        systems = pack.child("Systems")
+        for c in (systems.children if systems else []):
+            if c.cls != "ModuleScript":
+                warnings.append(f"{c.path()} is a {c.cls}; a system is a ModuleScript, so it is ignored")
+            elif not re.search(r"\b(Server|Client)\s*=", c.source or ""):
+                warnings.append(f"{c.path()} sets neither Server nor Client, so nothing ever starts it")
+
         # Vehicles: Models with a Chassis (or a PrimaryPart); their attributes
         # are their tuning, and those are checked by PackServer at install.
         vehicles = pack.child("Vehicles")
