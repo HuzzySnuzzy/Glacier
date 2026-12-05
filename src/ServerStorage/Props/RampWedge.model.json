@@ -40,6 +40,11 @@
     ],
     "Material": "DiamondPlate",
     "TopSurface": "Smooth",
-    "BottomSurface": "Smooth"
+    "BottomSurface": "Smooth",
+    "Tags": {
+      "Tags": [
+        "slope"
+      ]
+    }
   }
 }

@@ -666,7 +666,12 @@
             ],
             "Material": "Concrete",
             "TopSurface": "Smooth",
-            "BottomSurface": "Smooth"
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "slope"
+              ]
+            }
           }
         },
         {
@@ -712,7 +717,12 @@
             ],
             "Material": "Concrete",
             "TopSurface": "Smooth",
-            "BottomSurface": "Smooth"
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "slope"
+              ]
+            }
           }
         },
         {
@@ -758,7 +768,12 @@
             ],
             "Material": "Concrete",
             "TopSurface": "Smooth",
-            "BottomSurface": "Smooth"
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "slope"
+              ]
+            }
           }
         },
         {

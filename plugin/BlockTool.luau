@@ -9,6 +9,7 @@
 -- Draw a slab for a foundation, a tall thin one for a wall, a big one and
 -- Make Hollow for a room. Esc drops a block mid-drag.
 
+local CollectionService = game:GetService("CollectionService")
 local Selection = game:GetService("Selection")
 
 local Grid = require(script.Parent.Grid)
@@ -91,6 +92,10 @@ local function makePart(shape)
 	local part
 	if shape == "Wedge" then
 		part = Instance.new("WedgePart")
+		-- A wedge is collided with as a box twice its solid unless it is a
+		-- clip brush (ClipBrush, MapTags "slope"), so every wedge drawn here
+		-- is one. Untag it in the Tags section for a wedge that should not be.
+		CollectionService:AddTag(part, "slope")
 	else
 		part = Instance.new("Part")
 		if shape == "Cylinder" then part.Shape = Enum.PartType.Cylinder end

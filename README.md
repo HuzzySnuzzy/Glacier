@@ -38,7 +38,7 @@ reload plugins) after rebuilding. **Plugins > Glacier > Map Tools.**
 | Tool   | Does |
 |--------|------|
 | Select | Click to select, Shift+click to add, Alt+click takes the whole group. Handles in three modes: **Move** in grid steps, **Resize** a face onto the grid (one part), **Rotate** by the grid angle. Alt+arrows / Alt+PgUp/PgDn nudge, relative to the view. |
-| Block  | Drag on any surface -- or empty space, for the ground at y = 0 -- to draw a brush rising *Height* off it: a slab for a foundation, a thin tall one for a wall. Block, wedge or cylinder. A grid is drawn under the cursor. |
+| Block  | Drag on any surface -- or empty space, for the ground at y = 0 -- to draw a brush rising *Height* off it: a slab for a foundation, a thin tall one for a wall. Block, wedge or cylinder; wedges come tagged `slope` so they collide as their true slope. A grid is drawn under the cursor. |
 | Paint  | Click a part to give it the palette's material and colour; Alt+click picks them up. |
 | Prop   | Place things from `ServerStorage.Props` (`src/ServerStorage/Props/`), resting on the surface under the cursor; R / Shift+R turn them. |
 

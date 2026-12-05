@@ -255,6 +255,21 @@ def check(place, place_rules=True):
     m = re.search(r'Define\("mp_startmap",\s*"([^"]*)"', config.source or "") if config else None
     start = m.group(1) if m else None
     packs = local_packs(root)
+
+    # WEDGES ARE CLIP BRUSHES. A WedgePart is collided with as its bounding
+    # box -- twice the solid -- unless it is tagged "slope", which ClipBrush
+    # turns into a flush brush on the sloped face. A solid wedge without the
+    # tag in a map or a prop is a ramp you cannot walk up or surf on.
+    storage = root.child("ServerStorage")
+    places = [shared.child("Maps") if shared else None, storage.child("Props") if storage else None]
+    places += [p.child("Maps") for p in packs]
+    for place in places:
+        for node in (place.walk() if place else []):
+            if node.cls == "WedgePart" and "slope" not in node.props.get("Tags", []) \
+                    and node.props.get("CanCollide") != "false":
+                errors.append(f"{node.path()} is a solid WedgePart without the 'slope' tag; "
+                              f"it collides as its bounding box (tag it, or set CanCollide off)")
+
     if start:
         maps = shared.child("Maps")
         found = maps.child(start) if maps else None
