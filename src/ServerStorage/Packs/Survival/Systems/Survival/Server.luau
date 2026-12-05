@@ -332,26 +332,146 @@ local function closeContainer(plr)
 	end
 end
 
-local function transfer(plr, from, index)
-	local open = opened[plr]
-	local box = open and boxes[open]
-	if not box then return end
+-- The two containers a player can reach into: their bag, and whatever they
+-- have open. Anything else they name is refused.
+local function boxFor(plr, kind)
+	if kind == "bag" then return bagOf(plr), nil end
+	if kind == "box" then
+		local open = opened[plr]
+		if open and boxes[open] then return boxes[open], open end
+	end
+	return nil, nil
+end
 
-	local bag = bagOf(plr)
-	local src, dst = bag, box
-	if from == "box" then src, dst = box, bag end
-	local slot = src.slots[index]
+local function changed(plr, inst)
+	if inst then pushViewers(inst) end
+	if not inst or opened[plr] ~= inst then push(plr) end
+end
+
+-- DRAG AND DROP: a stack (or `amount` of it) from one slot to another, in
+-- the same container or across. Into an empty slot it moves; onto the same
+-- thing it tops that stack up; onto something else the two swap places --
+-- whole stacks only, a part of a stack cannot be swapped.
+local function move(plr, fromKind, fromIndex, toKind, toIndex, amount)
+	local src, srcInst = boxFor(plr, fromKind)
+	local dst, dstInst = boxFor(plr, toKind)
+	if not (src and dst and fromIndex and toIndex) then return end
+	if toIndex < 1 or toIndex > dst.size then return end
+	if src == dst and fromIndex == toIndex then return end
+
+	local slot = src.slots[fromIndex]
 	if not slot then return end
+	amount = math.clamp(math.floor(amount or slot.count), 1, slot.count)
 
-	local moved = Shared.Add(dst, slot.class, slot.count)
+	local target = dst.slots[toIndex]
+	if not target then
+		if amount == slot.count then
+			dst.slots[toIndex] = slot
+			src.slots[fromIndex] = nil
+		else
+			dst.slots[toIndex] = { class = slot.class, count = amount }
+			slot.count -= amount
+		end
+	elseif target.class == slot.class then
+		local info = Shared.Info(slot.class)
+		local put = math.min((info and info.stack or 1) - target.count, amount)
+		if put <= 0 then return end
+		target.count += put
+		slot.count -= put
+		if slot.count <= 0 then src.slots[fromIndex] = nil end
+	else
+		if amount ~= slot.count then return end
+		dst.slots[toIndex], src.slots[fromIndex] = slot, target
+	end
+
+	if srcInst then pushViewers(srcInst) end
+	changed(plr, dstInst)
+end
+
+-- QUICK MOVE: to wherever it fits on the other side -- bag to the open
+-- container, container to bag. Shift-click moves the stack, ctrl-click one.
+local function quick(plr, fromKind, index, amount)
+	local src, srcInst = boxFor(plr, fromKind)
+	local dst, dstInst = boxFor(plr, fromKind == "bag" and "box" or "bag")
+	local slot = src and index and src.slots[index]
+	if not (slot and dst) then return end
+
+	amount = math.clamp(math.floor(amount or slot.count), 1, slot.count)
+	local moved = Shared.Add(dst, slot.class, amount)
 	if moved == 0 then
-		toast(plr, from == "box" and "Your bag is full" or "That is full", true)
+		toast(plr, fromKind == "box" and "Your bag is full" or "That is full", true)
 		return
 	end
 	slot.count -= moved
 	if slot.count <= 0 then src.slots[index] = nil end
-	pushViewers(open)
-	if opened[plr] ~= open then push(plr) end
+	changed(plr, srcInst or dstInst)
+end
+
+-- TAKE ALL: everything in the open container that fits into the bag.
+local function takeAll(plr)
+	local box, inst = boxFor(plr, "box")
+	if not box then return end
+	local bag = bagOf(plr)
+	local full = false
+	for i = 1, box.size do
+		local slot = box.slots[i]
+		if slot then
+			local moved = Shared.Add(bag, slot.class, slot.count)
+			slot.count -= moved
+			if slot.count <= 0 then box.slots[i] = nil else full = true end
+		end
+	end
+	if full then toast(plr, "Your bag is full", true) end
+	changed(plr, inst)
+end
+
+-- STORE MATCHING: every stack in the bag of something the container already
+-- holds goes in with it -- topping up its stacks, then into free slots.
+local function storeMatching(plr)
+	local box, inst = boxFor(plr, "box")
+	if not box then return end
+	local bag = bagOf(plr)
+	local present = {}
+	for i = 1, box.size do
+		local slot = box.slots[i]
+		if slot then present[slot.class] = true end
+	end
+	local any = false
+	for i = 1, bag.size do
+		local slot = bag.slots[i]
+		if slot and present[slot.class] then
+			local moved = Shared.Add(box, slot.class, slot.count)
+			if moved > 0 then any = true end
+			slot.count -= moved
+			if slot.count <= 0 then bag.slots[i] = nil end
+		end
+	end
+	if not any then toast(plr, "Nothing in your bag matches what is in there") end
+	changed(plr, inst)
+end
+
+-- SPLIT: half the stack into the first free slot of the same container.
+local function split(plr, kind, index)
+	local box, inst = boxFor(plr, kind)
+	local slot = box and index and box.slots[index]
+	if not slot or slot.count < 2 then return end
+	for i = 1, box.size do
+		if not box.slots[i] then
+			local half = math.floor(slot.count / 2)
+			box.slots[i] = { class = slot.class, count = half }
+			slot.count -= half
+			changed(plr, inst)
+			return
+		end
+	end
+	toast(plr, "No free slot to split into", true)
+end
+
+local function sortBox(plr, kind)
+	local box, inst = boxFor(plr, kind)
+	if not box then return end
+	Shared.Sort(box)
+	changed(plr, inst)
 end
 
 -- What a player was carrying, left where they fell.
@@ -475,13 +595,16 @@ end
 
 -- Into the hands: the engine's hotbar, in the slot the item belongs in.
 -- Whatever was there comes back into the bag.
-local function equip(plr, index)
+local function equip(plr, index, hand)
 	local bag = bagOf(plr)
-	local slot = bag.slots[index]
+	local slot = index and bag.slots[index]
 	local info = slot and Shared.Info(slot.class)
 	if not (info and info.equip) or not bodyOf(plr) then return end
 
-	local target = Inventory.SlotFor(info.class, G.ActiveSlot(plr))
+	-- The slot it was dropped on, when it may go there; otherwise its own.
+	local target
+	if hand and Inventory.CanUseSlot(info.class, hand) then target = hand end
+	target = target or Inventory.SlotFor(info.class, G.ActiveSlot(plr))
 	if not target then return end
 	local held = G.GetSlot(plr, target)
 	if held then
@@ -508,17 +631,28 @@ local function equip(plr, index)
 	push(plr)
 end
 
--- The thing in your hands, back into the bag.
-local function stash(plr)
-	local slot = G.ActiveSlot(plr)
+-- Something in your hands, back into the bag: the slot named, or the one
+-- you are holding; into the bag slot named when it is free or holds the
+-- same thing with room, otherwise wherever it fits.
+local function stash(plr, hand, bagIndex)
+	local slot = hand or G.ActiveSlot(plr)
 	local held = slot and G.GetSlot(plr, slot)
 	if not held then return end
-	if not Shared.Info(held.class) or Shared.Room(bagOf(plr), held.class) < 1 then
+	local bag = bagOf(plr)
+	local info = Shared.Info(held.class)
+	if not info or Shared.Room(bag, held.class) < 1 then
 		toast(plr, "No room in your bag", true)
 		return
 	end
 	G.TakeSlot(plr, slot)
-	Shared.Add(bagOf(plr), held.class, 1)
+	local into = bagIndex and bag.slots[bagIndex]
+	if bagIndex and bagIndex >= 1 and bagIndex <= bag.size and not into then
+		bag.slots[bagIndex] = { class = info.class, count = 1 }
+	elseif into and into.class == info.class and into.count < info.stack then
+		into.count += 1
+	else
+		Shared.Add(bag, held.class, 1)
+	end
 	push(plr)
 end
 
@@ -657,9 +791,14 @@ end
 local ACTIONS = {
 	use = function(plr, index) consume(plr, tonumber(index)) end,
 	drop = function(plr, index, all) drop(plr, tonumber(index), all == true) end,
-	equip = function(plr, index) equip(plr, tonumber(index)) end,
-	stash = function(plr) stash(plr) end,
-	transfer = function(plr, from, index) transfer(plr, from == "box" and "box" or "bag", tonumber(index)) end,
+	equip = function(plr, index, hand) equip(plr, tonumber(index), tonumber(hand)) end,
+	stash = function(plr, hand, index) stash(plr, tonumber(hand), tonumber(index)) end,
+	move = function(plr, fk, fi, tk, ti, n) move(plr, fk, tonumber(fi), tk, tonumber(ti), tonumber(n)) end,
+	quick = function(plr, fk, fi, n) quick(plr, fk, tonumber(fi), tonumber(n)) end,
+	takeall = function(plr) takeAll(plr) end,
+	storematch = function(plr) storeMatching(plr) end,
+	split = function(plr, kind, index) split(plr, kind, tonumber(index)) end,
+	sort = function(plr, kind) sortBox(plr, kind) end,
 	close = function(plr) closeContainer(plr) end,
 	craft = function(plr, class) craft(plr, class) end,
 	place = function(plr, index, center, yaw) place(plr, tonumber(index), center, yaw) end,

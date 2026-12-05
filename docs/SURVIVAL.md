@@ -22,10 +22,26 @@ a workbench, and two floodlights.
 | I | the backpack: your bag on the left, what is selected under it, crafting or the open container on the right |
 | B | build mode for taking back what you built |
 
-In the backpack, select a stack for what it can do: **Use** (food,
-medicine), **Equip** (into your hands), **Place** (build it), **Store** (into
-the open container), **Drop**. **Put away held** puts what is in your hands
-back in the bag. A container's stacks have **Take**.
+**The backpack panel** has your bag, a **Hands** row (the four slots you
+hold things in -- the hotbar), and on the right crafting or the open
+container. Every slot works the same way:
+
+| Mouse | |
+|-------|---|
+| drag | move it there -- into an empty slot, onto the same thing to top that stack up, onto something else to swap them. Bag onto a hand slot equips it; a hand slot onto the bag puts it away. Hold Ctrl while dropping to move just one. |
+| click | select it; the details below say what it is and offer its actions |
+| shift-click | send the whole stack across: bag to container, container to bag, hand to bag |
+| ctrl-click | send one across |
+| right-click | everything you can do with it: Use, Equip, Place, Store / Store one, Take / Take one, Split, Drop / Drop all, Put in bag |
+
+With a container open: **Take all** (R) moves everything that fits into
+your bag, and **Store matching** (F) puts every stack from your bag that the
+container already holds into it. Both keys only work while the panel is
+open -- in play R still reloads and F still inspects -- and are set by
+`cl_survival_key_takeall` and `cl_survival_key_store`. **Sort** (bag or
+container) merges stacks and orders them by category, then name. **Put
+away held** puts what is in your hands back in the bag. Escape closes the
+menu, then the panel.
 
 **Building.** Place puts a see-through copy where you look, resting on the
 surface and snapped to the item's grid -- green where it fits, red where it

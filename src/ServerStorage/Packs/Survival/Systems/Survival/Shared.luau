@@ -160,6 +160,45 @@ function Shared.IsEmpty(box)
 	return next(box.slots) == nil
 end
 
+-- Merged and ordered: every stack of a thing combined into as few slots as
+-- its stack size allows, by category and then name. Never needs more slots
+-- than it started with, so it cannot lose anything.
+local SORT_ORDER = { Weapon = 1, Medical = 2, Food = 3, Build = 4, Resource = 5, Other = 6 }
+
+function Shared.Sort(box)
+	local totals, classes = {}, {}
+	for i = 1, box.size do
+		local s = box.slots[i]
+		if s then
+			if not totals[s.class] then
+				totals[s.class] = 0
+				table.insert(classes, s.class)
+			end
+			totals[s.class] += s.count
+		end
+	end
+	table.sort(classes, function(a, b)
+		local ia, ib = Shared.Info(a), Shared.Info(b)
+		local ca = ia and SORT_ORDER[ia.category] or 9
+		local cb = ib and SORT_ORDER[ib.category] or 9
+		if ca ~= cb then return ca < cb end
+		return Shared.Name(a) < Shared.Name(b)
+	end)
+	box.slots = {}
+	local at = 1
+	for _, class in ipairs(classes) do
+		local info = Shared.Info(class)
+		local stack = info and info.stack or 1
+		local left = totals[class]
+		while left > 0 and at <= box.size do
+			local n = math.min(stack, left)
+			box.slots[at] = { class = class, count = n }
+			left -= n
+			at += 1
+		end
+	end
+end
+
 --=====================================================================
 -- RECIPES
 --=====================================================================

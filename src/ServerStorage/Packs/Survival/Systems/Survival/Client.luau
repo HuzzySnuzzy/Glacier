@@ -25,6 +25,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Shared = require(script.Parent.Shared)
 
 local Client = {}
@@ -39,11 +40,11 @@ local data = {
 	needs = { on = false, hunger = 100, thirst = 100 },
 }
 
-local gui, panel, bagGrid, details, rightTitle, craftList, boxGrid, needsFrame, toastHolder, hint
+local gui, panel, bagGrid, handsRow, details, rightTitle, craftList, boxView, boxGrid, needsFrame, toastHolder, hint
 local hungerBar, thirstBar
 local isOpen = false
 local tab = "craft"          -- "craft" | "box"
-local selected = nil         -- { kind = "bag" | "box", index = n }
+local selected = nil         -- { kind = "bag" | "box" | "hand", index = n }
 local build = nil            -- see startBuild
 
 local CATEGORY_COLOR = {
@@ -167,41 +168,147 @@ end
 --=====================================================================
 -- THE PANEL
 --=====================================================================
+-- Three kinds of slot, and every one is a drag source and a drop target:
+--
+--   bag    your backpack
+--   box    the container you have open
+--   hand   the engine's hotbar slots -- what you can hold
+--
+-- With the mouse:
+--   drag              move it there: into an empty slot, onto the same thing
+--                     to top it up, onto something else to swap (bag to a
+--                     hand slot equips, hand to bag puts away)
+--   click             select it; the details below say what it is
+--   shift-click       move the whole stack across (bag <-> container,
+--                     hand -> bag)
+--   ctrl-click        move ONE across
+--   right-click       everything you can do with it
+-- Keys while the panel is open (cl_survival_key_takeall / _store):
+--   R  take everything from the container      F  store what matches
 
 local function infoOf(slot)
 	return slot and Shared.Info(slot.class) or nil
 end
 
-local function slotCell(parent, slot, isSelected, onClick)
-	local info = infoOf(slot)
-	local cell = make("TextButton", {
-		AutoButtonColor = true,
-		BackgroundColor3 = info and (CATEGORY_COLOR[info.category] or CATEGORY_COLOR.Other) or Color3.fromRGB(36, 38, 43),
-		Text = info and info.name or "",
-		TextWrapped = true,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 11,
-		TextColor3 = Color3.new(1, 1, 1),
-	}, parent)
-	corner(cell, 4)
-	if isSelected then
-		make("UIStroke", { Color = Color3.fromRGB(255, 220, 120), Thickness = 2 }, cell)
+local render   -- forward
+local startBuild   -- forward
+
+local hitCells = {}    -- { gui, kind, index }: what a drop can land on
+local press = nil      -- a mouse-down on a slot: { kind, index, at, dragging }
+local dragGhost = nil
+local menu = nil       -- the open right-click menu
+
+-- What is in a slot of any kind, as { class, count }.
+local function slotAt(kind, index)
+	if kind == "bag" then return data.bag.slots[index] end
+	if kind == "box" then return data.container and data.container.slots[index] or nil end
+	if kind == "hand" then
+		local item = Inventory.Get(State, index)
+		return item and { class = item.class, count = 1 } or nil
 	end
-	if slot and slot.count > 1 then
-		label(cell, tostring(slot.count), {
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -3, 1, -1),
-			Size = UDim2.fromOffset(30, 14),
-			TextXAlignment = Enum.TextXAlignment.Right,
-			TextSize = 12,
-			Font = Enum.Font.GothamBold,
-		})
-	end
-	cell.MouseButton1Click:Connect(onClick)
-	return cell
+	return nil
 end
 
-local render   -- forward
+local function modifier(code1, code2)
+	return UserInputService:IsKeyDown(code1) or UserInputService:IsKeyDown(code2)
+end
+local function shiftHeld() return modifier(Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift) end
+local function ctrlHeld() return modifier(Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl) end
+
+-- Our ScreenGui ignores the inset, so its AbsolutePositions are in the same
+-- space as GetMouseLocation.
+local function inside(guiObject, at)
+	local p, s = guiObject.AbsolutePosition, guiObject.AbsoluteSize
+	return at.X >= p.X and at.X <= p.X + s.X and at.Y >= p.Y and at.Y <= p.Y + s.Y
+end
+
+local function cellAt(at)
+	for _, cell in ipairs(hitCells) do
+		if cell.gui.Parent and inside(cell.gui, at) then return cell end
+	end
+	return nil
+end
+
+--=====================================================================
+-- WHAT YOU CAN DO WITH A SLOT
+--=====================================================================
+-- One list per slot, used by the right-click menu and the details buttons
+-- alike, so the two can never offer different things.
+
+local function actionsFor(kind, index)
+	local slot = slotAt(kind, index)
+	local info = infoOf(slot)
+	if not info then return {} end
+	local list = {}
+	local function add(text, fn) table.insert(list, { text = text, fn = fn }) end
+
+	if kind == "hand" then
+		add("Put in bag", function() send("stash", index) end)
+		return list
+	end
+	if kind == "box" then
+		add("Take", function() send("quick", "box", index) end)
+		if slot.count > 1 then add("Take one", function() send("quick", "box", index, 1) end) end
+		if slot.count > 1 then add("Split", function() send("split", "box", index) end) end
+		return list
+	end
+
+	if info.consume then add("Use", function() send("use", index) end) end
+	if info.equip then add("Equip", function() send("equip", index) end) end
+	if info.place then
+		add("Place", function()
+			Client.SetOpen(false)
+			startBuild(index, info.class)
+		end)
+	end
+	if data.container then
+		add("Store", function() send("quick", "bag", index) end)
+		if slot.count > 1 then add("Store one", function() send("quick", "bag", index, 1) end) end
+	end
+	if slot.count > 1 then add("Split", function() send("split", "bag", index) end) end
+	add("Drop", function() send("drop", index, false) end)
+	if slot.count > 1 then add("Drop all", function() send("drop", index, true) end) end
+	return list
+end
+
+local function closeMenu()
+	if menu then
+		menu:Destroy()
+		menu = nil
+	end
+end
+
+local function openMenu(kind, index)
+	closeMenu()
+	local list = actionsFor(kind, index)
+	if #list == 0 then return end
+	local at = UserInputService:GetMouseLocation()
+	menu = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(34, 37, 43), BorderSizePixel = 0, ZIndex = 20,
+		Position = UDim2.fromOffset(at.X + 2, at.Y + 2), Size = UDim2.fromOffset(130, #list * 28 + 8),
+	}, gui)
+	corner(menu, 5)
+	make("UIStroke", { Color = Color3.fromRGB(70, 74, 82), Thickness = 1 }, menu)
+	make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, menu)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, menu)
+	for order, action in ipairs(list) do
+		local b = make("TextButton", {
+			AutoButtonColor = true, BackgroundColor3 = Color3.fromRGB(34, 37, 43), BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 28), LayoutOrder = order, ZIndex = 21,
+			Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = Color3.new(1, 1, 1),
+			TextXAlignment = Enum.TextXAlignment.Left, Text = "  " .. action.text,
+		}, menu)
+		corner(b, 3)
+		b.MouseButton1Click:Connect(function()
+			closeMenu()
+			action.fn()
+		end)
+	end
+end
+
+--=====================================================================
+-- MOUSE
+--=====================================================================
 
 local function selectSlot(kind, index)
 	if selected and selected.kind == kind and selected.index == index then
@@ -212,25 +319,105 @@ local function selectSlot(kind, index)
 	render()
 end
 
-local function renderBag()
-	clear(bagGrid)
-	for i = 1, data.bag.size do
-		local cell = slotCell(bagGrid, data.bag.slots[i],
-			selected and selected.kind == "bag" and selected.index == i,
-			function() selectSlot("bag", i) end)
-		cell.LayoutOrder = i
+local function click(kind, index)
+	if not slotAt(kind, index) then
+		selected = nil
+		render()
+		return
+	end
+	if shiftHeld() then
+		if kind == "hand" then send("stash", index)
+		elseif data.container or kind == "box" then send("quick", kind, index)
+		end
+	elseif ctrlHeld() then
+		if kind ~= "hand" and (data.container or kind == "box") then send("quick", kind, index, 1) end
+	else
+		selectSlot(kind, index)
 	end
 end
 
-local startBuild   -- forward
+local function dropOnto(from, to)
+	if from.kind == to.kind and from.index == to.index then return end
+	local fk, tk = from.kind, to.kind
+	if fk ~= "hand" and tk ~= "hand" then
+		send("move", fk, from.index, tk, to.index, ctrlHeld() and 1 or nil)
+	elseif fk == "bag" and tk == "hand" then
+		send("equip", from.index, to.index)
+	elseif fk == "hand" and tk == "bag" then
+		send("stash", from.index, to.index)
+	elseif fk == "box" and tk == "hand" then
+		toast("Take it into your bag first", true)
+	elseif fk == "hand" and tk == "box" then
+		toast("Put it in your bag first", true)
+	end
+end
+
+local function slotCell(parent, kind, index, size)
+	local slot = slotAt(kind, index)
+	local info = infoOf(slot)
+	local isSelected = selected and selected.kind == kind and selected.index == index
+	local cell = make("TextButton", {
+		AutoButtonColor = true,
+		BackgroundColor3 = info and (CATEGORY_COLOR[info.category] or CATEGORY_COLOR.Other) or Color3.fromRGB(36, 38, 43),
+		Text = info and info.name or "",
+		TextWrapped = true,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 11,
+		TextColor3 = Color3.new(1, 1, 1),
+		LayoutOrder = index,
+	}, parent)
+	if size then cell.Size = size end
+	corner(cell, 4)
+	if isSelected then
+		make("UIStroke", { Color = Color3.fromRGB(255, 220, 120), Thickness = 2 }, cell)
+	end
+	if slot and slot.count > 1 then
+		label(cell, tostring(slot.count), {
+			AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1),
+			Size = UDim2.fromOffset(30, 14), TextXAlignment = Enum.TextXAlignment.Right,
+			TextSize = 12, Font = Enum.Font.GothamBold,
+		})
+	end
+
+	cell.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			closeMenu()
+			press = { kind = kind, index = index, at = UserInputService:GetMouseLocation(), dragging = false }
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			openMenu(kind, index)
+		end
+	end)
+	table.insert(hitCells, { gui = cell, kind = kind, index = index })
+	return cell
+end
+
+--=====================================================================
+-- DRAWING
+--=====================================================================
+
+local function renderBag()
+	clear(bagGrid)
+	for i = 1, data.bag.size do slotCell(bagGrid, "bag", i) end
+end
+
+local function renderHands()
+	clear(handsRow)
+	for i = 1, Inventory.SLOT_COUNT do
+		local cell = slotCell(handsRow, "hand", i, UDim2.fromOffset(88, 46))
+		label(cell, ("%d  %s"):format(i, Inventory.SlotName(i)), {
+			Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 0, 12),
+			TextSize = 10, TextColor3 = Color3.fromRGB(200, 205, 210), Font = Enum.Font.Gotham,
+		})
+	end
+end
 
 local function renderDetails()
 	clear(details)
-	local box = selected and (selected.kind == "bag" and data.bag or data.container)
-	local slot = box and box.slots[selected.index]
+	local slot = selected and slotAt(selected.kind, selected.index)
 	local info = infoOf(slot)
 	if not info then
-		label(details, "Select something in your bag.", { Size = UDim2.new(1, 0, 0, 20), TextColor3 = DIM })
+		label(details, "Select something. Drag to move it, shift-click to send it across, right-click for more.",
+			{ Size = UDim2.new(1, 0, 0, 40), TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 		return
 	end
 
@@ -246,30 +433,14 @@ local function renderDetails()
 	})
 
 	local row = make("Frame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 26),
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 56),
 	}, details)
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+	make("UIGridLayout", {
+		CellSize = UDim2.fromOffset(84, 24), CellPadding = UDim2.fromOffset(6, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, row)
-
-	local index = selected.index
-	if selected.kind == "box" then
-		button(row, "Take", function() send("transfer", "box", index) end)
-		return
-	end
-	if info.consume then button(row, "Use", function() send("use", index) end) end
-	if info.equip then button(row, "Equip", function() send("equip", index) end) end
-	if info.place then
-		button(row, "Place", function()
-			Client.SetOpen(false)
-			startBuild(index, info.class)
-		end)
-	end
-	if data.container then button(row, "Store", function() send("transfer", "bag", index) end) end
-	button(row, "Drop", function() send("drop", index, false) end, { Size = UDim2.fromOffset(60, 26) })
-	if slot.count > 1 then
-		button(row, "Drop all", function() send("drop", index, true) end, { Size = UDim2.fromOffset(70, 26) })
+	for _, action in ipairs(actionsFor(selected.kind, selected.index)) do
+		button(row, action.text, action.fn)
 	end
 end
 
@@ -333,13 +504,10 @@ local function renderBox()
 	clear(boxGrid)
 	local box = data.container
 	if not box then return end
-	for i = 1, box.size do
-		local cell = slotCell(boxGrid, box.slots[i],
-			selected and selected.kind == "box" and selected.index == i,
-			function() selectSlot("box", i) end)
-		cell.LayoutOrder = i
-	end
+	for i = 1, box.size do slotCell(boxGrid, "box", i) end
 end
+
+local lastHandsRev = nil
 
 function render()
 	renderNeeds()
@@ -347,10 +515,13 @@ function render()
 	if tab == "box" and not data.container then tab = "craft" end
 	if selected and selected.kind == "box" and not data.container then selected = nil end
 
+	table.clear(hitCells)
+	lastHandsRev = State.inventoryRev
 	renderBag()
+	renderHands()
 	renderDetails()
 	craftList.Visible = tab == "craft"
-	boxGrid.Visible = tab == "box"
+	boxView.Visible = tab == "box"
 	rightTitle.Text = tab == "box" and (data.container and data.container.label or "Container") or "Crafting"
 	if tab == "craft" then renderCraft() else renderBox() end
 end
@@ -369,8 +540,90 @@ function Client.SetOpen(open, whichTab)
 		render()
 	else
 		selected = nil
+		press = nil
+		closeMenu()
+		if dragGhost then dragGhost:Destroy() dragGhost = nil end
 		if data.container then send("close") end
 	end
+end
+
+-- The panel's own keys: they mean something only while it is open, so they
+-- are read here rather than bound -- R and F keep reloading and inspecting
+-- in play. Change them with the cvars.
+local function keyFor(cvar, fallback)
+	local name = tostring(Config[cvar] or fallback)
+	local ok, code = pcall(function() return Enum.KeyCode[name:upper()] end)
+	if ok and code then return code end
+	ok, code = pcall(function() return Enum.KeyCode[name] end)
+	return ok and code or Enum.KeyCode[fallback]
+end
+
+local function keyName(cvar, fallback)
+	return tostring(Config[cvar] or fallback):upper()
+end
+
+local function bindPanelInput()
+	UserInputService.InputChanged:Connect(function(input)
+		if not press or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+		local at = UserInputService:GetMouseLocation()
+		if not press.dragging and (at - press.at).Magnitude > 6 then
+			local slot = slotAt(press.kind, press.index)
+			if not slot then
+				press = nil
+				return
+			end
+			press.dragging = true
+			local info = infoOf(slot)
+			dragGhost = make("TextLabel", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(58, 58), ZIndex = 30,
+				BackgroundColor3 = info and (CATEGORY_COLOR[info.category] or CATEGORY_COLOR.Other) or CATEGORY_COLOR.Other,
+				BackgroundTransparency = 0.25, TextWrapped = true, Font = Enum.Font.GothamMedium, TextSize = 11,
+				TextColor3 = Color3.new(1, 1, 1),
+				Text = (info and info.name or "") .. (slot.count > 1 and ("\n" .. slot.count) or ""),
+			}, gui)
+			corner(dragGhost, 4)
+		end
+		if dragGhost then dragGhost.Position = UDim2.fromOffset(at.X, at.Y) end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 or not press then return end
+		local from = press
+		press = nil
+		if dragGhost then
+			dragGhost:Destroy()
+			dragGhost = nil
+		end
+		if from.dragging then
+			local to = cellAt(UserInputService:GetMouseLocation())
+			if to then dropOnto(from, to) end
+		else
+			click(from.kind, from.index)
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input)
+		if not isOpen then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and menu
+			and not inside(menu, UserInputService:GetMouseLocation()) then
+			closeMenu()
+		end
+		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		if UserInputService:GetFocusedTextBox() then return end
+		if input.KeyCode == Enum.KeyCode.Escape then
+			if menu then closeMenu() else Client.SetOpen(false) end
+		elseif input.KeyCode == keyFor("cl_survival_key_takeall", "R") then
+			if data.container then send("takeall") end
+		elseif input.KeyCode == keyFor("cl_survival_key_store", "F") then
+			if data.container then send("storematch") end
+		end
+	end)
+
+	-- What is in your hands changes without the server saying so to this
+	-- system (the engine's own inventory sync), so the hands row watches.
+	RunService.Heartbeat:Connect(function()
+		if isOpen and State.inventoryRev ~= lastHandsRev then render() end
+	end)
 end
 
 local function buildGui()
@@ -415,16 +668,19 @@ local function buildGui()
 	-- THE PANEL
 	panel = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(820, 470), BackgroundColor3 = PANEL_BG, BackgroundTransparency = 0.05,
+		Size = UDim2.fromOffset(820, 560), BackgroundColor3 = PANEL_BG, BackgroundTransparency = 0.05,
 		Visible = false,
 	}, gui)
 	corner(panel, 8)
 
 	label(panel, "BACKPACK", {
-		Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(200, 24), Font = Enum.Font.GothamBold, TextSize = 16,
+		Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(120, 24), Font = Enum.Font.GothamBold, TextSize = 16,
+	})
+	button(panel, "Sort", function() send("sort", "bag") end, {
+		Position = UDim2.fromOffset(140, 8), Size = UDim2.fromOffset(60, 24),
 	})
 	button(panel, "Put away held", function() send("stash") end, {
-		Position = UDim2.fromOffset(230, 8), Size = UDim2.fromOffset(110, 24),
+		Position = UDim2.fromOffset(206, 8), Size = UDim2.fromOffset(110, 24),
 	})
 	button(panel, "X", function() Client.SetOpen(false) end, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(28, 24),
@@ -438,9 +694,21 @@ local function buildGui()
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, bagGrid)
 
+	label(panel, "HANDS", {
+		Position = UDim2.fromOffset(14, 296), Size = UDim2.fromOffset(200, 16), TextSize = 12, TextColor3 = DIM,
+		Font = Enum.Font.GothamBold,
+	})
+	handsRow = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 314), Size = UDim2.fromOffset(372, 46),
+	}, panel)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, handsRow)
+
 	details = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(30, 33, 38), Position = UDim2.fromOffset(14, 300),
-		Size = UDim2.fromOffset(372, 156),
+		BackgroundColor3 = Color3.fromRGB(30, 33, 38), Position = UDim2.fromOffset(14, 370),
+		Size = UDim2.fromOffset(372, 176),
 	}, panel)
 	corner(details, 6)
 	make("UIPadding", {
@@ -464,20 +732,47 @@ local function buildGui()
 	})
 
 	craftList = make("ScrollingFrame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 416),
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 506),
 		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6,
 		BorderSizePixel = 0,
 	}, panel)
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, craftList)
 
-	boxGrid = make("Frame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 416),
+	boxView = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 506),
 		Visible = false,
 	}, panel)
+	boxGrid = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.fromOffset(406, 440),
+	}, boxView)
 	make("UIGridLayout", {
 		CellSize = UDim2.fromOffset(58, 58), CellPadding = UDim2.fromOffset(4, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, boxGrid)
+
+	local boxButtons = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 474), Size = UDim2.fromOffset(406, 28),
+	}, boxView)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, boxButtons)
+	local takeAll = button(boxButtons, "Take all", function() send("takeall") end,
+		{ Size = UDim2.fromOffset(130, 28), LayoutOrder = 1 })
+	local storeMatch = button(boxButtons, "Store matching", function() send("storematch") end,
+		{ Size = UDim2.fromOffset(170, 28), LayoutOrder = 2 })
+	button(boxButtons, "Sort", function() send("sort", "box") end,
+		{ Size = UDim2.fromOffset(80, 28), LayoutOrder = 3 })
+	-- The keys on the buttons, as they are set right now.
+	local function keyLabels()
+		takeAll.Text = ("Take all  [%s]"):format(keyName("cl_survival_key_takeall", "R"))
+		storeMatch.Text = ("Store matching  [%s]"):format(keyName("cl_survival_key_store", "F"))
+	end
+	keyLabels()
+	Config.OnChange("cl_survival_key_takeall", keyLabels)
+	Config.OnChange("cl_survival_key_store", keyLabels)
+
+	bindPanelInput()
 end
 
 --=====================================================================
@@ -665,6 +960,10 @@ function Client.Start(ctx)
 	Input = G.Input
 	State = G.State
 	Shared.DefineCvars(Config)
+	-- The panel's own keys (see bindPanelInput). Defaults chosen to sit under
+	-- the left hand; change them to whatever you are used to.
+	Config.Define("cl_survival_key_takeall", "R", Config.FCVAR.CLIENT)
+	Config.Define("cl_survival_key_store", "F", Config.FCVAR.CLIENT)
 
 	buildGui()
 
@@ -688,10 +987,6 @@ function Client.Start(ctx)
 	})
 	Input.DefineCommand("inventory", { label = "Backpack", order = 40, modalPassthrough = true }, "i")
 	Input.DefineCommand("build", { label = "Build mode", order = 41 }, "b")
-
-	UserInputService.InputBegan:Connect(function(input)
-		if isOpen and input.KeyCode == Enum.KeyCode.Escape then Client.SetOpen(false) end
-	end)
 
 	local okState, stateRemote = pcall(G.Remote, Shared.REMOTE_STATE, 120)
 	local okAction, action = pcall(G.Remote, Shared.REMOTE_ACTION, 120)
