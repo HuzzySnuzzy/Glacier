@@ -405,6 +405,7 @@ function Inventory.ApplyAll(state, packet)
 
 	local s = slots(state)
 	local structural = false
+	local recounted = false
 
 	for i = 1, Inventory.SLOT_COUNT do
 		local entry = (type(packet[i]) == "table") and packet[i] or nil
@@ -419,6 +420,15 @@ function Inventory.ApplyAll(state, packet)
 			existing.ammo    = entry.ammo or existing.ammo
 			existing.reserve = entry.reserve or existing.reserve
 			if entry.data then existing.data = copyData(entry.data) end
+			-- The same stack with a different count (a bandage used out of
+			-- ten) is not a new item, but it is not the same number either.
+			-- Counted separately from inventoryRev, which would replay the
+			-- draw animation for it.
+			local count = math.max(1, math.floor(tonumber(entry.count) or 1))
+			if (existing.count or 1) ~= count then
+				existing.count = count
+				recounted = true
+			end
 		else
 			s[i] = Inventory.Deserialize(entry)
 			structural = true
@@ -430,6 +440,7 @@ function Inventory.ApplyAll(state, packet)
 	state.primary, state.secondary, state.melee = nil, nil, nil
 
 	if structural then touch(state) end
+	if recounted then state.inventoryCountRev = (state.inventoryCountRev or 0) + 1 end
 	Inventory.Pull(state)
 end
 --=====================================================================

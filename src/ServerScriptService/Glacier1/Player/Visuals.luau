@@ -832,17 +832,17 @@ local function updatePuppetWeapon()
 		return
 	end
 
-	-- Flush the OUTGOING weapon before the active slot moves. Inventory.Push
-	-- reads the ACTIVE item, so this has to happen while activeSlot still
-	-- points at the old one -- hence the guard on renderedPuppetSlot rather
-	-- than just calling Push unconditionally.
-	if Visuals.renderedPuppetSlot >= 0
-		and Visuals.renderedPuppetSlot ~= State.activeSlot then
-		local prev = State.activeSlot
-		State.activeSlot = Visuals.renderedPuppetSlot
-		Inventory.Push(State)
-		State.activeSlot = prev
-	end
+	-- NO FLUSH OF THE OUTGOING WEAPON. There used to be one: it pointed
+	-- activeSlot back at the slot NUMBER last rendered and wrote the live
+	-- ammo into whatever was there. Once items could move between slots
+	-- (a swap, the hotbar drag), that slot held something else by then --
+	-- and State.currentAmmo had already been pulled from the NEW weapon --
+	-- so a rifle's 30 / 90 landed on the pistol that took its place. The
+	-- client then fired rounds the server knew it did not have, which read
+	-- as infinite ammo until some unrelated push overwrote it. Every change
+	-- to the live ammo already writes through to its item at the moment it
+	-- happens (Weapons: the shot, finishReload), so there is nothing left to
+	-- flush.
 
 	Visuals.renderedPuppetSlot = State.activeSlot
 	Visuals.renderedPuppetRev  = rev

@@ -124,7 +124,9 @@ local function decode(packet)
 	if type(packet) ~= "table" then return nil end
 	local box = Shared.NewBox(tonumber(packet.size) or 0)
 	for i, s in ipairs(packet.slots or {}) do
-		if type(s) == "table" then box.slots[i] = { class = s[1], count = s[2] } end
+		if type(s) == "table" then
+			box.slots[i] = { class = s[1], count = s[2], ammo = tonumber(s[3]), reserve = tonumber(s[4]) }
+		end
 	end
 	box.label = packet.label
 	return box
@@ -204,7 +206,13 @@ local function slotAt(kind, index)
 	if kind == "box" then return data.container and data.container.slots[index] or nil end
 	if kind == "hand" then
 		local item = Inventory.Get(State, index)
-		return item and { class = item.class, count = item.count or 1 } or nil
+		if not item then return nil end
+		local live = index == State.activeSlot
+		return {
+			class = item.class, count = item.count or 1,
+			ammo = item.usesAmmo and (live and State.currentAmmo or item.ammo) or nil,
+			reserve = item.usesAmmo and (live and State.reserveAmmo or item.reserve) or nil,
+		}
 	end
 	return nil
 end
@@ -461,7 +469,8 @@ local function renderDetails()
 	label(details, slot.count > 1 and ("%s  x%d"):format(info.name, slot.count) or info.name, {
 		Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold, TextSize = 16,
 	})
-	label(details, info.category, {
+	label(details, slot.ammo and ("%s   ammo %d / %d"):format(info.category, slot.ammo, slot.reserve or 0)
+		or info.category, {
 		Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 16), TextColor3 = DIM, TextSize = 12,
 	})
 	label(details, info.description, {
@@ -546,6 +555,7 @@ end
 
 local lastHandsRev = nil
 local lastActive = nil
+local lastCountRev = nil
 
 function render()
 	renderNeeds()
@@ -556,6 +566,7 @@ function render()
 	table.clear(hitCells)
 	lastHandsRev = State.inventoryRev
 	lastActive = State.activeSlot
+	lastCountRev = State.inventoryCountRev
 	renderBag()
 	renderHands()
 	renderDetails()
@@ -661,7 +672,10 @@ local function bindPanelInput()
 	-- What is in your hands changes without the server saying so to this
 	-- system (the engine's own inventory sync), so the hands row watches.
 	RunService.Heartbeat:Connect(function()
-		if isOpen and (State.inventoryRev ~= lastHandsRev or State.activeSlot ~= lastActive) then render() end
+		if isOpen and (State.inventoryRev ~= lastHandsRev or State.activeSlot ~= lastActive
+			or State.inventoryCountRev ~= lastCountRev) then
+			render()
+		end
 	end)
 end
 

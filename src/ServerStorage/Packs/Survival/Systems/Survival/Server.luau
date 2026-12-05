@@ -65,6 +65,7 @@ local opened = {}             -- [Player] = the container Instance they have ope
 local lastPos = {}            -- [Player] = where they last stood alive
 local lastAction = {}         -- [Player] = os.clock(), for the rate limit
 local boxes = setmetatable({}, { __mode = "k" })     -- [Instance] = box
+local dropInst = setmetatable({}, { __mode = "k" })  -- [drop Model] = the slot's inst, for one particular thing
 local refillAt = setmetatable({}, { __mode = "k" })  -- [loot Instance] = os.clock()
 
 --=====================================================================
@@ -105,7 +106,10 @@ local function serialize(box)
 	local slots = {}
 	for i = 1, box.size do
 		local s = box.slots[i]
-		slots[i] = s and { s.class, s.count } or false
+		-- A particular weapon's magazine and reserve ride along, for the
+		-- details panel; nothing else is told about the instance.
+		slots[i] = s and { s.class, s.count, s.inst and tonumber(s.inst.ammo) or nil,
+			s.inst and tonumber(s.inst.reserve) or nil } or false
 	end
 	return { size = box.size, slots = slots }
 end
@@ -260,7 +264,7 @@ local function pickUp(plr, model)
 	local count = tonumber(model:GetAttribute("SurvivalCount")) or 1
 	if type(class) ~= "string" then return end
 
-	local added = Shared.Add(bagOf(plr), class, count)
+	local added = Shared.Add(bagOf(plr), class, count, dropInst[model])
 	if added == 0 then
 		toast(plr, "Your bag is full", true)
 		return
@@ -372,9 +376,9 @@ local function move(plr, fromKind, fromIndex, toKind, toIndex, amount)
 			dst.slots[toIndex] = { class = slot.class, count = amount }
 			slot.count -= amount
 		end
-	elseif target.class == slot.class then
+	elseif target.class == slot.class and (Shared.Info(slot.class) or { stack = 1 }).stack > 1 then
 		local info = Shared.Info(slot.class)
-		local put = math.min((info and info.stack or 1) - target.count, amount)
+		local put = math.min(info.stack - target.count, amount)
 		if put <= 0 then return end
 		target.count += put
 		slot.count -= put
@@ -397,7 +401,7 @@ local function quick(plr, fromKind, index, amount)
 	if not (slot and dst) then return end
 
 	amount = math.clamp(math.floor(amount or slot.count), 1, slot.count)
-	local moved = Shared.Add(dst, slot.class, amount)
+	local moved = Shared.Add(dst, slot.class, amount, slot.inst)
 	if moved == 0 then
 		toast(plr, fromKind == "box" and "Your bag is full" or "That is full", true)
 		return
@@ -416,7 +420,7 @@ local function takeAll(plr)
 	for i = 1, box.size do
 		local slot = box.slots[i]
 		if slot then
-			local moved = Shared.Add(bag, slot.class, slot.count)
+			local moved = Shared.Add(bag, slot.class, slot.count, slot.inst)
 			slot.count -= moved
 			if slot.count <= 0 then box.slots[i] = nil else full = true end
 		end
@@ -440,7 +444,7 @@ local function storeMatching(plr)
 	for i = 1, bag.size do
 		local slot = bag.slots[i]
 		if slot and present[slot.class] then
-			local moved = Shared.Add(box, slot.class, slot.count)
+			local moved = Shared.Add(box, slot.class, slot.count, slot.inst)
 			if moved > 0 then any = true end
 			slot.count -= moved
 			if slot.count <= 0 then bag.slots[i] = nil end
@@ -592,9 +596,10 @@ local function drop(plr, index, all)
 	local body = bodyOf(plr)
 	if not (slot and body) then return end
 	local n = all and slot.count or 1
-	local class = slot.class
+	local class, inst = slot.class, slot.inst
 	takeFromSlot(bag, index, n)
-	spawnDrop(class, n, groundNear(body))
+	local model = spawnDrop(class, n, groundNear(body))
+	if model and inst then dropInst[model] = inst end
 	push(plr)
 end
 
@@ -608,6 +613,22 @@ end
 
 local function itemOpts(item)
 	return { id = item.id, ammo = item.ammo, reserve = item.reserve, data = item.data, count = item.count }
+end
+
+-- A held item as a bag slot's inst: only for one thing that does not stack.
+local function instOf(item)
+	local info = item and Shared.Info(item.class)
+	if not (info and info.stack == 1 and (item.count or 1) == 1) then return nil end
+	return { id = item.id, ammo = item.ammo, reserve = item.reserve, data = item.data }
+end
+
+-- A bag slot as GiveWeapon options: its own magazine and identity when it
+-- is one particular thing, otherwise just how many.
+local function slotOpts(class, n, inst)
+	if inst and n == 1 then
+		return { id = inst.id, ammo = inst.ammo, reserve = inst.reserve, data = inst.data, count = 1 }
+	end
+	return { count = n }
 end
 
 local function handsState(plr)
@@ -649,8 +670,9 @@ local function toHand(plr, kind, index, hand, amount)
 	local target = hand or Inventory.SlotFor(info.class, G.ActiveSlot(plr), handsState(plr))
 	if not target then return end
 
+	local inst = slot.inst
 	local held = G.GetSlot(plr, target)
-	if held and held.class == info.class and free then
+	if held and held.class == info.class and free and info.stack > 1 then
 		-- The same thing in hand: top that stack up.
 		local put = math.min(info.stack - (held.count or 1), n)
 		if put <= 0 then
@@ -668,7 +690,7 @@ local function toHand(plr, kind, index, hand, amount)
 	if held then
 		-- Something else in that hand: it goes where this came from when
 		-- this leaves that slot empty, otherwise into the bag.
-		local back = { class = held.class, count = held.count or 1 }
+		local back = { class = held.class, count = held.count or 1, inst = instOf(held) }
 		if n == slot.count then
 			src.slots[index] = nil
 			G.TakeSlot(plr, target)
@@ -682,16 +704,16 @@ local function toHand(plr, kind, index, hand, amount)
 			end
 			slot.count -= n
 			G.TakeSlot(plr, target)
-			Shared.Add(bagOf(plr), back.class, back.count)
+			Shared.Add(bagOf(plr), back.class, back.count, back.inst)
 		end
 	else
 		slot.count -= n
 		if slot.count <= 0 then src.slots[index] = nil end
 	end
 
-	local ok, why = G.GiveWeapon(plr, info.class, { count = n }, target)
+	local ok, why = G.GiveWeapon(plr, info.class, slotOpts(info.class, n, inst), target)
 	if not ok then
-		Shared.Add(src, info.class, n)
+		Shared.Add(src, info.class, n, inst)
 		toast(plr, tostring(why), true)
 	end
 	changed(plr, inst)
@@ -709,12 +731,13 @@ local function fromHand(plr, hand, kind, index, amount)
 	if not info then return end
 	local have = held.count or 1
 	local n = math.clamp(math.floor(amount or have), 1, have)
+	local inst = n == have and instOf(held) or nil
 
 	local target = index and index >= 1 and index <= dst.size and dst.slots[index] or nil
 	if index and index >= 1 and index <= dst.size and not target then
-		dst.slots[index] = { class = info.class, count = n }
+		dst.slots[index] = { class = info.class, count = n, inst = inst }
 		takeFromHand(plr, hand, n)
-	elseif target and target.class == info.class then
+	elseif target and target.class == info.class and info.stack > 1 then
 		local put = math.min(info.stack - target.count, n)
 		if put <= 0 then
 			toast(plr, "That stack is full", true)
@@ -725,16 +748,16 @@ local function fromHand(plr, hand, kind, index, amount)
 	elseif target then
 		if n ~= have then return end
 		local into = target
-		dst.slots[index] = { class = info.class, count = n }
+		dst.slots[index] = { class = info.class, count = n, inst = inst }
 		G.TakeSlot(plr, hand)
-		local ok = G.GiveWeapon(plr, into.class, { count = into.count }, hand)
+		local ok = G.GiveWeapon(plr, into.class, slotOpts(into.class, into.count, into.inst), hand)
 		if not ok then
 			-- It cannot go in that hand (strict rules): undo.
 			dst.slots[index] = into
 			G.GiveWeapon(plr, info.class, itemOpts(held), hand)
 		end
 	else
-		local moved = Shared.Add(dst, info.class, n)
+		local moved = Shared.Add(dst, info.class, n, inst)
 		if moved == 0 then
 			toast(plr, kind == "box" and "That is full" or "Your bag is full", true)
 			return
@@ -750,9 +773,10 @@ local function moveHand(plr, a, b)
 	if not (a and b) or a == b then return end
 	local A, B = G.GetSlot(plr, a), G.GetSlot(plr, b)
 	if not A then return end
-	if B and B.class == A.class and Inventory.FreeSlots() then
-		local info = Shared.Info(A.class)
-		local put = math.min((info and info.stack or 1) - (B.count or 1), A.count or 1)
+	local infoA = Shared.Info(A.class)
+	if B and B.class == A.class and Inventory.FreeSlots() and infoA and infoA.stack > 1 then
+		local info = infoA
+		local put = math.min(info.stack - (B.count or 1), A.count or 1)
 		if put > 0 then
 			B.count = (B.count or 1) + put
 			takeFromHand(plr, a, put)
@@ -764,12 +788,21 @@ local function moveHand(plr, a, b)
 		toast(plr, "That does not fit there", true)
 		return
 	end
-	local wasActive = G.ActiveSlot(plr) == a
+	-- What you were holding stays in your hands, at its new slot: dragged
+	-- from a to b, or swapped out of b into a.
+	local active = G.ActiveSlot(plr)
+	local follow = (active == a and b) or (active == b and B and a) or nil
 	local takenA = G.TakeSlot(plr, a)
 	local takenB = B and G.TakeSlot(plr, b)
 	G.GiveWeapon(plr, takenA.class, itemOpts(takenA), b)
 	if takenB then G.GiveWeapon(plr, takenB.class, itemOpts(takenB), a) end
-	if wasActive then G.SetActiveSlot(plr, b) end
+	-- Pushed, because SetActiveSlot alone only tells the server -- the
+	-- client would keep holding whatever TakeSlot fell back to, and the two
+	-- would disagree about which gun is being fired.
+	if follow then
+		G.SetActiveSlot(plr, follow)
+		G.PushInventory(plr)
+	end
 end
 
 local function useHand(plr, hand)

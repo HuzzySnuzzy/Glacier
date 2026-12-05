@@ -78,6 +78,12 @@ end
 --=====================================================================
 -- A container is { size = n, slots = { [i] = { class, count } } }. Bags,
 -- crates, loot boxes and the bag you drop when you die are all one of these.
+--
+-- A slot of ONE PARTICULAR THING also carries `inst` -- { id, ammo, reserve,
+-- data } -- so a rifle put in a crate comes out with the magazine it went in
+-- with, not a new one. Without it every trip through a bag was a free
+-- reload and a full reserve. Only on things that do not stack (a stack of
+-- ten bandages has no one identity), and a slot with one is never merged.
 
 function Shared.NewBox(size)
 	return { size = size, slots = {} }
@@ -109,11 +115,21 @@ function Shared.Room(box, class)
 end
 
 -- Adds up to n, topping up existing stacks before starting new ones.
--- Returns how many went in.
-function Shared.Add(box, class, n)
+-- Returns how many went in. `inst` (one thing that does not stack) goes into
+-- the first free slot, whole, or not at all.
+function Shared.Add(box, class, n, inst)
 	local info = Shared.Info(class)
 	if not info or n <= 0 then return 0 end
 	class = info.class
+	if inst and n == 1 and info.stack == 1 then
+		for i = 1, box.size do
+			if not box.slots[i] then
+				box.slots[i] = { class = class, count = 1, inst = inst }
+				return 1
+			end
+		end
+		return 0
+	end
 	local left = n
 	for i = 1, box.size do
 		local s = box.slots[i]
@@ -153,7 +169,7 @@ end
 
 function Shared.Copy(box)
 	local copy = Shared.NewBox(box.size)
-	for i, s in pairs(box.slots) do copy.slots[i] = { class = s.class, count = s.count } end
+	for i, s in pairs(box.slots) do copy.slots[i] = { class = s.class, count = s.count, inst = s.inst } end
 	return copy
 end
 
@@ -167,15 +183,21 @@ end
 local SORT_ORDER = { Weapon = 1, Medical = 2, Food = 3, Build = 4, Resource = 5, Other = 6 }
 
 function Shared.Sort(box)
-	local totals, classes = {}, {}
+	local totals, classes, singles = {}, {}, {}
 	for i = 1, box.size do
 		local s = box.slots[i]
 		if s then
 			if not totals[s.class] then
 				totals[s.class] = 0
+				singles[s.class] = {}
 				table.insert(classes, s.class)
 			end
-			totals[s.class] += s.count
+			-- One particular thing keeps its own slot, and its state.
+			if s.inst then
+				table.insert(singles[s.class], s)
+			else
+				totals[s.class] += s.count
+			end
 		end
 	end
 	table.sort(classes, function(a, b)
@@ -190,6 +212,11 @@ function Shared.Sort(box)
 	for _, class in ipairs(classes) do
 		local info = Shared.Info(class)
 		local stack = info and info.stack or 1
+		for _, single in ipairs(singles[class]) do
+			if at > box.size then break end
+			box.slots[at] = single
+			at += 1
+		end
 		local left = totals[class]
 		while left > 0 and at <= box.size do
 			local n = math.min(stack, left)
