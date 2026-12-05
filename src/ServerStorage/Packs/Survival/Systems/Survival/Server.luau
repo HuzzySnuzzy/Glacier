@@ -140,6 +140,18 @@ local function toast(plr, text, isError)
 	stateRemote:FireClient(plr, "toast", text, isError == true)
 end
 
+-- Glacier.On, waiting for a signal whose owner has not run yet rather than
+-- failing this whole start at the first one.
+local function on(signal, fn)
+	for _ = 1, 100 do
+		local ok, conn = pcall(G.On, signal, fn)
+		if ok then return conn end
+		task.wait(0.1)
+	end
+	warn("[Survival] signal " .. signal .. " never appeared; that part is off")
+	return nil
+end
+
 local function bodyOf(plr)
 	local body = G.RawBody(plr)
 	return (body and body:IsA("BasePart") and G.IsAlive(plr)) and body or nil
@@ -666,7 +678,7 @@ function Server.Start(ctx)
 		fn(plr, ...)
 	end)
 
-	G.On("Used", function(plr, inst)
+	on("Used", function(plr, inst)
 		local kind = inst:GetAttribute("SurvivalKind")
 		if kind == "drop" then pickUp(plr, inst)
 		elseif kind == "container" then openContainer(plr, inst)
@@ -681,20 +693,20 @@ function Server.Start(ctx)
 	for _, inst in ipairs(CollectionService:GetTagged(Shared.TAG_STATION)) do setUpStation(inst) end
 	CollectionService:GetInstanceAddedSignal(Shared.TAG_STATION):Connect(setUpStation)
 
-	G.On("PlayerJoined", function(plr) push(plr) end)
-	G.On("PlayerSpawned", function(plr)
+	on("PlayerJoined", function(plr) push(plr) end)
+	on("PlayerSpawned", function(plr)
 		if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return end
 		needs[plr] = { hunger = 100, thirst = 100 }
 		push(plr)
 	end)
-	G.On("PlayerKilled", function(victim)
+	on("PlayerKilled", function(victim)
 		if typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
 		closeContainer(victim)
 		dropBag(victim, lastPos[victim] or Vector3.zero)
 		push(victim)
 	end)
 	-- A new map is somewhere else: what was built on the old one goes with it.
-	G.On("MapChanged", function()
+	on("MapChanged", function()
 		buildsFolder:ClearAllChildren()
 		dropsFolder:ClearAllChildren()
 		for plr in pairs(opened) do closeContainer(plr) end

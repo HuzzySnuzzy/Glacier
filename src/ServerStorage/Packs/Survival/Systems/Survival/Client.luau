@@ -115,6 +115,10 @@ local function send(op, ...)
 	if actionRemote then actionRemote:FireServer(op, ...) end
 end
 
+-- Forward: the panel's buttons can be pressed before the server has
+-- answered, so they say so rather than doing nothing.
+local toast
+
 local function decode(packet)
 	if type(packet) ~= "table" then return nil end
 	local box = Shared.NewBox(tonumber(packet.size) or 0)
@@ -129,7 +133,7 @@ end
 -- TOASTS AND THE HUD
 --=====================================================================
 
-local function toast(text, isError)
+function toast(text, isError)
 	if not toastHolder then return end
 	local t = label(toastHolder, text, {
 		Size = UDim2.new(1, 0, 0, 22),
@@ -664,32 +668,8 @@ function Client.Start(ctx)
 
 	buildGui()
 
-	-- The server half starts only once every pack is installed, which can
-	-- take a while when packs load from Roblox: wait for it, generously.
-	local okState, stateRemote = pcall(G.Remote, Shared.REMOTE_STATE, 120)
-	local okAction, action = pcall(G.Remote, Shared.REMOTE_ACTION, 120)
-	if not (okState and okAction) then
-		warn("[Survival] the server half never answered -- is the Survival system running there?")
-		return
-	end
-	actionRemote = action
-
-	stateRemote.OnClientEvent:Connect(function(kind, a, b)
-		if kind == "state" and type(a) == "table" then
-			data.bag = decode(a.bag) or data.bag
-			data.container = decode(a.container)
-			if type(a.needs) == "table" then data.needs = a.needs end
-			followBuildStack()
-			render()
-		elseif kind == "toast" then
-			toast(tostring(a), b == true)
-		elseif kind == "open" then
-			Client.SetOpen(true, a == "container" and "box" or "craft")
-		end
-	end)
-
-	-- Commands, bound to keys that are free, and listed in the Controls menu.
-	-- The panel's key works while the panel is open, so it closes it too.
+	-- KEYS FIRST, before anything that waits: a key that only starts working
+	-- once the server has answered is a key that "does nothing".
 	Config.Command("inventory", {
 		args = {},
 		help = "open or close the survival backpack",
@@ -713,6 +693,28 @@ function Client.Start(ctx)
 		if isOpen and input.KeyCode == Enum.KeyCode.Escape then Client.SetOpen(false) end
 	end)
 
+	local okState, stateRemote = pcall(G.Remote, Shared.REMOTE_STATE, 120)
+	local okAction, action = pcall(G.Remote, Shared.REMOTE_ACTION, 120)
+	if not (okState and okAction) then
+		warn("[Survival] the server half never answered -- is the Survival system running there?")
+		return
+	end
+	actionRemote = action
+
+	stateRemote.OnClientEvent:Connect(function(kind, a, b)
+		if kind == "state" and type(a) == "table" then
+			data.bag = decode(a.bag) or data.bag
+			data.container = decode(a.container)
+			if type(a.needs) == "table" then data.needs = a.needs end
+			followBuildStack()
+			render()
+		elseif kind == "toast" then
+			toast(tostring(a), b == true)
+		elseif kind == "open" then
+			Client.SetOpen(true, a == "container" and "box" or "craft")
+		end
+	end)
+
 	-- Stations come and go as you walk; the crafting list says so while open.
 	-- Redrawn only when that changes, so a click is never lost to a redraw.
 	task.spawn(function()
@@ -726,6 +728,7 @@ function Client.Start(ctx)
 	end)
 
 	send("sync")
+	print("[Survival] client ready")
 end
 
 return Client

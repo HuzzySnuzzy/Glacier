@@ -26,8 +26,8 @@
 --   Systems/    ModuleScripts -> ReplicatedStorage.PackSystems, each the
 --               code of a game feature (crafting, a shop, a mode's rules).
 --               Each returns { Server = fn, Client = fn }; the engine calls
---               Server(ctx) here once every pack is in, and Client(ctx) on
---               every client. See docs/PACKS.md.
+--               Server(ctx) here as soon as its pack is installed, and
+--               Client(ctx) on every client. See docs/PACKS.md.
 --   Assets/     anything else Glacier looks for at the ReplicatedStorage
 --               root by name: R6Rig, Body, viewmodel
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version }
@@ -264,12 +264,34 @@ local function startSystem(module)
 	end)
 end
 
-local function startSystems()
-	local modules = systemsFolder:GetChildren()
-	table.sort(modules, function(a, b) return a.Name < b.Name end)
-	for _, module in ipairs(modules) do
-		if module:IsA("ModuleScript") then startSystem(module) end
+-- Systems start once the engine is up: server scripts run in no fixed
+-- order, and a system subscribing to Glacier.On("PlayerSpawned") before the
+-- script that owns that signal has run would fail at its first line. The
+-- same gate gamemodes wait on, plus the two signals made elsewhere.
+local engineUp = false
+
+local function waitForEngine()
+	if engineUp then return end
+	local deadline = os.clock() + 10
+	while os.clock() < deadline do
+		if Registry.Lifecycle and ReplicatedStorage:FindFirstChild("OnPlayerJoined")
+			and ReplicatedStorage:FindFirstChild("MapChanged") then
+			break
+		end
+		task.wait()
 	end
+	engineUp = true
+end
+
+local function startSystems()
+	task.spawn(function()
+		waitForEngine()
+		local modules = systemsFolder:GetChildren()
+		table.sort(modules, function(a, b) return a.Name < b.Name end)
+		for _, module in ipairs(modules) do
+			if module:IsA("ModuleScript") then startSystem(module) end
+		end
+	end)
 end
 
 local function install(root, source)
@@ -351,8 +373,9 @@ local function loadAsset(id)
 	local children = wrapper:GetChildren()
 	if #children == 1 and not KNOWN[children[1].Name] then root = children[1] end
 
-	local pack = install(root, "asset " .. id)
+	local ok2, pack = pcall(install, root, "asset " .. id)
 	wrapper:Destroy()
+	if not ok2 then return nil, ("asset %d failed to install: %s"):format(id, tostring(pack)) end
 	return pack
 end
 
@@ -374,21 +397,30 @@ if localPacks then
 	table.sort(packs, function(a, b) return a.Name < b.Name end)
 	for _, root in ipairs(packs) do
 		if root:IsA("Folder") or root:IsA("Model") then
-			install(root, "local")
+			-- One broken pack is reported and skipped; it must not take every
+			-- pack after it, and every system, down with it.
+			local ok, err = pcall(install, root, "local")
+			if not ok then warn(("[Packs] %s failed to install: %s"):format(root.Name, tostring(err))) end
 		end
 	end
 end
+
+-- The repo's systems start NOW, not after the network: waiting for packs on
+-- Roblox -- which can be slow, or fail slowly -- left a repo pack's features
+-- dead for as long as that took. Items from packs that arrive later are
+-- still seen, because ItemRegistry watches its folders.
+startSystems()
 
 -- Then Roblox's, in order. These yield on the network.
 task.spawn(function()
 	for _, entry in ipairs(PackList) do
 		local id = type(entry) == "table" and entry.id or entry
-		local pack, err = loadAsset(id)
-		if not pack then warn("[Packs] " .. tostring(err)) end
+		local ok, pack, err = pcall(loadAsset, id)
+		if not ok then err = pack end
+		if not (ok and pack) then warn("[Packs] " .. tostring(err)) end
+		-- A Roblox pack's own systems start as soon as it is in.
+		startSystems()
 	end
-	-- Systems last, once everything they might look up -- every item, every
-	-- map -- is in place.
-	startSystems()
 	Registry.Packs.Ready = true
 	print(("[Packs] ready: %d installed"):format(#installed))
 end)

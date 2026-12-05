@@ -268,6 +268,7 @@ local GAMEPAD_DEFAULTS = {
 --=====================================================================
 
 local context
+local makeAction           -- defined with the binding API below; used by buildContext
 local actions = {}         -- [command] = InputAction
 local actionBindings = {}  -- [command] = { InputBinding, ... }
 -- TWO BIND TABLES, one per context, and which one a command lives in is a
@@ -693,6 +694,38 @@ function Input.Claim(command, onPress, onRelease)
 	end
 end
 
+-- A known command's InputAction: the object a bound key fires through. Made
+-- for every command when the context is built, and for a command defined
+-- after that (Input.DefineCommand) at the moment it is defined -- a known
+-- command with no action is skipped by BOTH dispatch paths, so its key would
+-- do nothing at all.
+function makeAction(cmd, def)
+	if not context or actions[cmd] then return end
+	local action = Instance.new("InputAction")
+	action.Name = cmd
+	action.Type = Enum.InputActionType.Bool
+	action.Parent = context
+
+	actions[cmd] = action
+	actionBindings[cmd] = {}
+
+	action.Pressed:Connect(function()
+		if modalActive then return end
+		if def.button then
+			-- One source for every InputBinding on this action: the action
+			-- already collapses multiple keys into one Pressed/Released
+			-- pair, so counting them individually would double-count.
+			buttonPress(cmd, "action")
+		else
+			applyPress(cmd)
+		end
+	end)
+
+	action.Released:Connect(function()
+		if def.button then buttonRelease(cmd, "action") end
+	end)
+end
+
 -- A COMMAND FROM OUTSIDE THE ENGINE -- a pack's "inventory" key, say.
 --
 --   label, order       how the Controls menu lists it (it lists COMMANDS)
@@ -720,6 +753,8 @@ function Input.DefineCommand(command, def, defaultKey)
 		button = false,
 		modalPassthrough = def.modalPassthrough == true,
 	}
+	makeAction(command, COMMANDS[command])
+	syncActionBindings()
 	if defaultKey then
 		table.insert(DEFAULT_BINDS, { defaultKey, command })
 		table.insert(extraDefaults, { defaultKey, command })
@@ -912,29 +947,7 @@ local function buildContext()
 	context.Parent = plr
 
 	for cmd, def in pairs(COMMANDS) do
-		local action = Instance.new("InputAction")
-		action.Name = cmd
-		action.Type = Enum.InputActionType.Bool
-		action.Parent = context
-
-		actions[cmd] = action
-		actionBindings[cmd] = {}
-
-		action.Pressed:Connect(function()
-			if modalActive then return end
-			if def.button then
-				-- One source for every InputBinding on this action: the action
-				-- already collapses multiple keys into one Pressed/Released
-				-- pair, so counting them individually would double-count.
-				buttonPress(cmd, "action")
-			else
-				applyPress(cmd)
-			end
-		end)
-
-		action.Released:Connect(function()
-			if def.button then buttonRelease(cmd, "action") end
-		end)
+		makeAction(cmd, def)
 	end
 end
 
@@ -1037,8 +1050,21 @@ local function bindModalPassthrough()
 		local kc = keyCodeFor(input)
 		if not kc then return end
 
-		local cmd = commandFor(keyNameFor(kc))
+		local keyName = keyNameFor(kc)
+		local cmd = commandFor(keyName)
 		local def = cmd and COMMANDS[cmd]
+
+		-- TYPING IS NOT A KEYPRESS. With the console or the chat box focused,
+		-- a key that types a character is text, not a bind: an M in a chat
+		-- message must not open the menu, nor an I the backpack. Keys that
+		-- type nothing (F1, Escape) still pass, and so does the console's own
+		-- key, which is how a focused console gets closed.
+		if def and UserInputService:GetFocusedTextBox()
+			and cmd ~= "toggleconsole"
+			and (keyName == "space" or (keyName and #keyName == 1)) then
+			return
+		end
+
 		if def and def.modalPassthrough then
 			-- Press only. A held command here would need release tracking the
 			-- disabled context can't provide.

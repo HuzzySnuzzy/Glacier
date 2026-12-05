@@ -95,8 +95,15 @@ local function mountOf(src)
 	return nil, nil, nil
 end
 
--- 0..1: how squarely a spot or surface light points at the camera. A point
--- light shines every way and is always 1.
+-- 0..1: how much of a spot or surface light the camera sees. A point light
+-- shines every way and is always 1.
+--
+-- Full strength inside the beam, soft at its edge -- and NOT nothing outside
+-- it: the lit face of a floodlight is bright from anywhere in front of it.
+-- Beam-only made a lamp pointing at the floor glare for nobody but someone
+-- standing under it, looking up.
+local SIDE_GLARE = 0.45   -- the most a light gives you from outside its beam
+
 local function aimFactor(light, cf, pos, camPos)
 	if not light or not cf then return 1 end
 	if not (light:IsA("SpotLight") or light:IsA("SurfaceLight")) then return 1 end
@@ -104,9 +111,12 @@ local function aimFactor(light, cf, pos, camPos)
 	local toCam = camPos - pos
 	if toCam.Magnitude < 1e-3 then return 1 end
 	local cos = facing:Dot(toCam.Unit)
+	if cos <= 0 then return 0 end   -- behind it: you see the back of the lamp
 	local edge = math.cos(math.rad(math.clamp(light.Angle, 0, 180) / 2))
-	-- Soft at the edge of the cone rather than switched.
-	return math.clamp((cos - edge) / math.max(1 - edge, 0.05) * 3, 0, 1)
+	local beam = math.clamp((cos - edge) / math.max(1 - edge, 0.05) * 3, 0, 1)
+	-- Grows as you come round to its front: a lamp seen side-on is a sliver.
+	local side = SIDE_GLARE * math.sqrt(cos)
+	return math.max(beam, side)
 end
 
 local function hideSource(src)

@@ -1500,7 +1500,8 @@
         "BottomSurface": "Smooth",
         "Tags": {
           "Tags": [
-            "LightGlare"
+            "LightGlare",
+            "LensFlare"
           ]
         },
         "CanCollide": false
@@ -1616,7 +1617,8 @@
         "BottomSurface": "Smooth",
         "Tags": {
           "Tags": [
-            "LightGlare"
+            "LightGlare",
+            "LensFlare"
           ]
         },
         "CanCollide": false

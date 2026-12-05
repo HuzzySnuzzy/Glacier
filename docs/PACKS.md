@@ -118,8 +118,11 @@ half can be left out. Keep each half in a child module and `require` it from
 inside the function, so neither VM loads the other's code; anything at the
 top of the system module itself runs on both.
 
-**When they start.** The server half runs once every pack is installed, so it
-sees every item and map; a `pack_load` mid-session starts its systems then.
+**When they start.** The server half runs as soon as its pack is installed:
+the repo's packs at boot, a pack on Roblox when it arrives, a `pack_load`
+mid-session at once. Content from packs installed later still reaches it --
+ItemRegistry watches its folders -- so look items up when you need them
+rather than caching a list at start.
 Each client starts every client half it finds, including systems that arrive
 after it joined -- so a client half can start before its server half has.
 Reach the server through remotes the server half publishes with
