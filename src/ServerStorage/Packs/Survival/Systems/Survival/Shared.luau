@@ -1,0 +1,340 @@
+-- ModuleScript: Survival/Shared
+--
+-- What the server and the client must agree on: item info, how a container
+-- of stacks behaves, which recipes exist, where stations are, and where a
+-- placed thing goes. The client uses all of it to PREDICT -- to grey out a
+-- recipe, tint a ghost red -- and the server uses the same code to DECIDE,
+-- so the two can only disagree about the world, never about the rules.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+
+local Shared = {}
+
+Shared.BAG_SIZE = 24          -- stacks a player carries
+Shared.REACH = 10             -- studs from a station or an open container
+Shared.BUILD_REACH = 18       -- studs from the body to where a thing is placed
+
+Shared.REMOTE_ACTION = "SurvivalAction"   -- client -> server: (op, ...)
+Shared.REMOTE_STATE = "SurvivalState"     -- server -> client: (kind, ...)
+
+-- Tags. On a map, SurvivalLoot and SurvivalStation are placed by hand (Map
+-- Tools offers both); SurvivalBuilt marks what players have placed.
+Shared.TAG_LOOT = "SurvivalLoot"
+Shared.TAG_STATION = "SurvivalStation"
+Shared.TAG_BUILT = "SurvivalBuilt"
+
+--=====================================================================
+-- CVARS
+--=====================================================================
+-- Defined by both halves (Config.Define keeps whichever came first), so the
+-- client knows the names the server replicates.
+
+function Shared.DefineCvars(Config)
+	local F = Config.FCVAR
+	Config.Define("sv_survival_needs", true, F.REPLICATED)            -- hunger and thirst at all
+	Config.Define("sv_survival_hunger_minutes", 30, F.REPLICATED)     -- full to empty
+	Config.Define("sv_survival_thirst_minutes", 20, F.REPLICATED)
+	Config.Define("sv_survival_starve_damage", 2, F.REPLICATED)       -- per 3 s at empty
+	Config.Define("sv_survival_loot_refill", 300, F.REPLICATED)       -- seconds before a searched box refills
+end
+
+--=====================================================================
+-- ITEMS
+--=====================================================================
+-- Any registry item can go in a bag, survival item or not: one with no
+-- `survival` block is a stack of one in the "Other" category.
+
+function Shared.Info(class)
+	local canonical, stats = ItemRegistry.Resolve(class)
+	if not canonical then return nil end
+	local s = type(stats.survival) == "table" and stats.survival or {}
+	local action = ItemRegistry.Action(stats)
+	return {
+		class = canonical,
+		name = (type(stats.name) == "string" and stats.name ~= "") and stats.name or canonical,
+		category = s.category or (action == "fire" and "Weapon" or "Other"),
+		stack = math.max(1, math.floor(tonumber(s.stack) or 1)),
+		description = s.description or "",
+		consume = type(s.consume) == "table" and s.consume or nil,
+		place = type(s.place) == "table" and s.place or nil,
+		recipe = type(s.recipe) == "table" and s.recipe or nil,
+		-- Weapons and usable items go into the hands (the engine's hotbar);
+		-- resources and food stay in the bag.
+		equip = s.equip == true or action ~= nil,
+	}
+end
+
+function Shared.Name(class)
+	local info = Shared.Info(class)
+	return info and info.name or tostring(class)
+end
+
+--=====================================================================
+-- CONTAINERS
+--=====================================================================
+-- A container is { size = n, slots = { [i] = { class, count } } }. Bags,
+-- crates, loot boxes and the bag you drop when you die are all one of these.
+
+function Shared.NewBox(size)
+	return { size = size, slots = {} }
+end
+
+function Shared.Count(box, class)
+	local n = 0
+	for i = 1, box.size do
+		local s = box.slots[i]
+		if s and s.class == class then n += s.count end
+	end
+	return n
+end
+
+-- How many more of `class` would fit.
+function Shared.Room(box, class)
+	local info = Shared.Info(class)
+	if not info then return 0 end
+	local room = 0
+	for i = 1, box.size do
+		local s = box.slots[i]
+		if not s then
+			room += info.stack
+		elseif s.class == class then
+			room += math.max(info.stack - s.count, 0)
+		end
+	end
+	return room
+end
+
+-- Adds up to n, topping up existing stacks before starting new ones.
+-- Returns how many went in.
+function Shared.Add(box, class, n)
+	local info = Shared.Info(class)
+	if not info or n <= 0 then return 0 end
+	class = info.class
+	local left = n
+	for i = 1, box.size do
+		local s = box.slots[i]
+		if s and s.class == class and s.count < info.stack then
+			local put = math.min(info.stack - s.count, left)
+			s.count += put
+			left -= put
+			if left == 0 then return n end
+		end
+	end
+	for i = 1, box.size do
+		if not box.slots[i] then
+			local put = math.min(info.stack, left)
+			box.slots[i] = { class = class, count = put }
+			left -= put
+			if left == 0 then return n end
+		end
+	end
+	return n - left
+end
+
+-- Removes up to n of `class`, from the last stacks first. Returns how many.
+function Shared.Remove(box, class, n)
+	local left = n
+	for i = box.size, 1, -1 do
+		local s = box.slots[i]
+		if s and s.class == class then
+			local take = math.min(s.count, left)
+			s.count -= take
+			left -= take
+			if s.count <= 0 then box.slots[i] = nil end
+			if left == 0 then break end
+		end
+	end
+	return n - left
+end
+
+function Shared.Copy(box)
+	local copy = Shared.NewBox(box.size)
+	for i, s in pairs(box.slots) do copy.slots[i] = { class = s.class, count = s.count } end
+	return copy
+end
+
+function Shared.IsEmpty(box)
+	return next(box.slots) == nil
+end
+
+--=====================================================================
+-- RECIPES
+--=====================================================================
+-- Declared ON THE ITEM THEY MAKE (survival.recipe), so an item is one file
+-- and a pack that adds an item with a recipe needs nothing else:
+--
+--   recipe = { station = "Workbench", inputs = { { "ScrapMetal", 3 } }, count = 1 }
+--
+-- No station means it can be made anywhere, by hand.
+
+local CATEGORY_ORDER = { Resource = 1, Medical = 2, Food = 3, Build = 4, Weapon = 5, Other = 6 }
+
+function Shared.Recipes()
+	local list = {}
+	for class in pairs(ItemRegistry.All()) do
+		local info = Shared.Info(class)
+		local r = info and info.recipe
+		if r and type(r.inputs) == "table" and #r.inputs > 0 then
+			local inputs, ok = {}, true
+			for _, pair in ipairs(r.inputs) do
+				local input = type(pair) == "table" and Shared.Info(pair[1])
+				local count = type(pair) == "table" and tonumber(pair[2])
+				if not (input and count and count > 0) then ok = false break end
+				table.insert(inputs, { class = input.class, count = math.floor(count) })
+			end
+			if ok then
+				table.insert(list, {
+					class = info.class,
+					name = info.name,
+					category = info.category,
+					count = math.max(1, math.floor(tonumber(r.count) or 1)),
+					station = type(r.station) == "string" and r.station or nil,
+					inputs = inputs,
+				})
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		local ca, cb = CATEGORY_ORDER[a.category] or 9, CATEGORY_ORDER[b.category] or 9
+		if ca ~= cb then return ca < cb end
+		return a.name < b.name
+	end)
+	return list
+end
+
+function Shared.Recipe(class)
+	for _, recipe in ipairs(Shared.Recipes()) do
+		if recipe.class == class then return recipe end
+	end
+	return nil
+end
+
+-- Whether `box` holds every input, and what it would be after crafting --
+-- nil if it lacks something or the result would not fit.
+function Shared.AfterCraft(box, recipe)
+	local after = Shared.Copy(box)
+	for _, input in ipairs(recipe.inputs) do
+		if Shared.Remove(after, input.class, input.count) < input.count then return nil, "missing" end
+	end
+	if Shared.Add(after, recipe.class, recipe.count) < recipe.count then return nil, "full" end
+	return after
+end
+
+--=====================================================================
+-- WHERE THINGS ARE
+--=====================================================================
+
+function Shared.CenterOf(instance)
+	if instance:IsA("BasePart") then return instance.Position end
+	if instance:IsA("Model") then
+		local ok, cf = pcall(instance.GetBoundingBox, instance)
+		return ok and cf.Position or nil
+	end
+	return nil
+end
+
+-- The set of station names within reach of `position`: { Workbench = true }.
+function Shared.StationsNear(position, reach)
+	local found = {}
+	for _, inst in ipairs(CollectionService:GetTagged(Shared.TAG_STATION)) do
+		local name = inst:GetAttribute("Station")
+		if type(name) == "string" and not found[name] and inst:IsDescendantOf(workspace) then
+			local at = Shared.CenterOf(inst)
+			if at and (at - position).Magnitude <= reach then found[name] = true end
+		end
+	end
+	return found
+end
+
+--=====================================================================
+-- PLACEMENT
+--=====================================================================
+-- Where a model sits is decided by its BOUNDING BOX, not its pivot, so a
+-- replacement model whose pivot is somewhere odd still lands on the floor.
+-- `rel` is the box's frame relative to the pivot, which does not change as
+-- the model moves; measured once per model.
+
+local footprints = setmetatable({}, { __mode = "k" })
+
+function Shared.Footprint(model)
+	local cached = footprints[model]
+	if cached then return cached.rel, cached.size end
+	local bb, size = model:GetBoundingBox()
+	local rel = model:GetPivot():ToObjectSpace(bb)
+	footprints[model] = { rel = rel, size = size }
+	return rel, size
+end
+
+-- The box's frame for a placement: centred on `center`, turned `yaw` degrees.
+function Shared.BoxFrame(center, yaw)
+	return CFrame.new(center) * CFrame.Angles(0, math.rad(yaw), 0)
+end
+
+-- The pivot that puts `model`'s box at `boxFrame`.
+function Shared.PivotFor(model, boxFrame)
+	local rel = Shared.Footprint(model)
+	return boxFrame * rel:Inverse()
+end
+
+-- Where a box of `size`, turned `yaw`, rests on a surface hit at `point`
+-- with normal `normal`, snapped to `grid` along the surface.
+function Shared.RestOn(point, normal, size, yaw, grid)
+	local frame = Shared.BoxFrame(Vector3.zero, yaw)
+	local half = 0.5 * (math.abs(normal:Dot(frame.RightVector)) * size.X
+		+ math.abs(normal:Dot(frame.UpVector)) * size.Y
+		+ math.abs(normal:Dot(frame.LookVector)) * size.Z)
+	local center = point + normal * half
+
+	if grid and grid > 0 then
+		local ax, ay, az = math.abs(normal.X), math.abs(normal.Y), math.abs(normal.Z)
+		local function snap(v) return math.floor(v / grid + 0.5) * grid end
+		-- The axis the surface faces along is kept, so the box stays resting
+		-- on it; the other two snap.
+		if ay >= ax and ay >= az then
+			center = Vector3.new(snap(center.X), center.Y, snap(center.Z))
+		elseif ax >= az then
+			center = Vector3.new(center.X, snap(center.Y), snap(center.Z))
+		else
+			center = Vector3.new(snap(center.X), snap(center.Y), center.Z)
+		end
+	end
+	return center
+end
+
+-- Whether a box there would be inside something. Shrunk a little, so
+-- resting on a floor or against a wall is not "inside" it.
+function Shared.Blocked(boxFrame, size, ignore)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore or {}
+	local shrunk = Vector3.new(
+		math.max(size.X - 0.3, 0.05), math.max(size.Y - 0.3, 0.05), math.max(size.Z - 0.3, 0.05))
+	local hits = workspace:GetPartBoundsInBox(boxFrame, shrunk, params)
+	for _, part in ipairs(hits) do
+		if part.CanCollide then return true, part end
+	end
+	return false
+end
+
+-- Whether a player is standing where the box would go. Player hulls do not
+-- collide in the Roblox sense (Glacier moves them itself), so Blocked does
+-- not see them; this does.
+function Shared.PlayerInside(boxFrame, size)
+	local Players = game:GetService("Players")
+	local half = size / 2 + Vector3.new(1, 2.5, 1)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local body = workspace:FindFirstChild(plr.UserId .. "RawBody")
+		if body and body:IsA("BasePart") then
+			local p = boxFrame:PointToObjectSpace(body.Position)
+			if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+return Shared

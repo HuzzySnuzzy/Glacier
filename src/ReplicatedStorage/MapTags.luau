@@ -50,6 +50,18 @@ return {
 		system = "Flares",
 	},
 	{
+		name = "SurvivalLoot",
+		label = "Loot box (Survival)",
+		help = "Survival pack: a container to search. Attributes: LootTable (storage, office, kitchen, medical), UseLabel, SurvivalSlots, RefillTime. Does nothing without the pack.",
+		system = "Survival pack",
+	},
+	{
+		name = "SurvivalStation",
+		label = "Crafting station (Survival)",
+		help = "Survival pack: recipes that need this station can be made near it. Set the Station attribute (\"Workbench\"). Does nothing without the pack.",
+		system = "Survival pack",
+	},
+	{
 		name = "GlacierUse",
 		label = "Usable (+use)",
 		help = "Shows a use prompt when aimed at. UseVerb and UseLabel attributes set its text; a script still has to decide what using it does.",

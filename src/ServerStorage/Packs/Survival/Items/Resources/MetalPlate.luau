@@ -1,0 +1,18 @@
+-- Metal Plate -- Survival pack item.
+-- Its world model is the box beside this module (MetalPlate.model.json). Replace
+-- it with real art of the same name and nothing else has to change.
+return {
+	name = "Metal Plate",
+	slot = "utility",
+
+	-- What the Survival system reads. Every field is optional.
+	survival = {
+		category = "Resource",
+		stack = 30,
+		description = "Scrap hammered flat. Walls and floors are made of these.",
+		recipe = {
+			station = "Workbench",
+			inputs = { { "ScrapMetal", 3 } },
+		},
+	},
+}

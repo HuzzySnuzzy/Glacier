@@ -1,0 +1,771 @@
+-- ModuleScript: Survival/Server
+--
+-- Everything that changes the world, decided here and only here: what is in
+-- each bag and box, what gets crafted, what gets built and where, doors and
+-- lamps, hunger and thirst. The client asks (Shared.REMOTE_ACTION) and is
+-- told the result (Shared.REMOTE_STATE); it never decides.
+--
+-- WHAT LIVES WHERE
+--   bags        one per player, Shared.BAG_SIZE stacks, lost into a dropped
+--               bag on death
+--   boxes       storage crates, loot boxes, dropped bags -- containers in the
+--               world, keyed by their Model or Part
+--   drops       a stack lying on the ground: a clone of the item's model,
+--               picked up with +use
+--   builds      what players placed, in workspace.SurvivalBuilds, owned by
+--               whoever placed it (OwnerId)
+--
+-- Every world interaction goes through the engine's +use: things here are
+-- tagged GlacierUse, with UseVerb/UseLabel for the prompt, and arrive back
+-- through Glacier.On("Used") once the engine has checked range.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Shared = require(script.Parent.Shared)
+
+local Server = {}
+
+local USE_TAG = "GlacierUse"
+local DROP_LIFE = 600       -- seconds a stack or a dropped bag lies on the ground
+local LOOT_SLOTS = 8
+
+-- LOOT TABLES, by the LootTable attribute on a SurvivalLoot box. Each roll
+-- picks one entry by weight: { class, min, max, weight }.
+local LOOT = {
+	storage = { rolls = { 2, 4 }, entries = {
+		{ "ScrapMetal", 1, 3, 30 }, { "Pipe", 1, 1, 10 }, { "Tape", 1, 2, 12 },
+		{ "Plastic", 1, 2, 15 }, { "Wire", 1, 2, 15 }, { "Cloth", 1, 2, 10 },
+	} },
+	office = { rolls = { 1, 3 }, entries = {
+		{ "Circuit", 1, 1, 15 }, { "Battery", 1, 1, 15 }, { "Plastic", 1, 2, 20 },
+		{ "Wire", 1, 2, 20 }, { "Tape", 1, 1, 15 }, { "Cloth", 1, 2, 15 },
+	} },
+	kitchen = { rolls = { 1, 3 }, entries = {
+		{ "RationBar", 1, 2, 30 }, { "CannedFood", 1, 1, 25 }, { "WaterBottle", 1, 2, 35 },
+		{ "Plastic", 1, 1, 10 },
+	} },
+	medical = { rolls = { 1, 2 }, entries = {
+		{ "Bandage", 1, 2, 40 }, { "Cloth", 1, 3, 35 }, { "FirstAidKit", 1, 1, 5 },
+		{ "WaterBottle", 1, 1, 20 },
+	} },
+}
+
+local G                       -- the Glacier facade, from the system context
+local stateRemote, actionRemote
+local buildsFolder, dropsFolder
+
+local bags = {}               -- [Player] = box
+local needs = {}              -- [Player] = { hunger, thirst }
+local opened = {}             -- [Player] = the container Instance they have open
+local lastPos = {}            -- [Player] = where they last stood alive
+local lastAction = {}         -- [Player] = os.clock(), for the rate limit
+local boxes = setmetatable({}, { __mode = "k" })     -- [Instance] = box
+local refillAt = setmetatable({}, { __mode = "k" })  -- [loot Instance] = os.clock()
+
+--=====================================================================
+-- STATE TO THE CLIENT
+--=====================================================================
+
+local function folder(name)
+	local f = workspace:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = workspace
+	end
+	return f
+end
+
+local function bagOf(plr)
+	local bag = bags[plr]
+	if not bag then
+		bag = Shared.NewBox(Shared.BAG_SIZE)
+		bags[plr] = bag
+	end
+	return bag
+end
+
+local function needsOf(plr)
+	local n = needs[plr]
+	if not n then
+		n = { hunger = 100, thirst = 100 }
+		needs[plr] = n
+	end
+	return n
+end
+
+-- false for an empty slot, never nil: a nil inside an array does not
+-- survive a remote.
+local function serialize(box)
+	local slots = {}
+	for i = 1, box.size do
+		local s = box.slots[i]
+		slots[i] = s and { s.class, s.count } or false
+	end
+	return { size = box.size, slots = slots }
+end
+
+local function push(plr)
+	local container
+	local open = opened[plr]
+	if open and boxes[open] then
+		container = serialize(boxes[open])
+		container.label = open:GetAttribute("UseLabel") or open.Name
+	end
+	local n = needsOf(plr)
+	stateRemote:FireClient(plr, "state", {
+		bag = serialize(bagOf(plr)),
+		container = container,
+		needs = {
+			on = Config.Get("sv_survival_needs") ~= false,
+			hunger = math.floor(n.hunger + 0.5),
+			thirst = math.floor(n.thirst + 0.5),
+		},
+	})
+end
+
+-- Everyone looking into this container sees what the last one took.
+local function pushViewers(inst)
+	for plr, open in pairs(opened) do
+		if open == inst then push(plr) end
+	end
+end
+
+local function toast(plr, text, isError)
+	stateRemote:FireClient(plr, "toast", text, isError == true)
+end
+
+local function bodyOf(plr)
+	local body = G.RawBody(plr)
+	return (body and body:IsA("BasePart") and G.IsAlive(plr)) and body or nil
+end
+
+--=====================================================================
+-- DROPS ON THE GROUND
+--=====================================================================
+
+local function dropLabel(class, count)
+	local name = Shared.Name(class)
+	return count > 1 and ("%s x%d"):format(name, count) or name
+end
+
+-- A copy of the item's model, made inert: anchored, not solid, no lights,
+-- and none of its tags -- a ladder lying on the floor is not climbable.
+local function inert(model)
+	local all = model:GetDescendants()
+	table.insert(all, model)
+	for _, d in ipairs(all) do
+		for _, tag in ipairs(CollectionService:GetTags(d)) do
+			CollectionService:RemoveTag(d, tag)
+		end
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = true   -- +use has to be able to see it
+		elseif d:IsA("Light") then
+			d.Enabled = false
+		end
+	end
+end
+
+local function groundNear(body)
+	local ahead = body.Position + body.CFrame.LookVector * 3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { body, dropsFolder }
+	local hit = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -30, 0), params)
+	return hit and hit.Position or (body.Position - Vector3.new(0, body.Size.Y / 2, 0))
+end
+
+local function spawnDrop(class, count, ground)
+	local template = ItemRegistry.Model(class)
+	local model
+	if template then
+		model = template:Clone()
+	else
+		model = Instance.new("Model")
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(1, 1, 1)
+		part.Parent = model
+	end
+	inert(model)
+	model.Name = "Drop_" .. class
+	model:SetAttribute("SurvivalKind", "drop")
+	model:SetAttribute("SurvivalItem", class)
+	model:SetAttribute("SurvivalCount", count)
+	model:SetAttribute("UseVerb", "Pick up")
+	model:SetAttribute("UseLabel", dropLabel(class, count))
+
+	local _, size = Shared.Footprint(model)
+	local frame = Shared.BoxFrame(ground + Vector3.new(0, size.Y / 2, 0), math.random(0, 359))
+	model:PivotTo(Shared.PivotFor(model, frame))
+	model.Parent = dropsFolder
+	CollectionService:AddTag(model, USE_TAG)
+
+	task.delay(DROP_LIFE, function()
+		if model.Parent then model:Destroy() end
+	end)
+	return model
+end
+
+-- Into the bag, and whatever does not fit onto the floor at their feet.
+local function give(plr, class, count)
+	local added = Shared.Add(bagOf(plr), class, count)
+	if added > 0 then toast(plr, ("+%d %s"):format(added, Shared.Name(class))) end
+	if added < count then
+		local body = bodyOf(plr)
+		if body then
+			spawnDrop(class, count - added, groundNear(body))
+			toast(plr, "Your bag is full -- the rest is on the floor", true)
+		end
+	end
+	push(plr)
+	return added
+end
+
+local function pickUp(plr, model)
+	local class = model:GetAttribute("SurvivalItem")
+	local count = tonumber(model:GetAttribute("SurvivalCount")) or 1
+	if type(class) ~= "string" then return end
+
+	local added = Shared.Add(bagOf(plr), class, count)
+	if added == 0 then
+		toast(plr, "Your bag is full", true)
+		return
+	end
+	toast(plr, ("+%d %s"):format(added, Shared.Name(class)))
+	local left = count - added
+	if left > 0 then
+		model:SetAttribute("SurvivalCount", left)
+		model:SetAttribute("UseLabel", dropLabel(class, left))
+	else
+		model:Destroy()
+	end
+	push(plr)
+end
+
+--=====================================================================
+-- CONTAINERS
+--=====================================================================
+
+local function containerBox(inst)
+	local box = boxes[inst]
+	if not box then
+		box = Shared.NewBox(tonumber(inst:GetAttribute("SurvivalSlots")) or LOOT_SLOTS)
+		boxes[inst] = box
+	end
+	return box
+end
+
+local function rollLoot(inst, box)
+	local def = LOOT[inst:GetAttribute("LootTable") or "storage"] or LOOT.storage
+	local total = 0
+	for _, entry in ipairs(def.entries) do total += entry[4] end
+	for _ = 1, math.random(def.rolls[1], def.rolls[2]) do
+		local pick = math.random() * total
+		for _, entry in ipairs(def.entries) do
+			pick -= entry[4]
+			if pick <= 0 then
+				Shared.Add(box, entry[1], math.random(entry[2], entry[3]))
+				break
+			end
+		end
+	end
+end
+
+local function openContainer(plr, inst)
+	local box = containerBox(inst)
+
+	-- A loot box fills the first time anyone looks in, and again once its
+	-- refill time has passed since the last fill.
+	if CollectionService:HasTag(inst, Shared.TAG_LOOT) then
+		local now = os.clock()
+		if now >= (refillAt[inst] or 0) then
+			rollLoot(inst, box)
+			local wait = tonumber(inst:GetAttribute("RefillTime"))
+				or tonumber(Config.Get("sv_survival_loot_refill")) or 300
+			refillAt[inst] = now + wait
+		end
+	end
+
+	opened[plr] = inst
+	push(plr)
+	stateRemote:FireClient(plr, "open", "container")
+end
+
+local function closeContainer(plr)
+	if opened[plr] then
+		opened[plr] = nil
+		push(plr)
+	end
+end
+
+local function transfer(plr, from, index)
+	local open = opened[plr]
+	local box = open and boxes[open]
+	if not box then return end
+
+	local bag = bagOf(plr)
+	local src, dst = bag, box
+	if from == "box" then src, dst = box, bag end
+	local slot = src.slots[index]
+	if not slot then return end
+
+	local moved = Shared.Add(dst, slot.class, slot.count)
+	if moved == 0 then
+		toast(plr, from == "box" and "Your bag is full" or "That is full", true)
+		return
+	end
+	slot.count -= moved
+	if slot.count <= 0 then src.slots[index] = nil end
+	pushViewers(open)
+	if opened[plr] ~= open then push(plr) end
+end
+
+-- What a player was carrying, left where they fell.
+local function dropBag(plr, position)
+	local bag = bags[plr]
+	if not bag or Shared.IsEmpty(bag) then return end
+
+	local model = Instance.new("Model")
+	model.Name = plr.Name .. "Bag"
+	local part = Instance.new("Part")
+	part.Name = "Box"
+	part.Size = Vector3.new(2, 1.4, 1.4)
+	part.Color = Color3.fromRGB(110, 80, 50)
+	part.Material = Enum.Material.Fabric
+	part.Anchored = true
+	part.CanCollide = false
+	part.CFrame = CFrame.new(position + Vector3.new(0, 0.7, 0))
+	part.Parent = model
+	model:SetAttribute("SurvivalKind", "container")
+	model:SetAttribute("UseVerb", "Open")
+	model:SetAttribute("UseLabel", plr.Name .. "'s bag")
+	boxes[model] = bag
+	bags[plr] = nil
+	model.Parent = dropsFolder
+	CollectionService:AddTag(model, USE_TAG)
+
+	task.delay(DROP_LIFE, function()
+		if model.Parent then model:Destroy() end
+	end)
+end
+
+--=====================================================================
+-- THINGS IN THE WORLD
+--=====================================================================
+
+local function toggleDoor(model)
+	local closed = model:GetAttribute("ClosedPivot")
+	if typeof(closed) ~= "CFrame" then
+		closed = model:GetPivot()
+		model:SetAttribute("ClosedPivot", closed)
+	end
+	local open = not model:GetAttribute("Open")
+
+	-- Swung about its own left edge, measured from its bounding box, so a
+	-- real door model hinges the same way the placeholder does.
+	local rel, size = Shared.Footprint(model)
+	local boxClosed = closed * rel
+	local hinge = boxClosed * CFrame.new(-size.X / 2, 0, 0)
+	local boxNow = open and (hinge * CFrame.Angles(0, math.rad(90), 0) * hinge:Inverse() * boxClosed)
+		or boxClosed
+	model:PivotTo(boxNow * rel:Inverse())
+	model:SetAttribute("Open", open)
+	model:SetAttribute("UseVerb", open and "Close" or "Open")
+end
+
+local function toggleLamp(model)
+	local on = not model:GetAttribute("LampOn")
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Light") then d.Enabled = on end
+	end
+	model:SetAttribute("LampOn", on)
+	model:SetAttribute("UseVerb", on and "Turn off" or "Turn on")
+end
+
+-- A box or bench a MAP put there: made usable on arrival.
+local function setUpLoot(inst)
+	if not inst:IsDescendantOf(workspace) then return end
+	inst:SetAttribute("SurvivalKind", "container")
+	if inst:GetAttribute("UseVerb") == nil then inst:SetAttribute("UseVerb", "Search") end
+	if inst:GetAttribute("UseLabel") == nil then inst:SetAttribute("UseLabel", inst.Name) end
+	CollectionService:AddTag(inst, USE_TAG)
+end
+
+local function setUpStation(inst)
+	if not inst:IsDescendantOf(workspace) or inst:GetAttribute("SurvivalKind") then return end
+	inst:SetAttribute("SurvivalKind", "station")
+	if inst:GetAttribute("UseVerb") == nil then inst:SetAttribute("UseVerb", "Craft") end
+	if inst:GetAttribute("UseLabel") == nil then
+		inst:SetAttribute("UseLabel", tostring(inst:GetAttribute("Station") or inst.Name))
+	end
+	CollectionService:AddTag(inst, USE_TAG)
+end
+
+--=====================================================================
+-- ACTIONS
+--=====================================================================
+
+local function takeFromSlot(box, index, n)
+	local slot = box.slots[index]
+	slot.count -= n
+	if slot.count <= 0 then box.slots[index] = nil end
+end
+
+local function consume(plr, index)
+	local slot = bagOf(plr).slots[index]
+	local info = slot and Shared.Info(slot.class)
+	if not (info and info.consume) or not bodyOf(plr) then return end
+
+	local c = info.consume
+	if tonumber(c.heal) then G.Heal(plr, tonumber(c.heal)) end
+	local n = needsOf(plr)
+	if tonumber(c.hunger) then n.hunger = math.clamp(n.hunger + tonumber(c.hunger), 0, 100) end
+	if tonumber(c.thirst) then n.thirst = math.clamp(n.thirst + tonumber(c.thirst), 0, 100) end
+
+	takeFromSlot(bagOf(plr), index, 1)
+	toast(plr, "Used " .. info.name)
+	push(plr)
+end
+
+local function drop(plr, index, all)
+	local bag = bagOf(plr)
+	local slot = bag.slots[index]
+	local body = bodyOf(plr)
+	if not (slot and body) then return end
+	local n = all and slot.count or 1
+	local class = slot.class
+	takeFromSlot(bag, index, n)
+	spawnDrop(class, n, groundNear(body))
+	push(plr)
+end
+
+-- Into the hands: the engine's hotbar, in the slot the item belongs in.
+-- Whatever was there comes back into the bag.
+local function equip(plr, index)
+	local bag = bagOf(plr)
+	local slot = bag.slots[index]
+	local info = slot and Shared.Info(slot.class)
+	if not (info and info.equip) or not bodyOf(plr) then return end
+
+	local target = Inventory.SlotFor(info.class, G.ActiveSlot(plr))
+	if not target then return end
+	local held = G.GetSlot(plr, target)
+	if held then
+		local after = Shared.Copy(bag)
+		takeFromSlot(after, index, 1)
+		if Shared.Room(after, held.class) < 1 then
+			toast(plr, "No room in your bag for what you are holding", true)
+			return
+		end
+	end
+
+	takeFromSlot(bag, index, 1)
+	if held then
+		G.TakeSlot(plr, target)
+		Shared.Add(bag, held.class, 1)
+	end
+	local ok, why = G.GiveWeapon(plr, info.class, nil, target)
+	if not ok then
+		Shared.Add(bag, info.class, 1)
+		toast(plr, tostring(why), true)
+	else
+		G.SetActiveSlot(plr, target)
+	end
+	push(plr)
+end
+
+-- The thing in your hands, back into the bag.
+local function stash(plr)
+	local slot = G.ActiveSlot(plr)
+	local held = slot and G.GetSlot(plr, slot)
+	if not held then return end
+	if not Shared.Info(held.class) or Shared.Room(bagOf(plr), held.class) < 1 then
+		toast(plr, "No room in your bag", true)
+		return
+	end
+	G.TakeSlot(plr, slot)
+	Shared.Add(bagOf(plr), held.class, 1)
+	push(plr)
+end
+
+local function craft(plr, class)
+	local recipe = type(class) == "string" and Shared.Recipe(class)
+	local body = bodyOf(plr)
+	if not (recipe and body) then return end
+
+	if recipe.station and not Shared.StationsNear(body.Position, Shared.REACH)[recipe.station] then
+		toast(plr, ("You need to be at a %s"):format(recipe.station), true)
+		return
+	end
+	local after, why = Shared.AfterCraft(bagOf(plr), recipe)
+	if not after then
+		toast(plr, why == "full" and "No room in your bag" or "Missing materials", true)
+		return
+	end
+	bags[plr] = after
+	toast(plr, recipe.count > 1 and ("Made %d %s"):format(recipe.count, recipe.name) or ("Made " .. recipe.name))
+	push(plr)
+end
+
+local function finite(v)
+	return typeof(v) == "Vector3" and v == v and v.Magnitude < 1e5
+end
+
+local function place(plr, index, center, yaw)
+	local bag = bagOf(plr)
+	local slot = bag.slots[index]
+	local info = slot and Shared.Info(slot.class)
+	local body = bodyOf(plr)
+	if not (info and info.place and body and finite(center)) then return end
+
+	local template = ItemRegistry.Model(info.class)
+	if not template then
+		toast(plr, info.name .. " has no model to place", true)
+		return
+	end
+
+	local step = tonumber(info.place.rotate) or 15
+	yaw = (math.floor((tonumber(yaw) or 0) / step + 0.5) * step) % 360
+
+	local _, size = Shared.Footprint(template)
+	if (center - body.Position).Magnitude > Shared.BUILD_REACH + size.Magnitude / 2 then
+		toast(plr, "Too far away", true)
+		return
+	end
+	local frame = Shared.BoxFrame(center, yaw)
+	if Shared.Blocked(frame, size, { dropsFolder }) or Shared.PlayerInside(frame, size) then
+		toast(plr, "Something is in the way", true)
+		return
+	end
+
+	takeFromSlot(bag, index, 1)
+
+	local model = template:Clone()
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = true
+			d.CanQuery = true
+		end
+	end
+	model:PivotTo(Shared.PivotFor(model, frame))
+	model.Name = info.class
+	model:SetAttribute("SurvivalItem", info.class)
+	model:SetAttribute("OwnerId", plr.UserId)
+	model:SetAttribute("UseLabel", info.name)
+	CollectionService:AddTag(model, Shared.TAG_BUILT)
+
+	local p = info.place
+	local usable = true
+	if p.door then
+		model:SetAttribute("SurvivalKind", "door")
+		model:SetAttribute("UseVerb", "Open")
+		model:SetAttribute("ClosedPivot", model:GetPivot())
+	elseif tonumber(p.storage) then
+		model:SetAttribute("SurvivalKind", "container")
+		model:SetAttribute("SurvivalSlots", tonumber(p.storage))
+		model:SetAttribute("UseVerb", "Open")
+		boxes[model] = Shared.NewBox(tonumber(p.storage))
+	elseif p.lamp then
+		model:SetAttribute("SurvivalKind", "lamp")
+		model:SetAttribute("LampOn", true)
+		model:SetAttribute("UseVerb", "Turn off")
+	elseif p.station then
+		model:SetAttribute("SurvivalKind", "station")
+		model:SetAttribute("UseVerb", "Craft")
+	else
+		usable = false
+	end
+	if type(p.station) == "string" then
+		model:SetAttribute("Station", p.station)
+		CollectionService:AddTag(model, Shared.TAG_STATION)
+	end
+	if usable then CollectionService:AddTag(model, USE_TAG) end
+
+	model.Parent = buildsFolder
+	push(plr)
+end
+
+-- Your own build, back into your bag. A crate has to be emptied first.
+local function demolish(plr, model)
+	if typeof(model) ~= "Instance" or not CollectionService:HasTag(model, Shared.TAG_BUILT) then return end
+	if not model:IsDescendantOf(buildsFolder) then return end
+	local body = bodyOf(plr)
+	if not body then return end
+	if model:GetAttribute("OwnerId") ~= plr.UserId then
+		toast(plr, "That is not yours", true)
+		return
+	end
+	local center = Shared.CenterOf(model)
+	local _, size = Shared.Footprint(model)
+	if not center or (center - body.Position).Magnitude > Shared.BUILD_REACH + size.Magnitude / 2 then
+		toast(plr, "Too far away", true)
+		return
+	end
+	local box = boxes[model]
+	if box and not Shared.IsEmpty(box) then
+		toast(plr, "Empty it first", true)
+		return
+	end
+	local class = model:GetAttribute("SurvivalItem")
+	if Shared.Room(bagOf(plr), class) < 1 then
+		toast(plr, "No room in your bag", true)
+		return
+	end
+
+	for viewer, open in pairs(opened) do
+		if open == model then closeContainer(viewer) end
+	end
+	model:Destroy()
+	give(plr, class, 1)
+end
+
+local ACTIONS = {
+	use = function(plr, index) consume(plr, tonumber(index)) end,
+	drop = function(plr, index, all) drop(plr, tonumber(index), all == true) end,
+	equip = function(plr, index) equip(plr, tonumber(index)) end,
+	stash = function(plr) stash(plr) end,
+	transfer = function(plr, from, index) transfer(plr, from == "box" and "box" or "bag", tonumber(index)) end,
+	close = function(plr) closeContainer(plr) end,
+	craft = function(plr, class) craft(plr, class) end,
+	place = function(plr, index, center, yaw) place(plr, tonumber(index), center, yaw) end,
+	demolish = function(plr, model) demolish(plr, model) end,
+	sync = function(plr) push(plr) end,
+}
+
+--=====================================================================
+-- START
+--=====================================================================
+
+function Server.Start(ctx)
+	G = ctx.Glacier
+	Shared.DefineCvars(Config)
+
+	stateRemote = G.EnsureRemote(Shared.REMOTE_STATE, "RemoteEvent")
+	actionRemote = G.EnsureRemote(Shared.REMOTE_ACTION, "RemoteEvent")
+	buildsFolder = folder("SurvivalBuilds")
+	dropsFolder = folder("SurvivalDrops")
+
+	actionRemote.OnServerEvent:Connect(function(plr, op, ...)
+		local fn = type(op) == "string" and ACTIONS[op]
+		if not fn then return end
+		-- Twenty a second is faster than any hand clicks a menu.
+		local now = os.clock()
+		if lastAction[plr] and now - lastAction[plr] < 0.05 then return end
+		lastAction[plr] = now
+		-- Indices arrive as whatever the client sent; every action re-reads
+		-- the slot it names and does nothing if it is not what it should be.
+		fn(plr, ...)
+	end)
+
+	G.On("Used", function(plr, inst)
+		local kind = inst:GetAttribute("SurvivalKind")
+		if kind == "drop" then pickUp(plr, inst)
+		elseif kind == "container" then openContainer(plr, inst)
+		elseif kind == "door" then toggleDoor(inst)
+		elseif kind == "lamp" then toggleLamp(inst)
+		elseif kind == "station" then stateRemote:FireClient(plr, "open", "craft")
+		end
+	end)
+
+	for _, inst in ipairs(CollectionService:GetTagged(Shared.TAG_LOOT)) do setUpLoot(inst) end
+	CollectionService:GetInstanceAddedSignal(Shared.TAG_LOOT):Connect(setUpLoot)
+	for _, inst in ipairs(CollectionService:GetTagged(Shared.TAG_STATION)) do setUpStation(inst) end
+	CollectionService:GetInstanceAddedSignal(Shared.TAG_STATION):Connect(setUpStation)
+
+	G.On("PlayerJoined", function(plr) push(plr) end)
+	G.On("PlayerSpawned", function(plr)
+		if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return end
+		needs[plr] = { hunger = 100, thirst = 100 }
+		push(plr)
+	end)
+	G.On("PlayerKilled", function(victim)
+		if typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
+		closeContainer(victim)
+		dropBag(victim, lastPos[victim] or Vector3.zero)
+		push(victim)
+	end)
+	-- A new map is somewhere else: what was built on the old one goes with it.
+	G.On("MapChanged", function()
+		buildsFolder:ClearAllChildren()
+		dropsFolder:ClearAllChildren()
+		for plr in pairs(opened) do closeContainer(plr) end
+	end)
+	Players.PlayerRemoving:Connect(function(plr)
+		bags[plr], needs[plr], opened[plr], lastPos[plr], lastAction[plr] = nil, nil, nil, nil, nil
+	end)
+
+	-- Hunger, thirst, and containers that someone walked away from.
+	task.spawn(function()
+		local tick = 0
+		while true do
+			task.wait(1)
+			tick += 1
+			local needsOn = Config.Get("sv_survival_needs") ~= false
+			local hungerRate = 100 / math.max((tonumber(Config.Get("sv_survival_hunger_minutes")) or 30) * 60, 1)
+			local thirstRate = 100 / math.max((tonumber(Config.Get("sv_survival_thirst_minutes")) or 20) * 60, 1)
+
+			for _, plr in ipairs(Players:GetPlayers()) do
+				local body = bodyOf(plr)
+				if body then
+					lastPos[plr] = body.Position - Vector3.new(0, body.Size.Y / 2, 0)
+
+					local open = opened[plr]
+					if open then
+						local at = open.Parent and Shared.CenterOf(open)
+						if not at or (at - body.Position).Magnitude > Shared.REACH + 4 then
+							closeContainer(plr)
+						end
+					end
+
+					if needsOn then
+						local n = needsOf(plr)
+						n.hunger = math.max(n.hunger - hungerRate, 0)
+						n.thirst = math.max(n.thirst - thirstRate, 0)
+						if (n.hunger <= 0 or n.thirst <= 0) and tick % 3 == 0 then
+							G.Damage(plr, tonumber(Config.Get("sv_survival_starve_damage")) or 2)
+						end
+					end
+					if tick % 2 == 0 then push(plr) end
+				end
+			end
+		end
+	end)
+
+	local FCVAR = Config.FCVAR
+	Config.Command("survival_give", {
+		args = { "string", "number?" },
+		flag = FCVAR.REPLICATED + FCVAR.CHEAT,
+		help = "put survival items in your bag: survival_give ScrapMetal 10",
+		run = function(cmdCtx, what, count)
+			local plr = cmdCtx and cmdCtx.player
+			if not plr then return false, "run it from a player's console" end
+			local info = Shared.Info(what)
+			if not info then return false, "no item called " .. tostring(what) end
+			give(plr, info.class, math.max(1, math.floor(count or 1)))
+			return true
+		end,
+	})
+	Config.Command("survival_clearbuilds", {
+		args = {},
+		flag = FCVAR.REPLICATED + FCVAR.CHEAT,
+		help = "remove everything players have built, and everything on the ground",
+		run = function()
+			buildsFolder:ClearAllChildren()
+			dropsFolder:ClearAllChildren()
+			return true
+		end,
+	})
+
+	print("[Survival] started")
+end
+
+return Server

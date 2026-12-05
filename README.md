@@ -104,6 +104,7 @@ src/
       Console/ menu/ fx/      ScreenGuis, also cloned into PlayerGui
   ServerStorage/
     Packs/Base/               the starter weapons and items, as a pack
+    Packs/Survival/           scavenging, crafting, building, needs (docs/SURVIVAL.md)
     Props/                    what Map Tools places
 ```
 

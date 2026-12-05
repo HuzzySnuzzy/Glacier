@@ -1,0 +1,19 @@
+-- Floor Panel -- Survival pack item.
+-- Its world model is the box beside this module (FloorPanel.model.json). Replace
+-- it with real art of the same name and nothing else has to change.
+return {
+	name = "Floor Panel",
+	slot = "utility",
+
+	-- What the Survival system reads. Every field is optional.
+	survival = {
+		category = "Build",
+		stack = 10,
+		description = "A floor section to build on. Snaps to a 3 stud grid.",
+		place = { grid = 3, rotate = 90 },
+		recipe = {
+			station = "Workbench",
+			inputs = { { "MetalPlate", 1 }, { "ScrapMetal", 2 } },
+		},
+	},
+}

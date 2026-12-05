@@ -1,0 +1,19 @@
+-- First Aid Kit -- Survival pack item.
+-- Its world model is the box beside this module (FirstAidKit.model.json). Replace
+-- it with real art of the same name and nothing else has to change.
+return {
+	name = "First Aid Kit",
+	slot = "utility",
+
+	-- What the Survival system reads. Every field is optional.
+	survival = {
+		category = "Medical",
+		stack = 5,
+		description = "Everything for a bad day. Restores a lot of health.",
+		consume = { heal = 60 },
+		recipe = {
+			station = "Workbench",
+			inputs = { { "Bandage", 2 }, { "Tape", 1 }, { "Plastic", 1 } },
+		},
+	},
+}

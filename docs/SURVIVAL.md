@@ -1,0 +1,110 @@
+# The Survival pack
+
+Scavenge, carry, craft, build, eat. A content pack (`src/ServerStorage/Packs/Survival/`)
+made of items, one weapon, a test map and one system, built only on the
+engine's public hooks, so it is also the worked example of a pack that
+brings code ([PACKS.md](PACKS.md), Systems).
+
+**Every model is a placeholder box** named after its item. Replace any of
+them with real art of the same name, beside its module, and nothing else
+changes: placement, pickups and drops all measure the model's bounding box,
+not the box's size. A held model is gripped by its `PrimaryPart` at its
+`GripAttachment`, falling back to its first part's centre.
+
+## Playing it
+
+`loadmap Survival_Outpost` -- a yard with three rooms of things to search,
+a workbench, and two floodlights.
+
+| Key | |
+|-----|---|
+| E (+use) | search a box, pick something up, open a crate or door, switch a lamp, craft at a bench |
+| I | the backpack: your bag on the left, what is selected under it, crafting or the open container on the right |
+| B | build mode for taking back what you built |
+
+In the backpack, select a stack for what it can do: **Use** (food,
+medicine), **Equip** (into your hands), **Place** (build it), **Store** (into
+the open container), **Drop**. **Put away held** puts what is in your hands
+back in the bag. A container's stacks have **Take**.
+
+**Building.** Place puts a see-through copy where you look, resting on the
+surface and snapped to the item's grid -- green where it fits, red where it
+does not (too far, or something in the way). Left click places, R turns it,
+right click on something you built takes it back (a crate must be empty), and
+right click anywhere else leaves build mode. Walls and floors snap to 3
+studs, so walls meet floor edges.
+
+**Crafting** lists every recipe with what you have of each input. Recipes
+marked `[Workbench]` need you within 10 studs of one -- the map's, or one
+you built (a workbench is made by hand).
+
+**Needs.** Hunger and thirst empty over 30 and 20 minutes; at empty you take
+damage until you eat or drink. Both refill on respawn.
+
+**Dying** leaves your bag where you fell, for 10 minutes, for anyone to open.
+
+## What is in it
+
+| Category | Items |
+|----------|-------|
+| Resources | Scrap Metal, Cloth, Tape, Wire, Battery, Circuit Board, Plastic, Pipe; made: Metal Plate (bench), Rope |
+| Food | Ration Bar, Canned Food, Water Bottle |
+| Medical | Bandage (hand), First Aid Kit (bench) |
+| Building | Workbench (hand), Barricade (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare), Ladder (climbable) |
+| Weapon | Pipe Club (bench) |
+
+## Making more
+
+**An item** is a module in the pack's `Items/` with a `survival` block, and
+a Model of the same name beside it:
+
+```lua
+return {
+	name = "Duct Lamp",
+	slot = "utility",
+	survival = {
+		category = "Build",          -- Resource, Food, Medical, Build, Weapon, Other
+		stack = 5,
+		description = "Shown in the backpack.",
+		recipe = { station = "Workbench", inputs = { { "Battery", 1 }, { "Pipe", 1 } }, count = 1 },
+		consume = { heal = 0, hunger = 0, thirst = 0 },  -- makes it usable from the bag
+		place = { grid = 0.5, rotate = 15,                -- makes it placeable
+			station = "Workbench",   -- a crafting station once placed
+			door = true,             -- swings open on +use
+			storage = 16,            -- a container with this many stacks
+			lamp = true },           -- its lights switch on +use
+	},
+}
+```
+
+The recipe lives on the item it makes, so an item with a recipe needs no
+other change anywhere. Any item from any pack can sit in a bag; one with no
+`survival` block is a stack of one.
+
+**A loot box** on a map is any part or model tagged `SurvivalLoot` (Map
+Tools offers it), with attributes `LootTable` (`storage`, `office`,
+`kitchen`, `medical`), `UseLabel`, and optionally `SurvivalSlots` (8) and
+`RefillTime` (seconds). It fills when first searched and again once the
+refill time has passed. The tables are at the top of `Systems/Survival/Server.luau`.
+
+**A station** on a map is anything tagged `SurvivalStation` with a `Station`
+attribute (`Workbench`).
+
+## Tuning
+
+| Cvar | Default | |
+|------|---------|---|
+| `sv_survival_needs` | 1 | hunger and thirst at all |
+| `sv_survival_hunger_minutes` | 30 | full to empty |
+| `sv_survival_thirst_minutes` | 20 | |
+| `sv_survival_starve_damage` | 2 | every 3 s at empty |
+| `sv_survival_loot_refill` | 300 | seconds before a searched box refills |
+
+Commands (cheats): `survival_give <item> [count]` puts items in your bag;
+`survival_clearbuilds` removes every build and everything on the ground.
+
+## Not here yet
+
+Nothing is saved between servers. Builds belong to the map they were placed
+on and go when it changes. There is no structure health or raiding, no
+power network, and no splitting of stacks.
