@@ -2,8 +2,10 @@
 -- Parent: Player
 --
 -- What a player needs on screen, and nothing else: health and armour bottom
--- left, what they are holding and its ammo bottom right. Plain text, so it
--- reads at any resolution and anyone can restyle it.
+-- left, what they are holding and its ammo bottom right, and the HOTBAR
+-- along the bottom -- every slot, its key, what is in it and its ammo, the
+-- held one lit. Plain text, so it reads at any resolution and anyone can
+-- restyle it.
 --
 -- The debug overlays (Player/Debug) used to be the only place health and
 -- ammo were shown, which tied seeing your own health to having a page of
@@ -14,12 +16,20 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
+local Input = require(script.Parent.Input)
 
 local Hud = {}
 
 local plr = Players.LocalPlayer
 local gui, healthLabel, armorLabel, healthFill, weaponLabel, ammoLabel
+local hotbar, cells = nil, {}
+local lastHotbar = nil   -- what the hotbar last drew, so it only redraws on change
+
+local ACTIVE = Color3.fromRGB(255, 205, 110)
+local CELL_BG = Color3.fromRGB(18, 20, 24)
 
 local function label(parent, props)
 	local l = Instance.new("TextLabel")
@@ -84,12 +94,120 @@ function Hud.Init()
 		TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right,
 		Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(200, 205, 210), Text = "",
 	})
+
+	-- THE HOTBAR: one cell per slot the engine has (Inventory.SLOTS), so a
+	-- fifth slot added there appears here without a change.
+	hotbar = Instance.new("Frame")
+	hotbar.BackgroundTransparency = 1
+	hotbar.AnchorPoint = Vector2.new(0.5, 1)
+	hotbar.Position = UDim2.new(0.5, 0, 1, -20)
+	hotbar.Size = UDim2.fromOffset(Inventory.SLOT_COUNT * 126 - 6, 58)
+	hotbar.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = hotbar
+
+	for index = 1, Inventory.SLOT_COUNT do
+		local cell = Instance.new("Frame")
+		cell.LayoutOrder = index
+		cell.Size = UDim2.fromOffset(120, 58)
+		cell.BackgroundColor3 = CELL_BG
+		cell.BackgroundTransparency = 0.35
+		cell.BorderSizePixel = 0
+		cell.Parent = hotbar
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 5)
+		corner.Parent = cell
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = ACTIVE
+		stroke.Thickness = 2
+		stroke.Enabled = false
+		stroke.Parent = cell
+
+		cells[index] = {
+			frame = cell,
+			stroke = stroke,
+			key = label(cell, {
+				Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(40, 14),
+				TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = Color3.fromRGB(170, 175, 180),
+			}),
+			slot = label(cell, {
+				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.fromOffset(80, 14),
+				TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.Gotham,
+				TextColor3 = Color3.fromRGB(130, 135, 140), Text = Inventory.SlotName(index),
+			}),
+			name = label(cell, {
+				Position = UDim2.fromOffset(6, 18), Size = UDim2.new(1, -12, 0, 20),
+				TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}),
+			ammo = label(cell, {
+				AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -3), Size = UDim2.fromOffset(100, 16),
+				TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium,
+				TextColor3 = Color3.fromRGB(200, 205, 210),
+			}),
+		}
+	end
 end
 
 local function count(n)
 	if n == nil then return "-" end
 	if n == math.huge then return "" end
 	return tostring(math.floor(n))
+end
+
+local function displayName(class)
+	local stats = ItemRegistry.Stats(class)
+	return (stats and type(stats.name) == "string" and stats.name ~= "") and stats.name or tostring(class)
+end
+
+-- The key a slot is on, as the player bound it -- not as it shipped.
+local function keyFor(index)
+	local keys = Input.GetKeysFor("slot" .. index)
+	return keys[1] and keys[1]:upper() or ""
+end
+
+local function updateHotbar()
+	hotbar.Visible = Config.cl_hotbar ~= false
+	if not hotbar.Visible then return end
+
+	-- What would be drawn, as one string: the cells are rebuilt only when it
+	-- changes, which is almost never between two frames.
+	local parts = { tostring(State.activeSlot) }
+	local rows = {}
+	for index = 1, Inventory.SLOT_COUNT do
+		local item = Inventory.Get(State, index)
+		local row = { key = keyFor(index) }
+		if item then
+			row.name = displayName(item.class)
+			if item.usesAmmo then
+				-- The held weapon's live count; the others as they were left.
+				local held = index == State.activeSlot
+				local mag = held and State.currentAmmo or item.ammo
+				local reserve = held and State.reserveAmmo or item.reserve
+				row.ammo = ("%s / %s"):format(count(mag), count(reserve))
+			end
+		end
+		rows[index] = row
+		table.insert(parts, ("%s|%s|%s"):format(row.key, row.name or "", row.ammo or ""))
+	end
+	local signature = table.concat(parts, ";")
+	if signature == lastHotbar then return end
+	lastHotbar = signature
+
+	for index, cell in ipairs(cells) do
+		local row = rows[index]
+		local active = index == State.activeSlot
+		cell.key.Text = row.key
+		cell.name.Text = row.name or "empty"
+		cell.name.TextColor3 = row.name and Color3.new(1, 1, 1) or Color3.fromRGB(110, 115, 120)
+		cell.ammo.Text = row.ammo or ""
+		cell.stroke.Enabled = active
+		cell.frame.BackgroundTransparency = active and 0.15 or 0.4
+	end
 end
 
 function Hud.Update()
@@ -127,6 +245,8 @@ function Hud.Update()
 	else
 		weaponLabel.Text, ammoLabel.Text = "", ""
 	end
+
+	updateHotbar()
 end
 
 return Hud

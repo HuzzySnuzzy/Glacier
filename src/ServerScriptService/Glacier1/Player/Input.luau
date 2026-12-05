@@ -222,6 +222,12 @@ for index, slot in ipairs(Inventory.SLOTS) do
 	}
 end
 
+-- Cycling and swapping, the way every shooter has them. Ordered after the
+-- slots and before 16, where the menu starts its Interface section.
+COMMANDS["invnext"] = { order = 15.1, label = "Next slot", button = false }
+COMMANDS["invprev"] = { order = 15.2, label = "Previous slot", button = false }
+COMMANDS["lastinv"] = { order = 15.3, label = "Last slot", button = false }
+
 -- Ordered so bind_defaults and a fresh config write out predictably.
 local DEFAULT_BINDS = {
 	{ "w", "+forward" }, { "s", "+back" }, { "a", "+moveleft" }, { "d", "+moveright" },
@@ -233,6 +239,7 @@ local DEFAULT_BINDS = {
 	{ "`", "toggleconsole" }, { "f3", "toggleconsole" },
 	{ "v", "thirdperson" }, { "f", "+lookatweapon" },
 	{ "e", "+use" }, { "g", "drop" },
+	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
 	-- F1 and M: Studio takes F1 for its Help page even during a play test, so
 	-- F1 alone was no menu key at all in Studio. M is CS's team menu key.
 	{ "f1", "togglemenu" }, { "m", "togglemenu" },
@@ -338,6 +345,13 @@ end
 -- STATE APPLICATION
 --=====================================================================
 
+-- Every way the held slot changes goes through here, so "last slot" always
+-- means the one you were holding before this one.
+local function selectSlot(index)
+	if index ~= State.activeSlot then State.lastSlot = State.activeSlot end
+	State.activeSlot = index
+end
+
 local function applyPressInner(name)
 	if name == "+jump" then
 		State.spaceHeld = true
@@ -393,7 +407,27 @@ local function applyPressInner(name)
 	elseif string.match(name, "^slot%d+$") then
 		local index = tonumber(string.match(name, "%d+"))
 		if index and index >= 1 and index <= Inventory.SLOT_COUNT then
-			State.activeSlot = index
+			selectSlot(index)
+		end
+
+	elseif name == "invnext" or name == "invprev" then
+		-- The next slot that HOLDS something, wrapping round. Empty slots are
+		-- skipped, so the wheel only ever lands on something in your hands.
+		local step = name == "invnext" and 1 or -1
+		local count = Inventory.SLOT_COUNT
+		local at = State.activeSlot or 1
+		for _ = 1, count - 1 do
+			at = (at - 1 + step) % count + 1
+			if Inventory.Get(State, at) then
+				selectSlot(at)
+				break
+			end
+		end
+
+	elseif name == "lastinv" then
+		local last = State.lastSlot
+		if last and last ~= State.activeSlot and Inventory.Get(State, last) then
+			selectSlot(last)
 		end
 
 	elseif name == "+use" then
@@ -540,7 +574,7 @@ local function dispatchDown(cmd, source)
 		if def.button then
 			buttonPress(cmd, source)
 		else
-			applyPress(cmd)
+			pressCommand(cmd, def)
 		end
 		return
 	end
@@ -749,7 +783,10 @@ end
 -- player who already put something on that key keeps it, and one who has
 -- bound the command elsewhere keeps that too. Saved binds loaded later get
 -- the same treatment (see LoadBindings).
-local extraDefaults = {}   -- { key, command }, in definition order
+local extraDefaults = {   -- { key, command }, in definition order
+	-- Engine commands added after profiles were already being saved.
+	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
+}
 
 local function applyExtraDefault(key, command)
 	if #Input.GetKeysFor(command) == 0 and not Input.GetBind(key) then

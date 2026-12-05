@@ -556,6 +556,7 @@ Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://5713307085", FCVAR.CLIENT)
 
 Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo (Player/Hud)
+Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
 
 --=====================================================================
 -- LIGHT GLARE / LENS FLARE  (Player/Flares)

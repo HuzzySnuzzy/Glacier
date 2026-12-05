@@ -820,6 +820,8 @@ section("Interface", "HUD")
 
 cvarToggle("Interface", "cl_hud", "Health and ammo",
 	"Health and armour bottom left, what you hold and its ammo bottom right.")
+cvarToggle("Interface", "cl_hotbar", "Hotbar",
+	"Every slot along the bottom: its key, what is in it, its ammo. Scroll or Q to switch.")
 
 section("Interface", "Use prompts")
 
