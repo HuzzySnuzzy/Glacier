@@ -556,6 +556,13 @@ local function isCycleState(name)
 	return name == "Walk" or name == "Sprint" or name == "CrouchWalk"
 end
 
+-- ROBLOX'S DEFAULT JUMP, timed as its Animate script times it: the jump
+-- pose for jumpAnimDuration (0.31 s) after a jump, faded in over 0.1 s, then
+-- the fall over 0.3 s. Walking off a ledge is not a jump and goes straight
+-- to the fall, as it does there.
+local JUMP_POSE_TIME = 0.31
+local FADE_FOR = { Jump = 0.1, Fall = 0.3 }
+
 local function updateLocomotion(speed, isMoving)
 	local tracks = State.tracks
 	if not tracks or not tracks.Idle then return end
@@ -569,7 +576,8 @@ local function updateLocomotion(speed, isMoving)
 	local targetState = "Idle"
 
 	if not isGrounded then
-		targetState = "Fall"
+		local since = (State.gameTime or 0) - (State.jumpStartTime or -math.huge)
+		targetState = (tracks.Jump and since >= 0 and since < JUMP_POSE_TIME) and "Jump" or "Fall"
 	elseif State.isProne and tracks.Prone then
 		targetState = "Prone"
 	elseif State.isCrouching then
@@ -593,7 +601,7 @@ local function updateLocomotion(speed, isMoving)
 		nextTrack, targetState = tracks.Idle, "Idle"
 	end
 
-	switchTrack(nextTrack, 0.15)
+	switchTrack(nextTrack, FADE_FOR[targetState] or 0.15)
 	if isCycleState(targetState) then
 		safeSpeed(nextTrack, ratio)
 	end
@@ -758,7 +766,14 @@ function Visuals.PlayRemoteOneShot(puppet, name, weaponName)
 	local entry = remoteSetFor(puppet, weaponName)
 	if not entry then return end
 
-	local track = entry.weaponTracks[name] or entry.base[name]
+	-- A looped BASE pose (the jump) is a state, which PuppetSync already
+	-- carries and ApplyRemoteState stops again. Started here as a one-shot it
+	-- would be nobody's to stop, and the player would jump forever.
+	local track = entry.weaponTracks[name]
+	if not trackAlive(track) then
+		track = entry.base[name]
+		if trackAlive(track) and track.Looped then return end
+	end
 	if not trackAlive(track) then return end
 
 	safeStop(entry.currentOneShot, 0.05)

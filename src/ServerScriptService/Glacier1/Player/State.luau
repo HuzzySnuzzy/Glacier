@@ -50,6 +50,7 @@ return {
 	isProne = false,
 	isGrounded = false,
 	isJumping = false,
+	jumpStartTime = -1e9,   -- gameTime of the last jump; Visuals holds the jump pose 0.31 s from it
 	isDiving = false,
 	velocity = Vector3.new(),
 	lastSafePos = nil,

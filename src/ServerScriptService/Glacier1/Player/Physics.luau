@@ -1140,6 +1140,7 @@ function Physics.Step(deltaTime)
 			end
 			State.isGrounded = false
 			State.isJumping = true
+			State.jumpStartTime = State.gameTime   -- the jump pose (Visuals) runs from here
 			State.coyoteTimer = 0
 			State.jumpBufferTimer = 0
 			State.brakingWindowElapsed = 0
@@ -1209,6 +1210,7 @@ function Physics.Step(deltaTime)
 				State.onLadder = false
 				State.jumpBufferTimer = 0
 				State.ladderTimeout = Config.mv_ladderTimeout or 0.2
+				State.jumpStartTime = State.gameTime
 				Sounds.Push("jump")
 
 			elseif pressing then

@@ -7,7 +7,12 @@ AnimDefs.PUPPET = {
 	Sprint     = { id = "rbxassetid://180426354", looped = true },
 	CrouchIdle = { id = "rbxassetid://93982763269456", looped = true },
 	CrouchWalk = { id = "rbxassetid://96717730795568", looped = true },
-	Jump       = { id = "rbxassetid://125750702", looped = false },
+	-- Roblox's own R6 jump and fall, as its default Animate script plays them:
+	-- the jump for the first 0.31 s after leaving the ground on a jump, then
+	-- the fall (Visuals, updateLocomotion). Looped because it is held as the
+	-- base pose for that window, like every other state here; a one-shot
+	-- that ended early would leave the rig with no pose under it.
+	Jump       = { id = "rbxassetid://125750702", looped = true },
 	Fall       = { id = "rbxassetid://180436148", looped = true },
 }
 
