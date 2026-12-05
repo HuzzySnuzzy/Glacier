@@ -556,6 +556,14 @@ Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://5713307085", FCVAR.CLIENT)
 
 Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo (Player/Hud)
+
+-- THE HOTBAR'S SHAPE. Up to ten slots exist (Inventory.SLOTS); mp_slots is
+-- how many are in play, on keys 1-9 and 0. mp_slotrules "strict" keeps each
+-- weapon to the slot it names (a rifle in 1, a knife in 3 -- CS); "free"
+-- lets anything sit anywhere, and is what a survival game wants. Set by a
+-- mode or a pack -- the Survival pack sets 10 and free.
+Define("mp_slots", 4, FCVAR.REPLICATED)
+Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
 
 --=====================================================================
@@ -580,6 +588,7 @@ Define("volume", 1, FCVAR.CLIENT)
 Define("cl_weaponVolume", 1, FCVAR.CLIENT)
 Define("cl_jumpVolume", 0.5, FCVAR.CLIENT)
 Define("cl_landVolume", 0.6, FCVAR.CLIENT)
+Define("cl_falldamageVolume", 1, FCVAR.CLIENT)   -- scales the fall-damage sound (SoundKeys.falldamage)
 
 Define("cl_footstepVolume", 0.5, FCVAR.CLIENT)
 -- Loop or single steps is the ASSET's to say (SoundKeys: loop = true), not a

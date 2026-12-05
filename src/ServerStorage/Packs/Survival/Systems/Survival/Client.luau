@@ -204,7 +204,7 @@ local function slotAt(kind, index)
 	if kind == "box" then return data.container and data.container.slots[index] or nil end
 	if kind == "hand" then
 		local item = Inventory.Get(State, index)
-		return item and { class = item.class, count = 1 } or nil
+		return item and { class = item.class, count = item.count or 1 } or nil
 	end
 	return nil
 end
@@ -242,19 +242,28 @@ local function actionsFor(kind, index)
 	local list = {}
 	local function add(text, fn) table.insert(list, { text = text, fn = fn }) end
 
+	local free = Inventory.FreeSlots()
 	if kind == "hand" then
-		add("Put in bag", function() send("stash", index) end)
+		if info.consume then add("Use", function() send("usehand", index) end) end
+		if data.container then add("Store", function() send("fromhand", index, "box") end) end
+		add("Put in bag", function() send("fromhand", index, "bag") end)
+		if slot.count > 1 then add("Put one in bag", function() send("fromhand", index, "bag", nil, 1) end) end
 		return list
 	end
 	if kind == "box" then
 		add("Take", function() send("quick", "box", index) end)
 		if slot.count > 1 then add("Take one", function() send("quick", "box", index, 1) end) end
+		if free or info.equip then add("To hotbar", function() send("tohand", "box", index) end) end
 		if slot.count > 1 then add("Split", function() send("split", "box", index) end) end
 		return list
 	end
 
 	if info.consume then add("Use", function() send("use", index) end) end
-	if info.equip then add("Equip", function() send("equip", index) end) end
+	if free then
+		add("To hotbar", function() send("tohand", "bag", index) end)
+	elseif info.equip then
+		add("Equip", function() send("tohand", "bag", index) end)
+	end
 	if info.place then
 		add("Place", function()
 			Client.SetOpen(false)
@@ -325,12 +334,18 @@ local function click(kind, index)
 		render()
 		return
 	end
-	if shiftHeld() then
-		if kind == "hand" then send("stash", index)
-		elseif data.container or kind == "box" then send("quick", kind, index)
+	-- Shift sends the stack across, ctrl sends one: hand to the open
+	-- container or else the bag; bag to the open container or else the
+	-- hotbar; container to the bag.
+	local amount = ctrlHeld() and 1 or nil
+	if shiftHeld() or ctrlHeld() then
+		if kind == "hand" then
+			send("fromhand", index, data.container and "box" or "bag", nil, amount)
+		elseif kind == "box" or data.container then
+			send("quick", kind, index, amount)
+		else
+			send("tohand", "bag", index, nil, amount)
 		end
-	elseif ctrlHeld() then
-		if kind ~= "hand" and (data.container or kind == "box") then send("quick", kind, index, 1) end
 	else
 		selectSlot(kind, index)
 	end
@@ -339,16 +354,15 @@ end
 local function dropOnto(from, to)
 	if from.kind == to.kind and from.index == to.index then return end
 	local fk, tk = from.kind, to.kind
+	local amount = ctrlHeld() and 1 or nil
 	if fk ~= "hand" and tk ~= "hand" then
-		send("move", fk, from.index, tk, to.index, ctrlHeld() and 1 or nil)
-	elseif fk == "bag" and tk == "hand" then
-		send("equip", from.index, to.index)
-	elseif fk == "hand" and tk == "bag" then
-		send("stash", from.index, to.index)
-	elseif fk == "box" and tk == "hand" then
-		toast("Take it into your bag first", true)
-	elseif fk == "hand" and tk == "box" then
-		toast("Put it in your bag first", true)
+		send("move", fk, from.index, tk, to.index, amount)
+	elseif tk == "hand" and fk ~= "hand" then
+		send("tohand", fk, from.index, to.index, amount)
+	elseif fk == "hand" and tk ~= "hand" then
+		send("fromhand", from.index, tk, to.index, amount)
+	else
+		send("movehand", from.index, to.index)
 	end
 end
 
@@ -402,9 +416,16 @@ end
 
 local function renderHands()
 	clear(handsRow)
-	for i = 1, Inventory.SLOT_COUNT do
-		local cell = slotCell(handsRow, "hand", i, UDim2.fromOffset(88, 46))
-		label(cell, ("%d  %s"):format(i, Inventory.SlotName(i)), {
+	local named = not Inventory.FreeSlots()
+	for i = 1, Inventory.ActiveCount() do
+		local cell = slotCell(handsRow, "hand", i)
+		local isSelected = selected and selected.kind == "hand" and selected.index == i
+		if i == State.activeSlot and not isSelected then   -- one stroke per cell
+			make("UIStroke", { Color = Color3.fromRGB(120, 200, 255), Thickness = 2 }, cell)
+		end
+		-- The key it is on (1-9, 0), and its name when slots have rules.
+		local key = i == 10 and "0" or tostring(i)
+		label(cell, named and ("%s %s"):format(key, Inventory.SlotName(i)) or key, {
 			Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 0, 12),
 			TextSize = 10, TextColor3 = Color3.fromRGB(200, 205, 210), Font = Enum.Font.Gotham,
 		})
@@ -508,6 +529,7 @@ local function renderBox()
 end
 
 local lastHandsRev = nil
+local lastActive = nil
 
 function render()
 	renderNeeds()
@@ -517,6 +539,7 @@ function render()
 
 	table.clear(hitCells)
 	lastHandsRev = State.inventoryRev
+	lastActive = State.activeSlot
 	renderBag()
 	renderHands()
 	renderDetails()
@@ -622,7 +645,7 @@ local function bindPanelInput()
 	-- What is in your hands changes without the server saying so to this
 	-- system (the engine's own inventory sync), so the hands row watches.
 	RunService.Heartbeat:Connect(function()
-		if isOpen and State.inventoryRev ~= lastHandsRev then render() end
+		if isOpen and (State.inventoryRev ~= lastHandsRev or State.activeSlot ~= lastActive) then render() end
 	end)
 end
 
@@ -668,7 +691,7 @@ local function buildGui()
 	-- THE PANEL
 	panel = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(820, 560), BackgroundColor3 = PANEL_BG, BackgroundTransparency = 0.05,
+		Size = UDim2.fromOffset(820, 620), BackgroundColor3 = PANEL_BG, BackgroundTransparency = 0.05,
 		Visible = false,
 	}, gui)
 	corner(panel, 8)
@@ -679,7 +702,7 @@ local function buildGui()
 	button(panel, "Sort", function() send("sort", "bag") end, {
 		Position = UDim2.fromOffset(140, 8), Size = UDim2.fromOffset(60, 24),
 	})
-	button(panel, "Put away held", function() send("stash") end, {
+	button(panel, "Put away held", function() send("fromhand", nil, "bag") end, {
 		Position = UDim2.fromOffset(206, 8), Size = UDim2.fromOffset(110, 24),
 	})
 	button(panel, "X", function() Client.SetOpen(false) end, {
@@ -694,21 +717,21 @@ local function buildGui()
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, bagGrid)
 
-	label(panel, "HANDS", {
+	label(panel, "HOTBAR", {
 		Position = UDim2.fromOffset(14, 296), Size = UDim2.fromOffset(200, 16), TextSize = 12, TextColor3 = DIM,
 		Font = Enum.Font.GothamBold,
 	})
 	handsRow = make("Frame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 314), Size = UDim2.fromOffset(372, 46),
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 314), Size = UDim2.fromOffset(372, 102),
 	}, panel)
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+	make("UIGridLayout", {
+		CellSize = UDim2.fromOffset(70, 48), CellPadding = UDim2.fromOffset(5, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, handsRow)
 
 	details = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(30, 33, 38), Position = UDim2.fromOffset(14, 370),
-		Size = UDim2.fromOffset(372, 176),
+		BackgroundColor3 = Color3.fromRGB(30, 33, 38), Position = UDim2.fromOffset(14, 424),
+		Size = UDim2.fromOffset(372, 182),
 	}, panel)
 	corner(details, 6)
 	make("UIPadding", {
@@ -732,14 +755,14 @@ local function buildGui()
 	})
 
 	craftList = make("ScrollingFrame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 506),
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 566),
 		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6,
 		BorderSizePixel = 0,
 	}, panel)
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, craftList)
 
 	boxView = make("Frame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 506),
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 566),
 		Visible = false,
 	}, panel)
 	boxGrid = make("Frame", {
@@ -751,7 +774,7 @@ local function buildGui()
 	}, boxGrid)
 
 	local boxButtons = make("Frame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 474), Size = UDim2.fromOffset(406, 28),
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 534), Size = UDim2.fromOffset(406, 28),
 	}, boxView)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),

@@ -253,15 +253,16 @@ local DEFAULT_BINDS = {
 }
 
 -- The number row, in slot order, inserted where the hand-written 1/2/3 used
--- to be so a fresh config still writes out in the same shape. Stops at 9:
--- there is no "10" key, and a tenth slot needs a key somebody chose.
+-- to be so a fresh config still writes out in the same shape: 1 to 9, then
+-- 0 for the tenth slot. Slots past mp_slots ignore their key.
 do
 	local at = 1
 	for i, entry in ipairs(DEFAULT_BINDS) do
 		if entry[2] == "+reload" then at = i + 1 break end
 	end
-	for index = math.min(Inventory.SLOT_COUNT, 9), 1, -1 do
-		table.insert(DEFAULT_BINDS, at, { tostring(index), "slot" .. index })
+	-- 1 to 9, then 0 for the tenth, the way a number row reads.
+	for index = math.min(Inventory.SLOT_COUNT, 10), 1, -1 do
+		table.insert(DEFAULT_BINDS, at, { index == 10 and "0" or tostring(index), "slot" .. index })
 	end
 end
 
@@ -405,8 +406,9 @@ local function applyPressInner(name)
 		State.reloadRequested = true
 
 	elseif string.match(name, "^slot%d+$") then
+		-- Only the slots in play (mp_slots): a CS mode's 7 key does nothing.
 		local index = tonumber(string.match(name, "%d+"))
-		if index and index >= 1 and index <= Inventory.SLOT_COUNT then
+		if index and index >= 1 and index <= Inventory.ActiveCount() then
 			selectSlot(index)
 		end
 
@@ -414,7 +416,7 @@ local function applyPressInner(name)
 		-- The next slot that HOLDS something, wrapping round. Empty slots are
 		-- skipped, so the wheel only ever lands on something in your hands.
 		local step = name == "invnext" and 1 or -1
-		local count = Inventory.SLOT_COUNT
+		local count = Inventory.ActiveCount()
 		local at = State.activeSlot or 1
 		for _ = 1, count - 1 do
 			at = (at - 1 + step) % count + 1
@@ -786,6 +788,8 @@ end
 local extraDefaults = {   -- { key, command }, in definition order
 	-- Engine commands added after profiles were already being saved.
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
+	{ "5", "slot5" }, { "6", "slot6" }, { "7", "slot7" },
+	{ "8", "slot8" }, { "9", "slot9" }, { "0", "slot10" },
 }
 
 local function applyExtraDefault(key, command)

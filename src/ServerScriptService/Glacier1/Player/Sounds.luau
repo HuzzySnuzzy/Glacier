@@ -621,6 +621,20 @@ function Sounds.Update(deltaTime)
 				play(id, (Config.cl_landVolume or 0.6) * (0.3 + t), pitch)
 				Sounds.Broadcast("land", e.pos, pitch, 0.3 + t)
 			end
+			-- A landing that hurts: the fall-damage sound as well, for you and
+			-- for anyone near. The same test Physics uses to report the damage
+			-- (over sv_falldamage_safe, fall damage on), so it sounds exactly
+			-- when health is taken -- predicted here rather than waiting a
+			-- round trip for the server to say so, as Source does it.
+			if Config.sv_falldamage ~= false and (tonumber(Config.sv_falldamage_scale) or 1) > 0
+				and impact > (tonumber(Config.sv_falldamage_safe) or 52.7) then
+				local id, def = pickSample("falldamage")
+				if id then
+					local pitch = 0.95 + math.random() * 0.1
+					play(id, def.volume * (Config.cl_falldamageVolume or 1), pitch)
+					Sounds.Broadcast("falldamage", e.pos, pitch, 1)
+				end
+			end
 			-- A landing resets the stride so the next footstep isn't
 			-- immediate -- otherwise landing mid-stride double-taps.
 			strideAccum = 0

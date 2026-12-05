@@ -534,7 +534,7 @@ function Lifecycle_API.GiveWeapon(plr, class, opts, slot)
 	else
 		-- Nothing named: the active slot is a hint, and the weapon's own
 		-- designated slot outranks it.
-		target, reason = Inventory.SlotFor(class, inv.activeSlot)
+		target, reason = Inventory.SlotFor(class, inv.activeSlot, inv)
 		if not target then return false, reason end
 	end
 

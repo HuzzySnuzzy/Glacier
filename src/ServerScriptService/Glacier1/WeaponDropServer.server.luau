@@ -384,14 +384,25 @@ local function nearestPickup(plr)
 	return best, bestDist
 end
 
+-- A player's slots as an inventory state, for Inventory.SlotFor's "first
+-- empty slot" with free slot rules.
+local function slotsOf(plr)
+	local state = { slots = {} }
+	for i = 1, Inventory.ActiveCount() do
+		state.slots[i] = Glacier.GetSlot(plr, i)
+	end
+	return state
+end
+
 -- Returns ok, class | reason.
 local function takePickup(plr, object, swap)
 	local info = pickups[object]
 	if not info then return false, "that pickup is gone" end
 	if not Glacier.IsAlive(plr) then return false, "you're not alive" end
 
-	-- Designated slot if the weapon has one, otherwise whatever you're holding.
-	local slot, reason = Inventory.SlotFor(info.class, Glacier.ActiveSlot(plr))
+	-- Designated slot if the weapon has one, otherwise whatever you're holding
+	-- -- or, with free slots, the first empty one.
+	local slot, reason = Inventory.SlotFor(info.class, Glacier.ActiveSlot(plr), slotsOf(plr))
 	if not slot then return false, reason end
 
 	-- Claimed before anything else can: two players pressing use on the same
@@ -413,6 +424,7 @@ local function takePickup(plr, object, swap)
 		ammo    = info.item.ammo,
 		reserve = info.item.reserve,
 		data    = info.item.data,
+		count   = info.item.count,
 	}, slot)
 
 	if not ok then
@@ -544,7 +556,7 @@ task.spawn(function()
 					local inRange = object and distance and distance <= range
 					local info = inRange and pickups[object] or nil
 					if info then
-						local slot = Inventory.SlotFor(info.class, Glacier.ActiveSlot(plr))
+						local slot = Inventory.SlotFor(info.class, Glacier.ActiveSlot(plr), slotsOf(plr))
 						-- Empty slots only. Auto-swapping is how you lose a
 						-- rifle to a pistol lying in a doorway.
 						if slot and not Glacier.GetSlot(plr, slot) then

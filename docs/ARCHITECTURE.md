@@ -26,7 +26,7 @@ Pure data and rules, required by both VMs.
 | `Glacier`      | The front door. Lazily resolves any engine module or server API by name (`G.Physics`, `G.Respawn(plr)`), errors when asked for something from the wrong VM. Gamemodes and tools should only ever need this. |
 | `Config`       | Every cvar (`Define`) and console command (`Command`). Flags decide who may change a value and whether it replicates. |
 | `ItemRegistry` | Name → definition for everything you can hold. Modules in `ReplicatedStorage.Weapons` and `.Items`, which packs fill at boot (and later: the folders are watched); world models are Models named by class at the ReplicatedStorage root. `WeaponRegistry` forwards here. |
-| `Inventory`    | Slots as items, not strings. Shared so the client predicts what the server decides. |
+| `Inventory`    | Slots as items, not strings. Shared so the client predicts what the server decides. Up to ten slots (keys 1-9, 0); `mp_slots` is how many are in play (default 4) and `mp_slotrules` whether each weapon keeps to its named slot (`strict`, CS) or anything goes anywhere as a stack (`free`). |
 | `VehicleDefs`, `GrenadeDefs`, `Recoil`, `AnimDefs`, `SoundKeys`, `WeaponTuning`, `AssetId` | Definitions and pure functions for their systems. |
 
 ## Server: `src/ServerScriptService/Glacier1`

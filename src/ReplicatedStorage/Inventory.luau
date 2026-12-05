@@ -13,6 +13,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local Inventory = {}
 
@@ -35,6 +36,10 @@ Inventory.SLOTS = {
 	-- for what it is FOR rather than what it is, because "the fourth slot"
 	-- stops being a useful name the moment there is a fifth.
 	{ key = "utility",   aliases = { "gear", "tool", "item" } },
+	-- Six more, unnamed, for a hotbar of ten. How many are in play is
+	-- mp_slots; a CS-style mode leaves it at four and never sees these.
+	{ key = "slot5" }, { key = "slot6" }, { key = "slot7" },
+	{ key = "slot8" }, { key = "slot9" }, { key = "slot10" },
 }
 
 Inventory.SLOT_COUNT = #Inventory.SLOTS
@@ -83,7 +88,20 @@ end
 
 Inventory.CopyData = copyData
 
--- opts: { ammo, reserve, id, data }. Omitted ammo/reserve start full.
+-- How many slots are in play (mp_slots), and whether anything may go in any
+-- of them (mp_slotrules "free"). Read live, so a mode can change them.
+function Inventory.ActiveCount()
+	local n = math.floor(tonumber(Config.Values.mp_slots) or 4)
+	return math.clamp(n, 1, Inventory.SLOT_COUNT)
+end
+
+function Inventory.FreeSlots()
+	return Config.Values.mp_slotrules == "free"
+end
+
+-- opts: { ammo, reserve, id, data, count }. Omitted ammo/reserve start full;
+-- count is how many of it the slot holds -- a stack of bandages is one item
+-- with a count, and a rifle is one item with a count of 1.
 function Inventory.NewItem(name, opts)
 	local class, stats = WeaponRegistry.Resolve(name)
 	if not class then
@@ -108,6 +126,7 @@ function Inventory.NewItem(name, opts)
 		usesAmmo = usesAmmo,
 		ammo     = usesAmmo and (opts.ammo    or stats.magSize)    or 0,
 		reserve  = usesAmmo and (opts.reserve or stats.maxReserve) or 0,
+		count    = math.max(1, math.floor(tonumber(opts.count) or 1)),
 		data     = copyData(opts.data),
 	}
 end
@@ -214,6 +233,10 @@ end
 -- Returns ok, reason. The reason names both slots, since "can't do that" on a
 -- console leaves you guessing which end was wrong.
 function Inventory.CanUseSlot(name, slot)
+	if type(slot) ~= "number" or slot < 1 or slot > Inventory.ActiveCount() then
+		return false, ("there is no slot %s"):format(tostring(slot))
+	end
+	if Inventory.FreeSlots() then return true end
 	local designated = Inventory.DesignatedSlot(name)
 	if not designated or designated == slot then return true end
 
@@ -234,9 +257,23 @@ end
 -- the one that errors on a mismatch.
 --
 -- Returns slot | nil, reason.
-function Inventory.SlotFor(name, hint)
+-- `state` (optional) is the inventory it is going into: with free slots the
+-- answer is its first EMPTY slot, so picking something up never swaps out
+-- what you hold while there is room beside it.
+function Inventory.SlotFor(name, hint, state)
 	local _, stats = WeaponRegistry.Resolve(name)
 	if not stats then return nil, ("unknown weapon: " .. tostring(name)) end
+
+	if Inventory.FreeSlots() then
+		local count = Inventory.ActiveCount()
+		if state then
+			for i = 1, count do
+				if not Inventory.Get(state, i) then return i end
+			end
+		end
+		local h = Inventory.SlotIndex(hint)
+		return (h and h <= count) and h or 1
+	end
 
 	return Inventory.SlotIndex(stats.slot)
 		or Inventory.SlotIndex(hint)
@@ -329,6 +366,7 @@ function Inventory.Serialize(item)
 	return {
 		id = item.id, class = item.class,
 		ammo = item.ammo, reserve = item.reserve,
+		count = (item.count or 1) > 1 and item.count or nil,
 		-- Copied on the way out as well: the receiver owns its copy, and a
 		-- serialised packet that shared the live table would let a client
 		-- mutate the server's item by editing what it was handed.
@@ -340,7 +378,7 @@ function Inventory.Deserialize(packet)
 	if type(packet) ~= "table" then return nil end
 	return Inventory.NewItem(packet.class, {
 		id = packet.id, ammo = packet.ammo, reserve = packet.reserve,
-		data = packet.data,
+		data = packet.data, count = packet.count,
 	})
 end
 

@@ -565,17 +565,22 @@ local function takeFromSlot(box, index, n)
 	if slot.count <= 0 then box.slots[index] = nil end
 end
 
-local function consume(plr, index)
-	local slot = bagOf(plr).slots[index]
-	local info = slot and Shared.Info(slot.class)
-	if not (info and info.consume) or not bodyOf(plr) then return end
-
+-- What eating, drinking or applying one does. Shared by Use in the bag and
+-- by using it from your hands, so the two cannot differ.
+local function applyConsume(plr, info)
+	if not (info and info.consume) or not bodyOf(plr) then return false end
 	local c = info.consume
 	if tonumber(c.heal) then G.Heal(plr, tonumber(c.heal)) end
 	local n = needsOf(plr)
 	if tonumber(c.hunger) then n.hunger = math.clamp(n.hunger + tonumber(c.hunger), 0, 100) end
 	if tonumber(c.thirst) then n.thirst = math.clamp(n.thirst + tonumber(c.thirst), 0, 100) end
+	return true
+end
 
+local function consume(plr, index)
+	local slot = bagOf(plr).slots[index]
+	local info = slot and Shared.Info(slot.class)
+	if not applyConsume(plr, info) then return end
 	takeFromSlot(bagOf(plr), index, 1)
 	toast(plr, "Used " .. info.name)
 	push(plr)
@@ -593,66 +598,186 @@ local function drop(plr, index, all)
 	push(plr)
 end
 
--- Into the hands: the engine's hotbar, in the slot the item belongs in.
--- Whatever was there comes back into the bag.
-local function equip(plr, index, hand)
-	local bag = bagOf(plr)
-	local slot = index and bag.slots[index]
-	local info = slot and Shared.Info(slot.class)
-	if not (info and info.equip) or not bodyOf(plr) then return end
+--=====================================================================
+-- HANDS: the engine's hotbar slots
+--=====================================================================
+-- With free slot rules (which this pack turns on) any item goes in any hand
+-- slot, as a STACK: ten bandages in slot 4 are one item with a count of 10.
+-- With strict rules only things that can be held go, one at a time, into
+-- the slot they belong in.
 
-	-- The slot it was dropped on, when it may go there; otherwise its own.
-	local target
-	if hand and Inventory.CanUseSlot(info.class, hand) then target = hand end
-	target = target or Inventory.SlotFor(info.class, G.ActiveSlot(plr))
-	if not target then return end
-	local held = G.GetSlot(plr, target)
-	if held then
-		local after = Shared.Copy(bag)
-		takeFromSlot(after, index, 1)
-		if Shared.Room(after, held.class) < 1 then
-			toast(plr, "No room in your bag for what you are holding", true)
-			return
-		end
-	end
-
-	takeFromSlot(bag, index, 1)
-	if held then
-		G.TakeSlot(plr, target)
-		Shared.Add(bag, held.class, 1)
-	end
-	local ok, why = G.GiveWeapon(plr, info.class, nil, target)
-	if not ok then
-		Shared.Add(bag, info.class, 1)
-		toast(plr, tostring(why), true)
-	else
-		G.SetActiveSlot(plr, target)
-	end
-	push(plr)
+local function itemOpts(item)
+	return { id = item.id, ammo = item.ammo, reserve = item.reserve, data = item.data, count = item.count }
 end
 
--- Something in your hands, back into the bag: the slot named, or the one
--- you are holding; into the bag slot named when it is free or holds the
--- same thing with room, otherwise wherever it fits.
-local function stash(plr, hand, bagIndex)
-	local slot = hand or G.ActiveSlot(plr)
-	local held = slot and G.GetSlot(plr, slot)
+local function handsState(plr)
+	local state = { slots = {} }
+	for i = 1, Inventory.ActiveCount() do state.slots[i] = G.GetSlot(plr, i) end
+	return state
+end
+
+-- Take `n` from a hand slot's stack; the slot empties on the last one.
+local function takeFromHand(plr, hand, n)
+	local held = G.GetSlot(plr, hand)
 	if not held then return end
-	local bag = bagOf(plr)
-	local info = Shared.Info(held.class)
-	if not info or Shared.Room(bag, held.class) < 1 then
-		toast(plr, "No room in your bag", true)
+	if n >= (held.count or 1) then
+		G.TakeSlot(plr, hand)
+	else
+		held.count = (held.count or 1) - n
+		G.PushInventory(plr)
+	end
+end
+
+-- Bag or container slot -> hand slot (the one named, or the first empty).
+local function toHand(plr, kind, index, hand, amount)
+	local src, inst = boxFor(plr, kind)
+	local slot = src and index and src.slots[index]
+	local info = slot and Shared.Info(slot.class)
+	if not (info and bodyOf(plr)) then return end
+
+	local free = Inventory.FreeSlots()
+	if not free and not info.equip then
+		toast(plr, info.name .. " cannot be held", true)
 		return
 	end
-	G.TakeSlot(plr, slot)
-	local into = bagIndex and bag.slots[bagIndex]
-	if bagIndex and bagIndex >= 1 and bagIndex <= bag.size and not into then
-		bag.slots[bagIndex] = { class = info.class, count = 1 }
-	elseif into and into.class == info.class and into.count < info.stack then
-		into.count += 1
-	else
-		Shared.Add(bag, held.class, 1)
+	local n = free and math.clamp(math.floor(amount or slot.count), 1, slot.count) or 1
+
+	if hand and not Inventory.CanUseSlot(info.class, hand) then
+		if free then return end
+		hand = nil   -- strict: it goes where it belongs instead
 	end
+	local target = hand or Inventory.SlotFor(info.class, G.ActiveSlot(plr), handsState(plr))
+	if not target then return end
+
+	local held = G.GetSlot(plr, target)
+	if held and held.class == info.class and free then
+		-- The same thing in hand: top that stack up.
+		local put = math.min(info.stack - (held.count or 1), n)
+		if put <= 0 then
+			toast(plr, "That stack is full", true)
+			return
+		end
+		held.count = (held.count or 1) + put
+		slot.count -= put
+		if slot.count <= 0 then src.slots[index] = nil end
+		G.PushInventory(plr)
+		changed(plr, inst)
+		return
+	end
+
+	if held then
+		-- Something else in that hand: it goes where this came from when
+		-- this leaves that slot empty, otherwise into the bag.
+		local back = { class = held.class, count = held.count or 1 }
+		if n == slot.count then
+			src.slots[index] = nil
+			G.TakeSlot(plr, target)
+			src.slots[index] = back
+		else
+			local after = Shared.Copy(bagOf(plr))
+			if src == bagOf(plr) then after.slots[index].count -= n end
+			if Shared.Room(after, back.class) < back.count then
+				toast(plr, "No room for what you are holding", true)
+				return
+			end
+			slot.count -= n
+			G.TakeSlot(plr, target)
+			Shared.Add(bagOf(plr), back.class, back.count)
+		end
+	else
+		slot.count -= n
+		if slot.count <= 0 then src.slots[index] = nil end
+	end
+
+	local ok, why = G.GiveWeapon(plr, info.class, { count = n }, target)
+	if not ok then
+		Shared.Add(src, info.class, n)
+		toast(plr, tostring(why), true)
+	end
+	changed(plr, inst)
+end
+
+-- Hand slot -> bag or container: into the slot named (empty: it goes there;
+-- the same thing: tops it up; something else: they swap), or wherever it
+-- fits.
+local function fromHand(plr, hand, kind, index, amount)
+	hand = hand or G.ActiveSlot(plr)
+	local held = hand and G.GetSlot(plr, hand)
+	local dst, inst = boxFor(plr, kind or "bag")
+	if not (held and dst) then return end
+	local info = Shared.Info(held.class)
+	if not info then return end
+	local have = held.count or 1
+	local n = math.clamp(math.floor(amount or have), 1, have)
+
+	local target = index and index >= 1 and index <= dst.size and dst.slots[index] or nil
+	if index and index >= 1 and index <= dst.size and not target then
+		dst.slots[index] = { class = info.class, count = n }
+		takeFromHand(plr, hand, n)
+	elseif target and target.class == info.class then
+		local put = math.min(info.stack - target.count, n)
+		if put <= 0 then
+			toast(plr, "That stack is full", true)
+			return
+		end
+		target.count += put
+		takeFromHand(plr, hand, put)
+	elseif target then
+		if n ~= have then return end
+		local into = target
+		dst.slots[index] = { class = info.class, count = n }
+		G.TakeSlot(plr, hand)
+		local ok = G.GiveWeapon(plr, into.class, { count = into.count }, hand)
+		if not ok then
+			-- It cannot go in that hand (strict rules): undo.
+			dst.slots[index] = into
+			G.GiveWeapon(plr, info.class, itemOpts(held), hand)
+		end
+	else
+		local moved = Shared.Add(dst, info.class, n)
+		if moved == 0 then
+			toast(plr, kind == "box" and "That is full" or "Your bag is full", true)
+			return
+		end
+		takeFromHand(plr, hand, moved)
+		if moved < n then toast(plr, "Not all of it fit", true) end
+	end
+	changed(plr, inst)
+end
+
+-- Hand slot -> hand slot: the same thing merges, different things swap.
+local function moveHand(plr, a, b)
+	if not (a and b) or a == b then return end
+	local A, B = G.GetSlot(plr, a), G.GetSlot(plr, b)
+	if not A then return end
+	if B and B.class == A.class and Inventory.FreeSlots() then
+		local info = Shared.Info(A.class)
+		local put = math.min((info and info.stack or 1) - (B.count or 1), A.count or 1)
+		if put > 0 then
+			B.count = (B.count or 1) + put
+			takeFromHand(plr, a, put)
+			G.PushInventory(plr)
+		end
+		return
+	end
+	if not Inventory.CanUseSlot(A.class, b) or (B and not Inventory.CanUseSlot(B.class, a)) then
+		toast(plr, "That does not fit there", true)
+		return
+	end
+	local wasActive = G.ActiveSlot(plr) == a
+	local takenA = G.TakeSlot(plr, a)
+	local takenB = B and G.TakeSlot(plr, b)
+	G.GiveWeapon(plr, takenA.class, itemOpts(takenA), b)
+	if takenB then G.GiveWeapon(plr, takenB.class, itemOpts(takenB), a) end
+	if wasActive then G.SetActiveSlot(plr, b) end
+end
+
+local function useHand(plr, hand)
+	local held = hand and G.GetSlot(plr, hand)
+	local info = held and Shared.Info(held.class)
+	if not applyConsume(plr, info) then return end
+	takeFromHand(plr, hand, 1)
+	toast(plr, "Used " .. info.name)
 	push(plr)
 end
 
@@ -791,8 +916,16 @@ end
 local ACTIONS = {
 	use = function(plr, index) consume(plr, tonumber(index)) end,
 	drop = function(plr, index, all) drop(plr, tonumber(index), all == true) end,
-	equip = function(plr, index, hand) equip(plr, tonumber(index), tonumber(hand)) end,
-	stash = function(plr, hand, index) stash(plr, tonumber(hand), tonumber(index)) end,
+	equip = function(plr, index, hand) toHand(plr, "bag", tonumber(index), tonumber(hand)) end,
+	stash = function(plr, hand, index) fromHand(plr, tonumber(hand), "bag", tonumber(index)) end,
+	tohand = function(plr, kind, index, hand, n)
+		toHand(plr, kind == "box" and "box" or "bag", tonumber(index), tonumber(hand), tonumber(n))
+	end,
+	fromhand = function(plr, hand, kind, index, n)
+		fromHand(plr, tonumber(hand), kind == "box" and "box" or "bag", tonumber(index), tonumber(n))
+	end,
+	movehand = function(plr, a, b) moveHand(plr, tonumber(a), tonumber(b)) end,
+	usehand = function(plr, hand) useHand(plr, tonumber(hand)) end,
 	move = function(plr, fk, fi, tk, ti, n) move(plr, fk, tonumber(fi), tk, tonumber(ti), tonumber(n)) end,
 	quick = function(plr, fk, fi, n) quick(plr, fk, tonumber(fi), tonumber(n)) end,
 	takeall = function(plr) takeAll(plr) end,
@@ -813,6 +946,26 @@ local ACTIONS = {
 function Server.Start(ctx)
 	G = ctx.Glacier
 	Shared.DefineCvars(Config)
+
+	-- TEN FREE SLOTS: anything in any hand slot, as a stack. Off with
+	-- sv_survival_hotbar 0 for a mode that wants the engine's own rules.
+	if Config.Get("sv_survival_hotbar") ~= false then
+		Config.Set("mp_slots", 10)
+		Config.Set("mp_slotrules", "free")
+	end
+
+	-- Food and medicine are used from the hands with the trigger, through
+	-- the engine's own item path (ItemServer). Their modules say useTime;
+	-- what using one DOES is this pack's, so the hook is attached here.
+	for class, stats in pairs(ItemRegistry.All()) do
+		local info = Shared.Info(class)
+		if info and info.consume and not ItemRegistry.ServerHook(stats, "OnUse") then
+			stats.server = type(stats.server) == "table" and stats.server or {}
+			stats.server.OnUse = function(user)
+				return applyConsume(user, Shared.Info(class)) and "consume" or false
+			end
+		end
+	end
 
 	stateRemote = G.EnsureRemote(Shared.REMOTE_STATE, "RemoteEvent")
 	actionRemote = G.EnsureRemote(Shared.REMOTE_ACTION, "RemoteEvent")

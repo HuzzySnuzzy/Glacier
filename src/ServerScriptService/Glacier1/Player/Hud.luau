@@ -42,6 +42,77 @@ local function label(parent, props)
 	return l
 end
 
+-- THE HOTBAR: one cell per slot in play (mp_slots), rebuilt when that
+-- changes. Narrower cells past five, so ten still fit across the screen.
+local builtCount = 0
+
+local function buildHotbar()
+	if hotbar then hotbar:Destroy() end
+	table.clear(cells)
+	lastHotbar = nil
+
+	local count = Inventory.ActiveCount()
+	builtCount = count
+	local width = count <= 5 and 120 or 78
+
+	hotbar = Instance.new("Frame")
+	hotbar.BackgroundTransparency = 1
+	hotbar.AnchorPoint = Vector2.new(0.5, 1)
+	hotbar.Position = UDim2.new(0.5, 0, 1, -20)
+	hotbar.Size = UDim2.fromOffset(count * (width + 6) - 6, 58)
+	hotbar.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = hotbar
+
+	local named = not Inventory.FreeSlots()
+	for index = 1, count do
+		local cell = Instance.new("Frame")
+		cell.LayoutOrder = index
+		cell.Size = UDim2.fromOffset(width, 58)
+		cell.BackgroundColor3 = CELL_BG
+		cell.BackgroundTransparency = 0.35
+		cell.BorderSizePixel = 0
+		cell.Parent = hotbar
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 5)
+		corner.Parent = cell
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = ACTIVE
+		stroke.Thickness = 2
+		stroke.Enabled = false
+		stroke.Parent = cell
+
+		cells[index] = {
+			frame = cell,
+			stroke = stroke,
+			key = label(cell, {
+				Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(30, 14),
+				TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = Color3.fromRGB(170, 175, 180),
+			}),
+			-- The slot's name means something only when slots have rules.
+			slot = label(cell, {
+				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.fromOffset(80, 14),
+				TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.Gotham,
+				TextColor3 = Color3.fromRGB(130, 135, 140), Text = named and Inventory.SlotName(index) or "",
+			}),
+			name = label(cell, {
+				Position = UDim2.fromOffset(6, 18), Size = UDim2.new(1, -12, 0, 20),
+				TextSize = width > 100 and 15 or 12, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}),
+			ammo = label(cell, {
+				AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -3), Size = UDim2.fromOffset(100, 16),
+				TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium,
+				TextColor3 = Color3.fromRGB(200, 205, 210),
+			}),
+		}
+	end
+end
+
 function Hud.Init()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "Hud"
@@ -95,62 +166,7 @@ function Hud.Init()
 		Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(200, 205, 210), Text = "",
 	})
 
-	-- THE HOTBAR: one cell per slot the engine has (Inventory.SLOTS), so a
-	-- fifth slot added there appears here without a change.
-	hotbar = Instance.new("Frame")
-	hotbar.BackgroundTransparency = 1
-	hotbar.AnchorPoint = Vector2.new(0.5, 1)
-	hotbar.Position = UDim2.new(0.5, 0, 1, -20)
-	hotbar.Size = UDim2.fromOffset(Inventory.SLOT_COUNT * 126 - 6, 58)
-	hotbar.Parent = gui
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = hotbar
-
-	for index = 1, Inventory.SLOT_COUNT do
-		local cell = Instance.new("Frame")
-		cell.LayoutOrder = index
-		cell.Size = UDim2.fromOffset(120, 58)
-		cell.BackgroundColor3 = CELL_BG
-		cell.BackgroundTransparency = 0.35
-		cell.BorderSizePixel = 0
-		cell.Parent = hotbar
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 5)
-		corner.Parent = cell
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = ACTIVE
-		stroke.Thickness = 2
-		stroke.Enabled = false
-		stroke.Parent = cell
-
-		cells[index] = {
-			frame = cell,
-			stroke = stroke,
-			key = label(cell, {
-				Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(40, 14),
-				TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = Color3.fromRGB(170, 175, 180),
-			}),
-			slot = label(cell, {
-				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.fromOffset(80, 14),
-				TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.Gotham,
-				TextColor3 = Color3.fromRGB(130, 135, 140), Text = Inventory.SlotName(index),
-			}),
-			name = label(cell, {
-				Position = UDim2.fromOffset(6, 18), Size = UDim2.new(1, -12, 0, 20),
-				TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			}),
-			ammo = label(cell, {
-				AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -3), Size = UDim2.fromOffset(100, 16),
-				TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium,
-				TextColor3 = Color3.fromRGB(200, 205, 210),
-			}),
-		}
-	end
+	buildHotbar()
 end
 
 local function count(n)
@@ -171,6 +187,7 @@ local function keyFor(index)
 end
 
 local function updateHotbar()
+	if Inventory.ActiveCount() ~= builtCount then buildHotbar() end
 	hotbar.Visible = Config.cl_hotbar ~= false
 	if not hotbar.Visible then return end
 
@@ -178,12 +195,14 @@ local function updateHotbar()
 	-- changes, which is almost never between two frames.
 	local parts = { tostring(State.activeSlot) }
 	local rows = {}
-	for index = 1, Inventory.SLOT_COUNT do
+	for index = 1, builtCount do
 		local item = Inventory.Get(State, index)
 		local row = { key = keyFor(index) }
 		if item then
 			row.name = displayName(item.class)
-			if item.usesAmmo then
+			if (item.count or 1) > 1 then
+				row.ammo = "x" .. item.count
+			elseif item.usesAmmo then
 				-- The held weapon's live count; the others as they were left.
 				local held = index == State.activeSlot
 				local mag = held and State.currentAmmo or item.ammo
@@ -235,9 +254,13 @@ function Hud.Update()
 		or ""
 
 	local s = State.currentWeaponStats
+	local held = Inventory.Get(State, State.activeSlot)
 	if s then
 		weaponLabel.Text = type(s.name) == "string" and s.name or ""
-		if type(s.magSize) == "number" and s.magSize ~= math.huge then
+		if held and (held.count or 1) > 1 then
+			-- A stack in hand (ten bandages): how many, where ammo would be.
+			ammoLabel.Text = "x" .. held.count
+		elseif type(s.magSize) == "number" and s.magSize ~= math.huge then
 			ammoLabel.Text = ("%s / %s"):format(count(State.currentAmmo), count(State.reserveAmmo))
 		else
 			ammoLabel.Text = ""

@@ -850,6 +850,7 @@ section("Audio", "Feedback")
 
 cvarToggle("Audio", "snd_hitsound", "Hit sound", "A tone when you damage someone.")
 cvarSlider("Audio", "snd_hitsound_volume", "Hit sound volume", nil, 0, 1, 0.05, two)
+cvarSlider("Audio", "cl_falldamageVolume", "Fall damage sound", "Played when a landing hurts.", 0, 1, 0.05, two)
 
 section("Audio", "Simulation")
 

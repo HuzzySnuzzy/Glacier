@@ -233,7 +233,13 @@ local function useItem(plr, slot, now, hint)
 	setReady(plr, item.id, now + math.max(cooldown, MIN_INTERVAL))
 
 	if verdict == "consume" then
-		Glacier.TakeSlot(plr, slot)   -- pushes the inventory itself
+		-- ONE of a stack: the slot keeps the rest. A single item goes.
+		if (item.count or 1) > 1 then
+			item.count -= 1
+			Glacier.PushInventory(plr)
+		else
+			Glacier.TakeSlot(plr, slot)   -- pushes the inventory itself
+		end
 		return true, "consume"
 	end
 

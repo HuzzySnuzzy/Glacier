@@ -19,20 +19,29 @@ a workbench, and two floodlights.
 | Key | |
 |-----|---|
 | E (+use) | search a box, pick something up, open a crate or door, switch a lamp, craft at a bench |
-| I | the backpack: your bag on the left, what is selected under it, crafting or the open container on the right |
+| I | the backpack: your bag on the left, the hotbar and what is selected under it, crafting or the open container on the right |
+| 1-9, 0 | hotbar slots 1 to 10; mouse wheel and Q (last used) as well |
+| left click | with food or medicine in hand: use one (it takes a second) |
 | B | build mode for taking back what you built |
 
-**The backpack panel** has your bag, a **Hands** row (the four slots you
-hold things in -- the hotbar), and on the right crafting or the open
-container. Every slot works the same way:
+**The hotbar** has ten slots while this pack is loaded (it sets `mp_slots
+10` and `mp_slotrules free` on start; `sv_survival_hotbar 0` leaves the
+engine's four named slots alone). Any item goes in any slot, as a stack --
+ten bandages in slot 4 are one slot showing x10 -- and the held one's count
+shows bottom right where a gun's ammo would. Food and medicine are used
+straight from the hand with left click, one at a time.
+
+**The backpack panel** has your bag, the **Hotbar** (two rows of five, the
+held one outlined), and on the right crafting or the open container. Every
+slot -- bag, hotbar, container -- works the same way:
 
 | Mouse | |
 |-------|---|
-| drag | move it there -- into an empty slot, onto the same thing to top that stack up, onto something else to swap them. Bag onto a hand slot equips it; a hand slot onto the bag puts it away. Hold Ctrl while dropping to move just one. |
+| drag | move it there -- into an empty slot, onto the same thing to top that stack up, onto something else to swap them. Works between any two of bag, hotbar and container, both ways. Hold Ctrl while dropping to move just one. |
 | click | select it; the details below say what it is and offer its actions |
-| shift-click | send the whole stack across: bag to container, container to bag, hand to bag |
-| ctrl-click | send one across |
-| right-click | everything you can do with it: Use, Equip, Place, Store / Store one, Take / Take one, Split, Drop / Drop all, Put in bag |
+| shift-click | send the whole stack across: bag to the open container (or to the hotbar when none is open), container to bag, hotbar to the open container (or the bag) |
+| ctrl-click | the same, one at a time |
+| right-click | everything you can do with it: Use, To hotbar, Place, Store / Store one, Take / Take one, Split, Drop / Drop all, Put in bag / Put one in bag |
 
 With a container open: **Take all** (R) moves everything that fits into
 your bag, and **Store matching** (F) puts every stack from your bag that the
@@ -40,7 +49,7 @@ container already holds into it. Both keys only work while the panel is
 open -- in play R still reloads and F still inspects -- and are set by
 `cl_survival_key_takeall` and `cl_survival_key_store`. **Sort** (bag or
 container) merges stacks and orders them by category, then name. **Put
-away held** puts what is in your hands back in the bag. Escape closes the
+away held** puts the held slot's stack back in the bag. Escape closes the
 menu, then the panel.
 
 **Building.** Place puts a see-through copy where you look, resting on the
@@ -115,6 +124,7 @@ attribute (`Workbench`).
 | `sv_survival_thirst_minutes` | 20 | |
 | `sv_survival_starve_damage` | 2 | every 3 s at empty |
 | `sv_survival_loot_refill` | 300 | seconds before a searched box refills |
+| `sv_survival_hotbar` | 1 | ten free hotbar slots with stacks (sets `mp_slots` / `mp_slotrules`) |
 
 Commands (cheats): `survival_give <item> [count]` puts items in your bag;
 `survival_clearbuilds` removes every build and everything on the ground.
@@ -122,5 +132,5 @@ Commands (cheats): `survival_give <item> [count]` puts items in your bag;
 ## Not here yet
 
 Nothing is saved between servers. Builds belong to the map they were placed
-on and go when it changes. There is no structure health or raiding, no
-power network, and no splitting of stacks.
+on and go when it changes. There is no structure health or raiding, and
+no power network.

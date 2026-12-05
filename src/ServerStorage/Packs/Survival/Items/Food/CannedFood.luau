@@ -4,6 +4,9 @@
 return {
 	name = "Canned Food",
 	slot = "utility",
+	-- Held in a hand slot, the trigger uses one (the Survival pack says what
+	-- that does). This is how long it takes.
+	useTime = 1.0,
 
 	-- What the Survival system reads. Every field is optional.
 	survival = {

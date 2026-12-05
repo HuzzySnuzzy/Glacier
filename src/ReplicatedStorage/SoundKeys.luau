@@ -20,6 +20,10 @@ SoundKeys.Defs = {
 
 	jump         = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 0.5, range = 60 },
 	land         = { ids = {"rbxassetid://137033663835090"}, volume = 0.6, range = 80 },
+	-- A landing that HURTS, on top of the land thud: played for any landing
+	-- over sv_falldamage_safe (Player/Sounds), the same test that reports the
+	-- damage. Swap the id here to change it.
+	falldamage   = { ids = {"rbxassetid://155288625"}, volume = 0.8, range = 100 },
 
 	-- Weapon keys. Add one per weapon; WeaponServer already speaks in keys.
 	fire_default = { ids = {"rbxasset://sounds/action_get_up.mp3"}, volume = 0.8, range = 250 },
