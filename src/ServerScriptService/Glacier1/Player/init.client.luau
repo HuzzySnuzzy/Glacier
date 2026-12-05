@@ -25,6 +25,7 @@ local Bullets = require(script.Bullets)
 local Spectate = require(script.Spectate)
 local Flares = require(script.Flares)
 local PackSystems = require(script.PackSystems)
+local Hud = require(script.Hud)
 local SoundReceiver = require(script.SoundReceiver)
 local ServerDebug = require(script.ServerDebug)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
@@ -44,6 +45,7 @@ Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()
 Spectate.Init()
 Flares.Init()
+Hud.Init()
 SoundReceiver.Init()
 ServerDebug.Init()
 Vehicle.Init()
@@ -373,6 +375,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- off by the early returns, and a glare would hang on screen through a
 	-- death or a ride in a car.
 	Flares.Update(deltaTime)
+	Hud.Update()
 end)
 
 -- Server Sync

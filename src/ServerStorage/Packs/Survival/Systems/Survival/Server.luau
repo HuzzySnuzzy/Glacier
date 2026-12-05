@@ -152,9 +152,15 @@ local function on(signal, fn)
 	return nil
 end
 
+-- WHERE A PLAYER IS, on the server: their puppet's root. The client moves
+-- its own hull and syncs the puppet, so the server's RawBody stays wherever
+-- they spawned -- measuring from it put every bench out of reach and every
+-- drop at the spawn point. nil while they are dead.
 local function bodyOf(plr)
-	local body = G.RawBody(plr)
-	return (body and body:IsA("BasePart") and G.IsAlive(plr)) and body or nil
+	if not G.IsAlive(plr) then return nil end
+	local puppet = G.PuppetOf(plr)
+	local root = puppet and puppet.PrimaryPart
+	return root
 end
 
 --=====================================================================
@@ -186,13 +192,21 @@ local function inert(model)
 	end
 end
 
-local function groundNear(body)
-	local ahead = body.Position + body.CFrame.LookVector * 3
+-- The floor under a point, or a little below it if there is none.
+local function groundAt(position, ignore)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { body, dropsFolder }
-	local hit = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -30, 0), params)
-	return hit and hit.Position or (body.Position - Vector3.new(0, body.Size.Y / 2, 0))
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(position + Vector3.new(0, 2, 0), Vector3.new(0, -30, 0), params)
+	return hit and hit.Position or (position - Vector3.new(0, 3, 0))
+end
+
+-- A step in front of where the player faces.
+local function groundNear(root)
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude > 1e-3 then flat = flat.Unit end
+	return groundAt(root.Position + flat * 3, { root.Parent, dropsFolder })
 end
 
 local function spawnDrop(class, count, ground)
@@ -702,7 +716,8 @@ function Server.Start(ctx)
 	on("PlayerKilled", function(victim)
 		if typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
 		closeContainer(victim)
-		dropBag(victim, lastPos[victim] or Vector3.zero)
+		local at = lastPos[victim]
+		if at then dropBag(victim, groundAt(at, { dropsFolder, buildsFolder })) end
 		push(victim)
 	end)
 	-- A new map is somewhere else: what was built on the old one goes with it.
@@ -728,7 +743,7 @@ function Server.Start(ctx)
 			for _, plr in ipairs(Players:GetPlayers()) do
 				local body = bodyOf(plr)
 				if body then
-					lastPos[plr] = body.Position - Vector3.new(0, body.Size.Y / 2, 0)
+					lastPos[plr] = body.Position
 
 					local open = opened[plr]
 					if open then

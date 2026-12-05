@@ -613,7 +613,70 @@ cvarSlider("Video", "cl_bobamt_vert", "Bob amount, vertical", nil, 0, 8, 0.1, tw
 cvarSlider("Video", "cl_bobamt_lat", "Bob amount, lateral", nil, 0, 8, 0.1, two)
 cvarToggle("Video", "cl_bobCamera", "Bob the camera too", "GoldSrc behaviour.")
 
-section("Video", "Crosshair")
+section("Video", "Effects")
+
+cvarToggle("Video", "cl_tracers", "Bullet tracers")
+
+cvarToggle("Video", "r_glare", "Light glare",
+	"A halo and streak around bright lights you can see, and a wash over " ..
+	"the view when you look straight into one.")
+cvarSlider("Video", "r_glare_scale", "Glare strength",
+	"Times each light's own brightness.", 0, 3, 0.05, two)
+cvarToggle("Video", "r_flare", "Lens flare",
+	"Reflections strung across the screen when you look toward a bright light.")
+cvarSlider("Video", "r_flare_scale", "Flare strength",
+	"Times each light's own brightness.", 0, 3, 0.05, two)
+
+--=====================================================================
+-- VEHICLES
+--=====================================================================
+-- A SUBTAB under Video rather than a page of its own: everything here is a
+-- camera or a crosshair, and a top-level Vehicles tab that turned out to hold
+-- four camera settings would be a promise the page does not keep.
+
+newTab("Vehicles", true)
+section("Vehicles", "Camera")
+
+cvarSlider("Vehicles", "cl_vehicle_sensitivity", "Mouse sensitivity",
+	"Multiplier on your usual sensitivity while driving. A chase camera " ..
+	"sweeps a wider arc for the same wrist movement than aiming does.",
+	0.1, 2, 0.05, two)
+
+cvarToggle("Vehicles", "cl_vehicle_freelook", "Free look",
+	"The mouse orbits the camera. Off, it stays behind the car.")
+
+cvarSlider("Vehicles", "cl_vehicle_camautocenter", "Recentre after",
+	"Seconds of not touching the mouse before the camera swings back behind " ..
+	"the car. 0 leaves it where you pointed it.",
+	0, 6, 0.2, function(v)
+		if v <= 0 then return "off" end
+		return string.format("%.1f s", v)
+	end)
+
+cvarSlider("Vehicles", "cl_vehicle_camautorate", "Recentre speed",
+	"How quickly it swings back once it starts.", 0.5, 10, 0.1, two)
+
+section("Vehicles", "View")
+
+cvarSlider("Vehicles", "cl_vehicle_camdist", "Camera distance", nil, 8, 32, 0.5, two)
+cvarSlider("Vehicles", "cl_vehicle_camheight", "Camera height", nil, 1, 12, 0.2, two)
+cvarSlider("Vehicles", "cl_vehicle_campitch", "Camera pitch",
+	"Degrees. Negative looks down at the car.", -35, 10, 1, two)
+cvarSlider("Vehicles", "cl_vehicle_camlag", "Camera lag",
+	"Higher is stiffer; the camera follows the car more tightly.", 1, 20, 0.5, two)
+cvarSlider("Vehicles", "cl_vehicle_camfovgain", "Speed FOV",
+	"Extra field of view at the car's top speed.", 0, 40, 1, two)
+
+cvarToggle("Vehicles", "cl_vehicle_crosshair", "Show crosshair",
+	"There is nothing to aim while driving, so it is off by default.")
+
+--=====================================================================
+-- CROSSHAIR
+--=====================================================================
+-- Its own page: it was most of Video, and none of it is video.
+
+newTab("Crosshair")
+section("Crosshair", "Shape")
 
 --=====================================================================
 -- CROSSHAIR PREVIEW
@@ -635,8 +698,8 @@ do
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.new(1, 0, 0, 132)
-	Kit.Order(pages["Video"], row)
-	row.Parent = pages["Video"]
+	Kit.Order(pages["Crosshair"], row)
+	row.Parent = pages["Crosshair"]
 
 	local canvas = Instance.new("Frame")
 	canvas.AnchorPoint = Vector2.new(0.5, 0)
@@ -726,98 +789,50 @@ do
 end
 
 
-cvarToggle("Video", "cl_crosshair", "Crosshair")
-cvarToggle("Video", "cl_dynamiccrosshair", "Opens while moving")
-cvarSlider("Video", "cl_crosshairsize", "Size", nil, 0, 20, 1,
+cvarToggle("Crosshair", "cl_crosshair", "Crosshair")
+cvarToggle("Crosshair", "cl_dynamiccrosshair", "Opens while moving")
+cvarSlider("Crosshair", "cl_crosshairsize", "Size", nil, 0, 20, 1,
 	function(v) return string.format("%d", v) end)
-cvarSlider("Video", "cl_crosshairgap", "Gap", nil, 0, 20, 1,
+cvarSlider("Crosshair", "cl_crosshairgap", "Gap", nil, 0, 20, 1,
 	function(v) return string.format("%d", v) end)
-cvarSlider("Video", "cl_crosshairthickness", "Thickness", nil, 1, 8, 1,
+cvarSlider("Crosshair", "cl_crosshairthickness", "Thickness", nil, 1, 8, 1,
 	function(v) return string.format("%d", v) end)
-cvarToggle("Video", "cl_crosshairdot", "Centre dot")
-cvarToggle("Video", "cl_crosshair_drawoutline", "Outline")
+cvarToggle("Crosshair", "cl_crosshairdot", "Centre dot")
+cvarToggle("Crosshair", "cl_crosshair_drawoutline", "Outline")
 
-section("Video", "Crosshair colour")
+section("Crosshair", "Colour")
 
-colourSliders("Video", "cl_crosshaircolor", { "Red", "Green", "Blue" })
+colourSliders("Crosshair", "cl_crosshaircolor", { "Red", "Green", "Blue" })
 
 -- Alpha sits with R, G and B because that is where anyone looks for it, even
 -- though it is a separate cvar: Color3 has no alpha channel, and the game
 -- draws the crosshair's transparency from its own number.
-cvarSlider("Video", "cl_crosshairalpha", "Alpha",
+cvarSlider("Crosshair", "cl_crosshairalpha", "Alpha",
 	"1 is solid, 0 is invisible.", 0, 1, 0.01, two)
 
-section("Video", "World")
+--=====================================================================
+-- INTERFACE
+--=====================================================================
+-- What is drawn over the game, and how it talks to you.
 
-cvarToggle("Video", "cl_tracers", "Bullet tracers")
+newTab("Interface")
+section("Interface", "HUD")
 
-section("Video", "Lights")
+cvarToggle("Interface", "cl_hud", "Health and ammo",
+	"Health and armour bottom left, what you hold and its ammo bottom right.")
 
-cvarToggle("Video", "r_glare", "Light glare",
-	"A halo and streak around bright lights you can see, and a wash over " ..
-	"the view when you look straight into one.")
-cvarSlider("Video", "r_glare_scale", "Glare strength",
-	"Times each light's own brightness.", 0, 3, 0.05, two)
-cvarToggle("Video", "r_flare", "Lens flare",
-	"Reflections strung across the screen when you look toward a bright light.")
-cvarSlider("Video", "r_flare_scale", "Flare strength",
-	"Times each light's own brightness.", 0, 3, 0.05, two)
+section("Interface", "Use prompts")
 
-section("Video", "Use prompts")
-
-cvarToggle("Video", "cl_usePrompts", "Show use prompts",
+cvarToggle("Interface", "cl_usePrompts", "Show use prompts",
 	"A label on the thing you are looking at, saying what the use key " ..
 	"will do to it. Turning this off hides the label; it does not change " ..
 	"what the key picks up.")
-cvarToggle("Video", "cl_useLos", "Require line of sight",
+cvarToggle("Interface", "cl_useLos", "Require line of sight",
 	"You must be able to see a thing to use it, rather than reaching " ..
 	"through the wall it is behind.")
-cvarSlider("Video", "cl_useSlack", "Aim forgiveness",
+cvarSlider("Interface", "cl_useSlack", "Aim forgiveness",
 	"Studs of slop around a thing's own size. Higher is easier to point at " ..
 	"and quicker to grab the wrong one of two.", 0, 5, 0.1, two)
-
---=====================================================================
--- VEHICLES
---=====================================================================
--- A SUBTAB under Video rather than a page of its own: everything here is a
--- camera or a crosshair, and a top-level Vehicles tab that turned out to hold
--- four camera settings would be a promise the page does not keep.
-
-newTab("Vehicles", true)
-section("Vehicles", "Camera")
-
-cvarSlider("Vehicles", "cl_vehicle_sensitivity", "Mouse sensitivity",
-	"Multiplier on your usual sensitivity while driving. A chase camera " ..
-	"sweeps a wider arc for the same wrist movement than aiming does.",
-	0.1, 2, 0.05, two)
-
-cvarToggle("Vehicles", "cl_vehicle_freelook", "Free look",
-	"The mouse orbits the camera. Off, it stays behind the car.")
-
-cvarSlider("Vehicles", "cl_vehicle_camautocenter", "Recentre after",
-	"Seconds of not touching the mouse before the camera swings back behind " ..
-	"the car. 0 leaves it where you pointed it.",
-	0, 6, 0.2, function(v)
-		if v <= 0 then return "off" end
-		return string.format("%.1f s", v)
-	end)
-
-cvarSlider("Vehicles", "cl_vehicle_camautorate", "Recentre speed",
-	"How quickly it swings back once it starts.", 0.5, 10, 0.1, two)
-
-section("Vehicles", "View")
-
-cvarSlider("Vehicles", "cl_vehicle_camdist", "Camera distance", nil, 8, 32, 0.5, two)
-cvarSlider("Vehicles", "cl_vehicle_camheight", "Camera height", nil, 1, 12, 0.2, two)
-cvarSlider("Vehicles", "cl_vehicle_campitch", "Camera pitch",
-	"Degrees. Negative looks down at the car.", -35, 10, 1, two)
-cvarSlider("Vehicles", "cl_vehicle_camlag", "Camera lag",
-	"Higher is stiffer; the camera follows the car more tightly.", 1, 20, 0.5, two)
-cvarSlider("Vehicles", "cl_vehicle_camfovgain", "Speed FOV",
-	"Extra field of view at the car's top speed.", 0, 40, 1, two)
-
-cvarToggle("Vehicles", "cl_vehicle_crosshair", "Show crosshair",
-	"There is nothing to aim while driving, so it is off by default.")
 
 --=====================================================================
 -- AUDIO

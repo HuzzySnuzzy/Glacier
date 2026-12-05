@@ -39,11 +39,11 @@ local last = {}   -- [player] = os.clock() of the last accepted use
 
 Players.PlayerRemoving:Connect(function(plr) last[plr] = nil end)
 
--- How far the body is from the thing's SURFACE, near enough: from its
+-- How far the player is from the thing's SURFACE, near enough: from its
 -- centre, less half its size. A long table is used from its end, not only
 -- from beside its middle -- the same allowance Interact makes when it offers
 -- the prompt, so the server does not refuse what the client was shown.
-local function reach(body, instance)
+local function reach(at, instance)
 	local cf, size
 	if instance:IsA("BasePart") then
 		cf, size = instance.CFrame, instance.Size
@@ -54,7 +54,7 @@ local function reach(body, instance)
 	else
 		return math.huge
 	end
-	local local_ = cf:PointToObjectSpace(body.Position)
+	local local_ = cf:PointToObjectSpace(at)
 	local half = size / 2
 	local outside = Vector3.new(
 		math.max(math.abs(local_.X) - half.X, 0),
@@ -72,12 +72,18 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	local now = os.clock()
 	if last[plr] and now - last[plr] < 1 / RATE then return end
 
-	local body = Glacier.RawBody(plr)
-	if not body then return end
-	-- The prompt's own range, with a little slack for the body having moved
-	-- since the client measured.
-	local range = (tonumber(Config.Values.sv_pickupRange) or 12) + 2
-	if reach(body, instance) > range then return end
+	-- WHERE THE PLAYER IS, which on the server is the PUPPET: the client
+	-- moves its own hull and syncs the puppet, so the server's RawBody sits
+	-- wherever they spawned. Measuring from it refused every use made more
+	-- than a few studs from the spawn point. Same source the weapon pickup
+	-- range uses.
+	local at = Glacier.PositionOf(plr, "player")
+	if not at then return end
+	-- The prompt's own range, with slack for the client having measured from
+	-- its own (newer) position, and for the puppet's root sitting above the
+	-- hull's centre.
+	local range = (tonumber(Config.Values.sv_pickupRange) or 12) + 4
+	if reach(at, instance) > range then return end
 
 	last[plr] = now
 	usedEvent:Fire(plr, instance)

@@ -471,11 +471,19 @@ function Weapons.Update()
 		end
 	end
 	-- ---- inspect ----
-	-- Consumed unconditionally, even when refused: a queued inspect that
-	-- fires the moment a reload ends is not what the player asked for.
+	-- A press during a reload or a use is dropped: an inspect that fires the
+	-- moment a reload ends is not what the player asked for. A press during
+	-- the DRAW is kept until the draw ends -- pulling a weapon out and
+	-- looking at it is the most natural moment to press the key, and
+	-- dropping that press is why the key seemed to work only sometimes.
 	if State.inspectRequested then
 		State.inspectRequested = false
-		if not isBusy and s.viewmodelAnims and s.viewmodelAnims.Inspect then
+		local _, why = busy()
+		if why == "equipping" or not isBusy then State.inspectQueued = true end
+	end
+	if State.inspectQueued and not isBusy then
+		State.inspectQueued = false
+		if s.viewmodelAnims and s.viewmodelAnims.Inspect then
 			Visuals.PlayAnim("Inspect", 0.1)
 			Sounds.Push("weapon", "Inspect")
 		end

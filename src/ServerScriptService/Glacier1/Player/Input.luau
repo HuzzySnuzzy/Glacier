@@ -520,6 +520,19 @@ local function execLine(line)
 	end
 end
 
+-- A KNOWN one-shot command's key went down. The engine's own (togglemenu,
+-- toggleconsole) are announced on ActionPressed and handled by whoever owns
+-- them; one a pack defined has no such listener, so it is run as a console
+-- line -- which is what its Config.Command is for. Announced either way.
+local function pressCommand(cmd, def)
+	if def and def.exec then
+		execLine(cmd)
+		Input.ActionPressed:Fire(cmd)
+	else
+		applyPress(cmd)
+	end
+end
+
 -- A bound key going down. `source` identifies the holder for button counting.
 local function dispatchDown(cmd, source)
 	local def = COMMANDS[cmd]
@@ -717,7 +730,7 @@ function makeAction(cmd, def)
 			-- pair, so counting them individually would double-count.
 			buttonPress(cmd, "action")
 		else
-			applyPress(cmd)
+			pressCommand(cmd, def)
 		end
 	end)
 
@@ -752,6 +765,7 @@ function Input.DefineCommand(command, def, defaultKey)
 		label = def.label or command,
 		button = false,
 		modalPassthrough = def.modalPassthrough == true,
+		exec = true,
 	}
 	makeAction(command, COMMANDS[command])
 	syncActionBindings()
@@ -1068,7 +1082,7 @@ local function bindModalPassthrough()
 		if def and def.modalPassthrough then
 			-- Press only. A held command here would need release tracking the
 			-- disabled context can't provide.
-			applyPress(cmd)
+			pressCommand(cmd, def)
 		end
 	end))
 end

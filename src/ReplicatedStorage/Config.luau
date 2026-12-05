@@ -555,6 +555,8 @@ Define("cl_bulletHoles", true, FCVAR.CLIENT)
 Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://5713307085", FCVAR.CLIENT)
 
+Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo (Player/Hud)
+
 --=====================================================================
 -- LIGHT GLARE / LENS FLARE  (Player/Flares)
 --=====================================================================
@@ -719,14 +721,17 @@ Define("spec_freecamMaxSpeed", 300, FCVAR.CLIENT)
 -- DEBUG
 --=====================================================================
 
-Define("cl_debugHud", true, FCVAR.CLIENT)
-Define("cl_debugGraph", true, FCVAR.CLIENT)
-Define("cl_debugWeapon", true, FCVAR.CLIENT)
+-- Off by default: they are for whoever is working on the engine, and a
+-- player's screen is not theirs. Settings > Network > Debug turns them on.
+-- The HUD a player needs -- health, armour, ammo -- is Player/Hud (cl_hud).
+Define("cl_debugHud", false, FCVAR.CLIENT)
+Define("cl_debugGraph", false, FCVAR.CLIENT)
+Define("cl_debugWeapon", false, FCVAR.CLIENT)
 Define("cl_debugHull", false, FCVAR.CLIENT)
 Define("cl_debugVectors", false, FCVAR.CLIENT)
 Define("cl_debugGraphScale", 0, FCVAR.CLIENT)             -- 0 = auto ceiling
 
-Define("cl_serverDebug", true, FCVAR.CLIENT)
+Define("cl_serverDebug", false, FCVAR.CLIENT)
 Define("cl_serverDebugPlayers", false, FCVAR.CLIENT)      -- per-player rows; needs sv_cheats
 Define("cl_serverDebugScale", 1, FCVAR.CLIENT)
 Define("sv_debugSnapshotHz", 5, FCVAR.REPLICATED)         -- broadcast rate; 0 = off

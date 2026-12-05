@@ -326,9 +326,14 @@ function Shared.PlayerInside(boxFrame, size)
 	local Players = game:GetService("Players")
 	local half = size / 2 + Vector3.new(1, 2.5, 1)
 	for _, plr in ipairs(Players:GetPlayers()) do
+		-- The puppet, which is where a player IS on every machine: on the
+		-- server their hull never moves from the spawn point, and on another
+		-- client it is the puppet that is drawn where they are.
 		local body = workspace:FindFirstChild(plr.UserId .. "RawBody")
-		if body and body:IsA("BasePart") then
-			local p = boxFrame:PointToObjectSpace(body.Position)
+		local puppet = body and body:FindFirstChild("Puppet")
+		local root = (puppet and puppet:IsA("Model") and puppet.PrimaryPart) or body
+		if root and root:IsA("BasePart") then
+			local p = boxFrame:PointToObjectSpace(root.Position)
 			if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
 				return true
 			end
