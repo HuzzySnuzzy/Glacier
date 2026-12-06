@@ -221,7 +221,6 @@ local function attachWeapon(puppet, class)
 	weapon:SetAttribute("IsEquippedWeapon", true)
 	for _, d in ipairs(weapon:GetDescendants()) do
 		if d:IsA("BasePart") then
-			d.Anchored = false
 			d.CanCollide = false
 			d.CanQuery = false
 			d.CanTouch = false
@@ -233,6 +232,7 @@ local function attachWeapon(puppet, class)
 
 	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
 	if not handle then weapon:Destroy() return nil end
+	ItemRegistry.HoldTogether(weapon, handle)
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")
 	local grip = Instance.new("Motor6D")

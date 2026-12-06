@@ -412,7 +412,6 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 		if v:IsA("BasePart") then
 			v.CanCollide = false
 			v.CanQuery = false
-			v.Anchored = false   -- a Motor6D chain can't contain anchored parts
 			v.Massless = true
 		end
 	end
@@ -425,6 +424,9 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 		warn(weaponName .. " has no parts to hold")
 		return
 	end
+	-- A Motor6D chain can't contain anchored parts: unanchored, and any
+	-- loose part welded to the handle so it comes along.
+	require(ReplicatedStorage:WaitForChild("ItemRegistry")).HoldTogether(weapon, handle)
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")
 	if not armGrip then return end

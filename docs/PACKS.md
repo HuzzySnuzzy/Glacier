@@ -93,6 +93,11 @@ Model of that name at the `ReplicatedStorage` root instead of the item's own
 themselves: the Entropy Station pack's buildables are carried as a packed kit box.
 The floor and anything placed still use the item's own model.
 
+**Save models anchored**, as they sit in the world. Whatever is put in a hand
+(yours in first person, the puppet others see, an NPC's) is unanchored on
+the way, and any part held only by being anchored is welded to the held part
+first, so a multi-part model comes along in one piece.
+
 **Where the hand holds it:** a `GripAttachment` in the held model's
 `PrimaryPart` (or first part) is the point, and turn, that sits in the fist.
 A model without one can say it on the module instead: `grip = CFrame.new(0,

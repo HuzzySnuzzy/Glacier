@@ -333,6 +333,26 @@ local function heldLike(handle, hold)
 	return CFrame.fromMatrix(p, cols[1], cols[2], cols[3])
 end
 
+-- READY TO HOLD: a clone of a model about to be jointed to a hand. A
+-- Motor6D cannot move an ANCHORED part -- it stays where it is and the hand
+-- moves without it -- and a model saved for the world is anchored (every
+-- placeholder box is). So all of it is unanchored, and any other part that
+-- was held in place only by being anchored is welded to the handle first,
+-- where it is, so it comes along instead of being left behind.
+function ItemRegistry.HoldTogether(model, handle)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Anchored and d ~= handle and handle then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = d
+				weld.Parent = handle
+			end
+			d.Anchored = false
+		end
+	end
+end
+
 -- WHERE THE HAND HOLDS IT: the grip joint's C1 -- the point (and turn) in
 -- the held model's `handle` part that sits in the fist. `armGrip` is the
 -- arm's grip CFrame (its RightGripAttachment); `view` is "viewmodel" or

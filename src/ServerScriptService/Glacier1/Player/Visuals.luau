@@ -1331,6 +1331,10 @@ local function updateViewmodelWeapon(viewmodel)
 		rebuildVmTracks(viewmodel)
 		return
 	end
+	-- Unanchored, or the grip below cannot move it: a world model is saved
+	-- anchored (every placeholder box is), and an anchored part stays put
+	-- while the hand moves on without it. The puppet always did this.
+	ItemRegistry.HoldTogether(weapon, handle)
 
 	local armGrip = vmHand:FindFirstChild(GRIP_ATT)
 	if not armGrip then
