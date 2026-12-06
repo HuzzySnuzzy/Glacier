@@ -31,6 +31,7 @@ local model, npc = Glacier.SpawnNPC("soldier", cframeAtFeet, { roam = 50 })
 | `ai_ignoreplayers 1` | NPCs do not see players (cheat) |
 | `sv_npc_max` | how many may be alive at once (32) |
 | `sv_npc_corpsetime` | seconds a body lies (15) |
+| `sv_damagelog 1` | every hit a player takes is printed in their console: how much, where, and from whom (a player, an NPC with its weapon, or the world) |
 
 ## The body
 
@@ -44,6 +45,11 @@ player's is held. Nothing is dressed on it and nothing is posed.
   stays on the floor down slopes, falls with `sv_gravity` off an edge, and
   jumps with `sv_jump_impulse`. The puppet rides a hip's height above the
   feet.
+- **Collision:** the hull is the player's (2 × 5 × 2) and is held out of
+  walls by the player's own collision code (`ReplicatedStorage.HullCollision`,
+  shared with `Player/Physics`). That code tests the real shape of wedges and
+  meshes and pushes the hull out of anything it ends up inside, so a wall that
+  stops a player stops an NPC too.
 - **Animation:** the server sends each NPC's state to clients (`NPCSync`):
   root, look pitch, animation state (Idle / Walk / Sprint / Jump / Fall) and
   speed, and weapon. That is what a player's client sends for its own body.
@@ -135,7 +141,12 @@ a `reaction` delay before the first shot, fires in bursts (automatic) or at a
 pace (semi-automatic), side-steps now and then, and reloads.
 
 **Melee** (`melee`, used when it has no gun) is a blow at `range` studs. It
-lands if you are still in reach after `windup` seconds. Its look is
+lands if you are still in reach after `windup` seconds, measured from where
+players see the NPC (a beat behind the server), not from a step ahead.
+
+**Reacting.** A shot NPC knows who shot it and turns to them. It only fires
+once it has them in view and its `reaction` time has passed. Reaction is to
+*seeing* someone, not to knowing of them. Its look is
 `animations.Melee`, if the kind has one.
 
 NPCs are tagged `AimAssistTarget` (controller aim assist helps onto them),

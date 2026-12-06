@@ -49,6 +49,38 @@ task.spawn(function()
 	warn("[Score] PlayerKilled never appeared; kills and deaths will not count.")
 end)
 
+-- THE DAMAGE LOG (sv_damagelog 1): every hit a player takes, told to them
+-- in their console -- how much, where, and who or what dealt it. A player,
+-- an NPC by its kind and weapon, or "the world" (falls, hunger).
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+local function sourceName(attacker)
+	if typeof(attacker) ~= "Instance" then return "the world" end
+	if attacker:IsA("Player") then return attacker.Name end
+	local kind = attacker:GetAttribute("NPC")
+	if kind then
+		local weapon = attacker:GetAttribute("NPCWeapon")
+		return ("%s (NPC%s)"):format(kind, weapon and (", " .. weapon) or ", melee")
+	end
+	return attacker.Name
+end
+
+task.spawn(function()
+	local deadline = os.clock() + 20
+	repeat
+		local ok = pcall(Glacier.On, "Damaged", function(model, damage, attacker, group)
+			if Config.Values.sv_damagelog ~= true then return end
+			local victim, kind = Glacier.Identify(model)
+			if kind ~= "player" or typeof(victim) ~= "Instance" then return end
+			Glacier.Tell(victim, ("[damage] -%d %s from %s%s"):format(
+				tonumber(damage) or 0, tostring(group or "?"), sourceName(attacker),
+				attacker == victim and "  (YOURSELF)" or ""))
+		end)
+		if ok then return end
+		task.wait(0.25)
+	until os.clock() > deadline
+end)
+
 task.spawn(function()
 	while true do
 		for _, plr in ipairs(Players:GetPlayers()) do

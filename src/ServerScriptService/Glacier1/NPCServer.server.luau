@@ -69,6 +69,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
@@ -85,7 +86,6 @@ local PLACE_EVERY = 0.1              -- the server's own copy of the body
 local HISTORY_SECONDS = 1            -- for rewound hit boxes
 local SYNC_BATCH = 7                 -- packets per NPCSync event (unreliable size limit)
 local STEP_UP = 2.2                  -- the highest step it walks up
-local HULL_W = 1.8                   -- the width it collides with walls at
 
 -- What a definition leaves out. Every field is optional.
 local DEFAULTS = {
@@ -349,6 +349,11 @@ end
 local solidParams = RaycastParams.new()
 solidParams.FilterType = Enum.RaycastFilterType.Exclude
 solidParams.RespectCanCollide = true
+-- The same, for overlap tests (HullCollision), as a player's movement makes.
+local solidOverlap = OverlapParams.new()
+solidOverlap.FilterType = Enum.RaycastFilterType.Exclude
+solidOverlap.MaxParts = 16
+pcall(function() solidOverlap.RespectCanCollide = true end)
 local solidAt = -1
 local frameNo = 0          -- counted by the Heartbeat below
 
@@ -361,8 +366,14 @@ local function solid()
 			if body then table.insert(ignore, body) end
 		end
 		solidParams.FilterDescendantsInstances = ignore
+		solidOverlap.FilterDescendantsInstances = ignore
 	end
 	return solidParams
+end
+
+local function solidOverlaps()
+	solid()
+	return solidOverlap
 end
 
 -- Nothing solid between the two points.
@@ -492,8 +503,9 @@ end
 -- edge, and jumping with sv_jump_impulse when asked.
 
 local function sweep(npc, delta)
-	local height = 5 - STEP_UP - 0.2
-	local size = Vector3.new(HULL_W, height, HULL_W)
+	local hull = npc.hullSize
+	local height = hull.Y - STEP_UP - 0.2
+	local size = Vector3.new(hull.X, height, hull.Z)
 	local center = npc.pos + Vector3.new(0, STEP_UP + 0.1 + height / 2, 0)
 	local out = Vector3.zero
 	local remaining = delta
@@ -504,7 +516,7 @@ local function sweep(npc, delta)
 			out += remaining
 			break
 		end
-		local move = remaining.Unit * math.max(hit.Distance - 0.05, 0)
+		local move = remaining.Unit * math.max(hit.Distance - HullCollision.SKIN, 0)
 		out += move
 		local n = flat(hit.Normal)
 		if n.Magnitude < 1e-3 then break end
@@ -547,11 +559,28 @@ local function moveBody(npc, dt)
 		npc.vy = 0
 		npc.grounded = true
 	else
-		if fall > 0 and workspace:Raycast(pos + Vector3.new(0, 5, 0), Vector3.new(0, fall + 0.1, 0), solid()) then
+		if fall > 0 and workspace:Raycast(pos + Vector3.new(0, npc.hullSize.Y, 0), Vector3.new(0, fall + 0.1, 0), solid()) then
 			npc.vy, fall = 0, 0   -- a ceiling
 		end
 		pos += Vector3.new(0, fall, 0)
 		npc.grounded = false
+	end
+
+	-- OUT OF ANYTHING IT ENDED UP IN, by the player's own depenetration
+	-- (HullCollision). A sweep cannot see a wall it starts inside, so one
+	-- slip into geometry -- a corner, a spawn against a wall, a landing --
+	-- would otherwise let it walk straight through. Still wedged after the
+	-- push: back to where it was this frame.
+	local half = npc.hullSize.Y / 2
+	local centre = pos + Vector3.new(0, half, 0)
+	local pushed, pushes = HullCollision.Depenetrate(centre, npc.hullSize, solidOverlaps())
+	if pushes and pushes > 0 then
+		if HullCollision.IsOccupied(pushed, npc.hullSize, solidOverlaps(), 0.05) then
+			pos = npc.pos
+			npc.vel = Vector3.zero
+		else
+			pos = pushed - Vector3.new(0, half, 0)
+		end
 	end
 	npc.pos = pos
 end
@@ -874,6 +903,19 @@ local function shoot(npc, now)
 	end
 end
 
+-- Where players SEE it: every client draws an NPC a beat behind the server
+-- (cl_interp), so a blow is measured from there -- not from a step ahead
+-- that nobody can see, which landed swipes from out of reach.
+local DRAWN_BEHIND = 0.1
+local sampleHistory   -- defined with the history, below
+
+local function drawnRoot(npc)
+	if sampleHistory and #npc.history > 0 then
+		return sampleHistory(npc, workspace:GetServerTimeNow() - DRAWN_BEHIND).Position
+	end
+	return npc.pos + Vector3.new(0, npc.hip, 0)
+end
+
 -- MELEE: a blow at arm's length. It lands if the target is still in reach
 -- when the swing comes down. The body plays the kind's Melee animation if
 -- it has one (animations.Melee); players have none of their own.
@@ -885,7 +927,7 @@ local function melee(npc, now)
 	local point = aimPointOf(target, false)
 	if not point then return end
 	local reach = m.range or 3.5
-	local d = point - (npc.pos + Vector3.new(0, npc.hip, 0))
+	local d = point - drawnRoot(npc)
 	if flat(d).Magnitude > reach + 0.5 or math.abs(d.Y) > 4 then return end
 
 	npc.nextMelee = now + (m.cooldown or 1.2)
@@ -895,7 +937,7 @@ local function melee(npc, now)
 		if not npc.alive or not Glacier.IsAlive(target) then return end
 		local p2 = aimPointOf(target, false)
 		if not p2 then return end
-		local d2 = p2 - (npc.pos + Vector3.new(0, npc.hip, 0))
+		local d2 = p2 - drawnRoot(npc)
 		if flat(d2).Magnitude <= reach + 1.25 and math.abs(d2.Y) <= 4.5 then
 			Glacier.Damage(target, m.damage or 25, { hitPart = "Torso", attacker = npc.model })
 			local key = npc.def.sounds and npc.def.sounds.melee
@@ -927,12 +969,17 @@ local function think(npc, now, dt)
 	end
 
 	if seen then
-		if npc.target ~= seen then
-			npc.target = seen
+		-- THE REACTION is to SEEING them, not to knowing of them: being shot
+		-- names the shooter as the target before it has turned round, and
+		-- keying this on the target changing let it fire the instant it
+		-- did -- shoot one in the back and the shot came straight back.
+		if npc.spotted ~= seen then
+			npc.spotted = seen
 			npc.acquiredAt = now
 			npc.nextFire = math.max(npc.nextFire or 0, now + def.reaction * rand(0.7, 1.3))
 			npc.burstLeft = math.floor(pick(def.burst) + 0.5)
 		end
+		npc.target = seen
 		npc.visible = true
 		npc.lastSeenPos = point
 		npc.lastSeenAt = now
@@ -940,6 +987,7 @@ local function think(npc, now, dt)
 		npc.state = (dist <= engageRange(npc) + (npc.stats and 0 or 1)) and "attack" or "chase"
 	else
 		npc.visible = false
+		npc.spotted = nil
 		if npc.target and (not Glacier.IsAlive(npc.target) or now - (npc.lastSeenAt or 0) > def.memory) then
 			npc.target = nil
 		end
@@ -1065,7 +1113,7 @@ local function recordHistory(npc, t)
 	while #h > 2 and t - h[1].t > HISTORY_SECONDS do table.remove(h, 1) end
 end
 
-local function sampleHistory(npc, t)
+function sampleHistory(npc, t)
 	local h = npc.history
 	if #h == 0 then return rootCF(npc) end
 	if t >= h[#h].t then return h[#h].cf end
@@ -1182,10 +1230,11 @@ Health.Damaged.Event:Connect(function(model, _, attacker)
 		npc.awareness = npc.awareness or setmetatable({}, { __mode = "k" })
 		npc.awareness[attacker] = math.max(npc.awareness[attacker] or 0, 0.8)
 		if not npc.visible then
+			-- Knows who and where, not yet seen: it turns and goes, and
+			-- only fires once it has them in view and has reacted.
 			npc.target = attacker
 			npc.lastSeenPos = aimPointOf(attacker, false) or npc.lastSeenPos
 			npc.lastSeenAt = now
-			npc.acquiredAt = npc.acquiredAt or now
 		end
 	end
 end)
@@ -1305,6 +1354,7 @@ function API.Spawn(name, where, opts)
 		vy = 0,
 		grounded = true,
 		hip = 3,
+		hullSize = body.Size,
 		history = {},
 		state = "roam",
 		faceMove = true,
@@ -1319,6 +1369,13 @@ function API.Spawn(name, where, opts)
 		if not ok then warn("[NPC] " .. def.name .. " build: " .. tostring(err)) end
 	end
 
+	-- Spawned into a wall: out of it first.
+	do
+		local half = npc.hullSize.Y / 2
+		local centre = npc.pos + Vector3.new(0, half, 0)
+		local pushed = HullCollision.Depenetrate(centre, npc.hullSize, solidOverlaps())
+		npc.pos = pushed - Vector3.new(0, half, 0)
+	end
 	place(npc)
 	body.Parent = folder
 	CollectionService:AddTag(puppet, AIM_TAG)
