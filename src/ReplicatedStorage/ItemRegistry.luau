@@ -363,21 +363,27 @@ end
 --      GripAttachment would say): set it in the module, no Studio needed.
 --   3. neither -- a placeholder box. The puppet holds it at its centre, as
 --      always. The viewmodel holds it LIKE ANOTHER (HoldLike): as that
---      weapon is held, and the second value returned is that weapon's
---      handle name, for the caller to give this handle -- its animations
---      move the part of that name, so they move this one too.
+--      weapon is held.
 --   4. nothing to hold it like: by one end, the rest out past the fist.
+--
+-- In the viewmodel, an item held like another also gets, as a second value,
+-- that weapon's handle name, for the caller to give this handle whichever
+-- of 1-3 placed it: that weapon's animations move the part of that name.
 function ItemRegistry.GripFor(name, handle, armGrip, view, fallback)
+	local hold = nil
+	if view == "viewmodel" then
+		local ref = ItemRegistry.HoldLike(name, fallback)
+		hold = ref and holdOf(ref)
+	end
+	local rename = hold and hold.handleName or nil
 	local att = handle and handle:FindFirstChild("GripAttachment")
-	if att and att:IsA("Attachment") then return att.CFrame end
+	if att and att:IsA("Attachment") then return att.CFrame, rename end
 	local _, stats = ItemRegistry.Resolve(name)
-	if type(stats) == "table" and typeof(stats.grip) == "CFrame" then return stats.grip end
+	if type(stats) == "table" and typeof(stats.grip) == "CFrame" then return stats.grip, rename end
 	if view ~= "viewmodel" or not (handle and handle:IsA("BasePart")) or typeof(armGrip) ~= "CFrame" then
 		return CFrame.identity
 	end
-	local ref = ItemRegistry.HoldLike(name, fallback)
-	local hold = ref and holdOf(ref)
-	if hold then return heldLike(handle, hold), hold.handleName end
+	if hold then return heldLike(handle, hold), rename end
 	-- Out of the fist is the arm's -Y (its hand end), in the handle's space.
 	local out = armGrip.Rotation:VectorToObjectSpace(Vector3.new(0, -1, 0))
 	local size = handle.Size
