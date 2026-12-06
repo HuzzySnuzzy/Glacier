@@ -753,7 +753,18 @@ local function cycleRatio(state, speed)
 end
 
 local function isCycleState(name)
-	return name == "Walk" or name == "Sprint" or name == "CrouchWalk"
+	return name == "Walk" or name == "Sprint" or name == "CrouchWalk" or name == "Climb"
+end
+
+-- HOW FAST THE CLIMB PLAYS: your speed along the ladder over CLIMB_REF, as
+-- Roblox's Animate plays its climb (speed / 12) -- backwards going down, and
+-- stopped on its frame while you hang still.
+local CLIMB_REF = 12
+local function climbRatio()
+	local v = State.velocity or Vector3.zero
+	local along = v.Magnitude
+	if along < 0.5 then return 0 end
+	return math.clamp(((v.Y < -0.5) and -along or along) / CLIMB_REF, -2, 2)
 end
 
 -- ROBLOX'S DEFAULT JUMP, timed as its Animate script times it: the jump
@@ -792,7 +803,9 @@ local function updateLocomotion(speed, isMoving)
 	-- ---- decide the state ----
 	local targetState = "Idle"
 
-	if not isGrounded then
+	if State.onLadder and tracks.Climb then
+		targetState = "Climb"
+	elseif not isGrounded then
 		local since = (State.gameTime or 0) - (State.jumpStartTime or -math.huge)
 		targetState = (tracks.Jump and since >= 0 and since < JUMP_POSE_TIME) and "Jump" or "Fall"
 	elseif State.isProne and tracks.Prone then
@@ -805,7 +818,8 @@ local function updateLocomotion(speed, isMoving)
 			or "Walk"
 	end
 
-	local ratio = isCycleState(targetState) and cycleRatio(targetState, speed) or 1
+	local ratio = (targetState == "Climb" and climbRatio())
+		or (isCycleState(targetState) and cycleRatio(targetState, speed)) or 1
 
 	-- Published for the PuppetSync packet.
 	Visuals.lastTargetState = targetState
@@ -831,7 +845,10 @@ local function updateLocomotion(speed, isMoving)
 	-- Same state name at higher priority. It keys only the right shoulder and
 	-- the grip, so joints it omits fall through to the base track underneath.
 	local pwt = State.puppetWeaponTracks
-	if pwt then
+	if pwt and targetState == "Climb" then
+		-- Both hands on the rungs: no weapon pose over the climb.
+		setPuppetOverlay(nil, 0.15)
+	elseif pwt then
 		local track = pwt[targetState] or pwt.Idle
 		if track then
 			setPuppetOverlay(track, 0.15)
@@ -1051,7 +1068,12 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 		safeSpeed(base, animSpeed or 1)
 	end
 
-	local overlay = entry.weaponTracks[stateName] or entry.weaponTracks.Idle
+	-- Climbing: both hands on the rungs, no weapon pose over it.
+	local overlay = stateName ~= "Climb" and (entry.weaponTracks[stateName] or entry.weaponTracks.Idle) or nil
+	if not overlay and entry.currentOverlay then
+		safeStop(entry.currentOverlay, 0.15)
+		entry.currentOverlay = nil
+	end
 	if overlay and entry.currentOverlay ~= overlay then
 		safeStop(entry.currentOverlay, 0.15)
 		if safePlay(overlay, 0.15, "remoteOverlay") then
@@ -1947,7 +1969,14 @@ function Visuals.Update(deltaTime)
 	local renderPos = renderPosition(body)
 	local eyeLag = smoothStairs(renderPos.Y, deltaTime * (State.timeScale or 1), bodyScale, snapped)
 
-	local yawCF = CFrame.new(renderPos) * CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
+	-- On a ladder the body faces it (its face normal points back at you),
+	-- whichever way you look, so the climb reads as a climb to everyone.
+	local bodyYaw = select(2, body.CFrame:ToEulerAnglesYXZ())
+	local n = State.onLadder and State.ladderNormal
+	if typeof(n) == "Vector3" and Vector3.new(n.X, 0, n.Z).Magnitude > 0.1 then
+		bodyYaw = math.atan2(n.X, n.Z)
+	end
+	local yawCF = CFrame.new(renderPos) * CFrame.Angles(0, bodyYaw, 0)
 	local rest = CFrame.new(0, targetHeightOffset + forcedHeight, 0) * CFrame.Angles(State.currentPuppetPitch, 0, 0)
 	puppet.PrimaryPart.CFrame = yawCF * ownLean * rest
 	State.puppetRootCFrame = yawCF * lean * rest   -- what PuppetSync sends: the lean included

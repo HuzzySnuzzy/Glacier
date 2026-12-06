@@ -22,6 +22,11 @@ AnimDefs.PUPPET = {
 	-- started over mid-air, which read as jitter.)
 	Jump       = { id = "rbxassetid://88745004733986", looped = false, priority = Enum.AnimationPriority.Action },
 	Fall       = { id = "rbxassetid://130448527016046", looped = true },
+	-- ON A LADDER (Physics: State.onLadder): looped, the body turned to face
+	-- the ladder. It plays at your speed along the ladder over 12 studs a
+	-- second, as Roblox's own Animate plays its climb -- backwards going
+	-- down, and held still while you hang there. `speed` scales it.
+	Climb      = { id = "rbxassetid://180436334", looped = true },
 	-- DYING: played once over everything (Action4) the moment a body dies --
 	-- a player's (PlayerLifecycle's BodyDied) or an NPC's (NPCAnim) -- and
 	-- held on its last frame for as long as the corpse lies there
