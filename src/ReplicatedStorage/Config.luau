@@ -310,6 +310,28 @@ Define("m_invert", false, FCVAR.CLIENT)   -- HL's "Reverse mouse"
 -- is the only mode there is -- a switch would be a lie either way round.
 Define("m_filter", false, FCVAR.CLIENT)
 
+-- A CONTROLLER (Player/Gamepad). Source called its stick settings joy_*, and
+-- so does this. The buttons are ordinary binds; these are the sticks.
+Define("joy_enable", true, FCVAR.CLIENT)            -- off: the pad's sticks do nothing
+Define("joy_lookspeed", 260, FCVAR.CLIENT)          -- degrees a second, stick fully over
+Define("joy_pitchscale", 0.7, FCVAR.CLIENT)         -- up/down speed as a share of left/right
+Define("joy_response_look", 2, FCVAR.CLIENT)        -- curve: 1 linear, higher = finer near centre
+Define("joy_lookaccel", 1, FCVAR.CLIENT)            -- held at the edge, turning ramps up to (1 + this) times
+Define("joy_invert", false, FCVAR.CLIENT)
+Define("joy_deadzone_move", 0.15, FCVAR.CLIENT)     -- left stick, share of its travel
+Define("joy_deadzone_look", 0.12, FCVAR.CLIENT)     -- right stick
+Define("joy_sprintToggle", true, FCVAR.CLIENT)      -- the stick click sprints until you stop
+Define("joy_vibration", 0.6, FCVAR.CLIENT)          -- rumble strength, 0 = off
+
+-- AIM ASSIST (Player/AimAssist): controller only, never for a mouse.
+Define("joy_aimassist", true, FCVAR.CLIENT)
+Define("joy_aimassist_strength", 0.5, FCVAR.CLIENT) -- how much of a target's drift the view follows
+Define("joy_aimassist_slowdown", 0.4, FCVAR.CLIENT) -- how much the look stick slows on a target
+Define("joy_aimassist_snap", false, FCVAR.CLIENT)   -- aiming (+attack2) turns onto a nearby target
+-- The server's say: 0 turns aim assist off for everyone, whatever they chose.
+Define("sv_aimassist", true, FCVAR.REPLICATED)
+Define("sv_aimassist_range", 300, FCVAR.REPLICATED) -- studs
+
 -- REPLICATED as well as CHEAT: eye height is a wallhack vector, and CHEAT
 -- alone only holds while sv_cheats is 0.
 Define("cl_standingCamHeight", 2, FCVAR.REPLICATED + FCVAR.CHEAT)

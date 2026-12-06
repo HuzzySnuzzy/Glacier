@@ -407,6 +407,9 @@ function MenuKit.Slider(slot, min, max, initial, step, format, onChange)
 	readout.TextXAlignment = Enum.TextXAlignment.Right
 	readout.ClearTextOnFocus = true
 	readout.Text = format(value)
+	-- Skipped by a controller's navigation: A on a text box raises an
+	-- on-screen keyboard, and the bar beside it already takes the d-pad.
+	readout.Selectable = false
 	readout.Parent = slot
 	MenuKit.Corner(readout, 4)
 
@@ -542,6 +545,44 @@ function MenuKit.Slider(slot, min, max, initial, step, format, onChange)
 		MenuKit.Tween(knob, MenuKit.HOVER, { BackgroundColor3 = C.accent })
 	end)
 	track.MouseLeave:Connect(function()
+		if not dragging then
+			MenuKit.Tween(knob, MenuKit.HOVER, { BackgroundColor3 = C.text })
+		end
+	end)
+
+	-- A CONTROLLER: with the bar selected, left and right on the d-pad (or
+	-- the stick) move it a notch, and keep moving it while held. Left and
+	-- right are kept on the bar rather than hopping to the next control;
+	-- up and down still move between rows.
+	track.NextSelectionLeft = track
+	track.NextSelectionRight = track
+	local notch = math.max(step or 0, (max - min) / 40)
+	local padConn
+	local LEFT = { [Enum.KeyCode.DPadLeft] = true }
+	local RIGHT = { [Enum.KeyCode.DPadRight] = true }
+	local function nudge(direction)
+		apply(value + direction * notch, true, true)
+	end
+	track.SelectionGained:Connect(function()
+		MenuKit.Tween(knob, MenuKit.HOVER, { BackgroundColor3 = C.accent })
+		if padConn then padConn:Disconnect() end
+		padConn = UserInputService.InputBegan:Connect(function(input)
+			local kc = input.KeyCode
+			local direction = (LEFT[kc] and -1) or (RIGHT[kc] and 1) or nil
+			if not direction then return end
+			nudge(direction)
+			-- Held: after a beat, keep going.
+			task.spawn(function()
+				task.wait(0.35)
+				while padConn and UserInputService:IsGamepadButtonDown(input.UserInputType, kc) do
+					nudge(direction)
+					task.wait(0.06)
+				end
+			end)
+		end)
+	end)
+	track.SelectionLost:Connect(function()
+		if padConn then padConn:Disconnect() padConn = nil end
 		if not dragging then
 			MenuKit.Tween(knob, MenuKit.HOVER, { BackgroundColor3 = C.text })
 		end

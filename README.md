@@ -120,6 +120,13 @@ asset ID in `Glacier1/PackList.luau`, or live with `pack_load <id>`.
 `pack_list` shows what is installed. Format, publishing and the ownership
 rule are in [docs/PACKS.md](docs/PACKS.md).
 
+## Controllers
+
+Gamepads work out of the box: sticks, a console-style default layout,
+rumble, menu navigation, and aim assist for controller players only. Layout,
+settings and how the aim assist behaves are in
+[docs/CONTROLLER.md](docs/CONTROLLER.md).
+
 ## Content that lives in Studio
 
 The code expects some things that are not code. Until they are in `src/`,

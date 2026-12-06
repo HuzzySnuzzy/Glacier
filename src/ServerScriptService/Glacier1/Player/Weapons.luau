@@ -37,6 +37,7 @@ local Sounds  = require(script.Parent.Sounds)
 local Bullets = require(script.Parent.Bullets)
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
+local Gamepad = require(script.Parent.Gamepad)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 
@@ -235,6 +236,10 @@ local function fire(s)
 
 	Visuals.PlayAnim("Fire", 0.02, nil, false)
 	Sounds.Push("weapon", "Fire")
+	-- A kick in the hands on a controller, harder for a harder-hitting gun.
+	local kick = math.clamp((tonumber(s.damage) or 30) / 100, 0.15, 0.7)
+	Gamepad.Rumble(kick, 0.06, false)
+	if kick > 0.5 then Gamepad.Rumble(kick * 0.6, 0.05, true) end
 
 	-- dir is for the local tracer only. Bullets puts the BASE angles on the
 	-- wire and the server rebuilds direction from its own recoil state, so a

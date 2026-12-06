@@ -24,6 +24,7 @@ local RunService = game:GetService("RunService")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 local State  = require(script.Parent.State)
 local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("Inventory"))
+local Gamepad = require(script.Parent.Gamepad)
 
 local plr = Players.LocalPlayer
 local cam = workspace.CurrentCamera
@@ -91,6 +92,14 @@ local ALIASES = {
 	["0"] = "Zero", ["1"] = "One", ["2"] = "Two", ["3"] = "Three",
 	["4"] = "Four", ["5"] = "Five", ["6"] = "Six", ["7"] = "Seven",
 	["8"] = "Eight", ["9"] = "Nine",
+
+	-- A CONTROLLER, by the names printed on one. The canonical spelling is
+	-- still Roblox's (buttonr2), which is what bindlist writes back.
+	lt = "ButtonL2", rt = "ButtonR2", lb = "ButtonL1", rb = "ButtonR1",
+	l2 = "ButtonL2", r2 = "ButtonR2", l1 = "ButtonL1", r1 = "ButtonR1",
+	l3 = "ButtonL3", r3 = "ButtonR3",
+	pad_a = "ButtonA", pad_b = "ButtonB", pad_x = "ButtonX", pad_y = "ButtonY",
+	start = "ButtonStart", select = "ButtonSelect",
 }
 
 -- Which alias wins when several point at one key, and therefore what
@@ -277,10 +286,35 @@ do
 	end
 end
 
+-- A CONTROLLER, laid out the way console shooters are. The sticks move and
+-- look (Gamepad); everything else is an ordinary bind, rebindable in the
+-- Controls menu or with `bind buttony +use`. Start is left to Roblox, which
+-- keeps it for its own menu; the View/Back button opens ours.
+--
+-- Not swapped by cl_shiftsprint: the stick already walks when it is only
+-- partly over, so the stick click is always sprint.
 local GAMEPAD_DEFAULTS = {
-	{ "buttona", "+jump" }, { "buttonb", "+duck" }, { "buttonl3", "+speed" },
-	{ "buttonr2", "+attack" }, { "buttonl2", "+attack2" }, { "buttonx", "+reload" },
+	{ "buttona", "+jump" }, { "buttonb", "+duck" },
+	{ "buttonx", "+reload" }, { "buttony", "+use" },
+	{ "buttonr2", "+attack" }, { "buttonl2", "+attack2" },
+	{ "buttonr1", "invnext" }, { "buttonl1", "invprev" },
+	{ "buttonl3", "+sprint" }, { "buttonr3", "prone" },
+	{ "dpadup", "+showscores" }, { "dpaddown", "drop" },
+	{ "dpadleft", "+lookatweapon" }, { "dpadright", "thirdperson" },
+	{ "buttonselect", "togglemenu" },
+
+	-- Driving: the triggers are throttle and brake (their travel too -- see
+	-- UpdateWishDir), A the handbrake, Y out of the car the way it got in.
+	{ "buttonr2", "+vthrottle" }, { "buttonl2", "+vbrake" },
+	{ "buttona", "+handbrake" }, { "buttony", "vexit" },
 }
+
+-- A controller's key, by its canonical name: buttona, dpadup, thumbstick1.
+local function isPadKey(keyName)
+	return type(keyName) == "string"
+		and (keyName:sub(1, 6) == "button" or keyName:sub(1, 4) == "dpad"
+			or keyName:sub(1, 10) == "thumbstick")
+end
 
 --=====================================================================
 -- INTERNAL
@@ -391,7 +425,13 @@ local function applyPressInner(name)
 		end
 
 	elseif name == "+sprint" then
-		if Config.mv_sprintKeyToggle then
+		-- On a controller a click of the stick sprints until you stop
+		-- (joy_sprintToggle): holding a stick in while steering it is a
+		-- cramp, not a control.
+		local toggle = Config.mv_sprintKeyToggle
+			or (Config.joy_sprintToggle ~= false and Gamepad.UsingPad())
+		State.sprintToggle = toggle and true or false
+		if toggle then
 			State.wantsSprint = not State.wantsSprint
 		else
 			State.wantsSprint = true
@@ -510,7 +550,7 @@ local function applyRelease(name)
 		end
 
 	elseif name == "+sprint" then
-		if not Config.mv_sprintKeyToggle then
+		if not (Config.mv_sprintKeyToggle or State.sprintToggle) then
 			State.wantsSprint = false
 		end
 
@@ -852,7 +892,7 @@ function Input.BindDefaults()
 		Input.Bind(pair[1], shiftSwapped(pair[2]))
 	end
 	for _, pair in ipairs(GAMEPAD_DEFAULTS) do
-		Input.Bind(pair[1], shiftSwapped(pair[2]))
+		Input.Bind(pair[1], pair[2])
 	end
 	-- Ground strafing needs duck on the wheel; this is the cvar's whole
 	-- meaning, now expressed as an ordinary pair of binds.
@@ -909,7 +949,7 @@ function Input.DefaultKeysFor(command)
 		if shiftSwapped(pair[2]) == command then table.insert(out, pair[1]) end
 	end
 	for _, pair in ipairs(GAMEPAD_DEFAULTS) do
-		if shiftSwapped(pair[2]) == command then table.insert(out, pair[1]) end
+		if pair[2] == command then table.insert(out, pair[1]) end
 	end
 	return out
 end
@@ -930,8 +970,13 @@ local function applyShiftSprint()
 		return
 	end
 	local walkKeys, sprintKeys = Input.GetKeysFor("+speed"), Input.GetKeysFor("+sprint")
-	for _, keyName in ipairs(walkKeys) do Input.Bind(keyName, "+sprint") end
-	for _, keyName in ipairs(sprintKeys) do Input.Bind(keyName, "+speed") end
+	-- Not the controller's: its stick click is sprint either way.
+	for _, keyName in ipairs(walkKeys) do
+		if not isPadKey(keyName) then Input.Bind(keyName, "+sprint") end
+	end
+	for _, keyName in ipairs(sprintKeys) do
+		if not isPadKey(keyName) then Input.Bind(keyName, "+speed") end
+	end
 end
 Config.OnChange("cl_shiftsprint", function() applyShiftSprint() end)
 
@@ -1015,7 +1060,42 @@ function Input.LoadBindings(data)
 	for _, pair in ipairs(extraDefaults) do
 		applyExtraDefault(pair[1], pair[2])
 	end
+
+	Input.ApplyPadDefaults()
 end
+
+-- THE CONTROLLER LAYOUT on a profile saved before it existed: each default
+-- pad button goes on if that button is free and the command has no pad
+-- button yet. A pad button someone chose is never moved. The one exception
+-- is the stick click the old layout put on walk, which nobody chose --
+-- there was no stick to walk with.
+function Input.ApplyPadDefaults()
+	if binds["buttonl3"] == "+speed" then Input.Unbind("buttonl3") end
+	for _, pair in ipairs(GAMEPAD_DEFAULTS) do
+		local key, command = pair[1], pair[2]
+		local set = tableFor(command)
+		if set[key] == nil then
+			local hasPad = false
+			for _, k in ipairs(Input.GetKeysFor(command)) do
+				if isPadKey(k) then hasPad = true break end
+			end
+			if not hasPad then Input.Bind(key, command) end
+		end
+	end
+end
+
+-- A key's name as a person reads it, for menus: "Pad A", "Pad RT".
+local PAD_LABELS = {
+	buttona = "Pad A", buttonb = "Pad B", buttonx = "Pad X", buttony = "Pad Y",
+	buttonl1 = "Pad LB", buttonr1 = "Pad RB", buttonl2 = "Pad LT", buttonr2 = "Pad RT",
+	buttonl3 = "Pad L3", buttonr3 = "Pad R3",
+	buttonstart = "Pad Start", buttonselect = "Pad View",
+	dpadup = "D-pad Up", dpaddown = "D-pad Down", dpadleft = "D-pad Left", dpadright = "D-pad Right",
+}
+function Input.DisplayKey(keyName)
+	return PAD_LABELS[keyName] or keyName
+end
+Input.IsPadKey = isPadKey
 
 -- Bind syntax, so the output pastes straight back into the console or a cfg.
 --
@@ -1474,6 +1554,7 @@ end
 
 function Input.UpdateWishDir()
 	Input.Refresh()
+	Gamepad.Poll()
 	State.dbgWishCalls = (State.dbgWishCalls or 0) + 1
 	tickScroll()
 
@@ -1502,6 +1583,15 @@ function Input.UpdateWishDir()
 	if isDown("+moveright") then side += 1 end
 	if isDown("+moveleft")  then side -= 1 end
 
+	-- THE LEFT STICK, when no movement key is held: its direction, and how
+	-- far over it is as a share of full speed (Physics reads wishScale).
+	State.wishScale = 1
+	local stick, travel = Gamepad.Move()
+	if travel > 0 and fwd == 0 and side == 0 then
+		fwd, side = stick.Y, stick.X
+		State.wishScale = travel
+	end
+
 	-- The signed forward axis survives separately: wishDir is normalised and
 	-- rotated, so ABH can't recover the sign from it.
 	State.forwardMoveAxis = fwd
@@ -1527,6 +1617,15 @@ function Input.UpdateWishDir()
 	if isDown("+vbrake")    then drive -= 1 end
 	if isDown("+vright")    then steer += 1 end
 	if isDown("+vleft")     then steer -= 1 end
+
+	-- A controller drives by travel: the triggers' for throttle and brake,
+	-- the stick's for steering -- whichever says more, it or the keys.
+	if Gamepad.UsingPad() then
+		local l2, r2 = Gamepad.Triggers()
+		local padDrive = r2 - l2
+		if math.abs(padDrive) > math.abs(drive) then drive = padDrive end
+		if math.abs(stick.X) > math.abs(steer) then steer = stick.X end
+	end
 
 	State.vehicleThrottleAxis = drive
 	State.vehicleSteerAxis = steer
@@ -1636,7 +1735,12 @@ function Input.Init()
 	--
 	-- Heartbeat rather than RenderStepped: nothing here draws, and the writes
 	-- below are all no-ops unless something actually changed.
-	table.insert(conns, RunService.Heartbeat:Connect(Input.Refresh))
+	table.insert(conns, RunService.Heartbeat:Connect(function()
+		Input.Refresh()
+		-- Rumble timers, and a menu opened from the pad getting its first
+		-- button selected.
+		Gamepad.Update(modalActive)
+	end))
 end
 
 function Input.Destroy()

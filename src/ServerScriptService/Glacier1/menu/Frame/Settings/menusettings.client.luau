@@ -23,6 +23,7 @@
 
 local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService        = game:GetService("GuiService")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -202,6 +203,7 @@ local function selectTab(name, animated)
 end
 
 local tabOrder = 0
+local tabList = {}   -- names, left to right, for the shoulder buttons
 
 -- sub: a page that belongs with the one before it (Vehicles after Video,
 -- Debug after Network). Along a top strip that is only a smaller name.
@@ -237,6 +239,7 @@ local function newTab(name, sub)
 	b.Activated:Connect(function() selectTab(name, true) end)
 
 	tabs[name] = { button = b, label = b }
+	table.insert(tabList, name)
 	return newPage(name)
 end
 
@@ -398,9 +401,20 @@ local controls = newTab("Controls")
 
 local capturing = nil   -- the row currently waiting for a key
 
+-- Keyboard and mouse first, then the controller's, by the names printed on
+-- it ("Pad A") rather than Roblox's (buttona).
 local function keyText(keys)
 	if #keys == 0 then return "unbound" end
-	return table.concat(keys, ", ")
+	local board, pad = {}, {}
+	for _, key in ipairs(keys) do
+		if Input.IsPadKey and Input.IsPadKey(key) then
+			table.insert(pad, Input.DisplayKey(key))
+		else
+			table.insert(board, key)
+		end
+	end
+	for _, name in ipairs(pad) do table.insert(board, name) end
+	return table.concat(board, ", ")
 end
 
 -- THREE CONTROLS PER ROW: the keys, Clear, Reset.
@@ -424,6 +438,7 @@ local function bindRow(entry)
 	keysButton.Size = UDim2.new(0, 140, 0, 28)
 	keysButton.Font = Enum.Font.Code
 	keysButton.TextSize = 12
+	keysButton.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local clear = Kit.Button(slot, "Clear", "normal", nil)
 	clear.AnchorPoint = Vector2.new(0, 0.5)
@@ -449,11 +464,15 @@ local function bindRow(entry)
 		-- Dimmed when there is nothing to undo. Both still WORK -- a disabled
 		-- button that silently does nothing is worse than one that no-ops --
 		-- but the colour says which rows have been touched.
+		-- Compared as sets: the defaults come keyboard first, then pad, and
+		-- the keys come sorted.
 		local defaults = Input.DefaultKeysFor(entry.command)
 		local isDefault = (#keys == #defaults)
 		if isDefault then
-			for i, key in ipairs(defaults) do
-				if keys[i] ~= key then isDefault = false break end
+			local have = {}
+			for _, key in ipairs(keys) do have[key] = true end
+			for _, key in ipairs(defaults) do
+				if not have[key] then isDefault = false break end
 			end
 		end
 		reset.TextColor3 = isDefault and C.faint or C.text
@@ -586,6 +605,74 @@ do
 	-- Added straight to the page rather than through Row, so it needs its
 	-- place in the order set by hand. See MenuKit.Order.
 	note.LayoutOrder = #pages["Mouse"]:GetChildren()
+end
+
+--=====================================================================
+-- CONTROLLER
+--=====================================================================
+
+newTab("Controller")
+section("Controller", "Look")
+
+local function deg(v) return string.format("%d", v) end
+
+cvarToggle("Controller", "joy_enable", "Use a controller",
+	"Off: the sticks do nothing. Its buttons are binds, under Controls.")
+cvarSlider("Controller", "joy_lookspeed", "Look speed",
+	"Degrees a second with the stick all the way over.", 60, 600, 5, deg)
+cvarSlider("Controller", "joy_pitchscale", "Vertical speed",
+	"Up and down, as a share of left and right.", 0.3, 1.5, 0.05, two)
+cvarSlider("Controller", "joy_response_look", "Response curve",
+	"1 is linear. Higher leaves more of the stick for small corrections.", 1, 4, 0.1, two)
+cvarSlider("Controller", "joy_lookaccel", "Turn boost",
+	"Held at the edge a moment, turning speeds up to this much faster.", 0, 3, 0.1, two)
+cvarToggle("Controller", "joy_invert", "Invert vertical look", "Pushing up looks down.")
+
+section("Controller", "Sticks")
+cvarSlider("Controller", "joy_deadzone_move", "Move deadzone",
+	"How far the left stick must go before you move. Raise it if you drift.", 0, 0.5, 0.01, two)
+cvarSlider("Controller", "joy_deadzone_look", "Look deadzone",
+	"The same for the right stick.", 0, 0.5, 0.01, two)
+cvarToggle("Controller", "joy_sprintToggle", "Click to sprint",
+	"A click of the left stick sprints until you stop.")
+
+section("Controller", "Aim assist")
+cvarToggle("Controller", "joy_aimassist", "Aim assist",
+	"Controller only. Slows the look on a target and follows it while you steer.")
+cvarSlider("Controller", "joy_aimassist_strength", "Tracking",
+	"How much of a target's movement the view follows while you move or look.", 0, 1, 0.05, two)
+cvarSlider("Controller", "joy_aimassist_slowdown", "Slowdown",
+	"How much the look slows with the crosshair on a target.", 0, 0.9, 0.05, two)
+cvarToggle("Controller", "joy_aimassist_snap", "Snap on aim",
+	"Aiming with a target near the crosshair turns onto it.")
+do
+	local note = Kit.Label(pages["Controller"], "", C.warn, 11)
+	note.Size = UDim2.new(1, 0, 0, 20)
+	note.TextWrapped = true
+	note.LayoutOrder = #pages["Controller"]:GetChildren()
+	local function paint()
+		note.Text = (Config.sv_aimassist == false)
+			and "This server has aim assist turned off." or ""
+		note.Visible = Config.sv_aimassist == false
+	end
+	paint()
+	Config.OnChange("sv_aimassist", paint)
+end
+
+section("Controller", "Feel")
+cvarSlider("Controller", "joy_vibration", "Vibration",
+	"Rumble when firing and when hit. 0 turns it off.", 0, 1, 0.05, two)
+
+do
+	local note = Kit.Label(pages["Controller"],
+		"Default layout: RT fire, LT aim, A jump, B crouch, X reload, Y use, " ..
+		"RB / LB next and previous weapon, L3 sprint, R3 prone, d-pad scores / drop / " ..
+		"inspect / third person, View opens this menu. Rebind any of it under Controls.",
+		C.faint, 11)
+	note.Size = UDim2.new(1, 0, 0, 46)
+	note.TextWrapped = true
+	note.TextYAlignment = Enum.TextYAlignment.Top
+	note.LayoutOrder = #pages["Controller"]:GetChildren()
 end
 
 --=====================================================================
@@ -1023,12 +1110,34 @@ reset.LayoutOrder = 1
 local open = false
 
 local escapeListener   -- assigned below; declared here for hide()
+local stepTab          -- defined with hide(); used by the open listener
 
 local function hide()
 	if not open then return end
 	open = false
 	if escapeListener then escapeListener:Disconnect() escapeListener = nil end
 	closePanel()
+	-- A pad's selection goes back to the button that opened the panel,
+	-- rather than staying on a row that is no longer on screen.
+	local sel = GuiService.SelectedObject
+	if sel and sel:IsDescendantOf(panel) then
+		GuiService.SelectedObject = button:IsA("GuiButton") and button or nil
+	end
+end
+
+-- The next or previous tab that is showing (developer tabs can be hidden).
+function stepTab(direction)
+	if #tabList == 0 then return end
+	local at = table.find(tabList, current) or 1
+	for _ = 1, #tabList do
+		at = (at - 1 + direction) % #tabList + 1
+		local tab = tabs[tabList[at]]
+		if tab and tab.button.Visible then
+			selectTab(tabList[at], true)
+			if GuiService.SelectedObject then GuiService.SelectedObject = tab.button end
+			return
+		end
+	end
 end
 
 local done = Kit.Button(footerButtons, "OK", "primary", function() hide() end)
@@ -1055,16 +1164,34 @@ button.Activated:Connect(function()
 	openPanel()
 
 	escapeListener = UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then return end
-		if input.KeyCode ~= Enum.KeyCode.Escape then return end
-
 		-- Escape is CaptureNextInput's cancel, and a rebind prompt is the one
 		-- place it must not also close the panel: you would press Escape to
-		-- back out of "press a key" and lose the whole page with it.
+		-- back out of "press a key" and lose the whole page with it. The same
+		-- goes for every pad button, which a rebind is waiting for.
 		if capturing then return end
 
+		-- A CONTROLLER: B backs out, the shoulder buttons walk the tabs.
+		local kc = input.KeyCode
+		if kc == Enum.KeyCode.ButtonB then
+			hide()
+			return
+		elseif kc == Enum.KeyCode.ButtonL1 or kc == Enum.KeyCode.ButtonR1 then
+			stepTab(kc == Enum.KeyCode.ButtonR1 and 1 or -1)
+			return
+		end
+
+		if processed then return end
+		if kc ~= Enum.KeyCode.Escape then return end
 		hide()
 	end)
+
+	-- Picked from the pad, the selection moves into the panel with it.
+	if GuiService.SelectedObject then
+		task.defer(function()
+			local tab = tabs[current or "Controls"]
+			if open and tab then GuiService.SelectedObject = tab.button end
+		end)
+	end
 
 	-- Deferred one frame: the marker is positioned from the tab button's
 	-- ABSOLUTE placement, and on the first open the rail has not been laid

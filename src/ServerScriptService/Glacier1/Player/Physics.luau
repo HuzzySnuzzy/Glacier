@@ -971,7 +971,7 @@ function Physics.Step(deltaTime)
 	-- CROUCH SPRINTING (mv_crouchSprint): the sprint key works crouched too,
 	-- at the crouch speed scaled by sprint over run. Off, crouching ends it.
 	local crouchSprint = Config.mv_crouchSprint == true
-	if Config.mv_sprintKeyToggle and State.wantsSprint
+	if (Config.mv_sprintKeyToggle or State.sprintToggle) and State.wantsSprint
 		and (not tryingToMove or State.isProne or (State.isCrouching and not crouchSprint)) then
 		State.wantsSprint = false
 	end
@@ -1014,6 +1014,14 @@ function Physics.Step(deltaTime)
 			State.weaponSpeedScale = weaponMax / base
 			targetSpeed = targetSpeed * State.weaponSpeedScale
 		end
+	end
+
+	-- A CONTROLLER'S STICK part of the way over moves you part of the way to
+	-- full speed, the way Source scales forwardmove by a joystick's travel.
+	-- Keys always read 1 (Input sets State.wishScale).
+	local analog = tonumber(State.wishScale) or 1
+	if analog < 1 then
+		targetSpeed = targetSpeed * math.max(analog, 0)
 	end
 
 	--------------------------------------------------------------

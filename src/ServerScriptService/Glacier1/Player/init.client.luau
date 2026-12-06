@@ -30,6 +30,8 @@ local LookPose = require(script.LookPose)
 local Leaderboard = require(script.Leaderboard)
 local SoundReceiver = require(script.SoundReceiver)
 local ServerDebug = require(script.ServerDebug)
+local Gamepad = require(script.Gamepad)
+local AimAssist = require(script.AimAssist)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
 Debug.Physics = Physics     -- lets it read the step counter
@@ -334,6 +336,13 @@ local function frame(deltaTime)
 	-- now; see the note at the end of Input.Init. Do not add it back here,
 	-- and especially not below a guard.
 	Input.UpdateWishDir()
+
+	-- THE CONTROLLER'S LOOK, with the aim assist's help (both do nothing
+	-- unless the pad is what you last touched): before anything reads the
+	-- view angles this frame, and in real time, like the mouse.
+	if not Input.IsModal() then
+		Gamepad.Look(deltaTime, AimAssist.Update(deltaTime))
+	end
 
 	-- Vehicle first, and it returns whether it has taken over. Driving and
 	-- walking both write the RawBody and both write the camera, so exactly one
