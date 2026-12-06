@@ -38,6 +38,8 @@ task.spawn(function()
 	local deadline = os.clock() + 20
 	repeat
 		local ok = pcall(Glacier.On, "PlayerKilled", function(victim, attacker)
+			-- Players only: a training dummy or a bot is not a frag.
+			if not (typeof(victim) == "Instance" and victim:IsA("Player")) then return end
 			bump(victim, "Deaths", 1)
 			if attacker ~= victim then bump(attacker, "Kills", 1) end
 		end)

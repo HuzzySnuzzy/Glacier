@@ -67,4 +67,10 @@ return {
 		help = "Shows a use prompt when aimed at. UseVerb and UseLabel attributes set its text; a script still has to decide what using it does.",
 		system = "Interact",
 	},
+	{
+		name = "TrainingDummy",
+		label = "Training dummy",
+		help = "On a Model with a Humanoid and R6 parts: something to shoot. Takes hits by the part hit (head, torso, arms, legs) and gets back up sv_dummy_respawn seconds after it dies.",
+		system = "DummyServer",
+	},
 }
