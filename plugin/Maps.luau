@@ -1,15 +1,18 @@
 -- ModuleScript: Maps
 --
--- Editing a map means MOVING it out of ReplicatedStorage.Maps into Workspace,
--- where you can see it, and marking it with an attribute. Moving rather than
--- copying keeps one copy of the map in the place, so there is nothing to
--- forget to save back.
+-- Editing a map means MOVING it out of where it lives -- ReplicatedStorage.Maps,
+-- or a pack's Maps folder in ServerStorage.Packs -- into Workspace, where you
+-- can see it, and marking it with an attribute. Moving rather than copying
+-- keeps one copy of the map in the place, so there is nothing to forget to
+-- save back; a second attribute remembers where it came from, so Close puts
+-- a pack's map back in its pack.
 --
 -- The mark is what MapServer looks for when you press Play: a map left open
 -- is put back into Maps before anything loads, and in Studio it is the map
--- that loads. So Play tests the map you are building.
+-- that loads. So Play tests the map you are building -- a pack's too.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 local Selection = game:GetService("Selection")
 
@@ -19,6 +22,8 @@ local Maps = {}
 
 -- Also read by MapServer (Glacier1/MapServer.server.luau). Keep in step.
 Maps.EDIT_ATTR = "GlacierEditing"
+-- Where an open map goes back to, as a path from game ("ServerStorage.Packs.X.Maps").
+Maps.FROM_ATTR = "GlacierEditFrom"
 
 local plugin
 
@@ -34,15 +39,26 @@ local function isMap(inst)
 	return inst:IsA("Model") or inst:IsA("Folder")
 end
 
+-- Every map that is not open: { map, where } -- where is "place" for
+-- ReplicatedStorage.Maps, or the pack's name.
 function Maps.List()
 	local out = {}
-	local folder = Maps.Folder()
-	if folder then
+	local function from(folder, where)
+		if not folder then return end
+		local maps = {}
 		for _, child in ipairs(folder:GetChildren()) do
-			if isMap(child) then table.insert(out, child) end
+			if isMap(child) then table.insert(maps, child) end
 		end
+		table.sort(maps, function(a, b) return a.Name < b.Name end)
+		for _, map in ipairs(maps) do table.insert(out, { map = map, where = where }) end
 	end
-	table.sort(out, function(a, b) return a.Name < b.Name end)
+	from(Maps.Folder(), "place")
+	local packs = ServerStorage:FindFirstChild("Packs")
+	if packs then
+		local list = packs:GetChildren()
+		table.sort(list, function(a, b) return a.Name < b.Name end)
+		for _, pack in ipairs(list) do from(pack:FindFirstChild("Maps"), pack.Name) end
+	end
 	return out
 end
 
@@ -64,9 +80,38 @@ local function ensureFolder()
 	return folder
 end
 
+local function resolve(path)
+	if type(path) ~= "string" then return nil end
+	local at = game
+	for name in string.gmatch(path, "[^%.]+") do
+		at = at:FindFirstChild(name)
+		if not at then return nil end
+	end
+	return at
+end
+
+local function pathOf(inst)
+	local names = {}
+	local at = inst
+	while at and at ~= game do
+		table.insert(names, 1, at.Name)
+		at = at.Parent
+	end
+	return table.concat(names, ".")
+end
+
 local function putBack(map)
+	local home = resolve(map:GetAttribute(Maps.FROM_ATTR)) or ensureFolder()
 	map:SetAttribute(Maps.EDIT_ATTR, nil)
-	map.Parent = ensureFolder()
+	map:SetAttribute(Maps.FROM_ATTR, nil)
+	map.Parent = home
+end
+
+-- Where the open map lives when it is not open: "place" or a pack's name.
+function Maps.Home(map)
+	local path = map:GetAttribute(Maps.FROM_ATTR)
+	local pack = type(path) == "string" and string.match(path, "^ServerStorage%.Packs%.([^%.]+)%.Maps$")
+	return pack or "place"
 end
 
 -- One open at a time: opening another puts the current one back first.
@@ -74,6 +119,9 @@ function Maps.Open(map)
 	local ok, err = History.Record("Open map " .. map.Name, function()
 		local current = Maps.Current()
 		if current and current ~= map then putBack(current) end
+		if map.Parent and map.Parent ~= workspace then
+			map:SetAttribute(Maps.FROM_ATTR, pathOf(map.Parent))
+		end
 		map:SetAttribute(Maps.EDIT_ATTR, true)
 		map.Parent = workspace
 	end)
@@ -90,13 +138,15 @@ function Maps.Close()
 end
 
 -- A floor and one spawn: the least a map needs for someone to stand in it.
-function Maps.New(name)
+-- `home` is where it goes when closed: ReplicatedStorage.Maps, or a pack's
+-- Maps folder.
+function Maps.New(name, home)
 	name = string.match(name or "", "^%s*(.-)%s*$")
 	if name == "" then return false, "give the map a name" end
 	if string.find(name, "[^%w_%-]") then
 		return false, "map names are letters, numbers, _ and - only"
 	end
-	local folder = Maps.Folder()
+	local folder = home or Maps.Folder()
 	if (folder and folder:FindFirstChild(name)) or workspace:FindFirstChild(name) then
 		return false, ("there is already something called %s"):format(name)
 	end
@@ -131,6 +181,7 @@ function Maps.New(name)
 		spawn.Parent = map
 		CollectionService:AddTag(spawn, "spawn_any")
 
+		if home then map:SetAttribute(Maps.FROM_ATTR, pathOf(home)) end
 		map:SetAttribute(Maps.EDIT_ATTR, true)
 		map.Parent = workspace
 	end)
@@ -147,7 +198,9 @@ function Maps.Export()
 	if not current then return false, "open a map first" end
 
 	local before = Selection:Get()
+	local from = current:GetAttribute(Maps.FROM_ATTR)
 	current:SetAttribute(Maps.EDIT_ATTR, nil)
+	current:SetAttribute(Maps.FROM_ATTR, nil)
 	Selection:Set({ current })
 
 	local ok, saved = pcall(function()
@@ -155,34 +208,12 @@ function Maps.Export()
 	end)
 
 	current:SetAttribute(Maps.EDIT_ATTR, true)
+	current:SetAttribute(Maps.FROM_ATTR, from)
 	Selection:Set(before)
 
 	if not ok then return false, tostring(saved) end
 	if not saved then return false, "export cancelled" end
 	return true
-end
-
--- Where new things go: a folder in the open map, so they travel with it --
--- Geometry for drawn brushes, Props for placed props. With no map open,
--- straight into Workspace.
-local function folderInMap(name)
-	local current = Maps.Current()
-	if not current then return workspace end
-	local folder = current:FindFirstChild(name)
-	if not folder then
-		folder = Instance.new("Folder")
-		folder.Name = name
-		folder.Parent = current
-	end
-	return folder
-end
-
-function Maps.PropParent()
-	return folderInMap("Props")
-end
-
-function Maps.GeometryParent()
-	return folderInMap("Geometry")
 end
 
 return Maps

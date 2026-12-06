@@ -55,7 +55,8 @@ local PackList = require(script.Parent:WaitForChild("PackList"))
 local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, PackInfo = true }
+-- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, PackInfo = true, MapTags = true }
 
 local installed = {}   -- in install order
 local available = {}   -- [lower-case name] = { name, root, meta }: repo packs left off (Enabled = false)

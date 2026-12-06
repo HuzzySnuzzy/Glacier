@@ -50,13 +50,15 @@ RiflePack                (Model or Folder; the name is up to you)
     Medkit               ModuleScript
     Medkit               Model
   Maps                   Folder
-    de_example           Model or Folder: a map, as Map Tools makes them
+    de_example           Model or Folder: a map, as Dev Tools makes them
   Systems                Folder
     Crafting             ModuleScript: a game feature's code (see Systems below)
   Vehicles               Folder
     Sedan                Model: one vehicle; its attributes are its tuning
   Assets                 Folder
     R6Rig / Body / viewmodel, or any Model an item names as its heldModel
+  MapTags                ModuleScript, optional: the tags the pack's systems read,
+                           for Glacier Dev Tools (left where it is by the install)
 ```
 
 Where each part ends up:
@@ -241,6 +243,7 @@ start-map load wait for it (up to about 20 seconds), so a loadout or a start
 map that comes from a Roblox pack is there when it is first wanted. Clients
 pick up items whenever they arrive: `ItemRegistry` watches the folders.
 
-A map in a repo pack is not in `ReplicatedStorage.Maps` while editing, so
-Map Tools does not list it; keep maps you are still building in
-`src/ReplicatedStorage/Maps/` and move them into a pack when they ship.
+Glacier Dev Tools (the Studio plugin, README) makes all of this from
+templates -- a pack, its items, weapons, systems and maps -- and its Check
+tab runs the install's rules before you press Play. Its Maps tab opens a
+pack's maps as well as the place's, and Close puts them back in the pack.

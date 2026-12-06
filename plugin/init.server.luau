@@ -1,18 +1,28 @@
--- Plugin: Glacier Map Tools
+-- Plugin: Glacier Dev Tools
 --
--- A level editor in the spirit of Hammer, inside Studio:
+-- An assistant for making a Glacier game in Studio. Studio's own tools do
+-- the building; this does the Glacier-specific parts that are easy to get
+-- wrong by hand. Four tabs:
 --
---   SELECT  click parts; drag handles to move, resize and rotate on the grid
---   BLOCK   drag on any surface to draw a brush -- floors, walls, foundations
---   PAINT   click to apply the palette's material and colour; Alt picks one up
---   PROP    place things from ServerStorage.Props
+--   TAG     the selection's tags, from the engine's list and every pack's
+--           (MapTags modules), grouped by who reads them, searchable. Each
+--           tag on the selection shows its help and an editor for the
+--           attributes it reads -- typed, with the allowed values as
+--           buttons, defaults filled in when the tag goes on.
+--   PACKS   make a pack, and items, weapons, systems and maps in it from
+--           templates; give an item the selection as its world model; set
+--           the part a held model is gripped by; export a pack to a file.
+--   MAPS    open a map -- the place's or a pack's -- to edit it and Play-test
+--           it; close it back where it came from; export it.
+--   CHECK   what would go wrong: what the pack install would strip or skip,
+--           maps nobody can spawn in, tagged things missing what their tag
+--           needs. Click a finding to select what it is about.
 --
--- plus a grid with [ and ] to change it, operations on the selection (nudge,
--- duplicate, rotate, snap to grid, make hollow), the maps in
--- ReplicatedStorage.Maps, and the engine's tags as toggles. Every change is a
--- single Ctrl+Z.
+-- Over the world while the panel is open: an arrow on every spawn showing
+-- which way players will face, and (a toggle on the Tag tab) a label on
+-- everything carrying a tag the engine or a pack reads.
 --
--- Build:  rojo build plugin.project.json --plugin GlacierMapTools.rbxm
+-- Build:  rojo build plugin.project.json --plugin GlacierDevTools.rbxm
 --
 -- Written in the Lua 5.1 subset of Luau (no +=, no if-expressions) so that
 -- `luac -p` can syntax-check it; tools/check_place.py does.
@@ -28,62 +38,50 @@ local ServerStorage = game:GetService("ServerStorage")
 local Selection = game:GetService("Selection")
 
 local UI = require(script.UI)
-local Grid = require(script.Grid)
-local Palette = require(script.Palette)
-local Tools = require(script.Tools)
-local Maps = require(script.Maps)
+local Registry = require(script.Registry)
 local Tags = require(script.Tags)
+local Attributes = require(script.Attributes)
+local Maps = require(script.Maps)
+local Packs = require(script.Packs)
+local Check = require(script.Check)
 local Overlay = require(script.Overlay)
-local Brushes = require(script.Brushes)
-local SelectTool = require(script.SelectTool)
-local BlockTool = require(script.BlockTool)
-local PaintTool = require(script.PaintTool)
-local Props = require(script.Props)
 
-Grid.Init(plugin)
-Palette.Init(plugin)
 Maps.Init(plugin)
-Tools.Init(plugin)
-Tools.Register(SelectTool)
-Tools.Register(BlockTool)
-Tools.Register(PaintTool)
-Tools.Register(Props)
+Packs.Init(plugin)
+Overlay.Init(plugin)
 
 local toolbar = plugin:CreateToolbar("Glacier")
-local button = toolbar:CreateButton("GlacierMapTools",
-	"Build Glacier maps: brushes, props, materials and tags", "", "Map Tools")
+local button = toolbar:CreateButton("GlacierDevTools",
+	"Tags, packs, maps and checks for a Glacier game", "", "Dev Tools")
 button.ClickableWhenViewportHidden = true
 
-local widget = plugin:CreateDockWidgetPluginGui("GlacierMapTools",
-	DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 330, 640, 270, 340))
-widget.Title = "Glacier Map Tools"
-widget.Name = "GlacierMapTools"
+local widget = plugin:CreateDockWidgetPluginGui("GlacierDevTools",
+	DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 340, 640, 280, 340))
+widget.Title = "Glacier Dev Tools"
+widget.Name = "GlacierDevTools"
 widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 --=====================================================================
--- PANEL
+-- STATE
 --=====================================================================
 
-local root, status
-local toolsBody, contextBody, paletteBody, mapsBody, tagsBody
+local TABS = { "Tag", "Packs", "Maps", "Check" }
+local tab = "Tag"
+do
+	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
+	if ok and type(saved) == "string" then
+		for _, name in ipairs(TABS) do
+			if name == saved then tab = saved end
+		end
+	end
+end
 
--- The tool whose settings the panel shows: the live one, or the last one
--- picked, so it can be set up before it is switched on.
-local shown = "Select"
+local root, status, body, tagList
+local search = ""
+local chosenPack = nil   -- a pack's name, on the Packs tab
+local issues = nil       -- the last Check run
 
-local TOOL_LABELS = { Select = "Select", Block = "Block", Paint = "Paint", Prop = "Prop" }
-local TOOL_ORDER = { "Select", "Block", "Paint", "Prop" }
-
-local HINTS = {
-	Select = "Click to select, Shift+click to add, Alt+click takes the whole group. "
-		.. "Drag the handles. Alt+arrows and Alt+PgUp/PgDn nudge. [ ] grid, Esc off.",
-	Block = "Drag on any surface -- or empty space, for the ground at y = 0 -- to "
-		.. "draw a brush rising Height off it. [ ] grid, Esc cancels.",
-	Paint = "Click a part to give it the palette's material and colour. Alt+click "
-		.. "picks them up from a part.",
-	Prop = "Click to place. R / Shift+R turn it by the grid angle. Placed props "
-		.. "go in the open map's Props folder.",
-}
+local build   -- forward
 
 local function setStatus(text, isError)
 	if not status then return end
@@ -94,230 +92,403 @@ end
 -- For the (ok, err) every action returns.
 local function report(ok, err, success)
 	if ok then
-		if success then setStatus(success) end
+		setStatus(success or "")
 	else
 		setStatus(err or "that did not work", true)
 	end
 end
 
-local renderTools, renderContext, renderPalette, renderMaps, renderTags
-
-renderTools = function()
-	UI.Clear(toolsBody)
-	local current = Tools.Current()
-
-	local row = UI.Row(toolsBody)
-	for _, name in ipairs(TOOL_ORDER) do
-		UI.Button(row, TOOL_LABELS[name], function()
-			shown = name
-			if Tools.Current() == name then Tools.Set(nil) else Tools.Set(name) end
-		end, { width = 66, active = current == name })
-	end
-
-	local grid = UI.Row(toolsBody)
-	UI.Button(grid, "[", function() Grid.Finer() end, { width = 24 })
-	UI.Label(grid, ("Grid %s"):format(Grid.Label(Grid.size)), { width = UDim.new(0, 58) })
-	UI.Button(grid, "]", function() Grid.Coarser() end, { width = 24 })
-	UI.Button(grid, Grid.snap and "Snap on" or "Snap off", function() Grid.ToggleSnap() end,
-		{ width = 70, active = Grid.snap })
-	UI.Button(grid, ("%d deg"):format(Grid.angle), function() Grid.CycleAngle() end, { width = 58 })
-
-	if not current then
-		UI.Label(toolsBody, "No tool on: Studio has the mouse.", { dim = true, small = true })
-	end
-end
-
-local function selectContext(body)
-	local modes = UI.Row(body)
-	for _, mode in ipairs(SelectTool.MODES) do
-		UI.Button(modes, mode, function() SelectTool.SetMode(mode) end,
-			{ width = 84, active = SelectTool.mode == mode })
-	end
-
-	UI.Label(body, "Nudge (one grid step, relative to the view)", { dim = true, small = true })
-	local nudge = UI.Row(body)
-	for _, pair in ipairs({ { "Left", "left" }, { "Fwd", "forward" }, { "Back", "back" }, { "Right", "right" } }) do
-		UI.Button(nudge, pair[1], function() report(Brushes.NudgeView(pair[2])) end, { width = 62 })
-	end
-	local vertical = UI.Row(body)
-	UI.Button(vertical, "Up", function() report(Brushes.NudgeView("up")) end, { width = 62 })
-	UI.Button(vertical, "Down", function() report(Brushes.NudgeView("down")) end, { width = 62 })
-
-	local edit = UI.Row(body)
-	UI.Button(edit, "Duplicate", function() report(Brushes.Duplicate()) end, { width = 96 })
-	UI.Button(edit, "Delete", function() report(Brushes.Delete()) end, { width = 70 })
-	UI.Button(edit, "Snap", function() report(Brushes.SnapToGrid(), nil, "Snapped to the grid") end, { width = 70 })
-
-	local turn = UI.Row(body)
-	UI.Button(turn, ("Rotate %d"):format(Grid.angle), function()
-		report(Brushes.Rotate(Grid.angle))
-	end, { width = 96 })
-	UI.Button(turn, ("Rotate -%d"):format(Grid.angle), function()
-		report(Brushes.Rotate(-Grid.angle))
-	end, { width = 96 })
-
-	UI.Button(body, ("Make hollow  (walls %s thick)"):format(Grid.Label(Grid.size)), function()
-		report(Brushes.Hollow(Grid.size), nil, "Hollowed")
-	end)
-end
-
-local function blockContext(body)
-	local shapes = UI.Row(body)
-	for _, shape in ipairs(BlockTool.SHAPES) do
-		UI.Button(shapes, shape, function() BlockTool.SetShape(shape) end,
-			{ width = 84, active = BlockTool.shape == shape })
-	end
-
-	local height = UI.Row(body)
-	UI.Label(height, "Height", { width = UDim.new(0, 50) })
-	UI.Button(height, "-", function()
-		report(BlockTool.SetHeight(math.max(Grid.size, BlockTool.height - Grid.size)))
-	end, { width = 24 })
-	local box = UI.TextBox(height, "studs", UDim.new(0, 60))
-	box.Text = Grid.Label(BlockTool.height)
-	box.FocusLost:Connect(function()
-		local ok, err = BlockTool.SetHeight(box.Text)
-		if not ok then
-			report(ok, err)
-			box.Text = Grid.Label(BlockTool.height)
+-- "2 selected: Sink, WaterCooler"
+local function describeSelection(selected)
+	local names = {}
+	for i, inst in ipairs(selected) do
+		if i > 3 then
+			table.insert(names, "...")
+			break
 		end
-	end)
-	UI.Button(height, "+", function()
-		report(BlockTool.SetHeight(BlockTool.height + Grid.size))
-	end, { width = 24 })
+		table.insert(names, ("%s (%s)"):format(inst.Name, inst.ClassName))
+	end
+	return ("%d selected: %s"):format(#selected, table.concat(names, ", "))
 end
 
-local function propContext(body)
-	local list = Props.List()
-	if #list == 0 then
-		UI.Label(body, "ServerStorage.Props is empty -- put Models or Parts in it.",
-			{ dim = true, small = true })
-	end
-	local chosen = Props.Chosen()
-	for _, prop in ipairs(list) do
-		UI.Button(body, prop.Name, function() Props.Choose(prop) end,
-			{ active = chosen == prop and Tools.Current() == "Prop", left = true })
-	end
-end
+--=====================================================================
+-- TAG
+--=====================================================================
 
-renderContext = function()
-	UI.Clear(contextBody)
-	if shown == "Select" then selectContext(contextBody)
-	elseif shown == "Block" then blockContext(contextBody)
-	elseif shown == "Prop" then propContext(contextBody)
-	end
-	UI.Label(contextBody, HINTS[shown] or "", { dim = true, small = true })
-end
+local renderTagList   -- forward
 
-renderPalette = function()
-	UI.Clear(paletteBody)
-	UI.Label(paletteBody, ("%s, #%s"):format(Palette.material, Palette.color:ToHex()), { dim = true })
+-- One attribute of one tag, for the things carrying it: a box to type in,
+-- a true/false switch, or a button per allowed value.
+local function attributeEditor(parent, attr, insts)
+	local value, mixed, missing = Attributes.Read(insts, attr.name)
+	local nameColor = "MainText"
+	if attr.required and missing > 0 then nameColor = "ErrorText" end
 
-	local materials = UI.Grid(paletteBody, 96, 22)
-	for _, name in ipairs(Palette.MATERIALS) do
-		UI.Button(materials, name, function() Palette.SetMaterial(name) end,
-			{ active = Palette.material == name })
-	end
+	local row = UI.Row(parent)
+	UI.Label(row, attr.name, { width = UDim.new(0, 104), color = nameColor })
 
-	local chips = UI.Grid(paletteBody, 22, 22)
-	for _, color in ipairs(Palette.COLORS) do
-		UI.Swatch(chips, color, function() Palette.SetColor(color) end,
-			color:ToHex() == Palette.color:ToHex())
-	end
-
-	local hex = UI.Row(paletteBody)
-	local box = UI.TextBox(hex, "hex, e.g. d97326", UDim.new(1, -66))
-	UI.Button(hex, "Set", function() report(Palette.SetHex(box.Text)) end, { width = 60 })
-end
-
-renderMaps = function()
-	UI.Clear(mapsBody)
-	local current = Maps.Current()
-
-	if current then
-		local row = UI.Row(mapsBody)
-		UI.Label(row, "Open: " .. current.Name, { width = UDim.new(1, -138), bold = true })
-		UI.Button(row, "Close", function()
-			report(Maps.Close())
-			renderMaps()
-		end, { width = 60 })
-		UI.Button(row, "Export", function()
-			local name = current.Name
-			local ok, err = Maps.Export()
-			report(ok, err, ("Exported %s. It belongs in src/ReplicatedStorage/Maps/ -- "
-				.. "if the repo also has %s.model.json, delete that one."):format(name, name))
-		end, { width = 66 })
-		UI.Label(mapsBody, "Press Play to test it: an open map loads instead of mp_startmap. "
-			.. "New brushes go in its Geometry folder, props in Props.", { dim = true, small = true })
+	if attr.options then
+		local shown = "(not set)"
+		if mixed then shown = "mixed" elseif value ~= nil then shown = tostring(value) end
+		UI.Label(row, shown, { width = UDim.new(1, -110), dim = true })
+		local grid = UI.Grid(parent, 96, 22)
+		for _, option in ipairs(attr.options) do
+			UI.Button(grid, tostring(option), function()
+				report(Attributes.Set(insts, attr.name, option), nil, ("%s = %s"):format(attr.name, tostring(option)))
+				renderTagList()
+			end, { active = (not mixed) and value == option })
+		end
+	elseif attr.type == "boolean" then
+		local text = "false"
+		if mixed then text = "mixed" elseif value == true then text = "true" end
+		UI.Button(row, text, function()
+			report(Attributes.Set(insts, attr.name, not (value == true)))
+			renderTagList()
+		end, { width = 80, active = value == true })
 	else
-		UI.Label(mapsBody, "No map open -- new things go straight into Workspace.",
-			{ dim = true, small = true })
+		local placeholder = ""
+		if mixed then placeholder = "mixed" elseif missing == #insts then placeholder = "(not set)" end
+		local box = UI.TextBox(row, placeholder, UDim.new(1, -110))
+		local initial = ""
+		if (not mixed) and value ~= nil then initial = tostring(value) end
+		box.Text = initial
+		box.FocusLost:Connect(function()
+			if not box.Parent or box.Text == initial then return end
+			local ok, parsed = Attributes.Parse(attr, box.Text)
+			if not ok then
+				report(false, parsed)
+				box.Text = initial
+				return
+			end
+			report(Attributes.Set(insts, attr.name, parsed), nil, ("%s = %s"):format(attr.name, tostring(parsed)))
+			initial = box.Text
+		end)
 	end
-
-	for _, map in ipairs(Maps.List()) do
-		local row = UI.Row(mapsBody)
-		UI.Label(row, map.Name, { width = UDim.new(1, -66) })
-		UI.Button(row, "Open", function()
-			report(Maps.Open(map), nil, "Opened " .. map.Name)
-			renderMaps()
-		end, { width = 60 })
-	end
-
-	local row = UI.Row(mapsBody)
-	local box = UI.TextBox(row, "new map name", UDim.new(1, -66))
-	UI.Button(row, "New", function()
-		local name = box.Text
-		local ok, err = Maps.New(name)
-		report(ok, err, "Created " .. name)
-		renderMaps()
-	end, { width = 60 })
+	if attr.help then UI.Label(parent, attr.help, { dim = true, small = true }) end
 end
 
-renderTags = function()
-	UI.Clear(tagsBody)
-	local selected = Selection:Get()
-	UI.Label(tagsBody, #selected == 0 and "Select something to tag it."
-		or ("%d selected"):format(#selected), { dim = true })
+local function matches(row, text)
+	if text == "" then return true end
+	local lower = string.lower(text)
+	local hay = string.lower(row.name .. " " .. row.label .. " " .. (row.def.help or "") .. " " .. row.def.group)
+	return string.find(hay, lower, 1, true) ~= nil
+end
 
-	local rows, known = Tags.Rows()
-	for _, entry in ipairs(rows) do
-		local state = "none"
-		if #selected > 0 then state = Tags.State(entry.name, selected) end
-		local mark = "[  ]"
-		if state == "all" then mark = "[x]" elseif state == "some" then mark = "[-]" end
-		UI.Button(tagsBody, ("%s  %s   %s"):format(mark, entry.label, entry.name), function()
-			report(Tags.Toggle(entry.name, Selection:Get()))
-			renderTags()
-		end, { active = state == "all", left = true })
-		if entry.help then
-			UI.Label(tagsBody, entry.help, { dim = true, small = true })
+local function tagRow(parent, row, selected)
+	local state = "none"
+	if #selected > 0 then state = Tags.State(row.name, selected) end
+	local mark = "[  ]"
+	if state == "all" then mark = "[x]" elseif state == "some" then mark = "[-]" end
+
+	UI.Button(parent, ("%s  %s   %s"):format(mark, row.label, row.name), function()
+		report(Tags.Toggle(row.name, Selection:Get()))
+		renderTagList()
+	end, { active = state == "all", left = true })
+
+	if row.def.help and (state ~= "none" or search ~= "") then
+		UI.Label(parent, row.def.help, { dim = true, small = true })
+	end
+	if state == "none" then return end
+
+	local carriers = Tags.Carriers(row.name, selected)
+	if row.def.classes then
+		local misfits = 0
+		for _, inst in ipairs(carriers) do
+			if not Registry.Fits(row.def, inst) then misfits = misfits + 1 end
 		end
+		if misfits > 0 then
+			UI.Label(parent, ("Works on %s -- %d of these is not one."):format(table.concat(row.def.classes, " or "), misfits),
+				{ small = true, color = "WarningText" })
+		end
+	end
+	for _, attr in ipairs(row.def.attributes) do attributeEditor(parent, attr, carriers) end
+end
+
+renderTagList = function()
+	if not tagList then return end
+	UI.Clear(tagList)
+	local selected = Selection:Get()
+	if #selected == 0 then
+		UI.Label(tagList, "Select something to tag it. These are the tags the engine and the packs read.",
+			{ dim = true, small = true })
+	else
+		UI.Label(tagList, describeSelection(selected), { bold = true })
+	end
+
+	local known, groups, order = {}, {}, {}
+	for _, row in ipairs(Registry.Rows()) do
+		known[row.name] = true
+		if matches(row, search) then
+			local g = row.def.group
+			if not groups[g] then
+				groups[g] = {}
+				table.insert(order, g)
+			end
+			table.insert(groups[g], row)
+		end
+	end
+	for _, g in ipairs(order) do
+		local section = UI.Section(tagList, string.upper(g))
+		for _, row in ipairs(groups[g]) do tagRow(section, row, selected) end
+	end
+	if #order == 0 then
+		UI.Label(tagList, ("No tag matches %q."):format(search), { dim = true, small = true })
 	end
 
 	local others = Tags.Others(selected, known)
 	if #others > 0 then
-		UI.Label(tagsBody, "Other tags on the selection", { bold = true })
+		local section = UI.Section(tagList, "OTHER TAGS ON THE SELECTION")
 		for _, name in ipairs(others) do
 			local mark = "[-]"
 			if Tags.State(name, selected) == "all" then mark = "[x]" end
-			UI.Button(tagsBody, ("%s  %s"):format(mark, name), function()
+			UI.Button(section, ("%s  %s"):format(mark, name), function()
 				report(Tags.Toggle(name, Selection:Get()))
-				renderTags()
+				renderTagList()
 			end, { left = true })
 		end
 	end
 
-	local row = UI.Row(tagsBody)
+	local row = UI.Row(tagList)
 	local box = UI.TextBox(row, "another tag, e.g. spawn_CT", UDim.new(1, -66))
 	UI.Button(row, "Add", function()
 		report(Tags.Add(box.Text, Selection:Get()))
-		renderTags()
+		renderTagList()
 	end, { width = 60 })
+	UI.Label(tagList, "A pack lists its own tags in a MapTags module (Packs tab: MapTags).", { dim = true, small = true })
 end
 
+local function renderTag()
+	local head = UI.Row(body)
+	local box = UI.TextBox(head, "search tags", UDim.new(1, -112))
+	box.Text = search
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if box.Text == search then return end
+		search = box.Text
+		renderTagList()
+	end)
+	local on = Overlay.LabelsOn()
+	UI.Button(head, on and "Labels: on" or "Labels: off", function()
+		Overlay.SetLabels(not Overlay.LabelsOn())
+		build()
+	end, { width = 106, active = on })
+	tagList = UI.Block(body)
+	renderTagList()
+end
 
-local function build()
+--=====================================================================
+-- PACKS
+--=====================================================================
+
+local function currentPack(list)
+	for _, pack in ipairs(list) do
+		if pack.Name == chosenPack then return pack end
+	end
+	return list[1]
+end
+
+local function renderPacks()
+	local list = Packs.List()
+	local pack = currentPack(list)
+	if pack then chosenPack = pack.Name end
+
+	local section = UI.Section(body, "PACKS")
+	if #list == 0 then
+		UI.Label(section, "No packs yet. ServerStorage.Packs is where the engine installs packs from when Play starts -- make one below.",
+			{ dim = true, small = true })
+	else
+		local grid = UI.Grid(section, 150, 22)
+		for _, p in ipairs(list) do
+			UI.Button(grid, p.Name, function()
+				chosenPack = p.Name
+				build()
+			end, { active = p == pack })
+		end
+	end
+
+	if pack then
+		local info = Packs.Info(pack)
+		local this = UI.Section(body, string.upper(pack.Name))
+		local when = "installs when Play starts"
+		if info.enabled == false then when = "ships off: pack_load " .. info.name end
+		local line = ("%s  v%s  by %s  --  %s"):format(info.name, tostring(info.version or "?"), tostring(info.author or "?"), when)
+		if info.broken then line = "PackInfo does not load -- open it" end
+		UI.Label(this, line, { small = true, color = info.broken and "ErrorText" or "MainText" })
+		local s = Packs.Summary(pack)
+		UI.Label(this, ("%d weapons, %d items, %d maps, %d systems, %d vehicles, %d assets")
+			:format(s.weapons, s.items, s.maps, s.systems, s.vehicles, s.assets), { dim = true, small = true })
+
+		local actions = UI.Grid(this, 96, 22)
+		UI.Button(actions, "Select", function() Selection:Set({ pack }) end)
+		UI.Button(actions, "PackInfo", function() report(Packs.OpenModule(pack, "PackInfo")) end)
+		UI.Button(actions, "MapTags", function() report(Packs.OpenModule(pack, "MapTags")) end)
+		UI.Button(actions, "Export...", function()
+			report(Packs.Export(pack), nil, "Exported " .. pack.Name .. ". To ship it from Roblox: right-click it, Save to Roblox, add the ID to PackList.")
+		end)
+
+		local new = UI.Section(body, "NEW IN " .. string.upper(pack.Name))
+		local nameRow = UI.Row(new)
+		local nameBox = UI.TextBox(nameRow, "name, e.g. Crowbar", UDim.new(1, 0))
+		local kinds = UI.Grid(new, 74, 22)
+		UI.Button(kinds, "Item", function()
+			report(Packs.NewItem(pack, nameBox.Text, "Items"), nil, "Made item " .. nameBox.Text)
+		end)
+		UI.Button(kinds, "Weapon", function()
+			report(Packs.NewItem(pack, nameBox.Text, "Weapons"), nil, "Made weapon " .. nameBox.Text)
+		end)
+		UI.Button(kinds, "System", function()
+			report(Packs.NewSystem(pack, nameBox.Text), nil, "Made system " .. nameBox.Text)
+		end)
+		UI.Button(kinds, "Map", function()
+			report(Packs.NewMap(pack, nameBox.Text), nil, "Made map " .. nameBox.Text .. " -- it is open; Play tests it")
+		end)
+		UI.Label(new, "From a template, opened for editing. Items and weapons get a placeholder box for a world model; a map gets a floor and a spawn, and opens.",
+			{ dim = true, small = true })
+
+		local models = UI.Section(body, "WORLD MODELS")
+		if #s.missing > 0 then
+			UI.Label(models, "No world model yet -- invisible in hand and on the floor. Select a Model (or parts) and:",
+				{ small = true })
+			for _, m in ipairs(s.missing) do
+				local row = UI.Row(models)
+				UI.Label(row, m.module.Name, { width = UDim.new(1, -118) })
+				UI.Button(row, "Use selection", function()
+					report(Packs.ModelFromSelection(pack, m.module.Name), nil, "Gave " .. m.module.Name .. " the selection as its model")
+				end, { width = 112 })
+			end
+		end
+		local row = UI.Row(models)
+		local classBox = UI.TextBox(row, "item or weapon name", UDim.new(1, -118))
+		UI.Button(row, "Use selection", function()
+			report(Packs.ModelFromSelection(pack, classBox.Text), nil, "Gave " .. classBox.Text .. " the selection as its model")
+		end, { width = 112 })
+		UI.Label(models, "A copy of the selected Model (or parts) goes beside the module, under its name, replacing the old one.",
+			{ dim = true, small = true })
+		UI.Button(models, "Grip it here: the selected part (or Attachment)", function()
+			report(Packs.MakeGrip(Selection:Get()), nil, "Grip set -- move the GripAttachment to adjust")
+		end)
+		UI.Label(models, "A held model is gripped by its PrimaryPart, at a GripAttachment in it (or its centre).",
+			{ dim = true, small = true })
+	end
+
+	local newPack = UI.Section(body, "NEW PACK")
+	local row = UI.Row(newPack)
+	local box = UI.TextBox(row, "pack name, e.g. MyGame", UDim.new(1, -66))
+	UI.Button(row, "Create", function()
+		local name = box.Text
+		local ok, err = Packs.Create(name, nil)
+		report(ok, err, "Made pack " .. name)
+		if ok then
+			chosenPack = string.match(name, "^%s*(.-)%s*$")
+			build()
+		end
+	end, { width = 60 })
+	UI.Label(newPack, "In ServerStorage.Packs with its folders, a PackInfo and an empty MapTags. Play installs it.",
+		{ dim = true, small = true })
+end
+
+--=====================================================================
+-- MAPS
+--=====================================================================
+
+local function renderMaps()
+	local open = UI.Section(body, "OPEN")
+	local current = Maps.Current()
+	if current then
+		local row = UI.Row(open)
+		UI.Label(row, ("%s  (%s)"):format(current.Name, Maps.Home(current)), { width = UDim.new(1, -138), bold = true })
+		UI.Button(row, "Close", function()
+			report(Maps.Close())
+			build()
+		end, { width = 60 })
+		UI.Button(row, "Export", function()
+			local name = current.Name
+			report(Maps.Export(), nil, ("Exported %s. A repo map goes in src/ReplicatedStorage/Maps/ or a pack's Maps/."):format(name))
+		end, { width = 66 })
+		UI.Label(open, "Press Play to test it: an open map loads instead of mp_startmap. Close puts it back where it came from.",
+			{ dim = true, small = true })
+	else
+		UI.Label(open, "No map open. Opening one moves it into Workspace to edit and Play-test.", { dim = true, small = true })
+	end
+
+	local all = UI.Section(body, "MAPS")
+	local list = Maps.List()
+	if #list == 0 then
+		UI.Label(all, "None yet: ReplicatedStorage.Maps and every pack's Maps folder are empty.", { dim = true, small = true })
+	end
+	for _, entry in ipairs(list) do
+		local row = UI.Row(all)
+		UI.Label(row, ("%s  (%s)"):format(entry.map.Name, entry.where), { width = UDim.new(1, -66) })
+		UI.Button(row, "Open", function()
+			report(Maps.Open(entry.map), nil, "Opened " .. entry.map.Name)
+			build()
+		end, { width = 60 })
+	end
+
+	local new = UI.Section(body, "NEW MAP")
+	local row = UI.Row(new)
+	local box = UI.TextBox(row, "map name", UDim.new(1, -66))
+	UI.Button(row, "New", function()
+		local name = box.Text
+		report(Maps.New(name), nil, "Made " .. name .. " -- it is open")
+		build()
+	end, { width = 60 })
+	UI.Label(new, "In ReplicatedStorage.Maps. For a map that belongs to a pack, use the Packs tab.", { dim = true, small = true })
+end
+
+--=====================================================================
+-- CHECK
+--=====================================================================
+
+local LEVEL_COLOR = { error = "ErrorText", warn = "WarningText", info = "DimmedText" }
+local LEVEL_MARK = { error = "ERROR  ", warn = "warn  ", info = "note  " }
+
+local function renderCheck()
+	local row = UI.Row(body)
+	UI.Button(row, "Run checks", function()
+		issues = Check.Run()
+		build()
+	end, { width = 110 })
+	local summary = "Not run yet."
+	if issues then
+		local c = Check.Count(issues)
+		summary = ("%d errors, %d warnings, %d notes"):format(c.error, c.warn, c.info)
+	end
+	UI.Label(row, summary, { width = UDim.new(1, -116) })
+
+	if not issues then
+		UI.Label(body, "Checks every pack in ServerStorage.Packs the way the install will, every map (the place's, the packs', the open one), and everything in the place carrying a tag the engine or a pack reads.",
+			{ dim = true, small = true })
+		return
+	end
+	if #issues == 0 then
+		UI.Label(body, "Nothing found.", { small = true })
+		return
+	end
+	UI.Label(body, "Click one to select what it is about.", { dim = true, small = true })
+	for _, issue in ipairs(issues) do
+		local onClick = nil
+		if issue.insts and #issue.insts > 0 then
+			onClick = function()
+				local live = {}
+				for _, inst in ipairs(issue.insts) do
+					if inst.Parent then table.insert(live, inst) end
+				end
+				Selection:Set(live)
+			end
+		end
+		UI.Item(body, LEVEL_MARK[issue.level] .. issue.text, { color = LEVEL_COLOR[issue.level], small = true }, onClick)
+	end
+end
+
+--=====================================================================
+-- THE PANEL
+--=====================================================================
+
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Check = renderCheck }
+
+build = function()
 	if root then root:Destroy() end
+	tagList = nil
 
 	root = Instance.new("ScrollingFrame")
 	root.Size = UDim2.fromScale(1, 1)
@@ -335,23 +506,32 @@ local function build()
 	pad.PaddingLeft = UDim.new(0, 8)
 	pad.PaddingRight = UDim.new(0, 14)
 	pad.Parent = root
-	UI.List(root, 12)
+	UI.List(root, 10)
 
+	local tabs = UI.Row(root)
+	for _, name in ipairs(TABS) do
+		UI.Button(tabs, name, function()
+			tab = name
+			pcall(function() plugin:SetSetting("GlacierDevTools_tab", name) end)
+			setStatus("")
+			build()
+		end, { width = 74, active = tab == name })
+	end
+	local keep = status and status.Text or ""
+	local keepError = status and status.TextColor3 == UI.Color("ErrorText")
 	status = UI.Label(root, "", { dim = true, small = true })
-	toolsBody = UI.Section(root, "TOOLS")
-	contextBody = UI.Section(root, "TOOL")
-	paletteBody = UI.Section(root, "PALETTE")
-	mapsBody = UI.Section(root, "MAPS")
-	tagsBody = UI.Section(root, "TAGS")
+	setStatus(keep, keepError)
 
-	renderTools()
-	renderContext()
-	renderPalette()
-	renderMaps()
-	renderTags()
+	body = UI.Block(root)
+	local ok, err = pcall(RENDER[tab])
+	if not ok then
+		UI.Label(body, "This tab hit an error: " .. tostring(err), { small = true, color = "ErrorText" })
+		warn("[Glacier Dev Tools] " .. tostring(err))
+	end
 end
 
--- Coalesced: a burst of changes is one rebuild at the end of the frame.
+-- Coalesced: a burst of changes is one redraw at the end of the frame.
+-- "tags" redraws only the Tag tab's list, so its search box keeps focus.
 local pending = {}
 local scheduled = false
 local function refresh(which)
@@ -364,11 +544,11 @@ local function refresh(which)
 		local todo = pending
 		pending = {}
 		if not root then return end
-		if todo.tools then renderTools() end
-		if todo.context then renderContext() end
-		if todo.palette then renderPalette() end
-		if todo.maps then renderMaps() end
-		if todo.tags then renderTags() end
+		if todo.all then
+			build()
+		elseif todo.tags and tab == "Tag" then
+			renderTagList()
+		end
 	end)
 end
 
@@ -379,11 +559,7 @@ end
 local function onEnabled()
 	button:SetActive(widget.Enabled)
 	Overlay.SetEnabled(widget.Enabled)
-	if widget.Enabled then
-		build()
-	else
-		Tools.Set(nil)
-	end
+	if widget.Enabled then build() end
 end
 
 button.Click:Connect(function()
@@ -391,37 +567,26 @@ button.Click:Connect(function()
 end)
 widget:GetPropertyChangedSignal("Enabled"):Connect(onEnabled)
 
-Tools.Changed.Event:Connect(function()
-	if Tools.Current() then shown = Tools.Current() end
-	refresh("tools")
-	refresh("context")
-end)
-Tools.Status.Event:Connect(setStatus)
-Grid.Changed.Event:Connect(function()
-	refresh("tools")
-	refresh("context")
-end)
-SelectTool.Changed.Event:Connect(function() refresh("context") end)
-BlockTool.Changed.Event:Connect(function() refresh("context") end)
-Props.Changed.Event:Connect(function() refresh("context") end)
-Palette.Changed.Event:Connect(function() refresh("palette") end)
 Selection.SelectionChanged:Connect(function() refresh("tags") end)
 
--- Maps come and go from ReplicatedStorage.Maps and Workspace (opening one
--- moves it between the two); props from ServerStorage.Props.
-ReplicatedStorage.DescendantAdded:Connect(function() refresh("maps") end)
-ReplicatedStorage.DescendantRemoving:Connect(function() refresh("maps") end)
-workspace.ChildAdded:Connect(function() refresh("maps") end)
-workspace.ChildRemoved:Connect(function() refresh("maps") end)
-ServerStorage.DescendantAdded:Connect(function() refresh("context") end)
-ServerStorage.DescendantRemoving:Connect(function() refresh("context") end)
+-- Packs and maps come and go (and maps move between their homes and
+-- Workspace when opened). Redrawn only on the tabs that show them, and not
+-- while you type in one of their boxes.
+local function structural()
+	if tab == "Packs" or tab == "Maps" then refresh("all") end
+end
+ServerStorage.DescendantAdded:Connect(structural)
+ServerStorage.DescendantRemoving:Connect(structural)
+ReplicatedStorage.ChildAdded:Connect(structural)
+ReplicatedStorage.ChildRemoved:Connect(structural)
+workspace.ChildAdded:Connect(structural)
+workspace.ChildRemoved:Connect(structural)
 
 settings().Studio.ThemeChanged:Connect(function()
 	if widget.Enabled then build() end
 end)
 
 plugin.Unloading:Connect(function()
-	Tools.Set(nil)
 	Overlay.SetEnabled(false)
 end)
 

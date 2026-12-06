@@ -1,0 +1,163 @@
+-- ModuleScript: Templates
+--
+-- The source a new pack, item, weapon or system starts from. Each is the
+-- least that works, commented with what to change -- the full field lists
+-- are docs/examples/Base (ak47.luau, Apple.luau) and docs/PACKS.md.
+
+local Templates = {}
+
+local function fill(text, values)
+	return (string.gsub(text, "%$(%w+)", function(key)
+		local v = values[key]
+		if v == nil then return "$" .. key end
+		return tostring(v)
+	end))
+end
+
+local PACK_INFO = [[
+-- $name -- a Glacier content pack. docs/PACKS.md describes the layout:
+-- Weapons/, Items/, Maps/, Systems/, Vehicles/, Assets/, and MapTags (the
+-- tags this pack reads, for Glacier Dev Tools).
+return {
+	Name = "$name",
+	Author = "$author",
+	Version = "1",
+	-- false: installed only by `pack_load $name`, for a pack that changes
+	-- the game for everyone (the hotbar, the controls, the rules).
+	Enabled = true,
+}
+]]
+
+local MAP_TAGS = [[
+-- $name/MapTags -- the tags this pack's systems read off a map, so Glacier
+-- Dev Tools can offer them, edit their attributes and check them. The
+-- format is ReplicatedStorage.MapTags'; the install leaves this module be.
+return {
+	-- {
+	-- 	name = "MyPackSign",
+	-- 	label = "Sign",
+	-- 	help = "Shows its Text attribute when you look at it.",
+	-- 	system = "$name",
+	-- 	classes = { "BasePart", "Model" },
+	-- 	attributes = {
+	-- 		{ name = "Text", type = "string", required = true, help = "What it says." },
+	-- 	},
+	-- },
+}
+]]
+
+local ITEM = [[
+-- $name -- an item. Its world model is the Model of the same name beside
+-- this module (Glacier Dev Tools made a placeholder box; replace it).
+-- docs/examples/Base/Items/Apple.luau has every field explained.
+return {
+	name = "$name",
+	slot = "utility",
+$extra
+	-- Usable: give it a use time, and say what using it does on the server.
+	-- useTime = 1,
+	-- server = {
+	-- 	OnUse = function(plr, item, ctx)
+	-- 		return "consume"   -- used up; return false to refuse
+	-- 	end,
+	-- },
+}
+]]
+
+-- What Entropy Station-style packs read off an item, when the pack already
+-- uses it.
+local SURVIVAL_BLOCK = [[
+	survival = {
+		category = "Resource",   -- Resource, Food, Medical, Build, Weapon, Other
+		stack = 10,
+		description = "What it is, in the backpack.",
+		-- recipe = { station = "Workbench", inputs = { { "ScrapMetal", 2 } } },
+		-- consume = { hunger = 20 },
+		-- place = { grid = 0.5, rotate = 15 },
+	},]]
+
+local WEAPON = [[
+-- $name -- a weapon. Its world model is the Model of the same name beside
+-- this module (a placeholder box until replaced; held by its PrimaryPart at
+-- a GripAttachment). docs/examples/Base/Weapons/ak47.luau explains every
+-- field, with animations and sounds.
+return {
+	name = "$name",
+	slot = "primary",          -- primary, secondary, melee, utility
+	isAuto = true,
+	fireRate = 600,            -- rounds a minute
+	magSize = 30,
+	maxReserve = 90,
+	reloadTime = 2.4,
+	equipTime = 1.0,
+	damage = 30,
+	range = 500,
+	armorRatio = 1.4,
+	falloffStart = 200,
+	falloffEnd = 550,
+	falloffMin = 0.6,
+	maxPlayerSpeed = 19.5,
+	recoil = {
+		scale = 1.0,
+		variance = 1.0,
+		jitterDegrees = 0.3,
+		cooldownMul = 1.0,
+		pattern = {
+			Vector2.new(0, 0), Vector2.new(0.05, 1.0), Vector2.new(0.1, 2.0),
+			Vector2.new(0.1, 3.0), Vector2.new(0, 4.0), Vector2.new(-0.3, 4.8),
+		},
+	},
+	accuracy = {
+		base = 0.003, moving = 0.05, air = 0.25, crouchMul = 0.75,
+		perShot = 0.0015, max = 0.22, recovery = 0.02, maxSpeed = 16.0,
+	},
+	viewmodelAnims = {},       -- Idle, Fire, Reload, Equip, Inspect = { id = "rbxassetid://..." }
+	puppetAnims = {},
+	sounds = {},               -- Fire, Reload, Equip = { id = "rbxassetid://...", volume = 0.6 }
+}
+]]
+
+local SYSTEM = [[
+-- System: $name
+--
+-- Started by the engine once its pack is installed: Server(ctx) on the
+-- server, Client(ctx) on every client. ctx.Glacier is the engine's facade
+-- (ReplicatedStorage.Glacier: players, health, inventory, signals, NPCs);
+-- docs/PACKS.md, Systems, has the rest. Put more modules beside this one in
+-- a folder and require them from here as the system grows.
+return {
+	Server = function(ctx)
+		local G = ctx.Glacier
+		G.On("PlayerSpawned", function(plr)
+			print(("[$name] %s spawned"):format(plr.Name))
+		end)
+	end,
+	Client = function(ctx)
+		local G = ctx.Glacier
+	end,
+}
+]]
+
+function Templates.PackInfo(name, author)
+	return fill(PACK_INFO, { name = name, author = author or "you" })
+end
+
+function Templates.MapTags(name)
+	return fill(MAP_TAGS, { name = name })
+end
+
+function Templates.Item(name, withSurvival)
+	local extra = ""
+	if withSurvival then extra = SURVIVAL_BLOCK end
+	return fill(ITEM, { name = name, extra = extra })
+end
+
+function Templates.Weapon(name)
+	return fill(WEAPON, { name = name })
+end
+
+function Templates.System(name)
+	return fill(SYSTEM, { name = name })
+end
+
+return Templates

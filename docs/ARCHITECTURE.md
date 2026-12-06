@@ -160,14 +160,14 @@ Server-to-server **bindables**, also in ReplicatedStorage:
 A map is a Model in `ReplicatedStorage.Maps`; MapServer clones it into
 Workspace (`loadmap`, or `mp_startmap` at boot). What a map's parts DO is
 their CollectionService tags, read by the systems listed in
-`ReplicatedStorage.MapTags` -- the same list the Map Tools plugin
-(`plugin/`) draws its toggles from. Props for the editor live in
-`ServerStorage.Props`.
+`ReplicatedStorage.MapTags` -- and, for a pack's own tags, in that pack's
+`MapTags` module. The Glacier Dev Tools plugin (`plugin/`) draws its Tag tab
+and its checks from both.
 
 The plugin edits a map by moving it into Workspace and setting the
-`GlacierEditing` attribute. MapServer looks for that attribute at boot: a map
-left open is moved back into Maps before anything loads, and in Studio it is
-the map that loads.
+`GlacierEditing` attribute (and `GlacierEditFrom`, where it goes back to).
+MapServer looks for `GlacierEditing` at boot: a map left open is moved back
+into Maps before anything loads, and in Studio it is the map that loads.
 
 ## Adding things
 

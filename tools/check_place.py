@@ -230,17 +230,27 @@ def check(place, place_rules=True):
     if not place_rules:
         return root, errors, warnings
 
-    # Every tag the map editor offers must be one the engine reads, or the
-    # editor is handing out a checkbox that does nothing. A family ("spawn_*")
-    # is checked by its prefix.
+    # Every tag the dev tools offer must be one something reads, or the Tag
+    # tab is handing out a checkbox that does nothing. A family ("spawn_*")
+    # is checked by its prefix. The engine's list against the engine's code,
+    # a pack's MapTags against that pack's. A tag entry is a `name` followed
+    # by a `label` -- an attribute's `name` is not one.
+    def check_tag_list(module, sources, owner):
+        for name in re.findall(r'name\s*=\s*"([^"]+)",\s*label\s*=', module.source or ""):
+            needle = name[:-1] if name.endswith("*") else name
+            if f'"{needle}' not in sources:
+                errors.append(f"{module.path()} lists '{name}', but no {owner} script mentions \"{needle}\"")
+
     tags_module = shared.child("MapTags") if shared else None
     if tags_module is not None:
         others = "\n".join(n.source for n in root.walk()
                            if n.source and n is not tags_module)
-        for name in re.findall(r'name\s*=\s*"([^"]+)"', tags_module.source or ""):
-            needle = name[:-1] if name.endswith("*") else name
-            if f'"{needle}' not in others:
-                errors.append(f"MapTags lists '{name}', but no engine script mentions \"{needle}\"")
+        check_tag_list(tags_module, others, "engine")
+    for pack in local_packs(root):
+        pack_tags = pack.child("MapTags")
+        if pack_tags is not None:
+            sources = "\n".join(n.source for n in pack.walk() if n.source and n is not pack_tags)
+            check_tag_list(pack_tags, sources, f"{pack.name} pack")
 
     for service, prop, want, why in SETTINGS:
         svc = root.child(service)
@@ -339,7 +349,7 @@ def local_packs(root):
     return [p for p in (folder.children if folder else []) if p.cls in ("Folder", "Model")]
 
 
-PACK_CHILDREN = {"Weapons", "Items", "Maps", "Vehicles", "Systems", "Assets", "PackInfo"}
+PACK_CHILDREN = {"Weapons", "Items", "Maps", "Vehicles", "Systems", "Assets", "PackInfo", "MapTags"}
 
 
 def check_packs(packs, shared, errors, warnings):
@@ -490,7 +500,7 @@ def main():
     root, errors, warnings = check(place)
     scripts = sum(1 for n in root.walk() if n.cls in SCRIPT_CLASSES)
 
-    # The map editor plugin builds on its own, as a model; its scripts get the
+    # The dev tools plugin builds on its own, as a model; its scripts get the
     # same require checks. XML, so it parses like the place does.
     plugin_project = os.path.join(ROOT, "plugin.project.json")
     if os.path.exists(plugin_project):
@@ -501,7 +511,7 @@ def main():
                                 cwd=ROOT, capture_output=True, text=True)
         if result.returncode != 0:
             print(result.stdout + result.stderr)
-            errors.append("the map editor plugin does not build (plugin.project.json)")
+            errors.append("the dev tools plugin does not build (plugin.project.json)")
         else:
             proot, perrors, _ = check(plugin_out, place_rules=False)
             errors += [f"[plugin] {e}" for e in perrors]

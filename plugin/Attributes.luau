@@ -1,0 +1,97 @@
+-- ModuleScript: Attributes
+--
+-- Reading, checking and setting the attributes a tag reads, as the tag's
+-- definition describes them (Registry): typed, and held to their allowed
+-- values. Studio's Properties panel edits attributes too; what this adds is
+-- knowing which ones a tag wants, what goes in them, and what each does.
+
+local History = require(script.Parent.History)
+
+local Attributes = {}
+
+-- Across several things: the value when they agree (or nil), whether they
+-- disagree, and how many have none.
+function Attributes.Read(insts, name)
+	local value, mixed, missing = nil, false, 0
+	local first = true
+	for _, inst in ipairs(insts) do
+		local v = inst:GetAttribute(name)
+		if v == nil then missing = missing + 1 end
+		if first then
+			value = v
+			first = false
+		elseif v ~= value then
+			mixed = true
+		end
+	end
+	if mixed then value = nil end
+	return value, mixed, missing
+end
+
+-- Text typed into a box, as the value the attribute takes: ok, value (nil to
+-- clear it) or false, why.
+function Attributes.Parse(attr, text)
+	text = string.match(text or "", "^%s*(.-)%s*$")
+	if text == "" then
+		if attr.required then return false, attr.name .. " is needed -- it cannot be left empty" end
+		return true, nil
+	end
+	if attr.type == "number" then
+		local n = tonumber(text)
+		if not n then return false, attr.name .. " is a number" end
+		return true, n
+	end
+	if attr.type == "boolean" then
+		local lower = string.lower(text)
+		if lower == "true" or lower == "1" or lower == "yes" then return true, true end
+		if lower == "false" or lower == "0" or lower == "no" then return true, false end
+		return false, attr.name .. " is true or false"
+	end
+	if attr.options then
+		for _, option in ipairs(attr.options) do
+			if string.lower(tostring(option)) == string.lower(text) then return true, option end
+		end
+		return false, ("%s is one of: %s"):format(attr.name, table.concat(attr.options, ", "))
+	end
+	return true, text
+end
+
+function Attributes.Set(insts, name, value)
+	if #insts == 0 then return false, "nothing to set it on" end
+	return History.Record(("Set %s"):format(name), function()
+		for _, inst in ipairs(insts) do inst:SetAttribute(name, value) end
+	end)
+end
+
+local function typeName(attr)
+	if attr.type == "number" or attr.type == "boolean" then return attr.type end
+	return "string"
+end
+
+-- What is wrong with one thing's attributes for this tag, as sentences, and
+-- whether any of it is an error (a required one missing) rather than a slip.
+function Attributes.Problems(def, inst)
+	local out, serious = {}, false
+	for _, attr in ipairs(def.attributes) do
+		local v = inst:GetAttribute(attr.name)
+		if v == nil then
+			if attr.required then
+				serious = true
+				table.insert(out, ("needs %s"):format(attr.name))
+			end
+		elseif type(v) ~= typeName(attr) then
+			table.insert(out, ("%s should be a %s, not a %s"):format(attr.name, typeName(attr), typeof(v)))
+		elseif attr.options then
+			local found = false
+			for _, option in ipairs(attr.options) do
+				if option == v then found = true end
+			end
+			if not found then
+				table.insert(out, ("%s is %q, not one of %s"):format(attr.name, tostring(v), table.concat(attr.options, ", ")))
+			end
+		end
+	end
+	return out, serious
+end
+
+return Attributes

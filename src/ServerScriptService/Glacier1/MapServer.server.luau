@@ -309,7 +309,7 @@ MapChanged.Event:Connect(respawnEveryone)
 -- BOOT
 --=====================================================================
 
--- A MAP LEFT OPEN IN GLACIER MAP TOOLS. The plugin edits a map by moving it
+-- A MAP LEFT OPEN IN GLACIER DEV TOOLS. The plugin edits a map by moving it
 -- out of Maps into Workspace and marking it, so pressing Play with one open
 -- brings it into the session sitting in Workspace -- where it would stay, as
 -- a second copy under whatever map loads. It goes back into Maps here, before
@@ -328,11 +328,11 @@ for _, child in ipairs(workspace:GetChildren()) do
 end
 
 if #opened == 1 and RunService:IsStudio() then
-	print(("[Maps] %s is open in Map Tools -- loading it instead of %s")
+	print(("[Maps] %s is open in Dev Tools -- loading it instead of %s")
 		:format(opened[1], tostring(Config.Get("mp_startmap"))))
 	Config.Set("mp_startmap", opened[1])
 elseif #opened > 1 then
-	warn(("[Maps] %d maps were left open in Map Tools (%s); loading mp_startmap")
+	warn(("[Maps] %d maps were left open in Dev Tools (%s); loading mp_startmap")
 		:format(#opened, table.concat(opened, ", ")))
 end
 

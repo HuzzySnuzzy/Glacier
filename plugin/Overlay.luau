@@ -1,34 +1,53 @@
 -- ModuleScript: Overlay
 --
--- What the editor draws over the world while the panel is open:
+-- What the plugin draws over the world while its panel is open:
 --
 --   SPAWN ARROWS  over every spawn, pointing where players will face --
 --                 SpawnPointServer turns them to the part's LookVector, which
 --                 nothing in the part itself shows. A stick with a ball on the
 --                 far end, so which end is the front cannot be misread.
---   GRID          a patch of grid on the surface under the cursor, for the
---                 Block tool: Hammer draws its grid everywhere, Studio does
---                 not, and drawing on a grid you cannot see is guessing.
+--   TAG LABELS    (a toggle, remembered) over everything carrying a tag the
+--                 engine or a pack reads: what it is, and the attribute values
+--                 that decide what it does -- "Loot box  office" -- so a map's
+--                 fixtures can be read at a glance instead of clicked one by one.
 --
--- Spawns are polled twice a second rather than wired to tag signals: the
--- spawn_<Team> tag names are not known in advance.
+-- Polled twice a second rather than wired to tag signals: the tag names are
+-- not all known in advance (spawn_<Team>, a pack's new list).
 
 local CollectionService = game:GetService("CollectionService")
 local CoreGui = game:GetService("CoreGui")
 
+local Registry = require(script.Parent.Registry)
+
 local Overlay = {}
 
-local PREFIX = "spawn_"
+local SPAWN_PREFIX = "spawn_"
 local LENGTH = 6
 local LIFT = 2
 local ARROW = Color3.fromRGB(255, 150, 60)
-local GRID = Color3.fromRGB(255, 255, 255)
+local MAX_LABELS = 400
+local SETTING = "GlacierDevTools_labels"
 
+local plugin
 local folder = nil
-local anchor = nil     -- the part grid lines are drawn relative to
 local marks = {}       -- [part] = { stick, ball }
-local lines = {}
+local labels = {}      -- [inst] = BillboardGui
 local generation = 0
+local labelsOn = false
+
+function Overlay.Init(p)
+	plugin = p
+	local ok, saved = pcall(function() return plugin:GetSetting(SETTING) end)
+	labelsOn = ok and saved == true
+end
+
+function Overlay.LabelsOn()
+	return labelsOn
+end
+
+--=====================================================================
+-- SPAWN ARROWS
+--=====================================================================
 
 local function newMark(part)
 	local stick = Instance.new("BoxHandleAdornment")
@@ -59,19 +78,19 @@ local function pose(mark, part)
 	mark.ball.CFrame = CFrame.new(0, up, -LENGTH)
 end
 
-local function sync()
+local function inWorld(inst)
+	return inst:IsDescendantOf(workspace) and not inst:IsDescendantOf(workspace.CurrentCamera)
+end
+
+local function syncSpawns()
 	local live = {}
 	for _, tag in ipairs(CollectionService:GetAllTags()) do
-		if string.sub(tag, 1, #PREFIX) == PREFIX then
+		if string.sub(tag, 1, #SPAWN_PREFIX) == SPAWN_PREFIX then
 			for _, inst in ipairs(CollectionService:GetTagged(tag)) do
-				if inst:IsA("BasePart") and inst:IsDescendantOf(workspace)
-					and not inst:IsDescendantOf(workspace.CurrentCamera) then
-					live[inst] = true
-				end
+				if inst:IsA("BasePart") and inWorld(inst) then live[inst] = true end
 			end
 		end
 	end
-
 	for part, mark in pairs(marks) do
 		if not live[part] then
 			mark.stick:Destroy()
@@ -79,7 +98,6 @@ local function sync()
 			marks[part] = nil
 		end
 	end
-
 	for part in pairs(live) do
 		local mark = marks[part]
 		if not mark then
@@ -90,99 +108,134 @@ local function sync()
 	end
 end
 
-local function ensureAnchor()
-	if anchor and anchor.Parent then return anchor end
-	anchor = Instance.new("Part")
-	anchor.Name = "__GlacierGridAnchor"
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.CanTouch = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.new(0.05, 0.05, 0.05)
-	anchor.CFrame = CFrame.new()
-	anchor.Locked = true
-	anchor.Archivable = false
-	anchor.Parent = workspace.CurrentCamera
-	return anchor
-end
+--=====================================================================
+-- TAG LABELS
+--=====================================================================
 
--- A square of grid on the plane through `center`, facing `normal`, with `u`
--- and `v` the two directions lying in it. Sized so there are enough lines to
--- read at any step, but never so many that a fine grid is a wall of them.
-function Overlay.ShowGrid(center, normal, u, v, step)
-	if not folder or step <= 0 then
-		Overlay.HideGrid()
-		return
-	end
-	ensureAnchor()
-
-	local count = math.max(4, math.min(16, math.floor(16 / step)))
-	local extent = count * step
-	local lift = normal * 0.03
-	local used = 0
-
-	local function line(a, b)
-		used = used + 1
-		local l = lines[used]
-		if not l then
-			l = Instance.new("LineHandleAdornment")
-			l.Thickness = 1
-			l.Transparency = 0.55
-			l.Color3 = GRID
-			l.AlwaysOnTop = false
-			l.Adornee = anchor
-			l.Parent = folder
-			lines[used] = l
+-- "Loot box  office" -- the label, then the values of the attributes that
+-- pick between options (the ones that change what it is).
+local function describe(def, inst)
+	local text = def.label
+	for _, attr in ipairs(def.attributes) do
+		if attr.options or attr.required then
+			local v = inst:GetAttribute(attr.name)
+			if v == nil then
+				text = text .. "  (no " .. attr.name .. ")"
+			else
+				text = text .. "  " .. tostring(v)
+			end
 		end
-		l.Visible = true
-		-- A line runs along its CFrame's look direction from its origin. The
-		-- normal is the up vector: never parallel to a line in the plane.
-		l.CFrame = CFrame.lookAt(a + lift, b + lift, normal)
-		l.Length = (b - a).Magnitude
 	end
-
-	for k = -count, count do
-		local across = u * (k * step)
-		line(center + across - v * extent, center + across + v * extent)
-		local along = v * (k * step)
-		line(center + along - u * extent, center + along + u * extent)
-	end
-	for j = used + 1, #lines do lines[j].Visible = false end
+	return text
 end
 
-function Overlay.HideGrid()
-	for _, l in ipairs(lines) do l.Visible = false end
+local function anchorOf(inst)
+	if inst:IsA("BasePart") or inst:IsA("Attachment") then return inst end
+	if inst:IsA("Model") then return inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true) end
+	if inst:IsA("Light") and inst.Parent and inst.Parent:IsA("BasePart") then return inst.Parent end
+	return nil
 end
 
-function Overlay.SetEnabled(on)
-	generation = generation + 1
-	local mine = generation
+local function newLabel(adornee)
+	local gui = Instance.new("BillboardGui")
+	gui.AlwaysOnTop = true
+	gui.Size = UDim2.new(0, 220, 0, 18)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)
+	gui.MaxDistance = 150
+	gui.LightInfluence = 0
+	gui.Adornee = adornee
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.Font = Enum.Font.SourceSansBold
+	text.TextSize = 14
+	text.TextColor3 = Color3.fromRGB(255, 235, 170)
+	text.TextStrokeTransparency = 0.3
+	text.Parent = gui
+	gui.Parent = folder
+	return gui
+end
 
+local function syncLabels()
+	local wanted = {}
+	local n = 0
+	if labelsOn then
+		for _, row in ipairs(Registry.Rows()) do
+			if string.sub(row.name, 1, #SPAWN_PREFIX) ~= SPAWN_PREFIX then   -- spawns have arrows
+				for _, inst in ipairs(CollectionService:GetTagged(row.name)) do
+					if n < MAX_LABELS and inWorld(inst) then
+						local line = describe(row.def, inst)
+						if wanted[inst] then
+							wanted[inst] = wanted[inst] .. "  |  " .. line
+						else
+							wanted[inst] = line
+							n = n + 1
+						end
+					end
+				end
+			end
+		end
+	end
+	for inst, gui in pairs(labels) do
+		if not wanted[inst] then
+			gui:Destroy()
+			labels[inst] = nil
+		end
+	end
+	for inst, text in pairs(wanted) do
+		local adornee = anchorOf(inst)
+		if adornee then
+			local gui = labels[inst]
+			if not gui then
+				gui = newLabel(adornee)
+				labels[inst] = gui
+			end
+			gui.Adornee = adornee
+			local label = gui:FindFirstChildWhichIsA("TextLabel")
+			if label and label.Text ~= text then label.Text = text end
+		end
+	end
+end
+
+function Overlay.SetLabels(on)
+	labelsOn = on == true
+	if plugin then pcall(function() plugin:SetSetting(SETTING, labelsOn) end) end
+	if folder then syncLabels() end
+end
+
+--=====================================================================
+
+local function clear()
 	for _, mark in pairs(marks) do
 		mark.stick:Destroy()
 		mark.ball:Destroy()
 	end
 	marks = {}
-	lines = {}
-	if anchor then
-		anchor:Destroy()
-		anchor = nil
-	end
+	for _, gui in pairs(labels) do gui:Destroy() end
+	labels = {}
 	if folder then
 		folder:Destroy()
 		folder = nil
 	end
+end
 
+function Overlay.SetEnabled(on)
+	generation = generation + 1
+	local mine = generation
+	clear()
 	if not on then return end
 
 	folder = Instance.new("Folder")
-	folder.Name = "GlacierMapToolsOverlay"
+	folder.Name = "GlacierDevToolsOverlay"
 	folder.Parent = CoreGui
 
 	task.spawn(function()
 		while generation == mine do
-			sync()
+			local ok, err = pcall(function()
+				syncSpawns()
+				syncLabels()
+			end)
+			if not ok then warn("[Glacier Dev Tools] overlay: " .. tostring(err)) end
 			task.wait(0.5)
 		end
 	end)

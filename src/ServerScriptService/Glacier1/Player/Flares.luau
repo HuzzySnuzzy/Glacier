@@ -2,7 +2,7 @@
 -- Camera glare and lens flare from the lights a map marks.
 --
 -- TAGS, on a Light (PointLight, SpotLight, SurfaceLight), or on the part,
--- attachment or model holding one -- MapTags lists both, so Map Tools offers
+-- attachment or model holding one -- MapTags lists both, so Dev Tools offers
 -- them:
 --
 --   LightGlare   a bloom halo and a horizontal streak where the light is,

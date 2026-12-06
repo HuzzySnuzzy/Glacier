@@ -33,7 +33,7 @@ function History.Record(name, fn)
 	local ok, err = pcall(fn)
 	History.Finish(token, ok)
 	if not ok then
-		warn(("[Glacier Map Tools] %s failed: %s"):format(name, tostring(err)))
+		warn(("[Glacier Dev Tools] %s failed: %s"):format(name, tostring(err)))
 		return false, tostring(err)
 	end
 	return true

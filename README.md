@@ -22,50 +22,37 @@ To work live in an existing place instead, run `rojo serve` and connect from
 the Rojo Studio plugin: code syncs in, and anything in the place that is not
 in `src/` is left alone.
 
-## Map Tools (Studio plugin)
+## Dev Tools (Studio plugin)
 
-A level editor in the spirit of Hammer, inside Studio, built from `plugin/`:
+An assistant for making a Glacier game in Studio, built from `plugin/`.
+Studio's own tools do the building; this does the Glacier-specific parts
+that are easy to get wrong by hand.
 
 ```sh
-rojo build plugin.project.json --plugin GlacierMapTools.rbxm
+rojo build plugin.project.json --plugin GlacierDevTools.rbxm
 ```
 
 That writes it straight into Studio's plugins folder; restart Studio (or
-reload plugins) after rebuilding. **Plugins > Glacier > Map Tools.**
+reload plugins) after rebuilding. **Plugins > Glacier > Dev Tools.** (It
+replaces Map Tools: delete `GlacierMapTools.rbxm` from the plugins folder if
+you had it.)
 
-**Tools** -- one at a time; while one is on it has the mouse.
+| Tab | Does |
+|-----|------|
+| **Tag** | The selection's tags: every tag the engine reads (`ReplicatedStorage.MapTags`) and every tag a pack reads (its own `MapTags` module), grouped by who reads them, with a search box. A tag on the selection shows what it does and an editor for the attributes it reads -- a loot box's `LootTable`, a station's `Station` -- typed, with the allowed values as buttons. Adding a tag fills in its defaults. **Labels** puts a label over every tagged thing in the world ("Loot box  office"). |
+| **Packs** | Packs in `ServerStorage.Packs` (what Play installs). **New pack** makes one with its folders, a `PackInfo` and an empty `MapTags`. In a pack: new **Item**, **Weapon**, **System** or **Map** from a template, opened for editing (items and weapons get a placeholder box for a world model; an item in a pack that uses Entropy Station's `survival` block gets one too). **World models** lists modules with none and makes the selection one; **Grip it here** sets the part (or Attachment) a held model is held by. **Export** saves the pack to a file. |
+| **Maps** | Every map -- `ReplicatedStorage.Maps` and every pack's `Maps`. *Open* moves one into Workspace to edit; press **Play** and the open map is the one that loads; *Close* puts it back where it came from (a pack's map back in its pack); *Export* saves it to a file. |
+| **Check** | What would go wrong, before Play: what the pack install would strip or skip (scripts, engine names, stray folders, models with no module), modules with no world model, a `heldModel` nothing provides, systems with no Server/Client, vehicles `vehicle_spawn` cannot use, maps with no spawn or with loose parts, and anything tagged that is the wrong kind of thing or missing an attribute its tag needs. Click a finding to select it. |
 
-| Tool   | Does |
-|--------|------|
-| Select | Click to select, Shift+click to add, Alt+click takes the whole group. Handles in three modes: **Move** in grid steps, **Resize** a face onto the grid (one part), **Rotate** by the grid angle. Alt+arrows / Alt+PgUp/PgDn nudge, relative to the view. |
-| Block  | Drag on any surface -- or empty space, for the ground at y = 0 -- to draw a brush rising *Height* off it: a slab for a foundation, a thin tall one for a wall. Block, wedge or cylinder; wedges come tagged `slope` so they collide as their true slope. A grid is drawn under the cursor. |
-| Paint  | Click a part to give it the palette's material and colour; Alt+click picks them up. |
-| Prop   | Place things from `ServerStorage.Props` (`src/ServerStorage/Props/`), resting on the surface under the cursor; R / Shift+R turn them. |
-
-**Grid**: `[` and `]` go finer and coarser (0.125 to 64 studs), with a snap
-switch and a 15/45/90 degree angle. Remembered between sessions.
-
-**On the selection**: nudge, duplicate (in place, then nudge it off),
-delete, rotate, *Snap* back onto the grid, and **Make hollow** -- a block
-becomes a room of six walls the grid size thick. Draw the building's
-footprint, hollow it, cut the doors.
-
-**Palette**: the material and colour new brushes are drawn with and Paint
-applies.
-
-**Maps**: *Open* moves a map out of `ReplicatedStorage.Maps` into Workspace
-to edit; *Close* puts it back; *New* starts one with a floor and a spawn.
-New brushes go in the open map's `Geometry` folder, props in `Props`. Press
-**Play** with a map open and that map is the one that loads. *Export* saves
-it to a file -- put it in `src/ReplicatedStorage/Maps/` so the repo has it
-(and if the repo also has that map as a `.model.json`, delete that one, or
-both get built).
-
-**Tags**: the engine's tags as toggles on the selection, each saying what it
-does -- spawns, clip brushes, ladders, usables, light glare and lens flare -- from
-`ReplicatedStorage.MapTags`. Spawn arrows show which way each spawn faces.
-
+Spawn arrows show which way each spawn faces while the panel is open.
 Every change is one Ctrl+Z.
+
+**A pack's own tags.** A `MapTags` module at the top of a pack lists the
+tags its systems read, in the engine's format (`ReplicatedStorage.MapTags`
+documents the fields: `classes`, and `attributes` with `type`, `options`,
+`default`, `required`). The Tag tab offers them and Check holds things to
+them; `tools/check_place.py` makes sure each one is read somewhere in the
+pack. `Packs/Entropy_Station/MapTags.luau` is the example.
 
 ## Layout
 
@@ -109,7 +96,7 @@ src/
 docs/examples/Base/           the old starter pack, to copy weapons and items from
                               (not built; the core content is the Glacier1 Base
                               Pack in PackList)
-    Props/                    what Map Tools places
+    Props/                    placeholder props to copy into maps
 ```
 
 ## Content packs

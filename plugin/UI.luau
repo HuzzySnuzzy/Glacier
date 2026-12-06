@@ -179,6 +179,45 @@ function UI.Button(parent, text, onClick, opts)
 	return button
 end
 
+-- A line of text that wraps, and can be clicked when given onClick: for
+-- lists of findings, each taking you to its thing.
+-- opts: color (a StudioStyleGuideColor name), small
+function UI.Item(parent, text, opts, onClick)
+	opts = opts or {}
+	local item = Instance.new("TextButton")
+	item.AutoButtonColor = onClick ~= nil
+	item.BackgroundColor3 = UI.Color("Button")
+	item.BackgroundTransparency = 1
+	if onClick then item.BackgroundTransparency = 0 end
+	item.BorderSizePixel = 0
+	item.Font = FONT
+	item.TextSize = opts.small and 13 or 15
+	item.TextWrapped = true
+	item.TextXAlignment = Enum.TextXAlignment.Left
+	item.TextYAlignment = Enum.TextYAlignment.Top
+	item.TextColor3 = UI.Color(opts.color or "MainText")
+	item.Text = text or ""
+	item.Size = UDim2.new(1, 0, 0, 0)
+	item.AutomaticSize = Enum.AutomaticSize.Y
+	item.LayoutOrder = nextOrder(parent)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingRight = UDim.new(0, 4)
+	pad.PaddingTop = UDim.new(0, 3)
+	pad.PaddingBottom = UDim.new(0, 3)
+	pad.Parent = item
+	item.Parent = parent
+	if onClick then item.Activated:Connect(onClick) end
+	return item
+end
+
+-- A plain vertical block to fill and re-fill (UI.Clear) on its own.
+function UI.Block(parent)
+	local frame = vertical(parent)
+	UI.List(frame, 4)
+	return frame
+end
+
 -- width: UDim (in a row)
 function UI.TextBox(parent, placeholder, width)
 	local box = Instance.new("TextBox")

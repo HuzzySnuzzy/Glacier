@@ -1,0 +1,298 @@
+-- ModuleScript: Check
+--
+-- WHAT WOULD GO WRONG, found before Play rather than in the output after it.
+-- Each finding is { level = "error" | "warn" | "info", text, insts } -- the
+-- things to select to see it. Three sweeps:
+--
+--   PACKS   what PackServer would strip, skip or complain about at install
+--           (the same rules), and what would quietly not work: a module
+--           with no world model, a heldModel nothing provides, a vehicle
+--           vehicle_spawn cannot use
+--   MAPS    every map -- the place's, the packs', the open one: one nobody
+--           can spawn in, spawns for teams that do not exist, loose parts
+--   TAGS    everything in the place carrying a tag the engine or a pack
+--           reads: on the wrong kind of thing, or missing an attribute the
+--           tag needs, or holding a value it does not take
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Teams = game:GetService("Teams")
+
+local Registry = require(script.Parent.Registry)
+local Attributes = require(script.Parent.Attributes)
+local Packs = require(script.Parent.Packs)
+local Maps = require(script.Parent.Maps)
+
+local Check = {}
+
+local PACK_CHILDREN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
+	Assets = true, PackInfo = true, MapTags = true }
+
+local function add(out, level, text, insts)
+	if insts and typeof(insts) == "Instance" then insts = { insts } end
+	table.insert(out, { level = level, text = text, insts = insts })
+end
+
+local function sourceOf(module)
+	local ok, source = pcall(function() return module.Source end)
+	if ok then return source end
+	return ""
+end
+
+-- What the engine finds at the ReplicatedStorage root by name, and what
+-- packs put there as Assets: what a heldModel may name.
+local function heldModelsAvailable(packs)
+	local set = {}
+	for _, child in ipairs(ReplicatedStorage:GetChildren()) do
+		if child:IsA("Model") then set[child.Name] = true end
+	end
+	for _, pack in ipairs(packs) do
+		local assets = pack:FindFirstChild("Assets")
+		if assets then
+			for _, child in ipairs(assets:GetChildren()) do
+				if child:IsA("Model") then set[child.Name] = true end
+			end
+		end
+	end
+	return set
+end
+
+--=====================================================================
+-- PACKS
+--=====================================================================
+
+local function checkItems(out, pack, kind, owners, held)
+	local folder = pack:FindFirstChild(kind)
+	if not folder then return end
+
+	-- Anything that is not a module, a module's Model or a folder.
+	local function stray(at)
+		local modules = {}
+		for _, child in ipairs(at:GetChildren()) do
+			if child:IsA("ModuleScript") then modules[child.Name] = true end
+		end
+		for _, child in ipairs(at:GetChildren()) do
+			if child:IsA("Folder") then
+				stray(child)
+			elseif child:IsA("Model") then
+				if not modules[child.Name] then
+					add(out, "warn", ("%s.%s: the Model %s has no module of its name, so the install ignores it")
+						:format(pack.Name, kind, child.Name), child)
+				end
+			elseif not child:IsA("ModuleScript") then
+				add(out, "warn", ("%s.%s: %s %s is ignored -- only modules, their models and folders go here")
+					:format(pack.Name, kind, child.ClassName, child.Name), child)
+			end
+		end
+	end
+	stray(folder)
+
+	for _, entry in ipairs(Packs.Modules(folder)) do
+		local module = entry.module
+		local name = module.Name
+		local engine = ReplicatedStorage:FindFirstChild(name)
+		if engine and not (engine:IsA("Model") or engine:IsA("BasePart")) then
+			add(out, "error", ("%s: %s is an engine name (ReplicatedStorage.%s) -- the install skips it; rename it")
+				:format(pack.Name, name, name), module)
+		end
+		if owners[name] then
+			add(out, "info", ("%s: %s is also in %s; the later pack's wins"):format(pack.Name, name, owners[name]), module)
+		else
+			owners[name] = pack.Name
+		end
+		local source = sourceOf(module)
+		if not string.find(source, "return") then
+			add(out, "error", ("%s: the module %s returns nothing -- an item is a table"):format(pack.Name, name), module)
+		end
+		if kind == "Weapons" and not string.find(source, "fireRate") and not string.find(source, "kind%s*=%s*\"weapon\"") then
+			add(out, "info", ("%s: weapon %s has no fireRate, so the trigger does nothing (fine for a melee or tool)")
+				:format(pack.Name, name), module)
+		end
+		if not entry.model then
+			add(out, "info", ("%s: %s has no world model -- invisible in hand and on the floor (Packs tab: Use selection)")
+				:format(pack.Name, name), module)
+		end
+		local heldModel = string.match(source, "heldModel%s*=%s*\"([^\"]+)\"")
+		if heldModel and not held[heldModel] then
+			add(out, "warn", ("%s: %s is held as %q, but no pack's Assets (or ReplicatedStorage) has a Model of that name")
+				:format(pack.Name, name, heldModel), module)
+		end
+	end
+end
+
+local function checkPack(out, pack, owners, held)
+	for _, d in ipairs(pack:GetDescendants()) do
+		if d:IsA("Script") then   -- LocalScript is a Script
+			add(out, "error", ("%s: %s %s is removed at install -- packs carry no scripts that run on their own; make it a ModuleScript in Systems")
+				:format(pack.Name, d.ClassName, d:GetFullName()), d)
+		end
+	end
+	for _, child in ipairs(pack:GetChildren()) do
+		if not PACK_CHILDREN[child.Name] then
+			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Assets, PackInfo and MapTags")
+				:format(pack.Name, child.Name), child)
+		end
+	end
+	local info = pack:FindFirstChild("PackInfo")
+	if info and not info:IsA("ModuleScript") then
+		add(out, "error", ("%s: PackInfo is a %s, not a ModuleScript"):format(pack.Name, info.ClassName), info)
+	elseif info and Packs.Info(pack).broken then
+		add(out, "error", ("%s: PackInfo does not load -- it should return { Name, Author, Version, Enabled }"):format(pack.Name), info)
+	end
+	local tags = pack:FindFirstChild("MapTags")
+	if tags and not tags:IsA("ModuleScript") then
+		add(out, "warn", ("%s: MapTags is a %s, not a ModuleScript -- the tools cannot read it"):format(pack.Name, tags.ClassName), tags)
+	end
+
+	checkItems(out, pack, "Weapons", owners, held)
+	checkItems(out, pack, "Items", owners, held)
+
+	local systems = pack:FindFirstChild("Systems")
+	if systems then
+		for _, child in ipairs(systems:GetChildren()) do
+			if not child:IsA("ModuleScript") then
+				add(out, "warn", ("%s.Systems: %s %s is ignored -- a system is a ModuleScript returning { Server, Client }")
+					:format(pack.Name, child.ClassName, child.Name), child)
+			elseif not (string.find(sourceOf(child), "Server") or string.find(sourceOf(child), "Client")) then
+				add(out, "warn", ("%s.Systems: %s has no Server or Client half, so it never starts"):format(pack.Name, child.Name), child)
+			end
+		end
+	end
+
+	local vehicles = pack:FindFirstChild("Vehicles")
+	if vehicles then
+		for _, child in ipairs(vehicles:GetChildren()) do
+			if not child:IsA("Model") then
+				add(out, "warn", ("%s.Vehicles: %s %s is ignored -- a vehicle is a Model"):format(pack.Name, child.ClassName, child.Name), child)
+			elseif not (child.PrimaryPart or child:FindFirstChild("Chassis")) then
+				add(out, "warn", ("%s.Vehicles: %s has no PrimaryPart or part named Chassis, so vehicle_spawn cannot use it")
+					:format(pack.Name, child.Name), child)
+			end
+		end
+	end
+
+	local assets = pack:FindFirstChild("Assets")
+	if assets then
+		for _, child in ipairs(assets:GetChildren()) do
+			local engine = ReplicatedStorage:FindFirstChild(child.Name)
+			if engine and not (engine:IsA("Model") or engine:IsA("BasePart")) then
+				add(out, "error", ("%s.Assets: %s is an engine name -- the install skips it"):format(pack.Name, child.Name), child)
+			end
+		end
+	end
+end
+
+--=====================================================================
+-- MAPS
+--=====================================================================
+
+local function checkMap(out, map, where)
+	local label = ("map %s (%s)"):format(map.Name, where)
+	local spawns, teamSpawns, loose = {}, {}, {}
+	local teams = {}
+	for _, team in ipairs(Teams:GetTeams()) do teams[team.Name] = true end
+	local haveTeams = next(teams) ~= nil
+
+	for _, d in ipairs(map:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if not d.Anchored then table.insert(loose, d) end
+			for _, tag in ipairs(CollectionService:GetTags(d)) do
+				if tag == "spawn_any" then
+					table.insert(spawns, d)
+				elseif string.sub(tag, 1, 6) == "spawn_" then
+					table.insert(spawns, d)
+					local team = string.sub(tag, 7)
+					if haveTeams and not teams[team] then table.insert(teamSpawns, d) end
+				end
+			end
+		end
+	end
+	if #spawns == 0 then
+		add(out, "error", ("%s has no spawn -- tag a part spawn_any (Tag tab) or nobody can play it"):format(label), map)
+	end
+	if #teamSpawns > 0 then
+		add(out, "warn", ("%s: %d spawn(s) for a team this place does not have"):format(label, #teamSpawns), teamSpawns)
+	end
+	if #loose > 0 then
+		add(out, "warn", ("%s: %d part(s) are not anchored and will fall when it loads"):format(label, #loose), loose)
+	end
+end
+
+--=====================================================================
+-- TAGS
+--=====================================================================
+
+local function inPlace(inst)
+	return inst:IsDescendantOf(game) and not inst:IsDescendantOf(game:GetService("CoreGui"))
+end
+
+local function checkTags(out)
+	local seen = {}
+	local function sweep(tag, def)
+		if seen[tag] then return end
+		seen[tag] = true
+		local misfits, broken, slips = {}, {}, {}
+		local firstWhy = nil
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+			if inPlace(inst) then
+				if not Registry.Fits(def, inst) then table.insert(misfits, inst) end
+				local problems, serious = Attributes.Problems(def, inst)
+				if #problems > 0 then
+					if serious then table.insert(broken, inst) else table.insert(slips, inst) end
+					if not firstWhy then firstWhy = table.concat(problems, "; ") end
+				end
+			end
+		end
+		if #misfits > 0 then
+			add(out, "warn", ("%s on %d thing(s) it does not work on -- it wants %s")
+				:format(tag, #misfits, table.concat(def.classes, " or ")), misfits)
+		end
+		if #broken > 0 then
+			add(out, "error", ("%s: %d thing(s) missing what the tag needs (%s)"):format(tag, #broken, firstWhy or "?"), broken)
+		end
+		if #slips > 0 then
+			add(out, "warn", ("%s: %d thing(s) with an attribute the tag does not take (%s)"):format(tag, #slips, firstWhy or "?"), slips)
+		end
+	end
+	for _, row in ipairs(Registry.Rows()) do sweep(row.name, row.def) end
+	-- Family members in use that no team row covered.
+	for _, tag in ipairs(CollectionService:GetAllTags()) do
+		local def = Registry.Find(tag)
+		if def then sweep(tag, def) end
+	end
+end
+
+--=====================================================================
+
+local ORDER = { error = 1, warn = 2, info = 3 }
+
+function Check.Run()
+	Registry.Invalidate()
+	local out = {}
+
+	local packs = Packs.List()
+	local owners, held = {}, heldModelsAvailable(packs)
+	for _, pack in ipairs(packs) do checkPack(out, pack, owners, held) end
+
+	for _, entry in ipairs(Maps.List()) do checkMap(out, entry.map, entry.where) end
+	local open = Maps.Current()
+	if open then checkMap(out, open, "open, " .. Maps.Home(open)) end
+
+	checkTags(out)
+
+	-- Errors first; within a level, in the order found.
+	for i, issue in ipairs(out) do issue.n = i end
+	table.sort(out, function(a, b)
+		if ORDER[a.level] ~= ORDER[b.level] then return ORDER[a.level] < ORDER[b.level] end
+		return a.n < b.n
+	end)
+	return out
+end
+
+function Check.Count(issues)
+	local c = { error = 0, warn = 0, info = 0 }
+	for _, issue in ipairs(issues) do c[issue.level] = c[issue.level] + 1 end
+	return c
+end
+
+return Check

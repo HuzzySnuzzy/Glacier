@@ -220,7 +220,7 @@ The recipe lives on the item it makes, so an item with a recipe needs no
 other change anywhere. Any item from any pack can sit in a bag; one with no
 `survival` block is a stack of one.
 
-**A loot box** on a map is any part or model tagged `EntropyLoot` (Map
+**A loot box** on a map is any part or model tagged `EntropyLoot` (Dev
 Tools offers it), with attributes `LootTable` (`storage`, `office`,
 `kitchen`, `medical`), `UseLabel`, and optionally `EntropySlots` (8) and
 `RefillTime` (seconds). It fills when first searched and again once the
@@ -229,7 +229,7 @@ refill time has passed. The tables are at the top of `Systems/Entropy_Station/Se
 **A station** on a map is anything tagged `EntropyCrafting` with a `Station`
 attribute (`Workbench`).
 
-**Fixtures on a map** are tagged parts or models (Map Tools or the Tag
+**Fixtures on a map** are tagged parts or models (Dev Tools or the Tag
 Editor), each with an optional `UseLabel` attribute:
 
 | Tag | |
@@ -239,6 +239,11 @@ Editor), each with an optional `UseLabel` attribute:
 | `EntropyBed` | somewhere to sleep; `RestRate` attribute (1 = sleeping bag, 2 = bed) |
 | `EntropySalvage` | junk to strip; `SalvageKind` attribute: `electronics`, `furniture`, `appliance` or `junk` |
 | `EntropyCrafting` with `Station = "Research"` / `"Stove"` | a research terminal / a kitchen stove |
+
+All six are listed, with their attributes and allowed values, in the pack's
+`MapTags.luau`: Glacier Dev Tools' Tag tab offers them with an editor for
+each attribute, and its Check tab flags a fixture missing one (a loot box
+with no `LootTable`, a station with no `Station`).
 
 **An item's** `survival` block also takes `salvage = { { "Class", n }, ... }`
 (what Salvage gives), `research = true` (an advanced part: recipes using it
