@@ -329,6 +329,21 @@ function Shared.SkillXP(level)
 	return 30 * level * level
 end
 
+-- A PLAYER'S LEVEL, the one on the card over their head: 1, plus every
+-- skill level they have earned, so it climbs whenever any skill does
+-- (1 to 1 + #SKILLS x MAX_SKILL). `xpBySkill` is { [skill] = xp }.
+-- The server publishes it on the Player as LEVEL_ATTR, which every client
+-- can read.
+Shared.LEVEL_ATTR = "SurvivalLevel"
+
+function Shared.PlayerLevel(xpBySkill)
+	local level = 1
+	for _, name in ipairs(Shared.SKILLS) do
+		level += Shared.SkillLevel(type(xpBySkill) == "table" and xpBySkill[name] or 0)
+	end
+	return level
+end
+
 -- Whether `box` holds every input, and what it would be after crafting --
 -- nil if it lacks something or the result would not fit.
 function Shared.AfterCraft(box, recipe)

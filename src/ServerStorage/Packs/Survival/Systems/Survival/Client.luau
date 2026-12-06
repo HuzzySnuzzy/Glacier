@@ -596,6 +596,12 @@ local PERKS = {
 
 local function renderSkills()
 	clear(skillsView)
+	-- Your level, the one on the card other players see over your head.
+	label(skillsView, ("You are level %d: 1, plus every skill level below. Other players see it on the card over your head.")
+		:format(Shared.PlayerLevel(data.skills)), {
+		Size = UDim2.new(1, -8, 0, 34), LayoutOrder = 0, TextSize = 13, TextColor3 = DIM,
+		TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+	})
 	for order, name in ipairs(Shared.SKILLS) do
 		local xp = tonumber(data.skills[name]) or 0
 		local level = Shared.SkillLevel(xp)
@@ -653,7 +659,8 @@ function render()
 	boxView.Visible = tab == "box"
 	skillsView.Visible = tab == "skills"
 	rightTitle.Text = tab == "box" and (data.container and data.container.label or "Container")
-		or tab == "skills" and "Skills" or "Crafting"
+		or tab == "skills" and ("Skills   LVL %d"):format(Shared.PlayerLevel(data.skills))
+		or "Crafting"
 	if tab == "craft" then renderCraft()
 	elseif tab == "skills" then renderSkills()
 	else renderBox() end
@@ -1196,6 +1203,108 @@ local function startBuilding()
 end
 
 --=====================================================================
+-- PLAYER CARDS
+--=====================================================================
+-- Over everyone else's head: their name and their level (Shared.PlayerLevel,
+-- read off the SurvivalLevel attribute the server keeps on each Player).
+-- Drawn IN the world, not on top of it, so a wall hides the card the way it
+-- hides the player -- a card never gives away someone sneaking up. Past
+-- cl_survival_playercard_range studs it is gone, it is gone with the player
+-- when they die, and cl_survival_playercards 0 turns them all off.
+
+local CARD_GOLD = Color3.fromRGB(226, 182, 84)
+local cards = {}   -- [Player] = { gui, badge, name }
+
+local function dropCard(other)
+	local card = cards[other]
+	if card then
+		card.gui:Destroy()
+		cards[other] = nil
+	end
+end
+
+local function makeCard(other)
+	local billboard = make("BillboardGui", {
+		Name = "SurvivalCard",
+		Size = UDim2.fromOffset(240, 30),
+		StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0),
+		AlwaysOnTop = false,
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		Enabled = false,
+	}, plr:WaitForChild("PlayerGui"))
+	local back = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = PANEL_BG, BackgroundTransparency = 0.25, BorderSizePixel = 0,
+	}, billboard)
+	corner(back, 6)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 8) }, back)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+	}, back)
+
+	local badge = label(back, "", {
+		Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1,
+		BackgroundTransparency = 0, BackgroundColor3 = CARD_GOLD, TextColor3 = Color3.fromRGB(30, 24, 12),
+		Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	corner(badge, 4)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }, badge)
+
+	local name = label(back, "", {
+		Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2,
+		Font = Enum.Font.GothamMedium, TextSize = 14, TextStrokeTransparency = 0.6,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	make("UISizeConstraint", { MaxSize = Vector2.new(170, 26) }, name)
+
+	local card = { gui = billboard, badge = badge, name = name }
+	cards[other] = card
+	return card
+end
+
+local function updateCards()
+	local on = Config.cl_survival_playercards ~= false
+	local range = math.max(tonumber(Config.cl_survival_playercard_range) or 100, 0)
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= plr then
+			local body = workspace:FindFirstChild(other.UserId .. "RawBody")
+			local puppet = body and body:FindFirstChild("Puppet")
+			local head = puppet and (puppet:FindFirstChild("Head") or puppet:FindFirstChild("HumanoidRootPart"))
+			local show = on and head ~= nil and puppet:GetAttribute("Dead") ~= true
+			local card = cards[other]
+			if show and not card then card = makeCard(other) end
+			if card then
+				card.gui.Enabled = show
+				if show then
+					card.gui.Adornee = head
+					card.gui.MaxDistance = range
+					local level = tonumber(other:GetAttribute(Shared.LEVEL_ATTR)) or 1
+					local badgeText = ("LVL %d"):format(level)
+					if card.badge.Text ~= badgeText then card.badge.Text = badgeText end
+					if card.name.Text ~= other.DisplayName then card.name.Text = other.DisplayName end
+				end
+			end
+		end
+	end
+end
+
+-- A body is rebuilt on every spawn, so the cards look for it again a few
+-- times a second rather than holding on to one.
+local function startCards()
+	Players.PlayerRemoving:Connect(dropCard)
+	task.spawn(function()
+		while true do
+			local ok, why = pcall(updateCards)
+			if not ok then warn("[Survival] player cards: " .. tostring(why)) end
+			task.wait(0.25)
+		end
+	end)
+end
+
+--=====================================================================
 -- START
 --=====================================================================
 
@@ -1208,6 +1317,9 @@ function Client.Start(ctx)
 	-- the left hand; change them to whatever you are used to.
 	Config.Define("cl_survival_key_takeall", "R", Config.FCVAR.CLIENT)
 	Config.Define("cl_survival_key_store", "F", Config.FCVAR.CLIENT)
+	-- The cards over other players' heads (see PLAYER CARDS).
+	Config.Define("cl_survival_playercards", true, Config.FCVAR.CLIENT)
+	Config.Define("cl_survival_playercard_range", 100, Config.FCVAR.CLIENT)
 
 	-- SHIFT SPRINTS here, as it does in every survival game: the engine's
 	-- swap (cl_shiftsprint), turned on once when the pack starts. Still the
@@ -1218,6 +1330,7 @@ function Client.Start(ctx)
 
 	buildGui()
 	startBuilding()
+	startCards()
 
 	-- Every key named on screen follows the device in your hands, so when
 	-- that changes they are all said again.

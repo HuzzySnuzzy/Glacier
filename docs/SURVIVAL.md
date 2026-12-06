@@ -136,6 +136,15 @@ so one person analyzing a battery unlocks battery recipes for everyone.
 
 Levels go to 10, at 30 x level² XP.
 
+**Your level** is 1 plus every skill level you have (so 1 to 31), shown at
+the top of the Skills tab. Everyone else sees it on the **player card** over
+your head: a gold `LVL` badge and your display name. Cards are drawn in the
+world rather than on top of it, so a wall hides the card just as it hides
+the player, and a card never gives away someone sneaking up. They hide when
+the player dies, and fade out past `cl_survival_playercard_range` studs.
+`cl_survival_playercards 0` turns them off. The level rides on the Player as
+the `SurvivalLevel` attribute, so a mode or a scoreboard can read it too.
+
 **Dying** leaves your bag where you fell, for 10 minutes, for anyone to open.
 
 ## What is in it
@@ -246,6 +255,8 @@ using one). A placed item can be `place = { bed = true, restRate = 2 }` or
 | `sv_survival_shiftsprint` | 1 | Shift sprints, Alt sneaks (sets each player's `cl_shiftsprint`) |
 | `sv_survival_crouchsprint` | 1 | sprinting works crouched (sets `mv_crouchSprint`) |
 | `sv_survival_groundstrafe` | 0 | keep ground strafing -- ducking lifting you for a split second (sets `mv_groundStrafe`) |
+| `cl_survival_playercards` | 1 | the name and level card over other players' heads (each player's own setting) |
+| `cl_survival_playercard_range` | 100 | studs past which a card is not drawn |
 
 Commands (cheats): `survival_give <item> [count]` puts items in your bag;
 `survival_clearbuilds` removes every build and everything on the ground.

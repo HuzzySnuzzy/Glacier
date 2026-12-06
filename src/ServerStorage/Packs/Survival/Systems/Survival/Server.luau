@@ -341,12 +341,21 @@ local function levelOf(plr, skill)
 	return Shared.SkillLevel(skillsOf(plr)[skill])
 end
 
+-- The level on everyone's card over this player's head (Shared.PlayerLevel),
+-- as a Player attribute: those replicate to every client.
+local function publishLevel(plr)
+	plr:SetAttribute(Shared.LEVEL_ATTR, Shared.PlayerLevel(skillsOf(plr)))
+end
+
 local function addXP(plr, skill, amount)
 	local s = skillsOf(plr)
 	local before = Shared.SkillLevel(s[skill])
 	s[skill] = (s[skill] or 0) + amount
 	local after = Shared.SkillLevel(s[skill])
-	if after > before then toast(plr, ("%s is now level %d"):format(skill, after)) end
+	if after > before then
+		publishLevel(plr)
+		toast(plr, ("%s is now level %d -- you are level %d"):format(skill, after, Shared.PlayerLevel(s)))
+	end
 end
 
 --=====================================================================
@@ -1725,6 +1734,10 @@ function Server.Start(ctx)
 		dropsFolder:ClearAllChildren()
 		for plr in pairs(opened) do closeContainer(plr) end
 	end)
+	-- Everyone's level on their card, from the start: the pack can be
+	-- loaded with people already in the server.
+	for _, plr in ipairs(Players:GetPlayers()) do publishLevel(plr) end
+	Players.PlayerAdded:Connect(publishLevel)
 	Players.PlayerRemoving:Connect(function(plr)
 		bags[plr], needs[plr], opened[plr], lastPos[plr], lastAction[plr] = nil, nil, nil, nil, nil
 		sleeping[plr], spawnBed[plr], skills[plr], effects[plr], drankAt[plr] = nil, nil, nil, nil, nil
