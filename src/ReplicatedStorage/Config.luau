@@ -897,6 +897,11 @@ Define("sv_falldamage", true, FCVAR.REPLICATED)
 Define("sv_falldamage_safe", 52.7, FCVAR.REPLICATED)   -- studs/s; 580 units, no damage below
 Define("sv_falldamage_fatal", 93.1, FCVAR.REPLICATED)  -- studs/s; 1024 units, exactly 100 damage
 Define("sv_falldamage_scale", 1, FCVAR.REPLICATED)     -- multiplier over the whole curve
+-- A landing that hurts holds you crouched (no standing, no jumping) for up
+-- to mv_fallCrouchTime seconds -- the full time at mv_fallCrouchFullDamage
+-- damage or more, proportionally less below it. 0 turns it off.
+Define("mv_fallCrouchTime", 0.5, FCVAR.REPLICATED + FCVAR.CHEAT)
+Define("mv_fallCrouchFullDamage", 60, FCVAR.REPLICATED + FCVAR.CHEAT)
 
 
 --=====================================================================

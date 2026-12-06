@@ -846,6 +846,23 @@ function Physics.Step(deltaTime)
 	local duckY  = defaultSize.Y * (Config.mv_crouchHeightFrac or 0.6)
 	local proneY = defaultSize.Y * (Config.mv_proneHeightFrac or 0.3)
 
+	-- A HARD LANDING -- one that hurt (section 3) -- holds you in a crouch
+	-- for a moment, longer the more it hurt, up to mv_fallCrouchTime: the
+	-- impact is felt in the legs and the view, not only in the health bar.
+	-- No standing and no jumping out of it. When it ends you go back to what
+	-- you asked for: still holding crouch (or toggled into it before the
+	-- fall) stays down, anything else stands as soon as there is room.
+	local landLocked = State.landLockUntil ~= nil and (State.gameTime or 0) < State.landLockUntil
+	if landLocked then
+		State.isCrouching = true
+		State.isProne = false
+		State.wantsStand = false
+	elseif State.landLockUntil then
+		State.landLockUntil = nil
+		local stayDown = State.cIsHeld or (not Config.mv_crouchHold and State.landLockWasCrouching)
+		if not stayDown then State.wantsStand = true end
+	end
+
 	-- Standing up is an intent, not an event: if there's no headroom on the
 	-- tick the key is released we must keep trying, or the player is stuck
 	-- crouched after walking clear.
@@ -1041,9 +1058,22 @@ function Physics.Step(deltaTime)
 		-- this is hurt itself.
 		local impact = -math.min(vel.Y, 0)
 		State.lastLandSpeed = impact
-		if Config.sv_falldamage ~= false and impact > (Config.sv_falldamage_safe or 52.7) then
+		local safe = Config.sv_falldamage_safe or 52.7
+		if Config.sv_falldamage ~= false and impact > safe then
 			local remote = ReplicatedStorage:FindFirstChild("FallDamage")
 			if remote then remote:FireServer(impact) end
+
+			-- What it will cost, on the server's own curve (FallDamageServer),
+			-- sets how long the landing holds you down.
+			local fatal = math.max(Config.sv_falldamage_fatal or 93.1, safe + 0.01)
+			local damage = (impact - safe) * (100 / (fatal - safe)) * (Config.sv_falldamage_scale or 1)
+			local maxHold = tonumber(Config.mv_fallCrouchTime) or 0.5
+			if maxHold > 0 and damage > 0 then
+				local full = math.max(tonumber(Config.mv_fallCrouchFullDamage) or 60, 1)
+				local hold = math.clamp(damage / full, 0, 1) * maxHold
+				if not State.landLockUntil then State.landLockWasCrouching = State.isCrouching end
+				State.landLockUntil = math.max(State.landLockUntil or 0, (State.gameTime or 0) + hold)
+			end
 		end
 
 		-- CS:GO charges stamina for the landing as well as the jump, which is
@@ -1098,7 +1128,7 @@ function Physics.Step(deltaTime)
 	-- the feet, clear more. Toggle mode keeps whatever was toggled.
 	local keepCrouched = State.cIsHeld or (not Config.mv_crouchHold and State.isCrouching)
 
-	if canJump and wantsJump and not State.isDiving then
+	if canJump and wantsJump and not State.isDiving and not landLocked then
 		-- Only need headroom if we're actually going to stand up.
 		local needed = (standY - body.Size.Y) + SKIN
 		local blocked = (not keepCrouched)
