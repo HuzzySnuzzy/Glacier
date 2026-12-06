@@ -180,10 +180,11 @@ local function displayName(class)
 	return (stats and type(stats.name) == "string" and stats.name ~= "") and stats.name or tostring(class)
 end
 
--- The key a slot is on, as the player bound it -- not as it shipped.
+-- The key a slot is on, as the player bound it -- not as it shipped. On a
+-- controller, only a pad button: the slots are not on one by default (RB and
+-- LB step through them), and a "1" under a slot is no use to a thumb.
 local function keyFor(index)
-	local keys = Input.GetKeysFor("slot" .. index)
-	return keys[1] and keys[1]:upper() or ""
+	return Input.KeyLabel("slot" .. index, true) or ""
 end
 
 local function updateHotbar()

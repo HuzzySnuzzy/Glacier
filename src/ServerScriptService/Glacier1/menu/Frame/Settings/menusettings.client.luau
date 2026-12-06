@@ -670,6 +670,12 @@ end
 section("Controller", "Feel")
 cvarSlider("Controller", "joy_vibration", "Vibration",
 	"Rumble when firing and when hit. 0 turns it off.", 0, 1, 0.05, two)
+cvarChoice("Controller", "joy_glyphs", "Button names",
+	"What prompts call the buttons. Prompts follow whatever you touched last, keyboard or controller.", {
+		{ label = "From the controller", value = 0 },
+		{ label = "Xbox", value = 1 },
+		{ label = "PlayStation", value = 2 },
+	})
 
 do
 	local note = Kit.Label(pages["Controller"],

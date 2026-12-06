@@ -872,7 +872,10 @@ local function applyExtraDefault(key, command)
 	end
 end
 
-function Input.DefineCommand(command, def, defaultKey)
+-- padKey: a controller button for it as well. Taken if free, or if it still
+-- does what the engine shipped it doing (a pack may claim d-pad up from the
+-- scoreboard, say) -- never from a button the player chose.
+function Input.DefineCommand(command, def, defaultKey, padKey)
 	if type(command) ~= "string" or COMMANDS[command] then return false end
 	def = def or {}
 	COMMANDS[command] = {
@@ -888,6 +891,22 @@ function Input.DefineCommand(command, def, defaultKey)
 		table.insert(DEFAULT_BINDS, { defaultKey, command })
 		table.insert(extraDefaults, { defaultKey, command })
 		applyExtraDefault(defaultKey, command)
+	end
+	local padName = padKey and normalizeKey(padKey)
+	if padName and isPadKey(padName) then
+		local shipped = nil
+		for _, pair in ipairs(GAMEPAD_DEFAULTS) do
+			if pair[1] == padName and setOf(pair[2]) == "player" then shipped = pair[2] end
+		end
+		table.insert(GAMEPAD_DEFAULTS, { padName, command })
+		local current = binds[padName]
+		local hasPad = false
+		for _, k in ipairs(Input.GetKeysFor(command)) do
+			if isPadKey(k) then hasPad = true break end
+		end
+		if not hasPad and (current == nil or current == shipped) then
+			Input.Bind(padName, command)
+		end
 	end
 	return true
 end
@@ -1089,18 +1108,48 @@ function Input.ApplyPadDefaults()
 	end
 end
 
--- A key's name as a person reads it, for menus: "Pad A", "Pad RT".
-local PAD_LABELS = {
-	buttona = "Pad A", buttonb = "Pad B", buttonx = "Pad X", buttony = "Pad Y",
-	buttonl1 = "Pad LB", buttonr1 = "Pad RB", buttonl2 = "Pad LT", buttonr2 = "Pad RT",
-	buttonl3 = "Pad L3", buttonr3 = "Pad R3",
-	buttonstart = "Pad Start", buttonselect = "Pad View",
-	dpadup = "D-pad Up", dpaddown = "D-pad Down", dpadleft = "D-pad Left", dpadright = "D-pad Right",
-}
+-- A key's name as a person reads it, for the Controls menu, where keyboard
+-- and pad sit side by side: "Pad A" (or "Pad Cross"), "D-pad Up".
 function Input.DisplayKey(keyName)
-	return PAD_LABELS[keyName] or keyName
+	if not isPadKey(keyName) then return keyName end
+	local name = Gamepad.ButtonName(keyName)
+	if name:sub(1, 5) == "D-pad" then return name end
+	return "Pad " .. name
 end
 Input.IsPadKey = isPadKey
+
+--=====================================================================
+-- KEY PROMPTS
+--=====================================================================
+-- "[E] Pick up AK-47" on a keyboard and "[Y] Pick up AK-47" on a pad: every
+-- prompt that names a key asks here, so it names the key for whatever was
+-- touched last, as it is bound now, by the name printed on it.
+
+-- Whether the pad is what was touched last.
+function Input.UsingPad() return Gamepad.UsingPad() end
+
+-- Fires (with UsingPad) when that changes, or when the pad's button names do
+-- -- for a prompt that is drawn once rather than every frame.
+Input.DeviceChanged = Gamepad.Changed.Event
+
+-- One key's name for a prompt: "E", "SPACE", "MOUSE1", "A", "Cross".
+function Input.KeyName(keyName)
+	if isPadKey(keyName) then return Gamepad.ButtonName(keyName) end
+	return string.upper(tostring(keyName))
+end
+
+-- The key to show for a command, or nil when it has none. The device in use
+-- first; failing that any key it has, unless `strict` -- for a prompt that
+-- would rather show nothing than a keyboard key to someone on a pad.
+function Input.KeyLabel(command, strict)
+	local keys = Input.GetKeysFor(command)
+	local pad = Gamepad.UsingPad()
+	for _, keyName in ipairs(keys) do
+		if isPadKey(keyName) == pad then return Input.KeyName(keyName) end
+	end
+	if strict or #keys == 0 then return nil end
+	return Input.KeyName(keys[1])
+end
 
 -- Bind syntax, so the output pastes straight back into the console or a cfg.
 --

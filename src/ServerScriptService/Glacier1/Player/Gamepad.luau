@@ -112,12 +112,15 @@ end
 -- LOOK
 --=====================================================================
 
--- slow: the aim assist's slowdown this frame, as a multiplier (1 = none).
-function Gamepad.Look(dt, slow)
-	if not Gamepad.UsingPad() then edgeTime = 0 return end
+-- How far the look stick turns the view this frame, in the view angles'
+-- own convention: add the first to the yaw (cameraX) and the second to the
+-- pitch (cameraY). Zero unless the pad is in use. slow: the aim assist's
+-- slowdown, as a multiplier (1 = none).
+function Gamepad.LookDelta(dt, slow)
+	if not Gamepad.UsingPad() then edgeTime = 0 return 0, 0 end
 	local dead = math.clamp(tonumber(Config.joy_deadzone_look) or 0.12, 0, 0.9)
 	local v, t = shape(stickR, dead, 0.04)
-	if t <= 0 then edgeTime = 0 return end
+	if t <= 0 then edgeTime = 0 return 0, 0 end
 
 	-- THE CURVE: travel to the power of joy_response_look. 1 is linear; 2
 	-- leaves the first half of the stick for small corrections.
@@ -149,9 +152,59 @@ function Gamepad.Look(dt, slow)
 	local pitch = dir.Y * amount * speed * math.max(tonumber(Config.joy_pitchscale) or 0.7, 0) * zoom * slow
 	if Config.joy_invert then pitch = -pitch end
 
-	State.cameraX = (State.cameraX or 0) - yaw * dt
-	State.cameraY = math.clamp((State.cameraY or 0) + pitch * dt, -89, 89)
+	return -yaw * dt, pitch * dt
+end
+
+-- The look stick, applied to the view you play with.
+function Gamepad.Look(dt, slow)
+	local dx, dy = Gamepad.LookDelta(dt, slow)
+	if dx == 0 and dy == 0 then return end
+	State.cameraX = (State.cameraX or 0) + dx
+	State.cameraY = math.clamp((State.cameraY or 0) + dy, -89, 89)
 	State.lastLookAt = State.gameTime or os.clock()
+end
+
+--=====================================================================
+-- BUTTON NAMES
+--=====================================================================
+-- What a button is called ON THE CONTROLLER IN YOUR HANDS: A on an Xbox pad,
+-- Cross on a PlayStation one. Roblox does not say which pad is connected,
+-- but the glyph it would draw for A does -- its image path names the family.
+-- joy_glyphs forces one (1 Xbox, 2 PlayStation) for when the guess is wrong.
+
+local XBOX = {
+	buttona = "A", buttonb = "B", buttonx = "X", buttony = "Y",
+	buttonl1 = "LB", buttonr1 = "RB", buttonl2 = "LT", buttonr2 = "RT",
+	buttonl3 = "LS", buttonr3 = "RS", buttonstart = "Menu", buttonselect = "View",
+	dpadup = "D-pad Up", dpaddown = "D-pad Down", dpadleft = "D-pad Left", dpadright = "D-pad Right",
+}
+local PLAYSTATION = {
+	buttona = "Cross", buttonb = "Circle", buttonx = "Square", buttony = "Triangle",
+	buttonl1 = "L1", buttonr1 = "R1", buttonl2 = "L2", buttonr2 = "R2",
+	buttonl3 = "L3", buttonr3 = "R3", buttonstart = "Options", buttonselect = "Create",
+	dpadup = "D-pad Up", dpaddown = "D-pad Down", dpadleft = "D-pad Left", dpadright = "D-pad Right",
+}
+
+local family, familyAt = nil, -math.huge
+
+function Gamepad.Family()
+	local forced = math.floor(tonumber(Config.joy_glyphs) or 0)
+	if forced == 1 then return "xbox" end
+	if forced == 2 then return "playstation" end
+	if family and os.clock() - familyAt < 3 then return family end
+	familyAt = os.clock()
+	local ok, image = pcall(UserInputService.GetImageForKeyCode, UserInputService, Enum.KeyCode.ButtonA)
+	local path = (ok and type(image) == "string") and image:lower() or ""
+	local ps = path:find("playstation") or path:find("ps4") or path:find("ps5")
+		or path:find("dualshock") or path:find("dualsense") or path:find("cross")
+	family = ps and "playstation" or "xbox"
+	return family
+end
+
+-- keyName: Input's canonical name (buttona, dpadup).
+function Gamepad.ButtonName(keyName)
+	local names = Gamepad.Family() == "playstation" and PLAYSTATION or XBOX
+	return names[keyName] or keyName
 end
 
 --=====================================================================
@@ -313,14 +366,22 @@ function Gamepad.Update(modal)
 end
 
 -- Who touched what last. Buttons and real stick travel are the pad; keys,
--- clicks and mouse movement are not.
-local function markPad() usingPad = true end
+-- clicks and mouse movement are not. Changed fires on each switch, with
+-- whether it is now the pad, so on-screen key prompts can redraw.
+Gamepad.Changed = Instance.new("BindableEvent")
+
+local function markPad()
+	if usingPad then return end
+	usingPad = true
+	Gamepad.Changed:Fire(true)
+end
 local function markMouse()
 	if usingPad then
 		usingPad = false
 		for _, motor in ipairs(MOTORS) do
 			if (motorLevel[motor] or 0) > 0 then setMotor(motor, 0) end
 		end
+		Gamepad.Changed:Fire(false)
 	end
 end
 
@@ -349,6 +410,10 @@ UserInputService.InputChanged:Connect(function(input)
 		markMouse()
 	end
 end)
+
+-- Prompts redraw when the pad is switched off or its button names change.
+Config.OnChange("joy_enable", function() Gamepad.Changed:Fire(Gamepad.UsingPad()) end)
+Config.OnChange("joy_glyphs", function() Gamepad.Changed:Fire(Gamepad.UsingPad()) end)
 
 UserInputService.GamepadDisconnected:Connect(function(which)
 	if which == PAD then markMouse() end

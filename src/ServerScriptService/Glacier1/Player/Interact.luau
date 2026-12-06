@@ -443,8 +443,10 @@ end
 
 -- THE KEY AS IT IS BOUND RIGHT NOW, not as it was shipped. A prompt that says
 -- E to somebody who moved use to F is worse than no prompt: it is a wrong
--- answer to the one question it was put there to answer.
+-- answer to the one question it was put there to answer. And on the device
+-- in your hands: Y (or Triangle) on a controller, E on a keyboard.
 local function keyText(command)
+	if Input.KeyLabel then return Input.KeyLabel(command) end
 	local keys = Input.GetKeysFor and Input.GetKeysFor(command)
 	if type(keys) ~= "table" or #keys == 0 then return nil end
 	return string.upper(tostring(keys[1]))

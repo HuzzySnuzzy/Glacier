@@ -322,6 +322,9 @@ Define("joy_deadzone_move", 0.15, FCVAR.CLIENT)     -- left stick, share of its 
 Define("joy_deadzone_look", 0.12, FCVAR.CLIENT)     -- right stick
 Define("joy_sprintToggle", true, FCVAR.CLIENT)      -- the stick click sprints until you stop
 Define("joy_vibration", 0.6, FCVAR.CLIENT)          -- rumble strength, 0 = off
+-- Button names in prompts: 0 from the pad connected, 1 Xbox (A B X Y),
+-- 2 PlayStation (Cross Circle Square Triangle).
+Define("joy_glyphs", 0, FCVAR.CLIENT)
 
 -- AIM ASSIST (Player/AimAssist): controller only, never for a mouse.
 Define("joy_aimassist", true, FCVAR.CLIENT)

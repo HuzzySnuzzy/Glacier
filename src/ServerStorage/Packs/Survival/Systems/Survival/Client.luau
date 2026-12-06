@@ -193,6 +193,7 @@ local function infoOf(slot)
 end
 
 local render   -- forward
+local panelKeyLabels   -- set by buildGui: redraws the box buttons' key names
 local startBuild   -- forward
 
 local hitCells = {}    -- { gui, kind, index }: what a drop can land on
@@ -461,7 +462,14 @@ local function renderDetails()
 	local slot = selected and slotAt(selected.kind, selected.index)
 	local info = infoOf(slot)
 	if not info then
-		label(details, "Select something. Drag to move it, shift-click to send it across, right-click for more.",
+		-- Said for the device in your hands. Moving things still wants a
+		-- mouse; a controller has the box's two shortcuts and its way out.
+		local text = "Select something. Drag to move it, shift-click to send it across, right-click for more."
+		if Input and Input.UsingPad and Input.UsingPad() then
+			text = ("%s takes all, %s stores matching, %s closes. Moving things around needs a mouse for now.")
+				:format(Input.KeyName("buttonx"), Input.KeyName("buttony"), Input.KeyName("buttonb"))
+		end
+		label(details, text,
 			{ Size = UDim2.new(1, 0, 0, 40), TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 		return
 	end
@@ -658,6 +666,18 @@ local function bindPanelInput()
 			and not inside(menu, pointer()) then
 			closeMenu()
 		end
+		-- A CONTROLLER: X takes all, Y stores matching, B closes -- the
+		-- same jobs as the keys below, on the face buttons.
+		if input.UserInputType == Enum.UserInputType.Gamepad1 then
+			if input.KeyCode == Enum.KeyCode.ButtonX then
+				if data.container then send("takeall") end
+			elseif input.KeyCode == Enum.KeyCode.ButtonY then
+				if data.container then send("storematch") end
+			elseif input.KeyCode == Enum.KeyCode.ButtonB then
+				if menu then closeMenu() else Client.SetOpen(false) end
+			end
+			return
+		end
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 		if UserInputService:GetFocusedTextBox() then return end
 		if input.KeyCode == Enum.KeyCode.Escape then
@@ -819,12 +839,17 @@ local function buildGui()
 		{ Size = UDim2.fromOffset(170, 28), LayoutOrder = 2 })
 	button(boxButtons, "Sort", function() send("sort", "box") end,
 		{ Size = UDim2.fromOffset(80, 28), LayoutOrder = 3 })
-	-- The keys on the buttons, as they are set right now.
+	-- The keys on the buttons, as they are set right now, for the device in
+	-- your hands: R and F, or the pad's X and Y.
 	local function keyLabels()
-		takeAll.Text = ("Take all  [%s]"):format(keyName("cl_survival_key_takeall", "R"))
-		storeMatch.Text = ("Store matching  [%s]"):format(keyName("cl_survival_key_store", "F"))
+		local pad = Input and Input.UsingPad and Input.UsingPad()
+		takeAll.Text = ("Take all  [%s]"):format(pad and Input.KeyName("buttonx")
+			or keyName("cl_survival_key_takeall", "R"))
+		storeMatch.Text = ("Store matching  [%s]"):format(pad and Input.KeyName("buttony")
+			or keyName("cl_survival_key_store", "F"))
 	end
 	keyLabels()
+	panelKeyLabels = keyLabels
 	Config.OnChange("cl_survival_key_takeall", keyLabels)
 	Config.OnChange("cl_survival_key_store", keyLabels)
 
@@ -875,11 +900,22 @@ local function setHint()
 		return
 	end
 	hint.Visible = true
+	-- The keys as bound, for the device in your hands. Build mode's own key
+	-- is named only where that device has one -- a keyboard B shown to a pad
+	-- would be the pad's B, which is crouch.
+	local pad = Input.UsingPad and Input.UsingPad()
+	local place = Input.KeyLabel and Input.KeyLabel("+attack") or "Mouse1"
+	local back = Input.KeyLabel and Input.KeyLabel("+attack2") or "Mouse2"
+	local turn = Input.KeyLabel and Input.KeyLabel("+reload") or "R"
+	local exitKey = Input.KeyLabel and Input.KeyLabel("build", true)
+	local exitText = exitKey and ("   %s exit"):format(exitKey) or ""
+	if not pad and not Input.KeyLabel then exitText = "   B exit" end
 	if build.class then
-		hint.Text = ("Placing %s   --   left click place   R turn   right click take back / exit   B exit")
-			:format(Shared.Name(build.class))
+		hint.Text = ("Placing %s   --   %s place   %s turn   %s take back / exit%s")
+			:format(Shared.Name(build.class), place, turn, back, exitText)
 	else
-		hint.Text = "Build mode   --   aim at something you built and right click to take it back   B exit"
+		hint.Text = ("Build mode   --   aim at something you built and %s to take it back%s")
+			:format(back, exitText)
 	end
 end
 
@@ -1030,6 +1066,16 @@ function Client.Start(ctx)
 
 	buildGui()
 
+	-- Every key named on screen follows the device in your hands, so when
+	-- that changes they are all said again.
+	if Input.DeviceChanged then
+		Input.DeviceChanged:Connect(function()
+			if panelKeyLabels then panelKeyLabels() end
+			if isOpen then render() end
+			setHint()
+		end)
+	end
+
 	-- KEYS FIRST, before anything that waits: a key that only starts working
 	-- once the server has answered is a key that "does nothing".
 	Config.Command("inventory", {
@@ -1048,7 +1094,8 @@ function Client.Start(ctx)
 			return true
 		end,
 	})
-	Input.DefineCommand("inventory", { label = "Backpack", order = 40, modalPassthrough = true }, "i")
+	-- On a controller, d-pad up (the scoreboard's, unless you moved it).
+	Input.DefineCommand("inventory", { label = "Backpack", order = 40, modalPassthrough = true }, "i", "dpadup")
 	Input.DefineCommand("build", { label = "Build mode", order = 41 }, "b")
 
 	local okState, stateRemote = pcall(G.Remote, Shared.REMOTE_STATE, 120)

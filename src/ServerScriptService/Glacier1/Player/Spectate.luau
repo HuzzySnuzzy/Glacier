@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State  = require(script.Parent.State)
+local Gamepad = require(script.Parent.Gamepad)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -247,19 +248,29 @@ local function updateHud()
 	hudGui.Enabled = Spectate.active and Config.spec_hud == true
 	if not hudGui.Enabled then return end
 
+	-- The controls named for whatever was touched last: Space and the mouse,
+	-- or the pad's own buttons (see Spectate.Init for what each does).
+	local modeHint, switchHint, speedHint = "Space", "Mouse1/Mouse2", "Wheel"
+	if Gamepad.UsingPad() then
+		local name = Gamepad.ButtonName
+		modeHint = name("buttona")
+		switchHint = name("buttonr1") .. "/" .. name("buttonl1")
+		speedHint = "D-pad Up/Down"
+	end
+
 	local forced = forcedMode() ~= nil
 	local modeStr = (MODE_NAME[Spectate.mode] or "?") .. (forced and ", forced" or "")
-	local modeKey = forced and "" or "   Space: mode"
+	local modeKey = forced and "" or ("   " .. modeHint .. ": mode")
 	if Spectate.mode == Spectate.MODE.FREE then
 		hudLabel.Text = string.format(
-			"FREECAM%s   %.0f studs/s   |%s   Wheel: speed",
-			forced and " (forced)" or "", freeSpeed, modeKey)
+			"FREECAM%s   %.0f studs/s   |%s   %s: speed",
+			forced and " (forced)" or "", freeSpeed, modeKey, speedHint)
 	elseif Spectate.target then
 		hudLabel.Text = string.format(
-			"SPECTATING  %s   [%s]   |   Mouse1/Mouse2: switch%s",
-			Spectate.target.DisplayName, modeStr, modeKey)
+			"SPECTATING  %s   [%s]   |   %s: switch%s",
+			Spectate.target.DisplayName, modeStr, switchHint, modeKey)
 	else
-		hudLabel.Text = "NO ONE TO SPECTATE" .. (forced and "" or "   |   Space: mode")
+		hudLabel.Text = "NO ONE TO SPECTATE" .. (forced and "" or ("   |   " .. modeHint .. ": mode"))
 	end
 end
 
@@ -350,12 +361,24 @@ end
 -- CAMERA MODES
 --=====================================================================
 
+local lastLookAt = os.clock()
+
 local function updateLook()
 	local delta = UserInputService:GetMouseDelta()
 	local sens = Config.spec_mouseSensitivity
 	if sens <= 0 then sens = Config.sensitivity end
 	camYaw -= delta.X * sens * SENS_SCALE
 	camPitch = math.clamp(camPitch - delta.Y * sens * SENS_SCALE, -89, 89)
+
+	-- And the look stick. Polled here: the play loop that normally polls
+	-- the pad does not run while you are dead.
+	local now = os.clock()
+	local dt = math.min(now - lastLookAt, 0.1)
+	lastLookAt = now
+	Gamepad.Poll()
+	local dx, dy = Gamepad.LookDelta(dt, 1)
+	camYaw += dx
+	camPitch = math.clamp(camPitch + dy, -89, 89)
 end
 
 local function applyGoal(goal, dt)
@@ -415,7 +438,13 @@ local function updateFreecam(dt)
 	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then wish += Vector3.yAxis end
 	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then wish -= Vector3.yAxis end
 
-	if wish.Magnitude > 0 then wish = wish.Unit end
+	-- A controller: the left stick flies, the triggers rise and sink.
+	local stick = Gamepad.Move()
+	wish += rot.LookVector * stick.Y + rot.RightVector * stick.X
+	local sink, rise = Gamepad.Triggers()
+	wish += Vector3.yAxis * (rise - sink)
+
+	if wish.Magnitude > 1 then wish = wish.Unit end
 
 	local speed = freeSpeed
 	if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then speed *= Config.spec_freecamFastMult end
@@ -561,6 +590,21 @@ function Spectate.Init()
 			Spectate.Cycle(-1)
 		elseif input.KeyCode == Enum.KeyCode.Space then
 			Spectate.CycleMode()
+
+		-- A CONTROLLER: A for the mode, the bumpers through the players,
+		-- the d-pad for the freecam's speed (the wheel's job on a mouse).
+		elseif input.KeyCode == Enum.KeyCode.ButtonA then
+			Spectate.CycleMode()
+		elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
+			Spectate.Cycle(1)
+		elseif input.KeyCode == Enum.KeyCode.ButtonL1 then
+			Spectate.Cycle(-1)
+		elseif (input.KeyCode == Enum.KeyCode.DPadUp or input.KeyCode == Enum.KeyCode.DPadDown)
+			and Spectate.mode == Spectate.MODE.FREE then
+			local step = Config.spec_freecamScrollStep
+			freeSpeed = math.clamp(
+				freeSpeed * ((input.KeyCode == Enum.KeyCode.DPadUp) and step or (1 / step)),
+				Config.spec_freecamMinSpeed, Config.spec_freecamMaxSpeed)
 		end
 	end)
 
