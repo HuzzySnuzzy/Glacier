@@ -1,0 +1,155 @@
+# Props: things that break, and things that do something
+
+Two tags turn a Part or Model on a map into something players interact with,
+and either can carry its **own code**: a ModuleScript named `Behavior`
+inside it, which the engine runs at the moments that matter.
+
+| Tag | What it is |
+|-----|------------|
+| `Destructible` | Has a health pool. Bullets and grenade blasts take it down; at 0 it breaks -- glass shatters, the rest crumbles -- and can come back after a while. |
+| `GlacierUse` (Usable) | Shows a `+use` prompt (`[E] Open Locker`). Pressing it runs the thing's `OnUse`. |
+
+**In Studio** (Glacier Dev Tools, Tag tab): select the part or model, tick
+the tag, set its attributes, and press **Add script (Behavior)**. That puts a
+`Behavior` module inside it from a template with the hooks that fit how it
+is tagged, and opens it. Press Play.
+
+## Destructible
+
+| Attribute | Default | |
+|-----------|---------|---|
+| `MaxHealth` | 100 | damage it takes to break. A rifle shot is about 30; 1 breaks on any hit |
+| `BreakEffect` | `auto` | `shatter` (thin shards), `crumble` (chunks), `vanish` (just gone), `none` (nothing shown: the script does it). `auto`: glass or see-through shatters, the rest crumbles |
+| `RespawnTime` | 0 | seconds until it is whole again; 0 stays broken until the map reloads |
+| `BreakSound` | glass / crumble | a sound id for the break |
+
+The engine keeps `Health` (what is left) and `Broken` on it while the map
+runs. On a **Model**, the whole model is one prop: hitting any part of it
+counts, and every part breaks together -- a wall of planks, a window with its
+frame.
+
+Breaking hides it -- every part goes see-through and stops colliding (and
+blocking shots), its lights, decals and GUIs go off -- and the clients throw
+shards of it out from where it was hit (`Player/PropFX`). The shards are only
+a sight: they sit in `BulletFX`, which movement ignores, so nobody trips on
+glass. `cl_prop_debris` sets how many (0 none, 2 twice as many).
+
+What damages it: player and NPC bullets that stop on it, grenade blasts
+within reach (by distance to its surface), and `Glacier.DamageProp`.
+
+## Usable
+
+`GlacierUse` already shows a prompt; these attributes shape it:
+
+| Attribute | |
+|-----------|---|
+| `UseVerb` | the prompt's verb (`Use` when left out) |
+| `UseLabel` | what the prompt calls it (its name when left out) |
+| `UseCooldown` | seconds before anyone can use it again |
+| `UseEnabled` | `false` hides the prompt and refuses the use -- a script can switch it (a locked door, a spent terminal) |
+
+A Usable that is also Destructible cannot be used once broken.
+
+## The Behavior module
+
+```lua
+-- Behavior, a ModuleScript inside the tagged Part or Model
+return {
+	server = {
+		Init      = function(ctx) end,   -- once, when its map loads
+		OnUse     = function(ctx) end,   -- +use pressed on it (Usable)
+		OnDamaged = function(ctx) end,   -- hit (Destructible)
+		OnBreak   = function(ctx) end,   -- health reached 0
+		OnRepair  = function(ctx) end,   -- whole again
+	},
+	client = {
+		OnUse     = function(ctx) end,   -- on the presser's own screen
+	},
+}
+```
+
+Every hook is optional. The **server** table is the one that may change the
+world; **client** `OnUse` runs only on the screen of whoever pressed it -- for
+a UI, a sound, a camera move. The module sits in the map, so it is required
+on both sides: keep anything server-only inside the server functions, never
+at its top level. A hook that errors is reported in the output with the
+prop's full name, and goes no further.
+
+`ctx` in every server hook:
+
+| | |
+|---|---|
+| `ctx.instance` | this Part or Model |
+| `ctx.Glacier` | the engine facade: players, health, inventory, NPCs, signals |
+| `ctx.player` | the player who did it (nil for an NPC or a script) |
+| `ctx.attacker` | who did it: a Player, or an NPC's model |
+| `ctx.Damage(n)` `ctx.Break()` `ctx.Repair()` `ctx.Health()` `ctx.SetHealth(n)` | act on this prop |
+
+And per hook:
+
+- **OnDamaged**: `ctx.amount`, `ctx.health` (before the hit), `ctx.kind`
+  (`"bullet"`, `"explosion"`, `"script"`), `ctx.point`, `ctx.direction`.
+  Return a number to change the damage, `0` to ignore the hit.
+- **OnBreak**: `ctx.point`, `ctx.direction`, `ctx.kind`. Return `false` to
+  skip the built-in break (hiding it and throwing shards) and do your own.
+
+Examples:
+
+```lua
+-- A vending machine: a can every 5 seconds (UseCooldown 5).
+return { server = {
+	OnUse = function(ctx)
+		ctx.Glacier.GiveWeapon(ctx.player, "Soda")
+	end,
+} }
+```
+
+```lua
+-- A fuel tank: only blasts hurt it, and it goes off when it breaks.
+return { server = {
+	OnDamaged = function(ctx)
+		if ctx.kind ~= "explosion" then return 0 end
+	end,
+	OnBreak = function(ctx)
+		local boom = Instance.new("Explosion")
+		boom.Position = ctx.instance:GetPivot().Position
+		boom.Parent = workspace
+	end,
+} }
+```
+
+```lua
+-- A door that opens once.
+return { server = {
+	OnUse = function(ctx)
+		ctx.instance:PivotTo(ctx.instance:GetPivot() * CFrame.Angles(0, math.rad(90), 0))
+		ctx.instance:SetAttribute("UseEnabled", false)
+	end,
+} }
+```
+
+## From code
+
+```lua
+Glacier.DamageProp(part, 50, { attacker = plr, kind = "script" })
+Glacier.BreakProp(part)
+Glacier.RepairProp(part)
+local health, max = Glacier.PropHealth(part)
+Glacier.On("PropBroken", function(instance, attacker) end)
+Glacier.On("Used", function(player, instance) end)
+```
+
+## Settings and commands
+
+| Cvar | Default | |
+|------|---------|---|
+| `sv_destructibles` | 1 | 0: nothing breaks |
+| `sv_prop_damage_scale` | 1 | every hit on a prop, times this |
+| `cl_prop_debris` | 1 | how many shards a break throws |
+
+`prop_break` (cheat) breaks the Destructible you are looking at;
+`prop_repair` mends every broken one on the map.
+
+Dev Tools' **Check** tab flags a `Behavior` that is a Script rather than a
+ModuleScript, one that returns nothing, and one sitting in something neither
+tag runs it for.

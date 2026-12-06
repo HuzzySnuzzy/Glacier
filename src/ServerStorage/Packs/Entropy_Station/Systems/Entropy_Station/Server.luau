@@ -1823,8 +1823,10 @@ function Server.Start(ctx)
 		run = function(cmdCtx, what, count)
 			local plr = cmdCtx and cmdCtx.player
 			if not plr then return false, "run it from a player's console" end
-			local info = Shared.Info(what)
-			if not info then return false, "no item called " .. tostring(what) end
+			-- The nearest item name: `entropy_give scrap 10`.
+			local class, why = ItemRegistry.Find(what)
+			local info = class and Shared.Info(class)
+			if not info then return false, why or ("no item called " .. tostring(what)) end
 			give(plr, info.class, math.max(1, math.floor(count or 1)))
 			return true
 		end,

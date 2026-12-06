@@ -120,6 +120,36 @@ function ItemRegistry.Resolve(name)
 	return class, statsByClass[class]
 end
 
+-- A name TYPED by someone -- a console command's argument -- to the nearest
+-- class: exactly, then one starting with it, containing it, or with its
+-- letters in order (Config.Match); display names count too, so `give ak`
+-- is the AK-47. Resolve above stays exact: it is what the network and the
+-- inventory use, where an unknown name has to stay unknown.
+-- Returns class, stats -- or nil, a reason listing some of what there is.
+function ItemRegistry.MatchNames()
+	build()
+	local names = {}
+	for class, stats in pairs(statsByClass) do
+		names[class] = class
+		local display = type(stats) == "table" and stats.name
+		if type(display) == "string" and display ~= "" and names[display] == nil then
+			names[display] = class
+		end
+	end
+	return names
+end
+
+function ItemRegistry.Find(query)
+	local class, stats = ItemRegistry.Resolve(query)
+	if class then return class, stats end
+	if type(query) ~= "string" or query == "" then return nil, "expected an item or weapon name" end
+	local names = ItemRegistry.MatchNames()
+	local Config = require(ReplicatedStorage:WaitForChild("Config"))
+	local match, why = Config.Match(query, names, "item or weapon")
+	if not match then return nil, why end
+	return names[match], statsByClass[names[match]]
+end
+
 function ItemRegistry.Stats(name)
 	local _, s = ItemRegistry.Resolve(name)
 	return s

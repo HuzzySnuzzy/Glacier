@@ -135,7 +135,11 @@ local function reply(ctx, text)
 end
 
 local function heldClass(ctx, given)
-	if given and given ~= "" then return given end
+	if given and given ~= "" then
+		-- The nearest weapon name: `wedit_set damage 40 ak`.
+		local ItemRegistry = require(game:GetService("ReplicatedStorage"):WaitForChild("ItemRegistry"))
+		return ItemRegistry.Find(given) or given
+	end
 	local plr = ctx and ctx.player
 	local class = plr and Glacier.HeldClass(plr)
 	return class

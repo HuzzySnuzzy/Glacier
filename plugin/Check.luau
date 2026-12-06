@@ -13,6 +13,8 @@
 --   TAGS    everything in the place carrying a tag the engine or a pack
 --           reads: on the wrong kind of thing, or missing an attribute the
 --           tag needs, or holding a value it does not take
+--   CODE    Behavior modules: a Script where a ModuleScript is needed, one
+--           returning nothing, one in something no tag runs it for
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -263,6 +265,52 @@ local function checkTags(out)
 end
 
 --=====================================================================
+-- BEHAVIORS
+--=====================================================================
+-- A prop's own code (ReplicatedStorage.PropBehavior): a ModuleScript named
+-- Behavior, inside something tagged GlacierUse or Destructible.
+
+local BEHAVIOR_TAGS = { "GlacierUse", "Destructible" }
+
+local function checkBehaviors(out)
+	local roots = { workspace, ReplicatedStorage:FindFirstChild("Maps"),
+		game:GetService("ServerStorage"):FindFirstChild("Packs") }
+	local orphans, wrong, empty = {}, {}, {}
+	for _, root in ipairs(roots) do
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d.Name == "Behavior" and d.Parent then
+					local owner = d.Parent
+					local tagged = false
+					for _, tag in ipairs(BEHAVIOR_TAGS) do
+						if CollectionService:HasTag(owner, tag) then tagged = true end
+					end
+					if not d:IsA("ModuleScript") then
+						if d:IsA("LuaSourceContainer") then table.insert(wrong, d) end
+					elseif not tagged then
+						table.insert(orphans, d)
+					elseif not string.find(sourceOf(d), "return") then
+						table.insert(empty, d)
+					end
+				end
+			end
+		end
+	end
+	if #wrong > 0 then
+		add(out, "error", ("%d Behavior(s) are Scripts, not ModuleScripts -- the engine only runs a ModuleScript (and a pack strips Scripts)")
+			:format(#wrong), wrong)
+	end
+	if #empty > 0 then
+		add(out, "error", ("%d Behavior module(s) return nothing -- a Behavior returns { server = { ... }, client = { ... } }")
+			:format(#empty), empty)
+	end
+	if #orphans > 0 then
+		add(out, "warn", ("%d Behavior module(s) sit in something not tagged Usable (GlacierUse) or Destructible, so nothing runs them")
+			:format(#orphans), orphans)
+	end
+end
+
+--=====================================================================
 
 local ORDER = { error = 1, warn = 2, info = 3 }
 
@@ -279,6 +327,7 @@ function Check.Run()
 	if open then checkMap(out, open, "open, " .. Maps.Home(open)) end
 
 	checkTags(out)
+	checkBehaviors(out)
 
 	-- Errors first; within a level, in the order found.
 	for i, issue in ipairs(out) do issue.n = i end

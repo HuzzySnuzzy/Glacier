@@ -144,6 +144,13 @@ local function detonate(part, entry)
 
 	NadeEvent:FireAllClients("detonate", def.kind, at)
 
+	-- Destructibles in the blast (PropServer), by distance to their surface.
+	if (def.damage or 0) > 0 and Registry.Props then
+		Registry.Props.Blast(at, def.radius or 0, function(distance)
+			return GrenadeDefs.BlastDamage(def, distance, false, "enemy", true)
+		end, entry.owner)
+	end
+
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local position = Glacier.PositionOf(plr, "player")
 		if position and Glacier.IsAlive(plr) then
@@ -353,6 +360,8 @@ Config.Command("nade_throw", {
 		local plr = ctx and ctx.player
 		if not plr then return false, "nade_throw needs a player" end
 
+		-- The nearest kind, so `nade_throw flash` is a flashbang.
+		kind = Config.Match(kind, GrenadeDefs.List(), "grenade") or kind
 		local ok, why = throw(plr, kind, style)
 		if not ok then return false, why end
 		ctx.reply(("threw a %s"):format(why))

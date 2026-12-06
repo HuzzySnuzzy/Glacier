@@ -227,6 +227,7 @@ local MODULES = {
 	WeaponServer = { vm = "server", get = registryEntry("WeaponServer") },
 	Gamemode     = { vm = "server", get = registryEntry("Gamemode") },
 	NPC          = { vm = "server", get = registryEntry("NPC") },
+	Props        = { vm = "server", get = registryEntry("Props") },
 }
 
 local cache = {}
@@ -482,6 +483,22 @@ function Glacier.SpawnNPC(name, where, opts) return npcs("SpawnNPC").Spawn(name,
 
 -- Every living NPC's table: { id, name, model, weapon, state, target, ... }.
 function Glacier.NPCs() return npcs("NPCs").List() end
+
+-- DESTRUCTIBLE PROPS (PropServer, docs/PROPS.md). `x` is any part of a
+-- thing tagged Destructible. opts: attacker, kind ("bullet" | "explosion" |
+-- "script"), point, direction.
+local function props(what)
+	requireServer(what)
+	return resolve("Props", true) or Glacier.Await("Props", 10)
+		or error("[Glacier] PropServer is not running", 3)
+end
+
+function Glacier.DamageProp(x, amount, opts) return props("DamageProp").Damage(x, amount, opts) end
+function Glacier.BreakProp(x, attacker) return props("BreakProp").Break(x, attacker) end
+function Glacier.RepairProp(x) return props("RepairProp").Repair(x) end
+-- health, maxHealth -- or nil when x is not part of anything Destructible.
+function Glacier.PropHealth(x) return props("PropHealth").Health(x) end
+function Glacier.IsDestructible(x) return props("IsDestructible").IsDestructible(x) end
 
 function Glacier.GiveLoadout(plr, spec)
 	return lifecycle().GiveLoadout(plr, spec)
@@ -760,23 +777,12 @@ function Glacier.ResolveTeam(query)
 		if team then return team end
 	end
 
-	local matches = {}
-	for _, team in ipairs(Teams:GetTeams()) do
-		if string.lower(team.Name) == lower then return team end
-		if string.find(string.lower(team.Name), lower, 1, true) then
-			table.insert(matches, team)
-		end
-	end
-	if #matches == 1 then return matches[1] end
-
-	if #matches > 1 then
-		local names = {}
-		for _, team in ipairs(matches) do table.insert(names, team.Name) end
-		return nil, ("'%s' is ambiguous: %s"):format(query, table.concat(names, ", "))
-	end
-
+	-- The nearest team name (Config.Match), as every command takes a name.
 	local names = {}
 	for _, team in ipairs(Teams:GetTeams()) do table.insert(names, team.Name) end
+	local Config = require(ReplicatedStorage:WaitForChild("Config"))
+	local match = Config.Match(query, names, "team")
+	if match then return Teams:FindFirstChild(match) end
 	return nil, ("no team '%s' (have: %s)"):format(query,
 		#names > 0 and table.concat(names, ", ") or "none -- TeamsSetup only creates Spectator")
 end
@@ -988,6 +994,18 @@ local SIGNALS = {
 		if not e then
 			e = Instance.new("BindableEvent")
 			e.Name = "OnUsed"
+			e.Parent = ServerStorage
+		end
+		return e.Event
+	end },
+	-- A Destructible broke: (instance, attacker). Made here if missing, as
+	-- Used is.
+	PropBroken = { vm = "server", get = function()
+		local ServerStorage = game:GetService("ServerStorage")
+		local e = ServerStorage:FindFirstChild("OnPropBroken")
+		if not e then
+			e = Instance.new("BindableEvent")
+			e.Name = "OnPropBroken"
 			e.Parent = ServerStorage
 		end
 		return e.Event

@@ -37,6 +37,10 @@ local Sounds  = require(script.Parent.Sounds)
 local Bullets = require(script.Parent.Bullets)
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
+local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
+local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+local Players = game:GetService("Players")
+local clientUseReady = setmetatable({}, { __mode = "k" })   -- [instance] = os.clock(), for UseCooldown
 local Gamepad = require(script.Parent.Gamepad)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
@@ -434,6 +438,18 @@ local function serviceInventoryRequests()
 		if aimed and aimed.kind == "tagged" then
 			local use = remote("UseTagged")
 			if use then use:FireServer(aimed.instance) end
+			-- The thing's own client code, on this screen only: a terminal's
+			-- UI, a sound (ReplicatedStorage.PropBehavior, client.OnUse). Held
+			-- to its UseCooldown here as the server holds the real use to it.
+			local inst = aimed.instance
+			local cooldown = tonumber(inst:GetAttribute("UseCooldown")) or 0
+			local now = os.clock()
+			if not (clientUseReady[inst] and now < clientUseReady[inst]) then
+				if cooldown > 0 then clientUseReady[inst] = now + cooldown end
+				PropBehavior.Call(inst, "client", "OnUse", {
+					instance = inst, player = Players.LocalPlayer, Glacier = Glacier,
+				})
+			end
 			return
 		end
 

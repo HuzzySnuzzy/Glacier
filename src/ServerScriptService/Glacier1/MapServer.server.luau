@@ -94,22 +94,15 @@ local function resolve(name)
 	local exact = MapsFolder:FindFirstChild(name)
 	if exact and isMapTemplate(exact) then return exact end
 
-	local lower = string.lower(name)
-	local partial = {}
-
+	-- Typed short, the nearest map there is (Config.Match): `loadmap out`.
+	local names, byName = {}, {}
 	for _, child in ipairs(listTemplates()) do
-		local childLower = string.lower(child.Name)
-		if childLower == lower then return child end
-		if string.find(childLower, lower, 1, true) then table.insert(partial, child) end
+		table.insert(names, child.Name)
+		byName[child.Name] = child
 	end
-
-	if #partial == 1 then return partial[1] end
-	if #partial > 1 then
-		local names = {}
-		for _, m in ipairs(partial) do table.insert(names, m.Name) end
-		return nil, ("'%s' is ambiguous: %s"):format(name, table.concat(names, ", "))
-	end
-	return nil, ("no map named '%s' in ReplicatedStorage.Maps"):format(name)
+	local match, why = Config.Match(name, names, "map")
+	if not match then return nil, why end
+	return byName[match]
 end
 
 --=====================================================================

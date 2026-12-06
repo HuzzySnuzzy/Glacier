@@ -116,6 +116,25 @@ hands. A pack defines a kind (`Glacier.DefineNPC`) and
 `npc_create <kind> [count]` spawns them; the Entropy Station pack ships soldiers and
 zeds. See [docs/NPC.md](docs/NPC.md).
 
+## Props
+
+Tag a part or model `Destructible` and it takes damage and breaks -- glass
+shatters, walls crumble -- and can come back after a while; tag it
+`GlacierUse` and it gets a `+use` prompt. Either can carry its own code: a
+`Behavior` module inside it with `OnUse`, `OnDamaged`, `OnBreak` and the
+rest. Dev Tools adds one from a template. See [docs/PROPS.md](docs/PROPS.md).
+
+## Console names
+
+Any command that takes the name of something -- a map, a pack, an item or
+weapon, a game mode, an NPC kind, a vehicle, a grenade, a team, a lighting
+preset, a cvar -- takes it SHORT: `pack_load entropy`, `loadmap out`,
+`give ak`, `npc_create sol 3`. It resolves to the nearest name, in this
+order: exactly, then one that starts with what you typed, then one that
+contains it, then one with its letters in order; the shortest wins a tie.
+Player names work the same way, except that two players equally near is an
+error rather than a guess (`Config.Match`, `Config.ResolvePlayer`).
+
 ## Controllers
 
 Gamepads work out of the box: sticks, a console-style default layout,

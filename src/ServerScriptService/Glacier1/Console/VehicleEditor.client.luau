@@ -448,6 +448,11 @@ Config.Command("vehicle_attrs", {
 	args = { "string?" },
 	help = "list the attributes a vehicle class accepts",
 	run = function(ctx, class)
+		if class then
+			local names = {}
+			for _, key in ipairs(VehicleDefs.List()) do names[key] = true end
+			class = Config.Match(class, names, "vehicle") or class
+		end
 		local def = VehicleDefs.GetOrDerive(class
 			or (State.vehicleModel and State.vehicleModel:GetAttribute("Class")))
 		if not def then return false, "no such vehicle class" end

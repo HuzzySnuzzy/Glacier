@@ -852,6 +852,21 @@ local function spawnPointFor(plr)
 	return CFrame.lookAt(at, at + flat * 14)
 end
 
+-- The nearest vehicle name (Config.Match): every class VehicleDefs knows
+-- and every model in ReplicatedStorage.Vehicles. `vehicle_spawn se` is the
+-- sedan. Unmatched, the name goes through as typed, for spawnVehicle to
+-- refuse with its list.
+local function matchVehicle(class)
+	if type(class) ~= "string" then return class end
+	local names = {}
+	for _, key in ipairs(VehicleDefs.List()) do names[key] = true end
+	local library = ReplicatedStorage:FindFirstChild("Vehicles")
+	if library then
+		for _, child in ipairs(library:GetChildren()) do names[child.Name] = true end
+	end
+	return Config.Match(class, names, "vehicle") or class
+end
+
 Config.Command("vehicle_spawn", {
 	args = { "string" },
 	flag = SERVER,
@@ -860,7 +875,7 @@ Config.Command("vehicle_spawn", {
 		local plr = ctx and ctx.player
 		if not plr then return false, "vehicle_spawn needs a player" end
 
-		local model, why = spawnVehicle(class or "sedan", spawnPointFor(plr))
+		local model, why = spawnVehicle(matchVehicle(class) or "sedan", spawnPointFor(plr))
 		if not model then return false, why end
 
 		reply(ctx, ("[vehicle] spawned %s"):format(model.Name))

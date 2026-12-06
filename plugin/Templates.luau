@@ -138,6 +138,75 @@ return {
 }
 ]]
 
+-- A Behavior module for a prop (ReplicatedStorage.PropBehavior), with the
+-- hooks that matter for what it is tagged: `usable` brings OnUse (both
+-- sides), `destructible` the damage hooks.
+local BEHAVIOR_HEAD = [[
+-- Behavior: what $name does. Glacier runs this module because it sits
+-- inside a thing tagged $tags (docs/PROPS.md). Every hook is optional:
+-- delete what you do not need. The module is required on the server AND on
+-- clients, so keep server-only work inside the server functions.
+--
+-- ctx, in every server hook:
+--   ctx.instance   this Part or Model         ctx.Glacier   the engine (players, health, ...)
+--   ctx.player     who did it, if a player    ctx.attacker  who did it (a Player or an NPC model)
+--   ctx.Damage(n)  ctx.Break()  ctx.Repair()  ctx.Health()  ctx.SetHealth(n)
+return {
+	server = {
+		-- Once, when the map it is in loads.
+		Init = function(ctx)
+		end,
+]]
+
+local BEHAVIOR_USE = [[
+
+		-- +use pressed on it, by ctx.player, in reach.
+		OnUse = function(ctx)
+			print(ctx.player.Name .. " used " .. ctx.instance.Name)
+			-- ctx.instance:SetAttribute("UseEnabled", false)   -- once only
+		end,
+]]
+
+local BEHAVIOR_BREAK = [[
+
+		-- Hit. ctx.amount, ctx.health (before), ctx.kind ("bullet",
+		-- "explosion", "script"), ctx.point. Return a number to change the
+		-- damage, 0 to ignore it.
+		OnDamaged = function(ctx)
+			-- if ctx.kind ~= "explosion" then return 0 end   -- only blasts hurt it
+		end,
+
+		-- Its health reached 0. Return false to skip the built-in break (it
+		-- goes see-through and throws shards) and do your own.
+		OnBreak = function(ctx)
+		end,
+
+		-- Whole again, after its RespawnTime (or ctx.Repair()).
+		OnRepair = function(ctx)
+		end,
+]]
+
+local BEHAVIOR_CLIENT = [[
+	client = {
+		-- +use pressed, on the presser's own screen only: a UI, a sound, a
+		-- camera move. ctx.instance, ctx.player (always you).
+		OnUse = function(ctx)
+		end,
+	},
+]]
+
+function Templates.Behavior(name, usable, destructible)
+	local tags = "Destructible"
+	if usable and destructible then tags = "Usable and Destructible"
+	elseif usable then tags = "Usable (GlacierUse)" end
+	local text = fill(BEHAVIOR_HEAD, { name = name, tags = tags })
+	if usable then text = text .. BEHAVIOR_USE end
+	if destructible then text = text .. BEHAVIOR_BREAK end
+	text = text .. "\t},\n"
+	if usable then text = text .. BEHAVIOR_CLIENT end
+	return text .. "}\n"
+end
+
 function Templates.PackInfo(name, author)
 	return fill(PACK_INFO, { name = name, author = author or "you" })
 end

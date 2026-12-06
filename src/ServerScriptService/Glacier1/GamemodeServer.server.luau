@@ -29,6 +29,9 @@ local function stopCurrent()
 end
 
 local function start(name)
+	-- Typed short, the nearest mode there is (Config.Match): `gamemode gun`.
+	local match = Config.Match(tostring(name), list(), "gamemode")
+	if match then name = match end
 	local mod = folder:FindFirstChild(name)
 	if not mod or not mod:IsA("ModuleScript") then
 		return false, ("no gamemode '%s' (have: %s)"):format(name, table.concat(list(), ", "))

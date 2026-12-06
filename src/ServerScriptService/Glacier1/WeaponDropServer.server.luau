@@ -311,6 +311,10 @@ local function dropSlot(plr, slot, carried)
 	if not Config.Get("sv_dropWeapons") then return false, "dropping is disabled" end
 	if not Glacier.IsAlive(plr) then return false, "you're not alive" end
 
+	if type(slot) == "string" and not Inventory.SlotIndex(slot) then
+		-- The nearest slot name: `dropweapon prim`.
+		slot = Config.Match(slot, { "primary", "secondary", "melee", "utility" }, "slot") or slot
+	end
 	slot = Inventory.SlotIndex(slot) or Glacier.ActiveSlot(plr)
 
 	if slot == Inventory.SLOT_MELEE and not Config.Get("sv_dropMelee") then

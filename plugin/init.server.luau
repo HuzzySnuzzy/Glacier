@@ -18,6 +18,10 @@
 --           maps nobody can spawn in, tagged things missing what their tag
 --           needs. Click a finding to select what it is about.
 --
+-- A thing tagged Destructible or Usable can carry its own code -- a
+-- Behavior module the engine runs (OnUse, OnDamaged, OnBreak, ...); the
+-- Tag tab adds one from a template.
+--
 -- Over the world while the panel is open: an arrow on every spawn showing
 -- which way players will face, and (a toggle on the Tag tab) a label on
 -- everything carrying a tag the engine or a pack reads.
@@ -45,8 +49,10 @@ local Maps = require(script.Maps)
 local Packs = require(script.Packs)
 local Check = require(script.Check)
 local Overlay = require(script.Overlay)
+local Behaviors = require(script.Behaviors)
 
 Maps.Init(plugin)
+Behaviors.Init(plugin)
 Packs.Init(plugin)
 Overlay.Init(plugin)
 
@@ -202,6 +208,25 @@ local function tagRow(parent, row, selected)
 		end
 	end
 	for _, attr in ipairs(row.def.attributes) do attributeEditor(parent, attr, carriers) end
+
+	-- ITS OWN CODE: the Behavior module the engine runs for this tag.
+	if row.def.behavior then
+		local have = 0
+		for _, inst in ipairs(carriers) do
+			if Behaviors.Of(inst) then have = have + 1 end
+		end
+		local label = "Add script (Behavior)"
+		if have == #carriers then
+			label = "Edit script (Behavior)"
+		elseif have > 0 then
+			label = ("Add script to the %d without one"):format(#carriers - have)
+		end
+		UI.Button(parent, label, function()
+			local ok, err, did = Behaviors.AddOrOpen(Tags.Carriers(row.name, Selection:Get()))
+			report(ok, err, did)
+			renderTagList()
+		end)
+	end
 end
 
 renderTagList = function()

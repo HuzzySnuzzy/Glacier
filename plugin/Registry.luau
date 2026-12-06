@@ -71,6 +71,7 @@ local function normalize(entry, group)
 		group = group,
 		classes = classes,
 		attributes = attributes,
+		behavior = entry.behavior == true,
 	}
 end
 

@@ -158,11 +158,13 @@
 				CrouchWalk = Instance.new("Animation"),
 			}
 
-			anims.Idle.AnimationId = "rbxassetid://180435571"
-			anims.Walk.AnimationId = "rbxassetid://180426354"
-			anims.Sprint.AnimationId = "rbxassetid://180426354"
-			anims.CrouchIdle.AnimationId = "rbxassetid://180435571"
-			anims.CrouchWalk.AnimationId = "rbxassetid://180426354"
+			-- The same poses every body uses (AnimDefs.PUPPET): one place to
+			-- change an animation, not two that drift apart.
+			local AnimDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("AnimDefs"))
+			for name, anim in pairs(anims) do
+				local def = AnimDefs.PUPPET[name]
+				anim.AnimationId = def and tostring(def.id) or ""
+			end
 
 			State.tracks = {
 				Idle = animator:LoadAnimation(anims.Idle), Walk = animator:LoadAnimation(anims.Walk),

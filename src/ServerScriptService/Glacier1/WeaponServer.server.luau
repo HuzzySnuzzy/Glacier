@@ -726,6 +726,14 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		end
 	end
 
+	-- A DESTRUCTIBLE in the way takes the shot (PropServer): glass breaks,
+	-- a crate splinters. Only when the world is what the bullet stopped on.
+	if not bestModel and worldHit and Registry.Props then
+		Registry.Props.Damage(worldHit.Instance, s.damage or 25, {
+			attacker = p, kind = "bullet", point = worldHit.Position, direction = dir,
+		})
+	end
+
 	BulletFX:FireAllClients({
 		shooter   = p,
 		hitPos    = hitPos,
@@ -889,6 +897,12 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 		end
 	end
 
+	-- A Destructible in the way takes the shot, as a player's does.
+	if not bestModel and worldHit and Registry.Props then
+		Registry.Props.Damage(worldHit.Instance, (s and s.damage or 25) * (tonumber(opts and opts.damageScale) or 1), {
+			attacker = shooter, kind = "bullet", point = worldHit.Position, direction = dir,
+		})
+	end
 	local hitPos = bestPos or (worldHit and worldHit.Position) or (origin + dir * range)
 	local hitNormal = (worldHit and not bestPos) and worldHit.Normal or -dir
 	local material = (worldHit and not bestPos) and worldHit.Instance.Material or nil

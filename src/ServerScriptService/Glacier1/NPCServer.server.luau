@@ -1513,11 +1513,19 @@ local function callerFrame(ctx)
 	return puppet and puppet:GetPivot() or nil
 end
 
+-- The nearest kind defined (Config.Match): `npc_create sol 3`.
+local function matchKind(name)
+	local names = {}
+	for _, def in pairs(defs) do names[def.name] = true end
+	return Config.Match(tostring(name), names, "NPC kind") or name
+end
+
 Config.Command("npc_create", {
 	args = { "string", "number?", "number?" },
 	flag = SERVER_CHEAT,
 	help = "spawn NPCs in front of you: npc_create soldier 3 [roam studs] (npc_list for kinds)",
 	run = function(ctx, name, count, roam)
+		name = matchKind(name)
 		if not API.Defined(name) then
 			reply(ctx, ("no NPC called '%s' -- npc_list shows the kinds"):format(tostring(name)), true)
 			return false
@@ -1588,6 +1596,7 @@ Config.Command("npc_kill", {
 	flag = SERVER_CHEAT,
 	help = "kill every NPC, or every one of a kind: npc_kill [soldier]",
 	run = function(ctx, name)
+		if name then name = matchKind(name) end
 		reply(ctx, ("killed %d"):format(API.KillAll(name)))
 		return true
 	end,

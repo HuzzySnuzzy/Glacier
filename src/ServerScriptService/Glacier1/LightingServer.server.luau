@@ -239,6 +239,8 @@ Config.Command("light", {
 		end
 
 		key = string.lower(key)
+		-- The nearest property name: `light clock 6` is clocktime.
+		key = Config.Match(key, PROPERTIES, "lighting property") or key
 
 		if not value then
 			local entry = PROPERTIES[key]
@@ -266,6 +268,7 @@ Config.Command("light_preset", {
 			return true
 		end
 
+		name = Config.Match(name, PRESETS, "preset") or name
 		local preset = PRESETS[string.lower(name)]
 		if not preset then
 			return false, ("no preset '%s' (have: %s)"):format(name, presetNames())

@@ -21,6 +21,8 @@
 --                   options = { ... } (a fixed set of values),
 --                   default = (set when the tag is added),
 --                   required = true (Check flags it missing), help }
+--   behavior    true: the thing can carry a Behavior module the engine runs
+--               (ReplicatedStorage.PropBehavior); the plugin offers to add one
 --
 -- The systems that read these keep their own copy of the strings; this list
 -- is what the tools know, not where the engine looks them up. Keep the two
@@ -72,12 +74,30 @@ return {
 	{
 		name = "GlacierUse",
 		label = "Usable (+use)",
-		help = "Shows a use prompt when aimed at. UseVerb and UseLabel attributes set its text; a script still has to decide what using it does.",
+		help = "Shows a use prompt when aimed at. What using it does is its Behavior module's OnUse (Add script), or whatever listens to Glacier.On(\"Used\").",
 		system = "Interact",
 		classes = { "BasePart", "Model" },
+		behavior = true,
 		attributes = {
 			{ name = "UseVerb", type = "string", default = "Use", help = "The prompt's verb: [E] Open ..." },
 			{ name = "UseLabel", type = "string", help = "What it is called in the prompt (the name when left out)." },
+			{ name = "UseCooldown", type = "number", help = "Seconds before anyone can use it again (none when left out)." },
+			{ name = "UseEnabled", type = "boolean", help = "false hides the prompt and refuses the use -- a script can switch it (a locked door)." },
+		},
+	},
+	{
+		name = "Destructible",
+		label = "Destructible",
+		help = "Takes damage from bullets and blasts and breaks at 0: it goes see-through and stops colliding, and throws shards (glass shatters, the rest crumbles). On a Model, every part breaks together. Its Behavior module can react (Add script).",
+		system = "PropServer",
+		classes = { "BasePart", "Model" },
+		behavior = true,
+		attributes = {
+			{ name = "MaxHealth", type = "number", default = 100, help = "Damage it takes to break. A rifle shot is ~30; 1 breaks on any hit." },
+			{ name = "BreakEffect", type = "string", options = { "auto", "shatter", "crumble", "vanish", "none" },
+				default = "auto", help = "auto: glass or see-through shatters, the rest crumbles. none: nothing shown -- its script does it." },
+			{ name = "RespawnTime", type = "number", default = 0, help = "Seconds until it is whole again; 0 stays broken until the map reloads." },
+			{ name = "BreakSound", type = "string", help = "A sound id to play when it breaks (a glass or crumble sound when left out)." },
 		},
 	},
 	{

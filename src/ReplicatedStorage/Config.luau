@@ -342,6 +342,12 @@ Define("sv_npc_corpsetime", 15, FCVAR.REPLICATED)                 -- seconds a d
 -- Tell each player, in their console, every hit they take: how much, where,
 -- and from whom or what (ScoreServer). For working out where damage comes from.
 Define("sv_damagelog", false, FCVAR.REPLICATED)
+
+-- PROPS (PropServer, docs/PROPS.md): things tagged Destructible take damage
+-- from bullets and blasts and break at 0; their Behavior modules run.
+Define("sv_destructibles", true, FCVAR.REPLICATED)        -- 0: nothing breaks
+Define("sv_prop_damage_scale", 1, FCVAR.REPLICATED)       -- every hit on a prop, times this
+Define("cl_prop_debris", 1, FCVAR.CLIENT)                 -- how many shards a break throws (0 none, 2 twice)
 Define("sv_aimassist_range", 300, FCVAR.REPLICATED) -- studs
 
 -- REPLICATED as well as CHEAT: eye height is a wallhack vector, and CHEAT
@@ -1247,33 +1253,101 @@ ArgParsers.rest = function(tokens, i)
 	return table.concat(tokens, " ", i), #tokens - i + 1
 end
 
+-- NAMES, TYPED SHORT. `pack_load entropy` means Entropy_Station and
+-- `loadmap out` the outpost: what was typed resolves to the NEAREST name
+-- among `candidates`, case and punctuation ignored, trying in order --
+--
+--   1. the name exactly
+--   2. a name that STARTS with it          entropy  -> Entropy_Station
+--   3. a name that CONTAINS it             station  -> Entropy_Station
+--   4. a name with its letters IN ORDER    entst    -> Entropy_Station
+--
+-- Within the first tier that has any, the shortest name wins (the least
+-- left unsaid), then the alphabetically first. Every command that takes the
+-- name of a thing -- a map, a pack, an item, a mode, an NPC kind, a vehicle
+-- -- resolves it through here.
+--
+-- `candidates` is a list of names or a table keyed by them. Returns the
+-- name, and a second value: the other names that tied for it (a list, maybe
+-- empty). On no match: nil, a reason naming a few of what there is.
+local function squash(text)
+	return (string.gsub(string.lower(tostring(text)), "[^%w]", ""))
+end
+
+local function inOrder(needle, hay)
+	local at = 1
+	for i = 1, #needle do
+		local found = string.find(hay, string.sub(needle, i, i), at, true)
+		if not found then return false end
+		at = found + 1
+	end
+	return true
+end
+
+function Config.Match(query, candidates, what)
+	what = what or "name"
+	if type(query) ~= "string" or query == "" then return nil, ("expected a %s"):format(what) end
+	local names = {}
+	if type(candidates) == "table" then
+		if #candidates > 0 then
+			for _, name in ipairs(candidates) do table.insert(names, tostring(name)) end
+		else
+			for name in pairs(candidates) do table.insert(names, tostring(name)) end
+		end
+	end
+	table.sort(names)
+
+	local q = squash(query)
+	if q == "" then return nil, ("expected a %s"):format(what) end
+	local tiers = { {}, {}, {}, {} }
+	for _, name in ipairs(names) do
+		local n = squash(name)
+		if n == q then table.insert(tiers[1], name)
+		elseif string.sub(n, 1, #q) == q then table.insert(tiers[2], name)
+		elseif string.find(n, q, 1, true) then table.insert(tiers[3], name)
+		elseif inOrder(q, n) then table.insert(tiers[4], name) end
+	end
+	for _, tier in ipairs(tiers) do
+		if #tier > 0 then
+			table.sort(tier, function(a, b)
+				if #a ~= #b then return #a < #b end
+				return a < b
+			end)
+			local best, ties = tier[1], {}
+			for i = 2, #tier do
+				if #squash(tier[i]) == #squash(best) then table.insert(ties, tier[i]) end
+			end
+			return best, ties
+		end
+	end
+
+	local some = {}
+	for i = 1, math.min(#names, 8) do some[i] = names[i] end
+	if #names == 0 then return nil, ("no %s matches '%s' -- there are none"):format(what, query) end
+	return nil, ("no %s matches '%s' -- there are: %s%s"):format(what, query,
+		table.concat(some, ", "), #names > #some and ", ..." or "")
+end
+
 -- Exported so a command that takes a player ALONGSIDE other spellings -- an
 -- "all" keyword, a team name -- can reuse the same partial matching and
 -- ambiguity rules instead of hand-rolling a weaker copy.
 -- Returns player | nil, reason.
+--
+-- The same nearest-name rule as everything else (Config.Match), with ONE
+-- difference: two players tied for nearest is an error, not a coin toss.
+-- Picking the wrong one of two "jo..." is how you kill the wrong player.
 function Config.ResolvePlayer(query)
 	if type(query) ~= "string" or query == "" then
 		return nil, "expected a player name"
 	end
-
-	local lower = string.lower(query)
-	local matches = {}
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if string.lower(plr.Name) == lower then
-			return plr   -- exact match always wins outright
-		end
-		if string.find(string.lower(plr.Name), lower, 1, true) then
-			table.insert(matches, plr)
-		end
+	local byName = {}
+	for _, plr in ipairs(Players:GetPlayers()) do byName[plr.Name] = plr end
+	local name, tiesOrWhy = Config.Match(query, byName, "player")
+	if not name then return nil, ("no player matching '%s'"):format(query) end
+	if #tiesOrWhy > 0 then
+		return nil, ("'%s' is ambiguous: %s, %s"):format(query, name, table.concat(tiesOrWhy, ", "))
 	end
-
-	if #matches == 0 then return nil, ("no player matching '%s'"):format(query) end
-	if #matches > 1 then
-		local names = {}
-		for _, p in ipairs(matches) do table.insert(names, p.Name) end
-		return nil, ("'%s' is ambiguous: %s"):format(query, table.concat(names, ", "))
-	end
-	return matches[1]
+	return byName[name]
 end
 
 -- Partial, case-insensitive, and AMBIGUITY IS AN ERROR. Silently picking the
@@ -1455,11 +1529,22 @@ end
 -- BUILT-IN COMMANDS
 --=====================================================================
 
+-- A cvar named short, for the commands that take one (reset, toggle,
+-- incrementvar): the nearest there is, or the name as typed.
+function Config.MatchCvar(key)
+	return Config.Match(tostring(key), Config.Values, "cvar") or key
+end
+
 Config.Command("help", {
 	args = { "string?" },
 	help = "list commands, or show usage for one",
 	run = function(ctx, name)
 		if name then
+			-- The nearest command or cvar: `help pack` is pack_list.
+			local names = {}
+			for k in pairs(Config.Commands) do names[k] = true end
+			for k in pairs(Config.Values) do names[k] = true end
+			name = Config.Match(name, names, "command or cvar") or name
 			local usage = Config.Usage(name)
 			if usage then reply(ctx, usage) return end
 			if Config.Values[name] ~= nil then
@@ -1477,6 +1562,7 @@ Config.Command("reset", {
 	args = { "string" },
 	help = "restore a cvar to its declared default",
 	run = function(ctx, key)
+		key = Config.MatchCvar(key)
 		local def = Config.Defaults[key]
 		if def == nil then return false, ("'%s' does not exist."):format(key) end
 
@@ -1490,6 +1576,7 @@ Config.Command("toggle", {
 	args = { "string" },
 	help = "flip a boolean cvar",
 	run = function(ctx, key)
+		key = Config.MatchCvar(key)
 		local cur = Config.Values[key]
 		if cur == nil then return false, ("'%s' does not exist."):format(key) end
 		if typeof(cur) ~= "boolean" then
@@ -1593,6 +1680,7 @@ Config.Command("incrementvar", {
 	args = { "string", "number", "number", "number" },
 	help = "step a numeric cvar, wrapping at the bounds (Source's bind helper)",
 	run = function(ctx, key, minValue, maxValue, delta)
+		key = Config.MatchCvar(key)
 		local current = Config.Values[key]
 		if current == nil then return false, ("'%s' does not exist."):format(key) end
 		if typeof(current) ~= "number" then

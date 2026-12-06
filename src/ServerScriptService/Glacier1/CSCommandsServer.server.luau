@@ -120,6 +120,8 @@ local ITEMS = {
 	end,
 }
 
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+
 local function giveTo(plr, raw)
 	local query = string.lower(raw)
 
@@ -129,10 +131,22 @@ local function giveTo(plr, raw)
 		return item(plr)
 	end
 
-	-- weapon_ak47 -> ak47, and a bare "ak47" falls through untouched.
-	local class = Glacier.WeaponClass(string.match(query, "^weapon_(.+)$") or raw)
+	-- weapon_ak47 -> ak47, and a bare "ak47" falls through untouched. Then
+	-- the NEAREST name among every weapon, item and kit piece (Config.Match):
+	-- `give ak` is the AK-47, `give kev` is kevlar.
+	local stripped = string.match(query, "^weapon_(.+)$") or string.match(query, "^item_(.+)$") or raw
+	local class = Glacier.WeaponClass(stripped)
 	if not class then
-		return false, ("no weapon or item named '%s'"):format(raw)
+		local names = ItemRegistry.MatchNames()
+		for key in pairs(ITEMS) do names[string.sub(key, 6)] = key end
+		local match, why = Config.Match(stripped, names, "weapon or item")
+		if not match then return false, why end
+		local target = names[match]
+		if ITEMS[target] then
+			if not Glacier.IsAlive(plr) then return false, "not alive" end
+			return ITEMS[target](plr)
+		end
+		class = target
 	end
 
 	-- No slot is passed, so GiveWeapon uses the weapon's designated slot if it

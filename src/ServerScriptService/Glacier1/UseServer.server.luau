@@ -36,6 +36,9 @@ end
 -- Ten a second is more than a hand can press; more than that is a macro.
 local RATE = 10
 local last = {}   -- [player] = os.clock() of the last accepted use
+-- UseCooldown (an attribute on the thing): seconds before anyone can use it
+-- again -- a button that should not be mashed, a dispenser.
+local readyAt = setmetatable({}, { __mode = "k" })   -- [instance] = os.clock()
 
 Players.PlayerRemoving:Connect(function(plr) last[plr] = nil end)
 
@@ -85,6 +88,17 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	local range = (tonumber(Config.Values.sv_pickupRange) or 12) + 4
 	if reach(at, instance) > range then return end
 
+	-- Switched off (UseEnabled = false: a locked door, a spent terminal), or
+	-- broken (a Destructible at 0): there is nothing to use.
+	if instance:GetAttribute("UseEnabled") == false or instance:GetAttribute("Broken") == true then return end
+	local cooldown = tonumber(instance:GetAttribute("UseCooldown")) or 0
+	if cooldown > 0 then
+		if readyAt[instance] and now < readyAt[instance] then return end
+		readyAt[instance] = now + cooldown
+	end
+
 	last[plr] = now
+	-- Heard by Glacier.On("Used") -- and by PropServer, which runs the
+	-- thing's own Behavior module (server.OnUse).
 	usedEvent:Fire(plr, instance)
 end)

@@ -903,9 +903,12 @@ Config.Command("respawn_team", {
 	flag = Config.FCVAR.CHEAT,
 	help = "respawn everyone on a team",
 	run = function(ctx, teamName)
+		-- The nearest team name, as jointeam takes it: `respawn_team ct`.
+		local team, why = Glacier.ResolveTeam(teamName)
+		if not team then return false, why end
 		local targets = {}
 		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr.Team and plr.Team.Name == teamName then
+			if plr.Team == team then
 				table.insert(targets, plr)
 			end
 		end

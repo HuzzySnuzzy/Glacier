@@ -32,6 +32,7 @@ local SoundReceiver = require(script.SoundReceiver)
 local ServerDebug = require(script.ServerDebug)
 local Gamepad = require(script.Gamepad)
 local AimAssist = require(script.AimAssist)
+local PropFX = require(script.PropFX)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
 Debug.Physics = Physics     -- lets it read the step counter
@@ -47,6 +48,7 @@ Grenades.Init()
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()
+task.spawn(PropFX.Init)   -- waits for its remote; nothing else should
 Spectate.Init()
 Flares.Init()
 Hud.Init()

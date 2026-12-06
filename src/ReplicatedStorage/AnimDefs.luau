@@ -3,17 +3,17 @@ local AnimDefs = {}
 
 AnimDefs.PUPPET = {
 	Idle       = { id = "rbxassetid://180435571", looped = true },
-	Walk       = { id = "rbxassetid://180426354", looped = true },
-	Sprint     = { id = "rbxassetid://180426354", looped = true },
+	Walk       = { id = "rbxassetid://108794616731759", looped = true },
+	Sprint     = { id = "rbxassetid://109831205292457", looped = true },   -- the run
 	CrouchIdle = { id = "rbxassetid://93982763269456", looped = true },
 	CrouchWalk = { id = "rbxassetid://96717730795568", looped = true },
-	-- Roblox's own R6 jump and fall, as its default Animate script plays them:
-	-- the jump for the first 0.31 s after leaving the ground on a jump, then
-	-- the fall (Visuals, updateLocomotion). Looped because it is held as the
-	-- base pose for that window, like every other state here; a one-shot
-	-- that ended early would leave the rig with no pose under it.
-	Jump       = { id = "rbxassetid://125750702", looped = true },
-	Fall       = { id = "rbxassetid://180436148", looped = true },
+	-- The jump start for the first 0.31 s after leaving the ground on a
+	-- jump, then the jump-idle / fall pose for the rest of the air time
+	-- (Visuals, updateLocomotion). Looped because each is held as the base
+	-- pose for its window, like every other state here; a one-shot that
+	-- ended early would leave the rig with no pose under it.
+	Jump       = { id = "rbxassetid://88745004733986", looped = true },
+	Fall       = { id = "rbxassetid://130448527016046", looped = true },
 	-- Roblox's own R6 sit, held for as long as you are in a car (Vehicle,
 	-- Visuals.UpdateSeated). Sent as the "Sit" state like any other.
 	Sit        = { id = "rbxassetid://178130996", looped = true },

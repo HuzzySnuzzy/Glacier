@@ -97,12 +97,20 @@ end
 -- replace it.
 local dropFolder
 
+-- Effects are not ground: BulletFX holds tracers, holes and the shards a
+-- broken prop throws (PropFX), which you walk through, not on.
+local fxFolder = nil
 local function ignoreList(body, puppet)
 	if not (dropFolder and dropFolder.Parent) then
 		dropFolder = workspace:FindFirstChild("WeaponDrops")
 	end
-	if dropFolder then return { body, puppet, dropFolder } end
-	return { body, puppet }
+	if not (fxFolder and fxFolder.Parent) then
+		fxFolder = workspace:FindFirstChild("BulletFX")
+	end
+	local list = { body, puppet }
+	if dropFolder then table.insert(list, dropFolder) end
+	if fxFolder then table.insert(list, fxFolder) end
+	return list
 end
 
 -- Roblox casts hit a part whether or not it COLLIDES. CanQuery is what gates

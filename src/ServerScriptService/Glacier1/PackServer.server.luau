@@ -516,7 +516,17 @@ Config.Command("pack_load", {
 	help = "install a content pack now: a repo pack that is off, by name, or one on Roblox by asset ID",
 	run = function(ctx, id)
 		local pack, err
+		-- A name, typed short: the nearest pack there is, installed or not
+		-- (Config.Match). An asset ID is a number and is taken as one.
 		local wanted = tostring(id):lower()
+		if not tonumber(id) then
+			local names = {}
+			for _, e in pairs(available) do table.insert(names, e.name) end
+			for _, already in ipairs(installed) do table.insert(names, already.name) end
+			local match, why = Config.Match(tostring(id), names, "pack")
+			if not match then return false, why .. " (pack_list shows them)" end
+			wanted = match:lower()
+		end
 		local entry = available[wanted]
 		if entry then
 			local ok, result = pcall(install, entry.root, "local")

@@ -71,7 +71,8 @@ local function resolveWeapon(query)
 	if WeaponRegistry then
 		-- Adjust this line if your registry exposes a different entry point;
 		-- everything else in this file goes through resolveWeapon.
-		local resolver = WeaponRegistry.Resolve or WeaponRegistry.Get or WeaponRegistry.Find
+		-- Find: the nearest name, so `primary ak` is the AK-47.
+		local resolver = WeaponRegistry.Find or WeaponRegistry.Resolve or WeaponRegistry.Get
 		if resolver then
 			local ok, result = pcall(resolver, query)
 			if ok and result then

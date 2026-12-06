@@ -320,7 +320,9 @@ Interact.AddSource("tagged", function(add)
 	for _, object in ipairs(CollectionService:GetTagged(Interact.TAG)) do
 		-- Tagged instances are global; the ones in ReplicatedStorage or in
 		-- somebody's Backpack are not in the world and must not be offered.
-		if object:IsDescendantOf(workspace) then
+		-- Nor one switched off (UseEnabled = false) or broken.
+		if object:IsDescendantOf(workspace) and object:GetAttribute("UseEnabled") ~= false
+			and object:GetAttribute("Broken") ~= true then
 			add({
 				instance = object,
 				kind = "tagged",
