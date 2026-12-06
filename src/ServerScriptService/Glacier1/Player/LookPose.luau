@@ -6,21 +6,16 @@
 -- every puppet -- your own, seen in third person, and everyone else's, from
 -- the pitch PuppetSync carries.
 --
--- LAYERED ON THE ANIMATION, NOT ON THE RIG. Each joint's Transform -- the
--- part an animation drives -- gets the aim added right after the Animator has
--- written it (PreSimulation), the standard way to put a procedural turn on
--- top of whatever is playing. The first version turned the joints' C0
--- instead, and Roblox re-placed the whole body around the changed joints: a
--- player looking up leaned back from the hips, legs and all. The one before
--- that bent the RootJoint and tipped the whole rig on purpose. Transform is
--- what animations already move limbs with, and they have never dragged the
--- body along.
+-- LAYERED ON THE ANIMATION: each joint's Transform -- the part an animation
+-- drives -- gets the aim added on top of what the Animator last wrote. See
+-- Apply for why it is written in the render step, before the root is placed:
+-- that ordering, and Visuals anchoring every remote rig at its root, are what
+-- stop a turned neck swinging the whole body round it.
 --
 -- Arms aim only while something is held -- empty hands swing as the walk
 -- has them. The head always follows, at a share of the pitch.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local LookPose = {}
@@ -35,7 +30,6 @@ local ARM_PARTS = {
 local HEAD_SHARE = 0.7      -- of the view's pitch, so the head nods rather than snaps
 local MAX_PITCH = 80        -- degrees, either way
 local RATE = 18             -- easing, per second
-local STALE = 1             -- seconds without an Apply before a rig is left alone
 
 local rigs = setmetatable({}, { __mode = "k" })   -- [puppet] = rig
 
@@ -43,7 +37,7 @@ local function rigOf(puppet)
 	local rig = rigs[puppet]
 	if rig and #rig.joints > 0 then return rig end
 
-	rig = { joints = {}, arm = 0, head = 0, at = 0 }
+	rig = { joints = {}, arm = 0, head = 0 }
 	for _, joint in ipairs(puppet:GetDescendants()) do
 		if joint:IsA("Motor6D") and joint.Part1 and joint.Name ~= "WeaponGrip" then
 			local name = joint.Part1.Name
@@ -60,8 +54,18 @@ local function rigOf(puppet)
 end
 
 -- pitchDeg: the view's pitch, up positive. holding: whether the arms aim.
--- dt: seconds since the last call, for the easing; nil snaps. Called from the
--- render loops; the joints are written in PreSimulation, below.
+-- dt: seconds since the last call, for the easing; nil snaps.
+--
+-- Writes the joints NOW, in the render step, and the caller places the
+-- root AFTER it (Visuals for our own body, the remote loop for everyone
+-- else's). That order is the fix: when the joints change, Roblox keeps the
+-- assembly's root part still and moves the rest -- and if that root is not
+-- the HumanoidRootPart (a rig whose parts are not anchored the way the
+-- engine expects), turning the neck swings the torso and legs round the
+-- head. Placing the root last puts every part back where it belongs before
+-- the frame is drawn, whichever part Roblox chose. The Animator overwrites
+-- Transform later in the frame; the next render step layers the aim on
+-- again, before the next draw.
 function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	if not puppet then return end
 	local rig = rigOf(puppet)
@@ -74,33 +78,24 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	local ease = dt and (1 - math.exp(-RATE * dt)) or 1
 	rig.arm += ((holding and pitch or 0) - rig.arm) * ease
 	rig.head += (pitch * HEAD_SHARE - rig.head) * ease
-	rig.at = os.clock()
-end
 
--- After the Animator, before physics: the aim goes on top of this frame's
--- animated Transform. A joint no animation is driving keeps whatever was
--- last written to it, so what WE wrote is remembered and recognised, or the
--- turn would be added to itself every frame and spin the limb round.
-RunService.PreSimulation:Connect(function()
-	local now = os.clock()
-	for puppet, rig in pairs(rigs) do
-		if puppet.Parent and now - rig.at < STALE then
-			for _, entry in ipairs(rig.joints) do
-				local joint = entry.joint
-				if joint.Parent then
-					local current = joint.Transform
-					if entry.written and current == entry.written then
-						current = entry.base   -- untouched since our write: the animation's own value
-					end
-					local angle = entry.kind == "arm" and rig.arm or rig.head
-					local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
-					entry.base = current
-					entry.written = turn * current
-					joint.Transform = entry.written
-				end
+	for _, entry in ipairs(rig.joints) do
+		local joint = entry.joint
+		if joint.Parent then
+			-- The animation's own value -- or, where no animation drives this
+			-- joint, what was there before our last write. Without this check
+			-- the turn would be added to itself every frame.
+			local current = joint.Transform
+			if entry.written and current == entry.written then
+				current = entry.base
 			end
+			local angle = entry.kind == "arm" and rig.arm or rig.head
+			local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
+			entry.base = current
+			entry.written = turn * current
+			joint.Transform = entry.written
 		end
 	end
-end)
+end
 
 return LookPose

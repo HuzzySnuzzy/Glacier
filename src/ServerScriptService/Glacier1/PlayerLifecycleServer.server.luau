@@ -386,6 +386,25 @@ local function createPuppet(plr, preferredModel)
 		-- Cloned here rather than unconditionally at the top: the old order
 		-- cloned R6Rig and then threw it away whenever preferredModel was set.
 		Puppet = rigTemplate():Clone()
+
+		-- ROOTED AT THE HUMANOIDROOTPART, whatever the template: that part
+		-- anchored, everything else unanchored and massless, hanging off it
+		-- by its joints. The rig built here already is; an authored R6Rig
+		-- from Studio usually is not (nothing anchored), and then Roblox
+		-- may keep a different part still and swing the body round it
+		-- whenever a joint turns -- the whole player tilting as they look up
+		-- and down. Accessories are left as they come.
+		local root = Puppet:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			Puppet.PrimaryPart = Puppet.PrimaryPart or root
+			for _, part in ipairs(Puppet:GetDescendants()) do
+				if part:IsA("BasePart") and not part:FindFirstAncestorOfClass("Accessory") then
+					part.Anchored = (part == root)
+					part.Massless = part ~= root
+					part.CanCollide = false
+				end
+			end
+		end
 	end
 
 	Puppet.Name = "Puppet"

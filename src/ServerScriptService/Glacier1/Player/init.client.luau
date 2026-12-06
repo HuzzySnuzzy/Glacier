@@ -429,7 +429,10 @@ RunService.Heartbeat:Connect(function()
 			-- os.clock() would be each machine's own epoch and meaningless
 			-- anywhere but the sender.
 			T = workspace:GetServerTimeNow(),
-			CFRAME = State.playerPuppet.PrimaryPart.CFrame,
+			-- Where Visuals PUT the root this frame, not where the part is now:
+			-- by Heartbeat the Animator has run, and on a rig whose root part
+			-- is not the HumanoidRootPart that can have shifted it.
+			CFRAME = State.puppetRootCFrame or State.playerPuppet.PrimaryPart.CFrame,
 			LOOK_PITCH = State.cameraY or 0,
 			CROUCHED = State.isCrouching or State.isProne,
 			GROUNDED = State.isGrounded,
@@ -578,8 +581,9 @@ local function updateRemotePuppets()
 			if puppet and puppet.PrimaryPart then
 				local cf, pitch = sampleAt(buf, renderTime)
 				if cf then
-					puppet.PrimaryPart.CFrame = cf
+					-- Aim first, root last: see LookPose.Apply.
 					LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
+					puppet.PrimaryPart.CFrame = cf
 				end
 			end
 
@@ -616,8 +620,8 @@ PuppetSync.OnClientEvent:Connect(function(plr, packet)
 	if typeof(packet.CFRAME) == "CFrame" and puppet.PrimaryPart then
 		if Config.cl_interpolateRemotes == false then
 			-- Escape hatch: snap straight to the packet, the old behaviour.
-			puppet.PrimaryPart.CFrame = packet.CFRAME
 			LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[plr], nil)
+			puppet.PrimaryPart.CFrame = packet.CFRAME
 		else
 			pushSnapshot(plr, packet)
 		end

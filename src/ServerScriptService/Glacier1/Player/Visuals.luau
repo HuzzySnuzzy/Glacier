@@ -804,6 +804,21 @@ local function remoteSetFor(puppet, weaponName)
 	if not animator then return nil end
 
 	if not entry then
+		-- ROOTED AT THE HUMANOIDROOTPART on this client, whatever the rig
+		-- the server built it from: that part anchored and everything else
+		-- hanging off it, massless. Roblox keeps an assembly's root still
+		-- and moves the rest when a joint turns, and a rig with other ideas
+		-- (an authored R6Rig with nothing anchored, say) swung the whole body
+		-- round the head whenever the neck or shoulders moved. Local
+		-- properties only; the server's copy is untouched.
+		local root = puppet.PrimaryPart or puppet:FindFirstChild("HumanoidRootPart")
+		for _, d in ipairs(puppet:GetDescendants()) do
+			if d:IsA("BasePart") and not d:FindFirstAncestorOfClass("Accessory") then
+				d.Anchored = (d == root)
+				if d ~= root then d.Massless = true end
+			end
+		end
+
 		entry = {
 			weapon = "\0",   -- sentinel: never equal to a real name or nil
 			base = loadTrackSet(animator, AnimDefs.PUPPET, Enum.AnimationPriority.Movement),
@@ -1508,6 +1523,7 @@ function Visuals.Update(deltaTime)
 	if not body or not puppet or not puppet.PrimaryPart then return end
 
 	if Visuals.currentPuppet ~= puppet then
+		State.puppetRootCFrame = nil   -- the last body's; this one is placed below
 		if not puppet:GetAttribute("VisualsTag") then
 			-- Virtual clock, not os.clock(): every other timestamp in the
 			-- project is gameTime, and mixing the two makes host_timescale
@@ -1616,6 +1632,7 @@ function Visuals.Update(deltaTime)
 		* CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
 		* CFrame.new(0, targetHeightOffset + forcedHeight, 0)
 		* CFrame.Angles(State.currentPuppetPitch, 0, 0)
+	State.puppetRootCFrame = puppet.PrimaryPart.CFrame   -- what PuppetSync sends
 	-- Recoil view punch. Already scaled by view_ratio and view_punch_extra by
 	-- Weapons.PreRender -- do NOT scale it again here, and do NOT substitute
 	-- State.recoilPunch (that one is the full punch, for bullets only).
