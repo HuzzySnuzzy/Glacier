@@ -197,18 +197,32 @@ end
 -- Deliberately takes the numbers rather than reading the cvars: the preview
 -- needs to draw a value the player is dragging toward, not the one currently
 -- committed.
+--
+-- WHOLE PIXELS, MIRRORED. Each bar comes back as { name, dx, dy, w, h }: its
+-- TOP-LEFT corner as an offset from the centre pixel, for AnchorPoint 0, 0.
+-- Everything is laid out round one centre square the thickness wide, so
+-- opposite arms are exact mirror images. The bars used to be centred
+-- (AnchorPoint 0.5) at gap + length / 2: with an odd length -- 7 -- every
+-- edge fell on a half pixel, and Roblox rounded each one its own way, so one
+-- arm of each pair sat a pixel nearer the middle than its opposite.
+--
+-- `gap` is measured from the centre line, as before: an arm's inner edge is
+-- that far from the middle, rounded to the pixel.
 function Crosshair.Layout(gap, length, thickness, wantDot)
-	local offset = gap + length / 2
+	local t = math.max(math.floor((tonumber(thickness) or 2) + 0.5), 1)
+	local l = math.max(math.floor((tonumber(length) or 7) + 0.5), 0)
+	local g = math.max(math.floor((tonumber(gap) or 0) - t / 2 + 0.5), 0)
+	local c = -math.floor(t / 2)   -- the centre square's top-left
 
 	local bars = {
-		{ name = "top",    dx = 0,       dy = -offset, w = thickness, h = length },
-		{ name = "bottom", dx = 0,       dy =  offset, w = thickness, h = length },
-		{ name = "left",   dx = -offset, dy = 0,       w = length,    h = thickness },
-		{ name = "right",  dx =  offset, dy = 0,       w = length,    h = thickness },
+		{ name = "top",    dx = c,         dy = c - g - l, w = t, h = l },
+		{ name = "bottom", dx = c,         dy = c + t + g, w = t, h = l },
+		{ name = "left",   dx = c - g - l, dy = c,         w = l, h = t },
+		{ name = "right",  dx = c + t + g, dy = c,         w = l, h = t },
 	}
 
 	if wantDot then
-		table.insert(bars, { name = "dot", dx = 0, dy = 0, w = thickness, h = thickness })
+		table.insert(bars, { name = "dot", dx = c, dy = c, w = t, h = t })
 	end
 
 	return bars
@@ -283,8 +297,11 @@ function Crosshair.Update(deltaTime)
 	-- ---- bars ----
 	local outlineThickness = Config.cl_crosshair_drawoutline and 1 or 0
 
+	-- The centre PIXEL: the layout is whole pixels from here.
+	local px, py = math.floor(cx), math.floor(cy)
 	local function place(bar, spec)
-		bar.Position = UDim2.fromOffset(cx + spec.dx, cy + spec.dy)
+		bar.AnchorPoint = Vector2.zero
+		bar.Position = UDim2.fromOffset(px + spec.dx, py + spec.dy)
 		bar.Size = UDim2.fromOffset(spec.w, spec.h)
 		bar.BackgroundColor3 = colour
 		bar.BackgroundTransparency = alpha

@@ -839,7 +839,7 @@ do
 	for _, name in ipairs({ "top", "bottom", "left", "right", "dot" }) do
 		local bar = Instance.new("Frame")
 		bar.Name = name
-		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.AnchorPoint = Vector2.zero   -- Crosshair.Layout gives top-left corners, in whole pixels
 		bar.BorderSizePixel = 0
 		bar.ZIndex = 3
 		bar.Visible = false
