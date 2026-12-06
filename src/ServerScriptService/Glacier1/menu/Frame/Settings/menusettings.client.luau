@@ -400,6 +400,7 @@ end
 local controls = newTab("Controls")
 
 local capturing = nil   -- the row currently waiting for a key
+local captureQuietUntil = 0
 
 -- Keyboard and mouse first, then the controller's, by the names printed on
 -- it ("Pad A") rather than Roblox's (buttona).
@@ -482,9 +483,13 @@ local function bindRow(entry)
 
 	keysButton.Activated:Connect(function()
 		if capturing then return end
+		-- Just after a capture, a press is the tail of the one that was
+		-- captured, not a request for another.
+		if os.clock() < captureQuietUntil then return end
 		capturing = entry.command
-		keysButton.Text = "press a key..."
+		keysButton.Text = "press a key or button..."
 		keysButton.TextColor3 = C.warn
+		local padSelected = GuiService.SelectedObject == keysButton
 
 		task.spawn(function()
 			-- CaptureNextInput goes modal on its own and returns nil on Escape
@@ -492,12 +497,15 @@ local function bindRow(entry)
 			-- who wandered off does not leave the game input-dead.
 			local key = Input.CaptureNextInput(10)
 			capturing = nil
+			captureQuietUntil = os.clock() + 0.3
 
 			if key then
 				local ok, why = Input.Bind(key, entry.command)
 				if not ok then warn(("[menusettings] bind: %s"):format(why)) end
 			end
 			refresh()
+			-- On a controller, back on the row that was just bound.
+			if padSelected and open then GuiService.SelectedObject = keysButton end
 		end)
 	end)
 

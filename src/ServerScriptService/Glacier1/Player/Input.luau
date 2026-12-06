@@ -20,6 +20,7 @@
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 local State  = require(script.Parent.State)
@@ -709,6 +710,10 @@ function Input.Bind(key, command)
 	if not keyName then
 		return false, ("unknown key '%s'"):format(tostring(key))
 	end
+	-- The sticks move and look (Gamepad); as a key one would never fire.
+	if command ~= nil and keyName:sub(1, 10) == "thumbstick" then
+		return false, ("'%s' is a stick, not a button"):format(keyName)
+	end
 
 	if command == nil or command == "" then
 		return Input.Unbind(keyName)
@@ -1186,12 +1191,33 @@ end
 -- press. Filtering on UserInputType rather than testing the KeyCode against
 -- Unknown: Unknown is deprecated, and the type is the authoritative answer to
 -- "is there a bindable key here" anyway.
+-- A stick is an axis, not a press: moving one raises InputBegan like a button
+-- would, and treating that as a key is how a rebind prompt "captured" a
+-- stick nudged on the way to pressing something.
+local STICKS = { [Enum.KeyCode.Thumbstick1] = true, [Enum.KeyCode.Thumbstick2] = true }
+
 local function keyCodeFor(input)
 	local t = input.UserInputType
 	if t == Enum.UserInputType.Keyboard or t == Enum.UserInputType.Gamepad1 then
+		if STICKS[input.KeyCode] then return nil end
 		return input.KeyCode
 	end
 	return MOUSE_TYPE_TO_KEYCODE[t]
+end
+
+-- Every button a pad has, for asking which are held.
+local PAD_BUTTONS = {}
+for _, name in ipairs({ "ButtonA", "ButtonB", "ButtonX", "ButtonY", "ButtonL1", "ButtonR1",
+	"ButtonL2", "ButtonR2", "ButtonL3", "ButtonR3", "ButtonStart", "ButtonSelect",
+	"DPadUp", "DPadDown", "DPadLeft", "DPadRight" }) do
+	local ok, kc = pcall(function() return Enum.KeyCode[name] end)
+	if ok and kc then table.insert(PAD_BUTTONS, kc) end
+end
+
+local function padButtonDown(kc)
+	local ok, down = pcall(UserInputService.IsGamepadButtonDown, UserInputService,
+		Enum.UserInputType.Gamepad1, kc)
+	return ok and down == true
 end
 
 -- Only for commands with no InputAction. Those DO have one and are dispatched
@@ -1269,7 +1295,24 @@ function Input.CaptureNextInput(timeout)
 	local release = Input.PushModal()
 
 	local result, done = nil, false
+	local capturedPad = nil
 	local local_conns = {}
+
+	-- A CONTROLLER'S PRESS THAT OPENED THE PROMPT IS NOT THE ANSWER TO IT.
+	-- A held at the moment the prompt opens is ignored until it is let go,
+	-- and nothing counts for the first instant -- or the very press that
+	-- started the capture would be what it captured.
+	local opened = os.clock()
+	local held = {}
+	for _, kc in ipairs(PAD_BUTTONS) do
+		if padButtonDown(kc) then held[kc] = true end
+	end
+
+	-- Roblox's own menu navigation is off while waiting: otherwise the d-pad
+	-- moves the selection, B drops it and A presses the selected row again,
+	-- all while being bound.
+	local navWas = GuiService.GuiNavigationEnabled
+	pcall(function() GuiService.GuiNavigationEnabled = false end)
 
 	table.insert(local_conns, UserInputService.InputBegan:Connect(function(input)
 		local t = input.UserInputType
@@ -1277,11 +1320,16 @@ function Input.CaptureNextInput(timeout)
 			done = true
 			return
 		end
+		if os.clock() - opened < 0.2 then return end
 		local kc = keyCodeFor(input)
-		if kc then
-			result = keyNameFor(kc)
-			done = true
-		end
+		if not kc or held[kc] then return end
+		result = keyNameFor(kc)
+		if t == Enum.UserInputType.Gamepad1 then capturedPad = kc end
+		done = true
+	end))
+
+	table.insert(local_conns, UserInputService.InputEnded:Connect(function(input)
+		held[input.KeyCode] = nil
 	end))
 
 	table.insert(local_conns, UserInputService.InputChanged:Connect(function(input)
@@ -1296,7 +1344,19 @@ function Input.CaptureNextInput(timeout)
 		task.wait()
 	end
 
+	-- A PAD BUTTON IS ANSWERED ON ITS WAY DOWN, and letting it go would press
+	-- whatever is selected -- the row that asked, which would ask again, for
+	-- ever. So the prompt stays open until the button is back up.
+	if capturedPad then
+		local deadline = os.clock() + 3
+		while padButtonDown(capturedPad) and os.clock() < deadline do
+			task.wait()
+		end
+		task.wait(0.05)
+	end
+
 	for _, c in ipairs(local_conns) do c:Disconnect() end
+	pcall(function() GuiService.GuiNavigationEnabled = navWas end)
 	release()
 	return result
 end

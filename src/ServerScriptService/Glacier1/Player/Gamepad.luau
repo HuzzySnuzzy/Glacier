@@ -270,14 +270,23 @@ local function pickMenu()
 end
 
 local function updateMenus(modal)
-	if modal and not wasModal then
-		selectAt = os.clock() + 0.12   -- after the menu has built itself
-	elseif not modal and wasModal then
+	-- IN PLAY, NOTHING ON SCREEN IS SELECTED. A selected button takes A for
+	-- itself, so a selection left over from a menu (or one Roblox made on its
+	-- own) was A pressing that button instead of jumping.
+	if not modal then
+		if GuiService.SelectedObject ~= nil then GuiService.SelectedObject = nil end
+		wasModal = false
 		selectAt = nil
-		local sel = GuiService.SelectedObject
-		if sel then GuiService.SelectedObject = nil end
+		return
 	end
-	wasModal = modal
+
+	-- A rebind prompt has navigation off while it waits for a button.
+	if not GuiService.GuiNavigationEnabled then return end
+
+	if not wasModal then
+		selectAt = os.clock() + 0.12   -- after the menu has built itself
+	end
+	wasModal = true
 
 	if selectAt and os.clock() >= selectAt then
 		selectAt = nil
@@ -288,7 +297,7 @@ local function updateMenus(modal)
 	end
 
 	-- Picking the pad up with a menu already open selects too.
-	if modal and Gamepad.UsingPad() and GuiService.SelectedObject == nil and not selectAt then
+	if Gamepad.UsingPad() and GuiService.SelectedObject == nil and not selectAt then
 		selectAt = os.clock()
 	end
 end
@@ -344,5 +353,11 @@ end)
 UserInputService.GamepadDisconnected:Connect(function(which)
 	if which == PAD then markMouse() end
 end)
+
+-- Roblox's View-button toggle of its own selection mode is off: our View
+-- opens our menu, and the menu chooses what is selected (updateMenus).
+-- Left on, the same press that opened the menu also put Roblox into
+-- selection mode, which could outlive the menu and keep A from jumping.
+pcall(function() GuiService.AutoSelectGuiEnabled = false end)
 
 return Gamepad
