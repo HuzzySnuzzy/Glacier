@@ -235,13 +235,12 @@ local function attachWeapon(puppet, class)
 	if not handle then weapon:Destroy() return nil end
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")
-	local weaponGrip = handle:FindFirstChild("GripAttachment")
 	local grip = Instance.new("Motor6D")
 	grip.Name = "WeaponGrip"
 	grip.Part0 = arm
 	grip.Part1 = handle
 	grip.C0 = armGrip and armGrip.CFrame or (CFrame.new(0, -1, 0) * CFrame.Angles(-math.pi / 2, 0, 0))
-	grip.C1 = weaponGrip and weaponGrip.CFrame or CFrame.identity
+	grip.C1 = ItemRegistry.GripFor(class, handle, grip.C0, "puppet")
 	grip.Parent = arm
 	weapon.Parent = puppet
 	return weapon

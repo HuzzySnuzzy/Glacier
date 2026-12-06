@@ -235,6 +235,35 @@ function ItemRegistry.HeldModel(name)
 	return ItemRegistry.Model(name)
 end
 
+-- WHERE THE HAND HOLDS IT: the grip joint's C1 -- the point (and turn) in
+-- the held model's `handle` part that sits in the fist. `armGrip` is the
+-- arm's grip CFrame (its RightGripAttachment); `view` is "viewmodel" or
+-- "puppet".
+--
+--   1. a GripAttachment on the handle: real art says where it is held.
+--   2. the item's `grip` (a CFrame in the handle's space, what a
+--      GripAttachment would say): set it in the module, no Studio needed.
+--   3. neither -- a placeholder box. The puppet holds it at its centre, as
+--      always: the arm is out in front, so the half behind the fist runs
+--      into the arm. In FIRST PERSON that half ran back along the forearm
+--      and into the camera, so the viewmodel holds it by one end, the rest
+--      out past the fist.
+function ItemRegistry.GripFor(name, handle, armGrip, view)
+	local att = handle and handle:FindFirstChild("GripAttachment")
+	if att and att:IsA("Attachment") then return att.CFrame end
+	local _, stats = ItemRegistry.Resolve(name)
+	if type(stats) == "table" and typeof(stats.grip) == "CFrame" then return stats.grip end
+	if view ~= "viewmodel" or not (handle and handle:IsA("BasePart")) or typeof(armGrip) ~= "CFrame" then
+		return CFrame.identity
+	end
+	-- Out of the fist is the arm's -Y (its hand end), in the handle's space.
+	local out = armGrip.Rotation:VectorToObjectSpace(Vector3.new(0, -1, 0))
+	local size = handle.Size
+	local extent = math.abs(out.X) * size.X + math.abs(out.Y) * size.Y + math.abs(out.Z) * size.Z
+	local inset = math.min(0.4, extent * 0.25)   -- how much of it is in the fist
+	return CFrame.new(-out * math.max(extent / 2 - inset, 0))
+end
+
 function ItemRegistry.All()
 	build()
 	return statsByClass

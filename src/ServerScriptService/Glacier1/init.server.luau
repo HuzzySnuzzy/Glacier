@@ -428,13 +428,13 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")
 	if not armGrip then return end
-	local weaponGrip = handle:FindFirstChild("GripAttachment")
 
 	local grip = Instance.new("Motor6D")
 	grip.Name = "WeaponGrip"
 	grip.Part0 = arm
 	grip.Part1 = handle
 	grip.C0 = armGrip.CFrame
-	grip.C1 = weaponGrip and weaponGrip.CFrame or CFrame.identity
+	-- Its GripAttachment, the item's `grip`, or a placeholder's centre.
+	grip.C1 = require(ReplicatedStorage:WaitForChild("ItemRegistry")).GripFor(weaponName, handle, armGrip.CFrame, "puppet")
 	grip.Parent = arm
 end)

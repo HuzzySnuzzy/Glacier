@@ -93,6 +93,14 @@ Model of that name at the `ReplicatedStorage` root instead of the item's own
 themselves: the Entropy Station pack's buildables are carried as a packed kit box.
 The floor and anything placed still use the item's own model.
 
+**Where the hand holds it:** a `GripAttachment` in the held model's
+`PrimaryPart` (or first part) is the point, and turn, that sits in the fist.
+A model without one can say it on the module instead: `grip = CFrame.new(0,
+0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
+With neither (a placeholder box), others see it held at its centre, and your
+own first-person hands hold it by one end, the rest out past the fist, so a
+long box does not run back along your arm into the camera.
+
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a
 ServerScriptService module is not.

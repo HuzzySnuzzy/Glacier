@@ -1322,16 +1322,16 @@ local function updateViewmodelWeapon(viewmodel)
 		rebuildVmTracks(viewmodel)
 		return
 	end
-	local weaponGrip = handle:FindFirstChild("GripAttachment")
-
 	-- Motor6D, not RigidConstraint: only Motor6Ds are animatable, and the
-	-- joint name is what the Animation Editor keys against.
+	-- joint name is what the Animation Editor keys against. Where it is
+	-- held: its GripAttachment, the item's `grip`, or -- a placeholder box --
+	-- by one end, out past the fist (ItemRegistry.GripFor).
 	local grip = Instance.new("Motor6D")
 	grip.Name  = "WeaponGrip"
 	grip.Part0 = vmHand
 	grip.Part1 = handle
 	grip.C0 = armGrip.CFrame
-	grip.C1 = weaponGrip and weaponGrip.CFrame or CFrame.identity
+	grip.C1 = ItemRegistry.GripFor(targetWeapon, handle, armGrip.CFrame, "viewmodel")
 	grip.Parent = vmHand
 
 	-- Weapon poses live on the weapon module, so the set is rebuilt per swap.
