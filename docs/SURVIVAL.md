@@ -26,10 +26,10 @@ leaves the keys alone), and sprinting works crouched too
 | Key | |
 |-----|---|
 | E (+use) | search a box, pick something up, open a crate or door, switch a lamp, craft at a bench, sleep in a bed, use a toilet, drink at a sink (or fill your empty bottles), strip junk for parts |
-| I | the backpack: your bag on the left, the hotbar and what is selected under it, crafting or the open container on the right |
+| I | the backpack: your bag on the left, the hotbar and what is selected under it, crafting or the open container on the right. I, Escape or E closes it (E on release, so the box you just shut does not reopen) |
 | 1-9, 0 | hotbar slots 1 to 10; mouse wheel and Q (last used) as well |
 | left click | with food or medicine in hand: use one (it takes a second) |
-| B | build mode for taking back what you built |
+| left click / R / right click | holding something to build: put it down / turn it / pack up the build you aim at (see **Building**) |
 | Alt / Shift | sprint / sneak -- or the other way round with `cl_shiftsprint 1` (Options > Controls > Shift sprints), which is how most survival games have it |
 
 **The hotbar** has ten slots while this pack is loaded (it sets `mp_slots
@@ -60,12 +60,26 @@ container) merges stacks and orders them by category, then name. **Put
 away held** puts the held slot's stack back in the bag. Escape closes the
 menu, then the panel.
 
-**Building.** Place puts a see-through copy where you look, resting on the
-surface and snapped to the item's grid -- green where it fits, red where it
-does not (too far, or something in the way). Left click places, R turns it,
-right click on something you built takes it back (a crate must be empty), and
-right click anywhere else leaves build mode. Walls and floors snap to 3
-studs, so walls meet floor edges.
+**Building** has no mode: what you hold is what you build. Put a buildable
+thing in your hands -- pick its hotbar slot, or **Place** in the bag menu,
+which puts it in your hands and shuts the panel -- and a see-through copy
+follows your aim, resting on the surface and snapped to the item's grid:
+green where it fits, red where it does not (too far, or something in the
+way). It is carried as a packed kit (`heldModel`), not as the full-size
+thing in front of your face.
+
+| Holding a buildable | |
+|---|---|
+| left click (RT) | put one down. The stack in your hand is topped up from your bag as it runs out, so a pile of walls goes down one after another; after the very last one your hands are left empty |
+| R (X) | turn it -- by the item's step; it stays turned for the next one |
+| right click (LT) | pack up the build you are aiming at (outlined red; a crate must be empty) |
+
+Pick another slot or put it away and the copy is gone. **With empty hands**,
+aiming at something you built shows the same right click to pack it up --
+how the last one you put down comes back. A packed-up build goes back into
+your hands (onto the same kit's stack, or into the empty hand), ready to put
+down somewhere else; only when neither fits does it go to the bag. Walls and
+floors snap to 3 studs, so walls meet floor edges.
 
 **Crafting** lists every recipe with what you have of each input. Recipes
 marked `[Workbench]` need you within 10 studs of one -- the map's, or one
@@ -168,13 +182,14 @@ a Model of the same name beside it:
 return {
 	name = "Duct Lamp",
 	slot = "utility",
+	heldModel = "SurvivalKit",       -- carried as the pack's kit box, not the lamp itself
 	survival = {
 		category = "Build",          -- Resource, Food, Medical, Build, Weapon, Other
 		stack = 5,
 		description = "Shown in the backpack.",
 		recipe = { station = "Workbench", inputs = { { "Battery", 1 }, { "Pipe", 1 } }, count = 1 },
 		consume = { heal = 0, hunger = 0, thirst = 0 },  -- makes it usable from the bag
-		place = { grid = 0.5, rotate = 15,                -- makes it placeable
+		place = { grid = 0.5, rotate = 15,                -- makes it placeable (and holdable)
 			station = "Workbench",   -- a crafting station once placed
 			door = true,             -- swings open on +use
 			storage = 16,            -- a container with this many stacks

@@ -56,7 +56,7 @@ RiflePack                (Model or Folder; the name is up to you)
   Vehicles               Folder
     Sedan                Model: one vehicle; its attributes are its tuning
   Assets                 Folder
-    R6Rig / Body / viewmodel
+    R6Rig / Body / viewmodel, or any Model an item names as its heldModel
 ```
 
 Where each part ends up:
@@ -83,6 +83,13 @@ The world model is optional. Without one the item still works, and is
 invisible in hand and on the floor. Put it **beside** its module with exactly
 the same name. Inside the module works too (any name; it is renamed on
 install). A Model with no module of its name is ignored, with a warning.
+
+**Held as something else:** `heldModel = "SurvivalKit"` on the module makes
+the hands -- first-person viewmodel and the puppet others see -- hold the
+Model of that name at the `ReplicatedStorage` root instead of the item's own
+(ship it in the pack's `Assets/`). For things too big to carry as
+themselves: the Survival pack's buildables are carried as a packed kit box.
+The floor and anything placed still use the item's own model.
 
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a

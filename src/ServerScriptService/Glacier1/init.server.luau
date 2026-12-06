@@ -398,8 +398,9 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	if weaponName == "" then return end
 
 	local arm = puppet:FindFirstChild("Right Arm")
-	-- The registry's lookup, which also takes the lowercase netKey name.
-	local template = require(ReplicatedStorage:WaitForChild("ItemRegistry")).Model(weaponName)
+	-- The registry's lookup, which also takes the lowercase netKey name --
+	-- and the item's heldModel, when it carries something other than itself.
+	local template = require(ReplicatedStorage:WaitForChild("ItemRegistry")).HeldModel(weaponName)
 	if not (arm and template) then return end
 
 	local weapon = template:Clone()

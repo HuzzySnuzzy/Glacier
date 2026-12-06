@@ -4,6 +4,8 @@
 return {
 	name = "Metal Wall",
 	slot = "utility",
+	-- Carried as a packed kit; held, it is placed (Survival: building).
+	heldModel = "SurvivalKit",
 
 	-- What the Survival system reads. Every field is optional.
 	survival = {

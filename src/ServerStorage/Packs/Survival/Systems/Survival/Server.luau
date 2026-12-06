@@ -854,7 +854,7 @@ local function toHand(plr, kind, index, hand, amount)
 		if slot.count <= 0 then src.slots[index] = nil end
 		G.PushInventory(plr)
 		changed(plr, inst)
-		return
+		return target
 	end
 
 	if held then
@@ -887,6 +887,18 @@ local function toHand(plr, kind, index, hand, amount)
 		toast(plr, tostring(why), true)
 	end
 	changed(plr, inst)
+	return ok and target or nil
+end
+
+-- Into your hands AND out: what the bag's Place does. Holding a thing that
+-- can be built is how it gets built (the client shows where); there is
+-- nothing else to switch on.
+local function hold(plr, kind, index)
+	local target = toHand(plr, kind, index)
+	if target then
+		G.SetActiveSlot(plr, target)
+		G.PushInventory(plr)
+	end
 end
 
 -- Hand slot -> bag or container: into the slot named (empty: it goes there;
@@ -1026,12 +1038,45 @@ local function finite(v)
 	return typeof(v) == "Vector3" and v == v and v.Magnitude < 1e5
 end
 
-local function place(plr, index, center, yaw)
-	local bag = bagOf(plr)
-	local slot = bag.slots[index]
-	local info = slot and Shared.Info(slot.class)
+-- One of what is in that hand used up. The last one is topped up from the
+-- bag when the bag has more, so a stack of walls goes down one after another
+-- with no trip to the backpack in between.
+local function spendHeld(plr, hand, info)
+	local held = G.GetSlot(plr, hand)
+	if not held then return end
+	if (held.count or 1) > 1 then
+		held.count = (held.count or 1) - 1
+		G.PushInventory(plr)
+		return
+	end
+	local more = Shared.Remove(bagOf(plr), info.class, Inventory.FreeSlots() and info.stack or 1)
+	if more > 0 then
+		held.count = more
+		G.PushInventory(plr)
+	else
+		-- The last one: your hands stay empty rather than reaching for a gun
+		-- (TakeSlot's fallback), so the next right click can pack it back up.
+		local wasActive = G.ActiveSlot(plr) == hand
+		G.TakeSlot(plr, hand)
+		if wasActive then
+			G.SetActiveSlot(plr, hand)
+			G.PushInventory(plr)
+		end
+	end
+end
+
+-- PLACING IS DONE FROM THE HANDS: what is held in `hand`, if it can be
+-- built, goes down at `center`. There is no build mode to be in; the client
+-- shows where it would go for as long as you hold it. `class` is what the
+-- client thinks it is placing -- a slot that changed under the click places
+-- nothing rather than the wrong thing.
+local function place(plr, hand, class, center, yaw)
+	hand = hand or G.ActiveSlot(plr)
+	local held = hand and G.GetSlot(plr, hand)
+	local info = held and Shared.Info(held.class)
 	local body = bodyOf(plr)
 	if not (info and info.place and body and finite(center)) then return end
+	if type(class) == "string" and ItemRegistry.Class(class) ~= info.class then return end
 
 	local template = ItemRegistry.Model(info.class)
 	if not template then
@@ -1053,7 +1098,7 @@ local function place(plr, index, center, yaw)
 		return
 	end
 
-	takeFromSlot(bag, index, 1)
+	spendHeld(plr, hand, info)
 
 	local model = template:Clone()
 	for _, d in ipairs(model:GetDescendants()) do
@@ -1129,8 +1174,18 @@ local function demolish(plr, model)
 		toast(plr, "Empty it first", true)
 		return
 	end
+	-- PACKED UP, it goes back into your hands when they hold the same kit
+	-- with room on the stack, or are empty: pick a crate up, walk, put it
+	-- down. Otherwise into the bag.
 	local class = model:GetAttribute("SurvivalItem")
-	if Shared.Room(bagOf(plr), class) < 1 then
+	local info = Shared.Info(class)
+	if not info then return end
+	local hand = G.ActiveSlot(plr)
+	local held = hand and G.GetSlot(plr, hand)
+	local topUp = held and held.class == info.class and Inventory.FreeSlots()
+		and (held.count or 1) < info.stack
+	local intoEmpty = not held and hand and Inventory.CanUseSlot(info.class, hand)
+	if not (topUp or intoEmpty) and Shared.Room(bagOf(plr), class) < 1 then
 		toast(plr, "No room in your bag", true)
 		return
 	end
@@ -1145,7 +1200,17 @@ local function demolish(plr, model)
 		if bed == model then spawnBed[owner] = nil end
 	end
 	model:Destroy()
-	give(plr, class, 1)
+	if topUp then
+		held.count = (held.count or 1) + 1
+		G.PushInventory(plr)
+		toast(plr, "+1 " .. info.name)
+	elseif intoEmpty and G.GiveWeapon(plr, info.class, { count = 1 }, hand) then
+		G.SetActiveSlot(plr, hand)
+		G.PushInventory(plr)
+		toast(plr, "+1 " .. info.name)
+	else
+		give(plr, class, 1)
+	end
 end
 
 --=====================================================================
@@ -1409,7 +1474,8 @@ local ACTIONS = {
 	sort = function(plr, kind) sortBox(plr, kind) end,
 	close = function(plr) closeContainer(plr) end,
 	craft = function(plr, class) craft(plr, class) end,
-	place = function(plr, index, center, yaw) place(plr, tonumber(index), center, yaw) end,
+	hold = function(plr, kind, index) hold(plr, kind == "box" and "box" or "bag", tonumber(index)) end,
+	place = function(plr, hand, class, center, yaw) place(plr, tonumber(hand), class, center, yaw) end,
 	demolish = function(plr, model) demolish(plr, model) end,
 	sync = function(plr) push(plr) end,
 }

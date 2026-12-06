@@ -87,9 +87,10 @@ function Shared.Info(class)
 		research = s.research == true,
 		-- What is left after using one (a bottle once it is drunk).
 		returns = type(s.returns) == "string" and s.returns or nil,
-		-- Weapons and usable items go into the hands (the engine's hotbar);
+		-- Weapons, usable items and things to build go into the hands (the
+		-- engine's hotbar) -- a thing to build is placed FROM the hands;
 		-- resources and food stay in the bag.
-		equip = s.equip == true or action ~= nil,
+		equip = s.equip == true or action ~= nil or type(s.place) == "table",
 	}
 end
 

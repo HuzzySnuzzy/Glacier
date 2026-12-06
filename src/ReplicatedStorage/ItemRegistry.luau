@@ -192,6 +192,19 @@ function ItemRegistry.Model(name)
 	return (m and m:IsA("Model")) and m or nil
 end
 
+-- WHAT YOUR HANDS SHOW: the world model, unless the item names another model
+-- at the ReplicatedStorage root to hold instead (`heldModel = "SurvivalKit"`).
+-- A workbench is carried as a packed kit, not as a table at arm's length in
+-- front of the camera. The viewmodel and the puppet both ask here.
+function ItemRegistry.HeldModel(name)
+	local _, stats = ItemRegistry.Resolve(name)
+	if type(stats) == "table" and type(stats.heldModel) == "string" then
+		local m = ReplicatedStorage:FindFirstChild(stats.heldModel)
+		if m and m:IsA("Model") then return m end
+	end
+	return ItemRegistry.Model(name)
+end
+
 function ItemRegistry.All()
 	build()
 	return statsByClass

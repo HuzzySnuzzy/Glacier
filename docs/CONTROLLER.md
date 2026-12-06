@@ -38,7 +38,7 @@ Every on-screen key prompt names the key for whatever you touched last:
 "[Triangle]") after the pad — as the keys are bound now, not as they
 shipped. That covers use prompts, the hotbar's slot keys (blank on a pad,
 where RB / LB step through slots), the spectator bar, and the Survival
-backpack and build mode. Button names come from the connected controller;
+backpack and building hints. Button names come from the connected controller;
 `joy_glyphs` (Options → Controller → Button names) forces Xbox or
 PlayStation if the guess is wrong.
 

@@ -5,17 +5,11 @@
 -- what the server sends back (Shared.REMOTE_STATE).
 --
 --   I   the panel: backpack on the left, details of what is selected under
---       it, crafting or an open container on the right
---   B   build mode without an item: aim at something you built and right
---       click to take it back
+--       it, crafting or an open container on the right. The key that opened
+--       it closes it, and so does +use (E) -- the key that opened a box.
 --
--- BUILD MODE is entered from an item's Place button. A see-through copy of
--- the item follows your aim, resting on whatever you look at and snapped to
--- the item's grid; it is green where it can go and red where it cannot.
---   left click   place it          R   turn it
---   right click  take back the build you are aiming at, or leave build mode
--- It borrows +attack, +attack2 and +reload from the engine for as long as it
--- is on (Input.Claim), so clicking places instead of swinging what you hold.
+-- BUILDING has no mode: hold something that can be built and it is placed
+-- where you look (see BUILDING, below).
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -47,9 +41,9 @@ local data = {
 local gui, panel, bagGrid, handsRow, details, rightTitle, craftList, boxView, boxGrid, needsFrame, toastHolder, hint
 local hungerBar, thirstBar, energyBar, bladderBar, statusLabel, sleepCover, sleepLabel, skillsView
 local isOpen = false
+local useClosePending = false   -- the use key went down with the panel open: see isUseKey
 local tab = "craft"          -- "craft" | "box" | "skills"
 local selected = nil         -- { kind = "bag" | "box" | "hand", index = n }
-local build = nil            -- see startBuild
 
 local CATEGORY_COLOR = {
 	Resource = Color3.fromRGB(78, 80, 86),
@@ -220,7 +214,6 @@ end
 local render   -- forward
 local stationsHere   -- forward: with the crafting list
 local panelKeyLabels   -- set by buildGui: redraws the box buttons' key names
-local startBuild   -- forward
 
 local hitCells = {}    -- { gui, kind, index }: what a drop can land on
 local press = nil      -- a mouse-down on a slot: { kind, index, at, dragging }
@@ -318,9 +311,10 @@ local function actionsFor(kind, index)
 		add("Equip", function() send("tohand", "bag", index) end)
 	end
 	if info.place then
+		-- Into your hands: holding it is how it gets placed.
 		add("Place", function()
+			send("hold", "bag", index)
 			Client.SetOpen(false)
-			startBuild(index, info.class)
 		end)
 	end
 	if data.container then
@@ -672,10 +666,10 @@ function Client.SetOpen(open, whichTab)
 		return
 	end
 	isOpen = open
+	useClosePending = false
 	panel.Visible = open
 	Input.SetModal("survival", open)
 	if open then
-		if build then Client.StopBuild() end
 		render()
 	else
 		selected = nil
@@ -699,6 +693,18 @@ end
 
 local function keyName(cvar, fallback)
 	return tostring(Config[cvar] or fallback):upper()
+end
+
+-- THE USE KEY CLOSES THE PANEL: E opened the box, so E shuts it -- the key
+-- as the player has it bound, not a hard-coded E. Shut on the RELEASE, and
+-- only of a press that began with the panel open: shutting on the press
+-- would hand the engine an unswallowed +use the same instant, and the box
+-- would open again under your finger. (useClosePending is with the panel's
+-- state at the top.)
+
+local function isUseKey(input)
+	if input.UserInputType ~= Enum.UserInputType.Keyboard then return false end
+	return Input.GetBind ~= nil and Input.GetBind(input.KeyCode.Name) == "+use"
 end
 
 local function bindPanelInput()
@@ -767,6 +773,15 @@ local function bindPanelInput()
 			if data.container then send("takeall") end
 		elseif input.KeyCode == keyFor("cl_survival_key_store", "F") then
 			if data.container then send("storematch") end
+		elseif isUseKey(input) then
+			useClosePending = true
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if useClosePending and isUseKey(input) then
+			useClosePending = false
+			if isOpen then Client.SetOpen(false) end
 		end
 	end)
 
@@ -963,11 +978,34 @@ local function buildGui()
 end
 
 --=====================================================================
--- BUILD MODE
+-- BUILDING: WHAT YOUR HANDS HOLD
 --=====================================================================
+-- There is no build mode to go into. HOLD something that can be built --
+-- pick its hotbar slot, or Place it from the bag -- and a see-through copy
+-- follows your aim, resting on whatever you look at and snapped to the
+-- item's grid: green where it can go, red where it cannot.
+--   +attack   (left click / RT)   put it down
+--   +reload   (R / X)             turn it
+--   +attack2  (right click / LT)  pack up the build you are aiming at
+-- Put it away or pick another slot and the copy is gone. The server tops
+-- the stack in your hand up from the bag as it runs out, so a pile of walls
+-- goes down one after another.
+--
+-- With EMPTY HANDS, aiming at something you built offers the same +attack2
+-- to pack it up -- how the last one you put down comes back. Packed up, it
+-- lands in your hands, ready to put down somewhere else.
+--
+-- The keys are borrowed from the engine (Input.Claim) only while they mean
+-- this, so a gun in your hands fires and aims as it always does.
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local build = nil          -- { class, yaw, step, grid, size, ghost, highlight, center, valid }
+local packTarget = nil     -- your own build under the aim, while +attack2 would pack it up
+local packHighlight = nil
+local claims = {}          -- [command] = release, while borrowed
+local lastYaw = {}         -- [class] = yaw: turned once, it stays turned
 
 local function builtAncestor(part)
 	local at = part
@@ -1000,66 +1038,108 @@ local function makeGhost(class)
 	return ghost
 end
 
-local function setHint()
-	if not build then
-		hint.Visible = false
-		return
-	end
-	hint.Visible = true
-	-- The keys as bound, for the device in your hands. Build mode's own key
-	-- is named only where that device has one -- a keyboard B shown to a pad
-	-- would be the pad's B, which is crouch.
-	local pad = Input.UsingPad and Input.UsingPad()
-	local place = Input.KeyLabel and Input.KeyLabel("+attack") or "Mouse1"
-	local back = Input.KeyLabel and Input.KeyLabel("+attack2") or "Mouse2"
-	local turn = Input.KeyLabel and Input.KeyLabel("+reload") or "R"
-	local exitKey = Input.KeyLabel and Input.KeyLabel("build", true)
-	local exitText = exitKey and ("   %s exit"):format(exitKey) or ""
-	if not pad and not Input.KeyLabel then exitText = "   B exit" end
-	if build.class then
-		hint.Text = ("Placing %s   --   %s place   %s turn   %s take back / exit%s")
-			:format(Shared.Name(build.class), place, turn, back, exitText)
-	else
-		hint.Text = ("Build mode   --   aim at something you built and %s to take it back%s")
-			:format(back, exitText)
+-- What you are holding, when it is something to build and building makes
+-- sense right now: alive, on foot, awake, the backpack shut.
+local function heldPlaceable()
+	if isOpen or not State.playerBody or State.inVehicle or data.needs.sleeping == true then return nil end
+	local item = Inventory.Active(State)
+	local info = item and Shared.Info(item.class)
+	return (info and info.place) and info or nil
+end
+
+local function emptyHanded()
+	return not isOpen and State.playerBody ~= nil and not State.inVehicle
+		and data.needs.sleeping ~= true and Inventory.Active(State) == nil
+end
+
+local function stopGhost()
+	if not build then return end
+	if build.ghost then build.ghost:Destroy() end
+	build = nil
+end
+
+local function startGhost(info)
+	stopGhost()
+	local ghost = makeGhost(info.class)
+	if not ghost then return end
+	local _, size = Shared.Footprint(ghost)
+	build = {
+		class = info.class,
+		yaw = lastYaw[info.class] or 0,
+		step = tonumber(info.place.rotate) or 15,
+		grid = tonumber(info.place.grid) or 0.5,
+		size = size,
+		ghost = ghost,
+		highlight = make("Highlight", {
+			FillTransparency = 0.55, OutlineTransparency = 0.1, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+		}, ghost),
+		valid = false,
+	}
+end
+
+-- Borrow a command from the engine while `want`, and give it back after.
+local function claim(command, want, onPress)
+	if want and not claims[command] then
+		claims[command] = Input.Claim(command, onPress)
+	elseif not want and claims[command] then
+		claims[command]()
+		claims[command] = nil
 	end
 end
 
-local function updateBuild()
-	if not build then return end
-	if not State.playerBody then
-		Client.StopBuild()
-		return
+local function placeIt()
+	if build and build.valid then
+		send("place", State.activeSlot, build.class, build.center, build.yaw)
 	end
+end
 
-	local cam = workspace.CurrentCamera
-	-- Built without nils: a hole in this list quietly drops what follows it.
-	local ignore = { cam, State.playerBody }
-	if State.playerPuppet then table.insert(ignore, State.playerPuppet) end
-	local drops = workspace:FindFirstChild("SurvivalDrops")
-	if drops then table.insert(ignore, drops) end
-	rayParams.FilterDescendantsInstances = ignore
-	local origin = cam.CFrame.Position
-	local hit = workspace:Raycast(origin, cam.CFrame.LookVector * (Shared.BUILD_REACH + 12), rayParams)
+local function turnIt()
+	if build then
+		build.yaw = (build.yaw + build.step) % 360
+		lastYaw[build.class] = build.yaw
+	end
+end
 
-	-- What right click would take back: your own build, under the aim.
-	local target = hit and builtAncestor(hit.Instance)
-	if target and target:GetAttribute("OwnerId") ~= plr.UserId then target = nil end
-	build.target = target
-	build.removeHighlight.Adornee = target
+local function packIt()
+	if packTarget and packTarget.Parent then send("demolish", packTarget) end
+end
 
-	if not build.class then return end
+-- The key as bound, for the device in your hands.
+local function boundKey(command, fallback)
+	return (Input.KeyLabel and Input.KeyLabel(command)) or fallback
+end
+
+local function setHint()
+	if not hint then return end
+	local text = nil
+	local packText = packTarget and ("%s pack up %s"):format(boundKey("+attack2", "MOUSE2"),
+		Shared.Name(packTarget:GetAttribute("SurvivalItem") or packTarget.Name)) or nil
+	if build then
+		local item = Inventory.Active(State)
+		local count = item and (item.count or 1) or 1
+		text = ("%s%s   --   %s place   %s turn"):format(Shared.Name(build.class),
+			count > 1 and ("  x%d"):format(count) or "",
+			boundKey("+attack", "MOUSE1"), boundKey("+reload", "R"))
+		if packText then text = text .. "   " .. packText end
+	else
+		text = packText
+	end
+	hint.Visible = text ~= nil
+	if text and hint.Text ~= text then hint.Text = text end
+end
+
+-- Where the copy would go, and whether it can.
+local function positionGhost(hit, ignore)
 	local ghost = build.ghost
 	if not hit then
 		ghost.Parent = nil
 		build.valid = false
 		return
 	end
-
 	local center = Shared.RestOn(hit.Position, hit.Normal, build.size, build.yaw, build.grid)
 	local frame = Shared.BoxFrame(center, build.yaw)
 	ghost:PivotTo(Shared.PivotFor(ghost, frame))
-	ghost.Parent = cam
+	ghost.Parent = workspace.CurrentCamera
 
 	local body = State.playerBody
 	local inReach = (center - body.Position).Magnitude <= Shared.BUILD_REACH + build.size.Magnitude / 2
@@ -1070,83 +1150,49 @@ local function updateBuild()
 	build.highlight.OutlineColor = build.valid and GOOD or BAD
 end
 
-function Client.StopBuild()
-	if not build then return end
-	for _, release in ipairs(build.releases) do release() end
-	if build.ghost then build.ghost:Destroy() end
-	build.removeHighlight:Destroy()
-	if build.conn then build.conn:Disconnect() end
-	build = nil
+-- Every frame: what is in your hands decides everything here.
+local function updateBuilding()
+	local info = heldPlaceable()
+	if info and not (build and build.class == info.class) then
+		startGhost(info)
+	elseif not info and build then
+		stopGhost()
+	end
+
+	local canPack = build ~= nil or emptyHanded()
+	local hit, ignore = nil, nil
+	if canPack then
+		local cam = workspace.CurrentCamera
+		-- Built without nils: a hole in this list quietly drops what follows it.
+		ignore = { cam, State.playerBody }
+		if State.playerPuppet then table.insert(ignore, State.playerPuppet) end
+		local drops = workspace:FindFirstChild("SurvivalDrops")
+		if drops then table.insert(ignore, drops) end
+		rayParams.FilterDescendantsInstances = ignore
+		hit = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * (Shared.BUILD_REACH + 12), rayParams)
+	end
+
+	-- What +attack2 would pack up: your own build, under the aim.
+	local target = hit and builtAncestor(hit.Instance) or nil
+	if target and target:GetAttribute("OwnerId") ~= plr.UserId then target = nil end
+	packTarget = target
+	if packHighlight.Parent ~= workspace.CurrentCamera then packHighlight.Parent = workspace.CurrentCamera end
+	packHighlight.Adornee = target
+
+	claim("+attack", build ~= nil, placeIt)
+	claim("+reload", build ~= nil, turnIt)
+	claim("+attack2", build ~= nil or target ~= nil, packIt)
+
+	if build then positionGhost(hit, ignore) end
 	setHint()
 end
 
--- index/class nil: build mode for taking things back only.
-function startBuild(index, class)
-	Client.StopBuild()
-	local info = class and Shared.Info(class)
-	if class and not (info and info.place) then return end
-
-	build = {
-		index = index,
-		class = class,
-		yaw = 0,
-		step = info and tonumber(info.place.rotate) or 15,
-		grid = info and tonumber(info.place.grid) or 0.5,
-		releases = {},
-	}
-	build.removeHighlight = make("Highlight", {
+local function startBuilding()
+	packHighlight = make("Highlight", {
 		FillColor = BAD, OutlineColor = BAD, FillTransparency = 0.6, OutlineTransparency = 0,
 		DepthMode = Enum.HighlightDepthMode.Occluded,
 	}, workspace.CurrentCamera)
-
-	if class then
-		build.ghost = makeGhost(class)
-		if not build.ghost then
-			toast(Shared.Name(class) .. " has no model to place", true)
-			Client.StopBuild()
-			return
-		end
-		local _, size = Shared.Footprint(build.ghost)
-		build.size = size
-		build.highlight = make("Highlight", {
-			FillTransparency = 0.55, OutlineTransparency = 0.1, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
-		}, build.ghost)
-	end
-
-	table.insert(build.releases, Input.Claim("+attack", function()
-		if build and build.class and build.valid then
-			send("place", build.index, build.center, build.yaw)
-		end
-	end))
-	table.insert(build.releases, Input.Claim("+attack2", function()
-		if not build then return end
-		if build.target then
-			send("demolish", build.target)
-		else
-			Client.StopBuild()
-		end
-	end))
-	table.insert(build.releases, Input.Claim("+reload", function()
-		if build and build.class then build.yaw = (build.yaw + build.step) % 360 end
-	end))
-
-	build.conn = RunService.RenderStepped:Connect(updateBuild)
-	setHint()
-end
-
--- After the server answers a place: keep going while any of it is left.
-local function followBuildStack()
-	if not (build and build.class) then return end
-	local slot = data.bag.slots[build.index]
-	if slot and slot.class == build.class then return end
-	for i = 1, data.bag.size do
-		local s = data.bag.slots[i]
-		if s and s.class == build.class then
-			build.index = i
-			return
-		end
-	end
-	Client.StopBuild()
+	RunService.RenderStepped:Connect(updateBuilding)
 end
 
 --=====================================================================
@@ -1171,6 +1217,7 @@ function Client.Start(ctx)
 	end
 
 	buildGui()
+	startBuilding()
 
 	-- Every key named on screen follows the device in your hands, so when
 	-- that changes they are all said again.
@@ -1192,17 +1239,20 @@ function Client.Start(ctx)
 			return true
 		end,
 	})
+	-- BUILD MODE IS GONE: holding the thing is building it. The command
+	-- stays only to say so, for a key still bound to it from before -- and
+	-- B, the key it shipped on, is given back.
 	Config.Command("build", {
 		args = {},
-		help = "build mode for taking back what you built (place things from the backpack)",
+		help = "(gone) hold something you can build to place it",
 		run = function()
-			if build then Client.StopBuild() else startBuild(nil, nil) end
+			toast("Hold something you can build to place it -- there is no build mode", true)
 			return true
 		end,
 	})
+	for _, key in ipairs(Input.GetKeysFor("build")) do Input.Unbind(key) end
 	-- On a controller, d-pad up (the scoreboard's, unless you moved it).
 	Input.DefineCommand("inventory", { label = "Backpack", order = 40, modalPassthrough = true }, "i", "dpadup")
-	Input.DefineCommand("build", { label = "Build mode", order = 41 }, "b")
 
 	local okState, stateRemote = pcall(G.Remote, Shared.REMOTE_STATE, 120)
 	local okAction, action = pcall(G.Remote, Shared.REMOTE_ACTION, 120)
@@ -1223,7 +1273,6 @@ function Client.Start(ctx)
 			end
 			data.researchOn = a.researchOn ~= false
 			if type(a.skills) == "table" then data.skills = a.skills end
-			followBuildStack()
 			render()
 		elseif kind == "toast" then
 			toast(tostring(a), b == true)

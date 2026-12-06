@@ -1227,7 +1227,7 @@ local function updateViewmodelWeapon(viewmodel)
 	-- Registry, not a raw FindFirstChild: targetWeapon is now guaranteed to be
 	-- the canonical class, but routing through Model() keeps the one lookup
 	-- rule in one place when pickups start naming things.
-	local template = WeaponRegistry.Model(targetWeapon)
+	local template = WeaponRegistry.HeldModel(targetWeapon)
 	if not template then
 		rebuildVmTracks(viewmodel)
 		return
