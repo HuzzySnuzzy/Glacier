@@ -1131,13 +1131,33 @@ local function buildContext()
 	context.Name = "GlacierGameplay"
 	-- High priority with Sink so our bindings consume input before the default
 	-- PlayerScripts contexts see it -- otherwise Roblox's own character
-	-- controller competes for the movement keys.
-	context.Priority = 2000
+	-- controller competes for the movement keys. ContextActionService's
+	-- High (3000): at 2000 it tied with Roblox's controls, and a tie goes to
+	-- whichever was bound LAST -- see disableDefaultControls.
+	context.Priority = Enum.ContextActionPriority.High.Value
 	context.Sink = true
 	context.Parent = plr
 
 	for cmd, def in pairs(COMMANDS) do
 		makeAction(cmd, def)
+	end
+end
+
+-- ROBLOX'S OWN CHARACTER CONTROLS, OFF. There is no Roblox character to
+-- move, but the PlayerModule still switches to its gamepad controller the
+-- moment a pad is touched, and that binds A to its own jump and swallows
+-- it. Bound after our context, it won the tie, so A never reached +jump
+-- (Space was fine only because the keyboard controller is set up before
+-- this script runs). Turned off once rather than out-prioritised forever.
+local function disableDefaultControls()
+	local scripts = plr:WaitForChild("PlayerScripts", 10)
+	local module = scripts and scripts:WaitForChild("PlayerModule", 10)
+	if not module then return end
+	local ok, err = pcall(function()
+		require(module):GetControls():Disable()
+	end)
+	if not ok then
+		warn("[Input] could not turn off Roblox's default controls: " .. tostring(err))
 	end
 end
 
@@ -1768,6 +1788,7 @@ function Input.Init()
 	initClock = os.clock()
 
 	buildContext()
+	task.spawn(disableDefaultControls)
 	bindScroll()
 	bindMouseLook()
 	bindRawDispatch()
