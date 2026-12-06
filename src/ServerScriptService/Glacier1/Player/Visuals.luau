@@ -296,6 +296,7 @@ end
 -- 0, which is how an animation says "not keyed". cl_puppetArmsOnly 0 plays
 -- the poses whole, as before.
 local masked = {}     -- [asset id] = masked content id | false (could not be copied)
+local maskReason = {} -- [asset id] = why the copy failed
 local maskWaiters = {} -- [asset id] = { callback, ... } while a copy is being made
 
 local function isStancePose(name)
@@ -327,24 +328,37 @@ local function requestMask(assetId, callback)
 	end
 	maskWaiters[assetId] = { callback }
 	task.spawn(function()
-		local result = false
-		local ok, sequence = pcall(KeyframeSequenceProvider.GetKeyframeSequenceAsync,
-			KeyframeSequenceProvider, assetId)
-		if ok and sequence then
+		local result, why = false, nil
+		-- Every step can fail -- an animation this place cannot read, a
+		-- copy that will not register -- and any failure must still answer
+		-- the callbacks, or the layer waits for it forever.
+		local ok, err = pcall(function()
+			local sequence = KeyframeSequenceProvider:GetKeyframeSequenceAsync(assetId)
+			local armsKept = 0
 			for _, keyframe in ipairs(sequence:GetKeyframes()) do
 				for _, pose in ipairs(keyframe:GetChildren()) do
 					if pose:IsA("Pose") then maskPose(pose) end
 				end
+				for _, d in ipairs(keyframe:GetDescendants()) do
+					if d:IsA("Pose") and not isStancePose(d.Name) then armsKept += 1 end
+				end
 			end
-			local registered, content = pcall(KeyframeSequenceProvider.RegisterKeyframeSequence,
-				KeyframeSequenceProvider, sequence)
-			if registered and type(content) == "string" then result = content end
+			-- Nothing left to animate (an animation of only the torso, or
+			-- one keyed to parts this body does not have): the copy would
+			-- do nothing at all, so it is not one.
+			if armsKept == 0 then
+				why = "no arm keys in it"
+				return
+			end
+			result = KeyframeSequenceProvider:RegisterKeyframeSequence(sequence)
+		end)
+		if not ok then why = tostring(err) end
+		if type(result) ~= "string" then
+			result = false
+			warnOnce("mask_" .. assetId, "Could not make an arms-only copy of %s (%s) -- " ..
+				"the third-person body plays it whole instead.", assetId, why or "no copy")
 		end
-		if not result then
-			warnOnce("mask_" .. assetId, "Could not copy %s for the third-person weapon layer " ..
-				"(%s) -- that pose is left off the body rather than played whole.",
-				assetId, ok and "register failed" or tostring(sequence))
-		end
+		maskReason[assetId] = why
 		masked[assetId] = result
 		local callbacks = maskWaiters[assetId]
 		maskWaiters[assetId] = nil
@@ -352,9 +366,11 @@ local function requestMask(assetId, callback)
 	end)
 end
 
--- The defs with every pose swapped for its arms-only copy. One whose copy
--- is not made yet is left out for now, and `onReady` runs once all of them
--- are, for the caller to load the set again.
+-- The defs with every pose swapped for its arms-only copy. A pose whose copy
+-- is not made yet -- or could not be made -- plays WHOLE: a weapon held in
+-- the wrong stance for a moment is far better than no weapon pose at all,
+-- which is what leaving it out looked like. `onReady` runs once every
+-- pending copy has answered, for the caller to load the set again.
 local function armsOnly(defs, onReady)
 	if Config.cl_puppetArmsOnly == false then return defs end
 	local out, waiting = {}, 0
@@ -368,14 +384,53 @@ local function armsOnly(defs, onReady)
 			local content = masked[id]
 			if content then
 				out[name] = { id = def.id, content = content, looped = def.looped, priority = def.priority }
-			elseif content == nil then
-				waiting += 1
-				requestMask(id, arrived)
+			else
+				out[name] = def
+				if content == nil then
+					waiting += 1
+					requestMask(id, arrived)
+				end
 			end
 		end
 	end
 	return out
 end
+
+-- puppet_anims: what the third-person weapon layer on our own body is doing,
+-- pose by pose -- whether it plays its arms-only copy, plays whole (and why),
+-- or is waiting for its copy -- and which pose is on the body now.
+Config.Command("puppet_anims", {
+	args = {},
+	help = "show the third-person weapon poses on your own body and how each is playing",
+	run = function(ctx)
+		local s = State.currentWeaponStats
+		local lines = { ("holding: %s   cl_sharedWeaponAnims %s   cl_puppetArmsOnly %s"):format(
+			s and tostring(s.name) or "nothing", tostring(Config.cl_sharedWeaponAnims),
+			tostring(Config.cl_puppetArmsOnly)) }
+		local defs = AnimDefs.WeaponSet(s, Config.cl_sharedWeaponAnims)
+		local names = {}
+		for name in pairs(defs) do table.insert(names, name) end
+		table.sort(names)
+		if #names == 0 then
+			table.insert(lines, "  no weapon poses for this (none in viewmodelAnims or puppetAnims)")
+		end
+		for _, name in ipairs(names) do
+			local id = AssetId.Resolve(defs[name].id)
+			local state = not id and "bad id"
+				or masked[id] and "arms-only"
+				or masked[id] == false and ("whole (" .. tostring(maskReason[id] or "copy failed") .. ")")
+				or (maskWaiters[id] and "whole, copy pending") or "not requested"
+			local track = State.puppetWeaponTracks and State.puppetWeaponTracks[name]
+			local loaded = track and (track.Length > 0 and ("loaded %.2fs"):format(track.Length) or "loading")
+				or "NOT LOADED"
+			table.insert(lines, ("  %-12s %-14s %s%s"):format(name, loaded, state,
+				track and track.IsPlaying and "   PLAYING" or ""))
+		end
+		local reply = ctx and ctx.reply or print
+		reply(table.concat(lines, "\n"))
+		return true
+	end,
+})
 
 local function playPuppetOneShot(track, fade)
 	if not trackAlive(track) then return false end
