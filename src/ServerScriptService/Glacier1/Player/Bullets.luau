@@ -116,8 +116,11 @@ local function muzzleOf(model)
 	return handle and handle.Position or nil
 end
 
+-- The viewmodel's muzzle in first person; in third person (no viewmodel)
+-- the gun our own body holds, so the tracer leaves the barrel you can see
+-- rather than the middle of your head.
 local function localMuzzle(fallback)
-	return muzzleOf(State.viewmodel) or fallback
+	return muzzleOf(State.viewmodel) or muzzleOf(State.playerPuppet) or fallback
 end
 
 local function remoteMuzzle(shooter)

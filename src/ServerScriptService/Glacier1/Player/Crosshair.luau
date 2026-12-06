@@ -30,8 +30,12 @@ local smoothedGap = 0
 local sprintFade = 0
 local thirdAt = nil   -- the third-person crosshair's smoothed screen position
 
--- What the third-person aim ray ignores: every player's body, our viewmodel,
--- effects. Rebuilt twice a second.
+-- What the third-person aim ray ignores: EXACTLY what the shot's own ray
+-- ignores (Bullets.Fire) -- our body, our puppet, the viewmodel, the camera,
+-- effects. It used to skip every player's body as well, so with someone in
+-- front of you the crosshair fell through them onto the wall behind, and
+-- from a camera over your shoulder that is a different place on screen.
+-- Rebuilt twice a second.
 local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Exclude
 local aimFilterAt = -math.huge
@@ -40,10 +44,6 @@ local function aimFilter()
 	if os.clock() - aimFilterAt < 0.5 then return aimParams end
 	aimFilterAt = os.clock()
 	local ignore = {}
-	for _, p in ipairs(Players:GetPlayers()) do
-		local raw = workspace:FindFirstChild(p.UserId .. "RawBody")
-		if raw then table.insert(ignore, raw) end
-	end
 	for _, inst in ipairs({ State.playerBody, State.playerPuppet, State.viewmodel, cam,
 		workspace:FindFirstChild("BulletFX") }) do
 		if inst then table.insert(ignore, inst) end
@@ -55,22 +55,39 @@ end
 -- WHERE A SHOT WOULD GO, on screen, from the third-person camera: the
 -- shot leaves the EYE (the body), not the camera behind your shoulder, so
 -- the middle of the screen is not where it lands. Traced from the eye along
--- the aim to the first thing it meets, and that point projected. Nil when
--- it is behind the camera.
-local function thirdPersonPoint()
+-- the aim -- the SAME aim the shot takes (Weapons.fire), recoil punch and
+-- all, so a spray climbs on screen as it climbs in the world -- to the
+-- first thing it meets, and that point projected.
+--
+-- Returns the screen point and how many pixels the spread cone (spreadDeg)
+-- covers THERE: from behind the shoulder a cone looks narrower far away and
+-- wider close up than it does from the eye, so the dynamic gap is measured
+-- on screen rather than converted from the angle. Nil when the point is
+-- behind the camera.
+local function thirdPersonPoint(spreadDeg)
 	local body = State.playerBody
 	if not body then return nil end
 	local base = (State.curBodyPos and State.prevBodyPos)
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha or 1)
 		or body.Position
 	local eye = base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
-	local dir = Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0, Vector2.zero).LookVector
-	local reach = (State.currentWeaponStats and tonumber(State.currentWeaponStats.range)) or 500
-	local hit = workspace:Raycast(eye, dir * math.min(reach, 1000), aimFilter())
-	local point = hit and hit.Position or (eye + dir * math.min(reach, 1000))
+	local aim = Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0,
+		State.recoilPunch or Vector2.zero)
+	local dir = aim.LookVector
+	local reach = math.min((State.currentWeaponStats and tonumber(State.currentWeaponStats.range)) or 500, 1000)
+	local hit = workspace:Raycast(eye, dir * reach, aimFilter())
+	local point = hit and hit.Position or (eye + dir * reach)
 	local screen, onScreen = cam:WorldToViewportPoint(point)
 	if not onScreen or screen.Z <= 0 then return nil end
-	return Vector2.new(screen.X, screen.Y)
+
+	local spreadPx = nil
+	if spreadDeg and spreadDeg > 0 then
+		local far = (point - eye).Magnitude
+		local edge = point + aim.UpVector * far * math.tan(math.rad(math.min(spreadDeg, 60)))
+		local e = cam:WorldToViewportPoint(edge)
+		spreadPx = (Vector2.new(e.X, e.Y) - Vector2.new(screen.X, screen.Y)).Magnitude
+	end
+	return Vector2.new(screen.X, screen.Y), spreadPx
 end
 
 -- WHEN THERE IS NO CROSSHAIR: dead or spectating, a menu or panel open
@@ -213,8 +230,10 @@ function Crosshair.Update(deltaTime)
 
 	-- THIRD PERSON: drawn where the shot would land, eased so the trace
 	-- crossing an edge does not flick it across the screen.
+	local thirdSpreadPx = nil
 	if State.isThirdPerson then
-		local point = thirdPersonPoint()
+		local point, spreadPx = thirdPersonPoint(State.spreadDegrees)
+		thirdSpreadPx = spreadPx
 		if not point then
 			gui.Enabled = false
 			return
@@ -243,7 +262,7 @@ function Crosshair.Update(deltaTime)
 		-- State.spreadDegrees is the current cone half-angle, maintained by
 		-- Weapons. Projecting it means the gap grows exactly as fast as the
 		-- weapon actually loses accuracy.
-		local spreadPx = degreesToPixels(State.spreadDegrees or 0)
+		local spreadPx = thirdSpreadPx or degreesToPixels(State.spreadDegrees or 0)
 		gap = baseGap + spreadPx
 
 		-- Smooth so single shots read as a pulse rather than a flicker. CS 1.6
