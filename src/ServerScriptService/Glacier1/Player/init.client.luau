@@ -476,7 +476,9 @@ local lastSeenWeapon = nil
 -- and rendering happens at (now - cl_interp), between the two snapshots that
 -- bracket it. Standard Source snapshot interpolation.
 
-local remoteBuffers = {}   -- [Player] = { {t, cf, pitch}, ... } oldest first
+-- Keyed by Player for players, and by the Puppet itself for an NPC: the
+-- same bodies, the same buffer, the same interpolation.
+local remoteBuffers = {}   -- [Player | Puppet] = { {t, cf, pitch}, ... } oldest first
 local MAX_SNAPSHOTS = 32
 
 local function pushSnapshot(plr, packet)
@@ -506,6 +508,9 @@ local function pushSnapshot(plr, packet)
 end
 
 local function puppetOf(plr)
+	if typeof(plr) == "Instance" and plr:IsA("Model") then
+		return plr.Parent and plr or nil   -- an NPC's puppet is its own key
+	end
 	local rawBody = workspace:FindFirstChild(plr.UserId .. "RawBody")
 	return rawBody and rawBody:FindFirstChild("Puppet") or nil
 end
@@ -597,7 +602,7 @@ local function updateRemotePuppets()
 			-- Someone sitting in a car we are drawing is put in their seat by
 			-- Vehicle, on the car as it is drawn this frame; their own stream
 			-- arrives on a different clock and would shake them about in it.
-			if Vehicle.RiderDrawn(plr.UserId) then puppet = nil end
+			if plr:IsA("Player") and Vehicle.RiderDrawn(plr.UserId) then puppet = nil end
 			if puppet and puppet.PrimaryPart then
 				local cf, pitch = sampleAt(buf, renderTime)
 				if cf then
@@ -620,6 +625,46 @@ end
 Players.PlayerRemoving:Connect(function(plr)
 	remoteBuffers[plr] = nil
 	remoteHolding[plr] = nil
+end)
+
+-- NPC BODIES (NPCServer): the server sends each one's state the way a
+-- player's client sends theirs -- root, look pitch, animation state and
+-- speed, weapon -- batched, and they are drawn by exactly the code that
+-- draws other players. One-shots (reload, melee, death) come on NPCAnim.
+task.spawn(function()
+	local NPCSync = ReplicatedStorage:WaitForChild("NPCSync", 60)
+	if NPCSync then
+		NPCSync.OnClientEvent:Connect(function(batch)
+			if type(batch) ~= "table" then return end
+			for _, packet in ipairs(batch) do
+				local puppet = type(packet) == "table" and packet.P
+				if typeof(puppet) == "Instance" and puppet:IsA("Model") and puppet.Parent
+					and typeof(packet.CFRAME) == "CFrame" then
+					if Config.cl_interpolateRemotes == false then
+						LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[puppet], nil)
+						if puppet.PrimaryPart then puppet.PrimaryPart.CFrame = packet.CFRAME end
+					else
+						pushSnapshot(puppet, packet)
+					end
+					remoteHolding[puppet] = type(packet.WEAPON) == "string" and packet.WEAPON ~= ""
+					Visuals.ApplyRemoteState(puppet, packet.ANIM, packet.ANIM_SPEED, packet.WEAPON)
+				end
+			end
+		end)
+	end
+	local NPCAnim = ReplicatedStorage:WaitForChild("NPCAnim", 60)
+	if NPCAnim then
+		NPCAnim.OnClientEvent:Connect(function(puppet, name, weapon)
+			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
+			if name == "Death" then
+				remoteBuffers[puppet] = nil
+				remoteHolding[puppet] = nil
+				Visuals.PlayRemoteDeath(puppet, weapon)
+			else
+				Visuals.PlayRemoteOneShot(puppet, name, weapon)
+			end
+		end)
+	end
 end)
 
 PuppetSync.OnClientEvent:Connect(function(plr, packet)

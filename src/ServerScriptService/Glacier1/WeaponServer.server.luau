@@ -374,8 +374,8 @@ acceptPose = function(p, reported)
 end
 
 -- Every hit part's box at this root transform: { name, cframe, size }.
-local function boxesFor(p, cf, pose)
-	local rest = restOf(puppetOf(p))
+local function boxesOfPuppet(puppet, cf, pose)
+	local rest = restOf(puppet)
 	local out = {}
 	if not rest then return out end
 	for _, name in ipairs(HIT_PARTS) do
@@ -386,6 +386,38 @@ local function boxesFor(p, cf, pose)
 		end
 	end
 	return out
+end
+
+local function boxesFor(p, cf, pose)
+	return boxesOfPuppet(puppetOf(p), cf, pose)
+end
+
+-- NPC BODIES, rewound like players': NPCServer keeps where each puppet's
+-- root was, and their boxes are tested the same way. { model, cf } each.
+local function npcsAt(t)
+	local npc = Registry.NPC
+	if npc and type(npc.Rewound) == "function" then
+		local ok, list = pcall(npc.Rewound, t)
+		if ok and type(list) == "table" then return list end
+	end
+	return {}
+end
+
+-- The nearest NPC box a ray enters before `limit`: dist, model, part.
+local function npcHit(origin, dir, t, limit, skip)
+	local bestT, bestModel, bestPart = limit, nil, nil
+	for _, e in ipairs(npcsAt(t)) do
+		local model = e.model
+		if model ~= skip and model.Parent and not model:GetAttribute("Dead") then
+			for _, box in ipairs(boxesOfPuppet(model, e.cf, nil)) do
+				local hitT = rayVsOBB(origin, dir, box.cf, box.size)
+				if hitT and hitT < bestT then
+					bestT, bestModel, bestPart = hitT, model, box.name
+				end
+			end
+		end
+	end
+	return bestT, bestModel, bestPart
 end
 
 -- Bots and test dummies aren't in the history system: they're server-owned, so
@@ -533,7 +565,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- ---- world geometry (static, no rewind needed) ----
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude = { workspace:FindFirstChild("BulletFX") }
+	local exclude = { workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs") }
 	for _, other in ipairs(Players:GetPlayers()) do
 		local b = bodyOf(other)
 		if b then table.insert(exclude, b) end
@@ -574,6 +606,15 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 					end
 				end
 			end
+		end
+	end
+
+	-- ---- rewound NPCs ----
+	do
+		local t, model, part = npcHit(packet.origin, dir, shotTime, bestDist, nil)
+		if model then
+			bestDist, bestModel, bestPart = t, model, part
+			bestPos = packet.origin + dir * t
 		end
 	end
 
@@ -729,7 +770,7 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude = { workspace:FindFirstChild("BulletFX") }
+	local exclude = { workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs") }
 	if shooter then table.insert(exclude, shooter) end
 	for _, other in ipairs(Players:GetPlayers()) do
 		local b = bodyOf(other)
@@ -760,6 +801,14 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 					bestPos = origin + dir * t
 				end
 			end
+		end
+	end
+
+	do
+		local t, model, part = npcHit(origin, dir, now, bestDist, shooter)
+		if model then
+			bestDist, bestModel, bestPart = t, model, part
+			bestPos = origin + dir * t
 		end
 	end
 

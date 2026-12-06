@@ -863,6 +863,30 @@ local function forgetRemote(puppet)
 	remoteState[puppet] = nil
 end
 
+-- A BODY'S OWN ANIMATIONS: the players' set, with any the body carries as
+-- attributes (Anim_<Name> = an asset id) in place of -- or beside -- them.
+-- How an NPC kind swaps its walk for a shamble or brings a melee swing; a
+-- player's body carries none and gets exactly AnimDefs.PUPPET.
+local function puppetAnimDefs(puppet)
+	local defs = AnimDefs.PUPPET
+	local out = nil
+	for key, value in pairs(puppet:GetAttributes()) do
+		local name = type(key) == "string" and key:match("^Anim_(.+)$")
+		if name and (type(value) == "string" or type(value) == "number") and tostring(value) ~= "" then
+			out = out or table.clone(defs)
+			local base = defs[name]
+			out[name] = {
+				id = tostring(value),
+				-- A held pose stays held; anything new (Melee, Death) is a
+				-- one-shot over the top.
+				looped = base and base.looped or false,
+				priority = (not base) and Enum.AnimationPriority.Action3 or nil,
+			}
+		end
+	end
+	return out or defs
+end
+
 local function remoteSetFor(puppet, weaponName)
 	-- Empty hands arrive as "" from PuppetSync and as nil from a one-shot;
 	-- one spelling, or every one-shot would tear the set down and rebuild it.
@@ -889,7 +913,7 @@ local function remoteSetFor(puppet, weaponName)
 
 		entry = {
 			weapon = "\0",   -- sentinel: never equal to a real name or nil
-			base = loadTrackSet(animator, AnimDefs.PUPPET, Enum.AnimationPriority.Movement),
+			base = loadTrackSet(animator, puppetAnimDefs(puppet), Enum.AnimationPriority.Movement),
 			weaponTracks = {},
 			currentBase = nil,
 			currentOverlay = nil,
@@ -930,6 +954,8 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 
 	local entry = remoteSetFor(puppet, weaponName)
 	if not entry then return end
+	-- Dead stays dead: a late packet must not stand the body back up.
+	if entry.dead or puppet:GetAttribute("Dead") == true then return end
 
 	-- SITTING IN A CAR: the sit pose alone, no weapon pose over it -- the
 	-- arms rest, whatever is in the hands.
@@ -983,6 +1009,33 @@ function Visuals.UpdateSeated()
 	setPuppetOverlay(nil, 0.2)
 	Visuals.lastTargetState = tracks.Sit and "Sit" or "Idle"
 	Visuals.lastAnimSpeed = 1
+end
+
+-- A BODY THAT HAS DIED: its Death animation if it carries one (an NPC kind's
+-- Anim_Death), held on its last frame; otherwise just still, arms down.
+function Visuals.PlayRemoteDeath(puppet, weaponName)
+	if not puppet then return end
+	local entry = remoteSetFor(puppet, weaponName)
+	if not entry then return end
+	safeStop(entry.currentOverlay, 0.2)
+	entry.currentOverlay = nil
+	local death = entry.base.Death
+	if trackAlive(death) then
+		safeStop(entry.currentBase, 0.1)
+		entry.currentBase = death
+		if safePlay(death, 0.1, "remoteDeath") then
+			task.delay(math.max((death.Length or 0) - 0.05, 0.05), function()
+				if trackAlive(death) and death.IsPlaying then pcall(death.AdjustSpeed, death, 0) end
+			end)
+		end
+	else
+		local idle = entry.base.Idle
+		if idle and entry.currentBase ~= idle then
+			safeStop(entry.currentBase, 0.2)
+			if safePlay(idle, 0.2, "remoteBase") then entry.currentBase = idle end
+		end
+	end
+	entry.dead = true
 end
 
 -- One-shots from AnimationSync. These interrupt, then hand back to state.

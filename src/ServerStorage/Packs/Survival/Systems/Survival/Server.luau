@@ -983,6 +983,9 @@ local ACTIONS = {
 -- `npc_create soldier [count] [roam]` / `npc_create zed [count]`, or
 -- Glacier.SpawnNPC from a map or a mode.
 --
+-- Both have the body a player has, with the players' animations: nothing
+-- dressed on, nothing posed (the engine's NPC rule).
+--
 -- A SOLDIER patrols its patch (roam studs round where it was spawned, and
 -- will not chase past leash), sees only ahead and hears only close: come up
 -- behind one crouched or with the walk key and it will not know you are
@@ -996,41 +999,6 @@ local SOLDIER_LOOT = {
 	{ "Bandage", 0.3 },
 	{ "WaterBottle", 0.2 },
 }
-
-local OLIVE = Color3.fromRGB(86, 94, 62)
-local OLIVE_DARK = Color3.fromRGB(58, 64, 44)
-
--- A helmet and a vest over the plain body: parts welded on, not hit by
--- shots (the head and torso under them are), not colliding.
-local function kitOut(model)
-	local function wear(on, name, size, offset, colour, shape)
-		local base = model:FindFirstChild(on)
-		if not base then return end
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.Color = colour
-		part.Material = Enum.Material.SmoothPlastic
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Massless = true
-		part.CastShadow = true
-		if shape then
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = shape
-			mesh.Parent = part
-		end
-		part.CFrame = base.CFrame * offset
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = base
-		weld.Part1 = part
-		weld.Parent = part
-		part.Parent = model
-	end
-	wear("Head", "Helmet", Vector3.new(1.45, 0.95, 1.5), CFrame.new(0, 0.32, 0.02), OLIVE_DARK, Enum.MeshType.Sphere)
-	wear("Torso", "Vest", Vector3.new(2.15, 1.5, 1.2), CFrame.new(0, 0.12, 0), OLIVE_DARK, nil)
-end
 
 local function defineSoldier()
 	if type(G.DefineNPC) ~= "function" then
@@ -1055,13 +1023,6 @@ local function defineSoldier()
 		reaction = 0.5,
 		spread = 2.4,
 		damageScale = 0.5,
-		appearance = {
-			head = Color3.fromRGB(204, 142, 105),
-			torso = OLIVE,
-			arms = OLIVE,
-			legs = OLIVE_DARK,
-		},
-		build = function(model) kitOut(model) end,
 		-- Its gun on the ground where it fell, and maybe something else.
 		onDeath = function(npc)
 			if not dropsFolder then return end
@@ -1077,54 +1038,17 @@ local function defineSoldier()
 	if not ok then warn("[Survival] soldier: " .. tostring(err)) end
 end
 
--- ZEDS: the shambling dead. They always know where the closest player is,
--- through any wall, and come for them -- the engine's pathfinding takes them
--- round whatever is in the way, and a crowd spreads round you rather than
+-- ZEDS: the dead. They always know where the closest player is, through any
+-- wall, and come for them -- the engine's pathfinding takes them round
+-- whatever is in the way, and a crowd spreads round you rather than
 -- queueing. Each rolls its own pace, so a horde has walkers and runners. A
--- swipe at arm's length; headshots count four times, as for anyone.
+-- blow at arm's length; headshots count four times, as for anyone. Same
+-- body and animations as a player, like every NPC.
 local ZED_LOOT = {
 	{ "Cloth", 0.3 },
 	{ "ScrapMetal", 0.2 },
 	{ "Tape", 0.1 },
 }
-local ZED_SKIN = Color3.fromRGB(122, 138, 104)
-local ZED_SHIRT = Color3.fromRGB(92, 78, 68)
-local ZED_PANTS = Color3.fromRGB(52, 54, 66)
-
--- Arms out in front, the way the dead walk. The walk swings them about
--- that; a swipe raises and drops them from it.
-local function zedPose(model)
-	local torso = model:FindFirstChild("Torso")
-	if not torso then return end
-	for name, sign in pairs({ ["Right Shoulder"] = 1, ["Left Shoulder"] = -1 }) do
-		local joint = torso:FindFirstChild(name)
-		if joint and joint:IsA("Motor6D") then
-			joint.C0 = joint.C0 * CFrame.Angles(0, 0, sign * math.rad(80 + math.random(-8, 8)))
-		end
-	end
-	-- A head hung a little to one side.
-	local neck = torso:FindFirstChild("Neck")
-	if neck and neck:IsA("Motor6D") then
-		neck.C0 = neck.C0 * CFrame.Angles(math.rad(math.random(-12, 4)), 0, math.rad(math.random(-14, 14)))
-	end
-	-- Torn clothes: the shirt darker in patches.
-	local tear = Instance.new("Part")
-	tear.Name = "Rags"
-	tear.Size = Vector3.new(2.05, 0.9, 1.05)
-	tear.Color = ZED_SHIRT:Lerp(Color3.new(0, 0, 0), 0.35)
-	tear.Material = Enum.Material.Fabric
-	tear.CanCollide = false
-	tear.CanQuery = false
-	tear.CanTouch = false
-	tear.Massless = true
-	tear.CFrame = torso.CFrame * CFrame.new(0, -0.5, 0) * CFrame.Angles(0, 0, math.rad(math.random(-6, 6)))
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = torso
-	weld.Part1 = tear
-	weld.Parent = tear
-	tear.Parent = model
-end
-
 local function defineZed()
 	local ok, err = pcall(G.DefineNPC, "zed", {
 		displayName = "Zed",
@@ -1135,8 +1059,9 @@ local function defineZed()
 		melee = { damage = 34, range = 3.2, cooldown = 1.1, windup = 0.3 },
 		sounds = { melee = "zed_swipe" },
 		roam = 0,
-		appearance = { head = ZED_SKIN, arms = ZED_SKIN, torso = ZED_SHIRT, legs = ZED_PANTS },
-		build = function(model) zedPose(model) end,
+		-- The players' animations, as every NPC body has. To give zeds a
+		-- shamble and a swipe of their own, swap them by asset id:
+		-- animations = { Walk = "rbxassetid://...", Melee = "rbxassetid://..." },
 		corpseTime = 8,
 		onDeath = function(npc)
 			if not dropsFolder then return end

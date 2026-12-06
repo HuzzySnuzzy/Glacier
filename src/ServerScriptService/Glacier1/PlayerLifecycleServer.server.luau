@@ -780,6 +780,58 @@ end
 Lifecycle_API.Killed = PlayerKilled.Event
 Lifecycle_API.Spawned = PlayerSpawned.Event
 
+-- AN NPC'S BODY: the hull and the puppet a player gets, built from the same
+-- templates the same way -- rooted at the HumanoidRootPart, Health on the
+-- puppet, Roblox's Animate removed -- with nobody's avatar on it. NPCServer
+-- moves it; every client animates the puppet exactly as it does another
+-- player's. Returns hull, puppet.
+function Lifecycle_API.BuildBody(name, cframe)
+	local body = bodyTemplate():Clone()
+	body.Name = name
+	body.Anchored = true
+	body.CanCollide = false
+	body.CanQuery = false
+	body.CanTouch = false
+	body.Transparency = 1
+	body.CFrame = cframe
+	pcall(function()
+		local PhysicsService = game:GetService("PhysicsService")
+		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, "GlacierBodies")
+		body.CollisionGroup = "GlacierBodies"
+	end)
+
+	local puppet = rigTemplate():Clone()
+	local root = puppet:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		puppet.PrimaryPart = root
+		for _, part in ipairs(puppet:GetDescendants()) do
+			if part:IsA("BasePart") and not part:FindFirstAncestorOfClass("Accessory") then
+				part.Anchored = (part == root)
+				part.Massless = part ~= root
+				part.CanCollide = false
+			end
+		end
+		root.Transparency = 1
+	end
+	puppet.Name = "Puppet"
+	puppet.Archivable = true
+	puppet.Parent = body
+	if puppet.PrimaryPart then puppet:PivotTo(cframe) end
+
+	local hum = puppet:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.EvaluateStateMachine = false
+		hum.RequiresNeck = false
+		hum.DisplayName = name
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+	Health.Setup(puppet)
+	local animateScript = puppet:FindFirstChild("Animate")
+	if animateScript then animateScript:Destroy() end
+	return body, puppet
+end
+
 function Lifecycle_API.Kill(plr, attacker, reason)
 	local body = findRawBody(plr)
 	if not body then return false end

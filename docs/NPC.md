@@ -32,6 +32,46 @@ local model, npc = Glacier.SpawnNPC("soldier", cframeAtFeet, { roam = 50 })
 | `sv_npc_max` | how many may be alive at once (32) |
 | `sv_npc_corpsetime` | seconds a body lies (15) |
 
+## The body
+
+**The same body a player has.** It gets the hull and the Puppet the
+lifecycle builds for every player (`Lifecycle.BuildBody`), from the same
+templates, with Health on the puppet. A gun goes in its hand the way a
+player's is held. Nothing is dressed on it and nothing is posed.
+
+- **Movement:** the server carries the hull the way a player's movement
+  carries theirs. It slides along walls, steps up anything under 2.2 studs,
+  stays on the floor down slopes, falls with `sv_gravity` off an edge, and
+  jumps with `sv_jump_impulse`. The puppet rides a hip's height above the
+  feet.
+- **Animation:** the server sends each NPC's state to clients (`NPCSync`):
+  root, look pitch, animation state (Idle / Walk / Sprint / Jump / Fall) and
+  speed, and weapon. That is what a player's client sends for its own body.
+  Every client draws NPCs with the code that draws other players: the same
+  interpolation, the same animation set, the same arms-only weapon pose and
+  the same aim with the look pitch. Reload, melee and death come as
+  one-shots (`NPCAnim`).
+- **Hitboxes:** shots hit an NPC by its hit boxes, rewound to when the shot
+  was fired, exactly like a player.
+
+### Animations
+
+An NPC plays the **players' animations** unless its kind swaps one by asset
+id:
+
+```lua
+animations = {
+    Walk = "rbxassetid://...",   -- any of Idle, Walk, Sprint, Jump, Fall
+    Melee = "rbxassetid://...",  -- played on each melee blow
+    Death = "rbxassetid://...",  -- played on death and held on its last frame
+}
+```
+
+They are carried on the puppet as `Anim_<Name>` attributes, and each client
+builds the body's set from the players' with these in their place. Players
+have no melee or death animation of their own, so without a swap a blow just
+lands and a body just goes still.
+
 ## Senses
 
 **`senses = "sight"`** (soldiers). It sees only **ahead**: a cone `fov`
@@ -79,9 +119,9 @@ losing a target it searches where they were last seen for `memory` seconds.
   ladder, a vault, a drop) is climbed or glided along to its far end. Place
   them in a map to teach NPCs a shortcut.
 - **Unsticking**, in stages: a hop, then a fresh route, then a step aside.
-- **Crowds.** NPCs route through each other and through players' server-side
-  hulls, and melee NPCs close on their own spot round the target. A horde
-  surrounds you rather than queueing.
+- **Crowds.** NPCs pass through each other the way players do, and route
+  through players' stale server-side hulls. Melee NPCs close on their own
+  spot round the target, so a horde surrounds you rather than queueing.
 - **A budget.** At most six routes are worked out at once across the server.
 
 ## Fighting
@@ -94,10 +134,9 @@ you and tightens as it settles, and it widens again while you move. It waits
 a `reaction` delay before the first shot, fires in bursts (automatic) or at a
 pace (semi-automatic), side-steps now and then, and reloads.
 
-**Melee** (`melee`, used when it has no gun) is a swing at `range` studs. It
-lands if you are still in reach when the swing comes down after `windup`
-seconds. With no `melee.anim` the arms are swung procedurally from however
-`build` posed them.
+**Melee** (`melee`, used when it has no gun) is a blow at `range` studs. It
+lands if you are still in reach after `windup` seconds. Its look is
+`animations.Melee`, if the kind has one.
 
 NPCs are tagged `AimAssistTarget` (controller aim assist helps onto them),
 keep their own collision group, and stay dead under `mp_respawn`.
@@ -111,7 +150,8 @@ All optional.
 | `displayName` | the kind's name | |
 | `health`, `armor`, `helmet` | 100, 0, false | |
 | `weapons` | none | item classes; one at random per spawn |
-| `melee` | none | `{ damage, range, cooldown, windup, anim }` |
+| `melee` | none | `{ damage, range, cooldown, windup }` |
+| `animations` | the players' | `{ Idle, Walk, Sprint, Jump, Fall, Melee, Death = asset id }` swaps |
 | `walkSpeed`, `runSpeed` | 10, 16 | a number, or `{ min, max }` rolled per spawn |
 | `senses` | `"sight"` | or `"omniscient"` |
 | `sight`, `fov`, `noticeTime` | 160, 120, 0.8 | studs, degrees, seconds to spot someone close and dead ahead |
@@ -125,13 +165,12 @@ All optional.
 | `hostile` | true | false: only fights whoever hurt it |
 | `agentRadius` | 1.8 | the width routes are planned for |
 | `corpseTime` | `sv_npc_corpsetime` | |
-| `appearance` | grey | `{ head, torso, arms, legs }` colours |
 | `sounds` | none | `{ melee = SoundKeys key }`; a gun brings its own |
-| `build(model, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |
+| `build(puppet, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |
 
 Spawn options: `weapon`, `team`, `roam`, `leash`. `npc` tables carry `id`,
-`name`, `model`, `humanoid`, `root`, `weapon`, `stats`, `state`, `target`,
-`home`, `roam` and `leash`.
+`name`, `body` (the hull), `model` (the puppet), `root`, `pos` (feet),
+`weapon`, `stats`, `state`, `target`, `home`, `roam` and `leash`.
 
 ## Not here yet
 

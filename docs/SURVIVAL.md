@@ -83,7 +83,7 @@ damage until you eat or drink. Both refill on respawn.
 | Medical | Bandage (hand), First Aid Kit (bench) |
 | Building | Workbench (hand), Barricade (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare), Ladder (climbable) |
 | Weapon | Pipe Club (bench) |
-| Enemies | Soldier (USP, M4A1 or Glock, helmet and vest), Zed |
+| Enemies | Soldier (USP, M4A1 or Glock), Zed |
 
 **Soldiers**: `npc_create soldier [count] [roam]` spawns them in front of
 you. Each patrols its own patch: 35 studs round where it was spawned, or
@@ -96,15 +96,18 @@ will not know you are there. Gunfire it hears from far off. A dead soldier
 drops its gun, and sometimes a ration bar, bandage or water bottle. Their
 guns come from the core pack; one this server lacks is skipped.
 
-**Zeds**: `npc_create zed [count]`. The shambling dead, after Call of Duty
+**Zeds**: `npc_create zed [count]`. The dead, after Call of Duty
 zombies: they always know where the closest player is, through any wall, and
 come for them by the shortest way round. Each rolls its own pace, so a horde
 has walkers and runners. A crowd spreads round you rather than queueing. A
 swipe takes 34; they have 150 health, and headshots count four times. A dead
 one sometimes leaves cloth, scrap or tape.
 
-The AI and the pathfinding behind both are in [NPC.md](NPC.md); their numbers
-are under SOLDIERS AND ZEDS in `Systems/Survival/Server.luau`.
+Both have a player's body and the players' animations, with nothing dressed
+on. A kind can swap any animation by asset id (`animations` in its
+definition), for example a zombie shamble or a swipe. The AI and the
+pathfinding behind both are in [NPC.md](NPC.md); their numbers are under
+SOLDIERS AND ZEDS in `Systems/Survival/Server.luau`.
 
 ## Making more
 

@@ -2,16 +2,28 @@
 -- Parent: Glacier1
 --
 -- NPCS: characters the server runs. A pack (or a gamemode) DEFINES a kind --
--- what it looks like, what it carries, how it notices you, how it fights --
--- and the engine spawns, moves, aims, shoots, swings and buries them.
+-- what it carries, how it notices you, how it fights -- and the engine
+-- spawns, moves, aims, shoots, swings and buries them.
 --
 --   Glacier.DefineNPC("soldier", { weapons = { "USP", "M4A1", "Glock" }, ... })
 --   Glacier.SpawnNPC("soldier", cframe, { roam = 40 })   -- or npc_create soldier 3
 --
--- WHAT ONE IS. A server-owned R6 Humanoid in workspace.NPCs, animated on the
--- server (every client sees the same thing with nothing to sync), with
--- Health on it like any rig: players' shots hit it through the ordinary
--- world trace, by the part they met, headshots and all.
+-- THE SAME BODY A PLAYER HAS. A hull and a Puppet, built by the lifecycle
+-- from the same templates (Lifecycle.BuildBody), Health on the puppet, the
+-- gun in its hand as a player's is held. Nothing is added to it -- no
+-- clothes, no scripted poses. It moves as a player's does: the hull is
+-- carried by the server (gravity, steps, walls, jumps -- the mover below),
+-- the puppet rides it a hip's height up, and the server sends each NPC's
+-- state -- root, look pitch, animation state and speed, weapon -- the way a
+-- player's client sends theirs (NPCSync). Every client draws it with the
+-- very code that draws other players: the same interpolation, the same
+-- animation set, the same weapon pose and aim. A KIND MAY SWAP an animation
+-- for its own (`animations = { Walk = id, Melee = id, Death = id }`),
+-- carried on the puppet as Anim_<Name> attributes; anything it does not
+-- swap is the players' own.
+--
+-- Shots hit it the way they hit a player: its hit boxes, rewound to when
+-- the shot was fired (WeaponServer, Rewound below).
 --
 -- TWO WAYS OF KNOWING WHERE YOU ARE (senses):
 --
@@ -30,20 +42,19 @@
 --                  not, and goes for them. Zombies.
 --
 -- WHERE IT GOES. It ROAMS within `roam` studs of where it spawned and will
--- not chase past `leash` from there: past that it holds the edge and then
--- walks back. Movement is the NAVIGATOR below: a straight line when the way
--- is open, PathfindingService round anything else, waypoints skipped when a
--- later one is in plain reach, a fresh route when the old one is blocked,
--- PathfindingLinks followed (a "Jump" label jumps, any other is climbed or
--- vaulted along), a staged way out of being stuck, and a crowd of melee
--- NPCs spreading round a target rather than queueing behind each other.
+-- not chase past `leash` from there. Movement is the NAVIGATOR below: a
+-- straight line when the way is open, PathfindingService round anything
+-- else, waypoints skipped when a later one is in plain reach, a fresh route
+-- when the old one is blocked, PathfindingLinks followed (a "Jump" label
+-- jumps, any other is climbed along), a staged way out of being stuck, and
+-- a melee crowd spreading round its target rather than queueing.
 --
 -- HOW IT FIGHTS. A gun is a real weapon from the registry -- its damage,
 -- range, falloff, armour rules, fire rate, magazine, reload, sound and
 -- tracer -- resolved by WeaponServer.ShootFrom against each player's hit
 -- boxes. The NPC adds the aim: an error cone that is wide when it has just
 -- spotted you and tightens as it settles, wider when you move, and a
--- reaction delay before the first shot. Or `melee`: a swing at arm's length.
+-- reaction delay before the first shot. Or `melee`: a blow at arm's length.
 --
 -- Console: npc_create <kind> [count] [roam], npc_list, npc_kill [kind],
 -- npc_clear. ai_disable 1 freezes them; ai_ignoreplayers 1 blinds them.
@@ -51,14 +62,11 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local PathfindingService = game:GetService("PathfindingService")
-local PhysicsService = game:GetService("PhysicsService")
 local CollectionService = game:GetService("CollectionService")
-local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local AnimDefs = require(ReplicatedStorage:WaitForChild("AnimDefs"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Health = require(script.Parent:WaitForChild("Health"))
@@ -67,14 +75,17 @@ local Registry = require(script.Parent:WaitForChild("Registry"))
 local FCVAR = Config.FCVAR
 local SERVER_CHEAT = FCVAR.REPLICATED + FCVAR.CHEAT
 
-local NPC_GROUP = "GlacierNPCs"
-local BODY_GROUP = "GlacierBodies"   -- players' hulls (PlayerLifecycleServer)
 local AIM_TAG = "AimAssistTarget"    -- controller aim assist helps onto these
-local HIP = 3                        -- an R6 root's height above its feet
 
 local THINK_EVERY = 0.15
 local REPATH_EVERY = 1.0
 local PATH_BUDGET = 6                -- routes being worked out at once, server-wide
+local SYNC_EVERY = 1 / 15            -- state to clients, like a player's PuppetSync
+local PLACE_EVERY = 0.1              -- the server's own copy of the body
+local HISTORY_SECONDS = 1            -- for rewound hit boxes
+local SYNC_BATCH = 7                 -- packets per NPCSync event (unreliable size limit)
+local STEP_UP = 2.2                  -- the highest step it walks up
+local HULL_W = 1.8                   -- the width it collides with walls at
 
 -- What a definition leaves out. Every field is optional.
 local DEFAULTS = {
@@ -84,7 +95,8 @@ local DEFAULTS = {
 	walkSpeed = 10,       -- roaming and searching
 	runSpeed = 16,        -- chasing; or { min, max }, rolled per spawn
 	weapons = {},         -- item classes; one picked at random per spawn
-	melee = nil,          -- { damage, range, cooldown, windup, anim } -- used when unarmed
+	melee = nil,          -- { damage, range, cooldown, windup } -- used when unarmed
+	animations = nil,     -- { Idle/Walk/Sprint/Jump/Fall/Melee/Death = asset id } swaps
 
 	senses = "sight",     -- "sight" or "omniscient" (see the top of this file)
 	sight = 160,          -- studs it can see a standing player at
@@ -109,15 +121,14 @@ local DEFAULTS = {
 	hostile = true,       -- false: only fights whoever hurt it
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
-	appearance = nil,     -- { head, torso, arms, legs = Color3 }
-	sounds = nil,         -- { melee = SoundKeys key } -- the gun brings its own
-	build = nil,          -- function(model, npc): dress it after it is built
+	sounds = nil,         -- { melee = SoundKeys key } -- a gun brings its own
+	build = nil,          -- function(puppet, npc), after it is built
 	onSpawn = nil,        -- function(npc)
 	onDeath = nil,        -- function(npc, killer)
 }
 
 local defs = {}    -- [lower name] = def (defaults filled)
-local live = {}    -- [model] = npc
+local live = {}    -- [puppet] = npc
 local nextId = 0
 
 local folder = workspace:FindFirstChild("NPCs")
@@ -127,14 +138,15 @@ if not folder then
 	folder.Parent = workspace
 end
 
--- Their own collision group: the server's copy of a player's hull stands
--- wherever that player spawned (the client moves its own), and an NPC
--- walking into that would be stopped by a wall nobody can see.
-pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, NPC_GROUP)
-pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, BODY_GROUP)
-pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, NPC_GROUP, BODY_GROUP, false)
+local NPCSync = Instance.new("UnreliableRemoteEvent")
+NPCSync.Name = "NPCSync"
+NPCSync.Parent = ReplicatedStorage
+local NPCAnim = Instance.new("RemoteEvent")
+NPCAnim.Name = "NPCAnim"
+NPCAnim.Parent = ReplicatedStorage
 
--- And routes go through those hulls too, for the same reason.
+-- Routes go through players' hulls: the server's copy of one stands
+-- wherever that player spawned (the client moves its own).
 local function passThrough(inst)
 	if inst:FindFirstChildOfClass("PathfindingModifier") then return end
 	local m = Instance.new("PathfindingModifier")
@@ -148,6 +160,7 @@ workspace.ChildAdded:Connect(maybeHull)
 for _, child in ipairs(workspace:GetChildren()) do maybeHull(child) end
 
 local function weaponServer() return Registry.WeaponServer end
+local function lifecycle() return Registry.Lifecycle end
 
 local function rand(lo, hi) return lo + math.random() * (hi - lo) end
 local function pick(range)
@@ -155,6 +168,7 @@ local function pick(range)
 	return range
 end
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
+local function yawCF(yaw) return CFrame.Angles(0, yaw, 0) end
 
 --=====================================================================
 -- DEFINITIONS
@@ -183,72 +197,10 @@ end
 -- THE BODY
 --=====================================================================
 
-local function buildRig(def)
-	local a = def.appearance or {}
-	local rig
-	local ok, made = pcall(function()
-		local desc = Instance.new("HumanoidDescription")
-		desc.HeadColor = a.head or Color3.fromRGB(204, 142, 105)
-		desc.TorsoColor = a.torso or Color3.fromRGB(90, 96, 110)
-		desc.LeftArmColor = a.arms or desc.TorsoColor
-		desc.RightArmColor = a.arms or desc.TorsoColor
-		desc.LeftLegColor = a.legs or Color3.fromRGB(60, 64, 72)
-		desc.RightLegColor = a.legs or Color3.fromRGB(60, 64, 72)
-		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R6)
-	end)
-	if ok and made then
-		rig = made
-	else
-		-- The place's own rig, made walkable again (it is stored set up as a
-		-- puppet: anchored root, nothing colliding).
-		local template = ReplicatedStorage:FindFirstChild("R6Rig")
-		if not template then return nil, "could not build a rig: " .. tostring(made) end
-		rig = template:Clone()
-		for _, part in ipairs(rig:GetDescendants()) do
-			if part:IsA("BasePart") then
-				part.CanCollide = part.Name == "Torso" or part.Name == "Head"
-			end
-		end
-	end
-
-	-- No scripts of its own: Roblox's Animate and health regen would fight
-	-- the ones here.
-	for _, d in ipairs(rig:GetDescendants()) do
-		if d:IsA("LuaSourceContainer") then d:Destroy() end
-	end
-
-	for _, part in ipairs(rig:GetDescendants()) do
-		if part:IsA("BasePart") then
-			part.Anchored = false
-			part.Massless = false
-			part.CollisionGroup = NPC_GROUP
-			-- Shots meet the limbs you can see, not the invisible root box
-			-- inside the torso.
-			part.CanQuery = part.Name ~= "HumanoidRootPart"
-		end
-	end
-
-	local root = rig:FindFirstChild("HumanoidRootPart")
-	if not root then rig:Destroy() return nil, "rig has no HumanoidRootPart" end
-	rig.PrimaryPart = root
-
-	local hum = rig:FindFirstChildOfClass("Humanoid")
-	if not hum then rig:Destroy() return nil, "rig has no Humanoid" end
-	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	hum.BreakJointsOnDeath = true
-	hum.RequiresNeck = true
-
-	-- Other NPCs plan straight through it: a crowd sorts itself out by
-	-- bumping, and routing round each other sends them the long way.
-	passThrough(rig)
-	return rig
-end
-
--- The gun in its right hand, the way a player's body holds one.
-local function attachWeapon(rig, class)
+-- The gun in its right hand, exactly as a player's body holds one.
+local function attachWeapon(puppet, class)
 	local template = class and ItemRegistry.Model(class)
-	local arm = rig:FindFirstChild("Right Arm")
+	local arm = puppet:FindFirstChild("Right Arm")
 	if not (template and arm) then return nil end
 
 	local weapon = template:Clone()
@@ -278,74 +230,23 @@ local function attachWeapon(rig, class)
 	grip.C0 = armGrip and armGrip.CFrame or (CFrame.new(0, -1, 0) * CFrame.Angles(-math.pi / 2, 0, 0))
 	grip.C1 = weaponGrip and weaponGrip.CFrame or CFrame.identity
 	grip.Parent = arm
-	weapon.Parent = rig
+	weapon.Parent = puppet
 	return weapon
 end
 
-local function loadTrack(animator, def, priority, looped)
-	if type(def) ~= "table" or type(def.id) ~= "string" then return nil end
-	local anim = Instance.new("Animation")
-	anim.AnimationId = def.id
-	local ok, track = pcall(animator.LoadAnimation, animator, anim)
-	if not ok or not track then return nil end
-	track.Priority = def.priority or priority
-	track.Looped = looped
-	return track
-end
-
-local function loadTracks(npc)
-	local animator = npc.humanoid:FindFirstChildOfClass("Animator")
-	if not animator then
-		animator = Instance.new("Animator")
-		animator.Parent = npc.humanoid
+-- How far the root stands above the feet, read off the rig at rest.
+local function hipOf(puppet)
+	local root = puppet.PrimaryPart
+	local lowest = nil
+	for _, name in ipairs({ "Left Leg", "Right Leg", "LeftFoot", "RightFoot" }) do
+		local part = puppet:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			local bottom = part.Position.Y - part.Size.Y / 2
+			lowest = lowest and math.min(lowest, bottom) or bottom
+		end
 	end
-	npc.tracks = {}
-	for _, name in ipairs({ "Idle", "Walk", "Sprint", "Jump", "Fall" }) do
-		npc.tracks[name] = loadTrack(animator, AnimDefs.PUPPET[name], Enum.AnimationPriority.Movement, true)
-	end
-	npc.weaponTracks = {}
-	if npc.stats then
-		local set = AnimDefs.WeaponSet(npc.stats, true)
-		npc.weaponTracks.Idle = loadTrack(animator, set.Idle, Enum.AnimationPriority.Action, true)
-		npc.weaponTracks.Fire = loadTrack(animator, set.Fire, Enum.AnimationPriority.Action3, false)
-		npc.weaponTracks.Reload = loadTrack(animator, set.Reload, Enum.AnimationPriority.Action3, false)
-	end
-	local melee = npc.def.melee
-	if type(melee) == "table" and melee.anim then
-		npc.weaponTracks.Melee = loadTrack(animator, { id = melee.anim }, Enum.AnimationPriority.Action3, false)
-	end
-end
-
-local function playLocomotion(npc)
-	local root = npc.root
-	local vel = root.AssemblyLinearVelocity
-	local speed = flat(vel).Magnitude
-	local hstate = npc.humanoid:GetState()
-
-	local want = "Idle"
-	if npc.gliding then
-		want = "Idle"
-	elseif hstate == Enum.HumanoidStateType.Freefall then
-		want = "Fall"
-	elseif hstate == Enum.HumanoidStateType.Jumping then
-		want = npc.tracks.Jump and "Jump" or "Fall"
-	elseif speed > 1.5 then
-		want = (speed > npc.walkSpeed + 2 and npc.tracks.Sprint) and "Sprint" or "Walk"
-	end
-
-	local track = npc.tracks[want] or npc.tracks.Idle
-	if track ~= npc.anim then
-		if npc.anim then npc.anim:Stop(0.2) end
-		if track then track:Play(0.2) end
-		npc.anim = track
-	end
-	if track and (want == "Walk" or want == "Sprint") then
-		track:AdjustSpeed(math.clamp(speed / 16, 0.5, 1.6))
-	end
-
-	-- The gun held up whenever it has one, over whatever the legs do.
-	local hold = npc.weaponTracks.Idle
-	if hold and not hold.IsPlaying then hold:Play(0.2) end
+	if not (root and lowest) then return 3 end
+	return math.clamp(root.Position.Y - lowest, 1, 8)
 end
 
 --=====================================================================
@@ -413,11 +314,11 @@ local function motionOf(plr)
 	local ws = weaponServer()
 	if ws and ws.MotionNow then
 		local pos, speed, crouched, grounded = ws.MotionNow(plr)
-		if pos then return pos - Vector3.new(0, HIP, 0), speed, crouched, grounded end
+		if pos then return pos - Vector3.new(0, 3, 0), speed, crouched, grounded end
 	end
 	local puppet = Glacier.PuppetOf(plr)
 	if not puppet then return nil end
-	return puppet:GetPivot().Position - Vector3.new(0, HIP, 0), 0, false, true
+	return puppet:GetPivot().Position - Vector3.new(0, 3, 0), 0, false, true
 end
 
 -- HOW MUCH NOISE FEET MAKE, as a share of a run: still is silent, crouching
@@ -441,34 +342,43 @@ local function visibility(speed, crouched)
 	return 1
 end
 
-local losParams = RaycastParams.new()
-losParams.FilterType = Enum.RaycastFilterType.Exclude
+-- Rays that only meet what is solid (RespectCanCollide), past every
+-- player's body (the server's hulls are stale, and a player is what is
+-- being looked AT), the NPCs, effects and items on the floor. Rebuilt once
+-- a frame.
+local solidParams = RaycastParams.new()
+solidParams.FilterType = Enum.RaycastFilterType.Exclude
+solidParams.RespectCanCollide = true
+local solidAt = -1
+local frameNo = 0          -- counted by the Heartbeat below
 
--- The things a line of sight or a straight walk looks straight through:
--- every player's body (the server's hulls are stale, and a player is what is
--- being looked AT), the NPCs, and effects.
-local function seeThrough(extra)
-	local ignore = { folder, workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("SurvivalDrops") }
-	for _, plr in ipairs(Players:GetPlayers()) do
-		local body = Glacier.RawBody(plr)
-		if body then table.insert(ignore, body) end
+local function solid()
+	if frameNo ~= solidAt then
+		solidAt = frameNo
+		local ignore = { folder, workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("SurvivalDrops") }
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local body = Glacier.RawBody(plr)
+			if body then table.insert(ignore, body) end
+		end
+		solidParams.FilterDescendantsInstances = ignore
 	end
-	if extra then table.insert(ignore, extra) end
-	return ignore
+	return solidParams
 end
 
 -- Nothing solid between the two points.
 local function clearLine(from, to)
-	losParams.FilterDescendantsInstances = seeThrough()
 	local delta = to - from
 	if delta.Magnitude < 1e-3 then return true end
-	local hit = workspace:Raycast(from, delta, losParams)
+	local hit = workspace:Raycast(from, delta, solid())
 	return hit == nil or hit.Distance >= delta.Magnitude - 1.5
 end
 
 local function eyeOf(npc)
-	local head = npc.head
-	return (head and head.Parent) and head.Position or (npc.root.Position + Vector3.new(0, 1.5, 0))
+	return npc.pos + Vector3.new(0, npc.hip + 1.5, 0)
+end
+
+local function facingOf(npc)
+	return yawCF(npc.yaw).LookVector
 end
 
 -- Something worth looking at: turn to it, and go and see.
@@ -483,8 +393,7 @@ end
 local function perceiveSight(npc, now, dt)
 	local def = npc.def
 	local eye = eyeOf(npc)
-	local facing = flat(npc.root.CFrame.LookVector)
-	facing = facing.Magnitude > 1e-3 and facing.Unit or Vector3.new(0, 0, -1)
+	local facing = facingOf(npc)
 	local half = def.fov / 2
 	local alert = now < (npc.alertUntil or 0)
 	npc.awareness = npc.awareness or setmetatable({}, { __mode = "k" })
@@ -521,7 +430,7 @@ local function perceiveSight(npc, now, dt)
 				local loud = footstepNoise(speed, crouched)
 				if loud > 0 then
 					local radius = def.hearing * loud
-					local feetDist = (feet - (npc.root.Position - Vector3.new(0, HIP, 0))).Magnitude
+					local feetDist = (feet - npc.pos).Magnitude
 					if feetDist <= radius and (feetDist <= radius * 0.6 or clearLine(eye, point)) then
 						heard = true
 						aw = math.max(aw, 0.5) + 0.5 * dt
@@ -557,20 +466,110 @@ end
 -- OMNISCIENT SENSES: the closest living player, wherever they are.
 local function perceiveAll(npc)
 	if Config.Values.ai_ignoreplayers then return nil end
-	local pos = npc.root.Position
+	local eye = eyeOf(npc)
 	local best, bestPoint, bestScore = nil, nil, math.huge
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if wants(npc, plr) and Glacier.IsAlive(plr) and not friendOf(npc, plr) then
 			local point = aimPointOf(plr, false)
 			if point then
-				local dist = (point - pos).Magnitude
+				local dist = (point - eye).Magnitude
 				local score = (plr == npc.target) and dist * 0.8 or dist
 				if score < bestScore then best, bestPoint, bestScore = plr, point, score end
 			end
 		end
 	end
-	if best then return best, bestPoint, (bestPoint - eyeOf(npc)).Magnitude end
+	if best then return best, bestPoint, (bestPoint - eye).Magnitude end
 	return nil
+end
+
+--=====================================================================
+-- THE MOVER
+--=====================================================================
+-- What carries the hull, as a player's own movement carries theirs: towards
+-- `moveTo` at `moveSpeed`, sliding along walls (a box swept at shin height
+-- and up, so a step does not stop it), stepping up anything under STEP_UP,
+-- held to the floor on the way down a slope, falling under sv_gravity off an
+-- edge, and jumping with sv_jump_impulse when asked.
+
+local function sweep(npc, delta)
+	local height = 5 - STEP_UP - 0.2
+	local size = Vector3.new(HULL_W, height, HULL_W)
+	local center = npc.pos + Vector3.new(0, STEP_UP + 0.1 + height / 2, 0)
+	local out = Vector3.zero
+	local remaining = delta
+	for _ = 1, 3 do
+		if remaining.Magnitude < 1e-4 then break end
+		local hit = workspace:Blockcast(CFrame.new(center + out), size, remaining, solid())
+		if not hit then
+			out += remaining
+			break
+		end
+		local move = remaining.Unit * math.max(hit.Distance - 0.05, 0)
+		out += move
+		local n = flat(hit.Normal)
+		if n.Magnitude < 1e-3 then break end
+		n = n.Unit
+		local left = remaining - move
+		remaining = left - n * left:Dot(n)
+		npc.vel -= n * math.min(npc.vel:Dot(n), 0)
+	end
+	return out
+end
+
+local function moveBody(npc, dt)
+	local desired = Vector3.zero
+	if npc.moveTo then
+		local d = flat(npc.moveTo - npc.pos)
+		local dist = d.Magnitude
+		if dist > 0.15 then
+			desired = d.Unit * math.min(npc.moveSpeed, dist / math.max(dt, 1e-3))
+		end
+	end
+	local accel = npc.grounded and 12 or 3
+	npc.vel = npc.vel:Lerp(desired, math.clamp(accel * dt, 0, 1))
+	local delta = npc.vel * dt
+	if delta.Magnitude > 1e-4 then delta = sweep(npc, delta) end
+	local pos = npc.pos + delta
+
+	if npc.jump and npc.grounded then
+		npc.vy = tonumber(Config.Values.sv_jump_impulse) or 24.4
+		npc.grounded = false
+		npc.jumpedAt = os.clock()
+	end
+	npc.jump = false
+
+	npc.vy -= (tonumber(Config.Values.sv_gravity) or 72.7) * dt
+	local fall = npc.vy * dt
+	local reach = STEP_UP + math.max(-fall, 0) + (npc.grounded and 1.2 or 0.05)
+	local floor = npc.vy <= 0 and workspace:Raycast(pos + Vector3.new(0, STEP_UP, 0), Vector3.new(0, -reach, 0), solid())
+	if floor then
+		pos = Vector3.new(pos.X, floor.Position.Y, pos.Z)
+		npc.vy = 0
+		npc.grounded = true
+	else
+		if fall > 0 and workspace:Raycast(pos + Vector3.new(0, 5, 0), Vector3.new(0, fall + 0.1, 0), solid()) then
+			npc.vy, fall = 0, 0   -- a ceiling
+		end
+		pos += Vector3.new(0, fall, 0)
+		npc.grounded = false
+	end
+	npc.pos = pos
+end
+
+-- Turned towards a point, level, at most `rate` degrees a second -- a turn,
+-- not a snap.
+local function turnToward(npc, point, dt, rate)
+	local d = flat(point - npc.pos)
+	if d.Magnitude < 0.1 then return true end
+	local want = math.atan2(-d.X, -d.Z)
+	local diff = (want - npc.yaw + math.pi) % (2 * math.pi) - math.pi
+	local maxStep = math.rad(rate) * dt
+	if math.abs(diff) <= maxStep then
+		npc.yaw = want
+		return true
+	end
+	npc.yaw += math.sign(diff) * maxStep
+	return false
 end
 
 --=====================================================================
@@ -578,8 +577,7 @@ end
 --=====================================================================
 
 local function groundBelow(position, depth)
-	losParams.FilterDescendantsInstances = seeThrough()
-	local hit = workspace:Raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -(depth or 60), 0), losParams)
+	local hit = workspace:Raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -(depth or 60), 0), solid())
 	return hit and hit.Position or nil
 end
 
@@ -594,31 +592,25 @@ local function leashed(npc, goal)
 end
 
 -- CAN IT JUST WALK THERE? Open ground, nothing in the way at the knee or
--- the chest, no big climb or drop, and floor all the way (sampled) -- the
--- common case in a field, and far smoother than waypoints.
-local function walkable(npc, from, to)
+-- the chest, no big climb or drop, and floor all the way (sampled).
+local function walkable(from, to)
 	local d = flat(to - from)
 	local dist = d.Magnitude
 	if dist < 0.5 then return true end
 	if dist > 90 or math.abs(to.Y - from.Y) > 2.5 then return false end
-	losParams.FilterDescendantsInstances = seeThrough()
+	local params = solid()
 	local dir = d.Unit * dist
 	for _, lift in ipairs({ 1.0, 2.6 }) do   -- knee and chest, from the feet
-		local origin = Vector3.new(from.X, from.Y + lift, from.Z)
-		if workspace:Raycast(origin, dir, losParams) then return false end
+		if workspace:Raycast(Vector3.new(from.X, from.Y + lift, from.Z), dir, params) then return false end
 	end
-	-- Floor under the way, every few studs: no walking off a roof.
 	local steps = math.clamp(math.floor(dist / 6), 1, 8)
 	for i = 1, steps do
 		local at = from + d.Unit * (dist * i / steps)
-		local floor = workspace:Raycast(Vector3.new(at.X, from.Y + 2, at.Z), Vector3.new(0, -6, 0), losParams)
-		if not floor then return false end
+		if not workspace:Raycast(Vector3.new(at.X, from.Y + 2, at.Z), Vector3.new(0, -6, 0), params) then
+			return false
+		end
 	end
 	return true
-end
-
-local function feetOf(npc)
-	return npc.root.Position - Vector3.new(0, HIP, 0)
 end
 
 local pathsInFlight = 0
@@ -632,7 +624,7 @@ end
 local function stop(npc)
 	clearPath(npc)
 	npc.goal = nil
-	npc.humanoid:Move(Vector3.zero)
+	npc.moveTo = nil
 end
 
 local function directTo(npc, goal)
@@ -646,9 +638,9 @@ end
 -- (at most PATH_BUDGET at once across the server), heading straight meanwhile.
 local function travelTo(npc, goal, now)
 	goal = leashed(npc, goal)
-	local from = feetOf(npc)
+	local from = npc.pos
 
-	if walkable(npc, from, goal) then
+	if walkable(from, goal) then
 		npc.goal = goal
 		directTo(npc, goal)
 		return
@@ -661,8 +653,7 @@ local function travelTo(npc, goal, now)
 		return
 	end
 	npc.goal = goal
-	-- Nothing to follow yet: start that way while the route is worked out.
-	if not npc.waypoints then npc.humanoid:MoveTo(goal) end
+	if not npc.waypoints then npc.moveTo = goal end
 	if npc.computing or pathsInFlight >= PATH_BUDGET then return end
 	if now < (npc.nextPathAt or 0) then return end
 	npc.computing = true
@@ -682,7 +673,7 @@ local function travelTo(npc, goal, now)
 			-- as Danger with a PathfindingModifier.
 			Costs = { Water = 20, Danger = 25, DangerZone = math.huge },
 		})
-		local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
+		local ok = pcall(path.ComputeAsync, path, npc.pos + Vector3.new(0, 2.5, 0), goal)
 		pathsInFlight -= 1
 		npc.computing = false
 		if not npc.alive or npc.pathToken ~= token then return end
@@ -709,25 +700,19 @@ end
 
 -- A link's far end, climbed or vaulted along rather than walked.
 local function glide(npc, to)
-	local from = npc.root.Position
-	local target = to + Vector3.new(0, HIP, 0)
-	local dist = (target - from).Magnitude
-	npc.gliding = { from = from, to = target, t = 0, time = math.max(dist / 8, 0.2) }
-	npc.humanoid.PlatformStand = true
+	local dist = (to - npc.pos).Magnitude
+	npc.gliding = { from = npc.pos, to = to, t = 0, time = math.max(dist / 8, 0.2) }
 end
 
 local function stepGlide(npc, dt)
 	local g = npc.gliding
 	g.t += dt
 	local a = math.clamp(g.t / g.time, 0, 1)
-	local pos = g.from:Lerp(g.to, a)
-	local look = flat(g.to - g.from)
-	local rot = look.Magnitude > 0.1 and CFrame.lookAt(Vector3.zero, look) or npc.root.CFrame.Rotation
-	npc.root.CFrame = CFrame.new(pos) * rot
-	npc.root.AssemblyLinearVelocity = Vector3.zero
+	npc.pos = g.from:Lerp(g.to, a)
+	npc.vel, npc.vy = Vector3.zero, 0
 	if a >= 1 then
 		npc.gliding = nil
-		npc.humanoid.PlatformStand = false
+		npc.grounded = true
 	end
 end
 
@@ -735,15 +720,15 @@ local function followPath(npc, now)
 	local wps = npc.waypoints
 	if not wps or not npc.wp then return end
 	local wp = wps[npc.wp]
-	local feet = feetOf(npc)
+	local feet = npc.pos
 
 	-- Reached: on to the next.
-	while wp and flat(wp.Position - feet).Magnitude < 2 and math.abs(wp.Position.Y - feet.Y) < 3.5 do
+	while wp and flat(wp.Position - feet).Magnitude < 1.5 and math.abs(wp.Position.Y - feet.Y) < 3.5 do
 		-- A LINK starts here: jump it, or climb along it to its far end.
 		if wp.Label and wp.Action == Enum.PathWaypointAction.Custom and wps[npc.wp + 1] then
 			npc.wp += 1
 			if wp.Label == "Jump" then
-				npc.humanoid.Jump = true
+				npc.jump = true
 			else
 				glide(npc, wps[npc.wp].Position)
 				return
@@ -755,7 +740,7 @@ local function followPath(npc, now)
 	end
 	if not wp then
 		clearPath(npc)
-		npc.humanoid:Move(Vector3.zero)
+		npc.moveTo = nil
 		return
 	end
 
@@ -769,7 +754,7 @@ local function followPath(npc, now)
 			for j = npc.wp, k - 1 do
 				if wps[j].Action ~= Enum.PathWaypointAction.Walk then clean = false break end
 			end
-			if clean and walkable(npc, feet, wps[k].Position) then
+			if clean and walkable(feet, wps[k].Position) then
 				npc.wp = k
 				wp = wps[k]
 				break
@@ -777,48 +762,30 @@ local function followPath(npc, now)
 		end
 	end
 
-	if wp.Action == Enum.PathWaypointAction.Jump then npc.humanoid.Jump = true end
-	npc.humanoid:MoveTo(wp.Position)
+	if wp.Action == Enum.PathWaypointAction.Jump then npc.jump = true end
+	npc.moveTo = wp.Position
 
 	-- STUCK: meant to be moving and is not. A hop; then a fresh route; then
 	-- a step to one side and another route.
-	local speed = npc.root.AssemblyLinearVelocity.Magnitude
-	if speed < 0.6 then
+	if npc.vel.Magnitude < 0.6 and npc.grounded then
 		npc.stuckSince = npc.stuckSince or now
 		local stuck = now - npc.stuckSince
 		if stuck > 0.8 and not npc.stuckHop then
 			npc.stuckHop = true
-			npc.humanoid.Jump = true
+			npc.jump = true
 		elseif stuck > 1.6 and not npc.stuckRepath then
 			npc.stuckRepath = true
 			npc.pathAt, npc.nextPathAt = 0, 0
 			npc.direct = false
 		elseif stuck > 2.6 then
 			npc.stuckSince, npc.stuckHop, npc.stuckRepath = nil, nil, nil
-			local side = npc.root.CFrame.RightVector * (math.random() < 0.5 and -1 or 1) * 4
-			npc.humanoid:MoveTo(npc.root.Position + side)
+			local right = yawCF(npc.yaw).RightVector
+			directTo(npc, npc.pos + right * (math.random() < 0.5 and -1 or 1) * 4)
 			npc.pathAt, npc.nextPathAt = 0, 0
 		end
 	else
 		npc.stuckSince, npc.stuckHop, npc.stuckRepath = nil, nil, nil
 	end
-end
-
--- Turned towards a point, level, at most `rate` degrees a second -- a turn,
--- not a snap.
-local function turnToward(npc, point, dt, rate)
-	local root = npc.root
-	local pos = root.Position
-	local d = flat(point - pos)
-	if d.Magnitude < 0.1 then return true end
-	local want = math.atan2(-d.X, -d.Z)
-	local _, have = root.CFrame:ToEulerAnglesYXZ()
-	local diff = (want - have + math.pi) % (2 * math.pi) - math.pi
-	local maxStep = math.rad(rate) * dt
-	local turned = math.abs(diff) <= maxStep
-	local yaw = turned and want or (have + math.sign(diff) * maxStep)
-	root.CFrame = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
-	return turned
 end
 
 --=====================================================================
@@ -842,13 +809,16 @@ local function engageRange(npc)
 	return npc.stats.isAuto and 140 or 70
 end
 
+local function oneShot(npc, name)
+	NPCAnim:FireAllClients(npc.model, name, npc.weapon or "")
+end
+
 local function reload(npc, now)
 	local stats = npc.stats
 	npc.reloadUntil = now + ((stats and stats.reloadTime) or 2)
-	local track = npc.weaponTracks.Reload
-	if track then track:Play(0.1) end
+	oneShot(npc, "Reload")
 	local key = weaponSoundKey(stats, "Reload")
-	if key then soundAt(key, npc.root.Position) end
+	if key then soundAt(key, npc.pos) end
 end
 
 local function shoot(npc, now)
@@ -883,12 +853,10 @@ local function shoot(npc, now)
 	npc.lastPoint, npc.lastPointAt = point, now
 	local spread = def.spread * settle + math.min(moving * 0.08, 3)
 
+	-- The body fires (the client plays its Fire off the shot's own packet).
 	local dir = cone((point - origin).Unit, spread)
 	ws.ShootFrom(npc.model, npc.weapon, origin, dir, { damageScale = def.damageScale, stats = stats })
 	npc.ammo -= 1
-
-	local track = npc.weaponTracks.Fire
-	if track then track:Play(0.02) end
 	soundAt(weaponSoundKey(stats, "Fire"), origin)
 
 	-- PACE: bursts for an automatic, a steady trigger finger otherwise.
@@ -906,30 +874,9 @@ local function shoot(npc, now)
 	end
 end
 
--- THE SWING with no animation of its own: both arms raised a little, then
--- brought down hard, then back to however they were held.
-local function swingArms(npc, windup)
-	local torso = npc.model:FindFirstChild("Torso")
-	if not torso then return end
-	for name, sign in pairs({ ["Right Shoulder"] = 1, ["Left Shoulder"] = -1 }) do
-		local joint = torso:FindFirstChild(name)
-		local base = npc.shoulders and npc.shoulders[name]
-		if joint and base then
-			local up = TweenService:Create(joint, TweenInfo.new(windup, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ C0 = base * CFrame.Angles(0, 0, sign * math.rad(35)) })
-			local down = TweenService:Create(joint, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-				{ C0 = base * CFrame.Angles(0, 0, -sign * math.rad(55)) })
-			local back = TweenService:Create(joint, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ C0 = base })
-			up.Completed:Connect(function() down:Play() end)
-			down.Completed:Connect(function() back:Play() end)
-			up:Play()
-		end
-	end
-end
-
--- MELEE: a swing at arm's length. It lands if the target is still in reach
--- when the swing comes down.
+-- MELEE: a blow at arm's length. It lands if the target is still in reach
+-- when the swing comes down. The body plays the kind's Melee animation if
+-- it has one (animations.Melee); players have none of their own.
 local function melee(npc, now)
 	local m = npc.def.melee
 	if type(m) ~= "table" or not npc.target then return end
@@ -938,19 +885,17 @@ local function melee(npc, now)
 	local point = aimPointOf(target, false)
 	if not point then return end
 	local reach = m.range or 3.5
-	local d = point - npc.root.Position
+	local d = point - (npc.pos + Vector3.new(0, npc.hip, 0))
 	if flat(d).Magnitude > reach + 0.5 or math.abs(d.Y) > 4 then return end
 
 	npc.nextMelee = now + (m.cooldown or 1.2)
-	local windup = m.windup or 0.3
-	local track = npc.weaponTracks.Melee
-	if track then track:Play(0.05) else swingArms(npc, windup) end
+	oneShot(npc, "Melee")
 
-	task.delay(windup, function()
+	task.delay(m.windup or 0.3, function()
 		if not npc.alive or not Glacier.IsAlive(target) then return end
 		local p2 = aimPointOf(target, false)
 		if not p2 then return end
-		local d2 = p2 - npc.root.Position
+		local d2 = p2 - (npc.pos + Vector3.new(0, npc.hip, 0))
 		if flat(d2).Magnitude <= reach + 1.25 and math.abs(d2.Y) <= 4.5 then
 			Glacier.Damage(target, m.damage or 25, { hitPart = "Torso", attacker = npc.model })
 			local key = npc.def.sounds and npc.def.sounds.melee
@@ -972,7 +917,6 @@ end
 
 local function think(npc, now, dt)
 	local def = npc.def
-	local hum = npc.humanoid
 	local was = npc.state
 
 	local seen, point, dist
@@ -1016,15 +960,16 @@ local function think(npc, now, dt)
 		npc.state = "search"
 	end
 
+	npc.faceMove = true
 	if npc.state == "attack" then
-		hum.WalkSpeed = npc.walkSpeed
-		hum.AutoRotate = false
+		npc.faceMove = false
 		if not npc.stats then
 			-- Melee: keep closing to its place round the target.
-			hum.WalkSpeed = npc.runSpeed
-			local feet = select(1, motionOf(npc.target))
+			npc.moveSpeed = npc.runSpeed
+			local feet = motionOf(npc.target)
 			if feet then travelTo(npc, slotAround(npc, feet), now) end
 		else
+			npc.moveSpeed = npc.walkSpeed
 			-- Arriving from a chase: stop running the old path, and plant
 			-- before the first side-step.
 			if was ~= "attack" then
@@ -1034,23 +979,21 @@ local function think(npc, now, dt)
 			-- A side-step now and then, so it is not a standing target.
 			if now >= (npc.nextStrafe or 0) then
 				npc.nextStrafe = now + rand(1.5, 3.5)
-				local side = npc.root.CFrame.RightVector * (math.random() < 0.5 and -1 or 1) * rand(3, 7)
-				local spot = leashed(npc, feetOf(npc) + side)
-				if walkable(npc, feetOf(npc), spot) then directTo(npc, spot) else stop(npc) end
+				local right = yawCF(npc.yaw).RightVector
+				local spot = leashed(npc, npc.pos + right * (math.random() < 0.5 and -1 or 1) * rand(3, 7))
+				if walkable(npc.pos, spot) then directTo(npc, spot) else stop(npc) end
 			end
 		end
 	elseif npc.state == "chase" then
-		hum.WalkSpeed = npc.runSpeed
-		hum.AutoRotate = true
-		local feet = select(1, motionOf(npc.target)) or (npc.lastSeenPos - Vector3.new(0, 1.5 + HIP, 0))
+		npc.moveSpeed = npc.runSpeed
+		local feet = motionOf(npc.target) or (npc.lastSeenPos - Vector3.new(0, 4.5, 0))
 		-- Close in on melee: its own place round them.
-		if not npc.stats and (feet - feetOf(npc)).Magnitude < 12 then feet = slotAround(npc, feet) end
+		if not npc.stats and (feet - npc.pos).Magnitude < 12 then feet = slotAround(npc, feet) end
 		travelTo(npc, feet, now)
 	elseif npc.state == "search" then
-		hum.WalkSpeed = npc.walkSpeed
-		hum.AutoRotate = true
-		local goal = npc.lastSeenPos and leashed(npc, npc.lastSeenPos - Vector3.new(0, 1.5 + HIP, 0))
-		if goal and flat(goal - feetOf(npc)).Magnitude > 3 then
+		npc.moveSpeed = npc.walkSpeed
+		local goal = npc.lastSeenPos and leashed(npc, npc.lastSeenPos - Vector3.new(0, 4.5, 0))
+		if goal and flat(goal - npc.pos).Magnitude > 3 then
 			travelTo(npc, goal, now)
 		else
 			stop(npc)
@@ -1058,20 +1001,17 @@ local function think(npc, now, dt)
 	elseif npc.state == "investigate" then
 		-- Turn to it first; then, if it is out of sight or far, go and see.
 		if was ~= "investigate" then npc.investigateFrom = now end
-		hum.WalkSpeed = npc.walkSpeed * 0.8
+		npc.moveSpeed = npc.walkSpeed * 0.8
 		local goal = leashed(npc, npc.investigatePos)
-		if flat(goal - feetOf(npc)).Magnitude > 6 and now - (npc.investigateFrom or now) > 0.8 then
-			hum.AutoRotate = true
+		if flat(goal - npc.pos).Magnitude > 6 and now - (npc.investigateFrom or now) > 0.8 then
 			travelTo(npc, goal, now)
 		else
-			hum.AutoRotate = false
+			npc.faceMove = false
 			stop(npc)
 		end
 	elseif npc.state == "roam" then
-		hum.WalkSpeed = npc.walkSpeed * 0.6
-		hum.AutoRotate = true
-		local home = flat(feetOf(npc) - npc.home).Magnitude
-		if home > npc.roam + 4 then
+		npc.moveSpeed = npc.walkSpeed * 0.6
+		if flat(npc.pos - npc.home).Magnitude > npc.roam + 4 then
 			-- Strayed (a chase, a search): walk back into its area.
 			travelTo(npc, npc.home, now)
 		elseif not npc.waypoints and now >= (npc.nextRoam or 0) then
@@ -1083,9 +1023,8 @@ local function think(npc, now, dt)
 			if ground then travelTo(npc, ground, now) end
 		end
 	else -- guard: back to its post, then stand
-		hum.AutoRotate = true
-		if flat(feetOf(npc) - npc.home).Magnitude > 3 then
-			hum.WalkSpeed = npc.walkSpeed
+		if flat(npc.pos - npc.home).Magnitude > 3 then
+			npc.moveSpeed = npc.walkSpeed
 			travelTo(npc, npc.home, now)
 		else
 			stop(npc)
@@ -1093,16 +1032,76 @@ local function think(npc, now, dt)
 	end
 end
 
+--=====================================================================
+-- WHAT EVERY CLIENT IS TOLD
+--=====================================================================
+-- The state a player's own client would send for its body: the animation
+-- state by the same names (Idle, Walk, Sprint, Jump, Fall), its speed as a
+-- share of sv_maxspeed, the look pitch, the weapon.
+
+local JUMP_POSE_TIME = 0.31
+
+local function animState(npc)
+	if npc.gliding then return "Idle", 1 end
+	if not npc.grounded then
+		local since = os.clock() - (npc.jumpedAt or -math.huge)
+		return (since < JUMP_POSE_TIME) and "Jump" or "Fall", 1
+	end
+	local speed = flat(npc.vel).Magnitude
+	local run = tonumber(Config.Values.sv_maxspeed) or 22.7
+	local ratio = math.clamp(speed / math.max(run, 0.01), 0.1, 2)
+	if speed < 1 then return "Idle", 1 end
+	if speed > run + 1 then return "Sprint", ratio end
+	return "Walk", ratio
+end
+
+local function rootCF(npc)
+	return CFrame.new(npc.pos + Vector3.new(0, npc.hip, 0)) * yawCF(npc.yaw)
+end
+
+local function recordHistory(npc, t)
+	local h = npc.history
+	table.insert(h, { t = t, cf = rootCF(npc) })
+	while #h > 2 and t - h[1].t > HISTORY_SECONDS do table.remove(h, 1) end
+end
+
+local function sampleHistory(npc, t)
+	local h = npc.history
+	if #h == 0 then return rootCF(npc) end
+	if t >= h[#h].t then return h[#h].cf end
+	if t <= h[1].t then return h[1].cf end
+	for i = 1, #h - 1 do
+		local a, b = h[i], h[i + 1]
+		if t >= a.t and t <= b.t then
+			local span = b.t - a.t
+			return a.cf:Lerp(b.cf, span > 0 and (t - a.t) / span or 0)
+		end
+	end
+	return h[#h].cf
+end
+
+-- Where the server's own copy of the body stands. Clients draw from NPCSync;
+-- this is for anything on the server that looks at the parts, and for a
+-- client that has not had a packet yet.
+local function place(npc)
+	local cf = rootCF(npc)
+	npc.body.CFrame = CFrame.new(npc.pos + Vector3.new(0, npc.body.Size.Y / 2, 0)) * yawCF(npc.yaw)
+	npc.root.CFrame = cf
+end
+
+--=====================================================================
+-- THE FRAME
+--=====================================================================
+
 local function step(npc, now, dt)
 	if not npc.alive then return end
 	if npc.gliding then
 		stepGlide(npc, dt)
-		playLocomotion(npc)
 		return
 	end
 	if Config.Values.ai_disable then
-		npc.humanoid:Move(Vector3.zero)
-		playLocomotion(npc)
+		npc.moveTo = nil
+		moveBody(npc, dt)
 		return
 	end
 	if now >= (npc.nextThink or 0) then
@@ -1112,18 +1111,32 @@ local function step(npc, now, dt)
 		think(npc, now, thinkDt)
 	end
 	followPath(npc, now)
+	moveBody(npc, dt)
 
+	-- FACING: at whatever it is fighting or looking at; otherwise the way
+	-- it is walking.
+	local pitchTo = 0
 	if npc.state == "attack" and npc.lastSeenPos then
 		turnToward(npc, npc.lastSeenPos, dt, npc.stats and 540 or 720)
+		local eye = eyeOf(npc)
+		local d = npc.lastSeenPos - eye
+		pitchTo = math.deg(math.atan2(d.Y, math.max(flat(d).Magnitude, 0.1)))
 		if npc.stats then
 			if npc.visible and now >= (npc.nextFire or 0) then shoot(npc, now) end
 		else
 			melee(npc, now)
 		end
-	elseif npc.state == "investigate" and npc.investigatePos and not npc.humanoid.AutoRotate then
+	elseif npc.state == "investigate" and npc.investigatePos and not npc.faceMove then
 		turnToward(npc, npc.investigatePos, dt, 300)
+	elseif npc.faceMove and flat(npc.vel).Magnitude > 0.5 then
+		turnToward(npc, npc.pos + npc.vel, dt, 480)
 	end
-	playLocomotion(npc)
+	npc.pitch += (pitchTo - npc.pitch) * math.clamp(dt * 10, 0, 1)
+
+	-- Off the map.
+	if npc.pos.Y < workspace.FallenPartsDestroyHeight + 20 then
+		Health.Kill(npc.model, nil, "world")
+	end
 end
 
 --=====================================================================
@@ -1132,7 +1145,7 @@ end
 
 local function bury(npc, delay)
 	task.delay(delay, function()
-		if npc.model and npc.model.Parent then npc.model:Destroy() end
+		if npc.body and npc.body.Parent then npc.body:Destroy() end
 	end)
 end
 
@@ -1143,9 +1156,11 @@ local function onDeath(model, attacker)
 	npc.state = "dead"
 	live[model] = nil
 	clearPath(npc)
+	place(npc)
 	CollectionService:RemoveTag(model, AIM_TAG)
-	for _, track in pairs(npc.tracks or {}) do pcall(track.Stop, track, 0.1) end
-	for _, track in pairs(npc.weaponTracks or {}) do pcall(track.Stop, track, 0.1) end
+	-- Everyone stops drawing it from the stream and lays it down: its Death
+	-- animation if the kind has one, otherwise still.
+	oneShot(npc, "Death")
 	if npc.def.onDeath then
 		local ok, err = pcall(npc.def.onDeath, npc, attacker)
 		if not ok then warn("[NPC] " .. npc.name .. " onDeath: " .. tostring(err)) end
@@ -1188,7 +1203,7 @@ task.spawn(function()
 		local isPlayer = typeof(shooter) == "Instance" and shooter:IsA("Player")
 		for _, npc in pairs(live) do
 			if npc.alive and npc.def.senses ~= "omniscient"
-				and (npc.root.Position - origin).Magnitude <= npc.def.gunHearing
+				and (npc.pos - origin).Magnitude <= npc.def.gunHearing
 				and not (isPlayer and friendOf(npc, shooter)) then
 				npc.alertUntil = now + 6
 				if not npc.visible then
@@ -1211,7 +1226,7 @@ end
 
 -- Spawn one. `where` is a CFrame or a Vector3 at its FEET -- its home, the
 -- middle of where it roams. opts: weapon (instead of a random one), team,
--- roam, leash. Returns the model and the NPC's table, or nil and why.
+-- roam, leash. Returns the puppet and the NPC's table, or nil and why.
 function API.Spawn(name, where, opts)
 	opts = opts or {}
 	local def = API.Defined(name)
@@ -1219,14 +1234,14 @@ function API.Spawn(name, where, opts)
 	if countLive() >= (tonumber(Config.Values.sv_npc_max) or 32) then
 		return nil, "sv_npc_max reached"
 	end
+	local life = lifecycle()
+	if not (life and life.BuildBody) then return nil, "the lifecycle has not started" end
 
 	local cf = typeof(where) == "CFrame" and where
 		or (typeof(where) == "Vector3" and CFrame.new(where))
 		or nil
 	if not cf then return nil, "Spawn needs a CFrame or a Vector3" end
-
-	local rig, why = buildRig(def)
-	if not rig then return nil, why end
+	local _, yaw = cf:ToEulerAnglesYXZ()
 
 	-- The gun: asked for, or one of the definition's that this server has.
 	local class = opts.weapon and ItemRegistry.Class(opts.weapon)
@@ -1245,26 +1260,34 @@ function API.Spawn(name, where, opts)
 	local stats = class and ItemRegistry.Stats(class) or nil
 
 	nextId += 1
-	rig.Name = def.displayName or def.name
-	rig:SetAttribute("NPC", def.name)
-	rig:SetAttribute("NPCId", nextId)
-	if class then rig:SetAttribute("NPCWeapon", class) end
-
-	-- Feet on the spot: the root stands HIP above them.
-	rig:PivotTo(cf * CFrame.new(0, HIP, 0))
-	Health.Setup(rig, { maxHealth = def.health, armor = def.armor, helmet = def.helmet })
-	rig.Parent = folder
-	pcall(function() rig.PrimaryPart:SetNetworkOwner(nil) end)
-	CollectionService:AddTag(rig, AIM_TAG)
+	local body, puppet = life.BuildBody(("NPC%d"):format(nextId), CFrame.new(cf.Position + Vector3.new(0, 2.5, 0)))
+	if not (body and puppet and puppet.PrimaryPart) then
+		if body then body:Destroy() end
+		return nil, "could not build a body"
+	end
+	puppet:SetAttribute("NPC", def.name)
+	puppet:SetAttribute("NPCId", nextId)
+	if class then puppet:SetAttribute("NPCWeapon", class) end
+	local hum = puppet:FindFirstChildOfClass("Humanoid")
+	if hum then hum.DisplayName = def.displayName or def.name end
+	-- The kind's own animations, where it swaps one: every client builds the
+	-- body's set from the players' with these in place (Visuals).
+	for state, id in pairs(def.animations or {}) do
+		if type(state) == "string" and (type(id) == "string" or type(id) == "number") then
+			puppet:SetAttribute("Anim_" .. state, tostring(id))
+		end
+	end
+	Health.Setup(puppet, { maxHealth = def.health, armor = def.armor, helmet = def.helmet })
+	if class then attachWeapon(puppet, class) end
+	passThrough(body)
 
 	local npc = {
 		id = nextId,
 		name = def.name,
 		def = def,
-		model = rig,
-		humanoid = rig:FindFirstChildOfClass("Humanoid"),
-		root = rig.PrimaryPart,
-		head = rig:FindFirstChild("Head"),
+		body = body,
+		model = puppet,
+		root = puppet.PrimaryPart,
 		weapon = class,
 		stats = stats,
 		magSize = (stats and stats.magSize) or 0,
@@ -1274,36 +1297,38 @@ function API.Spawn(name, where, opts)
 		leash = tonumber(opts.leash) or def.leash,
 		walkSpeed = pick(def.walkSpeed),
 		runSpeed = pick(def.runSpeed),
+		moveSpeed = 0,
+		pos = cf.Position,
+		yaw = yaw,
+		pitch = 0,
+		vel = Vector3.zero,
+		vy = 0,
+		grounded = true,
+		hip = 3,
+		history = {},
 		state = "roam",
+		faceMove = true,
 		alive = true,
 	}
 	if opts.team then
 		npc.def = setmetatable({ team = opts.team }, { __index = def })
 	end
-	if class then attachWeapon(rig, class) end
+	npc.hip = hipOf(puppet)
 	if def.build then
-		local ok, err = pcall(def.build, rig, npc)
+		local ok, err = pcall(def.build, puppet, npc)
 		if not ok then warn("[NPC] " .. def.name .. " build: " .. tostring(err)) end
 	end
 
-	-- The shoulders as built (and as `build` may have posed them), for a
-	-- swing to come back to.
-	local torso = rig:FindFirstChild("Torso")
-	npc.shoulders = {}
-	for _, name2 in ipairs({ "Right Shoulder", "Left Shoulder" }) do
-		local joint = torso and torso:FindFirstChild(name2)
-		if joint and joint:IsA("Motor6D") then npc.shoulders[name2] = joint.C0 end
-	end
-
-	loadTracks(npc)
-	npc.humanoid.WalkSpeed = npc.walkSpeed
-	live[rig] = npc
+	place(npc)
+	body.Parent = folder
+	CollectionService:AddTag(puppet, AIM_TAG)
+	live[puppet] = npc
 
 	if def.onSpawn then
 		local ok, err = pcall(def.onSpawn, npc)
 		if not ok then warn("[NPC] " .. def.name .. " onSpawn: " .. tostring(err)) end
 	end
-	return rig, npc
+	return puppet, npc
 end
 
 function API.List()
@@ -1315,11 +1340,21 @@ end
 
 function API.Of(model) return live[model] end
 
+-- Every living NPC's root as it was at server time t: { model, cf }. What
+-- WeaponServer tests a shot against, as it rewinds players.
+function API.Rewound(t)
+	local out = {}
+	for puppet, npc in pairs(live) do
+		if npc.alive then table.insert(out, { model = puppet, cf = sampleHistory(npc, t) }) end
+	end
+	return out
+end
+
 function API.KillAll(name)
 	local n = 0
-	for model, npc in pairs(live) do
+	for puppet, npc in pairs(live) do
 		if not name or npc.name:lower() == name:lower() then
-			if Health.Kill(model, nil, "admin") then n += 1 end
+			if Health.Kill(puppet, nil, "admin") then n += 1 end
 		end
 	end
 	return n
@@ -1327,13 +1362,13 @@ end
 
 function API.Clear()
 	local n = 0
-	for model, npc in pairs(live) do
+	for puppet, npc in pairs(live) do
 		npc.alive = false
 		clearPath(npc)
-		live[model] = nil
+		live[puppet] = nil
 	end
 	for _, child in ipairs(folder:GetChildren()) do
-		if child:GetAttribute("NPC") then
+		if child:FindFirstChild("Puppet") and child.Puppet:GetAttribute("NPC") then
 			child:Destroy()
 			n += 1
 		end
@@ -1344,13 +1379,15 @@ end
 Registry.NPC = API
 
 local lastStep = os.clock()
+local nextSync, nextPlace, nextRecord = 0, 0, 0
 RunService.Heartbeat:Connect(function()
+	frameNo += 1
 	local now = os.clock()
 	local dt = math.min(now - lastStep, 0.1)
 	lastStep = now
-	for model, npc in pairs(live) do
-		if not model.Parent then
-			live[model] = nil
+	for puppet, npc in pairs(live) do
+		if not npc.body.Parent then
+			live[puppet] = nil
 		else
 			local ok, err = pcall(step, npc, now, dt)
 			if not ok then
@@ -1358,6 +1395,37 @@ RunService.Heartbeat:Connect(function()
 				npc.nextThink = now + 1
 			end
 		end
+	end
+
+	local serverNow = workspace:GetServerTimeNow()
+	if now >= nextRecord then
+		nextRecord = now + 1 / 30
+		for _, npc in pairs(live) do recordHistory(npc, serverNow) end
+	end
+	if now >= nextPlace then
+		nextPlace = now + PLACE_EVERY
+		for _, npc in pairs(live) do place(npc) end
+	end
+	if now >= nextSync and next(live) ~= nil then
+		nextSync = now + SYNC_EVERY
+		local batch = {}
+		for puppet, npc in pairs(live) do
+			local anim, speed = animState(npc)
+			table.insert(batch, {
+				P = puppet,
+				T = serverNow,
+				CFRAME = rootCF(npc),
+				LOOK_PITCH = npc.pitch,
+				ANIM = anim,
+				ANIM_SPEED = speed,
+				WEAPON = npc.weapon or "",
+			})
+			if #batch >= SYNC_BATCH then
+				NPCSync:FireAllClients(batch)
+				batch = {}
+			end
+		end
+		if #batch > 0 then NPCSync:FireAllClients(batch) end
 	end
 end)
 

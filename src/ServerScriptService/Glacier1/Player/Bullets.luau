@@ -223,11 +223,12 @@ local function onBulletFX(packet)
 		return
 	end
 
-	-- AN NPC'S SHOT (WeaponServer.ShootFrom): the tracer from the gun in its
-	-- hands, or the eye it fired from. Its body animates on the server.
+	-- AN NPC'S SHOT (WeaponServer.ShootFrom): its body fires the way a
+	-- player's does, and the tracer leaves the gun in its hands.
 	if packet.npc ~= nil or (packet.shooter == nil and typeof(packet.origin) == "Vector3") then
 		local stats = statsFor(packet.weapon)
 		local model = typeof(packet.npc) == "Instance" and packet.npc or nil
+		if model then Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon) end
 		local from = (model and muzzleOf(model)) or packet.origin
 		if from and packet.hitPos then
 			drawTracer(from, packet.hitPos, stats)
