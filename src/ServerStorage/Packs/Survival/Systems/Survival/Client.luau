@@ -18,6 +18,7 @@
 -- is on (Input.Claim), so clicking places instead of swinging what you hold.
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -37,13 +38,16 @@ local actionRemote
 local data = {
 	bag = Shared.NewBox(Shared.BAG_SIZE),
 	container = nil,
-	needs = { on = false, hunger = 100, thirst = 100 },
+	needs = { on = false, hunger = 100, thirst = 100, fatigue = 100, bladder = 100, status = {} },
+	research = {},       -- [class] = true: analyzed, by anyone
+	researchOn = true,
+	skills = {},         -- [skill] = xp
 }
 
 local gui, panel, bagGrid, handsRow, details, rightTitle, craftList, boxView, boxGrid, needsFrame, toastHolder, hint
-local hungerBar, thirstBar
+local hungerBar, thirstBar, energyBar, bladderBar, statusLabel, sleepCover, sleepLabel, skillsView
 local isOpen = false
-local tab = "craft"          -- "craft" | "box"
+local tab = "craft"          -- "craft" | "box" | "skills"
 local selected = nil         -- { kind = "bag" | "box" | "hand", index = n }
 local build = nil            -- see startBuild
 
@@ -165,6 +169,27 @@ local function renderNeeds()
 	thirstBar.Size = UDim2.fromScale(math.clamp(n.thirst / 100, 0, 1), 1)
 	hungerBar.BackgroundColor3 = n.hunger > 20 and Color3.fromRGB(210, 160, 80) or BAD
 	thirstBar.BackgroundColor3 = n.thirst > 20 and Color3.fromRGB(90, 160, 230) or BAD
+	local fatigue, bladder = tonumber(n.fatigue) or 100, tonumber(n.bladder) or 100
+	energyBar.Size = UDim2.fromScale(math.clamp(fatigue / 100, 0, 1), 1)
+	bladderBar.Size = UDim2.fromScale(math.clamp(bladder / 100, 0, 1), 1)
+	energyBar.BackgroundColor3 = fatigue > 15 and Color3.fromRGB(150, 130, 220) or BAD
+	bladderBar.BackgroundColor3 = bladder > 20 and Color3.fromRGB(200, 200, 90) or BAD
+	statusLabel.Text = type(n.status) == "table" and table.concat(n.status, "  ") or ""
+
+	-- ASLEEP: the screen goes dark until you get up.
+	local asleep = n.sleeping == true and State.playerBody ~= nil
+	if sleepCover.Visible ~= asleep then
+		sleepCover.Visible = true
+		TweenService:Create(sleepCover, TweenInfo.new(asleep and 1.2 or 0.4), {
+			BackgroundTransparency = asleep and 0.05 or 1,
+		}):Play()
+		if not asleep then
+			task.delay(0.45, function()
+				if not (data.needs.sleeping == true) then sleepCover.Visible = false end
+			end)
+		end
+	end
+	sleepLabel.Text = asleep and ("Sleeping...   energy %d%%\nUse the bed again to get up"):format(math.floor(fatigue)) or ""
 end
 
 --=====================================================================
@@ -193,6 +218,7 @@ local function infoOf(slot)
 end
 
 local render   -- forward
+local stationsHere   -- forward: with the crafting list
 local panelKeyLabels   -- set by buildGui: redraws the box buttons' key names
 local startBuild   -- forward
 
@@ -279,6 +305,13 @@ local function actionsFor(kind, index)
 	end
 
 	if info.consume then add("Use", function() send("use", index) end) end
+	-- RESEARCH: an advanced part nobody has analyzed, with a Research Bench
+	-- at hand.
+	if info.research and data.researchOn and not data.research[info.class]
+		and stationsHere().Research then
+		add("Analyze", function() send("analyze", index) end)
+	end
+	if info.salvage then add("Salvage", function() send("salvage", index) end) end
 	if free then
 		add("To hotbar", function() send("tohand", "bag", index) end)
 	elseif info.equip then
@@ -498,7 +531,7 @@ local function renderDetails()
 	end
 end
 
-local function stationsHere()
+function stationsHere()
 	local body = State.playerBody
 	return body and Shared.StationsNear(body.Position, Shared.REACH) or {}
 end
@@ -517,7 +550,8 @@ local function renderCraft()
 	lastStations = stationsKey(stations)
 	for order, recipe in ipairs(Shared.Recipes()) do
 		local atStation = not recipe.station or stations[recipe.station] == true
-		local can = atStation and Shared.AfterCraft(data.bag, recipe) ~= nil
+		local lock = Shared.LockedBy(recipe, data.research, data.researchOn)
+		local can = atStation and not lock and Shared.AfterCraft(data.bag, recipe) ~= nil
 
 		local rowFrame = make("Frame", {
 			BackgroundColor3 = Color3.fromRGB(34, 37, 42), Size = UDim2.new(1, -8, 0, 52), LayoutOrder = order,
@@ -538,6 +572,10 @@ local function renderCraft()
 		if recipe.station then
 			needs = ('<font color="%s">[%s]</font>   '):format(atStation and "#9aa0a6" or "#e66e64", recipe.station) .. needs
 		end
+		if lock then
+			-- Locked: an advanced part nobody has analyzed yet.
+			needs = ('<font color="#e6b450">[Research: %s]</font>   '):format(Shared.Name(lock)) .. needs
+		end
 		label(rowFrame, needs, {
 			Position = UDim2.fromOffset(8, 24), Size = UDim2.new(1, -110, 0, 22),
 			RichText = true, TextSize = 12, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
@@ -551,6 +589,45 @@ local function renderCraft()
 			b.BackgroundColor3 = Color3.fromRGB(44, 46, 50)
 			b.TextColor3 = DIM
 		end
+	end
+end
+
+-- WHAT YOU ARE GETTING BETTER AT: each skill's level, how far to the next,
+-- and what it does for you.
+local PERKS = {
+	Crafting = "Each level: 4% chance a craft gives one material back.",
+	Reclamation = "Each level: 8% chance of one more of each part when salvaging.",
+	Cooking = "Each level: cooked food fills 5% more; raw food is less likely to make you sick.",
+}
+
+local function renderSkills()
+	clear(skillsView)
+	for order, name in ipairs(Shared.SKILLS) do
+		local xp = tonumber(data.skills[name]) or 0
+		local level = Shared.SkillLevel(xp)
+		local from, to = Shared.SkillXP(level), Shared.SkillXP(level + 1)
+		local frac = level >= Shared.MAX_SKILL and 1 or math.clamp((xp - from) / math.max(to - from, 1), 0, 1)
+
+		local rowFrame = make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(34, 37, 42), Size = UDim2.new(1, -8, 0, 70), LayoutOrder = order,
+		}, skillsView)
+		corner(rowFrame, 4)
+		label(rowFrame, ("%s   level %d"):format(name, level), {
+			Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 18), Font = Enum.Font.GothamBold,
+		})
+		local back = make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(24, 26, 30), Position = UDim2.fromOffset(8, 26),
+			Size = UDim2.new(1, -16, 0, 8),
+		}, rowFrame)
+		corner(back, 3)
+		local fill = make("Frame", {
+			BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(120, 190, 120), Size = UDim2.fromScale(frac, 1),
+		}, back)
+		corner(fill, 3)
+		label(rowFrame, PERKS[name] or "", {
+			Position = UDim2.fromOffset(8, 40), Size = UDim2.new(1, -16, 0, 26), TextSize = 12,
+			TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+		})
 	end
 end
 
@@ -580,8 +657,12 @@ function render()
 	renderDetails()
 	craftList.Visible = tab == "craft"
 	boxView.Visible = tab == "box"
-	rightTitle.Text = tab == "box" and (data.container and data.container.label or "Container") or "Crafting"
-	if tab == "craft" then renderCraft() else renderBox() end
+	skillsView.Visible = tab == "skills"
+	rightTitle.Text = tab == "box" and (data.container and data.container.label or "Container")
+		or tab == "skills" and "Skills" or "Crafting"
+	if tab == "craft" then renderCraft()
+	elseif tab == "skills" then renderSkills()
+	else renderBox() end
 end
 
 function Client.SetOpen(open, whichTab)
@@ -724,8 +805,25 @@ local function buildGui()
 		corner(fill, 3)
 		return fill
 	end
+	needsFrame.Size = UDim2.fromOffset(190, 94)
 	hungerBar = bar(4, "Hunger")
 	thirstBar = bar(22, "Thirst")
+	energyBar = bar(40, "Energy")
+	bladderBar = bar(58, "Bladder")
+	statusLabel = label(needsFrame, "", {
+		Position = UDim2.fromOffset(0, 76), Size = UDim2.fromOffset(190, 16), TextSize = 12,
+		TextColor3 = BAD, Font = Enum.Font.GothamBold,
+	})
+
+	sleepCover = make("Frame", {
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 50,
+	}, gui)
+	sleepLabel = label(sleepCover, "", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(500, 60), TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.GothamMedium, TextSize = 20, ZIndex = 51,
+	})
 
 	toastHolder = make("Frame", {
 		BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1),
@@ -801,6 +899,7 @@ local function buildGui()
 	button(tabs, "Container", function()
 		if data.container then Client.SetOpen(true, "box") else toast("Nothing is open", true) end
 	end)
+	button(tabs, "Skills", function() Client.SetOpen(true, "skills") end)
 
 	rightTitle = label(panel, "Crafting", {
 		Position = UDim2.fromOffset(600, 8), Size = UDim2.fromOffset(170, 24), TextColor3 = DIM,
@@ -813,6 +912,13 @@ local function buildGui()
 		BorderSizePixel = 0,
 	}, panel)
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, craftList)
+
+	skillsView = make("ScrollingFrame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 566),
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6,
+		BorderSizePixel = 0, Visible = false,
+	}, panel)
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, skillsView)
 
 	boxView = make("Frame", {
 		BackgroundTransparency = 1, Position = UDim2.fromOffset(400, 40), Size = UDim2.fromOffset(406, 566),
@@ -1111,6 +1217,12 @@ function Client.Start(ctx)
 			data.bag = decode(a.bag) or data.bag
 			data.container = decode(a.container)
 			if type(a.needs) == "table" then data.needs = a.needs end
+			if type(a.research) == "table" then
+				data.research = {}
+				for _, class in ipairs(a.research) do data.research[class] = true end
+			end
+			data.researchOn = a.researchOn ~= false
+			if type(a.skills) == "table" then data.skills = a.skills end
 			followBuildStack()
 			render()
 		elseif kind == "toast" then

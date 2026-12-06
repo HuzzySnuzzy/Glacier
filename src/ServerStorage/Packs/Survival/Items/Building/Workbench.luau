@@ -14,5 +14,7 @@ return {
 		recipe = {
 			inputs = { { "ScrapMetal", 6 }, { "Pipe", 2 }, { "Tape", 2 } },
 		},
+		-- Taken apart (Salvage in the bag), it gives back some of this.
+		salvage = { { "ScrapMetal", 4 }, { "Pipe", 1 } },
 	},
 }

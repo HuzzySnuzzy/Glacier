@@ -13,5 +13,7 @@ return {
 		recipe = {
 			inputs = { { "Cloth", 3 } },
 		},
+		-- Taken apart (Salvage in the bag), it gives back some of this.
+		salvage = { { "Cloth", 2 } },
 	},
 }

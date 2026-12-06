@@ -20,6 +20,7 @@
 -- through Glacier.On("Used") once the engine has checked range.
 
 local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
@@ -67,6 +68,16 @@ local lastAction = {}         -- [Player] = os.clock(), for the rate limit
 local boxes = setmetatable({}, { __mode = "k" })     -- [Instance] = box
 local dropInst = setmetatable({}, { __mode = "k" })  -- [drop Model] = the slot's inst, for one particular thing
 local refillAt = setmetatable({}, { __mode = "k" })  -- [loot Instance] = os.clock()
+local stripped = setmetatable({}, { __mode = "k" })  -- [junk Instance] = true while it is stripped
+local sleeping = {}           -- [Player] = { bed, rate, frozenWas } while asleep
+local spawnBed = {}           -- [Player] = the bed they last lay down in
+local skills = {}             -- [Player] = { [skill] = xp }
+local effects = {}            -- [Player] = { soiledUntil, sickUntil }
+local drankAt = {}            -- [Player] = os.clock() of their last sip
+local wake                    -- forward: THE FACILITY, below
+-- RESEARCH IS THE FACILITY'S, not one person's: what anyone has analyzed,
+-- everyone can make -- as in Abiotic Factor, where the team learns together.
+local known = {}              -- [class] = true
 
 --=====================================================================
 -- STATE TO THE CLIENT
@@ -91,13 +102,51 @@ local function bagOf(plr)
 	return bag
 end
 
+-- 100 is fine, 0 is trouble, for all four: fed, watered, rested, and a
+-- bladder that is not about to give out.
+local function freshNeeds()
+	return { hunger = 100, thirst = 100, fatigue = 100, bladder = 100 }
+end
+
 local function needsOf(plr)
 	local n = needs[plr]
 	if not n then
-		n = { hunger = 100, thirst = 100 }
+		n = freshNeeds()
 		needs[plr] = n
 	end
 	return n
+end
+
+local function effectsOf(plr)
+	local e = effects[plr]
+	if not e then
+		e = { soiledUntil = 0, sickUntil = 0 }
+		effects[plr] = e
+	end
+	return e
+end
+
+local function skillsOf(plr)
+	local s = skills[plr]
+	if not s then
+		s = {}
+		for _, name in ipairs(Shared.SKILLS) do s[name] = 0 end
+		skills[plr] = s
+	end
+	return s
+end
+
+-- What the HUD lists under the bars.
+local function statusOf(plr)
+	local n, e, now = needsOf(plr), effectsOf(plr), os.clock()
+	local list = {}
+	if sleeping[plr] then table.insert(list, "Asleep") end
+	if n.fatigue <= 0 then table.insert(list, "Exhausted")
+	elseif n.fatigue <= 15 then table.insert(list, "Tired") end
+	if n.bladder <= 20 then table.insert(list, "Desperate") end
+	if now < e.soiledUntil then table.insert(list, "Soiled") end
+	if now < e.sickUntil then table.insert(list, "Sick") end
+	return list
 end
 
 -- false for an empty slot, never nil: a nil inside an array does not
@@ -122,6 +171,8 @@ local function push(plr)
 		container.label = open:GetAttribute("UseLabel") or open.Name
 	end
 	local n = needsOf(plr)
+	local research = {}
+	for class in pairs(known) do table.insert(research, class) end
 	stateRemote:FireClient(plr, "state", {
 		bag = serialize(bagOf(plr)),
 		container = container,
@@ -129,7 +180,14 @@ local function push(plr)
 			on = Config.Get("sv_survival_needs") ~= false,
 			hunger = math.floor(n.hunger + 0.5),
 			thirst = math.floor(n.thirst + 0.5),
+			fatigue = math.floor(n.fatigue + 0.5),
+			bladder = math.floor(n.bladder + 0.5),
+			sleeping = sleeping[plr] ~= nil,
+			status = statusOf(plr),
 		},
+		research = research,
+		researchOn = Config.Get("sv_survival_research") ~= false,
+		skills = skillsOf(plr),
 	})
 end
 
@@ -257,6 +315,104 @@ local function give(plr, class, count)
 	end
 	push(plr)
 	return added
+end
+
+-- Into the bag without a toast each -- for a handful of things at once
+-- that get one toast between them. What does not fit goes on the floor.
+local function stow(plr, class, count)
+	local added = Shared.Add(bagOf(plr), class, count)
+	if added < count then
+		local body = bodyOf(plr)
+		if body then spawnDrop(class, count - added, groundNear(body)) end
+	end
+	return count
+end
+
+--=====================================================================
+-- SKILLS
+--=====================================================================
+-- Doing a thing makes you better at it (Shared.SkillLevel). One perk each:
+--   Crafting     each level, a 4% chance a craft gives one material back
+--   Reclamation  each level, an 8% chance of one more of each salvaged part
+--   Cooking      each level, cooked food fills 5% more, and raw food is 8%
+--                less likely to make you sick
+
+local function levelOf(plr, skill)
+	return Shared.SkillLevel(skillsOf(plr)[skill])
+end
+
+local function addXP(plr, skill, amount)
+	local s = skillsOf(plr)
+	local before = Shared.SkillLevel(s[skill])
+	s[skill] = (s[skill] or 0) + amount
+	local after = Shared.SkillLevel(s[skill])
+	if after > before then toast(plr, ("%s is now level %d"):format(skill, after)) end
+end
+
+--=====================================================================
+-- CONDITIONS
+--=====================================================================
+-- What the body is going through, and what it does to you. The slow is the
+-- engine's MoveScale player attribute, which Physics multiplies into speed.
+
+local function updateMoveScale(plr)
+	local n, e, now = needsOf(plr), effectsOf(plr), os.clock()
+	local scale = 1
+	if Config.Get("sv_survival_needs") ~= false then
+		if n.fatigue <= 0 then scale *= 0.7 elseif n.fatigue <= 15 then scale *= 0.85 end
+		if now < e.soiledUntil then scale *= 0.85 end
+		if now < e.sickUntil then scale *= 0.9 end
+	end
+	scale = math.floor(scale * 100 + 0.5) / 100
+	local current = plr:GetAttribute("MoveScale")
+	if scale >= 1 then
+		if current ~= nil then plr:SetAttribute("MoveScale", nil) end
+	elseif current ~= scale then
+		plr:SetAttribute("MoveScale", scale)
+	end
+end
+
+-- A puddle where they stand, for a while.
+local function puddle(plr, colour, lifetime)
+	local body = bodyOf(plr)
+	if not body then return end
+	local hull = body.Parent and body.Parent.Parent
+	local ground = groundAt(body.Position, { hull, dropsFolder, buildsFolder })
+	local p = Instance.new("Part")
+	p.Name = "Puddle"
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(0.05, 3 + math.random(), 3 + math.random())
+	p.CFrame = CFrame.new(ground + Vector3.new(0, 0.03, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	p.Color = colour
+	p.Material = Enum.Material.Glass
+	p.Transparency = 0.35
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Parent = dropsFolder
+	Debris:AddItem(p, lifetime)
+end
+
+-- Held it too long.
+local function accident(plr)
+	local n = needsOf(plr)
+	n.bladder = 70
+	effectsOf(plr).soiledUntil = os.clock() + 90
+	puddle(plr, Color3.fromRGB(222, 205, 80), 45)
+	toast(plr, "You couldn't hold it in...", true)
+	local body = bodyOf(plr)
+	for _, other in ipairs(Players:GetPlayers()) do
+		local theirs = other ~= plr and bodyOf(other)
+		if theirs and body and (theirs.Position - body.Position).Magnitude < 40 then
+			toast(other, plr.DisplayName .. " had an accident")
+		end
+	end
+	updateMoveScale(plr)
+end
+
+local function makeSick(plr, seconds)
+	local e = effectsOf(plr)
+	e.sickUntil = math.max(e.sickUntil, os.clock()) + seconds
+	toast(plr, "Your stomach turns. That was a mistake.", true)
+	updateMoveScale(plr)
 end
 
 local function pickUp(plr, model)
@@ -576,8 +732,20 @@ local function applyConsume(plr, info)
 	local c = info.consume
 	if tonumber(c.heal) then G.Heal(plr, tonumber(c.heal)) end
 	local n = needsOf(plr)
-	if tonumber(c.hunger) then n.hunger = math.clamp(n.hunger + tonumber(c.hunger), 0, 100) end
-	if tonumber(c.thirst) then n.thirst = math.clamp(n.thirst + tonumber(c.thirst), 0, 100) end
+	local cook = levelOf(plr, "Cooking")
+	local hunger = tonumber(c.hunger) or 0
+	-- A good cook gets more out of cooked food.
+	if c.cooked and hunger > 0 then hunger *= 1 + 0.05 * cook end
+	local thirst = tonumber(c.thirst) or 0
+	n.hunger = math.clamp(n.hunger + hunger, 0, 100)
+	n.thirst = math.clamp(n.thirst + thirst, 0, 100)
+	-- What goes in must come out: drink most of all.
+	n.bladder = math.clamp(n.bladder - math.max(thirst, 0) * 0.5 - math.max(hunger, 0) * 0.15, 0, 100)
+	-- Raw meat, and the like.
+	local chance = tonumber(c.sickChance)
+	if chance and math.random() < chance * math.max(1 - 0.08 * cook, 0.1) then
+		makeSick(plr, 45)
+	end
 	return true
 end
 
@@ -587,6 +755,8 @@ local function consume(plr, index)
 	if not applyConsume(plr, info) then return end
 	takeFromSlot(bagOf(plr), index, 1)
 	toast(plr, "Used " .. info.name)
+	-- An empty bottle, a wrapper: what is left.
+	if info.returns and ItemRegistry.Class(info.returns) then stow(plr, info.returns, 1) end
 	push(plr)
 end
 
@@ -811,6 +981,7 @@ local function useHand(plr, hand)
 	if not applyConsume(plr, info) then return end
 	takeFromHand(plr, hand, 1)
 	toast(plr, "Used " .. info.name)
+	if info.returns and ItemRegistry.Class(info.returns) then stow(plr, info.returns, 1) end
 	push(plr)
 end
 
@@ -823,6 +994,11 @@ local function craft(plr, class)
 		toast(plr, ("You need to be at a %s"):format(recipe.station), true)
 		return
 	end
+	local lock = Shared.LockedBy(recipe, known, Config.Get("sv_survival_research") ~= false)
+	if lock then
+		toast(plr, ("Analyze a %s at a Research Bench first"):format(Shared.Name(lock)), true)
+		return
+	end
 	local after, why = Shared.AfterCraft(bagOf(plr), recipe)
 	if not after then
 		toast(plr, why == "full" and "No room in your bag" or "Missing materials", true)
@@ -830,6 +1006,19 @@ local function craft(plr, class)
 	end
 	bags[plr] = after
 	toast(plr, recipe.count > 1 and ("Made %d %s"):format(recipe.count, recipe.name) or ("Made " .. recipe.name))
+
+	-- Cooking at a stove, crafting anywhere else.
+	local skill = recipe.station == "Stove" and "Cooking" or "Crafting"
+	addXP(plr, skill, 10)
+	if skill == "Crafting" then
+		local lvl = levelOf(plr, "Crafting")
+		if lvl > 0 and math.random() < lvl * 0.04 then
+			local input = recipe.inputs[math.random(1, #recipe.inputs)]
+			if Shared.Add(bags[plr], input.class, 1) > 0 then
+				toast(plr, ("Saved a %s"):format(Shared.Name(input.class)))
+			end
+		end
+	end
 	push(plr)
 end
 
@@ -892,6 +1081,13 @@ local function place(plr, index, center, yaw)
 		model:SetAttribute("SurvivalSlots", tonumber(p.storage))
 		model:SetAttribute("UseVerb", "Open")
 		boxes[model] = Shared.NewBox(tonumber(p.storage))
+	elseif p.bed then
+		model:SetAttribute("SurvivalKind", "bed")
+		model:SetAttribute("UseVerb", "Sleep")
+		if tonumber(p.restRate) then model:SetAttribute("RestRate", tonumber(p.restRate)) end
+	elseif p.toilet then
+		model:SetAttribute("SurvivalKind", "toilet")
+		model:SetAttribute("UseVerb", "Use")
 	elseif p.lamp then
 		model:SetAttribute("SurvivalKind", "lamp")
 		model:SetAttribute("LampOn", true)
@@ -942,12 +1138,258 @@ local function demolish(plr, model)
 	for viewer, open in pairs(opened) do
 		if open == model then closeContainer(viewer) end
 	end
+	for sleeper, s in pairs(sleeping) do
+		if s.bed == model then wake(sleeper, "Your bed is gone") end
+	end
+	for owner, bed in pairs(spawnBed) do
+		if bed == model then spawnBed[owner] = nil end
+	end
 	model:Destroy()
 	give(plr, class, 1)
 end
 
+--=====================================================================
+-- THE FACILITY: beds, toilets, water, junk, research
+--=====================================================================
+
+local function boundsOf(inst)
+	if inst:IsA("BasePart") then return inst.CFrame, inst.Size end
+	if inst:IsA("Model") then
+		local ok, cf, size = pcall(inst.GetBoundingBox, inst)
+		if ok then return cf, size end
+	end
+	return nil
+end
+
+-- Where a body lies on a bed: its top, a hull's half-height up.
+local function bedSpot(bed)
+	local cf, size = boundsOf(bed)
+	if not cf then return nil end
+	return CFrame.new(cf.Position + Vector3.new(0, size.Y / 2 + 2.6, 0))
+end
+
+function wake(plr, why)
+	local s = sleeping[plr]
+	if not s then return end
+	sleeping[plr] = nil
+	plr:SetAttribute("Frozen", s.frozenWas)
+	plr:SetAttribute("Sleeping", nil)
+	if why then toast(plr, why) end
+	updateMoveScale(plr)
+	push(plr)
+end
+
+-- SLEEP: lie down and the night goes by -- energy comes back at the bed's
+-- rate (RestRate: a bed twice a sleeping bag's), and the world goes on
+-- without you. Getting hurt wakes you, and so does using the bed again.
+-- Wherever you last lay down is where you wake up after dying.
+local function sleep(plr, bed)
+	if sleeping[plr] then
+		wake(plr, "You get up")
+		return
+	end
+	local spot = bedSpot(bed)
+	if not (spot and bodyOf(plr)) then return end
+	spawnBed[plr] = bed
+	local n = needsOf(plr)
+	if n.fatigue >= 95 then
+		toast(plr, "You're not tired -- but this is where you'll wake up now")
+		push(plr)
+		return
+	end
+	sleeping[plr] = {
+		bed = bed,
+		rate = tonumber(bed:GetAttribute("RestRate")) or 1,
+		frozenWas = plr:GetAttribute("Frozen"),
+	}
+	plr:SetAttribute("Frozen", true)
+	plr:SetAttribute("Sleeping", true)
+	G.Move(plr, spot)
+	toast(plr, "You lie down. Use the bed again to get up.")
+	updateMoveScale(plr)
+	push(plr)
+end
+
+local function useToilet(plr)
+	local n = needsOf(plr)
+	if n.bladder >= 90 then
+		toast(plr, "You don't need to go")
+		return
+	end
+	n.bladder = 100
+	toast(plr, "Much better.")
+	push(plr)
+end
+
+-- WATER: fills every empty bottle you carry, or else a drink straight
+-- from the tap.
+local function useWater(plr, source)
+	if not bodyOf(plr) then return end
+	local bag = bagOf(plr)
+	local empties = Shared.Count(bag, "EmptyBottle")
+	if empties > 0 and ItemRegistry.Class("WaterBottle") then
+		local taken = Shared.Remove(bag, "EmptyBottle", empties)
+		local filled = Shared.Add(bag, "WaterBottle", taken)
+		if filled < taken then Shared.Add(bag, "EmptyBottle", taken - filled) end
+		toast(plr, ("Filled %d bottle%s"):format(filled, filled == 1 and "" or "s"))
+		push(plr)
+		return
+	end
+	local now = os.clock()
+	if now - (drankAt[plr] or 0) < 0.8 then return end
+	drankAt[plr] = now
+	applyConsume(plr, { name = "Water", consume = { thirst = 25 } })
+	toast(plr, ("You drink from the %s"):format(tostring(source:GetAttribute("UseLabel") or "tap"):lower()))
+	push(plr)
+end
+
+-- WHAT JUNK IS MADE OF, by its SalvageKind attribute: { class, min, max,
+-- chance }. Something always comes off it.
+local SALVAGE = {
+	electronics = { { "Plastic", 1, 2, 1 }, { "Wire", 1, 2, 0.9 }, { "Circuit", 1, 1, 0.35 }, { "Battery", 1, 1, 0.15 } },
+	furniture = { { "ScrapMetal", 1, 3, 1 }, { "Cloth", 1, 2, 0.6 }, { "Pipe", 1, 1, 0.4 } },
+	appliance = { { "ScrapMetal", 2, 3, 1 }, { "Wire", 1, 2, 0.8 }, { "Battery", 1, 1, 0.3 }, { "Pipe", 1, 1, 0.3 } },
+	junk = { { "ScrapMetal", 1, 2, 1 }, { "Plastic", 1, 1, 0.5 } },
+}
+
+local function reclaim(plr, n)
+	local lvl = levelOf(plr, "Reclamation")
+	if lvl > 0 and math.random() < lvl * 0.08 then return n + 1 end
+	return n
+end
+
+-- TAKING AN ITEM APART (Salvage, in the bag): its `salvage` parts.
+local function salvageItem(plr, index)
+	local bag = bagOf(plr)
+	local slot = bag.slots[index]
+	local info = slot and Shared.Info(slot.class)
+	if not (info and info.salvage and bodyOf(plr)) then return end
+	takeFromSlot(bag, index, 1)
+	local got = {}
+	for _, entry in ipairs(info.salvage) do
+		local class = type(entry[1]) == "string" and ItemRegistry.Class(entry[1])
+		if class then
+			local n = reclaim(plr, math.max(1, math.floor(tonumber(entry[2]) or 1)))
+			stow(plr, class, n)
+			table.insert(got, ("%d %s"):format(n, Shared.Name(class)))
+		end
+	end
+	addXP(plr, "Reclamation", 6)
+	toast(plr, ("Took apart a %s: %s"):format(info.name, #got > 0 and table.concat(got, ", ") or "nothing useful"))
+	push(plr)
+end
+
+local function hideJunk(inst, hidden)
+	local parts = inst:IsA("BasePart") and { inst } or inst:GetDescendants()
+	for _, part in ipairs(parts) do
+		if part:IsA("BasePart") then
+			if hidden then
+				part:SetAttribute("JunkWas", ("%s,%s,%s"):format(part.Transparency, tostring(part.CanCollide), tostring(part.CanQuery)))
+				part.Transparency, part.CanCollide, part.CanQuery = 1, false, false
+			else
+				local was = part:GetAttribute("JunkWas")
+				if type(was) == "string" then
+					local t, c, q = was:match("^([^,]+),([^,]+),([^,]+)$")
+					part.Transparency = tonumber(t) or 0
+					part.CanCollide = c == "true"
+					part.CanQuery = q == "true"
+					part:SetAttribute("JunkWas", nil)
+				end
+			end
+		end
+	end
+	if hidden then
+		CollectionService:RemoveTag(inst, USE_TAG)
+	else
+		CollectionService:AddTag(inst, USE_TAG)
+	end
+end
+
+-- STRIPPING JUNK in the world: parts off it, and it is gone until
+-- sv_survival_salvage_refill has passed.
+local function stripJunk(plr, inst)
+	if stripped[inst] or not bodyOf(plr) then return end
+	local def = SALVAGE[tostring(inst:GetAttribute("SalvageKind") or "junk")] or SALVAGE.junk
+	local got = {}
+	for i, entry in ipairs(def) do
+		local class = ItemRegistry.Class(entry[1])
+		if class and (math.random() < entry[4] or (i == 1 and #got == 0)) then
+			local n = reclaim(plr, math.random(entry[2], entry[3]))
+			stow(plr, class, n)
+			table.insert(got, ("%d %s"):format(n, Shared.Name(class)))
+		end
+	end
+	addXP(plr, "Reclamation", 12)
+	toast(plr, ("Stripped the %s: %s"):format(tostring(inst:GetAttribute("UseLabel") or inst.Name):lower(),
+		#got > 0 and table.concat(got, ", ") or "nothing useful"))
+	stripped[inst] = true
+	hideJunk(inst, true)
+	task.delay(math.max(tonumber(Config.Get("sv_survival_salvage_refill")) or 600, 5), function()
+		if inst.Parent then
+			stripped[inst] = nil
+			hideJunk(inst, false)
+		end
+	end)
+	push(plr)
+end
+
+local function pushAll()
+	for _, other in ipairs(Players:GetPlayers()) do push(other) end
+end
+
+-- RESEARCH: an advanced part analyzed at a Research Bench (used up in the
+-- process) unlocks every recipe that needs it, for everybody.
+local function analyze(plr, index)
+	local bag = bagOf(plr)
+	local slot = bag.slots[index]
+	local info = slot and Shared.Info(slot.class)
+	local body = bodyOf(plr)
+	if not (info and body) then return end
+	if not info.research then
+		toast(plr, "There's nothing to learn from that", true)
+		return
+	end
+	if known[info.class] then
+		toast(plr, "You already know what that's for")
+		return
+	end
+	if not Shared.StationsNear(body.Position, Shared.REACH).Research then
+		toast(plr, "You need to be at a Research Bench", true)
+		return
+	end
+	takeFromSlot(bag, index, 1)
+	known[info.class] = true
+	local unlocked = {}
+	for _, recipe in ipairs(Shared.Recipes()) do
+		for _, input in ipairs(recipe.inputs) do
+			if input.class == info.class and not Shared.LockedBy(recipe, known, true) then
+				table.insert(unlocked, recipe.name)
+				break
+			end
+		end
+	end
+	for _, other in ipairs(Players:GetPlayers()) do
+		toast(other, ("%s analyzed a %s%s"):format(other == plr and "You" or plr.DisplayName, info.name,
+			#unlocked > 0 and (" -- unlocked " .. table.concat(unlocked, ", ")) or ""))
+	end
+	pushAll()
+end
+
+-- A fixture a MAP put there, made usable on arrival.
+local function setUpFixture(kind, verb)
+	return function(inst)
+		if not inst:IsDescendantOf(workspace) or inst:GetAttribute("SurvivalKind") then return end
+		inst:SetAttribute("SurvivalKind", kind)
+		if inst:GetAttribute("UseVerb") == nil then inst:SetAttribute("UseVerb", verb) end
+		if inst:GetAttribute("UseLabel") == nil then inst:SetAttribute("UseLabel", inst.Name) end
+		CollectionService:AddTag(inst, USE_TAG)
+	end
+end
+
 local ACTIONS = {
 	use = function(plr, index) consume(plr, tonumber(index)) end,
+	salvage = function(plr, index) salvageItem(plr, tonumber(index)) end,
+	analyze = function(plr, index) analyze(plr, tonumber(index)) end,
 	drop = function(plr, index, all) drop(plr, tonumber(index), all == true) end,
 	equip = function(plr, index, hand) toHand(plr, "bag", tonumber(index), tonumber(hand)) end,
 	stash = function(plr, hand, index) fromHand(plr, tonumber(hand), "bag", tonumber(index)) end,
@@ -1049,6 +1491,8 @@ local ZED_LOOT = {
 	{ "ScrapMetal", 0.2 },
 	{ "Tape", 0.1 },
 }
+-- And, half the time, meat. Cook it.
+local ZED_MEAT_CHANCE = 0.5
 local function defineZed()
 	local ok, err = pcall(G.DefineNPC, "zed", {
 		displayName = "Zed",
@@ -1066,6 +1510,9 @@ local function defineZed()
 		onDeath = function(npc)
 			if not dropsFolder then return end
 			local at = groundAt(npc.root.Position, { npc.model, dropsFolder, buildsFolder })
+			if ItemRegistry.Class("MysteryMeat") and math.random() < ZED_MEAT_CHANCE then
+				spawnDrop("MysteryMeat", 1, at)
+			end
 			for _, entry in ipairs(ZED_LOOT) do
 				if ItemRegistry.Class(entry[1]) and math.random() < entry[2] then
 					spawnDrop(entry[1], 1, at + Vector3.new(math.random(-15, 15) / 10, 0, math.random(-15, 15) / 10))
@@ -1133,10 +1580,19 @@ function Server.Start(ctx)
 
 	on("Used", function(plr, inst)
 		local kind = inst:GetAttribute("SurvivalKind")
+		-- Asleep, the only thing you can do is get up.
+		if sleeping[plr] then
+			wake(plr, "You get up")
+			return
+		end
 		if kind == "drop" then pickUp(plr, inst)
 		elseif kind == "container" then openContainer(plr, inst)
 		elseif kind == "door" then toggleDoor(inst)
 		elseif kind == "lamp" then toggleLamp(inst)
+		elseif kind == "bed" then sleep(plr, inst)
+		elseif kind == "toilet" then useToilet(plr)
+		elseif kind == "water" then useWater(plr, inst)
+		elseif kind == "salvage" then stripJunk(plr, inst)
 		elseif kind == "station" then stateRemote:FireClient(plr, "open", "craft")
 		end
 	end)
@@ -1145,11 +1601,42 @@ function Server.Start(ctx)
 	CollectionService:GetInstanceAddedSignal(Shared.TAG_LOOT):Connect(setUpLoot)
 	for _, inst in ipairs(CollectionService:GetTagged(Shared.TAG_STATION)) do setUpStation(inst) end
 	CollectionService:GetInstanceAddedSignal(Shared.TAG_STATION):Connect(setUpStation)
+	-- The facility's fixtures, from the map.
+	for tag, fixture in pairs({
+		[Shared.TAG_WATER] = setUpFixture("water", "Drink"),
+		[Shared.TAG_TOILET] = setUpFixture("toilet", "Use"),
+		[Shared.TAG_BED] = setUpFixture("bed", "Sleep"),
+		[Shared.TAG_SALVAGE] = setUpFixture("salvage", "Salvage"),
+	}) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do fixture(inst) end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(fixture)
+	end
+
+	-- Hurt in your sleep: you are awake.
+	on("Damaged", function(model)
+		local victim, kind = G.Identify(model)
+		if kind == "player" and sleeping[victim] then wake(victim, "Something hits you -- you're awake!") end
+	end)
 
 	on("PlayerJoined", function(plr) push(plr) end)
 	on("PlayerSpawned", function(plr)
 		if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return end
-		needs[plr] = { hunger = 100, thirst = 100 }
+		needs[plr] = freshNeeds()
+		effects[plr] = nil
+		if sleeping[plr] then wake(plr) end
+		updateMoveScale(plr)
+		-- WAKING UP IN YOUR BED: wherever you last lay down, if it is still
+		-- there. A beat after the spawn, so the spawn's own placement is done.
+		local bed = spawnBed[plr]
+		if bed and bed.Parent then
+			task.delay(0.3, function()
+				local spot = bed.Parent and bedSpot(bed)
+				if spot and plr.Parent and G.IsAlive(plr) then
+					G.Move(plr, spot)
+					toast(plr, "You wake up in your bed")
+				end
+			end)
+		end
 		push(plr)
 	end)
 	on("PlayerKilled", function(victim)
@@ -1174,6 +1661,7 @@ function Server.Start(ctx)
 	end)
 	Players.PlayerRemoving:Connect(function(plr)
 		bags[plr], needs[plr], opened[plr], lastPos[plr], lastAction[plr] = nil, nil, nil, nil, nil
+		sleeping[plr], spawnBed[plr], skills[plr], effects[plr], drankAt[plr] = nil, nil, nil, nil, nil
 	end)
 
 	-- Hunger, thirst, and containers that someone walked away from.
@@ -1185,6 +1673,9 @@ function Server.Start(ctx)
 			local needsOn = Config.Get("sv_survival_needs") ~= false
 			local hungerRate = 100 / math.max((tonumber(Config.Get("sv_survival_hunger_minutes")) or 30) * 60, 1)
 			local thirstRate = 100 / math.max((tonumber(Config.Get("sv_survival_thirst_minutes")) or 20) * 60, 1)
+			local fatigueRate = 100 / math.max((tonumber(Config.Get("sv_survival_fatigue_minutes")) or 45) * 60, 1)
+			local restRate = 100 / math.max(tonumber(Config.Get("sv_survival_sleep_seconds")) or 30, 1)
+			local bladderRate = 100 / math.max((tonumber(Config.Get("sv_survival_bladder_minutes")) or 30) * 60, 1)
 
 			for _, plr in ipairs(Players:GetPlayers()) do
 				local body = bodyOf(plr)
@@ -1203,9 +1694,41 @@ function Server.Start(ctx)
 						local n = needsOf(plr)
 						n.hunger = math.max(n.hunger - hungerRate, 0)
 						n.thirst = math.max(n.thirst - thirstRate, 0)
+
+						-- ENERGY: drains awake, comes back asleep.
+						local s = sleeping[plr]
+						if s then
+							n.fatigue = math.min(n.fatigue + restRate * s.rate, 100)
+							if n.fatigue >= 100 then
+								wake(plr, "You wake up rested")
+							elseif not s.bed.Parent then
+								wake(plr, "Your bed is gone")
+							end
+						else
+							n.fatigue = math.max(n.fatigue - fatigueRate, 0)
+						end
+
+						-- THE BLADDER: fills on its own, and with everything you drink.
+						n.bladder = math.max(n.bladder - bladderRate, 0)
+						if n.bladder <= 0 then accident(plr) end
+
+						-- FOOD POISONING: hungry and thirsty faster, and now and then
+						-- it all comes back up.
+						if os.clock() < effectsOf(plr).sickUntil then
+							n.hunger = math.max(n.hunger - 0.3, 0)
+							n.thirst = math.max(n.thirst - 0.5, 0)
+							if tick % 10 == 0 then
+								n.hunger = math.max(n.hunger - 6, 0)
+								n.thirst = math.max(n.thirst - 8, 0)
+								puddle(plr, Color3.fromRGB(130, 150, 60), 30)
+								toast(plr, "You throw up", true)
+							end
+						end
+
 						if (n.hunger <= 0 or n.thirst <= 0) and tick % 3 == 0 then
 							G.Damage(plr, tonumber(Config.Get("sv_survival_starve_damage")) or 2)
 						end
+						updateMoveScale(plr)
 					end
 					if tick % 2 == 0 then push(plr) end
 				end

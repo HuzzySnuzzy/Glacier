@@ -9,6 +9,11 @@ return {
 	survival = {
 		category = "Resource",
 		stack = 20,
+		-- An advanced part: recipes that use it stay locked until it has been
+		-- analyzed at a Research Bench.
+		research = true,
 		description = "A populated board pulled from dead equipment.",
+		-- Taken apart (Salvage in the bag), it gives back some of this.
+		salvage = { { "Wire", 1 }, { "Plastic", 1 } },
 	},
 }

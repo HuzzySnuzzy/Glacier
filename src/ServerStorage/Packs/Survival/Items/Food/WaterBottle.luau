@@ -14,5 +14,6 @@ return {
 		stack = 10,
 		description = "Clean water. Restores thirst.",
 		consume = { thirst = 40 },
+		returns = "EmptyBottle",   -- what is left in your hand
 	},
 }

@@ -16,14 +16,16 @@ not the box's size. A held model is gripped by its `PrimaryPart` at its
 The pack ships **off**: it changes the hotbar and the controls for everyone,
 which a plain server does not want. Turn it on from the console with
 `pack_load Survival` (an admin), then `loadmap Survival_Outpost` -- a yard
-with three rooms of things to search, a workbench, and two floodlights.
+with three rooms of things to search, a workbench, and two floodlights. The
+kitchen has a sink, a stove and a toilet; the office has a water cooler, a
+research terminal and junk to strip; the storeroom has a cot.
 While it is loaded Shift sprints and Alt sneaks (`sv_survival_shiftsprint 0`
 leaves the keys alone), and sprinting works crouched too
 (`sv_survival_crouchsprint 0` turns that back off).
 
 | Key | |
 |-----|---|
-| E (+use) | search a box, pick something up, open a crate or door, switch a lamp, craft at a bench |
+| E (+use) | search a box, pick something up, open a crate or door, switch a lamp, craft at a bench, sleep in a bed, use a toilet, drink at a sink (or fill your empty bottles), strip junk for parts |
 | I | the backpack: your bag on the left, the hotbar and what is selected under it, crafting or the open container on the right |
 | 1-9, 0 | hotbar slots 1 to 10; mouse wheel and Q (last used) as well |
 | left click | with food or medicine in hand: use one (it takes a second) |
@@ -47,7 +49,7 @@ slot -- bag, hotbar, container -- works the same way:
 | click | select it; the details below say what it is and offer its actions |
 | shift-click | send the whole stack across: bag to the open container (or to the hotbar when none is open), container to bag, hotbar to the open container (or the bag) |
 | ctrl-click | the same, one at a time |
-| right-click | everything you can do with it: Use, To hotbar, Place, Store / Store one, Take / Take one, Split, Drop / Drop all, Put in bag / Put one in bag |
+| right-click | everything you can do with it: Use, Analyze, Salvage, To hotbar, Place, Store / Store one, Take / Take one, Split, Drop / Drop all, Put in bag / Put one in bag |
 
 With a container open: **Take all** (R) moves everything that fits into
 your bag, and **Store matching** (F) puts every stack from your bag that the
@@ -69,8 +71,56 @@ studs, so walls meet floor edges.
 marked `[Workbench]` need you within 10 studs of one -- the map's, or one
 you built (a workbench is made by hand).
 
-**Needs.** Hunger and thirst empty over 30 and 20 minutes; at empty you take
-damage until you eat or drink. Both refill on respawn.
+**Needs.** Four bars bottom left, all of them refilled on respawn:
+
+- **Hunger and thirst** empty over 30 and 20 minutes. At empty you take
+  damage until you eat or drink.
+- **Energy** runs down over 45 minutes awake. Tired at 15% slows you a
+  little; Exhausted at 0 slows you a lot.
+- **Bladder** fills on its own over 30 minutes, and faster with everything
+  you drink (and a little with what you eat). Use a toilet before it is full.
+  If you don't, you have an accident: a puddle, everyone nearby is told, and
+  you are Soiled and slower for a minute and a half.
+
+**Sleeping.** Use a bed, a sleeping bag or the map's cot to lie down. The
+screen goes dark and energy comes back: a sleeping bag takes 30 seconds from
+empty, a bed half that. You wake when you are rested, when you use the bed
+again, or when something hurts you. **The last bed you lay down in is where
+you respawn.**
+
+**Water.** A sink or water cooler fills every Empty Bottle you carry, or if
+you have none, gives you a drink. A Water Bottle leaves an Empty Bottle when
+you drink it.
+
+**Food.** Zeds sometimes drop **Mystery Meat**. Raw it barely fills you and
+will probably make you **Sick** for 45 seconds: hungrier and thirstier, you
+throw up now and then, and you're slower. Cook it at a **Kitchen Stove**
+(Crafting at the stove) into **Cooked Meat**, which is filling and safe.
+
+**Salvage.** Most made things can be taken apart in the bag (**Salvage**)
+for some of what went into them. Junk around the facility (old computers,
+printers, chairs, shelving, a microwave, a dead generator) can be
+**stripped** with E for parts by kind: electronics give plastic, wire and
+sometimes a circuit board or battery; furniture gives scrap, cloth and pipe;
+appliances give scrap, wire and sometimes a battery or pipe. Stripped junk
+comes back after 10 minutes.
+
+**Research.** Advanced parts (Battery, Circuit Board) lock the recipes that
+use them. A locked recipe shows `[Research: ...]` in the crafting list until
+someone analyzes one of the part at a **Research Bench** (the office has a
+research terminal; you can also build one): right-click the part in your bag
+and choose **Analyze**. It is used up. Research belongs to the whole server,
+so one person analyzing a battery unlocks battery recipes for everyone.
+
+**Skills** (the Skills tab) level up from doing:
+
+| Skill | XP from | Perk per level |
+|-------|---------|----------------|
+| Crafting | crafting anywhere but a stove | 4% chance a craft gives one material back |
+| Reclamation | salvaging items and stripping junk | 8% chance of one more of each part |
+| Cooking | cooking at a stove | cooked food fills 5% more; raw food is less likely to make you sick |
+
+Levels go to 10, at 30 x level² XP.
 
 **Dying** leaves your bag where you fell, for 10 minutes, for anyone to open.
 
@@ -79,9 +129,9 @@ damage until you eat or drink. Both refill on respawn.
 | Category | Items |
 |----------|-------|
 | Resources | Scrap Metal, Cloth, Tape, Wire, Battery, Circuit Board, Plastic, Pipe; made: Metal Plate (bench), Rope |
-| Food | Ration Bar, Canned Food, Water Bottle |
+| Food | Ration Bar, Canned Food, Water Bottle, Empty Bottle, Mystery Meat (zeds), Cooked Meat (stove) |
 | Medical | Bandage (hand), First Aid Kit (bench) |
-| Building | Workbench (hand), Barricade (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare), Ladder (climbable) |
+| Building | Workbench (hand), Barricade (hand), Sleeping Bag (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare, needs Battery research), Ladder (climbable), Bed, Toilet, Research Bench, Kitchen Stove (needs Circuit Board research) |
 | Weapon | Pipe Club (bench) |
 | Enemies | Soldier (USP, M4A1 or Glock), Zed |
 
@@ -146,6 +196,23 @@ refill time has passed. The tables are at the top of `Systems/Survival/Server.lu
 **A station** on a map is anything tagged `SurvivalStation` with a `Station`
 attribute (`Workbench`).
 
+**Fixtures on a map** are tagged parts or models (Map Tools or the Tag
+Editor), each with an optional `UseLabel` attribute:
+
+| Tag | |
+|-----|---|
+| `SurvivalWater` | a sink or cooler: drink, fill bottles |
+| `SurvivalToilet` | a toilet |
+| `SurvivalBed` | somewhere to sleep; `RestRate` attribute (1 = sleeping bag, 2 = bed) |
+| `SurvivalSalvage` | junk to strip; `SalvageKind` attribute: `electronics`, `furniture`, `appliance` or `junk` |
+| `SurvivalStation` with `Station = "Research"` / `"Stove"` | a research terminal / a kitchen stove |
+
+**An item's** `survival` block also takes `salvage = { { "Class", n }, ... }`
+(what Salvage gives), `research = true` (an advanced part: recipes using it
+are locked until analyzed), and `returns = "Class"` (what is left after
+using one). A placed item can be `place = { bed = true, restRate = 2 }` or
+`place = { toilet = true }`.
+
 ## Tuning
 
 | Cvar | Default | |
@@ -155,6 +222,11 @@ attribute (`Workbench`).
 | `sv_survival_thirst_minutes` | 20 | |
 | `sv_survival_starve_damage` | 2 | every 3 s at empty |
 | `sv_survival_loot_refill` | 300 | seconds before a searched box refills |
+| `sv_survival_fatigue_minutes` | 45 | rested to exhausted, awake |
+| `sv_survival_sleep_seconds` | 30 | exhausted to rested on a sleeping bag (a bed is twice as fast) |
+| `sv_survival_bladder_minutes` | 30 | comfortable to bursting on its own; drinking fills it faster |
+| `sv_survival_research` | 1 | 0 opens every recipe without analyzing anything |
+| `sv_survival_salvage_refill` | 600 | seconds before stripped junk comes back |
 | `sv_survival_hotbar` | 1 | ten free hotbar slots with stacks (sets `mp_slots` / `mp_slotrules`) |
 | `sv_survival_shiftsprint` | 1 | Shift sprints, Alt sneaks (sets each player's `cl_shiftsprint`) |
 | `sv_survival_crouchsprint` | 1 | sprinting works crouched (sets `mv_crouchSprint`) |

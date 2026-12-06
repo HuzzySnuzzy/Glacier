@@ -163,6 +163,16 @@ One that has already started keeps running until the server restarts.
 The Survival pack (`src/ServerStorage/Packs/Survival/`,
 [SURVIVAL.md](SURVIVAL.md)) is a complete example.
 
+### Hooks a system can pull on
+
+- **`MoveScale`** (a number attribute on the Player, set by the server)
+  multiplies how fast that player moves: 0.8 is a fifth slower, nil is
+  normal. The Survival pack uses it for being tired, soiled or sick.
+- **`Frozen`** (a boolean attribute on the Player) stops their movement
+  input; Survival sets it while someone sleeps.
+- **`Glacier.DefineNPC` / `Glacier.SpawnNPC`**: NPC kinds, see
+  [NPC.md](NPC.md).
+
 ## What install refuses
 
 - **Scripts and LocalScripts** anywhere in a pack are deleted before

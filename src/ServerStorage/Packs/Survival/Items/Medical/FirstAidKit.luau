@@ -18,5 +18,7 @@ return {
 			station = "Workbench",
 			inputs = { { "Bandage", 2 }, { "Tape", 1 }, { "Plastic", 1 } },
 		},
+		-- Taken apart (Salvage in the bag), it gives back some of this.
+		salvage = { { "Bandage", 1 }, { "Plastic", 1 } },
 	},
 }

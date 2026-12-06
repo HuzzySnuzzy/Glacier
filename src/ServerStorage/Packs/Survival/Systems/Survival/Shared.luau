@@ -25,6 +25,16 @@ Shared.REMOTE_STATE = "SurvivalState"     -- server -> client: (kind, ...)
 Shared.TAG_LOOT = "SurvivalLoot"
 Shared.TAG_STATION = "SurvivalStation"
 Shared.TAG_BUILT = "SurvivalBuilt"
+-- The facility's fixtures, placed on a map by hand like the two above:
+Shared.TAG_WATER = "SurvivalWater"       -- a sink or a cooler: drink, fill bottles
+Shared.TAG_TOILET = "SurvivalToilet"     -- relieve yourself
+Shared.TAG_BED = "SurvivalBed"           -- sleep; where you wake up after dying
+Shared.TAG_SALVAGE = "SurvivalSalvage"   -- junk to strip for parts (SalvageKind attribute)
+
+-- SKILLS: what doing a thing gets better at. Each is levelled by XP
+-- (Shared.SkillLevel) and has one perk (Server).
+Shared.SKILLS = { "Crafting", "Reclamation", "Cooking" }
+Shared.MAX_SKILL = 10
 
 --=====================================================================
 -- CVARS
@@ -43,6 +53,12 @@ function Shared.DefineCvars(Config)
 	Config.Define("sv_survival_shiftsprint", true, F.REPLICATED)      -- Shift sprints, Alt sneaks, while the pack is loaded
 	Config.Define("sv_survival_crouchsprint", true, F.REPLICATED)     -- sprinting works crouched (mv_crouchSprint)
 	Config.Define("sv_survival_groundstrafe", false, F.REPLICATED)    -- keep the engine's ground strafing (mv_groundStrafe)
+	-- The facility's other needs.
+	Config.Define("sv_survival_fatigue_minutes", 45, F.REPLICATED)    -- rested to exhausted, awake
+	Config.Define("sv_survival_sleep_seconds", 30, F.REPLICATED)      -- exhausted to rested, on a sleeping bag (a bed is twice as fast)
+	Config.Define("sv_survival_bladder_minutes", 30, F.REPLICATED)    -- comfortable to bursting, on its own; drinking fills it faster
+	Config.Define("sv_survival_research", true, F.REPLICATED)         -- recipes with advanced parts need them analyzed first
+	Config.Define("sv_survival_salvage_refill", 600, F.REPLICATED)    -- seconds before stripped junk is back
 end
 
 --=====================================================================
@@ -65,6 +81,12 @@ function Shared.Info(class)
 		consume = type(s.consume) == "table" and s.consume or nil,
 		place = type(s.place) == "table" and s.place or nil,
 		recipe = type(s.recipe) == "table" and s.recipe or nil,
+		-- What taking one apart gives: { { class, count }, ... }.
+		salvage = type(s.salvage) == "table" and s.salvage or nil,
+		-- An advanced part: recipes using it are locked until it is analyzed.
+		research = s.research == true,
+		-- What is left after using one (a bottle once it is drunk).
+		returns = type(s.returns) == "string" and s.returns or nil,
 		-- Weapons and usable items go into the hands (the engine's hotbar);
 		-- resources and food stay in the bag.
 		equip = s.equip == true or action ~= nil,
@@ -280,6 +302,30 @@ function Shared.Recipe(class)
 		if recipe.class == class then return recipe end
 	end
 	return nil
+end
+
+-- What a recipe still needs researched by someone who knows `known`
+-- ({ [class] = true }): the first advanced input they have not analyzed, or
+-- nil when it is open to them. `on` false (sv_survival_research 0) opens all.
+function Shared.LockedBy(recipe, known, on)
+	if on == false then return nil end
+	for _, input in ipairs(recipe.inputs) do
+		local info = Shared.Info(input.class)
+		if info and info.research and not (known and known[info.class]) then
+			return info.class
+		end
+	end
+	return nil
+end
+
+-- A skill's level from its XP: 30, 120, 270 ... (30 x level squared).
+function Shared.SkillLevel(xp)
+	return math.clamp(math.floor(math.sqrt(math.max(tonumber(xp) or 0, 0) / 30)), 0, Shared.MAX_SKILL)
+end
+
+-- XP at which `level` starts.
+function Shared.SkillXP(level)
+	return 30 * level * level
 end
 
 -- Whether `box` holds every input, and what it would be after crafting --

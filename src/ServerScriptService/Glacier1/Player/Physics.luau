@@ -15,6 +15,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State   = require(script.Parent.State)
 local Math    = require(script.Parent.MovementMath)
@@ -816,6 +817,13 @@ function Physics.Step(deltaTime)
 	local analog = tonumber(State.wishScale) or 1
 	if analog < 1 then
 		targetSpeed = targetSpeed * math.max(analog, 0)
+	end
+
+	-- A PACK'S SLOW (or quickening): the MoveScale attribute on the player,
+	-- set by the server -- tired, sick, carrying too much. Absent is 1.
+	local packScale = tonumber(Players.LocalPlayer:GetAttribute("MoveScale"))
+	if packScale and packScale > 0 and packScale ~= 1 then
+		targetSpeed = targetSpeed * math.clamp(packScale, 0.1, 3)
 	end
 
 	--------------------------------------------------------------
