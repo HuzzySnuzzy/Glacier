@@ -799,6 +799,15 @@ function Physics.Step(deltaTime)
 	local puppet = State.playerPuppet
 	if not body or not puppet then return end
 
+	-- A new body starts with no fall behind it. Killed in mid-air, the last
+	-- one's fall speed would otherwise be judged on the new one's first
+	-- touch of the ground: fall damage for spawning.
+	if Physics.fallBody ~= body then
+		Physics.fallBody = body
+		State.fallSpeed = 0
+		State.landLockUntil = nil
+	end
+
 	local scaleValue = puppet:FindFirstChild("BodyScale")
 	local bodyScale = (scaleValue and scaleValue:IsA("NumberValue")) and scaleValue.Value or 1
 	local defaultSize = State.baseSize * bodyScale
@@ -1047,16 +1056,26 @@ function Physics.Step(deltaTime)
 	State.groundNormal = groundNormal
 
 	if State.isGrounded and not wasGrounded then
-		Sounds.Push("land", vel.Y)
-		ViewBob.Punch(-math.abs(vel.Y) * 0.35, 0)
-		ViewSway.Land(vel.Y)
+		-- HOW HARD THE LANDING WAS: the speed we were falling at BEFORE the
+		-- move that met the ground (section 7, State.fallSpeed) -- Source's
+		-- m_flFallVelocity. This tick's vel.Y is the wrong number: the ground
+		-- is noticed here, a tick AFTER the move that hit it, and that move
+		-- already clipped the fall to nothing. Reading vel.Y, nearly every
+		-- landing came out at ~0 -- no fall damage, a weak thud -- and only the
+		-- odd one where the probe found the floor before the move touched it
+		-- counted at all.
+		local impact = math.max(-math.min(vel.Y, 0), State.fallSpeed or 0)
+		State.fallSpeed = 0
+
+		Sounds.Push("land", -impact)
+		ViewBob.Punch(-impact * 0.35, 0)
+		ViewSway.Land(-impact)
 		State.dbgJumpHeight = 0
 
 		-- The impact only exists here: the client owns movement, and the
 		-- server's copy of the body never moves. Reported rather than applied
 		-- -- health is the server's, and the worst a lying client can do with
 		-- this is hurt itself.
-		local impact = -math.min(vel.Y, 0)
 		State.lastLandSpeed = impact
 		local safe = Config.sv_falldamage_safe or 52.7
 		if Config.sv_falldamage ~= false and impact > safe then
@@ -1459,6 +1478,13 @@ function Physics.Step(deltaTime)
 		-- how fast you hit it -- and a lift that grew with speed would be a
 		-- gift to anyone trying to climb something.
 		maxStep = (Config.mv_airStepHeight or 0) * bodyScale
+	end
+
+	-- The fall speed going INTO the move, which is the one a landing is
+	-- judged by (section 3, next tick): the move itself clips it to zero
+	-- when it meets the floor.
+	if not grounded then
+		State.fallSpeed = math.max(-vel.Y, 0)
 	end
 
 	pos, vel = MoveWithStep(pos, vel, hullSize, deltaTime, params, op, maxStep, grounded)
