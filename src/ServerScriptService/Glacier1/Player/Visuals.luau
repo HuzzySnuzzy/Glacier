@@ -425,8 +425,21 @@ end
 -- RIG PREP
 --=====================================================================
 
+-- The part a body is held by: its HumanoidRootPart, made its PrimaryPart
+-- if the rig said otherwise. An R6Rig saved with the Head as PrimaryPart was
+-- placed by its head, anchored at its head, and swung round its head
+-- whenever a joint turned.
+local function rootOf(puppet)
+	local root = puppet:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		if puppet.PrimaryPart ~= root then puppet.PrimaryPart = root end
+		return root
+	end
+	return puppet.PrimaryPart
+end
+
 local function prepareR6Rig(puppet)
-	local root = puppet.PrimaryPart or puppet:FindFirstChild("HumanoidRootPart")
+	local root = rootOf(puppet)
 
 	for _, d in ipairs(puppet:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -811,7 +824,7 @@ local function remoteSetFor(puppet, weaponName)
 		-- (an authored R6Rig with nothing anchored, say) swung the whole body
 		-- round the head whenever the neck or shoulders moved. Local
 		-- properties only; the server's copy is untouched.
-		local root = puppet.PrimaryPart or puppet:FindFirstChild("HumanoidRootPart")
+		local root = rootOf(puppet)
 		for _, d in ipairs(puppet:GetDescendants()) do
 			if d:IsA("BasePart") and not d:FindFirstAncestorOfClass("Accessory") then
 				d.Anchored = (d == root)

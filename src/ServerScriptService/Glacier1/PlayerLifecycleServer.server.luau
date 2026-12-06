@@ -396,7 +396,11 @@ local function createPuppet(plr, preferredModel)
 		-- and down. Accessories are left as they come.
 		local root = Puppet:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
-			Puppet.PrimaryPart = Puppet.PrimaryPart or root
+			-- And the PRIMARY part, always. An R6Rig saved with the Head as
+			-- its PrimaryPart had everything that places a body by its
+			-- PrimaryPart -- the client, PuppetSync, the hitboxes -- holding
+			-- it by the head, and the head was the part Roblox kept still.
+			Puppet.PrimaryPart = root
 			for _, part in ipairs(Puppet:GetDescendants()) do
 				if part:IsA("BasePart") and not part:FindFirstAncestorOfClass("Accessory") then
 					part.Anchored = (part == root)
