@@ -795,6 +795,9 @@ local function forgetRemote(puppet)
 end
 
 local function remoteSetFor(puppet, weaponName)
+	-- Empty hands arrive as "" from PuppetSync and as nil from a one-shot;
+	-- one spelling, or every one-shot would tear the set down and rebuild it.
+	if type(weaponName) ~= "string" then weaponName = "" end
 	local entry = remoteState[puppet]
 	local animator = getAnimator(puppet)
 	if not animator then return nil end

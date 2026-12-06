@@ -379,7 +379,6 @@ RunService.RenderStepped:Connect(function(deltaTime)
 end)
 
 -- Server Sync
-local lastWeaponName = nil
 RunService.Heartbeat:Connect(function()
 	-- The car we are driving, if any. On Heartbeat rather than per frame for
 	-- the same reason PuppetSync is: the server relays it to other clients,
@@ -388,9 +387,13 @@ RunService.Heartbeat:Connect(function()
 
 	if State.playerPuppet and State.playerPuppet.PrimaryPart then
 		
-		if State.currentWeaponStats then
-			lastWeaponName = State.currentWeaponStats.name
-		end
+		-- WHAT IS IN OUR HANDS NOW, and "" when nothing is. This used to send
+		-- the last weapon we HAD held, kept across an empty slot -- so everyone
+		-- else went on seeing that weapon's arm pose on us after we had put it
+		-- away. "" rather than nil, so the field is plainly there and plainly
+		-- empty; Visuals.ApplyRemoteState resolves it to no weapon layer.
+		local stats = State.currentWeaponStats
+		local weaponName = stats and type(stats.name) == "string" and stats.name or ""
 
 		
 		PuppetSync:FireServer({
@@ -404,7 +407,7 @@ RunService.Heartbeat:Connect(function()
 			GROUNDED = State.isGrounded,
 			ANIM = Visuals.lastTargetState,
 			ANIM_SPEED = Visuals.lastAnimSpeed,
-			WEAPON = lastWeaponName,
+			WEAPON = weaponName,
 		})
 	end
 	
