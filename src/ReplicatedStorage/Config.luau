@@ -313,6 +313,16 @@ Define("m_filter", false, FCVAR.CLIENT)
 Define("cl_standingCamHeight", 2, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("cl_crouchingCamHeight", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("cl_proneCamHeight", 0, FCVAR.REPLICATED + FCVAR.CHEAT)
+-- The eye at the body's head, in whatever pose is playing, rather than at the
+-- fixed heights above -- so crouching lowers the view as far as the head
+-- goes. mv_camHeadOffset is studs above the head's centre (eye level).
+Define("mv_camAtHead", true, FCVAR.REPLICATED)
+Define("mv_camHeadOffset", 0.1, FCVAR.REPLICATED)
+-- Keep the eye under a ceiling the head pokes through (vents, low beams).
+Define("mv_camCeilingClip", true, FCVAR.REPLICATED)
+-- The body leans into its motion, up to this many degrees; 0 = upright.
+Define("mv_puppetLean", 4, FCVAR.REPLICATED)
+Define("mv_puppetLeanRate", 6, FCVAR.REPLICATED)
 
 -- STAIR SMOOTHING (Source's smoothstairs). A step is climbed in one physics
 -- tick; the view follows it over about a tenth of a second instead of
@@ -331,7 +341,7 @@ Define("cl_bob", 0.005, FCVAR.CLIENT)                 -- Source coefficient; lea
 Define("cl_bobcycle", 0.6, FCVAR.CLIENT)
 Define("cl_bobup", 0.5, FCVAR.CLIENT)
 
-Define("cl_rollangle", 0, FCVAR.CLIENT)
+Define("cl_rollangle", 1, FCVAR.CLIENT)                  -- degrees of view tilt at full strafe speed; 0 = level
 Define("cl_rollspeed", 18.2, FCVAR.CLIENT)
 Define("cl_idleScale", 0, FCVAR.CLIENT)
 

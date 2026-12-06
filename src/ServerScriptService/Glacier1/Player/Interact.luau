@@ -96,7 +96,7 @@ local function aimFrom()
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha or 1)
 		or (body:IsA("BasePart") and body.Position or body:GetPivot().Position)
 
-	local eye = base + Vector3.new(0, State.currentCamHeight or 0, 0)
+	local eye = base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
 	local look = Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0,
 		Vector2.zero).LookVector
 

@@ -597,6 +597,8 @@ section("Video", "Camera")
 
 cvarSlider("Video", "fov", "Field of view", nil, 60, 120, 1,
 	function(v) return string.format("%d", v) end)
+cvarSlider("Video", "cl_rollangle", "View tilt when strafing",
+	"Degrees the view leans at full strafe speed. 0 keeps it level.", 0, 3, 0.25, two)
 
 cvarChoice("Video", "cl_showViewmodelMode", "Viewmodel",
 	"What you see of your own weapon: its first-person model, nothing, or the one in your body's hands.", {

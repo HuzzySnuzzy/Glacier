@@ -1534,6 +1534,56 @@ local function feetBelowRoot(puppet)
 	return lowest < math.huge and -lowest or nil
 end
 
+-- LEAN (mv_puppetLean): the body tips a few degrees into where it is going
+-- -- forward when running, a little sideways when strafing -- turning about
+-- the feet, so they stay where they stand. Eased, and small on purpose:
+-- it is there to read as weight, not to be noticed.
+local leanPitch, leanRoll = 0, 0
+
+local function leanAboutFeet(body, dt, lying)
+	local max = math.rad(math.clamp(tonumber(Config.mv_puppetLean) or 0, 0, 15))
+	local targetPitch, targetRoll = 0, 0
+	if max > 0 and not lying then
+		local v = State.velocity or Vector3.zero
+		local yaw = CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
+		local ref = math.max(tonumber(Config.sv_maxspeed) or 22.7, 1)
+		local forward = math.clamp(v:Dot(yaw.LookVector) / ref, -1.2, 1.2)
+		local side = math.clamp(v:Dot(yaw.RightVector) / ref, -1.2, 1.2)
+		targetPitch = -forward * max          -- top of the body toward the run
+		targetRoll = -side * max * 0.6        -- and a little into a strafe
+	end
+	local a = 1 - math.exp(-(tonumber(Config.mv_puppetLeanRate) or 6) * dt)
+	leanPitch += (targetPitch - leanPitch) * a
+	leanRoll += (targetRoll - leanRoll) * a
+	local half = body.Size.Y / 2
+	return CFrame.new(0, -half, 0) * CFrame.Angles(leanPitch, 0, leanRoll) * CFrame.new(0, half, 0)
+end
+
+-- What the camera's ceiling check ignores: every player's body and puppet
+-- (ours included), the viewmodel, effects. Rebuilt twice a second.
+local ceilingParams = RaycastParams.new()
+ceilingParams.FilterType = Enum.RaycastFilterType.Exclude
+ceilingParams.RespectCanCollide = true
+local ceilingFilterAt = -math.huge
+
+local function ceilingFilter()
+	if os.clock() - ceilingFilterAt < 0.5 then return ceilingParams end
+	ceilingFilterAt = os.clock()
+	local ignore = {}
+	for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
+		local raw = workspace:FindFirstChild(p.UserId .. "RawBody")
+		if raw then table.insert(ignore, raw) end
+	end
+	for _, inst in ipairs({ State.playerBody, State.playerPuppet, State.viewmodel,
+		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX") }) do
+		if inst then table.insert(ignore, inst) end
+	end
+	ceilingParams.FilterDescendantsInstances = ignore
+	return ceilingParams
+end
+
+local rollShown = 0
+
 function Visuals.Update(deltaTime)
 	local body   = State.playerBody
 	local puppet = State.playerPuppet
@@ -1601,7 +1651,10 @@ function Visuals.Update(deltaTime)
 	State.currentPuppetPitch = (State.currentPuppetPitch or 0)
 		+ (targetPitch - (State.currentPuppetPitch or 0)) * alpha
 
+	local lean = leanAboutFeet(body, deltaTime, lying)
+
 	puppet.PrimaryPart.CFrame = body.CFrame
+		* lean
 		* CFrame.new(0, targetHeightOffset + forcedHeight, 0)
 		* CFrame.Angles(State.currentPuppetPitch, 0, 0)
 
@@ -1625,16 +1678,26 @@ function Visuals.Update(deltaTime)
 	--------------------------------------------------------------
 	-- 3. CAMERA
 	--------------------------------------------------------------
+	-- THE EYE'S HEIGHT above the hull's centre. With mv_camAtHead, where the
+	-- body's head actually is in the pose playing, so a crouch that lowers
+	-- the head lowers the view with it -- the fixed crouch height put the eye
+	-- in the torso. Otherwise the fixed heights (cl_*CamHeight), blended
+	-- through the duck. Lying down always uses the prone height.
 	local standH  = Config.cl_standingCamHeight * bodyScale
 	local duckH   = Config.cl_crouchingCamHeight * bodyScale
 	local proneH  = Config.cl_proneCamHeight * bodyScale
-	local targetCamHeight = State.isProne and proneH
-		or (standH + (duckH - standH) * (State.duckFraction or 0))
-	local targetCamHeight = Config.cl_standingCamHeight * bodyScale
-	if State.isCrouching then
-		targetCamHeight = Config.cl_crouchingCamHeight * bodyScale
-	elseif State.isProne then
-		targetCamHeight = Config.cl_proneCamHeight * bodyScale
+	local targetCamHeight
+	if lying then
+		targetCamHeight = proneH
+	else
+		targetCamHeight = standH + (duckH - standH) * (State.duckFraction or 0)
+		local head = Config.mv_camAtHead ~= false and puppet:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			-- From the root placed above, so it is this frame's pose; the root
+			-- sits (offset) above the hull's centre.
+			local above = (head.Position.Y - puppet.PrimaryPart.Position.Y) + targetHeightOffset + forcedHeight
+			targetCamHeight = above + (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale
+		end
 	end
 
 	local camAlpha = 1 - math.exp(-12 * deltaTime)
@@ -1647,6 +1710,7 @@ function Visuals.Update(deltaTime)
 
 	puppet.PrimaryPart.CFrame = CFrame.new(renderPos)
 		* CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
+		* lean
 		* CFrame.new(0, targetHeightOffset + forcedHeight, 0)
 		* CFrame.Angles(State.currentPuppetPitch, 0, 0)
 	State.puppetRootCFrame = puppet.PrimaryPart.CFrame   -- what PuppetSync sends
@@ -1661,12 +1725,33 @@ function Visuals.Update(deltaTime)
 
 	local camRotation = CFrame.Angles(0, math.rad(State.cameraX - viewPunch.X), 0)
 		* CFrame.Angles(math.rad(State.cameraY + viewPunch.Y), 0, 0)
-	local baseCamCFrame = CFrame.new(renderPos + Vector3.new(0, State.currentCamHeight + eyeLag, 0))
+	-- UNDER THE CEILING. The body is taller than the hull it moves as, so in
+	-- a vent or under a low beam the head -- and an eye placed at it -- can
+	-- sit inside the geometry above, and the view looks over the top. A ray
+	-- from the torso (the hull's centre) up to the eye; if it meets anything,
+	-- the eye sits a little under where it did (mv_camCeilingClip).
+	local eyeY = State.currentCamHeight + eyeLag
+	if Config.mv_camCeilingClip ~= false and eyeY > 0 then
+		local margin = 0.35 * bodyScale
+		local hit = workspace:Raycast(renderPos, Vector3.new(0, eyeY + margin, 0), ceilingFilter())
+		if hit then
+			eyeY = math.max(hit.Position.Y - renderPos.Y - margin, 0)
+		end
+	end
+
+	-- Without the stair easing (eyeLag), which is a look and must not move a
+	-- bullet: the eye height shots and +use come from (Weapons, Interact).
+	State.eyeHeight = math.min(State.currentCamHeight, eyeY)
+
+	local baseCamCFrame = CFrame.new(renderPos + Vector3.new(0, eyeY, 0))
 		* camRotation
 	-- Roll pivots around the FINAL view axis, so it goes on after pitch, yaw
-	-- and view punch. Physics computes the angle from lateral velocity.
-	if (State.cameraRoll or 0) ~= 0 then
-		baseCamCFrame = baseCamCFrame * CFrame.Angles(0, 0, -math.rad(State.cameraRoll))
+	-- and view punch. Physics computes the angle from lateral velocity
+	-- (cl_rollangle); eased here, so a change of strafe direction leans the
+	-- view over rather than flipping it.
+	rollShown += ((State.cameraRoll or 0) - rollShown) * (1 - math.exp(-8 * deltaTime))
+	if math.abs(rollShown) > 1e-3 then
+		baseCamCFrame = baseCamCFrame * CFrame.Angles(0, 0, -math.rad(rollShown))
 	end
 	
 	cam.FieldOfView = Config.fov or 70

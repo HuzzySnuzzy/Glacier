@@ -107,7 +107,8 @@ local function eyePosition()
 	local base = (State.curBodyPos and State.prevBodyPos)
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha)
 		or body.Position
-	return base + Vector3.new(0, State.currentCamHeight or 0, 0)
+	-- eyeHeight: the camera's height, kept under a low ceiling (Visuals).
+	return base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
 end
 
 --=====================================================================
