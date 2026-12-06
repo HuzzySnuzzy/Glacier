@@ -57,8 +57,17 @@ player's is held. Nothing is dressed on it and nothing is posed.
   interpolation, the same animation set, the same arms-only weapon pose and
   the same aim with the look pitch. Reload, melee and death come as
   one-shots (`NPCAnim`).
-- **Hitboxes:** shots hit an NPC by its hit boxes, rewound to when the shot
-  was fired, exactly like a player.
+- **Hitboxes:** shots hit an NPC by its hit boxes. They are rewound to the
+  moment the shooter's screen was drawing NPCs (sent with each shot), not
+  the moment they fired, so a running NPC is hit where it was seen. The
+  server holds NPC boxes in the rest pose, but clients draw NPCs walking
+  with the gun up. So the shooter's client also says which part its own ray
+  met and where. The server counts that hit only if:
+  - the point is on the server's own ray for that shot,
+  - nothing is in front of it,
+  - it is within reach of that NPC's body where it stood when seen,
+  - and it is near the part claimed. Otherwise it counts as the nearest
+    part, so a "head" claim on a shin counts as a leg.
 
 ### Animations
 

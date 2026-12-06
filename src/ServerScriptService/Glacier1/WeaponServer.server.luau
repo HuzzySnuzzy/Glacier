@@ -403,6 +403,70 @@ local function npcsAt(t)
 	return {}
 end
 
+-- THE HIT A SHOOTER SAW ON AN NPC, checked before it counts.
+--
+-- The server keeps an NPC's root but not its pose: its boxes stand at rest
+-- -- arms down, legs straight -- while every client draws it walking, gun
+-- up, head turned. A shot through the raised arm the shooter saw went
+-- through the empty air of the rest pose and did not count. So the
+-- shooter's client says which part its own ray met and where, and the
+-- server takes it only if all of this holds:
+--
+--   ON THE SHOT     the point lies on the server's own ray for this shot
+--                   (same seed, same spread), within a small tolerance
+--   NOTHING BEFORE  no wall, and no closer hit, between the muzzle and it
+--   ON THE BODY     within reach of that NPC's body where it stood when the
+--                   shooter saw it (its root rewound to their view time)
+--   THAT PART       near the part claimed -- or else the part it is nearest,
+--                   so a "head" claim on a shin counts as a leg
+--
+-- Returns dist, model, part, or nil.
+local CLAIM_RAY_SLACK = 0.75     -- studs off the ray, plus 1% of the distance
+local CLAIM_PART_SLACK = 1.25    -- studs from the claimed part's rest box
+local CLAIM_NEAR_SLACK = 1.75    -- studs from the nearest part's rest box
+
+local function distanceToBox(point, boxCF, size)
+	local p = boxCF:PointToObjectSpace(point)
+	local h = size * 0.5
+	local q = Vector3.new(
+		math.max(math.abs(p.X) - h.X, 0),
+		math.max(math.abs(p.Y) - h.Y, 0),
+		math.max(math.abs(p.Z) - h.Z, 0))
+	return q.Magnitude
+end
+
+local function claimedNpcHit(packet, origin, dir, viewTime, limit)
+	local model = packet.npc
+	local point = packet.npcPoint
+	if typeof(model) ~= "Instance" or not model:IsA("Model") or typeof(point) ~= "Vector3" then return nil end
+	if model:GetAttribute("Dead") or not model.Parent then return nil end
+	local npc = Registry.NPC
+	if not (npc and type(npc.SampleAt) == "function") then return nil end
+
+	local along = (point - origin):Dot(dir)
+	if along <= 0 or along > limit + 0.25 then return nil end
+	local off = ((origin + dir * along) - point).Magnitude
+	if off > CLAIM_RAY_SLACK + along * 0.01 then return nil end
+
+	local ok, cf = pcall(npc.SampleAt, model, viewTime)
+	if not ok or typeof(cf) ~= "CFrame" then return nil end
+
+	local boxes = boxesOfPuppet(model, cf, nil)
+	local claimed = type(packet.npcPart) == "string" and packet.npcPart or nil
+	local nearest, nearestDist = nil, math.huge
+	for _, box in ipairs(boxes) do
+		local d = distanceToBox(point, box.cf, box.size)
+		if box.name == claimed and d <= CLAIM_PART_SLACK then
+			return along, model, box.name
+		end
+		if d < nearestDist then nearest, nearestDist = box.name, d end
+	end
+	if nearest and nearestDist <= CLAIM_NEAR_SLACK then
+		return along, model, nearest
+	end
+	return nil
+end
+
 -- The nearest NPC box a ray enters before `limit`: dist, model, part.
 local function npcHit(origin, dir, t, limit, skip)
 	local bestT, bestModel, bestPart = limit, nil, nil
@@ -610,11 +674,24 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	end
 
 	-- ---- rewound NPCs ----
+	-- To the moment the shooter SAW them (packet.view: the time their client
+	-- was drawing NPCs at, a beat and a ping behind the shot), not the moment
+	-- they fired -- a running NPC is a couple of studs on by then.
 	do
-		local t, model, part = npcHit(packet.origin, dir, shotTime, bestDist, nil)
+		local viewTime = math.clamp(tonumber(packet.view) or shotTime,
+			serverNow - MAX_REWIND, serverNow)
+		local t, model, part = npcHit(packet.origin, dir, viewTime, bestDist, nil)
 		if model then
 			bestDist, bestModel, bestPart = t, model, part
 			bestPos = packet.origin + dir * t
+		else
+			-- The boxes missed (they stand at rest): the hit the shooter saw,
+			-- if it checks out.
+			local ct, cmodel, cpart = claimedNpcHit(packet, packet.origin, dir, viewTime, bestDist)
+			if cmodel then
+				bestDist, bestModel, bestPart = ct, cmodel, cpart
+				bestPos = packet.origin + dir * ct
+			end
 		end
 	end
 

@@ -598,6 +598,9 @@ local function updateRemotePuppets()
 			-- nothing to draw from yet
 		else
 			local renderTime = renderClock(buf, interp)
+			-- NPCs' clock is the server's: what time they are being drawn at
+			-- is what a shot at one is rewound to (Bullets).
+			if not plr:IsA("Player") then State.npcViewTime = renderTime end
 			local puppet = puppetOf(plr)
 			-- Someone sitting in a car we are drawing is put in their seat by
 			-- Vehicle, on the car as it is drawn this frame; their own stream
@@ -643,6 +646,7 @@ task.spawn(function()
 					if Config.cl_interpolateRemotes == false then
 						LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[puppet], nil)
 						if puppet.PrimaryPart then puppet.PrimaryPart.CFrame = packet.CFRAME end
+						if type(packet.T) == "number" then State.npcViewTime = packet.T end
 					else
 						pushSnapshot(puppet, packet)
 					end

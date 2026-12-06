@@ -1397,6 +1397,13 @@ end
 
 function API.Of(model) return live[model] end
 
+-- One NPC's root as it was at server time t, or nil.
+function API.SampleAt(model, t)
+	local npc = live[model]
+	if not npc then return nil end
+	return sampleHistory(npc, t)
+end
+
 -- Every living NPC's root as it was at server time t: { model, cf }. What
 -- WeaponServer tests a shot against, as it rewinds players.
 function API.Rewound(t)

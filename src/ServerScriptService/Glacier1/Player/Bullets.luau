@@ -355,6 +355,27 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch)
 		drawImpact(result.Position, result.Normal, result.Instance.Material, stats)
 	end
 
+	-- AN NPC IN THE WAY, as this screen drew it: which body, which part,
+	-- where. The server holds NPCs only at rest and takes this as a claim to
+	-- check (WeaponServer, claimedNpcHit) -- the arm raised round a gun, the
+	-- leg mid-stride. A hat counts as the head it sits on.
+	local npc, npcPart, npcPoint = nil, nil, nil
+	if result then
+		local puppet = result.Instance:FindFirstAncestor("Puppet")
+		local npcs = workspace:FindFirstChild("NPCs")
+		if puppet and npcs and puppet:IsDescendantOf(npcs) then
+			npc = puppet
+			npcPoint = result.Position
+			if result.Instance:FindFirstAncestorOfClass("Accessory") then
+				npcPart = "Head"
+			elseif result.Instance.Name == "HumanoidRootPart" then
+				npcPart = "Torso"
+			else
+				npcPart = result.Instance.Name
+			end
+		end
+	end
+
 	if FireWeapon then
 		FireWeapon:FireServer({
 			origin   = origin,
@@ -365,6 +386,12 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch)
 			grounded = State.isGrounded ~= false,
 			weapon   = stats and stats.name or nil,
 			time     = workspace:GetServerTimeNow(),
+			-- The server time NPCs were being drawn at (init.client): they are
+			-- rewound to it, so the one you aimed at is where you saw it.
+			view     = State.npcViewTime,
+			npc      = npc,
+			npcPart  = npcPart,
+			npcPoint = npcPoint,
 		})
 	end
 
