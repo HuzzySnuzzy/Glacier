@@ -6,17 +6,21 @@
 -- every puppet -- your own, seen in third person, and everyone else's, from
 -- the pitch PuppetSync carries.
 --
--- REPLACES a bend of the whole rig at the RootJoint. That tipped the torso
--- AND everything hanging off it, legs included, so a player looking down
--- leaned over like a plank -- and with no easing, every packet's pitch was a
--- jolt up or down. This turns only the shoulders and the neck, from their
--- REST C0 every frame (so nothing accumulates), eased toward the target.
+-- LAYERED ON THE ANIMATION, NOT ON THE RIG. Each joint's Transform -- the
+-- part an animation drives -- gets the aim added right after the Animator has
+-- written it (PreSimulation), the standard way to put a procedural turn on
+-- top of whatever is playing. The first version turned the joints' C0
+-- instead, and Roblox re-placed the whole body around the changed joints: a
+-- player looking up leaned back from the hips, legs and all. The one before
+-- that bent the RootJoint and tipped the whole rig on purpose. Transform is
+-- what animations already move limbs with, and they have never dragged the
+-- body along.
 --
--- The joints keep animating as before: C0 is where a joint sits, Transform
--- is what the animation adds on top, and only C0 is touched here. Arms aim
--- only while something is held -- empty hands swing as the walk has them.
+-- Arms aim only while something is held -- empty hands swing as the walk
+-- has them. The head always follows, at a share of the pitch.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local LookPose = {}
@@ -31,20 +35,23 @@ local ARM_PARTS = {
 local HEAD_SHARE = 0.7      -- of the view's pitch, so the head nods rather than snaps
 local MAX_PITCH = 80        -- degrees, either way
 local RATE = 18             -- easing, per second
+local STALE = 1             -- seconds without an Apply before a rig is left alone
 
-local rigs = setmetatable({}, { __mode = "k" })   -- [puppet] = { joints, arm, head }
+local rigs = setmetatable({}, { __mode = "k" })   -- [puppet] = rig
 
 local function rigOf(puppet)
 	local rig = rigs[puppet]
 	if rig and #rig.joints > 0 then return rig end
 
-	rig = { joints = {}, arm = 0, head = 0 }
+	rig = { joints = {}, arm = 0, head = 0, at = 0 }
 	for _, joint in ipairs(puppet:GetDescendants()) do
 		if joint:IsA("Motor6D") and joint.Part1 and joint.Name ~= "WeaponGrip" then
 			local name = joint.Part1.Name
 			local kind = (name == "Head" and "head") or (ARM_PARTS[name] and "arm") or nil
 			if kind then
-				table.insert(rig.joints, { joint = joint, rest = joint.C0, kind = kind })
+				-- Only C0's rotation is needed: it is what turns "about the
+				-- torso's side-to-side axis" into the joint's own frame.
+				table.insert(rig.joints, { joint = joint, kind = kind, rot = joint.C0.Rotation })
 			end
 		end
 	end
@@ -53,7 +60,8 @@ local function rigOf(puppet)
 end
 
 -- pitchDeg: the view's pitch, up positive. holding: whether the arms aim.
--- dt: seconds since the last call, for the easing; nil snaps.
+-- dt: seconds since the last call, for the easing; nil snaps. Called from the
+-- render loops; the joints are written in PreSimulation, below.
 function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	if not puppet then return end
 	local rig = rigOf(puppet)
@@ -66,16 +74,33 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	local ease = dt and (1 - math.exp(-RATE * dt)) or 1
 	rig.arm += ((holding and pitch or 0) - rig.arm) * ease
 	rig.head += (pitch * HEAD_SHARE - rig.head) * ease
+	rig.at = os.clock()
+end
 
-	for _, entry in ipairs(rig.joints) do
-		local joint = entry.joint
-		if joint.Parent then
-			local angle = entry.kind == "arm" and rig.arm or rig.head
-			-- Turned about the TORSO's own side-to-side axis, through the
-			-- joint: forward tips up when the view does.
-			joint.C0 = CFrame.new(entry.rest.Position) * CFrame.Angles(angle, 0, 0) * entry.rest.Rotation
+-- After the Animator, before physics: the aim goes on top of this frame's
+-- animated Transform. A joint no animation is driving keeps whatever was
+-- last written to it, so what WE wrote is remembered and recognised, or the
+-- turn would be added to itself every frame and spin the limb round.
+RunService.PreSimulation:Connect(function()
+	local now = os.clock()
+	for puppet, rig in pairs(rigs) do
+		if puppet.Parent and now - rig.at < STALE then
+			for _, entry in ipairs(rig.joints) do
+				local joint = entry.joint
+				if joint.Parent then
+					local current = joint.Transform
+					if entry.written and current == entry.written then
+						current = entry.base   -- untouched since our write: the animation's own value
+					end
+					local angle = entry.kind == "arm" and rig.arm or rig.head
+					local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
+					entry.base = current
+					entry.written = turn * current
+					joint.Transform = entry.written
+				end
+			end
 		end
 	end
-end
+end)
 
 return LookPose
