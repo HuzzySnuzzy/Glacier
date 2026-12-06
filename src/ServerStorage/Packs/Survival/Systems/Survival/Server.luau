@@ -987,6 +987,13 @@ function Server.Start(ctx)
 		Config.Set("mp_slotrules", "free")
 	end
 
+	-- CROUCH SPRINTING, as survival games have it: the sprint key works
+	-- crouched too (the engine's mv_crouchSprint). Off with
+	-- sv_survival_crouchsprint 0.
+	if Config.Get("sv_survival_crouchsprint") ~= false then
+		Config.Set("mv_crouchSprint", true)
+	end
+
 	-- Food and medicine are used from the hands with the trigger, through
 	-- the engine's own item path (ItemServer). Their modules say useTime;
 	-- what using one DOES is this pack's, so the hook is attached here.

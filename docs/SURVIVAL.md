@@ -18,7 +18,8 @@ which a plain server does not want. Turn it on from the console with
 `pack_load Survival` (an admin), then `loadmap Survival_Outpost` -- a yard
 with three rooms of things to search, a workbench, and two floodlights.
 While it is loaded Shift sprints and Alt sneaks (`sv_survival_shiftsprint 0`
-leaves the keys alone).
+leaves the keys alone), and sprinting works crouched too
+(`sv_survival_crouchsprint 0` turns that back off).
 
 | Key | |
 |-----|---|
@@ -130,6 +131,8 @@ attribute (`Workbench`).
 | `sv_survival_starve_damage` | 2 | every 3 s at empty |
 | `sv_survival_loot_refill` | 300 | seconds before a searched box refills |
 | `sv_survival_hotbar` | 1 | ten free hotbar slots with stacks (sets `mp_slots` / `mp_slotrules`) |
+| `sv_survival_shiftsprint` | 1 | Shift sprints, Alt sneaks (sets each player's `cl_shiftsprint`) |
+| `sv_survival_crouchsprint` | 1 | sprinting works crouched (sets `mv_crouchSprint`) |
 
 Commands (cheats): `survival_give <item> [count]` puts items in your bag;
 `survival_clearbuilds` removes every build and everything on the ground.
