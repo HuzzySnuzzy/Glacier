@@ -828,7 +828,7 @@ cvarToggle("Interface", "cl_scoreboard", "Keep leaderboard on screen",
 section("Interface", "Spectating")
 
 cvarChoice("Interface", "spec_mode", "Spectate view",
-	"How you watch once you are dead. The server can lock this (spec_forcemode); Space cycles it otherwise.", {
+	"How you watch once you are dead, when the server lets you choose. It locks first person by default (spec_forcemode 0; -1 frees it), and Space cycles it otherwise.", {
 	{ label = "First person", value = 0 },
 	{ label = "Third person", value = 1 },
 	{ label = "Freecam",      value = 2 },

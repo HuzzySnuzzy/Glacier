@@ -725,8 +725,9 @@ Define("spec_allowFreecam", true, FCVAR.REPLICATED)  -- false = roaming cam disa
 Define("spec_freeze_time", 1.5, FCVAR.REPLICATED)   -- SECONDS frozen before spectating starts
 -- The server's say over how the dead watch: -1 = each player picks (spec_mode),
 -- 0 = first person only, 1 = third person only, 2 = freecam only (needs
--- spec_allowFreecam). Forced, Space no longer changes it.
-Define("spec_forcemode", -1, FCVAR.REPLICATED)
+-- spec_allowFreecam). Forced, Space no longer changes it. First person only
+-- by default; spec_forcemode -1 hands the choice back to players.
+Define("spec_forcemode", 0, FCVAR.REPLICATED)
 
 -- 0 = first person (in-eye), 1 = third person (chase), 2 = freecam (roaming)
 Define("spec_mode", 0, FCVAR.CLIENT)
