@@ -235,20 +235,119 @@ function ItemRegistry.HeldModel(name)
 	return ItemRegistry.Model(name)
 end
 
+-- HELD LIKE ANOTHER: the weapon whose first-person hold an item borrows --
+-- its viewmodel animations and the way its hand closes on it. An item says
+-- so with `holdLike = "Knife"` (the Pipe Club does: it swings the Knife's
+-- animations). One with no viewmodel animations of its own falls back to
+-- `fallback` (cl_holdlike): without it the arms hang at your sides in the
+-- plain idle and whatever is in the hand is below the screen.
+function ItemRegistry.HoldLike(name, fallback)
+	local class, stats = ItemRegistry.Resolve(name)
+	if not class or type(stats) ~= "table" then return nil end
+	local ref = stats.holdLike
+	if ref == nil and stats.viewmodelAnims == nil then ref = fallback end
+	if type(ref) ~= "string" or ref == "" then return nil end
+	local refClass = ItemRegistry.Class(ref)
+	if not refClass or refClass == class then return nil end
+	return refClass
+end
+
+-- The reference's hold, read off its model once: its handle part's name,
+-- and how far the whole model runs along each axis of its grip (the fist)
+-- -- which way the blade goes, and how much is behind the hand.
+local holdCache = setmetatable({}, { __mode = "k" })
+local function holdOf(refClass)
+	local template = ItemRegistry.HeldModel(refClass)
+	if not template then return nil end
+	local cached = holdCache[template]
+	if cached ~= nil then return cached or nil end
+	local handle = template.PrimaryPart or template:FindFirstChildWhichIsA("BasePart", true)
+	local att = handle and handle:FindFirstChild("GripAttachment")
+	if not (att and att:IsA("Attachment")) then
+		holdCache[template] = false
+		return nil
+	end
+	local grip = handle.CFrame * att.CFrame
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	for _, part in ipairs(template:GetDescendants()) do
+		if part:IsA("BasePart") then
+			local cf = grip:ToObjectSpace(part.CFrame)
+			local h = part.Size / 2
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sy in ipairs({ -1, 1 }) do
+					for _, sz in ipairs({ -1, 1 }) do
+						local c = cf * Vector3.new(h.X * sx, h.Y * sy, h.Z * sz)
+						lo, hi = lo:Min(c), hi:Max(c)
+					end
+				end
+			end
+		end
+	end
+	local hold = { handleName = handle.Name, lo = lo, hi = hi }
+	holdCache[template] = hold
+	return hold
+end
+
+local AXES = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
+local function comp(v, i) return i == 1 and v.X or (i == 2 and v.Y or v.Z) end
+-- Axis indices longest first.
+local function byLength(size)
+	local order = { 1, 2, 3 }
+	table.sort(order, function(a, b) return comp(size, a) > comp(size, b) end)
+	return order
+end
+
+-- The item's box held as the reference is: its longest side along the
+-- reference's longest (the blade, out of the fist the same way), its second
+-- along the reference's second, and the hand as far along it, in proportion,
+-- as the reference's hand is along its own.
+local function heldLike(handle, hold)
+	local refSize = hold.hi - hold.lo
+	local refOrder = byLength(refSize)
+	local k, m = refOrder[1], refOrder[2]
+	local hiK, loK = comp(hold.hi, k), comp(hold.lo, k)
+	local s = (hiK >= -loK) and 1 or -1               -- the blade's side of the fist
+	local behind = (s > 0) and -loK or hiK            -- how much is behind the hand
+	local total = math.max(hiK - loK, 1e-3)
+
+	local size = handle.Size
+	local order = byLength(size)
+	local j, n = order[1], order[2]
+	local length = comp(size, j)
+
+	-- The grip point, in the handle's space: centred across, and along the
+	-- length at the reference's proportion from the back end (-j).
+	local along = -length / 2 + length * math.clamp(behind / total, 0, 1)
+	local p = AXES[j] * along
+
+	-- The grip frame's axes, in the handle's space: grip k is the item's
+	-- +j times s (the blade side), grip m the item's +n, the third by the
+	-- right-hand rule.
+	local cols = {}
+	cols[k] = AXES[j] * s
+	cols[m] = AXES[n]
+	if not cols[1] then cols[1] = cols[2]:Cross(cols[3])
+	elseif not cols[2] then cols[2] = cols[3]:Cross(cols[1])
+	else cols[3] = cols[1]:Cross(cols[2]) end
+	return CFrame.fromMatrix(p, cols[1], cols[2], cols[3])
+end
+
 -- WHERE THE HAND HOLDS IT: the grip joint's C1 -- the point (and turn) in
 -- the held model's `handle` part that sits in the fist. `armGrip` is the
 -- arm's grip CFrame (its RightGripAttachment); `view` is "viewmodel" or
--- "puppet".
+-- "puppet"; `fallback` is cl_holdlike, for the viewmodel.
 --
 --   1. a GripAttachment on the handle: real art says where it is held.
 --   2. the item's `grip` (a CFrame in the handle's space, what a
 --      GripAttachment would say): set it in the module, no Studio needed.
 --   3. neither -- a placeholder box. The puppet holds it at its centre, as
---      always: the arm is out in front, so the half behind the fist runs
---      into the arm. In FIRST PERSON that half ran back along the forearm
---      and into the camera, so the viewmodel holds it by one end, the rest
---      out past the fist.
-function ItemRegistry.GripFor(name, handle, armGrip, view)
+--      always. The viewmodel holds it LIKE ANOTHER (HoldLike): as that
+--      weapon is held, and the second value returned is that weapon's
+--      handle name, for the caller to give this handle -- its animations
+--      move the part of that name, so they move this one too.
+--   4. nothing to hold it like: by one end, the rest out past the fist.
+function ItemRegistry.GripFor(name, handle, armGrip, view, fallback)
 	local att = handle and handle:FindFirstChild("GripAttachment")
 	if att and att:IsA("Attachment") then return att.CFrame end
 	local _, stats = ItemRegistry.Resolve(name)
@@ -256,6 +355,9 @@ function ItemRegistry.GripFor(name, handle, armGrip, view)
 	if view ~= "viewmodel" or not (handle and handle:IsA("BasePart")) or typeof(armGrip) ~= "CFrame" then
 		return CFrame.identity
 	end
+	local ref = ItemRegistry.HoldLike(name, fallback)
+	local hold = ref and holdOf(ref)
+	if hold then return heldLike(handle, hold), hold.handleName end
 	-- Out of the fist is the arm's -Y (its hand end), in the handle's space.
 	local out = armGrip.Rotation:VectorToObjectSpace(Vector3.new(0, -1, 0))
 	local size = handle.Size

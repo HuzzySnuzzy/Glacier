@@ -11,8 +11,9 @@ them with real art of the same name, beside its module, and nothing else
 changes: placement, pickups and drops all measure the model's bounding box,
 not the box's size. A held model is gripped by its `PrimaryPart` at its
 `GripAttachment`, or at the item's `grip` (see PACKS.md). With neither, the
-puppet holds it at its first part's centre and the first-person viewmodel
-by one end, the rest out past the fist.
+puppet holds it at its first part's centre, and your first-person hands hold
+it as the core pack's Knife is held (`holdLike`, `cl_holdlike`): the Pipe
+Club along the blade, a ration bar or a kit box in the knife hand.
 
 ## Playing it
 

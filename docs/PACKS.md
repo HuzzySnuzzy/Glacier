@@ -97,9 +97,18 @@ The floor and anything placed still use the item's own model.
 `PrimaryPart` (or first part) is the point, and turn, that sits in the fist.
 A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
-With neither (a placeholder box), others see it held at its centre, and your
-own first-person hands hold it by one end, the rest out past the fist, so a
-long box does not run back along your arm into the camera.
+With neither (a placeholder box), others see it held at its centre.
+
+**First person, held like another weapon:** `holdLike = "Knife"` on the
+module makes your own hands hold it as that weapon is held: its viewmodel
+animations (when the item has none of its own), its grip, the item's longest
+side along the blade and the hand as far along it, in proportion. The held
+part is renamed to that weapon's handle (`Handle`) in your viewmodel, so the
+animations that move the knife move it too. An item with no viewmodel
+animations of its own is held like `cl_holdlike` (default `Knife`) without
+saying so; otherwise the arms hang at your sides in the plain idle with the
+item out of view. `cl_holdlike ""` turns that off. With nothing to hold it
+like, it is held by one end, the rest out past the fist.
 
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a

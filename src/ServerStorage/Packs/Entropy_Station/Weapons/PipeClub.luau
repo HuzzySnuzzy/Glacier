@@ -9,6 +9,9 @@ local Knife = "Knife"
 return {
 	name = "Pipe Club",
 	slot = "melee",
+	-- Held in first person as the Knife is (its animations below are the
+	-- Knife's): the pipe along the blade, the hand near one end.
+	holdLike = Knife,
 
 	maxPlayerSpeed = 21,
 	isAuto = true,

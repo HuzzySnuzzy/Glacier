@@ -469,6 +469,19 @@ local function weaponNameForSlot(slot)
 	return item and item.class or nil
 end
 
+-- The viewmodel animations for what is in your hand. An item with none of
+-- its own is held like another (ItemRegistry.HoldLike, cl_holdlike) and
+-- plays that one's: in the plain idle the arms hang at your sides, and the
+-- item with them, below the screen.
+local function vmWeaponSet()
+	local set = AnimDefs.ViewmodelSet(State.currentWeaponStats)
+	if next(set) == nil then
+		local ref = ItemRegistry.HoldLike(weaponNameForSlot(State.activeSlot), Config.cl_holdlike)
+		if ref then set = AnimDefs.ViewmodelSet(ItemRegistry.Stats(ref)) end
+	end
+	return set
+end
+
 
 local lastAppliedScale = 1
 
@@ -631,9 +644,7 @@ function Visuals.SetupViewmodel(viewmodel)
 	end
 
 	State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
-	State.vmWeaponTracks = loadTrackSet(animator,
-		AnimDefs.ViewmodelSet(State.currentWeaponStats),
-		Enum.AnimationPriority.Action2)
+	State.vmWeaponTracks = loadTrackSet(animator, vmWeaponSet(), Enum.AnimationPriority.Action2)
 
 	local idle = State.vmTracks.Idle
 	if idle then
@@ -1259,9 +1270,7 @@ local function rebuildVmTracks(viewmodel)
 	destroyTrackSet(State.vmTracks)
 	destroyTrackSet(State.vmWeaponTracks)
 	State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
-	State.vmWeaponTracks = loadTrackSet(animator,
-		AnimDefs.ViewmodelSet(State.currentWeaponStats),
-		Enum.AnimationPriority.Action2)
+	State.vmWeaponTracks = loadTrackSet(animator, vmWeaponSet(), Enum.AnimationPriority.Action2)
 
 	local idle = State.vmTracks.Idle
 	if idle then
@@ -1285,6 +1294,12 @@ local function updateViewmodelWeapon(viewmodel)
 
 	local old = viewmodel:FindFirstChild("LocalWeapon")
 	if old then old:Destroy() end
+	-- Its grip joint too: it hangs off the arm, not the weapon, so it outlived
+	-- every swap -- and an animation keyed on "Handle" could drive a stale
+	-- one still naming the last gun's Handle instead of this one.
+	for _, joint in ipairs(vmHand:GetChildren()) do
+		if joint.Name == "WeaponGrip" and joint:IsA("JointInstance") then joint:Destroy() end
+	end
 
 	local targetWeapon = weaponNameForSlot(State.activeSlot)
 	if not targetWeapon or targetWeapon == "" then
@@ -1325,13 +1340,16 @@ local function updateViewmodelWeapon(viewmodel)
 	-- Motor6D, not RigidConstraint: only Motor6Ds are animatable, and the
 	-- joint name is what the Animation Editor keys against. Where it is
 	-- held: its GripAttachment, the item's `grip`, or -- a placeholder box --
-	-- by one end, out past the fist (ItemRegistry.GripFor).
+	-- as the weapon it is held like is held, its handle renamed to match so
+	-- that weapon's animations move it (ItemRegistry.GripFor).
+	local c1, handleName = ItemRegistry.GripFor(targetWeapon, handle, armGrip.CFrame, "viewmodel", Config.cl_holdlike)
+	if handleName and not weapon:FindFirstChild(handleName, true) then handle.Name = handleName end
 	local grip = Instance.new("Motor6D")
 	grip.Name  = "WeaponGrip"
 	grip.Part0 = vmHand
 	grip.Part1 = handle
 	grip.C0 = armGrip.CFrame
-	grip.C1 = ItemRegistry.GripFor(targetWeapon, handle, armGrip.CFrame, "viewmodel")
+	grip.C1 = c1
 	grip.Parent = vmHand
 
 	-- Weapon poses live on the weapon module, so the set is rebuilt per swap.
