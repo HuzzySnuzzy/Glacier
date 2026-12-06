@@ -30,7 +30,7 @@ local SENS_SCALE = 0.3
 
 Spectate.active = false
 Spectate.target = nil
-Spectate.mode   = Spectate.MODE.THIRD
+Spectate.mode   = Spectate.MODE.FIRST
 
 -- NOT weak-keyed, deliberately. A __mode="k" table here gets collected out from
 -- under us mid-round and first-person pitch silently flattens to zero.
@@ -136,6 +136,85 @@ local function targetPitchDeg(plr)
 	return info and info.pitch or 0
 end
 
+-- THE MODE THE SERVER INSISTS ON (spec_forcemode), or nil when the player
+-- may choose. A forced freecam falls back to third person where freecam is
+-- not allowed at all.
+local function forcedMode()
+	local forced = math.floor(tonumber(Config.spec_forcemode) or -1)
+	if forced < 0 or forced > 2 then return nil end
+	if forced == Spectate.MODE.FREE and not Config.spec_allowFreecam then
+		return Spectate.MODE.THIRD
+	end
+	return forced
+end
+
+-- The mode to be in: forced, or the player's own (spec_mode).
+local function wantedMode()
+	local mode = forcedMode() or math.clamp(math.floor(tonumber(Config.spec_mode) or 0), 0, 2)
+	if mode == Spectate.MODE.FREE and not Config.spec_allowFreecam then
+		mode = Spectate.MODE.THIRD
+	end
+	return mode
+end
+
+--=====================================================================
+-- FIRST PERSON: ONLY THE HANDS
+--=====================================================================
+-- Seen from inside their head, a body is a wall of torso and the inside of
+-- a skull. In first person the watched player's body is hidden except their
+-- arms and what they hold, which is what their own screen shows them.
+-- Local only (LocalTransparencyModifier), put back on any change of target
+-- or mode, and when spectating ends. spec_firstPersonBody 1 shows it all.
+
+local ARM_PARTS = {
+	["Left Arm"] = true, ["Right Arm"] = true,
+	LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
+	RightUpperArm = true, RightLowerArm = true, RightHand = true,
+}
+
+local hiddenPuppet = nil
+local hiddenParts = {}   -- [BasePart | Decal] = true, everything we turned invisible
+local lastHideScan = 0
+
+local function keptInFirstPerson(d)
+	-- What they are holding: the server's equipped model on the puppet.
+	local node = d
+	while node and node ~= hiddenPuppet do
+		if node:GetAttribute("IsEquippedWeapon") then return true end
+		if node:IsA("BasePart") and ARM_PARTS[node.Name] then
+			-- An arm, but not a watch or bracelet worn on it.
+			return node:FindFirstAncestorOfClass("Accessory") == nil
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+local function hideBodyOf(puppet)
+	if hiddenPuppet == puppet then
+		-- New parts (an accessory loading late) since last time; twice a
+		-- second is plenty, and a walk over every part each frame is not.
+		if puppet and os.clock() - lastHideScan >= 0.5 then
+			lastHideScan = os.clock()
+			for _, d in ipairs(puppet:GetDescendants()) do
+				if (d:IsA("BasePart") or d:IsA("Decal")) and not hiddenParts[d] and not keptInFirstPerson(d) then
+					d.LocalTransparencyModifier = 1
+					hiddenParts[d] = true
+				end
+			end
+		end
+		return
+	end
+
+	for d in pairs(hiddenParts) do
+		if d.Parent then d.LocalTransparencyModifier = 0 end
+	end
+	table.clear(hiddenParts)
+	hiddenPuppet = puppet
+	lastHideScan = 0   -- a new body is hidden now, not on the next half-second
+	if puppet then hideBodyOf(puppet) end
+end
+
 --=====================================================================
 -- HUD
 --=====================================================================
@@ -168,17 +247,19 @@ local function updateHud()
 	hudGui.Enabled = Spectate.active and Config.spec_hud == true
 	if not hudGui.Enabled then return end
 
-	local modeStr = MODE_NAME[Spectate.mode] or "?"
+	local forced = forcedMode() ~= nil
+	local modeStr = (MODE_NAME[Spectate.mode] or "?") .. (forced and ", forced" or "")
+	local modeKey = forced and "" or "   Space: mode"
 	if Spectate.mode == Spectate.MODE.FREE then
 		hudLabel.Text = string.format(
-			"FREECAM   %.0f studs/s   |   Space: mode   Wheel: speed",
-			freeSpeed)
+			"FREECAM%s   %.0f studs/s   |%s   Wheel: speed",
+			forced and " (forced)" or "", freeSpeed, modeKey)
 	elseif Spectate.target then
 		hudLabel.Text = string.format(
-			"SPECTATING  %s   [%s]   |   Mouse1/Mouse2: switch   Space: mode",
-			Spectate.target.DisplayName, modeStr)
+			"SPECTATING  %s   [%s]   |   Mouse1/Mouse2: switch%s",
+			Spectate.target.DisplayName, modeStr, modeKey)
 	else
-		hudLabel.Text = "NO ONE TO SPECTATE   |   Space: mode"
+		hudLabel.Text = "NO ONE TO SPECTATE" .. (forced and "" or "   |   Space: mode")
 	end
 end
 
@@ -226,6 +307,8 @@ function Spectate.Cycle(dir)
 end
 
 function Spectate.SetMode(mode)
+	local forced = forcedMode()
+	if forced then mode = forced end
 	if mode == Spectate.MODE.FREE and not Config.spec_allowFreecam then
 		mode = Spectate.MODE.THIRD
 	end
@@ -241,10 +324,14 @@ function Spectate.SetMode(mode)
 
 	Spectate.mode = mode
 	snapNext = true
-	Config.Set("spec_mode", mode)   -- keep the cvar honest
+	-- Keep the cvar honest -- but only for a choice the player made. A
+	-- forced mode is the server's, and the player's own pick comes back
+	-- when the force is lifted.
+	if not forced then Config.Set("spec_mode", mode) end
 end
 
 function Spectate.CycleMode()
+	if forcedMode() then return end
 	local order = { Spectate.MODE.FIRST, Spectate.MODE.THIRD, Spectate.MODE.FREE }
 	local cur = 1
 	for i, m in ipairs(order) do
@@ -364,9 +451,7 @@ function Spectate.Start()
 	holdUntil = os.clock() + math.max(Config.spec_freeze_time, 0)
 	snapNext = true
 
-	local wanted = math.clamp(math.floor(Config.spec_mode), 0, 2)
-	Spectate.mode = (wanted == Spectate.MODE.FREE and not Config.spec_allowFreecam)
-		and Spectate.MODE.THIRD or wanted
+	Spectate.mode = wantedMode()
 
 	refreshCastFilter()
 end
@@ -383,6 +468,7 @@ function Spectate.Stop()
 
 	Spectate.target = nil
 	freeVel = Vector3.zero
+	hideBodyOf(nil)
 	if hudGui then hudGui.Enabled = false end
 end
 
@@ -414,14 +500,13 @@ function Spectate.Update(dt)
 		return
 	end
 
-	-- Console changes to spec_mode apply live.
-	local wanted = math.clamp(math.floor(Config.spec_mode), 0, 2)
+	-- Console changes to spec_mode, and the server forcing or freeing the
+	-- mode, apply live.
+	local wanted = wantedMode()
 	if wanted ~= Spectate.mode then Spectate.SetMode(wanted) end
-	if Spectate.mode == Spectate.MODE.FREE and not Config.spec_allowFreecam then
-		Spectate.SetMode(Spectate.MODE.THIRD)
-	end
 
 	if Spectate.mode == Spectate.MODE.FREE then
+		hideBodyOf(nil)
 		updateFreecam(dt)
 		updateHud()
 		return
@@ -439,8 +524,10 @@ function Spectate.Update(dt)
 
 	local puppet = Spectate.target and getPuppet(Spectate.target)
 	if not puppet then
-		-- Nobody to watch. Roam if we're allowed, otherwise freeze.
-		if Config.spec_allowFreecam then
+		hideBodyOf(nil)
+		-- Nobody to watch. Roam if we're allowed (and not held to a mode),
+		-- otherwise freeze.
+		if Config.spec_allowFreecam and not forcedMode() then
 			Spectate.SetMode(Spectate.MODE.FREE)
 			updateFreecam(dt)
 		end
@@ -449,8 +536,10 @@ function Spectate.Update(dt)
 	end
 
 	if Spectate.mode == Spectate.MODE.FIRST then
+		hideBodyOf(Config.spec_firstPersonBody ~= true and puppet or nil)
 		updateFirstPerson(dt, puppet)
 	else
+		hideBodyOf(nil)
 		updateThirdPerson(dt, puppet)
 	end
 
@@ -488,6 +577,7 @@ function Spectate.Init()
 
 	Players.PlayerRemoving:Connect(function(plr)
 		remoteInfo[plr] = nil
+		if Spectate.target == plr then hideBodyOf(nil) end
 		if Spectate.target == plr then Spectate.Cycle(1) end
 		refreshCastFilter()
 	end)

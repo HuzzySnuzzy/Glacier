@@ -716,9 +716,14 @@ Define("mp_startmap", "Dev_Baseplate", FCVAR.REPLICATED)   -- loaded once at boo
 Define("spec_everyone", true, FCVAR.REPLICATED)      -- false = same team only
 Define("spec_allowFreecam", true, FCVAR.REPLICATED)  -- false = roaming cam disabled
 Define("spec_freeze_time", 1.5, FCVAR.REPLICATED)   -- SECONDS frozen before spectating starts
+-- The server's say over how the dead watch: -1 = each player picks (spec_mode),
+-- 0 = first person only, 1 = third person only, 2 = freecam only (needs
+-- spec_allowFreecam). Forced, Space no longer changes it.
+Define("spec_forcemode", -1, FCVAR.REPLICATED)
 
 -- 0 = first person (in-eye), 1 = third person (chase), 2 = freecam (roaming)
-Define("spec_mode", 1, FCVAR.CLIENT)
+Define("spec_mode", 0, FCVAR.CLIENT)
+Define("spec_firstPersonBody", false, FCVAR.CLIENT)  -- in first person, show the watched player's whole body, not just arms and weapon
 Define("spec_hud", true, FCVAR.CLIENT)
 Define("spec_fov", 0, FCVAR.CLIENT)                  -- 0 = inherit fov
 Define("spec_mouseSensitivity", 0, FCVAR.CLIENT)     -- 0 = inherit sensitivity

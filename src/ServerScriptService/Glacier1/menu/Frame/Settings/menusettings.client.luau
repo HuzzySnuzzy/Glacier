@@ -827,6 +827,18 @@ cvarToggle("Interface", "cl_hud", "Health and ammo",
 cvarToggle("Interface", "cl_hotbar", "Hotbar",
 	"Every slot along the bottom: its key, what is in it, its ammo. Scroll or Q to switch.")
 
+section("Interface", "Spectating")
+
+cvarChoice("Interface", "spec_mode", "Spectate view",
+	"How you watch once you are dead. The server can lock this (spec_forcemode); Space cycles it otherwise.", {
+	{ label = "First person", value = 0 },
+	{ label = "Third person", value = 1 },
+	{ label = "Freecam",      value = 2 },
+})
+cvarToggle("Interface", "spec_firstPersonBody", "Whole body in first person",
+	"Off shows only the watched player's arms and what they hold, as their own screen does.")
+cvarToggle("Interface", "spec_hud", "Spectate bar", "Who you are watching, and the keys.")
+
 section("Interface", "Use prompts")
 
 cvarToggle("Interface", "cl_usePrompts", "Show use prompts",
