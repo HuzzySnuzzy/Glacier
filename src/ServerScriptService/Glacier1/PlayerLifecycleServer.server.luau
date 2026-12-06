@@ -182,7 +182,8 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 				end
 			end)
 		end
-	elseif Config.Values.mp_respawn then
+	elseif Config.Values.mp_respawn and not model:GetAttribute("NPC") then
+		-- (An NPC stays dead: NPCServer buries it.)
 		task.delay(Config.Values.mp_respawnwavetime, function()
 			if model.Parent then Health.Revive(model) end
 		end)

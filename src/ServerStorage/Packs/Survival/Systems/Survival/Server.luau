@@ -976,6 +976,97 @@ local ACTIONS = {
 -- START
 --=====================================================================
 
+--=====================================================================
+-- SOLDIERS
+--=====================================================================
+-- Hostile NPCs, run by the engine (NPCServer): spawned with its own command,
+-- `npc_create soldier [count]`, or Glacier.SpawnNPC("soldier", cframe) from a
+-- map or a mode. Each carries one of these, at random; a weapon this server
+-- does not have installed is skipped.
+local SOLDIER_WEAPONS = { "USP", "M4A1", "Glock" }
+
+-- What else a dead one might leave besides its gun: { class, chance }.
+local SOLDIER_LOOT = {
+	{ "RationBar", 0.35 },
+	{ "Bandage", 0.3 },
+	{ "WaterBottle", 0.2 },
+}
+
+local OLIVE = Color3.fromRGB(86, 94, 62)
+local OLIVE_DARK = Color3.fromRGB(58, 64, 44)
+
+-- A helmet and a vest over the plain body: parts welded on, not hit by
+-- shots (the head and torso under them are), not colliding.
+local function kitOut(model)
+	local function wear(on, name, size, offset, colour, shape)
+		local base = model:FindFirstChild(on)
+		if not base then return end
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.Color = colour
+		part.Material = Enum.Material.SmoothPlastic
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CastShadow = true
+		if shape then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = shape
+			mesh.Parent = part
+		end
+		part.CFrame = base.CFrame * offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = base
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = model
+	end
+	wear("Head", "Helmet", Vector3.new(1.45, 0.95, 1.5), CFrame.new(0, 0.32, 0.02), OLIVE_DARK, Enum.MeshType.Sphere)
+	wear("Torso", "Vest", Vector3.new(2.15, 1.5, 1.2), CFrame.new(0, 0.12, 0), OLIVE_DARK, nil)
+end
+
+local function defineSoldier()
+	if type(G.DefineNPC) ~= "function" then
+		warn("[Survival] this engine has no NPCs -- soldiers are off")
+		return
+	end
+	local ok, err = pcall(G.DefineNPC, "soldier", {
+		displayName = "Soldier",
+		health = 100,
+		armor = 40,
+		weapons = SOLDIER_WEAPONS,
+		walkSpeed = 9,
+		runSpeed = 16,
+		sight = 170,
+		fov = 140,
+		hearing = 130,
+		reaction = 0.5,
+		spread = 2.4,
+		damageScale = 0.5,
+		appearance = {
+			head = Color3.fromRGB(204, 142, 105),
+			torso = OLIVE,
+			arms = OLIVE,
+			legs = OLIVE_DARK,
+		},
+		build = function(model) kitOut(model) end,
+		-- Its gun on the ground where it fell, and maybe something else.
+		onDeath = function(npc)
+			if not dropsFolder then return end
+			local at = groundAt(npc.root.Position, { npc.model, dropsFolder, buildsFolder })
+			if npc.weapon then spawnDrop(npc.weapon, 1, at) end
+			for _, entry in ipairs(SOLDIER_LOOT) do
+				if ItemRegistry.Class(entry[1]) and math.random() < entry[2] then
+					spawnDrop(entry[1], 1, at + Vector3.new(math.random(-15, 15) / 10, 0, math.random(-15, 15) / 10))
+				end
+			end
+		end,
+	})
+	if not ok then warn("[Survival] soldier: " .. tostring(err)) end
+end
+
 function Server.Start(ctx)
 	G = ctx.Glacier
 	Shared.DefineCvars(Config)
@@ -1058,6 +1149,10 @@ function Server.Start(ctx)
 		if at then dropBag(victim, groundAt(at, { dropsFolder, buildsFolder })) end
 		push(victim)
 	end)
+	-- Soldiers, for npc_create soldier. Off the start thread: the engine's NPC
+	-- server may still be starting.
+	task.spawn(defineSoldier)
+
 	-- A new map is somewhere else: what was built on the old one goes with it.
 	on("MapChanged", function()
 		buildsFolder:ClearAllChildren()

@@ -226,6 +226,7 @@ local MODULES = {
 	Lifecycle    = { vm = "server", get = registryEntry("Lifecycle") },
 	WeaponServer = { vm = "server", get = registryEntry("WeaponServer") },
 	Gamemode     = { vm = "server", get = registryEntry("Gamemode") },
+	NPC          = { vm = "server", get = registryEntry("NPC") },
 }
 
 local cache = {}
@@ -460,6 +461,27 @@ function Glacier.IsAlive(plr)
 	return Glacier.Alive(Glacier.RawBody(plr))
 end
 function Glacier.Kill(plr, by, why)   return lifecycle().Kill(plr, by, why) end
+
+--------------------------------------------------------------
+-- NPCs  (server; NPCServer has what a definition can say)
+--------------------------------------------------------------
+
+-- Waits a moment for NPCServer, so a pack starting before it is not refused.
+local function npcs(what)
+	requireServer(what)
+	return resolve("NPC", true) or Glacier.Await("NPC", 10)
+		or error("[Glacier] NPCServer is not running", 3)
+end
+
+-- A kind of NPC, by name: Glacier.DefineNPC("soldier", { weapons = {...} }).
+function Glacier.DefineNPC(name, def) return npcs("DefineNPC").Define(name, def) end
+
+-- One of them at a place (a CFrame or Vector3 at its feet). opts.weapon,
+-- opts.team. Returns the model and its NPC table, or nil and why.
+function Glacier.SpawnNPC(name, where, opts) return npcs("SpawnNPC").Spawn(name, where, opts) end
+
+-- Every living NPC's table: { id, name, model, weapon, state, target, ... }.
+function Glacier.NPCs() return npcs("NPCs").List() end
 
 function Glacier.GiveLoadout(plr, spec)
 	return lifecycle().GiveLoadout(plr, spec)

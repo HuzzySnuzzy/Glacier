@@ -47,6 +47,9 @@ local ReloadWeapon = ensureRemote("ReloadWeapon")
 local RecoilSync   = ensureRemote("RecoilSync")
 local BulletFX     = ensureRemote("BulletFX", "UnreliableRemoteEvent")
 
+-- Every accepted player shot, server side (WeaponServer.Shot).
+local ShotFired = Instance.new("BindableEvent")
+
 -- Created by the main server script; we piggyback on it for history.
 local PuppetSync = ReplicatedStorage:WaitForChild("PuppetSync", 30)
 
@@ -612,6 +615,9 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		material  = material,
 		weapon    = packet.weapon,
 	})
+
+	-- Heard by anything listening for gunfire (NPCs turn towards it).
+	ShotFired:Fire(p, packet.origin, hitPos, packet.weapon)
 end)
 
 --=====================================================================
@@ -664,6 +670,102 @@ end)
 --=====================================================================
 
 local WeaponServer = {}
+
+-- (shooter, origin, hitPos, weaponName) for every accepted player shot --
+-- what an NPC hears.
+WeaponServer.Shot = ShotFired.Event
+
+-- A PLAYER'S HIT BOXES, WHERE THE SERVER LAST KNEW THEM: { name, cf, size }
+-- per R6 part, posed as their client last reported. For anything on the
+-- server's own clock that needs to aim at a player -- an NPC.
+function WeaponServer.BoxesNow(p)
+	local cf, _, _, pose = sampleAt(p, workspace:GetServerTimeNow())
+	if not cf then return {} end
+	return boxesFor(p, cf, pose)
+end
+
+-- A SHOT FROM SOMETHING THAT IS NOT A PLAYER: an NPC's rifle, a turret.
+-- `shooter` is its Model (never hit by its own shot, and the attacker the
+-- damage is credited to). Resolved like a player's shot -- the world, any
+-- Humanoid model, and every player's hit boxes where they are now (no
+-- rewind: the shooter lives on the server's clock) -- with the weapon's own
+-- damage, falloff and armour rules, and drawn for everyone.
+--
+-- opts: damage (instead of the weapon's), damageScale, range, stats (for a
+-- weapon the registry does not know).
+-- Returns hitModel, hitPos, hitPart.
+function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
+	opts = opts or {}
+	local s = statsFor(weaponName) or opts.stats or {}
+	if typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" or dir.Magnitude < 1e-6 then
+		return nil
+	end
+	dir = dir.Unit
+	local range = opts.range or s.range or 500
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude = { workspace:FindFirstChild("BulletFX") }
+	if shooter then table.insert(exclude, shooter) end
+	for _, other in ipairs(Players:GetPlayers()) do
+		local b = bodyOf(other)
+		if b then table.insert(exclude, b) end
+	end
+	params.FilterDescendantsInstances = exclude
+
+	local worldHit = workspace:Raycast(origin, dir * range, params)
+	local bestDist = worldHit and worldHit.Distance or range
+	local bestModel, bestPart, bestPos = nil, nil, nil
+
+	if worldHit then
+		local hum, model = humanoidFromPart(worldHit.Instance)
+		if hum and hum.Health > 0 and model ~= shooter then
+			bestModel, bestPart, bestPos = model, worldHit.Instance.Name, worldHit.Position
+		end
+	end
+
+	local now = workspace:GetServerTimeNow()
+	for _, other in ipairs(Players:GetPlayers()) do
+		local cf, _, _, pose = sampleAt(other, now)
+		local hum = cf and humanoidOf(other)
+		if hum and hum.Health > 0 then
+			for _, box in ipairs(boxesFor(other, cf, pose)) do
+				local t = rayVsOBB(origin, dir, box.cf, box.size)
+				if t and t < bestDist then
+					bestDist, bestModel, bestPart = t, hum.Parent, box.name
+					bestPos = origin + dir * t
+				end
+			end
+		end
+	end
+
+	local hitPos = bestPos or (worldHit and worldHit.Position) or (origin + dir * range)
+	local hitNormal = (worldHit and not bestPos) and worldHit.Normal or -dir
+	local material = (worldHit and not bestPos) and worldHit.Instance.Material or nil
+
+	if bestModel then
+		local amount = (opts.damage or s.damage or 20) * (opts.damageScale or 1)
+		Health.Damage(bestModel, amount, {
+			hitPart = bestPart,
+			attacker = shooter,
+			stats = s,
+			distance = bestDist,
+		})
+	end
+
+	-- `npc` rather than `shooter`: the client's shooter is a Player, and
+	-- this one is a model. It draws the tracer from the model's gun.
+	BulletFX:FireAllClients({
+		npc       = shooter,
+		origin    = origin,
+		hitPos    = hitPos,
+		hitNormal = hitNormal,
+		material  = material,
+		weapon    = weaponName,
+	})
+
+	return bestModel, hitPos, bestPart
+end
 
 -- Called by PlayerLifecycleServer on unload. A stale history buffer means a
 -- rewound shot can still hit where an unloaded player used to be.

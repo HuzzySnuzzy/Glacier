@@ -83,6 +83,15 @@ damage until you eat or drink. Both refill on respawn.
 | Medical | Bandage (hand), First Aid Kit (bench) |
 | Building | Workbench (hand), Barricade (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare), Ladder (climbable) |
 | Weapon | Pipe Club (bench) |
+| Enemies | Soldier: hostile NPC with a USP, M4A1 or Glock (random), helmet and vest |
+
+**Soldiers** are spawned with the engine's NPC command: `npc_create soldier`
+(or `npc_create soldier 4`, in front of you). They spot you in their view cone
+or by your gunfire, close in, and fight. A dead one drops its gun where it
+fell, and sometimes a ration bar, bandage or water bottle. Their weapons come
+from the core pack; one this server lacks is skipped. Tuning and the rest of
+the AI are in [NPC.md](NPC.md); the soldier's own numbers are at
+`SOLDIERS` in `Systems/Survival/Server.luau`.
 
 ## Making more
 

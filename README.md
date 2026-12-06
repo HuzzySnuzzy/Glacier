@@ -120,6 +120,12 @@ asset ID in `Glacier1/PackList.luau`, or live with `pack_load <id>`.
 `pack_list` shows what is installed. Format, publishing and the ownership
 rule are in [docs/PACKS.md](docs/PACKS.md).
 
+## NPCs
+
+Server-run characters that see, hear, path, and fight with real weapons.
+A pack defines a kind (`Glacier.DefineNPC`) and `npc_create <kind> [count]`
+spawns them; the Survival pack ships a soldier. See [docs/NPC.md](docs/NPC.md).
+
 ## Controllers
 
 Gamepads work out of the box: sticks, a console-style default layout,
