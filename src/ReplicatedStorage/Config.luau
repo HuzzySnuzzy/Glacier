@@ -583,6 +583,7 @@ Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo 
 Define("mp_slots", 4, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
+Define("cl_scoreboard", true, FCVAR.CLIENT)          -- the leaderboard, top right (Tab: togglescores)
 
 --=====================================================================
 -- LIGHT GLARE / LENS FLARE  (Player/Flares)
