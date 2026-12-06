@@ -609,7 +609,10 @@ function Interact.Update(deltaTime)
 	-- preference about the screen, not about whether +use works -- and a
 	-- setting that quietly disabled picking things up would be a bug report
 	-- nobody could connect to the checkbox they ticked.
-	if not target or Config.cl_usePrompts == false then
+	-- Nor over an open menu: the prompt's gui sits above the menu's, and
+	-- "[E] Open crate" hanging over the pause menu is a key that does nothing
+	-- there (menus are modal).
+	if not target or Config.cl_usePrompts == false or Input.IsModal() then
 		panel.Visible = false
 		return
 	end

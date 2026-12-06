@@ -1331,6 +1331,11 @@ function Client.Start(ctx)
 	buildGui()
 	startBuilding()
 	startCards()
+	-- The main menu in orbit (Menu.luau): waits for the engine's menu on its
+	-- own thread.
+	task.spawn(function()
+		require(script.Parent:WaitForChild("Menu")).Start()
+	end)
 
 	-- Every key named on screen follows the device in your hands, so when
 	-- that changes they are all said again.
