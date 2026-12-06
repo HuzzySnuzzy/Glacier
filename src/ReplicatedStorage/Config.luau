@@ -562,6 +562,7 @@ Define("cl_useRate", 20)           -- scans per second; the label does not need 
 --=====================================================================
 
 Define("cl_crosshair", true, FCVAR.CLIENT)
+Define("cl_crosshair_thirdperson", true, FCVAR.CLIENT)   -- in third person, a crosshair where the shot would land
 Define("cl_crosshairthickness", 2, FCVAR.CLIENT)
 Define("cl_crosshairsize", 7, FCVAR.CLIENT)
 Define("cl_crosshairgap", 4, FCVAR.CLIENT)

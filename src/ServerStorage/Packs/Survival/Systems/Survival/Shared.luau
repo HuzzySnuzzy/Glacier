@@ -42,6 +42,7 @@ function Shared.DefineCvars(Config)
 	Config.Define("sv_survival_hotbar", true, F.REPLICATED)           -- ten free slots (mp_slots / mp_slotrules)
 	Config.Define("sv_survival_shiftsprint", true, F.REPLICATED)      -- Shift sprints, Alt sneaks, while the pack is loaded
 	Config.Define("sv_survival_crouchsprint", true, F.REPLICATED)     -- sprinting works crouched (mv_crouchSprint)
+	Config.Define("sv_survival_groundstrafe", false, F.REPLICATED)    -- keep the engine's ground strafing (mv_groundStrafe)
 end
 
 --=====================================================================

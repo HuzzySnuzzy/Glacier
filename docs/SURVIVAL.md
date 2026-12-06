@@ -133,6 +133,7 @@ attribute (`Workbench`).
 | `sv_survival_hotbar` | 1 | ten free hotbar slots with stacks (sets `mp_slots` / `mp_slotrules`) |
 | `sv_survival_shiftsprint` | 1 | Shift sprints, Alt sneaks (sets each player's `cl_shiftsprint`) |
 | `sv_survival_crouchsprint` | 1 | sprinting works crouched (sets `mv_crouchSprint`) |
+| `sv_survival_groundstrafe` | 0 | keep ground strafing -- ducking lifting you for a split second (sets `mv_groundStrafe`) |
 
 Commands (cheats): `survival_give <item> [count]` puts items in your bag;
 `survival_clearbuilds` removes every build and everything on the ground.

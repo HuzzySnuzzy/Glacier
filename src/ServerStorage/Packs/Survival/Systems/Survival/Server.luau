@@ -994,6 +994,12 @@ function Server.Start(ctx)
 		Config.Set("mv_crouchSprint", true)
 	end
 
+	-- NO GROUND STRAFING: the engine's SGS (mv_groundStrafe) lifts you off
+	-- the floor for a split second every time you duck, which is a speed
+	-- trick for a shooter and a stumble in a survival game.
+	-- sv_survival_groundstrafe 1 keeps it.
+	Config.Set("mv_groundStrafe", Config.Get("sv_survival_groundstrafe") == true)
+
 	-- Food and medicine are used from the hands with the trigger, through
 	-- the engine's own item path (ItemServer). Their modules say useTime;
 	-- what using one DOES is this pack's, so the hook is attached here.

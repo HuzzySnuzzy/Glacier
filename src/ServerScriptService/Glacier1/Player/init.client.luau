@@ -354,7 +354,6 @@ local function frame(deltaTime)
 		-- the crosshair, it freezes it at whatever it was when you got in --
 		-- which is on. A setting that decides whether something is drawn is
 		-- worth nothing if the code that draws it never runs.
-		Crosshair.Update(sdt)
 		Sounds.Update(sdt)
 		return
 	end
@@ -366,7 +365,6 @@ local function frame(deltaTime)
 	Visuals.Update(sdt)
 	Weapons.Update(sdt)
 	Debug.Update(deltaTime)         -- REAL time
-	Crosshair.Update(sdt)
 	Sounds.Update(sdt)
 end
 
@@ -379,6 +377,10 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- death or a ride in a car.
 	Flares.Update(deltaTime)
 	Hud.Update()
+	-- Out here for the same reason: it decides for itself when to hide --
+	-- dead, spectating, a menu open -- and inside frame() a death froze it
+	-- on screen as it was.
+	Crosshair.Update(deltaTime)
 end)
 
 -- OUR BODY'S POSE, for the server's hitboxes: where each R6 part is relative

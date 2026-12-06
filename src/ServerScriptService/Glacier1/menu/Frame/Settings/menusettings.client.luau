@@ -801,7 +801,10 @@ do
 end
 
 
-cvarToggle("Crosshair", "cl_crosshair", "Crosshair")
+cvarToggle("Crosshair", "cl_crosshair", "Crosshair",
+	"Hides itself while you are dead, spectating or in a menu, and fades while you sprint.")
+cvarToggle("Crosshair", "cl_crosshair_thirdperson", "Crosshair in third person",
+	"Drawn where the shot would actually land -- it leaves your body, not the camera over your shoulder.")
 cvarToggle("Crosshair", "cl_dynamiccrosshair", "Opens while moving")
 cvarSlider("Crosshair", "cl_crosshairsize", "Size", nil, 0, 20, 1,
 	function(v) return string.format("%d", v) end)
