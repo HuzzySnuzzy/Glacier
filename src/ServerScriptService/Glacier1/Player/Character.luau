@@ -78,7 +78,8 @@
 		return false
 	end
 
-	-- WHAT YOU SEE OF YOURSELF. Third person: all of it. First person: what
+	-- WHAT YOU SEE OF YOURSELF. Third person, or sitting in a car (whose
+	-- camera is always outside it): all of it. First person: what
 	-- cl_firstPersonBody asks for -- legs, legs and arms, arms or nothing --
 	-- and never the head, torso or accessories, which the camera sits inside.
 	-- The viewmodel is only drawn while something is held (Visuals), so with
@@ -101,10 +102,12 @@
 			showArms = true           -- world only: the body holds it in view
 		end
 
+		local whole = State.isThirdPerson or State.inVehicle == true
+
 		for _, child in ipairs(puppet:GetDescendants()) do
 			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
 				local visible
-				if State.isThirdPerson then
+				if whole then
 					visible = true
 				elseif child:FindFirstAncestorOfClass("Accessory") then
 					visible = false
@@ -119,7 +122,7 @@
 				end
 				child.LocalTransparencyModifier = visible and 0 or 1
 			elseif child:IsA("Decal") and child.Name == "face" then
-				child.LocalTransparencyModifier = State.isThirdPerson and 0 or 1
+				child.LocalTransparencyModifier = whole and 0 or 1
 			end
 		end
 	end

@@ -1018,6 +1018,9 @@ Define("cl_vehicle_camautorate", 3.2, FCVAR.CLIENT)
 -- over-the-shoulder aim does, so the sensitivity that suits shooting is
 -- usually too fast in a car.
 Define("cl_vehicle_sensitivity", 0.7, FCVAR.CLIENT)
+-- How far above a seat's cushion a sitting body's root goes, in studs (R6:
+-- 1.5 puts the hips on it). Server-owned so every screen seats people alike.
+Define("sv_vehicle_sitlift", 1.5, FCVAR.REPLICATED)
 
 -- The crosshair is for a weapon. In a car there is nothing to aim, and a dot
 -- pinned to the middle of the screen while you are trying to look at a corner

@@ -14,6 +14,9 @@ AnimDefs.PUPPET = {
 	-- that ended early would leave the rig with no pose under it.
 	Jump       = { id = "rbxassetid://125750702", looped = true },
 	Fall       = { id = "rbxassetid://180436148", looped = true },
+	-- Roblox's own R6 sit, held for as long as you are in a car (Vehicle,
+	-- Visuals.UpdateSeated). Sent as the "Sit" state like any other.
+	Sit        = { id = "rbxassetid://178130996", looped = true },
 }
 
 AnimDefs.VIEWMODEL = {

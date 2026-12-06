@@ -931,6 +931,21 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 	local entry = remoteSetFor(puppet, weaponName)
 	if not entry then return end
 
+	-- SITTING IN A CAR: the sit pose alone, no weapon pose over it -- the
+	-- arms rest, whatever is in the hands.
+	if stateName == "Sit" then
+		local sit = entry.base.Sit or entry.base.Idle
+		if sit and entry.currentBase ~= sit then
+			safeStop(entry.currentBase, 0.2)
+			if safePlay(sit, 0.2, "remoteBase") then entry.currentBase = sit end
+		end
+		if entry.currentOverlay then
+			safeStop(entry.currentOverlay, 0.2)
+			entry.currentOverlay = nil
+		end
+		return
+	end
+
 	local base = entry.base[stateName] or entry.base.Idle
 	if base and entry.currentBase ~= base then
 		safeStop(entry.currentBase, 0.15)
@@ -952,6 +967,22 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 	if overlay and isCycleState(stateName) then
 		safeSpeed(overlay, animSpeed or 1)
 	end
+end
+
+-- SEATED IN A CAR. Visuals.Update does not run while seated -- Vehicle owns
+-- the frame and places the body -- so the client loop calls this instead:
+-- the sit pose on the body, no weapon pose over it, and "Sit" published for
+-- PuppetSync so everyone else sees it too. Stepping out hands straight back
+-- to updateLocomotion, which picks the right state on its next frame.
+function Visuals.UpdateSeated()
+	local tracks = State.tracks
+	if not tracks then return end
+	local sit = tracks.Sit or tracks.Idle
+	if not sit then return end
+	switchTrack(sit, 0.2)
+	setPuppetOverlay(nil, 0.2)
+	Visuals.lastTargetState = tracks.Sit and "Sit" or "Idle"
+	Visuals.lastAnimSpeed = 1
 end
 
 -- One-shots from AnimationSync. These interrupt, then hand back to state.

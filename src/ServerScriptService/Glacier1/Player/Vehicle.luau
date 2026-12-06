@@ -1470,6 +1470,21 @@ local function seatCFrame(rig, index)
 	return rig.chassis.CFrame * seat.cf
 end
 
+-- WHERE A SITTING BODY GOES: on the seat, not in it. A Seat part is sat on
+-- its top face; a seat attachment or a class offset is the cushion itself.
+-- The body's root goes sv_vehicle_sitlift above that, which is where the R6
+-- sit pose has the hips resting on the surface (Roblox's own seat weld uses
+-- the same 1.5).
+local function sitCFrame(rig, index, puppet)
+	local cf = seatCFrame(rig, index)
+	if not cf then return nil end
+	local seat = rig.seats[index]
+	local top = (seat and seat.part and seat.part:IsA("BasePart")) and seat.part.Size.Y / 2 or 0
+	local scaleValue = puppet and puppet:FindFirstChild("BodyScale")
+	local scale = (scaleValue and scaleValue:IsA("NumberValue")) and scaleValue.Value or 1
+	return cf * CFrame.new(0, top + num(Config.sv_vehicle_sitlift, 1.5) * scale, 0)
+end
+
 -- Parks the RawBody at the seat. Everything else in the engine -- health,
 -- weapons, PuppetSync, hit detection -- keys off the body, so the one thing a
 -- passenger MUST keep doing is being where the car is.
@@ -1486,10 +1501,16 @@ local function parkBody(rig, index)
 	-- The PUPPET has to be moved explicitly. Visuals normally does it and
 	-- Visuals is skipped while seated, so without this your body stays
 	-- standing wherever you got in -- and PuppetSync would broadcast that
-	-- pose, so everyone else would watch you drive off without you.
+	-- pose, so everyone else would watch you drive off without you. Sitting
+	-- ON the seat (sitCFrame), in the sit pose (Visuals.UpdateSeated).
+	--
+	-- puppetRootCFrame as well: it is what PuppetSync sends, and only
+	-- Visuals writes it otherwise, so it held wherever you got in.
 	local puppet = State.playerPuppet
 	if puppet and puppet.PrimaryPart then
-		puppet.PrimaryPart.CFrame = cf
+		local sitCf = sitCFrame(rig, index, puppet) or cf
+		puppet.PrimaryPart.CFrame = sitCf
+		State.puppetRootCFrame = sitCf
 	end
 	State.prevBodyPos = State.curBodyPos or cf.Position
 	State.curBodyPos = cf.Position
@@ -1989,6 +2010,38 @@ local function observedContacts(entry, model, cf)
 	return contacts
 end
 
+-- EVERYONE ELSE IN A CAR WE ARE DRAWING, put in their seat on the car as it
+-- is drawn this frame. Their own PuppetSync stream says the same thing, but
+-- it arrives on another clock through another buffer than the car's, and
+-- the two never quite agree -- a rider would shake about in the seat, or
+-- trail behind it at speed. The init loop skips anyone placed here
+-- (Vehicle.RiderDrawn). Their pose still comes from their packet: "Sit".
+local riderDrawnAt = {}   -- [userId] = os.clock() last placed
+
+local function placeRiders(model, rig)
+	if not rig then return end
+	local now = os.clock()
+	for i = 1, #rig.seats do
+		local id = model:GetAttribute(("Seat%d"):format(i))
+		if type(id) == "number" and id ~= 0 and id ~= plr.UserId then
+			local body = workspace:FindFirstChild(id .. "RawBody")
+			local puppet = body and body:FindFirstChild("Puppet")
+			if puppet and puppet.PrimaryPart then
+				local cf = sitCFrame(rig, i, puppet)
+				if cf then
+					puppet.PrimaryPart.CFrame = cf
+					riderDrawnAt[id] = now
+				end
+			end
+		end
+	end
+end
+
+function Vehicle.RiderDrawn(userId)
+	local at = riderDrawnAt[userId]
+	return at ~= nil and os.clock() - at < 0.25
+end
+
 local function drawObserved(deltaTime)
 	local interp = num(Config.cl_interp, 0.1)
 	local now = workspace:GetServerTimeNow()
@@ -2030,6 +2083,7 @@ local function drawObserved(deltaTime)
 				-- Re-measured if the rig went stale, which happens when the
 				-- model was still streaming in when the first packet landed.
 				entry.rig = entry.rig or VehicleDefs.Rig(model, entry.def)
+				placeRiders(model, entry.rig)
 
 				-- The lean undone, to recover the physics frame the wheels
 				-- belong in. The sender's frame is the physics one with these
@@ -2195,6 +2249,9 @@ function Vehicle.Update(deltaTime)
 	end
 
 	parkBody(rig, seatIndex or 1)
+	-- Our own car's passengers, on the car as we drive it. (A car someone
+	-- else drives was done in drawObserved.)
+	if sim then placeRiders(seatModel, rig) end
 	updateCamera(seatModel, def, deltaTime)
 
 	return true

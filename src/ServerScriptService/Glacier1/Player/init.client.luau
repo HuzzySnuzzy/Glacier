@@ -356,6 +356,11 @@ local function frame(deltaTime)
 		-- the effects frozen wherever they were when you got in. Drive-by
 		-- shooting is a real feature and this is where it would go; it needs
 		-- a seated viewmodel pass first, not just this call back.
+		--
+		-- The BODY is still ours to draw, though: all of it (the car's camera
+		-- is outside it), in the sit pose.
+		Character.UpdateVisibility()
+		Visuals.UpdateSeated()
 		Debug.Update(deltaTime)
 
 		-- The crosshair still has to be MAINTAINED, and this is the reason
@@ -589,6 +594,10 @@ local function updateRemotePuppets()
 		else
 			local renderTime = renderClock(buf, interp)
 			local puppet = puppetOf(plr)
+			-- Someone sitting in a car we are drawing is put in their seat by
+			-- Vehicle, on the car as it is drawn this frame; their own stream
+			-- arrives on a different clock and would shake them about in it.
+			if Vehicle.RiderDrawn(plr.UserId) then puppet = nil end
 			if puppet and puppet.PrimaryPart then
 				local cf, pitch = sampleAt(buf, renderTime)
 				if cf then
