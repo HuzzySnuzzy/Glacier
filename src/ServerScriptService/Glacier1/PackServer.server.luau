@@ -539,6 +539,26 @@ Config.Command("pack_load", {
 		startSystems()
 		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d vehicles, %d systems, %d assets")
 			:format(pack.name, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets))
+
+		-- A pack that brings systems changes how play works, and those
+		-- systems set a player up when they SPAWN -- needs, an empty bag, the
+		-- hotbar's new shape. Everyone already playing is respawned, once the
+		-- systems have had a moment to start on the server and the clients
+		-- (sv_pack_respawn 0 leaves them be). The dead are left to the join
+		-- screen as they were.
+		if #pack.systems > 0 and Config.Get("sv_pack_respawn") ~= false then
+			reply(ctx, "[Packs] respawning everyone playing, so the new systems start them fresh")
+			task.delay(2, function()
+				for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+					if Glacier.IsAlive(plr) then
+						local ok, why = Glacier.Respawn(plr)
+						if not ok then
+							warn(("[Packs] could not respawn %s after %s: %s"):format(plr.Name, pack.name, tostring(why)))
+						end
+					end
+				end
+			end)
+		end
 		return true
 	end,
 })

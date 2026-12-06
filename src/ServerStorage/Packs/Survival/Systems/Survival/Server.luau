@@ -26,7 +26,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
-local Shared = require(script.Parent.Shared)
+local Shared = require(script.Parent:WaitForChild("Shared"))
 
 local Server = {}
 

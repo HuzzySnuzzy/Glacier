@@ -690,6 +690,7 @@ Define("mp_respawnwavetime", 3, FCVAR.REPLICATED)     -- only used when mp_respa
 Define("mp_autorespawn", false, FCVAR.REPLICATED)
 Define("mp_autorespawn_delay", 3, FCVAR.REPLICATED)
 Define("sv_dummy_respawn", 3, FCVAR.REPLICATED)       -- seconds before a TrainingDummy gets back up
+Define("sv_pack_respawn", true, FCVAR.REPLICATED)     -- pack_load of a pack with systems respawns everyone playing
 Define("mp_round_restart_delay", 5, FCVAR.REPLICATED)
 Define("mp_minPlayers", 2, FCVAR.REPLICATED)                    -- 1 = solo testing
 Define("mp_ignoreRoundWinConditions", false, FCVAR.REPLICATED)  -- rounds only end on the clock

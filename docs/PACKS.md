@@ -123,7 +123,10 @@ return {
 `ctx` is `{ Glacier = <the facade>, module = <the ModuleScript> }`. Either
 half can be left out. Keep each half in a child module and `require` it from
 inside the function, so neither VM loads the other's code; anything at the
-top of the system module itself runs on both.
+top of the system module itself runs on both. Reach those child modules with
+`script:WaitForChild("Client")`, not `script.Client`: a pack loaded mid-game
+reaches clients in pieces. (The engine also waits for a system to stop
+arriving before starting it, but a WaitForChild costs nothing.)
 
 **When they start.** The server half runs as soon as its pack is installed:
 the repo's packs at boot, a pack on Roblox when it arrives, a `pack_load`
@@ -136,6 +139,10 @@ Reach the server through remotes the server half publishes with
 `Glacier.EnsureRemote`, and wait for them with `Glacier.Remote(name, timeout)`.
 Each half runs in its own thread: one that errors is reported and does not
 stop the others.
+
+**Loading a pack with systems mid-game respawns everyone playing**, two
+seconds after it installs, so the systems set each player up as they would on
+a normal spawn (`sv_pack_respawn 0` leaves players where they are).
 
 **What a system can use**, beyond the facade:
 
