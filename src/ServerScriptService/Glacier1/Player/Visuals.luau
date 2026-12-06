@@ -1653,9 +1653,16 @@ function Visuals.Update(deltaTime)
 		+ (targetPitch - (State.currentPuppetPitch or 0)) * alpha
 
 	local lean = leanAboutFeet(body, deltaTime, lying)
+	-- What we SEE of our own body: upright in first person. The lean turns
+	-- about the feet, so at 12 degrees the shoulders travel a stud forward
+	-- and back with every change of pace -- under a camera that does not
+	-- move, that is the arms and legs in view sliding to and fro. Everyone
+	-- else still sees the lean (PuppetSync sends the leaned root, below),
+	-- and the hitboxes follow it.
+	local ownLean = State.isThirdPerson and lean or CFrame.identity
 
 	puppet.PrimaryPart.CFrame = body.CFrame
-		* lean
+		* ownLean
 		* CFrame.new(0, targetHeightOffset + forcedHeight, 0)
 		* CFrame.Angles(State.currentPuppetPitch, 0, 0)
 
@@ -1709,12 +1716,10 @@ function Visuals.Update(deltaTime)
 	local renderPos = renderPosition(body)
 	local eyeLag = smoothStairs(renderPos.Y, deltaTime * (State.timeScale or 1), bodyScale, snapped)
 
-	puppet.PrimaryPart.CFrame = CFrame.new(renderPos)
-		* CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
-		* lean
-		* CFrame.new(0, targetHeightOffset + forcedHeight, 0)
-		* CFrame.Angles(State.currentPuppetPitch, 0, 0)
-	State.puppetRootCFrame = puppet.PrimaryPart.CFrame   -- what PuppetSync sends
+	local yawCF = CFrame.new(renderPos) * CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
+	local rest = CFrame.new(0, targetHeightOffset + forcedHeight, 0) * CFrame.Angles(State.currentPuppetPitch, 0, 0)
+	puppet.PrimaryPart.CFrame = yawCF * ownLean * rest
+	State.puppetRootCFrame = yawCF * lean * rest   -- what PuppetSync sends: the lean included
 	-- Recoil view punch. Already scaled by view_ratio and view_punch_extra by
 	-- Weapons.PreRender -- do NOT scale it again here, and do NOT substitute
 	-- State.recoilPunch (that one is the full punch, for bullets only).
