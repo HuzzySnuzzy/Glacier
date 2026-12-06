@@ -185,6 +185,12 @@ has walkers and runners. A crowd spreads round you rather than queueing. A
 swipe takes 34; they have 150 health, and headshots count four times. A dead
 one sometimes leaves cloth, scrap or tape.
 
+**Soldiers and zeds fight each other.** A soldier is `human` and a zed is
+`zombie` (their `faction`). A soldier shoots any zed it sees, as it would
+you, and zeds go for the closest soldier or player, whichever is nearer.
+Spawn a few of each and stand back. Any new zombie kind is hunted by soldiers
+once it says `faction = "zombie"`.
+
 Both have a player's body and the players' animations, with nothing dressed
 on. A kind can swap any animation by asset id (`animations` in its
 definition), for example a zombie shamble or a swipe. The AI and the

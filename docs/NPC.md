@@ -145,7 +145,7 @@ losing a target it searches where they were last seen for `memory` seconds.
 
 A **gun** is a real weapon from the registry, with its damage, range, falloff,
 armour rules, fire rate, magazine, reload, sound and tracer.
-`WeaponServer.ShootFrom` resolves each shot against players' hit boxes. The
+`WeaponServer.ShootFrom` resolves each shot against players' and NPCs' hit boxes. The
 NPC supplies the aim. The error cone (`spread`) is wide just after it spots
 you and tightens as it settles, and it widens again while you move. It waits
 a `reaction` delay before the first shot, fires in bursts (automatic) or at a
@@ -159,6 +159,27 @@ players see the NPC (a beat behind the server), not from a step ahead.
 once it has them in view and its `reaction` time has passed. Reaction is to
 *seeing* someone, not to knowing of them. Its look is
 `animations.Melee`, if the kind has one.
+
+### NPC against NPC
+
+A kind names its **faction** (`faction = "human"`, `"zombie"`, any word),
+and the factions it **hunts**. It fights an NPC of a hunted faction exactly as
+it fights a player: spots it (or, omniscient, always knows), chases it, shoots
+or claws it. Left out, `hunts` comes from its faction:
+
+| Faction | Hunts |
+| --- | --- |
+| `human` | `zombie` |
+| `zombie` | `human` |
+
+So every human NPC goes for every zombie of whatever kind, and every zombie
+goes for humans as well as players: a new kind only has to say which it is.
+NPCs of one kind, or of one faction, are on the same side. They never target
+each other, a stray hit does not start a fight between them, and a gun's
+rounds pass straight through its own side. Any other NPC that hurts one
+becomes its target, as a player who shot it would. Players are fought as
+before (`hostile`, `team`); `hostile = false` stops it going after players,
+not the factions it hunts.
 
 NPCs are tagged `AimAssistTarget` (controller aim assist helps onto them),
 keep their own collision group, and stay dead under `mp_respawn`.
@@ -184,7 +205,9 @@ All optional.
 | `reaction`, `spread`, `headshotChance`, `damageScale` | 0.45, 2.5, 0.1, 0.6 | |
 | `burst`, `burstPause`, `pistolPace` | {3, 6}, {0.35, 0.8}, {0.28, 0.55} | |
 | `team` | none | a Team name whose players it ignores |
-| `hostile` | true | false: only fights whoever hurt it |
+| `hostile` | true | false: only fights players who hurt it (it still hunts its `hunts`) |
+| `faction` | none | what it is to other NPCs: `"human"`, `"zombie"`, ... |
+| `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }` |
 | `agentRadius` | 1.8 | the width routes are planned for |
 | `corpseTime` | `sv_npc_corpsetime` | |
 | `sounds` | none | `{ melee = SoundKeys key }`; a gun brings its own |
@@ -196,4 +219,5 @@ Spawn options: `weapon`, `team`, `roam`, `leash`. `npc` tables carry `id`,
 
 ## Not here yet
 
-No cover-seeking, no NPC-against-NPC teams, and no grenades.
+No cover-seeking and no grenades. NPCs do not hear each other's gunfire
+(players' shots only), and NPC teams follow factions, not Teams.

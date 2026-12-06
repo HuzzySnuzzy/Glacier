@@ -5487,7 +5487,7 @@
                           0.95,
                           0.95
                         ],
-                        "Text": "INTERACTABLE -- press E. Each runs its own Behavior module: a light switch, a door, a med station, a console that repairs everything broken."
+                        "Text": "INTERACTABLE -- press E. Each runs its own Behavior module: a light switch, a door, a med station, a console that repairs everything broken, and an armory button that drops one of every weapon."
                       }
                     }
                   ]
@@ -6053,6 +6053,127 @@
                   "className": "ModuleScript",
                   "properties": {
                     "Source": "-- Behavior: mends every broken Destructible on the map -- the glass, the\n-- planks, the barrel -- without waiting for their RespawnTime.\nlocal CollectionService = game:GetService(\"CollectionService\")\n\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal mended = 0\n\t\t\tfor _, inst in ipairs(CollectionService:GetTagged(\"Destructible\")) do\n\t\t\t\tif inst:IsDescendantOf(workspace) and inst:GetAttribute(\"Broken\") == true then\n\t\t\t\t\tctx.Glacier.RepairProp(inst)\n\t\t\t\t\tmended = mended + 1\n\t\t\t\tend\n\t\t\tend\n\t\t\tctx.Glacier.Tell(ctx.player, (\"[repair console] mended %d\"):format(mended))\n\t\tend,\n\t},\n}\n"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Armory",
+              "className": "Model",
+              "children": [
+                {
+                  "name": "Console",
+                  "className": "Part",
+                  "properties": {
+                    "Anchored": true,
+                    "Size": [
+                      1,
+                      3.5,
+                      2
+                    ],
+                    "CFrame": {
+                      "CFrame": {
+                        "position": [
+                          -104,
+                          1.75,
+                          70
+                        ],
+                        "orientation": [
+                          [
+                            1,
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            1,
+                            0
+                          ],
+                          [
+                            0,
+                            0,
+                            1
+                          ]
+                        ]
+                      }
+                    },
+                    "Color": [
+                      0.22,
+                      0.24,
+                      0.27
+                    ],
+                    "Material": "DiamondPlate",
+                    "TopSurface": "Smooth",
+                    "BottomSurface": "Smooth",
+                    "Tags": {
+                      "Tags": [
+                        "GlacierUse"
+                      ]
+                    }
+                  },
+                  "attributes": {
+                    "UseVerb": "Drop",
+                    "UseLabel": "Every weapon",
+                    "UseCooldown": 3
+                  },
+                  "children": [
+                    {
+                      "name": "Behavior",
+                      "className": "ModuleScript",
+                      "properties": {
+                        "Source": "-- Behavior: an armory button. +use drops one of every weapon the game\n-- knows -- every gun, blade and grenade, a loaded pack's too -- in rows on\n-- the floor in front of it, through Glacier.DropItem. Walk over them and\n-- +use to pick up, as with any dropped weapon. sv_pickupMax culls the\n-- oldest drops past its cap, so pressing it again never buries the floor.\nlocal SPACING = 2.5   -- studs between drops, side to side\nlocal PER_ROW = 8\n\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G = ctx.Glacier\n\t\t\tlocal names = G.WeaponNames(\"weapons\")\n\t\t\tlocal at = ctx.instance.Position\n\t\t\tlocal across = math.min(#names, PER_ROW)\n\t\t\tlocal dropped = 0\n\t\t\tfor i, class in ipairs(names) do\n\t\t\t\tlocal col = (i - 1) % PER_ROW\n\t\t\t\tlocal row = math.floor((i - 1) / PER_ROW)\n\t\t\t\t-- Out of its front (+X, the side you stand on), a row at a time.\n\t\t\t\tlocal spot = at + Vector3.new(3 + row * SPACING, 1.5, (col - (across - 1) / 2) * SPACING)\n\t\t\t\tlocal pickup, why = G.DropItem(class, CFrame.new(spot) * CFrame.Angles(0, math.rad(90), 0), {\n\t\t\t\t\tvelocity = Vector3.new(6, 10, 0),\n\t\t\t\t})\n\t\t\t\tif pickup then\n\t\t\t\t\tdropped = dropped + 1\n\t\t\t\telse\n\t\t\t\t\twarn((\"[armory] %s: %s\"):format(class, tostring(why)))\n\t\t\t\tend\n\t\t\tend\n\t\t\tG.Tell(ctx.player, (\"[armory] dropped %d weapon%s\"):format(dropped, dropped == 1 and \"\" or \"s\"))\n\t\tend,\n\t},\n\tclient = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal sound = Instance.new(\"Sound\")\n\t\t\tsound.SoundId = \"rbxasset://sounds/electronicpingshort.wav\"\n\t\t\tsound.PlaybackSpeed = 0.7\n\t\t\tsound.Volume = 0.8\n\t\t\tsound.Parent = ctx.instance\n\t\t\tsound:Play()\n\t\t\tgame:GetService(\"Debris\"):AddItem(sound, 2)\n\t\tend,\n\t},\n}\n"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Button",
+                  "className": "Part",
+                  "properties": {
+                    "Anchored": true,
+                    "CanCollide": false,
+                    "CanQuery": false,
+                    "CanTouch": false,
+                    "Shape": "Cylinder",
+                    "Size": [
+                      0.3,
+                      1,
+                      1
+                    ],
+                    "CFrame": {
+                      "CFrame": {
+                        "position": [
+                          -103.4,
+                          2.6,
+                          70
+                        ],
+                        "orientation": [
+                          [
+                            1,
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            1,
+                            0
+                          ],
+                          [
+                            0,
+                            0,
+                            1
+                          ]
+                        ]
+                      }
+                    },
+                    "Color": [
+                      0.85,
+                      0.12,
+                      0.1
+                    ],
+                    "Material": "Neon",
+                    "TopSurface": "Smooth",
+                    "BottomSurface": "Smooth"
                   }
                 }
               ]

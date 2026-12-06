@@ -1524,6 +1524,9 @@ local function defineSoldier()
 	end
 	local ok, err = pcall(G.DefineNPC, "soldier", {
 		displayName = "Soldier",
+		-- Human: it goes for every zed in sight, as it does for you.
+		faction = "human",
+		hunts = { "zombie" },
 		health = 100,
 		armor = 40,
 		weapons = SOLDIER_WEAPONS,
@@ -1571,6 +1574,9 @@ local ZED_MEAT_CHANCE = 0.5
 local function defineZed()
 	local ok, err = pcall(G.DefineNPC, "zed", {
 		displayName = "Zed",
+		-- A zombie: soldiers are as much meat as you are.
+		faction = "zombie",
+		hunts = { "human" },
 		health = 150,
 		senses = "omniscient",
 		walkSpeed = 7,

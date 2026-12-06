@@ -484,11 +484,12 @@ local function claimedNpcHit(packet, origin, dir, viewTime, limit)
 end
 
 -- The nearest NPC box a ray enters before `limit`: dist, model, part.
-local function npcHit(origin, dir, t, limit, skip)
+local function npcHit(origin, dir, t, limit, skip, through)
 	local bestT, bestModel, bestPart = limit, nil, nil
 	for _, e in ipairs(npcsAt(t)) do
 		local model = e.model
-		if model ~= skip and model.Parent and not model:GetAttribute("Dead") then
+		if model ~= skip and model.Parent and not model:GetAttribute("Dead")
+			and not (through and through(model)) then
 			for _, box in ipairs(boxesOfPuppet(model, e.cf, nil)) do
 				local hitT = rayVsOBB(origin, dir, box.cf, box.size)
 				if hitT and hitT < bestT then
@@ -861,7 +862,8 @@ end
 -- damage, falloff and armour rules, and drawn for everyone.
 --
 -- opts: damage (instead of the weapon's), damageScale, range, stats (for a
--- weapon the registry does not know).
+-- weapon the registry does not know), through (a function(npcModel) -> true
+-- for an NPC the round passes through: the shooter's own side).
 -- Returns hitModel, hitPos, hitPart.
 function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 	opts = opts or {}
@@ -909,7 +911,7 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 	end
 
 	do
-		local t, model, part = npcHit(origin, dir, now, bestDist, shooter)
+		local t, model, part = npcHit(origin, dir, now, bestDist, shooter, opts.through)
 		if model then
 			bestDist, bestModel, bestPart = t, model, part
 			bestPos = origin + dir * t

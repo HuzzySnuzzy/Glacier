@@ -626,6 +626,36 @@ onSignal("MapChanged", function()
 end)
 
 --=====================================================================
+-- FROM CODE (Glacier.DropItem)
+--=====================================================================
+
+-- Any item lying in the world as a pickup, exactly as if someone had thrown
+-- it down: a crate's contents, a reward, a test bench's guns. `where` is a
+-- CFrame or a Vector3. opts: velocity (a toss), ammo, reserve, count.
+-- Returns the pickup, or nil and why.
+local Registry = require(script.Parent:WaitForChild("Registry"))
+Registry.Drops = {
+	Spawn = function(class, where, opts)
+		opts = type(opts) == "table" and opts or {}
+		local cframe = (typeof(where) == "CFrame" and where)
+			or (typeof(where) == "Vector3" and CFrame.new(where))
+			or nil
+		if not cframe then return nil, "DropItem needs a CFrame or a Vector3" end
+		if not WeaponRegistry.Class(class) then
+			return nil, ("no item called '%s'"):format(tostring(class))
+		end
+		local item = Inventory.NewItem(class, { ammo = opts.ammo, reserve = opts.reserve, count = opts.count })
+		if not item then return nil, ("no item called '%s'"):format(tostring(class)) end
+		local velocity = typeof(opts.velocity) == "Vector3" and opts.velocity or nil
+		return spawnPickup(item, cframe, velocity, nil)
+	end,
+	Count = pickupCount,
+	Clear = function()
+		for object in pairs(pickups) do destroyPickup(object) end
+	end,
+}
+
+--=====================================================================
 -- COMMANDS
 --=====================================================================
 

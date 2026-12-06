@@ -14,7 +14,8 @@ into) has a `PropsDemo` group west of the spawns -- a glass window (one
 shot), a plank wall (a Model: its planks break together), brick and
 concrete walls, an explosive barrel whose Behavior hurts whoever is near and
 sets off the props in reach, and a light switch, a swinging door, a med
-station (UseCooldown) and a repair console that mends everything broken.
+station (UseCooldown), a repair console that mends everything broken, and
+an armory button that drops one of every weapon on the floor in front of it.
 Each Behavior module is short and commented.
 
 **In Studio** (Glacier Dev Tools, Tag tab): select the part or model, tick
@@ -113,6 +114,18 @@ return { server = {
 ```
 
 ```lua
+-- An armory: one of every weapon (guns, blades, grenades), on the floor.
+return { server = {
+	OnUse = function(ctx)
+		local at = ctx.instance.Position
+		for i, class in ipairs(ctx.Glacier.WeaponNames("weapons")) do
+			ctx.Glacier.DropItem(class, at + Vector3.new(3, 1.5, (i - 1) * 2.5))
+		end
+	end,
+} }
+```
+
+```lua
 -- A fuel tank: only blasts hurt it, and it goes off when it breaks.
 return { server = {
 	OnDamaged = function(ctx)
@@ -144,6 +157,8 @@ Glacier.BreakProp(part)
 Glacier.RepairProp(part)
 local health, max = Glacier.PropHealth(part)
 Glacier.On("PropBroken", function(instance, attacker) end)
+Glacier.DropItem("AK47", position, { velocity = Vector3.new(0, 10, 0) })  -- a pickup on the floor
+Glacier.WeaponNames("weapons")   -- every gun, blade and grenade, sorted
 Glacier.On("Used", function(player, instance) end)
 ```
 

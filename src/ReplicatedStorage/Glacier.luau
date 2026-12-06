@@ -32,7 +32,7 @@
 --   roster      PlayersWhere AlivePlayers PlayersOnTeam NearestPlayer
 --               PlayersInRadius Distance TeamOf SetTeam ResolveTeam
 --   world       LoadMap ClearMap CurrentMap SetTimescale SoundAt GetSpawnPoint
---   weapons     WeaponClass WeaponStats WeaponNames
+--   weapons     WeaponClass WeaponStats WeaponNames DropItem ClearDrops
 --   console     Exec Get Set OnChange Command Alias Log Broadcast Tell
 --   events      On (see SIGNALS), ListSignals
 --
@@ -228,6 +228,7 @@ local MODULES = {
 	Gamemode     = { vm = "server", get = registryEntry("Gamemode") },
 	NPC          = { vm = "server", get = registryEntry("NPC") },
 	Props        = { vm = "server", get = registryEntry("Props") },
+	Drops        = { vm = "server", get = registryEntry("Drops") },
 }
 
 local cache = {}
@@ -499,6 +500,19 @@ function Glacier.RepairProp(x) return props("RepairProp").Repair(x) end
 -- health, maxHealth -- or nil when x is not part of anything Destructible.
 function Glacier.PropHealth(x) return props("PropHealth").Health(x) end
 function Glacier.IsDestructible(x) return props("IsDestructible").IsDestructible(x) end
+
+-- ITEMS ON THE GROUND (WeaponDropServer). Any item -- a gun, a grenade, an
+-- apple -- lying at a place (a CFrame or a Vector3) as a pickup, as if
+-- someone had dropped it. opts: velocity (a toss), ammo, reserve, count.
+-- Returns the pickup, or nil and why. sv_pickupMax culls the oldest.
+local function drops(what)
+	requireServer(what)
+	return resolve("Drops", true) or Glacier.Await("Drops", 10)
+		or error("[Glacier] WeaponDropServer is not running", 3)
+end
+
+function Glacier.DropItem(class, where, opts) return drops("DropItem").Spawn(class, where, opts) end
+function Glacier.ClearDrops() return drops("ClearDrops").Clear() end
 
 function Glacier.GiveLoadout(plr, spec)
 	return lifecycle().GiveLoadout(plr, spec)
@@ -915,9 +929,25 @@ function Glacier.WeaponStats(name)
 	return resolve("WeaponRegistry").Stats(name)
 end
 
-function Glacier.WeaponNames()
+-- Every item class, sorted. WeaponNames("weapons"): only the weapons --
+-- what fires or swings (ItemRegistry.Action "fire"), and the grenades --
+-- not the food, tools and building kits.
+local function isWeapon(registry, class, stats)
+	if registry.Action(stats) == "fire" then return true end
+	local defs = ReplicatedStorage:FindFirstChild("GrenadeDefs")
+	local ok, grenades = pcall(require, defs)
+	return ok and type(grenades) == "table" and type(grenades.KINDS) == "table"
+		and grenades.KINDS[string.lower(class)] ~= nil
+end
+
+function Glacier.WeaponNames(filter)
+	local registry = resolve("WeaponRegistry")
 	local out = {}
-	for class in pairs(resolve("WeaponRegistry").All()) do table.insert(out, class) end
+	for class, stats in pairs(registry.All()) do
+		if filter ~= "weapons" or isWeapon(registry, class, stats) then
+			table.insert(out, class)
+		end
+	end
 	table.sort(out)
 	return out
 end

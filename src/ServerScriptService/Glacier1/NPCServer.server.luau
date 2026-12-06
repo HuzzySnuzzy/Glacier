@@ -118,7 +118,10 @@ local DEFAULTS = {
 	roam = 30,            -- studs from its spawn it strolls; 0 stands guard
 	leash = nil,          -- studs from its spawn it will chase to; nil: anywhere
 	team = nil,           -- a Team name; players on it are friends
-	hostile = true,       -- false: only fights whoever hurt it
+	hostile = true,       -- false: only fights whoever hurt it (players; `hunts` still hunts)
+	faction = nil,        -- what it is, to other NPCs: "human", "zombie", ...
+	hunts = nil,          -- NPC factions it fights on sight, as it does players: { "zombie" }
+	                      -- (left out: what its faction hunts in FACTION_HUNTS)
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
 	sounds = nil,         -- { melee = SoundKeys key } -- a gun brings its own
@@ -176,6 +179,15 @@ local function yawCF(yaw) return CFrame.Angles(0, yaw, 0) end
 
 local API = {}
 
+-- WHO HUNTS WHOM, for a kind that names its faction and not its `hunts`:
+-- every human NPC goes for every zombie, of whatever kind, and every zombie
+-- for every human -- a new kind only has to say which it is.
+local FACTION_HUNTS = {
+	human = { "zombie" },
+	zombie = { "human" },
+}
+API.FACTION_HUNTS = FACTION_HUNTS
+
 function API.Define(name, def)
 	if type(name) ~= "string" or name == "" or type(def) ~= "table" then
 		return false, "Define(name, def)"
@@ -185,6 +197,7 @@ function API.Define(name, def)
 	for k, v in pairs(def) do full[k] = v end
 	-- `wander` was this field's first name.
 	if def.roam == nil and def.wander ~= nil then full.roam = def.wander end
+	if full.hunts == nil and full.faction ~= nil then full.hunts = FACTION_HUNTS[full.faction] end
 	defs[name:lower()] = full
 	return true
 end
@@ -284,18 +297,85 @@ end
 -- SENSES
 --=====================================================================
 
-local function friendOf(npc, plr)
+-- A TARGET IS A PLAYER OR AN NPC. An NPC fights the NPC factions its kind
+-- `hunts` exactly as it fights players -- spotted, chased, shot or clawed:
+-- human soldiers hunt zombies of every kind, and zombies hunt humans.
+local function npcOf(who)
+	return typeof(who) == "Instance" and live[who] or nil
+end
+
+local function isPlayer(who)
+	return typeof(who) == "Instance" and who:IsA("Player")
+end
+
+local function huntsFaction(npc, faction)
+	local hunts = npc.def.hunts
+	if type(hunts) ~= "table" or faction == nil then return false end
+	for _, f in ipairs(hunts) do
+		if f == faction then return true end
+	end
+	return false
+end
+
+local function targetAlive(who)
+	local other = npcOf(who)
+	if other then return other.alive == true and who:GetAttribute("Dead") ~= true end
+	return isPlayer(who) and Glacier.IsAlive(who)
+end
+
+-- A player on its team, or an NPC of its own kind or its own faction.
+local function friendOf(npc, who)
+	local other = npcOf(who)
+	if other then
+		return other == npc or other.def == npc.def
+			or (npc.def.faction ~= nil and other.def.faction == npc.def.faction)
+	end
+	if not isPlayer(who) then return true end
 	local team = npc.def.team
-	return team ~= nil and plr.Team ~= nil and plr.Team.Name == team
+	return team ~= nil and who.Team ~= nil and who.Team.Name == team
 end
 
-local function wants(npc, plr)
-	return npc.def.hostile ~= false or (npc.grudge ~= nil and npc.grudge[plr] == true)
+local function wants(npc, who)
+	local grudge = npc.grudge ~= nil and npc.grudge[who] == true
+	local other = npcOf(who)
+	if other then return grudge or huntsFaction(npc, other.def.faction) end
+	return npc.def.hostile ~= false or grudge
 end
 
--- Where to shoot a player: their chest (or head), from the boxes the server
--- tests shots against -- so a crouched player is aimed at crouched.
+-- Who it could fight: every player (unless ai_ignoreplayers), every living
+-- NPC of a faction it hunts, and any other NPC that has hurt it.
+local function candidates(npc)
+	local out = {}
+	if not Config.Values.ai_ignoreplayers then
+		for _, plr in ipairs(Players:GetPlayers()) do table.insert(out, plr) end
+	end
+	local grudge = npc.grudge
+	if type(npc.def.hunts) == "table" or grudge ~= nil then
+		for puppet, other in pairs(live) do
+			if other ~= npc and other.alive
+				and (huntsFaction(npc, other.def.faction) or (grudge ~= nil and grudge[puppet] == true)) then
+				table.insert(out, puppet)
+			end
+		end
+	end
+	return out
+end
+
+-- Hurting one: a player through the facade, an NPC's puppet directly.
+local function hurt(who, amount, opts)
+	if npcOf(who) then return Health.Damage(who, amount, opts) end
+	return Glacier.Damage(who, amount, opts)
+end
+
+-- Where to shoot a target: their chest (or head). A player's from the boxes
+-- the server tests shots against -- so a crouched player is aimed at
+-- crouched; an NPC's from where it stands now.
 local function aimPointOf(plr, head)
+	local other = npcOf(plr)
+	if other then
+		local root = other.pos + Vector3.new(0, other.hip, 0)
+		return head and (root + Vector3.new(0, 1.5, 0)) or root
+	end
 	local ws = weaponServer()
 	if ws and ws.BoxesNow then
 		local boxes = ws.BoxesNow(plr)
@@ -309,8 +389,12 @@ local function aimPointOf(plr, head)
 	return part and part.Position or nil
 end
 
--- How a player is moving: feet, speed, crouched, grounded.
+-- How a target is moving: feet, speed, crouched, grounded.
 local function motionOf(plr)
+	local other = npcOf(plr)
+	if other then
+		return other.pos, flat(other.vel or Vector3.zero).Magnitude, false, other.grounded ~= false
+	end
 	local ws = weaponServer()
 	if ws and ws.MotionNow then
 		local pos, speed, crouched, grounded = ws.MotionNow(plr)
@@ -416,13 +500,12 @@ local function perceiveSight(npc, now, dt)
 	npc.awareness = npc.awareness or setmetatable({}, { __mode = "k" })
 
 	local best, bestPoint, bestScore = nil, nil, math.huge
-	for _, plr in ipairs(Players:GetPlayers()) do
+	for _, plr in ipairs(candidates(npc)) do
 		local aw = npc.awareness[plr] or 0
 		local inView, heard = false, false
 		local point = nil
 
-		if not Config.Values.ai_ignoreplayers and wants(npc, plr)
-			and Glacier.IsAlive(plr) and not friendOf(npc, plr) then
+		if wants(npc, plr) and targetAlive(plr) and not friendOf(npc, plr) then
 			point = aimPointOf(plr, false)
 			local feet, speed, crouched = motionOf(plr)
 			if point and feet then
@@ -480,13 +563,13 @@ local function perceiveSight(npc, now, dt)
 	return nil
 end
 
--- OMNISCIENT SENSES: the closest living player, wherever they are.
+-- OMNISCIENT SENSES: the closest living target -- a player, or an NPC of a
+-- faction it hunts -- wherever they are.
 local function perceiveAll(npc)
-	if Config.Values.ai_ignoreplayers then return nil end
 	local eye = eyeOf(npc)
 	local best, bestPoint, bestScore = nil, nil, math.huge
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if wants(npc, plr) and Glacier.IsAlive(plr) and not friendOf(npc, plr) then
+	for _, plr in ipairs(candidates(npc)) do
+		if wants(npc, plr) and targetAlive(plr) and not friendOf(npc, plr) then
 			local point = aimPointOf(plr, false)
 			if point then
 				local dist = (point - eye).Magnitude
@@ -890,7 +973,12 @@ local function shoot(npc, now)
 
 	-- The body fires (the client plays its Fire off the shot's own packet).
 	local dir = cone((point - origin).Unit, spread)
-	ws.ShootFrom(npc.model, npc.weapon, origin, dir, { damageScale = def.damageScale, stats = stats })
+	-- Its rounds pass through its own side: a soldier firing on a zed past
+	-- another soldier does not drop him.
+	ws.ShootFrom(npc.model, npc.weapon, origin, dir, {
+		damageScale = def.damageScale, stats = stats,
+		through = function(model) return npcOf(model) ~= nil and friendOf(npc, model) end,
+	})
 	npc.ammo -= 1
 	soundAt(weaponSoundKey(stats, "Fire"), origin)
 
@@ -940,12 +1028,12 @@ local function melee(npc, now)
 	oneShot(npc, "Melee")
 
 	task.delay(m.windup or 0.3, function()
-		if not npc.alive or not Glacier.IsAlive(target) then return end
+		if not npc.alive or not targetAlive(target) then return end
 		local p2 = aimPointOf(target, false)
 		if not p2 then return end
 		local d2 = p2 - drawnRoot(npc)
 		if flat(d2).Magnitude <= reach + 1.25 and math.abs(d2.Y) <= 4.5 then
-			Glacier.Damage(target, m.damage or 25, { hitPart = "Torso", attacker = npc.model })
+			hurt(target, m.damage or 25, { hitPart = "Torso", attacker = npc.model })
 			local key = npc.def.sounds and npc.def.sounds.melee
 			if key then soundAt(key, p2) end
 		end
@@ -994,7 +1082,7 @@ local function think(npc, now, dt)
 	else
 		npc.visible = false
 		npc.spotted = nil
-		if npc.target and (not Glacier.IsAlive(npc.target) or now - (npc.lastSeenAt or 0) > def.memory) then
+		if npc.target and (not targetAlive(npc.target) or now - (npc.lastSeenAt or 0) > def.memory) then
 			npc.target = nil
 		end
 		if npc.target or (npc.lastSeenPos and now - (npc.lastSeenAt or 0) <= def.memory) then
@@ -1234,7 +1322,9 @@ Health.Damaged.Event:Connect(function(model, _, attacker)
 	if not npc or not npc.alive then return end
 	local now = os.clock()
 	npc.alertUntil = now + 8
-	if typeof(attacker) == "Instance" and attacker:IsA("Player") and not friendOf(npc, attacker) then
+	-- A player, or another NPC (a soldier's round in a zed, a zed's claws in
+	-- a soldier) -- not one of its own side.
+	if (isPlayer(attacker) or npcOf(attacker)) and not friendOf(npc, attacker) then
 		npc.grudge = npc.grudge or setmetatable({}, { __mode = "k" })
 		npc.grudge[attacker] = true
 		npc.awareness = npc.awareness or setmetatable({}, { __mode = "k" })
@@ -1259,15 +1349,15 @@ task.spawn(function()
 	weaponServer().Shot:Connect(function(shooter, origin)
 		if typeof(origin) ~= "Vector3" then return end
 		local now = os.clock()
-		local isPlayer = typeof(shooter) == "Instance" and shooter:IsA("Player")
+		local byPlayer = isPlayer(shooter)
 		for _, npc in pairs(live) do
 			if npc.alive and npc.def.senses ~= "omniscient"
 				and (npc.pos - origin).Magnitude <= npc.def.gunHearing
-				and not (isPlayer and friendOf(npc, shooter)) then
+				and not (byPlayer and friendOf(npc, shooter)) then
 				npc.alertUntil = now + 6
 				if not npc.visible then
 					investigate(npc, origin - Vector3.new(0, 1.5, 0), now, 8)
-					if isPlayer and wants(npc, shooter) then
+					if byPlayer and wants(npc, shooter) then
 						npc.awareness = npc.awareness or setmetatable({}, { __mode = "k" })
 						npc.awareness[shooter] = math.max(npc.awareness[shooter] or 0, 0.6)
 					end
@@ -1595,7 +1685,7 @@ Config.Command("npc_list", {
 		for _, npc in ipairs(API.List()) do
 			reply(ctx, ("  #%d %s  %s  hp %d  %s%s"):format(npc.id, npc.name, npc.weapon or "-",
 				npc.model:GetAttribute("Health") or 0, npc.state,
-				npc.target and (" -> " .. npc.target.Name) or ""))
+				npc.target and (" -> " .. ((npcOf(npc.target) and npcOf(npc.target).name) or npc.target.Name)) or ""))
 		end
 		return true
 	end,
