@@ -662,7 +662,11 @@ function Sounds.Update(deltaTime)
 	-- for everyone else. Playing either the other way round is wrong both
 	-- ways -- a looped step sample machine-guns, a track restarted per
 	-- stride piles up on itself.
-	local key = SoundKeys.StepFor(State.groundMaterial)
+	-- SPRINTING has keys of its own (SoundKeys, step_*_sprint): louder, heard
+	-- further, a quicker stride. Off with sv_sprintsteps 0, and only on a real
+	-- sprint (Physics says so) -- not a fast slide or a fall.
+	local sprinting = State.isSprinting == true and Config.sv_sprintsteps ~= false
+	local key = SoundKeys.StepFor(State.groundMaterial, sprinting)
 	local def = SoundKeys.Defs[key]
 	local body = State.playerBody
 	local moving = body ~= nil and body.Parent ~= nil and not State.inVehicle
@@ -670,14 +674,15 @@ function Sounds.Update(deltaTime)
 	local silent = Config.cl_silentCrouch
 		and (State.isCrouching or State.isProne or State.isWalking)
 	local volScale = math.clamp(speed / Config.sv_maxspeed, 0.3, 1) * crouchScale()
-	local gain = Config.cl_footstepVolume or 0.5
+	local gain = (Config.cl_footstepVolume or 0.5) * ((def and def.gain) or 1)
 
 	if def and def.loop then
 		strideAccum = 0
 		if moving and not silent then
-			-- Pitch tracks speed so the stride rate matches how fast you move.
+			-- Pitch tracks speed so the stride rate matches how fast you
+			-- move; a sprint key's `rate` quickens it on top.
 			local ratio = (speed / Config.sv_maxspeed) * (Config.cl_footstepRatio or 1)
-			Sounds.SetLoop("steps", key, 0.85 + ratio * 0.25, volScale, gain)
+			Sounds.SetLoop("steps", key, (0.85 + ratio * 0.25) * (def.rate or 1), volScale, gain)
 		else
 			Sounds.SetLoop("steps", nil)
 		end
@@ -687,7 +692,8 @@ function Sounds.Update(deltaTime)
 			-- Distance-based, like GoldSrc: the interval falls out of speed
 			-- rather than being a timer, so steps stay in time at any pace.
 			strideAccum += speed * deltaTime
-			local strideLen = Config.cl_strideLength or 4.5
+			-- A sprint's stride is shorter for its pace: quicker steps.
+			local strideLen = (Config.cl_strideLength or 4.5) / ((def and def.rate) or 1)
 			while strideAccum >= strideLen do
 				strideAccum -= strideLen
 				if not silent then

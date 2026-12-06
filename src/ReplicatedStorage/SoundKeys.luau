@@ -18,6 +18,16 @@ SoundKeys.Defs = {
 	step_metal   = { ids = {"rbxassetid://107959629397549"}, volume = 0.6, range = 110, loop = true },
 	step_soft    = { ids = {"rbxassetid://107959629397549"}, volume = 0.35, range = 60, loop = true },
 
+	-- SPRINTING: what your feet sound like while you sprint, so it is heard
+	-- -- by you and by everyone near -- and not mistaken for a run. Louder,
+	-- carried further, and a quicker stride: `rate` multiplies the pace the
+	-- speed already gives the track, and `gain` is how much louder than the
+	-- walking key it is in your own mix (cl_footstepVolume). The same track
+	-- as walking until a running one is put here: swap the id.
+	step_default_sprint = { ids = {"rbxassetid://107959629397549"}, volume = 0.8, range = 130, loop = true, rate = 1.15, gain = 1.6 },
+	step_metal_sprint   = { ids = {"rbxassetid://107959629397549"}, volume = 0.95, range = 150, loop = true, rate = 1.15, gain = 1.6 },
+	step_soft_sprint    = { ids = {"rbxassetid://107959629397549"}, volume = 0.55, range = 90, loop = true, rate = 1.15, gain = 1.6 },
+
 	jump         = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 0.5, range = 60 },
 	land         = { ids = {"rbxassetid://137033663835090"}, volume = 0.6, range = 80 },
 	-- A landing that HURTS, on top of the land thud: played for any landing
@@ -74,8 +84,11 @@ SoundKeys.MaterialStep = {
 	[Enum.Material.WoodPlanks]   = "step_default",
 }
 
-function SoundKeys.StepFor(material)
-	return (material and SoundKeys.MaterialStep[material]) or "step_default"
+-- Sprinting: the material's `_sprint` key, when there is one.
+function SoundKeys.StepFor(material, sprinting)
+	local key = (material and SoundKeys.MaterialStep[material]) or "step_default"
+	if sprinting and SoundKeys.Defs[key .. "_sprint"] then return key .. "_sprint" end
+	return key
 end
 
 return SoundKeys

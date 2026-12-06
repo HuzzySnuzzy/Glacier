@@ -673,6 +673,10 @@ Define("cl_footstepVolume", 0.5, FCVAR.CLIENT)
 -- Loop or single steps is the ASSET's to say (SoundKeys: loop = true), not a
 -- setting: a walking track and a single step each only work one way.
 Define("cl_silentCrouch", true, FCVAR.REPLICATED)         -- local changes would desync audio feedback
+-- Sprinting sounds like it: louder, heard further, a quicker stride
+-- (SoundKeys step_*_sprint). The server's call, like cl_silentCrouch: it is
+-- what everyone else hears of you.
+Define("sv_sprintsteps", true, FCVAR.REPLICATED)
 
 Define("snd_hitsound", true, FCVAR.CLIENT)
 Define("snd_hitsound_volume", 1, FCVAR.CLIENT)
