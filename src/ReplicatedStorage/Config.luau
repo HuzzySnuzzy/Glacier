@@ -387,6 +387,7 @@ Define("vm_pushbackRotate", 0)      -- deg of downward pitch at full push; 5-8 f
 Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 serverside
 Define("cl_showLimbsInFirstPerson", false, FCVAR.CLIENT)
 Define("cl_sharedWeaponAnims", true, FCVAR.CLIENT)        -- puppet reuses viewmodel weapon poses
+Define("cl_puppetArmsOnly", true, FCVAR.CLIENT)           -- the puppet's weapon poses drive the arms only, so crouch/jump/fall show under them (Player/Visuals)
 
 -- Viewmodel sway (master toggle)
 Define("vm_sway", true)

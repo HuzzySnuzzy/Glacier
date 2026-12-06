@@ -19,6 +19,7 @@
 --   Weapons.Update(dt)      -- fire/reload state machine
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local AnimDefs = require(ReplicatedStorage:WaitForChild("AnimDefs"))
@@ -239,9 +240,11 @@ local function loadTrackSet(animator, defs, defaultPriority)
 		-- NORMALISED, not merely validated. A bare number is what the Toolbox
 		-- and the URL bar give you, so it is what people write; rejecting it
 		-- as malformed was technically true and no help at all.
-		local assetId = AssetId.Resolve(def.id)
+		-- `content` is a copy made here at runtime (armsOnly, below), whose
+		-- rbxtemp:// id is not an asset id and is used as it is.
+		local assetId = def.content or AssetId.Resolve(def.id)
 
-		if AssetId.IsBlank(def.id) then
+		if def.content == nil and AssetId.IsBlank(def.id) then
 			-- Deliberate stub; skip silently.
 		elseif not assetId then
 			warnOnce("malformed_" .. name,
@@ -268,6 +271,105 @@ local function loadTrackSet(animator, defs, defaultPriority)
 			else
 				warnOnce("load_" .. name, "LoadAnimation failed for '%s' (%s): %s",
 					name, assetId, tostring(track))
+			end
+		end
+	end
+	return out
+end
+
+--=====================================================================
+-- THE WEAPON LAYER DRIVES THE ARMS, AND ONLY THE ARMS
+--=====================================================================
+-- The third-person rig plays its weapon's poses (by default the first-person
+-- ones, cl_sharedWeaponAnims) on top of the stance underneath. Those poses
+-- key the TORSO -- a viewmodel moves its whole arm rig by the root -- and at
+-- Action2 they beat the stance. Holding anything therefore stood the torso
+-- back up while a crouch still bent the legs: no visible crouch, and the
+-- feet a stud off the floor. With empty hands there is no weapon layer,
+-- which is why crouching only ever worked with nothing in them.
+--
+-- So each weapon pose is copied once, at runtime, with everything that
+-- belongs to the stance taken out: the root, the torso, the head and the
+-- legs. What is left is the arms and whatever hangs off them (the gun's grip
+-- joint). A pose that is only there to hold an arm under it stays, at weight
+-- 0, which is how an animation says "not keyed". cl_puppetArmsOnly 0 plays
+-- the poses whole, as before.
+local masked = {}     -- [asset id] = masked content id | false (could not be copied)
+local maskWaiters = {} -- [asset id] = { callback, ... } while a copy is being made
+
+local function isStancePose(name)
+	return name == "HumanoidRootPart" or name == "Torso" or name == "UpperTorso"
+		or name == "LowerTorso" or name == "Head"
+		or name:find("Leg") ~= nil or name:find("Foot") ~= nil
+end
+
+-- True when this pose, or something under it, is kept.
+local function maskPose(pose)
+	local keptChild = false
+	for _, child in ipairs(pose:GetChildren()) do
+		if child:IsA("Pose") and maskPose(child) then keptChild = true end
+	end
+	if not isStancePose(pose.Name) then return true end
+	if keptChild then
+		pose.Weight = 0
+		return true
+	end
+	pose:Destroy()
+	return false
+end
+
+local function requestMask(assetId, callback)
+	local waiting = maskWaiters[assetId]
+	if waiting then
+		table.insert(waiting, callback)
+		return
+	end
+	maskWaiters[assetId] = { callback }
+	task.spawn(function()
+		local result = false
+		local ok, sequence = pcall(KeyframeSequenceProvider.GetKeyframeSequenceAsync,
+			KeyframeSequenceProvider, assetId)
+		if ok and sequence then
+			for _, keyframe in ipairs(sequence:GetKeyframes()) do
+				for _, pose in ipairs(keyframe:GetChildren()) do
+					if pose:IsA("Pose") then maskPose(pose) end
+				end
+			end
+			local registered, content = pcall(KeyframeSequenceProvider.RegisterKeyframeSequence,
+				KeyframeSequenceProvider, sequence)
+			if registered and type(content) == "string" then result = content end
+		end
+		if not result then
+			warnOnce("mask_" .. assetId, "Could not copy %s for the third-person weapon layer " ..
+				"(%s) -- that pose is left off the body rather than played whole.",
+				assetId, ok and "register failed" or tostring(sequence))
+		end
+		masked[assetId] = result
+		local callbacks = maskWaiters[assetId]
+		maskWaiters[assetId] = nil
+		for _, cb in ipairs(callbacks) do task.spawn(cb) end
+	end)
+end
+
+-- The defs with every pose swapped for its arms-only copy. One whose copy
+-- is not made yet is left out for now, and `onReady` runs once all of them
+-- are, for the caller to load the set again.
+local function armsOnly(defs, onReady)
+	if Config.cl_puppetArmsOnly == false then return defs end
+	local out, waiting = {}, 0
+	local function arrived()
+		waiting -= 1
+		if waiting == 0 and onReady then onReady() end
+	end
+	for name, def in pairs(defs or {}) do
+		local id = type(def) == "table" and AssetId.Resolve(def.id)
+		if id then
+			local content = masked[id]
+			if content then
+				out[name] = { id = def.id, content = content, looped = def.looped, priority = def.priority }
+			elseif content == nil then
+				waiting += 1
+				requestMask(id, arrived)
 			end
 		end
 	end
@@ -716,13 +818,19 @@ local function remoteSetFor(puppet, weaponName)
 	end
 
 	if entry.weapon ~= weaponName then
-		safeStop(entry.currentOverlay, 0.1)
-		entry.currentOverlay = nil
-		destroyTrackSet(entry.weaponTracks)
 		entry.weapon = weaponName
-		entry.weaponTracks = loadTrackSet(animator,
-			AnimDefs.WeaponSet(statsFor(weaponName), Config.cl_sharedWeaponAnims),
-			Enum.AnimationPriority.Action2)
+		local function loadWeaponTracks()
+			-- Still this player, still this weapon: the copies may arrive
+			-- after either has changed.
+			if remoteState[puppet] ~= entry or entry.weapon ~= weaponName then return end
+			safeStop(entry.currentOverlay, 0.1)
+			entry.currentOverlay = nil
+			destroyTrackSet(entry.weaponTracks)
+			entry.weaponTracks = loadTrackSet(animator,
+				armsOnly(AnimDefs.WeaponSet(statsFor(weaponName), Config.cl_sharedWeaponAnims), loadWeaponTracks),
+				Enum.AnimationPriority.Action2)
+		end
+		loadWeaponTracks()
 	end
 
 	return entry
@@ -840,6 +948,26 @@ local function loadActiveWeapon()
 	State.isReloading = false
 end
 
+-- The held thing's poses on our own body, arms only. Loaded again, once,
+-- when the arms-only copies arrive -- if it is still the same thing.
+local function loadPuppetWeaponSet()
+	local animator = getAnimator(State.playerPuppet)
+	if not animator then return end
+	local stats = State.currentWeaponStats
+	safeStop(State.currentPuppetOverlay, 0.1)
+	State.currentPuppetOverlay = nil
+	safeStop(puppetOneShot, 0.1)
+	puppetOneShot = nil
+	destroyTrackSet(State.puppetWeaponTracks)
+	State.puppetWeaponTracks = loadTrackSet(animator,
+		armsOnly(AnimDefs.WeaponSet(stats, Config.cl_sharedWeaponAnims), function()
+			if State.currentWeaponStats == stats and getAnimator(State.playerPuppet) == animator then
+				loadPuppetWeaponSet()
+			end
+		end),
+		Enum.AnimationPriority.Action2)
+end
+
 local function updatePuppetWeapon()
 	local rev = State.inventoryRev or 0
 	if Visuals.renderedPuppetSlot == State.activeSlot
@@ -874,17 +1002,7 @@ local function updatePuppetWeapon()
 		EquipWeaponEvent:FireServer(weaponNameForSlot(State.activeSlot) or "")
 	end
 
-	local animator = getAnimator(State.playerPuppet)
-	if animator then
-		safeStop(State.currentPuppetOverlay, 0.1)
-		State.currentPuppetOverlay = nil
-		safeStop(puppetOneShot, 0.1)
-		puppetOneShot = nil
-		destroyTrackSet(State.puppetWeaponTracks)
-		State.puppetWeaponTracks = loadTrackSet(animator,
-			AnimDefs.WeaponSet(State.currentWeaponStats, Config.cl_sharedWeaponAnims),
-			Enum.AnimationPriority.Action2)
-	end
+	loadPuppetWeaponSet()
 end
 
 local function updateViewmodelWeapon(viewmodel)
