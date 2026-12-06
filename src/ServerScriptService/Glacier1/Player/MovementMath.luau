@@ -1,11 +1,14 @@
 -- ModuleScript: MovementMath
 local MovementMath = {}
 
-function MovementMath.QuakeGroundAccelerate(currentVelocity, wishDir, targetSpeed, accel, deltaTime)
+-- accelScale: the speed the push is scaled by. Quake and GoldSrc use the
+-- target speed itself (the default); CS:GO uses max(250 units, target) so a
+-- crouch or a walk reaches its lower top speed as fast as a run does.
+function MovementMath.QuakeGroundAccelerate(currentVelocity, wishDir, targetSpeed, accel, deltaTime, accelScale)
 	local currentSpeed = currentVelocity:Dot(wishDir)
 	local addSpeed = targetSpeed - currentSpeed
 	if addSpeed <= 0 then return currentVelocity end
-	local accelSpeed = math.min(accel * deltaTime * targetSpeed, addSpeed)
+	local accelSpeed = math.min(accel * deltaTime * (accelScale or targetSpeed), addSpeed)
 	return currentVelocity + (wishDir * accelSpeed)
 end
 

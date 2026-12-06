@@ -68,6 +68,10 @@ Define("sv_airaccelerate", 10, FCVAR.REPLICATED + FCVAR.CHEAT)     -- sv_airacce
 Define("sv_air_max_wishspeed", 2.72, FCVAR.REPLICATED + FCVAR.CHEAT)       -- 30 units
 Define("sv_friction", 4, FCVAR.REPLICATED + FCVAR.CHEAT)       -- sv_friction 4
 Define("sv_stopspeed", 9.1, FCVAR.REPLICATED + FCVAR.CHEAT)          -- sv_stopspeed 100
+-- Ground acceleration scaled by max(sv_maxspeed, target speed), as CS:GO has
+-- it, so crouching, walking and heavy weapons get up to speed as quickly as a
+-- run. 0 = GoldSrc, where a crouch walk creeps up to its speed for seconds.
+Define("mv_csgoAccel", true, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_landFrictionMult", 1.5, FCVAR.REPLICATED + FCVAR.CHEAT)   -- extra bite on the landing tick
 
 Define("sv_gravity", 72.7, FCVAR.REPLICATED)              -- sv_gravity 800

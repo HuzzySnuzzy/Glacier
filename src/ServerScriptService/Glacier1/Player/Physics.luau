@@ -1330,9 +1330,19 @@ function Physics.Step(deltaTime)
 		-- Source scales ground accel by surface friction too, not just the
 		-- friction term. Skipping this is why ice normally feels wrong: you
 		-- slide correctly but still accelerate like you're on concrete.
+		-- THE PUSH IS SCALED BY RUN SPEED, not by the (lower) speed being
+		-- aimed for, as CS:GO does it. Scaled by the target, a crouch walk
+		-- pushed with 5 x 7.5 = 37.5 studs/s^2 against friction that, under
+		-- sv_stopspeed, takes 9.1 x 4 = 36.4 away regardless -- a net gain of
+		-- about one stud a second per second, so crouching crept up to speed
+		-- over seconds. mv_csgoAccel 0 for the GoldSrc behaviour.
+		local accelScale = targetSpeed
+		if Config.mv_csgoAccel ~= false then
+			accelScale = math.max(Config.sv_maxspeed or targetSpeed, targetSpeed)
+		end
 		horizontalVel = Math.QuakeGroundAccelerate(
 			horizontalVel, State.wishDir, targetSpeed,
-			Config.sv_accelerate * surface, deltaTime
+			Config.sv_accelerate * surface, deltaTime, accelScale
 		)
 
 		-- Velocity stays flat while grounded. Ramps are climbed by step-up and
