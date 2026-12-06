@@ -387,6 +387,7 @@ Define("vm_pushbackRotate", 0)      -- deg of downward pitch at full push; 5-8 f
 Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 serverside
 Define("cl_showLimbsInFirstPerson", false, FCVAR.CLIENT)
 Define("cl_sharedWeaponAnims", true, FCVAR.CLIENT)        -- puppet reuses viewmodel weapon poses
+Define("cl_lookPose", true, FCVAR.CLIENT)                -- players' arms and heads aim with their view (Player/LookPose)
 Define("cl_plantFeet", true, FCVAR.CLIENT)               -- your body's feet stand on the floor in whatever pose plays (a shallow crouch no longer floats)
 Define("cl_puppetArmsOnly", true, FCVAR.CLIENT)           -- the puppet's weapon poses drive the arms only, so crouch/jump/fall show under them (Player/Visuals)
 

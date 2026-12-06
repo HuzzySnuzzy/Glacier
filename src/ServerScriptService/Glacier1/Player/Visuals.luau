@@ -31,6 +31,7 @@ local ViewSway = require(script.Parent.ViewSway)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local LookPose = require(script.Parent.LookPose)
 
 local cam = workspace.CurrentCamera
 
@@ -1570,6 +1571,10 @@ function Visuals.Update(deltaTime)
 	puppet.PrimaryPart.CFrame = body.CFrame
 		* CFrame.new(0, targetHeightOffset + forcedHeight, 0)
 		* CFrame.Angles(State.currentPuppetPitch, 0, 0)
+
+	-- Our own arms and head follow the view too: seen in third person, and
+	-- measured into the pose the server builds our hitboxes from.
+	LookPose.Apply(puppet, State.cameraY or 0, State.currentWeaponStats ~= nil, deltaTime)
 
 	--------------------------------------------------------------
 	-- 2. SPEED + ANIMATION

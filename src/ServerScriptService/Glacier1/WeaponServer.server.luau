@@ -59,14 +59,19 @@ local MAX_REWIND       = 0.5   -- clamp: beyond this a client is lying or unplay
 local MAX_ORIGIN_DRIFT = 12    -- studs between claimed eye and rewound position
 local RATE_TOLERANCE   = 0.85  -- jitter allowance on fire interval
 
--- Hitboxes, as offsets from the puppet's PrimaryPart (R6 HumanoidRootPart,
--- which sits at torso centre). Tune these against your actual rig.
-local HITBOX_BODY = { offset = Vector3.new(0, -2.5, 0), size = Vector3.new(2.2, 4.0, 1.6) }
-local HITBOX_HEAD = { offset = Vector3.new(0,  0.0, 0), size = Vector3.new(1.2, 1.2, 1.2) }
+-- HITBOXES ARE THE R6 BODY: one box per part -- head, torso, both arms, both
+-- legs -- each the size of that part on the player's own rig, where the
+-- client last said it was relative to the root (PuppetSync POSE, ten times a
+-- second: crouched, mid-jump, arms aimed). They used to be two boxes tuned by
+-- hand, and wrong: the "head" sat at the middle of the chest and the "body"
+-- below it, so a shot at the real head missed and one at the chest counted
+-- as a headshot. Hitgroups come from the part hit (Health.HitgroupFor).
+local HIT_PARTS = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 
--- Crouched players are shorter. The client tells us its stance; if it lies it
--- only makes itself easier or harder to hit consistently, not selectively.
-local CROUCH_SCALE_Y = 0.6
+-- How far a part may be reported from where it rests on the rig. Every real
+-- pose (a crouch, a prone, a jump, arms raised) is well inside this; a
+-- client claiming more is ignored for that part, not believed.
+local POSE_SLACK = 3.5
 
 local rng = Random.new()
 
@@ -101,8 +106,10 @@ end
 -- SESSIONS + POSITION HISTORY
 --=====================================================================
 
-local history  = {}   -- [player] = { {t, cf, crouched, grounded}, ... } oldest first
+local history  = {}   -- [player] = { {t, cf, crouched, grounded, pose}, ... } oldest first
 local sessions = {}
+local poses    = {}   -- [player] = the last accepted pose: { [part name] = CFrame from the root }
+local acceptPose      -- defined with the hitboxes below
 
 local function newSession()
 	return {
@@ -143,7 +150,7 @@ local function record(p, cf, crouched, grounded)
 	if not h then return end
 
 	local now = workspace:GetServerTimeNow()
-	table.insert(h, { t = now, cf = cf, crouched = crouched, grounded = grounded })
+	table.insert(h, { t = now, cf = cf, crouched = crouched, grounded = grounded, pose = poses[p] })
 
 	while #h > 1 and now - h[1].t > HISTORY_SECONDS do
 		table.remove(h, 1)
@@ -157,10 +164,10 @@ local function sampleAt(p, t)
 	if not h or #h == 0 then return nil end
 
 	if t >= h[#h].t then
-		return h[#h].cf, h[#h].crouched, h[#h].grounded
+		return h[#h].cf, h[#h].crouched, h[#h].grounded, h[#h].pose
 	end
 	if t <= h[1].t then
-		return h[1].cf, h[1].crouched, h[1].grounded
+		return h[1].cf, h[1].crouched, h[1].grounded, h[1].pose
 	end
 
 	for i = 1, #h - 1 do
@@ -169,11 +176,11 @@ local function sampleAt(p, t)
 			local span = b.t - a.t
 			local alpha = span > 0 and (t - a.t) / span or 0
 			local near = (alpha < 0.5) and a or b
-			return a.cf:Lerp(b.cf, alpha), near.crouched, near.grounded
+			return a.cf:Lerp(b.cf, alpha), near.crouched, near.grounded, near.pose
 		end
 	end
 
-	return h[#h].cf, h[#h].crouched, h[#h].grounded
+	return h[#h].cf, h[#h].crouched, h[#h].grounded, h[#h].pose
 end
 
 -- Horizontal speed in studs/sec around a past instant. Derived from history
@@ -202,6 +209,7 @@ if PuppetSync then
 	PuppetSync.OnServerEvent:Connect(function(p, packet)
 		if type(packet) ~= "table" then return end
 		if typeof(packet.CFRAME) ~= "CFrame" then return end
+		if type(packet.POSE) == "table" then acceptPose(p, packet.POSE) end
 		record(p, packet.CFRAME, packet.CROUCHED == true, packet.GROUNDED ~= false)
 	end)
 else
@@ -216,6 +224,7 @@ end)
 Players.PlayerRemoving:Connect(function(p)
 	history[p] = nil
 	sessions[p] = nil
+	poses[p] = nil
 end)
 
 --=====================================================================
@@ -311,18 +320,69 @@ local function humanoidOf(p)
 	return puppet and puppet:FindFirstChildOfClass("Humanoid")
 end
 
-local function boxesFor(cf, crouched)
-	local scale = crouched and CROUCH_SCALE_Y or 1
+-- THE RIG, AT REST: each hit part's place relative to the root and its size,
+-- read off the player's own puppet. The server never animates that puppet,
+-- so it stands in its rest pose -- the fallback for any part a pose does not
+-- cover. The head is sized by its mesh, not its part: an R6 head part is a
+-- 2 x 1 x 1 slab, the head you see a 1.25 cube inside it.
+local rests = setmetatable({}, { __mode = "k" })   -- [puppet] = { [name] = { offset, size } }
 
-	local bodySize = Vector3.new(
-		HITBOX_BODY.size.X,
-		HITBOX_BODY.size.Y * scale,
-		HITBOX_BODY.size.Z
-	)
-	local bodyCF = cf * CFrame.new(HITBOX_BODY.offset * Vector3.new(1, scale, 1))
-	local headCF = cf * CFrame.new(HITBOX_HEAD.offset * Vector3.new(1, scale, 1))
+local function restOf(puppet)
+	local cached = rests[puppet]
+	if cached then return cached end
+	local root = puppet and puppet.PrimaryPart
+	if not root then return nil end
 
-	return bodyCF, bodySize, headCF, HITBOX_HEAD.size
+	local rest = {}
+	for _, name in ipairs(HIT_PARTS) do
+		local part = puppet:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			local size = part.Size
+			local mesh = part:FindFirstChildOfClass("SpecialMesh")
+			if mesh and mesh.MeshType == Enum.MeshType.Head then
+				size = mesh.Scale   -- the head mesh is a unit cube scaled by this
+			end
+			rest[name] = { offset = root.CFrame:ToObjectSpace(part.CFrame), size = size }
+		end
+	end
+	if next(rest) == nil then return nil end
+	rests[puppet] = rest
+	return rest
+end
+
+local function puppetOf(p)
+	local body = bodyOf(p)
+	return body and body:FindFirstChild("Puppet")
+end
+
+-- A reported pose, kept part by part where it is believable.
+acceptPose = function(p, reported)
+	local rest = restOf(puppetOf(p))
+	if not rest then return end
+	local pose = {}
+	for name, entry in pairs(rest) do
+		local cf = reported[name]
+		if typeof(cf) == "CFrame" and cf == cf
+			and (cf.Position - entry.offset.Position).Magnitude <= POSE_SLACK then
+			pose[name] = cf
+		end
+	end
+	poses[p] = pose
+end
+
+-- Every hit part's box at this root transform: { name, cframe, size }.
+local function boxesFor(p, cf, pose)
+	local rest = restOf(puppetOf(p))
+	local out = {}
+	if not rest then return out end
+	for _, name in ipairs(HIT_PARTS) do
+		local entry = rest[name]
+		if entry then
+			local offset = (pose and pose[name]) or entry.offset
+			table.insert(out, { name = name, cf = cf * offset, size = entry.size })
+		end
+	end
+	return out
 end
 
 -- Bots and test dummies aren't in the history system: they're server-owned, so
@@ -362,11 +422,12 @@ local function debugRewind(shooter, shotTime)
 	if not Config.Values.sv_lagcomp_debug then return end
 	for _, other in ipairs(Players:GetPlayers()) do
 		if other ~= shooter then
-			local cf, crouched = sampleAt(other, shotTime)
+			local cf, _, _, pose = sampleAt(other, shotTime)
 			if cf then
-				local bodyCF, bodySize, headCF, headSize = boxesFor(cf, crouched)
-				showBox(bodyCF, bodySize, Color3.fromRGB(80, 160, 255))
-				showBox(headCF, headSize, Color3.fromRGB(255, 80, 80))
+				for _, box in ipairs(boxesFor(other, cf, pose)) do
+					showBox(box.cf, box.size, box.name == "Head" and Color3.fromRGB(255, 80, 80)
+						or Color3.fromRGB(80, 160, 255))
+				end
 			end
 		end
 	end
@@ -495,29 +556,19 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- ---- rewound players ----
 	for _, other in ipairs(Players:GetPlayers()) do
 		if other ~= p then
-			local cf, crouched = sampleAt(other, shotTime)
+			local cf, _, _, pose = sampleAt(other, shotTime)
 			local hum = cf and humanoidOf(other)
 
 			if hum and hum.Health > 0 then
-				local bodyCF, bodySize, headCF, headSize = boxesFor(cf, crouched)
-
-				-- Head first: it's inside the body box, so testing it second
-				-- would always lose the distance comparison.
-				local tHead = rayVsOBB(packet.origin, dir, headCF, headSize)
-				local tBody = rayVsOBB(packet.origin, dir, bodyCF, bodySize)
-
-				local t, head
-				if tHead and (not tBody or tHead <= tBody + 0.01) then
-					t, head = tHead, true
-				elseif tBody then
-					t, head = tBody, false
-				end
-
-				if t and t < bestDist then
-					bestDist  = t
-					bestModel = hum.Parent
-					bestPart  = head and "Head" or "Torso"
-					bestPos   = packet.origin + dir * t
+				-- The nearest part the ray enters is the part it hit.
+				for _, box in ipairs(boxesFor(other, cf, pose)) do
+					local t = rayVsOBB(packet.origin, dir, box.cf, box.size)
+					if t and t < bestDist then
+						bestDist  = t
+						bestModel = hum.Parent
+						bestPart  = box.name
+						bestPos   = packet.origin + dir * t
+					end
 				end
 			end
 		end

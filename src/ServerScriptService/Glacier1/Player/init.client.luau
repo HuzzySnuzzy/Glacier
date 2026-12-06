@@ -26,6 +26,7 @@ local Spectate = require(script.Spectate)
 local Flares = require(script.Flares)
 local PackSystems = require(script.PackSystems)
 local Hud = require(script.Hud)
+local LookPose = require(script.LookPose)
 local SoundReceiver = require(script.SoundReceiver)
 local ServerDebug = require(script.ServerDebug)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
@@ -378,6 +379,26 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Hud.Update()
 end)
 
+-- OUR BODY'S POSE, for the server's hitboxes: where each R6 part is relative
+-- to the root right now -- crouched, mid-jump, arms aimed. The server has only
+-- the root's transform and a body that never animates there, so without this
+-- it could only guess. Ten times a second is plenty for a box; the root
+-- transform still goes every packet. Bounded on the server (WeaponServer).
+local HIT_PARTS = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local POSE_INTERVAL = 0.1
+local lastPoseAt = -math.huge
+
+local function measurePose(puppet)
+	local root = puppet.PrimaryPart
+	local inv = root.CFrame:Inverse()
+	local pose = {}
+	for _, name in ipairs(HIT_PARTS) do
+		local part = puppet:FindFirstChild(name)
+		if part and part:IsA("BasePart") then pose[name] = inv * part.CFrame end
+	end
+	return pose
+end
+
 -- Server Sync
 RunService.Heartbeat:Connect(function()
 	-- The car we are driving, if any. On Heartbeat rather than per frame for
@@ -395,7 +416,12 @@ RunService.Heartbeat:Connect(function()
 		local stats = State.currentWeaponStats
 		local weaponName = stats and type(stats.name) == "string" and stats.name or ""
 
-		
+		local pose = nil
+		if os.clock() - lastPoseAt >= POSE_INTERVAL then
+			lastPoseAt = os.clock()
+			pose = measurePose(State.playerPuppet)
+		end
+
 		PuppetSync:FireServer({
 			-- Shared clock, so the receiver can order and interpolate these.
 			-- os.clock() would be each machine's own epoch and meaningless
@@ -408,6 +434,7 @@ RunService.Heartbeat:Connect(function()
 			ANIM = Visuals.lastTargetState,
 			ANIM_SPEED = Visuals.lastAnimSpeed,
 			WEAPON = weaponName,
+			POSE = pose,
 		})
 	end
 	
@@ -415,32 +442,6 @@ RunService.Heartbeat:Connect(function()
 	
 end)
 
--- FIXED: R6 Rig bending via the HumanoidRootPart's RootJoint
-local function UpdateBoneLookPitch(puppet, lookPitchDeg)
-	if not puppet then return end
-
-	local hrp = puppet:FindFirstChild("HumanoidRootPart")
-	if not hrp then return end
-
-	local rootJoint = hrp:FindFirstChild("RootJoint")
-	if rootJoint and rootJoint:IsA("Motor6D") then
-		-- Cache the original C0 matrix so it doesn't spin infinitely
-		if not rootJoint:GetAttribute("OriginalC0") then
-			rootJoint:SetAttribute("OriginalC0", rootJoint.C0)
-		end
-
-		local origC0 = rootJoint:GetAttribute("OriginalC0")
-		local clampedPitch = math.clamp(lookPitchDeg, -75, 75)
-		local pitchRad = math.rad(clampedPitch)
-
-		if Config.cl_noOrient then
-			rootJoint.C0 = origC0
-		else
-			-- Bend the R6 torso up and down by rotating the RootJoint's X-axis
-			rootJoint.C0 = origC0 * CFrame.Angles(-pitchRad, 0, 0)
-		end
-	end
-end
 local lastSeenWeapon = nil
 --=====================================================================
 -- REMOTE PUPPET INTERPOLATION
@@ -555,8 +556,14 @@ local function renderClock(buf, interp)
 	return os.clock() + buf.offset - interp
 end
 
+local remoteHolding = {}   -- [Player] = true while their last packet named something held
+local lastRemoteUpdate = os.clock()
+
 local function updateRemotePuppets()
 	local interp = Config.cl_interp or 0.1
+	local now = os.clock()
+	local dt = math.min(now - lastRemoteUpdate, 0.1)
+	lastRemoteUpdate = now
 
 	for plr, buf in pairs(remoteBuffers) do
 		if not plr.Parent then
@@ -570,7 +577,7 @@ local function updateRemotePuppets()
 				local cf, pitch = sampleAt(buf, renderTime)
 				if cf then
 					puppet.PrimaryPart.CFrame = cf
-					UpdateBoneLookPitch(puppet, pitch)
+					LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
 				end
 			end
 
@@ -584,7 +591,10 @@ local function updateRemotePuppets()
 	end
 end
 
-Players.PlayerRemoving:Connect(function(plr) remoteBuffers[plr] = nil end)
+Players.PlayerRemoving:Connect(function(plr)
+	remoteBuffers[plr] = nil
+	remoteHolding[plr] = nil
+end)
 
 PuppetSync.OnClientEvent:Connect(function(plr, packet)
 	if plr == Players.LocalPlayer then return end
@@ -605,11 +615,13 @@ PuppetSync.OnClientEvent:Connect(function(plr, packet)
 		if Config.cl_interpolateRemotes == false then
 			-- Escape hatch: snap straight to the packet, the old behaviour.
 			puppet.PrimaryPart.CFrame = packet.CFRAME
-			if packet.LOOK_PITCH then UpdateBoneLookPitch(puppet, packet.LOOK_PITCH) end
+			LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[plr], nil)
 		else
 			pushSnapshot(plr, packet)
 		end
 	end
+
+	remoteHolding[plr] = type(packet.WEAPON) == "string" and packet.WEAPON ~= ""
 
 	-- Idempotent, so a dropped packet self-corrects next frame.
 	Visuals.ApplyRemoteState(puppet, packet.ANIM, packet.ANIM_SPEED, packet.WEAPON)
