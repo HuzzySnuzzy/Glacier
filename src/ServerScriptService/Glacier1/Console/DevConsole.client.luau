@@ -1197,8 +1197,8 @@ end
 -- REMOTES IN
 --=====================================================================
 
-ConsoleLog.OnClientEvent:Connect(function(message, isError)
-	addLog(tostring(message), isError and "error" or "server")
+ConsoleLog.OnClientEvent:Connect(function(message, isError, rich)
+	addLog(tostring(message), isError and "error" or "server", rich == true)
 end)
 
 -- Admin force-push. The server has already validated the sender and run the

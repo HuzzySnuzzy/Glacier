@@ -30,7 +30,11 @@
 --               Client(ctx) on every client. See docs/PACKS.md.
 --   Assets/     anything else Glacier looks for at the ReplicatedStorage
 --               root by name: R6Rig, Body, viewmodel
---   PackInfo    (ModuleScript, optional) { Name, Author, Version }
+--   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
+--
+-- A REPO PACK CAN SHIP OFF: Enabled = false in its PackInfo leaves it out at
+-- boot, listed as available; `pack_load <name>` installs it then. (Survival
+-- ships off: it changes the hotbar and the controls for everyone.)
 --
 -- A LATER PACK WINS. Something already installed under the same name is
 -- replaced, with a warning, so an override pack goes after what it overrides.
@@ -54,6 +58,7 @@ local ITEM_FOLDERS = { Weapons = true, Items = true }
 local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, PackInfo = true }
 
 local installed = {}   -- in install order
+local available = {}   -- [lower-case name] = { name, root, meta }: repo packs left off (Enabled = false)
 local fromPack = setmetatable({}, { __mode = "k" })   -- [Instance] = name of the pack that placed it
 
 local function ensureFolder(parent, name)
@@ -294,13 +299,17 @@ local function startSystems()
 	end)
 end
 
-local function install(root, source)
-	local meta = {}
+local function readMeta(root)
 	local info = root:FindFirstChild("PackInfo")
 	if info and info:IsA("ModuleScript") then
 		local ok, value = pcall(require, info)
-		if ok and type(value) == "table" then meta = value end
+		if ok and type(value) == "table" then return value end
 	end
+	return {}
+end
+
+local function install(root, source)
+	local meta = readMeta(root)
 
 	local pack = {
 		name = tostring(meta.Name or root.Name),
@@ -382,6 +391,7 @@ end
 Registry.Packs = {
 	Ready = false,
 	Installed = installed,
+	Available = available,
 	Load = loadAsset,
 }
 
@@ -397,10 +407,17 @@ if localPacks then
 	table.sort(packs, function(a, b) return a.Name < b.Name end)
 	for _, root in ipairs(packs) do
 		if root:IsA("Folder") or root:IsA("Model") then
-			-- One broken pack is reported and skipped; it must not take every
-			-- pack after it, and every system, down with it.
-			local ok, err = pcall(install, root, "local")
-			if not ok then warn(("[Packs] %s failed to install: %s"):format(root.Name, tostring(err))) end
+			local meta = readMeta(root)
+			local name = tostring(meta.Name or root.Name)
+			if meta.Enabled == false then
+				available[name:lower()] = { name = name, root = root, meta = meta }
+				print(("[Packs] %s is off -- `pack_load %s` installs it"):format(name, name))
+			else
+				-- One broken pack is reported and skipped; it must not take
+				-- every pack after it, and every system, down with it.
+				local ok, err = pcall(install, root, "local")
+				if not ok then warn(("[Packs] %s failed to install: %s"):format(root.Name, tostring(err))) end
+			end
 		end
 	end
 end
@@ -439,32 +456,48 @@ local function reply(ctx, text, isError)
 	end
 end
 
+-- Console colours for pack_list: installed green, off grey-red, details dim.
+local ON, OFF, DIM, WARN = "#82E196", "#D2787D", "#848B98", "#FFC85A"
+
+local function esc(text)
+	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+local function colour(hexColour, text)
+	return ('<font color="%s">%s</font>'):format(hexColour, esc(text))
+end
+
 Config.Command("pack_list", {
 	args = {},
 	flag = FCVAR.REPLICATED,
-	help = "list installed content packs and what each brought",
+	help = "list content packs: installed (green) and available but off (red)",
 	run = function(ctx)
-		local lines = { ("%d packs%s"):format(#installed, Registry.Packs.Ready and "" or " (still loading)") }
+		local off = {}
+		for _, entry in pairs(available) do table.insert(off, entry) end
+		table.sort(off, function(a, b) return a.name < b.name end)
+
+		local lines = { colour(DIM, ("%d installed, %d off%s"):format(#installed, #off,
+			Registry.Packs.Ready and "" or " (still loading)")) }
 		for _, pack in ipairs(installed) do
-			table.insert(lines, ("  %s  [%s]%s"):format(pack.name, pack.source,
-				pack.version and ("  v" .. tostring(pack.version)) or ""))
-			if #pack.classes > 0 then
-				table.insert(lines, "    " .. table.concat(pack.classes, ", "))
+			table.insert(lines, colour(ON, "  ON   " .. pack.name)
+				.. colour(DIM, ("  [%s]%s"):format(pack.source, pack.version and ("  v" .. tostring(pack.version)) or "")))
+			local function detail(label, list, hexColour)
+				if #list > 0 then
+					table.insert(lines, colour(hexColour or DIM, "         " .. label .. table.concat(list, ", ")))
+				end
 			end
-			if #pack.maps > 0 then
-				table.insert(lines, "    maps: " .. table.concat(pack.maps, ", "))
-			end
-			if #pack.vehicles > 0 then
-				table.insert(lines, "    vehicles: " .. table.concat(pack.vehicles, ", "))
-			end
-			if #pack.systems > 0 then
-				table.insert(lines, "    systems: " .. table.concat(pack.systems, ", "))
-			end
-			if #pack.missingModels > 0 then
-				table.insert(lines, "    no world model: " .. table.concat(pack.missingModels, ", "))
-			end
+			detail("", pack.classes)
+			detail("maps: ", pack.maps)
+			detail("vehicles: ", pack.vehicles)
+			detail("systems: ", pack.systems)
+			detail("no world model: ", pack.missingModels, WARN)
 		end
-		reply(ctx, table.concat(lines, "\n"))
+		for _, entry in ipairs(off) do
+			table.insert(lines, colour(OFF, "  OFF  " .. entry.name)
+				.. colour(DIM, ("  [local]%s   pack_load %s"):format(
+					entry.meta.Version and ("  v" .. tostring(entry.meta.Version)) or "", entry.name)))
+		end
+		reply(ctx, table.concat(lines, "\n"), false, true)
 		return true
 	end,
 })
@@ -475,12 +508,31 @@ Config.Command("pack_list", {
 Config.Command("pack_load", {
 	args = { "string" },
 	flag = FCVAR.REPLICATED,
-	help = "install a content pack from Roblox by asset ID, now",
+	help = "install a content pack now: a repo pack that is off, by name, or one on Roblox by asset ID",
 	run = function(ctx, id)
-		local pack, err = loadAsset(id)
+		local pack, err
+		local wanted = tostring(id):lower()
+		local entry = available[wanted]
+		if entry then
+			local ok, result = pcall(install, entry.root, "local")
+			if not ok then return false, ("%s failed to install: %s"):format(entry.name, tostring(result)) end
+			available[wanted] = nil
+			pack = result
+		else
+			for _, already in ipairs(installed) do
+				if already.name:lower() == wanted then
+					return false, ("%s is already installed"):format(already.name)
+				end
+			end
+			if not tonumber(id) then
+				return false, ("no pack called %s -- pack_list shows them"):format(tostring(id))
+			end
+			pack, err = loadAsset(id)
+		end
 		if not pack then return false, err end
 		-- Installed after boot, so its systems start now rather than never.
-		if Registry.Packs.Ready then startSystems() end
+		-- (startSystems skips any already running.)
+		startSystems()
 		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d vehicles, %d systems, %d assets")
 			:format(pack.name, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets))
 		return true

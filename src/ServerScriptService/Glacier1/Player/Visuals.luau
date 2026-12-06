@@ -1583,6 +1583,7 @@ local function ceilingFilter()
 end
 
 local rollShown = 0
+local sprintFov = 0
 
 function Visuals.Update(deltaTime)
 	local body   = State.playerBody
@@ -1754,7 +1755,18 @@ function Visuals.Update(deltaTime)
 		baseCamCFrame = baseCamCFrame * CFrame.Angles(0, 0, -math.rad(rollShown))
 	end
 	
-	cam.FieldOfView = Config.fov or 70
+	-- SPRINTING WIDENS THE VIEW (cl_sprintFov degrees), by how far past run
+	-- speed you actually are -- not by the key, so running into a wall does
+	-- not zoom, and the hop between landings does not pump it -- eased both
+	-- ways.
+	local fovTarget = 0
+	if State.isSprinting then
+		local run = tonumber(Config.sv_maxspeed) or 22.7
+		local sprint = math.max(tonumber(Config.sv_sprintspeed) or 29.1, run + 0.01)
+		fovTarget = (tonumber(Config.cl_sprintFov) or 0) * math.clamp((speed - run) / (sprint - run), 0, 1)
+	end
+	sprintFov += (fovTarget - sprintFov) * (1 - math.exp(-6 * deltaTime))
+	cam.FieldOfView = (Config.fov or 70) + sprintFov
 	ViewBob.Update(deltaTime, speed)
 	ViewSway.Update(deltaTime, speed)
 

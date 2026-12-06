@@ -1021,6 +1021,13 @@ function Client.Start(ctx)
 	Config.Define("cl_survival_key_takeall", "R", Config.FCVAR.CLIENT)
 	Config.Define("cl_survival_key_store", "F", Config.FCVAR.CLIENT)
 
+	-- SHIFT SPRINTS here, as it does in every survival game: the engine's
+	-- swap (cl_shiftsprint), turned on once when the pack starts. Still the
+	-- player's to turn back off, in Options or the console.
+	if Config.Get("sv_survival_shiftsprint") ~= false then
+		Config.Set("cl_shiftsprint", true)
+	end
+
 	buildGui()
 
 	-- KEYS FIRST, before anything that waits: a key that only starts working

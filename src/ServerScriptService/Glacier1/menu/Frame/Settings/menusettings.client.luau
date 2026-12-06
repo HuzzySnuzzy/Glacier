@@ -597,6 +597,9 @@ section("Video", "Camera")
 
 cvarSlider("Video", "fov", "Field of view", nil, 60, 120, 1,
 	function(v) return string.format("%d", v) end)
+cvarSlider("Video", "cl_sprintFov", "Sprint widens the view",
+	"Degrees added to the field of view at full sprint speed. 0 keeps it fixed.", 0, 15, 1,
+	function(v) return string.format("%d", v) end)
 cvarSlider("Video", "cl_rollangle", "View tilt when strafing",
 	"Degrees the view leans at full strafe speed. 0 keeps it level.", 0, 3, 0.25, two)
 

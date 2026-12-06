@@ -13,8 +13,12 @@ not the box's size. A held model is gripped by its `PrimaryPart` at its
 
 ## Playing it
 
-`loadmap Survival_Outpost` -- a yard with three rooms of things to search,
-a workbench, and two floodlights.
+The pack ships **off**: it changes the hotbar and the controls for everyone,
+which a plain server does not want. Turn it on from the console with
+`pack_load Survival` (an admin), then `loadmap Survival_Outpost` -- a yard
+with three rooms of things to search, a workbench, and two floodlights.
+While it is loaded Shift sprints and Alt sneaks (`sv_survival_shiftsprint 0`
+leaves the keys alone).
 
 | Key | |
 |-----|---|

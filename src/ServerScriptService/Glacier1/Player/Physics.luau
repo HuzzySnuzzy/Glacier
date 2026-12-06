@@ -968,12 +968,16 @@ function Physics.Step(deltaTime)
 	-- A toggled sprint ends when you stop.
 	local wish = State.wishDir or Vector3.zero
 	local tryingToMove = Vector3.new(wish.X, 0, wish.Z).Magnitude > 0.1
+	-- CROUCH SPRINTING (mv_crouchSprint): the sprint key works crouched too,
+	-- at the crouch speed scaled by sprint over run. Off, crouching ends it.
+	local crouchSprint = Config.mv_crouchSprint == true
 	if Config.mv_sprintKeyToggle and State.wantsSprint
-		and (not tryingToMove or State.isCrouching or State.isProne) then
+		and (not tryingToMove or State.isProne or (State.isCrouching and not crouchSprint)) then
 		State.wantsSprint = false
 	end
 	local sprinting = State.wantsSprint == true and Config.sv_sprint ~= false
-		and tryingToMove and not State.isWalking and not proneForSpeed and not duckedForSpeed
+		and tryingToMove and not State.isWalking and not proneForSpeed
+		and (crouchSprint or not duckedForSpeed)
 	State.isSprinting = sprinting
 
 	local targetSpeed = Config.sv_maxspeed
@@ -981,6 +985,10 @@ function Physics.Step(deltaTime)
 		targetSpeed = Config.mv_proneSpeed
 	elseif duckedForSpeed then
 		targetSpeed = Config.sv_duckspeed
+		if sprinting then
+			local run = math.max(Config.sv_maxspeed or 22.7, 0.01)
+			targetSpeed *= math.max(tonumber(Config.sv_sprintspeed) or 29.1, run) / run
+		end
 	elseif State.isWalking then
 		targetSpeed = Config.sv_walkspeed
 	elseif sprinting then

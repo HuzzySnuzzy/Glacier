@@ -40,6 +40,7 @@ function Shared.DefineCvars(Config)
 	Config.Define("sv_survival_starve_damage", 2, F.REPLICATED)       -- per 3 s at empty
 	Config.Define("sv_survival_loot_refill", 300, F.REPLICATED)       -- seconds before a searched box refills
 	Config.Define("sv_survival_hotbar", true, F.REPLICATED)           -- ten free slots (mp_slots / mp_slotrules)
+	Config.Define("sv_survival_shiftsprint", true, F.REPLICATED)      -- Shift sprints, Alt sneaks, while the pack is loaded
 end
 
 --=====================================================================

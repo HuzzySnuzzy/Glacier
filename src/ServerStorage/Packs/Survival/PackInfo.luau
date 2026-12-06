@@ -6,4 +6,8 @@ return {
 	Name = "Survival",
 	Author = "Glacier",
 	Version = "1",
+	-- Off until `pack_load Survival`: it changes the hotbar (ten free slots)
+	-- and makes Shift sprint for everyone, which a plain CS-style server
+	-- does not want.
+	Enabled = false,
 }

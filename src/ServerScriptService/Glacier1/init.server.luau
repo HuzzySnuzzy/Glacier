@@ -343,8 +343,11 @@ ConsoleEvent.OnServerEvent:Connect(function(player, commandString)
 		-- way back to the person who typed the line. print() goes to the server
 		-- log, which the player can't see. Anything registered via
 		-- Config.Command should write through ctx.reply, not print.
-		reply = function(text, isError)
-			ConsoleLog:FireClient(player, tostring(text), isError == true)
+		-- rich: the text is markup the command built itself (colours), and
+		-- must not be escaped on the way in. Anything it quotes from outside
+		-- has to be escaped by the command.
+		reply = function(text, isError, rich)
+			ConsoleLog:FireClient(player, tostring(text), isError == true, rich == true)
 		end,
 	})
 

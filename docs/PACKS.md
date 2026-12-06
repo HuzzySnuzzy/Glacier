@@ -18,8 +18,14 @@ And at any time from the console, as an elevated admin:
 
 ```
 pack_load 1234567890     install a pack from Roblox now
-pack_list                what is installed, from where, and what each brought
+pack_load Survival       install a repo pack that ships off, by name
+pack_list                every pack: installed (green, with what each brought)
+                         and available but off (red)
 ```
+
+**A repo pack can ship off.** `Enabled = false` in its PackInfo leaves it
+out at boot; `pack_list` shows it as off and `pack_load <Name>` installs it,
+systems and all, whenever you want it. The Survival pack ships this way.
 
 Every pack goes through the same install, so a pack that works from the repo
 works from an asset ID.
@@ -32,7 +38,8 @@ Base: ..."), so a pack that overrides another goes after it.
 
 ```
 RiflePack                (Model or Folder; the name is up to you)
-  PackInfo               ModuleScript, optional: return { Name = "Rifles", Author = "you", Version = "1" }
+  PackInfo               ModuleScript, optional: return { Name = "Rifles", Author = "you", Version = "1",
+                           Enabled = false -- only for a repo pack that should wait for pack_load }
   Weapons                Folder
     ak47                 ModuleScript: the weapon's definition
     ak47                 Model, same name: how it looks, in hand and on the floor

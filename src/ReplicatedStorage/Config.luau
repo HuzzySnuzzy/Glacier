@@ -151,6 +151,8 @@ Define("sv_noclipspeed", 45, FCVAR.CHEAT)
 Define("sv_autobunnyhopping", false, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_crouchHold", true, FCVAR.CLIENT)               -- false = toggle crouch
 Define("mv_walkKeyToggle", false, FCVAR.CLIENT)           -- false = hold to walk
+Define("mv_crouchSprint", false, FCVAR.REPLICATED)        -- the sprint key works crouched too (crouch speed x sprint/run)
+Define("cl_sprintFov", 6, FCVAR.CLIENT)                  -- degrees the view widens at full sprint speed; 0 = none
 Define("mv_sprintKeyToggle", false, FCVAR.CLIENT)         -- false = hold to sprint; true = press once, stops when you stop
 -- WHICH ONE SHIFT IS. 0: Shift walks (sneaks) and Alt sprints, as CS has it.
 -- 1: Shift sprints and Alt sneaks, as Half-Life 2 and most survival games
