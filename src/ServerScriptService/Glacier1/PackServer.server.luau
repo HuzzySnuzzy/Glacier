@@ -33,7 +33,7 @@
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
 --
 -- A REPO PACK CAN SHIP OFF: Enabled = false in its PackInfo leaves it out at
--- boot, listed as available; `pack_load <name>` installs it then. (Survival
+-- boot, listed as available; `pack_load <name>` installs it then. (Entropy_Station
 -- ships off: it changes the hotbar and the controls for everyone.)
 --
 -- A LATER PACK WINS. Something already installed under the same name is

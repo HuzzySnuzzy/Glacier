@@ -631,7 +631,7 @@ Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo 
 -- how many are in play, on keys 1-9 and 0. mp_slotrules "strict" keeps each
 -- weapon to the slot it names (a rifle in 1, a knife in 3 -- CS); "free"
 -- lets anything sit anywhere, and is what a survival game wants. Set by a
--- mode or a pack -- the Survival pack sets 10 and free.
+-- mode or a pack -- the Entropy Station pack sets 10 and free.
 Define("mp_slots", 4, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom

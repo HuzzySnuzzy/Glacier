@@ -17,15 +17,15 @@ At boot, in this order:
 And at any time from the console, as an elevated admin:
 
 ```
-pack_load 1234567890     install a pack from Roblox now
-pack_load Survival       install a repo pack that ships off, by name
-pack_list                every pack: installed (green, with what each brought)
-                         and available but off (red)
+pack_load 1234567890       install a pack from Roblox now
+pack_load Entropy_Station  install a repo pack that ships off, by name
+pack_list                  every pack: installed (green, with what each brought)
+                           and available but off (red)
 ```
 
 **A repo pack can ship off.** `Enabled = false` in its PackInfo leaves it
 out at boot; `pack_list` shows it as off and `pack_load <Name>` installs it,
-systems and all, whenever you want it. The Survival pack ships this way.
+systems and all, whenever you want it. The Entropy Station pack ships this way.
 
 Every pack goes through the same install, so a pack that works from the repo
 works from an asset ID.
@@ -84,11 +84,11 @@ invisible in hand and on the floor. Put it **beside** its module with exactly
 the same name. Inside the module works too (any name; it is renamed on
 install). A Model with no module of its name is ignored, with a warning.
 
-**Held as something else:** `heldModel = "SurvivalKit"` on the module makes
+**Held as something else:** `heldModel = "EntropyKit"` on the module makes
 the hands -- first-person viewmodel and the puppet others see -- hold the
 Model of that name at the `ReplicatedStorage` root instead of the item's own
 (ship it in the pack's `Assets/`). For things too big to carry as
-themselves: the Survival pack's buildables are carried as a packed kit box.
+themselves: the Entropy Station pack's buildables are carried as a packed kit box.
 The floor and anything placed still use the item's own model.
 
 The module is required on the server **and on every client**, so anything at
@@ -167,16 +167,16 @@ a normal spawn (`sv_pack_respawn 0` leaves players where they are).
 A system replaced by a later pack before it starts is simply the later one.
 One that has already started keeps running until the server restarts.
 
-The Survival pack (`src/ServerStorage/Packs/Survival/`,
-[SURVIVAL.md](SURVIVAL.md)) is a complete example.
+The Entropy Station pack (`src/ServerStorage/Packs/Entropy_Station/`,
+[ENTROPY_STATION.md](ENTROPY_STATION.md)) is a complete example.
 
 ### Hooks a system can pull on
 
 - **`MoveScale`** (a number attribute on the Player, set by the server)
   multiplies how fast that player moves: 0.8 is a fifth slower, nil is
-  normal. The Survival pack uses it for being tired, soiled or sick.
+  normal. The Entropy Station pack uses it for being tired, soiled or sick.
 - **`Frozen`** (a boolean attribute on the Player) stops their movement
-  input; Survival sets it while someone sleeps.
+  input; Entropy Station sets it while someone sleeps.
 - **`Glacier.DefineNPC` / `Glacier.SpawnNPC`**: NPC kinds, see
   [NPC.md](NPC.md).
 

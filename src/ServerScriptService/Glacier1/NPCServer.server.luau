@@ -360,7 +360,7 @@ local frameNo = 0          -- counted by the Heartbeat below
 local function solid()
 	if frameNo ~= solidAt then
 		solidAt = frameNo
-		local ignore = { folder, workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("SurvivalDrops") }
+		local ignore = { folder, workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("EntropyDrops") }
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local body = Glacier.RawBody(plr)
 			if body then table.insert(ignore, body) end

@@ -24,7 +24,7 @@ SoundKeys.Defs = {
 	-- over sv_falldamage_safe (Player/Sounds), the same test that reports the
 	-- damage. Swap the id here to change it.
 	falldamage   = { ids = {"rbxassetid://155288625"}, volume = 0.8, range = 100 },
-	-- An NPC's melee swing landing (the Survival pack's zeds). Roblox's own
+	-- An NPC's melee swing landing (the Entropy Station pack's zeds). Roblox's own
 	-- sword lunge until something better is put here.
 	zed_swipe    = { ids = {"rbxasset://sounds/swordlunge.wav"}, volume = 0.7, range = 60 },
 

@@ -193,7 +193,7 @@ function ItemRegistry.Model(name)
 end
 
 -- WHAT YOUR HANDS SHOW: the world model, unless the item names another model
--- at the ReplicatedStorage root to hold instead (`heldModel = "SurvivalKit"`).
+-- at the ReplicatedStorage root to hold instead (`heldModel = "EntropyKit"`).
 -- A workbench is carried as a packed kit, not as a table at arm's length in
 -- front of the camera. The viewmodel and the puppet both ask here.
 function ItemRegistry.HeldModel(name)

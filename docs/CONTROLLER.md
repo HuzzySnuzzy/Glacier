@@ -37,7 +37,7 @@ Every on-screen key prompt names the key for whatever you touched last:
 "[E] Pick up AK-47" after the keyboard, "[Y] Pick up AK-47" (or
 "[Triangle]") after the pad — as the keys are bound now, not as they
 shipped. That covers use prompts, the hotbar's slot keys (blank on a pad,
-where RB / LB step through slots), the spectator bar, and the Survival
+where RB / LB step through slots), the spectator bar, and the Entropy Station
 backpack and building hints. Button names come from the connected controller;
 `joy_glyphs` (Options → Controller → Button names) forces Xbox or
 PlayStation if the guess is wrong.
@@ -46,7 +46,7 @@ Spectating on a pad: A changes mode, RB / LB switch player, the right stick
 looks; in the free camera the left stick flies, RT / LT rise and sink, and
 d-pad up / down change speed.
 
-The Survival backpack opens on d-pad up on a pad (taking it from the
+The Entropy Station backpack opens on d-pad up on a pad (taking it from the
 scoreboard unless you have moved that). In the box view X takes all, Y
 stores matching and B closes; moving single items still needs a mouse.
 

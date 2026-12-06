@@ -103,8 +103,9 @@ src/
                               player's PlayerGui; its modules are the client
       Console/ menu/ fx/      ScreenGuis, also cloned into PlayerGui
   ServerStorage/
-    Packs/Survival/           scavenging, crafting, building, needs (docs/SURVIVAL.md);
-                              ships off -- `pack_load Survival`
+    Packs/Entropy_Station/    Abiotic Factor in space: scavenging, crafting,
+                              building, needs (docs/ENTROPY_STATION.md);
+                              ships off -- `pack_load Entropy_Station`
 docs/examples/Base/           the old starter pack, to copy weapons and items from
                               (not built; the core content is the Glacier1 Base
                               Pack in PackList)
@@ -125,7 +126,7 @@ rule are in [docs/PACKS.md](docs/PACKS.md).
 Server-run characters that see ahead and hear close (so you can sneak up on
 them), roam a patch, path round anything, and fight with real weapons or bare
 hands. A pack defines a kind (`Glacier.DefineNPC`) and
-`npc_create <kind> [count]` spawns them; the Survival pack ships soldiers and
+`npc_create <kind> [count]` spawns them; the Entropy Station pack ships soldiers and
 zeds. See [docs/NPC.md](docs/NPC.md).
 
 ## Controllers
