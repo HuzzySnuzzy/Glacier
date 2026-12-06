@@ -9,6 +9,14 @@ inside it, which the engine runs at the moments that matter.
 | `Destructible` | Has a health pool. Bullets and grenade blasts take it down; at 0 it breaks -- glass shatters, the rest crumbles -- and can come back after a while. |
 | `GlacierUse` (Usable) | Shows a `+use` prompt (`[E] Open Locker`). Pressing it runs the thing's `OnUse`. |
 
+**Examples to try and copy:** Dev_Baseplate (the map the server boots
+into) has a `PropsDemo` group west of the spawns -- a glass window (one
+shot), a plank wall (a Model: its planks break together), brick and
+concrete walls, an explosive barrel whose Behavior hurts whoever is near and
+sets off the props in reach, and a light switch, a swinging door, a med
+station (UseCooldown) and a repair console that mends everything broken.
+Each Behavior module is short and commented.
+
 **In Studio** (Glacier Dev Tools, Tag tab): select the part or model, tick
 the tag, set its attributes, and press **Add script (Behavior)**. That puts a
 `Behavior` module inside it from a template with the hooks that fit how it

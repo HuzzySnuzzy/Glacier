@@ -44,9 +44,12 @@ local function aimFilter()
 	if os.clock() - aimFilterAt < 0.5 then return aimParams end
 	aimFilterAt = os.clock()
 	local ignore = {}
-	for _, inst in ipairs({ State.playerBody, State.playerPuppet, State.viewmodel, cam,
-		workspace:FindFirstChild("BulletFX") }) do
-		if inst then table.insert(ignore, inst) end
+	-- Counted, not ipairs: ipairs stops at the first nil (no viewmodel), and
+	-- everything after it went unfiltered.
+	local list = table.pack(State.playerBody, State.playerPuppet, State.viewmodel, cam,
+		workspace:FindFirstChild("BulletFX"))
+	for i = 1, list.n do
+		if list[i] then table.insert(ignore, list[i]) end
 	end
 	aimParams.FilterDescendantsInstances = ignore
 	return aimParams

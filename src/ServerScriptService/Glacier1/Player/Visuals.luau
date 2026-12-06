@@ -1770,9 +1770,11 @@ local function ceilingFilter()
 		local raw = workspace:FindFirstChild(p.UserId .. "RawBody")
 		if raw then table.insert(ignore, raw) end
 	end
-	for _, inst in ipairs({ State.playerBody, State.playerPuppet, State.viewmodel,
-		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX") }) do
-		if inst then table.insert(ignore, inst) end
+	-- Counted, not ipairs: ipairs stops at the first nil (no viewmodel).
+	local list = table.pack(State.playerBody, State.playerPuppet, State.viewmodel,
+		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX"))
+	for i = 1, list.n do
+		if list[i] then table.insert(ignore, list[i]) end
 	end
 	ceilingParams.FilterDescendantsInstances = ignore
 	return ceilingParams

@@ -360,7 +360,13 @@ local frameNo = 0          -- counted by the Heartbeat below
 local function solid()
 	if frameNo ~= solidAt then
 		solidAt = frameNo
-		local ignore = { folder, workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("EntropyDrops") }
+		-- Added one by one: a constructor with a nil in it (BulletFX never
+		-- exists on the server) leaves a hole, and the filter stops there.
+		local ignore = { folder }
+		for _, name in ipairs({ "BulletFX", "EntropyDrops", "WeaponDrops" }) do
+			local f = workspace:FindFirstChild(name)
+			if f then table.insert(ignore, f) end
+		end
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local body = Glacier.RawBody(plr)
 			if body then table.insert(ignore, body) end

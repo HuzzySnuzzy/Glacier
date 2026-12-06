@@ -163,7 +163,10 @@ Maps go in `src/ReplicatedStorage/Maps/`, one `.rbxm` per map, named as
 `loadmap` should find it. `Dev_Baseplate` is built in (it is a
 `.model.json` in that folder) and is what the server loads at boot until
 `mp_startmap` says otherwise: a floor, four `spawn_any` spawns, and stairs, a
-ramp, a surf ramp, boxes and a wall to test movement against.
+ramp, a surf ramp, boxes and a wall to test movement against -- and, west of
+the spawns (`PropsDemo`), destructible walls and an explosive barrel to
+shoot, and a light switch, a door, a med station and a repair console to
+press E on, each with its Behavior module to read (docs/PROPS.md).
 
 Gamemode modules other than the ones in this repo go in
 `src/ServerScriptService/Glacier1/Gamemode/` as `.luau` files.

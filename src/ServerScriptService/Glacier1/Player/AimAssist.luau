@@ -100,9 +100,11 @@ losParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local function inSight(eye, point, root)
 	local ignore = {}
-	for _, inst in ipairs({ State.playerBody, State.playerPuppet, State.viewmodel,
-		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX") }) do
-		if inst then table.insert(ignore, inst) end
+	-- Counted, not ipairs: ipairs stops at the first nil (no viewmodel).
+	local list = table.pack(State.playerBody, State.playerPuppet, State.viewmodel,
+		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX"))
+	for i = 1, list.n do
+		if list[i] then table.insert(ignore, list[i]) end
 	end
 	losParams.FilterDescendantsInstances = ignore
 	local hit = workspace:Raycast(eye, point - eye, losParams)

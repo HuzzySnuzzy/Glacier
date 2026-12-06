@@ -8,7 +8,9 @@ local AnimDefs = {}
 AnimDefs.PUPPET = {
 	Idle       = { id = "rbxassetid://180435571", looped = true },
 	Walk       = { id = "rbxassetid://108794616731759", looped = true },
-	Sprint     = { id = "rbxassetid://109831205292457", looped = true, speed = 1 },   -- the run; lower speed, slower legs
+	-- The run, at 0.85 of its authored rate: matched by eye to the legs at
+	-- full sprint speed (lower speed, slower legs).
+	Sprint     = { id = "rbxassetid://109831205292457", looped = true, speed = 0.85 },
 	CrouchIdle = { id = "rbxassetid://93982763269456", looped = true },
 	CrouchWalk = { id = "rbxassetid://96717730795568", looped = true },
 	-- TAKE-OFF AND AIR. In the air the body holds Fall, the jump-idle pose,

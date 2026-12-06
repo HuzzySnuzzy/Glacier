@@ -317,6 +317,22 @@ local function bodyOf(p)
 	return workspace:FindFirstChild(p.UserId .. "RawBody")
 end
 
+-- A FILTER LIST FROM THINGS THAT MAY NOT EXIST. Never a table constructor:
+-- `{ a, b }` with a nil `a` has a hole, and FilterDescendantsInstances stops
+-- at the first hole, dropping everything after it. BulletFX is a CLIENT
+-- folder -- always nil here -- so the shot's filter came out EMPTY: no NPCs
+-- folder, no player bodies, the shooter's own body included, and a shot
+-- fired while backing off went through the back of the shooter's own
+-- (lagging) head. That was every "shooting an NPC / a prop hurts me".
+local function filterOf(...)
+	local out = {}
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		if v ~= nil then table.insert(out, v) end
+	end
+	return out
+end
+
 local function humanoidOf(p)
 	local body = bodyOf(p)
 	local puppet = body and body:FindFirstChild("Puppet")
@@ -629,7 +645,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- ---- world geometry (static, no rewind needed) ----
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude = { workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs") }
+	local exclude = filterOf(workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs"))
 	for _, other in ipairs(Players:GetPlayers()) do
 		local b = bodyOf(other)
 		if b then table.insert(exclude, b) end
@@ -637,6 +653,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	params.FilterDescendantsInstances = exclude
 
 	local worldHit = workspace:Raycast(packet.origin, dir * range, params)
+	local ownBody = bodyOf(p)
 	local bestDist = worldHit and worldHit.Distance or range
 
 	local bestModel, bestPart, bestPos = nil, nil, nil
@@ -645,7 +662,9 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- one is a legitimate hit.
 	if worldHit then
 		local hum, model = humanoidFromPart(worldHit.Instance)
-		if hum and hum.Health > 0 then
+		-- Never the shooter: whatever the filter, your own bullet is not
+		-- yours to take.
+		if hum and hum.Health > 0 and not (ownBody and model:IsDescendantOf(ownBody)) then
 			bestModel = model
 			bestPart  = worldHit.Instance.Name
 			bestPos   = worldHit.Position
@@ -855,7 +874,7 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude = { workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs") }
+	local exclude = filterOf(workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs"))
 	if shooter then table.insert(exclude, shooter) end
 	for _, other in ipairs(Players:GetPlayers()) do
 		local b = bodyOf(other)
