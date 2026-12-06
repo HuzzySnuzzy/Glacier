@@ -977,12 +977,17 @@ local ACTIONS = {
 --=====================================================================
 
 --=====================================================================
--- SOLDIERS
+-- SOLDIERS AND ZEDS
 --=====================================================================
 -- Hostile NPCs, run by the engine (NPCServer): spawned with its own command,
--- `npc_create soldier [count]`, or Glacier.SpawnNPC("soldier", cframe) from a
--- map or a mode. Each carries one of these, at random; a weapon this server
--- does not have installed is skipped.
+-- `npc_create soldier [count] [roam]` / `npc_create zed [count]`, or
+-- Glacier.SpawnNPC from a map or a mode.
+--
+-- A SOLDIER patrols its patch (roam studs round where it was spawned, and
+-- will not chase past leash), sees only ahead and hears only close: come up
+-- behind one crouched or with the walk key and it will not know you are
+-- there. Each carries one of these, at random; a weapon this server does
+-- not have installed is skipped.
 local SOLDIER_WEAPONS = { "USP", "M4A1", "Glock" }
 
 -- What else a dead one might leave besides its gun: { class, chance }.
@@ -1039,9 +1044,14 @@ local function defineSoldier()
 		weapons = SOLDIER_WEAPONS,
 		walkSpeed = 9,
 		runSpeed = 16,
-		sight = 170,
-		fov = 140,
-		hearing = 130,
+		senses = "sight",
+		sight = 140,        -- a standing player; crouched, 60% of it
+		fov = 110,          -- ahead only
+		noticeTime = 0.9,   -- seconds to spot someone close and dead ahead
+		hearing = 12,       -- a running player's footsteps; crouched / walking, a fraction
+		gunHearing = 120,
+		roam = 35,
+		leash = 90,
 		reaction = 0.5,
 		spread = 2.4,
 		damageScale = 0.5,
@@ -1065,6 +1075,81 @@ local function defineSoldier()
 		end,
 	})
 	if not ok then warn("[Survival] soldier: " .. tostring(err)) end
+end
+
+-- ZEDS: the shambling dead. They always know where the closest player is,
+-- through any wall, and come for them -- the engine's pathfinding takes them
+-- round whatever is in the way, and a crowd spreads round you rather than
+-- queueing. Each rolls its own pace, so a horde has walkers and runners. A
+-- swipe at arm's length; headshots count four times, as for anyone.
+local ZED_LOOT = {
+	{ "Cloth", 0.3 },
+	{ "ScrapMetal", 0.2 },
+	{ "Tape", 0.1 },
+}
+local ZED_SKIN = Color3.fromRGB(122, 138, 104)
+local ZED_SHIRT = Color3.fromRGB(92, 78, 68)
+local ZED_PANTS = Color3.fromRGB(52, 54, 66)
+
+-- Arms out in front, the way the dead walk. The walk swings them about
+-- that; a swipe raises and drops them from it.
+local function zedPose(model)
+	local torso = model:FindFirstChild("Torso")
+	if not torso then return end
+	for name, sign in pairs({ ["Right Shoulder"] = 1, ["Left Shoulder"] = -1 }) do
+		local joint = torso:FindFirstChild(name)
+		if joint and joint:IsA("Motor6D") then
+			joint.C0 = joint.C0 * CFrame.Angles(0, 0, sign * math.rad(80 + math.random(-8, 8)))
+		end
+	end
+	-- A head hung a little to one side.
+	local neck = torso:FindFirstChild("Neck")
+	if neck and neck:IsA("Motor6D") then
+		neck.C0 = neck.C0 * CFrame.Angles(math.rad(math.random(-12, 4)), 0, math.rad(math.random(-14, 14)))
+	end
+	-- Torn clothes: the shirt darker in patches.
+	local tear = Instance.new("Part")
+	tear.Name = "Rags"
+	tear.Size = Vector3.new(2.05, 0.9, 1.05)
+	tear.Color = ZED_SHIRT:Lerp(Color3.new(0, 0, 0), 0.35)
+	tear.Material = Enum.Material.Fabric
+	tear.CanCollide = false
+	tear.CanQuery = false
+	tear.CanTouch = false
+	tear.Massless = true
+	tear.CFrame = torso.CFrame * CFrame.new(0, -0.5, 0) * CFrame.Angles(0, 0, math.rad(math.random(-6, 6)))
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = torso
+	weld.Part1 = tear
+	weld.Parent = tear
+	tear.Parent = model
+end
+
+local function defineZed()
+	local ok, err = pcall(G.DefineNPC, "zed", {
+		displayName = "Zed",
+		health = 150,
+		senses = "omniscient",
+		walkSpeed = 7,
+		runSpeed = { 8, 18 },     -- walkers to runners
+		melee = { damage = 34, range = 3.2, cooldown = 1.1, windup = 0.3 },
+		sounds = { melee = "zed_swipe" },
+		roam = 0,
+		appearance = { head = ZED_SKIN, arms = ZED_SKIN, torso = ZED_SHIRT, legs = ZED_PANTS },
+		build = function(model) zedPose(model) end,
+		corpseTime = 8,
+		onDeath = function(npc)
+			if not dropsFolder then return end
+			local at = groundAt(npc.root.Position, { npc.model, dropsFolder, buildsFolder })
+			for _, entry in ipairs(ZED_LOOT) do
+				if ItemRegistry.Class(entry[1]) and math.random() < entry[2] then
+					spawnDrop(entry[1], 1, at + Vector3.new(math.random(-15, 15) / 10, 0, math.random(-15, 15) / 10))
+					break
+				end
+			end
+		end,
+	})
+	if not ok then warn("[Survival] zed: " .. tostring(err)) end
 end
 
 function Server.Start(ctx)
@@ -1149,9 +1234,12 @@ function Server.Start(ctx)
 		if at then dropBag(victim, groundAt(at, { dropsFolder, buildsFolder })) end
 		push(victim)
 	end)
-	-- Soldiers, for npc_create soldier. Off the start thread: the engine's NPC
-	-- server may still be starting.
-	task.spawn(defineSoldier)
+	-- Soldiers and zeds, for npc_create. Off the start thread: the engine's
+	-- NPC server may still be starting.
+	task.spawn(function()
+		defineSoldier()
+		if type(G.DefineNPC) == "function" then defineZed() end
+	end)
 
 	-- A new map is somewhere else: what was built on the old one goes with it.
 	on("MapChanged", function()

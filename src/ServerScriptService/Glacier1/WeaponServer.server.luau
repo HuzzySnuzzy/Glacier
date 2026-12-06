@@ -684,6 +684,30 @@ function WeaponServer.BoxesNow(p)
 	return boxesFor(p, cf, pose)
 end
 
+-- HOW A PLAYER IS MOVING, as the server last heard: position, horizontal
+-- speed (averaged over the last quarter second, so one late packet is not a
+-- sprint), crouched, grounded. What an NPC hears footsteps by. Nil with no
+-- history yet.
+function WeaponServer.MotionNow(p)
+	local h = history[p]
+	if not h or #h == 0 then return nil end
+	local last = h[#h]
+	local speed = 0
+	for i = #h - 1, 1, -1 do
+		local span = last.t - h[i].t
+		if span >= 0.25 or i == 1 then
+			if span > 0 then
+				local d = last.cf.Position - h[i].cf.Position
+				speed = Vector3.new(d.X, 0, d.Z).Magnitude / span
+			end
+			break
+		end
+	end
+	-- Gone quiet: no packets lately means not moving.
+	if workspace:GetServerTimeNow() - last.t > 0.5 then speed = 0 end
+	return last.cf.Position, speed, last.crouched == true, last.grounded ~= false
+end
+
 -- A SHOT FROM SOMETHING THAT IS NOT A PLAYER: an NPC's rifle, a turret.
 -- `shooter` is its Model (never hit by its own shot, and the attacker the
 -- damage is credited to). Resolved like a player's shot -- the world, any

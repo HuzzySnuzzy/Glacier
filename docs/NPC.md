@@ -2,64 +2,105 @@
 
 Characters the server runs (`src/ServerScriptService/Glacier1/NPCServer.server.luau`).
 A pack or a gamemode **defines** a kind of NPC: what it looks like, what it
-carries and how it fights. The engine spawns, moves, aims, shoots and buries
-them.
+carries, how it notices you and how it fights. The engine spawns, moves, aims,
+shoots, swings and buries them.
 
 ```lua
 Glacier.DefineNPC("soldier", {
     weapons = { "USP", "M4A1", "Glock" },   -- one at random per spawn
-    health = 100, armor = 40,
-    damageScale = 0.5,                      -- of the weapon's damage
+    senses = "sight", fov = 110, hearing = 12,
+    roam = 35, leash = 90,
 })
-local model, npc = Glacier.SpawnNPC("soldier", cframeAtFeet, { weapon = "M4A1" })
+Glacier.DefineNPC("zed", {
+    senses = "omniscient",
+    melee = { damage = 34, range = 3.2, cooldown = 1.1 },
+    runSpeed = { 8, 18 },
+})
+local model, npc = Glacier.SpawnNPC("soldier", cframeAtFeet, { roam = 50 })
 ```
 
 ## Console
 
 | Command | |
 | --- | --- |
-| `npc_create <kind> [count]` | spawn in front of you (cheat) |
-| `npc_list` | the kinds that can be spawned, and every one alive with its state and target |
+| `npc_create <kind> [count] [roam]` | spawn in front of you; `roam` overrides how far they patrol (cheat) |
+| `npc_list` | the kinds, and every one alive with its state and target |
 | `npc_kill [kind]` | kill every NPC, or every one of a kind (cheat) |
 | `npc_clear` | remove every NPC, living or dead (cheat) |
 | `ai_disable 1` | freeze every NPC (cheat) |
 | `ai_ignoreplayers 1` | NPCs do not see players (cheat) |
-| `sv_npc_max` | how many may be alive at once (24) |
-| `sv_npc_corpsetime` | seconds a body lies before it goes (15) |
+| `sv_npc_max` | how many may be alive at once (32) |
+| `sv_npc_corpsetime` | seconds a body lies (15) |
 
-## What one is
+## Senses
 
-A server-owned R6 Humanoid in `workspace.NPCs`. It is walked by Roblox's
-Humanoid and PathfindingService and animated on the server, so every client
-sees the same thing without any extra syncing. It has Health on it like any
-rig. Players' shots hit it through the ordinary trace by the part they meet,
-so headshots, armour and falloff all count.
+**`senses = "sight"`** (soldiers). It sees only **ahead**: a cone `fov`
+degrees wide, out to `sight` studs (60% of that against a crouched player),
+never through walls. It does not see you at once. **Awareness** of each
+player fills while they are in view. It fills faster the closer they are,
+the nearer the middle of the view, and the more they move, and it drains
+while they are not in view.
 
-Its gun is a real weapon from the registry, with that weapon's damage, range,
-falloff, armour rules, fire rate, magazine, reload, sound and tracer.
-`WeaponServer.ShootFrom` resolves each shot against the same hit boxes players
-shoot at. The NPC supplies the aim. Its error cone (`spread`) is wide just
-after it spots you and tightens as it settles, and it widens again while you
-move. It also waits a `reaction` delay before its first shot.
+- Full awareness is **spotted**.
+- Over a third is **suspicious**: it turns to look, then walks over.
+- Bumping into it is always noticed.
 
-## How it thinks
+It **hears footsteps only close**. `hearing` is the radius for a running
+player. Walking (the walk key) cuts it to 40%, crouching to 25%, standing
+still to nothing, and sprinting raises it to 150%. A wall muffles it. A heard
+step makes it turn to the sound, and once it has turned it can see. So
+crouch or walk up behind one and it will not know you are there.
+**Gunfire** carries `gunHearing` studs and brings it to look. Being shot
+always tells it where from.
 
-A few times a second:
+**`senses = "omniscient"`** (zeds). It always knows where the closest living
+player is, through any wall, and goes for them.
 
-- **idle / wander**: nobody known, so it stands, or strolls within `wander`
-  studs of where it spawned.
-- **chase**: someone seen but out of range, so it runs at them by a path.
-- **attack**: someone seen within `engageRange`, so it stands, side-steps now
-  and then, faces them and shoots in bursts (automatic) or at a steady pace
-  (semi-automatic). It reloads when the magazine runs out.
-- **search**: it lost sight of them, so it goes to where they were last seen
-  and gives up after `memory` seconds.
+## Where it goes
 
-It sees in a cone (`fov`) out to `sight` studs, never through walls. It
-**hears** gunfire within `hearing` studs and goes to look. Being shot alerts
-it whichever way it was facing. Players on its `team` are friends.
+It **roams** within `roam` studs of where it was spawned; `roam = 0` stands
+guard at its post. It will not chase past `leash` studs from there. Beyond
+that it holds the edge, shoots if it can reach, and then walks back. After
+losing a target it searches where they were last seen for `memory` seconds.
 
-NPCs are tagged `AimAssistTarget`, so controller aim assist helps onto them.
+### The navigator
+
+- **Straight when it can.** In the open (clear at knee and chest height,
+  floor all the way, no big climb) it walks straight at the goal, which is
+  smoother and more responsive than waypoints.
+- **PathfindingService otherwise**, with cost avoidance: water costs more, a
+  PathfindingModifier labelled `Danger` costs a lot, and `DangerZone` is never
+  crossed. Partial routes are used when the goal itself cannot be reached.
+- **Corner cutting.** A later waypoint in plain reach is gone to directly, so
+  it cuts corners like a person instead of touching every point.
+- **Re-routing.** When something moves into the route (`Path.Blocked`), or the
+  target has moved far from the route's end, it routes again.
+- **Links.** A PathfindingLink labelled `Jump` is jumped. Any other label (a
+  ladder, a vault, a drop) is climbed or glided along to its far end. Place
+  them in a map to teach NPCs a shortcut.
+- **Unsticking**, in stages: a hop, then a fresh route, then a step aside.
+- **Crowds.** NPCs route through each other and through players' server-side
+  hulls, and melee NPCs close on their own spot round the target. A horde
+  surrounds you rather than queueing.
+- **A budget.** At most six routes are worked out at once across the server.
+
+## Fighting
+
+A **gun** is a real weapon from the registry, with its damage, range, falloff,
+armour rules, fire rate, magazine, reload, sound and tracer.
+`WeaponServer.ShootFrom` resolves each shot against players' hit boxes. The
+NPC supplies the aim. The error cone (`spread`) is wide just after it spots
+you and tightens as it settles, and it widens again while you move. It waits
+a `reaction` delay before the first shot, fires in bursts (automatic) or at a
+pace (semi-automatic), side-steps now and then, and reloads.
+
+**Melee** (`melee`, used when it has no gun) is a swing at `range` studs. It
+lands if you are still in reach when the swing comes down after `windup`
+seconds. With no `melee.anim` the arms are swung procedurally from however
+`build` posed them.
+
+NPCs are tagged `AimAssistTarget` (controller aim assist helps onto them),
+keep their own collision group, and stay dead under `mp_respawn`.
 
 ## Definition fields
 
@@ -67,31 +108,31 @@ All optional.
 
 | Field | Default | |
 | --- | --- | --- |
-| `displayName` | the kind's name | the model's name |
+| `displayName` | the kind's name | |
 | `health`, `armor`, `helmet` | 100, 0, false | |
 | `weapons` | none | item classes; one at random per spawn |
-| `walkSpeed`, `runSpeed` | 10, 16 | strolling / chasing |
-| `sight`, `fov`, `hearing` | 160, 150, 100 | studs, degrees, studs |
+| `melee` | none | `{ damage, range, cooldown, windup, anim }` |
+| `walkSpeed`, `runSpeed` | 10, 16 | a number, or `{ min, max }` rolled per spawn |
+| `senses` | `"sight"` | or `"omniscient"` |
+| `sight`, `fov`, `noticeTime` | 160, 120, 0.8 | studs, degrees, seconds to spot someone close and dead ahead |
+| `hearing`, `gunHearing` | 14, 110 | studs: a running player's steps; a gunshot |
 | `memory` | 10 | seconds a lost target is searched for |
-| `engageRange` | 140 automatic, 70 otherwise | studs it stops to shoot from |
-| `reaction` | 0.45 | seconds from first sight to first shot |
-| `spread` | 2.5 | degrees of aim error once settled |
-| `headshotChance` | 0.1 | |
-| `damageScale` | 0.6 | of the weapon's damage |
-| `burst`, `burstPause` | {3, 6}, {0.35, 0.8} | automatic fire |
-| `pistolPace` | {0.28, 0.55} | seconds between semi-automatic shots |
-| `wander` | 30 | studs; 0 stands still |
+| `roam`, `leash` | 30, none | studs from where it spawned |
+| `engageRange` | 140 automatic, 70 otherwise, melee range unarmed | |
+| `reaction`, `spread`, `headshotChance`, `damageScale` | 0.45, 2.5, 0.1, 0.6 | |
+| `burst`, `burstPause`, `pistolPace` | {3, 6}, {0.35, 0.8}, {0.28, 0.55} | |
 | `team` | none | a Team name whose players it ignores |
-| `hostile` | true | false: never picks a fight |
+| `hostile` | true | false: only fights whoever hurt it |
+| `agentRadius` | 1.8 | the width routes are planned for |
 | `corpseTime` | `sv_npc_corpsetime` | |
 | `appearance` | grey | `{ head, torso, arms, legs }` colours |
-| `build(model, npc)` | | dress it after it is built |
-| `onSpawn(npc)`, `onDeath(npc, killer)` | | |
+| `sounds` | none | `{ melee = SoundKeys key }`; a gun brings its own |
+| `build(model, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |
 
-`npc` tables carry `id`, `name`, `model`, `humanoid`, `root`, `weapon`,
-`stats`, `state`, `target` and `home`.
+Spawn options: `weapon`, `team`, `roam`, `leash`. `npc` tables carry `id`,
+`name`, `model`, `humanoid`, `root`, `weapon`, `stats`, `state`, `target`,
+`home`, `roam` and `leash`.
 
 ## Not here yet
 
-No melee for unarmed NPCs, no NPC-against-NPC teams fighting each other, no
-cover-seeking, and no grenades.
+No cover-seeking, no NPC-against-NPC teams, and no grenades.

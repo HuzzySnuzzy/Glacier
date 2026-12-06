@@ -83,15 +83,28 @@ damage until you eat or drink. Both refill on respawn.
 | Medical | Bandage (hand), First Aid Kit (bench) |
 | Building | Workbench (hand), Barricade (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare), Ladder (climbable) |
 | Weapon | Pipe Club (bench) |
-| Enemies | Soldier: hostile NPC with a USP, M4A1 or Glock (random), helmet and vest |
+| Enemies | Soldier (USP, M4A1 or Glock, helmet and vest), Zed |
 
-**Soldiers** are spawned with the engine's NPC command: `npc_create soldier`
-(or `npc_create soldier 4`, in front of you). They spot you in their view cone
-or by your gunfire, close in, and fight. A dead one drops its gun where it
-fell, and sometimes a ration bar, bandage or water bottle. Their weapons come
-from the core pack; one this server lacks is skipped. Tuning and the rest of
-the AI are in [NPC.md](NPC.md); the soldier's own numbers are at
-`SOLDIERS` in `Systems/Survival/Server.luau`.
+**Soldiers**: `npc_create soldier [count] [roam]` spawns them in front of
+you. Each patrols its own patch: 35 studs round where it was spawned, or
+`roam` if you give it. It will not chase you more than 90 studs from there.
+It sees only ahead, about 110 degrees wide, and takes a moment to make out
+someone at a distance or at the edge of its view. It hears footsteps only
+close: a run at about 12 studs, a walk (the walk key) at about 5, a crouch at
+about 3, and standing still not at all. Crouch or walk up behind one and it
+will not know you are there. Gunfire it hears from far off. A dead soldier
+drops its gun, and sometimes a ration bar, bandage or water bottle. Their
+guns come from the core pack; one this server lacks is skipped.
+
+**Zeds**: `npc_create zed [count]`. The shambling dead, after Call of Duty
+zombies: they always know where the closest player is, through any wall, and
+come for them by the shortest way round. Each rolls its own pace, so a horde
+has walkers and runners. A crowd spreads round you rather than queueing. A
+swipe takes 34; they have 150 health, and headshots count four times. A dead
+one sometimes leaves cloth, scrap or tape.
+
+The AI and the pathfinding behind both are in [NPC.md](NPC.md); their numbers
+are under SOLDIERS AND ZEDS in `Systems/Survival/Server.luau`.
 
 ## Making more
 

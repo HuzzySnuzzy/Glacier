@@ -122,9 +122,11 @@ rule are in [docs/PACKS.md](docs/PACKS.md).
 
 ## NPCs
 
-Server-run characters that see, hear, path, and fight with real weapons.
-A pack defines a kind (`Glacier.DefineNPC`) and `npc_create <kind> [count]`
-spawns them; the Survival pack ships a soldier. See [docs/NPC.md](docs/NPC.md).
+Server-run characters that see ahead and hear close (so you can sneak up on
+them), roam a patch, path round anything, and fight with real weapons or bare
+hands. A pack defines a kind (`Glacier.DefineNPC`) and
+`npc_create <kind> [count]` spawns them; the Survival pack ships soldiers and
+zeds. See [docs/NPC.md](docs/NPC.md).
 
 ## Controllers
 
