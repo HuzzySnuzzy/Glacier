@@ -1,11 +1,13 @@
 -- ModuleScript: Leaderboard
 -- Parent: Player
 --
--- THE GLACIER LEADERBOARD, in place of Roblox's player list. Top right, a
--- pane of dark glass: a soft diagonal sheen across it and a rim of light
--- that is brightest at the top-left edge, the way light catches a real
--- pane. Tab shows and hides it (the "togglescores" command; cl_scoreboard
--- remembers which).
+-- THE GLACIER LEADERBOARD, in place of Roblox's player list. A pane of dark
+-- glass: a soft diagonal sheen across it and a rim of light that is
+-- brightest at the top-left edge, the way light catches a real pane.
+--
+-- Shown as Source shows its scoreboard: in the middle of the screen while
+-- Tab is held (+showscores), with the map's name at the top. cl_scoreboard 1
+-- also keeps a narrower copy docked top right the rest of the time.
 --
 -- Players are grouped by team, each team under a header tinted its own
 -- colour with its head count and kills. A team with nobody on it is not
@@ -20,6 +22,7 @@
 
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -30,7 +33,8 @@ local Leaderboard = {}
 
 local plr = Players.LocalPlayer
 
-local WIDTH = 320
+local WIDTH = 320          -- docked, top right
+local WIDE = 560           -- held, in the middle
 local ROW_H = 26
 local HEADER_H = 28
 local REFRESH = 0.5
@@ -41,6 +45,7 @@ local GLASS = Color3.fromRGB(24, 28, 38)
 
 local gui, pane, list, columns, title
 local lastSignature = nil
+local held = false         -- Tab down: the big one in the middle
 
 --=====================================================================
 -- GLASS
@@ -261,7 +266,8 @@ local function redraw(groupList)
 		end
 	end
 
-	title.Text = ("%d / %d"):format(#Players:GetPlayers(), Players.MaxPlayers)
+	local map = tostring(Config.mp_map or "")
+	title.Text = (map ~= "" and (map .. "    ") or "") .. ("%d / %d"):format(#Players:GetPlayers(), Players.MaxPlayers)
 end
 
 -- The pane's height follows its rows, up to most of the screen; past that
@@ -274,7 +280,15 @@ local function fit()
 	local listH = math.min(content, maxH - 76)
 	list.Size = UDim2.new(1, -16, 0, listH)
 	list.CanvasSize = UDim2.fromOffset(0, content)
-	pane.Size = UDim2.fromOffset(WIDTH, listH + 76)
+	if held then
+		pane.AnchorPoint = Vector2.new(0.5, 0.5)
+		pane.Position = UDim2.fromScale(0.5, 0.45)
+		pane.Size = UDim2.fromOffset(WIDE, listH + 76)
+	else
+		pane.AnchorPoint = Vector2.new(1, 0)
+		pane.Position = UDim2.new(1, -12, 0, 12)
+		pane.Size = UDim2.fromOffset(WIDTH, listH + 76)
+	end
 end
 
 --=====================================================================
@@ -315,7 +329,7 @@ function Leaderboard.Init()
 		Font = Enum.Font.GothamBlack, TextSize = 17, ZIndex = 2,
 	})
 	title = label(pane, "", {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12), Size = UDim2.fromOffset(120, 18),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12), Size = UDim2.new(1, -150, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = DIM, TextSize = 13, ZIndex = 2,
 	})
 
@@ -340,10 +354,28 @@ function Leaderboard.Init()
 	}, list)
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 
-	-- Tab, or whatever togglescores is bound to.
-	Input.ActionPressed.Event:Connect(function(command)
-		if command == "togglescores" then
-			Config.Set("cl_scoreboard", Config.cl_scoreboard == false)
+	-- Held or not, read every frame: a scoreboard that comes up half a
+	-- second after Tab is not one anybody holds Tab for.
+	local function refresh()
+		local current = groups()
+		local signature = signatureOf(current)
+		if signature ~= lastSignature then
+			lastSignature = signature
+			redraw(current)
+		end
+		fit()
+	end
+
+	RunService.RenderStepped:Connect(function()
+		local nowHeld = Input.IsDown("+showscores")
+		local shown = nowHeld or Config.cl_scoreboard == true
+		if nowHeld ~= held then
+			held = nowHeld
+			if shown then refresh() end
+		end
+		if gui.Enabled ~= shown then
+			gui.Enabled = shown
+			if shown then refresh() end
 		end
 	end)
 
@@ -351,15 +383,8 @@ function Leaderboard.Init()
 	-- or a number moving. Checked twice a second, drawn only on a change.
 	task.spawn(function()
 		while gui.Parent do
-			gui.Enabled = Config.cl_scoreboard ~= false
 			if gui.Enabled then
-				local current = groups()
-				local signature = signatureOf(current)
-				if signature ~= lastSignature then
-					lastSignature = signature
-					redraw(current)
-					fit()
-				end
+				refresh()
 			end
 			task.wait(REFRESH)
 		end

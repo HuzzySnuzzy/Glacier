@@ -583,7 +583,7 @@ Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo 
 Define("mp_slots", 4, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
-Define("cl_scoreboard", true, FCVAR.CLIENT)          -- the leaderboard, top right (Tab: togglescores)
+Define("cl_scoreboard", false, FCVAR.CLIENT)         -- keep the leaderboard docked top right; it always shows while Tab is held
 
 --=====================================================================
 -- LIGHT GLARE / LENS FLARE  (Player/Flares)
@@ -666,6 +666,12 @@ Define("mp_limitteams", 1, FCVAR.REPLICATED)       -- max size difference; 0 = n
 Define("mp_autojoin", true, FCVAR.REPLICATED)      -- false = players must pick a side
 Define("mp_respawn", false, FCVAR.REPLICATED)      -- true = deathmatch respawning
 Define("mp_respawnwavetime", 3, FCVAR.REPLICATED)     -- only used when mp_respawn is true
+-- AUTORESPAWN: a dead player is put back in after mp_autorespawn_delay
+-- seconds -- a fresh body at a spawn point for their team, with the starting
+-- kit -- by the engine, whatever the gamemode. Off by default: a round-based
+-- mode wants death to stick until the round ends.
+Define("mp_autorespawn", false, FCVAR.REPLICATED)
+Define("mp_autorespawn_delay", 3, FCVAR.REPLICATED)
 Define("mp_round_restart_delay", 5, FCVAR.REPLICATED)
 Define("mp_minPlayers", 2, FCVAR.REPLICATED)                    -- 1 = solo testing
 Define("mp_ignoreRoundWinConditions", false, FCVAR.REPLICATED)  -- rounds only end on the clock

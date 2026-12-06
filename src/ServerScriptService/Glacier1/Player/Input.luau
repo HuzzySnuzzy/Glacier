@@ -234,8 +234,9 @@ end
 COMMANDS["invnext"] = { order = 15.1, label = "Next slot", button = false }
 COMMANDS["invprev"] = { order = 15.2, label = "Previous slot", button = false }
 COMMANDS["lastinv"] = { order = 15.3, label = "Last slot", button = false }
--- The leaderboard (Player/Leaderboard), on Tab where Roblox's list was.
-COMMANDS["togglescores"] = { order = 16.5, label = "Leaderboard", button = false }
+-- The leaderboard (Player/Leaderboard), held on Tab as Source holds its
+-- scoreboard. Let go, like every held key, when a menu opens.
+COMMANDS["+showscores"] = { order = 16.5, label = "Scoreboard", button = true }
 
 -- Ordered so bind_defaults and a fresh config write out predictably.
 local DEFAULT_BINDS = {
@@ -249,7 +250,7 @@ local DEFAULT_BINDS = {
 	{ "v", "thirdperson" }, { "f", "+lookatweapon" },
 	{ "e", "+use" }, { "g", "drop" },
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
-	{ "tab", "togglescores" },
+	{ "tab", "+showscores" },
 	-- F1 and M: Studio takes F1 for its Help page even during a play test, so
 	-- F1 alone was no menu key at all in Studio. M is CS's team menu key.
 	{ "f1", "togglemenu" }, { "m", "togglemenu" },
@@ -806,7 +807,7 @@ local extraDefaults = {   -- { key, command }, in definition order
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
 	{ "5", "slot5" }, { "6", "slot6" }, { "7", "slot7" },
 	{ "8", "slot8" }, { "9", "slot9" }, { "0", "slot10" },
-	{ "alt", "+sprint" }, { "tab", "togglescores" },
+	{ "alt", "+sprint" }, { "tab", "+showscores" },
 }
 
 -- SHIFT: SNEAK OR SPRINT (cl_shiftsprint). Walk and sprint trade keys, so

@@ -110,6 +110,59 @@ if not scale then
 	scale.Parent = panel
 end
 
+--=====================================================================
+-- THE SOURCE LAYOUT
+--=====================================================================
+-- The game's name low on the left and the menu as plain words under it, as
+-- Source games have it: no boxes, grey until the pointer is on one, then
+-- white and a step to the right. The game behind darkens toward the left,
+-- so the words read over any scene.
+
+local backdrop = gui:FindFirstChild("Backdrop")
+if not backdrop then
+	backdrop = Instance.new("Frame")
+	backdrop.Name = "Backdrop"
+	backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+	backdrop.BackgroundTransparency = 0
+	backdrop.BorderSizePixel = 0
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.ZIndex = 0
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.45, 0.6),
+		NumberSequenceKeypoint.new(1, 0.85),
+	})
+	fade.Parent = backdrop
+	backdrop.Parent = gui
+end
+
+local IDLE = Color3.fromRGB(198, 204, 214)
+local HOT = Color3.fromRGB(255, 255, 255)
+local HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+for _, item in ipairs(panel:GetChildren()) do
+	if item:IsA("TextButton") then
+		local rest = item.Position
+		item.TextColor3 = IDLE
+		item.MouseEnter:Connect(function()
+			TweenService:Create(item, HOVER, {
+				TextColor3 = HOT, Position = rest + UDim2.fromOffset(6, 0),
+			}):Play()
+		end)
+		item.MouseLeave:Connect(function()
+			TweenService:Create(item, HOVER, { TextColor3 = IDLE, Position = rest }):Play()
+		end)
+	end
+end
+
+-- Resume says what it will do: put you into the game, or back into it.
+local function relabel()
+	button.Text = gui:GetAttribute(MODE) == "join" and "Join Game" or "Resume Game"
+end
+gui:GetAttributeChangedSignal(MODE):Connect(relabel)
+relabel()
+
 local closeTween
 
 local function open(newMode)

@@ -1,0 +1,42 @@
+{
+  "className": "TextLabel",
+  "properties": {
+    "Text": "GLACIER",
+    "Font": "GothamBlack",
+    "TextSize": 64,
+    "TextColor3": [
+      0.95,
+      0.96,
+      0.98
+    ],
+    "TextXAlignment": "Left",
+    "TextYAlignment": "Bottom",
+    "TextStrokeTransparency": 0.8,
+    "BackgroundTransparency": 1,
+    "BorderSizePixel": 0,
+    "Position": {
+      "UDim2": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "Size": {
+      "UDim2": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          84
+        ]
+      ]
+    }
+  }
+}

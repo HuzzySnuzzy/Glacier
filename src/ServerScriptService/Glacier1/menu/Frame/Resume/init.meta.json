@@ -1,42 +1,39 @@
 {
   "className": "TextButton",
   "properties": {
-    "Text": "RESUME",
-    "Font": "Code",
-    "TextSize": 18,
+    "Text": "Resume Game",
+    "Font": "SourceSansSemibold",
+    "TextSize": 30,
     "TextColor3": [
-      0.886,
-      0.902,
-      0.933
+      0.78,
+      0.8,
+      0.84
     ],
-    "BackgroundColor3": [
-      0.1176,
-      0.1294,
-      0.1569
-    ],
+    "TextXAlignment": "Left",
+    "BackgroundTransparency": 1,
     "BorderSizePixel": 0,
-    "AutoButtonColor": true,
+    "AutoButtonColor": false,
     "Position": {
       "UDim2": [
         [
           0,
-          20
+          4
         ],
         [
           0,
-          20
+          108
         ]
       ]
     },
     "Size": {
       "UDim2": [
         [
-          1,
-          -40
+          0,
+          360
         ],
         [
           0,
-          44
+          38
         ]
       ]
     },

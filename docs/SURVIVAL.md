@@ -23,7 +23,7 @@ a workbench, and two floodlights.
 | 1-9, 0 | hotbar slots 1 to 10; mouse wheel and Q (last used) as well |
 | left click | with food or medicine in hand: use one (it takes a second) |
 | B | build mode for taking back what you built |
-| Alt / Shift | sprint / sneak -- or the other way round with `cl_shiftsprint 1` (Settings > Controls > Shift sprints), which is how most survival games have it |
+| Alt / Shift | sprint / sneak -- or the other way round with `cl_shiftsprint 1` (Options > Controls > Shift sprints), which is how most survival games have it |
 
 **The hotbar** has ten slots while this pack is loaded (it sets `mp_slots
 10` and `mp_slotrules free` on start; `sv_survival_hotbar 0` leaves the

@@ -8,8 +8,9 @@
 --
 --   join     the join screen, for anyone not alive
 --   Resume   puts you on the default team if you have none, and spawns you
---   death    the join screen again a moment later -- or, with mp_respawn on,
---            the lifecycle revives you itself and nothing here is needed
+--   death    the join screen again a moment later -- or, with mp_autorespawn
+--            (or mp_respawn) on, the lifecycle respawns you itself and
+--            nothing here is needed
 --
 -- A refused spawn is told to the player and leaves the join screen up, so
 -- Resume can be pressed again: a button that silently does nothing is the
@@ -95,7 +96,8 @@ function Custom.Start()
 	track(G.On("PlayerKilled", function(victim)
 		local plr, kind = G.Identify(victim)
 		if kind ~= "player" or not plr then return end
-		if G.Get("mp_respawn") then return end
+		-- The engine puts them back by itself (Lifecycle, autorespawn).
+		if G.Get("mp_respawn") or G.Get("mp_autorespawn") then return end
 		task.delay(JOIN_SCREEN_AFTER_DEATH, function()
 			if generation ~= mine or plr.Parent ~= Players or G.IsAlive(plr) then return end
 			ShowJoinUI:FireClient(plr, true)

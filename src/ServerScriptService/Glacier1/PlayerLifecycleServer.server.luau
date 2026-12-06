@@ -155,7 +155,34 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 		PlayerKilled:Fire(model, attacker, group, isBot)
 	end
 
-	if Config.Values.mp_respawn then
+	-- AUTORESPAWN (mp_autorespawn, or the older mp_respawn) for a PLAYER is a
+	-- real respawn: a new body at a spawn point, with the kit, the client
+	-- adopting it. Reviving the corpse where it lay -- which is all mp_respawn
+	-- used to do for anyone -- left the player's camera spectating, their
+	-- hands empty and their body wherever it fell. Bots are still revived in
+	-- place: they have no client and no spawn to go to.
+	if victim then
+		local auto = Config.Values.mp_autorespawn == true
+		if auto or Config.Values.mp_respawn then
+			local delay = auto and Config.Values.mp_autorespawn_delay or Config.Values.mp_respawnwavetime
+			task.delay(math.max(tonumber(delay) or 3, 0), function()
+				if not victim.Parent then return end
+				-- Already back (the gamemode respawned them, or they pressed
+				-- Join): nothing to do, and respawning would replace that body.
+				if Glacier.IsAlive(victim) then return end
+				if not (Config.Values.mp_autorespawn or Config.Values.mp_respawn) then return end
+				-- Through the facade: Lifecycle_API is declared further down.
+				local ok, why = Glacier.Respawn(victim)
+				if not ok then
+					announce(("autorespawn %s: %s"):format(victim.Name, tostring(why)))
+					-- Never leave them stuck: the join screen, so Join Game
+					-- can try again the way the gamemode deploys them.
+					local showJoin = ReplicatedStorage:FindFirstChild("ShowJoinUI")
+					if showJoin then showJoin:FireClient(victim, true) end
+				end
+			end)
+		end
+	elseif Config.Values.mp_respawn then
 		task.delay(Config.Values.mp_respawnwavetime, function()
 			if model.Parent then Health.Revive(model) end
 		end)

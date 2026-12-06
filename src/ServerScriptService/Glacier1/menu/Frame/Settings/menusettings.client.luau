@@ -63,8 +63,9 @@ local C = Kit.C
 -- SHELL
 --=====================================================================
 
-local PANEL_W, PANEL_H = 780, 540
-local RAIL_W = 168
+local PANEL_W, PANEL_H = 820, 560
+local HEADER_H, TABS_H, FOOTER_H = 52, 38, 58
+local TOP = HEADER_H + TABS_H
 
 -- The scrim is deliberately NOT captured: this panel does not close on an
 -- outside click. See the note above button.Activated at the foot of the file.
@@ -74,55 +75,62 @@ local panel, openPanel, closePanel = Kit.Overlay(gui, PANEL_W, PANEL_H)
 -- built, since Row attaches its hover as it goes.
 Kit.SetTipLayer(panel)
 
+-- SOURCE'S OPTIONS DIALOG: its name top left, a close box top right, the
+-- pages as tabs along the top, OK bottom right.
 local header = Instance.new("Frame")
 header.BackgroundTransparency = 1
-header.Size = UDim2.new(1, 0, 0, 56)
+header.Size = UDim2.new(1, 0, 0, HEADER_H)
 header.Parent = panel
 
-local title = Kit.Label(header, "Settings", C.text, 20, true)
+local title = Kit.Label(header, "Options", C.text, 20, true)
 title.Position = UDim2.new(0, 22, 0, 0)
 title.Size = UDim2.new(0, 300, 1, 0)
 
-local headerRule = Instance.new("Frame")
-headerRule.BackgroundColor3 = C.lineSoft
-headerRule.BorderSizePixel = 0
-headerRule.AnchorPoint = Vector2.new(0, 1)
-headerRule.Position = UDim2.new(0, 0, 1, 0)
-headerRule.Size = UDim2.new(1, 0, 0, 1)
-headerRule.Parent = header
+local closeBox = Instance.new("TextButton")
+closeBox.AutoButtonColor = false
+closeBox.BackgroundTransparency = 1
+closeBox.AnchorPoint = Vector2.new(1, 0.5)
+closeBox.Position = UDim2.new(1, -14, 0.5, 0)
+closeBox.Size = UDim2.fromOffset(30, 30)
+closeBox.Font = Enum.Font.GothamBold
+closeBox.TextSize = 16
+closeBox.TextColor3 = C.dim
+closeBox.Text = "X"
+closeBox.Parent = header
+closeBox.MouseEnter:Connect(function() Kit.Tween(closeBox, Kit.HOVER, { TextColor3 = C.text }) end)
+closeBox.MouseLeave:Connect(function() Kit.Tween(closeBox, Kit.HOVER, { TextColor3 = C.dim }) end)
 
 --=====================================================================
--- TAB RAIL
+-- TABS, ALONG THE TOP
 --=====================================================================
 
 local rail = Instance.new("Frame")
 rail.BackgroundTransparency = 1
-rail.Position = UDim2.new(0, 0, 0, 56)
-rail.Size = UDim2.new(0, RAIL_W, 1, -56 - 58)
+rail.Position = UDim2.new(0, 0, 0, HEADER_H)
+rail.Size = UDim2.new(1, 0, 0, TABS_H)
 rail.Parent = panel
-Kit.Pad(rail, 12, 14, 8, 12)
-Kit.List(rail, 3)
+Kit.Pad(rail, 0, 14, 14, 0)
+local railLayout = Kit.List(rail, 2, Enum.FillDirection.Horizontal)
+railLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 
 local railRule = Instance.new("Frame")
 railRule.BackgroundColor3 = C.lineSoft
 railRule.BorderSizePixel = 0
-railRule.Position = UDim2.new(0, RAIL_W, 0, 56)
-railRule.Size = UDim2.new(0, 1, 1, -56 - 58)
+railRule.Position = UDim2.new(0, 0, 0, TOP - 1)
+railRule.Size = UDim2.new(1, 0, 0, 1)
 railRule.Parent = panel
 
--- The moving indicator. One instance that slides between tabs rather than a
--- highlight fading in and out per tab: the slide is what tells you the pages
--- are a list and which way you just moved through it.
+-- The moving indicator: an underline that slides between tabs, which is what
+-- tells you they are a row and which way you just moved along it.
 local marker = Instance.new("Frame")
 marker.BackgroundColor3 = C.accent
 marker.BorderSizePixel = 0
-marker.AnchorPoint = Vector2.new(0, 0.5)
-marker.Size = UDim2.new(0, 3, 0, 18)
-marker.Position = UDim2.new(0, 6, 0, 0)
+marker.AnchorPoint = Vector2.new(0, 1)
+marker.Size = UDim2.new(0, 40, 0, 2)
+marker.Position = UDim2.new(0, 14, 0, TOP)
 marker.Visible = false
 marker.ZIndex = 12
 marker.Parent = panel
-Kit.Corner(marker, 2)
 
 --=====================================================================
 -- PAGES
@@ -130,8 +138,8 @@ Kit.Corner(marker, 2)
 
 local body = Instance.new("Frame")
 body.BackgroundTransparency = 1
-body.Position = UDim2.new(0, RAIL_W + 1, 0, 56)
-body.Size = UDim2.new(1, -(RAIL_W + 1), 1, -56 - 58)
+body.Position = UDim2.new(0, 0, 0, TOP)
+body.Size = UDim2.new(1, 0, 1, -TOP - FOOTER_H)
 body.ClipsDescendants = true
 body.Parent = panel
 
@@ -151,7 +159,7 @@ local function newPage(name)
 	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	page.ScrollingDirection = Enum.ScrollingDirection.Y
 	page.Parent = body
-	Kit.Pad(page, 14, 22, 22, 22)
+	Kit.Pad(page, 14, 28, 28, 22)
 
 	local list = Kit.List(page, 2)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
@@ -167,7 +175,7 @@ local function selectTab(name, animated)
 	for tabName, tab in pairs(tabs) do
 		local on = tabName == name
 		Kit.Tween(tab.label, Kit.HOVER, { TextColor3 = on and C.text or C.dim })
-		Kit.Tween(tab.button, Kit.HOVER, { BackgroundTransparency = on and 0.6 or 1 })
+		Kit.Tween(tab.button, Kit.HOVER, { BackgroundTransparency = on and 0.55 or 1 })
 	end
 
 	for pageName, page in pairs(pages) do
@@ -177,27 +185,26 @@ local function selectTab(name, animated)
 	local tab = tabs[name]
 	if not tab then return end
 
-	-- Positioned from the button's absolute placement rather than from a
-	-- running total, so the rail can be reordered or padded without this
-	-- needing to know.
-	local y = (tab.button.AbsolutePosition.Y - panel.AbsolutePosition.Y)
-		+ tab.button.AbsoluteSize.Y * 0.5
-	local target = UDim2.new(0, 6, 0, y)
+	-- From the tab's absolute placement, so the strip can be reordered or
+	-- padded without this needing to know.
+	local x = tab.button.AbsolutePosition.X - panel.AbsolutePosition.X
+	local target = {
+		Position = UDim2.new(0, x, 0, TOP),
+		Size = UDim2.new(0, tab.button.AbsoluteSize.X, 0, 2),
+	}
 
 	if animated and marker.Visible then
-		Kit.Tween(marker, Kit.OPEN, { Position = target })
+		Kit.Tween(marker, Kit.OPEN, target)
 	else
-		marker.Position = target
+		marker.Position, marker.Size = target.Position, target.Size
 		marker.Visible = true
 	end
 end
 
 local tabOrder = 0
 
--- sub: a page that belongs UNDER the one above it rather than beside it.
--- Indented and a size smaller, which is the whole of what "sub" has to mean
--- in a rail this short -- a nested, collapsible tree for six pages would be
--- more mechanism than the thing it organises.
+-- sub: a page that belongs with the one before it (Vehicles after Video,
+-- Debug after Network). Along a top strip that is only a smaller name.
 local function newTab(name, sub)
 	tabOrder += 1
 
@@ -206,41 +213,30 @@ local function newTab(name, sub)
 	b.BackgroundColor3 = C.raised
 	b.BackgroundTransparency = 1
 	b.BorderSizePixel = 0
-	b.Text = ""
-	b.Size = UDim2.new(1, 0, 0, sub and 28 or 32)
+	b.Text = name
+	b.Font = Enum.Font.GothamMedium
+	b.TextSize = sub and 13 or 14
+	b.TextColor3 = C.dim
+	b.AutomaticSize = Enum.AutomaticSize.X
+	b.Size = UDim2.new(0, 0, 0, TABS_H - 6)
 	b.LayoutOrder = tabOrder
 	b.Parent = rail
+	Kit.Pad(b, 0, 12, 12, 0)
 	Kit.Corner(b, 5)
-
-	local l = Kit.Label(b, name, C.dim, sub and 13 or 14)
-	l.Position = UDim2.new(0, sub and 26 or 12, 0, 0)
-	l.Size = UDim2.new(1, sub and -26 or -12, 1, 0)
-
-	if sub then
-		-- A short rule from the tab above, so the indent reads as nesting
-		-- rather than as a typo.
-		local tick = Instance.new("Frame")
-		tick.BackgroundColor3 = C.lineSoft
-		tick.BorderSizePixel = 0
-		tick.AnchorPoint = Vector2.new(0, 0.5)
-		tick.Position = UDim2.new(0, 15, 0.5, 0)
-		tick.Size = UDim2.new(0, 6, 0, 1)
-		tick.Parent = b
-	end
 
 	b.MouseEnter:Connect(function()
 		if current ~= name then
-			Kit.Tween(l, Kit.HOVER, { TextColor3 = C.text })
+			Kit.Tween(b, Kit.HOVER, { TextColor3 = C.text })
 		end
 	end)
 	b.MouseLeave:Connect(function()
 		if current ~= name then
-			Kit.Tween(l, Kit.HOVER, { TextColor3 = C.dim })
+			Kit.Tween(b, Kit.HOVER, { TextColor3 = C.dim })
 		end
 	end)
 	b.Activated:Connect(function() selectTab(name, true) end)
 
-	tabs[name] = { button = b, label = l }
+	tabs[name] = { button = b, label = b }
 	return newPage(name)
 end
 
@@ -826,8 +822,8 @@ cvarToggle("Interface", "cl_hud", "Health and ammo",
 	"Health and armour bottom left, what you hold and its ammo bottom right.")
 cvarToggle("Interface", "cl_hotbar", "Hotbar",
 	"Every slot along the bottom: its key, what is in it, its ammo. Scroll or Q to switch.")
-cvarToggle("Interface", "cl_scoreboard", "Leaderboard",
-	"Players by team, with kills, deaths and ping, top right. Tab shows and hides it.")
+cvarToggle("Interface", "cl_scoreboard", "Keep leaderboard on screen",
+	"Hold Tab for the full scoreboard in the middle of the screen. On also keeps a smaller one top right.")
 
 section("Interface", "Spectating")
 
@@ -963,7 +959,7 @@ local footer = Instance.new("Frame")
 footer.BackgroundTransparency = 1
 footer.AnchorPoint = Vector2.new(0, 1)
 footer.Position = UDim2.new(0, 0, 1, 0)
-footer.Size = UDim2.new(1, 0, 0, 58)
+footer.Size = UDim2.new(1, 0, 0, FOOTER_H)
 footer.Parent = panel
 Kit.Pad(footer, 12, 22, 22, 12)
 
@@ -973,7 +969,7 @@ local footerRule = Instance.new("Frame")
 footerRule.BackgroundColor3 = C.lineSoft
 footerRule.BorderSizePixel = 0
 footerRule.AnchorPoint = Vector2.new(0, 1)
-footerRule.Position = UDim2.new(0, 0, 1, -58)
+footerRule.Position = UDim2.new(0, 0, 1, -FOOTER_H)
 footerRule.Size = UDim2.new(1, 0, 0, 1)
 footerRule.Parent = panel
 
@@ -1018,9 +1014,10 @@ local function hide()
 	closePanel()
 end
 
-local done = Kit.Button(footerButtons, "Done", "primary", function() hide() end)
+local done = Kit.Button(footerButtons, "OK", "primary", function() hide() end)
 done.Size = UDim2.new(0, 100, 0, 34)
 done.LayoutOrder = 2
+closeBox.Activated:Connect(function() hide() end)
 
 --=====================================================================
 -- OPEN / CLOSE
