@@ -56,22 +56,61 @@
 		return true
 	end
 
-	function Character.UpdateVisibility()
-		if not State.playerPuppet then return end
+	-- Which parts are arms and which are legs, R6 and R15 alike.
+	local ARM_PARTS = {
+		["Left Arm"] = true, ["Right Arm"] = true,
+		LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
+		RightUpperArm = true, RightLowerArm = true, RightHand = true,
+	}
+	local LEG_PARTS = {
+		["Left Leg"] = true, ["Right Leg"] = true,
+		LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
+		RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
+	}
 
-		for _, child in ipairs(State.playerPuppet:GetDescendants()) do
+	-- The thing in the body's hands (the server's equipped model on it).
+	local function heldByPuppet(part, puppet)
+		local node = part.Parent
+		while node and node ~= puppet do
+			if node:GetAttribute("IsEquippedWeapon") then return true end
+			node = node.Parent
+		end
+		return false
+	end
+
+	-- WHAT YOU SEE OF YOURSELF. Third person: all of it. First person: what
+	-- cl_firstPersonBody asks for -- legs, legs and arms, arms or nothing --
+	-- and never the head, torso or accessories, which the camera sits inside.
+	-- The body's arms (and what they hold) give way to the viewmodel's while
+	-- one is on screen: two pairs of hands is one too many.
+	function Character.UpdateVisibility()
+		local puppet = State.playerPuppet
+		if not puppet then return end
+
+		local mode = math.floor(tonumber(Config.cl_firstPersonBody) or 0)
+		local showLegs = mode == 1 or mode == 2
+		local showArms = mode == 2 or mode == 3
+		if showArms and State.currentWeaponStats ~= nil and (Config.cl_showViewmodelMode or 0) == 0 then
+			showArms = false
+		end
+
+		for _, child in ipairs(puppet:GetDescendants()) do
 			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
+				local visible
 				if State.isThirdPerson then
-					child.LocalTransparencyModifier = 0
+					visible = true
+				elseif child:FindFirstAncestorOfClass("Accessory") then
+					visible = false
+				elseif heldByPuppet(child, puppet) then
+					visible = showArms
+				elseif ARM_PARTS[child.Name] then
+					visible = showArms
+				elseif LEG_PARTS[child.Name] then
+					visible = showLegs
 				else
-					local isHead = (child.Name == "Head")
-					local isAccessory = child:FindFirstAncestorOfClass("Accessory") ~= nil
-					if isHead or isAccessory then
-						child.LocalTransparencyModifier = 1
-					else
-						child.LocalTransparencyModifier = Config.cl_showLimbsInFirstPerson and 0 or 1
-					end
+					visible = false   -- head, torso
 				end
+				child.LocalTransparencyModifier = visible and 0 or 1
 			elseif child:IsA("Decal") and child.Name == "face" then
 				child.LocalTransparencyModifier = State.isThirdPerson and 0 or 1
 			end

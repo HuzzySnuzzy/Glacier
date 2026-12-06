@@ -604,7 +604,13 @@ cvarChoice("Video", "cl_showViewmodelMode", "Viewmodel", "What you see of your o
 	{ label = "World only", value = 2 },
 })
 
-cvarToggle("Video", "cl_showbody", "Show body", "Your own legs in first person.")
+cvarChoice("Video", "cl_firstPersonBody", "Your body in first person",
+	"How much of yourself you see looking down. Arms show while your hands are empty; a weapon on screen brings its own.", {
+	{ label = "Legs",          value = 1 },
+	{ label = "Legs and arms", value = 2 },
+	{ label = "Arms",          value = 3 },
+	{ label = "Nothing",       value = 0 },
+})
 
 section("Video", "View bob")
 
@@ -914,6 +920,8 @@ cvarToggle("Debug", "cl_debugWeapon", "Weapon panel",
 
 section("Debug", "In the world")
 
+cvarToggle("Debug", "cl_showbody", "Show the movement box",
+	"The invisible box you actually move as, drawn solid. Not your body.")
 cvarToggle("Debug", "cl_debugHull", "Draw collision hull",
 	"The box the movement code actually collides with, which is not the model.")
 cvarToggle("Debug", "cl_debugVectors", "Draw movement vectors",

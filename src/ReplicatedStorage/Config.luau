@@ -389,7 +389,11 @@ Define("vm_pushbackOutSpeed", 12)   -- return rate (slower, CS-ish)
 Define("vm_pushbackRotate", 0)      -- deg of downward pitch at full push; 5-8 for a CoD-style lower
 
 Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 serverside
-Define("cl_showLimbsInFirstPerson", false, FCVAR.CLIENT)
+-- YOUR OWN BODY IN FIRST PERSON (Character.UpdateVisibility): 0 nothing,
+-- 1 legs, 2 legs and arms, 3 arms. Arms only while your hands are empty, or
+-- the viewmodel is off -- a weapon on screen brings its own hands. Head,
+-- torso and accessories never: the camera is inside them.
+Define("cl_firstPersonBody", 0, FCVAR.CLIENT)
 Define("cl_sharedWeaponAnims", true, FCVAR.CLIENT)        -- puppet reuses viewmodel weapon poses
 Define("cl_lookPose", true, FCVAR.CLIENT)                -- players' arms and heads aim with their view (Player/LookPose)
 Define("cl_plantFeet", true, FCVAR.CLIENT)               -- your body's feet stand on the floor in whatever pose plays (a shallow crouch no longer floats)
@@ -477,7 +481,7 @@ Define("cl_extrapolateMax", 0.25, FCVAR.CLIENT)
 
 Define("cl_noOrient", false, FCVAR.CLIENT)
 Define("cl_hidepuppet", false, FCVAR.CLIENT)
-Define("cl_showbody", false, FCVAR.CLIENT)
+Define("cl_showbody", false, FCVAR.CLIENT)           -- draws the invisible movement hull (debug), not your body
 
 --=====================================================================
 -- WEAPONS
