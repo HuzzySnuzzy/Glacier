@@ -258,7 +258,7 @@ Config.Command("hurtme", {
 			-- Through Health.Damage rather than straight to the attribute, so
 			-- armour, buddha and the OnDamage listeners all see it -- that is
 			-- the whole point of testing with it.
-			local dealt = Glacier.Damage(plr, amount, { hitPart = "Torso" })
+			local dealt = Glacier.Damage(plr, amount, { hitPart = "Torso", cause = "hurtme" })
 			return dealt > 0, "no damage landed"
 		end)
 	end,

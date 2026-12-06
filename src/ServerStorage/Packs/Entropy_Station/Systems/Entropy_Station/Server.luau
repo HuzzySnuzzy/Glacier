@@ -1805,7 +1805,8 @@ function Server.Start(ctx)
 						end
 
 						if (n.hunger <= 0 or n.thirst <= 0) and tick % 3 == 0 then
-							G.Damage(plr, tonumber(Config.Get("sv_entropy_starve_damage")) or 2)
+							G.Damage(plr, tonumber(Config.Get("sv_entropy_starve_damage")) or 2,
+								{ cause = n.hunger <= 0 and "hunger" or "thirst" })
 						end
 						updateMoveScale(plr)
 					end

@@ -64,7 +64,7 @@ FallDamage.OnServerEvent:Connect(function(plr, speed)
 
 	-- Through Health.Damage with a leg hitgroup, which is how CS models it:
 	-- kevlar does not cover your legs, so armour never absorbs a fall.
-	Glacier.Damage(plr, damage, { hitPart = "Left Leg" })
+	Glacier.Damage(plr, damage, { hitPart = "Left Leg", cause = "fall" })
 end)
 
 --=====================================================================

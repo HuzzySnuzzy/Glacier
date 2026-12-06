@@ -348,6 +348,8 @@ Define("sv_damagelog", false, FCVAR.REPLICATED)
 Define("sv_destructibles", true, FCVAR.REPLICATED)        -- 0: nothing breaks
 Define("sv_prop_damage_scale", 1, FCVAR.REPLICATED)       -- every hit on a prop, times this
 Define("cl_prop_debris", 1, FCVAR.CLIENT)                 -- how many shards a break throws (0 none, 2 twice)
+-- Under the health bar, what last hurt you and how much (Player/Hud).
+Define("cl_hurtinfo", true, FCVAR.CLIENT)
 Define("sv_aimassist_range", 300, FCVAR.REPLICATED) -- studs
 
 -- REPLICATED as well as CHEAT: eye height is a wallhack vector, and CHEAT

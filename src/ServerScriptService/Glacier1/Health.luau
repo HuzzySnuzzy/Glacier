@@ -41,6 +41,16 @@ local function humanoidOf(model)
 	return model and model:FindFirstChildOfClass("Humanoid")
 end
 
+-- The player a body belongs to, or nil (an NPC, a dummy): a player's puppet
+-- hangs in "<UserId>RawBody".
+local Players = game:GetService("Players")
+local function ownerOf(model)
+	local body = model and model.Parent
+	local id = body and tonumber(string.match(body.Name, "^(%d+)RawBody$"))
+	return id and Players:GetPlayerByUserId(id) or nil
+end
+local warnedSelf = false
+
 function Health.Setup(model, opts)
 	opts = opts or {}
 	local hum = humanoidOf(model)
@@ -110,6 +120,7 @@ end
 -- opts:
 --   hitPart   BasePart or name  -- picks the hitgroup multiplier
 --   attacker  Player or nil
+--   cause     string or nil     -- what did it, when nobody did: "fall", "hunger"
 --   stats     weapon module     -- armorRatio, falloff
 --   distance  studs             -- for falloff
 --
@@ -119,6 +130,20 @@ function Health.Damage(model, amount, opts)
 	local hum = humanoidOf(model)
 	if not hum then return 0, false, nil end
 	if model:GetAttribute("Dead") then return 0, false, nil end
+
+	-- NOBODY IS HURT BY THEIR OWN GUN OR KNIFE (`stats` is the weapon's).
+	-- No shot path should ever get here with the shooter as the victim; if
+	-- one does, it is refused and said once, with where it came from, so the
+	-- path can be found. A grenade carries no stats: your own HE still
+	-- hurts you, as in CS.
+	if opts.stats and opts.attacker ~= nil and ownerOf(model) == opts.attacker then
+		if not warnedSelf then
+			warnedSelf = true
+			warn(("[Health] refused %s damage to %s from their own weapon -- report this; it came from:\n%s")
+				:format(tostring(amount), tostring(opts.attacker), debug.traceback()))
+		end
+		return 0, false, nil
+	end
 
 	-- sv_cheats toys, held as attributes so nothing outside this module has to
 	-- know they exist -- the console command that sets them doesn't need a
@@ -193,7 +218,9 @@ function Health.Damage(model, amount, opts)
 	end
 	
 	
-	Health.Damaged:Fire(model, damage, opts.attacker, group, armorDamage)
+	-- opts.cause names what did it when nobody did ("fall", "hunger"), or how
+	-- (a grenade's kind): the HUD's hurt line and the damage log say it.
+	Health.Damaged:Fire(model, damage, opts.attacker, group, armorDamage, opts.cause)
 
 	return damage, killed, group
 end

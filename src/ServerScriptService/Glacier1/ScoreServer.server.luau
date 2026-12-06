@@ -65,16 +65,35 @@ local function sourceName(attacker)
 	return attacker.Name
 end
 
+-- What hurt you, in words: who (a player, an NPC with its weapon), or what
+-- when nobody did (a fall, hunger) -- Health's `cause`.
+local function describe(attacker, cause, victim)
+	if attacker ~= nil and attacker == victim then
+		return "yourself" .. (cause and (", " .. cause) or "")
+	end
+	if typeof(attacker) == "Instance" then
+		local who = sourceName(attacker)
+		return cause and (who .. ", " .. cause) or who
+	end
+	return cause or "the world"
+end
+
+-- EVERY HIT YOU TAKE, ON YOUR SCREEN (the HUD's hurt line, Player/Hud):
+-- how much and from what. Damage from out of sight -- a soldier who heard
+-- your shot, a fall -- otherwise reads as coming from nowhere.
+local HurtInfo = Glacier.EnsureRemote("HurtInfo", "RemoteEvent")
+
 task.spawn(function()
 	local deadline = os.clock() + 20
 	repeat
-		local ok = pcall(Glacier.On, "Damaged", function(model, damage, attacker, group)
-			if Config.Values.sv_damagelog ~= true then return end
+		local ok = pcall(Glacier.On, "Damaged", function(model, damage, attacker, group, _, cause)
 			local victim, kind = Glacier.Identify(model)
-			if kind ~= "player" or typeof(victim) ~= "Instance" then return end
-			Glacier.Tell(victim, ("[damage] -%d %s from %s%s"):format(
-				tonumber(damage) or 0, tostring(group or "?"), sourceName(attacker),
-				attacker == victim and "  (YOURSELF)" or ""))
+			if kind ~= "player" or typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
+			local text = describe(attacker, cause, victim)
+			HurtInfo:FireClient(victim, { amount = tonumber(damage) or 0, source = text, group = group })
+			if Config.Values.sv_damagelog ~= true then return end
+			Glacier.Tell(victim, ("[damage] -%d %s from %s"):format(
+				tonumber(damage) or 0, tostring(group or "?"), text))
 		end)
 		if ok then return end
 		task.wait(0.25)

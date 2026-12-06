@@ -27,6 +27,12 @@ local plr = Players.LocalPlayer
 local gui, healthLabel, armorLabel, healthFill, weaponLabel, ammoLabel
 local hotbar, cells = nil, {}
 local lastHotbar = nil   -- what the hotbar last drew, so it only redraws on change
+-- WHAT HURT YOU: the last hit, under the health bar, for a few seconds --
+-- "-24  soldier (NPC, M4A1)", "-12  fall". Damage from out of sight
+-- otherwise reads as coming from nowhere (ScoreServer sends it).
+local hurtLabel = nil
+local hurtShownAt = -math.huge
+local HURT_SHOW = 3
 
 local ACTIVE = Color3.fromRGB(255, 205, 110)
 local CELL_BG = Color3.fromRGB(18, 20, 24)
@@ -149,6 +155,21 @@ function Hud.Init()
 	healthFill.Size = UDim2.fromScale(1, 1)
 	healthFill.Parent = back
 
+	hurtLabel = label(left, {
+		Position = UDim2.fromOffset(0, 54), Size = UDim2.fromOffset(340, 16),
+		TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(240, 125, 110), Text = "", TextTransparency = 1, TextStrokeTransparency = 1,
+	})
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild("HurtInfo", 30)
+		if not remote then return end
+		remote.OnClientEvent:Connect(function(info)
+			if type(info) ~= "table" or Config.cl_hurtinfo == false then return end
+			hurtLabel.Text = ("-%d  %s"):format(math.floor((tonumber(info.amount) or 0) + 0.5), tostring(info.source or "?"))
+			hurtShownAt = os.clock()
+		end)
+	end)
+
 	local right = Instance.new("Frame")
 	right.BackgroundTransparency = 1
 	right.AnchorPoint = Vector2.new(1, 1)
@@ -237,6 +258,13 @@ function Hud.Update()
 		and puppet:GetAttribute("Dead") ~= true
 	gui.Enabled = Config.cl_hud ~= false and alive
 	if not gui.Enabled then return end
+
+	if hurtLabel then
+		local age = os.clock() - hurtShownAt
+		local fade = age < HURT_SHOW and math.clamp((age - (HURT_SHOW - 0.6)) / 0.6, 0, 1) or 1
+		hurtLabel.TextTransparency = fade
+		hurtLabel.TextStrokeTransparency = math.max(0.6, fade)   -- the outline goes with it
+	end
 
 	local hp = puppet:GetAttribute("Health") or 100
 	local maxHp = math.max(puppet:GetAttribute("MaxHealth") or 100, 1)
