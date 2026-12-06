@@ -1367,6 +1367,10 @@ local function destroyViewmodel()
 	vmMuzzleAtt    = nil
 	vmMuzzleLocal  = nil
 	Visuals.renderedVmSlot = -1
+	-- The next viewmodel is a new model and needs dressing too. Left set, a
+	-- rebuilt viewmodel (back from third person, or a weapon drawn from
+	-- empty hands) came back in bare arms.
+	clothingApplied = false
 end
 
 -- viewPunch is passed in rather than re-read, so the arms and the camera
@@ -1685,10 +1689,30 @@ function Visuals.Update(deltaTime)
 	--------------------------------------------------------------
 	-- 5. VIEWMODEL
 	--------------------------------------------------------------
-	if State.isThirdPerson then
-		guard("viewmodel", destroyViewmodel)
-	else
+	-- Only while something is held, and only when it is wanted
+	-- (cl_showViewmodelMode: 0 shown, 1 hidden, 2 the body holds it instead).
+	-- EMPTY HANDS ARE THE BODY'S OWN ARMS (cl_firstPersonBody), which crouch,
+	-- crouch-walk, sprint and jump exactly as the body does -- the viewmodel
+	-- only ever had an idle and a walk, so crouching with nothing in your
+	-- hands showed arms standing up.
+	local wantViewmodel = not State.isThirdPerson
+		and State.currentWeaponStats ~= nil
+		and (tonumber(Config.cl_showViewmodelMode) or 0) == 0
+	if wantViewmodel then
+		Visuals.noVmSlot = nil
 		guard("viewmodel", updateViewmodel, viewPunch, deltaTime)
+	else
+		guard("viewmodel", destroyViewmodel)
+		-- The draw delay is set when the viewmodel takes a weapon out. With
+		-- no viewmodel to do it, it is set here, or hiding the viewmodel
+		-- would be a way to skip it.
+		local s = State.currentWeaponStats
+		if s and (Visuals.noVmSlot ~= State.activeSlot or Visuals.noVmRev ~= State.inventoryRev) then
+			Visuals.noVmSlot, Visuals.noVmRev = State.activeSlot, State.inventoryRev
+			State.equipEndTime = State.gameTime + (s.equipTime or 0)
+		elseif not s then
+			Visuals.noVmSlot = nil
+		end
 	end
 end
 

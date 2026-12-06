@@ -317,9 +317,15 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch)
 	-- Local prediction: raycast purely to pick a visual endpoint. The server
 	-- decides the real one and it can legitimately differ under lag comp.
 	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = {
-		State.playerBody, State.playerPuppet, State.viewmodel, cam, fxFolder,
-	}
+	-- Built without holes: with no viewmodel (hidden, or world only) a nil
+	-- in the middle of this list cut off everything after it.
+	local ignore = {}
+	for _, inst in ipairs({ "playerBody", "playerPuppet", "viewmodel" }) do
+		if State[inst] then table.insert(ignore, State[inst]) end
+	end
+	if cam then table.insert(ignore, cam) end
+	if fxFolder then table.insert(ignore, fxFolder) end
+	params.FilterDescendantsInstances = ignore
 	params.FilterType = Enum.RaycastFilterType.Exclude
 
 	local result = workspace:Raycast(origin, direction * range, params)

@@ -81,8 +81,11 @@
 	-- WHAT YOU SEE OF YOURSELF. Third person: all of it. First person: what
 	-- cl_firstPersonBody asks for -- legs, legs and arms, arms or nothing --
 	-- and never the head, torso or accessories, which the camera sits inside.
-	-- The body's arms (and what they hold) give way to the viewmodel's while
-	-- one is on screen: two pairs of hands is one too many.
+	-- The viewmodel is only drawn while something is held (Visuals), so with
+	-- empty hands these ARE your arms, animated as the body is -- crouch
+	-- included. While a viewmodel is on screen they give way to its hands;
+	-- with the viewmodel set to "World only", the body holds the weapon in
+	-- view instead.
 	function Character.UpdateVisibility()
 		local puppet = State.playerPuppet
 		if not puppet then return end
@@ -90,8 +93,12 @@
 		local mode = math.floor(tonumber(Config.cl_firstPersonBody) or 0)
 		local showLegs = mode == 1 or mode == 2
 		local showArms = mode == 2 or mode == 3
-		if showArms and State.currentWeaponStats ~= nil and (Config.cl_showViewmodelMode or 0) == 0 then
-			showArms = false
+		local holding = State.currentWeaponStats ~= nil
+		local vmMode = tonumber(Config.cl_showViewmodelMode) or 0
+		if holding and vmMode == 0 then
+			showArms = false          -- the viewmodel's hands
+		elseif holding and vmMode == 2 then
+			showArms = true           -- world only: the body holds it in view
 		end
 
 		for _, child in ipairs(puppet:GetDescendants()) do

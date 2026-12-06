@@ -598,7 +598,8 @@ section("Video", "Camera")
 cvarSlider("Video", "fov", "Field of view", nil, 60, 120, 1,
 	function(v) return string.format("%d", v) end)
 
-cvarChoice("Video", "cl_showViewmodelMode", "Viewmodel", "What you see of your own weapon.", {
+cvarChoice("Video", "cl_showViewmodelMode", "Viewmodel",
+	"What you see of your own weapon: its first-person model, nothing, or the one in your body's hands.", {
 	{ label = "Shown",      value = 0 },
 	{ label = "Hidden",     value = 1 },
 	{ label = "World only", value = 2 },
