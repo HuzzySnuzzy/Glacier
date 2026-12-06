@@ -45,6 +45,10 @@ local CreateBody    = ensureRemote("CreateBody")
 local CreatePuppet  = ensureRemote("CreatePuppet")
 local Lifecycle     = ensureRemote("PlayerLifecycle")
 local InventorySync = ensureRemote("InventorySync")
+-- (puppet): a player's body has died -- every client plays its Death
+-- animation on it (Player/init.client, Visuals.PlayRemoteDeath), the
+-- victim's own included, and holds the last frame while the corpse lies.
+local BodyDied      = ensureRemote("BodyDied")
 
 --=====================================================================
 -- CONFIG
@@ -149,6 +153,7 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 	if victim then
 		clearInventory(victim)
 		Lifecycle:FireClient(victim, "DIED")
+		BodyDied:FireAllClients(model)
 		PlayerKilled:Fire(victim, attacker, group, isBot)
 	else
 		isBot = true

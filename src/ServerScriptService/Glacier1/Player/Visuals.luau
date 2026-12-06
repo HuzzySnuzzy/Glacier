@@ -1068,8 +1068,8 @@ function Visuals.UpdateSeated()
 	Visuals.lastAnimSpeed = 1
 end
 
--- A BODY THAT HAS DIED: its Death animation if it carries one (an NPC kind's
--- Anim_Death), held on its last frame; otherwise just still, arms down.
+-- A BODY THAT HAS DIED: its Death animation (AnimDefs.PUPPET.Death, or an
+-- NPC kind's Anim_Death), held on its last frame; with none, still, arms down.
 function Visuals.PlayRemoteDeath(puppet, weaponName)
 	if not puppet then return end
 	local entry = remoteSetFor(puppet, weaponName)
@@ -1081,8 +1081,19 @@ function Visuals.PlayRemoteDeath(puppet, weaponName)
 		safeStop(entry.currentBase, 0.1)
 		entry.currentBase = death
 		if safePlay(death, 0.1, "remoteDeath") then
-			task.delay(math.max((death.Length or 0) - 0.05, 0.05), function()
-				if trackAlive(death) and death.IsPlaying then pcall(death.AdjustSpeed, death, 0) end
+			-- HELD ON ITS LAST FRAME, so the body stays down. Watched rather
+			-- than timed: an animation's Length reads 0 until it has loaded,
+			-- and a timer set from that froze the corpse on its first frame.
+			task.spawn(function()
+				local started = os.clock()
+				while trackAlive(death) and death.IsPlaying and os.clock() - started < 10 do
+					local length = death.Length
+					if length > 0 and death.TimePosition >= length - 0.06 then
+						pcall(death.AdjustSpeed, death, 0)
+						return
+					end
+					task.wait()
+				end
 			end)
 		end
 	else

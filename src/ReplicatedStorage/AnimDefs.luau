@@ -22,6 +22,11 @@ AnimDefs.PUPPET = {
 	-- started over mid-air, which read as jitter.)
 	Jump       = { id = "rbxassetid://88745004733986", looped = false, priority = Enum.AnimationPriority.Action },
 	Fall       = { id = "rbxassetid://130448527016046", looped = true },
+	-- DYING: played once over everything (Action4) the moment a body dies --
+	-- a player's (PlayerLifecycle's BodyDied) or an NPC's (NPCAnim) -- and
+	-- held on its last frame for as long as the corpse lies there
+	-- (Visuals.PlayRemoteDeath). An NPC kind's Anim_Death replaces it.
+	Death      = { id = "rbxassetid://87032299738106", looped = false, priority = Enum.AnimationPriority.Action4 },
 	-- Roblox's own R6 sit, held for as long as you are in a car (Vehicle,
 	-- Visuals.UpdateSeated). Sent as the "Sit" state like any other.
 	Sit        = { id = "rbxassetid://178130996", looped = true },

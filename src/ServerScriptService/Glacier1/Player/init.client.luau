@@ -658,6 +658,15 @@ task.spawn(function()
 			end
 		end)
 	end
+	-- A PLAYER'S body dying: its Death animation, held while it lies there.
+	-- Yours too -- seen from the spectator camera.
+	local BodyDied = ReplicatedStorage:WaitForChild("BodyDied", 60)
+	if BodyDied then
+		BodyDied.OnClientEvent:Connect(function(puppet)
+			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
+			Visuals.PlayRemoteDeath(puppet, "")
+		end)
+	end
 	local NPCAnim = ReplicatedStorage:WaitForChild("NPCAnim", 60)
 	if NPCAnim then
 		NPCAnim.OnClientEvent:Connect(function(puppet, name, weapon)

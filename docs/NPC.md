@@ -83,9 +83,11 @@ animations = {
 ```
 
 They are carried on the puppet as `Anim_<Name>` attributes, and each client
-builds the body's set from the players' with these in their place. Players
-have no melee or death animation of their own, so without a swap a blow just
-lands and a body just goes still.
+builds the body's set from the players' with these in their place. Every
+body -- player or NPC -- dies with the players' `Death` animation
+(`AnimDefs.PUPPET`), held on its last frame while the corpse lies; an
+`animations.Death` swaps it for one kind. Players have no melee animation,
+so without a swap a blow just lands.
 
 ## Senses
 
