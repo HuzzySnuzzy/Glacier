@@ -446,14 +446,18 @@ end)
 -- CONSOLE
 --=====================================================================
 
-local function reply(ctx, text, isError)
+-- rich: the text is console colour markup (pack_list), passed through as
+-- such. Dropping it here is what printed the <font> tags raw.
+local function reply(ctx, text, isError, rich)
 	if ctx and type(ctx.reply) == "function" then
-		ctx.reply(text, isError)
-	elseif isError then
-		warn(text)
-	else
-		print(text)
+		ctx.reply(text, isError, rich)
+		return
 	end
+	-- The server log does not read markup.
+	if rich then
+		text = text:gsub("<[^>]+>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+	end
+	if isError then warn(text) else print(text) end
 end
 
 -- Console colours for pack_list: installed green, off grey-red, details dim.
