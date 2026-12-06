@@ -321,7 +321,7 @@ Define("mv_camHeadOffset", 0.1, FCVAR.REPLICATED)
 -- Keep the eye under a ceiling the head pokes through (vents, low beams).
 Define("mv_camCeilingClip", true, FCVAR.REPLICATED)
 -- The body leans into its motion, up to this many degrees; 0 = upright.
-Define("mv_puppetLean", 4, FCVAR.REPLICATED)
+Define("mv_puppetLean", 12, FCVAR.REPLICATED)
 Define("mv_puppetLeanRate", 6, FCVAR.REPLICATED)
 
 -- STAIR SMOOTHING (Source's smoothstairs). A step is climbed in one physics
