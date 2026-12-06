@@ -1046,7 +1046,12 @@ function Physics.Step(deltaTime)
 				vel = vel + viewForward * speedAddition
 			end
 
-			Visuals.PlayAnim("Jump", 0.0)
+			-- The first-person weapon's jump only. The BODY's take-off is
+			-- Visuals' own (updateLocomotion plays it once per jump, and every
+			-- other client plays it off the Jump state): played here as well,
+			-- and replicated as a one-shot, it started twice -- and a weapon
+			-- with a looped Jump pose swapped the whole body to it for a frame.
+			Visuals.PlayAnim("Jump", 0.0, nil, false, true)
 			Sounds.Push("jump")
 			ViewSway.Jump()
 		end

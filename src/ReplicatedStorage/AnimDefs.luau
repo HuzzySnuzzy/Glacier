@@ -1,18 +1,24 @@
 -- ModuleScript: ReplicatedStorage.AnimDefs
 local AnimDefs = {}
 
+-- Each entry: { id, looped, priority?, speed? }. `speed` multiplies the
+-- rate the animation plays at -- below 1 slower, above faster -- on every
+-- body that plays it; for a cycle (Walk, Sprint, CrouchWalk) on top of the
+-- engine matching it to how fast you move (at full speed it plays at 1).
 AnimDefs.PUPPET = {
 	Idle       = { id = "rbxassetid://180435571", looped = true },
 	Walk       = { id = "rbxassetid://108794616731759", looped = true },
-	Sprint     = { id = "rbxassetid://109831205292457", looped = true },   -- the run
+	Sprint     = { id = "rbxassetid://109831205292457", looped = true, speed = 1 },   -- the run; lower speed, slower legs
 	CrouchIdle = { id = "rbxassetid://93982763269456", looped = true },
 	CrouchWalk = { id = "rbxassetid://96717730795568", looped = true },
-	-- The jump start for the first 0.31 s after leaving the ground on a
-	-- jump, then the jump-idle / fall pose for the rest of the air time
-	-- (Visuals, updateLocomotion). Looped because each is held as the base
-	-- pose for its window, like every other state here; a one-shot that
-	-- ended early would leave the rig with no pose under it.
-	Jump       = { id = "rbxassetid://88745004733986", looped = true },
+	-- TAKE-OFF AND AIR. In the air the body holds Fall, the jump-idle pose,
+	-- looped. Jump -- the take-off -- plays ONCE over it from the moment you
+	-- leave the ground on a jump (Visuals): at Action, above the stance and
+	-- below the weapon's arms (Action2), so when the clip ends the fall pose
+	-- is already underneath and nothing restarts or snaps. Landing cuts it.
+	-- (Held as a looped base pose, a take-off shorter than its window
+	-- started over mid-air, which read as jitter.)
+	Jump       = { id = "rbxassetid://88745004733986", looped = false, priority = Enum.AnimationPriority.Action },
 	Fall       = { id = "rbxassetid://130448527016046", looped = true },
 	-- Roblox's own R6 sit, held for as long as you are in a car (Vehicle,
 	-- Visuals.UpdateSeated). Sent as the "Sit" state like any other.

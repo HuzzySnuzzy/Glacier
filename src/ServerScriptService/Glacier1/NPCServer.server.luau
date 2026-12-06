@@ -1097,10 +1097,14 @@ local function animState(npc)
 	end
 	local speed = flat(npc.vel).Magnitude
 	local run = tonumber(Config.Values.sv_maxspeed) or 22.7
-	local ratio = math.clamp(speed / math.max(run, 0.01), 0.1, 2)
 	if speed < 1 then return "Idle", 1 end
-	if speed > run + 1 then return "Sprint", ratio end
-	return "Walk", ratio
+	-- The run is measured against the sprint speed it is for, as a
+	-- player's is (Visuals, cycleRatio), or it plays too fast.
+	if speed > run + 1 then
+		local sprint = math.max(tonumber(Config.Values.sv_sprintspeed) or 29.1, run)
+		return "Sprint", math.clamp(speed / math.max(sprint, 0.01), 0.1, 2)
+	end
+	return "Walk", math.clamp(speed / math.max(run, 0.01), 0.1, 2)
 end
 
 local function rootCF(npc)

@@ -205,6 +205,10 @@ end
 -- Base (unscaled) speed per track, so a timescale change can re-derive the
 -- correct rate without the caller re-supplying it.
 local baseSpeed = {}
+-- An animation's own playback rate, from its def (`speed` in AnimDefs):
+-- every rate set on the track is multiplied by it, so a run authored fast
+-- can be slowed in one place for every body that plays it.
+local playRate = setmetatable({}, { __mode = "k" })
 
 local function safePlay(track, fade, key)
 	if not trackAlive(track) then return false end
@@ -216,7 +220,7 @@ local function safePlay(track, fade, key)
 	-- One-shots (Fire, Reload, Equip) never call safeSpeed, so they'd play at
 	-- real time. Cycle tracks get overwritten by the safeSpeed call that
 	-- follows, so this is harmless there.
-	baseSpeed[track] = baseSpeed[track] or 1
+	baseSpeed[track] = baseSpeed[track] or (playRate[track] or 1)
 	pcall(track.AdjustSpeed, track, baseSpeed[track] * (State.timeScale or 1))
 	return true
 end
@@ -228,7 +232,7 @@ end
 
 local function safeSpeed(track, speed)
 	if not trackAlive(track) then return end
-	local base = speed or 1
+	local base = (speed or 1) * (playRate[track] or 1)
 	baseSpeed[track] = base
 	pcall(track.AdjustSpeed, track, base * (State.timeScale or 1))
 end
@@ -259,6 +263,7 @@ local function loadTrackSet(animator, defs, defaultPriority)
 			if ok and track then
 				if def.looped ~= nil then track.Looped = def.looped end
 				pcall(function() track.Priority = def.priority or defaultPriority end)
+				if tonumber(def.speed) then playRate[track] = math.max(tonumber(def.speed), 0) end
 				out[name] = track
 
 				local capturedName, capturedId = name, assetId
@@ -383,7 +388,7 @@ local function armsOnly(defs, onReady)
 		if id then
 			local content = masked[id]
 			if content then
-				out[name] = { id = def.id, content = content, looped = def.looped, priority = def.priority }
+				out[name] = { id = def.id, content = content, looped = def.looped, priority = def.priority, speed = def.speed }
 			else
 				out[name] = def
 				if content == nil then
@@ -723,6 +728,19 @@ local function walkRatio(speed)
 	return math.clamp(speed / math.max(Config.sv_maxspeed or 16, 0.01), 0.1, 2)
 end
 
+-- HOW FAST A CYCLE PLAYS: the speed you move at, over the speed its
+-- animation is FOR. The run is for a sprint (sv_sprintspeed), the walk for
+-- the normal top speed (sv_maxspeed) -- so each plays at its own authored
+-- pace at full speed, and slower below it. Measuring the run against the
+-- walk's speed played it about 1.3 times too fast.
+local function cycleRatio(state, speed)
+	if state == "Sprint" then
+		local sprint = math.max(tonumber(Config.sv_sprintspeed) or 29.1, Config.sv_maxspeed or 16)
+		return math.clamp(speed / math.max(sprint, 0.01), 0.1, 2)
+	end
+	return walkRatio(speed)
+end
+
 local function isCycleState(name)
 	return name == "Walk" or name == "Sprint" or name == "CrouchWalk"
 end
@@ -733,6 +751,23 @@ end
 -- to the fall, as it does there.
 local JUMP_POSE_TIME = 0.31
 local FADE_FOR = { Jump = 0.1, Fall = 0.3 }
+
+-- THE TAKE-OFF, played once per jump over the fall pose (AnimDefs: Jump).
+-- Keyed to the jump's start time, so it starts once however many frames
+-- the window lasts, again for the next jump, and is cut on landing.
+local takeoffFor = nil
+local function takeoff(track, airborne)
+	if not trackAlive(track) then return end
+	local jumpAt = State.jumpStartTime
+	local since = (State.gameTime or 0) - (jumpAt or -math.huge)
+	if airborne and jumpAt and jumpAt ~= takeoffFor and since >= 0 and since < JUMP_POSE_TIME then
+		takeoffFor = jumpAt
+		pcall(track.Stop, track, 0)
+		safePlay(track, 0.08, "takeoff")
+	elseif not airborne and track.IsPlaying then
+		safeStop(track, 0.12)
+	end
+end
 
 local function updateLocomotion(speed, isMoving)
 	local tracks = State.tracks
@@ -759,23 +794,27 @@ local function updateLocomotion(speed, isMoving)
 			or "Walk"
 	end
 
-	local ratio = isCycleState(targetState) and walkRatio(speed) or 1
+	local ratio = isCycleState(targetState) and cycleRatio(targetState, speed) or 1
 
 	-- Published for the PuppetSync packet.
 	Visuals.lastTargetState = targetState
 	Visuals.lastAnimSpeed = ratio
 
 	-- ---- puppet base layer ----
-	local nextTrack = tracks[targetState]
+	-- In the air the base is the fall pose, take-off or not; the take-off
+	-- plays once over it (takeoff, below).
+	local baseState = (targetState == "Jump" and tracks.Fall) and "Fall" or targetState
+	local nextTrack = tracks[baseState]
 	if not nextTrack then
-		warnOnce("missing_" .. targetState, "No '%s' track -- falling back to Idle.", targetState)
-		nextTrack, targetState = tracks.Idle, "Idle"
+		warnOnce("missing_" .. baseState, "No '%s' track -- falling back to Idle.", baseState)
+		nextTrack, baseState = tracks.Idle, "Idle"
 	end
 
-	switchTrack(nextTrack, FADE_FOR[targetState] or 0.15)
-	if isCycleState(targetState) then
+	switchTrack(nextTrack, FADE_FOR[baseState] or 0.15)
+	if isCycleState(baseState) then
 		safeSpeed(nextTrack, ratio)
 	end
+	if baseState ~= "Jump" then takeoff(tracks.Jump, not isGrounded) end
 
 	-- ---- puppet weapon layer ----
 	-- Same state name at higher priority. It keys only the right shoulder and
@@ -970,6 +1009,24 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 			entry.currentOverlay = nil
 		end
 		return
+	end
+
+	-- THE TAKE-OFF: once, on the first Jump of a jump, over the fall pose --
+	-- as the owner's own client plays it. The packets after it keep saying
+	-- Jump for the rest of the window and must not start it again.
+	local jumpTrack = entry.base.Jump
+	if stateName == "Jump" and entry.base.Fall then
+		if entry.lastState ~= "Jump" and jumpTrack then
+			pcall(jumpTrack.Stop, jumpTrack, 0)
+			safePlay(jumpTrack, 0.08, "remoteTakeoff")
+		end
+		entry.lastState = stateName
+		stateName = "Fall"
+	else
+		if stateName ~= "Fall" and jumpTrack and jumpTrack.IsPlaying then
+			safeStop(jumpTrack, 0.12)   -- landed
+		end
+		entry.lastState = stateName
 	end
 
 	local base = entry.base[stateName] or entry.base.Idle
@@ -1962,7 +2019,9 @@ end
 --=====================================================================
 
 -- One-shot on both the local puppet and viewmodel, replicated.
-function Visuals.PlayAnim(name, fadeTime, speed, replicate)
+-- vmOnly: the first-person viewmodel and nothing else -- not the body, not
+-- the other clients.
+function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly)
 	fadeTime = fadeTime or 0.15
 
 	--------------------------------------------------------------
@@ -1973,6 +2032,7 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate)
 	if vmTrack and not vmTrack.Looped then
 		playVmOneShot(vmTrack, fadeTime)
 	end
+	if vmOnly then return end
 
 	--------------------------------------------------------------
 	-- puppet: weapon layer first, base layer as fallback.
