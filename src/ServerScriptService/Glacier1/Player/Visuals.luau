@@ -1005,6 +1005,32 @@ local function updatePuppetWeapon()
 	loadPuppetWeaponSet()
 end
 
+-- The arms' poses for whatever is held now -- the weapon's, or none. Run on
+-- EVERY switch: switching to an empty slot used to return before this, so
+-- the arms kept the last weapon's held pose (and whatever one-shot it was
+-- in the middle of) over hands with nothing in them.
+local function rebuildVmTracks(viewmodel)
+	local animator = getAnimator(viewmodel)
+	if not animator then return end
+	safeStop(State.currentVmTrack, 0.1)
+	safeStop(State.currentVmOverlay, 0.1)
+	State.currentVmTrack = nil
+	State.currentVmOverlay = nil
+	vmOneShot = nil
+	destroyTrackSet(State.vmTracks)
+	destroyTrackSet(State.vmWeaponTracks)
+	State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
+	State.vmWeaponTracks = loadTrackSet(animator,
+		AnimDefs.ViewmodelSet(State.currentWeaponStats),
+		Enum.AnimationPriority.Action2)
+
+	local idle = State.vmTracks.Idle
+	if idle then
+		State.currentVmTrack = idle
+		safePlay(idle, 0.1, "Idle")
+	end
+end
+
 local function updateViewmodelWeapon(viewmodel)
 	local rev = State.inventoryRev or 0
 	if Visuals.renderedVmSlot == State.activeSlot
@@ -1022,13 +1048,19 @@ local function updateViewmodelWeapon(viewmodel)
 	if old then old:Destroy() end
 
 	local targetWeapon = weaponNameForSlot(State.activeSlot)
-	if not targetWeapon or targetWeapon == "" then return end
+	if not targetWeapon or targetWeapon == "" then
+		rebuildVmTracks(viewmodel)
+		return
+	end
 
 	-- Registry, not a raw FindFirstChild: targetWeapon is now guaranteed to be
 	-- the canonical class, but routing through Model() keeps the one lookup
 	-- rule in one place when pickups start naming things.
 	local template = WeaponRegistry.Model(targetWeapon)
-	if not template then return end
+	if not template then
+		rebuildVmTracks(viewmodel)
+		return
+	end
 
 	local weapon = template:Clone()
 	weapon.Name = "LocalWeapon"
@@ -1042,11 +1074,15 @@ local function updateViewmodelWeapon(viewmodel)
 	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
 	if not handle then
 		warnOnce("no_primary_" .. targetWeapon, "'%s' has no parts to hold.", targetWeapon)
+		rebuildVmTracks(viewmodel)
 		return
 	end
 
 	local armGrip = vmHand:FindFirstChild(GRIP_ATT)
-	if not armGrip then return end
+	if not armGrip then
+		rebuildVmTracks(viewmodel)
+		return
+	end
 	local weaponGrip = handle:FindFirstChild("GripAttachment")
 
 	-- Motor6D, not RigidConstraint: only Motor6Ds are animatable, and the
@@ -1060,26 +1096,7 @@ local function updateViewmodelWeapon(viewmodel)
 	grip.Parent = vmHand
 
 	-- Weapon poses live on the weapon module, so the set is rebuilt per swap.
-	local animator = getAnimator(viewmodel)
-	if animator then
-		safeStop(State.currentVmTrack, 0.1)
-		safeStop(State.currentVmOverlay, 0.1)
-		State.currentVmTrack = nil
-		State.currentVmOverlay = nil
-		vmOneShot = nil
-		destroyTrackSet(State.vmTracks)
-		destroyTrackSet(State.vmWeaponTracks)
-		State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
-		State.vmWeaponTracks = loadTrackSet(animator,
-			AnimDefs.ViewmodelSet(State.currentWeaponStats),
-			Enum.AnimationPriority.Action2)
-
-		local idle = State.vmTracks.Idle
-		if idle then
-			State.currentVmTrack = idle
-			safePlay(idle, 0.1, "Idle")
-		end
-	end
+	rebuildVmTracks(viewmodel)
 
 	if State.vmWeaponTracks and State.vmWeaponTracks.Equip then
 		Sounds.Push("weapon", "Equip")
@@ -1439,6 +1456,48 @@ local function hipHeightOf(puppet)
 	return hip
 end
 
+-- HOW FAR BELOW THE ROOT THE FEET ARE IN THE POSE PLAYING NOW -- not at
+-- rest. A crouch lowers the torso and folds the legs, and by how much is up
+-- to whoever made the animation; the rest-pose hip height assumes it lowers
+-- the root by exactly what the legs fold, and a crouch that lowers it less
+-- left the feet a stud above the floor. Measured in the root's own space,
+-- so where the root is put this frame does not feed back into it. Legs and
+-- feet only; nil for a rig without either.
+local legParts = setmetatable({}, { __mode = "k" })
+
+local function feetBelowRoot(puppet)
+	local root = puppet.PrimaryPart
+	local legs = legParts[puppet]
+	if not legs then
+		legs = {}
+		for _, part in ipairs(puppet:GetDescendants()) do
+			if part:IsA("BasePart") and part ~= root and not part:FindFirstAncestorOfClass("Accessory")
+				and (part.Name:find("Leg") or part.Name:find("Foot")) then
+				table.insert(legs, part)
+			end
+		end
+		legParts[puppet] = legs
+	end
+	if #legs == 0 then return nil end
+
+	local inv = root.CFrame:Inverse()
+	local lowest = math.huge
+	for _, part in ipairs(legs) do
+		if part.Parent then
+			local cf = inv * part.CFrame
+			local h = part.Size / 2
+			for _, x in ipairs({ -h.X, h.X }) do
+				for _, y in ipairs({ -h.Y, h.Y }) do
+					for _, z in ipairs({ -h.Z, h.Z }) do
+						lowest = math.min(lowest, (cf * Vector3.new(x, y, z)).Y)
+					end
+				end
+			end
+		end
+	end
+	return lowest < math.huge and -lowest or nil
+end
+
 function Visuals.Update(deltaTime)
 	local body   = State.playerBody
 	local puppet = State.playerPuppet
@@ -1478,7 +1537,22 @@ function Visuals.Update(deltaTime)
 		if fch and State.isCrouching then forcedHeight += fch.Value end
 	elseif not lying then
 		local hip = hipHeightOf(puppet)
-		if hip then forcedHeight = hip - body.Size.Y / 2 end
+		if hip then
+			-- On the ground, the feet of the pose playing go on the bottom of
+			-- the hull (feetBelowRoot); in the air the rest pose does, so a
+			-- tucked jump lifts the feet rather than dropping the body.
+			-- Bounded, so a broken animation cannot bury or launch the rig,
+			-- and eased, so stepping between poses does not pop.
+			local reach = hip
+			if State.isGrounded and Config.cl_plantFeet ~= false then
+				local measured = feetBelowRoot(puppet)
+				if measured then reach = math.clamp(measured, hip * 0.3, hip * 1.2) end
+			end
+			local ease = 1 - math.exp(-20 * deltaTime)
+			State.puppetFootReach = (State.puppetFootReach or reach)
+				+ (reach - (State.puppetFootReach or reach)) * ease
+			forcedHeight = State.puppetFootReach - body.Size.Y / 2
+		end
 	end
 
 	if lying then

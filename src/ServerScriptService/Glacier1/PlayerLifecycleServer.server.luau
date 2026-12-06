@@ -80,6 +80,8 @@ end
 -- doesn't lag the trigger -- but the mirror is REPLACED wholesale from here,
 -- never merged. Deltas are where duplication bugs live.
 
+-- Empty hands. "Non" is a loadout's word for an empty slot (Inventory.
+-- IsEmptyName); a mode that wants a starting kit passes its own.
 local DEFAULT_LOADOUT = {
 	primary   = "Non",
 	secondary = "Non",

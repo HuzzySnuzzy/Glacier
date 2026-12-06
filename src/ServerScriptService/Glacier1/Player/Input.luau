@@ -427,22 +427,16 @@ local function applyPressInner(name)
 		end
 
 	elseif name == "invnext" or name == "invprev" then
-		-- The next slot that HOLDS something, wrapping round. Empty slots are
-		-- skipped, so the wheel only ever lands on something in your hands.
+		-- The next slot, empty or not, wrapping round: an empty slot is how
+		-- you put your hands down, so the wheel stops on those too.
 		local step = name == "invnext" and 1 or -1
 		local count = Inventory.ActiveCount()
-		local at = State.activeSlot or 1
-		for _ = 1, count - 1 do
-			at = (at - 1 + step) % count + 1
-			if Inventory.Get(State, at) then
-				selectSlot(at)
-				break
-			end
-		end
+		local at = math.clamp(State.activeSlot or 1, 1, count)
+		selectSlot((at - 1 + step) % count + 1)
 
 	elseif name == "lastinv" then
 		local last = State.lastSlot
-		if last and last ~= State.activeSlot and Inventory.Get(State, last) then
+		if last and last ~= State.activeSlot and last <= Inventory.ActiveCount() then
 			selectSlot(last)
 		end
 

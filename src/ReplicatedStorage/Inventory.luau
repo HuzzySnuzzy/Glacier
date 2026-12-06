@@ -283,6 +283,17 @@ end
 -- LOADOUTS
 --=====================================================================
 
+-- THE EMPTY SLOT, as a loadout spells it. Loadouts cross remotes as tables of
+-- names, where a nil would collapse the table's shape, so "nothing here" is
+-- written "Non" (WeaponCommandsServer, GunGame) -- or none, "-" or "". It
+-- means NO ITEM, not the Non weapon: giving that one filled every slot of a
+-- fresh spawn with a "Non" nobody asked for.
+local EMPTY_NAMES = { non = true, none = true, ["-"] = true, [""] = true }
+
+function Inventory.IsEmptyName(name)
+	return type(name) == "string" and EMPTY_NAMES[string.lower(name:match("^%s*(.-)%s*$"))] == true
+end
+
 -- spec: { primary = "AK47", secondary = "Glock", melee = "Knife" }
 -- Any omitted slot is left EMPTY, not left alone -- a loadout is a complete
 -- statement of what the player carries, so a round-start kit can't silently
@@ -302,7 +313,9 @@ function Inventory.ApplyLoadout(state, spec)
 	local s = slots(state)
 	for i = 1, Inventory.SLOT_COUNT do
 		local entry = byIndex[i]
-		if type(entry) == "string" then
+		if Inventory.IsEmptyName(entry) or (type(entry) == "table" and Inventory.IsEmptyName(entry.class)) then
+			s[i] = nil
+		elseif type(entry) == "string" then
 			s[i] = Inventory.NewItem(entry)
 		elseif type(entry) == "table" then
 			s[i] = Inventory.NewItem(entry.class, entry)
