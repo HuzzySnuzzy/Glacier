@@ -5,9 +5,9 @@
 -- of the engine: they are installed into it when the server starts, from
 --
 --   1. ServerStorage.Packs     packs in the repo (src/ServerStorage/Packs/),
---                              in name order -- the engine's own starter
---                              content is one of these, "Base"
---   2. PackList                packs on Roblox, by asset ID, in list order
+--                              in name order
+--   2. PackList                packs on Roblox, by asset ID, in list order --
+--                              the core content, Glacier1 Base Pack, is one
 --
 -- and from the console with `pack_load <id>`. Every pack goes through the
 -- same install, so a pack that works from the repo works from an asset ID.
@@ -15,7 +15,7 @@
 -- A PACK is a Model or Folder (docs/PACKS.md has the details):
 --
 --   Weapons/    ModuleScripts -> ReplicatedStorage.Weapons
---     ak47        the definition, a module as in Packs/Base/Weapons
+--     ak47        the definition, a module as in docs/examples/Base/Weapons
 --     ak47        (Model, beside the module or inside it) its world
 --                 model -> ReplicatedStorage.ak47, where ItemRegistry.Model
 --                 looks

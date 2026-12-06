@@ -1,6 +1,6 @@
 -- Pipe Club -- Survival pack weapon.
 --
--- The Base pack's Knife, made heavier: slower swings that hit harder, a
+-- The core pack's Knife, made heavier: slower swings that hit harder, a
 -- little more reach, and it slows you down. It borrows the Knife's
 -- animations and sounds, so it needs no assets of its own; give it its own
 -- by replacing those ids. Its world model is the box beside this module.

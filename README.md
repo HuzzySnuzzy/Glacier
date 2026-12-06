@@ -103,8 +103,11 @@ src/
                               player's PlayerGui; its modules are the client
       Console/ menu/ fx/      ScreenGuis, also cloned into PlayerGui
   ServerStorage/
-    Packs/Base/               the starter weapons and items, as a pack
-    Packs/Survival/           scavenging, crafting, building, needs (docs/SURVIVAL.md)
+    Packs/Survival/           scavenging, crafting, building, needs (docs/SURVIVAL.md);
+                              ships off -- `pack_load Survival`
+docs/examples/Base/           the old starter pack, to copy weapons and items from
+                              (not built; the core content is the Glacier1 Base
+                              Pack in PackList)
     Props/                    what Map Tools places
 ```
 

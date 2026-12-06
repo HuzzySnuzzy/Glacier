@@ -72,9 +72,11 @@ Where each part ends up:
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
-that returns its table. Copy `Packs/Base/Weapons/ak47.luau` for a gun and
-`Packs/Base/Items/Apple.luau` for anything else; the comments in those two
-explain every field. The module's name is the item's class: what inventories
+that returns its table. Copy `docs/examples/Base/Weapons/ak47.luau` for a gun
+and `docs/examples/Base/Items/Apple.luau` for anything else; the comments in
+those two explain every field. (`docs/examples/Base` is the old repo starter
+pack, kept to copy from -- grenades and a torch included -- but not built into
+the place: the core content now comes from the Glacier1 Base Pack in PackList.) The module's name is the item's class: what inventories
 store, what `give` takes, and the name its world model is found by.
 
 The world model is optional. Without one the item still works, and is

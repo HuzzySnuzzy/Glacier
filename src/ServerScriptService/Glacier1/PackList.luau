@@ -14,8 +14,9 @@
 -- Also from the console, for trying one out: pack_load <id>, pack_list.
 
 return {
-	126380397734028,   -- GLA1 Base Pack: the core weapons, with their world models.
-	                   -- Overrides ServerStorage.Packs.Base where both have a thing;
-	                   -- Base still supplies the rest (grenades, Torch) and is what
-	                   -- you play with when this cannot load.
+	126380397734028,   -- Glacier1 Base Pack: THE core pack -- the weapons, their
+	                   -- world models, the vehicles. There is no local fallback any
+	                   -- more: if this cannot load, the game has no weapons. (The
+	                   -- old repo Base pack, grenades and Torch included, is kept
+	                   -- in docs/examples/Base to copy from.)
 }

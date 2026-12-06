@@ -172,8 +172,9 @@ the map that loads.
 ## Adding things
 
 - **A weapon or item**: in a pack ([PACKS.md](PACKS.md)): a module in its
-  `Weapons/` or `Items/` returning the table (copy `Packs/Base/Weapons/ak47.luau`
-  or `Packs/Base/Items/Apple.luau`), with its Model inside the module.
+  `Weapons/` or `Items/` returning the table (copy
+  `docs/examples/Base/Weapons/ak47.luau` or `docs/examples/Base/Items/Apple.luau`),
+  with its Model inside the module.
 - **A cvar or command**: `Config.Define` / `Config.Command` in the system that
   owns it. Flags: `REPLICATED` to sync to clients, `CHEAT` to gate behind
   `sv_cheats`.
