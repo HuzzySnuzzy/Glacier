@@ -151,6 +151,30 @@ you and tightens as it settles, and it widens again while you move. It waits
 a `reaction` delay before the first shot, fires in bursts (automatic) or at a
 pace (semi-automatic), side-steps now and then, and reloads.
 
+**Calling out.** When one spots someone, or is hurt by someone, it tells its
+own side (its kind or faction) within `alertRadius` studs: who, and where.
+They turn to it, come at a run to where it was seen, and spot it the moment
+it is in view. One already fighting something in front of it carries on. One
+that was only told does not pass it on until it sees for itself, so word
+spreads as far as eyes do. `sounds.alert` (a SoundKeys key) plays a shout
+with it, if the kind has one.
+
+**Too close.** An armed NPC whose target gets within `retreatRange` studs
+breaks off and sprints (`sprintSpeed`) for somewhere safer: ground 16 to 28
+studs away from the threat, inside its leash, out of the threat's line of
+sight where it can find such a place. It does not shoot while running, then
+turns and fights from there. It does this every 5 to 8 seconds at most.
+
+**Crouching at range.** Settling to shoot at something further than
+`crouchRange`, it may crouch (`crouchChance`, decided again every few
+seconds). Crouched it holds still, aims tighter (`crouchSpread` times its
+spread), and its body, eyes and hit boxes sink by `crouchDrop`. It stands
+again if the target comes inside 70% of that range, and whenever it moves.
+
+**Idle hands.** On its rounds or at its post, an armed NPC now and then looks
+its weapon over (`inspectEvery` seconds apart): the weapon's Inspect
+animation on its arms and its inspect sound, pausing its stroll for it.
+
 **Melee** (`melee`, used when it has no gun) is a blow at `range` studs. It
 lands if you are still in reach after `windup` seconds, measured from where
 players see the NPC (a beat behind the server), not from a step ahead.
@@ -195,7 +219,7 @@ All optional.
 | `weapons` | none | item classes; one at random per spawn |
 | `melee` | none | `{ damage, range, cooldown, windup }` |
 | `animations` | the players' | `{ Idle, Walk, Sprint, Jump, Fall, Melee, Death = asset id }` swaps |
-| `walkSpeed`, `runSpeed` | 10, 16 | a number, or `{ min, max }` rolled per spawn |
+| `walkSpeed`, `runSpeed`, `sprintSpeed` | 10, 16, 26 | a number, or `{ min, max }` rolled per spawn; sprint is for running to cover |
 | `senses` | `"sight"` | or `"omniscient"` |
 | `sight`, `fov`, `noticeTime` | 160, 120, 0.8 | studs, degrees, seconds to spot someone close and dead ahead |
 | `hearing`, `gunHearing` | 14, 110 | studs: a running player's steps; a gunshot |
@@ -204,13 +228,17 @@ All optional.
 | `engageRange` | 140 automatic, 70 otherwise, melee range unarmed | |
 | `reaction`, `spread`, `headshotChance`, `damageScale` | 0.45, 2.5, 0.1, 0.6 | |
 | `burst`, `burstPause`, `pistolPace` | {3, 6}, {0.35, 0.8}, {0.28, 0.55} | |
+| `alertRadius` | 60 | studs its call reaches; 0 keeps quiet |
+| `retreatRange` | 8 | studs: armed, with its target this close, it sprints for cover; 0 never |
+| `crouchRange`, `crouchChance`, `crouchSpread`, `crouchDrop` | 60, 0.6, 0.6, 1.3 | crouching to shoot at range; 0 range never |
+| `inspectEvery` | {20, 45} | seconds between weapon inspects on its rounds; false never |
 | `team` | none | a Team name whose players it ignores |
 | `hostile` | true | false: only fights players who hurt it (it still hunts its `hunts`) |
 | `faction` | none | what it is to other NPCs: `"human"`, `"zombie"`, ... |
 | `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }` |
 | `agentRadius` | 1.8 | the width routes are planned for |
 | `corpseTime` | `sv_npc_corpsetime` | |
-| `sounds` | none | `{ melee = SoundKeys key }`; a gun brings its own |
+| `sounds` | none | `{ melee = key, alert = key }` (SoundKeys); a gun brings its own |
 | `build(puppet, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |
 
 Spawn options: `weapon`, `team`, `roam`, `leash`. `npc` tables carry `id`,

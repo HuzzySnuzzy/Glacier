@@ -177,7 +177,13 @@ It sees only ahead, about 110 degrees wide, and takes a moment to make out
 someone at a distance or at the edge of its view. It hears footsteps only
 close: a run at about 12 studs, a walk (the walk key) at about 5, a crouch at
 about 3, and standing still not at all. Crouch or walk up behind one and it
-will not know you are there. Gunfire it hears from far off. A dead soldier
+will not know you are there. Gunfire it hears from far off.
+
+Soldiers work together. One that spots you, or is shot, calls it to every
+soldier within 60 studs, and they come at a run. Get within about 8 studs of
+one and it breaks off and sprints for cover, then fights from there. At long
+range (past 60 studs) it often crouches to shoot, steadier and lower. On its
+rounds it now and then looks its gun over. A dead soldier
 drops its gun, and sometimes a ration bar, bandage or water bottle. Their
 guns come from the core pack; one this server lacks is skipped.
 

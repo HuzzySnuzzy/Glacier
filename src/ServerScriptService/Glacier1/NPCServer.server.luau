@@ -94,6 +94,7 @@ local DEFAULTS = {
 	helmet = false,
 	walkSpeed = 10,       -- roaming and searching
 	runSpeed = 16,        -- chasing; or { min, max }, rolled per spawn
+	sprintSpeed = 26,     -- breaking off for cover; past sv_maxspeed it plays the sprint
 	weapons = {},         -- item classes; one picked at random per spawn
 	melee = nil,          -- { damage, range, cooldown, windup } -- used when unarmed
 	animations = nil,     -- { Idle/Walk/Sprint/Jump/Fall/Melee/Death = asset id } swaps
@@ -114,6 +115,14 @@ local DEFAULTS = {
 	burst = { 3, 6 },     -- automatic: rounds per burst
 	burstPause = { 0.35, 0.8 },
 	pistolPace = { 0.28, 0.55 }, -- semi-automatic: seconds between shots
+
+	alertRadius = 60,     -- studs its call reaches: its own side learns what it saw; 0 keeps quiet
+	retreatRange = 8,     -- studs: armed, with its target this close, it sprints for safer ground; 0 never
+	crouchRange = 60,     -- studs: armed, fighting from further than this, it may crouch to shoot; 0 never
+	crouchChance = 0.6,   -- how often it does, each time it settles its stance
+	crouchSpread = 0.6,   -- its aim error crouched, times
+	crouchDrop = 1.3,     -- studs the body sinks crouched (the crouch pose's bent legs)
+	inspectEvery = { 20, 45 }, -- seconds between looking its weapon over on its rounds; false never
 
 	roam = 30,            -- studs from its spawn it strolls; 0 stands guard
 	leash = nil,          -- studs from its spawn it will chase to; nil: anywhere
@@ -172,6 +181,11 @@ local function pick(range)
 end
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 local function yawCF(yaw) return CFrame.Angles(0, yaw, 0) end
+
+-- How high its root stands over its feet: lower as it crouches.
+local function rootHeight(npc)
+	return npc.hip - (npc.crouchAmt or 0) * (tonumber(npc.def.crouchDrop) or 0)
+end
 
 --=====================================================================
 -- DEFINITIONS
@@ -372,7 +386,7 @@ end
 local function aimPointOf(plr, head)
 	local other = npcOf(plr)
 	if other then
-		local root = other.pos + Vector3.new(0, other.hip, 0)
+		local root = other.pos + Vector3.new(0, rootHeight(other), 0)
 		return head and (root + Vector3.new(0, 1.5, 0)) or root
 	end
 	local ws = weaponServer()
@@ -392,7 +406,7 @@ end
 local function motionOf(plr)
 	local other = npcOf(plr)
 	if other then
-		return other.pos, flat(other.vel or Vector3.zero).Magnitude, false, other.grounded ~= false
+		return other.pos, flat(other.vel or Vector3.zero).Magnitude, other.crouched == true, other.grounded ~= false
 	end
 	local ws = weaponServer()
 	if ws and ws.MotionNow then
@@ -474,7 +488,7 @@ local function clearLine(from, to)
 end
 
 local function eyeOf(npc)
-	return npc.pos + Vector3.new(0, npc.hip + 1.5, 0)
+	return npc.pos + Vector3.new(0, rootHeight(npc) + 1.5, 0)
 end
 
 local function facingOf(npc)
@@ -968,7 +982,8 @@ local function shoot(npc, now)
 		moving = (point - npc.lastPoint).Magnitude / (now - npc.lastPointAt)
 	end
 	npc.lastPoint, npc.lastPointAt = point, now
-	local spread = def.spread * settle + math.min(moving * 0.08, 3)
+	local spread = def.spread * settle * (npc.crouched and (tonumber(def.crouchSpread) or 1) or 1)
+		+ math.min(moving * 0.08, 3)
 
 	-- The body fires (the client plays its Fire off the shot's own packet).
 	local dir = cone((point - origin).Unit, spread)
@@ -1047,6 +1062,68 @@ local function slotAround(npc, feet)
 end
 
 --=====================================================================
+-- ITS OWN SIDE
+--=====================================================================
+
+-- THE CALL. What it has spotted, or what just hurt it, told to its own side
+-- (its kind or faction) within def.alertRadius: who, and where. They turn
+-- to it, come for it at a run, and spot it the moment it is in view. An
+-- ally already fighting something in front of it carries on. One that was
+-- only told does not pass it on until it sees it for itself, so word
+-- spreads as far as eyes do. At most every ALERT_COOLDOWN.
+local ALERT_COOLDOWN = 4
+local function callOut(npc, threat, point, now)
+	local radius = tonumber(npc.def.alertRadius) or 0
+	if radius <= 0 or npc.def.senses == "omniscient" then return end
+	if typeof(threat) ~= "Instance" or typeof(point) ~= "Vector3" then return end
+	if now < (npc.nextCall or 0) then return end
+	npc.nextCall = now + ALERT_COOLDOWN
+	for _, ally in pairs(live) do
+		if ally ~= npc and ally.alive and friendOf(npc, ally.model)
+			and (ally.pos - npc.pos).Magnitude <= radius
+			and wants(ally, threat) and not friendOf(ally, threat)
+			and not (ally.visible and ally.target) then
+			ally.alertUntil = now + 10
+			ally.calledUntil = now + 8
+			ally.awareness = ally.awareness or setmetatable({}, { __mode = "k" })
+			ally.awareness[threat] = math.max(ally.awareness[threat] or 0, 0.8)
+			ally.target = threat
+			ally.lastSeenPos = point
+			ally.lastSeenAt = now
+		end
+	end
+	local key = npc.def.sounds and npc.def.sounds.alert
+	if key then soundAt(key, eyeOf(npc)) end
+end
+
+-- SOMEWHERE SAFER from a threat standing at `threat` (its feet): ground
+-- 16-28 studs off, away from it (within 70 degrees of straight away),
+-- inside the leash, further from it than here -- best out of its sight,
+-- then far, then straight to run to. nil when nowhere qualifies.
+local function saferSpot(npc, threat)
+	local away = flat(npc.pos - threat)
+	local here = away.Magnitude
+	local base = here > 0.1 and math.atan2(away.Z, away.X) or math.random() * math.pi * 2
+	local threatEye = threat + Vector3.new(0, 4.5, 0)
+	local best, bestScore = nil, -math.huge
+	for _ = 1, 10 do
+		local a = base + rand(-1.2, 1.2)
+		local r = rand(16, 28)
+		local spot = leashed(npc, npc.pos + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+		local ground = groundBelow(spot + Vector3.new(0, 6, 0), 30)
+		if ground then
+			local fromThreat = flat(ground - threat).Magnitude
+			if fromThreat > here + 6 then
+				local hidden = not clearLine(threatEye, ground + Vector3.new(0, npc.hip + 1, 0))
+				local score = fromThreat + (hidden and 30 or 0) + (walkable(npc.pos, ground) and 8 or 0)
+				if score > bestScore then best, bestScore = ground, score end
+			end
+		end
+	end
+	return best
+end
+
+--=====================================================================
 -- THINKING
 --=====================================================================
 
@@ -1071,6 +1148,7 @@ local function think(npc, now, dt)
 			npc.acquiredAt = now
 			npc.nextFire = math.max(npc.nextFire or 0, now + def.reaction * rand(0.7, 1.3))
 			npc.burstLeft = math.floor(pick(def.burst) + 0.5)
+			callOut(npc, seen, point, now)
 		end
 		npc.target = seen
 		npc.visible = true
@@ -1101,6 +1179,31 @@ local function think(npc, now, dt)
 		npc.state = "search"
 	end
 
+	-- TOO CLOSE. Armed, with what it is fighting on top of it, it breaks off
+	-- and sprints for somewhere safer (saferSpot) -- out of its sight if
+	-- there is such a place -- then turns and fights from there. Every few
+	-- seconds at most, so it cannot be herded about forever.
+	if npc.retreatUntil and (now >= npc.retreatUntil or not (npc.target and targetAlive(npc.target))
+		or (npc.retreatGoal and flat(npc.retreatGoal - npc.pos).Magnitude < 3)) then
+		npc.retreatUntil, npc.retreatGoal = nil, nil
+	end
+	local retreatRange = tonumber(def.retreatRange) or 0
+	if not npc.retreatUntil and npc.stats and retreatRange > 0 and seen and dist and dist < retreatRange
+		and now >= (npc.nextRetreat or 0) then
+		npc.nextRetreat = now + rand(5, 8)
+		local goal = saferSpot(npc, motionOf(seen) or point)
+		if goal then
+			npc.retreatGoal = goal
+			npc.retreatUntil = now + 4
+			stop(npc)
+			travelTo(npc, goal, now)
+		end
+	end
+	if npc.retreatUntil then npc.state = "retreat" end
+
+	-- Crouched only while it stands and shoots.
+	if npc.state ~= "attack" then npc.crouched = false end
+
 	npc.faceMove = true
 	if npc.state == "attack" then
 		npc.faceMove = false
@@ -1116,9 +1219,22 @@ local function think(npc, now, dt)
 			if was ~= "attack" then
 				stop(npc)
 				npc.nextStrafe = now + rand(0.8, 2)
+				npc.nextStance = 0
 			end
+			-- LONG RANGE: it may settle into a crouch for a steadier aim
+			-- (crouchSpread), decided afresh every few seconds; up again if
+			-- the target comes in close.
+			local crouchRange = tonumber(def.crouchRange) or 0
+			if now >= (npc.nextStance or 0) then
+				npc.nextStance = now + rand(3, 6)
+				npc.crouched = crouchRange > 0 and dist ~= nil and dist > crouchRange
+					and math.random() < (tonumber(def.crouchChance) or 0.6)
+			end
+			if npc.crouched and dist and dist < crouchRange * 0.7 then npc.crouched = false end
+			if npc.crouched then
+				stop(npc)
 			-- A side-step now and then, so it is not a standing target.
-			if now >= (npc.nextStrafe or 0) then
+			elseif now >= (npc.nextStrafe or 0) then
 				npc.nextStrafe = now + rand(1.5, 3.5)
 				local right = yawCF(npc.yaw).RightVector
 				local spot = leashed(npc, npc.pos + right * (math.random() < 0.5 and -1 or 1) * rand(3, 7))
@@ -1131,8 +1247,14 @@ local function think(npc, now, dt)
 		-- Close in on melee: its own place round them.
 		if not npc.stats and (feet - npc.pos).Magnitude < 12 then feet = slotAround(npc, feet) end
 		travelTo(npc, feet, now)
+	elseif npc.state == "retreat" then
+		npc.moveSpeed = npc.sprintSpeed or npc.runSpeed
+		if npc.retreatGoal and not npc.waypoints and not npc.computing then
+			travelTo(npc, npc.retreatGoal, now)
+		end
 	elseif npc.state == "search" then
-		npc.moveSpeed = npc.walkSpeed
+		-- Called to it by its own side: at a run.
+		npc.moveSpeed = (now < (npc.calledUntil or 0)) and npc.runSpeed or npc.walkSpeed
 		local goal = npc.lastSeenPos and leashed(npc, npc.lastSeenPos - Vector3.new(0, 4.5, 0))
 		if goal and flat(goal - npc.pos).Magnitude > 3 then
 			travelTo(npc, goal, now)
@@ -1171,6 +1293,21 @@ local function think(npc, now, dt)
 			stop(npc)
 		end
 	end
+
+	-- IDLE HANDS. On its rounds or its post, now and then it looks its weapon
+	-- over (the weapon's Inspect, on its arms), pausing its stroll for it.
+	-- Not straight after a fight: the clock is held off while it is busy.
+	if npc.nextInspect then
+		if npc.state ~= "roam" and npc.state ~= "guard" then
+			npc.nextInspect = math.max(npc.nextInspect, now + 8)
+		elseif npc.stats and now >= npc.nextInspect and not (npc.reloadUntil and now < npc.reloadUntil) then
+			npc.nextInspect = now + (pick(def.inspectEvery) or 30)
+			oneShot(npc, "Inspect")
+			local key = weaponSoundKey(npc.stats, "Inspect")
+			if key then soundAt(key, npc.pos) end
+			npc.nextRoam = math.max(npc.nextRoam or 0, now + 3)
+		end
+	end
 end
 
 --=====================================================================
@@ -1190,6 +1327,10 @@ local function animState(npc)
 	end
 	local speed = flat(npc.vel).Magnitude
 	local run = tonumber(Config.Values.sv_maxspeed) or 22.7
+	if npc.crouched then
+		if speed < 1 then return "CrouchIdle", 1 end
+		return "CrouchWalk", math.clamp(speed / math.max(run, 0.01), 0.1, 2)
+	end
 	if speed < 1 then return "Idle", 1 end
 	-- The run is measured against the sprint speed it is for, as a
 	-- player's is (Visuals, cycleRatio), or it plays too fast.
@@ -1201,7 +1342,7 @@ local function animState(npc)
 end
 
 local function rootCF(npc)
-	return CFrame.new(npc.pos + Vector3.new(0, npc.hip, 0)) * yawCF(npc.yaw)
+	return CFrame.new(npc.pos + Vector3.new(0, rootHeight(npc), 0)) * yawCF(npc.yaw)
 end
 
 local function recordHistory(npc, t)
@@ -1277,6 +1418,8 @@ local function step(npc, now, dt)
 		turnToward(npc, npc.pos + npc.vel, dt, 480)
 	end
 	npc.pitch += (pitchTo - npc.pitch) * math.clamp(dt * 10, 0, 1)
+	-- Into and out of a crouch over a moment, not in one frame.
+	npc.crouchAmt = (npc.crouchAmt or 0) + ((npc.crouched and 1 or 0) - (npc.crouchAmt or 0)) * math.clamp(dt * 8, 0, 1)
 
 	-- Off the map.
 	if npc.pos.Y < workspace.FallenPartsDestroyHeight + 20 then
@@ -1324,6 +1467,7 @@ Health.Damaged.Event:Connect(function(model, _, attacker)
 	-- A player, or another NPC (a soldier's round in a zed, a zed's claws in
 	-- a soldier) -- not one of its own side.
 	if (isPlayer(attacker) or npcOf(attacker)) and not friendOf(npc, attacker) then
+		callOut(npc, attacker, aimPointOf(attacker, false) or npc.pos, now)
 		npc.grudge = npc.grudge or setmetatable({}, { __mode = "k" })
 		npc.grudge[attacker] = true
 		npc.awareness = npc.awareness or setmetatable({}, { __mode = "k" })
@@ -1445,6 +1589,9 @@ function API.Spawn(name, where, opts)
 		leash = tonumber(opts.leash) or def.leash,
 		walkSpeed = pick(def.walkSpeed),
 		runSpeed = pick(def.runSpeed),
+		sprintSpeed = pick(def.sprintSpeed),
+		nextInspect = def.inspectEvery and (os.clock() + (pick(def.inspectEvery) or 30)) or nil,
+		crouchAmt = 0,
 		moveSpeed = 0,
 		pos = cf.Position,
 		yaw = yaw,
