@@ -29,6 +29,7 @@ local Debris            = game:GetService("Debris")
 
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil   = require(ReplicatedStorage:WaitForChild("Recoil"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local Health    = require(script.Parent:WaitForChild("Health"))
@@ -207,7 +208,9 @@ local function speedAt(p, t)
 	local dt = b.t - a.t
 	if dt <= 0 then return 0 end
 	local d = b.cf.Position - a.cf.Position
-	return Vector3.new(d.X, 0, d.Z).Magnitude / dt
+	-- Per GAME second, as the client's own velocity is: the history is in
+	-- real (server) time, and in slow motion a runner covers less of it.
+	return Vector3.new(d.X, 0, d.Z).Magnitude / dt / GameClock.Scale()
 end
 
 if PuppetSync then
@@ -260,7 +263,7 @@ task.spawn(function()
 	Registry.Lifecycle.Spawned:Connect(function(p)
 		local session = sessions[p]
 		if not session then return end
-		Recoil.reset(session.recoil, workspace:GetServerTimeNow())
+		Recoil.reset(session.recoil, GameClock.Now())
 		session.ammo = {}
 		syncRecoil(p, true)
 	end)
@@ -682,13 +685,16 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	end
 
 	-- ---- rate limit ----
-	-- Server clock throughout, never os.clock(): wall time drifts from
-	-- gameTime under host_timescale and desyncs the limiter from the recoil.
+	-- GAME time (GameClock), as the client's gameTime it fires by: at
+	-- host_timescale 2 it fires twice as often in real seconds, and the
+	-- limiter and the recoil must agree with it. (Rewinding for lag
+	-- compensation, below, stays on the server's real clock.)
+	local gameNow = GameClock.Now()
 	local interval = 60 / math.max(s.fireRate or 600, 1)
-	if serverNow - session.lastFire < interval * RATE_TOLERANCE then
+	if gameNow - session.lastFire < interval * RATE_TOLERANCE then
 		return reject()
 	end
-	session.lastFire = serverNow
+	session.lastFire = gameNow
 
 	-- ---- ammo ----
 	-- Spent on the ITEM where there is one, so the count travels with the
@@ -731,7 +737,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 
 	local cfg   = getCfg()
 	local seed  = Recoil.shotSeed(session.salt, st.shotId)
-	local punch = Recoil.fire(st, serverNow, s, cfg, seed)
+	local punch = Recoil.fire(st, gameNow, s, cfg, seed)
 
 	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
 	local inacc = Recoil.inaccuracy(st, s,
@@ -825,11 +831,11 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName)
 
 	-- Ignore repeat requests inside the reload window so a client can't refill
 	-- by spamming R.
-	local now = workspace:GetServerTimeNow()
+	local now = GameClock.Now()
 	if now < (session.reloadEnd or -1e9) then return end
 	session.reloadEnd = now + (s.reloadTime or 2)
 
-	task.delay(s.reloadTime or 2, function()
+	GameClock.Delay(s.reloadTime or 2, function()
 		local live = sessions[p]
 		if not live then return end
 
@@ -854,7 +860,7 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName)
 
 		-- Fresh mag, fresh spray. Push the reset so the client re-enters the
 		-- pattern at the same index we do.
-		Recoil.reset(live.recoil, workspace:GetServerTimeNow())
+		Recoil.reset(live.recoil, GameClock.Now())
 		syncRecoil(p, false)
 	end)
 end)
@@ -977,7 +983,7 @@ function WeaponServer.ClearHistory(p)
 	if history[p] then table.clear(history[p]) end
 	local session = sessions[p]
 	if session then
-		Recoil.reset(session.recoil, workspace:GetServerTimeNow())
+		Recoil.reset(session.recoil, GameClock.Now())
 		session.ammo = {}
 	end
 end
@@ -985,7 +991,7 @@ end
 function WeaponServer.ResetRecoil(p)
 	local session = sessions[p]
 	if not session then return end
-	Recoil.reset(session.recoil, workspace:GetServerTimeNow())
+	Recoil.reset(session.recoil, GameClock.Now())
 	syncRecoil(p, false)
 end
 

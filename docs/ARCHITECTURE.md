@@ -28,6 +28,7 @@ Pure data and rules, required by both VMs.
 | `ItemRegistry` | Name → definition for everything you can hold. Modules in `ReplicatedStorage.Weapons` and `.Items`, which packs fill at boot (and later: the folders are watched); world models are Models named by class at the ReplicatedStorage root. `WeaponRegistry` forwards here. |
 | `Inventory`    | Slots as items, not strings. Shared so the client predicts what the server decides. Up to ten slots (keys 1-9, 0); `mp_slots` is how many are in play (default 4) and `mp_slotrules` whether each weapon keeps to its named slot (`strict`, CS) or anything goes anywhere as a stack (`free`). |
 | `VehicleDefs`, `GrenadeDefs`, `Recoil`, `AnimDefs`, `SoundKeys`, `WeaponTuning`, `AssetId` | Definitions and pure functions for their systems. |
+| `GameClock` | Game time: real time times `host_timescale`, added up each frame, on each side. Every gameplay timer counts in it (see Time, below). |
 | `NPCKindFields`, `NPCLook` | What an NPC kind's settings can change (read by NPCServer and Dev Tools' NPCs tab), and a look turned into a HumanoidDescription (NPCServer dresses NPCs with it; the tab's Preview builds the same). |
 | `BulletPath` | Where a bullet goes after it meets something: through it (penetration), off it (ricochet, rolled from the shot's seed) or no further. Run by WeaponServer to decide and by the shooter's client to draw the same path. See docs/BULLETS.md. |
 
@@ -130,6 +131,45 @@ through State rather than to each other wherever they can.
 reach the client modules through `Glacier.ClientFolder()` -- never their own
 search -- because a second copy of `Input` has different events and every key
 wired through it would silently do nothing.
+
+## Time
+
+**Everything that plays follows `host_timescale`.** There are two clocks:
+
+- **Game time.** Real time times the scale.
+  - On a client it is `State.gameTime`: movement, animations, recoil, view
+    bob, tracers, vehicles.
+  - Everywhere else it is `ReplicatedStorage.GameClock`: `Now()`, `Wait()`,
+    `Delay()`, `Debris()`.
+  - Gameplay timers count in it: NPCs (moves, thinking, reaction, melee,
+    corpses), spawners, the server's fire-rate limit, recoil and reload,
+    grenades (fuse and flight), prop, dummy and player respawns, use and
+    item cooldowns, weapon drops, gamemode respawns, `mp_restartgame`,
+    effect lifetimes, region fades and ambience, and a pack's own timers
+    (Entropy's needs, breath, sickness, refills).
+- **Real time** (`os.clock`, server time) is for what must not slow:
+  - menus, the console and the HUD's own animations;
+  - spam guards on what a client sends;
+  - the network: lag compensation rewinds by server time, and interpolation
+    buffers run on real time;
+  - the ramp that moves the scale (`TimeScaleServer`).
+
+Each side counts its own game time, so never compare a server game time
+with a client's.
+
+**Sound.** Its speed, and so its pitch, is times the scale, as in Source.
+This covers the engine's one-shots and loops, vehicles and region ambience.
+
+**Roblox's physics** has no time scale, so it is given one.
+`TimeScaleServer` sets gravity to the scale squared, and multiplies each
+loose part's velocity by every change of the scale: the server's parts
+there, a client's own shards in `Player/TimeScaleFX`. A dropped gun then
+falls, bounces and slides along the same path, slower. Particle emitters'
+`TimeScale` follows it too.
+
+**The safety.** It puts the scale back to 1 after 30 seconds, but only for
+slow motion an effect started (the `SetTimescale` bindable) that never came
+back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
 
 ## The network surface
 

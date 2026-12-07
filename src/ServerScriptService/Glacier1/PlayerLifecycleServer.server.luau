@@ -15,6 +15,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 -- Safe from here: Glacier requires nothing at load, and it reaches this module
@@ -170,7 +171,7 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 		local auto = Config.Values.mp_autorespawn == true
 		if auto or Config.Values.mp_respawn then
 			local delay = auto and Config.Values.mp_autorespawn_delay or Config.Values.mp_respawnwavetime
-			task.delay(math.max(tonumber(delay) or 3, 0), function()
+			GameClock.Delay(math.max(tonumber(delay) or 3, 0), function()
 				if not victim.Parent then return end
 				-- Already back (the gamemode respawned them, or they pressed
 				-- Join): nothing to do, and respawning would replace that body.
@@ -189,7 +190,7 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 		end
 	elseif Config.Values.mp_respawn and not model:GetAttribute("NPC") then
 		-- (An NPC stays dead: NPCServer buries it.)
-		task.delay(Config.Values.mp_respawnwavetime, function()
+		GameClock.Delay(Config.Values.mp_respawnwavetime, function()
 			if model.Parent then Health.Revive(model) end
 		end)
 	end

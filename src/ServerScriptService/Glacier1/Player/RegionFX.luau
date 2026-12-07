@@ -23,6 +23,7 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
@@ -128,7 +129,7 @@ end
 
 -- Each frame: fades in progress, a step further.
 local function stepFades()
-	local now = os.clock()
+	local now = GameClock.Now()
 	for obj, per in pairs(managed) do
 		if obj.Parent == nil then
 			managed[obj] = nil
@@ -160,7 +161,7 @@ local function stepFades()
 end
 
 local function applyLook(stack, fade)
-	local now = os.clock()
+	local now = GameClock.Now()
 	for _, group in ipairs(Fields.groups) do
 		if group.target ~= "Ambience" then
 			for _, field in ipairs(group.fields) do
@@ -219,12 +220,14 @@ local function newSound(id, looped)
 end
 
 local function stepAmbience()
-	local now = os.clock()
+	local now = GameClock.Now()
 	local m = master()
 	if loop then
 		local a = loop.fade > 0 and math.clamp((now - loop.t0) / loop.fade, 0, 1) or 1
 		loop.level = loop.from + (loop.to - loop.from) * a
 		loop.sound.Volume = loop.level * m
+		-- Slow motion lowers it, as every other sound.
+		loop.sound.PlaybackSpeed = GameClock.Scale()
 	end
 	for i = #fadingOut, 1, -1 do
 		local f = fadingOut[i]
@@ -251,7 +254,7 @@ local function rand(lo, hi)
 end
 
 local function applySound(stack, fade)
-	local now = os.clock()
+	local now = GameClock.Now()
 	local id = content(valueOf(stack, "Ambience_Loop"))
 	local volume = tonumber(valueOf(stack, "Ambience_LoopVolume")) or 0.5
 
@@ -288,8 +291,9 @@ local function applySound(stack, fade)
 		local s = newSound(oneShots.ids[math.random(1, #oneShots.ids)], false)
 		s.Volume = (tonumber(valueOf(stack, "Ambience_OneShotVolume")) or 0.5) * master()
 		s.Ended:Connect(function() s:Destroy() end)
+		s.PlaybackSpeed = GameClock.Scale()
 		s:Play()
-		task.delay(60, function() if s.Parent then s:Destroy() end end)
+		task.delay(60 / GameClock.Scale(), function() if s.Parent then s:Destroy() end end)
 	end
 end
 

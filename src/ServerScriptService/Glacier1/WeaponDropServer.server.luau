@@ -19,6 +19,7 @@
 local Players           = game:GetService("Players")
 local PhysicsService    = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config         = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier        = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -233,14 +234,14 @@ local function spawnPickup(item, cframe, velocity, owner)
 		item    = item,
 		class   = item.class,
 		owner   = owner,
-		time    = os.clock(),
+		time    = GameClock.Now(),
 	}
 
 	cullOldest()
 
 	local lifetime = Config.Get("sv_pickupLifetime") or 0
 	if lifetime > 0 then
-		task.delay(lifetime, function()
+		GameClock.Delay(lifetime, function()
 			-- Re-checked rather than cancelled on pickup: the table entry is
 			-- gone by then, so a taken weapon simply falls through this.
 			if pickups[object] then destroyPickup(object) end
@@ -362,7 +363,7 @@ local function nearestPickup(plr)
 	if not from then return nil, nil, "you have no body" end
 
 	local ownerDelay = Config.Get("sv_pickupOwnerDelay") or 0
-	local now = os.clock()
+	local now = GameClock.Now()
 	local floor = workspace.FallenPartsDestroyHeight
 
 	local best, bestDist

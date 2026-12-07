@@ -43,6 +43,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -109,7 +110,7 @@ local function setReady(plr, id, at)
 	local count = 0
 	for _ in pairs(byId) do count += 1 end
 	if count > PRUNE_ABOVE then
-		local now = os.clock()
+		local now = GameClock.Now()
 		for key, readyAtTime in pairs(byId) do
 			if readyAtTime <= now then byId[key] = nil end
 		end
@@ -255,7 +256,7 @@ UseItem.OnServerEvent:Connect(function(plr, slot, hint)
 	-- Off the wire, so it is a short string or it is nothing at all.
 	if type(hint) ~= "string" or #hint > 16 then hint = nil end
 
-	local ok, why = useItem(plr, slot, os.clock(), hint)
+	local ok, why = useItem(plr, slot, GameClock.Now(), hint)   -- cooldowns: game time
 	-- Silent on refusal. This fires from a held trigger, so a message per
 	-- rejected press would be a wall of text on an empty slot -- unlike the
 	-- vehicle use key, which is a single deliberate press.
@@ -273,7 +274,7 @@ end)
 local ItemServer = {}
 
 function ItemServer.Use(plr, slot)
-	return useItem(plr, slot, os.clock())
+	return useItem(plr, slot, GameClock.Now())
 end
 
 Registry.ItemServer = ItemServer

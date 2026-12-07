@@ -21,6 +21,7 @@
 -- Signals: Glacier.On("PropBroken", function(instance, attacker) end).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 
@@ -203,7 +204,7 @@ function API.Break(inst, attacker, opts)
 	if respawn > 0 then
 		local token = {}
 		repairs[root] = token
-		task.delay(respawn, function()
+		GameClock.Delay(respawn, function()
 			if repairs[root] == token and root.Parent then API.Repair(root) end
 		end)
 	end

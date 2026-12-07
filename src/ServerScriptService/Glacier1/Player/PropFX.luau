@@ -16,6 +16,7 @@
 -- going at once from flooding the client.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -54,7 +55,7 @@ local function track(shard)
 	while #live > MAX_LIVE do
 		retire(table.remove(live, 1))
 	end
-	task.delay(LIFE * rng:NextNumber(0.8, 1.2), function()
+	GameClock.Delay(LIFE * rng:NextNumber(0.8, 1.2), function()
 		if not shard.Parent then return end
 		local tween = TweenService:Create(shard, TweenInfo.new(FADE), { Transparency = 1 })
 		tween:Play()
@@ -131,7 +132,7 @@ local function playSound(id, at)
 	sound.RollOffMaxDistance = 220
 	sound.Parent = holder
 	sound:Play()
-	task.delay(4, function() holder:Destroy() end)
+	GameClock.Delay(4, function() holder:Destroy() end)
 end
 
 local function onBreak(packet)

@@ -27,6 +27,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Registry    = require(script.Parent:WaitForChild("Registry"))
 local Config      = require(ReplicatedStorage:WaitForChild("Config"))
@@ -594,7 +595,7 @@ task.spawn(function()
 		task.wait(1 / SETTLE_HZ)
 
 		local now = os.clock()
-		local dt = math.clamp(now - last, 1 / 240, 0.25)
+		local dt = GameClock.Delta(math.clamp(now - last, 1 / 240, 0.25))   -- an empty car settles in game time
 		last = now
 
 		for model, entry in pairs(vehicles) do

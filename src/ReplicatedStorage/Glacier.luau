@@ -199,6 +199,7 @@ local MODULES = {
 	WeaponRegistry = { vm = "both",   get = sharedModule("WeaponRegistry") },
 	AnimDefs       = { vm = "both",   get = sharedModule("AnimDefs") },
 	Recoil         = { vm = "both",   get = sharedModule("Recoil") },
+	GameClock      = { vm = "both",   get = sharedModule("GameClock") },  -- game time at host_timescale
 	SoundKeys      = { vm = "both",   get = sharedModule("SoundKeys") },
 	WeaponTuning   = { vm = "both",   get = sharedModule("WeaponTuning") },
 

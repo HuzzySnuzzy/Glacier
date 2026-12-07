@@ -79,6 +79,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local KindFields = require(ReplicatedStorage:WaitForChild("NPCKindFields"))
 local NPCLook = require(ReplicatedStorage:WaitForChild("NPCLook"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
@@ -919,13 +920,13 @@ local function moveBody(npc, dt)
 	if delta.Magnitude > 1e-4 and landBound(npc) and wet(pos) and not wet(npc.pos) then
 		pos = npc.pos
 		npc.vel = Vector3.zero
-		npc.atShore = os.clock()
+		npc.atShore = GameClock.Now()
 	end
 
 	if npc.jump and npc.grounded then
 		npc.vy = tonumber(Config.Values.sv_jump_impulse) or 24.4
 		npc.grounded = false
-		npc.jumpedAt = os.clock()
+		npc.jumpedAt = GameClock.Now()
 		-- A running jump: at its pace towards where it is going, even from
 		-- a standstill against what it is jumping onto.
 		if desired.Magnitude > flat(npc.vel).Magnitude then
@@ -1128,7 +1129,7 @@ local function travelTo(npc, goal, now)
 			-- Nowhere to go from here. Head straight at it, and give the
 			-- pathfinder a moment before asking again.
 			directTo(npc, goal)
-			npc.nextPathAt = os.clock() + 1.5
+			npc.nextPathAt = GameClock.Now() + 1.5
 		end
 	end)
 end
@@ -1371,7 +1372,7 @@ local function melee(npc, now)
 	npc.nextMelee = now + (m.cooldown or 1.2)
 	oneShot(npc, "Melee")
 
-	task.delay(m.windup or 0.3, function()
+	GameClock.Delay(m.windup or 0.3, function()
 		if not npc.alive or not targetAlive(target) then return end
 		local p2 = aimPointOf(target, false)
 		if not p2 then return end
@@ -1756,7 +1757,7 @@ local JUMP_POSE_TIME = 0.31
 local function animState(npc)
 	if npc.gliding then return "Idle", 1 end
 	if not npc.grounded then
-		local since = os.clock() - (npc.jumpedAt or -math.huge)
+		local since = GameClock.Now() - (npc.jumpedAt or -math.huge)
 		return (since < JUMP_POSE_TIME) and "Jump" or "Fall", 1
 	end
 	local speed = flat(npc.vel).Magnitude
@@ -1866,7 +1867,7 @@ end
 --=====================================================================
 
 local function bury(npc, delay)
-	task.delay(delay, function()
+	GameClock.Delay(delay, function()
 		if npc.body and npc.body.Parent then npc.body:Destroy() end
 	end)
 end
@@ -1897,7 +1898,7 @@ Health.Damaged.Event:Connect(function(model, _, attacker)
 	local npc = live[model]
 	if not npc or not npc.alive then return end
 	if npc.ignorePlayers and isPlayer(attacker) then return end
-	local now = os.clock()
+	local now = GameClock.Now()
 	npc.alertUntil = now + 8
 	-- A player, or another NPC (a soldier's round in a zed, a zed's claws in
 	-- a soldier) -- not one of its own side.
@@ -1919,14 +1920,14 @@ end)
 
 -- Gunfire within earshot: it turns to it, and (hostile) goes to see.
 task.spawn(function()
-	local deadline = os.clock() + 30
+	local deadline = os.clock() + 30   -- real time: waiting for a script to start
 	while not (weaponServer() and weaponServer().Shot) do
 		if os.clock() > deadline then return end
 		task.wait(0.5)
 	end
 	weaponServer().Shot:Connect(function(shooter, origin)
 		if typeof(origin) ~= "Vector3" then return end
-		local now = os.clock()
+		local now = GameClock.Now()
 		local byPlayer = isPlayer(shooter)
 		for _, npc in pairs(live) do
 			if npc.alive and npc.def.senses ~= "omniscient"
@@ -2029,7 +2030,7 @@ function API.Spawn(name, where, opts)
 		walkSpeed = pick(def.walkSpeed),
 		runSpeed = pick(def.runSpeed),
 		sprintSpeed = pick(def.sprintSpeed),
-		nextInspect = def.inspectEvery and (os.clock() + (pick(def.inspectEvery) or 30)) or nil,
+		nextInspect = def.inspectEvery and (GameClock.Now() + (pick(def.inspectEvery) or 30)) or nil,
 		crouchAmt = 0,
 		moveSpeed = 0,
 		pos = cf.Position,
@@ -2156,13 +2157,18 @@ end
 
 Registry.NPC = API
 
-local lastStep = os.clock()
+-- GAME TIME (GameClock, host_timescale) for everything an NPC does: its
+-- moves, its thinking, its every timer. REAL time for how often the world is
+-- told -- the history its hit boxes are rewound through, the server's copy
+-- of its body, its state to clients -- which are the network's pace.
+local lastStep = GameClock.Now()
 local nextSync, nextPlace, nextRecord = 0, 0, 0
 RunService.Heartbeat:Connect(function()
 	frameNo += 1
-	local now = os.clock()
+	local now = GameClock.Now()
 	local dt = math.min(now - lastStep, 0.1)
 	lastStep = now
+	local real = os.clock()
 	for puppet, npc in pairs(live) do
 		if not npc.body.Parent then
 			live[puppet] = nil
@@ -2176,16 +2182,16 @@ RunService.Heartbeat:Connect(function()
 	end
 
 	local serverNow = workspace:GetServerTimeNow()
-	if now >= nextRecord then
-		nextRecord = now + 1 / 30
+	if real >= nextRecord then
+		nextRecord = real + 1 / 30
 		for _, npc in pairs(live) do recordHistory(npc, serverNow) end
 	end
-	if now >= nextPlace then
-		nextPlace = now + PLACE_EVERY
+	if real >= nextPlace then
+		nextPlace = real + PLACE_EVERY
 		for _, npc in pairs(live) do place(npc) end
 	end
-	if now >= nextSync and next(live) ~= nil then
-		nextSync = now + SYNC_EVERY
+	if real >= nextSync and next(live) ~= nil then
+		nextSync = real + SYNC_EVERY
 		local batch = {}
 		for puppet, npc in pairs(live) do
 			local anim, speed = animState(npc)

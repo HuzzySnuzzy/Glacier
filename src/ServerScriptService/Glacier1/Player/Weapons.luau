@@ -28,6 +28,7 @@
 -- request to the server, which is the only side that may act on it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config  = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil  = require(ReplicatedStorage:WaitForChild("Recoil"))
@@ -41,7 +42,7 @@ local Interact = require(script.Parent.Interact)
 local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Players = game:GetService("Players")
-local clientUseReady = setmetatable({}, { __mode = "k" })   -- [instance] = os.clock(), for UseCooldown
+local clientUseReady = setmetatable({}, { __mode = "k" })   -- [instance] = GameClock.Now(), for UseCooldown
 -- A thing that takes items (UseRequires / UseConsumes) runs its client OnUse
 -- only once the server has said yes (UseResult): the server is the one that
 -- knows whether you had them. [instance] = os.clock() it stops waiting at.
@@ -52,7 +53,7 @@ local awaitingUse = setmetatable({}, { __mode = "k" })
 -- here as the server holds the real use to it.
 local function runClientUse(inst)
 	local cooldown = tonumber(inst:GetAttribute("UseCooldown")) or 0
-	local now = os.clock()
+	local now = GameClock.Now()   -- a cooldown is game time, as on the server
 	if clientUseReady[inst] and now < clientUseReady[inst] then return end
 	if cooldown > 0 then clientUseReady[inst] = now + cooldown end
 	PropBehavior.Call(inst, "client", "OnUse", {

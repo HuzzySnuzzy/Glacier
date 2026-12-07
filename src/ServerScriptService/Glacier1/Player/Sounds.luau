@@ -125,6 +125,12 @@ local function acquire()
 	return p
 end
 
+-- SLOW MOTION LOWERS EVERY SOUND, as in Source: its speed (and so its pitch)
+-- times host_timescale, set as it starts (a loop's, every time it is set).
+local function scaled(speed)
+	return speed * (State.timeScale or 1)
+end
+
 local function play(id, volume, pitch)
 	-- NORMALISED, the same way animation ids are. A weapon or item written
 	-- with a bare number here used to assign it straight onto the player and
@@ -143,7 +149,7 @@ local function play(id, volume, pitch)
 	local p = acquire()
 	p.Asset = asset
 	p.Volume = math.clamp(volume * (Config.volume or 1), 0, 10)
-	p.PlaybackSpeed = math.clamp(pitch, 0.05, 20)
+	p.PlaybackSpeed = scaled(math.clamp(pitch, 0.05, 20))
 	-- AudioPlayer:Play() resumes from TimePosition; Sound:Play() rewound.
 	p.TimePosition = 0
 	p:Play()
@@ -188,7 +194,7 @@ function Sounds.PlayAt(key, position, pitch, volScale)
 	p.Asset = id
 	p.Volume = math.clamp(
 		def.volume * (volScale or 1) * (Config.volume or 1), 0, 10)
-	p.PlaybackSpeed = math.clamp(pitch or 1, 0.05, 20)
+	p.PlaybackSpeed = scaled(math.clamp(pitch or 1, 0.05, 20))
 	p.TimePosition = 0
 	p:Play()
 end
@@ -427,7 +433,7 @@ function Sounds.SetLoop(channel, key, pitch, volScale, gain)
 			p.Asset = asset
 			p.TimePosition = 0
 		end
-		p.PlaybackSpeed = pitch
+		p.PlaybackSpeed = scaled(pitch)
 		p.Volume = math.clamp(volScale * (gain or def.volume) * (Config.volume or 1), 0, 10)
 		if not p.IsPlaying then p:Play() end
 	elseif p.IsPlaying then
@@ -517,7 +523,7 @@ local function applyRemote(userId, loop)
 		p.Asset = asset
 		p.TimePosition = 0
 	end
-	p.PlaybackSpeed = math.clamp(loop.pitch, 0.5, 2)
+	p.PlaybackSpeed = scaled(math.clamp(loop.pitch, 0.5, 2))
 	p.Volume = math.clamp(def.volume * loop.vol * (Config.volume or 1), 0, 10)
 	if not p.IsPlaying then p:Play() end
 end

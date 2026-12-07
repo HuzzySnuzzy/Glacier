@@ -50,6 +50,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -481,7 +482,7 @@ task.spawn(function()
 		if next(spawners) ~= nil and npcApi() and Config.Values.sv_npc_spawners ~= false then
 			refreshSightFilter()
 			local list = viewers()
-			local now = os.clock()
+			local now = GameClock.Now()   -- respawns, delays, timeouts: game time
 			for part, s in pairs(spawners) do
 				if not part:IsDescendantOf(workspace) then
 					onUntagged(part)
@@ -518,7 +519,7 @@ Config.Command("npc_spawners", {
 					if slot.backAt and (not nextBack or slot.backAt < nextBack) then nextBack = slot.backAt end
 				end
 			end
-			local back = nextBack and ("  next back in %ds"):format(math.max(0, math.ceil(nextBack - os.clock()))) or ""
+			local back = nextBack and ("  next back in %ds"):format(math.max(0, math.ceil(nextBack - GameClock.Now()))) or ""
 			table.insert(lines, ("  %-20s %-10s %d/%d live  %d dead  %s  respawn %s%s%s"):format(
 				part.Name, tostring(attr(part, "Kind")), alive, #s.slots, dead,
 				s.active and "awake" or "asleep", tostring(attr(part, "Respawn")), back,

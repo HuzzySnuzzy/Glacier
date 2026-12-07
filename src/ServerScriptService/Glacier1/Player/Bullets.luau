@@ -13,6 +13,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local Debris            = game:GetService("Debris")
 local RunService        = game:GetService("RunService")
 
@@ -203,10 +204,10 @@ local function drawImpact(pos, normal, material, stats)
 		decal.Face = Enum.NormalId.Back
 		decal.Parent = hole
 
-		Debris:AddItem(hole, Config.cl_bulletHoleLife or 12)
+		GameClock.Debris(hole, Config.cl_bulletHoleLife or 12)
 	end
 
-	Debris:AddItem(p, 1)
+	GameClock.Debris(p, 1)
 end
 
 -- A WHOLE PATH (BulletPath): a tracer down every stretch -- the first from

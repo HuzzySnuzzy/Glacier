@@ -21,6 +21,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local Debris = game:GetService("Debris")
 
 local Config       = require(ReplicatedStorage:WaitForChild("Config"))
@@ -204,7 +205,7 @@ local function detonate(part, entry)
 		part:SetAttribute("SmokeTime", def.smokeTime)
 		part:SetAttribute("SmokeBloom", def.smokeBloom)
 		part:SetAttribute("SmokeStarted", workspace:GetServerTimeNow())
-		Debris:AddItem(part, def.smokeTime + 1)
+		GameClock.Debris(part, def.smokeTime + 1)
 	else
 		part:Destroy()
 	end
@@ -223,7 +224,7 @@ local function step(dt)
 	local gravity = num(Config.sv_nade_gravity, 0)
 	if gravity <= 0 then gravity = num(Config.sv_gravity, 72.7) end
 
-	local now = os.clock()
+	local now = GameClock.Now()
 	local maxLife = num(Config.sv_nade_maxlife, 20)
 
 	for part, entry in pairs(live) do
@@ -273,8 +274,9 @@ RunService.Heartbeat:Connect(function(deltaTime)
 	local fixed = 1 / hz
 
 	-- Fixed steps, capped: a hitch must not teleport a grenade through a
-	-- wall, and must not spend a second of frames catching up either.
-	accumulator = math.min(accumulator + deltaTime, fixed * 8)
+	-- wall, and must not spend a second of frames catching up either. In
+	-- GAME time (host_timescale): slow motion, slower grenades.
+	accumulator = math.min(accumulator + GameClock.Delta(deltaTime), fixed * 8)
 	while accumulator >= fixed do
 		step(fixed)
 		accumulator -= fixed
@@ -314,7 +316,7 @@ local function throw(plr, kind, style)
 	local part = buildBody(def_)
 	part.Position = origin
 
-	local now = os.clock()
+	local now = GameClock.Now()
 	live[part] = {
 		def = def_,
 		owner = plr,

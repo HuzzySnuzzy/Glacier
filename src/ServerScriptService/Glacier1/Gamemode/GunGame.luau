@@ -34,6 +34,7 @@ local function session()
 	local Players           = game:GetService("Players")
 	local Teams             = game:GetService("Teams")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 	local G      = require(ReplicatedStorage:WaitForChild("Glacier"))
 	local Config = G.Config
@@ -163,7 +164,7 @@ local function session()
 	--==========================================================
 	local joined    = {}  -- [Player] = true once PlayerJoined has fired (client engine live)
 	local pending   = {}  -- [Player] = true while a spawn is in flight
-	local deadUntil = {}  -- [Player] = os.clock() timestamp before which respawn is refused
+	local deadUntil = {}  -- [Player] = GameClock.Now() before which respawn is refused (game time)
 
 	-- Two distinct gates, previously conflated into one `matchOver` flag:
 	--   matchOver   the ladder has been cleared; a winner exists
@@ -560,11 +561,11 @@ local function session()
 		end
 
 		local until_ = deadUntil[player]
-		if until_ and os.clock() < until_ then
+		if until_ and GameClock.Now() < until_ then
 			-- Respawn timer still running. Drop the latch and let the death
 			-- handler re-raise it when the timer expires.
 			setPlayerSpawnReq:Fire(player, false)
-			tellOnce(player, ("[spawn] respawning in %.0fs"):format(until_ - os.clock()))
+			tellOnce(player, ("[spawn] respawning in %.0fs"):format(until_ - GameClock.Now()))
 			return
 		end
 
@@ -688,14 +689,14 @@ local function session()
 		fx_Death:FireClient(player)
 		player.Team = team_Spectator
 
-		deadUntil[player] = os.clock() + RESPAWN_TIME
+		deadUntil[player] = GameClock.Now() + RESPAWN_TIME
 
 		-- Captured now, checked on expiry. If the round cycles inside the respawn
 		-- window this callback is stale and startNewRound has already redeployed
 		-- this player.
 		local myRound = roundId
 
-		task.delay(RESPAWN_TIME, function()
+		GameClock.Delay(RESPAWN_TIME, function()
 			-- Liveness check first: assigning a Team on a player who has already
 			-- left throws, and every line below it is wasted work.
 			if player.Parent ~= Players then return end

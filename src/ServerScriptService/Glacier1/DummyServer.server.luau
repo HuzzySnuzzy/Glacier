@@ -9,6 +9,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Health = require(script.Parent:WaitForChild("Health"))
@@ -27,7 +28,7 @@ for _, model in ipairs(CollectionService:GetTagged(TAG)) do ready(model) end
 Health.Killed.Event:Connect(function(model)
 	if not (model and CollectionService:HasTag(model, TAG)) then return end
 	local delay = math.max(tonumber(Config.Values.sv_dummy_respawn) or 3, 0)
-	task.delay(delay, function()
+	GameClock.Delay(delay, function()
 		if model.Parent and model:GetAttribute("Dead") then
 			Health.Revive(model)
 		end

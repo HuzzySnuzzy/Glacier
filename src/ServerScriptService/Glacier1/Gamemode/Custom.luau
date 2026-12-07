@@ -22,6 +22,7 @@
 local Players           = game:GetService("Players")
 local Teams             = game:GetService("Teams")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local G = require(ReplicatedStorage:WaitForChild("Glacier"))
 
@@ -98,7 +99,7 @@ function Custom.Start()
 		if kind ~= "player" or not plr then return end
 		-- The engine puts them back by itself (Lifecycle, autorespawn).
 		if G.Get("mp_respawn") or G.Get("mp_autorespawn") then return end
-		task.delay(JOIN_SCREEN_AFTER_DEATH, function()
+		GameClock.Delay(JOIN_SCREEN_AFTER_DEATH, function()
 			if generation ~= mine or plr.Parent ~= Players or G.IsAlive(plr) then return end
 			ShowJoinUI:FireClient(plr, true)
 		end)

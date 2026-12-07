@@ -27,6 +27,10 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
+-- GAME TIME (host_timescale) for everything that happens over time here:
+-- needs, breath, sickness, refills, how long a drop lies. The rate limits on
+-- what a client sends stay on the real clock.
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 
@@ -68,7 +72,7 @@ local lastPos = {}            -- [Player] = where they last stood alive
 local lastAction = {}         -- [Player] = os.clock(), for the rate limit
 local boxes = setmetatable({}, { __mode = "k" })     -- [Instance] = box
 local dropInst = setmetatable({}, { __mode = "k" })  -- [drop Model] = the slot's inst, for one particular thing
-local refillAt = setmetatable({}, { __mode = "k" })  -- [loot Instance] = os.clock()
+local refillAt = setmetatable({}, { __mode = "k" })  -- [loot Instance] = GameClock.Now()
 local stripped = setmetatable({}, { __mode = "k" })  -- [junk Instance] = true while it is stripped
 local sleeping = {}           -- [Player] = { bed, rate, frozenWas } while asleep
 local spawnBed = {}           -- [Player] = the bed they last lay down in
@@ -139,7 +143,7 @@ end
 
 -- What the HUD lists under the bars.
 local function statusOf(plr)
-	local n, e, now = needsOf(plr), effectsOf(plr), os.clock()
+	local n, e, now = needsOf(plr), effectsOf(plr), GameClock.Now()
 	local list = {}
 	if sleeping[plr] then table.insert(list, "Asleep") end
 	if n.fatigue <= 0 then table.insert(list, "Exhausted")
@@ -297,7 +301,7 @@ local function spawnDrop(class, count, ground)
 	model.Parent = dropsFolder
 	CollectionService:AddTag(model, USE_TAG)
 
-	task.delay(DROP_LIFE, function()
+	GameClock.Delay(DROP_LIFE, function()
 		if model.Parent then model:Destroy() end
 	end)
 	return model
@@ -366,7 +370,7 @@ end
 -- engine's MoveScale player attribute, which Physics multiplies into speed.
 
 local function updateMoveScale(plr)
-	local n, e, now = needsOf(plr), effectsOf(plr), os.clock()
+	local n, e, now = needsOf(plr), effectsOf(plr), GameClock.Now()
 	local scale = 1
 	if Config.Get("sv_entropy_needs") ~= false then
 		if n.fatigue <= 0 then scale *= 0.7 elseif n.fatigue <= 15 then scale *= 0.85 end
@@ -398,14 +402,14 @@ local function puddle(plr, colour, lifetime)
 	p.Transparency = 0.35
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 	p.Parent = dropsFolder
-	Debris:AddItem(p, lifetime)
+	GameClock.Debris(p, lifetime)
 end
 
 -- Held it too long.
 local function accident(plr)
 	local n = needsOf(plr)
 	n.bladder = 70
-	effectsOf(plr).soiledUntil = os.clock() + 90
+	effectsOf(plr).soiledUntil = GameClock.Now() + 90
 	puddle(plr, Color3.fromRGB(222, 205, 80), 45)
 	toast(plr, "You couldn't hold it in...", true)
 	local body = bodyOf(plr)
@@ -420,7 +424,7 @@ end
 
 local function makeSick(plr, seconds)
 	local e = effectsOf(plr)
-	e.sickUntil = math.max(e.sickUntil, os.clock()) + seconds
+	e.sickUntil = math.max(e.sickUntil, GameClock.Now()) + seconds
 	toast(plr, "Your stomach turns. That was a mistake.", true)
 	updateMoveScale(plr)
 end
@@ -481,7 +485,7 @@ local function openContainer(plr, inst)
 	-- A loot box fills the first time anyone looks in, and again once its
 	-- refill time has passed since the last fill.
 	if CollectionService:HasTag(inst, Shared.TAG_LOOT) then
-		local now = os.clock()
+		local now = GameClock.Now()
 		if now >= (refillAt[inst] or 0) then
 			rollLoot(inst, box)
 			local wait = tonumber(inst:GetAttribute("RefillTime"))
@@ -668,7 +672,7 @@ local function dropBag(plr, position)
 	model.Parent = dropsFolder
 	CollectionService:AddTag(model, USE_TAG)
 
-	task.delay(DROP_LIFE, function()
+	GameClock.Delay(DROP_LIFE, function()
 		if model.Parent then model:Destroy() end
 	end)
 end
@@ -1399,7 +1403,7 @@ local function stripJunk(plr, inst)
 		#got > 0 and table.concat(got, ", ") or "nothing useful"))
 	stripped[inst] = true
 	hideJunk(inst, true)
-	task.delay(math.max(tonumber(Config.Get("sv_entropy_salvage_refill")) or 600, 5), function()
+	GameClock.Delay(math.max(tonumber(Config.Get("sv_entropy_salvage_refill")) or 600, 5), function()
 		if inst.Parent then
 			stripped[inst] = nil
 			hideJunk(inst, false)
@@ -1773,7 +1777,7 @@ function Server.Start(ctx)
 	task.spawn(function()
 		local tick = 0
 		while true do
-			task.wait(1)
+			GameClock.Wait(1)   -- a game second: slow motion, slow hunger
 			tick += 1
 			local needsOn = Config.Get("sv_entropy_needs") ~= false
 			local hungerRate = 100 / math.max((tonumber(Config.Get("sv_entropy_hunger_minutes")) or 30) * 60, 1)
@@ -1819,7 +1823,7 @@ function Server.Start(ctx)
 
 						-- FOOD POISONING: hungry and thirsty faster, and now and then
 						-- it all comes back up.
-						if os.clock() < effectsOf(plr).sickUntil then
+						if GameClock.Now() < effectsOf(plr).sickUntil then
 							n.hunger = math.max(n.hunger - 0.3, 0)
 							n.thirst = math.max(n.thirst - 0.5, 0)
 							if tick % 10 == 0 then
@@ -1866,7 +1870,7 @@ function Server.Start(ctx)
 		local drownClock = {}  -- [Player] = seconds empty under water
 		Players.PlayerRemoving:Connect(function(who) breath[who], drownClock[who] = nil, nil end)
 		while true do
-			task.wait(STEP)
+			GameClock.Wait(STEP)   -- STEP game seconds: held breath lasts longer in slow motion
 			local seconds = tonumber(Config.Get("sv_entropy_breath_seconds")) or 15
 			local refill = math.max(tonumber(Config.Get("sv_entropy_breath_refill")) or 3, 0.1)
 			for _, who in ipairs(Players:GetPlayers()) do

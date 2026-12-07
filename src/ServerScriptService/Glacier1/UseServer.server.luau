@@ -29,6 +29,7 @@
 -- (UseResult), which is when a thing with items runs its client OnUse.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
@@ -57,7 +58,7 @@ local RATE = 10
 local last = {}   -- [player] = os.clock() of the last accepted use
 -- UseCooldown (an attribute on the thing): seconds before anyone can use it
 -- again -- a button that should not be mashed, a dispenser.
-local readyAt = setmetatable({}, { __mode = "k" })   -- [instance] = os.clock()
+local readyAt = setmetatable({}, { __mode = "k" })   -- [instance] = GameClock.Now(): a cooldown is game time
 
 Players.PlayerRemoving:Connect(function(plr) last[plr] = nil end)
 
@@ -157,7 +158,7 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	-- broken (a Destructible at 0): there is nothing to use.
 	if instance:GetAttribute("UseEnabled") == false or instance:GetAttribute("Broken") == true then return end
 	local cooldown = tonumber(instance:GetAttribute("UseCooldown")) or 0
-	if cooldown > 0 and readyAt[instance] and now < readyAt[instance] then return end
+	if cooldown > 0 and readyAt[instance] and GameClock.Now() < readyAt[instance] then return end
 
 	last[plr] = now
 
@@ -170,7 +171,7 @@ remote.OnServerEvent:Connect(function(plr, instance)
 		result:FireClient(plr, instance, false, why)
 		return
 	end
-	if cooldown > 0 then readyAt[instance] = now + cooldown end
+	if cooldown > 0 then readyAt[instance] = GameClock.Now() + cooldown end
 	for _, entry in ipairs(consumes) do
 		Glacier.TakeItem(plr, entry.class, entry.count)
 	end

@@ -160,6 +160,20 @@ Space + W at an edge hops you out. Waist-deep water takes a fall; with your
 head under, the view goes blue and muffled and guns will not fire. See
 [docs/WATER.md](docs/WATER.md).
 
+## Slow motion
+
+`host_timescale 0.25` (a cheat) slows everything that plays:
+
+- players, NPCs and grenades;
+- every gameplay timer, from respawns and cooldowns to hunger;
+- animations, particles, tracers, and Roblox's own physics (dropped guns,
+  shards);
+- the pitch of every sound.
+
+`timescale 0.25 1` ramps there over a second. Menus, the console and the
+network keep real time. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+(Time).
+
 ## Console names
 
 Any command that takes the name of something -- a map, a pack, an item or

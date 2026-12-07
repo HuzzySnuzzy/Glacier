@@ -189,6 +189,17 @@ Reach the server through remotes the server half publishes with
 Each half runs in its own thread: one that errors is reported and does not
 stop the others.
 
+**Time.** Count gameplay time in game time, so the system follows
+`host_timescale` as the rest of the game does. Use
+`Glacier.GameClock`:
+
+- `Now()`, instead of `os.clock()`;
+- `Wait(s)` and `Delay(s, fn)`, instead of `task.wait` and `task.delay`;
+- `Debris(inst, s)`, instead of `Debris:AddItem`.
+
+Keep the real clock for rate limits on what clients send, and for UI.
+Entropy Station's needs, breath and refills run this way.
+
 **Loading a pack with systems mid-game respawns everyone playing**, two
 seconds after it installs, so the systems set each player up as they would on
 a normal spawn (`sv_pack_respawn 0` leaves players where they are).

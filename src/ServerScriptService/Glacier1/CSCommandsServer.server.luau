@@ -24,6 +24,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config    = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier   = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -484,7 +485,7 @@ Config.Command("mp_restartgame", {
 		-- Through Exec rather than reaching into GamemodeServer: it owns the
 		-- start/stop pair, and a second entry point into that is a second place
 		-- for a half-started mode to come from.
-		task.delay(delay, function()
+		GameClock.Delay(delay, function()   -- game seconds, as Source counts them
 			restartPending = false
 			local ok, reason = Glacier.Exec("gamemode_restart")
 			if not ok then

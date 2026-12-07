@@ -19,6 +19,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config      = require(ReplicatedStorage:WaitForChild("Config"))
 local GrenadeDefs = require(ReplicatedStorage:WaitForChild("GrenadeDefs"))
@@ -111,7 +112,7 @@ function Grenades.Blind(seconds, kind)
 	-- second is one flash that lasts as long as the worse of them; adding
 	-- them would make a pair of cheap ones worse than a perfect one, and
 	-- replacing would let a bad flash CURE a good one.
-	local now = os.clock()
+	local now = GameClock.Now()   -- blind for game seconds: longer in slow motion
 	local lasts = Grenades.Longer(blindUntil - now, seconds)
 	if not lasts then return end
 
@@ -125,7 +126,7 @@ end
 function Grenades.Update()
 	if not sheet then return end
 
-	local remaining = blindUntil - os.clock()
+	local remaining = blindUntil - GameClock.Now()
 	if remaining <= 0 then
 		if sheet.Visible then sheet.Visible = false end
 		State.blind = 0

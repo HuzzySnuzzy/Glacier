@@ -8,16 +8,30 @@
 --   ReplicatedStorage.SetTimescale:Fire(0.25, 1.2)  -- ease to 0.25 over 1.2s
 --   ReplicatedStorage.SetTimescale:Fire(1, 0.6)     -- ease back
 --   ReplicatedStorage.SetTimescale:Fire(1, 0)       -- snap, cancels any ramp
+--
+-- EVERYTHING FOLLOWS IT. Players' movement, animations and recoil run on
+-- their client's game time; every other gameplay timer, on either side, on
+-- ReplicatedStorage.GameClock. And Roblox's own physics, which has no time
+-- scale, is given one here: gravity times the scale squared, and the
+-- velocity of every loose part the server simulates times the change -- so
+-- a dropped gun or a shard falls and bounces along the same path, slower.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 -- Bumped on every new request. An in-flight ramp captures the value it started
 -- under and aborts the moment it no longer matches -- same generation-guard
 -- pattern as roundId, and for the same reason: a ramp scheduled just before a
 -- round cycles must not keep writing during the next round.
 local generation = 0
+
+-- What the safety (below) is for: a slow-motion EFFECT (the bindable) that
+-- never came back. A value set by hand -- `host_timescale 0.3`, the
+-- `timescale` command -- is meant, and stays.
+local byEffect = false
+local lastApplied = nil
 
 local function clampScale(v)
 	local min = Config.Get("host_timescaleMin") or 0.05
@@ -34,14 +48,16 @@ end
 local function apply(value)
 	-- Server-side Set skips the permission block and fires
 	-- OnServerVarChanged, which is what pushes it to every client.
+	lastApplied = value
 	Config.Set("host_timescale", value, true)
 end
 
-local function ramp(target, duration)
+local function ramp(target, duration, fromEffect)
 	generation += 1
 	local myGen = generation
 
 	target = clampScale(target)
+	byEffect = fromEffect == true and target < 0.999
 
 	if not duration or duration <= 0 then
 		apply(target)
@@ -88,7 +104,7 @@ SetTimescale.Name = "SetTimescale"
 SetTimescale.Parent = ReplicatedStorage
 
 SetTimescale.Event:Connect(function(target, duration)
-	ramp(target, duration)
+	ramp(target, duration, true)
 end)
 
 --=====================================================================
@@ -129,7 +145,9 @@ task.spawn(function()
 		task.wait(0.2)
 		ramping = (Config.Get("host_timescale") ~= before)
 
-		if current < 0.999 and not ramping then
+		-- Only an effect's slow motion, still where the effect left it.
+		local stranded = byEffect and lastApplied ~= nil and math.abs(current - lastApplied) < 1e-4
+		if current < 0.999 and not ramping and stranded then
 			heldSince = heldSince or os.clock()
 			if os.clock() - heldSince > STUCK_AFTER then
 				warn("[Timescale] stuck at %.3f for %ds; restoring to 1")
@@ -141,4 +159,48 @@ task.spawn(function()
 			heldSince = nil
 		end
 	end
+end)
+
+--=====================================================================
+-- ROBLOX PHYSICS
+--=====================================================================
+-- Scaling time by s scales a velocity by s and an acceleration by s^2, so
+-- that is what is done to the parts Roblox simulates: gravity by s^2, and
+-- every loose assembly the server owns by the change in s. (Players, NPCs and
+-- grenades are the engine's own and follow game time already; a client
+-- rescales the loose parts it makes itself -- shards -- the same way.)
+
+local baseGravity = workspace.Gravity / (GameClock.Scale() ^ 2)
+local setGravity = nil
+local loose, looseAt = {}, -math.huge
+
+-- Unanchored parts in the world, gathered at most every two seconds: a ramp
+-- changes the scale twenty times a second.
+local function looseParts()
+	if os.clock() - looseAt > 2 then
+		loose = {}
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if d:IsA("BasePart") and not d.Anchored then table.insert(loose, d) end
+		end
+		looseAt = os.clock()
+	end
+	return loose
+end
+
+GameClock.ScaleChanged:Connect(function(new, old)
+	-- Someone else set gravity since: theirs is the new base, at the old scale.
+	if setGravity and math.abs(workspace.Gravity - setGravity) > 1e-3 then
+		baseGravity = workspace.Gravity / (old * old)
+	end
+	workspace.Gravity = baseGravity * new * new
+	setGravity = workspace.Gravity
+
+	local owned = {}
+	for _, part in ipairs(looseParts()) do
+		if part.Parent then
+			local ok, owner = pcall(part.GetNetworkOwner, part)
+			if ok and owner == nil then table.insert(owned, part) end
+		end
+	end
+	GameClock.RescaleVelocities(owned, new / old)
 end)

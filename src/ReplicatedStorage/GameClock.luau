@@ -1,0 +1,110 @@
+-- ModuleScript: ReplicatedStorage.GameClock
+--
+-- GAME TIME: seconds of play at host_timescale -- each frame's real time
+-- times the scale, added up. Every gameplay timer counts in it: a cooldown, a
+-- fuse, a respawn, an NPC's reaction and its footsteps, a need draining, a
+-- prop coming back. So at host_timescale 0.25 all of it takes four times as
+-- long in real seconds, as the players' own movement, animations and recoil
+-- already do (Player/State.gameTime, which this matches).
+--
+-- Real time stays for what must not slow: menus, the console, the HUD's own
+-- fades, the network (lag compensation rewinds by server time; interpolation
+-- buffers run on real time), and the ramp that changes the scale
+-- (TimeScaleServer).
+--
+-- Each side counts its own. The server's game time and a client's are not
+-- the same number -- they started at different moments -- so compare a game
+-- time only with one taken on the same side.
+--
+--   GameClock.Now()                 game time, seconds
+--   GameClock.Scale()               host_timescale, now
+--   GameClock.Delta(dt)             a real frame time as game time
+--   GameClock.Wait(seconds)         yield for that much GAME time
+--   GameClock.Delay(seconds, fn, ...)  task.delay in game time; returns the thread (task.cancel)
+--   GameClock.Debris(inst, seconds) destroy it after that much game time
+--   GameClock.ScaleChanged          (new, old) whenever the scale changes
+
+local RunService = game:GetService("RunService")
+
+local Config = require(script.Parent:WaitForChild("Config"))
+
+local GameClock = {}
+
+local MIN, MAX = 0.01, 10
+
+local function read()
+	local v = tonumber(Config.Values.host_timescale) or 1
+	if v ~= v then return 1 end
+	return math.clamp(v, MIN, MAX)
+end
+
+local now = 0
+local scale = read()
+
+local changed = Instance.new("BindableEvent")
+GameClock.ScaleChanged = changed.Event
+
+RunService.Heartbeat:Connect(function(dt)
+	local s = read()
+	now += dt * s
+	if s ~= scale then
+		local old = scale
+		scale = s
+		changed:Fire(s, old)
+	end
+end)
+
+function GameClock.Now()
+	return now
+end
+
+function GameClock.Scale()
+	return read()
+end
+
+function GameClock.Delta(dt)
+	return (tonumber(dt) or 0) * read()
+end
+
+-- Yields until `seconds` of game time have passed (the scale may change on
+-- the way; it is followed). Returns the game time waited.
+function GameClock.Wait(seconds)
+	seconds = math.max(tonumber(seconds) or 0, 0)
+	local start = now
+	local target = now + seconds
+	repeat
+		task.wait(math.max((target - now) / math.max(read(), MIN), 0))
+	until now >= target - 1e-4
+	return now - start
+end
+
+function GameClock.Delay(seconds, fn, ...)
+	local args = table.pack(...)
+	return task.spawn(function()
+		GameClock.Wait(seconds)
+		fn(table.unpack(args, 1, args.n))
+	end)
+end
+
+function GameClock.Debris(inst, seconds)
+	return GameClock.Delay(seconds, function()
+		if inst and inst.Parent then inst:Destroy() end
+	end)
+end
+
+-- ROBLOX'S OWN PHYSICS has no time scale, so it is given one: velocities
+-- times the change in scale, and (on the server, TimeScaleServer) gravity
+-- times its square. Ballistic flight, bounces and sliding to a stop then
+-- follow the same paths, slower. Here: the assemblies among `parts`
+-- (unanchored, and the root of their assembly).
+function GameClock.RescaleVelocities(parts, ratio)
+	if not ratio or ratio == 1 or ratio ~= ratio then return end
+	for _, part in ipairs(parts) do
+		if part:IsA("BasePart") and not part.Anchored and part.AssemblyRootPart == part then
+			part.AssemblyLinearVelocity *= ratio
+			part.AssemblyAngularVelocity *= ratio
+		end
+	end
+end
+
+return GameClock

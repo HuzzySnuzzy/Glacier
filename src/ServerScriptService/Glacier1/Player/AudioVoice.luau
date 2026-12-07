@@ -33,6 +33,7 @@
 -- original Sound instead, with the same methods. Callers never branch.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local AudioVoice = {}
@@ -262,8 +263,9 @@ function AudioVoice:SetVolume(volume)
 	end
 end
 
+-- Times host_timescale: slow motion lowers it, as every other sound.
 function AudioVoice:SetPitch(pitch)
-	local clamped = math.clamp(pitch, 0.05, 20)
+	local clamped = math.clamp(pitch, 0.05, 20) * GameClock.Scale()
 	if self.mode == "audio" then
 		self.player.PlaybackSpeed = clamped
 	else
