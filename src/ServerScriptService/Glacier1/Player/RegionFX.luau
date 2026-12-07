@@ -237,6 +237,14 @@ local function stepAmbience()
 	end
 end
 
+-- A field's value from the stack, and nothing else. Regions.Value also
+-- returns the region it came from, and that second value, passed straight
+-- into tonumber, is read as tonumber's number base.
+local function valueOf(stack, attr)
+	local v = Regions.Value(stack, attr)
+	return v
+end
+
 local function rand(lo, hi)
 	if hi < lo then lo, hi = hi, lo end
 	return lo + math.random() * (hi - lo)
@@ -244,8 +252,8 @@ end
 
 local function applySound(stack, fade)
 	local now = os.clock()
-	local id = content(Regions.Value(stack, "Ambience_Loop"))
-	local volume = tonumber(Regions.Value(stack, "Ambience_LoopVolume")) or 0.5
+	local id = content(valueOf(stack, "Ambience_Loop"))
+	local volume = tonumber(valueOf(stack, "Ambience_LoopVolume")) or 0.5
 
 	if (loop and loop.id) ~= id then
 		if loop then
@@ -262,10 +270,10 @@ local function applySound(stack, fade)
 	end
 
 	-- ONE-SHOTS: a fresh list starts its own clock.
-	local list = Regions.Value(stack, "Ambience_OneShots")
+	local list = valueOf(stack, "Ambience_OneShots")
 	local key = type(list) == "string" and list or nil
-	local lo = tonumber(Regions.Value(stack, "Ambience_OneShotMin")) or 20
-	local hi = tonumber(Regions.Value(stack, "Ambience_OneShotMax")) or 45
+	local lo = tonumber(valueOf(stack, "Ambience_OneShotMin")) or 20
+	local hi = tonumber(valueOf(stack, "Ambience_OneShotMax")) or 45
 	if key ~= oneShots.key then
 		oneShots.key = key
 		oneShots.ids = {}
@@ -278,7 +286,7 @@ local function applySound(stack, fade)
 	if #oneShots.ids > 0 and now >= oneShots.nextAt then
 		oneShots.nextAt = now + rand(math.max(lo, 1), math.max(hi, 1))
 		local s = newSound(oneShots.ids[math.random(1, #oneShots.ids)], false)
-		s.Volume = (tonumber(Regions.Value(stack, "Ambience_OneShotVolume")) or 0.5) * master()
+		s.Volume = (tonumber(valueOf(stack, "Ambience_OneShotVolume")) or 0.5) * master()
 		s.Ended:Connect(function() s:Destroy() end)
 		s:Play()
 		task.delay(60, function() if s.Parent then s:Destroy() end end)
