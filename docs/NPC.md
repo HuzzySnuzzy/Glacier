@@ -212,7 +212,9 @@ turns and fights from there. It does this every 5 to 8 seconds at most.
 **Crouching at range.** Settling to shoot at something further than
 `crouchRange`, it may crouch (`crouchChance`, decided again every few
 seconds). Crouched it holds still, aims tighter (`crouchSpread` times its
-spread), and its body, eyes and hit boxes sink by `crouchDrop`. It stands
+spread), and its eyes and hit boxes sink by `crouchDrop`. What you see is
+placed as a player's body is: every client puts the feet of the pose
+playing on the ground, crouched or not. It stands
 again if the target comes inside 70% of that range, and whenever it moves.
 
 **Idle hands.** On its rounds or at its post, an armed NPC now and then looks

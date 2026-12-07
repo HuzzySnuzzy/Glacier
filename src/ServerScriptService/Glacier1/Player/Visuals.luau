@@ -2214,4 +2214,10 @@ function Visuals.Debug()
 	end
 end
 
+-- For drawing other bodies the way your own is drawn (init.client, NPCs):
+-- how far the feet of the pose playing hang below the root, and the rig's
+-- rest height.
+Visuals.FeetBelowRoot = feetBelowRoot
+Visuals.HipHeightOf = hipHeightOf
+
 return Visuals

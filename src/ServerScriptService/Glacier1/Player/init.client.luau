@@ -587,6 +587,12 @@ local function renderClock(buf, interp)
 end
 
 local remoteHolding = {}   -- [Player] = true while their last packet named something held
+-- NPC BODIES STAND ON THEIR FEET as yours does (Visuals, cl_plantFeet): the
+-- server places an NPC's root at a guessed height over its feet (FEET in
+-- its packet -- lower crouched), and every client moves it to where the
+-- feet of the pose actually playing reach the ground. Without it a crouch
+-- (or any pose whose legs differ from the server's guess) floated or sank.
+local npcFeet = {}         -- [puppet] = { placed = root height the server used, air = bool, reach = eased }
 local lastRemoteUpdate = os.clock()
 
 local function updateRemotePuppets()
@@ -598,6 +604,7 @@ local function updateRemotePuppets()
 	for plr, buf in pairs(remoteBuffers) do
 		if not plr.Parent then
 			remoteBuffers[plr] = nil
+			npcFeet[plr] = nil
 		elseif #buf == 0 then
 			-- nothing to draw from yet
 		else
@@ -612,6 +619,16 @@ local function updateRemotePuppets()
 			if plr:IsA("Player") and Vehicle.RiderDrawn(plr.UserId) then puppet = nil end
 			if puppet and puppet.PrimaryPart then
 				local cf, pitch = sampleAt(buf, renderTime)
+				local feet = cf and not plr:IsA("Player") and npcFeet[plr]
+				if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false then
+					local reach = Visuals.FeetBelowRoot(puppet)
+					local hip = Visuals.HipHeightOf(puppet)
+					if reach and hip then
+						reach = math.clamp(reach, hip * 0.3, hip * 1.2)
+						feet.reach = feet.reach and (feet.reach + (reach - feet.reach) * (1 - math.exp(-20 * dt))) or reach
+						cf = cf + Vector3.new(0, feet.reach - feet.placed, 0)
+					end
+				end
 				if cf then
 					-- Aim first, root last: see LookPose.Apply.
 					LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
@@ -655,6 +672,11 @@ task.spawn(function()
 						pushSnapshot(puppet, packet)
 					end
 					remoteHolding[puppet] = type(packet.WEAPON) == "string" and packet.WEAPON ~= ""
+					local feet = npcFeet[puppet] or {}
+					npcFeet[puppet] = feet
+					feet.placed = tonumber(packet.FEET)
+					feet.air = packet.ANIM == "Jump" or packet.ANIM == "Fall"
+					if feet.air then feet.reach = nil end
 					Visuals.ApplyRemoteState(puppet, packet.ANIM, packet.ANIM_SPEED, packet.WEAPON)
 				end
 			end
@@ -675,6 +697,7 @@ task.spawn(function()
 			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
 			if name == "Death" then
 				remoteBuffers[puppet] = nil
+				npcFeet[puppet] = nil
 				remoteHolding[puppet] = nil
 				Visuals.PlayRemoteDeath(puppet, weapon)
 			else

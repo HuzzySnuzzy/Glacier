@@ -1825,6 +1825,9 @@ RunService.Heartbeat:Connect(function()
 				P = puppet,
 				T = serverNow,
 				CFRAME = rootCF(npc),
+				-- How high over its feet that root was put: each client re-plants
+				-- it on the feet of the pose it is actually showing.
+				FEET = rootHeight(npc),
 				LOOK_PITCH = npc.pitch,
 				ANIM = anim,
 				ANIM_SPEED = speed,

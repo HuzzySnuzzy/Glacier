@@ -1339,9 +1339,9 @@ end
 --=====================================================================
 -- A region's name (ReplicatedStorage.Regions; made in Dev Tools' Regions
 -- tab) across the top of the screen as you come into it -- "THE OFFICE" --
--- faded in and out. The same name is not announced again within
--- cl_entropy_region_cooldown seconds, so a doorway walked back and forth
--- does not keep saying it. cl_entropy_region_titles 0 turns it off.
+-- faded in and out, every time it changes. cl_entropy_region_cooldown
+-- (seconds, 0 by default) keeps the same name from being announced again
+-- that soon; cl_entropy_region_titles 0 turns it off.
 
 local function titleFont()
 	local ok, font = pcall(function() return Enum.Font.Michroma end)
@@ -1355,8 +1355,8 @@ local function showRegionTitle(name)
 	if Config.cl_entropy_region_titles == false then return end
 	if type(name) ~= "string" or name:match("^%s*$") or not gui then return end
 	local now = os.clock()
-	local cooldown = tonumber(Config.cl_entropy_region_cooldown) or 60
-	if regionShownAt[name] and now - regionShownAt[name] < cooldown then return end
+	local cooldown = tonumber(Config.cl_entropy_region_cooldown) or 0
+	if cooldown > 0 and regionShownAt[name] and now - regionShownAt[name] < cooldown then return end
 	regionShownAt[name] = now
 
 	if regionTitle then regionTitle:Destroy() end
@@ -1406,7 +1406,7 @@ function Client.Start(ctx)
 	Config.Define("cl_entropy_playercard_range", 100, Config.FCVAR.CLIENT)
 	-- A region's name as you come into it (see WHERE YOU ARE).
 	Config.Define("cl_entropy_region_titles", true, Config.FCVAR.CLIENT)
-	Config.Define("cl_entropy_region_cooldown", 60, Config.FCVAR.CLIENT)
+	Config.Define("cl_entropy_region_cooldown", 0, Config.FCVAR.CLIENT)
 
 	-- SHIFT SPRINTS here, as it does in every survival game: the engine's
 	-- swap (cl_shiftsprint), turned on once when the pack starts. Still the
