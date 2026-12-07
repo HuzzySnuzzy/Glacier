@@ -840,6 +840,22 @@ local function airStepHeight()
 	return math.max(tonumber(Config.Values.mv_airStepHeight) or 1.63, 0)
 end
 
+-- WHAT IT STANDS ON: the highest ground under ANY of its footprint, from
+-- `lift` over its feet down to `below` under them -- a box hull, as a
+-- player's is. So it is lifted onto a step the moment its leading edge is
+-- over it (its legs never end up in the step, to be pushed back off it),
+-- and on the way down it stays on the top until all of it is off the edge.
+-- The cast starts just inside what the sweep found clear. Ground steeper
+-- than about 72 degrees is no footing. Returns the hit, or nil.
+local function footing(npc, pos, lift, below)
+	local hull = npc.hullSize
+	local from = lift + 0.13
+	local plate = Vector3.new(math.max(hull.X - 0.1, 0.2), 0.05, math.max(hull.Z - 0.1, 0.2))
+	local hit = workspace:Blockcast(CFrame.new(pos + Vector3.new(0, from, 0)), plate, Vector3.new(0, -(from + below), 0), solid())
+	if hit and hit.Normal.Y > 0.3 then return hit end
+	return nil
+end
+
 -- The hull from `bottom` studs over its feet to its top, swept by `delta`
 -- and slid along what it meets. `clip`: take the velocity into a wall out
 -- (on the ground; in the air it keeps it, still trying to get over).
@@ -889,11 +905,8 @@ local function moveBody(npc, dt)
 	-- is under its feet + lift), across its whole footprint -- the moment
 	-- any of it is over the edge, not once its middle is.
 	if not npc.grounded and lift > 0 then
-		local hull = npc.hullSize
-		local from = lift + 0.1
-		local plate = Vector3.new(math.max(hull.X - 0.1, 0.2), 0.05, math.max(hull.Z - 0.1, 0.2))
-		local under = workspace:Blockcast(CFrame.new(pos + Vector3.new(0, from, 0)), plate, Vector3.new(0, -from, 0), solid())
-		if under and under.Position.Y > pos.Y + 0.01 and under.Normal.Y > 0.3 then
+		local under = footing(npc, pos, lift, 0)
+		if under and under.Position.Y > pos.Y + 0.01 then
 			pos = Vector3.new(pos.X, under.Position.Y, pos.Z)
 			if npc.vy < 0 then npc.vy = 0 end
 		end
@@ -920,8 +933,9 @@ local function moveBody(npc, dt)
 
 	npc.vy -= (tonumber(Config.Values.sv_gravity) or 72.7) * dt
 	local fall = npc.vy * dt
-	local reach = STEP_UP + math.max(-fall, 0) + (npc.grounded and 1.2 or 0.05)
-	local floor = npc.vy <= 0 and workspace:Raycast(pos + Vector3.new(0, STEP_UP, 0), Vector3.new(0, -reach, 0), solid())
+	-- THE FLOOR (footing, above): up a step as soon as it reaches it, held
+	-- to the ground down a slope, or caught at the end of a fall.
+	local floor = npc.vy <= 0 and footing(npc, pos, STEP_UP, math.max(-fall, 0) + (npc.grounded and 1.2 or 0.05))
 	if floor then
 		pos = Vector3.new(pos.X, floor.Position.Y, pos.Z)
 		npc.vy = 0

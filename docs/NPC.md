@@ -176,7 +176,9 @@ kind has a look (above).
 
 - **Movement:** the server carries the hull the way a player's movement
   carries theirs. It slides along walls, steps up anything under 2.2 studs,
-  stays on the floor down slopes, falls with `sv_gravity` off an edge, and
+  and stands on the highest ground under any of its footprint, as a player's
+  box does. So it goes up a step as soon as its leading edge reaches it, and
+  stays on a ledge until all of it is off. It stays on the floor down slopes, falls with `sv_gravity` off an edge, and
   jumps with `sv_jump_impulse`. A jump is a running one, at its pace towards
   where it is going. **In the air it air-steps as a player does**
   (`mv_airStep`, `mv_airStepHeight`): anything less than 1.63 studs under
