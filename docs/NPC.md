@@ -31,7 +31,49 @@ local model, npc = Glacier.SpawnNPC("soldier", cframeAtFeet, { roam = 50 })
 | `ai_ignoreplayers 1` | NPCs do not see players (cheat) |
 | `sv_npc_max` | how many may be alive at once (32) |
 | `sv_npc_corpsetime` | seconds a body lies (15) |
+| `npc_spawners` | the map's spawners: kind, how many live and dead, awake or asleep |
+| `npc_spawners_reset` | put away every spawner's NPCs and forget its dead (cheat) |
+| `sv_npc_spawners 0` | spawners spawn nothing |
 | `sv_damagelog 1` | every hit a player takes is printed in their console: how much, where, and from whom (a player, an NPC with its weapon, or the world) |
+
+## Spawners on a map
+
+Tag a part `NPCSpawner` (Dev Tools, Tag tab) and set its attributes; the
+editor has a dropdown for each choice and help for every field. When a
+living player comes within `ActivateRange`, it spawns `Count` of `Kind` on
+the ground under the part (spread over its footprint, or `SpreadRadius`),
+facing the part's front: the arrow Dev Tools draws. The part is hidden when
+the map loads.
+
+**Out of sight.** With `SpawnUnseen` (on by default) it waits for a moment
+nobody could see it happen: no player with a clear line from their eyes to
+the spot and the spot in front of them (windows are looked through). It
+tries a few spots each time. After `UnseenTimeout` seconds (10) it spawns
+anyway; 0 waits for ever. It never spawns within `MinPlayerDistance` (12) of
+a player.
+
+**When one dies** (`Respawn`):
+
+| | |
+|---|---|
+| `timer` | it comes back `RespawnTime` seconds later, while someone is near |
+| `reactivate` | the dead come back on the next visit, once everyone has left and someone returns |
+| `never` | the dead stay dead until the map reloads (or `npc_spawners_reset`) |
+
+**When everyone leaves** (`DespawnAway`, on): with no player within
+`DespawnRange` (0: `ActivateRange` + 40) of the spawner *or of any of its
+NPCs* for `DespawnDelay` seconds (20), they are put away. They are not
+killed, so there are no drops, and they come back, full count, on the next
+visit. An NPC still chasing someone far from home is never put away. The
+spawner stays awake until nobody is within `DespawnRange`.
+
+The rest: `Weapon` (a class for each, instead of the kind's pick), `Team`,
+`Roam` (-1 for the kind's own) and `Leash` (0 for the kind's own), and
+`Enabled` (false: it spawns nothing; a script can switch it). Every
+attribute is read live, so changes apply while the game runs. Spawned NPCs
+carry the attribute `SpawnedBy`, the spawner's name.
+
+From code, `Glacier.SpawnNPC` still places one anywhere.
 
 ## The body
 

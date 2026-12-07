@@ -1746,6 +1746,30 @@ function API.KillAll(name)
 	return n
 end
 
+-- Gone without dying: no death pose, no corpse, no drops, no kill. For a
+-- spawner putting away an NPC nobody is near (NPCSpawnerServer). True when
+-- there was one to put away.
+function API.Despawn(model)
+	local npc = live[model]
+	if not npc then return false end
+	npc.alive = false
+	clearPath(npc)
+	live[model] = nil
+	CollectionService:RemoveTag(model, AIM_TAG)
+	if npc.body and npc.body.Parent then npc.body:Destroy() end
+	return true
+end
+
+-- The defined kind a name means (nearest match: "sold" is soldier), or nil
+-- and why.
+function API.MatchKind(name)
+	if type(name) ~= "string" or name == "" then return nil, "no kind given" end
+	if defs[name:lower()] then return defs[name:lower()].name end
+	local names = {}
+	for _, def in pairs(defs) do names[def.name] = true end
+	return Config.Match(name, names, "NPC kind")
+end
+
 function API.Clear()
 	local n = 0
 	for puppet, npc in pairs(live) do

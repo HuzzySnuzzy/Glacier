@@ -114,7 +114,9 @@ Server-run characters that see ahead and hear close (so you can sneak up on
 them), roam a patch, path round anything, and fight with real weapons or bare
 hands. A pack defines a kind (`Glacier.DefineNPC`) and
 `npc_create <kind> [count]` spawns them; the Entropy Station pack ships soldiers and
-zeds. See [docs/NPC.md](docs/NPC.md).
+zeds. On a map, a part tagged `NPCSpawner` spawns them when players come
+near (out of their sight), with dropdowns for when the dead come back and
+whether they are put away when everyone leaves. See [docs/NPC.md](docs/NPC.md).
 
 ## Props
 

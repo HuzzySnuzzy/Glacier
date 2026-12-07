@@ -354,6 +354,7 @@ Define("ai_disable", false, FCVAR.REPLICATED + FCVAR.CHEAT)       -- freeze ever
 Define("ai_ignoreplayers", false, FCVAR.REPLICATED + FCVAR.CHEAT) -- NPCs do not see players
 Define("sv_npc_max", 32, FCVAR.REPLICATED)                        -- alive at once
 Define("sv_npc_corpsetime", 15, FCVAR.REPLICATED)                 -- seconds a dead one lies
+Define("sv_npc_spawners", true, FCVAR.REPLICATED)                 -- maps' NPCSpawner parts fill themselves (NPCSpawnerServer)
 -- Tell each player, in their console, every hit they take: how much, where,
 -- and from whom or what (ScoreServer). For working out where damage comes from.
 Define("sv_damagelog", false, FCVAR.REPLICATED)

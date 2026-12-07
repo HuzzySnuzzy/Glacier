@@ -2297,6 +2297,137 @@
         "SalvageKind": "appliance",
         "UseLabel": "Dead generator"
       }
+    },
+    {
+      "name": "SoldierPost",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "Transparency": 0.5,
+        "Size": [
+          8,
+          1,
+          8
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              70,
+              0.5,
+              60
+            ],
+            "orientation": [
+              [
+                0.6508,
+                0,
+                0.7593
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -0.7593,
+                0,
+                0.6508
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.9,
+          0.35,
+          0.2
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Tags": {
+          "Tags": [
+            "NPCSpawner"
+          ]
+        }
+      },
+      "attributes": {
+        "Kind": "soldier",
+        "Count": 2,
+        "ActivateRange": 90,
+        "Respawn": "timer",
+        "RespawnTime": 120,
+        "SpawnUnseen": true,
+        "UnseenTimeout": 10,
+        "MinPlayerDistance": 15,
+        "DespawnAway": true,
+        "DespawnDelay": 30,
+        "Roam": 25
+      }
+    },
+    {
+      "name": "ZedPit",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "Transparency": 0.5,
+        "Size": [
+          12,
+          1,
+          12
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -70,
+              0.5,
+              70
+            ],
+            "orientation": [
+              [
+                0.7071,
+                0,
+                -0.7071
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0.7071,
+                0,
+                0.7071
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.9,
+          0.35,
+          0.2
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Tags": {
+          "Tags": [
+            "NPCSpawner"
+          ]
+        }
+      },
+      "attributes": {
+        "Kind": "zed",
+        "Count": 4,
+        "ActivateRange": 70,
+        "Respawn": "reactivate",
+        "RespawnTime": 60,
+        "SpawnUnseen": true,
+        "UnseenTimeout": 6,
+        "MinPlayerDistance": 12,
+        "DespawnAway": true,
+        "DespawnDelay": 20
+      }
     }
   ]
 }

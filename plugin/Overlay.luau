@@ -2,8 +2,8 @@
 --
 -- What the plugin draws over the world while its panel is open:
 --
---   SPAWN ARROWS  over every spawn, pointing where players will face --
---                 SpawnPointServer turns them to the part's LookVector, which
+--   SPAWN ARROWS  over every spawn (and NPC spawner), pointing where players
+--                 (NPCs) will face -- the part's LookVector, which
 --                 nothing in the part itself shows. A stick with a ball on the
 --                 far end, so which end is the front cannot be misread.
 --   TAG LABELS    (a toggle, remembered) over everything carrying a tag the
@@ -22,6 +22,8 @@ local Registry = require(script.Parent.Registry)
 local Overlay = {}
 
 local SPAWN_PREFIX = "spawn_"
+-- Other tags whose part's front is the way something will face.
+local FACING_TAGS = { NPCSpawner = true }
 local LENGTH = 6
 local LIFT = 2
 local ARROW = Color3.fromRGB(255, 150, 60)
@@ -85,7 +87,7 @@ end
 local function syncSpawns()
 	local live = {}
 	for _, tag in ipairs(CollectionService:GetAllTags()) do
-		if string.sub(tag, 1, #SPAWN_PREFIX) == SPAWN_PREFIX then
+		if string.sub(tag, 1, #SPAWN_PREFIX) == SPAWN_PREFIX or FACING_TAGS[tag] then
 			for _, inst in ipairs(CollectionService:GetTagged(tag)) do
 				if inst:IsA("BasePart") and inWorld(inst) then live[inst] = true end
 			end
