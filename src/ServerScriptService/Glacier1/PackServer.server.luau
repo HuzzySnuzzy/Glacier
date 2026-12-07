@@ -30,11 +30,21 @@
 --               Client(ctx) on every client. See docs/PACKS.md.
 --   Assets/     anything else Glacier looks for at the ReplicatedStorage
 --               root by name: R6Rig, Body, viewmodel
+--   NPCs/       Configurations, one per NPC kind: its look and behaviour
+--               settings (Glacier Dev Tools' NPCs tab) -> ServerStorage.NPCKinds,
+--               unless the place has its own there for that kind
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
 --
 -- A REPO PACK CAN SHIP OFF: Enabled = false in its PackInfo leaves it out at
 -- boot, listed as available; `pack_load <name>` installs it then. (Entropy_Station
--- ships off: it changes the hotbar and the controls for everyone.)
+-- ships off: it changes the hotbar and the controls for everyone.) The pack's
+-- AutoLoad attribute, when set (Dev Tools' Packs tab: Autoload), says so
+-- instead: true installs it at boot, false leaves it off.
+--
+-- A COPY OF A ROBLOX PACK, put in ServerStorage.Packs to edit (Dev Tools' pack
+-- loader marks it SourceAssetId = the asset), stands in for that asset: when
+-- the copy installs, PackList's entry for the same asset is skipped, so your
+-- edits are not overwritten by the original. Off, the original loads as usual.
 --
 -- A LATER PACK WINS. Something already installed under the same name is
 -- replaced, with a warning, so an override pack goes after what it overrides.
@@ -56,7 +66,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, PackInfo = true, MapTags = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true }
 
 local installed = {}   -- in install order
 local available = {}   -- [lower-case name] = { name, root, meta }: repo packs left off (Enabled = false)
@@ -300,6 +310,32 @@ local function startSystems()
 	end)
 end
 
+-- NPC KIND SETTINGS (NPCs/<kind>: Configurations) -> ServerStorage.NPCKinds,
+-- where NPCServer reads them at every spawn. A later pack's replace an
+-- earlier one's; the place's own for a kind (put there in Studio) are kept.
+local function installKinds(source, pack)
+	local dest = ensureFolder(ServerStorage, "NPCKinds")
+	for _, cfg in ipairs(source:GetChildren()) do
+		if cfg:IsA("Configuration") then
+			local existing = nil
+			for _, other in ipairs(dest:GetChildren()) do
+				if other.Name:lower() == cfg.Name:lower() then existing = other break end
+			end
+			if existing and not fromPack[existing] then
+				print(("[Packs] %s: kept the place's own settings for NPC kind %s over the pack's")
+					:format(pack.name, existing.Name))
+				cfg:Destroy()
+			else
+				if existing then existing.Name = cfg.Name end
+				if place(cfg, dest, pack, "NPC kind") then table.insert(pack.npcs, cfg.Name) end
+			end
+		else
+			table.insert(pack.notes, ("ignored %s %s in NPCs -- an NPC kind's settings are a Configuration")
+				:format(cfg.ClassName, cfg.Name))
+		end
+	end
+end
+
 local function readMeta(root)
 	local info = root:FindFirstChild("PackInfo")
 	if info and info:IsA("ModuleScript") then
@@ -317,7 +353,7 @@ local function install(root, source)
 		author = meta.Author,
 		version = meta.Version,
 		source = source,
-		classes = {}, maps = {}, vehicles = {}, systems = {}, assets = {},
+		classes = {}, maps = {}, vehicles = {}, systems = {}, assets = {}, npcs = {},
 		missingModels = {}, notes = {},
 		replaced = {},   -- [earlier pack's name] = { names }
 	}
@@ -342,6 +378,8 @@ local function install(root, source)
 			installVehicles(child, pack)
 		elseif child.Name == "Systems" then
 			installSystems(child, pack)
+		elseif child.Name == "NPCs" then
+			installKinds(child, pack)
 		elseif child.Name == "Assets" then
 			for _, asset in ipairs(child:GetChildren()) do
 				if place(asset, ReplicatedStorage, pack, "asset") then
@@ -349,14 +387,14 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs and PackInfo")
 				:format(child.Name))
 		end
 	end
 
 	table.insert(installed, pack)
-	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d systems, %d assets")
-		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets))
+	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d systems, %d assets, %d NPC kinds")
+		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets, #pack.npcs))
 	for from, names in pairs(pack.replaced) do
 		print(("[Packs] %s [%s] overrides %d from %s: %s")
 			:format(pack.name, source, #names, from, table.concat(names, ", ")))
@@ -402,6 +440,9 @@ Registry.Packs = {
 
 -- The repo's packs: no yields, so they are in before anything has had a
 -- chance to ask for a weapon.
+-- Assets that a local copy stands in for (SourceAssetId, above): [id] = its name.
+local standIns = {}
+
 local localPacks = ServerStorage:FindFirstChild("Packs")
 if localPacks then
 	local packs = localPacks:GetChildren()
@@ -410,14 +451,23 @@ if localPacks then
 		if root:IsA("Folder") or root:IsA("Model") then
 			local meta = readMeta(root)
 			local name = tostring(meta.Name or root.Name)
-			if meta.Enabled == false then
+			-- AutoLoad (Dev Tools' tick) when set; otherwise PackInfo's Enabled.
+			local auto = root:GetAttribute("AutoLoad")
+			local on = meta.Enabled ~= false
+			if type(auto) == "boolean" then on = auto end
+			if not on then
 				available[name:lower()] = { name = name, root = root, meta = meta }
 				print(("[Packs] %s is off -- `pack_load %s` installs it"):format(name, name))
 			else
+				local sourceId = tonumber(root:GetAttribute("SourceAssetId"))
 				-- One broken pack is reported and skipped; it must not take
 				-- every pack after it, and every system, down with it.
 				local ok, err = pcall(install, root, "local")
-				if not ok then warn(("[Packs] %s failed to install: %s"):format(root.Name, tostring(err))) end
+				if not ok then
+					warn(("[Packs] %s failed to install: %s"):format(root.Name, tostring(err)))
+				elseif sourceId then
+					standIns[sourceId] = name
+				end
 			end
 		end
 	end
@@ -433,11 +483,16 @@ startSystems()
 task.spawn(function()
 	for _, entry in ipairs(PackList) do
 		local id = type(entry) == "table" and entry.id or entry
-		local ok, pack, err = pcall(loadAsset, id)
-		if not ok then err = pack end
-		if not (ok and pack) then warn("[Packs] " .. tostring(err)) end
-		-- A Roblox pack's own systems start as soon as it is in.
-		startSystems()
+		local copy = standIns[tonumber(id) or 0]
+		if copy then
+			print(("[Packs] asset %s: using its copy in ServerStorage.Packs (%s) instead"):format(tostring(id), copy))
+		else
+			local ok, pack, err = pcall(loadAsset, id)
+			if not ok then err = pack end
+			if not (ok and pack) then warn("[Packs] " .. tostring(err)) end
+			-- A Roblox pack's own systems start as soon as it is in.
+			startSystems()
+		end
 	end
 	Registry.Packs.Ready = true
 	print(("[Packs] ready: %d installed"):format(#installed))
@@ -495,6 +550,7 @@ Config.Command("pack_list", {
 			detail("maps: ", pack.maps)
 			detail("vehicles: ", pack.vehicles)
 			detail("systems: ", pack.systems)
+			detail("NPC kinds: ", pack.npcs)
 			detail("no world model: ", pack.missingModels, WARN)
 		end
 		for _, entry in ipairs(off) do
@@ -548,8 +604,8 @@ Config.Command("pack_load", {
 		-- Installed after boot, so its systems start now rather than never.
 		-- (startSystems skips any already running.)
 		startSystems()
-		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d vehicles, %d systems, %d assets")
-			:format(pack.name, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets))
+		reply(ctx, ("[Packs] installed %s: %d weapons/items, %d maps, %d vehicles, %d systems, %d assets, %d NPC kinds")
+			:format(pack.name, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets, #pack.npcs))
 
 		-- A pack that brings systems changes how play works, and those
 		-- systems set a player up when they SPAWN -- needs, an empty bag, the

@@ -57,10 +57,13 @@ local function vertical(parent)
 end
 
 -- A titled block that folds: click the title. Remembered by title across
--- rebuilds, so a section you closed stays closed. Returns the body to fill.
+-- rebuilds, so a section you closed stays closed; `startFolded` for one that
+-- starts closed (a list of many, dropped down one at a time). Returns the
+-- body to fill.
 local folded = {}
 
-function UI.Section(parent, title)
+function UI.Section(parent, title, startFolded)
+	if folded[title] == nil and startFolded then folded[title] = true end
 	local frame = vertical(parent)
 	UI.List(frame, 6)
 

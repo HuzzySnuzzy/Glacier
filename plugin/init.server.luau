@@ -2,7 +2,7 @@
 --
 -- An assistant for making a Glacier game in Studio. Studio's own tools do
 -- the building; this does the Glacier-specific parts that are easy to get
--- wrong by hand. Five tabs:
+-- wrong by hand. Six tabs:
 --
 --   TAG     the selection's tags, from the engine's list and every pack's
 --           (MapTags modules), grouped by who reads them, searchable. Each
@@ -12,11 +12,18 @@
 --   PACKS   make a pack, and items, weapons, systems and maps in it from
 --           templates; give an item the selection as its world model; set
 --           the part a held model is gripped by; export a pack to a file.
+--           LOAD one from Roblox by asset id (or from PackList) to edit it
+--           here; whether each installs when Play starts (Autoload).
 --   MAPS    open a map -- the place's or a pack's -- to edit it and Play-test
 --           it; close it back where it came from; export it.
 --   REGIONS boxes of any size (two corners: clicked, or round the
 --           selection) with their own name, lighting, atmosphere, sky and
 --           ambience; the map's default region and the engine's.
+--   NPCS    the dresser: every kind of NPC (from the code that defines it,
+--           its settings, the spawners that name it), each dropped down to
+--           change how it looks (clothes, face, hair, hats, skin, or a
+--           user's avatar; Preview) and how it behaves (whom it fights,
+--           health, speeds, accuracy, strength).
 --   CHECK   what would go wrong: what the pack install would strip or skip,
 --           maps nobody can spawn in, tagged things missing what their tag
 --           needs. Click a finding to select what it is about.
@@ -55,12 +62,14 @@ local Check = require(script.Check)
 local Overlay = require(script.Overlay)
 local Behaviors = require(script.Behaviors)
 local Regions = require(script.Regions)
+local NPCs = require(script.NPCs)
 local History = require(script.History)
 
 Maps.Init(plugin)
 Regions.Init(plugin)
 Behaviors.Init(plugin)
 Packs.Init(plugin)
+NPCs.Init(plugin)
 Overlay.Init(plugin)
 
 local toolbar = plugin:CreateToolbar("Glacier")
@@ -78,7 +87,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Regions", "Check" }
+local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Check" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -342,14 +351,31 @@ local function renderPacks()
 	if pack then
 		local info = Packs.Info(pack)
 		local this = UI.Section(body, string.upper(pack.Name))
+		local auto, why = Packs.AutoLoad(pack, info)
 		local when = "installs when Play starts"
-		if info.enabled == false then when = "ships off: pack_load " .. info.name end
+		if not auto then when = "off when Play starts: pack_load " .. info.name end
 		local line = ("%s  v%s  by %s  --  %s"):format(info.name, tostring(info.version or "?"), tostring(info.author or "?"), when)
 		if info.broken then line = "PackInfo does not load -- open it" end
 		UI.Label(this, line, { small = true, color = info.broken and "ErrorText" or "MainText" })
 		local s = Packs.Summary(pack)
-		UI.Label(this, ("%d weapons, %d items, %d maps, %d systems, %d vehicles, %d assets")
-			:format(s.weapons, s.items, s.maps, s.systems, s.vehicles, s.assets), { dim = true, small = true })
+		UI.Label(this, ("%d weapons, %d items, %d maps, %d systems, %d vehicles, %d assets, %d NPC kinds")
+			:format(s.weapons, s.items, s.maps, s.systems, s.vehicles, s.assets, s.npcs), { dim = true, small = true })
+
+		local autoRow = UI.Row(this)
+		UI.Label(autoRow, "Autoload", { width = UDim.new(0, 70) })
+		UI.Button(autoRow, auto and "On" or "Off", function()
+			local ok, err = Packs.SetAutoLoad(pack, not auto)
+			report(ok, err, (not auto) and (pack.Name .. " installs when Play starts") or (pack.Name .. " stays off until pack_load"))
+			build()
+		end, { width = 60, active = auto })
+		local whyText = "(PackInfo's Enabled)"
+		if why == "ticked" then whyText = "(ticked here)" end
+		UI.Label(autoRow, whyText, { width = UDim.new(1, -142), dim = true })
+		local source = tonumber(pack:GetAttribute("SourceAssetId"))
+		if source then
+			UI.Label(this, ("A copy of asset %d. With Autoload on it installs INSTEAD of that asset in PackList, so your edits are what plays; off, the original loads as usual."):format(source),
+				{ dim = true, small = true })
+		end
 
 		local actions = UI.Grid(this, 96, 22)
 		UI.Button(actions, "Select", function() Selection:Set({ pack }) end)
@@ -417,6 +443,42 @@ local function renderPacks()
 		end
 	end, { width = 60 })
 	UI.Label(newPack, "In ServerStorage.Packs with its folders, a PackInfo and an empty MapTags. Play installs it.",
+		{ dim = true, small = true })
+
+	-- THE PACK LOADER: a pack from Roblox, into the place to edit.
+	local loader = UI.Section(body, "LOAD A PACK")
+	local loadRow = UI.Row(loader)
+	local idBox = UI.TextBox(loadRow, "asset id or link", UDim.new(1, -66))
+	local function insert(text)
+		setStatus("Loading the pack...")
+		local ok, err, inserted = Packs.Insert(text)
+		report(ok, err, inserted and ("Inserted " .. inserted.Name .. " -- it stays off when Play starts until you tick Autoload") or nil)
+		if ok and inserted then
+			chosenPack = inserted.Name
+			NPCs.Invalidate()
+		end
+		build()
+	end
+	UI.Button(loadRow, "Insert", function() insert(idBox.Text) end, { width = 60 })
+	local listed = Packs.PackList()
+	if #listed > 0 then
+		UI.Label(loader, "In PackList (what Play loads from Roblox):", { small = true })
+		for _, entry in ipairs(listed) do
+			local row = UI.Row(loader)
+			UI.Label(row, ("%s  (%d)"):format(entry.label, entry.id), { width = UDim.new(1, -100) })
+			local have = Packs.FromAsset(entry.id)
+			if have then
+				UI.Button(row, "Show", function()
+					chosenPack = have.Name
+					Selection:Set({ have })
+					build()
+				end, { width = 94 })
+			else
+				UI.Button(row, "Insert", function() insert(tostring(entry.id)) end, { width = 94 })
+			end
+		end
+	end
+	UI.Label(loader, "A copy goes in ServerStorage.Packs, to edit with these tabs: its maps on Maps, its NPCs on NPCs, its modules here. It does NOT install when Play starts until you tick Autoload; on, it installs instead of the same asset in PackList. A pack is code: insert only packs you trust.",
 		{ dim = true, small = true })
 end
 
@@ -732,6 +794,250 @@ local function renderRegions()
 end
 
 --=====================================================================
+-- NPCS (the dresser)
+--=====================================================================
+
+-- What a faction hunts when its kind does not say (NPCServer's FACTION_HUNTS).
+local FACTION_HUNTS = { human = "zombie", zombie = "human" }
+
+local function npcTrim(text)
+	return string.match(text or "", "^%s*(.-)%s*$")
+end
+
+-- (true, value) -- nil for an empty box, which gives the kind its own back --
+-- or (false, why).
+local function npcParse(kind, text)
+	text = npcTrim(text)
+	if text == "" then return true, nil end
+	if kind == "number" then
+		local n = tonumber(text)
+		if not n then return false, "a number, please" end
+		return true, n
+	elseif kind == "ids" then
+		if not string.find(text, "%d%d%d") then return false, "asset ids: the numbers (or links), commas between" end
+	elseif kind == "colors" then
+		for piece in string.gmatch(text, "[^;]+") do
+			local item = npcTrim(piece)
+			if not (string.match(item, "^#?%x%x%x%x%x%x$") or string.match(item, "^%d+%s*,%s*%d+%s*,%s*%d+$")) then
+				return false, "colours: #rrggbb or r, g, b (0-255), with ; between"
+			end
+		end
+	end
+	return true, text
+end
+
+-- The kind's own value of a field, as its definition writes it, if it does.
+local function npcOwn(k, f)
+	if not f.def then return nil end
+	local own = k.defaults[f.def]
+	if own == nil and f.def == "hunts" and k.defaults.faction then own = FACTION_HUNTS[k.defaults.faction] end
+	return own
+end
+
+-- One field: a box (empty: the kind's own, shown greyed), or for a switch,
+-- its own -> true -> false. Its help shows in the status line as you use it.
+local function npcField(parent, k, cfg, f)
+	local value = nil
+	if cfg then value = cfg:GetAttribute(f.attr) end
+	local own = npcOwn(k, f)
+	local label = f.label or f.attr
+	local row = UI.Row(parent)
+	UI.Label(row, label, { width = UDim.new(0, 130) })
+	if f.type == "boolean" then
+		local shown = "its own"
+		if own then shown = "its own: " .. own end
+		if value == true then shown = "true" elseif value == false then shown = "false" end
+		local b = UI.Button(row, shown, function()
+			local nextValue = true
+			if value == true then nextValue = false elseif value == false then nextValue = nil end
+			local ok, err = NPCs.Set(k, f.attr, nextValue)
+			report(ok, err)
+			build()
+		end, { width = 150, active = value ~= nil })
+		b.MouseEnter:Connect(function() setStatus(label .. ": " .. tostring(f.help or "")) end)
+		return
+	end
+	local placeholder = "its own"
+	if own then placeholder = own .. "   (its own)" end
+	local box = UI.TextBox(row, placeholder, UDim.new(1, -136))
+	local initial = ""
+	if value ~= nil then initial = Regions.Format(value) end
+	box.Text = initial
+	box.Focused:Connect(function() setStatus(label .. ": " .. tostring(f.help or "")) end)
+	box.FocusLost:Connect(function()
+		if not box.Parent or box.Text == initial then return end
+		local ok, parsed = npcParse(f.type, box.Text)
+		if not ok then
+			report(false, label .. ": " .. tostring(parsed))
+			box.Text = initial
+			return
+		end
+		local done, err = NPCs.Set(k, f.attr, parsed)
+		local shownValue = "its own"
+		if parsed ~= nil then shownValue = Regions.Format(parsed) end
+		report(done, err, ("%s: %s = %s"):format(k.name, label, shownValue))
+		if done then
+			initial = ""
+			if parsed ~= nil then initial = Regions.Format(parsed) end
+		end
+		box.Text = initial
+	end)
+end
+
+-- WHOM IT FIGHTS, as switches: players, and each faction there is.
+local function npcTargets(parent, k, cfg, factions)
+	local hunts = {}
+	local set = nil
+	if cfg then set = cfg:GetAttribute("TargetFactions") end
+	local text = npcOwn(k, { def = "hunts" }) or ""
+	if type(set) == "string" and npcTrim(set) ~= "" then text = set end
+	for item in string.gmatch(text, "[^,;]+") do
+		local name = string.lower(npcTrim(item))
+		if name ~= "" and name ~= "none" then hunts[name] = true end
+	end
+	local players = nil
+	if cfg then players = cfg:GetAttribute("TargetPlayers") end
+	if type(players) ~= "boolean" then players = k.defaults.hostile ~= "false" end
+
+	local grid = UI.Grid(parent, 76, 22)
+	UI.Button(grid, "players", function()
+		local ok, err = NPCs.Set(k, "TargetPlayers", not players)
+		report(ok, err, k.name .. (players and " leaves players be (unless hurt)" or " fights players"))
+		build()
+	end, { active = players })
+	for _, faction in ipairs(factions) do
+		UI.Button(grid, faction, function()
+			if hunts[faction] then hunts[faction] = nil else hunts[faction] = true end
+			local list = {}
+			for name in pairs(hunts) do table.insert(list, name) end
+			table.sort(list)
+			local value = "none"
+			if #list > 0 then value = table.concat(list, ", ") end
+			local ok, err = NPCs.Set(k, "TargetFactions", value)
+			report(ok, err, k.name .. " hunts: " .. value)
+			build()
+		end, { active = hunts[faction] == true })
+	end
+	UI.Label(parent, "Lit: what it fights. \"all\" is every NPC not of its own faction.", { dim = true, small = true })
+end
+
+local function renderNPCs()
+	local F, live = NPCs.Fields()
+	if not live then
+		UI.Label(body, "ReplicatedStorage.NPCKindFields is missing -- the engine's list of what can be set. Sync or rebuild the place, then come back.",
+			{ small = true, color = "ErrorText" })
+		return
+	end
+	local kinds = NPCs.Kinds()
+
+	local head = UI.Row(body)
+	UI.Button(head, "Refresh", function()
+		NPCs.Invalidate()
+		build()
+	end, { width = 80 })
+	if NPCs.HasPreviews() then
+		UI.Button(head, "Clear previews", function()
+			NPCs.ClearPreviews()
+			build()
+		end, { width = 120 })
+	end
+
+	if #kinds == 0 then
+		UI.Label(body, "No kinds of NPC found: none defined (DefineNPC) in any script here, no settings made, no NPCSpawner. A pack from Roblox defines its own -- insert it with the Packs tab's pack loader to dress them.",
+			{ dim = true, small = true })
+		return
+	end
+	UI.Label(body, "Click a kind to drop it down. An empty box is the kind's own (shown greyed, where its code says). Changes apply to every one that spawns after.",
+		{ dim = true, small = true })
+
+	-- Every faction there is, for the target switches; "all" last.
+	local factions, seen = {}, {}
+	local function addFaction(name)
+		name = string.lower(npcTrim(name or ""))
+		if name ~= "" and name ~= "all" and name ~= "none" and not seen[name] then
+			seen[name] = true
+			table.insert(factions, name)
+		end
+	end
+	addFaction("human")
+	addFaction("zombie")
+	for _, k in ipairs(kinds) do
+		addFaction(k.defaults.faction)
+		local cfg = NPCs.Settings(k)
+		if cfg then addFaction(cfg:GetAttribute("Faction")) end
+	end
+	table.insert(factions, "all")
+
+	for _, k in ipairs(kinds) do
+		local section = UI.Section(body, string.upper(k.name), true)
+		local cfg, where, shadowed = NPCs.Settings(k)
+
+		local whence = "Not defined in any script here (a pack from Roblox, or a spawner's typo)"
+		if k.script then
+			whence = "Defined in " .. (k.pack and k.pack.Name or k.script:GetFullName())
+		end
+		local spawners = #k.spawners
+		UI.Label(section, ("%s  --  %d spawner%s"):format(whence, spawners, spawners == 1 and "" or "s"),
+			{ small = true, color = k.script and "MainText" or "WarningText" })
+		local setCount = 0
+		if cfg then
+			for _ in pairs(cfg:GetAttributes()) do setCount = setCount + 1 end
+		end
+		if cfg and setCount > 0 then
+			UI.Label(section, ("%d set, in %s"):format(setCount, where), { small = true, dim = true })
+		else
+			UI.Label(section, ("Nothing set: it is as its code made it. Changes go in %s.")
+				:format(k.pack and (k.pack.Name .. "." .. F.PACK_FOLDER) or ("ServerStorage." .. F.FOLDER)), { small = true, dim = true })
+		end
+		if shadowed then
+			UI.Label(section, ("%s.%s has settings for it too: this place's win."):format(k.pack.Name, F.PACK_FOLDER),
+				{ small = true, color = "WarningText" })
+		end
+
+		local actions = UI.Grid(section, 96, 22)
+		UI.Button(actions, "Preview", function()
+			setStatus("Building a preview...")
+			local ok, err = NPCs.Preview(k)
+			report(ok, err, "Previewing " .. k.name .. " in front of the camera -- Preview again for another pick")
+			build()
+		end)
+		UI.Button(actions, "Take look", function()
+			local ok, err, said = NPCs.TakeLook(k, Selection:Get())
+			report(ok, err, said)
+			build()
+		end)
+		UI.Button(actions, "Export...", function()
+			local ok, err = NPCs.Export(k)
+			report(ok, err, "Exported " .. k.name .. "'s settings -- for a repo pack, into its NPCs folder")
+		end)
+		UI.Button(actions, "Reset", function()
+			local ok, err = NPCs.Reset(k)
+			report(ok, err, k.name .. " is as its code made it")
+			build()
+		end)
+		if spawners > 0 then
+			UI.Button(actions, "Spawners", function() Selection:Set(k.spawners) end)
+		end
+		if k.script then
+			UI.Button(actions, "Its code", function()
+				pcall(function() plugin:OpenScript(k.script) end)
+			end)
+		end
+		UI.Label(section, "Take look: select a character dressed from the catalog and its clothes, hair, hats and skin come over.",
+			{ dim = true, small = true })
+
+		for _, group in ipairs(F.groups) do
+			UI.Label(section, string.upper(group.name), { bold = true })
+			if group.help then UI.Label(section, group.help, { dim = true, small = true }) end
+			if group.name == "Targets" then npcTargets(section, k, cfg, factions) end
+			for _, f in ipairs(F.fields) do
+				if f.group == group.name then npcField(section, k, cfg, f) end
+			end
+		end
+	end
+end
+
+--=====================================================================
 -- CHECK
 --=====================================================================
 
@@ -780,7 +1086,7 @@ end
 -- THE PANEL
 --=====================================================================
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, Check = renderCheck }
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Check = renderCheck }
 
 build = function()
 	if root then root:Destroy() end
@@ -804,14 +1110,14 @@ build = function()
 	pad.Parent = root
 	UI.List(root, 10)
 
-	local tabs = UI.Row(root)
+	local tabs = UI.Grid(root, 62, 24)
 	for _, name in ipairs(TABS) do
 		UI.Button(tabs, name, function()
 			tab = name
 			pcall(function() plugin:SetSetting("GlacierDevTools_tab", name) end)
 			setStatus("")
 			build()
-		end, { width = 62, active = tab == name })
+		end, { active = tab == name })
 	end
 	local keep = status and status.Text or ""
 	local keepError = status and status.TextColor3 == UI.Color("ErrorText")
@@ -869,7 +1175,8 @@ Selection.SelectionChanged:Connect(function() refresh("tags") end)
 -- Workspace when opened). Redrawn only on the tabs that show them, and not
 -- while you type in one of their boxes.
 local function structural()
-	if tab == "Packs" or tab == "Maps" then refresh("all") end
+	if tab == "NPCs" then NPCs.Invalidate() end
+	if tab == "Packs" or tab == "Maps" or tab == "NPCs" then refresh("all") end
 end
 ServerStorage.DescendantAdded:Connect(structural)
 ServerStorage.DescendantRemoving:Connect(structural)

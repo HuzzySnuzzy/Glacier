@@ -26,6 +26,18 @@ pack_list                  every pack: installed (green, with what each brought)
 **A repo pack can ship off.** `Enabled = false` in its PackInfo leaves it
 out at boot; `pack_list` shows it as off and `pack_load <Name>` installs it,
 systems and all, whenever you want it. The Entropy Station pack ships this way.
+A pack's `AutoLoad` attribute, when it is set, decides instead (Dev Tools'
+Packs tab: **Autoload**): `true` installs it at boot, `false` leaves it off.
+
+**Editing a pack from Roblox (Dev Tools: Load a pack).** Type its asset id,
+or click **Insert** by an entry of PackList. A copy goes in
+`ServerStorage.Packs` and can be edited with every tab: its maps on Maps, its
+NPC kinds on NPCs, its modules on Packs. It is marked `SourceAssetId` (the
+asset) and `AutoLoad = false`, so it does **not** install when Play starts
+until you tick Autoload. With Autoload on, it installs **instead of** that
+asset: PackServer skips the asset in PackList, so your edits are what plays.
+With it off, the original loads from Roblox as before. A pack is code, so
+insert only packs you trust.
 
 Every pack goes through the same install, so a pack that works from the repo
 works from an asset ID.
@@ -57,6 +69,9 @@ RiflePack                (Model or Folder; the name is up to you)
     Sedan                Model: one vehicle; its attributes are its tuning
   Assets                 Folder
     R6Rig / Body / viewmodel, or any Model an item names as its heldModel
+  NPCs                   Folder
+    soldier              Configuration: an NPC kind's look and behaviour settings
+                           (Dev Tools' NPCs tab; docs/NPC.md, Dressing a kind)
   MapTags                ModuleScript, optional: the tags the pack's systems read,
                            for Glacier Dev Tools (left where it is by the install)
 ```
@@ -72,6 +87,7 @@ Where each part ends up:
 | `Vehicles/<name>`                   | `ReplicatedStorage.Vehicles`, so `vehicle_spawn <name>` finds it |
 | `Systems/<name>`                    | `ReplicatedStorage.PackSystems`, and started (below) |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
+| `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
 that returns its table. Copy `docs/examples/Base/Weapons/ak47.luau` for a gun

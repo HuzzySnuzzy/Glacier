@@ -40,9 +40,10 @@ you had it.)
 | Tab | Does |
 |-----|------|
 | **Tag** | The selection's tags: every tag the engine reads (`ReplicatedStorage.MapTags`) and every tag a pack reads (its own `MapTags` module), grouped by who reads them, with a search box. A tag on the selection shows what it does and an editor for the attributes it reads -- a loot box's `LootTable`, a station's `Station` -- typed, with the allowed values as buttons. Adding a tag fills in its defaults. **Labels** puts a label over every tagged thing in the world ("Loot box  office"). |
-| **Packs** | Packs in `ServerStorage.Packs` (what Play installs). **New pack** makes one with its folders, a `PackInfo` and an empty `MapTags`. In a pack: new **Item**, **Weapon**, **System** or **Map** from a template, opened for editing (items and weapons get a placeholder box for a world model; an item in a pack that uses Entropy Station's `survival` block gets one too). **World models** lists modules with none and makes the selection one; **Grip it here** sets the part (or Attachment) a held model is held by. **Export** saves the pack to a file. |
+| **Packs** | Packs in `ServerStorage.Packs` (what Play installs). **New pack** makes one with its folders, a `PackInfo` and an empty `MapTags`. In a pack: new **Item**, **Weapon**, **System** or **Map** from a template, opened for editing (items and weapons get a placeholder box for a world model; an item in a pack that uses Entropy Station's `survival` block gets one too). **World models** lists modules with none and makes the selection one; **Grip it here** sets the part (or Attachment) a held model is held by. **Autoload** says whether Play installs it. **Export** saves the pack to a file. **Load a pack** inserts one from Roblox by asset id (or from PackList) to edit with every tab: it stays off until you tick Autoload, then plays instead of the original. See [docs/PACKS.md](docs/PACKS.md). |
 | **Maps** | Every map -- `ReplicatedStorage.Maps` and every pack's `Maps`. *Open* moves one into Workspace to edit; press **Play** and the open map is the one that loads; *Close* puts it back where it came from (a pack's map back in its pack); *Export* saves it to a file. |
 | **Regions** | Boxes of any size -- two corners, clicked in the viewport or put round the selection, no part size limit -- each with a display name ("The Office"), priority, and its own Lighting, Atmosphere, Sky and Ambience settings (**Capture current** copies the place's look in). The map's default region and the engine's (`ReplicatedStorage.DefaultRegion`, ambience ids empty until set here). Every region is drawn as a box with its name while the panel is open. See [docs/REGIONS.md](docs/REGIONS.md). |
+| **NPCs** | The dresser: every kind of NPC (from the code that defines it, its settings, the spawners that name it). Drop one down to change how it looks (shirt, pants, face, hair, hats and skin by id, or a user's whole avatar; several of each for variety; **Preview** stands one in the viewport; **Take look** copies a dressed character) and how it behaves: whom it fights (players, factions, `all`), health, armour, weapons, accuracy, strength, speeds, sight. See [docs/NPC.md](docs/NPC.md). |
 | **Check** | What would go wrong, before Play: what the pack install would strip or skip (scripts, engine names, stray folders, models with no module), modules with no world model, a `heldModel` nothing provides, systems with no Server/Client, vehicles `vehicle_spawn` cannot use, maps with no spawn or with loose parts, and anything tagged that is the wrong kind of thing or missing an attribute its tag needs. Click a finding to select it. |
 
 Spawn arrows show which way each spawn faces, and every region its box,
@@ -118,7 +119,9 @@ hands. A pack defines a kind (`Glacier.DefineNPC`) and
 `npc_create <kind> [count]` spawns them; the Entropy Station pack ships soldiers and
 zeds. On a map, a part tagged `NPCSpawner` spawns them when players come
 near (out of their sight), with dropdowns for when the dead come back and
-whether they are put away when everyone leaves. See [docs/NPC.md](docs/NPC.md).
+whether they are put away when everyone leaves. Dev Tools' **NPCs** tab
+dresses each kind and changes how it fights, without touching its code.
+See [docs/NPC.md](docs/NPC.md).
 
 ## Props
 

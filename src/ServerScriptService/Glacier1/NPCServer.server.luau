@@ -58,6 +58,16 @@
 -- spotted you and tightens as it settles, wider when you move, and a
 -- reaction delay before the first shot. Or `melee`: a blow at arm's length.
 --
+-- A KIND'S SETTINGS, from Glacier Dev Tools' NPCs tab: a Configuration named
+-- after the kind in ServerStorage.NPCKinds (the place's own, or a pack's
+-- NPCs folder installed there), its attributes laid over the definition at
+-- every spawn -- its look (clothes, face, hair, hats, skin: put on as a
+-- player's avatar is), who it fights, its health, speeds, accuracy and
+-- strength. ReplicatedStorage.NPCKindFields lists them. A definition can
+-- carry a look itself: `look = { shirt = { id, ... }, pants = { id },
+-- face = { id }, hair = { id }, accessories = { id, ... }, skin = { Color3 },
+-- avatar = { userId } }`.
+--
 -- Console: npc_create <kind> [count] [roam], npc_list, npc_kill [kind],
 -- npc_clear. ai_disable 1 freezes them; ai_ignoreplayers 1 blinds them.
 
@@ -66,8 +76,11 @@ local RunService = game:GetService("RunService")
 local PathfindingService = game:GetService("PathfindingService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local KindFields = require(ReplicatedStorage:WaitForChild("NPCKindFields"))
+local NPCLook = require(ReplicatedStorage:WaitForChild("NPCLook"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -136,6 +149,7 @@ local DEFAULTS = {
 	                      -- (left out: what its faction hunts in FACTION_HUNTS)
 	swims = false,        -- true: walks into water as onto land (along the bottom). An NPC
 	                      -- spawned in water swims too; one from land keeps out of it
+	look = nil,           -- { shirt, pants, tshirt, face, hair, accessories, skin, avatar } (above)
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
 	sounds = nil,         -- { melee = SoundKeys key } -- a gun brings its own
@@ -233,8 +247,120 @@ function API.Define(name, def)
 	return true
 end
 
+--=====================================================================
+-- A KIND'S SETTINGS (Glacier Dev Tools' NPCs tab)
+--=====================================================================
+-- Its Configuration's attributes laid over the definition: a fresh copy
+-- whenever they change, the same one while they do not (so the NPCs of a
+-- kind share it). Read at every spawn, so a change shows on the next one.
+
+local FIELD_BY_ATTR = {}
+for _, f in ipairs(KindFields.fields) do FIELD_BY_ATTR[f.attr] = f end
+
+
+-- Its Configuration, or nil: ServerStorage.NPCKinds/<kind>, any case.
+local function kindSettings(name)
+	local folder = ServerStorage:FindFirstChild(KindFields.FOLDER)
+	if not folder then return nil end
+	local lower = string.lower(name)
+	for _, child in ipairs(folder:GetChildren()) do
+		if child:IsA("Configuration") and string.lower(child.Name) == lower then return child end
+	end
+	return nil
+end
+
+local function isSet(v)
+	return v ~= nil and not (type(v) == "string" and v:match("^%s*$"))
+end
+
+local function trim(s) return (tostring(s):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local function splitList(text)
+	local out = {}
+	for piece in string.gmatch(tostring(text), "[^,;]+") do
+		local item = trim(piece)
+		if item ~= "" then table.insert(out, item) end
+	end
+	return out
+end
+
+local function signature(attrs)
+	local keys = {}
+	for k in pairs(attrs) do table.insert(keys, k) end
+	table.sort(keys)
+	local parts = {}
+	for _, k in ipairs(keys) do table.insert(parts, k .. "=" .. tostring(attrs[k])) end
+	return table.concat(parts, "\n")
+end
+
+local merged = setmetatable({}, { __mode = "k" })   -- [definition] = { sig, def }
+
+local function withSettings(base)
+	local cfg = kindSettings(base.name)
+	if not cfg then return base end
+	local attrs = cfg:GetAttributes()
+	local sig = signature(attrs)
+	local cached = merged[base]
+	if cached and cached.sig == sig then return cached.def end
+
+	local def = table.clone(base)
+	local unarmed = false
+	for attr, value in pairs(attrs) do
+		local f = FIELD_BY_ATTR[attr]
+		if f and isSet(value) and not NPCLook.KEYS[attr] then
+			if attr == "MeleeDamage" then
+				local n = tonumber(value)
+				if n then
+					local m = type(def.melee) == "table" and table.clone(def.melee) or { range = 3.2, cooldown = 1.1, windup = 0.3 }
+					m.damage = n
+					def.melee = m
+				end
+			elseif attr == "Weapons" then
+				local list = splitList(value)
+				if #list == 1 and list[1]:lower() == "none" then list = {} end
+				def.weapons = list
+				unarmed = #list == 0
+			elseif attr == "Faction" then
+				def.faction = trim(value):lower()
+			elseif attr == "TargetFactions" then
+				local list = {}
+				for _, item in ipairs(splitList(value)) do
+					item = item:lower()
+					if item == "none" then list = {} break end
+					table.insert(list, item)
+				end
+				def.hunts = list
+			elseif f.type == "number" then
+				local n = tonumber(value)
+				if n then def[f.def] = n end
+			elseif f.type == "boolean" then
+				if type(value) == "boolean" then def[f.def] = value end
+			elseif f.def then
+				def[f.def] = trim(value)
+			end
+		end
+	end
+	-- A new faction, and nothing said about whom it hunts: what that faction does.
+	if def.faction ~= base.faction and not isSet(attrs.TargetFactions) then
+		def.hunts = FACTION_HUNTS[def.faction]
+	end
+	-- Unarmed with no blow of its own: a plain one, so it still fights.
+	if unarmed and type(def.melee) ~= "table" then
+		def.melee = { damage = 20, range = 3.2, cooldown = 1.1, windup = 0.3 }
+	end
+	def.look = NPCLook.FromAttributes(attrs, base.look)
+
+	merged[base] = { sig = sig, def = def }
+	return def
+end
+
+API.KindSettings = kindSettings
+
+-- The kind's definition, with its settings (above) laid over it.
 function API.Defined(name)
-	return type(name) == "string" and defs[name:lower()] or nil
+	local base = type(name) == "string" and defs[name:lower()] or nil
+	if not base then return nil end
+	return withSettings(base)
 end
 
 --=====================================================================
@@ -292,6 +418,72 @@ local function hipOf(puppet)
 	return math.clamp(root.Position.Y - lowest, 1, 8)
 end
 
+-- ITS LOOK (a kind's `look`, from its settings or its definition), put on
+-- the way a player's avatar is put on theirs: a HumanoidDescription
+-- (ReplicatedStorage.NPCLook) applied on the server, so every client sees the
+-- same. Where a field holds several, this one gets one at random. Run after
+-- it is spawned (it waits on the web); usually nobody is looking then --
+-- spawners wait until nobody is.
+local avatars = {}       -- [userId] = HumanoidDescription | false
+local warnedLook = {}
+
+local function lookWarn(npc, text)
+	local key = npc.name .. text
+	if warnedLook[key] then return end
+	warnedLook[key] = true
+	warn(("[NPC] %s's look: %s"):format(npc.name, text))
+end
+
+local function dress(npc, look)
+	local puppet = npc.model
+	local hum = puppet and puppet:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+
+	local desc = nil
+	local userId = tonumber(NPCLook.Pick(look.avatar))
+	if userId then
+		local cached = avatars[userId]
+		if cached == nil then
+			local ok, d = pcall(Players.GetHumanoidDescriptionFromUserIdAsync, Players, userId)
+			cached = (ok and d) or false
+			avatars[userId] = cached
+			if not ok then lookWarn(npc, ("no avatar for user %d: %s"):format(userId, tostring(d))) end
+		end
+		if cached then desc = cached:Clone() end
+	end
+	if not desc then
+		local ok, d = pcall(hum.GetAppliedDescription, hum)
+		desc = (ok and d) or Instance.new("HumanoidDescription")
+	end
+
+	NPCLook.Apply(look, desc)
+
+	if not (npc.alive and puppet.Parent) then return end
+	local ok, err = pcall(hum.ApplyDescription, hum, desc)
+	if not ok then
+		lookWarn(npc, tostring(err))
+		return
+	end
+	-- What it put on is for looking at: no collisions, no weight, no muffling.
+	for _, d in ipairs(puppet:GetDescendants()) do
+		if d:IsA("BasePart") and d:FindFirstAncestorOfClass("Accessory") then
+			d.CanCollide = false
+			d.CanTouch = false
+			d.Massless = true
+			pcall(function() d.AudioCanCollide = false end)
+		end
+	end
+	-- Its gun back in its hand, if putting the look on rebuilt the arm.
+	if npc.weapon then
+		local arm = puppet:FindFirstChild("Right Arm")
+		local holding = puppet:FindFirstChild("Holding")
+		if not (arm and arm:FindFirstChild("WeaponGrip") and holding) then
+			if holding then holding:Destroy() end
+			attachWeapon(puppet, npc.weapon)
+		end
+	end
+end
+
 --=====================================================================
 -- SOUND
 --=====================================================================
@@ -338,11 +530,12 @@ local function isPlayer(who)
 	return typeof(who) == "Instance" and who:IsA("Player")
 end
 
+-- "all" in `hunts`: every NPC that is not a friend (friendOf), faction or not.
 local function huntsFaction(npc, faction)
 	local hunts = npc.def.hunts
-	if type(hunts) ~= "table" or faction == nil then return false end
+	if type(hunts) ~= "table" then return false end
 	for _, f in ipairs(hunts) do
-		if f == faction then return true end
+		if f == "all" or (faction ~= nil and f == faction) then return true end
 	end
 	return false
 end
@@ -357,7 +550,7 @@ end
 local function friendOf(npc, who)
 	local other = npcOf(who)
 	if other then
-		return other == npc or other.def == npc.def
+		return other == npc or other.name == npc.name
 			or (npc.def.faction ~= nil and other.def.faction == npc.def.faction)
 	end
 	if not isPlayer(who) then return true end
@@ -382,7 +575,7 @@ local function candidates(npc)
 	local grudge = npc.grudge
 	if type(npc.def.hunts) == "table" or grudge ~= nil then
 		for puppet, other in pairs(live) do
-			if other ~= npc and other.alive
+			if other ~= npc and other.alive and not friendOf(npc, puppet)
 				and (huntsFaction(npc, other.def.faction) or (grudge ~= nil and grudge[puppet] == true)) then
 				table.insert(out, puppet)
 			end
@@ -1706,6 +1899,9 @@ function API.Spawn(name, where, opts)
 	if def.onSpawn then
 		local ok, err = pcall(def.onSpawn, npc)
 		if not ok then warn("[NPC] " .. def.name .. " onSpawn: " .. tostring(err)) end
+	end
+	if type(def.look) == "table" and next(def.look) ~= nil then
+		task.spawn(dress, npc, def.look)
 	end
 	return puppet, npc
 end

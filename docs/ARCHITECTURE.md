@@ -28,6 +28,7 @@ Pure data and rules, required by both VMs.
 | `ItemRegistry` | Name → definition for everything you can hold. Modules in `ReplicatedStorage.Weapons` and `.Items`, which packs fill at boot (and later: the folders are watched); world models are Models named by class at the ReplicatedStorage root. `WeaponRegistry` forwards here. |
 | `Inventory`    | Slots as items, not strings. Shared so the client predicts what the server decides. Up to ten slots (keys 1-9, 0); `mp_slots` is how many are in play (default 4) and `mp_slotrules` whether each weapon keeps to its named slot (`strict`, CS) or anything goes anywhere as a stack (`free`). |
 | `VehicleDefs`, `GrenadeDefs`, `Recoil`, `AnimDefs`, `SoundKeys`, `WeaponTuning`, `AssetId` | Definitions and pure functions for their systems. |
+| `NPCKindFields`, `NPCLook` | What an NPC kind's settings can change (read by NPCServer and Dev Tools' NPCs tab), and a look turned into a HumanoidDescription (NPCServer dresses NPCs with it; the tab's Preview builds the same). |
 | `BulletPath` | Where a bullet goes after it meets something: through it (penetration), off it (ricochet, rolled from the shot's seed) or no further. Run by WeaponServer to decide and by the shooter's client to draw the same path. See docs/BULLETS.md. |
 
 ## Server: `src/ServerScriptService/Glacier1`
@@ -83,7 +84,11 @@ over the network. Their modules go to `ReplicatedStorage.Weapons` / `.Items`,
 their models to the ReplicatedStorage root, their maps to `Maps`, their
 vehicles to `Vehicles` (where the attributes on each model are its tuning), and
 their systems to `PackSystems` -- code the engine starts deliberately, the
-server half once every pack is in and the client half on every client. Apart
+server half once every pack is in and the client half on every client -- and
+their NPC kind settings to `ServerStorage.NPCKinds`, which NPCServer lays over
+each kind's definition at spawn (`NPCKindFields`, `NPCLook`). A pack's
+`AutoLoad` attribute overrides its PackInfo's `Enabled`; a local copy of a
+PackList asset (`SourceAssetId`) that installs stands in for that asset. Apart
 from that the engine does not know a pack exists; it only sees content arrive.
 
 **Gamemodes.** `GamemodeServer` boots the module named by `mp_gamemode` from

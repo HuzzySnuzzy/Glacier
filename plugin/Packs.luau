@@ -11,6 +11,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local InsertService = game:GetService("InsertService")
 local Selection = game:GetService("Selection")
 local CollectionService = game:GetService("CollectionService")
 
@@ -21,7 +23,12 @@ local Maps = require(script.Parent.Maps)
 
 local Packs = {}
 
-Packs.FOLDERS = { "Weapons", "Items", "Maps", "Systems", "Vehicles", "Assets" }
+Packs.FOLDERS = { "Weapons", "Items", "Maps", "Systems", "Vehicles", "Assets", "NPCs" }
+
+-- What a pack's own children are called (PackServer's KNOWN): a thing loaded
+-- with one of these names is a pack's contents, not a pack.
+local PACK_CHILD = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
+	Assets = true, NPCs = true, PackInfo = true, MapTags = true }
 
 local plugin
 
@@ -142,6 +149,7 @@ function Packs.Summary(pack)
 	s.systems = count(pack:FindFirstChild("Systems"), "ModuleScript")
 	s.vehicles = count(pack:FindFirstChild("Vehicles"), "Model")
 	s.assets = count(pack:FindFirstChild("Assets"), "Instance")
+	s.npcs = count(pack:FindFirstChild("NPCs"), "Configuration")
 	return s
 end
 
@@ -384,6 +392,129 @@ function Packs.MakeGrip(selected)
 			grip.Parent = part
 		end
 	end)
+end
+
+--=====================================================================
+-- LOADING ONE TO EDIT, AND WHETHER PLAY INSTALLS IT
+--=====================================================================
+
+-- Whether Play installs it, and why: its AutoLoad attribute (the tick on
+-- the Packs tab) when set, else its PackInfo's Enabled (PackServer).
+function Packs.AutoLoad(pack, info)
+	local auto = pack:GetAttribute("AutoLoad")
+	if type(auto) == "boolean" then return auto, "ticked" end
+	info = info or Packs.Info(pack)
+	return info.enabled ~= false, "PackInfo"
+end
+
+function Packs.SetAutoLoad(pack, on)
+	return History.Record((on and "Autoload " or "No autoload ") .. pack.Name, function()
+		pack:SetAttribute("AutoLoad", on)
+	end)
+end
+
+-- The pack in the place that is a copy of asset `id`, if there is one.
+function Packs.FromAsset(id)
+	id = tonumber(id)
+	if not id then return nil end
+	for _, pack in ipairs(Packs.List()) do
+		if tonumber(pack:GetAttribute("SourceAssetId")) == id then return pack end
+	end
+	return nil
+end
+
+-- The packs Play loads from Roblox (Glacier1.PackList): { id, label }, the
+-- label from the comment after the id ("Glacier1 Base Pack").
+function Packs.PackList()
+	local out = {}
+	local glacier = ServerScriptService:FindFirstChild("Glacier1")
+	local module = glacier and glacier:FindFirstChild("PackList")
+	if not (module and module:IsA("ModuleScript")) then return out end
+	local labels = {}
+	local okSource, source = pcall(function() return module.Source end)
+	if okSource and type(source) == "string" then
+		for line in string.gmatch(source, "[^\n]+") do
+			local id, comment = string.match(line, "^%s*(%d+)%s*,?%s*%-%-%s*(.-)%s*$")
+			if id and comment then
+				labels[tonumber(id)] = string.match(comment, "^([^:]+):") or comment
+			end
+		end
+	end
+	local copy = module:Clone()
+	local ok, list = pcall(require, copy)
+	copy:Destroy()
+	if ok and type(list) == "table" then
+		for _, entry in ipairs(list) do
+			local id = tonumber(type(entry) == "table" and entry.id or entry)
+			if id then table.insert(out, { id = id, label = labels[id] or ("asset " .. id) }) end
+		end
+	end
+	return out
+end
+
+local function freeName(name, id)
+	name = string.gsub(name or "", "[^%w_]", "_")
+	if name == "" or not string.match(name, "^%a") then name = "Pack_" .. tostring(id) end
+	if Packs.Find(name) then name = name .. "_" .. tostring(id) end
+	return name
+end
+
+-- A PACK FROM ROBLOX, BY ASSET ID, into ServerStorage.Packs to edit here:
+-- its maps on the Maps tab, its NPCs on the NPCs tab, its modules to open.
+-- It is marked SourceAssetId = id, and it does NOT install when Play starts
+-- until you tick Autoload; then it installs instead of the asset (PackServer
+-- skips that asset in PackList), so your edits are what plays.
+-- Returns ok, err, pack.
+function Packs.Insert(text)
+	local id = tonumber(string.match(tostring(text or ""), "(%d%d%d+)"))
+	if not id then return false, "type the pack's asset id (the number, or its link)" end
+	local already = Packs.FromAsset(id)
+	if already then
+		return false, ("asset %d is already here, as %s -- delete that one to insert it again"):format(id, already.Name)
+	end
+
+	local root = nil
+	local ok, objects = pcall(function() return game:GetObjects("rbxassetid://" .. id) end)
+	if ok and type(objects) == "table" and #objects > 0 then
+		-- Published as the pack (one Folder or Model), or as its contents.
+		if #objects == 1 and not PACK_CHILD[objects[1].Name]
+			and (objects[1]:IsA("Folder") or objects[1]:IsA("Model")) then
+			root = objects[1]
+		else
+			root = Instance.new("Folder")
+			root.Name = "Pack_" .. id
+			for _, obj in ipairs(objects) do obj.Parent = root end
+		end
+	else
+		-- InsertService wraps what was published in a Model of its own.
+		local ok2, wrapper = pcall(function() return InsertService:LoadAsset(id) end)
+		if not (ok2 and wrapper) then
+			return false, ("could not load asset %d: %s"):format(id, tostring(ok and "it is empty" or objects))
+		end
+		local kids = wrapper:GetChildren()
+		if #kids == 1 and not PACK_CHILD[kids[1].Name] and (kids[1]:IsA("Folder") or kids[1]:IsA("Model")) then
+			root = kids[1]
+			root.Parent = nil
+			wrapper:Destroy()
+		else
+			root = wrapper
+		end
+	end
+
+	local name = freeName(Packs.Info(root).name or root.Name, id)
+	local done, err = History.Record("Insert pack " .. name, function()
+		root.Name = name
+		root:SetAttribute("SourceAssetId", id)
+		root:SetAttribute("AutoLoad", false)
+		root.Parent = ensurePacksFolder()
+	end)
+	if not done then
+		root:Destroy()
+		return false, err
+	end
+	Selection:Set({ root })
+	Registry.Invalidate()
+	return true, nil, root
 end
 
 -- The pack to a file: for Save to Roblox elsewhere, sharing, or a backup.

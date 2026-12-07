@@ -76,12 +76,71 @@ carry the attribute `SpawnedBy`, the spawner's name.
 
 From code, `Glacier.SpawnNPC` still places one anywhere.
 
+## Dressing a kind (Dev Tools: NPCs)
+
+The **NPCs** tab lists every kind of NPC there is. It finds them in three
+places:
+
+- the code that defines them (`DefineNPC("soldier", ...)` in any script or
+  module, so a pack you insert with the pack loader shows its kinds);
+- settings already made;
+- the `Kind` of every `NPCSpawner`.
+
+Click a kind to drop it down. Each field is a box. Empty means the kind's
+own value, shown greyed where its code writes it out. Click into a box and
+its help shows in the status line. Changes apply to every NPC of that kind
+that spawns afterwards.
+
+| Group | Fields |
+|---|---|
+| **Look** | display name; a user's whole avatar (their user id); shirt, pants, T-shirt, face, hair (asset ids); accessories (all worn); skin colour |
+| **Targets** | switches for **players** and for each faction (`human`, `zombie`, any other a kind names, and `all`: every NPC not of its own faction); its own faction; a friendly team |
+| **Fighting** | health, armour, weapons (`none`: unarmed, it fights with its fists), accuracy (degrees of aim error), reaction, headshot chance, strength (gun damage times this; melee damage) |
+| **Moving** | walk, run and sprint speed, sight, hearing, roam, leash |
+
+**Variety.** Where a look field holds several (`"111, 222, 333"` for three
+shirts, or skin colours with `;` between), each NPC gets one at random.
+Accessories are all worn.
+
+**The buttons:**
+
+- **Preview** stands one in the viewport, wearing the look. Press it again
+  for another random pick. Previews are not saved with the place; **Clear
+  previews** removes them.
+- **Take look**: select a character dressed from the catalog (a rig
+  loaded with your avatar, say), and its clothes, hair, hats and skin come
+  over. Clothes put on by hand, as a Shirt with an image, cannot be read
+  back: paste their catalog ids.
+- **Reset** gives the kind its own values back.
+- **Export** saves the kind's settings to a file.
+- **Spawners** selects the spawners that use the kind.
+- **Its code** opens the definition.
+
+**Where settings live.** A Configuration named after the kind, its
+settings as attributes (the list is `ReplicatedStorage.NPCKindFields`):
+
+- **in the pack that defines it**: `<Pack>/NPCs/<kind>`. These travel with
+  the pack and are installed with it, into `ServerStorage.NPCKinds`.
+- **otherwise in the place**: `ServerStorage.NPCKinds/<kind>`. Where both
+  exist, the place's own win.
+
+For a pack in the repo, **Export** the settings into the pack's folder
+(`src/ServerStorage/Packs/<Pack>/NPCs/<kind>.rbxmx`), or a rebuild loses
+them.
+
+**How it looks in game.** The look is put on the way a player's avatar is,
+as a HumanoidDescription applied on the server (`ReplicatedStorage.NPCLook`),
+so everyone sees the same. It goes on a moment after the NPC appears,
+because the catalog is asked first. Spawners wait until nobody is looking
+anyway.
+
 ## The body
 
 **The same body a player has.** It gets the hull and the Puppet the
 lifecycle builds for every player (`Lifecycle.BuildBody`), from the same
 templates, with Health on the puppet. A gun goes in its hand the way a
-player's is held. Nothing is dressed on it and nothing is posed.
+player's is held. Nothing is posed, and nothing is dressed on it unless its
+kind has a look (above).
 
 - **Movement:** the server carries the hull the way a player's movement
   carries theirs. It slides along walls, steps up anything under 2.2 studs,
@@ -253,6 +312,8 @@ or claws it. Left out, `hunts` comes from its faction:
 | `human` | `zombie` |
 | `zombie` | `human` |
 
+`hunts = { "all" }` fights every NPC that is not of its own kind or faction.
+
 So every human NPC goes for every zombie of whatever kind, and every zombie
 goes for humans as well as players: a new kind only has to say which it is.
 NPCs of one kind, or of one faction, are on the same side. They never target
@@ -292,7 +353,8 @@ All optional.
 | `team` | none | a Team name whose players it ignores |
 | `hostile` | true | false: only fights players who hurt it (it still hunts its `hunts`) |
 | `faction` | none | what it is to other NPCs: `"human"`, `"zombie"`, ... |
-| `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }` |
+| `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }`; `"all"`: every NPC not of its side |
+| `look` | none | `{ shirt, pants, tshirt, face, hair = { asset ids }, accessories = { ids }, skin = { Color3 }, avatar = { user ids } }`: one of each list at random (accessories all worn). A kind's settings (NPCs tab) go over it |
 | `agentRadius` | 1.8 | the width routes are planned for |
 | `swims` | false | true: goes into water; otherwise one from dry land keeps out of it |
 | `corpseTime` | `sv_npc_corpsetime` | |

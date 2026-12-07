@@ -1,0 +1,106 @@
+-- ModuleScript: ReplicatedStorage.NPCKindFields
+--
+-- WHAT A MAPPER CAN CHANGE ABOUT A KIND OF NPC, as data and nothing else: read
+-- by the engine (NPCServer, which lays it over the kind's definition when one
+-- spawns) and by Glacier Dev Tools' NPCs tab, which draws its editor from this
+-- list -- so a field added here shows up in the plugin without the plugin
+-- changing. No requires, no side effects: the plugin requires a copy of it.
+--
+-- A KIND'S SETTINGS are a Configuration named after the kind ("soldier"),
+-- every field an attribute on it. A field left out is the kind's own, as its
+-- pack defined it. Where they live:
+--
+--   ServerStorage.NPCKinds/<kind>    the place's own -- wins over a pack's
+--   <Pack>/NPCs/<kind>               a pack's, installed with it (PackServer
+--                                    puts it in ServerStorage.NPCKinds unless
+--                                    the place has its own for that kind)
+--
+-- Each field: attr (the attribute), type, group, label, help, and `def`: the
+-- definition field it replaces (docs/NPC.md, the DEFAULTS in NPCServer).
+-- Types:
+--   "number"   a number
+--   "boolean"  true / false
+--   "string"   text
+--   "list"     text, comma separated: "USP, Glock"
+--   "ids"      asset ids, comma separated; one is picked at random per NPC
+--              where the field says so (variety: three shirts, one each)
+--   "colors"   colours, `;` between them: "#8d5524; 255, 219, 172"; one at
+--              random per NPC
+
+return {
+	FOLDER = "NPCKinds",     -- ServerStorage.<this>: the place's own
+	PACK_FOLDER = "NPCs",    -- <Pack>.<this>: a pack's
+
+	groups = {
+		{ name = "Look", help = "How it looks: clothes, face, hair and hats by asset id, skin by colour. Put on as a player's avatar is, so it looks the same to everyone. Where a field takes several, each NPC gets one at random." },
+		{ name = "Targets", help = "Who it fights. Players, and the NPC factions it hunts; an NPC of its own kind or faction is always a friend." },
+		{ name = "Fighting", help = "How tough it is and how well it fights." },
+		{ name = "Moving", help = "How fast it goes and how far it looks and strays." },
+	},
+
+	fields = {
+		-- LOOK
+		{ attr = "DisplayName", type = "string", group = "Look", label = "Display name", def = "displayName",
+			help = "Its name over its head and in the kill feed." },
+		{ attr = "AvatarUserId", type = "ids", group = "Look", label = "Avatar of user",
+			help = "Wear a Roblox user's whole avatar (their user id; several: one each). The fields below go on top of it." },
+		{ attr = "Shirt", type = "ids", group = "Look", label = "Shirt",
+			help = "Shirt asset ids; several: one each." },
+		{ attr = "Pants", type = "ids", group = "Look", label = "Pants",
+			help = "Pants asset ids; several: one each." },
+		{ attr = "TShirt", type = "ids", group = "Look", label = "T-shirt",
+			help = "T-shirt (graphic) asset ids; several: one each." },
+		{ attr = "Face", type = "ids", group = "Look", label = "Face",
+			help = "Face asset ids; several: one each." },
+		{ attr = "Hair", type = "ids", group = "Look", label = "Hair",
+			help = "Hair accessory ids; several: one each." },
+		{ attr = "Accessories", type = "ids", group = "Look", label = "Accessories",
+			help = "Hats, glasses, backpacks: accessory ids, ALL worn." },
+		{ attr = "SkinColor", type = "colors", group = "Look", label = "Skin colour",
+			help = "Head, arms and legs (and the torso, under the shirt); several, `;` between: one each." },
+
+		-- TARGETS
+		{ attr = "TargetPlayers", type = "boolean", group = "Targets", label = "Fights players", def = "hostile",
+			help = "false: leaves players be unless one hurts it." },
+		{ attr = "Faction", type = "string", group = "Targets", label = "Faction", def = "faction",
+			help = "What it is to other NPCs: human, zombie, or a name of your own. Its own faction are friends." },
+		{ attr = "TargetFactions", type = "list", group = "Targets", label = "Hunts factions", def = "hunts",
+			help = "NPC factions it fights on sight, as it does players: \"zombie\", \"human, zombie\". \"all\": every NPC not of its faction. \"none\": no NPC. Left out with Faction changed: what that faction hunts." },
+		{ attr = "Team", type = "string", group = "Targets", label = "Friendly team", def = "team",
+			help = "A Team whose players are its friends." },
+
+		-- FIGHTING
+		{ attr = "Health", type = "number", group = "Fighting", label = "Health", def = "health",
+			help = "Its health (a player has 100)." },
+		{ attr = "Armor", type = "number", group = "Fighting", label = "Armour", def = "armor",
+			help = "Kevlar, 0-100, as a player's." },
+		{ attr = "Weapons", type = "list", group = "Fighting", label = "Weapons", def = "weapons",
+			help = "Weapon classes; each NPC carries one at random. \"none\": unarmed (it uses its melee)." },
+		{ attr = "Spread", type = "number", group = "Fighting", label = "Accuracy (aim error)", def = "spread",
+			help = "Degrees of aim error once it has settled on a still target. Lower is deadlier: 1 sharp, 2.5 average, 5 poor." },
+		{ attr = "Reaction", type = "number", group = "Fighting", label = "Reaction", def = "reaction",
+			help = "Seconds from spotting you to its first shot." },
+		{ attr = "HeadshotChance", type = "number", group = "Fighting", label = "Headshot chance", def = "headshotChance",
+			help = "0-1: how often it aims for the head." },
+		{ attr = "DamageScale", type = "number", group = "Fighting", label = "Strength (gun)", def = "damageScale",
+			help = "Its gun's damage, times this: 1 as a player's, 0.5 half." },
+		{ attr = "MeleeDamage", type = "number", group = "Fighting", label = "Strength (melee)", def = "melee",
+			help = "Damage of a blow at arm's length (unarmed, or a kind that fights so)." },
+
+		-- MOVING
+		{ attr = "WalkSpeed", type = "number", group = "Moving", label = "Walk speed", def = "walkSpeed",
+			help = "Studs a second, roaming and searching (a player walks 10, runs 16)." },
+		{ attr = "RunSpeed", type = "number", group = "Moving", label = "Run speed", def = "runSpeed",
+			help = "Studs a second, chasing." },
+		{ attr = "SprintSpeed", type = "number", group = "Moving", label = "Sprint speed", def = "sprintSpeed",
+			help = "Studs a second, breaking off for cover." },
+		{ attr = "Sight", type = "number", group = "Moving", label = "Sight", def = "sight",
+			help = "Studs it can see a standing player at." },
+		{ attr = "Hearing", type = "number", group = "Moving", label = "Hearing", def = "hearing",
+			help = "Studs it hears a running player's footsteps at." },
+		{ attr = "Roam", type = "number", group = "Moving", label = "Roam", def = "roam",
+			help = "Studs from its spawn it strolls; 0 stands guard. A spawner's own Roam wins." },
+		{ attr = "Leash", type = "number", group = "Moving", label = "Leash", def = "leash",
+			help = "Studs from its spawn it strays out of a fight. A spawner's own Leash wins." },
+	},
+}

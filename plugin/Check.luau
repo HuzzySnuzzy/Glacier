@@ -28,7 +28,7 @@ local Maps = require(script.Parent.Maps)
 local Check = {}
 
 local PACK_CHILDREN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
-	Assets = true, PackInfo = true, MapTags = true }
+	Assets = true, NPCs = true, PackInfo = true, MapTags = true }
 
 local function add(out, level, text, insts)
 	if insts and typeof(insts) == "Instance" then insts = { insts } end
@@ -131,8 +131,17 @@ local function checkPack(out, pack, owners, held)
 	end
 	for _, child in ipairs(pack:GetChildren()) do
 		if not PACK_CHILDREN[child.Name] then
-			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Assets, PackInfo and MapTags")
+			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Assets, NPCs, PackInfo and MapTags")
 				:format(pack.Name, child.Name), child)
+		end
+	end
+	local npcs = pack:FindFirstChild("NPCs")
+	if npcs then
+		for _, child in ipairs(npcs:GetChildren()) do
+			if not child:IsA("Configuration") then
+				add(out, "warn", ("%s: NPCs.%s is ignored -- an NPC kind's settings are a Configuration (NPCs tab)")
+					:format(pack.Name, child.Name), child)
+			end
 		end
 	end
 	local info = pack:FindFirstChild("PackInfo")
