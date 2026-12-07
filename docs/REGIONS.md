@@ -49,8 +49,9 @@ Under every region there is a default:
    covers the whole map (made with **Map default**, or **Make map default**
    on an existing one).
 2. **The engine's default**: `ReplicatedStorage.DefaultRegion`, under every
-   map. It ships with every ambience id **empty**. Fill them in on the
-   Regions tab (it is first in the list). It lives in the repo
+   map. Its ambience loop is `rbxassetid://9112795400`, at volume 0.5; its
+   one-shots ship empty. Change them on the Regions tab (it is first in the
+   list). It lives in the repo
    (`src/ReplicatedStorage/DefaultRegion.model.json`), so **Export
    DefaultRegion...** and save the file over it, or a rebuild puts the empty
    one back.

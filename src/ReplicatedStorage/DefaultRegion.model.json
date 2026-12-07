@@ -2,7 +2,7 @@
   "className": "Configuration",
   "attributes": {
     "DisplayName": "",
-    "Ambience_Loop": "",
+    "Ambience_Loop": "rbxassetid://9112795400",
     "Ambience_LoopVolume": 0.5,
     "Ambience_OneShots": "",
     "Ambience_OneShotMin": 20,
