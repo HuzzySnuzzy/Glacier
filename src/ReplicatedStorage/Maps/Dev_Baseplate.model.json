@@ -6675,6 +6675,57 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Regions",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Pool",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "The Pool",
+            "Priority": 0,
+            "Min": {
+              "Vector3": [
+                90,
+                -1,
+                -20
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                120,
+                14,
+                4
+              ]
+            },
+            "Lighting_Ambient": {
+              "Color3": [
+                0.3137,
+                0.4314,
+                0.549
+              ]
+            },
+            "Lighting_OutdoorAmbient": {
+              "Color3": [
+                0.4314,
+                0.549,
+                0.6667
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        }
+      ]
     }
   ]
 }

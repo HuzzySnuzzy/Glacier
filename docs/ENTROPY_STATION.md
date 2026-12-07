@@ -207,6 +207,13 @@ has walkers and runners. A crowd spreads round you rather than queueing. A
 swipe takes 34; they have 150 health, and headshots count four times. A dead
 one sometimes leaves cloth, scrap or tape.
 
+**Where you are.** Coming into a named region (docs/REGIONS.md) puts its name
+across the top of the screen ("THE OFFICE"). The same name is not announced
+again within a minute (`cl_entropy_region_cooldown`); `cl_entropy_region_titles
+0` turns it off. The outpost has The Yard, The Office, The Kitchen and The
+Storeroom, each with its own lighting. Their ambience ids are empty until set
+in Dev Tools.
+
 **In the water you are on your own.** Neither soldiers nor zeds go in. A
 soldier shoots you from the shore while it can see you; dive and it loses
 you, and gives up after a while. Zeds wait at the edge.
@@ -306,6 +313,8 @@ using one). A placed item can be `place = { bed = true, restRate = 2 }` or
 | `sv_entropy_groundstrafe` | 0 | keep ground strafing -- ducking lifting you for a split second (sets `mv_groundStrafe`) |
 | `cl_entropy_playercards` | 1 | the name and level card over other players' heads (each player's own setting) |
 | `cl_entropy_playercard_range` | 100 | studs past which a card is not drawn |
+| `cl_entropy_region_titles` | 1 | a region's name across the screen as you come in (each player's own setting) |
+| `cl_entropy_region_cooldown` | 60 | seconds before the same name is announced again |
 
 Commands (cheats): `entropy_give <item> [count]` puts items in your bag;
 `entropy_clearbuilds` removes every build and everything on the ground.

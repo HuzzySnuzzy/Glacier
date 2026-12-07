@@ -1,0 +1,12 @@
+{
+  "className": "Configuration",
+  "attributes": {
+    "DisplayName": "",
+    "Ambience_Loop": "",
+    "Ambience_LoopVolume": 0.5,
+    "Ambience_OneShots": "",
+    "Ambience_OneShotMin": 20,
+    "Ambience_OneShotMax": 45,
+    "Ambience_OneShotVolume": 0.5
+  }
+}

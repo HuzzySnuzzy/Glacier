@@ -975,6 +975,7 @@ section("Audio", "Levels")
 
 cvarSlider("Audio", "volume", "Master volume", nil, 0, 1, 0.05, two)
 cvarSlider("Audio", "snd_impact_volume", "Impacts", nil, 0, 1, 0.05, two)
+cvarSlider("Audio", "cl_ambience_volume", "Ambience", "The sound of where you are: each region's loop and one-shots.", 0, 1, 0.05, two)
 
 section("Audio", "Feedback")
 

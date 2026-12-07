@@ -1,0 +1,121 @@
+# Regions
+
+A region is a box in the world with a name, and its own lighting,
+atmosphere, sky and ambience. Walk into it and your screen fades to its
+look and your ears to its sound. A pack can show its name as you come in:
+Entropy Station puts "THE OFFICE" across the top of the screen.
+
+Regions are boxes given by **two corners**, not parts, so they can be any
+size. A part cannot be over 2048 studs a side, but a region can cover a whole
+district.
+
+## Making them (Dev Tools, Regions tab)
+
+- **Pick 2 corners**: click one corner in the viewport, then the opposite
+  one. Two clicks at the same height (two spots on a floor) make a box
+  `height` studs tall above them (20, the box next to the name). Corners at
+  different heights are taken as they are.
+- **Round selection**: a box round everything selected. Two small parts at
+  opposite corners will do, or the building it is for.
+- **Map default**: the map's own default region (see below).
+
+New regions go in the **open map's** `Regions` folder (Maps tab: Open), so
+they are saved, exported and loaded with it. With no map open they go in
+`Workspace.Regions`.
+
+Click a region in the list to edit it:
+
+- **Display name**: what the place is called ("The Orbital District").
+- **Priority**: where regions overlap, the higher one wins. On a tie the
+  smaller one wins, so a room inside a district needs no priority.
+- **Corners**: typed, re-picked (**Pick corners**), or **Fit to
+  selection**. **Show it** points the camera at it.
+- **Lighting**, **Atmosphere**, **Sky**, **Ambience**: one box per setting.
+  Empty means not set. **Capture current** copies what the place looks like
+  now into the region, so you can light the place with Studio's own
+  properties and then capture it. **Clear all** empties a group.
+
+Colours are typed as `r, g, b` (0 to 255) or `#rrggbb`. Ids can be a number,
+`rbxassetid://...` or a pasted link.
+
+While the panel is open every region is drawn as a blue wireframe box with
+its name over it. The selected one is yellow and drawn on top.
+
+## The default region
+
+Under every region there is a default:
+
+1. **The map's default**: a region marked *map default*, with no box, that
+   covers the whole map (made with **Map default**, or **Make map default**
+   on an existing one).
+2. **The engine's default**: `ReplicatedStorage.DefaultRegion`, under every
+   map. It ships with every ambience id **empty**. Fill them in on the
+   Regions tab (it is first in the list). It lives in the repo
+   (`src/ReplicatedStorage/DefaultRegion.model.json`), so **Export
+   DefaultRegion...** and save the file over it, or a rebuild puts the empty
+   one back.
+
+## How a value is chosen
+
+Each setting separately, from the top of the stack where your camera is:
+
+1. the regions you are in, by priority, then smallest first
+2. the map's default
+3. the engine's default
+4. none of them sets it: the place's own value, left alone
+
+So a room that only sets its lighting keeps the district's ambience, and a
+district that sets no ambience plays the default's. A region that sets no
+display name takes the name of the region under it.
+
+## What it does on screen
+
+On your own client only (`Player/RegionFX`):
+
+- **Lighting, atmosphere, sky**: faded over `cl_region_fade` seconds (2).
+  Colours and numbers fade; `ClockTime` takes the short way round midnight;
+  switches and textures change at once. A setting a region took over goes
+  back to the place's value when you leave. If the server changes it in the
+  meantime (a light preset), that becomes the value to go back to. If the
+  place has no Atmosphere or Sky, one is made for the region and removed
+  again after.
+- **Ambience**: the loop crossfades when it changes. Two regions sharing a
+  loop carry it on without a restart. Every `OneShotMin` to `OneShotMax`
+  seconds (20 to 45), one of the `OneShots` ids plays (comma separated).
+  Volume is the region's times `cl_ambience_volume` (Options, Audio:
+  Ambience) times the master volume.
+- **The name**: `Regions.Changed` fires `(displayName, region)` when it
+  changes. Entropy Station shows it (`cl_entropy_region_titles`,
+  `cl_entropy_region_cooldown`).
+
+| Setting | Default | |
+|---|---|---|
+| `cl_regions` | 1 | 0: no region looks or ambience |
+| `cl_region_fade` | 2 | seconds from one region's look to the next |
+| `cl_ambience_volume` | 1 | ambience volume, times the master volume |
+
+`region_info` (console) prints the stack where you are and which region each
+setting comes from.
+
+## Examples
+
+- Dev_Baseplate: `The Pool` over the water demo, in blue light.
+- Entropy Station's outpost: `The Yard` (the map's default), and `The
+  Office`, `The Kitchen` and `The Storeroom` inside each building, dimmer
+  indoors. Every ambience id is empty, for you to fill in.
+
+## From code
+
+```lua
+local Regions = require(game.ReplicatedStorage.Regions)
+Regions.NameAt(point)          -- "The Office", and the region that names it
+Regions.Stack(point)           -- the regions there, top first, defaults last
+Regions.Value(stack, "Lighting_FogEnd")
+Regions.Changed:Connect(function(name, region) end)   -- client: where you are
+Glacier.RegionAt(playerOrPoint) -- the name, either side
+```
+
+A region is a `Configuration` tagged `GlacierRegion` with `Min`/`Max`
+(Vector3) attributes, or `IsDefault`. Every setting is an attribute, listed
+in `ReplicatedStorage.RegionFields`. A field added there shows up in the
+plugin and is applied by RegionFX.

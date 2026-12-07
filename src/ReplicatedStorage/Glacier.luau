@@ -31,7 +31,7 @@
 --   health      HealthOf Damage Heal GiveArmor SetGod SetBuddha PuppetOf
 --   roster      PlayersWhere AlivePlayers PlayersOnTeam NearestPlayer
 --               PlayersInRadius Distance TeamOf SetTeam ResolveTeam
---   world       LoadMap ClearMap CurrentMap SetTimescale SoundAt GetSpawnPoint
+--   world       LoadMap ClearMap CurrentMap SetTimescale SoundAt GetSpawnPoint RegionAt
 --   weapons     WeaponClass WeaponStats WeaponNames DropItem ClearDrops
 --   console     Exec Get Set OnChange Command Alias Log Broadcast Tell
 --   events      On (see SIGNALS), ListSignals
@@ -927,6 +927,18 @@ end
 
 function Glacier.WeaponStats(name)
 	return resolve("WeaponRegistry").Stats(name)
+end
+
+-- REGIONS (ReplicatedStorage.Regions, docs/REGIONS.md): what a place is
+-- called -- a point, or a player / NPC body (where it stands) -- and the
+-- region that names it. "" when nothing names it. Either side.
+function Glacier.RegionAt(x)
+	local point = x
+	if typeof(x) == "Instance" then point = Glacier.PositionOf(x) end
+	if typeof(point) ~= "Vector3" then return "", nil end
+	local ok, Regions = pcall(require, ReplicatedStorage:WaitForChild("Regions", 5))
+	if not ok or type(Regions) ~= "table" then return "", nil end
+	return Regions.NameAt(point)
 end
 
 -- Every item class, sorted. WeaponNames("weapons"): only the weapons --

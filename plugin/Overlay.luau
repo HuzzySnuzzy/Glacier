@@ -6,6 +6,9 @@
 --                 (NPCs) will face -- the part's LookVector, which
 --                 nothing in the part itself shows. A stick with a ball on the
 --                 far end, so which end is the front cannot be misread.
+--   REGIONS       every region's box (Regions tab), as a wireframe with its
+--                 name over it -- boxes of any size, drawn on lines rather
+--                 than parts. The selected one is drawn on top, in yellow.
 --   TAG LABELS    (a toggle, remembered) over everything carrying a tag the
 --                 engine or a pack reads: what it is, and the attribute values
 --                 that decide what it does -- "Loot box  office" -- so a map's
@@ -16,6 +19,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local CoreGui = game:GetService("CoreGui")
+local Selection = game:GetService("Selection")
 
 local Registry = require(script.Parent.Registry)
 
@@ -33,6 +37,10 @@ local SETTING = "GlacierDevTools_labels"
 local plugin
 local folder = nil
 local marks = {}       -- [part] = { stick, ball }
+local regionMarks = {} -- [region] = { wire, label, key }
+local REGION_TAG = "GlacierRegion"
+local REGION = Color3.fromRGB(90, 200, 255)
+local REGION_PICKED = Color3.fromRGB(255, 220, 90)
 local labels = {}      -- [inst] = BillboardGui
 local generation = 0
 local labelsOn = false
@@ -107,6 +115,89 @@ local function syncSpawns()
 			marks[part] = mark
 		end
 		pose(mark, part)
+	end
+end
+
+--=====================================================================
+-- REGIONS
+--=====================================================================
+
+-- On the Terrain, whose frame is the world's: a wireframe's lines and a
+-- billboard's offset are then world positions, and nothing caps their size.
+local function regionMark()
+	local wire = Instance.new("WireframeHandleAdornment")
+	wire.Adornee = workspace.Terrain
+	wire.Thickness = 2
+	wire.Parent = folder
+	local label = Instance.new("BillboardGui")
+	label.Adornee = workspace.Terrain
+	label.Size = UDim2.new(0, 260, 0, 20)
+	label.LightInfluence = 0
+	label.MaxDistance = 4000
+	label.Parent = folder
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.Font = Enum.Font.SourceSansBold
+	text.TextSize = 16
+	text.TextStrokeTransparency = 0.3
+	text.Parent = label
+	return { wire = wire, label = label, text = text, key = "" }
+end
+
+local function drawBox(wire, lo, hi)
+	wire:Clear()
+	local c = {
+		Vector3.new(lo.X, lo.Y, lo.Z), Vector3.new(hi.X, lo.Y, lo.Z),
+		Vector3.new(hi.X, lo.Y, hi.Z), Vector3.new(lo.X, lo.Y, hi.Z),
+		Vector3.new(lo.X, hi.Y, lo.Z), Vector3.new(hi.X, hi.Y, lo.Z),
+		Vector3.new(hi.X, hi.Y, hi.Z), Vector3.new(lo.X, hi.Y, hi.Z),
+	}
+	local edges = { {1,2},{2,3},{3,4},{4,1},{5,6},{6,7},{7,8},{8,5},{1,5},{2,6},{3,7},{4,8} }
+	for _, e in ipairs(edges) do wire:AddLine(c[e[1]], c[e[2]]) end
+end
+
+local function syncRegions()
+	local picked = {}
+	for _, inst in ipairs(Selection:Get()) do picked[inst] = true end
+	local live = {}
+	for _, region in ipairs(CollectionService:GetTagged(REGION_TAG)) do
+		local a, b = region:GetAttribute("Min"), region:GetAttribute("Max")
+		if inWorld(region) and region:GetAttribute("IsDefault") ~= true
+			and typeof(a) == "Vector3" and typeof(b) == "Vector3" then
+			live[region] = true
+			local mark = regionMarks[region]
+			if not mark then
+				mark = regionMark()
+				regionMarks[region] = mark
+			end
+			local lo, hi = a:Min(b), a:Max(b)
+			local shown = region:GetAttribute("DisplayName")
+			if type(shown) ~= "string" or shown == "" then shown = region.Name end
+			local priority = tonumber(region:GetAttribute("Priority")) or 0
+			if priority ~= 0 then shown = shown .. "  (" .. tostring(priority) .. ")" end
+			local on = picked[region] == true
+			local key = tostring(lo) .. tostring(hi) .. shown .. tostring(on)
+			if mark.key ~= key then
+				mark.key = key
+				drawBox(mark.wire, lo, hi)
+				local colour = REGION
+				if on then colour = REGION_PICKED end
+				mark.wire.Color3 = colour
+				mark.wire.AlwaysOnTop = on
+				mark.label.StudsOffsetWorldSpace = Vector3.new((lo.X + hi.X) / 2, hi.Y + 2, (lo.Z + hi.Z) / 2)
+				mark.label.AlwaysOnTop = on
+				mark.text.Text = shown
+				mark.text.TextColor3 = colour
+			end
+		end
+	end
+	for region, mark in pairs(regionMarks) do
+		if not live[region] then
+			mark.wire:Destroy()
+			mark.label:Destroy()
+			regionMarks[region] = nil
+		end
 	end
 end
 
@@ -215,6 +306,11 @@ local function clear()
 	marks = {}
 	for _, gui in pairs(labels) do gui:Destroy() end
 	labels = {}
+	for _, mark in pairs(regionMarks) do
+		mark.wire:Destroy()
+		mark.label:Destroy()
+	end
+	regionMarks = {}
 	if folder then
 		folder:Destroy()
 		folder = nil
@@ -235,6 +331,7 @@ function Overlay.SetEnabled(on)
 		while generation == mine do
 			local ok, err = pcall(function()
 				syncSpawns()
+				syncRegions()
 				syncLabels()
 			end)
 			if not ok then warn("[Glacier Dev Tools] overlay: " .. tostring(err)) end

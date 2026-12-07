@@ -2,7 +2,7 @@
 --
 -- An assistant for making a Glacier game in Studio. Studio's own tools do
 -- the building; this does the Glacier-specific parts that are easy to get
--- wrong by hand. Four tabs:
+-- wrong by hand. Five tabs:
 --
 --   TAG     the selection's tags, from the engine's list and every pack's
 --           (MapTags modules), grouped by who reads them, searchable. Each
@@ -14,6 +14,9 @@
 --           the part a held model is gripped by; export a pack to a file.
 --   MAPS    open a map -- the place's or a pack's -- to edit it and Play-test
 --           it; close it back where it came from; export it.
+--   REGIONS boxes of any size (two corners: clicked, or round the
+--           selection) with their own name, lighting, atmosphere, sky and
+--           ambience; the map's default region and the engine's.
 --   CHECK   what would go wrong: what the pack install would strip or skip,
 --           maps nobody can spawn in, tagged things missing what their tag
 --           needs. Click a finding to select what it is about.
@@ -23,7 +26,8 @@
 -- Tag tab adds one from a template.
 --
 -- Over the world while the panel is open: an arrow on every spawn showing
--- which way players will face, and (a toggle on the Tag tab) a label on
+-- which way players will face, every region's box with its name, and (a
+-- toggle on the Tag tab) a label on
 -- everything carrying a tag the engine or a pack reads.
 --
 -- Build:  rojo build plugin.project.json --plugin GlacierDevTools.rbxm
@@ -50,8 +54,11 @@ local Packs = require(script.Packs)
 local Check = require(script.Check)
 local Overlay = require(script.Overlay)
 local Behaviors = require(script.Behaviors)
+local Regions = require(script.Regions)
+local History = require(script.History)
 
 Maps.Init(plugin)
+Regions.Init(plugin)
 Behaviors.Init(plugin)
 Packs.Init(plugin)
 Overlay.Init(plugin)
@@ -71,7 +78,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Check" }
+local TABS = { "Tag", "Packs", "Maps", "Regions", "Check" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -86,6 +93,8 @@ local root, status, body, tagList
 local search = ""
 local chosenPack = nil   -- a pack's name, on the Packs tab
 local issues = nil       -- the last Check run
+local chosenRegion = nil -- the region the Regions tab is editing
+local regionHeight = 20  -- studs a two-click box rises above the clicks
 
 local build   -- forward
 
@@ -461,6 +470,268 @@ local function renderMaps()
 end
 
 --=====================================================================
+-- REGIONS
+--=====================================================================
+
+-- A text box that sets a region attribute when you leave it.
+local function regionBox(parent, region, attr, kind, label, help)
+	local row = UI.Row(parent)
+	UI.Label(row, label, { width = UDim.new(0, 150) })
+	local box = UI.TextBox(row, "(not set)", UDim.new(1, -156))
+	local initial = Regions.Format(region:GetAttribute(attr))
+	box.Text = initial
+	box.FocusLost:Connect(function()
+		if not box.Parent or box.Text == initial then return end
+		local ok, value = Regions.Parse(kind, box.Text)
+		if not ok then
+			report(false, label .. ": " .. tostring(value))
+			box.Text = initial
+			return
+		end
+		report(Regions.Set(region, attr, value), nil, ("%s = %s"):format(label, value == nil and "(not set)" or Regions.Format(value)))
+		initial = Regions.Format(value)
+		box.Text = initial
+	end)
+	if help then UI.Label(parent, help, { dim = true, small = true }) end
+	return box
+end
+
+-- not set -> true -> false -> not set
+local function regionSwitch(parent, region, attr, label)
+	local row = UI.Row(parent)
+	UI.Label(row, label, { width = UDim.new(0, 150) })
+	local value = region:GetAttribute(attr)
+	local shown = "(not set)"
+	if value == true then shown = "true" elseif value == false then shown = "false" end
+	UI.Button(row, shown, function()
+		local nextValue = true
+		if value == true then nextValue = false elseif value == false then nextValue = nil end
+		report(Regions.Set(region, attr, nextValue))
+		build()
+	end, { width = 90 })
+end
+
+local function shortName(attr, group)
+	local prefix = group.name .. "_"
+	if string.sub(attr, 1, #prefix) == prefix then return string.sub(attr, #prefix + 1) end
+	return attr
+end
+
+local function regionEditor(region)
+	local F = Regions.Fields()
+	local engineDefault = region == Regions.EngineDefault()
+	local isDefault = engineDefault or Regions.IsDefault(region)
+
+	local head = UI.Section(body, "EDITING  " .. region.Name)
+	if engineDefault then
+		UI.Label(head, "The engine's default region (ReplicatedStorage.DefaultRegion): under every map and every region. It lives in the repo -- Export it and save the file over src/ReplicatedStorage/DefaultRegion, or a rebuild puts the empty one back.", { dim = true, small = true })
+		UI.Button(head, "Export DefaultRegion...", function()
+			report(Regions.ExportDefault(), nil, "Exported")
+		end)
+	elseif isDefault then
+		UI.Label(head, "This map's default region: the whole map, under its other regions and over the engine's default.", { dim = true, small = true })
+	end
+
+	regionBox(head, region, "DisplayName", "string", "Display name",
+		"What the place is called where it is shown -- \"The Office\". A pack decides whether it pops up (Entropy Station does).")
+	if not engineDefault then
+		local row = UI.Row(head)
+		UI.Label(row, "Name", { width = UDim.new(0, 150) })
+		local nameBox = UI.TextBox(row, "instance name", UDim.new(1, -156))
+		nameBox.Text = region.Name
+		nameBox.FocusLost:Connect(function()
+			local text = nameBox.Text:match("^%s*(.-)%s*$")
+			if text == "" or text == region.Name then return end
+			report(History.Record("Rename region", function() region.Name = text end), nil, "Renamed")
+			build()
+		end)
+	end
+	if not isDefault then
+		regionBox(head, region, "Priority", "number", "Priority", "Where regions overlap the higher wins; then the smaller.")
+		regionBox(head, region, "Min", "Vector3", "Corner (min)")
+		regionBox(head, region, "Max", "Vector3", "Corner (max)")
+		local lo, hi = Regions.Bounds(region)
+		if lo then
+			local size = hi - lo
+			UI.Label(head, ("%.0f x %.0f x %.0f studs"):format(size.X, size.Y, size.Z), { dim = true, small = true })
+		end
+		local tools = UI.Grid(head, 120, 24)
+		UI.Button(tools, "Pick corners", function()
+			setStatus("Click the first corner in the viewport...")
+			Regions.StartPick(2, function(i)
+				if i == 1 then setStatus("...and the opposite corner.") end
+			end, function(points)
+				local a, b = Regions.BoxFromCorners(points[1], points[2], regionHeight)
+				report(Regions.SetBox(region, a, b), nil, "Corners set")
+				build()
+			end, function() setStatus("Picking cancelled") end)
+		end)
+		UI.Button(tools, "Fit to selection", function()
+			local a, b = Regions.SelectionBox()
+			if not a then report(false, "select the parts or models to fit it round") return end
+			report(Regions.SetBox(region, a, b), nil, "Fitted")
+			Selection:Set({ region })
+			build()
+		end)
+		UI.Button(tools, "Show it", function()
+			Selection:Set({ region })
+			report(Regions.Focus(region))
+		end)
+		UI.Button(tools, "Make map default", function()
+			report(Regions.MakeDefault(region, true), nil, "It is the map's default now")
+			build()
+		end)
+	elseif not engineDefault then
+		UI.Button(head, "Not the map default (give it a box)", function()
+			report(Regions.MakeDefault(region, false))
+			build()
+		end)
+	end
+	if not engineDefault then
+		UI.Button(head, "Delete region", function()
+			report(Regions.Delete(region), nil, "Deleted")
+			chosenRegion = nil
+			build()
+		end)
+	end
+
+	for _, group in ipairs(F.groups) do
+		local section = UI.Section(body, string.upper(group.name))
+		if group.help then UI.Label(section, group.help, { dim = true, small = true }) end
+		local tools = UI.Grid(section, 120, 24)
+		if group.target ~= "Ambience" then
+			UI.Button(tools, "Capture current", function()
+				report(Regions.Capture(region, group), nil, "Captured " .. group.name .. " from the place as it looks now")
+				build()
+			end)
+		end
+		UI.Button(tools, "Clear all", function()
+			report(Regions.ClearGroup(region, group), nil, "Cleared " .. group.name)
+			build()
+		end)
+		for _, field in ipairs(group.fields) do
+			local label = shortName(field.attr, group)
+			if field.type == "boolean" then
+				regionSwitch(section, region, field.attr, label)
+			else
+				local kind = field.type
+				if kind == "content" then kind = "string" end
+				regionBox(section, region, field.attr, kind, label, field.help)
+			end
+		end
+	end
+	UI.Label(body, "Empty is not set: the value comes from the region under it (the map's default, then the engine's), or the place's own. Colours: r, g, b (0-255) or #rrggbb.", { dim = true, small = true })
+end
+
+local function renderRegions()
+	local F, live = Regions.Fields()
+	if not live then
+		UI.Label(body, "This place has no ReplicatedStorage.RegionFields (an older engine): regions can be drawn but not given settings.", { small = true, color = "WarningText" })
+	end
+	local _, map = Regions.Container(false)
+	if map then
+		UI.Label(body, "New regions go in the open map: " .. map.Name .. "." .. F.FOLDER .. " (saved and exported with it).", { dim = true, small = true })
+	else
+		UI.Label(body, "No map is open: new regions go in Workspace." .. F.FOLDER .. ". Open a map (Maps tab) to keep them with it.", { dim = true, small = true })
+	end
+
+	local new = UI.Section(body, "NEW REGION")
+	local row = UI.Row(new)
+	local nameBox = UI.TextBox(row, "name (TheOffice)", UDim.new(1, -96))
+	local heightBox = UI.TextBox(row, "height", UDim.new(0, 90))
+	heightBox.Text = tostring(regionHeight)
+	heightBox.FocusLost:Connect(function()
+		regionHeight = tonumber(heightBox.Text) or regionHeight
+		heightBox.Text = tostring(regionHeight)
+	end)
+	local tools = UI.Grid(new, 120, 24)
+	UI.Button(tools, "Pick 2 corners", function()
+		local name = nameBox.Text
+		setStatus("Click the first corner in the viewport...")
+		Regions.StartPick(2, function(i)
+			if i == 1 then setStatus("...and the opposite corner.") end
+		end, function(points)
+			local a, b = Regions.BoxFromCorners(points[1], points[2], regionHeight)
+			local region, err = Regions.Create(name, a, b, false)
+			if region then
+				chosenRegion = region
+				Selection:Set({ region })
+				setStatus("Made " .. region.Name)
+			else
+				report(false, err)
+			end
+			build()
+		end, function() setStatus("Picking cancelled") end)
+	end)
+	UI.Button(tools, "Round selection", function()
+		local a, b = Regions.SelectionBox()
+		if not a then report(false, "select the parts or models to put it round (two corner markers will do)") return end
+		local region, err = Regions.Create(nameBox.Text, a, b, false)
+		if region then
+			chosenRegion = region
+			Selection:Set({ region })
+			setStatus("Made " .. region.Name)
+		else
+			report(false, err)
+		end
+		build()
+	end)
+	UI.Button(tools, "Map default", function()
+		local region, err = Regions.Create(nameBox.Text, nil, nil, true)
+		if region then
+			Regions.MakeDefault(region, true)
+			chosenRegion = region
+			setStatus("Made the map's default region")
+		else
+			report(false, err)
+		end
+		build()
+	end)
+	UI.Label(new, "Two clicks at the same height make a box `height` studs tall above them. Regions can be any size: there is no part under them.", { dim = true, small = true })
+	if Regions.Picking() then
+		UI.Button(new, "Cancel picking", function()
+			Regions.StopPick()
+			build()
+		end)
+	end
+
+	local list = UI.Section(body, "REGIONS")
+	local engineDefault = Regions.EngineDefault()
+	if engineDefault then
+		UI.Item(list, "Engine default  (ReplicatedStorage." .. engineDefault.Name .. ")", { small = true, color = chosenRegion == engineDefault and "BrightText" or "MainText" }, function()
+			chosenRegion = engineDefault
+			build()
+		end)
+	end
+	local regions = Regions.List()
+	if #regions == 0 then
+		UI.Label(list, "None in the world yet.", { dim = true, small = true })
+	end
+	for _, region in ipairs(regions) do
+		local text = region.Name
+		local shown = region:GetAttribute("DisplayName")
+		if type(shown) == "string" and shown ~= "" then text = text .. '  "' .. shown .. '"' end
+		if Regions.IsDefault(region) then
+			text = text .. "  (map default)"
+		else
+			local lo, hi = Regions.Bounds(region)
+			if lo then
+				local size = hi - lo
+				text = text .. ("  %.0f x %.0f x %.0f"):format(size.X, size.Y, size.Z)
+			end
+		end
+		UI.Item(list, text, { small = true, color = chosenRegion == region and "BrightText" or "MainText" }, function()
+			chosenRegion = region
+			Selection:Set({ region })
+			build()
+		end)
+	end
+
+	if chosenRegion and not chosenRegion.Parent then chosenRegion = nil end
+	if chosenRegion then regionEditor(chosenRegion) end
+end
+
+--=====================================================================
 -- CHECK
 --=====================================================================
 
@@ -509,7 +780,7 @@ end
 -- THE PANEL
 --=====================================================================
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Check = renderCheck }
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, Check = renderCheck }
 
 build = function()
 	if root then root:Destroy() end
@@ -540,7 +811,7 @@ build = function()
 			pcall(function() plugin:SetSetting("GlacierDevTools_tab", name) end)
 			setStatus("")
 			build()
-		end, { width = 74, active = tab == name })
+		end, { width = 62, active = tab == name })
 	end
 	local keep = status and status.Text or ""
 	local keepError = status and status.TextColor3 == UI.Color("ErrorText")
@@ -612,6 +883,7 @@ settings().Studio.ThemeChanged:Connect(function()
 end)
 
 plugin.Unloading:Connect(function()
+	Regions.StopPick()
 	Overlay.SetEnabled(false)
 end)
 

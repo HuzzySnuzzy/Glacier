@@ -157,6 +157,12 @@ Define("sv_waterjump_push", 4.5, FCVAR.REPLICATED + FCVAR.CHEAT)   -- studs/s on
 Define("sv_water_noguns", true, FCVAR.REPLICATED)                  -- a gun will not fire with your head under (blades and grenades do)
 Define("cl_underwater_fx", true, FCVAR.CLIENT)                     -- tint, blur and muffle while your view is under
 
+-- REGIONS (ReplicatedStorage.Regions, Player/RegionFX): each region's
+-- lighting, atmosphere, sky and ambience, on your own screen.
+Define("cl_regions", true, FCVAR.CLIENT)                           -- 0: no region looks or ambience
+Define("cl_region_fade", 2, FCVAR.CLIENT)                          -- seconds to fade from one region's look to the next
+Define("cl_ambience_volume", 1, FCVAR.CLIENT)                      -- times volume, for region ambience
+
 Define("sv_noclipspeed", 45, FCVAR.CHEAT)
 
 --=====================================================================

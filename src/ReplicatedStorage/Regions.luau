@@ -1,0 +1,142 @@
+-- ModuleScript: ReplicatedStorage.Regions
+--
+-- WHERE YOU ARE, by name and by what it looks and sounds like. Regions are
+-- axis-aligned boxes given by two corners (Min, Max attributes on a
+-- Configuration tagged `GlacierRegion`), so they can be any size -- a part
+-- cannot be over 2048 studs a side. Glacier Dev Tools' Regions tab makes
+-- and edits them; the field list is ReplicatedStorage.RegionFields.
+--
+-- THE STACK at a point, top first:
+--   1. every region whose box holds it, the highest Priority first, then the
+--      smallest (so a room inside a district wins)
+--   2. the map's default region (IsDefault, in the world): the whole map
+--   3. the engine's default, ReplicatedStorage.DefaultRegion
+-- A field is taken from the first in the stack that sets it -- so a room
+-- that sets only its lighting keeps the district's (or the default's)
+-- ambience. Nothing setting it leaves the place's own value alone.
+--
+-- Client and server alike. Player/RegionFX applies it to your view and ears,
+-- and fires Regions.Changed (on the client) when the name changes.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Fields = require(ReplicatedStorage:WaitForChild("RegionFields"))
+
+local Regions = {}
+
+Regions.TAG = Fields.TAG
+Regions.Fields = Fields
+
+-- (displayName, region) whenever the name where you are changes. Fired by
+-- Player/RegionFX; a pack connects to show the name (Entropy Station does).
+-- CurrentName / CurrentRegion: the last it said, for whatever connects late.
+local changed = Instance.new("BindableEvent")
+Regions.Changed = changed.Event
+Regions.CurrentName = nil
+Regions.CurrentRegion = nil
+function Regions.FireChanged(name, region)
+	Regions.CurrentName, Regions.CurrentRegion = name, region
+	changed:Fire(name, region)
+end
+
+local function inWorld(inst)
+	return inst.Parent ~= nil and inst:IsDescendantOf(workspace)
+end
+
+local function isDefault(region)
+	return region:GetAttribute(Fields.DEFAULT_ATTR) == true
+end
+
+-- Every region in the world (not the engine default).
+function Regions.All()
+	local out = {}
+	for _, inst in ipairs(CollectionService:GetTagged(Fields.TAG)) do
+		if inWorld(inst) then table.insert(out, inst) end
+	end
+	return out
+end
+
+-- Its box, as min and max corners, or nil (a default region has none).
+function Regions.Bounds(region)
+	local a, b = region:GetAttribute("Min"), region:GetAttribute("Max")
+	if typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" then return nil end
+	return a:Min(b), a:Max(b)
+end
+
+function Regions.Contains(region, point)
+	local lo, hi = Regions.Bounds(region)
+	if not lo then return false end
+	return point.X >= lo.X and point.X <= hi.X
+		and point.Y >= lo.Y and point.Y <= hi.Y
+		and point.Z >= lo.Z and point.Z <= hi.Z
+end
+
+local function volume(region)
+	local lo, hi = Regions.Bounds(region)
+	if not lo then return math.huge end
+	local s = hi - lo
+	return s.X * s.Y * s.Z
+end
+
+function Regions.EngineDefault()
+	return ReplicatedStorage:FindFirstChild(Fields.ENGINE_DEFAULT)
+end
+
+-- The map's own default region, if it has one.
+function Regions.MapDefault()
+	for _, region in ipairs(Regions.All()) do
+		if isDefault(region) then return region end
+	end
+	return nil
+end
+
+-- The stack at `point`, top first (see the top of this file).
+function Regions.Stack(point)
+	local hits = {}
+	if typeof(point) == "Vector3" then
+		for _, region in ipairs(Regions.All()) do
+			if not isDefault(region) and Regions.Contains(region, point) then
+				table.insert(hits, region)
+			end
+		end
+	end
+	table.sort(hits, function(a, b)
+		local pa, pb = tonumber(a:GetAttribute("Priority")) or 0, tonumber(b:GetAttribute("Priority")) or 0
+		if pa ~= pb then return pa > pb end
+		return volume(a) < volume(b)
+	end)
+	local mapDefault = Regions.MapDefault()
+	if mapDefault then table.insert(hits, mapDefault) end
+	local engineDefault = Regions.EngineDefault()
+	if engineDefault then table.insert(hits, engineDefault) end
+	return hits
+end
+
+-- Is a value "set"? An empty string (an id not filled in yet) is not.
+local function isSet(v)
+	if v == nil then return false end
+	if type(v) == "string" and v:match("^%s*$") then return false end
+	return true
+end
+Regions.IsSet = isSet
+
+-- A field's value from a stack: the first region in it that sets it, and
+-- that region. nil when none does.
+function Regions.Value(stack, attr)
+	for _, region in ipairs(stack) do
+		local v = region:GetAttribute(attr)
+		if isSet(v) then return v, region end
+	end
+	return nil, nil
+end
+
+-- What it is called where `point` is: the first name in its stack, and the
+-- region that names it. "" when nothing is named.
+function Regions.NameAt(point)
+	local stack = Regions.Stack(point)
+	local name, region = Regions.Value(stack, "DisplayName")
+	return name or "", region
+end
+
+return Regions

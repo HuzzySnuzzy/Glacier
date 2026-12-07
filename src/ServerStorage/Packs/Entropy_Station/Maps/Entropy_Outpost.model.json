@@ -2428,6 +2428,168 @@
         "DespawnAway": true,
         "DespawnDelay": 20
       }
+    },
+    {
+      "name": "Regions",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Yard",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "The Yard",
+            "Priority": 0,
+            "IsDefault": true,
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "TheOffice",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "The Office",
+            "Priority": 0,
+            "Min": {
+              "Vector3": [
+                -62,
+                0,
+                -15
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                -38,
+                11,
+                15
+              ]
+            },
+            "Lighting_Ambient": {
+              "Color3": [
+                0.2745,
+                0.2824,
+                0.3216
+              ]
+            },
+            "Lighting_OutdoorAmbient": {
+              "Color3": [
+                0.3725,
+                0.3843,
+                0.4314
+              ]
+            },
+            "Lighting_ExposureCompensation": -0.3,
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "TheKitchen",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "The Kitchen",
+            "Priority": 0,
+            "Min": {
+              "Vector3": [
+                38,
+                0,
+                -15
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                62,
+                11,
+                15
+              ]
+            },
+            "Lighting_Ambient": {
+              "Color3": [
+                0.2745,
+                0.2824,
+                0.3216
+              ]
+            },
+            "Lighting_OutdoorAmbient": {
+              "Color3": [
+                0.3725,
+                0.3843,
+                0.4314
+              ]
+            },
+            "Lighting_ExposureCompensation": -0.3,
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "TheStoreroom",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "The Storeroom",
+            "Priority": 0,
+            "Min": {
+              "Vector3": [
+                -18,
+                0,
+                -62
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                18,
+                11,
+                -38
+              ]
+            },
+            "Lighting_Ambient": {
+              "Color3": [
+                0.2745,
+                0.2824,
+                0.3216
+              ]
+            },
+            "Lighting_OutdoorAmbient": {
+              "Color3": [
+                0.3725,
+                0.3843,
+                0.4314
+              ]
+            },
+            "Lighting_ExposureCompensation": -0.6,
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        }
+      ]
     }
   ]
 }

@@ -1334,6 +1334,64 @@ end
 -- START
 --=====================================================================
 
+--=====================================================================
+-- WHERE YOU ARE
+--=====================================================================
+-- A region's name (ReplicatedStorage.Regions; made in Dev Tools' Regions
+-- tab) across the top of the screen as you come into it -- "THE OFFICE" --
+-- faded in and out. The same name is not announced again within
+-- cl_entropy_region_cooldown seconds, so a doorway walked back and forth
+-- does not keep saying it. cl_entropy_region_titles 0 turns it off.
+
+local function titleFont()
+	local ok, font = pcall(function() return Enum.Font.Michroma end)
+	return (ok and font) or Enum.Font.GothamBlack
+end
+
+local regionShownAt = {}
+local regionTitle = nil
+
+local function showRegionTitle(name)
+	if Config.cl_entropy_region_titles == false then return end
+	if type(name) ~= "string" or name:match("^%s*$") or not gui then return end
+	local now = os.clock()
+	local cooldown = tonumber(Config.cl_entropy_region_cooldown) or 60
+	if regionShownAt[name] and now - regionShownAt[name] < cooldown then return end
+	regionShownAt[name] = now
+
+	if regionTitle then regionTitle:Destroy() end
+	local frame = make("Frame", {
+		Name = "RegionTitle", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.16, 0), Size = UDim2.fromOffset(900, 70), ZIndex = 40,
+	}, gui)
+	regionTitle = frame
+	local title = make("TextLabel", {
+		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), Font = titleFont(),
+		Text = string.upper(name), TextSize = 34, TextColor3 = Color3.fromRGB(225, 240, 255),
+		TextStrokeTransparency = 1, TextTransparency = 1, ZIndex = 40,
+	}, frame)
+	local rule = make("Frame", {
+		BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 50),
+		Size = UDim2.fromOffset(0, 2), BackgroundColor3 = Color3.fromRGB(143, 216, 255),
+		BackgroundTransparency = 0.2, ZIndex = 40,
+	}, frame)
+
+	local inInfo = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(title, inInfo, { TextTransparency = 0, TextStrokeTransparency = 0.6 }):Play()
+	TweenService:Create(rule, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = UDim2.fromOffset(math.min(60 + #name * 22, 700), 2) }):Play()
+	task.delay(3.4, function()
+		if regionTitle ~= frame then return end
+		local outInfo = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		TweenService:Create(title, outInfo, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(rule, outInfo, { BackgroundTransparency = 1 }):Play()
+		task.delay(1.2, function()
+			if regionTitle == frame then regionTitle = nil end
+			frame:Destroy()
+		end)
+	end)
+end
+
 function Client.Start(ctx)
 	G = ctx.Glacier
 	Input = G.Input
@@ -1346,6 +1404,9 @@ function Client.Start(ctx)
 	-- The cards over other players' heads (see PLAYER CARDS).
 	Config.Define("cl_entropy_playercards", true, Config.FCVAR.CLIENT)
 	Config.Define("cl_entropy_playercard_range", 100, Config.FCVAR.CLIENT)
+	-- A region's name as you come into it (see WHERE YOU ARE).
+	Config.Define("cl_entropy_region_titles", true, Config.FCVAR.CLIENT)
+	Config.Define("cl_entropy_region_cooldown", 60, Config.FCVAR.CLIENT)
 
 	-- SHIFT SPRINTS here, as it does in every survival game: the engine's
 	-- swap (cl_shiftsprint), turned on once when the pack starts. Still the
@@ -1357,6 +1418,12 @@ function Client.Start(ctx)
 	buildGui()
 	startBuilding()
 	startCards()
+	task.spawn(function()
+		local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
+		Regions.Changed:Connect(showRegionTitle)
+		-- Already somewhere named when the pack started: say where.
+		if Regions.CurrentName then showRegionTitle(Regions.CurrentName) end
+	end)
 	-- The main menu in orbit (Menu.luau): waits for the engine's menu on its
 	-- own thread.
 	task.spawn(function()
