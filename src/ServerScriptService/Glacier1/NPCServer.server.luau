@@ -41,8 +41,10 @@
 --   "omniscient"   It always knows where the closest player is, walls or
 --                  not, and goes for them. Zombies.
 --
--- WHERE IT GOES. It ROAMS within `roam` studs of where it spawned and will
--- not chase past `leash` from there. Movement is the NAVIGATOR below: a
+-- WHERE IT GOES. It ROAMS within `roam` studs of where it spawned, and
+-- strays no further than `leash` from there -- except in a fight (attack,
+-- chase, search, retreat), which takes it wherever the fight goes; back on
+-- its rounds it walks home. Movement is the NAVIGATOR below: a
 -- straight line when the way is open, PathfindingService round anything
 -- else, waypoints skipped when a later one is in plain reach, a fresh route
 -- when the old one is blocked, PathfindingLinks followed (a "Jump" label
@@ -125,7 +127,7 @@ local DEFAULTS = {
 	inspectEvery = { 20, 45 }, -- seconds between looking its weapon over on its rounds; false never
 
 	roam = 30,            -- studs from its spawn it strolls; 0 stands guard
-	leash = nil,          -- studs from its spawn it will chase to; nil: anywhere
+	leash = nil,          -- studs from its spawn it strays out of a fight; nil: anywhere
 	team = nil,           -- a Team name; players on it are friends
 	hostile = true,       -- false: only fights whoever hurt it (players; `hunts` still hunts)
 	faction = nil,        -- what it is, to other NPCs: "human", "zombie", ...
@@ -712,10 +714,11 @@ local function groundBelow(position, depth)
 	return hit and hit.Position or nil
 end
 
--- A goal pulled back inside the leash.
+-- A goal pulled back inside the leash -- unless it is fighting (think sets
+-- npc.unleashed): a fight goes where the fight goes.
 local function leashed(npc, goal)
 	local leash = npc.leash
-	if not leash then return goal end
+	if not leash or npc.unleashed then return goal end
 	local off = flat(goal - npc.home)
 	if off.Magnitude <= leash then return goal end
 	local edge = npc.home + off.Unit * leash
@@ -1098,7 +1101,7 @@ end
 
 -- SOMEWHERE SAFER from a threat standing at `threat` (its feet): ground
 -- 16-28 studs off, away from it (within 70 degrees of straight away),
--- inside the leash, further from it than here -- best out of its sight,
+-- further from it than here -- best out of its sight,
 -- then far, then straight to run to. nil when nowhere qualifies.
 local function saferSpot(npc, threat)
 	local away = flat(npc.pos - threat)
@@ -1173,11 +1176,11 @@ local function think(npc, now, dt)
 		end
 	end
 
-	-- The target is out past the leash and out of reach: hold the edge.
-	if npc.state == "chase" and npc.leash and npc.lastSeenPos
-		and flat(npc.lastSeenPos - npc.home).Magnitude > npc.leash + engageRange(npc) then
-		npc.state = "search"
-	end
+	-- IN A FIGHT THE LEASH IS OFF: it chases, searches and runs for cover
+	-- wherever that takes it. Back to its rounds (roam, guard) -- or only
+	-- looking into a noise -- it is on again, and it walks home.
+	npc.unleashed = npc.state == "attack" or npc.state == "chase" or npc.state == "search"
+		or npc.retreatUntil ~= nil
 
 	-- TOO CLOSE. Armed, with what it is fighting on top of it, it breaks off
 	-- and sprints for somewhere safer (saferSpot) -- out of its sight if
@@ -1276,6 +1279,7 @@ local function think(npc, now, dt)
 		npc.moveSpeed = npc.walkSpeed * 0.6
 		if flat(npc.pos - npc.home).Magnitude > npc.roam + 4 then
 			-- Strayed (a chase, a search): walk back into its area.
+			npc.moveSpeed = npc.walkSpeed
 			travelTo(npc, npc.home, now)
 		elseif not npc.waypoints and now >= (npc.nextRoam or 0) then
 			npc.nextRoam = now + rand(4, 9)

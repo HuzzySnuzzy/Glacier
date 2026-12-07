@@ -1503,8 +1503,9 @@ local ACTIONS = {
 -- Both have the body a player has, with the players' animations: nothing
 -- dressed on, nothing posed (the engine's NPC rule).
 --
--- A SOLDIER patrols its patch (roam studs round where it was spawned, and
--- will not chase past leash), sees only ahead and hears only close: come up
+-- A SOLDIER patrols its patch (roam studs round where it was spawned; out
+-- of a fight no further than leash, in one wherever it goes, and back after),
+-- sees only ahead and hears only close: come up
 -- behind one crouched or with the walk key and it will not know you are
 -- there. Each carries one of these, at random; a weapon this server does
 -- not have installed is skipped.

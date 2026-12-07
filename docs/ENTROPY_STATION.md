@@ -172,7 +172,8 @@ the `EntropyLevel` attribute, so a mode or a scoreboard can read it too.
 
 **Soldiers**: `npc_create soldier [count] [roam]` spawns them in front of
 you. Each patrols its own patch: 35 studs round where it was spawned, or
-`roam` if you give it. It will not chase you more than 90 studs from there.
+`roam` if you give it. Out of a fight it keeps within 90 studs of there; in
+one it follows you anywhere, and walks back to its patch once it gives up.
 It sees only ahead, about 110 degrees wide, and takes a moment to make out
 someone at a distance or at the edge of its view. It hears footsteps only
 close: a run at about 12 studs, a walk (the walk key) at about 5, a crouch at

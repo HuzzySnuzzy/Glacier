@@ -116,9 +116,11 @@ player is, through any wall, and goes for them.
 ## Where it goes
 
 It **roams** within `roam` studs of where it was spawned; `roam = 0` stands
-guard at its post. It will not chase past `leash` studs from there. Beyond
-that it holds the edge, shoots if it can reach, and then walks back. After
-losing a target it searches where they were last seen for `memory` seconds.
+guard at its post. Out of a fight it strays no further than `leash` studs
+from there (looking into a noise included). **In a fight the leash is off**:
+attacking, chasing, searching and running for cover take it wherever the
+fight goes. Once it is back to its rounds it walks home. After losing a
+target it searches where they were last seen for `memory` seconds.
 
 ### The navigator
 
@@ -161,7 +163,7 @@ with it, if the kind has one.
 
 **Too close.** An armed NPC whose target gets within `retreatRange` studs
 breaks off and sprints (`sprintSpeed`) for somewhere safer: ground 16 to 28
-studs away from the threat, inside its leash, out of the threat's line of
+studs away from the threat, out of the threat's line of
 sight where it can find such a place. It does not shoot while running, then
 turns and fights from there. It does this every 5 to 8 seconds at most.
 
@@ -224,7 +226,7 @@ All optional.
 | `sight`, `fov`, `noticeTime` | 160, 120, 0.8 | studs, degrees, seconds to spot someone close and dead ahead |
 | `hearing`, `gunHearing` | 14, 110 | studs: a running player's steps; a gunshot |
 | `memory` | 10 | seconds a lost target is searched for |
-| `roam`, `leash` | 30, none | studs from where it spawned |
+| `roam`, `leash` | 30, none | studs from where it spawned; the leash holds only out of a fight |
 | `engageRange` | 140 automatic, 70 otherwise, melee range unarmed | |
 | `reaction`, `spread`, `headshotChance`, `damageScale` | 0.45, 2.5, 0.1, 0.6 | |
 | `burst`, `burstPause`, `pistolPace` | {3, 6}, {0.35, 0.8}, {0.28, 0.55} | |
