@@ -177,8 +177,14 @@ kind has a look (above).
 - **Movement:** the server carries the hull the way a player's movement
   carries theirs. It slides along walls, steps up anything under 2.2 studs,
   stays on the floor down slopes, falls with `sv_gravity` off an edge, and
-  jumps with `sv_jump_impulse`. The puppet rides a hip's height above the
-  feet.
+  jumps with `sv_jump_impulse`. A jump is a running one, at its pace towards
+  where it is going. **In the air it air-steps as a player does**
+  (`mv_airStep`, `mv_airStepHeight`): anything less than 1.63 studs under
+  its feet is no wall, and it steps onto it the moment any of it is over it,
+  rising or falling. So a box it can just jump onto, it gets onto, rather
+  than catching it with its legs and sliding back off. Pressing into a face
+  in the air does not cost it its pace. The puppet rides a hip's height
+  above the feet.
 - **Collision:** the hull is the player's (2 × 5 × 2) and is held out of
   walls by the player's own collision code (`ReplicatedStorage.HullCollision`,
   shared with `Player/Physics`). That code tests the real shape of wedges and
@@ -283,9 +289,23 @@ A **gun** is a real weapon from the registry, with its damage, range, falloff,
 armour rules, fire rate, magazine, reload, sound and tracer.
 `WeaponServer.ShootFrom` resolves each shot against players' and NPCs' hit boxes. The
 NPC supplies the aim. The error cone (`spread`) is wide just after it spots
-you and tightens as it settles, and it widens again while you move. It waits
-a `reaction` delay before the first shot, fires in bursts (automatic) or at a
-pace (semi-automatic), side-steps now and then, and reloads.
+you and tightens as it settles. **Movement makes you hard to hit by how fast
+you cross its view:** its aim trails you by `trackLag` seconds (0.12), so
+the error grows with how far you get across in that time, as an angle. A
+sprint across its sights close up is hard to hit, the same far off less so,
+and running straight at it (a zed's charge) or standing still not at all.
+It waits a `reaction` delay before the first shot, fires in bursts
+(automatic) or at a pace (semi-automatic), side-steps now and then, and
+reloads. Against another NPC its gun does `npcDamageScale` of a round's
+damage, if the kind sets it, instead of `damageScale`. Entropy's soldiers
+do half to you and full damage to a zed.
+
+**A rush.** Armed, with something that fights at arm's length (an NPC with
+no gun: a zed) closer than `kiteRange` studs (18), it backs off at a run.
+It keeps facing it and firing, holding the trigger rather than bursting.
+It goes the way with the most room: straight back if that is open, else
+round to either side, never into a wall or a corner. Boxed in, it stands
+and fires.
 
 **Calling out.** When one spots someone, or is hurt by someone, it tells its
 own side (its kind or faction) within `alertRadius` studs: who, and where.
@@ -295,11 +315,13 @@ that was only told does not pass it on until it sees for itself, so word
 spreads as far as eyes do. `sounds.alert` (a SoundKeys key) plays a shout
 with it, if the kind has one.
 
-**Too close.** An armed NPC whose target gets within `retreatRange` studs
-breaks off and sprints (`sprintSpeed`) for somewhere safer: ground 16 to 28
-studs away from the threat, out of the threat's line of
-sight where it can find such a place. It does not shoot while running, then
-turns and fights from there. It does this every 5 to 8 seconds at most.
+**Too close.** An armed NPC whose target, a gunman (a player, an armed
+NPC), gets within `retreatRange` studs breaks off and sprints
+(`sprintSpeed`) for somewhere safer. That is ground 16 to 28 studs away
+from the threat that it can get to in a straight line, or out of the
+threat's line of sight. It does not shoot while running, then turns and
+fights from there. It does this every 5 to 8 seconds at most. A rush is
+backed off from instead (above).
 
 **Crouching at range.** Settling to shoot at something further than
 `crouchRange`, it may crouch (`crouchChance`, decided again every few
@@ -377,9 +399,12 @@ All optional.
 | `roam`, `leash` | 30, none | studs from where it spawned; the leash holds only out of a fight |
 | `engageRange` | 140 automatic, 70 otherwise, melee range unarmed | |
 | `reaction`, `spread`, `headshotChance`, `damageScale` | 0.45, 2.5, 0.1, 0.6 | |
+| `trackLag` | 0.12 | seconds its aim trails a moving target (above) |
+| `npcDamageScale` | `damageScale` | of a round's damage against another NPC |
+| `kiteRange` | 18 | studs: backs off a rush, firing; 0 never |
 | `burst`, `burstPause`, `pistolPace` | {3, 6}, {0.35, 0.8}, {0.28, 0.55} | |
 | `alertRadius` | 60 | studs its call reaches; 0 keeps quiet |
-| `retreatRange` | 8 | studs: armed, with its target this close, it sprints for cover; 0 never |
+| `retreatRange` | 8 | studs: armed, with a gunman this close, it sprints for cover; 0 never |
 | `crouchRange`, `crouchChance`, `crouchSpread`, `crouchDrop` | 60, 0.6, 0.6, 1.3 | crouching to shoot at range; 0 range never |
 | `inspectEvery` | {20, 45} | seconds between weapon inspects on its rounds; false never |
 | `team` | none | a Team name whose players it ignores |

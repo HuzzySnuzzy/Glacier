@@ -126,14 +126,20 @@ local DEFAULTS = {
 	engageRange = nil,    -- studs it stops to shoot from; nil: 140 automatics, 70 otherwise
 	reaction = 0.45,      -- seconds from spotting to first shot
 	spread = 2.5,         -- degrees of aim error, settled, at a still target
+	trackLag = 0.12,      -- seconds its aim trails a moving target: the error grows with how
+	                      -- fast the target crosses its view (sprinting past close up: wide;
+	                      -- coming straight at it, or standing: none)
 	headshotChance = 0.1,
 	damageScale = 0.6,    -- of the weapon's damage
+	npcDamageScale = nil, -- of the weapon's damage against another NPC; nil: damageScale
 	burst = { 3, 6 },     -- automatic: rounds per burst
 	burstPause = { 0.35, 0.8 },
 	pistolPace = { 0.28, 0.55 }, -- semi-automatic: seconds between shots
 
 	alertRadius = 60,     -- studs its call reaches: its own side learns what it saw; 0 keeps quiet
-	retreatRange = 8,     -- studs: armed, with its target this close, it sprints for safer ground; 0 never
+	retreatRange = 8,     -- studs: armed, with a gunman this close, it sprints for safer ground; 0 never
+	kiteRange = 18,       -- studs: armed, with something that fights at arm's length (a zed)
+	                      -- closer than this, it backs off from it, still firing; 0 never
 	crouchRange = 60,     -- studs: armed, fighting from further than this, it may crouch to shoot; 0 never
 	crouchChance = 0.6,   -- how often it does, each time it settles its stance
 	crouchSpread = 0.6,   -- its aim error crouched, times
@@ -816,16 +822,32 @@ end
 -- THE MOVER
 --=====================================================================
 -- What carries the hull, as a player's own movement carries theirs: towards
--- `moveTo` at `moveSpeed`, sliding along walls (a box swept at shin height
--- and up, so a step does not stop it), stepping up anything under STEP_UP,
+-- `moveTo` at `moveSpeed`, sliding along walls (a box swept from step height
+-- up, so a step does not stop it), stepping up anything under STEP_UP,
 -- held to the floor on the way down a slope, falling under sv_gravity off an
 -- edge, and jumping with sv_jump_impulse when asked.
+--
+-- IN THE AIR, a player's air step (mv_airStep): anything less than
+-- mv_airStepHeight above its feet is no wall, and it steps up onto it the
+-- moment it is over it -- rising or falling -- rather than ending up with
+-- its legs inside a ledge and pushed back off it. So a box it can just jump
+-- onto, it gets onto. A jump carries it at its full pace towards where it
+-- is going, and pressing into a face in the air does not cost it that pace.
 
-local function sweep(npc, delta)
+-- How high an air step reaches (0: no air steps).
+local function airStepHeight()
+	if Config.Values.mv_airStep == false then return 0 end
+	return math.max(tonumber(Config.Values.mv_airStepHeight) or 1.63, 0)
+end
+
+-- The hull from `bottom` studs over its feet to its top, swept by `delta`
+-- and slid along what it meets. `clip`: take the velocity into a wall out
+-- (on the ground; in the air it keeps it, still trying to get over).
+local function sweep(npc, delta, bottom, clip)
 	local hull = npc.hullSize
-	local height = hull.Y - STEP_UP - 0.2
+	local height = math.max(hull.Y - bottom - 0.1, 0.2)
 	local size = Vector3.new(hull.X, height, hull.Z)
-	local center = npc.pos + Vector3.new(0, STEP_UP + 0.1 + height / 2, 0)
+	local center = npc.pos + Vector3.new(0, bottom + height / 2, 0)
 	local out = Vector3.zero
 	local remaining = delta
 	for _ = 1, 3 do
@@ -842,7 +864,7 @@ local function sweep(npc, delta)
 		n = n.Unit
 		local left = remaining - move
 		remaining = left - n * left:Dot(n)
-		npc.vel -= n * math.min(npc.vel:Dot(n), 0)
+		if clip then npc.vel -= n * math.min(npc.vel:Dot(n), 0) end
 	end
 	return out
 end
@@ -859,8 +881,23 @@ local function moveBody(npc, dt)
 	local accel = npc.grounded and 12 or 3
 	npc.vel = npc.vel:Lerp(desired, math.clamp(accel * dt, 0, 1))
 	local delta = npc.vel * dt
-	if delta.Magnitude > 1e-4 then delta = sweep(npc, delta) end
+	local lift = npc.grounded and STEP_UP or airStepHeight()
+	if delta.Magnitude > 1e-4 then delta = sweep(npc, delta, lift + 0.1, npc.grounded) end
 	local pos = npc.pos + delta
+
+	-- THE AIR STEP: in the air, onto whatever the sweep let it pass over (it
+	-- is under its feet + lift), across its whole footprint -- the moment
+	-- any of it is over the edge, not once its middle is.
+	if not npc.grounded and lift > 0 then
+		local hull = npc.hullSize
+		local from = lift + 0.1
+		local plate = Vector3.new(math.max(hull.X - 0.1, 0.2), 0.05, math.max(hull.Z - 0.1, 0.2))
+		local under = workspace:Blockcast(CFrame.new(pos + Vector3.new(0, from, 0)), plate, Vector3.new(0, -from, 0), solid())
+		if under and under.Position.Y > pos.Y + 0.01 and under.Normal.Y > 0.3 then
+			pos = Vector3.new(pos.X, under.Position.Y, pos.Z)
+			if npc.vy < 0 then npc.vy = 0 end
+		end
+	end
 	-- The water's edge: a land-bound NPC does not step from dry ground into
 	-- wet. (Out of it, any way it likes.)
 	if delta.Magnitude > 1e-4 and landBound(npc) and wet(pos) and not wet(npc.pos) then
@@ -873,6 +910,11 @@ local function moveBody(npc, dt)
 		npc.vy = tonumber(Config.Values.sv_jump_impulse) or 24.4
 		npc.grounded = false
 		npc.jumpedAt = os.clock()
+		-- A running jump: at its pace towards where it is going, even from
+		-- a standstill against what it is jumping onto.
+		if desired.Magnitude > flat(npc.vel).Magnitude then
+			npc.vel = Vector3.new(desired.X, 0, desired.Z)
+		end
 	end
 	npc.jump = false
 
@@ -1224,30 +1266,51 @@ local function shoot(npc, now)
 	local origin = eyeOf(npc)
 
 	-- THE AIM ERROR: the settled spread, wider for a moment after it spots
-	-- someone, and wider again the faster they are moving across it.
-	local settle = 1 + 1.5 * math.exp(-(now - (npc.acquiredAt or now)) / 1.2)
-	local moving = 0
-	if npc.lastPoint and npc.lastPointAt and now > npc.lastPointAt then
-		moving = (point - npc.lastPoint).Magnitude / (now - npc.lastPointAt)
+	-- someone, and wider again the faster they CROSS its view. Its aim trails
+	-- a moving target by `trackLag` seconds, so the error is how far they
+	-- get across in that time, as an angle: someone sprinting past close up
+	-- is hard to hit, the same at range less so, and one coming straight at
+	-- it -- a zed's charge -- or standing still, not at all. Measured from
+	-- their feet between shots (not the aim point, which jumps between head
+	-- and chest).
+	local settle = 1 + 1.2 * math.exp(-(now - (npc.acquiredAt or now)) / 0.8)
+	local feet = motionOf(npc.target)
+	local across = 0
+	if feet and npc.trackFeet and npc.trackAt and now > npc.trackAt and now - npc.trackAt < 1 then
+		local v = flat(feet - npc.trackFeet) / (now - npc.trackAt)
+		local los = flat(point - origin)
+		if los.Magnitude > 0.1 then
+			local u = los.Unit
+			across = (v - u * v:Dot(u)).Magnitude
+		else
+			across = v.Magnitude
+		end
 	end
-	npc.lastPoint, npc.lastPointAt = point, now
-	local spread = def.spread * settle * (npc.crouched and (tonumber(def.crouchSpread) or 1) or 1)
-		+ math.min(moving * 0.08, 3)
+	npc.trackFeet, npc.trackAt = feet, now
+	local angular = math.deg(across / math.max((point - origin).Magnitude, 2))
+	local tracking = math.min(angular * (tonumber(def.trackLag) or 0.12), 8)
+	local spread = def.spread * settle * (npc.crouched and (tonumber(def.crouchSpread) or 1) or 1) + tracking
 
 	-- The body fires (the client plays its Fire off the shot's own packet).
 	local dir = cone((point - origin).Unit, spread)
 	-- Its rounds pass through its own side: a soldier firing on a zed past
 	-- another soldier does not drop him.
+	local scale = def.damageScale
+	if npcOf(npc.target) and tonumber(def.npcDamageScale) then scale = tonumber(def.npcDamageScale) end
 	ws.ShootFrom(npc.model, npc.weapon, origin, dir, {
-		damageScale = def.damageScale, stats = stats,
+		damageScale = scale, stats = stats,
 		through = function(model) return npcOf(model) ~= nil and friendOf(npc, model) end,
 	})
 	npc.ammo -= 1
 	soundAt(weaponSoundKey(stats, "Fire"), origin)
 
-	-- PACE: bursts for an automatic, a steady trigger finger otherwise.
+	-- PACE: bursts for an automatic, a steady trigger finger otherwise --
+	-- and, with something rushing it at close quarters, the trigger held.
 	local interval = 60 / math.max(stats.fireRate or 400, 1)
-	if stats.isAuto then
+	local close = npc.rushed == true
+	if stats.isAuto and close then
+		npc.nextFire = now + interval
+	elseif stats.isAuto then
 		npc.burstLeft = (npc.burstLeft or 0) - 1
 		if npc.burstLeft <= 0 then
 			npc.burstLeft = math.floor(pick(def.burst) + 0.5)
@@ -1362,9 +1425,54 @@ local function saferSpot(npc, threat)
 		local ground = groundBelow(spot + Vector3.new(0, 6, 0), 30)
 		if ground and not (landBound(npc) and wet(ground)) then
 			local fromThreat = flat(ground - threat).Magnitude
-			if fromThreat > here + 6 then
-				local hidden = not clearLine(threatEye, ground + Vector3.new(0, npc.hip + 1, 0))
+			-- Somewhere it can get to: in a straight line, or out of sight
+			-- (behind cover, round a corner) -- not a long way round to
+			-- somewhere just as exposed.
+			local hidden = not clearLine(threatEye, ground + Vector3.new(0, npc.hip + 1, 0))
+			if fromThreat > here + 6 and (hidden or walkable(npc.pos, ground)) then
 				local score = fromThreat + (hidden and 30 or 0) + (walkable(npc.pos, ground) and 8 or 0)
+				if score > bestScore then best, bestScore = ground, score end
+			end
+		end
+	end
+	return best
+end
+
+-- Something that fights at arm's length: an NPC with no gun (a zed).
+local function rusher(who)
+	local other = npcOf(who)
+	return other ~= nil and other.stats == nil
+end
+
+-- How far it could go along `dir` (flat, unit) before a wall, up to `most`:
+-- its hull swept at waist height, so a step is not a wall.
+local function roomAlong(npc, dir, most)
+	local hull = npc.hullSize
+	local size = Vector3.new(hull.X, math.max(hull.Y - STEP_UP - 0.2, 0.5), hull.Z)
+	local hit = workspace:Blockcast(CFrame.new(npc.pos + Vector3.new(0, STEP_UP + 0.1 + size.Y / 2, 0)), size, dir * most, solid())
+	return hit and hit.Distance or most
+end
+
+-- BACKING OFF A RUSH: a spot a few studs back from what is coming at it,
+-- the way with the most room -- straight away if it is open, else round to
+-- either side, never into a wall or a corner (or off dry land, if it keeps
+-- to it). nil when it is boxed in: then it stands and fires.
+local function backOff(npc, threat)
+	local away = flat(npc.pos - threat)
+	local base = away.Magnitude > 0.1 and math.atan2(away.Z, away.X) or math.random() * math.pi * 2
+	local best, bestScore = nil, -math.huge
+	for i = -4, 4 do
+		local a = base + i * (math.pi / 8)   -- straight away, and up to 90 degrees round
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local room = roomAlong(npc, dir, 16)
+		if room > 4 then
+			local spot = leashed(npc, npc.pos + dir * math.min(room - 2, 8))
+			local ground = groundBelow(spot + Vector3.new(0, 3, 0), 10)
+			if ground and math.abs(ground.Y - npc.pos.Y) < STEP_UP + 1
+				and not (landBound(npc) and wet(ground)) then
+				-- Room ahead counts most (a corner is a trap), then distance
+				-- from the threat, then keeping close to straight away.
+				local score = room * 1.5 + flat(ground - threat).Magnitude - math.abs(i) * 1.2
 				if score > bestScore then best, bestScore = ground, score end
 			end
 		end
@@ -1454,7 +1562,7 @@ local function think(npc, now, dt)
 	end
 	local retreatRange = tonumber(def.retreatRange) or 0
 	if not npc.retreatUntil and npc.stats and retreatRange > 0 and seen and dist and dist < retreatRange
-		and now >= (npc.nextRetreat or 0) then
+		and not rusher(seen) and now >= (npc.nextRetreat or 0) then
 		npc.nextRetreat = now + rand(5, 8)
 		local goal = saferSpot(npc, motionOf(seen) or point)
 		if goal then
@@ -1486,6 +1594,22 @@ local function think(npc, now, dt)
 				npc.nextStrafe = now + rand(0.8, 2)
 				npc.nextStance = 0
 			end
+			-- A RUSH: something that fights at arm's length coming at it. It
+			-- backs off at a run, facing it and firing (the trigger held: see
+			-- shoot), the way with the most room; boxed in, it stands and
+			-- fires. Re-picked every moment, or at once when it stops.
+			local kiteRange = tonumber(def.kiteRange) or 0
+			local rushFeet = (kiteRange > 0 and seen and dist and dist < kiteRange and rusher(seen)) and motionOf(seen) or nil
+			npc.rushed = rushFeet ~= nil or nil
+			if rushFeet then
+				npc.crouched = false
+				npc.moveSpeed = npc.runSpeed
+				if now >= (npc.nextBackOff or 0) or flat(npc.vel).Magnitude < 1 then
+					npc.nextBackOff = now + 0.4
+					local spot = backOff(npc, rushFeet)
+					if spot then directTo(npc, spot) else stop(npc) end
+				end
+			end
 			-- LONG RANGE: it may settle into a crouch for a steadier aim
 			-- (crouchSpread), decided afresh every few seconds; up again if
 			-- the target comes in close.
@@ -1496,7 +1620,9 @@ local function think(npc, now, dt)
 					and math.random() < (tonumber(def.crouchChance) or 0.6)
 			end
 			if npc.crouched and dist and dist < crouchRange * 0.7 then npc.crouched = false end
-			if npc.crouched then
+			if rushFeet then
+				npc.crouched = false   -- (backing off, above)
+			elseif npc.crouched then
 				stop(npc)
 			-- A side-step now and then, so it is not a standing target.
 			elseif now >= (npc.nextStrafe or 0) then

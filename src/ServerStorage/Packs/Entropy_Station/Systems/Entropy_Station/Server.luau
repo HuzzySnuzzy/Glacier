@@ -1551,9 +1551,11 @@ local function defineSoldier()
 		gunHearing = 120,
 		roam = 35,
 		leash = 90,
-		reaction = 0.5,
-		spread = 2.4,
-		damageScale = 0.5,
+		reaction = 0.45,
+		spread = 1.4,         -- sharp at a still target; a sprinter crossing its sights is
+		                      -- another matter (trackLag)
+		damageScale = 0.5,    -- against players
+		npcDamageScale = 1,   -- against zeds: the whole round
 		-- Its gun on the ground where it fell, and maybe something else.
 		onDeath = function(npc)
 			if not dropsFolder then return end
