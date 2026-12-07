@@ -828,6 +828,7 @@ end
 
 -- The kind's own value of a field, as its definition writes it, if it does.
 local function npcOwn(k, f)
+	if f.look then return k.defaults["look." .. f.look] end
 	if not f.def then return nil end
 	local own = k.defaults[f.def]
 	if own == nil and f.def == "hunts" and k.defaults.faction then own = FACTION_HUNTS[k.defaults.faction] end

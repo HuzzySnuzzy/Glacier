@@ -1526,6 +1526,12 @@ local function defineSoldier()
 	end
 	local ok, err = pcall(G.DefineNPC, "soldier", {
 		displayName = "Soldier",
+		-- In uniform (catalog ids; Dev Tools' NPCs tab changes it, and can
+		-- add more for variety -- one each, at random).
+		look = {
+			shirt = { 88799608902488 },
+			pants = { 12893371045 },
+		},
 		-- Human: it goes for every zed in sight, as it does for you.
 		faction = "human",
 		hunts = { "zombie" },
@@ -1575,7 +1581,12 @@ local ZED_LOOT = {
 local ZED_MEAT_CHANCE = 0.5
 local function defineZed()
 	local ok, err = pcall(G.DefineNPC, "zed", {
-		displayName = "Zed",
+		displayName = "Zombie",
+		-- In what is left of their clothes (catalog ids; Dev Tools' NPCs tab).
+		look = {
+			shirt = { 124985938421281 },
+			pants = { 81137689855035 },
+		},
 		-- A zombie: soldiers are as much meat as you are.
 		faction = "zombie",
 		hunts = { "human" },

@@ -129,6 +129,17 @@ local function readDefaults(src, from)
 		-- `melee = { damage = 34, ... }`: its damage, for Strength (melee).
 		if depth == 2 and c == "{" then
 			local before = string.sub(src, lineStart, i)
+			-- `look = { shirt = { 123 }, pants = { 456 } }`: each as "look.shirt".
+			if string.match(before, "look%s*=%s*{$") then
+				local body = string.match(src, "^(%b{})", i)
+				if body then
+					for key, ids in string.gmatch(body, "([%a_][%w_]*)%s*=%s*{([^{}]*)}") do
+						local found = {}
+						for id in string.gmatch(ids, "%d%d%d+") do table.insert(found, id) end
+						if #found > 0 then out["look." .. key] = table.concat(found, ", ") end
+					end
+				end
+			end
 			if string.match(before, "melee%s*=%s*{$") then
 				local inner = string.match(src, "^{(.-)}", i)
 				local dmg = inner and string.match(inner, "damage%s*=%s*([%d%.]+)")

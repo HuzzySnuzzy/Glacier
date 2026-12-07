@@ -177,7 +177,7 @@ the `EntropyLevel` attribute, so a mode or a scoreboard can read it too.
 | Medical | Bandage (hand), First Aid Kit (bench) |
 | Building | Workbench (hand), Barricade (hand), Sleeping Bag (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare, needs Battery research), Ladder (climbable), Bed, Toilet, Research Bench, Kitchen Stove (needs Circuit Board research) |
 | Weapon | Pipe Club (bench) |
-| Enemies | Soldier (USP, M4A1 or Glock), Zed |
+| Enemies | Soldier (USP, M4A1 or Glock; in uniform), Zed (shown as "Zombie"; in rags) |
 
 **On the outpost map** two NPC spawners (docs/NPC.md, Spawners on a map)
 fill themselves when you come near, out of sight. The soldier post, out in

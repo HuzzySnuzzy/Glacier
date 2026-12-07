@@ -16,7 +16,8 @@
 --                                    the place has its own for that kind)
 --
 -- Each field: attr (the attribute), type, group, label, help, and `def`: the
--- definition field it replaces (docs/NPC.md, the DEFAULTS in NPCServer).
+-- definition field it replaces (docs/NPC.md, the DEFAULTS in NPCServer) --
+-- or, for the look, `look`: its key in the definition's `look` table.
 -- Types:
 --   "number"   a number
 --   "boolean"  true / false
@@ -42,21 +43,21 @@ return {
 		-- LOOK
 		{ attr = "DisplayName", type = "string", group = "Look", label = "Display name", def = "displayName",
 			help = "Its name over its head and in the kill feed." },
-		{ attr = "AvatarUserId", type = "ids", group = "Look", label = "Avatar of user",
+		{ attr = "AvatarUserId", type = "ids", look = "avatar", group = "Look", label = "Avatar of user",
 			help = "Wear a Roblox user's whole avatar (their user id; several: one each). The fields below go on top of it." },
-		{ attr = "Shirt", type = "ids", group = "Look", label = "Shirt",
+		{ attr = "Shirt", type = "ids", look = "shirt", group = "Look", label = "Shirt",
 			help = "Shirt asset ids; several: one each." },
-		{ attr = "Pants", type = "ids", group = "Look", label = "Pants",
+		{ attr = "Pants", type = "ids", look = "pants", group = "Look", label = "Pants",
 			help = "Pants asset ids; several: one each." },
-		{ attr = "TShirt", type = "ids", group = "Look", label = "T-shirt",
+		{ attr = "TShirt", type = "ids", look = "tshirt", group = "Look", label = "T-shirt",
 			help = "T-shirt (graphic) asset ids; several: one each." },
-		{ attr = "Face", type = "ids", group = "Look", label = "Face",
+		{ attr = "Face", type = "ids", look = "face", group = "Look", label = "Face",
 			help = "Face asset ids; several: one each." },
-		{ attr = "Hair", type = "ids", group = "Look", label = "Hair",
+		{ attr = "Hair", type = "ids", look = "hair", group = "Look", label = "Hair",
 			help = "Hair accessory ids; several: one each." },
-		{ attr = "Accessories", type = "ids", group = "Look", label = "Accessories",
+		{ attr = "Accessories", type = "ids", look = "accessories", group = "Look", label = "Accessories",
 			help = "Hats, glasses, backpacks: accessory ids, ALL worn." },
-		{ attr = "SkinColor", type = "colors", group = "Look", label = "Skin colour",
+		{ attr = "SkinColor", type = "colors", look = "skin", group = "Look", label = "Skin colour",
 			help = "Head, arms and legs (and the torso, under the shirt); several, `;` between: one each." },
 
 		-- TARGETS
