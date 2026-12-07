@@ -93,14 +93,14 @@ that spawns afterwards.
 
 | Group | Fields |
 |---|---|
-| **Look** | display name; a user's whole avatar (their user id); shirt, pants, T-shirt, face, hair (asset ids); accessories (all worn); skin colour |
+| **Look** | display name; a user's whole avatar (their user id); shirt, pants, T-shirt, face, hair (asset ids); accessories (all worn); skin colour (a palette of skin tones to click, and **Pick a colour...** for any other: drag on the square and the hue bar, or type `#rrggbb`, then **Add**) |
 | **Targets** | switches for **players** and for each faction (`human`, `zombie`, any other a kind names, and `all`: every NPC not of its own faction); its own faction; a friendly team |
 | **Fighting** | health, armour, weapons (`none`: unarmed, it fights with its fists), accuracy (degrees of aim error), reaction, headshot chance, strength (gun damage times this; melee damage) |
 | **Moving** | walk, run and sprint speed, sight, hearing, roam, leash |
 
 **Variety.** Where a look field holds several (`"111, 222, 333"` for three
-shirts, or skin colours with `;` between), each NPC gets one at random.
-Accessories are all worn.
+shirts, or several skin colours clicked on), each NPC gets one at random.
+Accessories are all worn. Click a chosen colour to take it off again.
 
 **The buttons:**
 

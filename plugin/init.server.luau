@@ -834,9 +834,116 @@ local function npcOwn(k, f)
 	return own
 end
 
+-- SKIN TONES to click, light to dark, then the classic yellow, greys and the
+-- greens of the dead.
+local SKIN_TONES = {
+	"#ffdbac", "#f1c27d", "#eab892", "#e0ac69", "#cc8e69", "#c68642",
+	"#a0663c", "#8d5524", "#7c5c46", "#694028", "#5c3a1e", "#3d2616",
+	"#f5cd30", "#e6e6e6", "#a3a2a5", "#7f8c6e", "#6b8e4e", "#4f6b3a",
+}
+local colourPickers = {}   -- [kind:attr] = { open, color }: kept across rebuilds
+
+-- The colours a field holds: { { hex, color } }, as written ("#hex; r, g, b").
+local function npcColourList(text)
+	local out = {}
+	for piece in string.gmatch(text or "", "[^;]+") do
+		local c = UI.FromHex(piece)
+		if not c then
+			local r, g, b = string.match(piece, "^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
+			if r then c = Color3.fromRGB(math.min(tonumber(r), 255), math.min(tonumber(g), 255), math.min(tonumber(b), 255)) end
+		end
+		if c then table.insert(out, { hex = UI.Hex(c), color = c }) end
+	end
+	return out
+end
+
+-- A COLOURS FIELD (skin): the colours it has (click one to take it off), a
+-- palette of skin tones (click to put on or take off), and a picker for any
+-- other. Several: each NPC gets one at random.
+local function npcColours(parent, k, cfg, f)
+	local label = f.label or f.attr
+	local value = nil
+	if cfg then value = cfg:GetAttribute(f.attr) end
+	local list = npcColourList(type(value) == "string" and value or "")
+	local has = {}
+	for _, entry in ipairs(list) do has[entry.hex] = true end
+
+	local function save(newList)
+		local hexes = {}
+		for _, entry in ipairs(newList) do table.insert(hexes, entry.hex) end
+		local text = nil
+		if #hexes > 0 then text = table.concat(hexes, "; ") end
+		local ok, err = NPCs.Set(k, f.attr, text)
+		report(ok, err, ("%s: %s = %s"):format(k.name, label, text or "its own"))
+		build()
+	end
+	local function without(hex)
+		local out = {}
+		for _, entry in ipairs(list) do
+			if entry.hex ~= hex then table.insert(out, entry) end
+		end
+		return out
+	end
+	local function with(c)
+		local out = without(UI.Hex(c))
+		table.insert(out, { hex = UI.Hex(c), color = c })
+		return out
+	end
+
+	local row = UI.Row(parent)
+	UI.Label(row, label, { width = UDim.new(0, 130) })
+	local summary = "its own"
+	if #list == 1 then summary = list[1].hex elseif #list > 1 then summary = #list .. " colours: one each, at random" end
+	UI.Label(row, summary, { width = UDim.new(1, -136), dim = #list == 0 })
+	if #list > 0 then
+		local chosen = UI.Grid(parent, 22, 22)
+		for _, entry in ipairs(list) do
+			local hex = entry.hex
+			local chip = UI.Swatch(chosen, entry.color, function() save(without(hex)) end, true)
+			chip.MouseEnter:Connect(function() setStatus(hex .. ": click to take it off") end)
+		end
+	end
+	local palette = UI.Grid(parent, 22, 22)
+	for _, hex in ipairs(SKIN_TONES) do
+		local c = UI.FromHex(hex)
+		local chip = UI.Swatch(palette, c, function()
+			if has[UI.Hex(c)] then save(without(UI.Hex(c))) else save(with(c)) end
+		end, has[UI.Hex(c)])
+		chip.MouseEnter:Connect(function()
+			setStatus(hex .. (has[UI.Hex(c)] and ": click to take it off" or ": click to add it"))
+		end)
+	end
+
+	local key = k.key .. ":" .. f.attr
+	local state = colourPickers[key]
+	local tools = UI.Row(parent)
+	UI.Button(tools, (state and state.open) and "Hide picker" or "Pick a colour...", function()
+		if not colourPickers[key] then
+			local start = Color3.fromRGB(224, 172, 105)
+			if list[1] then start = list[1].color end
+			colourPickers[key] = { open = false, color = start }
+		end
+		colourPickers[key].open = not colourPickers[key].open
+		build()
+	end, { width = 130 })
+	if #list > 0 then
+		UI.Button(tools, "Clear", function() save({}) end, { width = 60 })
+	end
+	if state and state.open then
+		UI.ColorPicker(parent, state.color, function(c) state.color = c end, function(c)
+			save(with(c))
+		end, "Add")
+	end
+	if f.help then UI.Label(parent, f.help, { dim = true, small = true }) end
+end
+
 -- One field: a box (empty: the kind's own, shown greyed), or for a switch,
 -- its own -> true -> false. Its help shows in the status line as you use it.
 local function npcField(parent, k, cfg, f)
+	if f.type == "colors" then
+		npcColours(parent, k, cfg, f)
+		return
+	end
 	local value = nil
 	if cfg then value = cfg:GetAttribute(f.attr) end
 	local own = npcOwn(k, f)

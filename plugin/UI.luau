@@ -214,6 +214,172 @@ function UI.Item(parent, text, opts, onClick)
 	return item
 end
 
+-- "#rrggbb" for a colour.
+function UI.Hex(c)
+	return string.format("#%02x%02x%02x", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+
+-- A colour from "#rrggbb" (or "rrggbb"), or nil.
+function UI.FromHex(text)
+	local hex = string.match(text or "", "^%s*#?(%x%x%x%x%x%x)%s*$")
+	if not hex then return nil end
+	return Color3.fromRGB(tonumber(string.sub(hex, 1, 2), 16), tonumber(string.sub(hex, 3, 4), 16), tonumber(string.sub(hex, 5, 6), 16))
+end
+
+-- A COLOUR PICKER: a square to drag on for how strong and how bright, a bar
+-- for the hue, the colour itself, and its #rrggbb to read or type. Studio
+-- has no picker a plugin can open, so this is drawn with gradients.
+-- onChange(color) as it moves (keep it, to rebuild the picker where it
+-- was); onAdd(color) when the button (addText, "Add") is pressed.
+function UI.ColorPicker(parent, color, onChange, onAdd, addText)
+	local h, s, v = color:ToHSV()
+	local frame = vertical(parent)
+	UI.List(frame, 4)
+
+	local square = Instance.new("TextButton")
+	square.Text = ""
+	square.AutoButtonColor = false
+	square.BorderSizePixel = 1
+	square.BorderColor3 = UI.Color("Border")
+	square.ClipsDescendants = true
+	square.Size = UDim2.new(1, 0, 0, 110)
+	square.LayoutOrder = nextOrder(frame)
+	square.Parent = frame
+	-- White fading out to the right (strength), black fading in downwards
+	-- (brightness), over the pure hue.
+	local white = Instance.new("Frame")
+	white.Size = UDim2.fromScale(1, 1)
+	white.BorderSizePixel = 0
+	white.BackgroundColor3 = Color3.new(1, 1, 1)
+	white.ZIndex = 1
+	white.Parent = square
+	local whiteFade = Instance.new("UIGradient")
+	whiteFade.Transparency = NumberSequence.new(0, 1)
+	whiteFade.Parent = white
+	local black = Instance.new("Frame")
+	black.Size = UDim2.fromScale(1, 1)
+	black.BorderSizePixel = 0
+	black.BackgroundColor3 = Color3.new(0, 0, 0)
+	black.ZIndex = 2
+	black.Parent = square
+	local blackFade = Instance.new("UIGradient")
+	blackFade.Transparency = NumberSequence.new(1, 0)
+	blackFade.Rotation = 90
+	blackFade.Parent = black
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromOffset(10, 10)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.BackgroundTransparency = 1
+	dot.BorderSizePixel = 0
+	dot.ZIndex = 3
+	dot.Parent = square
+	local ring = Instance.new("UIStroke")
+	ring.Thickness = 2
+	ring.Parent = dot
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = dot
+
+	local hue = Instance.new("TextButton")
+	hue.Text = ""
+	hue.AutoButtonColor = false
+	hue.BorderSizePixel = 1
+	hue.BorderColor3 = UI.Color("Border")
+	hue.BackgroundColor3 = Color3.new(1, 1, 1)
+	hue.Size = UDim2.new(1, 0, 0, 14)
+	hue.LayoutOrder = nextOrder(frame)
+	hue.Parent = frame
+	local rainbow = {}
+	for i = 0, 6 do
+		table.insert(rainbow, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((i % 6) / 6, 1, 1)))
+	end
+	local hueFade = Instance.new("UIGradient")
+	hueFade.Color = ColorSequence.new(rainbow)
+	hueFade.Parent = hue
+	local hueMark = Instance.new("Frame")
+	hueMark.Size = UDim2.new(0, 4, 1, 4)
+	hueMark.AnchorPoint = Vector2.new(0.5, 0.5)
+	hueMark.BackgroundColor3 = Color3.new(1, 1, 1)
+	hueMark.BorderColor3 = Color3.new(0, 0, 0)
+	hueMark.BorderSizePixel = 1
+	hueMark.Parent = hue
+
+	local row = UI.Row(frame)
+	local chip = Instance.new("Frame")
+	chip.Size = UDim2.new(0, 24, 1, 0)
+	chip.BorderSizePixel = 1
+	chip.BorderColor3 = UI.Color("Border")
+	chip.LayoutOrder = nextOrder(row)
+	chip.Parent = row
+	local hexBox = UI.TextBox(row, "#rrggbb", UDim.new(1, -106))
+	UI.Button(row, addText or "Add", function()
+		if onAdd then onAdd(Color3.fromHSV(h, s, v)) end
+	end, { width = 70 })
+
+	local function paint(keepBox)
+		local c = Color3.fromHSV(h, s, v)
+		square.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+		dot.Position = UDim2.fromScale(s, 1 - v)
+		if v > 0.6 and s < 0.4 then ring.Color = Color3.new(0, 0, 0) else ring.Color = Color3.new(1, 1, 1) end
+		hueMark.Position = UDim2.fromScale(h, 0.5)
+		chip.BackgroundColor3 = c
+		if not keepBox then hexBox.Text = UI.Hex(c) end
+		if onChange then onChange(c) end
+	end
+
+	hexBox.FocusLost:Connect(function()
+		local c = UI.FromHex(hexBox.Text)
+		if c then
+			h, s, v = c:ToHSV()
+			paint(false)
+		else
+			hexBox.Text = UI.Hex(Color3.fromHSV(h, s, v))
+		end
+	end)
+
+	-- Dragging: from a press on it until the button comes up or the mouse
+	-- leaves it.
+	local dragging = nil
+	local function fraction(gui, input)
+		local x = (input.Position.X - gui.AbsolutePosition.X) / math.max(gui.AbsoluteSize.X, 1)
+		local y = (input.Position.Y - gui.AbsolutePosition.Y) / math.max(gui.AbsoluteSize.Y, 1)
+		return math.clamp(x, 0, 1), math.clamp(y, 0, 1)
+	end
+	local function onSquare(input)
+		local x, y = fraction(square, input)
+		s = x
+		v = 1 - y
+		paint(false)
+	end
+	local function onHue(input)
+		local x = fraction(hue, input)
+		h = math.min(x, 0.999)
+		paint(false)
+	end
+	local function wire(gui, apply, name)
+		gui.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				dragging = name
+				apply(input)
+			end
+		end)
+		gui.InputChanged:Connect(function(input)
+			if dragging == name and input.UserInputType == Enum.UserInputType.MouseMovement then apply(input) end
+		end)
+		gui.InputEnded:Connect(function(input)
+			if dragging == name and input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = nil end
+		end)
+		gui.MouseLeave:Connect(function()
+			if dragging == name then dragging = nil end
+		end)
+	end
+	wire(square, onSquare, "square")
+	wire(hue, onHue, "hue")
+
+	paint(false)
+	return frame
+end
+
 -- A plain vertical block to fill and re-fill (UI.Clear) on its own.
 function UI.Block(parent)
 	local frame = vertical(parent)

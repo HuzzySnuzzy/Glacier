@@ -448,6 +448,7 @@ KNOWN_GLOBALS = {
     "Instance", "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2",
     "BrickColor", "Ray", "RaycastParams", "OverlapParams", "TweenInfo",
     "DockWidgetPluginGuiInfo", "NumberRange", "NumberSequence", "ColorSequence",
+    "NumberSequenceKeypoint", "ColorSequenceKeypoint",
     "PhysicalProperties", "Faces", "Axes", "Region3", "Rect",
     "task", "math", "string", "table", "bit32", "os", "utf8", "coroutine", "debug",
     "print", "warn", "error", "assert", "pcall", "xpcall", "type", "typeof",
