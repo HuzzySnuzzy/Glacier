@@ -26,6 +26,7 @@ local AnimDefs = require(ReplicatedStorage:WaitForChild("AnimDefs"))
 local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
 local State    = require(script.Parent.State)
 local Sounds   = require(script.Parent.Sounds)
+local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local ViewBob  = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
@@ -753,7 +754,43 @@ local function cycleRatio(state, speed)
 end
 
 local function isCycleState(name)
-	return name == "Walk" or name == "Sprint" or name == "CrouchWalk" or name == "Climb"
+	return name == "Walk" or name == "Sprint" or name == "CrouchWalk" or name == "Climb" or name == "Swim"
+end
+
+-- YOUR VIEW UNDER WATER (cl_underwater_fx): the world tinted blue-green,
+-- softened, and every sound muffled (Sounds.SetUnderwater) -- for as long
+-- as the camera itself is in water, so it ends the moment your eyes are out.
+local underFx = nil
+local wasUnder = false
+local function updateUnderwater(cam)
+	local under = Config.cl_underwater_fx ~= false and Water.Contains(cam.CFrame.Position)
+	if under == wasUnder then return end
+	wasUnder = under
+	if underFx then
+		for _, effect in ipairs(underFx) do effect:Destroy() end
+		underFx = nil
+	end
+	if under then
+		local tint = Instance.new("ColorCorrectionEffect")
+		tint.Name = "GlacierUnderwater"
+		tint.TintColor = Color3.fromRGB(120, 190, 210)
+		tint.Saturation = -0.15
+		tint.Contrast = -0.1
+		tint.Parent = cam
+		local blur = Instance.new("BlurEffect")
+		blur.Name = "GlacierUnderwaterBlur"
+		blur.Size = 6
+		blur.Parent = cam
+		underFx = { tint, blur }
+	end
+	Sounds.SetUnderwater(under)
+end
+
+-- HOW FAST THE SWIM PLAYS: your speed through the water over swim speed,
+-- never quite still (treading water).
+local function swimRatio()
+	local ref = math.max((Config.sv_maxspeed or 22.7) * (tonumber(Config.sv_swimspeed) or 0.8), 0.01)
+	return math.clamp((State.velocity or Vector3.zero).Magnitude / ref, 0.35, 1.5)
 end
 
 -- HOW FAST THE CLIMB PLAYS: your speed along the ladder over CLIMB_REF, as
@@ -805,6 +842,8 @@ local function updateLocomotion(speed, isMoving)
 
 	if State.onLadder and tracks.Climb then
 		targetState = "Climb"
+	elseif (State.waterLevel or 0) >= 2 and not isGrounded and not State.waterJumpUntil and tracks.Swim then
+		targetState = "Swim"
 	elseif not isGrounded then
 		local since = (State.gameTime or 0) - (State.jumpStartTime or -math.huge)
 		targetState = (tracks.Jump and since >= 0 and since < JUMP_POSE_TIME) and "Jump" or "Fall"
@@ -819,6 +858,7 @@ local function updateLocomotion(speed, isMoving)
 	end
 
 	local ratio = (targetState == "Climb" and climbRatio())
+		or (targetState == "Swim" and swimRatio())
 		or (isCycleState(targetState) and cycleRatio(targetState, speed)) or 1
 
 	-- Published for the PuppetSync packet.
@@ -2040,6 +2080,7 @@ function Visuals.Update(deltaTime)
 	else
 		cam.CFrame = baseCamCFrame * ViewBob.camOffset
 	end
+	guard("underwater", updateUnderwater, cam)
 
 	--------------------------------------------------------------
 	-- 4. WEAPONS

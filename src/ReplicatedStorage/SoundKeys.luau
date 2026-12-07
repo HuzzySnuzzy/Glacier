@@ -29,6 +29,11 @@ SoundKeys.Defs = {
 	step_soft_sprint    = { ids = {"rbxassetid://107959629397549"}, volume = 0.55, range = 90, loop = true, rate = 1.15, gain = 1.6 },
 
 	jump         = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 0.5, range = 60 },
+	-- WATER: a splash going in from a height, and the stroke while you swim
+	-- (a loop, on the feet channel, in place of steps). Roblox's own until
+	-- something better is put here.
+	splash       = { ids = {"rbxasset://sounds/impact_water.mp3"}, volume = 0.7, range = 90 },
+	swim         = { ids = {"rbxasset://sounds/action_swim.mp3"}, volume = 0.45, range = 60, loop = true },
 	land         = { ids = {"rbxassetid://137033663835090"}, volume = 0.6, range = 80 },
 	-- A landing that HURTS, on top of the land thud: played for any landing
 	-- over sv_falldamage_safe (Player/Sounds), the same test that reports the

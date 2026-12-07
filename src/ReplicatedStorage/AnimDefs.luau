@@ -27,6 +27,10 @@ AnimDefs.PUPPET = {
 	-- second, as Roblox's own Animate plays its climb -- backwards going
 	-- down, and held still while you hang there. `speed` scales it.
 	Climb      = { id = "rbxassetid://180436334", looped = true },
+	-- IN THE WATER (Physics: State.waterLevel 2+, off the bottom): looped, at
+	-- your speed through the water over swim speed. The fall pose until a
+	-- swim of its own is put here; on the bottom you wade (Walk / Idle).
+	Swim       = { id = "rbxassetid://130448527016046", looped = true },
 	-- DYING: played once over everything (Action4) the moment a body dies --
 	-- a player's (PlayerLifecycle's BodyDied) or an NPC's (NPCAnim) -- and
 	-- held on its last frame for as long as the corpse lies there

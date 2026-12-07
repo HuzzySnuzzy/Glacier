@@ -40,6 +40,7 @@ local data = {
 
 local gui, panel, bagGrid, handsRow, details, rightTitle, craftList, boxView, boxGrid, needsFrame, toastHolder, hint
 local hungerBar, thirstBar, energyBar, bladderBar, statusLabel, sleepCover, sleepLabel, skillsView
+local breathRow, breathBar
 local isOpen = false
 local useClosePending = false   -- the use key went down with the panel open: see isUseKey
 local tab = "craft"          -- "craft" | "box" | "skills"
@@ -836,6 +837,31 @@ local function buildGui()
 		Position = UDim2.fromOffset(0, 76), Size = UDim2.fromOffset(190, 16), TextSize = 12,
 		TextColor3 = BAD, Font = Enum.Font.GothamBold,
 	})
+
+	-- BREATH: over the needs, only while it is not full (under water, or
+	-- getting it back). Its own frame, so it shows even with needs off.
+	breathRow = make("Frame", {
+		BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -208), Size = UDim2.fromOffset(190, 16), Visible = false,
+	}, gui)
+	label(breathRow, "Breath", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(60, 14), TextSize = 12 })
+	local breathBack = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(30, 30, 34), BackgroundTransparency = 0.2,
+		Position = UDim2.fromOffset(60, 2), Size = UDim2.fromOffset(130, 10),
+	}, breathRow)
+	corner(breathBack, 3)
+	breathBar = make("Frame", {
+		BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(170, 225, 255),
+	}, breathBack)
+	corner(breathBar, 3)
+	local function showBreath()
+		local b = tonumber(plr:GetAttribute(Shared.BREATH_ATTR)) or 1
+		breathRow.Visible = b < 0.995
+		breathBar.Size = UDim2.fromScale(math.clamp(b, 0, 1), 1)
+		breathBar.BackgroundColor3 = b > 0.25 and Color3.fromRGB(170, 225, 255) or BAD
+	end
+	plr:GetAttributeChangedSignal(Shared.BREATH_ATTR):Connect(showBreath)
+	showBreath()
 
 	sleepCover = make("Frame", {
 		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,

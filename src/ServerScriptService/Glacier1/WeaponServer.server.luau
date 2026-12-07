@@ -29,6 +29,7 @@ local Debris            = game:GetService("Debris")
 
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil   = require(ReplicatedStorage:WaitForChild("Recoil"))
+local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local Health    = require(script.Parent:WaitForChild("Health"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
@@ -580,6 +581,13 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- different cone than we do, and tracers stop matching hits.
 	local function reject()
 		syncRecoil(p, false)
+	end
+
+	-- A gun with its muzzle under water does not fire (sv_water_noguns);
+	-- the client already refuses, so this is a lying client. Before the ammo
+	-- is spent.
+	if Water.GunsBlocked() and Water.IsGun(s) and Water.Contains(packet.origin) then
+		return reject()
 	end
 
 	-- ---- rate limit ----

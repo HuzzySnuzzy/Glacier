@@ -26,6 +26,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local Water = require(ReplicatedStorage:WaitForChild("Water"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 
@@ -1818,6 +1819,53 @@ function Server.Start(ctx)
 						updateMoveScale(plr)
 					end
 					if tick % 2 == 0 then push(plr) end
+				end
+			end
+		end
+	end)
+
+	-- BREATH. Your head under water -- the engine's Water (tagged parts and
+	-- Terrain), at the head of the server's copy of your body -- spends it
+	-- over sv_entropy_breath_seconds; out, it refills over
+	-- sv_entropy_breath_refill. Empty and still under, you drown:
+	-- sv_entropy_drown_damage a second until you surface. Published as
+	-- Shared.BREATH_ATTR for your HUD. A fresh life starts full.
+	task.spawn(function()
+		local STEP = 0.25
+		local breath = {}      -- [Player] = 0..1
+		local drownClock = {}  -- [Player] = seconds empty under water
+		Players.PlayerRemoving:Connect(function(who) breath[who], drownClock[who] = nil, nil end)
+		while true do
+			task.wait(STEP)
+			local seconds = tonumber(Config.Get("sv_entropy_breath_seconds")) or 15
+			local refill = math.max(tonumber(Config.Get("sv_entropy_breath_refill")) or 3, 0.1)
+			for _, who in ipairs(Players:GetPlayers()) do
+				local b = breath[who] or 1
+				local root = bodyOf(who)
+				local under = false
+				if seconds > 0 and root then
+					local head = root.Parent and root.Parent:FindFirstChild("Head")
+					local at = (head and head:IsA("BasePart")) and head.Position or (root.Position + Vector3.new(0, 1.5, 0))
+					under = Water.Contains(at + Vector3.new(0, 0.2, 0))
+				end
+				if not root then
+					b, drownClock[who] = 1, nil
+				elseif under then
+					b = math.max(b - STEP / seconds, 0)
+					if b <= 0 then
+						drownClock[who] = (drownClock[who] or 0) + STEP
+						if drownClock[who] >= 1 then
+							drownClock[who] -= 1
+							G.Damage(who, tonumber(Config.Get("sv_entropy_drown_damage")) or 10, { cause = "drowning" })
+						end
+					end
+				else
+					b = math.min(b + STEP / refill, 1)
+					drownClock[who] = nil
+				end
+				if breath[who] ~= b then
+					breath[who] = b
+					who:SetAttribute(Shared.BREATH_ATTR, math.floor(b * 100 + 0.5) / 100)
 				end
 			end
 		end

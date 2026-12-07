@@ -59,6 +59,9 @@ function Shared.DefineCvars(Config)
 	Config.Define("sv_entropy_bladder_minutes", 30, F.REPLICATED)    -- comfortable to bursting, on its own; drinking fills it faster
 	Config.Define("sv_entropy_research", true, F.REPLICATED)         -- recipes with advanced parts need them analyzed first
 	Config.Define("sv_entropy_salvage_refill", 600, F.REPLICATED)    -- seconds before stripped junk is back
+	Config.Define("sv_entropy_breath_seconds", 15, F.REPLICATED)     -- head under water this long, and you start drowning; 0 = no breath
+	Config.Define("sv_entropy_breath_refill", 3, F.REPLICATED)       -- seconds from empty to full, head out of the water
+	Config.Define("sv_entropy_drown_damage", 10, F.REPLICATED)       -- every second out of breath under water
 end
 
 --=====================================================================
@@ -335,6 +338,11 @@ end
 -- The server publishes it on the Player as LEVEL_ATTR, which every client
 -- can read.
 Shared.LEVEL_ATTR = "EntropyLevel"
+
+-- BREATH, 0 to 1, on the Player (the server's to write): spent with your
+-- head under water (the engine's Water), refilled out of it. The HUD draws
+-- it only while it is not full.
+Shared.BREATH_ATTR = "EntropyBreath"
 
 function Shared.PlayerLevel(xpBySkill)
 	local level = 1

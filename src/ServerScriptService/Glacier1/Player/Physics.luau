@@ -24,6 +24,7 @@ local Sounds  = require(script.Parent.Sounds)
 local ViewBob = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
 local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
+local Water = require(ReplicatedStorage:WaitForChild("Water"))
 
 local Physics = {}
 
@@ -654,6 +655,31 @@ function Physics.Step(deltaTime)
 	--------------------------------------------------------------
 	local hullSize = body.Size - Vector3.new(SKIN * 2, SKIN * 2, SKIN * 2)
 
+	--------------------------------------------------------------
+	-- 1a. WATER  (PM_CheckWater)
+	--------------------------------------------------------------
+	-- How deep, at the feet, the middle and the eyes (ReplicatedStorage.Water).
+	-- Waist-deep or more is SWIMMING (section 6): no gravity, no sprint, no
+	-- ground jump. Hopping out at an edge (the water jump, section 6) is not:
+	-- it rises and falls like any jump until it lands or runs out.
+	local prevWater = State.waterLevel or 0
+	local halfY = hullSize.Y / 2
+	local eyeUp = tonumber(State.eyeHeight) or tonumber(State.currentCamHeight) or halfY * 0.75
+	local waterLevel = Water.Level(
+		pos - Vector3.new(0, halfY - 0.1, 0),
+		pos,
+		pos + Vector3.new(0, eyeUp, 0))
+	State.waterLevel = waterLevel
+	if State.waterJumpUntil and ((State.gameTime or 0) >= State.waterJumpUntil
+		or (State.isGrounded and waterLevel < Water.WAIST)) then
+		State.waterJumpUntil, State.waterJumpPush = nil, nil
+	end
+	local swimming = waterLevel >= Water.WAIST and not State.waterJumpUntil
+	-- Into it from a height: a splash, as hard as the fall.
+	if prevWater == Water.DRY and waterLevel >= Water.FEET and -vel.Y > 8 then
+		Sounds.Push("splash", -vel.Y)
+	end
+
 	local standY = defaultSize.Y
 	local duckY  = defaultSize.Y * (Config.mv_crouchHeightFrac or 0.6)
 	local proneY = defaultSize.Y * (Config.mv_proneHeightFrac or 0.3)
@@ -779,7 +805,7 @@ function Physics.Step(deltaTime)
 		State.wantsSprint = false
 	end
 	local sprinting = State.wantsSprint == true and Config.sv_sprint ~= false
-		and tryingToMove and not State.isWalking and not proneForSpeed
+		and tryingToMove and not State.isWalking and not proneForSpeed and not swimming
 		and (crouchSprint or not duckedForSpeed)
 	State.isSprinting = sprinting
 
@@ -904,7 +930,8 @@ function Physics.Step(deltaTime)
 		-- this is hurt itself.
 		State.lastLandSpeed = impact
 		local safe = Config.sv_falldamage_safe or 52.7
-		if Config.sv_falldamage ~= false and impact > safe then
+		-- Waist-deep water takes the fall: no damage, no hard landing.
+		if Config.sv_falldamage ~= false and impact > safe and waterLevel < Water.WAIST then
 			local remote = ReplicatedStorage:FindFirstChild("FallDamage")
 			if remote then remote:FireServer(impact) end
 
@@ -966,7 +993,7 @@ function Physics.Step(deltaTime)
 	-- 5. JUMP  (outside the grounded branch, so coyote can fire)
 	--------------------------------------------------------------
 	local jumpedThisFrame = false
-	local canJump = State.isGrounded or (State.coyoteTimer > 0 and not State.isJumping)
+	local canJump = not swimming and (State.isGrounded or (State.coyoteTimer > 0 and not State.isJumping))
 	local wantsJump = (Config.sv_autobunnyhopping and State.spaceHeld) or State.jumpBufferTimer > 0
 
 	-- Holding crouch through the jump is the crouch-jump: stay ducked, tuck
@@ -1128,6 +1155,10 @@ function Physics.Step(deltaTime)
 		end
 	end
 
+	-- A ladder in the water is climbed, not swum (PlayerMove tries the
+	-- ladder before the water, as here).
+	if State.onLadder then swimming = false end
+
 	--------------------------------------------------------------
 	-- 6. ACCELERATION
 	--------------------------------------------------------------
@@ -1160,6 +1191,89 @@ function Physics.Step(deltaTime)
 		-- acceleration. PM_Ladder switches movetype to fly for exactly this.
 		horizontalVel = Vector3.new(vel.X, 0, vel.Z)
 		verticalVel = vel.Y
+
+	elseif swimming then
+		-- PM_WATERMOVE. You swim where you LOOK: forward is the view vector,
+		-- pitch and all, so looking down and pressing W dives. Jump adds
+		-- sv_swimup upward, Crouch the same downward; with no input at all you
+		-- drift down at sv_watersink. Friction (sv_friction x sv_waterfriction)
+		-- bites on every axis, and acceleration pushes against the WHOLE
+		-- speed, as Source's does. No gravity, no sprint (section 1), no
+		-- ground jump (section 5): at most sv_swimspeed of what you would walk at.
+		local wish = State.wishDir or Vector3.zero
+		local yawOnly = CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+		local view = yawOnly * CFrame.Angles(math.rad(State.cameraY or 0), 0, 0)
+		local f = wish:Dot(yawOnly.LookVector)
+		local s = wish:Dot(yawOnly.RightVector)
+		local swimSpeed = targetSpeed * (tonumber(Config.sv_swimspeed) or 0.8)
+		local up = tonumber(Config.sv_swimup) or 9.1
+
+		local wishVel = (view.LookVector * f + view.RightVector * s) * swimSpeed
+		if State.spaceHeld then wishVel += Vector3.new(0, up, 0) end
+		if State.cIsHeld then wishVel -= Vector3.new(0, up, 0) end
+		if wishVel.Magnitude < 0.01 then
+			wishVel = Vector3.new(0, -(tonumber(Config.sv_watersink) or 4.4), 0)
+		end
+
+		local v3 = Vector3.new(horizontalVel.X, verticalVel, horizontalVel.Z)
+
+		-- THE WATER JUMP (CheckWaterJump): waist-deep with the eyes out,
+		-- Jump held, pushing forward into a wall whose top you could stand on
+		-- -- a pool's edge -- and you hop out onto it: straight up, hard enough
+		-- to clear it (at least sv_waterjump), and gently onto it.
+		local hopped = false
+		if waterLevel == Water.WAIST and State.spaceHeld and f > 0.1 then
+			local reach = hullSize.X * 0.5 + 1.2
+			local wall = workspace:Raycast(pos, yawOnly.LookVector * reach, params)
+			if wall and math.abs(wall.Normal.Y) < 0.3 then
+				local into = Vector3.new(-wall.Normal.X, 0, -wall.Normal.Z)
+				into = into.Magnitude > 0.01 and into.Unit or yawOnly.LookVector
+				local over = wall.Position + into * (hullSize.X * 0.5 + 0.2)
+				local top = workspace:Raycast(Vector3.new(over.X, pos.Y + halfY + 1, over.Z),
+					Vector3.new(0, -(halfY * 2 + 1), 0), params)
+				if top and top.Normal.Y >= GROUND_NORMAL_Y and top.Position.Y > pos.Y - halfY + 0.3 then
+					local standAt = Vector3.new(over.X, top.Position.Y + halfY + SKIN * 2, over.Z)
+					local rise = top.Position.Y - (pos.Y - halfY) + 0.4
+					local launch = math.max(tonumber(Config.sv_waterjump) or 23.3,
+						math.sqrt(2 * (Config.sv_gravity or 72.7) * math.max(rise, 0)))
+					if launch <= 2 * (tonumber(Config.sv_waterjump) or 23.3)
+						and not IsOccupied(standAt, hullSize, op) then
+						State.waterJumpPush = into * (tonumber(Config.sv_waterjump_push) or 4.5)
+						State.waterJumpUntil = (State.gameTime or 0) + 1
+						State.isJumping = true
+						State.isGrounded = false
+						State.jumpStartTime = State.gameTime
+						v3 = State.waterJumpPush + Vector3.new(0, launch, 0)
+						hopped = true
+						jumpedThisFrame = true
+						Sounds.Push("jump")
+					end
+				end
+			end
+		end
+
+		if not hopped then
+			local speed = v3.Magnitude
+			local newSpeed = 0
+			if speed > 0.01 then
+				newSpeed = math.max(speed - deltaTime * speed * Config.sv_friction
+					* (tonumber(Config.sv_waterfriction) or 1), 0)
+				v3 = v3 * (newSpeed / speed)
+			else
+				v3 = Vector3.zero
+			end
+			local wishSpeed = math.min(wishVel.Magnitude, math.max(swimSpeed, up))
+			if wishSpeed >= 0.01 then
+				local add = wishSpeed - newSpeed
+				if add > 0 then
+					v3 = v3 + wishVel.Unit * math.min(Config.sv_accelerate * wishSpeed * deltaTime, add)
+				end
+			end
+		end
+
+		horizontalVel = Vector3.new(v3.X, 0, v3.Z)
+		verticalVel = v3.Y
+		State.dbgEdgeFriction = 1
 
 	elseif State.isGrounded and not jumpedThisFrame then
 		local surface = State.surfaceFriction or 1
@@ -1253,6 +1367,11 @@ function Physics.Step(deltaTime)
 				Config.sv_airaccelerate * (State.surfaceFriction or 1), deltaTime, cap
 			)
 		end
+		-- Hopping out of the water (PM_WaterJump): carried onto the edge at
+		-- a steady pace, whatever is pressed, until it lands or runs out.
+		if State.waterJumpUntil and State.waterJumpPush then
+			horizontalVel = State.waterJumpPush
+		end
 
 		-- First half now; FinishGravity below pays the rest after the move.
 		pendingGravity = Config.sv_gravity * deltaTime * 0.5
@@ -1290,7 +1409,10 @@ function Physics.Step(deltaTime)
 	--------------------------------------------------------------
 	-- 7. MOVE
 	--------------------------------------------------------------
-	local grounded = State.isGrounded and not State.onLadder
+	-- Swimming is never "grounded" for the move, even touching the bottom:
+	-- grounded moves refuse to go up, and swimming up off the floor is the
+	-- point. It still steps up a stair under water (WaterMove does).
+	local grounded = State.isGrounded and not State.onLadder and not swimming
 	local maxStep = 0
 
 	if grounded then
@@ -1302,6 +1424,8 @@ function Physics.Step(deltaTime)
 			local flatSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
 			maxStep = math.max(maxStep, flatSpeed * deltaTime)
 		end
+	elseif swimming then
+		maxStep = State.isGrounded and (Config.sv_stepsize * bodyScale) or 0
 	elseif not State.onLadder and Config.mv_airStep ~= false then
 		-- Deliberately NOT scaled with speed like the grounded case. There the
 		-- scaling tracks how much a ramp rises under you in one tick; here the
@@ -1330,8 +1454,11 @@ function Physics.Step(deltaTime)
 	end
 
 	-- Belt and braces with noUp: walking never launches upward, and
-	-- ground-stick below needs vel.Y <= 0 to run.
-	if State.isGrounded and not jumpedThisFrame then
+	-- ground-stick below needs vel.Y <= 0 to run. Swimming on the bottom is
+	-- the other way round: it may rise, and never pushes into the floor.
+	if swimming then
+		if State.isGrounded and vel.Y < 0 then vel = Vector3.new(vel.X, 0, vel.Z) end
+	elseif State.isGrounded and not jumpedThisFrame then
 		vel = Vector3.new(vel.X, math.min(vel.Y, 0), vel.Z)
 	end
 
@@ -1342,7 +1469,7 @@ function Physics.Step(deltaTime)
 	-- don't shed ground contact every tick on the way down. Source steps DOWN
 	-- a fraction of max step height -- below that fraction you enter air move
 	-- and let gravity do it, which is what makes small ledges feel like drops.
-	if State.isGrounded and not jumpedThisFrame and not State.isJumping
+	if State.isGrounded and not jumpedThisFrame and not State.isJumping and not swimming
 		and not State.isDiving and State.duckLift <= 0 and vel.Y <= 0.01 and not State.onLadder then
 
 		local maxDrop = Config.sv_stepsize * bodyScale * (Config.mv_stepDownFraction or 1)

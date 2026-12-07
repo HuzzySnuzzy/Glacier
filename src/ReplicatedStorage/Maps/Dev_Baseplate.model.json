@@ -6181,6 +6181,500 @@
           ]
         }
       ]
+    },
+    {
+      "name": "WaterDemo",
+      "className": "Model",
+      "children": [
+        {
+          "name": "WallW",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              10,
+              24
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  91,
+                  5,
+                  -8
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.64,
+              0.68
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "WallE",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              10,
+              24
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  119,
+                  5,
+                  -8
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.64,
+              0.68
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "WallN",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              26,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  105,
+                  5,
+                  -19
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.64,
+              0.68
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "WallS",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              26,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  105,
+                  5,
+                  3
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.64,
+              0.68
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ShallowShelf",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              7,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  95,
+                  3.5,
+                  -8
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.6,
+              0.62
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Water",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              26,
+              9,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  105,
+                  4.5,
+                  -8
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.16,
+              0.47,
+              0.75
+            ],
+            "Material": "Glass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0.55,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false,
+            "Tags": {
+              "Tags": [
+                "Water"
+              ]
+            }
+          }
+        },
+        {
+          "name": "LadderOut",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              10,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  89.7,
+                  5,
+                  -8
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.32,
+              0.2
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "Tags": {
+              "Tags": [
+                "Ladder"
+              ]
+            }
+          }
+        },
+        {
+          "name": "LadderIn",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              10,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  117.7,
+                  5,
+                  -8
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.32,
+              0.2
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "Tags": {
+              "Tags": [
+                "Ladder"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.3,
+              4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  89.85,
+                  6,
+                  -15
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.13,
+              0.15
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Gui",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Left",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -20
+                        ],
+                        [
+                          1,
+                          -20
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          10
+                        ],
+                        [
+                          0,
+                          10
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "TextScaled": true,
+                    "TextWrapped": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.95,
+                      0.95,
+                      0.95
+                    ],
+                    "Text": "WATER -- climb the ladder and drop in. Swim where you look; Space rises, Ctrl sinks, idle you drift down. Space + W against the edge hops you out. The deep end is 9 studs: in Entropy Station you can drown."
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

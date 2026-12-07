@@ -69,6 +69,9 @@ return {
 	-- Ladder
 	onLadder = false,
 	ladderNormal = Vector3.zAxis,
+	-- Water (Physics 1a): 0 dry, 1 feet, 2 waist (swimming), 3 eyes under.
+	-- waterJumpUntil/waterJumpPush while hopping out at an edge.
+	waterLevel = 0,
 	-- Timers
 	coyoteTimer = 0,        -- seconds of grace remaining since last grounded
 	jumpBufferTimer = 0,    -- seconds of grace remaining since space was pressed

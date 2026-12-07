@@ -82,6 +82,7 @@ end
 local graph        -- Folder under SoundService holding the graph
 local deviceOut    -- the sink
 local listener     -- on the Camera
+local underwater   -- the low-pass between them, bypassed until your view goes under
 local emitter      -- on the local body
 local emitterAtt
 local anchor       -- host part for the world emitter attachments
@@ -221,6 +222,11 @@ end
 -- Position is captured here rather than at drain time, because Push is called
 -- from the physics step and this is the position at that tick -- the render
 -- frame that drains the queue may be several studs later.
+-- Your view under water: muffled (cl_underwater_fx).
+function Sounds.SetUnderwater(on)
+	if underwater then trySet(underwater, "Bypass", not on) end
+end
+
 function Sounds.Push(kind, value)
 	queue[#queue + 1] = {kind = kind, value = value, pos = feetPos()}
 end
@@ -245,7 +251,26 @@ function Sounds.Init()
 	listener.AudioInteractionGroup = "Default"
 	trySet(listener, "AcousticSimulationEnabled", Config.snd_acousticSim ~= false)
 	listener.Parent = Workspace.CurrentCamera
-	wire(listener, deviceOut)
+
+	-- UNDER WATER, everything you hear goes through a low-pass on its way
+	-- out, bypassed while your view is dry (Sounds.SetUnderwater). Wired
+	-- straight through if this client cannot make one.
+	local ok, filter = pcall(function()
+		local f = Instance.new("AudioFilter")
+		f.Name = "Underwater"
+		f.FilterType = Enum.AudioFilterType.Lowpass12dB
+		f.Frequency = 600
+		f.Bypass = true
+		return f
+	end)
+	if ok and filter then
+		underwater = filter
+		underwater.Parent = graph
+		wire(listener, underwater)
+		wire(underwater, deviceOut)
+	else
+		wire(listener, deviceOut)
+	end
 
 	-- ---- body emitter ----
 	-- Parked on the Camera until the body exists, so the wiring below can be
@@ -609,6 +634,16 @@ function Sounds.Update(deltaTime)
 			play(select(1, pickSample("jump")), Config.cl_jumpVolume or 0.5, pitch)
 			Sounds.Broadcast("jump", e.pos, pitch, 1)
 
+		elseif e.kind == "splash" then
+			-- Into water: louder the harder you went in.
+			local t = math.clamp(math.abs(e.value or 0) / 40, 0.3, 1)
+			local id, def = pickSample("splash")
+			if id then
+				local pitch = 0.9 + math.random() * 0.2
+				play(id, def.volume * t * (Config.cl_landVolume or 0.6) / 0.6, pitch)
+				Sounds.Broadcast("splash", e.pos, pitch, t)
+			end
+
 		elseif e.kind == "land" then
 
 			-- Scale with impact so a hop off a kerb and a long fall differ.
@@ -654,6 +689,23 @@ function Sounds.Update(deltaTime)
 		end
 	end
 	table.clear(queue)
+
+	-- ---- swimming ----
+	-- Waist-deep or more (Physics: State.waterLevel): the stroke, looped
+	-- while you move through the water -- up, down or across -- in place of
+	-- steps, and quicker the faster you go.
+	if (State.waterLevel or 0) >= 2 and not State.inVehicle then
+		strideAccum = 0
+		local v = (State.velocity or Vector3.zero).Magnitude
+		if v > 1.5 and SoundKeys.Defs.swim then
+			Sounds.SetLoop("steps", "swim", 0.9 + math.clamp(v / 20, 0, 1) * 0.2,
+				math.clamp(v / 15, 0.4, 1), Config.cl_footstepVolume or 0.5)
+		else
+			Sounds.SetLoop("steps", nil)
+		end
+		updateRemoteLoops()
+		return
+	end
 
 	-- ---- footsteps ----
 	-- The def decides how feet sound, because it is a property of the ASSET:

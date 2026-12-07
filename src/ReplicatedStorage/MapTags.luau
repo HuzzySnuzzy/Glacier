@@ -58,6 +58,13 @@ return {
 		classes = { "BasePart" },
 	},
 	{
+		name = "Water",
+		label = "Water",
+		help = "A swimmable volume: a pool, a tank, a flooded room (on a Model, every part of it). The server turns its collision and casts off, so you swim in it and bullets pass through. Make it look like water yourself: a transparent blue part. Terrain water swims too.",
+		system = "Physics",
+		classes = { "BasePart", "Model" },
+	},
+	{
 		name = "LightGlare",
 		label = "Light glare",
 		help = "On a light, or the part holding one: a halo and streak on screen while you can see it. As strong as the light's Brightness (times r_glare_scale); a spot or surface light only glares at whoever it points at.",

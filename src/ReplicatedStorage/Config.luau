@@ -142,6 +142,21 @@ Define("mv_ladderGrabRange", 0.6, FCVAR.REPLICATED + FCVAR.CHEAT)    -- studs of
 -- because you're still inside the grab volume.
 Define("mv_ladderTimeout", 0.2, FCVAR.REPLICATED + FCVAR.CHEAT)
 
+-- WATER (ReplicatedStorage.Water, Player/Physics). Source's PM_WaterMove:
+-- waist-deep you swim where you look, Jump rises, Crouch sinks, and with no
+-- input you drift down; nothing falls in water and nothing sprints. At an
+-- edge, Jump with forward held hops you out (the water jump). Units noted
+-- are Source's; 1 stud = 11.
+Define("sv_terrainwater", true, FCVAR.REPLICATED)                  -- Roblox Terrain water swims, as Water-tagged parts do
+Define("sv_swimspeed", 0.8, FCVAR.REPLICATED + FCVAR.CHEAT)        -- of the speed you would walk at (Source's 0.8)
+Define("sv_swimup", 9.1, FCVAR.REPLICATED + FCVAR.CHEAT)           -- studs/s Jump or Crouch adds up or down (100 units)
+Define("sv_watersink", 4.4, FCVAR.REPLICATED + FCVAR.CHEAT)        -- studs/s you drift down with no input (60 units x 0.8)
+Define("sv_waterfriction", 1, FCVAR.REPLICATED + FCVAR.CHEAT)      -- times sv_friction, on every axis
+Define("sv_waterjump", 23.3, FCVAR.REPLICATED + FCVAR.CHEAT)       -- studs/s up when hopping out at an edge (256 units)
+Define("sv_waterjump_push", 4.5, FCVAR.REPLICATED + FCVAR.CHEAT)   -- studs/s onto the edge meanwhile (50 units)
+Define("sv_water_noguns", true, FCVAR.REPLICATED)                  -- a gun will not fire with your head under (blades and grenades do)
+Define("cl_underwater_fx", true, FCVAR.CLIENT)                     -- tint, blur and muffle while your view is under
+
 Define("sv_noclipspeed", 45, FCVAR.CHEAT)
 
 --=====================================================================

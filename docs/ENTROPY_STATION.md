@@ -108,6 +108,11 @@ you built (a workbench is made by hand).
   If you don't, you have an accident: a puddle, everyone nearby is told, and
   you are Soiled and slower for a minute and a half.
 
+**Breath.** With your head under water (any water: docs/WATER.md) a Breath
+bar appears over the needs and empties over 15 seconds. Empty and still
+under, you drown: 10 damage a second until you surface. Out of the water it
+fills again in 3 seconds, and the bar goes away when it is full.
+
 **Sleeping.** Use a bed, a sleeping bag or the map's cot to lie down. The
 screen goes dark and energy comes back: a sleeping bag takes 30 seconds from
 empty, a bed half that. You wake when you are rested, when you use the bed
@@ -281,6 +286,9 @@ using one). A placed item can be `place = { bed = true, restRate = 2 }` or
 | `sv_entropy_bladder_minutes` | 30 | comfortable to bursting on its own; drinking fills it faster |
 | `sv_entropy_research` | 1 | 0 opens every recipe without analyzing anything |
 | `sv_entropy_salvage_refill` | 600 | seconds before stripped junk comes back |
+| `sv_entropy_breath_seconds` | 15 | head under water this long and you start drowning; 0 = no breath |
+| `sv_entropy_breath_refill` | 3 | seconds from empty to full, out of the water |
+| `sv_entropy_drown_damage` | 10 | every second out of breath under water |
 | `sv_entropy_hotbar` | 1 | ten free hotbar slots with stacks (sets `mp_slots` / `mp_slotrules`) |
 | `sv_entropy_shiftsprint` | 1 | Shift sprints, Alt sneaks (sets each player's `cl_shiftsprint`) |
 | `sv_entropy_crouchsprint` | 1 | sprinting works crouched (sets `mv_crouchSprint`) |

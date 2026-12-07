@@ -34,6 +34,7 @@ local Recoil  = require(ReplicatedStorage:WaitForChild("Recoil"))
 local State   = require(script.Parent.State)
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
+local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("Water"))
 local Bullets = require(script.Parent.Bullets)
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
@@ -537,6 +538,13 @@ function Weapons.Update()
 
 	local wantsShot = (s.isAuto and triggerDown) or pressedThisFrame
 	if not wantsShot then return end
+
+	-- HEAD UNDER WATER: a gun will not fire (Water.IsGun, sv_water_noguns);
+	-- a blade still swings. A click, once per pull.
+	if (State.waterLevel or 0) >= 3 and Water.GunsBlocked() and Water.IsGun(s) then
+		if pressedThisFrame then Sounds.Push("weapon", "DryFire") end
+		return
+	end
 
 	if State.gameTime < (State.nextFireTime or 0) then return end
 
