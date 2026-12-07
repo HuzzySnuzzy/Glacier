@@ -891,11 +891,24 @@ local function npcColours(parent, k, cfg, f)
 		return out
 	end
 
+	local own = npcColourList(npcOwn(k, f) or "")
 	local row = UI.Row(parent)
 	UI.Label(row, label, { width = UDim.new(0, 130) })
 	local summary = "its own"
+	if #list == 0 and #own > 0 then summary = ("its own: %d colour%s"):format(#own, #own == 1 and "" or "s") end
 	if #list == 1 then summary = list[1].hex elseif #list > 1 then summary = #list .. " colours: one each, at random" end
 	UI.Label(row, summary, { width = UDim.new(1, -136), dim = #list == 0 })
+	-- Not set: the kind's own, as its code gives them, to look at.
+	if #list == 0 and #own > 0 then
+		local theirs = UI.Grid(parent, 22, 22)
+		for _, entry in ipairs(own) do
+			local hex = entry.hex
+			local chip = UI.Swatch(theirs, entry.color, function()
+				setStatus(hex .. ": the kind's own. Pick colours below to use yours instead.")
+			end, false)
+			chip.BackgroundTransparency = 0.35
+		end
+	end
 	if #list > 0 then
 		local chosen = UI.Grid(parent, 22, 22)
 		for _, entry in ipairs(list) do

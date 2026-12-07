@@ -11,7 +11,7 @@
 --   avatar       { userId, ... }    a user's whole avatar, the rest on top
 --   shirt, pants, tshirt, face, hair   { assetId, ... }   one of each, at random
 --   accessories  { assetId, ... }   all of them
---   skin         { Color3, ... }    one, at random
+--   skin         { Color3 or "#rrggbb", ... }   one, at random
 
 local MarketplaceService = game:GetService("MarketplaceService")
 
@@ -134,6 +134,7 @@ function NPCLook.Apply(look, desc)
 		end
 	end
 	local skin = NPCLook.Pick(look.skin)
+	if type(skin) == "string" then skin = NPCLook.Colours(skin)[1] end
 	if typeof(skin) == "Color3" then
 		desc.HeadColor = skin
 		desc.TorsoColor = skin

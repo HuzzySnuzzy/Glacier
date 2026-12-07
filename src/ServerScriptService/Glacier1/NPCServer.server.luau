@@ -65,8 +65,8 @@
 -- player's avatar is), who it fights, its health, speeds, accuracy and
 -- strength. ReplicatedStorage.NPCKindFields lists them. A definition can
 -- carry a look itself: `look = { shirt = { id, ... }, pants = { id },
--- face = { id }, hair = { id }, accessories = { id, ... }, skin = { Color3 },
--- avatar = { userId } }`.
+-- face = { id }, hair = { id }, accessories = { id, ... }, skin = { Color3 or
+-- "#rrggbb" }, avatar = { userId } }`.
 --
 -- Console: npc_create <kind> [count] [roam], npc_list, npc_kill [kind],
 -- npc_clear. ai_disable 1 freezes them; ai_ignoreplayers 1 blinds them.
@@ -559,6 +559,8 @@ local function friendOf(npc, who)
 end
 
 local function wants(npc, who)
+	-- An arena's (spawned with ignorePlayers): players are not its business.
+	if npc.ignorePlayers and isPlayer(who) then return false end
 	local grudge = npc.grudge ~= nil and npc.grudge[who] == true
 	local other = npcOf(who)
 	if other then return grudge or huntsFaction(npc, other.def.faction) end
@@ -569,7 +571,7 @@ end
 -- NPC of a faction it hunts, and any other NPC that has hurt it.
 local function candidates(npc)
 	local out = {}
-	if not Config.Values.ai_ignoreplayers then
+	if not Config.Values.ai_ignoreplayers and not npc.ignorePlayers then
 		for _, plr in ipairs(Players:GetPlayers()) do table.insert(out, plr) end
 	end
 	local grudge = npc.grudge
@@ -1717,7 +1719,7 @@ local function onDeath(model, attacker)
 	-- Everyone stops drawing it from the stream and lays it down: its Death
 	-- animation if the kind has one, otherwise still.
 	oneShot(npc, "Death")
-	if npc.def.onDeath then
+	if npc.def.onDeath and not npc.noDrops then
 		local ok, err = pcall(npc.def.onDeath, npc, attacker)
 		if not ok then warn("[NPC] " .. npc.name .. " onDeath: " .. tostring(err)) end
 	end
@@ -1730,6 +1732,7 @@ Health.Killed.Event:Connect(onDeath)
 Health.Damaged.Event:Connect(function(model, _, attacker)
 	local npc = live[model]
 	if not npc or not npc.alive then return end
+	if npc.ignorePlayers and isPlayer(attacker) then return end
 	local now = os.clock()
 	npc.alertUntil = now + 8
 	-- A player, or another NPC (a soldier's round in a zed, a zed's claws in
@@ -1763,6 +1766,7 @@ task.spawn(function()
 		local byPlayer = isPlayer(shooter)
 		for _, npc in pairs(live) do
 			if npc.alive and npc.def.senses ~= "omniscient"
+				and not (byPlayer and npc.ignorePlayers)
 				and (npc.pos - origin).Magnitude <= npc.def.gunHearing
 				and not (byPlayer and friendOf(npc, shooter)) then
 				npc.alertUntil = now + 6
@@ -1786,7 +1790,9 @@ end
 
 -- Spawn one. `where` is a CFrame or a Vector3 at its FEET -- its home, the
 -- middle of where it roams. opts: weapon (instead of a random one), team,
--- roam, leash. Returns the puppet and the NPC's table, or nil and why.
+-- roam, leash, ignorePlayers (never fights players), drops (false: its
+-- kind's onDeath is not run). Returns the puppet and the NPC's table, or nil
+-- and why.
 function API.Spawn(name, where, opts)
 	opts = opts or {}
 	local def = API.Defined(name)
@@ -1874,6 +1880,8 @@ function API.Spawn(name, where, opts)
 		state = "roam",
 		faceMove = true,
 		alive = true,
+		ignorePlayers = opts.ignorePlayers == true or nil,
+		noDrops = opts.drops == false or nil,
 	}
 	if opts.team then
 		npc.def = setmetatable({ team = opts.team }, { __index = def })

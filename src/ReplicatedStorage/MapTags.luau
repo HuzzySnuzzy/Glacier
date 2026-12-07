@@ -136,6 +136,9 @@ return {
 			{ name = "Leash", type = "number", default = 0, help = "Studs they stray out of a fight; 0 for the kind's own." },
 			{ name = "SpreadRadius", type = "number", default = 0, help = "Studs round the middle to spread them over; 0 uses the part's own footprint." },
 			{ name = "Enabled", type = "boolean", default = true, help = "false: spawns nothing (what it has spawned stays). A script can switch it." },
+			{ name = "AlwaysOn", type = "boolean", default = false, help = "Awake whether or not anyone is near, and never put away: for a fight that goes on by itself (an arena). Use Respawn timer." },
+			{ name = "IgnorePlayers", type = "boolean", default = false, help = "Its NPCs never fight players -- not even one who shoots them -- only the NPCs they hunt. For an arena to watch." },
+			{ name = "Drops", type = "boolean", default = true, help = "false: its NPCs leave nothing when they die (their kind's onDeath -- guns, loot -- is not run), so an endless fight does not bury the floor." },
 		},
 	},
 	{

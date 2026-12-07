@@ -74,6 +74,38 @@ The rest: `Weapon` (a class for each, instead of the kind's pick), `Team`,
 attribute is read live, so changes apply while the game runs. Spawned NPCs
 carry the attribute `SpawnedBy`, the spawner's name.
 
+**A fight that runs by itself** (an arena to watch). Three switches, all
+off by default:
+
+| | |
+|---|---|
+| `AlwaysOn` | awake whether anyone is near or not, and never put away. Use `Respawn` timer |
+| `IgnorePlayers` | its NPCs never fight players, not even one who shoots them; only the NPCs they hunt |
+| `Drops` | false: its NPCs leave nothing when they die (the kind's `onDeath`, guns and loot, is not run), so an endless fight does not bury the floor |
+
+Dev_Baseplate's arena is built from these (below).
+
+### The arena (Dev_Baseplate)
+
+East of the shooting range, a walled yard where soldiers and zeds fight
+without end. They are Entropy Station's kinds, so load that pack first:
+`pack_load entropy`, or tick **Autoload** on Entropy_Station in Dev Tools'
+Packs tab.
+
+- **Soldiers:** `SoldierCamp`, at the west end, keeps 5 soldiers.
+- **Zeds:** `ZedPit`, at the east end, keeps 10 zeds.
+- **Respawning:** the dead come back one at a time, a soldier every 6
+  seconds and a zed every 3, for as long as the server runs.
+- **Cover:** a concrete column in the middle, four concrete blocks, and two
+  plank barricades. Rifles shoot through the planks but not the concrete.
+- **Walls:** 2 studs of concrete, 10 high, so no round gets out.
+- **Watching:** from the stand outside the west wall (stairs up its west
+  side). Nobody in the arena fights you. Jump in if you like; the ladder
+  inside the west wall brings you back out.
+
+The numbers are the spawners' attributes: change `Count` and
+`RespawnTime` to tip the balance.
+
 From code, `Glacier.SpawnNPC` still places one anywhere.
 
 ## Dressing a kind (Dev Tools: NPCs)

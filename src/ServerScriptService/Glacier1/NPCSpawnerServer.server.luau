@@ -39,6 +39,11 @@
 --   DespawnRange   studs; 0 for ActivateRange + 40
 --   DespawnDelay   seconds
 --   Enabled        false: spawns nothing (its NPCs stay)
+--   AlwaysOn       awake whether anyone is near or not, never put away: a
+--                  fight that goes on by itself (an arena)
+--   IgnorePlayers  its NPCs never fight players, only the NPCs they hunt
+--   Drops          false: its NPCs leave nothing when they die (the kind's
+--                  onDeath is not run)
 --
 -- Spawned NPCs carry the attribute SpawnedBy (the spawner's name).
 
@@ -73,6 +78,9 @@ local DEFAULTS = {
 	DespawnRange = 0,
 	DespawnDelay = 20,
 	Enabled = true,
+	AlwaysOn = false,
+	IgnorePlayers = false,
+	Drops = true,
 }
 
 local function attr(part, name)
@@ -377,6 +385,8 @@ local function trySpawn(s, slot, list, now)
 		team = team ~= "" and team or nil,
 		roam = roam >= 0 and roam or nil,
 		leash = leash > 0 and leash or nil,
+		ignorePlayers = attr(part, "IgnorePlayers") == true,
+		drops = attr(part, "Drops") ~= false,
 	})
 	if not puppet then
 		if s.warned ~= err then
@@ -407,7 +417,9 @@ local function step(s, list, now)
 	-- ACTIVE while someone is within ActivateRange; it stays awake until
 	-- nobody is within DespawnRange.
 	local wasActive = s.active
-	if near <= activate then
+	if attr(part, "AlwaysOn") == true then
+		s.active = true   -- and, never asleep, never put away
+	elseif near <= activate then
 		s.active = true
 	elseif near > despawnRange then
 		s.active = false

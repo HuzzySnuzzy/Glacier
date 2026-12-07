@@ -204,7 +204,10 @@ the spawns (`PropsDemo`), destructible walls and an explosive barrel to
 shoot, and a light switch, a door, a med station, a repair console and an
 armory button (one of every weapon, dropped on the floor) to press E on, each
 with its Behavior module to read (docs/PROPS.md) -- and, east of the spawns
-(`WaterDemo`), a pool to swim in (docs/WATER.md).
+(`WaterDemo`), a pool to swim in (docs/WATER.md) -- and, past the range
+(`Arena`), a walled yard where soldiers and zeds fight without end, watched
+from a stand (Entropy Station's kinds: `pack_load entropy` first;
+docs/NPC.md, The arena).
 
 Gamemode modules other than the ones in this repo go in
 `src/ServerScriptService/Glacier1/Gamemode/` as `.luau` files.

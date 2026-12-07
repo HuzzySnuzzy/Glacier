@@ -1531,6 +1531,9 @@ local function defineSoldier()
 		look = {
 			shirt = { 88799608902488 },
 			pants = { 12893371045 },
+			accessories = { 122980582819130 },   -- the helmet
+			-- People: one of these each.
+			skin = { "#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#5c3a1e" },
 		},
 		-- Human: it goes for every zed in sight, as it does for you.
 		faction = "human",
@@ -1586,6 +1589,8 @@ local function defineZed()
 		look = {
 			shirt = { 124985938421281 },
 			pants = { 81137689855035 },
+			-- Dead a while: grey-greens, one each.
+			skin = { "#7f8c6e", "#6b8e4e", "#8a9a7b", "#4f6b3a" },
 		},
 		-- A zombie: soldiers are as much meat as you are.
 		faction = "zombie",

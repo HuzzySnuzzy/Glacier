@@ -135,8 +135,13 @@ local function readDefaults(src, from)
 				if body then
 					for key, ids in string.gmatch(body, "([%a_][%w_]*)%s*=%s*{([^{}]*)}") do
 						local found = {}
-						for id in string.gmatch(ids, "%d%d%d+") do table.insert(found, id) end
-						if #found > 0 then out["look." .. key] = table.concat(found, ", ") end
+						if key == "skin" then
+							for hex in string.gmatch(ids, "#%x%x%x%x%x%x") do table.insert(found, string.lower(hex)) end
+							if #found > 0 then out["look.skin"] = table.concat(found, "; ") end
+						else
+							for id in string.gmatch(ids, "%d%d%d+") do table.insert(found, id) end
+							if #found > 0 then out["look." .. key] = table.concat(found, ", ") end
+						end
 					end
 				end
 			end
