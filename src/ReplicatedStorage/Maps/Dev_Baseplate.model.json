@@ -5487,7 +5487,7 @@
                           0.95,
                           0.95
                         ],
-                        "Text": "INTERACTABLE -- press E. Each runs its own Behavior module: a light switch, a door, a med station, a console that repairs everything broken, and an armory button that drops one of every weapon."
+                        "Text": "INTERACTABLE -- press E. Each runs its own Behavior module: a light switch, a door, a med station, a console that repairs everything broken, and an armory button that drops one of every weapon, a trade-in that takes a Glock for an AK-47 (UseConsumes), and a jammed gate only a knife in hand opens (UseRequires)."
                       }
                     }
                   ]
@@ -6175,6 +6175,282 @@
                     "TopSurface": "Smooth",
                     "BottomSurface": "Smooth"
                   }
+                }
+              ]
+            },
+            {
+              "name": "TradeIn",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [
+                  1,
+                  3.5,
+                  2
+                ],
+                "CFrame": {
+                  "CFrame": {
+                    "position": [
+                      -104,
+                      1.75,
+                      76
+                    ],
+                    "orientation": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        1
+                      ]
+                    ]
+                  }
+                },
+                "Color": [
+                  0.3,
+                  0.55,
+                  0.35
+                ],
+                "Material": "DiamondPlate",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "Tags": {
+                  "Tags": [
+                    "GlacierUse"
+                  ]
+                }
+              },
+              "attributes": {
+                "UseVerb": "Trade",
+                "UseLabel": "Glock for AK-47",
+                "UseConsumes": "glock",
+                "UseCooldown": 1
+              },
+              "children": [
+                {
+                  "name": "Behavior",
+                  "className": "ModuleScript",
+                  "properties": {
+                    "Source": "-- Behavior: a trade-in. UseConsumes = \"glock\": the engine checks you carry\n-- a Glock (hotbar or a pack's bag) and takes it before this runs -- short,\n-- you are told \"Needs glock\" and nothing happens. This gives the AK-47.\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tctx.Glacier.GiveWeapon(ctx.player, \"ak47\")\n\t\t\tctx.Glacier.Tell(ctx.player, \"[trade-in] a Glock for an AK-47\")\n\t\tend,\n\t},\n\t-- A thing that takes items runs this only once the server has said yes.\n\tclient = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal sound = Instance.new(\"Sound\")\n\t\t\tsound.SoundId = \"rbxasset://sounds/electronicpingshort.wav\"\n\t\t\tsound.PlaybackSpeed = 1.3\n\t\t\tsound.Volume = 0.8\n\t\t\tsound.Parent = ctx.instance\n\t\t\tsound:Play()\n\t\t\tgame:GetService(\"Debris\"):AddItem(sound, 2)\n\t\tend,\n\t},\n}\n"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "JammedGate",
+              "className": "Model",
+              "children": [
+                {
+                  "name": "FrameL",
+                  "className": "Part",
+                  "properties": {
+                    "Anchored": true,
+                    "Size": [
+                      0.8,
+                      8,
+                      0.8
+                    ],
+                    "CFrame": {
+                      "CFrame": {
+                        "position": [
+                          -104,
+                          4,
+                          81.6
+                        ],
+                        "orientation": [
+                          [
+                            1,
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            1,
+                            0
+                          ],
+                          [
+                            0,
+                            0,
+                            1
+                          ]
+                        ]
+                      }
+                    },
+                    "Color": [
+                      0.35,
+                      0.35,
+                      0.38
+                    ],
+                    "Material": "Metal",
+                    "TopSurface": "Smooth",
+                    "BottomSurface": "Smooth"
+                  }
+                },
+                {
+                  "name": "FrameR",
+                  "className": "Part",
+                  "properties": {
+                    "Anchored": true,
+                    "Size": [
+                      0.8,
+                      8,
+                      0.8
+                    ],
+                    "CFrame": {
+                      "CFrame": {
+                        "position": [
+                          -104,
+                          4,
+                          86.4
+                        ],
+                        "orientation": [
+                          [
+                            1,
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            1,
+                            0
+                          ],
+                          [
+                            0,
+                            0,
+                            1
+                          ]
+                        ]
+                      }
+                    },
+                    "Color": [
+                      0.35,
+                      0.35,
+                      0.38
+                    ],
+                    "Material": "Metal",
+                    "TopSurface": "Smooth",
+                    "BottomSurface": "Smooth"
+                  }
+                },
+                {
+                  "name": "Header",
+                  "className": "Part",
+                  "properties": {
+                    "Anchored": true,
+                    "Size": [
+                      0.8,
+                      1,
+                      5.6
+                    ],
+                    "CFrame": {
+                      "CFrame": {
+                        "position": [
+                          -104,
+                          7.5,
+                          84
+                        ],
+                        "orientation": [
+                          [
+                            1,
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            1,
+                            0
+                          ],
+                          [
+                            0,
+                            0,
+                            1
+                          ]
+                        ]
+                      }
+                    },
+                    "Color": [
+                      0.35,
+                      0.35,
+                      0.38
+                    ],
+                    "Material": "Metal",
+                    "TopSurface": "Smooth",
+                    "BottomSurface": "Smooth"
+                  }
+                },
+                {
+                  "name": "Gate",
+                  "className": "Part",
+                  "properties": {
+                    "Anchored": true,
+                    "Size": [
+                      0.3,
+                      7,
+                      4
+                    ],
+                    "CFrame": {
+                      "CFrame": {
+                        "position": [
+                          -104,
+                          3.5,
+                          84
+                        ],
+                        "orientation": [
+                          [
+                            1,
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            1,
+                            0
+                          ],
+                          [
+                            0,
+                            0,
+                            1
+                          ]
+                        ]
+                      }
+                    },
+                    "Color": [
+                      0.5,
+                      0.32,
+                      0.2
+                    ],
+                    "Material": "Metal",
+                    "TopSurface": "Smooth",
+                    "BottomSurface": "Smooth",
+                    "Tags": {
+                      "Tags": [
+                        "GlacierUse"
+                      ]
+                    }
+                  },
+                  "attributes": {
+                    "UseVerb": "Pry open",
+                    "UseLabel": "Jammed gate",
+                    "UseRequires": "Knife",
+                    "UseRequiresHeld": true
+                  },
+                  "children": [
+                    {
+                      "name": "Behavior",
+                      "className": "ModuleScript",
+                      "properties": {
+                        "Source": "-- Behavior: a gate jammed shut. UseRequires = \"Knife\" with UseRequiresHeld:\n-- only with a knife IN HAND does +use work (\"Hold the Knife\" otherwise).\n-- Pried open once, it is just a gate: the requirement comes off.\nlocal TweenService = game:GetService(\"TweenService\")\n\nlocal SWING = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)\nlocal closed, open = nil, nil\n\nreturn {\n\tserver = {\n\t\tInit = function(ctx)\n\t\t\tlocal door = ctx.instance\n\t\t\tclosed = door.CFrame\n\t\t\tlocal hinge = CFrame.new(0, 0, -door.Size.Z / 2)\n\t\t\topen = closed * hinge * CFrame.Angles(0, math.rad(95), 0) * hinge:Inverse()\n\t\t\tdoor:SetAttribute(\"Open\", false)\n\t\tend,\n\n\t\tOnUse = function(ctx)\n\t\t\tif not closed then return end\n\t\t\tlocal door = ctx.instance\n\t\t\tif door:GetAttribute(\"UseRequires\") then\n\t\t\t\tdoor:SetAttribute(\"UseRequires\", nil)\n\t\t\t\tdoor:SetAttribute(\"UseRequiresHeld\", nil)\n\t\t\t\tctx.Glacier.Tell(ctx.player, \"[gate] pried open\")\n\t\t\tend\n\t\t\tlocal isOpen = not door:GetAttribute(\"Open\")\n\t\t\tdoor:SetAttribute(\"Open\", isOpen)\n\t\t\tdoor:SetAttribute(\"UseVerb\", isOpen and \"Close\" or \"Open\")\n\t\t\tTweenService:Create(door, SWING, { CFrame = isOpen and open or closed }):Play()\n\t\tend,\n\t},\n}\n"
+                      }
+                    }
+                  ]
                 }
               ]
             }

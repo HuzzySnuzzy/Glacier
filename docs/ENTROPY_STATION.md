@@ -108,6 +108,10 @@ you built (a workbench is made by hand).
   If you don't, you have an accident: a puddle, everyone nearby is told, and
   you are Soiled and slower for a minute and a half.
 
+**Interactables that take items** (docs/PROPS.md: `UseRequires`,
+`UseConsumes`) count your backpack as well as your hotbar, and take from the
+hotbar first, then the bag.
+
 **Breath.** With your head under water (any water: docs/WATER.md) a Breath
 bar appears over the needs and empties over 15 seconds. Empty and still
 under, you drown: 10 damage a second until you surface. Out of the water it

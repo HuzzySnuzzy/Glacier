@@ -14,8 +14,10 @@ into) has a `PropsDemo` group west of the spawns -- a glass window (one
 shot), a plank wall (a Model: its planks break together), brick and
 concrete walls, an explosive barrel whose Behavior hurts whoever is near and
 sets off the props in reach, and a light switch, a swinging door, a med
-station (UseCooldown), a repair console that mends everything broken, and
-an armory button that drops one of every weapon on the floor in front of it.
+station (UseCooldown), a repair console that mends everything broken, an
+armory button that drops one of every weapon on the floor in front of it, a
+trade-in that takes a Glock for an AK-47 (`UseConsumes`), and a jammed gate
+that only opens with a knife in hand (`UseRequires`, `UseRequiresHeld`).
 Each Behavior module is short and commented.
 
 **In Studio** (Glacier Dev Tools, Tag tab): select the part or model, tick
@@ -56,8 +58,40 @@ within reach (by distance to its surface), and `Glacier.DamageProp`.
 | `UseLabel` | what the prompt calls it (its name when left out) |
 | `UseCooldown` | seconds before anyone can use it again |
 | `UseEnabled` | `false` hides the prompt and refuses the use -- a script can switch it (a locked door, a spent terminal) |
+| `UseRequires` | items needed, and kept: `Keycard`, `Battery x2, Tape` |
+| `UseConsumes` | items needed, and used up by the use: `Fuse`, `Scrap Metal x3` |
+| `UseRequiresHeld` | `true`: one of those items must be in hand, not only carried |
+| `UseDeniedText` | what the player is told when short (`Needs Keycard` when left out) |
 
 A Usable that is also Destructible cannot be used once broken.
+
+### Needing items, using them up
+
+An item list is names separated by commas, each with an optional count:
+`Keycard`, `Battery x2, Tape`, `2 Wire; 3x Pipe`. Names are item classes or
+their display names, in any case, spelled exactly. A near miss is not taken
+for some other item.
+
+The items are counted wherever the player keeps them: the engine's hotbar
+slots, and every source a pack adds. Entropy Station adds its backpack, so
+a keycard in the bag opens the door as well as one in hand. With
+`UseRequiresHeld`, one of them has to be the thing in hand.
+
+- **The prompt says what it takes**, in amber: `[E] Open Door  (needs Keycard)`,
+  `(uses Battery x2)`.
+- **Short of something**: nothing happens. No cooldown starts, nothing is
+  taken, `OnUse` does not run, and the prompt says why in red for a moment
+  (`Needs Keycard`, `Needs Battery x2`, `Hold the Keycard`, or your
+  `UseDeniedText`).
+- **Has it all**: what `UseConsumes` lists is taken (the item in hand first,
+  then the rest of the hotbar, then the bag), and the use goes ahead.
+- **A name that is no item** (a typo) can never be had, so the thing is
+  never usable, and the server says so in the output once.
+- A thing that takes items runs its **client** `OnUse` only once the server
+  has said yes. One that takes nothing runs it at once, as before.
+
+A script can still change any of these while the game runs. The jammed gate
+below takes its own `UseRequires` off once it has been pried open.
 
 ## The Behavior module
 
@@ -159,7 +193,15 @@ local health, max = Glacier.PropHealth(part)
 Glacier.On("PropBroken", function(instance, attacker) end)
 Glacier.DropItem("AK47", position, { velocity = Vector3.new(0, 10, 0) })  -- a pickup on the floor
 Glacier.WeaponNames("weapons")   -- every gun, blade and grenade, sorted
-Glacier.On("Used", function(player, instance) end)
+Glacier.On("Used", function(player, instance) end)   -- after any items were taken
+
+-- What a player carries, anywhere: the hotbar and every pack's source.
+Glacier.CountItem(player, "Battery")
+Glacier.TakeItem(player, "Battery", 2)         -- returns how many it took
+Glacier.AddItemSource("My bag", {              -- a pack's own inventory
+	Count = function(player, class) return 0 end,
+	Take = function(player, class, n) return 0 end,
+})
 ```
 
 ## Settings and commands

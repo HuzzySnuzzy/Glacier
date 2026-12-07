@@ -11,6 +11,22 @@
 -- The engine itself attaches no meaning: it only guarantees that whoever
 -- hears the signal is hearing about a real, alive player within reach of a
 -- real tagged thing in the world.
+--
+-- ITEMS. A thing can call for items (ReplicatedStorage.ItemList lists:
+-- "Keycard, Battery x2"), counted wherever the player keeps them -- their
+-- slots, and every source a pack adds (Glacier.AddItemSource: Entropy
+-- Station's backpack):
+--
+--   UseRequires      needed, and kept (a keycard)
+--   UseConsumes      needed, and used up (a fuse, a coin)
+--   UseRequiresHeld  true: one of them must be in hand, not only carried
+--   UseDeniedText    what the player is told when they come up short
+--                    ("Needs Keycard" when left out)
+--
+-- Short, and it is not used: no cooldown starts, nothing is taken, the
+-- signal does not fire, and the player is told why. Otherwise what it uses
+-- up is taken, then the signal fires. Either way the player hears back
+-- (UseResult), which is when a thing with items runs its client OnUse.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -18,10 +34,13 @@ local Players = game:GetService("Players")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+local ItemList = require(ReplicatedStorage:WaitForChild("ItemList"))
 
 local TAG = "GlacierUse"   -- Player/Interact.TAG; keep in step
 
 local remote = Glacier.EnsureRemote("UseTagged", "RemoteEvent")
+-- To the player who pressed: (instance, accepted, why).
+local result = Glacier.EnsureRemote("UseResult", "RemoteEvent")
 
 -- The bindable behind Glacier.On("Used"). Find-or-create, exactly as the
 -- facade does it, so neither has to run first.
@@ -41,6 +60,52 @@ local last = {}   -- [player] = os.clock() of the last accepted use
 local readyAt = setmetatable({}, { __mode = "k" })   -- [instance] = os.clock()
 
 Players.PlayerRemoving:Connect(function(plr) last[plr] = nil end)
+
+-- A name in a list that is no item: said once per thing, so the map can be
+-- fixed, rather than a door nobody can ever open in silence.
+local warned = setmetatable({}, { __mode = "k" })
+local function listOf(instance, attr)
+	local list, unknown = ItemList.Parse(instance:GetAttribute(attr))
+	if #unknown > 0 then
+		warned[instance] = warned[instance] or {}
+		if not warned[instance][attr] then
+			warned[instance][attr] = true
+			warn(("[Use] %s: %s names %s, which is no item"):format(
+				instance:GetFullName(), attr, table.concat(unknown, ", ")))
+		end
+	end
+	return list, unknown
+end
+
+-- What the player is short of, if anything: nil when they have it all, or
+-- the line to tell them. A name that is no item can never be had: it is
+-- short, said by the name as written.
+local function shortOf(plr, instance, requires, consumes, unknown)
+	if #requires == 0 and #consumes == 0 and #unknown == 0 then return nil end
+	local need, order = ItemList.Totals(requires, consumes)
+	local missing = {}
+	for _, class in ipairs(order) do
+		local have = Glacier.CountItem(plr, class)
+		if have < need[class] then
+			table.insert(missing, { class = class, count = need[class] - have })
+		end
+	end
+	for _, name in ipairs(unknown) do table.insert(missing, { class = name, name = name, count = 1 }) end
+	local custom = instance:GetAttribute("UseDeniedText")
+	custom = (type(custom) == "string" and custom ~= "") and custom or nil
+	if #missing > 0 then
+		return custom or ("Needs " .. ItemList.Describe(missing))
+	end
+	if instance:GetAttribute("UseRequiresHeld") == true then
+		local held = Glacier.HeldClass(plr)
+		if not (held and need[held]) then
+			local names = {}
+			for _, class in ipairs(order) do table.insert(names, ItemList.NameOf(class)) end
+			return custom or ("Hold the " .. table.concat(names, " or "))
+		end
+	end
+	return nil
+end
 
 -- How far the player is from the thing's SURFACE, near enough: from its
 -- centre, less half its size. A long table is used from its end, not only
@@ -92,12 +157,24 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	-- broken (a Destructible at 0): there is nothing to use.
 	if instance:GetAttribute("UseEnabled") == false or instance:GetAttribute("Broken") == true then return end
 	local cooldown = tonumber(instance:GetAttribute("UseCooldown")) or 0
-	if cooldown > 0 then
-		if readyAt[instance] and now < readyAt[instance] then return end
-		readyAt[instance] = now + cooldown
-	end
+	if cooldown > 0 and readyAt[instance] and now < readyAt[instance] then return end
 
 	last[plr] = now
+
+	-- WHAT IT TAKES. Short: told why, and nothing happens.
+	local requires, unknownA = listOf(instance, "UseRequires")
+	local consumes, unknownB = listOf(instance, "UseConsumes")
+	for _, name in ipairs(unknownB) do table.insert(unknownA, name) end
+	local why = shortOf(plr, instance, requires, consumes, unknownA)
+	if why then
+		result:FireClient(plr, instance, false, why)
+		return
+	end
+	if cooldown > 0 then readyAt[instance] = now + cooldown end
+	for _, entry in ipairs(consumes) do
+		Glacier.TakeItem(plr, entry.class, entry.count)
+	end
+	result:FireClient(plr, instance, true)
 	-- Heard by Glacier.On("Used") -- and by PropServer, which runs the
 	-- thing's own Behavior module (server.OnUse).
 	usedEvent:Fire(plr, instance)

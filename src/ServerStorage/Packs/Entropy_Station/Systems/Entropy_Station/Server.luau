@@ -1824,6 +1824,18 @@ function Server.Start(ctx)
 		end
 	end)
 
+	-- THE BACKPACK COUNTS for anything the engine asks you to have or give
+	-- up -- an interactable's UseRequires / UseConsumes: a keycard in the bag
+	-- opens the door as well as one in hand. The hotbar is the engine's own.
+	G.AddItemSource("Entropy backpack", {
+		Count = function(who, class) return Shared.Count(bagOf(who), class) end,
+		Take = function(who, class, n)
+			local taken = Shared.Remove(bagOf(who), class, n)
+			if taken > 0 then push(who) end
+			return taken
+		end,
+	})
+
 	-- BREATH. Your head under water -- the engine's Water (tagged parts and
 	-- Terrain), at the head of the server's copy of your body -- spends it
 	-- over sv_entropy_breath_seconds; out, it refills over

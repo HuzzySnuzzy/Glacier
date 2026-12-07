@@ -56,6 +56,8 @@ local plr = Players.LocalPlayer
 
 local Interact = {}
 
+local ItemList = require(ReplicatedStorage:WaitForChild("ItemList"))
+
 -- The tag a plugin puts on anything it wants +use to reach.
 Interact.TAG = "GlacierUse"
 
@@ -454,6 +456,42 @@ local function keyText(command)
 	return string.upper(tostring(keys[1]))
 end
 
+local function escape(s)
+	return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+-- WHAT IT TAKES (UseRequires, UseConsumes): "needs Keycard · uses Battery x2".
+-- Kept per attribute text, so a prompt held on screen does not parse it
+-- every frame.
+local termsCache = {}
+local function itemTerms(inst)
+	local req, con = inst:GetAttribute("UseRequires"), inst:GetAttribute("UseConsumes")
+	if req == nil and con == nil then return "" end
+	local key = tostring(req) .. "\0" .. tostring(con)
+	local hit = termsCache[key]
+	if hit then return hit end
+	local parts = {}
+	for _, pair in ipairs({ { req, "needs " }, { con, "uses " } }) do
+		local list, unknown = ItemList.Parse(pair[1])
+		local text = ItemList.Describe(list)
+		if #unknown > 0 then
+			text = text ~= "" and (text .. ", " .. table.concat(unknown, ", ")) or table.concat(unknown, ", ")
+		end
+		if text ~= "" then table.insert(parts, pair[2] .. text) end
+	end
+	hit = table.concat(parts, "  \u{00B7}  ")
+	termsCache[key] = hit
+	return hit
+end
+
+-- WHY IT WAS REFUSED, said in the prompt for a moment: the server came back
+-- with "Needs Keycard" (UseServer, UseResult). Weapons hands it over.
+local denial = nil   -- { instance, text, untilT }
+function Interact.Deny(instance, text)
+	if typeof(instance) ~= "Instance" or type(text) ~= "string" or text == "" then return end
+	denial = { instance = instance, text = text, untilT = os.clock() + 2.5 }
+end
+
 function Interact.PromptText(target)
 	if not target then return "" end
 
@@ -461,13 +499,25 @@ function Interact.PromptText(target)
 	local verb = target.verb or "Use"
 	local phrase = what and (verb .. " " .. what) or verb
 
+	-- A tagged thing that takes items says which: in amber, or -- just after
+	-- a refusal -- why, in red.
+	local extra = ""
+	if target.kind == "tagged" and target.instance then
+		if denial and denial.instance == target.instance and os.clock() < denial.untilT then
+			extra = ('  <font color="#ff7a6a">%s</font>'):format(escape(denial.text))
+		else
+			local terms = itemTerms(target.instance)
+			if terms ~= "" then extra = ('  <font color="#ffbf6a">(%s)</font>'):format(escape(terms)) end
+		end
+	end
+
 	local key = keyText(target.command or "+use")
 	-- UNBOUND IS SAID OUT LOUD rather than shown as an empty bracket. "[ ] Pick
 	-- up AK-47" reads as a rendering fault; this reads as the thing to fix.
 	if not key then
-		return ("%s -- no key bound"):format(phrase)
+		return ("%s -- no key bound"):format(phrase) .. extra
 	end
-	return ("[%s] %s"):format(key, phrase)
+	return ("[%s] %s"):format(key, phrase) .. extra
 end
 
 --=====================================================================

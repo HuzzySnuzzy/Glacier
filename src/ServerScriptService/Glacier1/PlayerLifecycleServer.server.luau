@@ -636,6 +636,53 @@ function Lifecycle_API.TakeSlot(plr, slot)
 	return item
 end
 
+-- HOW MANY OF A CLASS the player carries in their slots, stacks counted.
+function Lifecycle_API.CountItem(plr, class)
+	local inv = inventories[plr]
+	if not inv then return 0 end
+	local n = 0
+	for i = 1, Inventory.SLOT_COUNT do
+		local item = Inventory.Get(inv, i)
+		if item and item.class == class then n += math.max(item.count or 1, 1) end
+	end
+	return n
+end
+
+-- Takes up to n of a class out of the slots -- the one in hand first, then
+-- the rest in order, a stack at a time -- and returns how many it took.
+function Lifecycle_API.TakeItem(plr, class, n)
+	local inv = inventories[plr]
+	if not inv or (n or 0) <= 0 then return 0 end
+	local order = { inv.activeSlot }
+	for i = 1, Inventory.SLOT_COUNT do
+		if i ~= inv.activeSlot then table.insert(order, i) end
+	end
+	local taken = 0
+	for _, i in ipairs(order) do
+		if taken >= n then break end
+		local item = i and Inventory.Get(inv, i)
+		if item and item.class == class then
+			local have = math.max(item.count or 1, 1)
+			local take = math.min(have, n - taken)
+			taken += take
+			if take >= have then
+				Inventory.Clear(inv, i)
+			else
+				item.count = have - take
+			end
+		end
+	end
+	if taken > 0 then
+		if not Inventory.Get(inv, inv.activeSlot) then
+			for i = 1, Inventory.SLOT_COUNT do
+				if Inventory.Get(inv, i) then inv.activeSlot = i break end
+			end
+		end
+		pushInventory(plr)
+	end
+	return taken
+end
+
 function Lifecycle_API.ClearSlot(plr, slot)
 	return Lifecycle_API.TakeSlot(plr, slot) ~= nil
 end

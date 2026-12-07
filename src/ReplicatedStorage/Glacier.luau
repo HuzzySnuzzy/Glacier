@@ -530,6 +530,53 @@ end
 -- hands back the item it removed (ammo counts intact) so a drop can put the
 -- same magazine into the world.
 function Glacier.TakeSlot(plr, slot)      return lifecycle().TakeSlot(plr, slot) end
+
+-- ITEMS A PLAYER CARRIES, wherever they are kept: the engine's slots, and
+-- every SOURCE a pack adds -- Entropy Station adds its backpack. A source is
+-- { Count = function(plr, class) -> n, Take = function(plr, class, n) -> taken }.
+-- What an interactable needs and uses up is counted and taken through here
+-- (UseServer: UseRequires, UseConsumes).
+local function itemSources()
+	requireServer("item sources")
+	local registry = resolve("Registry")
+	registry.ItemSources = registry.ItemSources or {}
+	return registry.ItemSources
+end
+
+function Glacier.AddItemSource(name, source)
+	assert(type(name) == "string" and type(source) == "table", "AddItemSource(name, { Count, Take })")
+	itemSources()[name] = source
+end
+
+function Glacier.CountItem(plr, class)
+	local n = lifecycle().CountItem(plr, class) or 0
+	for name, source in pairs(itemSources()) do
+		local ok, more = pcall(source.Count, plr, class)
+		if ok then
+			n += tonumber(more) or 0
+		else
+			warn(("[Glacier] item source %s: %s"):format(name, tostring(more)))
+		end
+	end
+	return n
+end
+
+-- Takes up to n -- the slots first (the one in hand before the rest), then
+-- the sources -- and returns how many it took. Count first: a take that
+-- comes up short has still taken what it found.
+function Glacier.TakeItem(plr, class, n)
+	local taken = lifecycle().TakeItem(plr, class, n) or 0
+	for name, source in pairs(itemSources()) do
+		if taken >= n then break end
+		local ok, got = pcall(source.Take, plr, class, n - taken)
+		if ok then
+			taken += math.max(tonumber(got) or 0, 0)
+		else
+			warn(("[Glacier] item source %s: %s"):format(name, tostring(got)))
+		end
+	end
+	return taken
+end
 function Glacier.ClearSlot(plr, slot)     return lifecycle().ClearSlot(plr, slot) end
 function Glacier.GetSlot(plr, slot)       return lifecycle().GetSlot(plr, slot) end
 function Glacier.ActiveSlot(plr)          return lifecycle().ActiveSlot(plr) end

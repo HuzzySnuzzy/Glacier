@@ -42,6 +42,43 @@ local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Players = game:GetService("Players")
 local clientUseReady = setmetatable({}, { __mode = "k" })   -- [instance] = os.clock(), for UseCooldown
+-- A thing that takes items (UseRequires / UseConsumes) runs its client OnUse
+-- only once the server has said yes (UseResult): the server is the one that
+-- knows whether you had them. [instance] = os.clock() it stops waiting at.
+local awaitingUse = setmetatable({}, { __mode = "k" })
+
+-- The thing's own client code, on this screen only: a terminal's UI, a sound
+-- (ReplicatedStorage.PropBehavior, client.OnUse). Held to its UseCooldown
+-- here as the server holds the real use to it.
+local function runClientUse(inst)
+	local cooldown = tonumber(inst:GetAttribute("UseCooldown")) or 0
+	local now = os.clock()
+	if clientUseReady[inst] and now < clientUseReady[inst] then return end
+	if cooldown > 0 then clientUseReady[inst] = now + cooldown end
+	PropBehavior.Call(inst, "client", "OnUse", {
+		instance = inst, player = game:GetService("Players").LocalPlayer, Glacier = Glacier,
+	})
+end
+
+local function takesItems(inst)
+	local function set(v) return type(v) == "string" and v:match("%S") ~= nil end
+	return set(inst:GetAttribute("UseRequires")) or set(inst:GetAttribute("UseConsumes"))
+end
+
+task.spawn(function()
+	local useResult = ReplicatedStorage:WaitForChild("UseResult", 60)
+	if not useResult then return end
+	useResult.OnClientEvent:Connect(function(inst, accepted, why)
+		if typeof(inst) ~= "Instance" then return end
+		local waiting = awaitingUse[inst]
+		awaitingUse[inst] = nil
+		if accepted then
+			if waiting and os.clock() <= waiting then runClientUse(inst) end
+		else
+			Interact.Deny(inst, why)
+		end
+	end)
+end)
 local Gamepad = require(script.Parent.Gamepad)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
@@ -439,17 +476,13 @@ local function serviceInventoryRequests()
 		if aimed and aimed.kind == "tagged" then
 			local use = remote("UseTagged")
 			if use then use:FireServer(aimed.instance) end
-			-- The thing's own client code, on this screen only: a terminal's
-			-- UI, a sound (ReplicatedStorage.PropBehavior, client.OnUse). Held
-			-- to its UseCooldown here as the server holds the real use to it.
+			-- Its client OnUse: at once, or -- when it takes items -- when the
+			-- server says the use went through.
 			local inst = aimed.instance
-			local cooldown = tonumber(inst:GetAttribute("UseCooldown")) or 0
-			local now = os.clock()
-			if not (clientUseReady[inst] and now < clientUseReady[inst]) then
-				if cooldown > 0 then clientUseReady[inst] = now + cooldown end
-				PropBehavior.Call(inst, "client", "OnUse", {
-					instance = inst, player = Players.LocalPlayer, Glacier = Glacier,
-				})
+			if takesItems(inst) then
+				awaitingUse[inst] = os.clock() + 5
+			else
+				runClientUse(inst)
 			end
 			return
 		end

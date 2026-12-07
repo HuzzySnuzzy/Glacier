@@ -81,7 +81,7 @@ return {
 	{
 		name = "GlacierUse",
 		label = "Usable (+use)",
-		help = "Shows a use prompt when aimed at. What using it does is its Behavior module's OnUse (Add script), or whatever listens to Glacier.On(\"Used\").",
+		help = "Shows a use prompt when aimed at. What using it does is its Behavior module's OnUse (Add script), or whatever listens to Glacier.On(\"Used\"). It can need items, and use them up (UseRequires, UseConsumes).",
 		system = "Interact",
 		classes = { "BasePart", "Model" },
 		behavior = true,
@@ -90,6 +90,10 @@ return {
 			{ name = "UseLabel", type = "string", help = "What it is called in the prompt (the name when left out)." },
 			{ name = "UseCooldown", type = "number", help = "Seconds before anyone can use it again (none when left out)." },
 			{ name = "UseEnabled", type = "boolean", help = "false hides the prompt and refuses the use -- a script can switch it (a locked door)." },
+			{ name = "UseRequires", type = "string", help = "Items needed to use it, and kept: \"Keycard\", \"Battery x2, Tape\". Counted in the hotbar and a pack's bag (Entropy Station's backpack)." },
+			{ name = "UseConsumes", type = "string", help = "Items needed, and used up by the use: \"Fuse\", \"Scrap Metal x3\"." },
+			{ name = "UseRequiresHeld", type = "boolean", help = "true: one of those items must be in hand, not only carried (hold the keycard to the reader)." },
+			{ name = "UseDeniedText", type = "string", help = "What the player is told when short (\"Needs Keycard\" when left out)." },
 		},
 	},
 	{

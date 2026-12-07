@@ -124,7 +124,9 @@ whether they are put away when everyone leaves. See [docs/NPC.md](docs/NPC.md).
 
 Tag a part or model `Destructible` and it takes damage and breaks -- glass
 shatters, walls crumble -- and can come back after a while; tag it
-`GlacierUse` and it gets a `+use` prompt. Either can carry its own code: a
+`GlacierUse` and it gets a `+use` prompt -- which can need items, and use
+them up (`UseRequires`, `UseConsumes`: "Keycard", "Battery x2"; counted in
+the hotbar and a pack's bag). Either can carry its own code: a
 `Behavior` module inside it with `OnUse`, `OnDamaged`, `OnBreak` and the
 rest. Dev Tools adds one from a template. See [docs/PROPS.md](docs/PROPS.md).
 
