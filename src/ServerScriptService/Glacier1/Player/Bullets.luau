@@ -27,6 +27,7 @@ local BulletFX   = ReplicatedStorage:WaitForChild("BulletFX", 10)
 local RecoilSync = ReplicatedStorage:WaitForChild("RecoilSync", 10)
 local Visuals = require(script.Parent:WaitForChild("Visuals"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 
 local function statsFor(name)
 	return WeaponRegistry.Stats(name)
@@ -208,6 +209,43 @@ local function drawImpact(pos, normal, material, stats)
 	Debris:AddItem(p, 1)
 end
 
+-- A WHOLE PATH (BulletPath): a tracer down every stretch -- the first from
+-- the gun -- a hole and a puff where it ends on a surface, another where it
+-- came out of something it pierced, and a mark where it glanced off. Stretches
+-- are { f, t, k = kind, n = normal, m = material, x = exit }.
+local function drawPath(path, muzzle, stats)
+	for i, seg in ipairs(path) do
+		local from = (i == 1 and muzzle) or seg.f
+		local to = seg.t
+		if from and to then
+			drawTracer(from, to, stats)
+			if seg.k == "body" then
+				local back = from - to
+				drawImpact(to, back.Magnitude > 1e-3 and back.Unit or Vector3.yAxis, nil, stats)
+			elseif seg.n then
+				drawImpact(to, seg.n, seg.m, stats)
+			end
+			if seg.k == "pierce" and seg.x then
+				local along = to - (seg.f or from)
+				drawImpact(seg.x, along.Magnitude > 1e-3 and along.Unit or Vector3.yAxis, seg.m, stats)
+			end
+		end
+	end
+end
+
+-- The client's own trace, in the shape the server sends.
+local function asFx(segments)
+	local out = {}
+	for _, seg in ipairs(segments) do
+		table.insert(out, {
+			f = seg.from, t = seg.to, k = seg.kind, x = seg.exit,
+			n = seg.hit and seg.hit.Normal or nil,
+			m = seg.hit and seg.hit.Material or nil,
+		})
+	end
+	return out
+end
+
 --=====================================================================
 -- REMOTES
 --=====================================================================
@@ -230,6 +268,10 @@ local function onBulletFX(packet)
 		local model = typeof(packet.npc) == "Instance" and packet.npc or nil
 		if model then Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon) end
 		local from = (model and muzzleOf(model)) or packet.origin
+		if type(packet.path) == "table" and #packet.path > 0 then
+			drawPath(packet.path, from, stats)
+			return
+		end
 		if from and packet.hitPos then
 			drawTracer(from, packet.hitPos, stats)
 		end
@@ -259,6 +301,10 @@ local function onBulletFX(packet)
 	local stats = statsFor(packet.weapon)
 
 	local from = remoteMuzzle(packet.shooter)
+	if type(packet.path) == "table" and #packet.path > 0 then
+		drawPath(packet.path, from, stats)
+		return
+	end
 	if from and packet.hitPos then
 		drawTracer(from, packet.hitPos, stats)
 	end
@@ -330,7 +376,9 @@ end
 --   direction -- locally predicted direction, tracer only
 --   shotId    -- PRE-increment seed basis, must match what the server expects
 --   yaw/pitch -- BASE view angles in degrees, recoil punch NOT included
-function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch)
+--   seed      -- the shot's seed (Recoil.shotSeed): the same ricochets the
+--                server will roll
+function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed)
 	local range = (stats and stats.range) or 500
 
 	-- Local prediction: raycast purely to pick a visual endpoint. The server
@@ -347,20 +395,20 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch)
 	params.FilterDescendantsInstances = ignore
 	params.FilterType = Enum.RaycastFilterType.Exclude
 
-	local result = workspace:Raycast(origin, direction * range, params)
-	local endPos = result and result.Position or (origin + direction * range)
-
-	drawTracer(localMuzzle(origin), endPos, stats)
-	if result then
-		drawImpact(result.Position, result.Normal, result.Instance.Material, stats)
-	end
+	-- The whole path, as the server will trace it from the same seed: through
+	-- what it pierces, off what it glances from (BulletPath).
+	local segments = BulletPath.Trace(origin, direction, range, stats, params, seed)
+	drawPath(asFx(segments), localMuzzle(origin), stats)
+	local first = segments[1]
+	local result = first and first.hit or nil
 
 	-- AN NPC IN THE WAY, as this screen drew it: which body, which part,
 	-- where. The server holds NPCs only at rest and takes this as a claim to
 	-- check (WeaponServer, claimedNpcHit) -- the arm raised round a gun, the
-	-- leg mid-stride. A hat counts as the head it sits on.
+	-- leg mid-stride. A hat counts as the head it sits on. On the first
+	-- stretch only: the one the claim is checked along.
 	local npc, npcPart, npcPoint = nil, nil, nil
-	if result then
+	if result and first.kind == "body" then
 		local puppet = result.Instance:FindFirstAncestor("Puppet")
 		local npcs = workspace:FindFirstChild("NPCs")
 		if puppet and npcs and puppet:IsDescendantOf(npcs) then

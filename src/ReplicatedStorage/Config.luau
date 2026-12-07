@@ -370,6 +370,12 @@ Define("sv_damagelog", false, FCVAR.REPLICATED)
 Define("sv_destructibles", true, FCVAR.REPLICATED)        -- 0: nothing breaks
 Define("sv_prop_damage_scale", 1, FCVAR.REPLICATED)       -- every hit on a prop, times this
 Define("cl_prop_debris", 1, FCVAR.CLIENT)                 -- how many shards a break throws (0 none, 2 twice)
+
+-- BULLETS THROUGH AND OFF THINGS (ReplicatedStorage.BulletPath, docs/BULLETS.md).
+Define("sv_penetration", true, FCVAR.REPLICATED)                       -- 0: every bullet stops at the first thing it hits
+Define("sv_penetration_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)      -- every weapon's penetration power, times this
+Define("sv_ricochet", true, FCVAR.REPLICATED)                          -- 0: no bullet glances off anything
+Define("sv_ricochet_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)         -- every weapon's ricochet chance, times this
 -- Under the health bar, what last hurt you and how much (Player/Hud).
 Define("cl_hurtinfo", true, FCVAR.CLIENT)
 Define("sv_aimassist_range", 300, FCVAR.REPLICATED) -- studs

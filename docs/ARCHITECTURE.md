@@ -28,6 +28,7 @@ Pure data and rules, required by both VMs.
 | `ItemRegistry` | Name → definition for everything you can hold. Modules in `ReplicatedStorage.Weapons` and `.Items`, which packs fill at boot (and later: the folders are watched); world models are Models named by class at the ReplicatedStorage root. `WeaponRegistry` forwards here. |
 | `Inventory`    | Slots as items, not strings. Shared so the client predicts what the server decides. Up to ten slots (keys 1-9, 0); `mp_slots` is how many are in play (default 4) and `mp_slotrules` whether each weapon keeps to its named slot (`strict`, CS) or anything goes anywhere as a stack (`free`). |
 | `VehicleDefs`, `GrenadeDefs`, `Recoil`, `AnimDefs`, `SoundKeys`, `WeaponTuning`, `AssetId` | Definitions and pure functions for their systems. |
+| `BulletPath` | Where a bullet goes after it meets something: through it (penetration), off it (ricochet, rolled from the shot's seed) or no further. Run by WeaponServer to decide and by the shooter's client to draw the same path. See docs/BULLETS.md. |
 
 ## Server: `src/ServerScriptService/Glacier1`
 

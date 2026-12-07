@@ -29,6 +29,7 @@ local Debris            = game:GetService("Debris")
 
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil   = require(ReplicatedStorage:WaitForChild("Recoil"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local Health    = require(script.Parent:WaitForChild("Health"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
@@ -517,6 +518,96 @@ local function humanoidFromPart(part)
 end
 
 --=====================================================================
+-- A BULLET'S PATH, RESOLVED
+--=====================================================================
+-- BulletPath gives the stretches a bullet flies -- through what it pierced,
+-- off what it glanced from. Each is tested in turn against the bodies on it:
+-- a dummy it ran into, every rewound player, every NPC (and, on the first
+-- stretch, the NPC hit the shooter's client claims). The first body takes
+-- the shot, at that stretch's damage, and the path ends there. A
+-- Destructible a stretch ends on -- pierced, glanced off or stopped by --
+-- takes it too.
+--
+-- o: shooter (Player) / shooterModel (an NPC's) / ownBody, time (players'
+-- rewind), npcTime, through (NPCs the round passes), claim(from, dir,
+-- limit), damage, attacker. Returns { model, part, pos, mult, distance } or
+-- nil; the segments are cut short at a body.
+local function resolvePath(segments, o)
+	for i, seg in ipairs(segments) do
+		local vec = seg.to - seg.from
+		local len = vec.Magnitude
+		local dir = len > 1e-4 and vec / len or nil
+		local model, part, t = nil, nil, nil
+		if dir then
+			if seg.kind == "body" and seg.hit then
+				local hum, m = humanoidFromPart(seg.hit.Instance)
+				if hum and hum.Health > 0 and m ~= o.shooterModel
+					and not (o.ownBody and m:IsDescendantOf(o.ownBody)) then
+					model, part, t = m, seg.hit.Instance.Name, len
+				end
+			end
+			local limit = len + 1e-3
+			for _, other in ipairs(Players:GetPlayers()) do
+				if other ~= o.shooter then
+					local cf, _, _, pose = sampleAt(other, o.time)
+					local hum = cf and humanoidOf(other)
+					if hum and hum.Health > 0 then
+						for _, box in ipairs(boxesFor(other, cf, pose)) do
+							local bt = rayVsOBB(seg.from, dir, box.cf, box.size)
+							if bt and bt < (t or limit) then
+								t, model, part = bt, hum.Parent, box.name
+							end
+						end
+					end
+				end
+			end
+			local nt, nmodel, npart = npcHit(seg.from, dir, o.npcTime, t or limit, o.shooterModel, o.through)
+			if nmodel then t, model, part = nt, nmodel, npart end
+			if not model and i == 1 and o.claim then
+				local ct, cmodel, cpart = o.claim(seg.from, dir, t or limit)
+				if cmodel then t, model, part = ct, cmodel, cpart end
+			end
+		end
+		if model then
+			seg.to = seg.from + dir * t
+			seg.kind, seg.hit, seg.exit = "body", nil, nil
+			for j = #segments, i + 1, -1 do table.remove(segments, j) end
+			return { model = model, part = part, pos = seg.to, mult = seg.mult, distance = seg.dist + t }
+		end
+		if seg.hit and seg.kind ~= "body" and Registry.Props then
+			Registry.Props.Damage(seg.hit.Instance, (o.damage or 25) * seg.mult, {
+				attacker = o.attacker, kind = "bullet", point = seg.hit.Position, direction = dir,
+			})
+		end
+	end
+	return nil
+end
+
+-- Where the path ends, the surface's normal there (or back along the shot,
+-- on a body or nothing) and its material: the old single-hit fields.
+local function pathEnd(segments, origin, dir, range)
+	local last = segments[#segments]
+	if not last then return origin + dir * range, -dir, nil end
+	if last.hit and last.kind ~= "body" then
+		return last.to, last.hit.Normal, last.hit.Material
+	end
+	return last.to, -dir, nil
+end
+
+-- For every client to draw: each stretch's ends, what it met, how.
+local function fxPath(segments)
+	local out = {}
+	for _, seg in ipairs(segments) do
+		table.insert(out, {
+			f = seg.from, t = seg.to, k = seg.kind, x = seg.exit,
+			n = seg.hit and seg.hit.Normal or nil,
+			m = seg.hit and seg.hit.Material or nil,
+		})
+	end
+	return out
+end
+
+--=====================================================================
 -- DEBUG HITBOXES
 --=====================================================================
 
@@ -661,81 +752,36 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	end
 	params.FilterDescendantsInstances = exclude
 
-	local worldHit = workspace:Raycast(packet.origin, dir * range, params)
-	local ownBody = bodyOf(p)
-	local bestDist = worldHit and worldHit.Distance or range
+	-- NPCs are rewound to the moment the shooter SAW them (packet.view: the
+	-- time their client was drawing NPCs at, a beat and a ping behind the
+	-- shot), not the moment they fired -- a running NPC is a couple of studs
+	-- on by then.
+	local viewTime = math.clamp(tonumber(packet.view) or shotTime, serverNow - MAX_REWIND, serverNow)
 
-	local bestModel, bestPart, bestPos = nil, nil, nil
-
-	-- A server-owned dummy is at its true position already, so a world hit on
-	-- one is a legitimate hit.
-	if worldHit then
-		local hum, model = humanoidFromPart(worldHit.Instance)
-		-- Never the shooter: whatever the filter, your own bullet is not
-		-- yours to take.
-		if hum and hum.Health > 0 and not (ownBody and model:IsDescendantOf(ownBody)) then
-			bestModel = model
-			bestPart  = worldHit.Instance.Name
-			bestPos   = worldHit.Position
-		end
-	end
-
-	-- ---- rewound players ----
-	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= p then
-			local cf, _, _, pose = sampleAt(other, shotTime)
-			local hum = cf and humanoidOf(other)
-
-			if hum and hum.Health > 0 then
-				-- The nearest part the ray enters is the part it hit.
-				for _, box in ipairs(boxesFor(other, cf, pose)) do
-					local t = rayVsOBB(packet.origin, dir, box.cf, box.size)
-					if t and t < bestDist then
-						bestDist  = t
-						bestModel = hum.Parent
-						bestPart  = box.name
-						bestPos   = packet.origin + dir * t
-					end
-				end
-			end
-		end
-	end
-
-	-- ---- rewound NPCs ----
-	-- To the moment the shooter SAW them (packet.view: the time their client
-	-- was drawing NPCs at, a beat and a ping behind the shot), not the moment
-	-- they fired -- a running NPC is a couple of studs on by then.
-	do
-		local viewTime = math.clamp(tonumber(packet.view) or shotTime,
-			serverNow - MAX_REWIND, serverNow)
-		local t, model, part = npcHit(packet.origin, dir, viewTime, bestDist, nil)
-		if model then
-			bestDist, bestModel, bestPart = t, model, part
-			bestPos = packet.origin + dir * t
-		else
-			-- The boxes missed (they stand at rest): the hit the shooter saw,
-			-- if it checks out.
-			local ct, cmodel, cpart = claimedNpcHit(packet, packet.origin, dir, viewTime, bestDist)
-			if cmodel then
-				bestDist, bestModel, bestPart = ct, cmodel, cpart
-				bestPos = packet.origin + dir * ct
-			end
-		end
-	end
+	-- THE PATH (ReplicatedStorage.BulletPath): through what it can pierce,
+	-- off what it glances from, rolled from this shot's seed -- the same path
+	-- the shooter's client drew. Each stretch is tested against the rewound
+	-- players and NPCs on it; the first body takes the shot.
+	local segments = BulletPath.Trace(packet.origin, dir, range, s, params, seed)
+	local hit = resolvePath(segments, {
+		shooter = p,
+		ownBody = bodyOf(p),
+		time = shotTime,
+		npcTime = viewTime,
+		damage = s.damage or 25,
+		attacker = p,
+		-- The boxes stand at rest: the hit the shooter saw on an NPC, if it
+		-- checks out -- on the first stretch, the one the client aimed down.
+		claim = function(from, d, limit) return claimedNpcHit(packet, from, d, viewTime, limit) end,
+	})
 
 	-- ---- resolve ----
-	local hitPos = bestPos
-		or (worldHit and worldHit.Position)
-		or (packet.origin + dir * range)
-	local hitNormal = (worldHit and not bestPos) and worldHit.Normal or -dir
-	local material  = (worldHit and not bestPos) and worldHit.Instance.Material or nil
-
-	if bestModel then
-		local dealt, killed, group = Health.Damage(bestModel, s.damage or 25, {
-			hitPart  = bestPart,
+	if hit then
+		local dealt, killed, group = Health.Damage(hit.model, (s.damage or 25) * hit.mult, {
+			hitPart  = hit.part,
 			attacker = p,
 			stats    = s,
-			distance = bestDist,
+			distance = hit.distance,
 		})
 
 		if dealt > 0 then
@@ -749,25 +795,19 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 			-- final before the sound key is chosen.
 			local SoundReceiver = ReplicatedStorage:FindFirstChild("SoundReceiver")
 			if SoundReceiver and group == "head" then
-				SoundReceiver:FireAllClients(bestPos, 122699784909910)
+				SoundReceiver:FireAllClients(hit.pos, 122699784909910)
 			end
 		end
 	end
 
-	-- A DESTRUCTIBLE in the way takes the shot (PropServer): glass breaks,
-	-- a crate splinters. Only when the world is what the bullet stopped on.
-	if not bestModel and worldHit and Registry.Props then
-		Registry.Props.Damage(worldHit.Instance, s.damage or 25, {
-			attacker = p, kind = "bullet", point = worldHit.Position, direction = dir,
-		})
-	end
-
+	local hitPos, hitNormal, material = pathEnd(segments, packet.origin, dir, range)
 	BulletFX:FireAllClients({
 		shooter   = p,
 		hitPos    = hitPos,
 		hitNormal = hitNormal,
 		material  = material,
 		weapon    = packet.weapon,
+		path      = fxPath(segments),
 	})
 
 	-- Heard by anything listening for gunfire (NPCs turn towards it).
@@ -892,62 +932,32 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 	end
 	params.FilterDescendantsInstances = exclude
 
-	local worldHit = workspace:Raycast(origin, dir * range, params)
-	local bestDist = worldHit and worldHit.Distance or range
-	local bestModel, bestPart, bestPos = nil, nil, nil
-
-	if worldHit then
-		local hum, model = humanoidFromPart(worldHit.Instance)
-		if hum and hum.Health > 0 and model ~= shooter then
-			bestModel, bestPart, bestPos = model, worldHit.Instance.Name, worldHit.Position
-		end
-	end
-
+	-- Through and off things as a player's shots go (BulletPath); nobody
+	-- predicts an NPC's, so its ricochets roll from any seed.
 	local now = workspace:GetServerTimeNow()
-	for _, other in ipairs(Players:GetPlayers()) do
-		local cf, _, _, pose = sampleAt(other, now)
-		local hum = cf and humanoidOf(other)
-		if hum and hum.Health > 0 then
-			for _, box in ipairs(boxesFor(other, cf, pose)) do
-				local t = rayVsOBB(origin, dir, box.cf, box.size)
-				if t and t < bestDist then
-					bestDist, bestModel, bestPart = t, hum.Parent, box.name
-					bestPos = origin + dir * t
-				end
-			end
-		end
-	end
+	local base = (opts.damage or s.damage or 20) * (opts.damageScale or 1)
+	local segments = BulletPath.Trace(origin, dir, range, s, params, math.random(1, 2 ^ 30))
+	local hit = resolvePath(segments, {
+		shooterModel = shooter,
+		time = now,
+		npcTime = now,
+		through = opts.through,
+		damage = base,
+		attacker = shooter,
+	})
 
-	do
-		local t, model, part = npcHit(origin, dir, now, bestDist, shooter, opts.through)
-		if model then
-			bestDist, bestModel, bestPart = t, model, part
-			bestPos = origin + dir * t
-		end
-	end
-
-	-- A Destructible in the way takes the shot, as a player's does.
-	if not bestModel and worldHit and Registry.Props then
-		Registry.Props.Damage(worldHit.Instance, (s and s.damage or 25) * (tonumber(opts and opts.damageScale) or 1), {
-			attacker = shooter, kind = "bullet", point = worldHit.Position, direction = dir,
-		})
-	end
-	local hitPos = bestPos or (worldHit and worldHit.Position) or (origin + dir * range)
-	local hitNormal = (worldHit and not bestPos) and worldHit.Normal or -dir
-	local material = (worldHit and not bestPos) and worldHit.Instance.Material or nil
-
-	if bestModel then
-		local amount = (opts.damage or s.damage or 20) * (opts.damageScale or 1)
-		Health.Damage(bestModel, amount, {
-			hitPart = bestPart,
+	if hit then
+		Health.Damage(hit.model, base * hit.mult, {
+			hitPart = hit.part,
 			attacker = shooter,
 			stats = s,
-			distance = bestDist,
+			distance = hit.distance,
 		})
 	end
 
 	-- `npc` rather than `shooter`: the client's shooter is a Player, and
 	-- this one is a model. It draws the tracer from the model's gun.
+	local hitPos, hitNormal, material = pathEnd(segments, origin, dir, range)
 	BulletFX:FireAllClients({
 		npc       = shooter,
 		origin    = origin,
@@ -955,9 +965,10 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 		hitNormal = hitNormal,
 		material  = material,
 		weapon    = weaponName,
+		path      = fxPath(segments),
 	})
 
-	return bestModel, hitPos, bestPart
+	return hit and hit.model or nil, hitPos, hit and hit.part or nil
 end
 
 -- Called by PlayerLifecycleServer on unload. A stale history buffer means a

@@ -286,7 +286,7 @@ local function fire(s)
 	-- dir is for the local tracer only. Bullets puts the BASE angles on the
 	-- wire and the server rebuilds direction from its own recoil state, so a
 	-- modified client cannot zero its own spread.
-	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY)
+	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed)
 
 	return true
 end

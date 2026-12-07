@@ -45,7 +45,8 @@ shards of it out from where it was hit (`Player/PropFX`). The shards are only
 a sight: they sit in `BulletFX`, which movement ignores, so nobody trips on
 glass. `cl_prop_debris` sets how many (0 none, 2 twice as many).
 
-What damages it: player and NPC bullets that stop on it, grenade blasts
+What damages it: player and NPC bullets that meet it -- stopped by it, through
+it or glancing off it (docs/BULLETS.md) -- grenade blasts
 within reach (by distance to its surface), and `Glacier.DamageProp`.
 
 ## Usable

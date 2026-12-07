@@ -139,6 +139,16 @@ a default region under the rest, and the engine has one under every map
 Entropy Station shows a region's name as you come in. See
 [docs/REGIONS.md](docs/REGIONS.md).
 
+## Bullets
+
+Bullets go through what is thin enough and glance off what they meet flat.
+How far a bullet gets through depends on the weapon's `penetration` and the
+material: a rifle goes through a plastic or plank wall but not a concrete
+one. The flatter the angle, the likelier a ricochet, most of all off metal;
+set a weapon's `ricochet` to tune it. A body always stops a bullet. Glass
+breaks and the bullet carries on. The shooter sees the same path the server
+decides. See [docs/BULLETS.md](docs/BULLETS.md).
+
 ## Water
 
 Tag a part `Water` (or use Terrain water) and it is swimmable, Source-style:
