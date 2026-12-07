@@ -181,10 +181,10 @@ the `EntropyLevel` attribute, so a mode or a scoreboard can read it too.
 
 **On the outpost map** two NPC spawners (docs/NPC.md, Spawners on a map)
 fill themselves when you come near, out of sight. The soldier post, out in
-the yard past the kitchen, keeps two soldiers, and one killed comes back two
-minutes later. The zed pit, past the office, keeps four zeds, and the dead
-come back the next time you return. Both put their NPCs away once you have been gone a
-while. Tag a part `NPCSpawner` to add more.
+the yard past the kitchen, keeps up to two soldiers alive. The dead come back
+one at a time, two minutes apart. The zed pit, past the office, keeps up to
+four zeds, and the dead come back the next time you return. Both put their
+NPCs away once you have been gone a while. Tag a part `NPCSpawner` to add more.
 
 **Soldiers**: `npc_create soldier [count] [roam]` spawns them in front of
 you. Each patrols its own patch: 35 studs round where it was spawned, or

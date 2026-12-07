@@ -52,11 +52,12 @@ tries a few spots each time. After `UnseenTimeout` seconds (10) it spawns
 anyway; 0 waits for ever. It never spawns within `MinPlayerDistance` (12) of
 a player.
 
-**When one dies** (`Respawn`):
+**When one dies** (`Respawn`): its place is free at once. `Count` is the
+most it has alive, and the dead never count towards it. What fills the place:
 
 | | |
 |---|---|
-| `timer` | it comes back `RespawnTime` seconds later, while someone is near |
+| `timer` | the dead trickle back: each one `RespawnTime` after it died, and never sooner than `RespawnTime` after the one before it. Kill four and they return one at a time. They spawn only while someone is near, but time away counts: come back after a long while and they are all there |
 | `reactivate` | the dead come back on the next visit, once everyone has left and someone returns |
 | `never` | the dead stay dead until the map reloads (or `npc_spawners_reset`) |
 

@@ -15,7 +15,8 @@
 -- and Leash work from there.
 --
 --   Kind           the NPC kind ("soldier", "zed"; nearest name matches)
---   Count          how many it keeps
+--   Count          the most it has alive at once. The dead never count:
+--                  one that dies leaves a place for the next
 --   Weapon         a weapon class for each, instead of the kind's pick
 --   Team           a Team whose players they treat as friends
 --   Roam, Leash    studs; -1 / 0 for the kind's own
@@ -24,11 +25,14 @@
 --                  their head, inside their view)
 --   UnseenTimeout  ...but no longer than this many seconds; 0 waits for ever
 --   MinPlayerDistance  never closer to a player than this
---   Respawn        "timer": one that dies comes back RespawnTime later
+--   Respawn        "timer": they trickle back. Each dead one returns
+--                  RespawnTime after it died, and never sooner than
+--                  RespawnTime after the last one returned: kill four and
+--                  they come back one at a time. Time away counts.
 --                  "reactivate": the dead come back on the next visit (after
 --                  everyone has left and someone comes back)
 --                  "never": the dead stay dead until the map reloads
---   RespawnTime    seconds, for "timer"
+--   RespawnTime    seconds, for "timer": after a death, and between returns
 --   DespawnAway    no player within DespawnRange of the spawner, or of any
 --                  of its NPCs, for DespawnDelay seconds: they are put away
 --                  (not killed: no drops), and come back on the next visit
@@ -223,7 +227,8 @@ local spawners = {}   -- [part] = state
 local function newState(part)
 	return {
 		part = part,
-		slots = {},          -- { model = puppet|nil, deadAt = t|nil, spent = bool }
+		slots = {},          -- { model = puppet|nil, deadAt = t|nil, backAt = t|nil, spent = bool }
+		lastBack = nil,      -- "timer": when the latest dead one is due back
 		active = false,
 		awaySince = nil,
 		waitingSince = nil,
@@ -267,10 +272,16 @@ local function onUntagged(part)
 	spawners[part] = nil
 end
 
--- Slots to match Count: added empty, or the extra ones' NPCs put away.
+-- Slots to match Count: added empty, or taken away -- the dead and empty
+-- first, then the living (put away) only when there are still too many.
 local function fitSlots(s, count)
 	count = math.clamp(math.floor(count), 0, 64)
 	while #s.slots < count do table.insert(s.slots, {}) end
+	if #s.slots <= count then return end
+	for i = #s.slots, 1, -1 do
+		if #s.slots <= count then return end
+		if not s.slots[i].model then table.remove(s.slots, i) end
+	end
 	while #s.slots > count do
 		local slot = table.remove(s.slots)
 		if slot.model then
@@ -281,6 +292,9 @@ local function fitSlots(s, count)
 end
 
 -- Notice deaths: an NPC no longer living is dead (or cleared by a command).
+-- Its place is free at once -- only the living count towards Count -- and
+-- "timer" books its return: RespawnTime after it died, and RespawnTime after
+-- the one before it is due, so the dead come back one at a time.
 local function noticeDeaths(s, now)
 	local api = npcApi()
 	for _, slot in ipairs(s.slots) do
@@ -290,19 +304,32 @@ local function noticeDeaths(s, now)
 			slot.deadAt = now
 			local mode = tostring(attr(s.part, "Respawn"))
 			slot.spent = (mode == "never" or mode == "reactivate")
+			if slot.spent then
+				slot.backAt = nil
+			else
+				-- From the later of its death and the last one due: a death long
+				-- after the others waits only its own RespawnTime.
+				local wait = math.max(num(s.part, "RespawnTime"), 0)
+				slot.backAt = math.max(now, s.lastBack or now) + wait
+				s.lastBack = slot.backAt
+			end
 		end
 	end
 end
 
+-- The next place to fill: never filled (or put away) first -- those all come
+-- at once -- then the dead whose turn has come, the earliest due first.
 local function wanting(s, now)
-	local respawnTime = num(s.part, "RespawnTime")
+	local due = nil
 	for _, slot in ipairs(s.slots) do
-		if not slot.model and not slot.spent
-			and (slot.deadAt == nil or now >= slot.deadAt + respawnTime) then
-			return slot
+		if not slot.model and not slot.spent then
+			if slot.deadAt == nil then return slot end
+			if now >= (slot.backAt or slot.deadAt) and (not due or (slot.backAt or 0) < (due.backAt or 0)) then
+				due = slot
+			end
 		end
 	end
-	return nil
+	return due
 end
 
 local function trySpawn(s, slot, list, now)
@@ -360,7 +387,7 @@ local function trySpawn(s, slot, list, now)
 	end
 	s.warned = nil
 	puppet:SetAttribute("SpawnedBy", part.Name)
-	slot.model, slot.deadAt, slot.spent = puppet, nil, false
+	slot.model, slot.deadAt, slot.backAt, slot.spent = puppet, nil, nil, false
 	s.waitingSince = nil
 	s.nextSpawnAt = now + SPAWN_GAP
 end
@@ -388,7 +415,7 @@ local function step(s, list, now)
 	-- A fresh visit: "reactivate" brings its dead back.
 	if s.active and not wasActive and tostring(attr(part, "Respawn")) == "reactivate" then
 		for _, slot in ipairs(s.slots) do
-			if slot.spent then slot.spent, slot.deadAt = false, nil end
+			if slot.spent then slot.spent, slot.deadAt, slot.backAt = false, nil, nil end
 		end
 	end
 
@@ -470,13 +497,19 @@ Config.Command("npc_spawners", {
 	run = function(ctx)
 		local lines = {}
 		for part, s in pairs(spawners) do
-			local alive, dead = 0, 0
+			local alive, dead, nextBack = 0, 0, nil
 			for _, slot in ipairs(s.slots) do
-				if slot.model then alive += 1 elseif slot.deadAt then dead += 1 end
+				if slot.model then
+					alive += 1
+				elseif slot.deadAt then
+					dead += 1
+					if slot.backAt and (not nextBack or slot.backAt < nextBack) then nextBack = slot.backAt end
+				end
 			end
-			table.insert(lines, ("  %-20s %-10s %d/%d live  %d dead  %s  respawn %s%s"):format(
+			local back = nextBack and ("  next back in %ds"):format(math.max(0, math.ceil(nextBack - os.clock()))) or ""
+			table.insert(lines, ("  %-20s %-10s %d/%d live  %d dead  %s  respawn %s%s%s"):format(
 				part.Name, tostring(attr(part, "Kind")), alive, #s.slots, dead,
-				s.active and "awake" or "asleep", tostring(attr(part, "Respawn")),
+				s.active and "awake" or "asleep", tostring(attr(part, "Respawn")), back,
 				attr(part, "Enabled") == false and "  (disabled)" or ""))
 		end
 		if #lines == 0 then reply(ctx, "[npc] no spawners on this map") return true end
@@ -494,8 +527,8 @@ Config.Command("npc_spawners_reset", {
 		local n = 0
 		for _, s in pairs(spawners) do
 			despawnAll(s)
-			for _, slot in ipairs(s.slots) do slot.deadAt, slot.spent = nil, false end
-			s.active, s.awaySince, s.waitingSince = false, nil, nil
+			for _, slot in ipairs(s.slots) do slot.deadAt, slot.backAt, slot.spent = nil, nil, false end
+			s.active, s.awaySince, s.waitingSince, s.lastBack = false, nil, nil, nil
 			n += 1
 		end
 		reply(ctx, ("[npc] reset %d spawner%s"):format(n, n == 1 and "" or "s"))
