@@ -200,6 +200,10 @@ has walkers and runners. A crowd spreads round you rather than queueing. A
 swipe takes 34; they have 150 health, and headshots count four times. A dead
 one sometimes leaves cloth, scrap or tape.
 
+**In the water you are on your own.** Neither soldiers nor zeds go in. A
+soldier shoots you from the shore while it can see you; dive and it loses
+you, and gives up after a while. Zeds wait at the edge.
+
 **Soldiers and zeds fight each other.** A soldier is `human` and a zed is
 `zombie` (their `faction`). A soldier shoots any zed it sees, as it would
 you, and zeds go for the closest soldier or player, whichever is nearer.

@@ -72,6 +72,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
+local Water = require(ReplicatedStorage:WaitForChild("Water"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
@@ -133,6 +134,8 @@ local DEFAULTS = {
 	faction = nil,        -- what it is, to other NPCs: "human", "zombie", ...
 	hunts = nil,          -- NPC factions it fights on sight, as it does players: { "zombie" }
 	                      -- (left out: what its faction hunts in FACTION_HUNTS)
+	swims = false,        -- true: walks into water as onto land (along the bottom). An NPC
+	                      -- spawned in water swims too; one from land keeps out of it
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
 	sounds = nil,         -- { melee = SoundKeys key } -- a gun brings its own
@@ -183,6 +186,18 @@ local function pick(range)
 end
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 local function yawCF(yaw) return CFrame.Angles(0, yaw, 0) end
+
+-- WATER (ReplicatedStorage.Water). A spot is WET when water reaches the
+-- knee of something standing there. An NPC from dry land is LAND-BOUND: it
+-- never walks into wet ground (moveBody), its routes refuse water (travelTo,
+-- the pathfinder's "Water" cost), and a goal in the water becomes the
+-- nearest dry ground on the way to it (dryGoal) -- the shore.
+local function wet(feet)
+	return Water.Contains(feet + Vector3.new(0, 1, 0))
+end
+local function landBound(npc)
+	return npc.def.swims ~= true and not npc.homeWet
+end
 
 -- How high its root stands over its feet: lower as it crouches.
 local function rootHeight(npc)
@@ -448,6 +463,7 @@ end
 local solidParams = RaycastParams.new()
 solidParams.FilterType = Enum.RaycastFilterType.Exclude
 solidParams.RespectCanCollide = true
+solidParams.IgnoreWater = true   -- Terrain water is not a floor (Water)
 -- The same, for overlap tests (HullCollision), as a player's movement makes.
 local solidOverlap = OverlapParams.new()
 solidOverlap.FilterType = Enum.RaycastFilterType.Exclude
@@ -523,6 +539,10 @@ local function perceiveSight(npc, now, dt)
 		if wants(npc, plr) and targetAlive(plr) and not friendOf(npc, plr) then
 			point = aimPointOf(plr, false)
 			local feet, speed, crouched = motionOf(plr)
+			-- UNDER THE SURFACE: someone with their head under water is not
+			-- made out, or heard, from dry land. Dive, and it loses you.
+			local headPt = point and aimPointOf(plr, true)
+			if headPt and Water.Contains(headPt) and not wet(npc.pos) then point = nil end
 			if point and feet then
 				local to = point - eye
 				local dist = to.Magnitude
@@ -646,6 +666,13 @@ local function moveBody(npc, dt)
 	local delta = npc.vel * dt
 	if delta.Magnitude > 1e-4 then delta = sweep(npc, delta) end
 	local pos = npc.pos + delta
+	-- The water's edge: a land-bound NPC does not step from dry ground into
+	-- wet. (Out of it, any way it likes.)
+	if delta.Magnitude > 1e-4 and landBound(npc) and wet(pos) and not wet(npc.pos) then
+		pos = npc.pos
+		npc.vel = Vector3.zero
+		npc.atShore = os.clock()
+	end
 
 	if npc.jump and npc.grounded then
 		npc.vy = tonumber(Config.Values.sv_jump_impulse) or 24.4
@@ -714,6 +741,25 @@ local function groundBelow(position, depth)
 	return hit and hit.Position or nil
 end
 
+-- THE SHORE. For a land-bound NPC, a goal in the water becomes the dry
+-- ground nearest it on the line back to where the NPC stands -- the edge it
+-- would wade in from. Where it stands, if there is none.
+local function dryGoal(npc, goal)
+	if not landBound(npc) or not wet(goal) then return goal end
+	local from = npc.pos
+	local d = flat(goal - from)
+	local dist = d.Magnitude
+	if dist < 0.5 then return from end
+	local steps = math.clamp(math.ceil(dist / 2), 1, 24)
+	local probeY = math.max(goal.Y, from.Y) + 4
+	for i = steps - 1, 1, -1 do
+		local at = from + d * (i / steps)
+		local ground = groundBelow(Vector3.new(at.X, probeY, at.Z), 30)
+		if ground and not wet(ground) then return ground end
+	end
+	return from
+end
+
 -- A goal pulled back inside the leash -- unless it is fighting (think sets
 -- npc.unleashed): a fight goes where the fight goes.
 local function leashed(npc, goal)
@@ -771,7 +817,7 @@ end
 -- GO THERE. Straight if it can; otherwise a route, worked out off the frame
 -- (at most PATH_BUDGET at once across the server), heading straight meanwhile.
 local function travelTo(npc, goal, now)
-	goal = leashed(npc, goal)
+	goal = dryGoal(npc, leashed(npc, goal))
 	local from = npc.pos
 
 	if walkable(from, goal) then
@@ -805,7 +851,8 @@ local function travelTo(npc, goal, now)
 			WaypointSpacing = 5,
 			-- Wade rather than swim, and keep out of anything a map marks
 			-- as Danger with a PathfindingModifier.
-			Costs = { Water = 20, Danger = 25, DangerZone = math.huge },
+			-- A land-bound NPC's route never goes through it at all.
+			Costs = { Water = landBound(npc) and math.huge or 20, Danger = 25, DangerZone = math.huge },
 		})
 		local ok = pcall(path.ComputeAsync, path, npc.pos + Vector3.new(0, 2.5, 0), goal)
 		pathsInFlight -= 1
@@ -975,6 +1022,10 @@ local function shoot(npc, now)
 	local head = math.random() < def.headshotChance
 	local point = aimPointOf(npc.target, head)
 	if not point then return end
+	-- Someone in the water up to the chest: the head is what shows.
+	if not head and Water.Contains(point) then
+		point = aimPointOf(npc.target, true) or point
+	end
 	local origin = eyeOf(npc)
 
 	-- THE AIM ERROR: the settled spread, wider for a moment after it spots
@@ -1114,7 +1165,7 @@ local function saferSpot(npc, threat)
 		local r = rand(16, 28)
 		local spot = leashed(npc, npc.pos + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
 		local ground = groundBelow(spot + Vector3.new(0, 6, 0), 30)
-		if ground then
+		if ground and not (landBound(npc) and wet(ground)) then
 			local fromThreat = flat(ground - threat).Magnitude
 			if fromThreat > here + 6 then
 				local hidden = not clearLine(threatEye, ground + Vector3.new(0, npc.hip + 1, 0))
@@ -1173,6 +1224,22 @@ local function think(npc, now, dt)
 			npc.lastSeenPos = nil
 			npc.investigatePos = nil
 			npc.state = (npc.roam > 0) and "roam" or "guard"
+		end
+	end
+
+	-- THE WATER'S EDGE. A land-bound NPC does not go in after anyone: it
+	-- chases a target in the water only as far as the shore (dryGoal), and,
+	-- armed and with them in sight, shoots from there -- however far, within
+	-- its gun's range -- until it loses them (a dive) and, after its memory,
+	-- interest. Unarmed, it waits at the edge.
+	if seen and npc.state == "chase" and landBound(npc) then
+		local feet = motionOf(seen)
+		if feet and wet(feet) then
+			local edge = dryGoal(npc, feet)
+			if npc.stats and flat(edge - npc.pos).Magnitude < 4
+				and dist <= (tonumber(npc.stats.range) or 300) then
+				npc.state = "attack"
+			end
 		end
 	end
 
@@ -1241,7 +1308,11 @@ local function think(npc, now, dt)
 				npc.nextStrafe = now + rand(1.5, 3.5)
 				local right = yawCF(npc.yaw).RightVector
 				local spot = leashed(npc, npc.pos + right * (math.random() < 0.5 and -1 or 1) * rand(3, 7))
-				if walkable(npc.pos, spot) then directTo(npc, spot) else stop(npc) end
+				if walkable(npc.pos, spot) and not (landBound(npc) and wet(spot)) then
+					directTo(npc, spot)
+				else
+					stop(npc)
+				end
 			end
 		end
 	elseif npc.state == "chase" then
@@ -1287,7 +1358,7 @@ local function think(npc, now, dt)
 			local r = math.random() * npc.roam
 			local spot = npc.home + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
 			local ground = groundBelow(spot + Vector3.new(0, 6, 0), 30)
-			if ground then travelTo(npc, ground, now) end
+			if ground and not (landBound(npc) and wet(ground)) then travelTo(npc, ground, now) end
 		end
 	else -- guard: back to its post, then stand
 		if flat(npc.pos - npc.home).Magnitude > 3 then
@@ -1591,6 +1662,7 @@ function API.Spawn(name, where, opts)
 		home = cf.Position,
 		roam = tonumber(opts.roam) or def.roam or 0,
 		leash = tonumber(opts.leash) or def.leash,
+		homeWet = Water.Contains(cf.Position + Vector3.new(0, 1, 0)),
 		walkSpeed = pick(def.walkSpeed),
 		runSpeed = pick(def.runSpeed),
 		sprintSpeed = pick(def.sprintSpeed),

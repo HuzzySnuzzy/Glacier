@@ -5,8 +5,9 @@
 -- Here every one -- and every part of a Model tagged `Water` -- is made so:
 -- no collision (you swim in it, nothing stands on its surface), no casts
 -- (bullets and footsteps go through it, movement sweeps ignore it), no touch
--- events. Set on the server, so every client has it the same. Swimming
--- itself is Player/Physics; this only gets the parts out of its way.
+-- events -- and labelled "Water" for pathfinding, like Terrain water. Set on
+-- the server, so every client has it the same. Swimming itself is
+-- Player/Physics; this only gets the parts out of its way.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +19,13 @@ local function prep(part)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
+	-- Labelled for pathfinding as Terrain water is ("Water"), so an NPC's
+	-- routes cost it the same: a land NPC's refuse it (NPCServer).
+	if not part:FindFirstChildOfClass("PathfindingModifier") then
+		local mod = Instance.new("PathfindingModifier")
+		mod.Label = "Water"
+		mod.Parent = part
+	end
 end
 
 local conns = {}

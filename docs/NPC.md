@@ -177,6 +177,16 @@ again if the target comes inside 70% of that range, and whenever it moves.
 its weapon over (`inspectEvery` seconds apart): the weapon's Inspect
 animation on its arms and its inspect sound, pausing its stroll for it.
 
+**Water.** An NPC that lives on land keeps out of water (docs/WATER.md). Its
+routes refuse it, it never steps from dry ground into water deeper than its
+knees, and anywhere it means to go in the water becomes the nearest dry
+ground on the way: the shore. Someone in the water is chased only that far.
+Armed, it shoots them from the shore, at any distance within its gun's
+range; unarmed, it waits at the edge. Someone with their head under water
+cannot be seen or heard from dry land, so a dive loses it, and after its
+`memory` it gives up. A kind with `swims = true`, or one spawned in water,
+goes in like dry ground (walking the bottom).
+
 **Melee** (`melee`, used when it has no gun) is a blow at `range` studs. It
 lands if you are still in reach after `windup` seconds, measured from where
 players see the NPC (a beat behind the server), not from a step ahead.
@@ -239,6 +249,7 @@ All optional.
 | `faction` | none | what it is to other NPCs: `"human"`, `"zombie"`, ... |
 | `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }` |
 | `agentRadius` | 1.8 | the width routes are planned for |
+| `swims` | false | true: goes into water; otherwise one from dry land keeps out of it |
 | `corpseTime` | `sv_npc_corpsetime` | |
 | `sounds` | none | `{ melee = key, alert = key }` (SoundKeys); a gun brings its own |
 | `build(puppet, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |

@@ -141,6 +141,9 @@ local function MakeParams(body, puppet)
 	local p = RaycastParams.new()
 	p.FilterDescendantsInstances = ignoreList(body, puppet)
 	p.FilterType = Enum.RaycastFilterType.Exclude
+	-- Terrain water is swum in (Water), not stood on: casts would otherwise
+	-- meet its surface as a floor.
+	p.IgnoreWater = true
 	return respectCanCollide(p)
 end
 

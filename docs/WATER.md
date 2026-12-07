@@ -94,5 +94,12 @@ Water.IsGun(weaponStats)           -- would it be blocked under water?
 
 On the client, `State.waterLevel` is your own level, every physics tick.
 
-NPCs do not swim yet: they walk along the bottom. Their routes already avoid
-Terrain water where they can.
+## NPCs
+
+An NPC from dry land keeps out of water: its routes refuse it (tagged parts
+are labelled `Water` for pathfinding, as Terrain water is), it never wades
+in past its knees, and a target in the water is fought from the shore --
+shot if it is armed, waited for if not. With your head under water it
+cannot see or hear you from land: dive, and after its `memory` it loses
+interest. A kind with `swims = true` (or one spawned in water) goes in,
+walking the bottom (NPC.md).
