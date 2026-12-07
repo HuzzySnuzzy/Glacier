@@ -81,6 +81,8 @@ return {
 			help = "Degrees of aim error once it has settled on a still target. Lower is deadlier: 1 sharp, 2.5 average, 5 poor." },
 		{ attr = "TrackLag", type = "number", group = "Fighting", label = "Tracking lag", def = "trackLag",
 			help = "Seconds its aim trails a moving target: the aim error grows with how fast the target crosses its view. 0 never misses for movement; 0.12 a sprinter close up is hard to hit; one coming straight at it is easy whatever this is." },
+		{ attr = "SwitchSpread", type = "number", group = "Fighting", label = "Target switch", def = "switchSpread",
+			help = "Firing, and switching to a new target, the spray carries over: a quick swing onto it and no fresh reaction, its aim error for a moment times 1 + this. 0.5 a slight loss; a fresh sighting is 1.2." },
 		{ attr = "Reaction", type = "number", group = "Fighting", label = "Reaction", def = "reaction",
 			help = "Seconds from spotting you to its first shot." },
 		{ attr = "HeadshotChance", type = "number", group = "Fighting", label = "Headshot chance", def = "headshotChance",

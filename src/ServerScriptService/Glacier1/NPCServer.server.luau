@@ -126,6 +126,9 @@ local DEFAULTS = {
 	engageRange = nil,    -- studs it stops to shoot from; nil: 140 automatics, 70 otherwise
 	reaction = 0.45,      -- seconds from spotting to first shot
 	spread = 2.5,         -- degrees of aim error, settled, at a still target
+	switchSpread = 0.5,   -- firing, and switching to a new target: its aim error, for a moment,
+	                      -- times 1 + this (a fresh sighting: 1 + 1.2)
+	swingRate = 600,      -- degrees a second it swings its aim onto that new target
 	trackLag = 0.12,      -- seconds its aim trails a moving target: the error grows with how
 	                      -- fast the target crosses its view (sprinting past close up: wide;
 	                      -- coming straight at it, or standing: none)
@@ -1287,7 +1290,7 @@ local function shoot(npc, now)
 	-- it -- a zed's charge -- or standing still, not at all. Measured from
 	-- their feet between shots (not the aim point, which jumps between head
 	-- and chest).
-	local settle = 1 + 1.2 * math.exp(-(now - (npc.acquiredAt or now)) / 0.8)
+	local settle = 1 + (npc.settleBoost or 1.2) * math.exp(-(now - (npc.acquiredAt or now)) / 0.8)
 	local feet = motionOf(npc.target)
 	local across = 0
 	if feet and npc.trackFeet and npc.trackAt and now > npc.trackAt and now - npc.trackAt < 1 then
@@ -1316,6 +1319,7 @@ local function shoot(npc, now)
 		through = function(model) return npcOf(model) ~= nil and friendOf(npc, model) end,
 	})
 	npc.ammo -= 1
+	npc.lastShotAt = now
 	soundAt(weaponSoundKey(stats, "Fire"), origin)
 
 	-- PACE: bursts for an automatic, a steady trigger finger otherwise --
@@ -1515,10 +1519,30 @@ local function think(npc, now, dt)
 		-- keying this on the target changing let it fire the instant it
 		-- did -- shoot one in the back and the shot came straight back.
 		if npc.spotted ~= seen then
+			-- Already firing (a shot a moment ago): the SPRAY CARRIES OVER.
+			-- No fresh reaction and no new burst: it swings its aim onto the
+			-- new target -- as long as that takes, at `swingRate` -- and
+			-- keeps the trigger down, a little less accurate for a moment
+			-- (`switchSpread`). Otherwise a new sighting: the full reaction,
+			-- and the full settling-in.
+			local firing = npc.stats ~= nil and npc.lastShotAt ~= nil and now - npc.lastShotAt < 0.7
 			npc.spotted = seen
 			npc.acquiredAt = now
-			npc.nextFire = math.max(npc.nextFire or 0, now + def.reaction * rand(0.7, 1.3))
-			npc.burstLeft = math.floor(pick(def.burst) + 0.5)
+			if firing then
+				local to = flat(point - eyeOf(npc))
+				local swing = 0
+				if to.Magnitude > 0.1 then
+					swing = math.deg(math.acos(math.clamp(facingOf(npc):Dot(to.Unit), -1, 1)))
+				end
+				local swingTime = swing / math.max(tonumber(def.swingRate) or 600, 1)
+				local most = math.max(tonumber(def.reaction) or 0.45, 0.05)   -- never slower than a fresh sighting
+				npc.nextFire = math.max(npc.nextFire or 0, now + math.clamp(swingTime, 0.05, most))
+				npc.settleBoost = tonumber(def.switchSpread) or 0.5
+			else
+				npc.nextFire = math.max(npc.nextFire or 0, now + def.reaction * rand(0.7, 1.3))
+				npc.burstLeft = math.floor(pick(def.burst) + 0.5)
+				npc.settleBoost = 1.2
+			end
 			callOut(npc, seen, point, now)
 		end
 		npc.target = seen

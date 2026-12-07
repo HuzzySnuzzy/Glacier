@@ -298,7 +298,14 @@ sprint across its sights close up is hard to hit, the same far off less so,
 and running straight at it (a zed's charge) or standing still not at all.
 It waits a `reaction` delay before the first shot, fires in bursts
 (automatic) or at a pace (semi-automatic), side-steps now and then, and
-reloads. Against another NPC its gun does `npcDamageScale` of a round's
+reloads.
+
+**The spray carries over.** Firing when its target drops, or when it turns
+to another, it does not wait a fresh `reaction` or start a new burst. It
+swings its aim onto the new target at `swingRate` degrees a second (600),
+so a target beside the last is shot almost at once. Its aim is a little
+wider for a moment: `switchSpread` (0.5) against a fresh sighting's 1.2,
+both settling over a second or so. Against another NPC its gun does `npcDamageScale` of a round's
 damage, if the kind sets it, instead of `damageScale`. Entropy's soldiers
 do half to you and full damage to a zed.
 
@@ -402,6 +409,7 @@ All optional.
 | `engageRange` | 140 automatic, 70 otherwise, melee range unarmed | |
 | `reaction`, `spread`, `headshotChance`, `damageScale` | 0.45, 2.5, 0.1, 0.6 | |
 | `trackLag` | 0.12 | seconds its aim trails a moving target (above) |
+| `switchSpread`, `swingRate` | 0.5, 600 | a spray carried onto a new target: extra aim error for a moment; degrees a second it swings |
 | `npcDamageScale` | `damageScale` | of a round's damage against another NPC |
 | `kiteRange` | 18 | studs: backs off a rush, firing; 0 never |
 | `burst`, `burstPause`, `pistolPace` | {3, 6}, {0.35, 0.8}, {0.28, 0.55} | |
