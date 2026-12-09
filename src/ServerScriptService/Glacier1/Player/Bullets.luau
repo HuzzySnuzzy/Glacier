@@ -200,7 +200,7 @@ local function drawImpact(pos, normal, material, stats)
 		hole.Parent = fxFolder
 
 		local decal = Instance.new("Decal")
-		decal.Texture = Config.cl_bulletHoleTexture or "rbxassetid://5713307085"
+		decal.Texture = Config.cl_bulletHoleTexture or "rbxassetid://6032220890"
 		decal.Face = Enum.NormalId.Back
 		decal.Parent = hole
 

@@ -665,7 +665,7 @@ Define("cl_impactFX", true, FCVAR.CLIENT)
 Define("cl_impactParticles", 8, FCVAR.CLIENT)
 Define("cl_bulletHoles", true, FCVAR.CLIENT)
 Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
-Define("cl_bulletHoleTexture", "rbxassetid://5713307085", FCVAR.CLIENT)
+Define("cl_bulletHoleTexture", "rbxassetid://6032220890", FCVAR.CLIENT)
 
 Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo (Player/Hud)
 
