@@ -59,8 +59,14 @@ local remote
 -- with several ids plays the ones that work, and a key with none left plays
 -- its FALLBACK -- its def's `fallback` key, or for feet the default track
 -- (step_default, step_default_sprint) -- rather than nothing, with one
--- warning naming it. An asset not yet checked is tried. A key with no ids
--- at all is silent on purpose (Air) and falls back to nothing.
+-- warning naming it. An asset not yet checked is tried, and when nothing in
+-- the chain is left the key's own is tried anyway: a wrong verdict must
+-- never be what silences a sound. A key with no ids at all is silent on
+-- purpose (Air) and falls back to nothing.
+--
+-- Checked through a Sound holding the id, never the bare id: PreloadAsync
+-- loads a content STRING as an image, so every sound "failed" ("Asset type
+-- does not match requested type") and everything went quiet.
 local ContentProvider = game:GetService("ContentProvider")
 local assetState = {}   -- [asset] = "checking" | "ok" | "bad"
 local deadWarned = {}
@@ -69,8 +75,10 @@ local function checkAsset(asset)
 	if assetState[asset] then return end
 	assetState[asset] = "checking"
 	task.spawn(function()
+		local probe = Instance.new("Sound")
+		probe.SoundId = asset
 		pcall(function()
-			ContentProvider:PreloadAsync({ asset }, function(_, status)
+			ContentProvider:PreloadAsync({ probe }, function(_, status)
 				if status == Enum.AssetFetchStatus.Failure then
 					assetState[asset] = "bad"
 				elseif status == Enum.AssetFetchStatus.Success then
@@ -78,6 +86,7 @@ local function checkAsset(asset)
 				end
 			end)
 		end)
+		probe:Destroy()
 		if assetState[asset] == "checking" then assetState[asset] = "ok" end
 	end)
 end
@@ -87,6 +96,7 @@ end
 local function usable(id)
 	local asset = AssetId.Resolve(id)
 	if not asset then return nil end
+	if Config.snd_checkAssets == false then return asset end
 	checkAsset(asset)
 	return assetState[asset] ~= "bad" and asset or nil
 end
@@ -121,12 +131,18 @@ local function resolveKey(key, pick, depth)
 	local fb = fallbackOf(key, def)
 	depth = (depth or 0) + 1
 	if fb and fb ~= key and depth <= 4 then
-		if not deadWarned[key] then
-			deadWarned[key] = true
-			warn(("[Sounds] %s does not load -- playing %s instead (SoundKeys)"):format(key, fb))
+		local asset, fdef, fkey = resolveKey(fb, pick, depth)
+		if asset then
+			if not deadWarned[key] then
+				deadWarned[key] = true
+				warn(("[Sounds] %s does not load -- playing %s instead (SoundKeys)"):format(key, fkey or fb))
+			end
+			return asset, fdef, fkey
 		end
-		return resolveKey(fb, pick, depth)
 	end
+	-- Nothing in the chain loads, or the verdicts are wrong: its own, anyway.
+	local own = AssetId.Resolve(ids[1])
+	if own then return own, def, key end
 	return nil
 end
 

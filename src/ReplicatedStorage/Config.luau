@@ -721,6 +721,7 @@ Define("snd_hitsound", true, FCVAR.CLIENT)
 Define("snd_hitsound_volume", 1, FCVAR.CLIENT)
 Define("snd_impact_volume", 1, FCVAR.CLIENT)
 
+Define("snd_checkAssets", true, FCVAR.CLIENT)             -- check each sound loads once; one that does not plays its fallback (0: play every id as given)
 Define("snd_acousticSim", true, FCVAR.CLIENT)             -- per-emitter/listener acoustic sim
 
 -- Whether Sounds authored in a model are converted to the Advanced Audio API
