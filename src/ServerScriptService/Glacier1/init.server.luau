@@ -394,6 +394,15 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	for _, child in ipairs(puppet:GetChildren()) do
 		if child:GetAttribute("IsEquippedWeapon") then child:Destroy() end
 	end
+	-- The old weapon's grip joint too: it hangs off the arm, not the weapon,
+	-- so destroying the weapon left it behind -- one more on the arm with
+	-- every swap, for as long as the body lived.
+	local oldArm = puppet:FindFirstChild("Right Arm")
+	if oldArm then
+		for _, joint in ipairs(oldArm:GetChildren()) do
+			if joint.Name == "WeaponGrip" and joint:IsA("JointInstance") then joint:Destroy() end
+		end
+	end
 
 	if weaponName == "" then return end
 

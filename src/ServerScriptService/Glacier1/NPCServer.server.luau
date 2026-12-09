@@ -383,6 +383,10 @@ local function attachWeapon(puppet, class)
 	local template = class and ItemRegistry.Model(class)
 	local arm = puppet:FindFirstChild("Right Arm")
 	if not (template and arm) then return nil end
+	-- Any grip joint left from a weapon before (it hangs off the arm).
+	for _, joint in ipairs(arm:GetChildren()) do
+		if joint.Name == "WeaponGrip" and joint:IsA("JointInstance") then joint:Destroy() end
+	end
 
 	local weapon = template:Clone()
 	weapon.Name = "Holding"

@@ -96,6 +96,7 @@ end
 function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	if not puppet then return end
 	local rig = rigOf(puppet)
+	rig.appliedAt = os.clock()   -- for bodyoffset_debug
 	if #rig.joints == 0 then return end
 
 	local pitch = 0
@@ -142,5 +143,59 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 		end
 	end
 end
+
+-- bodyoffset_debug: what this client sees of your own body's arms and the
+-- held weapon's body offsets, and what it has done with them.
+Config.Command("bodyoffset_debug", {
+	args = {},
+	help = "your own body: the held weapon's body offsets, the arm joints found, and their C0 now",
+	run = function(ctx)
+		local lines = {}
+		local function add(text) table.insert(lines, text) end
+		local function fmt(cf)
+			if typeof(cf) ~= "CFrame" then return tostring(cf) end
+			local p = cf.Position
+			return ("(%.2f, %.2f, %.2f)"):format(p.X, p.Y, p.Z)
+		end
+		local State = require(script.Parent:WaitForChild("State"))
+		local puppet = State.playerPuppet
+		if not puppet then
+			add("no body of yours (State.playerPuppet)")
+		else
+			add("body: " .. puppet:GetFullName())
+			local held = puppet:FindFirstChild("Holding")
+			if not held then
+				add("Holding: none under the body")
+			else
+				add(("Holding: %s   BodyOffsetRight %s   BodyOffsetLeft %s"):format(
+					tostring(held:GetAttribute("WeaponClass")),
+					fmt(held:GetAttribute("BodyOffsetRight")), fmt(held:GetAttribute("BodyOffsetLeft"))))
+			end
+			local rig = rigs[puppet]
+			if not rig then
+				add("LookPose has never been applied to it")
+			else
+				add(("last applied %.2f s ago, %d joints"):format(os.clock() - (rig.appliedAt or 0), #rig.joints))
+				for _, entry in ipairs(rig.joints) do
+					local joint = entry.joint
+					add(("  %s -> %s  (%s %s)  base C0 %s  C0 now %s%s"):format(
+						joint.Name, joint.Part1 and joint.Part1.Name or "?", entry.kind, entry.side or "",
+						fmt(baseC0[joint]), fmt(joint.C0), joint.Parent and "" or "  DETACHED"))
+				end
+			end
+			local arm = puppet:FindFirstChild("Right Arm")
+			if arm then
+				local grips = 0
+				for _, j in ipairs(arm:GetChildren()) do
+					if j.Name == "WeaponGrip" then grips += 1 end
+				end
+				add(("WeaponGrip joints on the right arm: %d"):format(grips))
+			end
+		end
+		local text = table.concat(lines, "\n")
+		if ctx and type(ctx.reply) == "function" then ctx.reply(text) else print(text) end
+		return true
+	end,
+})
 
 return LookPose
