@@ -1530,6 +1530,8 @@ local function defineSoldier()
 	end
 	local ok, err = pcall(G.DefineNPC, "soldier", {
 		displayName = "Soldier",
+		-- Shouts as it spots you and calls its side in.
+		sounds = { alert = "soldier_alert" },
 		-- In uniform (catalog ids; Dev Tools' NPCs tab changes it, and can
 		-- add more for variety -- one each, at random).
 		look = {

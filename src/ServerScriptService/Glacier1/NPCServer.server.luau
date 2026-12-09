@@ -162,7 +162,8 @@ local DEFAULTS = {
 	look = nil,           -- { shirt, pants, tshirt, face, hair, accessories, skin, avatar } (above)
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
-	sounds = nil,         -- { melee = SoundKeys key } -- a gun brings its own
+	sounds = nil,         -- { melee, alert, death = SoundKeys key } -- a gun brings its own;
+	                      -- death: the "death" key unless set (false: none)
 	build = nil,          -- function(puppet, npc), after it is built
 	onSpawn = nil,        -- function(npc)
 	onDeath = nil,        -- function(npc, killer)
@@ -502,19 +503,7 @@ end
 -- A sound at a place, for everyone close enough to hear it, through the
 -- same relay players' gunshots use.
 local function soundAt(key, position)
-	local def = type(key) == "string" and SoundKeys.Defs[key]
-	if not def then return end
-	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
-	if not remote then return end
-	local cull = (def.range or 200) * 1.25
-	local pitch = 0.96 + math.random() * 0.08
-	for _, plr in ipairs(Players:GetPlayers()) do
-		local puppet = Glacier.PuppetOf(plr)
-		local at = puppet and puppet:GetPivot().Position
-		if at and (at - position).Magnitude <= cull then
-			remote:FireClient(plr, "shot", key, position, pitch, 1)
-		end
-	end
+	Glacier.SoundKeyAt(key, position)
 end
 
 local function weaponSoundKey(stats, kind)

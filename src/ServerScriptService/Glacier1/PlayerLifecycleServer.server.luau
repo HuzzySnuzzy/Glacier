@@ -145,7 +145,24 @@ local function playerFromModel(model)
 	return id and Players:GetPlayerByUserId(id) or nil
 end
 
+-- THE DEATH SOUND, for anyone: SoundKeys "death", where they fell. An NPC
+-- kind's own `sounds.death` instead, if it has one (false: silent).
+local function deathSound(model)
+	local key = "death"
+	local kind = model:GetAttribute("NPC")
+	local npcs = Registry.NPC
+	if kind and npcs and npcs.Defined then
+		local def = npcs.Defined(kind)
+		local own = def and type(def.sounds) == "table" and def.sounds.death
+		if own ~= nil then key = own end
+	end
+	if type(key) ~= "string" then return end
+	local ok, pivot = pcall(model.GetPivot, model)
+	if ok then Glacier.SoundKeyAt(key, pivot.Position) end
+end
+
 Health.Killed.Event:Connect(function(model, attacker, group)
+	pcall(deathSound, model)
 	local victim = playerFromModel(model)
 	local isBot = false
 	-- No auto-revive. A round-based mode wants death to stick; deathmatch

@@ -42,6 +42,13 @@ SoundKeys.Defs = {
 	-- An NPC's melee swing landing (the Entropy Station pack's zeds). Roblox's own
 	-- sword lunge until something better is put here.
 	zed_swipe    = { ids = {"rbxasset://sounds/swordlunge.wav"}, volume = 0.7, range = 60 },
+	-- A soldier calling out as it spots someone and tells its side (the
+	-- Entropy Station pack's soldiers: sounds.alert). At most every few
+	-- seconds per soldier (NPCServer's ALERT_COOLDOWN).
+	soldier_alert = { ids = {"rbxassetid://6066104082"}, volume = 0.9, range = 140 },
+	-- ANYONE DYING: a player, a dummy, an NPC (PlayerLifecycleServer). An NPC
+	-- kind can have its own (sounds.death = key) or none (false).
+	death        = { ids = {"rbxassetid://9125651364"}, volume = 0.9, range = 120 },
 
 	-- Weapon keys. Add one per weapon; WeaponServer already speaks in keys.
 	fire_default = { ids = {"rbxasset://sounds/action_get_up.mp3"}, volume = 0.8, range = 250 },

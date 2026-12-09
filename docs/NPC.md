@@ -425,7 +425,7 @@ All optional.
 | `agentRadius` | 1.8 | the width routes are planned for |
 | `swims` | false | true: goes into water; otherwise one from dry land keeps out of it |
 | `corpseTime` | `sv_npc_corpsetime` | |
-| `sounds` | none | `{ melee = key, alert = key }` (SoundKeys); a gun brings its own |
+| `sounds` | none | `{ melee = key, alert = key, death = key }` (SoundKeys); a gun brings its own. `death` left out plays the shared `death` key (anyone's death); `false` is silent |
 | `build(puppet, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |
 
 Spawn options: `weapon`, `team`, `roam`, `leash`. `npc` tables carry `id`,

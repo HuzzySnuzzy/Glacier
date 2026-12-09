@@ -31,7 +31,7 @@
 --   health      HealthOf Damage Heal GiveArmor SetGod SetBuddha PuppetOf
 --   roster      PlayersWhere AlivePlayers PlayersOnTeam NearestPlayer
 --               PlayersInRadius Distance TeamOf SetTeam ResolveTeam
---   world       LoadMap ClearMap CurrentMap SetTimescale SoundAt GetSpawnPoint RegionAt
+--   world       LoadMap ClearMap CurrentMap SetTimescale SoundAt SoundKeyAt GetSpawnPoint RegionAt
 --   weapons     WeaponClass WeaponStats WeaponNames DropItem ClearDrops
 --   console     Exec Get Set OnChange Command Alias Log Broadcast Tell
 --   events      On (see SIGNALS), ListSignals
@@ -768,6 +768,28 @@ function Glacier.LoadMap(name)
 	end
 	local ok, reason = Glacier.Exec("loadmap " .. name)
 	return ok, reason or name
+end
+
+-- A SoundKeys sound (by its key) at a place, for every player close enough
+-- to hear it -- its `range` -- through the relay gunshots use: a pitch a
+-- touch off each time, and each client plays it in 3D. Server.
+function Glacier.SoundKeyAt(key, position, pitch)
+	requireServer("SoundKeyAt")
+	local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+	local def = type(key) == "string" and SoundKeys.Defs[key]
+	if not def or typeof(position) ~= "Vector3" then return false end
+	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
+	if not remote then return false, "SoundFX remote missing" end
+	local cull = (def.range or 200) * 1.25
+	pitch = tonumber(pitch) or (0.96 + math.random() * 0.08)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local puppet = Glacier.PuppetOf(plr)
+		local at = puppet and puppet:GetPivot().Position
+		if at and (at - position).Magnitude <= cull then
+			remote:FireClient(plr, "shot", key, position, pitch, 1)
+		end
+	end
+	return true
 end
 
 function Glacier.SoundAt(position, soundId)
