@@ -373,9 +373,12 @@ end
 -- position only) in the TORSO's space (x right, y up, z back):
 --
 --   bodyOffset        both arms, and so the weapon in them, together
---   bodyOffsetRight   the right arm's own instead (the weapon is in it)
---   bodyOffsetLeft    the left arm's own instead -- CFrame.identity to leave
---                     it where its animation has it
+--   bodyOffsetRight   the right arm only (the weapon is in it), on top
+--   bodyOffsetLeft    the left arm only, on top
+--
+-- Each arm is moved by its own, then bodyOffset under it. To leave an arm
+-- where its animation has it, leave bodyOffset unset and give only the other
+-- arm its own.
 --
 -- For a weapon whose first-person animations hold it where a body's arms
 -- should not be. Bodies only -- your own in third person, everyone else's
@@ -404,12 +407,12 @@ function ItemRegistry.BodyOffsetPart(name, part)
 	return asOffset(type(stats) == "table" and stats[BODY_FIELD[part]] or nil)
 end
 
--- What each arm is moved by: its own if set, else bodyOffset, else nothing.
--- Returns right, left.
+-- What each arm is moved by: its own on top of bodyOffset (either unset is
+-- nothing). Returns right, left.
 function ItemRegistry.ArmOffsets(name)
 	local both = ItemRegistry.BodyOffsetPart(name, "both") or CFrame.identity
-	local right = ItemRegistry.BodyOffsetPart(name, "right") or both
-	local left = ItemRegistry.BodyOffsetPart(name, "left") or both
+	local right = (ItemRegistry.BodyOffsetPart(name, "right") or CFrame.identity) * both
+	local left = (ItemRegistry.BodyOffsetPart(name, "left") or CFrame.identity) * both
 	return right, left
 end
 

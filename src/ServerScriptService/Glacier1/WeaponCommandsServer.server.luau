@@ -284,8 +284,8 @@ end
 -- weapon_bodyoffset (both arms), _right, _left.
 local PARTS = {
 	{ suffix = "", part = "both", what = "both arms, and the weapon in your hands with them" },
-	{ suffix = "_right", part = "right", what = "the right arm (the weapon is in it), instead of bodyOffset" },
-	{ suffix = "_left", part = "left", what = "the left arm, instead of bodyOffset (0 0 0: leave it as its animation has it)" },
+	{ suffix = "_right", part = "right", what = "right arm only (the weapon is in it), on top of bodyOffset" },
+	{ suffix = "_left", part = "left", what = "left arm only, on top of bodyOffset" },
 }
 for _, entry in ipairs(PARTS) do
 	local part = entry.part
