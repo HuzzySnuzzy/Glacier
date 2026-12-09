@@ -240,23 +240,24 @@ end
 --=====================================================================
 -- WHERE BODIES HOLD IT, LIVE
 --=====================================================================
--- A weapon whose first-person animations leave it off a body's hands (in
--- third person, and as everyone else sees you): nudge it here until it sits
--- right on every body holding it, then paste the line this prints into the
--- weapon's module. The offset is in the fist's own space, after the
--- animation; the first-person viewmodel is never moved.
+-- A weapon whose first-person animations hold it where a body's arms should
+-- not be (in third person, and as everyone else sees you): move the arms and
+-- the weapon together here until they sit right on every body holding it,
+-- then paste the line this prints into the weapon's module. The offset is in
+-- the torso's space (x right, y up, z back); the first-person viewmodel is
+-- never moved.
 
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 
--- Every body holding `class`: its grip worked out again.
+-- Every body holding `class`: its held model told the offset, which every
+-- client's LookPose moves that body's arms by, next frame.
 local function regrip(class)
 	local n = 0
 	for _, inst in ipairs(workspace:GetDescendants()) do
-		if inst.Name == "WeaponGrip" and inst:IsA("Motor6D") and inst.Part1 then
-			local holding = inst.Part1:FindFirstAncestor("Holding")
-			local held = holding and holding:GetAttribute("WeaponClass")
+		if inst.Name == "Holding" and inst:IsA("Model") then
+			local held = inst:GetAttribute("WeaponClass")
 			if type(held) == "string" and ItemRegistry.Class(held) == class then
-				inst.C1 = ItemRegistry.GripFor(held, inst.Part1, inst.C0, "puppet")
+				inst:SetAttribute("BodyOffset", ItemRegistry.BodyOffset(class))
 				n += 1
 			end
 		end
@@ -281,7 +282,7 @@ end
 Config.Command("weapon_bodyoffset", {
 	args = { "number?", "number?", "number?", "number?", "number?", "number?" },
 	flag = FLAG,
-	help = "where bodies hold the weapon in your hands: x y z (studs) [rx ry rz] (degrees), in the fist's space -- live on everyone; no numbers: show it",
+	help = "move a body's arms, and the weapon in your hands with them: x y z (studs) [rx ry rz] (degrees), in the torso's space -- live on everyone; no numbers: show it",
 	run = function(ctx, x, y, z, rx, ry, rz)
 		local player = ctx and ctx.player
 		local class = heldClass(player)

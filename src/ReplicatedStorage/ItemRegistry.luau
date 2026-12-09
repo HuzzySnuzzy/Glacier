@@ -369,12 +369,15 @@ end
 -- In the viewmodel, an item held like another also gets, as a second value,
 -- that weapon's handle name, for the caller to give this handle whichever
 -- of 1-3 placed it: that weapon's animations move the part of that name.
--- WHERE A BODY HOLDS IT, nudged: `bodyOffset` on the module -- a CFrame (or
--- a Vector3, position only) in the fist's own space, applied after whatever
--- the animation does to the hand. For a weapon whose first-person animations
--- leave it off a body's hands -- your own in third person, everyone else's
--- view of you, an NPC's: the viewmodel is never moved by it. A live override
--- (the console's weapon_bodyoffset, on the server) wins while it runs.
+-- WHERE A BODY HOLDS IT, moved: `bodyOffset` on the module -- a CFrame (or a
+-- Vector3, position only) in the TORSO's space (x right, y up, z back) that
+-- moves both arms, and so the weapon in them, together: for a weapon whose
+-- first-person animations hold it where a body's arms should not be. Bodies
+-- only -- your own in third person, everyone else's view of you, an NPC's;
+-- the viewmodel never. The server puts it on the held model (BodyOffset
+-- attribute) and every client's LookPose moves the shoulders by it. A live
+-- override (the console's weapon_bodyoffset, on the server) wins while it
+-- runs.
 local bodyOverrides = {}   -- [class] = CFrame
 
 function ItemRegistry.BodyOffset(name)
@@ -420,14 +423,9 @@ end
 
 -- The grip joint's C1 for `name` held in `handle` at `armGrip`, for a
 -- "viewmodel" or a body ("puppet"), and the name the held part should take
--- (holdLike). A body's carries its bodyOffset (above): the weapon ends up at
--- arm * C0 * (animation) * bodyOffset * grip^-1.
+-- (holdLike). (A body's bodyOffset moves the arms, not the grip: above.)
 function ItemRegistry.GripFor(name, handle, armGrip, view, fallback)
-	local c1, rename = gripFor(name, handle, armGrip, view, fallback)
-	if view == "puppet" then
-		c1 = c1 * ItemRegistry.BodyOffset(name):Inverse()
-	end
-	return c1, rename
+	return gripFor(name, handle, armGrip, view, fallback)
 end
 
 function ItemRegistry.All()

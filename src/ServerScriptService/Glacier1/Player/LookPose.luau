@@ -14,6 +14,12 @@
 --
 -- Arms aim only while something is held -- empty hands swing as the walk
 -- has them. The head always follows, at a share of the pitch.
+--
+-- AND THE WEAPON'S BODY OFFSET (its module's bodyOffset, which the server
+-- puts on the held model as BodyOffset): both arms, and so the weapon in the
+-- right hand, moved together in the torso's space, on top of the animation
+-- and the aim -- for a weapon whose first-person animations hold it where a
+-- body's arms should not be.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -45,7 +51,7 @@ local function rigOf(puppet)
 			if kind then
 				-- Only C0's rotation is needed: it is what turns "about the
 				-- torso's side-to-side axis" into the joint's own frame.
-				table.insert(rig.joints, { joint = joint, kind = kind, rot = joint.C0.Rotation })
+				table.insert(rig.joints, { joint = joint, kind = kind, rot = joint.C0.Rotation, c0 = joint.C0 })
 			end
 		end
 	end
@@ -79,6 +85,11 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	rig.arm += ((holding and pitch or 0) - rig.arm) * ease
 	rig.head += (pitch * HEAD_SHARE - rig.head) * ease
 
+	local offset = nil
+	local held = puppet:FindFirstChild("Holding")
+	local o = held and held:GetAttribute("BodyOffset")
+	if typeof(o) == "CFrame" and o ~= CFrame.identity then offset = o end
+
 	for _, entry in ipairs(rig.joints) do
 		local joint = entry.joint
 		if joint.Parent then
@@ -91,8 +102,14 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 			end
 			local angle = entry.kind == "arm" and rig.arm or rig.head
 			local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
+			local written = turn * current
+			-- The body offset: Part1 = Part0 * offset * C0 * (aim, animation)
+			-- * C1^-1 -- in the torso's space, the same for both arms.
+			if offset and entry.kind == "arm" then
+				written = entry.c0:Inverse() * offset * entry.c0 * written
+			end
 			entry.base = current
-			entry.written = turn * current
+			entry.written = written
 			joint.Transform = entry.written
 		end
 	end

@@ -120,19 +120,19 @@ A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
 With neither (a placeholder box), others see it held at its centre.
 
-**Where a body holds it, nudged:** `bodyOffset` on the module moves the
-weapon in a body's hand only. That is your own body in third person, how
-everyone else sees you, and an NPC's. The first-person viewmodel is never
-moved.
+**Where a body holds it, moved:** `bodyOffset` on the module moves a body's
+**arms, and the weapon in them, together**. That is your own body in third
+person, how everyone else sees you, and an NPC's. The first-person viewmodel
+is never moved.
 
 ```lua
-bodyOffset = CFrame.new(0, 0.2, -0.4) * CFrame.Angles(math.rad(0), math.rad(90), math.rad(0)),
+bodyOffset = CFrame.new(0, -0.5, -0.8) * CFrame.Angles(math.rad(0), math.rad(0), math.rad(0)),
 ```
 
-It is a CFrame in the fist's own space, applied after whatever the
-animation does to the hand (a Vector3 for position only). Use it for a
-weapon whose first-person animations, played on a body, leave it off the
-hands.
+It is a CFrame in the torso's space (x right, y up, z back), applied on
+top of the animation and the aim (a Vector3 for position only). Use it for a
+weapon whose first-person animations, played on a body, hold it where a
+body's arms should not be.
 
 To find the numbers, hold the weapon in third person and run, with
 `sv_cheats 1`:

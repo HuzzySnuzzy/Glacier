@@ -406,6 +406,8 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	local weapon = template:Clone()
 	weapon:SetAttribute("IsEquippedWeapon", true)
 	weapon:SetAttribute("WeaponClass", weaponName)   -- for weapon_bodyoffset, live
+	-- Where this body's arms hold it (bodyOffset): every client's LookPose.
+	weapon:SetAttribute("BodyOffset", require(ReplicatedStorage:WaitForChild("ItemRegistry")).BodyOffset(weaponName))
 	weapon.Name = "Holding"
 	weapon.Parent = puppet
 
