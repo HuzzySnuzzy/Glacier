@@ -635,6 +635,8 @@ local function updateRemotePuppets()
 					-- Aim first, root last: see LookPose.Apply.
 					LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
 					puppet.PrimaryPart.CFrame = cf
+					-- An NPC's feet are heard from how it is drawn (Sounds).
+					if not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end
 				end
 			end
 

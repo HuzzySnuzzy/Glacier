@@ -221,7 +221,16 @@ with its Behavior module to read (docs/PROPS.md) -- and, east of the spawns
 (`WaterDemo`), a pool to swim in (docs/WATER.md) -- and, past the range
 (`Arena`), a walled yard where soldiers and zeds fight without end, watched
 from a stand (Entropy Station's kinds: `pack_load entropy` first;
-docs/NPC.md, The arena).
+docs/NPC.md, The arena) -- and, east of the spawns past the pool:
+`MaterialPads`, a labelled floor of every material to walk across and hear
+its footsteps (SoundKeys.MaterialSteps; the last row is Roblox's newer
+materials, which walk on the default track), and `AudioLab`, rooms to hear
+Roblox's acoustic simulation in (`snd_acousticSim`): the Long Hallway (80
+studs of concrete), the Great Hall (60 by 48, 30 tall, marble floor), the
+Tiled Room off its east door, the Padded Room (fabric and carpet) off its
+west door, the Metal Tunnel south of it (a dead end), and the Alley, two
+36-stud brick walls open to the sky. Each has a region name; walk, talk and
+shoot in each.
 
 Gamemode modules other than the ones in this repo go in
 `src/ServerScriptService/Glacier1/Gamemode/` as `.luau` files.

@@ -704,6 +704,7 @@ Define("cl_landVolume", 0.6, FCVAR.CLIENT)
 Define("cl_falldamageVolume", 1, FCVAR.CLIENT)   -- scales the fall-damage sound (SoundKeys.falldamage)
 
 Define("cl_footstepVolume", 0.5, FCVAR.CLIENT)
+Define("cl_npcFootsteps", true, FCVAR.CLIENT)   -- hear NPCs' steps (per floor, as a player's)
 -- What an item with no viewmodel animations, or no grip, of its own is held
 -- like in first person (ItemRegistry.HoldLike): that weapon's animations,
 -- and its hand. "" for none: the plain idle, arms at your sides.

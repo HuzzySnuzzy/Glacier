@@ -8119,6 +8119,7535 @@
       ]
     },
     {
+      "name": "MaterialPads",
+      "className": "Model",
+      "children": [
+        {
+          "name": "Asphalt",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150.0,
+                  0.2,
+                  -26.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.25,
+              0.26
+            ],
+            "Material": "Asphalt",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Asphalt",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Basalt",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  158.0,
+                  0.2,
+                  -26.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.25,
+              0.27
+            ],
+            "Material": "Basalt",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Basalt",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Brick",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  166.0,
+                  0.2,
+                  -26.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.3,
+              0.22
+            ],
+            "Material": "Brick",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Brick",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Cobblestone",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  174.0,
+                  0.2,
+                  -26.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Cobblestone",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Cobblestone",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Concrete",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  182.0,
+                  0.2,
+                  -26.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Concrete",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CrackedLava",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  190.0,
+                  0.2,
+                  -26.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.12,
+              0.08
+            ],
+            "Material": "CrackedLava",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "CrackedLava",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "DiamondPlate",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  198.0,
+                  0.2,
+                  -26.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.62,
+              0.65
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "DiamondPlate",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fabric",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150.0,
+                  0.2,
+                  -18.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.3,
+              0.55
+            ],
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Fabric",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Foil",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  158.0,
+                  0.2,
+                  -18.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.75,
+              0.75,
+              0.78
+            ],
+            "Material": "Foil",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Foil",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ForceField",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  166.0,
+                  0.2,
+                  -18.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.4,
+              0.6,
+              1
+            ],
+            "Material": "ForceField",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "ForceField",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Glacier",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  174.0,
+                  0.2,
+                  -18.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.75,
+              0.9
+            ],
+            "Material": "Glacier",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Glacier",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Glass",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  182.0,
+                  0.2,
+                  -18.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.7,
+              0.85,
+              0.9
+            ],
+            "Material": "Glass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0.3
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Glass",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Granite",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  190.0,
+                  0.2,
+                  -18.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Granite",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Granite",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Grass",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  198.0,
+                  0.2,
+                  -18.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.29,
+              0.55,
+              0.22
+            ],
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Grass",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Ground",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150.0,
+                  0.2,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.4,
+              0.31,
+              0.2
+            ],
+            "Material": "Ground",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Ground",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Ice",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  158.0,
+                  0.2,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.8,
+              0.95
+            ],
+            "Material": "Ice",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Ice",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "LeafyGrass",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  166.0,
+                  0.2,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.33,
+              0.5,
+              0.2
+            ],
+            "Material": "LeafyGrass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "LeafyGrass",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Limestone",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  174.0,
+                  0.2,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Limestone",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Limestone",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Marble",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  182.0,
+                  0.2,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.85,
+              0.82
+            ],
+            "Material": "Marble",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Marble",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Metal",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  190.0,
+                  0.2,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.55
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Metal",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CorrodedMetal",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  198.0,
+                  0.2,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.3,
+              0.22
+            ],
+            "Material": "CorrodedMetal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "CorrodedMetal",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Mud",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150.0,
+                  0.2,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.33,
+              0.24,
+              0.16
+            ],
+            "Material": "Mud",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Mud",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Neon",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  158.0,
+                  0.2,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.7,
+              1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Neon",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Pavement",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  166.0,
+                  0.2,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.55,
+              0.55
+            ],
+            "Material": "Pavement",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Pavement",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Pebble",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  174.0,
+                  0.2,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Pebble",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Pebble",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Plastic",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  182.0,
+                  0.2,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Plastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Plastic",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Rock",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  190.0,
+                  0.2,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Rock",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Rock",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Salt",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  198.0,
+                  0.2,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.93,
+              0.93,
+              0.9
+            ],
+            "Material": "Salt",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Salt",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Sand",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150.0,
+                  0.2,
+                  6.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.86,
+              0.78,
+              0.56
+            ],
+            "Material": "Sand",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Sand",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Sandstone",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  158.0,
+                  0.2,
+                  6.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.62,
+              0.42
+            ],
+            "Material": "Sandstone",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Sandstone",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Slate",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  166.0,
+                  0.2,
+                  6.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "Slate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Slate",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "SmoothPlastic",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  174.0,
+                  0.2,
+                  6.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.64,
+              0.64
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "SmoothPlastic",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Snow",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  182.0,
+                  0.2,
+                  6.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.97,
+              1
+            ],
+            "Material": "Snow",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Snow",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Wood",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  190.0,
+                  0.2,
+                  6.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.38,
+              0.22
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Wood",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "WoodPlanks",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  198.0,
+                  0.2,
+                  6.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.43,
+              0.26
+            ],
+            "Material": "WoodPlanks",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "WoodPlanks",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Cardboard",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150.0,
+                  0.2,
+                  14.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.72,
+              0.56,
+              0.38
+            ],
+            "Material": "Cardboard",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Cardboard",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Carpet",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  158.0,
+                  0.2,
+                  14.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.2,
+              0.22
+            ],
+            "Material": "Carpet",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Carpet",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CeramicTiles",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  166.0,
+                  0.2,
+                  14.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.9,
+              0.88
+            ],
+            "Material": "CeramicTiles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "CeramicTiles",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ClayRoofTiles",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  174.0,
+                  0.2,
+                  14.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.7,
+              0.35,
+              0.22
+            ],
+            "Material": "ClayRoofTiles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "ClayRoofTiles",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leather",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  182.0,
+                  0.2,
+                  14.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.4,
+              0.25,
+              0.15
+            ],
+            "Material": "Leather",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Leather",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Plaster",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  190.0,
+                  0.2,
+                  14.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.88,
+              0.82
+            ],
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Plaster",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "RoofShingles",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  198.0,
+                  0.2,
+                  14.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.32
+            ],
+            "Material": "RoofShingles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "RoofShingles",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Rubber",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.4,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150.0,
+                  0.2,
+                  22.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.15,
+              0.15,
+              0.15
+            ],
+            "Material": "Rubber",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 24,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          0.22,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0.04,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Rubber",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              14,
+              3,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  145,
+                  4.5,
+                  -2.0
+                ],
+                "orientation": [
+                  [
+                    0,
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "FLOOR MATERIALS -- walk across",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AudioLab",
+      "className": "Model",
+      "children": [
+        {
+          "name": "HallwayFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.2,
+              80
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  0.1,
+                  20.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallwayWallW0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              10,
+              80
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  239.0,
+                  5.0,
+                  20.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallwayWallE0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              10,
+              80
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  247.0,
+                  5.0,
+                  20.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallwayCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              1,
+              80
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  10.5,
+                  20.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallwayLamp0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  9.85,
+                  -12.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 20,
+                "Brightness": 1.2,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallwayLamp1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  9.85,
+                  4.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 20,
+                "Brightness": 1.2,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallwayLamp2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  9.85,
+                  20.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 20,
+                "Brightness": 1.2,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallwayLamp3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  9.85,
+                  36.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 20,
+                "Brightness": 1.2,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallwayLamp4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  9.85,
+                  52.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 20,
+                "Brightness": 1.2,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              3,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243,
+                  12.5,
+                  60.3
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "AUDIO LAB -- walk, talk, shoot",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HallFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              60,
+              0.2,
+              48
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  245.0,
+                  0.1,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.85,
+              0.82
+            ],
+            "Material": "Marble",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              27,
+              30,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  226.5,
+                  15.0,
+                  -21.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallNLintel1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              21,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  19.5,
+                  -21.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallN2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              31,
+              30,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  261.5,
+                  15.0,
+                  -21.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              27,
+              30,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  226.5,
+                  15.0,
+                  -71.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallSLintel1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              23.5,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  18.25,
+                  -71.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallS2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              31,
+              30,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  261.5,
+                  15.0,
+                  -71.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallW0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              30,
+              22
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  214.0,
+                  15.0,
+                  -59.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallWLintel1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              23,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  214.0,
+                  18.5,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallW2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              30,
+              22
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  214.0,
+                  15.0,
+                  -33.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallE0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              30,
+              22
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  276.0,
+                  15.0,
+                  -59.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallELintel1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              23,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  276.0,
+                  18.5,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallWallE2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              30,
+              22
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  276.0,
+                  15.0,
+                  -33.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              64,
+              1,
+              52
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  245.0,
+                  30.5,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallLamp0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  230.0,
+                  29.85,
+                  -58.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 45,
+                "Brightness": 1.6,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallLamp1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  260.0,
+                  29.85,
+                  -58.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 45,
+                "Brightness": 1.6,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallLamp2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  230.0,
+                  29.85,
+                  -34.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 45,
+                "Brightness": 1.6,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallLamp3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  260.0,
+                  29.85,
+                  -34.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 45,
+                "Brightness": 1.6,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HallPillar0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              29.8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  228.0,
+                  15.1,
+                  -60.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.8,
+              0.78
+            ],
+            "Material": "Marble",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallPillar1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              29.8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  262.0,
+                  15.1,
+                  -60.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.8,
+              0.78
+            ],
+            "Material": "Marble",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallPillar2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              29.8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  228.0,
+                  15.1,
+                  -32.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.8,
+              0.78
+            ],
+            "Material": "Marble",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HallPillar3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              29.8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  262.0,
+                  15.1,
+                  -32.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.8,
+              0.78
+            ],
+            "Material": "Marble",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TiledFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              0.2,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  281.0,
+                  0.1,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.9,
+              0.88
+            ],
+            "Material": "CeramicTiles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TiledWallS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              9,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  282.0,
+                  4.5,
+                  -51.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.9,
+              0.88
+            ],
+            "Material": "CeramicTiles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TiledWallN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              9,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  282.0,
+                  4.5,
+                  -41.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.9,
+              0.88
+            ],
+            "Material": "CeramicTiles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TiledWallE0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              9,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  286.0,
+                  4.5,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.9,
+              0.88
+            ],
+            "Material": "CeramicTiles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TiledCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              1,
+              12
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  282.0,
+                  9.5,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.9,
+              0.88
+            ],
+            "Material": "CeramicTiles",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TiledLamp",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  281.0,
+                  8.85,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 16,
+                "Brightness": 1.2,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PaddedFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.2,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  205.0,
+                  0.1,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.2,
+              0.22
+            ],
+            "Material": "Carpet",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PaddedWallW0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              10,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  196.0,
+                  5.0,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.3,
+              0.55
+            ],
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PaddedWallS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              18,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  204.0,
+                  5.0,
+                  -55.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.3,
+              0.55
+            ],
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PaddedWallN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              18,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  204.0,
+                  5.0,
+                  -37.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.3,
+              0.55
+            ],
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PaddedCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              18,
+              1,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  204.0,
+                  10.5,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.3,
+              0.55
+            ],
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PaddedLamp",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  205.0,
+                  9.85,
+                  -46.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 20,
+                "Brightness": 1.2,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TunnelFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.2,
+              40
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  0.1,
+                  -92.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.62,
+              0.65
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TunnelWallW0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              7,
+              42
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  239.0,
+                  3.5,
+                  -93.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.55
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TunnelWallE0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              7,
+              42
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  247.0,
+                  3.5,
+                  -93.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.55
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TunnelEnd",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              7,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  3.5,
+                  -113.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.55
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TunnelCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              1,
+              42
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  7.5,
+                  -93.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.55
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TunnelLamp0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  6.85,
+                  -106.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 16,
+                "Brightness": 1,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TunnelLamp1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  6.85,
+                  -94.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 16,
+                "Brightness": 1,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TunnelLamp2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  243.0,
+                  6.85,
+                  -82.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.88
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 16,
+                "Brightness": 1,
+                "Shadows": true,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AlleyFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.2,
+              100
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  305.0,
+                  0.1,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.25,
+              0.26
+            ],
+            "Material": "Asphalt",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyWallW",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              36,
+              100
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  301.0,
+                  18.0,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.3,
+              0.22
+            ],
+            "Material": "Brick",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyWallE",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              36,
+              100
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  309.0,
+                  18.0,
+                  -10.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.3,
+              0.22
+            ],
+            "Material": "Brick",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyCrate1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              3.0,
+              3.0,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  304.0,
+                  1.7,
+                  -8.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.43,
+              0.26
+            ],
+            "Material": "WoodPlanks",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyCrate2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              3.0,
+              3.0,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  306.0,
+                  1.7,
+                  15.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.43,
+              0.26
+            ],
+            "Material": "WoodPlanks",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyBin",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4.0,
+              4.0,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  304.5,
+                  2.2,
+                  29.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.4,
+              0.3
+            ],
+            "Material": "CorrodedMetal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              3,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  305,
+                  9,
+                  40.3
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "THE ALLEY -- open sky",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Regions",
       "className": "Folder",
       "children": [
@@ -8192,6 +15721,223 @@
                 204,
                 20,
                 164
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "MaterialPads",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Floor Materials",
+            "Priority": 0,
+            "Min": {
+              "Vector3": [
+                144,
+                -1,
+                -32
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                204,
+                12,
+                28
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "LongHallway",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Long Hallway",
+            "Priority": 1,
+            "Min": {
+              "Vector3": [
+                238,
+                -1,
+                -20
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                248,
+                12,
+                60
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "GreatHall",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Great Hall",
+            "Priority": 1,
+            "Min": {
+              "Vector3": [
+                213,
+                -1,
+                -72
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                277,
+                32,
+                -20
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "TiledRoom",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Tiled Room",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                277,
+                -1,
+                -52
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                287,
+                11,
+                -40
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "PaddedRoom",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Padded Room",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                195,
+                -1,
+                -56
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                213,
+                12,
+                -36
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "MetalTunnel",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Metal Tunnel",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                238,
+                -1,
+                -114
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                248,
+                9,
+                -72
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "Alley",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "The Alley",
+            "Priority": 1,
+            "Min": {
+              "Vector3": [
+                300,
+                -1,
+                -60
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                310,
+                40,
+                40
               ]
             },
             "Ambience_Loop": "",

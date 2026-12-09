@@ -589,6 +589,124 @@ local function updateRemoteLoops()
 end
 
 --------------------------------------------------------------------
+-- NPC FEET
+--------------------------------------------------------------------
+-- An NPC's steps are this client's own work: it draws the NPC (Player's
+-- updateRemotePuppets calls NPCStep each frame), so it knows how fast it
+-- goes and what it walks on, and nothing is sent. The same tracks as a
+-- player's (SoundKeys.MaterialSteps), from its feet, paced by its speed;
+-- quicker and louder past a player's run (a sprint). Off with
+-- cl_npcFootsteps 0.
+local npcSteps = {}   -- [puppet] = { pos, speed, material, castAt, seen, att, emitter, wire, player, range }
+local npcRay = RaycastParams.new()
+npcRay.FilterType = Enum.RaycastFilterType.Exclude
+npcRay.IgnoreWater = true
+
+local function dropNpcSteps(puppet)
+	local st = npcSteps[puppet]
+	if not st then return end
+	if st.player then st.player:Destroy() end
+	if st.att then st.att:Destroy() end
+	npcSteps[puppet] = nil
+end
+
+-- `position` is where the NPC's root is drawn this frame; `dt` the real
+-- time since the last.
+function Sounds.NPCStep(puppet, position, dt)
+	if not graph or typeof(puppet) ~= "Instance" or typeof(position) ~= "Vector3" then return end
+	if not dt or dt <= 0 then return end
+	local st = npcSteps[puppet]
+	if not st then
+		st = { speed = 0 }
+		npcSteps[puppet] = st
+	end
+	local now = os.clock()
+	st.seen = now
+	local last = st.pos
+	st.pos = position
+	if not last then return end
+
+	-- Its drawn speed, in game units (slow motion draws it slower).
+	local flat = Vector3.new(position.X - last.X, 0, position.Z - last.Z).Magnitude / dt
+	flat /= math.max(State.timeScale or 1, 0.05)
+	st.speed += (math.min(flat, 100) - st.speed) * (1 - math.exp(-10 * dt))
+
+	-- What it stands on: a short cast down from the root, a few times a
+	-- second. Nothing under it (a jump, a fall): no steps.
+	if not st.castAt or now - st.castAt > 0.25 then
+		st.castAt = now
+		npcRay.FilterDescendantsInstances = { puppet }
+		local hit = Workspace:Raycast(position, Vector3.new(0, -6, 0), npcRay)
+		st.material = hit and hit.Material or nil
+	end
+
+	local run = Config.sv_maxspeed or 20
+	local key = (st.material and st.speed > 1.5)
+		and SoundKeys.StepFor(st.material, st.speed > run * 1.08) or nil
+	local def = key and SoundKeys.Defs[key]
+	local asset = def and AssetId.Resolve(def.ids[1])
+	local root = puppet.PrimaryPart
+	if not asset or not root or Config.cl_soundsEnabled == false or Config.cl_npcFootsteps == false then
+		if st.player and st.player.IsPlaying then st.player:Stop() end
+		return
+	end
+
+	-- At its feet, on its root; rebuilt if the root was.
+	if not (st.att and st.att.Parent == root) then
+		if st.att then st.att:Destroy() end
+		local att = Instance.new("Attachment")
+		att.Name = "GlacierNPCSteps"
+		att.Position = Vector3.new(0, -2.5, 0)
+		local em = Instance.new("AudioEmitter")
+		em.Name = "Emitter"
+		em.AudioInteractionGroup = "Default"
+		trySet(em, "AcousticSimulationEnabled", Config.snd_acousticSim ~= false)
+		em.Parent = att
+		att.Parent = root
+		st.att, st.emitter, st.range = att, em, nil
+		if not st.player then
+			local p = Instance.new("AudioPlayer")
+			p.Name = "NPCSteps"
+			p.Looping = true
+			p.Volume = 0
+			p.Parent = graph
+			st.player = p
+		end
+		if st.wire then st.wire:Destroy() end
+		st.wire = wire(st.player, em)
+	end
+	if st.range ~= def.range then
+		st.emitter:SetDistanceAttenuation(curveFor(def.range))
+		st.range = def.range
+	end
+
+	local p = st.player
+	if p.Asset ~= asset then
+		p.Asset = asset
+		p.TimePosition = 0
+	end
+	local ratio = st.speed / run
+	p.PlaybackSpeed = scaled(math.clamp((0.75 + ratio * 0.25) * (def.rate or 1), 0.25, 4))
+	p.Volume = math.clamp(def.volume * math.clamp(ratio, 0.3, 1) * (Config.volume or 1), 0, 10)
+	if not p.IsPlaying then p:Play() end
+end
+
+-- Every frame: quiet the NPCs no longer drawn (dead, out of the stream),
+-- and let go of the ones that are gone.
+local function sweepNpcSteps()
+	local now = os.clock()
+	for puppet, st in pairs(npcSteps) do
+		if not puppet.Parent then
+			dropNpcSteps(puppet)
+		elseif now - (st.seen or 0) > 0.25 then
+			if st.player and st.player.IsPlaying then st.player:Stop() end
+			st.pos = nil
+			st.speed = 0
+		end
+	end
+end
+
+--------------------------------------------------------------------
 -- UPDATE
 --------------------------------------------------------------------
 -- Falls back to these when the weapon doesn't define its own.
@@ -632,6 +750,7 @@ function Sounds.Update(deltaTime)
 	if not pool[1] then return end
 
 	followBody()
+	sweepNpcSteps()
 
 	local vel = State.velocity or Vector3.zero
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
