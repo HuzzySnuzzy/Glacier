@@ -1989,14 +1989,18 @@ function Visuals.Update(deltaTime)
 	-- and the hitboxes follow it.
 	local ownLean = State.isThirdPerson and lean or CFrame.identity
 
+	-- Our own arms and head follow the view too: seen in third person, and
+	-- measured into the pose the server builds our hitboxes from -- and the
+	-- held weapon's body offset moves them. JOINTS FIRST, ROOT LAST, as for
+	-- every other body (LookPose.Apply): placing the root is what puts the
+	-- limbs where the joints now say before the frame is drawn. The other
+	-- way round, a joint written after it showed a frame late or not at all.
+	LookPose.Apply(puppet, State.cameraY or 0, State.currentWeaponStats ~= nil, deltaTime)
+
 	puppet.PrimaryPart.CFrame = body.CFrame
 		* ownLean
 		* CFrame.new(0, targetHeightOffset + forcedHeight, 0)
 		* CFrame.Angles(State.currentPuppetPitch, 0, 0)
-
-	-- Our own arms and head follow the view too: seen in third person, and
-	-- measured into the pose the server builds our hitboxes from.
-	LookPose.Apply(puppet, State.cameraY or 0, State.currentWeaponStats ~= nil, deltaTime)
 
 	--------------------------------------------------------------
 	-- 2. SPEED + ANIMATION

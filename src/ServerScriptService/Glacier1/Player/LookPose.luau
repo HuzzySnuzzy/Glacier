@@ -39,9 +39,21 @@ local RATE = 18             -- easing, per second
 
 local rigs = setmetatable({}, { __mode = "k" })   -- [puppet] = rig
 
+-- Still this body's joints? Dressing a body, or anything else that rebuilds
+-- its limbs, leaves the old joints detached -- and writing those does
+-- nothing on screen.
+local function stillAttached(rig, puppet)
+	if #rig.joints == 0 then return false end
+	for _, entry in ipairs(rig.joints) do
+		local joint = entry.joint
+		if not joint.Parent or not joint.Part1 or not joint:IsDescendantOf(puppet) then return false end
+	end
+	return true
+end
+
 local function rigOf(puppet)
 	local rig = rigs[puppet]
-	if rig and #rig.joints > 0 then return rig end
+	if rig and stillAttached(rig, puppet) then return rig end
 
 	rig = { joints = {}, arm = 0, head = 0 }
 	for _, joint in ipairs(puppet:GetDescendants()) do
@@ -51,7 +63,7 @@ local function rigOf(puppet)
 			if kind then
 				-- Only C0's rotation is needed: it is what turns "about the
 				-- torso's side-to-side axis" into the joint's own frame.
-				table.insert(rig.joints, { joint = joint, kind = kind, rot = joint.C0.Rotation, c0 = joint.C0 })
+				table.insert(rig.joints, { joint = joint, kind = kind, rot = joint.C0.Rotation })
 			end
 		end
 	end
@@ -106,7 +118,8 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 			-- The body offset: Part1 = Part0 * offset * C0 * (aim, animation)
 			-- * C1^-1 -- in the torso's space, the same for both arms.
 			if offset and entry.kind == "arm" then
-				written = entry.c0:Inverse() * offset * entry.c0 * written
+				local c0 = joint.C0
+				written = c0:Inverse() * offset * c0 * written
 			end
 			entry.base = current
 			entry.written = written
