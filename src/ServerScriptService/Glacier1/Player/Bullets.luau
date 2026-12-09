@@ -158,7 +158,7 @@ local function drawTracer(from, to, stats)
 	tracerLife[i] = cfg.life or Config.cl_tracerLife or 0.06
 end
 
-local function drawImpact(pos, normal, material, stats)
+local function drawImpact(pos, normal, material, stats, noHole)
 	if Config.cl_impactFX == false then return end
 
 	local p = Instance.new("Part")
@@ -186,22 +186,26 @@ local function drawImpact(pos, normal, material, stats)
 	emitter:Emit(cfg.particles or Config.cl_impactParticles or 8)
 
 	-- Bullet hole. Decals accumulate, so cap the lifetime rather than letting
-	-- a long match fill the map with them.
-	if Config.cl_bulletHoles ~= false then
+	-- a long match fill the map with them. Not on a body (noHole): it moves
+	-- on, and the hole would hang in the air where it stood.
+	if Config.cl_bulletHoles ~= false and not noHole then
 		local hole = Instance.new("Part")
 		hole.Anchored = true
 		hole.CanCollide = false
 		hole.CanQuery = false
 		hole.CanTouch = false
 		hole.CastShadow = false
-		hole.Size = Vector3.new(0.25, 0.25, 0.05)
+		hole.Size = Vector3.new(0.25, 0.25, 0.02)
 		hole.Transparency = 1
-		hole.CFrame = CFrame.lookAt(pos + normal * 0.02, pos + normal * 2)
+		-- Facing out of the surface (LookVector = the normal), a hair off it.
+		hole.CFrame = CFrame.lookAt(pos + normal * 0.015, pos + normal * 2)
 		hole.Parent = fxFolder
 
+		-- On the FRONT face, the one the LookVector points out of. It was on
+		-- the back, which faces into the wall: no hole was ever seen.
 		local decal = Instance.new("Decal")
 		decal.Texture = Config.cl_bulletHoleTexture or "rbxassetid://6032220890"
-		decal.Face = Enum.NormalId.Back
+		decal.Face = Enum.NormalId.Front
 		decal.Parent = hole
 
 		GameClock.Debris(hole, Config.cl_bulletHoleLife or 12)
@@ -222,7 +226,7 @@ local function drawPath(path, muzzle, stats)
 			drawTracer(from, to, stats)
 			if seg.k == "body" then
 				local back = from - to
-				drawImpact(to, back.Magnitude > 1e-3 and back.Unit or Vector3.yAxis, nil, stats)
+				drawImpact(to, back.Magnitude > 1e-3 and back.Unit or Vector3.yAxis, nil, stats, true)
 			elseif seg.n then
 				drawImpact(to, seg.n, seg.m, stats)
 			end
