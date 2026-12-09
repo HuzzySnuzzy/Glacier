@@ -112,7 +112,7 @@ SoundKeys.MaterialSteps = {
 	Ice          = { id = 772157562,  speed = 1,    volume = 0.6 },
 	LeafyGrass   = { id = 3205597457, speed = 1,    volume = 2 },
 	Limestone    = { id = 277067660,  speed = 1,    volume = 0.35 },
-	Marble       = { id = 424216234,  speed = 1.65, volume = 0.3 },
+	Marble       = { id = 277067660,  speed = 1.65, volume = 0.3 },    -- Pavement's: 424216234 no longer loads
 	Metal        = { id = 3477114901, speed = 1.5,  volume = 0.35 },
 	CorrodedMetal= { id = 3477114901, speed = 1.5,  volume = 0.35 },   -- as Metal
 	Mud          = { id = 344520856,  speed = 1.25, volume = 0.75 },
