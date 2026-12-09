@@ -828,6 +828,11 @@ local function takeoff(track, airborne)
 	end
 end
 
+-- CROUCHED IN THE AIR (a duck-jump, a crouch off a ledge): the crouch, not
+-- the fall -- and moving, its walk at this fraction of the pace it would
+-- have on the ground, so the legs stay tucked and still move a little.
+local AIR_CROUCH_RATE = 0.35
+
 local function updateLocomotion(speed, isMoving)
 	local tracks = State.tracks
 	if not tracks or not tracks.Idle then return end
@@ -839,11 +844,19 @@ local function updateLocomotion(speed, isMoving)
 
 	-- ---- decide the state ----
 	local targetState = "Idle"
+	local airCrouch = false
 
 	if State.onLadder and tracks.Climb then
 		targetState = "Climb"
 	elseif (State.waterLevel or 0) >= 2 and not isGrounded and not State.waterJumpUntil and tracks.Swim then
 		targetState = "Swim"
+	elseif not isGrounded and State.isCrouching and not State.isProne and (tracks.CrouchWalk or tracks.CrouchIdle) then
+		airCrouch = true
+		if (isMoving and tracks.CrouchWalk) or not tracks.CrouchIdle then
+			targetState = "CrouchWalk"
+		else
+			targetState = "CrouchIdle"
+		end
 	elseif not isGrounded then
 		local since = (State.gameTime or 0) - (State.jumpStartTime or -math.huge)
 		targetState = (tracks.Jump and since >= 0 and since < JUMP_POSE_TIME) and "Jump" or "Fall"
@@ -860,6 +873,9 @@ local function updateLocomotion(speed, isMoving)
 	local ratio = (targetState == "Climb" and climbRatio())
 		or (targetState == "Swim" and swimRatio())
 		or (isCycleState(targetState) and cycleRatio(targetState, speed)) or 1
+	if airCrouch and targetState == "CrouchWalk" then
+		ratio = math.clamp(ratio * AIR_CROUCH_RATE, 0.12, 0.5)
+	end
 
 	-- Published for the PuppetSync packet.
 	Visuals.lastTargetState = targetState
@@ -879,7 +895,8 @@ local function updateLocomotion(speed, isMoving)
 	if isCycleState(baseState) then
 		safeSpeed(nextTrack, ratio)
 	end
-	if baseState ~= "Jump" then takeoff(tracks.Jump, not isGrounded) end
+	-- No take-off over a crouch in the air: the jump pose would undo it.
+	if baseState ~= "Jump" then takeoff(tracks.Jump, not isGrounded and not airCrouch) end
 
 	-- ---- puppet weapon layer ----
 	-- Same state name at higher priority. It keys only the right shoulder and
@@ -899,7 +916,8 @@ local function updateLocomotion(speed, isMoving)
 	-- ---- viewmodel base layer ----
 	local vmTracks = State.vmTracks
 	if vmTracks and vmTracks.Idle then
-		local vmTarget = targetState
+		-- The arms in view do what they do in any air: a crouch is legs.
+		local vmTarget = airCrouch and "Fall" or targetState
 		if not vmTracks[vmTarget] then
 			vmTarget = (vmTarget == "Sprint" or vmTarget == "CrouchWalk") and "Walk" or "Idle"
 			if not vmTracks[vmTarget] then vmTarget = "Idle" end
