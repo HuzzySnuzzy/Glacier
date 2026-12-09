@@ -134,13 +134,22 @@ top of the animation and the aim (a Vector3 for position only). Use it for a
 weapon whose first-person animations, played on a body, hold it where a
 body's arms should not be.
 
+**One arm at a time:** `bodyOffsetRight` and `bodyOffsetLeft` set that arm's
+own offset in place of `bodyOffset`. The weapon is in the right hand, so it
+goes where the right arm goes. Use `bodyOffsetLeft = CFrame.identity` to
+leave the left arm where its animation has it, for an animation that never
+touches it or already has it right.
+
 To find the numbers, hold the weapon in third person and run, with
 `sv_cheats 1`:
 
-- `weapon_bodyoffset x y z [rx ry rz]` (studs, degrees) moves it on every
-  body holding it, at once, and prints the line to paste into the module.
-- `weapon_bodyoffset` on its own shows the current one.
-- `weapon_bodyoffset_reset` goes back to the module's.
+- `weapon_bodyoffset x y z [rx ry rz]` (studs, degrees) moves both arms on
+  every body holding the weapon, at once, and prints the line to paste into
+  the module.
+- `weapon_bodyoffset_right` and `weapon_bodyoffset_left` do one arm.
+  `weapon_bodyoffset_left 0 0 0` leaves the left arm alone.
+- Any of them on its own shows the current value.
+- `weapon_bodyoffset_reset` goes back to the module's, all three.
 
 **First person, held like another weapon:** `holdLike = "Knife"` on the
 module makes your own hands hold it as that weapon is held: its viewmodel

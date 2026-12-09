@@ -249,15 +249,15 @@ end
 
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 
--- Every body holding `class`: its held model told the offset, which every
--- client's LookPose moves that body's arms by, next frame.
+-- Every body holding `class`: its held model told each arm's offset, which
+-- every client's LookPose moves that body's arms by, next frame.
 local function regrip(class)
 	local n = 0
 	for _, inst in ipairs(workspace:GetDescendants()) do
 		if inst.Name == "Holding" and inst:IsA("Model") then
 			local held = inst:GetAttribute("WeaponClass")
 			if type(held) == "string" and ItemRegistry.Class(held) == class then
-				inst:SetAttribute("BodyOffset", ItemRegistry.BodyOffset(class))
+				ItemRegistry.MarkBodyOffsets(inst, class)
 				n += 1
 			end
 		end
@@ -271,45 +271,58 @@ local function heldClass(player)
 	return class and ItemRegistry.Class(class) or nil
 end
 
-local function moduleLine(class, cf)
+local function moduleLine(class, cf, part)
+	local field = ItemRegistry.BODY_FIELD[part] or "bodyOffset"
+	if not cf then return ("%s not set (in %s's module)"):format(field, class) end
 	local p = cf.Position
 	local rx, ry, rz = cf:ToEulerAnglesXYZ()
 	local function n(v) return (math.floor(v * 1000 + 0.5) / 1000) end
-	return ("bodyOffset = CFrame.new(%s, %s, %s) * CFrame.Angles(math.rad(%s), math.rad(%s), math.rad(%s)),  -- in %s's module")
-		:format(n(p.X), n(p.Y), n(p.Z), n(math.deg(rx)), n(math.deg(ry)), n(math.deg(rz)), class)
+	return ("%s = CFrame.new(%s, %s, %s) * CFrame.Angles(math.rad(%s), math.rad(%s), math.rad(%s)),  -- in %s's module")
+		:format(field, n(p.X), n(p.Y), n(p.Z), n(math.deg(rx)), n(math.deg(ry)), n(math.deg(rz)), class)
 end
 
-Config.Command("weapon_bodyoffset", {
-	args = { "number?", "number?", "number?", "number?", "number?", "number?" },
-	flag = FLAG,
-	help = "move a body's arms, and the weapon in your hands with them: x y z (studs) [rx ry rz] (degrees), in the torso's space -- live on everyone; no numbers: show it",
-	run = function(ctx, x, y, z, rx, ry, rz)
-		local player = ctx and ctx.player
-		local class = heldClass(player)
-		if not class then return false, "hold the weapon first" end
-		if x == nil then
-			reply(ctx, "[weapon] " .. moduleLine(class, ItemRegistry.BodyOffset(class)))
+-- weapon_bodyoffset (both arms), _right, _left.
+local PARTS = {
+	{ suffix = "", part = "both", what = "both arms, and the weapon in your hands with them" },
+	{ suffix = "_right", part = "right", what = "the right arm (the weapon is in it), instead of bodyOffset" },
+	{ suffix = "_left", part = "left", what = "the left arm, instead of bodyOffset (0 0 0: leave it as its animation has it)" },
+}
+for _, entry in ipairs(PARTS) do
+	local part = entry.part
+	Config.Command("weapon_bodyoffset" .. entry.suffix, {
+		args = { "number?", "number?", "number?", "number?", "number?", "number?" },
+		flag = FLAG,
+		help = ("move a body's %s: x y z (studs) [rx ry rz] (degrees), in the torso's space -- live on everyone; no numbers: show it"):format(entry.what),
+		run = function(ctx, x, y, z, rx, ry, rz)
+			local player = ctx and ctx.player
+			local class = heldClass(player)
+			if not class then return false, "hold the weapon first" end
+			if x == nil then
+				reply(ctx, "[weapon] " .. moduleLine(class, ItemRegistry.BodyOffsetPart(class, part), part))
+				return true
+			end
+			local cf = CFrame.new(x, y or 0, z or 0)
+				* CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0))
+			ItemRegistry.SetBodyOffset(class, cf, part)
+			local n = regrip(class)
+			reply(ctx, ("[weapon] %d bod%s moved. To keep it: %s"):format(n, n == 1 and "y" or "ies", moduleLine(class, cf, part)))
 			return true
-		end
-		local cf = CFrame.new(x, y or 0, z or 0)
-			* CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0))
-		ItemRegistry.SetBodyOffset(class, cf)
-		local n = regrip(class)
-		reply(ctx, ("[weapon] %d bod%s moved. To keep it: %s"):format(n, n == 1 and "y" or "ies", moduleLine(class, cf)))
-		return true
-	end,
-})
+		end,
+	})
+end
 
 Config.Command("weapon_bodyoffset_reset", {
 	args = {},
 	flag = FLAG,
-	help = "the weapon in your hands back to its module's bodyOffset (drops weapon_bodyoffset's)",
+	help = "the weapon in your hands back to its module's bodyOffset, bodyOffsetRight and bodyOffsetLeft (drops the console's)",
 	run = function(ctx)
 		local class = heldClass(ctx and ctx.player)
 		if not class then return false, "hold the weapon first" end
-		ItemRegistry.SetBodyOffset(class, nil)
+		ItemRegistry.SetBodyOffset(class, nil, "all")
 		regrip(class)
-		reply(ctx, "[weapon] " .. moduleLine(class, ItemRegistry.BodyOffset(class)))
+		for _, entry in ipairs(PARTS) do
+			reply(ctx, "[weapon] " .. moduleLine(class, ItemRegistry.BodyOffsetPart(class, entry.part), entry.part))
+		end
 		return true
 	end,
 })

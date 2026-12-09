@@ -369,33 +369,75 @@ end
 -- In the viewmodel, an item held like another also gets, as a second value,
 -- that weapon's handle name, for the caller to give this handle whichever
 -- of 1-3 placed it: that weapon's animations move the part of that name.
--- WHERE A BODY HOLDS IT, moved: `bodyOffset` on the module -- a CFrame (or a
--- Vector3, position only) in the TORSO's space (x right, y up, z back) that
--- moves both arms, and so the weapon in them, together: for a weapon whose
--- first-person animations hold it where a body's arms should not be. Bodies
--- only -- your own in third person, everyone else's view of you, an NPC's;
--- the viewmodel never. The server puts it on the held model (BodyOffset
--- attribute) and every client's LookPose moves the shoulders by it. A live
--- override (the console's weapon_bodyoffset, on the server) wins while it
+-- WHERE A BODY HOLDS IT, moved: on the module, CFrames (or Vector3s,
+-- position only) in the TORSO's space (x right, y up, z back):
+--
+--   bodyOffset        both arms, and so the weapon in them, together
+--   bodyOffsetRight   the right arm's own instead (the weapon is in it)
+--   bodyOffsetLeft    the left arm's own instead -- CFrame.identity to leave
+--                     it where its animation has it
+--
+-- For a weapon whose first-person animations hold it where a body's arms
+-- should not be. Bodies only -- your own in third person, everyone else's
+-- view of you, an NPC's; the viewmodel never. The server puts each arm's on
+-- the held model (BodyOffsetRight / BodyOffsetLeft attributes) and every
+-- client's LookPose moves that shoulder by it. A live override (the
+-- console's weapon_bodyoffset[_left|_right], on the server) wins while it
 -- runs.
-local bodyOverrides = {}   -- [class] = CFrame
+local bodyOverrides = {}   -- [class] = { both, left, right } (false: explicitly none)
+local BODY_FIELD = { both = "bodyOffset", left = "bodyOffsetLeft", right = "bodyOffsetRight" }
+ItemRegistry.BODY_FIELD = BODY_FIELD
 
-function ItemRegistry.BodyOffset(name)
-	local class, stats = ItemRegistry.Resolve(name)
-	local over = class and bodyOverrides[class]
-	if over then return over end
-	local o = type(stats) == "table" and stats.bodyOffset or nil
+local function asOffset(o)
 	if typeof(o) == "CFrame" then return o end
 	if typeof(o) == "Vector3" then return CFrame.new(o) end
-	return CFrame.identity
+	return nil
 end
 
--- nil clears it (back to the module's).
-function ItemRegistry.SetBodyOffset(name, cf)
+-- One of them ("both", "left", "right") as set -- override, else module --
+-- or nil where it is not set.
+function ItemRegistry.BodyOffsetPart(name, part)
+	part = BODY_FIELD[part] and part or "both"
+	local class, stats = ItemRegistry.Resolve(name)
+	local over = class and bodyOverrides[class]
+	if over and over[part] ~= nil then return over[part] end
+	return asOffset(type(stats) == "table" and stats[BODY_FIELD[part]] or nil)
+end
+
+-- What each arm is moved by: its own if set, else bodyOffset, else nothing.
+-- Returns right, left.
+function ItemRegistry.ArmOffsets(name)
+	local both = ItemRegistry.BodyOffsetPart(name, "both") or CFrame.identity
+	local right = ItemRegistry.BodyOffsetPart(name, "right") or both
+	local left = ItemRegistry.BodyOffsetPart(name, "left") or both
+	return right, left
+end
+
+function ItemRegistry.BodyOffset(name)
+	return ItemRegistry.BodyOffsetPart(name, "both") or CFrame.identity
+end
+
+-- A live override for one part ("both" by default); nil clears that part
+-- (back to the module's); part "all" clears every one.
+function ItemRegistry.SetBodyOffset(name, cf, part)
 	local class = ItemRegistry.Resolve(name)
 	if not class then return false end
-	bodyOverrides[class] = (typeof(cf) == "CFrame") and cf or nil
+	if part == "all" then
+		bodyOverrides[class] = nil
+		return true
+	end
+	part = BODY_FIELD[part] and part or "both"
+	local over = bodyOverrides[class] or {}
+	over[part] = (typeof(cf) == "CFrame") and cf or nil
+	bodyOverrides[class] = next(over) and over or nil
 	return true
+end
+
+-- The held model told each arm's offset, for every client's LookPose.
+function ItemRegistry.MarkBodyOffsets(holding, name)
+	local right, left = ItemRegistry.ArmOffsets(name)
+	holding:SetAttribute("BodyOffsetRight", right)
+	holding:SetAttribute("BodyOffsetLeft", left)
 end
 
 local function gripFor(name, handle, armGrip, view, fallback)

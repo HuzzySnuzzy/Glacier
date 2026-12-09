@@ -15,11 +15,12 @@
 -- Arms aim only while something is held -- empty hands swing as the walk
 -- has them. The head always follows, at a share of the pitch.
 --
--- AND THE WEAPON'S BODY OFFSET (its module's bodyOffset, which the server
--- puts on the held model as BodyOffset): both arms, and so the weapon in the
--- right hand, moved together in the torso's space, on top of the animation
--- and the aim -- for a weapon whose first-person animations hold it where a
--- body's arms should not be.
+-- AND THE WEAPON'S BODY OFFSETS (its module's bodyOffset, bodyOffsetRight,
+-- bodyOffsetLeft, which the server puts on the held model as BodyOffsetRight
+-- and BodyOffsetLeft): each arm -- and so the weapon in the right hand --
+-- moved in the torso's space, on top of the animation and the aim, for a
+-- weapon whose first-person animations hold it where a body's arms should
+-- not be.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -63,7 +64,8 @@ local function rigOf(puppet)
 			if kind then
 				-- Only C0's rotation is needed: it is what turns "about the
 				-- torso's side-to-side axis" into the joint's own frame.
-				table.insert(rig.joints, { joint = joint, kind = kind, rot = joint.C0.Rotation })
+				local side = string.find(name, "Left", 1, true) and "left" or "right"
+				table.insert(rig.joints, { joint = joint, kind = kind, side = side, rot = joint.C0.Rotation })
 			end
 		end
 	end
@@ -97,10 +99,13 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	rig.arm += ((holding and pitch or 0) - rig.arm) * ease
 	rig.head += (pitch * HEAD_SHARE - rig.head) * ease
 
-	local offset = nil
 	local held = puppet:FindFirstChild("Holding")
-	local o = held and held:GetAttribute("BodyOffset")
-	if typeof(o) == "CFrame" and o ~= CFrame.identity then offset = o end
+	local function offsetOf(attr)
+		local o = held and held:GetAttribute(attr)
+		if typeof(o) == "CFrame" and o ~= CFrame.identity then return o end
+		return nil
+	end
+	local rightOffset, leftOffset = offsetOf("BodyOffsetRight"), offsetOf("BodyOffsetLeft")
 
 	for _, entry in ipairs(rig.joints) do
 		local joint = entry.joint
@@ -115,9 +120,10 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 			local angle = entry.kind == "arm" and rig.arm or rig.head
 			local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
 			local written = turn * current
-			-- The body offset: Part1 = Part0 * offset * C0 * (aim, animation)
-			-- * C1^-1 -- in the torso's space, the same for both arms.
-			if offset and entry.kind == "arm" then
+			-- The arm's body offset: Part1 = Part0 * offset * C0 * (aim,
+			-- animation) * C1^-1 -- in the torso's space.
+			local offset = entry.kind == "arm" and (entry.side == "left" and leftOffset or rightOffset) or nil
+			if offset then
 				local c0 = joint.C0
 				written = c0:Inverse() * offset * c0 * written
 			end
