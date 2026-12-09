@@ -111,6 +111,9 @@ end
 -- list, which is bounded by sv_vehicle_maxcount and only walked on enter,
 -- exit, death and disconnect -- never per frame.
 local function seatOf(plr)
+	-- Only players sit. PlayerKilled also fires for an NPC (its puppet) and
+	-- a dummy, which have no UserId: reading one is an error.
+	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return nil end
 	for model, entry in pairs(vehicles) do
 		for i = 1, #entry.rig.seats do
 			if model:GetAttribute(seatAttribute(i)) == plr.UserId then
@@ -770,6 +773,8 @@ Players.PlayerRemoving:Connect(function(plr)
 end)
 
 local function onDeath(plr)
+	-- NPCs and dummies die on this signal too, and never sit.
+	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return end
 	if seatOf(plr) then tryExit(plr, true) end
 end
 
