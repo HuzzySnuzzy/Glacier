@@ -1933,59 +1933,23 @@ local function thirdPersonCamera(base, bodyScale, deltaTime)
 end
 
 -- SEE THROUGH YOURSELF in third person: your body, what it wears and what
--- it holds go see-through while they are in the way of what you look at.
+-- it holds go see-through while you are in the way of what you look at.
+-- Judged by your COLLISION HULL (State.playerBody, "<id>RawBody"), never
+-- the drawn body: the body leans when you strafe, swings its arms, legs and
+-- tail as you run, and tests against it faded you on every stride and
+-- every sidestep. The hull is an upright box that does neither.
 --
---   * the camera INSIDE any of it (a wall pushed it into your hair):
---     cl_thirdperson_fadeinside, 0.95;
---   * the camera CLOSE -- nearer than cl_thirdperson_fadedist (5) studs to
---     your head or torso -- or what you aim at HIDDEN behind your head,
---     torso or what is on your head (hair, a hat): the line from the camera
---     to the shot's landing point (Crosshair, State.thirdAimPoint) passes
---     through one of them: cl_thirdperson_fadeamount, 0.75.
+--   * the camera INSIDE the hull: cl_thirdperson_fadeinside, 0.95;
+--   * the camera CLOSE to it -- nearer than cl_thirdperson_fadedist (5)
+--     studs -- or what you aim at HIDDEN behind it: the line from the
+--     camera to the shot's landing point (Crosshair, State.thirdAimPoint)
+--     passes through it: cl_thirdperson_fadeamount, 0.75.
 --
--- Only the STEADY parts for those two: arms, legs and a tail swing as you
--- run, crossed the line every stride, and the body pulsed. And once faded
--- it HOLDS a moment (SELF_FADE_HOLD) before clearing, so a flicker does not
--- show. Exact, part by part (each part's own box): a crosshair beside your
--- head, with its target in plain sight, leaves you solid. Character draws
--- it, from State.selfFade; cl_thirdperson_fade 0 turns it off.
-local STEADY_PARTS = { Head = true, Torso = true, UpperTorso = true, LowerTorso = true }
-local HEAD_ATTACHMENTS = { HairAttachment = true, HatAttachment = true,
-	FaceFrontAttachment = true, FaceCenterAttachment = true }
+-- Once faded it HOLDS a moment (SELF_FADE_HOLD) before clearing, so a
+-- flicker does not show. Character draws it, from State.selfFade;
+-- cl_thirdperson_fade 0 turns it off.
 local SELF_FADE_HOLD = 0.4
 local selfFade, heldWant, heldUntil = 0, 0, 0
-local allParts, steadyParts, partsFor, partsAt = {}, {}, nil, 0
-
--- Is this accessory part worn on the head (hair, a hat, glasses)?
-local function onHead(part)
-	if not part:FindFirstAncestorOfClass("Accessory") then return false end
-	for _, child in ipairs(part:GetChildren()) do
-		if child:IsA("Attachment") and HEAD_ATTACHMENTS[child.Name] then return true end
-		if child:IsA("JointInstance") then
-			local other = (child.Part0 == part) and child.Part1 or child.Part0
-			if other and other.Name == "Head" then return true end
-		end
-	end
-	return false
-end
-
--- Every drawn part of you (not the root), and the steady ones among them,
--- refreshed every second: dressing and equipping change them.
-local function partsOf(puppet)
-	local now = os.clock()
-	if partsFor ~= puppet or now - partsAt > 1 then
-		partsFor, partsAt = puppet, now
-		table.clear(allParts)
-		table.clear(steadyParts)
-		for _, d in ipairs(puppet:GetDescendants()) do
-			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-				table.insert(allParts, d)
-				if STEADY_PARTS[d.Name] or onHead(d) then table.insert(steadyParts, d) end
-			end
-		end
-	end
-	return allParts, steadyParts
-end
 
 -- Where a ray first enters a part's box (studs along `dir`, a unit
 -- vector), or nil. Slabs, in the part's own space.
@@ -2018,42 +1982,24 @@ local function distToBox(point, part)
 	return (p - q).Magnitude
 end
 
-local function updateSelfFade(cam, puppet, bodyScale, deltaTime)
+local function updateSelfFade(cam, _puppet, bodyScale, deltaTime)
 	local raw = 0
-	if State.isThirdPerson and State.inVehicle ~= true and Config.cl_thirdperson_fade ~= false then
+	local hull = State.playerBody
+	if hull and hull.Parent and State.isThirdPerson and State.inVehicle ~= true
+		and Config.cl_thirdperson_fade ~= false then
 		local camPos = cam.CFrame.Position
-		local all, steady = partsOf(puppet)
-		local inside = false
-		for _, part in ipairs(all) do
-			if part.Parent and distToBox(camPos, part) <= 0.15 * bodyScale then
-				inside = true
-				break
-			end
-		end
-		if inside then
+		local dist = distToBox(camPos, hull)
+		if dist <= 0.15 * bodyScale then
 			raw = tonumber(Config.cl_thirdperson_fadeinside) or 0.95
 		else
-			local near = (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
-			local blocked = false
-			for _, part in ipairs(steady) do
-				if part.Parent and STEADY_PARTS[part.Name] and distToBox(camPos, part) < near then
-					blocked = true
-					break
-				end
-			end
+			local blocked = dist < (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
 			local aim = State.thirdAimPoint
 			if not blocked and typeof(aim) == "Vector3" then
 				local toAim = aim - camPos
 				local far = toAim.Magnitude
 				if far > 0.1 then
-					local dir = toAim / far
-					for _, part in ipairs(steady) do
-						local t = part.Parent and rayIntoBox(camPos, dir, part, 0.05 * bodyScale)
-						if t and t < far then
-							blocked = true
-							break
-						end
-					end
+					local t = rayIntoBox(camPos, toAim / far, hull, 0)
+					blocked = t ~= nil and t < far
 				end
 			end
 			if blocked then raw = tonumber(Config.cl_thirdperson_fadeamount) or 0.75 end
