@@ -1856,6 +1856,11 @@ local ceilingParams = RaycastParams.new()
 ceilingParams.FilterType = Enum.RaycastFilterType.Exclude
 ceilingParams.RespectCanCollide = true
 local ceilingFilterAt = -math.huge
+-- The third-person camera's: the same, and water is no wall to it.
+local thirdParams = RaycastParams.new()
+thirdParams.FilterType = Enum.RaycastFilterType.Exclude
+thirdParams.RespectCanCollide = true
+thirdParams.IgnoreWater = true
 
 local function ceilingFilter()
 	if os.clock() - ceilingFilterAt < 0.5 then return ceilingParams end
@@ -1872,7 +1877,37 @@ local function ceilingFilter()
 		if list[i] then table.insert(ignore, list[i]) end
 	end
 	ceilingParams.FilterDescendantsInstances = ignore
+	thirdParams.FilterDescendantsInstances = ignore
 	return ceilingParams
+end
+
+-- THE THIRD-PERSON CAMERA, over your shoulder and held out of walls: a ball
+-- swept from your eyes to where it wants to be stops short of anything solid
+-- (bodies, effects, water and whatever you can walk through are no wall).
+-- In at once, so a wall is never seen from inside; back out smoothly once
+-- the way is clear. cl_thirdperson_collide 0: through everything, as before.
+local THIRD_RADIUS = 0.5
+local thirdShown = nil   -- the part of the full offset in use, 0..1
+
+local function thirdPersonCamera(base, bodyScale, deltaTime)
+	local offset = Vector3.new(2 * bodyScale, 0, 10 * bodyScale)
+	local allowed = 1
+	if Config.cl_thirdperson_collide ~= false then
+		ceilingFilter()
+		local origin = base.Position
+		local delta = (base * CFrame.new(offset)).Position - origin
+		local length = delta.Magnitude
+		if length > 1e-3 then
+			local hit = workspace:Spherecast(origin, THIRD_RADIUS * bodyScale, delta, thirdParams)
+			if hit then allowed = math.clamp(hit.Distance / length, 0, 1) end
+		end
+	end
+	if not thirdShown or allowed < thirdShown then
+		thirdShown = allowed
+	else
+		thirdShown += (allowed - thirdShown) * (1 - math.exp(-8 * deltaTime))
+	end
+	return base * CFrame.new(offset * thirdShown)
 end
 
 local rollShown = 0
@@ -2076,8 +2111,9 @@ function Visuals.Update(deltaTime)
 	ViewSway.Update(deltaTime, speed)
 
 	if State.isThirdPerson then
-		cam.CFrame = baseCamCFrame * CFrame.new(2 * bodyScale, 0, 10 * bodyScale)
+		cam.CFrame = thirdPersonCamera(baseCamCFrame, bodyScale, deltaTime)
 	else
+		thirdShown = nil   -- next time, it starts where it may be
 		cam.CFrame = baseCamCFrame * ViewBob.camOffset
 	end
 	guard("underwater", updateUnderwater, cam)
