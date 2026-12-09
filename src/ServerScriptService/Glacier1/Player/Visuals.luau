@@ -1934,38 +1934,54 @@ end
 --
 --   * the camera INSIDE any of it (a wall pushed it into your hair):
 --     cl_thirdperson_fadeinside, 0.95;
---   * the camera CLOSE to your body -- nearer than cl_thirdperson_fadedist
---     (5) studs to the surface of your head, torso or limbs -- or what you
---     aim at HIDDEN behind you: the line from the camera to the shot's
---     landing point (Crosshair, State.thirdAimPoint) passes through any part
---     of you, accessories included: cl_thirdperson_fadeamount, 0.75.
+--   * the camera CLOSE -- nearer than cl_thirdperson_fadedist (5) studs to
+--     your head or torso -- or what you aim at HIDDEN behind your head,
+--     torso or what is on your head (hair, a hat): the line from the camera
+--     to the shot's landing point (Crosshair, State.thirdAimPoint) passes
+--     through one of them: cl_thirdperson_fadeamount, 0.75.
 --
--- Exact, part by part (each part's own box): a crosshair beside your head,
--- with its target in plain sight, leaves you solid. Eased in and out.
--- Character draws it, from State.selfFade; cl_thirdperson_fade 0 turns it
--- off.
-local CORE_PARTS = { Head = true, Torso = true, ["Left Arm"] = true, ["Right Arm"] = true,
-	["Left Leg"] = true, ["Right Leg"] = true, UpperTorso = true, LowerTorso = true,
-	LeftUpperArm = true, RightUpperArm = true, LeftLowerArm = true, RightLowerArm = true,
-	LeftUpperLeg = true, RightUpperLeg = true, LeftLowerLeg = true, RightLowerLeg = true,
-	LeftHand = true, RightHand = true, LeftFoot = true, RightFoot = true }
-local selfFade = 0
-local selfParts, selfPartsOf, selfPartsAt = {}, nil, 0
+-- Only the STEADY parts for those two: arms, legs and a tail swing as you
+-- run, crossed the line every stride, and the body pulsed. And once faded
+-- it HOLDS a moment (SELF_FADE_HOLD) before clearing, so a flicker does not
+-- show. Exact, part by part (each part's own box): a crosshair beside your
+-- head, with its target in plain sight, leaves you solid. Character draws
+-- it, from State.selfFade; cl_thirdperson_fade 0 turns it off.
+local STEADY_PARTS = { Head = true, Torso = true, UpperTorso = true, LowerTorso = true }
+local HEAD_ATTACHMENTS = { HairAttachment = true, HatAttachment = true,
+	FaceFrontAttachment = true, FaceCenterAttachment = true }
+local SELF_FADE_HOLD = 0.4
+local selfFade, heldWant, heldUntil = 0, 0, 0
+local allParts, steadyParts, partsFor, partsAt = {}, {}, nil, 0
 
--- Every part of you that is drawn (not the root), refreshed every second:
--- dressing and equipping change it.
+-- Is this accessory part worn on the head (hair, a hat, glasses)?
+local function onHead(part)
+	if not part:FindFirstAncestorOfClass("Accessory") then return false end
+	for _, child in ipairs(part:GetChildren()) do
+		if child:IsA("Attachment") and HEAD_ATTACHMENTS[child.Name] then return true end
+		if child:IsA("JointInstance") then
+			local other = (child.Part0 == part) and child.Part1 or child.Part0
+			if other and other.Name == "Head" then return true end
+		end
+	end
+	return false
+end
+
+-- Every drawn part of you (not the root), and the steady ones among them,
+-- refreshed every second: dressing and equipping change them.
 local function partsOf(puppet)
 	local now = os.clock()
-	if selfPartsOf ~= puppet or now - selfPartsAt > 1 then
-		selfPartsOf, selfPartsAt = puppet, now
-		table.clear(selfParts)
+	if partsFor ~= puppet or now - partsAt > 1 then
+		partsFor, partsAt = puppet, now
+		table.clear(allParts)
+		table.clear(steadyParts)
 		for _, d in ipairs(puppet:GetDescendants()) do
 			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-				table.insert(selfParts, d)
+				table.insert(allParts, d)
+				if STEADY_PARTS[d.Name] or onHead(d) then table.insert(steadyParts, d) end
 			end
 		end
 	end
-	return selfParts
+	return allParts, steadyParts
 end
 
 -- Where a ray first enters a part's box (studs along `dir`, a unit
@@ -2000,48 +2016,55 @@ local function distToBox(point, part)
 end
 
 local function updateSelfFade(cam, puppet, bodyScale, deltaTime)
-	local want = 0
+	local raw = 0
 	if State.isThirdPerson and State.inVehicle ~= true and Config.cl_thirdperson_fade ~= false then
 		local camPos = cam.CFrame.Position
-		local parts = partsOf(puppet)
-		local near = (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
-		local inside, close = false, false
-		for _, part in ipairs(parts) do
-			if part.Parent then
-				local dist = distToBox(camPos, part)
-				if dist <= 0.15 * bodyScale then
-					inside = true
-					break
-				elseif CORE_PARTS[part.Name] and dist < near then
-					close = true
-				end
+		local all, steady = partsOf(puppet)
+		local inside = false
+		for _, part in ipairs(all) do
+			if part.Parent and distToBox(camPos, part) <= 0.15 * bodyScale then
+				inside = true
+				break
 			end
 		end
 		if inside then
-			want = tonumber(Config.cl_thirdperson_fadeinside) or 0.95
+			raw = tonumber(Config.cl_thirdperson_fadeinside) or 0.95
 		else
-			local hidden = false
+			local near = (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
+			local blocked = false
+			for _, part in ipairs(steady) do
+				if part.Parent and STEADY_PARTS[part.Name] and distToBox(camPos, part) < near then
+					blocked = true
+					break
+				end
+			end
 			local aim = State.thirdAimPoint
-			if not close and typeof(aim) == "Vector3" then
+			if not blocked and typeof(aim) == "Vector3" then
 				local toAim = aim - camPos
 				local far = toAim.Magnitude
 				if far > 0.1 then
 					local dir = toAim / far
-					for _, part in ipairs(parts) do
+					for _, part in ipairs(steady) do
 						local t = part.Parent and rayIntoBox(camPos, dir, part, 0.05 * bodyScale)
 						if t and t < far then
-							hidden = true
+							blocked = true
 							break
 						end
 					end
 				end
 			end
-			if close or hidden then want = tonumber(Config.cl_thirdperson_fadeamount) or 0.75 end
+			if blocked then raw = tonumber(Config.cl_thirdperson_fadeamount) or 0.75 end
 		end
 	end
-	want = math.clamp(want, 0, 1)
-	selfFade += (want - selfFade) * (1 - math.exp(-12 * deltaTime))
-	if math.abs(selfFade - want) < 0.005 then selfFade = want end
+	raw = math.clamp(raw, 0, 1)
+
+	-- Held: up at once, down only once it has stayed down a moment.
+	local now = os.clock()
+	if raw >= heldWant or now >= heldUntil then heldWant = raw end
+	if raw > 0 and raw >= heldWant then heldUntil = now + SELF_FADE_HOLD end
+
+	selfFade += (heldWant - selfFade) * (1 - math.exp(-10 * deltaTime))
+	if math.abs(selfFade - heldWant) < 0.005 then selfFade = heldWant end
 	State.selfFade = selfFade
 end
 
