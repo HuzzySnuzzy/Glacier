@@ -18,9 +18,12 @@
 -- AND THE WEAPON'S BODY OFFSETS (its module's bodyOffset, bodyOffsetRight,
 -- bodyOffsetLeft, which the server puts on the held model as BodyOffsetRight
 -- and BodyOffsetLeft): each arm -- and so the weapon in the right hand --
--- moved in the torso's space, on top of the animation and the aim, for a
--- weapon whose first-person animations hold it where a body's arms should
--- not be.
+-- moved in the torso's space, for a weapon whose first-person animations
+-- hold it where a body's arms should not be. Written into the shoulder's C0
+-- (here, on this client only), not its Transform: the Animator never touches
+-- C0, so the move holds through every frame of every animation whenever the
+-- body is drawn -- a Transform write shows only if the body is re-solved
+-- before the frame, which a body standing still is not.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -39,6 +42,9 @@ local MAX_PITCH = 80        -- degrees, either way
 local RATE = 18             -- easing, per second
 
 local rigs = setmetatable({}, { __mode = "k" })   -- [puppet] = rig
+-- [joint] = its C0 as built, before any body offset: what the offset is
+-- laid on, and what the aim turns about, however often the rig is rebuilt.
+local baseC0 = setmetatable({}, { __mode = "k" })
 
 -- Still this body's joints? Dressing a body, or anything else that rebuilds
 -- its limbs, leaves the old joints detached -- and writing those does
@@ -65,7 +71,8 @@ local function rigOf(puppet)
 				-- Only C0's rotation is needed: it is what turns "about the
 				-- torso's side-to-side axis" into the joint's own frame.
 				local side = string.find(name, "Left", 1, true) and "left" or "right"
-				table.insert(rig.joints, { joint = joint, kind = kind, side = side, rot = joint.C0.Rotation })
+				baseC0[joint] = baseC0[joint] or joint.C0
+				table.insert(rig.joints, { joint = joint, kind = kind, side = side, rot = baseC0[joint].Rotation })
 			end
 		end
 	end
@@ -120,12 +127,14 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 			local angle = entry.kind == "arm" and rig.arm or rig.head
 			local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
 			local written = turn * current
-			-- The arm's body offset: Part1 = Part0 * offset * C0 * (aim,
-			-- animation) * C1^-1 -- in the torso's space.
-			local offset = entry.kind == "arm" and (entry.side == "left" and leftOffset or rightOffset) or nil
-			if offset then
-				local c0 = joint.C0
-				written = c0:Inverse() * offset * c0 * written
+			-- The arm's body offset, in its C0: Part1 = Part0 * offset * C0 *
+			-- (aim, animation) * C1^-1 -- in the torso's space. Back to the
+			-- C0 it was built with when there is none.
+			if entry.kind == "arm" then
+				local offset = entry.side == "left" and leftOffset or rightOffset
+				local base = baseC0[joint] or joint.C0
+				local want = offset and (offset * base) or base
+				if joint.C0 ~= want then joint.C0 = want end
 			end
 			entry.base = current
 			entry.written = written
