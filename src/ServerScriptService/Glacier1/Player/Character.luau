@@ -103,6 +103,9 @@
 		end
 
 		local whole = State.isThirdPerson or State.inVehicle == true
+		-- See-through while it is in the way in third person (Visuals,
+		-- updateSelfFade): this much, on everything drawn.
+		local fade = (State.isThirdPerson and State.inVehicle ~= true) and (tonumber(State.selfFade) or 0) or 0
 
 		for _, child in ipairs(puppet:GetDescendants()) do
 			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
@@ -120,9 +123,9 @@
 				else
 					visible = false   -- head, torso
 				end
-				child.LocalTransparencyModifier = visible and 0 or 1
+				child.LocalTransparencyModifier = visible and (whole and fade or 0) or 1
 			elseif child:IsA("Decal") and child.Name == "face" then
-				child.LocalTransparencyModifier = whole and 0 or 1
+				child.LocalTransparencyModifier = whole and fade or 1
 			end
 		end
 	end

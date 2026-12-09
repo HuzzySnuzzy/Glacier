@@ -639,6 +639,9 @@ Define("cl_crosshair_thirdperson_dist", 30, FCVAR.CLIENT) -- ...normal size this
 Define("cl_crosshair_thirdperson_min", 0.4, FCVAR.CLIENT) -- ...never smaller than this times its size
 Define("cl_crosshair_thirdperson_max", 1.5, FCVAR.CLIENT) -- ...nor bigger than this, up close
 Define("cl_thirdperson_collide", true, FCVAR.CLIENT)    -- the third-person camera stops short of walls; 0 goes through them
+Define("cl_thirdperson_fade", true, FCVAR.CLIENT)       -- your body goes see-through when in the way: camera close, or the crosshair on it
+Define("cl_thirdperson_fadedist", 5, FCVAR.CLIENT)      -- ...the camera nearer than this many studs
+Define("cl_thirdperson_fadeamount", 0.75, FCVAR.CLIENT) -- ...this see-through (0 solid, 1 gone)
 Define("cl_crosshairthickness", 2, FCVAR.CLIENT)
 Define("cl_crosshairsize", 7, FCVAR.CLIENT)
 Define("cl_crosshairgap", 4, FCVAR.CLIENT)

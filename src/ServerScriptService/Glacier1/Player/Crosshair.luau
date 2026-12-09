@@ -257,6 +257,7 @@ function Crosshair.Update(deltaTime)
 	gui.Enabled = visible
 	if not visible then
 		thirdAt, thirdScale = nil, nil
+		State.thirdCrosshairAt = nil
 		return
 	end
 
@@ -272,6 +273,7 @@ function Crosshair.Update(deltaTime)
 		thirdSpreadPx = spreadPx
 		if not point then
 			gui.Enabled = false
+			State.thirdCrosshairAt = nil
 			return
 		end
 		local ease = 1 - math.exp(-30 * deltaTime)
@@ -280,8 +282,10 @@ function Crosshair.Update(deltaTime)
 		local want = thirdScaleFor(depth)
 		thirdScale = thirdScale and (thirdScale + (want - thirdScale) * ease) or want
 		scale = thirdScale
+		State.thirdCrosshairAt = thirdAt   -- Visuals: fade your body when it is under this
 	else
 		thirdAt, thirdScale = nil, nil
+		State.thirdCrosshairAt = nil
 	end
 
 	-- SPRINTING with no firing from a sprint (wp_noFireWhileSprinting): the

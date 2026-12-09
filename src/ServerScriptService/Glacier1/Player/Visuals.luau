@@ -1907,7 +1907,62 @@ local function thirdPersonCamera(base, bodyScale, deltaTime)
 	else
 		thirdShown += (allowed - thirdShown) * (1 - math.exp(-8 * deltaTime))
 	end
+	State.thirdCamDist = (offset * thirdShown).Magnitude
 	return base * CFrame.new(offset * thirdShown)
+end
+
+-- SEE THROUGH YOURSELF in third person: your body, what it wears and what
+-- it holds go see-through (cl_thirdperson_fadeamount, 0.75) while it is in
+-- the way of what you are looking at -- the camera pulled in close against
+-- a wall (nearer than cl_thirdperson_fadedist studs), or the crosshair on
+-- or beside your body on screen. Eased in and out. Character draws it,
+-- from State.selfFade. cl_thirdperson_fade 0 turns it off.
+local SELF_PARTS = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg",
+	"UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg" }
+local selfFade = 0
+
+-- The crosshair (its screen point) on your body, or within a margin of it:
+-- the body's own limbs, projected -- not its bounding box, which a tail or
+-- a long accessory stretches over half the screen.
+local function crosshairOnBody(cam, puppet)
+	local at = State.thirdCrosshairAt
+	if typeof(at) ~= "Vector2" then return false end
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	local any = false
+	for _, name in ipairs(SELF_PARTS) do
+		local part = puppet:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			local h = part.Size * 0.5
+			for sx = -1, 1, 2 do
+				for sy = -1, 1, 2 do
+					for sz = -1, 1, 2 do
+						local p, inFront = cam:WorldToViewportPoint(part.CFrame * Vector3.new(h.X * sx, h.Y * sy, h.Z * sz))
+						if inFront or p.Z > 0 then
+							any = true
+							minX, maxX = math.min(minX, p.X), math.max(maxX, p.X)
+							minY, maxY = math.min(minY, p.Y), math.max(maxY, p.Y)
+						end
+					end
+				end
+			end
+		end
+	end
+	if not any then return false end
+	local margin = cam.ViewportSize.Y * 0.02
+	return at.X >= minX - margin and at.X <= maxX + margin and at.Y >= minY - margin and at.Y <= maxY + margin
+end
+
+local function updateSelfFade(cam, puppet, bodyScale, deltaTime)
+	local want = 0
+	if State.isThirdPerson and State.inVehicle ~= true and Config.cl_thirdperson_fade ~= false then
+		local near = (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
+		if (State.thirdCamDist or math.huge) < near or crosshairOnBody(cam, puppet) then
+			want = 1
+		end
+	end
+	selfFade += (want - selfFade) * (1 - math.exp(-12 * deltaTime))
+	if selfFade < 0.01 then selfFade = 0 end
+	State.selfFade = selfFade * math.clamp(tonumber(Config.cl_thirdperson_fadeamount) or 0.75, 0, 1)
 end
 
 local rollShown = 0
@@ -2118,8 +2173,10 @@ function Visuals.Update(deltaTime)
 		cam.CFrame = thirdPersonCamera(baseCamCFrame, bodyScale, deltaTime)
 	else
 		thirdShown = nil   -- next time, it starts where it may be
+		State.thirdCamDist = nil
 		cam.CFrame = baseCamCFrame * ViewBob.camOffset
 	end
+	updateSelfFade(cam, puppet, bodyScale, deltaTime)
 	guard("underwater", updateUnderwater, cam)
 
 	--------------------------------------------------------------

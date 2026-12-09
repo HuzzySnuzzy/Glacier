@@ -909,6 +909,8 @@ cvarToggle("Crosshair", "cl_crosshair_thirdperson", "Crosshair in third person",
 cvarSlider("Crosshair", "cl_crosshair_thirdperson_dist", "Third-person size by distance",
 	"Shrinks as what you aim at gets further away, as if painted on it: normal size this many studs from the camera. Off: always the same size.",
 	0, 100, 5, function(v) return v <= 0 and "off" or string.format("%d studs", v) end)
+cvarToggle("Crosshair", "cl_thirdperson_fade", "See through yourself in third person",
+	"Your body goes see-through while it is in the way: the camera pulled in close, or the crosshair on it.")
 cvarToggle("Crosshair", "cl_dynamiccrosshair", "Opens while moving")
 cvarSlider("Crosshair", "cl_crosshairsize", "Size", nil, 0, 20, 1,
 	function(v) return string.format("%d", v) end)
