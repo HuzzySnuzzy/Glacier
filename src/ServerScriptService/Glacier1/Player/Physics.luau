@@ -934,7 +934,9 @@ function Physics.Step(deltaTime)
 			State.isGrounded = true
 			groundNormal = groundHit.Normal
 			State.groundInstance = groundHit.Instance
-			State.groundMaterial = groundHit.Instance and groundHit.Instance.Material or nil
+			-- The cast's own: terrain's is the cell's (grass, sand), where
+			-- Terrain.Material is nothing useful.
+			State.groundMaterial = groundHit.Material or (groundHit.Instance and groundHit.Instance.Material) or nil
 			-- Source keeps the last known value while airborne rather than
 			-- resetting to 1, so a jump off ice still lands on ice.
 			State.surfaceFriction = SurfaceFrictionFor(groundHit.Instance)

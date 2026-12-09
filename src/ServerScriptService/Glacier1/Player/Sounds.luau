@@ -762,15 +762,19 @@ function Sounds.Update(deltaTime)
 	local silent = Config.cl_silentCrouch
 		and (State.isCrouching or State.isProne or State.isWalking)
 	local volScale = math.clamp(speed / Config.sv_maxspeed, 0.3, 1) * crouchScale()
-	local gain = (Config.cl_footstepVolume or 0.5) * ((def and def.gain) or 1)
+	-- Your own mix: the key's volume (as tuned per floor, SoundKeys), at
+	-- cl_footstepVolume's default 0.5 exactly that.
+	local gain = ((Config.cl_footstepVolume or 0.5) / 0.5) * ((def and def.volume) or 0.5)
 
 	if def and def.loop then
 		strideAccum = 0
 		if moving and not silent then
 			-- Pitch tracks speed so the stride rate matches how fast you
 			-- move; a sprint key's `rate` quickens it on top.
+			-- At a full run the key's own pace (its `rate`, the Sound's
+			-- PlaybackSpeed it was tuned at), slower as you walk slower.
 			local ratio = (speed / Config.sv_maxspeed) * (Config.cl_footstepRatio or 1)
-			Sounds.SetLoop("steps", key, (0.85 + ratio * 0.25) * (def.rate or 1), volScale, gain)
+			Sounds.SetLoop("steps", key, (0.75 + ratio * 0.25) * (def.rate or 1), volScale, gain)
 		else
 			Sounds.SetLoop("steps", nil)
 		end

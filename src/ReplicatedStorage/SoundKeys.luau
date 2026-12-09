@@ -88,7 +88,42 @@ SoundKeys.LoopChannels = {
 	item = true,     -- a held item's (a torch's crackle)
 }
 
+-- FOOTSTEPS ON EACH FLOOR: one walking track per material, as tuned on a
+-- Sound in Studio -- its asset, PlaybackSpeed and Volume, copied across.
+-- `speed` is the track's pace at a full run (Player/Sounds slows it as you
+-- walk slower); `volume` its loudness, as a Sound's Volume. A material
+-- given no id here is silent (Air). Each becomes two keys: step_<Material>
+-- and step_<Material>_sprint -- quicker, louder, heard further. A material
+-- not listed at all walks on step_default, or on MaterialStep below.
+SoundKeys.MaterialSteps = {
+	Air          = { id = nil,        speed = 1,    volume = 0.6 },
+	Asphalt      = { id = 277067660,  speed = 1,    volume = 0.35 },
+	Basalt       = { id = 277067660,  speed = 1.25, volume = 0.35 },
+	Brick        = { id = 277067660,  speed = 1.25, volume = 0.35 },
+	Cobblestone  = { id = 277067660,  speed = 1,    volume = 0.35 },
+	Concrete     = { id = 277067660,  speed = 1.25, volume = 0.35 },
+	CrackedLava  = { id = 772157562,  speed = 1,    volume = 0.6 },
+	DiamondPlate = { id = 3477114901, speed = 1.5,  volume = 0.35 },
+	Fabric       = { id = 1124822722, speed = 1.2,  volume = 0.25 },
+	Foil         = { id = 498010135,  speed = 1.75, volume = 0.6 },
+	ForceField   = { id = 498010135,  speed = 1.75, volume = 0.6 },
+	Glacier      = { id = 772157562,  speed = 1,    volume = 0.6 },
+	Glass        = { id = 1236071978, speed = 1.4,  volume = 0.6 },
+	Granite      = { id = 277067660,  speed = 1,    volume = 0.35 },
+	Grass        = { id = 3205597457, speed = 1,    volume = 2 },
+	Ground       = { id = 4085862552, speed = 1.17, volume = 0.75 },
+	Ice          = { id = 772157562,  speed = 1,    volume = 0.6 },
+	LeafyGrass   = { id = 3205597457, speed = 1,    volume = 2 },
+	Limestone    = { id = 277067660,  speed = 1,    volume = 0.35 },
+}
+
+-- How far each floor is heard: soft ones less far, metal further.
+local STEP_RANGE_SOFT = { Grass = true, LeafyGrass = true, Sand = true, Snow = true,
+	Fabric = true, Mud = true, Ground = true, Carpet = true }
+local STEP_RANGE_METAL = { Metal = true, DiamondPlate = true, CorrodedMetal = true, Foil = true }
+
 -- Material -> step key. Anything unlisted falls back to step_default.
+-- MaterialSteps (above) adds to it.
 SoundKeys.MaterialStep = {
 	[Enum.Material.Metal]        = "step_metal",
 	[Enum.Material.DiamondPlate] = "step_metal",
@@ -101,6 +136,28 @@ SoundKeys.MaterialStep = {
 	[Enum.Material.Wood]         = "step_default",
 	[Enum.Material.WoodPlanks]   = "step_default",
 }
+
+-- Each MaterialSteps entry -> its walking and sprinting keys, and the
+-- material -> key. Shared module: client and server make the same keys, so
+-- the relay accepts them and everyone hears them.
+for name, step in pairs(SoundKeys.MaterialSteps) do
+	local ok, material = pcall(function() return Enum.Material[name] end)
+	local key = "step_" .. name
+	if not ok or not material then
+		warn(("[SoundKeys] MaterialSteps: no material %q"):format(tostring(name)))
+	elseif step.id then
+		local range = STEP_RANGE_SOFT[name] and 60 or STEP_RANGE_METAL[name] and 110 or 90
+		local ids = { "rbxassetid://" .. tostring(step.id) }
+		local volume = tonumber(step.volume) or 0.5
+		local speed = tonumber(step.speed) or 1
+		SoundKeys.Defs[key] = { ids = ids, volume = volume, range = range, loop = true, rate = speed }
+		SoundKeys.Defs[key .. "_sprint"] = { ids = ids, volume = volume * 1.6, range = math.floor(range * 1.45),
+			loop = true, rate = speed * 1.15 }
+	else
+		SoundKeys.Defs[key] = { ids = {}, volume = 0, range = 0, loop = true }   -- silent
+	end
+	if ok and material then SoundKeys.MaterialStep[material] = key end
+end
 
 -- Sprinting: the material's `_sprint` key, when there is one.
 function SoundKeys.StepFor(material, sprinting)
