@@ -8115,6 +8115,123 @@
             "RespawnTime": 3,
             "Roam": 0
           }
+        },
+        {
+          "name": "Divider",
+          "className": "Model",
+          "children": [
+            {
+              "name": "Wall",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [
+                  2,
+                  10,
+                  80
+                ],
+                "CFrame": {
+                  "CFrame": {
+                    "position": [
+                      150,
+                      5,
+                      120
+                    ],
+                    "orientation": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        1
+                      ]
+                    ]
+                  }
+                },
+                "Color": [
+                  0.55,
+                  0.55,
+                  0.53
+                ],
+                "Material": "Concrete",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Switch",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [
+                  0.4,
+                  1.2,
+                  1
+                ],
+                "CFrame": {
+                  "CFrame": {
+                    "position": [
+                      97.8,
+                      8.6,
+                      128
+                    ],
+                    "orientation": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        1
+                      ]
+                    ]
+                  }
+                },
+                "Color": [
+                  0.35,
+                  0.78,
+                  0.43
+                ],
+                "Material": "SmoothPlastic",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "Tags": {
+                  "Tags": [
+                    "GlacierUse"
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "name": "Behavior",
+                  "className": "ModuleScript",
+                  "properties": {
+                    "Source": "-- Behavior: the arena's divider. +use raises or lowers the concrete wall\n-- down the middle of the arena (every other part of this model). Up, the\n-- two camps cannot see each other -- NPC sight only meets what collides --\n-- or shoot through 2 studs of concrete, so they stop fighting: quiet. Up\n-- when the map loads; set the switch's Up attribute false to start it down.\nlocal function apply(ctx, up)\n\tlocal switch = ctx.instance\n\tswitch:SetAttribute(\"Up\", up)\n\tswitch:SetAttribute(\"UseVerb\", up and \"Lower\" or \"Raise\")\n\tswitch.Color = up and Color3.fromRGB(90, 200, 110) or Color3.fromRGB(220, 80, 70)\n\tfor _, part in ipairs(switch.Parent:GetChildren()) do\n\t\tif part:IsA(\"BasePart\") and part ~= switch then\n\t\t\tpart.Transparency = up and 0 or 1\n\t\t\tpart.CanCollide = up\n\t\t\tpart.CanQuery = up\n\t\t\tpcall(function() part.AudioCanCollide = up end)\n\t\tend\n\tend\nend\n\nreturn {\n\tserver = {\n\t\tInit = function(ctx)\n\t\t\tapply(ctx, ctx.instance:GetAttribute(\"Up\") ~= false)\n\t\tend,\n\n\t\tOnUse = function(ctx)\n\t\t\tapply(ctx, not ctx.instance:GetAttribute(\"Up\"))\n\t\tend,\n\t},\n}\n"
+                  }
+                }
+              ],
+              "attributes": {
+                "UseVerb": "Lower",
+                "UseLabel": "Arena divider",
+                "Up": true
+              }
+            }
+          ]
         }
       ]
     },

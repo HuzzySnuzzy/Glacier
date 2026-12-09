@@ -88,7 +88,8 @@ Dev_Baseplate's arena is built from these (below).
 ### The arena (Dev_Baseplate)
 
 East of the shooting range, a walled yard where soldiers and zeds fight
-without end. They are Entropy Station's kinds, so load that pack first:
+without end -- once you lower the divider (below). They are Entropy
+Station's kinds, so load that pack first:
 `pack_load entropy`, or tick **Autoload** on Entropy_Station in Dev Tools'
 Packs tab.
 
@@ -102,6 +103,11 @@ Packs tab.
 - **Watching:** from the stand outside the west wall (stairs up its west
   side). Nobody in the arena fights you. Jump in if you like; the ladder
   inside the west wall brings you back out.
+- **The divider:** a concrete wall down the middle, up when the map loads,
+  so the two camps cannot see each other and stay quiet. The switch on the
+  stand's parapet (`[E] Lower Arena divider`) drops it and the fight starts;
+  press it again to raise it. Green is up, red is down. Its `Up` attribute
+  sets how it starts.
 
 The numbers are the spawners' attributes: change `Count` and
 `RespawnTime` to tip the balance.
