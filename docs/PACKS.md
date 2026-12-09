@@ -120,6 +120,28 @@ A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
 With neither (a placeholder box), others see it held at its centre.
 
+**Where a body holds it, nudged:** `bodyOffset` on the module moves the
+weapon in a body's hand only. That is your own body in third person, how
+everyone else sees you, and an NPC's. The first-person viewmodel is never
+moved.
+
+```lua
+bodyOffset = CFrame.new(0, 0.2, -0.4) * CFrame.Angles(math.rad(0), math.rad(90), math.rad(0)),
+```
+
+It is a CFrame in the fist's own space, applied after whatever the
+animation does to the hand (a Vector3 for position only). Use it for a
+weapon whose first-person animations, played on a body, leave it off the
+hands.
+
+To find the numbers, hold the weapon in third person and run, with
+`sv_cheats 1`:
+
+- `weapon_bodyoffset x y z [rx ry rz]` (studs, degrees) moves it on every
+  body holding it, at once, and prints the line to paste into the module.
+- `weapon_bodyoffset` on its own shows the current one.
+- `weapon_bodyoffset_reset` goes back to the module's.
+
 **First person, held like another weapon:** `holdLike = "Knife"` on the
 module makes your own hands hold it as that weapon is held: its viewmodel
 animations (when the item has none of its own), its grip, the item's longest

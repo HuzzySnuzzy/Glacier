@@ -386,6 +386,7 @@ local function attachWeapon(puppet, class)
 	local weapon = template:Clone()
 	weapon.Name = "Holding"
 	weapon:SetAttribute("IsEquippedWeapon", true)
+	weapon:SetAttribute("WeaponClass", class)   -- for weapon_bodyoffset, live
 	for _, d in ipairs(weapon:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.CanCollide = false

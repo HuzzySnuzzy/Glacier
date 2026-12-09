@@ -237,6 +237,82 @@ local function setSlot(slot)
 	end
 end
 
+--=====================================================================
+-- WHERE BODIES HOLD IT, LIVE
+--=====================================================================
+-- A weapon whose first-person animations leave it off a body's hands (in
+-- third person, and as everyone else sees you): nudge it here until it sits
+-- right on every body holding it, then paste the line this prints into the
+-- weapon's module. The offset is in the fist's own space, after the
+-- animation; the first-person viewmodel is never moved.
+
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+
+-- Every body holding `class`: its grip worked out again.
+local function regrip(class)
+	local n = 0
+	for _, inst in ipairs(workspace:GetDescendants()) do
+		if inst.Name == "WeaponGrip" and inst:IsA("Motor6D") and inst.Part1 then
+			local holding = inst.Part1:FindFirstAncestor("Holding")
+			local held = holding and holding:GetAttribute("WeaponClass")
+			if type(held) == "string" and ItemRegistry.Class(held) == class then
+				inst.C1 = ItemRegistry.GripFor(held, inst.Part1, inst.C0, "puppet")
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+local function heldClass(player)
+	local item = player and Glacier.GetSlot(player, Glacier.ActiveSlot(player))
+	local class = item and item.class
+	return class and ItemRegistry.Class(class) or nil
+end
+
+local function moduleLine(class, cf)
+	local p = cf.Position
+	local rx, ry, rz = cf:ToEulerAnglesXYZ()
+	local function n(v) return (math.floor(v * 1000 + 0.5) / 1000) end
+	return ("bodyOffset = CFrame.new(%s, %s, %s) * CFrame.Angles(math.rad(%s), math.rad(%s), math.rad(%s)),  -- in %s's module")
+		:format(n(p.X), n(p.Y), n(p.Z), n(math.deg(rx)), n(math.deg(ry)), n(math.deg(rz)), class)
+end
+
+Config.Command("weapon_bodyoffset", {
+	args = { "number?", "number?", "number?", "number?", "number?", "number?" },
+	flag = FLAG,
+	help = "where bodies hold the weapon in your hands: x y z (studs) [rx ry rz] (degrees), in the fist's space -- live on everyone; no numbers: show it",
+	run = function(ctx, x, y, z, rx, ry, rz)
+		local player = ctx and ctx.player
+		local class = heldClass(player)
+		if not class then return false, "hold the weapon first" end
+		if x == nil then
+			reply(ctx, "[weapon] " .. moduleLine(class, ItemRegistry.BodyOffset(class)))
+			return true
+		end
+		local cf = CFrame.new(x, y or 0, z or 0)
+			* CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0))
+		ItemRegistry.SetBodyOffset(class, cf)
+		local n = regrip(class)
+		reply(ctx, ("[weapon] %d bod%s moved. To keep it: %s"):format(n, n == 1 and "y" or "ies", moduleLine(class, cf)))
+		return true
+	end,
+})
+
+Config.Command("weapon_bodyoffset_reset", {
+	args = {},
+	flag = FLAG,
+	help = "the weapon in your hands back to its module's bodyOffset (drops weapon_bodyoffset's)",
+	run = function(ctx)
+		local class = heldClass(ctx and ctx.player)
+		if not class then return false, "hold the weapon first" end
+		ItemRegistry.SetBodyOffset(class, nil)
+		regrip(class)
+		reply(ctx, "[weapon] " .. moduleLine(class, ItemRegistry.BodyOffset(class)))
+		return true
+	end,
+})
+
 Config.Command("primary", {
 	args = { "string" },
 	flag = FLAG,

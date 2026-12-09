@@ -405,6 +405,7 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 
 	local weapon = template:Clone()
 	weapon:SetAttribute("IsEquippedWeapon", true)
+	weapon:SetAttribute("WeaponClass", weaponName)   -- for weapon_bodyoffset, live
 	weapon.Name = "Holding"
 	weapon.Parent = puppet
 

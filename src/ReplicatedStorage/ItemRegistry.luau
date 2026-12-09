@@ -369,7 +369,33 @@ end
 -- In the viewmodel, an item held like another also gets, as a second value,
 -- that weapon's handle name, for the caller to give this handle whichever
 -- of 1-3 placed it: that weapon's animations move the part of that name.
-function ItemRegistry.GripFor(name, handle, armGrip, view, fallback)
+-- WHERE A BODY HOLDS IT, nudged: `bodyOffset` on the module -- a CFrame (or
+-- a Vector3, position only) in the fist's own space, applied after whatever
+-- the animation does to the hand. For a weapon whose first-person animations
+-- leave it off a body's hands -- your own in third person, everyone else's
+-- view of you, an NPC's: the viewmodel is never moved by it. A live override
+-- (the console's weapon_bodyoffset, on the server) wins while it runs.
+local bodyOverrides = {}   -- [class] = CFrame
+
+function ItemRegistry.BodyOffset(name)
+	local class, stats = ItemRegistry.Resolve(name)
+	local over = class and bodyOverrides[class]
+	if over then return over end
+	local o = type(stats) == "table" and stats.bodyOffset or nil
+	if typeof(o) == "CFrame" then return o end
+	if typeof(o) == "Vector3" then return CFrame.new(o) end
+	return CFrame.identity
+end
+
+-- nil clears it (back to the module's).
+function ItemRegistry.SetBodyOffset(name, cf)
+	local class = ItemRegistry.Resolve(name)
+	if not class then return false end
+	bodyOverrides[class] = (typeof(cf) == "CFrame") and cf or nil
+	return true
+end
+
+local function gripFor(name, handle, armGrip, view, fallback)
 	local hold = nil
 	if view == "viewmodel" then
 		local ref = ItemRegistry.HoldLike(name, fallback)
@@ -390,6 +416,18 @@ function ItemRegistry.GripFor(name, handle, armGrip, view, fallback)
 	local extent = math.abs(out.X) * size.X + math.abs(out.Y) * size.Y + math.abs(out.Z) * size.Z
 	local inset = math.min(0.4, extent * 0.25)   -- how much of it is in the fist
 	return CFrame.new(-out * math.max(extent / 2 - inset, 0))
+end
+
+-- The grip joint's C1 for `name` held in `handle` at `armGrip`, for a
+-- "viewmodel" or a body ("puppet"), and the name the held part should take
+-- (holdLike). A body's carries its bodyOffset (above): the weapon ends up at
+-- arm * C0 * (animation) * bodyOffset * grip^-1.
+function ItemRegistry.GripFor(name, handle, armGrip, view, fallback)
+	local c1, rename = gripFor(name, handle, armGrip, view, fallback)
+	if view == "puppet" then
+		c1 = c1 * ItemRegistry.BodyOffset(name):Inverse()
+	end
+	return c1, rename
 end
 
 function ItemRegistry.All()
