@@ -81,6 +81,7 @@ local function thirdPersonPoint(spreadDeg)
 	local reach = math.min((State.currentWeaponStats and tonumber(State.currentWeaponStats.range)) or 500, 1000)
 	local hit = workspace:Raycast(eye, dir * reach, aimFilter())
 	local point = hit and hit.Position or (eye + dir * reach)
+	State.thirdAimPoint = point   -- Visuals: are you between the camera and this
 	local screen, onScreen = cam:WorldToViewportPoint(point)
 	if not onScreen or screen.Z <= 0 then return nil end
 
@@ -257,7 +258,7 @@ function Crosshair.Update(deltaTime)
 	gui.Enabled = visible
 	if not visible then
 		thirdAt, thirdScale = nil, nil
-		State.thirdCrosshairAt = nil
+		State.thirdAimPoint = nil
 		return
 	end
 
@@ -273,7 +274,6 @@ function Crosshair.Update(deltaTime)
 		thirdSpreadPx = spreadPx
 		if not point then
 			gui.Enabled = false
-			State.thirdCrosshairAt = nil
 			return
 		end
 		local ease = 1 - math.exp(-30 * deltaTime)
@@ -282,10 +282,9 @@ function Crosshair.Update(deltaTime)
 		local want = thirdScaleFor(depth)
 		thirdScale = thirdScale and (thirdScale + (want - thirdScale) * ease) or want
 		scale = thirdScale
-		State.thirdCrosshairAt = thirdAt   -- Visuals: fade your body when it is under this
 	else
 		thirdAt, thirdScale = nil, nil
-		State.thirdCrosshairAt = nil
+		State.thirdAimPoint = nil
 	end
 
 	-- SPRINTING with no firing from a sprint (wp_noFireWhileSprinting): the

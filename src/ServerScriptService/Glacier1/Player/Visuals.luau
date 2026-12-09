@@ -1912,57 +1912,119 @@ local function thirdPersonCamera(base, bodyScale, deltaTime)
 end
 
 -- SEE THROUGH YOURSELF in third person: your body, what it wears and what
--- it holds go see-through (cl_thirdperson_fadeamount, 0.75) while it is in
--- the way of what you are looking at -- the camera pulled in close against
--- a wall (nearer than cl_thirdperson_fadedist studs), or the crosshair on
--- or beside your body on screen. Eased in and out. Character draws it,
--- from State.selfFade. cl_thirdperson_fade 0 turns it off.
-local SELF_PARTS = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg",
-	"UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg" }
+-- it holds go see-through while they are in the way of what you look at.
+--
+--   * the camera INSIDE any of it (a wall pushed it into your hair):
+--     cl_thirdperson_fadeinside, 0.95;
+--   * the camera CLOSE to your body -- nearer than cl_thirdperson_fadedist
+--     (5) studs to the surface of your head, torso or limbs -- or what you
+--     aim at HIDDEN behind you: the line from the camera to the shot's
+--     landing point (Crosshair, State.thirdAimPoint) passes through any part
+--     of you, accessories included: cl_thirdperson_fadeamount, 0.75.
+--
+-- Exact, part by part (each part's own box): a crosshair beside your head,
+-- with its target in plain sight, leaves you solid. Eased in and out.
+-- Character draws it, from State.selfFade; cl_thirdperson_fade 0 turns it
+-- off.
+local CORE_PARTS = { Head = true, Torso = true, ["Left Arm"] = true, ["Right Arm"] = true,
+	["Left Leg"] = true, ["Right Leg"] = true, UpperTorso = true, LowerTorso = true,
+	LeftUpperArm = true, RightUpperArm = true, LeftLowerArm = true, RightLowerArm = true,
+	LeftUpperLeg = true, RightUpperLeg = true, LeftLowerLeg = true, RightLowerLeg = true,
+	LeftHand = true, RightHand = true, LeftFoot = true, RightFoot = true }
 local selfFade = 0
+local selfParts, selfPartsOf, selfPartsAt = {}, nil, 0
 
--- The crosshair (its screen point) on your body, or within a margin of it:
--- the body's own limbs, projected -- not its bounding box, which a tail or
--- a long accessory stretches over half the screen.
-local function crosshairOnBody(cam, puppet)
-	local at = State.thirdCrosshairAt
-	if typeof(at) ~= "Vector2" then return false end
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-	local any = false
-	for _, name in ipairs(SELF_PARTS) do
-		local part = puppet:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			local h = part.Size * 0.5
-			for sx = -1, 1, 2 do
-				for sy = -1, 1, 2 do
-					for sz = -1, 1, 2 do
-						local p, inFront = cam:WorldToViewportPoint(part.CFrame * Vector3.new(h.X * sx, h.Y * sy, h.Z * sz))
-						if inFront or p.Z > 0 then
-							any = true
-							minX, maxX = math.min(minX, p.X), math.max(maxX, p.X)
-							minY, maxY = math.min(minY, p.Y), math.max(maxY, p.Y)
-						end
-					end
-				end
+-- Every part of you that is drawn (not the root), refreshed every second:
+-- dressing and equipping change it.
+local function partsOf(puppet)
+	local now = os.clock()
+	if selfPartsOf ~= puppet or now - selfPartsAt > 1 then
+		selfPartsOf, selfPartsAt = puppet, now
+		table.clear(selfParts)
+		for _, d in ipairs(puppet:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+				table.insert(selfParts, d)
 			end
 		end
 	end
-	if not any then return false end
-	local margin = cam.ViewportSize.Y * 0.02
-	return at.X >= minX - margin and at.X <= maxX + margin and at.Y >= minY - margin and at.Y <= maxY + margin
+	return selfParts
+end
+
+-- Where a ray first enters a part's box (studs along `dir`, a unit
+-- vector), or nil. Slabs, in the part's own space.
+local function rayIntoBox(origin, dir, part, pad)
+	local cf = part.CFrame
+	local o = cf:PointToObjectSpace(origin)
+	local d = cf:VectorToObjectSpace(dir)
+	local h = part.Size * 0.5 + Vector3.new(pad, pad, pad)
+	local tmin, tmax = 0, math.huge
+	for _, k in ipairs({ "X", "Y", "Z" }) do
+		local oa, da, ha = o[k], d[k], h[k]
+		if math.abs(da) < 1e-8 then
+			if oa < -ha or oa > ha then return nil end
+		else
+			local t1, t2 = (-ha - oa) / da, (ha - oa) / da
+			if t1 > t2 then t1, t2 = t2, t1 end
+			if t1 > tmin then tmin = t1 end
+			if t2 < tmax then tmax = t2 end
+			if tmin > tmax then return nil end
+		end
+	end
+	return tmin
+end
+
+-- How far a point is from a part's box: 0 inside it.
+local function distToBox(point, part)
+	local p = part.CFrame:PointToObjectSpace(point)
+	local h = part.Size * 0.5
+	local q = Vector3.new(math.clamp(p.X, -h.X, h.X), math.clamp(p.Y, -h.Y, h.Y), math.clamp(p.Z, -h.Z, h.Z))
+	return (p - q).Magnitude
 end
 
 local function updateSelfFade(cam, puppet, bodyScale, deltaTime)
 	local want = 0
 	if State.isThirdPerson and State.inVehicle ~= true and Config.cl_thirdperson_fade ~= false then
+		local camPos = cam.CFrame.Position
+		local parts = partsOf(puppet)
 		local near = (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
-		if (State.thirdCamDist or math.huge) < near or crosshairOnBody(cam, puppet) then
-			want = 1
+		local inside, close = false, false
+		for _, part in ipairs(parts) do
+			if part.Parent then
+				local dist = distToBox(camPos, part)
+				if dist <= 0.15 * bodyScale then
+					inside = true
+					break
+				elseif CORE_PARTS[part.Name] and dist < near then
+					close = true
+				end
+			end
+		end
+		if inside then
+			want = tonumber(Config.cl_thirdperson_fadeinside) or 0.95
+		else
+			local hidden = false
+			local aim = State.thirdAimPoint
+			if not close and typeof(aim) == "Vector3" then
+				local toAim = aim - camPos
+				local far = toAim.Magnitude
+				if far > 0.1 then
+					local dir = toAim / far
+					for _, part in ipairs(parts) do
+						local t = part.Parent and rayIntoBox(camPos, dir, part, 0.05 * bodyScale)
+						if t and t < far then
+							hidden = true
+							break
+						end
+					end
+				end
+			end
+			if close or hidden then want = tonumber(Config.cl_thirdperson_fadeamount) or 0.75 end
 		end
 	end
+	want = math.clamp(want, 0, 1)
 	selfFade += (want - selfFade) * (1 - math.exp(-12 * deltaTime))
-	if selfFade < 0.01 then selfFade = 0 end
-	State.selfFade = selfFade * math.clamp(tonumber(Config.cl_thirdperson_fadeamount) or 0.75, 0, 1)
+	if math.abs(selfFade - want) < 0.005 then selfFade = want end
+	State.selfFade = selfFade
 end
 
 local rollShown = 0
