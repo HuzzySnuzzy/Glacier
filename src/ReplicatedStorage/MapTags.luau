@@ -53,7 +53,7 @@ return {
 	{
 		name = "Ladder",
 		label = "Ladder",
-		help = "A climbable volume. It does not need to collide; you climb whichever face you are nearest.",
+		help = "A climbable volume, best a thin slab (0.6 deep) against the wall. It does not need to collide. You climb its broad faces, never its top; make its top level with the floor it leads to -- climbing out over it carries you onto that floor, and one sticking up past the floor can be climbed from behind.",
 		system = "Physics",
 		classes = { "BasePart" },
 	},

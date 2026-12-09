@@ -29,6 +29,12 @@ SoundKeys.Defs = {
 	step_soft_sprint    = { ids = {"rbxassetid://107959629397549"}, volume = 0.55, range = 90, loop = true, rate = 1.15, gain = 1.6 },
 
 	jump         = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 0.5, range = 60 },
+	-- LADDER: one rung, a random one of these, every 0.35 s of climbing
+	-- (Player/Sounds), in place of steps -- as CS's ladder1-4.
+	ladder       = { ids = {
+		"rbxassetid://132473964674158", "rbxassetid://84250734989129",
+		"rbxassetid://98963245122177", "rbxassetid://131423923611717",
+	}, volume = 0.6, range = 80 },
 	-- WATER: a splash going in from a height, and the stroke while you swim
 	-- (a loop, on the feet channel, in place of steps). Roblox's own until
 	-- something better is put here.

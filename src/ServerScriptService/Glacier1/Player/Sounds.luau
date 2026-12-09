@@ -43,6 +43,8 @@ local Sounds = {}
 local queue = {}
 local strideAccum = 0
 local lastFootIndex = 0
+local ladderAccum = 0      -- studs of climbing until the next rung sound
+local LADDER_STEP = 0.35   -- seconds of climbing per rung at full climb speed (CS)
 local remote 
 
 --------------------------------------------------------------------
@@ -695,6 +697,34 @@ function Sounds.Update(deltaTime)
 		end
 	end
 	table.clear(queue)
+
+	-- ---- ladder ----
+	-- A rung every LADDER_STEP of climbing, in place of steps (and of the
+	-- stroke: a ladder in the water is climbed). Measured as distance at
+	-- the climb speed, so the rungs keep time with how fast you go; the
+	-- first sounds as soon as you move.
+	if State.onLadder and not State.inVehicle then
+		strideAccum = 0
+		Sounds.SetLoop("steps", nil)
+		local v = (State.velocity or Vector3.zero).Magnitude
+		if v > 1 then
+			ladderAccum -= v * deltaTime
+			if ladderAccum <= 0 then
+				ladderAccum = math.max(ladderAccum + (Config.mv_ladderClimbSpeed or 18.2) * LADDER_STEP, 0)
+				local id, def = pickSample("ladder")
+				if id then
+					local pitch = 0.95 + math.random() * 0.1
+					play(id, def.volume * (Config.cl_footstepVolume or 0.5) / 0.5, pitch)
+					Sounds.Broadcast("ladder", feetPos(), pitch, 1)
+				end
+			end
+		else
+			ladderAccum = 0
+		end
+		updateRemoteLoops()
+		return
+	end
+	ladderAccum = 0
 
 	-- ---- swimming ----
 	-- Waist-deep or more (Physics: State.waterLevel): the stroke, looped

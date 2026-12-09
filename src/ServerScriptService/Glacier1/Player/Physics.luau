@@ -38,28 +38,66 @@ local EPS = 1e-4
 
 -- LADDER
 
+-- WHICH FACE you are climbing: a SIDE, never the top or the bottom. It was
+-- whichever face you were furthest out from, and standing on (or dropping
+-- onto) a ladder's top that was the top: a "ladder" facing up, climbed by
+-- sliding across it, with no way to walk off. A slab of a ladder -- thin one
+-- way, wide the other -- is climbed on its broad faces, whichever side you
+-- are; a square post on whichever side is nearest. Its own up is whichever
+-- of its axes is nearest the world's, so a ladder built lying on its side
+-- and turned upright still works.
 local function ladderNormalFor(part, playerPos)
-	local lp = part.CFrame:PointToObjectSpace(playerPos)
-	local half = part.Size * 0.5
-	local rx, ry, rz = math.abs(lp.X)/half.X, math.abs(lp.Y)/half.Y, math.abs(lp.Z)/half.Z
-
-	local axis
-	if rx >= ry and rx >= rz then
-		axis = Vector3.new(math.sign(lp.X), 0, 0)
-	elseif rz >= ry then
-		axis = Vector3.new(0, 0, math.sign(lp.Z))
-	else
-		axis = Vector3.new(0, math.sign(lp.Y), 0)
+	local cf, size = part.CFrame, part.Size
+	local lp = cf:PointToObjectSpace(playerPos)
+	local axes = {
+		{ Vector3.xAxis, size.X, lp.X },
+		{ Vector3.yAxis, size.Y, lp.Y },
+		{ Vector3.zAxis, size.Z, lp.Z },
+	}
+	local upI, best = 2, -1
+	for i, a in ipairs(axes) do
+		local y = math.abs(cf:VectorToWorldSpace(a[1]).Y)
+		if y > best then upI, best = i, y end
 	end
-	return part.CFrame:VectorToWorldSpace(axis)
+	local a, b
+	for i, e in ipairs(axes) do
+		if i ~= upI then
+			if a then b = e else a = e end
+		end
+	end
+	local pick
+	if a[2] < b[2] * 0.75 then
+		pick = a
+	elseif b[2] < a[2] * 0.75 then
+		pick = b
+	else
+		pick = (math.abs(a[3]) / a[2] >= math.abs(b[3]) / b[2]) and a or b
+	end
+	return cf:VectorToWorldSpace(pick[1] * (pick[3] >= 0 and 1 or -1))
 end
 
+-- The highest point of a ladder, in the world.
+local function ladderTop(part)
+	local cf, h = part.CFrame, part.Size * 0.5
+	return cf.Position.Y + math.abs(cf.RightVector.Y) * h.X
+		+ math.abs(cf.UpVector.Y) * h.Y + math.abs(cf.LookVector.Y) * h.Z
+end
+
+-- A ladder within reach, its face, and its top. Not one whose top is level
+-- with your feet or below them: you are standing on it, or on what it leads
+-- up to, and it no longer holds you -- the top of a climb is where it lets
+-- go (5b carries you over), and a ladder sticking up past a floor's edge no
+-- longer grabs whoever walks by on that floor.
 local function findLadder(pos, size, op)
 	local reach = Config.mv_ladderGrabRange or 0.6
 	local probe = size + Vector3.new(reach * 2, 0, reach * 2)
+	local feet = pos.Y - size.Y * 0.5
 	for _, part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(pos), probe, op)) do
 		if CollectionService:HasTag(part, "Ladder") then
-			return part, ladderNormalFor(part, pos)
+			local top = ladderTop(part)
+			if top - feet > 0.05 then
+				return part, ladderNormalFor(part, pos), top
+			end
 		end
 	end
 	return nil
@@ -921,6 +959,11 @@ function Physics.Step(deltaTime)
 		-- counted at all.
 		local impact = math.max(-math.min(vel.Y, 0), State.fallSpeed or 0)
 		State.fallSpeed = 0
+		-- Stepping off the foot of a ladder (on it last tick: 5b has not run
+		-- yet) is not a fall. Climbing down at climb speed, it was a thud --
+		-- and while the ladder still held you it let go and took you back
+		-- every tick, a thud each time.
+		if State.onLadder then impact = 0 end
 
 		Sounds.Push("land", -impact)
 		ViewBob.Punch(-impact * 0.35, 0)
@@ -1090,14 +1133,31 @@ function Physics.Step(deltaTime)
 	--------------------------------------------------------------
 	-- 5b. LADDER
 	--------------------------------------------------------------
+	local wasOnLadder, lastNormal = State.onLadder, State.ladderNormal
 	State.onLadder = false
 
 	-- LADDER_MOUNT_TIMEOUT: without it, pushing off a ladder re-grabs it on
 	-- the very next tick because we're still inside the grab volume.
-	local ladderPart, ladderNormal
+	local ladderPart, ladderNormal, ladderTopY
 	if State.ladderTimeout <= 0 then
 		-- triggerOp, not op: see MakeTriggerParams. A ladder does not collide.
-		ladderPart, ladderNormal = findLadder(pos, hullSize, triggerOp)
+		ladderPart, ladderNormal, ladderTopY = findLadder(pos, hullSize, triggerOp)
+	end
+
+	-- OVER THE TOP: you climbed until your feet were level with the ladder's
+	-- top, still pushing into it, and it let go (findLadder). Left there you
+	-- rose off the top with nothing carrying you forward -- air control is a
+	-- trickle -- dropped back beside the ledge, the ladder caught you, and
+	-- round again. Carried over the edge instead (mv_ladderTopPush), as a
+	-- ladder in most games does.
+	if not ladderPart and wasOnLadder and lastNormal and vel.Y > 0 and State.ladderTop
+		and pos.Y - hullSize.Y * 0.5 >= State.ladderTop - 0.25 then
+		local wish = State.wishDir or Vector3.zero
+		local over = Vector3.new(-lastNormal.X, 0, -lastNormal.Z)
+		if wish.Magnitude > 0.1 and over.Magnitude > 0.01 and wish:Dot(over.Unit) > 0.3 then
+			local push = tonumber(Config.mv_ladderTopPush) or 6
+			vel = over.Unit * push + Vector3.new(0, vel.Y, 0)
+		end
 	end
 
 	if ladderPart and not jumpedThisFrame then
@@ -1108,9 +1168,53 @@ function Physics.Step(deltaTime)
 		-- to the ladder any time you brushed past it.
 		local movingAway = pressing and wish:Dot(ladderNormal) > 0.5
 
-		if not movingAway then
+		-- Where the ladder would take you this tick (below). Worked out
+		-- first, for the foot of the ladder: standing on the floor and not
+		-- climbing UP, the floor wins and you walk -- off the bottom, or
+		-- past it. The ladder held you there before, letting go each tick
+		-- as the floor took you and catching you again on the next: you
+		-- could not step off, and every tick was a landing.
+		local climb = Vector3.zero
+		if not movingAway and pressing and not wantsJump then
+			-- Climb direction is the VIEW vector projected onto the ladder
+			-- plane. Look up to ascend, look down to descend -- this is
+			-- what makes CS ladders feel the way they do.
+			local camCF = CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+				* CFrame.Angles(math.rad(State.cameraY or 0), 0, 0)
+			local fwd = camCF.LookVector
+			local right = camCF.RightVector
+
+			local function onPlane(v)
+				local p = v - ladderNormal * v:Dot(ladderNormal)
+				return p.Magnitude > 0.01 and p.Unit or Vector3.zero
+			end
+
+			local fwdAxis   = (State.forwardMoveAxis or 0)
+			local sideAxis  = wish:Dot(camCF.RightVector) >= 0 and 1 or -1
+			local strafing  = math.abs(wish:Dot(camCF.RightVector)) > 0.3
+
+			local dir = onPlane(fwd) * fwdAxis
+			if strafing then
+				dir = dir + onPlane(right) * sideAxis
+			end
+
+			if dir.Magnitude > 0.01 then
+				climb = dir.Unit * (Config.mv_ladderClimbSpeed or 18.2)
+				-- ACROSS the ladder at a fraction of the climb
+				-- (mv_ladderSideScale): a ladder is a few studs wide, and
+				-- at full speed a strafe -- or looking a little to one side
+				-- as you climb -- carried you off its edge in a moment. Up
+				-- and down keep the full speed.
+				local side = tonumber(Config.mv_ladderSideScale) or 0.5
+				climb = Vector3.new(climb.X * side, climb.Y, climb.Z * side)
+			end
+		end
+		local onFloor = State.isGrounded and not wantsJump and climb.Y <= 0.01
+
+		if not movingAway and not onFloor then
 			State.onLadder = true
 			State.ladderNormal = ladderNormal
+			State.ladderTop = ladderTopY
 			State.isGrounded = false
 			State.isJumping = false
 
@@ -1123,44 +1227,10 @@ function Physics.Step(deltaTime)
 				State.jumpStartTime = State.gameTime
 				Sounds.Push("jump")
 
-			elseif pressing then
-				-- Climb direction is the VIEW vector projected onto the ladder
-				-- plane. Look up to ascend, look down to descend -- this is
-				-- what makes CS ladders feel the way they do.
-				local camCF = CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
-					* CFrame.Angles(math.rad(State.cameraY or 0), 0, 0)
-				local fwd = camCF.LookVector
-				local right = camCF.RightVector
-
-				local function onPlane(v)
-					local p = v - ladderNormal * v:Dot(ladderNormal)
-					return p.Magnitude > 0.01 and p.Unit or Vector3.zero
-				end
-
-				local fwdAxis   = (State.forwardMoveAxis or 0)
-				local sideAxis  = wish:Dot(camCF.RightVector) >= 0 and 1 or -1
-				local strafing  = math.abs(wish:Dot(camCF.RightVector)) > 0.3
-
-				local dir = onPlane(fwd) * fwdAxis
-				if strafing then
-					dir = dir + onPlane(right) * sideAxis
-				end
-
-				if dir.Magnitude > 0.01 then
-					vel = dir.Unit * (Config.mv_ladderClimbSpeed or 18.2)
-					-- ACROSS the ladder at a fraction of the climb
-					-- (mv_ladderSideScale): a ladder is a few studs wide, and
-					-- at full speed a strafe -- or looking a little to one side
-					-- as you climb -- carried you off its edge in a moment. Up
-					-- and down keep the full speed.
-					local side = tonumber(Config.mv_ladderSideScale) or 0.5
-					vel = Vector3.new(vel.X * side, vel.Y, vel.Z * side)
-				else
-					vel = Vector3.zero
-				end
 			else
-				-- No input: stick. Ladders in CS hold you in place.
-				vel = Vector3.zero
+				-- The climb (above). No input: stick -- ladders in CS hold
+				-- you in place.
+				vel = climb
 			end
 		end
 	end
@@ -1448,7 +1518,11 @@ function Physics.Step(deltaTime)
 	-- The fall speed going INTO the move, which is the one a landing is
 	-- judged by (section 3, next tick): the move itself clips it to zero
 	-- when it meets the floor.
-	if not grounded then
+	-- A ladder is never a fall: climbing down it is not falling, and
+	-- catching one breaks a fall (as in CS).
+	if State.onLadder then
+		State.fallSpeed = 0
+	elseif not grounded then
 		State.fallSpeed = math.max(-vel.Y, 0)
 	end
 
