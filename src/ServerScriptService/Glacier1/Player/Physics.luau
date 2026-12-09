@@ -1148,6 +1148,13 @@ function Physics.Step(deltaTime)
 
 				if dir.Magnitude > 0.01 then
 					vel = dir.Unit * (Config.mv_ladderClimbSpeed or 18.2)
+					-- ACROSS the ladder at a fraction of the climb
+					-- (mv_ladderSideScale): a ladder is a few studs wide, and
+					-- at full speed a strafe -- or looking a little to one side
+					-- as you climb -- carried you off its edge in a moment. Up
+					-- and down keep the full speed.
+					local side = tonumber(Config.mv_ladderSideScale) or 0.5
+					vel = Vector3.new(vel.X * side, vel.Y, vel.Z * side)
 				else
 					vel = Vector3.zero
 				end

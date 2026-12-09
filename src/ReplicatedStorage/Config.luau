@@ -136,6 +136,7 @@ Define("mv_instantCrouchSpeed", false, FCVAR.REPLICATED)
 
 -- ladder
 Define("mv_ladderClimbSpeed", 18.2, FCVAR.REPLICATED + FCVAR.CHEAT)  -- 200 units
+Define("mv_ladderSideScale", 0.5, FCVAR.REPLICATED + FCVAR.CHEAT)    -- horizontal speed on a ladder, times this: harder to slip off its edge (1 = as Source)
 Define("mv_ladderPushOff", 24.5, FCVAR.REPLICATED + FCVAR.CHEAT)     -- 270 units, the jump-off impulse
 Define("mv_ladderGrabRange", 0.6, FCVAR.REPLICATED + FCVAR.CHEAT)    -- studs of reach past the hull
 -- LADDER_MOUNT_TIMEOUT. Without it, pushing off re-grabs on the next tick
