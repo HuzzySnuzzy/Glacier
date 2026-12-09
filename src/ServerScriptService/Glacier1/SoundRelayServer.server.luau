@@ -149,7 +149,7 @@ local function relayLoop(sender, channel, key, pitch, volScale, seq)
 
 	local position = sourceOf(sender)
 	if not position then return end
-	pitch = number(pitch, 1, 0.5, 2)
+	pitch = number(pitch, 1, 0.25, 4)   -- a floor's track can be tuned past 2
 	volScale = number(volScale, 1, 0, 1)
 
 	-- Culled like a shot. Someone who walks into range hears it from the

@@ -14,19 +14,16 @@ local SoundKeys = {}
 -- it off for single samples, which are played once per stride. The step keys
 -- below share a walking track, so they loop.
 SoundKeys.Defs = {
-	step_default = { ids = {"rbxassetid://107959629397549"}, volume = 0.5, range = 90, loop = true },
-	step_metal   = { ids = {"rbxassetid://107959629397549"}, volume = 0.6, range = 110, loop = true },
-	step_soft    = { ids = {"rbxassetid://107959629397549"}, volume = 0.35, range = 60, loop = true },
-
+	-- FEET on a floor with no track of its own (MaterialSteps, below, has
+	-- one per material): a material Roblox added later, or none at all.
+	-- `rate` is the pace at a full run (the Sound's PlaybackSpeed).
+	--
 	-- SPRINTING: what your feet sound like while you sprint, so it is heard
 	-- -- by you and by everyone near -- and not mistaken for a run. Louder,
-	-- carried further, and a quicker stride: `rate` multiplies the pace the
-	-- speed already gives the track, and `gain` is how much louder than the
-	-- walking key it is in your own mix (cl_footstepVolume). The same track
-	-- as walking until a running one is put here: swap the id.
-	step_default_sprint = { ids = {"rbxassetid://107959629397549"}, volume = 0.8, range = 130, loop = true, rate = 1.15, gain = 1.6 },
-	step_metal_sprint   = { ids = {"rbxassetid://107959629397549"}, volume = 0.95, range = 150, loop = true, rate = 1.15, gain = 1.6 },
-	step_soft_sprint    = { ids = {"rbxassetid://107959629397549"}, volume = 0.55, range = 90, loop = true, rate = 1.15, gain = 1.6 },
+	-- carried further, and a quicker stride (`rate`). MaterialSteps makes a
+	-- sprint key for every material the same way.
+	step_default        = { ids = {"rbxassetid://498010135"}, volume = 0.6, range = 90, loop = true, rate = 1 },
+	step_default_sprint = { ids = {"rbxassetid://498010135"}, volume = 0.96, range = 130, loop = true, rate = 1.15 },
 
 	jump         = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 0.5, range = 60 },
 	-- LADDER: one rung, a random one of these, every 0.35 s of climbing
@@ -115,6 +112,23 @@ SoundKeys.MaterialSteps = {
 	Ice          = { id = 772157562,  speed = 1,    volume = 0.6 },
 	LeafyGrass   = { id = 3205597457, speed = 1,    volume = 2 },
 	Limestone    = { id = 277067660,  speed = 1,    volume = 0.35 },
+	Marble       = { id = 424216234,  speed = 1.65, volume = 0.3 },
+	Metal        = { id = 3477114901, speed = 1.5,  volume = 0.35 },
+	CorrodedMetal= { id = 3477114901, speed = 1.5,  volume = 0.35 },   -- as Metal
+	Mud          = { id = 344520856,  speed = 1.25, volume = 0.75 },
+	Neon         = { id = 498010135,  speed = 1.7,  volume = 0.6 },
+	Pavement     = { id = 277067660,  speed = 1.25, volume = 0.35 },
+	Pebble       = { id = 178054124,  speed = 1,    volume = 0.35 },
+	Plastic      = { id = 498010135,  speed = 1.7,  volume = 0.6 },
+	Rock         = { id = 277067660,  speed = 1,    volume = 0.35 },
+	Salt         = { id = 134456884,  speed = 2.5,  volume = 0.6 },
+	Sand         = { id = 336575096,  speed = 1,    volume = 0.6 },
+	Sandstone    = { id = 277067660,  speed = 1.25, volume = 0.35 },
+	Slate        = { id = 277067660,  speed = 1,    volume = 0.35 },
+	SmoothPlastic= { id = 498010135,  speed = 1.7,  volume = 0.6 },
+	Snow         = { id = 134456884,  speed = 2.5,  volume = 0.6 },
+	Wood         = { id = 1612936942, speed = 1,    volume = 0.35 },
+	WoodPlanks   = { id = 1612936942, speed = 1,    volume = 0.35 },
 }
 
 -- How far each floor is heard: soft ones less far, metal further.
@@ -122,20 +136,9 @@ local STEP_RANGE_SOFT = { Grass = true, LeafyGrass = true, Sand = true, Snow = t
 	Fabric = true, Mud = true, Ground = true, Carpet = true }
 local STEP_RANGE_METAL = { Metal = true, DiamondPlate = true, CorrodedMetal = true, Foil = true }
 
--- Material -> step key. Anything unlisted falls back to step_default.
--- MaterialSteps (above) adds to it.
-SoundKeys.MaterialStep = {
-	[Enum.Material.Metal]        = "step_metal",
-	[Enum.Material.DiamondPlate] = "step_metal",
-	[Enum.Material.CorrodedMetal]= "step_metal",
-	[Enum.Material.Grass]        = "step_soft",
-	[Enum.Material.Sand]         = "step_soft",
-	[Enum.Material.Snow]         = "step_soft",
-	[Enum.Material.Fabric]       = "step_soft",
-	[Enum.Material.Concrete]     = "step_default",
-	[Enum.Material.Wood]         = "step_default",
-	[Enum.Material.WoodPlanks]   = "step_default",
-}
+-- Material -> step key, filled from MaterialSteps (above). Anything
+-- unlisted falls back to step_default.
+SoundKeys.MaterialStep = {}
 
 -- Each MaterialSteps entry -> its walking and sprinting keys, and the
 -- material -> key. Shared module: client and server make the same keys, so

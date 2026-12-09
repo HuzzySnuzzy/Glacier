@@ -425,7 +425,8 @@ function Sounds.SetLoop(channel, key, pitch, volScale, gain)
 	local def = key and SoundKeys.Defs[key]
 	local asset = def and AssetId.Resolve(def.ids[1])
 	if not asset then key = nil end
-	pitch = math.clamp(pitch or 1, 0.5, 2)
+	-- Wide: a floor's track can be tuned well over 2 (salt, snow: 2.5).
+	pitch = math.clamp(pitch or 1, 0.25, 4)
 	volScale = math.clamp(volScale or 1, 0, 1)
 
 	-- What you hear.
@@ -525,7 +526,7 @@ local function applyRemote(userId, loop)
 		p.Asset = asset
 		p.TimePosition = 0
 	end
-	p.PlaybackSpeed = scaled(math.clamp(loop.pitch, 0.5, 2))
+	p.PlaybackSpeed = scaled(math.clamp(loop.pitch, 0.25, 4))
 	p.Volume = math.clamp(def.volume * loop.vol * (Config.volume or 1), 0, 10)
 	if not p.IsPlaying then p:Play() end
 end
