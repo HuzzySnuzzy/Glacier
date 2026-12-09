@@ -132,7 +132,10 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 			-- (aim, animation) * C1^-1 -- in the torso's space. Back to the
 			-- C0 it was built with when there is none.
 			if entry.kind == "arm" then
-				local offset = entry.side == "left" and leftOffset or rightOffset
+				-- Not `side == "left" and leftOffset or rightOffset`: with no
+				-- left offset that falls through to the right arm's.
+				local offset
+				if entry.side == "left" then offset = leftOffset else offset = rightOffset end
 				local base = baseC0[joint] or joint.C0
 				local want = offset and (offset * base) or base
 				if joint.C0 ~= want then joint.C0 = want end
