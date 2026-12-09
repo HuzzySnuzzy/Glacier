@@ -634,6 +634,9 @@ Define("cl_useRate", 20)           -- scans per second; the label does not need 
 
 Define("cl_crosshair", true, FCVAR.CLIENT)
 Define("cl_crosshair_thirdperson", true, FCVAR.CLIENT)   -- in third person, a crosshair where the shot would land
+Define("cl_crosshair_thirdperson_dist", 30, FCVAR.CLIENT) -- ...normal size this many studs from the camera, smaller further off; 0 = always normal
+Define("cl_crosshair_thirdperson_min", 0.4, FCVAR.CLIENT) -- ...never smaller than this times its size
+Define("cl_crosshair_thirdperson_max", 1.5, FCVAR.CLIENT) -- ...nor bigger than this, up close
 Define("cl_thirdperson_collide", true, FCVAR.CLIENT)    -- the third-person camera stops short of walls; 0 goes through them
 Define("cl_crosshairthickness", 2, FCVAR.CLIENT)
 Define("cl_crosshairsize", 7, FCVAR.CLIENT)

@@ -29,6 +29,7 @@ local hitFade = 0
 local smoothedGap = 0
 local sprintFade = 0
 local thirdAt = nil   -- the third-person crosshair's smoothed screen position
+local thirdScale = nil   -- and its smoothed size (cl_crosshair_thirdperson_dist)
 
 -- What the third-person aim ray ignores: EXACTLY what the shot's own ray
 -- ignores (Bullets.Fire) -- our body, our puppet, the viewmodel, the camera,
@@ -62,11 +63,11 @@ end
 -- all, so a spray climbs on screen as it climbs in the world -- to the
 -- first thing it meets, and that point projected.
 --
--- Returns the screen point and how many pixels the spread cone (spreadDeg)
--- covers THERE: from behind the shoulder a cone looks narrower far away and
--- wider close up than it does from the eye, so the dynamic gap is measured
--- on screen rather than converted from the angle. Nil when the point is
--- behind the camera.
+-- Returns the screen point, how many pixels the spread cone (spreadDeg)
+-- covers THERE -- from behind the shoulder a cone looks narrower far away
+-- and wider close up than it does from the eye, so the dynamic gap is
+-- measured on screen rather than converted from the angle -- and how far the
+-- point is in front of the camera. Nil when the point is behind the camera.
 local function thirdPersonPoint(spreadDeg)
 	local body = State.playerBody
 	if not body then return nil end
@@ -90,7 +91,24 @@ local function thirdPersonPoint(spreadDeg)
 		local e = cam:WorldToViewportPoint(edge)
 		spreadPx = (Vector2.new(e.X, e.Y) - Vector2.new(screen.X, screen.Y)).Magnitude
 	end
-	return Vector2.new(screen.X, screen.Y), spreadPx
+	return Vector2.new(screen.X, screen.Y), spreadPx, screen.Z
+end
+
+-- HOW BIG the third-person crosshair is for a point `depth` studs in front
+-- of the camera: as if it were painted on what it lies on, so it shrinks as
+-- that gets further away -- normal size at cl_crosshair_thirdperson_dist,
+-- half at twice that -- between cl_crosshair_thirdperson_min and _max so it
+-- never vanishes or swamps the screen. Done on screen rather than with an
+-- always-on-top BillboardGui sized in studs: the same shrink, but the bars
+-- stay whole pixels (a billboard's would blur and go uneven) and the
+-- settings preview, the hit marker and the dynamic gap all keep working.
+-- dist 0 turns it off.
+local function thirdScaleFor(depth)
+	local ref = tonumber(Config.cl_crosshair_thirdperson_dist) or 0
+	if ref <= 0 or not depth or depth <= 0 then return 1 end
+	local lo = math.max(tonumber(Config.cl_crosshair_thirdperson_min) or 0.4, 0.05)
+	local hi = math.max(tonumber(Config.cl_crosshair_thirdperson_max) or 1.5, lo)
+	return math.clamp(ref / depth, lo, hi)
 end
 
 -- WHEN THERE IS NO CROSSHAIR: dead or spectating, a menu or panel open
@@ -238,7 +256,7 @@ function Crosshair.Update(deltaTime)
 	local visible = not hiddenNow()
 	gui.Enabled = visible
 	if not visible then
-		thirdAt = nil
+		thirdAt, thirdScale = nil, nil
 		return
 	end
 
@@ -248,17 +266,22 @@ function Crosshair.Update(deltaTime)
 	-- THIRD PERSON: drawn where the shot would land, eased so the trace
 	-- crossing an edge does not flick it across the screen.
 	local thirdSpreadPx = nil
+	local scale = 1   -- the third-person crosshair's size by distance
 	if State.isThirdPerson then
-		local point, spreadPx = thirdPersonPoint(State.spreadDegrees)
+		local point, spreadPx, depth = thirdPersonPoint(State.spreadDegrees)
 		thirdSpreadPx = spreadPx
 		if not point then
 			gui.Enabled = false
 			return
 		end
-		thirdAt = thirdAt and thirdAt:Lerp(point, 1 - math.exp(-30 * deltaTime)) or point
+		local ease = 1 - math.exp(-30 * deltaTime)
+		thirdAt = thirdAt and thirdAt:Lerp(point, ease) or point
 		cx, cy = thirdAt.X, thirdAt.Y
+		local want = thirdScaleFor(depth)
+		thirdScale = thirdScale and (thirdScale + (want - thirdScale) * ease) or want
+		scale = thirdScale
 	else
-		thirdAt = nil
+		thirdAt, thirdScale = nil, nil
 	end
 
 	-- SPRINTING with no firing from a sprint (wp_noFireWhileSprinting): the
@@ -266,9 +289,11 @@ function Crosshair.Update(deltaTime)
 	local sprintHides = State.isSprinting and Config.wp_noFireWhileSprinting ~= false
 	sprintFade += ((sprintHides and 1 or 0) - sprintFade) * (1 - math.exp(-12 * deltaTime))
 
-	local thickness = Config.cl_crosshairthickness or 2
-	local length    = Config.cl_crosshairsize or 7
-	local baseGap   = Config.cl_crosshairgap or 4
+	-- Scaled in third person (thirdScaleFor). Not the spread: that part of
+	-- the gap is already measured on screen at the point's distance.
+	local thickness = math.max((Config.cl_crosshairthickness or 2) * scale, 1)
+	local length    = (Config.cl_crosshairsize or 7) * scale
+	local baseGap   = (Config.cl_crosshairgap or 4) * scale
 	local colour    = Config.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
 	local alpha     = 1 - (Config.cl_crosshairalpha or 1) * (1 - sprintFade)
 
