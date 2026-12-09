@@ -54,19 +54,85 @@ local remote
 -- Assets now live in ReplicatedStorage/SoundKeys so the server can validate
 -- keys without knowing IDs. Resolve a key to one of its samples, avoiding
 -- the same sample twice running.
-local function pickSample(key)
-	local def = SoundKeys.Defs[key]
-	if not def or #def.ids == 0 then return nil, nil end
+-- SOUNDS THAT DO NOT LOAD -- taken down, made private, the wrong kind of
+-- asset -- are found out once each (ContentProvider) and passed over: a key
+-- with several ids plays the ones that work, and a key with none left plays
+-- its FALLBACK -- its def's `fallback` key, or for feet the default track
+-- (step_default, step_default_sprint) -- rather than nothing, with one
+-- warning naming it. An asset not yet checked is tried. A key with no ids
+-- at all is silent on purpose (Air) and falls back to nothing.
+local ContentProvider = game:GetService("ContentProvider")
+local assetState = {}   -- [asset] = "checking" | "ok" | "bad"
+local deadWarned = {}
 
-	local idx = math.random(1, #def.ids)
-	if #def.ids > 1 and idx == lastFootIndex then
-		idx = (idx % #def.ids) + 1
+local function checkAsset(asset)
+	if assetState[asset] then return end
+	assetState[asset] = "checking"
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({ asset }, function(_, status)
+				if status == Enum.AssetFetchStatus.Failure then
+					assetState[asset] = "bad"
+				elseif status == Enum.AssetFetchStatus.Success then
+					assetState[asset] = "ok"
+				end
+			end)
+		end)
+		if assetState[asset] == "checking" then assetState[asset] = "ok" end
+	end)
+end
+
+-- Normalised here: this is where a SoundKeys id becomes a value, and
+-- SoundKeys is edited by hand as often as a weapon module is.
+local function usable(id)
+	local asset = AssetId.Resolve(id)
+	if not asset then return nil end
+	checkAsset(asset)
+	return assetState[asset] ~= "bad" and asset or nil
+end
+
+local function fallbackOf(key, def)
+	if type(def.fallback) == "string" then return def.fallback end
+	if key:sub(1, 5) == "step_" and key ~= "step_default" and key ~= "step_default_sprint" then
+		return key:match("_sprint$") and "step_default_sprint" or "step_default"
 	end
-	lastFootIndex = idx
-	-- Normalised here rather than at each of the three players below: this is
-	-- the one place a SoundKeys id becomes a value, and SoundKeys is edited by
-	-- hand as often as a weapon module is.
-	return AssetId.Resolve(def.ids[idx]), def
+	return nil
+end
+
+-- The asset a key plays and the def it plays by: its own, or its
+-- fallback's (whose volume and pace suit its own track). `pick` chooses at
+-- random among several ids, never the same twice running (one-shots);
+-- otherwise the first that works (loops).
+local function resolveKey(key, pick, depth)
+	local def = type(key) == "string" and SoundKeys.Defs[key]
+	if not def then return nil end
+	local ids = def.ids or {}
+	if #ids == 0 then return nil end
+	local first = pick and math.random(1, #ids) or 1
+	if pick and #ids > 1 and first == lastFootIndex then first = (first % #ids) + 1 end
+	for n = 0, #ids - 1 do
+		local idx = ((first - 1 + n) % #ids) + 1
+		local asset = usable(ids[idx])
+		if asset then
+			if pick then lastFootIndex = idx end
+			return asset, def, key
+		end
+	end
+	local fb = fallbackOf(key, def)
+	depth = (depth or 0) + 1
+	if fb and fb ~= key and depth <= 4 then
+		if not deadWarned[key] then
+			deadWarned[key] = true
+			warn(("[Sounds] %s does not load -- playing %s instead (SoundKeys)"):format(key, fb))
+		end
+		return resolveKey(fb, pick, depth)
+	end
+	return nil
+end
+
+local function pickSample(key)
+	local asset, def = resolveKey(key, true)
+	return asset, def
 end
 
 local warned = {}
@@ -422,8 +488,7 @@ function Sounds.SetLoop(channel, key, pitch, volScale, gain)
 	if not graph then return end
 	local loop = localLoop(channel)
 
-	local def = key and SoundKeys.Defs[key]
-	local asset = def and AssetId.Resolve(def.ids[1])
+	local asset, def = resolveKey(key)
 	if not asset then key = nil end
 	-- Wide: a floor's track can be tuned well over 2 (salt, snow: 2.5).
 	pitch = math.clamp(pitch or 1, 0.25, 4)
@@ -514,8 +579,7 @@ local function placeRemote(loop, userId, def)
 end
 
 local function applyRemote(userId, loop)
-	local def = loop.key and SoundKeys.Defs[loop.key]
-	local asset = def and AssetId.Resolve(def.ids[1])
+	local asset, def = resolveKey(loop.key)
 	if not asset or Config.cl_soundsEnabled == false or not placeRemote(loop, userId, def) then
 		if loop.player and loop.player.IsPlaying then loop.player:Stop() end
 		return
@@ -643,8 +707,7 @@ function Sounds.NPCStep(puppet, position, dt)
 	local run = Config.sv_maxspeed or 20
 	local key = (st.material and st.speed > 1.5)
 		and SoundKeys.StepFor(st.material, st.speed > run * 1.08) or nil
-	local def = key and SoundKeys.Defs[key]
-	local asset = def and AssetId.Resolve(def.ids[1])
+	local asset, def = resolveKey(key)
 	local root = puppet.PrimaryPart
 	if not asset or not root or Config.cl_soundsEnabled == false or Config.cl_npcFootsteps == false then
 		if st.player and st.player.IsPlaying then st.player:Stop() end
@@ -875,7 +938,7 @@ function Sounds.Update(deltaTime)
 	-- sprint (Physics says so) -- not a fast slide or a fall.
 	local sprinting = State.isSprinting == true and Config.sv_sprintsteps ~= false
 	local key = SoundKeys.StepFor(State.groundMaterial, sprinting)
-	local def = SoundKeys.Defs[key]
+	local _, def = resolveKey(key)   -- the track that will play: its fallback's, if its own is dead
 	local body = State.playerBody
 	local moving = body ~= nil and body.Parent ~= nil and not State.inVehicle
 		and State.isGrounded and speed > 1

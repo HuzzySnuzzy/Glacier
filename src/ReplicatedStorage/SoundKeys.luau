@@ -8,6 +8,9 @@ local SoundKeys = {}
 -- range is in studs. At Glacier's 1 stud = 11 units, 90 studs = ~1000 units,
 -- which is roughly CS:GO footstep audibility.
 --
+-- fallback = "<key>" is played when none of a key's ids load (taken down,
+-- private). Feet fall back to step_default without one (Player/Sounds).
+--
 -- loop = true marks a CONTINUOUS asset -- a walking track rather than a
 -- single step. It is played as one loop and networked as a state (on/off,
 -- pitch) instead of as one event per stride; see Player/Sounds, LOOPS. Leave
