@@ -56,6 +56,29 @@ local function aimFilter()
 	return aimParams
 end
 
+-- Where a ray first enters a part's box (studs along `dir`, a unit
+-- vector), or nil. Slabs, in the part's own space.
+local function rayIntoBox(origin, dir, part)
+	local cf = part.CFrame
+	local o = cf:PointToObjectSpace(origin)
+	local d = cf:VectorToObjectSpace(dir)
+	local h = part.Size * 0.5
+	local tmin, tmax = 0, math.huge
+	for _, k in ipairs({ "X", "Y", "Z" }) do
+		local oa, da, ha = o[k], d[k], h[k]
+		if math.abs(da) < 1e-8 then
+			if oa < -ha or oa > ha then return nil end
+		else
+			local t1, t2 = (-ha - oa) / da, (ha - oa) / da
+			if t1 > t2 then t1, t2 = t2, t1 end
+			if t1 > tmin then tmin = t1 end
+			if t2 < tmax then tmax = t2 end
+			if tmin > tmax then return nil end
+		end
+	end
+	return tmin
+end
+
 -- WHERE A SHOT WOULD GO, on screen, from the third-person camera: the
 -- shot leaves the EYE (the body), not the camera behind your shoulder, so
 -- the middle of the screen is not where it lands. Traced from the eye along
@@ -81,7 +104,14 @@ local function thirdPersonPoint(spreadDeg)
 	local reach = math.min((State.currentWeaponStats and tonumber(State.currentWeaponStats.range)) or 500, 1000)
 	local hit = workspace:Raycast(eye, dir * reach, aimFilter())
 	local point = hit and hit.Position or (eye + dir * reach)
-	State.thirdAimPoint = point   -- Visuals: are you between the camera and this
+	-- Is your hull between the camera and that point -- the camera of THIS
+	-- frame (Visuals placed it before this runs)? Visuals fades your body
+	-- by it (updateSelfFade).
+	local camPos = cam.CFrame.Position
+	local toAim = point - camPos
+	local far = toAim.Magnitude
+	local t = far > 0.1 and rayIntoBox(camPos, toAim / far, body) or nil
+	State.thirdAimHidden = t ~= nil and t < far
 	local screen, onScreen = cam:WorldToViewportPoint(point)
 	if not onScreen or screen.Z <= 0 then return nil end
 
@@ -258,7 +288,7 @@ function Crosshair.Update(deltaTime)
 	gui.Enabled = visible
 	if not visible then
 		thirdAt, thirdScale = nil, nil
-		State.thirdAimPoint = nil
+		State.thirdAimHidden = false
 		return
 	end
 
@@ -284,7 +314,7 @@ function Crosshair.Update(deltaTime)
 		scale = thirdScale
 	else
 		thirdAt, thirdScale = nil, nil
-		State.thirdAimPoint = nil
+		State.thirdAimHidden = false
 	end
 
 	-- SPRINTING with no firing from a sprint (wp_noFireWhileSprinting): the

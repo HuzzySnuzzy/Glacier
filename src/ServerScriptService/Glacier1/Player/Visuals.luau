@@ -1942,37 +1942,20 @@ end
 --   * the camera INSIDE the hull: cl_thirdperson_fadeinside, 0.95;
 --   * the camera CLOSE to it -- nearer than cl_thirdperson_fadedist (5)
 --     studs -- or what you aim at HIDDEN behind it: the line from the
---     camera to the shot's landing point (Crosshair, State.thirdAimPoint)
---     passes through it: cl_thirdperson_fadeamount, 0.75.
+--     camera to the shot's landing point passes through it
+--     (State.thirdAimHidden): cl_thirdperson_fadeamount, 0.75.
+--
+-- The hidden test is Crosshair's, made where the landing point is worked
+-- out, against the camera of the SAME frame. Made here it met last frame's
+-- landing point: turning, the camera swings round you, and the line to
+-- where you were aiming a frame ago cut through your hull -- you faded
+-- every time you looked left or right.
 --
 -- Once faded it HOLDS a moment (SELF_FADE_HOLD) before clearing, so a
 -- flicker does not show. Character draws it, from State.selfFade;
 -- cl_thirdperson_fade 0 turns it off.
 local SELF_FADE_HOLD = 0.4
 local selfFade, heldWant, heldUntil = 0, 0, 0
-
--- Where a ray first enters a part's box (studs along `dir`, a unit
--- vector), or nil. Slabs, in the part's own space.
-local function rayIntoBox(origin, dir, part, pad)
-	local cf = part.CFrame
-	local o = cf:PointToObjectSpace(origin)
-	local d = cf:VectorToObjectSpace(dir)
-	local h = part.Size * 0.5 + Vector3.new(pad, pad, pad)
-	local tmin, tmax = 0, math.huge
-	for _, k in ipairs({ "X", "Y", "Z" }) do
-		local oa, da, ha = o[k], d[k], h[k]
-		if math.abs(da) < 1e-8 then
-			if oa < -ha or oa > ha then return nil end
-		else
-			local t1, t2 = (-ha - oa) / da, (ha - oa) / da
-			if t1 > t2 then t1, t2 = t2, t1 end
-			if t1 > tmin then tmin = t1 end
-			if t2 < tmax then tmax = t2 end
-			if tmin > tmax then return nil end
-		end
-	end
-	return tmin
-end
 
 -- How far a point is from a part's box: 0 inside it.
 local function distToBox(point, part)
@@ -1993,15 +1976,7 @@ local function updateSelfFade(cam, _puppet, bodyScale, deltaTime)
 			raw = tonumber(Config.cl_thirdperson_fadeinside) or 0.95
 		else
 			local blocked = dist < (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
-			local aim = State.thirdAimPoint
-			if not blocked and typeof(aim) == "Vector3" then
-				local toAim = aim - camPos
-				local far = toAim.Magnitude
-				if far > 0.1 then
-					local t = rayIntoBox(camPos, toAim / far, hull, 0)
-					blocked = t ~= nil and t < far
-				end
-			end
+				or State.thirdAimHidden == true
 			if blocked then raw = tonumber(Config.cl_thirdperson_fadeamount) or 0.75 end
 		end
 	end
