@@ -830,7 +830,8 @@ end
 
 -- CROUCHED IN THE AIR (a duck-jump, a crouch off a ledge): the crouch, not
 -- the fall -- and moving, its walk at this fraction of the pace it would
--- have on the ground, so the legs stay tucked and still move a little.
+-- have on the ground, so the legs stay tucked and still move a little. A
+-- crouch-jump plays the jump first (its JUMP_POSE_TIME), then tucks.
 local AIR_CROUCH_RATE = 0.35
 
 local function updateLocomotion(speed, isMoving)
@@ -850,7 +851,9 @@ local function updateLocomotion(speed, isMoving)
 		targetState = "Climb"
 	elseif (State.waterLevel or 0) >= 2 and not isGrounded and not State.waterJumpUntil and tracks.Swim then
 		targetState = "Swim"
-	elseif not isGrounded and State.isCrouching and not State.isProne and (tracks.CrouchWalk or tracks.CrouchIdle) then
+	elseif not isGrounded and State.isCrouching and not State.isProne and (tracks.CrouchWalk or tracks.CrouchIdle)
+		and not (tracks.Jump and (State.gameTime or 0) - (State.jumpStartTime or -math.huge) >= 0
+			and (State.gameTime or 0) - (State.jumpStartTime or -math.huge) < JUMP_POSE_TIME) then
 		airCrouch = true
 		if (isMoving and tracks.CrouchWalk) or not tracks.CrouchIdle then
 			targetState = "CrouchWalk"
