@@ -15765,6 +15765,353 @@
       ]
     },
     {
+      "name": "CarSpawner",
+      "className": "Model",
+      "children": [
+        {
+          "name": "Pad",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              0.2,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40,
+                  0.1,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.22,
+              0.22,
+              0.24
+            ],
+            "Material": "Asphalt",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": true
+          }
+        },
+        {
+          "name": "StripeL",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.4,
+              0.22,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  34.4,
+                  0.11,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.8,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          }
+        },
+        {
+          "name": "StripeR",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.4,
+              0.22,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  45.6,
+                  0.11,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.8,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          }
+        },
+        {
+          "name": "Post",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              4,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  48,
+                  2,
+                  -142
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.36,
+              0.38
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Button",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1.2,
+              1.2,
+              0.4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  48,
+                  4.4,
+                  -141.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.7,
+              1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "-- Behavior: a car spawner. +use puts a vehicle on the Pad in this model,\n-- facing the way the pad faces (its front, -Z). Pressed again, the one it\n-- put down last is removed first -- wherever it was driven, whoever is in\n-- it (put out first) -- and a new one takes its place: each button has one\n-- car at a time. VehicleName on the button picks the vehicle: a model's\n-- name in ReplicatedStorage.Vehicles, or a VehicleDefs class (\"Car\" when\n-- left out). The car it gave is kept in the button's Spawned value.\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G = ctx.Glacier\n\t\t\tlocal button = ctx.instance\n\t\t\tlocal pad = button.Parent:FindFirstChild(\"Pad\")\n\t\t\tlocal name = button:GetAttribute(\"VehicleName\")\n\t\t\tif type(name) ~= \"string\" or name == \"\" then name = \"Car\" end\n\n\t\t\tlocal held = button:FindFirstChild(\"Spawned\")\n\t\t\tif not held then\n\t\t\t\theld = Instance.new(\"ObjectValue\")\n\t\t\t\theld.Name = \"Spawned\"\n\t\t\t\theld.Parent = button\n\t\t\tend\n\t\t\tlocal old = held.Value\n\t\t\tif old and old.Parent and G.IsVehicle(old) then\n\t\t\t\tG.RemoveVehicle(old)\n\t\t\tend\n\t\t\theld.Value = nil\n\n\t\t\t-- On the pad's top, facing its front.\n\t\t\tlocal at = pad and (pad.CFrame * CFrame.new(0, pad.Size.Y / 2, 0))\n\t\t\t\tor (button.CFrame * CFrame.new(0, 0, -12))\n\t\t\tlocal model, why = G.SpawnVehicle(name, at)\n\t\t\tif model then\n\t\t\t\theld.Value = model\n\t\t\t\tG.Tell(ctx.player, (\"[vehicles] %s ready\"):format(model.Name))\n\t\t\telse\n\t\t\t\tG.Tell(ctx.player, (\"[vehicles] could not spawn %s: %s\"):format(name, tostring(why)), true)\n\t\t\tend\n\t\tend,\n\t},\n}\n"
+              }
+            }
+          ],
+          "attributes": {
+            "UseVerb": "Spawn",
+            "UseLabel": "Car",
+            "VehicleName": "Car",
+            "UseCooldown": 2
+          }
+        },
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              2,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  48,
+                  6.4,
+                  -142
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "CAR SPAWNER",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Regions",
       "className": "Folder",
       "children": [

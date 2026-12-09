@@ -230,6 +230,7 @@ local MODULES = {
 	NPC          = { vm = "server", get = registryEntry("NPC") },
 	Props        = { vm = "server", get = registryEntry("Props") },
 	Drops        = { vm = "server", get = registryEntry("Drops") },
+	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 }
 
 local cache = {}
@@ -485,6 +486,20 @@ function Glacier.SpawnNPC(name, where, opts) return npcs("SpawnNPC").Spawn(name,
 
 -- Every living NPC's table: { id, name, model, weapon, state, target, ... }.
 function Glacier.NPCs() return npcs("NPCs").List() end
+
+-- VEHICLES (VehicleServer). SpawnVehicle puts one down: a VehicleDefs class
+-- or a model's name in ReplicatedStorage.Vehicles ("Car"), at a CFrame on
+-- the ground, facing its LookVector. Returns the model, or nil and why.
+-- RemoveVehicle takes it away, putting anyone in it out first.
+local function vehicles(what)
+	requireServer(what)
+	return resolve("Vehicles", true) or Glacier.Await("Vehicles", 10)
+		or error("[Glacier] VehicleServer is not running", 3)
+end
+
+function Glacier.SpawnVehicle(name, cframe) return vehicles("SpawnVehicle").Spawn(name, cframe) end
+function Glacier.RemoveVehicle(model) return vehicles("RemoveVehicle").Remove(model) end
+function Glacier.IsVehicle(model) return vehicles("IsVehicle").IsVehicle(model) end
 
 -- DESTRUCTIBLE PROPS (PropServer, docs/PROPS.md). `x` is any part of a
 -- thing tagged Destructible. opts: attacker, kind ("bullet" | "explosion" |

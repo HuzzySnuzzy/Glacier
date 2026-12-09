@@ -261,6 +261,11 @@ The Entropy Station pack (`src/ServerStorage/Packs/Entropy_Station/`,
   input; Entropy Station sets it while someone sleeps.
 - **`Glacier.DefineNPC` / `Glacier.SpawnNPC`**: NPC kinds, see
   [NPC.md](NPC.md).
+- **`Glacier.SpawnVehicle(name, cframe)` / `Glacier.RemoveVehicle(model)`**:
+  put a vehicle down -- a VehicleDefs class or a model in
+  `ReplicatedStorage.Vehicles` (`"Car"`) -- on the ground at `cframe`,
+  facing its LookVector, and take it away (anyone in it is put out first).
+  Dev_Baseplate's car spawner is a Behavior built on them.
 
 ## What install refuses
 

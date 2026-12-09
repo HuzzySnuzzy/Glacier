@@ -230,7 +230,9 @@ studs of concrete), the Great Hall (60 by 48, 30 tall, marble floor), the
 Tiled Room off its east door, the Padded Room (fabric and carpet) off its
 west door, the Metal Tunnel south of it (a dead end), and the Alley, two
 36-stud brick walls open to the sky. Each has a region name; walk, talk and
-shoot in each.
+shoot in each -- and, south of the spawns (`CarSpawner`), a pad with a
+button that puts a `Car` (ReplicatedStorage.Vehicles) on it; pressed
+again, it takes its last car away and gives a fresh one.
 
 Gamemode modules other than the ones in this repo go in
 `src/ServerScriptService/Glacier1/Gamemode/` as `.luau` files.
