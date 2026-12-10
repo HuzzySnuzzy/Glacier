@@ -669,7 +669,22 @@ function render()
 	else renderBox() end
 end
 
+-- WHEN THE BACKPACK MAY BE OPEN: alive, in the world, the main menu shut.
+-- Asked before it opens (the key, a box, a tab) and every frame while it is
+-- -- dying or the menu coming up shuts it -- so it is never left "open"
+-- behind something else, the next press of its key only shutting it.
+local function mainMenuOpen()
+	local gui = plr:FindFirstChildOfClass("PlayerGui")
+	local menu = gui and gui:FindFirstChild("menu")
+	return menu ~= nil and menu:IsA("ScreenGui") and menu.Enabled
+end
+
+local function canOpen()
+	return State.playerBody ~= nil and not mainMenuOpen()
+end
+
 function Client.SetOpen(open, whichTab)
+	if open and not canOpen() then open = false end
 	if whichTab then tab = whichTab end
 	if open == isOpen then
 		render()
@@ -798,6 +813,7 @@ local function bindPanelInput()
 	-- What is in your hands changes without the server saying so to this
 	-- system (the engine's own inventory sync), so the hands row watches.
 	RunService.Heartbeat:Connect(function()
+		if isOpen and not canOpen() then Client.SetOpen(false) end
 		if isOpen and (State.inventoryRev ~= lastHandsRev or State.activeSlot ~= lastActive
 			or State.inventoryCountRev ~= lastCountRev) then
 			render()
