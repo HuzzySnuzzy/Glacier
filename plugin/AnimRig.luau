@@ -353,28 +353,35 @@ function AnimRig.WeaponOf(rig)
 end
 
 --=====================================================================
--- MOVING PARTS
+-- MAKING A WEAPON ANIMATABLE
 --=====================================================================
--- Which parts of a weapon the Animation Editor can move: each gets a
--- Motor6D from the weapon's root (its PrimaryPart -- the part the hand
--- holds), placed where it already sits (C0 = root:Inverse() * part, C1
--- identity: Part1 = Part0 * C0 * C1^-1 = the part), and everything else a
--- WeldConstraint. Done on the weapon's OWN model, so the game holds it with
--- the same joints, then the rig's copy is made again from it.
+-- What the Animation Editor needs of a weapon, and the game too:
 --
--- PIECES: each Model directly in the weapon is one (a magazine of many
--- parts): its PrimaryPart, or its biggest part, takes the joint and the
--- rest are welded to that. Every other part is a piece of its own.
+--   HELD   one piece the hand grips -- the body, the frame. Its part the
+--          grip joint holds is the weapon's root (its PrimaryPart);
+--          everything else hangs off it.
+--   MOVES  each piece that moves -- a bolt, a magazine, a slide -- joined to
+--          the root by a Motor6D where it sits now (C0 = root^-1 * part,
+--          C1 identity: Part1 = Part0 * C0 * C1^-1 = the part), so nothing
+--          moves until it is animated.
+--   FIXED  everything else, welded.
 --
--- Joints this made carry RIGGED, and go before it rigs again; so do the
--- WeldMotorize script's. A joint it did not make that holds a moving piece
--- to the rest of the weapon is taken out -- it would hold the piece still.
+-- A PIECE is what is directly in the weapon: a part, or a Model -- the
+-- whole Model is one piece (a magazine and its rounds, a body of many
+-- unions); its PrimaryPart, or its biggest part, takes the joint and the
+-- rest of it is welded to that. Put parts that move together in one Model.
+--
+-- All on the weapon's OWN model, so the game holds it with the same joints,
+-- then the rig's copy is made again from it. Joints this made carry
+-- RIGGED and go before it runs again (so do the WeldMotorize script's); a
+-- joint it did not make that holds a moving piece to the rest is taken
+-- out, as is an old Motor6D on a piece now fixed. One undo step.
 
 local RIGGED = "GlacierRigged"
 local OTHER_TAGS = { "RiggedByWeldMotorize" }
 
 -- A part's name -> its joint's name, longest match first ("Slide Release"
--- is a release, not a slide). The suggestion for a weapon never rigged.
+-- is a release, not a slide).
 local KEYWORDS = {
 	{ "Charging", "ChargingHandleJoint" }, { "Release", "ReleaseJoint" },
 	{ "Selector", "SelectorJoint" }, { "Cylinder", "CylinderJoint" },
@@ -384,6 +391,9 @@ local KEYWORDS = {
 	{ "Mag", "MagJoint" },
 }
 table.sort(KEYWORDS, function(a, b) return #a[1] > #b[1] end)
+
+-- Names of what is usually held.
+local HELD_WORDS = { "Body", "Frame", "Receiver", "Handle", "Base", "Main", "Lower", "Grip" }
 
 -- Short words ("Mag", "Bolt") only as written or at the start of a word:
 -- "TopMag" and "magazine", not "Damage" or "Image".
@@ -405,6 +415,13 @@ function AnimRig.Suggest(name)
 		if hasWord(name, k[1]) then return k[2] end
 	end
 	return nil
+end
+
+local function looksHeld(name)
+	for _, w in ipairs(HELD_WORDS) do
+		if hasWord(name or "", w) then return true end
+	end
+	return false
 end
 
 local function jointNameFor(piece)
@@ -446,44 +463,112 @@ local function tagged(j)
 	return false
 end
 
--- The weapon in pieces: { key, name, part, parts, joint (its Motor6D's
--- name, when it has one), suggested }, in the order they sit, and the root.
+-- The weapon in pieces, in the order they sit: { key, name, part (takes
+-- the joint), parts, isModel, volume, joint (its Motor6D's name, when the
+-- weapon is rigged), suggested (a joint name its name suggests) }.
 function AnimRig.Pieces(model)
-	local root = handleOf(model)
-	if not root then return {}, nil end
-	local pieces, taken = {}, { [root] = true }
+	local pieces, taken = {}, {}
 	local motorOf = {}
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Motor6D") and d.Part1 and d.Part1 ~= root then motorOf[d.Part1] = d.Name end
+		if d:IsA("Motor6D") and d.Part1 then motorOf[d.Part1] = d.Name end
 	end
-	local function add(name, part, parts, keyInst)
+	local function add(name, part, parts, keyInst, isModel)
+		local volume = 0
+		for _, p in ipairs(parts) do volume = volume + p.Size.X * p.Size.Y * p.Size.Z end
 		table.insert(pieces, {
-			key = pathIn(model, keyInst), name = name, part = part, parts = parts,
-			joint = motorOf[part], suggested = AnimRig.Suggest(name) or AnimRig.Suggest(part.Name),
+			key = pathIn(model, keyInst), name = name, part = part, parts = parts, isModel = isModel,
+			volume = volume, joint = motorOf[part], inst = keyInst,
+			suggested = AnimRig.Suggest(name) or AnimRig.Suggest(part.Name),
 		})
 	end
 	for _, child in ipairs(model:GetChildren()) do
-		if child:IsA("Model") and not root:IsDescendantOf(child) then
-			local rep = biggest(child)
-			if rep then
-				local parts = {}
-				for _, d in ipairs(child:GetDescendants()) do
-					if d:IsA("BasePart") then
-						table.insert(parts, d)
-						taken[d] = true
-					end
+		if child:IsA("Model") then
+			local parts = {}
+			for _, d in ipairs(child:GetDescendants()) do
+				if d:IsA("BasePart") then
+					table.insert(parts, d)
+					taken[d] = true
 				end
-				add(child.Name, rep, parts, child)
 			end
+			-- The part the weapon is held by, if it is in here, takes the
+			-- joint: it stays the root.
+			local rep = (model.PrimaryPart and taken[model.PrimaryPart] and model.PrimaryPart:IsDescendantOf(child))
+				and model.PrimaryPart or biggest(child)
+			if rep then add(child.Name, rep, parts, child, true) end
 		end
 	end
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and not taken[d] then
 			taken[d] = true
-			add(d.Name, d, { d }, d)
+			add(d.Name, d, { d }, d, false)
 		end
 	end
-	return pieces, root
+	return pieces
+end
+
+-- Whether it is animatable already: a root, and joints this (or
+-- WeldMotorize) made.
+function AnimRig.IsRigged(model)
+	if not (model and model.PrimaryPart) then return false end
+	for _, d in ipairs(model:GetDescendants()) do
+		if (d:IsA("JointInstance") or d:IsA("WeldConstraint")) and tagged(d) then return true end
+	end
+	return false
+end
+
+-- A guess from names and sizes: held is what is named like a body, else
+-- the biggest piece that does not look like it moves; moves is what is
+-- named like it does.
+local function guessRoles(pieces)
+	local roles, held = {}, nil
+	for _, p in ipairs(pieces) do
+		if not held and looksHeld(p.name) and not p.suggested then held = p end
+	end
+	if not held then
+		for _, p in ipairs(pieces) do
+			if not p.suggested and (not held or p.volume > held.volume) then held = p end
+		end
+	end
+	held = held or pieces[1]
+	for _, p in ipairs(pieces) do
+		roles[p.key] = (p == held and "held") or (p.suggested and "moves") or "fixed"
+	end
+	return roles
+end
+
+function AnimRig.Guess(model, pieces)
+	return guessRoles(pieces or AnimRig.Pieces(model))
+end
+
+-- Each piece's role, as it is (a rigged weapon) or as a guess: { [key] =
+-- "held" | "moves" | "fixed" }.
+function AnimRig.Roles(model, pieces)
+	pieces = pieces or AnimRig.Pieces(model)
+	local roles = {}
+	local held = nil
+	if AnimRig.IsRigged(model) then
+		for _, p in ipairs(pieces) do
+			if model.PrimaryPart and (p.part == model.PrimaryPart or model.PrimaryPart:IsDescendantOf(p.inst)) then
+				held = p
+			end
+		end
+		-- Held by a part named like it moves, with a body beside it (an
+		-- earlier version of this held a weapon by its first part): guessed
+		-- afresh instead.
+		local better = false
+		if held and held.suggested then
+			for _, p in ipairs(pieces) do
+				if p ~= held and looksHeld(p.name) and not p.suggested then better = true end
+			end
+		end
+		if held and not better then
+			for _, p in ipairs(pieces) do
+				roles[p.key] = (p == held and "held") or (p.joint and "moves") or "fixed"
+			end
+			return roles
+		end
+	end
+	return guessRoles(pieces)
 end
 
 -- The piece key an instance (in the weapon's own model or the rig's copy)
@@ -528,15 +613,35 @@ local function refreshCopy(rig)
 	end
 end
 
--- Rigs `model`: moving[key] = true for each piece that moves. Returns
--- true and a summary, or false and why.
-function AnimRig.Rig(model, moving, rig)
-	local pieces, root = AnimRig.Pieces(model)
-	if not root then return false, model.Name .. " has no parts" end
+-- Makes `model` animatable with `roles` ({ [key] = "held" | "moves" |
+-- "fixed" }; one held). Returns true and a summary, or false and why.
+function AnimRig.Rig(model, roles, rig)
+	local pieces = AnimRig.Pieces(model)
+	local held, moving = nil, 0
+	for _, p in ipairs(pieces) do
+		if roles[p.key] == "held" then
+			if held then return false, "only one piece can be held -- " .. held.name .. " and " .. p.name .. " both are" end
+			held = p
+		elseif roles[p.key] == "moves" then
+			moving = moving + 1
+		end
+	end
+	if not held then return false, "choose the piece the hand holds (Held): the body, the frame" end
+	local root = held.part
 	local summary
-	local ok, err = History.Record("Glacier: moving parts of " .. model.Name, function()
-		-- The root the game holds by, named: what it already holds by.
-		if not model.PrimaryPart then model.PrimaryPart = root end
+	local ok, err = History.Record("Glacier: make " .. model.Name .. " animatable", function()
+		-- The root: and the grip with it, where the hand held it before.
+		local oldRoot = model.PrimaryPart
+		if oldRoot and oldRoot ~= root then
+			local grip = oldRoot:FindFirstChild(WEAPON_GRIP)
+			if grip and grip:IsA("Attachment") and not root:FindFirstChild(WEAPON_GRIP) then
+				local world = grip.WorldCFrame
+				grip.Parent = root
+				grip.CFrame = root.CFrame:ToObjectSpace(world)
+			end
+		end
+		model.PrimaryPart = root
+
 		for _, d in ipairs(model:GetDescendants()) do
 			if (d:IsA("JointInstance") or d:IsA("WeldConstraint")) and tagged(d) then d:Destroy() end
 		end
@@ -544,14 +649,14 @@ function AnimRig.Rig(model, moving, rig)
 		for _, piece in ipairs(pieces) do
 			for _, part in ipairs(piece.parts) do pieceOf[part] = piece end
 		end
-		-- Joints not made here that hold a moving piece to anything else.
 		local removed = 0
 		for _, d in ipairs(model:GetDescendants()) do
 			if (d:IsA("JointInstance") or d:IsA("WeldConstraint")) and d.Part0 and d.Part1 then
 				local a, b = pieceOf[d.Part0], pieceOf[d.Part1]
-				-- ...and old Motor6Ds on a piece now fixed.
-				local stale = d:IsA("Motor6D") and b and not moving[b.key] and d.Part1 == b.part and a ~= b
-				if stale or (a ~= b and ((a and moving[a.key]) or (b and moving[b.key]))) then
+				local movesA = a and roles[a.key] == "moves"
+				local movesB = b and roles[b.key] == "moves"
+				local stale = d:IsA("Motor6D") and b and roles[b.key] ~= "moves" and d.Part1 == b.part and a ~= b
+				if stale or (a ~= b and (movesA or movesB)) then
 					d:Destroy()
 					removed = removed + 1
 				end
@@ -560,7 +665,7 @@ function AnimRig.Rig(model, moving, rig)
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("BasePart") then d.Anchored = (d == root) end
 		end
-		local motors, welds = 0, 0
+		local welds = 0
 		local function weld(p0, p1)
 			local w = Instance.new("WeldConstraint")
 			w.Name = "WeldTo_" .. p0.Name
@@ -569,10 +674,11 @@ function AnimRig.Rig(model, moving, rig)
 			w.Parent = p1
 			welds = welds + 1
 		end
-		local names = {}
+		local names, movers = {}, {}
 		for _, piece in ipairs(pieces) do
 			local rep = piece.part
-			if moving[piece.key] then
+			local role = roles[piece.key]
+			if role == "moves" then
 				local m = Instance.new("Motor6D")
 				m.Name = piece.joint or jointNameFor(piece)
 				m.Part0 = root
@@ -581,21 +687,20 @@ function AnimRig.Rig(model, moving, rig)
 				m.C1 = CFrame.identity
 				m:SetAttribute(RIGGED, true)
 				m.Parent = root
-				motors = motors + 1
+				table.insert(movers, piece.name)
 				names[rep.Name] = (names[rep.Name] or 0) + 1
-			else
+			elseif role ~= "held" then
 				weld(root, rep)
 			end
 			for _, part in ipairs(piece.parts) do
 				if part ~= rep then weld(rep, part) end
 			end
 		end
-		summary = ("%d moving, %d welded"):format(motors, welds)
-		if removed > 0 then summary = summary .. (", %d old joints that held moving parts taken out"):format(removed) end
-		-- Animations find a joint by the name of the part it moves: two
-		-- moving parts of one name cannot both be animated.
+		summary = ("held by %s (%s)"):format(held.name, root.Name)
+		summary = summary .. (#movers > 0 and ("; moves: " .. table.concat(movers, ", ")) or "; nothing moves")
+		if removed > 0 then summary = summary .. ("; %d old joints taken out"):format(removed) end
 		for name, n in pairs(names) do
-			if n > 1 then summary = summary .. (" -- %d moving parts are all named %q: rename them, or only one animates"):format(n, name) end
+			if n > 1 then summary = summary .. (" -- %d moving parts are named %q: rename them, or only one animates"):format(n, name) end
 		end
 		if rig and rig.Parent then refreshCopy(rig) end
 	end)

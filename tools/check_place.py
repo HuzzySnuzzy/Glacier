@@ -551,10 +551,16 @@ def run_plugin_code_test():
         return [], []
     if not lua:
         return [], ["no lua5.1 on PATH -- the plugin's code helpers were not tested"]
-    result = subprocess.run([lua, test, ROOT], capture_output=True, text=True, cwd=ROOT)
-    errors = [f"[plugin code] {line[6:]}" for line in result.stdout.splitlines() if line.startswith("FAIL: ")]
-    if result.returncode != 0 and not errors:
-        errors.append("[plugin code] the test did not run: " + (result.stderr.strip() or result.stdout.strip())[-400:])
+    errors = []
+    for name in ("test_plugin_code.lua", "test_anim_rig.lua"):
+        path = os.path.join(ROOT, "tools", name)
+        if not os.path.exists(path):
+            continue
+        result = subprocess.run([lua, path, ROOT], capture_output=True, text=True, cwd=ROOT)
+        found = [f"[{name}] {line[6:]}" for line in result.stdout.splitlines() if line.startswith("FAIL: ")]
+        if result.returncode != 0 and not found:
+            found.append(f"[{name}] the test did not run: " + (result.stderr.strip() or result.stdout.strip())[-400:])
+        errors += found
     return errors, []
 
 

@@ -55,7 +55,7 @@ local state = {
 	ammoForm = { pack = nil, key = "", name = "", short = "", carry = "120", box = "30", replaces = false },
 	moveStep = 0.05,
 	turnStep = 5,
-	moving = setmetatable({}, { __mode = "k" }),   -- [weapon model] = { [piece key] = true }
+	roles = setmetatable({}, { __mode = "k" }),    -- [weapon model] = { [piece key] = "held" | "moves" | "fixed" }
 }
 
 local OFFSET_FIELDS = {
@@ -653,6 +653,34 @@ local function selectedWeaponModel()
 	return found
 end
 
+-- Redrawn when the weapon being made animatable changes shape (a part put
+-- in a Model, renamed, added): the list is of what is there now.
+local watch = { model = nil, conns = {}, queued = false }
+local function watchModel(model, ctx)
+	for _, c in ipairs(watch.conns) do c:Disconnect() end
+	watch.conns, watch.model = {}, model
+	if not model then return end
+	local function soon()
+		if watch.queued then return end
+		watch.queued = true
+		task.delay(0.3, function()
+			watch.queued = false
+			if watch.model == model then ctx.rebuild() end
+		end)
+	end
+	table.insert(watch.conns, model.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") or d:IsA("Model") then soon() end
+	end))
+	table.insert(watch.conns, model.DescendantRemoving:Connect(function(d)
+		if d:IsA("BasePart") or d:IsA("Model") then soon() end
+	end))
+	for _, d in ipairs(model:GetChildren()) do
+		table.insert(watch.conns, d:GetPropertyChangedSignal("Name"):Connect(soon))
+	end
+end
+
+local ROLE_TEXT = { held = "Held", moves = "Moves", fixed = "Fixed" }
+
 local function movingSection(body, ctx)
 	local model = (state.module and modelFor(state.module)) or state.rigModel
 	if model and not model.Parent then
@@ -662,64 +690,112 @@ local function movingSection(body, ctx)
 	local rig = (model and AnimRig.Find(model.Name)) or AnimRig.FromSelection()
 	if not model and rig then model = AnimRig.SourceOf(rig) end
 	if rig and AnimRig.SourceOf(rig) ~= model then rig = nil end
+	watchModel(model, ctx)
 
-	local sec = UI.Section(body, "1. Moving parts", false)
+	local sec = UI.Section(body, "1. Make it animatable", false)
+	UI.Label(sec, "A weapon is animatable when one piece is HELD -- the hand grips it and the rest hangs off it (the body, the frame) -- each piece that MOVES (a bolt, a magazine, a slide) is joined to it by a Motor6D the Animation Editor can key, and everything else is FIXED (welded).", { dim = true, small = true })
+	UI.Label(sec, "A piece is what is directly in the weapon: a part, or a Model. A Model is one piece -- put parts that move together in one (a magazine and its rounds; a body of many unions).", { dim = true, small = true })
 	if not model then
-		UI.Label(sec, "First step of animating a weapon: which of its parts move. Pick a weapon above, or select its Model (anywhere: the workspace, a pack) and use it here.", { dim = true, small = true })
 		local row = UI.Row(sec)
 		UI.Button(row, "Use selected model", function()
 			local m = selectedWeaponModel()
 			if m then
 				state.rigModel = m
-				ctx.setStatus("Rigging " .. m:GetFullName())
+				state.roles[m] = nil
 			else
 				ctx.setStatus("Select the weapon's Model, or a part of it, first", true)
 			end
 			ctx.rebuild()
 		end, { width = 140, active = true })
+		UI.Label(sec, "Pick a weapon above, or select its Model (anywhere: the workspace, a pack).", { dim = true, small = true })
 		return
 	end
+
+	local head = UI.Row(sec)
+	local title = UI.Label(head, model:GetFullName(), { width = UDim.new(1, -70), small = true, bold = true })
+	title.TextTruncate = Enum.TextTruncate.AtStart
 	if state.rigModel == model and not state.module then
-		local row = UI.Row(sec)
-		UI.Label(row, "Rigging " .. model:GetFullName(), { width = UDim.new(1, -70), small = true })
-		UI.Button(row, "Clear", function()
+		UI.Button(head, "Clear", function()
 			state.rigModel = nil
 			ctx.rebuild()
 		end, { width = 60 })
 	end
-	local pieces, root = AnimRig.Pieces(model)
-	if not root then
+
+	local pieces = AnimRig.Pieces(model)
+	if #pieces == 0 then
 		UI.Label(sec, model.Name .. " has no parts.", { color = "ErrorText", small = true })
 		return
 	end
-	local plan = state.moving[model]
-	if not plan then
-		plan = {}
-		local rigged = false
+	local roles = state.roles[model]
+	if roles then
+		-- Pieces that came or went since: guessed for, or forgotten.
+		local guess = nil
 		for _, p in ipairs(pieces) do
-			if p.joint then
-				plan[p.key] = true
-				rigged = true
+			if not roles[p.key] then
+				guess = guess or AnimRig.Roles(model, pieces)
+				roles[p.key] = guess[p.key] == "held" and "fixed" or guess[p.key]
 			end
 		end
-		if not rigged then
-			for _, p in ipairs(pieces) do
-				if p.suggested then plan[p.key] = true end
-			end
-		end
-		state.moving[model] = plan
+	else
+		roles = AnimRig.Roles(model, pieces)
+		state.roles[model] = roles
 	end
 
-	UI.Label(sec, ("Tick what the Animation Editor should move -- a magazine, a slide, a trigger. Apply joins each to the weapon's root (%s) with a Motor6D where it sits now, nothing moves, and welds the rest: on %s itself, so the game holds it the same way. A Model inside the weapon moves as one piece."):format(root.Name, model:GetFullName()), { dim = true, small = true })
+	if AnimRig.IsRigged(model) then
+		local movers = {}
+		for _, p in ipairs(pieces) do
+			if p.joint then table.insert(movers, p.name) end
+		end
+		local heldName = model.PrimaryPart and model.PrimaryPart.Name or "?"
+		UI.Label(sec, ("Animatable: held by %s; moves: %s"):format(heldName, #movers > 0 and table.concat(movers, ", ") or "nothing"),
+			{ color = "BrightText", small = true })
+	else
+		UI.Label(sec, "Not animatable yet: choose a role for each piece and press Make animatable.", { color = "WarningText", small = true })
+	end
+
+	-- One row a piece: its name (click: select it) and its role.
+	local heldCount, names = 0, {}
+	for _, p in ipairs(pieces) do
+		local role = roles[p.key] or "fixed"
+		if role == "held" then heldCount = heldCount + 1 end
+		if role == "moves" then names[p.part.Name] = (names[p.part.Name] or 0) + 1 end
+		local row = UI.Row(sec)
+		local label = p.name .. (p.isModel and ("  [%d parts]"):format(#p.parts) or "")
+		local nameButton = UI.Button(row, label, function()
+			Selection:Set({ p.inst })
+		end, { left = true })
+		nameButton.Size = UDim2.new(1, -198, 1, 0)
+		nameButton.TextTruncate = Enum.TextTruncate.AtEnd
+		nameButton.TextSize = 13
+		for _, r in ipairs({ "held", "moves", "fixed" }) do
+			UI.Button(row, ROLE_TEXT[r], function()
+				if r == "held" then
+					for k, v in pairs(roles) do
+						if v == "held" then roles[k] = "fixed" end
+					end
+				end
+				roles[p.key] = r
+				ctx.rebuild()
+			end, { width = 60, active = role == r })
+		end
+	end
+	if heldCount ~= 1 then
+		UI.Label(sec, "Choose one piece as Held.", { color = "WarningText", small = true })
+	end
+	for name, n in pairs(names) do
+		if n > 1 then
+			UI.Label(sec, ("%d moving pieces are named %q: animations find a joint by its part's name -- rename them."):format(n, name), { color = "WarningText", small = true })
+		end
+	end
 
 	local row = UI.Row(sec)
-	UI.Button(row, "Apply", function()
-		local ok, why = AnimRig.Rig(model, plan, rig)
+	UI.Button(row, "Make animatable", function()
+		local ok, why = AnimRig.Rig(model, roles, rig)
 		ctx.setStatus(ok and (model.Name .. ": " .. tostring(why)) or tostring(why), not ok)
-		state.moving[model] = nil
+		if ok then state.roles[model] = nil end
 		ctx.rebuild()
-	end, { width = 70, active = true })
-	UI.Button(row, "From selection", function()
+	end, { width = 130, active = heldCount == 1 })
+	UI.Button(row, "Selected move", function()
 		local marked = 0
 		for _, inst in ipairs(Selection:Get()) do
 			local key = AnimRig.PieceKeyOf(inst, pieces, model)
@@ -727,57 +803,19 @@ local function movingSection(body, ctx)
 				local copy = AnimRig.WeaponOf(rig)
 				key = copy and AnimRig.PieceKeyOf(inst, pieces, copy)
 			end
-			if key then
-				plan[key] = true
+			if key and roles[key] ~= "held" then
+				roles[key] = "moves"
 				marked = marked + 1
 			end
 		end
-		ctx.setStatus(marked > 0 and ("Ticked %d -- Apply to make them move"):format(marked) or "Select parts of the weapon (or of the rig's copy) first", marked == 0)
+		ctx.setStatus(marked > 0 and ("%d set to move -- Make animatable to apply"):format(marked) or "Select pieces of the weapon first", marked == 0)
 		ctx.rebuild()
 	end, { width = 110 })
-	UI.Button(row, "Suggest", function()
-		for k in pairs(plan) do plan[k] = nil end
-		for _, p in ipairs(pieces) do
-			if p.suggested then plan[p.key] = true end
-		end
+	UI.Button(row, "Guess", function()
+		state.roles[model] = AnimRig.Guess(model)
 		ctx.rebuild()
-	end, { width = 70 })
-	UI.Button(row, "None", function()
-		for k in pairs(plan) do plan[k] = nil end
-		ctx.rebuild()
-	end, { width = 50 })
-
-	-- Ticked first, then the rest, in the order they sit.
-	local shown = 0
-	local function list(wantMoving)
-		for _, p in ipairs(pieces) do
-			local on = plan[p.key] == true
-			if on == wantMoving then
-				shown = shown + 1
-				if shown <= 80 then
-					local note = ""
-					if on then
-						local joint = p.joint or p.suggested or (string.gsub(p.name, "[^%w]", "") .. "Joint")
-						note = "  -> " .. joint .. (p.joint and "" or "  (on Apply)")
-					elseif p.suggested then
-						note = "  (suggested)"
-					end
-					local count = #p.parts > 1 and ("  [%d parts]"):format(#p.parts) or ""
-					UI.Item(sec, (on and "[x] " or "[  ] ") .. p.name .. count .. note,
-						{ small = true, color = on and "BrightText" or nil }, function()
-							plan[p.key] = (not on) or nil
-							ctx.rebuild()
-						end)
-				end
-			end
-		end
-	end
-	list(true)
-	list(false)
-	if shown > 80 then
-		UI.Label(sec, ("...and %d more parts -- tick them with From selection"):format(shown - 80), { dim = true, small = true })
-	end
-	UI.Label(sec, "Animations find a joint by the name of the part it moves: give moving parts names of their own.", { dim = true, small = true })
+	end, { width = 60 })
+	UI.Label(sec, "Guess: Held is what is named like a body or frame (else the biggest piece); Moves is what is named like Mag, Bolt, Slide, Trigger, Release, Charging, Hammer... Make animatable again any time to change it.", { dim = true, small = true })
 end
 
 local function newWeaponSection(body, ctx)

@@ -126,19 +126,32 @@ With neither (a placeholder box), others see it held at its centre.
 
 **Animating a weapon:** Dev Tools' Weapons tab, two sections, in order.
 
-1. **Moving parts** (step 1): pick the weapon, or select its Model anywhere
-   and press **Use selected model**. Tick the parts the Animation Editor
-   should move -- a magazine, a slide, a trigger (parts named like `Mag`,
-   `Slide`, `Bolt`, `Trigger`, `Release`, `Charging`... come ticked) -- or
-   select them and press **From selection**, then **Apply**. Each gets a
-   Motor6D from the weapon's root (its `PrimaryPart`, what the hand holds)
-   where it already sits, and everything else a WeldConstraint; a Model
-   inside the weapon (a magazine of many parts) moves as one piece. It is
-   done on the weapon's own model, so the game holds it with the same
-   joints. Apply again to change your mind: joints it made (and the
+1. **Make it animatable** (step 1). A weapon is animatable when:
+   - one piece is **Held** -- the hand grips it and everything hangs off
+     it (the body, the frame); its part becomes the weapon's root, its
+     `PrimaryPart`;
+   - each piece that **Moves** (a bolt, a magazine, a slide) is joined to
+     the root by a Motor6D, where it sits now, which the Animation Editor
+     keys;
+   - everything else is **Fixed** (welded).
+
+   A *piece* is what is directly in the weapon: a part, or a Model -- the
+   whole Model is one piece (its PrimaryPart, or its biggest part, takes
+   the joint; the rest is welded to that). Put parts that move together in
+   one Model: a magazine and its rounds, a body of many unions.
+
+   Pick the weapon, or select its Model anywhere and press **Use selected
+   model**. Each piece has a row: click its name to select it, and
+   **Held** / **Moves** / **Fixed**. It starts as a guess -- Held is what is
+   named like a body or frame (else the biggest piece), Moves is what is
+   named like `Mag`, `Bolt`, `Slide`, `Trigger`, `Release`, `Charging`... --
+   and **Selected move** sets what you have selected to move. Then **Make
+   animatable**. It is done on the weapon's own model, so the game holds it
+   with the same joints; the list follows the model as you rearrange it.
+   Make it animatable again to change your mind: joints it made (and the
    WeldMotorize script's) are replaced, and an old joint that would hold a
-   moving part still is taken out. Animations find a joint by the name of
-   the part it moves, so give moving parts names of their own.
+   moving piece still is taken out. Animations find a joint by the name of
+   the part it moves, so give moving pieces names of their own.
 2. **Animation rig** (step 2): press **Make animation rig**.
    The game's first-person arms (`ReplicatedStorage.viewmodel`; else
    `R6Rig`; else a box body) appear in front of the camera with a copy of
