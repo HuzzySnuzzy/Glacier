@@ -813,6 +813,14 @@ Define("mp_autojoin", true, FCVAR.REPLICATED)      -- false = players must pick 
 -- Classes' ally rules count them. Off, allies are players on the same real
 -- team (not FFA). A pack like Entropy Station turns it on.
 Define("mp_coop", false, FCVAR.REPLICATED)
+
+-- ENGINEERS' DRONES AND TURRETS (EngineerServer; docs/CLASSES.md).
+Define("sv_drone_speed", 22, FCVAR.REPLICATED)        -- studs/s a drone flies
+Define("sv_drone_linkrange", 40, FCVAR.REPLICATED)    -- route points this close, in sight, join up
+Define("sv_turret_cost", 5, FCVAR.REPLICATED)         -- materials a turret takes from a depot
+Define("sv_turret_buildtime", 6, FCVAR.REPLICATED)    -- seconds a drone builds it (less with buildSpeed)
+Define("sv_turret_cap", 2, FCVAR.REPLICATED)          -- an engineer's turrets, before gear adds `turrets`
+Define("sv_drone_stations", 1, FCVAR.REPLICATED)      -- drone stations each engineer may place
 Define("mp_respawn", false, FCVAR.REPLICATED)      -- true = deathmatch respawning
 Define("mp_respawnwavetime", 3, FCVAR.REPLICATED)     -- only used when mp_respawn is true
 -- AUTORESPAWN: a dead player is put back in after mp_autorespawn_delay

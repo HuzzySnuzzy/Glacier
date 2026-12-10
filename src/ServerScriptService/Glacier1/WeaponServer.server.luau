@@ -541,8 +541,8 @@ end
 -- takes it too.
 --
 -- o: shooter (Player) / shooterModel (an NPC's) / ownBody, time (players'
--- rewind), npcTime, through (NPCs the round passes), claim(from, dir,
--- limit), damage, attacker. Returns { model, part, pos, mult, distance } or
+-- rewind), npcTime, through (NPCs the round passes), noPlayers (a turret's:
+-- through every player), claim(from, dir, limit), damage, attacker. Returns { model, part, pos, mult, distance } or
 -- nil; the segments are cut short at a body.
 local function resolvePath(segments, o)
 	-- COLLATERAL (BulletPath.BodyCost): a round goes through a body while it
@@ -580,7 +580,7 @@ local function resolvePath(segments, o)
 			end
 			local limit = len + 1e-3
 			for _, other in ipairs(Players:GetPlayers()) do
-				if other ~= o.shooter then
+				if other ~= o.shooter and not o.noPlayers then
 					local cf, _, _, pose = sampleAt(other, o.time)
 					local hum = cf and humanoidOf(other)
 					if hum and hum.Health > 0 and not hitModels[hum.Parent] then
@@ -1343,7 +1343,8 @@ end
 --
 -- opts: damage (instead of the weapon's), damageScale, range, stats (for a
 -- weapon the registry does not know), through (a function(npcModel) -> true
--- for an NPC the round passes through: the shooter's own side).
+-- for an NPC the round passes through: the shooter's own side), noPlayers
+-- (true: it passes through every player -- a turret on the players' side).
 -- Returns hitModel, hitPos, hitPart.
 function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 	opts = opts or {}
@@ -1380,6 +1381,7 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 		time = now,
 		npcTime = now,
 		through = opts.through,
+		noPlayers = opts.noPlayers == true,
 		stats = s,
 		damage = base,
 		attacker = shooter,

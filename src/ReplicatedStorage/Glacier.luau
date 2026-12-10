@@ -245,6 +245,7 @@ local MODULES = {
 	Save         = { vm = "server", get = registryEntry("Save") },
 	Movers       = { vm = "server", get = registryEntry("Movers") },
 	ClassServer  = { vm = "server", get = registryEntry("Classes") },
+	Engineer     = { vm = "server", get = registryEntry("Engineer") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -871,6 +872,43 @@ end
 -- The class a weapon or item fights as ("melee", "ranged", ...), or nil.
 function Glacier.ClassOf(stats)
 	return resolve("Classes").Of(stats)
+end
+
+-- AN ENGINEER'S DRONES AND TURRETS (EngineerServer; docs/CLASSES.md).
+-- Each returns what it made, or nil and why (to tell the player). Server.
+--   PlaceDroneStation(plr, cframe)   their station (sv_drone_stations each)
+--   MarkTurretSite(plr, position)    a spot their drones build a turret on
+--   RemoveTurretSite(site)           and the turret on it
+--   TurretSiteNear(plr, position, r) their site nearest there (nil plr: anyone's)
+--   DepotStock(depot) / DepotAdd(depot, n)   a depot's materials
+function Glacier.PlaceDroneStation(plr, cf)
+	requireServer("PlaceDroneStation")
+	return resolve("Engineer").PlaceStation(plr, cf)
+end
+
+function Glacier.MarkTurretSite(plr, position)
+	requireServer("MarkTurretSite")
+	return resolve("Engineer").MarkSite(plr, position)
+end
+
+function Glacier.RemoveTurretSite(site)
+	requireServer("RemoveTurretSite")
+	return resolve("Engineer").RemoveSite(site)
+end
+
+function Glacier.TurretSiteNear(plr, position, radius)
+	requireServer("TurretSiteNear")
+	return resolve("Engineer").SiteNear(plr, position, radius)
+end
+
+function Glacier.DepotStock(depot)
+	requireServer("DepotStock")
+	return resolve("Engineer").Stock(depot)
+end
+
+function Glacier.DepotAdd(depot, n)
+	requireServer("DepotAdd")
+	return resolve("Engineer").AddStock(depot, n)
 end
 
 function Glacier.GiveArmor(x, amount, helmet)
