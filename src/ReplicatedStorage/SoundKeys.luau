@@ -2,6 +2,10 @@
 -- Shared client/server registry. The wire carries these keys; only the client
 -- ever resolves one to an asset. Server requires this purely to allowlist
 -- incoming keys and to know each sound's audible range for recipient culling.
+--
+-- A PACK ADDS ITS OWN with a `Sounds` module (see PACKS' SOUNDS at the
+-- bottom): merged here on the server and on every client alike, checked, and
+-- never silently over an engine key or another pack's.
 
 local SoundKeys = {}
 
@@ -188,5 +192,235 @@ function SoundKeys.StepFor(material, sprinting)
 	if sprinting and SoundKeys.Defs[key .. "_sprint"] then return key .. "_sprint" end
 	return key
 end
+
+--=====================================================================
+-- PACKS' SOUNDS
+--=====================================================================
+-- A pack carries a ModuleScript named `Sounds` that returns its keys, in the
+-- shape of Defs above:
+--
+--   return {
+--       vault_open = { ids = { "rbxassetid://123" }, volume = 0.7, range = 60 },
+--       door_open  = { ids = { 456 }, volume = 0.5, range = 60, replaces = true },
+--   }
+--
+-- PackServer puts it in ReplicatedStorage.PackSounds (one module per pack,
+-- with its install Order), and this merges them -- on the server, which
+-- allows the keys on the wire, and on every client, which plays them -- the
+-- same way on both, from scratch each time one arrives, in install order.
+--
+-- SAFELY:
+--   names    letters, digits and _, starting with a letter, up to 64
+--   ids      numbers, "rbxassetid://<number>" or "rbxasset://..."; up to 16.
+--            An entry with none it can use is left out.
+--   numbers  volume 0..4 (0.5), range 1..2000 studs (60), rate 0.25..4
+--   taken    a key the engine or an earlier pack already has is REFUSED,
+--            unless the entry says replaces = true. Then it takes over, and
+--            the sound it replaced stays as its fallback (<key>__engine, or
+--            <key>__before for a pack's): a pack id that will not load plays
+--            the old sound rather than nothing.
+--   fallback must name a key that exists.
+-- What was refused or changed is in SoundKeys.Problems ({ pack, key, text });
+-- PackServer reports each with the pack, and `sound_list` shows them.
+-- SoundKeys.Owner[key] is "engine" or the pack's name.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+SoundKeys.PACK_FOLDER = "PackSounds"
+SoundKeys.Owner = {}
+SoundKeys.Problems = {}
+
+local changed = Instance.new("BindableEvent")
+SoundKeys.Changed = changed.Event
+
+-- The engine's own, as this file made them: what every merge starts from.
+local engineDefs = {}
+for key, def in pairs(SoundKeys.Defs) do
+	engineDefs[key] = def
+	SoundKeys.Owner[key] = "engine"
+end
+
+local MAX_IDS = 16
+local FIELDS = { ids = true, id = true, volume = true, range = true, loop = true,
+	rate = true, fallback = true, replaces = true, note = true }
+
+local function cleanId(v)
+	if type(v) == "number" then
+		if v > 0 and v == math.floor(v) then return "rbxassetid://" .. string.format("%d", v) end
+		return nil
+	end
+	if type(v) ~= "string" then return nil end
+	v = v:match("^%s*(.-)%s*$")
+	if v:match("^%d+$") then return "rbxassetid://" .. v end
+	if v:match("^rbxassetid://%d+$") then return v end
+	if v:match("^rbxasset://[%w_%./%- ]+$") then return v end
+	return nil
+end
+SoundKeys.CleanId = cleanId
+
+function SoundKeys.ValidKeyName(key)
+	return type(key) == "string" and #key <= 64 and key:match("^[%a][%w_]*$") ~= nil
+end
+
+-- A pack's entry made safe: the def and any notes, or nil and why.
+function SoundKeys.Clean(def)
+	if type(def) ~= "table" then return nil, "is not a table" end
+	local notes = {}
+	local raw = def.ids
+	if raw == nil and def.id ~= nil then raw = { def.id } end
+	if type(raw) ~= "table" then return nil, "has no ids" end
+	local ids = {}
+	for _, v in ipairs(raw) do
+		local id = cleanId(v)
+		if not id then
+			table.insert(notes, ("%s is not a sound id (a number, or rbxassetid://number)"):format(tostring(v)))
+		elseif #ids < MAX_IDS then
+			table.insert(ids, id)
+		end
+	end
+	if #ids == 0 then return nil, "has no id it can use" end
+	for field in pairs(def) do
+		if not FIELDS[field] then
+			table.insert(notes, ("%s is not a sound setting -- left out"):format(tostring(field)))
+		end
+	end
+	return {
+		ids = ids,
+		volume = math.clamp(tonumber(def.volume) or 0.5, 0, 4),
+		range = math.clamp(tonumber(def.range) or 60, 1, 2000),
+		loop = def.loop == true or nil,
+		rate = def.rate ~= nil and math.clamp(tonumber(def.rate) or 1, 0.25, 4) or nil,
+		fallback = type(def.fallback) == "string" and def.fallback or nil,
+	}, notes
+end
+
+local loaded = {}     -- [module] = its table, or false when it would not load
+local loadError = {}  -- [module] = why it would not load
+
+local function packModules()
+	local folder = ReplicatedStorage:FindFirstChild(SoundKeys.PACK_FOLDER)
+	local list = {}
+	if not folder then return list end
+	for _, m in ipairs(folder:GetChildren()) do
+		if m:IsA("ModuleScript") then table.insert(list, m) end
+	end
+	table.sort(list, function(a, b)
+		local oa, ob = tonumber(a:GetAttribute("Order")) or 0, tonumber(b:GetAttribute("Order")) or 0
+		if oa ~= ob then return oa < ob end
+		return a.Name < b.Name
+	end)
+	return list
+end
+
+-- Every pack's keys, from the engine's own up, in install order.
+function SoundKeys.Refresh()
+	for key in pairs(SoundKeys.Defs) do
+		if not engineDefs[key] then SoundKeys.Defs[key] = nil end
+	end
+	table.clear(SoundKeys.Owner)
+	for key, def in pairs(engineDefs) do
+		SoundKeys.Defs[key] = def
+		SoundKeys.Owner[key] = "engine"
+	end
+	table.clear(SoundKeys.Problems)
+	local function problem(pack, key, text)
+		table.insert(SoundKeys.Problems, { pack = pack, key = key, text = text })
+	end
+
+	for _, module in ipairs(packModules()) do
+		local pack = module:GetAttribute("Pack") or module.Name
+		local defs = loaded[module]
+		if defs == nil then
+			local ok, result = pcall(require, module)
+			defs = (ok and type(result) == "table") and result or false
+			loaded[module] = defs
+			if not defs then
+				loadError[module] = ok and "its Sounds module should return a table"
+					or ("its Sounds module did not load: " .. tostring(result))
+			end
+		end
+		if not defs then problem(pack, nil, loadError[module] or "its Sounds module did not load") end
+		if defs then
+			local keys = {}
+			for key in pairs(defs) do table.insert(keys, key) end
+			table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+			local added = {}
+			for _, key in ipairs(keys) do
+				local raw = defs[key]
+				if not SoundKeys.ValidKeyName(key) then
+					problem(pack, tostring(key), "is not a usable key: letters, digits and _, starting with a letter, up to 64")
+				else
+					local clean, notes = SoundKeys.Clean(raw)
+					if not clean then
+						problem(pack, key, notes)
+					else
+						for _, note in ipairs(notes) do problem(pack, key, note) end
+						local owner = SoundKeys.Owner[key]
+						if owner and owner ~= pack and raw.replaces ~= true then
+							problem(pack, key, ("is already %s -- left out; set replaces = true to take it over")
+								:format(owner == "engine" and "the engine's" or (owner .. "'s")))
+						else
+							if owner and owner ~= pack then
+								local keep = key .. (owner == "engine" and "__engine" or "__before")
+								SoundKeys.Defs[keep] = SoundKeys.Defs[key]
+								SoundKeys.Owner[keep] = owner
+								if not clean.fallback then clean.fallback = keep end
+							end
+							SoundKeys.Defs[key] = clean
+							SoundKeys.Owner[key] = pack
+							added[key] = clean
+						end
+					end
+				end
+			end
+			for key, def in pairs(added) do
+				if def.fallback and not SoundKeys.Defs[def.fallback] then
+					problem(pack, key, ("falls back to %s, which is no sound key -- no fallback"):format(def.fallback))
+					def.fallback = nil
+				end
+			end
+		end
+	end
+	changed:Fire()
+end
+
+-- What a pack's merge said about it.
+function SoundKeys.ProblemsOf(pack)
+	local out = {}
+	for _, p in ipairs(SoundKeys.Problems) do
+		if p.pack == pack then table.insert(out, p) end
+	end
+	return out
+end
+
+-- Kept up to date on whichever side this runs: a pack installed later
+-- (pack_load) merges in as its module arrives.
+task.spawn(function()
+	local folder = ReplicatedStorage:FindFirstChild(SoundKeys.PACK_FOLDER)
+	if not folder and RunService:IsServer() then
+		folder = Instance.new("Folder")
+		folder.Name = SoundKeys.PACK_FOLDER
+		folder.Parent = ReplicatedStorage
+	end
+	folder = folder or ReplicatedStorage:WaitForChild(SoundKeys.PACK_FOLDER, 60)
+	if not folder then return end
+	local queued = false
+	local function soon(module)
+		if module then
+			loaded[module] = nil
+			loadError[module] = nil
+		end
+		if queued then return end
+		queued = true
+		task.defer(function()
+			queued = false
+			SoundKeys.Refresh()
+		end)
+	end
+	folder.ChildAdded:Connect(soon)
+	folder.ChildRemoved:Connect(soon)
+	if #folder:GetChildren() > 0 then SoundKeys.Refresh() end
+end)
 
 return SoundKeys

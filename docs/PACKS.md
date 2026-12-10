@@ -74,6 +74,7 @@ RiflePack                (Model or Folder; the name is up to you)
                            (Dev Tools' NPCs tab; docs/NPC.md, Dressing a kind)
   MapTags                ModuleScript, optional: the tags the pack's systems read,
                            for Glacier Dev Tools (left where it is by the install)
+  Sounds                 ModuleScript, optional: the pack's sound keys (Sounds, below)
 ```
 
 Where each part ends up:
@@ -88,6 +89,7 @@ Where each part ends up:
 | `Systems/<name>`                    | `ReplicatedStorage.PackSystems`, and started (below) |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
+| `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
 that returns its table. Copy `docs/examples/Base/Weapons/ak47.luau` for a gun
@@ -165,6 +167,51 @@ like, it is held by one end, the rest out past the fist.
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a
 ServerScriptService module is not.
+
+## Sounds
+
+A pack's own sound keys go in a `Sounds` ModuleScript at its root, in the
+shape of `ReplicatedStorage.SoundKeys`:
+
+```lua
+return {
+	vault_open = { ids = { "rbxassetid://1234567890" }, volume = 0.7, range = 60 },
+	zed_groan  = { ids = { 111, 222, 333 }, volume = 0.8, range = 90 },   -- one at random
+	door_open  = { ids = { 444 }, volume = 0.5, range = 60, replaces = true },
+}
+```
+
+Play them like the engine's -- `G.SoundKeyAt("vault_open", position)`, a
+door's `MoverSoundOpen = "vault_open"`, an NPC kind's `sounds` -- once the
+pack is installed. The install puts the module in
+`ReplicatedStorage.PackSounds`, and `SoundKeys` merges every pack's on the
+server (which then lets the keys through the sound relay) and on every
+client (which plays them), the same way on both, in install order.
+
+**What keeps it safe:**
+
+- A key the engine or an earlier pack already has is **refused**, unless the
+  entry says `replaces = true`. Then it takes over, and the sound it
+  replaced stays as its fallback (`<key>__engine`): an id of yours that will
+  not load plays the old sound, not silence.
+- Key names are letters, digits and `_`, starting with a letter, up to 64.
+  Ids are numbers, `"rbxassetid://<number>"` or `"rbxasset://..."`, up to
+  16; one that is not is left out, and an entry with none is left out.
+  `volume` is kept to 0..4, `range` to 1..2000 studs, `rate` to 0.25..4; a
+  `fallback` must name a key that exists. Anything else in an entry is
+  ignored.
+- What was refused or changed is printed with the pack's install notes, and
+  `sound_list` in the console lists the packs' keys and every problem.
+
+**In Studio**, Dev Tools' Code tab has a **Sounds** section: choose the
+pack, type the key and its ids, **Preview** to hear it, **Add** -- it is
+checked by the same rules first (taking over a key needs **Replace**), then
+written into the pack's `Sounds` module as one line, the rest of the module
+left as it was, as one undo step. The Check and Code tabs report what the
+install would refuse, at its line. Autocomplete inside `SoundKeyAt("` offers
+the packs' keys, labelled with their pack; and a pack's code that plays
+another pack's key is warned about -- it is only there while that pack is
+installed. A door whose `MoverSound*` names no key is found too.
 
 ## Vehicles
 

@@ -239,6 +239,131 @@ zone.tags.Trigger = true
 local hookItems = labels({ "return {", "\tserver = {", "\t\tOnE" }, new("ModuleScript", "Behavior", zone, ""))
 check(hookItems.OnEnter and hookItems.OnEnter.textEdit.newText:find("OnEnter = function%(ctx%)"), "a Trigger's Behavior did not offer OnEnter")
 
+-- A PACK'S SOUNDS: read, checked by the install's rules, warned across packs
+local testPack = new("Folder", "TestPack", packs)
+local testSounds = new("ModuleScript", "Sounds", testPack, [==[
+-- Sounds: a test pack's.
+return {
+	vault_open = { ids = { "rbxassetid://123" }, volume = 0.7, range = 60 },
+	door_open = { ids = { 456 }, volume = 0.5 },
+	door_shut = { ids = { 789 }, replaces = true },
+	bad_id = { ids = { "abc" } },
+	["2bad"] = { ids = { 1 } },
+	multi = {
+		ids = { 5 },
+		volume = 0.3,
+	},
+}
+]==])
+CodeIndex.Invalidate()
+index = CodeIndex.Get()
+check(index.sounds.vault_open and index.sounds.vault_open.from == "TestPack", "a pack's sound key was not indexed as the pack's")
+check(index.sounds.multi and index.sounds.multi.from == "TestPack", "a pack's key written over several lines was not indexed")
+check(index.sounds.door_open and index.sounds.door_open.from == "engine", "a pack took the engine's door_open without replaces")
+check(index.sounds.door_shut and index.sounds.door_shut.from == "TestPack", "replaces = true did not take door_shut over")
+local said = {}
+for _, p in ipairs(index.soundProblems) do said[tostring(p.key)] = (said[tostring(p.key)] or "") .. " | " .. p.text end
+check(said.door_open and said.door_open:find("replaces = true", 1, true), "taking the engine's key without replaces was not reported")
+check(said.bad_id and said.bad_id:find("not a sound id", 1, true), "an id that is not one was not reported")
+check(said["2bad"] and said["2bad"]:find("not a usable key", 1, true), "a bad key name was not reported")
+check(not said.vault_open and not said.multi, "a good key was reported as a problem")
+local soundFindings = Lint.Text(testSounds.Source, testSounds, index)
+check(#soundFindings >= 4, "the pack's Sounds module did not get its problems as findings (" .. #soundFindings .. ")")
+local otherPack = packs:FindFirstChild("Entropy_Station")
+local useOther = new("ModuleScript", "UsesTestSound", otherPack, 'local G = ctx.Glacier\nG.SoundKeyAt("vault_open", pos)\n')
+local useOwn = new("ModuleScript", "UsesOwnSound", testPack, 'local G = ctx.Glacier\nG.SoundKeyAt("vault_open", pos)\n')
+local crossed = Lint.Text(useOther.Source, useOther, index)
+check(crossed[1] and crossed[1].message:find("only there while TestPack is installed", 1, true),
+	"another pack's key was not warned about")
+check(#Lint.Text(useOwn.Source, useOwn, index) == 0, "a pack's own key was warned about")
+check(labels({ 'G.SoundKeyAt("vault' }).vault_open, "autocomplete did not offer a pack's key")
+
+-- ADDING ONE SAFELY
+local SoundWriter = require("SoundWriter")
+local r = SoundWriter.Check({ key = "2nd", ids = "123" }, "TestPack", index)
+check(not r.ok, "a bad key name was accepted")
+r = SoundWriter.Check({ key = "door_open", ids = "123" }, "TestPack", index)
+check(not r.ok and r.errors[1]:find("Tick Replace", 1, true), "taking the engine's key without Replace was accepted")
+r = SoundWriter.Check({ key = "door_open", ids = "123", replaces = true }, "TestPack", index)
+check(r.ok and r.line:find("replaces = true", 1, true), "Replace did not write replaces = true")
+r = SoundWriter.Check({ key = "zap", ids = "abc, 12" }, "TestPack", index)
+check(not r.ok, "an id that is not one was accepted")
+r = SoundWriter.Check({ key = "zap", ids = "12", volume = "9" }, "TestPack", index)
+check(not r.ok, "a volume of 9 was accepted")
+r = SoundWriter.Check({ key = "zap", ids = "12, rbxassetid://34", volume = "0.4", range = "80", loop = true }, "TestPack", index)
+check(r.ok and r.line == 'zap = { ids = { "rbxassetid://12", "rbxassetid://34" }, volume = 0.4, range = 80, loop = true },',
+	"the line written for a good key is wrong: " .. tostring(r.line))
+
+local text1 = SoundWriter.Upsert("", "zap", r.line)
+check(text1 and text1:find("\tzap = {", 1, true), "a key was not put into a new module")
+local text2 = SoundWriter.Upsert(text1, "zap", 'zap = { ids = { "rbxassetid://99" }, volume = 0.5, range = 60 },')
+local _, occurrences = text2:gsub("zap = ", "")
+check(occurrences == 1 and text2:find("rbxassetid://99", 1, true), "changing a key did not replace its line")
+local text3 = SoundWriter.Upsert(text2, "hum", 'hum = { ids = { "rbxassetid://7" }, volume = 0.5, range = 60 },')
+local fn = loadstring(text3)
+local ok, tbl = pcall(fn or error)
+check(fn and ok and type(tbl) == "table" and tbl.zap and tbl.hum, "the written module does not load as a table")
+local noComma = SoundWriter.Upsert('return {\n\ta = { ids = { 1 } }\n}\n', "b", 'b = { ids = { "rbxassetid://2" }, volume = 0.5, range = 60 },')
+check(noComma and loadstring(noComma), "a key after an entry without a comma broke the module")
+check(SoundWriter.Upsert('return makeSounds()\n', "c", "c = {},") == nil, "a module not in the table shape was written to")
+check(SoundWriter.Upsert(testSounds.Source, "multi", "multi = {},") == nil, "a key over several lines was overwritten")
+local keepComments = SoundWriter.Upsert(testSounds.Source, "new_one", 'new_one = { ids = { "rbxassetid://3" }, volume = 0.5, range = 60 },')
+check(keepComments and keepComments:find("-- Sounds: a test pack's.", 1, true) and keepComments:find("multi = {", 1, true),
+	"adding a key lost the module's comments or other keys")
+
+-- THE ENGINE'S MERGE (ReplicatedStorage.SoundKeys, PACKS' SOUNDS), run for
+-- real: SoundKeys is plain Lua, so it loads here with Roblox stubbed.
+do
+	local saved = { Instance = Instance, Enum = Enum, task = task, clamp = math.clamp, clear = table.clear, game = game, require = require }
+	math.clamp = math.clamp or function(v, a, b) if v < a then return a elseif v > b then return b end return v end
+	table.clear = table.clear or function(t) for k in pairs(t) do t[k] = nil end end
+	Instance = { new = function()
+		local e = { handlers = {} }
+		e.Event = { Connect = function(_, f) table.insert(e.handlers, f) end }
+		function e:Fire(...) for _, f in ipairs(self.handlers) do f(...) end end
+		return e
+	end }
+	Enum = { Material = setmetatable({}, { __index = function(_, k) return "Material." .. k end }) }
+	task = { spawn = function() end, defer = function(f) f() end }
+	local folder = { children = {} }
+	function folder:GetChildren() return self.children end
+	local function pack(name, order, defs)
+		local m = { Name = name, attrs = { Pack = name, Order = order }, defs = defs }
+		function m:IsA(c) return c == "ModuleScript" end
+		function m:GetAttribute(k) return self.attrs[k] end
+		table.insert(folder.children, m)
+	end
+	game = { GetService = function(_, n)
+		if n == "ReplicatedStorage" then return { FindFirstChild = function(_, x) if x == "PackSounds" then return folder end end } end
+		return { IsServer = function() return true end }
+	end }
+	local realRequire = saved.require
+	require = function(m) if type(m) == "table" and m.defs then return m.defs end return realRequire(m) end
+	local chunk, err = loadfile(repo .. "/src/ReplicatedStorage/SoundKeys.luau")
+	check(chunk ~= nil, "SoundKeys did not load as plain Lua: " .. tostring(err))
+	if chunk then
+		local SK = chunk()
+		-- PackB is added first but installed second: install order, not arrival, decides.
+		pack("PackB", 2, { vault = { ids = { 111 } }, door_open = { ids = { 999 } } })
+		pack("PackA", 1, { vault = { ids = { "rbxassetid://123", "nope" }, volume = 9 }, door_shut = { id = 456, replaces = true },
+			echo = { ids = { 7 }, fallback = "nothing_here" } })
+		SK.Refresh()
+		check(SK.Owner.vault == "PackA", "the earlier-installed pack did not keep its key")
+		check(SK.Defs.vault and SK.Defs.vault.volume == 4 and #SK.Defs.vault.ids == 1, "a pack's entry was not made safe (volume clamped, bad id dropped)")
+		check(SK.Owner.door_open == "engine", "a pack took an engine key without replaces")
+		check(SK.Owner.door_shut == "PackA" and SK.Defs.door_shut.fallback == "door_shut__engine"
+			and SK.Owner.door_shut__engine == "engine", "replaces did not keep the engine's sound as the fallback")
+		check(SK.Defs.echo and SK.Defs.echo.fallback == nil, "a fallback to no key was kept")
+		local refused = 0
+		for _, p in ipairs(SK.Problems) do if p.text:find("left out", 1, true) then refused = refused + 1 end end
+		check(refused >= 2, "taken keys were not reported as left out")
+		local before = #SK.Problems
+		SK.Refresh()
+		check(#SK.Problems == before and SK.Owner.door_shut == "PackA", "merging again did not give the same result")
+	end
+	Instance, Enum, task, game, require = saved.Instance, saved.Enum, saved.task, saved.game, saved.require
+end
+
 for _, f in ipairs(failures) do print("FAIL: " .. f) end
 print(("plugin code helpers: %d facade members, %d signals, %d cvars, %d sound keys, %d snippets -- %d failures"):format(
 	count(index.members), count(index.signals), count(index.cvars), count(index.sounds), #Snippets.LIST, #failures))

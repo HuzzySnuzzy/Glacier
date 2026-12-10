@@ -33,6 +33,11 @@
 --   NPCs/       Configurations, one per NPC kind: its look and behaviour
 --               settings (Glacier Dev Tools' NPCs tab) -> ServerStorage.NPCKinds,
 --               unless the place has its own there for that kind
+--   Sounds      (ModuleScript) its sound keys, as SoundKeys' Defs ->
+--               ReplicatedStorage.PackSounds.<pack>; merged on the server and
+--               every client by SoundKeys, which checks them and refuses one
+--               that would take an engine or earlier pack key without
+--               replaces = true. What it refused is said here.
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
 --
 -- A REPO PACK CAN SHIP OFF: Enabled = false in its PackInfo leaves it out at
@@ -58,6 +63,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local InsertService = game:GetService("InsertService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local PackList = require(script.Parent:WaitForChild("PackList"))
@@ -66,7 +72,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true }
 
 local installed = {}   -- in install order
 local available = {}   -- [lower-case name] = { name, root, meta }: repo packs left off (Enabled = false)
@@ -90,6 +96,34 @@ ensureFolder(ReplicatedStorage, "Maps")
 ensureFolder(ReplicatedStorage, "Vehicles")
 -- Made at boot even when empty: every client watches it for systems to start.
 local systemsFolder = ensureFolder(ReplicatedStorage, "PackSystems")
+-- Packs' sound keys, one module each, merged by SoundKeys on both sides.
+local soundsFolder = ensureFolder(ReplicatedStorage, SoundKeys.PACK_FOLDER)
+local soundOrder = 0
+
+-- A pack's Sounds module, in under the pack's name; then merged at once, so
+-- what SoundKeys refused is reported with the rest of the pack's notes.
+local function installSounds(module, pack)
+	if not module:IsA("ModuleScript") then
+		table.insert(pack.notes, ("ignored Sounds (%s) -- a pack's sounds are a ModuleScript"):format(module.ClassName))
+		return
+	end
+	local existing = soundsFolder:FindFirstChild(pack.name)
+	if existing then existing:Destroy() end
+	soundOrder += 1
+	module.Name = pack.name
+	module:SetAttribute("Pack", pack.name)
+	module:SetAttribute("Order", soundOrder)
+	module.Parent = soundsFolder
+	SoundKeys.Refresh()
+	local count = 0
+	for _, owner in pairs(SoundKeys.Owner) do
+		if owner == pack.name then count += 1 end
+	end
+	pack.sounds = count
+	for _, p in ipairs(SoundKeys.ProblemsOf(pack.name)) do
+		table.insert(pack.notes, ("sound %s %s"):format(tostring(p.key or "module"), p.text))
+	end
+end
 
 -- CONTENT, NOT CODE THAT RUNS ON ARRIVAL. A Script or LocalScript inside a
 -- pack would start running wherever it landed -- RunContext lets a Script run
@@ -380,6 +414,8 @@ local function install(root, source)
 			installSystems(child, pack)
 		elseif child.Name == "NPCs" then
 			installKinds(child, pack)
+		elseif child.Name == "Sounds" then
+			installSounds(child, pack)
 		elseif child.Name == "Assets" then
 			for _, asset in ipairs(child:GetChildren()) do
 				if place(asset, ReplicatedStorage, pack, "asset") then
@@ -387,14 +423,14 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs, Sounds and PackInfo")
 				:format(child.Name))
 		end
 	end
 
 	table.insert(installed, pack)
-	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d systems, %d assets, %d NPC kinds")
-		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets, #pack.npcs))
+	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d systems, %d assets, %d NPC kinds, %d sounds")
+		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets, #pack.npcs, pack.sounds or 0))
 	for from, names in pairs(pack.replaced) do
 		print(("[Packs] %s [%s] overrides %d from %s: %s")
 			:format(pack.name, source, #names, from, table.concat(names, ", ")))

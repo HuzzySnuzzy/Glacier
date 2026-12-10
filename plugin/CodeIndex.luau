@@ -10,7 +10,9 @@
 --               client only; its modules (Glacier.Power, Glacier.GameClock)
 --   signals     what Glacier.On can listen to, and what each passes
 --   cvars       ReplicatedStorage.Config's, and every pack's Config.Define
---   sounds      ReplicatedStorage.SoundKeys' keys (and each floor's steps)
+--   sounds      ReplicatedStorage.SoundKeys' keys (and each floor's steps),
+--               and every pack's Sounds module -- whose they are, and what
+--               the install would refuse (soundProblems)
 --   tags        the engine's MapTags and every pack's, with attributes
 --   regions     RegionFields' attributes
 --   hooks       what a Behavior, a Trigger's Behavior and a pack System can
@@ -252,12 +254,12 @@ local function readSounds(index)
 		if inSteps and l:match("^}") then inSteps = false end
 		local key = l:match("^%s+([%w_]+)%s*=%s*{%s*ids")
 		if key then
-			index.sounds[key] = { name = key, doc = l:match("%-%-%s*(.-)%s*$") or "" }
+			index.sounds[key] = { name = key, doc = l:match("%-%-%s*(.-)%s*$") or "", from = "engine" }
 		end
 		local mat = inSteps and l:match("^%s+([%w_]+)%s*=%s*{%s*id")
 		if mat then
-			index.sounds["step_" .. mat] = { name = "step_" .. mat, doc = "Walking on " .. mat .. "." }
-			index.sounds["step_" .. mat .. "_sprint"] = { name = "step_" .. mat .. "_sprint", doc = "Sprinting on " .. mat .. "." }
+			index.sounds["step_" .. mat] = { name = "step_" .. mat, doc = "Walking on " .. mat .. ".", from = "engine" }
+			index.sounds["step_" .. mat .. "_sprint"] = { name = "step_" .. mat .. "_sprint", doc = "Sprinting on " .. mat .. ".", from = "engine" }
 		end
 	end
 end
@@ -402,6 +404,159 @@ end
 -- WHAT THE PACKS AND THE MAP NAME
 --=====================================================================
 
+--=====================================================================
+-- PACKS' SOUNDS
+--=====================================================================
+-- A pack's Sounds module (SoundKeys, PACKS' SOUNDS), read as text: the keys
+-- at the top of the table it returns, each with its line and what it says.
+-- The same rules the install applies, so what it would refuse is said here
+-- first.
+
+-- The pack a thing is in (its folder under ServerStorage.Packs), or nil.
+function CodeIndex.PackRootOf(inst)
+	local packs = Registry.PacksFolder()
+	if not packs then return nil end
+	local x = inst
+	while x and x.Parent do
+		if x.Parent == packs then return x end
+		x = x.Parent
+	end
+	return nil
+end
+
+-- A pack's name as it installs: PackInfo's Name, else its folder's.
+function CodeIndex.PackName(root)
+	if not root then return nil end
+	local text = sourceOf(root:FindFirstChild("PackInfo"))
+	local name = text and text:match("Name%s*=%s*\"([^\"]+)\"")
+	return name or root.Name
+end
+
+-- An id as SoundKeys takes it, or nil: a number, "rbxassetid://<n>",
+-- "rbxasset://...".
+function CodeIndex.CleanSoundId(v)
+	if type(v) == "number" then
+		if v > 0 and v == math.floor(v) then return "rbxassetid://" .. string.format("%d", v) end
+		return nil
+	end
+	if type(v) ~= "string" then return nil end
+	v = trim(v)
+	if v:match("^%d+$") then return "rbxassetid://" .. v end
+	if v:match("^rbxassetid://%d+$") then return v end
+	if v:match("^rbxasset://[%w_%./%- ]+$") then return v end
+	return nil
+end
+
+function CodeIndex.ValidSoundKey(key)
+	return type(key) == "string" and #key <= 64 and key:match("^[%a][%w_]*$") ~= nil
+end
+
+-- { { key, line, lastLine, text, replaces, ids = { written }, single } }
+function CodeIndex.ReadPackSounds(text)
+	local out = {}
+	local depth = 0
+	local current = nil
+	for n, raw in ipairs(splitLines(text or "")) do
+		local code = raw:gsub("%-%-.*$", "")
+		code = code:gsub("\"[^\"]*\"", "\"\"")
+		code = code:gsub("'[^']*'", "''")
+		if depth == 1 and not current then
+			local key = code:match("^%s*([%a_][%w_]*)%s*=%s*{")
+			if not key then key = raw:match("^%s*%[%s*[\"']([^\"']*)[\"']%s*%]%s*=%s*{") end
+			if key then
+				current = { key = key, line = n, lines = {} }
+				table.insert(out, current)
+			end
+		end
+		if current then table.insert(current.lines, raw) end
+		for c in code:gmatch("[{}]") do
+			if c == "{" then depth = depth + 1 else depth = depth - 1 end
+		end
+		if current and depth <= 1 then
+			current.lastLine = n
+			current.single = current.lastLine == current.line
+			current.text = table.concat(current.lines, "\n")
+			current.lines = nil
+			current = nil
+		end
+	end
+	for _, e in ipairs(out) do
+		local t = e.text or ""
+		e.replaces = t:match("replaces%s*=%s*true") ~= nil
+		e.ids = {}
+		local list = t:match("ids%s*=%s*{(.-)}")
+		if not list then list = t:match("[^%w_]id%s*=%s*([^,}]+)") end
+		if list then
+			for piece in (list .. ","):gmatch("([^,]*),") do
+				local p = trim(piece)
+				if p ~= "" then table.insert(e.ids, p) end
+			end
+		end
+	end
+	return out
+end
+
+-- Is one id, as written in a Sounds module, usable? A literal is checked;
+-- anything else (a variable, a call) cannot be known from here.
+function CodeIndex.SoundIdProblem(written)
+	local str = written:match("^\"(.*)\"$") or written:match("^'(.*)'$")
+	if str then
+		if CodeIndex.CleanSoundId(str) then return nil end
+		return ("%s is not a sound id (a number, or rbxassetid://number)"):format(written)
+	end
+	if written:match("^%d+$") then return nil end
+	if written:match("^[%d%.]+$") then return ("%s is not a whole number"):format(written) end
+	return nil
+end
+
+local function readPackSounds(index)
+	local packs = Registry.PacksFolder()
+	if not packs then return end
+	local roots = packs:GetChildren()
+	table.sort(roots, function(a, b) return a.Name < b.Name end)
+	for _, root in ipairs(roots) do
+		local module = root:FindFirstChild("Sounds")
+		local text = sourceOf(module)
+		if text then
+			local pack = CodeIndex.PackName(root)
+			local function problem(e, message)
+				table.insert(index.soundProblems, { pack = pack, root = root, module = module,
+					key = e and e.key, line = e and e.line or 1, text = message })
+			end
+			for _, e in ipairs(CodeIndex.ReadPackSounds(text)) do
+				local refused = false
+				if not CodeIndex.ValidSoundKey(e.key) then
+					problem(e, ("%s is not a usable key: letters, digits and _, starting with a letter, up to 64 -- the install leaves it out"):format(e.key))
+					refused = true
+				end
+				local usable = 0
+				for _, w in ipairs(e.ids) do
+					local why = CodeIndex.SoundIdProblem(w)
+					if why then problem(e, why) else usable = usable + 1 end
+				end
+				if #e.ids == 0 or usable == 0 then
+					problem(e, ("%s has no id it can use -- the install leaves it out"):format(e.key))
+					refused = true
+				end
+				local had = index.sounds[e.key]
+				if not refused and had and had.from ~= pack and not e.replaces then
+					problem(e, ("%s is already %s -- the install refuses it; add replaces = true to take it over (theirs stays as its fallback)")
+						:format(e.key, had.from == "engine" and "the engine's" or (tostring(had.from) .. "'s")))
+					refused = true
+				end
+				if not refused then
+					local doc = "From " .. pack .. "'s Sounds"
+					if had and had.from ~= pack then
+						doc = doc .. (", replacing %s's"):format(had.from == "engine" and "the engine" or tostring(had.from))
+					end
+					index.sounds[e.key] = { name = e.key, doc = doc .. ".", from = pack, line = e.line,
+						module = module, replaces = e.replaces }
+				end
+			end
+		end
+	end
+end
+
 local function readPacks(index)
 	local packs = Registry.PacksFolder()
 	if not packs then return end
@@ -462,11 +617,12 @@ function CodeIndex.Get()
 	local index = {
 		engine = false,
 		members = {}, signals = {}, cvars = {}, configMembers = {}, sounds = {},
-		tags = {}, attributes = {}, items = {}, npcs = {}, grids = {},
+		tags = {}, attributes = {}, items = {}, npcs = {}, grids = {}, soundProblems = {},
 	}
 	readFacade(index)
 	readConfig(index)
 	readSounds(index)
+	readPackSounds(index)
 	readRegions(index)
 	readTags(index)
 	readPacks(index)

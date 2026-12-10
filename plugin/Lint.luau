@@ -7,6 +7,13 @@
 -- the engine never calls (OnUsed), a System's lowercase server. Each with
 -- the nearest real name when there is one.
 --
+-- SOUND KEYS, SAFELY. A pack's Sounds module is checked by the install's
+-- own rules (a bad name, an id that is not one, a key the engine or another
+-- pack has without replaces = true) at the line it is on. A pack's code
+-- playing ANOTHER pack's key is warned about: it is only there while that
+-- pack is installed. A door's MoverSound* attribute naming no key is found
+-- too (Lint.All).
+--
 -- Read from CodeIndex, so it knows what this place's engine and packs have.
 -- Used by the script editor's warnings (Editor) and the Code tab's check.
 -- Only your code: packs, maps, and scripts outside the engine's own folders.
@@ -99,6 +106,17 @@ function Lint.Text(text, script, index)
 	if not index.engine or type(text) ~= "string" then return out end
 	local glacier, config = aliasesOf(text)
 	local kind = CodeIndex.KindOf(script)
+	local packRoot = script and CodeIndex.PackRootOf(script)
+	local packName = packRoot and CodeIndex.PackName(packRoot)
+
+	-- A pack's own Sounds module: what the install would refuse, where.
+	if script and packRoot and script.Name == "Sounds" and script.Parent == packRoot then
+		for _, p in ipairs(index.soundProblems or {}) do
+			if p.module == script then
+				table.insert(out, { line = p.line or 1, col = 1, endCol = 2, message = p.text })
+			end
+		end
+	end
 
 	-- Cvars this script defines for itself.
 	local own = {}
@@ -141,10 +159,13 @@ function Lint.Text(text, script, index)
 			end
 		end
 
-		-- Sound keys.
+		-- Sound keys: there, and there whenever this code runs.
 		for at, key in raw:gmatch("SoundKeyAt%(%s*[\"']()([%w_]+)[\"']") do
-			if not index.sounds[key] then
-				add(n, at, #key, ("%s is not a SoundKeys key%s"):format(key, suggestText(key, index.sounds)))
+			local sound = index.sounds[key]
+			if not sound then
+				add(n, at, #key, ("%s is not a sound key -- not the engine's, not a pack's%s"):format(key, suggestText(key, index.sounds)))
+			elseif sound.from ~= "engine" and sound.from ~= packName then
+				add(n, at, #key, ("%s is %s's sound: it is only there while %s is installed"):format(key, tostring(sound.from), tostring(sound.from)))
 			end
 		end
 
@@ -195,8 +216,34 @@ function Lint.Text(text, script, index)
 	return out
 end
 
+-- Doors and buttons whose MoverSound* names a key nobody has: { inst, message }.
+local SOUND_ATTRS = { "MoverSoundOpen", "MoverSoundClose", "MoverSoundShut", "MoverSoundLocked",
+	"MoverSoundUnlock", "MoverSoundLock", "MoverSoundStop" }
+
+function Lint.SoundAttributes(index)
+	index = index or CodeIndex.Get()
+	local CollectionService = game:GetService("CollectionService")
+	local out, seen = {}, {}
+	for _, tag in ipairs({ "Mover", "GlacierUse" }) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+			if not seen[inst] then
+				seen[inst] = true
+				for _, attr in ipairs(SOUND_ATTRS) do
+					local key = inst:GetAttribute(attr)
+					if type(key) == "string" and key ~= "" and key ~= "none" and not index.sounds[key] then
+						table.insert(out, { inst = inst, message = ("%s's %s is %s, which is no sound key%s -- it plays nothing")
+							:format(inst:GetFullName(), attr, key, suggestText(key, index.sounds)) })
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- Findings for every script of yours in the place:
--- { script, line, col, endCol, message }, packs first, then maps.
+-- { script, line, col, endCol, message }, packs first, then maps; then
+-- { inst, message } for attributes that name a sound nobody has.
 function Lint.All()
 	local index = CodeIndex.Get()
 	local out = {}
@@ -221,6 +268,7 @@ function Lint.All()
 			end
 		end
 	end
+	for _, f in ipairs(Lint.SoundAttributes(index)) do table.insert(out, f) end
 	return out
 end
 

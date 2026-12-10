@@ -96,9 +96,11 @@ plays whenever it arrives at either end -- a lift's clunk. `MoverSounds =
 false` silences the lot. A card reader or call button that refuses a press
 plays its own `MoverSoundLocked`, or the door's.
 
-A key has to be in SoundKeys (one line: `door_vault = { ids =
-{"rbxassetid://..."}, volume = 0.6, range = 60 }`), because the wire only
-carries keys the game knows.
+A key has to be in SoundKeys, because the wire only carries keys the game
+knows: the engine's, or a pack's own `Sounds` module (docs/PACKS.md,
+Sounds) -- Dev Tools' Code tab adds one there for you. A pack can also
+replace the door placeholders for everyone while it is installed
+(`door_open = { ..., replaces = true }`).
 
 ### Doors that need power
 

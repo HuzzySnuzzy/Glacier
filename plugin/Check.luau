@@ -24,11 +24,12 @@ local Registry = require(script.Parent.Registry)
 local Attributes = require(script.Parent.Attributes)
 local Packs = require(script.Parent.Packs)
 local Maps = require(script.Parent.Maps)
+local CodeIndex = require(script.Parent.CodeIndex)
 
 local Check = {}
 
 local PACK_CHILDREN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
-	Assets = true, NPCs = true, PackInfo = true, MapTags = true }
+	Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true }
 
 local function add(out, level, text, insts)
 	if insts and typeof(insts) == "Instance" then insts = { insts } end
@@ -131,7 +132,7 @@ local function checkPack(out, pack, owners, held)
 	end
 	for _, child in ipairs(pack:GetChildren()) do
 		if not PACK_CHILDREN[child.Name] then
-			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Assets, NPCs, PackInfo and MapTags")
+			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Assets, NPCs, Sounds, PackInfo and MapTags")
 				:format(pack.Name, child.Name), child)
 		end
 	end
@@ -153,6 +154,18 @@ local function checkPack(out, pack, owners, held)
 	local tags = pack:FindFirstChild("MapTags")
 	if tags and not tags:IsA("ModuleScript") then
 		add(out, "warn", ("%s: MapTags is a %s, not a ModuleScript -- the tools cannot read it"):format(pack.Name, tags.ClassName), tags)
+	end
+
+	-- Its sound keys, by the install's rules (SoundKeys, PACKS' SOUNDS).
+	local sounds = pack:FindFirstChild("Sounds")
+	if sounds and not sounds:IsA("ModuleScript") then
+		add(out, "error", ("%s: Sounds is a %s, not a ModuleScript -- the install ignores it"):format(pack.Name, sounds.ClassName), sounds)
+	elseif sounds then
+		for _, p in ipairs(CodeIndex.Get().soundProblems or {}) do
+			if p.root == pack then
+				add(out, "warn", ("%s.Sounds line %d: %s"):format(pack.Name, p.line or 1, p.text), sounds)
+			end
+		end
 	end
 
 	checkItems(out, pack, "Weapons", owners, held)

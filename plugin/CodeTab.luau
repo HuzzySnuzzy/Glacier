@@ -8,6 +8,10 @@
 --                         sound key, cvar or hook that does not exist, with
 --                         the nearest real one. Click a finding to open the
 --                         script at its line.
+--   SOUNDS                a pack's sound keys: add one (checked first,
+--                         written into the pack's Sounds module by
+--                         SoundWriter), hear it, see what the install would
+--                         refuse, open a key's line.
 --   SNIPPETS              code to start from (Snippets): Insert puts it at
 --                         the cursor of the script you are editing, in the
 --                         names that script already uses for the engine;
@@ -26,12 +30,16 @@ local CodeIndex = require(script.Parent.CodeIndex)
 local Lint = require(script.Parent.Lint)
 local Editor = require(script.Parent.Editor)
 local Snippets = require(script.Parent.Snippets)
+local SoundWriter = require(script.Parent.SoundWriter)
+local Registry = require(script.Parent.Registry)
 
 local CodeTab = {}
 
 local findings = nil       -- the last Check code run
 local snippetSearch = ""
 local refSearch = ""
+local soundPack = nil      -- the pack the Sounds section is adding to (its folder's name)
+local soundForm = { key = "", ids = "", volume = "0.6", range = "60", loop = false, replaces = false }
 
 --=====================================================================
 -- INSERTING
@@ -125,7 +133,8 @@ local function referenceEntries(index)
 		push("cvar", name, ("%s = %s  [%s]"):format(name, tostring(c.default), tostring(c.flags)), c.doc, "\"" .. name .. "\"")
 	end
 	for _, name in ipairs(CodeIndex.Names(index.sounds)) do
-		push("sound", name, "sound " .. name, index.sounds[name].doc, "\"" .. name .. "\"")
+		local e = index.sounds[name]
+		push("sound", name, ("sound %s  [%s]"):format(name, tostring(e.from or "engine")), e.doc, "\"" .. name .. "\"")
 	end
 	for _, name in ipairs(CodeIndex.Names(index.tags)) do
 		local t = index.tags[name]
@@ -197,6 +206,140 @@ end
 --=====================================================================
 -- THE TAB
 --=====================================================================
+
+--=====================================================================
+-- SOUNDS
+--=====================================================================
+
+local function packRoots()
+	local packs = Registry.PacksFolder()
+	local out = {}
+	if not packs then return out end
+	for _, root in ipairs(packs:GetChildren()) do table.insert(out, root) end
+	table.sort(out, function(a, b) return a.Name < b.Name end)
+	return out
+end
+
+local function chosenRoot()
+	if not soundPack then return nil end
+	local packs = Registry.PacksFolder()
+	return packs and packs:FindFirstChild(soundPack) or nil
+end
+
+local function renderSounds(section, ctx)
+	UI.Label(section, "A pack's own sound keys go in its Sounds module, merged on the server and every client when it installs. Add one here: it is checked the way the install checks it, and nothing is written while anything is wrong. Taking over a key the engine or another pack already has needs Replace -- theirs stays as its fallback.",
+		{ dim = true, small = true })
+
+	local roots = packRoots()
+	if #roots == 0 then
+		UI.Label(section, "No packs in ServerStorage.Packs -- make one on the Packs tab.", { small = true, color = "WarningText" })
+		return
+	end
+	if not chosenRoot() then soundPack = roots[1].Name end
+	local grid = UI.Grid(section, 150, 24)
+	for _, root in ipairs(roots) do
+		UI.Button(grid, root.Name, function()
+			soundPack = root.Name
+			ctx.rebuild()
+		end, { active = root.Name == soundPack })
+	end
+	local root = chosenRoot()
+	local pack = CodeIndex.PackName(root)
+
+	local function field(label, key, placeholder)
+		local row = UI.Row(section)
+		UI.Label(row, label, { width = UDim.new(0, 64) })
+		local box = UI.TextBox(row, placeholder, UDim.new(1, -70))
+		box.Text = tostring(soundForm[key] or "")
+		return box
+	end
+	local keyBox = field("Key", "key", "vault_open")
+	local idsBox = field("Ids", "ids", "1234567890, 9876543210 (one plays at random)")
+	local volBox = field("Volume", "volume", "0.6 (0 to 4)")
+	local rangeBox = field("Range", "range", "60 studs")
+
+	local toggles = UI.Row(section)
+	local loopButton, replaceButton
+	loopButton = UI.Button(toggles, soundForm.loop and "Loop: on" or "Loop: off", function()
+		soundForm.loop = not soundForm.loop
+		loopButton.Text = soundForm.loop and "Loop: on" or "Loop: off"
+	end, { width = 100 })
+	local checks = UI.Block(section)
+	replaceButton = UI.Button(toggles, soundForm.replaces and "Replace: on" or "Replace: off", function()
+		soundForm.replaces = not soundForm.replaces
+		replaceButton.Text = soundForm.replaces and "Replace: on" or "Replace: off"
+	end, { width = 110 })
+
+	local result = nil
+	local function recheck()
+		soundForm.key, soundForm.ids = keyBox.Text, idsBox.Text
+		soundForm.volume, soundForm.range = volBox.Text, rangeBox.Text
+		result = SoundWriter.Check(soundForm, pack, CodeIndex.Get())
+		UI.Clear(checks)
+		for _, e in ipairs(result.errors) do UI.Label(checks, e, { small = true, color = "ErrorText" }) end
+		for _, w in ipairs(result.warnings) do UI.Label(checks, w, { small = true, color = "WarningText" }) end
+		if result.ok then
+			UI.Label(checks, "Will write:  " .. result.line, { small = true, dim = true })
+		end
+	end
+	for _, box in ipairs({ keyBox, idsBox, volBox, rangeBox }) do
+		box:GetPropertyChangedSignal("Text"):Connect(recheck)
+	end
+	replaceButton.Activated:Connect(recheck)
+	loopButton.Activated:Connect(recheck)
+	recheck()
+
+	local actions = UI.Row(section)
+	UI.Button(actions, "Preview", function()
+		recheck()
+		local first = result and result.ids[1]
+		if not first then
+			ctx.setStatus("Give it an id to hear", true)
+			return
+		end
+		local ok, why = SoundWriter.Preview(first)
+		if ok then ctx.setStatus("Playing " .. first) else ctx.setStatus(why, true) end
+	end, { width = 80 })
+	UI.Button(actions, "Add to " .. tostring(soundPack), function()
+		recheck()
+		if not (result and result.ok) then
+			ctx.setStatus(result and result.errors[1] or "Fill in the key and its ids", true)
+			return
+		end
+		local ok, where = SoundWriter.Write(root, result.key, result.line)
+		if not ok then
+			ctx.setStatus(where, true)
+			return
+		end
+		local key = result.key
+		soundForm.key, soundForm.ids, soundForm.replaces = "", "", false
+		ctx.setStatus(("Added %s to %s. Play it with G.SoundKeyAt(\"%s\", position)."):format(key, tostring(where), key))
+		ctx.rebuild()
+	end, { width = 170 })
+
+	-- What the pack has, and what the install would refuse.
+	local index = CodeIndex.Get()
+	local mine = {}
+	for _, name in ipairs(CodeIndex.Names(index.sounds)) do
+		if index.sounds[name].from == pack then table.insert(mine, index.sounds[name]) end
+	end
+	local problems = {}
+	for _, p in ipairs(index.soundProblems or {}) do
+		if p.root == root then table.insert(problems, p) end
+	end
+	UI.Label(section, (#mine == 0 and "%s has no sound keys yet." or "%s's keys -- click one to open its line:"):format(tostring(pack)),
+		{ small = true, bold = #mine > 0 })
+	for _, e in ipairs(mine) do
+		UI.Item(section, ("%s%s"):format(e.name, e.replaces and "  (replaces)" or ""), { small = true }, function()
+			if e.module and e.module.Parent then Editor.Open(e.module, e.line) end
+		end)
+	end
+	for _, p in ipairs(problems) do
+		UI.Item(section, ("line %d: %s"):format(p.line or 1, p.text), { small = true, color = "WarningText" }, function()
+			if p.module and p.module.Parent then Editor.Open(p.module, p.line) end
+		end)
+	end
+end
 
 local function drawSnippets(list, ctx)
 	UI.Clear(list)
@@ -275,21 +418,30 @@ function CodeTab.Render(body, ctx)
 	UI.Label(crow, findings and (#findings == 0 and "Nothing found." or (#findings .. " found")) or "Not run yet.",
 		{ width = UDim.new(1, -166) })
 	if findings and #findings > 0 then
-		UI.Label(check, "Click one to open the script at that line.", { dim = true, small = true })
+		UI.Label(check, "Click one to open the script at that line (or select the thing).", { dim = true, small = true })
 		for i, f in ipairs(findings) do
 			if i > 100 then
 				UI.Label(check, ("... and %d more"):format(#findings - 100), { dim = true, small = true })
 				break
 			end
-			UI.Item(check, ("%s:%d  %s"):format(f.script:GetFullName(), f.line, f.message),
-				{ small = true, color = "WarningText" }, function()
-					if f.script.Parent then Editor.Open(f.script, f.line) end
+			if f.script then
+				UI.Item(check, ("%s:%d  %s"):format(f.script:GetFullName(), f.line, f.message),
+					{ small = true, color = "WarningText" }, function()
+						if f.script.Parent then Editor.Open(f.script, f.line) end
+					end)
+			else
+				UI.Item(check, f.message, { small = true, color = "WarningText" }, function()
+					if f.inst and f.inst.Parent then Selection:Set({ f.inst }) end
 				end)
+			end
 		end
 	elseif not findings then
 		UI.Label(check, "Reads every script in your packs and maps for names the engine does not have: Glacier.SpawnNpc, G.On(\"PowerChange\"), SoundKeyAt(\"door_opn\"), Config.Set(\"sensitivty\"), a Behavior's OnUsed -- each with the nearest real one.",
 			{ dim = true, small = true })
 	end
+
+	-- SOUNDS
+	renderSounds(UI.Section(body, "Sounds"), ctx)
 
 	-- SNIPPETS
 	local snip = UI.Section(body, "Snippets")

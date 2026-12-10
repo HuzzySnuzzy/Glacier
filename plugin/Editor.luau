@@ -113,7 +113,24 @@ local function completions(request, response)
 		return response
 	end
 	partial = before:match("SoundKeyAt%(%s*[\"']([%w_]*)$")
-	if partial then fromMap(index.sounds, partial, kind("Constant"), function() return "sound key" end) return response end
+	if partial then
+		-- Whose each is: a key from another pack is only there while it is installed.
+		local here = script and CodeIndex.PackName(CodeIndex.PackRootOf(script))
+		for _, name in ipairs(CodeIndex.Names(index.sounds)) do
+			if contains(name, partial) then
+				local e = index.sounds[name]
+				local detail, doc = "sound key", e.doc
+				if e.from and e.from ~= "engine" then
+					detail = "sound key (" .. tostring(e.from) .. ")"
+					if e.from ~= here then
+						doc = (doc or "") .. " Only there while " .. tostring(e.from) .. " is installed."
+					end
+				end
+				add(name, kind("Constant"), detail, doc, nil, partial)
+			end
+		end
+		return response
+	end
 	partial = before:match("Attribute%(%s*[\"']([%w_]*)$") or before:match("AttributeChangedSignal%(%s*[\"']([%w_]*)$")
 	if partial then
 		fromMap(index.attributes, partial, kind("Property"), function(e) return "attribute" .. (e.from and (", " .. e.from) or "") end)
