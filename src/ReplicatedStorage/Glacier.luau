@@ -232,6 +232,7 @@ local MODULES = {
 	Drops        = { vm = "server", get = registryEntry("Drops") },
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
+	Movers       = { vm = "server", get = registryEntry("Movers") },
 }
 
 local cache = {}
@@ -522,6 +523,19 @@ function Glacier.AwaitPlayerSave(plr, section, timeout) return saves("AwaitPlaye
 function Glacier.WorldSave(section) return saves("WorldSave").World(section) end
 function Glacier.AwaitWorldSave(section, timeout) return saves("AwaitWorldSave").AwaitWorld(section, timeout) end
 function Glacier.SaveNow(plr) return saves("SaveNow").SaveNow(plr) end
+
+-- MOVERS (MoverServer; ReplicatedStorage.Movers). A toggle mover -- a door,
+-- a lift -- sent to 0 (home), 1 (the far end), or its other end; and where
+-- along its path one is now. `x` is the mover or any part of it.
+local function movers(what)
+	requireServer(what)
+	return resolve("Movers", true) or Glacier.Await("Movers", 10)
+		or error("[Glacier] MoverServer is not running", 3)
+end
+
+function Glacier.MoverSet(x, at, instant) return movers("MoverSet").Set(x, at, instant) end
+function Glacier.MoverToggle(x) return movers("MoverToggle").Toggle(x) end
+function Glacier.MoverAt(x) return movers("MoverAt").At(x) end
 function Glacier.IsSaving(plr)
 	local api = saves("IsSaving")
 	if plr then return api.PlayerSaving(plr) end

@@ -1,0 +1,299 @@
+-- Script: MoverServer
+-- Parent: Glacier1
+--
+-- MOVERS (ReplicatedStorage.Movers: lifts, platforms, doors, carousels) and
+-- what a world KEEPS of its props.
+--
+-- Movers: each gets its home (MoverHome, where it was placed) when it
+-- arrives, and is placed on its path every frame here, as on every client.
+-- A "toggle" mover is used to send it to its other end -- a door, a lift on
+-- a button -- and gets the Usable tag for that unless MoverUse is false; its
+-- prompt says MoverVerbs ("Open,Close": the verb to send it out, then back).
+-- A CALL BUTTON is any Usable with an ObjectValue child named "Mover"
+-- pointing at one: using it sends that mover to MoverGoTo (0 home, 1 the far
+-- end), or to its other end when MoverGoTo is not set.
+--
+-- SAVED STATE (SaveState = true on the thing; the world's save, SaveServer):
+--   a toggle mover        the end it was left at -- a door left open stays open
+--   anything Usable       the attributes named in SaveAttributes ("On,Locked"),
+--                         then its Behavior's server.OnRestore(ctx) runs, to
+--                         make it look the part
+-- Kept by SaveId when it has one, else by where it is in the world
+-- (Workspace.Map.Wing.Door3) -- so give two things of the same name and place
+-- a SaveId each, or rename one. Duplicates are warned about.
+--
+-- Glacier.MoverSet(x, at), Glacier.MoverToggle(x), Glacier.MoverAt(x).
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService        = game:GetService("RunService")
+
+local Config    = require(ReplicatedStorage:WaitForChild("Config"))
+local Glacier   = require(ReplicatedStorage:WaitForChild("Glacier"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local Movers    = require(ReplicatedStorage:WaitForChild("Movers"))
+local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
+local Registry  = require(script.Parent:WaitForChild("Registry"))
+
+local USE_TAG = "GlacierUse"
+local SECTION = "props"   -- the world save's section for saved props
+
+local function inWorld(inst) return inst:IsDescendantOf(workspace) end
+
+local function verbsOf(mover)
+	local text = mover:GetAttribute("MoverVerbs")
+	if type(text) ~= "string" or text == "" then text = "Open,Close" end
+	local out, back = string.match(text, "^%s*([^,]-)%s*,%s*(.-)%s*$")
+	return out or text, back or text
+end
+
+-- The prompt says what using it would do now.
+local function updateVerb(mover)
+	if (mover:GetAttribute("MoverMode") or "loop") ~= "toggle" then return end
+	if mover:GetAttribute("MoverUse") == false then return end
+	local out, back = verbsOf(mover)
+	local at = tonumber(mover:GetAttribute("MoverAt")) or 0
+	mover:SetAttribute("UseVerb", at >= 0.5 and back or out)
+end
+
+--=====================================================================
+-- MOVING
+--=====================================================================
+
+local API = {}
+
+-- Where along its path a mover is now (0 home .. 1 the far end).
+function API.At(mover)
+	return Movers.Alpha(mover, GameClock.Shared())
+end
+
+-- Send a toggle mover to `at` (0 or 1, or anything between), from wherever
+-- it is now. `instant`: be there already (a restored save).
+function API.Set(mover, at, instant)
+	if typeof(mover) ~= "Instance" then return false, "not a mover" end
+	mover = Movers.Of(mover) or mover
+	if (mover:GetAttribute("MoverMode") or "loop") ~= "toggle" then
+		return false, "only a toggle mover is sent somewhere"
+	end
+	at = math.clamp(tonumber(at) or 0, 0, 1)
+	local now = GameClock.Shared()
+	local here = instant and at or Movers.Alpha(mover, now)
+	mover:SetAttribute("MoverFrom", here)
+	mover:SetAttribute("MoverAt", at)
+	mover:SetAttribute("MoverSince", instant and -1e9 or now)
+	updateVerb(mover)
+	return true
+end
+
+-- To its other end (the end it is not heading for).
+function API.Toggle(mover)
+	if typeof(mover) ~= "Instance" then return false, "not a mover" end
+	mover = Movers.Of(mover) or mover
+	local at = tonumber(mover:GetAttribute("MoverAt")) or 0
+	return API.Set(mover, at >= 0.5 and 0 or 1)
+end
+
+Registry.Movers = API
+
+local function setUpMover(mover)
+	if not inWorld(mover) then return end
+	if typeof(mover:GetAttribute("MoverHome")) ~= "CFrame" then
+		local home = Movers.PivotOf(mover)
+		if not home then
+			warn(("[Movers] %s is a %s: a mover is a Part or a Model"):format(mover:GetFullName(), mover.ClassName))
+			return
+		end
+		mover:SetAttribute("MoverHome", home)
+	end
+	-- A mover that physics could push about would fight its path.
+	local parts = mover:IsA("BasePart") and { mover } or mover:GetDescendants()
+	for _, part in ipairs(parts) do
+		if part:IsA("BasePart") and not part.Anchored then part.Anchored = true end
+	end
+	if (mover:GetAttribute("MoverMode") or "loop") == "toggle" then
+		if mover:GetAttribute("MoverAt") == nil then
+			mover:SetAttribute("MoverAt", 0)
+			mover:SetAttribute("MoverFrom", 0)
+			mover:SetAttribute("MoverSince", -1e9)
+		end
+		if mover:GetAttribute("MoverUse") ~= false and not CollectionService:HasTag(mover, USE_TAG) then
+			CollectionService:AddTag(mover, USE_TAG)
+		end
+		updateVerb(mover)
+	end
+end
+
+-- Placed every frame, as each client places it (a client's own copy is
+-- what it draws and stands on; this one is what NPCs and bullets meet).
+RunService.Heartbeat:Connect(function()
+	Movers.StepAll()
+end)
+
+--=====================================================================
+-- SAVED STATE
+--=====================================================================
+
+local saved = {}        -- [inst] = id: everything with SaveState, in the world now
+local byId = {}         -- [id] = inst, to catch two with one id
+
+local function saveIdOf(inst)
+	local id = inst:GetAttribute("SaveId")
+	if type(id) == "string" and id ~= "" then return id end
+	return inst:GetFullName()
+end
+
+local function attrsOf(inst)
+	local list = inst:GetAttribute("SaveAttributes")
+	local out = {}
+	if type(list) == "string" then
+		for name in string.gmatch(list, "[^,%s]+") do table.insert(out, name) end
+	end
+	return out
+end
+
+local function restore(inst, entry)
+	if type(entry) ~= "table" then return end
+	if Movers.Of(inst) == inst and (inst:GetAttribute("MoverMode") or "loop") == "toggle"
+		and type(entry.at) == "number" then
+		API.Set(inst, entry.at, true)
+	end
+	if type(entry.attrs) == "table" then
+		local any = false
+		for _, name in ipairs(attrsOf(inst)) do
+			local v = entry.attrs[name]
+			if v ~= nil then
+				inst:SetAttribute(name, v)
+				any = true
+			end
+		end
+		if any then
+			PropBehavior.Call(inst, "server", "OnRestore",
+				{ instance = inst, Glacier = Glacier, restored = entry.attrs })
+		end
+	end
+end
+
+local function track(inst)
+	if inst:GetAttribute("SaveState") ~= true or not inWorld(inst) or saved[inst] then return end
+	local id = saveIdOf(inst)
+	local other = byId[id]
+	if other and other ~= inst and other.Parent then
+		warn(("[Save] two things are saved as %q -- give one a SaveId (or rename it), or they share one state"):format(id))
+	end
+	saved[inst] = id
+	byId[id] = inst
+	local world = Registry.Save and Registry.Save.World(SECTION)
+	if world then restore(inst, world[id]) end
+end
+
+local function untrack(inst)
+	local id = saved[inst]
+	if not id then return end
+	saved[inst] = nil
+	if byId[id] == inst then byId[id] = nil end
+end
+
+local function write(world)
+	for inst, id in pairs(saved) do
+		if inst.Parent then
+			local entry = {}
+			if Movers.Of(inst) == inst and (inst:GetAttribute("MoverMode") or "loop") == "toggle" then
+				entry.at = tonumber(inst:GetAttribute("MoverAt")) or 0
+			end
+			local names = attrsOf(inst)
+			if #names > 0 then
+				entry.attrs = {}
+				for _, name in ipairs(names) do
+					local v = inst:GetAttribute(name)
+					local t = type(v)
+					if t == "string" or t == "number" or t == "boolean" then entry.attrs[name] = v end
+				end
+			end
+			world[id] = entry
+		end
+	end
+end
+
+--=====================================================================
+-- ARRIVING, AND BEING USED
+--=====================================================================
+
+local function arrived(inst)
+	if not inWorld(inst) then return end
+	if CollectionService:HasTag(inst, Movers.TAG) then setUpMover(inst) end
+	track(inst)
+end
+
+for _, tag in ipairs({ Movers.TAG, USE_TAG }) do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(inst) task.defer(arrived, inst) end)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(untrack)
+	for _, inst in ipairs(CollectionService:GetTagged(tag)) do task.defer(arrived, inst) end
+end
+
+-- Glacier.On errors until the signal's owner has made it; start order is
+-- not fixed, so tried for a while.
+local function onSignal(name, fn)
+	task.spawn(function()
+		local deadline = os.clock() + 20
+		repeat
+			if pcall(Glacier.On, name, fn) then return end
+			task.wait(0.25)
+		until os.clock() > deadline
+		warn(("[Movers] signal %s never appeared"):format(name))
+	end)
+end
+
+onSignal("Used", function(_plr, inst)
+	if typeof(inst) ~= "Instance" then return end
+	-- A call button.
+	local link = inst:FindFirstChild("Mover")
+	if link and link:IsA("ObjectValue") and link.Value then
+		local goTo = inst:GetAttribute("MoverGoTo")
+		if type(goTo) == "number" then API.Set(link.Value, goTo) else API.Toggle(link.Value) end
+		return
+	end
+	-- The mover itself (or a part of it).
+	local mover = Movers.Of(inst)
+	if mover and (mover:GetAttribute("MoverMode") or "loop") == "toggle"
+		and mover:GetAttribute("MoverUse") ~= false then
+		API.Toggle(mover)
+	end
+end)
+
+onSignal("SaveLoaded", function(plr)
+	if plr ~= nil then return end
+	local world = Registry.Save and Registry.Save.World(SECTION)
+	if not world then return end
+	for inst, id in pairs(saved) do restore(inst, world[id]) end
+end)
+
+onSignal("Saving", function(plr)
+	if plr ~= nil then return end
+	local world = Registry.Save and Registry.Save.World(SECTION)
+	if world then write(world) end
+end)
+
+--=====================================================================
+-- CONSOLE
+--=====================================================================
+
+Config.Command("mover_list", {
+	args = {},
+	flag = Config.FCVAR.REPLICATED,
+	help = "every mover: its mode, where along its path it is, and whether it is saved",
+	run = function(ctx)
+		local lines = {}
+		for _, inst in ipairs(CollectionService:GetTagged(Movers.TAG)) do
+			if inWorld(inst) then
+				table.insert(lines, ("  %-40s %-6s at %.2f%s"):format(inst:GetFullName(),
+					tostring(inst:GetAttribute("MoverMode") or "loop"), API.At(inst),
+					saved[inst] and "  saved" or ""))
+			end
+		end
+		table.sort(lines)
+		if ctx and ctx.reply then
+			ctx.reply(#lines > 0 and table.concat(lines, "\n") or "[movers] none in the world")
+		end
+		return true
+	end,
+})

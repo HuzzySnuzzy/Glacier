@@ -17,7 +17,7 @@
 --   classes     what it works on ({ "BasePart" }, { "Model" }, ...); the
 --               Check tab flags anything else carrying it
 --   attributes  what it reads off the tagged thing, each
---                 { name, type = "string" | "number" | "boolean",
+--                 { name, type = "string" | "number" | "boolean" | "vector",
 --                   options = { ... } (a fixed set of values),
 --                   default = (set when the tag is added),
 --                   required = true (Check flags it missing), help }
@@ -94,6 +94,32 @@ return {
 			{ name = "UseConsumes", type = "string", help = "Items needed, and used up by the use: \"Fuse\", \"Scrap Metal x3\"." },
 			{ name = "UseRequiresHeld", type = "boolean", help = "true: one of those items must be in hand, not only carried (hold the keycard to the reader)." },
 			{ name = "UseDeniedText", type = "string", help = "What the player is told when short (\"Needs Keycard\" when left out)." },
+			{ name = "MoverGoTo", type = "number", help = "A CALL BUTTON: with an ObjectValue child named Mover pointing at a toggle mover, using this sends it to 0 (home) or 1 (the far end) -- or to its other end when left out." },
+			{ name = "SaveState", type = "boolean", help = "The world's save keeps the attributes named in SaveAttributes, and puts them back (its Behavior's server.OnRestore then runs)." },
+			{ name = "SaveAttributes", type = "string", help = "With SaveState: which of its attributes are kept, \"On\" or \"On, Locked\"." },
+			{ name = "SaveId", type = "string", help = "With SaveState: the name it is kept under. Left out, it is where it is in the world (Workspace.Map.Wing.Switch); give one when two things share a name and place." },
+		},
+	},
+	{
+		name = "Mover",
+		label = "Mover (lift, platform, door)",
+		help = "Moves on a path from where it was placed: there and back for ever (loop), between two ends when used or called (toggle: doors, lifts), or turning in place (spin). The same on every screen, and players standing on it are carried. Toggle movers are Usable unless MoverUse is false.",
+		system = "MoverServer",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "MoverMode", type = "string", options = { "loop", "toggle", "spin" }, default = "loop",
+				help = "loop: there and back for ever. toggle: sits at an end until used or called. spin: turns round its own up axis." },
+			{ name = "MoverOffset", type = "vector", default = Vector3.new(0, 10, 0),
+				help = "Where the far end is, studs, in its own space: 0, 10, 0 is ten studs up its own up. A sliding door: its width sideways." },
+			{ name = "MoverTurn", type = "vector", help = "Degrees it turns at the far end, about its pivot: 0, 90, 0 swings a door a quarter turn. Put a Model's pivot on the hinge." },
+			{ name = "MoverTime", type = "number", default = 3, help = "Seconds from one end to the other." },
+			{ name = "MoverWait", type = "number", help = "loop: seconds held at each end (1)." },
+			{ name = "MoverSpin", type = "number", help = "spin: degrees per second (30)." },
+			{ name = "MoverEase", type = "boolean", help = "false: a constant speed; otherwise it eases in and out." },
+			{ name = "MoverUse", type = "boolean", help = "toggle: false is not Usable itself -- only call buttons or a script move it." },
+			{ name = "MoverVerbs", type = "string", help = "toggle: the prompt's verb out, then back: \"Open,Close\" (when left out), \"Raise,Lower\"." },
+			{ name = "SaveState", type = "boolean", help = "toggle: the world's save keeps the end it was left at -- a door left open stays open." },
+			{ name = "SaveId", type = "string", help = "With SaveState: the name it is kept under (where it is in the world when left out)." },
 		},
 	},
 	{

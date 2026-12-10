@@ -33,6 +33,7 @@ local accumulator = 0
 local MAX_BUMPS = 4          -- planes resolved against per move
 local SKIN = 0.02            -- gap kept between hull and geometry
 local GROUND_NORMAL_Y = 0.75 -- steeper than this is not walkable (~41 degrees)
+local CARRY_MAX = 25        -- studs a floor may move under you in one tick and still carry you
 local DEPEN_EPS = 0.001      -- overlap below this is float noise
 local EPS = 1e-4
 
@@ -692,6 +693,38 @@ function Physics.Step(deltaTime)
 	end
 
 	--------------------------------------------------------------
+	-- 0b. CARRIED  (what you stand on moved)
+	--------------------------------------------------------------
+	-- The floor you stood on last tick -- a lift, a platform, a door, a
+	-- car's roof -- has moved since: you move with it, and turn with it
+	-- (your view too, on a carousel). Whatever moves it: a Mover, a script,
+	-- physics. Its motion is kept as State.carryVel and handed to you when
+	-- you leave it (section 3), so a jump off a moving platform keeps going
+	-- the way it was. A jump of more than CARRY_MAX in a tick is a teleport,
+	-- not a ride, and is not followed.
+	do
+		local carry = State.carryPart
+		State.carryVel = Vector3.zero
+		if carry and carry.Parent and State.carryCF then
+			local now = carry.CFrame
+			if now ~= State.carryCF then
+				local delta = now * State.carryCF:Inverse()
+				local moved = (delta * CFrame.new(pos)).Position
+				local shift = moved - pos
+				if shift.Magnitude <= CARRY_MAX then
+					pos = moved
+					State.carryVel = shift / math.max(deltaTime, 1e-4)
+					local _, yaw = delta:ToEulerAnglesYXZ()
+					if math.abs(yaw) > 1e-6 and math.abs(yaw) < 0.5 then
+						State.cameraX = (State.cameraX or 0) + math.deg(yaw)
+					end
+				end
+			end
+			State.carryCF = now
+		end
+	end
+
+	--------------------------------------------------------------
 	-- 1. STANCE + HITBOX  (PM_Duck, timed transitions)
 	--------------------------------------------------------------
 	local hullSize = body.Size - Vector3.new(SKIN * 2, SKIN * 2, SKIN * 2)
@@ -949,6 +982,20 @@ function Physics.Step(deltaTime)
 	end
 
 	State.groundNormal = groundNormal
+
+	-- WHAT CARRIES YOU next tick (0b): the floor you are on now. Leaving it,
+	-- its motion becomes yours -- a jump off a lift going up goes higher, a
+	-- step off a moving platform keeps its way.
+	if State.isGrounded and State.groundInstance and State.groundInstance.Parent then
+		if State.carryPart ~= State.groundInstance then
+			State.carryPart = State.groundInstance
+			State.carryCF = State.groundInstance.CFrame
+		end
+	elseif State.carryPart then
+		local inherit = State.carryVel or Vector3.zero
+		if inherit.Magnitude > 0.05 then vel += inherit end
+		State.carryPart, State.carryCF = nil, nil
+	end
 
 	if State.isGrounded and not wasGrounded then
 		-- HOW HARD THE LANDING WAS: the speed we were falling at BEFORE the

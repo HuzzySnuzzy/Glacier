@@ -23,6 +23,8 @@
 --   GameClock.Delay(seconds, fn, ...)  task.delay in game time; returns the thread (task.cancel)
 --   GameClock.Debris(inst, seconds) destroy it after that much game time
 --   GameClock.ScaleChanged          (new, old) whenever the scale changes
+--   GameClock.Shared()              SHARED game time: the same number on the
+--                                   server and every client (below)
 
 local RunService = game:GetService("RunService")
 
@@ -90,6 +92,38 @@ function GameClock.Debris(inst, seconds)
 	return GameClock.Delay(seconds, function()
 		if inst and inst.Parent then inst:Destroy() end
 	end)
+end
+
+-- SHARED GAME TIME: one game clock the server and every client agree on, to
+-- the network's own clock (GetServerTimeNow), for what must be in the same
+-- place on every screen at once -- a lift on its way up, a door half open
+-- (Movers). It runs at host_timescale like the rest. The server keeps its
+-- anchor on workspace -- when it was set, the shared time then, and the
+-- scale since -- and moves it whenever the scale changes; everyone counts on
+-- from it. Before the anchor arrives it is the network clock.
+local isServer = RunService:IsServer()
+local function netNow() return workspace:GetServerTimeNow() end
+
+if isServer then
+	workspace:SetAttribute("GlacierClockAt", netNow())
+	workspace:SetAttribute("GlacierClockBase", 0)
+	workspace:SetAttribute("GlacierClockScale", scale)
+	changed.Event:Connect(function(new, old)
+		local at = workspace:GetAttribute("GlacierClockAt") or netNow()
+		local base = workspace:GetAttribute("GlacierClockBase") or 0
+		local t = netNow()
+		workspace:SetAttribute("GlacierClockBase", base + (t - at) * old)
+		workspace:SetAttribute("GlacierClockAt", t)
+		workspace:SetAttribute("GlacierClockScale", new)
+	end)
+end
+
+function GameClock.Shared()
+	local at = workspace:GetAttribute("GlacierClockAt")
+	if type(at) ~= "number" then return netNow() end
+	local base = tonumber(workspace:GetAttribute("GlacierClockBase")) or 0
+	local s = tonumber(workspace:GetAttribute("GlacierClockScale")) or 1
+	return base + (netNow() - at) * s
 end
 
 -- ROBLOX'S OWN PHYSICS has no time scale, so it is given one: velocities

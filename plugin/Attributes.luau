@@ -41,6 +41,13 @@ function Attributes.Parse(attr, text)
 		if not n then return false, attr.name .. " is a number" end
 		return true, n
 	end
+	if attr.type == "vector" then
+		local x, y, z = string.match(text, "^(%-?[%d%.]+)[%s,]+(%-?[%d%.]+)[%s,]+(%-?[%d%.]+)$")
+		if not (x and tonumber(x) and tonumber(y) and tonumber(z)) then
+			return false, attr.name .. " is three numbers: x, y, z"
+		end
+		return true, Vector3.new(tonumber(x), tonumber(y), tonumber(z))
+	end
 	if attr.type == "boolean" then
 		local lower = string.lower(text)
 		if lower == "true" or lower == "1" or lower == "yes" then return true, true end
@@ -65,6 +72,7 @@ end
 
 local function typeName(attr)
 	if attr.type == "number" or attr.type == "boolean" then return attr.type end
+	if attr.type == "vector" then return "Vector3" end
 	return "string"
 end
 
@@ -79,7 +87,7 @@ function Attributes.Problems(def, inst)
 				serious = true
 				table.insert(out, ("needs %s"):format(attr.name))
 			end
-		elseif type(v) ~= typeName(attr) then
+		elseif typeof(v) ~= typeName(attr) then
 			table.insert(out, ("%s should be a %s, not a %s"):format(attr.name, typeName(attr), typeof(v)))
 		elseif attr.options then
 			local found = false

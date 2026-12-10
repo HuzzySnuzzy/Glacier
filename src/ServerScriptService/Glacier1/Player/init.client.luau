@@ -37,6 +37,7 @@ local RegionFX = require(script.RegionFX)
 local TimeScaleFX = require(script.TimeScaleFX)
 local SettingsSave = require(script.SettingsSave)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
 local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
 Debug.Physics = Physics     -- lets it read the step counter
 
@@ -391,6 +392,9 @@ local function frame(deltaTime)
 end
 
 RunService.RenderStepped:Connect(function(deltaTime)
+	-- Lifts, platforms and doors where they are now (shared clock), BEFORE
+	-- you move: you are carried by what you stand on, as it is this frame.
+	Movers.StepAll()
 	frame(deltaTime)
 	-- AFTER the frame, whichever way it went -- dead, driving or on foot --
 	-- because it draws where lights are on screen, and that is only known
