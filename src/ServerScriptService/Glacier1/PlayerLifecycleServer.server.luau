@@ -245,29 +245,26 @@ end)
 local RagdollLimp = ensureRemote("RagdollLimp")
 
 -- RAGDOLLS COLLIDE WITH THE WORLD AND NOTHING ELSE: not players, NPCs,
--- dropped weapons, vehicles or each other (Player/Ragdoll). Four groups, so
--- each body still collides with ITSELF -- an arm cannot sink into its own
--- chest -- while a body only meets another of its group by chance, and
--- Ragdoll picks one no body near it is using. Registered here, on the
--- server, so every client has them.
+-- dropped weapons or vehicles (Player/Ragdoll). Two groups: a body still
+-- falling (GlacierRagdoll) passes through other falling bodies -- two
+-- landing on each other would fling each other off -- and lands on a body
+-- that has settled (GlacierRagdollStill: anchored where it came to rest),
+-- so a pile stacks. Registered here, on the server, so every client has
+-- them.
 do
 	local PhysicsService = game:GetService("PhysicsService")
 	local others = { "GlacierDrops", "GlacierBodies", "GlacierVehicles" }
 	for _, g in ipairs(others) do pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, g) end
-	local mine = {}
-	for i = 1, 4 do
-		local g = "GlacierRagdoll" .. i
+	local moving, still = "GlacierRagdoll", "GlacierRagdollStill"
+	for _, g in ipairs({ moving, still }) do
 		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, g)
-		table.insert(mine, g)
-	end
-	for _, a in ipairs(mine) do
-		for _, b in ipairs(mine) do
-			if a ~= b then pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, a, b, false) end
-		end
 		for _, o in ipairs(others) do
-			pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, a, o, false)
+			pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, g, o, false)
 		end
 	end
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, moving, moving, false)
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, still, still, false)
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, moving, still, true)
 end
 local limpAt = {}
 RagdollLimp.OnServerEvent:Connect(function(plr, on, vel)

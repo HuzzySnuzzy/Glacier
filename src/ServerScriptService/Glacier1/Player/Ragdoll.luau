@@ -251,7 +251,19 @@ local R6_JOINTS = {
 -- players' hulls, dropped weapons or vehicles; each with itself, so a
 -- body's own limbs stay out of each other. A new body takes the group no
 -- body near it is using.
-local GROUPS = { "GlacierRagdoll1", "GlacierRagdoll2", "GlacierRagdoll3", "GlacierRagdoll4" }
+-- A body falling passes through other falling bodies and lands on settled
+-- ones (PlayerLifecycleServer registers both, server side).
+local MOVING, STILL = "GlacierRagdoll", "GlacierRagdollStill"
+
+-- SETTLING: a body whose every limb has been slower than these (studs/s,
+-- radians/s) for SETTLE_TIME seconds is anchored where it lies -- it costs
+-- nothing from then on, and what falls on it rests there instead of
+-- shoving it. Any body is anchored SETTLE_MAX seconds after it fell, still
+-- or not (one twitching on an edge would otherwise twitch for good). Game
+-- seconds, and speeds in game time: slow motion does not freeze one in
+-- mid-air.
+local SETTLE_SPEED, SETTLE_SPIN = 0.8, 1.2
+local SETTLE_TIME, SETTLE_MAX = 0.6, 15
 
 --=====================================================================
 -- MAKING ONE
@@ -314,19 +326,78 @@ local function forget(rec)
 	rec.conns = {}
 end
 
-local function pickGroup(at)
-	local used = {}
-	for _, r in ipairs(order) do
-		if r.group and r.torso and r.torso.Parent and (r.torso.Position - at).Magnitude < 15 then
-			used[r.group] = (used[r.group] or 0) + 1
+local function groupReady(name)
+	local ok, there = pcall(function() return game:GetService("PhysicsService"):IsCollisionGroupRegistered(name) end)
+	return ok and there
+end
+
+-- Every part of a body into a group (nil: the server has not made them;
+-- Default it is).
+local function setGroup(rec, name)
+	if not (name and groupReady(name)) then return end
+	rec.group = name
+	for _, d in ipairs(rec.model:GetDescendants()) do
+		if d:IsA("BasePart") then pcall(function() d.CollisionGroup = name end) end
+	end
+end
+
+-- Limbs of `rec` that are inside limbs of another body near it (`which`:
+-- "still" or "moving" bodies) stop colliding with them: pushed apart, two
+-- bodies that start out overlapping fling each other off.
+local function separate(rec, which)
+	if not (rec.colliders and rec.torso and rec.torso.Parent) then return end
+	rec.sep = rec.sep or {}
+	for _, other in ipairs(order) do
+		local wanted = (which == "still") == (other.frozen == true)
+		if other ~= rec and wanted and other.colliders and other.torso and other.torso.Parent
+			and (other.torso.Position - rec.torso.Position).Magnitude < 12 then
+			for _, a in ipairs(rec.colliders) do
+				for _, b in ipairs(other.colliders) do
+					if a.Parent and b.Parent and not (rec.sep[a] and rec.sep[a][b])
+						and boxesOverlap(a.CFrame, a.Size, b.CFrame, b.Size, 0.05) then
+						local c = Instance.new("NoCollisionConstraint")
+						c.Part0, c.Part1 = a, b
+						c.Parent = a
+						rec.sep[a] = rec.sep[a] or {}
+						rec.sep[a][b] = true
+					end
+				end
+			end
 		end
 	end
-	local best, fewest = nil, math.huge
-	for _, g in ipairs(GROUPS) do
-		local ok, there = pcall(function() return game:GetService("PhysicsService"):IsCollisionGroupRegistered(g) end)
-		if ok and there and (used[g] or 0) < fewest then best, fewest = g, used[g] or 0 end
+end
+
+-- Anchored where it lies: settled.
+local function settle(rec)
+	if rec.frozen or not rec.model.Parent then return end
+	separate(rec, "moving")
+	for _, d in ipairs(rec.model:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = true end
 	end
-	return best   -- nil: the server has not made them; Default it is
+	rec.frozen = true
+	setGroup(rec, STILL)
+end
+
+-- Moving again (shot, or what it lay on moved): and the bodies lying on it,
+-- or they would hang in the air.
+local function wake(rec, depth)
+	if not rec.frozen or not rec.model.Parent then return end
+	rec.frozen = false
+	rec.stillFor = 0
+	rec.wokeAge = rec.age or 0
+	setGroup(rec, MOVING)
+	separate(rec, "still")
+	for _, d in ipairs(rec.model:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = false end
+	end
+	if (depth or 0) < 3 and rec.torso and rec.torso.Parent then
+		for _, other in ipairs(order) do
+			if other ~= rec and other.frozen and other.torso and other.torso.Parent
+				and (other.torso.Position - rec.torso.Position).Magnitude < 5 then
+				wake(other, (depth or 0) + 1)
+			end
+		end
+	end
 end
 
 -- Defined below (THE LEGS GIVE), used in Become: declared here so Become
@@ -518,7 +589,7 @@ function Ragdoll.Become(original, info, opts)
 	-- A COLLIDER ON EACH LIMB, the limb's own size, invisible and welded to
 	-- it: what meets the world. (The limb cannot: its Humanoid turns limbs'
 	-- collision off, and leaves arms and legs through the floor.)
-	local group = pickGroup(torso and torso.Position or clone:GetPivot().Position)
+	local group = groupReady(MOVING) and MOVING or nil
 	local colliders = {}
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("BasePart") and isLimb(d) then
@@ -623,10 +694,13 @@ function Ragdoll.Become(original, info, opts)
 
 	local rec = {
 		original = original, model = clone, torso = torso, limp = opts.limp == true, group = group,
-		lift = lift, liftFor = nil,
+		lift = lift, liftFor = nil, colliders = {}, frozen = false, stillFor = 0,
 		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1),
 		hidden = {}, conns = {}, fading = nil,
 	}
+	for _, c in pairs(colliders) do table.insert(rec.colliders, c) end
+	-- Starting inside a body that has settled: those limbs pass through it.
+	separate(rec, "still")
 	records[original] = rec
 	table.insert(order, rec)
 	for _, d in ipairs(clone:GetDescendants()) do
@@ -696,6 +770,7 @@ end
 -- it struck, by the damage; a blast throws every part.
 function Ragdoll.Strike(rec, info)
 	if not (rec and info and rec.model.Parent) then return end
+	wake(rec)
 	local dir = typeof(info.dir) == "Vector3" and info.dir or nil
 	if not dir or dir.Magnitude < 1e-3 then return end
 	dir = dir.Unit
@@ -834,7 +909,27 @@ function Ragdoll.Update(dt)
 				rec.model:Destroy()
 			end
 		else
-			Ragdoll.Lift(rec)
+			if not rec.frozen then
+				Ragdoll.Lift(rec)
+				local scale = math.max(GameClock.Scale and GameClock.Scale() or 1, 0.01)
+				local fastest, spin = 0, 0
+				for _, c in ipairs(rec.colliders) do
+					if c.Parent then
+						fastest = math.max(fastest, c.AssemblyLinearVelocity.Magnitude)
+						spin = math.max(spin, c.AssemblyAngularVelocity.Magnitude)
+					end
+				end
+				if fastest < SETTLE_SPEED * scale and spin < SETTLE_SPIN * scale then
+					rec.stillFor = (rec.stillFor or 0) + dt * scale
+				else
+					rec.stillFor = 0
+				end
+				rec.age = (rec.age or 0) + dt * scale
+				local since = rec.age - (rec.wokeAge or 0)
+				if since > 1 and (rec.stillFor >= SETTLE_TIME or since > SETTLE_MAX) then
+					settle(rec)
+				end
+			end
 			if rec.original.Parent and t - (rec.hiddenAt or 0) > REHIDE_EVERY then
 				-- Kept hidden: other code may show a body again (a spectator
 				-- camera putting a body back as it was).
