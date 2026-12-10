@@ -33,7 +33,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local BulletPath = {}
 
-local MAX_STEPS = 8
+local MAX_STEPS = 16
 local NUDGE = 0.03
 
 -- Cost per stud through it. Anything unlisted: DEFAULT_DENSITY.
@@ -128,6 +128,36 @@ function BulletPath.IsBody(inst)
 	return false
 end
 
+-- COLLATERAL: a body costs a round sv_penetration_body of its power to go
+-- through, and cuts its damage as a wall that costs that much would, up
+-- to sv_collateral_max bodies -- or the weapon's own `collateral` (0:
+-- never). Returns the cost and the most, or nil when every round stops in
+-- the first body.
+function BulletPath.BodyCost(stats)
+	if Config.Values.sv_penetration == false then return nil end
+	local cost = num(Config.Values.sv_penetration_body, 2.5)
+	local most = math.floor(num(Config.Values.sv_collateral_max, 5))
+	local own = type(stats) == "table" and tonumber(stats.collateral) or nil
+	if own then most = math.floor(own) end
+	if cost <= 0 or most <= 0 then return nil end
+	return cost, most
+end
+
+-- What is left of a round's damage after a body, as for a wall of that cost.
+function BulletPath.BodyMult(cost, power0)
+	return math.clamp(0.9 - 0.6 * cost / math.max(power0 or 0, 1e-3), 0.1, 1)
+end
+
+-- The body (a Model with a Humanoid) `inst` is part of, or nil.
+local function bodyModel(inst)
+	local node = inst
+	while node and node ~= workspace do
+		if node:IsA("Model") and node:FindFirstChildOfClass("Humanoid") then return node end
+		node = node.Parent
+	end
+	return nil
+end
+
 -- The body `inst` is part of, when that body is dead (its Dead attribute,
 -- Health, or its Humanoid at 0): nothing a bullet stops at. Its ragdoll is
 -- drawn elsewhere, on each client; what is left here is the body as it
@@ -198,6 +228,9 @@ end
 --   { from, to, mult, dist,          -- the bullet's damage multiplier along
 --                                    -- it, and the distance travelled at `from`
 --     kind = "end" | "stop" | "body" | "pierce" | "ricochet",
+--                                    -- (a "body" with more after it: the round
+--                                    -- went through it -- COLLATERAL)
+--     power,                         -- its penetration power left at `from`
 --     hit = RaycastResult | nil,     -- what it met at `to`
 --     exit = Vector3 | nil }         -- pierce: where it came out
 function BulletPath.Trace(origin, dir, range, stats, params, seed, isBody)
@@ -215,6 +248,8 @@ function BulletPath.Trace(origin, dir, range, stats, params, seed, isBody)
 	local bounces = 0
 
 	local copied = false
+	local bodies = 0
+	local bodyCost, bodyMost = BulletPath.BodyCost(stats)
 	for _ = 1, MAX_STEPS do
 		if left <= 0.05 then break end
 		local hit = workspace:Raycast(from, d * left, params)
@@ -230,58 +265,70 @@ function BulletPath.Trace(origin, dir, range, stats, params, seed, isBody)
 			hit = workspace:Raycast(from, d * left, params)
 		end
 		if not hit then
-			table.insert(segments, { from = from, to = from + d * left, mult = mult, dist = travelled, kind = "end" })
+			table.insert(segments, { from = from, to = from + d * left, mult = mult, dist = travelled, kind = "end", power = power })
 			break
 		end
-		local seg = { from = from, to = hit.Position, mult = mult, dist = travelled, hit = hit, kind = "stop" }
+		local seg = { from = from, to = hit.Position, mult = mult, dist = travelled, hit = hit, kind = "stop", power = power }
 		table.insert(segments, seg)
 		travelled += hit.Distance
 		left -= hit.Distance
 
 		if isBody(hit.Instance) then
 			seg.kind = "body"
-			break
-		end
-
-		local material = hit.Material
-		-- How flat it met the surface, in degrees off it: 0 grazing, 90 square.
-		local angle = math.deg(math.asin(math.clamp(-d:Dot(hit.Normal), 0, 1)))
-
-		local bounced = false
-		if ric and bounces < ric.bounces and ric.maxAngle > 0 and angle < ric.maxAngle then
-			local chance = ric.chance * (1 - angle / ric.maxAngle) * (BOUNCE[material] or 1)
-			if chance > 0 and rng:NextNumber() < chance then
-				d = scatter(d - 2 * d:Dot(hit.Normal) * hit.Normal, ric.spread, rng)
-				from = hit.Position + hit.Normal * NUDGE
-				mult *= ric.damage
-				bounces += 1
-				seg.kind = "ricochet"
-				bounced = true
+			-- Through it, while the round has the power and has not gone
+			-- through its most: on from where it went in, the body left out.
+			local model = bodyModel(hit.Instance)
+			if not (bodyCost and model and bodies < bodyMost and power >= bodyCost
+				and params.FilterType == Enum.RaycastFilterType.Exclude) then
+				break
 			end
-		end
+			bodies += 1
+			power -= bodyCost
+			mult *= BulletPath.BodyMult(bodyCost, power0)
+			params = without(params, model, copied)
+			copied = true
+			from = hit.Position
+		else
+			local material = hit.Material
+			-- How flat it met the surface, in degrees off it: 0 grazing, 90 square.
+			local angle = math.deg(math.asin(math.clamp(-d:Dot(hit.Normal), 0, 1)))
 
-		if not bounced then
-			local density = DENSITY[material] or DEFAULT_DENSITY
-			if material == Enum.Material.Water or hit.Instance:IsA("Terrain") then density = math.huge end
-			local pierced = false
-			if power > 0 and density < math.huge then
-				local exit = exitOf(hit.Instance, hit.Position, d, power / density + 0.05)
-				if exit then
-					local thickness = (exit - hit.Position).Magnitude
-					local cost = thickness * density
-					if cost <= power then
-						power -= cost
-						mult *= math.clamp(0.9 - 0.6 * cost / math.max(power0, 1e-3), 0.1, 1)
-						seg.kind = "pierce"
-						seg.exit = exit
-						from = exit + d * NUDGE
-						travelled += thickness
-						left -= thickness
-						pierced = true
-					end
+			local bounced = false
+			if ric and bounces < ric.bounces and ric.maxAngle > 0 and angle < ric.maxAngle then
+				local chance = ric.chance * (1 - angle / ric.maxAngle) * (BOUNCE[material] or 1)
+				if chance > 0 and rng:NextNumber() < chance then
+					d = scatter(d - 2 * d:Dot(hit.Normal) * hit.Normal, ric.spread, rng)
+					from = hit.Position + hit.Normal * NUDGE
+					mult *= ric.damage
+					bounces += 1
+					seg.kind = "ricochet"
+					bounced = true
 				end
 			end
-			if not pierced then break end
+
+			if not bounced then
+				local density = DENSITY[material] or DEFAULT_DENSITY
+				if material == Enum.Material.Water or hit.Instance:IsA("Terrain") then density = math.huge end
+				local pierced = false
+				if power > 0 and density < math.huge then
+					local exit = exitOf(hit.Instance, hit.Position, d, power / density + 0.05)
+					if exit then
+						local thickness = (exit - hit.Position).Magnitude
+						local cost = thickness * density
+						if cost <= power then
+							power -= cost
+							mult *= math.clamp(0.9 - 0.6 * cost / math.max(power0, 1e-3), 0.1, 1)
+							seg.kind = "pierce"
+							seg.exit = exit
+							from = exit + d * NUDGE
+							travelled += thickness
+							left -= thickness
+							pierced = true
+						end
+					end
+				end
+				if not pierced then break end
+			end
 		end
 	end
 	return segments

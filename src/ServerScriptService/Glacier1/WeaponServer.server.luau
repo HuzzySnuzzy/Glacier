@@ -543,17 +543,37 @@ end
 -- limit), damage, attacker. Returns { model, part, pos, mult, distance } or
 -- nil; the segments are cut short at a body.
 local function resolvePath(segments, o)
-	for i, seg in ipairs(segments) do
+	-- COLLATERAL (BulletPath.BodyCost): a round goes through a body while it
+	-- has the power, losing some of its damage each time; every body it
+	-- meets is hit, nearest first. Bodies the trace saw itself (a dummy) it
+	-- already paid for; players and NPCs, tested here, are paid for here --
+	-- and a wall further on that the round no longer has the power for
+	-- stops it there.
+	local hits, hitModels = {}, {}
+	local cost, most = BulletPath.BodyCost(o.stats)
+	local power0 = segments[1] and segments[1].power or 0
+	local spent, bodyMult = 0, 1
+	local i = 1
+	while i <= #segments do
+		local seg = segments[i]
+		if spent > 0 and i > 1 and seg.power and seg.power - spent < 0 then
+			local prev = segments[i - 1]
+			prev.kind, prev.exit = "stop", nil
+			for j = #segments, i, -1 do table.remove(segments, j) end
+			break
+		end
 		local vec = seg.to - seg.from
 		local len = vec.Magnitude
 		local dir = len > 1e-4 and vec / len or nil
-		local model, part, t = nil, nil, nil
-		if dir then
+		local at = -1
+		local stopped = false
+		while dir do
+			local model, part, t, traced = nil, nil, nil, false
 			if seg.kind == "body" and seg.hit then
 				local hum, m = humanoidFromPart(seg.hit.Instance)
-				if hum and hum.Health > 0 and m ~= o.shooterModel
+				if hum and hum.Health > 0 and m ~= o.shooterModel and not hitModels[m]
 					and not (o.ownBody and m:IsDescendantOf(o.ownBody)) then
-					model, part, t = m, seg.hit.Instance.Name, len
+					model, part, t, traced = m, seg.hit.Instance.Name, len, true
 				end
 			end
 			local limit = len + 1e-3
@@ -561,36 +581,57 @@ local function resolvePath(segments, o)
 				if other ~= o.shooter then
 					local cf, _, _, pose = sampleAt(other, o.time)
 					local hum = cf and humanoidOf(other)
-					if hum and hum.Health > 0 then
+					if hum and hum.Health > 0 and not hitModels[hum.Parent] then
 						for _, box in ipairs(boxesFor(other, cf, pose)) do
 							local bt = rayVsOBB(seg.from, dir, box.cf, box.size)
-							if bt and bt < (t or limit) then
-								t, model, part = bt, hum.Parent, box.name
+							if bt and bt > at and bt < (t or limit) then
+								t, model, part, traced = bt, hum.Parent, box.name, false
 							end
 						end
 					end
 				end
 			end
-			local nt, nmodel, npart = npcHit(seg.from, dir, o.npcTime, t or limit, o.shooterModel, o.through)
-			if nmodel then t, model, part = nt, nmodel, npart end
-			if not model and i == 1 and o.claim then
+			local nt, nmodel, npart = npcHit(seg.from, dir, o.npcTime, t or limit, o.shooterModel, function(m)
+				return hitModels[m] or (o.through ~= nil and o.through(m))
+			end)
+			if nmodel and nt > at then t, model, part, traced = nt, nmodel, npart, false end
+			if not model and i == 1 and #hits == 0 and o.claim then
 				local ct, cmodel, cpart = o.claim(seg.from, dir, t or limit)
-				if cmodel then t, model, part = ct, cmodel, cpart end
+				if cmodel and not hitModels[cmodel] then t, model, part, traced = ct, cmodel, cpart, false end
 			end
+			if not model then break end
+
+			local pos = seg.from + dir * t
+			table.insert(hits, { model = model, part = part, pos = pos, mult = seg.mult * bodyMult,
+				distance = seg.dist + t, dir = dir })
+			hitModels[model] = true
+			if traced then
+				-- At the end of this stretch, as the trace found it: whether
+				-- the round went on is the next stretch's to say.
+				if i == #segments then stopped = true end
+				break
+			end
+			local power = (seg.power or 0) - spent
+			if not cost or #hits > most or power < cost then
+				seg.to = pos
+				seg.kind, seg.hit, seg.exit = "body", nil, nil
+				for j = #segments, i + 1, -1 do table.remove(segments, j) end
+				stopped = true
+				break
+			end
+			spent += cost
+			bodyMult *= BulletPath.BodyMult(cost, power0)
+			at = t
 		end
-		if model then
-			seg.to = seg.from + dir * t
-			seg.kind, seg.hit, seg.exit = "body", nil, nil
-			for j = #segments, i + 1, -1 do table.remove(segments, j) end
-			return { model = model, part = part, pos = seg.to, mult = seg.mult, distance = seg.dist + t, dir = dir }
-		end
+		if stopped then break end
 		if seg.hit and seg.kind ~= "body" and Registry.Props then
-			Registry.Props.Damage(seg.hit.Instance, (o.damage or 25) * seg.mult, {
+			Registry.Props.Damage(seg.hit.Instance, (o.damage or 25) * seg.mult * bodyMult, {
 				attacker = o.attacker, kind = "bullet", point = seg.hit.Position, direction = dir,
 			})
 		end
+		i += 1
 	end
-	return nil
+	return hits[1], hits
 end
 
 -- Where the path ends, the surface's normal there (or back along the shot,
@@ -802,13 +843,15 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- THE PATH (ReplicatedStorage.BulletPath): through what it can pierce,
 	-- off what it glances from, rolled from this shot's seed -- the same path
 	-- the shooter's client drew. Each stretch is tested against the rewound
-	-- players and NPCs on it; the first body takes the shot.
+	-- players and NPCs on it; every body it meets is hit, as long as it has
+	-- the power to go through the ones before (collateral).
 	local segments = BulletPath.Trace(packet.origin, dir, range, s, params, seed)
-	local hit = resolvePath(segments, {
+	local _, hits = resolvePath(segments, {
 		shooter = p,
 		ownBody = bodyOf(p),
 		time = shotTime,
 		npcTime = viewTime,
+		stats = s,
 		damage = (s.damage or 25) * chargeScale,
 		attacker = p,
 		-- The boxes stand at rest: the hit the shooter saw on an NPC, if it
@@ -817,7 +860,9 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	})
 
 	-- ---- resolve ----
-	if hit then
+	-- One hitmarker for the shot, a headshot or a kill if any body was.
+	local marked, headshot, killedAny = false, false, false
+	for _, hit in ipairs(hits) do
 		local dealt, killed, group = Health.Damage(hit.model, (s.damage or 25) * hit.mult * chargeScale, {
 			hitPart  = hit.part,
 			attacker = p,
@@ -828,14 +873,10 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 			direction = hit.dir,
 			at       = hit.pos,
 		})
-
 		if dealt > 0 then
-			BulletFX:FireClient(p, {
-				hitmarker = true,
-				headshot  = group == "head",
-				killed    = killed,
-			})
-
+			marked = true
+			headshot = headshot or group == "head"
+			killedAny = killedAny or killed == true
 			-- Resolved strictly AFTER damage: armour and helmet state must be
 			-- final before the sound key is chosen.
 			local SoundReceiver = ReplicatedStorage:FindFirstChild("SoundReceiver")
@@ -843,6 +884,13 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 				SoundReceiver:FireAllClients(hit.pos, 122699784909910)
 			end
 		end
+	end
+	if marked then
+		BulletFX:FireClient(p, {
+			hitmarker = true,
+			headshot  = headshot,
+			killed    = killedAny,
+		})
 	end
 
 	local hitPos, hitNormal, material = pathEnd(segments, packet.origin, dir, range)
@@ -1003,23 +1051,24 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 	local now = workspace:GetServerTimeNow()
 	local base = (opts.damage or s.damage or 20) * (opts.damageScale or 1)
 	local segments = BulletPath.Trace(origin, dir, range, s, params, math.random(1, 2 ^ 30))
-	local hit = resolvePath(segments, {
+	local hit, hits = resolvePath(segments, {
 		shooterModel = shooter,
 		time = now,
 		npcTime = now,
 		through = opts.through,
+		stats = s,
 		damage = base,
 		attacker = shooter,
 	})
 
-	if hit then
-		Health.Damage(hit.model, base * hit.mult, {
-			hitPart = hit.part,
+	for _, each in ipairs(hits) do
+		Health.Damage(each.model, base * each.mult, {
+			hitPart = each.part,
 			attacker = shooter,
 			stats = s,
-			distance = hit.distance,
-			direction = hit.dir,
-			at = hit.pos,
+			distance = each.distance,
+			direction = each.dir,
+			at = each.pos,
 		})
 	end
 

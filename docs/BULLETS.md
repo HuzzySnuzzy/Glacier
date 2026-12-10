@@ -29,17 +29,26 @@ where the two see a different world.
 
 3. **Stop.** Otherwise the bullet stops here.
 
+**A body** (anything with a Humanoid: a player, an NPC, a dummy) is hit,
+then gone through if the round has the power for it -- a **collateral**.
+Each body costs `sv_penetration_body` (2.5) of the power, whatever its
+size, and takes damage off as a wall of that cost would. A round goes
+through `sv_collateral_max` (5) bodies at most, or the weapon's own
+`collateral`. So an AK (power 3) goes through one body, with 40% of its
+damage left for the next; a pistol or an M4 stops in the first; a weapon
+with `penetration = 100` goes through every body in a row, each taking
+about 12% less than the one before. Dead bodies are never in the way.
+
 These always stop a bullet:
 
-- **A body.** Anything with a Humanoid (a player, an NPC, a dummy). One
-  bullet hits one body; there are no collaterals.
 - **Terrain and water.** Never pierced. At a shallow angle a bullet can
   skip off them.
 
 ## What it hits
 
-- **A body** along any stretch of the path takes the shot, at that stretch's
-  damage. Falloff counts the whole distance flown, through walls too, and
+- **Every body** along the path takes the shot, nearest first, at the
+  damage the round still has when it gets there (one hitmarker for the
+  shot). Falloff counts the whole distance flown, through walls too, and
   armour and headshots work as usual. A hit through a wall gives a
   hitmarker like any other.
 - **A Destructible** (docs/PROPS.md) takes the bullet's damage at every
@@ -54,7 +63,8 @@ the bullet went in, another where it came out, and a mark where it glanced.
 Both are optional, in the weapon's module.
 
 ```lua
-penetration = 3,     -- power: studs of wood (density 1) it can go through
+penetration = 3,     -- power: studs of wood (density 1) it can go through; a body costs 2.5
+collateral = 3,      -- bodies one round goes through at most (instead of sv_collateral_max); 0: none
 ricochet = {         -- or false: never
 	chance = 0.25,   -- at a grazing hit, before the material's bounce
 	maxAngle = 20,   -- degrees off the surface where the chance reaches 0
@@ -125,6 +135,8 @@ change entries in them at load.
 |---|---|---|
 | `sv_penetration` | 1 | 0: every bullet stops at the first thing it hits |
 | `sv_penetration_scale` | 1 | every weapon's power, times this (cheat) |
+| `sv_penetration_body` | 2.5 | power a body costs a round going through it |
+| `sv_collateral_max` | 5 | bodies one round goes through at most; 0: every round stops in the first |
 | `sv_ricochet` | 1 | 0: nothing glances off anything |
 | `sv_ricochet_scale` | 1 | every weapon's ricochet chance, times this (cheat) |
 
