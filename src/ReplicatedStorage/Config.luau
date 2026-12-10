@@ -722,11 +722,12 @@ Define("cl_deathcam", true, FCVAR.CLIENT)           -- dead, the camera pulls ba
 Define("sv_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with `ragdoll`
 
 -- THE MAIN MENU'S BACKGROUND (Player/MenuCam): the game blurred behind it,
--- and the camera circling slowly round you -- or a MenuCamera part on the
--- map, whoever you spectate, or a spawn -- while it is open.
+-- and the camera circling slowly round you -- or where you fell, a
+-- MenuCamera part on the map, whoever you spectate, or a spawn -- while it
+-- is open, as far out as the room round it allows.
 Define("cl_menu_cinematic", true, FCVAR.CLIENT)       -- circle the camera round you while the menu is open
 Define("cl_menu_cinematic_speed", 5, FCVAR.CLIENT)    -- ...degrees a second round
-Define("cl_menu_cinematic_dist", 9, FCVAR.CLIENT)     -- ...studs out (times your body's size)
+Define("cl_menu_cinematic_dist", 35, FCVAR.CLIENT)    -- ...the farthest out, in studs (the room decides, up to this; 4..35)
 Define("cl_menu_blur", 16, FCVAR.CLIENT)              -- how blurred the game is behind the menu; 0 off
 -- What an item with no viewmodel animations, or no grip, of its own is held
 -- like in first person (ItemRegistry.HoldLike): that weapon's animations,

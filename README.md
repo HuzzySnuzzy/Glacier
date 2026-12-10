@@ -232,11 +232,15 @@ it. A gun without `ammoType` keeps its own reserve. See docs/PACKS.md, Ammo.
 blurred, with the camera circling slowly round you (`Player/MenuCam`). It
 eases out from your eyes as the menu opens and back as it closes; your whole
 body is drawn while it circles and the first-person weapon is kept out of
-the shot. Before you have spawned it circles a part tagged **MenuCamera**
+the shot. Dead, it circles where you fell: your body as it lies, then the
+spot. Before you have ever spawned it circles a part tagged **MenuCamera**
 (its `MenuRadius`, `MenuHeight`, `MenuSpeed`), else whoever you spectate,
-else a spawn point. Settings → Camera → Behind this menu, or
-`cl_menu_cinematic`, `cl_menu_cinematic_speed`, `cl_menu_cinematic_dist`
-and `cl_menu_blur` (0 off). With both the circling and the blur off, the
+else a spawn point. How far out depends on the room: it measures the walls
+and ceiling round what it circles twice a second and goes most of the way
+to the walls, close in a small room and up to `cl_menu_cinematic_dist` (35
+studs) in the open, lower under a low ceiling. Settings → Camera → Behind
+this menu, or `cl_menu_cinematic`, `cl_menu_cinematic_speed`,
+`cl_menu_cinematic_dist` and `cl_menu_blur` (0 off). With both the circling and the blur off, the
 old dark backdrop comes back so the words stay readable.
 
 ## Saves

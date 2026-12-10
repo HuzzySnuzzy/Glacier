@@ -50,8 +50,8 @@ return {
 		system = "MenuCam",
 		classes = { "BasePart" },
 		attributes = {
-			{ name = "MenuRadius", type = "number", default = 14, help = "Studs from the part the camera goes round." },
-			{ name = "MenuHeight", type = "number", default = 3, help = "Studs above it the camera rides (it rises and falls a little about this)." },
+			{ name = "MenuRadius", type = "number", help = "Studs from the part the camera goes round. Left out, as far as the room round it allows (up to 35)." },
+			{ name = "MenuHeight", type = "number", help = "Studs above it the camera rides (it rises and falls a little about this). Left out, by the distance, under the ceiling." },
 			{ name = "MenuSpeed", type = "number", help = "Degrees a second round (the player's cl_menu_cinematic_speed, 5, when left out)." },
 		},
 	},

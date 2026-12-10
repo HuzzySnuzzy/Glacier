@@ -1291,9 +1291,9 @@ slider("cl_thirdperson_fadeamount", "How see-through", "0 is solid, 100% is gone
 slider("cl_thirdperson_fadeinside", "With the camera inside you", "The same, while the camera is inside your body.", 0, 1, 0.05, pct, { needs = "cl_thirdperson_fade", parse = parsePct })
 slider("cl_thirdperson_fadedist", "Fade when closer than", "Studs between the camera and you at which you start to fade.", 0, 15, 0.5, function(v) return trimNumber(v) .. " studs" end, { needs = "cl_thirdperson_fade" })
 section("Behind this menu")
-toggle("cl_menu_cinematic", "Circle the camera", "While this menu is open the camera leaves your eyes and goes slowly round you. Off, it stays where you were looking.", { keywords = "menu cinematic orbit background pause" })
+toggle("cl_menu_cinematic", "Circle the camera", "While this menu is open the camera leaves your eyes and goes slowly round you -- or round where you fell, once you are dead. Off, it stays where you were looking.", { keywords = "menu cinematic orbit background pause" })
 slider("cl_menu_cinematic_speed", "How fast", "Degrees a second it travels round.", 1, 30, 1, function(v) return trimNumber(v) .. "°/s" end, { needs = "cl_menu_cinematic", keywords = "menu cinematic orbit" })
-slider("cl_menu_cinematic_dist", "How far out", "Studs between the camera and you, for a body of normal size.", 4, 20, 0.5, function(v) return trimNumber(v) .. " studs" end, { needs = "cl_menu_cinematic", keywords = "menu cinematic orbit" })
+slider("cl_menu_cinematic_dist", "At most this far out", "It goes as far out as the room round you allows -- close in a small room, wide in the open -- but never farther than this.", 4, 35, 1, function(v) return trimNumber(v) .. " studs" end, { needs = "cl_menu_cinematic", keywords = "menu cinematic orbit distance room" })
 slider("cl_menu_blur", "Blur the game", "How blurred the world is behind this menu. 0 leaves it sharp (and, with the camera not circling either, darkens the left of the screen instead).", 0, 40, 1, function(v) return v <= 0 and "off" or trimNumber(v) end, { keywords = "menu blur background" })
 
 newPage("crosshair", "Crosshair", "Shape, colour and hit marker, with a preview drawn by the same code as the real one. Share yours with the crosshair code at the bottom.")

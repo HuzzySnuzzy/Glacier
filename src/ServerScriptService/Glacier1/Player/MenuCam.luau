@@ -7,17 +7,27 @@
 --
 --   cl_menu_cinematic        on (default) / off: the circling camera
 --   cl_menu_cinematic_speed  degrees a second it travels round (5)
---   cl_menu_cinematic_dist   studs from what it circles (9, times your size)
+--   cl_menu_cinematic_dist   the farthest out it goes, in studs (35)
 --   cl_menu_blur             how blurred the game is behind the menu (16; 0 off)
 --
 -- WHAT IT CIRCLES, first that applies:
 --   1. you, while you are alive;
---   2. a part tagged MenuCamera on the map (its MenuRadius, MenuHeight and
+--   2. where you fell, once you are dead (or never came back): your body as
+--      it lies (its ragdoll: Player/Ragdoll), then the spot when that is
+--      gone -- the join screen after a death shows the death;
+--   3. a part tagged MenuCamera on the map (its MenuRadius, MenuHeight and
 --      MenuSpeed attributes, when given, beat the settings above) -- the
 --      shot a map maker picks for the join screen;
---   3. whoever you are spectating;
---   4. a spawn point;
---   5. nothing: the camera stays where it is and turns slowly on the spot.
+--   4. whoever you are spectating;
+--   5. a spawn point;
+--   6. nothing: the camera stays where it is and turns slowly on the spot.
+--
+-- HOW FAR OUT: as far as the place allows. Twice a second it measures the
+-- room round what it circles -- a ring of sweeps out to the walls, and one
+-- up to the ceiling -- and goes round most of the way to the walls, up to
+-- cl_menu_cinematic_dist (35 studs): close in a cupboard, wide in a hall,
+-- all the way out in the open. It rides lower under a low ceiling, and a
+-- wall in the way still pulls it in at once.
 --
 -- HOW IT TAKES THE CAMERA. Visuals and Spectate place the camera every frame
 -- and neither reads back where it was, so this runs LAST in the frame and
@@ -42,6 +52,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Spectate = require(script.Parent.Spectate)
+local Ragdoll = require(script.Parent.Ragdoll)
 
 local MenuCam = {}
 
@@ -59,6 +70,15 @@ local angle = nil         -- where round the focus the camera is (radians)
 local shownDist = nil     -- the distance after walls, smoothed outward
 local startedAt = 0
 local saved = nil         -- { cframe, fov } the game's camera, while overridden
+local lastSelf = nil      -- { puppet, at }: your body while alive, and where its head was
+
+-- The room round what is circled: measured, then eased toward.
+local ROOM_DIRS = 12
+local ROOM_EVERY = 0.5    -- seconds between measurements
+local ROOM_MIN = 4        -- studs: never closer than this
+local ROOM_MAX = 35
+local room = { key = nil, at = nil, radius = nil, ceiling = nil, measuredAt = -math.huge }
+local radiusShown = nil
 
 local function smooth(t)
 	return t * t * (3 - 2 * t)
@@ -124,10 +144,10 @@ local function headOf(model)
 	return ok and pivot.Position + Vector3.new(0, 1.5, 0) or nil
 end
 
--- { at = Vector3, dist = studs, height = studs, speed = deg/s, ignore = {...} }
--- or nil for "turn on the spot".
-local function focus(camera)
-	local dist = math.max(tonumber(Config.cl_menu_cinematic_dist) or 9, 2)
+-- { at = Vector3, speed = deg/s, ignore = {...}, key = what it is, and,
+-- when a map maker set them, radius and height } -- or nil for "turn on
+-- the spot".
+local function focus()
 	local speed = tonumber(Config.cl_menu_cinematic_speed) or 5
 
 	local puppet = State.playerBody and State.playerPuppet
@@ -136,9 +156,19 @@ local function focus(camera)
 		local scale = (scaleValue and scaleValue:IsA("NumberValue")) and scaleValue.Value or 1
 		local at = headOf(puppet)
 		if at then
-			return { at = at - Vector3.new(0, 0.4 * scale, 0), dist = dist * scale,
-				height = 1.6 * scale, speed = speed, ignore = { puppet, State.playerBody } }
+			at = at - Vector3.new(0, 0.4 * scale, 0)
+			lastSelf = { puppet = puppet, at = at }
+			return { at = at, speed = speed, ignore = { puppet, State.playerBody }, key = "self" }
 		end
+	end
+
+	-- Dead: where you fell. Your body while it lies there, then the spot.
+	if lastSelf then
+		local lying = Ragdoll.TorsoPosition(lastSelf.puppet)
+		local at = lying and (lying + Vector3.new(0, 1, 0)) or lastSelf.at
+		local ignore = {}
+		if lastSelf.puppet.Parent then table.insert(ignore, lastSelf.puppet.Parent) end
+		return { at = at, speed = speed, ignore = ignore, key = "fell" }
 	end
 
 	local marker = firstTagged("MenuCamera")
@@ -146,10 +176,10 @@ local function focus(camera)
 		marker.LocalTransparencyModifier = 1
 		return {
 			at = marker.Position,
-			dist = tonumber(marker:GetAttribute("MenuRadius")) or dist * 1.6,
-			height = tonumber(marker:GetAttribute("MenuHeight")) or 3,
+			radius = tonumber(marker:GetAttribute("MenuRadius")),
+			height = tonumber(marker:GetAttribute("MenuHeight")),
 			speed = tonumber(marker:GetAttribute("MenuSpeed")) or speed,
-			ignore = { marker },
+			ignore = { marker }, key = marker,
 		}
 	end
 
@@ -159,15 +189,13 @@ local function focus(camera)
 	if theirs then
 		local at = headOf(theirs)
 		if at then
-			return { at = at - Vector3.new(0, 0.4, 0), dist = dist, height = 1.6, speed = speed,
-				ignore = { theirs, theirs.Parent } }
+			return { at = at - Vector3.new(0, 0.4, 0), speed = speed, ignore = { theirs, theirs.Parent }, key = theirs }
 		end
 	end
 
 	local spawn = spawnPoint()
 	if spawn then
-		return { at = spawn.Position + Vector3.new(0, 3, 0), dist = dist * 1.6, height = 3,
-			speed = speed, ignore = { spawn } }
+		return { at = spawn.Position + Vector3.new(0, 3, 0), speed = speed, ignore = { spawn }, key = spawn }
 	end
 	return nil
 end
@@ -192,6 +220,8 @@ local function clearDistance(from, dir, length, ignore)
 	end
 	local fx = workspace:FindFirstChild("BulletFX")
 	if fx then table.insert(list, fx) end
+	local ragdolls = workspace:FindFirstChild("Ragdolls")
+	if ragdolls then table.insert(list, ragdolls) end
 	for _ = 1, 6 do
 		castParams.FilterDescendantsInstances = list
 		local hit = workspace:Spherecast(from, CAM_RADIUS, dir * length, castParams)
@@ -206,8 +236,32 @@ local function clearDistance(from, dir, length, ignore)
 	return length
 end
 
+local function farthest()
+	return math.clamp(tonumber(Config.cl_menu_cinematic_dist) or ROOM_MAX, ROOM_MIN, ROOM_MAX)
+end
+
+-- How big the place round `at` is: the radius to go round at -- most of the
+-- way to the walls, by the middle of a ring of sweeps (a corridor's far
+-- ends do not count for more than its near sides) -- and the room up to
+-- the ceiling.
+local function measureRoom(at, ignore)
+	local far = farthest()
+	local d = {}
+	for i = 1, ROOM_DIRS do
+		local a = (i - 1) / ROOM_DIRS * math.pi * 2
+		local dir = Vector3.new(math.sin(a), 0.2, math.cos(a)).Unit
+		table.insert(d, clearDistance(at, dir, far + 2, ignore))
+	end
+	table.sort(d)
+	local half = ROOM_DIRS / 2
+	local middle = (d[half] + d[half + 1]) / 2
+	local radius = math.clamp(middle * 0.75, ROOM_MIN, far)
+	local ceiling = clearDistance(at, Vector3.yAxis, far, ignore)
+	return radius, ceiling
+end
+
 local function shot(camera, dt, gameCF)
-	local f = focus(camera)
+	local f = focus()
 	local t = os.clock() - startedAt
 
 	if not f then
@@ -232,9 +286,28 @@ local function shot(camera, dt, gameCF)
 	end
 	angle += math.rad(f.speed) * dt
 
-	-- A slow rise and fall as it goes round, so the shot never sits still.
-	local height = f.height * (0.75 + 0.5 * math.sin(t * 0.15))
-	local out = Vector3.new(math.sin(angle), 0, math.cos(angle)) * f.dist + Vector3.new(0, height, 0)
+	-- How far out, from the size of the room (re-measured twice a second,
+	-- or at once when what is circled changes or moves off).
+	local radius, ceiling = f.radius, nil
+	if not radius then
+		local clock = os.clock()
+		if room.key ~= f.key or not room.at or (room.at - f.at).Magnitude > 4 or clock - room.measuredAt > ROOM_EVERY then
+			room.radius, room.ceiling = measureRoom(f.at, f.ignore)
+			room.key, room.at, room.measuredAt = f.key, f.at, clock
+		end
+		radius, ceiling = room.radius, room.ceiling
+	end
+	if not radiusShown then
+		radiusShown = radius
+	else
+		radiusShown += (radius - radiusShown) * (1 - math.exp(-1.2 * dt))
+	end
+
+	-- Up a little with the distance, under the ceiling, and a slow rise
+	-- and fall as it goes round so the shot never sits still.
+	local base = f.height or math.clamp(radiusShown * 0.3, 0.8, math.max((ceiling or 20) - 1.2, 0.8))
+	local height = base * (0.75 + 0.5 * math.sin(t * 0.15))
+	local out = Vector3.new(math.sin(angle), 0, math.cos(angle)) * radiusShown + Vector3.new(0, height, 0)
 	local length = out.Magnitude
 	local dir = out / length
 
@@ -282,7 +355,8 @@ function MenuCam.Update(dt)
 	if blend < target then
 		if blend == 0 then
 			startedAt = os.clock()
-			angle, shownDist = nil, nil
+			angle, shownDist, radiusShown = nil, nil, nil
+			room.key = nil
 		end
 		blend = math.min(target, blend + dt / EASE_IN)
 	elseif blend > target then
@@ -298,7 +372,8 @@ function MenuCam.Update(dt)
 
 	if blend <= 0 then
 		State.menuShot = false
-		angle, shownDist = nil, nil
+		angle, shownDist, radiusShown = nil, nil, nil
+		room.key = nil
 		return
 	end
 
