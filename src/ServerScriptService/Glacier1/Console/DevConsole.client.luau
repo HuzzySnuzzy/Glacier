@@ -551,8 +551,7 @@ local function addLine(text, kind)
 	local badge = BADGE[kind] or BADGE.reply
 
 	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, 0, 0, 0)
-	row.AutomaticSize = Enum.AutomaticSize.Y
+	row.Size = UDim2.new(1, 0, 0, 16)
 	row.BackgroundTransparency = 1
 	logOrder += 1
 	row.LayoutOrder = logOrder
@@ -564,14 +563,27 @@ local function addLine(text, kind)
 
 	local body = label(row, "", C[kind] or C.reply, 14)
 	body.Position = UDim2.new(0, 30, 0, 0)
-	body.Size = UDim2.new(1, -30, 0, 0)
-	-- AutomaticSize with TextWrapped, not a fixed height: bindlist and help
-	-- emit lines wider than the panel, and a fixed height clips them.
-	body.AutomaticSize = Enum.AutomaticSize.Y
+	body.Size = UDim2.new(1, -30, 0, 16)
 	body.TextWrapped = true
 	body.TextYAlignment = Enum.TextYAlignment.Top
 	body.RichText = true
 	body.Text = text
+
+	-- SIZED FROM THE TEXT ITSELF. A wrapped line is as tall as its wrapped
+	-- text, re-measured whenever its width changes. AutomaticSize nested two
+	-- deep (row and label) measured a line once, at whatever width the panel
+	-- had then -- a line spewed before the panel was laid out kept the height
+	-- of one line, and the next was drawn over its second.
+	local function fit()
+		local h = math.max(math.ceil(body.TextBounds.Y), 16)
+		if body.Size.Y.Offset ~= h then
+			body.Size = UDim2.new(1, -30, 0, h)
+			row.Size = UDim2.new(1, 0, 0, h)
+		end
+	end
+	body:GetPropertyChangedSignal("TextBounds"):Connect(fit)
+	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
 
 	table.insert(logLines, row)
 	trimLog()
