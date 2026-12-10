@@ -1,4 +1,18 @@
 -- ModuleScript: ViewBob
+--
+-- TWO STYLES (cl_bobStyle):
+--   1  MODERN (default) -- what current shooters do: the weapon bobs in a
+--      figure eight that dips on each footfall, stronger and quicker the
+--      faster you go, and plainly different sprinting, when the gun also
+--      tucks down and turns aside (the sprint pose); it leans into strafes
+--      and breathes when you stand still. The CAMERA bobs too, gently -- a
+--      dip on each step and a little roll, more sprinting -- and drops on a
+--      landing and springs back. Fades out in the air, smaller crouched.
+--      Tuned by cl_bob_amount, cl_bob_camera_amount (cl_bobCamera on/off),
+--      cl_bob_sprintpose, cl_bob_tilt, cl_bob_idle, cl_bob_rate.
+--   0  SOURCE -- the HL2 / CS:GO viewmodel bob, below, unchanged in shape
+--      (cl_bob*, cl_bobamt_*); the camera only takes punch.
+--
 -- Source-lineage view motion: CalcViewmodelBob / AddViewmodelBob (HL2, CS:GO)
 -- plus DecayPunchAngle. This is NOT GoldSrc V_CalcBob -- differences are
 -- called out inline where they matter.
@@ -118,7 +132,10 @@ local function calcBob(deltaTime, speed)
 		local maxDelta = slew * deltaTime
 		speed = math.clamp(speed, lastSpeed - maxDelta, lastSpeed + maxDelta)
 	end
-	speed = math.clamp(speed, 0, maxSpeed)
+	-- Up to SPRINT speed, not run speed: clamped at run, sprinting bobbed
+	-- exactly as running did.
+	local sprintMax = math.max(tonumber(Config.sv_sprintspeed) or maxSpeed, maxSpeed)
+	speed = math.clamp(speed, 0, sprintMax)
 	lastSpeed = speed
 
 	local ratio = speed / maxSpeed
@@ -183,6 +200,119 @@ local function decayPunch(deltaTime, stiffness, damping)
 end
 
 --=====================================================================
+-- MODERN
+--=====================================================================
+-- Everything eased (nothing steps when speed or stance does), and in real
+-- units: studs of travel and degrees of turn, at run speed, before the
+-- cl_bob_* scales.
+
+local M = {
+	phase = 0, idle = 0,
+	move = 0, sprint = 0, tilt = 0, push = 0,
+	dropPos = 0, dropVel = 0,        -- the camera's landing drop (a spring)
+}
+
+local function ease(current, target, rate, dt)
+	return current + (target - current) * (1 - math.exp(-rate * dt))
+end
+
+local function cfg(name, default)
+	local v = tonumber(Config[name])
+	if v == nil then return default end
+	return v
+end
+
+local function modernUpdate(dt, speed)
+	local run = math.max(cfg("sv_maxspeed", 22.7), 0.1)
+	local sprintSpeed = math.max(cfg("sv_sprintspeed", 29.1), run + 0.01)
+	local grounded = State.isGrounded == true and not State.onLadder
+	local frac = math.min(speed / run, sprintSpeed / run)
+
+	-- How much of the walk is in it: nothing in the air or on a ladder,
+	-- less crouched or swimming.
+	local target = grounded and frac or 0
+	if State.isCrouching then target = target * 0.6 end
+	if State.waterLevel and (tonumber(State.waterLevel) or 0) >= 2 then target = frac * 0.35 end
+	M.move = ease(M.move, target, target > M.move and 7 or 5, dt)
+
+	local sprinting = State.isSprinting == true and grounded and speed > run + 0.5
+	local sprintTarget = sprinting and math.clamp((speed - run) / (sprintSpeed - run), 0, 1) or 0
+	M.sprint = ease(M.sprint, sprintTarget, 6, dt)
+
+	-- The stride: about 1.65 cycles a second at a run (a cycle is two
+	-- steps), 1.3 walking, over 2 sprinting.
+	local freq = 0
+	if speed > 0.5 and grounded then
+		freq = (0.85 + 0.8 * math.min(frac, 1)) + 0.45 * M.sprint
+	end
+	M.phase = (M.phase + math.pi * 2 * freq * cfg("cl_bob_rate", 1) * dt) % (math.pi * 4)
+	M.idle = M.idle + dt
+
+	local ph = M.phase
+	local stepDip = (math.cos(2 * ph) - 1) * 0.5        -- 0 .. -1, twice a cycle: each footfall
+	local sway = math.sin(ph)                            -- -1 .. 1, once a cycle: side to side
+	local amount = math.max(cfg("cl_bob_amount", 1), 0)
+	local strength = (M.move ^ 1.1) * (1 + 0.8 * M.sprint) * amount
+
+	-- Leaning into a strafe, and the gun pulled back a touch going forward,
+	-- from the velocity in view space.
+	local vel = State.velocity or Vector3.zero
+	local yaw = CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+	local localVel = yaw:VectorToObjectSpace(Vector3.new(vel.X, 0, vel.Z))
+	M.tilt = ease(M.tilt, math.clamp(-localVel.X / run, -1.3, 1.3) * (grounded and 1 or 0.5), 8, dt)
+	M.push = ease(M.push, math.clamp(-localVel.Z / run, -1, 1.3), 6, dt)
+	local tilt = cfg("cl_bob_tilt", 1)
+
+	-- Breathing, standing still.
+	local still = math.max(1 - M.move * 1.5, 0) * cfg("cl_bob_idle", 1)
+	local breath = math.sin(M.idle * 1.6)
+
+	-- THE WEAPON.
+	local pose = M.sprint * math.max(cfg("cl_bob_sprintpose", 1), 0)
+	local vmX = sway * 0.05 * strength
+	local vmY = stepDip * 0.04 * strength + breath * 0.008 * still - 0.12 * pose
+	local vmZ = M.push * 0.035 * amount + 0.05 * pose
+	local vmPitch = math.cos(2 * ph) * 0.7 * strength + breath * 0.3 * still - 7 * pose
+	local vmYaw = sway * 0.9 * strength + 16 * pose
+	local vmRoll = sway * 1.6 * strength + M.tilt * 3.5 * tilt + math.sin(M.idle * 0.8) * 0.2 * still - 9 * pose
+	ViewBob.vmOffset = CFrame.new(vmX + 0.07 * pose, vmY, vmZ)
+		* CFrame.Angles(math.rad(vmPitch), math.rad(vmYaw), math.rad(vmRoll))
+
+	-- THE CAMERA: gentle, and off with cl_bobCamera 0.
+	local camX, camY, camPitch, camRoll = 0, 0, 0, 0
+	if Config.cl_bobCamera ~= false then
+		local camAmount = math.max(cfg("cl_bob_camera_amount", 1), 0)
+		local camStrength = (M.move ^ 1.2) * (1 + 0.6 * M.sprint) * camAmount
+		camY = stepDip * 0.075 * camStrength
+		camX = sway * 0.025 * camStrength
+		camPitch = math.cos(2 * ph) * 0.18 * camStrength
+		camRoll = sway * 0.4 * camStrength
+	end
+	-- The landing drop: a spring, in small steps so a slow frame cannot
+	-- throw it.
+	local left = dt
+	while left > 0 do
+		local h = math.min(left, 1 / 120)
+		M.dropVel = M.dropVel + (-140 * M.dropPos - 17 * M.dropVel) * h
+		M.dropPos = M.dropPos + M.dropVel * h
+		left = left - h
+	end
+	camY = camY + M.dropPos
+
+	return camX, camY, camPitch, camRoll
+end
+
+-- A landing, from Physics: how fast you came down (studs/s). The camera
+-- drops with it and springs back (modern style).
+function ViewBob.Land(impact)
+	impact = math.clamp(tonumber(impact) or 0, 0, 120)
+	if impact < 6 then return end
+	local scale = math.max(cfg("cl_bob_camera_amount", 1), 0)
+	if Config.cl_bobCamera == false then scale = scale * 0.5 end
+	M.dropVel = M.dropVel - impact * 0.045 * scale
+end
+
+--=====================================================================
 -- PUBLIC
 --=====================================================================
 
@@ -199,6 +329,7 @@ function ViewBob.Reset()
 	lowerAmt = 0
 	punchPitch, punchRoll = 0, 0
 	punchPitchVel, punchRollVel = 0, 0
+	M.phase, M.move, M.sprint, M.tilt, M.push, M.dropPos, M.dropVel = 0, 0, 0, 0, 0, 0, 0
 	ViewBob.verticalBob, ViewBob.lateralBob, ViewBob.bobSpeed = 0, 0, 0
 	ViewBob.camOffset = CFrame.identity
 	ViewBob.vmOffset  = CFrame.identity
@@ -216,6 +347,19 @@ function ViewBob.Update(deltaTime, speed)
 	deltaTime = math.min(math.max(deltaTime, 0), 1 / 15) * (State.timeScale or 1)
 	if deltaTime <= 0 then return end
 
+	decayPunch(deltaTime,
+		Config.cl_punchStiffness or 65,
+		Config.cl_punchDamping or 9)
+
+	-- MODERN (the default): its own weapon and camera bob; punch on top.
+	if (tonumber(Config.cl_bobStyle) or 1) >= 1 then
+		local camX, camY, camPitch, camRoll = modernUpdate(deltaTime, speed or 0)
+		ViewBob.verticalBob, ViewBob.lateralBob, ViewBob.bobSpeed = M.move, M.sprint, speed or 0
+		ViewBob.camOffset = CFrame.new(camX, camY, 0)
+			* CFrame.Angles(math.rad(punchPitch + camPitch), 0, math.rad(punchRoll + camRoll))
+		return
+	end
+
 	local vBob, lBob, speedRatio = calcBob(deltaTime, speed or 0)
 
 	-- Output scaling, after the Source clamp. cl_bobAmt* is the master and
@@ -227,10 +371,6 @@ function ViewBob.Update(deltaTime, speed)
 	local trans = Config.cl_bobTrans or 1
 
 	ViewBob.verticalBob, ViewBob.lateralBob = vBob, lBob
-
-	decayPunch(deltaTime,
-		Config.cl_punchStiffness or 65,
-		Config.cl_punchDamping or 9)
 
 	--------------------------------------------------------------
 	-- CAMERA  (punch only)

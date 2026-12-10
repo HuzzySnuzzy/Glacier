@@ -194,6 +194,16 @@ against your ping.
 
 The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 
+**View bob.** Modern by default (`cl_bobStyle 1`, `Player/ViewBob`): the
+weapon bobs with your speed -- a figure eight that dips on each footfall,
+quicker and stronger the faster you go -- tucks aside in a sprint pose,
+leans into strafes and breathes standing still; the camera bobs gently with
+each step and drops on landings. All of it eases, fades in the air and
+shrinks crouched. Settings -> Camera -> View bob (`cl_bob_amount`,
+`cl_bob_camera_amount`, `cl_bob_sprintpose`, `cl_bob_tilt`, `cl_bob_idle`,
+`cl_bob_rate`; `cl_bobCamera 0` keeps the camera still). `cl_bobStyle 0` is
+the Source viewmodel bob.
+
 **Ragdolls.** Every body that dies -- a player, an NPC, a training dummy --
 falls as a body, not an animation (`Player/Ragdoll`). As in Source, the
 server says only what killed it; each client lays the body down from the

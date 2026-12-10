@@ -1280,10 +1280,19 @@ slider("viewmodel_offset_x", "Weapon left / right", "Moves your first-person wea
 slider("viewmodel_offset_y", "Weapon up / down", "Moves it up and down. More negative sits it lower.", -3, 0, 0.05, two, { keywords = "viewmodel offset position" })
 slider("viewmodel_offset_z", "Weapon near / far", "Moves it toward or away from you.", -1.5, 1.5, 0.05, two, { keywords = "viewmodel offset position" })
 section("View bob")
-toggle("cl_bobEnabled", "Weapon bob", "The weapon sways as you walk.")
-slider("cl_bobamt_vert", "Up and down", "How far it bobs vertically.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
-slider("cl_bobamt_lat", "Side to side", "How far it bobs sideways.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
-toggle("cl_bobCamera", "Bob the camera too", "The whole view bobs with the weapon, as in GoldSrc games.", { needs = "cl_bobEnabled" })
+toggle("cl_bobEnabled", "Bob as you move", "The weapon, and the view, move with your steps.")
+choice("cl_bobStyle", "Style", "Modern: with your speed, a sprint pose, a gentle camera. Source: the HL2 and CS:GO weapon bob.", {
+	{ label = "Modern", value = 1 },
+	{ label = "Source", value = 0 },
+}, { needs = "cl_bobEnabled", keywords = "bob modern source" })
+slider("cl_bob_amount", "Weapon bob", "How much the weapon moves with your steps (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "bob weapon viewmodel" })
+toggle("cl_bobCamera", "Bob the camera too", "The view dips with each step and drops on landings (modern), or bobs as in GoldSrc (Source).", { needs = "cl_bobEnabled", keywords = "bob camera head" })
+slider("cl_bob_camera_amount", "Camera bob", "How much (modern). Lower it if the motion bothers you.", 0, 2, 0.05, times, { needs = "cl_bobCamera", keywords = "bob camera head motion sickness" })
+slider("cl_bob_sprintpose", "Sprint pose", "How far the gun tucks aside while you sprint (modern).", 0, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "sprint pose weapon" })
+slider("cl_bob_tilt", "Lean into strafes", "How far the weapon tilts as you move sideways (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "tilt strafe weapon" })
+slider("cl_bob_idle", "Breathing", "The weapon's slight sway standing still (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "idle breathing sway" })
+slider("cl_bobamt_vert", "Up and down (Source)", "How far it bobs vertically, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
+slider("cl_bobamt_lat", "Side to side (Source)", "How far it bobs sideways, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 section("Third person")
 toggle("cl_thirdperson_collide", "Camera stops at walls", "The camera pulls in rather than going through what is behind you.")
 toggle("cl_thirdperson_fade", "See through yourself", "Your body goes see-through while it is in the way: the camera pulled in close, or you standing between the camera and what you aim at.", { keywords = "transparent fade" })

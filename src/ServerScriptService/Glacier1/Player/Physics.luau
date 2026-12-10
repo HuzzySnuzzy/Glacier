@@ -1007,6 +1007,13 @@ function Physics.Step(deltaTime)
 	-- WHAT CARRIES YOU next tick (0b): the floor you are on now. Leaving it,
 	-- its motion becomes yours -- a jump off a lift going up goes higher, a
 	-- step off a moving platform keeps its way.
+	--
+	-- WITHOUT A BOOST: across the ground you leave at no more than the faster
+	-- of your own speed and the floor's. Simply adding the two let a sprint
+	-- the platform's way, then a jump, carry both speeds through the air
+	-- (air movement keeps it until you land) -- a free boost. Running
+	-- against it still costs you ground speed, and up stays added (a jump
+	-- off a rising lift goes higher). mv_carryStack 1: the plain sum.
 	if State.isGrounded and State.groundInstance and State.groundInstance.Parent then
 		if State.carryPart ~= State.groundInstance then
 			State.carryPart = State.groundInstance
@@ -1014,7 +1021,18 @@ function Physics.Step(deltaTime)
 		end
 	elseif State.carryPart then
 		local inherit = State.carryVel or Vector3.zero
-		if inherit.Magnitude > 0.05 then vel += inherit end
+		if inherit.Magnitude > 0.05 then
+			if Config.mv_carryStack == true then
+				vel += inherit
+			else
+				local own = Vector3.new(vel.X, 0, vel.Z)
+				local floor = Vector3.new(inherit.X, 0, inherit.Z)
+				local sum = own + floor
+				local cap = math.max(own.Magnitude, floor.Magnitude)
+				if sum.Magnitude > cap and sum.Magnitude > 1e-4 then sum = sum.Unit * cap end
+				vel = Vector3.new(sum.X, vel.Y + inherit.Y, sum.Z)
+			end
+		end
 		State.carryPart, State.carryCF = nil, nil
 	end
 
@@ -1037,6 +1055,7 @@ function Physics.Step(deltaTime)
 
 		Sounds.Push("land", -impact)
 		ViewBob.Punch(-impact * 0.35, 0)
+		ViewBob.Land(impact)
 		ViewSway.Land(-impact)
 		State.dbgJumpHeight = 0
 

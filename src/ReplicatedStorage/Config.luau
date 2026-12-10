@@ -137,6 +137,7 @@ Define("mv_instantCrouchSpeed", false, FCVAR.REPLICATED)
 -- ladder
 Define("mv_ladderClimbSpeed", 18.2, FCVAR.REPLICATED + FCVAR.CHEAT)  -- 200 units
 Define("mv_ladderSideScale", 0.5, FCVAR.REPLICATED + FCVAR.CHEAT)    -- horizontal speed on a ladder, times this: harder to slip off its edge (1 = as Source)
+Define("mv_carryStack", false, FCVAR.REPLICATED + FCVAR.CHEAT)   -- leaving a moving floor: its speed and yours ADDED (a boost); 0 keeps the faster of the two
 Define("mv_ladderPushOff", 24.5, FCVAR.REPLICATED + FCVAR.CHEAT)     -- 270 units, the jump-off impulse
 Define("mv_ladderGrabRange", 0.6, FCVAR.REPLICATED + FCVAR.CHEAT)    -- studs of reach past the hull
 Define("mv_ladderTopPush", 6, FCVAR.REPLICATED + FCVAR.CHEAT)      -- climbing out over a ladder's top, carried forward onto the ledge at this
@@ -411,6 +412,18 @@ Define("cl_smoothstairs_rate", 16, FCVAR.CLIENT)
 --=====================================================================
 
 Define("cl_bobEnabled", true, FCVAR.CLIENT)
+-- 1 MODERN (Player/ViewBob): the weapon bobs with your speed -- a figure
+-- eight dipping on each step, quicker and stronger the faster you go, and
+-- a sprint pose -- leans into strafes, breathes standing still; the camera
+-- bobs gently and drops on landings. 0 SOURCE: the HL2/CS:GO viewmodel bob
+-- (the cl_bob* below), the camera only punched.
+Define("cl_bobStyle", 1, FCVAR.CLIENT)
+Define("cl_bob_amount", 1, FCVAR.CLIENT)          -- modern: the weapon's bob, times
+Define("cl_bob_camera_amount", 1, FCVAR.CLIENT)   -- modern: the camera's bob and landing drop, times (cl_bobCamera turns it off)
+Define("cl_bob_sprintpose", 1, FCVAR.CLIENT)      -- modern: how far the gun tucks aside sprinting; 0 none
+Define("cl_bob_tilt", 1, FCVAR.CLIENT)            -- modern: how far it leans into a strafe
+Define("cl_bob_idle", 1, FCVAR.CLIENT)            -- modern: breathing, standing still
+Define("cl_bob_rate", 1, FCVAR.CLIENT)            -- modern: stride speed, times
 Define("cl_bob", 0.005, FCVAR.CLIENT)                 -- Source coefficient; leave it, the clamp is just above
 Define("cl_bobcycle", 0.6, FCVAR.CLIENT)
 Define("cl_bobup", 0.5, FCVAR.CLIENT)
@@ -443,7 +456,7 @@ Define("cl_bob_lower_amt", 0.03, FCVAR.CLIENT)
 Define("cl_bobMaxSpeed", 22.7, FCVAR.CLIENT)
 Define("cl_bobSpeedSlew", 60, FCVAR.CLIENT)           -- Source's 320u/s^2 takes 0.78s to spin up; too slow to feel
 Define("cl_bobInAir", true, FCVAR.CLIENT)
-Define("cl_bobCamera", false, FCVAR.CLIENT)           -- true restores GoldSrc camera bob
+Define("cl_bobCamera", true, FCVAR.CLIENT)            -- the camera bobs too (modern: gently, every step; Source style: GoldSrc's)
 
 -- PUNCH_SPRING_CONSTANT / PUNCH_DAMPING from CBasePlayer::DecayPunchAngle.
 -- Defined twice, identically, until now -- the second pair simply overwrote

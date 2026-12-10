@@ -5,7 +5,10 @@
 Tag a Part or a Model **`Mover`** and it moves on a path from where it was
 placed (its home). Every screen draws it in the same place at the same
 moment, and **whoever stands on it is carried**: moved and turned with it,
-and keeping its motion when they jump off.
+and keeping its motion when they jump off -- though never faster across
+the ground than the faster of their own speed and the floor's, so running
+with a platform and jumping is not a boost (`mv_carryStack 1` adds the two).
+Going up is still added: a jump off a rising lift goes higher.
 
 | Attribute | |
 |-----------|---|
