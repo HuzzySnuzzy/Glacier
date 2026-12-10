@@ -53,6 +53,9 @@ local state = {
 	saved = nil,            -- the same, as the module has them
 	form = { name = "", pack = nil, kind = "rifle", fireId = "", ammo = nil },
 	ammoForm = { pack = nil, key = "", name = "", short = "", carry = "120", box = "30", replaces = false },
+	itemForm = { name = "", pack = nil, kind = "heal", heal = "25", class = "ranged", gearSlot = "body" },
+	mode = "weapons",   -- the Weapons tab, or the Items tab (the same sections, for items)
+	moduleByMode = {},
 	moveStep = 0.05,
 	turnStep = 5,
 	roles = setmetatable({}, { __mode = "k" }),    -- [weapon model] = { [piece key] = "held" | "moves" | "fixed" }
@@ -110,6 +113,15 @@ local SLOTS = { "primary", "secondary", "melee", "any" }
 -- FINDING THINGS
 --=====================================================================
 
+-- An item's numbers (the Items tab's Stats).
+local ITEM_STAT_FIELDS = {
+	{ "slot", "slot", "which hotbar slot it takes" },
+	{ "useTime", "number", "seconds a use takes -- the trigger uses it (unset: it is only held)" },
+	{ "maxPlayerSpeed", "number", "studs/second while held" },
+	{ "material", "number", "scrap it is worth at an engineer's depot (DroneDepot)" },
+	{ "survival.stack", "number", "how many fit in one slot (survival packs)" },
+}
+
 local function packRoots()
 	local out = {}
 	local packs = Registry.PacksFolder()
@@ -120,7 +132,7 @@ local function packRoots()
 	return out
 end
 
--- Every weapon module: { module, label }.
+-- Every weapon (or, in the Items tab, item) module: { module, label }.
 local function weaponModules()
 	local out = {}
 	local seen = {}
@@ -133,8 +145,9 @@ local function weaponModules()
 			end
 		end
 	end
-	for _, root in ipairs(packRoots()) do from(root:FindFirstChild("Weapons"), root.Name) end
-	from(ReplicatedStorage:FindFirstChild("Weapons"), "ReplicatedStorage")
+	local folderName = state.mode == "items" and "Items" or "Weapons"
+	for _, root in ipairs(packRoots()) do from(root:FindFirstChild(folderName), root.Name) end
+	from(ReplicatedStorage:FindFirstChild(folderName), "ReplicatedStorage")
 	table.sort(out, function(a, b) return a.label:lower() < b.label:lower() end)
 	return out
 end
@@ -290,7 +303,7 @@ end
 --=====================================================================
 
 local function pickSection(body, ctx)
-	local sec = UI.Section(body, "Weapon")
+	local sec = UI.Section(body, state.mode == "items" and "Item" or "Weapon")
 	local row = UI.Row(sec)
 	local box = UI.TextBox(row, "search weapons", UDim.new(1, -170))
 	box.Text = state.search
@@ -328,7 +341,9 @@ local function pickSection(body, ctx)
 		end
 	end
 	if #list == 0 then
-		UI.Label(sec, "No weapons yet: none in a pack's Weapons folder or ReplicatedStorage.Weapons. Make one below, or load a pack (Packs tab).", { dim = true, small = true })
+		UI.Label(sec, state.mode == "items"
+			and "No items yet: none in a pack's Items folder or ReplicatedStorage.Items. Make one below, or load a pack (Packs tab)."
+			or "No weapons yet: none in a pack's Weapons folder or ReplicatedStorage.Weapons. Make one below, or load a pack (Packs tab).", { dim = true, small = true })
 	elseif shown > 40 then
 		UI.Label(sec, ("...and %d more -- search to narrow"):format(shown - 40), { dim = true, small = true })
 	end
@@ -492,7 +507,7 @@ local function positionSection(body, ctx, stats)
 	UI.Label(sec, "In a running game the body offsets also take weapon_bodyoffset in the console (sv_cheats 1).", { dim = true, small = true })
 end
 
-local function statsSection(body, ctx, stats)
+local function statsSection(body, ctx, stats, fields)
 	local sec = UI.Section(body, "Stats")
 	UI.Label(sec, "As written in the module. Change a value and press Enter: only that value is rewritten.", { dim = true, small = true })
 	local text = CodeIndex.SourceOf(state.module) or ""
@@ -503,7 +518,7 @@ local function statsSection(body, ctx, stats)
 	end
 	local classes = ammoClasses()
 	local charging = WeaponSource.Get(text, "fireMode") == "\"charge\""
-	for _, f in ipairs(STAT_FIELDS) do
+	for _, f in ipairs(fields or STAT_FIELDS) do
 		local path, kind, note = f[1], f[2], f[3]
 		local written = WeaponSource.Get(text, path)
 		-- Charge settings: only for a charge weapon.
@@ -1499,6 +1514,151 @@ local function newWeaponSection(body, ctx)
 	end, { active = true })
 end
 
+-- Whether a pack's items carry Entropy-style `survival` blocks: its new
+-- items are written the same way.
+local function packUsesSurvival(pack)
+	local items = pack and pack:FindFirstChild("Items")
+	if not items then return false end
+	for _, d in ipairs(items:GetDescendants()) do
+		if d:IsA("ModuleScript") then
+			local src = CodeIndex.SourceOf(d) or ""
+			if string.find(src, "survival%s*=%s*{") then return true end
+		end
+	end
+	return false
+end
+
+local function cycle(list, current)
+	local i = table.find(list, current) or 0
+	return list[i % #list + 1]
+end
+
+local function newItemSection(body, ctx)
+	local sec = UI.Section(body, "New item", state.module ~= nil)
+	local f = state.itemForm
+	local roots = packRoots()
+	if not f.pack or not f.pack.Parent then f.pack = roots[1] end
+
+	local r1 = UI.Row(sec)
+	UI.Label(r1, "Name", { width = UDim.new(0, 70) })
+	local name = UI.TextBox(r1, "e.g. Medkit", UDim.new(1, -76))
+	name.Text = f.name
+	name.FocusLost:Connect(function() f.name = name.Text:match("^%s*(.-)%s*$") end)
+
+	local r2 = UI.Row(sec)
+	UI.Label(r2, "Pack", { width = UDim.new(0, 70) })
+	UI.Button(r2, f.pack and f.pack.Name or "(no packs -- ServerStorage.Packs)", function()
+		if #roots == 0 then return end
+		f.pack = cycle(roots, f.pack)
+		ctx.rebuild()
+	end, { width = 220 })
+	local survival = packUsesSurvival(f.pack)
+	UI.Label(sec, survival and "This pack's items carry survival blocks (category, stack, consume...): so will this one."
+		or "Written with the engine's own hooks (this pack's items carry no survival blocks).", { dim = true, small = true })
+
+	UI.Label(sec, "Kind:", { small = true, dim = true })
+	local grid = UI.Grid(sec, 84, 22)
+	for _, k in ipairs(WeaponSource.ITEM_KINDS) do
+		UI.Button(grid, k.label, function()
+			f.kind = k.key
+			ctx.rebuild()
+		end, { active = f.kind == k.key })
+	end
+	local kind = WeaponSource.ItemKind(f.kind)
+	UI.Label(sec, kind.note, { dim = true, small = true })
+
+	if kind.key == "heal" then
+		local r3 = UI.Row(sec)
+		UI.Label(r3, "Heals", { width = UDim.new(0, 70) })
+		local heal = UI.TextBox(r3, "25", UDim.new(0, 60))
+		heal.Text = f.heal
+		heal.FocusLost:Connect(function() f.heal = heal.Text end)
+		UI.Label(r3, "health a use gives back", { dim = true, small = true, width = UDim.new(1, -140) })
+	elseif kind.key == "gear" then
+		local r3 = UI.Row(sec)
+		UI.Label(r3, "Class", { width = UDim.new(0, 70) })
+		UI.Button(r3, f.class, function()
+			f.class = cycle(WeaponSource.CLASSES, f.class)
+			ctx.rebuild()
+		end, { width = 90 })
+		UI.Label(r3, "Worn on", { width = UDim.new(0, 56) })
+		UI.Button(r3, f.gearSlot, function()
+			f.gearSlot = cycle(WeaponSource.GEAR_SLOTS, f.gearSlot)
+			ctx.rebuild()
+		end, { width = 90 })
+	end
+
+	local sel = Selection:Get()[1]
+	local selModel = (sel and sel:IsA("Model")) and sel or nil
+	UI.Label(sec, selModel and ("Its model: a copy of the selected " .. selModel.Name)
+		or "Its model: a placeholder box (select a Model first to use that instead)", { dim = true, small = true })
+
+	UI.Button(sec, "Create item", function()
+		f.name = name.Text:match("^%s*(.-)%s*$")
+		if not WeaponSource.ValidName(f.name) then
+			ctx.setStatus("A name is letters, digits, _ and -, starting with a letter", true)
+			return
+		end
+		if not f.pack then
+			ctx.setStatus("There is no pack to put it in: make ServerStorage.Packs/<YourPack> first (Packs tab)", true)
+			return
+		end
+		local folder = f.pack:FindFirstChild("Items")
+		if folder and folder:FindFirstChild(f.name, true) then
+			ctx.setStatus(f.pack.Name .. " already has an item called " .. f.name, true)
+			return
+		end
+		local source = WeaponSource.ItemTemplate({
+			name = f.name, kind = f.kind, survival = survival, heal = tonumber(f.heal) or 25,
+			class = f.class, gearSlot = f.gearSlot,
+		})
+		local recording = nil
+		pcall(function() recording = ChangeHistoryService:TryBeginRecording("Glacier: new item " .. f.name) end)
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = "Items"
+			folder.Parent = f.pack
+		end
+		local module = Instance.new("ModuleScript")
+		module.Name = f.name
+		local ok = pcall(function() module.Source = source end)
+		if ok then module.Parent = folder end
+		local model
+		if selModel then
+			model = selModel:Clone()
+		else
+			model = Instance.new("Model")
+			local part = Instance.new("Part")
+			part.Name = "Handle"
+			part.Size = Vector3.new(0.8, 0.5, 0.8)
+			part.Color = Color3.fromRGB(150, 150, 155)
+			part.Material = Enum.Material.SmoothPlastic
+			part.Anchored = true
+			part.CanCollide = false
+			part.Parent = model
+			model.PrimaryPart = part
+		end
+		model.Name = f.name
+		if ok then model.Parent = folder end
+		if recording then
+			pcall(function()
+				ChangeHistoryService:FinishRecording(recording,
+					ok and Enum.FinishRecordingOperation.Commit or Enum.FinishRecordingOperation.Cancel)
+			end)
+		end
+		CodeIndex.Invalidate()
+		if not ok then
+			ctx.setStatus("Studio would not let the module be written", true)
+			return
+		end
+		state.module, state.offsets = module, nil
+		f.name = ""
+		ctx.setStatus("Made " .. module:GetFullName())
+		Editor.Open(module)
+		ctx.rebuild()
+	end, { active = true })
+end
+
 local function ammoSection(body, ctx)
 	local sec = UI.Section(body, "Ammo classes", true)
 	local classes, owner = ammoClasses()
@@ -1571,7 +1731,15 @@ local function ammoSection(body, ctx)
 	end, { active = true })
 end
 
-function WeaponsTab.Render(body, ctx)
+function WeaponsTab.Render(body, ctx, mode)
+	mode = mode == "items" and "items" or "weapons"
+	if state.mode ~= mode then
+		-- Each tab keeps its own pick.
+		state.moduleByMode[state.mode] = state.module
+		state.module = state.moduleByMode[mode]
+		state.mode = mode
+		state.offsets, state.recoil = nil, nil
+	end
 	if state.module and not state.module.Parent then state.module, state.offsets = nil, nil end
 	if state.preview then
 		state.preview:Destroy()
@@ -1593,16 +1761,24 @@ function WeaponsTab.Render(body, ctx)
 			movingSection(body, ctx)
 			animateSection(body, ctx, stats)
 			mediaSection(body, ctx, stats)
-			recoilSection(body, ctx, stats)
-			statsSection(body, ctx, stats)
+			if mode == "items" then
+				statsSection(body, ctx, stats, ITEM_STAT_FIELDS)
+			else
+				recoilSection(body, ctx, stats)
+				statsSection(body, ctx, stats)
+			end
 		end
 	else
 		movingSection(body, ctx)
 		animateSection(body, ctx, nil)
 	end
 
-	newWeaponSection(body, ctx)
-	ammoSection(body, ctx)
+	if mode == "items" then
+		newItemSection(body, ctx)
+	else
+		newWeaponSection(body, ctx)
+		ammoSection(body, ctx)
+	end
 end
 
 return WeaponsTab

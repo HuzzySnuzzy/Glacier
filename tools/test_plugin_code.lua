@@ -453,6 +453,16 @@ do
 		"WeaponSource.PatternLiteral: a pattern is written and compiles")
 	local sniper = WS.Template({ name = "Sniper", kind = "sniper" })
 	check(WS.Get(sniper, "recoil.firstShotKick") == "3", "WeaponSource.Template: a sniper kicks on its first shot")
+	-- Every item kind writes a module that compiles, with and without the
+	-- survival block.
+	for _, k in ipairs(WS.ITEM_KINDS) do
+		for _, surv in ipairs({ false, true }) do
+			local src = WS.ItemTemplate({ name = "Test_" .. k.key, kind = k.key, survival = surv, heal = 30, class = "rogue", gearSlot = "head" })
+			check(compiles(src), ("the %s item template does not compile (survival %s)"):format(k.key, tostring(surv)))
+		end
+	end
+	check(WS.Get(WS.ItemTemplate({ name = "Hood", kind = "gear", class = "healer", gearSlot = "head" }), "gear.slot") == '"head"',
+		"WeaponSource.ItemTemplate: gear is worn where it says")
 	-- The charge kind writes a charge weapon.
 	local railgun = WS.Template({ name = "Railgun", kind = "charge" })
 	check(WS.Get(railgun, "fireMode") == "\"charge\"" and WS.Get(railgun, "charge.time") ~= nil,

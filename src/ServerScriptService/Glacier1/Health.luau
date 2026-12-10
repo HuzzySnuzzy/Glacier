@@ -77,6 +77,7 @@ function Health.Get(model)
 	if not model then return nil end
 	return {
 		health = model:GetAttribute("Health") or 0,
+		maxHealth = model:GetAttribute("MaxHealth") or Health.MAX_HEALTH,
 		armor  = model:GetAttribute("Armor") or 0,
 		helmet = model:GetAttribute("Helmet") == true,
 		dead   = model:GetAttribute("Dead") == true,

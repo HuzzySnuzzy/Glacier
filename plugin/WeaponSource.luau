@@ -597,6 +597,116 @@ function WeaponSource.Template(f)
 end
 
 --=====================================================================
+-- ITEMS (the Items tab's New item)
+--=====================================================================
+-- Where an item's numbers start. `survival`: the pack's items carry an
+-- Entropy-style `survival` block (category, stack, consume, place, recipe)
+-- -- then a heal is written as survival.consume, which that system turns
+-- into a use; otherwise as the engine's own server.OnUse.
+
+WeaponSource.ITEM_KINDS = {
+	{ key = "heal", label = "Heal / food", note = "used from the hand: heals (or feeds, with survival)" },
+	{ key = "material", label = "Material", note = "stacks; worth `material` scrap at an engineer's depot" },
+	{ key = "placeable", label = "Placeable", note = "held as a kit and placed (survival packs)" },
+	{ key = "held", label = "Held tool", note = "held, does nothing by itself: a torch, a map" },
+	{ key = "gear", label = "Gear", note = "worn: boosts a class (melee, ranged, rogue, healer, engineer)" },
+}
+
+WeaponSource.CLASSES = { "melee", "ranged", "rogue", "healer", "engineer" }
+WeaponSource.GEAR_SLOTS = { "head", "body", "legs", "accessory" }
+
+function WeaponSource.ItemKind(key)
+	for _, k in ipairs(WeaponSource.ITEM_KINDS) do
+		if k.key == key then return k end
+	end
+	return WeaponSource.ITEM_KINDS[1]
+end
+
+-- f: { name, kind, survival (bool), heal, class, gearSlot }
+function WeaponSource.ItemTemplate(f)
+	local k = WeaponSource.ItemKind(f.kind)
+	local N, L = WeaponSource.Number, WeaponSource.Literal
+	local name = f.name
+	local out = {}
+	local function add(line) out[#out + 1] = line end
+	local survival = f.survival == true
+
+	add("-- ModuleScript: " .. name)
+	add("-- Made by Glacier Dev Tools (Items tab) as a " .. k.label .. ". Its world model is the Model")
+	add("-- beside this module, of the same name: replace it with real art and nothing")
+	add("-- else has to change. docs/examples/Base/Items/Apple.luau explains the hooks.")
+	add("")
+	if k.key == "heal" and not survival then
+		add("local ReplicatedStorage = game:GetService(\"ReplicatedStorage\")")
+		add("local Glacier = require(ReplicatedStorage:WaitForChild(\"Glacier\"))")
+		add("")
+		add("local HEAL = " .. N(tonumber(f.heal) or 25))
+		add("")
+	end
+	add("return {")
+	add("\tname = " .. L(name) .. ",")
+	add("\tslot = \"utility\",")
+	if k.key == "heal" then
+		add("\t-- How long a use takes: the animation's window, and the most often it is used.")
+		add("\tuseTime = 1,")
+	end
+	if k.key == "placeable" then
+		add("\t-- Carried as a packed kit; held, it is placed.")
+		add("\theldModel = \"EntropyKit\",")
+	end
+	if k.key == "material" then
+		add("\t-- What one is worth at an engineer's depot (DroneDepot), in scrap.")
+		add("\tmaterial = 1,")
+	end
+	if k.key == "gear" then
+		local class = f.class or "ranged"
+		add("\t-- WORN, not held: what it gives the class it is for, while worn")
+		add("\t-- (ReplicatedStorage.Classes: damage, speed, and the class's own).")
+		add("\tgear = {")
+		add("\t\tslot = " .. L(f.gearSlot or "body") .. ",   -- head, body, legs or accessory")
+		add("\t\tbonuses = {")
+		add("\t\t\t" .. class .. " = { damage = 0.08 },   -- +8% " .. class .. " damage")
+		add("\t\t},")
+		add("\t},")
+	end
+	add("")
+	add("\t-- The poses in the hand, by name (Animations & sounds in the Items tab).")
+	add("\tviewmodelAnims = {},")
+	add("\tsounds = {},")
+	if survival then
+		local category = ({ heal = "Medical", material = "Resource", placeable = "Build", held = "Tool", gear = "Gear" })[k.key] or "Other"
+		local stack = ({ heal = 10, material = 50, placeable = 10, held = 1, gear = 1 })[k.key] or 1
+		add("")
+		add("\t-- What the survival system reads. Every field is optional.")
+		add("\tsurvival = {")
+		add("\t\tcategory = " .. L(category) .. ",")
+		add("\t\tstack = " .. N(stack) .. ",")
+		add("\t\tdescription = \"\",")
+		if k.key == "heal" then
+			add("\t\tconsume = { heal = " .. N(tonumber(f.heal) or 25) .. " },")
+		end
+		if k.key == "placeable" then
+			add("\t\tplace = { grid = 0.5, rotate = 15 },")
+		end
+		add("\t\t-- recipe = { inputs = { { \"ScrapMetal\", 2 } } },")
+		add("\t},")
+	elseif k.key == "heal" then
+		add("")
+		add("\tserver = {")
+		add("\t\tOnUse = function(plr, item, ctx)")
+		add("\t\t\tlocal now = Glacier.HealthOf(plr)")
+		add("\t\t\t-- At full health: refused, so it is not spent on nothing.")
+		add("\t\t\tif now and now.health and now.health >= (now.maxHealth or 100) then return false end")
+		add("\t\t\tGlacier.Heal(plr, HEAL)")
+		add("\t\t\treturn \"consume\"")
+		add("\t\tend,")
+		add("\t},")
+	end
+	add("}")
+	return table.concat(out, "\n") .. "\n"
+end
+
+--=====================================================================
 -- A PACK'S AMMO MODULE
 --=====================================================================
 

@@ -97,7 +97,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Weapons", "Check", "Code" }
+local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Weapons", "Items", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -1258,10 +1258,15 @@ local function renderCode()
 end
 
 local function renderWeapons()
-	WeaponsTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+	WeaponsTab.Render(body, { setStatus = setStatus, rebuild = function() build() end }, "weapons")
 end
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Check = renderCheck, Code = renderCode }
+-- Items: the Weapons tab's sections for a pack's Items (and New item).
+local function renderItems()
+	WeaponsTab.Render(body, { setStatus = setStatus, rebuild = function() build() end }, "items")
+end
+
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Check = renderCheck, Code = renderCode }
 
 -- WHERE EACH TAB WAS SCROLLED TO: a button redraws the tab, and the
 -- redraw comes back where it was rather than at the top. Put back once the
