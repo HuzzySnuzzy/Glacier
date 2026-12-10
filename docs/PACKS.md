@@ -305,6 +305,43 @@ modules of one you did not write. Stripping scripts stops a pack from doing
 something just by arriving, not a module from doing something when it is
 required.
 
+## Writing code
+
+Dev Tools' **Code** tab, and the script editor while it is installed, help
+with the engine's names. They read the engine's own source in the place
+(`ReplicatedStorage.Glacier`, `Config`, `SoundKeys`, `RegionFields`,
+`MapTags`) and every pack in `ServerStorage.Packs`, so they match whichever
+version of the engine and which packs are there.
+
+- **Autocomplete** in the script editor. After `G.`, `Glacier.` or
+  `ctx.Glacier.`: every facade function, with the comment above it in the
+  engine and whether it is server or client only. After `ctx.`: what ctx
+  carries in this kind of module (a Behavior, a Trigger's Behavior, a
+  System). After `Config.`: cvars. Inside the quotes of `On("`,
+  `SoundKeyAt("`, `GetAttribute("` / `SetAttribute("`, `HasTag(x, "` /
+  `GetTagged("`, `Config.Set("` / `G.Get("`, `GiveWeapon(p, "` /
+  `DropItem("` / `CountItem(p, "`, `SpawnNPC("`, `PowerOn("` / `SetPower("`:
+  signals, sound keys, attributes, tags, cvars, items, NPC kinds and the
+  map's power grids. On a new line in a Behavior's `server` or `client`
+  table, or a System's: its hooks, as functions with a comment saying what
+  ctx has. Turn it off on the Code tab.
+- **Warnings**, in Script Analysis as you type where Studio lets a plugin
+  add them, and on the Code tab's **Check code** always: a facade function
+  that does not exist (`G.SpawnNpc` -- did you mean `SpawnNPC`?), a signal
+  nobody fires, a sound key not in SoundKeys, a cvar nobody defines (a
+  pack's own `Config.Define` counts), a hook the engine never calls
+  (`OnUsed`, or `OnEnter` in a prop's Behavior), a System's lowercase
+  `server`. Only your code: packs, maps and anything outside the engine's
+  folders.
+- **Snippets**: power, doors, usable things, triggers, saves, NPCs, sound
+  and time, console commands and cvars, whole Behaviors and Systems.
+  **Insert** puts one at the cursor, written with the name the script
+  already calls the engine by; **New on selection** makes a whole module
+  the selected thing's Behavior, or a System in the selected pack.
+- **Reference**: every facade function, signal, cvar, sound key, tag,
+  attribute, item, NPC kind and power grid, searchable, each with its
+  description. Click one to insert it.
+
 ## Packs in the repo
 
 `src/ServerStorage/Packs/<Name>/` is a pack in the same shape, built by Rojo.

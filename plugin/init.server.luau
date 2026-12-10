@@ -2,7 +2,7 @@
 --
 -- An assistant for making a Glacier game in Studio. Studio's own tools do
 -- the building; this does the Glacier-specific parts that are easy to get
--- wrong by hand. Six tabs:
+-- wrong by hand. Seven tabs:
 --
 --   TAG     the selection's tags, from the engine's list and every pack's
 --           (MapTags modules), grouped by who reads them, searchable. Each
@@ -27,6 +27,10 @@
 --   CHECK   what would go wrong: what the pack install would strip or skip,
 --           maps nobody can spawn in, tagged things missing what their tag
 --           needs. Click a finding to select what it is about.
+--   CODE    help writing code for Glacier and packs: autocomplete and
+--           warnings in the script editor (the engine's names, read from
+--           its own source in the place), a check of every pack's and map's
+--           scripts, snippets to insert, and a searchable reference.
 --
 -- A thing tagged Destructible or Usable can carry its own code -- a
 -- Behavior module the engine runs (OnUse, OnDamaged, OnBreak, ...); the
@@ -66,6 +70,8 @@ local Create = require(script.Create)
 local Regions = require(script.Regions)
 local NPCs = require(script.NPCs)
 local History = require(script.History)
+local Editor = require(script.Editor)
+local CodeTab = require(script.CodeTab)
 
 Maps.Init(plugin)
 Regions.Init(plugin)
@@ -73,6 +79,7 @@ Behaviors.Init(plugin)
 Packs.Init(plugin)
 NPCs.Init(plugin)
 Overlay.Init(plugin)
+Editor.Init(plugin)
 
 local toolbar = plugin:CreateToolbar("Glacier")
 local button = toolbar:CreateButton("GlacierDevTools",
@@ -89,7 +96,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Check" }
+local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -1245,7 +1252,11 @@ end
 -- THE PANEL
 --=====================================================================
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Check = renderCheck }
+local function renderCode()
+	CodeTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+end
+
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Check = renderCheck, Code = renderCode }
 
 build = function()
 	if root then root:Destroy() end

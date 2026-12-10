@@ -45,6 +45,7 @@ you had it.)
 | **Regions** | Boxes of any size -- two corners, clicked in the viewport or put round the selection, no part size limit -- each with a display name ("The Office"), priority, and its own Lighting, Atmosphere, Sky and Ambience settings (**Capture current** copies the place's look in). The map's default region and the engine's (`ReplicatedStorage.DefaultRegion`, ambience ids empty until set here). Every region is drawn as a box with its name while the panel is open. See [docs/REGIONS.md](docs/REGIONS.md). |
 | **NPCs** | The dresser: every kind of NPC (from the code that defines it, its settings, the spawners that name it). Drop one down to change how it looks (shirt, pants, face, hair, hats and skin by id, or a user's whole avatar; several of each for variety; **Preview** stands one in the viewport; **Take look** copies a dressed character) and how it behaves: whom it fights (players, factions, `all`), health, armour, weapons, accuracy, strength, speeds, sight. See [docs/NPC.md](docs/NPC.md). |
 | **Check** | What would go wrong, before Play: what the pack install would strip or skip (scripts, engine names, stray folders, models with no module), modules with no world model, a `heldModel` nothing provides, systems with no Server/Client, vehicles `vehicle_spawn` cannot use, maps with no spawn or with loose parts, and anything tagged that is the wrong kind of thing or missing an attribute its tag needs. Click a finding to select it. |
+| **Code** | Help writing code for Glacier and packs. **In the script editor**: autocomplete for the engine's names -- `G.` (the facade, each function with its own comment and whether it is server or client only), `ctx.`, `Config.`, and inside `On("`, `SoundKeyAt("`, `GetAttribute("`, `HasTag(x, "`, `GiveWeapon(p, "`, `SpawnNPC("`, `SetPower("` -- and, on a new line in a Behavior or a System, its hooks as functions to fill; warnings in Script Analysis where Studio allows it. **Check code** reads every pack's and map's scripts for names the engine does not have (a facade function, signal, sound key, cvar or hook), with the nearest real one; click to open the line. **Snippets** to insert at the cursor or make the selection's Behavior. **Reference**: everything searchable. All of it read from the engine's own source in the place, so it matches whichever version is there. See [docs/PACKS.md](docs/PACKS.md), Writing code. |
 
 Spawn arrows show which way each spawn faces, and every region its box,
 while the panel is open.
@@ -311,6 +312,10 @@ Builds with Rojo, then checks the BUILT place against the code: every
 `require(script.Parent.X)`, every `script:WaitForChild("X")` and every shared
 module must exist as the right class, and no script may be the wrong kind for
 where it sits (a client controller saved as a Script runs on the server).
+Where Lua 5.1 is installed it also runs `tools/test_plugin_code.lua`: Dev
+Tools' code helpers against this repo's engine and packs -- that they still
+read the engine's names, that every snippet compiles, and that no pack uses
+a facade function, signal, sound key, cvar or hook the engine does not have.
 CI runs it on every push.
 
 ## Place settings

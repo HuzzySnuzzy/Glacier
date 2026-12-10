@@ -484,6 +484,25 @@ def check_plugin_source(plugin_dir):
     return sorted(set(errors)), []
 
 
+def run_plugin_code_test():
+    """tools/test_plugin_code.lua: the plugin's code helpers (the index of the
+    engine's names, the code check, autocomplete, snippets) against this
+    repo's engine and packs. Needs a Lua 5.1 interpreter; skipped, with a
+    note, without one."""
+    import shutil
+    lua = shutil.which("lua5.1") or shutil.which("lua")
+    test = os.path.join(ROOT, "tools", "test_plugin_code.lua")
+    if not os.path.exists(test):
+        return [], []
+    if not lua:
+        return [], ["no lua5.1 on PATH -- the plugin's code helpers were not tested"]
+    result = subprocess.run([lua, test, ROOT], capture_output=True, text=True, cwd=ROOT)
+    errors = [f"[plugin code] {line[6:]}" for line in result.stdout.splitlines() if line.startswith("FAIL: ")]
+    if result.returncode != 0 and not errors:
+        errors.append("[plugin code] the test did not run: " + (result.stderr.strip() or result.stdout.strip())[-400:])
+    return errors, []
+
+
 def main():
     if len(sys.argv) > 1:
         place = sys.argv[1]
@@ -520,6 +539,9 @@ def main():
         serrors, swarnings = check_plugin_source(os.path.join(ROOT, "plugin"))
         errors += serrors
         warnings += swarnings
+        terrors, twarnings = run_plugin_code_test()
+        errors += terrors
+        warnings += twarnings
     for w in warnings:
         print("warning:", w)
     for e in errors:
