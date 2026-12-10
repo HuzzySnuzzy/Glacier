@@ -24,6 +24,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
+local HttpService = game:GetService("HttpService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
@@ -1080,41 +1081,13 @@ local function spendHeld(plr, hand, info)
 	end
 end
 
--- PLACING IS DONE FROM THE HANDS: what is held in `hand`, if it can be
--- built, goes down at `center`. There is no build mode to be in; the client
--- shows where it would go for as long as you hold it. `class` is what the
--- client thinks it is placing -- a slot that changed under the click places
--- nothing rather than the wrong thing.
-local function place(plr, hand, class, center, yaw)
-	hand = hand or G.ActiveSlot(plr)
-	local held = hand and G.GetSlot(plr, hand)
-	local info = held and Shared.Info(held.class)
-	local body = bodyOf(plr)
-	if not (info and info.place and body and finite(center)) then return end
-	if type(class) == "string" and ItemRegistry.Class(class) ~= info.class then return end
-
+-- A BUILD of `info`, owned by `ownerId`, put where pivotFor(model) says:
+-- placing does this, and so does a saved world putting its builds back. Its
+-- BuildId is how a save knows it (a bed someone wakes in). Returns the
+-- model, or nil when the item has no model.
+local function makeBuild(info, ownerId, pivotFor, buildId)
 	local template = ItemRegistry.Model(info.class)
-	if not template then
-		toast(plr, info.name .. " has no model to place", true)
-		return
-	end
-
-	local step = tonumber(info.place.rotate) or 15
-	yaw = (math.floor((tonumber(yaw) or 0) / step + 0.5) * step) % 360
-
-	local _, size = Shared.Footprint(template)
-	if (center - body.Position).Magnitude > Shared.BUILD_REACH + size.Magnitude / 2 then
-		toast(plr, "Too far away", true)
-		return
-	end
-	local frame = Shared.BoxFrame(center, yaw)
-	if Shared.Blocked(frame, size, { dropsFolder }) or Shared.PlayerInside(frame, size) then
-		toast(plr, "Something is in the way", true)
-		return
-	end
-
-	spendHeld(plr, hand, info)
-
+	if not template then return nil end
 	local model = template:Clone()
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -1123,10 +1096,10 @@ local function place(plr, hand, class, center, yaw)
 			d.CanQuery = true
 		end
 	end
-	model:PivotTo(Shared.PivotFor(model, frame))
+	model:PivotTo(pivotFor(model))
 	model.Name = info.class
 	model:SetAttribute("EntropyItem", info.class)
-	model:SetAttribute("OwnerId", plr.UserId)
+	model:SetAttribute("OwnerId", ownerId)
 	model:SetAttribute("UseLabel", info.name)
 	CollectionService:AddTag(model, Shared.TAG_BUILT)
 
@@ -1164,7 +1137,47 @@ local function place(plr, hand, class, center, yaw)
 	end
 	if usable then CollectionService:AddTag(model, USE_TAG) end
 
+	model:SetAttribute("BuildId", (type(buildId) == "string" and buildId ~= "") and buildId
+		or HttpService:GenerateGUID(false))
 	model.Parent = buildsFolder
+	return model
+end
+
+-- PLACING IS DONE FROM THE HANDS: what is held in `hand`, if it can be
+-- built, goes down at `center`. There is no build mode to be in; the client
+-- shows where it would go for as long as you hold it. `class` is what the
+-- client thinks it is placing -- a slot that changed under the click places
+-- nothing rather than the wrong thing.
+local function place(plr, hand, class, center, yaw)
+	hand = hand or G.ActiveSlot(plr)
+	local held = hand and G.GetSlot(plr, hand)
+	local info = held and Shared.Info(held.class)
+	local body = bodyOf(plr)
+	if not (info and info.place and body and finite(center)) then return end
+	if type(class) == "string" and ItemRegistry.Class(class) ~= info.class then return end
+
+	local template = ItemRegistry.Model(info.class)
+	if not template then
+		toast(plr, info.name .. " has no model to place", true)
+		return
+	end
+
+	local step = tonumber(info.place.rotate) or 15
+	yaw = (math.floor((tonumber(yaw) or 0) / step + 0.5) * step) % 360
+
+	local _, size = Shared.Footprint(template)
+	if (center - body.Position).Magnitude > Shared.BUILD_REACH + size.Magnitude / 2 then
+		toast(plr, "Too far away", true)
+		return
+	end
+	local frame = Shared.BoxFrame(center, yaw)
+	if Shared.Blocked(frame, size, { dropsFolder }) or Shared.PlayerInside(frame, size) then
+		toast(plr, "Something is in the way", true)
+		return
+	end
+
+	spendHeld(plr, hand, info)
+	makeBuild(info, plr.UserId, function(model) return Shared.PivotFor(model, frame) end)
 	push(plr)
 end
 
@@ -1632,6 +1645,341 @@ local function defineZed()
 	if not ok then warn("[Entropy Station] zed: " .. tostring(err)) end
 end
 
+-- SAVES, started from Server.Start once the engine is in hand (G).
+local function startSaves()
+	--=================================================================
+	-- SAVES (the engine's SaveServer): kept between sessions, in section
+	-- "Entropy_Station" of each save.
+	--
+	-- A PLAYER'S: the hotbar and the bag (a particular gun's magazine with
+	-- it), needs, being soiled or sick, skills, and the bed they wake in.
+	-- Put back as they first spawn after joining.
+	-- THE WORLD'S: every build on each map (where, whose, a crate's
+	-- contents, a door left open, a lamp left off), the facility's research,
+	-- and what is left in the map's containers someone has searched (which
+	-- refill on their own clock again from when they are put back). Doors
+	-- and switches a MAP places keep themselves (SaveState: MoverServer).
+	--=================================================================
+	local SAVE = "Entropy_Station"
+	local hotbarCache = {}     -- [Player] = the hotbar as last read (the engine may let go of it first as they leave)
+	local left = {}            -- [Player] = true once their save is written on leaving
+	local pendingPlayer = {}   -- [Player] = their saved state, to put back as they spawn
+	local restoredMaps = {}    -- [map] = true once its builds are back: only then is it saved over
+	local orphans = {}         -- [map] = { build records with no model to put back: kept, not lost }
+	local savedLoot = {}       -- [id] = slots, a searched container's contents to put back as it arrives
+
+	local function mapName()
+		local ok, _, name = pcall(G.CurrentMap)
+		return (ok and type(name) == "string" and name ~= "") and name or "map"
+	end
+
+	local function cfOut(cf)
+		return { cf:GetComponents() }
+	end
+	local function cfIn(t)
+		if type(t) ~= "table" or #t ~= 12 then return nil end
+		for i = 1, 12 do if type(t[i]) ~= "number" then return nil end end
+		return CFrame.new(table.unpack(t))
+	end
+
+	local function slotOut(slot)
+		if not slot then return false end
+		local out = { c = slot.class, n = slot.count or 1 }
+		if slot.inst then
+			out.a = tonumber(slot.inst.ammo)
+			out.r = tonumber(slot.inst.reserve)
+		end
+		return out
+	end
+	local function slotIn(t)
+		if type(t) ~= "table" or type(t.c) ~= "string" then return nil end
+		local info = Shared.Info(t.c)
+		if not info then return nil end
+		local inst = nil
+		if t.a ~= nil or t.r ~= nil then inst = { ammo = tonumber(t.a), reserve = tonumber(t.r) } end
+		return { class = info.class, count = math.max(math.floor(tonumber(t.n) or 1), 1), inst = inst }
+	end
+	local function boxOut(box)
+		local out = {}
+		for i = 1, box.size do out[i] = slotOut(box.slots[i]) end
+		return out
+	end
+	local function boxIn(box, list)
+		if type(list) ~= "table" then return end
+		for i = 1, box.size do box.slots[i] = slotIn(list[i]) end
+	end
+
+	-- The hotbar, as plain slots; nil when the engine no longer has it.
+	local function hotbarOf(plr)
+		local out, any = {}, false
+		for i = 1, Inventory.ActiveCount() do
+			local ok, item = pcall(G.GetSlot, plr, i)
+			if not ok then return nil end
+			if item then
+				any = true
+				out[i] = { c = item.class, n = item.count or 1, a = tonumber(item.ammo), r = tonumber(item.reserve) }
+			else
+				out[i] = false
+			end
+		end
+		return out, any
+	end
+
+	-- PLAYER --------------------------------------------------------------
+
+	local function writePlayer(plr)
+		local section = G.PlayerSave(plr, SAVE)
+		if not section or left[plr] then return end
+		local hands = hotbarOf(plr)
+		if hands then hotbarCache[plr] = hands end
+		local now = GameClock.Now()
+		local e = effectsOf(plr)
+		local bed = spawnBed[plr]
+		section.v = 1
+		section.hands = hotbarCache[plr] or {}
+		section.bag = boxOut(bagOf(plr))
+		section.needs = table.clone(needsOf(plr))
+		section.soiled = math.max(e.soiledUntil - now, 0)
+		section.sick = math.max(e.sickUntil - now, 0)
+		section.skills = table.clone(skillsOf(plr))
+		section.bed = (bed and bed.Parent) and bed:GetAttribute("BuildId") or nil
+	end
+
+	local function restorePlayer(plr, data)
+		if type(data) ~= "table" or data.v == nil then return end
+		-- The hotbar: each saved slot back where it was.
+		if type(data.hands) == "table" then
+			for i = 1, Inventory.ActiveCount() do
+				local t = data.hands[i]
+				local slot = slotIn(t)
+				if slot then
+					if G.GetSlot(plr, i) then G.TakeSlot(plr, i) end
+					G.GiveWeapon(plr, slot.class, slotOpts(slot.class, slot.count,
+						(t.a ~= nil or t.r ~= nil) and { ammo = tonumber(t.a), reserve = tonumber(t.r) } or nil), i)
+				end
+			end
+			G.PushInventory(plr)
+		end
+		boxIn(bagOf(plr), data.bag)
+		if type(data.needs) == "table" then
+			local n = needsOf(plr)
+			for k, v in pairs(data.needs) do
+				if n[k] ~= nil and type(v) == "number" then n[k] = math.clamp(v, 0, 100) end
+			end
+		end
+		local e, now = effectsOf(plr), GameClock.Now()
+		e.soiledUntil = now + math.max(tonumber(data.soiled) or 0, 0)
+		e.sickUntil = now + math.max(tonumber(data.sick) or 0, 0)
+		if type(data.skills) == "table" then
+			local sk = skillsOf(plr)
+			for name, xp in pairs(data.skills) do
+				if type(xp) == "number" then sk[name] = math.max(xp, 0) end
+			end
+		end
+		-- The bed they last lay down in, if it is still in the world: they
+		-- wake there.
+		if type(data.bed) == "string" then
+			for _, model in ipairs(buildsFolder:GetChildren()) do
+				if model:GetAttribute("BuildId") == data.bed then
+					spawnBed[plr] = model
+					local spot = bedSpot(model)
+					if spot and G.IsAlive(plr) then
+						G.Move(plr, spot)
+						toast(plr, "You wake up in your bed")
+					end
+					break
+				end
+			end
+		end
+		hotbarCache[plr] = hotbarOf(plr)
+		publishLevel(plr)
+		updateMoveScale(plr)
+		push(plr)
+	end
+
+	local function tryRestore(plr)
+		local data = pendingPlayer[plr]
+		if data and G.IsAlive(plr) then
+			pendingPlayer[plr] = nil
+			local ok, err = pcall(restorePlayer, plr, data)
+			if not ok then warn("[Entropy Station] putting back " .. plr.Name .. ": " .. tostring(err)) end
+		end
+	end
+
+	local function playerLoaded(plr)
+		local section = G.PlayerSave(plr, SAVE)
+		if section and section.v ~= nil then
+			pendingPlayer[plr] = table.clone(section)
+			task.defer(tryRestore, plr)
+		end
+	end
+
+	-- WORLD ---------------------------------------------------------------
+
+	local function buildOut(model)
+		local info = Shared.Info(model:GetAttribute("EntropyItem"))
+		if not info then return nil end
+		local closed = model:GetAttribute("ClosedPivot")
+		local rec = {
+			id = model:GetAttribute("BuildId"),
+			c = info.class,
+			o = model:GetAttribute("OwnerId"),
+			p = cfOut(typeof(closed) == "CFrame" and closed or model:GetPivot()),
+		}
+		if model:GetAttribute("Open") == true then rec.open = true end
+		if model:GetAttribute("LampOn") == false then rec.lampOff = true end
+		if boxes[model] then rec.box = boxOut(boxes[model]) end
+		return rec
+	end
+
+	local function restoreBuilds(map)
+		if restoredMaps[map] then return end
+		local world = G.WorldSave(SAVE)
+		if not world then return end
+		restoredMaps[map] = true
+		local list = type(world.builds) == "table" and world.builds[map]
+		if type(list) ~= "table" then return end
+		orphans[map] = {}
+		for _, rec in ipairs(list) do
+			local info = type(rec) == "table" and Shared.Info(rec.c)
+			local pivot = type(rec) == "table" and cfIn(rec.p)
+			local model = info and info.place and pivot
+				and makeBuild(info, tonumber(rec.o) or 0, function() return pivot end, rec.id)
+			if model then
+				if rec.box and boxes[model] then boxIn(boxes[model], rec.box) end
+				if rec.open then toggleDoor(model) end
+				if rec.lampOff then toggleLamp(model) end
+			elseif type(rec) == "table" then
+				table.insert(orphans[map], rec)
+			end
+		end
+	end
+
+	local function lootId(inst)
+		local id = inst:GetAttribute("SaveId")
+		return (type(id) == "string" and id ~= "") and id or inst:GetFullName()
+	end
+
+	local function restoreLoot(inst)
+		local slots = savedLoot[lootId(inst)]
+		if not slots then return end
+		savedLoot[lootId(inst)] = nil
+		boxIn(containerBox(inst), slots)
+		local wait = tonumber(inst:GetAttribute("RefillTime")) or tonumber(Config.Get("sv_entropy_loot_refill")) or 300
+		refillAt[inst] = GameClock.Now() + wait
+	end
+
+	local function worldLoaded()
+		local world = G.WorldSave(SAVE)
+		if not world then return end
+		if type(world.research) == "table" then
+			for _, class in ipairs(world.research) do
+				local info = type(class) == "string" and Shared.Info(class)
+				if info then known[info.class] = true end
+			end
+		end
+		local map = mapName()
+		local loot = type(world.loot) == "table" and world.loot[map]
+		if type(loot) == "table" then
+			for id, slots in pairs(loot) do savedLoot[id] = slots end
+			for _, inst in ipairs(CollectionService:GetTagged(Shared.TAG_LOOT)) do
+				if inst:IsDescendantOf(workspace) then restoreLoot(inst) end
+			end
+		end
+		restoreBuilds(map)
+		for _, plr in ipairs(Players:GetPlayers()) do push(plr) end
+	end
+
+	local function writeWorld()
+		local world = G.WorldSave(SAVE)
+		if not world then return end
+		world.v = 1
+		local research = {}
+		for class in pairs(known) do table.insert(research, class) end
+		table.sort(research)
+		world.research = research
+		local map = mapName()
+		if restoredMaps[map] then
+			world.builds = type(world.builds) == "table" and world.builds or {}
+			local list = {}
+			for _, model in ipairs(buildsFolder:GetChildren()) do
+				local rec = model:GetAttribute("EntropyItem") and buildOut(model)
+				if rec then table.insert(list, rec) end
+			end
+			for _, rec in ipairs(orphans[map] or {}) do table.insert(list, rec) end
+			world.builds[map] = list
+		end
+		world.loot = type(world.loot) == "table" and world.loot or {}
+		local loot = type(world.loot[map]) == "table" and world.loot[map] or {}
+		for inst, box in pairs(boxes) do
+			if CollectionService:HasTag(inst, Shared.TAG_LOOT) and inst:IsDescendantOf(workspace) and refillAt[inst] then
+				loot[lootId(inst)] = boxOut(box)
+			end
+		end
+		for id, slots in pairs(savedLoot) do
+			if loot[id] == nil then loot[id] = slots end   -- not arrived this session: kept
+		end
+		world.loot[map] = loot
+	end
+
+	-- WIRING --------------------------------------------------------------
+
+	task.spawn(function()
+		on("SaveLoaded", function(plr)
+			if plr == nil then worldLoaded() else playerLoaded(plr) end
+		end)
+		on("Saving", function(plr)
+			local ok, err
+			if plr == nil then ok, err = pcall(writeWorld) else ok, err = pcall(writePlayer, plr) end
+			if not ok then warn("[Entropy Station] saving: " .. tostring(err)) end
+		end)
+		-- Saves already loaded before this pack started.
+		if G.WorldSave(SAVE) then worldLoaded() end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if G.PlayerSave(plr, SAVE) then playerLoaded(plr) end
+		end
+	end)
+	on("PlayerSpawned", function(plr)
+		if typeof(plr) == "Instance" and plr:IsA("Player") then task.defer(tryRestore, plr) end
+	end)
+	on("PlayerKilled", function(victim)
+		-- What they held lies where they fell now: not theirs to rejoin with.
+		if typeof(victim) == "Instance" and victim:IsA("Player") then hotbarCache[victim] = {} end
+	end)
+	on("MapChanged", function()
+		task.defer(function()
+			local map = mapName()
+			restoredMaps[map] = nil
+			restoreBuilds(map)
+		end)
+	end)
+	CollectionService:GetInstanceAddedSignal(Shared.TAG_LOOT):Connect(function(inst)
+		task.defer(function()
+			if inst:IsDescendantOf(workspace) then restoreLoot(inst) end
+		end)
+	end)
+	-- The hotbar, kept fresh: as a player leaves the engine may let go of it
+	-- before their save is written.
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if G.IsAlive(plr) then
+					local hands = hotbarOf(plr)
+					if hands then hotbarCache[plr] = hands end
+				end
+			end
+		end
+	end)
+	Server.WritePlayerSave = function(plr)
+		pcall(writePlayer, plr)
+		left[plr] = true
+		task.delay(10, function()
+			left[plr], hotbarCache[plr], pendingPlayer[plr] = nil, nil, nil
+		end)
+	end
+end
+
 function Server.Start(ctx)
 	G = ctx.Glacier
 	Shared.DefineCvars(Config)
@@ -1772,6 +2120,8 @@ function Server.Start(ctx)
 	for _, plr in ipairs(Players:GetPlayers()) do publishLevel(plr) end
 	Players.PlayerAdded:Connect(publishLevel)
 	Players.PlayerRemoving:Connect(function(plr)
+		-- Their save first (SAVES, below), while all of this is still here.
+		if Server.WritePlayerSave then Server.WritePlayerSave(plr) end
 		bags[plr], needs[plr], opened[plr], lastPos[plr], lastAction[plr] = nil, nil, nil, nil, nil
 		sleeping[plr], spawnBed[plr], skills[plr], effects[plr], drankAt[plr] = nil, nil, nil, nil, nil
 	end)
@@ -1910,6 +2260,8 @@ function Server.Start(ctx)
 			end
 		end
 	end)
+
+	startSaves()
 
 	local FCVAR = Config.FCVAR
 	Config.Command("entropy_give", {
