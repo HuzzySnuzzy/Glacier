@@ -212,6 +212,10 @@ pose it was drawing at that moment. From there:
   aimed along the limb with a human range (an arm swings forward and out,
   not back through the chest; a leg forward far more than back). R15 elbows
   and knees bend one way.
+- **Arms go limp:** they start most of the way down from wherever they were
+  (held out to aim, say), with a quarter of the other joints' friction and
+  a small swing, so they fall with the body instead of ending up pointing
+  straight off it.
 - **Weight:** spread as a body's is: head 8%, trunk 50%, each arm 5%, each
   leg 16%.
 - **Collision:** each limb has its own invisible collider (a Humanoid turns

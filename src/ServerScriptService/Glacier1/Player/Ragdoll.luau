@@ -88,8 +88,10 @@ local function v(x, y, z) return Vector3.new(x, y, z).Unit end
 local JOINTS = {
 	-- R6
 	Head          = { axis = v(0, 1, -0.15), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 35, twist = 55 },
-	["Right Arm"] = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
-	["Left Arm"]  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
+	-- Arms: `arm` -- they go limp at death (RELAX, below) and swing on a
+	-- quarter of the joint friction.
+	["Right Arm"] = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70, arm = true },
+	["Left Arm"]  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70, arm = true },
 	-- Hips: about 80 degrees forward at most, 30 back, 55 out -- loose
 	-- enough to fold, short of the 90 a box for a pelvis would sit upright
 	-- on.
@@ -97,8 +99,8 @@ local JOINTS = {
 	["Left Leg"]  = { axis = v(-0.1, -1, -0.5), up = v(0, 0, -1), cone = 55, twist = 30, pivot = Vector3.new(0, 0.85, 0) },
 	-- R15
 	UpperTorso    = { axis = v(0, 1, -0.1), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 20, twist = 30 },
-	RightUpperArm = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
-	LeftUpperArm  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
+	RightUpperArm = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70, arm = true },
+	LeftUpperArm  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70, arm = true },
 	RightLowerArm = { hinge = true, low = -5, high = 140 },
 	LeftLowerArm  = { hinge = true, low = -5, high = 140 },
 	RightHand     = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 40, twist = 30 },
@@ -226,7 +228,7 @@ local function joinLimb(m, friction)
 		joint.TwistLowerAngle = -spec.twist
 		joint.TwistUpperAngle = spec.twist
 		joint.Restitution = 0
-		joint.MaxFrictionTorque = friction * p1:GetMass()
+		joint.MaxFrictionTorque = friction * p1:GetMass() * (spec.arm and 0.25 or 1)
 	end
 	joint.Name = "Ragdoll_" .. m.Name
 	joint.Attachment0 = a0
@@ -546,6 +548,37 @@ function Ragdoll.Become(original, info, opts)
 				end
 			end
 		end
+
+		-- RELAX: the arms go limp the moment it dies. Drawn as they were,
+		-- held out to aim, they fell with the body and ended pointing
+		-- straight up off a body on its back -- a balance gravity cannot
+		-- tip, held there by the joint's friction. They start RELAX of the
+		-- way down to hanging, turned about the shoulder, with whatever
+		-- hangs off them.
+		local RELAX = 0.6
+		for _, m in ipairs(motors) do
+			local spec = JOINTS[m.Part1.Name]
+			if spec and spec.arm and m.Part0.Parent and m.Part1.Parent then
+				local p0cf, p1cf = m.Part0.CFrame, m.Part1.CFrame
+				local hanging = p0cf * m.C0 * m.C1:Inverse()
+				local pivot = p0cf:PointToWorldSpace(m.C0.Position)
+				local turned = p1cf.Rotation:Lerp(hanging.Rotation, RELAX)
+				local placed = CFrame.new(pivot) * turned * CFrame.new(-m.C1.Position)
+				local delta = placed * p1cf:Inverse()
+				local seen = { [m.Part0] = true, [m.Part1] = true }
+				local queue = { m.Part1 }
+				while #queue > 0 do
+					local part = table.remove(queue)
+					part.CFrame = delta * part.CFrame
+					for _, other in ipairs(links[part] or {}) do
+						if not seen[other] then
+							seen[other] = true
+							table.insert(queue, other)
+						end
+					end
+				end
+			end
+		end
 	end
 
 	local torso = clone:FindFirstChild("Torso") or clone:FindFirstChild("UpperTorso")
@@ -714,6 +747,13 @@ function Ragdoll.Become(original, info, opts)
 	local vel = typeof(info.vel) == "Vector3" and info.vel or Vector3.zero
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("BasePart") and not d.Massless then d.AssemblyLinearVelocity = vel end
+	end
+	-- And a little swing on each arm, either way, so none stays balanced.
+	for _, d in ipairs(clone:GetChildren()) do
+		local spec = d:IsA("BasePart") and JOINTS[d.Name]
+		if spec and spec.arm then
+			d.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 5
+		end
 	end
 	-- The legs give (not under a blast, which throws it whole), then the
 	-- blow itself.
