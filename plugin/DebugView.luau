@@ -22,6 +22,18 @@ local CollectionService = game:GetService("CollectionService")
 
 local DebugView = {}
 
+-- What can be shown, each switched on or off on the scene's panel
+-- (SceneHud), in this order, with the colour it is drawn in.
+DebugView.CATEGORIES = {
+	{ key = "movers", label = "Movers", colour = Color3.fromRGB(255, 210, 60) },
+	{ key = "locks", label = "Door locks", colour = Color3.fromRGB(90, 230, 110) },
+	{ key = "calls", label = "Call buttons", colour = Color3.fromRGB(80, 210, 255) },
+	{ key = "triggers", label = "Triggers", colour = Color3.fromRGB(255, 150, 40) },
+	{ key = "ladders", label = "Ladders", colour = Color3.fromRGB(190, 130, 70) },
+	{ key = "water", label = "Water", colour = Color3.fromRGB(70, 140, 255) },
+	{ key = "saved", label = "Saved state", colour = Color3.fromRGB(255, 235, 170) },
+}
+
 local COLOURS = {
 	path = Color3.fromRGB(255, 210, 60),
 	unlock = Color3.fromRGB(90, 230, 110),
@@ -156,7 +168,7 @@ local function calledBy(inst)
 	return nil
 end
 
-local function drawMover(mover, wanted, saveIds)
+local function drawMover(mover, wanted, saveIds, cats)
 	local pivot, size, boxRel = pivotAndSize(mover)
 	if not pivot then return end
 	local home = mover:GetAttribute("MoverHome")
@@ -164,7 +176,9 @@ local function drawMover(mover, wanted, saveIds)
 	local mode = mover:GetAttribute("MoverMode") or "loop"
 	local lines = {}
 
-	if mode == "spin" then
+	if not cats.movers then
+		-- only the lock and the save, below
+	elseif mode == "spin" then
 		local rate = num(mover, "MoverSpin", 30)
 		local r = math.max(size.X, size.Z) / 2 + 1
 		local w = wire("path")
@@ -209,37 +223,40 @@ local function drawMover(mover, wanted, saveIds)
 			table.insert(lines, ("MOVER loop  %gs, wait %gs"):format(time, num(mover, "MoverWait", 1)))
 		end
 
-		-- A lock: which side opens it.
-		if mover:GetAttribute("MoverLocked") == true then
-			local side = mover:GetAttribute("MoverUnlockSide")
-			local axis = mover:GetAttribute("MoverAxis")
-			local s = size
-			if axis ~= "X" and axis ~= "Z" then axis = s.X < s.Z and "X" or "Z" end
-			local facing = axis == "X" and home.RightVector or home.LookVector
-			local centre = (home * boxRel).Position
-			if side == "front" or side == "back" then
-				local toward = side == "front" and facing or -facing
-				arrow(wire("unlock"), centre, toward, 3)
-				arrow(wire("locked"), centre, -toward, 1.5)
-				table.insert(lines, ("LOCKED -- unlocks from the %s (green)"):format(side))
-			else
-				arrow(wire("locked"), centre, facing, 1.5)
-				arrow(wire("locked"), centre, -facing, 1.5)
-				table.insert(lines, "LOCKED both sides -- a console (MoverUnlock) or a script")
-			end
+	end
+
+	-- A lock: which side opens it.
+	if cats.locks and mover:GetAttribute("MoverLocked") == true then
+		local side = mover:GetAttribute("MoverUnlockSide")
+		local axis = mover:GetAttribute("MoverAxis")
+		local s = size
+		if axis ~= "X" and axis ~= "Z" then axis = s.X < s.Z and "X" or "Z" end
+		local facing = axis == "X" and home.RightVector or home.LookVector
+		local centre = (home * boxRel).Position
+		if side == "front" or side == "back" then
+			local toward = side == "front" and facing or -facing
+			arrow(wire("unlock"), centre, toward, 3)
+			arrow(wire("locked"), centre, -toward, 1.5)
+			table.insert(lines, ("LOCKED -- unlocks from the %s (green)"):format(side))
+		else
+			arrow(wire("locked"), centre, facing, 1.5)
+			arrow(wire("locked"), centre, -facing, 1.5)
+			table.insert(lines, "LOCKED both sides -- a console (MoverUnlock) or a script")
 		end
 	end
 
 	local colour = nil
-	if mover:GetAttribute("SaveState") == true then
+	if cats.saved and mover:GetAttribute("SaveState") == true then
 		local id = saveIdOf(mover)
 		local dup = (saveIds[id] or 0) > 1
 		table.insert(lines, (dup and "SAVED as %s -- SHARED WITH ANOTHER" or "SAVED as %s"):format(
 			mover:GetAttribute("SaveId") and id or "its path"))
 		if dup then colour = COLOURS.locked end
 	end
-	label(mover, table.concat(lines, "\n"), colour)
-	wanted.labels[mover] = true
+	if #lines > 0 then
+		label(mover, table.concat(lines, "\n"), colour)
+		wanted.labels[mover] = true
+	end
 end
 
 local function drawButton(button, wanted)
@@ -292,8 +309,11 @@ local function drawLadder(part)
 	arrow(w, c - axis * half, -axis, 1.5)
 end
 
-function DebugView.Sync(parent, on)
+-- `cats`: [key] = false for what is switched off (CATEGORIES); all on when nil.
+function DebugView.Sync(parent, on, catsOff)
 	folder = parent
+	local cats = {}
+	for _, c in ipairs(DebugView.CATEGORIES) do cats[c.key] = not (catsOff and catsOff[c.key] == false) end
 	for _, w in pairs(wires) do
 		if w.Parent then w:Clear() end
 	end
@@ -310,12 +330,12 @@ function DebugView.Sync(parent, on)
 			end
 		end
 		for _, mover in ipairs(CollectionService:GetTagged("Mover")) do
-			if inWorld(mover) then drawMover(mover, wanted, saveIds) end
+			if inWorld(mover) then drawMover(mover, wanted, saveIds, cats) end
 		end
 		for _, button in ipairs(CollectionService:GetTagged("GlacierUse")) do
 			if inWorld(button) and not wanted.labels[button] then
-				drawButton(button, wanted)
-				if not wanted.labels[button] and button:GetAttribute("SaveState") == true then
+				if cats.calls then drawButton(button, wanted) end
+				if cats.saved and not wanted.labels[button] and button:GetAttribute("SaveState") == true then
 					local id = saveIdOf(button)
 					local dup = (saveIds[id] or 0) > 1
 					label(button, ("SAVED %s as %s%s"):format(tostring(button:GetAttribute("SaveAttributes") or "?"),
@@ -325,14 +345,20 @@ function DebugView.Sync(parent, on)
 				end
 			end
 		end
-		for _, part in ipairs(CollectionService:GetTagged("Trigger")) do
-			if inWorld(part) then drawTrigger(part, wanted) end
+		if cats.triggers then
+			for _, part in ipairs(CollectionService:GetTagged("Trigger")) do
+				if inWorld(part) then drawTrigger(part, wanted) end
+			end
 		end
-		for _, part in ipairs(CollectionService:GetTagged("Ladder")) do
-			if inWorld(part) then drawLadder(part) end
+		if cats.ladders then
+			for _, part in ipairs(CollectionService:GetTagged("Ladder")) do
+				if inWorld(part) then drawLadder(part) end
+			end
 		end
-		for _, part in ipairs(CollectionService:GetTagged("Water")) do
-			if inWorld(part) and part:IsA("BasePart") then boxLines(wire("water"), part.CFrame, part.Size) end
+		if cats.water then
+			for _, part in ipairs(CollectionService:GetTagged("Water")) do
+				if inWorld(part) and part:IsA("BasePart") then boxLines(wire("water"), part.CFrame, part.Size) end
+			end
 		end
 	end
 	for mover, ghost in pairs(ghosts) do

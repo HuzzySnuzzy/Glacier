@@ -39,6 +39,7 @@ local ARROW = Color3.fromRGB(255, 150, 60)
 local MAX_LABELS = 400
 local SETTING = "GlacierDevTools_labels"
 local DEBUG_SETTING = "GlacierDevTools_debug"
+local CATS_SETTING = "GlacierDevTools_debugCats"
 
 local plugin
 local folder = nil
@@ -51,6 +52,7 @@ local labels = {}      -- [inst] = BillboardGui
 local generation = 0
 local labelsOn = false
 local debugOn = false
+local catsOff = {}      -- [category] = false: switched off on the scene's panel
 
 function Overlay.Init(p)
 	plugin = p
@@ -58,6 +60,23 @@ function Overlay.Init(p)
 	labelsOn = ok and saved == true
 	local okD, savedD = pcall(function() return plugin:GetSetting(DEBUG_SETTING) end)
 	debugOn = okD and savedD == true
+	local okC, savedC = pcall(function() return plugin:GetSetting(CATS_SETTING) end)
+	if okC and type(savedC) == "table" then
+		for k, v in pairs(savedC) do
+			if type(k) == "string" and v == false then catsOff[k] = false end
+		end
+	end
+end
+
+-- A debug category (DebugView.CATEGORIES) shown or not.
+function Overlay.CategoryOn(key)
+	return catsOff[key] ~= false
+end
+
+function Overlay.SetCategory(key, on)
+	catsOff[key] = (on == false) and false or nil
+	if plugin then pcall(function() plugin:SetSetting(CATS_SETTING, catsOff) end) end
+	if folder then DebugView.Sync(folder, debugOn, catsOff) end
 end
 
 function Overlay.DebugOn()
@@ -314,7 +333,7 @@ function Overlay.SetDebug(on)
 	if plugin then pcall(function() plugin:SetSetting(DEBUG_SETTING, debugOn) end) end
 	if folder then
 		syncLabels()
-		DebugView.Sync(folder, debugOn)
+		DebugView.Sync(folder, debugOn, catsOff)
 	end
 end
 
@@ -356,7 +375,7 @@ function Overlay.SetEnabled(on)
 				syncSpawns()
 				syncRegions()
 				syncLabels()
-				DebugView.Sync(folder, debugOn)
+				DebugView.Sync(folder, debugOn, catsOff)
 			end)
 			if not ok then warn("[Glacier Dev Tools] overlay: " .. tostring(err)) end
 			task.wait(0.5)

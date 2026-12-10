@@ -60,6 +60,7 @@ local Maps = require(script.Maps)
 local Packs = require(script.Packs)
 local Check = require(script.Check)
 local Overlay = require(script.Overlay)
+local SceneHud = require(script.SceneHud)
 local Behaviors = require(script.Behaviors)
 local Create = require(script.Create)
 local Regions = require(script.Regions)
@@ -313,12 +314,14 @@ local function renderTag()
 	local on = Overlay.LabelsOn()
 	UI.Button(head, on and "Labels: on" or "Labels: off", function()
 		Overlay.SetLabels(not Overlay.LabelsOn())
+		SceneHud.Refresh()
 		build()
 	end, { width = 100, active = on })
 	-- Everything the engine will do with the map, drawn over it (DebugView).
 	local dbg = Overlay.DebugOn()
 	UI.Button(head, dbg and "Debug: on" or "Debug: off", function()
 		Overlay.SetDebug(not Overlay.DebugOn())
+		SceneHud.Refresh()
 		build()
 	end, { width = 100, active = dbg })
 
@@ -1314,11 +1317,33 @@ end
 -- WIRING
 --=====================================================================
 
+-- The overlay draws while the panel is open, and -- switched on from the
+-- scene's own panel (SceneHud) -- the debug view or the labels while it is
+-- closed.
+local function overlayWanted()
+	return widget.Enabled or Overlay.DebugOn() or Overlay.LabelsOn()
+end
+
 local function onEnabled()
 	button:SetActive(widget.Enabled)
-	Overlay.SetEnabled(widget.Enabled)
+	Overlay.SetEnabled(overlayWanted())
 	if widget.Enabled then build() end
 end
+
+local function sceneChanged()
+	Overlay.SetEnabled(overlayWanted())
+	if widget.Enabled then build() end
+end
+SceneHud.Init(plugin, sceneChanged)
+
+-- A shortcut you can bind (File > Advanced > Customize Shortcuts).
+local debugAction = plugin:CreatePluginAction("GlacierToggleDebug", "Glacier: debug view",
+	"Show or hide Glacier's debug view on the scene", "", true)
+debugAction.Triggered:Connect(function()
+	Overlay.SetDebug(not Overlay.DebugOn())
+	SceneHud.Refresh()
+	sceneChanged()
+end)
 
 button.Click:Connect(function()
 	widget.Enabled = not widget.Enabled
@@ -1348,6 +1373,7 @@ end)
 plugin.Unloading:Connect(function()
 	Regions.StopPick()
 	Overlay.SetEnabled(false)
+	SceneHud.Destroy()
 end)
 
 onEnabled()
