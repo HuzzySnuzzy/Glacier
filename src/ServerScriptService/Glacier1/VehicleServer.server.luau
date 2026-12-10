@@ -898,7 +898,7 @@ Config.Command("vehicle_remove", {
 
 		local model = seatOf(plr)
 		if not model then
-			local origin = Glacier.PositionOf(plr)
+			local origin = Glacier.PositionOf(plr, "player")
 			if not origin then return false, "you have no body" end
 
 			local best, bestDist

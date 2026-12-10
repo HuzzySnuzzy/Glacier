@@ -434,7 +434,7 @@ onSignal("Used", function(plr, inst)
 	local mover = Movers.Of(inst)
 	if mover and (mover:GetAttribute("MoverMode") or "loop") == "toggle"
 		and mover:GetAttribute("MoverUse") ~= false then
-		local lock = Movers.LockFor(mover, Glacier.PositionOf(plr))
+		local lock = Movers.LockFor(mover, Glacier.PositionOf(plr, "player"))
 		if lock == "unlock" then
 			API.Lock(mover, false)
 			Glacier.Tell(plr, "Unlocked -- it opens from both sides now")

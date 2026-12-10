@@ -236,7 +236,7 @@ end
 -- A grid going or coming back is heard by everyone standing on it.
 local function announce(code, on)
 	for _, plr in ipairs(Players:GetPlayers()) do
-		local ok, at = pcall(Glacier.PositionOf, plr)
+		local ok, at = pcall(Glacier.PositionOf, plr, "player")
 		if ok and typeof(at) == "Vector3" and Power.GridAt(at) == code then
 			pcall(Glacier.SoundKeyAt, on and "power_up" or "power_down", at)
 		end

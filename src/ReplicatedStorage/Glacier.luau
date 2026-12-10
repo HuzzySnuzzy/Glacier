@@ -717,9 +717,15 @@ end
 
 -- Nil rather than an error for anything with no body right now: world damage,
 -- a dead bot, a player mid-respawn. Callers shouldn't have to branch on type.
+--
+-- A PLAYER IS ALWAYS THEIR BODY, kind or no kind. Without this, a Player
+-- passed with no kind came back as itself -- not a body at all -- and every
+-- PositionOf(plr) was nil: triggers never saw anyone inside them, and a door
+-- locked on one side could not tell which side you were on.
 function Glacier.BodyOf(entity, kind)
 	if not entity then return nil end
 	if kind == "player" then return Glacier.RawBody(entity) end
+	if typeof(entity) == "Instance" and entity:IsA("Player") then return Glacier.RawBody(entity) end
 	return entity   -- a bot model is its own body
 end
 

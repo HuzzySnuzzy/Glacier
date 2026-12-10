@@ -72,7 +72,7 @@ local function everyone()
 	local out = {}
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if Glacier.IsAlive(plr) then
-			local at = Glacier.PositionOf(plr)
+			local at = Glacier.PositionOf(plr, "player")
 			if at then table.insert(out, { who = plr, kind = "player", at = at }) end
 		end
 	end
