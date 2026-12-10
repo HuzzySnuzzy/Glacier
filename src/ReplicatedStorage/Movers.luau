@@ -38,7 +38,12 @@
 --
 -- State the server keeps on it (attributes): MoverHome (the CFrame it was
 -- placed at), and for toggle: MoverAt (0 home, 1 the far end), MoverFrom and
--- MoverSince (when the current move began, shared time).
+-- MoverSince (when the current move began, on its own clock -- below).
+--
+-- HELD (no power: Power, PowerServer): MoverHeldAt is the shared time it
+-- stopped, MoverHeldFor the seconds it has spent stopped before. Its own
+-- clock is the shared clock less that, frozen while held -- so a held mover
+-- stands still on every screen, and carries on from the same spot.
 
 local CollectionService = game:GetService("CollectionService")
 
@@ -63,9 +68,16 @@ local function smooth(p)
 	return p * p * (3 - 2 * p)
 end
 
--- How far along (0 home .. 1 far end) a loop or toggle mover is at shared
--- time `now`.
-function Movers.Alpha(inst, now)
+-- Its own clock at shared time `now`: the shared clock less the time it has
+-- been held, standing still while it is held.
+function Movers.TimeOf(inst, now)
+	local held = tonumber(inst:GetAttribute("MoverHeldAt"))
+	local lost = tonumber(inst:GetAttribute("MoverHeldFor")) or 0
+	return (held or now) - lost
+end
+
+-- How far along on its own clock `t`.
+local function alphaAt(inst, now)
 	local mode = inst:GetAttribute("MoverMode") or "loop"
 	local time = math.max(num(inst:GetAttribute("MoverTime"), 3), 0.01)
 	local ease = inst:GetAttribute("MoverEase") ~= false
@@ -97,16 +109,23 @@ function Movers.Alpha(inst, now)
 	return p
 end
 
+-- How far along (0 home .. 1 far end) a loop or toggle mover is at shared
+-- time `now`.
+function Movers.Alpha(inst, now)
+	return alphaAt(inst, Movers.TimeOf(inst, now))
+end
+
 -- Where it is at shared time `now` (its pivot's CFrame), or nil without a home.
 function Movers.CFrameAt(inst, now)
 	local home = inst:GetAttribute("MoverHome")
 	if typeof(home) ~= "CFrame" then return nil end
 	local mode = inst:GetAttribute("MoverMode") or "loop"
+	local t = Movers.TimeOf(inst, now)
 	if mode == "spin" then
 		local rate = num(inst:GetAttribute("MoverSpin"), 30)
-		return home * CFrame.Angles(0, math.rad((now * rate) % 360), 0)
+		return home * CFrame.Angles(0, math.rad((t * rate) % 360), 0)
 	end
-	local a = Movers.Alpha(inst, now)
+	local a = alphaAt(inst, t)
 	local offset = vec(inst:GetAttribute("MoverOffset"), Vector3.new(0, 10, 0))
 	local turn = vec(inst:GetAttribute("MoverTurn"), Vector3.zero) * a
 	return home * CFrame.new(offset * a)

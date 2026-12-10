@@ -168,10 +168,17 @@ remote.OnServerEvent:Connect(function(plr, instance)
 
 	last[plr] = now
 
+	-- Told why, and anything that wants to know hears of it too
+	-- (Registry.UseRefusedHooks: a door's locked rattle).
+	local function refuse(why)
+		result:FireClient(plr, instance, false, why)
+		for _, hook in ipairs(Registry.UseRefusedHooks or {}) do pcall(hook, plr, instance, why) end
+	end
+
 	for _, guard in ipairs(Registry.UseGuards) do
 		local ok, why = pcall(guard, plr, instance, at)
 		if ok and type(why) == "string" and why ~= "" then
-			result:FireClient(plr, instance, false, why)
+			refuse(why)
 			return
 		end
 	end
@@ -182,7 +189,7 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	for _, name in ipairs(unknownB) do table.insert(unknownA, name) end
 	local why = shortOf(plr, instance, requires, consumes, unknownA)
 	if why then
-		result:FireClient(plr, instance, false, why)
+		refuse(why)
 		return
 	end
 	if cooldown > 0 then readyAt[instance] = GameClock.Now() + cooldown end

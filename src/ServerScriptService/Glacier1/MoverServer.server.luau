@@ -31,6 +31,16 @@
 -- MoverUnlock = true -- a security console: it unlocks it, and sends it on if
 -- it has a MoverGoTo. With SaveState, being unlocked is kept too.
 --
+-- SOUNDS, on a toggle mover (a door; a lift on call):
+--   Open    it starts toward its far end       Shut    it got back home
+--   Close   it starts back home                Locked  a use was refused
+--   Unlock / Lock   its lock changed           Stop    it arrived anywhere
+-- Each plays the SoundKeys key door_<what> (placeholders until swapped
+-- there), or the key named by MoverSound<What> on the mover -- "none" for
+-- silence. Stop has no default. MoverSounds = false: none of them. A call
+-- button or card reader that is refused plays its own MoverSoundLocked, or
+-- door_locked.
+--
 -- Glacier.MoverSet(x, at), Glacier.MoverToggle(x), Glacier.MoverAt(x),
 -- Glacier.MoverLock(x, locked).
 
@@ -42,6 +52,7 @@ local Config    = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier   = require(ReplicatedStorage:WaitForChild("Glacier"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local Movers    = require(ReplicatedStorage:WaitForChild("Movers"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
 
@@ -73,6 +84,49 @@ local function updateVerb(mover)
 end
 
 --=====================================================================
+-- SOUNDS
+--=====================================================================
+
+local DEFAULT_SOUND = {
+	Open = "door_open", Close = "door_close", Shut = "door_shut",
+	Locked = "door_locked", Unlock = "door_unlock", Lock = "door_lock",
+}
+
+local function centreOf(inst)
+	if inst:IsA("Model") then return (inst:GetBoundingBox()).Position end
+	if inst:IsA("BasePart") then return inst.Position end
+	return nil
+end
+
+-- `what`: Open, Close, Shut, Locked, Unlock, Lock or Stop.
+local function sound(inst, what)
+	if inst:GetAttribute("MoverSounds") == false then return end
+	local key = inst:GetAttribute("MoverSound" .. what)
+	if key == nil then key = DEFAULT_SOUND[what] end
+	if type(key) ~= "string" or key == "" or key == "none" then return end
+	if not SoundKeys.Defs[key] then
+		warn(("[Movers] %s: MoverSound%s %q is not a SoundKeys key"):format(inst:GetFullName(), what, key))
+		return
+	end
+	local at = centreOf(inst)
+	if at then Glacier.SoundKeyAt(key, at) end
+end
+
+-- Once it gets where it is going, if it is still going there then: Shut on
+-- getting home, Stop on getting anywhere. On the shared clock, so it keeps
+-- time with host_timescale.
+local function soundOnArrival(mover, since, dur, to)
+	task.spawn(function()
+		while Movers.TimeOf(mover, GameClock.Shared()) < since + dur do
+			task.wait(0.05)
+			if mover:GetAttribute("MoverSince") ~= since or not mover.Parent then return end
+		end
+		if to <= 0 then sound(mover, "Shut") end
+		sound(mover, "Stop")
+	end)
+end
+
+--=====================================================================
 -- MOVING
 --=====================================================================
 
@@ -92,21 +146,50 @@ function API.Set(mover, at, instant)
 		return false, "only a toggle mover is sent somewhere"
 	end
 	at = math.clamp(tonumber(at) or 0, 0, 1)
-	local now = GameClock.Shared()
-	local here = instant and at or Movers.Alpha(mover, now)
+	-- On its own clock, which stands still while it is held (no power).
+	local now = Movers.TimeOf(mover, GameClock.Shared())
+	local here = instant and at or Movers.Alpha(mover, GameClock.Shared())
+	local heading = tonumber(mover:GetAttribute("MoverAt")) or 0
 	mover:SetAttribute("MoverFrom", here)
 	mover:SetAttribute("MoverAt", at)
 	mover:SetAttribute("MoverSince", instant and -1e9 or now)
 	updateVerb(mover)
+	-- Set off: heard only when it is somewhere new it is heading (sent again
+	-- the way it was already going, it carries on quietly).
+	if not instant and math.abs(at - here) > 1e-3 then
+		if math.abs(at - heading) > 1e-3 then sound(mover, at > here and "Open" or "Close") end
+		local time = math.max(tonumber(mover:GetAttribute("MoverTime")) or 3, 0.01)
+		soundOnArrival(mover, now, time * math.max(math.abs(at - here), 0.05), at)
+	end
 	return true
 end
 
--- Locked (true) or unlocked (false).
-function API.Lock(mover, locked)
+-- Locked (true) or unlocked (false). `quiet`: no sound (a restored save).
+function API.Lock(mover, locked, quiet)
 	if typeof(mover) ~= "Instance" then return false, "not a mover" end
 	mover = Movers.Of(mover) or mover
+	local was = mover:GetAttribute("MoverLocked") == true
 	mover:SetAttribute("MoverLocked", locked == true)
 	updateVerb(mover)
+	if not quiet and was ~= (locked == true) then sound(mover, locked and "Lock" or "Unlock") end
+	return true
+end
+
+-- Stopped where it is (true), or carrying on (false): its own clock stands
+-- still while it is held (Movers.TimeOf). PowerServer holds a mover that
+-- needs power while its grid is off.
+function API.Hold(mover, held)
+	if typeof(mover) ~= "Instance" then return false, "not a mover" end
+	mover = Movers.Of(mover) or mover
+	local now = GameClock.Shared()
+	local at = tonumber(mover:GetAttribute("MoverHeldAt"))
+	if held and not at then
+		mover:SetAttribute("MoverHeldAt", now)
+	elseif not held and at then
+		local lost = (tonumber(mover:GetAttribute("MoverHeldFor")) or 0) + (now - at)
+		mover:SetAttribute("MoverHeldFor", lost)
+		mover:SetAttribute("MoverHeldAt", nil)
+	end
 	return true
 end
 
@@ -188,7 +271,7 @@ local function restore(inst, entry)
 		API.Set(inst, entry.at, true)
 	end
 	if Movers.Of(inst) == inst and type(entry.locked) == "boolean" then
-		API.Lock(inst, entry.locked)
+		API.Lock(inst, entry.locked, true)
 	end
 	if type(entry.attrs) == "table" then
 		local any = false
@@ -309,6 +392,30 @@ table.insert(Registry.UseGuards, function(_plr, inst, at)
 	return nil
 end)
 
+-- A refused use (locked, no keycard, no power) of a door or of a button that
+-- calls one: the button's own sound if it names one, else the door's.
+Registry.UseRefusedHooks = Registry.UseRefusedHooks or {}
+table.insert(Registry.UseRefusedHooks, function(_plr, inst)
+	local mover = Movers.Of(inst)
+	if mover and (mover:GetAttribute("MoverMode") or "loop") == "toggle" then
+		sound(mover, "Locked")
+		return
+	end
+	local called = calledBy(inst)
+	if called then
+		if inst:GetAttribute("MoverSoundLocked") ~= nil or inst:GetAttribute("MoverSounds") ~= nil then
+			sound(inst, "Locked")
+		else
+			local at = centreOf(inst)
+			if at and called:GetAttribute("MoverSounds") ~= false then
+				local key = called:GetAttribute("MoverSoundLocked")
+				if key == nil then key = DEFAULT_SOUND.Locked end
+				if type(key) == "string" and SoundKeys.Defs[key] then Glacier.SoundKeyAt(key, at) end
+			end
+		end
+	end
+end)
+
 onSignal("Used", function(plr, inst)
 	if typeof(inst) ~= "Instance" then return end
 	-- A call button (or a console that unlocks it).
@@ -336,6 +443,11 @@ onSignal("Used", function(plr, inst)
 		end
 	end
 end)
+
+-- For PowerServer: the mover a button calls, and saving a thing that was
+-- marked SaveState after it arrived.
+API.CalledBy = calledBy
+API.Track = track
 
 onSignal("SaveLoaded", function(plr)
 	if plr ~= nil then return end

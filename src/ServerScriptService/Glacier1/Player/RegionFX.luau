@@ -35,7 +35,7 @@ local RegionFX = {}
 
 local STEP = 0.15
 
-local Regions, Fields
+local Regions, Fields, Power
 local started = false
 
 --=====================================================================
@@ -161,14 +161,47 @@ local function stepFades()
 	end
 end
 
+-- NO POWER: where your grid is off (Power), the place's light is taken
+-- down by its Power_Dark (0.7) -- ambient toward black, the sun dimmer, the
+-- exposure lower -- faded like any other change of region. Lights on the
+-- grid are switched off by the server; this is the room around them.
+local DARKEN = { Ambient = "colour", OutdoorAmbient = "colour", Brightness = "scale", ExposureCompensation = "stops" }
+
+local function darknessOf(stack)
+	if not Power then return 0 end
+	local grid = Regions.Value(stack, "Power_Grid")
+	if not Power.Clean(grid) or Power.IsOn(grid) then return 0 end
+	local amount = tonumber((Regions.Value(stack, "Power_Dark")))
+	if amount == nil then amount = 0.7 end
+	return math.clamp(amount, 0, 1)
+end
+
+local function darken(how, value, dark)
+	if how == "colour" and typeof(value) == "Color3" then return value:Lerp(Color3.new(), dark) end
+	if how == "scale" and type(value) == "number" then return value * (1 - dark) end
+	if how == "stops" and type(value) == "number" then return value - 2 * dark end
+	return value
+end
+
 local function applyLook(stack, fade)
 	local now = GameClock.Now()
+	local dark = darknessOf(stack)
 	for _, group in ipairs(Fields.groups) do
 		if group.target ~= "Ambience" and not group.world then
 			for _, field in ipairs(group.fields) do
 				local raw = Regions.Value(stack, field.attr)
 				local want = nil
 				if raw ~= nil then want = convert(field, raw) end
+				local how = group.target == "Lighting" and dark > 0 and DARKEN[field.prop]
+				if how then
+					-- From what it would be with the power on: the region's
+					-- value, or the place's own one underneath.
+					local per = managed[Lighting]
+					local held = per and per[field.prop]
+					local base = want
+					if base == nil then base = held and held.base or Lighting[field.prop] end
+					want = darken(how, base, dark)
+				end
 				local obj = targetOf(group.target, want ~= nil)
 				local per = obj and managed[obj]
 				local e = per and per[field.prop]
@@ -340,6 +373,8 @@ function RegionFX.Init()
 	started = true
 	Regions = require(ReplicatedStorage:WaitForChild("Regions"))
 	Fields = Regions.Fields
+	local ok, power = pcall(require, ReplicatedStorage:WaitForChild("Power", 10))
+	Power = ok and power or nil
 	RunService.Heartbeat:Connect(function()
 		stepFades()
 		stepAmbience()

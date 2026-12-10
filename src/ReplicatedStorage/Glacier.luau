@@ -233,6 +233,7 @@ local MODULES = {
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
 	Movers       = { vm = "server", get = registryEntry("Movers") },
+	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
 local cache = {}
@@ -537,6 +538,26 @@ function Glacier.MoverSet(x, at, instant) return movers("MoverSet").Set(x, at, i
 function Glacier.MoverToggle(x) return movers("MoverToggle").Toggle(x) end
 function Glacier.MoverAt(x) return movers("MoverAt").At(x) end
 function Glacier.MoverLock(x, locked) return movers("MoverLock").Lock(x, locked) end
+
+-- POWER GRIDS (PowerServer; ReplicatedStorage.Power). A grid is a code that
+-- regions share (Power_Grid): cut it and every place on it goes dark.
+-- PowerOn and GridOf work on either side; SetPower on the server: true holds
+-- the grid on, false cuts it, nil hands it back to its breakers and
+-- generators. Kept in the world save.
+local function powerModule()
+	return require(ReplicatedStorage:WaitForChild("Power"))
+end
+function Glacier.PowerOn(grid) return powerModule().IsOn(grid) end
+function Glacier.GridOf(x)
+	if typeof(x) == "Vector3" then return powerModule().GridAt(x) end
+	return powerModule().GridOf(x)
+end
+function Glacier.SetPower(grid, on)
+	requireServer("SetPower")
+	local api = resolve("Power", true) or Glacier.Await("Power", 10)
+		or error("[Glacier] PowerServer is not running", 2)
+	return api.Set(grid, on)
+end
 function Glacier.IsSaving(plr)
 	local api = saves("IsSaving")
 	if plr then return api.PlayerSaving(plr) end
@@ -1152,6 +1173,11 @@ local SIGNALS = {
 	-- (plr) when a player's save is loaded; (nil) when the world's is.
 	SaveLoaded = { vm = "server", get = function()
 		local e = ReplicatedStorage:FindFirstChild("OnSaveLoaded")
+		return e and e.Event or nil
+	end },
+	-- (grid, on) when a power grid goes off or comes back (PowerServer).
+	PowerChanged = { vm = "server", get = function()
+		local e = ReplicatedStorage:FindFirstChild("OnPowerChanged")
 		return e and e.Event or nil
 	end },
 	-- (plr | nil, why) just before a save is written: put what you keep

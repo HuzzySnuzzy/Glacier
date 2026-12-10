@@ -22,9 +22,13 @@
 --   HurtCause       what killed them, for the feed ("hazard")
 --   TriggerMessage  told to a player as they come in
 --   TriggerVisible  true: keep its look in play; otherwise it is invisible
+--   NeedsPower      true: does nothing while its power grid is off (Power):
+--                   a laser fence, an electrified floor
 --
 -- Who is "in": the middle of their body (the server's view of it: the
 -- puppet's root), against the trigger's own box, rotated as it is.
+
+local Power = require(script.Parent:WaitForChild("Power"))
 
 local Triggers = {}
 
@@ -39,6 +43,7 @@ end
 
 function Triggers.Enabled(part)
 	return part:GetAttribute("TriggerEnabled") ~= false and part:GetAttribute("TriggerSpent") ~= true
+		and not Power.Blocked(part)
 end
 
 -- Does it care about this kind? ("player" | "npc")

@@ -13,6 +13,10 @@
 --   LADDERS       the faces you climb (brown arrows).
 --   WATER         its volume (blue).
 --   SAVED THINGS  what they are saved as; two under one id, in red.
+--   POWER         each region's grid code on its box (purple, the code in a
+--                 colour of its own, so two regions on one grid match);
+--                 breakers, generators and emergency lights, and the grid
+--                 each is on; "needs power" on doors, buttons and triggers.
 --
 -- Worked out here from the attributes, as the engine works them out
 -- (ReplicatedStorage.Movers) -- not by requiring the engine, whose clock
@@ -32,6 +36,7 @@ DebugView.CATEGORIES = {
 	{ key = "ladders", label = "Ladders", colour = Color3.fromRGB(190, 130, 70) },
 	{ key = "water", label = "Water", colour = Color3.fromRGB(70, 140, 255) },
 	{ key = "saved", label = "Saved state", colour = Color3.fromRGB(255, 235, 170) },
+	{ key = "power", label = "Power grids", colour = Color3.fromRGB(190, 120, 255) },
 }
 
 local COLOURS = {
@@ -42,6 +47,7 @@ local COLOURS = {
 	trigger = Color3.fromRGB(255, 150, 40),
 	ladder = Color3.fromRGB(190, 130, 70),
 	water = Color3.fromRGB(70, 140, 255),
+	power = Color3.fromRGB(190, 120, 255),
 }
 
 local wires = {}     -- [colour name] = WireframeHandleAdornment
@@ -102,9 +108,13 @@ local function arrow(w, from, dir, length)
 	w:AddLine(to, to - dir * 0.8 - side)
 end
 
-local function label(inst, text, colour)
+-- `at`: for a thing with no part of its own (a region), where to put it.
+local function label(inst, text, colour, at)
 	local adornee = inst:IsA("BasePart") and inst
 		or (inst:IsA("Model") and (inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)))
+		or (inst:IsA("Light") and inst.Parent and inst.Parent:IsA("BasePart") and inst.Parent)
+		or nil
+	if not adornee and at then adornee = workspace.Terrain end
 	if not adornee then return end
 	local gui = labels[inst]
 	if not gui or not gui.Parent then
@@ -125,7 +135,11 @@ local function label(inst, text, colour)
 		labels[inst] = gui
 	end
 	gui.Adornee = adornee
-	gui.StudsOffsetWorldSpace = Vector3.new(0, adornee.Size.Y / 2 + 1.6, 0)
+	if adornee == workspace.Terrain then
+		gui.StudsOffsetWorldSpace = at
+	else
+		gui.StudsOffsetWorldSpace = Vector3.new(0, adornee.Size.Y / 2 + 1.6, 0)
+	end
 	local t = gui:FindFirstChildWhichIsA("TextLabel")
 	if t then
 		if t.Text ~= text then t.Text = text end
@@ -166,6 +180,128 @@ local function calledBy(inst)
 		scope = scope.Parent
 	end
 	return nil
+end
+
+--=====================================================================
+-- POWER (the engine's rule, from the attributes: ReplicatedStorage.Power)
+--=====================================================================
+
+local function regionBox(region)
+	local a, b = region:GetAttribute("Min"), region:GetAttribute("Max")
+	if typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" then return nil end
+	local lo = Vector3.new(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
+	local hi = Vector3.new(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
+	return lo, hi
+end
+
+local function code(v)
+	if type(v) ~= "string" then return nil end
+	v = v:match("^%s*(.-)%s*$")
+	return v ~= "" and v or nil
+end
+
+-- The grid where `point` is: the top region of its stack that sets one.
+local function gridAt(point)
+	if typeof(point) ~= "Vector3" then return nil end
+	local hits, defaults = {}, {}
+	for _, region in ipairs(CollectionService:GetTagged("GlacierRegion")) do
+		if region:GetAttribute("IsDefault") == true then
+			if region:IsDescendantOf(workspace) then table.insert(defaults, 1, region) else table.insert(defaults, region) end
+		elseif region:IsDescendantOf(workspace) then
+			local lo, hi = regionBox(region)
+			if lo and point.X >= lo.X and point.X <= hi.X and point.Y >= lo.Y and point.Y <= hi.Y
+				and point.Z >= lo.Z and point.Z <= hi.Z then
+				local d = hi - lo
+				table.insert(hits, { region = region, p = tonumber(region:GetAttribute("Priority")) or 0, v = d.X * d.Y * d.Z })
+			end
+		end
+	end
+	table.sort(hits, function(x, y) if x.p ~= y.p then return x.p > y.p end return x.v < y.v end)
+	for _, h in ipairs(hits) do
+		local g = code(h.region:GetAttribute("Power_Grid"))
+		if g then return g end
+	end
+	for _, region in ipairs(defaults) do
+		local g = code(region:GetAttribute("Power_Grid"))
+		if g then return g end
+	end
+	return nil
+end
+
+local function inheritedAttr(inst, attr)
+	local x = inst
+	while x and x ~= workspace and x ~= game do
+		local v = x:GetAttribute(attr)
+		if v ~= nil and not (type(v) == "string" and v:match("^%s*$")) then return v end
+		x = x.Parent
+	end
+	return nil
+end
+
+local function gridOf(inst)
+	local set = code(inheritedAttr(inst, "PowerGrid"))
+	if set then return set end
+	local x = inst
+	while x and x ~= game do
+		if x:IsA("Model") then return gridAt((x:GetBoundingBox()).Position) end
+		if x:IsA("BasePart") then return gridAt(x.Position) end
+		if x:IsA("Attachment") then return gridAt(x.WorldPosition) end
+		x = x.Parent
+	end
+	return nil
+end
+
+-- One colour per grid code, the same every time.
+local function gridColour(g)
+	local h = 0
+	for i = 1, #g do h = (h * 31 + string.byte(g, i)) % 360 end
+	return Color3.fromHSV(h / 360, 0.55, 1)
+end
+
+-- "needs power (grid B)", for a thing's label; nil when it does not.
+local function powerNote(inst)
+	if inheritedAttr(inst, "NeedsPower") ~= true then return nil end
+	local g = gridOf(inst)
+	return g and ("NEEDS POWER  (grid %s)"):format(g) or "NEEDS POWER  -- but it is on no grid"
+end
+
+local function drawPower(wanted)
+	for _, region in ipairs(CollectionService:GetTagged("GlacierRegion")) do
+		local g = code(region:GetAttribute("Power_Grid"))
+		if g and region:IsDescendantOf(workspace) and region:GetAttribute("IsDefault") ~= true then
+			local lo, hi = regionBox(region)
+			if lo then
+				local mid = (lo + hi) / 2
+				boxLines(wire("power"), CFrame.new(mid), hi - lo)
+				local dark = tonumber(region:GetAttribute("Power_Dark"))
+				label(region, ("GRID %s%s"):format(g, dark and ("  (dark %g)"):format(dark) or ""),
+					gridColour(g), Vector3.new(mid.X, hi.Y + 1, mid.Z))
+				wanted.labels[region] = true
+			end
+		end
+	end
+	for _, tag in ipairs({ "PowerBreaker", "PowerSource" }) do
+		for _, switch in ipairs(CollectionService:GetTagged(tag)) do
+			if inWorld(switch) then
+				local g = gridOf(switch)
+				local state = switch:GetAttribute("PowerBroken") == true and "BROKEN" or
+					(switch:GetAttribute("PowerOn") == false and "off" or "on")
+				local repair = switch:GetAttribute("PowerRepair")
+				local text = ("%s  grid %s  %s%s"):format(tag == "PowerBreaker" and "BREAKER" or "GENERATOR",
+					g or "?? (none)", state,
+					(state == "BROKEN" and type(repair) == "string" and repair ~= "") and ("  (mend: " .. repair .. ")") or "")
+				label(switch, text, g and gridColour(g) or COLOURS.locked)
+				wanted.labels[switch] = true
+			end
+		end
+	end
+	for _, inst in ipairs(CollectionService:GetTagged("EmergencyLight")) do
+		if inWorld(inst) and not wanted.labels[inst] then
+			local g = gridOf(inst)
+			label(inst, ("EMERGENCY  grid %s"):format(g or "?? (none)"), g and gridColour(g) or COLOURS.locked)
+			wanted.labels[inst] = true
+		end
+	end
 end
 
 local function drawMover(mover, wanted, saveIds, cats)
@@ -245,6 +381,11 @@ local function drawMover(mover, wanted, saveIds, cats)
 		end
 	end
 
+	if cats.power then
+		local note = powerNote(mover)
+		if note then table.insert(lines, note) end
+	end
+
 	local colour = nil
 	if cats.saved and mover:GetAttribute("SaveState") == true then
 		local id = saveIdOf(mover)
@@ -259,10 +400,17 @@ local function drawMover(mover, wanted, saveIds, cats)
 	end
 end
 
-local function drawButton(button, wanted)
+local function drawButton(button, wanted, cats)
 	local link = button:FindFirstChild("Mover")
 	local named = button:GetAttribute("CallMover")
-	if not (link and link:IsA("ObjectValue")) and not (type(named) == "string" and named ~= "") then return end
+	if not cats.calls or not (link and link:IsA("ObjectValue")) and not (type(named) == "string" and named ~= "") then
+		local note = cats.power and powerNote(button)
+		if note then
+			label(button, note, COLOURS.power)
+			wanted.labels[button] = true
+		end
+		return
+	end
 	local mover = calledBy(button)
 	local pivot = pivotAndSize(button)
 	if not pivot then return end
@@ -272,6 +420,8 @@ local function drawButton(button, wanted)
 		local goTo = button:GetAttribute("MoverGoTo")
 		local text = ("%s -> %s%s"):format(button:GetAttribute("MoverUnlock") == true and "CONSOLE (unlocks)" or "CALL",
 			mover.Name, type(goTo) == "number" and (" (to " .. tostring(goTo) .. ")") or " (other end)")
+		local note = cats.power and powerNote(button)
+		if note then text = text .. "\n" .. note end
 		label(button, text, COLOURS.call)
 	else
 		label(button, ("CALL -> %s: no mover of that name"):format(tostring(named or "?")), COLOURS.locked)
@@ -279,7 +429,7 @@ local function drawButton(button, wanted)
 	wanted.labels[button] = true
 end
 
-local function drawTrigger(part, wanted)
+local function drawTrigger(part, wanted, cats)
 	if not part:IsA("BasePart") then return end
 	boxLines(wire("trigger"), part.CFrame, part.Size)
 	local bits = { "TRIGGER " .. tostring(part:GetAttribute("TriggerFor") or "players") }
@@ -290,6 +440,9 @@ local function drawTrigger(part, wanted)
 	if part:GetAttribute("TriggerOnce") == true then table.insert(bits, "once") end
 	if part:GetAttribute("TriggerEnabled") == false then table.insert(bits, "OFF") end
 	if part:FindFirstChild("Behavior") then table.insert(bits, "+script") end
+	if cats and cats.power and part:GetAttribute("NeedsPower") == true then
+		table.insert(bits, "needs power (" .. tostring(gridOf(part) or "no grid") .. ")")
+	end
 	local message = part:GetAttribute("TriggerMessage")
 	local text = table.concat(bits, "  ")
 	if type(message) == "string" and message ~= "" then text = text .. "\n\"" .. message .. "\"" end
@@ -334,7 +487,7 @@ function DebugView.Sync(parent, on, catsOff)
 		end
 		for _, button in ipairs(CollectionService:GetTagged("GlacierUse")) do
 			if inWorld(button) and not wanted.labels[button] then
-				if cats.calls then drawButton(button, wanted) end
+				if cats.calls or cats.power then drawButton(button, wanted, cats) end
 				if cats.saved and not wanted.labels[button] and button:GetAttribute("SaveState") == true then
 					local id = saveIdOf(button)
 					local dup = (saveIds[id] or 0) > 1
@@ -347,7 +500,7 @@ function DebugView.Sync(parent, on, catsOff)
 		end
 		if cats.triggers then
 			for _, part in ipairs(CollectionService:GetTagged("Trigger")) do
-				if inWorld(part) then drawTrigger(part, wanted) end
+				if inWorld(part) then drawTrigger(part, wanted, cats) end
 			end
 		end
 		if cats.ladders then
@@ -355,6 +508,7 @@ function DebugView.Sync(parent, on, catsOff)
 				if inWorld(part) then drawLadder(part) end
 			end
 		end
+		if cats.power then drawPower(wanted) end
 		if cats.water then
 			for _, part in ipairs(CollectionService:GetTagged("Water")) do
 				if inWorld(part) and part:IsA("BasePart") then boxLines(wire("water"), part.CFrame, part.Size) end

@@ -56,6 +56,23 @@ SoundKeys.Defs = {
 	-- kind can have its own (sounds.death = key) or none (false).
 	death        = { ids = {"rbxassetid://9125651364"}, volume = 0.9, range = 120 },
 
+	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
+	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name
+	-- another key here ("none" for silence), MoverSounds = false silences
+	-- them all. PLACEHOLDERS: Roblox's own built-in sounds until real ones
+	-- go in -- swap the ids here and every door changes.
+	door_open    = { ids = {"rbxasset://sounds/swoosh.wav"}, volume = 0.5, range = 60, fallback = "dryfire" },   -- starts opening
+	door_close   = { ids = {"rbxasset://sounds/swoosh.wav"}, volume = 0.4, range = 60, fallback = "dryfire" },   -- starts closing
+	door_shut    = { ids = {"rbxasset://sounds/collide.wav"}, volume = 0.6, range = 70 },                        -- finished closing
+	door_locked  = { ids = {"rbxasset://sounds/clickfast.wav"}, volume = 0.6, range = 40, fallback = "dryfire" }, -- refused: locked, no keycard, no power
+	door_unlock  = { ids = {"rbxasset://sounds/electronicpingshort.wav"}, volume = 0.5, range = 40, fallback = "dryfire" },
+	door_lock    = { ids = {"rbxasset://sounds/electronicpingshort.wav"}, volume = 0.5, range = 40, fallback = "dryfire" },
+
+	-- POWER (PowerServer). Placeholders too.
+	power_down   = { ids = {"rbxasset://sounds/collide.wav"}, volume = 0.8, range = 200 },                       -- a grid goes dead: heard by everyone in it
+	power_up     = { ids = {"rbxasset://sounds/electronicpingshort.wav"}, volume = 0.6, range = 200, fallback = "dryfire" },
+	power_switch = { ids = {"rbxasset://sounds/switch.wav"}, volume = 0.6, range = 50, fallback = "dryfire" },    -- a breaker or generator thrown
+
 	-- Weapon keys. Add one per weapon; WeaponServer already speaks in keys.
 	fire_default = { ids = {"rbxasset://sounds/action_get_up.mp3"}, volume = 0.8, range = 250 },
 	dryfire      = { ids = {"rbxasset://sounds/action_get_up.mp3"}, volume = 0.3, range = 30 },

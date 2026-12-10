@@ -111,6 +111,17 @@ where each player and NPC is:
 From code: `Regions.GravityAt(point)`, `Regions.OxygenAt(point)`. The debug
 HUD's region row shows both where you are.
 
+## Power
+
+The **Power** group is not a look either:
+
+| Field | |
+|-------|---|
+| `Power_Grid` | the power grid the place is on: a code shared by every region on that grid. Cut the grid and all of them lose power together. A region inside another is on its grid unless it sets its own. |
+| `Power_Dark` | how much darker the place looks to players in it while its grid is off: 0 not at all, 1 black (0.7). |
+
+See [POWER.md](POWER.md).
+
 ## Examples
 
 - Dev_Baseplate: `The Pool` over the water demo, in blue light; in

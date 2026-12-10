@@ -150,8 +150,20 @@ use (doors, lifts with call buttons), or turning -- the same on every
 screen, and whoever stands on it rides it. Tag a part `Trigger` and its box
 runs code while someone is in it: a hazard that hurts, a message, anything
 its Behavior does. A door, and any usable thing, can keep its state in the
-world's save (`SaveState`). Dev Tools' Tag tab makes all of them in one
-press. See [docs/MOVERS.md](docs/MOVERS.md).
+world's save (`SaveState`). Doors make sounds as they open, close, refuse
+and unlock (placeholder keys in `SoundKeys`, swappable per door). Dev Tools'
+Tag tab makes all of them in one press. See [docs/MOVERS.md](docs/MOVERS.md).
+
+## Power
+
+Each region can name its power grid (`Power_Grid`); every region with the
+same code shares it, so cutting a grid blacks out all of them at once.
+Breakers (all must be on) and generators (one must run) decide it, and can
+be broken and mended with items; scripts can cut it too. With no power,
+lights go out and emergency lights come on, `NeedsPower` doors and buttons
+refuse, powered lifts stop mid-way, laser fences (`PowerHide`, `NeedsPower`
+triggers) go off, and the place goes dark for whoever is in it. See
+[docs/POWER.md](docs/POWER.md).
 
 ## Settings
 
@@ -278,7 +290,10 @@ west door, the Metal Tunnel south of it (a dead end), and the Alley, two
 36-stud brick walls open to the sky. Each has a region name; walk, talk and
 shoot in each -- and, south of the spawns (`CarSpawner`), a pad with a
 button that puts a `Car` (ReplicatedStorage.Vehicles) on it; pressed
-again, it takes its last car away and gives a fresh one.
+again, it takes its last car away and gives a fresh one -- and further south,
+`MoversDemo` and `WorldDemo` (lifts, doors, locks, triggers, gravity, air;
+docs/MOVERS.md) and `PowerDemo`, rooms on power grids with a breaker,
+generators, a powered door and lift and a laser fence (docs/POWER.md).
 
 Gamemode modules other than the ones in this repo go in
 `src/ServerScriptService/Glacier1/Gamemode/` as `.luau` files.

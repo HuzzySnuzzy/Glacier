@@ -58,6 +58,7 @@ local Interact = {}
 
 local ItemList = require(ReplicatedStorage:WaitForChild("ItemList"))
 local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
+local Power = require(ReplicatedStorage:WaitForChild("Power"))
 
 -- The tag a plugin puts on anything it wants +use to reach.
 Interact.TAG = "GlacierUse"
@@ -333,6 +334,8 @@ Interact.AddSource("tagged", function(add)
 				local body = State.playerBody
 				verb = Movers.LockFor(object, body and body.Position) == "unlock" and "Unlock" or "Locked"
 			end
+			-- No power: said before it is pressed, not only after.
+			if Power.Blocked(object) then verb = Power.DeniedText(object) end
 			add({
 				instance = object,
 				kind = "tagged",

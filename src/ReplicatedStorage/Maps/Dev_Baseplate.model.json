@@ -18951,6 +18951,3051 @@
       ]
     },
     {
+      "name": "PowerDemo",
+      "className": "Model",
+      "children": [
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              30,
+              3,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  10,
+                  6,
+                  -233
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "POWER GRIDS: rooms A, B and the laser corridor share grid DEV-A; room C is DEV-B",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "AFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              20,
+              0.2,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30.0,
+                  0.1,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.34
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ACeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              22,
+              1,
+              22
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30.0,
+                  10.5,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              9,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -36.5,
+                  5,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallN1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              9,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -23.5,
+                  5,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallNTop",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30.0,
+                  9,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              22,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30.0,
+                  5,
+                  -270.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallE0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -19.5,
+                  5,
+                  -266.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallE1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -19.5,
+                  5,
+                  -254.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallETop",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              2,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -19.5,
+                  9,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AWallW0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -40.5,
+                  5,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ALamp",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              0.4,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30.0,
+                  9.8,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.85
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 24,
+                "Brightness": 2,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PoweredDoor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              8,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30,
+                  4,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.75
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Mover"
+              ]
+            }
+          },
+          "attributes": {
+            "MoverMode": "toggle",
+            "MoverOffset": {
+              "Vector3": [
+                4,
+                0,
+                0
+              ]
+            },
+            "MoverTime": 1,
+            "MoverVerbs": "Open,Close",
+            "NeedsPower": true,
+            "SaveState": true,
+            "SaveId": "DevPoweredDoor",
+            "UseLabel": "Powered door"
+          }
+        },
+        {
+          "name": "AEmergency",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              1,
+              0.4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -39.3,
+                  8,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.15,
+              0.1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "Tags": {
+              "Tags": [
+                "EmergencyLight"
+              ]
+            }
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 18,
+                "Brightness": 1.5,
+                "Color": [
+                  1,
+                  0.15,
+                  0.1
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ASign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              1,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30,
+                  9.5,
+                  -248.6
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "ROOM A  (grid DEV-A)",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CorridorFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.2,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  0.1,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.34
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CorridorWallN",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  5,
+                  -257.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CorridorWallS",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  5,
+                  -262.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CorridorCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              1,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  10.5,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CorridorLamp",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2,
+              0.4,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  9.8,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.85
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 16,
+                "Brightness": 1.5,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LaserBeam0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.15,
+              0.15,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  1,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.1,
+              0.1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "attributes": {
+            "PowerHide": true
+          }
+        },
+        {
+          "name": "LaserBeam1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.15,
+              0.15,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  2.5,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.1,
+              0.1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "attributes": {
+            "PowerHide": true
+          }
+        },
+        {
+          "name": "LaserBeam2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.15,
+              0.15,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  4,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.1,
+              0.1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "attributes": {
+            "PowerHide": true
+          }
+        },
+        {
+          "name": "LaserBeam3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.15,
+              0.15,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  5.5,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.1,
+              0.1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "attributes": {
+            "PowerHide": true
+          }
+        },
+        {
+          "name": "LaserFence",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.8,
+              7,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  3.5,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.1,
+              0.1
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "Transparency": 1,
+            "Tags": {
+              "Tags": [
+                "Trigger"
+              ]
+            }
+          },
+          "attributes": {
+            "TriggerFor": "all",
+            "HurtPerSecond": 30,
+            "HurtCause": "laser",
+            "NeedsPower": true
+          }
+        },
+        {
+          "name": "BFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              20,
+              0.2,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  6.0,
+                  0.1,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.34
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              22,
+              1,
+              22
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  6.0,
+                  10.5,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              9,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -0.5,
+                  5,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallN1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              9,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  12.5,
+                  5,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallNTop",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  6.0,
+                  9,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              22,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  6.0,
+                  5,
+                  -270.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallE0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  16.5,
+                  5,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallW0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -4.5,
+                  5,
+                  -266.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallW1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -4.5,
+                  5,
+                  -254.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BWallWTop",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              2,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -4.5,
+                  9,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BLamp",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              0.4,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  6.0,
+                  9.8,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.85
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 24,
+                "Brightness": 2,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BLedge",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              6,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  14,
+                  3,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.55,
+              0.55
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BLift",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  9.5,
+                  0.5,
+                  -264
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.8,
+              0.2
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Mover"
+              ]
+            }
+          },
+          "attributes": {
+            "MoverMode": "loop",
+            "MoverOffset": {
+              "Vector3": [
+                0,
+                5.5,
+                0
+              ]
+            },
+            "MoverTime": 3,
+            "MoverWait": 2,
+            "NeedsPower": true
+          }
+        },
+        {
+          "name": "BSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              1,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  6,
+                  9.5,
+                  -248.6
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "ROOM B  (grid DEV-A)",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "BreakerPost",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              4,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  2,
+                  -243
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.4,
+              0.42,
+              0.46
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BreakerA",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1.4,
+              1.8,
+              0.5
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  4.4,
+                  -243
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.2,
+              0.22,
+              0.25
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "PowerBreaker"
+              ]
+            }
+          },
+          "attributes": {
+            "PowerGrid": "DEV-A",
+            "UseLabel": "Breaker (grid DEV-A)",
+            "SaveId": "DevBreakerA"
+          }
+        },
+        {
+          "name": "BreakerSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              1,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -12,
+                  6.4,
+                  -242.6
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "BREAKER: grid DEV-A",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              20,
+              0.2,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40.0,
+                  0.1,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.34
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              22,
+              1,
+              22
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40.0,
+                  10.5,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CWallN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              9,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  33.5,
+                  5,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CWallN1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              9,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  46.5,
+                  5,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CWallNTop",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40.0,
+                  9,
+                  -249.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CWallS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              22,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40.0,
+                  5,
+                  -270.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CWallE0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  50.5,
+                  5,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CWallW0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  29.5,
+                  5,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.56
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CLamp",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              0.4,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40.0,
+                  9.8,
+                  -260.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.96,
+              0.85
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 24,
+                "Brightness": 2,
+                "Color": [
+                  1,
+                  0.95,
+                  0.85
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CEmergency",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              1,
+              0.4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  49.3,
+                  8,
+                  -260
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.15,
+              0.1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "Tags": {
+              "Tags": [
+                "EmergencyLight"
+              ]
+            }
+          },
+          "children": [
+            {
+              "name": "Light",
+              "className": "PointLight",
+              "properties": {
+                "Range": 18,
+                "Brightness": 1.5,
+                "Color": [
+                  1,
+                  0.15,
+                  0.1
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              1,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40,
+                  9.5,
+                  -248.6
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "ROOM C  (grid DEV-B)",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Generator1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              3,
+              3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  34,
+                  1.5,
+                  -243
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.45,
+              0.3
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "PowerSource"
+              ]
+            }
+          },
+          "attributes": {
+            "PowerGrid": "DEV-B",
+            "UseLabel": "Generator 1 (grid DEV-B)",
+            "SaveId": "DevGenerator1"
+          }
+        },
+        {
+          "name": "Generator2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              3,
+              3,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  46,
+                  1.5,
+                  -243
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.3,
+              0.3
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "PowerSource"
+              ]
+            }
+          },
+          "attributes": {
+            "PowerGrid": "DEV-B",
+            "PowerOn": false,
+            "PowerBroken": true,
+            "PowerRepair": "Circuit",
+            "UseLabel": "Generator 2 (broken)",
+            "SaveId": "DevGenerator2"
+          }
+        },
+        {
+          "name": "GenSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              1,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  40,
+                  4.5,
+                  -241.6
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "GENERATORS: either one running powers DEV-B. 2 needs a Circuit (Entropy)",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Regions",
       "className": "Folder",
       "children": [
@@ -19403,6 +22448,166 @@
             "Ambience_Loop": "",
             "Ambience_OneShots": "",
             "World_Oxygen": false
+          }
+        },
+        {
+          "name": "PowerDemo",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Power",
+            "Priority": 1,
+            "Min": {
+              "Vector3": [
+                -45,
+                -1,
+                -275
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                60,
+                30,
+                -232
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "PowerRoomA",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Room A",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                -41,
+                -1,
+                -271
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                -19.5,
+                11,
+                -249
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": "",
+            "Power_Grid": "DEV-A"
+          }
+        },
+        {
+          "name": "PowerCorridor",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Laser Corridor",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                -19.5,
+                -1,
+                -263
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                -4.5,
+                11,
+                -257
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": "",
+            "Power_Grid": "DEV-A"
+          }
+        },
+        {
+          "name": "PowerRoomB",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Room B",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                -4.5,
+                -1,
+                -271
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                17,
+                11,
+                -249
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": "",
+            "Power_Grid": "DEV-A"
+          }
+        },
+        {
+          "name": "PowerRoomC",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Room C",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                29,
+                -1,
+                -271
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                51,
+                11,
+                -249
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": "",
+            "Power_Grid": "DEV-B",
+            "Power_Dark": 0.85
           }
         }
       ]

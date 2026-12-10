@@ -24,7 +24,7 @@
 -- group's target), type ("number" | "Color3" | "boolean" | "string" |
 -- "content" -- an asset id), help. A group with `world = true` is not a
 -- look: nothing is faded or captured for it -- the engine reads its fields
--- where it needs them (Regions.GravityAt, Regions.OxygenAt).
+-- where it needs them (Regions.GravityAt, Regions.OxygenAt, Power.GridAt).
 
 return {
 	TAG = "GlacierRegion",
@@ -88,6 +88,14 @@ return {
 			fields = {
 				{ attr = "World_Gravity", prop = "Gravity", type = "number", help = "Gravity times this: 1 normal, 0.16 the Moon, 0 none -- you float, and a jump keeps rising until it meets something." },
 				{ attr = "World_Oxygen", prop = "Oxygen", type = "boolean", help = "false: no air. Breathing is as under water (Entropy Station: breath runs down, then you suffocate)." },
+			},
+		},
+		{
+			name = "Power", target = "Power", world = true,
+			help = "Which power grid the place is on. Every region with the same grid code loses power together (Power, PowerServer).",
+			fields = {
+				{ attr = "Power_Grid", prop = "Grid", type = "string", help = "The grid's code: \"B\", \"Lab-2\". Shared by every region on that grid; a region inside another is on its grid unless it sets its own. Empty: on no grid, always powered." },
+				{ attr = "Power_Dark", prop = "Dark", type = "number", help = "How much darker the place looks to players in it while its grid is off: 0 not at all, 1 black (0.7)." },
 			},
 		},
 		{

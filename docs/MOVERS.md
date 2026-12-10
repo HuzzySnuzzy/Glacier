@@ -80,6 +80,32 @@ The same works for **any Usable**: `SaveState = true` and
 come back, its Behavior's `server.OnRestore(ctx)` runs, to make it look the
 part. Dev_Baseplate's light switch (PropsDemo) is the example.
 
+### Door sounds
+
+A toggle mover makes a sound as it starts to open (`door_open`), as it
+starts to close (`door_close`), when it is shut (`door_shut`), when a use is
+refused -- locked, no keycard, no power (`door_locked`) -- and when it is
+unlocked or locked (`door_unlock`, `door_lock`). Those are keys in
+`ReplicatedStorage.SoundKeys`, with Roblox's built-in sounds as
+**placeholders**: swap the ids there and every door changes.
+
+One door can use other keys: `MoverSoundOpen`, `MoverSoundClose`,
+`MoverSoundShut`, `MoverSoundLocked`, `MoverSoundUnlock`, `MoverSoundLock`
+name a SoundKeys key, or `"none"` for silence. `MoverSoundStop` (no default)
+plays whenever it arrives at either end -- a lift's clunk. `MoverSounds =
+false` silences the lot. A card reader or call button that refuses a press
+plays its own `MoverSoundLocked`, or the door's.
+
+A key has to be in SoundKeys (one line: `door_vault = { ids =
+{"rbxassetid://..."}, volume = 0.6, range = 60 }`), because the wire only
+carries keys the game knows.
+
+### Doors that need power
+
+`NeedsPower = true` on a door or lift: while its power grid is off it
+refuses to be used ("No power"), and a moving one stops where it is until
+the power is back. See [POWER.md](POWER.md).
+
 ## Triggers
 
 Tag a Part **`Trigger`**: its box runs code while someone is in it. It is
@@ -151,3 +177,6 @@ with it.
 - **WorldDemo** (south-east): a radiation field that hurts, a trigger that
   greets you (and tints your screen), the Moon Yard (gravity 0.16), a
   near-zero-gravity room (0.05), and a vented room with no air.
+- **PowerDemo** (further south): rooms on power grids, a breaker, two
+  generators, a powered door and lift, a laser fence. See
+  [POWER.md](POWER.md).
