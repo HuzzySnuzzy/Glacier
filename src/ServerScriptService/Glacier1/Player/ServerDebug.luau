@@ -39,7 +39,7 @@ local function build()
 	label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(1, 0)
 	label.Position = UDim2.new(1, -12, 0, 12)
-	label.Size = UDim2.new(0, 300, 0, 400)
+	label.Size = UDim2.new(0, 360, 0, 520)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.Code
 	label.TextSize = 13
@@ -80,6 +80,30 @@ local function render()
 
 	if s.cheats then
 		table.insert(lines, colour("sv_cheats 1", { 255, 170, 60 }))
+	end
+
+	-- THE WORLD: map, clock, NPCs and vehicles against their caps, packs.
+	local w = s.world
+	if w then
+		table.insert(lines, "")
+		table.insert(lines, ("<b>%s</b>"):format(tostring(w.map or "no map")))
+		local scale = tonumber(w.timescale) or 1
+		local scaleText = ("timescale %.2f"):format(scale)
+		if math.abs(scale - 1) > 1e-3 then scaleText = colour(scaleText, { 120, 180, 255 }) end
+		table.insert(lines, ("%s   game %s"):format(scaleText, fmtTime(w.gameTime)))
+		local function capped(label, n, max)
+			local text = ("%s %s / %d"):format(label, n and tostring(n) or "-", max or 0)
+			if n and max and n >= max then return colour(text, { 255, 170, 60 }) end
+			return text
+		end
+		table.insert(lines, capped("npcs", w.npcs, w.npcMax))
+		if w.npcKinds and w.npcKinds ~= "" then
+			table.insert(lines, colour(w.npcKinds, { 160, 160, 160 }))
+		end
+		table.insert(lines, capped("vehicles", w.vehicles, w.vehicleMax))
+		local packs = (w.packs and w.packs ~= "") and w.packs or "none"
+		if w.packsReady == false then packs = packs .. " (loading)" end
+		table.insert(lines, colour("packs " .. packs, { 160, 160, 160 }))
 	end
 
 	table.insert(lines, "")

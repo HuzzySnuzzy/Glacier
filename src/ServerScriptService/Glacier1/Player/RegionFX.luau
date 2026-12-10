@@ -29,6 +29,7 @@ local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
+local State = require(script.Parent.State)
 
 local RegionFX = {}
 
@@ -324,6 +325,9 @@ local function update()
 
 	local name, region = Regions.Value(stack, "DisplayName")
 	name = type(name) == "string" and name or ""
+	-- For the debug HUD: the named region you are in, and how many you are in.
+	State.regionName = name
+	State.regionDepth = #stack
 	if name ~= lastName then
 		lastName = name
 		Regions.FireChanged(name, region)

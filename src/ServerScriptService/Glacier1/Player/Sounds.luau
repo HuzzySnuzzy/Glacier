@@ -774,6 +774,11 @@ end
 -- and let go of the ones that are gone.
 local function sweepNpcSteps()
 	local now = os.clock()
+	local playing = 0
+	for _, st in pairs(npcSteps) do
+		if st.player and st.player.IsPlaying then playing += 1 end
+	end
+	State.dbgNpcSteps = playing   -- the debug HUD's count
 	for puppet, st in pairs(npcSteps) do
 		if not puppet.Parent then
 			dropNpcSteps(puppet)
@@ -954,7 +959,10 @@ function Sounds.Update(deltaTime)
 	-- sprint (Physics says so) -- not a fast slide or a fall.
 	local sprinting = State.isSprinting == true and Config.sv_sprintsteps ~= false
 	local key = SoundKeys.StepFor(State.groundMaterial, sprinting)
-	local _, def = resolveKey(key)   -- the track that will play: its fallback's, if its own is dead
+	local _, def, playsAs = resolveKey(key)   -- the track that will play: its fallback's, if its own is dead
+	-- For the debug HUD: the floor's key, and what plays in its place.
+	State.dbgStepKey = key
+	State.dbgStepPlays = playsAs
 	local body = State.playerBody
 	local moving = body ~= nil and body.Parent ~= nil and not State.inVehicle
 		and State.isGrounded and speed > 1

@@ -404,6 +404,17 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed)
 	-- what it pierces, off what it glances from (BulletPath).
 	local segments = BulletPath.Trace(origin, direction, range, stats, params, seed)
 	drawPath(asFx(segments), localMuzzle(origin), stats)
+	-- For the debug HUD: what the last shot did, stretch by stretch.
+	do
+		local kinds, last = {}, segments[#segments]
+		for _, seg in ipairs(segments) do table.insert(kinds, seg.kind) end
+		State.dbgLastShot = {
+			path = table.concat(kinds, " > "),
+			dist = last and last.dist or 0,
+			mult = last and last.mult or 1,
+			material = segments[1] and segments[1].hit and segments[1].hit.Material.Name or "-",
+		}
+	end
 	local first = segments[1]
 	local result = first and first.hit or nil
 

@@ -28,6 +28,7 @@
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 local State   = require(script.Parent.State)
 local VehicleDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("VehicleDefs"))
+local BulletPath = require(game:GetService("ReplicatedStorage"):WaitForChild("BulletPath"))
 local ViewBob = require(script.Parent.ViewBob)
 
 local UserInputService = game:GetService("UserInputService")
@@ -377,7 +378,7 @@ function Debug.Init()
 
 	-- Stats block, top-left. Was 460px tall for ~35 lines at 14px, which
 	-- clipped the config rows off the bottom; the panel has grown since.
-	statsLabel = makeLabel(gui, UDim2.new(0, 12, 0, 12), UDim2.new(0, 420, 0, 760), 14)
+	statsLabel = makeLabel(gui, UDim2.new(0, 12, 0, 12), UDim2.new(0, 460, 0, 980), 14)
 	statsLabel.RichText = true
 	statsLabel.Position = UDim2.new(0, 12, 0, 12 + GuiService:GetGuiInset().Y * 0.25)
 
@@ -844,6 +845,23 @@ function Debug.Update(deltaTime)
 			row("lift", v("%-3d", int(State.duckLift)),
 				dim("  sgs "), v("%5.3f", num(State.sgsGrace)),
 				dim("  ladderTO "), v("%5.3f", num(State.ladderTimeout))),
+			-- WHERE YOU ARE AND WHAT YOU ARE IN: the floor and the track
+			-- your feet play on it (an arrow: its own did not load and the
+			-- fallback plays), water, the ladder, the named region.
+			row("floor", v("%-13s", State.groundMaterial and State.groundMaterial.Name or "air"),
+				dim(" steps "),
+				vc(State.dbgStepPlays and State.dbgStepPlays ~= State.dbgStepKey and PALETTE.warn or PALETTE.value,
+					"%s", tostring(State.dbgStepKey or "-")
+						.. ((State.dbgStepPlays and State.dbgStepPlays ~= State.dbgStepKey)
+							and (" -> " .. tostring(State.dbgStepPlays)) or ""))),
+			row("water", v("%d", int(State.waterLevel)),
+				dim("/3  swim "), flag(num(State.waterLevel) >= 2 and not State.isGrounded and not State.onLadder),
+				dim("  waterjump "), flag(State.waterJumpUntil ~= nil)),
+			row("ladder", flag(State.onLadder),
+				dim("  face "), v("%s", State.onLadder and State.ladderNormal and fmtVec(State.ladderNormal) or "-"),
+				dim("  top "), v("%s", State.onLadder and State.ladderTop and ("%.1f"):format(State.ladderTop) or "-")),
+			row("region", v("%s", (State.regionName and State.regionName ~= "") and State.regionName or "-"),
+				dim("   %d deep", int(State.regionDepth))),
 			row("airtime", v("%5.2fs", num(State.dbgAirtime)),
 				dim("   lastJump "), v("%.2f", num(State.dbgJumpHeight)),
 				dim("   land "),
@@ -887,6 +905,14 @@ function Debug.Update(deltaTime)
 			row("bob", v("v%+.3f l%+.3f", num(ViewBob.verticalBob), num(ViewBob.lateralBob)),
 				dim("  spd "), v("%5.2f", num(ViewBob.bobSpeed))),
 			row("roll", v("%+5.2f deg", num(State.cameraRoll))),
+			-- THIRD PERSON: how far out the camera is (a wall pulls it in),
+			-- how see-through you are and why (Visuals, updateSelfFade).
+			State.isThirdPerson and row("3rd cam", v("%5.2f", num(State.thirdCamDist)),
+				dim(" studs   fade "),
+				vc(num(State.selfFade) > 0.01 and PALETTE.warn or PALETTE.value, "%.2f", num(State.selfFade)),
+				dim("  hides aim "), flag(State.thirdAimHidden == true))
+				or row("3rd cam", dim("first person")),
+			row("npc steps", v("%d", int(State.dbgNpcSteps)), dim(" playing")),
 			"",
 			-- Effective friction, not just the cvar: surface and edge both
 			-- multiply it, and either can be the reason a stop feels wrong.
@@ -1074,6 +1100,17 @@ function Debug.Update(deltaTime)
 			"",
 			string.format("rpm cfg   %d", s and int(s.fireRate) or 0),
 			string.format("rpm meas  %.0f", measuredRpm),
+			"",
+			-- THROUGH AND OFF THINGS (docs/BULLETS.md): this weapon's power
+			-- and ricochet, and what your last shot did.
+			string.format("pen power %4.2f   ric %s", s and BulletPath.Power(s) or 0,
+				(function()
+					local r = s and BulletPath.Ricochet(s)
+					return r and ("%.0f%% <%.0fdeg x%d"):format(r.chance * 100, r.maxAngle, r.bounces) or "off"
+				end)()),
+			State.dbgLastShot and string.format("last shot %s", State.dbgLastShot.path) or "last shot -",
+			State.dbgLastShot and string.format("  %.0f studs  dmg x%.2f  first %s",
+				State.dbgLastShot.dist, State.dbgLastShot.mult, State.dbgLastShot.material) or "",
 			"",
 			string.format("wpn tracks %s", vmSlot),
 			string.format("overlay    %s", overlay),

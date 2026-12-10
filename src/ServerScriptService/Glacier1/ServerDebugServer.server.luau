@@ -11,6 +11,7 @@ local Stats             = game:GetService("Stats")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local Remote = ReplicatedStorage:FindFirstChild("ServerDebug")
@@ -48,10 +49,57 @@ local function pingOf(plr)
 	return ok and math.floor(ms) or -1
 end
 
+-- THE WORLD: the map, the clock, and how full it is of NPCs and vehicles
+-- against their caps, and which packs are in. Each read guarded: a system
+-- that has not started yet is a dash, never a dead snapshot loop.
+local function worldSnapshot()
+	local world = {
+		timescale = tonumber(Config.Values.host_timescale) or 1,
+		gameTime = GameClock.Now(),
+		npcMax = tonumber(Config.Values.sv_npc_max) or 32,
+		vehicleMax = tonumber(Config.Values.sv_vehicle_maxcount) or 24,
+	}
+	pcall(function()
+		local fn = ReplicatedStorage:FindFirstChild("GetMap")
+		if fn then
+			local _, name = fn:Invoke()
+			world.map = name
+		end
+	end)
+	pcall(function()
+		local list = Registry.NPC and Registry.NPC.List()
+		if not list then return end
+		world.npcs = #list
+		local kinds = {}
+		for _, npc in ipairs(list) do
+			local kind = tostring(npc.name or "?")
+			kinds[kind] = (kinds[kind] or 0) + 1
+		end
+		local parts = {}
+		for kind, n in pairs(kinds) do table.insert(parts, ("%s %d"):format(kind, n)) end
+		table.sort(parts)
+		world.npcKinds = table.concat(parts, "  ")
+	end)
+	pcall(function()
+		local all = Registry.Vehicles and Registry.Vehicles.All()
+		if all then world.vehicles = #all end
+	end)
+	pcall(function()
+		local packs = Registry.Packs
+		if not packs then return end
+		local names = {}
+		for _, pack in ipairs(packs.Installed or {}) do table.insert(names, tostring(pack.name)) end
+		world.packs = table.concat(names, ", ")
+		world.packsReady = packs.Ready == true
+	end)
+	return world
+end
+
 local function baseSnapshot()
 	local gm = Registry.Gamemode and Registry.Gamemode() or nil
 
 	return {
+		world  = worldSnapshot(),
 		uptime = os.clock() - startClock,
 		fps    = serverFps,
 		mem    = Stats:GetTotalMemoryUsageMb(),
@@ -94,9 +142,15 @@ Config.Command("sv_status", {
 		local snap = baseSnapshot()
 		local ConsoleLog = ReplicatedStorage:FindFirstChild("ConsoleLog")
 
+		local w = snap.world or {}
 		local lines = {
 			("%s | fps %.1f | mem %.0fMB | players %d")
 				:format(snap.mode, snap.fps, snap.mem, snap.players),
+			("map %s | timescale %.2f | npcs %s/%d | vehicles %s/%d")
+				:format(tostring(w.map or "-"), w.timescale or 1, tostring(w.npcs or "-"), w.npcMax or 0,
+					tostring(w.vehicles or "-"), w.vehicleMax or 0),
+			("packs %s%s"):format(w.packs ~= "" and tostring(w.packs or "-") or "none",
+				w.packsReady == false and " (loading)" or ""),
 		}
 
 		if snap.status then
