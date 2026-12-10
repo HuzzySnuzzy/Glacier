@@ -1,0 +1,567 @@
+-- ModuleScript: WeaponSource
+--
+-- A WEAPON MODULE AS TEXT, for the Weapons tab: find its fields, change one
+-- in place, add one that is missing, and write a whole new module. Text in,
+-- text out, no Studio, so it is tested outside Studio
+-- (tools/test_plugin_code.lua).
+--
+-- WHAT IT READS. The table the module returns (`return { ... }`, the last
+-- one in the file), its named fields (`damage = 36,`) and those of the
+-- tables directly inside it (`accuracy = { base = 0.0025 }` is
+-- "accuracy.base"). Strings and comments are read past, so a `}` in a
+-- comment or a string is not the end of anything; function bodies
+-- (`OnReloadStart = function(s) ... end`) are one value.
+--
+-- WHAT IT WRITES. A field's value, exactly where it is: everything between
+-- its `=` and its `,` (or the table's `}`) is replaced and nothing else on
+-- the line -- a comment after it stays. A field it does not have goes in
+-- as a line of its own before the closing `}` of its table, indented like
+-- the line above. Nothing else in the module changes.
+--
+-- Plain Lua 5.1, like the rest of the plugin.
+
+local WeaponSource = {}
+
+--=====================================================================
+-- READING
+--=====================================================================
+
+-- The text with every comment and the inside of every string turned to
+-- spaces (newlines kept), the same length: what the scanner reads, so a
+-- brace in a comment is not a brace. Values are cut from the real text.
+local function mask(src)
+	local out = {}
+	local i, n = 1, #src
+	local function blank(a, b)
+		for k = a, b do
+			if string.sub(src, k, k) == "\n" then out[#out + 1] = "\n" else out[#out + 1] = " " end
+		end
+	end
+	while i <= n do
+		local c = string.sub(src, i, i)
+		if c == "-" and string.sub(src, i, i + 1) == "--" then
+			local level = string.match(src, "^%[(=*)%[", i + 2)
+			local stop
+			if level then
+				local close = "]" .. level .. "]"
+				local e = string.find(src, close, i + 4 + #level, true)
+				stop = e and (e + #close - 1) or n
+			else
+				local e = string.find(src, "\n", i, true)
+				stop = e and (e - 1) or n
+			end
+			blank(i, stop)
+			i = stop + 1
+		elseif c == "\"" or c == "'" then
+			local j = i + 1
+			while j <= n do
+				local d = string.sub(src, j, j)
+				if d == "\\" then
+					j = j + 2
+				elseif d == c or d == "\n" then
+					break
+				else
+					j = j + 1
+				end
+			end
+			out[#out + 1] = c
+			blank(i + 1, math.min(j - 1, n))
+			if j <= n then out[#out + 1] = string.sub(src, j, j) end
+			i = j + 1
+		elseif c == "[" and string.match(src, "^%[=*%[", i) then
+			local level = string.match(src, "^%[(=*)%[", i)
+			local close = "]" .. level .. "]"
+			local e = string.find(src, close, i + 2 + #level, true)
+			local stop = e and (e + #close - 1) or n
+			out[#out + 1] = "\""
+			blank(i + 1, stop - 1)
+			out[#out + 1] = "\""
+			i = stop + 1
+		else
+			out[#out + 1] = c
+			i = i + 1
+		end
+	end
+	return table.concat(out)
+end
+WeaponSource.Mask = mask
+
+local OPENERS = { ["function"] = true, ["if"] = true, ["do"] = true, ["repeat"] = true }
+local CLOSERS = { ["end"] = true, ["until"] = true }
+
+-- The named fields of the table whose `{` is at `open`, and the index of its
+-- closing `}`. Each: { key, keyStart, valueStart, valueEnd, sep (its `,`
+-- or nil), children (a table value's own fields), close (that table's `}`) }.
+local function scanTable(m, open)
+	local entries = {}
+	local depth = 0        -- brackets and blocks inside the current value
+	local i, n = open + 1, #m
+	local fresh = true     -- at the start of an entry: a name here is a field
+	local cur = nil
+	local function finish(at)
+		if cur then
+			local e = at
+			while e >= cur.valueStart and string.match(string.sub(m, e, e), "%s") do e = e - 1 end
+			cur.valueEnd = e
+			table.insert(entries, cur)
+			cur = nil
+		end
+	end
+	while i <= n do
+		local c = string.sub(m, i, i)
+		if depth == 0 and c == "}" then
+			finish(i - 1)
+			return entries, i
+		elseif depth == 0 and (c == "," or c == ";") then
+			if cur then cur.sep = i end
+			finish(i - 1)
+			fresh = true
+			i = i + 1
+		elseif c == "{" or c == "(" or c == "[" then
+			fresh = false
+			depth = depth + 1
+			i = i + 1
+		elseif c == "}" or c == ")" or c == "]" then
+			depth = depth - 1
+			i = i + 1
+		elseif string.match(c, "[%a_]") then
+			local word = string.match(m, "^[%a_][%w_]*", i)
+			local after = i + #word
+			if OPENERS[word] then
+				depth = depth + 1
+				fresh = false
+			elseif CLOSERS[word] then
+				depth = depth - 1
+			elseif depth == 0 and fresh then
+				local eq = string.match(m, "^%s*()=", after)
+				if eq and string.sub(m, eq + 1, eq + 1) ~= "=" then
+					local vs = string.match(m, "^%s*()", eq + 1)
+					cur = { key = word, keyStart = i, valueStart = vs }
+					fresh = false
+					if string.sub(m, vs, vs) == "{" then
+						local kids, close = scanTable(m, vs)
+						cur.children = kids
+						cur.close = close
+						after = (close or n) + 1
+					else
+						after = vs
+					end
+				end
+			end
+			fresh = false
+			i = after
+		else
+			if not string.match(c, "%s") then fresh = false end
+			i = i + 1
+		end
+	end
+	finish(n)
+	return entries, nil
+end
+
+-- The parsed module: { text, masked, open, close, fields = { [path] = entry } }
+-- or nil and why. Paths: "damage", and "accuracy.base" for one level down.
+function WeaponSource.Parse(text)
+	text = text or ""
+	local m = mask(text)
+	-- The module's own return is the one whose table ends the file: a
+	-- `return {` inside a function field is not it.
+	local opens = {}
+	local from = 1
+	while true do
+		local s, e = string.find(m, "%f[%w_]return%s*{", from)
+		if not s then break end
+		table.insert(opens, e)
+		from = e + 1
+	end
+	if #opens == 0 then return nil, "no `return {` -- this module does not return a table" end
+	local open, entries, close = nil, nil, nil
+	for i = #opens, 1, -1 do
+		local en, cl = scanTable(m, opens[i])
+		if cl and not string.match(string.sub(m, cl + 1), "%S") then
+			open, entries, close = opens[i], en, cl
+			break
+		end
+	end
+	if not open then return nil, "the table it returns is not the end of the module, or has no closing `}`" end
+	local fields = {}
+	local order = {}
+	for _, e in ipairs(entries) do
+		fields[e.key] = e
+		table.insert(order, e.key)
+		if e.children then
+			for _, k in ipairs(e.children) do
+				fields[e.key .. "." .. k.key] = k
+			end
+		end
+	end
+	return { text = text, masked = m, open = open, close = close, entries = entries, fields = fields, order = order }
+end
+
+-- The written value of a path, as text, or nil when it has none.
+function WeaponSource.Get(text, path)
+	local p = WeaponSource.Parse(text)
+	local e = p and p.fields[path]
+	if not e then return nil end
+	return string.sub(text, e.valueStart, e.valueEnd)
+end
+
+--=====================================================================
+-- WRITING
+--=====================================================================
+
+local function lineStart(text, at)
+	local s = at
+	while s > 1 and string.sub(text, s - 1, s - 1) ~= "\n" do s = s - 1 end
+	return s
+end
+
+local function indentAt(text, at)
+	return string.match(text, "^[ \t]*", lineStart(text, at)) or ""
+end
+
+-- A new field `key = value,` into the table whose fields are `entries` and
+-- whose `}` is at `close`. `inner` is the indent for a field when there
+-- are none to copy.
+local function insertInto(text, masked, entries, close, key, value, inner)
+	local last = entries[#entries]
+	local indent = last and indentAt(text, last.keyStart) or inner
+	local line = indent .. key .. " = " .. value .. ","
+	-- The last field gets its comma, if it has none.
+	if last and not last.sep then
+		text = string.sub(text, 1, last.valueEnd) .. "," .. string.sub(text, last.valueEnd + 1)
+		masked = string.sub(masked, 1, last.valueEnd) .. "," .. string.sub(masked, last.valueEnd + 1)
+		close = close + 1
+	end
+	local ls = lineStart(masked, close)
+	if string.match(string.sub(masked, ls, close - 1), "^%s*$") then
+		-- `}` starts its line: the new line goes above it.
+		return string.sub(text, 1, ls - 1) .. line .. "\n" .. string.sub(text, ls)
+	end
+	-- `{ a = 1 }` on one line: in before the brace.
+	local before = string.sub(text, 1, close - 1)
+	before = string.gsub(before, "%s+$", "")
+	local sep = (string.sub(before, -1) == "{" or string.sub(before, -1) == ",") and " " or ", "
+	return before .. sep .. key .. " = " .. value .. " " .. string.sub(text, close)
+end
+
+-- The module's text with `path` set to `value` (Lua source: "36",
+-- "true", "\"ar\"", "CFrame.new(0, 1, 0)"). Returns the new text, or nil
+-- and why.
+function WeaponSource.Set(text, path, value)
+	local p, why = WeaponSource.Parse(text)
+	if not p then return nil, why end
+	local e = p.fields[path]
+	if e then
+		if e.valueEnd < e.valueStart then return nil, path .. " has no value to change" end
+		return string.sub(text, 1, e.valueStart - 1) .. value .. string.sub(text, e.valueEnd + 1)
+	end
+	local parent, key = string.match(path, "^([%a_][%w_]*)%.([%a_][%w_]*)$")
+	if parent then
+		local holder = p.fields[parent]
+		if holder and holder.children and holder.close then
+			local inner = indentAt(text, holder.keyStart) .. "\t"
+			return insertInto(text, p.masked, holder.children, holder.close, key, value, inner)
+		elseif holder then
+			return nil, parent .. " is not a table here -- change it by hand"
+		end
+		return insertInto(text, p.masked, p.entries, p.close, parent, "{ " .. key .. " = " .. value .. " }", "\t")
+	end
+	if not string.match(path, "^[%a_][%w_]*$") then return nil, path .. " is not a field name" end
+	return insertInto(text, p.masked, p.entries, p.close, path, value, "\t")
+end
+
+-- A field set, or put in, in a module that returns a table of entries --
+-- an `Ammo` module's `plasma = { ... },`. Makes `template` when the text
+-- is empty.
+function WeaponSource.Upsert(text, key, value, template)
+	if not string.match(text or "", "%S") then text = template end
+	return WeaponSource.Set(text, key, value)
+end
+
+--=====================================================================
+-- VALUES, AS SOURCE
+--=====================================================================
+
+function WeaponSource.Number(n)
+	n = tonumber(n) or 0
+	if n == math.huge then return "math.huge" end
+	if n == math.floor(n) and math.abs(n) < 1e9 then return string.format("%d", n) end
+	local t = string.format("%.4f", n)
+	t = string.gsub(t, "0+$", "")
+	t = string.gsub(t, "%.$", "")
+	return t
+end
+
+-- A value as Lua source: number, boolean, string -- or an offset
+-- { x, y, z, rx, ry, rz } (studs, degrees) as the CFrame the engine reads.
+function WeaponSource.Literal(v)
+	local t = type(v)
+	if t == "number" then return WeaponSource.Number(v) end
+	if t == "boolean" then return tostring(v) end
+	if t == "string" then return string.format("%q", v) end
+	if t == "table" then
+		local x, y, z = v[1] or 0, v[2] or 0, v[3] or 0
+		local rx, ry, rz = v[4] or 0, v[5] or 0, v[6] or 0
+		local N = WeaponSource.Number
+		if x == 0 and y == 0 and z == 0 and rx == 0 and ry == 0 and rz == 0 then return "CFrame.identity" end
+		local pos = string.format("CFrame.new(%s, %s, %s)", N(x), N(y), N(z))
+		if rx == 0 and ry == 0 and rz == 0 then return pos end
+		return string.format("%s * CFrame.Angles(math.rad(%s), math.rad(%s), math.rad(%s))", pos, N(rx), N(ry), N(rz))
+	end
+	return "nil"
+end
+
+-- An offset written the way Literal writes one (or Vector3.new, or
+-- CFrame.identity), back to { x, y, z, rx, ry, rz }; nil for anything else
+-- -- the tab then reads it from the module itself.
+function WeaponSource.ReadOffset(valueText)
+	if not valueText then return nil end
+	local v = string.gsub(valueText, "%s+", "")
+	if v == "CFrame.identity" or v == "CFrame.new()" then return { 0, 0, 0, 0, 0, 0 } end
+	local a, b, c = string.match(v, "^Vector3%.new%(([^,]+),([^,]+),([^,%)]+)%)$")
+	if a then
+		a, b, c = tonumber(a), tonumber(b), tonumber(c)
+		if a and b and c then return { a, b, c, 0, 0, 0 } end
+		return nil
+	end
+	local px, py, pz, rest = string.match(v, "^CFrame%.new%(([^,]+),([^,]+),([^,%)]+)%)(.*)$")
+	if not px then return nil end
+	px, py, pz = tonumber(px), tonumber(py), tonumber(pz)
+	if not (px and py and pz) then return nil end
+	if rest == "" then return { px, py, pz, 0, 0, 0 } end
+	local rx, ry, rz = string.match(rest, "^%*CFrame%.Angles%(math%.rad%(([^%)]+)%),math%.rad%(([^%)]+)%),math%.rad%(([^%)]+)%)%)$")
+	rx, ry, rz = tonumber(rx), tonumber(ry), tonumber(rz)
+	if not (rx and ry and rz) then return nil end
+	return { px, py, pz, rx, ry, rz }
+end
+
+--=====================================================================
+-- A NEW WEAPON
+--=====================================================================
+
+-- Where each kind starts. A starting point to tune, not a balance pass:
+-- rounded from the example guns (docs/examples/Base/Weapons).
+WeaponSource.KINDS = {
+	{ key = "pistol", label = "Pistol", slot = "secondary", isAuto = false, fireRate = 400, magSize = 12, maxReserve = 36,
+		reloadTime = 2.2, equipTime = 0.8, damage = 30, range = 300, armorRatio = 0.5, speed = 21.25,
+		falloff = { 80, 300, 0.6 }, ammoType = "pistol", climb = 1.4,
+		accuracy = { 0.004, 0.03, 0.2, 0.85, 0.004, 0.2, 0.03, 16 } },
+	{ key = "smg", label = "SMG", slot = "primary", isAuto = true, fireRate = 800, magSize = 30, maxReserve = 90,
+		reloadTime = 2.4, equipTime = 0.9, damage = 24, range = 250, armorRatio = 0.6, speed = 20.5,
+		falloff = { 60, 250, 0.5 }, ammoType = "smg", climb = 0.7,
+		accuracy = { 0.006, 0.02, 0.2, 0.85, 0.002, 0.18, 0.03, 16 } },
+	{ key = "rifle", label = "Rifle", slot = "primary", isAuto = true, fireRate = 600, magSize = 30, maxReserve = 90,
+		reloadTime = 2.4, equipTime = 1, damage = 33, range = 500, armorRatio = 1.4, speed = 19.8,
+		falloff = { 200, 550, 0.62 }, ammoType = "ar", climb = 1,
+		accuracy = { 0.0025, 0.055, 0.28, 0.75, 0.0015, 0.25, 0.02, 16 } },
+	{ key = "shotgun", label = "Shotgun", slot = "primary", isAuto = false, fireRate = 70, magSize = 7, maxReserve = 28,
+		reloadTime = 3, equipTime = 1, damage = 90, range = 120, armorRatio = 1, speed = 20,
+		falloff = { 15, 60, 0.25 }, ammoType = "shotgun", climb = 4,
+		accuracy = { 0.02, 0.04, 0.25, 0.85, 0.01, 0.2, 0.05, 16 } },
+	{ key = "lmg", label = "LMG", slot = "primary", isAuto = true, fireRate = 750, magSize = 100, maxReserve = 200,
+		reloadTime = 5.5, equipTime = 1.2, damage = 32, range = 500, armorRatio = 1.5, speed = 18,
+		falloff = { 180, 500, 0.6 }, ammoType = "lmg", climb = 0.6,
+		accuracy = { 0.006, 0.06, 0.3, 0.7, 0.0012, 0.25, 0.02, 16 } },
+	{ key = "sniper", label = "Sniper", slot = "primary", isAuto = false, fireRate = 45, magSize = 5, maxReserve = 20,
+		reloadTime = 3.5, equipTime = 1.2, damage = 100, range = 1000, armorRatio = 1.9, speed = 18,
+		falloff = { 500, 1000, 0.85 }, ammoType = "sniper", climb = 6,
+		accuracy = { 0.0008, 0.12, 0.35, 0.6, 0.02, 0.3, 0.05, 16 } },
+	{ key = "melee", label = "Melee", slot = "melee", isAuto = false, fireRate = 90, melee = true,
+		equipTime = 0.6, damage = 55, range = 6, armorRatio = 1, speed = 22.7 },
+}
+
+function WeaponSource.Kind(key)
+	for _, k in ipairs(WeaponSource.KINDS) do
+		if k.key == key then return k end
+	end
+	return WeaponSource.KINDS[3]
+end
+
+-- A name a module can have and code can type: letters, digits, _ and -,
+-- starting with a letter.
+function WeaponSource.ValidName(name)
+	return type(name) == "string" and #name <= 40 and string.match(name, "^[%a][%w_%-]*$") ~= nil
+end
+
+-- The whole source of a new weapon module. f: name, kind (a KINDS key),
+-- and any of: slot, isAuto, fireRate, magSize, maxReserve, reloadTime,
+-- damage, range, ammoType (a class, or "" for its own reserve), fireId
+-- (a sound id), fireKey (the sound key others hear it by).
+function WeaponSource.Template(f)
+	local k = WeaponSource.Kind(f.kind)
+	local N, L = WeaponSource.Number, WeaponSource.Literal
+	local function pick(field, default)
+		if f[field] ~= nil and f[field] ~= "" then return f[field] end
+		return default
+	end
+	local name = f.name
+	local out = {}
+	local function add(s) out[#out + 1] = s end
+
+	add("-- ModuleScript: " .. name)
+	add("-- Made by Glacier Dev Tools (Weapons tab) from its " .. k.label .. " starting numbers. Tune")
+	add("-- it there or by hand; every field is explained in")
+	add("-- docs/examples/Base/Weapons/ak47.luau.")
+	add("")
+	add("local Name = " .. L(name))
+	add("")
+	add("return {")
+	add("\tname = Name,")
+	add("\tslot = " .. L(pick("slot", k.slot)) .. ",")
+	add("\tmaxPlayerSpeed = " .. N(k.speed) .. ",   -- studs/second while this is in hand")
+	add("\tisAuto = " .. tostring(pick("isAuto", k.isAuto)) .. ",")
+	add("\tfireRate = " .. N(pick("fireRate", k.fireRate)) .. ",      -- rounds a minute")
+	if k.melee then
+		add("\tmagSize = math.huge,   -- melee: never reloads")
+	else
+		add("\tmagSize = " .. N(pick("magSize", k.magSize)) .. ",")
+		add("\tmaxReserve = " .. N(pick("maxReserve", k.maxReserve)) .. ",   -- the rounds it comes with")
+		local ammo = pick("ammoType", k.ammoType)
+		if ammo and ammo ~= "" and ammo ~= "none" then
+			add("\t-- Which pool of rounds it reloads from, shared by every gun of the class")
+			add("\t-- (pistol, smg, ar, shotgun, lmg, sniper, or a pack's own).")
+			add("\tammoType = " .. L(ammo) .. ",")
+		end
+		add("\treloadTime = " .. N(pick("reloadTime", k.reloadTime)) .. ",")
+	end
+	add("\tequipTime = " .. N(k.equipTime) .. ",      -- seconds after drawing before it fires")
+	add("\tdamage = " .. N(pick("damage", k.damage)) .. ",")
+	add("\trange = " .. N(pick("range", k.range)) .. ",")
+	add("\tarmorRatio = " .. N(k.armorRatio) .. ",")
+	if k.falloff then
+		add("\tfalloffStart = " .. N(k.falloff[1]) .. ",   -- studs before damage starts dropping")
+		add("\tfalloffEnd = " .. N(k.falloff[2]) .. ",")
+		add("\tfalloffMin = " .. N(k.falloff[3]) .. ",")
+	end
+	add("")
+	add("\t-- Where it sits: in first person on top of the player's own settings, and")
+	add("\t-- moving a body's arms in third person (Dev Tools' Weapons tab moves these).")
+	add("\tviewmodelOffset = CFrame.identity,")
+	add("\tbodyOffset = CFrame.identity,")
+	if not k.melee then
+		add("")
+		add("\trecoil = {")
+		add("\t\tscale = 1,")
+		add("\t\tvariance = 1,")
+		add("\t\tjitterDegrees = 0.3,")
+		add("\t\tcooldownMul = 1,")
+		add("\t\t-- Absolute view offsets in degrees (X yaw, Y pitch); the first is zero.")
+		add("\t\tpattern = {")
+		local shots = math.min(tonumber(pick("magSize", k.magSize)) or 10, 30)
+		local row = {}
+		for i = 1, shots do
+			local y = math.min((i - 1) * k.climb, 10)
+			local x = (i > 6) and (math.sin(i * 0.9) * 1.5) or 0
+			table.insert(row, string.format("Vector2.new(%s, %s)", N(math.floor(x * 100 + 0.5) / 100), N(math.floor(y * 100 + 0.5) / 100)))
+			if #row == 3 or i == shots then
+				add("\t\t\t" .. table.concat(row, ", ") .. ",")
+				row = {}
+			end
+		end
+		add("\t\t},")
+		add("\t},")
+		local a = k.accuracy
+		add("")
+		add("\t-- Half-angles in radians (the cone, separate from recoil).")
+		add("\taccuracy = {")
+		add("\t\tbase = " .. N(a[1]) .. ",")
+		add("\t\tmoving = " .. N(a[2]) .. ",")
+		add("\t\tair = " .. N(a[3]) .. ",")
+		add("\t\tcrouchMul = " .. N(a[4]) .. ",")
+		add("\t\tperShot = " .. N(a[5]) .. ",")
+		add("\t\tmax = " .. N(a[6]) .. ",")
+		add("\t\trecovery = " .. N(a[7]) .. ",")
+		add("\t\tmaxSpeed = " .. N(a[8]) .. ",")
+		add("\t},")
+	end
+	add("")
+	add("\t-- First-person poses. Any left out use the shared set (AnimDefs).")
+	add("\tviewmodelAnims = {},")
+	add("\tpuppetAnims = {},")
+	add("")
+	add("\tsounds = {")
+	local fireId = f.fireId
+	if fireId and fireId ~= "" then
+		add("\t\tFire = { id = " .. L(fireId) .. ", volume = 0.7, pitchVar = 0.08, netKey = " .. L(f.fireKey or ("fire_" .. name)) .. " },")
+	else
+		add("\t\t-- Fire = { id = \"rbxassetid://...\", volume = 0.7, pitchVar = 0.08, netKey = \"fire_\" .. Name },")
+	end
+	add("\t},")
+	if not k.melee then
+		add("")
+		add("\ttracer = { color = Color3.fromRGB(255, 230, 150), width = 0.05, life = 0.06, chance = 1 },")
+		add("\timpact = { particles = 8, holeSize = 0.25 },")
+	end
+	add("}")
+	return table.concat(out, "\n") .. "\n"
+end
+
+--=====================================================================
+-- A PACK'S AMMO MODULE
+--=====================================================================
+
+WeaponSource.AMMO_TEMPLATE = [[
+-- Ammo: this pack's ammo classes (ReplicatedStorage.AmmoTypes). A gun whose
+-- module says ammoType = "<key>" reloads from the player's pool of it.
+-- Merged when the pack installs, after the engine's own (pistol, smg, ar,
+-- shotgun, lmg, sniper). replaces = true changes one of those instead.
+-- Dev Tools' Weapons tab adds classes here; ammo_list in the console shows
+-- what was merged.
+return {
+}
+]]
+
+-- The engine's own classes (ReplicatedStorage.AmmoTypes), for when the
+-- place does not have that module to read.
+WeaponSource.ENGINE_AMMO = { "pistol", "smg", "ar", "shotgun", "lmg", "sniper" }
+
+-- A new ammo class, checked the way AmmoTypes will take it at install.
+-- form: key, name, short, carry, box (text or numbers), replaces. owners:
+-- [key] = "engine" or a pack's name, for every class there is. pack: the
+-- pack it goes in. Returns { errors = {...}, def }.
+function WeaponSource.CheckAmmo(form, owners, pack)
+	local r = { errors = {} }
+	local function trim(v) return (string.gsub(tostring(v or ""), "^%s*(.-)%s*$", "%1")) end
+	local key = trim(form.key)
+	local name = trim(form.name)
+	local short = trim(form.short)
+	if key == "" then
+		table.insert(r.errors, "Give it a key: what a gun's ammoType says, like plasma.")
+	elseif not string.match(key, "^[a-z][a-z0-9_]*$") or #key > 24 then
+		table.insert(r.errors, "A key is lower case letters, digits and _, starting with a letter, up to 24.")
+	end
+	if name == "" then table.insert(r.errors, "Give it a name players read, like Plasma Cells.") end
+	local carry = tonumber(trim(form.carry))
+	if not carry or carry < 1 or carry ~= math.floor(carry) then
+		table.insert(r.errors, "Carry is a whole number of at least 1: the most one player can hold.")
+	end
+	local box = tonumber(trim(form.box))
+	if not box or box < 1 or box ~= math.floor(box) then
+		table.insert(r.errors, "Box is a whole number of at least 1: what one ammo box holds.")
+	elseif carry and box > carry then
+		table.insert(r.errors, "A box cannot hold more than can be carried.")
+	end
+	local owner = owners and owners[key]
+	if owner and owner ~= pack and not form.replaces then
+		table.insert(r.errors, ("%s is already %s's -- turn Replace on to change it."):format(key, owner))
+	end
+	if short == "" then short = string.sub(string.upper(key), 1, 4) end
+	r.def = { key = key, name = name, short = string.sub(short, 1, 4), carry = carry or 0, box = box or 0,
+		replaces = (owner ~= nil and owner ~= pack and form.replaces) and true or nil }
+	return r
+end
+
+-- The line for an ammo class: { name, short, carry, box[, replaces] }.
+function WeaponSource.AmmoEntry(def)
+	local parts = {
+		"name = " .. string.format("%q", def.name),
+		"short = " .. string.format("%q", def.short),
+		"carry = " .. WeaponSource.Number(def.carry),
+		"box = " .. WeaponSource.Number(def.box),
+	}
+	if def.replaces then table.insert(parts, "replaces = true") end
+	return "{ " .. table.concat(parts, ", ") .. " }"
+end
+
+return WeaponSource

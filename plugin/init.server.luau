@@ -72,6 +72,7 @@ local NPCs = require(script.NPCs)
 local History = require(script.History)
 local Editor = require(script.Editor)
 local CodeTab = require(script.CodeTab)
+local WeaponsTab = require(script.WeaponsTab)
 
 Maps.Init(plugin)
 Regions.Init(plugin)
@@ -96,7 +97,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Check", "Code" }
+local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Weapons", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -1256,7 +1257,11 @@ local function renderCode()
 	CodeTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Check = renderCheck, Code = renderCode }
+local function renderWeapons()
+	WeaponsTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+end
+
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Check = renderCheck, Code = renderCode }
 
 build = function()
 	if root then root:Destroy() end

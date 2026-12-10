@@ -124,6 +124,15 @@ A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
 With neither (a placeholder box), others see it held at its centre.
 
+**Where it sits in first person:** `viewmodelOffset` on the module moves
+the viewmodel (arms and weapon) for this weapon only, on top of the
+player's own viewmodel settings: a CFrame in the camera's space (x right,
+y up, z back toward you), or a Vector3 for position alone.
+
+```lua
+viewmodelOffset = CFrame.new(0.1, -0.05, 0.2) * CFrame.Angles(math.rad(0), math.rad(4), math.rad(0)),
+```
+
 **Where a body holds it, moved:** `bodyOffset` on the module moves a body's
 **arms, and the weapon in them, together**. That is your own body in third
 person, how everyone else sees you, and an NPC's. The first-person viewmodel
@@ -225,7 +234,16 @@ return {
 Keys are lower case. A key that is already taken is refused unless the
 entry says `replaces = true`. Refusals are printed with the pack's install
 and listed by `ammo_list`. Dev Tools' Weapons tab can add a class to a pack
-and give a gun one.
+(checked the same way first) and give a gun one.
+
+**Making and tuning a gun in Studio:** Dev Tools' **Weapons** tab writes a
+whole weapon module from a name and a kind, then edits it field by field --
+only the value you change is rewritten; comments and everything else stay.
+Its preview shows the gun in the viewmodel's hands from your eyes, from the
+side against your head and torso, and on the body, posed by its own
+animations. Move it there and Save writes `viewmodelOffset` (first person,
+x right / y up / z back, on top of the player's viewmodel settings) and the
+body offsets below.
 
 ## Sounds
 

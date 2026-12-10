@@ -1719,6 +1719,13 @@ local function updateViewmodel(viewPunch, deltaTime)
 			* CFrame.Angles(0, math.rad((State.cameraX or 0) - viewPunch.X), 0)
 	end
 
+	-- THE WEAPON'S OWN PLACE in view, on top of the player's settings: its
+	-- module's viewmodelOffset (a CFrame, or a Vector3 for position only) --
+	-- what Dev Tools' Weapons tab moves. Camera space: x right, y up, z back.
+	local own = State.currentWeaponStats and State.currentWeaponStats.viewmodelOffset
+	if typeof(own) == "Vector3" then own = CFrame.new(own) end
+	if typeof(own) == "CFrame" then offset = offset * own end
+
 	local desired = base * offset * ViewBob.vmOffset * ViewSway.offset
 
 	-- Retract along the CAMERA's forward axis, not the viewmodel's: the vm

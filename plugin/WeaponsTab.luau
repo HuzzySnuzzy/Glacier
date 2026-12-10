@@ -1,0 +1,794 @@
+-- ModuleScript: WeaponsTab
+--
+-- THE WEAPONS TAB: make a weapon, tune it, and see where it sits.
+--
+--   WEAPON        pick one: every weapon module in a pack (ServerStorage.
+--                 Packs/<pack>/Weapons) or the place's own
+--                 (ReplicatedStorage.Weapons), or the module selected in
+--                 the Explorer.
+--   PREVIEW       where the game puts it (WeaponPreview): from the eyes,
+--                 from beside you with your head and torso, and on the body
+--                 others see -- posed by any of its animations, at any
+--                 moment, or played.
+--   POSITION      move and turn it: viewmodelOffset (first person, on top
+--                 of the player's own settings) and the body's arms --
+--                 bodyOffset, bodyOffsetRight, bodyOffsetLeft. The preview
+--                 follows as you nudge; Save writes them into the module.
+--   STATS         its numbers, as written in its module: change one and
+--                 press Enter, and that value -- only that -- is rewritten
+--                 (WeaponSource). slot and ammoType cycle through what the
+--                 engine knows.
+--   NEW WEAPON    a whole module from a name and a kind (pistol, SMG,
+--                 rifle, shotgun, LMG, sniper, melee), into a pack's
+--                 Weapons folder, with its model (the Model selected, or a
+--                 placeholder box) and its fire sound key in the pack's
+--                 Sounds.
+--   AMMO CLASSES  the engine's and each pack's; add one to a pack's Ammo
+--                 module, checked first.
+--
+-- Every write is one Studio undo step.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Selection = game:GetService("Selection")
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
+
+local UI = require(script.Parent.UI)
+local Registry = require(script.Parent.Registry)
+local CodeIndex = require(script.Parent.CodeIndex)
+local Editor = require(script.Parent.Editor)
+local SoundWriter = require(script.Parent.SoundWriter)
+local WeaponSource = require(script.Parent.WeaponSource)
+local WeaponPreview = require(script.Parent.WeaponPreview)
+
+local WeaponsTab = {}
+
+local state = {
+	module = nil,
+	search = "",
+	view = "eyes",
+	anim = "Idle",
+	playing = false,
+	offsets = nil,          -- { vm, both, right, left } = { x, y, z, rx, ry, rz }
+	saved = nil,            -- the same, as the module has them
+	form = { name = "", pack = nil, kind = "rifle", fireId = "", ammo = nil },
+	ammoForm = { pack = nil, key = "", name = "", short = "", carry = "120", box = "30", replaces = false },
+	moveStep = 0.05,
+	turnStep = 5,
+}
+
+local OFFSET_FIELDS = {
+	{ id = "vm", field = "viewmodelOffset", label = "First person", help = "The weapon and arms in your view, on top of the player's own viewmodel settings. x right, y up, z back (toward you)." },
+	{ id = "both", field = "bodyOffset", label = "Body: both arms", help = "Both arms and the gun on the body others see, in the torso's space." },
+	{ id = "right", field = "bodyOffsetRight", label = "Body: right arm", help = "The right arm (and the gun in its hand) only, on top of both arms." },
+	{ id = "left", field = "bodyOffsetLeft", label = "Body: left arm", help = "The left arm only, on top of both arms." },
+}
+
+-- What the Stats section offers, in this order: path, kind, note.
+local STAT_FIELDS = {
+	{ "slot", "slot", "which hotbar slot it takes" },
+	{ "ammoType", "ammo", "the ammo class it reloads from" },
+	{ "isAuto", "bool", "fires while the button is held" },
+	{ "fireRate", "number", "rounds a minute" },
+	{ "magSize", "number", "rounds in a magazine (math.huge: melee)" },
+	{ "maxReserve", "number", "rounds it comes with" },
+	{ "reloadTime", "number", "seconds" },
+	{ "equipTime", "number", "seconds after drawing before it fires" },
+	{ "damage", "number", "per hit, before armour and falloff" },
+	{ "range", "number", "studs" },
+	{ "falloffStart", "number", "studs before damage drops" },
+	{ "falloffEnd", "number", "studs where it reaches falloffMin" },
+	{ "falloffMin", "number", "share of damage left at falloffEnd" },
+	{ "armorRatio", "number", "how much armour lets through (higher: more)" },
+	{ "piercesHelmet", "bool", "headshots ignore a helmet" },
+	{ "maxPlayerSpeed", "number", "studs/second while held" },
+	{ "penetration", "number", "how far through walls (BulletPath)" },
+	{ "recoil.scale", "number", "the whole pattern, scaled" },
+	{ "accuracy.base", "number", "cone standing still, radians" },
+	{ "accuracy.moving", "number", "added at full run" },
+	{ "accuracy.air", "number", "added in the air" },
+	{ "accuracy.crouchMul", "number", "times this crouched" },
+	{ "accuracy.perShot", "number", "added per shot in a burst" },
+	{ "accuracy.max", "number", "the cone at its widest" },
+	{ "accuracy.recovery", "number", "radians a second it settles" },
+}
+
+local SLOTS = { "primary", "secondary", "melee", "any" }
+
+--=====================================================================
+-- FINDING THINGS
+--=====================================================================
+
+local function packRoots()
+	local out = {}
+	local packs = Registry.PacksFolder()
+	if packs then
+		for _, root in ipairs(packs:GetChildren()) do table.insert(out, root) end
+	end
+	table.sort(out, function(a, b) return a.Name < b.Name end)
+	return out
+end
+
+-- Every weapon module: { module, label }.
+local function weaponModules()
+	local out = {}
+	local seen = {}
+	local function from(folder, where)
+		if not folder then return end
+		for _, d in ipairs(folder:GetDescendants()) do
+			if d:IsA("ModuleScript") and not seen[d] and not d:FindFirstAncestorWhichIsA("ModuleScript") then
+				seen[d] = true
+				table.insert(out, { module = d, label = d.Name .. "  (" .. where .. ")" })
+			end
+		end
+	end
+	for _, root in ipairs(packRoots()) do from(root:FindFirstChild("Weapons"), root.Name) end
+	from(ReplicatedStorage:FindFirstChild("Weapons"), "ReplicatedStorage")
+	table.sort(out, function(a, b) return a.label:lower() < b.label:lower() end)
+	return out
+end
+
+-- How it looks: a Model beside the module with its name, or inside it, or
+-- at the ReplicatedStorage root.
+local function modelFor(module)
+	if not module then return nil end
+	local parent = module.Parent
+	if parent then
+		for _, c in ipairs(parent:GetChildren()) do
+			if c ~= module and c.Name == module.Name and c:IsA("Model") then return c end
+		end
+	end
+	local inside = module:FindFirstChildWhichIsA("Model")
+	if inside then return inside end
+	local rs = ReplicatedStorage:FindFirstChild(module.Name)
+	if rs and rs:IsA("Model") then return rs end
+	return nil
+end
+
+-- Its table, from a fresh copy (require keeps the first one it ran).
+local function loadStats(module)
+	local copy = module:Clone()
+	local ok, result = pcall(require, copy)
+	copy:Destroy()
+	if not ok then return nil, tostring(result) end
+	if type(result) ~= "table" then return nil, "it does not return a table" end
+	return result
+end
+
+-- The ammo classes: the engine's (ReplicatedStorage.AmmoTypes) and every
+-- pack's Ammo module. { {key, name, short, carry, box, owner} }, and
+-- [key] = owner.
+local function ammoClasses()
+	local list, owner = {}, {}
+	local module = ReplicatedStorage:FindFirstChild("AmmoTypes")
+	local engine = nil
+	if module and module:IsA("ModuleScript") then
+		local ok, t = pcall(require, module:Clone())
+		if ok and type(t) == "table" and type(t.List) == "function" then
+			local ok2, l = pcall(t.List)
+			if ok2 then engine = l end
+		end
+	end
+	if not engine then
+		engine = {}
+		for _, key in ipairs(WeaponSource.ENGINE_AMMO) do table.insert(engine, { key = key, name = key, carry = 0, box = 0 }) end
+	end
+	for _, def in ipairs(engine) do
+		table.insert(list, { key = def.key, name = def.name, short = def.short, carry = def.carry, box = def.box, owner = "engine" })
+		owner[def.key] = "engine"
+	end
+	for _, root in ipairs(packRoots()) do
+		local m = root:FindFirstChild("Ammo")
+		if m and m:IsA("ModuleScript") then
+			local ok, t = pcall(require, m:Clone())
+			if ok and type(t) == "table" then
+				local keys = {}
+				for k in pairs(t) do table.insert(keys, k) end
+				table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+				for _, k in ipairs(keys) do
+					local def = t[k]
+					if type(def) == "table" then
+						local taken = owner[k]
+						if not taken or def.replaces == true then
+							if not taken then
+								table.insert(list, { key = k, name = def.name, short = def.short, carry = def.carry, box = def.box, owner = root.Name })
+							end
+							owner[k] = root.Name
+						end
+					end
+				end
+			end
+		end
+	end
+	return list, owner
+end
+
+--=====================================================================
+-- OFFSETS
+--=====================================================================
+
+local function toOffset(v)
+	if typeof(v) == "Vector3" then return { v.X, v.Y, v.Z, 0, 0, 0 } end
+	if typeof(v) == "CFrame" then
+		local rx, ry, rz = v:ToEulerAnglesXYZ()
+		local function r(n) return math.floor(n * 10000 + 0.5) / 10000 end
+		return { r(v.X), r(v.Y), r(v.Z), r(math.deg(rx)), r(math.deg(ry)), r(math.deg(rz)) }
+	end
+	return { 0, 0, 0, 0, 0, 0 }
+end
+
+local function toCFrame(o)
+	return CFrame.new(o[1], o[2], o[3]) * CFrame.Angles(math.rad(o[4]), math.rad(o[5]), math.rad(o[6]))
+end
+
+local function same(a, b)
+	for i = 1, 6 do
+		if math.abs((a[i] or 0) - (b[i] or 0)) > 1e-6 then return false end
+	end
+	return true
+end
+
+local function copyOffsets(o)
+	local out = {}
+	for k, v in pairs(o) do out[k] = { v[1], v[2], v[3], v[4], v[5], v[6] } end
+	return out
+end
+
+--=====================================================================
+-- WRITING
+--=====================================================================
+
+-- The module's text replaced, as one undo step; made (under `parent`, as
+-- `name`) when `module` is nil. Returns ok, the module or why.
+local function writeModule(module, parent, name, text, label)
+	local recording = nil
+	pcall(function() recording = ChangeHistoryService:TryBeginRecording("Glacier: " .. label) end)
+	local ok = false
+	if not module then
+		module = Instance.new("ModuleScript")
+		module.Name = name
+		ok = pcall(function() module.Source = text end)
+		if ok then module.Parent = parent end
+	else
+		ok = pcall(function()
+			game:GetService("ScriptEditorService"):UpdateSourceAsync(module, function() return text end)
+		end)
+		if not ok then ok = pcall(function() module.Source = text end) end
+	end
+	if recording then
+		pcall(function()
+			ChangeHistoryService:FinishRecording(recording,
+				ok and Enum.FinishRecordingOperation.Commit or Enum.FinishRecordingOperation.Cancel)
+		end)
+	end
+	CodeIndex.Invalidate()
+	if not ok then return false, "Studio would not let the module be written" end
+	return true, module
+end
+
+local function setField(module, path, literal)
+	local text = CodeIndex.SourceOf(module) or ""
+	local new, why = WeaponSource.Set(text, path, literal)
+	if not new then return false, why end
+	if new == text then return true end
+	return writeModule(module, nil, nil, new, module.Name .. "." .. path)
+end
+
+--=====================================================================
+-- SECTIONS
+--=====================================================================
+
+local function pickSection(body, ctx)
+	local sec = UI.Section(body, "Weapon")
+	local row = UI.Row(sec)
+	local box = UI.TextBox(row, "search weapons", UDim.new(1, -170))
+	box.Text = state.search
+	box.FocusLost:Connect(function()
+		state.search = box.Text
+		ctx.rebuild()
+	end)
+	UI.Button(row, "Use selected", function()
+		local sel = Selection:Get()[1]
+		if sel and sel:IsA("ModuleScript") then
+			state.module, state.offsets = sel, nil
+			ctx.rebuild()
+		else
+			ctx.setStatus("Select a weapon's ModuleScript in the Explorer first", true)
+		end
+	end, { width = 90 })
+	UI.Button(row, "Open", function()
+		if state.module then Editor.Open(state.module) end
+	end, { width = 60 })
+
+	local list = weaponModules()
+	local q = state.search:lower()
+	local shown = 0
+	for _, w in ipairs(list) do
+		if q == "" or string.find(w.label:lower(), q, 1, true) then
+			shown = shown + 1
+			if shown <= 40 then
+				local current = (w.module == state.module)
+				UI.Item(sec, (current and "> " or "") .. w.label, { color = current and "BrightText" or nil, small = true }, function()
+					state.module, state.offsets = w.module, nil
+					state.anim = "Idle"
+					ctx.rebuild()
+				end)
+			end
+		end
+	end
+	if #list == 0 then
+		UI.Label(sec, "No weapons yet: none in a pack's Weapons folder or ReplicatedStorage.Weapons. Make one below, or load a pack (Packs tab).", { dim = true, small = true })
+	elseif shown > 40 then
+		UI.Label(sec, ("...and %d more -- search to narrow"):format(shown - 40), { dim = true, small = true })
+	end
+end
+
+local function animNames(stats)
+	local names, seen = {}, {}
+	for _, set in ipairs({ stats.viewmodelAnims, stats.puppetAnims }) do
+		if type(set) == "table" then
+			for name in pairs(set) do
+				if not seen[name] then
+					seen[name] = true
+					table.insert(names, name)
+				end
+			end
+		end
+	end
+	table.sort(names, function(a, b)
+		if a == "Idle" then return true end
+		if b == "Idle" then return false end
+		return a < b
+	end)
+	return names
+end
+
+local function previewSection(body, ctx, stats)
+	local sec = UI.Section(body, "Preview")
+	local views = UI.Row(sec)
+	for _, v in ipairs({ { "eyes", "Eyes" }, { "side", "Side" }, { "body", "Body" } }) do
+		UI.Button(views, v[2], function()
+			state.view = v[1]
+			if state.preview then state.preview:SetView(v[1]) end
+			ctx.rebuild()
+		end, { width = 60, active = state.view == v[1] })
+	end
+
+	local holder = UI.Block(sec)
+	local preview = WeaponPreview.new(holder, 280)
+	state.preview = preview
+	preview:SetWeapon(stats, modelFor(state.module))
+	preview:SetView(state.view)
+	if state.offsets then
+		preview:SetOffsets({ vm = toCFrame(state.offsets.vm), both = toCFrame(state.offsets.both),
+			right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left) })
+	end
+
+	local names = animNames(stats)
+	if #names == 0 then
+		UI.Label(sec, "No animations of its own (viewmodelAnims is empty): shown in the rest pose. In game it uses the shared set.", { dim = true, small = true })
+		preview:LoadAnim(nil)
+	else
+		if not table.find(names, state.anim) then state.anim = names[1] end
+		preview:LoadAnim(state.anim)
+		local grid = UI.Grid(sec, 70, 22)
+		for _, name in ipairs(names) do
+			UI.Button(grid, name, function()
+				state.anim = name
+				ctx.rebuild()
+			end, { active = state.anim == name })
+		end
+		local play = UI.Row(sec)
+		UI.Button(play, state.playing and "Stop" or "Play", function()
+			state.playing = not state.playing
+			ctx.rebuild()
+		end, { width = 60, active = state.playing })
+		UI.Button(play, "<", function() preview:SetTime(preview.time - 0.05) end, { width = 30 })
+		UI.Button(play, ">", function() preview:SetTime(preview.time + 0.05) end, { width = 30 })
+		UI.Button(play, "Start", function() preview:SetTime(0) end, { width = 50 })
+		preview:SetPlaying(state.playing)
+	end
+end
+
+-- One spinner: [-] value [+], nudging offset[i] by step.
+local function spinner(row, get, set, step)
+	UI.Button(row, "-", function() set(get() - step) end, { width = 18 })
+	local box = UI.TextBox(row, "0", UDim.new(0, 46))
+	box.Text = WeaponSource.Number(get())
+	box.FocusLost:Connect(function()
+		local n = tonumber(box.Text)
+		if n then set(n) else box.Text = WeaponSource.Number(get()) end
+	end)
+	UI.Button(row, "+", function() set(get() + step) end, { width = 18 })
+	return box
+end
+
+local function positionSection(body, ctx, stats)
+	local sec = UI.Section(body, "Position")
+	UI.Label(sec, "Nudge, watch the preview, then Save. Move is studs, Turn is degrees.", { dim = true, small = true })
+	local steps = UI.Row(sec)
+	UI.Label(steps, "Step", { width = UDim.new(0, 34), small = true })
+	for _, s in ipairs({ 0.01, 0.05, 0.1, 0.5 }) do
+		UI.Button(steps, WeaponSource.Number(s), function()
+			state.moveStep = s
+			ctx.rebuild()
+		end, { width = 40, active = state.moveStep == s })
+	end
+	for _, s in ipairs({ 1, 5, 15 }) do
+		UI.Button(steps, s .. "°", function()
+			state.turnStep = s
+			ctx.rebuild()
+		end, { width = 36, active = state.turnStep == s })
+	end
+
+	local function push()
+		if state.preview then
+			state.preview:SetOffsets({ vm = toCFrame(state.offsets.vm), both = toCFrame(state.offsets.both),
+				right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left) })
+		end
+	end
+
+	for _, f in ipairs(OFFSET_FIELDS) do
+		local group = UI.Block(sec)
+		local o = state.offsets[f.id]
+		local changed = not same(o, state.saved[f.id])
+		UI.Label(group, f.label .. (changed and "  (not saved)" or "") .. "  --  " .. f.field, { bold = true, small = true })
+		UI.Label(group, f.help, { dim = true, small = true })
+		local boxes = {}
+		local function row(title, first, step)
+			local r = UI.Row(group)
+			UI.Label(r, title, { width = UDim.new(0, 34), small = true })
+			for i = first, first + 2 do
+				local box
+				box = spinner(r, function() return o[i] end, function(v)
+					o[i] = math.floor(v * 10000 + 0.5) / 10000
+					if boxes[i] then boxes[i].Text = WeaponSource.Number(o[i]) end
+					push()
+				end, step)
+				boxes[i] = box
+			end
+		end
+		row("Move", 1, state.moveStep)
+		row("Turn", 4, state.turnStep)
+	end
+
+	local actions = UI.Row(sec)
+	UI.Button(actions, "Save to module", function()
+		local wrote = {}
+		for _, f in ipairs(OFFSET_FIELDS) do
+			if not same(state.offsets[f.id], state.saved[f.id]) then
+				local ok, why = setField(state.module, f.field, WeaponSource.Literal(state.offsets[f.id]))
+				if not ok then
+					ctx.setStatus(f.field .. ": " .. tostring(why), true)
+					return
+				end
+				table.insert(wrote, f.field)
+			end
+		end
+		state.offsets = nil
+		ctx.setStatus(#wrote > 0 and ("Saved " .. table.concat(wrote, ", ")) or "Nothing changed")
+		ctx.rebuild()
+	end, { width = 120, active = true })
+	UI.Button(actions, "Revert", function()
+		state.offsets = nil
+		ctx.rebuild()
+	end, { width = 70 })
+	UI.Button(actions, "Zero all", function()
+		for _, f in ipairs(OFFSET_FIELDS) do state.offsets[f.id] = { 0, 0, 0, 0, 0, 0 } end
+		push()
+		ctx.rebuild()
+	end, { width = 70 })
+	UI.Label(sec, "In a running game the body offsets also take weapon_bodyoffset in the console (sv_cheats 1).", { dim = true, small = true })
+end
+
+local function statsSection(body, ctx, stats)
+	local sec = UI.Section(body, "Stats")
+	UI.Label(sec, "As written in the module. Change a value and press Enter: only that value is rewritten.", { dim = true, small = true })
+	local text = CodeIndex.SourceOf(state.module) or ""
+	local parsed, why = WeaponSource.Parse(text)
+	if not parsed then
+		UI.Label(sec, "Cannot read this module: " .. tostring(why), { color = "ErrorText" })
+		return
+	end
+	local classes = ammoClasses()
+	for _, f in ipairs(STAT_FIELDS) do
+		local path, kind, note = f[1], f[2], f[3]
+		local written = WeaponSource.Get(text, path)
+		local r = UI.Row(sec)
+		UI.Label(r, path, { width = UDim.new(0, 130), small = true })
+		local function write(literal)
+			local ok, err = setField(state.module, path, literal)
+			if ok then
+				ctx.setStatus(("%s = %s"):format(path, literal))
+			else
+				ctx.setStatus(path .. ": " .. tostring(err), true)
+			end
+			ctx.rebuild()
+		end
+		if kind == "bool" then
+			local on = written == "true"
+			UI.Button(r, written and (on and "true" or written) or "(not set)", function()
+				write(on and "false" or "true")
+			end, { width = 90, active = on })
+		elseif kind == "slot" or kind == "ammo" then
+			local options = {}
+			if kind == "slot" then
+				options = SLOTS
+			else
+				table.insert(options, "none")
+				for _, c in ipairs(classes) do table.insert(options, c.key) end
+			end
+			local current = written and string.match(written, "^[\"'](.-)[\"']$") or (written == "nil" and "none") or written
+			UI.Button(r, current or "(not set)", function()
+				local index = table.find(options, current) or 0
+				local nextOne = options[index % #options + 1]
+				if nextOne == "none" then write("nil") else write(string.format("%q", nextOne)) end
+			end, { width = 90 })
+		else
+			local box = UI.TextBox(r, "(not set)", UDim.new(0, 90))
+			box.Text = written or ""
+			box.FocusLost:Connect(function(enter)
+				if not enter then return end
+				local t = box.Text:match("^%s*(.-)%s*$")
+				if t == (written or "") then return end
+				if t == "" then
+					box.Text = written or ""
+					return
+				end
+				if not tonumber(t) and t ~= "math.huge" then
+					ctx.setStatus(path .. " takes a number", true)
+					box.Text = written or ""
+					return
+				end
+				write(t)
+			end)
+		end
+		UI.Label(r, note, { width = UDim.new(1, -230), dim = true, small = true })
+	end
+end
+
+local function newWeaponSection(body, ctx)
+	local sec = UI.Section(body, "New weapon", state.module ~= nil)
+	local f = state.form
+	local roots = packRoots()
+	if not f.pack or not f.pack.Parent then f.pack = roots[1] end
+
+	local r1 = UI.Row(sec)
+	UI.Label(r1, "Name", { width = UDim.new(0, 70) })
+	local name = UI.TextBox(r1, "e.g. MP5", UDim.new(1, -76))
+	name.Text = f.name
+	name.FocusLost:Connect(function() f.name = name.Text:match("^%s*(.-)%s*$") end)
+
+	local r2 = UI.Row(sec)
+	UI.Label(r2, "Pack", { width = UDim.new(0, 70) })
+	UI.Button(r2, f.pack and f.pack.Name or "(no packs -- ServerStorage.Packs)", function()
+		if #roots == 0 then return end
+		local i = table.find(roots, f.pack) or 0
+		f.pack = roots[i % #roots + 1]
+		ctx.rebuild()
+	end, { width = 220 })
+
+	UI.Label(sec, "Kind -- where its numbers start:", { small = true, dim = true })
+	local grid = UI.Grid(sec, 70, 22)
+	for _, k in ipairs(WeaponSource.KINDS) do
+		UI.Button(grid, k.label, function()
+			f.kind = k.key
+			f.ammo = nil
+			ctx.rebuild()
+		end, { active = f.kind == k.key })
+	end
+	local kind = WeaponSource.Kind(f.kind)
+
+	if not kind.melee then
+		local classes = ammoClasses()
+		local r3 = UI.Row(sec)
+		UI.Label(r3, "Ammo", { width = UDim.new(0, 70) })
+		local current = f.ammo or kind.ammoType
+		UI.Button(r3, current, function()
+			local options = { "none" }
+			for _, c in ipairs(classes) do table.insert(options, c.key) end
+			local i = table.find(options, current) or 0
+			f.ammo = options[i % #options + 1]
+			ctx.rebuild()
+		end, { width = 120 })
+		UI.Label(r3, "none: it keeps a reserve of its own", { dim = true, small = true, width = UDim.new(1, -200) })
+	end
+
+	local r4 = UI.Row(sec)
+	UI.Label(r4, "Fire sound", { width = UDim.new(0, 70) })
+	local fire = UI.TextBox(r4, "sound id (optional)", UDim.new(1, -76))
+	fire.Text = f.fireId
+	fire.FocusLost:Connect(function() f.fireId = fire.Text:match("^%s*(.-)%s*$") end)
+
+	local sel = Selection:Get()[1]
+	local selModel = (sel and sel:IsA("Model")) and sel or nil
+	UI.Label(sec, selModel and ("Its model: a copy of the selected " .. selModel.Name)
+		or "Its model: a placeholder box (select a Model first to use that instead)", { dim = true, small = true })
+
+	UI.Button(sec, "Create weapon", function()
+		f.name = name.Text:match("^%s*(.-)%s*$")
+		f.fireId = fire.Text:match("^%s*(.-)%s*$")
+		if not WeaponSource.ValidName(f.name) then
+			ctx.setStatus("A name is letters, digits, _ and -, starting with a letter", true)
+			return
+		end
+		if not f.pack then
+			ctx.setStatus("There is no pack to put it in: make ServerStorage.Packs/<YourPack> first (Packs tab)", true)
+			return
+		end
+		local folder = f.pack:FindFirstChild("Weapons")
+		if folder and folder:FindFirstChild(f.name) then
+			ctx.setStatus(f.pack.Name .. " already has a weapon called " .. f.name, true)
+			return
+		end
+		local fireId = nil
+		if f.fireId ~= "" then
+			fireId = CodeIndex.CleanSoundId(f.fireId)
+			if not fireId then
+				ctx.setStatus(f.fireId .. " is not a sound id: a number, or rbxassetid://number", true)
+				return
+			end
+		end
+		local fireKey = "fire_" .. f.name:gsub("[^%w_]", "_")
+		local source = WeaponSource.Template({
+			name = f.name, kind = f.kind, ammoType = f.ammo, fireId = fireId, fireKey = fireKey,
+		})
+		local recording = nil
+		pcall(function() recording = ChangeHistoryService:TryBeginRecording("Glacier: new weapon " .. f.name) end)
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = "Weapons"
+			folder.Parent = f.pack
+		end
+		local module = Instance.new("ModuleScript")
+		module.Name = f.name
+		local ok = pcall(function() module.Source = source end)
+		if ok then module.Parent = folder end
+		local model
+		if selModel then
+			model = selModel:Clone()
+		else
+			model = Instance.new("Model")
+			local part = Instance.new("Part")
+			part.Name = "Handle"
+			part.Size = kind.melee and Vector3.new(0.3, 0.3, 2.4) or Vector3.new(0.35, 0.7, 2.6)
+			part.Color = Color3.fromRGB(60, 62, 66)
+			part.Material = Enum.Material.Metal
+			part.Anchored = true
+			part.CanCollide = false
+			part.Parent = model
+			model.PrimaryPart = part
+		end
+		model.Name = f.name
+		if ok then model.Parent = folder end
+		if recording then
+			pcall(function()
+				ChangeHistoryService:FinishRecording(recording,
+					ok and Enum.FinishRecordingOperation.Commit or Enum.FinishRecordingOperation.Cancel)
+			end)
+		end
+		if not ok then
+			ctx.setStatus("Studio would not let the module be written", true)
+			return
+		end
+		-- Its fire sound, as a key in the pack's Sounds, so others hear it.
+		local said = "Made " .. module:GetFullName()
+		-- Checked as the Code tab's Sounds checks one: a key the engine or
+		-- another pack already has is left alone.
+		if fireId then
+			local check = SoundWriter.Check({ key = fireKey, ids = fireId, volume = "0.85", range = "250" },
+				CodeIndex.PackName(f.pack), CodeIndex.Get())
+			if check.ok then
+				local okSound, why = SoundWriter.Write(f.pack, fireKey, check.line)
+				said = said .. (okSound and (" and sound key " .. fireKey) or (" (sound key not written: " .. tostring(why) .. ")"))
+			else
+				said = said .. " (sound key not written: " .. table.concat(check.errors, " ") .. ")"
+			end
+		end
+		state.module, state.offsets = module, nil
+		f.name, f.fireId = "", ""
+		ctx.setStatus(said)
+		Editor.Open(module)
+		ctx.rebuild()
+	end, { active = true })
+end
+
+local function ammoSection(body, ctx)
+	local sec = UI.Section(body, "Ammo classes", true)
+	local classes, owner = ammoClasses()
+	UI.Label(sec, "A gun's ammoType names one of these. Every gun of a class reloads from the player's one pool of it.", { dim = true, small = true })
+	for _, c in ipairs(classes) do
+		UI.Label(sec, ("%-8s  %s  (carry %s, box %s)  -- %s"):format(c.key, tostring(c.name), tostring(c.carry), tostring(c.box), c.owner), { small = true })
+	end
+
+	local a = state.ammoForm
+	local roots = packRoots()
+	if not a.pack or not a.pack.Parent then a.pack = roots[1] end
+	UI.Label(sec, "Add a class to a pack:", { bold = true, small = true })
+	local r1 = UI.Row(sec)
+	UI.Label(r1, "Pack", { width = UDim.new(0, 50) })
+	UI.Button(r1, a.pack and a.pack.Name or "(no packs)", function()
+		if #roots == 0 then return end
+		local i = table.find(roots, a.pack) or 0
+		a.pack = roots[i % #roots + 1]
+		ctx.rebuild()
+	end, { width = 200 })
+	local function box(row, label, field, placeholder, width)
+		UI.Label(row, label, { width = UDim.new(0, 50), small = true })
+		local b = UI.TextBox(row, placeholder, UDim.new(0, width))
+		b.Text = a[field]
+		b.FocusLost:Connect(function() a[field] = b.Text:match("^%s*(.-)%s*$") end)
+		return b
+	end
+	local r2 = UI.Row(sec)
+	box(r2, "Key", "key", "plasma", 90)
+	box(r2, "Name", "name", "Plasma Cells", 130)
+	local r3 = UI.Row(sec)
+	box(r3, "Short", "short", "PL", 50)
+	box(r3, "Carry", "carry", "60", 50)
+	box(r3, "Box", "box", "20", 50)
+	local r4 = UI.Row(sec)
+	UI.Button(r4, a.replaces and "Replace: on" or "Replace: off", function()
+		a.replaces = not a.replaces
+		ctx.rebuild()
+	end, { width = 100, active = a.replaces })
+	UI.Label(r4, "on: change a class the engine or another pack already has", { dim = true, small = true, width = UDim.new(1, -110) })
+	UI.Button(sec, "Add ammo class", function()
+		local check = WeaponSource.CheckAmmo(a, owner, a.pack and a.pack.Name)
+		if #check.errors > 0 then
+			ctx.setStatus(table.concat(check.errors, " "), true)
+			return
+		end
+		if not a.pack then
+			ctx.setStatus("No pack to add it to (ServerStorage.Packs)", true)
+			return
+		end
+		local module = a.pack:FindFirstChild("Ammo")
+		if module and not module:IsA("ModuleScript") then
+			ctx.setStatus(a.pack.Name .. ".Ammo is a " .. module.ClassName .. ", not a ModuleScript", true)
+			return
+		end
+		local text = module and (CodeIndex.SourceOf(module) or "") or ""
+		local new, why = WeaponSource.Upsert(text, check.def.key, WeaponSource.AmmoEntry(check.def), WeaponSource.AMMO_TEMPLATE)
+		if not new then
+			ctx.setStatus(why, true)
+			return
+		end
+		local ok, result = writeModule(module, a.pack, "Ammo", new, "ammo " .. check.def.key)
+		if not ok then
+			ctx.setStatus(result, true)
+			return
+		end
+		ctx.setStatus(("Added %s to %s.Ammo"):format(check.def.key, a.pack.Name))
+		a.key, a.name, a.short = "", "", ""
+		ctx.rebuild()
+	end, { active = true })
+end
+
+function WeaponsTab.Render(body, ctx)
+	if state.module and not state.module.Parent then state.module, state.offsets = nil, nil end
+	if state.preview then
+		state.preview:Destroy()
+		state.preview = nil
+	end
+
+	pickSection(body, ctx)
+
+	if state.module then
+		local stats, err = loadStats(state.module)
+		if not stats then
+			UI.Label(body, ("%s does not load: %s"):format(state.module.Name, tostring(err)), { color = "ErrorText" })
+		else
+			state.saved = {}
+			for _, f in ipairs(OFFSET_FIELDS) do state.saved[f.id] = toOffset(stats[f.field]) end
+			if not state.offsets then state.offsets = copyOffsets(state.saved) end
+			previewSection(body, ctx, stats)
+			positionSection(body, ctx, stats)
+			statsSection(body, ctx, stats)
+		end
+	end
+
+	newWeaponSection(body, ctx)
+	ammoSection(body, ctx)
+end
+
+return WeaponsTab

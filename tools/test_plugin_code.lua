@@ -364,6 +364,74 @@ do
 	Instance, Enum, task, game, require = saved.Instance, saved.Enum, saved.task, saved.game, saved.require
 end
 
+-- THE WEAPONS TAB: reading and rewriting a weapon module as text.
+do
+	local WS = require("WeaponSource")
+	local compiles = function(text) return loadstring(text) ~= nil end
+	for _, name in ipairs({ "ak47", "M4A1", "USP", "glock", "negev", "flintlock", "hellock", "Knife" }) do
+		local text = read(repo .. "/docs/examples/Base/Weapons/" .. name .. ".luau")
+		local p, why = WS.Parse(text or "")
+		check(p ~= nil, name .. " did not parse: " .. tostring(why))
+		if p then
+			check(p.fields.magSize and p.fields.damage, name .. ": magSize or damage not found")
+			check(p.fields.name, name .. ": name not found")
+			local changed = WS.Set(text, "damage", "77")
+			check(changed and WS.Get(changed, "damage") == "77", name .. ": damage was not rewritten")
+			check(changed and compiles(changed), name .. ": the rewritten module does not compile")
+			local added = WS.Set(text, "viewmodelOffset", WS.Literal({ 0.1, -0.2, 0, 0, 5, 0 }))
+			check(added and WS.Get(added, "viewmodelOffset") == "CFrame.new(0.1, -0.2, 0) * CFrame.Angles(math.rad(0), math.rad(5), math.rad(0))",
+				name .. ": a missing field was not added")
+			check(added and compiles(added), name .. ": the module with a field added does not compile")
+		end
+	end
+	local ak = read(repo .. "/docs/examples/Base/Weapons/ak47.luau")
+	local p = WS.Parse(ak)
+	check(p and p.fields["accuracy.base"] and WS.Get(ak, "accuracy.base") == "0.0025", "a nested field was not read")
+	check(p and p.fields["recoil.scale"], "recoil.scale was not found")
+	check(p and not p.fields["recoil.pattern.1"], "the scanner went deeper than one table")
+	local eq = WS.Set(ak, "equipTime", "0.8")
+	check(eq and eq:find("equipTime = 0.8,      -- seconds before you can fire after drawing", 1, true), "a comment after a value was not kept")
+	local nested = WS.Set(ak, "accuracy.sway", "0.5")
+	local np = nested and WS.Parse(nested)
+	check(np and np.fields["accuracy.sway"] and WS.Get(nested, "accuracy.sway") == "0.5", "a field was not added inside its table")
+	local tricky = 'local t = { "}" }\nreturn {\n\tname = "a}b", -- } a brace in a comment\n\tOnX = function(s) local a, b = 1, 2 return { a = a } end,\n\tdamage = 1\n}\n'
+	local tp = WS.Parse(tricky)
+	check(tp and tp.fields.damage and tp.fields.OnX and not tp.fields.a and not tp.fields.b, "strings, comments or a function body confused the reader")
+	local t2 = WS.Set(tricky, "range", "50")
+	check(t2 and t2:find("damage = 1,\n\trange = 50,\n}", 1, true), "a field was not added after one with no comma")
+	check(t2 and compiles(t2), "the tricky module no longer compiles")
+	local o = WS.ReadOffset(WS.Literal({ 1, 2, 3, 10, 20, 30 }))
+	check(o and o[1] == 1 and o[5] == 20, "an offset did not read back")
+	check(WS.Literal({ 0, 0, 0, 0, 0, 0 }) == "CFrame.identity" and WS.Literal({ 1, 0, 0, 0, 0, 0 }) == "CFrame.new(1, 0, 0)", "offsets are not written simply")
+	for _, k in ipairs(WS.KINDS) do
+		local src = WS.Template({ name = "Test_" .. k.key, kind = k.key, fireId = "rbxassetid://123" })
+		local tp2 = WS.Parse(src)
+		check(compiles(src), "the " .. k.key .. " template does not compile")
+		check(tp2 and tp2.fields.damage and tp2.fields.viewmodelOffset and tp2.fields["sounds.Fire"], "the " .. k.key .. " template is missing fields")
+		if k.melee then
+			check(WS.Get(src, "magSize") == "math.huge" and not tp2.fields.ammoType, "a melee template has ammo")
+		else
+			check(WS.Get(src, "ammoType") == '"' .. k.ammoType .. '"', "the " .. k.key .. " template has the wrong ammo class")
+		end
+	end
+	check(not WS.Parse(WS.Template({ name = "NoAmmo", kind = "rifle", ammoType = "none" })).fields.ammoType, "ammo none still wrote an ammoType")
+	-- A pack's Ammo module.
+	local owners = { ar = "engine", plasma = "OtherPack" }
+	local c = WS.CheckAmmo({ key = "Plasma!", name = "", carry = "x", box = "5" }, owners, "TestPack")
+	check(#c.errors >= 3, "a bad ammo class was not refused")
+	c = WS.CheckAmmo({ key = "plasma", name = "Plasma", carry = "60", box = "20" }, owners, "TestPack")
+	check(#c.errors == 1, "another pack's class was taken without Replace")
+	c = WS.CheckAmmo({ key = "plasma", name = "Plasma", carry = "60", box = "20", replaces = true }, owners, "TestPack")
+	check(#c.errors == 0 and c.def.replaces == true, "Replace did not allow taking it over")
+	c = WS.CheckAmmo({ key = "slug", name = "Slugs", carry = "24", box = "40" }, owners, "TestPack")
+	check(#c.errors == 1, "a box bigger than carry was allowed")
+	c = WS.CheckAmmo({ key = "slug", name = "Slugs", carry = "24", box = "6" }, owners, "TestPack")
+	local a1 = WS.Upsert("", "slug", WS.AmmoEntry(c.def), WS.AMMO_TEMPLATE)
+	check(a1 and compiles(a1) and WS.Get(a1, "slug"), "an ammo class was not written into a new Ammo module")
+	local a2 = WS.Upsert(a1, "slug", WS.AmmoEntry({ name = "Slugs", short = "SL", carry = 30, box = 6 }), WS.AMMO_TEMPLATE)
+	check(a2 and select(2, a2:gsub("slug =", "")) == 1 and WS.Get(a2, "slug"):find("carry = 30", 1, true), "an ammo class was not changed in place")
+end
+
 for _, f in ipairs(failures) do print("FAIL: " .. f) end
 print(("plugin code helpers: %d facade members, %d signals, %d cvars, %d sound keys, %d snippets -- %d failures"):format(
 	count(index.members), count(index.signals), count(index.cvars), count(index.sounds), #Snippets.LIST, #failures))
