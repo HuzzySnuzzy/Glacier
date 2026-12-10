@@ -237,6 +237,7 @@ local function play(id, volume, pitch)
 	-- AudioPlayer:Play() resumes from TimePosition; Sound:Play() rewound.
 	p.TimePosition = 0
 	p:Play()
+	return p
 end
 
 --------------------------------------------------------------------
@@ -802,6 +803,32 @@ local function weaponSound(kind)
 	local s = State.currentWeaponStats
 	local def = s and s.sounds and s.sounds[kind]
 	return def or DEFAULT_WEAPON_SOUNDS[kind]
+end
+
+-- A HELD weapon sound: one that may have to stop before it ends -- a
+-- charge's wind-up (sounds.ChargeStart), cut off when the trigger is let go
+-- early or the shot goes. Heard by others too when it has a netKey (theirs
+-- plays out). One at a time.
+local held = nil   -- { player, asset }
+
+function Sounds.StopHeld()
+	local h = held
+	held = nil
+	-- Only if that pooled player is still playing it, not something since.
+	if h and h.player and h.player.Asset == h.asset then
+		pcall(function() h.player:Stop() end)
+	end
+end
+
+function Sounds.HoldWeapon(kind)
+	Sounds.StopHeld()
+	local def = weaponSound(kind)
+	if not def then return end
+	local var = def.pitchVar or 0
+	local pitch = (def.pitch or 1) + (math.random() - 0.5) * 2 * var
+	local p = play(def.id, (def.volume or 0.5) * (Config.cl_weaponVolume or 1), pitch)
+	if p then held = { player = p, asset = p.Asset } end
+	if def.netKey then Sounds.Broadcast(def.netKey, feetPos(), pitch, 1) end
 end
 
 -- Keeps the ear on the current Camera and the mouth on the current body.

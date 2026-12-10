@@ -124,6 +124,38 @@ A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
 With neither (a placeholder box), others see it held at its centre.
 
+**Charge-up weapons:** hold the trigger to charge, let go to fire (a
+railgun). On the module:
+
+```lua
+fireMode = "charge",
+charge = {
+	time = 1.2,        -- seconds to a full charge
+	minimum = 0.3,     -- of a full charge to fire at all: let go sooner and it cancels
+	damageMin = 0.35,  -- damage at the minimum, times damage; a full charge does all of it
+	maxHold = 0,       -- seconds it can be held full before it fires itself; 0: as long as you like
+},
+```
+
+Sounds (all optional): `ChargeStart` plays as a charge begins and is cut
+off on release (a wind-up), `ChargeReady` at full, `ChargeCancel` when let
+go too soon. `viewmodelAnims.Charge` plays while it charges. A bar under
+the crosshair fills as it charges -- grey until a release would fire, then
+green, white when full. A reload, a swap, sprinting or diving cancels it.
+The server times the charge itself, from the moment it hears it begin,
+and deals the damage of the smaller of that and the client's own; a shot
+under the minimum is refused before any ammo is spent. Dev Tools' **New
+weapon** has a **Charge** kind, and **Stats** shows the charge settings
+once `fireMode` is `"charge"`.
+
+**Animation and sound ids:** the Weapons tab's **Animations & sounds**
+lists the module's `viewmodelAnims` and `sounds`, a row each: paste an id
+(a number, `rbxassetid://...`, or a link) and press Enter -- only that id
+is rewritten, the rest of the entry (`looped`, `volume`, `netKey`...) as
+written; **Play** to hear a sound; **x** to take one out. Add one from the
+list (Idle, Walk, Fire, Reload, Inspect, Charge...; ChargeStart, DryFire,
+Reload...; or Other... with a name of your own).
+
 **Animating a weapon:** Dev Tools' Weapons tab, two sections, in order.
 
 1. **Make it animatable** (step 1). A weapon is animatable when:

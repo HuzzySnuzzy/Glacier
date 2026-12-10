@@ -83,6 +83,7 @@ end)
 local Gamepad = require(script.Parent.Gamepad)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
 
 local ReloadWeapon = ReplicatedStorage:WaitForChild("ReloadWeapon", 10)
 -- Resolved on USE, not at load. WaitForChild here would cache a nil for the
@@ -220,7 +221,7 @@ end
 -- FIRING
 --=====================================================================
 
-local function fire(s)
+local function fire(s, charge)
 	-- The salt seeds every spread vector. Without it the client would roll a
 	-- different cone than the server, so refuse before anything is consumed.
 	if not State.recoilSalt then
@@ -287,7 +288,7 @@ local function fire(s)
 	-- dir is for the local tracer only. Bullets puts the BASE angles on the
 	-- wire and the server rebuilds direction from its own recoil state, so a
 	-- modified client cannot zero its own spread.
-	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed)
+	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed, charge)
 
 	return true
 end
@@ -498,6 +499,79 @@ local function serviceInventoryRequests()
 	end
 end
 
+--=====================================================================
+-- CHARGE-UP (WeaponCharge): hold the trigger to charge, let go to fire
+--=====================================================================
+-- State.charge = { weapon, start, ready } while charging; State.
+-- chargeFraction (0..1) for the crosshair's bar. The server is told when
+-- charging starts and stops, and times the charge itself.
+
+local chargeRemote = nil
+local function chargeSignal(weapon, on)
+	chargeRemote = chargeRemote or ReplicatedStorage:FindFirstChild("WeaponCharge")
+	if chargeRemote then chargeRemote:FireServer(weapon, on) end
+end
+
+-- Stopped without firing. silent: no cancel sound (a swap, a death -- the
+-- weapon it was is no longer the one in hand).
+local function endCharge(silent)
+	local c = State.charge
+	if not c then return end
+	State.charge = nil
+	State.chargeFraction = nil
+	Sounds.StopHeld()
+	Visuals.StopAnim("Charge", 0.15)
+	if not silent then Sounds.Push("weapon", "ChargeCancel") end
+	chargeSignal(c.weapon, false)
+end
+
+local function chargeTrigger(s, triggerDown, pressed)
+	local time, minimum, _, maxHold = WeaponCharge.Config(s)
+	local c = State.charge
+	if not c then
+		if not pressed then return end
+		-- What stops a shot stops a charge from starting.
+		if (State.waterLevel or 0) >= 3 and Water.GunsBlocked() and Water.IsGun(s) then
+			Sounds.Push("weapon", "DryFire")
+			return
+		end
+		if State.gameTime < (State.nextFireTime or 0) then return end
+		local item = Inventory.Active(State)
+		if item and item.usesAmmo and (State.currentAmmo or 0) <= 0 then
+			Sounds.Push("weapon", "DryFire")
+			if Config.wp_autoReloadOnEmpty then beginReload(s) end
+			return
+		end
+		State.charge = { weapon = s.name, start = State.gameTime, ready = false }
+		State.chargeFraction = 0
+		Sounds.HoldWeapon("ChargeStart")
+		if s.viewmodelAnims and s.viewmodelAnims.Charge then Visuals.PlayAnim("Charge", 0.1) end
+		chargeSignal(s.name, true)
+		return
+	end
+
+	local heldFor = State.gameTime - c.start
+	local fraction = math.clamp(heldFor / time, 0, 1)
+	State.chargeFraction = fraction
+	if fraction >= 1 and not c.ready then
+		c.ready = true
+		Sounds.Push("weapon", "ChargeReady")
+	end
+	-- Held full past maxHold: it goes off by itself.
+	local overheld = maxHold > 0 and heldFor >= time + maxHold
+	if triggerDown and not overheld then return end
+
+	if fraction >= minimum then
+		State.charge = nil
+		State.chargeFraction = nil
+		Sounds.StopHeld()
+		Visuals.StopAnim("Charge", 0.05)
+		fire(s, fraction)
+	else
+		endCharge(false)
+	end
+end
+
 function Weapons.Update()
 	local s = stats()
 
@@ -509,6 +583,7 @@ function Weapons.Update()
 
 	if not s then
 		State.reloadRequested = false
+		endCharge(true)
 		return
 	end
 
@@ -550,6 +625,12 @@ function Weapons.Update()
 	end
 	
 	-- ---- trigger ----
+	-- A charge stops when anything else takes the hands: a reload, a swap,
+	-- a sprint, diving.
+	if State.charge and (isBusy or State.isDiving or not WeaponCharge.Is(s) or State.charge.weapon ~= s.name
+		or (State.isSprinting and Config.wp_noFireWhileSprinting ~= false)) then
+		endCharge(false)
+	end
 	if isBusy or State.isDiving then return end
 
 	-- Sprinting lowers the weapon in most shooters; firing from it feels wrong
@@ -572,6 +653,11 @@ function Weapons.Update()
 		return
 	end
 	if action ~= "fire" then return end
+
+	if WeaponCharge.Is(s) then
+		chargeTrigger(s, triggerDown, pressedThisFrame)
+		return
+	end
 
 	local wantsShot = (s.isAuto and triggerDown) or pressedThisFrame
 	if not wantsShot then return end
@@ -606,6 +692,7 @@ end
 
 -- Called by Visuals via onWeaponEquipped when the active slot changes.
 function Weapons.OnEquipped(s)
+	endCharge(true)
 	State.isReloading = false
 	State.nextFireTime = 0
 	-- Or swapping away mid-bite leaves the next weapon "using" for the rest
@@ -659,6 +746,7 @@ end
 
 -- Death, respawn, round start.
 function Weapons.ResetRecoil()
+	endCharge(true)
 	resetRecoil()
 end
 

@@ -391,7 +391,7 @@ end
 --   yaw/pitch -- BASE view angles in degrees, recoil punch NOT included
 --   seed      -- the shot's seed (Recoil.shotSeed): the same ricochets the
 --                server will roll
-function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed)
+function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge)
 	local range = (stats and stats.range) or 500
 
 	-- Local prediction: raycast purely to pick a visual endpoint. The server
@@ -466,6 +466,9 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed)
 			npc      = npc,
 			npcPart  = npcPart,
 			npcPoint = npcPoint,
+			-- A charge weapon's charge, 0..1 (WeaponCharge): the server
+			-- times it itself and takes the smaller.
+			charge   = charge,
 		})
 	end
 

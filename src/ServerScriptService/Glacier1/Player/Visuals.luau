@@ -2314,6 +2314,17 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly)
 	end
 end
 
+-- A one-shot stopped before its end (a charge let go early): the
+-- viewmodel's and your own body's. Others' copies play out.
+function Visuals.StopAnim(name, fadeTime)
+	fadeTime = fadeTime or 0.15
+	local vmTrack = (State.vmWeaponTracks and State.vmWeaponTracks[name])
+		or (State.vmTracks and State.vmTracks[name])
+	if vmTrack then pcall(function() vmTrack:Stop(fadeTime) end) end
+	local track = State.puppetWeaponTracks and State.puppetWeaponTracks[name]
+	if track then pcall(function() track:Stop(fadeTime) end) end
+end
+
 function Visuals.PlayVmAnim(name, fadeTime, speed)
 	local track = State.vmTracks and State.vmTracks[name]
 	if not trackAlive(track) then return end

@@ -56,6 +56,9 @@ local state = {
 	moveStep = 0.05,
 	turnStep = 5,
 	roles = setmetatable({}, { __mode = "k" }),    -- [weapon model] = { [piece key] = "held" | "moves" | "fixed" }
+	pick = {},          -- [table field] = the slot its add list has chosen
+	customName = {},    -- [table field] = a name typed for "Other..."
+	dropOpen = nil,     -- the table field whose list is open
 }
 
 local OFFSET_FIELDS = {
@@ -70,6 +73,11 @@ local STAT_FIELDS = {
 	{ "slot", "slot", "which hotbar slot it takes" },
 	{ "ammoType", "ammo", "the ammo class it reloads from" },
 	{ "isAuto", "bool", "fires while the button is held" },
+	{ "fireMode", "firemode", "\"charge\": hold the trigger to charge, let go to fire" },
+	{ "charge.time", "number", "seconds to a full charge", "charge" },
+	{ "charge.minimum", "number", "of a full charge to fire at all (0..1); let go sooner and it cancels", "charge" },
+	{ "charge.damageMin", "number", "damage at the minimum, times damage (0..1); full charge does all of it", "charge" },
+	{ "charge.maxHold", "number", "seconds held full before it fires itself; 0: as long as you like", "charge" },
 	{ "fireRate", "number", "rounds a minute" },
 	{ "magSize", "number", "rounds in a magazine (math.huge: melee)" },
 	{ "maxReserve", "number", "rounds it comes with" },
@@ -492,59 +500,68 @@ local function statsSection(body, ctx, stats)
 		return
 	end
 	local classes = ammoClasses()
+	local charging = WeaponSource.Get(text, "fireMode") == "\"charge\""
 	for _, f in ipairs(STAT_FIELDS) do
 		local path, kind, note = f[1], f[2], f[3]
 		local written = WeaponSource.Get(text, path)
-		local r = UI.Row(sec)
-		UI.Label(r, path, { width = UDim.new(0, 130), small = true })
-		local function write(literal)
-			local ok, err = setField(state.module, path, literal)
-			if ok then
-				ctx.setStatus(("%s = %s"):format(path, literal))
-			else
-				ctx.setStatus(path .. ": " .. tostring(err), true)
-			end
-			ctx.rebuild()
-		end
-		if kind == "bool" then
-			local on = written == "true"
-			UI.Button(r, written and (on and "true" or written) or "(not set)", function()
-				write(on and "false" or "true")
-			end, { width = 90, active = on })
-		elseif kind == "slot" or kind == "ammo" then
-			local options = {}
-			if kind == "slot" then
-				options = SLOTS
-			else
-				table.insert(options, "none")
-				for _, c in ipairs(classes) do table.insert(options, c.key) end
-			end
-			local current = written and string.match(written, "^[\"'](.-)[\"']$") or (written == "nil" and "none") or written
-			UI.Button(r, current or "(not set)", function()
-				local index = table.find(options, current) or 0
-				local nextOne = options[index % #options + 1]
-				if nextOne == "none" then write("nil") else write(string.format("%q", nextOne)) end
-			end, { width = 90 })
-		else
-			local box = UI.TextBox(r, "(not set)", UDim.new(0, 90))
-			box.Text = written or ""
-			box.FocusLost:Connect(function(enter)
-				if not enter then return end
-				local t = box.Text:match("^%s*(.-)%s*$")
-				if t == (written or "") then return end
-				if t == "" then
-					box.Text = written or ""
-					return
+		-- Charge settings: only for a charge weapon.
+		if not (f[4] == "charge" and not charging) then
+			local r = UI.Row(sec)
+			UI.Label(r, path, { width = UDim.new(0, 130), small = true })
+			local function write(literal)
+				local ok, err = setField(state.module, path, literal)
+				if ok then
+					ctx.setStatus(("%s = %s"):format(path, literal))
+				else
+					ctx.setStatus(path .. ": " .. tostring(err), true)
 				end
-				if not tonumber(t) and t ~= "math.huge" then
-					ctx.setStatus(path .. " takes a number", true)
-					box.Text = written or ""
-					return
+				ctx.rebuild()
+			end
+			if kind == "bool" then
+				local on = written == "true"
+				UI.Button(r, written and (on and "true" or written) or "(not set)", function()
+					write(on and "false" or "true")
+				end, { width = 90, active = on })
+			elseif kind == "slot" or kind == "ammo" or kind == "firemode" then
+				local options = {}
+				if kind == "slot" then
+					options = SLOTS
+				elseif kind == "firemode" then
+					options = { "none", "charge" }
+				else
+					table.insert(options, "none")
+					for _, c in ipairs(classes) do table.insert(options, c.key) end
 				end
-				write(t)
-			end)
+				local current = written and string.match(written, "^[\"'](.-)[\"']$") or (written == "nil" and "none") or written
+				UI.Button(r, current or "(not set)", function()
+					local index = table.find(options, current) or 0
+					local nextOne = options[index % #options + 1]
+					if nextOne == "none" then write("nil") else write(string.format("%q", nextOne)) end
+				end, { width = 90 })
+			else
+				local box = UI.TextBox(r, "(not set)", UDim.new(0, 90))
+				box.Text = written or ""
+				box.FocusLost:Connect(function(enter)
+					if not enter then return end
+					local t = box.Text:match("^%s*(.-)%s*$")
+					if t == (written or "") then return end
+					if t == "" then
+						box.Text = written or ""
+						return
+					end
+					if not tonumber(t) and t ~= "math.huge" then
+						ctx.setStatus(path .. " takes a number", true)
+						box.Text = written or ""
+						return
+					end
+					write(t)
+				end)
+			end
+			UI.Label(r, note, { width = UDim.new(1, -230), dim = true, small = true })
 		end
-		UI.Label(r, note, { width = UDim.new(1, -230), dim = true, small = true })
+	end
+	if charging then
+		UI.Label(sec, "A charge weapon also takes the sounds ChargeStart, ChargeReady and ChargeCancel and the animation Charge (Animations & sounds, above).", { dim = true, small = true })
 	end
 end
 
@@ -817,6 +834,168 @@ local function movingSection(body, ctx)
 	UI.Label(sec, "Guess: Held is what is named like a body or frame (else the biggest piece); Moves is what is named like Mag, Bolt, Slide, Trigger, Release, Charging, Hammer... Make animatable again any time to change it.", { dim = true, small = true })
 end
 
+-- ANIMATIONS & SOUNDS: the module's viewmodelAnims and sounds, one row
+-- each (its asset id: change it and press Enter; Play; x to take it out),
+-- and a list to add one from.
+local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "Inspect", "Charge" }
+local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true }
+local SOUND_SLOTS = { "Fire", "DryFire", "Reload", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut" }
+local SLOT_NOTE = {
+	Idle = "held still", Walk = "while moving", Jump = "in the air", Equip = "drawing it",
+	Fire = "each shot", Reload = "reloading", Inspect = "inspecting (F)", Charge = "while charging (charge weapons)",
+	DryFire = "the trigger on an empty gun", ChargeStart = "the wind-up as a charge starts, cut off on release",
+	ChargeReady = "fully charged", ChargeCancel = "let go too soon", ScopeIn = "aiming in", ScopeOut = "aiming out",
+}
+local OTHER = "Other..."
+
+local function assetId(text)
+	local digits = string.match(text or "", "(%d%d%d%d+)")
+	return digits and ("rbxassetid://" .. digits) or nil
+end
+
+local function idOf(v)
+	if type(v) == "table" then return v.id end
+	if type(v) == "string" then return v end
+	return nil
+end
+
+local function makeAnim(name)
+	return function(literal)
+		if ANIM_LOOPED[name] then return "{ id = " .. literal .. ", looped = true }" end
+		return "{ id = " .. literal .. ", looped = false, priority = Enum.AnimationPriority.Action3 }"
+	end
+end
+
+local function makeSound()
+	return function(literal) return "{ id = " .. literal .. ", volume = 0.6 }" end
+end
+
+local function rewrite(ctx, label, change)
+	local text = CodeIndex.SourceOf(state.module) or ""
+	local new, why = change(text)
+	if not new then
+		ctx.setStatus(tostring(why), true)
+		return
+	end
+	if new ~= text then
+		local ok, err = writeModule(state.module, nil, nil, new, state.module.Name .. "." .. label)
+		if not ok then
+			ctx.setStatus(tostring(err), true)
+			return
+		end
+	end
+	ctx.setStatus("Wrote " .. label)
+	ctx.rebuild()
+end
+
+local function mediaSection(body, ctx, stats)
+	local sec = UI.Section(body, "Animations & sounds", false)
+	UI.Label(sec, "Paste an asset id (a number, rbxassetid://..., or a link to it) and press Enter. Add one from the list.", { dim = true, small = true })
+
+	local function group(title, field, slots, make, isSound)
+		UI.Label(sec, title, { bold = true, small = true })
+		local current = type(stats[field]) == "table" and stats[field] or {}
+		local names = {}
+		for _, n in ipairs(slots) do
+			if current[n] ~= nil then table.insert(names, n) end
+		end
+		local extra = {}
+		for n in pairs(current) do
+			if type(n) == "string" and not table.find(slots, n) then table.insert(extra, n) end
+		end
+		table.sort(extra)
+		for _, n in ipairs(extra) do table.insert(names, n) end
+
+		for _, n in ipairs(names) do
+			local r = UI.Row(sec)
+			UI.Label(r, n, { width = UDim.new(0, 92), small = true })
+			local was = idOf(current[n]) or ""
+			local box = UI.TextBox(r, "asset id", UDim.new(1, isSound and -212 or -166))
+			box.Text = was
+			box.FocusLost:Connect(function(enter)
+				if not enter or box.Text == was then return end
+				local id = assetId(box.Text)
+				if not id then
+					ctx.setStatus("Not an asset id -- paste a number, or rbxassetid://...", true)
+					box.Text = was
+					return
+				end
+				rewrite(ctx, field .. "." .. n, function(text)
+					return WeaponSource.SetEntryId(text, field .. "." .. n, id, make(n))
+				end)
+			end)
+			if isSound then
+				UI.Button(r, "Play", function()
+					local ok, why = SoundWriter.Preview(idOf(current[n]))
+					if not ok then ctx.setStatus(tostring(why), true) end
+				end, { width = 40 })
+			end
+			UI.Button(r, "x", function()
+				rewrite(ctx, field .. "." .. n .. " (removed)", function(text)
+					return WeaponSource.Remove(text, field .. "." .. n)
+				end)
+			end, { width = 28 })
+		end
+		if #names == 0 then UI.Label(sec, "(none)", { dim = true, small = true }) end
+
+		-- The add row: what (a list), its id, Add.
+		local missing = {}
+		for _, n in ipairs(slots) do
+			if current[n] == nil then table.insert(missing, n) end
+		end
+		table.insert(missing, OTHER)
+		local chosen = state.pick[field]
+		if not chosen or not table.find(missing, chosen) then chosen = missing[1] end
+		state.pick[field] = chosen
+		local r = UI.Row(sec)
+		UI.Button(r, chosen .. "  v", function()
+			state.dropOpen = (state.dropOpen ~= field) and field or nil
+			ctx.rebuild()
+		end, { width = 120, left = true })
+		local nameBox = nil
+		if chosen == OTHER then
+			nameBox = UI.TextBox(r, "name", UDim.new(0, 80))
+			nameBox.Text = state.customName[field] or ""
+			nameBox.FocusLost:Connect(function() state.customName[field] = nameBox.Text end)
+		end
+		local idBox = UI.TextBox(r, "asset id", UDim.new(1, chosen == OTHER and -268 or -182))
+		UI.Button(r, "Add", function()
+			local name = chosen
+			if chosen == OTHER then
+				name = (nameBox and nameBox.Text or ""):match("^%s*(.-)%s*$")
+				if not name:match("^[%a_][%w_]*$") then
+					ctx.setStatus("Give it a name: letters, digits and _, starting with a letter", true)
+					return
+				end
+			end
+			local id = assetId(idBox.Text)
+			if not id then
+				ctx.setStatus("Paste its asset id first", true)
+				return
+			end
+			state.customName[field] = nil
+			state.dropOpen = nil
+			rewrite(ctx, field .. "." .. name, function(text)
+				return WeaponSource.SetEntryId(text, field .. "." .. name, id, make(name))
+			end)
+		end, { width = 50, active = true })
+		if state.dropOpen == field then
+			for _, o in ipairs(missing) do
+				UI.Item(sec, "      " .. o .. (SLOT_NOTE[o] and ("  --  " .. SLOT_NOTE[o]) or ""),
+					{ small = true, color = o == chosen and "BrightText" or nil }, function()
+						state.pick[field] = o
+						state.dropOpen = nil
+						ctx.rebuild()
+					end)
+			end
+		end
+	end
+
+	group("Animations (viewmodelAnims)", "viewmodelAnims", ANIM_SLOTS, makeAnim, false)
+	group("Sounds", "sounds", SOUND_SLOTS, makeSound, true)
+	UI.Label(sec, "Others hear a sound only when it has a netKey (a sound key, as Fire's fire_<weapon>): set that in the module.", { dim = true, small = true })
+end
+
 local function newWeaponSection(body, ctx)
 	local sec = UI.Section(body, "New weapon", state.module ~= nil)
 	local f = state.form
@@ -1056,6 +1235,7 @@ function WeaponsTab.Render(body, ctx)
 			positionSection(body, ctx, stats)
 			movingSection(body, ctx)
 			animateSection(body, ctx, stats)
+			mediaSection(body, ctx, stats)
 			statsSection(body, ctx, stats)
 		end
 	else

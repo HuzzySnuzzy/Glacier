@@ -271,6 +271,50 @@ function WeaponSource.Set(text, path, value)
 	return insertInto(text, p.masked, p.entries, p.close, path, value, "\t")
 end
 
+-- The `id` of an entry like `Fire = { id = "rbxassetid://1", ... }` at
+-- `path` ("viewmodelAnims.Fire", "sounds.Reload") set to `id` (a string),
+-- the rest of the entry as written; an entry that is a bare string is
+-- replaced. Missing: made as `make(literal)`. Returns the new text, or nil
+-- and why.
+function WeaponSource.SetEntryId(text, path, id, make)
+	local p, why = WeaponSource.Parse(text)
+	if not p then return nil, why end
+	local literal = string.format("%q", id)
+	local e = p.fields[path]
+	if not e then return WeaponSource.Set(text, path, make(literal)) end
+	if e.valueEnd < e.valueStart then return nil, path .. " has no value to change" end
+	local vm = string.sub(p.masked, e.valueStart, e.valueEnd)
+	if string.match(vm, "^[\"']") then
+		return string.sub(text, 1, e.valueStart - 1) .. literal .. string.sub(text, e.valueEnd + 1)
+	end
+	local q = string.match(vm, "%f[%w_]id%s*=%s*()[\"']")
+	if not q then return nil, path .. " has no id = \"...\" in it -- change it by hand" end
+	local qs = e.valueStart + q - 1
+	local quote = string.sub(text, qs, qs)
+	local qe = string.find(p.masked, quote, qs + 1, true)
+	if not qe then return nil, path .. "'s id has no closing quote" end
+	return string.sub(text, 1, qs - 1) .. literal .. string.sub(text, qe + 1)
+end
+
+-- The text without the field at `path` (its whole line, when it has one
+-- to itself). Unchanged when there is none.
+function WeaponSource.Remove(text, path)
+	local p, why = WeaponSource.Parse(text)
+	if not p then return nil, why end
+	local e = p.fields[path]
+	if not e then return text end
+	local from, to = e.keyStart, e.sep or e.valueEnd
+	local ls = lineStart(text, from)
+	if string.match(string.sub(p.masked, ls, from - 1), "^%s*$") then
+		local nl = string.find(text, "\n", to + 1, true)
+		local rest = string.sub(p.masked, to + 1, (nl or #text + 1) - 1)
+		if string.match(rest, "^%s*$") then
+			from, to = ls, nl or #text
+		end
+	end
+	return string.sub(text, 1, from - 1) .. string.sub(text, to + 1)
+end
+
 -- A field set, or put in, in a module that returns a table of entries --
 -- an `Ammo` module's `plasma = { ... },`. Makes `template` when the text
 -- is empty.
@@ -367,6 +411,11 @@ WeaponSource.KINDS = {
 		reloadTime = 3.5, equipTime = 1.2, damage = 100, range = 1000, armorRatio = 1.9, speed = 18,
 		falloff = { 500, 1000, 0.85 }, ammoType = "sniper", climb = 6,
 		accuracy = { 0.0008, 0.12, 0.35, 0.6, 0.02, 0.3, 0.05, 16 } },
+	{ key = "charge", label = "Charge", slot = "primary", isAuto = false, fireRate = 60, magSize = 4, maxReserve = 16,
+		reloadTime = 3.2, equipTime = 1.1, damage = 120, range = 1000, armorRatio = 1.9, speed = 18,
+		falloff = { 600, 1000, 0.9 }, ammoType = "sniper", climb = 7,
+		accuracy = { 0.0006, 0.1, 0.3, 0.6, 0.01, 0.25, 0.04, 16 },
+		charge = { time = 1.2, minimum = 0.3, damageMin = 0.35, maxHold = 0 } },
 	{ key = "melee", label = "Melee", slot = "melee", isAuto = false, fireRate = 90, melee = true,
 		equipTime = 0.6, damage = 55, range = 6, armorRatio = 1, speed = 22.7 },
 }
@@ -411,6 +460,17 @@ function WeaponSource.Template(f)
 	add("\tslot = " .. L(pick("slot", k.slot)) .. ",")
 	add("\tmaxPlayerSpeed = " .. N(k.speed) .. ",   -- studs/second while this is in hand")
 	add("\tisAuto = " .. tostring(pick("isAuto", k.isAuto)) .. ",")
+	if k.charge then
+		local c = k.charge
+		add("\t-- Hold the trigger to charge, let go to fire (ReplicatedStorage.WeaponCharge).")
+		add("\tfireMode = \"charge\",")
+		add("\tcharge = {")
+		add("\t\ttime = " .. N(c.time) .. ",        -- seconds to a full charge")
+		add("\t\tminimum = " .. N(c.minimum) .. ",     -- of a full charge to fire at all; let go sooner and it cancels")
+		add("\t\tdamageMin = " .. N(c.damageMin) .. ",  -- damage at the minimum, times damage; full: all of it")
+		add("\t\tmaxHold = " .. N(c.maxHold) .. ",       -- seconds held full before it fires itself; 0: as long as you like")
+		add("\t},")
+	end
 	add("\tfireRate = " .. N(pick("fireRate", k.fireRate)) .. ",      -- rounds a minute")
 	if k.melee then
 		add("\tmagSize = math.huge,   -- melee: never reloads")
@@ -486,6 +546,11 @@ function WeaponSource.Template(f)
 		add("\t\tFire = { id = " .. L(fireId) .. ", volume = 0.7, pitchVar = 0.08, netKey = " .. L(f.fireKey or ("fire_" .. name)) .. " },")
 	else
 		add("\t\t-- Fire = { id = \"rbxassetid://...\", volume = 0.7, pitchVar = 0.08, netKey = \"fire_\" .. Name },")
+	end
+	if k.charge then
+		add("\t\t-- ChargeStart = { id = \"rbxassetid://...\", volume = 0.6 },   -- the wind-up, cut off on release")
+		add("\t\t-- ChargeReady = { id = \"rbxassetid://...\", volume = 0.6 },   -- fully charged")
+		add("\t\t-- ChargeCancel = { id = \"rbxassetid://...\", volume = 0.5 },  -- let go too soon")
 	end
 	add("\t},")
 	if not k.melee then

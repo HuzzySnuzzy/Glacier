@@ -430,6 +430,24 @@ do
 	check(a1 and compiles(a1) and WS.Get(a1, "slug"), "an ammo class was not written into a new Ammo module")
 	local a2 = WS.Upsert(a1, "slug", WS.AmmoEntry({ name = "Slugs", short = "SL", carry = 30, box = 6 }), WS.AMMO_TEMPLATE)
 	check(a2 and select(2, a2:gsub("slug =", "")) == 1 and WS.Get(a2, "slug"):find("carry = 30", 1, true), "an ammo class was not changed in place")
+	-- An animation's or sound's id set inside its entry (the rest kept),
+	-- one added, one taken out; the module still loads.
+	local media = "local Name = \"x\"\nreturn {\n\tviewmodelAnims = {\n\t\tIdle = { id = \"rbxassetid://111\", looped = true },\n\t\tFire = { id = \"rbxassetid://222\", priority = Enum.AnimationPriority.Action3 },\n\t},\n\tsounds = {\n\t\tFire = { id = \"rbxassetid://333\", volume = 0.7, netKey = \"fire_\"..Name },\n\t},\n}\n"
+	local mk = function(lit) return "{ id = " .. lit .. ", looped = false }" end
+	local m1 = WS.SetEntryId(media, "viewmodelAnims.Fire", "rbxassetid://999", mk)
+	check(m1 and m1:find('Fire = { id = "rbxassetid://999", priority', 1, true), "WeaponSource.SetEntryId: an id is set and the rest kept")
+	local m2 = m1 and WS.SetEntryId(m1, "viewmodelAnims.Charge", "rbxassetid://555", mk)
+	check(m2 and m2:find('Charge = { id = "rbxassetid://555", looped = false },', 1, true), "WeaponSource.SetEntryId: a missing entry is added")
+	local m3 = m2 and WS.SetEntryId(m2, "sounds.Fire", "rbxassetid://888", mk)
+	check(m3 and m3:find('id = "rbxassetid://888", volume = 0.7, netKey = "fire_"..Name', 1, true), "WeaponSource.SetEntryId: a sound's id is set")
+	local m4 = m3 and WS.Remove(m3, "viewmodelAnims.Idle")
+	check(m4 and not m4:find("Idle", 1, true), "WeaponSource.Remove: the entry's line is gone")
+	local loadedMedia = m4 and loadstring((m4:gsub("Enum%.AnimationPriority%.Action3", "3")))
+	check(loadedMedia and type(loadedMedia()) == "table", "WeaponSource: the module still loads after the media edits")
+	-- The charge kind writes a charge weapon.
+	local railgun = WS.Template({ name = "Railgun", kind = "charge" })
+	check(WS.Get(railgun, "fireMode") == "\"charge\"" and WS.Get(railgun, "charge.time") ~= nil,
+		"WeaponSource.Template: the charge kind sets fireMode and charge")
 end
 
 for _, f in ipairs(failures) do print("FAIL: " .. f) end

@@ -49,6 +49,13 @@ local FireWeapon   = ensureRemote("FireWeapon")
 local ReloadWeapon = ensureRemote("ReloadWeapon")
 local RecoilSync   = ensureRemote("RecoilSync")
 local BulletFX     = ensureRemote("BulletFX", "UnreliableRemoteEvent")
+local ChargeRemote = ensureRemote("WeaponCharge")
+local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
+
+-- A charge counts from when the server HEARS it began, and so does the
+-- shot that ends it -- the same delay at both ends; this much slack covers
+-- the jitter between them (game seconds).
+local CHARGE_SLACK = 0.2
 
 -- Every accepted player shot, server side (WeaponServer.Shot).
 local ShotFired = Instance.new("BindableEvent")
@@ -648,6 +655,18 @@ end
 -- FIRE
 --=====================================================================
 
+-- CHARGE-UP weapons (WeaponCharge): the client says when it starts and
+-- stops charging; the shot is checked against how long that was here.
+ChargeRemote.OnServerEvent:Connect(function(p, weaponName, on)
+	local session = sessions[p]
+	if not session then return end
+	if on == true and type(weaponName) == "string" and WeaponCharge.Is(statsFor(weaponName)) then
+		session.charge = { weapon = weaponName, start = GameClock.Now() }
+	else
+		session.charge = nil
+	end
+end)
+
 FireWeapon.OnServerEvent:Connect(function(p, packet)
 	if type(packet) ~= "table" then return end
 	if typeof(packet.origin) ~= "Vector3" then return end
@@ -693,6 +712,22 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local interval = 60 / math.max(s.fireRate or 600, 1)
 	if gameNow - session.lastFire < interval * RATE_TOLERANCE then
 		return reject()
+	end
+
+	-- ---- charge ----
+	-- As charged as the server timed it (and no more than the client
+	-- says), at least the minimum, or no shot. Before the ammo is spent.
+	local chargeScale = 1
+	if WeaponCharge.Is(s) then
+		local c = session.charge
+		session.charge = nil
+		if not (c and c.weapon == packet.weapon) then return reject() end
+		local time, minimum = WeaponCharge.Config(s)
+		local measured = (gameNow - c.start + CHARGE_SLACK) / time
+		local claimed = math.clamp(tonumber(packet.charge) or 0, 0, 1)
+		local fraction = math.min(claimed, measured, 1)
+		if fraction < minimum then return reject() end
+		chargeScale = WeaponCharge.DamageScale(s, fraction)
 	end
 	session.lastFire = gameNow
 
@@ -774,7 +809,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		ownBody = bodyOf(p),
 		time = shotTime,
 		npcTime = viewTime,
-		damage = s.damage or 25,
+		damage = (s.damage or 25) * chargeScale,
 		attacker = p,
 		-- The boxes stand at rest: the hit the shooter saw on an NPC, if it
 		-- checks out -- on the first stretch, the one the client aimed down.
@@ -783,7 +818,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 
 	-- ---- resolve ----
 	if hit then
-		local dealt, killed, group = Health.Damage(hit.model, (s.damage or 25) * hit.mult, {
+		local dealt, killed, group = Health.Damage(hit.model, (s.damage or 25) * hit.mult * chargeScale, {
 			hitPart  = hit.part,
 			attacker = p,
 			stats    = s,

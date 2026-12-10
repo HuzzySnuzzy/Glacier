@@ -176,6 +176,33 @@ local function makeBar(parent, name)
 	return f
 end
 
+-- A CHARGE weapon's charge (State.chargeFraction, from Weapons): a bar under
+-- the crosshair, grey until a release would fire, then filling green, white
+-- when full.
+local chargeBack, chargeFill = nil, nil
+local CHARGE_W, CHARGE_H, CHARGE_BELOW = 44, 4, 26
+
+local function updateCharge(cx, cy)
+	if not chargeBack then return end
+	local fraction = State.chargeFraction
+	if not fraction then
+		chargeBack.Visible = false
+		return
+	end
+	local s = State.currentWeaponStats
+	local minimum = (type(s) == "table" and type(s.charge) == "table" and tonumber(s.charge.minimum)) or 0.25
+	chargeBack.Visible = true
+	chargeBack.Position = UDim2.fromOffset(math.floor(cx), math.floor(cy) + CHARGE_BELOW)
+	chargeFill.Size = UDim2.new(math.clamp(fraction, 0, 1), 0, 1, 0)
+	if fraction >= 1 then
+		chargeFill.BackgroundColor3 = Color3.new(1, 1, 1)
+	elseif fraction >= minimum then
+		chargeFill.BackgroundColor3 = Color3.fromRGB(120, 230, 120)
+	else
+		chargeFill.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+	end
+end
+
 function Crosshair.Init()
 	if gui then return end
 
@@ -206,6 +233,21 @@ function Crosshair.Init()
 	end
 	hitBottom.Rotation = -45
 	hitLeft.Rotation = -45
+
+	chargeBack = Instance.new("Frame")
+	chargeBack.Name = "Charge"
+	chargeBack.AnchorPoint = Vector2.new(0.5, 0)
+	chargeBack.Size = UDim2.fromOffset(CHARGE_W, CHARGE_H)
+	chargeBack.BackgroundColor3 = Color3.new(0, 0, 0)
+	chargeBack.BackgroundTransparency = 0.45
+	chargeBack.BorderSizePixel = 0
+	chargeBack.Visible = false
+	chargeBack.Parent = gui
+	chargeFill = Instance.new("Frame")
+	chargeFill.Name = "Fill"
+	chargeFill.BorderSizePixel = 0
+	chargeFill.Size = UDim2.new(0, 0, 1, 0)
+	chargeFill.Parent = chargeBack
 	
 	
 end
@@ -351,6 +393,8 @@ function Crosshair.Update(deltaTime)
 	end
 
 	gap = math.clamp(gap, 0, viewport.Y * 0.45)
+
+	updateCharge(cx, cy)
 
 	-- ---- bars ----
 	local outlineThickness = Config.cl_crosshair_drawoutline and 1 or 0
