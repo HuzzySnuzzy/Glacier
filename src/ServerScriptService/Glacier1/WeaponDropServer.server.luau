@@ -307,6 +307,14 @@ end
 -- DROP
 --=====================================================================
 
+-- A melee weapon, by what it is (its module's slot = "melee") -- not by
+-- which slot it sits in: with free slots (Entropy Station's ten) the third
+-- is just a slot, and a rifle in it could not be dropped.
+local function isMelee(item)
+	local stats = item and Inventory.Stats(item)
+	return type(stats) == "table" and stats.slot == "melee"
+end
+
 -- Returns ok, pickup | reason.
 local function dropSlot(plr, slot, carried)
 	if not Config.Get("sv_dropWeapons") then return false, "dropping is disabled" end
@@ -318,12 +326,12 @@ local function dropSlot(plr, slot, carried)
 	end
 	slot = Inventory.SlotIndex(slot) or Glacier.ActiveSlot(plr)
 
-	if slot == Inventory.SLOT_MELEE and not Config.Get("sv_dropMelee") then
-		return false, "you can't drop your knife"
-	end
-
 	local item = Glacier.GetSlot(plr, slot)
 	if not item then return false, "that slot is empty" end
+
+	if isMelee(item) and not Config.Get("sv_dropMelee") then
+		return false, "you can't drop your knife"
+	end
 
 	local origin, velocity = throwFrom(plr, carried)
 	if not origin then return false, "you have no body" end
@@ -598,23 +606,37 @@ end
 -- DEATH
 --=====================================================================
 
--- Whatever they were holding, left where they fell. Fired before the body is
--- cleaned up, so throwFrom still has something to measure from.
-onSignal("PlayerKilled", function(plr)
+-- Whatever they were holding, left where they fell. CALLED by
+-- PlayerLifecycleServer as they die (Registry.Drops.OnDeath), BEFORE it
+-- empties their inventory: this used to listen for PlayerKilled, which
+-- fires after -- so it always found empty hands and nobody ever dropped
+-- anything.
+--
+-- sv_dropAllOnDeath: every slot, not only the one in hand (Entropy Station:
+-- what a survivor carried lies where they fell), each tossed a little apart.
+local function dropOnDeath(plr)
 	if not Config.Get("sv_dropOnDeath") then return end
 	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return end
 
-	local slot = Glacier.ActiveSlot(plr)
-	local item = Glacier.GetSlot(plr, slot)
-	if not item then return end
-	if slot == Inventory.SLOT_MELEE and not Config.Get("sv_dropMelee") then return end
-
-	local origin, velocity = throwFrom(plr)
-	if not origin then return end
-
-	local taken = Glacier.TakeSlot(plr, slot)
-	if taken then spawnPickup(taken, origin, velocity * 0.3, nil) end
-end)
+	local slots = { Glacier.ActiveSlot(plr) }
+	if Config.Get("sv_dropAllOnDeath") then
+		for i = 1, Inventory.ActiveCount() do
+			if i ~= slots[1] then table.insert(slots, i) end
+		end
+	end
+	for n, slot in ipairs(slots) do
+		local item = Glacier.GetSlot(plr, slot)
+		if item and not (isMelee(item) and not Config.Get("sv_dropMelee")) then
+			local origin, velocity = throwFrom(plr)
+			if not origin then return end
+			local taken = Glacier.TakeSlot(plr, slot)
+			if taken then
+				local spread = n > 1 and Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 6 or Vector3.zero
+				spawnPickup(taken, origin, velocity * 0.3 + spread, nil)
+			end
+		end
+	end
+end
 
 --=====================================================================
 -- MAP
@@ -651,6 +673,7 @@ Registry.Drops = {
 		return spawnPickup(item, cframe, velocity, nil)
 	end,
 	Count = pickupCount,
+	OnDeath = dropOnDeath,
 	Clear = function()
 		for object in pairs(pickups) do destroyPickup(object) end
 	end,

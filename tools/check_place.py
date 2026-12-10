@@ -484,6 +484,61 @@ def check_plugin_source(plugin_dir):
     return sorted(set(errors)), []
 
 
+# Luau names the engine may read as globals on top of KNOWN_GLOBALS.
+ENGINE_GLOBALS = KNOWN_GLOBALS | {
+    "_G", "shared", "Random", "DateTime", "Font", "buffer", "SharedTable",
+    "Vector3int16", "Vector2int16", "Region3int16", "PathWaypoint", "Content",
+    "CatalogSearchParams", "FloatCurveKey", "RotationCurveKey", "UserSettings",
+    "SecurityCapabilities", "vector", "gcinfo", "newproxy", "elapsedTime",
+    "version", "stats", "delay", "spawn", "wait",
+}
+
+
+def check_engine_globals(src_dir):
+    """Stray globals in the engine and packs: a local used before the line
+    that declares it, or a mistyped name, compiles and fails only when that
+    line runs (a ragdoll's `buckle` did exactly that). The engine is Luau, so
+    each file is turned into Lua 5.1 first -- only compound assignment
+    (`x += 1`) needs it -- and compiled with a stock compiler. A file with
+    other Luau-only syntax (type annotations) cannot be checked this way and
+    is named in one warning."""
+    import shutil
+    luac = shutil.which("luac5.1") or shutil.which("luac")
+    if not luac:
+        return [], ["no luac on PATH -- the engine was not checked for stray globals"]
+    compound = re.compile(r"([A-Za-z_][\w.\[\]]*)\s*([-+*/])=\s*")
+    errors, unchecked = [], []
+    fd, tmp = tempfile.mkstemp(suffix=".lua")
+    os.close(fd)
+    try:
+        for base, _, files in os.walk(src_dir):
+            for name in sorted(files):
+                if not name.endswith(".luau"):
+                    continue
+                path = os.path.join(base, name)
+                rel = os.path.relpath(path, ROOT)
+                with open(path, encoding="utf-8") as f:
+                    text = compound.sub(lambda m: f"{m.group(1)} = {m.group(1)} {m.group(2)} ", f.read())
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write(text)
+                result = subprocess.run([luac, "-l", "-p", tmp], capture_output=True, text=True)
+                if result.returncode != 0:
+                    unchecked.append(rel)
+                    continue
+                for m in re.finditer(r"([GS])ETGLOBAL\s.*;\s*([A-Za-z_][\w]*)", result.stdout):
+                    kind, var = m.group(1), m.group(2)
+                    if kind == "S":
+                        errors.append(f"{rel}: assigns the global '{var}' -- a missing `local`?")
+                    elif var not in ENGINE_GLOBALS:
+                        errors.append(f"{rel}: reads the global '{var}' -- used before its `local`, or mistyped?")
+    finally:
+        os.remove(tmp)
+    warnings = []
+    if unchecked:
+        warnings.append("not checked for stray globals (Luau-only syntax): " + ", ".join(sorted(unchecked)))
+    return sorted(set(errors)), warnings
+
+
 def run_plugin_code_test():
     """tools/test_plugin_code.lua: the plugin's code helpers (the index of the
     engine's names, the code check, autocomplete, snippets) against this
@@ -519,6 +574,9 @@ def main():
 
     root, errors, warnings = check(place)
     scripts = sum(1 for n in root.walk() if n.cls in SCRIPT_CLASSES)
+    gerrors, gwarnings = check_engine_globals(os.path.join(ROOT, "src"))
+    errors += gerrors
+    warnings += gwarnings
 
     # The dev tools plugin builds on its own, as a model; its scripts get the
     # same require checks. XML, so it parses like the place does.

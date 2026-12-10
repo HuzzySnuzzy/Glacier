@@ -208,7 +208,7 @@ end
 
 local M = {
 	phase = 0, idle = 0,
-	move = 0, sprint = 0, tilt = 0, push = 0,
+	move = 0, sprint = 0, tilt = 0, push = 0, freq = 0,
 	dropPos = 0, dropVel = 0,        -- the camera's landing drop (a spring)
 }
 
@@ -220,6 +220,19 @@ local function cfg(name, default)
 	local v = tonumber(Config[name])
 	if v == nil then return default end
 	return v
+end
+
+-- THE BODY'S STRIDE: cycles a second of the walk or run animation playing
+-- on your own body (its speed over its length; one loop is two steps), so
+-- the bob steps when the legs do. nil when neither is playing or it has not
+-- loaded, or with cl_bob_sync 0.
+local function animStride()
+	if Config.cl_bob_sync == false then return nil end
+	local state, track = State.cycleState, State.currentTrack
+	if not track or (state ~= "Walk" and state ~= "Sprint") then return nil end
+	local ok, length = pcall(function() return track.Length end)
+	if not ok or type(length) ~= "number" or length < 0.25 then return nil end
+	return math.clamp((tonumber(State.cycleRate) or 1) / length, 0.4, 2.2)
 end
 
 local function modernUpdate(dt, speed)
@@ -239,20 +252,23 @@ local function modernUpdate(dt, speed)
 	local sprintTarget = sprinting and math.clamp((speed - run) / (sprintSpeed - run), 0, 1) or 0
 	M.sprint = ease(M.sprint, sprintTarget, 6, dt)
 
-	-- The stride: about 1.65 cycles a second at a run (a cycle is two
-	-- steps), 1.3 walking, over 2 sprinting.
+	-- The stride: the body's own (animStride) when its walk or run plays;
+	-- otherwise about 1.65 cycles a second at a run (a cycle is two steps),
+	-- 1.3 walking, a little more sprinting -- a sprint is longer strides,
+	-- not much quicker ones. Eased, so changing walk for run does not jolt.
 	local freq = 0
 	if speed > 0.5 and grounded then
-		freq = (0.85 + 0.8 * math.min(frac, 1)) + 0.45 * M.sprint
+		freq = animStride() or ((0.85 + 0.8 * math.min(frac, 1)) + 0.15 * M.sprint)
 	end
-	M.phase = (M.phase + math.pi * 2 * freq * cfg("cl_bob_rate", 1) * dt) % (math.pi * 4)
+	M.freq = ease(M.freq, freq, 5, dt)
+	M.phase = (M.phase + math.pi * 2 * M.freq * cfg("cl_bob_rate", 1) * dt) % (math.pi * 4)
 	M.idle = M.idle + dt
 
 	local ph = M.phase
 	local stepDip = (math.cos(2 * ph) - 1) * 0.5        -- 0 .. -1, twice a cycle: each footfall
 	local sway = math.sin(ph)                            -- -1 .. 1, once a cycle: side to side
 	local amount = math.max(cfg("cl_bob_amount", 1), 0)
-	local strength = (M.move ^ 1.1) * (1 + 0.8 * M.sprint) * amount
+	local strength = (M.move ^ 1.1) * (1 + 0.25 * M.sprint) * amount
 
 	-- Leaning into a strafe, and the gun pulled back a touch going forward,
 	-- from the velocity in view space.
@@ -282,7 +298,7 @@ local function modernUpdate(dt, speed)
 	local camX, camY, camPitch, camRoll = 0, 0, 0, 0
 	if Config.cl_bobCamera ~= false then
 		local camAmount = math.max(cfg("cl_bob_camera_amount", 1), 0)
-		local camStrength = (M.move ^ 1.2) * (1 + 0.6 * M.sprint) * camAmount
+		local camStrength = (M.move ^ 1.2) * (1 + 0.15 * M.sprint) * camAmount
 		camY = stepDip * 0.075 * camStrength
 		camX = sway * 0.025 * camStrength
 		camPitch = math.cos(2 * ph) * 0.18 * camStrength

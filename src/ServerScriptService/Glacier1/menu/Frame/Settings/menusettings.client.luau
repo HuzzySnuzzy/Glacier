@@ -1291,6 +1291,8 @@ slider("cl_bob_camera_amount", "Camera bob", "How much (modern). Lower it if the
 slider("cl_bob_sprintpose", "Sprint pose", "How far the gun tucks aside while you sprint (modern).", 0, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "sprint pose weapon" })
 slider("cl_bob_tilt", "Lean into strafes", "How far the weapon tilts as you move sideways (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "tilt strafe weapon" })
 slider("cl_bob_idle", "Breathing", "The weapon's slight sway standing still (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "idle breathing sway" })
+toggle("cl_bob_sync", "In step with your legs", "Bob at the pace of your body's walk and run animations (modern). Off: a fixed pace by speed.", { needs = "cl_bobEnabled", keywords = "bob sync stride pace animation" })
+slider("cl_bob_rate", "Stride pace", "Quicker or slower steps than the legs (modern).", 0.5, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "bob rate pace stride speed" })
 slider("cl_bobamt_vert", "Up and down (Source)", "How far it bobs vertically, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 slider("cl_bobamt_lat", "Side to side (Source)", "How far it bobs sideways, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 section("Third person")

@@ -196,12 +196,12 @@ The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 
 **View bob.** Modern by default (`cl_bobStyle 1`, `Player/ViewBob`): the
 weapon bobs with your speed -- a figure eight that dips on each footfall,
-quicker and stronger the faster you go -- tucks aside in a sprint pose,
+in step with your body's walk or run animation -- tucks aside in a sprint pose,
 leans into strafes and breathes standing still; the camera bobs gently with
 each step and drops on landings. All of it eases, fades in the air and
 shrinks crouched. Settings -> Camera -> View bob (`cl_bob_amount`,
 `cl_bob_camera_amount`, `cl_bob_sprintpose`, `cl_bob_tilt`, `cl_bob_idle`,
-`cl_bob_rate`; `cl_bobCamera 0` keeps the camera still). `cl_bobStyle 0` is
+`cl_bob_rate`, `cl_bob_sync`; `cl_bobCamera 0` keeps the camera still). `cl_bobStyle 0` is
 the Source viewmodel bob.
 
 **Ragdolls.** Every body that dies -- a player, an NPC, a training dummy --
@@ -229,6 +229,16 @@ pose it was drawing at that moment. From there:
   folding straight down. The hips cannot bend far enough to sit upright,
   and there is only a touch of friction in the joints, never enough to hold
   a pose.
+- **Gravity:** the game's (`sv_gravity`), not Roblox's, which is 2.7 times
+  stronger: a body falls as a player does.
+- **Head:** a round collider, so it rolls instead of standing on an edge.
+
+**Dropped on death.** Whoever dies drops the gun they were holding, with
+what was in it (`sv_dropOnDeath`): players, and NPCs too, unless a kind
+says `dropWeapon = false`. `sv_dropAllOnDeath 1` drops every weapon they
+carried, spread around the body. A melee weapon -- one whose `slot` is
+`"melee"`, wherever it sits on the hotbar -- drops only with
+`sv_dropMelee 1`.
 
 Dead, your camera pulls back to watch your body fall before spectating
 starts. Bodies fade after `cl_ragdoll_time` seconds, the oldest first past

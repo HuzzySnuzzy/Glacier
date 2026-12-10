@@ -168,6 +168,7 @@ local DEFAULTS = {
 	build = nil,          -- function(puppet, npc), after it is built
 	onSpawn = nil,        -- function(npc)
 	onDeath = nil,        -- function(npc, killer)
+	dropWeapon = nil,     -- false: its gun is not left as a pickup (its onDeath drops its own)
 }
 
 local defs = {}    -- [lower name] = def (defaults filled)
@@ -1895,6 +1896,21 @@ local function onDeath(model, attacker)
 	-- a client, its Death animation.
 	local vel = Vector3.new(npc.vel.X, npc.vy or 0, npc.vel.Z)
 	BodyDied:FireAllClients(model, Health.RagdollInfo(model, vel, { weapon = npc.weapon or "" }))
+	-- ITS GUN ON THE FLOOR, as a pickup anyone can take (sv_dropOnDeath) --
+	-- unless the kind drops its own (dropWeapon = false: Entropy Station's
+	-- soldiers, whose onDeath does) or its spawner said no drops.
+	if npc.weapon and npc.weapon ~= "" and not npc.noDrops and npc.def.dropWeapon ~= false
+		and Config.Values.sv_dropOnDeath ~= false and Registry.Drops and Registry.Drops.Spawn then
+		local at = (npc.pos or model:GetPivot().Position) + Vector3.new(0, 1.5, 0)
+		local turn = CFrame.Angles(math.random() * math.pi * 2, math.random() * math.pi * 2, math.random() * math.pi * 2)
+		local spare = (npc.stats and tonumber(npc.stats.magSize)) or nil
+		local ok, err = pcall(Registry.Drops.Spawn, npc.weapon, CFrame.new(at) * turn, {
+			velocity = Vector3.new(npc.vel.X, 0, npc.vel.Z) * 0.5 + Vector3.new(0, 6, 0),
+			ammo = math.max(tonumber(npc.ammo) or 0, 0),
+			reserve = (spare and spare ~= math.huge) and math.floor(spare) or nil,
+		})
+		if not ok then warn("[NPC] " .. npc.name .. " weapon drop: " .. tostring(err)) end
+	end
 	if npc.def.onDeath and not npc.noDrops then
 		local ok, err = pcall(npc.def.onDeath, npc, attacker)
 		if not ok then warn("[NPC] " .. npc.name .. " onDeath: " .. tostring(err)) end

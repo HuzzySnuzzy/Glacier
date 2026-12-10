@@ -424,6 +424,7 @@ Define("cl_bob_sprintpose", 1, FCVAR.CLIENT)      -- modern: how far the gun tuc
 Define("cl_bob_tilt", 1, FCVAR.CLIENT)            -- modern: how far it leans into a strafe
 Define("cl_bob_idle", 1, FCVAR.CLIENT)            -- modern: breathing, standing still
 Define("cl_bob_rate", 1, FCVAR.CLIENT)            -- modern: stride speed, times
+Define("cl_bob_sync", true, FCVAR.CLIENT)         -- modern: step in time with your body's walk and run animations
 Define("cl_bob", 0.005, FCVAR.CLIENT)                 -- Source coefficient; leave it, the clamp is just above
 Define("cl_bobcycle", 0.6, FCVAR.CLIENT)
 Define("cl_bobup", 0.5, FCVAR.CLIENT)
@@ -615,7 +616,8 @@ Define("sv_dropSpin", 9, FCVAR.REPLICATED)          -- rad/s of tumble; 0 = none
 Define("sv_dropJitter", 3, FCVAR.REPLICATED)        -- studs/s of random scatter on the toss
 Define("sv_dropInherit", 1, FCVAR.REPLICATED)       -- how much of the thrower's velocity carries
 Define("sv_dropOnDeath", true, FCVAR.REPLICATED)    -- a corpse leaves its weapon behind
-Define("sv_dropMelee", false, FCVAR.REPLICATED)     -- CS won't let you drop the knife
+Define("sv_dropMelee", false, FCVAR.REPLICATED)     -- CS won't let you drop the knife (a weapon whose module says slot = "melee")
+Define("sv_dropAllOnDeath", false, FCVAR.REPLICATED) -- dying drops every slot, not only what was in hand
 
 -- Measured from the RawBody's centre, not the player's feet or hands, so this
 -- wants to be roomier than the arm's-length number it looks like.

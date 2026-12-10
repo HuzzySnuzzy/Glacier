@@ -205,6 +205,12 @@ rounds it now and then looks its gun over. A dead soldier
 drops its gun, and sometimes a ration bar, bandage or water bottle. Their
 guns come from the core pack; one this server lacks is skipped.
 
+**Every weapon drops.** In Entropy any weapon can be dropped (G), the pipe
+club and other melee included, and a player who dies drops every weapon
+they carried around their body, to be picked up again
+(`sv_dropWeapons`, `sv_dropMelee`, `sv_dropOnDeath` and `sv_dropAllOnDeath`
+are all on while the pack runs).
+
 **Zeds**: `npc_create zed [count]`. The dead, after Call of Duty
 zombies: they always know where the closest player is, through any wall, and
 come for them by the shortest way round. Each rolls its own pace, so a horde

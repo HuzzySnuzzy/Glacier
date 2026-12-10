@@ -1576,6 +1576,7 @@ local function defineSoldier()
 		                      -- another matter (trackLag)
 		damageScale = 0.5,    -- against players
 		npcDamageScale = 1,   -- against zeds: the whole round
+		dropWeapon = false,   -- its gun is dropped below, as this pack's own item
 		-- Its gun on the ground where it fell, and maybe something else.
 		onDeath = function(npc)
 			if not dropsFolder then return end
@@ -2014,6 +2015,14 @@ function Server.Start(ctx)
 		Config.Set("mp_slots", 10)
 		Config.Set("mp_slotrules", "free")
 	end
+
+	-- EVERY WEAPON CAN BE DROPPED -- a pipe or a knife as well as a gun --
+	-- and dying drops everything in your hands where you fell, as your bag
+	-- is (dropBag, below).
+	Config.Set("sv_dropWeapons", true)
+	Config.Set("sv_dropMelee", true)
+	Config.Set("sv_dropOnDeath", true)
+	Config.Set("sv_dropAllOnDeath", true)
 
 	-- CROUCH SPRINTING, as survival games have it: the sprint key works
 	-- crouched too (the engine's mv_crouchSprint). Off with

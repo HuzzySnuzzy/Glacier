@@ -178,6 +178,14 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 		-- inventory or telling them they died does not touch it.
 		local ws = Registry.WeaponServer
 		local vel = (ws and ws.VelocityNow) and ws.VelocityNow(victim) or Vector3.zero
+		-- What was in their hands falls where they did (WeaponDropServer,
+		-- sv_dropOnDeath) -- before the inventory is emptied, or there is
+		-- nothing left to drop.
+		local drops = Registry.Drops
+		if drops and drops.OnDeath then
+			local ok, err = pcall(drops.OnDeath, victim)
+			if not ok then warn("[Lifecycle] death drop: " .. tostring(err)) end
+		end
 		clearInventory(victim)
 		Lifecycle:FireClient(victim, "DIED")
 		BodyDied:FireAllClients(model, Health.RagdollInfo(model, vel))

@@ -898,6 +898,10 @@ local function updateLocomotion(speed, isMoving)
 	if isCycleState(baseState) then
 		safeSpeed(nextTrack, ratio)
 	end
+	-- For the view bob (ViewBob), which steps in time with the walk or run
+	-- that is playing: which cycle it is and its speed.
+	State.cycleState = baseState
+	State.cycleRate = ratio
 	-- No take-off over a crouch in the air: the jump pose would undo it.
 	if baseState ~= "Jump" then takeoff(tracks.Jump, not isGrounded and not airCrouch) end
 

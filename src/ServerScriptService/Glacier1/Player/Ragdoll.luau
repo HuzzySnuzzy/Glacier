@@ -30,6 +30,10 @@
 --               than folding straight down onto itself.
 --   no clipping its own limbs do not collide where they join (or the legs
 --               with each other); everything else does, the world included.
+--   gravity     the GAME's (sv_gravity, at host_timescale), not Roblox's
+--               2.7 times stronger one: a body falls as a player falls.
+--   a head      round, the size of the head you see -- not the R6 head's
+--               two-stud box, which propped bodies up off the floor.
 --
 -- The real body is hidden while its ragdoll lies there (and taken out of
 -- this client's shots, which the server never sees the ragdoll in either).
@@ -44,6 +48,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local LookPose = require(script.Parent.LookPose)
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Ragdoll = {}
 
@@ -298,6 +303,11 @@ local function pickGroup(at)
 	return best   -- nil: the server has not made them; Default it is
 end
 
+-- Defined below (THE LEGS GIVE), used in Become: declared here so Become
+-- sees it. As a plain `local function` after Become it was a global nil
+-- there -- every ragdoll stopped at it, unpushed, standing up.
+local buckle
+
 -- The body it stands for, as a ragdoll this client simulates. info (from
 -- the server, all optional): dir, at, part, damage, blast, vel. opts: limp
 -- (not dead: the `ragdoll` command), keepHeld (what is in the hand stays
@@ -489,6 +499,13 @@ function Ragdoll.Become(original, info, opts)
 			local c = Instance.new("Part")
 			c.Name = "RagdollCollider"
 			c.Size = d.Size
+			-- The head as it looks: a ball the size of its mesh, not its box.
+			local mesh = d.Name == "Head" and d:FindFirstChildOfClass("SpecialMesh")
+			if mesh and (mesh.MeshType == Enum.MeshType.Head or mesh.MeshType == Enum.MeshType.Sphere) then
+				local across = math.clamp(1.2 * mesh.Scale.Y / 1.25, 0.6, 2.4)
+				c.Shape = Enum.PartType.Ball
+				c.Size = Vector3.new(across, across, across)
+			end
 			c.CFrame = d.CFrame
 			c.Transparency = 1
 			c.CastShadow = false
@@ -506,6 +523,23 @@ function Ragdoll.Become(original, info, opts)
 			colliders[d] = c
 		end
 	end
+	-- THE GAME'S GRAVITY: each limb held up by the difference between
+	-- Roblox's and the game's (kept up to date in Update).
+	local lift = {}
+	for limb in pairs(colliders) do
+		local att = Instance.new("Attachment")
+		att.Name = "RagdollLift"
+		att.Parent = limb
+		local vf = Instance.new("VectorForce")
+		vf.Name = "RagdollLift"
+		vf.Attachment0 = att
+		vf.RelativeTo = Enum.ActuatorRelativeTo.World
+		vf.ApplyAtCenterOfMass = true
+		vf.Force = Vector3.zero
+		vf.Parent = limb
+		table.insert(lift, { force = vf, part = limb })
+	end
+
 	local function apart(a, b)
 		local ca, cb = a and colliders[a], b and colliders[b]
 		if ca and cb then
@@ -547,6 +581,7 @@ function Ragdoll.Become(original, info, opts)
 
 	local rec = {
 		original = original, model = clone, torso = torso, limp = opts.limp == true, group = group,
+		lift = lift, liftFor = nil,
 		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1),
 		hidden = {}, conns = {}, fading = nil,
 	}
@@ -556,6 +591,8 @@ function Ragdoll.Become(original, info, opts)
 		if d:IsA("BasePart") then partOwner[d] = rec end
 	end
 	hide(rec)
+
+	Ragdoll.Lift(rec)
 
 	-- Carrying on at the speed it had.
 	local vel = typeof(info.vel) == "Vector3" and info.vel or Vector3.zero
@@ -589,7 +626,7 @@ end
 -- way along the floor, so the body tips -- the way the blow sent it, or,
 -- with no blow to go by, backward and a little to one side. A body that
 -- only lost its joints folds straight down and stays sitting there.
-local function buckle(rec, dir)
+buckle = function(rec, dir)
 	local torso = rec.torso
 	if not (torso and torso.Parent) then return end
 	local fall
@@ -692,6 +729,23 @@ function Ragdoll.Remove(original, fade)
 	if rec.model then rec.model:Destroy() end
 end
 
+-- Holds a ragdoll's limbs up by the gap between Roblox's gravity and the
+-- game's, so it falls at sv_gravity (times host_timescale squared, as
+-- everything else in the game does). Only rewritten when that gap moves.
+function Ragdoll.Lift(rec)
+	if not rec.lift then return end
+	local scale = GameClock.Scale and GameClock.Scale() or 1
+	local want = (tonumber(Config.Values.sv_gravity) or 72.7) * scale * scale
+	local gap = workspace.Gravity - want
+	if rec.liftFor and math.abs(rec.liftFor - gap) < 0.01 then return end
+	rec.liftFor = gap
+	for _, entry in ipairs(rec.lift) do
+		if entry.force.Parent and entry.part.Parent then
+			entry.force.Force = Vector3.new(0, entry.part:GetMass() * gap, 0)
+		end
+	end
+end
+
 --=====================================================================
 -- EVERY FRAME
 --=====================================================================
@@ -723,10 +777,13 @@ function Ragdoll.Update(dt)
 				-- where the server left it.
 				rec.model:Destroy()
 			end
-		elseif rec.original.Parent and t - (rec.hiddenAt or 0) > REHIDE_EVERY then
-			-- Kept hidden: other code may show a body again (a spectator
-			-- camera putting a body back as it was).
-			hide(rec)
+		else
+			Ragdoll.Lift(rec)
+			if rec.original.Parent and t - (rec.hiddenAt or 0) > REHIDE_EVERY then
+				-- Kept hidden: other code may show a body again (a spectator
+				-- camera putting a body back as it was).
+				hide(rec)
+			end
 		end
 	end
 end

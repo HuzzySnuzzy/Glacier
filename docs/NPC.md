@@ -433,6 +433,7 @@ All optional.
 | `agentRadius` | 1.8 | the width routes are planned for |
 | `swims` | false | true: goes into water; otherwise one from dry land keeps out of it |
 | `corpseTime` | `sv_npc_corpsetime` | |
+| `dropWeapon` | true | its gun falls where it dies, with what was in it (`sv_dropOnDeath`); false keeps it, for a kind whose `onDeath` drops its own |
 | `sounds` | none | `{ melee = key, alert = key, death = key }` (SoundKeys); a gun brings its own. `death` left out plays the shared `death` key (anyone's death); `false` is silent |
 | `build(puppet, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |
 
