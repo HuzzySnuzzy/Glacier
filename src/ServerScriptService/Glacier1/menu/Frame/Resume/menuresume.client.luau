@@ -26,6 +26,7 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local plr = Players.LocalPlayer
 
@@ -115,8 +116,13 @@ end
 --=====================================================================
 -- The game's name low on the left and the menu as plain words under it, as
 -- Source games have it: no boxes, grey until the pointer is on one, then
--- white and a step to the right. The game behind darkens toward the left,
--- so the words read over any scene.
+-- white and a step to the right.
+--
+-- BEHIND IT, THE GAME ITSELF: blurred, with the camera circling slowly round
+-- you (Player/MenuCam; cl_menu_blur, cl_menu_cinematic). The dark backdrop
+-- that used to lie over the left of the screen is only drawn with both of
+-- those turned off -- then it is what makes the words readable over the
+-- world. Otherwise the words carry a soft shadow of their own.
 
 local backdrop = gui:FindFirstChild("Backdrop")
 if not backdrop then
@@ -136,6 +142,28 @@ if not backdrop then
 	fade.Parent = backdrop
 	backdrop.Parent = gui
 end
+
+local function shadowWords(on)
+	for _, item in ipairs(panel:GetDescendants()) do
+		if (item:IsA("TextButton") or item:IsA("TextLabel")) and item.Parent == panel then
+			if item:GetAttribute("RestStroke") == nil then
+				item:SetAttribute("RestStroke", item.TextStrokeTransparency)
+			end
+			item.TextStrokeTransparency = on and 0.55 or item:GetAttribute("RestStroke")
+		end
+	end
+end
+
+local function syncBackdrop()
+	local blurred = (tonumber(Config.cl_menu_blur) or 0) > 0
+	local circling = Config.cl_menu_cinematic ~= false
+	local plain = not blurred and not circling
+	backdrop.Visible = plain
+	shadowWords(not plain)
+end
+Config.OnChange("cl_menu_blur", syncBackdrop)
+Config.OnChange("cl_menu_cinematic", syncBackdrop)
+syncBackdrop()
 
 local IDLE = Color3.fromRGB(198, 204, 214)
 local HOT = Color3.fromRGB(255, 255, 255)

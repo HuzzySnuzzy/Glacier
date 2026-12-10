@@ -24,12 +24,13 @@ with three rooms of things to search, a workbench, and two floodlights. The
 kitchen has a sink, a stove and a toilet; the office has a water cooler, a
 research terminal and junk to strip; the storeroom has a cot.
 
-**The main menu** (F1, and the join screen) becomes the station's while the
-pack is loaded: titled ENTROPY STATION, with a live "crew online" line, over
-a space scene in place of the map -- drifting stars, a nebula, a planet
-turning below and the station with its ring spinning (`Systems/Entropy_Station/Menu.luau`,
-all frames and parts, no uploaded images). The engine's menu itself is
-untouched: the scene is a ScreenGui one step under it, shown while it is.
+**The main menu** (F1, and the join screen) is titled ENTROPY STATION while
+the pack is loaded, with a live "crew online" line under it
+(`Systems/Entropy_Station/Menu.luau`). Behind it is the station itself, as
+the engine draws every game's menu: blurred, with the camera circling slowly
+round you (`cl_menu_blur`, `cl_menu_cinematic`; see the README). For the
+join screen, before anyone has spawned, put a part tagged **MenuCamera**
+where the shot should be -- the camera circles that instead.
 
 While it is loaded Shift sprints and Alt sneaks (`sv_entropy_shiftsprint 0`
 leaves the keys alone), and sprinting works crouched too

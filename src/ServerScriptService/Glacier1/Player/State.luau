@@ -89,6 +89,9 @@ return {
 	cameraX = 0,
 	cameraY = 0,
 	isThirdPerson = false,
+	-- The main menu's cinematic camera holds the screen (MenuCam): the
+	-- body is drawn whole and the first-person weapon kept out of the shot.
+	menuShot = false,
 	currentCamHeight = 2,
 	currentPuppetPitch = 0,
 

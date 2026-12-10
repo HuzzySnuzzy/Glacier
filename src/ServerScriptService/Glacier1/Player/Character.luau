@@ -102,10 +102,12 @@
 			showArms = true           -- world only: the body holds it in view
 		end
 
-		local whole = State.isThirdPerson or State.inVehicle == true
+		-- The menu's shot (MenuCam) circles you from outside: all of you, solid.
+		local whole = State.isThirdPerson or State.inVehicle == true or State.menuShot == true
 		-- See-through while it is in the way in third person (Visuals,
 		-- updateSelfFade): this much, on everything drawn.
-		local fade = (State.isThirdPerson and State.inVehicle ~= true) and (tonumber(State.selfFade) or 0) or 0
+		local fade = (State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true)
+			and (tonumber(State.selfFade) or 0) or 0
 
 		for _, child in ipairs(puppet:GetDescendants()) do
 			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then

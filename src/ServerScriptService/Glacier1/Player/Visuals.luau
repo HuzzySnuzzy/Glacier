@@ -2228,6 +2228,12 @@ function Visuals.Update(deltaTime)
 	if wantViewmodel then
 		Visuals.noVmSlot = nil
 		guard("viewmodel", updateViewmodel, viewPunch, deltaTime)
+		-- The menu's shot (MenuCam) looks at you from outside: the weapon in
+		-- front of your eyes would hang in the air there. Moved out of sight,
+		-- not destroyed -- closing the menu must not play its draw again.
+		if State.menuShot and State.viewmodel then
+			State.viewmodel:PivotTo(CFrame.new(0, -1e4, 0))
+		end
 	else
 		guard("viewmodel", destroyViewmodel)
 		-- The draw delay is set when the viewmodel takes a weapon out. With

@@ -193,6 +193,17 @@ against your ping.
 
 The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 
+**Behind the main menu** (F1, and the join screen) is the game itself,
+blurred, with the camera circling slowly round you (`Player/MenuCam`). It
+eases out from your eyes as the menu opens and back as it closes; your whole
+body is drawn while it circles and the first-person weapon is kept out of
+the shot. Before you have spawned it circles a part tagged **MenuCamera**
+(its `MenuRadius`, `MenuHeight`, `MenuSpeed`), else whoever you spectate,
+else a spawn point. Settings → Camera → Behind this menu, or
+`cl_menu_cinematic`, `cl_menu_cinematic_speed`, `cl_menu_cinematic_dist`
+and `cl_menu_blur` (0 off). With both the circling and the blur off, the
+old dark backdrop comes back so the words stay readable.
+
 ## Saves
 
 Each player's settings and key binds are kept between sessions, and packs

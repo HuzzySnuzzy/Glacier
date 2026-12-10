@@ -44,6 +44,18 @@ return {
 		classes = { "BasePart" },
 	},
 	{
+		name = "MenuCamera",
+		label = "Menu camera",
+		help = "What the main menu's camera circles before you have spawned (the join screen): it goes slowly round this part, the game blurred behind the menu. Make it invisible and not solid; it is hidden in play. Once you are alive the camera circles you instead.",
+		system = "MenuCam",
+		classes = { "BasePart" },
+		attributes = {
+			{ name = "MenuRadius", type = "number", default = 14, help = "Studs from the part the camera goes round." },
+			{ name = "MenuHeight", type = "number", default = 3, help = "Studs above it the camera rides (it rises and falls a little about this)." },
+			{ name = "MenuSpeed", type = "number", help = "Degrees a second round (the player's cl_menu_cinematic_speed, 5, when left out)." },
+		},
+	},
+	{
 		name = "slope",
 		label = "Clip brush",
 		help = "On a WedgePart: the sloped face gets flush collision, so walking and surfing slide on the true slope rather than a stepped one.",
