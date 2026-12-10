@@ -219,6 +219,16 @@ local function spawnVehicle(class, cframe)
 	rig.chassis.Anchored = true
 	rig.chassis.CanCollide = true
 
+	-- Its own collision group, so a car drives through ragdolls rather than
+	-- shoving them (PlayerLifecycleServer makes ragdolls not collide with
+	-- it); everything else meets it as before.
+	pcall(function() game:GetService("PhysicsService"):RegisterCollisionGroup("GlacierVehicles") end)
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") and part.CollisionGroup == "Default" then
+			pcall(function() part.CollisionGroup = "GlacierVehicles" end)
+		end
+	end
+
 	-- Wheels are drawn, never collided. A wheel that collides catches on the
 	-- geometry its own suspension ray is measuring.
 	--

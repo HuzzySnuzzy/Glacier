@@ -201,4 +201,12 @@ Config.Command("bodyoffset_debug", {
 	end,
 })
 
+-- A joint's C0 as the rig was built, before any body offset was laid on it
+-- (nil when nothing has offset it): what a ragdoll joins the limb at, so a
+-- weapon's bodyOffset does not leave a dead body's arms coming out of its
+-- chest.
+function LookPose.BaseC0(joint)
+	return baseC0[joint]
+end
+
 return LookPose

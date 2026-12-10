@@ -235,6 +235,32 @@ end)
 -- theirs down too. Only for the living, sv_ragdoll_command on, twice a
 -- second at most. The body's own client keeps moving it where it lies.
 local RagdollLimp = ensureRemote("RagdollLimp")
+
+-- RAGDOLLS COLLIDE WITH THE WORLD AND NOTHING ELSE: not players, NPCs,
+-- dropped weapons, vehicles or each other (Player/Ragdoll). Four groups, so
+-- each body still collides with ITSELF -- an arm cannot sink into its own
+-- chest -- while a body only meets another of its group by chance, and
+-- Ragdoll picks one no body near it is using. Registered here, on the
+-- server, so every client has them.
+do
+	local PhysicsService = game:GetService("PhysicsService")
+	local others = { "GlacierDrops", "GlacierBodies", "GlacierVehicles" }
+	for _, g in ipairs(others) do pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, g) end
+	local mine = {}
+	for i = 1, 4 do
+		local g = "GlacierRagdoll" .. i
+		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, g)
+		table.insert(mine, g)
+	end
+	for _, a in ipairs(mine) do
+		for _, b in ipairs(mine) do
+			if a ~= b then pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, a, b, false) end
+		end
+		for _, o in ipairs(others) do
+			pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, a, o, false)
+		end
+	end
+end
 local limpAt = {}
 RagdollLimp.OnServerEvent:Connect(function(plr, on, vel)
 	local puppet = Glacier.PuppetOf(plr)

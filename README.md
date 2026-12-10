@@ -204,6 +204,11 @@ pose it was drawing at that moment. From there:
   and knees bend one way.
 - **Weight:** spread as a body's is: head 8%, trunk 50%, each arm 5%, each
   leg 16%.
+- **Collision:** each limb has its own invisible collider (a Humanoid turns
+  limbs' own collision off), so nothing sinks into the floor. Bodies collide
+  with the world only: not players, NPCs, dropped weapons, cars or each
+  other. Each body still collides with itself, so an arm stays out of its
+  own chest.
 - **Momentum:** it keeps the speed it was moving at.
 - **The killing hit:** a shot pushes the part it struck, at the point it
   struck, harder for more damage; a grenade throws the whole body away from

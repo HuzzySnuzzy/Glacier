@@ -43,6 +43,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local LookPose = require(script.Parent.LookPose)
 
 local Ragdoll = {}
 
@@ -200,12 +201,26 @@ local function joinLimb(m, friction)
 	joint.Attachment0 = a0
 	joint.Attachment1 = a1
 	joint.Parent = p1
-
-	local apart = Instance.new("NoCollisionConstraint")
-	apart.Part0, apart.Part1 = p0, p1
-	apart.Parent = p1
 	return true
 end
+
+-- The standard R6 joints, for a body built without any (a training dummy:
+-- anchored boxes and nothing between them) -- or missing one.
+local function r6(...) return CFrame.new(...) end
+local R6_JOINTS = {
+	{ "Neck", "Torso", "Head", r6(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), r6(0, -0.5, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0) },
+	{ "Right Shoulder", "Torso", "Right Arm", r6(1, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), r6(-0.5, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0) },
+	{ "Left Shoulder", "Torso", "Left Arm", r6(-1, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), r6(0.5, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0) },
+	{ "Right Hip", "Torso", "Right Leg", r6(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), r6(0.5, 1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0) },
+	{ "Left Hip", "Torso", "Left Leg", r6(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), r6(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0) },
+}
+
+-- COLLISION: the world, and nothing else. Four groups (registered by the
+-- server: PlayerLifecycleServer), none colliding with the others, with
+-- players' hulls, dropped weapons or vehicles; each with itself, so a
+-- body's own limbs stay out of each other. A new body takes the group no
+-- body near it is using.
+local GROUPS = { "GlacierRagdoll1", "GlacierRagdoll2", "GlacierRagdoll3", "GlacierRagdoll4" }
 
 --=====================================================================
 -- MAKING ONE
@@ -228,9 +243,13 @@ end
 local function hide(rec)
 	for _, d in ipairs(rec.original:GetDescendants()) do
 		if d:IsA("BasePart") then
-			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier, d.CanQuery } end
+			-- Out of sight, out of this client's shots, and out of the way:
+			-- a body that still collides (a dummy is solid boxes) would shove
+			-- its own ragdoll, which starts exactly where it stands.
+			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier, d.CanQuery, d.CanCollide } end
 			d.LocalTransparencyModifier = 1
 			d.CanQuery = false
+			d.CanCollide = false
 		elseif d:IsA("Decal") then
 			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier } end
 			d.LocalTransparencyModifier = 1
@@ -245,6 +264,7 @@ local function unhide(rec)
 			pcall(function()
 				inst.LocalTransparencyModifier = was[1] or 0
 				if was[2] ~= nil then inst.CanQuery = was[2] end
+				if was[3] ~= nil then inst.CanCollide = was[3] end
 			end)
 		end
 	end
@@ -261,6 +281,21 @@ local function forget(rec)
 	end
 	for _, c in ipairs(rec.conns) do c:Disconnect() end
 	rec.conns = {}
+end
+
+local function pickGroup(at)
+	local used = {}
+	for _, r in ipairs(order) do
+		if r.group and r.torso and r.torso.Parent and (r.torso.Position - at).Magnitude < 15 then
+			used[r.group] = (used[r.group] or 0) + 1
+		end
+	end
+	local best, fewest = nil, math.huge
+	for _, g in ipairs(GROUPS) do
+		local ok, there = pcall(function() return game:GetService("PhysicsService"):IsCollisionGroupRegistered(g) end)
+		if ok and there and (used[g] or 0) < fewest then best, fewest = g, used[g] or 0 end
+	end
+	return best   -- nil: the server has not made them; Default it is
 end
 
 -- The body it stands for, as a ragdoll this client simulates. info (from
@@ -286,6 +321,17 @@ function Ragdoll.Become(original, info, opts)
 		if d:IsA("BasePart") then pose[pathOf(d, original)] = d.CFrame end
 	end
 	if next(pose) == nil then return nil end
+
+	-- Each joint where the rig was built, not where a weapon's bodyOffset
+	-- has moved it (LookPose writes those into the shoulders' C0): a dead
+	-- body's arms join it at its shoulders, not in front of its chest.
+	local baseC0 = {}
+	for _, d in ipairs(original:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			local b = LookPose.BaseC0 and LookPose.BaseC0(d)
+			if b and b ~= d.C0 then baseC0[pathOf(d, original)] = b end
+		end
+	end
 
 	local archivable = original.Archivable
 	original.Archivable = true
@@ -314,6 +360,8 @@ function Ragdoll.Become(original, info, opts)
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("JointInstance") and d.Part0 and d.Part1 then
 			local entry = { Part0 = d.Part0, Part1 = d.Part1, C0 = d.C0, C1 = d.C1, Name = d.Name }
+			local built = d:IsA("Motor6D") and baseC0[pathOf(d, clone)]
+			if built then entry.C0, entry.drawnC0 = built, d.C0 end
 			if d:IsA("Motor6D") and isLimb(d.Part0) and isLimb(d.Part1) then
 				table.insert(motors, entry)
 			elseif d.Part0 ~= root and d.Part1 ~= root then
@@ -327,6 +375,27 @@ function Ragdoll.Become(original, info, opts)
 	end
 	if root then root:Destroy() end
 
+	-- A limb with no joint to the torso (a body built of loose boxes) gets
+	-- the standard R6 one, or it would fall away on its own.
+	do
+		local jointed = {}
+		for _, m in ipairs(motors) do jointed[m.Part1] = true end
+		-- (A weld between two limbs counts; a hat's weld to the head does not.)
+		for _, r in ipairs(rigid) do
+			if isLimb(r.Part0) and isLimb(r.Part1) then
+				jointed[r.Part1] = true
+				jointed[r.Part0] = true
+			end
+		end
+		local torsoPart = clone:FindFirstChild("Torso")
+		for _, j in ipairs(R6_JOINTS) do
+			local limb = clone:FindFirstChild(j[3])
+			if torsoPart and torsoPart:IsA("BasePart") and limb and limb:IsA("BasePart") and not jointed[limb] then
+				table.insert(motors, { Part0 = torsoPart, Part1 = limb, C0 = j[4], C1 = j[5], Name = j[1] })
+			end
+		end
+	end
+
 	local totalMass = 0
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -338,6 +407,40 @@ function Ragdoll.Become(original, info, opts)
 	end
 	if totalMass <= 0 then totalMass = 14 end
 
+	-- Arms drawn where a bodyOffset put them go back to where their
+	-- shoulders really are, with everything hanging off them; their pose
+	-- (the animation) is kept.
+	do
+		local links = {}
+		local function link(a, b)
+			links[a] = links[a] or {}
+			links[b] = links[b] or {}
+			table.insert(links[a], b)
+			table.insert(links[b], a)
+		end
+		for _, m in ipairs(motors) do link(m.Part0, m.Part1) end
+		for _, r in ipairs(rigid) do link(r.Part0, r.Part1) end
+		for _, m in ipairs(motors) do
+			if m.drawnC0 then
+				local p0cf, p1cf = m.Part0.CFrame, m.Part1.CFrame
+				local fixed = p0cf * m.C0 * m.drawnC0:Inverse() * p0cf:Inverse() * p1cf
+				local delta = fixed * p1cf:Inverse()
+				local seen = { [m.Part0] = true, [m.Part1] = true }
+				local queue = { m.Part1 }
+				while #queue > 0 do
+					local part = table.remove(queue)
+					part.CFrame = delta * part.CFrame
+					for _, other in ipairs(links[part] or {}) do
+						if not seen[other] then
+							seen[other] = true
+							table.insert(queue, other)
+						end
+					end
+				end
+			end
+		end
+	end
+
 	local torso = clone:FindFirstChild("Torso") or clone:FindFirstChild("UpperTorso")
 	if torso then clone.PrimaryPart = torso end
 
@@ -348,7 +451,9 @@ function Ragdoll.Become(original, info, opts)
 			d.LocalTransparencyModifier = 0
 			d.CastShadow = true
 			if isLimb(d) then
-				d.CanCollide = true
+				-- Not the limb itself: a Humanoid switches its limbs' collision
+				-- off. Each gets a collider of its own below.
+				d.CanCollide = false
 				d.Massless = false
 				-- This limb's share of the body's weight, spread through its box.
 				local volume = math.max(d.Size.X * d.Size.Y * d.Size.Z, 0.05)
@@ -374,12 +479,51 @@ function Ragdoll.Become(original, info, opts)
 			w.Parent = r.Part1
 		end
 	end
-	for _, pair in ipairs(APART) do
-		local a, b = clone:FindFirstChild(pair[1]), clone:FindFirstChild(pair[2])
-		if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+	-- A COLLIDER ON EACH LIMB, the limb's own size, invisible and welded to
+	-- it: what meets the world. (The limb cannot: its Humanoid turns limbs'
+	-- collision off, and leaves arms and legs through the floor.)
+	local group = pickGroup(torso and torso.Position or clone:GetPivot().Position)
+	local colliders = {}
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") and isLimb(d) then
+			local c = Instance.new("Part")
+			c.Name = "RagdollCollider"
+			c.Size = d.Size
+			c.CFrame = d.CFrame
+			c.Transparency = 1
+			c.CastShadow = false
+			c.Anchored = true
+			c.CanCollide = true
+			c.CanQuery = false
+			c.CanTouch = false
+			c.Massless = true
+			c.CustomPhysicalProperties = PhysicalProperties.new(1, 0.6, 0, 1, 100)
+			if group then c.CollisionGroup = group end
+			c.Parent = d
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = d, c
+			w.Parent = c
+			colliders[d] = c
+		end
+	end
+	local function apart(a, b)
+		local ca, cb = a and colliders[a], b and colliders[b]
+		if ca and cb then
 			local c = Instance.new("NoCollisionConstraint")
-			c.Part0, c.Part1 = a, b
-			c.Parent = a
+			c.Part0, c.Part1 = ca, cb
+			c.Parent = ca
+		end
+	end
+	-- Joined limbs overlap where they join, and the legs side by side.
+	for _, m in ipairs(motors) do apart(m.Part0, m.Part1) end
+	for _, pair in ipairs(APART) do
+		apart(clone:FindFirstChild(pair[1]), clone:FindFirstChild(pair[2]))
+	end
+	if group then
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") and not colliders[d] and d.Name ~= "RagdollCollider" then
+				pcall(function() d.CollisionGroup = group end)
+			end
 		end
 	end
 
@@ -402,7 +546,7 @@ function Ragdoll.Become(original, info, opts)
 	end
 
 	local rec = {
-		original = original, model = clone, torso = torso, limp = opts.limp == true,
+		original = original, model = clone, torso = torso, limp = opts.limp == true, group = group,
 		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1),
 		hidden = {}, conns = {}, fading = nil,
 	}
