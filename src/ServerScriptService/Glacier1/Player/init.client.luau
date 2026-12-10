@@ -39,6 +39,7 @@ local SettingsSave = require(script.SettingsSave)
 local TriggerFX = require(script.TriggerFX)
 local MenuCam = require(script.MenuCam)
 local Ragdoll = require(script.Ragdoll)
+local Water = require(ReplicatedStorage:WaitForChild("Water"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
 local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
@@ -890,19 +891,73 @@ local function getUp()
 	State.limp = false
 	if not l then return end
 	local torso = Ragdoll.TorsoPosition(l.puppet)
+	-- Moving as the body was (game time): getting up in mid-fall carries
+	-- the fall on, so it cannot be used to land soft.
+	local scale = math.max(tonumber(State.timeScale) or 1, 0.01)
+	local bodyVel = (Ragdoll.TorsoVelocity(l.puppet) or Vector3.zero) / scale
 	Ragdoll.Remove(l.puppet, false)
 	if RagdollLimp then RagdollLimp:FireServer(false) end
 	local body = State.playerBody
+	local landed = false
 	if body and body:IsA("BasePart") and torso then
-		-- On your feet over where the body lies: on what is under it.
+		-- On your feet over where the body lies, when it lies on something:
+		-- on that. In the air, where it is.
 		refreshLimpFilter()
 		local hit = workspace:Raycast(torso + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), limpParams)
-		local feet = hit and hit.Position.Y or (torso.Y - 2)
-		local pos = Vector3.new(torso.X, feet + body.Size.Y / 2 + 0.05, torso.Z)
+		local pos
+		if hit and torso.Y - hit.Position.Y < 3.5 then
+			pos = Vector3.new(torso.X, hit.Position.Y + body.Size.Y / 2 + 0.05, torso.Z)
+			landed = true
+		else
+			pos = torso
+		end
 		body.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
 		snapTo(pos)
 	end
-	State.velocity = Vector3.zero
+	if landed then
+		State.velocity = Vector3.new(bodyVel.X, 0, bodyVel.Z) * 0.5
+	else
+		State.velocity = bodyVel
+	end
+end
+
+-- HURT AS A BODY IS: a limp body that stops hard -- a fall, a wall at
+-- speed -- costs what a landing at that speed would (FallDamageServer's
+-- curve, over sv_falldamage_safe), through the same report. The stop is
+-- the speed lost within LIMP_WINDOW seconds. Not in water, and not when it
+-- settles (anchored: a stop that is no impact).
+local LIMP_WINDOW = 0.15
+local function limpImpact(l, now)
+	local vel, settled = Ragdoll.TorsoVelocity(l.puppet)
+	if not vel or settled then
+		l.samples = {}
+		return
+	end
+	-- Game time: slow motion slows the fall and the stop alike.
+	local scale = math.max(tonumber(State.timeScale) or 1, 0.01)
+	vel = vel / scale
+	l.samples = l.samples or {}
+	table.insert(l.samples, { t = now, v = vel })
+	while #l.samples > 0 and now - l.samples[1].t > LIMP_WINDOW do table.remove(l.samples, 1) end
+	local impact = 0
+	for _, s in ipairs(l.samples) do
+		if s.v.Magnitude > vel.Magnitude then impact = math.max(impact, (s.v - vel).Magnitude) end
+	end
+	local safe = tonumber(Config.Values.sv_falldamage_safe) or 52.7
+	if impact <= safe or Config.Values.sv_falldamage == false then return end
+	if now - (l.lastHurt or 0) < 0.4 then return end
+	local torso = Ragdoll.TorsoPosition(l.puppet)
+	if torso and Water.Contains(torso) then return end
+	l.lastHurt = now
+	l.samples = {}
+	local remote = ReplicatedStorage:FindFirstChild("FallDamage")
+	if remote then remote:FireServer(impact) end
+	State.lastLandSpeed = impact
+	if torso and (tonumber(Config.Values.sv_falldamage_scale) or 1) > 0 then
+		local pitch = 0.95 + math.random() * 0.1
+		Sounds.PlayAt("falldamage", torso, pitch, Config.Values.cl_falldamageVolume or 1)
+		Sounds.Broadcast("falldamage", torso, pitch, 1)
+	end
 end
 
 local function goLimp(seconds)
@@ -932,6 +987,7 @@ updateLimp = function(dt)
 		getUp()   -- the ragdoll is gone (fell out of the world)
 		return
 	end
+	limpImpact(l, os.clock())
 	-- Where the body lies is where you are: the hull, and what the server
 	-- hears, follow it -- getting up starts there, and shots find you there.
 	local body = State.playerBody

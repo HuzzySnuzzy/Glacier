@@ -267,6 +267,12 @@ on your feet where it lies after 4 seconds (`ragdoll 0`: until you say), on
 Jump, or on `ragdoll` again. Shot dead while limp, the ragdoll is your corpse.
 `sv_ragdoll_command 0` turns it off.
 
+Limp is no way round fall damage. A body that stops hard -- a fall, a wall
+at speed -- costs what a landing at that speed would (the speed it lost in
+a sixth of a second, on `sv_falldamage_safe` / `_fatal`), except in water.
+Getting up in mid-air carries the body's fall on, and on the ground keeps
+half its slide; only a body lying on something is stood up on it.
+
 **Ammo by class.** A gun's module says `ammoType = "ar"` (pistol, smg, ar,
 shotgun, lmg, sniper, or a pack's own) and reloads from the player's pool of
 that class, shared by every gun of it; ammo boxes (the **AmmoBox** tag) fill

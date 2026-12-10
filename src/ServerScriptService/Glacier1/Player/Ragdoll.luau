@@ -886,6 +886,14 @@ function Ragdoll.TorsoPosition(original)
 	return rec and rec.torso and rec.torso.Parent and rec.torso.Position or nil
 end
 
+-- How fast its trunk is moving (studs/s, real time), and whether it has
+-- settled (anchored where it lies: a sudden stop that is no impact).
+function Ragdoll.TorsoVelocity(original)
+	local rec = records[original]
+	if not (rec and rec.torso and rec.torso.Parent) then return nil end
+	return rec.torso.AssemblyLinearVelocity, rec.frozen == true
+end
+
 -- Gone: at once, or faded (fade true). The body it stood for shows again
 -- if it is still there.
 function Ragdoll.Remove(original, fade)
