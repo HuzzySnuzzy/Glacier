@@ -303,7 +303,7 @@ end
 
 local function renderTag()
 	local head = UI.Row(body)
-	local box = UI.TextBox(head, "search tags", UDim.new(1, -112))
+	local box = UI.TextBox(head, "search tags", UDim.new(1, -212))
 	box.Text = search
 	box:GetPropertyChangedSignal("Text"):Connect(function()
 		if box.Text == search then return end
@@ -314,7 +314,13 @@ local function renderTag()
 	UI.Button(head, on and "Labels: on" or "Labels: off", function()
 		Overlay.SetLabels(not Overlay.LabelsOn())
 		build()
-	end, { width = 106, active = on })
+	end, { width = 100, active = on })
+	-- Everything the engine will do with the map, drawn over it (DebugView).
+	local dbg = Overlay.DebugOn()
+	UI.Button(head, dbg and "Debug: on" or "Debug: off", function()
+		Overlay.SetDebug(not Overlay.DebugOn())
+		build()
+	end, { width = 100, active = dbg })
 
 	-- MAKERS: a trigger, and the selection made into a door or a lift.
 	local create = UI.Section(body, "CREATE", true)

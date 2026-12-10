@@ -127,6 +127,15 @@ Glacier Dev Tools, **Tag** tab, **CREATE**:
 
 Each is one undo step. The Tag tab edits everything after.
 
+**Debug: on** (beside Labels at the top of the Tag tab; remembered) draws
+it all over the map while the panel is open: each mover's path and a ghost
+where it ends up (yellow), a spin's circle, a locked door's unlock side
+(green) and locked side (red), each call button's line to what it calls
+(cyan; red text when it names nothing), trigger boxes (orange) with what
+they do, ladders' climb faces, water volumes, and what each saved thing is
+saved as -- two things sharing a save id in red. The tag labels come on
+with it.
+
 ## On Dev_Baseplate
 
 - **MoversDemo** (south-west of the spawns): a lift with a call button at

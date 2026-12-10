@@ -13,6 +13,10 @@
 --                 engine or a pack reads: what it is, and the attribute values
 --                 that decide what it does -- "Loot box  office" -- so a map's
 --                 fixtures can be read at a glance instead of clicked one by one.
+--   DEBUG VIEW    (a toggle, remembered; DebugView) movers' paths and where
+--                 they end up, doors' lock sides, call buttons' links,
+--                 triggers, ladders' faces, water, saved things -- and the
+--                 tag labels with them.
 --
 -- Polled twice a second rather than wired to tag signals: the tag names are
 -- not all known in advance (spawn_<Team>, a pack's new list).
@@ -22,6 +26,7 @@ local CoreGui = game:GetService("CoreGui")
 local Selection = game:GetService("Selection")
 
 local Registry = require(script.Parent.Registry)
+local DebugView = require(script.Parent.DebugView)
 
 local Overlay = {}
 
@@ -33,6 +38,7 @@ local LIFT = 2
 local ARROW = Color3.fromRGB(255, 150, 60)
 local MAX_LABELS = 400
 local SETTING = "GlacierDevTools_labels"
+local DEBUG_SETTING = "GlacierDevTools_debug"
 
 local plugin
 local folder = nil
@@ -44,11 +50,18 @@ local REGION_PICKED = Color3.fromRGB(255, 220, 90)
 local labels = {}      -- [inst] = BillboardGui
 local generation = 0
 local labelsOn = false
+local debugOn = false
 
 function Overlay.Init(p)
 	plugin = p
 	local ok, saved = pcall(function() return plugin:GetSetting(SETTING) end)
 	labelsOn = ok and saved == true
+	local okD, savedD = pcall(function() return plugin:GetSetting(DEBUG_SETTING) end)
+	debugOn = okD and savedD == true
+end
+
+function Overlay.DebugOn()
+	return debugOn
 end
 
 function Overlay.LabelsOn()
@@ -252,7 +265,7 @@ end
 local function syncLabels()
 	local wanted = {}
 	local n = 0
-	if labelsOn then
+	if labelsOn or debugOn then
 		for _, row in ipairs(Registry.Rows()) do
 			if string.sub(row.name, 1, #SPAWN_PREFIX) ~= SPAWN_PREFIX then   -- spawns have arrows
 				for _, inst in ipairs(CollectionService:GetTagged(row.name)) do
@@ -296,6 +309,15 @@ function Overlay.SetLabels(on)
 	if folder then syncLabels() end
 end
 
+function Overlay.SetDebug(on)
+	debugOn = on == true
+	if plugin then pcall(function() plugin:SetSetting(DEBUG_SETTING, debugOn) end) end
+	if folder then
+		syncLabels()
+		DebugView.Sync(folder, debugOn)
+	end
+end
+
 --=====================================================================
 
 local function clear()
@@ -311,6 +333,7 @@ local function clear()
 		mark.label:Destroy()
 	end
 	regionMarks = {}
+	DebugView.Clear()
 	if folder then
 		folder:Destroy()
 		folder = nil
@@ -333,6 +356,7 @@ function Overlay.SetEnabled(on)
 				syncSpawns()
 				syncRegions()
 				syncLabels()
+				DebugView.Sync(folder, debugOn)
 			end)
 			if not ok then warn("[Glacier Dev Tools] overlay: " .. tostring(err)) end
 			task.wait(0.5)
