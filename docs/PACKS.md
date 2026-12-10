@@ -137,7 +137,20 @@ With neither (a placeholder box), others see it held at its centre.
    becomes a `GripAttachment` on the handle -- on the rig's copy and on the
    weapon's own model, so the game holds it there too. **Move weapon**
    frees it again.
-3. Animation Editor (Avatar tab), click the rig, animate the arms and the
+3. **Moving parts**: tick the parts the Animation Editor should move -- a
+   magazine, a slide, a trigger (parts named like `Mag`, `Slide`, `Bolt`,
+   `Trigger`, `Release`, `Charging`... come ticked) -- or select them and
+   press **From selection**, then **Apply**. Each gets a Motor6D from the
+   weapon's root (its `PrimaryPart`, what the hand holds) where it already
+   sits, and everything else a WeldConstraint; a Model inside the weapon
+   (a magazine of many parts) moves as one piece. It is done on the
+   weapon's own model, so the game holds it with the same joints, and the
+   rig's copy is made again from it. Apply again to change your mind:
+   joints it made (and the WeldMotorize script's) are replaced, and an old
+   joint that would hold a moving part still is taken out. Animations find
+   a joint by the name of the part it moves, so give moving parts names of
+   their own.
+4. Animation Editor (Avatar tab), click the rig, animate the arms and the
    weapon, publish, and put each id in the module's `viewmodelAnims`
    (`Idle`, `Equip`, `Fire`, `Reload`, `Inspect`, ...).
 

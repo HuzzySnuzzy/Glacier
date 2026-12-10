@@ -55,6 +55,7 @@ local state = {
 	ammoForm = { pack = nil, key = "", name = "", short = "", carry = "120", box = "30", replaces = false },
 	moveStep = 0.05,
 	turnStep = 5,
+	moving = setmetatable({}, { __mode = "k" }),   -- [weapon model] = { [piece key] = true }
 }
 
 local OFFSET_FIELDS = {
@@ -622,6 +623,109 @@ local function animateSection(body, ctx, stats)
 	UI.Label(sec, "Then: Avatar tab > Animation Editor > click the rig. Animate, publish, and put each id in the module's viewmodelAnims (Idle, Equip, Fire, Reload, Inspect...). Keyframe the arms and the weapon (its WeaponGrip joint).", { dim = true, small = true })
 end
 
+-- MOVING PARTS: which of the weapon's parts the Animation Editor can move
+-- (AnimRig.Rig), ticked here and applied to the weapon's own model.
+local function movingSection(body, ctx)
+	local model = state.module and modelFor(state.module)
+	local rig = (model and AnimRig.Find(model.Name)) or AnimRig.FromSelection()
+	if not model and rig then model = AnimRig.SourceOf(rig) end
+	if not model then return end
+	if rig and AnimRig.SourceOf(rig) ~= model then rig = nil end
+
+	local sec = UI.Section(body, "Moving parts", true)
+	local pieces, root = AnimRig.Pieces(model)
+	if not root then
+		UI.Label(sec, model.Name .. " has no parts.", { color = "ErrorText", small = true })
+		return
+	end
+	local plan = state.moving[model]
+	if not plan then
+		plan = {}
+		local rigged = false
+		for _, p in ipairs(pieces) do
+			if p.joint then
+				plan[p.key] = true
+				rigged = true
+			end
+		end
+		if not rigged then
+			for _, p in ipairs(pieces) do
+				if p.suggested then plan[p.key] = true end
+			end
+		end
+		state.moving[model] = plan
+	end
+
+	UI.Label(sec, ("Tick what the Animation Editor should move -- a magazine, a slide, a trigger. Apply joins each to the weapon's root (%s) with a Motor6D where it sits now, nothing moves, and welds the rest: on %s itself, so the game holds it the same way. A Model inside the weapon moves as one piece."):format(root.Name, model:GetFullName()), { dim = true, small = true })
+
+	local row = UI.Row(sec)
+	UI.Button(row, "Apply", function()
+		local ok, why = AnimRig.Rig(model, plan, rig)
+		ctx.setStatus(ok and (model.Name .. ": " .. tostring(why)) or tostring(why), not ok)
+		state.moving[model] = nil
+		ctx.rebuild()
+	end, { width = 70, active = true })
+	UI.Button(row, "From selection", function()
+		local marked = 0
+		for _, inst in ipairs(Selection:Get()) do
+			local key = AnimRig.PieceKeyOf(inst, pieces, model)
+			if not key and rig then
+				local copy = AnimRig.WeaponOf(rig)
+				key = copy and AnimRig.PieceKeyOf(inst, pieces, copy)
+			end
+			if key then
+				plan[key] = true
+				marked = marked + 1
+			end
+		end
+		ctx.setStatus(marked > 0 and ("Ticked %d -- Apply to make them move"):format(marked) or "Select parts of the weapon (or of the rig's copy) first", marked == 0)
+		ctx.rebuild()
+	end, { width = 110 })
+	UI.Button(row, "Suggest", function()
+		for k in pairs(plan) do plan[k] = nil end
+		for _, p in ipairs(pieces) do
+			if p.suggested then plan[p.key] = true end
+		end
+		ctx.rebuild()
+	end, { width = 70 })
+	UI.Button(row, "None", function()
+		for k in pairs(plan) do plan[k] = nil end
+		ctx.rebuild()
+	end, { width = 50 })
+
+	-- Ticked first, then the rest, in the order they sit.
+	local shown = 0
+	local function list(wantMoving)
+		for _, p in ipairs(pieces) do
+			local on = plan[p.key] == true
+			if on == wantMoving then
+				shown = shown + 1
+				if shown <= 80 then
+					local note = ""
+					if on then
+						local joint = p.joint or p.suggested or (string.gsub(p.name, "[^%w]", "") .. "Joint")
+						note = "  -> " .. joint .. (p.joint and "" or "  (on Apply)")
+					elseif p.suggested then
+						note = "  (suggested)"
+					end
+					local count = #p.parts > 1 and ("  [%d parts]"):format(#p.parts) or ""
+					UI.Item(sec, (on and "[x] " or "[  ] ") .. p.name .. count .. note,
+						{ small = true, color = on and "BrightText" or nil }, function()
+							plan[p.key] = (not on) or nil
+							ctx.rebuild()
+						end)
+				end
+			end
+		end
+	end
+	list(true)
+	list(false)
+	if shown > 80 then
+		UI.Label(sec, ("...and %d more parts -- tick them with From selection"):format(shown - 80), { dim = true, small = true })
+	end
+	UI.Label(sec, "Animations find a joint by the name of the part it moves: give moving parts names of their own.", { dim = true, small = true })
+end
+
 local function newWeaponSection(body, ctx)
 	local sec = UI.Section(body, "New weapon", state.module ~= nil)
 	local f = state.form
@@ -860,10 +964,12 @@ function WeaponsTab.Render(body, ctx)
 			previewSection(body, ctx, stats)
 			positionSection(body, ctx, stats)
 			animateSection(body, ctx, stats)
+			movingSection(body, ctx)
 			statsSection(body, ctx, stats)
 		end
 	else
 		animateSection(body, ctx, nil)
+		movingSection(body, ctx)
 	end
 
 	newWeaponSection(body, ctx)
