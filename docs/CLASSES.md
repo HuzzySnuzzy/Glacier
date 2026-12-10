@@ -158,13 +158,18 @@ A drone with nothing to do repeats this:
 
 ### Your own models
 
-Models at the ReplicatedStorage root (a pack's Assets can carry them)
-replace the plain ones:
+The plain drone, station and turret are **one box each**, for you to
+design. Models at the ReplicatedStorage root (a pack's Assets can carry
+them) replace them:
 - **`DroneModel`:** the drone.
 - **`DroneStationModel`:** the station.
-- **`TurretModel`:** the turret. It needs a Model named `Head` that turns,
-  with an Attachment named `Muzzle` in it. A site's own `TurretModel`
-  attribute names a different one.
+- **`TurretModel`:** the turret. Give it a Model named `Head` to turn, with
+  an Attachment named `Muzzle` in it; without a Head the whole box turns. A
+  site's own `TurretModel` attribute names a different one.
+
+Entropy Station's new items (the gear, the Throwing Knife, the Mending
+Wand, the Drone Station, Turret Blueprint and Material Depot) are one box
+each too, beside their modules.
 
 ### From a script
 

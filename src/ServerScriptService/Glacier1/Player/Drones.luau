@@ -2,10 +2,10 @@
 -- Draws an engineer's drones and turrets (EngineerServer) on this screen.
 --
 --   DRONES fly the leg the server names on them (FlyFrom, FlyTo, FlyStart,
---   FlyTime, on GameClock.Shared), eased, with a gentle bob and their rotors
---   spinning -- the server sets one leg at a time, never a frame.
---   TURRET HEADS turn to what the server says they aim at (AimAt), and back
---   to rest when it says nothing.
+--   FlyTime, on GameClock.Shared), eased, with a gentle bob -- the server
+--   sets one leg at a time, never a frame.
+--   TURRETS turn to what the server says they aim at (AimAt), and back to
+--   rest when it says nothing: a designed one's Head, the plain one's box.
 --   DEPOTS show their store over them (Materials); a TURRET SITE being built
 --   shows how far along it is (BuildProgress).
 
@@ -44,16 +44,18 @@ local function drawDrone(drone, now, t)
 		cf = CFrame.new(pos) * (drone:GetPivot() - drone:GetPivot().Position)
 	end
 	drone:PivotTo(cf + Vector3.new(0, bob, 0))
-	for _, part in ipairs(drone:GetChildren()) do
-		if part:IsA("BasePart") and part.Name:match("^Rotor") then
-			part.CFrame = part.CFrame * CFrame.Angles(0.9, 0, 0)
-		end
-	end
+end
+
+-- What turns: its Head model, or (the plain one-box turret) the box.
+local function headOf(turret)
+	local head = turret:FindFirstChild("Head")
+	if head and head:IsA("Model") then return head end
+	return turret.PrimaryPart
 end
 
 local function drawTurret(turret, dt)
-	local head = turret:FindFirstChild("Head")
-	if not (head and head:IsA("Model")) then return end
+	local head = headOf(turret)
+	if not head then return end
 	if not rest[head] then rest[head] = head:GetPivot() end
 	local base = rest[head]
 	local aim = turret:GetAttribute("AimAt")

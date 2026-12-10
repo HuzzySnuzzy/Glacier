@@ -23954,53 +23954,6 @@
           }
         },
         {
-          "name": "StationRing",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [
-              3,
-              0.1,
-              3
-            ],
-            "CFrame": {
-              "CFrame": {
-                "position": [
-                  -182,
-                  0.65,
-                  -148
-                ],
-                "orientation": [
-                  [
-                    1,
-                    0,
-                    0
-                  ],
-                  [
-                    0,
-                    1,
-                    0
-                  ],
-                  [
-                    0,
-                    0,
-                    1
-                  ]
-                ]
-              }
-            },
-            "Color": [
-              1,
-              0.75,
-              0.27
-            ],
-            "Material": "Neon",
-            "TopSurface": "Smooth",
-            "BottomSurface": "Smooth",
-            "CanCollide": false
-          }
-        },
-        {
           "name": "Wall",
           "className": "Part",
           "properties": {

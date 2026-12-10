@@ -26,10 +26,11 @@
 --                 (a model at the ReplicatedStorage root to build; a plain
 --                 turret when left out).
 --
--- YOUR OWN LOOKS: Models at the ReplicatedStorage root named DroneModel,
--- TurretModel and DroneStationModel replace the plain ones (a pack's
--- Assets can carry them). A turret model has a Model named Head that turns
--- (its PrimaryPart its middle) and an Attachment named Muzzle in it.
+-- YOUR OWN LOOKS: the plain ones are one box each, to be designed later.
+-- Models at the ReplicatedStorage root named DroneModel, TurretModel and
+-- DroneStationModel replace them (a pack's Assets can carry them). A turret
+-- model may have a Model named Head that turns (its PrimaryPart its middle)
+-- and an Attachment named Muzzle; without a Head its PrimaryPart turns.
 --
 -- THE JOB: a drone with nothing to do looks for the nearest empty site its
 -- station serves that a depot can pay for, flies to that depot, takes the
@@ -288,22 +289,12 @@ local function fromTemplate(name)
 end
 
 local function makeDrone(at)
+	-- One box, to be replaced with real art (DroneModel, below).
 	local model = fromTemplate("DroneModel")
 	if not model then
 		model = Instance.new("Model")
 		model.Name = "Drone"
-		local body = plainPart("Body", Vector3.new(1.6, 0.5, 1.6), Color3.fromRGB(70, 75, 85), model)
-		local eye = plainPart("Eye", Vector3.new(0.4, 0.2, 0.1), Color3.fromRGB(255, 190, 70), model)
-		eye.Material = Enum.Material.Neon
-		eye.CFrame = CFrame.new(0, 0, -0.82)
-		for i, offset in ipairs({ Vector3.new(1, 0.25, 1), Vector3.new(-1, 0.25, 1),
-			Vector3.new(1, 0.25, -1), Vector3.new(-1, 0.25, -1) }) do
-			local rotor = plainPart("Rotor" .. i, Vector3.new(0.1, 0.9, 0.9), Color3.fromRGB(40, 40, 45), model)
-			rotor.Shape = Enum.PartType.Cylinder
-			rotor.Transparency = 0.4
-			rotor.CFrame = CFrame.new(offset) * CFrame.Angles(0, 0, math.rad(90))
-		end
-		model.PrimaryPart = body
+		model.PrimaryPart = plainPart("Box", Vector3.new(1.6, 0.6, 1.6), Color3.fromRGB(70, 75, 85), model)
 	end
 	model:PivotTo(CFrame.new(at))
 	for _, d in ipairs(model:GetDescendants()) do
@@ -318,8 +309,8 @@ local function makeDrone(at)
 	return model
 end
 
--- A turret: a Base that stays and a Head model (with a Muzzle attachment)
--- the clients turn towards what it aims at.
+-- A turret: one box by default; a designed one has a Head model (with a
+-- Muzzle attachment) the clients turn towards what it aims at.
 local function makeTurret(site)
 	local named = site:GetAttribute("TurretModel")
 	local model = fromTemplate((type(named) == "string" and named ~= "") and named or "TurretModel")
@@ -329,30 +320,16 @@ local function makeTurret(site)
 	local floor = cf.Position - Vector3.new(0, site:IsA("BasePart") and site.Size.Y / 2 or 0, 0)
 	local footing = CFrame.new(floor) * CFrame.Angles(0, yaw, 0)
 	if not model then
+		-- One box, to be replaced with real art (TurretModel, below). With
+		-- no Head in it, the clients turn the box itself to its target.
 		model = Instance.new("Model")
 		model.Name = "Turret"
-		local base = plainPart("Base", Vector3.new(1.2, 2.4, 2.4), Color3.fromRGB(60, 64, 72), model)
-		base.Shape = Enum.PartType.Cylinder
-		base.CFrame = CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90))
-		base.CanQuery = true
-		local head = Instance.new("Model")
-		head.Name = "Head"
-		head.Parent = model
-		local box = plainPart("Housing", Vector3.new(1.6, 1.1, 1.8), Color3.fromRGB(90, 96, 108), head)
-		box.CFrame = CFrame.new(0, 1.85, 0)
-		local barrel = plainPart("Barrel", Vector3.new(0.3, 0.3, 1.6), Color3.fromRGB(35, 35, 40), head)
-		barrel.CFrame = CFrame.new(0, 1.85, -1.6)
-		local lens = plainPart("Lens", Vector3.new(0.5, 0.25, 0.1), Color3.fromRGB(255, 80, 60), head)
-		lens.Material = Enum.Material.Neon
-		lens.CFrame = CFrame.new(0, 2.15, -0.92)
-		local muzzle = Instance.new("Attachment")
-		muzzle.Name = "Muzzle"
-		muzzle.Position = Vector3.new(0, 0, -0.85)
-		muzzle.Parent = barrel
-		head.PrimaryPart = box
-		model.PrimaryPart = base
-		-- Its pivot on the ground under it, upright: the footing goes there.
-		base.PivotOffset = base.CFrame:Inverse()
+		local box = plainPart("Box", Vector3.new(2, 2, 2), Color3.fromRGB(90, 96, 108), model)
+		box.CFrame = CFrame.new(0, 1, 0)
+		box.CanQuery = true
+		model.PrimaryPart = box
+		-- Its pivot on the ground under it: the footing goes there.
+		box.PivotOffset = CFrame.new(0, -1, 0)
 	end
 	model:PivotTo(footing)
 	CollectionService:AddTag(model, TAG.turret)
@@ -373,20 +350,17 @@ local function makeSite(plr, position)
 end
 
 local function makeStation(plr, cf)
+	-- One box, to be replaced with real art (DroneStationModel, below).
 	local model = fromTemplate("DroneStationModel")
 	if not model then
 		model = Instance.new("Model")
 		model.Name = "DroneStation"
-		local pad = plainPart("Pad", Vector3.new(4, 0.4, 4), Color3.fromRGB(55, 60, 70), model)
-		pad.CFrame = CFrame.new(0, 0.2, 0)
+		local pad = plainPart("Box", Vector3.new(4, 0.6, 4), Color3.fromRGB(55, 60, 70), model)
+		pad.CFrame = CFrame.new(0, 0.3, 0)
 		pad.CanCollide = true
 		pad.CanQuery = true
-		local ring = plainPart("Ring", Vector3.new(0.2, 3, 3), Color3.fromRGB(255, 190, 70), model)
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Material = Enum.Material.Neon
-		ring.CFrame = CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, math.rad(90))
 		model.PrimaryPart = pad
-		pad.PivotOffset = pad.CFrame:Inverse()
+		pad.PivotOffset = CFrame.new(0, -0.3, 0)
 	end
 	model:PivotTo(cf)
 	model:SetAttribute("Owner", plr.UserId)
@@ -690,13 +664,16 @@ end
 local function eyeOf(turret)
 	local head = turret:FindFirstChild("Head")
 	if head and (head:IsA("Model") or head:IsA("BasePart")) then return posOf(head) end
-	return posOf(turret) + Vector3.new(0, 1.8, 0)
+	local box = turret.PrimaryPart
+	if box then return box.Position end
+	return posOf(turret) + Vector3.new(0, 1, 0)
 end
 
 local function reachOf(turret, eye)
 	local att = turret:FindFirstChild("Muzzle", true)
 	if att and att:IsA("Attachment") then return (att.WorldPosition - eye).Magnitude end
-	return 1.5
+	local box = turret.PrimaryPart
+	return box and box.Size.Magnitude / 2 + 0.2 or 1.5
 end
 
 local function hostile(npc, owner)
