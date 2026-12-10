@@ -139,10 +139,37 @@ end
 -- hit's push (dir, at, part, damage, blast) and the body's own velocity
 -- (vel). Each client lays its ragdoll down from the pose it was drawing,
 -- carrying on at vel, struck at `at` -- as Source does it, on the client.
+-- Where something is, for the push below: a Player by their body, a model
+-- by its pivot.
+local function whereIs(x)
+	if typeof(x) ~= "Instance" then return nil end
+	if x:IsA("Player") then
+		local raw = workspace:FindFirstChild(x.UserId .. "RawBody")
+		x = raw
+	end
+	if not x then return nil end
+	if x:IsA("BasePart") then return x.Position end
+	if x:IsA("Model") then
+		local ok, pivot = pcall(x.GetPivot, x)
+		if ok then return pivot.Position end
+	end
+	return nil
+end
+
 function Health.RagdollInfo(model, velocity, extra)
 	local hit = lastHit[model] or {}
+	-- No way given (a blow from anything that did not say): away from
+	-- whoever did it, so the body falls from them, not straight down.
+	local dir = hit.direction
+	if not dir and hit.attacker then
+		local from, to = whereIs(hit.attacker), whereIs(model)
+		if from and to then
+			local d = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+			if d.Magnitude > 1e-3 then dir = d.Unit end
+		end
+	end
 	local info = {
-		dir = hit.direction,
+		dir = dir,
 		at = hit.at,
 		part = hit.part,
 		damage = hit.damage,
@@ -248,6 +275,7 @@ function Health.Damage(model, amount, opts)
 		damage = damage,
 		explosive = opts.explosive == true,
 		cause = opts.cause,
+		attacker = opts.attacker,
 	}
 
 	local killed = newHp <= 0

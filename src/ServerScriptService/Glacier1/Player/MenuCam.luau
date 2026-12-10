@@ -70,7 +70,8 @@ local angle = nil         -- where round the focus the camera is (radians)
 local shownDist = nil     -- the distance after walls, smoothed outward
 local startedAt = 0
 local saved = nil         -- { cframe, fov } the game's camera, while overridden
-local lastSelf = nil      -- { puppet, at }: your body while alive, and where its head was
+local lastSelf = nil      -- { puppet, at }: your body while alive, and where its head was -- every frame
+local focusShown = nil    -- what the shot looks at, eased toward its focus
 
 -- The room round what is circled: measured, then eased toward.
 local ROOM_DIRS = 12
@@ -151,15 +152,8 @@ local function focus()
 	local speed = tonumber(Config.cl_menu_cinematic_speed) or 5
 
 	local puppet = State.playerBody and State.playerPuppet
-	if puppet and puppet.Parent then
-		local scaleValue = puppet:FindFirstChild("BodyScale")
-		local scale = (scaleValue and scaleValue:IsA("NumberValue")) and scaleValue.Value or 1
-		local at = headOf(puppet)
-		if at then
-			at = at - Vector3.new(0, 0.4 * scale, 0)
-			lastSelf = { puppet = puppet, at = at }
-			return { at = at, speed = speed, ignore = { puppet, State.playerBody }, key = "self" }
-		end
+	if puppet and puppet.Parent and lastSelf and lastSelf.puppet == puppet then
+		return { at = lastSelf.at, speed = speed, ignore = { puppet, State.playerBody }, key = "self" }
 	end
 
 	-- Dead: where you fell. Your body while it lies there, then the spot.
@@ -263,6 +257,16 @@ end
 local function shot(camera, dt, gameCF)
 	local f = focus()
 	local t = os.clock() - startedAt
+	-- What it looks at moves smoothly from one thing to the next (you, then
+	-- your body falling) -- never a jump, even for a frame.
+	if f then
+		if not focusShown then
+			focusShown = f.at
+		else
+			focusShown = focusShown:Lerp(f.at, 1 - math.exp(-6 * dt))
+		end
+		f.at = focusShown
+	end
 
 	if not f then
 		-- Nothing to circle: hold where the game's camera is and turn on the
@@ -341,10 +345,25 @@ function MenuCam.Restore()
 	saved = nil
 end
 
+-- Where you are, every frame you are alive -- not only while the menu is
+-- open: the moment you die, the shot must already know where you fell.
+-- Noted only from the frame your body is placed, after the frame that
+-- puts it there.
+local function noteSelf()
+	local puppet = State.playerBody and State.playerPuppet
+	if not (puppet and puppet.Parent and State.curBodyPos) then return end
+	local at = headOf(puppet)
+	if not at then return end
+	local scaleValue = puppet:FindFirstChild("BodyScale")
+	local scale = (scaleValue and scaleValue:IsA("NumberValue")) and scaleValue.Value or 1
+	lastSelf = { puppet = puppet, at = at - Vector3.new(0, 0.4 * scale, 0) }
+end
+
 -- Last in the frame, once the game has placed the camera. Real seconds.
 function MenuCam.Update(dt)
 	local camera = workspace.CurrentCamera
 	if not camera then return end
+	noteSelf()
 
 	local open = menuOpen()
 	local cinematic = open and Config.cl_menu_cinematic ~= false
@@ -355,7 +374,7 @@ function MenuCam.Update(dt)
 	if blend < target then
 		if blend == 0 then
 			startedAt = os.clock()
-			angle, shownDist, radiusShown = nil, nil, nil
+			angle, shownDist, radiusShown, focusShown = nil, nil, nil, nil
 			room.key = nil
 		end
 		blend = math.min(target, blend + dt / EASE_IN)
@@ -372,7 +391,7 @@ function MenuCam.Update(dt)
 
 	if blend <= 0 then
 		State.menuShot = false
-		angle, shownDist, radiusShown = nil, nil, nil
+		angle, shownDist, radiusShown, focusShown = nil, nil, nil, nil
 		room.key = nil
 		return
 	end

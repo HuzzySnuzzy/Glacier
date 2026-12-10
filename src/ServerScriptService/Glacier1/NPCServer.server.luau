@@ -1382,7 +1382,11 @@ local function melee(npc, now)
 		if not p2 then return end
 		local d2 = p2 - drawnRoot(npc)
 		if flat(d2).Magnitude <= reach + 1.25 and math.abs(d2.Y) <= 4.5 then
-			hurt(target, m.damage or 25, { hitPart = "Torso", attacker = npc.model })
+			-- The blow's way: from the NPC to what it struck (a body that dies
+			-- of it falls away from the claws).
+			local push = flat(d2)
+			hurt(target, m.damage or 25, { hitPart = "Torso", attacker = npc.model,
+				direction = push.Magnitude > 1e-3 and push.Unit or nil, at = p2 })
 			local key = npc.def.sounds and npc.def.sounds.melee
 			if key then soundAt(key, p2) end
 		end

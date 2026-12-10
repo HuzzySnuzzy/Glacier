@@ -22,8 +22,12 @@
 --               point it struck, harder for more damage; a blast throws the
 --               whole body away from it. Shots after that push it too.
 --   no bounce   elasticity nothing, friction like cloth on the floor, and
---               a little friction in each joint so limbs settle instead of
---               swinging forever.
+--               only a touch of friction in the joints: enough to stop a
+--               twitch, never enough to hold a pose (stiff joints are what
+--               leave a body sitting upright where it died).
+--   it falls    the legs give: every body tips over -- the way the blow
+--               sent it, or (nothing said) backward, more or less -- rather
+--               than folding straight down onto itself.
 --   no clipping its own limbs do not collide where they join (or the legs
 --               with each other); everything else does, the world included.
 --
@@ -80,8 +84,11 @@ local JOINTS = {
 	Head          = { axis = v(0, 1, -0.15), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 35, twist = 55 },
 	["Right Arm"] = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
 	["Left Arm"]  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
-	["Right Leg"] = { axis = v(0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30, pivot = Vector3.new(0, 0.85, 0) },
-	["Left Leg"]  = { axis = v(-0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30, pivot = Vector3.new(0, 0.85, 0) },
+	-- Hips: about 65 degrees forward at most, 25 back, 45 out. Not the 90
+	-- a sitting body needs -- a box for a pelvis would otherwise sit down
+	-- on its flat bottom, upright, and stay there.
+	["Right Leg"] = { axis = v(0.1, -1, -0.35), up = v(0, 0, -1), cone = 45, twist = 25, pivot = Vector3.new(0, 0.85, 0) },
+	["Left Leg"]  = { axis = v(-0.1, -1, -0.35), up = v(0, 0, -1), cone = 45, twist = 25, pivot = Vector3.new(0, 0.85, 0) },
 	-- R15
 	UpperTorso    = { axis = v(0, 1, -0.1), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 20, twist = 30 },
 	RightUpperArm = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
@@ -90,8 +97,8 @@ local JOINTS = {
 	LeftLowerArm  = { hinge = true, low = -5, high = 140 },
 	RightHand     = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 40, twist = 30 },
 	LeftHand      = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 40, twist = 30 },
-	RightUpperLeg = { axis = v(0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30 },
-	LeftUpperLeg  = { axis = v(-0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30 },
+	RightUpperLeg = { axis = v(0.1, -1, -0.35), up = v(0, 0, -1), cone = 45, twist = 25 },
+	LeftUpperLeg  = { axis = v(-0.1, -1, -0.35), up = v(0, 0, -1), cone = 45, twist = 25 },
 	RightLowerLeg = { hinge = true, low = -140, high = 5 },
 	LeftLowerLeg  = { hinge = true, low = -140, high = 5 },
 	RightFoot     = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 25, twist = 15 },
@@ -358,7 +365,7 @@ function Ragdoll.Become(original, info, opts)
 
 	-- The joints, at the pose the parts are in: limbs as the table says,
 	-- the rest welded where they are.
-	local friction = 20 * math.max(tonumber(Config.Values.cl_ragdoll_friction) or 1, 0)
+	local friction = 4 * math.max(tonumber(Config.Values.cl_ragdoll_friction) or 1, 0)
 	for _, m in ipairs(motors) do joinLimb(m, friction) end
 	for _, r in ipairs(rigid) do
 		if r.Part0.Parent and r.Part1.Parent then
@@ -411,6 +418,9 @@ function Ragdoll.Become(original, info, opts)
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("BasePart") and not d.Massless then d.AssemblyLinearVelocity = vel end
 	end
+	-- The legs give (not under a blast, which throws it whole), then the
+	-- blow itself.
+	if not info.blast then buckle(rec, info.dir) end
 	Ragdoll.Strike(rec, info)
 
 	-- Alive again where it fell (a dummy's revive): the ragdoll goes at once.
@@ -429,6 +439,34 @@ function Ragdoll.Become(original, info, opts)
 		end
 	end
 	return rec
+end
+
+-- THE LEGS GIVE: the trunk is pushed over, high up, and the feet the other
+-- way along the floor, so the body tips -- the way the blow sent it, or,
+-- with no blow to go by, backward and a little to one side. A body that
+-- only lost its joints folds straight down and stays sitting there.
+local function buckle(rec, dir)
+	local torso = rec.torso
+	if not (torso and torso.Parent) then return end
+	local fall
+	if typeof(dir) == "Vector3" then fall = Vector3.new(dir.X, 0, dir.Z) end
+	if not fall or fall.Magnitude < 1e-3 then
+		local back = -torso.CFrame.LookVector
+		local side = torso.CFrame.RightVector * (math.random() * 2 - 1) * 0.5
+		fall = Vector3.new(back.X + side.X, 0, back.Z + side.Z)
+	end
+	if fall.Magnitude < 1e-3 then fall = Vector3.new(0, 0, 1) end
+	fall = fall.Unit
+	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25)
+	local up = torso.CFrame.UpVector * (torso.Size.Y * 0.45)
+	torso:ApplyImpulseAtPosition(fall * 6 * scale * torso.AssemblyMass, torso.Position + up)
+	for _, name in ipairs({ "Right Leg", "Left Leg", "RightLowerLeg", "LeftLowerLeg" }) do
+		local leg = rec.model:FindFirstChild(name)
+		if leg and leg:IsA("BasePart") then
+			local foot = leg.Position - leg.CFrame.UpVector * (leg.Size.Y * 0.45)
+			leg:ApplyImpulseAtPosition(-fall * 3 * scale * leg.AssemblyMass, foot)
+		end
+	end
 end
 
 -- The killing blow (or any later push): the part it struck, at the point

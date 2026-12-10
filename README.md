@@ -209,7 +209,11 @@ pose it was drawing at that moment. From there:
   struck, harder for more damage; a grenade throws the whole body away from
   the blast. Later shots push it too, without stopping the round, since the
   server never sees ragdolls.
-- **Settling:** a little friction in each joint, so limbs don't flail.
+- **It falls over:** the legs give, so every body tips -- the way the blow
+  sent it, or away from whoever killed it, or backward -- instead of
+  folding straight down. The hips cannot bend far enough to sit upright,
+  and there is only a touch of friction in the joints, never enough to hold
+  a pose.
 
 Dead, your camera pulls back to watch your body fall before spectating
 starts. Bodies fade after `cl_ragdoll_time` seconds, the oldest first past
