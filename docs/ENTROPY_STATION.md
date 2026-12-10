@@ -323,8 +323,27 @@ using one). A placed item can be `place = { bed = true, restRate = 2 }` or
 Commands (cheats): `entropy_give <item> [count]` puts items in your bag;
 `entropy_clearbuilds` removes every build and everything on the ground.
 
+## What is kept
+
+Through the engine's saves (docs/SAVES.md), section `Entropy_Station`:
+
+- **Each player**: the hotbar and the bag (a gun's magazine with it), the
+  four needs, being soiled or sick (the time left), skills, and the bed
+  they wake in. Put back as they first spawn after joining, in that bed if
+  it still stands.
+- **The world**: every build on each map (where, whose, a crate's
+  contents, a door left open, a lamp left off), the facility's research,
+  and what is left in containers someone has searched. Those refill on
+  their own clock again from when they are put back.
+- **The map's own doors and switches** keep themselves with `SaveState`
+  (docs/MOVERS.md): a map door left open stays open.
+
+A world is a private server's own (or the place's, `sv_save_world`). Builds
+still belong to the map they were placed on: another map has its own.
+
+**Air**: a region with `World_Oxygen` false (a vented room, outside the
+hull) spends your breath as water does, then you suffocate.
+
 ## Not here yet
 
-Nothing is saved between servers. Builds belong to the map they were placed
-on and go when it changes. There is no structure health or raiding, and
-no power network.
+There is no structure health or raiding, and no power network.

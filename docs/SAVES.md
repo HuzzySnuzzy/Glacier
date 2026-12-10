@@ -1,0 +1,104 @@
+# Saves: what is kept between sessions
+
+Glacier keeps two kinds of save in Roblox's DataStore (`SaveServer`):
+
+| Save | One per | Holds |
+|------|---------|-------|
+| **Player** | player | their engine settings (`settings`: client cvars and key binds), and each pack's own section |
+| **World** | world (`sv_save_world`) | the map's saved props (`props`: doors left open, switches left off), and each pack's own section |
+
+A save is a table of **sections**. A pack takes its own by name and changes
+it in place; the engine writes the whole save:
+
+- **when it loads** (a player joining; the server starting),
+- **every `sv_save_interval` seconds** (180),
+- **when a player leaves**, and **at shutdown**.
+
+Just before each write the `Saving` signal fires, so a pack can copy into
+its section whatever it keeps elsewhere.
+
+## Settings
+
+Every player's settings and key binds come back when they rejoin. A
+couple of seconds after any change (a slider, a bind, a cvar typed in the
+console), the client sends what is not at its default. Only the player's
+own `cl_` style cvars are kept, never a server or cheat one.
+`cl_save_settings 0` stops sending.
+
+## Saving from a pack
+
+```lua
+-- server, in a pack's System
+local G = ctx.Glacier
+
+G.On("SaveLoaded", function(plr)          -- plr nil: the world's
+	if plr then
+		local mine = G.PlayerSave(plr, "MyPack")
+		mine.coins = mine.coins or 0
+	end
+end)
+
+G.On("Saving", function(plr, why)         -- why: auto, leave, shutdown, manual
+	if plr then
+		G.PlayerSave(plr, "MyPack").coins = coinsOf(plr)
+	end
+end)
+```
+
+| Function | |
+|----------|---|
+| `G.PlayerSave(plr, name)` | their section, or nil until their save has loaded |
+| `G.AwaitPlayerSave(plr, name, seconds)` | the same, waiting for it |
+| `G.WorldSave(name)` / `G.AwaitWorldSave(name, seconds)` | the world's section |
+| `G.SaveNow(plr?)` | write one player's now, or everything |
+| `G.IsSaving(plr?)` | is it being kept (the world's with no player) |
+
+**Plain values only**: strings, numbers, booleans and tables of them. A
+Vector3, CFrame or Instance cannot be saved; write it as numbers
+(`{ cf:GetComponents() }`). Anything else is dropped, with one warning
+saying where it was.
+
+## One server at a time
+
+Each save carries a **lock**: which server holds it, and when it last
+wrote. So:
+
+- A player who joins while their last server is still saving them waits
+  for it (up to about 30 seconds), then takes over.
+- A lock that has not been refreshed for 15 minutes belonged to a server
+  that crashed, and is taken over.
+- A server that finds its lock taken stops writing that save, rather than
+  write an older copy over a newer one.
+- A world already open on another running server is not opened: this
+  server plays it fresh and unsaved, and says so in the output.
+
+If a player's save cannot be read at all (the DataStore is down), they
+play unsaved and are told; their real save is not overwritten.
+
+## The world's key
+
+`sv_save_world`:
+
+| Value | World |
+|-------|-------|
+| `auto` (default) | a private server's own world; otherwise the place's one world |
+| `off` | nothing is saved for the world |
+| anything else | a world of that name |
+
+Several public servers of one place share the place's world, and only the
+first to open it keeps it. For a survival game, private servers (each its
+own world) are the natural fit.
+
+## Studio
+
+DataStores need **Game Settings > Security > Enable Studio Access to API
+Services**. Without it, saves are kept in memory for the session: every
+system works, nothing is written, and one warning says so.
+
+## Console
+
+| Command | |
+|---------|---|
+| `save_status` | the store, the world, and your own save: kept or not, when last written, its sections |
+| `save_now` | write everyone's and the world's now |
+| `save_wipe_me` | forget your own save (cheat) |

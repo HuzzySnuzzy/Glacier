@@ -98,9 +98,24 @@ On your own client only (`Player/RegionFX`):
 `region_info` (console) prints the stack where you are and which region each
 setting comes from.
 
+## Gravity and air
+
+The **World** group is not a look, so nothing fades. The engine reads it
+where each player and NPC is:
+
+| Field | |
+|-------|---|
+| `World_Gravity` | gravity times this: 1 normal, 0.16 the Moon, 0 none. Players, NPCs and cars all follow it. At 0 a jump keeps rising until it meets something. |
+| `World_Oxygen` | false: no air. Entropy Station spends your breath as it does under water, then you suffocate. |
+
+From code: `Regions.GravityAt(point)`, `Regions.OxygenAt(point)`. The debug
+HUD's region row shows both where you are.
+
 ## Examples
 
-- Dev_Baseplate: `The Pool` over the water demo, in blue light.
+- Dev_Baseplate: `The Pool` over the water demo, in blue light; in
+  WorldDemo, the Moon Yard (gravity 0.16), a near-zero-gravity room (0.05)
+  and a vented room with no air.
 - Entropy Station's outpost: `The Yard` (the map's default), and `The
   Office`, `The Kitchen` and `The Storeroom` inside each building, dimmer
   indoors. Every ambience id is empty, for you to fill in.

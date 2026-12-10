@@ -149,6 +149,7 @@ function Create.CallButton()
 		CollectionService:AddTag(button, "GlacierUse")
 		button:SetAttribute("UseVerb", "Call")
 		button:SetAttribute("UseLabel", mover.Name)
+		button:SetAttribute("CallMover", mover.Name)
 		local link = Instance.new("ObjectValue")
 		link.Name = "Mover"
 		link.Value = mover

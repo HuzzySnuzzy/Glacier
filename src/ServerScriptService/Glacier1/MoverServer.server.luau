@@ -9,9 +9,11 @@
 -- A "toggle" mover is used to send it to its other end -- a door, a lift on
 -- a button -- and gets the Usable tag for that unless MoverUse is false; its
 -- prompt says MoverVerbs ("Open,Close": the verb to send it out, then back).
--- A CALL BUTTON is any Usable with an ObjectValue child named "Mover"
--- pointing at one: using it sends that mover to MoverGoTo (0 home, 1 the far
--- end), or to its other end when MoverGoTo is not set.
+-- A CALL BUTTON is any Usable that names a mover -- an ObjectValue child
+-- named "Mover" pointing at it, or a CallMover attribute with its name (the
+-- nearest mover of that name: beside the button first, then further out) --
+-- and using it sends that mover to MoverGoTo (0 home, 1 the far end), or to
+-- its other end when MoverGoTo is not set.
 --
 -- SAVED STATE (SaveState = true on the thing; the world's save, SaveServer):
 --   a toggle mover        the end it was left at -- a door left open stays open
@@ -243,13 +245,29 @@ local function onSignal(name, fn)
 	end)
 end
 
+-- The mover a call button names, or nil.
+local function calledBy(inst)
+	local link = inst:FindFirstChild("Mover")
+	if link and link:IsA("ObjectValue") and link.Value then return link.Value end
+	local name = inst:GetAttribute("CallMover")
+	if type(name) ~= "string" or name == "" then return nil end
+	local scope = inst.Parent
+	while scope and scope ~= game do
+		for _, mover in ipairs(CollectionService:GetTagged(Movers.TAG)) do
+			if mover.Name == name and mover:IsDescendantOf(scope) then return mover end
+		end
+		scope = scope.Parent
+	end
+	return nil
+end
+
 onSignal("Used", function(_plr, inst)
 	if typeof(inst) ~= "Instance" then return end
 	-- A call button.
-	local link = inst:FindFirstChild("Mover")
-	if link and link:IsA("ObjectValue") and link.Value then
+	local called = calledBy(inst)
+	if called then
 		local goTo = inst:GetAttribute("MoverGoTo")
-		if type(goTo) == "number" then API.Set(link.Value, goTo) else API.Toggle(link.Value) end
+		if type(goTo) == "number" then API.Set(called, goTo) else API.Toggle(called) end
 		return
 	end
 	-- The mover itself (or a part of it).

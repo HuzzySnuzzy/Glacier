@@ -5705,14 +5705,17 @@
                   },
                   "attributes": {
                     "UseVerb": "Turn off",
-                    "UseLabel": "Light switch"
+                    "UseLabel": "Light switch",
+                    "SaveState": true,
+                    "SaveAttributes": "On",
+                    "SaveId": "DevLightSwitch"
                   },
                   "children": [
                     {
                       "name": "Behavior",
                       "className": "ModuleScript",
                       "properties": {
-                        "Source": "-- Behavior: a light switch. +use turns the Lamp in the same model on and\n-- off -- its PointLight and its glow -- and the prompt says which it will do.\nreturn {\n\tserver = {\n\t\tInit = function(ctx)\n\t\t\tctx.instance:SetAttribute(\"On\", true)\n\t\t\tctx.instance:SetAttribute(\"UseVerb\", \"Turn off\")\n\t\tend,\n\n\t\tOnUse = function(ctx)\n\t\t\tlocal lamp = ctx.instance.Parent:FindFirstChild(\"Lamp\")\n\t\t\tif not lamp then return end\n\t\t\tlocal on = not ctx.instance:GetAttribute(\"On\")\n\t\t\tctx.instance:SetAttribute(\"On\", on)\n\t\t\tctx.instance:SetAttribute(\"UseVerb\", on and \"Turn off\" or \"Turn on\")\n\t\t\tlocal light = lamp:FindFirstChildWhichIsA(\"Light\")\n\t\t\tif light then light.Enabled = on end\n\t\t\tlamp.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic\n\t\tend,\n\t},\n}\n"
+                        "Source": "-- Behavior: a light switch. +use turns the Lamp in the same model on and\n-- off -- its PointLight and its glow -- and the prompt says which it will do.\n-- It REMEMBERS: SaveState keeps its On attribute in the world's save\n-- (SaveAttributes \"On\"), and OnRestore puts the lamp back as it was left.\nlocal function apply(ctx, on)\n\tctx.instance:SetAttribute(\"On\", on)\n\tctx.instance:SetAttribute(\"UseVerb\", on and \"Turn off\" or \"Turn on\")\n\tlocal lamp = ctx.instance.Parent:FindFirstChild(\"Lamp\")\n\tif not lamp then return end\n\tlocal light = lamp:FindFirstChildWhichIsA(\"Light\")\n\tif light then light.Enabled = on end\n\tlamp.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic\nend\n\nreturn {\n\tserver = {\n\t\tInit = function(ctx)\n\t\t\tapply(ctx, ctx.instance:GetAttribute(\"On\") ~= false)\n\t\tend,\n\n\t\tOnUse = function(ctx)\n\t\t\tapply(ctx, not ctx.instance:GetAttribute(\"On\"))\n\t\tend,\n\n\t\t-- The world's save put On back (SaveState): show it.\n\t\tOnRestore = function(ctx)\n\t\t\tapply(ctx, ctx.instance:GetAttribute(\"On\") ~= false)\n\t\tend,\n\t},\n}\n"
                       }
                     }
                   ]
@@ -16112,6 +16115,2205 @@
       ]
     },
     {
+      "name": "MoversDemo",
+      "className": "Model",
+      "children": [
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              18,
+              3,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -45,
+                  5,
+                  -133
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "MOVERS -- ride them",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "LiftTower",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              16,
+              12
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -75,
+                  8,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Lift",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              1,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -66,
+                  0.5,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.8,
+              0.2
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Mover"
+              ]
+            }
+          },
+          "attributes": {
+            "MoverMode": "toggle",
+            "MoverOffset": {
+              "Vector3": [
+                0,
+                15,
+                0
+              ]
+            },
+            "MoverTime": 4,
+            "MoverVerbs": "Go up,Go down",
+            "UseLabel": "Lift"
+          }
+        },
+        {
+          "name": "CallDownPost",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              3,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -61,
+                  1.5,
+                  -155
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.36,
+              0.38
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CallDown",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              1,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -61,
+                  3.5,
+                  -155
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.67,
+              1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Call",
+            "UseLabel": "Lift",
+            "CallMover": "Lift",
+            "MoverGoTo": 0
+          }
+        },
+        {
+          "name": "CallUpPost",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              0.6,
+              3,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -71,
+                  17.5,
+                  -155
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.36,
+              0.38
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CallUp",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              1,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -71,
+                  19.5,
+                  -155
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.67,
+              1
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Call",
+            "UseLabel": "Lift",
+            "CallMover": "Lift",
+            "MoverGoTo": 1
+          }
+        },
+        {
+          "name": "PadA",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              3,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -50,
+                  1.5,
+                  -180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PadB",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              3,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -20,
+                  1.5,
+                  -180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Shuttle",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              1,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -45,
+                  2.5,
+                  -180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.8,
+              0.2
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Mover"
+              ]
+            }
+          },
+          "attributes": {
+            "MoverMode": "loop",
+            "MoverOffset": {
+              "Vector3": [
+                18,
+                0,
+                0
+              ]
+            },
+            "MoverTime": 4,
+            "MoverWait": 1.5
+          }
+        },
+        {
+          "name": "Ledge",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              8,
+              11,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -1,
+                  5.5,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Elevator",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              1,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -9,
+                  0.5,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.8,
+              0.2
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Mover"
+              ]
+            }
+          },
+          "attributes": {
+            "MoverMode": "loop",
+            "MoverOffset": {
+              "Vector3": [
+                0,
+                10,
+                0
+              ]
+            },
+            "MoverTime": 3,
+            "MoverWait": 2
+          }
+        },
+        {
+          "name": "Carousel",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              14,
+              1,
+              14
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -45,
+                  0.5,
+                  -205
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.55
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Mover"
+              ]
+            }
+          },
+          "attributes": {
+            "MoverMode": "spin",
+            "MoverSpin": 25
+          }
+        },
+        {
+          "name": "DoorWallL",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -81,
+                  5,
+                  -180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "DoorWallR",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -69,
+                  5,
+                  -180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "DoorLintel",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -75,
+                  9,
+                  -180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.62,
+              0.6
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SlidingDoor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              8,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -75,
+                  4,
+                  -180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.5,
+              0.55
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Mover"
+              ]
+            }
+          },
+          "attributes": {
+            "MoverMode": "toggle",
+            "MoverOffset": {
+              "Vector3": [
+                6,
+                0,
+                0
+              ]
+            },
+            "MoverTime": 1,
+            "MoverVerbs": "Open,Close",
+            "SaveState": true,
+            "SaveId": "DevSlidingDoor",
+            "UseLabel": "Door (remembers)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "WorldDemo",
+      "className": "Model",
+      "children": [
+        {
+          "name": "Sign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              22,
+              3,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  110,
+                  5,
+                  -138
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "TRIGGERS, GRAVITY, AIR",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "RadiationGlow",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.2,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  85,
+                  0.1,
+                  -160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.4,
+              1,
+              0.3
+            ],
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          }
+        },
+        {
+          "name": "RadiationField",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              6,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  85,
+                  3,
+                  -160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.6,
+              0.15
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "Transparency": 0.6,
+            "Tags": {
+              "Tags": [
+                "Trigger"
+              ]
+            }
+          },
+          "attributes": {
+            "TriggerFor": "all",
+            "HurtPerSecond": 8,
+            "HurtCause": "radiation",
+            "TriggerMessage": "Radiation! Get out of the green."
+          }
+        },
+        {
+          "name": "HelloTrigger",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              8,
+              10
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  110,
+                  4,
+                  -160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              1,
+              0.6,
+              0.15
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "Transparency": 0.6,
+            "Tags": {
+              "Tags": [
+                "Trigger"
+              ]
+            }
+          },
+          "attributes": {
+            "TriggerFor": "players"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "-- Behavior: a trigger that says hello. Server: told in your console as you\n-- step in, and as you leave. Client: the screen flushes green for a moment\n-- on your own screen only.\nreturn {\n\tserver = {\n\t\tOnEnter = function(ctx)\n\t\t\tif ctx.player then\n\t\t\t\tctx.Glacier.Tell(ctx.player, \"[trigger] you stepped into \" .. ctx.instance.Name)\n\t\t\tend\n\t\tend,\n\t\tOnLeave = function(ctx)\n\t\t\tif ctx.player then\n\t\t\t\tctx.Glacier.Tell(ctx.player, \"[trigger] you left \" .. ctx.instance.Name)\n\t\t\tend\n\t\tend,\n\t},\n\tclient = {\n\t\tOnEnter = function(ctx)\n\t\t\tlocal tint = Instance.new(\"ColorCorrectionEffect\")\n\t\t\ttint.TintColor = Color3.fromRGB(170, 255, 170)\n\t\t\ttint.Parent = workspace.CurrentCamera\n\t\t\ttask.delay(0.6, function() tint:Destroy() end)\n\t\tend,\n\t},\n}\n"
+              }
+            }
+          ]
+        },
+        {
+          "name": "HelloPad",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              0.2,
+              10
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  110,
+                  0.1,
+                  -160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.55,
+              1
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false
+          }
+        },
+        {
+          "name": "MoonFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              24,
+              0.2,
+              24
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  90,
+                  0.1,
+                  -195
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.55,
+              0.58
+            ],
+            "Material": "Slate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "MoonBlock",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              8,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  94,
+                  4,
+                  -199
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.5,
+              0.53
+            ],
+            "Material": "Slate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "MoonSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              2,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  90,
+                  4,
+                  -182.5
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "MOON GRAVITY (0.16)",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ZeroFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.2,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  125,
+                  0.1,
+                  -195
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.25,
+              0.3
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroWallW",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              16,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  116.5,
+                  8,
+                  -195
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.36
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroWallE",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              16,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  133.5,
+                  8,
+                  -195
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.36
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroWallS",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              18,
+              16,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  125,
+                  8,
+                  -203.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.36
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroWallN_L",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              16,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  120,
+                  8,
+                  -186.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.36
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroWallN_R",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              16,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  130,
+                  8,
+                  -186.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.36
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroWallN_Top",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4,
+              8,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  125,
+                  12,
+                  -186.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.36
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              18,
+              1,
+              18
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  125,
+                  16.5,
+                  -195
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.36
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ZeroSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              2,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  125,
+                  10,
+                  -185.8
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "NEAR-ZERO GRAVITY (0.05)",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "VentFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              12,
+              0.2,
+              12
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  145,
+                  0.1,
+                  -160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.5,
+              0.52,
+              0.55
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "VentWallE",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              10,
+              12
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  151.5,
+                  5,
+                  -160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.45,
+              0.5
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "VentWallS",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              14,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  145,
+                  5,
+                  -166.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.45,
+              0.5
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "VentWallN",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              14,
+              10,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  145,
+                  5,
+                  -153.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.45,
+              0.5
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "VentCeiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              14,
+              1,
+              14
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  145,
+                  10.5,
+                  -160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.45,
+              0.5
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "VentSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              10,
+              2,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  145,
+                  7,
+                  -152.8
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "NO AIR (Entropy: breath runs out)",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      0.85,
+                      0.3
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Regions",
       "className": "Folder",
       "children": [
@@ -16406,6 +18608,164 @@
             },
             "Ambience_Loop": "",
             "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "MoversDemo",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Movers",
+            "Priority": 1,
+            "Min": {
+              "Vector3": [
+                -90,
+                -1,
+                -215
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                5,
+                30,
+                -130
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "WorldDemo",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Triggers & Gravity",
+            "Priority": 1,
+            "Min": {
+              "Vector3": [
+                70,
+                -1,
+                -210
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                155,
+                25,
+                -135
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": ""
+          }
+        },
+        {
+          "name": "MoonYard",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Moon Gravity",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                78,
+                -1,
+                -207
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                102,
+                40,
+                -183
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": "",
+            "World_Gravity": 0.16
+          }
+        },
+        {
+          "name": "ZeroRoom",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Near-Zero Gravity",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                117,
+                -1,
+                -203
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                133,
+                17,
+                -187
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": "",
+            "World_Gravity": 0.05
+          }
+        },
+        {
+          "name": "VentedRoom",
+          "className": "Configuration",
+          "properties": {
+            "Tags": {
+              "Tags": [
+                "GlacierRegion"
+              ]
+            }
+          },
+          "attributes": {
+            "DisplayName": "Vented Room",
+            "Priority": 2,
+            "Min": {
+              "Vector3": [
+                139,
+                -1,
+                -166
+              ]
+            },
+            "Max": {
+              "Vector3": [
+                151,
+                11,
+                -154
+              ]
+            },
+            "Ambience_Loop": "",
+            "Ambience_OneShots": "",
+            "World_Oxygen": false
           }
         }
       ]

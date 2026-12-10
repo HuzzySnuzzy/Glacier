@@ -136,11 +136,30 @@ rest. Dev Tools adds one from a template. See [docs/PROPS.md](docs/PROPS.md).
 ## Regions
 
 Boxes of any size, made on the Dev Tools Regions tab, with a name and their
-own lighting, atmosphere, sky and ambience, faded in as you enter. A map has
-a default region under the rest, and the engine has one under every map
-(`ReplicatedStorage.DefaultRegion`, ambience ids empty until you set them).
-Entropy Station shows a region's name as you come in. See
-[docs/REGIONS.md](docs/REGIONS.md).
+own lighting, atmosphere, sky and ambience, faded in as you enter -- and
+their own gravity (0.16 for the Moon, 0 for none) and air (none: Entropy
+Station's breath runs out). A map has a default region under the rest, and
+the engine has one under every map (`ReplicatedStorage.DefaultRegion`,
+ambience ids empty until you set them). Entropy Station shows a region's
+name as you come in. See [docs/REGIONS.md](docs/REGIONS.md).
+
+## Movers, doors and triggers
+
+Tag a part or model `Mover` and it moves on a path -- there and back, on
+use (doors, lifts with call buttons), or turning -- the same on every
+screen, and whoever stands on it rides it. Tag a part `Trigger` and its box
+runs code while someone is in it: a hazard that hurts, a message, anything
+its Behavior does. A door, and any usable thing, can keep its state in the
+world's save (`SaveState`). Dev Tools' Tag tab makes all of them in one
+press. See [docs/MOVERS.md](docs/MOVERS.md).
+
+## Saves
+
+Each player's settings and key binds are kept between sessions, and packs
+keep what they like per player and per world (Entropy Station keeps
+everything a player carries and is, and every build). DataStore, one server
+at a time, memory-only in Studio without API access. See
+[docs/SAVES.md](docs/SAVES.md).
 
 ## Bullets
 
