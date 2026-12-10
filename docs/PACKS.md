@@ -124,33 +124,35 @@ A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
 With neither (a placeholder box), others see it held at its centre.
 
-**Animating a weapon:** Dev Tools' Weapons tab, **Animate**.
+**Animating a weapon:** Dev Tools' Weapons tab, two sections, in order.
 
-1. Pick the weapon (or select its Model) and press **Make animation rig**.
+1. **Moving parts** (step 1): pick the weapon, or select its Model anywhere
+   and press **Use selected model**. Tick the parts the Animation Editor
+   should move -- a magazine, a slide, a trigger (parts named like `Mag`,
+   `Slide`, `Bolt`, `Trigger`, `Release`, `Charging`... come ticked) -- or
+   select them and press **From selection**, then **Apply**. Each gets a
+   Motor6D from the weapon's root (its `PrimaryPart`, what the hand holds)
+   where it already sits, and everything else a WeldConstraint; a Model
+   inside the weapon (a magazine of many parts) moves as one piece. It is
+   done on the weapon's own model, so the game holds it with the same
+   joints. Apply again to change your mind: joints it made (and the
+   WeldMotorize script's) are replaced, and an old joint that would hold a
+   moving part still is taken out. Animations find a joint by the name of
+   the part it moves, so give moving parts names of their own.
+2. **Animation rig** (step 2): press **Make animation rig**.
    The game's first-person arms (`ReplicatedStorage.viewmodel`; else
    `R6Rig`; else a box body) appear in front of the camera with a copy of
    the weapon in the right hand, joined by the `WeaponGrip` Motor6D the game
    builds (C0 the arm's `RightGripAttachment`, C1 the handle's
    `GripAttachment`), and the camera moves to where the game's eyes are.
-2. A weapon with no grip yet is left loose near the hand and selected: move
+   A weapon with no grip yet is left loose near the hand and selected: move
    it where the hand should hold it and press **Lock grip here**. That
    becomes a `GripAttachment` on the handle -- on the rig's copy and on the
    weapon's own model, so the game holds it there too. **Move weapon**
    frees it again.
-3. **Moving parts**: tick the parts the Animation Editor should move -- a
-   magazine, a slide, a trigger (parts named like `Mag`, `Slide`, `Bolt`,
-   `Trigger`, `Release`, `Charging`... come ticked) -- or select them and
-   press **From selection**, then **Apply**. Each gets a Motor6D from the
-   weapon's root (its `PrimaryPart`, what the hand holds) where it already
-   sits, and everything else a WeldConstraint; a Model inside the weapon
-   (a magazine of many parts) moves as one piece. It is done on the
-   weapon's own model, so the game holds it with the same joints, and the
-   rig's copy is made again from it. Apply again to change your mind:
-   joints it made (and the WeldMotorize script's) are replaced, and an old
-   joint that would hold a moving part still is taken out. Animations find
-   a joint by the name of the part it moves, so give moving parts names of
-   their own.
-4. Animation Editor (Avatar tab), click the rig, animate the arms and the
+   Applying step 1 again later remakes the rig's copy from the weapon,
+   held as before.
+3. Animation Editor (Avatar tab), click the rig, animate the arms and the
    weapon, publish, and put each id in the module's `viewmodelAnims`
    (`Idle`, `Equip`, `Fire`, `Reload`, `Inspect`, ...).
 

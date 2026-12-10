@@ -557,8 +557,8 @@ local HOW = {
 }
 
 local function animateSection(body, ctx, stats)
-	local sec = UI.Section(body, "Animate", true)
-	local model = state.module and modelFor(state.module)
+	local sec = UI.Section(body, "2. Animation rig", false)
+	local model = (state.module and modelFor(state.module)) or state.rigModel
 	local name = (model and model.Name) or (state.module and state.module.Name)
 	local rig = (name and AnimRig.Find(name)) or AnimRig.FromSelection()
 
@@ -574,6 +574,16 @@ local function animateSection(body, ctx, stats)
 
 	if not rig then
 		UI.Label(sec, "Builds the game's first-person arms in the workspace, in front of the camera, with this weapon in the right hand -- held where the game holds it -- and puts the camera at the eyes. Then animate it in the Animation Editor.", { dim = true, small = true })
+		if model then
+			local pieces = AnimRig.Pieces(model)
+			local moving = 0
+			for _, p in ipairs(pieces) do
+				if p.joint then moving = moving + 1 end
+			end
+			if moving == 0 and #pieces > 0 then
+				UI.Label(sec, "None of its parts move yet: step 1 first (unless nothing on it should, a knife). Applying it later remakes the rig's copy anyway.", { color = "WarningText", small = true })
+			end
+		end
 		local row = UI.Row(sec)
 		if model then
 			UI.Button(row, "Make animation rig", function() build(model, stats) end, { width = 150, active = true })
@@ -625,14 +635,58 @@ end
 
 -- MOVING PARTS: which of the weapon's parts the Animation Editor can move
 -- (AnimRig.Rig), ticked here and applied to the weapon's own model.
+-- The weapon Model a selection is in: the one selected, or the outermost
+-- Model around a selected part (not a magazine inside it), never a rig.
+local function selectedWeaponModel()
+	local sel = Selection:Get()[1]
+	local found = nil
+	local node = sel
+	while node and node ~= game and node ~= workspace do
+		if node:IsA("Model") then
+			if node:GetAttribute("GlacierAnimRig") then return nil end
+			found = node
+		elseif found then
+			break
+		end
+		node = node.Parent
+	end
+	return found
+end
+
 local function movingSection(body, ctx)
-	local model = state.module and modelFor(state.module)
+	local model = (state.module and modelFor(state.module)) or state.rigModel
+	if model and not model.Parent then
+		state.rigModel = nil
+		model = nil
+	end
 	local rig = (model and AnimRig.Find(model.Name)) or AnimRig.FromSelection()
 	if not model and rig then model = AnimRig.SourceOf(rig) end
-	if not model then return end
 	if rig and AnimRig.SourceOf(rig) ~= model then rig = nil end
 
-	local sec = UI.Section(body, "Moving parts", true)
+	local sec = UI.Section(body, "1. Moving parts", false)
+	if not model then
+		UI.Label(sec, "First step of animating a weapon: which of its parts move. Pick a weapon above, or select its Model (anywhere: the workspace, a pack) and use it here.", { dim = true, small = true })
+		local row = UI.Row(sec)
+		UI.Button(row, "Use selected model", function()
+			local m = selectedWeaponModel()
+			if m then
+				state.rigModel = m
+				ctx.setStatus("Rigging " .. m:GetFullName())
+			else
+				ctx.setStatus("Select the weapon's Model, or a part of it, first", true)
+			end
+			ctx.rebuild()
+		end, { width = 140, active = true })
+		return
+	end
+	if state.rigModel == model and not state.module then
+		local row = UI.Row(sec)
+		UI.Label(row, "Rigging " .. model:GetFullName(), { width = UDim.new(1, -70), small = true })
+		UI.Button(row, "Clear", function()
+			state.rigModel = nil
+			ctx.rebuild()
+		end, { width = 60 })
+	end
 	local pieces, root = AnimRig.Pieces(model)
 	if not root then
 		UI.Label(sec, model.Name .. " has no parts.", { color = "ErrorText", small = true })
@@ -963,13 +1017,13 @@ function WeaponsTab.Render(body, ctx)
 			if not state.offsets then state.offsets = copyOffsets(state.saved) end
 			previewSection(body, ctx, stats)
 			positionSection(body, ctx, stats)
-			animateSection(body, ctx, stats)
 			movingSection(body, ctx)
+			animateSection(body, ctx, stats)
 			statsSection(body, ctx, stats)
 		end
 	else
-		animateSection(body, ctx, nil)
 		movingSection(body, ctx)
+		animateSection(body, ctx, nil)
 	end
 
 	newWeaponSection(body, ctx)
