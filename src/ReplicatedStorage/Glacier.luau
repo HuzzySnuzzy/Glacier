@@ -231,6 +231,7 @@ local MODULES = {
 	Props        = { vm = "server", get = registryEntry("Props") },
 	Drops        = { vm = "server", get = registryEntry("Drops") },
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
+	Save         = { vm = "server", get = registryEntry("Save") },
 }
 
 local cache = {}
@@ -498,6 +499,34 @@ local function vehicles(what)
 end
 
 function Glacier.SpawnVehicle(name, cframe) return vehicles("SpawnVehicle").Spawn(name, cframe) end
+
+-- SAVES (SaveServer). A player's save and the world's are tables of
+-- sections; a pack takes its own by name and changes it in place -- it is
+-- written on autosave, on leaving and at shutdown (the Saving signal fires
+-- first, for anything to write into it). Plain values only: strings,
+-- numbers, booleans and tables of them.
+--   Glacier.PlayerSave(plr, "MyPack")        their section, or nil until loaded
+--   Glacier.AwaitPlayerSave(plr, "MyPack", t) the same, waiting up to t seconds
+--   Glacier.WorldSave("MyPack")              the world's section, or nil until loaded
+--   Glacier.AwaitWorldSave("MyPack", t)
+--   Glacier.SaveNow(plr?)                    write one player's (or everything) now
+--   Glacier.IsSaving(plr?)                   is it being kept (the world's with no plr)
+local function saves(what)
+	requireServer(what)
+	return resolve("Save", true) or Glacier.Await("Save", 10)
+		or error("[Glacier] SaveServer is not running", 3)
+end
+
+function Glacier.PlayerSave(plr, section) return saves("PlayerSave").Player(plr, section) end
+function Glacier.AwaitPlayerSave(plr, section, timeout) return saves("AwaitPlayerSave").AwaitPlayer(plr, section, timeout) end
+function Glacier.WorldSave(section) return saves("WorldSave").World(section) end
+function Glacier.AwaitWorldSave(section, timeout) return saves("AwaitWorldSave").AwaitWorld(section, timeout) end
+function Glacier.SaveNow(plr) return saves("SaveNow").SaveNow(plr) end
+function Glacier.IsSaving(plr)
+	local api = saves("IsSaving")
+	if plr then return api.PlayerSaving(plr) end
+	return api.WorldSaving()
+end
 function Glacier.RemoveVehicle(model) return vehicles("RemoveVehicle").Remove(model) end
 function Glacier.IsVehicle(model) return vehicles("IsVehicle").IsVehicle(model) end
 
@@ -1103,6 +1132,17 @@ local SIGNALS = {
 	end },
 	PlayerJoined = { vm = "server", get = function()
 		local e = ReplicatedStorage:FindFirstChild("OnPlayerJoined")
+		return e and e.Event or nil
+	end },
+	-- (plr) when a player's save is loaded; (nil) when the world's is.
+	SaveLoaded = { vm = "server", get = function()
+		local e = ReplicatedStorage:FindFirstChild("OnSaveLoaded")
+		return e and e.Event or nil
+	end },
+	-- (plr | nil, why) just before a save is written: put what you keep
+	-- elsewhere into your section now. why: auto, leave, shutdown, manual.
+	Saving = { vm = "server", get = function()
+		local e = ReplicatedStorage:FindFirstChild("OnSaving")
 		return e and e.Event or nil
 	end },
 	-- The bindable is "OnDamage", not Health.Damaged. Health fires it; nothing

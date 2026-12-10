@@ -869,6 +869,14 @@ Define("spec_freecamMinSpeed", 1, FCVAR.CLIENT)
 Define("spec_freecamMaxSpeed", 300, FCVAR.CLIENT)
 
 --=====================================================================
+-- SAVES  (SaveServer: DataStore, one save per player and one per world)
+--=====================================================================
+Define("sv_save", true, FCVAR.REPLICATED)              -- keep saves at all (0: nothing is loaded or written)
+Define("sv_save_interval", 180, FCVAR.REPLICATED)      -- seconds between autosaves
+Define("sv_save_world", "auto", FCVAR.REPLICATED)      -- "auto": a private server's own world, else this place's; "off"; or a key of your own
+Define("cl_save_settings", true, FCVAR.CLIENT)         -- keep your settings and binds between sessions
+
+--=====================================================================
 -- DEBUG
 --=====================================================================
 
@@ -1127,6 +1135,8 @@ Config.Reply = reply
 -- the message goes. Exec sends it to the console; __newindex warns, since a
 -- direct assignment has nobody to reply to.
 -- forceOverride is used internally by the RemoteEvent listener to bypass locks.
+local anyListeners = {}   -- Config.OnAnyChange
+
 function Config.Set(key, value, forceOverride)
 	local oldValue = Config.Values[key]
 
@@ -1193,8 +1203,24 @@ function Config.Set(key, value, forceOverride)
 			end
 		end
 	end
+	for _, fn in ipairs(table.clone(anyListeners)) do
+		local ok, err = pcall(fn, key, value, oldValue)
+		if not ok then
+			warn(("[Config] OnAnyChange listener errored: %s"):format(tostring(err)))
+		end
+	end
 
 	return true
+end
+
+-- Every cvar change, whichever it is: fn(key, value, old). For what keeps
+-- track of all of them -- the settings save. Returns a disconnect function.
+function Config.OnAnyChange(fn)
+	table.insert(anyListeners, fn)
+	return function()
+		local i = table.find(anyListeners, fn)
+		if i then table.remove(anyListeners, i) end
+	end
 end
 
 function Config.Get(key)

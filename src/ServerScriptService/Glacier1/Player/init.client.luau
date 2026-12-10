@@ -35,12 +35,14 @@ local AimAssist = require(script.AimAssist)
 local PropFX = require(script.PropFX)
 local RegionFX = require(script.RegionFX)
 local TimeScaleFX = require(script.TimeScaleFX)
+local SettingsSave = require(script.SettingsSave)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
 Debug.Physics = Physics     -- lets it read the step counter
 
 -- Initialize
 Input.Init()
+task.spawn(SettingsSave.Init)   -- your saved settings and binds, back from the server
 --Character.Spawn()
 Debug.Init()
 Sounds.Init()
