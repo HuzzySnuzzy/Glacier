@@ -25,6 +25,12 @@ console), the client sends what is not at its default. Only the player's
 own `cl_` style cvars are kept, never a server or cheat one.
 `cl_save_settings 0` stops sending.
 
+The settings menu's footer says which of these is true right now (saved,
+saving, this session only, off), and its Changes page says why. That comes
+from `SettingsSave.Status()` on the client: `state` is `loading`,
+`unavailable`, `pending` or `saved`, and `store` is what the server said it
+keeps them in (`datastore`, `memory` or `off`).
+
 ## Saving from a pack
 
 ```lua

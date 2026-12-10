@@ -153,6 +153,33 @@ its Behavior does. A door, and any usable thing, can keep its state in the
 world's save (`SaveState`). Dev Tools' Tag tab makes all of them in one
 press. See [docs/MOVERS.md](docs/MOVERS.md).
 
+## Settings
+
+The Settings panel has three columns: pages down the left (Play, View,
+Sound, System), the settings in the middle, and a details pane on the right
+that explains whatever you point at or select -- what it does, what it
+depends on, its console name, its default and range, and a reset. Some show
+a live readout: sensitivity as a turn per mouse step and its CS / Source
+equivalent, field of view side to side on your screen, interpolation
+against your ping.
+
+- **Changed settings** get a blue dot (click it to put that one back), and
+  each page in the sidebar shows how many it has. The **Changes** page lists
+  every one with its value and default, says whether your settings are being
+  saved, and can reset everything.
+- **Search** (`/` or Ctrl+F) finds any setting by name, description, console
+  name or bound key, across every page.
+- **Keys**: each key is a chip; click one to remove just that key, or `+` to
+  add one. Binding a key another action had says so, and says when that
+  leaves the other action with no key.
+- **Every setting** lists each client cvar by console name, so nothing is
+  reachable only through the console. Server-owned values are shown
+  read-only, not as switches that do nothing.
+- A crosshair code (console commands) can be copied to share and pasted to
+  apply; only crosshair cvars in it are used.
+
+The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
+
 ## Saves
 
 Each player's settings and key binds are kept between sessions, and packs

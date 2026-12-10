@@ -520,10 +520,13 @@ SettingsSync.OnServerEvent:Connect(function(plr, verb, packet)
 	if verb == "get" then
 		task.spawn(function()
 			local s = API.AwaitPlayer(plr, "settings", 60)
+			-- Where they are kept, so the settings menu can say whether a
+			-- change will still be there next time.
+			local store = API.Status().mode
 			if s and plr.Parent then
-				SettingsSync:FireClient(plr, "settings", { cvars = s.cvars or {}, binds = s.binds })
+				SettingsSync:FireClient(plr, "settings", { cvars = s.cvars or {}, binds = s.binds, store = store })
 			elseif plr.Parent then
-				SettingsSync:FireClient(plr, "settings", { cvars = {} })
+				SettingsSync:FireClient(plr, "settings", { cvars = {}, store = store })
 			end
 		end)
 	elseif verb == "put" then

@@ -29,6 +29,9 @@ local ready = false       -- the saved settings are back: changes from here on a
 local applying = false    -- putting them back: those changes are not news
 local dirtyAt = nil
 local pending = {}        -- saved cvars not defined yet: [key] = saved value
+local failed = false      -- the server's remote never appeared
+local store = nil         -- where the server keeps them: "datastore", "memory" or "off"
+local lastSent = nil      -- os.clock() of the last send
 
 local function saveable(key)
 	local flag = Config.Flags[key]
@@ -80,6 +83,7 @@ end
 
 local function apply(packet)
 	if type(packet) ~= "table" then packet = {} end
+	if type(packet.store) == "string" then store = packet.store end
 	applying = true
 	if type(packet.cvars) == "table" then
 		for key, value in pairs(packet.cvars) do
@@ -99,6 +103,7 @@ end
 function SettingsSave.Init()
 	remote = ReplicatedStorage:WaitForChild("SettingsSync", 30)
 	if not remote then
+		failed = true
 		warn("[SettingsSave] no SettingsSync remote -- settings will not be kept")
 		return
 	end
@@ -133,6 +138,7 @@ function SettingsSave.Init()
 				dirtyAt = nil
 				if Config.cl_save_settings ~= false then
 					remote:FireServer("put", snapshot())
+					lastSent = os.clock()
 				end
 			end
 		end
@@ -144,7 +150,26 @@ function SettingsSave.Flush()
 	if ready and dirtyAt and remote and Config.cl_save_settings ~= false then
 		dirtyAt = nil
 		remote:FireServer("put", snapshot())
+		lastSent = os.clock()
 	end
+end
+
+-- For the settings menu's footer. state: "loading" (not back from the
+-- server yet), "unavailable" (no server to send to), "pending" (a change
+-- waiting to go), "saved". store: what the server said it keeps them in --
+-- "datastore", "memory" (no API access: this session only) or "off".
+function SettingsSave.Status()
+	local state
+	if failed then
+		state = "unavailable"
+	elseif not remote or not ready then
+		state = "loading"
+	elseif dirtyAt then
+		state = "pending"
+	else
+		state = "saved"
+	end
+	return { state = state, store = store, sentAt = lastSent }
 end
 
 return SettingsSave

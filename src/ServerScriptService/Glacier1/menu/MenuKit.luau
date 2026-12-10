@@ -378,7 +378,9 @@ end
 -- Dragged on the whole track rather than on the knob: a 12-pixel knob is a
 -- fiddly target, and every slider anyone actually likes lets you click the
 -- bar. `format` turns the value into the number shown beside it.
-function MenuKit.Slider(slot, min, max, initial, step, format, onChange)
+-- `parse`, optional: turns what was typed into the box into a value, for a
+-- readout that is not the raw number (a volume shown as "50%" is 0.5).
+function MenuKit.Slider(slot, min, max, initial, step, format, onChange, parse)
 	local C = MenuKit.C
 	local UserInputService = game:GetService("UserInputService")
 
@@ -479,7 +481,12 @@ function MenuKit.Slider(slot, min, max, initial, step, format, onChange)
 	-- drag: `sensitivity 40` typed into the box has to land on the scale, or
 	-- the knob leaves the bar and the two halves of the control disagree.
 	readout.FocusLost:Connect(function()
-		local typed = tonumber((readout.Text:gsub("%s", "")))
+		local typed
+		if parse then
+			typed = parse(readout.Text)
+		else
+			typed = tonumber((readout.Text:gsub("%s", "")))
+		end
 		if typed then
 			apply(typed, true, true)
 		end
@@ -663,6 +670,317 @@ function MenuKit.Choice(slot, options, initialIndex, onChange)
 end
 
 --=====================================================================
+-- SEGMENTED
+--=====================================================================
+-- Every option on show at once, the chosen one lit. For two or three short
+-- options this beats a cycling button outright: you can see what the other
+-- choices ARE without pressing through them. The caller decides when the
+-- labels are too long to fit and falls back to Cycle.
+function MenuKit.Segmented(slot, options, initialIndex, onChange)
+	local C = MenuKit.C
+	local index = math.clamp(initialIndex or 1, 1, #options)
+
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(1, 0.5)
+	holder.Position = UDim2.new(1, 0, 0.5, 0)
+	holder.Size = UDim2.new(1, 0, 0, 28)
+	holder.BackgroundColor3 = C.raised
+	holder.BackgroundTransparency = 0.35
+	holder.BorderSizePixel = 0
+	holder.Parent = slot
+	MenuKit.Corner(holder, 6)
+	MenuKit.Stroke(holder, C.line, 1, 0.4)
+	MenuKit.Pad(holder, 2, 2, 2, 2)
+	MenuKit.List(holder, 2, Enum.FillDirection.Horizontal)
+
+	local n = #options
+	local buttons = {}
+
+	local function paint(animated)
+		local info = animated and MenuKit.HOVER or TweenInfo.new(0)
+		for i, b in ipairs(buttons) do
+			local on = i == index
+			MenuKit.Tween(b, info, {
+				BackgroundTransparency = on and 0.1 or 1,
+				TextColor3 = on and Color3.fromRGB(8, 12, 20) or C.dim,
+			})
+		end
+	end
+
+	local function set(i, notify)
+		index = math.clamp(i, 1, n)
+		paint(true)
+		if notify and onChange then onChange(options[index].value, index) end
+	end
+
+	for i, opt in ipairs(options) do
+		local b = Instance.new("TextButton")
+		b.AutoButtonColor = false
+		b.BorderSizePixel = 0
+		b.BackgroundColor3 = C.accent
+		b.BackgroundTransparency = 1
+		b.Font = Enum.Font.GothamMedium
+		b.TextSize = 12
+		b.TextColor3 = C.dim
+		b.Text = opt.label
+		b.TextTruncate = Enum.TextTruncate.AtEnd
+		b.Size = UDim2.new(1 / n, -2 * (n - 1) / n, 1, 0)
+		b.LayoutOrder = i
+		b.Parent = holder
+		MenuKit.Corner(b, 4)
+		buttons[i] = b
+
+		b.MouseEnter:Connect(function()
+			if i ~= index then MenuKit.Tween(b, MenuKit.HOVER, { TextColor3 = C.text }) end
+		end)
+		b.MouseLeave:Connect(function()
+			if i ~= index then MenuKit.Tween(b, MenuKit.HOVER, { TextColor3 = C.dim }) end
+		end)
+		b.Activated:Connect(function() set(i, true) end)
+	end
+	paint(false)
+
+	return function(value)
+		for i, opt in ipairs(options) do
+			if opt.value == value then
+				if i ~= index then index = i paint(true) end
+				return
+			end
+		end
+	end, holder
+end
+
+--=====================================================================
+-- CYCLE
+--=====================================================================
+-- The replacement for Choice where the options are too many or too long to
+-- show side by side: the current one in the middle, arrows either side, and a
+-- dot per option underneath so you can see how many there are and where you
+-- are among them -- the thing a bare cycling button never told you.
+--
+-- Click the name for the next one, right-click it for the previous; the
+-- arrows do the same. On a controller, left and right on the d-pad step it
+-- while it is selected, as they nudge a slider.
+function MenuKit.Cycle(slot, options, initialIndex, onChange)
+	local C = MenuKit.C
+	local UserInputService = game:GetService("UserInputService")
+	local n = #options
+	local index = math.clamp(initialIndex or 1, 1, n)
+
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(1, 0.5)
+	holder.Position = UDim2.new(1, 0, 0.5, 0)
+	holder.Size = UDim2.new(1, 0, 0, 28)
+	holder.BackgroundColor3 = C.raised
+	holder.BackgroundTransparency = 0.35
+	holder.BorderSizePixel = 0
+	holder.Parent = slot
+	MenuKit.Corner(holder, 6)
+	local stroke = MenuKit.Stroke(holder, C.line, 1, 0.4)
+
+	local function arrow(text, x, anchor)
+		local a = Instance.new("TextButton")
+		a.AutoButtonColor = false
+		a.BackgroundTransparency = 1
+		a.Selectable = false
+		a.AnchorPoint = Vector2.new(anchor, 0)
+		a.Position = UDim2.new(x, 0, 0, 0)
+		a.Size = UDim2.new(0, 26, 1, 0)
+		a.Font = Enum.Font.GothamBold
+		a.TextSize = 14
+		a.TextColor3 = C.dim
+		a.Text = text
+		a.ZIndex = 2
+		a.Parent = holder
+		a.MouseEnter:Connect(function() MenuKit.Tween(a, MenuKit.HOVER, { TextColor3 = C.accent }) end)
+		a.MouseLeave:Connect(function() MenuKit.Tween(a, MenuKit.HOVER, { TextColor3 = C.dim }) end)
+		return a
+	end
+	local left = arrow("<", 0, 0)
+	local right = arrow(">", 1, 1)
+
+	local name = Instance.new("TextButton")
+	name.AutoButtonColor = false
+	name.BackgroundTransparency = 1
+	name.Position = UDim2.new(0, 26, 0, 0)
+	name.Size = UDim2.new(1, -52, 1, -4)
+	name.Font = Enum.Font.GothamMedium
+	name.TextSize = 13
+	name.TextColor3 = C.text
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	name.Parent = holder
+
+	local dots = Instance.new("Frame")
+	dots.BackgroundTransparency = 1
+	dots.AnchorPoint = Vector2.new(0.5, 1)
+	dots.Position = UDim2.new(0.5, 0, 1, -3)
+	dots.Size = UDim2.new(0, n * 7, 0, 3)
+	dots.Parent = holder
+	local dotLayout = MenuKit.List(dots, 3, Enum.FillDirection.Horizontal)
+	dotLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	local pips = {}
+	for i = 1, n do
+		local d = Instance.new("Frame")
+		d.BorderSizePixel = 0
+		d.Size = UDim2.fromOffset(4, 3)
+		d.LayoutOrder = i
+		d.Parent = dots
+		MenuKit.Corner(d, 1)
+		pips[i] = d
+	end
+
+	local function paint()
+		name.Text = options[index].label
+		for i, d in ipairs(pips) do
+			d.BackgroundColor3 = (i == index) and C.accent or C.line
+		end
+	end
+
+	local function set(i, notify)
+		index = ((i - 1) % n) + 1
+		paint()
+		if notify and onChange then onChange(options[index].value, index) end
+	end
+
+	name.Activated:Connect(function() set(index + 1, true) end)
+	name.MouseButton2Click:Connect(function() set(index - 1, true) end)
+	left.Activated:Connect(function() set(index - 1, true) end)
+	right.Activated:Connect(function() set(index + 1, true) end)
+
+	holder.MouseEnter:Connect(function() MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0 }) end)
+	holder.MouseLeave:Connect(function() MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0.4 }) end)
+
+	-- A controller: the d-pad steps it while it is selected.
+	name.NextSelectionLeft = name
+	name.NextSelectionRight = name
+	local padConn
+	name.SelectionGained:Connect(function()
+		MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0, Color = C.accent })
+		if padConn then padConn:Disconnect() end
+		padConn = UserInputService.InputBegan:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.DPadLeft then set(index - 1, true)
+			elseif input.KeyCode == Enum.KeyCode.DPadRight then set(index + 1, true) end
+		end)
+	end)
+	name.SelectionLost:Connect(function()
+		MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0.4, Color = C.line })
+		if padConn then padConn:Disconnect() padConn = nil end
+	end)
+
+	paint()
+
+	return function(value)
+		for i, opt in ipairs(options) do
+			if opt.value == value then set(i, false) return end
+		end
+	end, holder
+end
+
+--=====================================================================
+-- FIELD
+--=====================================================================
+-- A one-line text box for a value that is typed, not dragged: a number with
+-- no sensible range, a name, a pasted code. Commits on Enter or on clicking
+-- away, like the slider's readout. `onCommit(text)` may return the text to
+-- show afterwards; otherwise the box keeps what was typed.
+function MenuKit.Field(slot, initial, onCommit, opts)
+	local C = MenuKit.C
+	opts = opts or {}
+
+	local box = Instance.new("TextBox")
+	box.BackgroundColor3 = C.raised
+	box.BackgroundTransparency = 0.35
+	box.BorderSizePixel = 0
+	box.AnchorPoint = Vector2.new(1, 0.5)
+	box.Position = UDim2.new(1, 0, 0.5, 0)
+	box.Size = UDim2.new(0, opts.width or 120, 0, 26)
+	box.Font = opts.mono == false and Enum.Font.Gotham or Enum.Font.Code
+	box.TextSize = 13
+	box.TextColor3 = C.text
+	box.PlaceholderText = opts.placeholder or ""
+	box.PlaceholderColor3 = C.faint
+	box.TextXAlignment = opts.align or Enum.TextXAlignment.Right
+	box.ClearTextOnFocus = opts.clear == true
+	box.ClipsDescendants = true
+	box.Text = initial or ""
+	-- Off a controller's path by default: A on a text box raises the
+	-- on-screen keyboard, which is rarely what a pad user meant.
+	box.Selectable = opts.selectable == true
+	box.Parent = slot
+	MenuKit.Corner(box, 5)
+	MenuKit.Pad(box, 0, 8, 8, 0)
+	local stroke = MenuKit.Stroke(box, C.line, 1, 0.4)
+
+	box.Focused:Connect(function()
+		MenuKit.Tween(stroke, MenuKit.SNAP, { Transparency = 0, Color = C.accent })
+	end)
+	box.FocusLost:Connect(function(enter)
+		MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0.4, Color = C.line })
+		if onCommit then
+			local shown = onCommit(box.Text, enter)
+			if shown ~= nil then box.Text = shown end
+		end
+	end)
+
+	return box, function(text)
+		if not box:IsFocused() then box.Text = text end
+	end
+end
+
+--=====================================================================
+-- SWATCHES
+--=====================================================================
+-- A row of colours to click. Returns the holder and a function that marks
+-- whichever swatch matches a colour (or none).
+function MenuKit.Swatches(slot, colours, onPick, size)
+	local C = MenuKit.C
+	size = size or 20
+
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(1, 0.5)
+	holder.Position = UDim2.new(1, 0, 0.5, 0)
+	holder.Size = UDim2.new(1, 0, 0, size + 4)
+	holder.Parent = slot
+	local layout = MenuKit.List(holder, 6, Enum.FillDirection.Horizontal)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	local strokes = {}
+	for i, entry in ipairs(colours) do
+		local b = Instance.new("TextButton")
+		b.AutoButtonColor = false
+		b.Text = ""
+		b.BackgroundColor3 = entry.colour
+		b.BorderSizePixel = 0
+		b.Size = UDim2.fromOffset(size, size)
+		b.LayoutOrder = i
+		b.Parent = holder
+		MenuKit.Corner(b, 5)
+		local stroke = MenuKit.Stroke(b, C.text, 1, 0.75)
+		strokes[i] = stroke
+		b.MouseEnter:Connect(function() MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0.2 }) end)
+		b.MouseLeave:Connect(function()
+			MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = stroke.Thickness > 1 and 0 or 0.75 })
+		end)
+		b.Activated:Connect(function() if onPick then onPick(entry.colour, entry) end end)
+	end
+
+	local function near(a, b)
+		return math.abs(a.R - b.R) < 0.01 and math.abs(a.G - b.G) < 0.01 and math.abs(a.B - b.B) < 0.01
+	end
+
+	return holder, function(current)
+		for i, entry in ipairs(colours) do
+			local on = typeof(current) == "Color3" and near(current, entry.colour)
+			strokes[i].Thickness = on and 2 or 1
+			strokes[i].Color = on and C.accent or C.text
+			strokes[i].Transparency = on and 0 or 0.75
+		end
+	end
+end
+
+--=====================================================================
 -- SECTION
 --=====================================================================
 
@@ -699,8 +1017,12 @@ end
 --
 -- The scrim is a real button so a click anywhere outside the panel is caught
 -- rather than falling through to whatever is behind the menu.
-function MenuKit.Overlay(parent, width, height)
+-- opts.fit: shrink the panel (never grow it) to fit the screen with a margin,
+-- and keep fitting it while it is open and the window changes size. A panel
+-- built for a monitor is otherwise cut off on a laptop and unusable on a phone.
+function MenuKit.Overlay(parent, width, height, opts)
 	local C = MenuKit.C
+	opts = opts or {}
 
 	-- The scrim is a button so that a click outside the panel is CAUGHT
 	-- rather than falling through to the game behind the menu. Whether it
@@ -737,6 +1059,29 @@ function MenuKit.Overlay(parent, width, height)
 
 	local closing = false
 
+	local function baseScale()
+		if not opts.fit then return 1 end
+		local size = parent.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then return 1 end
+		local margin = opts.margin or 24
+		return math.clamp(math.min((size.X - margin) / width, (size.Y - margin) / height), 0.3, 1)
+	end
+
+	local function scaleOf()
+		local group = panel:FindFirstChildOfClass("UIScale")
+		if not group then
+			group = Instance.new("UIScale")
+			group.Parent = panel
+		end
+		return group
+	end
+
+	if opts.fit then
+		parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if scrim.Visible and not closing then scaleOf().Scale = baseScale() end
+		end)
+	end
+
 	local function Open()
 		closing = false
 		scrim.Visible = true
@@ -749,16 +1094,13 @@ function MenuKit.Overlay(parent, width, height)
 		-- text at full opacity over a ghost panel; scaling moves everything
 		-- together for free. 0.96 because the point is to suggest the panel
 		-- arriving, not to zoom it in from the middle distance.
-		local group = panel:FindFirstChildOfClass("UIScale")
-		if not group then
-			group = Instance.new("UIScale")
-			group.Parent = panel
-		end
-		group.Scale = 0.96
+		local base = baseScale()
+		local group = scaleOf()
+		group.Scale = base * 0.96
 
 		MenuKit.Tween(scrim, MenuKit.OPEN, { BackgroundTransparency = 0.45 })
 		MenuKit.Tween(panel, MenuKit.OPEN, { Position = UDim2.fromScale(0.5, 0.5) })
-		MenuKit.Tween(group, MenuKit.OPEN, { Scale = 1 })
+		MenuKit.Tween(group, MenuKit.OPEN, { Scale = base })
 	end
 
 	local function Close(onDone)
@@ -768,7 +1110,7 @@ function MenuKit.Overlay(parent, width, height)
 		local group = panel:FindFirstChildOfClass("UIScale")
 		MenuKit.Tween(scrim, MenuKit.CLOSE, { BackgroundTransparency = 1 })
 		MenuKit.Tween(panel, MenuKit.CLOSE, { Position = UDim2.new(0.5, 0, 0.5, 12) })
-		if group then MenuKit.Tween(group, MenuKit.CLOSE, { Scale = 0.97 }) end
+		if group then MenuKit.Tween(group, MenuKit.CLOSE, { Scale = baseScale() * 0.97 }) end
 
 		task.delay(MenuKit.CLOSE.Time, function()
 			-- Guarded: Open may have run again inside the close, and hiding it

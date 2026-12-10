@@ -55,10 +55,12 @@ and listens to `Input.DeviceChanged` if it is not redrawn every frame. A pack
 command can ship a pad button too: `Input.DefineCommand(name, def, "i", "dpadup")`.
 
 In menus the first button is selected when the menu opens; the d-pad moves,
-A presses, B backs out of Options, LB / RB change tab, and left / right on the
-d-pad move a slider.
+A presses, B backs out of Settings (or out of a search first), LB / RB change
+page, and left / right on the d-pad move a slider or step a choice. Moving
+onto a page's name opens it, and the details pane on the right describes
+whatever is selected -- there are no hover tooltips a controller cannot open.
 
-## Settings (Options → Controller)
+## Settings (Settings → Controller)
 
 | cvar | default | |
 | --- | --- | --- |

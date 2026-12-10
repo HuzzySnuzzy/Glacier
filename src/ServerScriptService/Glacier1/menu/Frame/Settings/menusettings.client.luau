@@ -1,31 +1,42 @@
 -- LocalScript: menusettings
 -- ui = menu / Frame / Settings / menusettings
 --
--- The settings panel: Half-Life's shape -- a rail of tabs down the side, one
--- page of named rows each -- with the sharp edges taken off.
+-- THE SETTINGS PANEL, in three columns:
 --
--- WHAT IT IS ACTUALLY EDITING. Nothing in here holds a value of its own. Every
--- control reads a cvar through Config and writes it back through Config.Set,
--- and every keybind row reads and writes the real bind table through Input.
--- That matters more than it sounds: it means the console and this panel can
--- never disagree, `sensitivity 0.4` typed while the panel is open moves the
--- slider, and nothing needs an Apply button because there is no pending state
--- to apply.
+--   PAGES    down the left, in four groups (Play, View, Sound, System).
+--            Each page carries a count of what you have changed on
+--            it, so you can find your own changes without opening anything.
+--   SETTINGS the page: one row per setting, one control per row. A blue dot
+--            before a name means it is off its default; clicking the dot
+--            puts that one back.
+--   DETAILS  on the right, about whatever you last pointed at -- or
+--            selected, on a controller: what it does, what it depends on,
+--            its console name, its default, a live readout where a number
+--            means more than it says (sensitivity as a turn per mouse step,
+--            field of view side to side on this screen), and Reset.
 --
--- WHAT IT DELIBERATELY DOES NOT DO. It does not persist. Roblox gives a client
--- no local storage, so remembering settings between sessions needs a server
--- DataStore keyed by UserId -- a real feature with its own failure modes, not
--- something to bolt onto a menu script. Everything here lasts the session.
+-- WHY IT CHANGED. The old panel had ten tabs along the top, its help hidden
+-- in hover tooltips that a controller could never open, a Debug tab that
+-- disappeared with the console, settings only the console could reach, and
+-- two toggles for server cvars that silently did nothing. Here every client
+-- setting is reachable -- the curated pages, then "Every setting" for the
+-- rest -- the help is always on screen, server values are shown as what they
+-- are (read-only), and a search box finds any of it by name, description,
+-- console name or bound key.
 --
--- ONLY CLIENT CVARS APPEAR. Config.Set refuses REPLICATED and CHEAT vars from
--- a client, so a server-owned setting in this list would render as a control
--- that silently does nothing. The rows below are all FCVAR.CLIENT.
+-- WHAT IT EDITS. Nothing here holds a value of its own: each control reads a
+-- cvar through Config and writes it back through Config.Set, and each bind
+-- row reads and writes the real bind table through Input. The console and
+-- this panel can never disagree, and nothing needs an Apply button. Settings
+-- and binds are kept between sessions by Player/SettingsSave; the footer says
+-- whether that is happening.
 
 local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService        = game:GetService("GuiService")
+local TextService       = game:GetService("TextService")
+local Players           = game:GetService("Players")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local button = script.Parent
@@ -33,10 +44,6 @@ local gui = button:FindFirstAncestorWhichIsA("ScreenGui")
 if not gui then
 	error("[menusettings] not under a ScreenGui -- expected menu / Frame / Settings / menusettings", 0)
 end
-
---=====================================================================
--- DEPENDENCIES
---=====================================================================
 
 local function locateKit()
 	local found = gui:FindFirstChild("MenuKit", true)
@@ -48,8 +55,7 @@ end
 
 local Kit = locateKit()
 if not Kit then
-	error("[menusettings] MenuKit not found -- put it under the menu ScreenGui " ..
-		"or in ReplicatedStorage", 0)
+	error("[menusettings] MenuKit not found -- put it under the menu ScreenGui or in ReplicatedStorage", 0)
 end
 
 -- The client controller's module folder, found the one way the whole engine
@@ -58,330 +64,760 @@ end
 local ClientModules = Glacier.ClientFolder()
 local Input = ClientModules and require(ClientModules:WaitForChild("Input"))
 
+-- Beside Input, so normally there by now; a few seconds' grace in case this
+-- script ran before the rest of the folder arrived.
+local function optional(name)
+	local m = ClientModules and ClientModules:WaitForChild(name, 5)
+	if not (m and m:IsA("ModuleScript")) then return nil end
+	local ok, result = pcall(require, m)
+	return ok and result or nil
+end
+local SettingsSave = optional("SettingsSave")
+local CrosshairMod = optional("Crosshair")
+
 local C = Kit.C
+local F = Config.FCVAR
+
+--=====================================================================
+-- VALUES, AS A PERSON READS THEM
+--=====================================================================
+
+local function same(a, b)
+	if typeof(a) == "Color3" and typeof(b) == "Color3" then
+		local x, y = Kit.ColourBytes(a), Kit.ColourBytes(b)
+		return x[1] == y[1] and x[2] == y[2] and x[3] == y[3]
+	end
+	if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 1e-6 end
+	return a == b
+end
+
+local function trimNumber(v)
+	if v == math.floor(v) and math.abs(v) < 1e9 then return tostring(math.floor(v)) end
+	local text = string.format("%.3f", v)
+	text = text:gsub("0+$", "")
+	text = text:gsub("%.$", "")
+	return text
+end
+
+-- "on", "0.35", "0 255 0".
+local function show(v)
+	if typeof(v) == "Color3" then
+		local c = Kit.ColourBytes(v)
+		return ("%d %d %d"):format(c[1], c[2], c[3])
+	end
+	if type(v) == "boolean" then return v and "on" or "off" end
+	if type(v) == "number" then return trimNumber(v) end
+	if v == nil then return "--" end
+	return tostring(v)
+end
+
+-- As the console writes it: booleans as 1 and 0.
+local function consoleValue(v)
+	if type(v) == "boolean" then return v and "1" or "0" end
+	return show(v)
+end
+
+-- Whether a setting another one depends on is switched on: a true boolean,
+-- or a number other than 0 (a recentre time of 0 is "off").
+local function active(v)
+	return v ~= nil and v ~= false and v ~= 0
+end
+
+-- For text going into a RichText label.
+local function rich(text)
+	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+local function commas(n)
+	local text = tostring(math.floor(n + 0.5))
+	local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local function settable(cvar)
+	local flag = Config.Flags[cvar] or F.CLIENT
+	return bit32.band(flag, F.REPLICATED) == 0 and bit32.band(flag, F.CHEAT) == 0
+end
+
+local function textWidth(text, size, font)
+	local ok, v = pcall(TextService.GetTextSize, TextService, text, size, font, Vector2.new(2000, 100))
+	return ok and v.X or #text * size * 0.6
+end
+
+-- Readout formats.
+local function two(v) return string.format("%.2f", v) end
+local function int(v) return string.format("%d", v) end
+local function pct(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end
+local function secs(v) return string.format("%.1f s", v) end
+local function degs(v) return string.format("%d°", v) end
+local function times(v) return string.format("%.2fx", v) end
+
+-- Typed into a percent readout: "50" and "50%" are half; so is "0.5".
+local function parsePct(text)
+	local n = tonumber((text:gsub("[%%%s]", "")))
+	if not n then return nil end
+	if n > 1 then n = n / 100 end
+	return n
+end
 
 --=====================================================================
 -- SHELL
 --=====================================================================
 
-local PANEL_W, PANEL_H = 820, 560
-local HEADER_H, TABS_H, FOOTER_H = 52, 38, 58
-local TOP = HEADER_H + TABS_H
+local W, H = 1040, 680
+local HEAD_H, FOOT_H = 60, 56
+local SIDE_W, INSPECT_W = 204, 280
+local BODY_W = W - SIDE_W - INSPECT_W
+local MID_H = H - HEAD_H - FOOT_H
+local ROW_H = 36
+local SLOT_W = 224
 
--- The scrim is deliberately NOT captured: this panel does not close on an
--- outside click. See the note above button.Activated at the foot of the file.
-local panel, openPanel, closePanel = Kit.Overlay(gui, PANEL_W, PANEL_H)
-
--- Tooltips draw on the panel, above everything on it. Set before any row is
--- built, since Row attaches its hover as it goes.
-Kit.SetTipLayer(panel)
-
--- SOURCE'S OPTIONS DIALOG: its name top left, a close box top right, the
--- pages as tabs along the top, OK bottom right.
-local header = Instance.new("Frame")
-header.BackgroundTransparency = 1
-header.Size = UDim2.new(1, 0, 0, HEADER_H)
-header.Parent = panel
-
-local title = Kit.Label(header, "Options", C.text, 20, true)
-title.Position = UDim2.new(0, 22, 0, 0)
-title.Size = UDim2.new(0, 300, 1, 0)
-
-local closeBox = Instance.new("TextButton")
-closeBox.AutoButtonColor = false
-closeBox.BackgroundTransparency = 1
-closeBox.AnchorPoint = Vector2.new(1, 0.5)
-closeBox.Position = UDim2.new(1, -14, 0.5, 0)
-closeBox.Size = UDim2.fromOffset(30, 30)
-closeBox.Font = Enum.Font.GothamBold
-closeBox.TextSize = 16
-closeBox.TextColor3 = C.dim
-closeBox.Text = "X"
-closeBox.Parent = header
-closeBox.MouseEnter:Connect(function() Kit.Tween(closeBox, Kit.HOVER, { TextColor3 = C.text }) end)
-closeBox.MouseLeave:Connect(function() Kit.Tween(closeBox, Kit.HOVER, { TextColor3 = C.dim }) end)
-
---=====================================================================
--- TABS, ALONG THE TOP
---=====================================================================
-
-local rail = Instance.new("Frame")
-rail.BackgroundTransparency = 1
-rail.Position = UDim2.new(0, 0, 0, HEADER_H)
-rail.Size = UDim2.new(1, 0, 0, TABS_H)
-rail.Parent = panel
-Kit.Pad(rail, 0, 14, 14, 0)
-local railLayout = Kit.List(rail, 2, Enum.FillDirection.Horizontal)
-railLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-
-local railRule = Instance.new("Frame")
-railRule.BackgroundColor3 = C.lineSoft
-railRule.BorderSizePixel = 0
-railRule.Position = UDim2.new(0, 0, 0, TOP - 1)
-railRule.Size = UDim2.new(1, 0, 0, 1)
-railRule.Parent = panel
-
--- The moving indicator: an underline that slides between tabs, which is what
--- tells you they are a row and which way you just moved along it.
-local marker = Instance.new("Frame")
-marker.BackgroundColor3 = C.accent
-marker.BorderSizePixel = 0
-marker.AnchorPoint = Vector2.new(0, 1)
-marker.Size = UDim2.new(0, 40, 0, 2)
-marker.Position = UDim2.new(0, 14, 0, TOP)
-marker.Visible = false
-marker.ZIndex = 12
-marker.Parent = panel
-
---=====================================================================
--- PAGES
---=====================================================================
-
-local body = Instance.new("Frame")
-body.BackgroundTransparency = 1
-body.Position = UDim2.new(0, 0, 0, TOP)
-body.Size = UDim2.new(1, 0, 1, -TOP - FOOTER_H)
-body.ClipsDescendants = true
-body.Parent = panel
-
-local pages = {}
-local tabs = {}
-local current = nil
-
-local function newPage(name)
-	local page = Instance.new("ScrollingFrame")
-	page.BackgroundTransparency = 1
-	page.BorderSizePixel = 0
-	page.Size = UDim2.fromScale(1, 1)
-	page.Visible = false
-	page.ScrollBarThickness = 3
-	page.ScrollBarImageColor3 = C.line
-	page.CanvasSize = UDim2.new()
-	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	page.ScrollingDirection = Enum.ScrollingDirection.Y
-	page.Parent = body
-	Kit.Pad(page, 14, 28, 28, 22)
-
-	local list = Kit.List(page, 2)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-
-	pages[name] = page
-	return page
+local function make(class, props)
+	local inst = Instance.new(class)
+	local parent = props.Parent
+	for k, v in pairs(props) do
+		if k ~= "Parent" then inst[k] = v end
+	end
+	if parent then inst.Parent = parent end
+	return inst
 end
 
-local function selectTab(name, animated)
-	if current == name then return end
-	current = name
+local function hairline(parent, position, size)
+	return make("Frame", {
+		BackgroundColor3 = C.lineSoft, BorderSizePixel = 0,
+		Position = position, Size = size, Parent = parent,
+	})
+end
 
-	for tabName, tab in pairs(tabs) do
-		local on = tabName == name
-		Kit.Tween(tab.label, Kit.HOVER, { TextColor3 = on and C.text or C.dim })
-		Kit.Tween(tab.button, Kit.HOVER, { BackgroundTransparency = on and 0.55 or 1 })
+-- Not closed by a click on the scrim: every slider drag that runs past the
+-- end of its bar ends outside the panel, and losing a page of settings to a
+-- stray click is the most irritating thing a settings menu can do. The scrim
+-- still swallows the click, so it does not reach the menu behind.
+local panel, openPanel, closePanel = Kit.Overlay(gui, W, H, { fit = true })
+
+local UI = {}
+local S = {
+	current = nil, inspected = nil, open = false,
+	capturing = nil, captureQuietUntil = 0,
+	searching = false, clearing = false, moved = {}, headers = {},
+	dirty = false, notice = nil, noticeColour = nil, noticeUntil = 0,
+	armed = false, everyArmed = false, advancedCount = -1, stripSlash = false,
+}
+
+-- Every page, every row, and the curated row for each cvar (the first one
+-- built that edits it).
+local Pages, PageList, Rows, CvarRow = {}, {}, {}, {}
+local build = { page = nil, section = nil, group = nil }
+
+-- Defined further down; rows built before then reach them through these.
+local inspect, resetRow, refreshSoon, selectPage, notify, paintInspector
+
+-- HEADER: the name, the search box, the close box.
+do
+	local header = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, HEAD_H), Parent = panel,
+	})
+	local title = Kit.Label(header, "Settings", C.text, 20, true)
+	title.Position = UDim2.fromOffset(24, 0)
+	title.Size = UDim2.new(0, SIDE_W - 24, 1, 0)
+
+	local box = make("Frame", {
+		BackgroundColor3 = C.bg, BackgroundTransparency = 0.2, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, SIDE_W + 20, 0.5, 0),
+		Size = UDim2.fromOffset(BODY_W - 40, 34),
+		Parent = header,
+	})
+	Kit.Corner(box, 8)
+	local boxStroke = Kit.Stroke(box, C.line, 1, 0.3)
+
+	local search = make("TextBox", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -84, 1, 0),
+		Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = C.text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		PlaceholderText = "Search settings, keys and console names",
+		PlaceholderColor3 = C.faint,
+		ClearTextOnFocus = false, Text = "",
+		-- Off a controller's path: A on it would raise the on-screen keyboard.
+		Selectable = false,
+		Parent = box,
+	})
+	UI.search = search
+
+	local hint = Kit.Label(box, "/", C.faint, 12, true)
+	hint.AnchorPoint = Vector2.new(1, 0.5)
+	hint.Position = UDim2.new(1, -10, 0.5, 0)
+	hint.Size = UDim2.fromOffset(18, 18)
+	hint.TextXAlignment = Enum.TextXAlignment.Center
+	hint.BackgroundColor3 = C.raised
+	hint.BackgroundTransparency = 0.3
+	Kit.Corner(hint, 4)
+	UI.searchHint = hint
+
+	local clear = make("TextButton", {
+		AutoButtonColor = false, BackgroundTransparency = 1, Selectable = false,
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -34, 0.5, 0),
+		Size = UDim2.fromOffset(40, 24),
+		Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.dim,
+		Text = "Clear", Visible = false, Parent = box,
+	})
+	UI.searchClear = clear
+
+	search.Focused:Connect(function()
+		Kit.Tween(boxStroke, Kit.SNAP, { Transparency = 0, Color = C.accent })
+	end)
+	search.FocusLost:Connect(function()
+		Kit.Tween(boxStroke, Kit.HOVER, { Transparency = 0.3, Color = C.line })
+	end)
+
+	local close = make("TextButton", {
+		AutoButtonColor = false, BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = C.dim, Text = "X",
+		Parent = header,
+	})
+	close.MouseEnter:Connect(function() Kit.Tween(close, Kit.HOVER, { TextColor3 = C.text }) end)
+	close.MouseLeave:Connect(function() Kit.Tween(close, Kit.HOVER, { TextColor3 = C.dim }) end)
+	UI.close = close
+
+	hairline(panel, UDim2.fromOffset(0, HEAD_H - 1), UDim2.new(1, 0, 0, 1))
+end
+
+-- SIDEBAR
+do
+	local side = make("ScrollingFrame", {
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.fromOffset(SIDE_W, MID_H),
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 2, ScrollBarImageColor3 = C.line,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Parent = panel,
+	})
+	Kit.Pad(side, 8, 12, 12, 12)
+	Kit.List(side, 2)
+	UI.side = side
+	hairline(panel, UDim2.fromOffset(SIDE_W - 1, HEAD_H), UDim2.fromOffset(1, MID_H))
+end
+
+-- BODY: the pages, and the search results that stand in for them.
+local function scroller(parent)
+	local f = make("ScrollingFrame", {
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1), Visible = false,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = C.line,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Parent = parent,
+	})
+	Kit.Pad(f, 16, 16, 16, 28)
+	Kit.List(f, 0)
+	return f
+end
+
+do
+	UI.body = make("Frame", {
+		BackgroundTransparency = 1, ClipsDescendants = true,
+		Position = UDim2.fromOffset(SIDE_W, HEAD_H), Size = UDim2.fromOffset(BODY_W, MID_H),
+		Parent = panel,
+	})
+	UI.results = scroller(UI.body)
+end
+
+-- DETAILS, on the right.
+do
+	local insp = make("Frame", {
+		BackgroundColor3 = C.bg, BackgroundTransparency = 0.55, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(W - INSPECT_W, HEAD_H), Size = UDim2.fromOffset(INSPECT_W, MID_H),
+		Parent = panel,
+	})
+	hairline(insp, UDim2.new(), UDim2.new(0, 1, 1, 0))
+
+	local TIPS_H = 74
+	local scroll = make("ScrollingFrame", {
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 1, -TIPS_H),
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 2, ScrollBarImageColor3 = C.line,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Parent = insp,
+	})
+	Kit.Pad(scroll, 18, 20, 18, 12)
+	Kit.List(scroll, 8)
+
+	local n = 0
+	local function text(size, colour, bold, font)
+		n += 1
+		local l = Kit.Label(scroll, "", colour, size, bold)
+		if font then l.Font = font end
+		l.Size = UDim2.new(1, 0, 0, 0)
+		l.AutomaticSize = Enum.AutomaticSize.Y
+		l.TextWrapped = true
+		l.TextYAlignment = Enum.TextYAlignment.Top
+		l.LayoutOrder = n
+		return l
 	end
 
-	for pageName, page in pairs(pages) do
-		page.Visible = pageName == name
+	UI.crumb = text(10, C.faint, true)
+	UI.title = text(18, C.text, true)
+	UI.desc = text(13, C.dim)
+	UI.desc.LineHeight = 1.15
+
+	-- A text box that cannot be edited, so a readout -- a crosshair code, a
+	-- sensitivity -- can be selected and copied.
+	n += 1
+	UI.extra = make("TextBox", {
+		BackgroundColor3 = C.raised, BackgroundTransparency = 0.3, BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		Font = Enum.Font.Code, TextSize = 12, TextColor3 = C.text,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true, MultiLine = true, ClearTextOnFocus = false, TextEditable = false,
+		Selectable = false, Text = "", LayoutOrder = n, Parent = scroll,
+	})
+	Kit.Corner(UI.extra, 6)
+	Kit.Pad(UI.extra, 8, 10, 10, 8)
+
+	UI.warn = text(12, C.warn)
+	UI.needs = text(12, C.faint)
+
+	n += 1
+	UI.rule = make("Frame", {
+		BackgroundColor3 = C.lineSoft, BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 1), LayoutOrder = n, Parent = scroll,
+	})
+
+	n += 1
+	local facts = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = n, Parent = scroll,
+	})
+	Kit.List(facts, 4)
+	UI.factsFrame = facts
+	UI.facts = {}
+	for i = 1, 5 do
+		local line = make("Frame", {
+			BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = i, Parent = facts,
+		})
+		local key = Kit.Label(line, "", C.faint, 12)
+		key.Size = UDim2.fromOffset(70, 16)
+		key.TextYAlignment = Enum.TextYAlignment.Top
+		local value = make("TextBox", {
+			BackgroundTransparency = 1, Position = UDim2.fromOffset(74, 0),
+			Size = UDim2.new(1, -74, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+			Font = Enum.Font.Code, TextSize = 12, TextColor3 = C.text,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+			TextWrapped = true, ClearTextOnFocus = false, TextEditable = false,
+			Selectable = false, Text = "", Parent = line,
+		})
+		UI.facts[i] = { frame = line, key = key, value = value }
 	end
 
-	local tab = tabs[name]
-	if not tab then return end
+	n += 1
+	local actions = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = n, Parent = scroll,
+	})
+	Kit.List(actions, 6)
+	UI.actions, UI.actionFns = {}, {}
+	for i = 1, 3 do
+		local b = Kit.Button(actions, "", "normal", function()
+			local fn = UI.actionFns[i]
+			if fn then fn() end
+		end)
+		b.Size = UDim2.new(1, 0, 0, 30)
+		b.TextSize = 13
+		b.LayoutOrder = i
+		b.Visible = false
+		UI.actions[i] = b
+	end
 
-	-- From the tab's absolute placement, so the strip can be reordered or
-	-- padded without this needing to know.
-	local x = tab.button.AbsolutePosition.X - panel.AbsolutePosition.X
-	local target = {
-		Position = UDim2.new(0, x, 0, TOP),
-		Size = UDim2.new(0, tab.button.AbsoluteSize.X, 0, 2),
+	local tips = Kit.Label(insp, "", C.faint, 11)
+	tips.AnchorPoint = Vector2.new(0, 1)
+	tips.Position = UDim2.new(0, 20, 1, -12)
+	tips.Size = UDim2.new(1, -38, 0, TIPS_H - 18)
+	tips.TextWrapped = true
+	tips.TextYAlignment = Enum.TextYAlignment.Bottom
+	UI.tips = tips
+	hairline(insp, UDim2.new(0, 20, 1, -TIPS_H), UDim2.new(1, -38, 0, 1))
+end
+
+-- FOOTER: whether your settings are being kept and how many you have
+-- changed; Reset page; Done.
+do
+	local footer = make("Frame", {
+		BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, FOOT_H),
+		Parent = panel,
+	})
+	hairline(panel, UDim2.new(0, 0, 1, -FOOT_H), UDim2.new(1, 0, 0, 1))
+
+	UI.statusDot = make("Frame", {
+		BackgroundColor3 = C.faint, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0),
+		Size = UDim2.fromOffset(8, 8), Parent = footer,
+	})
+	Kit.Corner(UI.statusDot, 4)
+	UI.status = Kit.Label(footer, "", C.dim, 12)
+	UI.status.Position = UDim2.fromOffset(40, 0)
+	UI.status.Size = UDim2.new(1, -330, 1, 0)
+	UI.status.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local buttons = make("Frame", {
+		BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 0), Size = UDim2.new(0, 300, 1, 0),
+		Parent = footer,
+	})
+	local layout = Kit.List(buttons, 10, Enum.FillDirection.Horizontal)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	UI.resetPage = Kit.Button(buttons, "Reset page", "normal", nil)
+	UI.resetPage.Size = UDim2.fromOffset(160, 34)
+	UI.resetPage.LayoutOrder = 1
+	UI.done = Kit.Button(buttons, "Done", "primary", nil)
+	UI.done.Size = UDim2.fromOffset(110, 34)
+	UI.done.LayoutOrder = 2
+end
+
+--=====================================================================
+-- PAGES AND ROWS
+--=====================================================================
+
+local function group(name)
+	local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22) })
+	Kit.Order(UI.side, holder)
+	holder.Parent = UI.side
+	local l = Kit.Label(holder, string.upper(name), C.faint, 10, true)
+	l.Position = UDim2.fromOffset(10, 6)
+	l.Size = UDim2.new(1, -10, 1, -6)
+	build.group = name
+end
+
+local function newPage(id, title, blurb, opts)
+	opts = opts or {}
+	local frame = scroller(UI.body)
+
+	local head = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	})
+	Kit.Order(frame, head)
+	head.Parent = frame
+	Kit.Pad(head, 0, 8, 8, 6)
+	Kit.List(head, 4)
+	local t = Kit.Label(head, title, C.text, 20, true)
+	t.Size = UDim2.new(1, 0, 0, 26)
+	t.LayoutOrder = 1
+	local d = Kit.Label(head, blurb or "", C.dim, 13)
+	d.Size = UDim2.new(1, 0, 0, 0)
+	d.AutomaticSize = Enum.AutomaticSize.Y
+	d.TextWrapped = true
+	d.TextYAlignment = Enum.TextYAlignment.Top
+	d.LayoutOrder = 2
+
+	-- Its entry in the sidebar.
+	local b = make("TextButton", {
+		AutoButtonColor = false, BackgroundColor3 = C.raised, BackgroundTransparency = 1,
+		BorderSizePixel = 0, Text = "", Size = UDim2.new(1, 0, 0, 28),
+	})
+	Kit.Order(UI.side, b)
+	b.Parent = UI.side
+	Kit.Corner(b, 6)
+	local bar = make("Frame", {
+		BackgroundColor3 = C.accent, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(3, 14), Visible = false, Parent = b,
+	})
+	Kit.Corner(bar, 2)
+	local label = Kit.Label(b, title, C.dim, 14)
+	label.Font = Enum.Font.GothamMedium
+	label.Position = UDim2.fromOffset(12, 0)
+	label.Size = UDim2.new(1, -52, 1, 0)
+	local badge = make("TextLabel", {
+		BackgroundColor3 = C.accent, BackgroundTransparency = 0.8, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X,
+		Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.accent,
+		Text = "", Visible = false, Parent = b,
+	})
+	Kit.Corner(badge, 9)
+	Kit.Pad(badge, 0, 6, 6, 0)
+
+	local pg = {
+		id = id, title = title, blurb = blurb, group = build.group,
+		frame = frame, button = b, label = label, badge = badge, bar = bar,
+		rows = {}, changed = 0, matches = 0,
+		advanced = opts.advanced, onShow = opts.onShow, uncounted = opts.uncounted,
 	}
-
-	if animated and marker.Visible then
-		Kit.Tween(marker, Kit.OPEN, target)
-	else
-		marker.Position, marker.Size = target.Position, target.Size
-		marker.Visible = true
-	end
-end
-
-local tabOrder = 0
-local tabList = {}   -- names, left to right, for the shoulder buttons
-
--- sub: a page that belongs with the one before it (Vehicles after Video,
--- Debug after Network). Along a top strip that is only a smaller name.
-local function newTab(name, sub)
-	tabOrder += 1
-
-	local b = Instance.new("TextButton")
-	b.AutoButtonColor = false
-	b.BackgroundColor3 = C.raised
-	b.BackgroundTransparency = 1
-	b.BorderSizePixel = 0
-	b.Text = name
-	b.Font = Enum.Font.GothamMedium
-	b.TextSize = sub and 13 or 14
-	b.TextColor3 = C.dim
-	b.AutomaticSize = Enum.AutomaticSize.X
-	b.Size = UDim2.new(0, 0, 0, TABS_H - 6)
-	b.LayoutOrder = tabOrder
-	b.Parent = rail
-	Kit.Pad(b, 0, 12, 12, 0)
-	Kit.Corner(b, 5)
+	Pages[id] = pg
+	table.insert(PageList, pg)
 
 	b.MouseEnter:Connect(function()
-		if current ~= name then
-			Kit.Tween(b, Kit.HOVER, { TextColor3 = C.text })
-		end
+		if S.current ~= pg then Kit.Tween(b, Kit.HOVER, { BackgroundTransparency = 0.6 }) end
 	end)
 	b.MouseLeave:Connect(function()
-		if current ~= name then
-			Kit.Tween(b, Kit.HOVER, { TextColor3 = C.dim })
+		if S.current ~= pg then Kit.Tween(b, Kit.HOVER, { BackgroundTransparency = 1 }) end
+	end)
+	b.Activated:Connect(function() selectPage(pg) end)
+	-- On a controller, moving onto a page's name opens it, the way a tab
+	-- strip behaves; you never have to press A to see what is there.
+	b.SelectionGained:Connect(function()
+		if S.current ~= pg then selectPage(pg) end
+	end)
+
+	build.page, build.section = pg, nil
+	return pg
+end
+
+local function section(name)
+	local pg = build.page
+	local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36) })
+	Kit.Order(pg.frame, holder)
+	holder.Parent = pg.frame
+	local l = Kit.Label(holder, string.upper(name), C.faint, 11, true)
+	l.Position = UDim2.new(0, 8, 0, 14)
+	l.Size = UDim2.new(1, -8, 0, 16)
+	make("Frame", {
+		BackgroundColor3 = C.lineSoft, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -2),
+		Size = UDim2.new(1, -16, 0, 1), Parent = holder,
+	})
+	build.section = name
+	if pg.built then table.insert(pg.built, holder) end
+	return holder
+end
+
+-- A line of small print under a section, for what belongs to no one row.
+local function note(text)
+	local pg = build.page
+	local l = Kit.Label(nil, text, C.faint, 12)
+	l.Size = UDim2.new(1, 0, 0, 0)
+	l.AutomaticSize = Enum.AutomaticSize.Y
+	l.TextWrapped = true
+	l.TextYAlignment = Enum.TextYAlignment.Top
+	Kit.Pad(l, 6, 28, 8, 8)
+	Kit.Order(pg.frame, l)
+	l.Parent = pg.frame
+	return l
+end
+
+-- Re-points a controller's selection at the details pane, the way the mouse
+-- does by hovering: every selectable control under `root`.
+local function hook(r, root)
+	root = root or r.slot
+	local function wire(d)
+		if d:IsA("GuiButton") or d:IsA("TextBox") then
+			d.SelectionGained:Connect(function() inspect(r) end)
+			if d:IsA("TextBox") then d.Focused:Connect(function() inspect(r) end) end
 		end
-	end)
-	b.Activated:Connect(function() selectTab(name, true) end)
-
-	tabs[name] = { button = b, label = b }
-	table.insert(tabList, name)
-	return newPage(name)
+	end
+	wire(root)
+	for _, d in ipairs(root:GetDescendants()) do wire(d) end
 end
 
--- Tabs that only exist when cl_developer is on. Hidden rather than disabled,
--- because a page of switches you cannot reach is clutter, not information --
--- and the switch that brings them back is in Controls, which is never hidden.
-local devTabs = {}
+-- One row. spec: label, desc, slotW, cvar, needs, indent, mono, keywords,
+-- kind; and any of extra / warn / facts / actions / isDefault / reset.
+local function newRow(spec)
+	local pg = build.page
+	local r = spec
+	r.page, r.section = pg, build.section
 
-local function refreshDevTabs()
-	local on = Config.cl_developer ~= false
-	for _, name in ipairs(devTabs) do
-		local tab = tabs[name]
-		if tab then tab.button.Visible = on end
+	local frame = make("Frame", {
+		BackgroundColor3 = C.raised, BackgroundTransparency = 1, BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, ROW_H),
+	})
+	Kit.Corner(frame, 6)
+	Kit.Order(pg.frame, frame)
+	frame.Parent = pg.frame
+	r.frame, r.home, r.order = frame, pg.frame, frame.LayoutOrder
+
+	-- THE CHANGED DOT. A button: clicking it is the reset.
+	local dot = make("TextButton", {
+		AutoButtonColor = false, BackgroundTransparency = 1, Selectable = false,
+		Text = "", Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 18, 1, 0),
+		Visible = false, Parent = frame,
+	})
+	local pip = make("Frame", {
+		BackgroundColor3 = C.accent, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(7, 7), Parent = dot,
+	})
+	Kit.Corner(pip, 4)
+	dot.MouseEnter:Connect(function() Kit.Tween(pip, Kit.HOVER, { Size = UDim2.fromOffset(10, 10) }) end)
+	dot.MouseLeave:Connect(function() Kit.Tween(pip, Kit.HOVER, { Size = UDim2.fromOffset(7, 7) }) end)
+	dot.Activated:Connect(function() resetRow(r) end)
+	r.dot = dot
+
+	-- A setting that only matters while another is on sits indented under
+	-- it, on a guide line, and greys out while that one is off.
+	local indent = (r.needs or r.indent) and 16 or 0
+	if indent > 0 then
+		make("Frame", {
+			BackgroundColor3 = C.line, BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 28, 0.5, 0),
+			Size = UDim2.fromOffset(1, ROW_H - 8), Parent = frame,
+		})
 	end
 
-	-- Sitting on a page that just disappeared, go somewhere that still
-	-- exists rather than leaving the body empty with no tab lit.
-	if not on then
-		for _, name in ipairs(devTabs) do
-			if current == name then
-				current = nil
-				selectTab("Controls", true)
-				break
-			end
-		end
-	end
+	local slotW = r.slotW or SLOT_W
+	local title = Kit.Label(frame, r.label, C.text, r.mono and 13 or 14)
+	if r.mono then title.Font = Enum.Font.Code end
+	title.Position = UDim2.fromOffset(26 + indent, 0)
+	title.Size = UDim2.new(1, -(26 + indent + slotW + 18), 1, 0)
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	r.title = title
+
+	local slot = make("Frame", {
+		BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, slotW, 1, 0),
+		Parent = frame,
+	})
+	r.slot = slot
+
+	frame.MouseEnter:Connect(function() inspect(r) end)
+
+	table.insert(Rows, r)
+	table.insert(pg.rows, r)
+	if r.cvar and not pg.advanced and not CvarRow[r.cvar] then CvarRow[r.cvar] = r end
+	return r, slot
 end
 
---=====================================================================
--- CVAR-BACKED CONTROLS
---=====================================================================
--- Each of these owns one cvar end to end: it reads the live value to build
--- itself, writes through Config.Set, and subscribes to Config.OnChange so a
--- console set moves the widget. That subscription is the whole reason these
--- are helpers rather than three lines at each call site -- forgetting it on
--- one row is how a settings panel starts lying about the game's state.
-
-local pageCvars = {}   -- [page name] = { cvar, ... }, for Reset
-
-local function track(pageName, cvar)
-	pageCvars[pageName] = pageCvars[pageName] or {}
-	table.insert(pageCvars[pageName], cvar)
+local function cleanupLater(r, disconnect)
+	r.cleanup = r.cleanup or {}
+	table.insert(r.cleanup, disconnect)
 end
 
-local function cvarSlider(pageName, cvar, label, desc, min, max, step, fmt)
-	local page = pages[pageName]
+-- A row over one cvar: knows its default, how to reset, and whether the
+-- client may set it at all.
+local function cvarRow(cvar, label, desc, slotW, opts)
 	if Config.Values[cvar] == nil then
 		warn(("[menusettings] no cvar %q -- row skipped"):format(cvar))
-		return
+		return nil
 	end
-	track(pageName, cvar)
-
-	local _, slot = Kit.Row(page, label, desc)
-	local setWidget = Kit.Slider(slot, min, max, Config[cvar], step, fmt, function(v)
-		local ok, why = Config.Set(cvar, v)
-		if not ok then warn(("[menusettings] %s: %s"):format(cvar, why)) end
-	end)
-
-	Config.OnChange(cvar, function(value) setWidget(value) end)
+	opts = opts or {}
+	local r, slot = newRow({
+		label = label, desc = desc, cvar = cvar, slotW = slotW,
+		needs = opts.needs, indent = opts.indent, keywords = opts.keywords,
+		extra = opts.extra, warn = opts.warn, live = opts.live, range = opts.range,
+		mono = opts.mono, noCount = opts.noCount,
+	})
+	r.isDefault = function() return same(Config.Values[cvar], Config.GetDefault(cvar)) end
+	r.reset = function() Config.Set(cvar, Config.GetDefault(cvar)) end
+	if not settable(cvar) then
+		r.lock = (bit32.band(Config.Flags[cvar] or 0, F.REPLICATED) ~= 0)
+			and "Set by the server, not by you." or "Locked until the server turns on sv_cheats."
+	end
+	return r, slot
 end
 
-local function cvarToggle(pageName, cvar, label, desc)
-	local page = pages[pageName]
-	if Config.Values[cvar] == nil then
-		warn(("[menusettings] no cvar %q -- row skipped"):format(cvar))
-		return
+-- Config.Set, and on refusal the widget put back where the game really is.
+local function write(r, value)
+	local ok, why = Config.Set(r.cvar, value)
+	if not ok then
+		notify(tostring(why), C.warn)
+		if r.sync then task.defer(r.sync, Config.Values[r.cvar]) end
 	end
-	track(pageName, cvar)
-
-	local _, slot = Kit.Row(page, label, desc)
-	local setWidget = Kit.Toggle(slot, Config[cvar], function(v)
-		local ok, why = Config.Set(cvar, v)
-		if not ok then warn(("[menusettings] %s: %s"):format(cvar, why)) end
-	end)
-
-	Config.OnChange(cvar, function(value) setWidget(value) end)
 end
 
-local function cvarChoice(pageName, cvar, label, desc, options)
-	local page = pages[pageName]
-	if Config.Values[cvar] == nil then
-		warn(("[menusettings] no cvar %q -- row skipped"):format(cvar))
-		return
-	end
-	track(pageName, cvar)
+local function follow(r)
+	cleanupLater(r, Config.OnChange(r.cvar, function(v) if r.sync then r.sync(v) end end))
+	hook(r)
+end
 
-	local _, slot = Kit.Row(page, label, desc)
+local function toggle(cvar, label, desc, opts)
+	local r, slot = cvarRow(cvar, label, desc, nil, opts)
+	if not r then return nil end
+	r.sync = Kit.Toggle(slot, Config.Values[cvar], function(v) write(r, v) end)
+	follow(r)
+	return r
+end
 
+local function slider(cvar, label, desc, min, max, step, fmt, opts)
+	opts = opts or {}
+	opts.range = { min, max, fmt }
+	local r, slot = cvarRow(cvar, label, desc, nil, opts)
+	if not r then return nil end
+	r.sync = Kit.Slider(slot, min, max, Config.Values[cvar], step, fmt,
+		function(v) write(r, v) end, opts.parse)
+	follow(r)
+	return r
+end
+
+-- Options side by side when they fit, a cycler when they do not.
+local function choice(cvar, label, desc, options, opts)
+	local r, slot = cvarRow(cvar, label, desc, nil, opts)
+	if not r then return nil end
 	local index = 1
 	for i, opt in ipairs(options) do
-		if opt.value == Config[cvar] then index = i break end
+		if opt.value == Config.Values[cvar] then index = i break end
 	end
-
-	local setWidget = Kit.Choice(slot, options, index, function(value)
-		local ok, why = Config.Set(cvar, value)
-		if not ok then warn(("[menusettings] %s: %s"):format(cvar, why)) end
-	end)
-
-	Config.OnChange(cvar, function(value) setWidget(value) end)
+	-- Segments are equal widths, so the longest label decides.
+	local widest = 0
+	for _, opt in ipairs(options) do
+		widest = math.max(widest, textWidth(opt.label, 12, Enum.Font.GothamMedium))
+	end
+	local fits = #options <= 4 and (widest + 14) * #options + 6 <= SLOT_W
+	local widget = fits and Kit.Segmented or Kit.Cycle
+	r.sync = widget(slot, options, index, function(v) write(r, v) end)
+	r.options = options
+	follow(r)
+	return r
 end
 
--- R, G and B as three sliders over ONE Color3 cvar.
---
--- A colour is one value to Config and three numbers to a person, and the gap
--- between those is this helper. Each slider reads its own channel out of the
--- live cvar and writes a whole new Color3 back with only that channel
--- changed -- rebuilt from the CURRENT value each time rather than from a
--- remembered one, so a console `cl_crosshaircolor 255 0 0` between two drags
--- is not quietly undone by the next slider that moves.
---
--- 0..255 because that is what everyone else calls a colour channel, even
--- though Color3 stores 0..1 and the conversion has to happen twice per edit.
-local function colourSliders(pageName, cvar, labels)
-	local page = pages[pageName]
-	if Config.Values[cvar] == nil then
-		warn(("[menusettings] no cvar %q -- rows skipped"):format(cvar))
-		return
-	end
-	track(pageName, cvar)
+local function swatches(cvar, label, desc, presets, opts)
+	local r, slot = cvarRow(cvar, label, desc, nil, opts)
+	if not r then return nil end
+	local _, mark = Kit.Swatches(slot, presets, function(colour) write(r, colour) end)
+	mark(Config.Values[cvar])
+	r.sync = mark
+	follow(r)
+	return r
+end
 
-	local setters = {}
+-- R, G and B as three sliders over ONE Color3 cvar, each rebuilt from the
+-- CURRENT colour when it moves, so a console set between two drags is not
+-- quietly undone by the next.
+local function channels(cvar, opts)
+	if Config.Values[cvar] == nil then return end
 	local writing = false
-
-	local function byte(v) return string.format("%d", v) end
-
-	local startBytes = Kit.ColourBytes(Config[cvar])
-
-	for i = 1, 3 do
-		local _, slot = Kit.Row(page, labels[i])
-
-		setters[i] = Kit.Slider(slot, 0, 255, startBytes[i], 1, byte, function(v)
-			-- Latched across the write, because Config.Set fires OnChange
-			-- synchronously and the handler below would push all three
-			-- sliders back -- including this one, mid-drag, to the value it
-			-- just sent. The knob would fight the pointer.
+	local setters = {}
+	for i, name in ipairs({ "Red", "Green", "Blue" }) do
+		local r, slot = cvarRow(cvar, name, ("The %s part of the colour, 0 to 255. The swatches above set all three at once."):format(name:lower()),
+			nil, { indent = true, noCount = true, needs = opts and opts.needs })
+		r.isDefault = function()
+			return Kit.ColourBytes(Config.Values[cvar])[i] == Kit.ColourBytes(Config.GetDefault(cvar))[i]
+		end
+		r.reset = function()
+			Config.Set(cvar, Kit.WithChannel(Config.Values[cvar], i, Kit.ColourBytes(Config.GetDefault(cvar))[i]))
+		end
+		local function byteNow() return Kit.ColourBytes(Config.Values[cvar])[i] end
+		local function byteDefault() return Kit.ColourBytes(Config.GetDefault(cvar))[i] end
+		r.facts = function()
+			return {
+				{ "Console", cvar .. " (" .. name:lower() .. ")" },
+				{ "Now", tostring(byteNow()) },
+				{ "Default", tostring(byteDefault()) },
+				{ "Range", "0 to 255" },
+			}
+		end
+		r.actions = function()
+			if byteNow() == byteDefault() then return {} end
+			return { { "Reset to " .. byteDefault(), resetRow } }
+		end
+		r.valueText = function() return tostring(byteNow()) end
+		setters[i] = Kit.Slider(slot, 0, 255, Kit.ColourBytes(Config.Values[cvar])[i], 1, int, function(v)
+			-- Latched across the write: Config.Set fires OnChange at once, and
+			-- the handler below would push this slider back mid-drag.
 			writing = true
-			local ok, why = Config.Set(cvar, Kit.WithChannel(Config[cvar], i, v))
+			local ok, why = Config.Set(cvar, Kit.WithChannel(Config.Values[cvar], i, v))
 			writing = false
-			if not ok then warn(("[menusettings] %s: %s"):format(cvar, why)) end
+			if not ok then notify(tostring(why), C.warn) end
 		end)
+		hook(r)
 	end
-
 	Config.OnChange(cvar, function(value)
 		if writing then return end
 		local bytes = Kit.ColourBytes(value)
@@ -389,753 +825,1460 @@ local function colourSliders(pageName, cvar, labels)
 	end)
 end
 
-local function section(pageName, name)
-	Kit.Section(pages[pageName], name)
+-- A typed value that is not one cvar: a converter, a code to paste.
+local function field(label, desc, placeholder, onCommit, opts)
+	opts = opts or {}
+	local r, slot = newRow({ label = label, desc = desc, keywords = opts.keywords, extra = opts.extra })
+	local box = Kit.Field(slot, "", onCommit, {
+		width = SLOT_W, placeholder = placeholder, mono = opts.mono, align = Enum.TextXAlignment.Left,
+	})
+	r.box = box
+	hook(r)
+	return r
+end
+
+-- A server cvar, shown as what it is: a value you can read and not change.
+local function readonly(cvar, label, desc)
+	if Config.Values[cvar] == nil then return nil end
+	local r, slot = newRow({ label = label, desc = desc, cvar = cvar, slotW = 150 })
+	r.lock = "Set by the server. Shown so you can see it; only the server can change it."
+	local pill = Kit.Label(slot, "", C.text, 12)
+	pill.Font = Enum.Font.Code
+	pill.AnchorPoint = Vector2.new(1, 0.5)
+	pill.Position = UDim2.new(1, 0, 0.5, 0)
+	pill.Size = UDim2.fromOffset(0, 22)
+	pill.AutomaticSize = Enum.AutomaticSize.X
+	pill.BackgroundColor3 = C.raised
+	pill.BackgroundTransparency = 0.4
+	Kit.Corner(pill, 5)
+	Kit.Pad(pill, 0, 8, 8, 0)
+	r.sync = function(v) pill.Text = "server: " .. show(v) end
+	r.sync(Config.Values[cvar])
+	cleanupLater(r, Config.OnChange(cvar, r.sync))
+	return r
 end
 
 --=====================================================================
--- CONTROLS
+-- KEY BIND ROWS
 --=====================================================================
+-- Each key is a chip: click one to take that key off (and only that one --
+-- the old row could only clear every key at once), click + to add another.
+-- Binding a key that another action had moves it, as `bind` always has; the
+-- footer says so, and says when that leaves the other action with no key.
 
-local controls = newTab("Controls")
+local KEYCAP = {
+	mouse1 = "Mouse 1", mouse2 = "Mouse 2", mouse3 = "Mouse 3", mouse4 = "Mouse 4", mouse5 = "Mouse 5",
+	mwheelup = "Wheel up", mwheeldown = "Wheel down",
+	space = "Space", shift = "Shift", ctrl = "Ctrl", alt = "Alt", tab = "Tab", enter = "Enter",
+	backspace = "Backspace", escape = "Esc", capslock = "Caps",
+}
 
-local capturing = nil   -- the row currently waiting for a key
-local captureQuietUntil = 0
+local function keycap(k)
+	if Input and Input.IsPadKey and Input.IsPadKey(k) then return Input.DisplayKey(k), true end
+	local named = KEYCAP[k]
+	if named then return named, false end
+	if #k <= 3 then return string.upper(k), false end
+	return k:sub(1, 1):upper() .. k:sub(2), false
+end
 
--- Keyboard and mouse first, then the controller's, by the names printed on
--- it ("Pad A") rather than Roblox's (buttona).
-local function keyText(keys)
-	if #keys == 0 then return "unbound" end
+-- Keyboard and mouse first, then the controller's.
+local function sortedKeys(keys)
 	local board, pad = {}, {}
 	for _, key in ipairs(keys) do
-		if Input.IsPadKey and Input.IsPadKey(key) then
-			table.insert(pad, Input.DisplayKey(key))
-		else
-			table.insert(board, key)
-		end
+		local _, isPad = keycap(key)
+		table.insert(isPad and pad or board, key)
 	end
-	for _, name in ipairs(pad) do table.insert(board, name) end
-	return table.concat(board, ", ")
+	for _, key in ipairs(pad) do table.insert(board, key) end
+	return board
 end
 
--- THREE CONTROLS PER ROW: the keys, Clear, Reset.
---
--- One button doing all of it was too clever. Left click to rebind and right
--- click to clear is a thing you have to be told, and there was no way at all
--- to put a single row back to its default -- the only reset was the page
--- button, which throws away nine deliberate binds to recover the tenth.
---
---   keys    click to add an input, then press one
---   Clear   every key off this action
---   Reset   back to what the game shipped with, this row only
-local BIND_SLOT_W = 262
+local function keyList(keys)
+	if #keys == 0 then return "none" end
+	local out = {}
+	for _, key in ipairs(sortedKeys(keys)) do table.insert(out, (keycap(key))) end
+	return table.concat(out, ", ")
+end
+
+local bindLabels = {}   -- [command] = its row's name, for "moved from Jump"
+local bindRows = {}
+
+local function sameKeys(a, b)
+	if #a ~= #b then return false end
+	local have = {}
+	for _, key in ipairs(a) do have[key] = true end
+	for _, key in ipairs(b) do if not have[key] then return false end end
+	return true
+end
+
+local BIND_SLOT_W = 268
 
 local function bindRow(entry)
-	local _, slot = Kit.Row(controls, entry.label, nil, BIND_SLOT_W)
+	local driving = entry.set == "vehicle"
+	local r, slot = newRow({
+		label = entry.label, slotW = BIND_SLOT_W, command = entry.command, kind = "bind",
+		desc = "Click a key to take it off, or + to add another: then press any key, mouse button or controller button. Esc cancels."
+			.. (driving and " Only while you drive, so these can share keys with walking." or ""),
+	})
+	bindLabels[entry.command] = entry.label
 
-	local keysButton = Kit.Button(slot, "", "normal", nil)
-	keysButton.AnchorPoint = Vector2.new(0, 0.5)
-	keysButton.Position = UDim2.new(0, 0, 0.5, 0)
-	keysButton.Size = UDim2.new(0, 140, 0, 28)
-	keysButton.Font = Enum.Font.Code
-	keysButton.TextSize = 12
-	keysButton.TextTruncate = Enum.TextTruncate.AtEnd
+	local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = slot })
+	local layout = Kit.List(holder, 4, Enum.FillDirection.Horizontal)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 
-	local clear = Kit.Button(slot, "Clear", "normal", nil)
-	clear.AnchorPoint = Vector2.new(0, 0.5)
-	clear.Position = UDim2.new(0, 146, 0.5, 0)
-	clear.Size = UDim2.new(0, 55, 0, 28)
-	clear.TextSize = 12
+	local function keysNow() return Input.GetKeysFor(entry.command) end
 
-	local reset = Kit.Button(slot, "Reset", "normal", nil)
-	reset.AnchorPoint = Vector2.new(0, 0.5)
-	reset.Position = UDim2.new(0, 207, 0.5, 0)
-	reset.Size = UDim2.new(0, 55, 0, 28)
-	reset.TextSize = 12
-
-	local function refresh()
-		-- Left alone mid-capture, or the "press a key" prompt is overwritten
-		-- by a refresh triggered from some other row's rebind.
-		if capturing == entry.command then return end
-
-		local keys = Input.GetKeysFor(entry.command)
-		keysButton.Text = keyText(keys)
-		keysButton.TextColor3 = (#keys == 0) and C.faint or C.text
-
-		-- Dimmed when there is nothing to undo. Both still WORK -- a disabled
-		-- button that silently does nothing is worse than one that no-ops --
-		-- but the colour says which rows have been touched.
-		-- Compared as sets: the defaults come keyboard first, then pad, and
-		-- the keys come sorted.
-		local defaults = Input.DefaultKeysFor(entry.command)
-		local isDefault = (#keys == #defaults)
-		if isDefault then
-			local have = {}
-			for _, key in ipairs(keys) do have[key] = true end
-			for _, key in ipairs(defaults) do
-				if not have[key] then isDefault = false break end
-			end
-		end
-		reset.TextColor3 = isDefault and C.faint or C.text
-		clear.TextColor3 = (#keys == 0) and C.faint or C.text
+	r.isDefault = function() return sameKeys(keysNow(), Input.DefaultKeysFor(entry.command)) end
+	r.reset = function() Input.ResetBind(entry.command) end
+	r.valueText = function() return keyList(keysNow()) end
+	r.defaultText = function() return keyList(Input.DefaultKeysFor(entry.command)) end
+	r.search = function() return keyList(keysNow()):lower() end
+	r.facts = function()
+		return {
+			{ "Command", entry.command },
+			{ "Keys", keyList(keysNow()) },
+			{ "Default", keyList(Input.DefaultKeysFor(entry.command)) },
+		}
 	end
-	refresh()
+	r.actions = function()
+		local list = {}
+		if not r.isDefault() then
+			table.insert(list, { "Reset to " .. keyList(Input.DefaultKeysFor(entry.command)), resetRow })
+		end
+		if #keysNow() > 0 then
+			table.insert(list, { "Take every key off", function() Input.ClearBind(entry.command) end })
+		end
+		return list
+	end
 
-	keysButton.Activated:Connect(function()
-		if capturing then return end
-		-- Just after a capture, a press is the tail of the one that was
-		-- captured, not a request for another.
-		if os.clock() < captureQuietUntil then return end
-		capturing = entry.command
-		keysButton.Text = "press a key or button..."
-		keysButton.TextColor3 = C.warn
-		local padSelected = GuiService.SelectedObject == keysButton
+	local function chip(text, isPad)
+		local b = make("TextButton", {
+			AutoButtonColor = false, BorderSizePixel = 0,
+			BackgroundColor3 = C.raised, BackgroundTransparency = isPad and 0.6 or 0.15,
+			Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X,
+			Font = isPad and Enum.Font.GothamMedium or Enum.Font.Code, TextSize = 12,
+			TextColor3 = isPad and C.dim or C.text, Text = text, Parent = holder,
+		})
+		Kit.Corner(b, isPad and 13 or 5)
+		Kit.Pad(b, 0, 9, 9, 0)
+		local stroke = Kit.Stroke(b, C.line, 1, 0.3)
+		return b, stroke
+	end
+
+	local function capture(plus)
+		if S.capturing then return end
+		if os.clock() < S.captureQuietUntil then return end
+		S.capturing = entry.command
+		plus.Text = "press a key..."
+		plus.TextColor3 = C.warn
+		local padSelected = GuiService.SelectedObject == plus
 
 		task.spawn(function()
 			-- CaptureNextInput goes modal on its own and returns nil on Escape
-			-- or timeout, which is the cancel path. Ten seconds so a player
-			-- who wandered off does not leave the game input-dead.
+			-- or timeout -- the cancel path. Ten seconds, so a player who
+			-- wandered off does not leave the game input-dead.
 			local key = Input.CaptureNextInput(10)
-			capturing = nil
-			captureQuietUntil = os.clock() + 0.3
+			S.capturing = nil
+			S.captureQuietUntil = os.clock() + 0.3
 
 			if key then
+				local before = Input.GetBind(key, entry.set)
 				local ok, why = Input.Bind(key, entry.command)
-				if not ok then warn(("[menusettings] bind: %s"):format(why)) end
+				if not ok then
+					notify(tostring(why), C.warn)
+				elseif before == entry.command then
+					notify(("%s was already on %s."):format((keycap(key)), entry.label))
+				elseif before then
+					local other = bindLabels[before] or before
+					local left = #Input.GetKeysFor(before) == 0
+					notify(("%s moved from %s to %s.%s"):format((keycap(key)), other, entry.label,
+						left and (" " .. other .. " has no key now.") or ""), left and C.warn or nil)
+				end
 			end
-			refresh()
-			-- On a controller, back on the row that was just bound.
-			if padSelected and open then GuiService.SelectedObject = keysButton end
+			r.paint()
+			refreshSoon()
+			if padSelected and S.open and r.plus then GuiService.SelectedObject = r.plus end
 		end)
-	end)
+	end
 
-	clear.Activated:Connect(function()
-		if capturing then return end
-		Input.ClearBind(entry.command)
-		refresh()
-	end)
-
-	reset.Activated:Connect(function()
-		if capturing then return end
-		Input.ResetBind(entry.command)
-		refresh()
-	end)
-
-	-- Kept from before, because it costs nothing and anyone who learned it
-	-- once should not have to unlearn it.
-	keysButton.MouseButton2Click:Connect(function()
-		if capturing then return end
-		Input.ClearBind(entry.command)
-		refresh()
-	end)
-
-	return refresh
-end
-
-local bindRefreshers = {}
-
-if Input then
-	section("Controls", "Movement")
-	cvarToggle("Controls", "cl_shiftsprint", "Shift sprints",
-		"On: Shift sprints and Alt sneaks (Half-Life 2). Off: Shift sneaks and Alt sprints (CS). Swaps the two keys below.")
-	cvarToggle("Controls", "mv_sprintKeyToggle", "Toggle sprint", "Press once to sprint; stopping ends it.")
-	cvarToggle("Controls", "mv_walkKeyToggle", "Toggle walk", "Press once to sneak, again to stop.")
-
-	for _, entry in ipairs(Input.GetBindingList()) do
-		-- Sectioned by the order numbers the command table already carries,
-		-- rather than by a second list here that would drift from it.
-		if entry.order == 10 then section("Controls", "Combat") end
-		if entry.order == 13 then section("Controls", "Weapons") end
-		if entry.order == 16 then section("Controls", "Interface") end
-		-- DRIVING IS ITS OWN KEYBOARD, and the heading has to say so: these
-		-- rows show W and S exactly as the movement rows above them do, and
-		-- without a line between them they read as the same rows listed
-		-- twice. See the vehicle bind set in Input.
-		if entry.order == 22 then
-			section("Controls", "Vehicle -- only while driving")
+	function r.paint()
+		-- Left alone mid-capture, or the prompt is overwritten by a refresh
+		-- that some other row's rebind set off.
+		if S.capturing == entry.command then return end
+		for _, child in ipairs(holder:GetChildren()) do
+			if child:IsA("GuiObject") then child:Destroy() end
 		end
 
-		table.insert(bindRefreshers, bindRow(entry))
+		local keys = sortedKeys(keysNow())
+		if #keys == 0 then
+			local none = Kit.Label(holder, "no key", C.faint, 12)
+			none.Size = UDim2.fromOffset(52, 26)
+			none.TextXAlignment = Enum.TextXAlignment.Right
+			none.LayoutOrder = 0
+		end
+		for i, key in ipairs(keys) do
+			local text, isPad = keycap(key)
+			local b, stroke = chip(text, isPad)
+			b.LayoutOrder = i
+			b.MouseEnter:Connect(function()
+				Kit.Tween(stroke, Kit.HOVER, { Color = C.danger, Transparency = 0 })
+				Kit.Tween(b, Kit.HOVER, { TextColor3 = C.danger })
+			end)
+			b.MouseLeave:Connect(function()
+				Kit.Tween(stroke, Kit.HOVER, { Color = C.line, Transparency = 0.3 })
+				Kit.Tween(b, Kit.HOVER, { TextColor3 = isPad and C.dim or C.text })
+			end)
+			b.Activated:Connect(function()
+				if S.capturing then return end
+				local padSelected = GuiService.SelectedObject == b
+				Input.Unbind(key, entry.set)
+				notify(("%s is off %s."):format(text, entry.label))
+				r.paint()
+				refreshSoon()
+				if padSelected and r.plus then GuiService.SelectedObject = r.plus end
+			end)
+			b.SelectionGained:Connect(function() inspect(r) end)
+		end
+
+		local plus = chip("+", false)
+		plus.LayoutOrder = 100
+		plus.TextColor3 = C.accent
+		plus.Font = Enum.Font.GothamBold
+		plus.Activated:Connect(function() capture(plus) end)
+		plus.SelectionGained:Connect(function() inspect(r) end)
+		r.plus = plus
 	end
 
-	-- Anything rebound from the console lands here too.
+	r.paint()
+	table.insert(bindRows, r)
+	return r
+end
+
+--=====================================================================
+-- LIVE READOUTS
+--=====================================================================
+
+-- Sensitivity as what it does: the engine turns your view `sensitivity x
+-- m_yaw` degrees per mouse step, which is the number to carry between games.
+local function turnReadout()
+	local deg = (Config.Values.sensitivity or 0.2) * (Config.Values.m_yaw or 1)
+	if deg <= 0 then return "This turns not at all." end
+	local steps = 360 / deg
+	return ("%.3f° per mouse step\n%s steps for a full turn\nabout %.1f cm a turn at 800 DPI\nsame as CS / Source sensitivity %.2f")
+		:format(deg, commas(steps), steps / 800 * 2.54, deg / 0.022)
+end
+
+-- Roblox measures field of view top to bottom; most shooters quote it side
+-- to side, at 4:3. Both, on the screen you have.
+local function fovReadout()
+	local cam = workspace.CurrentCamera
+	local size = cam and cam.ViewportSize or Vector2.new(16, 9)
+	local aspect = size.X / math.max(size.Y, 1)
+	local v = math.rad(Config.Values.fov or 80)
+	local h = math.deg(2 * math.atan(math.tan(v / 2) * aspect))
+	return ("%d° top to bottom\n%d° side to side here (%.2f:1)\nCS's 90 (at 4:3) is 74 here")
+		:format(Config.Values.fov or 80, math.floor(h + 0.5), aspect)
+end
+
+local function netReadout()
+	local ms = math.floor((Config.Values.cl_interp or 0) * 1000 + 0.5)
+	local lines = { ("Other players are drawn %d ms in the past."):format(ms) }
+	local ok, ping = pcall(function() return Players.LocalPlayer:GetNetworkPing() end)
+	if ok and type(ping) == "number" then
+		table.insert(lines, ("Delay to the server now: %d ms."):format(math.floor(ping * 1000 + 0.5)))
+	end
+	return table.concat(lines, "\n")
+end
+
+local CROSS_KEYS = {
+	"cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness", "cl_crosshairdot",
+	"cl_crosshair_drawoutline", "cl_dynamiccrosshair", "cl_crosshaircolor", "cl_crosshairalpha",
+}
+local CROSS_ALLOWED = {}
+for _, key in ipairs(CROSS_KEYS) do CROSS_ALLOWED[key] = true end
+
+local function crosshairCode()
+	local parts = {}
+	for _, key in ipairs(CROSS_KEYS) do
+		if Config.Values[key] ~= nil then
+			table.insert(parts, key .. " " .. consoleValue(Config.Values[key]))
+		end
+	end
+	return table.concat(parts, "; ")
+end
+
+-- A pasted code: console lines, but only the crosshair's own cvars. Anything
+-- else in it is reported, not run -- a code from a stranger must not be able
+-- to rebind your keys.
+local function applyCrosshairCode(text)
+	local applied, skipped = 0, {}
+	for part in string.gmatch(text, "[^;\n]+") do
+		local key, rest = part:match("^%s*([%w_]+)%s+(.-)%s*$")
+		if key and CROSS_ALLOWED[key] then
+			if Config.Set(key, rest) then applied += 1 else table.insert(skipped, key) end
+		elseif key then
+			table.insert(skipped, key)
+		end
+	end
+	return applied, skipped
+end
+
+--=====================================================================
+-- THE PAGES
+--=====================================================================
+
+----------------------------------------------------------------- PLAY
+group("Play")
+
+newPage("mouse", "Mouse", "How the mouse turns your view. The numbers on the right show what your sensitivity means in turns, and in another game's terms.")
+section("Aim")
+slider("sensitivity", "Sensitivity",
+	"How far the view turns for each step of the mouse. The engine reads raw, unaccelerated movement: there is no Windows acceleration to turn off.",
+	0.02, 1.5, 0.005, function(v) return string.format("%.3f", v) end,
+	{ extra = turnReadout, keywords = "sens dpi cm 360 aim speed" })
+field("Match a CS / Source sensitivity",
+	"Type the sensitivity you use in Counter-Strike, Half-Life 2 or any Source game and press Enter: this one is set to turn exactly as far per mouse step. Apex Legends uses the same scale.",
+	"your CS value, then Enter",
+	function(text)
+		local n = tonumber((text:gsub("%s", "")))
+		if not n or n <= 0 then
+			if text ~= "" then notify("That is not a sensitivity: type a number like 1.8.", C.warn) end
+			return ""
+		end
+		local value = n * 0.022 / math.max(Config.Values.m_yaw or 1, 1e-3)
+		Config.Set("sensitivity", value)
+		notify(("Sensitivity %s: the same turn as CS %s."):format(trimNumber(value), trimNumber(n)), C.good)
+		return ""
+	end,
+	{ keywords = "cs csgo cs2 source convert import apex", extra = turnReadout })
+slider("m_yaw", "Horizontal multiplier", "Scales left and right only. Leave it at 1 unless you want the two axes to differ.",
+	0.25, 3, 0.05, times)
+slider("m_pitch", "Vertical multiplier", "Scales up and down only.", 0.25, 3, 0.05, times)
+section("Behaviour")
+toggle("m_invert", "Reverse mouse", "Pushing the mouse forward looks down.", { keywords = "invert y" })
+toggle("m_filter", "Mouse filter", "Averages each movement with the one before. Smoother, and half a frame later.", { keywords = "smoothing" })
+
+newPage("keys", "Keys", "What each key does. Every action can have several keys, keyboard and controller alike.")
+section("How keys behave")
+toggle("cl_shiftsprint", "Shift sprints",
+	"On: Shift sprints and Alt sneaks, as in Half-Life 2. Off: Shift sneaks and Alt sprints, as in CS. Moves the keys below.",
+	{ keywords = "walk run" })
+toggle("mv_sprintKeyToggle", "Press to sprint", "Press once to sprint; stopping ends it. Off: hold the key.", { keywords = "toggle hold" })
+toggle("mv_walkKeyToggle", "Press to sneak", "Press once to sneak, again to stop. Off: hold the key.", { keywords = "toggle walk hold" })
+toggle("mv_crouchHold", "Hold to crouch", "Off: press to crouch and press again to stand.", { keywords = "duck toggle" })
+if Input then
+	local current = nil
+	local function bindSection(order)
+		if order >= 22 then return "Driving -- only while you drive" end
+		if order >= 16 then return "Interface" end
+		if order >= 13 then return "Weapons" end
+		if order >= 10 then return "Combat" end
+		return "Movement"
+	end
+	for _, entry in ipairs(Input.GetBindingList()) do
+		local name = bindSection(entry.order)
+		if name ~= current then
+			section(name)
+			current = name
+		end
+		bindRow(entry)
+	end
+	-- Batched: Reset everything fires this once per key, and repainting
+	-- every row each time is thousands of chips for nothing.
+	local queued = false
 	Input.BindingChanged.Event:Connect(function()
-		for _, refresh in ipairs(bindRefreshers) do refresh() end
+		if queued then return end
+		queued = true
+		task.defer(function()
+			queued = false
+			for _, r in ipairs(bindRows) do r.paint() end
+			refreshSoon()
+		end)
 	end)
-
-	-- Not a binding, but it belongs beside the Console key it governs: with
-	-- this off that key does nothing, and looking for the reason anywhere
-	-- other than next to the row is a waste of somebody's afternoon.
-	--
-	-- It also has to live OUTSIDE the console, because the console is the one
-	-- place you can no longer reach once it is off.
-	section("Controls", "Developer")
-	cvarToggle("Controls", "cl_developer", "Developer menu",
-		"Lets the console open. What it can change is still gated by " ..
-		"sv_cheats and by the server; this only decides whether the key works.")
 else
-	local warning = Kit.Label(controls,
-		"Input module not found -- keybinds unavailable.", C.danger, 13)
-	warning.Size = UDim2.new(1, 0, 0, 40)
+	note("The Input module was not found, so key binds cannot be shown.")
 end
 
---=====================================================================
--- MOUSE
---=====================================================================
-
-newTab("Mouse")
-section("Mouse", "Aim")
-
-local function two(v) return string.format("%.2f", v) end
-
-cvarSlider("Mouse", "sensitivity", "Sensitivity", nil, 0.02, 1.5, 0.01, two)
-cvarSlider("Mouse", "m_yaw", "Horizontal multiplier",
-	"Trims left/right only. Leave at 1 unless you know why.", 0.25, 3, 0.05, two)
-cvarSlider("Mouse", "m_pitch", "Vertical multiplier",
-	"Trims up/down only.", 0.25, 3, 0.05, two)
-
-section("Mouse", "Behaviour")
-
-cvarToggle("Mouse", "m_invert", "Reverse mouse", "Pushing forward looks down.")
-cvarToggle("Mouse", "m_filter", "Mouse filter",
-	"Averages each frame with the last. Smoother, and half a frame slower.")
-
-do
-	-- Said plainly rather than offered as a switch that does nothing. Roblox
-	-- reports mouse movement as a relative delta with no acceleration applied,
-	-- so raw input is the only mode there is.
-	local note = Kit.Label(pages["Mouse"],
-		"Raw input is always on: the engine receives unaccelerated mouse deltas " ..
-		"and there is no smoothed mode to turn off.", C.faint, 11)
-	note.Size = UDim2.new(1, 0, 0, 30)
-	note.TextWrapped = true
-	note.TextYAlignment = Enum.TextYAlignment.Top
-	-- Added straight to the page rather than through Row, so it needs its
-	-- place in the order set by hand. See MenuKit.Order.
-	note.LayoutOrder = #pages["Mouse"]:GetChildren()
+newPage("controller", "Controller", "The sticks, aim assist and rumble. A controller's buttons are binds, on the Keys page beside the keyboard's.")
+section("Look")
+toggle("joy_enable", "Use a controller", "Off: the sticks do nothing, so a controller left plugged in cannot drift your view.", { keywords = "gamepad pad joystick" })
+local JOY = "joy_enable"
+slider("joy_lookspeed", "Look speed", "Degrees a second with the stick pushed all the way over.", 60, 600, 5, int, { needs = JOY })
+slider("joy_pitchscale", "Vertical speed", "Up and down, as a share of left and right.", 0.3, 1.5, 0.05, times, { needs = JOY })
+slider("joy_response_look", "Response curve", "1 is linear. Higher keeps more of the stick's travel for small corrections.", 1, 4, 0.1, two, { needs = JOY })
+slider("joy_lookaccel", "Turn boost", "Held at the edge a moment, turning speeds up by this much more.", 0, 3, 0.1, two, { needs = JOY })
+toggle("joy_invert", "Invert vertical look", "Pushing up looks down.", { needs = JOY })
+section("Sticks")
+slider("joy_deadzone_move", "Move deadzone", "How far the left stick must go before you move. Raise it if you drift when not touching it.", 0, 0.5, 0.01, pct, { needs = JOY, parse = parsePct })
+slider("joy_deadzone_look", "Look deadzone", "The same for the right stick.", 0, 0.5, 0.01, pct, { needs = JOY, parse = parsePct })
+toggle("joy_sprintToggle", "Click to sprint", "A click of the left stick sprints until you stop. Off: hold it in.", { needs = JOY })
+section("Aim assist")
+local function serverAssist()
+	if Config.Values.sv_aimassist == false then return "This server has aim assist turned off, whatever these say." end
+	return nil
 end
+toggle("joy_aimassist", "Aim assist", "Controller only. Slows your look over a target and follows it while you steer.", { warn = serverAssist })
+slider("joy_aimassist_strength", "Tracking", "How much of a target's movement your view follows while you move or look.", 0, 1, 0.05, pct, { needs = "joy_aimassist", warn = serverAssist, parse = parsePct })
+slider("joy_aimassist_slowdown", "Slowdown", "How much your look slows with the crosshair on a target.", 0, 0.9, 0.05, pct, { needs = "joy_aimassist", warn = serverAssist, parse = parsePct })
+toggle("joy_aimassist_snap", "Snap when aiming", "Aiming down sights with a target near the crosshair turns onto it.", { needs = "joy_aimassist", warn = serverAssist })
+section("Feel")
+slider("joy_vibration", "Vibration", "Rumble when you fire and when you are hit. 0 turns it off.", 0, 1, 0.05, pct, { parse = parsePct, keywords = "rumble haptics" })
+choice("joy_glyphs", "Button names", "What prompts call the buttons. They follow whatever you touched last, keyboard or controller.", {
+	{ label = "Automatic", value = 0 },
+	{ label = "Xbox", value = 1 },
+	{ label = "PlayStation", value = 2 },
+}, { keywords = "glyphs icons prompts" })
+note("Default layout: RT fire, LT aim, A jump, B crouch, X reload, Y use, RB / LB next and previous weapon, L3 sprint, R3 prone, d-pad scores / drop / inspect / third person, View opens this menu.")
 
---=====================================================================
--- CONTROLLER
---=====================================================================
+newPage("gameplay", "Gameplay", "How the game responds to you: weapons, using things, and how movement feels.")
+section("Weapons")
+toggle("wp_autoReloadOnEmpty", "Reload when empty", "Reloads on its own when the magazine runs out. Off, as in CS: an empty gun clicks until you press reload.", { keywords = "auto reload" })
+section("Using things")
+toggle("cl_useLos", "Must see it to use it", "You can only use what you can see, rather than reaching through the wall it is behind.", { keywords = "line of sight use" })
+slider("cl_useSlack", "Aim forgiveness", "Studs of slack around a thing's own size. Higher is easier to point at, and quicker to grab the wrong one of two side by side.", 0, 5, 0.1, two, { keywords = "use reach" })
+section("Movement")
+toggle("cl_smoothstairs", "Smooth stairs", "Your view eases up steps instead of jumping a step at a time.", { keywords = "steps camera" })
 
-newTab("Controller")
-section("Controller", "Look")
+newPage("driving", "Driving", "The camera and mouse while you drive. Driving keys are on the Keys page.")
+section("Mouse")
+slider("cl_vehicle_sensitivity", "Mouse sensitivity", "Times your usual sensitivity, while driving: a chase camera sweeps a wider arc for the same hand movement than aiming does.", 0.1, 2, 0.05, times)
+toggle("cl_vehicle_freelook", "Free look", "The mouse swings the camera around the car. Off: it stays behind.")
+slider("cl_vehicle_camautocenter", "Recentre after", "Seconds without touching the mouse before the camera swings back behind the car. Off leaves it where you put it.", 0, 6, 0.2,
+	function(v) return v <= 0 and "off" or string.format("%.1f s", v) end)
+slider("cl_vehicle_camautorate", "Recentre speed", "How quickly it swings back once it starts.", 0.5, 10, 0.1, two, { needs = "cl_vehicle_camautocenter" })
+section("Camera")
+slider("cl_vehicle_camdist", "Distance", "Studs behind the car.", 8, 32, 0.5, two)
+slider("cl_vehicle_camheight", "Height", "Studs above it.", 1, 12, 0.2, two)
+slider("cl_vehicle_campitch", "Pitch", "Degrees. Negative looks down at the car.", -35, 10, 1, degs)
+slider("cl_vehicle_camlag", "Stiffness", "Higher follows the car more tightly; lower lets it swing.", 1, 20, 0.5, two)
+slider("cl_vehicle_camfovgain", "Speed widens the view", "Degrees of extra field of view at the car's top speed.", 0, 40, 1, degs)
+toggle("cl_vehicle_crosshair", "Crosshair while driving", "Off by default: there is nothing to aim at the wheel.")
 
-local function deg(v) return string.format("%d", v) end
+----------------------------------------------------------------- VIEW
+group("View")
 
-cvarToggle("Controller", "joy_enable", "Use a controller",
-	"Off: the sticks do nothing. Its buttons are binds, under Controls.")
-cvarSlider("Controller", "joy_lookspeed", "Look speed",
-	"Degrees a second with the stick all the way over.", 60, 600, 5, deg)
-cvarSlider("Controller", "joy_pitchscale", "Vertical speed",
-	"Up and down, as a share of left and right.", 0.3, 1.5, 0.05, two)
-cvarSlider("Controller", "joy_response_look", "Response curve",
-	"1 is linear. Higher leaves more of the stick for small corrections.", 1, 4, 0.1, two)
-cvarSlider("Controller", "joy_lookaccel", "Turn boost",
-	"Held at the edge a moment, turning speeds up to this much faster.", 0, 3, 0.1, two)
-cvarToggle("Controller", "joy_invert", "Invert vertical look", "Pushing up looks down.")
-
-section("Controller", "Sticks")
-cvarSlider("Controller", "joy_deadzone_move", "Move deadzone",
-	"How far the left stick must go before you move. Raise it if you drift.", 0, 0.5, 0.01, two)
-cvarSlider("Controller", "joy_deadzone_look", "Look deadzone",
-	"The same for the right stick.", 0, 0.5, 0.01, two)
-cvarToggle("Controller", "joy_sprintToggle", "Click to sprint",
-	"A click of the left stick sprints until you stop.")
-
-section("Controller", "Aim assist")
-cvarToggle("Controller", "joy_aimassist", "Aim assist",
-	"Controller only. Slows the look on a target and follows it while you steer.")
-cvarSlider("Controller", "joy_aimassist_strength", "Tracking",
-	"How much of a target's movement the view follows while you move or look.", 0, 1, 0.05, two)
-cvarSlider("Controller", "joy_aimassist_slowdown", "Slowdown",
-	"How much the look slows with the crosshair on a target.", 0, 0.9, 0.05, two)
-cvarToggle("Controller", "joy_aimassist_snap", "Snap on aim",
-	"Aiming with a target near the crosshair turns onto it.")
-do
-	local note = Kit.Label(pages["Controller"], "", C.warn, 11)
-	note.Size = UDim2.new(1, 0, 0, 20)
-	note.TextWrapped = true
-	note.LayoutOrder = #pages["Controller"]:GetChildren()
-	local function paint()
-		note.Text = (Config.sv_aimassist == false)
-			and "This server has aim assist turned off." or ""
-		note.Visible = Config.sv_aimassist == false
-	end
-	paint()
-	Config.OnChange("sv_aimassist", paint)
-end
-
-section("Controller", "Feel")
-cvarSlider("Controller", "joy_vibration", "Vibration",
-	"Rumble when firing and when hit. 0 turns it off.", 0, 1, 0.05, two)
-cvarChoice("Controller", "joy_glyphs", "Button names",
-	"What prompts call the buttons. Prompts follow whatever you touched last, keyboard or controller.", {
-		{ label = "From the controller", value = 0 },
-		{ label = "Xbox", value = 1 },
-		{ label = "PlayStation", value = 2 },
-	})
-
-do
-	local note = Kit.Label(pages["Controller"],
-		"Default layout: RT fire, LT aim, A jump, B crouch, X reload, Y use, " ..
-		"RB / LB next and previous weapon, L3 sprint, R3 prone, d-pad scores / drop / " ..
-		"inspect / third person, View opens this menu. Rebind any of it under Controls.",
-		C.faint, 11)
-	note.Size = UDim2.new(1, 0, 0, 46)
-	note.TextWrapped = true
-	note.TextYAlignment = Enum.TextYAlignment.Top
-	note.LayoutOrder = #pages["Controller"]:GetChildren()
-end
-
---=====================================================================
--- VIDEO
---=====================================================================
-
-newTab("Video")
-section("Video", "Camera")
-
-cvarSlider("Video", "fov", "Field of view", nil, 60, 120, 1,
-	function(v) return string.format("%d", v) end)
-cvarSlider("Video", "cl_sprintFov", "Sprint widens the view",
-	"Degrees added to the field of view at full sprint speed. 0 keeps it fixed.", 0, 15, 1,
-	function(v) return string.format("%d", v) end)
-cvarSlider("Video", "cl_rollangle", "View tilt when strafing",
-	"Degrees the view leans at full strafe speed. 0 keeps it level.", 0, 3, 0.25, two)
-
-cvarChoice("Video", "cl_showViewmodelMode", "Viewmodel",
-	"What you see of your own weapon: its first-person model, nothing, or the one in your body's hands.", {
-	{ label = "Shown",      value = 0 },
-	{ label = "Hidden",     value = 1 },
-	{ label = "World only", value = 2 },
-})
-
-cvarChoice("Video", "cl_firstPersonBody", "Your body in first person",
-	"How much of yourself you see looking down. Arms show while your hands are empty; a weapon on screen brings its own.", {
-	{ label = "Legs",          value = 1 },
+newPage("camera", "Camera", "Field of view, what you see of yourself, view bob, and the third-person camera.")
+section("Field of view")
+slider("fov", "Field of view", "How much of the world fits on screen. Wider shows more and makes everything smaller.", 60, 120, 1, degs,
+	{ extra = fovReadout, keywords = "fov zoom wide" })
+slider("cl_sprintFov", "Sprint widens the view", "Degrees added to the field of view at full sprint. 0 keeps it fixed.", 0, 15, 1, degs)
+slider("cl_rollangle", "Lean when strafing", "Degrees the view tilts at full strafe speed. 0 keeps it level.", 0, 3, 0.25, two, { keywords = "roll tilt" })
+section("First person")
+choice("cl_showViewmodelMode", "Your weapon", "Its first-person model, nothing at all, or the one in your body's hands.", {
+	{ label = "Shown", value = 0 },
+	{ label = "Hidden", value = 1 },
+	{ label = "World", value = 2 },
+}, { keywords = "viewmodel gun hands" })
+choice("cl_firstPersonBody", "Your body", "How much of yourself you see looking down. Arms show while your hands are empty; a weapon on screen brings its own.", {
+	{ label = "Legs", value = 1 },
 	{ label = "Legs and arms", value = 2 },
-	{ label = "Arms",          value = 3 },
-	{ label = "Nothing",       value = 0 },
-})
+	{ label = "Arms", value = 3 },
+	{ label = "Nothing", value = 0 },
+}, { keywords = "legs arms body" })
+toggle("vp_lockPitch", "Keep arms level", "Your weapon stays level on screen instead of tilting as you look up and down.", { keywords = "viewmodel pitch" })
+slider("viewmodel_offset_x", "Weapon left / right", "Moves your first-person weapon sideways on screen. Negative is left.", -1.5, 1.5, 0.05, two, { keywords = "viewmodel offset position" })
+slider("viewmodel_offset_y", "Weapon up / down", "Moves it up and down. More negative sits it lower.", -3, 0, 0.05, two, { keywords = "viewmodel offset position" })
+slider("viewmodel_offset_z", "Weapon near / far", "Moves it toward or away from you.", -1.5, 1.5, 0.05, two, { keywords = "viewmodel offset position" })
+section("View bob")
+toggle("cl_bobEnabled", "Weapon bob", "The weapon sways as you walk.")
+slider("cl_bobamt_vert", "Up and down", "How far it bobs vertically.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
+slider("cl_bobamt_lat", "Side to side", "How far it bobs sideways.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
+toggle("cl_bobCamera", "Bob the camera too", "The whole view bobs with the weapon, as in GoldSrc games.", { needs = "cl_bobEnabled" })
+section("Third person")
+toggle("cl_thirdperson_collide", "Camera stops at walls", "The camera pulls in rather than going through what is behind you.")
+toggle("cl_thirdperson_fade", "See through yourself", "Your body goes see-through while it is in the way: the camera pulled in close, or you standing between the camera and what you aim at.", { keywords = "transparent fade" })
+slider("cl_thirdperson_fadeamount", "How see-through", "0 is solid, 100% is gone.", 0, 1, 0.05, pct, { needs = "cl_thirdperson_fade", parse = parsePct })
+slider("cl_thirdperson_fadeinside", "With the camera inside you", "The same, while the camera is inside your body.", 0, 1, 0.05, pct, { needs = "cl_thirdperson_fade", parse = parsePct })
+slider("cl_thirdperson_fadedist", "Fade when closer than", "Studs between the camera and you at which you start to fade.", 0, 15, 0.5, function(v) return trimNumber(v) .. " studs" end, { needs = "cl_thirdperson_fade" })
 
-section("Video", "View bob")
-
-cvarToggle("Video", "cl_bobEnabled", "Weapon bob")
-cvarSlider("Video", "cl_bobamt_vert", "Bob amount, vertical", nil, 0, 8, 0.1, two)
-cvarSlider("Video", "cl_bobamt_lat", "Bob amount, lateral", nil, 0, 8, 0.1, two)
-cvarToggle("Video", "cl_bobCamera", "Bob the camera too", "GoldSrc behaviour.")
-
-section("Video", "Effects")
-
-cvarToggle("Video", "cl_tracers", "Bullet tracers")
-
-cvarToggle("Video", "r_glare", "Light glare",
-	"A halo and streak around bright lights you can see, and a wash over " ..
-	"the view when you look straight into one.")
-cvarSlider("Video", "r_glare_scale", "Glare strength",
-	"Times each light's own brightness.", 0, 3, 0.05, two)
-cvarToggle("Video", "r_flare", "Lens flare",
-	"Reflections strung across the screen when you look toward a bright light.")
-cvarSlider("Video", "r_flare_scale", "Flare strength",
-	"Times each light's own brightness.", 0, 3, 0.05, two)
-
---=====================================================================
--- VEHICLES
---=====================================================================
--- A SUBTAB under Video rather than a page of its own: everything here is a
--- camera or a crosshair, and a top-level Vehicles tab that turned out to hold
--- four camera settings would be a promise the page does not keep.
-
-newTab("Vehicles", true)
-section("Vehicles", "Camera")
-
-cvarSlider("Vehicles", "cl_vehicle_sensitivity", "Mouse sensitivity",
-	"Multiplier on your usual sensitivity while driving. A chase camera " ..
-	"sweeps a wider arc for the same wrist movement than aiming does.",
-	0.1, 2, 0.05, two)
-
-cvarToggle("Vehicles", "cl_vehicle_freelook", "Free look",
-	"The mouse orbits the camera. Off, it stays behind the car.")
-
-cvarSlider("Vehicles", "cl_vehicle_camautocenter", "Recentre after",
-	"Seconds of not touching the mouse before the camera swings back behind " ..
-	"the car. 0 leaves it where you pointed it.",
-	0, 6, 0.2, function(v)
-		if v <= 0 then return "off" end
-		return string.format("%.1f s", v)
-	end)
-
-cvarSlider("Vehicles", "cl_vehicle_camautorate", "Recentre speed",
-	"How quickly it swings back once it starts.", 0.5, 10, 0.1, two)
-
-section("Vehicles", "View")
-
-cvarSlider("Vehicles", "cl_vehicle_camdist", "Camera distance", nil, 8, 32, 0.5, two)
-cvarSlider("Vehicles", "cl_vehicle_camheight", "Camera height", nil, 1, 12, 0.2, two)
-cvarSlider("Vehicles", "cl_vehicle_campitch", "Camera pitch",
-	"Degrees. Negative looks down at the car.", -35, 10, 1, two)
-cvarSlider("Vehicles", "cl_vehicle_camlag", "Camera lag",
-	"Higher is stiffer; the camera follows the car more tightly.", 1, 20, 0.5, two)
-cvarSlider("Vehicles", "cl_vehicle_camfovgain", "Speed FOV",
-	"Extra field of view at the car's top speed.", 0, 40, 1, two)
-
-cvarToggle("Vehicles", "cl_vehicle_crosshair", "Show crosshair",
-	"There is nothing to aim while driving, so it is off by default.")
-
---=====================================================================
--- CROSSHAIR
---=====================================================================
--- Its own page: it was most of Video, and none of it is video.
-
-newTab("Crosshair")
-section("Crosshair", "Shape")
-
---=====================================================================
--- CROSSHAIR PREVIEW
---=====================================================================
--- Numbers alone are guesswork: nobody knows what a gap of 4 and a size of 7
--- look like together until they close the menu and shoot something. This is
--- the same crosshair, drawn from the same geometry function the real one
--- uses -- see Crosshair.Layout -- so it cannot drift from what you get.
---
--- The spread is not simulated. The live crosshair opens with the weapon's
--- actual cone, and faking that here would show a number the player cannot
--- set; what the preview shows is the RESTING shape, which is what these
--- sliders control.
-
+newPage("crosshair", "Crosshair", "Shape, colour and hit marker, with a preview drawn by the same code as the real one. Share yours with the crosshair code at the bottom.")
+-- THE PREVIEW: the crosshair drawn from the same geometry function the real
+-- one uses (Crosshair.Layout), against dark and light, so the numbers stop
+-- being guesswork. The resting shape: spread is the weapon's, not a setting.
 do
-	local Crosshair = ClientModules and ClientModules:FindFirstChild("Crosshair")
-	Crosshair = Crosshair and require(Crosshair)
-
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 132)
-	Kit.Order(pages["Crosshair"], row)
-	row.Parent = pages["Crosshair"]
-
-	local canvas = Instance.new("Frame")
-	canvas.AnchorPoint = Vector2.new(0.5, 0)
-	canvas.Position = UDim2.new(0.5, 0, 0, 4)
-	canvas.Size = UDim2.new(0, 260, 0, 120)
-	canvas.BackgroundColor3 = Color3.fromRGB(46, 52, 44)
-	canvas.BorderSizePixel = 0
-	canvas.ClipsDescendants = true
-	canvas.Parent = row
-	Kit.Corner(canvas, 6)
+	local pg = build.page
+	local row = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 140) })
+	Kit.Order(pg.frame, row)
+	row.Parent = pg.frame
+	local canvas = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.new(1, -16, 0, 124), BackgroundColor3 = Color3.fromRGB(46, 52, 44),
+		BorderSizePixel = 0, ClipsDescendants = true, Parent = row,
+	})
+	Kit.Corner(canvas, 8)
 	Kit.Stroke(canvas, C.line, 1, 0.35)
-
-	-- Something to be legible AGAINST. A crosshair on flat grey tells you
-	-- nothing about whether it disappears on a wall, and picking a colour is
-	-- most of what these settings are for.
-	local swatch = Instance.new("Frame")
-	swatch.BackgroundColor3 = Color3.fromRGB(120, 116, 104)
-	swatch.BorderSizePixel = 0
-	swatch.Position = UDim2.fromScale(0.5, 0)
-	swatch.Size = UDim2.fromScale(0.5, 1)
-	swatch.Parent = canvas
+	make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(150, 146, 132), BorderSizePixel = 0,
+		Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), Parent = canvas,
+	})
 
 	local bars = {}
 	for _, name in ipairs({ "top", "bottom", "left", "right", "dot" }) do
-		local bar = Instance.new("Frame")
-		bar.Name = name
-		bar.AnchorPoint = Vector2.zero   -- Crosshair.Layout gives top-left corners, in whole pixels
-		bar.BorderSizePixel = 0
-		bar.ZIndex = 3
-		bar.Visible = false
-		bar.Parent = canvas
-
-		local outline = Instance.new("UIStroke")
-		outline.Color = Color3.new(0, 0, 0)
-		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		outline.Parent = bar
-
+		local bar = make("Frame", {
+			Name = name, AnchorPoint = Vector2.zero, BorderSizePixel = 0,
+			ZIndex = 3, Visible = false, Parent = canvas,
+		})
+		local outline = make("UIStroke", {
+			Color = Color3.new(0, 0, 0), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = bar,
+		})
 		bars[name] = { frame = bar, outline = outline }
 	end
 
+	-- Drawn twice over: once on the dark half, once on the light.
+	local twins = {}
+	for name, bar in pairs(bars) do
+		local copy = bar.frame:Clone()
+		copy.Parent = canvas
+		twins[name] = { frame = copy, outline = copy:FindFirstChildOfClass("UIStroke") }
+	end
+
 	local function redraw()
-		for _, bar in pairs(bars) do bar.frame.Visible = false end
-		if Config.cl_crosshair == false then return end
-		if not Crosshair then return end
-
-		local thickness = Config.cl_crosshairthickness or 2
-		local length    = Config.cl_crosshairsize or 7
-		local gap       = Config.cl_crosshairgap or 4
-		local colour    = Config.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
-		local alpha     = 1 - (Config.cl_crosshairalpha or 1)
-		local outline   = Config.cl_crosshair_drawoutline and 1 or 0
-
-		for _, spec in ipairs(Crosshair.Layout(gap, length, thickness, Config.cl_crosshairdot)) do
-			local bar = bars[spec.name]
-			if bar then
-				bar.frame.Position = UDim2.new(0.5, spec.dx, 0.5, spec.dy)
-				bar.frame.Size = UDim2.fromOffset(spec.w, spec.h)
-				bar.frame.BackgroundColor3 = colour
-				bar.frame.BackgroundTransparency = alpha
-				bar.outline.Thickness = outline
-				bar.frame.Visible = true
+		for _, set in ipairs({ bars, twins }) do
+			for _, bar in pairs(set) do bar.frame.Visible = false end
+		end
+		if Config.Values.cl_crosshair == false or not CrosshairMod then return end
+		local v = Config.Values
+		local colour = v.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
+		local alpha = 1 - (v.cl_crosshairalpha or 1)
+		local outline = v.cl_crosshair_drawoutline and 1 or 0
+		local layout = CrosshairMod.Layout(v.cl_crosshairgap or 4, v.cl_crosshairsize or 7,
+			v.cl_crosshairthickness or 2, v.cl_crosshairdot)
+		for i, set in ipairs({ bars, twins }) do
+			local cx = (i == 1) and 0.25 or 0.75
+			for _, spec in ipairs(layout) do
+				local bar = set[spec.name]
+				if bar then
+					bar.frame.Position = UDim2.new(cx, spec.dx, 0.5, spec.dy)
+					bar.frame.Size = UDim2.fromOffset(spec.w, spec.h)
+					bar.frame.BackgroundColor3 = colour
+					bar.frame.BackgroundTransparency = alpha
+					bar.outline.Thickness = outline
+					bar.frame.Visible = true
+				end
 			end
 		end
 	end
 
-	if not Crosshair then
-		local warning = Kit.Label(canvas,
-			"Crosshair module not found -- no preview.", C.faint, 12)
+	if not CrosshairMod then
+		local warning = Kit.Label(canvas, "Crosshair module not found -- no preview.", C.faint, 12)
 		warning.Size = UDim2.fromScale(1, 1)
 		warning.TextXAlignment = Enum.TextXAlignment.Center
 	end
-
-	-- Redrawn from the cvars whichever way they moved -- this panel, the
-	-- console, or a server override -- so the preview is never showing a
-	-- state the game is not in.
 	for _, cvar in ipairs({
-		"cl_crosshair", "cl_crosshairsize", "cl_crosshairgap",
-		"cl_crosshairthickness", "cl_crosshairalpha", "cl_crosshairdot",
-		"cl_crosshair_drawoutline", "cl_crosshaircolor",
+		"cl_crosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
+		"cl_crosshairalpha", "cl_crosshairdot", "cl_crosshair_drawoutline", "cl_crosshaircolor",
 	}) do
-		if Config.Values[cvar] ~= nil then
-			Config.OnChange(cvar, redraw)
-		end
+		if Config.Values[cvar] ~= nil then Config.OnChange(cvar, redraw) end
 	end
-
 	redraw()
 end
+section("Shape")
+toggle("cl_crosshair", "Crosshair", "Hidden while you are dead, spectating or in a menu, and faded while you sprint.")
+toggle("cl_dynamiccrosshair", "Opens while moving", "The gap widens with your weapon's spread as you move and fire.", { needs = "cl_crosshair" })
+slider("cl_crosshairsize", "Length", "Pixels each line reaches out from the gap.", 0, 20, 1, int, { needs = "cl_crosshair", keywords = "size" })
+slider("cl_crosshairgap", "Gap", "Pixels from the centre to where each line starts, at rest.", 0, 20, 1, int, { needs = "cl_crosshair" })
+slider("cl_crosshairthickness", "Thickness", "Pixels wide.", 1, 8, 1, int, { needs = "cl_crosshair" })
+toggle("cl_crosshairdot", "Centre dot", "A dot in the middle.", { needs = "cl_crosshair" })
+toggle("cl_crosshair_drawoutline", "Outline", "A black edge, so it reads on bright walls.", { needs = "cl_crosshair" })
+section("Colour")
+local CROSS_COLOURS = {
+	{ colour = Color3.fromRGB(0, 255, 0) },
+	{ colour = Color3.fromRGB(255, 255, 0) },
+	{ colour = Color3.fromRGB(0, 255, 255) },
+	{ colour = Color3.fromRGB(255, 0, 255) },
+	{ colour = Color3.fromRGB(255, 255, 255) },
+	{ colour = Color3.fromRGB(255, 60, 60) },
+}
+swatches("cl_crosshaircolor", "Colour", "Click a colour, or set exact values below. Green, yellow and cyan show on the most surfaces.", CROSS_COLOURS, { keywords = "color" })
+channels("cl_crosshaircolor")
+slider("cl_crosshairalpha", "Opacity", "100% is solid, 0 invisible.", 0, 1, 0.01, pct, { parse = parsePct, keywords = "alpha transparency" })
+section("Hit marker")
+toggle("cl_crosshairHitMarker", "Hit marker", "The crosshair flashes when your shot hurts someone.", { keywords = "hitmarker" })
+swatches("cl_crosshairHitColor", "Flash colour", "The colour it flashes. Exact values: cl_crosshairHitColor r g b in the console.", {
+	{ colour = Color3.fromRGB(255, 60, 60) },
+	{ colour = Color3.fromRGB(255, 255, 255) },
+	{ colour = Color3.fromRGB(255, 200, 0) },
+	{ colour = Color3.fromRGB(255, 0, 255) },
+}, { needs = "cl_crosshairHitMarker" })
+slider("cl_crosshairHitTime", "Flash length", "How long it stays that colour.", 0.05, 1, 0.05, secs, { needs = "cl_crosshairHitMarker" })
+section("Third person")
+toggle("cl_crosshair_thirdperson", "In third person", "Drawn where the shot will land, which is not the middle of the screen once the camera is over your shoulder.")
+slider("cl_crosshair_thirdperson_dist", "Size by distance", "Shrinks as what you aim at gets further away, as if painted on it: normal size this many studs from the camera. Off keeps one size.", 0, 100, 5,
+	function(v) return v <= 0 and "off" or string.format("%d studs", v) end, { needs = "cl_crosshair_thirdperson" })
+slider("cl_crosshair_thirdperson_min", "Smallest", "Never smaller than this, far away.", 0.1, 1, 0.05, times, { needs = "cl_crosshair_thirdperson_dist" })
+slider("cl_crosshair_thirdperson_max", "Largest", "Never bigger than this, up close.", 1, 3, 0.05, times, { needs = "cl_crosshair_thirdperson_dist" })
+section("Share")
+field("Crosshair code", "Your crosshair as console commands. Copy it from the box above to share it; paste someone else's into the field and press Enter. Only crosshair settings in a code are used.",
+	"paste a code, then Enter",
+	function(text, enter)
+		if text == "" then return "" end
+		local applied, skipped = applyCrosshairCode(text)
+		if applied == 0 then
+			notify("Nothing in that code was a crosshair setting.", C.warn)
+		else
+			notify(("Crosshair code: %d settings applied%s."):format(applied,
+				#skipped > 0 and (", skipped " .. table.concat(skipped, ", ")) or ""), C.good)
+		end
+		return ""
+	end, { extra = crosshairCode, keywords = "share code import export", mono = true })
 
+newPage("hud", "HUD", "What is drawn over the game.")
+section("On screen")
+toggle("cl_hud", "Health and ammo", "Health and armour bottom left; what you hold and its ammo bottom right.")
+toggle("cl_hotbar", "Hotbar", "Every slot along the bottom: its key, what is in it, its ammo.")
+toggle("cl_scoreboard", "Leaderboard in the corner", "Hold Tab for the full scoreboard. On also keeps a small one top right.", { keywords = "scores" })
+toggle("cl_hurtinfo", "What hurt you", "How much damage you took and from what, briefly under your health.", { keywords = "damage" })
+toggle("cl_usePrompts", "Use prompts", "A label on what you look at, saying what the use key would do to it. Off hides the label; the key still works.", { keywords = "interact" })
 
-cvarToggle("Crosshair", "cl_crosshair", "Crosshair",
-	"Hides itself while you are dead, spectating or in a menu, and fades while you sprint.")
-cvarToggle("Crosshair", "cl_crosshair_thirdperson", "Crosshair in third person",
-	"Drawn where the shot would actually land -- it leaves your body, not the camera over your shoulder.")
-cvarSlider("Crosshair", "cl_crosshair_thirdperson_dist", "Third-person size by distance",
-	"Shrinks as what you aim at gets further away, as if painted on it: normal size this many studs from the camera. Off: always the same size.",
-	0, 100, 5, function(v) return v <= 0 and "off" or string.format("%d studs", v) end)
-cvarToggle("Crosshair", "cl_thirdperson_fade", "See through yourself in third person",
-	"Your body goes see-through while it is in the way: the camera pulled in close (more if it is inside you), or you standing between the camera and what you aim at.")
-cvarToggle("Crosshair", "cl_dynamiccrosshair", "Opens while moving")
-cvarSlider("Crosshair", "cl_crosshairsize", "Size", nil, 0, 20, 1,
-	function(v) return string.format("%d", v) end)
-cvarSlider("Crosshair", "cl_crosshairgap", "Gap", nil, 0, 20, 1,
-	function(v) return string.format("%d", v) end)
-cvarSlider("Crosshair", "cl_crosshairthickness", "Thickness", nil, 1, 8, 1,
-	function(v) return string.format("%d", v) end)
-cvarToggle("Crosshair", "cl_crosshairdot", "Centre dot")
-cvarToggle("Crosshair", "cl_crosshair_drawoutline", "Outline")
+newPage("effects", "Effects", "Shots, impacts, lights and the look of places. Turning these down helps a slow computer most.")
+section("Shooting")
+toggle("cl_tracers", "Bullet tracers", "A streak along each shot.")
+swatches("cl_tracerColor", "Tracer colour", "The colour of the streak. Exact values: cl_tracerColor r g b in the console.", {
+	{ colour = Color3.fromRGB(255, 230, 150) },
+	{ colour = Color3.fromRGB(255, 255, 255) },
+	{ colour = Color3.fromRGB(255, 200, 60) },
+	{ colour = Color3.fromRGB(255, 90, 60) },
+	{ colour = Color3.fromRGB(120, 220, 255) },
+}, { needs = "cl_tracers", keywords = "color" })
+toggle("cl_impactFX", "Impact effects", "Dust, sparks and splinters where shots land.")
+slider("cl_impactParticles", "Particles per impact", "How many bits each impact throws.", 0, 24, 1, int, { needs = "cl_impactFX" })
+toggle("cl_bulletHoles", "Bullet holes", "A mark where each shot hit, went in, came out or glanced off.", { keywords = "decals" })
+slider("cl_bulletHoleLife", "Holes last", "Seconds before a hole fades.", 1, 60, 1, function(v) return string.format("%d s", v) end, { needs = "cl_bulletHoles" })
+section("World")
+choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
+	{ label = "None", value = 0 },
+	{ label = "Normal", value = 1 },
+	{ label = "Double", value = 2 },
+}, { keywords = "shards break" })
+toggle("cl_underwater_fx", "Underwater effects", "A tint, blur and muffle while your view is under water.", { keywords = "water" })
+toggle("cl_regions", "Place looks and sounds", "Each named place's own lighting, fog and ambience. Off keeps the map's own look everywhere.", { keywords = "regions ambience fog lighting" })
+slider("cl_region_fade", "Change between places over", "Seconds to fade from one place's look to the next.", 0, 6, 0.25, secs, { needs = "cl_regions" })
+section("Lights")
+toggle("r_glare", "Light glare", "A halo and streak around bright lights you can see, and a wash over the view when you look straight into one.")
+slider("r_glare_scale", "Glare strength", "Times each light's own brightness.", 0, 3, 0.05, times, { needs = "r_glare" })
+toggle("r_flare", "Lens flare", "Reflections strung across the screen when you look toward a bright light.")
+slider("r_flare_scale", "Flare strength", "Times each light's own brightness.", 0, 3, 0.05, times, { needs = "r_flare" })
 
-section("Crosshair", "Colour")
-
-colourSliders("Crosshair", "cl_crosshaircolor", { "Red", "Green", "Blue" })
-
--- Alpha sits with R, G and B because that is where anyone looks for it, even
--- though it is a separate cvar: Color3 has no alpha channel, and the game
--- draws the crosshair's transparency from its own number.
-cvarSlider("Crosshair", "cl_crosshairalpha", "Alpha",
-	"1 is solid, 0 is invisible.", 0, 1, 0.01, two)
-
---=====================================================================
--- INTERFACE
---=====================================================================
--- What is drawn over the game, and how it talks to you.
-
-newTab("Interface")
-section("Interface", "HUD")
-
-cvarToggle("Interface", "cl_hud", "Health and ammo",
-	"Health and armour bottom left, what you hold and its ammo bottom right.")
-cvarToggle("Interface", "cl_hotbar", "Hotbar",
-	"Every slot along the bottom: its key, what is in it, its ammo. Scroll or Q to switch.")
-cvarToggle("Interface", "cl_scoreboard", "Keep leaderboard on screen",
-	"Hold Tab for the full scoreboard in the middle of the screen. On also keeps a smaller one top right.")
-
-section("Interface", "Spectating")
-
-cvarChoice("Interface", "spec_mode", "Spectate view",
-	"How you watch once you are dead, when the server lets you choose. It locks first person by default (spec_forcemode 0; -1 frees it), and Space cycles it otherwise.", {
+newPage("spectating", "Spectating", "How you watch once you are dead.")
+section("View")
+choice("spec_mode", "Start in", "Where the camera starts, when the server lets you choose. Space cycles while you watch.", {
 	{ label = "First person", value = 0 },
 	{ label = "Third person", value = 1 },
-	{ label = "Freecam",      value = 2 },
-})
-cvarToggle("Interface", "spec_firstPersonBody", "Whole body in first person",
-	"Off shows only the watched player's arms and what they hold, as their own screen does.")
-cvarToggle("Interface", "spec_hud", "Spectate bar", "Who you are watching, and the keys.")
+	{ label = "Free camera", value = 2 },
+}, { keywords = "spectate mode" })
+toggle("spec_firstPersonBody", "Whole body in first person", "Off shows only the watched player's arms and what they hold, as their own screen does.")
+toggle("spec_hud", "Spectate bar", "Who you are watching, and the keys.")
+toggle("spec_cycleOnTargetLost", "Follow the next player", "When the one you watch dies, move on to someone else.")
+slider("spec_fov", "Field of view", "0 uses your own.", 0, 120, 1, function(v) return v <= 0 and "yours" or string.format("%d°", v) end)
+slider("spec_mouseSensitivity", "Sensitivity", "0 uses your own.", 0, 1.5, 0.005, function(v) return v <= 0 and "yours" or string.format("%.3f", v) end)
+slider("spec_lerp", "Follow smoothing", "How quickly the camera catches up with who you watch. 0 snaps to them.", 0, 40, 1, function(v) return v <= 0 and "snap" or int(v) end)
+section("Third person")
+slider("spec_thirdPersonDist", "Distance", "Studs behind them.", 2, 20, 0.5, two)
+slider("spec_thirdPersonHeight", "Height", "Studs above their eyes.", 0, 4, 0.1, two)
+slider("spec_thirdPersonSide", "Shoulder", "Studs to the right; negative is the left shoulder, 0 directly behind.", -3, 3, 0.1, two)
+toggle("spec_thirdPersonFreeLook", "Free look", "You turn the camera. Off: it rides their aim.")
+toggle("spec_thirdPersonCollide", "Stops at walls", "The camera pulls in rather than going through walls.")
+section("Free camera")
+slider("spec_freecamSpeed", "Speed", "Studs a second. Shift is faster, Alt slower, the wheel changes it.", 1, 300, 1, int)
+slider("spec_freecamAccel", "Smoothing", "How gently it speeds up and stops. 0 is instant.", 0, 40, 1, int)
 
-section("Interface", "Use prompts")
+----------------------------------------------------------------- SOUND
+group("Sound")
 
-cvarToggle("Interface", "cl_usePrompts", "Show use prompts",
-	"A label on the thing you are looking at, saying what the use key " ..
-	"will do to it. Turning this off hides the label; it does not change " ..
-	"what the key picks up.")
-cvarToggle("Interface", "cl_useLos", "Require line of sight",
-	"You must be able to see a thing to use it, rather than reaching " ..
-	"through the wall it is behind.")
-cvarSlider("Interface", "cl_useSlack", "Aim forgiveness",
-	"Studs of slop around a thing's own size. Higher is easier to point at " ..
-	"and quicker to grab the wrong one of two.", 0, 5, 0.1, two)
+newPage("audio", "Audio", "Levels, feedback and how sound moves through the world.")
+section("Levels")
+toggle("cl_soundsEnabled", "Game sounds", "Every sound the engine plays. Off is silence, whatever the levels below say.", { keywords = "mute" })
+local SND = "cl_soundsEnabled"
+slider("volume", "Master", "Everything, together.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND, keywords = "volume" })
+slider("cl_weaponVolume", "Weapons", "Gunfire, reloads and swings.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+slider("cl_footstepVolume", "Footsteps", "Yours, other players' and NPCs'.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+slider("cl_jumpVolume", "Jumping", "The sound of leaving the ground.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+slider("cl_landVolume", "Landing", "The sound of hitting it again.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+slider("snd_impact_volume", "Impacts", "Shots landing on things.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+slider("cl_ambience_volume", "Ambience", "The sound of where you are: each place's loop and one-shots.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+slider("cl_falldamageVolume", "Fall damage", "Played when a landing hurts.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+section("Feedback")
+toggle("snd_hitsound", "Hit sound", "A tone when you damage someone.")
+slider("snd_hitsound_volume", "Hit sound volume", "How loud that tone is.", 0, 1, 0.05, pct, { parse = parsePct, needs = "snd_hitsound" })
+section("World")
+toggle("cl_npcFootsteps", "NPC footsteps", "Hear NPCs walk, on each floor's own sound, as you hear players.")
+toggle("snd_acousticSim", "Acoustic simulation", "Walls muffle sound and rooms echo, worked out from the geometry around each sound.", { keywords = "reverb occlusion echo" })
+
+----------------------------------------------------------------- SYSTEM
+group("System")
+
+newPage("network", "Network", "How other players are drawn between the updates the server sends.")
+section("Smoothing")
+slider("cl_interp", "Interpolation", "Seconds other players are drawn behind, so their movement is smooth. Higher is smoother and later; too low and they stutter.", 0, 0.3, 0.005,
+	function(v) return string.format("%d ms", math.floor(v * 1000 + 0.5)) end,
+	{ extra = netReadout, live = true, keywords = "interp lag ping",
+	  parse = function(text) local n = tonumber((text:gsub("[ms%s]", ""))) return n and (n > 1 and n / 1000 or n) end })
+toggle("cl_extrapolate", "Guess ahead", "When an update is late, carry players on along their path instead of freezing them.", { keywords = "extrapolate" })
+slider("cl_extrapolateMax", "Guess for at most", "Seconds to keep guessing before they stop and wait.", 0, 1, 0.05, secs, { needs = "cl_extrapolate" })
+
+-- CHANGES: whether your settings are being kept, and a list of everything
+-- you have moved off its default, wherever it is.
+local changesPage = newPage("changes", "Changes", "Everything you have moved off its default, on every page, and whether it is kept for next time.",
+	{ uncounted = true })
+section("Saving")
+do
+	local pg = build.page
+	local card = make("Frame", {
+		BackgroundColor3 = C.raised, BackgroundTransparency = 0.5, BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	})
+	Kit.Order(pg.frame, card)
+	card.Parent = pg.frame
+	Kit.Corner(card, 8)
+	Kit.Pad(card, 10, 14, 14, 10)
+	local l = Kit.Label(card, "", C.dim, 13)
+	l.Size = UDim2.new(1, 0, 0, 0)
+	l.AutomaticSize = Enum.AutomaticSize.Y
+	l.TextWrapped = true
+	l.TextYAlignment = Enum.TextYAlignment.Top
+	UI.saveCard = l
+end
+toggle("cl_save_settings", "Keep my settings", "Saves your settings and key binds to your account a couple of seconds after each change, and puts them back when you join any server of this game. Off: nothing more is sent; what was saved stays saved.",
+	{ keywords = "save datastore persist" })
+section("Changed from the defaults")
+do
+	local pg = build.page
+	UI.diff = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	})
+	Kit.Order(pg.frame, UI.diff)
+	UI.diff.Parent = pg.frame
+	Kit.List(UI.diff, 2)
+end
+section("Start over")
+do
+	local r, slot = newRow({
+		label = "Reset every setting", slotW = 180, keywords = "defaults factory",
+		desc = "Every setting on every page, and every key, back to how the game ships. Asks twice. Keep my settings stays as it is.",
+	})
+	local b = Kit.Button(slot, "Reset everything", "danger", nil)
+	b.AnchorPoint = Vector2.new(1, 0.5)
+	b.Position = UDim2.new(1, 0, 0.5, 0)
+	b.Size = UDim2.fromOffset(170, 28)
+	b.TextSize = 13
+	UI.resetEvery = b
+	hook(r)
+end
+
+newPage("developer", "Developer", "The console, and overlays that show what the engine is doing. Nothing here changes how the game plays.")
+section("Console")
+toggle("cl_developer", "Console key works", "Lets the console key open the console. What it can change is still up to the server and sv_cheats; this only decides whether the key opens it.", { keywords = "console tilde" })
+local DEV = "cl_developer"
+toggle("con_timestamp", "Timestamps", "The time before each console line.", { needs = DEV })
+toggle("con_pin", "Keep output on screen", "The console's output stays up after you close its prompt.", { needs = DEV })
+toggle("con_syntax", "Colour the command line", "Commands, cvars and values in their own colours as you type.", { needs = DEV })
+toggle("con_hint", "Value hints", "The current value and usage of what you are typing, beside the prompt.", { needs = DEV })
+slider("con_opacity", "Background see-through", "How much of the game shows through the console. 0 is solid.", 0, 1, 0.02, pct, { needs = DEV, parse = parsePct })
+section("Overlays")
+toggle("cl_debugHud", "Movement panel", "Position, speed, stance, floor, water, region and the rest, top left.", { needs = DEV, keywords = "debug hud" })
+toggle("cl_debugGraph", "Speed graph", "A graph of your speed over the last few seconds.", { needs = DEV })
+slider("cl_debugGraphScale", "Graph ceiling", "Studs a second at the top of the graph. 0 scales to whatever is happening.", 0, 400, 5,
+	function(v) return v <= 0 and "auto" or int(v) end, { needs = "cl_debugGraph" })
+toggle("cl_debugWeapon", "Weapon panel", "Spread, recoil, penetration and the last shot of the gun in your hands.", { needs = DEV })
+toggle("cl_serverDebug", "Server panel", "What the server thinks is happening, beside what you think is. F10.", { needs = DEV })
+toggle("cl_serverDebugPlayers", "Per-player rows", "Needs sv_cheats on the server; without it the server sends nothing.", { needs = "cl_serverDebug" })
+slider("cl_serverDebugScale", "Server panel size", "Times its normal size.", 0.5, 2, 0.05, times, { needs = "cl_serverDebug" })
+section("In the world")
+toggle("cl_showbody", "Movement box", "The invisible box you actually move as, drawn solid. Not your body.", { needs = DEV, keywords = "hull" })
+toggle("cl_debugHull", "Collision hull", "The outline the movement code collides with.", { needs = DEV })
+toggle("cl_debugVectors", "Movement vectors", "Velocity, wish direction and the ground's normal.", { needs = DEV })
+toggle("cl_vehicle_debug", "Vehicle rays", "Suspension casts and tyre forces on the car you drive.", { needs = DEV })
+section("Checks")
+toggle("mv_debugStops", "Warn on lost speed", "Prints to the console when a collision eats most of your speed.", { needs = DEV })
+toggle("snd_checkAssets", "Check sound IDs", "Tests each sound once; one that will not load plays its fallback, with one warning. Off plays every ID as written.", { keywords = "audio assets fallback" })
+section("Server rules")
+readonly("sv_cheats", "Cheats", "Whether this server allows cheat-protected settings and commands.")
+readonly("mv_collisionFidelity", "Collide with real shapes", "On: wedges, cylinders and meshes are collided with as their real shape. Off: as the box around them, which ruins surf ramps.")
+readonly("mv_respectCanCollide", "Honour CanCollide", "Off: a part that is not meant to collide is still a wall to the movement code.")
+
+-- EVERY SETTING: each client cvar there is, built when the panel first opens
+-- (packs define theirs late) and rebuilt if more appear. So nothing the
+-- client may set is reachable only through the console.
+local advancedPage = newPage("advanced", "Every setting",
+	"Every setting the game lets you change, by its console name: the ones on the other pages and the rest. Server and cheat settings are left to the console.",
+	{ advanced = true })
+advancedPage.built = {}
+
+local PREFIXES = {
+	{ "cl_", "Client" }, { "con_", "Console" }, { "joy_", "Controller" }, { "m_", "Mouse" },
+	{ "mv_", "Movement" }, { "r_", "Rendering" }, { "snd_", "Sound" }, { "spec_", "Spectating" },
+	{ "viewmodel_", "Viewmodel" }, { "vm_", "Viewmodel" }, { "vp_", "Viewmodel" }, { "wp_", "Weapons" },
+}
+
+local function clientCvars()
+	local out = {}
+	for key in pairs(Config.Values) do
+		if settable(key) then table.insert(out, key) end
+	end
+	table.sort(out)
+	return out
+end
+
+local function groupOf(key)
+	for _, entry in ipairs(PREFIXES) do
+		if key:sub(1, #entry[1]) == entry[1] then return entry[2] end
+	end
+	return "Other"
+end
+
+local function advancedRow(key)
+	local value = Config.Values[key]
+	local twin = CvarRow[key]
+	local desc
+	if twin then
+		desc = ("Also on %s, as \"%s\". %s"):format(twin.page.title, twin.label, twin.desc or "")
+	else
+		desc = "On no other page: here and in the console."
+	end
+	local r, slot = cvarRow(key, key, desc, 190, { mono = true })
+	r.twin = twin
+	if type(value) == "boolean" then
+		r.sync = Kit.Toggle(slot, value, function(v) write(r, v) end)
+	else
+		local _, set = Kit.Field(slot, consoleValue(value), function(text)
+			local ok, why = Config.Set(key, text)
+			if not ok then notify(tostring(why), C.warn) end
+			return consoleValue(Config.Values[key])
+		end, { width = 170 })
+		r.sync = function(v) set(consoleValue(v)) end
+	end
+	follow(r)
+	if twin then
+		r.actions = function()
+			local list = { { "Open on " .. twin.page.title, function() selectPage(twin.page) task.defer(inspect, twin) end } }
+			if not r.isDefault() then table.insert(list, { "Reset to " .. consoleValue(Config.GetDefault(key)), resetRow }) end
+			return list
+		end
+	end
+	return r
+end
+
+local function ensureAdvanced()
+	local keys = clientCvars()
+	if #keys == S.advancedCount then return end
+	S.advancedCount = #keys
+
+	-- Out with the old rows, and whatever they were listening to.
+	local keep = {}
+	for _, r in ipairs(Rows) do
+		if r.page == advancedPage then
+			for _, fn in ipairs(r.cleanup or {}) do pcall(fn) end
+			r.frame:Destroy()
+		else
+			table.insert(keep, r)
+		end
+	end
+	table.clear(Rows)
+	for _, r in ipairs(keep) do table.insert(Rows, r) end
+	table.clear(advancedPage.rows)
+	for _, inst in ipairs(advancedPage.built) do inst:Destroy() end
+	table.clear(advancedPage.built)
+
+	local grouped, order = {}, {}
+	for _, key in ipairs(keys) do
+		local name = groupOf(key)
+		if not grouped[name] then grouped[name] = {} table.insert(order, name) end
+		table.insert(grouped[name], key)
+	end
+	table.sort(order)
+
+	local saved = { build.page, build.section }
+	build.page = advancedPage
+	for _, name in ipairs(order) do
+		section(("%s  (%d)"):format(name, #grouped[name]))
+		for _, key in ipairs(grouped[name]) do advancedRow(key) end
+	end
+	build.page, build.section = saved[1], saved[2]
+end
 
 --=====================================================================
--- AUDIO
+-- DETAILS PANE
 --=====================================================================
 
-newTab("Audio")
-section("Audio", "Levels")
+local function labelFor(cvar)
+	local r = CvarRow[cvar]
+	return r and r.label or cvar
+end
 
-cvarSlider("Audio", "volume", "Master volume", nil, 0, 1, 0.05, two)
-cvarSlider("Audio", "snd_impact_volume", "Impacts", nil, 0, 1, 0.05, two)
-cvarSlider("Audio", "cl_ambience_volume", "Ambience", "The sound of where you are: each region's loop and one-shots.", 0, 1, 0.05, two)
+local function setText(label, text)
+	label.Text = text or ""
+	label.Visible = text ~= nil and text ~= ""
+end
 
-section("Audio", "Feedback")
+local function setFacts(list)
+	list = list or {}
+	for i, line in ipairs(UI.facts) do
+		local f = list[i]
+		line.frame.Visible = f ~= nil
+		if f then
+			line.key.Text = f[1]
+			line.value.Text = f[2]
+		end
+	end
+	UI.factsFrame.Visible = #list > 0
+	UI.rule.Visible = #list > 0
+end
 
-cvarToggle("Audio", "snd_hitsound", "Hit sound", "A tone when you damage someone.")
-cvarSlider("Audio", "snd_hitsound_volume", "Hit sound volume", nil, 0, 1, 0.05, two)
-cvarSlider("Audio", "cl_falldamageVolume", "Fall damage sound", "Played when a landing hurts.", 0, 1, 0.05, two)
+local function setActions(list)
+	list = list or {}
+	for i, b in ipairs(UI.actions) do
+		local a = list[i]
+		b.Visible = a ~= nil
+		UI.actionFns[i] = nil
+		if a then
+			b.Text = a[1]
+			local fn = a[2]
+			UI.actionFns[i] = function()
+				if fn == resetRow then resetRow(S.inspected) else fn() end
+				refreshSoon()
+			end
+		end
+	end
+end
 
-section("Audio", "Simulation")
+local function cvarFacts(r)
+	local list = { { "Console", r.cvar } }
+	local value, default = Config.Values[r.cvar], Config.GetDefault(r.cvar)
+	if r.options then
+		local function name(v)
+			for _, opt in ipairs(r.options) do if opt.value == v then return opt.label end end
+			return show(v)
+		end
+		table.insert(list, { "Now", name(value) })
+		table.insert(list, { "Default", name(default) })
+	elseif r.range and r.range[3] then
+		table.insert(list, { "Now", r.range[3](value) })
+		table.insert(list, { "Default", r.range[3](default) })
+		table.insert(list, { "Range", r.range[3](r.range[1]) .. " to " .. r.range[3](r.range[2]) })
+	else
+		table.insert(list, { "Now", show(value) })
+		table.insert(list, { "Default", show(default) })
+	end
+	return list
+end
 
-cvarToggle("Audio", "snd_acousticSim", "Acoustic simulation",
-	"Occlusion and reverb from the geometry around each sound.")
+paintInspector = function()
+	local r = S.inspected
+	if r and not r.frame.Parent then r = nil end
 
---=====================================================================
--- NETWORK
---=====================================================================
-
-newTab("Network")
-section("Network", "Interpolation")
-
-cvarSlider("Network", "cl_interp", "Interpolation buffer",
-	"Seconds other players are drawn behind. Higher is smoother, later.",
-	0, 0.3, 0.005, function(v) return string.format("%.3f", v) end)
-
-cvarToggle("Network", "cl_extrapolate", "Extrapolate",
-	"Guess ahead when a packet is late instead of freezing.")
-
---=====================================================================
--- DEBUG
---=====================================================================
--- A sub-tab of Network in the rail's order, and gated on cl_developer with
--- the console: "developer menu" meaning the console but not the debug
--- overlays would be a distinction nobody asked for.
---
--- These are all overlays and readouts. Nothing here changes how the game
--- plays, which is why they are CLIENT cvars a player may set freely -- the
--- things that WOULD change play (cl_spray_debug and friends) are CHEAT
--- flagged, would be refused by Config.Set, and are deliberately not listed:
--- a control that silently does nothing is worse than no control.
-
-newTab("Debug", true)
-table.insert(devTabs, "Debug")
-
-section("Debug", "Overlays")
-
-cvarToggle("Debug", "cl_debugHud", "Debug HUD",
-	"Position, speed, stance and the rest, top left.")
-cvarToggle("Debug", "cl_debugGraph", "Frame graph")
-cvarSlider("Debug", "cl_debugGraphScale", "Graph ceiling",
-	"Studs per second at the top of the graph. 0 scales to whatever is happening.",
-	0, 400, 5, function(v) return string.format("%d", v) end)
-cvarToggle("Debug", "cl_debugWeapon", "Weapon panel",
-	"Spread, recoil and the state of the gun in your hands.")
-
-section("Debug", "In the world")
-
-cvarToggle("Debug", "cl_showbody", "Show the movement box",
-	"The invisible box you actually move as, drawn solid. Not your body.")
-cvarToggle("Debug", "cl_debugHull", "Draw collision hull",
-	"The box the movement code actually collides with, which is not the model.")
-cvarToggle("Debug", "cl_debugVectors", "Draw movement vectors",
-	"Velocity, wish direction and the ground normal.")
-cvarToggle("Debug", "cl_vehicle_debug", "Vehicle rays",
-	"Suspension casts and tyre forces on the car you are driving.")
-
-section("Debug", "Server")
-
-cvarToggle("Debug", "cl_serverDebug", "Server panel",
-	"What the server thinks is happening, beside what you think is.")
-cvarToggle("Debug", "cl_serverDebugPlayers", "Per-player rows",
-	"Needs sv_cheats on the server; without it the server sends nothing.")
-cvarSlider("Debug", "cl_serverDebugScale", "Server panel scale", nil,
-	0.5, 2, 0.05, two)
-
-section("Debug", "Movement")
-
-cvarToggle("Debug", "mv_debugStops", "Warn on lost speed",
-	"Prints to the console when a collision eats most of your velocity.")
-
-section("Debug", "Collision")
-
-cvarToggle("Debug", "mv_collisionFidelity", "Collide with real shapes",
-	"Off, a part that is not a box is collided with as the box that bounds " ..
-	"it. A wedge's box is twice the wedge, so the half you surf on counts " ..
-	"as solid -- which is what stopped surf working. On is the real shape, " ..
-	"a mesh's collision fidelity included.")
-
-cvarToggle("Debug", "mv_respectCanCollide", "Honour CanCollide",
-	"Off, a decorative non-colliding part is still a wall to the movement " ..
-	"sweeps. Left here because a map built against the old behaviour can " ..
-	"rely on surfaces that are not meant to be solid.")
-
-refreshDevTabs()
-Config.OnChange("cl_developer", refreshDevTabs)
-
---=====================================================================
--- FOOTER
---=====================================================================
-
-local footer = Instance.new("Frame")
-footer.BackgroundTransparency = 1
-footer.AnchorPoint = Vector2.new(0, 1)
-footer.Position = UDim2.new(0, 0, 1, 0)
-footer.Size = UDim2.new(1, 0, 0, FOOTER_H)
-footer.Parent = panel
-Kit.Pad(footer, 12, 22, 22, 12)
-
--- Parented to the panel, not to the padded footer, or the hairline would be
--- inset by the padding and stop reading as a divider.
-local footerRule = Instance.new("Frame")
-footerRule.BackgroundColor3 = C.lineSoft
-footerRule.BorderSizePixel = 0
-footerRule.AnchorPoint = Vector2.new(0, 1)
-footerRule.Position = UDim2.new(0, 0, 1, -FOOTER_H)
-footerRule.Size = UDim2.new(1, 0, 0, 1)
-footerRule.Parent = panel
-
-local footerButtons = Instance.new("Frame")
-footerButtons.BackgroundTransparency = 1
-footerButtons.Size = UDim2.fromScale(1, 1)
-footerButtons.Parent = footer
-
-local footerLayout = Kit.List(footerButtons, 10, Enum.FillDirection.Horizontal)
-footerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-footerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-
-local function resetPage()
-	if current == "Controls" then
-		if Input then
-			Input.UnbindAll()
-			Input.BindDefaults()
+	if not r then
+		setText(UI.warn, nil)
+		setText(UI.needs, nil)
+		setFacts(nil)
+		setActions(nil)
+		if S.searching then
+			local count = #S.moved
+			UI.crumb.Text = "SEARCH"
+			setText(UI.title, count == 1 and "1 setting" or ("%d settings"):format(count))
+			setText(UI.desc, ("match \"%s\". Point at one to read about it; click a heading to open its page."):format(UI.search.Text))
+			setText(UI.extra, nil)
+			return
+		end
+		local pg = S.current
+		if not pg then return end
+		UI.crumb.Text = string.upper(pg.group or "")
+		setText(UI.title, pg.title)
+		setText(UI.desc, pg.blurb)
+		local countable = 0
+		for _, row in ipairs(pg.rows) do
+			if row.isDefault and not row.noCount then countable += 1 end
+		end
+		if countable > 0 and not pg.uncounted then
+			setText(UI.extra, pg.changed == 0 and "Everything here is at its default."
+				or ("%d of %d changed here."):format(pg.changed, countable))
+		else
+			setText(UI.extra, nil)
 		end
 		return
 	end
 
-	-- Config.GetDefault is the shipped value, so this restores what the game
-	-- came with rather than what it happened to be when the panel opened.
-	for _, cvar in ipairs(pageCvars[current] or {}) do
-		local default = Config.GetDefault(cvar)
-		if default ~= nil then Config.Set(cvar, default) end
+	UI.crumb.Text = string.upper(r.page.title .. (r.section and ("  ›  " .. r.section) or ""))
+	setText(UI.title, r.label)
+	setText(UI.desc, r.desc)
+	setText(UI.extra, r.extra and r.extra() or nil)
+	setText(UI.warn, r.lock or (r.warn and r.warn()) or nil)
+	setText(UI.needs, (r.needs and not active(Config.Values[r.needs]))
+		and ("Only matters while \"%s\" is on."):format(labelFor(r.needs)) or nil)
+
+	if r.facts then
+		setFacts(r.facts())
+	elseif r.cvar then
+		setFacts(cvarFacts(r))
+	else
+		setFacts(nil)
+	end
+
+	if r.actions then
+		setActions(r.actions())
+	elseif r.isDefault and r.cvar and not r.isDefault() and not r.lock then
+		local text = r.range and r.range[3] and r.range[3](Config.GetDefault(r.cvar))
+			or show(Config.GetDefault(r.cvar))
+		if r.options then
+			for _, opt in ipairs(r.options) do
+				if opt.value == Config.GetDefault(r.cvar) then text = opt.label end
+			end
+		end
+		setActions({ { "Reset to " .. text, resetRow } })
+	else
+		setActions(nil)
 	end
 end
 
-local reset = Kit.Button(footerButtons, "Reset this page", "normal", resetPage)
-reset.Size = UDim2.new(0, 140, 0, 34)
-reset.LayoutOrder = 1
+inspect = function(r)
+	if S.inspected ~= r then
+		if S.inspected and S.inspected.frame then
+			Kit.Tween(S.inspected.frame, Kit.HOVER, { BackgroundTransparency = 1 })
+		end
+		S.inspected = r
+		if r then Kit.Tween(r.frame, Kit.HOVER, { BackgroundTransparency = 0.55 }) end
+	end
+	paintInspector()
+end
 
-local open = false
+resetRow = function(r)
+	if not r or not r.reset then return end
+	r.reset()
+	if r.paint then r.paint() end
+	notify(("%s is back to its default."):format(r.label))
+	refreshSoon()
+end
 
-local escapeListener   -- assigned below; declared here for hide()
-local stepTab          -- defined with hide(); used by the open listener
+--=====================================================================
+-- STATUS, COUNTS, NOTICES
+--=====================================================================
+
+local function saveState()
+	if not SettingsSave or not SettingsSave.Status then
+		return "Settings last until you leave.", C.faint, "There is no save module here, so settings last until you leave."
+	end
+	local st = SettingsSave.Status()
+	if st.state == "unavailable" then
+		return "Not saving: the save service did not answer.", C.warn,
+			"The server never answered, so nothing is being kept. Changes last until you leave."
+	end
+	if st.state == "loading" then
+		return "Loading your saved settings...", C.warn, "Your saved settings are on their way from the server."
+	end
+	if Config.Values.cl_save_settings == false then
+		return "Not saving: turned off under Changes.", C.faint,
+			"Saving is off. What was saved before stays saved and comes back next time; changes from now on are not kept."
+	end
+	if st.store == "off" then
+		return "This server does not save settings.", C.faint, "This server has saving turned off (sv_save 0). Changes last until you leave."
+	end
+	if st.store == "memory" then
+		return "Kept for this session only.", C.warn,
+			"This server cannot reach saved data -- a Studio test without API access, most likely -- so changes last until you leave."
+	end
+	if st.state == "pending" then
+		return "Saving...", C.warn, "Your latest change is about to be saved."
+	end
+	return "Saved to your account.", C.good,
+		"Your settings and key binds are saved to your account a couple of seconds after each change, and come back when you join any server of this game."
+end
+
+local function paintStatus()
+	local text, colour, long = saveState()
+	if UI.saveCard then UI.saveCard.Text = long end
+	if S.notice and os.clock() < S.noticeUntil then
+		UI.status.Text = S.notice
+		UI.status.TextColor3 = S.noticeColour or C.text
+		UI.statusDot.BackgroundColor3 = S.noticeColour or C.accent
+		return
+	end
+	local total = S.total or 0
+	UI.status.Text = text .. "   ·   " .. (total == 0 and "everything at its defaults"
+		or (total == 1 and "1 setting changed" or ("%d settings changed"):format(total)))
+	UI.status.TextColor3 = C.dim
+	UI.statusDot.BackgroundColor3 = colour
+end
+
+notify = function(text, colour)
+	S.notice, S.noticeColour, S.noticeUntil = text, colour, os.clock() + 4
+	paintStatus()
+end
+
+local function paintBadge(pg)
+	if S.searching then
+		pg.badge.Visible = pg.matches > 0
+		pg.badge.Text = tostring(pg.matches)
+		pg.badge.TextColor3 = C.text
+		pg.badge.BackgroundColor3 = C.line
+		pg.label.TextColor3 = (S.current == pg) and C.text or (pg.matches > 0 and C.dim or C.faint)
+	else
+		pg.badge.Visible = pg.changed > 0
+		pg.badge.Text = tostring(pg.changed)
+		pg.badge.TextColor3 = C.accent
+		pg.badge.BackgroundColor3 = C.accent
+		pg.label.TextColor3 = (S.current == pg) and C.text or C.dim
+	end
+end
+
+local function paintResetPage()
+	local n = S.current and S.current.changed or 0
+	if S.searching or not S.current or S.current.uncounted then n = 0 end
+	if S.armed and n > 0 then
+		UI.resetPage.Text = ("Reset %d? Click again"):format(n)
+		UI.resetPage.TextColor3 = C.danger
+	else
+		S.armed = false
+		UI.resetPage.Text = n > 0 and ("Reset page (%d)"):format(n) or "Reset page"
+		UI.resetPage.TextColor3 = n > 0 and C.text or C.faint
+	end
+end
+
+-- Every changed setting, wherever it lives, as a list with its value and
+-- default. Rebuilt while the Changes page is showing.
+local function rebuildChanges()
+	if not UI.diff then return end
+	for _, child in ipairs(UI.diff:GetChildren()) do
+		if child:IsA("GuiObject") then child:Destroy() end
+	end
+	local n = 0
+	for _, pg in ipairs(PageList) do
+		for _, r in ipairs(pg.rows) do
+			local counts = r.isDefault and not r.noCount and not (pg.advanced and r.twin) and not r.lock
+			if counts and not r.isDefault() then
+				n += 1
+				local line = make("Frame", {
+					BackgroundColor3 = C.raised, BackgroundTransparency = 0.7, BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 0, 34), LayoutOrder = n, Parent = UI.diff,
+				})
+				Kit.Corner(line, 6)
+				local go = make("TextButton", {
+					AutoButtonColor = false, BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, -10, 1, 0),
+					Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.text,
+					TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+					RichText = true,
+					Text = ('<font color="#848B98">%s  ›</font>  %s'):format(rich(pg.title), rich(r.label)),
+					Parent = line,
+				})
+				local now = r.valueText and r.valueText() or (r.cvar and (r.range and r.range[3]
+					and r.range[3](Config.Values[r.cvar]) or show(Config.Values[r.cvar]))) or ""
+				local was = r.defaultText and r.defaultText() or (r.cvar and (r.range and r.range[3]
+					and r.range[3](Config.GetDefault(r.cvar)) or show(Config.GetDefault(r.cvar)))) or ""
+				local value = Kit.Label(line, ("%s  <font color=\"#58606A\">was %s</font>"):format(rich(now), rich(was)), C.warn, 12)
+				value.Font = Enum.Font.Code
+				value.Position = UDim2.new(0.5, 4, 0, 0)
+				value.Size = UDim2.new(0.5, -86, 1, 0)
+				value.TextTruncate = Enum.TextTruncate.AtEnd
+				local undo = Kit.Button(line, "Reset", "normal", function() resetRow(r) end)
+				undo.AnchorPoint = Vector2.new(1, 0.5)
+				undo.Position = UDim2.new(1, -6, 0.5, 0)
+				undo.Size = UDim2.fromOffset(64, 24)
+				undo.TextSize = 12
+				go.MouseEnter:Connect(function() Kit.Tween(go, Kit.HOVER, { TextColor3 = C.accent }) end)
+				go.MouseLeave:Connect(function() Kit.Tween(go, Kit.HOVER, { TextColor3 = C.text }) end)
+				local target = r
+				go.Activated:Connect(function()
+					selectPage(target.page)
+					task.defer(function()
+						local fr = target.page.frame
+						local scale = (panel:FindFirstChildOfClass("UIScale") or { Scale = 1 }).Scale
+						local y = (target.frame.AbsolutePosition.Y - fr.AbsolutePosition.Y) / scale + fr.CanvasPosition.Y
+						fr.CanvasPosition = Vector2.new(0, math.max(0, y - fr.AbsoluteSize.Y / scale * 0.35))
+						inspect(target)
+					end)
+				end)
+			end
+		end
+	end
+	if n == 0 then
+		local none = Kit.Label(UI.diff, "Nothing. Every setting and key is as the game ships it.", C.faint, 13)
+		none.Size = UDim2.new(1, 0, 0, 30)
+		Kit.Pad(none, 0, 10, 10, 0)
+		none.LayoutOrder = 1
+	end
+end
+
+local function refreshAll()
+	S.dirty = false
+	local total = 0
+	for _, pg in ipairs(PageList) do
+		local n = 0
+		for _, r in ipairs(pg.rows) do
+			local changed = r.isDefault ~= nil and not r.isDefault()
+			r.dot.Visible = changed and not r.lock
+			if changed and not r.noCount and not r.lock then
+				n += 1
+				if not (pg.advanced and r.twin) then total += 1 end
+			end
+			if r.needs then
+				r.title.TextColor3 = active(Config.Values[r.needs]) and C.text or C.faint
+			end
+		end
+		-- Every setting duplicates the curated pages; its count is only the
+		-- settings that live nowhere else.
+		if pg.advanced then
+			n = 0
+			for _, r in ipairs(pg.rows) do
+				if not r.twin and r.isDefault and not r.isDefault() then n += 1 end
+			end
+		end
+		pg.changed = n
+		paintBadge(pg)
+	end
+	S.total = total
+	-- The Changes page's count is everything, wherever it is.
+	changesPage.changed = total
+	paintBadge(changesPage)
+	paintStatus()
+	paintResetPage()
+	if S.current == changesPage then rebuildChanges() end
+	if S.open then paintInspector() end
+end
+
+refreshSoon = function()
+	if S.dirty or not S.open then return end
+	S.dirty = true
+	task.defer(refreshAll)
+end
+
+Config.OnAnyChange(function() refreshSoon() end)
+
+--=====================================================================
+-- NAVIGATION AND SEARCH
+--=====================================================================
+
+local function restoreRows()
+	for _, r in ipairs(S.moved) do
+		r.frame.Parent = r.home
+		r.frame.LayoutOrder = r.order
+	end
+	table.clear(S.moved)
+	for _, h in ipairs(S.headers) do h:Destroy() end
+	table.clear(S.headers)
+end
+
+local function clearSearch()
+	if S.clearing then return end
+	S.clearing = true
+	restoreRows()
+	S.searching = false
+	UI.results.Visible = false
+	UI.searchClear.Visible = false
+	UI.searchHint.Visible = true
+	if UI.search.Text ~= "" then UI.search.Text = "" end
+	S.clearing = false
+	if S.current then S.current.frame.Visible = true end
+	for _, pg in ipairs(PageList) do paintBadge(pg) end
+	paintResetPage()
+	paintInspector()
+end
+
+selectPage = function(pg)
+	if not pg then return end
+	if S.searching then clearSearch() end
+	S.current = pg
+	S.armed = false
+	for _, p in ipairs(PageList) do
+		local on = p == pg
+		p.frame.Visible = on
+		p.bar.Visible = on
+		Kit.Tween(p.button, Kit.HOVER, { BackgroundTransparency = on and 0.3 or 1 })
+		paintBadge(p)
+	end
+	if pg == advancedPage then ensureAdvanced() refreshAll() end
+	if pg == changesPage then rebuildChanges() end
+	if S.inspected then
+		if S.inspected.frame then Kit.Tween(S.inspected.frame, Kit.HOVER, { BackgroundTransparency = 1 }) end
+		S.inspected = nil
+	end
+	paintInspector()
+	paintResetPage()
+end
+
+local function headerFor(pg, sectionName, order)
+	local h = make("TextButton", {
+		AutoButtonColor = false, BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 34), LayoutOrder = order, Selectable = false,
+		Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.faint,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom,
+		Text = string.upper(pg.title .. (sectionName and ("  ›  " .. sectionName) or "")),
+		Parent = UI.results,
+	})
+	Kit.Pad(h, 0, 8, 8, 6)
+	h.MouseEnter:Connect(function() Kit.Tween(h, Kit.HOVER, { TextColor3 = C.accent }) end)
+	h.MouseLeave:Connect(function() Kit.Tween(h, Kit.HOVER, { TextColor3 = C.faint }) end)
+	h.Activated:Connect(function() selectPage(pg) end)
+	table.insert(S.headers, h)
+end
+
+local function haystack(r)
+	if not r.hay then
+		r.hay = string.lower(table.concat({
+			r.label or "", r.desc or "", r.cvar or "", r.command or "",
+			r.page.title, r.section or "", r.keywords or "",
+		}, " "))
+	end
+	if r.search then return r.hay .. " " .. r.search() end
+	return r.hay
+end
+
+local function runSearch(query)
+	restoreRows()
+	local q = string.lower(query:match("^%s*(.-)%s*$") or "")
+	if q == "" then clearSearch() return end
+
+	S.searching = true
+	UI.searchClear.Visible = true
+	UI.searchHint.Visible = false
+	local words = {}
+	for word in q:gmatch("%S+") do table.insert(words, word) end
+
+	local order = 0
+	for _, pg in ipairs(PageList) do
+		pg.matches = 0
+		local lastSection = false
+		for _, r in ipairs(pg.rows) do
+			-- A setting on a curated page is found there, not twice.
+			if not (pg.advanced and r.twin) then
+				local hay = haystack(r)
+				local hit = true
+				for _, word in ipairs(words) do
+					if not hay:find(word, 1, true) then hit = false break end
+				end
+				if hit then
+					if r.section ~= lastSection then
+						order += 1
+						headerFor(pg, r.section, order)
+						lastSection = r.section
+					end
+					order += 1
+					r.frame.LayoutOrder = order
+					r.frame.Parent = UI.results
+					table.insert(S.moved, r)
+					pg.matches += 1
+				end
+			end
+		end
+	end
+
+	if #S.moved == 0 then
+		local none = Kit.Label(UI.results, ("Nothing matches \"%s\". Try fewer words, or a console name such as sensitivity. In the console, find %s searches commands too.")
+			:format(query, words[1] or ""), C.faint, 13)
+		none.Size = UDim2.new(1, 0, 0, 0)
+		none.AutomaticSize = Enum.AutomaticSize.Y
+		none.TextWrapped = true
+		none.LayoutOrder = 1
+		Kit.Pad(none, 16, 8, 8, 0)
+		table.insert(S.headers, none)
+	end
+
+	for _, pg in ipairs(PageList) do pg.frame.Visible = false paintBadge(pg) end
+	UI.results.Visible = true
+	UI.results.CanvasPosition = Vector2.zero
+	if S.inspected then
+		Kit.Tween(S.inspected.frame, Kit.HOVER, { BackgroundTransparency = 1 })
+		S.inspected = nil
+	end
+	paintResetPage()
+	paintInspector()
+end
+
+UI.search:GetPropertyChangedSignal("Text"):Connect(function()
+	if S.clearing then return end
+	if S.stripSlash then
+		S.stripSlash = false
+		if UI.search.Text == "/" then UI.search.Text = "" return end
+	end
+	if not S.advancedBuilt then
+		S.advancedBuilt = true
+		ensureAdvanced()
+	end
+	runSearch(UI.search.Text)
+end)
+UI.searchClear.Activated:Connect(function() clearSearch() end)
+
+-- The next or previous page, for the shoulder buttons.
+local function stepPage(direction)
+	if #PageList == 0 then return end
+	local at = table.find(PageList, S.current) or 1
+	at = (at - 1 + direction) % #PageList + 1
+	selectPage(PageList[at])
+	if GuiService.SelectedObject then GuiService.SelectedObject = PageList[at].button end
+end
+
+--=====================================================================
+-- RESET BUTTONS
+--=====================================================================
+
+UI.resetPage.Activated:Connect(function()
+	local pg = S.current
+	if not pg or S.searching or pg.uncounted then return end
+	if (pg.changed or 0) == 0 then
+		notify("Nothing to reset on this page.")
+		return
+	end
+	-- Asked twice: a page of keybinds is a lot to lose to one stray click.
+	if not S.armed then
+		S.armed = true
+		paintResetPage()
+		task.delay(3, function()
+			if S.armed then S.armed = false paintResetPage() end
+		end)
+		return
+	end
+	S.armed = false
+	local n = 0
+	for _, r in ipairs(pg.rows) do
+		if r.isDefault and r.reset and not r.lock and not (pg.advanced and r.twin) and not r.isDefault() then
+			r.reset()
+			n += 1
+		end
+	end
+	for _, r in ipairs(bindRows) do r.paint() end
+	notify(("%s: %d back to the defaults."):format(pg.title, n))
+	refreshSoon()
+end)
+
+UI.resetEvery.Activated:Connect(function()
+	if not S.everyArmed then
+		S.everyArmed = true
+		UI.resetEvery.Text = "Sure? Click again"
+		task.delay(3, function()
+			if S.everyArmed then
+				S.everyArmed = false
+				UI.resetEvery.Text = "Reset everything"
+			end
+		end)
+		return
+	end
+	S.everyArmed = false
+	UI.resetEvery.Text = "Reset everything"
+	local n = 0
+	for _, key in ipairs(clientCvars()) do
+		if key ~= "cl_save_settings" and not same(Config.Values[key], Config.GetDefault(key)) then
+			Config.Set(key, Config.GetDefault(key))
+			n += 1
+		end
+	end
+	if Input then
+		Input.UnbindAll()
+		Input.BindDefaults()
+	end
+	notify(("Every setting back to the defaults (%d changed), and every key."):format(n), C.good)
+	refreshSoon()
+end)
+
+--=====================================================================
+-- OPEN / CLOSE
+--=====================================================================
+
+local escapeListener
 
 local function hide()
-	if not open then return end
-	open = false
+	if not S.open then return end
+	S.open = false
 	if escapeListener then escapeListener:Disconnect() escapeListener = nil end
+	if S.searching then clearSearch() end
+	if SettingsSave and SettingsSave.Flush then pcall(SettingsSave.Flush) end
 	closePanel()
 	-- A pad's selection goes back to the button that opened the panel,
 	-- rather than staying on a row that is no longer on screen.
@@ -1145,82 +2288,77 @@ local function hide()
 	end
 end
 
--- The next or previous tab that is showing (developer tabs can be hidden).
-function stepTab(direction)
-	if #tabList == 0 then return end
-	local at = table.find(tabList, current) or 1
-	for _ = 1, #tabList do
-		at = (at - 1 + direction) % #tabList + 1
-		local tab = tabs[tabList[at]]
-		if tab and tab.button.Visible then
-			selectTab(tabList[at], true)
-			if GuiService.SelectedObject then GuiService.SelectedObject = tab.button end
-			return
-		end
-	end
+UI.done.Activated:Connect(hide)
+UI.close.Activated:Connect(hide)
+
+local function paintTips()
+	local pad = Input and Input.UsingPad and Input.UsingPad()
+	UI.tips.Text = pad
+		and "Select a setting to read about it here. LB / RB change page; B closes."
+		or "Point at a setting to read about it here. A blue dot marks one you changed: click the dot to put it back. / searches."
 end
 
-local done = Kit.Button(footerButtons, "OK", "primary", function() hide() end)
-done.Size = UDim2.new(0, 100, 0, 34)
-done.LayoutOrder = 2
-closeBox.Activated:Connect(function() hide() end)
-
---=====================================================================
--- OPEN / CLOSE
---=====================================================================
-
--- DELIBERATELY NOT CLOSED by a click on the scrim, unlike the quit prompt.
---
--- The pointer leaves this panel constantly -- every slider drag that runs
--- past the end of its bar ends outside it -- and losing a page of settings to
--- a stray click is the most irritating thing a settings menu can do. It
--- closes on Done, on Escape, and when the menu behind it closes.
---
--- The scrim still SWALLOWS the click, which is the other half of its job:
--- without it a click beside the panel would reach the menu buttons behind.
 button.Activated:Connect(function()
-	if open then return end
-	open = true
+	if S.open then return end
+	S.open = true
 	openPanel()
+	paintTips()
+
+	-- Every time: a pack that started since may have defined settings.
+	S.advancedBuilt = true
+	ensureAdvanced()
+	selectPage(S.current or PageList[1])
+	refreshAll()
 
 	escapeListener = UserInputService.InputBegan:Connect(function(input, processed)
-		-- Escape is CaptureNextInput's cancel, and a rebind prompt is the one
-		-- place it must not also close the panel: you would press Escape to
-		-- back out of "press a key" and lose the whole page with it. The same
-		-- goes for every pad button, which a rebind is waiting for.
-		if capturing then return end
-
-		-- A CONTROLLER: B backs out, the shoulder buttons walk the tabs.
+		-- A rebind is waiting for exactly these keys: Escape cancels it there,
+		-- and must not also close the panel.
+		if S.capturing then return end
 		local kc = input.KeyCode
+
 		if kc == Enum.KeyCode.ButtonB then
-			hide()
+			if S.searching then clearSearch() else hide() end
 			return
 		elseif kc == Enum.KeyCode.ButtonL1 or kc == Enum.KeyCode.ButtonR1 then
-			stepTab(kc == Enum.KeyCode.ButtonR1 and 1 or -1)
+			stepPage(kc == Enum.KeyCode.ButtonR1 and 1 or -1)
 			return
 		end
 
-		if processed then return end
-		if kc ~= Enum.KeyCode.Escape then return end
-		hide()
+		if kc == Enum.KeyCode.Escape then
+			-- Out of the search first, then out of the panel.
+			if S.searching or UI.search:IsFocused() then
+				UI.search:ReleaseFocus()
+				clearSearch()
+				return
+			end
+			local focused = UserInputService:GetFocusedTextBox()
+			if focused and focused ~= UI.search then return end
+			hide()
+			return
+		end
+
+		if processed or UserInputService:GetFocusedTextBox() then return end
+		local ctrl = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+			or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+		if kc == Enum.KeyCode.Slash or (ctrl and kc == Enum.KeyCode.F) then
+			S.stripSlash = kc == Enum.KeyCode.Slash
+			task.defer(function() UI.search:CaptureFocus() end)
+		end
 	end)
 
 	-- Picked from the pad, the selection moves into the panel with it.
 	if GuiService.SelectedObject then
 		task.defer(function()
-			local tab = tabs[current or "Controls"]
-			if open and tab then GuiService.SelectedObject = tab.button end
+			if S.open and S.current then GuiService.SelectedObject = S.current.button end
 		end)
 	end
 
-	-- Deferred one frame: the marker is positioned from the tab button's
-	-- ABSOLUTE placement, and on the first open the rail has not been laid
-	-- out yet, so it would land at the top of the panel.
-	task.defer(function()
-		if not current then
-			selectTab("Controls", false)
-		else
-			selectTab(current, false)
+	-- The footer's save state and any live readout, while open.
+	task.spawn(function()
+		while S.open do
+			paintStatus()
+			if S.inspected and S.inspected.live then paintInspector() end
+			task.wait(0.5)
 		end
 	end)
 end)
