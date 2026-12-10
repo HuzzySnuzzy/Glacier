@@ -283,6 +283,25 @@ The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a
 ServerScriptService module is not.
 
+## Classes, projectiles and gear
+
+A weapon can say which class it fights as (`class = "rogue"`), throw or
+fire something that flies (`projectile = { speed, gravity, ... }`; with
+`heal` it is a healer's heal-or-harm bolt), and an item can be **gear**,
+worn rather than held:
+
+```lua
+gear = {
+	slot = "head",   -- head, body, legs or accessory
+	bonuses = { rogue = { damage = 0.1, stealth = 100 } },
+},
+```
+
+The engine does not wear gear by itself: a pack's system decides how it goes
+on, then calls `Glacier.SetClassBonus(plr, source, gear.bonuses)` (Entropy
+Station: Wear in the bag). An item with `material = n` is worth n at an
+engineer's depot. All of it is in [CLASSES.md](CLASSES.md).
+
 ## Ammo
 
 Guns reload from **ammo by class**, not by calibre: one pool per class of

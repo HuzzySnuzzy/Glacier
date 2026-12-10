@@ -321,7 +321,8 @@ end
 -- A turret: a Base that stays and a Head model (with a Muzzle attachment)
 -- the clients turn towards what it aims at.
 local function makeTurret(site)
-	local model = fromTemplate(site:GetAttribute("TurretModel") or "TurretModel")
+	local named = site:GetAttribute("TurretModel")
+	local model = fromTemplate((type(named) == "string" and named ~= "") and named or "TurretModel")
 	-- Stood on the site's floor, turned as the site is turned.
 	local cf = site:IsA("BasePart") and site.CFrame or site:GetPivot()
 	local _, yaw = cf:ToEulerAnglesYXZ()
@@ -365,6 +366,7 @@ local function makeSite(plr, position)
 	p.Transparency = 0.6
 	p.CFrame = CFrame.new(position + Vector3.new(0, 0.1, 0))
 	p:SetAttribute("Owner", plr.UserId)
+	p:SetAttribute("EngineerMade", true)
 	CollectionService:AddTag(p, TAG.site)
 	p.Parent = folderOf("Turrets")
 	return p
@@ -388,6 +390,7 @@ local function makeStation(plr, cf)
 	end
 	model:PivotTo(cf)
 	model:SetAttribute("Owner", plr.UserId)
+	model:SetAttribute("EngineerMade", true)
 	CollectionService:AddTag(model, TAG.station)
 	model.Parent = folderOf("Drones")
 	return model
@@ -501,7 +504,9 @@ local function countOwned(plr)
 end
 
 local function costOf(site)
-	return tonumber(site:GetAttribute("Cost")) or num("sv_turret_cost", 5)
+	local cost = tonumber(site:GetAttribute("Cost"))
+	if cost and cost > 0 then return cost end
+	return num("sv_turret_cost", 5)
 end
 
 -- The nearest empty site this station serves.
@@ -552,6 +557,20 @@ end
 
 local HOVER = Vector3.new(0, 3, 0)
 
+-- The turret on a site, now. TurretBuilt on the site says it stands: a
+-- save keeps it, and a map can set it to start with one built.
+local function putTurret(site)
+	local turret = makeTurret(site)
+	turret:SetAttribute("Owner", site:GetAttribute("Owner"))
+	turret:SetAttribute("Weapon", site:GetAttribute("Weapon"))
+	turretOfSite[site] = turret
+	site:SetAttribute("TurretBuilt", true)
+	if site:IsA("BasePart") and site.Name == "TurretSite" and site:GetAttribute("Owner") ~= nil then
+		site.Transparency = 1
+	end
+	return turret
+end
+
 local function buildAt(drone, site, owner)
 	local seconds = (tonumber(site:GetAttribute("BuildTime")) or num("sv_turret_buildtime", 6))
 		/ math.max(1 + Classes.Bonus(owner, "engineer", "buildSpeed"), 0.1)
@@ -572,13 +591,7 @@ local function buildAt(drone, site, owner)
 	drone:SetAttribute("Building", nil)
 	site:SetAttribute("Building", nil)
 	site:SetAttribute("BuildProgress", nil)
-	local turret = makeTurret(site)
-	turret:SetAttribute("Owner", site:GetAttribute("Owner"))
-	turret:SetAttribute("Weapon", site:GetAttribute("Weapon"))
-	turretOfSite[site] = turret
-	if site:IsA("BasePart") and site.Name == "TurretSite" and site:GetAttribute("Owner") ~= nil then
-		site.Transparency = 1
-	end
+	putTurret(site)
 	return true
 end
 
@@ -780,20 +793,29 @@ task.spawn(function()
 				turretOfSite[site] = nil
 			elseif not turret.Parent then
 				turretOfSite[site] = nil
+				site:SetAttribute("TurretBuilt", nil)
 				if site:IsA("BasePart") and site.Name == "TurretSite" and site:GetAttribute("Owner") ~= nil then
 					site.Transparency = 0.6
 				end
+			end
+		end
+		-- Sites that say a turret stands on them (a save, a map) get it.
+		for _, site in ipairs(tagged(TAG.site)) do
+			if site:GetAttribute("TurretBuilt") == true and not turretOfSite[site] and not reserved[site] then
+				putTurret(site)
 			end
 		end
 		GameClock.Wait(1)
 	end
 end)
 
--- An engineer who leaves takes their station, drones, sites and turrets.
+-- An engineer who leaves takes the station and sites this script made for
+-- them (and the turrets on them). Ones a pack built -- a saved build -- stay
+-- in the world, idle until their engineer is back.
 Players.PlayerRemoving:Connect(function(plr)
 	for _, tag in ipairs({ TAG.station, TAG.site }) do
 		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
-			if inst:GetAttribute("Owner") == plr.UserId then
+			if inst:GetAttribute("Owner") == plr.UserId and inst:GetAttribute("EngineerMade") == true then
 				local turret = turretOfSite[inst]
 				if turret then turret:Destroy() end
 				turretOfSite[inst] = nil
@@ -822,6 +844,37 @@ function API.PlaceStation(plr, cf)
 	local station = makeStation(plr, cf)
 	refreshStation(station)
 	return station
+end
+
+-- Whether `plr` may have one more: "station" or "site". true, or false and
+-- why -- for a pack that builds them itself (asked before it does).
+function API.Can(plr, kind)
+	if not isEngineer(plr) then
+		return false, kind == "station" and "Only an engineer can place a drone station"
+			or "Only an engineer can mark a turret site"
+	end
+	if kind == "station" then
+		local have = 0
+		for _, station in ipairs(CollectionService:GetTagged(TAG.station)) do
+			if station:GetAttribute("Owner") == plr.UserId then have += 1 end
+		end
+		if have >= num("sv_drone_stations", 1) then return false, "You already have a drone station" end
+		return true
+	end
+	if countOwned(plr) >= capOf(plr) then
+		return false, ("You have all your turrets (%d) -- remove one first"):format(capOf(plr))
+	end
+	return true
+end
+
+-- A model or part a pack built, made an engineer's station or turret site
+-- (kind "station" | "site"): tagged, and theirs by Owner. No checks here --
+-- Can first.
+function API.Adopt(inst, kind, ownerId)
+	if typeof(inst) ~= "Instance" then return false end
+	if ownerId ~= nil then inst:SetAttribute("Owner", ownerId) end
+	CollectionService:AddTag(inst, kind == "station" and TAG.station or TAG.site)
+	return true
 end
 
 -- A turret site an engineer marks at `position`. Returns it, or nil and why.

@@ -90,6 +90,9 @@ function Shared.Info(class)
 		research = s.research == true,
 		-- What is left after using one (a bottle once it is drunk).
 		returns = type(s.returns) == "string" and s.returns or nil,
+		-- WORN, not held: { slot = "head"|"body"|"legs"|"accessory",
+		-- bonuses = { [class] = { [key] = n } } } (ReplicatedStorage.Classes).
+		gear = type(stats.gear) == "table" and stats.gear or nil,
 		-- Weapons, usable items and things to build go into the hands (the
 		-- engine's hotbar) -- a thing to build is placed FROM the hands;
 		-- resources and food stay in the bag.

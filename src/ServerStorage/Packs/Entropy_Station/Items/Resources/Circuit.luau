@@ -4,6 +4,8 @@
 return {
 	name = "Circuit Board",
 	slot = "utility",
+	-- Worth this much at a Material Depot (engineers' drones build with it).
+	material = 2,
 
 	-- What the Entropy Station system reads. Every field is optional.
 	survival = {

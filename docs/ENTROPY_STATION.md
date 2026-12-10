@@ -177,7 +177,9 @@ the `EntropyLevel` attribute, so a mode or a scoreboard can read it too.
 | Food | Ration Bar, Canned Food, Water Bottle, Empty Bottle, Mystery Meat (zeds), Cooked Meat (stove) |
 | Medical | Bandage (hand), First Aid Kit (bench) |
 | Building | Workbench (hand), Barricade (hand), Sleeping Bag (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare, needs Battery research), Ladder (climbable), Bed, Toilet, Research Bench, Kitchen Stove (needs Circuit Board research) |
-| Weapon | Pipe Club (bench) |
+| Weapon | Pipe Club (bench), Throwing Knife (rogue, thrown; bench), Mending Wand (healer bolts; bench) |
+| Gear | Rogue Hood, Medic Armband, Engineer Toolbelt, Brawler Vest, Marksman Goggles (worn: right-click, Wear; all bench) |
+| Engineering | Drone Station, Turret Blueprint, Material Depot (bench; see docs/CLASSES.md) |
 | Enemies | Soldier (USP, M4A1 or Glock; in uniform and helmet, skin tones varied), Zed (shown as "Zombie"; in rags, grey-green) |
 
 **On the outpost map** two NPC spawners (docs/NPC.md, Spawners on a map)

@@ -21,6 +21,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 
 local Client = {}
@@ -36,6 +37,7 @@ local data = {
 	research = {},       -- [class] = true: analyzed, by anyone
 	researchOn = true,
 	skills = {},         -- [skill] = xp
+	worn = {},           -- [gear slot] = class
 }
 
 local gui, panel, bagGrid, handsRow, details, rightTitle, craftList, boxView, boxGrid, needsFrame, toastHolder, hint
@@ -301,6 +303,7 @@ local function actionsFor(kind, index)
 	end
 
 	if info.consume then add("Use", function() send("use", index) end) end
+	if info.gear then add("Wear", function() send("wear", index) end) end
 	-- RESEARCH: an advanced part nobody has analyzed, with a Research Bench
 	-- at hand.
 	if info.research and data.researchOn and not data.research[info.class]
@@ -630,6 +633,68 @@ local function renderSkills()
 		label(rowFrame, PERKS[name] or "", {
 			Position = UDim2.fromOffset(8, 40), Size = UDim2.new(1, -16, 0, 26), TextSize = 12,
 			TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+		})
+	end
+
+	-- WORN GEAR: what you have on, and what it gives your classes.
+	local order = 100
+	label(skillsView, "WORN", {
+		Size = UDim2.new(1, -8, 0, 20), LayoutOrder = order, Font = Enum.Font.GothamBold, TextColor3 = DIM,
+	})
+	local any = false
+	for _, slot in ipairs({ "head", "body", "legs", "accessory" }) do
+		local class = data.worn and data.worn[slot]
+		if class then
+			any = true
+			order += 1
+			local rowFrame = make("Frame", {
+				BackgroundColor3 = Color3.fromRGB(34, 37, 42), Size = UDim2.new(1, -8, 0, 32), LayoutOrder = order,
+			}, skillsView)
+			corner(rowFrame, 4)
+			label(rowFrame, ("%s: %s"):format(slot:sub(1, 1):upper() .. slot:sub(2), Shared.Name(class)), {
+				Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -110, 1, 0),
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			})
+			button(rowFrame, "Take off", function() send("takeoff", slot) end, {
+				Position = UDim2.new(1, -92, 0, 3),
+			})
+		end
+	end
+	if not any then
+		order += 1
+		label(skillsView, "Nothing. Gear in your bag: right-click it, Wear.", {
+			Size = UDim2.new(1, -8, 0, 20), LayoutOrder = order, TextSize = 12, TextColor3 = DIM,
+		})
+	end
+	local lines = {}
+	for _, class in ipairs(Classes.LIST) do
+		local bits, keys = {}, {}
+		for key in pairs(Classes.KEYS.all) do table.insert(keys, key) end
+		table.sort(keys)
+		for _, key in ipairs(keys) do
+			local v = Classes.Bonus(plr, class, key)
+			if v ~= 0 then table.insert(bits, ("%s %+d%%"):format(key, math.floor(v * 100 + 0.5))) end
+		end
+		keys = {}
+		for key in pairs(Classes.KEYS[class] or {}) do table.insert(keys, key) end
+		table.sort(keys)
+		for _, key in ipairs(keys) do
+			local v = Classes.Bonus(plr, class, key)
+			if v ~= 0 then
+				local pct = key ~= "drones" and key ~= "turrets" and key ~= "stealth"
+				table.insert(bits, pct and ("%s %+d%%"):format(key, math.floor(v * 100 + 0.5))
+					or ("%s %d"):format(key, math.floor(v + 0.5)))
+			end
+		end
+		if #bits > 0 then
+			table.insert(lines, ("%s: %s"):format(Classes.LABEL[class] or class, table.concat(bits, ", ")))
+		end
+	end
+	if #lines > 0 then
+		order += 1
+		label(skillsView, table.concat(lines, "\n"), {
+			Size = UDim2.new(1, -8, 0, 18 * #lines + 4), LayoutOrder = order, TextSize = 12,
+			TextColor3 = Color3.fromRGB(170, 210, 170), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
 		})
 	end
 end
@@ -1491,6 +1556,12 @@ function Client.Start(ctx)
 	end
 	actionRemote = action
 
+	-- Gear's class bonuses arrive as attributes on you (ClassServer): the
+	-- Skills tab lists them, so it is redrawn when one changes.
+	plr.AttributeChanged:Connect(function(name)
+		if name:sub(1, 6) == "Class_" and isOpen and tab == "skills" then render() end
+	end)
+
 	stateRemote.OnClientEvent:Connect(function(kind, a, b)
 		if kind == "state" and type(a) == "table" then
 			data.bag = decode(a.bag) or data.bag
@@ -1502,6 +1573,7 @@ function Client.Start(ctx)
 			end
 			data.researchOn = a.researchOn ~= false
 			if type(a.skills) == "table" then data.skills = a.skills end
+			if type(a.worn) == "table" then data.worn = a.worn end
 			render()
 		elseif kind == "toast" then
 			toast(tostring(a), b == true)

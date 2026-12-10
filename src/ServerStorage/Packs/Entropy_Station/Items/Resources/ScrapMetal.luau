@@ -4,6 +4,8 @@
 return {
 	name = "Scrap Metal",
 	slot = "utility",
+	-- Worth this much at a Material Depot (engineers' drones build with it).
+	material = 1,
 
 	-- What the Entropy Station system reads. Every field is optional.
 	survival = {

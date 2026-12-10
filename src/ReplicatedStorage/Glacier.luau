@@ -881,6 +881,18 @@ end
 --   RemoveTurretSite(site)           and the turret on it
 --   TurretSiteNear(plr, position, r) their site nearest there (nil plr: anyone's)
 --   DepotStock(depot) / DepotAdd(depot, n)   a depot's materials
+--   EngineerCan(plr, "station"|"site")  may they have one more? (true, or false and why)
+--   EngineerAdopt(inst, "station"|"site", ownerId)  a model a pack built becomes one
+function Glacier.EngineerCan(plr, kind)
+	requireServer("EngineerCan")
+	return resolve("Engineer").Can(plr, kind)
+end
+
+function Glacier.EngineerAdopt(inst, kind, ownerId)
+	requireServer("EngineerAdopt")
+	return resolve("Engineer").Adopt(inst, kind, ownerId)
+end
+
 function Glacier.PlaceDroneStation(plr, cf)
 	requireServer("PlaceDroneStation")
 	return resolve("Engineer").PlaceStation(plr, cf)

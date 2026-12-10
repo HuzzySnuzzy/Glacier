@@ -281,4 +281,53 @@ return {
 		system = "DummyServer",
 		classes = { "Model" },
 	},
+
+	-- ENGINEERS (EngineerServer; docs/CLASSES.md)
+	{
+		name = "DroneRoute",
+		label = "Drone route point",
+		help = "A point on the drones' road. Points within sv_drone_linkrange that can see each other join up; drones fly them by A* when something is in the way.",
+		system = "EngineerServer",
+		classes = { "BasePart" },
+		attributes = {
+			{ name = "Links", type = "string", default = "", help = "Names of other route points to join, whatever the distance: \"RouteA, RouteB\"." },
+			{ name = "LinkRange", type = "number", default = 0, help = "Studs this point joins others within; 0 for sv_drone_linkrange." },
+			{ name = "NoAutoLink", type = "boolean", default = false, help = "Joined only by Links, never by distance." },
+		},
+	},
+	{
+		name = "DroneDepot",
+		label = "Drone depot (materials store)",
+		help = "The base's store of building materials. Players put materials in with E; engineers' drones take a turret's cost from the nearest one that has it.",
+		system = "EngineerServer",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "Materials", type = "number", default = 0, help = "What it holds now." },
+			{ name = "DepotAccepts", type = "string", default = "", help = "What it takes and what each is worth: \"ScrapMetal=1, Wire=2\". Empty: every item with material = n." },
+		},
+	},
+	{
+		name = "DroneStation",
+		label = "Drone station",
+		help = "Where drones live. A map's (no Owner) has Drones drones and serves the map's turret sites; an engineer's has as many as their gear's drones.",
+		system = "EngineerServer",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "Drones", type = "number", default = 1, help = "How many drones a map station has." },
+		},
+	},
+	{
+		name = "TurretSite",
+		label = "Turret site",
+		help = "Where drones build a turret, paid for from a depot. The turret shoots hostile NPCs, never players.",
+		system = "EngineerServer",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "Cost", type = "number", default = 5, help = "Materials it takes from a depot; 0 for sv_turret_cost." },
+			{ name = "BuildTime", type = "number", default = 6, help = "Seconds a drone takes to build it." },
+			{ name = "Weapon", type = "string", default = "", help = "A weapon module the turret fires; empty for a light built-in gun." },
+			{ name = "TurretModel", type = "string", default = "", help = "A Model at the ReplicatedStorage root to build instead of the plain turret." },
+			{ name = "TurretBuilt", type = "boolean", default = false, help = "Starts with its turret standing." },
+		},
+	},
 }

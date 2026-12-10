@@ -167,6 +167,17 @@ refuse, powered lifts stop mid-way, laser fences (`PowerHide`, `NeedsPower`
 triggers) go off, and the place goes dark for whoever is in it. See
 [docs/POWER.md](docs/POWER.md).
 
+## Classes
+
+Your class comes from what you hold and wear, as in Terraria: melee, ranged,
+rogue, healer and engineer. Each weapon fights as a class, and worn gear
+adds that class's bonuses (`Glacier.SetClassBonus`). Weapons with a
+`projectile` throw or fire something that flies. A healer's bolts heal
+allies and hurt anyone else; a rogue's stealth meter makes a stealth strike.
+An engineer's drones fly tagged routes by A*, take materials from a depot
+and build turrets that shoot hostile NPCs. See
+[docs/CLASSES.md](docs/CLASSES.md).
+
 ## Settings
 
 The Settings panel has three columns: pages down the left (Play, View,

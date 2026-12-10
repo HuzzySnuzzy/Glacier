@@ -79,6 +79,7 @@ local stripped = setmetatable({}, { __mode = "k" })  -- [junk Instance] = true w
 local sleeping = {}           -- [Player] = { bed, rate, frozenWas } while asleep
 local spawnBed = {}           -- [Player] = the bed they last lay down in
 local skills = {}             -- [Player] = { [skill] = xp }
+local worn = {}               -- [Player] = { [gear slot] = class }
 local effects = {}            -- [Player] = { soiledUntil, sickUntil }
 local drankAt = {}            -- [Player] = os.clock() of their last sip
 local wake                    -- forward: THE FACILITY, below
@@ -170,6 +171,33 @@ local function serialize(box)
 	return { size = box.size, slots = slots }
 end
 
+--=====================================================================
+-- GEAR: worn, not held -- its class bonuses while it is on
+--=====================================================================
+
+local function wornOf(plr)
+	local w = worn[plr]
+	if not w then
+		w = {}
+		worn[plr] = w
+	end
+	return w
+end
+
+local GEAR_SLOTS = { head = true, body = true, legs = true, accessory = true }
+
+local function gearSlotOf(info)
+	local slot = info and info.gear and tostring(info.gear.slot or "body")
+	return GEAR_SLOTS[slot] and slot or "body"
+end
+
+-- The bonuses of whatever is in that slot, or none (Classes, by source).
+local function applyGear(plr, slot, class)
+	local info = class and Shared.Info(class)
+	local bonuses = info and info.gear and type(info.gear.bonuses) == "table" and info.gear.bonuses or nil
+	pcall(G.SetClassBonus, plr, "entropy_gear_" .. slot, bonuses)
+end
+
 local function push(plr)
 	local container
 	local open = opened[plr]
@@ -195,6 +223,7 @@ local function push(plr)
 		research = research,
 		researchOn = Config.Get("sv_entropy_research") ~= false,
 		skills = skillsOf(plr),
+		worn = wornOf(plr),
 	})
 end
 
@@ -1136,6 +1165,16 @@ local function makeBuild(info, ownerId, pivotFor, buildId)
 		CollectionService:AddTag(model, Shared.TAG_STATION)
 	end
 	if usable then CollectionService:AddTag(model, USE_TAG) end
+	-- AN ENGINEER'S (EngineerServer): a drone station, a turret site its
+	-- drones build on, a depot everyone fills.
+	if p.droneStation then
+		pcall(G.EngineerAdopt, model, "station", ownerId)
+	elseif p.turretSite then
+		if type(p.turret) == "string" then model:SetAttribute("Weapon", p.turret) end
+		pcall(G.EngineerAdopt, model, "site", ownerId)
+	elseif p.depot then
+		CollectionService:AddTag(model, "DroneDepot")
+	end
 
 	model:SetAttribute("BuildId", (type(buildId) == "string" and buildId ~= "") and buildId
 		or HttpService:GenerateGUID(false))
@@ -1174,6 +1213,16 @@ local function place(plr, hand, class, center, yaw)
 	if Shared.Blocked(frame, size, { dropsFolder }) or Shared.PlayerInside(frame, size) then
 		toast(plr, "Something is in the way", true)
 		return
+	end
+	-- An engineer's station or turret site: theirs to have, and no more of
+	-- them than their gear allows.
+	local kind = info.place.droneStation and "station" or info.place.turretSite and "site" or nil
+	if kind then
+		local ok, can, why = pcall(G.EngineerCan, plr, kind)
+		if not ok or not can then
+			toast(plr, (ok and why) or "Engineers are not running", true)
+			return
+		end
 	end
 
 	spendHeld(plr, hand, info)
@@ -1479,8 +1528,50 @@ local function setUpFixture(kind, verb)
 	end
 end
 
+-- On from the bag; whatever was in that slot goes back in the bag.
+local function wear(plr, index)
+	local bag = bagOf(plr)
+	local s = index and bag.slots[index]
+	local info = s and Shared.Info(s.class)
+	if not (info and info.gear) then return end
+	local slot = gearSlotOf(info)
+	local w = wornOf(plr)
+	local old = w[slot]
+	takeFromSlot(bag, index, 1)
+	if old then
+		if Shared.Room(bag, old) < 1 then
+			Shared.Add(bag, info.class, 1)
+			toast(plr, "No room in your bag for what you have on", true)
+			push(plr)
+			return
+		end
+		Shared.Add(bag, old, 1)
+	end
+	w[slot] = info.class
+	applyGear(plr, slot, info.class)
+	toast(plr, "Wearing " .. info.name)
+	push(plr)
+end
+
+local function takeOff(plr, slot)
+	local w = wornOf(plr)
+	local class = type(slot) == "string" and w[slot]
+	if not class then return end
+	local bag = bagOf(plr)
+	if Shared.Room(bag, class) < 1 then
+		toast(plr, "No room in your bag", true)
+		return
+	end
+	Shared.Add(bag, class, 1)
+	w[slot] = nil
+	applyGear(plr, slot, nil)
+	push(plr)
+end
+
 local ACTIONS = {
 	use = function(plr, index) consume(plr, tonumber(index)) end,
+	wear = function(plr, index) wear(plr, tonumber(index)) end,
+	takeoff = function(plr, slot) takeOff(plr, slot) end,
 	salvage = function(plr, index) salvageItem(plr, tonumber(index)) end,
 	analyze = function(plr, index) analyze(plr, tonumber(index)) end,
 	drop = function(plr, index, all) drop(plr, tonumber(index), all == true) end,
@@ -1752,6 +1843,7 @@ local function startSaves()
 		section.soiled = math.max(e.soiledUntil - now, 0)
 		section.sick = math.max(e.sickUntil - now, 0)
 		section.skills = table.clone(skillsOf(plr))
+		section.worn = table.clone(wornOf(plr))
 		section.bed = (bed and bed.Parent) and bed:GetAttribute("BuildId") or nil
 	end
 
@@ -1791,6 +1883,17 @@ local function startSaves()
 			local sk = skillsOf(plr)
 			for name, xp in pairs(data.skills) do
 				if type(xp) == "number" then sk[name] = math.max(xp, 0) end
+			end
+		end
+		-- What they had on, back on (and its bonuses with it).
+		if type(data.worn) == "table" then
+			local w = wornOf(plr)
+			for slot, class in pairs(data.worn) do
+				local info = type(class) == "string" and Shared.Info(class)
+				if GEAR_SLOTS[slot] and info and info.gear then
+					w[slot] = info.class
+					applyGear(plr, slot, info.class)
+				end
 			end
 		end
 		-- The bed they last lay down in, if it is still in the world: they
@@ -1845,6 +1948,9 @@ local function startSaves()
 			p = cfOut(typeof(closed) == "CFrame" and closed or model:GetPivot()),
 		}
 		if model:GetAttribute("Open") == true then rec.open = true end
+		-- A depot's store, and a turret standing on a site (EngineerServer).
+		if tonumber(model:GetAttribute("Materials")) then rec.mats = model:GetAttribute("Materials") end
+		if model:GetAttribute("TurretBuilt") == true then rec.turret = true end
 		if model:GetAttribute("LampOn") == false then rec.lampOff = true end
 		if boxes[model] then rec.box = boxOut(boxes[model]) end
 		return rec
@@ -1867,6 +1973,8 @@ local function startSaves()
 				if rec.box and boxes[model] then boxIn(boxes[model], rec.box) end
 				if rec.open then toggleDoor(model) end
 				if rec.lampOff then toggleLamp(model) end
+				if tonumber(rec.mats) then model:SetAttribute("Materials", tonumber(rec.mats)) end
+				if rec.turret == true then model:SetAttribute("TurretBuilt", true) end
 			elseif type(rec) == "table" then
 				table.insert(orphans[map], rec)
 			end
@@ -2024,6 +2132,10 @@ function Server.Start(ctx)
 	Config.Set("sv_dropOnDeath", true)
 	Config.Set("sv_dropAllOnDeath", true)
 
+	-- EVERYONE IS ON ONE SIDE: a healer's bolts mend any player they reach,
+	-- and turrets and stealth count every player a friend (mp_coop).
+	Config.Set("mp_coop", true)
+
 	-- CROUCH SPRINTING, as survival games have it: the sprint key works
 	-- crouched too (the engine's mv_crouchSprint). Off with
 	-- sv_entropy_crouchsprint 0.
@@ -2157,6 +2269,7 @@ function Server.Start(ctx)
 		if Server.WritePlayerSave then Server.WritePlayerSave(plr) end
 		bags[plr], needs[plr], opened[plr], lastPos[plr], lastAction[plr] = nil, nil, nil, nil, nil
 		sleeping[plr], spawnBed[plr], skills[plr], effects[plr], drankAt[plr] = nil, nil, nil, nil, nil
+		worn[plr] = nil
 	end)
 
 	-- Hunger, thirst, and containers that someone walked away from.
