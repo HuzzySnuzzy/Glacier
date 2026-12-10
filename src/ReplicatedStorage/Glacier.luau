@@ -140,7 +140,16 @@ function Glacier.EnsureRemote(name, class)
 			:format(tostring(name)), 2)
 	end
 	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing then return existing end
+	if existing then
+		-- Something else of that name (a module) would be handed back as the
+		-- remote, and the first :Connect on it would stop the whole script.
+		if not (existing:IsA("RemoteEvent") or existing:IsA("UnreliableRemoteEvent")
+			or existing:IsA("RemoteFunction") or existing:IsA("BindableEvent") or existing:IsA("BindableFunction")) then
+			error(("[Glacier] EnsureRemote('%s'): ReplicatedStorage.%s is a %s, not a remote -- give the remote another name")
+				:format(name, name, existing.ClassName), 2)
+		end
+		return existing
+	end
 	local remote = Instance.new(class or "RemoteEvent")
 	remote.Name = name
 	remote.Parent = ReplicatedStorage

@@ -59,6 +59,7 @@ local state = {
 	pick = {},          -- [table field] = the slot its add list has chosen
 	customName = {},    -- [table field] = a name typed for "Other..."
 	dropOpen = nil,     -- the table field whose list is open
+	recoil = nil,       -- the pattern being edited: { module, points = { {x, y} }, selected, dirty }
 }
 
 local OFFSET_FIELDS = {
@@ -997,6 +998,361 @@ local function mediaSection(body, ctx, stats)
 	UI.Label(sec, "Others hear a sound only when it has a netKey (a sound key, as Fire's fire_<weapon>): set that in the module.", { dim = true, small = true })
 end
 
+-- RECOIL: the pattern as a spray (each shot's pull on the aim, degrees:
+-- right, up), dragged or nudged point by point, made from a preset or
+-- reshaped, then saved into recoil.pattern; and the camera's kick on the
+-- first shot (recoil.firstShotKick: the view only).
+local function round(v) return math.floor(v * 20 + 0.5) / 20 end
+
+local PRESETS = {
+	{ "Climb", function(n)
+		local out = {}
+		for i = 1, n do
+			local k = i - 1
+			table.insert(out, { 0, math.min(k, 8) * 0.9 + math.max(0, k - 8) * 0.15 })
+		end
+		return out
+	end },
+	{ "S-curve", function(n)
+		local out = {}
+		for i = 1, n do
+			local k = i - 1
+			table.insert(out, { 2.5 * math.sin(k / n * math.pi * 2) * math.min(1, k / 6), 7 * (1 - math.exp(-k / 5)) + 0.08 * k })
+		end
+		return out
+	end },
+	{ "Zigzag", function(n)
+		local out = {}
+		for i = 1, n do
+			local k = i - 1
+			local side = (k % 2 == 0) and -0.6 or 0.6
+			table.insert(out, { side * math.min(1, k / 4) + k * 0.03, 6 * (1 - math.exp(-k / 6)) })
+		end
+		return out
+	end },
+	{ "Kick", function()
+		return { { 0, 0 }, { 0, 3.5 }, { 0.3, 5 }, { 0.6, 6 } }
+	end },
+}
+
+local function recoilSection(body, ctx, stats)
+	if tonumber(stats.magSize) == math.huge or (tonumber(stats.range) or 500) < 20 then return end   -- melee
+	local sec = UI.Section(body, "Recoil", false)
+	local work = state.recoil
+	if not work or work.module ~= state.module then
+		work = { module = state.module, points = {}, selected = nil, dirty = false }
+		local rec = type(stats.recoil) == "table" and stats.recoil or {}
+		if type(rec.pattern) == "table" then
+			for _, v in ipairs(rec.pattern) do
+				if typeof(v) == "Vector2" then table.insert(work.points, { v.X, v.Y }) end
+			end
+		end
+		if #work.points == 0 then work.points = { { 0, 0 } } end
+		state.recoil = work
+	end
+	local pts = work.points
+	pts[1] = { 0, 0 }   -- the first round goes where you aim
+
+	UI.Label(sec, "Where each shot of a burst pulls the aim, in degrees (right, up), drawn as the spray looks. The first is the crosshair: the first round goes where you aim. Drag a point, or click one and nudge it.", { dim = true, small = true })
+
+	-- THE SPRAY.
+	local holder = UI.Row(sec, 250)
+	local canvas = Instance.new("Frame")
+	canvas.Size = UDim2.new(1, 0, 1, 0)
+	canvas.BackgroundColor3 = UI.Color("InputFieldBackground")
+	canvas.BorderColor3 = UI.Color("InputFieldBorder")
+	canvas.ClipsDescendants = true
+	canvas.Parent = holder
+
+	local function line(color, z)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = color
+		f.ZIndex = z
+		f.Parent = canvas
+		return f
+	end
+	local axisX = line(UI.Color("DimmedText"), 1)
+	local axisY = line(UI.Color("DimmedText"), 1)
+	axisX.BackgroundTransparency, axisY.BackgroundTransparency = 0.6, 0.6
+	local scaleLabel = Instance.new("TextLabel")
+	scaleLabel.BackgroundTransparency = 1
+	scaleLabel.TextColor3 = UI.Color("DimmedText")
+	scaleLabel.TextSize = 12
+	scaleLabel.Font = Enum.Font.SourceSans
+	scaleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	scaleLabel.Size = UDim2.fromOffset(200, 14)
+	scaleLabel.Position = UDim2.fromOffset(6, 4)
+	scaleLabel.ZIndex = 4
+	scaleLabel.Parent = canvas
+
+	local fit = nil
+	local function computeFit()
+		local w, h = canvas.AbsoluteSize.X, canvas.AbsoluteSize.Y
+		if w < 20 then w = 300 end
+		if h < 20 then h = 250 end
+		local maxX, minY, maxY = 1, 0, 2
+		for _, p in ipairs(pts) do
+			maxX = math.max(maxX, math.abs(p[1]))
+			minY = math.min(minY, p[2])
+			maxY = math.max(maxY, p[2])
+		end
+		local scale = math.min((w - 30) / (2 * maxX), (h - 34) / (maxY - minY))
+		fit = { cx = w / 2, oy = h - 14 + minY * scale, scale = scale, w = w, h = h }
+	end
+	local function toPx(p) return Vector2.new(fit.cx + p[1] * fit.scale, fit.oy - p[2] * fit.scale) end
+	local function toDeg(px) return { round((px.X - fit.cx) / fit.scale), round((fit.oy - px.Y) / fit.scale) } end
+
+	local dots, links = {}, {}
+	local fields = {}
+	local function redraw()
+		if not fit then computeFit() end
+		axisX.Position = UDim2.fromOffset(fit.w / 2, fit.oy)
+		axisX.Size = UDim2.fromOffset(fit.w, 1)
+		axisY.Position = UDim2.fromOffset(fit.cx, fit.h / 2)
+		axisY.Size = UDim2.fromOffset(1, fit.h)
+		scaleLabel.Text = ("%d shots  --  1 degree = %d px"):format(#pts, math.floor(fit.scale + 0.5))
+		for i, p in ipairs(pts) do
+			local pos = toPx(p)
+			local d = dots[i]
+			if d then
+				d.Position = UDim2.fromOffset(pos.X, pos.Y)
+				d.BackgroundColor3 = (i == work.selected and Color3.fromRGB(255, 170, 60))
+					or (i == 1 and Color3.fromRGB(120, 220, 120)) or Color3.fromRGB(235, 235, 235)
+			end
+			local l = links[i]
+			if l and i > 1 then
+				local a = toPx(pts[i - 1])
+				local delta = pos - a
+				l.Size = UDim2.fromOffset(math.max(delta.Magnitude, 1), 2)
+				l.Position = UDim2.fromOffset((a.X + pos.X) / 2, (a.Y + pos.Y) / 2)
+				l.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+			end
+		end
+		if fields.update then fields.update() end
+	end
+
+	local dragging = nil
+	local function moveTo(input)
+		if not dragging or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+		local at = Vector2.new(input.Position.X, input.Position.Y) - canvas.AbsolutePosition
+		pts[dragging] = toDeg(at)
+		work.dirty = true
+		redraw()
+	end
+	local function stopDrag()
+		if not dragging then return end
+		dragging = nil
+		computeFit()
+		redraw()
+	end
+	canvas.InputChanged:Connect(moveTo)
+	canvas.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then stopDrag() end
+	end)
+	canvas.MouseLeave:Connect(stopDrag)
+	for i = 1, #pts do
+		if i > 1 then
+			local l = line(Color3.fromRGB(150, 150, 150), 2)
+			l.InputChanged:Connect(moveTo)
+			links[i] = l
+		end
+		local d = Instance.new("TextButton")
+		d.Text = (i % 5 == 0) and tostring(i) or ""
+		d.TextSize = 9
+		d.TextColor3 = Color3.new(0, 0, 0)
+		d.AutoButtonColor = false
+		d.AnchorPoint = Vector2.new(0.5, 0.5)
+		d.Size = UDim2.fromOffset(i % 5 == 0 and 14 or 10, i % 5 == 0 and 14 or 10)
+		d.BorderSizePixel = 0
+		d.ZIndex = 3
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = d
+		d.Parent = canvas
+		d.MouseButton1Down:Connect(function()
+			work.selected = i
+			if i > 1 then dragging = i end
+			redraw()
+		end)
+		d.MouseButton1Up:Connect(stopDrag)
+		d.InputChanged:Connect(moveTo)
+		dots[i] = d
+	end
+	canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		computeFit()
+		redraw()
+	end)
+
+	-- THE PICKED POINT: its numbers, nudged.
+	local pick = UI.Row(sec)
+	local pickLabel = UI.Label(pick, "", { width = UDim.new(0, 62), small = true })
+	local xBox = UI.TextBox(pick, "right", UDim.new(0, 56))
+	local yBox = UI.TextBox(pick, "up", UDim.new(0, 56))
+	local function nudge(dx, dy)
+		local i = work.selected
+		if not i or i == 1 then return end
+		pts[i] = { round(pts[i][1] + dx), round(pts[i][2] + dy) }
+		work.dirty = true
+		computeFit()
+		redraw()
+	end
+	UI.Button(pick, "<", function() nudge(-0.1, 0) end, { width = 26 })
+	UI.Button(pick, ">", function() nudge(0.1, 0) end, { width = 26 })
+	UI.Button(pick, "^", function() nudge(0, 0.1) end, { width = 26 })
+	UI.Button(pick, "v", function() nudge(0, -0.1) end, { width = 26 })
+	fields.update = function()
+		local i = work.selected
+		if i and pts[i] then
+			pickLabel.Text = "Shot " .. i
+			xBox.Text = WeaponSource.Number(pts[i][1])
+			yBox.Text = WeaponSource.Number(pts[i][2])
+		else
+			pickLabel.Text = "(click one)"
+			xBox.Text, yBox.Text = "", ""
+		end
+	end
+	local function typed()
+		local i = work.selected
+		if not i or i == 1 then
+			fields.update()
+			return
+		end
+		local x, y = tonumber(xBox.Text), tonumber(yBox.Text)
+		if x and y then
+			pts[i] = { round(x), round(y) }
+			work.dirty = true
+			computeFit()
+		end
+		redraw()
+	end
+	xBox.FocusLost:Connect(typed)
+	yBox.FocusLost:Connect(typed)
+	task.defer(function()
+		computeFit()
+		redraw()
+	end)
+
+	-- SHAPING: points added and taken out, the whole spray reshaped, or
+	-- made from a preset.
+	local function reshape(fn)
+		fn()
+		pts[1] = { 0, 0 }
+		work.dirty = true
+		if work.selected and work.selected > #pts then work.selected = nil end
+		ctx.rebuild()
+	end
+	local r1 = UI.Row(sec)
+	UI.Button(r1, "Add shot", function()
+		reshape(function()
+			local n = #pts
+			local last, prev = pts[n], pts[n - 1] or { 0, 0 }
+			table.insert(pts, { round(last[1] + (last[1] - prev[1]) * 0.5), round(last[2] + math.max(last[2] - prev[2], 0.2) * 0.5) })
+		end)
+	end, { width = 70 })
+	UI.Button(r1, "Remove last", function()
+		reshape(function() if #pts > 1 then table.remove(pts) end end)
+	end, { width = 86 })
+	UI.Button(r1, "Delete shot", function()
+		reshape(function()
+			if work.selected and work.selected > 1 then table.remove(pts, work.selected) end
+			work.selected = nil
+		end)
+	end, { width = 80 })
+	UI.Button(r1, "Mirror", function()
+		reshape(function() for _, p in ipairs(pts) do p[1] = -p[1] end end)
+	end, { width = 56 })
+	local r2 = UI.Row(sec)
+	UI.Button(r2, "Narrower", function() reshape(function() for _, p in ipairs(pts) do p[1] = round(p[1] * 0.8) end end) end, { width = 70 })
+	UI.Button(r2, "Wider", function() reshape(function() for _, p in ipairs(pts) do p[1] = round(p[1] * 1.25) end end) end, { width = 56 })
+	UI.Button(r2, "Lower", function() reshape(function() for _, p in ipairs(pts) do p[2] = round(p[2] * 0.8) end end) end, { width = 56 })
+	UI.Button(r2, "Higher", function() reshape(function() for _, p in ipairs(pts) do p[2] = round(p[2] * 1.25) end end) end, { width = 56 })
+	UI.Button(r2, "Smooth", function()
+		reshape(function()
+			local copy = {}
+			for i, p in ipairs(pts) do copy[i] = { p[1], p[2] } end
+			for i = 2, #pts - 1 do
+				pts[i] = { round((copy[i - 1][1] + 2 * copy[i][1] + copy[i + 1][1]) / 4), round((copy[i - 1][2] + 2 * copy[i][2] + copy[i + 1][2]) / 4) }
+			end
+		end)
+	end, { width = 60 })
+	local r3 = UI.Row(sec)
+	UI.Label(r3, "Start from:", { width = UDim.new(0, 70), small = true })
+	for _, preset in ipairs(PRESETS) do
+		UI.Button(r3, preset[1], function()
+			local mag = tonumber(stats.magSize)
+			local n = (#pts > 2 and #pts) or ((mag and mag < math.huge) and mag) or 30
+			n = math.clamp(n, 5, 40)
+			reshape(function()
+				local made = preset[2](n)
+				table.clear(pts)
+				for i, p in ipairs(made) do pts[i] = { round(p[1]), round(p[2]) } end
+			end)
+		end, { width = 64 })
+	end
+
+	local r4 = UI.Row(sec)
+	UI.Button(r4, "Save pattern", function()
+		local text = CodeIndex.SourceOf(state.module) or ""
+		local indent = WeaponSource.IndentOf(text, "recoil.pattern")
+			or ((WeaponSource.IndentOf(text, "recoil") or "\t") .. "\t")
+		local ok, why = setField(state.module, "recoil.pattern", WeaponSource.PatternLiteral(pts, indent))
+		if ok then
+			state.recoil = nil
+			ctx.setStatus(("Saved a %d-shot pattern"):format(#pts))
+		else
+			ctx.setStatus("recoil.pattern: " .. tostring(why), true)
+		end
+		ctx.rebuild()
+	end, { width = 100, active = work.dirty })
+	UI.Button(r4, "Revert", function()
+		state.recoil = nil
+		ctx.rebuild()
+	end, { width = 60 })
+	UI.Label(r4, work.dirty and "unsaved changes" or "as saved", { width = UDim.new(1, -176), small = true,
+		color = work.dirty and "WarningText" or "DimmedText" })
+
+	-- THE FIRST-SHOT KICK: the camera only.
+	UI.Label(sec, "First-shot kick", { bold = true, small = true })
+	UI.Label(sec, "The camera jolts on the first shot of a burst and settles back. The view only: the round goes where you aimed, so first-shot accuracy stays. Off by default -- on, a sniper feels heavy.", { dim = true, small = true })
+	local text = CodeIndex.SourceOf(state.module) or ""
+	local kick = tonumber(WeaponSource.Get(text, "recoil.firstShotKick") or "")
+	local on = kick ~= nil and kick ~= 0
+	local k1 = UI.Row(sec)
+	UI.Button(k1, on and "On" or "Off", function()
+		local ok, why = setField(state.module, "recoil.firstShotKick", on and "0" or "2.5")
+		if not ok then ctx.setStatus(tostring(why), true) end
+		ctx.rebuild()
+	end, { width = 60, active = on })
+	UI.Label(k1, on and ("kicks %s degrees up"):format(WeaponSource.Number(kick)) or "no kick: the camera stays still on a first shot", { width = UDim.new(1, -70), small = true })
+	if on then
+		local function numberRow(path, label, note)
+			local r = UI.Row(sec)
+			UI.Label(r, label, { width = UDim.new(0, 130), small = true })
+			local was = WeaponSource.Get(text, path) or ""
+			local box = UI.TextBox(r, "(not set)", UDim.new(0, 60))
+			box.Text = was
+			box.FocusLost:Connect(function(enter)
+				if not enter or box.Text == was then return end
+				local n = tonumber(box.Text)
+				if not n then
+					ctx.setStatus(label .. " takes a number", true)
+					box.Text = was
+					return
+				end
+				local ok, why = setField(state.module, path, WeaponSource.Number(n))
+				if not ok then ctx.setStatus(tostring(why), true) end
+				ctx.rebuild()
+			end)
+			UI.Label(r, note, { width = UDim.new(1, -200), dim = true, small = true })
+		end
+		numberRow("recoil.firstShotKick", "Up", "degrees the view kicks up")
+		numberRow("recoil.firstShotKickYaw", "Sideways", "degrees, either way at random (unset: none)")
+		numberRow("recoil.kickRecover", "Settles in", "seconds back to where you aimed (unset: 0.3)")
+	end
+end
+
 local function newWeaponSection(body, ctx)
 	local sec = UI.Section(body, "New weapon", state.module ~= nil)
 	local f = state.form
@@ -1237,6 +1593,7 @@ function WeaponsTab.Render(body, ctx)
 			movingSection(body, ctx)
 			animateSection(body, ctx, stats)
 			mediaSection(body, ctx, stats)
+			recoilSection(body, ctx, stats)
 			statsSection(body, ctx, stats)
 		end
 	else

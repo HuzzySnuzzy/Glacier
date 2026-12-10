@@ -41,6 +41,8 @@ function AssetId.Resolve(value)
 	if trimmed == "" then return nil end
 
 	if trimmed:match("^rbxassetid://%d+$") then return trimmed end
+	-- Roblox's own built-in content (rbxasset://sounds/...): a path, as is.
+	if trimmed:match("^rbxasset://[%w_%./%-]+$") then return trimmed end
 
 	local bare = trimmed:match("^(%d+)$")
 	if bare then return "rbxassetid://" .. bare end

@@ -296,6 +296,32 @@ function WeaponSource.SetEntryId(text, path, id, make)
 	return string.sub(text, 1, qs - 1) .. literal .. string.sub(text, qe + 1)
 end
 
+-- The indent of the line the field at `path` is on ("" when it has none).
+function WeaponSource.IndentOf(text, path)
+	local p = WeaponSource.Parse(text)
+	local e = p and p.fields[path]
+	if not e then return nil end
+	return indentAt(text, e.keyStart)
+end
+
+-- A recoil pattern ({ {x, y}, ... }, degrees) as the source the engine
+-- reads: three Vector2s a line, inside braces at `indent`.
+function WeaponSource.PatternLiteral(points, indent)
+	indent = indent or "\t\t"
+	local N = WeaponSource.Number
+	local lines, row = {}, {}
+	for i, p in ipairs(points) do
+		local x = math.floor((tonumber(p[1]) or 0) * 100 + 0.5) / 100
+		local y = math.floor((tonumber(p[2]) or 0) * 100 + 0.5) / 100
+		table.insert(row, ("Vector2.new(%s, %s)"):format(N(x), N(y)))
+		if #row == 3 or i == #points then
+			table.insert(lines, indent .. "\t" .. table.concat(row, ", ") .. ",")
+			row = {}
+		end
+	end
+	return "{\n" .. table.concat(lines, "\n") .. "\n" .. indent .. "}"
+end
+
 -- The text without the field at `path` (its whole line, when it has one
 -- to itself). Unchanged when there is none.
 function WeaponSource.Remove(text, path)
@@ -409,11 +435,11 @@ WeaponSource.KINDS = {
 		accuracy = { 0.006, 0.06, 0.3, 0.7, 0.0012, 0.25, 0.02, 16 } },
 	{ key = "sniper", label = "Sniper", slot = "primary", isAuto = false, fireRate = 45, magSize = 5, maxReserve = 20,
 		reloadTime = 3.5, equipTime = 1.2, damage = 100, range = 1000, armorRatio = 1.9, speed = 18,
-		falloff = { 500, 1000, 0.85 }, ammoType = "sniper", climb = 6,
+		falloff = { 500, 1000, 0.85 }, ammoType = "sniper", climb = 6, kick = 3,
 		accuracy = { 0.0008, 0.12, 0.35, 0.6, 0.02, 0.3, 0.05, 16 } },
 	{ key = "charge", label = "Charge", slot = "primary", isAuto = false, fireRate = 60, magSize = 4, maxReserve = 16,
 		reloadTime = 3.2, equipTime = 1.1, damage = 120, range = 1000, armorRatio = 1.9, speed = 18,
-		falloff = { 600, 1000, 0.9 }, ammoType = "sniper", climb = 7,
+		falloff = { 600, 1000, 0.9 }, ammoType = "sniper", climb = 7, kick = 3.5,
 		accuracy = { 0.0006, 0.1, 0.3, 0.6, 0.01, 0.25, 0.04, 16 },
 		charge = { time = 1.2, minimum = 0.3, damageMin = 0.35, maxHold = 0 } },
 	{ key = "melee", label = "Melee", slot = "melee", isAuto = false, fireRate = 90, melee = true,
@@ -506,6 +532,14 @@ function WeaponSource.Template(f)
 		add("\t\tvariance = 1,")
 		add("\t\tjitterDegrees = 0.3,")
 		add("\t\tcooldownMul = 1,")
+		if k.kick then
+			add("\t\t-- The camera's jolt on the first shot of a burst (degrees up; the view")
+			add("\t\t-- only -- the round goes where you aimed), and seconds to settle.")
+			add("\t\tfirstShotKick = " .. N(k.kick) .. ",")
+			add("\t\tkickRecover = 0.35,")
+		else
+			add("\t\t-- firstShotKick = 2,  -- degrees the camera jolts on a first shot (the view only)")
+		end
 		add("\t\t-- Absolute view offsets in degrees (X yaw, Y pitch); the first is zero.")
 		add("\t\tpattern = {")
 		local shots = math.min(tonumber(pick("magSize", k.magSize)) or 10, 30)

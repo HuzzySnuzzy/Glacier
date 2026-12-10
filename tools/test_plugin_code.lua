@@ -444,6 +444,15 @@ do
 	check(m4 and not m4:find("Idle", 1, true), "WeaponSource.Remove: the entry's line is gone")
 	local loadedMedia = m4 and loadstring((m4:gsub("Enum%.AnimationPriority%.Action3", "3")))
 	check(loadedMedia and type(loadedMedia()) == "table", "WeaponSource: the module still loads after the media edits")
+	-- A recoil pattern written back, at the field's indent, and still read.
+	local akText = read(repo .. "/docs/examples/Base/Weapons/ak47.luau")
+	local indent = WS.IndentOf(akText, "recoil.pattern")
+	check(indent == "\t\t", "WeaponSource.IndentOf: recoil.pattern's indent")
+	local withPattern = WS.Set(akText, "recoil.pattern", WS.PatternLiteral({ { 0, 0 }, { 0, 1.25 }, { 0.333, 2.5 }, { -0.5, 3 } }, indent))
+	check(withPattern and compiles(withPattern) and WS.Get(withPattern, "recoil.pattern"):find("Vector2.new(0.33, 2.5),", 1, true),
+		"WeaponSource.PatternLiteral: a pattern is written and compiles")
+	local sniper = WS.Template({ name = "Sniper", kind = "sniper" })
+	check(WS.Get(sniper, "recoil.firstShotKick") == "3", "WeaponSource.Template: a sniper kicks on its first shot")
 	-- The charge kind writes a charge weapon.
 	local railgun = WS.Template({ name = "Railgun", kind = "charge" })
 	check(WS.Get(railgun, "fireMode") == "\"charge\"" and WS.Get(railgun, "charge.time") ~= nil,

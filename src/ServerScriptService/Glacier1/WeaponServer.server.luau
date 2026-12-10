@@ -49,7 +49,7 @@ local FireWeapon   = ensureRemote("FireWeapon")
 local ReloadWeapon = ensureRemote("ReloadWeapon")
 local RecoilSync   = ensureRemote("RecoilSync")
 local BulletFX     = ensureRemote("BulletFX", "UnreliableRemoteEvent")
-local ChargeRemote = ensureRemote("WeaponCharge")
+local ChargeRemote = ensureRemote("ChargeSignal")   -- not "WeaponCharge": that is the module
 local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
 
 -- A charge counts from when the server HEARS it began, and so does the

@@ -539,6 +539,32 @@ def check_engine_globals(src_dir):
     return sorted(set(errors)), warnings
 
 
+def check_remote_names(src_dir):
+    """A remote made with EnsureRemote("X") must not share its name with a
+    module at the ReplicatedStorage root: FindFirstChild would hand back the
+    module as the remote, and the first :Connect on it stops the script
+    (WeaponCharge did, and every weapon stopped dealing damage)."""
+    rs = os.path.join(src_dir, "ReplicatedStorage")
+    taken = set()
+    if os.path.isdir(rs):
+        for name in os.listdir(rs):
+            base = name.split(".")[0]
+            if base:
+                taken.add(base)
+    errors = []
+    pattern = re.compile(r'[Ee]nsureRemote\(\s*"([A-Za-z_]\w*)"')
+    for base, _, files in os.walk(src_dir):
+        for name in files:
+            if not name.endswith(".luau"):
+                continue
+            path = os.path.join(base, name)
+            with open(path, encoding="utf-8") as f:
+                for m in pattern.finditer(f.read()):
+                    if m.group(1) in taken:
+                        errors.append(f"{os.path.relpath(path, ROOT)}: the remote '{m.group(1)}' has the name of ReplicatedStorage.{m.group(1)}")
+    return sorted(set(errors))
+
+
 def run_plugin_code_test():
     """tools/test_plugin_code.lua: the plugin's code helpers (the index of the
     engine's names, the code check, autocomplete, snippets) against this
@@ -583,6 +609,7 @@ def main():
     gerrors, gwarnings = check_engine_globals(os.path.join(ROOT, "src"))
     errors += gerrors
     warnings += gwarnings
+    errors += check_remote_names(os.path.join(ROOT, "src"))
 
     # The dev tools plugin builds on its own, as a model; its scripts get the
     # same require checks. XML, so it parses like the place does.
