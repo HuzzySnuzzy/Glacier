@@ -48,6 +48,13 @@ local MAX_BUMPS = 4          -- planes resolved against per move
 local SKIN = 0.02            -- gap kept between hull and geometry
 local GROUND_NORMAL_Y = 0.75 -- steeper than this is not walkable (~41 degrees)
 local CARRY_MAX = 25        -- studs a floor may move under you in one tick and still carry you
+-- The floor's speed is measured over the time since it LAST moved, not one
+-- tick: a mover is placed once a rendered frame, and the steps in between
+-- see it still -- measured a tick at a time, its speed came out several
+-- times too high on one step and nothing on the next. Still for longer than
+-- this, it is stopped.
+local CARRY_STILL = 0.1
+local carryClock, carryMovedAt = 0, 0
 local DEPEN_EPS = 0.001      -- overlap below this is float noise
 local EPS = 1e-4
 
@@ -724,8 +731,8 @@ function Physics.Step(deltaTime)
 	-- the way it was. A jump of more than CARRY_MAX in a tick is a teleport,
 	-- not a ride, and is not followed.
 	do
+		carryClock += deltaTime
 		local carry = State.carryPart
-		State.carryVel = Vector3.zero
 		if carry and carry.Parent and State.carryCF then
 			local now = carry.CFrame
 			if now ~= State.carryCF then
@@ -734,14 +741,22 @@ function Physics.Step(deltaTime)
 				local shift = moved - pos
 				if shift.Magnitude <= CARRY_MAX then
 					pos = moved
-					State.carryVel = shift / math.max(deltaTime, 1e-4)
+					local span = math.clamp(carryClock - carryMovedAt, math.max(deltaTime, 1e-4), CARRY_STILL)
+					State.carryVel = shift / span
+					carryMovedAt = carryClock
 					local _, yaw = delta:ToEulerAnglesYXZ()
 					if math.abs(yaw) > 1e-6 and math.abs(yaw) < 0.5 then
 						State.cameraX = (State.cameraX or 0) + math.deg(yaw)
 					end
+				else
+					State.carryVel = Vector3.zero
 				end
+			elseif carryClock - carryMovedAt > CARRY_STILL then
+				State.carryVel = Vector3.zero
 			end
 			State.carryCF = now
+		else
+			State.carryVel = Vector3.zero
 		end
 	end
 
@@ -1005,35 +1020,26 @@ function Physics.Step(deltaTime)
 	State.groundNormal = groundNormal
 
 	-- WHAT CARRIES YOU next tick (0b): the floor you are on now. Leaving it,
-	-- its motion becomes yours -- a jump off a lift going up goes higher, a
-	-- step off a moving platform keeps its way.
-	--
-	-- WITHOUT A BOOST: across the ground you leave at no more than the faster
-	-- of your own speed and the floor's. Simply adding the two let a sprint
-	-- the platform's way, then a jump, carry both speeds through the air
-	-- (air movement keeps it until you land) -- a free boost. Running
-	-- against it still costs you ground speed, and up stays added (a jump
-	-- off a rising lift goes higher). mv_carryStack 1: the plain sum.
+	-- its motion becomes yours, on top of your own (which is measured
+	-- against the floor while you are on it): a jump off a platform going
+	-- forward carries on forward, off a rising lift goes higher, and a
+	-- sprint the platform's way carries both -- times mv_carryScale (1.2: a
+	-- little more than the floor gave, so it feels like a launch; 1: exactly
+	-- it; 0: none).
 	if State.isGrounded and State.groundInstance and State.groundInstance.Parent then
 		if State.carryPart ~= State.groundInstance then
 			State.carryPart = State.groundInstance
 			State.carryCF = State.groundInstance.CFrame
+			State.carryVel = Vector3.zero
+			carryMovedAt = carryClock
 		end
 	elseif State.carryPart then
 		local inherit = State.carryVel or Vector3.zero
 		if inherit.Magnitude > 0.05 then
-			if Config.mv_carryStack == true then
-				vel += inherit
-			else
-				local own = Vector3.new(vel.X, 0, vel.Z)
-				local floor = Vector3.new(inherit.X, 0, inherit.Z)
-				local sum = own + floor
-				local cap = math.max(own.Magnitude, floor.Magnitude)
-				if sum.Magnitude > cap and sum.Magnitude > 1e-4 then sum = sum.Unit * cap end
-				vel = Vector3.new(sum.X, vel.Y + inherit.Y, sum.Z)
-			end
+			vel += inherit * math.max(tonumber(Config.mv_carryScale) or 1.2, 0)
 		end
 		State.carryPart, State.carryCF = nil, nil
+		State.carryVel = Vector3.zero
 	end
 
 	if State.isGrounded and not wasGrounded then

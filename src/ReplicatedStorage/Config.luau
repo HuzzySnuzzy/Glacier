@@ -137,7 +137,7 @@ Define("mv_instantCrouchSpeed", false, FCVAR.REPLICATED)
 -- ladder
 Define("mv_ladderClimbSpeed", 18.2, FCVAR.REPLICATED + FCVAR.CHEAT)  -- 200 units
 Define("mv_ladderSideScale", 0.5, FCVAR.REPLICATED + FCVAR.CHEAT)    -- horizontal speed on a ladder, times this: harder to slip off its edge (1 = as Source)
-Define("mv_carryStack", false, FCVAR.REPLICATED + FCVAR.CHEAT)   -- leaving a moving floor: its speed and yours ADDED (a boost); 0 keeps the faster of the two
+Define("mv_carryScale", 1.2, FCVAR.REPLICATED)   -- leaving a moving floor: its velocity times this is added to yours (1: exactly it; 0: none)
 Define("mv_ladderPushOff", 24.5, FCVAR.REPLICATED + FCVAR.CHEAT)     -- 270 units, the jump-off impulse
 Define("mv_ladderGrabRange", 0.6, FCVAR.REPLICATED + FCVAR.CHEAT)    -- studs of reach past the hull
 Define("mv_ladderTopPush", 6, FCVAR.REPLICATED + FCVAR.CHEAT)      -- climbing out over a ladder's top, carried forward onto the ledge at this
