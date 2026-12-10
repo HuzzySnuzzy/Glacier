@@ -203,6 +203,27 @@ local function updateCharge(cx, cy)
 	end
 end
 
+-- A ROGUE'S STEALTH (Classes; WeaponServer publishes Stealth and
+-- StealthMax on the Player): a bar under the charge bar, violet while it
+-- fills, bright when full -- the next rogue attack is a stealth strike.
+local stealthBack, stealthFill = nil, nil
+local STEALTH_BELOW = CHARGE_BELOW + CHARGE_H + 4
+
+local function updateStealth(cx, cy)
+	if not stealthBack then return end
+	local most = tonumber(plr:GetAttribute("StealthMax")) or 0
+	if most <= 0 then
+		stealthBack.Visible = false
+		return
+	end
+	local fraction = math.clamp((tonumber(plr:GetAttribute("Stealth")) or 0) / most, 0, 1)
+	stealthBack.Visible = true
+	stealthBack.Position = UDim2.fromOffset(math.floor(cx), math.floor(cy) + STEALTH_BELOW)
+	stealthFill.Size = UDim2.new(fraction, 0, 1, 0)
+	stealthFill.BackgroundColor3 = fraction >= 0.999 and Color3.fromRGB(230, 170, 255)
+		or Color3.fromRGB(130, 80, 190)
+end
+
 function Crosshair.Init()
 	if gui then return end
 
@@ -248,6 +269,11 @@ function Crosshair.Init()
 	chargeFill.BorderSizePixel = 0
 	chargeFill.Size = UDim2.new(0, 0, 1, 0)
 	chargeFill.Parent = chargeBack
+
+	stealthBack = chargeBack:Clone()
+	stealthBack.Name = "Stealth"
+	stealthBack.Parent = gui
+	stealthFill = stealthBack:FindFirstChild("Fill")
 	
 	
 end
@@ -269,9 +295,12 @@ end
 -- PUBLIC
 --=====================================================================
 
-function Crosshair.HitMarker()
+-- healed: a healer's bolt mending an ally -- the marker shows green.
+local hitHealed = false
+function Crosshair.HitMarker(healed)
 	if Config.cl_crosshairHitMarker == false then return end
 	hitFade = Config.cl_crosshairHitTime or 0.25
+	hitHealed = healed == true
 end
 
 --=====================================================================
@@ -395,6 +424,7 @@ function Crosshair.Update(deltaTime)
 	gap = math.clamp(gap, 0, viewport.Y * 0.45)
 
 	updateCharge(cx, cy)
+	updateStealth(cx, cy)
 
 	-- ---- bars ----
 	local outlineThickness = Config.cl_crosshair_drawoutline and 1 or 0
@@ -424,7 +454,8 @@ function Crosshair.Update(deltaTime)
 		hitFade = math.max(hitFade - deltaTime, 0)
 		local t = hitFade / (Config.cl_crosshairHitTime or 0.25)
 		local hitOffset = gap + length
-		local hitColour = Config.cl_crosshairHitColor or Color3.fromRGB(255, 60, 60)
+		local hitColour = hitHealed and Color3.fromRGB(110, 235, 130)
+			or Config.cl_crosshairHitColor or Color3.fromRGB(255, 60, 60)
 
 		local function placeHit(bar, dx, dy)
 			bar.Position = UDim2.fromOffset(cx + dx, cy + dy)

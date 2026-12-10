@@ -24,6 +24,7 @@
 -- per-life salt the server minted.
 
 local Players           = game:GetService("Players")
+local RunService        = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris            = game:GetService("Debris")
 
@@ -51,6 +52,7 @@ local RecoilSync   = ensureRemote("RecoilSync")
 local BulletFX     = ensureRemote("BulletFX", "UnreliableRemoteEvent")
 local ChargeRemote = ensureRemote("ChargeSignal")   -- not "WeaponCharge": that is the module
 local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
+local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
 
 -- A charge counts from when the server HEARS it began, and so does the
 -- shot that ends it -- the same delay at both ends; this much slack covers
@@ -696,6 +698,300 @@ end
 -- FIRE
 --=====================================================================
 
+--=====================================================================
+-- ALLIES, STEALTH, PROJECTILES
+--=====================================================================
+
+-- WHO IS ON YOUR SIDE: with mp_coop every player is; otherwise players on
+-- the same real team (not the "FFA" every free-for-all puts everyone on).
+-- NPCs are nobody's.
+local function playerOfModel(model)
+	for _, other in ipairs(Players:GetPlayers()) do
+		local hum = humanoidOf(other)
+		if hum and hum.Parent == model then return other end
+	end
+	return nil
+end
+
+local function alliesOf(owner, model)
+	if not (typeof(owner) == "Instance" and owner:IsA("Player")) then return false end
+	local other = playerOfModel(model)
+	if not other or other == owner then return false end
+	if Config.Values.mp_coop == true then return true end
+	return owner.Team ~= nil and owner.Team == other.Team and owner.Team.Name ~= "FFA"
+end
+
+-- ROGUE STEALTH (Classes): worn rogue gear gives a meter (Class_rogue_
+-- stealth). It fills while you hold back -- quicker standing still -- and
+-- any attack empties it; a ROGUE attack with it full is a STEALTH STRIKE:
+-- 1.5x damage plus the gear's stealthStrike, and a thrown weapon goes
+-- through everyone in its way. Published on the Player (Stealth,
+-- StealthMax) for the HUD.
+local STEALTH_STILL, STEALTH_MOVING = 25, 10   -- a second, at no bonus
+local STEALTH_PAUSE = 0.6                      -- seconds after an attack before it fills
+local stealth = {}   -- [player] = { value, lastAttack }
+
+local function stealthOf(p)
+	local st = stealth[p]
+	if not st then
+		st = { value = 0, lastAttack = -math.huge }
+		stealth[p] = st
+	end
+	return st
+end
+
+-- An attack with `s`: whether it is a stealth strike, and the meter spent.
+local function spendStealth(p, s)
+	local most = Classes.Bonus(p, "rogue", "stealth")
+	local st = stealthOf(p)
+	local strike = most > 0 and Classes.Of(s) == "rogue" and st.value >= most - 1e-3
+	st.value = 0
+	st.lastAttack = GameClock.Now()
+	return strike
+end
+
+Players.PlayerRemoving:Connect(function(p) stealth[p] = nil end)
+
+task.spawn(function()
+	local last = GameClock.Now()
+	while true do
+		task.wait(0.1)
+		local now = GameClock.Now()
+		local dt = math.max(now - last, 0)
+		last = now
+		for _, p in ipairs(Players:GetPlayers()) do
+			local most = Classes.Bonus(p, "rogue", "stealth")
+			if most > 0 then
+				local st = stealthOf(p)
+				if now - st.lastAttack > STEALTH_PAUSE then
+					local moving = speedAt(p, workspace:GetServerTimeNow()) > 2
+					local rate = (moving and STEALTH_MOVING or STEALTH_STILL) * (1 + Classes.Bonus(p, "rogue", "stealthRegen"))
+					st.value = math.min(st.value + rate * dt, most)
+				end
+				local shown = math.floor(st.value + 0.5)
+				if p:GetAttribute("Stealth") ~= shown then p:SetAttribute("Stealth", shown) end
+				if p:GetAttribute("StealthMax") ~= most then p:SetAttribute("StealthMax", most) end
+			elseif p:GetAttribute("StealthMax") ~= nil then
+				p:SetAttribute("Stealth", nil)
+				p:SetAttribute("StealthMax", nil)
+				stealth[p] = nil
+			end
+		end
+	end
+end)
+
+-- PROJECTILES: a weapon with `projectile = { ... }` throws or fires
+-- something that flies, under gravity, instead of a hitscan round.
+--
+--   speed    studs/s it leaves at (120)
+--   gravity  of sv_gravity (0.5; 0 flies straight)
+--   radius   how fat it is, for hitting (0.25)
+--   life     seconds before it is gone (3)
+--   pierce   bodies it goes through before it stops (0)
+--   heal     a heal-or-harm bolt: heals an ally it touches by this (times
+--            the healer's heal bonus), hurts anyone else
+--   color, size, light, model ("self": the weapon's own model, spinning)
+--            -- how it looks (Player/Projectiles)
+--
+-- The server flies it and decides what it hits (players where they are
+-- now, NPCs, the world, a dummy); every client draws it from the
+-- ProjectileFX remote, the shooter's own from the moment it threw.
+local ProjectileFX = ensureRemote("ProjectileFX")
+local flying = {}
+local nextProjectile = 0
+
+local function projectileParams(ownerModel)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude = filterOf(workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs"),
+		workspace:FindFirstChild("Ragdolls"))
+	if ownerModel then table.insert(exclude, ownerModel) end
+	for _, other in ipairs(Players:GetPlayers()) do
+		local b = bodyOf(other)
+		if b then table.insert(exclude, b) end
+	end
+	params.FilterDescendantsInstances = exclude
+	return params
+end
+
+-- What a projectile does to a body it reaches.
+local function projectileHits(proj, model, part, pos, dir)
+	local owner = proj.owner
+	if proj.heal and proj.heal > 0 and alliesOf(owner, model) then
+		local amount = proj.heal * (1 + Classes.Bonus(owner, "healer", "heal"))
+		Health.Heal(model, amount)
+		if typeof(owner) == "Instance" and owner:IsA("Player") then
+			BulletFX:FireClient(owner, { hitmarker = true, healed = true })
+		end
+		return
+	end
+	local dealt, killed, group = Health.Damage(model, proj.damage, {
+		hitPart = part,
+		attacker = owner,
+		stats = proj.stats,
+		distance = proj.travelled,
+		direction = dir,
+		at = pos,
+	})
+	if dealt > 0 and typeof(owner) == "Instance" and owner:IsA("Player") then
+		BulletFX:FireClient(owner, { hitmarker = true, headshot = group == "head", killed = killed })
+	end
+end
+
+local function launchProjectile(owner, ownerModel, s, origin, dir, opts)
+	local cfg = s.projectile
+	opts = opts or {}
+	nextProjectile += 1
+	local speed = tonumber(cfg.speed) or 120
+	local proj = {
+		id = nextProjectile,
+		owner = owner,
+		ownerModel = ownerModel,
+		stats = s,
+		pos = origin,
+		vel = dir.Unit * speed,
+		gravity = (tonumber(cfg.gravity) or 0.5),
+		radius = math.clamp(tonumber(cfg.radius) or 0.25, 0, 4),
+		life = tonumber(cfg.life) or 3,
+		age = 0,
+		travelled = 0,
+		pierce = opts.pierce or math.floor(tonumber(cfg.pierce) or 0),
+		damage = opts.damage or (s.damage or 20),
+		heal = tonumber(cfg.heal) or 0,
+		hit = {},
+		params = projectileParams(ownerModel),
+	}
+	table.insert(flying, proj)
+	ProjectileFX:FireAllClients({
+		id = proj.id,
+		shooter = owner,
+		shotId = opts.shotId,
+		weapon = s.name,
+		origin = origin,
+		velocity = proj.vel,
+		strike = opts.strike == true,
+	})
+	return proj
+end
+
+-- The nearest body on a stretch, not already hit: { t, model, part }.
+local function bodyOnStretch(proj, from, dir, len)
+	local bestT, bestModel, bestPart = len + 1e-3, nil, nil
+	local now = workspace:GetServerTimeNow()
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= proj.owner then
+			local hum = humanoidOf(other)
+			if hum and hum.Health > 0 and not proj.hit[hum.Parent] then
+				local cf, _, _, pose = sampleAt(other, now)
+				if cf then
+					for _, box in ipairs(boxesFor(other, cf, pose)) do
+						local t = rayVsOBB(from, dir, box.cf, box.size + Vector3.one * proj.radius * 2)
+						if t and t < bestT then bestT, bestModel, bestPart = t, hum.Parent, box.name end
+					end
+				end
+			end
+		end
+	end
+	local nt, nmodel, npart = npcHit(from, dir, now, bestT, proj.ownerModel, function(m) return proj.hit[m] == true end)
+	if nmodel then bestT, bestModel, bestPart = nt, nmodel, npart end
+	return bestModel and bestT or nil, bestModel, bestPart
+end
+
+local function stopProjectile(i, proj)
+	table.remove(flying, i)
+	ProjectileFX:FireAllClients({ id = proj.id, stop = proj.pos })
+end
+
+-- Leave a model out of a projectile's world raycasts from now on.
+local function projectileSkip(proj, model)
+	local list = proj.params.FilterDescendantsInstances
+	table.insert(list, model)
+	proj.params.FilterDescendantsInstances = list
+end
+
+-- One stretch of flight: true when the projectile is done.
+local function projectileStretch(proj, move)
+	local len = move.Magnitude
+	if len < 1e-5 then return false end
+	local dir = move / len
+	-- Bodies the world raycast meets that are not walls -- a corpse, a dummy
+	-- already gone through -- are taken out and the stretch tried again.
+	for _ = 1, 6 do
+		local world = workspace:Raycast(proj.pos, move, proj.params)
+		local worldT = world and world.Distance or len
+		local dummy = nil
+		if world then
+			local corpse = BulletPath.CorpseOf(world.Instance)
+			local hum, m = humanoidFromPart(world.Instance)
+			if corpse or (hum and (m == proj.ownerModel or proj.hit[m])) then
+				projectileSkip(proj, corpse or m)
+				world = "again"
+			elseif hum then
+				dummy = m
+			end
+		end
+		if world ~= "again" then
+			-- A player or NPC nearer than whatever the world ray met.
+			local bt, bm, bp = bodyOnStretch(proj, proj.pos, dir, worldT)
+			if bm then
+				proj.hit[bm] = true
+				local at = proj.pos + dir * bt
+				projectileHits(proj, bm, bp, at, dir)
+				proj.travelled += bt
+				proj.pos = at
+				proj.pierce -= 1
+				return proj.pierce < 0
+			end
+			if dummy then
+				proj.hit[dummy] = true
+				projectileSkip(proj, dummy)
+				projectileHits(proj, dummy, world.Instance.Name, world.Position, dir)
+				proj.travelled += world.Distance
+				proj.pos = world.Position
+				proj.pierce -= 1
+				return proj.pierce < 0
+			end
+			if world then
+				proj.pos = world.Position
+				proj.travelled += world.Distance
+				if Registry.Props then
+					Registry.Props.Damage(world.Instance, proj.damage, {
+						attacker = proj.owner, kind = "bullet", point = world.Position, direction = dir,
+					})
+				end
+				return true
+			end
+			proj.pos += move
+			proj.travelled += len
+			return false
+		end
+	end
+	proj.pos += move
+	proj.travelled += len
+	return false
+end
+
+RunService.Heartbeat:Connect(function(realDt)
+	if #flying == 0 then return end
+	local dt = realDt * GameClock.Scale()
+	local g = tonumber(Config.Values.sv_gravity) or 72.7
+	for i = #flying, 1, -1 do
+		local proj = flying[i]
+		proj.age += dt
+		local done = proj.age > proj.life
+		local left = dt
+		while not done and left > 1e-5 do
+			local step = math.min(left, 1 / 60)
+			left -= step
+			local vel = proj.vel - Vector3.new(0, g * proj.gravity * step, 0)
+			local move = (proj.vel + vel) * 0.5 * step
+			proj.vel = vel
+			done = projectileStretch(proj, move)
+		end
+		if done then stopProjectile(i, proj) end
+	end
+end)
+
 -- CHARGE-UP weapons (WeaponCharge): the client says when it starts and
 -- stops charging; the shot is checked against how long that was here.
 ChargeRemote.OnServerEvent:Connect(function(p, weaponName, on)
@@ -750,7 +1046,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- limiter and the recoil must agree with it. (Rewinding for lag
 	-- compensation, below, stays on the server's real clock.)
 	local gameNow = GameClock.Now()
-	local interval = 60 / math.max(s.fireRate or 600, 1)
+	-- A class's attack speed (worn gear) fires it faster -- as the client does.
+	local interval = 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(p, s), 1)
 	if gameNow - session.lastFire < interval * RATE_TOLERANCE then
 		return reject()
 	end
@@ -770,6 +1067,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		if fraction < minimum then return reject() end
 		chargeScale = WeaponCharge.DamageScale(s, fraction)
 	end
+	-- The class's damage (worn gear), with the charge's.
+	chargeScale *= Classes.DamageScale(p, s)
 	session.lastFire = gameNow
 
 	-- ---- ammo ----
@@ -821,6 +1120,25 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
 	debugRewind(p, shotTime)
+
+	-- Every attack empties a rogue's stealth; a full meter on a rogue weapon
+	-- is a stealth strike.
+	local strike = spendStealth(p, s)
+	if strike then
+		chargeScale *= 1.5 + Classes.Bonus(p, "rogue", "stealthStrike")
+	end
+
+	-- THROWN OR FIRED THINGS THAT FLY: the server flies it from here.
+	if type(s.projectile) == "table" then
+		launchProjectile(p, bodyOf(p), s, packet.origin, dir, {
+			damage = (s.damage or 25) * chargeScale,
+			pierce = strike and 99 or nil,
+			shotId = packet.shotId,
+			strike = strike,
+		})
+		ShotFired:Fire(p, packet.origin, packet.origin + dir * 20, packet.weapon)
+		return
+	end
 
 	local range = s.range or 500
 
@@ -1034,6 +1352,12 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 		return nil
 	end
 	dir = dir.Unit
+	if type(s.projectile) == "table" then
+		launchProjectile(shooter, shooter, s, origin, dir, {
+			damage = (opts.damage or s.damage or 20) * (opts.damageScale or 1),
+		})
+		return nil
+	end
 	local range = opts.range or s.range or 500
 
 	local params = RaycastParams.new()

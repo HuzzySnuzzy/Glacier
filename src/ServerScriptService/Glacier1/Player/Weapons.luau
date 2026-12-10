@@ -84,6 +84,7 @@ local Gamepad = require(script.Parent.Gamepad)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
+local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
 
 local ReloadWeapon = ReplicatedStorage:WaitForChild("ReloadWeapon", 10)
 -- Resolved on USE, not at load. WaitForChild here would cache a nil for the
@@ -127,8 +128,10 @@ local function busy()
 	return false
 end
 
+-- A class's attack speed (worn gear: Classes) fires it faster; the server
+-- allows the same.
 local function fireInterval(s)
-	return 60 / math.max(s.fireRate or 600, 1)
+	return 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s), 1)
 end
 
 -- Created lazily: the module can be required before the player has a body,

@@ -809,6 +809,10 @@ Define("mp_halftime", true, FCVAR.REPLICATED)      -- swap sides at maxrounds/2
 Define("mp_autoteambalance", true, FCVAR.REPLICATED)
 Define("mp_limitteams", 1, FCVAR.REPLICATED)       -- max size difference; 0 = no limit
 Define("mp_autojoin", true, FCVAR.REPLICATED)      -- false = players must pick a side
+-- CO-OP: every player is on your side -- a healer's bolts heal them, and
+-- Classes' ally rules count them. Off, allies are players on the same real
+-- team (not FFA). A pack like Entropy Station turns it on.
+Define("mp_coop", false, FCVAR.REPLICATED)
 Define("mp_respawn", false, FCVAR.REPLICATED)      -- true = deathmatch respawning
 Define("mp_respawnwavetime", 3, FCVAR.REPLICATED)     -- only used when mp_respawn is true
 -- AUTORESPAWN: a dead player is put back in after mp_autorespawn_delay

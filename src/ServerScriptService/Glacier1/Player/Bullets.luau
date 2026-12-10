@@ -36,6 +36,7 @@ end
 
 local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
+local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 
 local Bullets = {}
 
@@ -270,7 +271,7 @@ local function onBulletFX(packet)
 
 	-- Server-confirmed hit. No shooter field on this packet.
 	if packet.hitmarker then
-		Crosshair.HitMarker()
+		Crosshair.HitMarker(packet.healed == true)
 		return
 	end
 
@@ -412,8 +413,17 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 
 	-- The whole path, as the server will trace it from the same seed: through
 	-- what it pierces, off what it glances from (BulletPath).
-	local segments = BulletPath.Trace(origin, direction, range, stats, params, seed)
-	drawPath(asFx(segments), localMuzzle(origin), stats)
+	-- A weapon that throws or fires something that flies (Projectiles): the
+	-- server flies the real one; this screen draws its own from the muzzle
+	-- at once. No hitscan path.
+	local segments
+	if type(stats) == "table" and type(stats.projectile) == "table" then
+		segments = {}
+		Projectiles.Predict(stats, localMuzzle(origin), direction, shotId, params)
+	else
+		segments = BulletPath.Trace(origin, direction, range, stats, params, seed)
+		drawPath(asFx(segments), localMuzzle(origin), stats)
+	end
 	-- For the debug HUD: what the last shot did, stretch by stretch.
 	do
 		local kinds, last = {}, segments[#segments]

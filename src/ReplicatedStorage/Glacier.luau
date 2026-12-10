@@ -212,6 +212,7 @@ local MODULES = {
 	SoundKeys      = { vm = "both",   get = sharedModule("SoundKeys") },
 	AmmoTypes      = { vm = "both",   get = sharedModule("AmmoTypes") },  -- ammo classes: pistol, smg, ar, ...
 	WeaponTuning   = { vm = "both",   get = sharedModule("WeaponTuning") },
+	Classes        = { vm = "both",   get = sharedModule("Classes") },    -- melee, ranged, rogue, healer, engineer
 
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
@@ -243,6 +244,7 @@ local MODULES = {
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
 	Movers       = { vm = "server", get = registryEntry("Movers") },
+	ClassServer  = { vm = "server", get = registryEntry("Classes") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -848,6 +850,27 @@ function Glacier.Heal(x, amount)
 	if not puppet then return false end
 	health().Heal(puppet, amount or 0)
 	return true
+end
+
+-- CLASS BONUSES (ReplicatedStorage.Classes). A SOURCE of them for a player
+-- -- a piece of gear worn, a perk -- as { [class] = { [key] = n } }, or nil
+-- to take that source away. They add up; both sides read the sum.
+function Glacier.SetClassBonus(plr, source, bonuses)
+	requireServer("SetClassBonus")
+	local api = resolve("ClassServer", true)
+	if not api then return false end
+	return api.Set(plr, source, bonuses)
+end
+
+-- A player's bonus for a class (with `all`), e.g. ClassBonus(plr, "rogue",
+-- "damage") -> 0.1. Both sides.
+function Glacier.ClassBonus(plr, class, key)
+	return resolve("Classes").Bonus(plr, class, key)
+end
+
+-- The class a weapon or item fights as ("melee", "ranged", ...), or nil.
+function Glacier.ClassOf(stats)
+	return resolve("Classes").Of(stats)
 end
 
 function Glacier.GiveArmor(x, amount, helmet)
