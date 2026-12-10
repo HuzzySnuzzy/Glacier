@@ -16,6 +16,19 @@
 --   MoverSpin    spin: degrees per second (30)
 --   MoverEase    false: constant speed; otherwise it eases in and out
 --
+-- A ONE-SIDED LOCK (a door you can only open from inside until someone has):
+--   MoverLocked      true: it does not open
+--   MoverUnlockSide  "front" | "back": from this side the prompt says Unlock,
+--                    and a press unlocks it -- from then on it opens from
+--                    both sides. From the other side it says Locked, and a
+--                    press is refused (MoverLockedText). Left out: locked from
+--                    both sides, for a button or a script to unlock.
+--   Front and back are the two sides of its doorway: across its thinnest
+--   flat side (a door is thin through its face), as it stands at home --
+--   front is a part's +X (Right) when it is thinnest in X, else its Front
+--   face. Dev Tools' Lock button sets the side from where the camera is, so
+--   there is nothing to work out.
+--
 -- WHERE IT IS is worked out from the SHARED game clock (GameClock.Shared), the
 -- same on the server and every client, so every screen draws it in the same
 -- place at the same moment and it moves smoothly however often the network
@@ -125,6 +138,53 @@ function Movers.StepAll()
 			if cf then Movers.Place(inst, cf) end
 		end
 	end
+end
+
+-- Across its doorway: its home and the way "front" points -- along its
+-- thinnest horizontal axis (MoverAxis "X" or "Z", set when it is set up;
+-- worked out from its size when not).
+function Movers.FacingOf(inst)
+	local home = inst:GetAttribute("MoverHome")
+	if typeof(home) ~= "CFrame" then home = Movers.PivotOf(inst) end
+	if not home then return nil, nil end
+	local axis = inst:GetAttribute("MoverAxis")
+	if axis ~= "X" and axis ~= "Z" then
+		local size = Vector3.one
+		if inst:IsA("BasePart") then
+			size = inst.Size
+		elseif inst:IsA("Model") then
+			local _, s = inst:GetBoundingBox()
+			size = s
+		end
+		axis = size.X < size.Z and "X" or "Z"
+	end
+	return home.Position, axis == "X" and home.RightVector or home.LookVector
+end
+
+-- Which side of a mover a point is on: "front" or "back" (FacingOf).
+function Movers.SideOf(inst, point)
+	local at, facing = Movers.FacingOf(inst)
+	if not at or typeof(point) ~= "Vector3" then return "front" end
+	return (point - at):Dot(facing) >= 0 and "front" or "back"
+end
+
+-- What a press from `point` does to it, as far as its lock goes: "open" (it
+-- is not locked: use it as ever), "unlock" (this press unlocks it), or
+-- "locked" (refused from here).
+function Movers.LockFor(inst, point)
+	if inst:GetAttribute("MoverLocked") ~= true then return "open" end
+	local side = inst:GetAttribute("MoverUnlockSide")
+	if side ~= "front" and side ~= "back" then return "locked" end
+	return Movers.SideOf(inst, point) == side and "unlock" or "locked"
+end
+
+function Movers.LockedText(inst)
+	local text = inst:GetAttribute("MoverLockedText")
+	if type(text) == "string" and text ~= "" then return text end
+	if inst:GetAttribute("MoverUnlockSide") == "front" or inst:GetAttribute("MoverUnlockSide") == "back" then
+		return "Locked -- it opens from the other side"
+	end
+	return "Locked"
 end
 
 -- The mover a part belongs to (itself or an ancestor carrying the tag), or nil.

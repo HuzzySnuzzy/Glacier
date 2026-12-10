@@ -24,7 +24,15 @@
 -- (Workspace.Map.Wing.Door3) -- so give two things of the same name and place
 -- a SaveId each, or rename one. Duplicates are warned about.
 --
--- Glacier.MoverSet(x, at), Glacier.MoverToggle(x), Glacier.MoverAt(x).
+-- LOCKED ON ONE SIDE (MoverLocked, MoverUnlockSide: see Movers): a press
+-- from the unlock side unlocks it (it opens from both sides after that); a
+-- press from the other is refused before it is accepted (a UseGuard), with
+-- MoverLockedText. A call button cannot open a locked mover unless it has
+-- MoverUnlock = true -- a security console: it unlocks it, and sends it on if
+-- it has a MoverGoTo. With SaveState, being unlocked is kept too.
+--
+-- Glacier.MoverSet(x, at), Glacier.MoverToggle(x), Glacier.MoverAt(x),
+-- Glacier.MoverLock(x, locked).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55,6 +63,12 @@ local function updateVerb(mover)
 	if mover:GetAttribute("MoverUse") == false then return end
 	local out, back = verbsOf(mover)
 	local at = tonumber(mover:GetAttribute("MoverAt")) or 0
+	-- Locked: each client shows Unlock or Locked by which side it is on;
+	-- this is only what a client that cannot tell would show.
+	if mover:GetAttribute("MoverLocked") == true then
+		mover:SetAttribute("UseVerb", "Locked")
+		return
+	end
 	mover:SetAttribute("UseVerb", at >= 0.5 and back or out)
 end
 
@@ -87,6 +101,15 @@ function API.Set(mover, at, instant)
 	return true
 end
 
+-- Locked (true) or unlocked (false).
+function API.Lock(mover, locked)
+	if typeof(mover) ~= "Instance" then return false, "not a mover" end
+	mover = Movers.Of(mover) or mover
+	mover:SetAttribute("MoverLocked", locked == true)
+	updateVerb(mover)
+	return true
+end
+
 -- To its other end (the end it is not heading for).
 function API.Toggle(mover)
 	if typeof(mover) ~= "Instance" then return false, "not a mover" end
@@ -106,6 +129,11 @@ local function setUpMover(mover)
 			return
 		end
 		mover:SetAttribute("MoverHome", home)
+	end
+	-- Across its doorway, worked out once at home (Movers.FacingOf).
+	if mover:GetAttribute("MoverAxis") == nil then
+		local size = mover:IsA("BasePart") and mover.Size or select(2, mover:GetBoundingBox())
+		mover:SetAttribute("MoverAxis", size.X < size.Z and "X" or "Z")
 	end
 	-- A mover that physics could push about would fight its path.
 	local parts = mover:IsA("BasePart") and { mover } or mover:GetDescendants()
@@ -159,6 +187,9 @@ local function restore(inst, entry)
 		and type(entry.at) == "number" then
 		API.Set(inst, entry.at, true)
 	end
+	if Movers.Of(inst) == inst and type(entry.locked) == "boolean" then
+		API.Lock(inst, entry.locked)
+	end
 	if type(entry.attrs) == "table" then
 		local any = false
 		for _, name in ipairs(attrsOf(inst)) do
@@ -201,6 +232,7 @@ local function write(world)
 			local entry = {}
 			if Movers.Of(inst) == inst and (inst:GetAttribute("MoverMode") or "loop") == "toggle" then
 				entry.at = tonumber(inst:GetAttribute("MoverAt")) or 0
+				entry.locked = inst:GetAttribute("MoverLocked") == true
 			end
 			local names = attrsOf(inst)
 			if #names > 0 then
@@ -261,12 +293,33 @@ local function calledBy(inst)
 	return nil
 end
 
-onSignal("Used", function(_plr, inst)
+-- Refused before it is accepted: a locked mover from the wrong side, and a
+-- call button for a locked mover that cannot unlock it.
+Registry.UseGuards = Registry.UseGuards or {}
+table.insert(Registry.UseGuards, function(_plr, inst, at)
+	local called = calledBy(inst)
+	if called then
+		if called:GetAttribute("MoverLocked") == true and inst:GetAttribute("MoverUnlock") ~= true then
+			return Movers.LockedText(called)
+		end
+		return nil
+	end
+	local mover = Movers.Of(inst)
+	if mover and Movers.LockFor(mover, at) == "locked" then return Movers.LockedText(mover) end
+	return nil
+end)
+
+onSignal("Used", function(plr, inst)
 	if typeof(inst) ~= "Instance" then return end
-	-- A call button.
+	-- A call button (or a console that unlocks it).
 	local called = calledBy(inst)
 	if called then
 		local goTo = inst:GetAttribute("MoverGoTo")
+		if called:GetAttribute("MoverLocked") == true then
+			if inst:GetAttribute("MoverUnlock") ~= true then return end
+			API.Lock(called, false)
+			if type(goTo) ~= "number" then return end   -- it only unlocks
+		end
 		if type(goTo) == "number" then API.Set(called, goTo) else API.Toggle(called) end
 		return
 	end
@@ -274,7 +327,13 @@ onSignal("Used", function(_plr, inst)
 	local mover = Movers.Of(inst)
 	if mover and (mover:GetAttribute("MoverMode") or "loop") == "toggle"
 		and mover:GetAttribute("MoverUse") ~= false then
-		API.Toggle(mover)
+		local lock = Movers.LockFor(mover, Glacier.PositionOf(plr))
+		if lock == "unlock" then
+			API.Lock(mover, false)
+			Glacier.Tell(plr, "Unlocked -- it opens from both sides now")
+		elseif lock == "open" then
+			API.Toggle(mover)
+		end
 	end
 end)
 

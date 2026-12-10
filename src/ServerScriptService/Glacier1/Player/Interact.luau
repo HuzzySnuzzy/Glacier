@@ -57,6 +57,7 @@ local plr = Players.LocalPlayer
 local Interact = {}
 
 local ItemList = require(ReplicatedStorage:WaitForChild("ItemList"))
+local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
 
 -- The tag a plugin puts on anything it wants +use to reach.
 Interact.TAG = "GlacierUse"
@@ -325,11 +326,18 @@ Interact.AddSource("tagged", function(add)
 		-- Nor one switched off (UseEnabled = false) or broken.
 		if object:IsDescendantOf(workspace) and object:GetAttribute("UseEnabled") ~= false
 			and object:GetAttribute("Broken") ~= true then
+			local verb = object:GetAttribute("UseVerb") or "Use"
+			-- A DOOR LOCKED ON ONE SIDE says which side you are on: Unlock
+			-- from the side it opens from, Locked from the other (Movers).
+			if object:GetAttribute("MoverLocked") == true and CollectionService:HasTag(object, Movers.TAG) then
+				local body = State.playerBody
+				verb = Movers.LockFor(object, body and body.Position) == "unlock" and "Unlock" or "Locked"
+			end
 			add({
 				instance = object,
 				kind = "tagged",
 				command = "+use",
-				verb = object:GetAttribute("UseVerb") or "Use",
+				verb = verb,
 				label = object:GetAttribute("UseLabel") or object.Name,
 			})
 		end

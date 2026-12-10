@@ -42,6 +42,31 @@ Using it sends the mover to `MoverGoTo` (0 home, 1 the far end), or to its
 other end when that is left out. A lift usually has one button at each
 floor, `MoverGoTo` 0 below and 1 above.
 
+### Locked from one side
+
+A door you can only open from inside until someone has, as in a facility
+where the far side of a door is the way back:
+
+| Attribute | |
+|-----------|---|
+| `MoverLocked` | true: it does not open |
+| `MoverUnlockSide` | `front` or `back`: the side it can be unlocked from. From there the prompt says **Unlock**, and a press unlocks it; after that it opens from both sides like any door. From the other side it says **Locked**, and a press is refused. Left out: locked from both sides, for a button or a script. |
+| `MoverLockedText` | what a press from the locked side is told ("Locked -- it opens from the other side") |
+
+Front and back are the two sides of its doorway, across its thinnest flat
+side. Don't work them out: select the door, put the camera on the side it
+should unlock from, and press **Lock: unlock here** (Dev Tools, Tag tab,
+CREATE). Add `SaveState` and an unlocked door stays unlocked.
+
+A **security console** is a call button with `MoverUnlock = true`: using it
+unlocks the door (and with `MoverGoTo`, opens it). A call button without it
+does nothing to a locked door. From code: `G.MoverLock(door, false)`.
+
+**Your own door model**: any Model works. Select it, press **Make door**
+(it slides its own width along its wide side; set `MoverOffset` to change
+that, or `MoverTurn` with the pivot on the hinge to swing it), then stand
+the camera inside and press **Lock: unlock here**.
+
 ### Doors that remember
 
 `SaveState = true` on a toggle mover keeps the end it was left at in the
@@ -106,7 +131,8 @@ Each is one undo step. The Tag tab edits everything after.
 
 - **MoversDemo** (south-west of the spawns): a lift with a call button at
   each floor, a shuttle between two pads, a platform up to a ledge, a
-  carousel, and a sliding door that remembers.
+  carousel, a sliding door that remembers, and a locked room: in by its
+  north door, and its east door only unlocks from inside.
 - **WorldDemo** (south-east): a radiation field that hurts, a trigger that
   greets you (and tints your screen), the Moon Yard (gravity 0.16), a
   near-zero-gravity room (0.05), and a vented room with no air.

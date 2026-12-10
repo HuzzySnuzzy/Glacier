@@ -87,7 +87,8 @@ function Create.Door()
 			local size = sizeOf(inst) or Vector3.new(4, 7, 0.5)
 			CollectionService:AddTag(inst, "Mover")
 			inst:SetAttribute("MoverMode", "toggle")
-			inst:SetAttribute("MoverOffset", Vector3.new(size.X, 0, 0))
+			-- Along its wide side, by its width: a door thin in X slides in Z.
+			inst:SetAttribute("MoverOffset", size.X < size.Z and Vector3.new(0, 0, size.Z) or Vector3.new(size.X, 0, 0))
 			inst:SetAttribute("MoverTime", 1.2)
 			inst:SetAttribute("MoverVerbs", "Open,Close")
 			inst:SetAttribute("SaveState", true)
@@ -95,7 +96,7 @@ function Create.Door()
 		end
 	end)
 	if not ok then return false, err end
-	return true, nil, ("Made %d door(s): slides its width along its own X when used. "
+	return true, nil, ("Made %d door(s): slides its own width along its wide side when used. "
 		.. "MoverOffset to slide another way; MoverTurn 0, 90, 0 (and the pivot on the hinge) to swing."):format(#list)
 end
 
@@ -116,6 +117,39 @@ function Create.Lift()
 	end)
 	if not ok then return false, err end
 	return true, nil, ("Made %d lift(s): 12 studs up when used. Set MoverOffset to the floor above; add call buttons."):format(#list)
+end
+
+-- Each selected door (a toggle mover): locked, and unlockable only from the
+-- side the camera is on now -- stand where "inside" is and press. A press
+-- from there unlocks it; from the other side it says Locked.
+function Create.LockFromCamera()
+	local cam = workspace.CurrentCamera
+	if not cam then return false, "no camera" end
+	local list = {}
+	for _, inst in ipairs(movable(Selection:Get())) do
+		local x = inst
+		while x and x ~= game and not CollectionService:HasTag(x, "Mover") do x = x.Parent end
+		if x and x ~= game and not table.find(list, x) then table.insert(list, x) end
+	end
+	if #list == 0 then return false, "select a door (a Mover) -- Make door first" end
+	local sides = {}
+	local ok, err = History.Record("Lock door from a side", function()
+		for _, door in ipairs(list) do
+			local pivot = pivotOf(door)
+			local size = sizeOf(door) or Vector3.one
+			local axis = size.X < size.Z and "X" or "Z"
+			local facing = axis == "X" and pivot.RightVector or pivot.LookVector
+			local side = (cam.CFrame.Position - pivot.Position):Dot(facing) >= 0 and "front" or "back"
+			door:SetAttribute("MoverMode", "toggle")
+			door:SetAttribute("MoverAxis", axis)
+			door:SetAttribute("MoverLocked", true)
+			door:SetAttribute("MoverUnlockSide", side)
+			table.insert(sides, side)
+		end
+	end)
+	if not ok then return false, err end
+	return true, nil, ("Locked %d door(s): unlocked from the camera's side (%s), locked from the other. "
+		.. "Turn on SaveState to keep it unlocked once it is."):format(#list, table.concat(sides, ", "))
 end
 
 -- The mover a thing is, or is part of.

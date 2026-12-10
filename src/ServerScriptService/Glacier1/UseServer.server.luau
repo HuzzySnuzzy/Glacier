@@ -36,6 +36,12 @@ local Players = game:GetService("Players")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local ItemList = require(ReplicatedStorage:WaitForChild("ItemList"))
+local Registry = require(script.Parent:WaitForChild("Registry"))
+
+-- OTHER SYSTEMS' SAY in a use: each guard is fn(plr, instance, at) and
+-- returns a reason to refuse it (a door locked from this side: MoverServer),
+-- or nothing. Refused like a short item list: told why, nothing happens.
+Registry.UseGuards = Registry.UseGuards or {}
 
 local TAG = "GlacierUse"   -- Player/Interact.TAG; keep in step
 
@@ -161,6 +167,14 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	if cooldown > 0 and readyAt[instance] and GameClock.Now() < readyAt[instance] then return end
 
 	last[plr] = now
+
+	for _, guard in ipairs(Registry.UseGuards) do
+		local ok, why = pcall(guard, plr, instance, at)
+		if ok and type(why) == "string" and why ~= "" then
+			result:FireClient(plr, instance, false, why)
+			return
+		end
+	end
 
 	-- WHAT IT TAKES. Short: told why, and nothing happens.
 	local requires, unknownA = listOf(instance, "UseRequires")

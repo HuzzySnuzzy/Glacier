@@ -536,6 +536,7 @@ end
 function Glacier.MoverSet(x, at, instant) return movers("MoverSet").Set(x, at, instant) end
 function Glacier.MoverToggle(x) return movers("MoverToggle").Toggle(x) end
 function Glacier.MoverAt(x) return movers("MoverAt").At(x) end
+function Glacier.MoverLock(x, locked) return movers("MoverLock").Lock(x, locked) end
 function Glacier.IsSaving(plr)
 	local api = saves("IsSaving")
 	if plr then return api.PlayerSaving(plr) end
