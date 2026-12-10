@@ -186,24 +186,58 @@ local BEHAVIOR_BREAK = [[
 		end,
 ]]
 
-local BEHAVIOR_CLIENT = [[
-	client = {
+local BEHAVIOR_TRIGGER = [[
+
+		-- Someone came in. ctx.who is a Player or an NPC's model; ctx.player
+		-- is the Player (nil for an NPC), ctx.npc the NPC's model.
+		OnEnter = function(ctx)
+			if ctx.player then
+				ctx.Glacier.Tell(ctx.player, "You feel a chill.")
+			end
+		end,
+
+		-- Each step they stay in (ctx.dt seconds of it).
+		OnStay = function(ctx)
+		end,
+
+		-- They left, or died.
+		OnLeave = function(ctx)
+		end,
+]]
+
+local CLIENT_USE = [[
 		-- +use pressed, on the presser's own screen only: a UI, a sound, a
 		-- camera move. ctx.instance, ctx.player (always you).
 		OnUse = function(ctx)
 		end,
-	},
 ]]
 
-function Templates.Behavior(name, usable, destructible)
-	local tags = "Destructible"
-	if usable and destructible then tags = "Usable and Destructible"
-	elseif usable then tags = "Usable (GlacierUse)" end
+local CLIENT_TRIGGER = [[
+		-- You came into the trigger, on your own screen only: a tint, a
+		-- sound, a shake. (OnStay with ctx.dt, too.)
+		OnEnter = function(ctx)
+		end,
+		OnLeave = function(ctx)
+		end,
+]]
+
+function Templates.Behavior(name, usable, destructible, trigger)
+	local kinds = {}
+	if usable then table.insert(kinds, "Usable (GlacierUse)") end
+	if destructible then table.insert(kinds, "Destructible") end
+	if trigger then table.insert(kinds, "Trigger") end
+	local tags = #kinds > 0 and table.concat(kinds, " and ") or "Destructible"
 	local text = fill(BEHAVIOR_HEAD, { name = name, tags = tags })
 	if usable then text = text .. BEHAVIOR_USE end
 	if destructible then text = text .. BEHAVIOR_BREAK end
+	if trigger then text = text .. BEHAVIOR_TRIGGER end
 	text = text .. "\t},\n"
-	if usable then text = text .. BEHAVIOR_CLIENT end
+	if usable or trigger then
+		text = text .. "\tclient = {\n"
+		if usable then text = text .. CLIENT_USE end
+		if trigger then text = text .. CLIENT_TRIGGER end
+		text = text .. "\t},\n"
+	end
 	return text .. "}\n"
 end
 

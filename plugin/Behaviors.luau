@@ -16,6 +16,7 @@ local Behaviors = {}
 Behaviors.NAME = "Behavior"
 Behaviors.USE_TAG = "GlacierUse"
 Behaviors.BREAK_TAG = "Destructible"
+Behaviors.TRIGGER_TAG = "Trigger"
 
 local plugin
 
@@ -57,7 +58,8 @@ function Behaviors.AddOrOpen(insts)
 			module.Name = Behaviors.NAME
 			module.Source = Templates.Behavior(inst.Name,
 				CollectionService:HasTag(inst, Behaviors.USE_TAG),
-				CollectionService:HasTag(inst, Behaviors.BREAK_TAG))
+				CollectionService:HasTag(inst, Behaviors.BREAK_TAG),
+				CollectionService:HasTag(inst, Behaviors.TRIGGER_TAG))
 			module.Parent = inst
 			table.insert(made, module)
 		end
