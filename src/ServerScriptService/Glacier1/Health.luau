@@ -125,6 +125,36 @@ end
 --   distance  studs             -- for falloff
 --
 -- Returns dealt, killed, hitgroup.
+-- THE LAST THING THAT HURT EACH BODY, for the death that follows: which way
+-- it was pushed (direction), where (at, a world point), the part, how hard
+-- (damage), and whether it was a blast. What a ragdoll falls by
+-- (PlayerLifecycleServer's BodyDied). Weak: it goes with the body.
+local lastHit = setmetatable({}, { __mode = "k" })
+
+function Health.LastHit(model)
+	return lastHit[model]
+end
+
+-- WHAT A BODY'S CLIENTS NEED TO RAGDOLL IT (the BodyDied remote): the last
+-- hit's push (dir, at, part, damage, blast) and the body's own velocity
+-- (vel). Each client lays its ragdoll down from the pose it was drawing,
+-- carrying on at vel, struck at `at` -- as Source does it, on the client.
+function Health.RagdollInfo(model, velocity, extra)
+	local hit = lastHit[model] or {}
+	local info = {
+		dir = hit.direction,
+		at = hit.at,
+		part = hit.part,
+		damage = hit.damage,
+		blast = hit.explosive or nil,
+		vel = typeof(velocity) == "Vector3" and velocity or Vector3.zero,
+	}
+	if type(extra) == "table" then
+		for k, v in pairs(extra) do info[k] = v end
+	end
+	return info
+end
+
 function Health.Damage(model, amount, opts)
 	opts = opts or {}
 	local hum = humanoidOf(model)
@@ -211,6 +241,15 @@ function Health.Damage(model, amount, opts)
 	model:SetAttribute("Health", newHp)
 	hum.Health = newHp
 
+	lastHit[model] = {
+		direction = typeof(opts.direction) == "Vector3" and opts.direction or nil,
+		at = typeof(opts.at) == "Vector3" and opts.at or nil,
+		part = partName,
+		damage = damage,
+		explosive = opts.explosive == true,
+		cause = opts.cause,
+	}
+
 	local killed = newHp <= 0
 	if killed then
 		model:SetAttribute("Dead", true)
@@ -259,6 +298,8 @@ function Health.Kill(model, attacker, reason)
 	model:SetAttribute("Health", 0)
 	model:SetAttribute("Dead", true)
 	hum.Health = 0
+	-- Nothing pushed it: whatever last hurt it, a while ago, is not why it fell.
+	lastHit[model] = { cause = reason }
 
 	Health.Killed:Fire(model, attacker, reason or "world")
 	return true

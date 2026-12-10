@@ -35,6 +35,7 @@ local function statsFor(name)
 end
 
 local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
+local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
 local Bullets = {}
 
@@ -224,6 +225,13 @@ local function drawPath(path, muzzle, stats)
 		local to = seg.t
 		if from and to then
 			drawTracer(from, to, stats)
+			-- A ragdoll on the way is pushed (and shows the hit), but does
+			-- not stop the round: the server has no ragdolls, and a tracer
+			-- that stopped at one would lie about where the shot went.
+			local through = Ragdoll.ShotThrough(from, to, stats and stats.damage)
+			if through then
+				drawImpact(through.Position, through.Normal, nil, stats, true)
+			end
 			if seg.k == "body" then
 				local back = from - to
 				drawImpact(to, back.Magnitude > 1e-3 and back.Unit or Vector3.yAxis, nil, stats, true)
@@ -397,6 +405,8 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed)
 	end
 	if cam then table.insert(ignore, cam) end
 	if fxFolder then table.insert(ignore, fxFolder) end
+	-- Ragdolls are this client's alone; the server's shot goes through them.
+	table.insert(ignore, Ragdoll.Folder())
 	params.FilterDescendantsInstances = ignore
 	params.FilterType = Enum.RaycastFilterType.Exclude
 

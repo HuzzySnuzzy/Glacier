@@ -226,16 +226,18 @@ id:
 animations = {
     Walk = "rbxassetid://...",   -- any of Idle, Walk, Sprint, Jump, Fall
     Melee = "rbxassetid://...",  -- played on each melee blow
-    Death = "rbxassetid://...",  -- played on death and held on its last frame
+    Death = "rbxassetid://...",  -- on death, only for a client with ragdolls off
 }
 ```
 
 They are carried on the puppet as `Anim_<Name>` attributes, and each client
 builds the body's set from the players' with these in their place. Every
-body -- player or NPC -- dies with the players' `Death` animation
-(`AnimDefs.PUPPET`), held on its last frame while the corpse lies; an
-`animations.Death` swaps it for one kind. Players have no melee animation,
-so without a swap a blow just lands.
+body -- player or NPC -- falls as a **ragdoll** when it dies (README,
+Ragdolls): from the pose it was in, at the speed it was moving, pushed by
+what killed it. A client with `cl_ragdolls 0` plays the `Death` animation
+instead (`AnimDefs.PUPPET`, or the kind's `animations.Death`), held on its
+last frame. Players have no melee animation, so without a swap a blow just
+lands.
 
 ## Senses
 

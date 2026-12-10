@@ -194,6 +194,35 @@ against your ping.
 
 The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 
+**Ragdolls.** Every body that dies -- a player, an NPC, a training dummy --
+falls as a body, not an animation (`Player/Ragdoll`). As in Source, the
+server says only what killed it; each client lays the body down from the
+pose it was drawing at that moment. From there:
+- **Joints:** each limb is on a ball joint at the shoulder, hip or neck,
+  aimed along the limb with a human range (an arm swings forward and out,
+  not back through the chest; a leg forward far more than back). R15 elbows
+  and knees bend one way.
+- **Weight:** spread as a body's is: head 8%, trunk 50%, each arm 5%, each
+  leg 16%.
+- **Momentum:** it keeps the speed it was moving at.
+- **The killing hit:** a shot pushes the part it struck, at the point it
+  struck, harder for more damage; a grenade throws the whole body away from
+  the blast. Later shots push it too, without stopping the round, since the
+  server never sees ragdolls.
+- **Settling:** a little friction in each joint, so limbs don't flail.
+
+Dead, your camera pulls back to watch your body fall before spectating
+starts. Bodies fade after `cl_ragdoll_time` seconds, the oldest first past
+`cl_ragdoll_max`. Settings -> Effects -> Bodies has these and
+`cl_ragdoll_force`, `cl_ragdoll_friction` and `cl_deathcam`; `cl_ragdolls 0`
+brings the death animation back.
+
+**`ragdoll [seconds]`**, for fun: go limp and fall as you are, seen by
+everyone. The camera follows your body (the mouse turns it), and you get up
+on your feet where it lies after 4 seconds (`ragdoll 0`: until you say), on
+Jump, or on `ragdoll` again. Shot dead while limp, the ragdoll is your corpse.
+`sv_ragdoll_command 0` turns it off.
+
 **Ammo by class.** A gun's module says `ammoType = "ar"` (pistol, smg, ar,
 shotgun, lmg, sniper, or a pack's own) and reloads from the player's pool of
 that class, shared by every gun of it; ammo boxes (the **AmmoBox** tag) fill

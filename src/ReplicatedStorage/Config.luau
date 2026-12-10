@@ -710,6 +710,17 @@ Define("cl_falldamageVolume", 1, FCVAR.CLIENT)   -- scales the fall-damage sound
 Define("cl_footstepVolume", 0.5, FCVAR.CLIENT)
 Define("cl_npcFootsteps", true, FCVAR.CLIENT)   -- hear NPCs' steps (per floor, as a player's)
 
+-- RAGDOLLS (Player/Ragdoll): every body that dies falls as a body, laid
+-- down by each client from the pose it was drawing, carried on at its speed
+-- and pushed by what killed it.
+Define("cl_ragdolls", true, FCVAR.CLIENT)           -- bodies fall as ragdolls; 0: the Death animation
+Define("cl_ragdoll_time", 30, FCVAR.CLIENT)         -- seconds a ragdoll lies there before it fades
+Define("cl_ragdoll_max", 16, FCVAR.CLIENT)          -- the most at once; the oldest fades first
+Define("cl_ragdoll_force", 1, FCVAR.CLIENT)         -- how hard a killing shot or blast throws one
+Define("cl_ragdoll_friction", 1, FCVAR.CLIENT)      -- stiffness in the joints: 0 swings freely
+Define("cl_deathcam", true, FCVAR.CLIENT)           -- dead, the camera pulls back to watch your body fall
+Define("sv_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with `ragdoll`
+
 -- THE MAIN MENU'S BACKGROUND (Player/MenuCam): the game blurred behind it,
 -- and the camera circling slowly round you -- or a MenuCamera part on the
 -- map, whoever you spectate, or a spawn -- while it is open.

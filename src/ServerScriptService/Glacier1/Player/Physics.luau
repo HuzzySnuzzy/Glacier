@@ -154,6 +154,7 @@ local dropFolder
 -- Effects are not ground: BulletFX holds tracers, holes and the shards a
 -- broken prop throws (PropFX), which you walk through, not on.
 local fxFolder = nil
+local ragdollFolder = nil
 local function ignoreList(body, puppet)
 	if not (dropFolder and dropFolder.Parent) then
 		dropFolder = workspace:FindFirstChild("WeaponDrops")
@@ -161,9 +162,15 @@ local function ignoreList(body, puppet)
 	if not (fxFolder and fxFolder.Parent) then
 		fxFolder = workspace:FindFirstChild("BulletFX")
 	end
+	-- Ragdolls are this client's alone (Player/Ragdoll): walking into one the
+	-- server cannot see would move you where nobody else agrees you are.
+	if not (ragdollFolder and ragdollFolder.Parent) then
+		ragdollFolder = workspace:FindFirstChild("Ragdolls")
+	end
 	local list = { body, puppet }
 	if dropFolder then table.insert(list, dropFolder) end
 	if fxFolder then table.insert(list, fxFolder) end
+	if ragdollFolder then table.insert(list, ragdollFolder) end
 	return list
 end
 

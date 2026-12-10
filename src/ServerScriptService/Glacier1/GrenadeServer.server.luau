@@ -170,6 +170,10 @@ local function detonate(part, entry)
 							attacker = entry.owner,
 							hitPart = "Torso",
 							cause = def.kind,
+							-- Thrown away from the blast if it kills them.
+							direction = (position - at).Magnitude > 1e-3 and (position - at).Unit or Vector3.yAxis,
+							at = at,
+							explosive = true,
 						})
 					end
 				end

@@ -46,9 +46,11 @@ local CreateBody    = ensureRemote("CreateBody")
 local CreatePuppet  = ensureRemote("CreatePuppet")
 local Lifecycle     = ensureRemote("PlayerLifecycle")
 local InventorySync = ensureRemote("InventorySync")
--- (puppet): a player's body has died -- every client plays its Death
--- animation on it (Player/init.client, Visuals.PlayRemoteDeath), the
--- victim's own included, and holds the last frame while the corpse lies.
+-- (puppet, info): a body has died -- a player's, a dummy's, or (from
+-- NPCServer) an NPC's. Every client lays it down as a ragdoll from the pose
+-- it was drawing, carried on at info.vel and pushed by what killed it
+-- (info.dir, at, part, damage, blast: Health.RagdollInfo) -- Player/Ragdoll.
+-- With cl_ragdolls off, its Death animation instead.
 local BodyDied      = ensureRemote("BodyDied")
 
 --=====================================================================
@@ -172,12 +174,21 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 	-- opts back in via mp_respawn. Reviving unconditionally here meant
 	-- livingCount() could never reach zero and rounds never ended.
 	if victim then
+		-- Its velocity first: the history is the player's, and clearing their
+		-- inventory or telling them they died does not touch it.
+		local ws = Registry.WeaponServer
+		local vel = (ws and ws.VelocityNow) and ws.VelocityNow(victim) or Vector3.zero
 		clearInventory(victim)
 		Lifecycle:FireClient(victim, "DIED")
-		BodyDied:FireAllClients(model)
+		BodyDied:FireAllClients(model, Health.RagdollInfo(model, vel))
 		PlayerKilled:Fire(victim, attacker, group, isBot)
 	else
 		isBot = true
+		-- A dummy or any other bot falls too. An NPC's own server sends its
+		-- (with how it was moving and what it held): NPCServer.
+		if not model:GetAttribute("NPC") then
+			BodyDied:FireAllClients(model, Health.RagdollInfo(model, Vector3.zero))
+		end
 		PlayerKilled:Fire(model, attacker, group, isBot)
 	end
 
@@ -215,6 +226,36 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 		end)
 	end
 end)
+
+--=====================================================================
+-- GOING LIMP (the `ragdoll` command, for fun)
+--=====================================================================
+-- (on, velocity) from a player whose client has made its body a ragdoll,
+-- or got it back up; passed to everyone (puppet, on, velocity) so they lay
+-- theirs down too. Only for the living, sv_ragdoll_command on, twice a
+-- second at most. The body's own client keeps moving it where it lies.
+local RagdollLimp = ensureRemote("RagdollLimp")
+local limpAt = {}
+RagdollLimp.OnServerEvent:Connect(function(plr, on, vel)
+	local puppet = Glacier.PuppetOf(plr)
+	if not puppet then return end
+	if on == true then
+		if Config.Values.sv_ragdoll_command == false or not Glacier.IsAlive(plr) then return end
+		local t = os.clock()
+		if limpAt[plr] and t - limpAt[plr] < 0.5 then return end
+		limpAt[plr] = t
+		if typeof(vel) ~= "Vector3" or vel ~= vel then vel = Vector3.zero end
+		if vel.Magnitude > 200 then vel = vel.Unit * 200 end
+		puppet:SetAttribute("Limp", true)
+		RagdollLimp:FireAllClients(puppet, true, vel)
+	elseif on == false then
+		if puppet:GetAttribute("Limp") then
+			puppet:SetAttribute("Limp", nil)
+			RagdollLimp:FireAllClients(puppet, false)
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(plr) limpAt[plr] = nil end)
 
 --=====================================================================
 -- BUILD

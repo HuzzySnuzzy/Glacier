@@ -1,0 +1,572 @@
+-- ModuleScript: Player/Ragdoll
+--
+-- BODIES FALL AS BODIES. When anything with a body dies -- a player, an NPC,
+-- a dummy -- every client lays its own copy down as a ragdoll, the way
+-- Source does it: the server only says what killed it (the BodyDied remote,
+-- Health.RagdollInfo), and each client builds the ragdoll from the pose it
+-- was drawing at that moment, so it starts exactly where the body was --
+-- mid-stride, mid-reload -- and goes on from there.
+--
+-- AS A BODY WOULD:
+--   joints      each limb on a ball-and-socket joint at the shoulder, hip or
+--               neck, aimed along the limb with a human range -- an arm
+--               swings forward and out but not back through the chest, a
+--               leg forward far more than back, the head nods and turns --
+--               and twists only so far. R15 elbows and knees are hinges
+--               that bend one way.
+--   weight      spread as a body's is (head 8%, trunk 50%, each arm 5%,
+--               each leg 16%), not by the size of each box: the trunk
+--               carries the fall and the arms follow it.
+--   momentum    it carries on at the speed the body was moving.
+--   the hit     the round that killed it pushes the part it struck, at the
+--               point it struck, harder for more damage; a blast throws the
+--               whole body away from it. Shots after that push it too.
+--   no bounce   elasticity nothing, friction like cloth on the floor, and
+--               a little friction in each joint so limbs settle instead of
+--               swinging forever.
+--   no clipping its own limbs do not collide where they join (or the legs
+--               with each other); everything else does, the world included.
+--
+-- The real body is hidden while its ragdoll lies there (and taken out of
+-- this client's shots, which the server never sees the ragdoll in either).
+-- A ragdoll fades after cl_ragdoll_time seconds, the oldest first past
+-- cl_ragdoll_max, and goes at once if its body comes back to life where it
+-- fell (a dummy). cl_ragdolls 0: the old Death animation instead.
+--
+-- Client only: each client's ragdolls are its own, simulated here.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+local Ragdoll = {}
+
+local FADE_TIME = 1
+local REHIDE_EVERY = 0.25
+
+local folder = nil
+local records = {}          -- [original model] = rec
+local order = {}            -- recs, oldest first
+local partOwner = setmetatable({}, { __mode = "k" })   -- [ragdoll part] = rec
+
+local function now() return os.clock() end
+
+function Ragdoll.Folder()
+	if folder and folder.Parent then return folder end
+	folder = Instance.new("Folder")
+	folder.Name = "Ragdolls"
+	folder.Parent = workspace
+	return folder
+end
+
+--=====================================================================
+-- THE JOINTS
+--=====================================================================
+-- By the part a joint moves (Part1). axis: the middle of the limb's range,
+-- in Part0's space (x right, y up, -z forward) -- where the limb may point
+-- is within `cone` degrees of it, wherever the limb hung at rest. limb: the
+-- way the limb runs from the joint, in its own space (down, (0, -1, 0),
+-- when left out: an arm, a leg). up: a second direction for the twist to
+-- count from; twist: degrees either way about the limb. pivot: where in
+-- Part1 the joint is, in Part1's space (the motor's own point when left
+-- out). hinge: an R15 elbow or knee -- bends about x from `low` to `high`
+-- degrees from straight.
+
+local function v(x, y, z) return Vector3.new(x, y, z).Unit end
+
+local JOINTS = {
+	-- R6
+	Head          = { axis = v(0, 1, -0.15), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 35, twist = 55 },
+	["Right Arm"] = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
+	["Left Arm"]  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
+	["Right Leg"] = { axis = v(0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30, pivot = Vector3.new(0, 0.85, 0) },
+	["Left Leg"]  = { axis = v(-0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30, pivot = Vector3.new(0, 0.85, 0) },
+	-- R15
+	UpperTorso    = { axis = v(0, 1, -0.1), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 20, twist = 30 },
+	RightUpperArm = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
+	LeftUpperArm  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
+	RightLowerArm = { hinge = true, low = -5, high = 140 },
+	LeftLowerArm  = { hinge = true, low = -5, high = 140 },
+	RightHand     = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 40, twist = 30 },
+	LeftHand      = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 40, twist = 30 },
+	RightUpperLeg = { axis = v(0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30 },
+	LeftUpperLeg  = { axis = v(-0.15, -1, -0.55), up = v(0, 0, -1), cone = 50, twist = 30 },
+	RightLowerLeg = { hinge = true, low = -140, high = 5 },
+	LeftLowerLeg  = { hinge = true, low = -140, high = 5 },
+	RightFoot     = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 25, twist = 15 },
+	LeftFoot      = { axis = v(0, -1, 0), up = v(0, 0, -1), cone = 25, twist = 15 },
+}
+
+-- Shares of the body's weight (Dempster's figures, rounded).
+local SHARE = {
+	Head = 0.081, Torso = 0.497,
+	["Right Arm"] = 0.05, ["Left Arm"] = 0.05, ["Right Leg"] = 0.161, ["Left Leg"] = 0.161,
+	UpperTorso = 0.30, LowerTorso = 0.197,
+	RightUpperArm = 0.028, LeftUpperArm = 0.028, RightLowerArm = 0.016, LeftLowerArm = 0.016,
+	RightHand = 0.006, LeftHand = 0.006,
+	RightUpperLeg = 0.10, LeftUpperLeg = 0.10, RightLowerLeg = 0.0465, LeftLowerLeg = 0.0465,
+	RightFoot = 0.0145, LeftFoot = 0.0145,
+}
+
+-- Pairs that touch at rest and must not push each other apart.
+local APART = {
+	{ "Right Leg", "Left Leg" },
+	{ "RightUpperLeg", "LeftUpperLeg" }, { "RightLowerLeg", "LeftLowerLeg" }, { "RightFoot", "LeftFoot" },
+	{ "Head", "UpperTorso" }, { "LowerTorso", "RightUpperArm" }, { "LowerTorso", "LeftUpperArm" },
+}
+
+local function frame(pos, x, up)
+	local y = up - x * up:Dot(x)
+	if y.Magnitude < 1e-3 then
+		y = (math.abs(x.Y) < 0.9) and Vector3.yAxis or Vector3.zAxis
+		y = y - x * y:Dot(x)
+	end
+	y = y.Unit
+	local z = x:Cross(y)
+	return CFrame.fromMatrix(pos, x, y, z)
+end
+
+-- A motor's two parts joined as the joint table says, at the pose they are
+-- in now. Returns true when it made a joint (false: left rigid).
+local function joinLimb(m, friction)
+	local spec = JOINTS[m.Part1.Name]
+	local p0, p1 = m.Part0, m.Part1
+	local rest = m.C0 * m.C1:Inverse()        -- Part1 in Part0's space, at rest
+	local pivot1 = (spec and spec.pivot) or m.C1.Position
+	local pivot0 = rest:PointToWorldSpace(pivot1)
+	if not spec then
+		-- A limb nobody listed: a modest ball joint, aimed at the limb.
+		local toward = rest.Position - pivot0
+		spec = { axis = toward.Magnitude > 1e-3 and toward.Unit or Vector3.new(0, -1, 0), up = Vector3.new(0, 0, -1), cone = 30, twist = 20 }
+	end
+	local a0 = Instance.new("Attachment")
+	a0.Name = "RagdollJoint0"
+	local a1 = Instance.new("Attachment")
+	a1.Name = "RagdollJoint1"
+	if spec.hinge then
+		-- A hinge: both on its pin, together when the limb is straight, so
+		-- the bend is counted from straight.
+		a0.CFrame = frame(pivot0, Vector3.xAxis, Vector3.yAxis)
+		a1.CFrame = rest:Inverse() * a0.CFrame
+	else
+		-- The socket (on Part0) points at the middle of the range; the ball
+		-- (on Part1) points along the limb, turned there from the socket by
+		-- the shortest swing and no twist. The cone then holds where the
+		-- LIMB points -- an arm hanging at rest is already partway round,
+		-- with more room forward and out than back -- and twist counts
+		-- from the rest pose.
+		local f0 = frame(pivot0, spec.axis, spec.up)
+		local limbDir = rest:VectorToWorldSpace(spec.limb or Vector3.new(0, -1, 0)).Unit
+		local cross = spec.axis:Cross(limbDir)
+		local dot = math.clamp(spec.axis:Dot(limbDir), -1, 1)
+		local swing = CFrame.identity
+		if cross.Magnitude > 1e-4 then
+			swing = CFrame.fromAxisAngle(cross.Unit, math.acos(dot))
+		elseif dot < 0 then
+			swing = CFrame.fromAxisAngle(f0.UpVector, math.pi)
+		end
+		a0.CFrame = f0
+		a1.CFrame = rest:Inverse() * (CFrame.new(pivot0) * swing * f0.Rotation)
+	end
+	a0.Parent = p0
+	a1.Parent = p1
+
+	local joint
+	if spec.hinge then
+		joint = Instance.new("HingeConstraint")
+		joint.LimitsEnabled = true
+		joint.LowerAngle = spec.low
+		joint.UpperAngle = spec.high
+		joint.Restitution = 0
+	else
+		joint = Instance.new("BallSocketConstraint")
+		joint.LimitsEnabled = true
+		joint.UpperAngle = spec.cone
+		joint.TwistLimitsEnabled = true
+		joint.TwistLowerAngle = -spec.twist
+		joint.TwistUpperAngle = spec.twist
+		joint.Restitution = 0
+		joint.MaxFrictionTorque = friction * p1:GetMass()
+	end
+	joint.Name = "Ragdoll_" .. m.Name
+	joint.Attachment0 = a0
+	joint.Attachment1 = a1
+	joint.Parent = p1
+
+	local apart = Instance.new("NoCollisionConstraint")
+	apart.Part0, apart.Part1 = p0, p1
+	apart.Parent = p1
+	return true
+end
+
+--=====================================================================
+-- MAKING ONE
+--=====================================================================
+
+local function pathOf(inst, root)
+	local names = {}
+	local x = inst
+	while x and x ~= root do
+		table.insert(names, 1, x.Name)
+		x = x.Parent
+	end
+	return table.concat(names, "\0")
+end
+
+local function isLimb(part)
+	return SHARE[part.Name] ~= nil
+end
+
+local function hide(rec)
+	for _, d in ipairs(rec.original:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier, d.CanQuery } end
+			d.LocalTransparencyModifier = 1
+			d.CanQuery = false
+		elseif d:IsA("Decal") then
+			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier } end
+			d.LocalTransparencyModifier = 1
+		end
+	end
+	rec.hiddenAt = now()
+end
+
+local function unhide(rec)
+	for inst, was in pairs(rec.hidden) do
+		if inst.Parent then
+			pcall(function()
+				inst.LocalTransparencyModifier = was[1] or 0
+				if was[2] ~= nil then inst.CanQuery = was[2] end
+			end)
+		end
+	end
+	rec.hidden = {}
+end
+
+local function forget(rec)
+	if records[rec.original] == rec then records[rec.original] = nil end
+	for i, r in ipairs(order) do
+		if r == rec then
+			table.remove(order, i)
+			break
+		end
+	end
+	for _, c in ipairs(rec.conns) do c:Disconnect() end
+	rec.conns = {}
+end
+
+-- The body it stands for, as a ragdoll this client simulates. info (from
+-- the server, all optional): dir, at, part, damage, blast, vel. opts: limp
+-- (not dead: the `ragdoll` command), keepHeld (what is in the hand stays
+-- in it). Returns the record, or nil.
+function Ragdoll.Become(original, info, opts)
+	info = info or {}
+	opts = opts or {}
+	if typeof(original) ~= "Instance" or not original:IsA("Model") or not original.Parent then return nil end
+	local existing = records[original]
+	if existing then
+		-- Already down (limp, then killed): it is dead now, and takes the hit.
+		existing.limp = opts.limp == true
+		existing.dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1)
+		Ragdoll.Strike(existing, info)
+		return existing
+	end
+
+	-- The pose being drawn, part by part, before anything moves.
+	local pose = {}
+	for _, d in ipairs(original:GetDescendants()) do
+		if d:IsA("BasePart") then pose[pathOf(d, original)] = d.CFrame end
+	end
+	if next(pose) == nil then return nil end
+
+	local archivable = original.Archivable
+	original.Archivable = true
+	local ok, clone = pcall(function() return original:Clone() end)
+	original.Archivable = archivable
+	if not ok or not clone then return nil end
+	clone.Name = original.Name .. "_Ragdoll"
+
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Animator") or d:IsA("AnimationController") then
+			d:Destroy()
+		end
+	end
+	if not opts.keepHeld then
+		local held = clone:FindFirstChild("Holding")
+		if held then held:Destroy() end
+	end
+
+	-- EVERY JOINT OUT FIRST, noted: a part placed while still jointed drags
+	-- the rest of its assembly with it, so nothing would end up where it
+	-- was drawn. The limbs' motors become ball joints below; every other
+	-- joint (a held weapon's grip, an accessory's weld) is welded again
+	-- once each part is where it was.
+	local root = clone:FindFirstChild("HumanoidRootPart")
+	local motors, rigid = {}, {}
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("JointInstance") and d.Part0 and d.Part1 then
+			local entry = { Part0 = d.Part0, Part1 = d.Part1, C0 = d.C0, C1 = d.C1, Name = d.Name }
+			if d:IsA("Motor6D") and isLimb(d.Part0) and isLimb(d.Part1) then
+				table.insert(motors, entry)
+			elseif d.Part0 ~= root and d.Part1 ~= root then
+				table.insert(rigid, entry)
+			end
+			d:Destroy()
+		elseif d:IsA("WeldConstraint") and d.Part0 and d.Part1 then
+			if d.Part0 ~= root and d.Part1 ~= root then table.insert(rigid, { Part0 = d.Part0, Part1 = d.Part1 }) end
+			d:Destroy()
+		end
+	end
+	if root then root:Destroy() end
+
+	local totalMass = 0
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			local cf = pose[pathOf(d, clone)]
+			if cf then d.CFrame = cf end
+			if isLimb(d) then totalMass = totalMass + d.Size.X * d.Size.Y * d.Size.Z end
+		end
+	end
+	if totalMass <= 0 then totalMass = 14 end
+
+	local torso = clone:FindFirstChild("Torso") or clone:FindFirstChild("UpperTorso")
+	if torso then clone.PrimaryPart = torso end
+
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanTouch = false
+			d.CanQuery = true
+			d.LocalTransparencyModifier = 0
+			d.CastShadow = true
+			if isLimb(d) then
+				d.CanCollide = true
+				d.Massless = false
+				-- This limb's share of the body's weight, spread through its box.
+				local volume = math.max(d.Size.X * d.Size.Y * d.Size.Z, 0.05)
+				local density = math.clamp(SHARE[d.Name] * totalMass / volume, 0.05, 50)
+				d.CustomPhysicalProperties = PhysicalProperties.new(density, 0.6, 0, 1, 100)
+			else
+				d.CanCollide = false
+				d.Massless = true
+			end
+		elseif d:IsA("Decal") then
+			d.LocalTransparencyModifier = 0
+		end
+	end
+
+	-- The joints, at the pose the parts are in: limbs as the table says,
+	-- the rest welded where they are.
+	local friction = 20 * math.max(tonumber(Config.Values.cl_ragdoll_friction) or 1, 0)
+	for _, m in ipairs(motors) do joinLimb(m, friction) end
+	for _, r in ipairs(rigid) do
+		if r.Part0.Parent and r.Part1.Parent then
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = r.Part0, r.Part1
+			w.Parent = r.Part1
+		end
+	end
+	for _, pair in ipairs(APART) do
+		local a, b = clone:FindFirstChild(pair[1]), clone:FindFirstChild(pair[2])
+		if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+			local c = Instance.new("NoCollisionConstraint")
+			c.Part0, c.Part1 = a, b
+			c.Parent = a
+		end
+	end
+
+	-- The Humanoid stays (clothes are drawn through it) but does nothing.
+	local hum = clone:FindFirstChildOfClass("Humanoid")
+	if hum then
+		pcall(function()
+			hum.EvaluateStateMachine = false
+			hum.PlatformStand = true
+			hum.RequiresNeck = false
+			hum.BreakJointsOnDeath = false
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		end)
+	end
+
+	clone.Parent = Ragdoll.Folder()
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = false end
+	end
+
+	local rec = {
+		original = original, model = clone, torso = torso, limp = opts.limp == true,
+		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1),
+		hidden = {}, conns = {}, fading = nil,
+	}
+	records[original] = rec
+	table.insert(order, rec)
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then partOwner[d] = rec end
+	end
+	hide(rec)
+
+	-- Carrying on at the speed it had.
+	local vel = typeof(info.vel) == "Vector3" and info.vel or Vector3.zero
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") and not d.Massless then d.AssemblyLinearVelocity = vel end
+	end
+	Ragdoll.Strike(rec, info)
+
+	-- Alive again where it fell (a dummy's revive): the ragdoll goes at once.
+	table.insert(rec.conns, original:GetAttributeChangedSignal("Dead"):Connect(function()
+		if original:GetAttribute("Dead") ~= true and not rec.limp then Ragdoll.Remove(original, false) end
+	end))
+
+	-- Too many: the oldest fades.
+	local max = math.max(math.floor(tonumber(Config.Values.cl_ragdoll_max) or 16), 1)
+	local alive = 0
+	for i = #order, 1, -1 do
+		local r = order[i]
+		if not r.fading and not r.limp then
+			alive = alive + 1
+			if alive > max then r.dieAt = math.min(r.dieAt, now()) end
+		end
+	end
+	return rec
+end
+
+-- The killing blow (or any later push): the part it struck, at the point
+-- it struck, by the damage; a blast throws every part.
+function Ragdoll.Strike(rec, info)
+	if not (rec and info and rec.model.Parent) then return end
+	local dir = typeof(info.dir) == "Vector3" and info.dir or nil
+	if not dir or dir.Magnitude < 1e-3 then return end
+	dir = dir.Unit
+	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0)
+	local damage = math.max(tonumber(info.damage) or 30, 0)
+	if info.blast then
+		local dv = math.clamp(damage * 0.6, 12, 70) * scale
+		local push = (dir + Vector3.new(0, 0.45, 0)).Unit * dv
+		for _, d in ipairs(rec.model:GetDescendants()) do
+			if d:IsA("BasePart") and not d.Massless then
+				d:ApplyImpulse(push * d.AssemblyMass)
+				d.AssemblyAngularVelocity = d.AssemblyAngularVelocity + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 4
+			end
+		end
+		return
+	end
+	local part = (type(info.part) == "string" and rec.model:FindFirstChild(info.part)) or rec.torso
+	if not (part and part:IsA("BasePart")) then return end
+	-- Where it struck, on this client's copy: the server's point is from
+	-- its own rewound boxes, so it is used only if it is on the part.
+	local at = typeof(info.at) == "Vector3" and info.at or part.Position
+	if (at - part.Position).Magnitude > part.Size.Magnitude then at = part.Position end
+	local dv = math.clamp(damage * 0.3, 2, 30) * scale
+	part:ApplyImpulseAtPosition(dir * dv * part.AssemblyMass, at)
+	-- The rest of the body feels some of it through the joints.
+	if rec.torso and part ~= rec.torso then
+		rec.torso:ApplyImpulse(dir * dv * 0.3 * rec.torso.AssemblyMass)
+	end
+end
+
+-- A round passing through a ragdoll after death: pushed, a little.
+function Ragdoll.ShotThrough(from, to, damage)
+	if not (folder and folder.Parent) or #order == 0 then return nil end
+	local delta = to - from
+	if delta.Magnitude < 1e-3 then return nil end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { folder }
+	local hit = workspace:Raycast(from, delta, params)
+	if not hit then return nil end
+	local rec = partOwner[hit.Instance]
+	if rec then
+		Ragdoll.Strike(rec, { dir = delta.Unit, at = hit.Position, part = hit.Instance.Name, damage = (damage or 30) * 0.6 })
+	end
+	return hit
+end
+
+function Ragdoll.Of(original)
+	return records[original]
+end
+
+function Ragdoll.IsRagdollPart(part)
+	return partOwner[part] ~= nil
+end
+
+-- Where a ragdoll's trunk is now, or nil.
+function Ragdoll.TorsoPosition(original)
+	local rec = records[original]
+	return rec and rec.torso and rec.torso.Parent and rec.torso.Position or nil
+end
+
+-- Gone: at once, or faded (fade true). The body it stood for shows again
+-- if it is still there.
+function Ragdoll.Remove(original, fade)
+	local rec = records[original]
+	if not rec then return end
+	if fade then
+		rec.dieAt = math.min(rec.dieAt, now())
+		return
+	end
+	forget(rec)
+	unhide(rec)
+	if rec.model then rec.model:Destroy() end
+end
+
+--=====================================================================
+-- EVERY FRAME
+--=====================================================================
+
+function Ragdoll.Update(dt)
+	local t = now()
+	for i = #order, 1, -1 do
+		local rec = order[i]
+		if not rec.model.Parent or not (rec.torso and rec.torso.Parent) then
+			-- Fell out of the world (Roblox removes what falls too far).
+			forget(rec)
+			unhide(rec)
+			if rec.model.Parent then rec.model:Destroy() end
+		elseif not rec.limp and t >= rec.dieAt then
+			if not rec.fading then
+				rec.fading = t
+				rec.base = {}
+				for _, d in ipairs(rec.model:GetDescendants()) do
+					if d:IsA("BasePart") or d:IsA("Decal") then rec.base[d] = d.Transparency end
+				end
+			end
+			local a = math.clamp((t - rec.fading) / FADE_TIME, 0, 1)
+			for inst, base in pairs(rec.base) do
+				if inst.Parent then inst.Transparency = base + (1 - base) * a end
+			end
+			if a >= 1 then
+				forget(rec)
+				-- The body it stood for stays hidden: it is dead and lying
+				-- where the server left it.
+				rec.model:Destroy()
+			end
+		elseif rec.original.Parent and t - (rec.hiddenAt or 0) > REHIDE_EVERY then
+			-- Kept hidden: other code may show a body again (a spectator
+			-- camera putting a body back as it was).
+			hide(rec)
+		end
+	end
+end
+
+-- Every ragdoll gone (a map change).
+function Ragdoll.Clear()
+	for i = #order, 1, -1 do
+		local rec = order[i]
+		forget(rec)
+		unhide(rec)
+		if rec.model.Parent then rec.model:Destroy() end
+	end
+end
+
+-- Whose body is this ragdoll part from (a Player, or the model), for
+-- anything that asks.
+function Ragdoll.OwnerOf(part)
+	local rec = partOwner[part]
+	if not rec then return nil end
+	local raw = rec.original.Parent
+	local id = raw and tonumber(string.match(raw.Name, "^(%-?%d+)RawBody$"))
+	return (id and Players:GetPlayerByUserId(id)) or rec.original
+end
+
+return Ragdoll

@@ -115,7 +115,46 @@ local function refreshCastFilter()
 		local rb = getRawBody(plr)
 		if rb then table.insert(ignore, rb) end
 	end
+	-- Ragdolls are no wall for the camera (and one's own is what it looks at).
+	local ragdolls = workspace:FindFirstChild("Ragdolls")
+	if ragdolls then table.insert(ignore, ragdolls) end
 	castParams.FilterDescendantsInstances = ignore
+end
+
+--=====================================================================
+-- THE DEATH CAMERA
+--=====================================================================
+-- Dead, before spectating starts: the camera leaves your eyes and pulls
+-- back and up to watch your body fall (your ragdoll: Player/Ragdoll), as
+-- CS's death camera does. cl_deathcam 0: the view simply holds.
+local deathFocus = nil      -- function() -> Vector3, where your body is now
+local holdStart = 0
+local DEATHCAM_MIN = 2.5    -- seconds held at least, with a body to watch
+
+function Spectate.SetDeathFocus(fn)
+	deathFocus = fn
+	if fn and Spectate.active and Config.cl_deathcam ~= false then
+		holdUntil = math.max(holdUntil, holdStart + DEATHCAM_MIN)
+	end
+end
+
+local function deathCamera()
+	local focus = deathFocus and Config.cl_deathcam ~= false and deathFocus()
+	if not (focus and holdCFrame) then return false end
+	local span = math.max(holdUntil - holdStart, 0.01)
+	local t = math.clamp((os.clock() - holdStart) / span, 0, 1)
+	local k = 1 - (1 - t) ^ 3
+	local look = holdCFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 1e-3 then flat = Vector3.new(0, 0, -1) end
+	local want = focus - flat.Unit * 8 + Vector3.new(0, 4, 0)
+	refreshCastFilter()
+	local hit = workspace:Raycast(focus, want - focus, castParams)
+	if hit then want = hit.Position + hit.Normal * 0.6 end
+	local pos = holdCFrame.Position:Lerp(want, k)
+	if (pos - focus).Magnitude < 0.5 then return false end
+	camera.CFrame = CFrame.lookAt(pos, focus)
+	return true
 end
 
 local function eyePos(puppet)
@@ -477,7 +516,13 @@ function Spectate.Start()
 	freeVel = Vector3.zero
 	freePos = camera.CFrame.Position
 	holdCFrame = camera.CFrame
-	holdUntil = os.clock() + math.max(Config.spec_freeze_time, 0)
+	holdStart = os.clock()
+	holdUntil = holdStart + math.max(Config.spec_freeze_time, 0)
+	-- The body may have fallen already (the death arrives before or after
+	-- the body goes): then watch it for long enough to see it land.
+	if deathFocus and Config.cl_deathcam ~= false then
+		holdUntil = math.max(holdUntil, holdStart + DEATHCAM_MIN)
+	end
 	snapNext = true
 
 	Spectate.mode = wantedMode()
@@ -497,6 +542,7 @@ function Spectate.Stop()
 
 	Spectate.target = nil
 	freeVel = Vector3.zero
+	deathFocus = nil
 	hideBodyOf(nil)
 	if hudGui then hudGui.Enabled = false end
 end
@@ -524,7 +570,7 @@ function Spectate.Update(dt)
 
 	-- Death cam: hold the last view for a beat before the observer takes over.
 	if os.clock() < holdUntil then
-		if holdCFrame then camera.CFrame = holdCFrame end
+		if not deathCamera() and holdCFrame then camera.CFrame = holdCFrame end
 		updateHud()
 		return
 	end

@@ -1449,6 +1449,13 @@ toggle("cl_impactFX", "Impact effects", "Dust, sparks and splinters where shots 
 slider("cl_impactParticles", "Particles per impact", "How many bits each impact throws.", 0, 24, 1, int, { needs = "cl_impactFX" })
 toggle("cl_bulletHoles", "Bullet holes", "A mark where each shot hit, went in, came out or glanced off.", { keywords = "decals" })
 slider("cl_bulletHoleLife", "Holes last", "Seconds before a hole fades.", 1, 60, 1, function(v) return string.format("%d s", v) end, { needs = "cl_bulletHoles" })
+section("Bodies")
+toggle("cl_ragdolls", "Ragdolls", "The dead fall as bodies do, from where they stood, carried on by how they were moving and pushed by what killed them. Off: a death animation.", { keywords = "ragdoll death corpse physics" })
+slider("cl_ragdoll_time", "Bodies lie for", "Seconds before a body fades away.", 3, 120, 1, function(v) return string.format("%d s", v) end, { needs = "cl_ragdolls", keywords = "ragdoll corpse" })
+slider("cl_ragdoll_max", "At most", "Bodies on the ground at once; the oldest fades first.", 1, 40, 1, int, { needs = "cl_ragdolls", keywords = "ragdoll corpse" })
+slider("cl_ragdoll_force", "Thrown by the killing blow", "How hard a shot or a blast pushes the body. 1 is as the engine means it.", 0, 3, 0.1, times, { needs = "cl_ragdolls", keywords = "ragdoll force push" })
+slider("cl_ragdoll_friction", "Stiffness in the joints", "0: limbs swing freely; higher: they settle sooner.", 0, 3, 0.1, times, { needs = "cl_ragdolls", keywords = "ragdoll joints" })
+toggle("cl_deathcam", "Watch yourself fall", "Dead, the camera pulls back to watch your body before spectating starts.", { needs = "cl_ragdolls", keywords = "death camera ragdoll" })
 section("World")
 choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
 	{ label = "None", value = 0 },

@@ -187,6 +187,9 @@ NPCSync.Parent = ReplicatedStorage
 local NPCAnim = Instance.new("RemoteEvent")
 NPCAnim.Name = "NPCAnim"
 NPCAnim.Parent = ReplicatedStorage
+-- A body's death, for every client to lay it down (PlayerLifecycleServer
+-- makes it too; whichever runs first).
+local BodyDied = Glacier.EnsureRemote("BodyDied", "RemoteEvent")
 
 -- Routes go through players' hulls: the server's copy of one stands
 -- wherever that player spawned (the client moves its own).
@@ -1882,9 +1885,12 @@ local function onDeath(model, attacker)
 	clearPath(npc)
 	place(npc)
 	CollectionService:RemoveTag(model, AIM_TAG)
-	-- Everyone stops drawing it from the stream and lays it down: its Death
-	-- animation if the kind has one, otherwise still.
-	oneShot(npc, "Death")
+	-- Everyone stops drawing it from the stream and lays it down: as a
+	-- ragdoll, carried on at how it was moving and pushed by what killed it
+	-- (BodyDied, the remote players' deaths use) -- or, with ragdolls off on
+	-- a client, its Death animation.
+	local vel = Vector3.new(npc.vel.X, npc.vy or 0, npc.vel.Z)
+	BodyDied:FireAllClients(model, Health.RagdollInfo(model, vel, { weapon = npc.weapon or "" }))
 	if npc.def.onDeath and not npc.noDrops then
 		local ok, err = pcall(npc.def.onDeath, npc, attacker)
 		if not ok then warn("[NPC] " .. npc.name .. " onDeath: " .. tostring(err)) end

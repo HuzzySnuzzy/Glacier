@@ -38,6 +38,7 @@ local TimeScaleFX = require(script.TimeScaleFX)
 local SettingsSave = require(script.SettingsSave)
 local TriggerFX = require(script.TriggerFX)
 local MenuCam = require(script.MenuCam)
+local Ragdoll = require(script.Ragdoll)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
 local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
@@ -107,6 +108,9 @@ local function clearLocalState()
 	State.currentWeaponStats = nil
 	if State.velocity then State.velocity = Vector3.zero end
 	----------------------------------------------------------------------
+	-- Limp (`ragdoll`) ends with the body: a death keeps the ragdoll as the
+	-- corpse, an unload drops it.
+	State.limp = false
 end
 --=====================================================================
 -- loadhere
@@ -307,6 +311,9 @@ end)
 -- Stepping first makes the accumulator fresh, so the leftover is a real
 -- fraction of a step and the lerp lands exactly where real time says it should
 -- -- one step behind, constantly, which reads as smooth rather than as lag.
+-- Lying limp (the `ragdoll` command): set below, where the body can be put back.
+local updateLimp = nil
+
 local function frame(deltaTime)
 	local ts = math.clamp(Config.Values.host_timescale or 1, 0.01, 10)
 	State.timeScale = ts
@@ -335,6 +342,15 @@ local function frame(deltaTime)
 	Grenades.Update()
 
 	if not State.playerBody then return end
+
+	-- LIMP: the body is a ragdoll and the camera follows it; nothing moves,
+	-- shoots or animates until you get up.
+	if State.limp and updateLimp then
+		updateLimp(deltaTime)
+		Debug.Update(deltaTime)
+		Sounds.Update(sdt)
+		return
+	end
 
 	-- Simulate, THEN draw. Physics.Update publishes State.tickAlpha from what
 	-- is left in the accumulator, so everything below reads a fraction that is
@@ -402,6 +418,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- you move: you are carried by what you stand on, as it is this frame.
 	Movers.StepAll()
 	frame(deltaTime)
+	-- Ragdolls: fading, kept hidden bodies, the fallen-out cleared away.
+	Ragdoll.Update(deltaTime)
 	-- THE MENU'S SHOT: blur, and the camera circling you while the main
 	-- menu is open. Last to touch the camera, whichever way frame() went
 	-- (alive, dead, driving), and before Flares, which draws glare where
@@ -703,13 +721,33 @@ task.spawn(function()
 			end
 		end)
 	end
-	-- A PLAYER'S body dying: its Death animation, held while it lies there.
-	-- Yours too -- seen from the spectator camera.
+	-- ANY BODY DYING -- a player's (yours too), an NPC's, a dummy's: it
+	-- falls as a ragdoll from the pose it is drawn in, pushed by what killed
+	-- it (Player/Ragdoll). With cl_ragdolls off, its Death animation, held.
 	local BodyDied = ReplicatedStorage:WaitForChild("BodyDied", 60)
 	if BodyDied then
-		BodyDied.OnClientEvent:Connect(function(puppet)
+		BodyDied.OnClientEvent:Connect(function(puppet, info)
 			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
-			Visuals.PlayRemoteDeath(puppet, "")
+			info = type(info) == "table" and info or {}
+			-- Stops drawing it from the stream (an NPC's).
+			remoteBuffers[puppet] = nil
+			npcFeet[puppet] = nil
+			remoteHolding[puppet] = nil
+			local rec = nil
+			if Config.Values.cl_ragdolls ~= false then
+				local ok, result = pcall(Ragdoll.Become, puppet, info)
+				if ok then
+					rec = result
+				else
+					warn("[Ragdoll] " .. tostring(result))
+				end
+			end
+			if not rec then
+				Visuals.PlayRemoteDeath(puppet, type(info.weapon) == "string" and info.weapon or "")
+			elseif puppet.Parent and puppet.Parent.Name == Players.LocalPlayer.UserId .. "RawBody" then
+				-- Your own: the death camera watches it fall.
+				Spectate.SetDeathFocus(function() return Ragdoll.TorsoPosition(puppet) end)
+			end
 		end)
 	end
 	local NPCAnim = ReplicatedStorage:WaitForChild("NPCAnim", 60)
@@ -816,6 +854,135 @@ local function snapTo(pos)
 	State.prevBodyPos = pos
 	State.tickAlpha   = 1
 	State.snapRender  = true
+end
+
+--=====================================================================
+-- RAGDOLL, FOR FUN: `ragdoll [seconds]` -- go limp, get up where you lie
+--=====================================================================
+-- Your body becomes a ragdoll (Player/Ragdoll) and falls as it is, with
+-- the speed you had; everyone else sees it too (RagdollLimp). The camera
+-- follows it, turned by the mouse. You get up -- on your feet, over where
+-- your body lies -- when the time is up (4 s; 0 for until you say), on
+-- Jump after a moment, or on `ragdoll` again. Shot dead while limp, the
+-- ragdoll is your corpse. sv_ragdoll_command 0 turns it off.
+
+local RagdollLimp = ReplicatedStorage:WaitForChild("RagdollLimp", 10)
+local limp = nil   -- { puppet, untilT, minUntil }
+
+local limpParams = RaycastParams.new()
+limpParams.FilterType = Enum.RaycastFilterType.Exclude
+limpParams.IgnoreWater = true
+
+local function refreshLimpFilter()
+	local ignore = { Ragdoll.Folder(), workspace.CurrentCamera }
+	for _, p in ipairs(Players:GetPlayers()) do
+		local raw = workspace:FindFirstChild(p.UserId .. "RawBody")
+		if raw then table.insert(ignore, raw) end
+	end
+	local npcs = workspace:FindFirstChild("NPCs")
+	if npcs then table.insert(ignore, npcs) end
+	limpParams.FilterDescendantsInstances = ignore
+end
+
+local function getUp()
+	local l = limp
+	limp = nil
+	State.limp = false
+	if not l then return end
+	local torso = Ragdoll.TorsoPosition(l.puppet)
+	Ragdoll.Remove(l.puppet, false)
+	if RagdollLimp then RagdollLimp:FireServer(false) end
+	local body = State.playerBody
+	if body and body:IsA("BasePart") and torso then
+		-- On your feet over where the body lies: on what is under it.
+		refreshLimpFilter()
+		local hit = workspace:Raycast(torso + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), limpParams)
+		local feet = hit and hit.Position.Y or (torso.Y - 2)
+		local pos = Vector3.new(torso.X, feet + body.Size.Y / 2 + 0.05, torso.Z)
+		body.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+		snapTo(pos)
+	end
+	State.velocity = Vector3.zero
+end
+
+local function goLimp(seconds)
+	local puppet = State.playerPuppet
+	if not (puppet and State.playerBody) then return false, "you have no body" end
+	if State.inVehicle then return false, "not while driving" end
+	if Config.Values.sv_ragdoll_command == false then return false, "the server has turned it off (sv_ragdoll_command 0)" end
+	local rec = Ragdoll.Become(puppet, { vel = State.velocity or Vector3.zero }, { limp = true, keepHeld = true })
+	if not rec then return false, "your body could not be made a ragdoll" end
+	local now = os.clock()
+	limp = { puppet = puppet, untilT = (seconds and seconds > 0) and (now + seconds) or math.huge, minUntil = now + 0.75 }
+	State.limp = true
+	-- The first-person weapon out of the way: nothing draws it until you are up.
+	if State.viewmodel then State.viewmodel:PivotTo(CFrame.new(0, -1e4, 0)) end
+	if RagdollLimp then RagdollLimp:FireServer(true, State.velocity or Vector3.zero) end
+	return true
+end
+
+updateLimp = function(dt)
+	local l = limp
+	if not l then
+		State.limp = false
+		return
+	end
+	local torso = Ragdoll.TorsoPosition(l.puppet)
+	if not torso then
+		getUp()   -- the ragdoll is gone (fell out of the world)
+		return
+	end
+	-- Where the body lies is where you are: the hull, and what the server
+	-- hears, follow it -- getting up starts there, and shots find you there.
+	local body = State.playerBody
+	if body and body:IsA("BasePart") then body.CFrame = CFrame.new(torso) end
+	State.curBodyPos, State.prevBodyPos = torso, torso
+	State.puppetRootCFrame = CFrame.new(torso) * CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+	State.velocity = Vector3.zero
+
+	-- The camera round the body, turned by the mouse, out of walls.
+	local cam = workspace.CurrentCamera
+	local rot = CFrame.Angles(0, math.rad(State.cameraX or 0), 0) * CFrame.Angles(math.rad(State.cameraY or 0), 0, 0)
+	local focus = torso + Vector3.new(0, 1.2, 0)
+	local out = rot:VectorToWorldSpace(Vector3.new(0, 0, 9))
+	refreshLimpFilter()
+	local hit = workspace:Spherecast(focus, 0.5, out, limpParams)
+	local dist = hit and math.max(hit.Distance - 0.2, 0.5) or out.Magnitude
+	cam.CFrame = CFrame.new(focus + out.Unit * dist) * rot
+	cam.FieldOfView = Config.Values.fov or 80
+
+	local now = os.clock()
+	if now >= l.untilT or (State.spaceHeld and now >= l.minUntil) then getUp() end
+end
+
+Config.Command("ragdoll", {
+	args = { "number?" },
+	help = "ragdoll [seconds] -- go limp and fall as you are (4 s; 0 until you run it again, or press Jump); again to get up",
+	run = function(ctx, seconds)
+		if State.limp then
+			getUp()
+			if ctx and ctx.reply then ctx.reply("[ragdoll] up") end
+			return true
+		end
+		local ok, why = goLimp(seconds == nil and 4 or math.clamp(seconds, 0, 120))
+		if not ok then return false, why end
+		if ctx and ctx.reply then ctx.reply("[ragdoll] limp -- Jump or `ragdoll` to get up") end
+		return true
+	end,
+})
+
+-- Everyone else going limp or getting up (yours is done above).
+if RagdollLimp then
+	RagdollLimp.OnClientEvent:Connect(function(puppet, on, vel)
+		if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
+		if puppet == State.playerPuppet then return end
+		if on then
+			if Config.Values.cl_ragdolls == false then return end
+			pcall(Ragdoll.Become, puppet, { vel = typeof(vel) == "Vector3" and vel or Vector3.zero }, { limp = true, keepHeld = true })
+		elseif not puppet:GetAttribute("Dead") then
+			Ragdoll.Remove(puppet, false)
+		end
+	end)
 end
 Lifecycle.OnClientEvent:Connect(function(action, detail)
 	if action == "DENIED" then

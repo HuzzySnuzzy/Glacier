@@ -575,7 +575,7 @@ local function resolvePath(segments, o)
 			seg.to = seg.from + dir * t
 			seg.kind, seg.hit, seg.exit = "body", nil, nil
 			for j = #segments, i + 1, -1 do table.remove(segments, j) end
-			return { model = model, part = part, pos = seg.to, mult = seg.mult, distance = seg.dist + t }
+			return { model = model, part = part, pos = seg.to, mult = seg.mult, distance = seg.dist + t, dir = dir }
 		end
 		if seg.hit and seg.kind ~= "body" and Registry.Props then
 			Registry.Props.Damage(seg.hit.Instance, (o.damage or 25) * seg.mult, {
@@ -788,6 +788,10 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 			attacker = p,
 			stats    = s,
 			distance = hit.distance,
+			-- Which way it was going and where it struck: a body that dies of
+			-- it falls the way the round pushed it (the client's ragdoll).
+			direction = hit.dir,
+			at       = hit.pos,
 		})
 
 		if dealt > 0 then
@@ -911,6 +915,24 @@ function WeaponServer.MotionNow(p)
 	return last.cf.Position, speed, last.crouched == true, last.grounded ~= false
 end
 
+-- HOW FAST A PLAYER WAS GOING, as a vector, over the last tenth of a second
+-- of what their client said: what their ragdoll carries on with if they die
+-- now. Zero with no recent history.
+function WeaponServer.VelocityNow(p)
+	local h = history[p]
+	if not h or #h < 2 then return Vector3.zero end
+	local last = h[#h]
+	if workspace:GetServerTimeNow() - last.t > 0.5 then return Vector3.zero end
+	for i = #h - 1, 1, -1 do
+		local span = last.t - h[i].t
+		if span >= 0.1 or i == 1 then
+			if span <= 0 then return Vector3.zero end
+			return (last.cf.Position - h[i].cf.Position) / span
+		end
+	end
+	return Vector3.zero
+end
+
 -- A SHOT FROM SOMETHING THAT IS NOT A PLAYER: an NPC's rifle, a turret.
 -- `shooter` is its Model (never hit by its own shot, and the attacker the
 -- damage is credited to). Resolved like a player's shot -- the world, any
@@ -961,6 +983,8 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 			attacker = shooter,
 			stats = s,
 			distance = hit.distance,
+			direction = hit.dir,
+			at = hit.pos,
 		})
 	end
 
