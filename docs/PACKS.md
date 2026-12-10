@@ -148,6 +148,31 @@ under the minimum is refused before any ammo is spent. Dev Tools' **New
 weapon** has a **Charge** kind, and **Stats** shows the charge settings
 once `fireMode` is `"charge"`.
 
+**Recoil:** `recoil.pattern` is where each shot of a burst pulls the aim
+-- absolute offsets in degrees (x right, y up), the first always zero so
+the first round goes where you aim. Dev Tools' Weapons tab, **Recoil**,
+draws it as the spray looks: drag a point, or click one and nudge it
+(or type its numbers); add and remove shots, mirror it, make it narrower,
+wider, lower or higher, smooth it, or start from a preset (Climb,
+S-curve, Zigzag, Kick); **Save pattern** writes it into the module.
+
+**First-shot kick:** a camera jolt on the first shot of a burst, so a
+sniper feels heavy -- the view only: the round went where you aimed, so
+first-shot accuracy stays, and the crosshair shows where the gun still
+points while the view is up. Off unless the weapon says so:
+
+```lua
+recoil = {
+	firstShotKick = 3,       -- degrees the view kicks up
+	firstShotKickYaw = 0.5,  -- degrees sideways, either way at random
+	kickRecover = 0.35,      -- seconds to settle back
+	...
+},
+```
+
+The Recoil section has it as a switch with the three numbers; the
+Sniper and Charge templates kick.
+
 **Animation and sound ids:** the Weapons tab's **Animations & sounds**
 lists the module's `viewmodelAnims` and `sounds`, a row each: paste an id
 (a number, `rbxassetid://...`, or a link) and press Enter -- only that id

@@ -60,6 +60,11 @@ return {
 		variance = 1.0,        -- unsuppressed: less consistent than the M4A1-S
 		jitterDegrees = 0.35,
 		cooldownMul = 1.0,     -- NOTE: inside recoil, not at module top level
+		-- The camera's jolt on the first shot of a burst, degrees up -- the
+		-- view only: the round goes where you aimed. Off here (a rifle's first
+		-- shot stays steady); a sniper might say 3. With firstShotKickYaw
+		-- (degrees sideways, either way) and kickRecover (seconds to settle).
+		-- firstShotKick = 0,
 		pattern = {
 			Vector2.new( 0.00, 0.00), Vector2.new( 0.05, 1.00), Vector2.new( 0.10, 2.10),
 			Vector2.new( 0.15, 3.30), Vector2.new( 0.10, 4.60), Vector2.new( 0.00, 5.90),
