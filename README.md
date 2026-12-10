@@ -217,13 +217,19 @@ pose it was drawing at that moment. From there:
 - **Collision:** each limb has its own invisible collider (a Humanoid turns
   limbs' own collision off), so nothing sinks into the floor. Bodies collide
   with the world only: not players, NPCs, dropped weapons, cars or each
-  other. Each body still collides with itself, so an arm stays out of its
-  own chest.
+  other. A body's limbs collide with each other, except where they join
+  and where they start out overlapping (arms crossed on a gun), which would
+  otherwise be shoved apart and come to rest held out in front.
 - **Momentum:** it keeps the speed it was moving at.
-- **The killing hit:** a shot pushes the part it struck, at the point it
-  struck, harder for more damage; a grenade throws the whole body away from
-  the blast. Later shots push it too, without stopping the round, since the
-  server never sees ragdolls.
+- **The killing hit:** a shot moves the body by up to 4.5 studs/s, more for
+  more damage, sized by the whole body's weight -- the struck limb takes a
+  share at the point it was hit, the trunk the rest -- so a headshot jerks
+  the head back without throwing the body over. A grenade throws the whole
+  body away from the blast.
+- **Bullets go through the dead:** a round passes straight through any dead
+  body at no cost -- the ragdoll, and the body as it stood, which the
+  server keeps hidden until it respawns. Rounds through a ragdoll still
+  push it a little.
 - **It falls over:** the legs give, so every body tips -- the way the blow
   sent it, or away from whoever killed it, or backward -- instead of
   folding straight down. The hips cannot bend far enough to sit upright,

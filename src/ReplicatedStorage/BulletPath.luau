@@ -128,6 +128,45 @@ function BulletPath.IsBody(inst)
 	return false
 end
 
+-- The body `inst` is part of, when that body is dead (its Dead attribute,
+-- Health, or its Humanoid at 0): nothing a bullet stops at. Its ragdoll is
+-- drawn elsewhere, on each client; what is left here is the body as it
+-- stood, hidden, until it respawns or is cleared away.
+function BulletPath.CorpseOf(inst)
+	local node = inst
+	while node and node ~= workspace do
+		if node:IsA("Model") then
+			local hum = node:FindFirstChildOfClass("Humanoid")
+			if hum then
+				if node:GetAttribute("Dead") == true or hum.Health <= 0 then return node end
+				return nil
+			end
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+-- `params` with `model` left out too: a copy the first time, so the
+-- caller's own is never changed.
+local function without(params, model, copied)
+	if not copied then
+		local fresh = RaycastParams.new()
+		fresh.FilterType = params.FilterType
+		fresh.IgnoreWater = params.IgnoreWater
+		fresh.CollisionGroup = params.CollisionGroup
+		fresh.RespectCanCollide = params.RespectCanCollide
+		local list = table.clone(params.FilterDescendantsInstances)
+		table.insert(list, model)
+		fresh.FilterDescendantsInstances = list
+		return fresh
+	end
+	local list = params.FilterDescendantsInstances
+	table.insert(list, model)
+	params.FilterDescendantsInstances = list
+	return params
+end
+
 -- Where a ray entering `part` at `entry` along `dir` comes out, within
 -- `reach` studs: cast back at it from beyond, against that part alone. nil
 -- when it is thicker than that (the far point is still inside it).
@@ -175,9 +214,21 @@ function BulletPath.Trace(origin, dir, range, stats, params, seed, isBody)
 	local mult = 1
 	local bounces = 0
 
+	local copied = false
 	for _ = 1, MAX_STEPS do
 		if left <= 0.05 then break end
 		local hit = workspace:Raycast(from, d * left, params)
+		-- THE DEAD are not in the way: straight through, at no cost. (Only
+		-- where the trace leaves things out, as every caller's does.)
+		local skipped = 0
+		while hit and skipped < 8 and params.FilterType == Enum.RaycastFilterType.Exclude do
+			local corpse = BulletPath.CorpseOf(hit.Instance)
+			if not corpse then break end
+			params = without(params, corpse, copied)
+			copied = true
+			skipped += 1
+			hit = workspace:Raycast(from, d * left, params)
+		end
 		if not hit then
 			table.insert(segments, { from = from, to = from + d * left, mult = mult, dist = travelled, kind = "end" })
 			break

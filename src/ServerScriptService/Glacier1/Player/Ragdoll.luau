@@ -90,11 +90,11 @@ local JOINTS = {
 	Head          = { axis = v(0, 1, -0.15), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 35, twist = 55 },
 	["Right Arm"] = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
 	["Left Arm"]  = { axis = v(-0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
-	-- Hips: about 65 degrees forward at most, 25 back, 45 out. Not the 90
-	-- a sitting body needs -- a box for a pelvis would otherwise sit down
-	-- on its flat bottom, upright, and stay there.
-	["Right Leg"] = { axis = v(0.1, -1, -0.35), up = v(0, 0, -1), cone = 45, twist = 25, pivot = Vector3.new(0, 0.85, 0) },
-	["Left Leg"]  = { axis = v(-0.1, -1, -0.35), up = v(0, 0, -1), cone = 45, twist = 25, pivot = Vector3.new(0, 0.85, 0) },
+	-- Hips: about 80 degrees forward at most, 30 back, 55 out -- loose
+	-- enough to fold, short of the 90 a box for a pelvis would sit upright
+	-- on.
+	["Right Leg"] = { axis = v(0.1, -1, -0.5), up = v(0, 0, -1), cone = 55, twist = 30, pivot = Vector3.new(0, 0.85, 0) },
+	["Left Leg"]  = { axis = v(-0.1, -1, -0.5), up = v(0, 0, -1), cone = 55, twist = 30, pivot = Vector3.new(0, 0.85, 0) },
 	-- R15
 	UpperTorso    = { axis = v(0, 1, -0.1), limb = Vector3.yAxis, up = v(0, 0, -1), cone = 20, twist = 30 },
 	RightUpperArm = { axis = v(0.35, -0.6, -0.5), up = v(0, 0, -1), cone = 85, twist = 70 },
@@ -128,6 +128,32 @@ local APART = {
 	{ "RightUpperLeg", "LeftUpperLeg" }, { "RightLowerLeg", "LeftLowerLeg" }, { "RightFoot", "LeftFoot" },
 	{ "Head", "UpperTorso" }, { "LowerTorso", "RightUpperArm" }, { "LowerTorso", "LeftUpperArm" },
 }
+
+-- Whether two boxes overlap (separating axes), each shrunk by `margin`
+-- on every side so boxes that only touch do not count.
+local function boxesOverlap(a, sizeA, b, sizeB, margin)
+	local ha = (sizeA - Vector3.one * margin * 2):Max(Vector3.one * 0.05) * 0.5
+	local hb = (sizeB - Vector3.one * margin * 2):Max(Vector3.one * 0.05) * 0.5
+	local A = { a.RightVector, a.UpVector, a.LookVector }
+	local B = { b.RightVector, b.UpVector, b.LookVector }
+	local t = b.Position - a.Position
+	local function apartOn(L)
+		if L.Magnitude < 1e-6 then return false end
+		L = L.Unit
+		local ra = math.abs(A[1]:Dot(L)) * ha.X + math.abs(A[2]:Dot(L)) * ha.Y + math.abs(A[3]:Dot(L)) * ha.Z
+		local rb = math.abs(B[1]:Dot(L)) * hb.X + math.abs(B[2]:Dot(L)) * hb.Y + math.abs(B[3]:Dot(L)) * hb.Z
+		return math.abs(t:Dot(L)) > ra + rb
+	end
+	for i = 1, 3 do
+		if apartOn(A[i]) or apartOn(B[i]) then return false end
+	end
+	for i = 1, 3 do
+		for j = 1, 3 do
+			if apartOn(A[i]:Cross(B[j])) then return false end
+		end
+	end
+	return true
+end
 
 local function frame(pos, x, up)
 	local y = up - x * up:Dot(x)
@@ -480,7 +506,7 @@ function Ragdoll.Become(original, info, opts)
 
 	-- The joints, at the pose the parts are in: limbs as the table says,
 	-- the rest welded where they are.
-	local friction = 4 * math.max(tonumber(Config.Values.cl_ragdoll_friction) or 1, 0)
+	local friction = 2 * math.max(tonumber(Config.Values.cl_ragdoll_friction) or 1, 0)
 	for _, m in ipairs(motors) do joinLimb(m, friction) end
 	for _, r in ipairs(rigid) do
 		if r.Part0.Parent and r.Part1.Parent then
@@ -552,6 +578,22 @@ function Ragdoll.Become(original, info, opts)
 	for _, m in ipairs(motors) do apart(m.Part0, m.Part1) end
 	for _, pair in ipairs(APART) do
 		apart(clone:FindFirstChild(pair[1]), clone:FindFirstChild(pair[2]))
+	end
+	-- And limbs that start inside each other: a two-handed aim crosses the
+	-- arms in front of the chest. Left to collide, they are shoved apart
+	-- the moment the body goes limp, then rest on each other, held out in
+	-- front like a sleepwalker's.
+	do
+		local limbs = {}
+		for limb in pairs(colliders) do table.insert(limbs, limb) end
+		for i = 1, #limbs do
+			for j = i + 1, #limbs do
+				local a, b = colliders[limbs[i]], colliders[limbs[j]]
+				if boxesOverlap(a.CFrame, a.Size, b.CFrame, b.Size, 0.08) then
+					apart(limbs[i], limbs[j])
+				end
+			end
+		end
 	end
 	if group then
 		for _, d in ipairs(clone:GetDescendants()) do
@@ -660,7 +702,7 @@ function Ragdoll.Strike(rec, info)
 	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0)
 	local damage = math.max(tonumber(info.damage) or 30, 0)
 	if info.blast then
-		local dv = math.clamp(damage * 0.6, 12, 70) * scale
+		local dv = math.clamp(damage * 0.25, 8, 35) * scale
 		local push = (dir + Vector3.new(0, 0.45, 0)).Unit * dv
 		for _, d in ipairs(rec.model:GetDescendants()) do
 			if d:IsA("BasePart") and not d.Massless then
@@ -676,12 +718,26 @@ function Ragdoll.Strike(rec, info)
 	-- its own rewound boxes, so it is used only if it is on the part.
 	local at = typeof(info.at) == "Vector3" and info.at or part.Position
 	if (at - part.Position).Magnitude > part.Size.Magnitude then at = part.Position end
-	local dv = math.clamp(damage * 0.3, 2, 30) * scale
-	part:ApplyImpulseAtPosition(dir * dv * part.AssemblyMass, at)
-	-- The rest of the body feels some of it through the joints.
-	if rec.torso and part ~= rec.torso then
-		rec.torso:ApplyImpulse(dir * dv * 0.3 * rec.torso.AssemblyMass)
+	-- A round moves the BODY: its speed change is the whole body's (up to
+	-- 4.5 studs/s), not the struck limb's -- a hand or a head given a
+	-- torso's push would whip round and throw the body over with it. The
+	-- limb takes a share at the point it was hit, never more than 8 studs/s
+	-- of its own; the trunk takes the rest.
+	if not rec.mass then
+		local total = 0
+		for _, d in ipairs(rec.model:GetDescendants()) do
+			if d:IsA("BasePart") and not d.Massless then total += d:GetMass() end
+		end
+		rec.mass = math.max(total, 0.1)
 	end
+	local momentum = rec.mass * math.clamp(damage * 0.06, 0.6, 4.5) * scale
+	if part == rec.torso or not rec.torso then
+		part:ApplyImpulseAtPosition(dir * momentum, at)
+		return
+	end
+	local onLimb = math.min(momentum * 0.4, part:GetMass() * 8 * scale)
+	part:ApplyImpulseAtPosition(dir * onLimb, at)
+	rec.torso:ApplyImpulse(dir * (momentum - onLimb))
 end
 
 -- A round passing through a ragdoll after death: pushed, a little.
