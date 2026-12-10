@@ -1263,8 +1263,18 @@ end
 
 local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Check = renderCheck, Code = renderCode }
 
+-- WHERE EACH TAB WAS SCROLLED TO: a button redraws the tab, and the
+-- redraw comes back where it was rather than at the top. Put back once the
+-- new page is tall enough to scroll there (its size settles after the
+-- layout runs).
+local scrollFor = {}
+local shownTab = nil
+
 build = function()
-	if root then root:Destroy() end
+	if root then
+		if shownTab then scrollFor[shownTab] = root.CanvasPosition end
+		root:Destroy()
+	end
 	tagList = nil
 
 	root = Instance.new("ScrollingFrame")
@@ -1304,6 +1314,32 @@ build = function()
 	if not ok then
 		UI.Label(body, "This tab hit an error: " .. tostring(err), { small = true, color = "ErrorText" })
 		warn("[Glacier Dev Tools] " .. tostring(err))
+	end
+
+	shownTab = tab
+	local want = scrollFor[tab]
+	if want and want.Y > 0 then
+		local page = root
+		local conn = nil
+		local function restore()
+			if root ~= page or not page.Parent then
+				if conn then conn:Disconnect() end
+				return
+			end
+			page.CanvasPosition = want
+			if math.abs(page.CanvasPosition.Y - want.Y) < 1 and conn then
+				conn:Disconnect()
+				conn = nil
+			end
+		end
+		conn = page:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(restore)
+		restore()
+		task.defer(restore)
+		-- Never longer than this: a page that stays shorter keeps where it
+		-- could get to, and scrolling is the user's again.
+		task.delay(1, function()
+			if conn then conn:Disconnect() end
+		end)
 	end
 end
 
