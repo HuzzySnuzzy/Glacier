@@ -164,7 +164,7 @@ end
 local function applyLook(stack, fade)
 	local now = GameClock.Now()
 	for _, group in ipairs(Fields.groups) do
-		if group.target ~= "Ambience" then
+		if group.target ~= "Ambience" and not group.world then
 			for _, field in ipairs(group.fields) do
 				local raw = Regions.Value(stack, field.attr)
 				local want = nil
@@ -328,6 +328,7 @@ local function update()
 	-- For the debug HUD: the named region you are in, and how many you are in.
 	State.regionName = name
 	State.regionDepth = #stack
+	State.regionOxygen = Regions.Value(stack, "World_Oxygen") ~= false
 	if name ~= lastName then
 		lastName = name
 		Regions.FireChanged(name, region)

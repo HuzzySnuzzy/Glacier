@@ -131,6 +131,20 @@ function Regions.Value(stack, attr)
 	return nil, nil
 end
 
+-- GRAVITY where `point` is: World_Gravity from its stack (1 when no region
+-- sets it), never below 0.
+function Regions.GravityAt(point)
+	local v = Regions.Value(Regions.Stack(point), "World_Gravity")
+	v = tonumber(v)
+	if v == nil or v ~= v then return 1 end
+	return math.max(v, 0)
+end
+
+-- AIR where `point` is: false only where a region sets World_Oxygen false.
+function Regions.OxygenAt(point)
+	return Regions.Value(Regions.Stack(point), "World_Oxygen") ~= false
+end
+
 -- What it is called where `point` is: the first name in its stack, and the
 -- region that names it. "" when nothing is named.
 function Regions.NameAt(point)

@@ -22,7 +22,9 @@
 --
 -- Each field: attr (the attribute), prop (the property it drives on its
 -- group's target), type ("number" | "Color3" | "boolean" | "string" |
--- "content" -- an asset id), help.
+-- "content" -- an asset id), help. A group with `world = true` is not a
+-- look: nothing is faded or captured for it -- the engine reads its fields
+-- where it needs them (Regions.GravityAt, Regions.OxygenAt).
 
 return {
 	TAG = "GlacierRegion",
@@ -78,6 +80,14 @@ return {
 				{ attr = "Sky_SunAngularSize", prop = "SunAngularSize", type = "number" },
 				{ attr = "Sky_MoonAngularSize", prop = "MoonAngularSize", type = "number" },
 				{ attr = "Sky_CelestialBodiesShown", prop = "CelestialBodiesShown", type = "boolean" },
+			},
+		},
+		{
+			name = "World", target = "World", world = true,
+			help = "How the place behaves for whoever is in it, rather than how it looks. Read where each player or NPC is.",
+			fields = {
+				{ attr = "World_Gravity", prop = "Gravity", type = "number", help = "Gravity times this: 1 normal, 0.16 the Moon, 0 none -- you float, and a jump keeps rising until it meets something." },
+				{ attr = "World_Oxygen", prop = "Oxygen", type = "boolean", help = "false: no air. Breathing is as under water (Entropy Station: breath runs down, then you suffocate)." },
 			},
 		},
 		{

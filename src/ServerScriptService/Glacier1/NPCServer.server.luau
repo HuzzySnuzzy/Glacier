@@ -80,6 +80,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
 local KindFields = require(ReplicatedStorage:WaitForChild("NPCKindFields"))
 local NPCLook = require(ReplicatedStorage:WaitForChild("NPCLook"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
@@ -930,7 +931,12 @@ local function moveBody(npc, dt)
 	end
 	npc.jump = false
 
-	npc.vy -= (tonumber(Config.Values.sv_gravity) or 72.7) * dt
+	-- A region's gravity where it is (World_Gravity), a few times a second.
+	if not npc.gravityAt or GameClock.Now() - npc.gravityAt > 0.25 then
+		npc.gravityAt = GameClock.Now()
+		npc.gravityScale = Regions.GravityAt(npc.pos or pos)
+	end
+	npc.vy -= (tonumber(Config.Values.sv_gravity) or 72.7) * (npc.gravityScale or 1) * dt
 	local fall = npc.vy * dt
 	-- THE FLOOR (footing, above): up a step as soon as it reaches it, held
 	-- to the ground down a slope, or caught at the end of a fall.

@@ -27,6 +27,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
+local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
 -- GAME TIME (host_timescale) for everything that happens over time here:
 -- needs, breath, sickness, refills, how long a drop lies. The rate limits on
 -- what a client sends stay on the real clock.
@@ -1861,11 +1862,13 @@ function Server.Start(ctx)
 	})
 
 	-- BREATH. Your head under water -- the engine's Water (tagged parts and
-	-- Terrain), at the head of the server's copy of your body -- spends it
-	-- over sv_entropy_breath_seconds; out, it refills over
-	-- sv_entropy_breath_refill. Empty and still under, you drown:
-	-- sv_entropy_drown_damage a second until you surface. Published as
-	-- Shared.BREATH_ATTR for your HUD. A fresh life starts full.
+	-- Terrain), at the head of the server's copy of your body -- or in a
+	-- region with no air (World_Oxygen false: a vented room, outside the
+	-- hull) spends it over sv_entropy_breath_seconds; with air again, it
+	-- refills over sv_entropy_breath_refill. Empty and still without, you
+	-- drown or suffocate: sv_entropy_drown_damage a second until you are
+	-- out. Published as Shared.BREATH_ATTR for your HUD. A fresh life starts
+	-- full.
 	task.spawn(function()
 		local STEP = 0.25
 		local breath = {}      -- [Player] = 0..1
@@ -1882,7 +1885,7 @@ function Server.Start(ctx)
 				if seconds > 0 and root then
 					local head = root.Parent and root.Parent:FindFirstChild("Head")
 					local at = (head and head:IsA("BasePart")) and head.Position or (root.Position + Vector3.new(0, 1.5, 0))
-					under = Water.Contains(at + Vector3.new(0, 0.2, 0))
+					under = Water.Contains(at + Vector3.new(0, 0.2, 0)) or not Regions.OxygenAt(at)
 				end
 				if not root then
 					b, drownClock[who] = 1, nil
@@ -1892,7 +1895,8 @@ function Server.Start(ctx)
 						drownClock[who] = (drownClock[who] or 0) + STEP
 						if drownClock[who] >= 1 then
 							drownClock[who] -= 1
-							G.Damage(who, tonumber(Config.Get("sv_entropy_drown_damage")) or 10, { cause = "drowning" })
+							G.Damage(who, tonumber(Config.Get("sv_entropy_drown_damage")) or 10,
+								{ cause = Regions.OxygenAt(root.Position) and "drowning" or "suffocation" })
 						end
 					end
 				else

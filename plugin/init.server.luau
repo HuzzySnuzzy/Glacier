@@ -661,7 +661,7 @@ local function regionEditor(region)
 		local section = UI.Section(body, string.upper(group.name))
 		if group.help then UI.Label(section, group.help, { dim = true, small = true }) end
 		local tools = UI.Grid(section, 120, 24)
-		if group.target ~= "Ambience" then
+		if group.target ~= "Ambience" and not group.world then
 			UI.Button(tools, "Capture current", function()
 				report(Regions.Capture(region, group), nil, "Captured " .. group.name .. " from the place as it looks now")
 				build()

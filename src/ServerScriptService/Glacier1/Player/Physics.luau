@@ -25,6 +25,20 @@ local ViewBob = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
 local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
+local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
+
+-- GRAVITY WHERE YOU ARE (a region's World_Gravity: 0.16 the Moon, 0 none),
+-- looked up a few times a second rather than every tick.
+local gravityAt, gravityScale = -math.huge, 1
+local function gravityScaleAt(point)
+	local now = os.clock()
+	if now - gravityAt > 0.1 then
+		gravityAt = now
+		gravityScale = Regions.GravityAt(point)
+		State.gravityScale = gravityScale
+	end
+	return gravityScale
+end
 
 local Physics = {}
 
@@ -1364,7 +1378,7 @@ function Physics.Step(deltaTime)
 					local standAt = Vector3.new(over.X, top.Position.Y + halfY + SKIN * 2, over.Z)
 					local rise = top.Position.Y - (pos.Y - halfY) + 0.4
 					local launch = math.max(tonumber(Config.sv_waterjump) or 23.3,
-						math.sqrt(2 * (Config.sv_gravity or 72.7) * math.max(rise, 0)))
+						math.sqrt(2 * (Config.sv_gravity or 72.7) * gravityScaleAt(pos) * math.max(rise, 0)))
 					if launch <= 2 * (tonumber(Config.sv_waterjump) or 23.3)
 						and not IsOccupied(standAt, hullSize, op) then
 						State.waterJumpPush = into * (tonumber(Config.sv_waterjump_push) or 4.5)
@@ -1503,7 +1517,7 @@ function Physics.Step(deltaTime)
 		end
 
 		-- First half now; FinishGravity below pays the rest after the move.
-		pendingGravity = Config.sv_gravity * deltaTime * 0.5
+		pendingGravity = Config.sv_gravity * gravityScaleAt(pos) * deltaTime * 0.5
 		verticalVel = verticalVel - pendingGravity
 		verticalVel = math.max(verticalVel, -(Config.sv_maxfallspeed or 181))
 	end

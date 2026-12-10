@@ -47,6 +47,7 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config      = require(ReplicatedStorage:WaitForChild("Config"))
+local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
 local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
 local VehicleFX   = require(script.Parent.VehicleFX)
 local State       = require(script.Parent.State)
@@ -589,6 +590,14 @@ local function step(s, dt)
 	-- overrides it, which is the knob rather than the default.
 	local gravity = num(Config.sv_vehicle_gravity, 0)
 	if gravity <= 0 then gravity = num(Config.sv_gravity, 72.7) end
+	-- A region's gravity (World_Gravity) where the car is, looked up a few
+	-- times a second.
+	if not s.gravityAt or os.clock() - s.gravityAt > 0.2 then
+		s.gravityAt = os.clock()
+		local chassis = s.model and (s.model.PrimaryPart or s.model:FindFirstChild("Chassis"))
+		s.gravityScale = chassis and Regions.GravityAt(chassis.Position) or 1
+	end
+	gravity *= s.gravityScale or 1
 	local powerScale = num(Config.sv_vehicle_powerscale, 1)
 	local gripScale = num(Config.sv_vehicle_gripscale, 1)
 
