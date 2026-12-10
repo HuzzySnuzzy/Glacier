@@ -124,6 +124,25 @@ A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
 With neither (a placeholder box), others see it held at its centre.
 
+**Animating a weapon:** Dev Tools' Weapons tab, **Animate**.
+
+1. Pick the weapon (or select its Model) and press **Make animation rig**.
+   The game's first-person arms (`ReplicatedStorage.viewmodel`; else
+   `R6Rig`; else a box body) appear in front of the camera with a copy of
+   the weapon in the right hand, joined by the `WeaponGrip` Motor6D the game
+   builds (C0 the arm's `RightGripAttachment`, C1 the handle's
+   `GripAttachment`), and the camera moves to where the game's eyes are.
+2. A weapon with no grip yet is left loose near the hand and selected: move
+   it where the hand should hold it and press **Lock grip here**. That
+   becomes a `GripAttachment` on the handle -- on the rig's copy and on the
+   weapon's own model, so the game holds it there too. **Move weapon**
+   frees it again.
+3. Animation Editor (Avatar tab), click the rig, animate the arms and the
+   weapon, publish, and put each id in the module's `viewmodelAnims`
+   (`Idle`, `Equip`, `Fire`, `Reload`, `Inspect`, ...).
+
+**Eyes** puts the camera back at the eyes; **Remove** deletes the rig.
+
 **Where it sits in first person:** `viewmodelOffset` on the module moves
 the viewmodel (arms and weapon) for this weapon only, on top of the
 player's own viewmodel settings: a CFrame in the camera's space (x right,

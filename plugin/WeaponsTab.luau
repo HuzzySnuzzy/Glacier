@@ -39,6 +39,7 @@ local Editor = require(script.Parent.Editor)
 local SoundWriter = require(script.Parent.SoundWriter)
 local WeaponSource = require(script.Parent.WeaponSource)
 local WeaponPreview = require(script.Parent.WeaponPreview)
+local AnimRig = require(script.Parent.AnimRig)
 
 local WeaponsTab = {}
 
@@ -546,6 +547,81 @@ local function statsSection(body, ctx, stats)
 	end
 end
 
+-- ANIMATE: a rig in the workspace to animate this weapon on in Studio's
+-- Animation Editor, holding it as the game does (AnimRig).
+local HOW = {
+	attachment = "held at its GripAttachment, as in game",
+	module = "held at the module's grip, as in game",
+	placed = "it has no grip yet -- move the weapon (selected) into the hand, then press Lock grip",
+}
+
+local function animateSection(body, ctx, stats)
+	local sec = UI.Section(body, "Animate", true)
+	local model = state.module and modelFor(state.module)
+	local name = (model and model.Name) or (state.module and state.module.Name)
+	local rig = (name and AnimRig.Find(name)) or AnimRig.FromSelection()
+
+	local function build(m, st)
+		local made, how = AnimRig.Build(m, st)
+		if not made then
+			ctx.setStatus(tostring(how), true)
+		else
+			ctx.setStatus(("%s: %s"):format(made.Name, HOW[how] or tostring(how)), how == "placed")
+		end
+		ctx.rebuild()
+	end
+
+	if not rig then
+		UI.Label(sec, "Builds the game's first-person arms in the workspace, in front of the camera, with this weapon in the right hand -- held where the game holds it -- and puts the camera at the eyes. Then animate it in the Animation Editor.", { dim = true, small = true })
+		local row = UI.Row(sec)
+		if model then
+			UI.Button(row, "Make animation rig", function() build(model, stats) end, { width = 150, active = true })
+		elseif state.module then
+			UI.Label(sec, state.module.Name .. " has no model beside it (a Model of the same name).", { color = "ErrorText", small = true })
+		end
+		UI.Button(row, "From selected model", function()
+			local sel = Selection:Get()[1]
+			if sel and sel:IsA("Model") then
+				build(sel, nil)
+			else
+				ctx.setStatus("Select the weapon's Model first", true)
+			end
+		end, { width = 140 })
+		return
+	end
+
+	local locked = AnimRig.Locked(rig)
+	UI.Label(sec, ("%s -- %s"):format(rig.Name, locked and "the weapon is held" or "the weapon is loose: move it into the hand"),
+		{ color = locked and "BrightText" or "WarningText" })
+	local row = UI.Row(sec)
+	if locked then
+		UI.Button(row, "Move weapon", function()
+			local ok, why = AnimRig.Unlock(rig)
+			ctx.setStatus(ok and "Loose -- move the weapon (selected), then Lock grip" or tostring(why), not ok)
+			ctx.rebuild()
+		end, { width = 110 })
+	else
+		UI.Button(row, "Lock grip here", function()
+			local ok, why = AnimRig.LockGrip(rig)
+			ctx.setStatus(ok and ("Grip locked -- " .. tostring(why)) or tostring(why), not ok)
+			ctx.rebuild()
+		end, { width = 120, active = true })
+	end
+	UI.Button(row, "Eyes", function()
+		AnimRig.Eyes(rig)
+	end, { width = 60 })
+	UI.Button(row, "Select", function()
+		Selection:Set({ rig })
+	end, { width = 60 })
+	UI.Button(row, "Remove", function()
+		AnimRig.Remove(rig)
+		ctx.setStatus("Rig removed")
+		ctx.rebuild()
+	end, { width = 70 })
+	UI.Label(sec, "Lock grip here: where the weapon sits now becomes where the hand holds it -- a GripAttachment on its handle, on this copy and on the weapon's own model, so the game holds it there too.", { dim = true, small = true })
+	UI.Label(sec, "Then: Avatar tab > Animation Editor > click the rig. Animate, publish, and put each id in the module's viewmodelAnims (Idle, Equip, Fire, Reload, Inspect...). Keyframe the arms and the weapon (its WeaponGrip joint).", { dim = true, small = true })
+end
+
 local function newWeaponSection(body, ctx)
 	local sec = UI.Section(body, "New weapon", state.module ~= nil)
 	local f = state.form
@@ -783,8 +859,11 @@ function WeaponsTab.Render(body, ctx)
 			if not state.offsets then state.offsets = copyOffsets(state.saved) end
 			previewSection(body, ctx, stats)
 			positionSection(body, ctx, stats)
+			animateSection(body, ctx, stats)
 			statsSection(body, ctx, stats)
 		end
+	else
+		animateSection(body, ctx, nil)
 	end
 
 	newWeaponSection(body, ctx)

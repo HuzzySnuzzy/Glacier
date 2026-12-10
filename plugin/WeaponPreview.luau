@@ -630,4 +630,9 @@ function Preview:Render()
 	self:SetNote(table.concat(bits, "  |  "))
 end
 
+-- For the Animate section (AnimRig): the box body, and where a hand holds
+-- a weapon, as here.
+Preview.BoxRig = boxRig
+Preview.GripC1 = gripC1
+
 return Preview
