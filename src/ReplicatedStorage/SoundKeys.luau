@@ -49,9 +49,8 @@ SoundKeys.Defs = {
 	-- over sv_falldamage_safe (Player/Sounds), the same test that reports the
 	-- damage. Swap the id here to change it.
 	falldamage   = { ids = {"rbxassetid://155288625"}, volume = 0.8, range = 100 },
-	-- An NPC's melee swing landing (the Entropy Station pack's zeds). Roblox's own
-	-- sword lunge until something better is put here.
-	zed_swipe    = { ids = {"rbxasset://sounds/swordlunge.wav"}, volume = 0.7, range = 60 },
+	-- An NPC's melee swing landing (the Entropy Station pack's zeds).
+	zed_swipe    = { ids = {"rbxassetid://136650469995272"}, volume = 0.7, range = 60 },
 	-- A soldier calling out as it spots someone and tells its side (the
 	-- Entropy Station pack's soldiers: sounds.alert). At most every few
 	-- seconds per soldier (NPCServer's ALERT_COOLDOWN).
@@ -63,19 +62,18 @@ SoundKeys.Defs = {
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name
 	-- another key here ("none" for silence), MoverSounds = false silences
-	-- them all. PLACEHOLDERS: Roblox's own built-in sounds until real ones
-	-- go in -- swap the ids here and every door changes.
-	door_open    = { ids = {"rbxasset://sounds/swoosh.wav"}, volume = 0.5, range = 60, fallback = "dryfire" },   -- starts opening
-	door_close   = { ids = {"rbxasset://sounds/swoosh.wav"}, volume = 0.4, range = 60, fallback = "dryfire" },   -- starts closing
-	door_shut    = { ids = {"rbxasset://sounds/collide.wav"}, volume = 0.6, range = 70 },                        -- finished closing
-	door_locked  = { ids = {"rbxasset://sounds/clickfast.wav"}, volume = 0.6, range = 40, fallback = "dryfire" }, -- refused: locked, no keycard, no power
-	door_unlock  = { ids = {"rbxasset://sounds/electronicpingshort.wav"}, volume = 0.5, range = 40, fallback = "dryfire" },
-	door_lock    = { ids = {"rbxasset://sounds/electronicpingshort.wav"}, volume = 0.5, range = 40, fallback = "dryfire" },
+	-- them all. Swap the ids here and every door changes.
+	door_open    = { ids = {"rbxassetid://120873363783894"}, volume = 0.5, range = 60, fallback = "dryfire" },   -- starts opening
+	door_close   = { ids = {"rbxassetid://122398964277913"}, volume = 0.4, range = 60, fallback = "dryfire" },   -- starts closing
+	door_shut    = { ids = {"rbxassetid://121381393291287"}, volume = 0.6, range = 70 },                        -- finished closing
+	door_locked  = { ids = {"rbxassetid://107803296853903"}, volume = 0.6, range = 40, fallback = "dryfire" }, -- refused: locked, no keycard, no power
+	door_unlock  = { ids = {"rbxassetid://85947633367352"}, volume = 0.5, range = 40, fallback = "dryfire" },
+	door_lock    = { ids = {"rbxassetid://18688856307"}, volume = 0.5, range = 40, fallback = "dryfire" },
 
-	-- POWER (PowerServer). Placeholders too.
-	power_down   = { ids = {"rbxasset://sounds/collide.wav"}, volume = 0.8, range = 200 },                       -- a grid goes dead: heard by everyone in it
-	power_up     = { ids = {"rbxasset://sounds/electronicpingshort.wav"}, volume = 0.6, range = 200, fallback = "dryfire" },
-	power_switch = { ids = {"rbxasset://sounds/switch.wav"}, volume = 0.6, range = 50, fallback = "dryfire" },    -- a breaker or generator thrown
+	-- POWER (PowerServer).
+	power_down   = { ids = {"rbxassetid://124307033081669"}, volume = 0.8, range = 200 },                       -- a grid goes dead: heard by everyone in it
+	power_up     = { ids = {"rbxassetid://9078877103"}, volume = 0.6, range = 200, fallback = "dryfire" },
+	power_switch = { ids = {"rbxassetid://7644992112"}, volume = 0.6, range = 50, fallback = "dryfire" },    -- a breaker or generator thrown
 
 	-- AMMO BOXES (AmmoServer). Placeholder.
 	ammo_pickup  = { ids = {"rbxasset://sounds/clickfast.wav"}, volume = 0.6, range = 40, fallback = "dryfire" },
