@@ -712,8 +712,7 @@ local function movingSection(body, ctx)
 	end
 
 	local head = UI.Row(sec)
-	local title = UI.Label(head, model:GetFullName(), { width = UDim.new(1, -70), small = true, bold = true })
-	title.TextTruncate = Enum.TextTruncate.AtStart
+	UI.Label(head, model:GetFullName(), { width = UDim.new(1, -70), small = true, bold = true })
 	if state.rigModel == model and not state.module then
 		UI.Button(head, "Clear", function()
 			state.rigModel = nil
