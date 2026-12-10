@@ -112,6 +112,9 @@ local function pushInventory(plr)
 	InventorySync:FireClient(plr, {
 		slots      = Inventory.SerializeAll(inv),
 		activeSlot = inv.activeSlot,
+		-- What they carry of each ammo class (AmmoTypes), for guns that
+		-- reload from a pool rather than their own reserve.
+		ammoPool   = Inventory.SerializePool(inv),
 	})
 end
 
@@ -119,7 +122,7 @@ local function clearInventory(plr)
 	inventories[plr] = nil
 	-- Empty push, so a client that just died or unloaded doesn't sit holding
 	-- a rifle it no longer owns.
-	InventorySync:FireClient(plr, { slots = {}, activeSlot = Inventory.SLOT_PRIMARY })
+	InventorySync:FireClient(plr, { slots = {}, activeSlot = Inventory.SLOT_PRIMARY, ammoPool = {} })
 end
 
 --=====================================================================
@@ -739,6 +742,36 @@ end
 -- tell the client after a reload moves rounds out of the reserve.
 function Lifecycle_API.PushInventory(plr)
 	pushInventory(plr)
+end
+
+-- AMMO BY CLASS (AmmoTypes): how much of a type the player carries, and
+-- adding to it -- no further than the type can be carried. Returns how many
+-- went in (0 when full, dead, or the type is unknown). Pushed to them.
+function Lifecycle_API.AmmoOf(plr, key)
+	local inv = inventories[plr]
+	return inv and Inventory.AmmoOf(inv, key) or 0
+end
+
+function Lifecycle_API.GiveAmmo(plr, key, n)
+	local inv = inventories[plr]
+	if not inv then return 0 end
+	local added = Inventory.AddAmmo(inv, key, n)
+	if added > 0 then pushInventory(plr) end
+	return added
+end
+
+function Lifecycle_API.TakeAmmo(plr, key, n)
+	local inv = inventories[plr]
+	if not inv then return 0 end
+	local taken = Inventory.TakeAmmo(inv, key, n)
+	if taken > 0 then pushInventory(plr) end
+	return taken
+end
+
+-- The whole pool, { [type] = count }, as a copy -- for a pack's save.
+function Lifecycle_API.AmmoPool(plr)
+	local inv = inventories[plr]
+	return inv and Inventory.SerializePool(inv) or {}
 end
 
 -- Reusing InventorySync rather than minting a second remote: it already

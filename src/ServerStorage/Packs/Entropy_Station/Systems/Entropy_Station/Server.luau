@@ -1662,6 +1662,11 @@ local function startSaves()
 	--=================================================================
 	local SAVE = "Entropy_Station"
 	local hotbarCache = {}     -- [Player] = the hotbar as last read (the engine may let go of it first as they leave)
+	local ammoCache = {}       -- [Player] = their ammo pools as last read, the same way
+	local function poolOf(plr)
+		local ok, pool = pcall(G.AmmoPool, plr)
+		return ok and pool or nil
+	end
 	local left = {}            -- [Player] = true once their save is written on leaving
 	local pendingPlayer = {}   -- [Player] = their saved state, to put back as they spawn
 	local restoredMaps = {}    -- [map] = true once its builds are back: only then is it saved over
@@ -1731,12 +1736,16 @@ local function startSaves()
 		local section = G.PlayerSave(plr, SAVE)
 		if not section or left[plr] then return end
 		local hands = hotbarOf(plr)
-		if hands then hotbarCache[plr] = hands end
+		if hands then
+			hotbarCache[plr] = hands
+			ammoCache[plr] = poolOf(plr) or ammoCache[plr]
+		end
 		local now = GameClock.Now()
 		local e = effectsOf(plr)
 		local bed = spawnBed[plr]
 		section.v = 1
 		section.hands = hotbarCache[plr] or {}
+		section.ammo = ammoCache[plr] or {}   -- rounds by ammo class (AmmoTypes)
 		section.bag = boxOut(bagOf(plr))
 		section.needs = table.clone(needsOf(plr))
 		section.soiled = math.max(e.soiledUntil - now, 0)
@@ -1759,6 +1768,13 @@ local function startSaves()
 				end
 			end
 			G.PushInventory(plr)
+		end
+		-- Their rounds, by ammo class -- after the guns, which may have
+		-- brought a few of their own.
+		if type(data.ammo) == "table" then
+			for key, n in pairs(data.ammo) do
+				if type(key) == "string" and type(n) == "number" then pcall(G.GiveAmmo, plr, key, n) end
+			end
 		end
 		boxIn(bagOf(plr), data.bag)
 		if type(data.needs) == "table" then
@@ -1792,6 +1808,7 @@ local function startSaves()
 			end
 		end
 		hotbarCache[plr] = hotbarOf(plr)
+		ammoCache[plr] = poolOf(plr)
 		publishLevel(plr)
 		updateMoveScale(plr)
 		push(plr)
@@ -1944,7 +1961,10 @@ local function startSaves()
 	end)
 	on("PlayerKilled", function(victim)
 		-- What they held lies where they fell now: not theirs to rejoin with.
-		if typeof(victim) == "Instance" and victim:IsA("Player") then hotbarCache[victim] = {} end
+		if typeof(victim) == "Instance" and victim:IsA("Player") then
+			hotbarCache[victim] = {}
+			ammoCache[victim] = {}   -- their rounds went with them
+		end
 	end)
 	on("MapChanged", function()
 		task.defer(function()
@@ -1966,7 +1986,10 @@ local function startSaves()
 			for _, plr in ipairs(Players:GetPlayers()) do
 				if G.IsAlive(plr) then
 					local hands = hotbarOf(plr)
-					if hands then hotbarCache[plr] = hands end
+					if hands then
+						hotbarCache[plr] = hands
+						ammoCache[plr] = poolOf(plr) or ammoCache[plr]
+					end
 				end
 			end
 		end
@@ -1976,6 +1999,7 @@ local function startSaves()
 		left[plr] = true
 		task.delay(10, function()
 			left[plr], hotbarCache[plr], pendingPlayer[plr] = nil, nil, nil
+			ammoCache[plr] = nil
 		end)
 	end
 end

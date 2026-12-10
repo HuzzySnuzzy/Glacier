@@ -193,6 +193,11 @@ against your ping.
 
 The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 
+**Ammo by class.** A gun's module says `ammoType = "ar"` (pistol, smg, ar,
+shotgun, lmg, sniper, or a pack's own) and reloads from the player's pool of
+that class, shared by every gun of it; ammo boxes (the **AmmoBox** tag) fill
+it. A gun without `ammoType` keeps its own reserve. See docs/PACKS.md, Ammo.
+
 **Behind the main menu** (F1, and the join screen) is the game itself,
 blurred, with the camera circling slowly round you (`Player/MenuCam`). It
 eases out from your eyes as the menu opens and back as it closes; your whole

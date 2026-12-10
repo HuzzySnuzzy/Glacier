@@ -16,6 +16,10 @@ return {
 	isAuto = true,
 	fireRate = 600,
 	magSize = 24,
+	-- Which pool of rounds it reloads from: every gun of this class shares
+	-- the player's (ReplicatedStorage.AmmoTypes -- pistol, smg, ar, shotgun,
+	-- lmg, sniper). Leave it out and the gun keeps a reserve of its own.
+	ammoType = "ar",
 	maxReserve = math.huge,
 	reloadTime = 3,
 	damage = 22,

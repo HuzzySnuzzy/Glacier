@@ -13,6 +13,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local AmmoTypes = require(ReplicatedStorage:WaitForChild("AmmoTypes"))
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local Inventory = {}
@@ -176,6 +177,9 @@ end
 function Inventory.Set(state, slot, item)
 	slots(state)[slot] = item
 	touch(state)
+	-- A gun of an ammo class brings its rounds to the player's pool for that
+	-- class as it is taken; what does not fit stays with the gun.
+	Inventory.AbsorbReserve(state, item)
 	return item
 end
 
@@ -190,6 +194,121 @@ function Inventory.Give(state, slot, name, opts)
 	local item = Inventory.NewItem(name, opts)
 	if not item then return nil end
 	return Inventory.Set(state, slot, item)
+end
+
+--=====================================================================
+-- AMMO POOLS
+--=====================================================================
+-- A weapon whose module names an `ammoType` (AmmoTypes: pistol, smg, ar,
+-- shotgun, lmg, sniper, and any a pack adds) reloads from the PLAYER'S pool
+-- of that type, shared by every gun of the class: state.ammoPool[type].
+-- What a gun of that kind still carries of its own (item.reserve -- the
+-- rounds it came with that did not fit in the pool) is spent after the pool.
+--
+-- A weapon without ammoType keeps its own reserve on the item, exactly as
+-- before; none of this touches it.
+--
+-- The pool lives on the inventory, so it goes where the inventory goes:
+-- gone with it on death, cleared with it on unload, pushed to the client
+-- with it (InventorySync's ammoPool).
+
+function Inventory.AmmoType(item)
+	if not (item and item.usesAmmo) then return nil end
+	return AmmoTypes.Of(WeaponRegistry.Stats(item.class))
+end
+
+function Inventory.Pool(state)
+	if type(state.ammoPool) ~= "table" then state.ammoPool = {} end
+	return state.ammoPool
+end
+
+function Inventory.AmmoOf(state, key)
+	return math.max(0, math.floor(tonumber(Inventory.Pool(state)[key]) or 0))
+end
+
+-- Adds up to n rounds of a type, no further than the type can be carried.
+-- Returns how many went in.
+function Inventory.AddAmmo(state, key, n)
+	n = math.floor(tonumber(n) or 0)
+	if n <= 0 or not AmmoTypes.Def(key) then return 0 end
+	local pool = Inventory.Pool(state)
+	local have = Inventory.AmmoOf(state, key)
+	local room = math.max(0, AmmoTypes.Carry(key) - have)
+	local add = math.min(n, room)
+	if add > 0 then pool[key] = have + add end
+	return add
+end
+
+-- Takes up to n rounds of a type; returns how many it took.
+function Inventory.TakeAmmo(state, key, n)
+	n = math.floor(tonumber(n) or 0)
+	if n <= 0 then return 0 end
+	local have = Inventory.AmmoOf(state, key)
+	local take = math.min(n, have)
+	if take > 0 then Inventory.Pool(state)[key] = have - take end
+	return take
+end
+
+-- An item of an ammo class hands its own reserve to the pool, as much as
+-- fits. Called as an item enters a slot (Set), on the server and in a
+-- client's prediction alike; a server push does not call it (ApplyAll),
+-- so nothing is counted twice.
+function Inventory.AbsorbReserve(state, item)
+	local key = Inventory.AmmoType(item)
+	if not key then return 0 end
+	local own = math.max(0, math.floor(tonumber(item.reserve) or 0))
+	if own <= 0 then return 0 end
+	local added = Inventory.AddAmmo(state, key, own)
+	item.reserve = own - added
+	return added
+end
+
+-- WHAT A WEAPON CAN RELOAD FROM: the pool and its own leftover, for a gun
+-- of an ammo class; its own reserve for any other.
+function Inventory.Reserve(state, item)
+	if not item then return 0 end
+	local key = Inventory.AmmoType(item)
+	local own = math.max(0, math.floor(tonumber(item.reserve) or 0))
+	if not key then return own end
+	return Inventory.AmmoOf(state, key) + own
+end
+
+-- Moves up to n rounds out of what a weapon reloads from -- the pool first,
+-- then its own -- and returns how many. The CALLER puts them in the
+-- magazine. The one reload rule, used by the client's prediction and the
+-- server's reload alike, so the two cannot disagree.
+function Inventory.TakeReserve(state, item, n)
+	if not item then return 0 end
+	n = math.max(0, math.floor(tonumber(n) or 0))
+	local key = Inventory.AmmoType(item)
+	local taken = 0
+	if key then taken = Inventory.TakeAmmo(state, key, n) end
+	local own = math.max(0, math.floor(tonumber(item.reserve) or 0))
+	local more = math.min(n - taken, own)
+	item.reserve = own - more
+	return taken + more
+end
+
+-- The pool as it goes on the wire, and back: { [type] = count }, positive
+-- whole numbers of known types only.
+function Inventory.SerializePool(state)
+	local out = {}
+	for key, n in pairs(Inventory.Pool(state)) do
+		n = math.floor(tonumber(n) or 0)
+		if n > 0 then out[key] = n end
+	end
+	return out
+end
+
+function Inventory.ApplyPool(state, packet)
+	local pool = {}
+	if type(packet) == "table" then
+		for key, n in pairs(packet) do
+			n = math.floor(tonumber(n) or 0)
+			if type(key) == "string" and n > 0 then pool[key] = n end
+		end
+	end
+	state.ammoPool = pool
 end
 
 --=====================================================================
@@ -327,6 +446,14 @@ function Inventory.ApplyLoadout(state, spec)
 	-- Clear the legacy strings, or MigrateLegacy overwrites this next frame.
 	state.primary, state.secondary, state.melee = nil, nil, nil
 
+	-- The kit's ammo, and only the kit's: a loadout is the whole of what
+	-- the player carries, rounds included. Each gun of an ammo class brings
+	-- what it came with to the pool.
+	state.ammoPool = {}
+	for i = 1, Inventory.SLOT_COUNT do
+		if s[i] then Inventory.AbsorbReserve(state, s[i]) end
+	end
+
 	touch(state)
 
 	-- Select the best slot the player actually has, rather than assuming 1.
@@ -356,7 +483,7 @@ function Inventory.Pull(state)
 		return nil
 	end
 	state.currentAmmo = item.ammo
-	state.reserveAmmo = item.reserve
+	state.reserveAmmo = Inventory.Reserve(state, item)
 	return item
 end
 
@@ -367,7 +494,13 @@ function Inventory.Push(state)
 	local item = Inventory.Active(state)
 	if not item then return end
 	item.ammo    = state.currentAmmo or 0
-	item.reserve = state.reserveAmmo or 0
+	-- A gun of an ammo class reloads through TakeReserve, which spends the
+	-- pool and its own leftover where they are; state.reserveAmmo is their
+	-- SUM, for the HUD, and writing it back would turn the pool into the
+	-- gun's own rounds.
+	if not Inventory.AmmoType(item) then
+		item.reserve = state.reserveAmmo or 0
+	end
 end
 
 --=====================================================================

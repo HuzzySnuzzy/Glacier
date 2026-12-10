@@ -77,6 +77,9 @@ SoundKeys.Defs = {
 	power_up     = { ids = {"rbxasset://sounds/electronicpingshort.wav"}, volume = 0.6, range = 200, fallback = "dryfire" },
 	power_switch = { ids = {"rbxasset://sounds/switch.wav"}, volume = 0.6, range = 50, fallback = "dryfire" },    -- a breaker or generator thrown
 
+	-- AMMO BOXES (AmmoServer). Placeholder.
+	ammo_pickup  = { ids = {"rbxasset://sounds/clickfast.wav"}, volume = 0.6, range = 40, fallback = "dryfire" },
+
 	-- Weapon keys. Add one per weapon; WeaponServer already speaks in keys.
 	fire_default = { ids = {"rbxasset://sounds/action_get_up.mp3"}, volume = 0.8, range = 250 },
 	dryfire      = { ids = {"rbxasset://sounds/action_get_up.mp3"}, volume = 0.3, range = 30 },

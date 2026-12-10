@@ -75,6 +75,7 @@ RiflePack                (Model or Folder; the name is up to you)
   MapTags                ModuleScript, optional: the tags the pack's systems read,
                            for Glacier Dev Tools (left where it is by the install)
   Sounds                 ModuleScript, optional: the pack's sound keys (Sounds, below)
+  Ammo                   ModuleScript, optional: ammo classes of its own (Ammo, below)
 ```
 
 Where each part ends up:
@@ -90,6 +91,7 @@ Where each part ends up:
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
 | `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
+| `Ammo` module                       | `ReplicatedStorage.PackAmmo.<pack>`, merged into AmmoTypes the same way |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
 that returns its table. Copy `docs/examples/Base/Weapons/ak47.luau` for a gun
@@ -167,6 +169,63 @@ like, it is held by one end, the rest out past the fist.
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a
 ServerScriptService module is not.
+
+## Ammo
+
+Guns reload from **ammo by class**, not by calibre: one pool per class of
+weapon, shared by every gun of that class the player carries. Pick up rifle
+rounds once and both rifles reload from them.
+
+```lua
+-- in the weapon's module
+magSize = 30,
+maxReserve = 90,      -- the rounds the gun comes with, put in the pool as it is taken
+ammoType = "ar",      -- pistol, smg, ar, shotgun, lmg, sniper
+```
+
+| class     | name           | most carried | a box holds |
+|-----------|----------------|-------------:|------------:|
+| `pistol`  | Pistol Ammo    | 120 | 30  |
+| `smg`     | SMG Ammo       | 180 | 45  |
+| `ar`      | Rifle Ammo     | 180 | 30  |
+| `shotgun` | Shotgun Shells | 48  | 8   |
+| `lmg`     | LMG Ammo       | 300 | 100 |
+| `sniper`  | Sniper Ammo    | 30  | 10  |
+
+- **Taking a gun** (given, picked up, from a loadout, out of a backpack)
+  puts the rounds it carries in the player's pool for its class, as far as
+  they fit; what does not fit stays with the gun and is spent after the pool.
+- **Reloading** takes from the pool first, then the gun's own. The HUD shows
+  the two together, with the class under the gun's name.
+- **A loadout** is the whole kit, rounds included: it empties the pools and
+  refills them from the guns it gives. **Dying** loses the pools with the
+  guns. Entropy Station keeps them in each player's save.
+- **A gun without `ammoType`** keeps a reserve of its own, as before.
+
+**Ammo boxes:** tag a part or model **AmmoBox** with `AmmoType` (and, if you
+like, `AmmoAmount` and `AmmoRespawn` seconds). It gets an [E] Take prompt;
+the player takes as much as they can carry, the rest stays in the box, and
+an empty box hides until it respawns. Dev_Baseplate has one of each by the
+spawns, west of the fixtures.
+
+**From code** (server): `G.GiveAmmo(plr, "ar", 30)` (returns how many fit),
+`G.TakeAmmo`, `G.AmmoOf(plr, "ar")`, `G.AmmoPool(plr)`; the classes are
+`G.AmmoTypes`. Console: `ammo_list`, and `give_ammo <class|all>
+[rounds]` with cheats on.
+
+**A pack's own classes** go in an `Ammo` module at its top level:
+
+```lua
+return {
+	plasma = { name = "Plasma Cells", short = "PL", carry = 60, box = 20 },
+	ar     = { name = "5.56 Rounds", carry = 210, box = 30, replaces = true },
+}
+```
+
+Keys are lower case. A key that is already taken is refused unless the
+entry says `replaces = true`. Refusals are printed with the pack's install
+and listed by `ammo_list`. Dev Tools' Weapons tab can add a class to a pack
+and give a gun one.
 
 ## Sounds
 

@@ -845,12 +845,15 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName)
 		-- disagree the moment the weapon was dropped.
 		local item = heldItem(p, weaponName)
 		if item and item.usesAmmo then
-			local need = (s.magSize or 0) - (item.ammo or 0)
-			local take = math.min(need, item.reserve or 0)
-			item.ammo = (item.ammo or 0) + take
-			item.reserve = (item.reserve or 0) - take
-
+			-- Inventory.TakeReserve: the player's pool of the gun's ammo class
+			-- first (AmmoTypes), then the gun's own -- the same rule the
+			-- client predicts with.
 			local Lifecycle = Registry.Lifecycle
+			local inv = Lifecycle and Lifecycle.GetInventory and Lifecycle.GetInventory(p)
+			local need = math.max(0, (s.magSize or 0) - (item.ammo or 0))
+			local take = inv and Inventory.TakeReserve(inv, item, need) or 0
+			item.ammo = (item.ammo or 0) + take
+
 			if Lifecycle and Lifecycle.PushInventory then
 				Lifecycle.PushInventory(p)
 			end

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local AmmoTypes = require(ReplicatedStorage:WaitForChild("AmmoTypes"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
 local Input = require(script.Parent.Input)
@@ -228,7 +229,9 @@ local function updateHotbar()
 				-- The held weapon's live count; the others as they were left.
 				local held = index == State.activeSlot
 				local mag = held and State.currentAmmo or item.ammo
-				local reserve = held and State.reserveAmmo or item.reserve
+				-- A gun of an ammo class shows its pool (shared with the
+				-- others of its class) plus what it carries itself.
+				local reserve = held and State.reserveAmmo or Inventory.Reserve(State, item)
 				row.ammo = ("%s / %s"):format(count(mag), count(reserve))
 			end
 		end
@@ -291,6 +294,11 @@ function Hud.Update()
 			ammoLabel.Text = "x" .. held.count
 		elseif type(s.magSize) == "number" and s.magSize ~= math.huge then
 			ammoLabel.Text = ("%s / %s"):format(count(State.currentAmmo), count(State.reserveAmmo))
+			-- Which pool it reloads from, for a gun of an ammo class, under
+			-- the count with its name: "AK47  ·  Rifle Ammo".
+			local kind = Inventory.AmmoType(held)
+			local def = kind and AmmoTypes.Def(kind)
+			if def then weaponLabel.Text = weaponLabel.Text .. "  \u{00B7}  " .. def.name end
 		else
 			ammoLabel.Text = ""
 		end

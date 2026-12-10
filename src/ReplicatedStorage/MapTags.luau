@@ -56,6 +56,19 @@ return {
 		},
 	},
 	{
+		name = "AmmoBox",
+		label = "Ammo box",
+		help = "A pickup of one ammo class: [E] Take Rifle Ammo x30. The rounds go in the player's pool of that class (every gun with that ammoType reloads from it), no further than they can carry; what does not fit stays in the box. An empty box hides until AmmoRespawn.",
+		system = "AmmoServer",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "AmmoType", type = "string", default = "ar", required = true,
+				help = "The class: pistol, smg, ar, shotgun, lmg, sniper -- or one a pack's Ammo module adds." },
+			{ name = "AmmoAmount", type = "number", help = "Rounds in it (the class's box size when left out: 30 rifle, 8 shells...)." },
+			{ name = "AmmoRespawn", type = "number", help = "Seconds before an emptied box is full again (never when left out)." },
+		},
+	},
+	{
 		name = "slope",
 		label = "Clip brush",
 		help = "On a WedgePart: the sloped face gets flush collision, so walking and surfing slide on the true slope rather than a stepped one.",

@@ -201,6 +201,7 @@ local MODULES = {
 	Recoil         = { vm = "both",   get = sharedModule("Recoil") },
 	GameClock      = { vm = "both",   get = sharedModule("GameClock") },  -- game time at host_timescale
 	SoundKeys      = { vm = "both",   get = sharedModule("SoundKeys") },
+	AmmoTypes      = { vm = "both",   get = sharedModule("AmmoTypes") },  -- ammo classes: pistol, smg, ar, ...
 	WeaponTuning   = { vm = "both",   get = sharedModule("WeaponTuning") },
 
 	-- client
@@ -657,6 +658,35 @@ function Glacier.TakeItem(plr, class, n)
 		end
 	end
 	return taken
+end
+
+-- AMMO BY CLASS (ReplicatedStorage.AmmoTypes: "pistol", "smg", "ar",
+-- "shotgun", "lmg", "sniper", and any a pack's Ammo module adds). A gun
+-- whose module says ammoType = "ar" reloads from the player's pool of
+-- rifle rounds, shared by every rifle they carry. Server only.
+--   GiveAmmo  adds, no further than the class can be carried; returns how
+--             many went in (0 when full, dead or an unknown class)
+--   TakeAmmo  takes up to n; returns how many it took
+--   AmmoOf    how many they carry
+--   AmmoPool  all of it, { [class] = count }, a copy (for a save)
+function Glacier.GiveAmmo(plr, ammoType, n)
+	requireServer("GiveAmmo")
+	return lifecycle().GiveAmmo(plr, ammoType, n) or 0
+end
+
+function Glacier.TakeAmmo(plr, ammoType, n)
+	requireServer("TakeAmmo")
+	return lifecycle().TakeAmmo(plr, ammoType, n) or 0
+end
+
+function Glacier.AmmoOf(plr, ammoType)
+	requireServer("AmmoOf")
+	return lifecycle().AmmoOf(plr, ammoType) or 0
+end
+
+function Glacier.AmmoPool(plr)
+	requireServer("AmmoPool")
+	return lifecycle().AmmoPool(plr) or {}
 end
 function Glacier.ClearSlot(plr, slot)     return lifecycle().ClearSlot(plr, slot) end
 function Glacier.GetSlot(plr, slot)       return lifecycle().GetSlot(plr, slot) end

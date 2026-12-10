@@ -232,7 +232,9 @@ local function slotAt(kind, index)
 		return {
 			class = item.class, count = item.count or 1,
 			ammo = item.usesAmmo and (live and State.currentAmmo or item.ammo) or nil,
-			reserve = item.usesAmmo and (live and State.reserveAmmo or item.reserve) or nil,
+			-- A gun of an ammo class: its pool (shared with the others of its
+			-- class) and what it carries itself.
+			reserve = item.usesAmmo and (live and State.reserveAmmo or Inventory.Reserve(State, item)) or nil,
 		}
 	end
 	return nil

@@ -324,11 +324,14 @@ local function finishReload(s)
 	-- pushes a RecoilSync, so both sides re-enter the pattern at index 0.
 	resetRecoil()
 
-	local need = s.magSize - (State.currentAmmo or 0)
-	local take = math.min(need, State.reserveAmmo or 0)
+	-- Out of the player's pool of this gun's ammo class first, then its own
+	-- (Inventory.TakeReserve -- the server's reload runs the same rule).
+	local need = math.max(0, s.magSize - (State.currentAmmo or 0))
+	local item = Inventory.Active(State)
+	local take = item and Inventory.TakeReserve(State, item, need) or 0
 	State.currentAmmo = (State.currentAmmo or 0) + take
-	State.reserveAmmo = (State.reserveAmmo or 0) - take
 	Inventory.Push(State)
+	Inventory.Pull(State)   -- the reserve shown, from the pool as it now is
 
 	if type(s.OnReloadEnd) == "function" then
 		pcall(s.OnReloadEnd, s)

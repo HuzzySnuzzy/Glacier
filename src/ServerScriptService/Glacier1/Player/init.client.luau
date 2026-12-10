@@ -799,6 +799,9 @@ end)
 InventorySync.OnClientEvent:Connect(function(packet)
 	if type(packet) ~= "table" then return end
 
+	-- The ammo pools first: ApplyAll ends by reading the held gun's reserve,
+	-- which for a gun of an ammo class is its pool.
+	Inventory.ApplyPool(State, packet.ammoPool)
 	Inventory.ApplyAll(State, packet.slots)
 
 	if type(packet.activeSlot) == "number" then
