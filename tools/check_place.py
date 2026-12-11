@@ -449,7 +449,7 @@ KNOWN_GLOBALS = {
     "BrickColor", "Ray", "RaycastParams", "OverlapParams", "TweenInfo",
     "DockWidgetPluginGuiInfo", "NumberRange", "NumberSequence", "ColorSequence",
     "NumberSequenceKeypoint", "ColorSequenceKeypoint",
-    "PhysicalProperties", "Faces", "Axes", "Region3", "Rect",
+    "PhysicalProperties", "Faces", "Axes", "Region3", "Rect", "Random",
     "task", "math", "string", "table", "bit32", "os", "utf8", "coroutine", "debug",
     "print", "warn", "error", "assert", "pcall", "xpcall", "type", "typeof",
     "tostring", "tonumber", "pairs", "ipairs", "next", "select", "unpack",

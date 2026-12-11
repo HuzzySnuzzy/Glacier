@@ -28,6 +28,8 @@ function WeaponScope.Of(stats)
 		overlay = overlay,
 		image = type(sc.image) == "string" and sc.image ~= "" and sc.image or nil,
 		sideBars = sc.sideBars ~= false,
+		-- The picture's size: 1 is the screen's height (or width, if less).
+		scale = math.clamp(tonumber(sc.scale) or 1, 0.2, 3),
 		sensitivity = math.clamp(tonumber(sc.sensitivity) or (overlay and 0.45 or 0.7), 0.05, 2),
 		spread = math.max(tonumber(sc.spread) or (overlay and 0.25 or 0.6), 0),
 		hipSpread = math.max(tonumber(sc.hipSpread) or 1, 0),

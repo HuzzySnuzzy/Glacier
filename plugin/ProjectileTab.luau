@@ -23,75 +23,17 @@ local Selection = game:GetService("Selection")
 local UI = require(script.Parent.UI)
 local Registry = require(script.Parent.Registry)
 local History = require(script.Parent.History)
+local Packs = require(script.Parent.Packs)
+local CodeIndex = require(script.Parent.CodeIndex)
+local WeaponSource = require(script.Parent.WeaponSource)
+local ShotTest = require(script.Parent.ShotTest)
 
 local ProjectileTab = {}
 
---=====================================================================
--- THE AXIS (as ReplicatedStorage.ModelAxis)
---=====================================================================
-
-local AXES = {
-	X = Vector3.xAxis, ["-X"] = -Vector3.xAxis,
-	Y = Vector3.yAxis, ["-Y"] = -Vector3.yAxis,
-	Z = Vector3.zAxis, ["-Z"] = -Vector3.zAxis,
-	["+X"] = Vector3.xAxis, ["+Y"] = Vector3.yAxis, ["+Z"] = Vector3.zAxis,
-}
+local Axis = require(script.Parent.Axis)
+local AXES = Axis.AXES
 local AXIS_NAMES = { "X", "-X", "Y", "-Y", "Z", "-Z" }
-
-local function extent(inst)
-	if inst:IsA("BasePart") then return inst.Size end
-	local pivot = inst:GetPivot()
-	local lo = Vector3.new(math.huge, math.huge, math.huge)
-	local hi = -lo
-	local any = false
-	for _, d in ipairs(inst:GetDescendants()) do
-		if d:IsA("BasePart") then
-			any = true
-			local cf = pivot:ToObjectSpace(d.CFrame)
-			local h = d.Size / 2
-			for _, sx in ipairs({ -1, 1 }) do
-				for _, sy in ipairs({ -1, 1 }) do
-					for _, sz in ipairs({ -1, 1 }) do
-						local c = cf:PointToWorldSpace(Vector3.new(h.X * sx, h.Y * sy, h.Z * sz))
-						lo, hi = lo:Min(c), hi:Max(c)
-					end
-				end
-			end
-		end
-	end
-	if not any then return nil end
-	return hi - lo
-end
-
-local function said(inst)
-	local v = inst:GetAttribute("ForwardAxis")
-	if type(v) ~= "string" then return nil end
-	local key = string.gsub(string.upper(v), "%s", "")
-	if AXES[key] then return key end
-	return nil
-end
-
--- The side the engine will take as its long side, and whether it guessed.
-local function longOf(inst)
-	local key = said(inst)
-	if key then return AXES[key], key, false end
-	if inst:IsA("Part") and inst.Shape == Enum.PartType.Cylinder then return Vector3.xAxis, "X", true end
-	local size = extent(inst)
-	if not size then return -Vector3.zAxis, "-Z", true end
-	if size.X >= size.Y and size.X >= size.Z then return Vector3.xAxis, "X", true end
-	if size.Y >= size.Z then return Vector3.yAxis, "Y", true end
-	return -Vector3.zAxis, "-Z", true
-end
-
-local function turn(from, to)
-	local dot = math.clamp(from:Dot(to), -1, 1)
-	if dot > 1 - 1e-6 then return CFrame.identity end
-	if dot < -1 + 1e-6 then
-		local side = math.abs(from.X) < 0.9 and Vector3.xAxis or Vector3.yAxis
-		return CFrame.fromAxisAngle(from:Cross(side).Unit, math.pi)
-	end
-	return CFrame.fromAxisAngle(from:Cross(to).Unit, math.acos(dot))
-end
+local extent, longOf, turn = Axis.Extent, Axis.Long, Axis.Turn
 
 --=====================================================================
 -- WHAT THERE IS
@@ -225,6 +167,212 @@ end
 
 local chosen = nil   -- { inst, role, where }
 
+--=====================================================================
+-- THE SHOT TEST
+--=====================================================================
+
+local testWeapon = nil   -- the module picked to test
+local slowText = "0.05"
+
+local function colorOf(text)
+	if not text then return nil end
+	local r, g, b = string.match(text, "fromRGB%(%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*%)")
+	if r then return Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b)) end
+	return nil
+end
+
+local function weaponList()
+	local out = {}
+	local packs = Registry.PacksFolder()
+	for _, pack in ipairs(packs and packs:GetChildren() or {}) do
+		for _, entry in ipairs(Packs.Modules(pack:FindFirstChild("Weapons"))) do
+			entry.pack = pack.Name
+			table.insert(out, entry)
+		end
+	end
+	table.sort(out, function(a, b) return a.module.Name < b.module.Name end)
+	return out
+end
+
+-- What the test needs from a weapon module, read from its text as the
+-- Weapons tab reads it (nothing is run).
+local function testInfo(entry)
+	local text = CodeIndex.SourceOf(entry.module) or ""
+	local function get(path) return WeaponSource.Get(text, path) end
+	local function num(path, default) return tonumber(get(path)) or default end
+	local info = {}
+	info.gun = entry.model or ReplicatedStorage:FindFirstChild(entry.module.Name)
+	local melee = get("slot") == '"melee"' or (num("range", 500) < 20)
+	info.thrown = get("projectile") ~= nil
+	info.ballistic = not melee and not info.thrown and get("ballistic") ~= "false"
+	info.bulletSpeed = num("bullet.speed", 2200)
+	info.bulletDrop = num("bullet.drop", 1)
+	info.bulletSize = num("bullet.size", 0.12)
+	info.bulletColor = colorOf(get("bullet.color"))
+	if get("bullet.model") ~= "false" then
+		info.bulletModel = findAsset(WeaponSource.Unquote(get("bullet.model")) or "BulletProjectile")
+	end
+	local fireSide = get("shells.fire")
+	if fireSide == "true" then
+		info.casesOnFire = 1
+	elseif fireSide then
+		info.casesOnFire = tonumber(string.match(fireSide, "count%s*=%s*(%d+)") or "1") or 1
+	else
+		info.casesOnFire = 0
+	end
+	if get("shells.model") ~= "false" then
+		info.caseModel = findAsset(WeaponSource.Unquote(get("shells.model")) or "Case")
+	end
+	info.caseSize = num("shells.size", 0.22)
+	info.caseSpeed = num("shells.speed", 8)
+	info.caseColor = colorOf(get("shells.color"))
+	if get("muzzleFlash") == "false" or melee or info.thrown then info.flash = false end
+	info.flashColor = colorOf(get("muzzleFlash.color"))
+	return info, melee
+end
+
+local function shotTestSection(body, ctx)
+	local sec = UI.Section(body, "SHOT TEST")
+	UI.Label(sec, "One shot of a weapon, played out in Studio without Play: a range high above the map with the gun on it, "
+		.. "the round it fires and the case it throws out, with the weapon's own speed, drop, models and nose. Six passes: "
+		.. "full speed, slow motion, then both following the round, then both following the case. The case is a stand-in for "
+		.. "Roblox's physics (Studio runs none outside Play): close to the game, not the same.", { dim = true, small = true })
+	local list = weaponList()
+	if #list == 0 then
+		UI.Label(sec, "No weapons in any pack.", { dim = true, small = true })
+		return
+	end
+	if testWeapon and not testWeapon.Parent then testWeapon = nil end
+	local grid = UI.Grid(sec, 120, 22)
+	for _, entry in ipairs(list) do
+		UI.Button(grid, entry.module.Name, function()
+			testWeapon = entry.module
+			ctx.rebuild()
+		end, { active = testWeapon == entry.module })
+	end
+	local entry = nil
+	for _, e in ipairs(list) do
+		if e.module == testWeapon then entry = e end
+	end
+	if not entry then
+		UI.Label(sec, "Pick a weapon to test.", { dim = true, small = true })
+		return
+	end
+	local info, melee = testInfo(entry)
+	local notes = {}
+	if melee then table.insert(notes, "a blade: nothing flies") end
+	if info.thrown then table.insert(notes, "it throws a projectile: no round (its look is the projectile's)") end
+	if not info.gun then table.insert(notes, "no world model found: the shot leaves from the range's start") end
+	if not info.ballistic and not melee and not info.thrown then table.insert(notes, "hitscan (ballistic = false): a tracer, no round") end
+	if info.casesOnFire == 0 then table.insert(notes, "throws no case on a shot (shells.fire)") end
+	UI.Label(sec, ("%s: round %s at %d studs/s, drop %s; case %s x%d"):format(entry.module.Name,
+		info.bulletModel and info.bulletModel.Name or "sphere", info.bulletSpeed, tostring(info.bulletDrop),
+		info.caseModel and info.caseModel.Name or "cylinder", info.casesOnFire), { small = true })
+	if #notes > 0 then
+		UI.Label(sec, table.concat(notes, "; "), { small = true, color = "ErrorText" })
+	end
+
+	local slowRow = UI.Row(sec)
+	UI.Label(slowRow, "Slow motion", { width = UDim.new(0, 90), small = true })
+	local slowBox = UI.TextBox(slowRow, "0.05", UDim.new(0, 60))
+	slowBox.Text = slowText
+	slowBox.FocusLost:Connect(function()
+		if tonumber(slowBox.Text) then slowText = slowBox.Text else slowBox.Text = slowText end
+	end)
+	UI.Label(slowRow, "of full speed (0.05: a twentieth)", { dim = true, small = true, width = UDim.new(1, -160) })
+
+	local function go(passes)
+		ShotTest.Run(info, {
+			passes = passes,
+			slow = tonumber(slowText) or 0.05,
+			status = function(text) ctx.setStatus(text) end,
+			onDone = function() ctx.rebuild() end,
+		})
+		ctx.rebuild()
+	end
+	local buttons = UI.Grid(sec, 120, 22)
+	if ShotTest.Running() then
+		UI.Button(buttons, "Stop", function() ShotTest.Stop() ctx.setStatus("Shot test stopped") ctx.rebuild() end)
+	else
+		UI.Button(buttons, "All six", function() go({ 1, 2, 3, 4, 5, 6 }) end, { active = true })
+		UI.Button(buttons, "Full speed", function() go({ 1 }) end)
+		UI.Button(buttons, "Slow motion", function() go({ 2 }) end)
+		UI.Button(buttons, "Follow round", function() go({ 3, 4 }) end)
+		UI.Button(buttons, "Follow case", function() go({ 5, 6 }) end)
+	end
+end
+
+--=====================================================================
+-- TEXTURES
+--=====================================================================
+
+local SURFACE_ORDER = { "default", "concrete", "metal", "wood", "glass", "dirt", "grass", "sand",
+	"snow", "ice", "water", "plastic", "fabric", "flesh" }
+
+local function cleanTexture(t)
+	if type(t) == "number" then return "rbxassetid://" .. string.format("%d", t) end
+	if type(t) == "string" and string.match(t, "^%d+$") then return "rbxassetid://" .. t end
+	return type(t) == "string" and t or ""
+end
+
+-- A small picture of an image, tinted as it is drawn.
+local function thumb(parent, image, tint, tip)
+	local frame = Instance.new("ImageLabel")
+	frame.Size = UDim2.fromOffset(34, 34)
+	frame.BackgroundColor3 = Color3.fromRGB(24, 26, 30)
+	frame.BorderSizePixel = 0
+	frame.Image = image or ""
+	frame.ImageColor3 = tint or Color3.new(1, 1, 1)
+	frame.ScaleType = Enum.ScaleType.Fit
+	frame.Parent = parent
+	if tip then frame:SetAttribute("Tip", tip) end
+	return frame
+end
+ProjectileTab.Thumb = thumb
+
+-- ReplicatedStorage.ImpactEffects, read fresh (a copy, so an edit shows).
+local function impactData()
+	local module = ReplicatedStorage:FindFirstChild("ImpactEffects")
+	if not (module and module:IsA("ModuleScript")) then return nil end
+	local ok, data = pcall(function() return require(module:Clone()) end)
+	if ok and type(data) == "table" then return data end
+	return nil
+end
+
+local function texturesSection(body)
+	local sec = UI.Section(body, "TEXTURES", true)
+	local data = impactData()
+	if not data or type(data.Surfaces) ~= "table" then
+		UI.Label(sec, "ReplicatedStorage.ImpactEffects did not load.", { color = "ErrorText", small = true })
+		return
+	end
+	UI.Label(sec, "What each surface throws up where a shot lands (ImpactEffects): each emitter's image, tinted its colour, "
+		.. "then its bullet hole. Change them in ReplicatedStorage.ImpactEffects (TEX at the top, or an emitter's texture).",
+		{ dim = true, small = true })
+	for _, name in ipairs(SURFACE_ORDER) do
+		local def = data.Surfaces[name]
+		if def then
+			local row = UI.Row(sec, 38)
+			UI.Label(row, name, { width = UDim.new(0, 70), small = true })
+			for _, spec in ipairs(def.emit or {}) do
+				local c = spec.color
+				local tint = typeof(c) == "Color3" and c or (type(c) == "table" and typeof(c[1]) == "Color3" and c[1]) or nil
+				thumb(row, cleanTexture(spec.texture), tint)
+			end
+			if def.hole ~= false then
+				UI.Label(row, "hole", { width = UDim.new(0, 30), small = true, dim = true })
+				thumb(row, def.hole and cleanTexture(def.hole) or "rbxassetid://6032220890")
+			end
+		end
+	end
+	local flash = UI.Row(sec, 38)
+	UI.Label(flash, "muzzle flash", { width = UDim.new(0, 70), small = true })
+	thumb(flash, "rbxasset://textures/particles/fire_main.dds", Color3.fromRGB(255, 196, 120))
+	thumb(flash, "rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(255, 225, 190))
+	thumb(flash, "rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(170, 170, 170))
+	UI.Label(flash, "the defaults: core, flare, smoke (a weapon's own: Weapons tab)", { dim = true, small = true, width = UDim.new(1, -200) })
+end
+
 function ProjectileTab.Render(body, ctx)
 	local list = candidates()
 	if chosen and not (chosen.inst and chosen.inst.Parent) then chosen = nil end
@@ -321,6 +469,14 @@ function ProjectileTab.Render(body, ctx)
 		.. "A model built at an angle, its tip on no side: turn its pivot in Studio (the Pivot tool) so a side points "
 		.. "along the tip, then pick that side. Written on the model as the attribute ForwardAxis; Play takes it from the pack.",
 		{ dim = true, small = true })
+end
+
+-- The shot test and the textures, after the model being turned.
+local renderModels = ProjectileTab.Render
+function ProjectileTab.Render(body, ctx)
+	renderModels(body, ctx)
+	shotTestSection(body, ctx)
+	texturesSection(body)
 end
 
 return ProjectileTab

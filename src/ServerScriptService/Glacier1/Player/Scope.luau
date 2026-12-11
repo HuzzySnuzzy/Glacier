@@ -152,11 +152,12 @@ local function showOverlay(sc, on)
 	if not on then return end
 	local view = cam.ViewportSize
 	local useImage = sc.image ~= nil
-	local key = ("%d|%d|%s|%s|%s"):format(view.X, view.Y, tostring(sc.image), tostring(useImage), tostring(sc.sideBars))
+	local key = ("%d|%d|%s|%s|%s|%s"):format(view.X, view.Y, tostring(sc.image), tostring(useImage), tostring(sc.sideBars),
+		tostring(sc.scale))
 	if laidFor == key then return end   -- laid out already: nothing to move
 	laidFor = key
 
-	local size = math.floor(math.min(view.X, view.Y))
+	local size = math.floor(math.min(view.X, view.Y) * (sc.scale or 1))
 	local square = gui:FindFirstChild("Square")
 	square.Size = UDim2.fromOffset(size, size)
 	lens.Visible = not useImage

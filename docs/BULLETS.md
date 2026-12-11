@@ -220,6 +220,29 @@ that should point along the arrow (`X` ... `-Z`), **Flip** turns it end for
 end, and **Auto** goes back to its longest side. It's written on the model
 in the pack's Assets as `ForwardAxis`, which Play installs.
 
+**Shot test** (same tab): pick a weapon and it plays one shot out in
+Studio, without Play. A small range is built high above the map with the
+gun on it, and the round and case that one shot makes fly, using the
+weapon's own speed, drop, models and nose. Six passes: full speed, slow
+motion (`Slow motion` sets how slow, 0.05 by default), then both following
+the round, then both following the case; or any one pair. The camera goes
+back afterwards and the range is removed (it's never saved with the place).
+The round flies exactly as in the game. The case is a stand-in for Roblox's
+physics, which Studio doesn't run outside Play: close, not the same.
+
+**Textures** (same tab): every surface's impact images, tinted as they're
+drawn, with its bullet hole, and the muzzle flash's default images.
+
+**In the Weapons tab**, settings another setting makes pointless are greyed
+out under a red line saying which one: a flying round's speed and look on a
+hitscan gun, everything on a blade, shells with "Throws shells" at never,
+the sphere's size and colour once `bullet.model` is set, the flash's look
+when the gun's MuzzleAttachment carries emitters of its own, and the
+scope's picture rows with the overlay off. Clicking one says why. Image
+settings (the flash's images, the scope's picture) show a thumbnail, and
+**Show on the screen** puts the scope's overlay over Studio's view as the
+game draws it, at its `scale`.
+
 At the default speed, 2200 studs/s, a round drops under 1 stud by 300 studs
 and about 7.5 by 1000. A sniper at 3200 drops about 3.5 by 1000. Dev Tools'
 Weapons tab shows a weapon's drop at 100, 300 and 600 studs.
@@ -236,6 +259,7 @@ scope = {
 	overlay = true,           -- a picture over the screen; false: an iron sight or red dot (the gun stays in view)
 	image = "rbxassetid://",  -- the picture (square, its middle clear); a plain black lens when left out
 	sideBars = true,          -- black past the picture's square, either side; false: the world shows there
+	scale = 1,                -- the picture's size: 1 is the screen's height, 1.2 bigger, 0.8 smaller
 	sensitivity = 0.45,       -- look speed while in, times this
 	spread = 0.25,            -- inaccuracy while in, times this
 	hipSpread = 4,            -- inaccuracy out of it, times this
