@@ -248,7 +248,7 @@ end
 -- so it can sit anywhere in the world. Reused rather than created per sound:
 -- churning emitters would mean churning the acoustic solver's state too.
 local worldPool = {}
-local WORLD_POOL_SIZE = 12
+local WORLD_POOL_SIZE = 24   -- room for bullet impacts and whizzes alongside the rest
 local worldIndex = 1
 
 local function acquireWorld(range)

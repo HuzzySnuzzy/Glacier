@@ -31,6 +31,7 @@ local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local State      = require(script.Parent:WaitForChild("State"))
 local Ragdoll    = require(script.Parent:WaitForChild("Ragdoll"))
 local Shells     = require(script.Parent:WaitForChild("Shells"))
+local BulletSounds = require(script.Parent:WaitForChild("BulletSounds"))
 local ModelAxis  = require(ReplicatedStorage:WaitForChild("ModelAxis"))
 local ImpactFX   = require(script.Parent:WaitForChild("ImpactFX"))
 
@@ -204,6 +205,8 @@ local function effects(fl, segments)
 			if through and impact then impact(through.Position, through.Normal, nil, fl.stats, true) end
 		end
 		Shells.ShotThrough(seg.from, seg.to, fl.stats and fl.stats.damage)
+		-- Someone else's going past your head: a whiz, now and then.
+		if not fl.own then BulletSounds.PassBy(seg.from, seg.to, fl) end
 		local hit = seg.hit
 		if hit and seg.kind ~= "body" then Shells.Splash(hit.Position, hit.Normal, fl.stats and fl.stats.damage) end
 		if hit and fl.own then ImpactFX.Mark(seg.kind == "body" and seg.to or hit.Position) end

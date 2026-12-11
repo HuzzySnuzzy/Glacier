@@ -37,6 +37,7 @@ end
 local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Shells = require(script.Parent:WaitForChild("Shells"))
+local BulletSounds = require(script.Parent:WaitForChild("BulletSounds"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 local Ballistics = require(script.Parent:WaitForChild("Ballistics"))
 local ImpactFX = require(script.Parent:WaitForChild("ImpactFX"))
@@ -175,12 +176,14 @@ end
 -- the gun -- a hole and a puff where it ends on a surface, another where it
 -- came out of something it pierced, and a mark where it glanced off. Stretches
 -- are { f, t, k = kind, n = normal, m = material, x = exit }.
-local function drawPath(path, muzzle, stats)
+-- `remote`: someone else's, which may whiz past you (BulletSounds).
+local function drawPath(path, muzzle, stats, remote)
 	for i, seg in ipairs(path) do
 		local from = (i == 1 and muzzle) or seg.f
 		local to = seg.t
 		if from and to then
 			drawTracer(from, to, stats)
+			if remote then BulletSounds.PassBy(from, to, path) end
 			-- A ragdoll on the way is pushed (and shows the hit), but does
 			-- not stop the round: the server has no ragdolls, and a tracer
 			-- that stopped at one would lie about where the shot went.
@@ -271,11 +274,12 @@ local function onBulletFX(packet)
 		end
 		local from = (model and muzzleOf(model)) or packet.origin
 		if type(packet.path) == "table" and #packet.path > 0 then
-			drawPath(packet.path, from, stats)
+			drawPath(packet.path, from, stats, true)
 			return
 		end
 		if from and packet.hitPos then
 			drawTracer(from, packet.hitPos, stats)
+			BulletSounds.PassBy(from, packet.hitPos, packet)
 		end
 		if packet.hitPos and packet.hitNormal then
 			drawImpact(packet.hitPos, packet.hitNormal, packet.material, stats)
@@ -304,11 +308,12 @@ local function onBulletFX(packet)
 
 	local from = remoteMuzzle(packet.shooter)
 	if type(packet.path) == "table" and #packet.path > 0 then
-		drawPath(packet.path, from, stats)
+		drawPath(packet.path, from, stats, true)
 		return
 	end
 	if from and packet.hitPos then
 		drawTracer(from, packet.hitPos, stats)
+		BulletSounds.PassBy(from, packet.hitPos, packet)
 	end
 	if packet.hitPos and packet.hitNormal then
 		drawImpact(packet.hitPos, packet.hitNormal, packet.material, stats)

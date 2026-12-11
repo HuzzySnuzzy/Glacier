@@ -186,11 +186,41 @@ ImpactEffects.MATERIALS = {
 	Fabric = "fabric", Carpet = "fabric", Leather = "fabric",
 }
 
+-- THE SOUND of a round landing on each surface (SoundKeys' impact sets),
+-- matched to the nearest of them: grass is dirt, snow is sand, ice is
+-- glass, plastic is a hollow wood knock, fabric a soft sand thump, water a
+-- splash. A few materials sound unlike their surface's look and are set
+-- apart below.
+ImpactEffects.SOUNDS = {
+	default = "impact_concrete", concrete = "impact_concrete", metal = "impact_metal",
+	wood = "impact_wood", glass = "impact_glass", dirt = "impact_dirt", grass = "impact_dirt",
+	sand = "impact_sand", snow = "impact_sand", ice = "impact_glass", water = "splash",
+	plastic = "impact_wood", fabric = "impact_sand", flesh = "impact_flesh",
+}
+ImpactEffects.MATERIAL_SOUNDS = {
+	Pebble = "impact_dirt",       -- gravel: a crunch, not a slab
+	Neon = "impact_glass",        -- a lit tube
+	ForceField = "impact_glass",
+	Rubber = "impact_sand",       -- soft
+	Leather = "impact_sand",
+	Cardboard = "impact_sand",    -- dull, papery
+	Salt = "impact_sand",
+	Mud = "impact_dirt",
+}
+
 -- The surface a material is ("default" for one not listed; "flesh" for a body).
 function ImpactEffects.SurfaceOf(material, isBody)
 	if isBody then return "flesh" end
 	local name = typeof(material) == "EnumItem" and material.Name or (type(material) == "string" and material) or nil
 	return (name and ImpactEffects.MATERIALS[name]) or "default"
+end
+
+-- The sound key for a round landing on `material` (or a body).
+function ImpactEffects.SoundOf(material, isBody)
+	if isBody then return ImpactEffects.SOUNDS.flesh end
+	local name = typeof(material) == "EnumItem" and material.Name or (type(material) == "string" and material) or nil
+	if name and ImpactEffects.MATERIAL_SOUNDS[name] then return ImpactEffects.MATERIAL_SOUNDS[name] end
+	return ImpactEffects.SOUNDS[ImpactEffects.SurfaceOf(material, false)] or ImpactEffects.SOUNDS.default
 end
 
 return ImpactEffects

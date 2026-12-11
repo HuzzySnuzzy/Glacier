@@ -512,6 +512,37 @@ weapon's `impact = { particles = 8, size = 1, holeSize = 0.25 }` scales
 its own: `particles` 8 is as many as the surface says (16 twice, 0 none),
 `size` their size, `holeSize` its holes (0: none).
 
+**Impact sounds.** Where a round lands, one of its surface's set plays at
+random, a little higher or lower each time (`Player/BulletSounds`), whether
+or not the particles are on. The sets are SoundKeys' `impact_concrete`,
+`impact_glass`, `impact_metal`, `impact_wood`, `impact_sand`, `impact_dirt`
+and `impact_flesh`; every surface is matched to the nearest
+(`ImpactEffects.SOUNDS`):
+
+| Surface | Sounds like |
+|---|---|
+| concrete, default (stone, brick, tile, asphalt...) | concrete |
+| metal | metal |
+| wood | wood |
+| plastic | wood (a hollow knock) |
+| glass, ice | glass |
+| dirt, grass | dirt |
+| sand, snow, fabric | sand (a soft thump) |
+| water | `splash` |
+| bodies | flesh |
+
+`ImpactEffects.MATERIAL_SOUNDS` sets a few materials apart from their
+surface: Pebble and Mud dirt, Neon and ForceField glass, Rubber, Leather,
+Cardboard and Salt sand. A set that won't load falls back (glass, metal,
+wood and dirt to concrete; sand and flesh to dirt). A shotgun's pellets
+landing together are a few sounds, not eight, and one too far off to hear
+isn't played.
+
+**Whizzes.** Someone else's round -- a player's or an NPC's -- going past
+within 6 studs of your head whizzes past now and then (7 in 10, at most
+one each 0.15 s, once a round): one of `bullet_whiz`'s, from where it
+passed nearest, louder the closer. Your own rounds never whiz.
+
 ## Settings
 
 | Cvar | Default | |
@@ -532,6 +563,8 @@ its own: `particles` 8 is as many as the surface says (16 twice, 0 none),
 | `cl_impactFX` | 1 | particles where shots land |
 | `cl_impactParticles` | 8 | how many: 8 as each surface says, 16 twice, 0 none |
 | `cl_impactBlood` | 1 | blood on hits to bodies (off: a plain puff) |
+| `cl_bullet_impact_sounds` | 1 | a sound where rounds land, by what they hit |
+| `cl_bullet_whiz` | 1 | others' rounds going by close whiz past now and then |
 | `sv_penetration` | 1 | 0: every bullet stops at the first thing it hits |
 | `sv_penetration_scale` | 1 | every weapon's power, times this (cheat) |
 | `sv_penetration_body` | 2.5 | power a body costs a round going through it |

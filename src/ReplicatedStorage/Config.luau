@@ -715,6 +715,8 @@ Define("cl_tracerLife", 0.06, FCVAR.CLIENT)
 Define("cl_impactFX", true, FCVAR.CLIENT)              -- particles where shots land, per surface (ImpactEffects)
 Define("cl_impactParticles", 8, FCVAR.CLIENT)          -- how many: 8 as ImpactEffects says, 16 twice, 0 none
 Define("cl_impactBlood", true, FCVAR.CLIENT)           -- blood on hits to bodies (off: a plain puff)
+Define("cl_bullet_impact_sounds", true, FCVAR.CLIENT)  -- a sound where rounds land, by what they hit
+Define("cl_bullet_whiz", true, FCVAR.CLIENT)           -- others' rounds going by close whiz past now and then
 Define("cl_muzzleflash", true, FCVAR.CLIENT)           -- guns flash at the muzzle (Player/MuzzleFlash)
 Define("cl_muzzleflash_light", true, FCVAR.CLIENT)     -- ...and light up what is around them
 Define("cl_bulletHoles", true, FCVAR.CLIENT)

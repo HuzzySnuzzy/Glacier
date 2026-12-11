@@ -1468,6 +1468,8 @@ slider("cl_bullet_size", "Round size", "Rounds in flight drawn this many times t
 toggle("cl_impactFX", "Impact effects", "What each surface throws up where a shot lands: dust and chips off stone, sparks off metal, splinters off wood, shards off glass, a splash off water.")
 slider("cl_impactParticles", "Particles per impact", "8 is as many as each surface is made with; 16 twice, 0 none.", 0, 24, 1, int, { needs = "cl_impactFX" })
 toggle("cl_impactBlood", "Blood", "Hits on bodies show blood; off, a plain puff.", { needs = "cl_impactFX", keywords = "gore" })
+toggle("cl_bullet_impact_sounds", "Impact sounds", "A sound where rounds land: concrete, glass, metal, wood, sand, dirt or flesh, by what they hit.", { keywords = "bullet hit ricochet audio" })
+toggle("cl_bullet_whiz", "Bullet whizzes", "Rounds that go by close to your head whiz past, now and then.", { keywords = "near miss crack snap audio" })
 toggle("cl_muzzleflash", "Muzzle flash", "Guns flash at the barrel as they fire.", { keywords = "flash fire" })
 toggle("cl_muzzleflash_light", "Flash lights the room", "The flash lights up what is around the gun for a moment.", { needs = "cl_muzzleflash", keywords = "muzzle light" })
 toggle("cl_bulletHoles", "Bullet holes", "A mark where each shot hit, went in, came out or glanced off.", { keywords = "decals" })

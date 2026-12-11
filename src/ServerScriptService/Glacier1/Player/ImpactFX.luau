@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config        = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock     = require(ReplicatedStorage:WaitForChild("GameClock"))
 local ImpactEffects = require(ReplicatedStorage:WaitForChild("ImpactEffects"))
+local BulletSounds  = require(script.Parent:WaitForChild("BulletSounds"))
 
 local ImpactFX = {}
 
@@ -158,6 +159,8 @@ end
 -- (the body moves on; the hole would hang in the air where it stood).
 -- `folder`: where the pool and holes live (workspace.BulletFX).
 function ImpactFX.Play(pos, normal, material, stats, isBody, folder)
+	-- Its sound, whether or not the particles are on.
+	BulletSounds.Impact(pos, material, isBody)
 	if Config.cl_impactFX == false then return end
 	if typeof(pos) ~= "Vector3" then return end
 	if typeof(normal) ~= "Vector3" or normal.Magnitude < 1e-3 then normal = Vector3.yAxis end
