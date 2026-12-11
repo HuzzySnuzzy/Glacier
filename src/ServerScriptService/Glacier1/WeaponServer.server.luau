@@ -616,6 +616,25 @@ local function headshotSound(at, shooter)
 	end
 end
 
+-- sv_debug_hitreg: a line to the shooter's console about their shot.
+local function hitlog(p, text)
+	if not Config.Values.sv_debug_hitreg or typeof(p) ~= "Instance" or not p:IsA("Player") then return end
+	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+	if log then log:FireClient(p, "[hitreg] " .. text, false) end
+end
+
+-- What a traced path went through, as one line: each stretch's kind, how
+-- far along it ended, and what it met.
+local function describePath(segments)
+	local parts = {}
+	for _, seg in ipairs(segments) do
+		local what = seg.hit and seg.hit.Instance and seg.hit.Instance:GetFullName() or nil
+		table.insert(parts, ("%s @%.0f%s"):format(seg.kind, (seg.dist or 0) + (seg.to - seg.from).Magnitude,
+			what and (" " .. what:gsub("^Workspace%.", "")) or ""))
+	end
+	return #parts > 0 and table.concat(parts, "  >  ") or "nothing"
+end
+
 local function resolvePath(segments, o)
 	-- COLLATERAL (BulletPath.BodyCost): a round goes through a body while it
 	-- has the power, losing some of its damage each time; every body it
@@ -712,9 +731,12 @@ local function resolvePath(segments, o)
 		end
 		if stopped then break end
 		if seg.hit and seg.kind ~= "body" and Registry.Props then
-			Registry.Props.Damage(seg.hit.Instance, (o.damage or 25) * seg.mult * bodyMult, {
+			local dealt = Registry.Props.Damage(seg.hit.Instance, (o.damage or 25) * seg.mult * bodyMult, {
 				attacker = o.attacker, kind = "bullet", point = seg.hit.Position, direction = dir,
 			})
+			if o.log and Registry.Props.IsDestructible and Registry.Props.IsDestructible(seg.hit.Instance) then
+				o.log(("prop %s took %.0f"):format(seg.hit.Instance.Name, tonumber(dealt) or 0))
+			end
 		end
 		i += 1
 	end
@@ -1312,7 +1334,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- A rejected shot leaves the client one pattern step and one seed ahead.
 	-- Without the correction every remaining bullet in the magazine rolls a
 	-- different cone than we do, and tracers stop matching hits.
-	local function reject()
+	local function reject(why)
+		if why then hitlog(p, "REFUSED: " .. why) end
 		syncRecoil(p, false)
 	end
 
@@ -1320,7 +1343,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- the client already refuses, so this is a lying client. Before the ammo
 	-- is spent.
 	if Water.GunsBlocked() and Water.IsGun(s) and Water.Contains(packet.origin) then
-		return reject()
+		return reject("the muzzle is under water")
 	end
 
 	-- ---- rate limit ----
@@ -1332,7 +1355,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- A class's attack speed (worn gear) fires it faster -- as the client does.
 	local interval = 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(p, s), 1)
 	if gameNow - session.lastFire < interval * RATE_TOLERANCE then
-		return reject()
+		return reject(("faster than its fire rate (%.3f s after the last, needs %.3f)")
+			:format(gameNow - session.lastFire, interval * RATE_TOLERANCE))
 	end
 
 	-- ---- charge ----
@@ -1342,12 +1366,14 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	if WeaponCharge.Is(s) then
 		local c = session.charge
 		session.charge = nil
-		if not (c and c.weapon == packet.weapon) then return reject() end
+		if not (c and c.weapon == packet.weapon) then return reject("no charge started on the server for it") end
 		local time, minimum = WeaponCharge.Config(s)
 		local measured = (gameNow - c.start + CHARGE_SLACK) / time
 		local claimed = math.clamp(tonumber(packet.charge) or 0, 0, 1)
 		local fraction = math.min(claimed, measured, 1)
-		if fraction < minimum then return reject() end
+		if fraction < minimum then
+			return reject(("charged %.0f%%, the least is %.0f%%"):format(fraction * 100, minimum * 100))
+		end
 		chargeScale = WeaponCharge.DamageScale(s, fraction)
 	end
 	-- The class's damage (worn gear), with the charge's.
@@ -1361,13 +1387,13 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local item = heldItem(p, packet.weapon, packet.slot)
 	if item then
 		if item.usesAmmo then
-			if (item.ammo or 0) <= 0 then return reject() end
+			if (item.ammo or 0) <= 0 then return reject("the server's magazine for it is empty") end
 			item.ammo -= 1
 		end
 	else
 		local ammo = session.ammo[packet.weapon]
 		if ammo == nil then ammo = s.magSize or 0 end
-		if ammo <= 0 then return reject() end
+		if ammo <= 0 then return reject("the server's magazine for it is empty") end
 		session.ammo[packet.weapon] = ammo - 1
 	end
 
@@ -1382,7 +1408,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		if drift > MAX_ORIGIN_DRIFT then
 			-- Not warning: at high ping this fires legitimately and the log
 			-- noise buries real problems. Count it instead if you want.
-			return reject()
+			return reject(("fired %.1f studs from where the server had you (most %.1f)")
+				:format(drift, MAX_ORIGIN_DRIFT))
 		end
 	end
 
@@ -1516,7 +1543,17 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		-- The boxes stand at rest: the hit the shooter saw on an NPC, if it
 		-- checks out -- on the first stretch, the one the client aimed down.
 		claim = function(from, d, limit) return claimedNpcHit(packet, from, d, viewTime, limit) end,
+		log = Config.Values.sv_debug_hitreg and function(text) hitlog(p, text) end or nil,
 	})
+	if Config.Values.sv_debug_hitreg then
+		hitlog(p, ("%s, range %d: %s"):format(tostring(packet.weapon), range, describePath(segments)))
+		if typeof(packet.npc) == "Instance" then
+			local counted = false
+			for _, hit in ipairs(hits) do if hit.model == packet.npc then counted = true end end
+			hitlog(p, ("your screen hit %s (%s)%s"):format(packet.npc.Name, tostring(packet.npcPart),
+				counted and "" or " -- NOT found by the server"))
+		end
+	end
 
 	-- ---- resolve ----
 	-- One hitmarker for the shot, a headshot or a kill if any body was.
@@ -1532,6 +1569,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 			direction = hit.dir,
 			at       = hit.pos,
 		})
+		hitlog(p, ("hit %s (%s) at %.0f studs: %.1f damage%s"):format(hit.model.Name, tostring(group or hit.part),
+			hit.distance or 0, dealt or 0, killed and ", killed" or ""))
 		if dealt > 0 then
 			marked = true
 			headshot = headshot or group == "head"

@@ -870,6 +870,9 @@ Define("sv_dummy_respawn", 3, FCVAR.REPLICATED)       -- seconds before a Traini
 -- Where your shots landed, both ways: red where your screen drew it, blue
 -- where the server's round did. Where they part is a shot that didn't count.
 Define("sv_showimpacts", false, FCVAR.REPLICATED + FCVAR.CHEAT)
+-- Each hitscan shot, told to the shooter's console: refused and why, what
+-- the server's trace went through, and what each hit was worth (WeaponServer).
+Define("sv_debug_hitreg", false, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("sv_pack_respawn", true, FCVAR.REPLICATED)     -- pack_load of a pack with systems respawns everyone playing
 Define("mp_round_restart_delay", 5, FCVAR.REPLICATED)
 Define("mp_minPlayers", 2, FCVAR.REPLICATED)                    -- 1 = solo testing
