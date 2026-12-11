@@ -346,7 +346,8 @@ local function fire(s, charge)
 	-- wire and the server rebuilds direction from its own recoil state, so a
 	-- modified client cannot zero its own spread.
 	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed, charge,
-		{ gt = State.gameTime, speed = moveSpeed })
+		{ gt = State.gameTime, speed = moveSpeed, scoped = Scope.Of(s) ~= nil and Scope.Settled(),
+			spread = inacc })
 
 	return true
 end

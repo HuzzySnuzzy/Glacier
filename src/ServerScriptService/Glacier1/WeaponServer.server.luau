@@ -1291,10 +1291,23 @@ ScopeRemote.OnServerEvent:Connect(function(p, level, weapon)
 end)
 Players.PlayerRemoving:Connect(function(p) scopes[p] = nil end)
 
-local function scopedFor(p, s)
+-- `claimed`: what the shot says (packet.scoped). The client counts a shot as
+-- scoped by its own zoom (in, and 80% of the way); the server counted it by
+-- time since the scope's word ARRIVED -- a clock the network jitters, so a
+-- sniper's shot could be rolled with the hip spread here and the scope's on
+-- the screen: a fraction of a degree apart, nothing up close, studs off at
+-- range. A claim of the scope is taken when the server saw it go in on this
+-- weapon, allowing SCOPE_SLACK of jitter; a claim of none (a wider spread)
+-- always is. No claim: the server's own clock, as before.
+local SCOPE_SLACK = 0.3
+local function scopedFor(p, s, claimed)
 	local sc = WeaponScope.Of(s)
 	local st = scopes[p]
-	return sc ~= nil and st ~= nil and st.weapon == s.name and GameClock.Now() - st.since >= sc.time * 0.8
+	if not (sc and st and st.weapon == s.name) then return false end
+	local held = GameClock.Now() - st.since
+	if claimed == false then return false end
+	if claimed == true then return held >= sc.time * 0.8 - SCOPE_SLACK end
+	return held >= sc.time * 0.8
 end
 
 -- CHARGE-UP weapons (WeaponCharge): the client says when it starts and
@@ -1470,9 +1483,22 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local punch = Recoil.fire(st, recoilNow, s, cfg, seed)
 
 	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
+	local scopedClaim = nil
+	if type(packet.scoped) == "boolean" then scopedClaim = packet.scoped end
+	local scopedNow = scopedFor(p, s, scopedClaim)
 	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched)
-		* WeaponScope.SpreadScale(s, scopedFor(p, s))
+		* WeaponScope.SpreadScale(s, scopedNow)
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
+	if Config.Values.sv_debug_hitreg then
+		local seen = typeof(packet.seen) == "Vector3" and packet.seen.Magnitude > 1e-3 and packet.seen.Unit or nil
+		local apart = seen and math.deg(math.acos(math.clamp(seen:Dot(dir), -1, 1))) or nil
+		hitlog(p, ("aim: spread %.2f deg here%s, scoped %s here%s, moving %.1f%s"):format(math.deg(inacc),
+			tonumber(packet.seenSpread) and (" / %.2f on your screen"):format(math.deg(packet.seenSpread)) or "",
+			scopedNow and "yes" or "no",
+			type(packet.scoped) == "boolean" and (" / " .. (packet.scoped and "yes" or "no") .. " on your screen") or "",
+			speed, apart and (", your screen's shot and the server's %.2f deg apart (%.1f studs per 100)"):format(
+				apart, math.tan(math.rad(apart)) * 100) or ""))
+	end
 
 	debugRewind(p, shotTime)
 

@@ -496,6 +496,13 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 			-- server rolls the same (WeaponServer, "the spread's inputs").
 			gt       = move and move.gt or nil,
 			speed    = move and move.speed or nil,
+			-- Fired through the scope (its spread): the server takes it if it
+			-- saw the scope go in on this weapon (WeaponServer, scopedFor).
+			scoped   = move and move.scoped or nil,
+			-- sv_debug_hitreg: where this screen's shot went and its spread,
+			-- for the server to say how far apart the two were.
+			seen     = Config.sv_debug_hitreg and direction or nil,
+			seenSpread = Config.sv_debug_hitreg and move and move.spread or nil,
 		})
 	end
 

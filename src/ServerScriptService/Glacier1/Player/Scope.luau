@@ -61,6 +61,10 @@ end
 
 function Scope.Level() return level end
 
+-- Whether a shot now is a SCOPED one (the scope's spread): in, and settled.
+-- Sent with the shot, so the server rolls the same spread as this screen.
+function Scope.Settled() return level > 0 and progress >= 0.8 end
+
 local function hasAnim(stats, name)
 	return type(stats) == "table" and type(stats.viewmodelAnims) == "table" and stats.viewmodelAnims[name] ~= nil
 end
