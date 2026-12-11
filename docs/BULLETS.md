@@ -418,6 +418,14 @@ magDrop = {
 - `cl_magdrop 0` turns it off ("Dropped magazines" in Settings). It counts
   towards `cl_shells_max`.
 
+**Animation events in Dev Tools** (shells and the mag drop alike) come
+from the published animation, read once a session, and from the Animation
+Editor's own saves of the weapon's rig (`ServerStorage.RBX_ANIMSAVES`,
+`<weapon>Anim`, a save named like the animation: "glock reload"). After
+publishing over an animation, press **Re-read events**. An event only in
+the save is marked "saved": publish it for the game to reach it. An event
+the weapon waits for that isn't found shows as "(not found)".
+
 **In Dev Tools** (same section, **Magazine drop**): switch it on, pick the
 Reload animation's event to drop at (or as the reload finishes), and pick
 the mag from the gun's models and mag-named parts, or select it and press

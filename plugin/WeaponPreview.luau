@@ -197,6 +197,12 @@ function Preview.EventsOf(id, onRead)
 	return nil
 end
 
+-- Read again next time: an animation published over (the same id), whose
+-- events or poses have changed since this session read it.
+function Preview.Forget(id)
+	if id and sequences[id] ~= "loading" then sequences[id] = nil end
+end
+
 function loadSequence(id, done)
 	local cached = sequences[id]
 	if cached ~= nil and cached ~= "loading" then done(cached) return end

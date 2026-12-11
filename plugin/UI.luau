@@ -153,6 +153,29 @@ function UI.Label(parent, text, opts)
 end
 
 -- opts: width (number of pixels -- in a row), active, left
+-- WHAT A BUTTON DOES, by its colour: red ends or takes away (close,
+-- cancel, remove, delete, clear, stop...), green makes or keeps (save, add,
+-- create, use, apply, yes...). opts.kind -- "danger", "go" or "plain" --
+-- says it outright; otherwise its first word does. Neither: blue when
+-- opts.active (picked, or the main thing to press), else plain.
+local DANGER_WORDS = { close = true, cancel = true, remove = true, delete = true, clear = true, stop = true,
+	discard = true, revert = true, unload = true, uninstall = true, forget = true, reset = true, no = true, x = true }
+local GO_WORDS = { save = true, add = true, create = true, make = true, apply = true, yes = true, ok = true,
+	confirm = true, install = true, load = true, insert = true, build = true, publish = true, export = true,
+	write = true, use = true, lock = true, keep = true, new = true }
+local KIND_COLORS = {
+	danger = Color3.fromRGB(196, 58, 58),
+	go = Color3.fromRGB(46, 150, 72),
+}
+
+function UI.ButtonKind(text, kind)
+	if kind then return kind end
+	local first = string.lower(string.match(tostring(text or ""), "^%s*([%a]+)") or "")
+	if DANGER_WORDS[first] then return "danger" end
+	if GO_WORDS[first] then return "go" end
+	return "plain"
+end
+
 function UI.Button(parent, text, onClick, opts)
 	opts = opts or {}
 	local button = Instance.new("TextButton")
@@ -162,7 +185,11 @@ function UI.Button(parent, text, onClick, opts)
 	button.AutoButtonColor = true
 	button.BorderSizePixel = 1
 	button.BorderColor3 = UI.Color("ButtonBorder")
-	if opts.active then
+	local kind = UI.ButtonKind(text, opts.kind)
+	if KIND_COLORS[kind] then
+		button.BackgroundColor3 = KIND_COLORS[kind]
+		button.TextColor3 = Color3.new(1, 1, 1)
+	elseif opts.active then
 		button.BackgroundColor3 = UI.Color("MainButton")
 		button.TextColor3 = Color3.new(1, 1, 1)
 	else

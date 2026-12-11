@@ -52,6 +52,86 @@ local function animId(text, name)
 	return digits and ("rbxassetid://" .. digits) or nil
 end
 
+-- Events in the Animation Editor's own saves (ServerStorage.RBX_ANIMSAVES)
+-- of this weapon's rig ("<weapon>Anim"), in a save named like `anim` (a
+-- "glock reload" for Reload): what was last edited, published or not.
+local function savedEvents(weaponName, anim)
+	local out = {}
+	local saves = game:GetService("ServerStorage"):FindFirstChild("RBX_ANIMSAVES")
+	if not saves then return out end
+	local w, a = string.lower(weaponName), string.lower(anim)
+	for _, holder in ipairs(saves:GetChildren()) do
+		if string.find(string.lower(holder.Name), w, 1, true) == 1 then
+			for _, ks in ipairs(holder:GetChildren()) do
+				if ks:IsA("KeyframeSequence") and string.find(string.lower(ks.Name), a, 1, true) then
+					local seen = {}
+					for _, kf in ipairs(ks:GetKeyframes()) do
+						local ok, markers = pcall(function() return kf:GetMarkers() end)
+						for _, m in ipairs(ok and markers or {}) do
+							if not seen[m.Name] then
+								seen[m.Name] = true
+								table.insert(out, { name = m.Name, time = kf.Time, anim = anim, saved = ks.Name })
+							end
+						end
+						if kf.Name ~= "Keyframe" and kf.Name ~= "" and not seen[kf.Name] then
+							seen[kf.Name] = true
+							table.insert(out, { name = kf.Name, time = kf.Time, anim = anim, saved = ks.Name })
+						end
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Every event `animNames` have: in the published animation (as read this
+-- session) and in the Animation Editor's saves. found = { name, time, anim,
+-- saved? }, one per name; reading: still being read; missing: no id at all.
+local function eventsFor(text, module, animNames, ctx)
+	local found, byName, reading, missing = {}, {}, false, true
+	local function add(e)
+		if byName[e.name] then return end
+		byName[e.name] = e
+		table.insert(found, e)
+	end
+	for _, name in ipairs(animNames) do
+		local id = animId(text, name)
+		if id then
+			missing = false
+			local events = WeaponPreview.EventsOf(id, function() ctx.rebuild() end)
+			if events == nil then
+				reading = true
+			else
+				for _, e in ipairs(events) do add({ name = e.name, time = e.time, anim = name }) end
+			end
+		end
+		for _, e in ipairs(savedEvents(module.Name, name)) do add(e) end
+	end
+	table.sort(found, function(a, b) return a.time < b.time end)
+	return found, reading, missing, byName
+end
+
+-- A note when some events are only in the editor's saves.
+local function savedNote(sec, found)
+	for _, e in ipairs(found) do
+		if e.saved then
+			UI.Label(sec, "\"saved\": in the Animation Editor's save, not in the published animation as read -- publish it "
+				.. "(then Re-read events) for the game to reach it.", { small = true, color = "WarningText" })
+			return
+		end
+	end
+end
+
+-- Read the published animations again: one published over since.
+local function rereadButton(parent, text, animNames, ctx)
+	return UI.Button(parent, "Re-read events", function()
+		for _, name in ipairs(animNames) do WeaponPreview.Forget(animId(text, name)) end
+		ctx.setStatus("Reading the animation's events again...")
+		ctx.rebuild()
+	end, { kind = "plain" })
+end
+
 local GRAVITY = 72.7   -- sv_gravity's default, for the drop table
 local function trim(s) return (tostring(s or ""):match("^%s*(.-)%s*$")) end
 
@@ -595,27 +675,20 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		UI.Label(sec, title .. (side.marker and (": when the animation reaches \"" .. side.marker .. "\"")
 			or (key == "fire" and ": the moment it fires" or ": as the reload starts")), { small = true, dim = true })
 		-- The events its animation(s) have, to pick from.
-		local found, reading, missing = {}, false, true
-		for _, name in ipairs(animNames) do
-			local id = animId(text, name)
-			if id then
-				missing = false
-				local events = WeaponPreview.EventsOf(id, function() ctx.rebuild() end)
-				if events == nil then
-					reading = true
-				else
-					for _, e in ipairs(events) do table.insert(found, { name = e.name, time = e.time, anim = name }) end
-				end
-			end
-		end
+		local found, reading, missing, byName = eventsFor(text, module, animNames, ctx)
 		local grid = UI.Grid(sec, 140, 22)
 		UI.Button(grid, key == "fire" and "(the moment it fires)" or "(as it starts)", function()
 			local ok, err = deps.setField("shells." .. key, sideLiteral({ count = side.count, delay = side.delay }))
 			ctx.setStatus(ok and ("shells." .. key .. ": no event") or tostring(err), not ok)
 			ctx.rebuild()
 		end, { active = side.marker == nil })
+		if side.marker and not byName[side.marker] and not reading then
+			UI.Button(grid, side.marker .. " (not found)", function()
+				ctx.setStatus(("No event %q in its animation as read -- Re-read events after publishing, or check the name"):format(side.marker), true)
+			end, { active = true })
+		end
 		for _, e in ipairs(found) do
-			UI.Button(grid, ("%s (%s %.2fs)"):format(e.name, e.anim, e.time), function()
+			UI.Button(grid, ("%s (%s %.2fs%s)"):format(e.name, e.anim, e.time, e.saved and ", saved" or ""), function()
 				local ok, err = deps.setField("shells." .. key, sideLiteral({ marker = e.name, count = side.count, delay = side.delay }))
 				ctx.setStatus(ok and ("shells." .. key .. " at the event " .. e.name) or tostring(err), not ok)
 				ctx.rebuild()
@@ -630,6 +703,8 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			UI.Label(sec, "Its animation has no events. In the Animation Editor: right-click the timeline, Add Animation Event "
 				.. "(name it Eject, say), publish -- then pick it here.", { dim = true, small = true })
 		end
+		if not missing then rereadButton(grid, text, animNames, ctx) end
+		savedNote(sec, found)
 		local r = UI.Row(sec)
 		UI.Label(r, "or an event named", { width = UDim.new(0, 130), small = true })
 		local typed = UI.TextBox(r, "Eject", UDim.new(0, 90))
@@ -762,25 +837,31 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		UI.Label(sec, marker and ("When: as the Reload animation reaches \"" .. marker .. "\"") or "When: as the reload finishes",
 			{ small = true, dim = true })
 		-- The Reload animation's events, to pick from.
-		local id = animId(text, "Reload")
-		local events = id and WeaponPreview.EventsOf(id, function() ctx.rebuild() end) or nil
+		local events, reading, missing, byName = eventsFor(text, module, { "Reload" }, ctx)
 		local grid = UI.Grid(sec, 140, 22)
 		UI.Button(grid, "(as it finishes)", function()
 			local ok, err = deps.removeField("magDrop.marker")
 			ctx.setStatus(ok and "magDrop: as the reload finishes" or tostring(err), not ok)
 			ctx.rebuild()
 		end, { active = marker == nil })
-		for _, e in ipairs(events or {}) do
-			UI.Button(grid, ("%s (%.2fs)"):format(e.name, e.time), function()
+		if marker and not byName[marker] and not reading then
+			UI.Button(grid, marker .. " (not found)", function()
+				ctx.setStatus(("No event %q in its Reload animation as read -- Re-read events after publishing, or check the name"):format(marker), true)
+			end, { active = true })
+		end
+		for _, e in ipairs(events) do
+			UI.Button(grid, ("%s (%.2fs%s)"):format(e.name, e.time, e.saved and ", saved" or ""), function()
 				local ok, err = deps.setField("magDrop.marker", string.format("%q", e.name))
 				ctx.setStatus(ok and ("magDrop at the event " .. e.name) or tostring(err), not ok)
 				ctx.rebuild()
 			end, { active = marker == e.name })
 		end
-		if not id then
+		if not missing then rereadButton(grid, text, { "Reload" }, ctx) end
+		savedNote(sec, events)
+		if missing and #events == 0 then
 			UI.Label(sec, "It has no Reload animation yet (Animations & sounds, above): its mag drops as the reload finishes.",
 				{ dim = true, small = true })
-		elseif events == nil then
+		elseif reading then
 			UI.Label(sec, "Reading its Reload animation's events...", { dim = true, small = true })
 		elseif #events == 0 then
 			UI.Label(sec, "Its Reload animation has no events. In the Animation Editor: right-click the timeline, Add Animation "
