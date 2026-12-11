@@ -259,7 +259,7 @@ end
 
 local MAX_IDS = 16
 local FIELDS = { ids = true, id = true, volume = true, range = true, loop = true,
-	rate = true, fallback = true, replaces = true, note = true }
+	rate = true, fallback = true, replaces = true, note = true, weapon = true }
 
 local function cleanId(v)
 	if type(v) == "number" then
@@ -308,6 +308,7 @@ function SoundKeys.Clean(def)
 		loop = def.loop == true or nil,
 		rate = def.rate ~= nil and math.clamp(tonumber(def.rate) or 1, 0.25, 4) or nil,
 		fallback = type(def.fallback) == "string" and def.fallback or nil,
+		weapon = type(def.weapon) == "boolean" and def.weapon or nil,   -- follows the Weapons volume when heard from others
 	}, notes
 end
 

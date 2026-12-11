@@ -317,6 +317,44 @@ function Sounds.PlayAt(key, position, pitch, volScale)
 end
 
 --------------------------------------------------------------------
+-- WEAPON SOUNDS
+--------------------------------------------------------------------
+-- Which keys are a weapon's -- for others' gunfire to follow your Weapons
+-- volume (cl_weaponVolume) as your own does: a key whose def says
+-- weapon = true (or false), one named like one (fire_, reload_, inspect_,
+-- equip_, charge, scope, melee_, swing_, dryfire), or one any weapon or
+-- item module names as a sound's netKey (looked at again every ten seconds).
+local WEAPON_PREFIXES = { "fire_", "reload_", "inspect_", "equip_", "draw_", "charge", "scope", "melee_", "swing_", "dryfire" }
+local netKeys, netKeysAt = {}, -math.huge
+
+local function refreshNetKeys()
+	netKeysAt = os.clock()
+	table.clear(netKeys)
+	local ok, ItemRegistry = pcall(require, ReplicatedStorage:WaitForChild("ItemRegistry", 1))
+	if not (ok and type(ItemRegistry) == "table" and ItemRegistry.All) then return end
+	local okAll, all = pcall(ItemRegistry.All)
+	if not (okAll and type(all) == "table") then return end
+	for _, stats in pairs(all) do
+		if type(stats) == "table" and type(stats.sounds) == "table" then
+			for _, sd in pairs(stats.sounds) do
+				if type(sd) == "table" and type(sd.netKey) == "string" then netKeys[sd.netKey] = true end
+			end
+		end
+	end
+end
+
+function Sounds.IsWeaponKey(key)
+	if type(key) ~= "string" then return false end
+	local def = SoundKeys.Defs[key]
+	if def and def.weapon ~= nil then return def.weapon == true end
+	for _, prefix in ipairs(WEAPON_PREFIXES) do
+		if string.sub(key, 1, #prefix) == prefix then return true end
+	end
+	if os.clock() - netKeysAt > 10 then refreshNetKeys() end
+	return netKeys[key] == true
+end
+
+--------------------------------------------------------------------
 -- CHECKING
 --------------------------------------------------------------------
 
@@ -524,7 +562,13 @@ function Sounds.Init()
 	if remote then
 		remote.OnClientEvent:Connect(function(kind, ...)
 			if kind == "shot" then
-				Sounds.PlayAt(...)
+				-- Someone else's -- a player's, an NPC's: a gunshot or a
+				-- reload follows your Weapons volume, as your own does.
+				local key, position, pitch, volScale = ...
+				if Sounds.IsWeaponKey(key) then
+					volScale = (tonumber(volScale) or 1) * (tonumber(Config.cl_weaponVolume) or 1)
+				end
+				Sounds.PlayAt(key, position, pitch, volScale)
 			elseif kind == "loop" then
 				Sounds.OnRemoteLoop(...)
 			end
@@ -701,7 +745,10 @@ local function applyRemote(userId, loop)
 		p.TimePosition = 0
 	end
 	p.PlaybackSpeed = scaled(math.clamp(loop.pitch, 0.25, 4))
-	p.Volume = math.clamp(def.volume * loop.vol * (Config.volume or 1), 0, 10)
+	-- Someone's held weapon's loop (a minigun's spin) follows your Weapons volume.
+	local weaponScale = (loop.channel == "weapon" or Sounds.IsWeaponKey(loop.key))
+		and (tonumber(Config.cl_weaponVolume) or 1) or 1
+	p.Volume = math.clamp(def.volume * loop.vol * weaponScale * (Config.volume or 1), 0, 10)
 	if not p.IsPlaying then p:Play() end
 end
 
@@ -717,7 +764,7 @@ function Sounds.OnRemoteLoop(userId, channel, key, pitch, vol, seq)
 	end
 	local loop = loops[channel]
 	if not loop then
-		loop = { seq = -math.huge, heard = 0 }
+		loop = { seq = -math.huge, heard = 0, channel = channel }
 		loops[channel] = loop
 	end
 
