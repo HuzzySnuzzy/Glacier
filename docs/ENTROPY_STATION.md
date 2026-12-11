@@ -348,9 +348,12 @@ Through the engine's saves (docs/SAVES.md), section `Entropy_Station`:
 
 - **Each player**: the hotbar and the bag (a gun's magazine with it), the
   four needs, being soiled or sick (the time left), skills, the gear they
-  have on, the things they have picked up (which recipes they know), and the
-  bed they wake in. Put back as they first spawn after joining, in that bed if
-  it still stands.
+  have on, the things they have picked up (which recipes they know), the
+  bed they wake in, and **where they were standing** (and which way they
+  faced) on that map. Put back as they first spawn after joining: where they
+  left off, if that spot is still on the same map, has ground under it and
+  nothing built over it; otherwise in their bed if it still stands, otherwise
+  at a spawn. Dying forgets the spot -- a dead player comes back at their bed.
 - **The world**: every build on each map (where, whose, a crate's
   contents, a door left open, a lamp left off), the facility's research,
   and what is left in containers someone has searched. Those refill on

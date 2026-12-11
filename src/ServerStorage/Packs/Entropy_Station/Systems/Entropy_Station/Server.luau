@@ -37,6 +37,7 @@ local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 
 local Server = {}
+Server.LastSpot = {}         -- [Player] = the CFrame they last stood at alive, facing; nil once dead (saved: SAVES)
 
 local USE_TAG = "GlacierUse"
 local DROP_LIFE = 600       -- seconds a stack or a dropped bag lies on the ground
@@ -1846,8 +1847,10 @@ local function startSaves()
 	-- "Entropy_Station" of each save.
 	--
 	-- A PLAYER'S: the hotbar and the bag (a particular gun's magazine with
-	-- it), needs, being soiled or sick, skills, and the bed they wake in.
-	-- Put back as they first spawn after joining.
+	-- it), needs, being soiled or sick, skills, the bed they wake in, and
+	-- where they stood (alive, on which map, facing which way). Put back as
+	-- they first spawn after joining -- where they stood, if it's on this map
+	-- and still clear; else their bed.
 	-- THE WORLD'S: every build on each map (where, whose, a crate's
 	-- contents, a door left open, a lamp left off), the facility's research,
 	-- and what is left in the map's containers someone has searched (which
@@ -1950,6 +1953,15 @@ local function startSaves()
 		for class in pairs(seenOf(plr)) do table.insert(seenList, class) end
 		section.seen = seenList
 		section.bed = (bed and bed.Parent) and bed:GetAttribute("BuildId") or nil
+		-- WHERE THEY STAND, alive, on this map: where they come back.
+		local body = bodyOf(plr)
+		local at = (body and body.CFrame) or Server.LastSpot[plr]
+		if at and G.IsAlive(plr) ~= false then
+			local _, yaw = at:ToEulerAnglesYXZ()
+			section.spot = { map = mapName(), p = { at.X, at.Y, at.Z }, yaw = yaw }
+		else
+			section.spot = nil
+		end
 	end
 
 	local function restorePlayer(plr, data)
@@ -2010,15 +2022,39 @@ local function startSaves()
 				end
 			end
 		end
+		-- WHERE THEY LEFT OFF, on the same map, if it is still a place to
+		-- stand: ground under it, nothing solid in it. Ahead of the bed,
+		-- which is where they wake after dying.
+		local resumed = false
+		local spot = data.spot
+		if type(spot) == "table" and spot.map == mapName() and type(spot.p) == "table"
+			and type(spot.p[1]) == "number" and type(spot.p[2]) == "number" and type(spot.p[3]) == "number" then
+			local pos = Vector3.new(spot.p[1], spot.p[2], spot.p[3])
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { dropsFolder, G.PuppetOf(plr) and G.PuppetOf(plr).Parent or dropsFolder }
+			pcall(function() params.RespectCanCollide = true end)
+			local ground = workspace:Raycast(pos, Vector3.new(0, -12, 0), params)
+			local op = OverlapParams.new()
+			op.FilterType = Enum.RaycastFilterType.Exclude
+			op.FilterDescendantsInstances = params.FilterDescendantsInstances
+			pcall(function() op.RespectCanCollide = true end)
+			local blocked = #workspace:GetPartBoundsInBox(CFrame.new(pos + Vector3.new(0, 0.5, 0)), Vector3.new(1.6, 3, 1.6), op) > 0
+			if ground and not blocked and G.IsAlive(plr) then
+				G.Move(plr, CFrame.new(pos) * CFrame.Angles(0, tonumber(spot.yaw) or 0, 0))
+				resumed = true
+				toast(plr, "Back where you left off")
+			end
+		end
 		-- The bed they last lay down in, if it is still in the world: they
 		-- wake there.
 		if type(data.bed) == "string" then
 			for _, model in ipairs(buildsFolder:GetChildren()) do
 				if model:GetAttribute("BuildId") == data.bed then
 					spawnBed[plr] = model
-					local spot = bedSpot(model)
-					if spot and G.IsAlive(plr) then
-						G.Move(plr, spot)
+					local bedAt = bedSpot(model)
+					if bedAt and G.IsAlive(plr) and not resumed then
+						G.Move(plr, bedAt)
 						toast(plr, "You wake up in your bed")
 					end
 					break
@@ -2360,6 +2396,7 @@ function Server.Start(ctx)
 	on("PlayerKilled", function(victim)
 		if typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
 		closeContainer(victim)
+		Server.LastSpot[victim] = nil   -- dead: they come back at their bed or a spawn, not here
 		local at = lastPos[victim]
 		if at then dropBag(victim, groundAt(at, { dropsFolder, buildsFolder })) end
 		push(victim)
@@ -2385,6 +2422,7 @@ function Server.Start(ctx)
 		-- Their save first (SAVES, below), while all of this is still here.
 		if Server.WritePlayerSave then Server.WritePlayerSave(plr) end
 		bags[plr], needs[plr], opened[plr], lastPos[plr], lastAction[plr] = nil, nil, nil, nil, nil
+		Server.LastSpot[plr] = nil
 		sleeping[plr], spawnBed[plr], skills[plr], effects[plr], drankAt[plr] = nil, nil, nil, nil, nil
 		gearHooks.forget(plr)
 	end)
@@ -2407,6 +2445,7 @@ function Server.Start(ctx)
 				local body = bodyOf(plr)
 				if body then
 					lastPos[plr] = body.Position
+					Server.LastSpot[plr] = body.CFrame
 
 					local open = opened[plr]
 					if open then
