@@ -18,8 +18,10 @@
 
 local Lighting          = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService      = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Registry = require(script.Parent:WaitForChild("Registry"))
 
 --=====================================================================
 -- WHAT MAY BE TOUCHED
@@ -57,6 +59,7 @@ local PROPERTIES = {
 
 	-- effects, created on demand so a place without them still works
 	atmosphere_density = { prop = "Density",  effect = "Atmosphere" },
+	atmosphere_offset  = { prop = "Offset",   effect = "Atmosphere" },
 	atmosphere_haze    = { prop = "Haze",     effect = "Atmosphere" },
 	atmosphere_glare   = { prop = "Glare",    effect = "Atmosphere" },
 	atmosphere_color   = { prop = "Color",    effect = "Atmosphere" },
@@ -65,6 +68,12 @@ local PROPERTIES = {
 	bloom_threshold    = { prop = "Threshold", effect = "BloomEffect" },
 	bloom_size         = { prop = "Size",      effect = "BloomEffect" },
 	blur               = { prop = "Size",      effect = "BlurEffect" },
+	cc_brightness      = { prop = "Brightness", effect = "ColorCorrectionEffect" },
+	cc_contrast        = { prop = "Contrast",   effect = "ColorCorrectionEffect" },
+	cc_saturation      = { prop = "Saturation", effect = "ColorCorrectionEffect" },
+	cc_tint            = { prop = "TintColor",  effect = "ColorCorrectionEffect" },
+	sunrays_intensity  = { prop = "Intensity",  effect = "SunRaysEffect" },
+	sunrays_spread     = { prop = "Spread",     effect = "SunRaysEffect" },
 }
 
 -- The values the place was published with, captured before anything is
@@ -167,34 +176,61 @@ end
 -- Whole looks rather than a property at a time, because that is how anyone
 -- actually uses this: you want "night", not eleven numbers.
 
+-- REALISTIC, for Future lighting (the place's Technology, default.project.
+-- json): sunlight and moonlight that cast real shadows, a dim indoor ambient
+-- so rooms are lit by their lights, an Atmosphere for the air (haze and the
+-- colour of the distance -- Fog is ignored once there is one), and a light
+-- grade (bloom, contrast, a warm or cold tint, sun rays). Each time of day
+-- sets the whole look, so going from one to another leaves nothing behind.
 local PRESETS = {
 	day = {
-		clocktime = "14", brightness = "2", outdoorambient = "70 70 70",
-		fogend = "100000", ambient = "0 0 0", exposure = "0",
-	},
-	night = {
-		clocktime = "0", brightness = "1", outdoorambient = "35 35 45",
-		fogend = "80000", ambient = "10 10 20", exposure = "0.4",
-	},
-	dusk = {
-		clocktime = "17.7", brightness = "1.6", outdoorambient = "80 65 60",
-		fogend = "60000", exposure = "0.2",
+		clocktime = "14", brightness = "3", ambient = "25 25 28", outdoorambient = "120 125 135",
+		exposure = "0", envdiffuse = "1", envspecular = "1", shadowsoftness = "0.15",
+		atmosphere_density = "0.32", atmosphere_offset = "0.25", atmosphere_color = "199 203 214",
+		atmosphere_decay = "106 115 128", atmosphere_glare = "0.1", atmosphere_haze = "1.2",
+		bloom_intensity = "0.6", bloom_threshold = "1.6", bloom_size = "24",
+		cc_brightness = "0", cc_contrast = "0.08", cc_saturation = "0.06", cc_tint = "255 250 244",
+		sunrays_intensity = "0.02", sunrays_spread = "0.35",
 	},
 	dawn = {
-		clocktime = "6.4", brightness = "1.6", outdoorambient = "75 70 80",
-		fogend = "60000", exposure = "0.2",
+		clocktime = "6.3", brightness = "2", ambient = "22 22 28", outdoorambient = "105 100 115",
+		exposure = "0.1", envdiffuse = "1", envspecular = "1", shadowsoftness = "0.2",
+		atmosphere_density = "0.36", atmosphere_offset = "0.2", atmosphere_color = "210 190 200",
+		atmosphere_decay = "110 100 130", atmosphere_glare = "0.4", atmosphere_haze = "1.6",
+		bloom_intensity = "0.7", bloom_threshold = "1.5", bloom_size = "28",
+		cc_brightness = "0", cc_contrast = "0.08", cc_saturation = "0.04", cc_tint = "250 240 240",
+		sunrays_intensity = "0.05", sunrays_spread = "0.4",
 	},
+	dusk = {
+		clocktime = "17.8", brightness = "2.2", ambient = "25 20 22", outdoorambient = "120 95 85",
+		exposure = "0.1", envdiffuse = "1", envspecular = "1", shadowsoftness = "0.2",
+		atmosphere_density = "0.38", atmosphere_offset = "0.2", atmosphere_color = "230 180 150",
+		atmosphere_decay = "120 80 90", atmosphere_glare = "0.6", atmosphere_haze = "1.8",
+		bloom_intensity = "0.8", bloom_threshold = "1.4", bloom_size = "30",
+		cc_brightness = "0", cc_contrast = "0.1", cc_saturation = "0.08", cc_tint = "255 235 215",
+		sunrays_intensity = "0.06", sunrays_spread = "0.45",
+	},
+	night = {
+		clocktime = "0", brightness = "0.4", ambient = "8 9 14", outdoorambient = "28 32 45",
+		exposure = "0.3", envdiffuse = "1", envspecular = "1", shadowsoftness = "0.3",
+		atmosphere_density = "0.35", atmosphere_offset = "0.25", atmosphere_color = "40 46 60",
+		atmosphere_decay = "12 14 22", atmosphere_glare = "0", atmosphere_haze = "0.6",
+		bloom_intensity = "0.9", bloom_threshold = "1.2", bloom_size = "24",
+		cc_brightness = "0", cc_contrast = "0.12", cc_saturation = "-0.15", cc_tint = "215 225 255",
+		sunrays_intensity = "0", sunrays_spread = "0.35",
+	},
+	-- Weather and the rest: changes on top of whatever time it is.
 	foggy = {
-		fogstart = "0", fogend = "180", fogcolor = "150 155 160",
-		brightness = "1.4", outdoorambient = "90 92 96",
+		atmosphere_density = "0.6", atmosphere_offset = "0", atmosphere_haze = "3",
+		atmosphere_color = "170 175 180", atmosphere_decay = "150 155 160", atmosphere_glare = "0",
+		brightness = "1.6", outdoorambient = "130 132 136", sunrays_intensity = "0", cc_saturation = "-0.1",
 	},
 	clear = {
-		fogstart = "0", fogend = "100000", atmosphere_density = "0.15",
-		atmosphere_haze = "0", blur = "0",
+		atmosphere_density = "0.25", atmosphere_haze = "0.5", blur = "0", fogstart = "0", fogend = "100000",
 	},
 	dark = {
-		clocktime = "0", brightness = "0", outdoorambient = "0 0 0",
-		ambient = "0 0 0", exposure = "0",
+		clocktime = "0", brightness = "0", outdoorambient = "0 0 0", ambient = "0 0 0", exposure = "0",
+		atmosphere_color = "0 0 0", atmosphere_decay = "0 0 0", atmosphere_haze = "0", sunrays_intensity = "0",
 	},
 }
 
@@ -258,29 +294,79 @@ Config.Command("light", {
 	end,
 })
 
+-- A whole look, over `fade` seconds (0: at once). Numbers and colours ease
+-- there; the clock goes FORWARD to its hour (the short or the long way round,
+-- never back through the afternoon); anything else is set at the start.
+-- Returns ok, and the properties that could not be set.
+local clockTween = nil
+local function applyPreset(name, fade)
+	local preset = type(name) == "string" and PRESETS[string.lower(name)]
+	if not preset then return false, { ("no preset '%s' (have: %s)"):format(tostring(name), presetNames()) } end
+	fade = math.max(tonumber(fade) or 0, 0)
+	local info = TweenInfo.new(fade, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local failures = {}
+	for key, text in pairs(preset) do
+		local entry = PROPERTIES[key]
+		local holder = entry and not entry.readOnly and holderFor(entry, true)
+		if not holder then
+			table.insert(failures, ("%s: not settable"):format(key))
+		else
+			local current = holder[entry.prop]
+			local value, why = coerce(current, text)
+			if value == nil then
+				table.insert(failures, ("%s: %s"):format(key, tostring(why)))
+			elseif fade > 0 and key == "clocktime" then
+				if clockTween then clockTween:Cancel() end
+				local start = Lighting.ClockTime
+				local ahead = (value - start) % 24
+				local t = Instance.new("NumberValue")
+				t.Changed:Connect(function(v) Lighting.ClockTime = (start + v) % 24 end)
+				clockTween = TweenService:Create(t, info, { Value = ahead })
+				clockTween.Completed:Connect(function() t:Destroy() end)
+				clockTween:Play()
+			elseif fade > 0 and (type(value) == "number" or typeof(value) == "Color3") then
+				local ok = pcall(function()
+					TweenService:Create(holder, info, { [entry.prop] = value }):Play()
+				end)
+				if not ok then table.insert(failures, key .. ": could not ease it") end
+			else
+				local ok, err = pcall(function() holder[entry.prop] = value end)
+				if not ok then table.insert(failures, ("%s: %s"):format(key, tostring(err))) end
+			end
+		end
+	end
+	return #failures == 0, failures
+end
+
+-- For other scripts: Glacier.LightPreset(name, fade) (the dev map's moon
+-- and sun, a pack's day cycle).
+Registry.Lighting = {
+	Preset = applyPreset,
+	Presets = function()
+		local out = {}
+		for name in pairs(PRESETS) do table.insert(out, name) end
+		table.sort(out)
+		return out
+	end,
+}
+
 Config.Command("light_preset", {
-	args = { "string?" },
+	args = { "string?", "number?" },
 	flag = FLAG,
-	help = "apply a whole look: " .. presetNames(),
-	run = function(ctx, name)
+	help = "apply a whole look, eased over N seconds if given: light_preset dusk 5 -- " .. presetNames(),
+	run = function(ctx, name, fade)
 		if not name then
 			reply(ctx, "[light] presets: " .. presetNames())
 			return true
 		end
 
 		name = Config.Match(name, PRESETS, "preset") or name
-		local preset = PRESETS[string.lower(name)]
-		if not preset then
+		if not PRESETS[string.lower(name)] then
 			return false, ("no preset '%s' (have: %s)"):format(name, presetNames())
 		end
-
-		local failures = {}
-		for key, value in pairs(preset) do
-			local ok, why = setProperty(key, value)
-			if not ok then table.insert(failures, tostring(why)) end
-		end
-
-		reply(ctx, ("[light] %s%s"):format(string.lower(name),
+		local _, failures = applyPreset(name, fade)
+		reply(ctx, ("[light] %s%s%s"):format(string.lower(name),
+			(tonumber(fade) or 0) > 0 and (" over %gs"):format(fade) or "",
 			#failures > 0 and ("  (" .. table.concat(failures, "; ") .. ")") or ""))
 		return true
 	end,

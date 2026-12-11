@@ -34,7 +34,91 @@
       "$className": "SoundService"
     },
     "Lighting": {
-      "$className": "Lighting"
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "ClockTime": 14,
+        "GeographicLatitude": 41.7,
+        "Brightness": 3,
+        "Ambient": [
+          0.098,
+          0.098,
+          0.1098
+        ],
+        "OutdoorAmbient": [
+          0.4706,
+          0.4902,
+          0.5294
+        ],
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ExposureCompensation": 0,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.15,
+        "FogEnd": 100000
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.32,
+          "Offset": 0.25,
+          "Color": [
+            0.7804,
+            0.7961,
+            0.8392
+          ],
+          "Decay": [
+            0.4157,
+            0.451,
+            0.502
+          ],
+          "Glare": 0.1,
+          "Haze": 1.2
+        }
+      },
+      "Sky": {
+        "$className": "Sky",
+        "$properties": {
+          "SunAngularSize": 11,
+          "MoonAngularSize": 11,
+          "StarCount": 3000,
+          "CelestialBodiesShown": true
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.6,
+          "Size": 24,
+          "Threshold": 1.6
+        }
+      },
+      "ColorCorrection": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Brightness": 0,
+          "Contrast": 0.08,
+          "Saturation": 0.06,
+          "TintColor": [
+            1.0,
+            0.9804,
+            0.9569
+          ]
+        }
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.02,
+          "Spread": 0.35
+        }
+      }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "$properties": {
+        "Use2022Materials": true
+      }
     }
   }
 }

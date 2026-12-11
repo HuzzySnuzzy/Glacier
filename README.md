@@ -168,6 +168,30 @@ the engine has one under every map (`ReplicatedStorage.DefaultRegion`,
 ambience ids empty until you set them). Entropy Station shows a region's
 name as you come in. See [docs/REGIONS.md](docs/REGIONS.md).
 
+## Lighting
+
+Realistic by default, from `default.project.json`:
+- **Future lighting:** sun and moon shadows, lights that light rooms.
+- **A dim indoor ambient:** a room is as lit as its lamps make it.
+- **An Atmosphere:** haze, and the colour of the distance.
+- **A sky.**
+- **A light grade:** bloom, a little contrast, a warm tint, faint sun rays.
+- **Roblox's 2022 materials.**
+
+`light_preset <name> [seconds]` sets a whole look, eased over the seconds
+given:
+- **times of day:** `day`, `dawn`, `dusk`, `night` -- each sets everything,
+  the air and the grade too;
+- **weather and more:** `foggy`, `clear`, `dark`, on top of the time.
+
+`light <property> <value>` changes one thing (`light` alone lists them all),
+and `light_reset` goes back to the place's own. From a script:
+`Glacier.LightPreset("dusk", 5)`. Regions fade from this as their base.
+
+The place's Technology (Future) is set when Rojo **builds** the place. It
+cannot be set by a script, so syncing into an open place with Rojo's plugin
+leaves it as it was. Set Lighting > Technology to Future in Studio once.
+
 ## Movers, doors and triggers
 
 Tag a part or model `Mover` and it moves on a path -- there and back, on
@@ -463,6 +487,9 @@ CI runs it on every push.
 
 `default.project.json` sets the ones the engine depends on:
 
+- `Lighting` -- Future lighting, an Atmosphere, Sky, bloom, colour
+  correction and sun rays (see [Lighting](#lighting)); and
+  `MaterialService.Use2022Materials`.
 - `Workspace.StreamingEnabled = false` -- movement and vehicles are simulated
   on the client against the map geometry. With streaming on, geometry outside
   the streaming radius is not on the client, and players fall through it.

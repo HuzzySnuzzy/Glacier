@@ -247,6 +247,7 @@ local MODULES = {
 	Movers       = { vm = "server", get = registryEntry("Movers") },
 	ClassServer  = { vm = "server", get = registryEntry("Classes") },
 	Engineer     = { vm = "server", get = registryEntry("Engineer") },
+	LightingAPI  = { vm = "server", get = registryEntry("Lighting") },
 	Gear         = { vm = "server", get = registryEntry("Gear") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
@@ -941,6 +942,19 @@ end
 function Glacier.RemoveTurretSite(site)
 	requireServer("RemoveTurretSite")
 	return resolve("Engineer").RemoveSite(site)
+end
+
+-- A WHOLE LIGHTING LOOK (LightingServer's presets: day, dawn, dusk, night,
+-- foggy, clear, dark), eased over `fade` seconds (0 or nil: at once). Server.
+-- Returns ok, and what could not be set. LightPresets() lists them.
+function Glacier.LightPreset(name, fade)
+	requireServer("LightPreset")
+	return resolve("LightingAPI").Preset(name, fade)
+end
+
+function Glacier.LightPresets()
+	requireServer("LightPresets")
+	return resolve("LightingAPI").Presets()
 end
 
 -- The turret on a site taken down, the site kept: a drone builds it again.
