@@ -669,8 +669,11 @@ function PropPlacer.Render(body, ctx)
 		mesh = "Left as it is: the movement walks on boxes, so a mesh's own shape won't hold a player well.",
 		none = "Nothing collides: players walk through it (rounds still hit it).",
 	})[state.collision], { dim = true, small = true })
+	UI.Label(sec, "Players walk through meshes. For meshes ALREADY in the map (put there by hand, or before this): select "
+		.. "them and press below -- each gets an invisible box of its size that players stand on and bump into. "
+		.. "Bullets still hit the mesh itself.", { dim = true, small = true })
 	local r5 = UI.Row(sec)
-	UI.Button(r5, "Add boxes to selected", function()
+	UI.Button(r5, "Add collision boxes to selected meshes", function()
 		local done, boxes = 0, 0
 		local ok, err = History.Record("Boxes for meshes", function()
 			for _, inst in ipairs(Selection:Get()) do
@@ -691,7 +694,7 @@ function PropPlacer.Render(body, ctx)
 			ctx.setStatus(("%d box(es) on %d thing(s): its meshes stop colliding, players walk on the boxes"):format(boxes, done))
 		end
 		ctx.rebuild()
-	end, { width = 190 })
+	end, { width = 280 })
 	local r6 = UI.Row(sec)
 	UI.Label(r6, "After a click", { width = UDim.new(0, 80), small = true })
 	UI.Button(r6, state.stamp and "keep placing" or "select it, stop", function()
