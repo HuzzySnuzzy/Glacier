@@ -913,6 +913,7 @@ end
 --   PlaceDroneStation(plr, cframe)   their station (sv_drone_stations each)
 --   MarkTurretSite(plr, position)    a spot their drones build a turret on
 --   RemoveTurretSite(site)           and the turret on it
+--   ClearTurretSite(site)            just the turret: the site is empty again
 --   TurretSiteNear(plr, position, r) their site nearest there (nil plr: anyone's)
 --   DepotStock(depot) / DepotAdd(depot, n)   a depot's materials
 --   EngineerCan(plr, "station"|"site")  may they have one more? (true, or false and why)
@@ -940,6 +941,12 @@ end
 function Glacier.RemoveTurretSite(site)
 	requireServer("RemoveTurretSite")
 	return resolve("Engineer").RemoveSite(site)
+end
+
+-- The turret on a site taken down, the site kept: a drone builds it again.
+function Glacier.ClearTurretSite(site)
+	requireServer("ClearTurretSite")
+	return resolve("Engineer").ClearSite(site)
 end
 
 function Glacier.TurretSiteNear(plr, position, radius)

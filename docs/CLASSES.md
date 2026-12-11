@@ -237,6 +237,7 @@ local ok, why = Glacier.EngineerCan(plr, "station")   -- or "site"
 Glacier.PlaceDroneStation(plr, cframe)       --> station, or nil and why
 Glacier.MarkTurretSite(plr, position)        --> site, or nil and why
 Glacier.RemoveTurretSite(site)
+Glacier.ClearTurretSite(site)                -- the turret down, the site left empty
 Glacier.TurretSiteNear(plr, position, 6)
 Glacier.EngineerAdopt(model, "site", plr.UserId)  -- a model your pack built
 Glacier.DepotStock(depot)   Glacier.DepotAdd(depot, 10)
@@ -281,4 +282,20 @@ Glacier.DepotStock(depot)   Glacier.DepotAdd(depot, 10)
 - a wall the drones go round by route points;
 - three turret sites, the middle one already built.
 
-Run `npc_create zed 3` near it to see the turrets fire.
+The map's drones build the two empty sites within seconds of the map
+loading, then wait at home with nothing left to do. A row of buttons in
+front of the signs (+use) runs it again, and the board above them lists the
+steps:
+
+| Button | What it does |
+|---|---|
+| **Reset** | takes the turrets down (the demo's sites and any you marked here) and fills the depot back to 30: the drones fly to the depot, round the wall and build all three again |
+| **+10 Materials** | adds 10 to the depot, for when it runs dry |
+| **Send Zeds** | sends 3 zeds at the turrets from past the turret line (the zed comes with Entropy Station) |
+| **Be An Engineer** | on and off: +2 drones and +2 turrets as a class bonus (`Glacier.SetClassBonus`, source `dev_engineer`), as gear would give |
+| **Place My Station** | your station on the blue pad, with your 2 drones (moved there if you have one) |
+| **Mark My Sites** | the two blue pads past the wall become your turret sites; your drones build them from the depot |
+
+Each button says what happened in the console, and `drone_status` there
+lists the road, depots, stations and turrets. `Glacier.ClearTurretSite(site)`
+(what Reset uses) takes a turret down and leaves its site empty.

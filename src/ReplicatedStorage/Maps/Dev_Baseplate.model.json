@@ -24428,7 +24428,7 @@
               "CFrame": {
                 "position": [
                   -160,
-                  5,
+                  15,
                   -128
                 ],
                 "orientation": [
@@ -24516,7 +24516,7 @@
               "CFrame": {
                 "position": [
                   -160,
-                  2,
+                  3.5,
                   -128
                 ],
                 "orientation": [
@@ -24575,7 +24575,7 @@
                       ]
                     },
                     "BackgroundTransparency": 1,
-                    "Text": "E on the depot puts materials in; depot_give 20 adds some. npc_create zed 3 to test turrets.",
+                    "Text": "RESET   \u00b7   +10 MATERIALS   \u00b7   SEND ZEDS   \u00b7   BE AN ENGINEER   \u00b7   PLACE MY STATION   \u00b7   MARK MY SITES",
                     "TextScaled": true,
                     "Font": "GothamBold",
                     "TextColor3": [
@@ -25232,6 +25232,1110 @@
           "attributes": {
             "Cost": 5
           }
+        },
+        {
+          "name": "Steps",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              34,
+              8,
+              0.3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -160,
+                  9,
+                  -128
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.12,
+              0.12,
+              0.13
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "WATCH THE MAP'S DRONES\n1. RESET: the turrets come down and the depot (right) is refilled to 30.\n2. The 2 drones leave their station (left), take 5 materials each at the depot, fly round the wall by the route points and build the 3 turrets (6 s each), then fly home.\n3. +10 MATERIALS when the depot runs dry. SEND ZEDS to see the turrets shoot.\nBE ONE YOURSELF\n4. BE AN ENGINEER: +2 drones, +2 turrets (press again to stop).\n5. PLACE MY STATION: yours lands on the blue pad, with your 2 drones.\n6. MARK MY SITES: the 2 blue pads past the wall become your turret sites; your drones build them from the depot.\nMessages go to the console; drone_status there lists the road, depots, stations and turrets.",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.95,
+                      0.95,
+                      0.95
+                    ],
+                    "TextStrokeTransparency": 0.4,
+                    "TextWrapped": true,
+                    "TextXAlignment": "Left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Reset",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -175,
+                  1.2,
+                  -125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.3,
+              0.25
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Reset",
+            "UseLabel": "Reset"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "local CollectionService = game:GetService(\"CollectionService\")\n\nlocal function say(ctx, text)\n\tif ctx.player then ctx.Glacier.Tell(ctx.player, \"[drones] \" .. text) end\nend\n\n-- Behavior: RESET the engineer demo (Dev_Baseplate). Every turret on the\n-- demo's sites, and on sites players marked here, comes down; the depot is\n-- filled back to 30. The drones then build them all again.\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G, demo = ctx.Glacier, ctx.instance.Parent\n\t\t\tlocal n = 0\n\t\t\tfor _, d in ipairs(demo:GetChildren()) do\n\t\t\t\tif CollectionService:HasTag(d, \"TurretSite\") and G.ClearTurretSite(d) then n += 1 end\n\t\t\tend\n\t\t\tfor _, site in ipairs(CollectionService:GetTagged(\"TurretSite\")) do\n\t\t\t\tif site:GetAttribute(\"DevDemo\") == true and G.ClearTurretSite(site) then n += 1 end\n\t\t\tend\n\t\t\tlocal depot = demo:FindFirstChild(\"Depot\")\n\t\t\tif depot then G.DepotAdd(depot, 30 - (G.DepotStock(depot) or 0)) end\n\t\t\tsay(ctx, (\"%d turret sites emptied, the depot holds 30 -- watch the drones.\"):format(n))\n\t\tend,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "RESET",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "AddMaterials",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -169,
+                  1.2,
+                  -125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.7,
+              0.35
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Add 10",
+            "UseLabel": "+10 Materials"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "local CollectionService = game:GetService(\"CollectionService\")\n\nlocal function say(ctx, text)\n\tif ctx.player then ctx.Glacier.Tell(ctx.player, \"[drones] \" .. text) end\nend\n\n-- Behavior: +10 MATERIALS in the demo's depot (Dev_Baseplate).\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G, demo = ctx.Glacier, ctx.instance.Parent\n\t\t\tlocal depot = demo:FindFirstChild(\"Depot\")\n\t\t\tif not depot then return end\n\t\t\tlocal now = G.DepotAdd(depot, 10)\n\t\t\tsay(ctx, (\"The depot holds %d.\"):format(now or G.DepotStock(depot) or 0))\n\t\tend,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "+10 MATERIALS",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "SendZeds",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -163,
+                  1.2,
+                  -125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.75,
+              0.55,
+              0.2
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Send",
+            "UseLabel": "Send Zeds"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "local CollectionService = game:GetService(\"CollectionService\")\n\nlocal function say(ctx, text)\n\tif ctx.player then ctx.Glacier.Tell(ctx.player, \"[drones] \" .. text) end\nend\n\n-- Behavior: SEND ZEDS at the demo's turrets (Dev_Baseplate): 3, past the\n-- turret line, walking in.\nlocal KIND = \"zed\"\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G = ctx.Glacier\n\t\t\tlocal made, why = 0, nil\n\t\t\tfor i = -1, 1 do\n\t\t\t\tlocal at = Vector3.new(-160 + i * 8, 3, -242)\n\t\t\t\tlocal npc, err = G.SpawnNPC(KIND, CFrame.lookAt(at, at + Vector3.new(0, 0, 1)))\n\t\t\t\tif npc then made += 1 else why = err end\n\t\t\tend\n\t\t\tif made > 0 then\n\t\t\t\tsay(ctx, (\"%d zeds sent at the turrets.\"):format(made))\n\t\t\telse\n\t\t\t\tsay(ctx, \"No zeds: \" .. tostring(why or \"?\") .. \" (the zed comes with Entropy Station).\")\n\t\t\tend\n\t\tend,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "SEND ZEDS",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "BeEngineer",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -157,
+                  1.2,
+                  -125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.55,
+              0.85
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Toggle",
+            "UseLabel": "Be An Engineer"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "local CollectionService = game:GetService(\"CollectionService\")\n\nlocal function say(ctx, text)\n\tif ctx.player then ctx.Glacier.Tell(ctx.player, \"[drones] \" .. text) end\nend\n\n-- Behavior: BE AN ENGINEER (Dev_Baseplate), on and off: +2 drones and +2\n-- turrets as a class bonus (Glacier.SetClassBonus), as gear would give.\nlocal SOURCE = \"dev_engineer\"\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G, plr = ctx.Glacier, ctx.player\n\t\t\tif not plr then return end\n\t\t\tlocal on = plr:GetAttribute(\"DevEngineer\") ~= true\n\t\t\tG.SetClassBonus(plr, SOURCE, on and { engineer = { drones = 2, turrets = 2 } } or nil)\n\t\t\tplr:SetAttribute(\"DevEngineer\", on or nil)\n\t\t\tsay(ctx, on and \"You are an engineer: +2 drones, +2 turrets. Next: PLACE MY STATION.\"\n\t\t\t\tor \"Not an engineer any more: your drones are put away.\")\n\t\tend,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "BE AN ENGINEER",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "PlaceStation",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -151,
+                  1.2,
+                  -125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.55,
+              0.85
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Place",
+            "UseLabel": "Place My Station"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "local CollectionService = game:GetService(\"CollectionService\")\n\nlocal function say(ctx, text)\n\tif ctx.player then ctx.Glacier.Tell(ctx.player, \"[drones] \" .. text) end\nend\n\n-- Behavior: PLACE MY STATION on the demo's blue pad (Dev_Baseplate). Yours\n-- moves there if you have one already.\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G, plr, demo = ctx.Glacier, ctx.player, ctx.instance.Parent\n\t\t\tlocal pad = demo:FindFirstChild(\"YourStationPad\")\n\t\t\tif not (plr and pad) then return end\n\t\t\tlocal ok, why = G.EngineerCan(plr, \"station\")\n\t\t\tif not ok then\n\t\t\t\t-- One already: moved here instead.\n\t\t\t\tfor _, station in ipairs(CollectionService:GetTagged(\"DroneStation\")) do\n\t\t\t\t\tif station:GetAttribute(\"Owner\") == plr.UserId and station:GetAttribute(\"EngineerMade\") == true then\n\t\t\t\t\t\tstation:Destroy()\n\t\t\t\t\t\tok = true\n\t\t\t\t\tend\n\t\t\t\tend\n\t\t\t\tif not ok then\n\t\t\t\t\tsay(ctx, tostring(why or \"You cannot place one\") .. \" -- press BE AN ENGINEER first.\")\n\t\t\t\t\treturn\n\t\t\t\tend\n\t\t\tend\n\t\t\tlocal top = pad.Position + Vector3.new(0, pad.Size.Y / 2, 0)\n\t\t\tlocal station, err = G.PlaceDroneStation(plr, CFrame.new(top))\n\t\t\tif station then\n\t\t\t\tsay(ctx, \"Your station is on the blue pad, with your drones. Next: MARK MY SITES.\")\n\t\t\telse\n\t\t\t\tsay(ctx, tostring(err))\n\t\t\tend\n\t\tend,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "PLACE MY STATION",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "MarkSites",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -145,
+                  1.2,
+                  -125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.55,
+              0.85
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Mark",
+            "UseLabel": "Mark My Sites"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "local CollectionService = game:GetService(\"CollectionService\")\n\nlocal function say(ctx, text)\n\tif ctx.player then ctx.Glacier.Tell(ctx.player, \"[drones] \" .. text) end\nend\n\n-- Behavior: MARK MY SITES on the demo's two blue pads past the wall\n-- (Dev_Baseplate): your turret sites, which your drones build from the depot.\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G, plr, demo = ctx.Glacier, ctx.player, ctx.instance.Parent\n\t\t\tif not plr then return end\n\t\t\tlocal made, why = 0, nil\n\t\t\tfor _, name in ipairs({ \"YourSitePad1\", \"YourSitePad2\" }) do\n\t\t\t\tlocal pad = demo:FindFirstChild(name)\n\t\t\t\tif pad then\n\t\t\t\t\tlocal site, err = G.MarkTurretSite(plr, pad.Position + Vector3.new(0, pad.Size.Y / 2, 0))\n\t\t\t\t\tif site then\n\t\t\t\t\t\tsite:SetAttribute(\"DevDemo\", true)\n\t\t\t\t\t\tmade += 1\n\t\t\t\t\telse\n\t\t\t\t\t\twhy = err\n\t\t\t\t\tend\n\t\t\t\tend\n\t\t\tend\n\t\t\tif made > 0 then\n\t\t\t\tsay(ctx, (\"%d turret sites marked: your drones go to the depot and build them.\"):format(made))\n\t\t\telse\n\t\t\t\tsay(ctx, tostring(why or \"No sites marked\") .. (G.EngineerCan(plr, \"site\") and \"\" or \" -- press BE AN ENGINEER first.\"))\n\t\t\tend\n\t\tend,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "MARK MY SITES",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "YourStationPad",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              5,
+              0.1,
+              5
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -160,
+                  0.25,
+                  -150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.5,
+              0.95
+            ],
+            "Material": "Neon",
+            "Transparency": 0.5,
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "YOUR STATION",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "YourSitePad1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              5,
+              0.1,
+              5
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -188,
+                  0.25,
+                  -216
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.5,
+              0.95
+            ],
+            "Material": "Neon",
+            "Transparency": 0.5,
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "YOUR SITE",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "YourSitePad2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              5,
+              0.1,
+              5
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -132,
+                  0.25,
+                  -216
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.5,
+              0.95
+            ],
+            "Material": "Neon",
+            "Transparency": 0.5,
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          -16
+                        ],
+                        [
+                          1,
+                          -16
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          0,
+                          8
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "YOUR SITE",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.4
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }

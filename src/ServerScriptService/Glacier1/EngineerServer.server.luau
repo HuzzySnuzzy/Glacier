@@ -879,6 +879,20 @@ function API.RemoveSite(site)
 	return true
 end
 
+-- The turret on a site taken down, the site kept: empty again, so a drone
+-- comes to build it once more.
+function API.ClearSite(site)
+	if not (typeof(site) == "Instance" and CollectionService:HasTag(site, TAG.site)) then return false end
+	local turret = turretOfSite[site]
+	if turret then turret:Destroy() end
+	turretOfSite[site] = nil
+	site:SetAttribute("TurretBuilt", nil)
+	if site:IsA("BasePart") and site.Name == "TurretSite" and site:GetAttribute("Owner") ~= nil then
+		site.Transparency = 0.6
+	end
+	return true
+end
+
 -- The site (and turret) of an engineer nearest `position`, within `radius`.
 function API.SiteNear(plr, position, radius)
 	local best, bestD = nil, radius or 6
