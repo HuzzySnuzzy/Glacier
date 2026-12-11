@@ -60,7 +60,15 @@ function BulletSounds.Impact(pos, material, isBody)
 		if r.key == key and (r.pos - pos).Magnitude < SAME_NEAR then return end
 	end
 	table.insert(recent, { t = now, pos = pos, key = key })
-	Sounds.PlayAt(key, pos, 0.92 + math.random() * 0.16)
+	local asset, usedKey = Sounds.PlayAt(key, pos, 0.92 + math.random() * 0.16)
+	-- cl_debug_impact_sounds: what each impact was and what it played.
+	if Config.cl_debug_impact_sounds == true then
+		local name = typeof(material) == "EnumItem" and material.Name or tostring(material)
+		print(("[impact] %s%s -> %s -> %s%s"):format(isBody and "body" or name,
+			isBody and "" or (" (" .. ImpactEffects.SurfaceOf(material, false) .. ")"), key,
+			tostring(asset or "nothing"):gsub("rbxassetid://", ""),
+			(usedKey and usedKey ~= key) and (" -- FALLBACK " .. usedKey) or ""))
+	end
 end
 
 -- Someone else's round from `from` to `to`: a whiz, now and then, if it

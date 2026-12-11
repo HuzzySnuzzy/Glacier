@@ -717,6 +717,7 @@ Define("cl_impactParticles", 8, FCVAR.CLIENT)          -- how many: 8 as ImpactE
 Define("cl_impactBlood", true, FCVAR.CLIENT)           -- blood on hits to bodies (off: a plain puff)
 Define("cl_bullet_impact_sounds", true, FCVAR.CLIENT)  -- a sound where rounds land, by what they hit
 Define("cl_bullet_whiz", true, FCVAR.CLIENT)           -- others' rounds going by close whiz past now and then
+Define("cl_debug_impact_sounds", false, FCVAR.CLIENT)  -- print each impact: what it hit, the sound key, the id it played
 Define("cl_muzzleflash", true, FCVAR.CLIENT)           -- guns flash at the muzzle (Player/MuzzleFlash)
 Define("cl_muzzleflash_light", true, FCVAR.CLIENT)     -- ...and light up what is around them
 Define("cl_bulletHoles", true, FCVAR.CLIENT)

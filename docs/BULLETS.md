@@ -533,10 +533,19 @@ and `impact_flesh`; every surface is matched to the nearest
 
 `ImpactEffects.MATERIAL_SOUNDS` sets a few materials apart from their
 surface: Pebble and Mud dirt, Neon and ForceField glass, Rubber, Leather,
-Cardboard and Salt sand. A set that won't load falls back (glass, metal,
-wood and dirt to concrete; sand and flesh to dirt). A shotgun's pellets
-landing together are a few sounds, not eight, and one too far off to hear
-isn't played.
+Cardboard and Salt sand. A set never falls back to another when its ids
+won't load -- flesh never sounds like dirt. A shotgun's pellets landing
+together are a few sounds, not eight, and one too far off to hear isn't
+played.
+
+**When a sound is wrong:** `sound_check impact` lists every impact set's
+ids, whether each loads (ok / BAD / checking) and what the key plays;
+`cl_debug_impact_sounds 1` prints each impact as it happens -- what it hit,
+its surface, the key and the id it played. A BAD id is one Roblox won't
+load here: taken down, still in moderation, or not allowed in this
+experience (its permissions on the Creator Dashboard). Every sound key's
+ids are loaded as the client starts, and a sound plays once its asset has
+loaded, so a first play is on time.
 
 **Whizzes.** Someone else's round -- a player's or an NPC's -- going past
 within 6 studs of your head whizzes past now and then (7 in 10, at most
@@ -565,6 +574,7 @@ passed nearest, louder the closer. Your own rounds never whiz.
 | `cl_impactBlood` | 1 | blood on hits to bodies (off: a plain puff) |
 | `cl_bullet_impact_sounds` | 1 | a sound where rounds land, by what they hit |
 | `cl_bullet_whiz` | 1 | others' rounds going by close whiz past now and then |
+| `cl_debug_impact_sounds` | 0 | print each impact: what it hit, the key, the id it played |
 | `sv_penetration` | 1 | 0: every bullet stops at the first thing it hits |
 | `sv_penetration_scale` | 1 | every weapon's power, times this (cheat) |
 | `sv_penetration_body` | 2.5 | power a body costs a round going through it |

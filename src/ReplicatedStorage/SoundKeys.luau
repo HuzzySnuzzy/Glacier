@@ -45,15 +45,16 @@ SoundKeys.Defs = {
 	splash       = { ids = {"rbxasset://sounds/impact_water.mp3"}, volume = 0.7, range = 90 },
 	-- BULLET IMPACTS, one of a set at random where a round lands (Player/
 	-- BulletSounds), the surface's set (ImpactEffects.SOUNDS: every material
-	-- matched to the nearest). Each falls back toward concrete when its own
-	-- won't load.
+	-- matched to the nearest). No fallback to another set when one won't
+	-- load: flesh must never sound like dirt -- `sound_check impact` shows
+	-- which ids load.
 	impact_concrete = { ids = { "rbxassetid://131554175554758", "rbxassetid://78578946566141", "rbxassetid://91269662967532" }, volume = 0.65, range = 70 },
-	impact_glass    = { ids = { "rbxassetid://93748663519982", "rbxassetid://99255639682760", "rbxassetid://122511104023124" }, volume = 0.7, range = 70, fallback = "impact_concrete" },
-	impact_metal    = { ids = { "rbxassetid://98609496290942", "rbxassetid://93157546246483", "rbxassetid://110295421669790", "rbxassetid://79474907970393" }, volume = 0.7, range = 80, fallback = "impact_concrete" },
-	impact_wood     = { ids = { "rbxassetid://100725736694571", "rbxassetid://131036980739699", "rbxassetid://79898560742269" }, volume = 0.65, range = 70, fallback = "impact_concrete" },
-	impact_sand     = { ids = { "rbxassetid://109671418379503", "rbxassetid://104300505318787" }, volume = 0.6, range = 55, fallback = "impact_dirt" },
-	impact_dirt     = { ids = { "rbxassetid://72423161893546" }, volume = 0.6, range = 55, fallback = "impact_concrete" },
-	impact_flesh    = { ids = { "rbxassetid://121630173864664", "rbxassetid://137127080014551" }, volume = 0.7, range = 60, fallback = "impact_dirt" },
+	impact_glass    = { ids = { "rbxassetid://93748663519982", "rbxassetid://99255639682760", "rbxassetid://122511104023124" }, volume = 0.7, range = 70 },
+	impact_metal    = { ids = { "rbxassetid://98609496290942", "rbxassetid://93157546246483", "rbxassetid://110295421669790", "rbxassetid://79474907970393" }, volume = 0.7, range = 80 },
+	impact_wood     = { ids = { "rbxassetid://100725736694571", "rbxassetid://131036980739699", "rbxassetid://79898560742269" }, volume = 0.65, range = 70 },
+	impact_sand     = { ids = { "rbxassetid://109671418379503", "rbxassetid://104300505318787" }, volume = 0.6, range = 55 },
+	impact_dirt     = { ids = { "rbxassetid://72423161893546" }, volume = 0.6, range = 55 },
+	impact_flesh    = { ids = { "rbxassetid://121630173864664", "rbxassetid://137127080014551" }, volume = 0.7, range = 60 },
 	-- A round going by close to you, someone else's: now and then (Player/BulletSounds).
 	bullet_whiz     = { ids = { "rbxassetid://108893721768018", "rbxassetid://120992871261386", "rbxassetid://92387458125824", "rbxassetid://107896098783996", "rbxassetid://102419286509601", "rbxassetid://98869219249636" }, volume = 0.75, range = 30 },
 

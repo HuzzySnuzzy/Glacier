@@ -147,8 +147,38 @@ local function resolveKey(key, pick, depth)
 end
 
 local function pickSample(key)
-	local asset, def = resolveKey(key, true)
-	return asset, def
+	local asset, def, usedKey = resolveKey(key, true)
+	return asset, def, usedKey
+end
+
+-- PLAYED ONCE IT HAS LOADED. An AudioPlayer handed a new Asset and told to
+-- Play at once plays nothing, or late, until the asset is in -- so a pooled
+-- player switched to a sound not heard yet missed it, and every first play
+-- of a sound was a gamble. Waits up to a quarter second for it.
+local function playWhenReady(p)
+	local okReady, ready = pcall(function() return p.IsReady end)
+	if not okReady or ready then
+		p:Play()
+		return
+	end
+	local asset = p.Asset
+	local done = false
+	local conn
+	conn = p:GetPropertyChangedSignal("IsReady"):Connect(function()
+		if done or not p.IsReady then return end
+		done = true
+		conn:Disconnect()
+		if p.Asset == asset then
+			p.TimePosition = 0
+			p:Play()
+		end
+	end)
+	task.delay(0.25, function()
+		if done then return end
+		done = true
+		conn:Disconnect()
+		if p.Asset == asset then p:Play() end
+	end)
 end
 
 local warned = {}
@@ -236,7 +266,7 @@ local function play(id, volume, pitch)
 	p.PlaybackSpeed = scaled(math.clamp(pitch, 0.05, 20))
 	-- AudioPlayer:Play() resumes from TimePosition; Sound:Play() rewound.
 	p.TimePosition = 0
-	p:Play()
+	playWhenReady(p)
 	return p
 end
 
@@ -269,20 +299,82 @@ function Sounds.PlayAt(key, position, pitch, volScale)
 	if not worldPool[1] then return end
 	if Config.cl_soundsEnabled == false then return end
 
-	local id, def = pickSample(key)
+	local id, def, usedKey = pickSample(key)
 	if not id then return end
 
 	local slot = acquireWorld(def.range)
 	slot.att.Position = position
 
 	local p = slot.player
+	p:Stop()
 	p.Asset = id
 	p.Volume = math.clamp(
 		def.volume * (volScale or 1) * (Config.volume or 1), 0, 10)
 	p.PlaybackSpeed = scaled(math.clamp(pitch or 1, 0.05, 20))
 	p.TimePosition = 0
-	p:Play()
+	playWhenReady(p)
+	return id, usedKey
 end
+
+--------------------------------------------------------------------
+-- CHECKING
+--------------------------------------------------------------------
+
+-- Each id of every key, checked (and so loaded) as the client starts,
+-- rather than the first time each is wanted: a sound's first play is
+-- then on time, and a dead id is known before it is needed.
+local function prewarm()
+	task.spawn(function()
+		local n = 0
+		for _, def in pairs(SoundKeys.Defs) do
+			for _, id in ipairs(def.ids or {}) do
+				local asset = AssetId.Resolve(id)
+				if asset and not assetState[asset] then
+					checkAsset(asset)
+					n += 1
+					if n % 8 == 0 then task.wait() end
+				end
+			end
+		end
+	end)
+end
+
+-- What `key` plays now: each id and whether it loads, and the key it ends
+-- up on (its own, or a fallback's).
+function Sounds.Describe(key)
+	local def = SoundKeys.Defs[key]
+	if not def then return nil end
+	local states = {}
+	for _, id in ipairs(def.ids or {}) do
+		local asset = AssetId.Resolve(id)
+		local state = asset and (assetState[asset] or "unchecked") or "not an id"
+		table.insert(states, ("%s %s"):format(tostring(asset or id):gsub("rbxassetid://", ""), state == "bad" and "BAD" or state))
+	end
+	local _, _, usedKey = resolveKey(key, false)
+	return states, usedKey
+end
+
+Config.Command("sound_check", {
+	args = { "string?" },
+	help = "sound_check [filter] -- each sound key's ids, whether each loads (ok / BAD / checking), and what the key plays",
+	run = function(ctx, filter)
+		local keys = {}
+		for key in pairs(SoundKeys.Defs) do
+			if not filter or string.find(string.lower(key), string.lower(filter), 1, true) then table.insert(keys, key) end
+		end
+		table.sort(keys)
+		local lines = { ("[sounds] %d key(s)%s"):format(#keys, filter and (" matching " .. filter) or "") }
+		for _, key in ipairs(keys) do
+			local states, usedKey = Sounds.Describe(key)
+			if states then
+				local plays = (usedKey == nil and "nothing") or (usedKey == key and "its own") or ("FALLBACK " .. tostring(usedKey))
+				table.insert(lines, ("  %s -> %s:  %s"):format(key, plays, table.concat(states, ", ")))
+			end
+		end
+		if ctx and ctx.reply then ctx.reply(table.concat(lines, "\n")) else print(table.concat(lines, "\n")) end
+		return true
+	end,
+})
 
 --------------------------------------------------------------------
 -- NETWORK
@@ -328,6 +420,7 @@ end
 
 function Sounds.Init()
 	if pool[1] then return end
+	prewarm()
 
 	graph = Instance.new("Folder")
 	graph.Name = "GlacierAudio"
