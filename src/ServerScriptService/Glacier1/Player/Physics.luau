@@ -743,6 +743,24 @@ function Physics.Step(deltaTime)
 		State.coyoteTimer = 0
 		State.duckLift = 0
 
+		-- Crouch here means "fly down", not a stance. The section that stands
+		-- you back up (below) never runs in noclip, so a crouch that began
+		-- here would be held -- the crouch animation and the low view --
+		-- until noclip was turned off. No stance in noclip: standing height,
+		-- and you come out of it standing.
+		State.isCrouching = false
+		State.isProne = false
+		State.wantsStand = false
+		State.landLockUntil = nil
+		State.prevCrouchStance = false
+		if math.abs(body.Size.Y - defaultSize.Y) > EPS then
+			body.Size = defaultSize
+		end
+		State.isInStanceTransition = false
+		State.duckFraction = 0
+		State.isDucked = false
+		State.isProneStance = false
+
 		Commit(body, pos, vel, deltaTime)
 		return
 	end
