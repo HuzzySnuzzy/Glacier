@@ -370,7 +370,10 @@ function Crosshair.Update(deltaTime)
 	-- of ours -- but a charge weapon's charge and the rogue's stealth bars
 	-- stay, under the middle, over the scope's picture (DisplayOrder 50 >
 	-- the scope's 45).
-	if State.scoped == true then
+	-- Faded out as the scope comes in (State.scopeFade), not cut: gone
+	-- once it is all the way.
+	local scopeFade = math.clamp(tonumber(State.scopeFade) or 0, 0, 1)
+	if scopeFade >= 0.999 then
 		for _, f in ipairs({ top, bottom, left, right, dot }) do
 			f.Visible = false
 		end
@@ -418,7 +421,7 @@ function Crosshair.Update(deltaTime)
 	local length    = (Config.cl_crosshairsize or 7) * scale
 	local baseGap   = (Config.cl_crosshairgap or 4) * scale
 	local colour    = Config.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
-	local alpha     = 1 - (Config.cl_crosshairalpha or 1) * (1 - sprintFade)
+	local alpha     = 1 - (Config.cl_crosshairalpha or 1) * (1 - sprintFade) * (1 - scopeFade)
 
 	-- ---- gap ----
 	local gap = baseGap
@@ -457,7 +460,7 @@ function Crosshair.Update(deltaTime)
 		bar.BackgroundColor3 = colour
 		bar.BackgroundTransparency = alpha
 		bar.Outline.Thickness = outlineThickness
-		bar.Outline.Transparency = sprintFade
+		bar.Outline.Transparency = 1 - (1 - sprintFade) * (1 - scopeFade)
 		bar.Visible = true
 	end
 

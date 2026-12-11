@@ -270,8 +270,12 @@ scope = {
 ```
 
 **While in:**
-- The crosshair is hidden; a charge weapon's charge bar (and the rogue's
-  stealth bar) stays, over the picture.
+- The crosshair fades out as you go in (and back as you come out); a
+  charge weapon's charge bar (and the rogue's stealth bar) stays, over the
+  picture.
+- The overlay grows from a little smaller to its full size and fades in
+  over the last part of the zoom, and shrinks and fades the same way out:
+  quick and slight.
 - The view narrows smoothly and the mouse slows.
 - The view holds steady: the camera bob and strafe roll shrink by as much
   as the zoom magnifies them, and the eye stops following the body's

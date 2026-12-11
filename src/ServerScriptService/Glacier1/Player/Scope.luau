@@ -146,25 +146,46 @@ end
 
 local laidFor = nil   -- the screen size and look the overlay was last laid out for
 
-local function showOverlay(sc, on)
+-- HOW MUCH OF IT SHOWS (0..1): it grows from GROW_FROM of its size to its
+-- full size and fades in as you go in, and shrinks and fades the same way
+-- out -- quick, a small touch. Laid out again only while it moves.
+local GROW_FROM = 0.82
+local shownAmount = -1
+
+local function showOverlay(sc, amount)
 	buildGui()
+	local on = amount > 0
 	if gui.Enabled ~= on then gui.Enabled = on end
-	if not on then return end
+	if not on then
+		shownAmount = -1
+		return
+	end
 	local view = cam.ViewportSize
 	local useImage = sc.image ~= nil
 	local key = ("%d|%d|%s|%s|%s|%s"):format(view.X, view.Y, tostring(sc.image), tostring(useImage), tostring(sc.sideBars),
 		tostring(sc.scale))
-	if laidFor == key then return end   -- laid out already: nothing to move
-	laidFor = key
+	if laidFor == key and shownAmount == amount then return end   -- laid out already: nothing to move
+	laidFor, shownAmount = key, amount
 
-	local size = math.floor(math.min(view.X, view.Y) * (sc.scale or 1))
+	local e = 1 - (1 - amount) ^ 3   -- eased out: quick, then settling
+	local full = math.min(view.X, view.Y) * (sc.scale or 1)
+	local size = math.floor(full * (GROW_FROM + (1 - GROW_FROM) * e))
+	local fade = 1 - e
 	local square = gui:FindFirstChild("Square")
 	square.Size = UDim2.fromOffset(size, size)
 	lens.Visible = not useImage
 	-- From the circle (0.47 of the square out) past the corner (0.707).
-	lens:FindFirstChild("Edge").Thickness = math.ceil(size * 0.25)
+	local edge = lens:FindFirstChild("Edge")
+	edge.Thickness = math.ceil(size * 0.25)
+	edge.Transparency = fade
+	for _, line in ipairs(lens:GetChildren()) do
+		if line:IsA("Frame") then line.BackgroundTransparency = fade end
+	end
 	picture.Visible = useImage
-	if useImage then picture.Image = sc.image end
+	if useImage then
+		picture.Image = sc.image
+		picture.ImageTransparency = fade
+	end
 
 	-- Left, right, top, bottom of the square, each a pixel over its edge.
 	local sideW = math.max(math.ceil((view.X - size) / 2), 0) + 1
@@ -177,6 +198,7 @@ local function showOverlay(sc, on)
 	}
 	for i, side in ipairs(sides) do
 		side.AnchorPoint, side.Position, side.Size = layout[i][1], layout[i][2], layout[i][3]
+		side.BackgroundTransparency = fade
 		side.Visible = sc.sideBars and ((i <= 2 and view.X > size) or (i > 2 and view.Y > size))
 	end
 end
@@ -318,13 +340,19 @@ function Scope.Update(deltaTime)
 		State.scopeSensitivity = 1 + (sc.sensitivity - 1) * e
 		State.scoped = level > 0
 		State.scopeHideViewmodel = sc.hideViewmodel and progress >= 0.9
-		showOverlay(sc, sc.overlay and level > 0 and progress >= 0.9)
+		-- The crosshair fades out over the first part of the way in (and
+		-- back over the last part of the way out); the overlay grows in over
+		-- the last part.
+		State.scopeFade = math.clamp(progress / 0.4, 0, 1)
+		showOverlay(sc, sc.overlay and math.clamp((progress - 0.55) / 0.45, 0, 1) or 0)
 	else
 		State.scopeFov = nil
 		State.scopeSensitivity = nil
 		State.scoped = false
 		State.scopeHideViewmodel = false
+		State.scopeFade = 0
 		if gui and gui.Enabled then gui.Enabled = false end
+		shownAmount = -1
 	end
 	Scope.debugLast = { level = level, progress = progress, fov = State.scopeFov, down = down,
 		blocked = blocked and (not sc and "no scope" or not alive and "dead" or State.isReloading and "reloading"
