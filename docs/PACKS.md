@@ -39,6 +39,13 @@ asset: PackServer skips the asset in PackList, so your edits are what plays.
 With it off, the original loads from Roblox as before. A pack is code, so
 insert only packs you trust.
 
+**One of each pack.** A pack whose name is already installed is left out,
+wherever it comes from, and the output says so: a copy in
+`ServerStorage.Packs` with Autoload on stops PackList's copy of the same pack
+loading over it even without its `SourceAssetId` (or with another), an
+asset listed twice installs once, and a second local copy of a pack is left
+out. `pack_load` says "already installed" for either.
+
 Every pack goes through the same install, so a pack that works from the repo
 works from an asset ID.
 

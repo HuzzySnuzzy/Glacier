@@ -57,6 +57,12 @@
 -- the copy installs, PackList's entry for the same asset is skipped, so your
 -- edits are not overwritten by the original. Off, the original loads as usual.
 --
+-- ONE OF EACH PACK. A pack whose name is already installed is left out,
+-- wherever it comes from: a copy of the base pack in ServerStorage.Packs
+-- (imported to edit, ticked to autoload) stops the same pack in PackList
+-- loading over it -- with or without its SourceAssetId -- and an asset
+-- listed twice, or a second local copy, is installed once. Said in the log.
+--
 -- A LATER PACK WINS. Something already installed under the same name is
 -- replaced, with a warning, so an override pack goes after what it overrides.
 --
@@ -575,12 +581,28 @@ local function install(root, source)
 	return pack
 end
 
+-- The pack installed under `name`, if one is.
+local function installedNamed(name)
+	name = string.lower(tostring(name))
+	for _, p in ipairs(installed) do
+		if string.lower(p.name) == name then return p end
+	end
+	return nil
+end
+
+local loadedIds = {}   -- [asset id] = the pack's name, once installed from it
+
 -- LoadAsset wraps what was published in a Model of its own: the pack is that
 -- wrapper's only child -- or the wrapper itself, when what was published was
 -- the pack's contents rather than the pack.
+-- Returns the pack; or nil, why, and true when it was left out only because
+-- it is installed already.
 local function loadAsset(id)
 	id = tonumber(id)
 	if not id then return nil, "an asset ID is a number" end
+	if loadedIds[id] then
+		return nil, ("asset %d is installed already (%s)"):format(id, loadedIds[id]), true
+	end
 
 	local ok, wrapper = pcall(InsertService.LoadAsset, InsertService, id)
 	if not ok then
@@ -591,9 +613,20 @@ local function loadAsset(id)
 	local children = wrapper:GetChildren()
 	if #children == 1 and not KNOWN[children[1].Name] then root = children[1] end
 
+	-- The same pack installed already -- your copy of it in ServerStorage --
+	-- is not loaded over.
+	local meta = readMeta(root)
+	local same = installedNamed(meta.Name or root.Name)
+	if same then
+		wrapper:Destroy()
+		return nil, ("asset %d is %s, installed already (%s) -- left out, so it isn't loaded over it")
+			:format(id, same.name, same.source), true
+	end
+
 	local ok2, pack = pcall(install, root, "asset " .. id)
 	wrapper:Destroy()
 	if not ok2 then return nil, ("asset %d failed to install: %s"):format(id, tostring(pack)) end
+	loadedIds[id] = pack.name
 	return pack
 end
 
@@ -628,6 +661,9 @@ if localPacks then
 			if not on then
 				available[name:lower()] = { name = name, root = root, meta = meta }
 				print(("[Packs] %s is off -- `pack_load %s` installs it"):format(name, name))
+			elseif installedNamed(name) then
+				warn(("[Packs] ServerStorage.Packs.%s is %s, installed already from another copy -- left out")
+					:format(root.Name, name))
 			else
 				local sourceId = tonumber(root:GetAttribute("SourceAssetId"))
 				-- One broken pack is reported and skipped; it must not take
@@ -637,6 +673,7 @@ if localPacks then
 					warn(("[Packs] %s failed to install: %s"):format(root.Name, tostring(err)))
 				elseif sourceId then
 					standIns[sourceId] = name
+					loadedIds[sourceId] = name
 				end
 			end
 		end
@@ -657,9 +694,13 @@ task.spawn(function()
 		if copy then
 			print(("[Packs] asset %s: using its copy in ServerStorage.Packs (%s) instead"):format(tostring(id), copy))
 		else
-			local ok, pack, err = pcall(loadAsset, id)
+			local ok, pack, err, already = pcall(loadAsset, id)
 			if not ok then err = pack end
-			if not (ok and pack) then warn("[Packs] " .. tostring(err)) end
+			if ok and already then
+				print("[Packs] " .. tostring(err))
+			elseif not (ok and pack) then
+				warn("[Packs] " .. tostring(err))
+			end
 			-- A Roblox pack's own systems start as soon as it is in.
 			startSystems()
 		end
@@ -754,6 +795,9 @@ Config.Command("pack_load", {
 			wanted = match:lower()
 		end
 		local entry = available[wanted]
+		if entry and installedNamed(entry.name) then
+			return false, ("%s is already installed (%s)"):format(entry.name, installedNamed(entry.name).source)
+		end
 		if entry then
 			local ok, result = pcall(install, entry.root, "local")
 			if not ok then return false, ("%s failed to install: %s"):format(entry.name, tostring(result)) end
