@@ -1276,17 +1276,19 @@ local WeaponScope = require(ReplicatedStorage:WaitForChild("WeaponScope"))
 local ScopeRemote = ensureRemote("ScopeSignal")
 local scopes = {}   -- [player] = { level, since (game time), weapon }
 
+-- OUT is kept a moment (endedAt): a bolt action leaves the scope as it
+-- fires, and the client's "out" arrives BEFORE the shot it fired scoped.
 ScopeRemote.OnServerEvent:Connect(function(p, level, weapon)
 	level = tonumber(level) or 0
+	local cur = scopes[p]
 	if level > 0 and type(weapon) == "string" then
-		local cur = scopes[p]
-		if cur and cur.weapon == weapon then
+		if cur and cur.weapon == weapon and not cur.endedAt then
 			cur.level = level
 		else
 			scopes[p] = { level = level, since = GameClock.Now(), weapon = weapon }
 		end
-	else
-		scopes[p] = nil
+	elseif cur and not cur.endedAt then
+		cur.endedAt = GameClock.Now()
 	end
 end)
 Players.PlayerRemoving:Connect(function(p) scopes[p] = nil end)
@@ -1300,12 +1302,18 @@ Players.PlayerRemoving:Connect(function(p) scopes[p] = nil end)
 -- weapon, allowing SCOPE_SLACK of jitter; a claim of none (a wider spread)
 -- always is. No claim: the server's own clock, as before.
 local SCOPE_SLACK = 0.3
+local SCOPE_GRACE = 0.4   -- a shot this soon after the scope went out was fired in it
 local function scopedFor(p, s, claimed)
 	local sc = WeaponScope.Of(s)
 	local st = scopes[p]
 	if not (sc and st and st.weapon == s.name) then return false end
-	local held = GameClock.Now() - st.since
+	local now = GameClock.Now()
 	if claimed == false then return false end
+	if st.endedAt then
+		-- Gone out: only a shot that says it was scoped, arriving just after.
+		if claimed ~= true or now - st.endedAt > SCOPE_GRACE then return false end
+	end
+	local held = (st.endedAt or now) - st.since
 	if claimed == true then return held >= sc.time * 0.8 - SCOPE_SLACK end
 	return held >= sc.time * 0.8
 end

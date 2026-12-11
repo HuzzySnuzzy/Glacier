@@ -324,6 +324,9 @@ local function fire(s, charge)
 	local moveSpeed = Visuals.lastSpeed or 0
 	local inacc = Recoil.inaccuracy(st, s,
 		moveSpeed, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s)
+	-- Scoped AS THE SPREAD WAS ROLLED: a bolt action drops out of the scope
+	-- as it fires (Scope.OnFire, below), before the shot is sent.
+	local scopedShot = Scope.Of(s) ~= nil and Scope.Settled()
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
 	State.spreadDegrees = math.deg(inacc)
@@ -346,8 +349,7 @@ local function fire(s, charge)
 	-- wire and the server rebuilds direction from its own recoil state, so a
 	-- modified client cannot zero its own spread.
 	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed, charge,
-		{ gt = State.gameTime, speed = moveSpeed, scoped = Scope.Of(s) ~= nil and Scope.Settled(),
-			spread = inacc })
+		{ gt = State.gameTime, speed = moveSpeed, scoped = scopedShot, spread = inacc })
 
 	return true
 end
