@@ -390,6 +390,7 @@ Define("sv_bullet_drop", 1, FCVAR.REPLICATED)                           -- of sv
 -- How they look (Player/Ballistics).
 Define("cl_bullet_trails", true, FCVAR.CLIENT)                          -- a faint trail behind every round in flight
 Define("cl_bullet_size", 1, FCVAR.CLIENT)                               -- rounds in flight drawn this many times their size
+Define("cl_shells", true, FCVAR.CLIENT)                                 -- spent shells thrown from guns that throw them
 Define("cl_scope_hold", false, FCVAR.CLIENT)                            -- alt fire zooms only while held (0: each press a step in, then out)
 -- Under the health bar, what last hurt you and how much (Player/Hud).
 Define("cl_hurtinfo", true, FCVAR.CLIENT)

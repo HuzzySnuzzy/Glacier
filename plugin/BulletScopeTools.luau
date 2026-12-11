@@ -20,8 +20,39 @@ local UI = require(script.Parent.UI)
 local CodeIndex = require(script.Parent.CodeIndex)
 local Registry = require(script.Parent.Registry)
 local WeaponSource = require(script.Parent.WeaponSource)
+local WeaponPreview = require(script.Parent.WeaponPreview)
 
 local BulletScopeTools = {}
+
+local SHELL_COLOURS = {
+	{ "brass", 205, 165, 75 }, { "steel", 170, 172, 178 }, { "red hull", 170, 40, 35 }, { "green hull", 60, 110, 60 },
+}
+
+-- One side of `shells` (fire or reload) as written: { marker, count, delay }.
+local function readSide(text)
+	if not text then return nil end
+	if text == "true" then return { count = 1, delay = 0 } end
+	return {
+		marker = string.match(text, "marker%s*=%s*\"([^\"]*)\""),
+		count = tonumber(string.match(text, "count%s*=%s*([%d%.]+)")) or 1,
+		delay = tonumber(string.match(text, "delay%s*=%s*([%d%.]+)")) or 0,
+	}
+end
+
+local function sideLiteral(side)
+	local parts = {}
+	if side.marker and side.marker ~= "" then table.insert(parts, "marker = " .. string.format("%q", side.marker)) end
+	table.insert(parts, "count = " .. WeaponSource.Number(math.max(math.floor(side.count or 1), 1)))
+	if (side.delay or 0) > 0 then table.insert(parts, "delay = " .. WeaponSource.Number(side.delay)) end
+	return "{ " .. table.concat(parts, ", ") .. " }"
+end
+
+-- The animation id the module gives `name`, as the preview loads it.
+local function animId(text, name)
+	local v = WeaponSource.Get(text, "viewmodelAnims." .. name)
+	local digits = v and string.match(v, "(%d%d%d%d+)")
+	return digits and ("rbxassetid://" .. digits) or nil
+end
 
 local GRAVITY = 72.7   -- sv_gravity's default, for the drop table
 local COLOURS = {
@@ -85,7 +116,7 @@ local function boolRow(sec, text, path, default, note, deps, ctx)
 end
 
 function BulletScopeTools.Section(body, ctx, deps, module)
-	local sec = UI.Section(body, "Bullet & scope", true)
+	local sec = UI.Section(body, "Bullet, shells & scope", true)
 	local text = CodeIndex.SourceOf(module) or ""
 	if not WeaponSource.Parse(text) then
 		UI.Label(sec, "Cannot read this module.", { color = "ErrorText" })
@@ -178,6 +209,160 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		boolRow(sec, text, "bullet.trail", true, "a faint streak behind it (tracer rounds always glow)", deps, ctx)
 		numberRow(sec, text, "tracer.chance", "1", "how often a round is a tracer (0..1): it glows and streaks", deps, ctx)
 		numberRow(sec, text, "tracer.width", "0.05", "a tracer's streak, studs", deps, ctx)
+	end
+
+	-- ---- spent shells ----
+	UI.Label(sec, "SHELLS", { small = true, bold = true })
+	local fireSide = readSide(WeaponSource.Get(text, "shells.fire"))
+	local reloadSide = readSide(WeaponSource.Get(text, "shells.reload"))
+	local mode = (fireSide and reloadSide) and "both" or fireSide and "fire" or reloadSide and "reload" or "none"
+	local r6 = UI.Row(sec)
+	UI.Label(r6, "Throws shells", { width = UDim.new(0, 130), small = true })
+	local MODES = { "none", "fire", "reload", "both" }
+	local LABEL = { none = "never", fire = "on each shot", reload = "on each reload", both = "on shots and reloads" }
+	UI.Button(r6, LABEL[mode], function()
+		local nextMode = MODES[(table.find(MODES, mode) or 1) % #MODES + 1]
+		local wantFire = nextMode == "fire" or nextMode == "both"
+		local wantReload = nextMode == "reload" or nextMode == "both"
+		local ok, err = true, nil
+		if wantFire and not fireSide then ok, err = deps.setField("shells.fire", "{ count = 1 }")
+		elseif not wantFire and fireSide then ok, err = deps.removeField("shells.fire") end
+		if ok and wantReload and not reloadSide then ok, err = deps.setField("shells.reload", "{ count = 1 }")
+		elseif ok and not wantReload and reloadSide then ok, err = deps.removeField("shells.reload") end
+		if ok and nextMode == "none" then ok, err = deps.removeField("shells") end
+		ctx.setStatus(ok and ("Shells: " .. LABEL[nextMode]) or tostring(err), not ok)
+		ctx.rebuild()
+	end, { width = 180, active = mode ~= "none" })
+
+	-- Each side: which animation event throws them (or the moment itself),
+	-- how many, how long after.
+	local function sideRows(key, side, animNames)
+		local title = key == "fire" and "On a shot" or "On a reload"
+		UI.Label(sec, title .. (side.marker and (": when the animation reaches \"" .. side.marker .. "\"")
+			or (key == "fire" and ": the moment it fires" or ": as the reload starts")), { small = true, dim = true })
+		-- The events its animation(s) have, to pick from.
+		local found, reading, missing = {}, false, true
+		for _, name in ipairs(animNames) do
+			local id = animId(text, name)
+			if id then
+				missing = false
+				local events = WeaponPreview.EventsOf(id, function() ctx.rebuild() end)
+				if events == nil then
+					reading = true
+				else
+					for _, e in ipairs(events) do table.insert(found, { name = e.name, time = e.time, anim = name }) end
+				end
+			end
+		end
+		local grid = UI.Grid(sec, 140, 22)
+		UI.Button(grid, key == "fire" and "(the moment it fires)" or "(as it starts)", function()
+			local ok, err = deps.setField("shells." .. key, sideLiteral({ count = side.count, delay = side.delay }))
+			ctx.setStatus(ok and ("shells." .. key .. ": no event") or tostring(err), not ok)
+			ctx.rebuild()
+		end, { active = side.marker == nil })
+		for _, e in ipairs(found) do
+			UI.Button(grid, ("%s (%s %.2fs)"):format(e.name, e.anim, e.time), function()
+				local ok, err = deps.setField("shells." .. key, sideLiteral({ marker = e.name, count = side.count, delay = side.delay }))
+				ctx.setStatus(ok and ("shells." .. key .. " at the event " .. e.name) or tostring(err), not ok)
+				ctx.rebuild()
+			end, { active = side.marker == e.name })
+		end
+		if reading then
+			UI.Label(sec, "Reading its animation's events...", { dim = true, small = true })
+		elseif missing then
+			UI.Label(sec, ("It has no %s animation yet (Animations & sounds, above): its shells come at the moment.")
+				:format(table.concat(animNames, " / ")), { dim = true, small = true })
+		elseif #found == 0 then
+			UI.Label(sec, "Its animation has no events. In the Animation Editor: right-click the timeline, Add Animation Event "
+				.. "(name it Eject, say), publish -- then pick it here.", { dim = true, small = true })
+		end
+		local r = UI.Row(sec)
+		UI.Label(r, "or an event named", { width = UDim.new(0, 130), small = true })
+		local typed = UI.TextBox(r, "Eject", UDim.new(0, 90))
+		typed.Text = side.marker or ""
+		typed.FocusLost:Connect(function(enter)
+			if not enter then return end
+			local name = trim(typed.Text)
+			local ok, err = deps.setField("shells." .. key, sideLiteral({ marker = name ~= "" and name or nil,
+				count = side.count, delay = side.delay }))
+			ctx.setStatus(ok and ("shells." .. key .. (name ~= "" and (" at the event " .. name) or ": no event")) or tostring(err), not ok)
+			ctx.rebuild()
+		end)
+		UI.Label(r, "count", { width = UDim.new(0, 36), small = true })
+		local count = UI.TextBox(r, "1", UDim.new(0, 32))
+		count.Text = tostring(side.count)
+		count.FocusLost:Connect(function(enter)
+			if not enter or not tonumber(count.Text) then return end
+			local ok, err = deps.setField("shells." .. key, sideLiteral({ marker = side.marker, count = tonumber(count.Text), delay = side.delay }))
+			ctx.setStatus(ok and ("shells." .. key .. ": " .. count.Text .. " each time") or tostring(err), not ok)
+			ctx.rebuild()
+		end)
+		UI.Label(r, "delay", { width = UDim.new(0, 36), small = true })
+		local delay = UI.TextBox(r, "0", UDim.new(0, 36))
+		delay.Text = tostring(side.delay or 0)
+		delay.FocusLost:Connect(function(enter)
+			if not enter or not tonumber(delay.Text) then return end
+			local ok, err = deps.setField("shells." .. key, sideLiteral({ marker = side.marker, count = side.count, delay = tonumber(delay.Text) }))
+			ctx.setStatus(ok and ("shells." .. key .. ": " .. delay.Text .. "s after") or tostring(err), not ok)
+			ctx.rebuild()
+		end)
+	end
+	if fireSide then sideRows("fire", fireSide, { "Fire", "ScopeFire" }) end
+	if reloadSide then sideRows("reload", reloadSide, { "Reload" }) end
+
+	if mode ~= "none" then
+		local shellModel = WeaponSource.Unquote(WeaponSource.Get(text, "shells.model"))
+		local r7 = UI.Row(sec)
+		UI.Label(r7, "A shell looks like", { width = UDim.new(0, 130), small = true })
+		UI.Label(r7, shellModel and ("model " .. shellModel) or "a brass cylinder", { width = UDim.new(0, 150) })
+		UI.Button(r7, "Use selected model", function()
+			local sel = Selection:Get()[1]
+			if not (sel and (sel:IsA("Model") or sel:IsA("BasePart"))) then
+				ctx.setStatus("Select a Model or a part to be the shell first", true)
+				return
+			end
+			local pack = packOf(module)
+			if not pack then
+				ctx.setStatus("This weapon is not in a pack: put the model at the ReplicatedStorage root and type its name into shells.model", true)
+				return
+			end
+			local assets = pack:FindFirstChild("Assets")
+			if not assets then
+				assets = Instance.new("Folder")
+				assets.Name = "Assets"
+				assets.Parent = pack
+			end
+			local name = module.Name .. "Shell"
+			local old = assets:FindFirstChild(name)
+			if old then old:Destroy() end
+			local copy = sel:Clone()
+			copy.Name = name
+			copy.Parent = assets
+			local ok, err = deps.setField("shells.model", string.format("%q", name))
+			ctx.setStatus(ok and ("Shell model: %s (in %s.Assets)"):format(name, pack.Name) or tostring(err), not ok)
+			ctx.rebuild()
+		end, { width = 130 })
+		if shellModel then
+			UI.Button(r7, "Brass", function()
+				local ok, err = deps.removeField("shells.model")
+				ctx.setStatus(ok and "Shells: a brass cylinder" or tostring(err), not ok)
+				ctx.rebuild()
+			end, { width = 50 })
+		end
+		local r8 = UI.Row(sec)
+		UI.Label(r8, "shells.color", { width = UDim.new(0, 130), small = true })
+		for _, c in ipairs(SHELL_COLOURS) do
+			UI.Swatch(r8, Color3.fromRGB(c[2], c[3], c[4]), function()
+				local ok, err = deps.setField("shells.color", ("Color3.fromRGB(%d, %d, %d)"):format(c[2], c[3], c[4]))
+				ctx.setStatus(ok and ("shells.color: " .. c[1]) or tostring(err), not ok)
+				ctx.rebuild()
+			end)
+		end
+		numberRow(sec, text, "shells.size", "0.22", "the brass cylinder's length, studs", deps, ctx)
+		numberRow(sec, text, "shells.speed", "8", "studs/s they leave at", deps, ctx)
+		numberRow(sec, text, "shells.life", "4", "seconds they lie there", deps, ctx)
+		UI.Label(sec, "Where from: an Attachment named ShellEject on the weapon's model -- they fly along its yellow arrow, "
+			.. "a little up. Without one, out of the gun's right side.", { dim = true, small = true })
 	end
 
 	-- ---- the scope ----

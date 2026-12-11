@@ -229,6 +229,56 @@ takes you out of the scope.
   instant the button goes down is a hip shot, at `hipSpread`.
 - **Your crosshair** shows the same.
 
+## Shells
+
+A weapon can throw its **spent shells**: on each shot, on each reload, or
+both. They're little physical parts that bounce off the world and lie there
+a while. Every screen throws its own, from the gun in each shooter's hands,
+so they cost the server and the network nothing.
+
+```lua
+shells = {
+	fire = { marker = "Eject" },              -- each shot, when the Fire (or ScopeFire) animation reaches "Eject"
+	reload = { marker = "Dump", count = 6 },  -- a revolver: six, when the Reload animation reaches "Dump"
+	model = "RifleCasing",                    -- a Model or part at the ReplicatedStorage root; a brass cylinder when left out
+	color = Color3.fromRGB(205, 165, 75), size = 0.22,
+	speed = 8,        -- studs/s they leave at
+	life = 4,         -- seconds they lie there
+	sound = "rbxassetid://...",   -- a tink as one first lands
+},
+```
+
+**`fire` and `reload`:**
+- **`true`** throws one at once: as the shot fires, or as the reload starts.
+- **A table** says more:
+  - **`marker`**: the **animation event** that throws them. In the
+    Animation Editor, right-click the timeline and choose Add Animation
+    Event (a KeyframeMarker); a named keyframe works too.
+  - **`count`**: how many each time.
+  - **`delay`**: seconds after, used when there's no marker.
+- **Either, both, or neither.**
+
+**Where they come from:** an Attachment named `ShellEject` on the weapon's
+model. They fly along its yellow arrow (its Axis), a little up, plus the
+shooter's own speed. Without one, they come out of the gun's right side.
+
+**Whose gun:**
+- **In first person:** the viewmodel's gun.
+- **In third person, and for everyone else:** the gun in the body's hands.
+  If the event is only in the viewmodel's animation, the body throws none.
+
+They don't hit anyone's body, a dropped weapon, a ragdoll or each other
+(`GlacierShells`). At most 80 lie around at once. `cl_shells 0` turns them
+off.
+
+**In Dev Tools** (Weapons tab, **Bullet, shells & scope**):
+- **When:** pick never, on each shot, on each reload, or both.
+- **Which event:** the events found in its Fire, ScopeFire and Reload
+  animations are listed to pick from, or type a name. A count and a delay
+  sit alongside.
+- **Look:** use the selected model (copied into the pack's Assets) or the
+  brass cylinder, plus colour, size, speed and how long they lie.
+
 ## Settings
 
 | Cvar | Default | |
@@ -239,6 +289,7 @@ takes you out of the scope.
 | `cl_bullet_trails` | 1 | a faint trail behind every round (tracer rounds always glow) |
 | `cl_bullet_size` | 1 | rounds in flight drawn this many times their size |
 | `cl_scope_hold` | 0 | alt fire zooms only while held |
+| `cl_shells` | 1 | spent shells thrown from guns that throw them |
 | `sv_penetration` | 1 | 0: every bullet stops at the first thing it hits |
 | `sv_penetration_scale` | 1 | every weapon's power, times this (cheat) |
 | `sv_penetration_body` | 2.5 | power a body costs a round going through it |

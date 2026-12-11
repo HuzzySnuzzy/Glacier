@@ -1457,6 +1457,7 @@ swatches("cl_tracerColor", "Tracer colour", "The colour of the streak. Exact val
 	{ colour = Color3.fromRGB(255, 90, 60) },
 	{ colour = Color3.fromRGB(120, 220, 255) },
 }, { needs = "cl_tracers", keywords = "color" })
+toggle("cl_shells", "Spent shells", "Guns throw their spent shells, which bounce and lie a while.", { keywords = "casings brass eject" })
 toggle("cl_bullet_trails", "Bullet trails", "A faint streak behind every round in flight (tracer rounds always glow).", { keywords = "ballistic projectile" })
 slider("cl_bullet_size", "Round size", "Rounds in flight drawn this many times their size.", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, { keywords = "bullet" })
 toggle("cl_impactFX", "Impact effects", "Dust, sparks and splinters where shots land.")

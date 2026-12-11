@@ -31,6 +31,7 @@ local ViewBob  = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local Shells = require(script.Parent:WaitForChild("Shells"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local LookPose = require(script.Parent.LookPose)
 
@@ -589,6 +590,7 @@ function Visuals.SetupPuppet(puppet)
 	State.puppetWeaponTracks = loadTrackSet(animator,
 		AnimDefs.WeaponSet(State.currentWeaponStats, Config.cl_sharedWeaponAnims),
 		Enum.AnimationPriority.Action2)
+	Shells.Hook(State.puppetWeaponTracks, State.currentWeaponStats, "self")
 
 	State.currentTrack = nil
 	State.currentPuppetOverlay = nil
@@ -654,6 +656,7 @@ function Visuals.SetupViewmodel(viewmodel)
 
 	State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
 	State.vmWeaponTracks = loadTrackSet(animator, vmWeaponSet(), Enum.AnimationPriority.Action2)
+	Shells.Hook(State.vmWeaponTracks, State.currentWeaponStats, "viewmodel")   -- its shell events
 
 	local idle = State.vmTracks.Idle
 	if idle then
@@ -1080,6 +1083,7 @@ local function remoteSetFor(puppet, weaponName)
 			entry.weaponTracks = loadTrackSet(animator,
 				armsOnly(AnimDefs.WeaponSet(statsFor(weaponName), Config.cl_sharedWeaponAnims), loadWeaponTracks),
 				Enum.AnimationPriority.Action2)
+			Shells.Hook(entry.weaponTracks, statsFor(weaponName), "remote", puppet)
 		end
 		loadWeaponTracks()
 	end
@@ -1215,6 +1219,8 @@ end
 -- One-shots from AnimationSync. These interrupt, then hand back to state.
 function Visuals.PlayRemoteOneShot(puppet, name, weaponName)
 	if not (puppet and name) then return end
+	-- Their shells, now, if the weapon throws them with no animation event.
+	if name == "Fire" or name == "Reload" then Shells.Remote(puppet, statsFor(weaponName), name) end
 
 	local entry = remoteSetFor(puppet, weaponName)
 	if not entry then return end
@@ -1311,6 +1317,7 @@ local function loadPuppetWeaponSet()
 			end
 		end),
 		Enum.AnimationPriority.Action2)
+	Shells.Hook(State.puppetWeaponTracks, stats, "self")
 end
 
 local function updatePuppetWeapon()
@@ -1366,6 +1373,7 @@ local function rebuildVmTracks(viewmodel)
 	destroyTrackSet(State.vmWeaponTracks)
 	State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
 	State.vmWeaponTracks = loadTrackSet(animator, vmWeaponSet(), Enum.AnimationPriority.Action2)
+	Shells.Hook(State.vmWeaponTracks, State.currentWeaponStats, "viewmodel")   -- its shell events
 
 	local idle = State.vmTracks.Idle
 	if idle then

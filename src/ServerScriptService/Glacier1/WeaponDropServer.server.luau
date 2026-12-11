@@ -58,6 +58,15 @@ do
 	pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, BODY_GROUP)
 	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, DROP_GROUP, BODY_GROUP, false)
 	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, DROP_GROUP, DROP_GROUP, false)
+
+	-- SPENT SHELLS (Player/Shells): each screen's own, bouncing off the world
+	-- but not off anyone's body, a dropped weapon, a ragdoll or each other.
+	local SHELL_GROUP = "GlacierShells"
+	pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, SHELL_GROUP)
+	for _, other in ipairs({ BODY_GROUP, DROP_GROUP, SHELL_GROUP, "GlacierRagdoll", "GlacierRagdollStill" }) do
+		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, other)
+		pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, SHELL_GROUP, other, false)
+	end
 end
 
 -- One folder, so a map reload or a round reset can clear every loose weapon

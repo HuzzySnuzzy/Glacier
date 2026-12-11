@@ -185,7 +185,19 @@ local function flatten(pose, into)
 	end
 end
 
-local function loadSequence(id, done)
+local loadSequence   -- (below)
+
+-- An animation's events ({ name, time }), if it has been read; nil while
+-- it is being read -- `onRead` is called once it has.
+function Preview.EventsOf(id, onRead)
+	if not id then return {} end
+	local cached = sequences[id]
+	if cached ~= nil and cached ~= "loading" then return cached and cached.events or {} end
+	loadSequence(id, function() if onRead then onRead() end end)
+	return nil
+end
+
+function loadSequence(id, done)
 	local cached = sequences[id]
 	if cached ~= nil and cached ~= "loading" then done(cached) return end
 	if cached == "loading" then return end
@@ -197,14 +209,30 @@ local function loadSequence(id, done)
 		local result = false
 		if ok and kfs then
 			local frames = {}
+			-- Its EVENTS too (Animation Editor: Add Animation Event -- a
+			-- KeyframeMarker), and named keyframes: what a weapon's shells
+			-- (and anything else) can wait for.
+			local events, seen = {}, {}
 			for _, kf in ipairs(kfs:GetKeyframes()) do
 				local poses = {}
 				flatten(kf, poses)
 				table.insert(frames, { time = kf.Time, poses = poses })
+				local okMarkers, markers = pcall(function() return kf:GetMarkers() end)
+				for _, m in ipairs(okMarkers and markers or {}) do
+					if not seen[m.Name] then
+						seen[m.Name] = true
+						table.insert(events, { name = m.Name, time = kf.Time })
+					end
+				end
+				if kf.Name ~= "Keyframe" and kf.Name ~= "" and not seen[kf.Name] then
+					seen[kf.Name] = true
+					table.insert(events, { name = kf.Name, time = kf.Time, keyframe = true })
+				end
 			end
 			table.sort(frames, function(a, b) return a.time < b.time end)
+			table.sort(events, function(a, b) return a.time < b.time end)
 			local length = (#frames > 0) and frames[#frames].time or 0
-			result = { keyframes = frames, length = length, looped = kfs.Loop }
+			result = { keyframes = frames, length = length, looped = kfs.Loop, events = events }
 			kfs:Destroy()
 		end
 		sequences[id] = result

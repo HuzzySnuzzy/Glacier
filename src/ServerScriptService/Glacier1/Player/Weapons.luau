@@ -38,6 +38,7 @@ local Sounds  = require(script.Parent.Sounds)
 local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("Water"))
 local Bullets = require(script.Parent.Bullets)
 local Scope = require(script.Parent.Scope)
+local Shells = require(script.Parent.Shells)
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
 local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
@@ -324,6 +325,7 @@ local function fire(s, charge)
 	-- comes out of it.
 	Visuals.PlayAnim(Scope.OnFire(s, fireInterval(s)), 0.02, nil, false)
 	Sounds.Push("weapon", "Fire")
+	Shells.Fired(s)   -- a spent shell, unless the Fire animation's event throws it
 	-- A kick in the hands on a controller, harder for a harder-hitting gun.
 	local kick = math.clamp((tonumber(s.damage) or 30) / 100, 0.15, 0.7)
 	Gamepad.Rumble(kick, 0.06, false)
@@ -348,6 +350,7 @@ local function beginReload(s)
 	if (State.reserveAmmo or 0) <= 0 then return end
 
 	Scope.Out()
+	Shells.Reloaded(s)   -- shells out, unless the Reload animation's event throws them
 	State.isReloading = true
 	State.reloadEndTime = State.gameTime + (s.reloadTime or 2)
 
