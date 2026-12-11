@@ -15,21 +15,44 @@ local AXES = {
 	["+X"] = Vector3.xAxis, ["+Y"] = Vector3.yAxis, ["+Z"] = Vector3.zAxis,
 }
 
+-- Its outline in its own PIVOT space, the space it is turned in (PivotTo):
+-- every part's corners, so a pivot turned off its parts' axes, or a
+-- PrimaryPart with a PivotOffset, is measured the way it will be placed.
+function ModelAxis.Extent(inst)
+	if inst:IsA("BasePart") then return inst.Size end
+	local pivot = inst:GetPivot()
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	local any = false
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then
+			any = true
+			local cf = pivot:ToObjectSpace(d.CFrame)
+			local h = d.Size / 2
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sy in ipairs({ -1, 1 }) do
+					for _, sz in ipairs({ -1, 1 }) do
+						local c = cf:PointToWorldSpace(Vector3.new(h.X * sx, h.Y * sy, h.Z * sz))
+						lo, hi = lo:Min(c), hi:Max(c)
+					end
+				end
+			end
+		end
+	end
+	if not any then return nil end
+	return hi - lo
+end
+
 -- The model's (or part's) long axis, a unit vector in its own pivot space.
 function ModelAxis.Long(inst)
 	local said = inst:GetAttribute("ForwardAxis")
-	if type(said) == "string" and AXES[said:upper():gsub("%s", "")] then
-		return AXES[said:upper():gsub("%s", "")]
+	if type(said) == "string" then
+		local key = said:upper():gsub("%s", "")
+		if AXES[key] then return AXES[key] end
 	end
-	local size
-	if inst:IsA("BasePart") then
-		size = inst.Size
-		-- A cylinder's length is X, whatever the numbers say about the others.
-		if inst:IsA("Part") and inst.Shape == Enum.PartType.Cylinder then return Vector3.xAxis end
-	elseif inst:IsA("Model") then
-		local ok, _, s = pcall(inst.GetBoundingBox, inst)
-		size = ok and s or nil
-	end
+	-- A cylinder's length is X, whatever the numbers say about the others.
+	if inst:IsA("Part") and inst.Shape == Enum.PartType.Cylinder then return Vector3.xAxis end
+	local size = ModelAxis.Extent(inst)
 	if not size then return -Vector3.zAxis end
 	if size.X >= size.Y and size.X >= size.Z then return Vector3.xAxis end
 	if size.Y >= size.Z then return Vector3.yAxis end

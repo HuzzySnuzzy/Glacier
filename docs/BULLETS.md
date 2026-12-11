@@ -210,6 +210,16 @@ way the model was built. When the longest side isn't the right one, or the
 round flies backwards, set the attribute `ForwardAxis` on the model to the
 side that is its nose, in its own space: `X`, `-X`, `Y`, `-Y`, `Z` or `-Z`.
 
+**In Dev Tools, the Bullets tab** does this by eye. It lists every model
+the game flies or throws out (`BulletProjectile`, `Case`, and any a weapon's
+`bullet.model`, `shells.model` or `projectile.model` names, found in packs'
+Assets), or the selected one. The preview places it exactly as the game
+does, going right, with a green arrow the way it goes: as a round, a case
+or a thrown thing, from the side or from above. **Nose** picks the side
+that should point along the arrow (`X` ... `-Z`), **Flip** turns it end for
+end, and **Auto** goes back to its longest side. It's written on the model
+in the pack's Assets as `ForwardAxis`, which Play installs.
+
 At the default speed, 2200 studs/s, a round drops under 1 stud by 300 studs
 and about 7.5 by 1000. A sniper at 3200 drops about 3.5 by 1000. Dev Tools'
 Weapons tab shows a weapon's drop at 100, 300 and 600 studs.

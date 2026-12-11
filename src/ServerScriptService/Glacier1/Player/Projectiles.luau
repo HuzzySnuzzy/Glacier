@@ -12,7 +12,11 @@
 --   color   Color3 (pale yellow; a heal bolt green)
 --   size    studs across (radius * 2, at least 0.3)
 --   light   true: a small glow (heal bolts glow anyway)
---   model   "self": a copy of the weapon's own model, spinning end over end
+--   model   "self": a copy of the weapon's own model, spinning end over end;
+--           or the name of a Model or part at the ReplicatedStorage root (a
+--           pack's Assets), flying nose first (spin = true to tumble it).
+--           Either is turned by its long side, or its ForwardAxis
+--           attribute (ReplicatedStorage.ModelAxis; Dev Tools' Bullets tab).
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +25,7 @@ local RunService        = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
 
 local plr = Players.LocalPlayer
 
@@ -59,9 +64,17 @@ local function makeVisual(stats)
 	local color = typeof(cfg.color) == "Color3" and cfg.color
 		or (heal and Color3.fromRGB(110, 235, 130) or Color3.fromRGB(255, 235, 170))
 
-	if cfg.model == "self" then
-		local source = modelOf(stats)
+	if type(cfg.model) == "string" and cfg.model ~= "" then
+		local source
+		if cfg.model == "self" then
+			source = modelOf(stats)
+		else
+			source = ReplicatedStorage:FindFirstChild(cfg.model)
+			if source and not (source:IsA("Model") or source:IsA("BasePart")) then source = nil end
+		end
 		if source then
+			-- Nose first along its flight (its long side, or ForwardAxis).
+			local fix = ModelAxis.Fix(source, -Vector3.zAxis)
 			local copy = source:Clone()
 			for _, d in ipairs(copy:GetDescendants()) do
 				if d:IsA("BasePart") then
@@ -79,7 +92,7 @@ local function makeVisual(stats)
 			end
 			if not copy:IsA("Model") or copy.PrimaryPart then
 				copy.Parent = getFolder()
-				return copy
+				return copy, fix
 			end
 			copy:Destroy()
 		end
@@ -128,6 +141,7 @@ local function place(entry)
 	if entry.spin then
 		cf = cf * CFrame.Angles(-entry.age * 18, 0, 0)
 	end
+	cf = cf * (entry.fix or CFrame.identity)
 	if inst:IsA("Model") then
 		inst:PivotTo(cf)
 	else
@@ -161,14 +175,16 @@ end
 
 local function start(stats, origin, velocity, opts)
 	local cfg = settingsOf(stats)
+	local visual, fix = makeVisual(stats)
 	local entry = {
-		part = makeVisual(stats),
+		part = visual,
+		fix = fix,
 		pos = origin,
 		vel = velocity,
 		gravity = tonumber(cfg.gravity) or 0.5,
 		age = 0,
 		life = (tonumber(cfg.life) or 3) + 0.5,
-		spin = cfg.model == "self",
+		spin = (cfg.model == "self" and cfg.spin ~= false) or cfg.spin == true,
 		own = opts.own == true,
 		shotId = opts.shotId,
 		params = opts.params,

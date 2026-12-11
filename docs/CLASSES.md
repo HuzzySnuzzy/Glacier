@@ -111,7 +111,9 @@ projectile = {
 	life = 2.5,      -- seconds before it is gone (3)
 	pierce = 0,      -- bodies it goes through before it stops (0)
 	heal = 14,       -- a heal-or-harm bolt (below)
-	model = "self",  -- look: a copy of the weapon's own model, spinning
+	model = "self",  -- look: a copy of the weapon's own model, spinning end over end;
+	                 -- or a model's name (a pack's Assets), nose first
+	spin = false,    -- a "self" model flies without tumbling (true: a named one tumbles)
 	color = Color3.fromRGB(110, 235, 130),  -- look: a glowing ball
 },
 ```
@@ -121,6 +123,9 @@ projectile = {
   damage.
 - **Your own appears at once:** your screen draws it leaving your muzzle the
   moment you fire. Everyone else's appears when the server says so.
+- **Which way round:** a model flies nose first along its longest side, or
+  the side its `ForwardAxis` attribute names; set it by eye in Dev Tools'
+  Bullets tab.
 - **Turrets too:** `WeaponServer.ShootFrom` launches a projectile for a
   projectile weapon, so a turret can fire one.
 

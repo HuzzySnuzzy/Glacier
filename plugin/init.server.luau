@@ -73,6 +73,7 @@ local History = require(script.History)
 local Editor = require(script.Editor)
 local CodeTab = require(script.CodeTab)
 local WeaponsTab = require(script.WeaponsTab)
+local ProjectileTab = require(script.ProjectileTab)
 
 Maps.Init(plugin)
 Regions.Init(plugin)
@@ -97,7 +98,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Weapons", "Items", "Check", "Code" }
+local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -1275,7 +1276,13 @@ local function renderItems()
 	WeaponsTab.Render(body, { setStatus = setStatus, rebuild = function() build() end }, "items")
 end
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Check = renderCheck, Code = renderCode }
+-- Bullets: the models that fly and are thrown out of guns, turned the
+-- right way round (ProjectileTab).
+local function renderBullets()
+	ProjectileTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+end
+
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Check = renderCheck, Code = renderCode }
 
 -- WHERE EACH TAB WAS SCROLLED TO: a button redraws the tab, and the
 -- redraw comes back where it was rather than at the top. Put back once the
