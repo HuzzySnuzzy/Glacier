@@ -47,6 +47,7 @@ local state = {
 	grid = 1,
 	step = 90,
 	anchor = true,
+	stamp = false,       -- false: one put down, then selected; true: keep putting them down
 	collision = "box",   -- "box": boxes for meshes; "mesh": as it is; "none"
 }
 local placing = nil  -- { folder, ghost, conns, yaw, template }
@@ -376,18 +377,24 @@ function PropPlacer.Placing()
 	return placing ~= nil
 end
 
-function PropPlacer.Stop()
+-- `switching`: another prop is about to be placed. The tool is not let go
+-- then: letting it go fires Deactivation a moment LATER (signals are
+-- deferred), where it met the new placing's handler and stopped it at once
+-- -- which is why a second prop took two clicks to pick.
+function PropPlacer.Stop(switching)
 	local p = placing
 	if not p then return end
 	placing = nil
 	for _, c in ipairs(p.conns) do c:Disconnect() end
 	if p.folder then p.folder:Destroy() end
-	pcall(function() plugin:Deactivate() end)
-	if p.onStop then pcall(p.onStop) end
+	if not switching then
+		pcall(function() plugin:Deactivate() end)
+		if p.onStop then pcall(p.onStop) end
+	end
 end
 
 function PropPlacer.Start(template, onStop, onPlaced, onError)
-	PropPlacer.Stop()
+	PropPlacer.Stop(true)
 	if not (template and template.Parent) then return false, "pick a prop first" end
 	plugin:Activate(true)
 	local mouse = plugin:GetMouse()
@@ -456,8 +463,16 @@ function PropPlacer.Start(template, onStop, onPlaced, onError)
 		end)
 		if not ok then
 			if onError then pcall(onError, err) end
-		elseif made and onPlaced then
-			pcall(onPlaced, made)
+			return
+		end
+		if made and onPlaced then pcall(onPlaced, made) end
+		-- One at a time: placing ends and the new one is selected, for
+		-- Studio's own tools; "Keep placing" puts down another each click.
+		if made and not state.stamp then
+			Selection:Set({ made })
+			task.defer(function()
+				if placing == p then PropPlacer.Stop() end
+			end)
 		end
 	end))
 	table.insert(p.conns, mouse.KeyDown:Connect(function(key)
@@ -467,8 +482,11 @@ function PropPlacer.Start(template, onStop, onPlaced, onError)
 			p.yaw = (p.yaw - state.step) % 360
 		end
 	end))
+	-- Another tool chosen: placing ends. (Not a Deactivation from just
+	-- before this started, which arrives late: see Stop.)
+	local began = os.clock()
 	table.insert(p.conns, plugin.Deactivation:Connect(function()
-		if placing == p then PropPlacer.Stop() end
+		if placing == p and os.clock() - began > 0.2 then PropPlacer.Stop() end
 	end))
 	return true
 end
@@ -487,8 +505,8 @@ end
 function PropPlacer.Render(body, ctx)
 	local sec = UI.Section(body, "Props")
 	UI.Label(sec, "Every pack's Assets/Props: its folders are shelves to go into, its Models and parts the props. "
-		.. "Hover to see one (bottom right of the 3D view); click to pick it, then click the world to put copies down. "
-		.. "R turns it (T back).",
+		.. "Hover to see one (bottom right of the 3D view); click to pick it, then click the world to put it down -- "
+		.. "it is then selected, for Studio's tools (or keep placing, below). R turns it (T back).",
 		{ dim = true, small = true })
 
 	-- Which packs have props.
@@ -604,7 +622,12 @@ function PropPlacer.Render(body, ctx)
 				return
 			end
 			local ok, why = PropPlacer.Start(inst, function() ctx.rebuild() end, function(made)
-				ctx.setStatus(("Put down %s in %s -- click for another, R to turn"):format(inst.Name, made.Parent and made.Parent.Name or "?"))
+				if state.stamp then
+					ctx.setStatus(("Put down %s in %s -- click for another, R to turn"):format(inst.Name, made.Parent and made.Parent.Name or "?"))
+				else
+					ctx.setStatus(("Put down %s in %s -- selected: move, turn and scale it with Studio's tools"):format(
+						inst.Name, made.Parent and made.Parent.Name or "?"))
+				end
 			end, function(err)
 				ctx.setStatus("Couldn't put it down: " .. tostring(err), true)
 			end)
@@ -669,6 +692,12 @@ function PropPlacer.Render(body, ctx)
 		end
 		ctx.rebuild()
 	end, { width = 190 })
+	local r6 = UI.Row(sec)
+	UI.Label(r6, "After a click", { width = UDim.new(0, 80), small = true })
+	UI.Button(r6, state.stamp and "keep placing" or "select it, stop", function()
+		state.stamp = not state.stamp
+		ctx.rebuild()
+	end, { width = 170, kind = "plain", active = state.stamp })
 	local r3 = UI.Row(sec)
 	UI.Label(r3, "Anchored", { width = UDim.new(0, 80), small = true })
 	UI.Button(r3, state.anchor and "yes: they stay put" or "no: as the prop is", function()
