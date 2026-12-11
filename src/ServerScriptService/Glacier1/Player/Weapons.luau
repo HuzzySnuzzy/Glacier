@@ -367,7 +367,7 @@ local function beginReload(s)
 	State.reloadEndTime = State.gameTime + (s.reloadTime or 2)
 
 	if ReloadWeapon then
-		ReloadWeapon:FireServer(s.name)
+		ReloadWeapon:FireServer(s.name, State.activeSlot)
 	end
 
 	if type(s.OnReloadStart) == "function" then
@@ -498,6 +498,14 @@ end
 -- `drop` should throw. Reported on change only -- it is one small packet per
 -- weapon swap, not per frame.
 local lastReportedSlot
+
+-- The server moves you to a slot itself (a pickup into empty hands, a drop,
+-- a pack's hotbar) and says so in its inventory push: what it last said is
+-- what it believes, so a slot is sent whenever ours differs from it -- not
+-- only when ours changes, which left it believing the old one.
+function Weapons.ServerSlot(slot)
+	lastReportedSlot = slot
+end
 
 local function reportActiveSlot()
 	local slot = State.activeSlot

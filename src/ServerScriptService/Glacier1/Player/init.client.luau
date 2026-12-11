@@ -869,6 +869,9 @@ InventorySync.OnClientEvent:Connect(function(packet)
 	if type(packet.activeSlot) == "number" then
 		State.activeSlot = packet.activeSlot
 		Inventory.Pull(State)
+		-- What the server believes now: a later switch back to the slot we
+		-- last reported is sent again (Weapons.ServerSlot).
+		if Weapons and Weapons.ServerSlot then Weapons.ServerSlot(packet.activeSlot) end
 	end
 end)
 

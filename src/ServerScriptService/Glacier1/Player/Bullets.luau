@@ -479,6 +479,9 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 			crouched = State.isCrouching == true,
 			grounded = State.isGrounded ~= false,
 			weapon   = stats and stats.name or nil,
+			-- The slot it was fired from: the copy whose magazine it spends,
+			-- with two of the same weapon (WeaponServer.heldItem).
+			slot     = State.activeSlot,
 			time     = workspace:GetServerTimeNow(),
 			-- The server time NPCs were being drawn at (init.client): they are
 			-- rewound to it, so the one you aimed at is where you saw it.

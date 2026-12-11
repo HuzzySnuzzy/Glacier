@@ -152,10 +152,29 @@ end
 -- over a full magazine no matter how much of it had been fired.
 --
 -- The item is the only thing that survives a drop, so the item owns the ammo.
-local function heldItem(p, weaponName)
+--
+-- WHICH ONE: the slot the client says it fired from (`slot`), when that slot
+-- holds this weapon -- and the server's own idea of the held slot is brought
+-- in line with it. The server's idea alone could be stale (it moves you to a
+-- slot itself on a pickup or a drop, and the client only reported a change
+-- of its own), and with TWO OF THE SAME weapon the stale slot still passed the
+-- check below: the shot spent the other copy's magazine, and once that one
+-- read empty every shot was refused -- no damage, nothing broken.
+local function heldItem(p, weaponName, slot)
 	local Lifecycle = Registry.Lifecycle
 	local inv = Lifecycle and Lifecycle.GetInventory and Lifecycle.GetInventory(p)
-	local item = inv and Inventory.Active(inv) or nil
+	if not inv then return nil end
+	slot = slot ~= nil and Inventory.SlotIndex(slot) or nil
+	local item = nil
+	if slot then
+		local there = Inventory.Get(inv, slot)
+		local class = weaponName and WeaponRegistry.Class(weaponName)
+		if there and (not class or class == there.class) then
+			item = there
+			if inv.activeSlot ~= slot and Lifecycle.SetActiveSlot then Lifecycle.SetActiveSlot(p, slot) end
+		end
+	end
+	item = item or Inventory.Active(inv)
 	if not item then return nil end
 
 	-- The packet names a weapon; it has to be the one they are holding, or a
@@ -1339,7 +1358,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- Spent on the ITEM where there is one, so the count travels with the
 	-- weapon. session.ammo remains for anything with no inventory behind it --
 	-- a bot, a test dummy, a player firing mid-spawn.
-	local item = heldItem(p, packet.weapon)
+	local item = heldItem(p, packet.weapon, packet.slot)
 	if item then
 		if item.usesAmmo then
 			if (item.ammo or 0) <= 0 then return reject() end
@@ -1547,7 +1566,7 @@ end)
 -- RELOAD
 --=====================================================================
 
-ReloadWeapon.OnServerEvent:Connect(function(p, weaponName)
+ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot)
 	local session = sessions[p]
 	local s = statsFor(weaponName)
 	if not (session and s) then return end
@@ -1566,7 +1585,7 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName)
 		-- client does in finishReload -- otherwise a reload here would refill
 		-- the magazine while the client's reserve went down, and the two would
 		-- disagree the moment the weapon was dropped.
-		local item = heldItem(p, weaponName)
+		local item = heldItem(p, weaponName, slot)
 		if item and item.usesAmmo then
 			-- Inventory.TakeReserve: the player's pool of the gun's ammo class
 			-- first (AmmoTypes), then the gun's own -- the same rule the
