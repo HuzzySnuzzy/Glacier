@@ -134,8 +134,13 @@ end
 local function modelOf(module)
 	local inside = module:FindFirstChildWhichIsA("Model")
 	if inside then return inside end
-	local beside = module.Parent and module.Parent:FindFirstChild(module.Name)
-	if beside and beside ~= module and beside:IsA("Model") then return beside end
+	-- Beside it, of the same name: looked for among all its siblings, as the
+	-- first child by that name is usually the module itself.
+	if module.Parent then
+		for _, c in ipairs(module.Parent:GetChildren()) do
+			if c ~= module and c.Name == module.Name and c:IsA("Model") then return c end
+		end
+	end
 	local root = game:GetService("ReplicatedStorage"):FindFirstChild(module.Name)
 	if root and root:IsA("Model") then return root end
 	return nil
