@@ -85,9 +85,13 @@ NPCs.Init(plugin)
 Overlay.Init(plugin)
 Editor.Init(plugin)
 
+-- Glacier's icon: the toolbar button, the debug shortcut. (The game shows the
+-- same one on its load screen and scoreboard.)
+local GLACIER_ICON = "rbxassetid://114992008048598"
+
 local toolbar = plugin:CreateToolbar("Glacier")
 local button = toolbar:CreateButton("GlacierDevTools",
-	"Tags, packs, maps and checks for a Glacier game", "", "Dev Tools")
+	"Tags, packs, maps and checks for a Glacier game", GLACIER_ICON, "Dev Tools")
 button.ClickableWhenViewportHidden = true
 
 local widget = plugin:CreateDockWidgetPluginGui("GlacierDevTools",
@@ -1420,7 +1424,7 @@ SceneHud.Init(plugin, sceneChanged)
 
 -- A shortcut you can bind (File > Advanced > Customize Shortcuts).
 local debugAction = plugin:CreatePluginAction("GlacierToggleDebug", "Glacier: debug view",
-	"Show or hide Glacier's debug view on the scene", "", true)
+	"Show or hide Glacier's debug view on the scene", GLACIER_ICON, true)
 debugAction.Triggered:Connect(function()
 	Overlay.SetDebug(not Overlay.DebugOn())
 	SceneHud.Refresh()

@@ -17,6 +17,13 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
+local ICON = "rbxassetid://114992008048598"   -- Glacier's icon (the plugin's too)
+
+-- The icon's own colours: deep sea navy, ice blue.
+local BACK = Color3.fromRGB(9, 24, 34)
+local TRACK = Color3.fromRGB(22, 52, 70)
+local ICE = Color3.fromRGB(141, 225, 255)
+
 local SKIP_AFTER = 1        -- seconds before Skip shows
 local MIN_SHOWN = 0.6       -- seconds it shows at least (no flash)
 
@@ -29,9 +36,33 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local back = Instance.new("Frame")
 back.Size = UDim2.fromScale(1, 1)
-back.BackgroundColor3 = Color3.fromRGB(10, 11, 14)
+back.BackgroundColor3 = BACK
 back.BorderSizePixel = 0
 back.Parent = gui
+
+-- The icon above the name. It fades in once it has loaded rather than
+-- popping in half drawn.
+local logo = Instance.new("ImageLabel")
+logo.BackgroundTransparency = 1
+logo.AnchorPoint = Vector2.new(0.5, 1)
+logo.Position = UDim2.new(0.5, 0, 0.42, -36)
+logo.Size = UDim2.fromOffset(112, 112)
+logo.Image = ICON
+logo.ImageTransparency = 1
+logo.ScaleType = Enum.ScaleType.Fit
+logo.Parent = back
+local leaving = false   -- set as the screen fades out: the icon stays faded then
+local function showLogo()
+	if leaving then return end
+	TweenService:Create(logo, TweenInfo.new(0.35), { ImageTransparency = 0 }):Play()
+end
+if logo.IsLoaded then
+	showLogo()
+else
+	logo:GetPropertyChangedSignal("IsLoaded"):Connect(function()
+		if logo.IsLoaded then showLogo() end
+	end)
+end
 
 local title = Instance.new("TextLabel")
 title.BackgroundTransparency = 1
@@ -59,12 +90,12 @@ local barBack = Instance.new("Frame")
 barBack.AnchorPoint = Vector2.new(0.5, 0)
 barBack.Position = UDim2.new(0.5, 0, 0.42, 80)
 barBack.Size = UDim2.new(0, 320, 0, 4)
-barBack.BackgroundColor3 = Color3.fromRGB(40, 44, 54)
+barBack.BackgroundColor3 = TRACK
 barBack.BorderSizePixel = 0
 barBack.Parent = back
 local bar = Instance.new("Frame")
 bar.Size = UDim2.fromScale(0, 1)
-bar.BackgroundColor3 = Color3.fromRGB(120, 190, 255)
+bar.BackgroundColor3 = ICE
 bar.BorderSizePixel = 0
 bar.Parent = barBack
 
@@ -72,7 +103,7 @@ local skip = Instance.new("TextButton")
 skip.AnchorPoint = Vector2.new(1, 1)
 skip.Position = UDim2.new(1, -24, 1, -24)
 skip.Size = UDim2.fromOffset(110, 34)
-skip.BackgroundColor3 = Color3.fromRGB(40, 44, 54)
+skip.BackgroundColor3 = TRACK
 skip.BorderSizePixel = 0
 skip.Font = Enum.Font.GothamBold
 skip.TextSize = 15
@@ -93,12 +124,15 @@ local done = false
 local function finish()
 	if done then return end
 	done = true
+	leaving = true
 	local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	for _, inst in ipairs(gui:GetDescendants()) do
 		if inst:IsA("Frame") then
 			TweenService:Create(inst, info, { BackgroundTransparency = 1 }):Play()
 		elseif inst:IsA("TextLabel") or inst:IsA("TextButton") then
 			TweenService:Create(inst, info, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+		elseif inst:IsA("ImageLabel") then
+			TweenService:Create(inst, info, { ImageTransparency = 1 }):Play()
 		end
 	end
 	task.delay(0.45, function() gui:Destroy() end)

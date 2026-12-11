@@ -323,9 +323,13 @@ function Leaderboard.Init()
 	sheen(pane, 16)
 	rim(pane, 1)
 
-	-- The wordmark and the head count.
+	-- The icon, the wordmark and the head count.
+	make("ImageLabel", {
+		Name = "Icon", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 9),
+		Size = UDim2.fromOffset(24, 24), Image = "rbxassetid://114992008048598", ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
+	}, pane)
 	label(pane, "GLACIER", {
-		Position = UDim2.fromOffset(16, 10), Size = UDim2.fromOffset(150, 22),
+		Position = UDim2.fromOffset(44, 10), Size = UDim2.fromOffset(122, 22),
 		Font = Enum.Font.GothamBlack, TextSize = 17, ZIndex = 2,
 	})
 	title = label(pane, "", {
