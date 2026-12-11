@@ -233,8 +233,10 @@ end
 local function shotTestSection(body, ctx)
 	local sec = UI.Section(body, "SHOT TEST")
 	UI.Label(sec, "One shot of a weapon, played out in Studio without Play: a range high above the map with the gun on it, "
-		.. "the round it fires and the case it throws out, with the weapon's own speed, drop, models and nose. Six passes: "
-		.. "full speed, slow motion, then both following the round, then both following the case. The case is a stand-in for "
+		.. "the round it fires and the case it throws out, with the weapon's own speed, drop, models and nose. Eight passes: "
+		.. "full speed, slow motion, then both following the round, both following the case, and both from the side -- the "
+		.. "whole flight drawn as a line, with a straight one at the muzzle's height to read the drop against. A pass ends "
+		.. "once nothing is left to watch. The case is a stand-in for "
 		.. "Roblox's physics (Studio runs none outside Play): close to the game, not the same.", { dim = true, small = true })
 	local list = weaponList()
 	if #list == 0 then
@@ -301,11 +303,12 @@ local function shotTestSection(body, ctx)
 	if ShotTest.Running() then
 		UI.Button(buttons, "Stop", function() ShotTest.Stop() ctx.setStatus("Shot test stopped") ctx.rebuild() end)
 	else
-		UI.Button(buttons, "All six", function() go({ 1, 2, 3, 4, 5, 6 }) end, { active = true })
+		UI.Button(buttons, "All", function() go(ShotTest.ALL) end, { active = true })
 		UI.Button(buttons, "Full speed", function() go({ 1 }) end)
 		UI.Button(buttons, "Slow motion", function() go({ 2 }) end)
 		UI.Button(buttons, "Follow round", function() go({ 3, 4 }) end)
 		UI.Button(buttons, "Follow case", function() go({ 5, 6 }) end)
+		UI.Button(buttons, "From the side", function() go({ 7, 8 }) end)
 	end
 end
 

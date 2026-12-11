@@ -223,10 +223,18 @@ in the pack's Assets as `ForwardAxis`, which Play installs.
 **Shot test** (same tab): pick a weapon and it plays one shot out in
 Studio, without Play. A small range is built high above the map with the
 gun on it, and the round and case that one shot makes fly, using the
-weapon's own speed, drop, models and nose. Six passes: full speed, slow
+weapon's own speed, drop, models and nose. Eight passes: full speed, slow
 motion (`Slow motion` sets how slow, 0.05 by default), then both following
-the round, then both following the case; or any one pair. The camera goes
-back afterwards and the range is removed (it's never saved with the place).
+the round, both following the case, and both **from the side**; or any one
+pair. From the side, the camera stands well off the gun's right and frames
+the round's whole flight down the range, drawing it as a line as it goes,
+with a faint straight line at the muzzle's height to read the drop against
+and the distance every 50 studs. A pass ends once there's nothing left to
+watch: the fixed view near the gun stops when the round has left it, a
+reload's case comes after its delay in real time even in slow motion, and a
+case that falls off the range or won't settle is let go after 6 seconds.
+The camera goes back afterwards and the range is removed (it's never saved
+with the place).
 The round flies exactly as in the game. The case is a stand-in for Roblox's
 physics, which Studio doesn't run outside Play: close, not the same.
 

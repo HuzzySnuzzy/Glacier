@@ -1444,6 +1444,8 @@ settings().Studio.ThemeChanged:Connect(function()
 end)
 
 plugin.Unloading:Connect(function()
+	pcall(function() require(script.MuzzleTools).StopEdit() end)
+	pcall(function() require(script.ShotTest).Stop() end)
 	Regions.StopPick()
 	Overlay.SetEnabled(false)
 	SceneHud.Destroy()

@@ -188,7 +188,8 @@ written; **Play** to hear a sound; **x** to take one out. Add one from the
 list (Idle, Walk, Fire, Reload, Inspect, Charge...; ChargeStart, DryFire,
 Reload...; or Other... with a name of your own).
 
-**Animating a weapon:** Dev Tools' Weapons tab, two sections, in order.
+**Animating a weapon:** Dev Tools' Weapons tab, two sections, in order
+(a gun then has a third, for where its shots and cases leave it -- below).
 
 1. **Make it animatable** (step 1). A weapon is animatable when:
    - one piece is **Held** -- the hand grips it and everything hangs off
@@ -234,6 +235,29 @@ Reload...; or Other... with a name of your own).
    (`Idle`, `Equip`, `Fire`, `Reload`, `Inspect`, ...).
 
 **Eyes** puts the camera back at the eyes; **Remove** deletes the rig.
+
+**Muzzle & shell eject** (step 3, guns only): the two Attachments the game
+looks for on a weapon's model.
+- **`MuzzleAttachment`:** rounds, tracers and the muzzle flash leave from
+  it. Placed facing down the barrel (its look), its top up.
+- **`ShellEject`:** spent cases fly out along its yellow arrow (Axis), a
+  little up.
+- **Guess both / Guess muzzle / Guess eject:** puts them by the model's
+  shape, held as the hand holds it (its `GripAttachment`): the muzzle on the
+  front face of whatever reaches furthest forward (the slimmest of near
+  ties: the barrel, not a sight), the port on the right side a little ahead
+  of the grip at the barrel's height, its arrow pointing out to the right.
+  Without a grip it can't be sure which end is the front, and says so; lock
+  the grip in step 2 first.
+- **Place by hand:** a copy of the gun appears far above the map (never
+  saved with the place), side on with its right side to the camera, both
+  points marked (orange the muzzle, its stick the way it faces; yellow the
+  eject, its stick where cases fly). Select one, move and turn it with
+  Studio's Move and Rotate tools, then **Save** copies where they are onto
+  the weapon's own model (on the same parts when it can tell, else its
+  handle). **Cancel** changes nothing.
+- The section says where each is now and which way it points. Every change
+  is one Ctrl+Z, and the Bullets tab's shot test fires from them.
 
 **Where it sits in first person:** `viewmodelOffset` on the module moves
 the viewmodel (arms and weapon) for this weapon only, on top of the

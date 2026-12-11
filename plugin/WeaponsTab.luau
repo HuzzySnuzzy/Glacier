@@ -42,6 +42,7 @@ local WeaponPreview = require(script.Parent.WeaponPreview)
 local AnimRig = require(script.Parent.AnimRig)
 local CraftTools = require(script.Parent.CraftTools)
 local BulletScopeTools = require(script.Parent.BulletScopeTools)
+local MuzzleTools = require(script.Parent.MuzzleTools)
 
 local WeaponsTab = {}
 
@@ -1764,6 +1765,11 @@ function WeaponsTab.Render(body, ctx, mode)
 			positionSection(body, ctx, stats)
 			movingSection(body, ctx)
 			animateSection(body, ctx, stats)
+			-- 3. Where its rounds and cases leave it: guns only.
+			local melee = stats.slot == "melee" or (tonumber(stats.range) or 500) < 20
+			if mode ~= "items" and not melee and stats.projectile == nil then
+				MuzzleTools.Section(body, ctx, modelFor(state.module))
+			end
 			mediaSection(body, ctx, stats)
 			if mode == "items" then
 				statsSection(body, ctx, stats, ITEM_STAT_FIELDS)

@@ -2,11 +2,21 @@
 -- A WEAPON'S SHOT, played out in Studio without pressing Play: a small range
 -- far above the map with the gun on it, and the round and the spent case
 -- that one shot makes -- with the weapon's own speed, drop, models, nose
--- (ForwardAxis) and shell settings. Six passes:
+-- (ForwardAxis) and shell settings. Eight passes:
 --
---   1  full speed                 4  slow motion, following the round
---   2  slow motion                5  full speed, following the case
---   3  full speed, following the round   6  slow motion, following the case
+--   1  full speed                        5  full speed, following the case
+--   2  slow motion                       6  slow motion, following the case
+--   3  full speed, following the round   7  full speed, from the side
+--   4  slow motion, following the round  8  slow motion, from the side
+--
+-- FROM THE SIDE: the camera well off to the gun's right, framing the round's
+-- whole flight down the range, which it leaves drawn as a line (with a
+-- faint straight one at the muzzle's height, to read the drop against).
+--
+-- NO WAITING ON NOTHING: a pass ends once there is nothing left to watch --
+-- the fixed view near the gun stops at the round leaving it, a reload's
+-- case comes after its delay in real time even in slow motion, and a case
+-- that falls off the range or will not settle is let go.
 --
 -- The round flies as the game flies it (straight-line steps along its
 -- falling curve, nose first). The case is a stand-in for Roblox's physics:
@@ -38,7 +48,14 @@ ShotTest.PASSES = {
 	{ name = "slow motion, following the round", slow = true, follow = "round" },
 	{ name = "full speed, following the case", slow = false, follow = "case" },
 	{ name = "slow motion, following the case", slow = true, follow = "case" },
+	{ name = "full speed, from the side", slow = false, follow = "side" },
+	{ name = "slow motion, from the side", slow = true, follow = "side" },
 }
+ShotTest.ALL = { 1, 2, 3, 4, 5, 6, 7, 8 }
+
+local NEAR_VIEW = 30         -- studs down the range the fixed view near the gun shows
+local SIDE_HOLD = 1.5        -- real seconds the side view stays on the drawn flight
+local CASE_GIVE_UP = 6       -- sim seconds a case may take to settle
 
 local run = nil   -- the test playing: { conn, folder, cam }
 
@@ -110,6 +127,26 @@ local function handGrip()
 	return CFrame.new(0, -1, 0)
 end
 
+-- The gun's pivot as the hands hold it, about the world's origin: its
+-- barrel down +X, its top up +Y. Held by its GripAttachment as the game
+-- holds it (the right arm raised straight ahead, the grip on the hand's
+-- RightGripAttachment -- what a weapon's idle does); without one, its
+-- muzzle's side (or longest side) forward and its most upright side up.
+-- Second: whether a grip decided it.
+function ShotTest.Held(gun)
+	local grip = gun:FindFirstChild("GripAttachment", true)
+	if grip and grip:IsA("Attachment") then
+		local facing = CFrame.lookAt(Vector3.zero, Vector3.xAxis, Vector3.yAxis)
+		local arm = facing * CFrame.Angles(math.rad(90), 0, 0)
+		local held = arm * handGrip()
+		return held * grip.WorldCFrame:ToObjectSpace(gun:GetPivot()), true
+	end
+	local forward, up = gunAxes(gun)
+	local localFrame = CFrame.fromMatrix(Vector3.zero, forward, up, forward:Cross(up))
+	local worldFrame = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.xAxis:Cross(Vector3.yAxis))
+	return worldFrame * localFrame:Inverse(), false
+end
+
 -- The range, and the gun on it pointing down +X.
 local function buildScene(info)
 	local old = workspace:FindFirstChild("GlacierShotTest")
@@ -131,24 +168,9 @@ local function buildScene(info)
 	local gun = info.gun and info.gun:Clone() or nil
 	if gun and gun:IsA("Model") then
 		anchorAll(gun)
-		local grip = gun:FindFirstChild("GripAttachment", true)
-		if grip and grip:IsA("Attachment") then
-			-- AS THE HANDS HOLD IT IN A WEAPON'S IDLE: the right arm raised
-			-- straight ahead (a character facing down the range), and the
-			-- gun's GripAttachment on the hand's RightGripAttachment, as the
-			-- game's WeaponGrip joins them (C0 the hand's, C1 the gun's). With
-			-- the arm hanging -- R6's rest pose -- the same gun points down.
-			local facing = CFrame.lookAt(ORIGIN, ORIGIN + Vector3.xAxis, Vector3.yAxis)
-			local arm = facing * CFrame.Angles(math.rad(90), 0, 0)
-			local held = arm * handGrip()
-			gun:PivotTo(held * grip.WorldCFrame:ToObjectSpace(gun:GetPivot()))
-		else
-			-- No grip: its muzzle's side forward, its most upright side up.
-			local forward, up = gunAxes(gun)
-			local localFrame = CFrame.fromMatrix(Vector3.zero, forward, up, forward:Cross(up))
-			local worldFrame = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.xAxis:Cross(Vector3.yAxis))
-			gun:PivotTo(CFrame.new(ORIGIN) * worldFrame * localFrame:Inverse())
-		end
+		-- As the hands hold it in a weapon's idle (with the arm hanging --
+		-- R6's rest pose -- the same gun would point at the floor).
+		gun:PivotTo(CFrame.new(ORIGIN) * (ShotTest.Held(gun)))
 		gun.Parent = folder
 	elseif gun then
 		gun:Destroy()
@@ -255,7 +277,7 @@ end
 function ShotTest.Run(info, opts)
 	ShotTest.Stop()
 	opts = opts or {}
-	local passes = opts.passes or { 1, 2, 3, 4, 5, 6 }
+	local passes = opts.passes or ShotTest.ALL
 	local slowScale = math.clamp(tonumber(opts.slow) or 0.05, 0.005, 1)
 	local status = opts.status or function() end
 
@@ -275,8 +297,45 @@ function ShotTest.Run(info, opts)
 	local passTime, pauseLeft = 0, 0
 	local camCF = nil
 
+	-- FROM THE SIDE: the round's whole flight, flown ahead of time, and a
+	-- camera off the gun's right that frames it; `w` is a line that shows a
+	-- few pixels thick from there.
+	local function planSide()
+		local from = muzzlePos
+		local to, low, high = from + Vector3.xAxis * RANGE, from.Y, from.Y
+		if info.ballistic then
+			local pos, vel = from, Vector3.xAxis * (info.bulletSpeed or 2200)
+			local s = 1 / 120
+			for _ = 1, 120 * 30 do
+				vel = vel - Vector3.new(0, BULLET_G * (info.bulletDrop or 1) * s, 0)
+				pos = pos + vel * s
+				low, high = math.min(low, pos.Y), math.max(high, pos.Y)
+				if pos.X - from.X > RANGE or pos.Y < floorY then break end
+			end
+			to = pos
+		end
+		local width = math.max(to.X - from.X, 10)
+		local height = math.max(high - low, 0.5)
+		local mid = Vector3.new((from.X + to.X) / 2, (low + high) / 2, from.Z)
+		local view = cam.ViewportSize
+		local aspect = (view.Y > 0) and view.X / view.Y or 16 / 9
+		local tanHalf = math.tan(math.rad(cam.FieldOfView / 2))
+		local d = math.max((width / 2 * 1.12) / (tanHalf * aspect), (height / 2 * 1.4 + 1) / tanHalf, 8)
+		local eye = mid + Vector3.new(0, d * 0.05, d)
+		local pxPerStud = math.max(view.Y, 300) / (2 * d * tanHalf)
+		return { cf = CFrame.lookAt(eye, mid), w = math.clamp(3 / pxPerStud, 0.05, 4), from = from, width = width }
+	end
+
+	local function segment(a, b, w, color, transparency, parent)
+		local len = (b - a).Magnitude
+		if len < 1e-3 then return end
+		part({ Name = "Path", Size = Vector3.new(w, w, len), CFrame = CFrame.lookAt((a + b) / 2, b),
+			Material = Enum.Material.Neon, Color = color, Transparency = transparency, Parent = parent })
+	end
+
 	local function clearShot()
 		if not shot then return end
+		if shot.drawn then shot.drawn:Destroy() end
 		for _, inst in ipairs({ shot.round, shot.flash }) do
 			if inst and inst.Parent then inst:Destroy() end
 		end
@@ -294,6 +353,38 @@ function ShotTest.Run(info, opts)
 		local total = onFire > 0 and onFire or (info.casesOnReload or 0)
 		shot = { roundDone = not info.ballistic, cases = {}, casesLeft = total, caseWhen = onFire > 0 and 0 or 0.35,
 			since = 0, caseDone = total <= 0 }
+		local side = pass.follow == "side" and run.side or nil
+		local color = info.bulletColor or Color3.fromRGB(255, 225, 170)
+		if side then
+			-- The flight drawn as it goes, a straight line to read the drop
+			-- against, and the distances.
+			shot.drawn = Instance.new("Folder")
+			shot.drawn.Name = "Drawn"
+			shot.drawn.Parent = folder
+			shot.lastMark = muzzlePos
+			shot.markEvery = math.max(side.width / 90, 0.5)
+			if info.ballistic and (info.bulletDrop or 1) > 0 then
+				segment(muzzlePos, muzzlePos + Vector3.xAxis * side.width, side.w * 0.5, Color3.fromRGB(200, 200, 210), 0.6, shot.drawn)
+			end
+			for d = 50, side.width, 50 do
+				local tag = part({ Name = "Dist" .. d, Size = Vector3.one * 0.1, Transparency = 1,
+					CFrame = CFrame.new(muzzlePos.X + d, floorY + 0.1, 0), Parent = shot.drawn })
+				local bb = Instance.new("BillboardGui")
+				bb.Size = UDim2.fromOffset(60, 18)
+				bb.StudsOffsetWorldSpace = Vector3.new(0, 0, 3)
+				bb.AlwaysOnTop = true
+				bb.Parent = tag
+				local label = Instance.new("TextLabel")
+				label.BackgroundTransparency = 1
+				label.Size = UDim2.fromScale(1, 1)
+				label.Text = ("%d"):format(d)
+				label.TextColor3 = Color3.fromRGB(255, 210, 110)
+				label.TextStrokeTransparency = 0.4
+				label.TextScaled = true
+				label.Font = Enum.Font.GothamBold
+				label.Parent = bb
+			end
+		end
 		-- The round.
 		if info.ballistic then
 			local round, fix = makeRound(info, folder)
@@ -301,12 +392,31 @@ function ShotTest.Run(info, opts)
 			shot.pos = muzzlePos
 			shot.vel = Vector3.xAxis * (info.bulletSpeed or 2200)
 			place(round, CFrame.lookAt(shot.pos, shot.pos + shot.vel) * fix)
+			if side then
+				-- Too small to see from out there: a dot on it.
+				local root = round:IsA("BasePart") and round or round.PrimaryPart or round:FindFirstChildWhichIsA("BasePart", true)
+				if root then
+					local bb = Instance.new("BillboardGui")
+					bb.Size = UDim2.fromOffset(10, 10)
+					bb.AlwaysOnTop = true
+					bb.Parent = root
+					local dot = Instance.new("Frame")
+					dot.Size = UDim2.fromScale(1, 1)
+					dot.BackgroundColor3 = color
+					dot.BorderSizePixel = 0
+					dot.Parent = bb
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(1, 0)
+					corner.Parent = dot
+				end
+			end
 		else
 			-- Hitscan: a tracer down the range, there at once.
-			shot.round = part({ Name = "Tracer", Size = Vector3.new(RANGE, 0.05, 0.05),
+			local w = side and side.w or 0.05
+			shot.round = part({ Name = "Tracer", Size = Vector3.new(RANGE, w, w),
 				CFrame = CFrame.new(muzzlePos + Vector3.new(RANGE / 2, 0, 0)), Material = Enum.Material.Neon,
 				Color = info.bulletColor or Color3.fromRGB(255, 230, 150), Transparency = 0.3, Parent = folder })
-			shot.tracerLeft = 0.08
+			shot.tracerLeft = side and math.huge or 0.08
 		end
 		-- The flash.
 		if info.flash ~= false then
@@ -369,6 +479,7 @@ function ShotTest.Run(info, opts)
 		status(("Shot test %d/%d: %s"):format(passIndex, #passes, pass.name))
 		passTime = 0
 		camCF = nil
+		if pass.follow == "side" then run.side = planSide() end
 		fire()
 		return true
 	end
@@ -398,7 +509,7 @@ function ShotTest.Run(info, opts)
 				local slow = 0.8 * g * s
 				flat = flat.Magnitude <= slow and Vector3.zero or flat - flat.Unit * slow
 				c.vel = Vector3.new(flat.X, c.vel.Y, flat.Z)
-				c.spin = c.spin * math.exp(-6 * s)
+				c.spin = c.spin * math.exp(-12 * s)
 				-- Lying down: its long side laid flat.
 				local longW = c.rot * c.long
 				local level = Vector3.new(longW.X, 0, longW.Z)
@@ -406,7 +517,7 @@ function ShotTest.Run(info, opts)
 					local target = Axis.Turn(longW.Unit, level.Unit) * c.rot
 					c.rot = c.rot:Lerp(target, 1 - math.exp(-8 * s))
 				end
-				if c.vel.Magnitude < 0.3 and c.spin.Magnitude < 0.5 then
+				if c.vel.Magnitude < 0.3 and c.spin.Magnitude < 1.5 then
 					c.still = c.still + s
 				else
 					c.still = 0
@@ -414,7 +525,9 @@ function ShotTest.Run(info, opts)
 			end
 		end
 		place(c.look, CFrame.new(c.pos) * c.rot * c.offset)
-		if c.still > 0.2 then c.done = true end
+		c.age = (c.age or 0) + dt
+		-- Lying still -- or off the range's edge, or never settling.
+		if c.still > 0.2 or c.pos.Y < floorY - 10 or c.age > CASE_GIVE_UP then c.done = true end
 	end
 
 	local function stepRound(dt)
@@ -425,7 +538,17 @@ function ShotTest.Run(info, opts)
 			shot.pos = shot.pos + (shot.vel * s)
 		end
 		place(shot.round, CFrame.lookAt(shot.pos, shot.pos + shot.vel) * shot.roundFix)
-		if shot.pos.X - muzzlePos.X > RANGE or shot.pos.Y < floorY then
+		if shot.drawn and (shot.pos - shot.lastMark).Magnitude >= shot.markEvery then
+			segment(shot.lastMark, shot.pos, run.side.w, info.bulletColor or Color3.fromRGB(255, 225, 170), 0.2, shot.drawn)
+			shot.lastMark = shot.pos
+		end
+		local gone = shot.pos.X - muzzlePos.X > RANGE or shot.pos.Y < floorY
+		-- The fixed view near the gun has seen all of it once it is past.
+		if not pass.follow and shot.pos.X - muzzlePos.X > NEAR_VIEW then gone = true end
+		if gone then
+			if shot.drawn then
+				segment(shot.lastMark, shot.pos, run.side.w, info.bulletColor or Color3.fromRGB(255, 225, 170), 0.2, shot.drawn)
+			end
 			shot.roundDone = true
 			shot.round:Destroy()
 		end
@@ -433,6 +556,12 @@ function ShotTest.Run(info, opts)
 
 	local function placeCamera(realDt)
 		local want
+		if pass.follow == "side" and run.side then
+			camCF = run.side.cf
+			cam.CFrame = camCF
+			cam.Focus = CFrame.new(camCF.Position + camCF.LookVector * 10)
+			return
+		end
 		if pass.follow == "round" and shot.round and shot.round.Parent and shot.pos then
 			local dir = shot.vel.Magnitude > 1e-3 and shot.vel.Unit or Vector3.xAxis
 			local size = info.bulletModel and (Axis.Extent(info.bulletModel) or Vector3.one * 0.1) or Vector3.one * 0.12
@@ -475,7 +604,9 @@ function ShotTest.Run(info, opts)
 			if shot.tracerLeft <= 0 and shot.round and shot.round.Parent then shot.round:Destroy() end
 		end
 		if not shot.roundDone and shot.round and shot.round.Parent then stepRound(dt) end
-		shot.since = shot.since + dt
+		-- A reload's case comes after its delay in real time: nothing moves
+		-- meanwhile to watch in slow motion.
+		shot.since = shot.since + (shot.casesLeft > 0 and math.max(dt, realDt) or dt)
 		if shot.casesLeft > 0 and shot.since >= shot.caseWhen then
 			for i = 1, shot.casesLeft do throwCase(i) end
 			shot.casesLeft = 0
@@ -492,7 +623,14 @@ function ShotTest.Run(info, opts)
 		local finished = shot.roundDone and shot.caseDone
 		if pass.follow == "round" then finished = shot.roundDone end
 		if pass.follow == "case" then finished = shot.caseDone end
-		if finished or passTime > PASS_CAP then
+		if pass.follow == "side" then
+			-- The drawn flight stays up a moment to be looked at.
+			if shot.roundDone or not info.ballistic then
+				shot.holdLeft = (shot.holdLeft or SIDE_HOLD) - realDt
+			end
+			finished = (shot.holdLeft or 1) <= 0
+		end
+		if finished or passTime > PASS_CAP + (pass.follow == "side" and SIDE_HOLD or 0) then
 			pauseLeft = PAUSE
 		end
 	end)
