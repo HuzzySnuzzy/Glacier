@@ -259,7 +259,9 @@ function Hud.Update()
 	local puppet = State.playerPuppet
 	local alive = State.playerBody ~= nil and puppet ~= nil and puppet.Parent ~= nil
 		and puppet:GetAttribute("Dead") ~= true
-	gui.Enabled = Config.cl_hud ~= false and alive
+	-- Not under the main/pause menu: health, ammo and the hotbar are not
+	-- left on show behind it.
+	gui.Enabled = Config.cl_hud ~= false and alive and not State.menuOpen
 	if not gui.Enabled then return end
 
 	if hurtLabel then

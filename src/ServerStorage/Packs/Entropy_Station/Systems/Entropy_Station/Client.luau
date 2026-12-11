@@ -993,6 +993,9 @@ local function bindPanelInput()
 	-- system (the engine's own inventory sync), so the hands row watches.
 	RunService.Heartbeat:Connect(function()
 		if isOpen and not canOpen() then Client.SetOpen(false) end
+		-- The whole HUD (needs, toasts, the build hint) is put away while the
+		-- main/pause menu is up, as the engine's is.
+		if gui then gui.Enabled = not mainMenuOpen() end
 		if isOpen and (State.inventoryRev ~= lastHandsRev or State.activeSlot ~= lastActive
 			or State.inventoryCountRev ~= lastCountRev) then
 			render()
@@ -1489,7 +1492,7 @@ local function makeCard(other)
 end
 
 local function updateCards()
-	local on = Config.cl_entropy_playercards ~= false
+	local on = Config.cl_entropy_playercards ~= false and not mainMenuOpen()
 	local range = math.max(tonumber(Config.cl_entropy_playercard_range) or 100, 0)
 	for _, other in ipairs(Players:GetPlayers()) do
 		if other ~= plr then

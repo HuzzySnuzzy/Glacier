@@ -366,6 +366,7 @@ function MenuCam.Update(dt)
 	noteSelf()
 
 	local open = menuOpen()
+	State.menuOpen = open
 	local cinematic = open and Config.cl_menu_cinematic ~= false
 	local blurTo = open and blurAmount() or 0
 

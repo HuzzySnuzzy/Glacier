@@ -92,6 +92,9 @@ return {
 	-- The main menu's cinematic camera holds the screen (MenuCam): the
 	-- body is drawn whole and the first-person weapon kept out of the shot.
 	menuShot = false,
+	-- The main/pause menu is up (MenuCam, every frame). HUDs hide under it --
+	-- the engine's (Hud) and a pack's, which can read this too.
+	menuOpen = false,
 	currentCamHeight = 2,
 	currentPuppetPitch = 0,
 
