@@ -396,6 +396,17 @@ local function walk(w, from, d, length, segments, minLeft)
 							seg.kind = "pierce"
 							seg.exit = exit
 							from = exit + d * NUDGE
+							-- SOMETHING TOUCHING the far side -- a floor laid on
+							-- the baseplate, two walls back to back: a ray from
+							-- just past the exit starts inside it, and a ray never
+							-- meets a part it starts inside, so the round went
+							-- through it for nothing. A short look from just
+							-- before the exit: another part there, and the next
+							-- stretch starts before it, to meet it.
+							local probe = workspace:Raycast(exit - d * NUDGE, d * (NUDGE * 2), w.params)
+							if probe and probe.Instance ~= hit.Instance then
+								from = exit - d * (NUDGE * 0.5)
+							end
 							w.travelled += thickness
 							left -= thickness
 							pierced = true

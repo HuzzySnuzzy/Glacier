@@ -276,6 +276,24 @@ do
 	check(last and not last.hit and near(last.to.X, 100000, 1e-3), "with nothing in the way it flies its whole reach")
 end
 
+-- 4c. A thin floor laid on a thick slab (touching): through the floor, and
+-- stopped by the slab -- not through both for the price of the floor.
+do
+	walls = {}
+	wall("Floor", vec(-50, -0.2, -50), vec(50, 0, 50), "WoodPlanks")
+	wall("Slab", vec(-50, -4.2, -50), vec(50, -0.2, 50), "Concrete")
+	local dir = vec(1, -1, 0)
+	dir = dir / dir.Magnitude
+	local segs = BulletPath.Trace(vec(0, 5, 0), dir, 100,
+		{ range = 100, slot = "primary", damage = 33, penetration = 2.5 }, params(), 1)
+	local kinds = {}
+	for _, seg in ipairs(segs) do table.insert(kinds, seg.kind .. (seg.hit and (":" .. seg.hit.Instance.Name) or "")) end
+	check(segs[1] and segs[1].kind == "pierce" and segs[1].hit.Instance.Name == "Floor", "it pierces the floor")
+	local last = segs[#segs]
+	check(last and last.hit and last.hit.Instance.Name == "Slab",
+		"and meets the slab under it (got " .. table.concat(kinds, " > ") .. ")")
+end
+
 -- 5. Grazing metal with a sure ricochet: it glances off, slower.
 do
 	walls = {}
