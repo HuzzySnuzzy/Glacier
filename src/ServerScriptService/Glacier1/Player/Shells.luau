@@ -46,10 +46,12 @@ local Shells = {}
 
 local folder = nil
 local live = {}   -- { inst, root, parts, born, life, fade, still, asleep }, oldest first
-local REST_SPEED = 0.6     -- studs/s: under this (and barely turning)...
-local REST_SPIN = 2        -- ...radians/s...
-local REST_TIME = 0.25     -- ...for this long, and it is put to sleep
+local REST_SPEED = 1       -- studs/s: under this (and barely turning)...
+local REST_SPIN = 3        -- ...radians/s...
+local REST_TIME = 0.2      -- ...for this long, and it is put to sleep
 local REST_AFTER = 0.2     -- never sooner than this after it leaves the gun
+local SPIN_DAMP = 6        -- per second: a shell all but stopped stops turning
+local SETTLE_BY = 2.5      -- seconds: by now anything slow is put to sleep, spinning or not
 local stepConn = nil
 local hooked = setmetatable({}, { __mode = "k" })   -- [track] = true once its marker is connected
 
@@ -128,38 +130,28 @@ local function portOf(gun)
 	return root.Position + root.CFrame.RightVector * (root.Size.X * 0.3), root.CFrame.RightVector
 end
 
+-- A SHELL is a small box that does the physics, carrying the look welded to
+-- it. A real casing is a few hundredths of a stud: thrown as itself, Roblox
+-- gave it next to no inertia, it stood on its tip and spun, crawled about on
+-- its points and never came to rest. The box has a casing's outline (no
+-- smaller than MIN_SIDE a side), brass's weight and grip and little bounce,
+-- so it tumbles, lands and lies down; the model -- the pack's Case, or the
+-- brass cylinder -- rides on it, weightless and touching nothing.
+local MIN_SIDE = 0.08
+local SHELL_PHYSICS = PhysicalProperties.new(8, 0.8, 0.12, 1, 1)   -- density, friction, elasticity
+
 local function makeShell(cfg)
-	local inst = nil
+	local look = nil
 	local fix = CFrame.identity
 	if cfg.model then
 		local template = ReplicatedStorage:FindFirstChild(cfg.model)
-		-- Its long side where the cylinder's is (X), however it was built.
 		if template and (template:IsA("BasePart") or template:IsA("Model")) then
+			-- Its long side where the cylinder's is (X), however it was built.
 			fix = ModelAxis.Fix(template, Vector3.xAxis)
-		end
-		if template and template:IsA("BasePart") then
-			inst = template:Clone()
-		elseif template and template:IsA("Model") then
-			-- One part to throw: a model's parts welded to its first.
-			local copy = template:Clone()
-			local root = copy.PrimaryPart or copy:FindFirstChildWhichIsA("BasePart", true)
-			if root then
-				for _, d in ipairs(copy:GetDescendants()) do
-					if d:IsA("BasePart") and d ~= root then
-						local weld = Instance.new("WeldConstraint")
-						weld.Part0, weld.Part1 = root, d
-						weld.Parent = d
-						d.Anchored = false
-						d.Massless = true
-					end
-				end
-				inst = copy
-			else
-				copy:Destroy()
-			end
+			look = template:Clone()
 		end
 	end
-	if not inst then
+	if not look then
 		local size = cfg.size or 0.22
 		local p = Instance.new("Part")
 		p.Name = "Shell"
@@ -167,23 +159,59 @@ local function makeShell(cfg)
 		p.Size = Vector3.new(size, size * 0.38, size * 0.38)
 		p.Material = Enum.Material.Metal
 		p.Color = cfg.color or Color3.fromRGB(205, 165, 75)
-		inst = p
+		look = p
 	end
-	local parts = inst:IsA("BasePart") and { inst } or {}
-	for _, d in ipairs(inst:GetDescendants()) do
-		if d:IsA("BasePart") then table.insert(parts, d) end
+	for _, d in ipairs(look:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") then d:Destroy() end
 	end
-	for _, p in ipairs(parts) do
-		p.Anchored = false
-		p.CanCollide = true
-		p.CanQuery = false   -- ignored while CanCollide is on: see getFolder
-		p.CanTouch = cfg.sound ~= nil
-		p.CastShadow = false
-		p.CollisionGroup = "GlacierShells"
+
+	-- The outline, in the look's own pivot space (the space `fix` is in).
+	local boxCF, boxSize
+	if look:IsA("BasePart") then
+		boxCF, boxSize = look.CFrame, look.Size
+	else
+		boxCF, boxSize = look:GetBoundingBox()
+		if look.PrimaryPart == nil then
+			-- Its pivot as the box's, so `fix` still holds.
+			boxCF = look:GetPivot().Rotation + boxCF.Position
+		end
 	end
-	local root = inst:IsA("BasePart") and inst or (inst.PrimaryPart or parts[1])
-	return inst, root, fix
+
+	local shell = Instance.new("Model")
+	shell.Name = "Shell"
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Size = Vector3.new(math.max(boxSize.X, MIN_SIDE), math.max(boxSize.Y, MIN_SIDE), math.max(boxSize.Z, MIN_SIDE))
+	body.CFrame = boxCF
+	body.Transparency = 1
+	body.Anchored = false
+	body.CanCollide = true
+	body.CanQuery = false   -- ignored while CanCollide is on: see getFolder
+	body.CanTouch = cfg.sound ~= nil
+	body.CastShadow = false
+	body.CustomPhysicalProperties = SHELL_PHYSICS
+	body.CollisionGroup = "GlacierShells"
+	body.Parent = shell
+
+	local parts = look:IsA("BasePart") and { look } or {}
+	for _, d in ipairs(look:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	for _, d in ipairs(parts) do
+		d.Anchored = false
+		d.CanCollide = false
+		d.CanQuery = false
+		d.CanTouch = false
+		d.CastShadow = false
+		d.Massless = true
+		d.CollisionGroup = "GlacierShells"
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = body, d
+		weld.Parent = d
+	end
+	look.Parent = shell
+	shell.PrimaryPart = body
+	return shell, body, fix
 end
 
 -- `count` shells out of `gun` (its model), going with `carry` (the
@@ -207,7 +235,7 @@ function Shells.Eject(gun, cfg, count, carry)
 			local speed = cfg.speed * (0.85 + math.random() * 0.3) * (i > 1 and 0.6 or 1)
 			inst.Parent = getFolder()
 			root.AssemblyLinearVelocity = carry + out * speed + Vector3.new(0, 3 + math.random() * 2, 0) + jitter
-			root.AssemblyAngularVelocity = Vector3.new(math.random() * 30 - 15, math.random() * 30 - 15, math.random() * 30 - 15)
+			root.AssemblyAngularVelocity = Vector3.new(math.random() * 20 - 10, math.random() * 20 - 10, math.random() * 20 - 10)
 			-- A tink when it first lands.
 			if cfg.sound then
 				local played = false
@@ -369,12 +397,21 @@ local function step(dt)
 		else
 			if not rec.asleep and age >= REST_AFTER then
 				local root = rec.root
-				if root and root.Parent and root.AssemblyLinearVelocity.Magnitude < REST_SPEED
-					and root.AssemblyAngularVelocity.Magnitude < REST_SPIN then
-					rec.still += gdt
-					if rec.still >= REST_TIME then sleep(rec) end
-				else
-					rec.still = 0
+				if root and root.Parent then
+					local speed = root.AssemblyLinearVelocity.Magnitude
+					local spin = root.AssemblyAngularVelocity
+					-- Down, or as good as: its turning dies away, as friction
+					-- would take it from a real one.
+					if speed < 2 and spin.Magnitude > 0 then
+						root.AssemblyAngularVelocity = spin * math.exp(-SPIN_DAMP * gdt)
+					end
+					if speed < REST_SPEED and spin.Magnitude < REST_SPIN then
+						rec.still += gdt
+						if rec.still >= REST_TIME then sleep(rec) end
+					else
+						rec.still = 0
+					end
+					if not rec.asleep and age >= SETTLE_BY and speed < 3 then sleep(rec) end
 				end
 			end
 			local left = rec.life - age

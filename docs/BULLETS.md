@@ -314,8 +314,18 @@ They don't hit anyone's body, a dropped weapon, a ragdoll or each other
 (`GlacierShells`), and your movement, camera, crosshair and aim assist
 never see them: they live in `workspace.BulletFX.Shells`, which all of
 those leave out (a colliding part is hit by casts whatever its CanQuery
-says). A shell that has all but stopped is anchored and stops colliding, so
-one lying on the floor costs the physics nothing; over its last `fade`
+says).
+
+**How they fall:** each is thrown as a small invisible box with a casing's
+outline (at least 0.08 studs a side), brass's weight and grip and little
+bounce, with the model riding on it weightless. A casing thrown as itself
+is too small for Roblox's physics: it stood on its tip, spun and crawled
+about. Once it's all but down its spin dies away, and it's put to sleep
+when it comes to rest, or 2.5 seconds after it left the gun if it's still
+only creeping.
+
+A shell that has all but stopped is anchored and stops colliding, so one
+lying on the floor costs the physics nothing; over its last `fade`
 seconds it fades out. At most `cl_shells_max` (120) lie around at once, the
 oldest going first. `cl_shells 0` turns them
 off.
