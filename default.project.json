@@ -6,6 +6,10 @@
       "$className": "ReplicatedStorage",
       "$path": "src/ReplicatedStorage"
     },
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "$path": "src/ReplicatedFirst"
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$path": "src/ServerScriptService"

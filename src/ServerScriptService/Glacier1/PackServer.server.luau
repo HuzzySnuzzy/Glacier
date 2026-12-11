@@ -641,6 +641,25 @@ Registry.Packs = {
 -- BOOT
 --=====================================================================
 
+-- HOW FAR ALONG, for the clients' load screen (ReplicatedFirst/LoadScreen):
+-- attributes on ReplicatedStorage, which replicate --
+--   GlacierPacksReady   true once every listed pack has been tried
+--   GlacierPacksTotal   how many there are to try (local and listed)
+--   GlacierPacksDone    how many have been
+--   GlacierPacksStatus  what is happening ("Loading 12345...", "Ready")
+local packTotal, packDone = 0, 0
+local function progress(status)
+	ReplicatedStorage:SetAttribute("GlacierPacksTotal", packTotal)
+	ReplicatedStorage:SetAttribute("GlacierPacksDone", packDone)
+	if status then ReplicatedStorage:SetAttribute("GlacierPacksStatus", status) end
+end
+ReplicatedStorage:SetAttribute("GlacierPacksReady", false)
+do
+	local folder = ServerStorage:FindFirstChild("Packs")
+	packTotal = #PackList + (folder and #folder:GetChildren() or 0)
+	progress("Installing packs...")
+end
+
 -- The repo's packs: no yields, so they are in before anything has had a
 -- chance to ask for a weapon.
 -- Assets that a local copy stands in for (SourceAssetId, above): [id] = its name.
@@ -651,6 +670,8 @@ if localPacks then
 	local packs = localPacks:GetChildren()
 	table.sort(packs, function(a, b) return a.Name < b.Name end)
 	for _, root in ipairs(packs) do
+		packDone += 1
+		progress("Installing " .. root.Name)
 		if root:IsA("Folder") or root:IsA("Model") then
 			local meta = readMeta(root)
 			local name = tostring(meta.Name or root.Name)
@@ -690,6 +711,7 @@ startSystems()
 task.spawn(function()
 	for _, entry in ipairs(PackList) do
 		local id = type(entry) == "table" and entry.id or entry
+		progress(("Loading pack %s..."):format(tostring(id)))
 		local copy = standIns[tonumber(id) or 0]
 		if copy then
 			print(("[Packs] asset %s: using its copy in ServerStorage.Packs (%s) instead"):format(tostring(id), copy))
@@ -704,8 +726,13 @@ task.spawn(function()
 			-- A Roblox pack's own systems start as soon as it is in.
 			startSystems()
 		end
+		packDone += 1
+		progress()
 	end
 	Registry.Packs.Ready = true
+	packDone = packTotal
+	progress("Ready")
+	ReplicatedStorage:SetAttribute("GlacierPacksReady", true)
 	print(("[Packs] ready: %d installed"):format(#installed))
 end)
 

@@ -116,6 +116,14 @@ asset ID in `Glacier1/PackList.luau`, or live with `pack_load <id>`.
 `pack_list` shows what is installed. Format, publishing and the ownership
 rule are in [docs/PACKS.md](docs/PACKS.md).
 
+**The load screen** (`ReplicatedFirst/LoadScreen`) covers joining until the
+place is in and every pack has been installed on the server -- a bar, the
+pack being loaded ("Loading pack 12345... (2 of 3)") -- and has a **Skip**
+button after a second (packs still coming arrive while you play). The
+server says how it's going in attributes on ReplicatedStorage:
+`GlacierPacksReady`, `GlacierPacksTotal`, `GlacierPacksDone`,
+`GlacierPacksStatus`.
+
 ## NPCs
 
 Server-run characters that see ahead and hear close (so you can sneak up on

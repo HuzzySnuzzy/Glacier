@@ -182,7 +182,8 @@ def check(place, place_rules=True):
         if node.cls == "LocalScript":
             if not node.ancestor_of_class("Script", "ScreenGui", "LocalScript",
                                           "StarterPlayerScripts", "StarterGui",
-                                          "StarterCharacterScripts", "PlayerGui"):
+                                          "StarterCharacterScripts", "PlayerGui",
+                                          "ReplicatedFirst"):
                 errors.append(f"{where}: a LocalScript here never runs")
 
         lines = code_lines(node.source)
