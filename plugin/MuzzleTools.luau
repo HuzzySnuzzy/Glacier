@@ -25,6 +25,7 @@ local CoreGui = game:GetService("CoreGui")
 local UI = require(script.Parent.UI)
 local History = require(script.Parent.History)
 local ShotTest = require(script.Parent.ShotTest)
+local Backdrop = require(script.Parent.Backdrop)
 
 local MuzzleTools = {}
 
@@ -294,6 +295,8 @@ function MuzzleTools.StartEdit(model)
 
 	local boxCF, size = copy:GetBoundingBox()
 	local long = math.max(size.X, size.Y, size.Z, 0.5)
+	-- Black all round it, as the shot test's range is.
+	Backdrop.Around(folder, boxCF.Position, long * 3 + 8)
 	local gui = Instance.new("Folder")
 	gui.Name = "GlacierPlacePointMarkers"
 	gui.Archivable = false

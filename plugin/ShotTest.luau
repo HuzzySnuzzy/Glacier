@@ -31,6 +31,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Axis = require(script.Parent.Axis)
+local Backdrop = require(script.Parent.Backdrop)
 
 local ShotTest = {}
 
@@ -65,6 +66,7 @@ local run = nil   -- the test playing: { conn, folder, cam }
 local function anchorAll(inst)
 	for _, d in ipairs(inst:IsA("BasePart") and { inst } or inst:GetDescendants()) do
 		if d:IsA("BasePart") then
+			d.Locked = true   -- not to be picked up or moved by a stray click
 			d.Anchored = true
 			d.CanCollide = false
 			d.CanQuery = false
@@ -78,6 +80,7 @@ end
 
 local function part(props)
 	local p = Instance.new("Part")
+	p.Locked = true   -- everything in the test: a stray click doesn't pick it up
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
@@ -167,6 +170,13 @@ local function buildScene(info)
 			Color = d % 100 == 0 and Color3.fromRGB(255, 200, 80) or Color3.fromRGB(200, 200, 200),
 			Material = Enum.Material.Neon, Parent = folder })
 	end
+
+	-- A BLACK ROOM round the whole range -- walls, ceiling and ground past
+	-- the floor -- so every pass, from every camera, is against black:
+	-- the rounds, their lines and the cases stand out. Not casting shadows,
+	-- so the light still reaches in.
+	Backdrop.Room(folder, Vector3.new(ORIGIN.X - 90, floorY - 2, -40),
+		Vector3.new(ORIGIN.X + RANGE + 90, ORIGIN.Y + 160, 320))
 
 	local gun = info.gun and info.gun:Clone() or nil
 	if gun and gun:IsA("Model") then
@@ -386,9 +396,7 @@ function ShotTest.Run(info, opts)
 			shot.drawn.Parent = folder
 			shot.lastMark = muzzlePos
 			shot.markEvery = math.max(side.width / 120, 0.4)
-			-- Black behind it: the line and the dot stand out.
-			part({ Name = "Backdrop", Size = side.backSize, CFrame = side.backCF, Color = Color3.new(0, 0, 0),
-				Material = Enum.Material.Neon, Parent = shot.drawn })
+			-- (Black behind it: the room the range is in.)
 			if info.ballistic and (info.bulletDrop or 1) > 0 then
 				segment(muzzlePos, muzzlePos + Vector3.xAxis * side.width, side.w * 0.4, Color3.fromRGB(150, 150, 165), 0.35, shot.drawn)
 			end

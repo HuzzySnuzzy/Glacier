@@ -28,6 +28,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local UI = require(script.Parent.UI)
 local History = require(script.Parent.History)
+local Backdrop = require(script.Parent.Backdrop)
 
 local PropEditor = {}
 
@@ -149,6 +150,11 @@ function PropEditor.Start(source)
 	local cam = workspace.CurrentCamera
 	edit = { source = source, copy = copy, folder = folder,
 		cam = cam and { cframe = cam.CFrame, focus = cam.Focus } or nil, hidden = nil }
+	do
+		-- Black all round it, as the shot test's range is.
+		local boxCF, size = copy:GetBoundingBox()
+		Backdrop.Around(folder, boxCF.Position, math.max(size.X, size.Y, size.Z, 1) * 4 + 10)
+	end
 	if cam then
 		local boxCF, size = copy:GetBoundingBox()
 		local d = math.max(size.X, size.Y, size.Z, 1) * 1.6 + 2

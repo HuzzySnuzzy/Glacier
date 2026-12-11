@@ -254,8 +254,12 @@ distance every 50 studs. A pass ends once there's nothing left to
 watch: the fixed view near the gun stops when the round has left it, a
 reload's case comes after its delay in real time even in slow motion, and a
 case that falls off the range or won't settle is let go after 6 seconds.
-The camera goes back afterwards and the range is removed (it's never saved
-with the place).
+The whole range sits in a black room (no shadows cast, so it's still lit),
+so every pass is seen against black, and every part of the test is locked,
+so a stray click in the 3D view doesn't pick one up. The camera goes back
+afterwards and the range is removed (it's never saved with the place). The
+weapon tab's muzzle placing and the Props tab's collision editing put their
+copy in a black room too.
 The round flies exactly as in the game. The case is a stand-in for Roblox's
 physics, which Studio doesn't run outside Play: close, not the same.
 
