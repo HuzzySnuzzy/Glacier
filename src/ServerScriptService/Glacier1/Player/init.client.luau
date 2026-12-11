@@ -746,6 +746,11 @@ task.spawn(function()
 		BodyDied.OnClientEvent:Connect(function(puppet, info)
 			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
 			info = type(info) == "table" and info or {}
+			-- Your own: the viewmodel goes at once, not when the body is
+			-- taken away later (Visuals); back with the next body.
+			if puppet.Parent and puppet.Parent.Name == Players.LocalPlayer.UserId .. "RawBody" then
+				State.dead = true
+			end
 			-- Stops drawing it from the stream (an NPC's).
 			remoteBuffers[puppet] = nil
 			npcFeet[puppet] = nil

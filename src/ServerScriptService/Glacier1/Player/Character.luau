@@ -182,6 +182,7 @@
 		end
 
 		State.playerBody = body
+		State.dead = false   -- a new body: alive again (the viewmodel comes back)
 		State.playerPuppet = puppet
 		body.Size = State.baseSize
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable

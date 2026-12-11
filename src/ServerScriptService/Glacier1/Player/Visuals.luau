@@ -2302,7 +2302,11 @@ function Visuals.Update(deltaTime)
 	-- crouch-walk, sprint and jump exactly as the body does -- the viewmodel
 	-- only ever had an idle and a walk, so crouching with nothing in your
 	-- hands showed arms standing up.
+	-- Dead: none, from the moment of death (State.dead, set by the death
+	-- event; cleared with the next body).
 	local wantViewmodel = not State.isThirdPerson
+		and not State.dead
+		and State.playerBody ~= nil
 		and State.currentWeaponStats ~= nil
 		and (tonumber(Config.cl_showViewmodelMode) or 0) == 0
 	if wantViewmodel then
