@@ -35,6 +35,7 @@ local state = {
 	picked = nil,    -- the thing to put down
 	grid = 1,
 	step = 90,
+	anchor = true,
 }
 local placing = nil  -- { folder, ghost, conns, yaw, template }
 
@@ -232,10 +233,13 @@ end
 -- PUTTING THEM DOWN
 --=====================================================================
 
--- How far its pivot stands above its lowest point, as it is stored.
-local function liftOf(inst)
-	local pivot = inst:GetPivot()
-	local low = math.huge
+-- Where its pivot is from the middle of its base (as it is stored): what
+-- is put on the spot under the mouse is that middle, not the pivot -- an
+-- imported mesh's pivot is often far off, where its file's origin was, and
+-- by it the prop landed somewhere else entirely.
+local function baseOffset(inst)
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
 	local parts = inst:IsA("BasePart") and { inst } or {}
 	for _, d in ipairs(inst:GetDescendants()) do
 		if d:IsA("BasePart") then table.insert(parts, d) end
@@ -246,13 +250,15 @@ local function liftOf(inst)
 			for _, y in ipairs({ -1, 1 }) do
 				for _, z in ipairs({ -1, 1 }) do
 					local c = p.CFrame:PointToWorldSpace(Vector3.new(h.X * x, h.Y * y, h.Z * z))
-					if c.Y < low then low = c.Y end
+					lo = Vector3.new(math.min(lo.X, c.X), math.min(lo.Y, c.Y), math.min(lo.Z, c.Z))
+					hi = Vector3.new(math.max(hi.X, c.X), math.max(hi.Y, c.Y), math.max(hi.Z, c.Z))
 				end
 			end
 		end
 	end
-	if low == math.huge then return 0 end
-	return pivot.Position.Y - low
+	if lo.X == math.huge then return Vector3.zero end
+	local base = Vector3.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
+	return inst:GetPivot().Position - base
 end
 
 -- Where a new one goes: a folder selected in the workspace, the map being
@@ -285,7 +291,7 @@ function PropPlacer.Stop()
 	if p.onStop then pcall(p.onStop) end
 end
 
-function PropPlacer.Start(template, onStop, onPlaced)
+function PropPlacer.Start(template, onStop, onPlaced, onError)
 	PropPlacer.Stop()
 	if not (template and template.Parent) then return false, "pick a prop first" end
 	plugin:Activate(true)
@@ -312,7 +318,7 @@ function PropPlacer.Start(template, onStop, onPlaced)
 	mouse.TargetFilter = folder
 
 	local turn = template:GetPivot().Rotation
-	local lift = liftOf(template)
+	local offset = baseOffset(template)
 	local p = { folder = folder, ghost = ghost, conns = {}, yaw = 0, template = template, onStop = onStop }
 	placing = p
 
@@ -324,7 +330,8 @@ function PropPlacer.Start(template, onStop, onPlaced)
 		if g > 0 then
 			pos = Vector3.new(math.floor(pos.X / g + 0.5) * g, pos.Y, math.floor(pos.Z / g + 0.5) * g)
 		end
-		return CFrame.new(pos + Vector3.new(0, lift, 0)) * CFrame.Angles(0, math.rad(p.yaw), 0) * turn
+		local yaw = CFrame.Angles(0, math.rad(p.yaw), 0)
+		return CFrame.new(pos + yaw:VectorToWorldSpace(offset)) * yaw * turn
 	end
 
 	table.insert(p.conns, RunService.Heartbeat:Connect(function()
@@ -336,13 +343,25 @@ function PropPlacer.Start(template, onStop, onPlaced)
 		local cf = where()
 		if not cf then return end
 		local made
-		History.Record("Place " .. template.Name, function()
+		local ok, err = History.Record("Place " .. template.Name, function()
 			made = template:Clone()
+			if not made then error(template.Name .. " can't be copied (its Archivable is off)", 0) end
 			made:SetAttribute("PropAsset", assetPath(template))
 			made:PivotTo(cf)
+			-- Map props stay put: anchored, unless switched off.
+			if state.anchor then
+				if made:IsA("BasePart") then made.Anchored = true end
+				for _, d in ipairs(made:GetDescendants()) do
+					if d:IsA("BasePart") then d.Anchored = true end
+				end
+			end
 			made.Parent = parentFor()
 		end)
-		if made and onPlaced then pcall(onPlaced, made) end
+		if not ok then
+			if onError then pcall(onError, err) end
+		elseif made and onPlaced then
+			pcall(onPlaced, made)
+		end
 	end))
 	table.insert(p.conns, mouse.KeyDown:Connect(function(key)
 		if key == "r" then
@@ -477,6 +496,8 @@ function PropPlacer.Render(body, ctx)
 			state.picked = inst
 			local ok, why = PropPlacer.Start(inst, function() ctx.rebuild() end, function(made)
 				ctx.setStatus(("Put down %s in %s -- click for another, R to turn"):format(inst.Name, made.Parent and made.Parent.Name or "?"))
+			end, function(err)
+				ctx.setStatus("Couldn't put it down: " .. tostring(err), true)
 			end)
 			ctx.setStatus(ok and ("Placing " .. inst.Name .. ": click the world, R/T to turn") or tostring(why), not ok)
 			ctx.rebuild()
@@ -504,6 +525,12 @@ function PropPlacer.Render(body, ctx)
 		state.step = cycle(STEPS, state.step)
 		ctx.rebuild()
 	end, { width = 100, kind = "plain" })
+	local r3 = UI.Row(sec)
+	UI.Label(r3, "Anchored", { width = UDim.new(0, 80), small = true })
+	UI.Button(r3, state.anchor and "yes: they stay put" or "no: as the prop is", function()
+		state.anchor = not state.anchor
+		ctx.rebuild()
+	end, { width = 170, kind = "plain", active = state.anchor })
 	if placing then
 		local r2 = UI.Row(sec)
 		UI.Button(r2, "Stop placing", function()
