@@ -40,6 +40,7 @@ local SoundWriter = require(script.Parent.SoundWriter)
 local WeaponSource = require(script.Parent.WeaponSource)
 local WeaponPreview = require(script.Parent.WeaponPreview)
 local AnimRig = require(script.Parent.AnimRig)
+local CraftTools = require(script.Parent.CraftTools)
 
 local WeaponsTab = {}
 
@@ -1773,8 +1774,22 @@ function WeaponsTab.Render(body, ctx, mode)
 		animateSection(body, ctx, nil)
 	end
 
+	-- Armour, sets and recipes (CraftTools).
+	local deps = {
+		packRoots = packRoots,
+		cycle = cycle,
+		packUsesSurvival = packUsesSurvival,
+		writeModule = writeModule,
+		select = function(module)
+			state.module, state.offsets = module, nil
+		end,
+	}
+	CraftTools.RecipeSection(body, ctx, deps, state.module)
+
 	if mode == "items" then
 		newItemSection(body, ctx)
+		CraftTools.ArmourSection(body, ctx, deps)
+		CraftTools.SetsSection(body, ctx, deps)
 	else
 		newWeaponSection(body, ctx)
 		ammoSection(body, ctx)

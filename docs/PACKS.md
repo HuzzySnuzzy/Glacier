@@ -76,6 +76,7 @@ RiflePack                (Model or Folder; the name is up to you)
                            for Glacier Dev Tools (left where it is by the install)
   Sounds                 ModuleScript, optional: the pack's sound keys (Sounds, below)
   Ammo                   ModuleScript, optional: ammo classes of its own (Ammo, below)
+  ArmorSets              ModuleScript, optional: armour sets (docs/CLASSES.md, Armour sets)
 ```
 
 Where each part ends up:
@@ -92,6 +93,7 @@ Where each part ends up:
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
 | `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
 | `Ammo` module                       | `ReplicatedStorage.PackAmmo.<pack>`, merged into AmmoTypes the same way |
+| `ArmorSets` module                  | `ReplicatedStorage.PackArmorSets.<pack>`, read by ArmorSets on both sides |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
 that returns its table. Copy `docs/examples/Base/Weapons/ak47.luau` for a gun
@@ -297,10 +299,21 @@ gear = {
 },
 ```
 
-The engine does not wear gear by itself: a pack's system decides how it goes
-on, then calls `Glacier.SetClassBonus(plr, source, gear.bonuses)` (Entropy
-Station: Wear in the bag). An item with `material = n` is worth n at an
-engineer's depot. All of it is in [CLASSES.md](CLASSES.md).
+A piece can also be in an **armour set** (`gear.set = "Riot"`, or listed in
+the pack's `ArmorSets` module), whose bonus counts only with every piece on,
+and can change how you look worn (`gear.look`: shirt, pants, t-shirt and
+accessory catalog ids).
+
+A pack's system decides how gear goes on (Entropy Station: Wear in the bag),
+then calls `Glacier.Wear(plr, slot, class)`; the engine does the rest. An
+item with `material = n` is worth n at an engineer's depot. All of it is in
+[CLASSES.md](CLASSES.md).
+
+**In Dev Tools' Items tab:** **New armour** makes a piece (slot, bonuses, set,
+clothing and accessory ids, one box for its model); **Armour sets** edits the
+pack's `ArmorSets` module (pieces, set bonus, description); **Recipe** (Items
+and Weapons tabs) writes what the picked item or weapon is made from into its
+`survival.recipe`: inputs and counts, the station, how many it makes.
 
 ## Ammo
 

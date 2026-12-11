@@ -773,4 +773,241 @@ function WeaponSource.AmmoEntry(def)
 	return "{ " .. table.concat(parts, ", ") .. " }"
 end
 
+--=====================================================================
+-- ARMOUR, SETS AND RECIPES (the Items tab's Armour, Armour sets, Recipe)
+--=====================================================================
+
+-- What a bonus can say, by class: `all` counts for every class
+-- (ReplicatedStorage.Classes.KEYS, kept in step by the plugin test).
+WeaponSource.CLASS_KEYS = {
+	all = { "damage", "speed" },
+	melee = {},
+	ranged = {},
+	rogue = { "stealth", "stealthRegen", "stealthStrike" },
+	healer = { "heal" },
+	engineer = { "drones", "turrets", "buildSpeed" },
+}
+
+-- The keys a class's bonus can have: `all`'s, then its own.
+function WeaponSource.KeysFor(class)
+	local out = {}
+	for _, k in ipairs(WeaponSource.CLASS_KEYS.all) do table.insert(out, k) end
+	if class ~= "all" then
+		for _, k in ipairs(WeaponSource.CLASS_KEYS[class] or {}) do table.insert(out, k) end
+	end
+	return out
+end
+
+local CLASS_ORDER = { all = 0, melee = 1, ranged = 2, rogue = 3, healer = 4, engineer = 5 }
+
+-- Bonus rows ({ { class, key, value } }) as source:
+-- { rogue = { damage = 0.1, stealth = 100 } }. Rows with no number are
+-- left out; "{}" when none are left.
+function WeaponSource.BonusLiteral(rows)
+	local byClass, classes = {}, {}
+	for _, row in ipairs(rows or {}) do
+		local class, key, v = row[1], row[2], tonumber(row[3])
+		if type(class) == "string" and type(key) == "string" and v then
+			if not byClass[class] then
+				byClass[class] = {}
+				table.insert(classes, class)
+			end
+			table.insert(byClass[class], key .. " = " .. WeaponSource.Number(v))
+		end
+	end
+	if #classes == 0 then return "{}" end
+	table.sort(classes, function(a, b) return (CLASS_ORDER[a] or 9) < (CLASS_ORDER[b] or 9) end)
+	local parts = {}
+	for _, class in ipairs(classes) do
+		table.insert(parts, class .. " = { " .. table.concat(byClass[class], ", ") .. " }")
+	end
+	return "{ " .. table.concat(parts, ", ") .. " }"
+end
+
+-- A bonuses table as written back to rows: { { class, key, value } }.
+function WeaponSource.ParseBonuses(text)
+	local rows = {}
+	for class, inner in string.gmatch(text or "", "([%a_][%w_]*)%s*=%s*(%b{})") do
+		for key, v in string.gmatch(inner, "([%a_][%w_]*)%s*=%s*(%-?[%d%.]+)") do
+			table.insert(rows, { class, key, tonumber(v) })
+		end
+	end
+	return rows
+end
+
+-- Asset ids out of whatever was pasted: "123, rbxassetid://456,
+-- https://www.roblox.com/catalog/789/Hat" -> { 123, 456, 789 }.
+function WeaponSource.AssetIds(text)
+	local out = {}
+	for piece in string.gmatch(tostring(text or ""), "[^,%s]+") do
+		local id = string.match(piece, "catalog/(%d+)") or string.match(piece, "(%d+)%D*$")
+		if id and tonumber(id) and tonumber(id) > 0 then table.insert(out, tonumber(id)) end
+	end
+	return out
+end
+
+-- A worn look ({ shirt, pants, tshirt = id-or-nil, accessories = { ids } })
+-- as source -- the shape an NPC kind's look has (ReplicatedStorage.NPCLook):
+-- { shirt = { 123 }, accessories = { 456, 789 } }. nil when it has nothing.
+function WeaponSource.LookLiteral(look)
+	local parts = {}
+	for _, key in ipairs({ "shirt", "pants", "tshirt" }) do
+		local id = look and tonumber(look[key])
+		if id and id > 0 then table.insert(parts, key .. " = { " .. WeaponSource.Number(id) .. " }") end
+	end
+	local acc = {}
+	for _, id in ipairs(look and look.accessories or {}) do
+		if tonumber(id) then table.insert(acc, WeaponSource.Number(tonumber(id))) end
+	end
+	if #acc > 0 then table.insert(parts, "accessories = { " .. table.concat(acc, ", ") .. " }") end
+	if #parts == 0 then return nil end
+	return "{ " .. table.concat(parts, ", ") .. " }"
+end
+
+-- A look as written back: { shirt, pants, tshirt = id, accessories = { ids } }.
+function WeaponSource.ParseLook(text)
+	local look = { accessories = {} }
+	for _, key in ipairs({ "shirt", "pants", "tshirt" }) do
+		local inner = string.match(text or "", key .. "%s*=%s*(%b{})")
+		local id = inner and string.match(inner, "(%d+)")
+		if id then look[key] = tonumber(id) end
+	end
+	local inner = string.match(text or "", "accessories%s*=%s*(%b{})")
+	if inner then
+		for id in string.gmatch(inner, "(%d+)") do table.insert(look.accessories, tonumber(id)) end
+	end
+	return look
+end
+
+-- A recipe ({ station, count, inputs = { { class, n } } }) as source:
+-- { station = "Workbench", inputs = { { "ScrapMetal", 2 } }, count = 2 }.
+function WeaponSource.RecipeLiteral(r)
+	local parts = {}
+	if type(r.station) == "string" and r.station ~= "" then
+		table.insert(parts, "station = " .. string.format("%q", r.station))
+	end
+	local inputs = {}
+	for _, pair in ipairs(r.inputs or {}) do
+		local n = math.floor(tonumber(pair[2]) or 0)
+		if type(pair[1]) == "string" and pair[1] ~= "" and n > 0 then
+			table.insert(inputs, ("{ %q, %d }"):format(pair[1], n))
+		end
+	end
+	table.insert(parts, "inputs = { " .. table.concat(inputs, ", ") .. " }")
+	local count = math.floor(tonumber(r.count) or 1)
+	if count > 1 then table.insert(parts, "count = " .. count) end
+	return "{ " .. table.concat(parts, ", ") .. " }"
+end
+
+-- A recipe as written back: { station, count, inputs = { { class, n } } }.
+function WeaponSource.ParseRecipe(text)
+	local r = { station = nil, count = 1, inputs = {} }
+	if not text then return r end
+	r.station = string.match(text, "station%s*=%s*\"([^\"]*)\"")
+	r.count = tonumber(string.match(text, "count%s*=%s*(%d+)")) or 1
+	local inner = string.match(text, "inputs%s*=%s*(%b{})")
+	if inner then
+		for class, n in string.gmatch(inner, "{%s*\"([^\"]+)\"%s*,%s*(%d+)%s*}") do
+			table.insert(r.inputs, { class, tonumber(n) })
+		end
+	end
+	return r
+end
+
+local function unquote(text)
+	local body = text and string.match(text, "^%s*\"(.*)\"%s*$")
+	if not body then return text and string.match(text, "^%s*'(.*)'%s*$") or nil end
+	body = string.gsub(body, "\\n", "\n")
+	body = string.gsub(body, "\\\"", "\"")
+	body = string.gsub(body, "\\\\", "\\")
+	return body
+end
+WeaponSource.Unquote = unquote
+
+-- A piece of ARMOUR: worn gear in `slot`, with its bonuses (rows), the set
+-- it is in, and how it looks on (LookLiteral's look). f: name, slot,
+-- bonuses, set, look, survival (a survival block, as the pack's items
+-- have), description.
+function WeaponSource.ArmourTemplate(f)
+	local L = function(v) return string.format("%q", v) end
+	local out = {}
+	local function add(line) table.insert(out, line) end
+	add(("-- %s -- worn gear (armour). Made by Glacier Dev Tools (Items tab, Armour)."):format(f.name))
+	add("-- Worn, not held: the pack decides how it goes on (Entropy Station: Wear in")
+	add("-- the bag) and the engine adds its bonuses, its set's when the whole set")
+	add("-- is on, and its look on the body (docs/CLASSES.md). Its world model is")
+	add("-- the box beside this module: replace it with real art of the same name.")
+	add("return {")
+	add("\tname = " .. L(f.name) .. ",")
+	add("\tslot = \"utility\",")
+	add("")
+	add("\tgear = {")
+	add("\t\tslot = " .. L(f.slot or "body") .. ",   -- head, body, legs or accessory")
+	if type(f.set) == "string" and f.set ~= "" then add("\t\tset = " .. L(f.set) .. ",") end
+	add("\t\tbonuses = " .. WeaponSource.BonusLiteral(f.bonuses) .. ",")
+	local look = WeaponSource.LookLiteral(f.look)
+	if look then
+		add("\t\t-- On the body when worn: catalog ids, as an NPC's look (shirt, pants,")
+		add("\t\t-- tshirt, accessories).")
+		add("\t\tlook = " .. look .. ",")
+	else
+		add("\t\t-- look = { shirt = { 0 }, pants = { 0 }, accessories = { 0 } },")
+	end
+	add("\t},")
+	if f.survival then
+		add("")
+		add("\tsurvival = {")
+		add("\t\tcategory = \"Gear\",")
+		add("\t\tstack = 1,")
+		add("\t\tdescription = " .. L(f.description or "") .. ",")
+		add("\t\t-- recipe = { station = \"Workbench\", inputs = { { \"Cloth\", 2 } } },")
+		add("\t},")
+	end
+	add("}")
+	return table.concat(out, "\n") .. "\n"
+end
+
+-- One set's entry in a pack's ArmorSets module:
+-- { name = "...", pieces = { ... }, bonuses = { ... }, description = "..." }.
+function WeaponSource.SetEntry(def)
+	local pieces = {}
+	for _, p in ipairs(def.pieces or {}) do table.insert(pieces, string.format("%q", p)) end
+	return "{\n"
+		.. "\t\tname = " .. string.format("%q", def.name or def.id or "") .. ",\n"
+		.. "\t\tpieces = { " .. table.concat(pieces, ", ") .. " },\n"
+		.. "\t\tbonuses = " .. WeaponSource.BonusLiteral(def.bonuses) .. ",\n"
+		.. "\t\tdescription = " .. string.format("%q", def.description or "") .. ",\n"
+		.. "\t}"
+end
+
+WeaponSource.SETS_TEMPLATE = "-- Armour sets (ReplicatedStorage.ArmorSets; docs/CLASSES.md): each set's\n"
+	.. "-- bonus counts only with every piece on. Made by Glacier Dev Tools.\n"
+	.. "return {\n}\n"
+
+-- The sets a pack's ArmorSets module has: { { id, name, pieces, bonuses
+-- (rows), description } }, in the order written.
+function WeaponSource.ReadSets(text)
+	local p = WeaponSource.Parse(text)
+	local out = {}
+	if not p then return out end
+	for _, e in ipairs(p.entries) do
+		if e.children then
+			local function field(key)
+				local f = p.fields[e.key .. "." .. key]
+				return f and f.valueEnd >= f.valueStart and string.sub(text, f.valueStart, f.valueEnd) or nil
+			end
+			local pieces = {}
+			for piece in string.gmatch(field("pieces") or "", "\"([^\"]+)\"") do table.insert(pieces, piece) end
+			table.insert(out, {
+				id = e.key,
+				name = unquote(field("name")) or e.key,
+				pieces = pieces,
+				bonuses = WeaponSource.ParseBonuses(field("bonuses")),
+				description = unquote(field("description")) or "",
+			})
+		end
+	end
+	return out
+end
+
 return WeaponSource

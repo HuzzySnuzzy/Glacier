@@ -467,6 +467,59 @@ do
 	local railgun = WS.Template({ name = "Railgun", kind = "charge" })
 	check(WS.Get(railgun, "fireMode") == "\"charge\"" and WS.Get(railgun, "charge.time") ~= nil,
 		"WeaponSource.Template: the charge kind sets fireMode and charge")
+
+	-- ARMOUR, SETS, RECIPES.
+	local rows = { { "rogue", "damage", 0.1 }, { "all", "speed", 0.05 }, { "rogue", "stealth", 100 }, { "healer", "heal", "x" } }
+	local bonus = WS.BonusLiteral(rows)
+	check(bonus == "{ all = { speed = 0.05 }, rogue = { damage = 0.1, stealth = 100 } }",
+		"WeaponSource.BonusLiteral: grouped by class, `all` first, junk left out (got " .. tostring(bonus) .. ")")
+	local back = WS.ParseBonuses(bonus)
+	check(#back == 3, "WeaponSource.ParseBonuses: reads its own output back")
+	local ids = WS.AssetIds("123, rbxassetid://456  https://www.roblox.com/catalog/789/Cool-Hat")
+	check(#ids == 3 and ids[1] == 123 and ids[2] == 456 and ids[3] == 789, "WeaponSource.AssetIds: numbers, rbxassetid and catalog links")
+	local look = WS.LookLiteral({ shirt = 11, accessories = { 22, 33 } })
+	check(look == "{ shirt = { 11 }, accessories = { 22, 33 } }", "WeaponSource.LookLiteral: " .. tostring(look))
+	check(WS.LookLiteral({ accessories = {} }) == nil, "WeaponSource.LookLiteral: nothing for an empty look")
+	local parsedLook = WS.ParseLook(look)
+	check(parsedLook.shirt == 11 and #parsedLook.accessories == 2, "WeaponSource.ParseLook: reads a look back")
+	local armour = WS.ArmourTemplate({ name = "Test_Helm", slot = "head", set = "Tester", bonuses = rows,
+		look = { pants = 5, accessories = { 6 } }, survival = true, description = "A \"test\" helm" })
+	check(compiles(armour), "WeaponSource.ArmourTemplate does not compile")
+	check(WS.Get(armour, "gear.slot") == '"head"' and WS.Get(armour, "gear.set") == '"Tester"',
+		"WeaponSource.ArmourTemplate: slot and set")
+	check(compiles(WS.ArmourTemplate({ name = "Bare", slot = "legs", bonuses = {} })), "an armour piece with no bonuses or look compiles")
+	-- A recipe into an item that has a survival block, and into one that has none.
+	local recipe = WS.RecipeLiteral({ station = "Workbench", count = 2, inputs = { { "ScrapMetal", 3 }, { "Tape", 1 }, { "", 2 } } })
+	check(recipe == '{ station = "Workbench", inputs = { { "ScrapMetal", 3 }, { "Tape", 1 } }, count = 2 }',
+		"WeaponSource.RecipeLiteral: " .. recipe)
+	local r = WS.ParseRecipe(recipe)
+	check(r.station == "Workbench" and r.count == 2 and #r.inputs == 2 and r.inputs[1][2] == 3, "WeaponSource.ParseRecipe: reads it back")
+	local withSurvival = WS.Set(armour, "survival.recipe", recipe)
+	check(withSurvival and compiles(withSurvival) and WS.Get(withSurvival, "survival.recipe") == recipe,
+		"a recipe goes into an existing survival block")
+	local bare = WS.ArmourTemplate({ name = "Bare", slot = "legs", bonuses = {} })
+	local withNew = WS.Set(bare, "survival.recipe", recipe)
+	check(withNew and compiles(withNew) and WS.Get(withNew, "survival.recipe") == recipe,
+		"a recipe into an item with no survival block makes one")
+	-- Sets: written, read back, and Entropy's own module reads.
+	local sets = WS.Upsert("", "Tester", WS.SetEntry({ id = "Tester", name = "The Tester", pieces = { "Test_Helm", "Bare" },
+		bonuses = { { "melee", "damage", 0.2 } }, description = "Twenty \"percent\"" }), WS.SETS_TEMPLATE)
+	check(sets and compiles(sets), "WeaponSource.SetEntry into an empty ArmorSets module compiles")
+	local readBack = sets and WS.ReadSets(sets) or {}
+	check(#readBack == 1 and readBack[1].name == "The Tester" and #readBack[1].pieces == 2 and #readBack[1].bonuses == 1
+		and readBack[1].description == 'Twenty "percent"', "WeaponSource.ReadSets: reads a set back")
+	local entropySets = read(repo .. "/src/ServerStorage/Packs/Entropy_Station/ArmorSets.luau")
+	local esets = entropySets and WS.ReadSets(entropySets) or {}
+	check(#esets == 5, "WeaponSource.ReadSets: Entropy Station's five sets (got " .. #esets .. ")")
+	-- The plugin's class keys are the engine's (ReplicatedStorage.Classes.KEYS).
+	local classesSrc = read(repo .. "/src/ReplicatedStorage/Classes.luau") or ""
+	local keysBlock = classesSrc:match("Classes%.KEYS = (%b{})") or ""
+	for class, list in pairs(WS.CLASS_KEYS) do
+		for _, key in ipairs(list) do
+			local block = keysBlock:match(class .. "%s*=%s*(%b{})") or ""
+			check(block:find("%f[%w]" .. key .. "%s*="), ("WeaponSource.CLASS_KEYS: %s.%s is not in Classes.KEYS"):format(class, key))
+		end
+	end
 end
 
 for _, f in ipairs(failures) do print("FAIL: " .. f) end

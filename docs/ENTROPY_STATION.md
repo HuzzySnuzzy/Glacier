@@ -98,6 +98,15 @@ floors snap to 3 studs, so walls meet floor edges.
 marked `[Workbench]` need you within 10 studs of one -- the map's, or one
 you built (a workbench is made by hand).
 
+**Discovering recipes.** A recipe shows up once you have picked up one of
+its materials -- scrap metal opens what is made from scrap -- as in Abiotic
+Factor. Each one it opens comes up as its own **Recipe unlocked** card at
+the top right, one after another (quicker when many are waiting), naming
+what opened it and where it is made. The crafting list counts the ones
+still to find. What you have found is your own and is saved.
+`sv_entropy_discovery all` asks for every material instead of one; `off`
+shows every recipe from the start.
+
 **Needs.** Four bars bottom left, all of them refilled on respawn:
 
 - **Hunger and thirst** empty over 30 and 20 minutes. At empty you take
@@ -178,7 +187,7 @@ the `EntropyLevel` attribute, so a mode or a scoreboard can read it too.
 | Medical | Bandage (hand), First Aid Kit (bench) |
 | Building | Workbench (hand), Barricade (hand), Sleeping Bag (hand), Metal Wall, Floor Panel, Door, Storage Crate (16 stacks), Work Lamp (with glare, needs Battery research), Ladder (climbable), Bed, Toilet, Research Bench, Kitchen Stove (needs Circuit Board research) |
 | Weapon | Pipe Club (bench), Throwing Knife (rogue, thrown; bench), Mending Wand (healer bolts; bench) |
-| Gear | Rogue Hood, Medic Armband, Engineer Toolbelt, Brawler Vest, Marksman Goggles (worn: right-click, Wear; all bench) |
+| Gear | Five class sets, head / body / legs (worn: right-click, Wear; all bench): Brawler (melee), Marksman (ranged), Infiltrator (rogue), Field Medic (healer), Technician (engineer); and the Medic Armband (accessory) |
 | Engineering | Drone Station, Turret Blueprint, Material Depot (bench; see docs/CLASSES.md) |
 | Enemies | Soldier (USP, M4A1 or Glock; in uniform and helmet, skin tones varied), Zed (shown as "Zombie"; in rags, grey-green) |
 
@@ -316,6 +325,7 @@ using one). A placed item can be `place = { bed = true, restRate = 2 }` or
 | `sv_entropy_sleep_seconds` | 30 | exhausted to rested on a sleeping bag (a bed is twice as fast) |
 | `sv_entropy_bladder_minutes` | 30 | comfortable to bursting on its own; drinking fills it faster |
 | `sv_entropy_research` | 1 | 0 opens every recipe without analyzing anything |
+| `sv_entropy_discovery` | any | a recipe shows up once you have picked up `any` one of its materials, `all` of them, or `off`: every recipe from the start |
 | `sv_entropy_salvage_refill` | 600 | seconds before stripped junk comes back |
 | `sv_entropy_breath_seconds` | 15 | head under water this long and you start drowning; 0 = no breath |
 | `sv_entropy_breath_refill` | 3 | seconds from empty to full, out of the water |
@@ -337,8 +347,9 @@ Commands (cheats): `entropy_give <item> [count]` puts items in your bag;
 Through the engine's saves (docs/SAVES.md), section `Entropy_Station`:
 
 - **Each player**: the hotbar and the bag (a gun's magazine with it), the
-  four needs, being soiled or sick (the time left), skills, and the bed
-  they wake in. Put back as they first spawn after joining, in that bed if
+  four needs, being soiled or sick (the time left), skills, the gear they
+  have on, the things they have picked up (which recipes they know), and the
+  bed they wake in. Put back as they first spawn after joining, in that bed if
   it still stands.
 - **The world**: every build on each map (where, whose, a crate's
   contents, a door left open, a lamp left off), the facility's research,

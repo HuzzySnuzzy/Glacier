@@ -44,6 +44,60 @@ Glacier.ClassBonus(plr, "rogue", "damage") --> 0.1 (with `all`)
 - **Console:** `class_status` lists yours and where each comes from.
   `class_bonus <class> <key> <value>` (a cheat) sets one by hand.
 
+## Gear and armour sets
+
+Gear is an item with a `gear` block. It's **worn**, not held: head, body,
+legs or accessory, one piece each.
+
+```lua
+gear = {
+	slot = "head",
+	set = "Infiltrator",   -- optional: the armour set it is in
+	bonuses = { rogue = { damage = 0.1, stealth = 100 } },
+	look = { shirt = { 123 }, pants = { 456 }, accessories = { 789, 1011 } },  -- optional
+},
+```
+
+- **Putting it on:** a pack decides how gear goes on (Entropy Station:
+  **Wear** in the bag), then calls `Glacier.Wear(plr, slot, class)`, or with
+  `nil` to take it off. The engine (GearServer) does the rest.
+- **Each piece's bonuses:** they count while it's on.
+- **Armour sets:** a set's own bonus counts **only with every piece on**.
+  Two of three gives the two pieces' own bonuses and nothing more.
+  - **Where sets live:** a pack's `ArmorSets` module lists them. A piece can
+    also name its set itself (`gear.set`); a set's pieces are both.
+
+    ```lua
+    return {
+        Infiltrator = {
+            name = "Infiltrator",
+            pieces = { "RogueHood", "InfiltratorJacket", "InfiltratorBoots" },
+            bonuses = { rogue = { stealthRegen = 1, stealthStrike = 0.5 } },
+            description = "Stealth fills twice as fast; stealth strikes hit 50% harder.",
+        },
+    }
+    ```
+  - **Slots:** give each piece of a set a different slot. Two pieces that
+    share one can't both be on, so the set could never be full; Dev Tools
+    warns about this.
+- **How it looks:** `look` puts clothing and accessories on the body over
+  the player's own avatar, and takes them off with the piece. It uses
+  catalog ids, the same shape as an NPC kind's look. The first-person arms
+  wear the new shirt too. `sv_gear_looks 0` turns looks off.
+- **On both sides:** `Worn_<slot>` = class, and `ArmorSet_<id>` = true for
+  each full set, are attributes on the Player.
+- **Console:** `gear_status` lists what you have on and how far through each
+  set you are. `gear_wear <item>` and `gear_strip` (cheats) put gear on and
+  take it all off.
+- **From a script:** `Glacier.WornOf(plr)`, `Glacier.FullSets(plr)`, and on
+  both sides `Glacier.AllArmorSets()` / `Glacier.SetProgress(worn)`.
+
+**In Dev Tools' Items tab:**
+- **New armour:** makes a piece. Pick its slot, bonuses and set, and paste
+  shirt, pants, t-shirt and accessory catalog ids or their links. Its model
+  is one box for you to design.
+- **Armour sets:** edits the pack's `ArmorSets` module.
+
 ## Projectiles
 
 A weapon with `projectile = { ... }` throws or fires something that flies
@@ -188,14 +242,24 @@ Glacier.DepotStock(depot)   Glacier.DepotAdd(depot, 10)
 ## In Entropy Station
 
 - **Gear:** wear it from the bag (right-click, **Wear**). Take it off on the
-  Skills tab, which lists what you have on and your class bonuses. There's
-  one piece per slot (head, body, legs, accessory), and it's kept in your
-  save.
-  - Rogue Hood: rogue +10% damage, a 100 stealth meter, +50% stealth strike.
-  - Medic Armband: healer bolts mend 30% more.
-  - Engineer Toolbelt: 1 drone, +1 turret, builds 25% faster.
-  - Brawler Vest: melee +15% damage, +10% swing speed.
-  - Marksman Goggles: ranged +10% damage, +5% fire rate.
+  Skills tab, which lists what you have on, your class bonuses, and each set
+  you have a piece of: how many pieces are on, what is missing, and its bonus
+  (green once it's active). It's kept in your save.
+- **One set per class**, head / body / legs, all made at the Workbench. The
+  set bonus needs all three on:
+
+  | Set | Pieces | Set bonus (all three on) |
+  |---|---|---|
+  | Brawler (melee) | Brawler Helmet, Brawler Vest, Brawler Greaves | +15% damage, swings 15% faster |
+  | Marksman (ranged) | Marksman Goggles, Marksman Coat, Marksman Trousers | +15% damage, fires 10% faster |
+  | Infiltrator (rogue) | Rogue Hood, Infiltrator Jacket, Infiltrator Boots | stealth fills twice as fast, stealth strikes +50% |
+  | Field Medic (healer) | Medic Cap, Medic Scrubs, Medic Trousers | bolts mend 50% more, fire 15% faster |
+  | Technician (engineer) | Technician Hardhat, Technician Overalls, Engineer Toolbelt | +1 drone, +1 turret, builds 50% faster |
+
+  Each piece has a small bonus of its own too. The Medic Armband
+  (accessory) is in no set, so it can go with any of them.
+- **Placeholder look:** every piece's model is one box. No piece has a
+  `look` yet; add clothing ids with Dev Tools, or by hand in `gear.look`.
 - **Weapons:** the **Throwing Knife** (rogue, thrown) and the **Mending
   Wand** (healer bolts).
 - **Builds:** **Drone Station**, **Turret Blueprint** (a turret site) and
