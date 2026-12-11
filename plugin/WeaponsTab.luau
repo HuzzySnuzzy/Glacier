@@ -1334,7 +1334,7 @@ local function recoilSection(body, ctx, stats)
 
 	-- THE FIRST-SHOT KICK: the camera only.
 	UI.Label(sec, "First-shot kick", { bold = true, small = true })
-	UI.Label(sec, "The camera jolts on the first shot of a burst and settles back. The view only: the round goes where you aimed, so first-shot accuracy stays. Off by default -- on, a sniper feels heavy.", { dim = true, small = true })
+	UI.Label(sec, "The camera jolts on the first shot -- every shot of a semi-auto, the first of each burst of an automatic -- and eases back. The view only: the round goes where you aimed, so first-shot accuracy stays. Off by default -- on, a sniper feels heavy.", { dim = true, small = true })
 	local text = CodeIndex.SourceOf(state.module) or ""
 	local kick = tonumber(WeaponSource.Get(text, "recoil.firstShotKick") or "")
 	local on = kick ~= nil and kick ~= 0

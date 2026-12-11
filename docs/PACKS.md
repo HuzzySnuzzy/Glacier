@@ -158,10 +158,13 @@ draws it as the spray looks: drag a point, or click one and nudge it
 wider, lower or higher, smooth it, or start from a preset (Climb,
 S-curve, Zigzag, Kick); **Save pattern** writes it into the module.
 
-**First-shot kick:** a camera jolt on the first shot of a burst, so a
-sniper feels heavy -- the view only: the round went where you aimed, so
-first-shot accuracy stays, and the crosshair shows where the gun still
-points while the view is up. Off unless the weapon says so:
+**First-shot kick:** a camera jolt on the first shot, so a sniper feels
+heavy -- every shot of a semi-auto (`isAuto = false`), the first of each
+burst of an automatic (after a pause longer than one and a half shots). The
+view only: the round went where you aimed, so first-shot accuracy stays,
+and the crosshair shows where the gun still points while the view is up.
+It snaps up in 0.03 s and eases all the way back over `kickRecover`. Off
+unless the weapon says so:
 
 ```lua
 recoil = {

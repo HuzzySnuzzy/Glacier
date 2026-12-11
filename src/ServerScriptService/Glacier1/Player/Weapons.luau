@@ -172,11 +172,12 @@ end
 -- Feeding recoilViewPunch to a bullet silently desyncs it from the server,
 -- because the server has no camera and always uses the full punch.
 -- THE FIRST-SHOT KICK (recoil.firstShotKick): the CAMERA jolts on the
--- first shot of a burst and settles back -- the view only. The round went
--- where you aimed (the pattern's first point stays zero), and the
--- crosshair shows where the gun still points while the view is up. Rises
--- in KICK_RISE seconds, settles in recoil.kickRecover.
-local KICK_RISE = 0.04
+-- first shot -- every shot of a semi-auto, the first of each burst of an
+-- automatic -- and settles back: the view only. The round went where you
+-- aimed (the pattern's first point stays zero), and the crosshair shows
+-- where the gun still points while the view is up. Up in KICK_RISE
+-- seconds, eased all the way back over recoil.kickRecover.
+local KICK_RISE = 0.03
 local function kickOffset()
 	local k = State.firstKick
 	if not k then return Vector2.zero end
@@ -184,13 +185,15 @@ local function kickOffset()
 	if t < 0 then return Vector2.zero end
 	local envelope
 	if t < KICK_RISE then
-		envelope = t / KICK_RISE
+		local u = t / KICK_RISE
+		envelope = 1 - (1 - u) * (1 - u)
 	else
-		envelope = math.exp(-(t - KICK_RISE) * 3 / math.max(k.recover, 0.02))
-	end
-	if envelope < 0.002 then
-		State.firstKick = nil
-		return Vector2.zero
+		local u = (t - KICK_RISE) / math.max(k.recover, 0.02)
+		if u >= 1 then
+			State.firstKick = nil
+			return Vector2.zero
+		end
+		envelope = 1 - u * u * (3 - 2 * u)
 	end
 	return k.amount * envelope
 end
@@ -296,10 +299,17 @@ local function fire(s, charge)
 	local seed   = Recoil.shotSeed(State.recoilSalt, shotId)
 
 	local punch = Recoil.fire(st, State.gameTime, s, cfg, seed)
-	-- The first shot of a burst: the camera's kick, if the weapon has one.
+	-- The first shot: the camera's kick, if the weapon has one. Every pull of
+	-- a semi-auto's trigger is a first shot; an automatic's is the first
+	-- after a pause longer than one and a half shots. (Not the recoil
+	-- pattern's index: that takes over half a second to settle, so tapped
+	-- shots after the first never counted.)
+	local gap = State.gameTime - (State.kickLastShot or -math.huge)
+	State.kickLastShot = State.gameTime
+	local firstShot = not s.isAuto or gap > math.max(fireInterval(s) * 1.5, 0.2)
 	local rec = s.recoil
 	local kickUp = type(rec) == "table" and tonumber(rec.firstShotKick) or nil
-	if kickUp and kickUp ~= 0 and st.index <= 1 then
+	if kickUp and kickUp ~= 0 and firstShot then
 		local side = (tonumber(rec.firstShotKickYaw) or 0) * (math.random() * 2 - 1)
 		State.firstKick = {
 			amount = Vector2.new(side, kickUp),
