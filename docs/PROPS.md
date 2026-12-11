@@ -13,7 +13,8 @@ inside it, which the engine runs at the moments that matter.
 into) has a `PropsDemo` group west of the spawns -- a glass window (one
 shot), a plank wall (a Model: its planks break together), brick and
 concrete walls, an explosive barrel whose Behavior hurts whoever is near and
-sets off the props in reach, and a light switch, a swinging door, a med
+sets off the props in reach, a moon and a sun (`TimeTargets`) whose
+Behaviors ease the lighting to night or day when shot, and a light switch, a swinging door, a med
 station (UseCooldown), a repair console that mends everything broken, an
 armory button that drops one of every weapon on the floor in front of it, a
 trade-in that takes a Glock for an AK-47 (`UseConsumes`), and a jammed gate
