@@ -79,7 +79,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true }
 
 local installed = {}   -- in install order
 local available = {}   -- [lower-case name] = { name, root, meta }: repo packs left off (Enabled = false)
@@ -433,6 +433,65 @@ local function installKinds(source, pack)
 	end
 end
 
+-- MATERIALS (Materials/: MaterialVariants, in folders or not) -> the
+-- MaterialService, where any part in the game uses one by name (its
+-- MaterialVariant, over its Material). MaterialService replicates, so every
+-- client has them too. Matched by name AND base material, as Roblox matches
+-- them: one the place already has is kept over the pack's (a copy put there
+-- in Studio), unless Dev Tools copied it there from this very pack ("Mats to
+-- Studio" marks it): the pack's own replaces that; an earlier pack's is
+-- replaced. A variant with the attribute Override = true also becomes its
+-- base material's look everywhere (MaterialService's override for it).
+local function installMaterials(source, pack)
+	local MaterialService = game:GetService("MaterialService")
+	pack.materials = pack.materials or {}
+	for _, inst in ipairs(source:GetDescendants()) do
+		if inst:IsA("MaterialVariant") then
+			local existing = nil
+			for _, other in ipairs(MaterialService:GetDescendants()) do
+				if other ~= inst and other:IsA("MaterialVariant") and other.Name == inst.Name
+					and other.BaseMaterial == inst.BaseMaterial then
+					existing = other
+					break
+				end
+			end
+			-- A copy Dev Tools put there from THIS pack is the pack's to replace.
+			local folderName = source.Parent and source.Parent.Name
+			local ownCopy = existing ~= nil and folderName ~= nil
+				and existing:GetAttribute("GlacierPackMaterial") == folderName
+			if existing and not fromPack[existing] and not ownCopy then
+				print(("[Packs] %s: kept the place's own material %s (%s) over the pack's")
+					:format(pack.name, inst.Name, inst.BaseMaterial.Name))
+				inst:Destroy()
+			else
+				if existing then
+					local from = fromPack[existing]
+					if from then
+						pack.replaced[from] = pack.replaced[from] or {}
+						table.insert(pack.replaced[from], inst.Name)
+					end
+					existing:Destroy()
+				end
+				fromPack[inst] = ("%s [%s]"):format(pack.name, pack.source)
+				inst.Parent = MaterialService
+				table.insert(pack.materials, inst.Name)
+				if inst:GetAttribute("Override") == true then
+					local ok, err = pcall(function()
+						MaterialService:SetBaseMaterialOverride(inst.BaseMaterial, inst.Name)
+					end)
+					if not ok then
+						table.insert(pack.notes, ("could not make %s the look of every %s: %s")
+							:format(inst.Name, inst.BaseMaterial.Name, tostring(err)))
+					end
+				end
+			end
+		elseif not inst:IsA("Folder") and not inst:FindFirstAncestorWhichIsA("MaterialVariant") then
+			table.insert(pack.notes, ("ignored %s %s in Materials -- a material is a MaterialVariant")
+				:format(inst.ClassName, inst.Name))
+		end
+	end
+end
+
 local function readMeta(root)
 	local info = root:FindFirstChild("PackInfo")
 	if info and info:IsA("ModuleScript") then
@@ -483,6 +542,8 @@ local function install(root, source)
 			installAmmo(child, pack)
 		elseif child.Name == "ArmorSets" then
 			installArmorSets(child, pack)
+		elseif child.Name == "Materials" then
+			installMaterials(child, pack)
 		elseif child.Name == "Assets" then
 			for _, asset in ipairs(child:GetChildren()) do
 				if place(asset, ReplicatedStorage, pack, "asset") then
@@ -490,14 +551,15 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs, Sounds, Ammo, ArmorSets and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials and PackInfo")
 				:format(child.Name))
 		end
 	end
 
 	table.insert(installed, pack)
-	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d systems, %d assets, %d NPC kinds, %d sounds")
-		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets, #pack.npcs, pack.sounds or 0))
+	print(("[Packs] %s (%s): %d weapons/items, %d maps, %d vehicles, %d systems, %d assets, %d NPC kinds, %d sounds, %d materials")
+		:format(pack.name, source, #pack.classes, #pack.maps, #pack.vehicles, #pack.systems, #pack.assets, #pack.npcs, pack.sounds or 0,
+			pack.materials and #pack.materials or 0))
 	for from, names in pairs(pack.replaced) do
 		print(("[Packs] %s [%s] overrides %d from %s: %s")
 			:format(pack.name, source, #names, from, table.concat(names, ", ")))

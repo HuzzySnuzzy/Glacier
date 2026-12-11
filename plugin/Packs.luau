@@ -28,7 +28,8 @@ Packs.FOLDERS = { "Weapons", "Items", "Maps", "Systems", "Vehicles", "Assets", "
 -- What a pack's own children are called (PackServer's KNOWN): a thing loaded
 -- with one of these names is a pack's contents, not a pack.
 local PACK_CHILD = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
-	Assets = true, NPCs = true, PackInfo = true, MapTags = true }
+	Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true,
+	ArmorSets = true, Materials = true }
 
 local plugin
 
@@ -150,7 +151,106 @@ function Packs.Summary(pack)
 	s.vehicles = count(pack:FindFirstChild("Vehicles"), "Model")
 	s.assets = count(pack:FindFirstChild("Assets"), "Instance")
 	s.npcs = count(pack:FindFirstChild("NPCs"), "Configuration")
+	s.materials = 0
+	local mats = pack:FindFirstChild("Materials")
+	if mats then
+		for _, d in ipairs(mats:GetDescendants()) do
+			if d:IsA("MaterialVariant") then s.materials = s.materials + 1 end
+		end
+	end
 	return s
+end
+
+--=====================================================================
+-- MATERIALS IN STUDIO
+--=====================================================================
+-- A MaterialVariant works only from the MaterialService: one in a pack's
+-- Materials folder is installed there when Play starts (PackServer), but
+-- to build with it in Studio -- Material Manager, a part's MaterialVariant
+-- -- it has to be there now. These copy a pack's over, marked as the
+-- pack's (GlacierPackMaterial), and the edits made there back. At Play the
+-- pack's own replace its marked copies, so the pack stays the truth.
+local MATERIAL_MARK = "GlacierPackMaterial"
+
+local function sameMaterial(a, b)
+	return a.Name == b.Name and a.BaseMaterial == b.BaseMaterial
+end
+
+function Packs.MaterialsToStudio(pack)
+	local folder = pack and pack:FindFirstChild("Materials")
+	if not folder then return false, "this pack has no Materials folder" end
+	local MaterialService = game:GetService("MaterialService")
+	local copied, kept = 0, {}
+	local ok, err = History.Record("Materials of " .. pack.Name .. " to Studio", function()
+		for _, v in ipairs(folder:GetDescendants()) do
+			if v:IsA("MaterialVariant") then
+				local blocked = false
+				for _, other in ipairs(MaterialService:GetDescendants()) do
+					if other:IsA("MaterialVariant") and sameMaterial(other, v) then
+						if other:GetAttribute(MATERIAL_MARK) == pack.Name then
+							other:Destroy()
+						else
+							blocked = true
+						end
+					end
+				end
+				if blocked then
+					table.insert(kept, v.Name)
+				else
+					local copy = v:Clone()
+					copy:SetAttribute(MATERIAL_MARK, pack.Name)
+					copy.Parent = MaterialService
+					copied = copied + 1
+				end
+			end
+		end
+	end)
+	if not ok then return false, err end
+	local text = ("%d of %s's materials are in the MaterialService: Material Manager lists them, and parts can use them"):format(copied, pack.Name)
+	if #kept > 0 then
+		text = text .. (" -- left the MaterialService's own %s (same name and base); delete it there to use the pack's")
+			:format(table.concat(kept, ", "))
+	end
+	return true, nil, text
+end
+
+-- Edits made in the MaterialService (Material Manager) back into the pack:
+-- every variant marked as this pack's, over its copy in Materials. With
+-- `selected`, also the selected MaterialVariants (ones made in Material
+-- Manager), moved into the pack.
+function Packs.SaveMaterials(pack, selected)
+	if not pack then return false, "pick a pack first" end
+	local MaterialService = game:GetService("MaterialService")
+	local saved = 0
+	local ok, err = History.Record("Save materials into " .. pack.Name, function()
+		local folder = pack:FindFirstChild("Materials")
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = "Materials"
+			folder.Parent = pack
+		end
+		local function take(v)
+			for _, old in ipairs(folder:GetDescendants()) do
+				if old:IsA("MaterialVariant") and sameMaterial(old, v) then old:Destroy() end
+			end
+			local copy = v:Clone()
+			copy:SetAttribute(MATERIAL_MARK, nil)
+			copy.Parent = folder
+			v:SetAttribute(MATERIAL_MARK, pack.Name)
+			saved = saved + 1
+		end
+		for _, v in ipairs(MaterialService:GetDescendants()) do
+			if v:IsA("MaterialVariant") and v:GetAttribute(MATERIAL_MARK) == pack.Name then take(v) end
+		end
+		for _, v in ipairs(selected or {}) do
+			if v:IsA("MaterialVariant") and v:GetAttribute(MATERIAL_MARK) ~= pack.Name then take(v) end
+		end
+	end)
+	if not ok then return false, err end
+	if saved == 0 then
+		return false, "nothing to save: no material in the MaterialService is this pack's -- select ones made in Material Manager to move them in"
+	end
+	return true, nil, ("Saved %d material(s) into %s.Materials"):format(saved, pack.Name)
 end
 
 -- Whether a pack uses the Entropy Station-style `survival` block on its

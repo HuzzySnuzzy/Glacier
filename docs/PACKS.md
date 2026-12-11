@@ -77,6 +77,7 @@ RiflePack                (Model or Folder; the name is up to you)
   Sounds                 ModuleScript, optional: the pack's sound keys (Sounds, below)
   Ammo                   ModuleScript, optional: ammo classes of its own (Ammo, below)
   ArmorSets              ModuleScript, optional: armour sets (docs/CLASSES.md, Armour sets)
+  Materials/             Folder, optional: MaterialVariants (Materials, below)
 ```
 
 Where each part ends up:
@@ -94,6 +95,7 @@ Where each part ends up:
 | `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
 | `Ammo` module                       | `ReplicatedStorage.PackAmmo.<pack>`, merged into AmmoTypes the same way |
 | `ArmorSets` module                  | `ReplicatedStorage.PackArmorSets.<pack>`, read by ArmorSets on both sides |
+| `Materials/<variant>`               | `MaterialService`, for every part in the game to use |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
 that returns its table. Copy `docs/examples/Base/Weapons/ak47.luau` for a gun
@@ -387,6 +389,29 @@ side against your head and torso, and on the body, posed by its own
 animations. Move it there and Save writes `viewmodelOffset` (first person,
 x right / y up / z back, on top of the player's viewmodel settings) and the
 body offsets below.
+
+## Materials
+
+A pack's `Materials` folder holds MaterialVariants (sub-folders are fine).
+At install each goes into the `MaterialService`, where any part uses it by
+name (its `MaterialVariant`), on the server and every client alike.
+
+- **Matched as Roblox matches them,** by name and base material: one the
+  place already has is kept over the pack's; an earlier pack's is replaced.
+- **`Override = true`** (an attribute on the variant) also makes it the look
+  of every part of its base material, as MaterialService's override for it.
+- **Footsteps and impacts** follow the variant's base material: a metal
+  sheet sounds and sparks as Metal.
+
+**In Studio**, a MaterialVariant only works from the MaterialService, so to
+build with a pack's (Material Manager, a part's MaterialVariant), the pack's
+row in Dev Tools has:
+- **Mats to Studio:** copies the pack's materials into the MaterialService,
+  marked as the pack's. At Play the pack's own replace those copies, so the
+  pack stays the one true copy.
+- **Save mats:** copies the edits made there (Material Manager) back into the
+  pack's `Materials`. With MaterialVariants selected (ones made in Material
+  Manager), it moves those in too.
 
 ## Sounds
 
