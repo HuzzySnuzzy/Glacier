@@ -37,6 +37,7 @@ end
 local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
+local Ballistics = require(script.Parent:WaitForChild("Ballistics"))
 
 local Bullets = {}
 
@@ -275,6 +276,29 @@ local function onBulletFX(packet)
 		return
 	end
 
+	-- A ROUND THAT FLIES (sv_ballistics): launched -- the shooter's body
+	-- fires, and it is drawn leaving the gun in its hands -- or stopped.
+	if packet.stop ~= nil then
+		Ballistics.OnPacket(packet)
+		return
+	end
+	if packet.launch ~= nil then
+		local muzzle = nil
+		if packet.shooter ~= plr then
+			local model = typeof(packet.npc) == "Instance" and packet.npc or nil
+			if typeof(packet.shooter) == "Instance" and packet.shooter:IsA("Player") then
+				local rawBody = workspace:FindFirstChild(packet.shooter.UserId .. "RawBody")
+				model = rawBody and rawBody:FindFirstChild("Puppet")
+				muzzle = remoteMuzzle(packet.shooter)
+			elseif model then
+				muzzle = muzzleOf(model)
+			end
+			if model then Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon) end
+		end
+		Ballistics.OnPacket(packet, muzzle)
+		return
+	end
+
 	-- AN NPC'S SHOT (WeaponServer.ShootFrom): its body fires the way a
 	-- player's does, and the tracer leaves the gun in its hands.
 	if packet.npc ~= nil or (packet.shooter == nil and typeof(packet.origin) == "Vector3") then
@@ -339,6 +363,7 @@ end
 
 function Bullets.Init()
 	if fxFolder then return end
+	Ballistics.SetHooks({ impact = drawImpact, statsFor = statsFor })
 
 	fxFolder = Instance.new("Folder")
 	fxFolder.Name = "BulletFX"
@@ -420,6 +445,11 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 	if type(stats) == "table" and type(stats.projectile) == "table" then
 		segments = {}
 		Projectiles.Predict(stats, localMuzzle(origin), direction, shotId, params)
+	elseif BulletPath.Ballistic(stats) then
+		-- A ROUND THAT FLIES: from your eye, as the server flies it, drawn
+		-- leaving your muzzle (Ballistics).
+		segments = {}
+		Ballistics.Predict(stats, origin, direction, seed, shotId, localMuzzle(origin))
 	else
 		segments = BulletPath.Trace(origin, direction, range, stats, params, seed)
 		drawPath(asFx(segments), localMuzzle(origin), stats)

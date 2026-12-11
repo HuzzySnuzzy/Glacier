@@ -1157,6 +1157,7 @@ slider("m_pitch", "Vertical multiplier", "Scales up and down only.", 0.25, 3, 0.
 section("Behaviour")
 toggle("m_invert", "Reverse mouse", "Pushing the mouse forward looks down.", { keywords = "invert y" })
 toggle("m_filter", "Mouse filter", "Averages each movement with the one before. Smoother, and half a frame later.", { keywords = "smoothing" })
+toggle("cl_scope_hold", "Hold to scope", "Alt fire zooms in only while it is held. Off: each press zooms in a step, then out.", { keywords = "zoom aim ads sniper" })
 
 newPage("keys", "Keys", "What each key does. Every action can have several keys, keyboard and controller alike.")
 section("How keys behave")
@@ -1456,6 +1457,8 @@ swatches("cl_tracerColor", "Tracer colour", "The colour of the streak. Exact val
 	{ colour = Color3.fromRGB(255, 90, 60) },
 	{ colour = Color3.fromRGB(120, 220, 255) },
 }, { needs = "cl_tracers", keywords = "color" })
+toggle("cl_bullet_trails", "Bullet trails", "A faint streak behind every round in flight (tracer rounds always glow).", { keywords = "ballistic projectile" })
+slider("cl_bullet_size", "Round size", "Rounds in flight drawn this many times their size.", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, { keywords = "bullet" })
 toggle("cl_impactFX", "Impact effects", "Dust, sparks and splinters where shots land.")
 slider("cl_impactParticles", "Particles per impact", "How many bits each impact throws.", 0, 24, 1, int, { needs = "cl_impactFX" })
 toggle("cl_bulletHoles", "Bullet holes", "A mark where each shot hit, went in, came out or glanced off.", { keywords = "decals" })

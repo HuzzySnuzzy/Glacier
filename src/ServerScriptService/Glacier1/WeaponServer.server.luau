@@ -551,17 +551,29 @@ local function resolvePath(segments, o)
 	-- already paid for; players and NPCs, tested here, are paid for here --
 	-- and a wall further on that the round no longer has the power for
 	-- stops it there.
-	local hits, hitModels = {}, {}
+	-- A FLYING round (o.state) is resolved a step at a time: what it has
+	-- hit and spent so far carries over from one step to the next.
+	local st = o.state or {}
+	st.hitModels = st.hitModels or {}
+	if st.power0 == nil then st.power0 = segments[1] and segments[1].power or 0 end
+	local hits, hitModels = {}, st.hitModels
 	local cost, most = BulletPath.BodyCost(o.stats)
-	local power0 = segments[1] and segments[1].power or 0
-	local spent, bodyMult = 0, 1
+	local power0 = st.power0
+	local spent, bodyMult = st.spent or 0, st.bodyMult or 1
+	local before = st.count or 0
+	local roundStopped = false
 	local i = 1
 	while i <= #segments do
 		local seg = segments[i]
-		if spent > 0 and i > 1 and seg.power and seg.power - spent < 0 then
-			local prev = segments[i - 1]
-			prev.kind, prev.exit = "stop", nil
+		if spent > 0 and seg.power and seg.power - spent < 0 then
+			-- Through a wall it no longer had the power for, after the bodies:
+			-- it stopped there.
+			if i > 1 then
+				local prev = segments[i - 1]
+				prev.kind, prev.exit = "stop", nil
+			end
 			for j = #segments, i, -1 do table.remove(segments, j) end
+			roundStopped = true
 			break
 		end
 		local vec = seg.to - seg.from
@@ -614,11 +626,12 @@ local function resolvePath(segments, o)
 				break
 			end
 			local power = (seg.power or 0) - spent
-			if not cost or #hits > most or power < cost then
+			if not cost or before + #hits > most or power < cost then
 				seg.to = pos
 				seg.kind, seg.hit, seg.exit = "body", nil, nil
 				for j = #segments, i + 1, -1 do table.remove(segments, j) end
 				stopped = true
+				roundStopped = true
 				break
 			end
 			spent += cost
@@ -633,8 +646,154 @@ local function resolvePath(segments, o)
 		end
 		i += 1
 	end
-	return hits[1], hits
+	st.spent, st.bodyMult, st.count = spent, bodyMult, before + #hits
+	return hits[1], hits, roundStopped
 end
+
+--=====================================================================
+-- FLYING ROUNDS (BulletPath's flight; docs/BULLETS.md)
+--=====================================================================
+-- With sv_ballistics on, a gun's round TRAVELS: it leaves at its speed,
+-- drops under gravity, and goes through and off what it meets by the same
+-- rules as a hitscan shot. The server flies every one in fixed steps and
+-- resolves each step's stretch as a hitscan path is resolved -- players
+-- where the shooter saw them at that moment of the flight (the shot's time
+-- plus how long it has flown), NPCs likewise, dummies and the world as
+-- they are -- with what the round has spent on bodies carried from step
+-- to step.
+--
+-- The part of the flight that happened while the shot was on its way here
+-- is flown at once (CATCH-UP); the rest, frame by frame. Every client draws
+-- the same flight from one launch packet; a stop packet says where it ended.
+
+local flights = {}
+local nextFlight = 0
+local MAX_FLIGHTS = 600
+
+local function flightParams(ownerModel)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude = filterOf(workspace:FindFirstChild("BulletFX"), workspace:FindFirstChild("NPCs"),
+		workspace:FindFirstChild("Turrets"), workspace:FindFirstChild("Drones"))
+	if ownerModel then table.insert(exclude, ownerModel) end
+	for _, other in ipairs(Players:GetPlayers()) do
+		local b = bodyOf(other)
+		if b then table.insert(exclude, b) end
+	end
+	params.FilterDescendantsInstances = exclude
+	return params
+end
+
+local function flightHit(fl, hit)
+	local dealt, killed, group = Health.Damage(hit.model, fl.damage * hit.mult, {
+		hitPart = hit.part,
+		attacker = fl.attacker,
+		stats = fl.stats,
+		distance = hit.distance,
+		direction = hit.dir,
+		at = hit.pos,
+	})
+	if dealt <= 0 then return end
+	if group == "head" then
+		local SoundReceiver = ReplicatedStorage:FindFirstChild("SoundReceiver")
+		if SoundReceiver then SoundReceiver:FireAllClients(hit.pos, 122699784909910) end
+	end
+	if fl.owner then
+		BulletFX:FireClient(fl.owner, { hitmarker = true, headshot = group == "head", killed = killed })
+	end
+end
+
+local function endFlight(fl)
+	if fl.over then return end
+	fl.over = true
+	BulletFX:FireAllClients({ stop = fl.id, pos = fl.f.pos })
+end
+
+-- On by `real` seconds of real time (game time at host_timescale).
+local function advanceFlight(fl, real)
+	local scale = math.max(GameClock.Scale(), 1e-3)
+	local step = BulletPath.FLIGHT_STEP
+	local g = tonumber(Config.Values.sv_gravity) or 72.7
+	fl.pending += real * scale
+	while fl.pending >= step and not fl.f.done do
+		fl.pending -= step
+		fl.realAge += step / scale
+		local segs = BulletPath.StepFlight(fl.f, g)
+		if #segs > 0 then
+			local _, hits, stopped = resolvePath(segs, {
+				shooter = fl.owner,
+				shooterModel = fl.ownerModel,
+				ownBody = fl.ownBody,
+				time = fl.t0 + fl.realAge,
+				npcTime = fl.view + fl.realAge,
+				through = fl.through,
+				noPlayers = fl.noPlayers,
+				stats = fl.stats,
+				damage = fl.damage,
+				attacker = fl.attacker,
+				state = fl.state,
+			})
+			for _, hit in ipairs(hits) do flightHit(fl, hit) end
+			if stopped then
+				local last = segs[#segs]
+				if last then fl.f.pos = last.to end
+				fl.f.done = true
+			end
+		end
+	end
+	if fl.f.done then endFlight(fl) end
+end
+
+-- A round away. o: owner (Player) or ownerModel (an NPC's, a turret's),
+-- stats, weapon (its name, for the clients), origin, dir (unit), seed, t0
+-- (the server time it was fired at), view (when its NPCs were seen),
+-- damage, attacker, through, noPlayers, shotId.
+local function launchFlight(o)
+	local speed = BulletPath.BulletOf(o.stats)
+	nextFlight += 1
+	local f = BulletPath.NewFlight(o.origin, o.dir * speed, o.stats, flightParams(o.ownerModel), o.seed)
+	local fl = {
+		id = nextFlight, f = f, owner = o.owner, ownerModel = o.ownerModel,
+		ownBody = o.owner and bodyOf(o.owner) or nil, stats = o.stats,
+		t0 = o.t0, view = o.view or o.t0, realAge = 0, pending = 0, state = {},
+		damage = o.damage, attacker = o.attacker, through = o.through, noPlayers = o.noPlayers,
+	}
+	BulletFX:FireAllClients({
+		launch = fl.id,
+		shooter = o.owner,
+		npc = (not o.owner) and o.ownerModel or nil,
+		weapon = o.weapon,
+		origin = o.origin,
+		velocity = f.vel,
+		seed = o.seed,
+		drop = f.drop,
+		range = f.range,
+		life = f.life,
+		shotId = o.shotId,
+	})
+	advanceFlight(fl, math.max(workspace:GetServerTimeNow() - o.t0, 0))
+	if not fl.over then
+		table.insert(flights, fl)
+		if #flights > MAX_FLIGHTS then endFlight(table.remove(flights, 1)) end
+	end
+	return fl
+end
+
+RunService.Heartbeat:Connect(function(realDt)
+	if #flights == 0 then return end
+	for i = #flights, 1, -1 do
+		local fl = flights[i]
+		if not fl.over then
+			local ok, err = pcall(advanceFlight, fl, realDt)
+			if not ok then
+				warn("[WeaponServer] a flying round: " .. tostring(err))
+				fl.f.done = true
+				endFlight(fl)
+			end
+		end
+		if fl.over then table.remove(flights, i) end
+	end
+end)
 
 -- Where the path ends, the surface's normal there (or back along the shot,
 -- on a body or nothing) and its material: the old single-hit fields.
@@ -992,6 +1151,35 @@ RunService.Heartbeat:Connect(function(realDt)
 	end
 end)
 
+-- SCOPES (ReplicatedStorage.WeaponScope; Player/Scope): the client says
+-- when it goes in and out. A shot is rolled with the scope's spread only
+-- once the server has seen it in, on that weapon, for most of its zoom
+-- time -- so a shot fired the instant the button goes down is a hip shot.
+local WeaponScope = require(ReplicatedStorage:WaitForChild("WeaponScope"))
+local ScopeRemote = ensureRemote("ScopeSignal")
+local scopes = {}   -- [player] = { level, since (game time), weapon }
+
+ScopeRemote.OnServerEvent:Connect(function(p, level, weapon)
+	level = tonumber(level) or 0
+	if level > 0 and type(weapon) == "string" then
+		local cur = scopes[p]
+		if cur and cur.weapon == weapon then
+			cur.level = level
+		else
+			scopes[p] = { level = level, since = GameClock.Now(), weapon = weapon }
+		end
+	else
+		scopes[p] = nil
+	end
+end)
+Players.PlayerRemoving:Connect(function(p) scopes[p] = nil end)
+
+local function scopedFor(p, s)
+	local sc = WeaponScope.Of(s)
+	local st = scopes[p]
+	return sc ~= nil and st ~= nil and st.weapon == s.name and GameClock.Now() - st.since >= sc.time * 0.8
+end
+
 -- CHARGE-UP weapons (WeaponCharge): the client says when it starts and
 -- stops charging; the shot is checked against how long that was here.
 ChargeRemote.OnServerEvent:Connect(function(p, weaponName, on)
@@ -1117,6 +1305,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
 	local inacc = Recoil.inaccuracy(st, s,
 		speedAt(p, shotTime), ownGrounded ~= false, ownCrouched == true)
+		* WeaponScope.SpreadScale(s, scopedFor(p, s))
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
 	debugRewind(p, shotTime)
@@ -1126,6 +1315,19 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local strike = spendStealth(p, s)
 	if strike then
 		chargeScale *= 1.5 + Classes.Bonus(p, "rogue", "stealthStrike")
+	end
+
+	-- A ROUND THAT FLIES (sv_ballistics): the server flies it from here.
+	if BulletPath.Ballistic(s) then
+		launchFlight({
+			owner = p, stats = s, weapon = packet.weapon,
+			origin = packet.origin, dir = dir, seed = seed,
+			t0 = shotTime,
+			view = math.clamp(tonumber(packet.view) or shotTime, serverNow - MAX_REWIND, serverNow),
+			damage = (s.damage or 25) * chargeScale, attacker = p, shotId = packet.shotId,
+		})
+		ShotFired:Fire(p, packet.origin, packet.origin + dir * 50, packet.weapon)
+		return
 	end
 
 	-- THROWN OR FIRED THINGS THAT FLY: the server flies it from here.
@@ -1356,6 +1558,17 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 	if type(s.projectile) == "table" then
 		launchProjectile(shooter, shooter, s, origin, dir, {
 			damage = (opts.damage or s.damage or 20) * (opts.damageScale or 1),
+		})
+		return nil
+	end
+	if BulletPath.Ballistic(s) then
+		local now = workspace:GetServerTimeNow()
+		launchFlight({
+			ownerModel = shooter, stats = s, weapon = s.name or weaponName,
+			origin = origin, dir = dir, seed = math.random(1, 2 ^ 30),
+			t0 = now, view = now,
+			damage = (opts.damage or s.damage or 20) * (opts.damageScale or 1),
+			attacker = shooter, through = opts.through, noPlayers = opts.noPlayers == true,
 		})
 		return nil
 	end

@@ -381,6 +381,16 @@ Define("sv_penetration_body", 2.5, FCVAR.REPLICATED)                    -- penet
 Define("sv_collateral_max", 5, FCVAR.REPLICATED)                        -- bodies one round can go through; 0: every round stops in the first
 Define("sv_ricochet", true, FCVAR.REPLICATED)                          -- 0: no bullet glances off anything
 Define("sv_ricochet_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)         -- every weapon's ricochet chance, times this
+-- FLYING ROUNDS (BulletPath's flight; docs/BULLETS.md): a gun's bullet
+-- travels and drops instead of arriving at once. A weapon can say
+-- ballistic = false, and its own bullet = { speed, drop } -- blades never fly.
+Define("sv_ballistics", true, FCVAR.REPLICATED)                         -- 0: every gun is hitscan again
+Define("sv_bullet_speed", 2200, FCVAR.REPLICATED)                       -- studs/s a round leaves at, for a weapon that does not say
+Define("sv_bullet_drop", 1, FCVAR.REPLICATED)                           -- of sv_gravity, for a weapon that does not say; 0: rounds fly straight
+-- How they look (Player/Ballistics).
+Define("cl_bullet_trails", true, FCVAR.CLIENT)                          -- a faint trail behind every round in flight
+Define("cl_bullet_size", 1, FCVAR.CLIENT)                               -- rounds in flight drawn this many times their size
+Define("cl_scope_hold", false, FCVAR.CLIENT)                            -- alt fire zooms only while held (0: each press a step in, then out)
 -- Under the health bar, what last hurt you and how much (Player/Hud).
 Define("cl_hurtinfo", true, FCVAR.CLIENT)
 Define("sv_aimassist_range", 300, FCVAR.REPLICATED) -- studs

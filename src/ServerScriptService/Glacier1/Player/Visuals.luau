@@ -600,6 +600,7 @@ end
 
 local clothingApplied = false
 local clothingCheck = 0
+local vmHiddenFor, vmHidden = nil, false   -- the viewmodel hidden behind a scope
 
 local function applyViewmodelClothing(viewmodel)
 	local src = Visuals.currentPuppet
@@ -1757,6 +1758,16 @@ local function updateViewmodel(viewPunch, deltaTime)
 
 	vm:PivotTo(final)
 	updateViewmodelWeapon(vm)
+
+	-- Out of sight behind a scope's picture (Player/Scope): hidden, not
+	-- moved, so its muzzle is still where rounds are drawn leaving from.
+	local hide = State.scopeHideViewmodel == true
+	if vmHiddenFor ~= vm or vmHidden ~= hide then
+		vmHiddenFor, vmHidden = vm, hide
+		for _, d in ipairs(vm:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = hide and 1 or 0 end
+		end
+	end
 end
 
 --=====================================================================
@@ -2214,7 +2225,8 @@ function Visuals.Update(deltaTime)
 		fovTarget = (tonumber(Config.cl_sprintFov) or 0) * math.clamp((speed - run) / (sprint - run), 0, 1)
 	end
 	sprintFov += (fovTarget - sprintFov) * (1 - math.exp(-6 * deltaTime))
-	cam.FieldOfView = (Config.fov or 70) + sprintFov
+	-- A SCOPE (Player/Scope) narrows the view instead, eased in and out.
+	cam.FieldOfView = State.scopeFov or ((Config.fov or 70) + sprintFov)
 	ViewBob.Update(deltaTime, speed)
 	ViewSway.Update(deltaTime, speed)
 

@@ -37,6 +37,7 @@ local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
 local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("Water"))
 local Bullets = require(script.Parent.Bullets)
+local Scope = require(script.Parent.Scope)
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
 local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
@@ -243,7 +244,7 @@ function Weapons.PreRender()
 	-- Crosshair gap shows the authoritative cone, so what the player sees is
 	-- what the server will actually roll against.
 	State.spreadDegrees = math.deg(Recoil.inaccuracy(st, s,
-		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching))
+		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s))
 end
 
 --=====================================================================
@@ -308,8 +309,9 @@ local function fire(s, charge)
 	publishRecoil(st)
 
 	local aimCF = Recoil.aimCFrame(eye, State.cameraX, State.cameraY, punch)
+	-- In or out of a scope (Player/Scope): its spread, as the server rolls it.
 	local inacc = Recoil.inaccuracy(st, s,
-		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching)
+		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s)
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
 	State.spreadDegrees = math.deg(inacc)
@@ -318,7 +320,9 @@ local function fire(s, charge)
 	-- is -- which is mostly how fast you are moving.
 	ViewSway.Fire(State.spreadDegrees)
 
-	Visuals.PlayAnim("Fire", 0.02, nil, false)
+	-- Through a scope its own fire animation (ScopeFire), and a bolt action
+	-- comes out of it.
+	Visuals.PlayAnim(Scope.OnFire(s, fireInterval(s)), 0.02, nil, false)
 	Sounds.Push("weapon", "Fire")
 	-- A kick in the hands on a controller, harder for a harder-hitting gun.
 	local kick = math.clamp((tonumber(s.damage) or 30) / 100, 0.15, 0.7)
@@ -343,6 +347,7 @@ local function beginReload(s)
 	if (State.currentAmmo or 0) >= s.magSize then return end
 	if (State.reserveAmmo or 0) <= 0 then return end
 
+	Scope.Out()
 	State.isReloading = true
 	State.reloadEndTime = State.gameTime + (s.reloadTime or 2)
 

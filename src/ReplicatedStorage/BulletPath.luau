@@ -221,6 +221,142 @@ local function scatter(dir, degrees, rng)
 	return (dir + right * math.cos(a) * r + up * math.sin(a) * r).Unit
 end
 
+--=====================================================================
+-- THE WALK: one bullet's state as it meets surfaces
+--=====================================================================
+-- Shared by a hitscan trace (one straight walk of the whole range) and a
+-- flying bullet (a short walk each fixed step): the same rules, the same
+-- seeded rolls, in the same order -- so the shooter's screen and the
+-- server agree either way.
+
+local function newWalker(stats, params, seed, isBody)
+	local power0 = BulletPath.Power(stats)
+	local bodyCost, bodyMost = BulletPath.BodyCost(stats)
+	return {
+		isBody = isBody or BulletPath.IsBody,
+		params = params,
+		copied = false,
+		power0 = power0,
+		power = power0,
+		ric = BulletPath.Ricochet(stats),
+		rng = Random.new((tonumber(seed) or 0) + 104729),
+		mult = 1,
+		bounces = 0,
+		bodies = 0,
+		bodyCost = bodyCost,
+		bodyMost = bodyMost,
+		travelled = 0,
+		surfaces = 0,
+		done = false,
+	}
+end
+
+-- Walks `w` from `from` along `d` (unit) for `length` studs, appending
+-- segments (Trace's shape, below; unobstructed travel is kind "fly").
+-- Returns where it got to and the way it is going there (a ricochet turns
+-- it). w.done once something stops it.
+local function walk(w, from, d, length, segments, minLeft)
+	local left = length
+	minLeft = minLeft or 1e-4
+	for _ = 1, MAX_STEPS do
+		if left <= minLeft or w.done then break end
+		if w.surfaces >= MAX_STEPS * 2 then
+			w.done = true
+			break
+		end
+		local params = w.params
+		local hit = workspace:Raycast(from, d * left, params)
+		-- THE DEAD are not in the way: straight through, at no cost. (Only
+		-- where the trace leaves things out, as every caller's does.)
+		local skipped = 0
+		while hit and skipped < 8 and params.FilterType == Enum.RaycastFilterType.Exclude do
+			local corpse = BulletPath.CorpseOf(hit.Instance)
+			if not corpse then break end
+			params = without(params, corpse, w.copied)
+			w.params = params
+			w.copied = true
+			skipped += 1
+			hit = workspace:Raycast(from, d * left, params)
+		end
+		if not hit then
+			table.insert(segments, { from = from, to = from + d * left, mult = w.mult, dist = w.travelled, kind = "fly", power = w.power })
+			w.travelled += left
+			from = from + d * left
+			left = 0
+			break
+		end
+		w.surfaces += 1
+		local seg = { from = from, to = hit.Position, mult = w.mult, dist = w.travelled, hit = hit, kind = "stop", power = w.power }
+		table.insert(segments, seg)
+		w.travelled += hit.Distance
+		left -= hit.Distance
+		from = hit.Position
+
+		if w.isBody(hit.Instance) then
+			seg.kind = "body"
+			-- Through it, while the round has the power and has not gone
+			-- through its most: on from where it went in, the body left out.
+			local model = bodyModel(hit.Instance)
+			if not (w.bodyCost and model and w.bodies < w.bodyMost and w.power >= w.bodyCost
+				and params.FilterType == Enum.RaycastFilterType.Exclude) then
+				w.done = true
+				break
+			end
+			w.bodies += 1
+			w.power -= w.bodyCost
+			w.mult *= BulletPath.BodyMult(w.bodyCost, w.power0)
+			w.params = without(params, model, w.copied)
+			w.copied = true
+		else
+			local material = hit.Material
+			-- How flat it met the surface, in degrees off it: 0 grazing, 90 square.
+			local angle = math.deg(math.asin(math.clamp(-d:Dot(hit.Normal), 0, 1)))
+			local ric = w.ric
+
+			local bounced = false
+			if ric and w.bounces < ric.bounces and ric.maxAngle > 0 and angle < ric.maxAngle then
+				local chance = ric.chance * (1 - angle / ric.maxAngle) * (BOUNCE[material] or 1)
+				if chance > 0 and w.rng:NextNumber() < chance then
+					d = scatter(d - 2 * d:Dot(hit.Normal) * hit.Normal, ric.spread, w.rng)
+					from = hit.Position + hit.Normal * NUDGE
+					w.mult *= ric.damage
+					w.bounces += 1
+					seg.kind = "ricochet"
+					bounced = true
+				end
+			end
+
+			if not bounced then
+				local density = DENSITY[material] or DEFAULT_DENSITY
+				if material == Enum.Material.Water or hit.Instance:IsA("Terrain") then density = math.huge end
+				local pierced = false
+				if w.power > 0 and density < math.huge then
+					local exit = exitOf(hit.Instance, hit.Position, d, w.power / density + 0.05)
+					if exit then
+						local thickness = (exit - hit.Position).Magnitude
+						local cost = thickness * density
+						if cost <= w.power then
+							w.power -= cost
+							w.mult *= math.clamp(0.9 - 0.6 * cost / math.max(w.power0, 1e-3), 0.1, 1)
+							seg.kind = "pierce"
+							seg.exit = exit
+							from = exit + d * NUDGE
+							w.travelled += thickness
+							left -= thickness
+							pierced = true
+						end
+					end
+				end
+				if not pierced then
+					w.done = true
+					break
+				end
+			end
+		end
+	end
+	return from, d
+end
+
 -- The path from `origin` along `dir` (unit) for `range` studs, through the
 -- world `params` sees. `isBody(instance)` says what is a body (default
 -- BulletPath.IsBody). Returns a list of segments, in order:
@@ -234,102 +370,95 @@ end
 --     hit = RaycastResult | nil,     -- what it met at `to`
 --     exit = Vector3 | nil }         -- pierce: where it came out
 function BulletPath.Trace(origin, dir, range, stats, params, seed, isBody)
-	isBody = isBody or BulletPath.IsBody
-	local power0 = BulletPath.Power(stats)
-	local power = power0
-	local ric = BulletPath.Ricochet(stats)
-	local rng = Random.new((tonumber(seed) or 0) + 104729)
-
+	local w = newWalker(stats, params, seed, isBody)
 	local segments = {}
-	local from, d = origin, dir
-	local left = range
-	local travelled = 0
-	local mult = 1
-	local bounces = 0
+	walk(w, origin, dir, range, segments, 0.05)
+	local last = segments[#segments]
+	if last and last.kind == "fly" then last.kind = "end" end
+	return segments
+end
 
-	local copied = false
-	local bodies = 0
-	local bodyCost, bodyMost = BulletPath.BodyCost(stats)
-	for _ = 1, MAX_STEPS do
-		if left <= 0.05 then break end
-		local hit = workspace:Raycast(from, d * left, params)
-		-- THE DEAD are not in the way: straight through, at no cost. (Only
-		-- where the trace leaves things out, as every caller's does.)
-		local skipped = 0
-		while hit and skipped < 8 and params.FilterType == Enum.RaycastFilterType.Exclude do
-			local corpse = BulletPath.CorpseOf(hit.Instance)
-			if not corpse then break end
-			params = without(params, corpse, copied)
-			copied = true
-			skipped += 1
-			hit = workspace:Raycast(from, d * left, params)
-		end
-		if not hit then
-			table.insert(segments, { from = from, to = from + d * left, mult = mult, dist = travelled, kind = "end", power = power })
-			break
-		end
-		local seg = { from = from, to = hit.Position, mult = mult, dist = travelled, hit = hit, kind = "stop", power = power }
-		table.insert(segments, seg)
-		travelled += hit.Distance
-		left -= hit.Distance
+--=====================================================================
+-- FLIGHT: a bullet that travels, and drops
+--=====================================================================
+-- A real round: it leaves at `velocity`, gravity pulls it down, and it
+-- takes time to get there. Stepped in FIXED steps (FLIGHT_STEP), never by
+-- the frame, so every machine that flies the same shot -- the server, the
+-- shooter, anyone watching -- puts it in the same place at the same age
+-- and makes the same seeded rolls at the same surfaces.
+--
+-- WEAPON STATS (all optional; docs/BULLETS.md):
+--   ballistic = false      this weapon stays hitscan (sv_ballistics 1)
+--   bullet = {
+--       speed = 2200,      studs/s it leaves at (sv_bullet_speed)
+--       drop = 1,          of sv_gravity (sv_bullet_drop; 0: flies straight)
+--       life = 3,          seconds before it is gone
+--       size, color, model, trail -- how it looks (Player/Ballistics)
+--   }
+-- A blade (range under 20) is never ballistic.
 
-		if isBody(hit.Instance) then
-			seg.kind = "body"
-			-- Through it, while the round has the power and has not gone
-			-- through its most: on from where it went in, the body left out.
-			local model = bodyModel(hit.Instance)
-			if not (bodyCost and model and bodies < bodyMost and power >= bodyCost
-				and params.FilterType == Enum.RaycastFilterType.Exclude) then
-				break
-			end
-			bodies += 1
-			power -= bodyCost
-			mult *= BulletPath.BodyMult(bodyCost, power0)
-			params = without(params, model, copied)
-			copied = true
-			from = hit.Position
-		else
-			local material = hit.Material
-			-- How flat it met the surface, in degrees off it: 0 grazing, 90 square.
-			local angle = math.deg(math.asin(math.clamp(-d:Dot(hit.Normal), 0, 1)))
+BulletPath.FLIGHT_STEP = 1 / 120
 
-			local bounced = false
-			if ric and bounces < ric.bounces and ric.maxAngle > 0 and angle < ric.maxAngle then
-				local chance = ric.chance * (1 - angle / ric.maxAngle) * (BOUNCE[material] or 1)
-				if chance > 0 and rng:NextNumber() < chance then
-					d = scatter(d - 2 * d:Dot(hit.Normal) * hit.Normal, ric.spread, rng)
-					from = hit.Position + hit.Normal * NUDGE
-					mult *= ric.damage
-					bounces += 1
-					seg.kind = "ricochet"
-					bounced = true
-				end
-			end
+-- Whether `stats` fires flying rounds.
+function BulletPath.Ballistic(stats)
+	if type(stats) ~= "table" or Config.Values.sv_ballistics == false then return false end
+	if stats.ballistic == false or type(stats.projectile) == "table" then return false end
+	if (tonumber(stats.range) or 500) < 20 or stats.slot == "melee" then return false end
+	return true
+end
 
-			if not bounced then
-				local density = DENSITY[material] or DEFAULT_DENSITY
-				if material == Enum.Material.Water or hit.Instance:IsA("Terrain") then density = math.huge end
-				local pierced = false
-				if power > 0 and density < math.huge then
-					local exit = exitOf(hit.Instance, hit.Position, d, power / density + 0.05)
-					if exit then
-						local thickness = (exit - hit.Position).Magnitude
-						local cost = thickness * density
-						if cost <= power then
-							power -= cost
-							mult *= math.clamp(0.9 - 0.6 * cost / math.max(power0, 1e-3), 0.1, 1)
-							seg.kind = "pierce"
-							seg.exit = exit
-							from = exit + d * NUDGE
-							travelled += thickness
-							left -= thickness
-							pierced = true
-						end
-					end
-				end
-				if not pierced then break end
-			end
-		end
+-- Its speed (studs/s), drop (of sv_gravity) and life (seconds).
+function BulletPath.BulletOf(stats)
+	local b = type(stats) == "table" and type(stats.bullet) == "table" and stats.bullet or {}
+	local speed = math.max(num(b.speed, num(Config.Values.sv_bullet_speed, 2200)), 10)
+	local drop = math.max(num(b.drop, num(Config.Values.sv_bullet_drop, 1)), 0)
+	local life = math.clamp(num(b.life, 3), 0.1, 30)
+	return speed, drop, life
+end
+
+-- A bullet leaving `origin` at `velocity`. Step it with StepFlight.
+function BulletPath.NewFlight(origin, velocity, stats, params, seed, isBody)
+	local w = newWalker(stats, params, seed, isBody)
+	local _, drop, life = BulletPath.BulletOf(stats)
+	w.pos = origin
+	w.vel = velocity
+	w.drop = drop
+	w.life = life
+	w.range = math.max(num(type(stats) == "table" and stats.range or nil, 500), 1)
+	w.age = 0
+	return w
+end
+
+-- One fixed step (FLIGHT_STEP game seconds) of flight under `gravity`
+-- (studs/s^2; sv_gravity): the segments it made, Trace's shape. Its last
+-- one is "end" when it ran out of range or time. f.done once it is over.
+function BulletPath.StepFlight(f, gravity)
+	local segments = {}
+	if f.done then return segments end
+	local dt = BulletPath.FLIGHT_STEP
+	f.age += dt
+	local v0 = f.vel
+	local v1 = v0 - Vector3.new(0, (gravity or 0) * f.drop * dt, 0)
+	local move = (v0 + v1) * 0.5 * dt
+	local length = move.Magnitude
+	local last = false
+	if f.travelled + length >= f.range then
+		length = math.max(f.range - f.travelled, 0)
+		last = true
+	end
+	if f.age >= f.life then last = true end
+	f.vel = v1
+	if length > 1e-6 then
+		local d = move.Unit
+		local pos, dir = walk(f, f.pos, d, length, segments)
+		f.pos = pos
+		-- A ricochet turns it, and it comes off slower.
+		if dir ~= d then f.vel = dir * (v1.Magnitude * 0.7) end
+	end
+	if last and not f.done then
+		f.done = true
+		local tail = segments[#segments]
+		if tail and tail.kind == "fly" then tail.kind = "end" end
 	end
 	return segments
 end

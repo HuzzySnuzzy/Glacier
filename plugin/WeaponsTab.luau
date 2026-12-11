@@ -41,6 +41,7 @@ local WeaponSource = require(script.Parent.WeaponSource)
 local WeaponPreview = require(script.Parent.WeaponPreview)
 local AnimRig = require(script.Parent.AnimRig)
 local CraftTools = require(script.Parent.CraftTools)
+local BulletScopeTools = require(script.Parent.BulletScopeTools)
 
 local WeaponsTab = {}
 
@@ -855,14 +856,16 @@ end
 -- ANIMATIONS & SOUNDS: the module's viewmodelAnims and sounds, one row
 -- each (its asset id: change it and press Enter; Play; x to take it out),
 -- and a list to add one from.
-local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "Inspect", "Charge" }
-local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true }
+local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "Inspect", "Charge",
+	"ScopeIn", "ScopeIdle", "ScopeFire", "ScopeOut" }
+local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true, ScopeIdle = true }
 local SOUND_SLOTS = { "Fire", "DryFire", "Reload", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut" }
 local SLOT_NOTE = {
 	Idle = "held still", Walk = "while moving", Jump = "in the air", Equip = "drawing it",
 	Fire = "each shot", Reload = "reloading", Inspect = "inspecting (F)", Charge = "while charging (charge weapons)",
 	DryFire = "the trigger on an empty gun", ChargeStart = "the wind-up as a charge starts, cut off on release",
 	ChargeReady = "fully charged", ChargeCancel = "let go too soon", ScopeIn = "aiming in", ScopeOut = "aiming out",
+	ScopeIdle = "held while scoped in", ScopeFire = "each shot while scoped in",
 }
 local OTHER = "Other..."
 
@@ -1766,6 +1769,16 @@ function WeaponsTab.Render(body, ctx, mode)
 				statsSection(body, ctx, stats, ITEM_STAT_FIELDS)
 			else
 				recoilSection(body, ctx, stats)
+				BulletScopeTools.Section(body, ctx, {
+					setField = function(path, literal) return setField(state.module, path, literal) end,
+					removeField = function(path)
+						local text = CodeIndex.SourceOf(state.module) or ""
+						local new, why = WeaponSource.Remove(text, path)
+						if not new then return false, why end
+						if new == text then return true end
+						return writeModule(state.module, nil, nil, new, state.module.Name .. " - " .. path)
+					end,
+				}, state.module)
 				statsSection(body, ctx, stats)
 			end
 		end

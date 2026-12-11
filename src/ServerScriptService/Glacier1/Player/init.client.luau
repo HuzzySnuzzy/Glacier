@@ -40,6 +40,7 @@ local TriggerFX = require(script.TriggerFX)
 local MenuCam = require(script.MenuCam)
 local Ragdoll = require(script.Ragdoll)
 local Drones = require(script.Drones)
+local Scope = require(script.Scope)
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
@@ -406,6 +407,7 @@ local function frame(deltaTime)
 
 	Character.UpdateVisibility()
 	Weapons.PreRender(sdt)
+	Scope.Update(sdt)   -- before the camera: the zoom it reads
 	Visuals.Update(sdt)
 	Weapons.Update(sdt)
 	Debug.Update(deltaTime)         -- REAL time

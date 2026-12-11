@@ -129,10 +129,109 @@ A pistol (power 1.4) gets through a 1-stud plastic wall with about 40% left.
 Both tables are `BulletPath.DENSITY` and `BulletPath.BOUNCE`. A pack can
 change entries in them at load.
 
+## Flying rounds
+
+With `sv_ballistics` on (the default), a gun's bullet **travels**. It
+leaves the muzzle at its speed, drops under gravity, and takes time to get
+there. It still goes through and off things by every rule above.
+
+**How it's flown:**
+- **In steps:** `BulletPath.NewFlight` / `StepFlight` fly it in fixed steps
+  of 1/120 s, never by the frame.
+- **Everyone agrees:** the server, the shooter and everyone watching put the
+  same round in the same place at the same moment, with the same seeded
+  ricochet rolls.
+
+**Hitting what you saw:**
+- **Players:** the server tests each step's stretch against players where
+  the shooter saw them at that moment of the flight: the shot's time plus how
+  long it has flown. That's the same lag compensation a hitscan shot gets.
+- **NPCs, dummies, the world:** NPCs are tested the same way; dummies and the
+  world as they are.
+- **Travel time on the way:** the part of the flight that happened while the
+  shot was travelling to the server is flown at once.
+- **Collateral:** what a round has spent on bodies carries from one step to
+  the next.
+
+**What you see:**
+- **Your own round** leaves your muzzle the moment you fire.
+- **Everyone else's** comes from one launch message; a stop message says
+  where it ended on a body.
+- **The look:** a small glowing sphere, or the weapon's `bullet.model`.
+- **Trails:** a faint trail on every round, and a bright streak on **tracer
+  rounds** (`tracer.chance` of them).
+
+**NPC soldiers** lead a moving target and aim above it by the drop.
+
+**Weapon stats:**
+```lua
+ballistic = false,      -- this one stays hitscan
+bullet = {
+	speed = 2400,       -- studs/s (sv_bullet_speed)
+	drop = 1,           -- of sv_gravity; 0 flies straight (sv_bullet_drop)
+	life = 3,           -- seconds before it is gone
+	model = "RifleRound",  -- a Model at the ReplicatedStorage root (a pack's Assets); a sphere when left out
+	size = 0.12, color = Color3.fromRGB(255, 225, 170), trail = true,
+},
+tracer = { chance = 0.3, color = ..., width = 0.05 },  -- which rounds glow
+```
+
+Blades and thrown `projectile` weapons never fly this way: thrown things
+have their own flight (docs/CLASSES.md).
+
+At the default speed, 2200 studs/s, a round drops under 1 stud by 300 studs
+and about 7.5 by 1000. A sniper at 3200 drops about 3.5 by 1000. Dev Tools'
+Weapons tab shows a weapon's drop at 100, 300 and 600 studs.
+
+## Scopes
+
+Give a weapon a `scope` and alt fire (`+attack2`) zooms in. Each press goes
+one zoom level further, then out; with `cl_scope_hold`, it's in only while
+held.
+
+```lua
+scope = {
+	zoom = { 40, 15 },        -- field of view at each press (or one number)
+	overlay = true,           -- a picture over the screen; false: an iron sight or red dot (the gun stays in view)
+	image = "rbxassetid://",  -- the picture (square, its middle clear); a plain black lens when left out
+	sensitivity = 0.45,       -- look speed while in, times this
+	spread = 0.25,            -- inaccuracy while in, times this
+	hipSpread = 4,            -- inaccuracy out of it, times this
+	time = 0.15,              -- seconds to zoom in
+	unscopeOnFire = true,     -- a bolt action: out after each shot, back in when it is ready again
+	hideViewmodel = true,     -- the gun out of sight while in (an overlay's default)
+},
+```
+
+**While in:**
+- The crosshair is hidden.
+- The view narrows smoothly and the mouse slows.
+- With an overlay, the gun is hidden behind the picture.
+
+**Animations and sounds**, each only if the weapon has it:
+- **Animations:** `ScopeIn`, then `ScopeIdle` (looped) for as long as
+  you're in, `ScopeFire` for each shot, and `ScopeOut` on the way out.
+- **Sounds:** `ScopeIn` and `ScopeOut`.
+
+**Coming out:** a reload, a weapon change, a sprint, a vehicle or death
+takes you out of the scope.
+
+**Accuracy:**
+- **The server's call:** the server rolls the tighter `spread` only once it
+  has seen you in, on that weapon, for most of the zoom time. A shot the
+  instant the button goes down is a hip shot, at `hipSpread`.
+- **Your crosshair** shows the same.
+
 ## Settings
 
 | Cvar | Default | |
 |---|---|---|
+| `sv_ballistics` | 1 | 0: every gun is hitscan again |
+| `sv_bullet_speed` | 2200 | studs/s, for a weapon that does not say |
+| `sv_bullet_drop` | 1 | of sv_gravity, for a weapon that does not say; 0: rounds fly straight |
+| `cl_bullet_trails` | 1 | a faint trail behind every round (tracer rounds always glow) |
+| `cl_bullet_size` | 1 | rounds in flight drawn this many times their size |
+| `cl_scope_hold` | 0 | alt fire zooms only while held |
 | `sv_penetration` | 1 | 0: every bullet stops at the first thing it hits |
 | `sv_penetration_scale` | 1 | every weapon's power, times this (cheat) |
 | `sv_penetration_body` | 2.5 | power a body costs a round going through it |
@@ -149,6 +248,17 @@ local segments = BulletPath.Trace(origin, dir, range, stats, raycastParams, seed
 --   hit = RaycastResult, exit = Vector3 (pierce) }
 BulletPath.Power(stats)     -- the weapon's power, scaled
 BulletPath.Ricochet(stats)  -- its ricochet settings, or nil
+```
+
+A flying round, a step at a time:
+
+```lua
+local f = BulletPath.NewFlight(origin, dir * speed, stats, raycastParams, seed)
+while not f.done do
+	local segments = BulletPath.StepFlight(f, gravity)   -- this step's stretches, Trace's shape
+end
+BulletPath.Ballistic(stats)   -- whether it flies
+BulletPath.BulletOf(stats)    -- speed, drop, life
 ```
 
 A shot from something that is not a player, such as an NPC's rifle

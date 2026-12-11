@@ -1,0 +1,291 @@
+-- tools/test_bulletpath.lua: ReplicatedStorage.BulletPath -- the hitscan
+-- trace and the flying round -- outside Roblox, against stand-in walls.
+-- Run by tools/check_place.py; prints FAIL: lines.
+--
+--   lua5.1 tools/test_bulletpath.lua <repo root>
+
+local root = arg[1] or "."
+
+--=====================================================================
+-- STAND-INS: Vector3, Random, Enum, RaycastParams, a workspace of boxes
+--=====================================================================
+
+local V3 = {}
+V3.__index = function(v, k)
+	if k == "Magnitude" then return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) end
+	if k == "Unit" then
+		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+		return setmetatable({ X = v.X / m, Y = v.Y / m, Z = v.Z / m }, V3)
+	end
+	return V3[k]
+end
+local function vec(x, y, z) return setmetatable({ X = x, Y = y, Z = z }, V3) end
+V3.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+V3.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+V3.__mul = function(a, b)
+	if type(a) == "number" then return vec(b.X * a, b.Y * a, b.Z * a) end
+	if type(b) == "number" then return vec(a.X * b, a.Y * b, a.Z * b) end
+	return vec(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
+end
+V3.__div = function(a, b) return vec(a.X / b, a.Y / b, a.Z / b) end
+V3.__unm = function(a) return vec(-a.X, -a.Y, -a.Z) end
+V3.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
+function V3.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+function V3.Cross(a, b) return vec(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
+function V3.Lerp(a, b, t) return a + (b - a) * t end
+Vector3 = { new = vec, zero = vec(0, 0, 0), one = vec(1, 1, 1),
+	xAxis = vec(1, 0, 0), yAxis = vec(0, 1, 0), zAxis = vec(0, 0, 1) }
+
+Random = { new = function(seed)
+	local state = math.floor(tonumber(seed) or 0) % 2147483647
+	if state <= 0 then state = state + 2147483646 end
+	local r = {}
+	function r:NextNumber(a, b)
+		state = (state * 16807) % 2147483647
+		local u = state / 2147483647
+		if a then return a + (b - a) * u end
+		return u
+	end
+	return r
+end }
+
+local function enumOf() return setmetatable({}, { __index = function(_, k) return k end }) end
+Enum = { Material = enumOf(), RaycastFilterType = { Exclude = "Exclude", Include = "Include" } }
+
+RaycastParams = { new = function()
+	return { FilterType = "Exclude", FilterDescendantsInstances = {}, IgnoreWater = false }
+end }
+
+math.clamp = math.clamp or function(x, lo, hi) return math.max(lo, math.min(hi, x)) end
+
+table.clone = table.clone or function(t)
+	local out = {}
+	for k, v in pairs(t) do out[k] = v end
+	return out
+end
+
+-- The world: axis-aligned boxes { min, max, material, inst }.
+local walls = {}
+local function wall(name, minV, maxV, material)
+	local inst = { Name = name }
+	function inst:IsA(c) return c == "BasePart" end
+	function inst:FindFirstChildOfClass() return nil end
+	local w = { min = minV, max = maxV, material = material, inst = inst }
+	table.insert(walls, w)
+	return w
+end
+
+local function listed(list, inst)
+	for _, x in ipairs(list) do if x == inst then return true end end
+	return false
+end
+
+-- A ray against one box: distance along `dir` (not unit) as a fraction, and
+-- the face's normal.
+local function rayBox(o, d, w)
+	local tmin, tmax = -math.huge, math.huge
+	local normal = nil
+	for _, axis in ipairs({ "X", "Y", "Z" }) do
+		if math.abs(d[axis]) < 1e-12 then
+			if o[axis] < w.min[axis] or o[axis] > w.max[axis] then return nil end
+		else
+			local t1 = (w.min[axis] - o[axis]) / d[axis]
+			local t2 = (w.max[axis] - o[axis]) / d[axis]
+			local n1 = vec(axis == "X" and -1 or 0, axis == "Y" and -1 or 0, axis == "Z" and -1 or 0)
+			local n2 = -n1
+			if t1 > t2 then t1, t2, n1, n2 = t2, t1, n2, n1 end
+			if t1 > tmin then tmin, normal = t1, n1 end
+			if t2 < tmax then tmax = t2 end
+			if tmin > tmax then return nil end
+		end
+	end
+	if tmax < 0 or tmin < 0 or tmin > 1 then return nil end
+	return tmin, normal
+end
+
+workspace = {}
+function workspace:Raycast(origin, dir, params)
+	local best, bestT, bestN = nil, math.huge, nil
+	for _, w in ipairs(walls) do
+		local include = params.FilterType == "Include"
+		local inList = listed(params.FilterDescendantsInstances, w.inst)
+		if (include and inList) or (not include and not inList) then
+			local t, n = rayBox(origin, dir, w)
+			if t and t < bestT then best, bestT, bestN = w, t, n end
+		end
+	end
+	if not best then return nil end
+	local pos = origin + dir * bestT
+	return { Position = pos, Normal = bestN, Material = best.material, Instance = best.inst,
+		Distance = (dir * bestT).Magnitude }
+end
+
+local Config = { Values = { sv_penetration = true, sv_penetration_scale = 1, sv_ricochet = true,
+	sv_ricochet_scale = 1, sv_penetration_body = 2.5, sv_collateral_max = 5,
+	sv_ballistics = true, sv_bullet_speed = 2200, sv_bullet_drop = 1 } }
+game = { GetService = function() return { WaitForChild = function() return "ConfigModule" end } end }
+local realRequire = require
+require = function(m) if m == "ConfigModule" then return Config end return realRequire(m) end
+
+-- Luau's compound assignment, for Lua 5.1.
+local function luau(src)
+	src = src:gsub("([%a_][%w_%.]*)%s*([%+%-%*/])=%s*([^\n]*)", function(lhs, op, rest)
+		local body, tail = rest:match("^(.-)(%s+end%s*)$")
+		if not body then body, tail = rest, "" end
+		return lhs .. " = " .. lhs .. " " .. op .. " (" .. body .. ")" .. tail
+	end)
+	return src
+end
+local f = assert(io.open(root .. "/src/ReplicatedStorage/BulletPath.luau"))
+local chunk = assert(loadstring(luau(f:read("*a")), "BulletPath"))
+f:close()
+local BulletPath = chunk()
+
+--=====================================================================
+-- TESTS
+--=====================================================================
+
+local failures = 0
+local function check(cond, msg)
+	if not cond then
+		failures = failures + 1
+		print("FAIL: " .. msg)
+	end
+end
+local function near(a, b, tol) return math.abs(a - b) <= (tol or 1e-6) end
+
+local G = 72.7
+local function params() return RaycastParams.new() end
+local rifle = { range = 1000, slot = "primary", damage = 33, penetration = 2.5 }
+
+-- 1. Open air: it drops as a body falls, and ends at its range.
+do
+	walls = {}
+	local fl = BulletPath.NewFlight(vec(0, 100, 0), vec(2200, 0, 0), rifle, params(), 1)
+	local steps, lastSegs = 0, nil
+	while not fl.done and steps < 10000 do
+		lastSegs = BulletPath.StepFlight(fl, G)
+		steps = steps + 1
+		if steps == 30 then
+			local t = 30 * BulletPath.FLIGHT_STEP
+			check(near(fl.pos.Y, 100 - 0.5 * G * t * t, 1e-6), ("drop after %.3fs is %.6f, not %.6f"):format(t, 100 - fl.pos.Y, 0.5 * G * t * t))
+			check(near(fl.pos.X, 2200 * t, 1e-6), "it keeps its speed across")
+		end
+	end
+	check(fl.done, "a flight in the open ends")
+	check(near(fl.travelled, 1000, 0.01), ("it ends at its range (travelled %.3f)"):format(fl.travelled))
+	check(lastSegs and lastSegs[#lastSegs] and lastSegs[#lastSegs].kind == "end", "its last stretch is \"end\"")
+end
+
+-- 2. Its life runs out before its range.
+do
+	walls = {}
+	local fl = BulletPath.NewFlight(vec(0, 0, 0), vec(100, 0, 0), { range = 1000, bullet = { life = 0.1, drop = 0 } }, params(), 1)
+	while not fl.done do BulletPath.StepFlight(fl, G) end
+	check(fl.age >= 0.1 - 1e-9 and fl.age < 0.1 + BulletPath.FLIGHT_STEP * 1.01, "it lasts its life")
+	check(near(fl.pos.Y, 0), "drop = 0 flies straight")
+end
+
+-- 3. A concrete wall stops it.
+do
+	walls = {}
+	wall("Concrete", vec(50, -10, -10), vec(60, 10, 10), "Concrete")
+	local fl = BulletPath.NewFlight(vec(0, 0, 0), vec(500, 0, 0), rifle, params(), 1)
+	local kinds = {}
+	while not fl.done do
+		for _, seg in ipairs(BulletPath.StepFlight(fl, 0)) do table.insert(kinds, seg.kind) end
+	end
+	check(kinds[#kinds] == "stop", "a thick concrete wall stops it (last: " .. tostring(kinds[#kinds]) .. ")")
+	check(near(fl.pos.X, 50, 1e-6), "it stops at the wall's face")
+end
+
+-- 4. A thin plank: through it, and on.
+do
+	walls = {}
+	wall("Plank", vec(50, -10, -10), vec(50.5, 10, 10), "WoodPlanks")
+	local fl = BulletPath.NewFlight(vec(0, 0, 0), vec(500, 0, 0), { range = 100, slot = "primary", damage = 33, penetration = 2.5 }, params(), 1)
+	local pierced = false
+	while not fl.done do
+		for _, seg in ipairs(BulletPath.StepFlight(fl, 0)) do
+			if seg.kind == "pierce" then
+				pierced = true
+				check(seg.exit and near(seg.exit.X, 50.5, 1e-6), "it comes out the far side")
+			end
+		end
+	end
+	check(pierced, "a rifle goes through a plank")
+	check(fl.travelled >= 99.9, "and carries on to its range")
+	check(fl.mult < 1, "and loses some damage doing it")
+	-- The same through the hitscan trace.
+	local segs = BulletPath.Trace(vec(0, 0, 0), vec(1, 0, 0), 100, { range = 100, slot = "primary", damage = 33, penetration = 2.5 }, params(), 1)
+	check(#segs == 2 and segs[1].kind == "pierce" and segs[2].kind == "end", "the hitscan trace: pierce, then end")
+end
+
+-- 5. Grazing metal with a sure ricochet: it glances off, slower.
+do
+	walls = {}
+	wall("Floor", vec(-1000, -5, -1000), vec(1000, 0, 1000), "Metal")
+	local stats = { range = 1000, slot = "primary", damage = 33, penetration = 0,
+		ricochet = { chance = 1, maxAngle = 89, bounces = 1, spread = 0, damage = 0.5 }, bullet = { drop = 0 } }
+	local fl = BulletPath.NewFlight(vec(0, 5, 0), vec(1000, -100, 0), stats, params(), 7)
+	local bounced = false
+	while not fl.done and not bounced do
+		for _, seg in ipairs(BulletPath.StepFlight(fl, 0)) do
+			if seg.kind == "ricochet" then bounced = true end
+		end
+	end
+	check(bounced, "a grazing round off metal ricochets")
+	check(fl.vel.Y > 0, "it comes off upward")
+	check(near(fl.vel.Magnitude, vec(1000, -100, 0).Magnitude * 0.7, 1e-6), "at 0.7 of its speed")
+end
+
+-- 6. The same shot twice: the same flight, step for step.
+do
+	walls = {}
+	wall("Plank", vec(80, -10, -10), vec(80.3, 10, 10), "Wood")
+	wall("Metal", vec(-1000, -5, -1000), vec(1000, -4, 1000), "Metal")
+	local stats = { range = 600, slot = "primary", damage = 33, ricochet = { chance = 0.5 } }
+	local a = BulletPath.NewFlight(vec(0, 2, 0), vec(1800, -40, 30), stats, params(), 4242)
+	local b = BulletPath.NewFlight(vec(0, 2, 0), vec(1800, -40, 30), stats, params(), 4242)
+	local same = true
+	while not a.done or not b.done do
+		BulletPath.StepFlight(a, G)
+		BulletPath.StepFlight(b, G)
+		if not (a.pos == b.pos) or a.done ~= b.done then same = false break end
+	end
+	check(same, "two flights of one shot agree at every step")
+end
+
+-- 7. What flies.
+do
+	check(BulletPath.Ballistic({ range = 500, slot = "primary" }), "a gun flies")
+	check(not BulletPath.Ballistic({ range = 6, slot = "melee" }), "a blade does not")
+	check(not BulletPath.Ballistic({ range = 500, ballistic = false }), "ballistic = false does not")
+	check(not BulletPath.Ballistic({ range = 500, projectile = {} }), "a thrown projectile does not (it has its own)")
+	Config.Values.sv_ballistics = false
+	check(not BulletPath.Ballistic({ range = 500, slot = "primary" }), "sv_ballistics 0: nothing flies")
+	Config.Values.sv_ballistics = true
+	local speed, drop = BulletPath.BulletOf({ bullet = { speed = 3000, drop = 0.5 } })
+	check(speed == 3000 and drop == 0.5, "a weapon's own speed and drop")
+	speed, drop = BulletPath.BulletOf({})
+	check(speed == 2200 and drop == 1, "the defaults")
+end
+
+-- 8. Scopes (ReplicatedStorage.WeaponScope).
+do
+	local sf = assert(io.open(root .. "/src/ReplicatedStorage/WeaponScope.luau"))
+	local WeaponScope = assert(loadstring(luau(sf:read("*a")), "WeaponScope"))()
+	sf:close()
+	check(WeaponScope.Of({}) == nil, "no scope table: no scope")
+	local sniper = WeaponScope.Of({ scope = { zoom = { 40, 15 }, overlay = true } })
+	check(sniper and #sniper.levels == 2 and sniper.levels[2] == 15, "zoom levels are read")
+	check(sniper.hideViewmodel == true and sniper.spread == 0.25, "an overlay scope hides the gun and tightens the spread")
+	local dot = WeaponScope.Of({ scope = { zoom = 55 } })
+	check(dot and dot.levels[1] == 55 and dot.hideViewmodel == false, "one zoom number; a red dot keeps the gun in view")
+	check(WeaponScope.SpreadScale({ scope = { hipSpread = 4 } }, false) == 4, "out of the scope: hipSpread")
+	check(WeaponScope.SpreadScale({}, true) == 1, "no scope: spread unchanged")
+	check(WeaponScope.Of({ scope = { zoom = 500 } }).levels[1] == 120, "a zoom is kept to 120 or less")
+end
+
+print(("bulletpath: %d failures"):format(failures))
+os.exit(failures == 0 and 0 or 1)

@@ -1809,6 +1809,9 @@ local function bindMouseLook()
 			sens = sens * ((vehicleScale and vehicleScale > 0) and vehicleScale or 1)
 		end
 
+		-- Slower through a scope (its sensitivity), eased with the zoom.
+		sens = sens * (State.scopeSensitivity or 1)
+
 		State.cameraX = (State.cameraX or 0) - dx * sens * (Config.m_yaw or 1)
 		State.cameraY = math.clamp((State.cameraY or 0) - dy * sens * pitch, -89, 89)
 

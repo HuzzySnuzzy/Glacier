@@ -88,6 +88,7 @@ local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
@@ -1308,6 +1309,18 @@ local function shoot(npc, now)
 		else
 			across = v.Magnitude
 		end
+	end
+	-- A ROUND THAT FLIES (sv_ballistics) is aimed where they will be when
+	-- it gets there -- led by how fast their feet were moving -- and above
+	-- them by as far as it will drop on the way.
+	if BulletPath.Ballistic(stats) then
+		local speed, drop = BulletPath.BulletOf(stats)
+		local t = (point - origin).Magnitude / math.max(speed, 1)
+		if feet and npc.trackFeet and npc.trackAt and now > npc.trackAt and now - npc.trackAt < 1 then
+			point += (feet - npc.trackFeet) / (now - npc.trackAt) * t
+		end
+		local g = tonumber(Config.Values.sv_gravity) or 72.7
+		point += Vector3.new(0, 0.5 * g * drop * t * t, 0)
 	end
 	npc.trackFeet, npc.trackAt = feet, now
 	local angular = math.deg(across / math.max((point - origin).Magnitude, 2))

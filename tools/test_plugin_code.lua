@@ -468,6 +468,17 @@ do
 	check(WS.Get(railgun, "fireMode") == "\"charge\"" and WS.Get(railgun, "charge.time") ~= nil,
 		"WeaponSource.Template: the charge kind sets fireMode and charge")
 
+	-- BULLETS AND SCOPES in new weapons.
+	local sniperSrc = WS.Template({ name = "Longshot", kind = "sniper" })
+	check(compiles(sniperSrc) and WS.Get(sniperSrc, "bullet.speed") == "3200" and WS.Get(sniperSrc, "scope.overlay") == "true",
+		"WeaponSource.Template: a sniper flies fast and has a scope with an overlay")
+	local rifleSrc = WS.Template({ name = "Carbine", kind = "rifle" })
+	check(WS.Get(rifleSrc, "bullet.speed") == "2400" and WS.Get(rifleSrc, "scope") == nil,
+		"WeaponSource.Template: a rifle flies and has no scope")
+	check(WS.Get(WS.Template({ name = "Shiv", kind = "melee" }), "bullet") == nil, "WeaponSource.Template: a blade has no bullet")
+	local scoped = WS.Set(rifleSrc, "scope.zoom", "{ 55 }")
+	check(scoped and compiles(scoped) and WS.Get(scoped, "scope.zoom") == "{ 55 }", "a scope added to a weapon with none")
+
 	-- ARMOUR, SETS, RECIPES.
 	local rows = { { "rogue", "damage", 0.1 }, { "all", "speed", 0.05 }, { "rogue", "stealth", 100 }, { "healer", "heal", "x" } }
 	local bonus = WS.BonusLiteral(rows)

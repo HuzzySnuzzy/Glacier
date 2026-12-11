@@ -151,6 +151,8 @@ local function hiddenNow()
 	if Input.IsModal() then return true end
 	if State.inVehicle == true and Config.cl_vehicle_crosshair ~= true then return true end
 	if State.isThirdPerson and Config.cl_crosshair_thirdperson == false then return true end
+	-- Looking through a scope (Player/Scope): it has its own.
+	if State.scoped == true then return true end
 	return false
 end
 
