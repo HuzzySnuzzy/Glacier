@@ -169,13 +169,80 @@ local function refreshFilter(cam)
 	rayParams.FilterDescendantsInstances = list
 end
 
+-- SLOPES. A wedge tagged `slope` is left out of raycasts (CanQuery off) once
+-- its clip brush is made (ClipBrush), and the brush is invisible -- so a
+-- light's line of sight went straight through the wedge you can see. Their
+-- own shape is tested instead: the box, cut by its sloped face (solid on the
+-- side its normal points away from, as ClipBrush builds the brush).
+local slopes = {}
+local function refreshSlopes()
+	slopes = CollectionService:GetTagged("slope")
+end
+refreshSlopes()
+CollectionService:GetInstanceAddedSignal("slope"):Connect(refreshSlopes)
+CollectionService:GetInstanceRemovedSignal("slope"):Connect(refreshSlopes)
+
+local AXES = { "X", "Y", "Z" }
+
+-- Whether the segment from..to (0..1 along it) passes through `wedge`.
+local function throughWedge(wedge, from, seg)
+	local half = wedge.Size * 0.5
+	local c = wedge.Position
+	local len2 = seg:Dot(seg)
+	local k = len2 > 1e-8 and math.clamp((c - from):Dot(seg) / len2, 0, 1) or 0
+	if (from + seg * k - c).Magnitude > half.Magnitude then return false end
+	local cf = wedge.CFrame
+	local o = cf:PointToObjectSpace(from)
+	local d = cf:VectorToObjectSpace(seg)
+	local tmin, tmax = 0, 1
+	for _, axis in ipairs(AXES) do
+		local oa, da, h = o[axis], d[axis], half[axis]
+		if math.abs(da) < 1e-9 then
+			if oa < -h or oa > h then return false end
+		else
+			local t1, t2 = (-h - oa) / da, (h - oa) / da
+			if t1 > t2 then t1, t2 = t2, t1 end
+			if t1 > tmin then tmin = t1 end
+			if t2 < tmax then tmax = t2 end
+			if tmin > tmax then return false end
+		end
+	end
+	local n = wedge:GetAttribute("FlipSlope") == true and Vector3.new(0, half.Z, half.Y)
+		or Vector3.new(0, half.Z, -half.Y)
+	local no, nd = n:Dot(o), n:Dot(d)
+	if math.abs(nd) < 1e-9 then return no <= 0 end
+	local t = -no / nd
+	if nd > 0 then
+		if t < tmax then tmax = t end
+	elseif t > tmin then
+		tmin = t
+	end
+	return tmin <= tmax
+end
+
+-- How much of a light gets past the slopes between from and to: 1 clear, 0 not.
+local function pastSlopes(src, from, to)
+	local vis = 1
+	local seg = to - from
+	for _, wedge in ipairs(slopes) do
+		if wedge:IsA("BasePart") and not wedge.CanQuery and wedge.Transparency < 0.98
+			and not wedge:IsDescendantOf(src.inst) and wedge:IsDescendantOf(Workspace)
+			and throughWedge(wedge, from, seg) then
+			if wedge.Transparency < 0.25 then return 0 end
+			vis *= wedge.Transparency
+		end
+	end
+	return vis
+end
+
 local function visibility(src, mount, from, to)
 	local dir = to - from
 	local dist = dir.Magnitude
 	if dist < 0.5 then return 1 end
 	local unit = dir / dist
 
-	local vis = 1
+	local vis = pastSlopes(src, from, from + unit * math.max(dist - 0.3, 0))
+	if vis <= 0 then return 0 end
 	local origin = from
 	local remaining = dist - 0.3   -- stop short of the light itself
 	for _ = 1, 4 do
