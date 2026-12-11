@@ -45,6 +45,9 @@ local rigs = setmetatable({}, { __mode = "k" })   -- [puppet] = rig
 -- [joint] = its C0 as built, before any body offset: what the offset is
 -- laid on, and what the aim turns about, however often the rig is rebuilt.
 local baseC0 = setmetatable({}, { __mode = "k" })
+-- [puppet] = true while it climbs (a ladder). Kept apart from the rig, which
+-- is rebuilt whenever the body is dressed.
+local climbing = setmetatable({}, { __mode = "k" })
 
 -- Still this body's joints? Dressing a body, or anything else that rebuilds
 -- its limbs, leaves the old joints detached -- and writing those does
@@ -93,6 +96,15 @@ end
 -- the frame is drawn, whichever part Roblox chose. The Animator overwrites
 -- Transform later in the frame; the next render step layers the aim on
 -- again, before the next draw.
+-- CLIMBING: both hands on the rungs. The arms neither aim nor take the held
+-- weapon's body offsets (bodyOffset / Left / Right) -- those place them on a
+-- weapon pose, and the climb plays none -- easing out as you get on and back
+-- in as you get off. Visuals says so for our own body (State.onLadder) and
+-- for every other body (its "Climb" state).
+function LookPose.SetClimbing(puppet, on)
+	if puppet then climbing[puppet] = on and true or nil end
+end
+
 function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	if not puppet then return end
 	local rig = rigOf(puppet)
@@ -104,8 +116,13 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 		pitch = math.rad(math.clamp(tonumber(pitchDeg) or 0, -MAX_PITCH, MAX_PITCH))
 	end
 	local ease = dt and (1 - math.exp(-RATE * dt)) or 1
-	rig.arm += ((holding and pitch or 0) - rig.arm) * ease
+	local onLadder = climbing[puppet] == true
+	rig.arm += (((holding and not onLadder) and pitch or 0) - rig.arm) * ease
 	rig.head += (pitch * HEAD_SHARE - rig.head) * ease
+	-- How much of the body offsets is laid on: 1 normally, 0 climbing.
+	rig.offsetShare = rig.offsetShare or 1
+	rig.offsetShare += ((onLadder and 0 or 1) - rig.offsetShare) * ease
+	local share = rig.offsetShare
 
 	local held = puppet:FindFirstChild("Holding")
 	local function offsetOf(attr)
@@ -137,7 +154,12 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 				local offset
 				if entry.side == "left" then offset = leftOffset else offset = rightOffset end
 				local base = baseC0[joint] or joint.C0
-				local want = offset and (offset * base) or base
+				local want = base
+				if offset and share >= 0.999 then
+					want = offset * base
+				elseif offset and share > 0.001 then
+					want = base:Lerp(offset * base, share)
+				end
 				if joint.C0 ~= want then joint.C0 = want end
 			end
 			entry.base = current
@@ -178,7 +200,9 @@ Config.Command("bodyoffset_debug", {
 			if not rig then
 				add("LookPose has never been applied to it")
 			else
-				add(("last applied %.2f s ago, %d joints"):format(os.clock() - (rig.appliedAt or 0), #rig.joints))
+				add(("last applied %.2f s ago, %d joints, climbing %s, offsets at %d%%"):format(
+					os.clock() - (rig.appliedAt or 0), #rig.joints, tostring(climbing[puppet] == true),
+					math.floor((rig.offsetShare or 1) * 100 + 0.5)))
 				for _, entry in ipairs(rig.joints) do
 					local joint = entry.joint
 					add(("  %s -> %s  (%s %s)  base C0 %s  C0 now %s%s"):format(

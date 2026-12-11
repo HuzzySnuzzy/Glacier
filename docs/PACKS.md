@@ -262,6 +262,10 @@ where the right arm goes. For an animation that never touches the left arm,
 or already has it right, leave `bodyOffset` unset and use only
 `bodyOffsetRight`: the left arm stays where its animation has it.
 
+**On a ladder** none of them apply: both hands are on the rungs, so the
+arms drop every body offset (and stop aiming) while climbing, easing out as
+you get on and back in as you get off -- on your body and everyone else's.
+
 To find the numbers, hold the weapon in third person and run, with
 `sv_cheats 1`:
 

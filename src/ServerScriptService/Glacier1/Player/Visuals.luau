@@ -1100,6 +1100,8 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 	if not entry then return end
 	-- Dead stays dead: a late packet must not stand the body back up.
 	if entry.dead or puppet:GetAttribute("Dead") == true then return end
+	-- On a ladder: no aim and no weapon body offsets on the arms (LookPose).
+	LookPose.SetClimbing(puppet, stateName == "Climb")
 
 	-- SITTING IN A CAR: the sit pose alone, no weapon pose over it -- the
 	-- arms rest, whatever is in the hands.
@@ -2118,6 +2120,7 @@ function Visuals.Update(deltaTime)
 	-- every other body (LookPose.Apply): placing the root is what puts the
 	-- limbs where the joints now say before the frame is drawn. The other
 	-- way round, a joint written after it showed a frame late or not at all.
+	LookPose.SetClimbing(puppet, State.onLadder == true and not State.inVehicle)
 	LookPose.Apply(puppet, State.cameraY or 0, State.currentWeaponStats ~= nil, deltaTime)
 
 	puppet.PrimaryPart.CFrame = body.CFrame
