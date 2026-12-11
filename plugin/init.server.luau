@@ -1337,6 +1337,8 @@ build = function()
 	setStatus(keep, keepError)
 
 	body = UI.Block(root)
+	-- The Props tab's preview sits over the 3D view: there only with it.
+	if tab ~= "Props" then PropPlacer.HidePreview() end
 	local ok, err = pcall(RENDER[tab])
 	if not ok then
 		UI.Label(body, "This tab hit an error: " .. tostring(err), { small = true, color = "ErrorText" })
@@ -1406,6 +1408,7 @@ end
 local function onEnabled()
 	button:SetActive(widget.Enabled)
 	Overlay.SetEnabled(overlayWanted())
+	if not widget.Enabled then PropPlacer.HidePreview() end
 	if widget.Enabled then build() end
 end
 
@@ -1452,6 +1455,7 @@ end)
 plugin.Unloading:Connect(function()
 	pcall(function() require(script.MuzzleTools).StopEdit() end)
 	pcall(function() PropPlacer.Stop() end)
+	pcall(function() PropPlacer.HidePreview() end)
 	pcall(function() require(script.ShotTest).Stop() end)
 	Regions.StopPick()
 	Overlay.SetEnabled(false)

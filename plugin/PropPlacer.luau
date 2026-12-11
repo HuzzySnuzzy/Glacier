@@ -127,7 +127,7 @@ end
 -- THE PREVIEW
 --=====================================================================
 
-local preview = nil   -- { frame, world, cam, title, shown }
+local preview = nil   -- { gui, frame, world, cam, title, shown }
 
 local function clean(copy)
 	local all = copy:GetDescendants()
@@ -138,13 +138,75 @@ local function clean(copy)
 	end
 end
 
+-- THE PREVIEW sits in the bottom right of the 3D view, over the scene --
+-- where it stays in sight however far down the list is scrolled -- while
+-- the Props tab is open.
+local function ensurePreview()
+	if preview and preview.gui.Parent then return end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "GlacierPropPreview"
+	gui.Archivable = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 50
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(1, 1)
+	holder.Position = UDim2.new(1, -14, 1, -14)
+	holder.Size = UDim2.fromOffset(300, 270)
+	holder.BackgroundColor3 = Color3.fromRGB(28, 31, 38)
+	holder.BackgroundTransparency = 0.05
+	holder.BorderSizePixel = 0
+	holder.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = holder
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(70, 76, 90)
+	stroke.Parent = holder
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(10, 4)
+	title.Size = UDim2.new(1, -20, 0, 22)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 13
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.TextColor3 = Color3.fromRGB(235, 238, 245)
+	title.Text = ""
+	title.Parent = holder
+	local frame = Instance.new("ViewportFrame")
+	frame.Position = UDim2.fromOffset(6, 28)
+	frame.Size = UDim2.new(1, -12, 1, -34)
+	frame.BackgroundColor3 = Color3.fromRGB(40, 44, 54)
+	frame.BorderSizePixel = 0
+	frame.Ambient = Color3.fromRGB(150, 150, 160)
+	frame.LightColor = Color3.fromRGB(255, 250, 240)
+	frame.LightDirection = Vector3.new(-0.4, -1, -0.5)
+	frame.Parent = holder
+	local inner = Instance.new("UICorner")
+	inner.CornerRadius = UDim.new(0, 4)
+	inner.Parent = frame
+	local world = Instance.new("WorldModel")
+	world.Parent = frame
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 40
+	cam.Parent = frame
+	frame.CurrentCamera = cam
+	gui.Parent = game:GetService("CoreGui")
+	preview = { gui = gui, frame = frame, world = world, cam = cam, title = title, shown = false }
+end
+
+function PropPlacer.HidePreview()
+	if preview and preview.gui then preview.gui:Destroy() end
+	preview = nil
+end
+
 local function show(inst, note)
-	if not (preview and preview.frame.Parent) then return end
+	if not (preview and preview.gui.Parent) then return end
 	if preview.shown == inst then return end
 	preview.shown = inst
 	preview.world:ClearAllChildren()
 	if not inst then
-		preview.title.Text = note or "Hover over a prop to see it here"
+		preview.title.Text = note or "Props: hover over one to see it here"
 		return
 	end
 	preview.title.Text = inst.Name .. (note and ("  --  " .. note) or "")
@@ -164,38 +226,6 @@ local function show(inst, note)
 	local dist = radius / math.tan(math.rad(preview.cam.FieldOfView / 2)) * 1.1
 	local dir = Vector3.new(0.9, 0.6, -1).Unit
 	preview.cam.CFrame = CFrame.lookAt(cf.Position + dir * dist, cf.Position)
-end
-
-local function buildPreview(parent)
-	local holder = Instance.new("Frame")
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.new(1, 0, 0, 230)
-	holder.Parent = parent
-	local frame = Instance.new("ViewportFrame")
-	frame.Size = UDim2.new(1, 0, 1, -22)
-	frame.Position = UDim2.fromOffset(0, 22)
-	frame.BackgroundColor3 = Color3.fromRGB(34, 38, 46)
-	frame.BorderSizePixel = 0
-	frame.Ambient = Color3.fromRGB(150, 150, 160)
-	frame.LightColor = Color3.fromRGB(255, 250, 240)
-	frame.LightDirection = Vector3.new(-0.4, -1, -0.5)
-	frame.Parent = holder
-	local world = Instance.new("WorldModel")
-	world.Parent = frame
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = 40
-	cam.Parent = frame
-	frame.CurrentCamera = cam
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 20)
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 14
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextColor3 = UI.Color("MainText")
-	title.Text = ""
-	title.Parent = holder
-	preview = { frame = frame, world = world, cam = cam, title = title, shown = false }
 end
 
 --=====================================================================
@@ -341,7 +371,8 @@ end
 function PropPlacer.Render(body, ctx)
 	local sec = UI.Section(body, "Props")
 	UI.Label(sec, "Every pack's Assets/Props: its folders are shelves to go into, its Models and parts the props. "
-		.. "Hover to see one; click to pick it, then click the world to put copies down. R turns it (T back).",
+		.. "Hover to see one (bottom right of the 3D view); click to pick it, then click the world to put copies down. "
+		.. "R turns it (T back).",
 		{ dim = true, small = true })
 
 	-- Which packs have props.
@@ -407,7 +438,7 @@ function PropPlacer.Render(body, ctx)
 		end, { width = 110, kind = "plain", active = i == #state.path })
 	end
 
-	buildPreview(sec)
+	ensurePreview()
 	if state.picked and state.picked.Parent then
 		show(state.picked, "picked")
 	else
@@ -450,6 +481,10 @@ function PropPlacer.Render(body, ctx)
 			ctx.setStatus(ok and ("Placing " .. inst.Name .. ": click the world, R/T to turn") or tostring(why), not ok)
 			ctx.rebuild()
 		end, { kind = "plain", active = state.picked == inst })
+		-- Long names fit: smaller, cut off at the end; the whole name and
+		-- where it is from in the preview's title as it is hovered.
+		b.TextSize = 13
+		b.TextTruncate = Enum.TextTruncate.AtEnd
 		b.MouseEnter:Connect(function() show(inst, t.pack) end)
 		b.MouseLeave:Connect(function()
 			if state.picked and state.picked.Parent then show(state.picked, "picked") else show(nil) end
