@@ -766,6 +766,8 @@ Define("cl_npcFootsteps", true, FCVAR.CLIENT)   -- hear NPCs' steps (per floor, 
 -- RAGDOLLS (Player/Ragdoll): every body that dies falls as a body, laid
 -- down by each client from the pose it was drawing, carried on at its speed
 -- and pushed by what killed it.
+Define("cl_flashlight_shadows", true, FCVAR.CLIENT)  -- your flashlight's beam casts shadows (Player/Flashlight)
+Define("cl_flashlight_others", true, FCVAR.CLIENT)   -- other players' flashlights are drawn
 Define("cl_ragdolls", true, FCVAR.CLIENT)           -- bodies fall as ragdolls; 0: the Death animation
 Define("cl_ragdoll_time", 30, FCVAR.CLIENT)         -- seconds a ragdoll lies there before it fades
 Define("cl_ragdoll_max", 16, FCVAR.CLIENT)          -- the most at once; the oldest fades first

@@ -88,6 +88,10 @@ SoundKeys.Defs = {
 	door_unlock  = { ids = {"rbxassetid://85947633367352"}, volume = 0.5, range = 40, fallback = "dryfire" },
 	door_lock    = { ids = {"rbxassetid://18688856307"}, volume = 0.5, range = 40, fallback = "dryfire" },
 
+	-- THE FLASHLIGHT's click (Player/Flashlight), on and off. A PLACEHOLDER
+	-- (the breaker's sound, quietly) until a real click goes in.
+	flashlight   = { ids = {"rbxassetid://7644992112"}, volume = 0.3, range = 25 },
+
 	-- POWER (PowerServer).
 	power_down   = { ids = {"rbxassetid://124307033081669"}, volume = 0.8, range = 200 },                       -- a grid goes dead: heard by everyone in it
 	power_up     = { ids = {"rbxassetid://9078877103"}, volume = 0.6, range = 200, fallback = "dryfire" },

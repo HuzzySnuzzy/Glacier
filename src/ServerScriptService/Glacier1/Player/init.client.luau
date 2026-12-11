@@ -38,6 +38,7 @@ local TimeScaleFX = require(script.TimeScaleFX)
 local SettingsSave = require(script.SettingsSave)
 local TriggerFX = require(script.TriggerFX)
 local MenuCam = require(script.MenuCam)
+local Flashlight = require(script.Flashlight)
 local Ragdoll = require(script.Ragdoll)
 local Drones = require(script.Drones)
 local Scope = require(script.Scope)
@@ -429,6 +430,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- (alive, dead, driving), and before Flares, which draws glare where
 	-- lights are on the screen the camera ended up on.
 	MenuCam.Update(deltaTime)
+	-- The flashlight follows the camera wherever it ended up this frame.
+	Flashlight.Update(deltaTime)
 	-- AFTER the frame, whichever way it went -- dead, driving or on foot --
 	-- because it draws where lights are on screen, and that is only known
 	-- once something has placed the camera. Inside frame() it would be cut

@@ -185,6 +185,7 @@ local COMMANDS = {
 	-- Must survive modal or the console can be opened and never closed.
 	["toggleconsole"] = { order = 17, label = "Console", button = false, modalPassthrough = true },
 	["+lookatweapon"] = { order = 18, label = "Inspect", button = true },
+	["flashlight"]    = { order = 18.5, label = "Flashlight", button = false },
 
 	-- Held rather than one-shot: +use is the slot for anything you hold to
 	-- interact with later (a hostage, a bomb), and Weapons only reads the
@@ -257,7 +258,7 @@ local DEFAULT_BINDS = {
 	-- Tilde is the console key everyone reaches for; F3 stays as a second one
 	-- for keyboards that make the backquote awkward.
 	{ "`", "toggleconsole" }, { "f3", "toggleconsole" },
-	{ "v", "thirdperson" }, { "f", "+lookatweapon" },
+	{ "v", "thirdperson" }, { "f", "+lookatweapon" }, { "mouse3", "flashlight" },
 	{ "e", "+use" }, { "g", "drop" },
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
 	{ "tab", "+showscores" },
@@ -498,6 +499,8 @@ local function applyPressInner(name)
 
 	elseif name == "thirdperson" then
 		State.isThirdPerson = not State.isThirdPerson
+	elseif name == "flashlight" then
+		State.flashlightRequested = true   -- Player/Flashlight, this frame
 	elseif name == "+lookatweapon" then
 		-- One-shot today. The held state is tracked regardless, so
 		-- hold-to-inspect only needs Weapons to read Input.IsDown.
@@ -853,6 +856,7 @@ local extraDefaults = {   -- { key, command }, in definition order
 	{ "5", "slot5" }, { "6", "slot6" }, { "7", "slot7" },
 	{ "8", "slot8" }, { "9", "slot9" }, { "0", "slot10" },
 	{ "alt", "+sprint" }, { "tab", "+showscores" },
+	{ "mouse3", "flashlight" },
 }
 
 -- SHIFT: SNEAK OR SPRINT (cl_shiftsprint). Walk and sprint trade keys, so
