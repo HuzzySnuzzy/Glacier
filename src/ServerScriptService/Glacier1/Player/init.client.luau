@@ -442,6 +442,19 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Crosshair.Update(deltaTime)
 end)
 
+-- THE ZOOM HAS THE LAST WORD before the frame is drawn. A scope's field of
+-- view is written in the frame above; anything else in the place that sets
+-- the camera's FOV later in the render step (a leftover zoom script) would
+-- otherwise win every frame. Only while scoped, alive, on foot and out of
+-- the menu, so the menu's shot and the car's camera keep theirs.
+RunService:BindToRenderStep("GlacierScopeFov", Enum.RenderPriority.Last.Value + 50, function()
+	local fov = State.scopeFov
+	if fov and State.playerBody and not State.inVehicle and not MenuCam.Active() then
+		local cam = workspace.CurrentCamera
+		if cam and math.abs(cam.FieldOfView - fov) > 1e-3 then cam.FieldOfView = fov end
+	end
+end)
+
 -- OUR BODY'S POSE, for the server's hitboxes: where each R6 part is relative
 -- to the root right now -- crouched, mid-jump, arms aimed. The server has only
 -- the root's transform and a body that never animates there, so without this

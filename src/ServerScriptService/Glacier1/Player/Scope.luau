@@ -322,49 +322,127 @@ function Scope.Update(deltaTime)
 			or State.isSprinting and "sprinting" or State.inVehicle and "in a vehicle" or "?") or nil }
 end
 
--- scope_debug [seconds]: what the scope and the camera's field of view do,
--- frame by frame -- every change to the FOV, what the scope wanted, and
--- whether it was blocked (sprinting, reloading). For "something fights the
--- zoom": if the camera's FOV changes more than once a frame, or to a value
--- the scope did not ask for, something else is writing it.
+-- scope_debug [seconds]: what the scope and the camera do, frame by frame,
+-- to find what fights the zoom.
+--
+--   WHEN in the frame the camera's FOV is off what the scope wants, and
+--     what it was: at the start of rendering, after the game's own frame
+--     (which writes the zoom), before physics and after it.
+--   HOW MUCH the view turns on its own (not from the mouse), per frame.
+--   WHICH client scripts are running that are not Glacier's: a leftover
+--     zoom or camera script in the place writes the FOV too, and Roblox's
+--     own PlayerModule is listed if it is there.
 Config.Command("scope_debug", {
 	args = { "number?" },
-	help = "log the scope and the camera's field of view for a few seconds (default 3)",
+	help = "log the scope and the camera for a few seconds (default 3): who changes the FOV, and when",
 	run = function(ctx, seconds)
 		local RunService = game:GetService("RunService")
 		local camera = workspace.CurrentCamera
 		local duration = math.clamp(tonumber(seconds) or 3, 0.5, 15)
-		local frames, changes, odd = 0, 0, 0
-		local lines = {}
-		local frameChanges = 0
-		local changeConn = camera:GetPropertyChangedSignal("FieldOfView"):Connect(function()
-			changes += 1
-			frameChanges += 1
-			local want = State.scopeFov
-			if want and math.abs(camera.FieldOfView - want) > 0.01 and #lines < 40 then
-				odd += 1
-				table.insert(lines, ("  FOV set to %.2f while the scope wanted %.2f"):format(camera.FieldOfView, want))
-			end
-		end)
-		local stepConn
-		stepConn = RunService.Heartbeat:Connect(function()
-			frames += 1
-			if frameChanges > 1 and #lines < 40 then
-				table.insert(lines, ("  frame %d: the FOV changed %d times"):format(frames, frameChanges))
-			end
-			frameChanges = 0
-		end)
 		local reply = ctx and type(ctx.reply) == "function" and ctx.reply or print
+
+		local points, order = {}, {}
+		local function sample(name)
+			local want = State.scopeFov
+			local fov = camera.FieldOfView
+			local pt = points[name]
+			if not pt then
+				pt = { n = 0, off = 0, min = math.huge, max = -math.huge }
+				points[name] = pt
+				table.insert(order, name)
+			end
+			pt.n += 1
+			if want and math.abs(fov - want) > 0.01 then
+				pt.off += 1
+				pt.min = math.min(pt.min, fov)
+				pt.max = math.max(pt.max, fov)
+			end
+		end
+
+		-- The view turning on its own: the camera's yaw and pitch against the
+		-- mouse's, frame to frame.
+		local turn = { frames = 0, sum = 0, most = 0 }
+		local lastCam, lastMouse = nil, nil
+		local function measureTurn()
+			local _, yaw = camera.CFrame:ToEulerAnglesYXZ()
+			local pitch = math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
+			local camAngles = Vector2.new(math.deg(yaw), math.deg(pitch))
+			local mouse = Vector2.new(State.cameraX or 0, State.cameraY or 0)
+			if lastCam then
+				local dCam = camAngles - lastCam
+				local dMouse = mouse - lastMouse
+				local dx = (dCam.X - dMouse.X + 180) % 360 - 180
+				local own = Vector2.new(dx, dCam.Y - dMouse.Y).Magnitude
+				turn.frames += 1
+				turn.sum += own
+				turn.most = math.max(turn.most, own)
+			end
+			lastCam, lastMouse = camAngles, mouse
+		end
+
+		local conns = {}
+		local bindFirst, bindLast = "GlacierScopeDebugFirst", "GlacierScopeDebugLast"
+		RunService:BindToRenderStep(bindFirst, Enum.RenderPriority.First.Value, function() sample("1 render starts") end)
+		table.insert(conns, RunService.RenderStepped:Connect(function()
+			sample("2 after the game's frame")
+			measureTurn()
+		end))
+		RunService:BindToRenderStep(bindLast, Enum.RenderPriority.Last.Value + 60, function() sample("3 last before drawing") end)
+		table.insert(conns, RunService.Stepped:Connect(function() sample("4 before physics") end))
+		table.insert(conns, RunService.Heartbeat:Connect(function() sample("5 after physics") end))
+		local changes = 0
+		table.insert(conns, camera:GetPropertyChangedSignal("FieldOfView"):Connect(function() changes += 1 end))
+
 		reply(("scope_debug: watching for %.1f s..."):format(duration))
 		task.delay(duration, function()
-			changeConn:Disconnect()
-			stepConn:Disconnect()
+			for _, c in ipairs(conns) do c:Disconnect() end
+			pcall(function() RunService:UnbindFromRenderStep(bindFirst) end)
+			pcall(function() RunService:UnbindFromRenderStep(bindLast) end)
+
+			local lines = {}
 			local d = Scope.debugLast or {}
-			table.insert(lines, 1, ("scope: level %s, progress %.2f, wanted FOV %s, camera FOV %.2f, alt fire %s%s, third person %s, overlay %s"):format(
+			table.insert(lines, ("scope: level %s, progress %.2f, wanted FOV %s, camera FOV %.2f, alt fire %s%s, third person %s, overlay %s"):format(
 				tostring(d.level), d.progress or 0, d.fov and ("%.2f"):format(d.fov) or "none", camera.FieldOfView,
 				d.down and "held" or "up", d.blocked and (", BLOCKED: " .. d.blocked) or "", tostring(State.isThirdPerson),
 				gui and tostring(gui.Enabled) or "never built"))
-			table.insert(lines, 2, ("%d frames, %d FOV changes, %d to something the scope did not ask for"):format(frames, changes, odd))
+			table.insert(lines, ("%d FOV changes"):format(changes))
+			table.sort(order)
+			for _, name in ipairs(order) do
+				local pt = points[name]
+				if pt.off > 0 then
+					table.insert(lines, ("  %s: off in %d of %d frames (FOV %.2f..%.2f)"):format(name, pt.off, pt.n, pt.min, pt.max))
+				else
+					table.insert(lines, ("  %s: as the scope wants in all %d frames"):format(name, pt.n))
+				end
+			end
+			if turn.frames > 0 then
+				table.insert(lines, ("view turning on its own: %.3f deg a frame on average, %.3f at most"):format(
+					turn.sum / turn.frames, turn.most))
+			end
+
+			-- Client scripts that are not Glacier's.
+			local foreign = {}
+			local function scan(root)
+				if not root then return end
+				for _, d in ipairs(root:GetDescendants()) do
+					if (d:IsA("LocalScript") or (d:IsA("Script") and d.RunContext == Enum.RunContext.Client))
+						and not d:GetFullName():find("Glacier", 1, true) then
+						table.insert(foreign, d:GetFullName())
+					end
+				end
+			end
+			pcall(scan, plr:FindFirstChild("PlayerScripts"))
+			pcall(scan, plr:FindFirstChild("PlayerGui"))
+			pcall(scan, game:GetService("ReplicatedFirst"))
+			pcall(scan, workspace)
+			pcall(scan, game:GetService("ReplicatedStorage"))
+			if #foreign > 0 then
+				table.sort(foreign)
+				table.insert(lines, ("client scripts that are not Glacier's (%d):"):format(#foreign))
+				for i = 1, math.min(#foreign, 15) do table.insert(lines, "  " .. foreign[i]) end
+			else
+				table.insert(lines, "no client scripts but Glacier's")
+			end
 			reply(table.concat(lines, "\n"))
 		end)
 		return true

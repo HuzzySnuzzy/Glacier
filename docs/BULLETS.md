@@ -231,10 +231,16 @@ scope = {
 - In third person it goes to first person while you're in, and back once
   you're fully out: a zoom from behind your own head showed your head.
 - **Checking it:** `scope_debug [seconds]` watches the scope and the
-  camera's field of view for a few seconds (3 by default) and reports every
-  change to the FOV, any to a value the scope didn't ask for (something
-  else writing it), more than one change in a frame, and whether the scope
-  was being blocked (sprinting, reloading).
+  camera for a few seconds (3 by default) and reports: how often the FOV
+  changed; at which point in the frame it was off the zoom, and what it was
+  (render start, after the game's frame, last before drawing, before and
+  after physics); how much the view turned on its own, not from the mouse;
+  whether the scope was blocked (sprinting, reloading); and every client
+  script running that isn't Glacier's, since a leftover zoom or camera
+  script writes the FOV too.
+- **The zoom wins:** while scoped, the zoom is written again last thing
+  before each frame is drawn, so a script that sets the FOV earlier in the
+  render step can't undo it.
 
 **Animations and sounds**, each only if the weapon has it:
 - **Animations:** `ScopeIn`, then `ScopeIdle` (looped) for as long as
