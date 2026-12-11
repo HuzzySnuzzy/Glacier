@@ -579,6 +579,24 @@ local function playerNear(other, from, to, t)
 	return segmentDistance(latest.cf.Position, from, to) <= slack
 end
 
+-- THE HEADSHOT DING (SoundKeys.headshot): heard round the head that was hit,
+-- by everyone within its range, through the engine's sounds (culled, and
+-- fading with distance) -- not by the whole map. The shooter hears it however
+-- far off they are, a little quieter, at their own ear: a sniper's
+-- confirmation.
+local function headshotSound(at, shooter)
+	local G = require(ReplicatedStorage:WaitForChild("Glacier"))
+	pcall(G.SoundKeyAt, "headshot", at)
+	if typeof(shooter) ~= "Instance" or not shooter:IsA("Player") then return end
+	local def = require(ReplicatedStorage:WaitForChild("SoundKeys")).Defs.headshot
+	local puppet = G.PuppetOf(shooter)
+	local ear = puppet and puppet:GetPivot().Position
+	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
+	if def and ear and remote and (ear - at).Magnitude > (def.range or 90) * 1.25 then
+		remote:FireClient(shooter, "shot", "headshot", ear, 1, 0.6)
+	end
+end
+
 local function resolvePath(segments, o)
 	-- COLLATERAL (BulletPath.BodyCost): a round goes through a body while it
 	-- has the power, losing some of its damage each time; every body it
@@ -729,10 +747,7 @@ local function flightHit(fl, hit)
 		at = hit.pos,
 	})
 	if dealt <= 0 then return end
-	if group == "head" then
-		local SoundReceiver = ReplicatedStorage:FindFirstChild("SoundReceiver")
-		if SoundReceiver then SoundReceiver:FireAllClients(hit.pos, 122699784909910) end
-	end
+	if group == "head" then headshotSound(hit.pos, fl.owner) end
 	if fl.owner then
 		BulletFX:FireClient(fl.owner, { hitmarker = true, headshot = group == "head", killed = killed })
 	end
@@ -1052,6 +1067,7 @@ local function projectileHits(proj, model, part, pos, dir)
 		direction = dir,
 		at = pos,
 	})
+	if dealt > 0 and group == "head" then headshotSound(pos, owner) end
 	if dealt > 0 and typeof(owner) == "Instance" and owner:IsA("Player") then
 		BulletFX:FireClient(owner, { hitmarker = true, headshot = group == "head", killed = killed })
 	end
@@ -1501,12 +1517,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 			marked = true
 			headshot = headshot or group == "head"
 			killedAny = killedAny or killed == true
-			-- Resolved strictly AFTER damage: armour and helmet state must be
-			-- final before the sound key is chosen.
-			local SoundReceiver = ReplicatedStorage:FindFirstChild("SoundReceiver")
-			if SoundReceiver and group == "head" then
-				SoundReceiver:FireAllClients(hit.pos, 122699784909910)
-			end
+			if group == "head" then headshotSound(hit.pos, p) end
 		end
 	end
 	if marked then

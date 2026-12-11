@@ -54,6 +54,9 @@ SoundKeys.Defs = {
 	impact_wood     = { ids = { "rbxassetid://100725736694571", "rbxassetid://131036980739699", "rbxassetid://79898560742269" }, volume = 0.65, range = 70 },
 	impact_sand     = { ids = { "rbxassetid://109671418379503", "rbxassetid://104300505318787" }, volume = 0.6, range = 55 },
 	impact_dirt     = { ids = { "rbxassetid://72423161893546" }, volume = 0.6, range = 55 },
+	-- A HEADSHOT: the ding round the head that was hit, heard by everyone
+	-- within range (and by the shooter however far: WeaponServer).
+	headshot        = { ids = { "rbxassetid://122699784909910" }, volume = 1, range = 90 },
 	impact_flesh    = { ids = { "rbxassetid://121630173864664", "rbxassetid://137127080014551" }, volume = 0.7, range = 60 },
 	-- A round going by close to you, someone else's: now and then (Player/BulletSounds).
 	bullet_whiz     = { ids = { "rbxassetid://108893721768018", "rbxassetid://120992871261386", "rbxassetid://92387458125824", "rbxassetid://107896098783996", "rbxassetid://102419286509601", "rbxassetid://98869219249636" }, volume = 0.75, range = 30 },
