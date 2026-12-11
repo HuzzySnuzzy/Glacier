@@ -41,6 +41,9 @@
 --   Ammo        (ModuleScript) ammo classes of its own, as AmmoTypes'
 --               ({ plasma = { name, short, carry, box } }) ->
 --               ReplicatedStorage.PackAmmo.<pack>; merged the same way.
+--   ArmorSets   (ModuleScript) armour sets: pieces of gear that, all worn,
+--               give a bonus of their own (ReplicatedStorage.ArmorSets) ->
+--               ReplicatedStorage.PackArmorSets.<pack>.
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
 --
 -- A REPO PACK CAN SHIP OFF: Enabled = false in its PackInfo leaves it out at
@@ -76,7 +79,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true }
 
 local installed = {}   -- in install order
 local available = {}   -- [lower-case name] = { name, root, meta }: repo packs left off (Enabled = false)
@@ -154,6 +157,34 @@ local function installAmmo(module, pack)
 	pack.ammo = count
 	for _, text in ipairs(AmmoTypes.Problems[pack.name] or {}) do
 		table.insert(pack.notes, "ammo " .. text)
+	end
+end
+
+-- A pack's ArmorSets module, the same way again.
+local setsFolder = ensureFolder(ReplicatedStorage, "PackArmorSets")
+local setsOrder = 0
+
+local function installArmorSets(module, pack)
+	if not module:IsA("ModuleScript") then
+		table.insert(pack.notes, ("ignored ArmorSets (%s) -- a pack's armour sets are a ModuleScript"):format(module.ClassName))
+		return
+	end
+	local existing = setsFolder:FindFirstChild(pack.name)
+	if existing then existing:Destroy() end
+	setsOrder += 1
+	module.Name = pack.name
+	module:SetAttribute("Pack", pack.name)
+	module:SetAttribute("Order", setsOrder)
+	module.Parent = setsFolder
+	local ArmorSets = require(ReplicatedStorage:WaitForChild("ArmorSets"))
+	ArmorSets.Refresh()
+	local count = 0
+	for _, set in pairs(ArmorSets.All()) do
+		if set.pack == pack.name then count += 1 end
+	end
+	pack.sets = count
+	for _, text in ipairs(ArmorSets.Problems[pack.name] or {}) do
+		table.insert(pack.notes, "armour sets " .. text)
 	end
 end
 
@@ -450,6 +481,8 @@ local function install(root, source)
 			installSounds(child, pack)
 		elseif child.Name == "Ammo" then
 			installAmmo(child, pack)
+		elseif child.Name == "ArmorSets" then
+			installArmorSets(child, pack)
 		elseif child.Name == "Assets" then
 			for _, asset in ipairs(child:GetChildren()) do
 				if place(asset, ReplicatedStorage, pack, "asset") then
@@ -457,7 +490,7 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs, Sounds, Ammo and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs, Sounds, Ammo, ArmorSets and PackInfo")
 				:format(child.Name))
 		end
 	end

@@ -599,6 +599,7 @@ function Visuals.SetupPuppet(puppet)
 end
 
 local clothingApplied = false
+local clothingCheck = 0
 
 local function applyViewmodelClothing(viewmodel)
 	local src = Visuals.currentPuppet
@@ -612,10 +613,16 @@ local function applyViewmodelClothing(viewmodel)
 	-- can be built before it exists. Retry until something shows up.
 	if not (shirt or pants or colors) then return false end
 
-	if shirt and not viewmodel:FindFirstChildWhichIsA("Shirt") then
+	-- Replaced when the body's changes: worn gear (GearServer) can put a
+	-- different shirt on, and the arms should wear it too.
+	local hasShirt = viewmodel:FindFirstChildWhichIsA("Shirt")
+	if shirt and not (hasShirt and hasShirt.ShirtTemplate == shirt.ShirtTemplate) then
+		if hasShirt then hasShirt:Destroy() end
 		shirt:Clone().Parent = viewmodel
 	end
-	if pants and not viewmodel:FindFirstChildWhichIsA("Pants") then
+	local hasPants = viewmodel:FindFirstChildWhichIsA("Pants")
+	if pants and not (hasPants and hasPants.PantsTemplate == pants.PantsTemplate) then
+		if hasPants then hasPants:Destroy() end
 		pants:Clone().Parent = viewmodel
 	end
 	if colors then
@@ -1699,7 +1706,11 @@ local function updateViewmodel(viewPunch, deltaTime)
 	local vm = State.viewmodel
 	if not (vm and vm.PrimaryPart) then return end
 
-	if not clothingApplied then
+	-- Until it has dressed once, every frame; after, a look a second for
+	-- a change of clothes (worn gear).
+	clothingCheck -= deltaTime
+	if not clothingApplied or clothingCheck <= 0 then
+		clothingCheck = 1
 		clothingApplied = applyViewmodelClothing(vm)
 	end
 

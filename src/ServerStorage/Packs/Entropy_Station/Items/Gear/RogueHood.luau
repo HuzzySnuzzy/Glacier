@@ -1,13 +1,15 @@
 -- Rogue Hood -- Entropy Station pack item (worn gear).
 -- WORN, not held: right-click it in the bag, Wear. While it is on it gives
--- the bonuses below (ReplicatedStorage.Classes); one piece per slot. Its
--- world model is the box beside this module.
+-- the bonuses below (ReplicatedStorage.Classes); one piece per slot. Part
+-- of the Infiltrator set (the pack's ArmorSets module). Its world model is the box
+-- beside this module.
 return {
 	name = "Rogue Hood",
 	slot = "utility",
 
 	gear = {
 		slot = "head",   -- head, body, legs or accessory
+		set = "Infiltrator",
 		bonuses = {
 			rogue = { damage = 0.10, stealth = 100, stealthStrike = 0.5 },
 		},

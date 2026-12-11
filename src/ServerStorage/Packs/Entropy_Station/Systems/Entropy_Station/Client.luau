@@ -22,6 +22,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
+local ArmorSets = require(ReplicatedStorage:WaitForChild("ArmorSets"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 
 local Client = {}
@@ -38,6 +39,8 @@ local data = {
 	researchOn = true,
 	skills = {},         -- [skill] = xp
 	worn = {},           -- [gear slot] = class
+	seen = {},           -- [class] = true: picked up at some point (DISCOVERY)
+	discovery = "any",   -- sv_entropy_discovery
 }
 
 local gui, panel, bagGrid, handsRow, details, rightTitle, craftList, boxView, boxGrid, needsFrame, toastHolder, hint
@@ -120,6 +123,7 @@ end
 -- Forward: the panel's buttons can be pressed before the server has
 -- answered, so they say so rather than doing nothing.
 local toast
+local queueUnlock   -- forward (RECIPE UNLOCKED)
 
 local function decode(packet)
 	if type(packet) ~= "table" then return nil end
@@ -156,6 +160,68 @@ function toast(text, isError)
 		end
 		t:Destroy()
 	end)
+end
+
+--=====================================================================
+-- RECIPE UNLOCKED: a card for each, one after another
+--=====================================================================
+-- Picking up something new opens the recipes it goes into (DISCOVERY, on
+-- the server); each comes here as { name, via, station } and waits its
+-- turn, so ten at once is ten cards, not one unreadable pile.
+
+local unlockQueue = {}
+local unlockShowing = false
+local unlockCard = nil
+
+local function showNextUnlock()
+	if unlockShowing or #unlockQueue == 0 or not gui then return end
+	unlockShowing = true
+	local entry = table.remove(unlockQueue, 1)
+	if not unlockCard then
+		unlockCard = make("Frame", {
+			Name = "RecipeUnlocked", AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 320, 0, 120), Size = UDim2.fromOffset(300, 66),
+			BackgroundColor3 = Color3.fromRGB(28, 32, 30), BackgroundTransparency = 0.1, ZIndex = 60,
+		}, gui)
+		corner(unlockCard, 6)
+		make("UIStroke", { Color = GOOD, Thickness = 1, Transparency = 0.3 }, unlockCard)
+		label(unlockCard, "RECIPE UNLOCKED", {
+			Name = "Head", Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 16),
+			TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = GOOD, ZIndex = 61,
+		})
+		label(unlockCard, "", {
+			Name = "Title", Position = UDim2.fromOffset(12, 22), Size = UDim2.new(1, -24, 0, 20),
+			TextSize = 16, Font = Enum.Font.GothamBold, ZIndex = 61, TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		label(unlockCard, "", {
+			Name = "Via", Position = UDim2.fromOffset(12, 43), Size = UDim2.new(1, -24, 0, 16),
+			TextSize = 12, TextColor3 = DIM, ZIndex = 61, TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+	end
+	unlockCard.Title.Text = tostring(entry.name or "?")
+	local bits = {}
+	if entry.via and entry.via ~= "" then table.insert(bits, "from " .. entry.via) end
+	if entry.station and entry.station ~= "" then table.insert(bits, "at a " .. entry.station) end
+	unlockCard.Via.Text = #bits > 0 and table.concat(bits, " -- ") or ""
+	-- More waiting: each a little quicker, so a pile clears.
+	local hold = #unlockQueue > 3 and 1.2 or 2.4
+	unlockCard.Position = UDim2.new(1, 320, 0, 120)
+	TweenService:Create(unlockCard, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = UDim2.new(1, -16, 0, 120) }):Play()
+	task.delay(0.25 + hold, function()
+		TweenService:Create(unlockCard, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Position = UDim2.new(1, 320, 0, 120) }):Play()
+		task.delay(0.22, function()
+			unlockShowing = false
+			showNextUnlock()
+		end)
+	end)
+end
+
+function queueUnlock(entry)
+	if type(entry) ~= "table" then return end
+	table.insert(unlockQueue, entry)
+	showNextUnlock()
 end
 
 local function renderNeeds()
@@ -548,47 +614,60 @@ local function renderCraft()
 	clear(craftList)
 	local stations = stationsHere()
 	lastStations = stationsKey(stations)
+	local hidden = 0
 	for order, recipe in ipairs(Shared.Recipes()) do
-		local atStation = not recipe.station or stations[recipe.station] == true
-		local lock = Shared.LockedBy(recipe, data.research, data.researchOn)
-		local can = atStation and not lock and Shared.AfterCraft(data.bag, recipe) ~= nil
+		if not Shared.Discovered(recipe, data.seen, data.discovery) then
+			hidden += 1
+		else
+			local atStation = not recipe.station or stations[recipe.station] == true
+			local lock = Shared.LockedBy(recipe, data.research, data.researchOn)
+			local can = atStation and not lock and Shared.AfterCraft(data.bag, recipe) ~= nil
 
-		local rowFrame = make("Frame", {
-			BackgroundColor3 = Color3.fromRGB(34, 37, 42), Size = UDim2.new(1, -8, 0, 52), LayoutOrder = order,
-		}, craftList)
-		corner(rowFrame, 4)
-		label(rowFrame, recipe.count > 1 and ("%s  x%d"):format(recipe.name, recipe.count) or recipe.name, {
-			Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -110, 0, 18), Font = Enum.Font.GothamBold,
-		})
+			local rowFrame = make("Frame", {
+				BackgroundColor3 = Color3.fromRGB(34, 37, 42), Size = UDim2.new(1, -8, 0, 52), LayoutOrder = order,
+			}, craftList)
+			corner(rowFrame, 4)
+			label(rowFrame, recipe.count > 1 and ("%s  x%d"):format(recipe.name, recipe.count) or recipe.name, {
+				Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -110, 0, 18), Font = Enum.Font.GothamBold,
+			})
 
-		local parts = {}
-		for _, input in ipairs(recipe.inputs) do
-			local have = Shared.Count(data.bag, input.class)
-			local color = have >= input.count and "#78d278" or "#e66e64"
-			table.insert(parts, ('<font color="%s">%d/%d</font> %s'):format(
-				color, math.min(have, input.count), input.count, Shared.Name(input.class)))
-		end
-		local needs = table.concat(parts, "   ")
-		if recipe.station then
-			needs = ('<font color="%s">[%s]</font>   '):format(atStation and "#9aa0a6" or "#e66e64", recipe.station) .. needs
-		end
-		if lock then
-			-- Locked: an advanced part nobody has analyzed yet.
-			needs = ('<font color="#e6b450">[Research: %s]</font>   '):format(Shared.Name(lock)) .. needs
-		end
-		label(rowFrame, needs, {
-			Position = UDim2.fromOffset(8, 24), Size = UDim2.new(1, -110, 0, 22),
-			RichText = true, TextSize = 12, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
-		})
+			local parts = {}
+			for _, input in ipairs(recipe.inputs) do
+				local have = Shared.Count(data.bag, input.class)
+				local color = have >= input.count and "#78d278" or "#e66e64"
+				table.insert(parts, ('<font color="%s">%d/%d</font> %s'):format(
+					color, math.min(have, input.count), input.count, Shared.Name(input.class)))
+			end
+			local needs = table.concat(parts, "   ")
+			if recipe.station then
+				needs = ('<font color="%s">[%s]</font>   '):format(atStation and "#9aa0a6" or "#e66e64", recipe.station) .. needs
+			end
+			if lock then
+				-- Locked: an advanced part nobody has analyzed yet.
+				needs = ('<font color="#e6b450">[Research: %s]</font>   '):format(Shared.Name(lock)) .. needs
+			end
+			label(rowFrame, needs, {
+				Position = UDim2.fromOffset(8, 24), Size = UDim2.new(1, -110, 0, 22),
+				RichText = true, TextSize = 12, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+			})
 
-		local b = button(rowFrame, "Craft", function() send("craft", recipe.class) end, {
-			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
-		})
-		if not can then
-			b.AutoButtonColor = false
-			b.BackgroundColor3 = Color3.fromRGB(44, 46, 50)
-			b.TextColor3 = DIM
+			local b = button(rowFrame, "Craft", function() send("craft", recipe.class) end, {
+				AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
+			})
+			if not can then
+				b.AutoButtonColor = false
+				b.BackgroundColor3 = Color3.fromRGB(44, 46, 50)
+				b.TextColor3 = DIM
+			end
 		end
+	end
+	-- What is still to find: picking up new things opens more.
+	if hidden > 0 then
+		label(craftList, ("%d more recipe%s to discover -- pick up new things to learn them.")
+			:format(hidden, hidden == 1 and "" or "s"), {
+			Size = UDim2.new(1, -8, 0, 22), LayoutOrder = 100000, TextSize = 12, TextColor3 = DIM,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
 	end
 end
 
@@ -665,6 +744,41 @@ local function renderSkills()
 		label(skillsView, "Nothing. Gear in your bag: right-click it, Wear.", {
 			Size = UDim2.new(1, -8, 0, 20), LayoutOrder = order, TextSize = 12, TextColor3 = DIM,
 		})
+	end
+
+	-- ARMOUR SETS: every one you have a piece of on, how far along, and its
+	-- bonus -- which counts only once the whole set is on.
+	local progress = ArmorSets.Progress(data.worn)
+	local ids = {}
+	for id in pairs(progress) do table.insert(ids, id) end
+	table.sort(ids)
+	for _, id in ipairs(ids) do
+		local p, set = progress[id], ArmorSets.Def(id)
+		if set then
+			order += 1
+			local missing = {}
+			local on = {}
+			for _, class in pairs(data.worn or {}) do on[class] = true end
+			for _, piece in ipairs(set.pieces) do
+				if not on[piece] then table.insert(missing, Shared.Name(piece)) end
+			end
+			local text = ("%s set  %d/%d%s"):format(set.name, p.have, p.need, p.full and "  -- ACTIVE" or "")
+			local sub = p.full and set.description
+				or ("Needs: " .. table.concat(missing, ", ") .. (set.description ~= "" and ("  |  " .. set.description) or ""))
+			local box = make("Frame", {
+				BackgroundColor3 = p.full and Color3.fromRGB(32, 44, 34) or Color3.fromRGB(34, 37, 42),
+				Size = UDim2.new(1, -8, 0, 46), LayoutOrder = order,
+			}, skillsView)
+			corner(box, 4)
+			label(box, text, {
+				Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 18), Font = Enum.Font.GothamBold,
+				TextColor3 = p.full and GOOD or Color3.new(1, 1, 1),
+			})
+			label(box, sub, {
+				Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 22), TextSize = 11,
+				TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+			})
+		end
 	end
 	local lines = {}
 	for _, class in ipairs(Classes.LIST) do
@@ -1574,9 +1688,16 @@ function Client.Start(ctx)
 			data.researchOn = a.researchOn ~= false
 			if type(a.skills) == "table" then data.skills = a.skills end
 			if type(a.worn) == "table" then data.worn = a.worn end
+			if type(a.seen) == "table" then
+				data.seen = {}
+				for _, class in ipairs(a.seen) do data.seen[class] = true end
+			end
+			if type(a.discovery) == "string" then data.discovery = a.discovery end
 			render()
 		elseif kind == "toast" then
 			toast(tostring(a), b == true)
+		elseif kind == "unlocked" and type(a) == "table" then
+			for _, entry in ipairs(a) do queueUnlock(entry) end
 		elseif kind == "open" then
 			Client.SetOpen(true, a == "container" and "box" or "craft")
 		end

@@ -80,6 +80,7 @@ local sleeping = {}           -- [Player] = { bed, rate, frozenWas } while aslee
 local spawnBed = {}           -- [Player] = the bed they last lay down in
 local skills = {}             -- [Player] = { [skill] = xp }
 local worn = {}               -- [Player] = { [gear slot] = class }
+local seen = {}               -- [Player] = { [class] = true }: what they have picked up (DISCOVERY)
 local effects = {}            -- [Player] = { soiledUntil, sickUntil }
 local drankAt = {}            -- [Player] = os.clock() of their last sip
 local wake                    -- forward: THE FACILITY, below
@@ -191,11 +192,82 @@ local function gearSlotOf(info)
 	return GEAR_SLOTS[slot] and slot or "body"
 end
 
--- The bonuses of whatever is in that slot, or none (Classes, by source).
+-- On the engine's side too (GearServer): the piece's bonuses, a full
+-- armour set's, and the piece's look on the body.
 local function applyGear(plr, slot, class)
-	local info = class and Shared.Info(class)
-	local bonuses = info and info.gear and type(info.gear.bonuses) == "table" and info.gear.bonuses or nil
-	pcall(G.SetClassBonus, plr, "entropy_gear_" .. slot, bonuses)
+	local ok, err = pcall(G.Wear, plr, slot, class)
+	if not ok then warn("[Entropy Station] wearing: " .. tostring(err)) end
+end
+
+--=====================================================================
+-- DISCOVERY: a recipe shows up once you have picked up what it takes
+--=====================================================================
+
+local function seenOf(plr)
+	local s = seen[plr]
+	if not s then
+		s = {}
+		seen[plr] = s
+	end
+	return s
+end
+
+
+
+local function discoveryMode()
+	local mode = Config.Get("sv_entropy_discovery")
+	if mode == false then return "off" end
+	return (mode == "all" or mode == "off") and mode or "any"
+end
+
+-- Everything they hold: the bag and the hands.
+local function carriedClasses(plr)
+	local out = {}
+	local bag = bags[plr]
+	if bag then
+		for i = 1, bag.size do
+			local s = bag.slots[i]
+			if s then out[s.class] = true end
+		end
+	end
+	for i = 1, Inventory.ActiveCount() do
+		local slot = G.GetSlot(plr, i)
+		if slot and slot.class then out[slot.class] = true end
+	end
+	return out
+end
+
+-- Anything new in their bag or hands is seen; the recipes that opens are
+-- sent to them as a queue of notices (unless `quiet`: a save put back).
+-- Returns how many it opened.
+local function discover(plr, quiet)
+	local s = seenOf(plr)
+	local new = {}
+	for class in pairs(carriedClasses(plr)) do
+		if not s[class] then table.insert(new, class) end
+	end
+	if #new == 0 then return 0 end
+	local mode = discoveryMode()
+	local before = Shared.KnownRecipes(s, mode)
+	for _, class in ipairs(new) do s[class] = true end
+	if mode == "off" or quiet then return 0 end
+	local after = Shared.KnownRecipes(s, mode)
+	local opened = {}
+	for class, recipe in pairs(after) do
+		if not before[class] then
+			-- Which of the new things opened it, for the notice.
+			local via = nil
+			for _, input in ipairs(recipe.inputs) do
+				for _, n in ipairs(new) do
+					if n == input.class then via = via or Shared.Name(n) end
+				end
+			end
+			table.insert(opened, { class = recipe.class, name = recipe.name, via = via or "", station = recipe.station or "" })
+		end
+	end
+	table.sort(opened, function(a, b) return a.name < b.name end)
+	if #opened > 0 and stateRemote then stateRemote:FireClient(plr, "unlocked", opened) end
+	return #opened
 end
 
 local function push(plr)
@@ -205,9 +277,12 @@ local function push(plr)
 		container = serialize(boxes[open])
 		container.label = open:GetAttribute("UseLabel") or open.Name
 	end
+	discover(plr)
 	local n = needsOf(plr)
 	local research = {}
 	for class in pairs(known) do table.insert(research, class) end
+	local seenList = {}
+	for class in pairs(seenOf(plr)) do table.insert(seenList, class) end
 	stateRemote:FireClient(plr, "state", {
 		bag = serialize(bagOf(plr)),
 		container = container,
@@ -224,8 +299,31 @@ local function push(plr)
 		researchOn = Config.Get("sv_entropy_research") ~= false,
 		skills = skillsOf(plr),
 		worn = wornOf(plr),
+		seen = seenList,
+		discovery = discoveryMode(),
 	})
 end
+
+-- WHAT Server.Start NEEDS of gear and discovery, in one table: Start is
+-- close to the most upvalues a function can hold.
+local gearHooks = {
+	-- Gone: what they had on and had found.
+	forget = function(plr)
+		worn[plr], seen[plr] = nil, nil
+	end,
+	-- Hands change without a push of ours (a gun picked up off the floor,
+	-- the engine's own drops): a look at everyone once a second, as well.
+	start = function()
+		task.spawn(function()
+			while true do
+				task.wait(1)
+				for _, plr in ipairs(Players:GetPlayers()) do
+					if bags[plr] and discover(plr) > 0 then push(plr) end
+				end
+			end
+		end)
+	end,
+}
 
 -- Everyone looking into this container sees what the last one took.
 local function pushViewers(inst)
@@ -1051,6 +1149,10 @@ local function craft(plr, class)
 		toast(plr, ("You need to be at a %s"):format(recipe.station), true)
 		return
 	end
+	if not Shared.Discovered(recipe, seenOf(plr), discoveryMode()) then
+		toast(plr, "You have not found what that takes yet", true)
+		return
+	end
 	local lock = Shared.LockedBy(recipe, known, Config.Get("sv_entropy_research") ~= false)
 	if lock then
 		toast(plr, ("Analyze a %s at a Research Bench first"):format(Shared.Name(lock)), true)
@@ -1844,6 +1946,9 @@ local function startSaves()
 		section.sick = math.max(e.sickUntil - now, 0)
 		section.skills = table.clone(skillsOf(plr))
 		section.worn = table.clone(wornOf(plr))
+		local seenList = {}
+		for class in pairs(seenOf(plr)) do table.insert(seenList, class) end
+		section.seen = seenList
 		section.bed = (bed and bed.Parent) and bed:GetAttribute("BuildId") or nil
 	end
 
@@ -1885,6 +1990,15 @@ local function startSaves()
 				if type(xp) == "number" then sk[name] = math.max(xp, 0) end
 			end
 		end
+		-- What they had picked up before, and what they carry now: known,
+		-- without a notice for each.
+		if type(data.seen) == "table" then
+			local s = seenOf(plr)
+			for _, class in ipairs(data.seen) do
+				if type(class) == "string" then s[class] = true end
+			end
+		end
+		discover(plr, true)
 		-- What they had on, back on (and its bonuses with it).
 		if type(data.worn) == "table" then
 			local w = wornOf(plr)
@@ -2269,8 +2383,9 @@ function Server.Start(ctx)
 		if Server.WritePlayerSave then Server.WritePlayerSave(plr) end
 		bags[plr], needs[plr], opened[plr], lastPos[plr], lastAction[plr] = nil, nil, nil, nil, nil
 		sleeping[plr], spawnBed[plr], skills[plr], effects[plr], drankAt[plr] = nil, nil, nil, nil, nil
-		worn[plr] = nil
+		gearHooks.forget(plr)
 	end)
+	gearHooks.start()
 
 	-- Hunger, thirst, and containers that someone walked away from.
 	task.spawn(function()

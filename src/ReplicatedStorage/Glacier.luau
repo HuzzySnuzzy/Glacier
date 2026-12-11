@@ -213,6 +213,7 @@ local MODULES = {
 	AmmoTypes      = { vm = "both",   get = sharedModule("AmmoTypes") },  -- ammo classes: pistol, smg, ar, ...
 	WeaponTuning   = { vm = "both",   get = sharedModule("WeaponTuning") },
 	Classes        = { vm = "both",   get = sharedModule("Classes") },    -- melee, ranged, rogue, healer, engineer
+	ArmorSets      = { vm = "both",   get = sharedModule("ArmorSets") },  -- gear that, all worn, gives more
 
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
@@ -246,6 +247,7 @@ local MODULES = {
 	Movers       = { vm = "server", get = registryEntry("Movers") },
 	ClassServer  = { vm = "server", get = registryEntry("Classes") },
 	Engineer     = { vm = "server", get = registryEntry("Engineer") },
+	Gear         = { vm = "server", get = registryEntry("Gear") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -861,6 +863,38 @@ function Glacier.SetClassBonus(plr, source, bonuses)
 	local api = resolve("ClassServer", true)
 	if not api then return false end
 	return api.Set(plr, source, bonuses)
+end
+
+-- WORN GEAR (GearServer; docs/CLASSES.md). A pack decides how gear goes on
+-- and calls Wear; the engine adds the piece's bonuses, any full ARMOUR SET's
+-- bonuses, and the piece's look on the body. Server.
+--   Wear(plr, slot, class)   on (a gear item; its own slot wins), nil: off
+--   WornOf(plr)              { [slot] = class }
+--   FullSets(plr)            { setId, ... } -- every piece of each worn
+function Glacier.Wear(plr, slot, class)
+	requireServer("Wear")
+	return resolve("Gear").Wear(plr, slot, class)
+end
+
+function Glacier.WornOf(plr)
+	requireServer("WornOf")
+	return resolve("Gear").Worn(plr)
+end
+
+function Glacier.FullSets(plr)
+	requireServer("FullSets")
+	return resolve("Gear").FullSets(plr)
+end
+
+-- Every armour set ({ [id] = { name, pieces, bonuses, description } }), and
+-- how far `worn` ({ [slot] = class }) is through each. Both sides. (The
+-- module itself is Glacier.ArmorSets.)
+function Glacier.AllArmorSets()
+	return resolve("ArmorSets").All()
+end
+
+function Glacier.SetProgress(worn)
+	return resolve("ArmorSets").Progress(worn)
 end
 
 -- A player's bonus for a class (with `all`), e.g. ClassBonus(plr, "rogue",

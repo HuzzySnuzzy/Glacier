@@ -58,6 +58,10 @@ function Shared.DefineCvars(Config)
 	Config.Define("sv_entropy_sleep_seconds", 30, F.REPLICATED)      -- exhausted to rested, on a sleeping bag (a bed is twice as fast)
 	Config.Define("sv_entropy_bladder_minutes", 30, F.REPLICATED)    -- comfortable to bursting, on its own; drinking fills it faster
 	Config.Define("sv_entropy_research", true, F.REPLICATED)         -- recipes with advanced parts need them analyzed first
+	-- DISCOVERY: a recipe shows up once you have picked up what it takes.
+	-- "any": one of its materials is enough; "all": every one; "off": all
+	-- recipes from the start.
+	Config.Define("sv_entropy_discovery", "any", F.REPLICATED)
 	Config.Define("sv_entropy_salvage_refill", 600, F.REPLICATED)    -- seconds before stripped junk is back
 	Config.Define("sv_entropy_breath_seconds", 15, F.REPLICATED)     -- head under water this long, and you start drowning; 0 = no breath
 	Config.Define("sv_entropy_breath_refill", 3, F.REPLICATED)       -- seconds from empty to full, head out of the water
@@ -323,6 +327,33 @@ function Shared.LockedBy(recipe, known, on)
 		end
 	end
 	return nil
+end
+
+-- DISCOVERED: whether someone who has had `seen` ({ [class] = true }) in
+-- their hands or bag knows this recipe. `mode` is sv_entropy_discovery:
+-- "any" (one of its materials), "all" (every one), "off" (always).
+function Shared.Discovered(recipe, seen, mode)
+	if mode == "off" or mode == false then return true end
+	seen = seen or {}
+	if mode == "all" then
+		for _, input in ipairs(recipe.inputs) do
+			if not seen[input.class] then return false end
+		end
+		return true
+	end
+	for _, input in ipairs(recipe.inputs) do
+		if seen[input.class] then return true end
+	end
+	return false
+end
+
+-- Every recipe `seen` knows: { [class] = recipe }.
+function Shared.KnownRecipes(seen, mode)
+	local out = {}
+	for _, recipe in ipairs(Shared.Recipes()) do
+		if Shared.Discovered(recipe, seen, mode) then out[recipe.class] = recipe end
+	end
+	return out
 end
 
 -- A skill's level from its XP: 30, 120, 270 ... (30 x level squared).

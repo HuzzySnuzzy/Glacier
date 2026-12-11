@@ -349,7 +349,7 @@ def local_packs(root):
     return [p for p in (folder.children if folder else []) if p.cls in ("Folder", "Model")]
 
 
-PACK_CHILDREN = {"Weapons", "Items", "Maps", "Vehicles", "Systems", "Assets", "PackInfo", "MapTags"}
+PACK_CHILDREN = {"NPCs", "Ammo", "Sounds", "ArmorSets", "Weapons", "Items", "Maps", "Vehicles", "Systems", "Assets", "PackInfo", "MapTags"}
 
 
 def check_packs(packs, shared, errors, warnings):

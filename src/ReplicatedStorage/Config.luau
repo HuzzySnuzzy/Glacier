@@ -820,6 +820,7 @@ Define("sv_drone_linkrange", 40, FCVAR.REPLICATED)    -- route points this close
 Define("sv_turret_cost", 5, FCVAR.REPLICATED)         -- materials a turret takes from a depot
 Define("sv_turret_buildtime", 6, FCVAR.REPLICATED)    -- seconds a drone builds it (less with buildSpeed)
 Define("sv_turret_cap", 2, FCVAR.REPLICATED)          -- an engineer's turrets, before gear adds `turrets`
+Define("sv_gear_looks", true, FCVAR.REPLICATED)       -- worn gear's clothes and accessories go on the body (GearServer)
 Define("sv_drone_stations", 1, FCVAR.REPLICATED)      -- drone stations each engineer may place
 Define("mp_respawn", false, FCVAR.REPLICATED)      -- true = deathmatch respawning
 Define("mp_respawnwavetime", 3, FCVAR.REPLICATED)     -- only used when mp_respawn is true
