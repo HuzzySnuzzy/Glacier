@@ -406,6 +406,10 @@ Define("cl_proneCamHeight", 0, FCVAR.REPLICATED + FCVAR.CHEAT)
 -- goes. mv_camHeadOffset is studs above the head's centre (eye level).
 Define("mv_camAtHead", true, FCVAR.REPLICATED)
 Define("mv_camHeadOffset", 0.1, FCVAR.REPLICATED)
+-- ...but never more than this many studs above or below the fixed height, so
+-- an animation that swings the head (a reload, an inspect) cannot carry the
+-- view -- and where shots start -- through the floor or a wall.
+Define("mv_camHeadRange", 1, FCVAR.REPLICATED)
 -- Keep the eye under a ceiling the head pokes through (vents, low beams).
 Define("mv_camCeilingClip", true, FCVAR.REPLICATED)
 -- The body leans into its motion, up to this many degrees; 0 = upright.

@@ -2159,7 +2159,17 @@ function Visuals.Update(deltaTime)
 			-- From the root placed above, so it is this frame's pose; the root
 			-- sits (offset) above the hull's centre.
 			local above = (head.Position.Y - puppet.PrimaryPart.Position.Y) + targetHeightOffset + forcedHeight
-			targetCamHeight = above + (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale
+			local atHead = above + (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale
+			-- Only so far from the fixed height (mv_camHeadRange). The head
+			-- follows EVERY animation on the body, a weapon's included -- and
+			-- a reload or inspect made for the first-person arms can swing
+			-- the torso and head far down, or play whole for a moment before
+			-- its arms-only copy is ready (cl_puppetArmsOnly). Unclamped, the
+			-- eye went with it: through the floor, into the wall, and the
+			-- shots with it. A crouch's lean still moves it; a reload cannot
+			-- put it outside the body.
+			local range = math.max(tonumber(Config.mv_camHeadRange) or 1, 0) * bodyScale
+			targetCamHeight = math.clamp(atHead, targetCamHeight - range, targetCamHeight + range)
 		end
 	end
 
@@ -2199,6 +2209,8 @@ function Visuals.Update(deltaTime)
 	-- from the torso (the hull's centre) up to the eye; if it meets anything,
 	-- the eye sits a little under where it did (mv_camCeilingClip).
 	local eyeY = State.currentCamHeight + eyeLag
+	-- Never below the hull's centre: under it is the floor you stand on.
+	if not lying then eyeY = math.max(eyeY, 0) end
 	if Config.mv_camCeilingClip ~= false and eyeY > 0 then
 		local margin = 0.35 * bodyScale
 		local hit = workspace:Raycast(renderPos, Vector3.new(0, eyeY + margin, 0), ceilingFilter())
