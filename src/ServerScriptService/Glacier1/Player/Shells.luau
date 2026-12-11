@@ -41,6 +41,9 @@
 --                            -- biggest Model or part named mag / magazine /
 --                            -- clip / drum (not a release, catch or well)
 --       speed = 1.5,         -- studs/s it is pushed out, down the gun
+--       tumble = 5,          -- radians/s it turns end over end as it falls
+--                            -- (0: straight down); one that still comes to
+--                            -- rest standing on its end is pushed over
 --       life = 20, fade = 1.5,
 --   }
 --   magDrop = true           -- all of that by default
@@ -237,7 +240,9 @@ local function makeRoom()
 end
 
 -- Kept track of: settled when it stops, faded and gone after `life`.
-local function keep(inst, root, life, fade)
+-- `long`: its long side, in the root's space -- one that comes to rest
+-- standing on it is pushed over (a mag), `topple` times at most.
+local function keep(inst, root, life, fade, long, topple)
 	local parts, looks = {}, {}
 	for _, d in ipairs(inst:IsA("BasePart") and { inst } or {}) do table.insert(parts, d) end
 	for _, d in ipairs(inst:GetDescendants()) do
@@ -253,7 +258,7 @@ local function keep(inst, root, life, fade)
 	table.insert(live, {
 		inst = inst, root = root, parts = parts, looks = looks, base = base,
 		born = GameClock.Now(), life = life, fade = math.min(fade, life),
-		still = 0, asleep = false,
+		still = 0, asleep = false, long = long, topple = topple or 0,
 	})
 	Shells.Watch()
 end
@@ -350,6 +355,7 @@ function Shells.MagOf(stats)
 		marker = type(m.marker) == "string" and m.marker ~= "" and m.marker or nil,
 		part = type(m.part) == "string" and m.part ~= "" and m.part or nil,
 		speed = tonumber(m.speed) or 1.5,
+		tumble = math.max(tonumber(m.tumble) or 5, 0),
 		life = math.clamp(tonumber(m.life) or 20, 0.5, 300),
 		fade = math.max(tonumber(m.fade) or 1.5, 0),
 	}
@@ -425,8 +431,21 @@ function Shells.DropMag(gun, mcfg, carry)
 	inst.Parent = getFolder()
 	local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
 	root.AssemblyLinearVelocity = (carry or Vector3.zero) + Vector3.new(0, -mcfg.speed, 0) + jitter
-	root.AssemblyAngularVelocity = Vector3.new(math.random() * 4 - 2, math.random() * 4 - 2, math.random() * 4 - 2)
-	keep(inst, root, mcfg.life, mcfg.fade)
+	-- END OVER END as it falls, about a level line across its long side, so
+	-- it lands at a slant and falls on its side -- dropped straight, a mag
+	-- lands on its base and can stay standing.
+	local size = root.Size
+	local long = (size.X >= size.Y and size.X >= size.Z) and Vector3.xAxis
+		or (size.Y >= size.Z and Vector3.yAxis or Vector3.zAxis)
+	local across = root.CFrame:VectorToWorldSpace(long):Cross(Vector3.yAxis)
+	if across.Magnitude < 0.2 then
+		local a = math.random() * math.pi * 2
+		across = Vector3.new(math.cos(a), 0, math.sin(a))
+	end
+	local turn = mcfg.tumble * (0.7 + math.random() * 0.6) * (math.random() < 0.5 and -1 or 1)
+	root.AssemblyAngularVelocity = across.Unit * turn
+		+ Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
+	keep(inst, root, mcfg.life, mcfg.fade, long, 2)
 end
 
 -- YOUR RELOAD finishing: the mag, unless the Reload animation's event drops it.
@@ -549,6 +568,27 @@ local function setFade(rec, u)
 	end
 end
 
+-- STANDING ON ITS END: a mag come to rest upright (its long side within
+-- about 35 degrees of straight up), with a push left to give.
+local function standing(rec)
+	if not rec.long or rec.topple <= 0 or not (rec.root and rec.root.Parent) then return false end
+	return math.abs(rec.root.CFrame:VectorToWorldSpace(rec.long).Y) > 0.82
+end
+
+-- Pushed over: turned about a level line, its top tipped that way, a
+-- little lifted; given a moment before it may settle again.
+local function topple(rec, age)
+	rec.topple -= 1
+	rec.still = 0
+	local a = math.random() * math.pi * 2
+	local axis = Vector3.new(math.cos(a), 0, math.sin(a))
+	local root = rec.root
+	root.AssemblyAngularVelocity = axis * 6
+	root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + axis:Cross(Vector3.yAxis) * 1.2 + Vector3.new(0, 1.5, 0)
+	rec.freeUntil = age + 0.5    -- its turning not damped away meanwhile
+	rec.settleBy = age + 1.5
+end
+
 -- Every shell, each frame: settle the ones that have stopped, fade the ones
 -- near their end, and go quiet when none are left.
 local function step(dt)
@@ -569,16 +609,20 @@ local function step(dt)
 					local spin = root.AssemblyAngularVelocity
 					-- Down, or as good as: its turning dies away, as friction
 					-- would take it from a real one.
-					if speed < 2 and spin.Magnitude > 0 then
+					if speed < 2 and spin.Magnitude > 0 and age >= (rec.freeUntil or 0) then
 						root.AssemblyAngularVelocity = spin * math.exp(-SPIN_DAMP * gdt)
 					end
 					if speed < REST_SPEED and spin.Magnitude < REST_SPIN then
 						rec.still += gdt
-						if rec.still >= REST_TIME then sleep(rec) end
+						if rec.still >= REST_TIME then
+							if standing(rec) then topple(rec, age) else sleep(rec) end
+						end
 					else
 						rec.still = 0
 					end
-					if not rec.asleep and age >= SETTLE_BY and speed < 3 then sleep(rec) end
+					if not rec.asleep and age >= (rec.settleBy or SETTLE_BY) and speed < 3 then
+						if standing(rec) then topple(rec, age) else sleep(rec) end
+					end
 				end
 			end
 			local left = rec.life - age

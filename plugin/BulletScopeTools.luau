@@ -934,6 +934,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			end
 		end
 		numberRow(sec, text, "magDrop.speed", "1.5", "studs/s it is pushed down as it leaves", deps, ctx)
+		numberRow(sec, text, "magDrop.tumble", "5", "radians/s it turns end over end as it falls (0: none)", deps, ctx)
 		numberRow(sec, text, "magDrop.life", "20", "seconds it lies there", deps, ctx)
 		numberRow(sec, text, "magDrop.fade", "1.5", "seconds of that spent fading out", deps, ctx)
 		UI.Label(sec, "A copy of the mag falls from wherever it is in the gun at that moment, then settles with the shells. "

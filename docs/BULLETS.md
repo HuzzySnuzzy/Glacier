@@ -398,6 +398,8 @@ magDrop = {
 	part = "Magazine",   -- the mag in the weapon's model (a Model or a part,
 	                     -- by name); left out: found by itself
 	speed = 1.5,         -- studs/s it's pushed down as it leaves
+	tumble = 5,          -- radians/s it turns end over end as it falls
+	                     -- (0: straight down)
 	life = 20, fade = 1.5,
 },
 -- or magDrop = true: all of it by default
@@ -411,6 +413,9 @@ magDrop = {
   joints, sounds and effects left off; it falls with the gun's velocity
   plus `speed` downwards and a little tumble, on a box the shape of its
   outline, as shells do.
+- **Lying down:** it turns end over end as it falls (`tumble`), so it
+  lands at a slant; one that still comes to rest standing on its end
+  (within about 35 degrees of upright) is pushed over, twice at most.
 - **The mag in the gun** isn't hidden: it stays as the animation has it.
 - **Everyone sees it:** your own from the gun you see (first or third
   person), anyone else's from the gun in their hands, after their reload
