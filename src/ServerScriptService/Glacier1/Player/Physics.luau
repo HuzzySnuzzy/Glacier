@@ -162,7 +162,18 @@ local dropFolder
 -- broken prop throws (PropFX), which you walk through, not on.
 local fxFolder = nil
 local ragdollFolder = nil
+-- LOOSE folders (attribute GlacierLoose: a pack's drops, as WeaponDrops)
+-- are props too -- once shot, their things tumble about on boxes of their
+-- own. Looked for again every second.
+local looseFolders, looseAt = {}, -math.huge
 local function ignoreList(body, puppet)
+	if os.clock() - looseAt > 1 then
+		looseAt = os.clock()
+		table.clear(looseFolders)
+		for _, child in ipairs(workspace:GetChildren()) do
+			if child:GetAttribute("GlacierLoose") == true then table.insert(looseFolders, child) end
+		end
+	end
 	if not (dropFolder and dropFolder.Parent) then
 		dropFolder = workspace:FindFirstChild("WeaponDrops")
 	end
@@ -178,6 +189,9 @@ local function ignoreList(body, puppet)
 	if dropFolder then table.insert(list, dropFolder) end
 	if fxFolder then table.insert(list, fxFolder) end
 	if ragdollFolder then table.insert(list, ragdollFolder) end
+	for _, f in ipairs(looseFolders) do
+		if f ~= dropFolder and f.Parent then table.insert(list, f) end
+	end
 	return list
 end
 

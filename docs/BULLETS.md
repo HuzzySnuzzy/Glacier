@@ -54,6 +54,23 @@ These always stop a bullet:
 - **A Destructible** (docs/PROPS.md) takes the bullet's damage at every
   surface on its path. It does not matter whether the bullet went through,
   glanced off or stopped. A pane of glass breaks and the bullet carries on.
+- **The dead** (ragdolls) are pushed where the round meets them; it goes
+  on through.
+- **Loose things** -- a gun on the floor, an item, a dropped bag: any model
+  with the attribute `GlacierLoose`, or anything in a folder with it
+  (`workspace.WeaponDrops`; a pack's drops folder, as Entropy Station's) --
+  are gone through the same way and pushed by the server where the round
+  met them: knocked along the shot and a little up, spun by where it
+  struck, harder for a heavier round (damage x 0.2 studs/s, 3 to 18, times
+  `sv_loose_push`). One lying anchored, set down as a prop, becomes a thing
+  that falls the first time it's shot: an invisible box of its outline does
+  its physics, colliding with the world but not with bodies or other drops.
+  Everyone sees the same fall (the server owns them). Movement never treats
+  them as ground.
+- **Spent shells and dropped mags** are each screen's own: a round passing
+  close knocks them along, and one striking the floor or a wall near them
+  throws them off it, the nearer the harder; a settled one wakes for it
+  (`cl_shells_shootable`).
 
 Everyone sees a tracer down each stretch of the path. There is a hole where
 the bullet went in, another where it came out, and a mark where it glanced.
@@ -505,6 +522,8 @@ its own: `particles` 8 is as many as the surface says (16 twice, 0 none),
 | `cl_shells` | 1 | spent shells thrown from guns that throw them |
 | `cl_shells_max` | 120 | most shells (and dropped mags) lying around at once |
 | `cl_magdrop` | 1 | guns that drop their mag on reload drop a copy of it |
+| `cl_shells_shootable` | 1 | rounds knock shells and dropped mags about |
+| `sv_loose_push` | 1 | how hard rounds push guns and items lying loose (0: not at all) |
 | `cl_muzzleflash` | 1 | guns flash at the muzzle |
 | `cl_muzzleflash_light` | 1 | the flash lights up what is around it |
 | `cl_impactFX` | 1 | particles where shots land |

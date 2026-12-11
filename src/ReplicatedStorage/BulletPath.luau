@@ -177,6 +177,27 @@ function BulletPath.CorpseOf(inst)
 	return nil
 end
 
+-- LOOSE THINGS: a model with the attribute GlacierLoose, or anything in a
+-- folder with it (workspace.WeaponDrops; a pack's own drops) -- a gun on
+-- the floor, an item, a bag. Rounds go through them, as through the dead,
+-- and push them: BulletPath.OnLoose(model, at, dir, stats) is called for
+-- each one a round meets (the server sets it; nil on a client, where they
+-- are only drawn).
+function BulletPath.LooseOf(inst)
+	local node, child = inst, nil
+	while node and node ~= workspace do
+		if node:GetAttribute("GlacierLoose") == true then
+			if node:IsA("Folder") then return child end
+			return node
+		end
+		child = node
+		node = node.Parent
+	end
+	return nil
+end
+
+BulletPath.OnLoose = nil
+
 -- `params` with `model` left out too: a copy the first time, so the
 -- caller's own is never changed.
 local function without(params, model, copied)
@@ -234,6 +255,7 @@ local function newWalker(stats, params, seed, isBody)
 	local bodyCost, bodyMost = BulletPath.BodyCost(stats)
 	return {
 		isBody = isBody or BulletPath.IsBody,
+		stats = stats,
 		params = params,
 		copied = false,
 		power0 = power0,
@@ -267,12 +289,17 @@ local function walk(w, from, d, length, segments, minLeft)
 		local params = w.params
 		local hit = workspace:Raycast(from, d * left, params)
 		-- THE DEAD are not in the way: straight through, at no cost. (Only
-		-- where the trace leaves things out, as every caller's does.)
+		-- where the trace leaves things out, as every caller's does.) Nor
+		-- are loose things, which the round pushes as it goes by.
 		local skipped = 0
 		while hit and skipped < 8 and params.FilterType == Enum.RaycastFilterType.Exclude do
 			local corpse = BulletPath.CorpseOf(hit.Instance)
-			if not corpse then break end
-			params = without(params, corpse, w.copied)
+			local loose = not corpse and BulletPath.LooseOf(hit.Instance) or nil
+			if not (corpse or loose) then break end
+			if loose and BulletPath.OnLoose then
+				pcall(BulletPath.OnLoose, loose, hit.Position, d, w.stats)
+			end
+			params = without(params, corpse or loose, w.copied)
 			w.params = params
 			w.copied = true
 			skipped += 1

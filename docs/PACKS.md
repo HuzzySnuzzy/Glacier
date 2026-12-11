@@ -582,6 +582,10 @@ The Entropy Station pack (`src/ServerStorage/Packs/Entropy_Station/`,
   `ReplicatedStorage.Vehicles` (`"Car"`) -- on the ground at `cframe`,
   facing its LookVector, and take it away (anyone in it is put out first).
   Dev_Baseplate's car spawner is a Behavior built on them.
+- **`GlacierLoose`** (a boolean attribute on a folder in the workspace, or
+  on one model): what's in it is loose -- rounds go through it and push it
+  about, and movement never stands on it ([BULLETS.md](BULLETS.md), What it
+  hits). Entropy Station's drops folder has it.
 
 ## What install refuses
 

@@ -30,6 +30,7 @@ local GameClock  = require(ReplicatedStorage:WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local State      = require(script.Parent:WaitForChild("State"))
 local Ragdoll    = require(script.Parent:WaitForChild("Ragdoll"))
+local Shells     = require(script.Parent:WaitForChild("Shells"))
 local ModelAxis  = require(ReplicatedStorage:WaitForChild("ModelAxis"))
 local ImpactFX   = require(script.Parent:WaitForChild("ImpactFX"))
 
@@ -202,7 +203,9 @@ local function effects(fl, segments)
 			local through = Ragdoll.ShotThrough(seg.from, seg.to, fl.stats and fl.stats.damage)
 			if through and impact then impact(through.Position, through.Normal, nil, fl.stats, true) end
 		end
+		Shells.ShotThrough(seg.from, seg.to, fl.stats and fl.stats.damage)
 		local hit = seg.hit
+		if hit and seg.kind ~= "body" then Shells.Splash(hit.Position, hit.Normal, fl.stats and fl.stats.damage) end
 		if hit and fl.own then ImpactFX.Mark(seg.kind == "body" and seg.to or hit.Position) end
 		if hit and impact then
 			if seg.kind == "body" then

@@ -399,6 +399,7 @@ Define("sv_shell_model", "Case", FCVAR.REPLICATED)
 Define("cl_shells", true, FCVAR.CLIENT)                                 -- spent shells thrown from guns that throw them
 Define("cl_shells_max", 120, FCVAR.CLIENT)                              -- most lying around at once (dropped mags too); past it the oldest goes
 Define("cl_magdrop", true, FCVAR.CLIENT)                                -- guns that drop their mag on reload drop it
+Define("cl_shells_shootable", true, FCVAR.CLIENT)                       -- rounds knock shells and dropped mags about
 Define("cl_scope_hold", false, FCVAR.CLIENT)                            -- alt fire zooms only while held (0: each press a step in, then out)
 -- Under the health bar, what last hurt you and how much (Player/Hud).
 Define("cl_hurtinfo", true, FCVAR.CLIENT)
@@ -652,6 +653,7 @@ Define("sv_pickupAuto", false, FCVAR.REPLICATED)    -- walk-over pickup into an 
 Define("sv_pickupAutoRange", 4, FCVAR.REPLICATED)   -- tighter: you must walk onto it
 Define("sv_pickupOwnerDelay", 1, FCVAR.REPLICATED)  -- seconds before you can re-grab your own drop
 Define("sv_pickupLifetime", 90, FCVAR.REPLICATED)   -- seconds before a drop despawns; 0 = never
+Define("sv_loose_push", 1, FCVAR.REPLICATED)        -- how hard rounds push guns and items lying loose (0: not at all)
 Define("sv_pickupMax", 40, FCVAR.REPLICATED)        -- oldest is culled past this; 0 = unlimited
 
 --=====================================================================

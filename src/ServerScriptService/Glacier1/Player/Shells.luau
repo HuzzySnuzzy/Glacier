@@ -48,6 +48,11 @@
 --   }
 --   magDrop = true           -- all of that by default
 --
+-- SHOT AT: a round passing close to a shell or a mag knocks it along, and
+-- one striking the floor or a wall beside them throws them off it -- a
+-- sleeping one wakes for it (Shells.ShotThrough / Shells.Splash, from
+-- Player/Bullets and Player/Ballistics for every round this screen draws).
+--
 -- AT REST: a shell that has all but stopped is anchored and stops colliding
 -- -- it costs the physics nothing more while it lies there -- and over its
 -- last `fade` seconds it fades out. At most cl_shells_max lie around; past
@@ -587,6 +592,89 @@ local function topple(rec, age)
 	root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + axis:Cross(Vector3.yAxis) * 1.2 + Vector3.new(0, 1.5, 0)
 	rec.freeUntil = age + 0.5    -- its turning not damped away meanwhile
 	rec.settleBy = age + 1.5
+end
+
+--=====================================================================
+-- SHOT AT
+--=====================================================================
+
+local SHOT_SHELL = 18     -- studs/s a round passing by gives a shell (at 30 damage)
+local SHOT_MAG = 9        -- ...and a mag
+local SPLASH_REACH = 1.6  -- studs around a round's impact that things are thrown from
+local SPLASH_SHELL = 12   -- studs/s at the impact itself, falling off to nothing at the reach
+local SPLASH_MAG = 6
+
+-- Awake again: loose, colliding, given time before it may settle.
+local function wake(rec, age)
+	if rec.asleep then
+		rec.asleep = false
+		for _, d in ipairs(rec.parts) do
+			if d.Parent then d.Anchored = false end
+		end
+		if rec.root and rec.root.Parent then rec.root.CanCollide = true end
+	end
+	rec.still = 0
+	rec.settleBy = age + 2.5
+	rec.freeUntil = age + 0.3
+end
+
+local function kick(rec, dv)
+	local root = rec.root
+	if not (root and root.Parent) then return end
+	wake(rec, GameClock.Now() - rec.born)
+	root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + dv
+	local spin = rec.long and 6 or 18
+	root.AssemblyAngularVelocity = root.AssemblyAngularVelocity
+		+ Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1) * spin
+	Shells.Watch()
+end
+
+local function powerOf(damage)
+	return math.clamp((tonumber(damage) or 30) / 30, 0.4, 3)
+end
+
+-- A round from `from` to `to`: every shell and mag it passes within reach
+-- of (their size, a little more) knocked along it, a little up.
+function Shells.ShotThrough(from, to, damage)
+	if #live == 0 or Config.cl_shells_shootable == false then return end
+	local seg = to - from
+	local len = seg.Magnitude
+	if len < 1e-3 then return end
+	local dir = seg / len
+	local power = powerOf(damage)
+	for _, rec in ipairs(live) do
+		local root = rec.root
+		if root and root.Parent then
+			local p = root.Position
+			local t = math.clamp((p - from):Dot(dir), 0, len)
+			local miss = (p - (from + dir * t)).Magnitude
+			if miss <= root.Size.Magnitude * 0.5 + 0.15 then
+				local speed = (rec.long and SHOT_MAG or SHOT_SHELL) * power
+				kick(rec, dir * speed + Vector3.new(0, speed * 0.3, 0))
+			end
+		end
+	end
+end
+
+-- A round striking a surface at `at` (facing `normal`): shells and mags
+-- around it thrown off it, the nearer the harder.
+function Shells.Splash(at, normal, damage)
+	if #live == 0 or Config.cl_shells_shootable == false then return end
+	local power = powerOf(damage)
+	local reach = SPLASH_REACH * math.sqrt(power)
+	normal = (typeof(normal) == "Vector3" and normal.Magnitude > 1e-3) and normal.Unit or Vector3.yAxis
+	for _, rec in ipairs(live) do
+		local root = rec.root
+		if root and root.Parent then
+			local away = root.Position - at
+			local d = away.Magnitude
+			if d < reach then
+				local out = d > 1e-3 and away / d or normal
+				local speed = (rec.long and SPLASH_MAG or SPLASH_SHELL) * power * (1 - d / reach)
+				kick(rec, (out + normal * 1.2).Unit * speed)
+			end
+		end
+	end
 end
 
 -- Every shell, each frame: settle the ones that have stopped, fade the ones

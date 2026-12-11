@@ -2280,6 +2280,9 @@ function Server.Start(ctx)
 	actionRemote = G.EnsureRemote(Shared.REMOTE_ACTION, "RemoteEvent")
 	buildsFolder = folder("EntropyBuilds")
 	dropsFolder = folder("EntropyDrops")
+	-- Stacks and bags lying about are LOOSE to the engine: a round goes
+	-- through and knocks them about, and they are never ground to stand on.
+	dropsFolder:SetAttribute("GlacierLoose", true)
 
 	actionRemote.OnServerEvent:Connect(function(plr, op, ...)
 		local fn = type(op) == "string" and ACTIONS[op]

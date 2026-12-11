@@ -77,6 +77,8 @@ if not dropFolder then
 	dropFolder.Name = "WeaponDrops"
 	dropFolder.Parent = workspace
 end
+-- Everything in it is LOOSE: rounds go through and push it (Loose).
+dropFolder:SetAttribute("GlacierLoose", true)
 
 --=====================================================================
 -- PICKUP OBJECTS

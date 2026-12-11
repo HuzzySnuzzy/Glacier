@@ -32,6 +32,9 @@ local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil   = require(ReplicatedStorage:WaitForChild("Recoil"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
+-- Loose things a round meets (guns and items lying about) are pushed by it.
+local Loose = require(script.Parent:WaitForChild("Loose"))
+BulletPath.OnLoose = function(model, at, dir, stats) Loose.Shot(model, at, dir, stats) end
 local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local Health    = require(script.Parent:WaitForChild("Health"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))

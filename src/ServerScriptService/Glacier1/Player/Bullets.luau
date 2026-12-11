@@ -36,6 +36,7 @@ end
 
 local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
+local Shells = require(script.Parent:WaitForChild("Shells"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 local Ballistics = require(script.Parent:WaitForChild("Ballistics"))
 local ImpactFX = require(script.Parent:WaitForChild("ImpactFX"))
@@ -187,11 +188,15 @@ local function drawPath(path, muzzle, stats)
 			if through then
 				drawImpact(through.Position, through.Normal, nil, stats, true)
 			end
+			-- Shells and dropped mags on the way are knocked along, and the
+			-- ones where it lands are thrown off the surface.
+			Shells.ShotThrough(from, to, stats and stats.damage)
 			if seg.k == "body" then
 				local back = from - to
 				drawImpact(to, back.Magnitude > 1e-3 and back.Unit or Vector3.yAxis, nil, stats, true)
 			elseif seg.n then
 				drawImpact(to, seg.n, seg.m, stats)
+				Shells.Splash(to, seg.n, stats and stats.damage)
 			end
 			if seg.k == "pierce" and seg.x then
 				local along = to - (seg.f or from)

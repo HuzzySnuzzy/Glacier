@@ -70,6 +70,7 @@ local function wall(name, minV, maxV, material)
 	local inst = { Name = name }
 	function inst:IsA(c) return c == "BasePart" end
 	function inst:FindFirstChildOfClass() return nil end
+	function inst:GetAttribute() return nil end
 	local w = { min = minV, max = maxV, material = material, inst = inst }
 	table.insert(walls, w)
 	return w
@@ -197,6 +198,22 @@ do
 	end
 	check(kinds[#kinds] == "stop", "a thick concrete wall stops it (last: " .. tostring(kinds[#kinds]) .. ")")
 	check(near(fl.pos.X, 50, 1e-6), "it stops at the wall's face")
+end
+
+-- 3b. A LOOSE thing (a gun on the floor): straight through, pushed once.
+do
+	walls = {}
+	local gun = wall("Gun", vec(50, -1, -1), vec(51, 1, 1), "Metal")
+	function gun.inst:GetAttribute(name) return name == "GlacierLoose" or nil end
+	wall("Concrete", vec(80, -10, -10), vec(90, 10, 10), "Concrete")
+	local pushed = {}
+	BulletPath.OnLoose = function(model, at, dir) table.insert(pushed, { model = model, at = at, dir = dir }) end
+	local fl = BulletPath.NewFlight(vec(0, 0, 0), vec(500, 0, 0), rifle, params(), 1)
+	while not fl.done do BulletPath.StepFlight(fl, 0) end
+	BulletPath.OnLoose = nil
+	check(#pushed == 1 and pushed[1].model == gun.inst, "a loose thing is pushed once (" .. #pushed .. ")")
+	check(#pushed == 1 and near(pushed[1].at.X, 50, 1e-6), "where the round met it")
+	check(near(fl.pos.X, 80, 1e-6), "and the round goes on to the wall behind it")
 end
 
 -- 4. A thin plank: through it, and on.
