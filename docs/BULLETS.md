@@ -136,11 +136,18 @@ leaves the muzzle at its speed, drops under gravity, and takes time to get
 there. It still goes through and off things by every rule above.
 
 **How it's flown:**
-- **In steps:** `BulletPath.NewFlight` / `StepFlight` fly it in fixed steps
-  of 1/120 s, never by the frame.
+- **In steps:** `BulletPath.NewFlight` / `StepFlight` fly it in steps. Every
+  step ends exactly on the round's true curve, because gravity is constant.
+- **Screens and server:** screens take short steps (1/120 s) for a smooth
+  trail. The server takes longer ones, a frame's worth and at most 1/20 s,
+  for less work; a longer step only cuts the corner between two points of
+  the curve, by about 2 hundredths of a stud.
 - **Everyone agrees:** the server, the shooter and everyone watching put the
   same round in the same place at the same moment, with the same seeded
   ricochet rolls.
+- **Only nearby bodies:** at each step the server rewinds and tests only the
+  players and NPCs near the round's stretch. A round in empty air costs one
+  world raycast a step.
 
 **Hitting what you saw:**
 - **Players:** the server tests each step's stretch against players where

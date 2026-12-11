@@ -256,6 +256,26 @@ do
 	check(same, "two flights of one shot agree at every step")
 end
 
+-- 6b. The server's long steps land on the same curve as the screens' short ones.
+do
+	walls = {}
+	local fine = BulletPath.NewFlight(vec(0, 50, 0), vec(2000, 30, -50), rifle, params(), 3)
+	local coarse = BulletPath.NewFlight(vec(0, 50, 0), vec(2000, 30, -50), rifle, params(), 3)
+	for _ = 1, 24 do BulletPath.StepFlight(fine, G) end   -- 0.2 s in 1/120 steps
+	for _ = 1, 4 do BulletPath.StepFlight(coarse, G, 1 / 20) end   -- 0.2 s in 1/20 steps
+	check((fine.pos - coarse.pos).Magnitude < 1e-6, ("long steps end on the same curve (off by %.2e)"):format((fine.pos - coarse.pos).Magnitude))
+	check((fine.vel - coarse.vel).Magnitude < 1e-6, "and at the same speed")
+	-- Into a wall: both stop at it.
+	walls = {}
+	wall("Concrete", vec(300, -100, -100), vec(320, 200, 100), "Concrete")
+	fine = BulletPath.NewFlight(vec(0, 50, 0), vec(2000, 30, 0), rifle, params(), 3)
+	coarse = BulletPath.NewFlight(vec(0, 50, 0), vec(2000, 30, 0), rifle, params(), 3)
+	while not fine.done do BulletPath.StepFlight(fine, G) end
+	while not coarse.done do BulletPath.StepFlight(coarse, G, 1 / 20) end
+	check(near(fine.pos.X, 300) and near(coarse.pos.X, 300), "both stop at the wall")
+	check(math.abs(fine.pos.Y - coarse.pos.Y) < 0.05, ("within a corner-cut of each other (%.4f)"):format(math.abs(fine.pos.Y - coarse.pos.Y)))
+end
+
 -- 7. What flies.
 do
 	check(BulletPath.Ballistic({ range = 500, slot = "primary" }), "a gun flies")

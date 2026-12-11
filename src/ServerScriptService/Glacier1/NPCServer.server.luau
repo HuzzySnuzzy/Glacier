@@ -2145,6 +2145,25 @@ function API.Rewound(t)
 	return out
 end
 
+-- The same, for only those within `radius` studs of the stretch from..to
+-- (by where they are now): a shot's broad phase, so a round in flight does
+-- not rewind every NPC on the map at every step.
+function API.RewoundNear(t, from, to, radius)
+	local out = {}
+	local ab = to - from
+	local len2 = ab:Dot(ab)
+	for puppet, npc in pairs(live) do
+		if npc.alive and npc.pos then
+			local p = npc.pos
+			local k = len2 > 1e-8 and math.clamp((p - from):Dot(ab) / len2, 0, 1) or 0
+			if (p - (from + ab * k)).Magnitude <= radius then
+				table.insert(out, { model = puppet, cf = sampleHistory(npc, t) })
+			end
+		end
+	end
+	return out
+end
+
 function API.KillAll(name)
 	local n = 0
 	for puppet, npc in pairs(live) do

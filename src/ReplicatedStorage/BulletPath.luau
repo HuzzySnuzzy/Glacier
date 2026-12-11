@@ -429,13 +429,19 @@ function BulletPath.NewFlight(origin, velocity, stats, params, seed, isBody)
 	return w
 end
 
--- One fixed step (FLIGHT_STEP game seconds) of flight under `gravity`
--- (studs/s^2; sv_gravity): the segments it made, Trace's shape. Its last
--- one is "end" when it ran out of range or time. f.done once it is over.
-function BulletPath.StepFlight(f, gravity)
+-- One step of flight under `gravity` (studs/s^2; sv_gravity): the
+-- segments it made, Trace's shape. Its last one is "end" when it ran out of
+-- range or time. f.done once it is over.
+--
+-- `dt` is FLIGHT_STEP unless given. Every step ends exactly on the round's
+-- true curve (gravity is constant), so a longer step only cuts the corner
+-- between two points of it: by g * dt^2 / 8 -- at 1/20 s, two hundredths of
+-- a stud. The server takes long steps (less work); screens take short ones
+-- (a smooth trail).
+function BulletPath.StepFlight(f, gravity, dt)
 	local segments = {}
 	if f.done then return segments end
-	local dt = BulletPath.FLIGHT_STEP
+	dt = dt or BulletPath.FLIGHT_STEP
 	f.age += dt
 	local v0 = f.vel
 	local v1 = v0 - Vector3.new(0, (gravity or 0) * f.drop * dt, 0)

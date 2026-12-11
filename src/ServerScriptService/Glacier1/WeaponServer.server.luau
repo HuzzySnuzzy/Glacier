@@ -424,8 +424,13 @@ end
 
 -- NPC BODIES, rewound like players': NPCServer keeps where each puppet's
 -- root was, and their boxes are tested the same way. { model, cf } each.
-local function npcsAt(t)
+local function npcsAt(t, from, to)
 	local npc = Registry.NPC
+	-- Only those near the stretch, where NPCServer can say (BROAD PHASE).
+	if from and to and npc and type(npc.RewoundNear) == "function" then
+		local ok, list = pcall(npc.RewoundNear, t, from, to, 40)
+		if ok and type(list) == "table" then return list end
+	end
 	if npc and type(npc.Rewound) == "function" then
 		local ok, list = pcall(npc.Rewound, t)
 		if ok and type(list) == "table" then return list end
@@ -500,7 +505,8 @@ end
 -- The nearest NPC box a ray enters before `limit`: dist, model, part.
 local function npcHit(origin, dir, t, limit, skip, through)
 	local bestT, bestModel, bestPart = limit, nil, nil
-	for _, e in ipairs(npcsAt(t)) do
+	local reach = (limit and limit < 1e6) and limit or 2000
+	for _, e in ipairs(npcsAt(t, origin, origin + dir * reach)) do
 		local model = e.model
 		if model ~= skip and model.Parent and not model:GetAttribute("Dead")
 			and not (through and through(model)) then
@@ -544,6 +550,28 @@ end
 -- rewind), npcTime, through (NPCs the round passes), noPlayers (a turret's:
 -- through every player), claim(from, dir, limit), damage, attacker. Returns { model, part, pos, mult, distance } or
 -- nil; the segments are cut short at a body.
+-- BROAD PHASE: a body nowhere near a stretch is not rewound or box-tested.
+-- "Near" is CULL_RADIUS studs from the stretch, plus as far as it could have
+-- moved between the time tested and its latest known place.
+local CULL_RADIUS = 12
+local CULL_SPEED = 60   -- studs/s: faster than anyone moves
+
+local function segmentDistance(p, a, b)
+	local ab = b - a
+	local len2 = ab:Dot(ab)
+	if len2 < 1e-8 then return (p - a).Magnitude end
+	local k = math.clamp((p - a):Dot(ab) / len2, 0, 1)
+	return (p - (a + ab * k)).Magnitude
+end
+
+local function playerNear(other, from, to, t)
+	local h = history[other]
+	local latest = h and h[#h]
+	if not latest then return false end
+	local slack = CULL_RADIUS + math.abs(latest.t - (t or latest.t)) * CULL_SPEED
+	return segmentDistance(latest.cf.Position, from, to) <= slack
+end
+
 local function resolvePath(segments, o)
 	-- COLLATERAL (BulletPath.BodyCost): a round goes through a body while it
 	-- has the power, losing some of its damage each time; every body it
@@ -592,7 +620,7 @@ local function resolvePath(segments, o)
 			end
 			local limit = len + 1e-3
 			for _, other in ipairs(Players:GetPlayers()) do
-				if other ~= o.shooter and not o.noPlayers then
+				if other ~= o.shooter and not o.noPlayers and playerNear(other, seg.from, seg.to, o.time) then
 					local cf, _, _, pose = sampleAt(other, o.time)
 					local hum = cf and humanoidOf(other)
 					if hum and hum.Health > 0 and not hitModels[hum.Parent] then
@@ -709,16 +737,19 @@ local function endFlight(fl)
 	BulletFX:FireAllClients({ stop = fl.id, pos = fl.f.pos })
 end
 
--- On by `real` seconds of real time (game time at host_timescale).
+-- On by `real` seconds of real time (game time at host_timescale), in
+-- straight stretches of up to MAX_CHORD between points of its true curve
+-- (BulletPath.StepFlight): a frame's worth at a time, a few for a catch-up.
+local MAX_CHORD = 1 / 20
 local function advanceFlight(fl, real)
 	local scale = math.max(GameClock.Scale(), 1e-3)
-	local step = BulletPath.FLIGHT_STEP
 	local g = tonumber(Config.Values.sv_gravity) or 72.7
 	fl.pending += real * scale
-	while fl.pending >= step and not fl.f.done do
-		fl.pending -= step
-		fl.realAge += step / scale
-		local segs = BulletPath.StepFlight(fl.f, g)
+	while fl.pending > 1e-6 and not fl.f.done do
+		local dt = math.min(fl.pending, MAX_CHORD)
+		fl.pending -= dt
+		fl.realAge += dt / scale
+		local segs = BulletPath.StepFlight(fl.f, g, dt)
 		if #segs > 0 then
 			local _, hits, stopped = resolvePath(segs, {
 				shooter = fl.owner,
