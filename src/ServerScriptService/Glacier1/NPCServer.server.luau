@@ -675,12 +675,18 @@ local solidOverlap = OverlapParams.new()
 solidOverlap.FilterType = Enum.RaycastFilterType.Exclude
 solidOverlap.MaxParts = 16
 pcall(function() solidOverlap.RespectCanCollide = true end)
+-- Walking as players do: on boxes and brushes, not meshes and wedges.
+local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
+MoveShapes.Apply(solidParams)
+MoveShapes.Apply(solidOverlap)
 local solidAt = -1
 local frameNo = 0          -- counted by the Heartbeat below
 
 local function solid()
 	if frameNo ~= solidAt then
 		solidAt = frameNo
+		MoveShapes.Apply(solidParams)
+		MoveShapes.Apply(solidOverlap)
 		-- Added one by one: a constructor with a nil in it (BulletFX never
 		-- exists on the server) leaves a hole, and the filter stops there.
 		local ignore = { folder }

@@ -24,6 +24,7 @@ local Sounds  = require(script.Parent.Sounds)
 local ViewBob = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
 local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
+local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
 local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
 
@@ -212,7 +213,10 @@ end
 -- the old behaviour can have surfaces that are non-colliding and were relied
 -- on anyway, and when those vanish it reads as the movement code breaking
 -- rather than as the map. One command settles which it is.
+-- And asked as the movement: meshes and wedges in the map are not met
+-- (ReplicatedStorage.MoveShapes, mv_ignoreMeshes / mv_ignoreWedges).
 local function respectCanCollide(params)
+	MoveShapes.Apply(params)
 	if Config.mv_respectCanCollide == false then return params end
 	pcall(function() params.RespectCanCollide = true end)
 	return params

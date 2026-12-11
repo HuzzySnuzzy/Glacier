@@ -271,6 +271,11 @@ Define("mv_respectCanCollide", true, FCVAR.REPLICATED + FCVAR.CHEAT)
 -- it changes what is solid, and a map built against the boxes is a map that
 -- will feel different.
 Define("mv_collisionFidelity", true, FCVAR.REPLICATED)
+-- What the movement walks on: boxes and brushes. Meshes and unions, and
+-- wedges, lying in the map are left out of the movement's queries (players'
+-- and NPCs'); Roblox's own physics still meets them (ReplicatedStorage.MoveShapes).
+Define("mv_ignoreMeshes", true, FCVAR.REPLICATED)
+Define("mv_ignoreWedges", true, FCVAR.REPLICATED)
 
 -- 0 = raw input (authentic), 1 = the optimal strafe angle computed for you.
 -- Server-owned: this is an aim assist for movement.
