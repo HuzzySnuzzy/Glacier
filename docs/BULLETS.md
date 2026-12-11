@@ -186,7 +186,7 @@ bullet = {
 	speed = 2400,       -- studs/s (sv_bullet_speed)
 	drop = 1,           -- of sv_gravity; 0 flies straight (sv_bullet_drop)
 	life = 3,           -- seconds before it is gone
-	model = "RifleRound",  -- a Model at the ReplicatedStorage root (a pack's Assets); a sphere when left out
+	model = "RifleRound",  -- a Model at the ReplicatedStorage root (a pack's Assets); false: a sphere
 	size = 0.12, color = Color3.fromRGB(255, 225, 170), trail = true,
 },
 tracer = { chance = 0.3, color = ..., width = 0.05 },  -- which rounds glow
@@ -194,6 +194,21 @@ tracer = { chance = 0.3, color = ..., width = 0.05 },  -- which rounds glow
 
 Blades and thrown `projectile` weapons never fly this way: thrown things
 have their own flight (docs/CLASSES.md).
+
+**The game's own round and case.** A weapon that names no `bullet.model`
+flies `sv_bullet_model` (`BulletProjectile`), and one that names no
+`shells.model` throws `sv_shell_model` (`Case`): Models or parts at the
+ReplicatedStorage root, which is where a pack's `Assets` go, so the Base
+pack's `Assets/BulletProjectile` and `Assets/Case` are every gun's unless it
+says otherwise. Neither there: the sphere and the brass cylinder.
+`bullet.model = false` / `shells.model = false` on a weapon keeps the
+sphere / cylinder.
+
+**Which way round** (`ModelAxis`): a round flies nose first along its
+longest side, and a case lies the way the brass cylinder does, whichever
+way the model was built. When the longest side isn't the right one, or the
+round flies backwards, set the attribute `ForwardAxis` on the model to the
+side that is its nose, in its own space: `X`, `-X`, `Y`, `-Y`, `Z` or `-Z`.
 
 At the default speed, 2200 studs/s, a round drops under 1 stud by 300 studs
 and about 7.5 by 1000. A sniper at 3200 drops about 3.5 by 1000. Dev Tools'
@@ -267,7 +282,7 @@ so they cost the server and the network nothing.
 shells = {
 	fire = { marker = "Eject" },              -- each shot, when the Fire (or ScopeFire) animation reaches "Eject"
 	reload = { marker = "Dump", count = 6 },  -- a revolver: six, when the Reload animation reaches "Dump"
-	model = "RifleCasing",                    -- a Model or part at the ReplicatedStorage root; a brass cylinder when left out
+	model = "RifleCasing",                    -- a Model or part at the ReplicatedStorage root; sv_shell_model's when left out; false: a brass cylinder
 	color = Color3.fromRGB(205, 165, 75), size = 0.22,
 	speed = 8,        -- studs/s they leave at
 	life = 20,        -- seconds they lie there

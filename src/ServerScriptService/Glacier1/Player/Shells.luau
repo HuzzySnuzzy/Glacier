@@ -11,8 +11,10 @@
 --       reload = { marker = "Dump", count = 6 },  -- a revolver: six, when the
 --                                             -- Reload animation reaches "Dump"
 --       model = "RifleCasing",                -- a Model or part at the
---                                             -- ReplicatedStorage root; a small
---                                             -- brass cylinder when left out
+--                                             -- ReplicatedStorage root; when left
+--                                             -- out, sv_shell_model's (a pack's
+--                                             -- Case), else a brass cylinder;
+--                                             -- false: the cylinder
 --       color = Color3.fromRGB(200, 160, 70), size = 0.25,
 --       speed = 8, sound = "rbxassetid://...",  -- a tink on landing
 --       life = 20, fade = 1.5,                -- seconds on the ground, and
@@ -38,6 +40,7 @@ local RunService = game:GetService("RunService")
 local Config    = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local State     = require(script.Parent:WaitForChild("State"))
+local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
 
 local Shells = {}
 
@@ -72,7 +75,10 @@ function Shells.Of(stats)
 	return {
 		fire = fire,
 		reload = reload,
-		model = type(sh.model) == "string" and sh.model ~= "" and sh.model or nil,
+		-- Its own model, or the game's (sv_shell_model: a pack's Case);
+		-- false: the brass cylinder.
+		model = (sh.model == false and nil) or (type(sh.model) == "string" and sh.model ~= "" and sh.model)
+			or (type(Config.sv_shell_model) == "string" and Config.sv_shell_model ~= "" and Config.sv_shell_model) or nil,
 		color = typeof(sh.color) == "Color3" and sh.color or nil,
 		size = tonumber(sh.size),
 		speed = tonumber(sh.speed) or 8,
@@ -124,8 +130,13 @@ end
 
 local function makeShell(cfg)
 	local inst = nil
+	local fix = CFrame.identity
 	if cfg.model then
 		local template = ReplicatedStorage:FindFirstChild(cfg.model)
+		-- Its long side where the cylinder's is (X), however it was built.
+		if template and (template:IsA("BasePart") or template:IsA("Model")) then
+			fix = ModelAxis.Fix(template, Vector3.xAxis)
+		end
 		if template and template:IsA("BasePart") then
 			inst = template:Clone()
 		elseif template and template:IsA("Model") then
@@ -172,7 +183,7 @@ local function makeShell(cfg)
 		p.CollisionGroup = "GlacierShells"
 	end
 	local root = inst:IsA("BasePart") and inst or (inst.PrimaryPart or parts[1])
-	return inst, root
+	return inst, root, fix
 end
 
 -- `count` shells out of `gun` (its model), going with `carry` (the
@@ -188,9 +199,9 @@ function Shells.Eject(gun, cfg, count, carry)
 			local old = table.remove(live, 1)
 			if old and old.inst.Parent then old.inst:Destroy() end
 		end
-		local inst, root = makeShell(cfg)
+		local inst, root, fix = makeShell(cfg)
 		if root then
-			local cf = CFrame.lookAt(pos, pos + out) * CFrame.Angles(0, math.rad(90), 0)
+			local cf = CFrame.lookAt(pos, pos + out) * CFrame.Angles(0, math.rad(90), 0) * fix
 			if inst:IsA("Model") then inst:PivotTo(cf) else inst.CFrame = cf end
 			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2
 			local speed = cfg.speed * (0.85 + math.random() * 0.3) * (i > 1 and 0.6 or 1)

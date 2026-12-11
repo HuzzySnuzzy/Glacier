@@ -199,7 +199,9 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		local model = WeaponSource.Unquote(WeaponSource.Get(text, "bullet.model"))
 		local r1 = UI.Row(sec)
 		UI.Label(r1, "Looks like", { width = UDim.new(0, 130), small = true })
-		UI.Label(r1, model and ("model " .. model) or "a small sphere", { width = UDim.new(0, 150) })
+		local sphere = WeaponSource.Get(text, "bullet.model") == "false"
+		UI.Label(r1, sphere and "a small sphere" or model and ("model " .. model)
+			or "the game's round (sv_bullet_model)", { width = UDim.new(0, 150) })
 		UI.Button(r1, "Use selected model", function()
 			local sel = Selection:Get()[1]
 			if not (sel and (sel:IsA("Model") or sel:IsA("BasePart"))) then
@@ -232,9 +234,16 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 				or tostring(err), not ok)
 			ctx.rebuild()
 		end, { width = 130 })
-		if model then
-			UI.Button(r1, "Sphere", function()
+		if model or sphere then
+			UI.Button(r1, "Default", function()
 				local ok, err = deps.removeField("bullet.model")
+				ctx.setStatus(ok and "Bullet: the game's round (sv_bullet_model), or a sphere without one" or tostring(err), not ok)
+				ctx.rebuild()
+			end, { width = 60 })
+		end
+		if not sphere then
+			UI.Button(r1, "Sphere", function()
+				local ok, err = deps.setField("bullet.model", "false")
 				ctx.setStatus(ok and "Bullet: a small sphere" or tostring(err), not ok)
 				ctx.rebuild()
 			end, { width = 60 })
@@ -356,7 +365,9 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		local shellModel = WeaponSource.Unquote(WeaponSource.Get(text, "shells.model"))
 		local r7 = UI.Row(sec)
 		UI.Label(r7, "A shell looks like", { width = UDim.new(0, 130), small = true })
-		UI.Label(r7, shellModel and ("model " .. shellModel) or "a brass cylinder", { width = UDim.new(0, 150) })
+		local cylinder = WeaponSource.Get(text, "shells.model") == "false"
+		UI.Label(r7, cylinder and "a brass cylinder" or shellModel and ("model " .. shellModel)
+			or "the game's case (sv_shell_model)", { width = UDim.new(0, 150) })
 		UI.Button(r7, "Use selected model", function()
 			local sel = Selection:Get()[1]
 			if not (sel and (sel:IsA("Model") or sel:IsA("BasePart"))) then
@@ -384,9 +395,16 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			ctx.setStatus(ok and ("Shell model: %s (in %s.Assets)"):format(name, pack.Name) or tostring(err), not ok)
 			ctx.rebuild()
 		end, { width = 130 })
-		if shellModel then
-			UI.Button(r7, "Brass", function()
+		if shellModel or cylinder then
+			UI.Button(r7, "Default", function()
 				local ok, err = deps.removeField("shells.model")
+				ctx.setStatus(ok and "Shells: the game's case (sv_shell_model), or a brass cylinder without one" or tostring(err), not ok)
+				ctx.rebuild()
+			end, { width = 60 })
+		end
+		if not cylinder then
+			UI.Button(r7, "Brass", function()
+				local ok, err = deps.setField("shells.model", "false")
 				ctx.setStatus(ok and "Shells: a brass cylinder" or tostring(err), not ok)
 				ctx.rebuild()
 			end, { width = 50 })

@@ -12,7 +12,9 @@
 --
 -- HOW ONE LOOKS, from the weapon's `bullet` table:
 --   model    a Model or part at the ReplicatedStorage root (a pack's Assets),
---            pointed along its flight; a small glowing sphere when left out
+--            nose first along its flight (its long side, or its ForwardAxis
+--            attribute: ModelAxis); left out, sv_bullet_model's (a pack's
+--            BulletProjectile), else a small sphere; false: the sphere
 --   size     the sphere's size, studs (0.12)
 --   color    the sphere's colour
 --   trail    false: no trail behind it
@@ -28,6 +30,7 @@ local GameClock  = require(ReplicatedStorage:WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local State      = require(script.Parent:WaitForChild("State"))
 local Ragdoll    = require(script.Parent:WaitForChild("Ragdoll"))
+local ModelAxis  = require(ReplicatedStorage:WaitForChild("ModelAxis"))
 local ImpactFX   = require(script.Parent:WaitForChild("ImpactFX"))
 
 local Ballistics = {}
@@ -80,6 +83,17 @@ local function bulletLook(stats)
 	return b
 end
 
+-- The model a round is drawn as: the weapon's bullet.model, or the game's
+-- (sv_bullet_model: a pack's BulletProjectile) -- nil for the sphere.
+local function roundModel(look)
+	if look.model == false then return nil end
+	local name = (type(look.model) == "string" and look.model ~= "") and look.model or Config.sv_bullet_model
+	if type(name) ~= "string" or name == "" then return nil end
+	local template = ReplicatedStorage:FindFirstChild(name)
+	if template and (template:IsA("Model") or template:IsA("BasePart")) then return template end
+	return nil
+end
+
 local function isTracer(stats, seed)
 	local cfg = type(stats) == "table" and type(stats.tracer) == "table" and stats.tracer or {}
 	local chance = tonumber(cfg.chance) or 1
@@ -94,11 +108,14 @@ local function makeVisual(stats, tracer, tcfg)
 	local scale = tonumber(Config.cl_bullet_size) or 1
 	local color = tracer and (tcfg.color or Config.cl_tracerColor or Color3.fromRGB(255, 230, 150))
 		or (typeof(look.color) == "Color3" and look.color) or Color3.fromRGB(255, 225, 170)
-	local inst, root = nil, nil
-	if type(look.model) == "string" and look.model ~= "" then
-		local template = ReplicatedStorage:FindFirstChild(look.model)
-		if template and (template:IsA("Model") or template:IsA("BasePart")) then
+	local inst, root, fix = nil, nil, CFrame.identity
+	do
+		local template = roundModel(look)
+		if template then
 			inst = template:Clone()
+			-- Nose first, however it was built (ModelAxis).
+			fix = ModelAxis.Fix(template, -Vector3.zAxis)
+			if scale ~= 1 and inst:IsA("Model") then pcall(function() inst:ScaleTo(inst:GetScale() * scale) end) end
 			for _, d in ipairs(inst:GetDescendants()) do
 				if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then d:Destroy() end
 			end
@@ -146,14 +163,14 @@ local function makeVisual(stats, tracer, tcfg)
 		trail.Parent = root
 	end
 	inst.Parent = getFolder()
-	return inst
+	return inst, fix
 end
 
 local function place(fl, pos)
 	local inst = fl.visual
 	if not inst or not inst.Parent then return end
 	local look = fl.f.vel.Magnitude > 1e-3 and fl.f.vel.Unit or Vector3.zAxis
-	local cf = CFrame.lookAt(pos, pos + look)
+	local cf = CFrame.lookAt(pos, pos + look) * (fl.visualFix or CFrame.identity)
 	if inst:IsA("Model") then inst:PivotTo(cf) else inst.CFrame = cf end
 end
 
@@ -209,11 +226,12 @@ local function start(stats, origin, velocity, seed, opts)
 	if opts.range then f.range = opts.range end
 	if opts.life then f.life = opts.life end
 	local tracer, tcfg = isTracer(stats, seed)
+	local visual, visualFix = makeVisual(stats, tracer, tcfg)
 	local fl = {
 		f = f, stats = stats, pending = 0, prevPos = origin, age = 0,
 		offset = opts.muzzle and (opts.muzzle - origin) or Vector3.zero,
 		own = opts.own == true, shotId = opts.shotId, origin = origin,
-		visual = makeVisual(stats, tracer, tcfg),
+		visual = visual, visualFix = visualFix,
 	}
 	table.insert(live, fl)
 	place(fl, origin + fl.offset)
