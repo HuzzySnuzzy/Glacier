@@ -268,7 +268,10 @@ shooter's own speed. Without one, they come out of the gun's right side.
   If the event is only in the viewmodel's animation, the body throws none.
 
 They don't hit anyone's body, a dropped weapon, a ragdoll or each other
-(`GlacierShells`). At most 80 lie around at once. `cl_shells 0` turns them
+(`GlacierShells`), and your movement, camera, crosshair and aim assist
+never see them: they live in `workspace.BulletFX.Shells`, which all of
+those leave out (a colliding part is hit by casts whatever its CanQuery
+says). At most 80 lie around at once. `cl_shells 0` turns them
 off.
 
 **In Dev Tools** (Weapons tab, **Bullet, shells & scope**):

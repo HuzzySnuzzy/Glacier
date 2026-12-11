@@ -69,11 +69,30 @@ function Shells.Of(stats)
 	}
 end
 
+-- INSIDE workspace.BulletFX, which your movement, camera, crosshair, aim
+-- assist and +use all leave out of their casts. A shell must collide to
+-- bounce off the floor, and Roblox casts hit every colliding part whatever
+-- its CanQuery says -- so a shell anywhere else was ground and wall to the
+-- movement code: rolling under your feet it lifted, shoved and flung you,
+-- and could push you down through the floor.
 local function getFolder()
-	if folder and folder.Parent then return folder end
-	folder = Instance.new("Folder")
-	folder.Name = "Shells"
-	folder.Parent = workspace
+	local fx = workspace:FindFirstChild("BulletFX")
+	if folder and folder.Parent and (not fx or folder.Parent == fx) then return folder end
+	if not fx then
+		fx = Instance.new("Folder")
+		fx.Name = "BulletFX"
+		fx.Parent = workspace
+	end
+	if not (folder and folder.Parent == fx) then
+		local old = folder
+		folder = Instance.new("Folder")
+		folder.Name = "Shells"
+		folder.Parent = fx
+		if old and old.Parent then
+			for _, inst in ipairs(old:GetChildren()) do inst.Parent = folder end
+			old:Destroy()
+		end
+	end
 	return folder
 end
 
@@ -134,7 +153,7 @@ local function makeShell(cfg)
 	for _, p in ipairs(parts) do
 		p.Anchored = false
 		p.CanCollide = true
-		p.CanQuery = false
+		p.CanQuery = false   -- ignored while CanCollide is on: see getFolder
 		p.CanTouch = cfg.sound ~= nil
 		p.CastShadow = false
 		p.CollisionGroup = "GlacierShells"

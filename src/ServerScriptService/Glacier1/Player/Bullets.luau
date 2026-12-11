@@ -365,9 +365,13 @@ function Bullets.Init()
 	if fxFolder then return end
 	Ballistics.SetHooks({ impact = drawImpact, statsFor = statsFor })
 
-	fxFolder = Instance.new("Folder")
-	fxFolder.Name = "BulletFX"
-	fxFolder.Parent = workspace
+	-- Shells may have made it first (Player/Shells): one folder, not two.
+	fxFolder = workspace:FindFirstChild("BulletFX")
+	if not (fxFolder and fxFolder:IsA("Folder")) then
+		fxFolder = Instance.new("Folder")
+		fxFolder.Name = "BulletFX"
+		fxFolder.Parent = workspace
+	end
 
 	for i = 1, POOL_SIZE do
 		tracerPool[i] = makeTracer()
