@@ -55,6 +55,9 @@ ShotTest.ALL = { 1, 2, 3, 4, 5, 6, 7, 8 }
 
 local NEAR_VIEW = 30         -- studs down the range the fixed view near the gun shows
 local SIDE_HOLD = 1.5        -- real seconds the side view stays on the drawn flight
+local SIDE_NEAR = 0.6        -- the side camera's distance, of what would fit the whole flight
+local SIDE_BACK = 4          -- studs behind the flight the black backdrop stands
+local SIDE_LINE_PX = 5       -- how thick the drawn flight shows, in pixels
 local CASE_GIVE_UP = 6       -- sim seconds a case may take to settle
 
 local run = nil   -- the test playing: { conn, folder, cam }
@@ -320,10 +323,30 @@ function ShotTest.Run(info, opts)
 		local view = cam.ViewportSize
 		local aspect = (view.Y > 0) and view.X / view.Y or 16 / 9
 		local tanHalf = math.tan(math.rad(cam.FieldOfView / 2))
-		local d = math.max((width / 2 * 1.12) / (tanHalf * aspect), (height / 2 * 1.4 + 1) / tanHalf, 8)
-		local eye = mid + Vector3.new(0, d * 0.05, d)
+		-- Closer than the whole flight would need: it pans along with the
+		-- round, between showing the muzzle and showing the end.
+		local whole = (width / 2 * 1.08) / (tanHalf * aspect)
+		local d = math.max(whole * SIDE_NEAR, (height / 2 * 1.4 + 1) / tanHalf, 8)
+		local halfView = d * tanHalf * aspect
+		local lowX = math.min(from.X + halfView * 0.85, mid.X)
+		local highX = math.max(to.X - halfView * 0.85, mid.X)
 		local pxPerStud = math.max(view.Y, 300) / (2 * d * tanHalf)
-		return { cf = CFrame.lookAt(eye, mid), w = math.clamp(3 / pxPerStud, 0.05, 4), from = from, width = width }
+		local side = { w = math.clamp(SIDE_LINE_PX / pxPerStud, 0.05, 4), from = from, width = width,
+			d = d, midY = mid.Y, lowX = lowX, highX = highX, z = from.Z }
+		-- Where the camera is for the round at `x`.
+		function side.at(x)
+			local cx = math.clamp(x, lowX, highX)
+			local target = Vector3.new(cx, side.midY, side.z)
+			return CFrame.lookAt(target + Vector3.new(0, d * 0.05, d), target)
+		end
+		side.cf = side.at(lowX)
+		-- The backdrop: everything the camera sees behind the flight, at any
+		-- point of its pan.
+		local backD = d + SIDE_BACK
+		local backHalf = backD * tanHalf * aspect
+		side.backSize = Vector3.new((highX - lowX) + backHalf * 2 + 20, backD * tanHalf * 2 * 1.3 + 10, 0.2)
+		side.backCF = CFrame.new((lowX + highX) / 2, mid.Y + d * 0.05, from.Z - SIDE_BACK)
+		return side
 	end
 
 	local function segment(a, b, w, color, transparency, parent)
@@ -362,9 +385,12 @@ function ShotTest.Run(info, opts)
 			shot.drawn.Name = "Drawn"
 			shot.drawn.Parent = folder
 			shot.lastMark = muzzlePos
-			shot.markEvery = math.max(side.width / 90, 0.5)
+			shot.markEvery = math.max(side.width / 120, 0.4)
+			-- Black behind it: the line and the dot stand out.
+			part({ Name = "Backdrop", Size = side.backSize, CFrame = side.backCF, Color = Color3.new(0, 0, 0),
+				Material = Enum.Material.Neon, Parent = shot.drawn })
 			if info.ballistic and (info.bulletDrop or 1) > 0 then
-				segment(muzzlePos, muzzlePos + Vector3.xAxis * side.width, side.w * 0.5, Color3.fromRGB(200, 200, 210), 0.6, shot.drawn)
+				segment(muzzlePos, muzzlePos + Vector3.xAxis * side.width, side.w * 0.4, Color3.fromRGB(150, 150, 165), 0.35, shot.drawn)
 			end
 			for d = 50, side.width, 50 do
 				local tag = part({ Name = "Dist" .. d, Size = Vector3.one * 0.1, Transparency = 1,
@@ -539,7 +565,7 @@ function ShotTest.Run(info, opts)
 		end
 		place(shot.round, CFrame.lookAt(shot.pos, shot.pos + shot.vel) * shot.roundFix)
 		if shot.drawn and (shot.pos - shot.lastMark).Magnitude >= shot.markEvery then
-			segment(shot.lastMark, shot.pos, run.side.w, info.bulletColor or Color3.fromRGB(255, 225, 170), 0.2, shot.drawn)
+			segment(shot.lastMark, shot.pos, run.side.w, info.bulletColor or Color3.fromRGB(255, 225, 170), 0, shot.drawn)
 			shot.lastMark = shot.pos
 		end
 		local gone = shot.pos.X - muzzlePos.X > RANGE or shot.pos.Y < floorY
@@ -547,7 +573,7 @@ function ShotTest.Run(info, opts)
 		if not pass.follow and shot.pos.X - muzzlePos.X > NEAR_VIEW then gone = true end
 		if gone then
 			if shot.drawn then
-				segment(shot.lastMark, shot.pos, run.side.w, info.bulletColor or Color3.fromRGB(255, 225, 170), 0.2, shot.drawn)
+				segment(shot.lastMark, shot.pos, run.side.w, info.bulletColor or Color3.fromRGB(255, 225, 170), 0, shot.drawn)
 			end
 			shot.roundDone = true
 			shot.round:Destroy()
@@ -557,7 +583,17 @@ function ShotTest.Run(info, opts)
 	local function placeCamera(realDt)
 		local want
 		if pass.follow == "side" and run.side then
-			camCF = run.side.cf
+			-- Along with the round (the tracer's end, hitscan: the middle).
+			local x
+			if info.ballistic then
+				x = shot.pos and shot.pos.X or run.side.lowX
+			else
+				-- A tracer is there at once: the camera runs along it.
+				local t = 1 - math.clamp((shot.holdLeft or SIDE_HOLD) / SIDE_HOLD, 0, 1)
+				x = run.side.lowX + (run.side.highX - run.side.lowX) * t
+			end
+			local want = run.side.at(x)
+			camCF = camCF and camCF:Lerp(want, 1 - math.exp(-10 * realDt)) or want
 			cam.CFrame = camCF
 			cam.Focus = CFrame.new(camCF.Position + camCF.LookVector * 10)
 			return

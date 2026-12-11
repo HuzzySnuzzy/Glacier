@@ -226,10 +226,11 @@ gun on it, and the round and case that one shot makes fly, using the
 weapon's own speed, drop, models and nose. Eight passes: full speed, slow
 motion (`Slow motion` sets how slow, 0.05 by default), then both following
 the round, both following the case, and both **from the side**; or any one
-pair. From the side, the camera stands well off the gun's right and frames
-the round's whole flight down the range, drawing it as a line as it goes,
-with a faint straight line at the muzzle's height to read the drop against
-and the distance every 50 studs. A pass ends once there's nothing left to
+pair. From the side, the camera stands off the gun's right, close enough
+to see the round, and pans along with it down the range; the flight is
+drawn as a bright line as it goes, against a black backdrop, with a faint
+straight line at the muzzle's height to read the drop against and the
+distance every 50 studs. A pass ends once there's nothing left to
 watch: the fixed view near the gun stops when the round has left it, a
 reload's case comes after its delay in real time even in slow motion, and a
 case that falls off the range or won't settle is let go after 6 seconds.
