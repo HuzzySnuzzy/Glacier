@@ -67,6 +67,9 @@ These always stop a bullet:
   its physics, colliding with the world but not with bodies or other drops.
   Everyone sees the same fall (the server owns them). Movement never treats
   them as ground.
+- **Player clips** -- parts with the attribute `PlayerClip`, the invisible
+  boxes mesh props are walked on (Dev Tools' Props tab) -- are not there to
+  a round at all: it goes straight through to the mesh itself.
 - **Spent shells and dropped mags** are each screen's own: a round passing
   close knocks them along, and one striking the floor or a wall near them
   throws them off it, the nearer the harder; a settled one wakes for it

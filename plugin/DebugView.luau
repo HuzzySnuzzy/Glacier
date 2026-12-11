@@ -37,6 +37,7 @@ DebugView.CATEGORIES = {
 	{ key = "water", label = "Water", colour = Color3.fromRGB(70, 140, 255) },
 	{ key = "saved", label = "Saved state", colour = Color3.fromRGB(255, 235, 170) },
 	{ key = "power", label = "Power grids", colour = Color3.fromRGB(190, 120, 255) },
+	{ key = "clips", label = "Player clips", colour = Color3.fromRGB(120, 255, 210) },
 }
 
 local COLOURS = {
@@ -48,6 +49,7 @@ local COLOURS = {
 	ladder = Color3.fromRGB(190, 130, 70),
 	water = Color3.fromRGB(70, 140, 255),
 	power = Color3.fromRGB(190, 120, 255),
+	clips = Color3.fromRGB(120, 255, 210),
 }
 
 local wires = {}     -- [colour name] = WireframeHandleAdornment
@@ -512,6 +514,12 @@ function DebugView.Sync(parent, on, catsOff)
 		if cats.water then
 			for _, part in ipairs(CollectionService:GetTagged("Water")) do
 				if inWorld(part) and part:IsA("BasePart") then boxLines(wire("water"), part.CFrame, part.Size) end
+			end
+		end
+		-- The invisible boxes props are walked on (Props tab).
+		if cats.clips then
+			for _, part in ipairs(CollectionService:GetTagged("PlayerClip")) do
+				if inWorld(part) and part:IsA("BasePart") then boxLines(wire("clips"), part.CFrame, part.Size) end
 			end
 		end
 	end

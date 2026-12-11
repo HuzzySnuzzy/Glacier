@@ -198,6 +198,13 @@ end
 
 BulletPath.OnLoose = nil
 
+-- PLAYER CLIPS: a part with the attribute PlayerClip is collision for
+-- bodies only -- the invisible box a mesh prop is walked on by (Dev Tools'
+-- Props tab makes them). Rounds go straight through it, to the mesh itself.
+function BulletPath.IsClip(inst)
+	return inst ~= nil and inst:GetAttribute("PlayerClip") == true
+end
+
 -- `params` with `model` left out too: a copy the first time, so the
 -- caller's own is never changed.
 local function without(params, model, copied)
@@ -295,11 +302,12 @@ local function walk(w, from, d, length, segments, minLeft)
 		while hit and skipped < 8 and params.FilterType == Enum.RaycastFilterType.Exclude do
 			local corpse = BulletPath.CorpseOf(hit.Instance)
 			local loose = not corpse and BulletPath.LooseOf(hit.Instance) or nil
-			if not (corpse or loose) then break end
+			local clip = not (corpse or loose) and BulletPath.IsClip(hit.Instance) and hit.Instance or nil
+			if not (corpse or loose or clip) then break end
 			if loose and BulletPath.OnLoose then
 				pcall(BulletPath.OnLoose, loose, hit.Position, d, w.stats)
 			end
-			params = without(params, corpse or loose, w.copied)
+			params = without(params, corpse or loose or clip, w.copied)
 			w.params = params
 			w.copied = true
 			skipped += 1

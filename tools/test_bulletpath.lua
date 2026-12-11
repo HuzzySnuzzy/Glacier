@@ -216,6 +216,20 @@ do
 	check(near(fl.pos.X, 80, 1e-6), "and the round goes on to the wall behind it")
 end
 
+-- 3c. A PLAYER CLIP (a prop's walking box): rounds go straight through.
+do
+	walls = {}
+	local clip = wall("Clip", vec(40, -5, -5), vec(60, 5, 5), "Plastic")
+	function clip.inst:GetAttribute(name) return name == "PlayerClip" or nil end
+	wall("Concrete", vec(80, -10, -10), vec(90, 10, 10), "Concrete")
+	local fl = BulletPath.NewFlight(vec(0, 0, 0), vec(500, 0, 0), rifle, params(), 1)
+	local kinds = {}
+	while not fl.done do
+		for _, seg in ipairs(BulletPath.StepFlight(fl, 0)) do table.insert(kinds, seg.kind) end
+	end
+	check(near(fl.pos.X, 80, 1e-6), "a player clip doesn't stop a round (stopped at " .. tostring(fl.pos.X) .. ")")
+end
+
 -- 4. A thin plank: through it, and on.
 do
 	walls = {}

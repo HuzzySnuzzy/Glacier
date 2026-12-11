@@ -10,6 +10,16 @@
 --   * R turns it by the turn step (90, 45 or 15 degrees), T back
 --   * as many as you click; Stop placing (or another tool) ends it
 --
+-- COLLISION: the game's movement walks on boxes, not meshes. So by default
+-- each mesh (a MeshPart, a union) in what is put down gets an invisible box
+-- of its outline to be walked on -- a part named PlayerClip with the
+-- attribute PlayerClip, which rounds go straight through (BulletPath) -- and
+-- the mesh itself stops colliding (rounds and +use still hit it). A prop
+-- with its own boxes (parts named PlayerClip, Collision or Hull, or with the
+-- attribute) keeps those instead. A lone mesh is put in a Model with its
+-- box, so they move together. "Add boxes to selected" does the same to
+-- what is already in the map.
+--
 -- Each one put down is one Ctrl+Z. It goes into the folder selected in the
 -- workspace, else the map being edited (its Props folder, if it has one),
 -- else the workspace -- with the attribute PropAsset saying where it came
@@ -36,6 +46,7 @@ local state = {
 	grid = 1,
 	step = 90,
 	anchor = true,
+	collision = "box",   -- "box": boxes for meshes; "mesh": as it is; "none"
 }
 local placing = nil  -- { folder, ghost, conns, yaw, template }
 
@@ -233,6 +244,89 @@ end
 -- PUTTING THEM DOWN
 --=====================================================================
 
+--=====================================================================
+-- COLLISION
+--=====================================================================
+
+local COLLISIONS = { "box", "mesh", "none" }
+local COLLISION_LABEL = { box = "boxes for meshes", mesh = "the meshes' own", none = "none" }
+local CLIP_NAMES = { PlayerClip = true, Collision = true, Hull = true }
+
+local function partsIn(inst)
+	local out = inst:IsA("BasePart") and { inst } or {}
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(out, d) end
+	end
+	return out
+end
+
+local function isMesh(part)
+	return part:IsA("MeshPart") or part:IsA("PartOperation")
+end
+
+local function clipify(part)
+	part:SetAttribute("PlayerClip", true)
+	game:GetService("CollectionService"):AddTag(part, "PlayerClip")   -- for the debug view
+	part.Transparency = 1
+	part.CanCollide = true
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Anchored = true
+end
+
+-- `inst` given collision bodies can walk on (see the top). Returns what is
+-- now the prop (a Model, for a lone mesh) and how many boxes it has.
+function PropPlacer.Collide(inst, mode)
+	if mode == "mesh" then return inst, 0 end
+	local parts = partsIn(inst)
+	local own = {}
+	for _, part in ipairs(parts) do
+		if part:GetAttribute("PlayerClip") == true or CLIP_NAMES[part.Name] then own[part] = true end
+	end
+	if next(own) then
+		local n = 0
+		for _, part in ipairs(parts) do
+			if own[part] then
+				clipify(part)
+				if mode == "none" then part.CanCollide = false end
+				n = n + 1
+			else
+				part.CanCollide = false
+			end
+		end
+		return inst, mode == "none" and 0 or n
+	end
+	if mode == "none" then
+		for _, part in ipairs(parts) do part.CanCollide = false end
+		return inst, 0
+	end
+	-- A box for each mesh that collided; block parts already are boxes.
+	local meshes = {}
+	for _, part in ipairs(parts) do
+		if isMesh(part) and part.CanCollide then table.insert(meshes, part) end
+	end
+	if #meshes == 0 then return inst, 0 end
+	local holder = inst
+	if inst:IsA("BasePart") then
+		holder = Instance.new("Model")
+		holder.Name = inst.Name
+		for name, value in pairs(inst:GetAttributes()) do holder:SetAttribute(name, value) end
+		holder.Parent = inst.Parent
+		inst.Parent = holder
+		holder.PrimaryPart = inst
+	end
+	for _, mesh in ipairs(meshes) do
+		local box = Instance.new("Part")
+		box.Name = "PlayerClip"
+		box.Size = mesh.Size
+		box.CFrame = mesh.CFrame
+		clipify(box)
+		box.Parent = mesh.Parent == holder and holder or (mesh.Parent or holder)
+		mesh.CanCollide = false
+	end
+	return holder, #meshes
+end
+
 -- Where its pivot is from the middle of its base (as it is stored): what
 -- is put on the spot under the mouse is that middle, not the pivot -- an
 -- imported mesh's pivot is often far off, where its file's origin was, and
@@ -355,6 +449,8 @@ function PropPlacer.Start(template, onStop, onPlaced, onError)
 					if d:IsA("BasePart") then d.Anchored = true end
 				end
 			end
+			-- Boxes to walk on, for its meshes.
+			made = PropPlacer.Collide(made, state.collision)
 			made.Parent = parentFor()
 		end)
 		if not ok then
@@ -525,6 +621,41 @@ function PropPlacer.Render(body, ctx)
 		state.step = cycle(STEPS, state.step)
 		ctx.rebuild()
 	end, { width = 100, kind = "plain" })
+	local r4 = UI.Row(sec)
+	UI.Label(r4, "Collision", { width = UDim.new(0, 80), small = true })
+	UI.Button(r4, COLLISION_LABEL[state.collision], function()
+		state.collision = cycle(COLLISIONS, state.collision)
+		ctx.rebuild()
+	end, { width = 170, kind = "plain", active = state.collision == "box" })
+	UI.Label(sec, ({
+		box = "Each mesh gets an invisible box to be walked on (rounds go through it, to the mesh); a prop with its own "
+			.. "PlayerClip / Collision / Hull parts keeps those.",
+		mesh = "Left as it is: the movement walks on boxes, so a mesh's own shape won't hold a player well.",
+		none = "Nothing collides: players walk through it (rounds still hit it).",
+	})[state.collision], { dim = true, small = true })
+	local r5 = UI.Row(sec)
+	UI.Button(r5, "Add boxes to selected", function()
+		local done, boxes = 0, 0
+		local ok, err = History.Record("Boxes for meshes", function()
+			for _, inst in ipairs(Selection:Get()) do
+				if (inst:IsA("BasePart") or inst:IsA("Model")) and inst:IsDescendantOf(workspace) then
+					local _, n = PropPlacer.Collide(inst, "box")
+					if n > 0 then
+						done = done + 1
+						boxes = boxes + n
+					end
+				end
+			end
+		end)
+		if not ok then
+			ctx.setStatus(tostring(err), true)
+		elseif done == 0 then
+			ctx.setStatus("Nothing selected had a colliding mesh (or a prop's own boxes) to box", true)
+		else
+			ctx.setStatus(("%d box(es) on %d thing(s): its meshes stop colliding, players walk on the boxes"):format(boxes, done))
+		end
+		ctx.rebuild()
+	end, { width = 190 })
 	local r3 = UI.Row(sec)
 	UI.Label(r3, "Anchored", { width = UDim.new(0, 80), small = true })
 	UI.Button(r3, state.anchor and "yes: they stay put" or "no: as the prop is", function()
