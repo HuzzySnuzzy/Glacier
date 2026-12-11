@@ -394,6 +394,8 @@ local function finishReload(s)
 	Inventory.Push(State)
 	Inventory.Pull(State)   -- the reserve shown, from the pool as it now is
 
+	Shells.ReloadFinished(s)   -- the old mag, unless the Reload animation's event drops it
+
 	if type(s.OnReloadEnd) == "function" then
 		pcall(s.OnReloadEnd, s)
 	end

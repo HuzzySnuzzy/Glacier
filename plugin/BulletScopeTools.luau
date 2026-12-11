@@ -26,10 +26,6 @@ local WeaponPreview = require(script.Parent.WeaponPreview)
 
 local BulletScopeTools = {}
 
-local SHELL_COLOURS = {
-	{ "brass", 205, 165, 75 }, { "steel", 170, 172, 178 }, { "red hull", 170, 40, 35 }, { "green hull", 60, 110, 60 },
-}
-
 -- One side of `shells` (fire or reload) as written: { marker, count, delay }.
 local function readSide(text)
 	if not text then return nil end
@@ -57,11 +53,6 @@ local function animId(text, name)
 end
 
 local GRAVITY = 72.7   -- sv_gravity's default, for the drop table
-local COLOURS = {
-	{ "warm", 255, 225, 170 }, { "white", 245, 245, 245 }, { "red", 255, 90, 70 },
-	{ "green", 110, 255, 120 }, { "blue", 120, 190, 255 }, { "violet", 200, 130, 255 },
-}
-
 local function trim(s) return (tostring(s or ""):match("^%s*(.-)%s*$")) end
 
 -- The pack a module is in (the folder under ServerStorage.Packs), or nil.
@@ -148,6 +139,64 @@ local function modelOf(module)
 	local root = game:GetService("ReplicatedStorage"):FindFirstChild(module.Name)
 	if root and root:IsA("Model") then return root end
 	return nil
+end
+
+-- THE MAG, found as Player/Shells finds it: a moving part's joint named
+-- Mag... (the part it moves, or the mag Model that heads), else the biggest
+-- Model or part named like a mag.
+local MAG_WORDS = { "magazine", "mag", "clip", "drum" }
+local NOT_MAG = { "release", "catch", "well", "button", "lever", "magnif", "magnet" }
+
+local function isMagName(name)
+	name = string.lower(name)
+	for _, w in ipairs(NOT_MAG) do
+		if string.find(name, w, 1, true) then return false end
+	end
+	for _, w in ipairs(MAG_WORDS) do
+		if string.find(name, w, 1, true) then return true end
+	end
+	return false
+end
+
+local function volumeOf(inst)
+	if inst:IsA("BasePart") then return inst.Size.X * inst.Size.Y * inst.Size.Z end
+	local v = 0
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then v = v + d.Size.X * d.Size.Y * d.Size.Z end
+	end
+	return v
+end
+
+local function magIn(gun)
+	for _, d in ipairs(gun:GetDescendants()) do
+		if d:IsA("Motor6D") and isMagName(d.Name) and d.Part1 and d.Part1:IsDescendantOf(gun) then
+			local holder = d.Part1.Parent
+			if holder and holder:IsA("Model") and holder ~= gun and isMagName(holder.Name) then return holder end
+			return d.Part1
+		end
+	end
+	local best, bestV = nil, -1
+	for _, d in ipairs(gun:GetDescendants()) do
+		if (d:IsA("Model") or d:IsA("BasePart")) and isMagName(d.Name) then
+			local v = volumeOf(d) * (d:IsA("Model") and 1.01 or 1)
+			if v > bestV then best, bestV = d, v end
+		end
+	end
+	return best
+end
+
+-- What to offer as the mag: the gun's nested Models, and parts named like
+-- a mag (at most 16).
+local function magCandidates(gun)
+	local out, seen = {}, {}
+	for _, d in ipairs(gun:GetDescendants()) do
+		if #out >= 16 then break end
+		if (d:IsA("Model") or (d:IsA("BasePart") and isMagName(d.Name))) and not seen[d.Name] then
+			seen[d.Name] = true
+			table.insert(out, d)
+		end
+	end
+	return out
 end
 
 --=====================================================================
@@ -311,10 +360,66 @@ local function imageRow(sec, text, path, note, allowNone, deps, ctx)
 	UI.Label(r, note, { width = UDim.new(1, -290), dim = true, small = true })
 end
 
-local FLASH_COLOURS = {
-	{ "fire", 255, 196, 120 }, { "yellow", 255, 228, 150 }, { "white", 245, 245, 245 },
-	{ "red", 255, 110, 80 }, { "plasma", 140, 200, 255 }, { "green", 140, 255, 150 },
-}
+-- A COLOUR ROW: the colour as written (or the default, greyed), and a
+-- picker that opens under it; "Use this colour" writes it and closes it.
+local pickers = {}   -- [module path .. field] = { open, color }
+
+local function readColour(text, path)
+	local v = WeaponSource.Get(text, path)
+	if type(v) ~= "string" then return nil end
+	local r, g, b = v:match("fromRGB%(%s*([%d%.]+)%s*,%s*([%d%.]+)%s*,%s*([%d%.]+)%s*%)")
+	if r then return Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b)) end
+	r, g, b = v:match("Color3%.new%(%s*([%d%.]+)%s*,%s*([%d%.]+)%s*,%s*([%d%.]+)%s*%)")
+	if r then return Color3.new(tonumber(r), tonumber(g), tonumber(b)) end
+	local hex = v:match("fromHex%(%s*[\"']#?(%x%x%x%x%x%x)[\"']")
+	if hex then
+		return Color3.fromRGB(tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16))
+	end
+	return nil
+end
+
+local function rgbOf(c)
+	return math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)
+end
+
+local function colourRow(sec, text, module, path, default, deps, ctx)
+	local written = readColour(text, path)
+	local shown = written or default
+	local key = module:GetFullName() .. "|" .. path
+	local p = pickers[key]
+	local function toggle()
+		if p and p.open then
+			p.open = false
+		else
+			pickers[key] = { open = true, color = shown }
+		end
+		ctx.rebuild()
+	end
+	local row = UI.Row(sec)
+	UI.Label(row, path, { width = UDim.new(0, 130), small = true })
+	UI.Swatch(row, shown, toggle)
+	UI.Button(row, (p and p.open) and "Close" or "Pick colour...", toggle, { width = 100 })
+	local r, g, b = rgbOf(shown)
+	UI.Label(row, ("%d, %d, %d%s"):format(r, g, b, written and "" or " (default)"),
+		{ small = true, dim = not written, width = UDim.new(0, 120) })
+	if written then
+		UI.Button(row, "Default", function()
+			local ok, err = deps.removeField(path)
+			if pickers[key] then pickers[key].open = false end
+			ctx.setStatus(ok and (path .. ": back to the default") or tostring(err), not ok)
+			ctx.rebuild()
+		end, { width = 70 })
+	end
+	if p and p.open then
+		UI.ColorPicker(sec, p.color, function(c) p.color = c end, function(c)
+			local cr, cg, cb = rgbOf(c)
+			local ok, err = deps.setField(path, ("Color3.fromRGB(%d, %d, %d)"):format(cr, cg, cb))
+			p.open = false
+			ctx.setStatus(ok and ("%s: %d, %d, %d"):format(path, cr, cg, cb) or tostring(err), not ok)
+			ctx.rebuild()
+		end, "Use this colour")
+	end
+end
 
 local function boolRow(sec, text, path, default, note, deps, ctx)
 	local r = UI.Row(sec)
@@ -442,15 +547,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			end, { width = 60 })
 		end
 		local colorBefore = snapshot(sec)
-		local r2 = UI.Row(sec)
-		UI.Label(r2, "bullet.color", { width = UDim.new(0, 130), small = true })
-		for _, c in ipairs(COLOURS) do
-			UI.Swatch(r2, Color3.fromRGB(c[2], c[3], c[4]), function()
-				local ok, err = deps.setField("bullet.color", ("Color3.fromRGB(%d, %d, %d)"):format(c[2], c[3], c[4]))
-				ctx.setStatus(ok and ("bullet.color: " .. c[1]) or tostring(err), not ok)
-				ctx.rebuild()
-			end)
-		end
+		colourRow(sec, text, module, "bullet.color", Color3.fromRGB(255, 225, 170), deps, ctx)
 		if namedRound and not flyReason then
 			lockNew(sec, colorBefore, ("bullet.model is set (%s) -- a model round keeps its own colours."):format(namedRound), ctx)
 		end
@@ -618,15 +715,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			blocked(sec, ("shells.model is set (%s) -- a model case keeps its own size and colours."):format(shellModel))
 		end
 		local brassBefore = snapshot(sec)
-		local r8 = UI.Row(sec)
-		UI.Label(r8, "shells.color", { width = UDim.new(0, 130), small = true })
-		for _, c in ipairs(SHELL_COLOURS) do
-			UI.Swatch(r8, Color3.fromRGB(c[2], c[3], c[4]), function()
-				local ok, err = deps.setField("shells.color", ("Color3.fromRGB(%d, %d, %d)"):format(c[2], c[3], c[4]))
-				ctx.setStatus(ok and ("shells.color: " .. c[1]) or tostring(err), not ok)
-				ctx.rebuild()
-			end)
-		end
+		colourRow(sec, text, module, "shells.color", Color3.fromRGB(205, 165, 75), deps, ctx)
 		numberRow(sec, text, "shells.size", "0.22", "the brass cylinder's length, studs", deps, ctx)
 		if shellModel and not noShells then
 			lockNew(sec, brassBefore, ("shells.model is set (%s) -- a model case keeps its own size and colours."):format(shellModel), ctx)
@@ -639,6 +728,133 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	end
 	if noShells then lockNew(sec, lookBefore, noShells, ctx) end
 	if blockReason then lockNew(sec, shellsBefore, blockReason, ctx) end
+
+	-- ---- the magazine drop ----
+	UI.Label(sec, "MAGAZINE DROP", { small = true, bold = true })
+	if blockReason then blocked(sec, blockReason) end
+	local magBefore = snapshot(sec)
+	local magWritten = WeaponSource.Get(text, "magDrop")
+	local dropsMag = magWritten ~= nil and magWritten ~= "false" and magWritten ~= "nil"
+	local rm = UI.Row(sec)
+	UI.Label(rm, "Drops its mag", { width = UDim.new(0, 130), small = true })
+	UI.Button(rm, dropsMag and "on reload" or "never", function()
+		local ok, err
+		if dropsMag then
+			ok, err = deps.removeField("magDrop")
+		else
+			ok, err = deps.setField("magDrop", "{ speed = 1.5 }")
+		end
+		ctx.setStatus(ok and (dropsMag and "Mag drop: off" or "Mag drop: on reload -- a copy of its mag falls as the reload finishes")
+			or tostring(err), not ok)
+		ctx.rebuild()
+	end, { width = 180, active = dropsMag })
+	local noMag = (not blockReason and not dropsMag) and "\"Drops its mag\" is set to never." or nil
+	if noMag then blocked(sec, noMag) end
+	local magRowsBefore = snapshot(sec)
+	do
+		local marker = WeaponSource.Unquote(WeaponSource.Get(text, "magDrop.marker"))
+		local named = WeaponSource.Unquote(WeaponSource.Get(text, "magDrop.part"))
+		UI.Label(sec, marker and ("When: as the Reload animation reaches \"" .. marker .. "\"") or "When: as the reload finishes",
+			{ small = true, dim = true })
+		-- The Reload animation's events, to pick from.
+		local id = animId(text, "Reload")
+		local events = id and WeaponPreview.EventsOf(id, function() ctx.rebuild() end) or nil
+		local grid = UI.Grid(sec, 140, 22)
+		UI.Button(grid, "(as it finishes)", function()
+			local ok, err = deps.removeField("magDrop.marker")
+			ctx.setStatus(ok and "magDrop: as the reload finishes" or tostring(err), not ok)
+			ctx.rebuild()
+		end, { active = marker == nil })
+		for _, e in ipairs(events or {}) do
+			UI.Button(grid, ("%s (%.2fs)"):format(e.name, e.time), function()
+				local ok, err = deps.setField("magDrop.marker", string.format("%q", e.name))
+				ctx.setStatus(ok and ("magDrop at the event " .. e.name) or tostring(err), not ok)
+				ctx.rebuild()
+			end, { active = marker == e.name })
+		end
+		if not id then
+			UI.Label(sec, "It has no Reload animation yet (Animations & sounds, above): its mag drops as the reload finishes.",
+				{ dim = true, small = true })
+		elseif events == nil then
+			UI.Label(sec, "Reading its Reload animation's events...", { dim = true, small = true })
+		elseif #events == 0 then
+			UI.Label(sec, "Its Reload animation has no events. In the Animation Editor: right-click the timeline, Add Animation "
+				.. "Event (MagOut, say), publish -- then pick it here.", { dim = true, small = true })
+		end
+		local rt = UI.Row(sec)
+		UI.Label(rt, "or an event named", { width = UDim.new(0, 130), small = true })
+		local typed = UI.TextBox(rt, "MagOut", UDim.new(0, 110))
+		typed.Text = marker or ""
+		typed.FocusLost:Connect(function(enter)
+			if not enter then return end
+			local name = trim(typed.Text)
+			local ok, err
+			if name == "" then
+				ok, err = deps.removeField("magDrop.marker")
+			else
+				ok, err = deps.setField("magDrop.marker", string.format("%q", name))
+			end
+			ctx.setStatus(ok and ("magDrop" .. (name ~= "" and (" at the event " .. name) or ": as the reload finishes"))
+				or tostring(err), not ok)
+			ctx.rebuild()
+		end)
+
+		-- Which part is the mag: named, or found as the game finds it.
+		local gun = modelOf(module)
+		local found, how = nil, nil
+		if gun and named then
+			found = gun:FindFirstChild(named, true)
+			how = found and "named" or "named, but the model has nothing called that"
+		elseif gun then
+			found = magIn(gun)
+			how = found and "found by itself" or "none found by itself -- pick it"
+		end
+		UI.Label(sec, ("The mag: %s (%s)"):format(found and found.Name or (named or "?"), how or "the weapon has no model"),
+			{ small = true, color = found and "BrightText" or "WarningText" })
+		if gun then
+			local candidates = magCandidates(gun)
+			if #candidates > 0 then
+				local pick = UI.Grid(sec, 140, 22)
+				for _, c in ipairs(candidates) do
+					UI.Button(pick, c.Name .. (c:IsA("Model") and " (model)" or ""), function()
+						local ok, err = deps.setField("magDrop.part", string.format("%q", c.Name))
+						ctx.setStatus(ok and ("magDrop.part: " .. c.Name) or tostring(err), not ok)
+						ctx.rebuild()
+					end, { active = found == c })
+				end
+			end
+			local rp = UI.Row(sec)
+			UI.Button(rp, "Use selected part", function()
+				local sel = Selection:Get()[1]
+				if not (sel and (sel:IsA("Model") or sel:IsA("BasePart"))) then
+					ctx.setStatus("Select the mag (a part, or the Model it is) in the weapon's model first", true)
+					return
+				end
+				local mine = gun:FindFirstChild(sel.Name, true)
+				if not mine then
+					ctx.setStatus(("%s has nothing called %s"):format(gun.Name, sel.Name), true)
+					return
+				end
+				local ok, err = deps.setField("magDrop.part", string.format("%q", sel.Name))
+				ctx.setStatus(ok and ("magDrop.part: " .. sel.Name) or tostring(err), not ok)
+				ctx.rebuild()
+			end, { width = 130 })
+			if named then
+				UI.Button(rp, "Find it by itself", function()
+					local ok, err = deps.removeField("magDrop.part")
+					ctx.setStatus(ok and "magDrop.part: found by itself" or tostring(err), not ok)
+					ctx.rebuild()
+				end, { width = 120 })
+			end
+		end
+		numberRow(sec, text, "magDrop.speed", "1.5", "studs/s it is pushed down as it leaves", deps, ctx)
+		numberRow(sec, text, "magDrop.life", "20", "seconds it lies there", deps, ctx)
+		numberRow(sec, text, "magDrop.fade", "1.5", "seconds of that spent fading out", deps, ctx)
+		UI.Label(sec, "A copy of the mag falls from wherever it is in the gun at that moment, then settles with the shells. "
+			.. "The mag in the gun stays as the animation has it.", { dim = true, small = true })
+	end
+	if noMag then lockNew(sec, magRowsBefore, noMag, ctx) end
+	if blockReason then lockNew(sec, magBefore, blockReason, ctx) end
 
 	-- ---- the scope ----
 	-- ---- the muzzle flash ----
@@ -676,15 +892,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 				.. "flash's colour, size, smoke and images don't apply (time, light and chance still do)."):format(gunModel.Name))
 		end
 		local builtBefore = snapshot(sec)
-		local rc = UI.Row(sec)
-		UI.Label(rc, "muzzleFlash.color", { width = UDim.new(0, 130), small = true })
-		for _, c in ipairs(FLASH_COLOURS) do
-			UI.Swatch(rc, Color3.fromRGB(c[2], c[3], c[4]), function()
-				local ok, err = deps.setField("muzzleFlash.color", ("Color3.fromRGB(%d, %d, %d)"):format(c[2], c[3], c[4]))
-				ctx.setStatus(ok and ("muzzleFlash.color: " .. c[1]) or tostring(err), not ok)
-				ctx.rebuild()
-			end)
-		end
+		colourRow(sec, text, module, "muzzleFlash.color", Color3.fromRGB(255, 196, 120), deps, ctx)
 		numberRow(sec, text, "muzzleFlash.size", "1", "times a rifle's flash", deps, ctx)
 		if ownFlash and not flashOff then lockNew(sec, builtBefore, "the model's own emitters in its MuzzleAttachment are the flash.", ctx) end
 		numberRow(sec, text, "muzzleFlash.time", "0.05", "seconds the flash and its light last", deps, ctx)

@@ -383,7 +383,45 @@ off.
   animations are listed to pick from, or type a name. A count and a delay
   sit alongside.
 - **Look:** use the selected model (copied into the pack's Assets) or the
-  brass cylinder, plus colour, size, speed and how long they lie.
+  brass cylinder, plus colour (a colour picker), size, speed and how long
+  they lie.
+
+### Magazine drop
+
+On reload, a copy of the gun's magazine falls from wherever it is in the
+gun at that moment, and lies and settles with the shells:
+
+```lua
+magDrop = {
+	marker = "MagOut",   -- when the Reload animation reaches this event;
+	                     -- left out: as the reload finishes
+	part = "Magazine",   -- the mag in the weapon's model (a Model or a part,
+	                     -- by name); left out: found by itself
+	speed = 1.5,         -- studs/s it's pushed down as it leaves
+	life = 20, fade = 1.5,
+},
+-- or magDrop = true: all of it by default
+```
+
+- **Found by itself:** a moving part's joint named `Mag...` (the part it
+  moves, or the mag Model that part heads), else the biggest Model or part
+  named like a mag (mag, magazine, clip, drum; not a release, catch, well,
+  button, lever or magnifier). If that misses, name it with `part`.
+- **The copy:** taken whole (a mag Model with its rounds and all), its
+  joints, sounds and effects left off; it falls with the gun's velocity
+  plus `speed` downwards and a little tumble, on a box the shape of its
+  outline, as shells do.
+- **The mag in the gun** isn't hidden: it stays as the animation has it.
+- **Everyone sees it:** your own from the gun you see (first or third
+  person), anyone else's from the gun in their hands, after their reload
+  time when there's no event.
+- `cl_magdrop 0` turns it off ("Dropped magazines" in Settings). It counts
+  towards `cl_shells_max`.
+
+**In Dev Tools** (same section, **Magazine drop**): switch it on, pick the
+Reload animation's event to drop at (or as the reload finishes), and pick
+the mag from the gun's models and mag-named parts, or select it and press
+**Use selected part**; **Find it by itself** goes back to finding it.
 
 ## Muzzle flash
 
@@ -452,7 +490,8 @@ its own: `particles` 8 is as many as the surface says (16 twice, 0 none),
 | `cl_bullet_size` | 1 | rounds in flight drawn this many times their size |
 | `cl_scope_hold` | 0 | alt fire zooms only while held |
 | `cl_shells` | 1 | spent shells thrown from guns that throw them |
-| `cl_shells_max` | 120 | most shells lying around at once |
+| `cl_shells_max` | 120 | most shells (and dropped mags) lying around at once |
+| `cl_magdrop` | 1 | guns that drop their mag on reload drop a copy of it |
 | `cl_muzzleflash` | 1 | guns flash at the muzzle |
 | `cl_muzzleflash_light` | 1 | the flash lights up what is around it |
 | `cl_impactFX` | 1 | particles where shots land |

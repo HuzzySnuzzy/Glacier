@@ -29,6 +29,22 @@
 -- WHERE FROM: an Attachment named ShellEject on the weapon's model, along
 -- its yellow arrow (Axis) and a little up; without one, the gun's right side.
 --
+-- MAGAZINE DROP: on reload, a copy of the gun's magazine falls from where
+-- it is at that moment and lies with the shells:
+--
+--   magDrop = {
+--       marker = "MagOut",   -- when the Reload animation reaches this event;
+--                            -- left out: as the reload finishes
+--       part = "Magazine",   -- the mag in the weapon's model (a Model or a
+--                            -- part, by name); left out: found by itself --
+--                            -- a moving part's joint named Mag..., or the
+--                            -- biggest Model or part named mag / magazine /
+--                            -- clip / drum (not a release, catch or well)
+--       speed = 1.5,         -- studs/s it is pushed out, down the gun
+--       life = 20, fade = 1.5,
+--   }
+--   magDrop = true           -- all of that by default
+--
 -- AT REST: a shell that has all but stopped is anchored and stops colliding
 -- -- it costs the physics nothing more while it lies there -- and over its
 -- last `fade` seconds it fades out. At most cl_shells_max lie around; past
@@ -54,6 +70,7 @@ local SPIN_DAMP = 6        -- per second: a shell all but stopped stops turning
 local SETTLE_BY = 2.5      -- seconds: by now anything slow is put to sleep, spinning or not
 local stepConn = nil
 local hooked = setmetatable({}, { __mode = "k" })   -- [track] = true once its marker is connected
+local magHooked = setmetatable({}, { __mode = "k" })   -- the same, for a Reload track's mag drop
 
 local FIRE_TRACKS = { Fire = true, ScopeFire = true }
 
@@ -140,6 +157,48 @@ end
 local MIN_SIDE = 0.08
 local SHELL_PHYSICS = PhysicalProperties.new(8, 0.8, 0.12, 1, 1)   -- density, friction, elasticity
 
+-- The box that does the physics, around `look`, which rides on it.
+local function wrap(look, physics, touchy, name)
+	-- The outline, turned as the look's pivot is (the space `fix` is in).
+	local boxCF, boxSize = ModelAxis.Box(look)
+
+	local shell = Instance.new("Model")
+	shell.Name = name
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Size = Vector3.new(math.max(boxSize.X, MIN_SIDE), math.max(boxSize.Y, MIN_SIDE), math.max(boxSize.Z, MIN_SIDE))
+	body.CFrame = boxCF
+	body.Transparency = 1
+	body.Anchored = false
+	body.CanCollide = true
+	body.CanQuery = false   -- ignored while CanCollide is on: see getFolder
+	body.CanTouch = touchy
+	body.CastShadow = false
+	body.CustomPhysicalProperties = physics
+	body.CollisionGroup = "GlacierShells"
+	body.Parent = shell
+
+	local parts = look:IsA("BasePart") and { look } or {}
+	for _, d in ipairs(look:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	for _, d in ipairs(parts) do
+		d.Anchored = false
+		d.CanCollide = false
+		d.CanQuery = false
+		d.CanTouch = false
+		d.CastShadow = false
+		d.Massless = true
+		d.CollisionGroup = "GlacierShells"
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = body, d
+		weld.Parent = d
+	end
+	look.Parent = shell
+	shell.PrimaryPart = body
+	return shell, body
+end
+
 local function makeShell(cfg)
 	local look = nil
 	local fix = CFrame.identity
@@ -164,45 +223,39 @@ local function makeShell(cfg)
 	for _, d in ipairs(look:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") then d:Destroy() end
 	end
-
-	-- The outline, turned as the look's pivot is (the space `fix` is in).
-	local boxCF, boxSize = ModelAxis.Box(look)
-
-	local shell = Instance.new("Model")
-	shell.Name = "Shell"
-	local body = Instance.new("Part")
-	body.Name = "Body"
-	body.Size = Vector3.new(math.max(boxSize.X, MIN_SIDE), math.max(boxSize.Y, MIN_SIDE), math.max(boxSize.Z, MIN_SIDE))
-	body.CFrame = boxCF
-	body.Transparency = 1
-	body.Anchored = false
-	body.CanCollide = true
-	body.CanQuery = false   -- ignored while CanCollide is on: see getFolder
-	body.CanTouch = cfg.sound ~= nil
-	body.CastShadow = false
-	body.CustomPhysicalProperties = SHELL_PHYSICS
-	body.CollisionGroup = "GlacierShells"
-	body.Parent = shell
-
-	local parts = look:IsA("BasePart") and { look } or {}
-	for _, d in ipairs(look:GetDescendants()) do
-		if d:IsA("BasePart") then table.insert(parts, d) end
-	end
-	for _, d in ipairs(parts) do
-		d.Anchored = false
-		d.CanCollide = false
-		d.CanQuery = false
-		d.CanTouch = false
-		d.CastShadow = false
-		d.Massless = true
-		d.CollisionGroup = "GlacierShells"
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = body, d
-		weld.Parent = d
-	end
-	look.Parent = shell
-	shell.PrimaryPart = body
+	local shell, body = wrap(look, SHELL_PHYSICS, cfg.sound ~= nil, "Shell")
 	return shell, body, fix
+end
+
+-- Room for one more: past cl_shells_max lying around, the oldest goes.
+local function makeRoom()
+	local most = math.clamp(math.floor(tonumber(Config.cl_shells_max) or 120), 1, 500)
+	while #live >= most do
+		local old = table.remove(live, 1)
+		if old and old.inst.Parent then old.inst:Destroy() end
+	end
+end
+
+-- Kept track of: settled when it stops, faded and gone after `life`.
+local function keep(inst, root, life, fade)
+	local parts, looks = {}, {}
+	for _, d in ipairs(inst:IsA("BasePart") and { inst } or {}) do table.insert(parts, d) end
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+		elseif d:IsA("Decal") or d:IsA("Texture") then
+			table.insert(looks, d)
+		end
+	end
+	local base = {}
+	for _, d in ipairs(parts) do base[d] = d.Transparency end
+	for _, d in ipairs(looks) do base[d] = d.Transparency end
+	table.insert(live, {
+		inst = inst, root = root, parts = parts, looks = looks, base = base,
+		born = GameClock.Now(), life = life, fade = math.min(fade, life),
+		still = 0, asleep = false,
+	})
+	Shells.Watch()
 end
 
 -- `count` shells out of `gun` (its model), going with `carry` (the
@@ -213,11 +266,7 @@ function Shells.Eject(gun, cfg, count, carry)
 	if not pos then return end
 	carry = carry or Vector3.zero
 	for i = 1, count or 1 do
-		local most = math.clamp(math.floor(tonumber(Config.cl_shells_max) or 120), 1, 500)
-		while #live >= most do
-			local old = table.remove(live, 1)
-			if old and old.inst.Parent then old.inst:Destroy() end
-		end
+		makeRoom()
 		local inst, root, fix = makeShell(cfg)
 		if root then
 			local cf = CFrame.lookAt(pos, pos + out) * CFrame.Angles(0, math.rad(90), 0) * fix
@@ -242,24 +291,7 @@ function Shells.Eject(gun, cfg, count, carry)
 					s:Play()
 				end)
 			end
-			local parts, looks = {}, {}
-			for _, d in ipairs(inst:IsA("BasePart") and { inst } or {}) do table.insert(parts, d) end
-			for _, d in ipairs(inst:GetDescendants()) do
-				if d:IsA("BasePart") then
-					table.insert(parts, d)
-				elseif d:IsA("Decal") or d:IsA("Texture") then
-					table.insert(looks, d)
-				end
-			end
-			local base = {}
-			for _, d in ipairs(parts) do base[d] = d.Transparency end
-			for _, d in ipairs(looks) do base[d] = d.Transparency end
-			table.insert(live, {
-				inst = inst, root = root, parts = parts, looks = looks, base = base,
-				born = GameClock.Now(), life = cfg.life, fade = math.min(cfg.fade, cfg.life),
-				still = 0, asleep = false,
-			})
-			Shells.Watch()
+			keep(inst, root, cfg.life, cfg.fade)
 		end
 	end
 end
@@ -300,9 +332,125 @@ function Shells.Reloaded(stats)
 	later(side.delay, function() Shells.Eject(ownGun(), cfg, side.count, ownCarry()) end)
 end
 
+--=====================================================================
+-- MAGAZINE DROP
+--=====================================================================
+
+-- A mag is lighter than brass for its size, grips and bounces a little.
+local MAG_PHYSICS = PhysicalProperties.new(2.5, 0.6, 0.15, 1, 1)
+local MAG_WORDS = { "magazine", "mag", "clip", "drum" }
+local NOT_MAG = { "release", "catch", "well", "button", "lever", "magnif", "magnet" }
+
+-- A weapon's mag drop, filled in; nil when it drops none.
+function Shells.MagOf(stats)
+	local m = type(stats) == "table" and stats.magDrop
+	if m == true then m = {} end
+	if type(m) ~= "table" then return nil end
+	return {
+		marker = type(m.marker) == "string" and m.marker ~= "" and m.marker or nil,
+		part = type(m.part) == "string" and m.part ~= "" and m.part or nil,
+		speed = tonumber(m.speed) or 1.5,
+		life = math.clamp(tonumber(m.life) or 20, 0.5, 300),
+		fade = math.max(tonumber(m.fade) or 1.5, 0),
+	}
+end
+
+local function isMagName(name)
+	name = string.lower(name)
+	for _, w in ipairs(NOT_MAG) do
+		if string.find(name, w, 1, true) then return false end
+	end
+	for _, w in ipairs(MAG_WORDS) do
+		if string.find(name, w, 1, true) then return true end
+	end
+	return false
+end
+Shells.IsMagName = isMagName
+
+local function volumeOf(inst)
+	if inst:IsA("BasePart") then return inst.Size.X * inst.Size.Y * inst.Size.Z end
+	local v = 0
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then v += d.Size.X * d.Size.Y * d.Size.Z end
+	end
+	return v
+end
+
+-- The mag in a gun model: the one named, or found -- a moving part's joint
+-- named Mag... (the part it moves, or the mag Model that part heads), else
+-- the biggest Model or part named like a mag.
+function Shells.MagIn(gun, name)
+	if not gun then return nil end
+	if name then
+		local found = gun:FindFirstChild(name, true)
+		if found and (found:IsA("Model") or found:IsA("BasePart")) then return found end
+		return nil
+	end
+	for _, d in ipairs(gun:GetDescendants()) do
+		if d:IsA("Motor6D") and isMagName(d.Name) and d.Part1 and d.Part1:IsDescendantOf(gun) then
+			local holder = d.Part1.Parent
+			if holder and holder:IsA("Model") and holder ~= gun and isMagName(holder.Name) then return holder end
+			return d.Part1
+		end
+	end
+	local best, bestV = nil, -1
+	for _, d in ipairs(gun:GetDescendants()) do
+		if (d:IsA("Model") or d:IsA("BasePart")) and isMagName(d.Name) then
+			local v = volumeOf(d) * (d:IsA("Model") and 1.01 or 1)   -- a Model over a part of it
+			if v > bestV then best, bestV = d, v end
+		end
+	end
+	return best
+end
+
+-- A copy of `gun`'s mag, falling from where it is now, going with `carry`.
+function Shells.DropMag(gun, mcfg, carry)
+	if Config.cl_magdrop == false or not (gun and mcfg) then return end
+	local mag = Shells.MagIn(gun, mcfg.part)
+	if not mag then return end
+	local look = mag:Clone()
+	if not look then return end   -- not Archivable
+	local all = look:GetDescendants()
+	if look:IsA("BasePart") then table.insert(all, look) end
+	for _, d in ipairs(all) do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") or d:IsA("Constraint") or d:IsA("Script")
+			or d:IsA("LocalScript") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("Light") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.LocalTransparencyModifier = 0
+		end
+	end
+	makeRoom()
+	local inst, root = wrap(look, MAG_PHYSICS, false, "Mag")
+	inst.Parent = getFolder()
+	local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
+	root.AssemblyLinearVelocity = (carry or Vector3.zero) + Vector3.new(0, -mcfg.speed, 0) + jitter
+	root.AssemblyAngularVelocity = Vector3.new(math.random() * 4 - 2, math.random() * 4 - 2, math.random() * 4 - 2)
+	keep(inst, root, mcfg.life, mcfg.fade)
+end
+
+-- YOUR RELOAD finishing: the mag, unless the Reload animation's event drops it.
+function Shells.ReloadFinished(stats)
+	local mag = Shells.MagOf(stats)
+	if not mag or mag.marker then return end
+	Shells.DropMag(ownGun(), mag, ownCarry())
+end
+
 -- SOMEONE ELSE'S shot or reload ("Fire" / "Reload"), from `model` (their
 -- puppet or an NPC's), with no animation event to wait for.
 function Shells.Remote(model, stats, kind)
+	-- Their mag, as their reload finishes (no event to wait for): still the
+	-- gun they started it with.
+	local mag = kind == "Reload" and Shells.MagOf(stats) or nil
+	if mag and not mag.marker and model then
+		local holding = model:FindFirstChild("Holding")
+		local seconds = tonumber(type(stats) == "table" and stats.reloadTime) or 2
+		if holding then
+			GameClock.Delay(seconds, function()
+				if holding.Parent == model then Shells.DropMag(holding, mag) end
+			end)
+		end
+	end
 	local cfg = Shells.Of(stats)
 	local side = cfg and (kind == "Reload" and cfg.reload or cfg.fire)
 	if not side or side.marker or not model then return end
@@ -313,8 +461,36 @@ end
 -- "viewmodel", "self" (your body) or "remote"; `model` the puppet for a
 -- remote one. Called by Visuals each time it loads a weapon's set.
 function Shells.Hook(tracks, stats, whose, model)
+	if type(tracks) ~= "table" then return end
+	-- The mag, at the Reload animation's event.
+	local mag = Shells.MagOf(stats)
+	local reload = tracks.Reload
+	if mag and mag.marker and reload and not magHooked[reload] then
+		magHooked[reload] = true
+		local function drop()
+			local gun, carry = nil, nil
+			if whose == "viewmodel" then
+				if State.isThirdPerson then return end
+				gun, carry = ownGun(), ownCarry()
+			elseif whose == "self" then
+				if not State.isThirdPerson then return end
+				gun, carry = ownGun(), ownCarry()
+			else
+				gun = model and model:FindFirstChild("Holding")
+			end
+			Shells.DropMag(gun, mag, carry)
+		end
+		pcall(function()
+			reload:GetMarkerReachedSignal(mag.marker):Connect(drop)
+		end)
+		pcall(function()
+			reload.KeyframeReached:Connect(function(keyframe)
+				if keyframe == mag.marker then drop() end
+			end)
+		end)
+	end
 	local cfg = Shells.Of(stats)
-	if not (cfg and type(tracks) == "table") then return end
+	if not cfg then return end
 	for name, track in pairs(tracks) do
 		local side = (FIRE_TRACKS[name] and cfg.fire) or (name == "Reload" and cfg.reload) or nil
 		if side and side.marker and not hooked[track] then

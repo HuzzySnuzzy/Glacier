@@ -397,7 +397,8 @@ Define("cl_bullet_size", 1, FCVAR.CLIENT)                               -- round
 Define("sv_bullet_model", "BulletProjectile", FCVAR.REPLICATED)
 Define("sv_shell_model", "Case", FCVAR.REPLICATED)
 Define("cl_shells", true, FCVAR.CLIENT)                                 -- spent shells thrown from guns that throw them
-Define("cl_shells_max", 120, FCVAR.CLIENT)                              -- most lying around at once; past it the oldest goes
+Define("cl_shells_max", 120, FCVAR.CLIENT)                              -- most lying around at once (dropped mags too); past it the oldest goes
+Define("cl_magdrop", true, FCVAR.CLIENT)                                -- guns that drop their mag on reload drop it
 Define("cl_scope_hold", false, FCVAR.CLIENT)                            -- alt fire zooms only while held (0: each press a step in, then out)
 -- Under the health bar, what last hurt you and how much (Player/Hud).
 Define("cl_hurtinfo", true, FCVAR.CLIENT)

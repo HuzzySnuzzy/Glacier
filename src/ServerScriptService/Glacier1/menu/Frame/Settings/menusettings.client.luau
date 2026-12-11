@@ -1462,6 +1462,7 @@ swatches("cl_tracerColor", "Tracer colour", "The colour of the streak. Exact val
 }, { needs = "cl_tracers", keywords = "color" })
 toggle("cl_shells", "Spent shells", "Guns throw their spent shells, which bounce, settle and fade after a while.", { keywords = "casings brass eject" })
 slider("cl_shells_max", "Most shells at once", "Past this many lying around, the oldest goes first. Settled shells cost almost nothing.", 10, 500, 10, int, { needs = "cl_shells", keywords = "casings brass" })
+toggle("cl_magdrop", "Dropped magazines", "Guns that drop their magazine on reload drop a copy of it, which falls and lies with the shells.", { keywords = "mag magazine reload drop" })
 toggle("cl_bullet_trails", "Bullet trails", "A faint streak behind every round in flight (tracer rounds always glow).", { keywords = "ballistic projectile" })
 slider("cl_bullet_size", "Round size", "Rounds in flight drawn this many times their size.", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, { keywords = "bullet" })
 toggle("cl_impactFX", "Impact effects", "What each surface throws up where a shot lands: dust and chips off stone, sparks off metal, splinters off wood, shards off glass, a splash off water.")
