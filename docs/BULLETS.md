@@ -194,13 +194,14 @@ Weapons tab shows a weapon's drop at 100, 300 and 600 studs.
 
 Give a weapon a `scope` and alt fire (`+attack2`) zooms in. Each press goes
 one zoom level further, then out; with `cl_scope_hold`, it's in only while
-held.
+held (Settings, Gameplay: **Scope** Toggle / Hold).
 
 ```lua
 scope = {
 	zoom = { 40, 15 },        -- field of view at each press (or one number)
 	overlay = true,           -- a picture over the screen; false: an iron sight or red dot (the gun stays in view)
 	image = "rbxassetid://",  -- the picture (square, its middle clear); a plain black lens when left out
+	sideBars = true,          -- black past the picture's square, either side; false: the world shows there
 	sensitivity = 0.45,       -- look speed while in, times this
 	spread = 0.25,            -- inaccuracy while in, times this
 	hipSpread = 4,            -- inaccuracy out of it, times this
@@ -211,8 +212,12 @@ scope = {
 ```
 
 **While in:**
-- The crosshair is hidden.
+- The crosshair is hidden; a charge weapon's charge bar (and the rogue's
+  stealth bar) stays, over the picture.
 - The view narrows smoothly and the mouse slows.
+- The view holds steady: the camera bob and strafe roll shrink by as much
+  as the zoom magnifies them, and the eye stops following the body's
+  animated head.
 - With an overlay, the gun is hidden behind the picture.
 
 **Animations and sounds**, each only if the weapon has it:

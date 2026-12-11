@@ -67,7 +67,14 @@ local function hasSound(stats, name)
 	return type(stats) == "table" and type(stats.sounds) == "table" and stats.sounds[name] ~= nil
 end
 
--- The overlay: the weapon's picture, or a black lens with a fine cross.
+-- The overlay: the weapon's picture, or a black lens with a fine cross --
+-- square in the middle of the screen, black beyond it either side (the
+-- scope's sideBars; off, the world shows there).
+--
+-- The lens's black corners are a stroke just wide enough to reach the
+-- square's corners (a quarter of its width), not a screen-wide one: a
+-- stroke thousands of pixels thick drew unreliably and flickered.
+local LENS = 0.94          -- the clear circle, of the square
 local function buildGui()
 	if gui then return end
 	gui = Instance.new("ScreenGui")
@@ -78,20 +85,30 @@ local function buildGui()
 	gui.Enabled = false
 	gui.Parent = plr:WaitForChild("PlayerGui")
 
-	-- The plain lens: a clear circle, black round it (a stroke as wide as
-	-- the screen), and a fine cross.
+	-- The square everything is laid in, centred; the bars fill past it.
+	local square = Instance.new("Frame")
+	square.Name = "Square"
+	square.AnchorPoint = Vector2.new(0.5, 0.5)
+	square.Position = UDim2.fromScale(0.5, 0.5)
+	square.BackgroundTransparency = 1
+	square.ClipsDescendants = true
+	square.Parent = gui
+
+	-- The plain lens: a clear circle, black to the square's edges, a fine cross.
 	lens = Instance.new("Frame")
 	lens.Name = "Lens"
 	lens.AnchorPoint = Vector2.new(0.5, 0.5)
 	lens.Position = UDim2.fromScale(0.5, 0.5)
+	lens.Size = UDim2.fromScale(LENS, LENS)
 	lens.BackgroundTransparency = 1
-	lens.Parent = gui
+	lens.Parent = square
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0.5, 0)
 	round.Parent = lens
 	local edge = Instance.new("UIStroke")
-	edge.Thickness = 3000
+	edge.Name = "Edge"
 	edge.Color = Color3.new(0, 0, 0)
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	edge.Parent = lens
 	for _, horizontal in ipairs({ true, false }) do
 		local line = Instance.new("Frame")
@@ -103,42 +120,61 @@ local function buildGui()
 		line.Parent = lens
 	end
 
-	-- The weapon's own picture: square in the middle, black either side.
+	-- The weapon's own picture, filling the square.
 	picture = Instance.new("ImageLabel")
 	picture.Name = "Picture"
 	picture.AnchorPoint = Vector2.new(0.5, 0.5)
 	picture.Position = UDim2.fromScale(0.5, 0.5)
+	picture.Size = UDim2.fromScale(1, 1)
 	picture.BackgroundTransparency = 1
 	picture.ScaleType = Enum.ScaleType.Fit
-	picture.Parent = gui
+	picture.Parent = square
+
+	-- Black either side of the square (top and bottom on a tall screen).
 	sides = {}
-	for i = 1, 2 do
+	for i = 1, 4 do
 		local side = Instance.new("Frame")
+		side.Name = "Bar" .. i
 		side.BorderSizePixel = 0
 		side.BackgroundColor3 = Color3.new(0, 0, 0)
-		side.AnchorPoint = Vector2.new(i == 1 and 0 or 1, 0)
-		side.Position = UDim2.fromScale(i == 1 and 0 or 1, 0)
 		side.Parent = gui
 		sides[i] = side
 	end
 end
 
+local laidFor = nil   -- the screen size and look the overlay was last laid out for
+
 local function showOverlay(sc, on)
 	buildGui()
-	gui.Enabled = on
+	if gui.Enabled ~= on then gui.Enabled = on end
 	if not on then return end
 	local view = cam.ViewportSize
-	local square = math.min(view.X, view.Y)
 	local useImage = sc.image ~= nil
+	local key = ("%d|%d|%s|%s|%s"):format(view.X, view.Y, tostring(sc.image), tostring(useImage), tostring(sc.sideBars))
+	if laidFor == key then return end   -- laid out already: nothing to move
+	laidFor = key
+
+	local size = math.floor(math.min(view.X, view.Y))
+	local square = gui:FindFirstChild("Square")
+	square.Size = UDim2.fromOffset(size, size)
 	lens.Visible = not useImage
-	lens.Size = UDim2.fromOffset(square * 0.94, square * 0.94)
+	-- From the circle (0.47 of the square out) past the corner (0.707).
+	lens:FindFirstChild("Edge").Thickness = math.ceil(size * 0.25)
 	picture.Visible = useImage
-	for _, side in ipairs(sides) do side.Visible = useImage end
-	if useImage then
-		picture.Image = sc.image
-		picture.Size = UDim2.fromOffset(square, square)
-		local bar = math.max((view.X - square) / 2, 0) + 1
-		for _, side in ipairs(sides) do side.Size = UDim2.fromOffset(bar, view.Y) end
+	if useImage then picture.Image = sc.image end
+
+	-- Left, right, top, bottom of the square, each a pixel over its edge.
+	local sideW = math.max(math.ceil((view.X - size) / 2), 0) + 1
+	local sideH = math.max(math.ceil((view.Y - size) / 2), 0) + 1
+	local layout = {
+		{ Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.new(0, sideW, 1, 0) },
+		{ Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.new(0, sideW, 1, 0) },
+		{ Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.new(1, 0, 0, sideH) },
+		{ Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.new(1, 0, 0, sideH) },
+	}
+	for i, side in ipairs(sides) do
+		side.AnchorPoint, side.Position, side.Size = layout[i][1], layout[i][2], layout[i][3]
+		side.Visible = sc.sideBars and ((i <= 2 and view.X > size) or (i > 2 and view.Y > size))
 	end
 end
 
@@ -266,7 +302,7 @@ function Scope.Update(deltaTime)
 		State.scopeSensitivity = nil
 		State.scoped = false
 		State.scopeHideViewmodel = false
-		if gui then gui.Enabled = false end
+		if gui and gui.Enabled then gui.Enabled = false end
 	end
 end
 

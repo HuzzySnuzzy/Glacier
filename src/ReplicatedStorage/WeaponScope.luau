@@ -5,8 +5,10 @@
 
 local WeaponScope = {}
 
--- { levels = { fov, ... }, overlay, image, sensitivity, spread, hipSpread,
--- time, unscopeOnFire, hideViewmodel }, or nil when the weapon has none.
+-- { levels = { fov, ... }, overlay, image, sideBars, sensitivity, spread,
+-- hipSpread, time, unscopeOnFire, hideViewmodel }, or nil when the weapon
+-- has none. sideBars: the overlay blacks out the screen beyond its square
+-- (true, the default) or leaves the world showing there (false).
 function WeaponScope.Of(stats)
 	local sc = type(stats) == "table" and stats.scope
 	if type(sc) ~= "table" then return nil end
@@ -25,6 +27,7 @@ function WeaponScope.Of(stats)
 		levels = levels,
 		overlay = overlay,
 		image = type(sc.image) == "string" and sc.image ~= "" and sc.image or nil,
+		sideBars = sc.sideBars ~= false,
 		sensitivity = math.clamp(tonumber(sc.sensitivity) or (overlay and 0.45 or 0.7), 0.05, 2),
 		spread = math.max(tonumber(sc.spread) or (overlay and 0.25 or 0.6), 0),
 		hipSpread = math.max(tonumber(sc.hipSpread) or 1, 0),

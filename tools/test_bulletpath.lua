@@ -305,6 +305,8 @@ do
 	check(WeaponScope.SpreadScale({ scope = { hipSpread = 4 } }, false) == 4, "out of the scope: hipSpread")
 	check(WeaponScope.SpreadScale({}, true) == 1, "no scope: spread unchanged")
 	check(WeaponScope.Of({ scope = { zoom = 500 } }).levels[1] == 120, "a zoom is kept to 120 or less")
+	check(sniper.sideBars == true and WeaponScope.Of({ scope = { sideBars = false } }).sideBars == false,
+		"side bars: on unless the weapon turns them off")
 end
 
 -- 9. Impact effects: every surface's numbers make valid emitters (a range

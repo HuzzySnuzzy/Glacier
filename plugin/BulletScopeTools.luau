@@ -514,6 +514,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		end)
 		UI.Label(r5, "square, the middle clear", { width = UDim.new(1, -320), dim = true, small = true })
 		boolRow(sec, text, "scope.hideViewmodel", true, "the gun out of sight while in", deps, ctx)
+		boolRow(sec, text, "scope.sideBars", true, "black past the picture's square, either side; off: the world shows there", deps, ctx)
 	end
 	numberRow(sec, text, "scope.sensitivity", overlay and "0.45" or "0.7", "look speed while in, times this", deps, ctx)
 	numberRow(sec, text, "scope.spread", overlay and "0.25" or "0.6", "inaccuracy while in, times this", deps, ctx)

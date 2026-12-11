@@ -151,8 +151,6 @@ local function hiddenNow()
 	if Input.IsModal() then return true end
 	if State.inVehicle == true and Config.cl_vehicle_crosshair ~= true then return true end
 	if State.isThirdPerson and Config.cl_crosshair_thirdperson == false then return true end
-	-- Looking through a scope (Player/Scope): it has its own.
-	if State.scoped == true then return true end
 	return false
 end
 
@@ -367,6 +365,25 @@ function Crosshair.Update(deltaTime)
 
 	local viewport = cam.ViewportSize
 	local cx, cy = viewport.X / 2, viewport.Y / 2
+
+	-- LOOKING THROUGH A SCOPE (Player/Scope): it has its own cross, so none
+	-- of ours -- but a charge weapon's charge and the rogue's stealth bars
+	-- stay, under the middle, over the scope's picture (DisplayOrder 50 >
+	-- the scope's 45).
+	if State.scoped == true then
+		for _, f in ipairs({ top, bottom, left, right, dot }) do
+			f.Visible = false
+		end
+		for _, f in ipairs({ hitTop, hitBottom, hitLeft, hitRight }) do
+			f.BackgroundTransparency = 1
+			f.Outline.Transparency = 1
+		end
+		thirdAt, thirdScale = nil, nil
+		State.thirdAimHidden = false
+		updateCharge(cx, cy)
+		updateStealth(cx, cy)
+		return
+	end
 
 	-- THIRD PERSON: drawn where the shot would land, eased so the trace
 	-- crossing an edge does not flick it across the screen.

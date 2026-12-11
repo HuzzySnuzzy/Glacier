@@ -1157,7 +1157,6 @@ slider("m_pitch", "Vertical multiplier", "Scales up and down only.", 0.25, 3, 0.
 section("Behaviour")
 toggle("m_invert", "Reverse mouse", "Pushing the mouse forward looks down.", { keywords = "invert y" })
 toggle("m_filter", "Mouse filter", "Averages each movement with the one before. Smoother, and half a frame later.", { keywords = "smoothing" })
-toggle("cl_scope_hold", "Hold to scope", "Alt fire zooms in only while it is held. Off: each press zooms in a step, then out.", { keywords = "zoom aim ads sniper" })
 
 newPage("keys", "Keys", "What each key does. Every action can have several keys, keyboard and controller alike.")
 section("How keys behave")
@@ -1234,6 +1233,10 @@ note("Default layout: RT fire, LT aim, A jump, B crouch, X reload, Y use, RB / L
 newPage("gameplay", "Gameplay", "How the game responds to you: weapons, using things, and how movement feels.")
 section("Weapons")
 toggle("wp_autoReloadOnEmpty", "Reload when empty", "Reloads on its own when the magazine runs out. Off, as in CS: an empty gun clicks until you press reload.", { keywords = "auto reload" })
+choice("cl_scope_hold", "Scope", "Toggle: each press of alt fire zooms in a step, and past the last, out. Hold: zoomed in only while you hold it.", {
+	{ label = "Toggle", value = false },
+	{ label = "Hold", value = true },
+}, { keywords = "zoom aim ads sniper scope hold toggle alt fire" })
 section("Using things")
 toggle("cl_useLos", "Must see it to use it", "You can only use what you can see, rather than reaching through the wall it is behind.", { keywords = "line of sight use" })
 slider("cl_useSlack", "Aim forgiveness", "Studs of slack around a thing's own size. Higher is easier to point at, and quicker to grab the wrong one of two side by side.", 0, 5, 0.1, two, { keywords = "use reach" })

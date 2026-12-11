@@ -628,10 +628,20 @@ local function applyViewmodelClothing(viewmodel)
 		if hasPants then hasPants:Destroy() end
 		pants:Clone().Parent = viewmodel
 	end
+	-- Only when they differ: replaced every second, the arms blinked.
 	if colors then
 		local existing = viewmodel:FindFirstChild("Body Colors")
-		if existing then existing:Destroy() end
-		colors:Clone().Parent = viewmodel
+		local same = existing ~= nil
+		if existing then
+			for _, prop in ipairs({ "HeadColor3", "TorsoColor3", "LeftArmColor3", "RightArmColor3",
+				"LeftLegColor3", "RightLegColor3" }) do
+				if existing[prop] ~= colors[prop] then same = false break end
+			end
+		end
+		if not same then
+			if existing then existing:Destroy() end
+			colors:Clone().Parent = viewmodel
+		end
 	end
 
 	return true
@@ -2157,7 +2167,9 @@ function Visuals.Update(deltaTime)
 		targetCamHeight = proneH
 	else
 		targetCamHeight = standH + (duckH - standH) * (State.duckFraction or 0)
-		local head = Config.mv_camAtHead ~= false and puppet:FindFirstChild("Head")
+		-- Not through a scope: the head sways with every idle and breath,
+		-- and zoomed in that sway shook the whole view.
+		local head = Config.mv_camAtHead ~= false and not State.scopeFov and puppet:FindFirstChild("Head")
 		if head and head:IsA("BasePart") then
 			-- From the root placed above, so it is this frame's pose; the root
 			-- sits (offset) above the hull's centre.
@@ -2233,8 +2245,17 @@ function Visuals.Update(deltaTime)
 	-- (cl_rollangle); eased here, so a change of strafe direction leans the
 	-- view over rather than flipping it.
 	rollShown += ((State.cameraRoll or 0) - rollShown) * (1 - math.exp(-8 * deltaTime))
-	if math.abs(rollShown) > 1e-3 then
-		baseCamCFrame = baseCamCFrame * CFrame.Angles(0, 0, -math.rad(rollShown))
+	-- THROUGH A SCOPE every turn of the view is magnified by the zoom, so
+	-- the motion the view makes on its own -- the strafe roll, the camera
+	-- bob -- is scaled down by as much: it moves across the screen as far
+	-- zoomed in as out, instead of shaking it.
+	local steady = 1
+	if State.scopeFov then
+		local base = math.rad(math.clamp(tonumber(Config.fov) or 70, 1, 120))
+		steady = math.clamp(math.tan(math.rad(State.scopeFov) / 2) / math.tan(base / 2), 0, 1)
+	end
+	if math.abs(rollShown * steady) > 1e-3 then
+		baseCamCFrame = baseCamCFrame * CFrame.Angles(0, 0, -math.rad(rollShown * steady))
 	end
 	
 	-- SPRINTING WIDENS THE VIEW (cl_sprintFov degrees), by how far past run
@@ -2258,7 +2279,9 @@ function Visuals.Update(deltaTime)
 	else
 		thirdShown = nil   -- next time, it starts where it may be
 		State.thirdCamDist = nil
-		cam.CFrame = baseCamCFrame * ViewBob.camOffset
+		local bob = ViewBob.camOffset
+		if steady < 1 then bob = CFrame.identity:Lerp(bob, steady) end
+		cam.CFrame = baseCamCFrame * bob
 	end
 	updateSelfFade(cam, puppet, bodyScale, deltaTime)
 	guard("underwater", updateUnderwater, cam)
