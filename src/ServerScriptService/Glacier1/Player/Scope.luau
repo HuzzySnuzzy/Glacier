@@ -34,7 +34,8 @@ local State  = require(script.Parent:WaitForChild("State"))
 local Scope = {}
 
 local plr = Players.LocalPlayer
-local cam = workspace.CurrentCamera
+-- Not kept: the camera can be replaced, and a stale one measures nothing.
+local cam = setmetatable({}, { __index = function(_, k) return workspace.CurrentCamera[k] end })
 
 local level = 0          -- 0: out; 1..n: the zoom level
 local progress = 0       -- 0..1, eased in and out
@@ -44,6 +45,7 @@ local rescopeAt = nil    -- a bolt action's way back in: { time, level }
 local signal = nil
 local gui, lens, picture, sides = nil, nil, nil, nil
 local idleTrack = nil
+local thirdBefore = false   -- in third person when the scope went in: back to it when out
 
 -- The weapon's scope settings, filled in; nil when it has none (shared:
 -- the server reads the same numbers).
@@ -287,6 +289,17 @@ function Scope.Update(deltaTime)
 		progress = target > progress and math.min(progress + stepTo, 1) or math.max(progress - stepTo * 1.5, 0)
 	end
 
+	-- THROUGH A SCOPE YOU LOOK FROM YOUR EYE. In third person the zoom
+	-- narrowed the view behind your own head: first person while in, and
+	-- back to third once fully out (unless you switched while in).
+	if level > 0 and State.isThirdPerson then
+		State.isThirdPerson = false
+		thirdBefore = true
+	elseif level == 0 and progress <= 0 and thirdBefore then
+		thirdBefore = false
+		State.isThirdPerson = true
+	end
+
 	-- What the rest reads: the view, the mouse, the crosshair, the gun.
 	if sc and progress > 0 then
 		local base = Config.fov or 70
@@ -304,6 +317,58 @@ function Scope.Update(deltaTime)
 		State.scopeHideViewmodel = false
 		if gui and gui.Enabled then gui.Enabled = false end
 	end
+	Scope.debugLast = { level = level, progress = progress, fov = State.scopeFov, down = down,
+		blocked = blocked and (not sc and "no scope" or not alive and "dead" or State.isReloading and "reloading"
+			or State.isSprinting and "sprinting" or State.inVehicle and "in a vehicle" or "?") or nil }
 end
+
+-- scope_debug [seconds]: what the scope and the camera's field of view do,
+-- frame by frame -- every change to the FOV, what the scope wanted, and
+-- whether it was blocked (sprinting, reloading). For "something fights the
+-- zoom": if the camera's FOV changes more than once a frame, or to a value
+-- the scope did not ask for, something else is writing it.
+Config.Command("scope_debug", {
+	args = { "number?" },
+	help = "log the scope and the camera's field of view for a few seconds (default 3)",
+	run = function(ctx, seconds)
+		local RunService = game:GetService("RunService")
+		local camera = workspace.CurrentCamera
+		local duration = math.clamp(tonumber(seconds) or 3, 0.5, 15)
+		local frames, changes, odd = 0, 0, 0
+		local lines = {}
+		local frameChanges = 0
+		local changeConn = camera:GetPropertyChangedSignal("FieldOfView"):Connect(function()
+			changes += 1
+			frameChanges += 1
+			local want = State.scopeFov
+			if want and math.abs(camera.FieldOfView - want) > 0.01 and #lines < 40 then
+				odd += 1
+				table.insert(lines, ("  FOV set to %.2f while the scope wanted %.2f"):format(camera.FieldOfView, want))
+			end
+		end)
+		local stepConn
+		stepConn = RunService.Heartbeat:Connect(function()
+			frames += 1
+			if frameChanges > 1 and #lines < 40 then
+				table.insert(lines, ("  frame %d: the FOV changed %d times"):format(frames, frameChanges))
+			end
+			frameChanges = 0
+		end)
+		local reply = ctx and type(ctx.reply) == "function" and ctx.reply or print
+		reply(("scope_debug: watching for %.1f s..."):format(duration))
+		task.delay(duration, function()
+			changeConn:Disconnect()
+			stepConn:Disconnect()
+			local d = Scope.debugLast or {}
+			table.insert(lines, 1, ("scope: level %s, progress %.2f, wanted FOV %s, camera FOV %.2f, alt fire %s%s, third person %s, overlay %s"):format(
+				tostring(d.level), d.progress or 0, d.fov and ("%.2f"):format(d.fov) or "none", camera.FieldOfView,
+				d.down and "held" or "up", d.blocked and (", BLOCKED: " .. d.blocked) or "", tostring(State.isThirdPerson),
+				gui and tostring(gui.Enabled) or "never built"))
+			table.insert(lines, 2, ("%d frames, %d FOV changes, %d to something the scope did not ask for"):format(frames, changes, odd))
+			reply(table.concat(lines, "\n"))
+		end)
+		return true
+	end,
+})
 
 return Scope

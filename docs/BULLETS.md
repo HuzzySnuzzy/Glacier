@@ -228,6 +228,13 @@ scope = {
   as the zoom magnifies them, and the eye stops following the body's
   animated head.
 - With an overlay, the gun is hidden behind the picture.
+- In third person it goes to first person while you're in, and back once
+  you're fully out: a zoom from behind your own head showed your head.
+- **Checking it:** `scope_debug [seconds]` watches the scope and the
+  camera's field of view for a few seconds (3 by default) and reports every
+  change to the FOV, any to a value the scope didn't ask for (something
+  else writing it), more than one change in a frame, and whether the scope
+  was being blocked (sprinting, reloading).
 
 **Animations and sounds**, each only if the weapon has it:
 - **Animations:** `ScopeIn`, then `ScopeIdle` (looped) for as long as
