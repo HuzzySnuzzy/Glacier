@@ -34,6 +34,11 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local BulletPath = {}
 
 local MAX_STEPS = 16
+-- The longest single raycast. Roblox's raycasts have a length limit (15,000
+-- studs), and a cast past it finds nothing -- a gun with a range of 100,000
+-- hit no wall, no prop, nothing at all. A longer reach is cast in pieces of
+-- this length, one after another, and reads as one unbroken stretch.
+local MAX_CAST = 5000
 local NUDGE = 0.03
 
 -- Cost per stud through it. Anything unlisted: DEFAULT_DENSITY.
@@ -294,29 +299,44 @@ local function walk(w, from, d, length, segments, minLeft)
 			break
 		end
 		local params = w.params
-		local hit = workspace:Raycast(from, d * left, params)
-		-- THE DEAD are not in the way: straight through, at no cost. (Only
-		-- where the trace leaves things out, as every caller's does.) Nor
-		-- are loose things, which the round pushes as it goes by.
-		local skipped = 0
-		while hit and skipped < 8 and params.FilterType == Enum.RaycastFilterType.Exclude do
-			local corpse = BulletPath.CorpseOf(hit.Instance)
-			local loose = not corpse and BulletPath.LooseOf(hit.Instance) or nil
-			local clip = not (corpse or loose) and BulletPath.IsClip(hit.Instance) and hit.Instance or nil
-			if not (corpse or loose or clip) then break end
-			if loose and BulletPath.OnLoose then
-				pcall(BulletPath.OnLoose, loose, hit.Position, d, w.stats)
+		-- Cast at most MAX_CAST at a time until something is in the way or
+		-- the reach runs out; clear air on the way is one "fly" stretch.
+		local hit
+		repeat
+			local cast = math.min(left, MAX_CAST)
+			hit = workspace:Raycast(from, d * cast, params)
+			-- THE DEAD are not in the way: straight through, at no cost. (Only
+			-- where the trace leaves things out, as every caller's does.) Nor
+			-- are loose things, which the round pushes as it goes by.
+			local skipped = 0
+			while hit and skipped < 8 and params.FilterType == Enum.RaycastFilterType.Exclude do
+				local corpse = BulletPath.CorpseOf(hit.Instance)
+				local loose = not corpse and BulletPath.LooseOf(hit.Instance) or nil
+				local clip = not (corpse or loose) and BulletPath.IsClip(hit.Instance) and hit.Instance or nil
+				if not (corpse or loose or clip) then break end
+				if loose and BulletPath.OnLoose then
+					pcall(BulletPath.OnLoose, loose, hit.Position, d, w.stats)
+				end
+				params = without(params, corpse or loose or clip, w.copied)
+				w.params = params
+				w.copied = true
+				skipped += 1
+				hit = workspace:Raycast(from, d * cast, params)
 			end
-			params = without(params, corpse or loose or clip, w.copied)
-			w.params = params
-			w.copied = true
-			skipped += 1
-			hit = workspace:Raycast(from, d * left, params)
-		end
+			if not hit then
+				local last = segments[#segments]
+				local to = from + d * cast
+				if last and last.kind == "fly" and last.to == from and last.mult == w.mult and last.power == w.power then
+					last.to = to
+				else
+					table.insert(segments, { from = from, to = to, mult = w.mult, dist = w.travelled, kind = "fly", power = w.power })
+				end
+				w.travelled += cast
+				from = to
+				left -= cast
+			end
+		until hit or left <= minLeft
 		if not hit then
-			table.insert(segments, { from = from, to = from + d * left, mult = w.mult, dist = w.travelled, kind = "fly", power = w.power })
-			w.travelled += left
-			from = from + d * left
 			left = 0
 			break
 		end

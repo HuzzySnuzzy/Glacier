@@ -305,6 +305,11 @@ end
 local masked = {}     -- [asset id] = masked content id | false (could not be copied)
 local maskReason = {} -- [asset id] = why the copy failed
 local maskWaiters = {} -- [asset id] = { callback, ... } while a copy is being made
+-- Making a copy is Studio's alone (RegisterKeyframeSequence): in a live
+-- game, or a test session Roblox does not count as Studio, it fails for
+-- every pose. The first such failure is said once and sets this; after it
+-- no copy is tried and nothing more is said -- the poses play whole.
+local masksUnavailable = nil
 
 local function isStancePose(name)
 	return name == "HumanoidRootPart" or name == "Torso" or name == "UpperTorso"
@@ -340,6 +345,10 @@ local function requestMask(assetId, callback)
 		-- copy that will not register -- and any failure must still answer
 		-- the callbacks, or the layer waits for it forever.
 		local ok, err = pcall(function()
+			if masksUnavailable then
+				why = masksUnavailable
+				return
+			end
 			local sequence = KeyframeSequenceProvider:GetKeyframeSequenceAsync(assetId)
 			local armsKept = 0
 			for _, keyframe in ipairs(sequence:GetKeyframes()) do
@@ -359,11 +368,21 @@ local function requestMask(assetId, callback)
 			end
 			result = KeyframeSequenceProvider:RegisterKeyframeSequence(sequence)
 		end)
-		if not ok then why = tostring(err) end
+		if not ok then
+			why = tostring(err)
+			if why:find("only be called in Studio", 1, true) then
+				masksUnavailable = "arms-only copies can only be made in Studio"
+				why = masksUnavailable
+				warnOnce("mask_studio", "Arms-only weapon poses can only be made in Studio -- " ..
+					"here the third-person body plays them whole (cl_puppetArmsOnly).")
+			end
+		end
 		if type(result) ~= "string" then
 			result = false
-			warnOnce("mask_" .. assetId, "Could not make an arms-only copy of %s (%s) -- " ..
-				"the third-person body plays it whole instead.", assetId, why or "no copy")
+			if why ~= masksUnavailable then
+				warnOnce("mask_" .. assetId, "Could not make an arms-only copy of %s (%s) -- " ..
+					"the third-person body plays it whole instead.", assetId, why or "no copy")
+			end
 		end
 		maskReason[assetId] = why
 		masked[assetId] = result
@@ -379,7 +398,7 @@ end
 -- which is what leaving it out looked like. `onReady` runs once every
 -- pending copy has answered, for the caller to load the set again.
 local function armsOnly(defs, onReady)
-	if Config.cl_puppetArmsOnly == false then return defs end
+	if Config.cl_puppetArmsOnly == false or masksUnavailable then return defs end
 	local out, waiting = {}, 0
 	local function arrived()
 		waiting -= 1

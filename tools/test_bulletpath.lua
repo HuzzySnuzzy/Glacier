@@ -105,7 +105,10 @@ local function rayBox(o, d, w)
 end
 
 workspace = {}
+-- As Roblox: a ray longer than its limit finds nothing.
+local RAY_LIMIT = 15000
 function workspace:Raycast(origin, dir, params)
+	if dir.Magnitude > RAY_LIMIT then return nil end
 	local best, bestT, bestN = nil, math.huge, nil
 	for _, w in ipairs(walls) do
 		local include = params.FilterType == "Include"
@@ -250,6 +253,27 @@ do
 	-- The same through the hitscan trace.
 	local segs = BulletPath.Trace(vec(0, 0, 0), vec(1, 0, 0), 100, { range = 100, slot = "primary", damage = 33, penetration = 2.5 }, params(), 1)
 	check(#segs == 2 and segs[1].kind == "pierce" and segs[2].kind == "end", "the hitscan trace: pierce, then end")
+end
+
+-- 4b. A very long reach (a railgun's 100,000): past Roblox's ray limit, it
+-- is cast in pieces and still finds what is in the way, near or far.
+do
+	walls = {}
+	wall("Near", vec(30, -2, -2), vec(31, 2, 2), "Concrete")
+	local stats = { range = 100000, slot = "primary", damage = 550, penetration = 0 }
+	local segs = BulletPath.Trace(vec(0, 0, 0), vec(1, 0, 0), 100000, stats, params(), 1)
+	local last = segs[#segs]
+	check(last and last.hit and near(last.to.X, 30, 1e-6), "a 100,000-stud reach hits a wall 30 studs off")
+	walls = {}
+	wall("Far", vec(23000, -2, -2), vec(23001, 2, 2), "Concrete")
+	segs = BulletPath.Trace(vec(0, 0, 0), vec(1, 0, 0), 100000, stats, params(), 1)
+	last = segs[#segs]
+	check(last and last.hit and near(last.to.X, 23000, 1e-3), "and one 23,000 studs off")
+	check(#segs == 2 and segs[1].kind == "fly", "the clear air before it is one stretch")
+	walls = {}
+	segs = BulletPath.Trace(vec(0, 0, 0), vec(1, 0, 0), 100000, stats, params(), 1)
+	last = segs[#segs]
+	check(last and not last.hit and near(last.to.X, 100000, 1e-3), "with nothing in the way it flies its whole reach")
 end
 
 -- 5. Grazing metal with a sure ricochet: it glances off, slower.
