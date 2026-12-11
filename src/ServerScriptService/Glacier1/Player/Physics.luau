@@ -673,6 +673,15 @@ function Physics.Step(deltaTime)
 	local puppet = State.playerPuppet
 	if not body or not puppet then return end
 
+	-- A velocity that is not a number, or endless, stops dead here: from
+	-- one bad push (a knockback, a divide by zero) it would carry into every
+	-- position, sound and packet after it.
+	local v0 = State.velocity
+	if typeof(v0) == "Vector3" and not (v0.Magnitude < 1e5) then
+		warn(("[Physics] velocity %s reset -- something pushed you by a non-finite amount"):format(tostring(v0)))
+		State.velocity = Vector3.zero
+	end
+
 	-- A new body starts with no fall behind it. Killed in mid-air, the last
 	-- one's fall speed would otherwise be judged on the new one's first
 	-- touch of the ground: fall damage for spawning.

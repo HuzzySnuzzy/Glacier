@@ -865,6 +865,9 @@ function Sounds.Update(deltaTime)
 
 	local vel = State.velocity or Vector3.zero
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+	-- Not a number, endless, or absurd: no steps at all. The stride loop
+	-- below counts strides covered, and an endless speed never ran out.
+	if not (speed < 1e4) then speed = 0 end
 
 	-- ---- discrete events ----
 	for _, e in ipairs(queue) do
@@ -1019,7 +1022,10 @@ function Sounds.Update(deltaTime)
 			-- rather than being a timer, so steps stay in time at any pace.
 			strideAccum += speed * deltaTime
 			-- A sprint's stride is shorter for its pace: quicker steps.
-			local strideLen = (Config.cl_strideLength or 4.5) / ((def and def.rate) or 1)
+			local strideLen = math.max((tonumber(Config.cl_strideLength) or 4.5) / ((def and def.rate) or 1), 0.25)
+			-- Two steps a frame at most: a teleport or a hitch is not a
+			-- drum roll of footsteps.
+			if strideAccum > strideLen * 2 then strideAccum = strideLen * 2 end
 			while strideAccum >= strideLen do
 				strideAccum -= strideLen
 				if not silent then
