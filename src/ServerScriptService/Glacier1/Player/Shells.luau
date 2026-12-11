@@ -165,17 +165,8 @@ local function makeShell(cfg)
 		if d:IsA("Script") or d:IsA("LocalScript") then d:Destroy() end
 	end
 
-	-- The outline, in the look's own pivot space (the space `fix` is in).
-	local boxCF, boxSize
-	if look:IsA("BasePart") then
-		boxCF, boxSize = look.CFrame, look.Size
-	else
-		boxCF, boxSize = look:GetBoundingBox()
-		if look.PrimaryPart == nil then
-			-- Its pivot as the box's, so `fix` still holds.
-			boxCF = look:GetPivot().Rotation + boxCF.Position
-		end
-	end
+	-- The outline, turned as the look's pivot is (the space `fix` is in).
+	local boxCF, boxSize = ModelAxis.Box(look)
 
 	local shell = Instance.new("Model")
 	shell.Name = "Shell"

@@ -43,6 +43,43 @@ function ModelAxis.Extent(inst)
 	return hi - lo
 end
 
+-- Its outline as a box turned as its pivot is: (CFrame, size).
+function ModelAxis.Box(inst)
+	if inst:IsA("BasePart") then return inst.CFrame, inst.Size end
+	local pivot = inst:GetPivot()
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	local any = false
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then
+			any = true
+			local cf = pivot:ToObjectSpace(d.CFrame)
+			local h = d.Size / 2
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sy in ipairs({ -1, 1 }) do
+					for _, sz in ipairs({ -1, 1 }) do
+						local c = cf:PointToWorldSpace(Vector3.new(h.X * sx, h.Y * sy, h.Z * sz))
+						lo, hi = lo:Min(c), hi:Max(c)
+					end
+				end
+			end
+		end
+	end
+	if not any then return pivot, Vector3.zero end
+	return pivot * CFrame.new((lo + hi) / 2), hi - lo
+end
+
+-- A PrimaryPart for a model that has none, WITHOUT moving its pivot.
+-- Setting PrimaryPart on its own moves the pivot onto that part, turned
+-- as the part is: a model built with its pivot set in Studio then turned
+-- by the difference everywhere it was placed (a round flew downwards).
+function ModelAxis.SetPrimary(model, part)
+	if not (model:IsA("Model") and part) then return end
+	local pivot = model:GetPivot()
+	model.PrimaryPart = part
+	part.PivotOffset = part.CFrame:ToObjectSpace(pivot)
+end
+
 -- The model's (or part's) long axis, a unit vector in its own pivot space.
 function ModelAxis.Long(inst)
 	local said = inst:GetAttribute("ForwardAxis")

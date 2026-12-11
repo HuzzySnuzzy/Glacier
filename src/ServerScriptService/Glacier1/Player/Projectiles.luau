@@ -88,7 +88,7 @@ local function makeVisual(stats)
 				end
 			end
 			if copy:IsA("Model") and not copy.PrimaryPart then
-				copy.PrimaryPart = copy:FindFirstChildWhichIsA("BasePart", true)
+				ModelAxis.SetPrimary(copy, copy:FindFirstChildWhichIsA("BasePart", true))
 			end
 			if not copy:IsA("Model") or copy.PrimaryPart then
 				copy.Parent = getFolder()

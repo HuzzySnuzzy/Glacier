@@ -126,7 +126,7 @@ local function makeVisual(stats, tracer, tcfg)
 			for _, p in ipairs(parts) do
 				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 			end
-			if inst:IsA("Model") and not inst.PrimaryPart then inst.PrimaryPart = parts[1] end
+			if inst:IsA("Model") and not inst.PrimaryPart then ModelAxis.SetPrimary(inst, parts[1]) end
 			root = inst:IsA("BasePart") and inst or inst.PrimaryPart
 			if not root then
 				inst:Destroy()
