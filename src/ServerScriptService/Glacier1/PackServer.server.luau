@@ -546,7 +546,12 @@ local function install(root, source)
 			installMaterials(child, pack)
 		elseif child.Name == "Assets" then
 			for _, asset in ipairs(child:GetChildren()) do
-				if place(asset, ReplicatedStorage, pack, "asset") then
+				-- Assets/Props is a library to build maps from (Dev Tools'
+				-- Props tab): what is put down travels in the map itself, so
+				-- the library stays here rather than going to every player.
+				if asset.Name == "Props" and asset:IsA("Folder") then
+					-- left in the pack
+				elseif place(asset, ReplicatedStorage, pack, "asset") then
 					table.insert(pack.assets, asset.Name)
 				end
 			end

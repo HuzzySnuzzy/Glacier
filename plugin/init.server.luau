@@ -74,8 +74,10 @@ local Editor = require(script.Editor)
 local CodeTab = require(script.CodeTab)
 local WeaponsTab = require(script.WeaponsTab)
 local ProjectileTab = require(script.ProjectileTab)
+local PropPlacer = require(script.PropPlacer)
 
 Maps.Init(plugin)
+PropPlacer.Init(plugin)
 Regions.Init(plugin)
 Behaviors.Init(plugin)
 Packs.Init(plugin)
@@ -98,7 +100,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Check", "Code" }
+local TABS = { "Tag", "Packs", "Maps", "Props", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -1282,7 +1284,11 @@ local function renderBullets()
 	ProjectileTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Check = renderCheck, Code = renderCode }
+local function renderProps()
+	PropPlacer.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+end
+
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Props = renderProps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Check = renderCheck, Code = renderCode }
 
 -- WHERE EACH TAB WAS SCROLLED TO: a button redraws the tab, and the
 -- redraw comes back where it was rather than at the top. Put back once the
@@ -1445,6 +1451,7 @@ end)
 
 plugin.Unloading:Connect(function()
 	pcall(function() require(script.MuzzleTools).StopEdit() end)
+	pcall(function() PropPlacer.Stop() end)
 	pcall(function() require(script.ShotTest).Stop() end)
 	Regions.StopPick()
 	Overlay.SetEnabled(false)

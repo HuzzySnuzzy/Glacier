@@ -91,6 +91,7 @@ Where each part ends up:
 | `Vehicles/<name>`                   | `ReplicatedStorage.Vehicles`, so `vehicle_spawn <name>` finds it |
 | `Systems/<name>`                    | `ReplicatedStorage.PackSystems`, and started (below) |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
+| `Assets/Props/...`                  | nowhere: a library to build maps from (Dev Tools' Props tab); what's put down travels in the map |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
 | `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
 | `Ammo` module                       | `ReplicatedStorage.PackAmmo.<pack>`, merged into AmmoTypes the same way |
