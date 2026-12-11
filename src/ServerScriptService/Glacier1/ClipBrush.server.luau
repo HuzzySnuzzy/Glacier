@@ -56,6 +56,9 @@ local function GenerateWedgeCollision(wedge)
 	-- Visual debugging (Set Transparency to 1 when you are ready to hide them)
 	slopeBrush.Transparency = 1 
 	slopeBrush.Color = Color3.new(1, 0, 0)
+	-- A prop's slope brush (Dev Tools' prop editor) is for bodies only:
+	-- rounds go through it, as through its wedge, to the mesh.
+	if wedge:GetAttribute("PlayerClip") == true then slopeBrush:SetAttribute("PlayerClip", true) end
 	slopeBrush.Parent = wedge.Parent
 end
 

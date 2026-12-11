@@ -32,6 +32,7 @@ local UI = require(script.Parent.UI)
 local History = require(script.Parent.History)
 local Packs = require(script.Parent.Packs)
 local Maps = require(script.Parent.Maps)
+local PropEditor = require(script.Parent.PropEditor)
 
 local PropPlacer = {}
 
@@ -561,6 +562,13 @@ function PropPlacer.Render(body, ctx)
 		show(nil)
 	end
 
+	-- Its collision brushes, drawn by hand (PropEditor).
+	PropEditor.Section(sec, ctx, state.picked, {
+		assetPath = assetPath,
+		beforeStart = function() PropPlacer.Stop() end,
+		afterSave = function(saved) state.picked = saved end,
+	})
+
 	local subs, counts, things = contents()
 	if #state.path > 0 then
 		local back = UI.Row(sec)
@@ -590,6 +598,11 @@ function PropPlacer.Render(body, ctx)
 		local text = many and (inst.Name .. " (" .. t.pack .. ")") or inst.Name
 		local b = UI.Button(grid, text, function()
 			state.picked = inst
+			if PropEditor.Editing() then
+				ctx.setStatus("Picked " .. inst.Name .. " -- Save or Cancel the brushes being edited before placing", true)
+				ctx.rebuild()
+				return
+			end
 			local ok, why = PropPlacer.Start(inst, function() ctx.rebuild() end, function(made)
 				ctx.setStatus(("Put down %s in %s -- click for another, R to turn"):format(inst.Name, made.Parent and made.Parent.Name or "?"))
 			end, function(err)
