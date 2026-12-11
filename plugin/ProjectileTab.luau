@@ -212,14 +212,13 @@ local function testInfo(entry)
 	if get("bullet.model") ~= "false" then
 		info.bulletModel = findAsset(WeaponSource.Unquote(get("bullet.model")) or "BulletProjectile")
 	end
-	local fireSide = get("shells.fire")
-	if fireSide == "true" then
-		info.casesOnFire = 1
-	elseif fireSide then
-		info.casesOnFire = tonumber(string.match(fireSide, "count%s*=%s*(%d+)") or "1") or 1
-	else
-		info.casesOnFire = 0
+	local function countOf(side)
+		if side == "true" then return 1 end
+		if side and side ~= "false" then return tonumber(string.match(side, "count%s*=%s*(%d+)") or "1") or 1 end
+		return 0
 	end
+	info.casesOnFire = countOf(get("shells.fire"))
+	info.casesOnReload = countOf(get("shells.reload"))
 	if get("shells.model") ~= "false" then
 		info.caseModel = findAsset(WeaponSource.Unquote(get("shells.model")) or "Case")
 	end
@@ -264,10 +263,18 @@ local function shotTestSection(body, ctx)
 	if info.thrown then table.insert(notes, "it throws a projectile: no round (its look is the projectile's)") end
 	if not info.gun then table.insert(notes, "no world model found: the shot leaves from the range's start") end
 	if not info.ballistic and not melee and not info.thrown then table.insert(notes, "hitscan (ballistic = false): a tracer, no round") end
-	if info.casesOnFire == 0 then table.insert(notes, "throws no case on a shot (shells.fire)") end
-	UI.Label(sec, ("%s: round %s at %d studs/s, drop %s; case %s x%d"):format(entry.module.Name,
+	if info.casesOnFire == 0 and info.casesOnReload == 0 then table.insert(notes, "throws no cases (shells)") end
+	local cases
+	if info.casesOnFire > 0 then
+		cases = ("x%d on each shot"):format(info.casesOnFire)
+	elseif info.casesOnReload > 0 then
+		cases = ("x%d on reload -- thrown just after the shot here"):format(info.casesOnReload)
+	else
+		cases = "none"
+	end
+	UI.Label(sec, ("%s: round %s at %d studs/s, drop %s; case %s, %s"):format(entry.module.Name,
 		info.bulletModel and info.bulletModel.Name or "sphere", info.bulletSpeed, tostring(info.bulletDrop),
-		info.caseModel and info.caseModel.Name or "cylinder", info.casesOnFire), { small = true })
+		info.caseModel and info.caseModel.Name or "cylinder", cases), { small = true })
 	if #notes > 0 then
 		UI.Label(sec, table.concat(notes, "; "), { small = true, color = "ErrorText" })
 	end

@@ -120,10 +120,22 @@ local function buildScene(info)
 	local gun = info.gun and info.gun:Clone() or nil
 	if gun and gun:IsA("Model") then
 		anchorAll(gun)
-		local forward, up = gunAxes(gun)
-		local localFrame = CFrame.fromMatrix(Vector3.zero, forward, up, forward:Cross(up))
-		local worldFrame = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.xAxis:Cross(Vector3.yAxis))
-		gun:PivotTo(CFrame.new(ORIGIN) * worldFrame * localFrame:Inverse())
+		local grip = gun:FindFirstChild("GripAttachment", true)
+		if grip and grip:IsA("Attachment") then
+			-- AS THE HANDS HOLD IT: the hand's grip faces the way you look,
+			-- its up the world's up (R6's RightGripAttachment, arm raised),
+			-- and the gun's GripAttachment sits on it (WeaponGrip: C0 the
+			-- hand's, C1 the gun's). So: its grip looking down the range,
+			-- up up, at the range's start.
+			local held = CFrame.lookAt(ORIGIN, ORIGIN + Vector3.xAxis, Vector3.yAxis)
+			gun:PivotTo(held * grip.WorldCFrame:ToObjectSpace(gun:GetPivot()))
+		else
+			-- No grip: its muzzle's side forward, its most upright side up.
+			local forward, up = gunAxes(gun)
+			local localFrame = CFrame.fromMatrix(Vector3.zero, forward, up, forward:Cross(up))
+			local worldFrame = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.xAxis:Cross(Vector3.yAxis))
+			gun:PivotTo(CFrame.new(ORIGIN) * worldFrame * localFrame:Inverse())
+		end
 		gun.Parent = folder
 	elseif gun then
 		gun:Destroy()
@@ -252,15 +264,23 @@ function ShotTest.Run(info, opts)
 
 	local function clearShot()
 		if not shot then return end
-		for _, inst in ipairs({ shot.round, shot.case, shot.flash }) do
+		for _, inst in ipairs({ shot.round, shot.flash }) do
 			if inst and inst.Parent then inst:Destroy() end
+		end
+		for _, c in ipairs(shot.cases or {}) do
+			if c.look and c.look.Parent then c.look:Destroy() end
 		end
 		shot = nil
 	end
 
 	local function fire()
 		clearShot()
-		shot = { roundDone = not info.ballistic, caseDone = (info.casesOnFire or 0) <= 0 }
+		-- Cases: on the shot, or -- a weapon that throws its cases on reload
+		-- -- a moment after it, as the reload starts.
+		local onFire = info.casesOnFire or 0
+		local total = onFire > 0 and onFire or (info.casesOnReload or 0)
+		shot = { roundDone = not info.ballistic, cases = {}, casesLeft = total, caseWhen = onFire > 0 and 0 or 0.35,
+			since = 0, caseDone = total <= 0 }
 		-- The round.
 		if info.ballistic then
 			local round, fix = makeRound(info, folder)
@@ -285,33 +305,35 @@ function ShotTest.Run(info, opts)
 			light.Parent = shot.flash
 			shot.flashLeft = 0.05
 		end
-		-- The case, thrown as Player/Shells throws it.
-		if (info.casesOnFire or 0) > 0 then
-			local look, fix, half, offset = makeCase(info, folder)
-			local port, out
-			local att = gun and gun:FindFirstChild("ShellEject", true)
-			if att and att:IsA("Attachment") then
-				port, out = att.WorldPosition, att.WorldAxis
+	end
+
+	-- One case, thrown as Player/Shells throws it (`i` > 1: the rest of a
+	-- handful, slower).
+	local function throwCase(i)
+		local look, fix, half, offset = makeCase(info, folder)
+		local port, out
+		local att = gun and gun:FindFirstChild("ShellEject", true)
+		if att and att:IsA("Attachment") then
+			port, out = att.WorldPosition, att.WorldAxis
+		else
+			local root = gun and (gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart", true))
+			if root then
+				port, out = root.Position + root.CFrame.RightVector * (root.Size.X * 0.3), root.CFrame.RightVector
 			else
-				local root = gun and (gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart", true))
-				if root then
-					port, out = root.Position + root.CFrame.RightVector * (root.Size.X * 0.3), root.CFrame.RightVector
-				else
-					port, out = ORIGIN, Vector3.zAxis
-				end
+				port, out = ORIGIN, Vector3.zAxis
 			end
-			local rng = Random.new()
-			shot.case, shot.caseHalf, shot.caseOffset = look, half, offset
-			shot.cpos = port
-			shot.crot = (CFrame.lookAt(port, port + out) * CFrame.Angles(0, math.rad(90), 0) * fix).Rotation
-			local speed = (info.caseSpeed or 8) * (0.85 + rng:NextNumber() * 0.3)
-			shot.cvel = out * speed + Vector3.new(0, 3 + rng:NextNumber() * 2, 0)
-				+ Vector3.new(rng:NextNumber() - 0.5, rng:NextNumber() - 0.5, rng:NextNumber() - 0.5) * 2
-			shot.cspin = Vector3.new(rng:NextNumber(-10, 10), rng:NextNumber(-10, 10), rng:NextNumber(-10, 10))
-			shot.cstill = 0
-			shot.long = (Axis.Long(info.caseModel or look))
-			place(look, CFrame.new(shot.cpos) * shot.crot * offset)
 		end
+		local rng = Random.new()
+		local c = { look = look, half = half, offset = offset, still = 0, done = false }
+		c.pos = port
+		c.rot = (CFrame.lookAt(port, port + out) * CFrame.Angles(0, math.rad(90), 0) * fix).Rotation
+		local speed = (info.caseSpeed or 8) * (0.85 + rng:NextNumber() * 0.3) * (i > 1 and 0.6 or 1)
+		c.vel = out * speed + Vector3.new(0, 3 + rng:NextNumber() * 2, 0)
+			+ Vector3.new(rng:NextNumber() - 0.5, rng:NextNumber() - 0.5, rng:NextNumber() - 0.5) * 2
+		c.spin = Vector3.new(rng:NextNumber(-10, 10), rng:NextNumber(-10, 10), rng:NextNumber(-10, 10))
+		c.long = (Axis.Long(info.caseModel or look))
+		place(look, CFrame.new(c.pos) * c.rot * offset)
+		table.insert(shot.cases, c)
 	end
 
 	local function nextPass()
@@ -327,8 +349,8 @@ function ShotTest.Run(info, opts)
 			status("Shot test: hitscan -- no round to follow; skipped")
 			return nextPass()
 		end
-		if pass.follow == "case" and (info.casesOnFire or 0) <= 0 then
-			status("Shot test: this weapon throws no case on a shot; skipped")
+		if pass.follow == "case" and (info.casesOnFire or 0) <= 0 and (info.casesOnReload or 0) <= 0 then
+			status("Shot test: this weapon throws no cases; skipped")
 			return nextPass()
 		end
 		status(("Shot test %d/%d: %s"):format(passIndex, #passes, pass.name))
@@ -338,48 +360,48 @@ function ShotTest.Run(info, opts)
 		return true
 	end
 
-	local function stepCase(dt)
-		local h = shot.caseHalf
+	local function stepCase(c, dt)
+		local h = c.half
 		local sub = math.max(1, math.ceil(dt / (1 / 240)))
 		local s = dt / sub
 		for _ = 1, sub do
-			shot.cvel = shot.cvel - (Vector3.new(0, g * s, 0))
-			shot.cpos = shot.cpos + (shot.cvel * s)
-			local spin = shot.cspin
+			c.vel = c.vel - Vector3.new(0, g * s, 0)
+			c.pos = c.pos + c.vel * s
+			local spin = c.spin
 			if spin.Magnitude > 1e-4 then
-				shot.crot = CFrame.fromAxisAngle(spin.Unit, spin.Magnitude * s) * shot.crot
+				c.rot = CFrame.fromAxisAngle(spin.Unit, spin.Magnitude * s) * c.rot
 			end
-			local low = shot.cpos.Y - reachDown(shot.crot, h)
+			local low = c.pos.Y - reachDown(c.rot, h)
 			local grounded = low <= floorY + 0.01
 			if low < floorY then
-				shot.cpos = shot.cpos + (Vector3.new(0, floorY - low, 0))
-				if shot.cvel.Y < 0 then
-					shot.cvel = Vector3.new(shot.cvel.X * 0.7, -shot.cvel.Y * 0.12, shot.cvel.Z * 0.7)
-					shot.cspin = shot.cspin * (0.7)
+				c.pos = c.pos + Vector3.new(0, floorY - low, 0)
+				if c.vel.Y < 0 then
+					c.vel = Vector3.new(c.vel.X * 0.7, -c.vel.Y * 0.12, c.vel.Z * 0.7)
+					c.spin = c.spin * 0.7
 				end
 			end
 			if grounded then
-				local flat = Vector3.new(shot.cvel.X, 0, shot.cvel.Z)
+				local flat = Vector3.new(c.vel.X, 0, c.vel.Z)
 				local slow = 0.8 * g * s
 				flat = flat.Magnitude <= slow and Vector3.zero or flat - flat.Unit * slow
-				shot.cvel = Vector3.new(flat.X, shot.cvel.Y, flat.Z)
-				shot.cspin = shot.cspin * (math.exp(-6 * s))
+				c.vel = Vector3.new(flat.X, c.vel.Y, flat.Z)
+				c.spin = c.spin * math.exp(-6 * s)
 				-- Lying down: its long side laid flat.
-				local longW = shot.crot * shot.long
+				local longW = c.rot * c.long
 				local level = Vector3.new(longW.X, 0, longW.Z)
 				if level.Magnitude > 1e-3 then
-					local target = Axis.Turn(longW.Unit, level.Unit) * shot.crot
-					shot.crot = shot.crot:Lerp(target, 1 - math.exp(-8 * s))
+					local target = Axis.Turn(longW.Unit, level.Unit) * c.rot
+					c.rot = c.rot:Lerp(target, 1 - math.exp(-8 * s))
 				end
-				if shot.cvel.Magnitude < 0.3 and shot.cspin.Magnitude < 0.5 then
-					shot.cstill = shot.cstill + (s)
+				if c.vel.Magnitude < 0.3 and c.spin.Magnitude < 0.5 then
+					c.still = c.still + s
 				else
-					shot.cstill = 0
+					c.still = 0
 				end
 			end
 		end
-		place(shot.case, CFrame.new(shot.cpos) * shot.crot * shot.caseOffset)
-		if shot.cstill > 0.2 then shot.caseDone = true end
+		place(c.look, CFrame.new(c.pos) * c.rot * c.offset)
+		if c.still > 0.2 then c.done = true end
 	end
 
 	local function stepRound(dt)
@@ -403,10 +425,10 @@ function ShotTest.Run(info, opts)
 			local size = info.bulletModel and (Axis.Extent(info.bulletModel) or Vector3.one * 0.1) or Vector3.one * 0.12
 			local L = math.max(size.X, size.Y, size.Z, 0.1)
 			want = CFrame.lookAt(shot.pos - dir * L * 6 + Vector3.new(0, L * 2.2, L * 3.5), shot.pos + dir * L)
-		elseif pass.follow == "case" and shot.case and shot.cpos then
-			local half = shot.caseHalf or Vector3.one * 0.1
-			local L = math.max(half.X, half.Y, half.Z) * 2
-			want = CFrame.lookAt(shot.cpos + Vector3.new(-L * 4, L * 3, L * 7), shot.cpos)
+		elseif pass.follow == "case" and shot.cases[1] then
+			local c = shot.cases[1]
+			local L = math.max(c.half.X, c.half.Y, c.half.Z) * 2
+			want = CFrame.lookAt(c.pos + Vector3.new(-L * 4, L * 3, L * 7), c.pos)
 		else
 			want = CFrame.lookAt(ORIGIN + Vector3.new(1.5, 1.6, 9), ORIGIN + Vector3.new(4, -0.5, 0))
 		end
@@ -440,7 +462,19 @@ function ShotTest.Run(info, opts)
 			if shot.tracerLeft <= 0 and shot.round and shot.round.Parent then shot.round:Destroy() end
 		end
 		if not shot.roundDone and shot.round and shot.round.Parent then stepRound(dt) end
-		if not shot.caseDone and shot.case and shot.case.Parent then stepCase(dt) end
+		shot.since = shot.since + dt
+		if shot.casesLeft > 0 and shot.since >= shot.caseWhen then
+			for i = 1, shot.casesLeft do throwCase(i) end
+			shot.casesLeft = 0
+		end
+		if not shot.caseDone and shot.casesLeft == 0 then
+			local all = true
+			for _, c in ipairs(shot.cases) do
+				if not c.done and c.look.Parent then stepCase(c, dt) end
+				if not c.done then all = false end
+			end
+			shot.caseDone = all
+		end
 		placeCamera(realDt)
 		local finished = shot.roundDone and shot.caseDone
 		if pass.follow == "round" then finished = shot.roundDone end

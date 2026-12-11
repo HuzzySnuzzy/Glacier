@@ -102,14 +102,14 @@ local function lockNew(sec, before, reason, ctx)
 			table.insert(all, child)
 			for _, d in ipairs(all) do
 				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
-					d.TextTransparency = math.max(d.TextTransparency, 0.6)
+					d.TextTransparency = math.max(d.TextTransparency, 0.45)
 					if d:IsA("TextBox") then d.TextEditable = false end
 					if d:IsA("TextButton") then d.AutoButtonColor = false end
 				elseif d:IsA("ImageLabel") or d:IsA("ImageButton") then
-					d.ImageTransparency = math.max(d.ImageTransparency, 0.6)
+					d.ImageTransparency = math.max(d.ImageTransparency, 0.5)
 				end
 				if d:IsA("GuiObject") and d.BackgroundTransparency < 1 then
-					d.BackgroundTransparency = math.max(d.BackgroundTransparency, 0.6)
+					d.BackgroundTransparency = math.max(d.BackgroundTransparency, 0.5)
 				end
 			end
 			if child:IsA("Frame") then
@@ -369,6 +369,9 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		numberRow(sec, text, "bullet.drop", "1", "of gravity: 0 flies straight (sv_bullet_drop)", deps, ctx)
 		numberRow(sec, text, "bullet.life", "3", "seconds before it is gone", deps, ctx)
 		local namedRound = WeaponSource.Unquote(WeaponSource.Get(text, "bullet.model"))
+		if namedRound and not flyReason then
+			blocked(sec, ("bullet.model is set (%s) -- a model round has no sphere size or colour."):format(namedRound))
+		end
 		local sphereBefore = snapshot(sec)
 		numberRow(sec, text, "bullet.size", "0.12", "the sphere's size, studs", deps, ctx)
 		if namedRound and not flyReason then
@@ -610,6 +613,9 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 				ctx.setStatus(ok and "Shells: a brass cylinder" or tostring(err), not ok)
 				ctx.rebuild()
 			end, { width = 50 })
+		end
+		if shellModel and not noShells then
+			blocked(sec, ("shells.model is set (%s) -- a model case keeps its own size and colours."):format(shellModel))
 		end
 		local brassBefore = snapshot(sec)
 		local r8 = UI.Row(sec)
