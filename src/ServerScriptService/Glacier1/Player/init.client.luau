@@ -747,8 +747,10 @@ task.spawn(function()
 			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
 			info = type(info) == "table" and info or {}
 			-- Your own: the viewmodel goes at once, not when the body is
-			-- taken away later (Visuals); back with the next body.
-			if puppet.Parent and puppet.Parent.Name == Players.LocalPlayer.UserId .. "RawBody" then
+			-- taken away later (Visuals); back with the next body. Only the
+			-- body you are in now: a late word about an old one must not
+			-- take the viewmodel off the new one.
+			if puppet == State.playerPuppet then
 				State.dead = true
 			end
 			-- Stops drawing it from the stream (an NPC's).

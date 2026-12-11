@@ -40,6 +40,10 @@
 
 		State.playerBody   = body
 		State.playerPuppet = puppet
+		-- A new body: alive again, so the viewmodel comes back. Here, not
+		-- only in Spawn: a body the SERVER builds (a respawn, Entropy's) is
+		-- adopted without going through Spawn.
+		State.dead = false
 		State.activeSlot   = State.activeSlot or Inventory.SLOT_PRIMARY
 
 		if State.baseSize then body.Size = State.baseSize end
@@ -182,7 +186,6 @@
 		end
 
 		State.playerBody = body
-		State.dead = false   -- a new body: alive again (the viewmodel comes back)
 		State.playerPuppet = puppet
 		body.Size = State.baseSize
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
