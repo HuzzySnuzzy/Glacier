@@ -360,7 +360,8 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		end
 		numberRow(sec, text, "shells.size", "0.22", "the brass cylinder's length, studs", deps, ctx)
 		numberRow(sec, text, "shells.speed", "8", "studs/s they leave at", deps, ctx)
-		numberRow(sec, text, "shells.life", "4", "seconds they lie there", deps, ctx)
+		numberRow(sec, text, "shells.life", "20", "seconds they lie there", deps, ctx)
+		numberRow(sec, text, "shells.fade", "1.5", "seconds of that spent fading out", deps, ctx)
 		UI.Label(sec, "Where from: an Attachment named ShellEject on the weapon's model -- they fly along its yellow arrow, "
 			.. "a little up. Without one, out of the gun's right side.", { dim = true, small = true })
 	end

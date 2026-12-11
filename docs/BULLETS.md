@@ -243,7 +243,8 @@ shells = {
 	model = "RifleCasing",                    -- a Model or part at the ReplicatedStorage root; a brass cylinder when left out
 	color = Color3.fromRGB(205, 165, 75), size = 0.22,
 	speed = 8,        -- studs/s they leave at
-	life = 4,         -- seconds they lie there
+	life = 20,        -- seconds they lie there
+	fade = 1.5,       -- the last of those spent fading out
 	sound = "rbxassetid://...",   -- a tink as one first lands
 },
 ```
@@ -271,7 +272,10 @@ They don't hit anyone's body, a dropped weapon, a ragdoll or each other
 (`GlacierShells`), and your movement, camera, crosshair and aim assist
 never see them: they live in `workspace.BulletFX.Shells`, which all of
 those leave out (a colliding part is hit by casts whatever its CanQuery
-says). At most 80 lie around at once. `cl_shells 0` turns them
+says). A shell that has all but stopped is anchored and stops colliding, so
+one lying on the floor costs the physics nothing; over its last `fade`
+seconds it fades out. At most `cl_shells_max` (120) lie around at once, the
+oldest going first. `cl_shells 0` turns them
 off.
 
 **In Dev Tools** (Weapons tab, **Bullet, shells & scope**):

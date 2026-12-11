@@ -14,7 +14,9 @@
 --                                             -- ReplicatedStorage root; a small
 --                                             -- brass cylinder when left out
 --       color = Color3.fromRGB(200, 160, 70), size = 0.25,
---       speed = 8, life = 4, sound = "rbxassetid://...",  -- a tink on landing
+--       speed = 8, sound = "rbxassetid://...",  -- a tink on landing
+--       life = 20, fade = 1.5,                -- seconds on the ground, and
+--                                             -- the last of them fading out
 --   }
 --
 -- fire / reload: `true` throws one at once (the shot, the reload starting);
@@ -24,8 +26,14 @@
 --
 -- WHERE FROM: an Attachment named ShellEject on the weapon's model, along
 -- its yellow arrow (Axis) and a little up; without one, the gun's right side.
+--
+-- AT REST: a shell that has all but stopped is anchored and stops colliding
+-- -- it costs the physics nothing more while it lies there -- and over its
+-- last `fade` seconds it fades out. At most cl_shells_max lie around; past
+-- that the oldest goes first.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config    = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
@@ -34,8 +42,12 @@ local State     = require(script.Parent:WaitForChild("State"))
 local Shells = {}
 
 local folder = nil
-local live = {}
-local MAX_SHELLS = 80
+local live = {}   -- { inst, root, parts, born, life, fade, still, asleep }, oldest first
+local REST_SPEED = 0.6     -- studs/s: under this (and barely turning)...
+local REST_SPIN = 2        -- ...radians/s...
+local REST_TIME = 0.25     -- ...for this long, and it is put to sleep
+local REST_AFTER = 0.2     -- never sooner than this after it leaves the gun
+local stepConn = nil
 local hooked = setmetatable({}, { __mode = "k" })   -- [track] = true once its marker is connected
 
 local FIRE_TRACKS = { Fire = true, ScopeFire = true }
@@ -64,7 +76,8 @@ function Shells.Of(stats)
 		color = typeof(sh.color) == "Color3" and sh.color or nil,
 		size = tonumber(sh.size),
 		speed = tonumber(sh.speed) or 8,
-		life = math.clamp(tonumber(sh.life) or 4, 0.5, 30),
+		life = math.clamp(tonumber(sh.life) or 20, 0.5, 300),
+		fade = math.max(tonumber(sh.fade) or 1.5, 0),
 		sound = type(sh.sound) == "string" and sh.sound ~= "" and sh.sound or nil,
 	}
 end
@@ -170,9 +183,10 @@ function Shells.Eject(gun, cfg, count, carry)
 	if not pos then return end
 	carry = carry or Vector3.zero
 	for i = 1, count or 1 do
-		if #live >= MAX_SHELLS then
+		local most = math.clamp(math.floor(tonumber(Config.cl_shells_max) or 120), 1, 500)
+		while #live >= most do
 			local old = table.remove(live, 1)
-			if old and old.Parent then old:Destroy() end
+			if old and old.inst.Parent then old.inst:Destroy() end
 		end
 		local inst, root = makeShell(cfg)
 		if root then
@@ -198,8 +212,24 @@ function Shells.Eject(gun, cfg, count, carry)
 					s:Play()
 				end)
 			end
-			table.insert(live, inst)
-			GameClock.Debris(inst, cfg.life)
+			local parts, looks = {}, {}
+			for _, d in ipairs(inst:IsA("BasePart") and { inst } or {}) do table.insert(parts, d) end
+			for _, d in ipairs(inst:GetDescendants()) do
+				if d:IsA("BasePart") then
+					table.insert(parts, d)
+				elseif d:IsA("Decal") or d:IsA("Texture") then
+					table.insert(looks, d)
+				end
+			end
+			local base = {}
+			for _, d in ipairs(parts) do base[d] = d.Transparency end
+			for _, d in ipairs(looks) do base[d] = d.Transparency end
+			table.insert(live, {
+				inst = inst, root = root, parts = parts, looks = looks, base = base,
+				born = GameClock.Now(), life = cfg.life, fade = math.min(cfg.fade, cfg.life),
+				still = 0, asleep = false,
+			})
+			Shells.Watch()
 		end
 	end
 end
@@ -286,10 +316,71 @@ end
 
 -- Every shell on the ground gone (a map change).
 function Shells.Clear()
-	for _, inst in ipairs(live) do
-		if inst.Parent then inst:Destroy() end
+	for _, rec in ipairs(live) do
+		if rec.inst.Parent then rec.inst:Destroy() end
 	end
 	table.clear(live)
+end
+
+-- Asleep: anchored where it lies, no longer colliding or touching, so the
+-- physics forgets it.
+local function sleep(rec)
+	rec.asleep = true
+	for _, d in ipairs(rec.parts) do
+		if d.Parent then
+			d.AssemblyLinearVelocity = Vector3.zero
+			d.AssemblyAngularVelocity = Vector3.zero
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+		end
+	end
+end
+
+local function setFade(rec, u)
+	for d, t in pairs(rec.base) do
+		if d.Parent then d.Transparency = t + (1 - t) * u end
+	end
+end
+
+-- Every shell, each frame: settle the ones that have stopped, fade the ones
+-- near their end, and go quiet when none are left.
+local function step(dt)
+	local now = GameClock.Now()
+	local gdt = GameClock.Delta(dt)
+	local i = 1
+	while i <= #live do
+		local rec = live[i]
+		local age = now - rec.born
+		if not rec.inst.Parent or age >= rec.life then
+			if rec.inst.Parent then rec.inst:Destroy() end
+			table.remove(live, i)
+		else
+			if not rec.asleep and age >= REST_AFTER then
+				local root = rec.root
+				if root and root.Parent and root.AssemblyLinearVelocity.Magnitude < REST_SPEED
+					and root.AssemblyAngularVelocity.Magnitude < REST_SPIN then
+					rec.still += gdt
+					if rec.still >= REST_TIME then sleep(rec) end
+				else
+					rec.still = 0
+				end
+			end
+			local left = rec.life - age
+			if rec.fade > 0 and left < rec.fade then
+				setFade(rec, 1 - left / rec.fade)
+			end
+			i += 1
+		end
+	end
+	if #live == 0 and stepConn then
+		stepConn:Disconnect()
+		stepConn = nil
+	end
+end
+
+function Shells.Watch()
+	if not stepConn then stepConn = RunService.Heartbeat:Connect(step) end
 end
 
 return Shells
