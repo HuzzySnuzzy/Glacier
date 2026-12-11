@@ -99,6 +99,17 @@ local function gunAxes(gun)
 	return forward, up
 end
 
+-- The hand's grip, in the right arm's space: the place's R6Rig's
+-- RightGripAttachment (what the game's arms are built from), else where the
+-- engine and Dev Tools' animation rig put it, unturned.
+local function handGrip()
+	local rig = ReplicatedStorage:FindFirstChild("R6Rig")
+	local arm = rig and rig:FindFirstChild("Right Arm")
+	local att = arm and arm:FindFirstChild("RightGripAttachment")
+	if att and att:IsA("Attachment") then return att.CFrame end
+	return CFrame.new(0, -1, 0)
+end
+
 -- The range, and the gun on it pointing down +X.
 local function buildScene(info)
 	local old = workspace:FindFirstChild("GlacierShotTest")
@@ -122,12 +133,14 @@ local function buildScene(info)
 		anchorAll(gun)
 		local grip = gun:FindFirstChild("GripAttachment", true)
 		if grip and grip:IsA("Attachment") then
-			-- AS THE HANDS HOLD IT: the hand's grip faces the way you look,
-			-- its up the world's up (R6's RightGripAttachment, arm raised),
-			-- and the gun's GripAttachment sits on it (WeaponGrip: C0 the
-			-- hand's, C1 the gun's). So: its grip looking down the range,
-			-- up up, at the range's start.
-			local held = CFrame.lookAt(ORIGIN, ORIGIN + Vector3.xAxis, Vector3.yAxis)
+			-- AS THE HANDS HOLD IT IN A WEAPON'S IDLE: the right arm raised
+			-- straight ahead (a character facing down the range), and the
+			-- gun's GripAttachment on the hand's RightGripAttachment, as the
+			-- game's WeaponGrip joins them (C0 the hand's, C1 the gun's). With
+			-- the arm hanging -- R6's rest pose -- the same gun points down.
+			local facing = CFrame.lookAt(ORIGIN, ORIGIN + Vector3.xAxis, Vector3.yAxis)
+			local arm = facing * CFrame.Angles(math.rad(90), 0, 0)
+			local held = arm * handGrip()
 			gun:PivotTo(held * grip.WorldCFrame:ToObjectSpace(gun:GetPivot()))
 		else
 			-- No grip: its muzzle's side forward, its most upright side up.
