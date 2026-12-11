@@ -698,8 +698,11 @@ Define("cl_tracerColor", Color3.fromRGB(255, 230, 150), FCVAR.CLIENT)
 Define("cl_tracerWidth", 0.05, FCVAR.CLIENT)
 Define("cl_tracerLife", 0.06, FCVAR.CLIENT)
 
-Define("cl_impactFX", true, FCVAR.CLIENT)
-Define("cl_impactParticles", 8, FCVAR.CLIENT)
+Define("cl_impactFX", true, FCVAR.CLIENT)              -- particles where shots land, per surface (ImpactEffects)
+Define("cl_impactParticles", 8, FCVAR.CLIENT)          -- how many: 8 as ImpactEffects says, 16 twice, 0 none
+Define("cl_impactBlood", true, FCVAR.CLIENT)           -- blood on hits to bodies (off: a plain puff)
+Define("cl_muzzleflash", true, FCVAR.CLIENT)           -- guns flash at the muzzle (Player/MuzzleFlash)
+Define("cl_muzzleflash_light", true, FCVAR.CLIENT)     -- ...and light up what is around them
 Define("cl_bulletHoles", true, FCVAR.CLIENT)
 Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://6032220890", FCVAR.CLIENT)

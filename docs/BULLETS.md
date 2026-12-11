@@ -278,13 +278,69 @@ seconds it fades out. At most `cl_shells_max` (120) lie around at once, the
 oldest going first. `cl_shells 0` turns them
 off.
 
-**In Dev Tools** (Weapons tab, **Bullet, shells & scope**):
+**In Dev Tools** (Weapons tab, **Bullet, shells, flash & scope**):
 - **When:** pick never, on each shot, on each reload, or both.
 - **Which event:** the events found in its Fire, ScopeFire and Reload
   animations are listed to pick from, or type a name. A count and a delay
   sit alongside.
 - **Look:** use the selected model (copied into the pack's Assets) or the
   brass cylinder, plus colour, size, speed and how long they lie.
+
+## Muzzle flash
+
+Every gun flashes at its `MuzzleAttachment` (at its handle without one) on
+every screen: yours from the gun you see (the viewmodel's in first person,
+your body's in third), everyone else's from the gun in their hands. A
+blade, and a weapon whose shot is a thrown or flying thing, doesn't unless
+it has a `muzzleFlash` table. It's drawn on each screen, so it costs the
+server and the network nothing (`Player/MuzzleFlash`).
+
+```lua
+muzzleFlash = {
+	color = Color3.fromRGB(255, 196, 120),
+	size = 1,          -- times a rifle's
+	time = 0.05,       -- seconds the flash and its light last
+	light = 10,        -- its light's reach, studs (0: no light)
+	brightness = 4,
+	smoke = true,      -- a wisp of smoke after each shot
+	chance = 1,        -- of a shot flashing (0..1)
+	texture = "rbxassetid://...",  -- the core image
+	star = "rbxassetid://...",     -- the spiky flare over it (false: none)
+},
+muzzleFlash = false,   -- none
+```
+
+**Your own design:** put ParticleEmitters (and lights) inside the gun
+model's `MuzzleAttachment`. They become the flash: each emitter emits its
+`EmitCount` attribute (1 when unset) per shot, and each light comes on for
+`time`.
+
+Looking through a scope that hides the gun, only the light flashes.
+
+**In Dev Tools** (Weapons tab, **Bullet, shells, flash & scope**): on or
+off, a colour, the numbers above, and the two images.
+
+## Impacts
+
+Where a shot lands, its surface throws up its own particles, each with its
+own texture: dust and chips off stone, sparks off metal, splinters off
+wood, shards off glass, clumps off dirt, bits of grass, sand, snow, ice, a
+splash off water, lint off fabric, and blood off bodies. They're set in
+one data module, `ReplicatedStorage.ImpactEffects`, not per weapon:
+
+- **`TEX`:** the images, Roblox's built-in particle textures until real
+  ones go in. Swap an id there, or on any one emitter's `texture`.
+- **`Surfaces`:** per surface, its emitters (count, life, speed, spread,
+  size, fade, fall, drag, glow, streak, spin), and optionally its own
+  bullet hole decal (`hole`, or `false` for none, as water has) and size.
+- **`MATERIALS`:** which surface each `Enum.Material` is; one not listed
+  is `default`.
+
+They're pooled (`Player/ImpactFX`): one emitter set per surface, moved to
+each impact and emitted, so impacts make no new parts except holes. A
+weapon's `impact = { particles = 8, size = 1, holeSize = 0.25 }` scales
+its own: `particles` 8 is as many as the surface says (16 twice, 0 none),
+`size` their size, `holeSize` its holes (0: none).
 
 ## Settings
 
@@ -297,6 +353,12 @@ off.
 | `cl_bullet_size` | 1 | rounds in flight drawn this many times their size |
 | `cl_scope_hold` | 0 | alt fire zooms only while held |
 | `cl_shells` | 1 | spent shells thrown from guns that throw them |
+| `cl_shells_max` | 120 | most shells lying around at once |
+| `cl_muzzleflash` | 1 | guns flash at the muzzle |
+| `cl_muzzleflash_light` | 1 | the flash lights up what is around it |
+| `cl_impactFX` | 1 | particles where shots land |
+| `cl_impactParticles` | 8 | how many: 8 as each surface says, 16 twice, 0 none |
+| `cl_impactBlood` | 1 | blood on hits to bodies (off: a plain puff) |
 | `sv_penetration` | 1 | 0: every bullet stops at the first thing it hits |
 | `sv_penetration_scale` | 1 | every weapon's power, times this (cheat) |
 | `sv_penetration_body` | 2.5 | power a body costs a round going through it |

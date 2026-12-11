@@ -307,5 +307,43 @@ do
 	check(WeaponScope.Of({ scope = { zoom = 500 } }).levels[1] == 120, "a zoom is kept to 120 or less")
 end
 
+-- 9. Impact effects: every surface's numbers make valid emitters (a range
+-- the wrong way round errors in the game), and every material names one.
+do
+	local savedColor3, savedTypeof = Color3, typeof
+	typeof = typeof or type
+	Color3 = Color3 or { fromRGB = function(r, g, b) return { r = r, g = g, b = b } end }
+	local ef = assert(io.open(root .. "/src/ReplicatedStorage/ImpactEffects.luau"))
+	local Impact = assert(loadstring(luau(ef:read("*a")), "ImpactEffects"))()
+	ef:close()
+	local function ordered(v, what)
+		if v == nil then return end
+		if type(v) == "number" then return end
+		check(type(v) == "table" and type(v[1]) == "number", what .. " is a number or { min, max }")
+		if type(v) == "table" and type(v[2]) == "number" then
+			check(v[1] <= v[2], what .. " runs min to max")
+		end
+	end
+	check(Impact.Surfaces.default ~= nil and Impact.Surfaces.flesh ~= nil, "default and flesh surfaces exist")
+	for name, def in pairs(Impact.Surfaces) do
+		check(type(def.emit) == "table" and #def.emit > 0, name .. " throws something")
+		for i, spec in ipairs(def.emit or {}) do
+			local tag = ("%s emitter %d"):format(name, i)
+			check(type(spec.texture) == "string" and spec.texture ~= "", tag .. " has a texture")
+			check((tonumber(spec.count) or 0) > 0, tag .. " has a count")
+			ordered(spec.life, tag .. " life")
+			ordered(spec.speed, tag .. " speed")
+			ordered(spec.spin, tag .. " spin")
+			check(spec.spread == nil or (spec.spread >= 0 and spec.spread <= 180), tag .. " spread is 0..180")
+		end
+	end
+	for material, surface in pairs(Impact.MATERIALS) do
+		check(Impact.Surfaces[surface] ~= nil, material .. " names a surface that exists")
+	end
+	check(Impact.SurfaceOf("Concrete") == "concrete" and Impact.SurfaceOf("Nothing") == "default"
+		and Impact.SurfaceOf(nil, true) == "flesh", "SurfaceOf: listed, unlisted, a body")
+	Color3, typeof = savedColor3, savedTypeof
+end
+
 print(("bulletpath: %d failures"):format(failures))
 os.exit(failures == 0 and 0 or 1)

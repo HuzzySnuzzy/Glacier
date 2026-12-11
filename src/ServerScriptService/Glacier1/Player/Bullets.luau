@@ -38,6 +38,8 @@ local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 local Ballistics = require(script.Parent:WaitForChild("Ballistics"))
+local ImpactFX = require(script.Parent:WaitForChild("ImpactFX"))
+local MuzzleFlash = require(script.Parent:WaitForChild("MuzzleFlash"))
 
 local Bullets = {}
 
@@ -161,60 +163,11 @@ local function drawTracer(from, to, stats)
 	tracerLife[i] = cfg.life or Config.cl_tracerLife or 0.06
 end
 
+-- Where a shot lands: its surface's particles (ImpactEffects, per material)
+-- and a bullet hole (Player/ImpactFX). `noHole` is a body's -- a player's,
+-- an NPC's, a ragdoll's: blood, and no hole hanging in the air where it was.
 local function drawImpact(pos, normal, material, stats, noHole)
-	if Config.cl_impactFX == false then return end
-
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Size = Vector3.new(0.2, 0.2, 0.2)
-	p.Transparency = 1
-	p.CFrame = CFrame.lookAt(pos + normal * 0.05, pos + normal)
-	p.Parent = fxFolder
-
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	emitter.Rate = 0
-	emitter.Lifetime = NumberRange.new(0.25, 0.5)
-	emitter.Speed = NumberRange.new(4, 9)
-	emitter.SpreadAngle = Vector2.new(35, 35)
-	emitter.Size = NumberSequence.new(0.25, 0)
-	emitter.Color = ColorSequence.new(Color3.fromRGB(190, 180, 170))
-	emitter.Parent = p
-
-	local cfg = (stats and stats.impact) or {}
-	emitter:Emit(cfg.particles or Config.cl_impactParticles or 8)
-
-	-- Bullet hole. Decals accumulate, so cap the lifetime rather than letting
-	-- a long match fill the map with them. Not on a body (noHole): it moves
-	-- on, and the hole would hang in the air where it stood.
-	if Config.cl_bulletHoles ~= false and not noHole then
-		local hole = Instance.new("Part")
-		hole.Anchored = true
-		hole.CanCollide = false
-		hole.CanQuery = false
-		hole.CanTouch = false
-		hole.CastShadow = false
-		hole.Size = Vector3.new(0.25, 0.25, 0.02)
-		hole.Transparency = 1
-		-- Facing out of the surface (LookVector = the normal), a hair off it.
-		hole.CFrame = CFrame.lookAt(pos + normal * 0.015, pos + normal * 2)
-		hole.Parent = fxFolder
-
-		-- On the FRONT face, the one the LookVector points out of. It was on
-		-- the back, which faces into the wall: no hole was ever seen.
-		local decal = Instance.new("Decal")
-		decal.Texture = Config.cl_bulletHoleTexture or "rbxassetid://6032220890"
-		decal.Face = Enum.NormalId.Front
-		decal.Parent = hole
-
-		GameClock.Debris(hole, Config.cl_bulletHoleLife or 12)
-	end
-
-	GameClock.Debris(p, 1)
+	ImpactFX.Play(pos, normal, material, stats, noHole == true, fxFolder)
 end
 
 -- A WHOLE PATH (BulletPath): a tracer down every stretch -- the first from
@@ -293,7 +246,10 @@ local function onBulletFX(packet)
 			elseif model then
 				muzzle = muzzleOf(model)
 			end
-			if model then Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon) end
+			if model then
+				Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon)
+				MuzzleFlash.Remote(model, statsFor(packet.weapon))
+			end
 		end
 		Ballistics.OnPacket(packet, muzzle)
 		return
@@ -304,7 +260,10 @@ local function onBulletFX(packet)
 	if packet.npc ~= nil or (packet.shooter == nil and typeof(packet.origin) == "Vector3") then
 		local stats = statsFor(packet.weapon)
 		local model = typeof(packet.npc) == "Instance" and packet.npc or nil
-		if model then Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon) end
+		if model then
+			Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon)
+			MuzzleFlash.Remote(model, stats)
+		end
 		local from = (model and muzzleOf(model)) or packet.origin
 		if type(packet.path) == "table" and #packet.path > 0 then
 			drawPath(packet.path, from, stats)
@@ -332,11 +291,11 @@ local function onBulletFX(packet)
 	--
 	-- Played before the hitPos guards below: a shot that hits nothing still
 	-- needs the shooter's arms to move.
+	local stats = statsFor(packet.weapon)
 	if puppet then
 		Visuals.PlayRemoteOneShot(puppet, "Fire", packet.weapon)
+		MuzzleFlash.Remote(puppet, stats)
 	end
-
-	local stats = statsFor(packet.weapon)
 
 	local from = remoteMuzzle(packet.shooter)
 	if type(packet.path) == "table" and #packet.path > 0 then
@@ -408,6 +367,7 @@ function Bullets.Shutdown()
 	fadeConn = nil
 	if fxFolder then fxFolder:Destroy() end
 	fxFolder = nil
+	ImpactFX.Reset()
 	table.clear(tracerPool)
 	table.clear(tracerBorn)
 	table.clear(tracerLife)
@@ -423,6 +383,7 @@ end
 --                server will roll
 function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge)
 	local range = (stats and stats.range) or 500
+	MuzzleFlash.Own(stats)
 
 	-- Local prediction: raycast purely to pick a visual endpoint. The server
 	-- decides the real one and it can legitimately differ under lag comp.

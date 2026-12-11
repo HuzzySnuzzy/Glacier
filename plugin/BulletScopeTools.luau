@@ -6,6 +6,8 @@
 --            (the selected one, copied into the pack's Assets) -- its colour
 --            and trail; how often a round is a tracer. With how far a round
 --            drops at a few ranges, from its speed and drop.
+--   FLASH    the muzzle flash: on or off, its colour, size, time, light,
+--            smoke, chance and images (or the model's own emitters).
 --   SCOPE    on or off; zoom levels; the overlay (a picture over the screen,
 --            the weapon's own image or a plain lens) or none (an iron sight,
 --            a red dot); look speed, spread in and out, zoom time, a bolt
@@ -101,6 +103,46 @@ local function numberRow(sec, text, path, placeholder, note, deps, ctx)
 	UI.Label(r, note, { width = UDim.new(1, -230), dim = true, small = true })
 end
 
+-- An image id: a number, rbxassetid://n or rbxasset://...; empty for the
+-- default, `false` (where allowed) for none.
+local function imageRow(sec, text, path, note, allowNone, deps, ctx)
+	local r = UI.Row(sec)
+	UI.Label(r, path, { width = UDim.new(0, 130), small = true })
+	local box = UI.TextBox(r, "default", UDim.new(0, 150))
+	local written = WeaponSource.Get(text, path)
+	box.Text = written and (WeaponSource.Unquote(written) or written) or ""
+	box.FocusLost:Connect(function(enter)
+		if not enter then return end
+		local t = trim(box.Text)
+		local ok, err, what
+		if t == "" then
+			ok, err = deps.removeField(path)
+			what = path .. " back to its default"
+		elseif t == "false" and allowNone then
+			ok, err = deps.setField(path, "false")
+			what = path .. ": none"
+		else
+			local id = t:match("^(%d+)$") or t:match("^rbxassetid://(%d+)$")
+			local value = id and ("rbxassetid://" .. id) or (t:match("^rbxasset://[%w_%./%-]+$") and t) or nil
+			if not value then
+				ctx.setStatus(path .. " takes an image id (a number or rbxassetid://number)", true)
+				box.Text = written and (WeaponSource.Unquote(written) or written) or ""
+				return
+			end
+			ok, err = deps.setField(path, string.format("%q", value))
+			what = path .. " = " .. value
+		end
+		ctx.setStatus(ok and what or tostring(err), not ok)
+		ctx.rebuild()
+	end)
+	UI.Label(r, note, { width = UDim.new(1, -290), dim = true, small = true })
+end
+
+local FLASH_COLOURS = {
+	{ "fire", 255, 196, 120 }, { "yellow", 255, 228, 150 }, { "white", 245, 245, 245 },
+	{ "red", 255, 110, 80 }, { "plasma", 140, 200, 255 }, { "green", 140, 255, 150 },
+}
+
 local function boolRow(sec, text, path, default, note, deps, ctx)
 	local r = UI.Row(sec)
 	UI.Label(r, path, { width = UDim.new(0, 130), small = true })
@@ -116,7 +158,7 @@ local function boolRow(sec, text, path, default, note, deps, ctx)
 end
 
 function BulletScopeTools.Section(body, ctx, deps, module)
-	local sec = UI.Section(body, "Bullet, shells & scope", true)
+	local sec = UI.Section(body, "Bullet, shells, flash & scope", true)
 	local text = CodeIndex.SourceOf(module) or ""
 	if not WeaponSource.Parse(text) then
 		UI.Label(sec, "Cannot read this module.", { color = "ErrorText" })
@@ -367,6 +409,43 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	end
 
 	-- ---- the scope ----
+	-- ---- the muzzle flash ----
+	UI.Label(sec, "MUZZLE FLASH", { small = true, bold = true })
+	local flashOff = WeaponSource.Get(text, "muzzleFlash") == "false"
+	local rf = UI.Row(sec)
+	UI.Label(rf, "Muzzle flash", { width = UDim.new(0, 130), small = true })
+	UI.Button(rf, flashOff and "none" or "flashes", function()
+		local ok, err
+		if flashOff then ok, err = deps.removeField("muzzleFlash") else ok, err = deps.setField("muzzleFlash", "false") end
+		ctx.setStatus(ok and (flashOff and "Muzzle flash on" or "No muzzle flash") or tostring(err), not ok)
+		ctx.rebuild()
+	end, { width = 180, active = not flashOff })
+	if not flashOff then
+		UI.Label(sec, "Every gun flashes unless it says otherwise; a blade, or a weapon whose shot is a thrown or flying "
+			.. "thing, only when it has settings here. It sits at the model's MuzzleAttachment (at its handle without one).",
+			{ dim = true, small = true })
+		local rc = UI.Row(sec)
+		UI.Label(rc, "muzzleFlash.color", { width = UDim.new(0, 130), small = true })
+		for _, c in ipairs(FLASH_COLOURS) do
+			UI.Swatch(rc, Color3.fromRGB(c[2], c[3], c[4]), function()
+				local ok, err = deps.setField("muzzleFlash.color", ("Color3.fromRGB(%d, %d, %d)"):format(c[2], c[3], c[4]))
+				ctx.setStatus(ok and ("muzzleFlash.color: " .. c[1]) or tostring(err), not ok)
+				ctx.rebuild()
+			end)
+		end
+		numberRow(sec, text, "muzzleFlash.size", "1", "times a rifle's flash", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.time", "0.05", "seconds the flash and its light last", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.light", "10", "how far its light reaches, studs (0: no light)", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.brightness", "4", "the light's brightness", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.chance", "1", "of a shot flashing (0..1)", deps, ctx)
+		boolRow(sec, text, "muzzleFlash.smoke", true, "a wisp of smoke after each shot", deps, ctx)
+		imageRow(sec, text, "muzzleFlash.texture", "the flash's core image", false, deps, ctx)
+		imageRow(sec, text, "muzzleFlash.star", "the spiky flare over it (false: none)", true, deps, ctx)
+		UI.Label(sec, "Your own design: put ParticleEmitters (and lights) inside the gun model's MuzzleAttachment. "
+			.. "Each emitter then emits its EmitCount attribute (1 when unset) per shot and each light comes on for "
+			.. "`time`, in place of the built flash.", { dim = true, small = true })
+	end
+
 	UI.Label(sec, "SCOPE", { small = true, bold = true })
 	local hasScope = WeaponSource.Get(text, "scope") ~= nil
 	local r3 = UI.Row(sec)
