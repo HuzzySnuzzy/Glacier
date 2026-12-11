@@ -29,24 +29,28 @@ local function ensurePlayers() -- make sure they have the *Player* script.
 		local pscript = plr[endpoint]:FindFirstChild("Player")
 		if not pscript then
 			pscript = script:WaitForChild("Player", 5):Clone()
+			pscript:SetAttribute("Glacier", true)   -- the engine's own (scope_debug lists the rest)
 			pscript.Parent = plr[endpoint]
 		end
 
 		local console = plr.PlayerGui:FindFirstChild("Console")
 		if not console then
 			console = script.Console:Clone()
+			console:SetAttribute("Glacier", true)
 			console.Parent = plr.PlayerGui
 		end
 
 		local menu = plr.PlayerGui:FindFirstChild("menu")
 		if not menu then
 			menu = script.menu:Clone()
+			menu:SetAttribute("Glacier", true)
 			menu.Parent = plr.PlayerGui
 		end
 
 		local fx = plr.PlayerGui:FindFirstChild("fx")
 		if not fx then
 			fx = script.fx:Clone()
+			fx:SetAttribute("Glacier", true)
 			fx.Parent = plr.PlayerGui
 		end
 	end

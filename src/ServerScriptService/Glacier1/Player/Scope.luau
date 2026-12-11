@@ -285,8 +285,16 @@ function Scope.Update(deltaTime)
 	if time <= 0 then
 		progress = target
 	else
+		-- Up to the target and STOP there. This used to step down whenever it
+		-- was not below the target -- so once fully in, every other frame
+		-- pulled it back out a step: the zoom shook, and the scope picture
+		-- and the gun swapped places every frame (both turn on at 0.9).
 		local stepTo = deltaTime / time
-		progress = target > progress and math.min(progress + stepTo, 1) or math.max(progress - stepTo * 1.5, 0)
+		if progress < target then
+			progress = math.min(progress + stepTo, target)
+		elseif progress > target then
+			progress = math.max(progress - stepTo * 1.5, target)
+		end
 	end
 
 	-- THROUGH A SCOPE YOU LOOK FROM YOUR EYE. In third person the zoom
@@ -422,11 +430,21 @@ Config.Command("scope_debug", {
 
 			-- Client scripts that are not Glacier's.
 			local foreign = {}
+			-- Glacier's own: under something it marked (its GUIs and client), or
+			-- with Glacier in the path.
+			local function ours(d)
+				local node = d
+				while node and node ~= game do
+					if node:GetAttribute("Glacier") == true then return true end
+					node = node.Parent
+				end
+				return d:GetFullName():find("Glacier", 1, true) ~= nil
+			end
 			local function scan(root)
 				if not root then return end
 				for _, d in ipairs(root:GetDescendants()) do
 					if (d:IsA("LocalScript") or (d:IsA("Script") and d.RunContext == Enum.RunContext.Client))
-						and not d:GetFullName():find("Glacier", 1, true) then
+						and not ours(d) then
 						table.insert(foreign, d:GetFullName())
 					end
 				end
