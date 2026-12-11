@@ -321,8 +321,9 @@ local function fire(s, charge)
 
 	local aimCF = Recoil.aimCFrame(eye, State.cameraX, State.cameraY, punch)
 	-- In or out of a scope (Player/Scope): its spread, as the server rolls it.
+	local moveSpeed = Visuals.lastSpeed or 0
 	local inacc = Recoil.inaccuracy(st, s,
-		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s)
+		moveSpeed, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s)
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
 	State.spreadDegrees = math.deg(inacc)
@@ -344,7 +345,8 @@ local function fire(s, charge)
 	-- dir is for the local tracer only. Bullets puts the BASE angles on the
 	-- wire and the server rebuilds direction from its own recoil state, so a
 	-- modified client cannot zero its own spread.
-	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed, charge)
+	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed, charge,
+		{ gt = State.gameTime, speed = moveSpeed })
 
 	return true
 end

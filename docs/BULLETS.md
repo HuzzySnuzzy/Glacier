@@ -155,6 +155,15 @@ there. It still goes through and off things by every rule above.
   long it has flown. That's the same lag compensation a hitscan shot gets.
 - **NPCs, dummies, the world:** NPCs are tested the same way; dummies and the
   world as they are.
+- **The same spread on both sides:** your screen rolls each shot's spread
+  from a seed the server shares, and the server rolls it from your
+  screen's own numbers: the time between your shots as you fired them (no
+  longer than they arrived plus 0.15 s) and how fast you were moving (no
+  slower than friction could have stopped you since your last position
+  sample). So a shot you saw land on a head lands there on the server too.
+- **Checking it:** `sv_showimpacts 1` (with `sv_cheats 1`) puts a red box
+  where your screen drew each of your shots land and a blue one where the
+  server's did. Where they part is a shot that didn't count.
 - **Travel time on the way:** the part of the flight that happened while the
   shot was travelling to the server is flown at once.
 - **Collateral:** what a round has spent on bodies carries from one step to

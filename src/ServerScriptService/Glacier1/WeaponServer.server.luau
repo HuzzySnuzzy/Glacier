@@ -73,6 +73,10 @@ local HISTORY_SECONDS  = 1.0   -- how far back we can rewind
 local MAX_REWIND       = 0.5   -- clamp: beyond this a client is lying or unplayable
 local MAX_ORIGIN_DRIFT = 12    -- studs between claimed eye and rewound position
 local RATE_TOLERANCE   = 0.85  -- jitter allowance on fire interval
+-- THE SHOOTER'S OWN NUMBERS, within limits (see "the spread's inputs"):
+local STOP_RATE        = 120   -- studs/s^2: how fast friction can stop a runner
+local STALE_SLACK      = 0.1   -- s: a position sample's age, and one in flight
+local RECOIL_JITTER    = 0.15  -- s: how much longer a gap between shots may be than it arrived
 
 -- HITBOXES ARE THE R6 BODY: one box per part -- head, torso, both arms, both
 -- legs -- each the size of that part on the player's own rig, where the
@@ -731,9 +735,28 @@ local function flightHit(fl, hit)
 	end
 end
 
+-- sv_showimpacts: a blue box where the SERVER's round hit or stopped --
+-- next to the red one the shooter's screen draws where it thought it did.
+-- Where they differ is where a shot you saw land didn't count.
+local function showImpact(pos)
+	if not Config.Values.sv_showimpacts or typeof(pos) ~= "Vector3" then return end
+	local part = Instance.new("Part")
+	part.Name = "ServerImpact"
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Transparency = 0.35
+	part.Color = Color3.fromRGB(70, 140, 255)
+	part.Size = Vector3.new(0.3, 0.3, 0.3)
+	part.CFrame = CFrame.new(pos)
+	part.Parent = workspace:FindFirstChild("BulletFX") or workspace
+	Debris:AddItem(part, 4)
+end
+
 local function endFlight(fl)
 	if fl.over then return end
 	fl.over = true
+	if fl.owner then showImpact(fl.f.pos) end
 	BulletFX:FireAllClients({ stop = fl.id, pos = fl.f.pos })
 end
 
@@ -764,7 +787,10 @@ local function advanceFlight(fl, real)
 				attacker = fl.attacker,
 				state = fl.state,
 			})
-			for _, hit in ipairs(hits) do flightHit(fl, hit) end
+			for _, hit in ipairs(hits) do
+				flightHit(fl, hit)
+				if fl.owner then showImpact(hit.pos) end
+			end
 			if stopped then
 				local last = segs[#segs]
 				if last then fl.f.pos = last.to end
@@ -1329,13 +1355,57 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		reject()   -- correct, but still resolve this shot with our own state
 	end
 
+	-- ---- the spread's inputs, as the shooter's client had them ----
+	-- The client rolls its own spread (the tracer you see) from the same
+	-- seed, and the server's must come out the same or a shot you saw land
+	-- on a head misses here. Two things drifted apart:
+	--
+	--   THE RECOIL'S CLOCK. How far the pattern and the accumulated spread
+	--   have recovered depends on the time between shots, and the server
+	--   measured that by when shots ARRIVED -- jitter on the wire made a
+	--   tapped second shot land elsewhere. Now the gap the client fired at,
+	--   no longer than the gap they arrived at plus RECOIL_JITTER (more time
+	--   is more recovery, so a client can't claim it can't have had).
+	--
+	--   HOW FAST YOU WERE MOVING. Taken from your position samples, which
+	--   arrive after the shot -- stop and fire, and the last samples still
+	--   said running, so the server rolled a running spread. Now the speed
+	--   the client fired at, no slower than friction could have stopped you
+	--   from the last samples (STOP_RATE); faster is only worse for you, so
+	--   taken as is. Crouched and on the ground are the client's to say
+	--   already (its position samples carry them).
+	local recoilNow = gameNow
+	local clientGt = tonumber(packet.gt)
+	if clientGt and clientGt == clientGt then
+		-- (Not after a reset: lastFire is -1e9 then, and the shot fully recovered.)
+		if st.clientGt and st.serverGt and st.lastFire and st.lastFire > -1e8 then
+			local arrived = math.max(gameNow - st.serverGt, 0)
+			local fired = math.clamp(clientGt - st.clientGt, 0, arrived + RECOIL_JITTER)
+			recoilNow = st.lastFire + fired
+		end
+		st.clientGt, st.serverGt = clientGt, gameNow
+	end
+
+	local speed = speedAt(p, shotTime)
+	local claimedSpeed = tonumber(packet.speed)
+	if claimedSpeed and claimedSpeed == claimedSpeed and claimedSpeed >= 0 then
+		local h = history[p]
+		local latest = h and h[#h]
+		local stale = latest and math.max(shotTime - latest.t, 0) or 0
+		local floor = math.max(speed - STOP_RATE * (stale + STALE_SLACK), 0)
+		speed = math.max(math.min(claimedSpeed, 500), floor)
+	end
+	local grounded = ownGrounded ~= false
+	if type(packet.grounded) == "boolean" then grounded = packet.grounded end
+	local crouched = ownCrouched == true
+	if type(packet.crouched) == "boolean" then crouched = packet.crouched end
+
 	local cfg   = getCfg()
 	local seed  = Recoil.shotSeed(session.salt, st.shotId)
-	local punch = Recoil.fire(st, gameNow, s, cfg, seed)
+	local punch = Recoil.fire(st, recoilNow, s, cfg, seed)
 
 	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
-	local inacc = Recoil.inaccuracy(st, s,
-		speedAt(p, shotTime), ownGrounded ~= false, ownCrouched == true)
+	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched)
 		* WeaponScope.SpreadScale(s, scopedFor(p, s))
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
@@ -1445,6 +1515,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	end
 
 	local hitPos, hitNormal, material = pathEnd(segments, packet.origin, dir, range)
+	showImpact(hitPos)
 	BulletFX:FireAllClients({
 		shooter   = p,
 		hitPos    = hitPos,

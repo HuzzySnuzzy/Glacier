@@ -169,6 +169,23 @@ function ImpactFX.Play(pos, normal, material, stats, isBody, folder)
 	if not isBody then hole(def, pos, normal, stats, folder) end
 end
 
+-- sv_showimpacts: a red box where THIS screen drew one of your shots land
+-- (the server puts a blue one where its round did).
+function ImpactFX.Mark(pos, folder)
+	if not Config.sv_showimpacts or typeof(pos) ~= "Vector3" then return end
+	local p = Instance.new("Part")
+	p.Name = "ClientImpact"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Transparency = 0.35
+	p.Color = Color3.fromRGB(255, 70, 70)
+	p.Size = Vector3.new(0.34, 0.34, 0.34)
+	p.CFrame = CFrame.new(pos)
+	p.Parent = folder or workspace:FindFirstChild("BulletFX") or workspace
+	GameClock.Debris(p, 4)
+end
+
 -- The pool gone (the folder it was in went).
 function ImpactFX.Reset()
 	if holder then holder:Destroy() end

@@ -28,6 +28,7 @@ local GameClock  = require(ReplicatedStorage:WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local State      = require(script.Parent:WaitForChild("State"))
 local Ragdoll    = require(script.Parent:WaitForChild("Ragdoll"))
+local ImpactFX   = require(script.Parent:WaitForChild("ImpactFX"))
 
 local Ballistics = {}
 
@@ -185,6 +186,7 @@ local function effects(fl, segments)
 			if through and impact then impact(through.Position, through.Normal, nil, fl.stats, true) end
 		end
 		local hit = seg.hit
+		if hit and fl.own then ImpactFX.Mark(seg.kind == "body" and seg.to or hit.Position) end
 		if hit and impact then
 			if seg.kind == "body" then
 				local back = seg.from - seg.to

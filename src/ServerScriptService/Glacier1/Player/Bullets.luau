@@ -381,7 +381,9 @@ end
 --   yaw/pitch -- BASE view angles in degrees, recoil punch NOT included
 --   seed      -- the shot's seed (Recoil.shotSeed): the same ricochets the
 --                server will roll
-function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge)
+-- move: { gt, speed } -- the game time and speed the shot's recoil and
+-- spread were rolled at, for the server to roll the same.
+function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge, move)
 	local range = (stats and stats.range) or 500
 	MuzzleFlash.Own(stats)
 
@@ -418,6 +420,9 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 	else
 		segments = BulletPath.Trace(origin, direction, range, stats, params, seed)
 		drawPath(asFx(segments), localMuzzle(origin), stats)
+		for _, seg in ipairs(segments) do
+			if seg.hit then ImpactFX.Mark(seg.kind == "body" and seg.to or seg.hit.Position, fxFolder) end
+		end
 	end
 	-- For the debug HUD: what the last shot did, stretch by stretch.
 	do
@@ -474,6 +479,10 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 			-- A charge weapon's charge, 0..1 (WeaponCharge): the server
 			-- times it itself and takes the smaller.
 			charge   = charge,
+			-- What this shot's recoil and spread were rolled from, so the
+			-- server rolls the same (WeaponServer, "the spread's inputs").
+			gt       = move and move.gt or nil,
+			speed    = move and move.speed or nil,
 		})
 	end
 
