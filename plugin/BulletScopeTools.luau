@@ -561,7 +561,7 @@ local function explodeLiteral(e)
 	return #parts > 0 and ("{ " .. table.concat(parts, ", ") .. " }") or "{}"
 end
 
-local function projectileBlock(sec, text, deps, ctx)
+local function projectileBlock(sec, text, deps, ctx, module)
 	UI.Label(sec, "PROJECTILE", { small = true, bold = true })
 
 	numberRow(sec, text, "projectile.speed", "120", "studs/s it flies at (under power, with a motor)", deps, ctx)
@@ -574,8 +574,81 @@ local function projectileBlock(sec, text, deps, ctx)
 	numberRow(sec, text, "projectile.launchSpeed", "(none)", "studs/s it leaves the tube at; below speed gives it a motor (an RPG-7: about 30)", deps, ctx)
 	numberRow(sec, text, "projectile.ignite", "0.15", "seconds it coasts before the motor lights", deps, ctx)
 	numberRow(sec, text, "projectile.thrust", "(to speed in 0.35 s)", "studs/s it gains each second once lit", deps, ctx)
-	UI.Label(sec, "Its look: projectile.model -- a model's name in the pack's Assets (turn it nose first in the Bullets tab) -- or a glowing ball.",
-		{ dim = true, small = true })
+
+	-- ---- its look ----
+	UI.Label(sec, "WHAT FLIES", { small = true, bold = true })
+	local raw = WeaponSource.Get(text, "projectile.model")
+	local named = WeaponSource.Unquote(raw)
+	local r0 = UI.Row(sec)
+	UI.Label(r0, "Looks like", { width = UDim.new(0, 130), small = true })
+	UI.Label(r0, named == "self" and "the weapon's own model" or named and ("model " .. named) or "a glowing ball",
+		{ width = UDim.new(0, 170) })
+	UI.Button(r0, "Use selected model", function()
+		local sel = Selection:Get()[1]
+		if not (sel and (sel:IsA("Model") or sel:IsA("BasePart"))) then
+			ctx.setStatus("Select a Model or a part to be what it fires first (a rocket, a bolt, a grenade)", true)
+			return
+		end
+		local pack = module and packOf(module)
+		if not pack then
+			ctx.setStatus("This weapon is not in a pack: put the model at the ReplicatedStorage root and type its name into projectile.model", true)
+			return
+		end
+		local assets = pack:FindFirstChild("Assets")
+		if not assets then
+			assets = Instance.new("Folder")
+			assets.Name = "Assets"
+			assets.Parent = pack
+		end
+		local name = module.Name .. "Projectile"
+		local old = assets:FindFirstChild(name)
+		if old and old ~= sel then old:Destroy() end
+		local copy = sel:Clone()
+		if not copy then
+			ctx.setStatus("That can't be copied (Archivable is off)", true)
+			return
+		end
+		copy.Name = name
+		for _, d in ipairs(copy:GetDescendants()) do
+			if d:IsA("BasePart") then d.Anchored, d.CanCollide = true, false
+			elseif d:IsA("Script") or d:IsA("LocalScript") then d:Destroy() end
+		end
+		if copy:IsA("BasePart") then copy.Anchored, copy.CanCollide = true, false end
+		copy.Parent = assets
+		local ok, err = deps.setField("projectile.model", string.format("%q", name))
+		ctx.setStatus(ok and ("It fires: %s (copied to %s.Assets). Turn it nose first in the Bullets tab if it flies sideways."):format(name, pack.Name)
+			or tostring(err), not ok)
+		ctx.rebuild()
+	end, { width = 130 })
+	if named ~= "self" then
+		UI.Button(r0, "Weapon's own", function()
+			local ok, err = deps.setField("projectile.model", '"self"')
+			ctx.setStatus(ok and "It fires its own model (a thrown knife, a grenade)" or tostring(err), not ok)
+			ctx.rebuild()
+		end, { width = 100 })
+	end
+	if raw ~= nil then
+		UI.Button(r0, "Glowing ball", function()
+			local ok, err = deps.removeField("projectile.model")
+			ctx.setStatus(ok and "It fires a glowing ball" or tostring(err), not ok)
+			ctx.rebuild()
+		end, { width = 100, kind = "danger" })
+	end
+	if named and named ~= "self" then
+		local pack = module and packOf(module)
+		local assets = pack and pack:FindFirstChild("Assets")
+		local found = (assets and assets:FindFirstChild(named)) or game:GetService("ReplicatedStorage"):FindFirstChild(named)
+		if not found then
+			UI.Label(sec, ("No %s in the pack's Assets (or ReplicatedStorage): it will fly a glowing ball until there is. Select the model and press Use selected model."):format(named),
+				{ small = true, color = "ErrorText" })
+		end
+	end
+	if raw == nil then
+		numberRow(sec, text, "projectile.size", "(radius x 2)", "how big the ball looks", deps, ctx)
+		if module then
+			colourRow(sec, text, module, "projectile.color", Color3.fromRGB(255, 235, 170), deps, ctx)
+		end
+	end
 
 	-- ---- explosion on impact ----
 	UI.Label(sec, "EXPLOSION ON IMPACT", { small = true, bold = true })
@@ -703,7 +776,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 
 	if thrown and not melee then
 		-- A projectile: only its own settings, nothing a bullet has.
-		projectileBlock(sec, text, deps, ctx)
+		projectileBlock(sec, text, deps, ctx, module)
 	else
 	UI.Label(sec, "BULLET", { small = true, bold = true })
 
