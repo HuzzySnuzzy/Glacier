@@ -551,7 +551,10 @@ and what it fires, worked out as you change it. Three pages:
 
 - **Mods:** one click each, again to turn it off: Laser Beam, Minigun,
   Shotgun Everything, One Tap, Railgun, Rocket Launcher, Grenade Launcher,
-  Explosive Rounds, Moon Bullets, Banana Arc, Pinball, Bottomless Mag,
+  Explosive Rounds, Moon Bullets, Banana Arc, Pinball, Bottomless Mag
+  (never spends a round, never reloads, holds down to fire -- a one-round
+  launcher or bolt action included; with the mod menu's Rapid Fire on top,
+  four times faster again), Upgrade (Pack-a-Punch),
   Speed Demon, Kicks Like a Mule, Scope It, and Chaos (every number rolled
   at random; press again to reroll). A mod is worked out from what the
   weapon shipped with, so it is the same however often it is turned on,

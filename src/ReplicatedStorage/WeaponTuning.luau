@@ -137,6 +137,8 @@ WeaponTuning.SCHEMA = {
 		floor = 1, default = 600, text = "rounds a minute" },
 	{ path = "isAuto", group = "Firing", label = "Automatic", kind = "bool", default = false,
 		text = "hold to keep firing" },
+	{ path = "bottomless", group = "Firing", label = "Bottomless mag", kind = "bool", default = false,
+		text = "fires without spending a round: never empties, never reloads" },
 	{ path = "magSize", group = "Firing", label = "Magazine", kind = "number", min = 1, max = 500, step = 1,
 		whole = true, floor = 1, default = 30, text = "rounds a load (reload to fill a bigger one)" },
 	{ path = "reloadTime", group = "Firing", label = "Reload time", kind = "number", min = 0.05, max = 10, step = 0.05,
@@ -307,7 +309,7 @@ WeaponTuning.MODS = {
 		text = "Twelve pellets, 2400 rounds a minute, a bottomless mag. The server will not thank you.",
 		edits = function(base)
 			return {
-				pellets = 12, pelletSpread = 8, isAuto = true, fireRate = 2400, magSize = 999, reloadTime = 0.2,
+				pellets = 12, pelletSpread = 8, isAuto = true, fireRate = 2400, bottomless = true,
 				damage = math.max(round(num(base("damage"), 25) * 0.5), 5),
 				["recoil.scale"] = 0.15,
 			}
@@ -379,9 +381,16 @@ WeaponTuning.MODS = {
 				["ricochet.damage"] = 0.9, ["ricochet.spread"] = 6 }
 		end },
 	{ id = "bottomless", name = "Bottomless Mag", colour = Color3.fromRGB(120, 170, 255),
-		text = "999 rounds and a reload you barely see.",
-		edits = function()
-			return { magSize = 999, reloadTime = 0.2 }
+		text = "Never empties, never reloads, and holds down to spam -- a one-round launcher included.",
+		edits = function(base)
+			local e = {
+				bottomless = true, isAuto = true,
+				fireRate = math.min(math.max(num(base("fireRate"), 600), 600), 3000),
+			}
+			-- What else holds a shot back: a charge, a burst's pause.
+			if base("charge.time") ~= nil then e["charge.time"] = 0.08 end
+			if base("burst.delay") ~= nil then e["burst.delay"] = 0.05 end
+			return e
 		end },
 	{ id = "speed", name = "Speed Demon", colour = Color3.fromRGB(90, 230, 140),
 		text = "Run fast with it out, draw and reload in a blink.",

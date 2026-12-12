@@ -135,6 +135,14 @@ end
 
 -- A class's attack speed (worn gear: Classes) fires it faster; the server
 -- allows the same.
+-- Fires without spending a round: the weapon's Bottomless Mag (the weapon
+-- lab), or your Infinite Ammo (the mod menu). The server spends none either,
+-- and fires one even from an empty magazine.
+local function endless(s)
+	return (type(s) == "table" and s.bottomless == true)
+		or PlayerMods.On(Players.LocalPlayer, "InfiniteAmmo")
+end
+
 local function fireInterval(s)
 	return 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s)
 		* PlayerMods.FireScale(Players.LocalPlayer), 1)
@@ -318,7 +326,7 @@ local function fire(s, charge)
 	-- ---- commit ----
 	-- InfiniteAmmo (a player attribute the server sets: the mod menu) keeps
 	-- the magazine full; the server spends none either.
-	if Players.LocalPlayer:GetAttribute("InfiniteAmmo") ~= true then
+	if not endless(s) then
 		State.currentAmmo = math.max((State.currentAmmo or 0) - 1, 0)
 	end
 	Inventory.Push(State)   -- ADD: write through, don't wait for unequip
@@ -723,7 +731,7 @@ local function chargeTrigger(s, triggerDown, pressed)
 		end
 		if State.gameTime < (State.nextFireTime or 0) then return end
 		local item = Inventory.Active(State)
-		if item and item.usesAmmo and (State.currentAmmo or 0) <= 0 then
+		if item and item.usesAmmo and (State.currentAmmo or 0) <= 0 and not endless(s) then
 			Sounds.Push("weapon", "DryFire")
 			if Config.wp_autoReloadOnEmpty then beginReload(s) end
 			return
@@ -886,7 +894,7 @@ function Weapons.Update()
 	if State.gameTime < (State.nextFireTime or 0) then return end
 
 	local item = Inventory.Active(State)
-	if item and item.usesAmmo and (State.currentAmmo or 0) <= 0 then
+	if item and item.usesAmmo and (State.currentAmmo or 0) <= 0 and not endless(s) then
 		burstLeft = 0
 		-- Dry fire once per trigger pull, not once per frame.
 		if pressedThisFrame then
