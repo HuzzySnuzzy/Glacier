@@ -337,6 +337,39 @@ local function shape(slot, cutoff, echo)
 		Config.snd_acousticSim ~= false and Config.snd_raytrace == false)
 end
 
+-- A WEAPON'S OWN DISTANT SHOT: its sounds.FireDistant -- an id (or ids), or
+-- a netKey -- kept by its Fire's netKey, read from the weapon modules along
+-- with the netKeys (refreshNetKeys, below) every ten seconds at most.
+local weaponDistant = {}   -- [Fire's netKey] = a sound key, or a def { ids, volume }
+local netKeys, netKeysAt = {}, -math.huge
+local refreshNetKeys
+
+-- What a gunshot sounds like past its range: its SoundKeys distant sound
+-- (distant = "<key>", or <key>_distant), else its weapon's FireDistant.
+local function distantOf(key)
+	local named = SoundKeys.DistantOf(key)
+	if named then return named end
+	if os.clock() - netKeysAt > 10 then refreshNetKeys() end
+	return weaponDistant[key]
+end
+
+-- The distant sound's asset -- only one that will play: one known not to
+-- load gives nil, and the shot itself is played instead.
+local function pickDistant(variant)
+	if type(variant) == "string" then
+		local asset, def, used = pickSample(variant)
+		if asset and assetState[asset] ~= "bad" then return asset, def, used end
+		return nil
+	end
+	local ids = variant.ids
+	local first = math.random(1, #ids)
+	for n = 0, #ids - 1 do
+		local asset = usable(ids[((first - 1 + n) % #ids) + 1])
+		if asset then return asset, variant, "FireDistant" end
+	end
+	return nil
+end
+
 -- Plays a keyed sound at a world position. Used by the relay handler, and
 -- available directly for anything detached (grenade bounce, bullet impact).
 --
@@ -358,27 +391,24 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	local range = baseDef and baseDef.range or 60
 
 	-- DISTANT GUNFIRE: a gunshot is heard out to its reach, on a long tail;
-	-- past its range, as its distant sound, or as itself made dull when it
-	-- has none (or that one will not load).
+	-- past its range, as its distant sound (SoundKeys', or its weapon's
+	-- FireDistant), or as itself made dull when it has none, or that one
+	-- will not load.
 	local far = nil
 	local gun = ear ~= nil and baseDef ~= nil and SoundKeys.IsGunshot(key)
 	local reach = gun and SoundKeys.Reach(key) or nil
-	local shotKey = key
+	local variant = nil
 	if gun then
 		far = SoundSpace.Distant(distance, range, reach)
-		local variant = far and SoundKeys.DistantOf(key)
-		if variant then key = variant end
+		variant = far and distantOf(key) or nil
 	end
 
-	local id, def, usedKey = pickSample(key)
-	if key ~= shotKey then
-		if id then
-			far.cutoff = nil   -- it already sounds far
-		else
-			key = shotKey
-			id, def, usedKey = pickSample(key)
-		end
+	local id, def, usedKey
+	if variant then
+		id, def, usedKey = pickDistant(variant)
+		if id then far.cutoff = nil end   -- it already sounds far
 	end
+	if not id then id, def, usedKey = pickSample(key) end
 	if not id then return end
 	local curve = gun and range or def.range
 
@@ -422,11 +452,10 @@ end
 -- equip_, charge, scope, melee_, swing_, dryfire), or one any weapon or
 -- item module names as a sound's netKey (looked at again every ten seconds).
 local WEAPON_PREFIXES = { "fire_", "reload_", "inspect_", "equip_", "draw_", "charge", "scope", "melee_", "swing_", "dryfire" }
-local netKeys, netKeysAt = {}, -math.huge
-
-local function refreshNetKeys()
+refreshNetKeys = function()
 	netKeysAt = os.clock()
 	table.clear(netKeys)
+	table.clear(weaponDistant)
 	local ok, ItemRegistry = pcall(require, ReplicatedStorage:WaitForChild("ItemRegistry", 1))
 	if not (ok and type(ItemRegistry) == "table" and ItemRegistry.All) then return end
 	local okAll, all = pcall(ItemRegistry.All)
@@ -435,6 +464,25 @@ local function refreshNetKeys()
 		if type(stats) == "table" and type(stats.sounds) == "table" then
 			for _, sd in pairs(stats.sounds) do
 				if type(sd) == "table" and type(sd.netKey) == "string" then netKeys[sd.netKey] = true end
+			end
+			-- Its distant shot, by its Fire's netKey.
+			local fire = stats.sounds.Fire or stats.sounds.fire
+			local farSound = stats.sounds.FireDistant
+			local fireKey = type(fire) == "table" and fire.netKey or nil
+			if type(fireKey) == "string" and type(farSound) == "table" then
+				if type(farSound.netKey) == "string" and SoundKeys.Defs[farSound.netKey] then
+					weaponDistant[fireKey] = farSound.netKey
+				else
+					local ids = {}
+					for _, v in ipairs(type(farSound.ids) == "table" and farSound.ids or { farSound.id }) do
+						if AssetId.Resolve(v) then table.insert(ids, v) end
+					end
+					if #ids > 0 then
+						local base = SoundKeys.Defs[fireKey]
+						weaponDistant[fireKey] = { ids = ids,
+							volume = tonumber(farSound.volume) or (base and base.volume) or 0.8 }
+					end
+				end
 			end
 		end
 	end

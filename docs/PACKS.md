@@ -235,6 +235,14 @@ written; **Play** to hear a sound; **x** to take one out. Add one from the
 list (Idle, Walk, Fire, Reload, Inspect, Charge...; ChargeStart, DryFire,
 Reload...; or Other... with a name of your own).
 
+**A distant shot:** `sounds.FireDistant` -- `{ id = ..., volume = ... }`,
+or `{ netKey = "<a sound key>" }` -- is what others hear of the gun past
+its Fire sound's range, out to its reach (docs: README, Sound). Without
+one, or if it will not load, they hear `Fire` itself, muffled by the
+distance. It goes with the gun: it needs the gun's `Fire` to have a
+netKey, and a SoundKeys `distant` (or `<key>_distant`) sound for that key
+comes first.
+
 **Animating a weapon:** Dev Tools' Weapons tab, two sections, in order
 (a gun then has a third, for where its shots and cases leave it -- below).
 
