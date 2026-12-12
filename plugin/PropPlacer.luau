@@ -33,6 +33,7 @@ local History = require(script.Parent.History)
 local Packs = require(script.Parent.Packs)
 local Maps = require(script.Parent.Maps)
 local PropEditor = require(script.Parent.PropEditor)
+local ScenePreview = require(script.Parent.ScenePreview)
 
 local PropPlacer = {}
 
@@ -141,8 +142,6 @@ end
 -- THE PREVIEW
 --=====================================================================
 
-local preview = nil   -- { gui, frame, world, cam, title, shown }
-
 local function clean(copy)
 	local all = copy:GetDescendants()
 	for _, d in ipairs(all) do
@@ -154,92 +153,18 @@ end
 
 -- THE PREVIEW sits in the bottom right of the 3D view, over the scene --
 -- where it stays in sight however far down the list is scrolled -- while
--- the Props tab is open.
-local function ensurePreview()
-	if preview and preview.gui.Parent then return end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "GlacierPropPreview"
-	gui.Archivable = false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.DisplayOrder = 50
-	local holder = Instance.new("Frame")
-	holder.AnchorPoint = Vector2.new(1, 1)
-	holder.Position = UDim2.new(1, -14, 1, -14)
-	holder.Size = UDim2.fromOffset(300, 270)
-	holder.BackgroundColor3 = Color3.fromRGB(28, 31, 38)
-	holder.BackgroundTransparency = 0.05
-	holder.BorderSizePixel = 0
-	holder.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = holder
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(70, 76, 90)
-	stroke.Parent = holder
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Position = UDim2.fromOffset(10, 4)
-	title.Size = UDim2.new(1, -20, 0, 22)
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 13
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextTruncate = Enum.TextTruncate.AtEnd
-	title.TextColor3 = Color3.fromRGB(235, 238, 245)
-	title.Text = ""
-	title.Parent = holder
-	local frame = Instance.new("ViewportFrame")
-	frame.Position = UDim2.fromOffset(6, 28)
-	frame.Size = UDim2.new(1, -12, 1, -34)
-	frame.BackgroundColor3 = Color3.fromRGB(40, 44, 54)
-	frame.BorderSizePixel = 0
-	frame.Ambient = Color3.fromRGB(150, 150, 160)
-	frame.LightColor = Color3.fromRGB(255, 250, 240)
-	frame.LightDirection = Vector3.new(-0.4, -1, -0.5)
-	frame.Parent = holder
-	local inner = Instance.new("UICorner")
-	inner.CornerRadius = UDim.new(0, 4)
-	inner.Parent = frame
-	local world = Instance.new("WorldModel")
-	world.Parent = frame
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = 40
-	cam.Parent = frame
-	frame.CurrentCamera = cam
-	gui.Parent = game:GetService("CoreGui")
-	preview = { gui = gui, frame = frame, world = world, cam = cam, title = title, shown = false }
-end
+-- the Props tab is open, and orbits what it shows (ScenePreview).
 
 function PropPlacer.HidePreview()
-	if preview and preview.gui then preview.gui:Destroy() end
-	preview = nil
+	ScenePreview.Hide("props")
 end
 
 local function show(inst, note)
-	if not (preview and preview.gui.Parent) then return end
-	if preview.shown == inst then return end
-	preview.shown = inst
-	preview.world:ClearAllChildren()
 	if not inst then
-		preview.title.Text = note or "Props: hover over one to see it here"
+		ScenePreview.Show("props", nil, note or "Props: hover over one to see it here")
 		return
 	end
-	preview.title.Text = inst.Name .. (note and ("  --  " .. note) or "")
-	local copy = inst:Clone()
-	if not copy then return end
-	clean(copy)
-	copy:PivotTo(CFrame.new() * copy:GetPivot().Rotation)
-	copy.Parent = preview.world
-	-- Seen from the front, to its right and above, filling the view.
-	local cf, size
-	if copy:IsA("Model") then
-		cf, size = copy:GetBoundingBox()
-	else
-		cf, size = copy.CFrame, copy.Size
-	end
-	local radius = math.max(size.Magnitude / 2, 0.25)
-	local dist = radius / math.tan(math.rad(preview.cam.FieldOfView / 2)) * 1.1
-	local dir = Vector3.new(0.9, 0.6, -1).Unit
-	preview.cam.CFrame = CFrame.lookAt(cf.Position + dir * dist, cf.Position)
+	ScenePreview.Show("props", inst, note)
 end
 
 --=====================================================================
@@ -572,7 +497,6 @@ function PropPlacer.Render(body, ctx)
 		end, { width = 110, kind = "plain", active = i == #state.path })
 	end
 
-	ensurePreview()
 	if state.picked and state.picked.Parent then
 		show(state.picked, "picked")
 	else

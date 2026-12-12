@@ -43,6 +43,7 @@ local AnimRig = require(script.Parent.AnimRig)
 local CraftTools = require(script.Parent.CraftTools)
 local BulletScopeTools = require(script.Parent.BulletScopeTools)
 local MuzzleTools = require(script.Parent.MuzzleTools)
+local ScenePreview = require(script.Parent.ScenePreview)
 
 local WeaponsTab = {}
 
@@ -1890,6 +1891,18 @@ function WeaponsTab.Render(body, ctx, mode)
 	end
 
 	pickSection(body, ctx)
+
+	-- The weapon over the 3D view, orbiting, as the Props tab shows props.
+	if state.module then
+		local model = modelFor(state.module)
+		if model then
+			ScenePreview.Show("weapons", model, mode == "items" and "item" or "weapon")
+		else
+			ScenePreview.Show("weapons", nil, state.module.Name .. ": no model beside it to show")
+		end
+	else
+		ScenePreview.Hide("weapons")
+	end
 
 	if state.module then
 		local stats, err = loadStats(state.module)

@@ -75,6 +75,7 @@ local CodeTab = require(script.CodeTab)
 local WeaponsTab = require(script.WeaponsTab)
 local ProjectileTab = require(script.ProjectileTab)
 local PropPlacer = require(script.PropPlacer)
+local ScenePreview = require(script.ScenePreview)
 
 Maps.Init(plugin)
 PropPlacer.Init(plugin)
@@ -1347,8 +1348,10 @@ build = function()
 	end
 
 	body = UI.Block(root)
-	-- The Props tab's preview sits over the 3D view: there only with it.
+	-- The Props and Weapons tabs' previews sit over the 3D view: there only
+	-- with their tab.
 	if tab ~= "Props" then PropPlacer.HidePreview() end
+	if tab ~= "Weapons" and tab ~= "Items" then ScenePreview.Hide("weapons") end
 	local ok, err = pcall(RENDER[tab])
 	if not ok then
 		UI.Label(body, "This tab hit an error: " .. tostring(err), { small = true, color = "ErrorText" })
@@ -1418,7 +1421,7 @@ end
 local function onEnabled()
 	button:SetActive(widget.Enabled)
 	Overlay.SetEnabled(overlayWanted())
-	if not widget.Enabled then PropPlacer.HidePreview() end
+	if not widget.Enabled then ScenePreview.Hide() end
 	if widget.Enabled then build() end
 end
 
@@ -1466,6 +1469,7 @@ plugin.Unloading:Connect(function()
 	pcall(function() require(script.MuzzleTools).StopEdit() end)
 	pcall(function() PropPlacer.Stop() end)
 	pcall(function() PropPlacer.HidePreview() end)
+	pcall(function() ScenePreview.Hide() end)
 	pcall(function() require(script.PropEditor).Stop() end)
 	pcall(function() require(script.ShotTest).Stop() end)
 	Regions.StopPick()
