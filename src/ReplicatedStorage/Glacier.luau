@@ -449,6 +449,19 @@ function Glacier.Spawn(plr, cframe)   return lifecycle().Spawn(plr, cframe) end
 function Glacier.Respawn(plr, team)   return lifecycle().Respawn(plr, team) end
 function Glacier.Unload(plr)          return lifecycle().Unload(plr) end
 function Glacier.Move(plr, cframe)    return lifecycle().Move(plr, cframe) end
+-- THE HOST: the player this session belongs to (ModMenuServer): the
+-- private server's owner, else the longest-here listed admin, else in
+-- Studio the first player. Both sides.
+function Glacier.Host()
+	local id = workspace:GetAttribute("GlacierHost")
+	if type(id) ~= "number" or id == 0 then return nil end
+	return game:GetService("Players"):GetPlayerByUserId(id)
+end
+
+function Glacier.IsHost(plr)
+	return plr ~= nil and Glacier.Host() == plr
+end
+
 -- ALIVE, and this is the ONLY definition of it in the engine.
 --
 -- It used to have three. The lifecycle checked an attribute on the Puppet;

@@ -1483,7 +1483,10 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- weapon. session.ammo remains for anything with no inventory behind it --
 	-- a bot, a test dummy, a player firing mid-spawn.
 	local item = heldItem(p, packet.weapon, packet.slot)
-	if item then
+	local infinite = p:GetAttribute("InfiniteAmmo") == true   -- the mod menu's
+	if infinite then
+		-- Nothing spent.
+	elseif item then
 		if item.usesAmmo then
 			if (item.ammo or 0) <= 0 then return reject("the server's magazine for it is empty") end
 			item.ammo -= 1

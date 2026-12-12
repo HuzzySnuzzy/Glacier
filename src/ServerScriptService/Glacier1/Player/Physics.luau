@@ -692,6 +692,13 @@ function Physics.Step(deltaTime)
 	local puppet = State.playerPuppet
 	if not body or not puppet then return end
 
+	-- FROZEN (a player attribute the server sets: the mod menu): held where
+	-- you are, looking about but going nowhere.
+	if Players.LocalPlayer:GetAttribute("Frozen") == true then
+		State.velocity = Vector3.zero
+		return
+	end
+
 	-- A velocity that is not a number, or endless, stops dead here: from
 	-- one bad push (a knockback, a divide by zero) it would carry into every
 	-- position, sound and packet after it.

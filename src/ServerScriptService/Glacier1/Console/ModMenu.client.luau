@@ -142,6 +142,11 @@ ui.kicker = text(ui.panel, {
 	TextSize = 15, Text = "M O D   M E N U", Position = UDim2.fromOffset(28, 70),
 	Size = UDim2.new(1, -56, 0, 18), TextColor3 = Color3.fromRGB(200, 200, 200),
 })
+-- Your status, as those menus showed it: Host, Co-Host, Admin, VIP, Verified.
+ui.status = text(ui.panel, {
+	TextSize = 15, Position = UDim2.fromOffset(28, 70), Size = UDim2.new(1, -56, 0, 18),
+	TextXAlignment = Enum.TextXAlignment.Right,
+})
 ui.pageTitle = text(ui.panel, {
 	TextSize = 24, Position = UDim2.fromOffset(26, 96), Size = UDim2.new(1, -52, 0, 28),
 })
@@ -262,14 +267,36 @@ local function say(what, on)
 	end
 end
 
--- Through the console, as if typed: the server's rules decide.
-local function exec(line)
-	if type(Input.Exec) == "function" then
-		Input.Exec(line)
+-- WHO YOU ARE TO IT: the level the server gave you (ModMenuServer).
+local LEVEL_NAMES = { [0] = "Unverified", "Verified", "VIP", "Admin", "Co-Host", "Host" }
+local VERIFIED, VIP, ADMIN, COHOST, HOST = 1, 2, 3, 4, 5
+
+local function myLevel() return tonumber(plr:GetAttribute("MenuAccess")) or 0 end
+local function levelOf(p) return tonumber(p:GetAttribute("MenuAccess")) or 0 end
+
+local actionRemote = nil
+local function server(...)
+	actionRemote = actionRemote or ReplicatedStorage:FindFirstChild("ModMenuAction")
+	if actionRemote then
+		actionRemote:FireServer(...)
 		return true
 	end
-	feed(('<font color="%s">The console is not ready yet.</font>'):format(BAD))
+	feed(('<font color="%s">The mod menu server is not running.</font>'):format(BAD))
 	return false
+end
+
+-- A line, as if typed. One this screen runs itself (noclip, ragdoll, wedit)
+-- runs here; anything else goes to the server, which runs it for you if
+-- your level allows -- you need not be an admin, only verified.
+local function exec(line)
+	local name = line:match("^(%S+)")
+	if name and Config.Commands[name] then
+		Config.Exec(line, { player = plr, source = "modmenu", reply = function(text, isError)
+			if isError then feed(('<font color="%s">%s</font>'):format(BAD, tostring(text))) end
+		end })
+		return true
+	end
+	return server("run", line)
 end
 
 --=====================================================================
@@ -419,6 +446,9 @@ function Pages.player()
 			exec("noclip")
 			say("UFO Mode", on)
 		end),
+		toggle("Infinite Ammo", function() return plr:GetAttribute("InfiniteAmmo") == true end, function()
+			server("infammo")
+		end),
 		toggle("Third Person", function() return State.isThirdPerson == true end, function(on)
 			State.isThirdPerson = on
 			say("Third Person", on)
@@ -536,6 +566,25 @@ function Pages.grenades()
 	end, "No grenades")
 end
 
+-- Where the crosshair meets the world, or nil.
+local function aimPoint()
+	local cam = Workspace.CurrentCamera
+	if not cam then return nil end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	local body = Workspace:FindFirstChild(tostring(plr.UserId) .. "RawBody")
+	if body then table.insert(ignore, body) end
+	if plr.Character then table.insert(ignore, plr.Character) end
+	for _, name in ipairs({ "BulletFX", "NPCs", "Ragdolls" }) do
+		local f = Workspace:FindFirstChild(name)
+		if f then table.insert(ignore, f) end
+	end
+	params.FilterDescendantsInstances = ignore
+	local hit = Workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 2000, params)
+	return hit and hit.Position or nil, hit and hit.Normal or nil
+end
+
 function Pages.fun()
 	local gravity = defaultOf("sv_gravity", 72.7)
 	local speed = defaultOf("sv_maxspeed", 22.7)
@@ -557,6 +606,15 @@ function Pages.fun()
 			exec(("sv_jump_impulse %s"):format(on and tostring(jump * 2.5) or tostring(jump)))
 			say("Super Jump", on)
 		end),
+		action("Nuke at Crosshair", function()
+			local at = aimPoint()
+			if at then server("world", "nuke", at) else say("Aim at something") end
+		end),
+		action("Grenade Rain at Crosshair", function()
+			local at = aimPoint()
+			if at then server("world", "rain", at) else say("Aim at something") end
+		end),
+		action("Disco Lights", function() server("world", "disco") end),
 		sub("Spawn NPC", Pages.spawnNPC),
 		sub("Spawn Vehicle", Pages.vehicles),
 		sub("Throw Grenade", Pages.grenades),
@@ -566,7 +624,7 @@ end
 -- Teleporting: saved here, on this screen, for this session.
 local savedPosition = nil
 
-function Pages.players()
+function Pages.teleportPlayers()
 	local entries = {}
 	for _, other in ipairs(Players:GetPlayers()) do
 		if other ~= plr then table.insert(entries, { label = other.DisplayName, player = other }) end
@@ -618,7 +676,7 @@ function Pages.teleport()
 				say("Nothing there to stand on")
 			end
 		end),
-		sub("Teleport to Player", Pages.players),
+		sub("Teleport to Player", Pages.teleportPlayers),
 	} }
 end
 
@@ -680,15 +738,133 @@ function Pages.settings()
 	} }
 end
 
-function Pages.main()
-	return { title = "Main Menu", items = {
-		sub("Main Mods", Pages.player),
-		sub("Weapons", Pages.weapons),
-		sub("Fun Menu", Pages.fun),
-		sub("Teleport", Pages.teleport),
-		sub("World", Pages.world),
-		sub("Menu Settings", Pages.settings),
+--=====================================================================
+-- PLAYERS
+--=====================================================================
+-- Each player, and what can be done to them: verifying them, god, freeze,
+-- bring, launch, blow up... The server checks your level against theirs
+-- for every one of these.
+
+local function targetPuppet(p)
+	local ok, puppet = pcall(Glacier.PuppetOf, p)
+	return ok and puppet or nil
+end
+
+local function onPlayer(p, op, arg)
+	if not p.Parent then return say("They left") end
+	server("player", p.UserId, op, arg)
+end
+
+function Pages.verify(p)
+	return function()
+		local items = {}
+		local mine = myLevel()
+		for level = 0, COHOST do
+			if level < mine and (mine >= COHOST or level <= VIP) then
+				table.insert(items, { kind = "option", label = LEVEL_NAMES[level],
+					current = function() return levelOf(p) == level end,
+					run = function() onPlayer(p, "access", level) end })
+			end
+		end
+		if #items == 0 then table.insert(items, action("You cannot verify anyone", function() end)) end
+		return { title = "Verify " .. p.DisplayName, items = items }
+	end
+end
+
+function Pages.giveTo(p)
+	return function()
+		local weapons = givables()
+		return list("Give " .. p.DisplayName, weapons, function(e)
+			onPlayer(p, "give", e.class)
+		end, "Nothing to give")
+	end
+end
+
+function Pages.playerPage(p)
+	return function()
+		local items = {
+			{ kind = "sub", label = "Verification", page = Pages.verify(p),
+				current = function() return LEVEL_NAMES[levelOf(p)] end },
+			toggle("God Mode", function()
+				local puppet = targetPuppet(p)
+				return puppet ~= nil and puppet:GetAttribute("God") == true
+			end, function() onPlayer(p, "god") end),
+			toggle("Demi-God", function()
+				local puppet = targetPuppet(p)
+				return puppet ~= nil and puppet:GetAttribute("Buddha") == true
+			end, function() onPlayer(p, "buddha") end),
+			toggle("Freeze", function() return p:GetAttribute("Frozen") == true end,
+				function() onPlayer(p, "freeze") end),
+			toggle("Infinite Ammo", function() return p:GetAttribute("InfiniteAmmo") == true end,
+				function() onPlayer(p, "infammo") end),
+			action("Teleport To Them", function() onPlayer(p, "goto") end),
+			action("Bring Them Here", function() onPlayer(p, "bring") end),
+			action("Heal", function() onPlayer(p, "heal") end),
+			action("Respawn", function() onPlayer(p, "respawn") end),
+			action("Kill", function() onPlayer(p, "kill") end),
+			action("Launch Into The Sky", function() onPlayer(p, "launch") end),
+			action("Blow Them Up", function() onPlayer(p, "explode") end),
+			sub("Give Weapon", Pages.giveTo(p)),
+			action("Take Their Weapons", function() onPlayer(p, "strip") end),
+		}
+		if myLevel() >= COHOST then
+			table.insert(items, action("Kick", function() onPlayer(p, "kick") end))
+		end
+		if myLevel() >= HOST then
+			table.insert(items, action("Make Them Host", function() onPlayer(p, "makehost") end))
+		end
+		return { title = p.DisplayName, items = items }
+	end
+end
+
+function Pages.players()
+	local items = {}
+	local list_ = Players:GetPlayers()
+	table.sort(list_, function(a, b) return levelOf(a) > levelOf(b) end)
+	for _, p in ipairs(list_) do
+		if p ~= plr then
+			table.insert(items, { kind = "sub", label = p.DisplayName, page = Pages.playerPage(p),
+				current = function() return LEVEL_NAMES[levelOf(p)] end })
+		end
+	end
+	if #items == 0 then table.insert(items, action("Nobody else is here", function() end)) end
+	return { title = "Players", items = items }
+end
+
+function Pages.allPlayers()
+	local function all(label, op)
+		return action(label, function() server("all", op) end)
+	end
+	return { title = "All Players", items = {
+		all("God Mode All", "god"),
+		all("Freeze All", "freeze"),
+		all("Infinite Ammo All", "infammo"),
+		all("Bring All", "bring"),
+		all("Heal All", "heal"),
+		all("Respawn All", "respawn"),
+		all("Launch All", "launch"),
+		all("Kill All", "kill"),
+		all("Blow Up All", "explode"),
+		all("Take All Weapons", "strip"),
 	} }
+end
+
+-- Each page with the least level it needs; the server checks again.
+function Pages.main()
+	local items = {}
+	local mine = myLevel()
+	local function add(level, item)
+		if mine >= level then table.insert(items, item) end
+	end
+	add(VERIFIED, sub("Main Mods", Pages.player))
+	add(VERIFIED, sub("Weapons", Pages.weapons))
+	add(VERIFIED, sub("Teleport", Pages.teleport))
+	add(VIP, sub("Fun Menu", Pages.fun))
+	add(ADMIN, sub("World", Pages.world))
+	add(ADMIN, sub("Players", Pages.players))
+	add(ADMIN, sub("All Players", Pages.allPlayers))
+	add(VERIFIED, sub("Menu Settings", Pages.settings))
+	return { title = "Main Menu", items = items }
 end
 
 --=====================================================================
@@ -700,7 +876,7 @@ menu = { isOpen = false, stack = {}, claims = {}, held = nil, repeatAt = 0, top 
 local function current() return menu.stack[#menu.stack] end
 
 local function allowed()
-	return truthy(Config.Get("sv_cheats")) and truthy(Config.Get("sv_modmenu"))
+	return truthy(Config.Get("sv_cheats")) and truthy(Config.Get("sv_modmenu")) and myLevel() >= VERIFIED
 end
 
 local function comboOf()
@@ -749,6 +925,8 @@ local function render()
 	ui.bar.BackgroundColor3 = colour
 	ui.title.TextColor3 = colour
 	ui.pageTitle.Text = page.title
+	ui.status.Text = LEVEL_NAMES[myLevel()] or ""
+	ui.status.TextColor3 = colour
 	menu.visible = rowsFit()
 
 	local n = #page.items
@@ -975,8 +1153,8 @@ end)
 local function showHint()
 	local c = comboOf()
 	local colour = hex(accent())
-	ui.hint.Text = ('Press <font color="%s">[%s]</font> + <font color="%s">[%s]</font> to open the mod menu')
-		:format(colour, c[3], colour, c[4])
+	ui.hint.Text = ('Welcome <font color="%s">%s</font>  ·  Status: <font color="%s">%s</font>  ·  Press <font color="%s">[%s]</font> + <font color="%s">[%s]</font> for the menu')
+		:format(colour, plr.DisplayName, colour, LEVEL_NAMES[myLevel()] or "?", colour, c[3], colour, c[4])
 	ui.hint.Visible = true
 	ui.hint.TextTransparency = 0
 	local shownAt = os.clock()
@@ -1005,6 +1183,31 @@ task.spawn(function()
 	end
 end)
 
+-- What the server says back: results, refusals, and being verified.
+task.spawn(function()
+	local r = ReplicatedStorage:WaitForChild("ModMenuAction", 30)
+	if not r then return end
+	r.OnClientEvent:Connect(function(what, a, b)
+		if what == "say" then
+			feed(b and ('<font color="%s">%s</font>'):format(BAD, tostring(a)) or tostring(a))
+		elseif what == "access" then
+			local level = tonumber(a) or 0
+			feed(('Status: <font color="%s">%s</font>  (by %s)'):format(hex(accent()), LEVEL_NAMES[level] or "?", tostring(b)))
+			if level >= VERIFIED and not menu.isOpen and allowed() then showHint() end
+			if level < VERIFIED and menu.isOpen then menu.close() end
+		end
+	end)
+end)
+
+-- Your level changed while it is open: the pages you may see change too.
+plr:GetAttributeChangedSignal("MenuAccess"):Connect(function()
+	if menu.isOpen and #menu.stack > 0 then
+		menu.stack = { menu.stack[1] }
+		local ok, page = pcall(Pages.main)
+		if ok then menu.stack[1].page = page end
+	end
+end)
+
 --=====================================================================
 -- COMMANDS
 --=====================================================================
@@ -1014,6 +1217,7 @@ Config.Command("modmenu", {
 	help = "open or close the mod menu (needs sv_cheats 1 and sv_modmenu 1; opens with aim + inspect)",
 	run = function()
 		if not menu.isOpen and not allowed() then
+			if myLevel() < VERIFIED then return false, "you are not verified for the mod menu (the host verifies people)" end
 			return false, "the mod menu needs sv_cheats 1 and sv_modmenu 1"
 		end
 		toggleMenu()

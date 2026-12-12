@@ -556,11 +556,11 @@ damage 40`, `wedit_reset [field]`, `wedit_mod rocket [on|off]`,
 ## Mod menu
 
 A menu down the side of the screen in the style of the old console mod
-menus: a big title in the menu's colour, white options with a coloured bar
-behind the one you are on, ON/OFF beside the toggles, and what it did fed
-in at the bottom left. It is a cheat: the server needs **`sv_cheats 1`**
-and **`sv_modmenu 1`**, and then each time you spawn the bottom of the
-screen says how to open it.
+menus: a big title in the menu's colour, your status beside it, white
+options with a coloured bar behind the one you are on, ON/OFF beside the
+toggles, what it did fed in at the bottom left, and "Welcome ... Status:
+... Press ... for the menu" when you spawn. It is a cheat: the server needs
+**`sv_cheats 1`** and **`sv_modmenu 1`**.
 
 - **Open and close:** hold **Aim** and press **Inspect** (right mouse + F;
   LT + d-pad left). Inspect stands in for the knife those menus opened
@@ -570,19 +570,44 @@ screen says how to open it.
 - **Move about:** the arrow keys or the d-pad scroll (hold to keep going),
   Right / Enter / A picks, Left / Backspace / B goes back -- on every row.
   A choice (game speed, colour, side, combo) is a submenu with an entry for
-  each value, the one in use marked ●, and its row shows the value. You
-  still move and look; the d-pad's own binds rest while it is open.
-- **In it:** Main Mods (God Mode, Demi-God, UFO Mode, Third Person,
-  Flashlight, Heal, Ragdoll, Respawn, Suicide); Weapons (give any weapon
-  or item, every weapon lab mod on the gun in your hands, Max Ammo, Drop,
-  Take All, the Weapon Lab); Fun Menu (game speed 0.05x to 5x, low gravity, super
-  speed, super jump, spawn NPCs, vehicles, throw grenades); Teleport (save
-  and load a position, to your crosshair, to a player); World (lighting
-  presets, change map, clear drops, respawn everyone, restart); Menu
-  Settings (colour, including rainbow; side; combo; sounds).
+  each value, the one in use marked ●. You still move and look; whatever is
+  bound to those keys (a pack's backpack on d-pad up too) waits while it is
+  open.
 
-Everything in it is an ordinary console command or cvar, so the server's
-own rules decide what happens; the menu is the quick way to type them.
+**The host and verification.** Every session has a **host**
+(`Glacier.Host()`, `Glacier.IsHost(plr)`; workspace's `GlacierHost`): the
+private server's owner when they are here, else the listed admin who has
+been here longest, else in Studio the first player; when the host leaves,
+the next takes over. The menu opens only for players the host (or a
+Co-Host) has **verified**, at a level that decides what they get:
+
+| Level | Gets |
+|---|---|
+| Verified | Main Mods, Weapons, Teleport -- all on themselves |
+| VIP | + the Fun Menu (game speed, gravity, NPCs, vehicles, nukes, grenade rain) |
+| Admin | + World, Players, All Players (a listed admin starts here) |
+| Co-Host | + verifying people up to Admin, kicking |
+| Host | everything, and making Co-Hosts or a new host |
+
+Everything the menu does goes through the server (`ModMenuServer`), which
+checks the level and runs it on the player's behalf, so a verified player
+needs no admin rights; nobody can do anything to someone at or above their
+own level. `host` lists everyone's level; `menu_access <player> <0-4>` sets
+one from the console.
+
+**In it:** Main Mods (God Mode, Demi-God, UFO Mode, Infinite Ammo, Third
+Person, Flashlight, Heal, Ragdoll, Respawn, Suicide); Weapons (give any
+weapon or item, every weapon lab mod on the gun in your hands -- Trench Gun
+Madness among them -- Max Ammo, Drop, Take All, the Weapon Lab); Teleport
+(save and load a position, to your crosshair, to a player); Fun Menu (game
+speed 0.05x to 5x, low gravity, super speed and jump, a nuke or a rain of
+grenades at your crosshair, disco lights, spawn NPCs and vehicles, throw
+grenades); World (lighting, change map, clear drops, respawn everyone,
+restart); **Players** -- each player: their verification, God Mode,
+Demi-God, Freeze, Infinite Ammo, teleport to them, bring them, heal,
+respawn, kill, launch into the sky, blow up, give a weapon, take their
+weapons, kick, make host; **All Players** -- the same on everyone below
+you; Menu Settings (colour, rainbow included; side; combo; sounds).
 
 ## Console names
 

@@ -307,7 +307,11 @@ local function fire(s, charge)
 	end
 
 	-- ---- commit ----
-	State.currentAmmo = math.max((State.currentAmmo or 0) - 1, 0)
+	-- InfiniteAmmo (a player attribute the server sets: the mod menu) keeps
+	-- the magazine full; the server spends none either.
+	if Players.LocalPlayer:GetAttribute("InfiniteAmmo") ~= true then
+		State.currentAmmo = math.max((State.currentAmmo or 0) - 1, 0)
+	end
 	Inventory.Push(State)   -- ADD: write through, don't wait for unequip
 	State.nextFireTime = State.gameTime + fireInterval(s)
 

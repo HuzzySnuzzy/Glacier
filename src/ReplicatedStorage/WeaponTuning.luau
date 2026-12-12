@@ -293,6 +293,15 @@ WeaponTuning.MODS = {
 				fireRate = math.min(num(base("fireRate"), 600), 90), isAuto = false,
 			}
 		end },
+	{ id = "trench", name = "Trench Gun Madness", colour = Color3.fromRGB(205, 125, 60),
+		text = "Twelve pellets, 2400 rounds a minute, a bottomless mag. The server will not thank you.",
+		edits = function(base)
+			return {
+				pellets = 12, pelletSpread = 8, isAuto = true, fireRate = 2400, magSize = 999, reloadTime = 0.2,
+				damage = math.max(round(num(base("damage"), 25) * 0.5), 5),
+				["recoil.scale"] = 0.15,
+			}
+		end },
 	{ id = "onetap", name = "One Tap", colour = Color3.fromRGB(240, 70, 70),
 		text = "Anything it touches dies. Range does not matter.",
 		edits = function()
