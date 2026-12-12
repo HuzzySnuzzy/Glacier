@@ -207,58 +207,72 @@ function SoundWriter.Write(packRoot, key, line)
 	return true, module:GetFullName()
 end
 
--- Hear it in Studio, without pressing Play. Played once it has LOADED:
--- PlayLocalSound on a sound not loaded yet plays nothing, which every first
--- press was. `onResult(ok, message)` is told once it plays or will not load
--- (a private sound, one still in moderation, one this experience may not
--- use). A new preview stops the one before. It sits in SoundService while
--- it plays (some Studios play nothing that is not in the place), never
--- saved (Archivable off) and gone when done.
+-- Hear it in Studio, without pressing Play. The sound sits in SoundService
+-- as GlacierSoundPreview (never saved: Archivable off) while it loads and
+-- plays -- look at it there -- and is gone a second after it ends. It waits
+-- for the sound itself to load (IsLoaded), up to 8 s: Studio's preload
+-- check says "failed" for sounds that play fine, so it is not asked. It is
+-- played as a sound in the place (:Play()), or, where Studio will not do
+-- that while editing, with PlayLocalSound. `onResult(ok, message)` says
+-- how it went. A new preview stops the one before.
 local previewing = nil
+
+local function drop(sound, after)
+	task.delay(after or 0, function()
+		if previewing == sound then previewing = nil end
+		pcall(function() sound:Destroy() end)
+	end)
+end
 
 function SoundWriter.Preview(id, onResult, volume)
 	id = CodeIndex.CleanSoundId(id)
 	if not id then return false, "not a sound id" end
 	local SoundService = game:GetService("SoundService")
-	local ContentProvider = game:GetService("ContentProvider")
 	if previewing then
 		local old = previewing
+		previewing = nil
 		pcall(function() old:Stop() end)
-		task.delay(0.1, function() old:Destroy() end)
+		drop(old, 0.05)
 	end
 	local sound = Instance.new("Sound")
+	sound.Name = "GlacierSoundPreview"
 	sound.Archivable = false
 	sound.SoundId = id
 	sound.Volume = math.clamp(tonumber(volume) or 0.8, 0, 10)
-	sound.Name = "GlacierSoundPreview"
 	pcall(function() sound.Parent = SoundService end)
 	previewing = sound
 	local function tell(ok, message)
 		if onResult then pcall(onResult, ok, message) end
 	end
 	task.spawn(function()
-		local status = nil
-		pcall(function()
-			ContentProvider:PreloadAsync({ sound }, function(_, s) status = s end)
-		end)
-		if previewing ~= sound then sound:Destroy() return end
-		if status == Enum.AssetFetchStatus.Failure then
-			tell(false, id .. " did not load: it may be private, still in moderation, or not allowed in this experience (its permissions, on the Creator Dashboard)")
-			sound:Destroy()
-			previewing = nil
+		local t0 = os.clock()
+		while previewing == sound and not sound.IsLoaded and os.clock() - t0 < 8 do
+			task.wait(0.05)
+		end
+		if previewing ~= sound then return end   -- another took its place
+		if not sound.IsLoaded then
+			tell(false, id .. " has not loaded after 8 s -- it may be private, still in moderation, or not allowed in this experience (its permissions, on the Creator Dashboard). It stays in SoundService for 10 s to look at.")
+			drop(sound, 10)
 			return
 		end
-		local ok, err = pcall(function() SoundService:PlayLocalSound(sound) end)
-		if not ok then
-			tell(false, "Could not play " .. id .. ": " .. tostring(err))
-			return
+		local how = "playing"
+		local okPlay = pcall(function() sound:Play() end)
+		task.wait(0.2)
+		if previewing ~= sound then return end
+		if not okPlay or (not sound.IsPlaying and sound.TimePosition <= 0) then
+			-- Not played as a sound in the place while editing: as a local one.
+			local okLocal, err = pcall(function() SoundService:PlayLocalSound(sound) end)
+			if not okLocal then
+				tell(false, "Studio would not play " .. id .. ": " .. tostring(err))
+				drop(sound, 10)
+				return
+			end
+			how = "playing (local)"
 		end
 		local length = sound.TimeLength
-		tell(true, ("Playing %s%s"):format(id, length > 0 and (" (%.1f s)"):format(length) or ""))
-		task.delay(math.clamp(length > 0 and length + 1 or 15, 2, 30), function()
-			if previewing == sound then previewing = nil end
-			sound:Destroy()
-		end)
+		tell(true, ("%s %s%s"):format(how:gsub("^%l", string.upper), id,
+			length > 0 and (" (%.1f s)"):format(length) or ""))
+		drop(sound, math.clamp((length > 0 and length or 10) + 1, 2, 60))
 	end)
 	return true
 end
