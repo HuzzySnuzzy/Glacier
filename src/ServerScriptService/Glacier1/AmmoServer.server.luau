@@ -11,6 +11,8 @@
 --   AmmoAmount    rounds in it (the class's box size when left out)
 --   AmmoRespawn   seconds before an emptied box is full again (never when
 --                 left out or 0)
+--   AmmoOnce      true: gone for good once emptied (a box dropped on the
+--                 floor), rather than hidden
 --
 -- An empty box hides (its parts go see-through, its prompt goes) until it
 -- comes back. Packs give ammo by hand with Glacier.GiveAmmo(player, "ar", 30).
@@ -138,6 +140,10 @@ Glacier.On("Used", function(plr, box)
 	end
 
 	box:SetAttribute("AmmoLeft", nil)
+	if box:GetAttribute("AmmoOnce") == true then
+		box:Destroy()
+		return
+	end
 	hide(box)
 	local respawn = tonumber(box:GetAttribute("AmmoRespawn")) or 0
 	if respawn > 0 then

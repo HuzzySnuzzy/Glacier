@@ -442,8 +442,11 @@ ammoType = "ar",      -- pistol, smg, ar, shotgun, lmg, sniper
 **Ammo boxes:** tag a part or model **AmmoBox** with `AmmoType` (and, if you
 like, `AmmoAmount` and `AmmoRespawn` seconds). It gets an [E] Take prompt;
 the player takes as much as they can carry, the rest stays in the box, and
-an empty box hides until it respawns. Dev_Baseplate has one of each by the
-spawns, west of the fixtures.
+an empty box hides until it respawns -- or, with `AmmoOnce`, is gone for
+good (a box dropped on the floor). Dev_Baseplate has a button by the
+spawns, west of the fixtures, that drops a box of every ammo type there
+is -- the engine's and every installed pack's -- on the bench beside it;
+pressed again, the last lot goes and a fresh one drops.
 
 **From code** (server): `G.GiveAmmo(plr, "ar", 30)` (returns how many fit),
 `G.TakeAmmo`, `G.AmmoOf(plr, "ar")`, `G.AmmoPool(plr)`; the classes are
