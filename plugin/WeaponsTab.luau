@@ -1425,6 +1425,70 @@ local function recoilSection(body, ctx, stats)
 	end
 end
 
+
+-- A model already in a pack's folder (Weapons, Items) with no module of its
+-- own yet: a new weapon or item of that name is made for it -- its module
+-- only, the model left as it is.
+local function modelOnly(folder, name)
+	if not (folder and type(name) == "string" and name ~= "") then return nil end
+	local model = nil
+	for _, c in ipairs(folder:GetChildren()) do
+		if c.Name == name then
+			if c:IsA("ModuleScript") then return nil end
+			if c:IsA("Model") or c:IsA("BasePart") then model = c end
+		end
+	end
+	return model
+end
+
+-- Every model in `folder` with no module beside it.
+local function lonelyModels(folder)
+	local out = {}
+	if not folder then return out end
+	for _, c in ipairs(folder:GetChildren()) do
+		if (c:IsA("Model") or c:IsA("BasePart")) and modelOnly(folder, c.Name) == c then
+			table.insert(out, c)
+		end
+	end
+	table.sort(out, function(a, b) return a.Name < b.Name end)
+	return out
+end
+
+-- The rows that offer them: one button each, putting its name in the form.
+local function lonelyRow(sec, ctx, folder, f, what)
+	local lonely = lonelyModels(folder)
+	if #lonely == 0 then return end
+	UI.Label(sec, ("Models in %s with no module yet -- pick one to make its %s:"):format(folder:GetFullName(), what),
+		{ small = true, dim = true })
+	local grid = UI.Grid(sec, 104, 22)
+	for _, m in ipairs(lonely) do
+		UI.Button(grid, m.Name, function()
+			f.name = m.Name
+			ctx.rebuild()
+		end, { active = f.name == m.Name })
+	end
+end
+
+-- The model a new one gets: the one already there, a copy of the selected
+-- one, or a placeholder box -- and its line in the form.
+local function modelLine(sec, f, name, folderName)
+	local sel = Selection:Get()[1]
+	local selModel = (sel and sel:IsA("Model")) and sel or nil
+	local folder = f.pack and f.pack:FindFirstChild(folderName)
+	-- The selected model already sits in the pack's folder with no module:
+	-- it is the one, by its own name.
+	if selModel and folder and selModel.Parent == folder and modelOnly(folder, selModel.Name)
+		and (f.name == nil or f.name == "") then
+		f.name = selModel.Name
+		name.Text = f.name
+	end
+	local adopt = modelOnly(folder, f.name)
+	UI.Label(sec, adopt and ("Its model: %s, already in %s.%s -- only its module is made"):format(adopt.Name, f.pack.Name, folderName)
+		or selModel and ("Its model: a copy of the selected " .. selModel.Name)
+		or "Its model: a placeholder box (select a Model first to use that instead)", { dim = true, small = true })
+	return selModel, folder
+end
+
 local function newWeaponSection(body, ctx)
 	local sec = UI.Section(body, "New weapon", state.module ~= nil)
 	local f = state.form
@@ -1435,7 +1499,13 @@ local function newWeaponSection(body, ctx)
 	UI.Label(r1, "Name", { width = UDim.new(0, 70) })
 	local name = UI.TextBox(r1, "e.g. MP5", UDim.new(1, -76))
 	name.Text = f.name
-	name.FocusLost:Connect(function() f.name = name.Text:match("^%s*(.-)%s*$") end)
+	name.FocusLost:Connect(function()
+		local typed = name.Text:match("^%s*(.-)%s*$")
+		if typed ~= f.name then
+			f.name = typed
+			ctx.rebuild()
+		end
+	end)
 
 	local r2 = UI.Row(sec)
 	UI.Label(r2, "Pack", { width = UDim.new(0, 70) })
@@ -1478,10 +1548,8 @@ local function newWeaponSection(body, ctx)
 	fire.Text = f.fireId
 	fire.FocusLost:Connect(function() f.fireId = fire.Text:match("^%s*(.-)%s*$") end)
 
-	local sel = Selection:Get()[1]
-	local selModel = (sel and sel:IsA("Model")) and sel or nil
-	UI.Label(sec, selModel and ("Its model: a copy of the selected " .. selModel.Name)
-		or "Its model: a placeholder box (select a Model first to use that instead)", { dim = true, small = true })
+	lonelyRow(sec, ctx, f.pack and f.pack:FindFirstChild("Weapons"), f, "module")
+	local selModel = modelLine(sec, f, name, "Weapons")
 
 	UI.Button(sec, "Create weapon", function()
 		f.name = name.Text:match("^%s*(.-)%s*$")
@@ -1495,7 +1563,9 @@ local function newWeaponSection(body, ctx)
 			return
 		end
 		local folder = f.pack:FindFirstChild("Weapons")
-		if folder and folder:FindFirstChild(f.name) then
+		-- A model of that name with no module: made for it. A module: taken.
+		local existingModel = modelOnly(folder, f.name)
+		if folder and folder:FindFirstChild(f.name) and not existingModel then
 			ctx.setStatus(f.pack.Name .. " already has a weapon called " .. f.name, true)
 			return
 		end
@@ -1523,7 +1593,9 @@ local function newWeaponSection(body, ctx)
 		local ok = pcall(function() module.Source = source end)
 		if ok then module.Parent = folder end
 		local model
-		if selModel then
+		if existingModel then
+			model = existingModel   -- left where it is, as it is
+		elseif selModel then
 			model = selModel:Clone()
 		else
 			model = Instance.new("Model")
@@ -1537,8 +1609,10 @@ local function newWeaponSection(body, ctx)
 			part.Parent = model
 			model.PrimaryPart = part
 		end
-		model.Name = f.name
-		if ok then model.Parent = folder end
+		if model ~= existingModel then
+			model.Name = f.name
+			if ok then model.Parent = folder end
+		end
 		if recording then
 			pcall(function()
 				ChangeHistoryService:FinishRecording(recording,
@@ -1551,6 +1625,7 @@ local function newWeaponSection(body, ctx)
 		end
 		-- Its fire sound, as a key in the pack's Sounds, so others hear it.
 		local said = "Made " .. module:GetFullName()
+			.. (existingModel and (" for the " .. existingModel.Name .. " model already there") or "")
 		-- Checked as the Code tab's Sounds checks one: a key the engine or
 		-- another pack already has is left alone.
 		if fireId then
@@ -1600,7 +1675,13 @@ local function newItemSection(body, ctx)
 	UI.Label(r1, "Name", { width = UDim.new(0, 70) })
 	local name = UI.TextBox(r1, "e.g. Medkit", UDim.new(1, -76))
 	name.Text = f.name
-	name.FocusLost:Connect(function() f.name = name.Text:match("^%s*(.-)%s*$") end)
+	name.FocusLost:Connect(function()
+		local typed = name.Text:match("^%s*(.-)%s*$")
+		if typed ~= f.name then
+			f.name = typed
+			ctx.rebuild()
+		end
+	end)
 
 	local r2 = UI.Row(sec)
 	UI.Label(r2, "Pack", { width = UDim.new(0, 70) })
@@ -1645,10 +1726,8 @@ local function newItemSection(body, ctx)
 		end, { width = 90 })
 	end
 
-	local sel = Selection:Get()[1]
-	local selModel = (sel and sel:IsA("Model")) and sel or nil
-	UI.Label(sec, selModel and ("Its model: a copy of the selected " .. selModel.Name)
-		or "Its model: a placeholder box (select a Model first to use that instead)", { dim = true, small = true })
+	lonelyRow(sec, ctx, f.pack and f.pack:FindFirstChild("Items"), f, "module")
+	local selModel = modelLine(sec, f, name, "Items")
 
 	UI.Button(sec, "Create item", function()
 		f.name = name.Text:match("^%s*(.-)%s*$")
@@ -1661,7 +1740,9 @@ local function newItemSection(body, ctx)
 			return
 		end
 		local folder = f.pack:FindFirstChild("Items")
-		if folder and folder:FindFirstChild(f.name, true) then
+		-- A model of that name with no module: made for it. A module: taken.
+		local existingModel = modelOnly(folder, f.name)
+		if folder and folder:FindFirstChild(f.name, true) and not existingModel then
 			ctx.setStatus(f.pack.Name .. " already has an item called " .. f.name, true)
 			return
 		end
@@ -1681,7 +1762,9 @@ local function newItemSection(body, ctx)
 		local ok = pcall(function() module.Source = source end)
 		if ok then module.Parent = folder end
 		local model
-		if selModel then
+		if existingModel then
+			model = existingModel   -- left where it is, as it is
+		elseif selModel then
 			model = selModel:Clone()
 		else
 			model = Instance.new("Model")
@@ -1695,8 +1778,10 @@ local function newItemSection(body, ctx)
 			part.Parent = model
 			model.PrimaryPart = part
 		end
-		model.Name = f.name
-		if ok then model.Parent = folder end
+		if model ~= existingModel then
+			model.Name = f.name
+			if ok then model.Parent = folder end
+		end
 		if recording then
 			pcall(function()
 				ChangeHistoryService:FinishRecording(recording,
@@ -1710,7 +1795,8 @@ local function newItemSection(body, ctx)
 		end
 		state.module, state.offsets = module, nil
 		f.name = ""
-		ctx.setStatus("Made " .. module:GetFullName())
+		ctx.setStatus("Made " .. module:GetFullName()
+			.. (existingModel and (" for the " .. existingModel.Name .. " model already there") or ""))
 		Editor.Open(module)
 		ctx.rebuild()
 	end, { active = true })
