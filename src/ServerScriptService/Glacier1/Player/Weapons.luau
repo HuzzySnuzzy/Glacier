@@ -830,6 +830,9 @@ function Weapons.Update()
 	-- otherwise take an item with no fireRate straight into a division by a
 	-- rate of fire it does not have.
 	local action = ItemRegistry.Action(s)
+	-- A grenade: the trigger pulls the pin and letting go throws it, which
+	-- Throwables does from the buttons themselves.
+	if action == "throw" then return end
 	if action == "use" then
 		-- Press only, never a held trigger: eating is not automatic fire.
 		if pressedThisFrame then beginUse(s) end

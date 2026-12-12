@@ -88,7 +88,8 @@ end
 -- The default sources, added on first use rather than at require time: this
 -- module is required from both VMs during startup, and a folder that has not
 -- replicated yet would be silently empty forever.
-local DEFAULT_SOURCES = { "Items", "Weapons" }
+-- GlacierItems: the engine's own (the dev nade).
+local DEFAULT_SOURCES = { "Items", "Weapons", "GlacierItems" }
 
 local function build()
 	if built then return end
@@ -197,6 +198,8 @@ end
 -- What the item DOES when you press the trigger.
 --
 --   "fire"  a weapon: it has a rate of fire and goes through the shot path
+--   "throw" a grenade (`throwable = { ... }`): pin out on the press, thrown
+--           on the release (Player/Throwables, GrenadeServer)
 --   "use"   anything else that declares a use: an apple, a torch, a medkit
 --   nil     inert -- carried and drawn, and the trigger does nothing
 --
@@ -205,6 +208,7 @@ end
 -- explicit `kind` still wins, for the one item that is both.
 function ItemRegistry.Action(stats)
 	if type(stats) ~= "table" then return nil end
+	if type(stats.throwable) == "table" then return "throw" end
 	if stats.kind == "weapon" then return "fire" end
 	if type(stats.fireRate) == "number" then return "fire" end
 	if type(stats.useTime) == "number" or ItemRegistry.ServerHook(stats, "OnUse") then

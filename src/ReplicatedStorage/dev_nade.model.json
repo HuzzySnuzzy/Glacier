@@ -1,0 +1,18 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Box",
+      "className": "Part",
+      "properties": {
+        "Size": [0.45, 0.6, 0.45],
+        "Color": [0.25, 0.35, 0.2],
+        "Material": "Metal",
+        "Anchored": true,
+        "CanCollide": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    }
+  ]
+}

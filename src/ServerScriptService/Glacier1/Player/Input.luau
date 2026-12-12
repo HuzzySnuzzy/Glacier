@@ -192,6 +192,10 @@ local COMMANDS = {
 	-- press edge for now.
 	["+use"]  = { order = 19, label = "Use / Pick Up",  button = true },
 	["drop"]  = { order = 20, label = "Drop Weapon",    button = false },
+	-- Held: the pin comes out on the press, the grenade goes on the release
+	-- (Player/Throwables). From whatever is in your hands, a grenade from
+	-- your slots is swapped in and out again.
+	["+grenade"] = { order = 20.5, label = "Throw Grenade", button = true },
 
 	-- Same reasoning as toggleconsole: the menu makes the game modal, so
 	-- without passthrough the key that opened it could not close it.
@@ -259,7 +263,7 @@ local DEFAULT_BINDS = {
 	-- for keyboards that make the backquote awkward.
 	{ "`", "toggleconsole" }, { "f3", "toggleconsole" },
 	{ "v", "thirdperson" }, { "f", "+lookatweapon" }, { "mouse3", "flashlight" },
-	{ "e", "+use" }, { "g", "drop" },
+	{ "e", "+use" }, { "g", "+grenade" }, { "h", "drop" },
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
 	{ "tab", "+showscores" },
 	-- F1 and M: Studio takes F1 for its Help page even during a play test, so
@@ -301,7 +305,7 @@ local GAMEPAD_DEFAULTS = {
 	{ "buttonr2", "+attack" }, { "buttonl2", "+attack2" },
 	{ "buttonr1", "invnext" }, { "buttonl1", "invprev" },
 	{ "buttonl3", "+sprint" }, { "buttonr3", "prone" },
-	{ "dpadup", "+showscores" }, { "dpaddown", "drop" },
+	{ "dpadup", "+showscores" }, { "dpaddown", "+grenade" },
 	{ "dpadleft", "+lookatweapon" }, { "dpadright", "thirdperson" },
 	{ "buttonselect", "togglemenu" },
 
@@ -399,6 +403,8 @@ local function selectSlot(index)
 	if index ~= State.activeSlot then State.lastSlot = State.activeSlot end
 	State.activeSlot = index
 end
+-- For what switches the hands itself (Throwables' quick throw).
+Input.SelectSlot = selectSlot
 
 local function applyPressInner(name)
 	if name == "+jump" then
@@ -1081,6 +1087,18 @@ function Input.LoadBindings(data)
 				if type(cmd) == "string" then Input.Bind(keyName, cmd) end
 			end
 		end
+	end
+
+	-- G WAS DROP until grenades got their own key. A profile that still has
+	-- the old default -- G on drop, nothing on +grenade -- moves to the new
+	-- one: G throws, drop goes to H (if H is free), and the d-pad's down
+	-- does the same. A G the player chose for something else is left alone.
+	if #Input.GetKeysFor("+grenade") == 0 then
+		if binds["g"] == "drop" then
+			Input.Bind("g", "+grenade")
+			if Input.GetBind("h") == nil then Input.Bind("h", "drop") end
+		end
+		if binds["dpaddown"] == "drop" then Input.Bind("dpaddown", "+grenade") end
 	end
 
 	-- Commands a pack defined: a profile saved before the pack existed has

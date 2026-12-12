@@ -285,11 +285,16 @@ end)
 --=====================================================================
 
 -- Returns ok, reason.
-local function throw(plr, kind, style)
+-- opts (all optional): def (a grenade def to use instead of the kind's: a
+-- throwable item's own numbers), fuse (seconds left on it: a cooked one),
+-- velocity and origin (a grenade dropped, or gone off in a hand), alive
+-- (false: thrown by a player who just died).
+local function throw(plr, kind, style, opts)
+	opts = opts or {}
 	if not Config.sv_nades then return false, "grenades are disabled (sv_nades 0)" end
-	if not Glacier.IsAlive(plr) then return false, "you're not alive" end
+	if opts.alive ~= false and not Glacier.IsAlive(plr) then return false, "you're not alive" end
 
-	local def = GrenadeDefs.Get(kind)
+	local def = opts.def or GrenadeDefs.Get(kind)
 	if not def then return false, ("there is no such grenade as '%s'"):format(tostring(kind)) end
 
 	local limit = num(Config.sv_nade_maxlive, 24)
@@ -305,10 +310,10 @@ local function throw(plr, kind, style)
 
 	local pivot = puppet:GetPivot()
 	local look = pivot.LookVector
-	local origin = pivot.Position + look * 1.6 + Vector3.new(0, 1.2, 0)
+	local origin = typeof(opts.origin) == "Vector3" and opts.origin or (pivot.Position + look * 1.6 + Vector3.new(0, 1.2, 0))
 
 	local def_ = def
-	local velocity = GrenadeDefs.ThrowVelocity(def_, look, style, nil)
+	local velocity = typeof(opts.velocity) == "Vector3" and opts.velocity or GrenadeDefs.ThrowVelocity(def_, look, style, nil)
 
 	local part = buildBody(def_)
 	part.Position = origin
@@ -319,7 +324,7 @@ local function throw(plr, kind, style)
 		owner = plr,
 		velocity = velocity,
 		bornAt = now,
-		fuseAt = now + num(def_.fuse, 1.6),
+		fuseAt = now + math.max(num(opts.fuse, num(def_.fuse, 1.6)), 0),
 		params = castParams(plr),
 		resting = false,
 	}
@@ -328,6 +333,142 @@ local function throw(plr, kind, style)
 	NadeEvent:FireAllClients("throw", def_.kind, origin, velocity)
 	return true, def_.kind
 end
+
+--=====================================================================
+-- THROWABLE ITEMS: THE PIN, THE COOK, THE RELEASE
+--=====================================================================
+-- An item with `throwable = { ... }` (ReplicatedStorage.GlacierItems.
+-- dev_nade is the built-in one) is thrown the way a grenade is in a modern
+-- shooter: the PIN comes out on the press (the client plays Pull, then
+-- Hold while it is held) and it LEAVES on the release (Throw, or Lob on
+-- alt fire). Player/Throwables drives the hands; this decides.
+--
+--   "pin", slot       the pin is out. With cook = true the fuse runs from
+--                     now: held past it, it goes off in the hand.
+--   "throw", style    it leaves, with what is left of its fuse; one is
+--                     taken from the slot (keep = true: never runs out).
+--   "cancel"          the hands were taken away before it left: a cooked
+--                     one is dropped live at the feet, else the pin goes
+--                     back in.
+--
+-- A player who dies holding a cooked grenade drops it, live.
+
+local NadeThrow = ensureRemote("NadeThrow")
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+
+local pins = {}      -- [player] = { slot, id, class, def, at, cook, keep }
+local lastPin = {}   -- [player] = game time of the last pin, for a rate floor
+
+-- The grenade a throwable item makes: its kind's def, with any of the
+-- item's own numbers over it (fuse, speed, lift, damage, radius...).
+local function throwableDef(stats)
+	local t = type(stats) == "table" and stats.throwable
+	if type(t) ~= "table" then return nil end
+	local def = GrenadeDefs.Get(t.kind or "hegrenade")
+	if not def then return nil end
+	for k, v in pairs(t) do
+		if type(v) == "number" and (GrenadeDefs.DEFAULTS[k] ~= nil or k == "fuse") then def[k] = v end
+	end
+	return def
+end
+
+local function takeOne(plr, p)
+	if p.keep then return end
+	local item = Glacier.GetSlot(plr, p.slot)
+	if not (item and item.id == p.id) then return end
+	if (item.count or 1) > 1 then
+		item.count -= 1
+		Glacier.PushInventory(plr)
+	else
+		Glacier.TakeSlot(plr, p.slot)
+	end
+end
+
+-- Off at the feet (dropped) or in the hand (left too long), live.
+local function dropLive(plr, p, fuse, alive)
+	local puppet = Glacier.PuppetOf(plr)
+	local at = puppet and puppet:GetPivot().Position or nil
+	if not at then return end
+	throw(plr, p.def.kind, "drop", {
+		def = p.def, fuse = fuse, alive = alive,
+		origin = at + Vector3.new(0, fuse <= 0.05 and 1.2 or 0.5, 0),
+		velocity = fuse <= 0.05 and Vector3.zero or Vector3.new(0, 4, 0),
+	})
+end
+
+local function onPin(plr, slot)
+	if pins[plr] then return end
+	if not Config.sv_nades or not Glacier.IsAlive(plr) then return end
+	slot = tonumber(slot)
+	if not slot then return end
+	local now = GameClock.Now()
+	if now - (lastPin[plr] or -1e9) < 0.25 then return end
+	local item = Glacier.GetSlot(plr, slot)
+	local stats = item and ItemRegistry.Stats(item.class)
+	local def = throwableDef(stats)
+	if not def then return end
+	lastPin[plr] = now
+	pins[plr] = {
+		slot = slot, id = item.id, class = item.class, def = def, at = now,
+		cook = stats.throwable.cook == true, keep = stats.throwable.keep == true,
+	}
+end
+
+local function onThrow(plr, style)
+	local p = pins[plr]
+	if not p then return end
+	pins[plr] = nil
+	local item = Glacier.GetSlot(plr, p.slot)
+	if not (item and item.id == p.id) then return end
+	local now = GameClock.Now()
+	local fuse = num(p.def.fuse, 1.6)
+	if p.cook then fuse = math.max(fuse - (now - p.at), 0.05) end
+	style = (style == "lob") and "lob" or "throw"
+	local ok = throw(plr, p.def.kind, style, { def = p.def, fuse = fuse })
+	if ok then takeOne(plr, p) end
+end
+
+local function onCancel(plr)
+	local p = pins[plr]
+	if not p then return end
+	pins[plr] = nil
+	if p.cook then
+		local fuse = math.max(num(p.def.fuse, 1.6) - (GameClock.Now() - p.at), 0.05)
+		dropLive(plr, p, fuse, true)
+		takeOne(plr, p)
+	end
+end
+
+NadeThrow.OnServerEvent:Connect(function(plr, action, a)
+	if action == "pin" then onPin(plr, a)
+	elseif action == "throw" then onThrow(plr, a)
+	elseif action == "cancel" then onCancel(plr)
+	end
+end)
+
+-- Cooked too long, or the holder died.
+RunService.Heartbeat:Connect(function()
+	if next(pins) == nil then return end
+	local now = GameClock.Now()
+	for plr, p in pairs(pins) do
+		if not plr.Parent then
+			pins[plr] = nil
+		elseif not Glacier.IsAlive(plr) then
+			pins[plr] = nil
+			if p.cook then dropLive(plr, p, math.max(num(p.def.fuse, 1.6) - (now - p.at), 0.05), false) end
+		elseif p.cook and now - p.at >= num(p.def.fuse, 1.6) then
+			pins[plr] = nil
+			dropLive(plr, p, 0, true)
+			takeOne(plr, p)
+			NadeThrow:FireClient(plr, "blewup")
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(plr)
+	pins[plr] = nil
+	lastPin[plr] = nil
+end)
 
 --=====================================================================
 -- API

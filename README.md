@@ -488,6 +488,40 @@ head under, the view goes blue and muffled and guns will not fire. See
 network keep real time. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 (Time).
 
+## Grenades
+
+Press **G** (the d-pad's down; `+grenade`) with anything in your hands: the
+first grenade in your slots is swapped in, its pin comes out, and while you
+keep holding it, it is held; let go and it is thrown, then what you had out
+comes back. With a grenade already in your hands, the trigger does the same
+and alt fire lobs it underhand (so does Aim held as G is let go). Drop moved
+from G to **H**; a saved profile with G still on drop is moved over once.
+
+A grenade is any item with `throwable = { ... }`. The engine's own is the
+**dev nade** (`give dev_nade`; `ReplicatedStorage.GlacierItems.dev_nade`, its
+model the box `ReplicatedStorage.dev_nade`), which never runs out, for testing:
+
+```lua
+throwable = {
+	kind = "hegrenade",        -- the GrenadeDefs kind: its blast, bounce and sounds
+	cook = true,               -- the fuse runs from the pin; held past it, it goes off in your hand
+	fuse = 3.5,                -- seconds (from the pin when cooking, else from the throw)
+	pullTime = 0.45,           -- the pin, without a Pull animation (its length with one)
+	releaseMarker = "Release", -- the Throw/Lob animation's event where it leaves the hand
+	releaseAt = 0.15,          -- seconds into the throw without that event
+	keep = false,              -- true: never used up
+	-- and any GrenadeDefs number: speed, lift, damage, radius, restitution...
+},
+viewmodelAnims = { Pull = ..., Hold = ... (looped), Throw = ..., Lob = ... },
+```
+
+**Pull** plays as the pin comes out, **Hold** loops while you keep holding
+(cooking), **Throw** (or **Lob**) as you let go, and the grenade leaves at
+its "Release" event. A cooking grenade shows its fuse in a bar under the
+crosshair. Let it run out and it goes off in your hand; swap away or die
+holding a cooked one and it drops live at your feet. The server decides all
+of it (`GrenadeServer`): the pin, what is left of the fuse, and the throw.
+
 ## Weapon lab
 
 `wedit` (sv_cheats 1, an admin) opens the weapon lab for the weapon in your
