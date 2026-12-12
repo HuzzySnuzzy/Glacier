@@ -519,7 +519,8 @@ Define("vm_pushbackMargin", 0.25)   -- clearance the muzzle keeps off the surfac
 Define("vm_pushbackRadius", 0.3)    -- spherecast radius; handles corners/edges
 Define("vm_pushbackInSpeed", 30)    -- retract rate (fast)
 Define("vm_pushbackOutSpeed", 12)   -- return rate (slower, CS-ish)
-Define("vm_pushbackRotate", 0)      -- deg of downward pitch at full push; 5-8 for a CoD-style lower
+Define("vm_pushbackRotate", 28)     -- deg the gun tips muzzle-down at full push (past a third of the way back); 0: it only slides back
+Define("wp_wallBlock", 0.6, FCVAR.REPLICATED)   -- share of the full push-back at which a gun against a wall will not fire; 1: always fires
 
 Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 serverside
 -- YOUR OWN BODY IN FIRST PERSON (Character.UpdateVisibility): 0 nothing,

@@ -1791,11 +1791,20 @@ local function updateViewmodel(viewPunch, deltaTime)
 	local push  = pushbackOffset(vm, desired, deltaTime)
 	local final = desired - cam.CFrame.LookVector * push
 
-	local rot = Config.vm_pushbackRotate or 0
-	if rot ~= 0 and push > 0 then
-		local maxPush = math.max(Config.vm_pushbackMax or 1.5, 0.001)
-		final = final * CFrame.Angles(math.rad(rot * (push / maxPush)), 0, 0)
+	-- AGAINST A WALL. Past a third of the way back the gun is LOWERED --
+	-- tipped muzzle-down and dropped -- the way you hold one you cannot
+	-- point; pushed far enough (wp_wallBlock of the way) it will not fire
+	-- (State.gunBlocked; Player/Weapons).
+	local maxPush = math.max(Config.vm_pushbackMax or 1.5, 0.001)
+	local frac = math.clamp(push / maxPush, 0, 1)
+	local lower = math.clamp((frac - 0.35) / 0.65, 0, 1)
+	lower = lower * lower * (3 - 2 * lower)
+	local rot = tonumber(Config.vm_pushbackRotate) or 0
+	if rot ~= 0 and lower > 0 then
+		final = final * CFrame.new(0, -0.35 * lower, 0) * CFrame.Angles(math.rad(-rot * lower), 0, 0)
 	end
+	local blockAt = tonumber(Config.wp_wallBlock) or 0.6
+	State.gunBlocked = blockAt < 1 and frac >= blockAt
 
 	vm:PivotTo(final)
 	updateViewmodelWeapon(vm)
@@ -2342,6 +2351,7 @@ function Visuals.Update(deltaTime)
 			State.viewmodel:PivotTo(CFrame.new(0, -1e4, 0))
 		end
 	else
+		State.gunBlocked = false   -- (measured by the viewmodel; none, nothing in the way)
 		guard("viewmodel", destroyViewmodel)
 		-- The draw delay is set when the viewmodel takes a weapon out. With
 		-- no viewmodel to do it, it is set here, or hiding the viewmodel

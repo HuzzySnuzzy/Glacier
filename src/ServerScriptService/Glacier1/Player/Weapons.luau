@@ -813,6 +813,13 @@ function Weapons.Update()
 		return
 	end
 
+	-- Pushed back against a wall far enough to be lowered (Visuals,
+	-- wp_wallBlock): it does not fire until you step back.
+	if State.gunBlocked then
+		burstLeft = 0
+		return
+	end
+
 	-- WHAT THE TRIGGER MEANS for the thing in your hands. A weapon is fired;
 	-- an apple is used; a rock with neither is carried and does nothing.
 	--
