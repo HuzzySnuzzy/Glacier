@@ -160,6 +160,45 @@ under the minimum is refused before any ammo is spent. Dev Tools' **New
 weapon** has a **Charge** kind, and **Stats** shows the charge settings
 once `fireMode` is `"charge"`.
 
+**Burst fire:** one pull fires a burst, then a pause:
+
+```lua
+fireMode = "burst",
+burst = { count = 3, delay = 0.3 },   -- rounds a pull (2..10); seconds before the next pull
+```
+
+The rounds go at the weapon's `fireRate`. A reload, a swap, sprinting or
+running dry ends a burst where it is.
+
+**Shotguns:** `pellets = 8` makes one shot eight rounds, each with its own
+path (through and off things as any round) and its own `damage`, spread
+round the shot's direction within `pelletSpread` degrees (3). Each pellet
+is rolled from the shot's seed, so your screen and the server agree.
+Flying (ballistic) pellets each fly. One hitmarker for the shot, however
+many pellets hit.
+
+**Reloads** (all optional; `ReplicatedStorage.Reload` holds the rules):
+
+```lua
+chamber = true,            -- a round in the chamber: reloaded with rounds left it holds magSize + 1
+reloadTime = 2.2,          -- seconds, with rounds left
+reloadTimeEmpty = 2.8,     -- seconds from empty (the bolt or slide has to be worked)
+
+reloadStyle = "shell",     -- ONE ROUND AT A TIME (shotguns, lever guns):
+reloadStartTime = 0.4,     --   seconds before the first goes in
+shellTime = 0.5,           --   seconds for each round
+reloadFinishTime = 0.35,   --   seconds after the last before it can fire
+```
+
+From empty it plays `ReloadEmpty` (animation and sound) if the weapon has
+one, else `Reload`. A shell-by-shell reload plays `ReloadStart`, then
+`ReloadShell` for each round, then `ReloadEnd` (animations and sounds; any
+missing are skipped, and with no `ReloadShell` animation, `Reload` plays for
+each round). Pulling the trigger with a round in stops it; so does a swap.
+The server loads the rounds in step and stops with you. Dev Tools' **Stats**
+has all of these: the burst rows show once `fireMode` is `"burst"`, the
+shell timings once `reloadStyle` is `"shell"`.
+
 **Recoil:** `recoil.pattern` is where each shot of a burst pulls the aim
 -- absolute offsets in degrees (x right, y up), the first always zero so
 the first round goes where you aim. Dev Tools' Weapons tab, **Recoil**,

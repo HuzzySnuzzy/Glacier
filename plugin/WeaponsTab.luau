@@ -80,7 +80,9 @@ local STAT_FIELDS = {
 	{ "slot", "slot", "which hotbar slot it takes" },
 	{ "ammoType", "ammo", "the ammo class it reloads from" },
 	{ "isAuto", "bool", "fires while the button is held" },
-	{ "fireMode", "firemode", "\"charge\": hold the trigger to charge, let go to fire" },
+	{ "fireMode", "firemode", "\"charge\": hold to charge, let go to fire; \"burst\": one pull, a burst" },
+	{ "burst.count", "number", "rounds in a burst (2..10; 3)", "burst" },
+	{ "burst.delay", "number", "seconds after a burst before the next pull is taken (0.3)", "burst" },
 	{ "charge.time", "number", "seconds to a full charge", "charge" },
 	{ "charge.minimum", "number", "of a full charge to fire at all (0..1); let go sooner and it cancels", "charge" },
 	{ "charge.damageMin", "number", "damage at the minimum, times damage (0..1); full charge does all of it", "charge" },
@@ -88,7 +90,15 @@ local STAT_FIELDS = {
 	{ "fireRate", "number", "rounds a minute" },
 	{ "magSize", "number", "rounds in a magazine (math.huge: melee)" },
 	{ "maxReserve", "number", "rounds it comes with" },
-	{ "reloadTime", "number", "seconds" },
+	{ "reloadTime", "number", "seconds (with rounds left)" },
+	{ "reloadTimeEmpty", "number", "seconds from empty (unset: reloadTime); animation ReloadEmpty" },
+	{ "chamber", "bool", "a round in the chamber: reloaded with rounds left it holds magSize + 1" },
+	{ "reloadStyle", "reloadstyle", "\"shell\": one round at a time, a shot stops it" },
+	{ "reloadStartTime", "number", "seconds before the first round goes in (0.4)", "shell" },
+	{ "shellTime", "number", "seconds for each round (0.5)", "shell" },
+	{ "reloadFinishTime", "number", "seconds after the last before it fires (0.35)", "shell" },
+	{ "pellets", "number", "rounds in one shot -- a shotgun's pellets (unset: 1); damage is each one's" },
+	{ "pelletSpread", "number", "degrees the pellets spread round the shot (3)" },
 	{ "equipTime", "number", "seconds after drawing before it fires" },
 	{ "damage", "number", "per hit, before armour and falloff" },
 	{ "range", "number", "studs" },
@@ -521,11 +531,14 @@ local function statsSection(body, ctx, stats, fields)
 	end
 	local classes = ammoClasses()
 	local charging = WeaponSource.Get(text, "fireMode") == "\"charge\""
+	local bursting = WeaponSource.Get(text, "fireMode") == "\"burst\""
+	local shelling = WeaponSource.Get(text, "reloadStyle") == "\"shell\""
+	local only = { charge = charging, burst = bursting, shell = shelling }
 	for _, f in ipairs(fields or STAT_FIELDS) do
 		local path, kind, note = f[1], f[2], f[3]
 		local written = WeaponSource.Get(text, path)
-		-- Charge settings: only for a charge weapon.
-		if not (f[4] == "charge" and not charging) then
+		-- Charge, burst and shell settings: only for a weapon that does that.
+		if not (f[4] and not only[f[4]]) then
 			local r = UI.Row(sec)
 			UI.Label(r, path, { width = UDim.new(0, 130), small = true })
 			local function write(literal)
@@ -542,12 +555,14 @@ local function statsSection(body, ctx, stats, fields)
 				UI.Button(r, written and (on and "true" or written) or "(not set)", function()
 					write(on and "false" or "true")
 				end, { width = 90, active = on })
-			elseif kind == "slot" or kind == "ammo" or kind == "firemode" then
+			elseif kind == "slot" or kind == "ammo" or kind == "firemode" or kind == "reloadstyle" then
 				local options = {}
 				if kind == "slot" then
 					options = SLOTS
 				elseif kind == "firemode" then
-					options = { "none", "charge" }
+					options = { "none", "charge", "burst" }
+				elseif kind == "reloadstyle" then
+					options = { "none", "shell" }
 				else
 					table.insert(options, "none")
 					for _, c in ipairs(classes) do table.insert(options, c.key) end
@@ -582,6 +597,9 @@ local function statsSection(body, ctx, stats, fields)
 	end
 	if charging then
 		UI.Label(sec, "A charge weapon also takes the sounds ChargeStart, ChargeReady and ChargeCancel and the animation Charge (Animations & sounds, above).", { dim = true, small = true })
+	end
+	if shelling then
+		UI.Label(sec, "A shell-by-shell reload takes the animations ReloadStart, ReloadShell (each round) and ReloadEnd and the same sounds (Animations & sounds, above); any missing are skipped, and with no ReloadShell, Reload plays for each round.", { dim = true, small = true })
 	end
 end
 
@@ -857,10 +875,10 @@ end
 -- ANIMATIONS & SOUNDS: the module's viewmodelAnims and sounds, one row
 -- each (its asset id: change it and press Enter; Play; x to take it out),
 -- and a list to add one from.
-local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "Inspect", "Charge",
+local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Inspect", "Charge",
 	"ScopeIn", "ScopeIdle", "ScopeFire", "ScopeOut" }
 local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true, ScopeIdle = true }
-local SOUND_SLOTS = { "Fire", "DryFire", "Reload", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut" }
+local SOUND_SLOTS = { "Fire", "DryFire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut" }
 local SLOT_NOTE = {
 	Idle = "held still", Walk = "while moving", Jump = "in the air", Equip = "drawing it",
 	Fire = "each shot", Reload = "reloading", Inspect = "inspecting (F)", Charge = "while charging (charge weapons)",

@@ -107,6 +107,32 @@ and damage: 2.5 for a primary or 1.4 for anything else, times
 | Glock | 30 | 1.4 |
 | USP | 25 | 1.2 |
 
+**Water:** a round meeting water splashes in and goes on under the surface
+at half its damage, hitting what is below, for `sv_water_bullet_reach`
+studs (6) before it stops. 0: water stops it at the surface.
+
+**Shotgun pellets** (`pellets`, `pelletSpread`): see docs/PACKS.md. Each
+pellet is a round of its own here: through, off and into things as any.
+
+## Being shot, and shooting
+
+- **Flinch:** a weapon's hit knocks your view (by the damage, harder to the
+  head, partly away from where it came from), then it eases back. The
+  camera's only: where your shots go does not change, so they stay where
+  the server traces them. `sv_flinch` (1; 0 off).
+- **Tagging:** just after a hit you are slowed (`sv_tagging`, 0.55 of your
+  speed) and get it back over `sv_tagging_time` (0.4 s). Falls, hunger and
+  the like do neither.
+- **Under fire:** rounds passing within 8 studs of your head -- whizzed or
+  not, players' and NPCs' -- build up suppression, more the closer they
+  came: the view shakes a little and the picture drains, darkens and
+  softens, fading a moment after the last. `cl_suppression` (0..2, 1;
+  Settings: "Under fire"). It never changes where your shots go.
+- **Against a wall:** the gun slides back from a wall in front of its
+  muzzle; past a third of the way it is lowered (tipped down by
+  `vm_pushbackRotate`, 28 degrees at full), and pushed `wp_wallBlock` of the
+  way back (0.6; 1 never) it will not fire until you step back.
+
 ## Materials
 
 **Density** is the cost per stud of thickness. Anything not listed here
@@ -585,6 +611,13 @@ passed nearest, louder the closer. Your own rounds never whiz.
 | `sv_collateral_max` | 5 | bodies one round goes through at most; 0: every round stops in the first |
 | `sv_ricochet` | 1 | 0: nothing glances off anything |
 | `sv_ricochet_scale` | 1 | every weapon's ricochet chance, times this (cheat) |
+| `sv_water_bullet_reach` | 6 | studs a round goes on under water, at half damage; 0: water stops it |
+| `sv_flinch` | 1 | how hard a hit knocks your view; 0: off |
+| `sv_tagging` | 0.55 | your speed just after a hit, as a share; 1: not slowed |
+| `sv_tagging_time` | 0.4 | seconds to get your speed back |
+| `cl_suppression` | 1 | how much near misses shake and drain your screen (0..2) |
+| `wp_wallBlock` | 0.6 | share of the push-back from a wall at which a gun will not fire; 1: always fires |
+| `vm_pushbackRotate` | 28 | degrees a gun against a wall tips down at full push |
 
 ## From code
 
