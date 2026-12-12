@@ -44,6 +44,7 @@ local CraftTools = require(script.Parent.CraftTools)
 local BulletScopeTools = require(script.Parent.BulletScopeTools)
 local MuzzleTools = require(script.Parent.MuzzleTools)
 local ScenePreview = require(script.Parent.ScenePreview)
+local ShotTest = require(script.Parent.ShotTest)
 
 local WeaponsTab = {}
 
@@ -1896,7 +1897,13 @@ function WeaponsTab.Render(body, ctx, mode)
 	if state.module then
 		local model = modelFor(state.module)
 		if model then
-			ScenePreview.Show("weapons", model, mode == "items" and "item" or "weapon")
+			-- Held as the game holds it: upright, barrel forward (the same
+			-- pose the shot test uses), swung around its side.
+			local ok, held = pcall(ShotTest.Held, model)
+			ScenePreview.Show("weapons", model, mode == "items" and "item" or "weapon", {
+				pivot = ok and held or nil,
+				sway = math.rad(50),
+			})
 		else
 			ScenePreview.Show("weapons", nil, state.module.Name .. ": no model beside it to show")
 		end

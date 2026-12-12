@@ -5,6 +5,11 @@
 -- anything. Drag across it to turn it yourself; it carries on by itself a
 -- moment after you let go.
 --
+-- A WEAPON is held as the game holds it (upright, barrel forward; the
+-- Weapons tab passes that pose in) and the camera swings to and fro around
+-- its right side instead of all the way round, so the barrel keeps pointing
+-- forward -- to the right -- the whole time.
+--
 -- One preview, owned by one tab at a time ("props", "weapons"): Show takes
 -- it over, Hide(owner) gives it up only if that tab still has it, so a tab
 -- closing cannot hide what the next one just put up.
@@ -36,7 +41,9 @@ end
 
 local function aim()
 	if not (view and view.centre) then return end
-	local flat = Vector3.new(math.sin(view.angle), 0, math.cos(view.angle))
+	local angle = view.angle
+	if view.sway then angle = angle + view.sway * math.sin(view.phase) end
+	local flat = Vector3.new(math.sin(angle), 0, math.cos(angle))
 	local dir = (flat * math.cos(ELEVATION) + Vector3.new(0, math.sin(ELEVATION), 0)).Unit
 	view.cam.CFrame = CFrame.lookAt(view.centre + dir * view.dist, view.centre)
 end
@@ -109,7 +116,8 @@ local function ensure()
 	gui.Parent = game:GetService("CoreGui")
 
 	view = { gui = gui, frame = frame, world = world, cam = cam, title = title, hint = hint,
-		owner = nil, shown = nil, angle = math.rad(40), dist = 10, dragging = false, lastX = nil, heldUntil = 0 }
+		owner = nil, shown = nil, angle = math.rad(40), dist = 10, dragging = false, lastX = nil, heldUntil = 0,
+		sway = nil, phase = 0 }
 
 	-- Turned by hand: across is round it.
 	frame.InputBegan:Connect(function(input)
@@ -140,14 +148,23 @@ local function ensure()
 	-- And by itself.
 	view.conn = RunService.Heartbeat:Connect(function(dt)
 		if not (view and view.shown) or view.dragging or os.clock() < view.heldUntil then return end
-		view.angle = view.angle + dt * ORBIT_SPEED
+		if view.sway then
+			-- To and fro: a full swing in about nine seconds.
+			view.phase = view.phase + dt * 0.7
+		else
+			view.angle = view.angle + dt * ORBIT_SPEED
+		end
 		aim()
 	end)
 end
 
 -- Put `inst` up (a copy of it), for `owner`. `note` follows its name in the
 -- title. Showing the same thing again only changes the title.
-function ScenePreview.Show(owner, inst, note)
+-- opts.pivot: the pose to show it in (a CFrame for its pivot); opts.sway:
+-- radians to swing either side of looking at its right side, instead of a
+-- full orbit (a weapon, held barrel down +X).
+function ScenePreview.Show(owner, inst, note, opts)
+	opts = opts or {}
 	ensure()
 	view.owner = owner
 	if not inst then
@@ -171,7 +188,11 @@ function ScenePreview.Show(owner, inst, note)
 	end
 	clean(copy)
 	if copy:IsA("Model") or copy:IsA("BasePart") then
-		copy:PivotTo(CFrame.new() * copy:GetPivot().Rotation)
+		if typeof(opts.pivot) == "CFrame" then
+			copy:PivotTo(opts.pivot)
+		else
+			copy:PivotTo(CFrame.new() * copy:GetPivot().Rotation)
+		end
 	end
 	copy.Parent = view.world
 
@@ -187,7 +208,15 @@ function ScenePreview.Show(owner, inst, note)
 	local radius = math.max(size.Magnitude / 2, 0.25)
 	view.centre = cf.Position
 	view.dist = radius / math.tan(math.rad(view.cam.FieldOfView / 2)) * 1.1
-	view.angle = math.rad(40)
+	if type(opts.sway) == "number" then
+		-- Its right side, barrel to the right of the view, a little in front.
+		view.sway = opts.sway
+		view.angle = math.rad(12)
+		view.phase = 0
+	else
+		view.sway = nil
+		view.angle = math.rad(40)
+	end
 	aim()
 end
 
