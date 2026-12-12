@@ -38,6 +38,7 @@ local Sounds  = require(script.Parent.Sounds)
 local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("Water"))
 local Bullets = require(script.Parent.Bullets)
 local Scope = require(script.Parent.Scope)
+local Reload = require(game:GetService("ReplicatedStorage"):WaitForChild("Reload"))
 local Shells = require(script.Parent.Shells)
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
@@ -134,6 +135,22 @@ end
 -- allows the same.
 local function fireInterval(s)
 	return 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s), 1)
+end
+
+-- BURST FIRE (fireMode = "burst"; burst = { count = 3, delay = 0.3 }): one
+-- pull fires `count` rounds at the fire rate, then `delay` seconds pass
+-- before the next pull is taken. Anything that takes the hands -- a reload,
+-- a swap, a sprint, running dry -- ends a burst where it is.
+local burstLeft = 0
+local burstReady = 0
+
+local function burstOf(s)
+	if type(s) ~= "table" or s.fireMode ~= "burst" then return nil end
+	local b = type(s.burst) == "table" and s.burst or {}
+	return {
+		count = math.clamp(math.floor(tonumber(b.count) or 3), 2, 10),
+		delay = math.max(tonumber(b.delay) or 0.3, 0),
+	}
 end
 
 -- Created lazily: the module can be required before the player has a body,
@@ -306,7 +323,7 @@ local function fire(s, charge)
 	-- shots after the first never counted.)
 	local gap = State.gameTime - (State.kickLastShot or -math.huge)
 	State.kickLastShot = State.gameTime
-	local firstShot = not s.isAuto or gap > math.max(fireInterval(s) * 1.5, 0.2)
+	local firstShot = not (s.isAuto or burstOf(s)) or gap > math.max(fireInterval(s) * 1.5, 0.2)
 	local rec = s.recoil
 	local kickUp = type(rec) == "table" and tonumber(rec.firstShotKick) or nil
 	if kickUp and kickUp ~= 0 and firstShot then
@@ -358,16 +375,21 @@ end
 -- RELOAD
 --=====================================================================
 
+local function hasAnim(s, name)
+	return type(s.viewmodelAnims) == "table" and s.viewmodelAnims[name] ~= nil
+end
+
 local function beginReload(s)
 	if State.isReloading then return end
 	if type(s.magSize) ~= "number" then return end
-	if (State.currentAmmo or 0) >= s.magSize then return end
+	local ammo = State.currentAmmo or 0
+	-- (Reload.Wanted: a chambered gun with rounds left takes one more.)
+	if not Reload.Wanted(s, ammo) then return end
 	if (State.reserveAmmo or 0) <= 0 then return end
 
 	Scope.Out()
-	Shells.Reloaded(s)   -- shells out, unless the Reload animation's event throws them
 	State.isReloading = true
-	State.reloadEndTime = State.gameTime + (s.reloadTime or 2)
+	State.reloadCap = Reload.Cap(s, ammo)
 
 	if ReloadWeapon then
 		ReloadWeapon:FireServer(s.name, State.activeSlot)
@@ -377,8 +399,23 @@ local function beginReload(s)
 		pcall(s.OnReloadStart, s)
 	end
 
-	Visuals.PlayAnim("Reload", 0.05)
-	Sounds.Push("weapon", "Reload")
+	-- ONE ROUND AT A TIME (Reload.IsShell): stepped in Weapons.Update.
+	if Reload.IsShell(s) then
+		local start, each = Reload.ShellTimes(s)
+		State.shellReload = { nextAt = State.gameTime + start, each = each, loaded = 0 }
+		State.reloadEndTime = math.huge
+		Visuals.PlayAnim(hasAnim(s, "ReloadStart") and "ReloadStart" or "Reload", 0.05)
+		Sounds.Push("weapon", "ReloadStart")
+		return
+	end
+
+	Shells.Reloaded(s)   -- shells out, unless the Reload animation's event throws them
+	-- From empty: its own time (reloadTimeEmpty) and animation (ReloadEmpty).
+	local time, empty = Reload.Time(s, ammo)
+	State.reloadEndTime = State.gameTime + time
+	local fromEmpty = empty and hasAnim(s, "ReloadEmpty")
+	Visuals.PlayAnim(fromEmpty and "ReloadEmpty" or "Reload", 0.05)
+	Sounds.Push("weapon", (empty and type(s.sounds) == "table" and s.sounds.ReloadEmpty) and "ReloadEmpty" or "Reload")
 end
 
 local function finishReload(s)
@@ -390,7 +427,10 @@ local function finishReload(s)
 
 	-- Out of the player's pool of this gun's ammo class first, then its own
 	-- (Inventory.TakeReserve -- the server's reload runs the same rule).
-	local need = math.max(0, s.magSize - (State.currentAmmo or 0))
+	-- Up to what it holds after this reload: one more with a round chambered.
+	local cap = State.reloadCap or s.magSize
+	State.reloadCap = nil
+	local need = math.max(0, cap - (State.currentAmmo or 0))
 	local item = Inventory.Active(State)
 	local take = item and Inventory.TakeReserve(State, item, need) or 0
 	State.currentAmmo = (State.currentAmmo or 0) + take
@@ -401,6 +441,60 @@ local function finishReload(s)
 
 	if type(s.OnReloadEnd) == "function" then
 		pcall(s.OnReloadEnd, s)
+	end
+end
+
+-- A shell-by-shell reload over: full, out of rounds, or stopped (a shot).
+-- It can fire again after its finish time; the server is told when it was
+-- stopped early, with how many went in.
+local function endShellReload(s, stopped)
+	local sr = State.shellReload
+	State.shellReload = nil
+	State.isReloading = false
+	State.reloadCap = nil
+	local _, _, finish = Reload.ShellTimes(s)
+	State.reloadEndTime = 0
+	State.nextFireTime = math.max(State.nextFireTime or 0, State.gameTime + finish)
+	resetRecoil()
+	if hasAnim(s, "ReloadEnd") then Visuals.PlayAnim("ReloadEnd", 0.05) end
+	Sounds.Push("weapon", "ReloadEnd")
+	if stopped and ReloadWeapon then
+		ReloadWeapon:FireServer(s.name, State.activeSlot, "stop", sr and sr.loaded or 0)
+	end
+	if type(s.OnReloadEnd) == "function" then
+		pcall(s.OnReloadEnd, s)
+	end
+end
+
+-- One round in each shellTime; a pull of the trigger with a round in
+-- stops it.
+local function stepShellReload(s, pressed)
+	local sr = State.shellReload
+	if not sr then return end
+	if pressed and (State.currentAmmo or 0) > 0 then
+		endShellReload(s, true)
+		return
+	end
+	local guard = 0
+	while State.shellReload == sr and State.gameTime >= sr.nextAt and guard < 32 do
+		guard += 1
+		local item = Inventory.Active(State)
+		local take = item and Inventory.TakeReserve(State, item, 1) or 0
+		if take <= 0 then
+			endShellReload(s, false)
+			return
+		end
+		State.currentAmmo = (State.currentAmmo or 0) + take
+		sr.loaded += take
+		Inventory.Push(State)
+		Inventory.Pull(State)
+		Visuals.PlayAnim(hasAnim(s, "ReloadShell") and "ReloadShell" or "Reload", 0.03)
+		Sounds.Push("weapon", "ReloadShell")
+		if State.currentAmmo >= (State.reloadCap or s.magSize or 0) then
+			endShellReload(s, false)
+			return
+		end
+		sr.nextAt += sr.each
 	end
 end
 
@@ -664,7 +758,10 @@ function Weapons.Update()
 	cfg = cfg or Recoil.readCfg(Config)
 
 	-- ---- reload completion ----
-	if State.isReloading and State.gameTime >= (State.reloadEndTime or 0) then
+	if State.isReloading and State.shellReload then
+		stepShellReload(s, pressedThisFrame)
+		if not State.isReloading then pressedThisFrame = false end   -- that pull stopped it
+	elseif State.isReloading and State.gameTime >= (State.reloadEndTime or 0) then
 		finishReload(s)
 	end
 
@@ -704,11 +801,15 @@ function Weapons.Update()
 		or (State.isSprinting and Config.wp_noFireWhileSprinting ~= false)) then
 		endCharge(false)
 	end
-	if isBusy or State.isDiving then return end
+	if isBusy or State.isDiving then
+		burstLeft = 0
+		return
+	end
 
 	-- Sprinting lowers the weapon in most shooters; firing from it feels wrong
 	-- and it gives sprint a real cost.
 	if State.isSprinting and Config.wp_noFireWhileSprinting ~= false then
+		burstLeft = 0
 		return
 	end
 
@@ -732,7 +833,16 @@ function Weapons.Update()
 		return
 	end
 
-	local wantsShot = (s.isAuto and triggerDown) or pressedThisFrame
+	local burst = burstOf(s)
+	local wantsShot
+	if burst then
+		if pressedThisFrame and burstLeft <= 0 and State.gameTime >= burstReady then
+			burstLeft = burst.count
+		end
+		wantsShot = burstLeft > 0
+	else
+		wantsShot = (s.isAuto and triggerDown) or pressedThisFrame
+	end
 	if not wantsShot then return end
 
 	-- HEAD UNDER WATER: a gun will not fire (Water.IsGun, sv_water_noguns);
@@ -746,6 +856,7 @@ function Weapons.Update()
 
 	local item = Inventory.Active(State)
 	if item and item.usesAmmo and (State.currentAmmo or 0) <= 0 then
+		burstLeft = 0
 		-- Dry fire once per trigger pull, not once per frame.
 		if pressedThisFrame then
 			Sounds.Push("weapon", "DryFire")
@@ -756,7 +867,10 @@ function Weapons.Update()
 		return
 	end
 
-	fire(s)
+	if fire(s) and burst then
+		burstLeft -= 1
+		if burstLeft <= 0 then burstReady = State.gameTime + burst.delay end
+	end
 end
 
 --=====================================================================
@@ -766,7 +880,10 @@ end
 -- Called by Visuals via onWeaponEquipped when the active slot changes.
 function Weapons.OnEquipped(s)
 	endCharge(true)
+	burstLeft = 0
 	State.isReloading = false
+	State.shellReload = nil
+	State.reloadCap = nil
 	State.nextFireTime = 0
 	-- Or swapping away mid-bite leaves the next weapon "using" for the rest
 	-- of the old item's window and refusing to fire.
@@ -814,6 +931,8 @@ end
 
 function Weapons.CancelReload()
 	State.isReloading = false
+	State.shellReload = nil
+	State.reloadCap = nil
 	State.reloadEndTime = 0
 end
 

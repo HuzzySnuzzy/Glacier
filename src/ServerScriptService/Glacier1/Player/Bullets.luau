@@ -228,6 +228,17 @@ end
 
 
 
+-- A SHOTGUN's other pellets, sent with its shot (packet.pellets): each
+-- one's path, drawn as the first is.
+local function drawPellets(packet, from, stats)
+	if type(packet.pellets) ~= "table" then return end
+	for _, extra in ipairs(packet.pellets) do
+		if type(extra) == "table" and type(extra.path) == "table" and #extra.path > 0 then
+			drawPath(extra.path, from, stats, true)
+		end
+	end
+end
+
 local function onBulletFX(packet)
 	if type(packet) ~= "table" then return end
 
@@ -254,7 +265,8 @@ local function onBulletFX(packet)
 			elseif model then
 				muzzle = muzzleOf(model)
 			end
-			if model then
+			-- A shotgun's pellets each fly: the gun fires once, for the first.
+			if model and (tonumber(packet.pellet) or 1) <= 1 then
 				Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon)
 				MuzzleFlash.Remote(model, statsFor(packet.weapon))
 			end
@@ -273,6 +285,7 @@ local function onBulletFX(packet)
 			MuzzleFlash.Remote(model, stats)
 		end
 		local from = (model and muzzleOf(model)) or packet.origin
+		drawPellets(packet, from, stats)
 		if type(packet.path) == "table" and #packet.path > 0 then
 			drawPath(packet.path, from, stats, true)
 			return
@@ -307,6 +320,7 @@ local function onBulletFX(packet)
 	end
 
 	local from = remoteMuzzle(packet.shooter)
+	drawPellets(packet, from, stats)
 	if type(packet.path) == "table" and #packet.path > 0 then
 		drawPath(packet.path, from, stats, true)
 		return
@@ -418,21 +432,33 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 	-- A weapon that throws or fires something that flies (Projectiles): the
 	-- server flies the real one; this screen draws its own from the muzzle
 	-- at once. No hitscan path.
+	-- A SHOTGUN's pellets (BulletPath.PelletDirs): each its own round, rolled
+	-- from the shot's seed as the server rolls them. One for anything else.
+	local dirs = BulletPath.PelletDirs(direction, stats, seed)
+	local many = #dirs > 1
 	local segments
+	local pelletPaths = { }
 	if type(stats) == "table" and type(stats.projectile) == "table" then
 		segments = {}
 		Projectiles.Predict(stats, localMuzzle(origin), direction, shotId, params)
 	elseif BulletPath.Ballistic(stats) then
 		-- A ROUND THAT FLIES: from your eye, as the server flies it, drawn
-		-- leaving your muzzle (Ballistics).
+		-- leaving your muzzle (Ballistics). Pellets are keyed shotId/n.
 		segments = {}
-		Ballistics.Predict(stats, origin, direction, seed, shotId, localMuzzle(origin))
-	else
-		segments = BulletPath.Trace(origin, direction, range, stats, params, seed)
-		drawPath(asFx(segments), localMuzzle(origin), stats)
-		for _, seg in ipairs(segments) do
-			if seg.hit then ImpactFX.Mark(seg.kind == "body" and seg.to or seg.hit.Position, fxFolder) end
+		for i, d in ipairs(dirs) do
+			Ballistics.Predict(stats, origin, d, BulletPath.PelletSeed(seed, i, #dirs),
+				many and (tostring(shotId) .. "/" .. i) or shotId, localMuzzle(origin))
 		end
+	else
+		for i, d in ipairs(dirs) do
+			local segs = BulletPath.Trace(origin, d, range, stats, params, BulletPath.PelletSeed(seed, i, #dirs))
+			drawPath(asFx(segs), localMuzzle(origin), stats)
+			for _, seg in ipairs(segs) do
+				if seg.hit then ImpactFX.Mark(seg.kind == "body" and seg.to or seg.hit.Position, fxFolder) end
+			end
+			pelletPaths[i] = segs
+		end
+		segments = pelletPaths[1]
 	end
 	-- For the debug HUD: what the last shot did, stretch by stretch.
 	do
@@ -445,27 +471,33 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 			material = segments[1] and segments[1].hit and segments[1].hit.Material.Name or "-",
 		}
 	end
-	local first = segments[1]
-	local result = first and first.hit or nil
-
 	-- AN NPC IN THE WAY, as this screen drew it: which body, which part,
 	-- where. The server holds NPCs only at rest and takes this as a claim to
 	-- check (WeaponServer, claimedNpcHit) -- the arm raised round a gun, the
 	-- leg mid-stride. A hat counts as the head it sits on. On the first
-	-- stretch only: the one the claim is checked along.
+	-- stretch only: the one the claim is checked along. A shotgun's: the
+	-- first pellet that met one.
 	local npc, npcPart, npcPoint = nil, nil, nil
-	if result and first.kind == "body" then
-		local puppet = result.Instance:FindFirstAncestor("Puppet")
-		local npcs = workspace:FindFirstChild("NPCs")
-		if puppet and npcs and puppet:IsDescendantOf(npcs) then
-			npc = puppet
-			npcPoint = result.Position
-			if result.Instance:FindFirstAncestorOfClass("Accessory") then
-				npcPart = "Head"
-			elseif result.Instance.Name == "HumanoidRootPart" then
-				npcPart = "Torso"
-			else
-				npcPart = result.Instance.Name
+	local result = nil
+	local npcs = workspace:FindFirstChild("NPCs")
+	for i = 1, math.max(#pelletPaths, 1) do
+		local segs = pelletPaths[i] or segments
+		local first = segs and segs[1]
+		local hit = first and first.hit or nil
+		if i == 1 then result = hit end
+		if hit and first.kind == "body" and npcs then
+			local puppet = hit.Instance:FindFirstAncestor("Puppet")
+			if puppet and puppet:IsDescendantOf(npcs) then
+				npc = puppet
+				npcPoint = hit.Position
+				if hit.Instance:FindFirstAncestorOfClass("Accessory") then
+					npcPart = "Head"
+				elseif hit.Instance.Name == "HumanoidRootPart" then
+					npcPart = "Torso"
+				else
+					npcPart = hit.Instance.Name
+				end
+				break
 			end
 		end
 	end

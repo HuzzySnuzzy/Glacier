@@ -55,6 +55,7 @@ local RecoilSync   = ensureRemote("RecoilSync")
 local BulletFX     = ensureRemote("BulletFX", "UnreliableRemoteEvent")
 local ChargeRemote = ensureRemote("ChargeSignal")   -- not "WeaponCharge": that is the module
 local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
+local Reload = require(ReplicatedStorage:WaitForChild("Reload"))
 local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
 
 -- A charge counts from when the server HEARS it began, and so does the
@@ -184,6 +185,12 @@ local function heldItem(p, weaponName, slot)
 		if class and class ~= item.class then return nil end
 	end
 	return item
+end
+
+-- The player's inventory, sent to their client as it now is.
+local function pushInventory(p)
+	local Lifecycle = Registry.Lifecycle
+	if Lifecycle and Lifecycle.PushInventory then Lifecycle.PushInventory(p) end
 end
 
 local function record(p, cf, crouched, grounded)
@@ -873,6 +880,7 @@ local function launchFlight(o)
 		ownBody = o.owner and bodyOf(o.owner) or nil, stats = o.stats,
 		t0 = o.t0, view = o.view or o.t0, realAge = 0, pending = 0, state = {},
 		damage = o.damage, attacker = o.attacker, through = o.through, noPlayers = o.noPlayers,
+		pellet = o.pellet,
 	}
 	BulletFX:FireAllClients({
 		launch = fl.id,
@@ -886,6 +894,7 @@ local function launchFlight(o)
 		range = f.range,
 		life = f.life,
 		shotId = o.shotId,
+		pellet = o.pellet,
 	})
 	advanceFlight(fl, math.max(workspace:GetServerTimeNow() - o.t0, 0))
 	if not fl.over then
@@ -1401,6 +1410,15 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	chargeScale *= Classes.DamageScale(p, s)
 	session.lastFire = gameNow
 
+	-- A shot ends a shell-by-shell reload where it is (the client stopped
+	-- it, and said so first; this is for when it did not).
+	if session.shellReload then
+		local sr = session.shellReload
+		session.shellReload = nil
+		session.reloadEnd = nil
+		if sr then pushInventory(p) end
+	end
+
 	-- ---- ammo ----
 	-- Spent on the ITEM where there is one, so the count travels with the
 	-- weapon. session.ammo remains for anything with no inventory behind it --
@@ -1518,14 +1536,21 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	end
 
 	-- A ROUND THAT FLIES (sv_ballistics): the server flies it from here.
+	-- A shotgun's pellets (BulletPath.PelletDirs) each fly, keyed shotId/n.
+	local pelletDirs = BulletPath.PelletDirs(dir, s, seed)
+	local many = #pelletDirs > 1
 	if BulletPath.Ballistic(s) then
-		launchFlight({
-			owner = p, stats = s, weapon = packet.weapon,
-			origin = packet.origin, dir = dir, seed = seed,
-			t0 = shotTime,
-			view = math.clamp(tonumber(packet.view) or shotTime, serverNow - MAX_REWIND, serverNow),
-			damage = (s.damage or 25) * chargeScale, attacker = p, shotId = packet.shotId,
-		})
+		for i, pdir in ipairs(pelletDirs) do
+			launchFlight({
+				owner = p, stats = s, weapon = packet.weapon,
+				origin = packet.origin, dir = pdir, seed = BulletPath.PelletSeed(seed, i, #pelletDirs),
+				t0 = shotTime,
+				view = math.clamp(tonumber(packet.view) or shotTime, serverNow - MAX_REWIND, serverNow),
+				damage = (s.damage or 25) * chargeScale, attacker = p,
+				shotId = many and (tostring(packet.shotId) .. "/" .. i) or packet.shotId,
+				pellet = many and i or nil,
+			})
+		end
 		ShotFired:Fire(p, packet.origin, packet.origin + dir * 50, packet.weapon)
 		return
 	end
@@ -1565,51 +1590,65 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- the shooter's client drew. Each stretch is tested against the rewound
 	-- players and NPCs on it; every body it meets is hit, as long as it has
 	-- the power to go through the ones before (collateral).
-	local segments = BulletPath.Trace(packet.origin, dir, range, s, params, seed)
-	local _, hits = resolvePath(segments, {
-		shooter = p,
-		ownBody = bodyOf(p),
-		time = shotTime,
-		npcTime = viewTime,
-		stats = s,
-		damage = (s.damage or 25) * chargeScale,
-		attacker = p,
-		-- The boxes stand at rest: the hit the shooter saw on an NPC, if it
-		-- checks out -- on the first stretch, the one the client aimed down.
-		claim = function(from, d, limit) return claimedNpcHit(packet, from, d, viewTime, limit) end,
-		log = Config.Values.sv_debug_hitreg and function(text) hitlog(p, text) end or nil,
-	})
-	if Config.Values.sv_debug_hitreg then
-		hitlog(p, ("%s, range %d: %s"):format(tostring(packet.weapon), range, describePath(segments)))
-		if typeof(packet.npc) == "Instance" then
-			local counted = false
-			for _, hit in ipairs(hits) do if hit.model == packet.npc then counted = true end end
-			hitlog(p, ("your screen hit %s (%s)%s"):format(packet.npc.Name, tostring(packet.npcPart),
-				counted and "" or " -- NOT found by the server"))
-		end
-	end
-
-	-- ---- resolve ----
-	-- One hitmarker for the shot, a headshot or a kill if any body was.
+	-- A shotgun's pellets: each traced and resolved as a shot of its own;
+	-- one hitmarker for them all, and every path in one packet.
 	local marked, headshot, killedAny = false, false, false
-	for _, hit in ipairs(hits) do
-		local dealt, killed, group = Health.Damage(hit.model, (s.damage or 25) * hit.mult * chargeScale, {
-			hitPart  = hit.part,
+	local hitPos, hitNormal, material, firstPath
+	local extra = many and {} or nil
+	for i, pdir in ipairs(pelletDirs) do
+		local segments = BulletPath.Trace(packet.origin, pdir, range, s, params, BulletPath.PelletSeed(seed, i, #pelletDirs))
+		local _, hits = resolvePath(segments, {
+			shooter = p,
+			ownBody = bodyOf(p),
+			time = shotTime,
+			npcTime = viewTime,
+			stats = s,
+			damage = (s.damage or 25) * chargeScale,
 			attacker = p,
-			stats    = s,
-			distance = hit.distance,
-			-- Which way it was going and where it struck: a body that dies of
-			-- it falls the way the round pushed it (the client's ragdoll).
-			direction = hit.dir,
-			at       = hit.pos,
+			-- The boxes stand at rest: the hit the shooter saw on an NPC, if it
+			-- checks out -- on the first stretch, the one the client aimed down.
+			claim = function(from, d, limit) return claimedNpcHit(packet, from, d, viewTime, limit) end,
+			log = Config.Values.sv_debug_hitreg and function(text) hitlog(p, text) end or nil,
 		})
-		hitlog(p, ("hit %s (%s) at %.0f studs: %.1f damage%s"):format(hit.model.Name, tostring(group or hit.part),
-			hit.distance or 0, dealt or 0, killed and ", killed" or ""))
-		if dealt > 0 then
-			marked = true
-			headshot = headshot or group == "head"
-			killedAny = killedAny or killed == true
-			if group == "head" then headshotSound(hit.pos, p) end
+		if Config.Values.sv_debug_hitreg then
+			hitlog(p, ("%s%s, range %d: %s"):format(tostring(packet.weapon), many and (" pellet " .. i) or "",
+				range, describePath(segments)))
+			if i == 1 and typeof(packet.npc) == "Instance" then
+				local counted = false
+				for _, hit in ipairs(hits) do if hit.model == packet.npc then counted = true end end
+				hitlog(p, ("your screen hit %s (%s)%s"):format(packet.npc.Name, tostring(packet.npcPart),
+					counted and "" or " -- NOT found by the server"))
+			end
+		end
+
+		-- ---- resolve ----
+		for _, hit in ipairs(hits) do
+			local dealt, killed, group = Health.Damage(hit.model, (s.damage or 25) * hit.mult * chargeScale, {
+				hitPart  = hit.part,
+				attacker = p,
+				stats    = s,
+				distance = hit.distance,
+				-- Which way it was going and where it struck: a body that dies of
+				-- it falls the way the round pushed it (the client's ragdoll).
+				direction = hit.dir,
+				at       = hit.pos,
+			})
+			hitlog(p, ("hit %s (%s) at %.0f studs: %.1f damage%s"):format(hit.model.Name, tostring(group or hit.part),
+				hit.distance or 0, dealt or 0, killed and ", killed" or ""))
+			if dealt > 0 then
+				marked = true
+				if group == "head" and not headshot then headshotSound(hit.pos, p) end
+				headshot = headshot or group == "head"
+				killedAny = killedAny or killed == true
+			end
+		end
+
+		local endPos, endNormal, endMaterial = pathEnd(segments, packet.origin, pdir, range)
+		showImpact(endPos)
+		if i == 1 then
+			hitPos, hitNormal, material, firstPath = endPos, endNormal, endMaterial, fxPath(segments)
+		else
+			table.insert(extra, { path = fxPath(segments) })
 		end
 	end
 	if marked then
@@ -1620,15 +1659,14 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		})
 	end
 
-	local hitPos, hitNormal, material = pathEnd(segments, packet.origin, dir, range)
-	showImpact(hitPos)
 	BulletFX:FireAllClients({
 		shooter   = p,
 		hitPos    = hitPos,
 		hitNormal = hitNormal,
 		material  = material,
 		weapon    = packet.weapon,
-		path      = fxPath(segments),
+		path      = firstPath,
+		pellets   = extra,
 	})
 
 	-- Heard by anything listening for gunfire (NPCs turn towards it).
@@ -1639,18 +1677,95 @@ end)
 -- RELOAD
 --=====================================================================
 
-ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot)
+-- The player's inventory and the item in `slot` (or held) for a reload.
+local function reloadItem(p, weaponName, slot)
+	local Lifecycle = Registry.Lifecycle
+	local inv = Lifecycle and Lifecycle.GetInventory and Lifecycle.GetInventory(p)
+	return heldItem(p, weaponName, slot), inv, Lifecycle
+end
+
+-- ONE ROUND AT A TIME (Reload.IsShell): a round every shellTime, as the
+-- client loads them, until full, out of rounds, swapped away from, or
+-- stopped -- by a shot, or by the client saying it stopped (with how many
+-- it put in: up to one more than here is taken, for the wire's lag).
+local function loadOne(p, weaponName, slot)
+	local item, inv = reloadItem(p, weaponName, slot)
+	if not (item and item.usesAmmo and inv) then return false end
+	local take = Inventory.TakeReserve(inv, item, 1)
+	if take <= 0 then return false end
+	item.ammo = (item.ammo or 0) + take
+	return true
+end
+
+local function endShell(p, session, sr)
+	if session.shellReload ~= sr then return end
+	session.shellReload = nil
+	session.reloadEnd = nil
+	pushInventory(p)
+	Recoil.reset(session.recoil, GameClock.Now())
+	syncRecoil(p, false)
+end
+
+local function startShell(p, session, s, weaponName, slot, cap)
+	local sr = { weapon = weaponName, slot = slot, loaded = 0, cap = cap }
+	session.shellReload = sr
+	local start, each = Reload.ShellTimes(s)
+	task.spawn(function()
+		GameClock.Wait(start)
+		while session.shellReload == sr do
+			local item = reloadItem(p, weaponName, slot)
+			local Lifecycle = Registry.Lifecycle
+			local wanted = Inventory.SlotIndex(slot)
+			local active = Lifecycle and Lifecycle.ActiveSlot and Lifecycle.ActiveSlot(p)
+			if not item or (wanted and active and active ~= wanted) then break end
+			if (item.ammo or 0) >= sr.cap or not loadOne(p, weaponName, slot) then break end
+			sr.loaded += 1
+			if (item.ammo or 0) >= sr.cap then break end
+			GameClock.Wait(each)
+		end
+		endShell(p, session, sr)
+	end)
+end
+
+ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 	local session = sessions[p]
 	local s = statsFor(weaponName)
 	if not (session and s) then return end
 
+	-- A shell-by-shell reload the client stopped (a shot): what it put in.
+	if action == "stop" then
+		local sr = session.shellReload
+		if sr and sr.weapon == weaponName then
+			local claimed = math.floor(tonumber(loaded) or 0)
+			local extra = math.clamp(claimed - sr.loaded, 0, 1)
+			for _ = 1, extra do
+				local item = reloadItem(p, weaponName, slot)
+				if not (item and (item.ammo or 0) < sr.cap and loadOne(p, weaponName, slot)) then break end
+				sr.loaded += 1
+			end
+			endShell(p, session, sr)
+		end
+		return
+	end
+
 	-- Ignore repeat requests inside the reload window so a client can't refill
 	-- by spamming R.
 	local now = GameClock.Now()
-	if now < (session.reloadEnd or -1e9) then return end
-	session.reloadEnd = now + (s.reloadTime or 2)
+	if session.shellReload or now < (session.reloadEnd or -1e9) then return end
 
-	GameClock.Delay(s.reloadTime or 2, function()
+	local item = reloadItem(p, weaponName, slot)
+	local ammo = item and item.ammo or (session.ammo[weaponName] or 0)
+	-- Up to what it holds after this reload: one more with a round
+	-- chambered (Reload.Cap); from empty, its own time (Reload.Time).
+	local cap = Reload.Cap(s, ammo)
+	if Reload.IsShell(s) then
+		startShell(p, session, s, weaponName, slot, cap)
+		return
+	end
+	local time = Reload.Time(s, ammo)
+	session.reloadEnd = now + time
+
+	GameClock.Delay(time, function()
 		local live = sessions[p]
 		if not live then return end
 
@@ -1658,22 +1773,17 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot)
 		-- client does in finishReload -- otherwise a reload here would refill
 		-- the magazine while the client's reserve went down, and the two would
 		-- disagree the moment the weapon was dropped.
-		local item = heldItem(p, weaponName, slot)
-		if item and item.usesAmmo then
+		local held, inv = reloadItem(p, weaponName, slot)
+		if held and held.usesAmmo then
 			-- Inventory.TakeReserve: the player's pool of the gun's ammo class
 			-- first (AmmoTypes), then the gun's own -- the same rule the
 			-- client predicts with.
-			local Lifecycle = Registry.Lifecycle
-			local inv = Lifecycle and Lifecycle.GetInventory and Lifecycle.GetInventory(p)
-			local need = math.max(0, (s.magSize or 0) - (item.ammo or 0))
-			local take = inv and Inventory.TakeReserve(inv, item, need) or 0
-			item.ammo = (item.ammo or 0) + take
-
-			if Lifecycle and Lifecycle.PushInventory then
-				Lifecycle.PushInventory(p)
-			end
+			local need = math.max(0, cap - (held.ammo or 0))
+			local take = inv and Inventory.TakeReserve(inv, held, need) or 0
+			held.ammo = (held.ammo or 0) + take
+			pushInventory(p)
 		else
-			live.ammo[weaponName] = s.magSize
+			live.ammo[weaponName] = cap
 		end
 
 		-- Fresh mag, fresh spray. Push the reset so the client re-enters the
@@ -1769,15 +1879,21 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 		})
 		return nil
 	end
+	-- A shotgun's pellets, as a player's (BulletPath.PelletDirs).
+	local seed = math.random(1, 2 ^ 30)
+	local dirs = BulletPath.PelletDirs(dir, s, seed)
 	if BulletPath.Ballistic(s) then
 		local now = workspace:GetServerTimeNow()
-		launchFlight({
-			ownerModel = shooter, stats = s, weapon = s.name or weaponName,
-			origin = origin, dir = dir, seed = math.random(1, 2 ^ 30),
-			t0 = now, view = now,
-			damage = (opts.damage or s.damage or 20) * (opts.damageScale or 1),
-			attacker = shooter, through = opts.through, noPlayers = opts.noPlayers == true,
-		})
+		for i, pdir in ipairs(dirs) do
+			launchFlight({
+				ownerModel = shooter, stats = s, weapon = s.name or weaponName,
+				origin = origin, dir = pdir, seed = BulletPath.PelletSeed(seed, i, #dirs),
+				t0 = now, view = now,
+				damage = (opts.damage or s.damage or 20) * (opts.damageScale or 1),
+				attacker = shooter, through = opts.through, noPlayers = opts.noPlayers == true,
+				pellet = #dirs > 1 and i or nil,
+			})
+		end
 		return nil
 	end
 	local range = opts.range or s.range or 500
@@ -1796,32 +1912,43 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 	-- predicts an NPC's, so its ricochets roll from any seed.
 	local now = workspace:GetServerTimeNow()
 	local base = (opts.damage or s.damage or 20) * (opts.damageScale or 1)
-	local segments = BulletPath.Trace(origin, dir, range, s, params, math.random(1, 2 ^ 30))
-	local hit, hits = resolvePath(segments, {
-		shooterModel = shooter,
-		time = now,
-		npcTime = now,
-		through = opts.through,
-		noPlayers = opts.noPlayers == true,
-		stats = s,
-		damage = base,
-		attacker = shooter,
-	})
-
-	for _, each in ipairs(hits) do
-		Health.Damage(each.model, base * each.mult, {
-			hitPart = each.part,
-			attacker = shooter,
+	local hit, hitPos, hitNormal, material, firstPath
+	local extra = #dirs > 1 and {} or nil
+	for i, pdir in ipairs(dirs) do
+		local segments = BulletPath.Trace(origin, pdir, range, s, params, BulletPath.PelletSeed(seed, i, #dirs))
+		local first, hits = resolvePath(segments, {
+			shooterModel = shooter,
+			time = now,
+			npcTime = now,
+			through = opts.through,
+			noPlayers = opts.noPlayers == true,
 			stats = s,
-			distance = each.distance,
-			direction = each.dir,
-			at = each.pos,
+			damage = base,
+			attacker = shooter,
 		})
+		hit = hit or first
+
+		for _, each in ipairs(hits) do
+			Health.Damage(each.model, base * each.mult, {
+				hitPart = each.part,
+				attacker = shooter,
+				stats = s,
+				distance = each.distance,
+				direction = each.dir,
+				at = each.pos,
+			})
+		end
+
+		local endPos, endNormal, endMaterial = pathEnd(segments, origin, pdir, range)
+		if i == 1 then
+			hitPos, hitNormal, material, firstPath = endPos, endNormal, endMaterial, fxPath(segments)
+		else
+			table.insert(extra, { path = fxPath(segments) })
+		end
 	end
 
 	-- `npc` rather than `shooter`: the client's shooter is a Player, and
 	-- this one is a model. It draws the tracer from the model's gun.
-	local hitPos, hitNormal, material = pathEnd(segments, origin, dir, range)
 	BulletFX:FireAllClients({
 		npc       = shooter,
 		origin    = origin,
@@ -1829,7 +1956,8 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 		hitNormal = hitNormal,
 		material  = material,
 		weapon    = weaponName,
-		path      = fxPath(segments),
+		path      = firstPath,
+		pellets   = extra,
 	})
 
 	return hit and hit.model or nil, hitPos, hit and hit.part or nil

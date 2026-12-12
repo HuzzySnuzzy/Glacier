@@ -466,6 +466,39 @@ end
 BulletPath.FLIGHT_STEP = 1 / 120
 
 -- Whether `stats` fires flying rounds.
+-- SHOTGUNS: `pellets` rounds from one shot (2..32; 1 or none: the one round),
+-- each its own path and its own `damage`, spread round the shot's direction
+-- (the player's spread already in it) within `pelletSpread` degrees (the
+-- cone's half-angle, 3 by default), evenly over the cone's face. Rolled from
+-- the shot's seed, so the screen and the server get the same pellets. Each
+-- pellet traces with seed + its number (its ricochets, its own).
+function BulletPath.Pellets(stats)
+	local n = math.floor(tonumber(type(stats) == "table" and stats.pellets) or 1)
+	return math.clamp(n, 1, 32)
+end
+
+function BulletPath.PelletDirs(dir, stats, seed)
+	local n = BulletPath.Pellets(stats)
+	if n <= 1 then return { dir } end
+	local half = math.rad(math.clamp(tonumber(stats.pelletSpread) or 3, 0, 45))
+	local cf = CFrame.lookAt(Vector3.zero, dir)
+	local out = {}
+	for i = 1, n do
+		local rng = Random.new((tonumber(seed) or 0) * 31 + i * 7919)
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = math.sqrt(rng:NextNumber()) * half
+		out[i] = (cf.LookVector + cf.RightVector * math.tan(r * math.cos(a))
+			+ cf.UpVector * math.tan(r * math.sin(a))).Unit
+	end
+	return out
+end
+
+-- A pellet's own seed (its ricochets) and its key among a shot's flights.
+function BulletPath.PelletSeed(seed, i, n)
+	if (n or 1) <= 1 then return seed end
+	return (tonumber(seed) or 0) + i
+end
+
 function BulletPath.Ballistic(stats)
 	if type(stats) ~= "table" or Config.Values.sv_ballistics == false then return false end
 	if stats.ballistic == false or type(stats.projectile) == "table" then return false end
