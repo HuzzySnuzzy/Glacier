@@ -384,7 +384,7 @@ local function whichWay(dir, model)
 end
 
 function MuzzleTools.Section(body, ctx, model)
-	local sec = UI.Section(body, "3. Muzzle & shell eject", false)
+	local sec = UI.Section(body, "3. Muzzle & shell eject")
 	UI.Label(sec, "Where rounds, tracers and the muzzle flash leave the gun (its MuzzleAttachment, facing down the barrel) "
 		.. "and where its spent cases fly out (its ShellEject, along the yellow arrow).", { dim = true, small = true })
 	if not model then

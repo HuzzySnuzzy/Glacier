@@ -503,7 +503,7 @@ local function cycle(list, value)
 end
 
 function PropPlacer.Render(body, ctx)
-	local sec = UI.Section(body, "Props")
+	local sec = UI.Section(body, "Props", false)
 	UI.Label(sec, "Every pack's Assets/Props: its folders are shelves to go into, its Models and parts the props. "
 		.. "Hover to see one (bottom right of the 3D view); click to pick it, then click the world to put it down -- "
 		.. "it is then selected, for Studio's tools (or keep placing, below). R turns it (T back).",

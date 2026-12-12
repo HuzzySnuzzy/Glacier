@@ -171,9 +171,93 @@ function SceneHud.Refresh()
 	end
 end
 
+--=====================================================================
+-- MESSAGES on the 3D view: what an action did ("Playing ... (1.2 s)",
+-- "Wrote sounds.Fire") pops up at the top of the view and fades, instead
+-- of a line in the panel. A new one replaces the one showing. Errors are
+-- red and stay longer; `hint` ones (help as you point at something) are
+-- dimmer and brief. Empty text hides it.
+--=====================================================================
+local TweenService = game:GetService("TweenService")
+local toastGui, toastFrame, toastLabel, toastStroke
+local toastSerial = 0
+
+local function makeToast()
+	toastGui = Instance.new("ScreenGui")
+	toastGui.Name = "GlacierToast"
+	toastGui.ResetOnSpawn = false
+	toastGui.DisplayOrder = 40
+	toastGui.Enabled = false
+
+	toastFrame = Instance.new("Frame")
+	toastFrame.AnchorPoint = Vector2.new(0.5, 0)
+	toastFrame.Position = UDim2.new(0.5, 0, 0, 56)
+	toastFrame.AutomaticSize = Enum.AutomaticSize.XY
+	toastFrame.Size = UDim2.new(0, 0, 0, 0)
+	toastFrame.BackgroundColor3 = BG
+	toastFrame.BorderSizePixel = 0
+	toastFrame.Parent = toastGui
+	corner(toastFrame, 8)
+	toastStroke = Instance.new("UIStroke")
+	toastStroke.Thickness = 1
+	toastStroke.Parent = toastFrame
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 7), UDim.new(0, 7)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	pad.Parent = toastFrame
+
+	toastLabel = Instance.new("TextLabel")
+	toastLabel.BackgroundTransparency = 1
+	toastLabel.AutomaticSize = Enum.AutomaticSize.XY
+	toastLabel.Size = UDim2.new(0, 0, 0, 0)
+	toastLabel.Font = Enum.Font.Gotham
+	toastLabel.TextSize = 14
+	toastLabel.TextWrapped = true
+	toastLabel.TextXAlignment = Enum.TextXAlignment.Left
+	toastLabel.Parent = toastFrame
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(560, 400)
+	limit.Parent = toastLabel
+
+	toastGui.Parent = CoreGui
+end
+
+function SceneHud.Toast(text, isError, hint)
+	text = tostring(text or "")
+	if text == "" then
+		toastSerial = toastSerial + 1
+		if toastGui then toastGui.Enabled = false end
+		return
+	end
+	if not (toastGui and toastGui.Parent) then makeToast() end
+	toastSerial = toastSerial + 1
+	local mine = toastSerial
+	local colour = isError and Color3.fromRGB(255, 120, 110) or (hint and DIM or TEXT)
+	toastLabel.Text = "GLACIER   " .. text
+	toastLabel.TextColor3 = colour
+	toastLabel.TextTransparency = 0
+	toastFrame.BackgroundTransparency = 0.08
+	toastStroke.Color = isError and Color3.fromRGB(200, 70, 60) or Color3.fromRGB(70, 70, 80)
+	toastStroke.Transparency = 0
+	toastGui.Enabled = true
+	local life = hint and 2 or ((isError and 6 or 2.5) + math.min(#text / 45, 4))
+	task.delay(life, function()
+		if mine ~= toastSerial or not toastGui then return end
+		local info = TweenInfo.new(0.35)
+		TweenService:Create(toastFrame, info, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(toastLabel, info, { TextTransparency = 1 }):Play()
+		TweenService:Create(toastStroke, info, { Transparency = 1 }):Play()
+		task.delay(0.4, function()
+			if mine == toastSerial and toastGui then toastGui.Enabled = false end
+		end)
+	end)
+end
+
 function SceneHud.Destroy()
 	if gui then gui:Destroy() end
 	gui, body, rows = nil, nil, {}
+	if toastGui then toastGui:Destroy() end
+	toastGui, toastFrame, toastLabel, toastStroke = nil, nil, nil, nil
 end
 
 return SceneHud

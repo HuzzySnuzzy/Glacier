@@ -115,7 +115,7 @@ do
 	end
 end
 
-local root, status, body, tagList
+local root, body, tagList
 local search = ""
 local chosenPack = nil   -- a pack's name, on the Packs tab
 local issues = nil       -- the last Check run
@@ -124,10 +124,14 @@ local regionHeight = 20  -- studs a two-click box rises above the clicks
 
 local build   -- forward
 
+-- What an action did pops up on the 3D view (SceneHud.Toast), not in the
+-- panel. A hint -- help as you point at something -- is brief and dim.
 local function setStatus(text, isError)
-	if not status then return end
-	status.Text = text or ""
-	status.TextColor3 = UI.Color(isError and "ErrorText" or "DimmedText")
+	SceneHud.Toast(text, isError)
+end
+
+local function setHint(text)
+	SceneHud.Toast(text, false, true)
 end
 
 -- For the (ok, err) every action returns.
@@ -287,8 +291,14 @@ renderTagList = function()
 			table.insert(groups[g], row)
 		end
 	end
+	-- Folded, but open while a search matches in it, or a tag in it is on
+	-- the selection.
 	for _, g in ipairs(order) do
-		local section = UI.Section(tagList, string.upper(g))
+		local onSelection = false
+		for _, row in ipairs(groups[g]) do
+			if #selected > 0 and Tags.State(row.name, selected) ~= "none" then onSelection = true end
+		end
+		local section = UI.Section(tagList, string.upper(g), nil, search ~= "" or onSelection)
 		for _, row in ipairs(groups[g]) do tagRow(section, row, selected) end
 	end
 	if #order == 0 then
@@ -297,7 +307,7 @@ renderTagList = function()
 
 	local others = Tags.Others(selected, known)
 	if #others > 0 then
-		local section = UI.Section(tagList, "OTHER TAGS ON THE SELECTION")
+		local section = UI.Section(tagList, "OTHER TAGS ON THE SELECTION", false)
 		for _, name in ipairs(others) do
 			local mark = "[-]"
 			if Tags.State(name, selected) == "all" then mark = "[x]" end
@@ -387,7 +397,7 @@ local function renderPacks()
 	local pack = currentPack(list)
 	if pack then chosenPack = pack.Name end
 
-	local section = UI.Section(body, "PACKS")
+	local section = UI.Section(body, "PACKS", false)
 	if #list == 0 then
 		UI.Label(section, "No packs yet. ServerStorage.Packs is where the engine installs packs from when Play starts -- make one below.",
 			{ dim = true, small = true })
@@ -549,7 +559,7 @@ end
 --=====================================================================
 
 local function renderMaps()
-	local open = UI.Section(body, "OPEN")
+	local open = UI.Section(body, "OPEN", false)
 	local current = Maps.Current()
 	if current then
 		local row = UI.Row(open)
@@ -568,7 +578,7 @@ local function renderMaps()
 		UI.Label(open, "No map open. Opening one moves it into Workspace to edit and Play-test.", { dim = true, small = true })
 	end
 
-	local all = UI.Section(body, "MAPS")
+	local all = UI.Section(body, "MAPS", false)
 	local list = Maps.List()
 	if #list == 0 then
 		UI.Label(all, "None yet: ReplicatedStorage.Maps and every pack's Maps folder are empty.", { dim = true, small = true })
@@ -646,7 +656,7 @@ local function regionEditor(region)
 	local engineDefault = region == Regions.EngineDefault()
 	local isDefault = engineDefault or Regions.IsDefault(region)
 
-	local head = UI.Section(body, "EDITING  " .. region.Name)
+	local head = UI.Section(body, "EDITING  " .. region.Name, false)
 	if engineDefault then
 		UI.Label(head, "The engine's default region (ReplicatedStorage.DefaultRegion): under every map and every region. It lives in the repo -- Export it and save the file over src/ReplicatedStorage/DefaultRegion, or a rebuild puts the empty one back.", { dim = true, small = true })
 		UI.Button(head, "Export DefaultRegion...", function()
@@ -819,7 +829,7 @@ local function renderRegions()
 		end)
 	end
 
-	local list = UI.Section(body, "REGIONS")
+	local list = UI.Section(body, "REGIONS", false)
 	local engineDefault = Regions.EngineDefault()
 	if engineDefault then
 		UI.Item(list, "Engine default  (ReplicatedStorage." .. engineDefault.Name .. ")", { small = true, color = chosenRegion == engineDefault and "BrightText" or "MainText" }, function()
@@ -976,7 +986,7 @@ local function npcColours(parent, k, cfg, f)
 		for _, entry in ipairs(list) do
 			local hex = entry.hex
 			local chip = UI.Swatch(chosen, entry.color, function() save(without(hex)) end, true)
-			chip.MouseEnter:Connect(function() setStatus(hex .. ": click to take it off") end)
+			chip.MouseEnter:Connect(function() setHint(hex .. ": click to take it off") end)
 		end
 	end
 	local palette = UI.Grid(parent, 22, 22)
@@ -1014,7 +1024,7 @@ local function npcColours(parent, k, cfg, f)
 end
 
 -- One field: a box (empty: the kind's own, shown greyed), or for a switch,
--- its own -> true -> false. Its help shows in the status line as you use it.
+-- its own -> true -> false. Its help pops up on the 3D view as you use it.
 local function npcField(parent, k, cfg, f)
 	if f.type == "colors" then
 		npcColours(parent, k, cfg, f)
@@ -1037,7 +1047,7 @@ local function npcField(parent, k, cfg, f)
 			report(ok, err)
 			build()
 		end, { width = 150, active = value ~= nil })
-		b.MouseEnter:Connect(function() setStatus(label .. ": " .. tostring(f.help or "")) end)
+		b.MouseEnter:Connect(function() setHint(label .. ": " .. tostring(f.help or "")) end)
 		return
 	end
 	local placeholder = "its own"
@@ -1046,7 +1056,7 @@ local function npcField(parent, k, cfg, f)
 	local initial = ""
 	if value ~= nil then initial = Regions.Format(value) end
 	box.Text = initial
-	box.Focused:Connect(function() setStatus(label .. ": " .. tostring(f.help or "")) end)
+	box.Focused:Connect(function() setHint(label .. ": " .. tostring(f.help or "")) end)
 	box.FocusLost:Connect(function()
 		if not box.Parent or box.Text == initial then return end
 		local ok, parsed = npcParse(f.type, box.Text)
@@ -1335,10 +1345,6 @@ build = function()
 			build()
 		end, { active = tab == name })
 	end
-	local keep = status and status.Text or ""
-	local keepError = status and status.TextColor3 == UI.Color("ErrorText")
-	status = UI.Label(root, "", { dim = true, small = true })
-	setStatus(keep, keepError)
 
 	body = UI.Block(root)
 	-- The Props tab's preview sits over the 3D view: there only with it.

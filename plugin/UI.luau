@@ -56,36 +56,54 @@ local function vertical(parent)
 	return frame
 end
 
--- A titled block that folds: click the title. Remembered by title across
--- rebuilds, so a section you closed stays closed; `startFolded` for one that
--- starts closed (a list of many, dropped down one at a time). Returns the
--- body to fill.
+-- A titled block that folds: click its bar. Sections START FOLDED -- a tab
+-- shows its headings, and you open what you are working on -- unless
+-- `startFolded` is false (the tab's main list or picker). Remembered by
+-- title across rebuilds, so one you opened stays open. `forceOpen` shows it
+-- open this time whatever was remembered (a search that matched in it).
+-- Returns the body to fill.
 local folded = {}
 
-function UI.Section(parent, title, startFolded)
-	if folded[title] == nil and startFolded then folded[title] = true end
+function UI.Section(parent, title, startFolded, forceOpen)
+	if folded[title] == nil then folded[title] = startFolded ~= false end
 	local frame = vertical(parent)
-	UI.List(frame, 6)
+	UI.List(frame, 4)
 
 	local header = Instance.new("TextButton")
-	header.BackgroundTransparency = 1
+	header.AutoButtonColor = true
+	header.BackgroundColor3 = UI.Color("Titlebar")
+	header.BorderSizePixel = 0
 	header.Font = BOLD
-	header.TextSize = 15
+	header.TextSize = 14
 	header.TextColor3 = UI.Color("BrightText")
 	header.TextXAlignment = Enum.TextXAlignment.Left
-	header.Size = UDim2.new(1, 0, 0, 20)
+	header.TextTruncate = Enum.TextTruncate.AtEnd
+	header.ClipsDescendants = true
+	header.Size = UDim2.new(1, 0, 0, 24)
 	header.LayoutOrder = nextOrder(frame)
+	local hpad = Instance.new("UIPadding")
+	hpad.PaddingLeft = UDim.new(0, 6)
+	hpad.PaddingRight = UDim.new(0, 6)
+	hpad.Parent = header
 	header.Parent = frame
 
 	local body = vertical(frame)
 	UI.List(body, 4)
+	local bpad = Instance.new("UIPadding")
+	bpad.PaddingLeft = UDim.new(0, 4)
+	bpad.PaddingBottom = UDim.new(0, 6)
+	bpad.Parent = body
 
+	local override = forceOpen == true
 	local function paint()
-		header.Text = (folded[title] and "+  " or "-  ") .. title
-		body.Visible = not folded[title]
+		local shut = folded[title] and not override
+		header.Text = (shut and "+   " or "-   ") .. title
+		body.Visible = not shut
 	end
 	header.Activated:Connect(function()
-		folded[title] = not folded[title]
+		local shut = folded[title] and not override
+		override = false
+		folded[title] = not shut
 		paint()
 	end)
 	paint()
@@ -143,6 +161,7 @@ function UI.Label(parent, text, opts)
 	if opts.width then
 		label.Size = UDim2.new(opts.width.Scale, opts.width.Offset, 1, 0)
 		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.ClipsDescendants = true
 	else
 		label.Size = UDim2.new(1, 0, 0, 0)
 		label.AutomaticSize = Enum.AutomaticSize.Y
@@ -198,11 +217,15 @@ function UI.Button(parent, text, onClick, opts)
 	end
 	button.Size = opts.width and UDim2.new(0, opts.width, 1, 0) or UDim2.new(1, 0, 0, ROW)
 	button.LayoutOrder = nextOrder(parent)
+	-- Never wider than itself: a long label ends in "..." inside it.
+	button.TextTruncate = Enum.TextTruncate.AtEnd
+	button.ClipsDescendants = true
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, opts.left and 6 or 3)
+	pad.PaddingRight = UDim.new(0, 3)
+	pad.Parent = button
 	if opts.left then
 		button.TextXAlignment = Enum.TextXAlignment.Left
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 6)
-		pad.Parent = button
 	end
 	button.Parent = parent
 	button.Activated:Connect(onClick)
@@ -430,8 +453,11 @@ function UI.TextBox(parent, placeholder, width)
 	box.PlaceholderColor3 = UI.Color("DimmedText")
 	box.Size = UDim2.new(width.Scale, width.Offset, 1, 0)
 	box.LayoutOrder = nextOrder(parent)
+	-- What does not fit stays inside the box (it scrolls as you type).
+	box.ClipsDescendants = true
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingRight = UDim.new(0, 4)
 	pad.Parent = box
 	box.Parent = parent
 	return box

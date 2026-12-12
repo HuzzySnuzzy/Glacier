@@ -316,7 +316,7 @@ end
 --=====================================================================
 
 local function pickSection(body, ctx)
-	local sec = UI.Section(body, state.mode == "items" and "Item" or "Weapon")
+	local sec = UI.Section(body, state.mode == "items" and "Item" or "Weapon", false)
 	local row = UI.Row(sec)
 	local box = UI.TextBox(row, "search weapons", UDim.new(1, -170))
 	box.Text = state.search
@@ -612,7 +612,7 @@ local HOW = {
 }
 
 local function animateSection(body, ctx, stats)
-	local sec = UI.Section(body, "2. Animation rig", false)
+	local sec = UI.Section(body, "2. Animation rig")
 	local model = (state.module and modelFor(state.module)) or state.rigModel
 	local name = (model and model.Name) or (state.module and state.module.Name)
 	local rig = (name and AnimRig.Find(name)) or AnimRig.FromSelection()
@@ -747,7 +747,7 @@ local function movingSection(body, ctx)
 	if rig and AnimRig.SourceOf(rig) ~= model then rig = nil end
 	watchModel(model, ctx)
 
-	local sec = UI.Section(body, "1. Make it animatable", false)
+	local sec = UI.Section(body, "1. Make it animatable")
 	UI.Label(sec, "A weapon is animatable when one piece is HELD -- the hand grips it and the rest hangs off it (the body, the frame) -- each piece that MOVES (a bolt, a magazine, a slide) is joined to it by a Motor6D the Animation Editor can key, and everything else is FIXED (welded).", { dim = true, small = true })
 	UI.Label(sec, "A piece is what is directly in the weapon: a part, or a Model. A Model is one piece -- put parts that move together in one (a magazine and its rounds; a body of many unions).", { dim = true, small = true })
 	if not model then
@@ -929,7 +929,7 @@ local function rewrite(ctx, label, change)
 end
 
 local function mediaSection(body, ctx, stats)
-	local sec = UI.Section(body, "Animations & sounds", false)
+	local sec = UI.Section(body, "Animations & sounds")
 	UI.Label(sec, "Paste an asset id (a number, rbxassetid://..., or a link to it) and press Enter. Add one from the list.", { dim = true, small = true })
 
 	local function group(title, field, slots, make, isSound)
@@ -1096,7 +1096,7 @@ local PRESETS = {
 
 local function recoilSection(body, ctx, stats)
 	if tonumber(stats.magSize) == math.huge or (tonumber(stats.range) or 500) < 20 then return end   -- melee
-	local sec = UI.Section(body, "Recoil", false)
+	local sec = UI.Section(body, "Recoil")
 	local work = state.recoil
 	if not work or work.module ~= state.module then
 		work = { module = state.module, points = {}, selected = nil, dirty = false }

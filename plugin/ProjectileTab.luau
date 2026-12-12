@@ -389,7 +389,7 @@ function ProjectileTab.Render(body, ctx)
 	if chosen and not (chosen.inst and chosen.inst.Parent) then chosen = nil end
 	if not chosen and list[1] then chosen = list[1] end
 
-	local pick = UI.Section(body, "BULLETS, CASES & THROWN THINGS")
+	local pick = UI.Section(body, "BULLETS, CASES & THROWN THINGS", false)
 	UI.Label(pick, "The models the game flies and throws out of guns, as Play installs them (a pack's Assets). "
 		.. "Pick one to see it placed as the game places it, and turn it the right way round.", { dim = true, small = true })
 	if #list == 0 then
@@ -417,7 +417,7 @@ function ProjectileTab.Render(body, ctx)
 
 	if not chosen then return end
 	local inst, role = chosen.inst, chosen.role
-	local sec = UI.Section(body, string.upper(inst.Name))
+	local sec = UI.Section(body, string.upper(inst.Name), false)
 	UI.Label(sec, ("%s -- in %s"):format(inst:GetFullName(), tostring(chosen.where)), { dim = true, small = true })
 
 	local roleRow = UI.Row(sec)

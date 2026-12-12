@@ -37,6 +37,11 @@ reload plugins) after rebuilding. **Plugins > Glacier > Dev Tools.** (It
 replaces Map Tools: delete `GlacierMapTools.rbxm` from the plugins folder if
 you had it.)
 
+Each tab's sections start folded -- click a bar to open it; one you opened
+stays open -- except the tab's main list or picker. What an action did
+("Wrote sounds.Fire", "Playing ... (1.2 s)", an error in red) pops up at
+the top of the 3D view and fades, rather than in the panel.
+
 | Tab | Does |
 |-----|------|
 | **Tag** | The selection's tags: every tag the engine reads (`ReplicatedStorage.MapTags`) and every tag a pack reads (its own `MapTags` module), grouped by who reads them, with a search box. A tag on the selection shows what it does and an editor for the attributes it reads -- a loot box's `LootTable`, a station's `Station` -- typed, with the allowed values as buttons. Adding a tag fills in its defaults. **Labels** puts a label over every tagged thing in the world ("Loot box  office"). **Debug** (also on a small panel on the 3D view itself, with each kind switchable) draws what the engine will do with the map: each mover's path and a ghost where it ends up, a door's unlock side (green) and locked side (red), call buttons' links to what they call, trigger boxes and what they do, ladders' climb faces, water, and what is saved as what (two things under one save id in red) -- with the labels. **CREATE** makes a trigger, a door, a lift, a call button, or locks a door from the camera's side. |

@@ -126,7 +126,7 @@ places:
 
 Click a kind to drop it down. Each field is a box. Empty means the kind's
 own value, shown greyed where its code writes it out. Click into a box and
-its help shows in the status line. Changes apply to every NPC of that kind
+its help pops up on the 3D view. Changes apply to every NPC of that kind
 that spawns afterwards.
 
 | Group | Fields |
