@@ -284,6 +284,16 @@ WeaponTuning.MODS = {
 				["recoil.scale"] = round(num(base("recoil.scale"), 1) * 0.35, 0.05),
 			}
 		end },
+	{ id = "upgrade", name = "Upgrade (Pack-a-Punch)", colour = Color3.fromRGB(190, 90, 255),
+		text = "Double the damage and the magazine, a quarter faster, a third less kick.",
+		edits = function(base)
+			return {
+				damage = round(num(base("damage"), 25) * 2),
+				magSize = math.max(round(num(base("magSize"), 30) * 2), 1),
+				fireRate = math.min(round(num(base("fireRate"), 600) * 1.25, 10), 2400),
+				["recoil.scale"] = round(num(base("recoil.scale"), 1) * 0.67, 0.05),
+			}
+		end },
 	{ id = "shotgun", name = "Shotgun Everything", colour = Color3.fromRGB(230, 120, 80),
 		text = "Nine pellets a shot, each a third of a round.",
 		edits = function(base)

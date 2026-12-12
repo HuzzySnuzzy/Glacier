@@ -603,11 +603,11 @@ Co-Host) has **verified**, at a level that decides what they get:
 
 | Level | Gets |
 |---|---|
-| Verified | Main Mods, Weapons, Teleport -- all on themselves |
-| VIP | + the Fun Menu (game speed, gravity, NPCs, vehicles, nukes, grenade rain) |
-| Admin | + World, Players, All Players (a listed admin starts here) |
-| Co-Host | + verifying people up to Admin, kicking |
-| Host | everything, and making Co-Hosts or a new host |
+| Verified | Main Mods, Aimbot, Weapons, Bullets, Models (your look), Teleport, Visions -- all on themselves |
+| VIP | + Fun Menu, spawning models, Messages, Sounds |
+| Admin | + Game Modes, Players, All Players, Lobby (a listed admin starts here) |
+| Co-Host | + verifying people up to Admin, kicking, Anti-Join |
+| Host | everything: making Co-Hosts or a new host, locking the menu for others |
 
 Everything the menu does goes through the server (`ModMenuServer`), which
 checks the level and runs it on the player's behalf, so a verified player
@@ -615,19 +615,32 @@ needs no admin rights; nobody can do anything to someone at or above their
 own level. `host` lists everyone's level; `menu_access <player> <0-4>` sets
 one from the console.
 
-**In it:** Main Mods (God Mode, Demi-God, UFO Mode, Infinite Ammo, Third
-Person, Flashlight, Heal, Ragdoll, Respawn, Suicide); Weapons (give any
-weapon or item, every weapon lab mod on the gun in your hands -- Trench Gun
-Madness among them -- Max Ammo, Drop, Take All, the Weapon Lab); Teleport
-(save and load a position, to your crosshair, to a player); Fun Menu (game
-speed 0.05x to 5x, low gravity, super speed and jump, a nuke or a rain of
-grenades at your crosshair, disco lights, spawn NPCs and vehicles, throw
-grenades); World (lighting, change map, clear drops, respawn everyone,
-restart); **Players** -- each player: their verification, God Mode,
-Demi-God, Freeze, Infinite Ammo, teleport to them, bring them, heal,
-respawn, kill, launch into the sky, blow up, give a weapon, take their
-weapons, kick, make host; **All Players** -- the same on everyone below
-you; Menu Settings (colour, rainbow included; side; combo; sounds).
+**The pages**, in order:
+
+| Page | In it |
+|---|---|
+| Main Mods | God Mode, Demi-God, Infinite Ammo, Infinite Grenades, No Recoil, No Spread, Rapid Fire, No Clip / UFO, Invisible (NPCs ignore you, players cannot see you), Super Speed x1/x2/x5/x10, Super Jump, Gravity (normal, low, moon, zero, heavy), Third Person, FOV Editor, Unlimited Stamina, Auto Revive (back where you fell), Show Coordinates, Show FPS, Flashlight, Heal, Ragdoll, Clone Yourself, Dead Clone, Respawn, Suicide |
+| Aimbot | Aimbot (while you aim, snaps to the nearest one you can see), Unfair Aimbot (anyone, anywhere, aiming or not), Aim Target (head, chest, feet), Auto Shoot, Required Aim, Wallhack, ESP Boxes, ESP Names (with health and distance) |
+| Weapons | Give Weapon (by class: rifles, SMGs, LMGs, shotguns, launchers...), Give Item, Equipment (grenades; dev nades x16), Pack-a-Punch Current Weapon, Upgrade All Weapons, every weapon lab mod, Death Machine, Give Random / All Weapons, Take All, Drop, Refill Ammo, the Weapon Lab |
+| Bullets | what your shots do where they land: Explosive, Rocket, Nuke, Molotov (a fire that burns), Lightning (chains to four nearby), Magic (finds the nearest), Teleport Gun, Delete Gun (only what the menu spawned, and NPCs), Spawn Model Gun, Gravity Gun, NPC Spawn Gun |
+| Fun | Game Speed, Jetpack (hold jump), Human Torch, Disco, Earthquake, Rain Explosions, and at your crosshair: grenade rain, artillery, napalm, a kamikaze plane, a nuke, an NPC strike, fireworks, a blood fountain; spinning models, Stairway to Heaven, Skybase, Bunker, Sky Text, Spawn NPC, Ride a Vehicle |
+| Models | your look (zombie, ghost, gold, shadow, neon, chrome), models at your crosshair (crate, an exploding barrel, wall, ramp, tower, platform, ball), Delete All Spawned |
+| Teleport | to your crosshair, to the sky, save and load a position, to a player, everyone to you, the map's spawn points, its middle, above it |
+| Visions | Thermal, Night Vision, Black & White, tints, Low Visibility Fog, Rainbow, Disco Fog, Cartoon, Chrome, Pro Mod (no bob or sway) |
+| Messages | typewriter text, a line printed to everyone, a flashing message, a scrolling ticker -- presets or your own words (filtered) |
+| Sounds | any sound key, played for everyone; Stop All Sounds |
+| Game Modes | switch to any, or restart this one |
+| Players | everyone, **you first**: verification, give god / demi-god / infinite ammo / aimbot / all weapons / a weapon, teleport to me / to them, freeze, blind, send to sky, heal, respawn, kill, blow up, take weapons, make invisible, spawn an NPC on them, print their info, kick, make host |
+| All Players | god, infinite ammo, verify / VIP / unverify everyone, kill, freeze, everyone to you or the sky, heal, respawn, blow up, take weapons, kick all |
+| Lobby / Host | gravity, timescale, jump and speed for everyone, Anti-Join, Lock Menu for Others, Pause, Fast Restart, Restart Map, End Game, Change Map, Lighting, clear drops and spawned models, respawn everyone |
+| Customization | theme, scrollbar / background / title / text colour, position (left, center, right), see-through, animations, sounds, the instructions under it, the combo, reset |
+
+What the mods are is a set of player attributes only the server sets
+(`ReplicatedStorage.PlayerMods`), read the same way by the shot on your
+screen and the server's check, so No Recoil, No Spread and Rapid Fire never
+disagree with it. Everything spawned goes in `workspace.ModMenuBuilds`.
+Left out, as Glacier has no such thing: the zombies pages, prestige and
+stats, clan tags, killstreaks, weapon attachments and Forge Mode.
 
 ## Console names
 

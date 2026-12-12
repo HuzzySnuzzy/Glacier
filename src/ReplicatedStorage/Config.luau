@@ -1094,8 +1094,15 @@ Define("host_timescale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("sv_modmenu", false, FCVAR.REPLICATED + FCVAR.CHEAT)    -- the mod menu may be opened (with sv_cheats 1)
 Define("cl_modmenu_combo", "aim+inspect", FCVAR.CLIENT)     -- what opens it: aim+inspect, crouch+inspect, aim+use
 Define("cl_modmenu_theme", "cyan", FCVAR.CLIENT)            -- its colour: cyan, red, green, purple, orange, gold, rainbow
-Define("cl_modmenu_side", "right", FCVAR.CLIENT)            -- which side of the screen: right, left
+Define("cl_modmenu_side", "right", FCVAR.CLIENT)            -- where it sits: right, left, center
 Define("cl_modmenu_sounds", true, FCVAR.CLIENT)             -- a tick as you scroll, a click as you pick
+Define("cl_modmenu_bar", "theme", FCVAR.CLIENT)             -- the scroll bar's colour (a colour name, or theme)
+Define("cl_modmenu_bg", "black", FCVAR.CLIENT)              -- the panel's colour
+Define("cl_modmenu_title", "theme", FCVAR.CLIENT)           -- the title's colour
+Define("cl_modmenu_text", "white", FCVAR.CLIENT)            -- the options' colour
+Define("cl_modmenu_alpha", 0.28, FCVAR.CLIENT)              -- how see-through the panel is, 0..0.9
+Define("cl_modmenu_anim", true, FCVAR.CLIENT)               -- slides in and out
+Define("cl_modmenu_hints", true, FCVAR.CLIENT)              -- the controls under it, and the how-to-open line
 Define("host_timescaleMin", 0.05, FCVAR.REPLICATED + FCVAR.CHEAT) -- hard floor; 0 stalls the accumulator entirely
 Define("host_timescaleHz", 20, FCVAR.REPLICATED + FCVAR.CHEAT)    -- network step rate during a ramp
 Define("sv_lockLoadout", false, FCVAR.REPLICATED + FCVAR.CHEAT)

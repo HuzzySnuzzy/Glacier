@@ -30,6 +30,7 @@ local Debris            = game:GetService("Debris")
 
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil   = require(ReplicatedStorage:WaitForChild("Recoil"))
+local PlayerMods = require(ReplicatedStorage:WaitForChild("PlayerMods"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 -- Loose things a round meets (guns and items lying about) are pushed by it.
@@ -1442,7 +1443,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- compensation, below, stays on the server's real clock.)
 	local gameNow = GameClock.Now()
 	-- A class's attack speed (worn gear) fires it faster -- as the client does.
-	local interval = 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(p, s), 1)
+	-- The mod menu's Rapid Fire (PlayerMods) the same.
+	local interval = 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(p, s) * PlayerMods.FireScale(p), 1)
 	if gameNow - session.lastFire < interval * RATE_TOLERANCE then
 		return reject(("faster than its fire rate (%.3f s after the last, needs %.3f)")
 			:format(gameNow - session.lastFire, interval * RATE_TOLERANCE))
@@ -1570,6 +1572,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local cfg   = getCfg()
 	local seed  = Recoil.shotSeed(session.salt, st.shotId)
 	local punch = Recoil.fire(st, recoilNow, s, cfg, seed)
+	-- The mod menu's No Recoil / No Spread (PlayerMods), as the client.
+	if PlayerMods.On(p, "NoRecoil") then punch = Vector2.zero end
 
 	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
 	local scopedClaim = nil
@@ -1577,6 +1581,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local scopedNow = scopedFor(p, s, scopedClaim)
 	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched)
 		* WeaponScope.SpreadScale(s, scopedNow)
+	if PlayerMods.On(p, "NoSpread") then inacc = 0 end
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 	if Config.Values.sv_debug_hitreg then
 		local seen = typeof(packet.seen) == "Vector3" and packet.seen.Magnitude > 1e-3 and packet.seen.Unit or nil

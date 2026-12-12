@@ -1651,9 +1651,11 @@ choice("cl_modmenu_theme", "Colour", "The mod menu's colour; rainbow cycles.", {
 	{ label = "Purple", value = "purple" }, { label = "Orange", value = "orange" }, { label = "Gold", value = "gold" },
 	{ label = "Rainbow", value = "rainbow" },
 }, { keywords = "mod menu theme" })
-choice("cl_modmenu_side", "Side", "Which side of the screen it comes in from.", {
-	{ label = "Right", value = "right" }, { label = "Left", value = "left" },
+choice("cl_modmenu_side", "Position", "Where it sits: down the right or left side, or a box in the middle.", {
+	{ label = "Right", value = "right" }, { label = "Left", value = "left" }, { label = "Center", value = "center" },
 }, { keywords = "mod menu" })
+toggle("cl_modmenu_anim", "Animations", "It slides in and out.", { keywords = "mod menu" })
+toggle("cl_modmenu_hints", "Instructions", "The controls under it, and the how-to-open line when you spawn.", { keywords = "mod menu" })
 toggle("cl_modmenu_sounds", "Sounds", "A tick as you scroll and a click as you pick.", { keywords = "mod menu" })
 readonly("sv_modmenu", "Allowed on this server", "Set on the server with sv_cheats 1: sv_modmenu 1.")
 section("Server rules")

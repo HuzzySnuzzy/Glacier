@@ -28,6 +28,7 @@ local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
 local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
 local Water = require(ReplicatedStorage:WaitForChild("Water"))
 local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
+local PlayerMods = require(ReplicatedStorage:WaitForChild("PlayerMods"))
 
 -- GRAVITY WHERE YOU ARE (a region's World_Gravity: 0.16 the Moon, 0 none),
 -- looked up a few times a second rather than every tick.
@@ -36,13 +37,16 @@ local function gravityScaleAt(point)
 	local now = os.clock()
 	if now - gravityAt > 0.1 then
 		gravityAt = now
-		gravityScale = Regions.GravityAt(point)
+		-- The mod menu's Low Gravity / Moon (GravityScale on the player) on top.
+		gravityScale = Regions.GravityAt(point) * PlayerMods.Scale(Players.LocalPlayer, "GravityScale", 0, 4)
 		State.gravityScale = gravityScale
 	end
 	return gravityScale
 end
 
 local Physics = {}
+
+local JETPACK_RISE = 38      -- studs/s the mod menu's jetpack climbs at
 
 local accumulator = 0
 
@@ -1025,6 +1029,8 @@ function Physics.Step(deltaTime)
 	if packScale and packScale > 0 and packScale ~= 1 then
 		targetSpeed = targetSpeed * math.clamp(packScale, 0.1, 3)
 	end
+	-- The mod menu's Super Speed (ModSpeed: x2, x5, x10).
+	targetSpeed = targetSpeed * PlayerMods.Scale(Players.LocalPlayer, "ModSpeed", 0.1, 10)
 
 	--------------------------------------------------------------
 	-- 2. DEPENETRATE
@@ -1220,8 +1226,10 @@ function Physics.Step(deltaTime)
 			end
 
 			-- Jump fatigue: each hop leaves less in the legs for the next.
-			local jumpSpeed = Config.sv_jump_impulse
-			if Config.sv_stamina then
+			-- The mod menu's Super Jump (JumpScale); Unlimited Stamina skips the
+			-- fatigue.
+			local jumpSpeed = Config.sv_jump_impulse * PlayerMods.Scale(Players.LocalPlayer, "JumpScale", 0, 10)
+			if Config.sv_stamina and not PlayerMods.On(Players.LocalPlayer, "NoStamina") then
 				local maxStamina = Config.sv_staminamax or 80
 				local stamina = math.clamp(State.stamina or 0, 0, maxStamina)
 				if maxStamina > 0 then
@@ -1608,6 +1616,11 @@ function Physics.Step(deltaTime)
 		pendingGravity = Config.sv_gravity * gravityScaleAt(pos) * deltaTime * 0.5
 		verticalVel = verticalVel - pendingGravity
 		verticalVel = math.max(verticalVel, -(Config.sv_maxfallspeed or 181))
+		-- The mod menu's Jetpack: jump held, a push up stronger than gravity,
+		-- to a climb of JETPACK_RISE.
+		if State.spaceHeld and PlayerMods.On(Players.LocalPlayer, "Jetpack") then
+			verticalVel = math.min(verticalVel + (Config.sv_gravity or 72.7) * 2.2 * deltaTime, JETPACK_RISE)
+		end
 	end
 
 	-- Optional sanity clamp; 0 disables. ABH will exceed anything sensible.

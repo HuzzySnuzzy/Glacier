@@ -603,7 +603,10 @@ end
 local function candidates(npc)
 	local out = {}
 	if not Config.Values.ai_ignoreplayers and not npc.ignorePlayers then
-		for _, plr in ipairs(Players:GetPlayers()) do table.insert(out, plr) end
+		-- Not one the mod menu has made Invisible.
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr:GetAttribute("Invisible") ~= true then table.insert(out, plr) end
+		end
 	end
 	local grudge = npc.grudge
 	if type(npc.def.hunts) == "table" or grudge ~= nil then

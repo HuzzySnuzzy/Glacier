@@ -55,6 +55,7 @@ local VISIBLE_FROM = 3000    -- studs: further off, heard and not drawn
 
 local scorches = {}          -- { part, born }
 local shakeAmp, shakeUntil = 0, 0
+local quakeAmp, quakeFrom, quakeUntil = 0, 0, 0   -- a long rumble (Explosions.Quake)
 
 local function folder()
 	local fx = Workspace:FindFirstChild("BulletFX")
@@ -361,11 +362,27 @@ end
 
 -- The view shaken by how near (Visuals adds ViewOffset to the camera).
 function Explosions.ViewOffset()
-	local left = shakeUntil - os.clock()
-	if left <= 0 or shakeAmp <= 1e-3 then return Vector2.zero end
+	local now = os.clock()
+	local out = Vector2.zero
+	if quakeUntil > now and quakeAmp > 1e-3 then
+		-- Up to strength over the first second, and down over the last two.
+		local amp = quakeAmp * math.min((now - quakeFrom) / 1, 1, (quakeUntil - now) / 2)
+		local t = now * 9
+		out = Vector2.new(math.noise(t, 3.7) * amp, math.noise(t, 7.9) * amp)
+	end
+	local left = shakeUntil - now
+	if left <= 0 or shakeAmp <= 1e-3 then return out end
 	local amp = shakeAmp * (left / SHAKE_TIME) ^ 1.5
-	local t = os.clock() * 24
-	return Vector2.new(math.noise(t, 11.3) * amp, math.noise(t, 19.1) * amp)
+	local t = now * 24
+	return out + Vector2.new(math.noise(t, 11.3) * amp, math.noise(t, 19.1) * amp)
+end
+
+-- A long rumble: an earthquake (the mod menu's), seconds long, in degrees.
+function Explosions.Quake(seconds, amp)
+	local now = os.clock()
+	quakeFrom = now
+	quakeUntil = now + math.clamp(tonumber(seconds) or 4, 0.5, 30)
+	quakeAmp = math.clamp(tonumber(amp) or 2.5, 0, 10)
 end
 
 function Explosions.Play(data)

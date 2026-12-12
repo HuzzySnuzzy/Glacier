@@ -32,6 +32,7 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local Config  = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil  = require(ReplicatedStorage:WaitForChild("Recoil"))
+local PlayerMods = require(ReplicatedStorage:WaitForChild("PlayerMods"))
 local State   = require(script.Parent.State)
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
@@ -135,7 +136,8 @@ end
 -- A class's attack speed (worn gear: Classes) fires it faster; the server
 -- allows the same.
 local function fireInterval(s)
-	return 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s), 1)
+	return 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s)
+		* PlayerMods.FireScale(Players.LocalPlayer), 1)
 end
 
 -- BURST FIRE (fireMode = "burst"; burst = { count = 3, delay = 0.3 }): one
@@ -217,6 +219,13 @@ local function kickOffset()
 end
 
 local function publishRecoil(st)
+	-- The mod menu's No Recoil (PlayerMods): nothing kicks, on screen or in
+	-- the aim (fire, below), as the server.
+	if PlayerMods.On(Players.LocalPlayer, "NoRecoil") then
+		State.firstKick = nil
+		State.recoilPunch, State.recoilViewPunch, State.recoilCrosshair = Vector2.zero, Vector2.zero, Vector2.zero
+		return
+	end
 	local kick = kickOffset()
 	State.recoilPunch     = st.punch
 	State.recoilViewPunch = Recoil.viewPunch(st, cfg) + kick
@@ -265,7 +274,7 @@ function Weapons.PreRender()
 
 	-- Crosshair gap shows the authoritative cone, so what the player sees is
 	-- what the server will actually roll against.
-	State.spreadDegrees = math.deg(Recoil.inaccuracy(st, s,
+	State.spreadDegrees = PlayerMods.On(Players.LocalPlayer, "NoSpread") and 0 or math.deg(Recoil.inaccuracy(st, s,
 		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s))
 end
 
@@ -321,6 +330,8 @@ local function fire(s, charge)
 	local seed   = Recoil.shotSeed(State.recoilSalt, shotId)
 
 	local punch = Recoil.fire(st, State.gameTime, s, cfg, seed)
+	local noRecoil = PlayerMods.On(Players.LocalPlayer, "NoRecoil")
+	if noRecoil then punch = Vector2.zero end
 	-- The first shot: the camera's kick, if the weapon has one. Every pull of
 	-- a semi-auto's trigger is a first shot; an automatic's is the first
 	-- after a pause longer than one and a half shots. (Not the recoil
@@ -331,7 +342,7 @@ local function fire(s, charge)
 	local firstShot = not (s.isAuto or burstOf(s)) or gap > math.max(fireInterval(s) * 1.5, 0.2)
 	local rec = s.recoil
 	local kickUp = type(rec) == "table" and tonumber(rec.firstShotKick) or nil
-	if kickUp and kickUp ~= 0 and firstShot then
+	if kickUp and kickUp ~= 0 and firstShot and not noRecoil then
 		local side = (tonumber(rec.firstShotKickYaw) or 0) * (math.random() * 2 - 1)
 		State.firstKick = {
 			amount = Vector2.new(side, kickUp),
@@ -346,6 +357,7 @@ local function fire(s, charge)
 	local moveSpeed = Visuals.lastSpeed or 0
 	local inacc = Recoil.inaccuracy(st, s,
 		moveSpeed, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s)
+	if PlayerMods.On(Players.LocalPlayer, "NoSpread") then inacc = 0 end
 	-- Scoped AS THE SPREAD WAS ROLLED: a bolt action drops out of the scope
 	-- as it fires (Scope.OnFire, below), before the shot is sent.
 	local scopedShot = Scope.Of(s) ~= nil and Scope.Settled()
@@ -858,7 +870,9 @@ function Weapons.Update()
 		end
 		wantsShot = burstLeft > 0
 	else
-		wantsShot = (s.isAuto and triggerDown) or pressedThisFrame
+		-- Rapid Fire (the mod menu) holds down like an automatic.
+		local auto = s.isAuto or PlayerMods.On(Players.LocalPlayer, "RapidFire")
+		wantsShot = (auto and triggerDown) or pressedThisFrame
 	end
 	if not wantsShot then return end
 

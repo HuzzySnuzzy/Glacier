@@ -376,7 +376,8 @@ local function throwableDef(stats)
 end
 
 local function takeOne(plr, p)
-	if p.keep then return end
+	-- The mod menu's Infinite Grenades: none used up.
+	if p.keep or plr:GetAttribute("InfiniteGrenades") == true then return end
 	local item = Glacier.GetSlot(plr, p.slot)
 	if not (item and item.id == p.id) then return end
 	if (item.count or 1) > 1 then
