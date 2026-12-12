@@ -1377,6 +1377,76 @@ local BULLETS = {
 }
 local MODELS = { "crate", "barrel", "wall", "ramp", "tower", "platform", "ball" }
 
+-- THE PACKS' PROPS (every pack's Assets/Props, as the server lists them in
+-- ReplicatedStorage's GlacierProps): browsed like Dev Tools' Props tab -- a
+-- pack, then its folders, then the props.
+local function propTree()
+	local root = { folders = {}, order = {}, props = {} }
+	local raw = ReplicatedStorage:GetAttribute("GlacierProps")
+	if type(raw) ~= "string" then return root end
+	for path in string.gmatch(raw, "[^\n]+") do
+		local parts = string.split(path, "/")
+		local node = root
+		for i = 1, #parts - 1 do
+			local name = parts[i]
+			if not node.folders[name] then
+				node.folders[name] = { folders = {}, order = {}, props = {} }
+				table.insert(node.order, name)
+			end
+			node = node.folders[name]
+		end
+		table.insert(node.props, { label = parts[#parts], path = path })
+	end
+	return root
+end
+
+local function countProps(node)
+	local n = #node.props
+	for _, child in pairs(node.folders) do n += countProps(child) end
+	return n
+end
+
+-- A page of one shelf: its folders, then its props. `onPick(path, label)`;
+-- `current(path)` marks the one in use, when there is one.
+local function shelfPage(title, node, onPick, current, extra)
+	return function()
+		local items = {}
+		for _, item in ipairs(extra or {}) do table.insert(items, item) end
+		table.sort(node.order)
+		for _, name in ipairs(node.order) do
+			local child = node.folders[name]
+			table.insert(items, { kind = "sub", label = name, page = shelfPage(name, child, onPick, current),
+				current = function() return tostring(countProps(child)) end })
+		end
+		table.sort(node.props, function(a, b) return a.label < b.label end)
+		for _, prop in ipairs(node.props) do
+			if current then
+				table.insert(items, { kind = "option", label = prop.label,
+					current = function() return current(prop.path) end,
+					run = function() onPick(prop.path, prop.label) end })
+			else
+				table.insert(items, action(prop.label, function() onPick(prop.path, prop.label) end))
+			end
+		end
+		if #items == 0 then table.insert(items, action("No props in any pack's Assets/Props", function() end)) end
+		return { title = title, items = items }
+	end
+end
+
+local function basicShapes(onPick, current)
+	local items = {}
+	for _, m in ipairs(MODELS) do
+		local label = (m:gsub("^%l", string.upper))
+		if current then
+			table.insert(items, { kind = "option", label = label, current = function() return current(m) end,
+				run = function() onPick(m, label) end })
+		else
+			table.insert(items, action(label, function() onPick(m, label) end))
+		end
+	end
+	return { title = "Basic Shapes", items = items }
+end
+
 function Pages.bullets()
 	local items = {}
 	for _, b in ipairs(BULLETS) do
@@ -1388,10 +1458,14 @@ function Pages.bullets()
 			end,
 			run = function() server("self", "BulletMode", id) end })
 	end
-	local models = {}
-	for _, m in ipairs(MODELS) do table.insert(models, { label = (m:gsub("^%l", string.upper)), value = m }) end
-	table.insert(items, choice("Model Gun Fires", models, function() return plr:GetAttribute("BulletModel") or "crate" end,
-		function(v) server("self", "BulletModel", v) end))
+	local function gunModel() return plr:GetAttribute("BulletModel") or "crate" end
+	local function setGunModel(path) server("self", "BulletModel", path) end
+	local function isGunModel(path) return gunModel() == path end
+	table.insert(items, { kind = "sub", label = "Model Gun Fires",
+		current = function() return (string.match(gunModel(), "([^/]+)$")) end,
+		page = shelfPage("Model Gun Fires", propTree(), setGunModel, isGunModel, {
+			sub("Basic Shapes", function() return basicShapes(setGunModel, isGunModel) end),
+		}) })
 	local kinds = {}
 	for _, k in ipairs(splitAttribute("GlacierNPCKinds")) do table.insert(kinds, { label = k, value = k }) end
 	if #kinds > 0 then
@@ -1501,17 +1575,16 @@ local LOOKS = { "default", "zombie", "ghost", "gold", "shadow", "neon", "chrome"
 function Pages.models()
 	local looks = {}
 	for _, l in ipairs(LOOKS) do table.insert(looks, { label = (l:gsub("^%l", string.upper)), value = l }) end
-	local spawns = {}
-	for _, m in ipairs(MODELS) do table.insert(spawns, { label = (m:gsub("^%l", string.upper)), kind = m }) end
+	local function putDown(path)
+		local at = aimPoint()
+		if at then server("world", "model", at, path) else say("Aim at something") end
+	end
 	return { title = "Model Menu", items = {
 		choice("Change Player Model", looks, function() return plr:GetAttribute("ModLook") or "default" end,
 			function(v) server("self", "Look", v) end),
-		sub("Spawn Model at Crosshair", function()
-			return list("Spawn Model", spawns, function(e)
-				local at = aimPoint()
-				if at then server("world", "model", at, e.kind) else say("Aim at something") end
-			end)
-		end),
+		sub("Spawn Model at Crosshair", shelfPage("Spawn Model", propTree(), putDown, nil, {
+			sub("Basic Shapes", function() return basicShapes(putDown) end),
+		})),
 		action("Delete All Spawned Models", function() server("world", "clearbuilds") end),
 	} }
 end

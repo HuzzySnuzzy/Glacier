@@ -475,9 +475,99 @@ local MODELS = {
 	end,
 }
 
+--=====================================================================
+-- PROPS FROM PACKS
+--=====================================================================
+-- What the Model Menu puts down: every installed pack's Assets/Props (the
+-- same library Dev Tools' Props tab places from), its folders kept --
+-- "Entropy_Station/Warehouse/Crate". The list goes to the clients as
+-- ReplicatedStorage's "GlacierProps" attribute, one path a line.
+
+local propLib = {}   -- [path] = the library's Model or part
+
+local function walkProps(folder, prefix, out)
+	for _, child in ipairs(folder:GetChildren()) do
+		local path = prefix .. "/" .. child.Name
+		if child:IsA("Folder") then
+			walkProps(child, path, out)
+		elseif child:IsA("Model") or child:IsA("BasePart") then
+			out[path] = child
+		end
+	end
+end
+
+local function refreshProps()
+	local out = {}
+	local packs = Registry.Packs
+	if packs and type(packs.Props) == "function" then
+		for _, shelf in ipairs(packs.Props()) do walkProps(shelf.folder, shelf.pack, out) end
+	end
+	propLib = out
+	local paths = {}
+	for path in pairs(out) do table.insert(paths, path) end
+	table.sort(paths)
+	ReplicatedStorage:SetAttribute("GlacierProps", table.concat(paths, "\n"))
+	return #paths
+end
+
+task.spawn(function()
+	for _ = 1, 240 do
+		if Registry.Packs and Registry.Packs.Ready then break end
+		task.wait(0.5)
+	end
+	refreshProps()
+	-- A pack loaded later (pack_load) brings its props too.
+	ReplicatedStorage:GetAttributeChangedSignal("GlacierPacksDone"):Connect(function()
+		task.defer(refreshProps)
+	end)
+end)
+
+-- A copy of a library prop standing on `at` by the middle of its base,
+-- anchored, turned to face whoever put it down.
+local function placeProp(actor, path, at)
+	local source = propLib[path]
+	if not (source and source.Parent) then
+		refreshProps()
+		source = propLib[path]
+	end
+	if not source then return nil end
+	local was = source.Archivable
+	source.Archivable = true
+	local copy = source:Clone()
+	source.Archivable = was
+	if not copy then return nil end
+	for _, d in ipairs(copy:GetDescendants()) do
+		if d:IsA("Script") or d:IsA("LocalScript") then d:Destroy()
+		elseif d:IsA("BasePart") then d.Anchored = true end
+	end
+	if copy:IsA("BasePart") then copy.Anchored = true end
+
+	local pivot, box, size
+	if copy:IsA("Model") then
+		pivot = copy:GetPivot()
+		box, size = copy:GetBoundingBox()
+	else
+		pivot, box, size = copy.CFrame, copy.CFrame, copy.Size
+	end
+	local base = CFrame.new((box * CFrame.new(0, -size.Y / 2, 0)).Position)
+	local rel = base:Inverse() * pivot
+	local from = positionOf(actor) or (at + Vector3.new(0, 0, 10))
+	local toYou = Vector3.new(from.X - at.X, 0, from.Z - at.Z)
+	local yaw = toYou.Magnitude > 1e-3 and math.atan2(-toYou.X, -toYou.Z) or 0
+	local placed = CFrame.new(at) * CFrame.Angles(0, yaw, 0) * rel
+	if copy:IsA("Model") then copy:PivotTo(placed) else copy.CFrame = placed end
+	CollectionService:AddTag(copy, "PropAsset")
+	copy:SetAttribute("PropSource", path)
+	copy.Parent = buildsFolder()
+	return copy
+end
+
+-- A basic shape (crate, barrel...) or a pack's prop by its path.
 local function spawnModel(actor, kind, at, normal)
 	local make = MODELS[kind]
-	if not make then return nil end
+	if not make then
+		return placeProp(actor, kind, at)
+	end
 	local ok, model = pcall(make, at, normal or Vector3.yAxis, actor)
 	return ok and model or nil
 end
@@ -744,7 +834,7 @@ local function setSelf(plr, name, value)
 		plr:SetAttribute("BulletMode", mode)
 		return ("Bullets: %s"):format(mode and BULLET_MODES[mode] or "Normal")
 	elseif name == "BulletModel" then
-		if MODELS[value] then plr:SetAttribute("BulletModel", value) end
+		if type(value) == "string" and (MODELS[value] or propLib[value]) then plr:SetAttribute("BulletModel", value) end
 		return ("Spawn Model Gun fires: %s"):format(tostring(plr:GetAttribute("BulletModel") or "crate"))
 	elseif name == "BulletNPC" then
 		if type(value) == "string" and #value <= 60 then plr:SetAttribute("BulletNPC", value) end
@@ -905,7 +995,9 @@ WORLD.skytext = { VIP, function(actor, pos, text)
 	return "Sky text up"
 end }
 WORLD.model = { VIP, function(actor, pos, kind)
-	return spawnModel(actor, kind, pos, Vector3.yAxis) and ("Spawned a %s"):format(tostring(kind)) or "No such model"
+	if type(kind) ~= "string" then return "No such model" end
+	local made = spawnModel(actor, kind, pos, Vector3.yAxis)
+	return made and ("Spawned: %s"):format(made.Name) or ("No prop %s in any pack"):format(kind)
 end }
 WORLD.clearbuilds = { VIP, function()
 	return ("Deleted %d spawned things"):format(clearBuilds())

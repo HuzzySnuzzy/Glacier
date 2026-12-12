@@ -556,7 +556,10 @@ local function install(root, source)
 				-- Props tab): what is put down travels in the map itself, so
 				-- the library stays here rather than going to every player.
 				if asset.Name == "Props" and asset:IsA("Folder") then
-					-- left in the pack
+					-- left in the pack (an asset pack's is kept in
+					-- ServerStorage.PackProps, below), for the server to put
+					-- down copies of (the mod menu's Model Menu: Registry.Packs.Props)
+					pack.props = asset
 				elseif place(asset, ReplicatedStorage, pack, "asset") then
 					table.insert(pack.assets, asset.Name)
 				end
@@ -624,10 +627,24 @@ local function loadAsset(id)
 	end
 
 	local ok2, pack = pcall(install, root, "asset " .. id)
+	-- Its prop library outlives the wrapper it came in.
+	if ok2 and pack and pack.props and pack.props:IsDescendantOf(wrapper) then
+		pack.props.Name = pack.name
+		pack.props.Parent = ensureFolder(ServerStorage, "PackProps")
+	end
 	wrapper:Destroy()
 	if not ok2 then return nil, ("asset %d failed to install: %s"):format(id, tostring(pack)) end
 	loadedIds[id] = pack.name
 	return pack
+end
+
+-- Every installed pack's prop library: { { pack = name, folder = Assets/Props } }.
+local function props()
+	local out = {}
+	for _, p in ipairs(installed) do
+		if p.props and p.props.Parent then table.insert(out, { pack = p.name, folder = p.props }) end
+	end
+	return out
 end
 
 Registry.Packs = {
@@ -635,6 +652,7 @@ Registry.Packs = {
 	Installed = installed,
 	Available = available,
 	Load = loadAsset,
+	Props = props,
 }
 
 --=====================================================================

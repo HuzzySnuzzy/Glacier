@@ -381,16 +381,9 @@ WeaponTuning.MODS = {
 				["ricochet.damage"] = 0.9, ["ricochet.spread"] = 6 }
 		end },
 	{ id = "bottomless", name = "Bottomless Mag", colour = Color3.fromRGB(120, 170, 255),
-		text = "Never empties, never reloads, and holds down to spam -- a one-round launcher included.",
-		edits = function(base)
-			local e = {
-				bottomless = true, isAuto = true,
-				fireRate = math.min(math.max(num(base("fireRate"), 600), 600), 3000),
-			}
-			-- What else holds a shot back: a charge, a burst's pause.
-			if base("charge.time") ~= nil then e["charge.time"] = 0.08 end
-			if base("burst.delay") ~= nil then e["burst.delay"] = 0.05 end
-			return e
+		text = "The magazine never runs dry: no round spent, so no reload.",
+		edits = function()
+			return { bottomless = true }
 		end },
 	{ id = "speed", name = "Speed Demon", colour = Color3.fromRGB(90, 230, 140),
 		text = "Run fast with it out, draw and reload in a blink.",

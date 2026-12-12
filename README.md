@@ -552,9 +552,8 @@ and what it fires, worked out as you change it. Three pages:
 - **Mods:** one click each, again to turn it off: Laser Beam, Minigun,
   Shotgun Everything, One Tap, Railgun, Rocket Launcher, Grenade Launcher,
   Explosive Rounds, Moon Bullets, Banana Arc, Pinball, Bottomless Mag
-  (never spends a round, never reloads, holds down to fire -- a one-round
-  launcher or bolt action included; with the mod menu's Rapid Fire on top,
-  four times faster again), Upgrade (Pack-a-Punch),
+  (the magazine never runs dry: no round spent, no reload -- nothing else
+  changes), Upgrade (Pack-a-Punch),
   Speed Demon, Kicks Like a Mule, Scope It, and Chaos (every number rolled
   at random; press again to reroll). A mod is worked out from what the
   weapon shipped with, so it is the same however often it is turned on,
@@ -625,9 +624,9 @@ one from the console.
 | Main Mods | God Mode, Demi-God, Infinite Ammo, Infinite Grenades, No Recoil, No Spread, Rapid Fire, No Clip / UFO, Invisible (NPCs ignore you, players cannot see you), Super Speed x1/x2/x5/x10, Super Jump, Gravity (normal, low, moon, zero, heavy), Third Person, FOV Editor, Unlimited Stamina, Auto Revive (back where you fell), Show Coordinates, Show FPS, Flashlight, Heal, Ragdoll, Clone Yourself, Dead Clone, Respawn, Suicide |
 | Aimbot | Aimbot (while you aim, snaps to the nearest one you can see), Unfair Aimbot (anyone, anywhere, aiming or not), Aim Target (head, chest, feet), Auto Shoot, Required Aim, Wallhack, ESP Boxes, ESP Names (with health and distance) |
 | Weapons | Give Weapon (by class: rifles, SMGs, LMGs, shotguns, launchers...), Give Item, Equipment (grenades; dev nades x16), Pack-a-Punch Current Weapon, Upgrade All Weapons, every weapon lab mod, Death Machine, Give Random / All Weapons, Take All, Drop, Refill Ammo, the Weapon Lab |
-| Bullets | what your shots do where they land: Explosive, Rocket, Nuke, Molotov (a fire that burns), Lightning (chains to four nearby), Magic (finds the nearest), Teleport Gun, Delete Gun (only what the menu spawned, and NPCs), Spawn Model Gun, Gravity Gun, NPC Spawn Gun |
+| Bullets | what your shots do where they land: Explosive, Rocket, Nuke, Molotov (a fire that burns), Lightning (chains to four nearby), Magic (finds the nearest), Teleport Gun, Delete Gun (only what the menu spawned, and NPCs), Spawn Model Gun (any pack prop, or a basic shape), Gravity Gun, NPC Spawn Gun |
 | Fun | Game Speed, Jetpack (hold jump), Human Torch, Disco, Earthquake, Rain Explosions, and at your crosshair: grenade rain, artillery, napalm, a kamikaze plane, a nuke, an NPC strike, fireworks, a blood fountain; spinning models, Stairway to Heaven, Skybase, Bunker, Sky Text, Spawn NPC, Ride a Vehicle |
-| Models | your look (zombie, ghost, gold, shadow, neon, chrome), models at your crosshair (crate, an exploding barrel, wall, ramp, tower, platform, ball), Delete All Spawned |
+| Models | your look (zombie, ghost, gold, shadow, neon, chrome), any prop from a pack's `Assets/Props` at your crosshair -- browsed by pack and folder, as Dev Tools' Props tab, standing on its base and facing you -- plus a few basic shapes (crate, an exploding barrel, wall, ramp...), Delete All Spawned |
 | Teleport | to your crosshair, to the sky, save and load a position, to a player, everyone to you, the map's spawn points, its middle, above it |
 | Visions | Thermal, Night Vision, Black & White, tints, Low Visibility Fog, Rainbow, Disco Fog, Cartoon, Chrome, Pro Mod (no bob or sway) |
 | Messages | typewriter text, a line printed to everyone, a flashing message, a scrolling ticker -- presets or your own words (filtered) |
