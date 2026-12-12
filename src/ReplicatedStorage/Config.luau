@@ -1086,6 +1086,16 @@ Define("sv_lifecycleDebug", false, FCVAR.CHEAT)   -- announce body/puppet create
 -- true, including the camera heights above.
 Define("sv_cheats", false, FCVAR.REPLICATED)
 Define("host_timescale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
+
+-- THE MOD MENU (Console/ModMenu): a menu down the side of the screen,
+-- scrolled with the arrow keys or the d-pad, opened with a combo -- Aim +
+-- Inspect by default, Inspect standing in for the knife. A cheat: it opens
+-- only with sv_cheats 1 AND sv_modmenu 1.
+Define("sv_modmenu", false, FCVAR.REPLICATED + FCVAR.CHEAT)    -- the mod menu may be opened (with sv_cheats 1)
+Define("cl_modmenu_combo", "aim+inspect", FCVAR.CLIENT)     -- what opens it: aim+inspect, crouch+inspect, aim+use
+Define("cl_modmenu_theme", "cyan", FCVAR.CLIENT)            -- its colour: cyan, red, green, purple, orange, gold, rainbow
+Define("cl_modmenu_side", "right", FCVAR.CLIENT)            -- which side of the screen: right, left
+Define("cl_modmenu_sounds", true, FCVAR.CLIENT)             -- a tick as you scroll, a click as you pick
 Define("host_timescaleMin", 0.05, FCVAR.REPLICATED + FCVAR.CHEAT) -- hard floor; 0 stalls the accumulator entirely
 Define("host_timescaleHz", 20, FCVAR.REPLICATED + FCVAR.CHEAT)    -- network step rate during a ramp
 Define("sv_lockLoadout", false, FCVAR.REPLICATED + FCVAR.CHEAT)

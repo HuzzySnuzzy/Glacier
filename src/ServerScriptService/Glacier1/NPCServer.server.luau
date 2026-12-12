@@ -261,6 +261,11 @@ function API.Define(name, def)
 	if def.roam == nil and def.wander ~= nil then full.roam = def.wander end
 	if full.hunts == nil and full.faction ~= nil then full.hunts = FACTION_HUNTS[full.faction] end
 	defs[name:lower()] = full
+	-- The kinds there are, for screens that list them (the mod menu).
+	local names = {}
+	for kind in pairs(defs) do table.insert(names, kind) end
+	table.sort(names)
+	pcall(function() ReplicatedStorage:SetAttribute("GlacierNPCKinds", table.concat(names, ",")) end)
 	return true
 end
 

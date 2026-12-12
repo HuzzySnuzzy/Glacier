@@ -241,6 +241,9 @@ local function presetNames()
 	return table.concat(out, ", ")
 end
 
+-- The looks there are, for screens that list them (the mod menu).
+pcall(function() ReplicatedStorage:SetAttribute("GlacierLightPresets", (presetNames():gsub(" ", ""))) end)
+
 --=====================================================================
 -- COMMANDS
 --=====================================================================

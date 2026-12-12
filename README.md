@@ -519,6 +519,36 @@ ready to paste into the module (and prints them). Console: `wedit_set
 damage 40`, `wedit_reset [field]`, `wedit_mod rocket [on|off]`,
 `wedit_mods`, `wedit_export`.
 
+## Mod menu
+
+A menu down the side of the screen in the style of the old console mod
+menus: a big title in the menu's colour, white options with a coloured bar
+behind the one you are on, ON/OFF beside the toggles, and what it did fed
+in at the bottom left. It is a cheat: the server needs **`sv_cheats 1`**
+and **`sv_modmenu 1`**, and then each time you spawn the bottom of the
+screen says how to open it.
+
+- **Open and close:** hold **Aim** and press **Inspect** (right mouse + F;
+  LT + d-pad left). Inspect stands in for the knife those menus opened
+  with, since a gun in Glacier has no knife. `cl_modmenu_combo` (or
+  Settings > Developer > Mod menu) picks Crouch + Inspect or Aim + Use
+  instead; `modmenu` opens it from the console or a bind.
+- **Move about:** the arrow keys or the d-pad scroll (hold to keep going),
+  Right / Enter / A picks, Left / Backspace / B goes back; on a choice,
+  Left and Right step through it. You still move and look; the d-pad's own
+  binds rest while it is open.
+- **In it:** Main Mods (God Mode, Demi-God, UFO Mode, Third Person,
+  Flashlight, Heal, Ragdoll, Respawn, Suicide); Weapons (give any weapon
+  or item, every weapon lab mod on the gun in your hands, Max Ammo, Drop,
+  Take All, the Weapon Lab); Fun Menu (slow motion, low gravity, super
+  speed, super jump, spawn NPCs, vehicles, throw grenades); Teleport (save
+  and load a position, to your crosshair, to a player); World (lighting
+  presets, change map, clear drops, respawn everyone, restart); Menu
+  Settings (colour, including rainbow; side; combo; sounds).
+
+Everything in it is an ordinary console command or cvar, so the server's
+own rules decide what happens; the menu is the quick way to type them.
+
 ## Console names
 
 Any command that takes the name of something -- a map, a pack, an item or

@@ -1640,6 +1640,22 @@ toggle("cl_vehicle_debug", "Vehicle rays", "Suspension casts and tyre forces on 
 section("Checks")
 toggle("mv_debugStops", "Warn on lost speed", "Prints to the console when a collision eats most of your speed.", { needs = DEV })
 toggle("snd_checkAssets", "Check sound IDs", "Tests each sound once; one that will not load plays its fallback, with one warning. Off plays every ID as written.", { keywords = "audio assets fallback" })
+section("Mod menu")
+choice("cl_modmenu_combo", "Opens with", "Hold the first and press the second. Inspect stands in for the knife those menus opened with. The mod menu needs sv_cheats 1 and sv_modmenu 1 on the server.", {
+	{ label = "Aim + Inspect", value = "aim+inspect" },
+	{ label = "Crouch + Inspect", value = "crouch+inspect" },
+	{ label = "Aim + Use", value = "aim+use" },
+}, { keywords = "mod menu combo cheats" })
+choice("cl_modmenu_theme", "Colour", "The mod menu's colour; rainbow cycles.", {
+	{ label = "Cyan", value = "cyan" }, { label = "Red", value = "red" }, { label = "Green", value = "green" },
+	{ label = "Purple", value = "purple" }, { label = "Orange", value = "orange" }, { label = "Gold", value = "gold" },
+	{ label = "Rainbow", value = "rainbow" },
+}, { keywords = "mod menu theme" })
+choice("cl_modmenu_side", "Side", "Which side of the screen it comes in from.", {
+	{ label = "Right", value = "right" }, { label = "Left", value = "left" },
+}, { keywords = "mod menu" })
+toggle("cl_modmenu_sounds", "Sounds", "A tick as you scroll and a click as you pick.", { keywords = "mod menu" })
+readonly("sv_modmenu", "Allowed on this server", "Set on the server with sv_cheats 1: sv_modmenu 1.")
 section("Server rules")
 readonly("sv_cheats", "Cheats", "Whether this server allows cheat-protected settings and commands.")
 readonly("mv_collisionFidelity", "Collide with real shapes", "On: wedges, cylinders and meshes are collided with as their real shape. Off: as the box around them, which ruins surf ramps.")
