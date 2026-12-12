@@ -17,6 +17,9 @@
 -- RELEASE: Throw (Lob underhand: alt fire, or Aim held as G is let go)
 -- plays and the grenade leaves at its "Release" event (`releaseMarker`), or
 -- `releaseAt` seconds in without one.
+-- CANCEL: swap to anything else (a slot key, the wheel, empty hands) before
+-- it leaves and the throw is called off: the pin goes back in, the grenade
+-- stays in its slot, and you keep what you swapped to.
 --
 -- Pull and Throw are played for everyone (as every one-shot is); Hold is
 -- yours.
@@ -184,10 +187,12 @@ local function finish()
 	end
 end
 
--- The hands were taken away before it left (a swap, a death): a cooked
--- one drops live at your feet (the server's doing), else the pin goes back.
-local function abort()
+-- CANCELLED: you swapped to something else (or to empty hands) before it
+-- left. The pin goes back in and the grenade stays in its slot -- cooked or
+-- not -- and you keep what you swapped to rather than being put back.
+local function abort(swapped)
 	if cur and cur.pinAt and not cur.sent then send("cancel") end
+	if cur and swapped then cur.quick = false cur.returnSlot = nil end
 	finish()
 end
 
@@ -300,8 +305,14 @@ local function step()
 				finish()
 			end
 		elseif State.activeSlot ~= cur.slot or State.currentWeaponStats ~= cur.stats then
-			-- Swapped away mid-throw.
-			if cur.phase == "throw" and cur.sent then finish() else abort() end
+			-- Swapped away mid-throw: called off.
+			if cur.phase == "throw" and cur.sent then
+				cur.quick = false
+				finish()
+			else
+				if cur.pinAt and not cur.sent then say("Throw cancelled") end
+				abort(true)
+			end
 		elseif cur.phase == "pull" then
 			if t >= cur.pullEnd then
 				if held() then

@@ -40,6 +40,8 @@ local PICK_AT = 0.45      -- how far over the stick must be to pick
 local ui = nil
 local open = false
 local picked = nil
+local pushed = false      -- the stick (or mouse) went over a slot this time
+local openedOn = nil      -- what you held when it opened
 local mouseAim = Vector2.zero
 
 local function build()
@@ -212,16 +214,22 @@ local function setOpen(on)
 	local u = build()
 	if on then
 		picked = nil
+		pushed = false
+		openedOn = State.activeSlot
 		mouseAim = Vector2.zero
 		layout()
 		paint()
 		u.gui.Enabled = true
 	else
 		u.gui.Enabled = false
-		if picked and Inventory.Get(State, picked) and picked ~= State.activeSlot then
-			Input.SelectSlot(picked)
+		if pushed and picked and Inventory.Get(State, picked) then
+			if picked ~= State.activeSlot then Input.SelectSlot(picked) end
+		elseif openedOn and State.activeSlot ~= openedOn then
+			-- Nothing picked: whatever else moved the hands while it was up
+			-- (a second bind on the same button), you keep what you had.
+			Input.SelectSlot(openedOn)
 		end
-		picked = nil
+		picked, openedOn, pushed = nil, nil, false
 	end
 end
 
@@ -250,7 +258,10 @@ function HotbarWheel.Init()
 			return
 		end
 		local slot = aimSlot()
-		if slot ~= picked then picked = slot end
+		if slot ~= picked then
+			picked = slot
+			if slot then pushed = true end
+		end
 		paint()
 	end)
 end

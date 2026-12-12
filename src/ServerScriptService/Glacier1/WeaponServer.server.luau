@@ -1796,6 +1796,16 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 	local s = statsFor(weaponName)
 	if not (session and s) then return end
 
+	-- SWAPPED AWAY mid-reload: it never finishes. Nothing goes in, and the
+	-- timer below finds its reload gone.
+	if action == "cancel" then
+		session.reloadToken = nil
+		session.reloadEnd = 0
+		local sr = session.shellReload
+		if sr then endShell(p, session, sr) end
+		return
+	end
+
 	-- A shell-by-shell reload the client stopped (a shot): what it put in.
 	if action == "stop" then
 		local sr = session.shellReload
@@ -1828,10 +1838,15 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 	end
 	local time = Reload.Time(s, ammo)
 	session.reloadEnd = now + time
+	local token = {}
+	session.reloadToken = token
 
 	GameClock.Delay(time, function()
 		local live = sessions[p]
 		if not live then return end
+		-- Cancelled (a swap), or a newer reload since.
+		if live.reloadToken ~= token then return end
+		live.reloadToken = nil
 
 		-- Moved out of the reserve rather than conjured, matching what the
 		-- client does in finishReload -- otherwise a reload here would refill

@@ -350,9 +350,9 @@ end
 --                     now: held past it, it goes off in the hand.
 --   "throw", style    it leaves, with what is left of its fuse; one is
 --                     taken from the slot (keep = true: never runs out).
---   "cancel"          the hands were taken away before it left: a cooked
---                     one is dropped live at the feet, else the pin goes
---                     back in.
+--   "cancel"          swapped away (or to empty hands) before it left: the
+--                     throw is called off and the pin goes back in, cooked
+--                     or not -- the grenade stays in the slot.
 --
 -- A player who dies holding a cooked grenade drops it, live.
 
@@ -446,14 +446,7 @@ local function onThrow(plr, style, look)
 end
 
 local function onCancel(plr)
-	local p = pins[plr]
-	if not p then return end
 	pins[plr] = nil
-	if p.cook then
-		local fuse = math.max(num(p.def.fuse, 1.6) - (GameClock.Now() - p.at), 0.05)
-		dropLive(plr, p, fuse, true)
-		takeOne(plr, p)
-	end
 end
 
 NadeThrow.OnServerEvent:Connect(function(plr, action, a, b)

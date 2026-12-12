@@ -394,6 +394,7 @@ local function beginReload(s)
 
 	Scope.Out()
 	State.isReloading = true
+	State.reloadingWeapon, State.reloadingSlot = s.name, State.activeSlot
 	State.reloadCap = Reload.Cap(s, ammo)
 	RoundView.ReloadStarted()   -- the round you see back at the reload's event
 
@@ -897,6 +898,15 @@ end
 function Weapons.OnEquipped(s)
 	endCharge(true)
 	burstLeft = 0
+	-- SWAPPED AWAY MID-RELOAD: the reload is over, here, on the server (which
+	-- would otherwise finish it and fill the magazine anyway) and on the body.
+	if State.isReloading and State.reloadingWeapon then
+		if ReloadWeapon then ReloadWeapon:FireServer(State.reloadingWeapon, State.reloadingSlot, "cancel") end
+		for _, name in ipairs({ "Reload", "ReloadEmpty", "ReloadStart", "ReloadLoop" }) do
+			pcall(Visuals.StopAnim, name, 0.1)
+		end
+	end
+	State.reloadingWeapon, State.reloadingSlot = nil, nil
 	State.isReloading = false
 	State.shellReload = nil
 	State.reloadCap = nil
@@ -946,6 +956,10 @@ function Weapons.ApplyRecoilSync(packet)
 end
 
 function Weapons.CancelReload()
+	if State.isReloading and State.reloadingWeapon and ReloadWeapon then
+		ReloadWeapon:FireServer(State.reloadingWeapon, State.reloadingSlot, "cancel")
+	end
+	State.reloadingWeapon, State.reloadingSlot = nil, nil
 	State.isReloading = false
 	State.shellReload = nil
 	State.reloadCap = nil

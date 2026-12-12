@@ -525,8 +525,10 @@ viewmodelAnims = { Pull = ..., Hold = ... (looped), Throw = ..., Lob = ... },
 **Pull** plays as the pin comes out, **Hold** loops while you keep holding
 (cooking), **Throw** (or **Lob**) as you let go, and the grenade leaves at
 its "Release" event. A cooking grenade shows its fuse in a bar under the
-crosshair. Let it run out and it goes off in your hand; swap away or die
-holding a cooked one and it drops live at your feet. The server decides all
+crosshair. Let it run out and it goes off in your hand; die holding a
+cooked one and it drops live at your feet. Swap to anything else
+(a slot key, the wheel, empty hands) before it leaves and the throw is
+called off: the pin goes back in and the grenade stays. The server decides all
 of it (`GrenadeServer`): the pin, what is left of the fuse, and the throw.
 
 ## Hotbar wheel
