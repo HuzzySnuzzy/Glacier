@@ -17,6 +17,10 @@
 --           pack's Assets), flying nose first (spin = true to tumble it).
 --           Either is turned by its long side, or its ForwardAxis
 --           attribute (ReplicatedStorage.ModelAxis; Dev Tools' Bullets tab).
+--
+-- A ROCKET (launchSpeed below speed: ReplicatedStorage.ProjectileMotor)
+-- leaves slowly, and when its motor lights a flame and a smoke trail start
+-- from its tail (exhaust = false: none) and it drives up to speed.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +30,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
+local ProjectileMotor = require(ReplicatedStorage:WaitForChild("ProjectileMotor"))
 
 local plr = Players.LocalPlayer
 
@@ -133,10 +138,71 @@ local function makeVisual(stats)
 	return ball
 end
 
+-- The motor's flame and smoke, from a point behind the round.
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+
+local function lightMotor(entry)
+	local cfg = entry.cfg or {}
+	if cfg.exhaust == false then return end
+	local p = Instance.new("Part")
+	p.Name = "Exhaust"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Transparency = 1
+	p.Size = Vector3.one * 0.2
+	pcall(function() p.AudioCanCollide = false end)
+	local att = Instance.new("Attachment")
+	att.Parent = p
+	local flame = Instance.new("ParticleEmitter")
+	flame.Name = "Flame"
+	flame.Texture = FIRE
+	flame.Color = ColorSequence.new(Color3.fromRGB(255, 230, 160), Color3.fromRGB(255, 110, 30))
+	flame.LightEmission = 1
+	flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.1) })
+	flame.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	flame.Lifetime = NumberRange.new(0.06, 0.12)
+	flame.Rate = 120
+	flame.Speed = NumberRange.new(2, 4)
+	flame.LockedToPart = true
+	flame.Parent = att
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "Smoke"
+	smoke.Texture = SMOKE
+	smoke.Color = ColorSequence.new(Color3.fromRGB(205, 205, 205), Color3.fromRGB(150, 150, 150))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 3.2) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(1.6, 2.6)
+	smoke.Rate = 70
+	smoke.Speed = NumberRange.new(0.5, 1.5)
+	smoke.SpreadAngle = Vector2.new(12, 12)
+	smoke.Drag = 1.5
+	smoke.Acceleration = Vector3.new(0, 1.2, 0)
+	smoke.RotSpeed = NumberRange.new(-40, 40)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.Parent = att
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 160, 80)
+	light.Range = 10
+	light.Brightness = 2.5
+	light.Parent = p
+	p.Parent = getFolder()
+	entry.exhaust = p
+end
+
+local function placeExhaust(entry, look)
+	local p = entry.exhaust
+	if not p then return end
+	local back = math.max((entry.length or 1) * 0.5, 0.3)
+	local at = entry.pos - look * back
+	-- The flame faces back down the way it came.
+	p.CFrame = CFrame.lookAt(at, at - look) * CFrame.Angles(math.rad(-90), 0, 0)
+end
+
 local function place(entry)
 	local inst = entry.part
 	if not inst or not inst.Parent then return end
 	local look = entry.vel.Magnitude > 1e-3 and entry.vel.Unit or Vector3.zAxis
+	placeExhaust(entry, look)
 	local cf = CFrame.lookAt(entry.pos, entry.pos + look)
 	if entry.spin then
 		cf = cf * CFrame.Angles(-entry.age * 18, 0, 0)
@@ -158,6 +224,15 @@ local function remove(entry)
 	end
 	if entry.id then byId[entry.id] = nil end
 	if entry.shotId and ownByShot[entry.shotId] == entry then ownByShot[entry.shotId] = nil end
+	-- Its smoke hangs where it flew, and fades.
+	if entry.exhaust then
+		for _, e in ipairs(entry.exhaust:GetDescendants()) do
+			if e:IsA("ParticleEmitter") then e.Enabled = false end
+			if e:IsA("PointLight") then e.Enabled = false end
+		end
+		GameClock.Debris(entry.exhaust, 3)
+		entry.exhaust = nil
+	end
 	local inst = entry.part
 	if inst then
 		-- Let a trail finish rather than vanish.
@@ -176,9 +251,17 @@ end
 local function start(stats, origin, velocity, opts)
 	local cfg = settingsOf(stats)
 	local visual, fix = makeVisual(stats)
+	local length = 1
+	if visual then
+		local size = visual:IsA("Model") and visual:GetExtentsSize() or visual.Size
+		length = math.max(size.X, size.Y, size.Z)
+	end
 	local entry = {
 		part = visual,
 		fix = fix,
+		cfg = cfg,
+		length = length,
+		motor = ProjectileMotor.Of(cfg),
 		pos = origin,
 		vel = velocity,
 		gravity = tonumber(cfg.gravity) or 0.5,
@@ -199,7 +282,7 @@ end
 function Projectiles.Predict(stats, origin, direction, shotId, params)
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or direction.Magnitude < 1e-6 then return end
 	local cfg = settingsOf(stats)
-	local entry = start(stats, origin, direction.Unit * (tonumber(cfg.speed) or 120), {
+	local entry = start(stats, origin, direction.Unit * ProjectileMotor.LaunchSpeed(cfg), {
 		own = true, shotId = shotId, params = params,
 	})
 	if shotId ~= nil then ownByShot[shotId] = entry end
@@ -240,6 +323,14 @@ end
 
 local function advance(entry, dt, g)
 	local vel = entry.vel - Vector3.new(0, g * entry.gravity * dt, 0)
+	if entry.motor then
+		local before = entry.age - dt
+		vel = ProjectileMotor.Push(entry.motor, vel, before, dt)
+		if not entry.exhaust and not entry.lit and ProjectileMotor.Lit(entry.motor, entry.age) then
+			entry.lit = true
+			lightMotor(entry)
+		end
+	end
 	local move = (entry.vel + vel) * 0.5 * dt
 	entry.vel = vel
 	-- Yours stops on the first wall here; the server's word ends it anyway.

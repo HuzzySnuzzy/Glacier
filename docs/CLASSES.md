@@ -105,8 +105,14 @@ instead of a hitscan round.
 
 ```lua
 projectile = {
-	speed = 110,     -- studs/s it leaves at (120)
+	speed = 110,     -- studs/s it flies at (120)
 	gravity = 0.35,  -- share of sv_gravity (0.5; 0 flies straight)
+	-- A ROCKET MOTOR (ReplicatedStorage.ProjectileMotor), all optional:
+	-- launchSpeed = 30,  -- studs/s it leaves the tube at; below `speed`, it
+	--                    -- coasts, then its motor lights and drives it up
+	-- ignite = 0.12,     -- seconds it coasts first (0.15)
+	-- thrust = 600,      -- studs/s it gains each second once lit (to speed in 0.35 s)
+	-- exhaust = false,   -- no flame and smoke trail when it lights
 	radius = 0.2,    -- how fat it is, for hitting (0.25)
 	life = 2.5,      -- seconds before it is gone (3)
 	pierce = 0,      -- bodies it goes through before it stops (0)
@@ -136,7 +142,11 @@ life runs out.
 **A grenade launcher or a rocket** is a projectile weapon with `explode`:
 it hurts what it hits (the weapon's `damage`), then goes off there -- a
 grenade launcher's round with `gravity` and a `medium` blast, a rocket
-flying straight (`gravity = 0`) with a `large` one.
+with a `large` one. An RPG-7's rocket is kicked out slowly and then its
+motor lights: give it `launchSpeed = 30`, `ignite = 0.12` and a little
+`gravity` (0.15) -- it dips as it coasts, then the flame and smoke start
+and it drives away at `speed`. The server's rocket and the one on your
+screen fly the same curve.
 
 - **The server flies it:** it decides what it hits, whether that's a player
   where they are now, an NPC, a dummy or a wall. Breakable props take its

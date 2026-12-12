@@ -1145,11 +1145,16 @@ local function projectileHits(proj, model, part, pos, dir)
 	end
 end
 
+local ProjectileMotor = require(ReplicatedStorage:WaitForChild("ProjectileMotor"))
+
 local function launchProjectile(owner, ownerModel, s, origin, dir, opts)
 	local cfg = s.projectile
 	opts = opts or {}
 	nextProjectile += 1
-	local speed = tonumber(cfg.speed) or 120
+	-- A rocket leaves the tube slowly and its motor takes it up to speed
+	-- (ProjectileMotor); anything else flies at its speed from the start.
+	local motor = ProjectileMotor.Of(cfg)
+	local speed = ProjectileMotor.LaunchSpeed(cfg)
 	local proj = {
 		id = nextProjectile,
 		owner = owner,
@@ -1167,6 +1172,7 @@ local function launchProjectile(owner, ownerModel, s, origin, dir, opts)
 		heal = tonumber(cfg.heal) or 0,
 		hit = {},
 		params = projectileParams(ownerModel),
+		motor = motor,
 	}
 	table.insert(flying, proj)
 	ProjectileFX:FireAllClients({
@@ -1312,6 +1318,7 @@ RunService.Heartbeat:Connect(function(realDt)
 	local g = tonumber(Config.Values.sv_gravity) or 72.7
 	for i = #flying, 1, -1 do
 		local proj = flying[i]
+		local stepAge = proj.age
 		proj.age += dt
 		local done = proj.age > proj.life
 		local left = dt
@@ -1319,6 +1326,8 @@ RunService.Heartbeat:Connect(function(realDt)
 			local step = math.min(left, 1 / 60)
 			left -= step
 			local vel = proj.vel - Vector3.new(0, g * proj.gravity * step, 0)
+			vel = ProjectileMotor.Push(proj.motor, vel, stepAge, step)
+			stepAge += step
 			local move = (proj.vel + vel) * 0.5 * step
 			proj.vel = vel
 			done = projectileStretch(proj, move)

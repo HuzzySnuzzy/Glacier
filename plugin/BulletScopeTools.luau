@@ -564,11 +564,16 @@ end
 local function projectileBlock(sec, text, deps, ctx)
 	UI.Label(sec, "PROJECTILE", { small = true, bold = true })
 
-	numberRow(sec, text, "projectile.speed", "120", "studs/s it leaves at", deps, ctx)
+	numberRow(sec, text, "projectile.speed", "120", "studs/s it flies at (under power, with a motor)", deps, ctx)
 	numberRow(sec, text, "projectile.gravity", "0.5", "share of gravity it falls by: 0 flies straight (a rocket)", deps, ctx)
 	numberRow(sec, text, "projectile.radius", "0.25", "how fat it is, for hitting", deps, ctx)
 	numberRow(sec, text, "projectile.life", "3", "seconds before it is gone (or goes off)", deps, ctx)
 	numberRow(sec, text, "projectile.pierce", "0", "bodies it goes through before it stops", deps, ctx)
+	UI.Label(sec, "ROCKET MOTOR -- leaves the tube slowly, coasts, then lights and drives up to its speed (a flame and smoke trail from its tail). Leave launchSpeed empty for none.",
+		{ dim = true, small = true })
+	numberRow(sec, text, "projectile.launchSpeed", "(none)", "studs/s it leaves the tube at; below speed gives it a motor (an RPG-7: about 30)", deps, ctx)
+	numberRow(sec, text, "projectile.ignite", "0.15", "seconds it coasts before the motor lights", deps, ctx)
+	numberRow(sec, text, "projectile.thrust", "(to speed in 0.35 s)", "studs/s it gains each second once lit", deps, ctx)
 	UI.Label(sec, "Its look: projectile.model -- a model's name in the pack's Assets (turn it nose first in the Bullets tab) -- or a glowing ball.",
 		{ dim = true, small = true })
 

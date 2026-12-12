@@ -202,6 +202,12 @@ WeaponTuning.SCHEMA = {
 		floor = 0, ceil = 4, default = 0.25, text = "how fat it is for hitting" },
 	{ path = "projectile.life", group = "Projectile", label = "Life", kind = "number", min = 0.2, max = 20, step = 0.1,
 		floor = 0.1, default = 3, text = "seconds before it is gone (or goes off)" },
+	{ path = "projectile.launchSpeed", group = "Projectile", label = "Launch speed", kind = "number", min = 0,
+		max = 1500, step = 5, floor = 0, text = "studs a second it leaves the tube at; below Speed, a motor takes it up" },
+	{ path = "projectile.ignite", group = "Projectile", label = "Motor lights after", kind = "number", min = 0, max = 2,
+		step = 0.01, floor = 0, default = 0.15, text = "seconds it coasts first" },
+	{ path = "projectile.thrust", group = "Projectile", label = "Thrust", kind = "number", min = 10, max = 5000, step = 10,
+		floor = 1, text = "studs a second it gains each second once lit" },
 	{ path = "projectile.pierce", group = "Projectile", label = "Pierce", kind = "number", min = 0, max = 10, step = 1,
 		whole = true, floor = 0, default = 0, text = "bodies it goes through" },
 	{ path = "projectile.heal", group = "Projectile", label = "Heals", kind = "number", min = 0, max = 100, step = 1,
@@ -303,10 +309,11 @@ WeaponTuning.MODS = {
 			}
 		end },
 	{ id = "rocket", name = "Rocket Launcher", colour = Color3.fromRGB(255, 120, 40),
-		text = "Rockets that fly straight and go off big. Mind your feet.",
+		text = "Kicked out slow, then the motor lights. Goes off big. Mind your feet.",
 		edits = function()
 			return {
-				["projectile.speed"] = 140, ["projectile.gravity"] = 0, ["projectile.radius"] = 0.4,
+				["projectile.speed"] = 170, ["projectile.launchSpeed"] = 30, ["projectile.ignite"] = 0.12,
+				["projectile.thrust"] = 600, ["projectile.gravity"] = 0.15, ["projectile.radius"] = 0.4,
 				["projectile.life"] = 6, ["projectile.explode.grade"] = "large",
 				["projectile.explode.radius"] = 24, ["projectile.explode.damage"] = 140,
 				["projectile.explode.selfDamage"] = 0.5, ["projectile.explode.onExpire"] = true,
