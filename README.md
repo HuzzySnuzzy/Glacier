@@ -444,7 +444,12 @@ the nearer the more (`(1 - d/r) ^ falloff`), less behind something solid
   it, sparks and bits thrown out and falling, and smoke rising after;
 - **the flash:** a warm light that lights the room for a moment, with
   shadows;
-- **a scorch mark** on what it went off against, fading after half a minute;
+- **scorch marks** on every surface the blast reaches -- the floor and the
+  wall of a corner both, each smaller the further the blast was from it, kept
+  on its face so none hangs off a ledge -- fading after half a minute. Only
+  anchored parts and terrain take one. A scorch texture that will not load is
+  left out and named in the output (a Decal's Texture wants an image id, not
+  the Creator Store decal's id);
 - **the bang:** `explosion_small`, `explosion` or `explosion_large` by its
   grade, carrying like a gunshot -- late by the distance, muffled through
   walls, distant far off;

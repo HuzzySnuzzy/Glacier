@@ -8,9 +8,12 @@
 --              shadows (medium and large)
 --   DEBRIS     sparks and bits thrown out and falling, and smoke rising
 --              and spreading after
---   SCORCH     a blast mark (one of SCORCH, turned at random) on the
---              surface it went off against, fading after a while
---              (cl_explosion_scorch)
+--   SCORCH     a blast mark (one of SCORCH, turned at random) on EVERY
+--              surface the blast reaches -- the floor and the wall of a
+--              corner both, each sized by how close the blast was to it
+--              and kept on its face -- fading after a while
+--              (cl_explosion_scorch). A SCORCH id that will not load is
+--              left out (said once in the output).
 --   SHAKE      the view shaken by how near it was (cl_explosion_shake)
 --   SOUND      its grade's sound key (explosion_small / explosion /
 --              explosion_large, or the one the server named), through the
@@ -25,6 +28,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
+local ContentProvider = game:GetService("ContentProvider")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
@@ -175,47 +179,127 @@ local function flash(host, look)
 	end)
 end
 
--- A blast mark on what it went off against: the surface along -normal, or
--- the ground under it.
-local function scorch(at, normal, look, radius)
-	if Config.cl_explosion_scorch == false then return end
+--=====================================================================
+-- SCORCH MARKS
+--=====================================================================
+-- Which of SCORCH load. A Decal's Texture wants an IMAGE id; the number a
+-- Creator Store decal shows is the decal's own, which loads nothing -- so one
+-- of three ids being that would leave every third blast without a mark.
+-- Checked once; the ones that fail are left out and named in the output.
+local scorchBad = {}
+task.spawn(function()
+	local probes = {}
+	for _, id in ipairs(SCORCH) do
+		local d = Instance.new("Decal")
+		d.Texture = id
+		table.insert(probes, d)
+	end
+	pcall(function()
+		ContentProvider:PreloadAsync(probes, function(id, status)
+			if status == Enum.AssetFetchStatus.Failure then scorchBad[id] = true end
+		end)
+	end)
+	local bad = {}
+	for id in pairs(scorchBad) do table.insert(bad, id) end
+	if #bad > 0 then
+		warn(("[Explosions] scorch texture%s %s would not load -- left out. A Decal's Texture wants an IMAGE id: "
+			.. "paste the id into a Decal's Texture in Studio and use the number it turns into.")
+			:format(#bad == 1 and "" or "s", table.concat(bad, ", ")))
+	end
+	for _, d in ipairs(probes) do d:Destroy() end
+end)
+
+local function scorchTexture()
+	local good = {}
+	for _, id in ipairs(SCORCH) do
+		if not scorchBad[id] then table.insert(good, id) end
+	end
+	if #good == 0 then good = SCORCH end   -- none known to load: try them all
+	return good[math.random(1, #good)]
+end
+
+-- Every way out from the blast a mark is looked for: the six sides and the
+-- eight corners between them, so a corner's floor and both walls are found.
+local SCORCH_DIRS = {}
+for _, d in ipairs({
+	Vector3.new(0, -1, 0), Vector3.new(0, 1, 0),
+	Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1),
+	Vector3.new(1, -1, 1), Vector3.new(-1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, -1, -1),
+	Vector3.new(1, 1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(-1, 1, -1),
+}) do table.insert(SCORCH_DIRS, d.Unit) end
+
+local function scorchParams()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore = { folder() }
-	for _, name in ipairs({ "NPCs", "Ragdolls", "WeaponDrops", "Grenades", "Projectiles", "Ballistics" }) do
+	for _, name in ipairs({ "NPCs", "Ragdolls", "WeaponDrops", "EntropyDrops", "Grenades",
+		"Projectiles", "Ballistics", "Drones", "Turrets" }) do
 		local f = Workspace:FindFirstChild(name)
 		if f then table.insert(ignore, f) end
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local body = Workspace:FindFirstChild(plr.UserId .. "RawBody")
 		if body then table.insert(ignore, body) end
+		if plr.Character then table.insert(ignore, plr.Character) end
 	end
 	params.FilterDescendantsInstances = ignore
 	pcall(function() params.RespectCanCollide = true end)
+	return params
+end
 
-	local dirs = {}
-	if normal then table.insert(dirs, -normal) end
-	table.insert(dirs, -Vector3.yAxis)
-	local hit
-	for _, d in ipairs(dirs) do
-		local from = at - d * 1.5
-		hit = Workspace:Raycast(from, d * math.max(radius * 0.6, 4), params)
-		if hit then break end
+-- Only what stays put takes a mark: a loose barrel, a body or a door would
+-- leave it hanging in the air when it moves.
+local function markable(inst)
+	if inst:IsA("Terrain") then return true end
+	if not inst:IsA("BasePart") or not inst.Anchored or inst.Transparency >= 0.95 then return false end
+	local model = inst:FindFirstAncestorWhichIsA("Model")
+	if model and model:FindFirstChildWhichIsA("Humanoid") then return false end
+	return true
+end
+
+-- The mark kept on the face it lies on: on a box, moved in from an edge and
+-- made smaller when the face is, so it never hangs off a ledge into the air.
+-- Returns the centre and radius to use.
+local function onFace(part, centre, n, radius)
+	if not (part:IsA("Part") and part.Shape == Enum.PartType.Block) then return centre, radius end
+	local cf = part.CFrame
+	local ln = cf:VectorToObjectSpace(n)
+	local lc = cf:PointToObjectSpace(centre)
+	local half = part.Size / 2
+	local ax, ay, az = math.abs(ln.X), math.abs(ln.Y), math.abs(ln.Z)
+	local x, y, z = lc.X, lc.Y, lc.Z
+	local function fit(c, h)
+		if h <= 0.05 then return 0, 0 end
+		local r = math.min(radius, h)
+		return math.clamp(c, -h + r, h - r), r
 	end
-	if not hit then return end
+	local r1, r2
+	if ax >= ay and ax >= az then
+		y, r1 = fit(y, half.Y); z, r2 = fit(z, half.Z)
+	elseif ay >= az then
+		x, r1 = fit(x, half.X); z, r2 = fit(z, half.Z)
+	else
+		x, r1 = fit(x, half.X); y, r2 = fit(y, half.Y)
+	end
+	local r = math.min(r1, r2)
+	return cf:PointToWorldSpace(Vector3.new(x, y, z)), r
+end
 
-	local n = hit.Normal
-	local size = look.scorch * (0.8 + math.random() * 0.4)
+local function placeMark(point, n, radius, texture)
+	local size = radius * 2
 	local mark = Instance.new("Part")
 	mark.Name = "Scorch"
 	mark.Anchored, mark.CanCollide, mark.CanQuery, mark.CanTouch, mark.CastShadow = true, false, false, false, false
 	mark.Transparency = 1
 	mark.Size = Vector3.new(size, size, 0.05)
-	local pos = hit.Position + n * 0.03
-	mark.CFrame = CFrame.lookAt(pos, pos + n) * CFrame.Angles(0, 0, math.random() * math.pi * 2)
+	local pos = point + n * 0.03
+	-- Up given, or a mark on a floor (looking straight up) has no roll to
+	-- build its frame from.
+	local up = math.abs(n.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
+	mark.CFrame = CFrame.lookAt(pos, pos + n, up) * CFrame.Angles(0, 0, math.random() * math.pi * 2)
 	pcall(function() mark.AudioCanCollide = false end)
 	local decal = Instance.new("Decal")
-	decal.Texture = SCORCH[math.random(1, #SCORCH)]
+	decal.Texture = texture
 	decal.Face = Enum.NormalId.Front
 	decal.Transparency = 0.05
 	decal.Parent = mark
@@ -225,6 +309,53 @@ local function scorch(at, normal, look, radius)
 	while #scorches > MAX_SCORCH do
 		local old = table.remove(scorches, 1)
 		if old.part then old.part:Destroy() end
+	end
+end
+
+-- Blast marks on every surface within reach. The blast is a ball of `reach`
+-- studs; where it meets a surface it leaves a round mark, as wide as the
+-- ball is across at that plane -- full size on the wall it went off against,
+-- smaller on the floor a metre below, nothing on a ceiling out of reach.
+local function scorch(at, normal, look, scale)
+	if Config.cl_explosion_scorch == false then return end
+	local reach = look.scorch * 0.5 * math.clamp(scale or 1, 0.85, 1.5) * (0.85 + math.random() * 0.3)
+	local params = scorchParams()
+	local origin = normal and (at + normal * 0.25) or at
+
+	local dirs = table.clone(SCORCH_DIRS)
+	if normal then table.insert(dirs, 1, -normal) end
+
+	local surfaces = {}   -- [key] = { part, point, n, gap }
+	for _, d in ipairs(dirs) do
+		local hit = Workspace:Raycast(origin, d * reach * 1.6, params)
+		if hit and markable(hit.Instance) then
+			local n = hit.Normal
+			-- How far the blast is from this surface's plane, and the
+			-- nearest point of the plane to it.
+			local gap = (origin - hit.Position):Dot(n)
+			if gap > -0.5 and gap < reach * 0.92 then
+				local key = ("%s|%d|%d|%d"):format(hit.Instance:GetFullName(),
+					math.floor(n.X * 4 + 0.5), math.floor(n.Y * 4 + 0.5), math.floor(n.Z * 4 + 0.5))
+				local was = surfaces[key]
+				if not was or gap < was.gap then
+					surfaces[key] = { part = hit.Instance, point = origin - n * gap, n = n, gap = math.max(gap, 0) }
+				end
+			end
+		end
+	end
+
+	local texture = scorchTexture()
+	local placed = 0
+	for _, sfc in pairs(surfaces) do
+		if placed >= 5 then break end
+		local radius = math.sqrt(math.max(reach * reach - sfc.gap * sfc.gap, 0))
+		if radius >= 0.6 then
+			local centre, r = onFace(sfc.part, sfc.point, sfc.n, radius)
+			if r >= 0.5 then
+				placeMark(centre, sfc.n, r, texture)
+				placed += 1
+			end
+		end
 	end
 end
 
@@ -264,7 +395,7 @@ function Explosions.Play(data)
 		debris(host, look, scale)
 		flash(host, look)
 		GameClock.Debris(host, 6)
-		scorch(at, normal, look, radius)
+		scorch(at, normal, look, scale)
 	end
 
 	-- FELT: the view shaken, and close by, deafened for a moment.
