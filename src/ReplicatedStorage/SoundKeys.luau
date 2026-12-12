@@ -61,10 +61,12 @@ SoundKeys.Defs = {
 	-- A round going by close to you, someone else's: now and then (Player/BulletSounds).
 	bullet_whiz     = { ids = { "rbxassetid://108893721768018", "rbxassetid://120992871261386", "rbxassetid://92387458125824", "rbxassetid://107896098783996", "rbxassetid://102419286509601", "rbxassetid://98869219249636" }, volume = 0.75, range = 30 },
 	-- A round FASTER THAN SOUND (snd_speed) going by: its shock wave's crack,
-	-- every time, out to further than a whiz (Player/BulletSounds). Slower
-	-- rounds whiz. PLACEHOLDER: the concrete impacts, played higher (pitch)
-	-- for a sharp snap until real crack sounds go in -- then set pitch = 1.
-	bullet_crack    = { ids = { "rbxassetid://131554175554758", "rbxassetid://78578946566141", "rbxassetid://91269662967532" }, volume = 0.9, range = 40, pitch = 1.35, fallback = "bullet_whiz" },
+	-- every time (Player/BulletSounds), by how near it passed you: close (up
+	-- to 5 studs), medium (up to 14), far (up to 40). Slower rounds whiz.
+	-- `pitch` scales how high each plays (1: as recorded).
+	bullet_crack_close  = { ids = { "rbxassetid://101124856598291", "rbxassetid://75426408164683", "rbxassetid://83764201058620", "rbxassetid://101171025741916" }, volume = 1, range = 40, fallback = "bullet_crack" },
+	bullet_crack        = { ids = { "rbxassetid://101124856598291", "rbxassetid://83764201058620", "rbxassetid://101171025741916" }, volume = 0.9, range = 60, fallback = "bullet_whiz" },   -- medium
+	bullet_crack_far    = { ids = { "rbxassetid://139922274678259", "rbxassetid://120389249013892", "rbxassetid://131549499505021", "rbxassetid://115079219996927" }, volume = 0.8, range = 120, fallback = "bullet_crack" },
 
 	swim         = { ids = {"rbxasset://sounds/action_swim.mp3"}, volume = 0.45, range = 60, loop = true },
 	land         = { ids = {"rbxassetid://137033663835090"}, volume = 0.6, range = 80 },

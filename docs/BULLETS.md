@@ -613,7 +613,8 @@ loaded, so a first play is on time.
 going past your head:
 
 - **Faster than sound** (`snd_speed`, 1125 studs/s): a CRACK, every time,
-  from up to 16 studs off (`bullet_crack`), louder the closer. It is the
+  by how near it passed: `bullet_crack_close` within 5 studs, `bullet_crack`
+  (medium) within 14, `bullet_crack_far` out to 40. It is the
   round's shock wave, which leaves it at the Mach angle, so it comes from a
   point on the round's path a little before it passed nearest you -- not
   from the gun -- and it is heard as the round goes by, before the shot's
@@ -627,9 +628,9 @@ A flight's speed is its speed as it goes by (drag slows it, so a far round
 can drop below the speed of sound and whiz); a hitscan shot's is its
 weapon's `bullet.speed`. Weapons that do not say fire at `sv_bullet_speed`
 (2200), faster than sound. Each is heard once a round, and your own rounds
-never crack or whiz. `bullet_crack` is a placeholder (the concrete impacts,
-played higher -- its `pitch`) until real crack sounds go in: swap its ids
-in SoundKeys and set `pitch = 1`.
+never crack or whiz. A far crack falls back to the medium one, a close one
+to the medium one, and the medium one to the whiz, if their sounds will
+not load.
 
 ## Settings
 

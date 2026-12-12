@@ -9,8 +9,9 @@
 --             together are a few of them, not eight; one too far off to
 --             hear is not played at all.
 --   CRACKS    someone else's round FASTER THAN SOUND (snd_speed) going past:
---             its shock wave's crack (bullet_crack), every time, from up to
---             CRACK_RADIUS off. The wave leaves the round at the Mach angle,
+--             its shock wave's crack, every time, by how near it passed:
+--             bullet_crack_close, bullet_crack (medium), bullet_crack_far,
+--             out to CRACK_FAR studs. The wave leaves the round at the Mach angle,
 --             so it reaches you from a point on the round's path a little
 --             before it passed nearest -- not from the gun. It is heard as
 --             the round goes by, before the shot's own report.
@@ -43,7 +44,11 @@ local SAME_NEAR = 1.5        -- studs: one this close to another just played is 
 local WHIZ_RADIUS = 6        -- studs from your eyes a round passes within to be heard
 local WHIZ_CHANCE = 0.7      -- "sometimes"
 local WHIZ_GAP = 0.15        -- seconds at least between two
-local CRACK_RADIUS = 16      -- studs: a round faster than sound cracks from this far off
+-- A round faster than sound cracks out to CRACK_FAR studs off: close up to
+-- CRACK_CLOSE, medium up to CRACK_MEDIUM, far beyond.
+local CRACK_CLOSE = 5
+local CRACK_MEDIUM = 14
+local CRACK_FAR = 40
 local CRACK_GAP = 0.05       -- seconds at least between two
 
 local recent = {}            -- { t, pos, key }, newest last
@@ -120,16 +125,19 @@ function BulletSounds.PassBy(from, to, round, speed)
 	local v = speedOf(speed)
 	local c = math.max(tonumber(Config.snd_speed) or 1125, 1)
 	if Config.cl_bullet_crack ~= false and v > c * 1.02 then
-		if miss > CRACK_RADIUS then return end
+		if miss > CRACK_FAR then return end
 		if round then whizzed[round] = true end
 		local now = GameClock.Now()
 		if now - lastCrack < CRACK_GAP then return end
 		lastCrack = now
 		local back = miss * c / math.sqrt(v * v - c * c)
 		local at = from + dir * math.max(t - back, 0)
-		local def = SoundKeys.Defs.bullet_crack
+		local key = miss <= CRACK_CLOSE and "bullet_crack_close"
+			or miss <= CRACK_MEDIUM and "bullet_crack" or "bullet_crack_far"
+		if not SoundKeys.Defs[key] then key = "bullet_crack" end
+		local def = SoundKeys.Defs[key]
 		local pitch = (def and tonumber(def.pitch) or 1) * (0.95 + math.random() * 0.1)
-		Sounds.PlayAt("bullet_crack", at, pitch, 1 - 0.5 * (miss / CRACK_RADIUS), { now = true })
+		Sounds.PlayAt(key, at, pitch, 1 - 0.3 * (miss / CRACK_FAR), { now = true })
 		return
 	end
 
