@@ -115,8 +115,19 @@ projectile = {
 	                 -- or a model's name (a pack's Assets), nose first
 	spin = false,    -- a "self" model flies without tumbling (true: a named one tumbles)
 	color = Color3.fromRGB(110, 235, 130),  -- look: a glowing ball
+	explode = {      -- it goes off where it stops (Explosions, below); true: a grenade's
+		grade = "large",   -- "small" / "medium" / "large": the look and the sound
+		radius = 26, damage = 140,
+		selfDamage = 0.5,  -- share of it you take from your own
+		onExpire = true,   -- also when its life runs out in the air (false: only on a hit)
+	},
 },
 ```
+
+**A grenade launcher or a rocket** is a projectile weapon with `explode`:
+it hurts what it hits (the weapon's `damage`), then goes off there -- a
+grenade launcher's round with `gravity` and a `medium` blast, a rocket
+flying straight (`gravity = 0`) with a `large` one.
 
 - **The server flies it:** it decides what it hits, whether that's a player
   where they are now, an NPC, a dummy or a wall. Breakable props take its

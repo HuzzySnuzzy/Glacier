@@ -54,6 +54,15 @@ SoundKeys.Defs = {
 	impact_wood     = { ids = { "rbxassetid://100725736694571", "rbxassetid://131036980739699", "rbxassetid://79898560742269" }, volume = 0.65, range = 70 },
 	impact_sand     = { ids = { "rbxassetid://109671418379503", "rbxassetid://104300505318787" }, volume = 0.6, range = 55 },
 	impact_dirt     = { ids = { "rbxassetid://72423161893546" }, volume = 0.6, range = 55 },
+	-- EXPLOSIONS (Player/Explosions), by grade -- a hand grenade or 40 mm
+	-- round is `explosion`; a firecracker-sized one `explosion_small`; a
+	-- rocket, a barrel, a car `explosion_large`. They carry like gunshots
+	-- (gunshot = true): heard out to their reach, late by the distance, dull
+	-- and distant far off. `pitch` sets how high each plays: the small and
+	-- large ones are the grenade's own pitched up and down until theirs go in.
+	explosion       = { ids = { "rbxassetid://126212934401370", "rbxassetid://101767123218902" }, volume = 1.2, range = 400, gunshot = true },
+	explosion_small = { ids = { "rbxassetid://126212934401370", "rbxassetid://101767123218902" }, volume = 0.9, range = 250, gunshot = true, pitch = 1.25 },
+	explosion_large = { ids = { "rbxassetid://126212934401370", "rbxassetid://101767123218902" }, volume = 1.5, range = 600, gunshot = true, pitch = 0.72 },
 	-- A HEADSHOT: the ding round the head that was hit, heard by everyone
 	-- within range (and by the shooter however far: WeaponServer).
 	headshot        = { ids = { "rbxassetid://122699784909910" }, volume = 1, range = 90 },
@@ -306,7 +315,7 @@ end
 local MAX_IDS = 16
 local FIELDS = { ids = true, id = true, volume = true, range = true, loop = true,
 	reach = true, distant = true, gunshot = true,
-	rate = true, fallback = true, replaces = true, note = true, weapon = true }
+	rate = true, fallback = true, replaces = true, note = true, weapon = true, pitch = true }
 
 local function cleanId(v)
 	if type(v) == "number" then
@@ -354,6 +363,7 @@ function SoundKeys.Clean(def)
 		range = math.clamp(tonumber(def.range) or 60, 1, 2000),
 		loop = def.loop == true or nil,
 		rate = def.rate ~= nil and math.clamp(tonumber(def.rate) or 1, 0.25, 4) or nil,
+		pitch = def.pitch ~= nil and math.clamp(tonumber(def.pitch) or 1, 0.25, 4) or nil,
 		fallback = type(def.fallback) == "string" and def.fallback or nil,
 		reach = tonumber(def.reach) and math.clamp(tonumber(def.reach), 1, 5000) or nil,
 		distant = type(def.distant) == "string" and def.distant or nil,

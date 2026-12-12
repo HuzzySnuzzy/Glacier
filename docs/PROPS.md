@@ -12,8 +12,9 @@ inside it, which the engine runs at the moments that matter.
 **Examples to try and copy:** Dev_Baseplate (the map the server boots
 into) has a `PropsDemo` group west of the spawns -- a glass window (one
 shot), a plank wall (a Model: its planks break together), brick and
-concrete walls, an explosive barrel whose Behavior hurts whoever is near and
-sets off the props in reach, a moon and a sun (`TimeTargets`) whose
+concrete walls, an explosive barrel whose Behavior sets off a large
+explosion (`Glacier.Explode`: whoever is near is hurt, and the props in
+reach go off too), a moon and a sun (`TimeTargets`) whose
 Behaviors ease the lighting to night or day when shot, a bullet whiz test
 (`WhizTest`: stand on the pad, +use the button, and the box down range fires
 12 harmless rounds just past your head through `Glacier.WeaponServer.ShootFrom`;

@@ -37,6 +37,7 @@ local Loose = require(script.Parent:WaitForChild("Loose"))
 BulletPath.OnLoose = function(model, at, dir, stats) Loose.Shot(model, at, dir, stats) end
 local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local Health    = require(script.Parent:WaitForChild("Health"))
+local Explosions = require(script.Parent:WaitForChild("Explosions"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 -- Canonical class resolution: the packet carries the lowercase `name` while
@@ -1183,9 +1184,33 @@ local function bodyOnStretch(proj, from, dir, len)
 	return bestModel and bestT or nil, bestModel, bestPart
 end
 
+-- A projectile with `explode` goes off where it stops: where it struck, or
+-- where its life ran out (unless explode.onExpire is false) -- a grenade
+-- launcher's round, a rocket (Glacier1.Explosions).
+--   explode = { grade, radius, damage, falloff, cover, selfDamage,
+--               teamDamage, sound, props, onExpire }   (or true: a grenade's)
 local function stopProjectile(i, proj)
 	table.remove(flying, i)
 	ProjectileFX:FireAllClients({ id = proj.id, stop = proj.pos })
+	local cfg = type(proj.stats.projectile) == "table" and proj.stats.projectile or {}
+	local boom = cfg.explode
+	if boom == true then boom = {} end
+	if type(boom) == "table" and (proj.struck or boom.onExpire ~= false) then
+		Explosions.Explode(proj.pos, {
+			grade = boom.grade,
+			radius = boom.radius,
+			damage = boom.damage,
+			falloff = boom.falloff,
+			cover = boom.cover,
+			selfDamage = boom.selfDamage,
+			teamDamage = boom.teamDamage,
+			sound = boom.sound,
+			props = boom.props,
+			attacker = proj.owner,
+			cause = proj.stats.name,
+			normal = proj.hitNormal,
+		})
+	end
 end
 
 -- Leave a model out of a projectile's world raycasts from now on.
@@ -1226,6 +1251,7 @@ local function projectileStretch(proj, move)
 				proj.travelled += bt
 				proj.pos = at
 				proj.pierce -= 1
+				proj.struck, proj.hitNormal = true, -dir
 				return proj.pierce < 0
 			end
 			if dummy then
@@ -1235,11 +1261,13 @@ local function projectileStretch(proj, move)
 				proj.travelled += world.Distance
 				proj.pos = world.Position
 				proj.pierce -= 1
+				proj.struck, proj.hitNormal = true, world.Normal
 				return proj.pierce < 0
 			end
 			if world then
 				proj.pos = world.Position
 				proj.travelled += world.Distance
+				proj.struck, proj.hitNormal = true, world.Normal
 				if Registry.Props then
 					Registry.Props.Damage(world.Instance, proj.damage, {
 						attacker = proj.owner, kind = "bullet", point = world.Position, direction = dir,

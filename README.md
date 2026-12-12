@@ -430,6 +430,32 @@ Each can be turned off in Settings > Audio (`snd_delay`, `snd_raytrace`,
 `snd_reverb`, `snd_distant`). Roblox's own acoustic simulation
 (`snd_acousticSim`) stays off for world sounds while `snd_raytrace` is on.
 
+## Explosions
+
+`Glacier.Explode(position, opts)` (server; `Glacier1/Explosions`) sets one
+off: its damage -- to players, NPCs, training dummies and breakable props,
+the nearer the more (`(1 - d/r) ^ falloff`), less behind something solid
+(`cover`), your own at `selfDamage` -- and on every screen
+(`Player/Explosions`):
+
+- **the fireball:** an 8x8 flipbook played once, a second one turned behind
+  it, sparks and bits thrown out and falling, and smoke rising after;
+- **the flash:** a warm light that lights the room for a moment, with
+  shadows;
+- **a scorch mark** on what it went off against, fading after half a minute;
+- **the bang:** `explosion_small`, `explosion` or `explosion_large` by its
+  grade, carrying like a gunshot -- late by the distance, muffled through
+  walls, distant far off;
+- **felt:** the view shaken by how near it was, and close by, everything
+  you hear muffled for a few seconds as it comes back.
+
+Grades are `small` (radius 10, damage 55), `medium` (20, 98: a hand
+grenade) and `large` (32, 160: a rocket, a barrel); a radius or damage given
+overrides the grade's. Hand grenades go off through it, so do weapons whose
+`projectile` has `explode` (docs/CLASSES.md), and the dev map's barrels.
+Settings: Explosion shake, Deafened by blasts, Blast marks
+(`cl_explosion_shake`, `cl_explosion_deafen`, `cl_explosion_scorch`).
+
 ## Water
 
 Tag a part `Water` (or use Terrain water) and it is swimmable, Source-style:

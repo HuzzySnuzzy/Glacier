@@ -29,6 +29,7 @@ local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local GrenadeDefs  = require(ReplicatedStorage:WaitForChild("GrenadeDefs"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Health       = require(script.Parent:WaitForChild("Health"))
+local Explosions   = require(script.Parent:WaitForChild("Explosions"))
 
 local FCVAR = Config.FCVAR
 local SERVER = FCVAR.REPLICATED
@@ -143,13 +144,26 @@ local function detonate(part, entry)
 	local def = entry.def
 	local at = part.Position
 
-	NadeEvent:FireAllClients("detonate", def.kind, at)
-
-	-- Destructibles in the blast (PropServer), by distance to their surface.
-	if (def.damage or 0) > 0 and Registry.Props then
-		Registry.Props.Blast(at, def.radius or 0, function(distance)
-			return GrenadeDefs.BlastDamage(def, distance, false, "enemy", true)
-		end, entry.owner)
+	-- THE BLAST (Glacier1.Explosions): the fireball, the bang and the mark
+	-- on every screen, and the damage -- to players, NPCs, training dummies
+	-- and breakable props, the nearer the more, less behind cover. A
+	-- flashbang's pop and a smoke grenade's hiss are their own.
+	if (def.damage or 0) > 0 then
+		Explosions.Explode(at, {
+			grade = def.grade or "medium",
+			radius = def.radius or 28,
+			damage = def.damage,
+			falloff = def.falloff,
+			cover = def.cover,
+			selfDamage = def.selfDamage,
+			teamDamage = def.teamDamage,
+			attacker = entry.owner,
+			cause = def.kind,
+			sound = def.sound,
+			normal = Vector3.yAxis,
+		})
+	else
+		NadeEvent:FireAllClients("detonate", def.kind, at)
 	end
 
 	for _, plr in ipairs(Players:GetPlayers()) do
@@ -157,27 +171,6 @@ local function detonate(part, entry)
 		if position and Glacier.IsAlive(plr) then
 			local distance = (position - at).Magnitude
 			local blocked = blockedBetween(at, position, entry.owner)
-
-			-- THE BLAST.
-			if (def.damage or 0) > 0 then
-				local damage = GrenadeDefs.BlastDamage(def, distance, blocked,
-					relationOf(entry.owner, plr), Config.mp_friendlyfire == true)
-
-				if damage > 0 then
-					local puppet = Glacier.PuppetOf(plr)
-					if puppet then
-						Health.Damage(puppet, damage, {
-							attacker = entry.owner,
-							hitPart = "Torso",
-							cause = def.kind,
-							-- Thrown away from the blast if it kills them.
-							direction = (position - at).Magnitude > 1e-3 and (position - at).Unit or Vector3.yAxis,
-							at = at,
-							explosive = true,
-						})
-					end
-				end
-			end
 
 			-- THE FLASH, which is about where they are LOOKING and is the
 			-- one thing here the server cannot work out on its own: the view

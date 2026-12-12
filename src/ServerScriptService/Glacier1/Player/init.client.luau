@@ -42,6 +42,8 @@ local Flashlight = require(script.Flashlight)
 local Flinch = require(script.Flinch)
 Flinch.Init()
 local Suppression = require(script.Suppression)
+local Explosions = require(script.Explosions)
+Explosions.Init()
 local Ragdoll = require(script.Ragdoll)
 local Drones = require(script.Drones)
 local Scope = require(script.Scope)
@@ -438,6 +440,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
 	Suppression.Update(deltaTime)
+	-- Old blast marks fading (Player/Explosions).
+	Explosions.Update()
 	-- AFTER the frame, whichever way it went -- dead, driving or on foot --
 	-- because it draws where lights are on screen, and that is only known
 	-- once something has placed the camera. Inside frame() it would be cut

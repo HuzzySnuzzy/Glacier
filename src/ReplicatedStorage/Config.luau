@@ -773,6 +773,9 @@ Define("cl_npcFootsteps", true, FCVAR.CLIENT)   -- hear NPCs' steps (per floor, 
 -- RAGDOLLS (Player/Ragdoll): every body that dies falls as a body, laid
 -- down by each client from the pose it was drawing, carried on at its speed
 -- and pushed by what killed it.
+Define("cl_explosion_shake", 1, FCVAR.CLIENT)        -- how hard a blast near you shakes your view, 0..2 (0: off) (Player/Explosions)
+Define("cl_explosion_scorch", true, FCVAR.CLIENT)     -- blast marks on what an explosion went off against
+Define("cl_explosion_deafen", true, FCVAR.CLIENT)     -- a blast close by muffles everything for a few seconds
 Define("cl_suppression", 1, FCVAR.CLIENT)            -- how strongly near misses shake and drain your screen, 0..2 (0: off) (Player/Suppression)
 Define("cl_flashlight_shadows", true, FCVAR.CLIENT)  -- your flashlight's beam casts shadows (Player/Flashlight)
 Define("cl_flashlight_others", true, FCVAR.CLIENT)   -- other players' flashlights are drawn

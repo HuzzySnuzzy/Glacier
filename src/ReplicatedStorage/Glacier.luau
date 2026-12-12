@@ -235,6 +235,7 @@ local MODULES = {
 
 	-- server
 	Health       = { vm = "server", get = serverModule("Health") },
+	Explosions   = { vm = "server", get = serverModule("Explosions") },
 	Registry     = { vm = "server", get = serverModule("Registry") },
 	Lifecycle    = { vm = "server", get = registryEntry("Lifecycle") },
 	WeaponServer = { vm = "server", get = registryEntry("WeaponServer") },
@@ -841,6 +842,18 @@ end
 
 -- opts is Health.Damage's: hitPart, attacker, stats, distance.
 -- Returns dealt, killed, hitgroup -- 0, false, nil for anything with no body.
+-- AN EXPLOSION at a place (Glacier1.Explosions): its damage -- to players,
+-- NPCs, training dummies and breakable props, the nearer the more, less
+-- behind cover -- and its fireball, bang, flash and blast mark on every
+-- screen. Returns { { model, damage }, ... }. opts: grade ("small" /
+-- "medium" / "large"), radius, damage, falloff, cover, selfDamage,
+-- teamDamage, attacker, cause, normal, sound, props (false: not them),
+-- effects (false: the damage only).
+function Glacier.Explode(position, opts)
+	requireServer("Explode")
+	return resolve("Explosions").Explode(position, opts)
+end
+
 function Glacier.Damage(x, amount, opts)
 	requireServer("Damage")
 	local puppet = Glacier.PuppetOf(x)

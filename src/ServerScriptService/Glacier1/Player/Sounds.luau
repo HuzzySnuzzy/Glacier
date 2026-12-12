@@ -604,9 +604,45 @@ end
 -- Position is captured here rather than at drain time, because Push is called
 -- from the physics step and this is the position at that tick -- the render
 -- frame that drains the queue may be several studs later.
--- Your view under water: muffled (cl_underwater_fx).
+-- Your view under water: muffled (cl_underwater_fx). And DEAFENED by a
+-- blast close by (Player/Explosions): the same low-pass, shut right down and
+-- opening up again over `seconds` -- `depth` 0..1, how hard it hit. Both
+-- are applied each frame (applyMuffle, from Sounds.Update).
+local isUnderwater = false
+local deafenAt, deafenFor, deafenDepth = -math.huge, 0, 0
+
 function Sounds.SetUnderwater(on)
-	if underwater then trySet(underwater, "Bypass", not on) end
+	isUnderwater = on == true
+end
+
+function Sounds.Deafen(seconds, depth)
+	seconds = math.clamp(tonumber(seconds) or 2, 0.2, 10)
+	depth = math.clamp(tonumber(depth) or 1, 0, 1)
+	local now = os.clock()
+	-- The worse of this and what is left of the last.
+	local left = math.max(deafenAt + deafenFor - now, 0) / math.max(deafenFor, 1e-3)
+	if depth >= deafenDepth * left then
+		deafenAt, deafenFor, deafenDepth = now, seconds, depth
+	end
+end
+
+local function applyMuffle()
+	if not underwater then return end
+	if isUnderwater then
+		trySet(underwater, "Bypass", false)
+		trySet(underwater, "Frequency", 600)
+		return
+	end
+	local t = (os.clock() - deafenAt) / math.max(deafenFor, 1e-3)
+	if t < 1 and deafenDepth > 0 then
+		-- Shut to a few hundred Hz, opening up slowly at first.
+		local open = t * t
+		local low = 250 + (1 - deafenDepth) * 2500
+		trySet(underwater, "Bypass", false)
+		trySet(underwater, "Frequency", low + (20000 - low) * open)
+	else
+		trySet(underwater, "Bypass", true)
+	end
 end
 
 function Sounds.Push(kind, value)
@@ -1209,6 +1245,7 @@ function Sounds.Update(deltaTime)
 	sweepNpcSteps()
 	-- The room round you, for the reverb on all you hear (Player/SoundSpace).
 	SoundSpace.Update(deltaTime, earPos())
+	applyMuffle()
 
 	local vel = State.velocity or Vector3.zero
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude

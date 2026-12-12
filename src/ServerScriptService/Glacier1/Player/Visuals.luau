@@ -31,6 +31,7 @@ local ViewBob  = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
 local Flinch   = require(script.Parent.Flinch)
 local Suppression = require(script.Parent.Suppression)
+local ExplosionFX = require(script.Parent.Explosions)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 local Shells = require(script.Parent:WaitForChild("Shells"))
@@ -2246,7 +2247,9 @@ function Visuals.Update(deltaTime)
 	-- the trigger is released.
 	-- And a hit's flinch (Player/Flinch): the camera's alone, like this.
 	-- And being shot at's shake (Player/Suppression).
+	-- And a blast's (Player/Explosions).
 	local viewPunch = (State.recoilViewPunch or Vector2.zero) + Flinch.ViewOffset() + Suppression.ViewOffset()
+		+ ExplosionFX.ViewOffset()
 
 	local camRotation = CFrame.Angles(0, math.rad(State.cameraX - viewPunch.X), 0)
 		* CFrame.Angles(math.rad(State.cameraY + viewPunch.Y), 0, 0)

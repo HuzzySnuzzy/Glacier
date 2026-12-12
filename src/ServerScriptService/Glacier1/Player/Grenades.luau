@@ -192,7 +192,9 @@ function Grenades.Init()
 			if what == "bounce" then
 				Sounds.Push("world", "NadeBounce")
 			elseif what == "detonate" then
-				Sounds.Push("world", kind == "hegrenade" and "Explode" or "NadePop")
+				-- A flashbang's pop or a smoke's hiss: an HE goes off as an
+				-- explosion (Player/Explosions), heard where it was.
+				Sounds.Push("world", "NadePop")
 			end
 		end)
 	end
