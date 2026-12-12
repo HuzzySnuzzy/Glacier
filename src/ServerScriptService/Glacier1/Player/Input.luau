@@ -629,7 +629,14 @@ end
 -- line -- which is what its Config.Command is for. Announced either way.
 local function pressCommand(cmd, def)
 	if def and def.exec then
-		execLine(cmd)
+		-- A pack's command (an inventory key) can be claimed like any other:
+		-- the mod menu borrows the d-pad, whatever a pack put on it.
+		local claim = claims[cmd]
+		if claim then
+			if claim.press then task.spawn(claim.press) end
+		else
+			execLine(cmd)
+		end
 		Input.ActionPressed:Fire(cmd)
 	else
 		applyPress(cmd)
@@ -645,6 +652,12 @@ local function dispatchDown(cmd, source)
 		else
 			pressCommand(cmd, def)
 		end
+		return
+	end
+	-- A bind to a console line, claimed: the line waits.
+	local claim = claims[cmd]
+	if claim then
+		if claim.press then task.spawn(claim.press) end
 		return
 	end
 	execLine(cmd)

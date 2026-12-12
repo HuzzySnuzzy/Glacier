@@ -840,8 +840,32 @@ local function pick()
 	render()
 end
 
--- While it is open the d-pad's own binds rest, and on a controller A and B.
+-- While it is open the d-pad's own binds rest, and on a controller A and B
+-- -- whatever is on them, a pack's too (Entropy's backpack is on d-pad up).
 local REST = { "+showscores", "drop", "thirdperson", "+lookatweapon" }
+local NAV_KEYS = { "dpadup", "dpaddown", "dpadleft", "dpadright", "up", "down", "left", "right",
+	"uparrow", "downarrow", "leftarrow", "rightarrow", "return", "enter", "backspace" }
+
+local function restingCommands()
+	local out, seen = {}, {}
+	local function add(cmd)
+		if type(cmd) == "string" and cmd ~= "" and not seen[cmd] then
+			seen[cmd] = true
+			table.insert(out, cmd)
+		end
+	end
+	for _, cmd in ipairs(REST) do add(cmd) end
+	local keys = table.clone(NAV_KEYS)
+	if Input.UsingPad() then
+		table.insert(keys, "buttona")
+		table.insert(keys, "buttonb")
+	end
+	for _, key in ipairs(keys) do
+		local ok, cmd = pcall(Input.GetBind, key)
+		if ok then add(cmd) end
+	end
+	return out
+end
 
 function menu.open()
 	if menu.isOpen then return end
@@ -853,11 +877,7 @@ function menu.open()
 	end
 	menu.isOpen = true
 	menu.stack = {}
-	for _, cmd in ipairs(REST) do table.insert(menu.claims, Input.Claim(cmd)) end
-	if Input.UsingPad() then
-		table.insert(menu.claims, Input.Claim("+jump"))
-		table.insert(menu.claims, Input.Claim("+duck"))
-	end
+	for _, cmd in ipairs(restingCommands()) do table.insert(menu.claims, Input.Claim(cmd)) end
 	ui.hint.Visible = false
 	local shown, hidden = menu.place(false)
 	ui.panel.Position = hidden
