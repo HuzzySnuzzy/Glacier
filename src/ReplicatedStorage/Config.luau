@@ -808,7 +808,12 @@ Define("snd_hitsound_volume", 1, FCVAR.CLIENT)
 Define("snd_impact_volume", 1, FCVAR.CLIENT)
 
 Define("snd_checkAssets", true, FCVAR.CLIENT)             -- check each sound loads once; one that does not plays its fallback (0: play every id as given)
-Define("snd_acousticSim", true, FCVAR.CLIENT)             -- per-emitter/listener acoustic sim
+Define("snd_acousticSim", true, FCVAR.CLIENT)             -- per-emitter/listener acoustic sim (Roblox's own; off on world sounds while snd_raytrace is on)
+Define("snd_delay", true, FCVAR.CLIENT)                   -- sounds arrive late by their distance, at snd_speed (Player/SoundSpace)
+Define("snd_speed", 1125, FCVAR.CLIENT)                   -- the speed of sound, studs a second
+Define("snd_raytrace", true, FCVAR.CLIENT)                -- rays to each sound: quieter and duller through walls, less if it comes round a corner or a door
+Define("snd_reverb", true, FCVAR.CLIENT)                  -- a reverb on all you hear, shaped to the room round you
+Define("snd_distant", true, FCVAR.CLIENT)                 -- gunshots past their range are heard as distant gunfire, with an echo outdoors
 
 -- Whether Sounds authored in a model are converted to the Advanced Audio API
 -- at runtime, so they go through the acoustic simulation rather than Roblox's

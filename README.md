@@ -376,6 +376,30 @@ have a **scope** on alt fire: zoom levels, an overlay picture of its own (or
 an iron sight with none), slower aim, tighter spread, scope animations, and
 the crosshair hidden while in. See [docs/BULLETS.md](docs/BULLETS.md).
 
+## Sound
+
+Sounds in the world reach you the way sound does (`Player/SoundSpace`):
+
+- **They take time:** far sounds arrive late, at `snd_speed` (1125 studs a
+  second): a shot 600 studs off is heard half a second after it.
+- **Walls muffle them:** a ray from your ear counts the walls in the way;
+  each makes it quieter and duller. Blocked, it looks for a way round --
+  points near the sound, and near you, that see the other end (a door, a
+  corner) -- and through one it is only a little muffled.
+- **The room echoes:** rays from your ear, a few times a second, find how
+  closed in you are and how big the space is; a reverb on everything you
+  hear follows it, long in a hall and near dry outdoors.
+- **Distant gunfire:** a gunshot (`fire_...`, or `gunshot = true`) carries
+  past its range out to its `reach` (three times its range) and is heard
+  dull and thin there -- or as its own `<key>_distant` sound (`distant =
+  "<key>"` names another) -- with an echo outdoors that comes later the
+  further off it was.
+- A round's whiz is not delayed: it arrives with the round.
+
+Each can be turned off in Settings > Audio (`snd_delay`, `snd_raytrace`,
+`snd_reverb`, `snd_distant`). Roblox's own acoustic simulation
+(`snd_acousticSim`) stays off for world sounds while `snd_raytrace` is on.
+
 ## Water
 
 Tag a part `Water` (or use Terrain water) and it is swimmable, Source-style:

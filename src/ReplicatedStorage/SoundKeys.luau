@@ -209,6 +209,36 @@ for name, step in pairs(SoundKeys.MaterialSteps) do
 	if ok and material then SoundKeys.MaterialStep[material] = key end
 end
 
+-- GUNSHOTS carry: past their range they are still heard, as DISTANT
+-- gunfire (Player/Sounds, Player/SoundSpace), out to their `reach` -- three
+-- times the range unless a def says (up to 2000 studs). A gunshot is a key
+-- named fire_..., or a def with gunshot = true. `distant = "<key>"` names a
+-- sound to play past its range instead (else <key>_distant, if there is
+-- one; else this one, muffled by the distance).
+function SoundKeys.IsGunshot(key)
+	local def = SoundKeys.Defs[key]
+	if def and def.gunshot ~= nil then return def.gunshot == true end
+	return type(key) == "string" and key:sub(1, 5) == "fire_"
+end
+
+-- How far away a sound is still heard at all.
+function SoundKeys.Reach(key)
+	local def = SoundKeys.Defs[key]
+	if not def then return 0 end
+	local range = tonumber(def.range) or 60
+	if tonumber(def.reach) then return math.max(tonumber(def.reach), range) end
+	if SoundKeys.IsGunshot(key) then return math.min(range * 3, 2000) end
+	return range
+end
+
+-- The sound a gunshot is heard as from past its range, or nil (itself).
+function SoundKeys.DistantOf(key)
+	local def = SoundKeys.Defs[key]
+	if def and type(def.distant) == "string" and SoundKeys.Defs[def.distant] then return def.distant end
+	if type(key) == "string" and SoundKeys.Defs[key .. "_distant"] then return key .. "_distant" end
+	return nil
+end
+
 -- Sprinting: the material's `_sprint` key, when there is one.
 function SoundKeys.StepFor(material, sprinting)
 	local key = (material and SoundKeys.MaterialStep[material]) or "step_default"
@@ -266,6 +296,7 @@ end
 
 local MAX_IDS = 16
 local FIELDS = { ids = true, id = true, volume = true, range = true, loop = true,
+	reach = true, distant = true, gunshot = true,
 	rate = true, fallback = true, replaces = true, note = true, weapon = true }
 
 local function cleanId(v)
@@ -315,6 +346,9 @@ function SoundKeys.Clean(def)
 		loop = def.loop == true or nil,
 		rate = def.rate ~= nil and math.clamp(tonumber(def.rate) or 1, 0.25, 4) or nil,
 		fallback = type(def.fallback) == "string" and def.fallback or nil,
+		reach = tonumber(def.reach) and math.clamp(tonumber(def.reach), 1, 4000) or nil,
+		distant = type(def.distant) == "string" and def.distant or nil,
+		gunshot = type(def.gunshot) == "boolean" and def.gunshot or nil,
 		weapon = type(def.weapon) == "boolean" and def.weapon or nil,   -- follows the Weapons volume when heard from others
 	}, notes
 end

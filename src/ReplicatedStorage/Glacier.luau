@@ -1033,7 +1033,8 @@ function Glacier.SoundKeyAt(key, position, pitch)
 	if not def or typeof(position) ~= "Vector3" then return false end
 	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
 	if not remote then return false, "SoundFX remote missing" end
-	local cull = (def.range or 200) * 1.25
+	-- Out to its reach: a gunshot carries past its range (SoundKeys.Reach).
+	local cull = (SoundKeys.Reach(key) or def.range or 200) * 1.25
 	pitch = tonumber(pitch) or (0.96 + math.random() * 0.08)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local puppet = Glacier.PuppetOf(plr)

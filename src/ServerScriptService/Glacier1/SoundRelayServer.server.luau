@@ -155,7 +155,9 @@ local function relayShot(sender, key, _claimed, pitch, volScale)
 	pitch = number(pitch, 1, 0.5, 2)
 	volScale = number(volScale, 1, 0, 1)
 
-	forListeners(sender, position, def.range, function(other)
+	-- Out to its REACH: a gunshot is heard past its range, as distant
+	-- gunfire (SoundKeys.Reach).
+	forListeners(sender, position, SoundKeys.Reach(key), function(other)
 		remote:FireClient(other, "shot", key, position, pitch, volScale)
 	end)
 end

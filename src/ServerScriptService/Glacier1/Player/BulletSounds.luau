@@ -97,7 +97,8 @@ function BulletSounds.PassBy(from, to, round)
 	local now = GameClock.Now()
 	if now - lastWhiz < WHIZ_GAP or math.random() > WHIZ_CHANCE then return end
 	lastWhiz = now
-	Sounds.PlayAt("bullet_whiz", nearest, 0.95 + math.random() * 0.13, 1 - 0.4 * (miss / WHIZ_RADIUS))
+	-- At once: a round's whiz arrives with the round, not at the speed of sound.
+	Sounds.PlayAt("bullet_whiz", nearest, 0.95 + math.random() * 0.13, 1 - 0.4 * (miss / WHIZ_RADIUS), { now = true })
 end
 
 return BulletSounds

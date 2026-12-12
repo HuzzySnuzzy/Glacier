@@ -1543,7 +1543,11 @@ toggle("snd_hitsound", "Hit sound", "A tone when you damage someone.")
 slider("snd_hitsound_volume", "Hit sound volume", "How loud that tone is.", 0, 1, 0.05, pct, { parse = parsePct, needs = "snd_hitsound" })
 section("World")
 toggle("cl_npcFootsteps", "NPC footsteps", "Hear NPCs walk, on each floor's own sound, as you hear players.")
-toggle("snd_acousticSim", "Acoustic simulation", "Walls muffle sound and rooms echo, worked out from the geometry around each sound.", { keywords = "reverb occlusion echo" })
+toggle("snd_raytrace", "Sound through walls", "Sounds behind walls come through quieter and duller, and less so when they can get round a corner or through a door to you.", { keywords = "occlusion muffle raytrace ray" })
+toggle("snd_reverb", "Room echo", "Everything you hear echoes like the space you are in: long in a hall, short in a corridor, near dry in the open.", { keywords = "reverb room echo" })
+toggle("snd_delay", "Sound takes time", "Far sounds arrive late, as at the speed of sound: a shot 600 studs away is heard half a second after it.", { keywords = "delay speed of sound" })
+toggle("snd_distant", "Distant gunfire", "Gunshots past their normal range are still heard, dull and thin, with an echo outdoors.", { keywords = "distant gunfire echo far" })
+toggle("snd_acousticSim", "Roblox acoustic simulation", "Roblox's own muffling and echo. For sounds in the world it is off while Sound through walls is on, so the two do not double up.", { keywords = "reverb occlusion echo" })
 
 ----------------------------------------------------------------- SYSTEM
 group("System")

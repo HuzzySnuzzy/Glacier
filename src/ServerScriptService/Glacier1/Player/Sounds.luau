@@ -37,6 +37,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
 local State = require(script.Parent.State)
+local SoundSpace = require(script.Parent.SoundSpace)
 
 local Sounds = {}
 
@@ -293,26 +294,101 @@ local function acquireWorld(range)
 	return slot
 end
 
+-- Where you hear from: the camera (the listener is on it).
+local function earPos()
+	local cam = Workspace.CurrentCamera
+	return cam and cam.CFrame.Position or nil
+end
+
+-- A slot's filter and echo, set for one sound: a cutoff (Hz) or none, an
+-- echo { delay, wet } or none.
+local function shape(slot, cutoff, echo)
+	if slot.filter then
+		pcall(function()
+			slot.filter.Bypass = cutoff == nil
+			if cutoff then slot.filter.Frequency = math.clamp(cutoff, 200, 20000) end
+		end)
+	end
+	if slot.echo then
+		pcall(function()
+			slot.echo.Bypass = echo == nil
+			if echo then
+				slot.echo.DelayTime = echo.delay
+				slot.echo.WetLevel = echo.wet
+				slot.echo.DryLevel = 0
+				slot.echo.Feedback = 0.3
+			end
+		end)
+	end
+	-- Ours does what the engine's acoustic simulation would: not both.
+	trySet(slot.emitter, "AcousticSimulationEnabled",
+		Config.snd_acousticSim ~= false and Config.snd_raytrace == false)
+end
+
 -- Plays a keyed sound at a world position. Used by the relay handler, and
 -- available directly for anything detached (grenade bounce, bullet impact).
-function Sounds.PlayAt(key, position, pitch, volScale)
+--
+-- On its way to you (Player/SoundSpace): it arrives late by the distance
+-- (snd_delay), quieter and duller through walls unless it comes round
+-- (snd_raytrace), and a gunshot past its range is heard as distant gunfire
+-- (snd_distant). opts.now: no delay (a round's whiz arrives with the round).
+function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	if not worldPool[1] then return end
 	if Config.cl_soundsEnabled == false then return end
+	if typeof(position) ~= "Vector3" then return end
+
+	local baseDef = SoundKeys.Defs[key]
+	local ear = earPos()
+	local distance = ear and (position - ear).Magnitude or 0
+	local range = baseDef and baseDef.range or 60
+
+	-- DISTANT GUNFIRE: past its range, its distant sound or itself made dull.
+	local far = nil
+	local curve = range
+	if ear and baseDef and SoundKeys.IsGunshot(key) then
+		far = SoundSpace.Distant(distance, range)
+		if far then
+			curve = SoundKeys.Reach(key)
+			local variant = SoundKeys.DistantOf(key)
+			if variant then
+				key = variant
+				far.cutoff = nil   -- it already sounds far
+			end
+		end
+	end
 
 	local id, def, usedKey = pickSample(key)
 	if not id then return end
+	if not far then curve = def.range end
 
-	local slot = acquireWorld(def.range)
-	slot.att.Position = position
+	local path = (ear and distance > 2) and SoundSpace.Path(position, ear) or nil
+	local gain = (path and path.gain or 1) * (far and far.gain or 1)
+	local cutoff = path and path.cutoff or nil
+	if far and far.cutoff then cutoff = cutoff and math.min(cutoff, far.cutoff) or far.cutoff end
+	local echo = far and far.echo or nil
+	local volume = math.clamp(def.volume * (volScale or 1) * (Config.volume or 1) * gain, 0, 10)
+	local speed = scaled(math.clamp(pitch or 1, 0.05, 20))
 
-	local p = slot.player
-	p:Stop()
-	p.Asset = id
-	p.Volume = math.clamp(
-		def.volume * (volScale or 1) * (Config.volume or 1), 0, 10)
-	p.PlaybackSpeed = scaled(math.clamp(pitch or 1, 0.05, 20))
-	p.TimePosition = 0
-	playWhenReady(p)
+	local function start()
+		local slot = acquireWorld(curve)
+		slot.att.Position = position
+		shape(slot, cutoff, echo)
+		local p = slot.player
+		p:Stop()
+		p.Asset = id
+		p.Volume = volume
+		p.PlaybackSpeed = speed
+		p.TimePosition = 0
+		playWhenReady(p)
+	end
+
+	-- THE TIME IT TAKES to get here, slowed with the game (host_timescale).
+	local delay = (ear and not (opts and opts.now)) and SoundSpace.Delay(position, ear) or 0
+	if delay > 0.02 then
+		task.delay(delay / math.max(State.timeScale or 1, 0.05), start)
+	else
+		start()
+	end
 	return id, usedKey
 end
 
@@ -474,6 +550,24 @@ function Sounds.Init()
 	trySet(listener, "AcousticSimulationEnabled", Config.snd_acousticSim ~= false)
 	listener.Parent = Workspace.CurrentCamera
 
+	-- THE ROOM YOU ARE IN (Player/SoundSpace): a reverb on all you hear,
+	-- shaped to the space round you, between the listener and the rest.
+	local heard = listener
+	local okReverb, reverb = pcall(function()
+		local r = Instance.new("AudioReverb")
+		r.Name = "Room"
+		r.WetLevel = -60
+		r.DryLevel = 0
+		r.Bypass = Config.snd_reverb == false
+		return r
+	end)
+	if okReverb and reverb then
+		reverb.Parent = graph
+		wire(listener, reverb)
+		heard = reverb
+		SoundSpace.SetReverb(reverb)
+	end
+
 	-- UNDER WATER, everything you hear goes through a low-pass on its way
 	-- out, bypassed while your view is dry (Sounds.SetUnderwater). Wired
 	-- straight through if this client cannot make one.
@@ -488,10 +582,10 @@ function Sounds.Init()
 	if ok and filter then
 		underwater = filter
 		underwater.Parent = graph
-		wire(listener, underwater)
+		wire(heard, underwater)
 		wire(underwater, deviceOut)
 	else
-		wire(listener, deviceOut)
+		wire(heard, deviceOut)
 	end
 
 	-- ---- body emitter ----
@@ -552,9 +646,33 @@ function Sounds.Init()
 		p.Name = "WorldSfx" .. i
 		p.Volume = 1
 		p.Parent = graph
-		wire(p, em)
 
-		worldPool[i] = {att = att, emitter = em, player = p, range = 90}
+		-- Player -> muffle -> echo -> emitter (Player/SoundSpace), each
+		-- bypassed until a sound needs it; straight through if this client
+		-- cannot make them.
+		local okFx, lowpass, echo = pcall(function()
+			local f = Instance.new("AudioFilter")
+			f.Name = "Muffle" .. i
+			f.FilterType = Enum.AudioFilterType.Lowpass12dB
+			f.Frequency = 20000
+			f.Bypass = true
+			local e = Instance.new("AudioEcho")
+			e.Name = "Echo" .. i
+			e.Bypass = true
+			return f, e
+		end)
+		if okFx and lowpass and echo then
+			lowpass.Parent = graph
+			echo.Parent = graph
+			wire(p, lowpass)
+			wire(lowpass, echo)
+			wire(echo, em)
+		else
+			lowpass, echo = nil, nil
+			wire(p, em)
+		end
+
+		worldPool[i] = {att = att, emitter = em, player = p, range = 90, filter = lowpass, echo = echo}
 	end
 
 	-- ---- relay receiver ----
@@ -1002,6 +1120,8 @@ function Sounds.Update(deltaTime)
 
 	followBody()
 	sweepNpcSteps()
+	-- The room round you, for the reverb on all you hear (Player/SoundSpace).
+	SoundSpace.Update(deltaTime, earPos())
 
 	local vel = State.velocity or Vector3.zero
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
