@@ -16,7 +16,10 @@ concrete walls, an explosive barrel whose Behavior hurts whoever is near and
 sets off the props in reach, a moon and a sun (`TimeTargets`) whose
 Behaviors ease the lighting to night or day when shot, a bullet whiz test
 (`WhizTest`: stand on the pad, +use the button, and the box down range fires
-12 harmless rounds just past your head through `Glacier.WeaponServer.ShootFrom`), and a light switch, a swinging door, a med
+12 harmless rounds just past your head through `Glacier.WeaponServer.ShootFrom`;
+Closer / Farther move the box from 20 to 420 studs away, and Gunfire plays
+an AK-47's shot from the box with each round -- the test's `Distance` and
+`Gunfire` attributes), and a light switch, a swinging door, a med
 station (UseCooldown), a repair console that mends everything broken, an
 armory button that drops one of every weapon on the floor in front of it, a
 trade-in that takes a Glock for an AK-47 (`UseConsumes`), and a jammed gate

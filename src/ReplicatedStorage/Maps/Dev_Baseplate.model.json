@@ -6996,7 +6996,7 @@
                           0.95,
                           0.95
                         ],
-                        "Text": "BULLET WHIZ TEST -- stand on the pad and +use the button: the box down range fires 12 harmless rounds just past your head."
+                        "Text": "BULLET WHIZ TEST -- stand on the pad and +use Fire: the box down range fires 12 harmless rounds just past your head. Closer / Farther move the box (20 to 420 studs); Gunfire plays an AK-47's shot with each round."
                       }
                     }
                   ]
@@ -7144,7 +7144,7 @@
                   "name": "Behavior",
                   "className": "ModuleScript",
                   "properties": {
-                    "Source": "-- Behavior: the BULLET WHIZ TEST (Dev_Baseplate). +use it and the box down\n-- range fires a burst of rounds that just miss your head -- a couple of\n-- studs to one side or over it -- so you hear them whiz by (Player/\n-- BulletSounds). They do no damage and go through players anyway.\nlocal SHOTS = 12\nlocal GAP = 0.18            -- seconds between rounds\nlocal STATS = { name = \"WhizTest\", damage = 0, range = 400, spread = 0 }\n\nlocal function headOf(G, plr)\n\tlocal root = G.PositionOf(plr, \"player\")\n\treturn root and root + Vector3.new(0, 1.6, 0) or nil\nend\n\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G, plr, button = ctx.Glacier, ctx.player, ctx.instance\n\t\t\tlocal ws = G.WeaponServer\n\t\t\tlocal turret = button.Parent and button.Parent:FindFirstChild(\"WhizTurret\")\n\t\t\tlocal box = turret and turret:FindFirstChild(\"Box\")\n\t\t\tif not (plr and ws and ws.ShootFrom and box) or button:GetAttribute(\"Busy\") then return end\n\t\t\tbutton:SetAttribute(\"Busy\", true)\n\t\t\tbutton:SetAttribute(\"UseVerb\", \"Firing...\")\n\t\t\ttask.spawn(function()\n\t\t\t\tfor _ = 1, SHOTS do\n\t\t\t\t\tlocal head = headOf(G, plr)\n\t\t\t\t\tif not head then break end\n\t\t\t\t\tlocal from = box.Position\n\t\t\t\t\tlocal toward = (head - from).Unit\n\t\t\t\t\tlocal side = toward:Cross(Vector3.yAxis)\n\t\t\t\t\tif side.Magnitude < 1e-3 then side = Vector3.xAxis end\n\t\t\t\t\tside = side.Unit\n\t\t\t\t\t-- Past the head: 1.5 to 3 studs to either side, and up to 1.5 over.\n\t\t\t\t\tlocal miss = side * ((math.random() < 0.5 and -1 or 1) * (1.5 + math.random() * 1.5))\n\t\t\t\t\t\t+ Vector3.new(0, math.random() * 1.5, 0)\n\t\t\t\t\tws.ShootFrom(turret, STATS.name, from, (head + miss - from).Unit,\n\t\t\t\t\t\t{ damage = 0, noPlayers = true, stats = STATS })\n\t\t\t\t\ttask.wait(GAP)\n\t\t\t\tend\n\t\t\t\tbutton:SetAttribute(\"Busy\", nil)\n\t\t\t\tbutton:SetAttribute(\"UseVerb\", \"Fire\")\n\t\t\tend)\n\t\tend,\n\t},\n}\n"
+                    "Source": "-- Behavior: the BULLET WHIZ TEST (Dev_Baseplate). +use it and the box down\n-- range fires a burst of rounds that just miss your head -- a couple of\n-- studs to one side or over it -- so you hear them whiz by (Player/\n-- BulletSounds). They do no damage and go through players anyway.\n--\n-- The buttons beside it set the test up (attributes on the WhizTest model):\n--   Distance  studs from the pad to the box (Closer / Farther)\n--   Gunfire   each round also fires an AK-47's sound from the box, heard as\n--             a real one is: late by the distance, distant past its range\nlocal SHOTS = 12\nlocal GAP = 0.15            -- seconds between rounds\n\nlocal function headOf(G, plr)\n\tlocal root = G.PositionOf(plr, \"player\")\n\treturn root and root + Vector3.new(0, 1.6, 0) or nil\nend\n\nreturn {\n\tserver = {\n\t\tOnUse = function(ctx)\n\t\t\tlocal G, plr, button = ctx.Glacier, ctx.player, ctx.instance\n\t\t\tlocal test = button.Parent\n\t\t\tlocal ws = G.WeaponServer\n\t\t\tlocal turret = test and test:FindFirstChild(\"WhizTurret\")\n\t\t\tlocal box = turret and turret:FindFirstChild(\"Box\")\n\t\t\tif not (plr and ws and ws.ShootFrom and box) or button:GetAttribute(\"Busy\") then return end\n\t\t\tlocal distance = tonumber(test:GetAttribute(\"Distance\")) or 40\n\t\t\tlocal gunfire = test:GetAttribute(\"Gunfire\") ~= false\n\t\t\tlocal stats = { name = \"WhizTest\", damage = 0, range = distance + 150, spread = 0 }\n\t\t\tbutton:SetAttribute(\"Busy\", true)\n\t\t\tbutton:SetAttribute(\"UseVerb\", \"Firing...\")\n\t\t\ttask.spawn(function()\n\t\t\t\tfor _ = 1, SHOTS do\n\t\t\t\t\tlocal head = headOf(G, plr)\n\t\t\t\t\tif not head then break end\n\t\t\t\t\tlocal from = box.Position\n\t\t\t\t\tlocal toward = (head - from).Unit\n\t\t\t\t\tlocal side = toward:Cross(Vector3.yAxis)\n\t\t\t\t\tif side.Magnitude < 1e-3 then side = Vector3.xAxis end\n\t\t\t\t\tside = side.Unit\n\t\t\t\t\t-- Past the head: 1.5 to 3 studs to either side, and up to 1.5 over.\n\t\t\t\t\tlocal miss = side * ((math.random() < 0.5 and -1 or 1) * (1.5 + math.random() * 1.5))\n\t\t\t\t\t\t+ Vector3.new(0, math.random() * 1.5, 0)\n\t\t\t\t\tif gunfire then G.SoundKeyAt(\"fire_ak47\", from, 0.97 + math.random() * 0.06) end\n\t\t\t\t\tws.ShootFrom(turret, stats.name, from, (head + miss - from).Unit,\n\t\t\t\t\t\t{ damage = 0, noPlayers = true, stats = stats })\n\t\t\t\t\ttask.wait(GAP)\n\t\t\t\tend\n\t\t\t\tbutton:SetAttribute(\"Busy\", nil)\n\t\t\t\tbutton:SetAttribute(\"UseVerb\", \"Fire\")\n\t\t\tend)\n\t\tend,\n\t},\n}\n"
                   }
                 }
               ],
@@ -7152,6 +7152,200 @@
                 "UseVerb": "Fire",
                 "UseLabel": "Whiz test"
               }
+            },
+            {
+              "name": "Closer",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [
+                  1,
+                  3.5,
+                  2
+                ],
+                "CFrame": {
+                  "CFrame": {
+                    "position": [
+                      -100,
+                      1.75,
+                      -73
+                    ],
+                    "orientation": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        1
+                      ]
+                    ]
+                  }
+                },
+                "Color": [
+                  0.25,
+                  0.45,
+                  0.75
+                ],
+                "Material": "DiamondPlate",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "Tags": {
+                  "Tags": [
+                    "GlacierUse"
+                  ]
+                }
+              },
+              "attributes": {
+                "UseVerb": "Closer",
+                "UseLabel": "Whiz range: 40 studs",
+                "Step": -1
+              },
+              "children": [
+                {
+                  "name": "Behavior",
+                  "className": "ModuleScript",
+                  "properties": {
+                    "Source": "-- Behavior: the WHIZ TEST'S RANGE (Dev_Baseplate). Closer and Farther (the\n-- button's Step, -1 or 1) move the box down range to the next distance from\n-- the pad; the box's label shows it. Not while it is firing.\nlocal DISTANCES = { 20, 40, 80, 150, 300, 420 }   -- 420: the baseplate's edge\n\nlocal function apply(test, distance)\n\tlocal pad = test:FindFirstChild(\"Pad\")\n\tlocal turret = test:FindFirstChild(\"WhizTurret\")\n\tlocal box = turret and turret:FindFirstChild(\"Box\")\n\tif not (pad and box) then return end\n\tlocal dz = (pad.Position.Z - distance) - box.Position.Z\n\tfor _, part in ipairs(turret:GetDescendants()) do\n\t\tif part:IsA(\"BasePart\") then part.CFrame += Vector3.new(0, 0, dz) end\n\tend\n\ttest:SetAttribute(\"Distance\", distance)\n\tlocal gui = box:FindFirstChild(\"Range\")\n\tlocal text = gui and gui:FindFirstChild(\"Text\")\n\tif text then text.Text = distance .. \" studs\" end\n\tfor _, b in ipairs(test:GetChildren()) do\n\t\tif b:GetAttribute(\"Step\") then\n\t\t\tb:SetAttribute(\"UseLabel\", (\"Whiz range: %d studs\"):format(distance))\n\t\tend\n\tend\nend\n\nlocal function nearest(distance)\n\tlocal best = 1\n\tfor i, d in ipairs(DISTANCES) do\n\t\tif math.abs(d - distance) < math.abs(DISTANCES[best] - distance) then best = i end\n\tend\n\treturn best\nend\n\nreturn {\n\tserver = {\n\t\tInit = function(ctx)\n\t\t\tlocal test = ctx.instance.Parent\n\t\t\tapply(test, tonumber(test:GetAttribute(\"Distance\")) or 40)\n\t\tend,\n\n\t\tOnUse = function(ctx)\n\t\t\tlocal button, test = ctx.instance, ctx.instance.Parent\n\t\t\tlocal fire = test:FindFirstChild(\"Button\")\n\t\t\tif fire and fire:GetAttribute(\"Busy\") then return end\n\t\t\tlocal step = tonumber(button:GetAttribute(\"Step\")) or 1\n\t\t\tlocal i = math.clamp(nearest(tonumber(test:GetAttribute(\"Distance\")) or 40) + step, 1, #DISTANCES)\n\t\t\tapply(test, DISTANCES[i])\n\t\tend,\n\t},\n}\n"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Farther",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [
+                  1,
+                  3.5,
+                  2
+                ],
+                "CFrame": {
+                  "CFrame": {
+                    "position": [
+                      -100,
+                      1.75,
+                      -70
+                    ],
+                    "orientation": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        1
+                      ]
+                    ]
+                  }
+                },
+                "Color": [
+                  0.25,
+                  0.45,
+                  0.75
+                ],
+                "Material": "DiamondPlate",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "Tags": {
+                  "Tags": [
+                    "GlacierUse"
+                  ]
+                }
+              },
+              "attributes": {
+                "UseVerb": "Farther",
+                "UseLabel": "Whiz range: 40 studs",
+                "Step": 1
+              },
+              "children": [
+                {
+                  "name": "Behavior",
+                  "className": "ModuleScript",
+                  "properties": {
+                    "Source": "-- Behavior: the WHIZ TEST'S RANGE (Dev_Baseplate). Closer and Farther (the\n-- button's Step, -1 or 1) move the box down range to the next distance from\n-- the pad; the box's label shows it. Not while it is firing.\nlocal DISTANCES = { 20, 40, 80, 150, 300, 420 }   -- 420: the baseplate's edge\n\nlocal function apply(test, distance)\n\tlocal pad = test:FindFirstChild(\"Pad\")\n\tlocal turret = test:FindFirstChild(\"WhizTurret\")\n\tlocal box = turret and turret:FindFirstChild(\"Box\")\n\tif not (pad and box) then return end\n\tlocal dz = (pad.Position.Z - distance) - box.Position.Z\n\tfor _, part in ipairs(turret:GetDescendants()) do\n\t\tif part:IsA(\"BasePart\") then part.CFrame += Vector3.new(0, 0, dz) end\n\tend\n\ttest:SetAttribute(\"Distance\", distance)\n\tlocal gui = box:FindFirstChild(\"Range\")\n\tlocal text = gui and gui:FindFirstChild(\"Text\")\n\tif text then text.Text = distance .. \" studs\" end\n\tfor _, b in ipairs(test:GetChildren()) do\n\t\tif b:GetAttribute(\"Step\") then\n\t\t\tb:SetAttribute(\"UseLabel\", (\"Whiz range: %d studs\"):format(distance))\n\t\tend\n\tend\nend\n\nlocal function nearest(distance)\n\tlocal best = 1\n\tfor i, d in ipairs(DISTANCES) do\n\t\tif math.abs(d - distance) < math.abs(DISTANCES[best] - distance) then best = i end\n\tend\n\treturn best\nend\n\nreturn {\n\tserver = {\n\t\tInit = function(ctx)\n\t\t\tlocal test = ctx.instance.Parent\n\t\t\tapply(test, tonumber(test:GetAttribute(\"Distance\")) or 40)\n\t\tend,\n\n\t\tOnUse = function(ctx)\n\t\t\tlocal button, test = ctx.instance, ctx.instance.Parent\n\t\t\tlocal fire = test:FindFirstChild(\"Button\")\n\t\t\tif fire and fire:GetAttribute(\"Busy\") then return end\n\t\t\tlocal step = tonumber(button:GetAttribute(\"Step\")) or 1\n\t\t\tlocal i = math.clamp(nearest(tonumber(test:GetAttribute(\"Distance\")) or 40) + step, 1, #DISTANCES)\n\t\t\tapply(test, DISTANCES[i])\n\t\tend,\n\t},\n}\n"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Gunfire",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [
+                  1,
+                  3.5,
+                  2
+                ],
+                "CFrame": {
+                  "CFrame": {
+                    "position": [
+                      -100,
+                      1.75,
+                      -67
+                    ],
+                    "orientation": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        1
+                      ]
+                    ]
+                  }
+                },
+                "Color": [
+                  0.35,
+                  0.78,
+                  0.43
+                ],
+                "Material": "DiamondPlate",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "Tags": {
+                  "Tags": [
+                    "GlacierUse"
+                  ]
+                }
+              },
+              "attributes": {
+                "UseVerb": "Turn off",
+                "UseLabel": "AK-47 gunfire: on"
+              },
+              "children": [
+                {
+                  "name": "Behavior",
+                  "className": "ModuleScript",
+                  "properties": {
+                    "Source": "-- Behavior: the WHIZ TEST'S GUNFIRE switch (Dev_Baseplate). On, each round\n-- the box fires also plays an AK-47's shot from it (fire_ak47): late by the\n-- distance, through the sound engine (Player/SoundSpace) like any other.\nlocal function show(test, button, on)\n\ttest:SetAttribute(\"Gunfire\", on)\n\tbutton:SetAttribute(\"UseVerb\", on and \"Turn off\" or \"Turn on\")\n\tbutton:SetAttribute(\"UseLabel\", on and \"AK-47 gunfire: on\" or \"AK-47 gunfire: off\")\n\tbutton.Color = on and Color3.fromRGB(90, 200, 110) or Color3.fromRGB(220, 80, 70)\nend\n\nreturn {\n\tserver = {\n\t\tInit = function(ctx)\n\t\t\tshow(ctx.instance.Parent, ctx.instance, ctx.instance.Parent:GetAttribute(\"Gunfire\") ~= false)\n\t\tend,\n\n\t\tOnUse = function(ctx)\n\t\t\tlocal test = ctx.instance.Parent\n\t\t\tshow(test, ctx.instance, test:GetAttribute(\"Gunfire\") == false)\n\t\tend,\n\t},\n}\n"
+                  }
+                }
+              ]
             },
             {
               "name": "WhizTurret",
@@ -7247,11 +7441,77 @@
                     "Material": "Metal",
                     "TopSurface": "Smooth",
                     "BottomSurface": "Smooth"
-                  }
+                  },
+                  "children": [
+                    {
+                      "name": "Range",
+                      "className": "BillboardGui",
+                      "properties": {
+                        "Size": {
+                          "UDim2": [
+                            [
+                              0,
+                              170
+                            ],
+                            [
+                              0,
+                              44
+                            ]
+                          ]
+                        },
+                        "StudsOffset": [
+                          0,
+                          2.6,
+                          0
+                        ],
+                        "MaxDistance": 2000,
+                        "LightInfluence": 0,
+                        "AlwaysOnTop": false
+                      },
+                      "children": [
+                        {
+                          "name": "Text",
+                          "className": "TextLabel",
+                          "properties": {
+                            "Size": {
+                              "UDim2": [
+                                [
+                                  1,
+                                  0
+                                ],
+                                [
+                                  1,
+                                  0
+                                ]
+                              ]
+                            },
+                            "BackgroundColor3": [
+                              0.08,
+                              0.09,
+                              0.11
+                            ],
+                            "BackgroundTransparency": 0.25,
+                            "TextScaled": true,
+                            "Font": "GothamBold",
+                            "TextColor3": [
+                              0.98,
+                              0.85,
+                              0.3
+                            ],
+                            "Text": "40 studs"
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
-          ]
+          ],
+          "attributes": {
+            "Distance": 40,
+            "Gunfire": true
+          }
         }
       ]
     },
@@ -24575,7 +24835,7 @@
                       ]
                     },
                     "BackgroundTransparency": 1,
-                    "Text": "RESET   \u00b7   +10 MATERIALS   \u00b7   SEND ZEDS   \u00b7   BE AN ENGINEER   \u00b7   PLACE MY STATION   \u00b7   MARK MY SITES",
+                    "Text": "RESET   ·   +10 MATERIALS   ·   SEND ZEDS   ·   BE AN ENGINEER   ·   PLACE MY STATION   ·   MARK MY SITES",
                     "TextScaled": true,
                     "Font": "GothamBold",
                     "TextColor3": [
