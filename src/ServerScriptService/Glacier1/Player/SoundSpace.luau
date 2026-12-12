@@ -373,14 +373,17 @@ end
 --------------------------------------------------------------------
 -- How a gunshot `distance` away, `range` its own, is heard: nil (near), or
 -- { cutoff, gain, echo = { delay, wet } | nil }.
-function SoundSpace.Distant(distance, range)
+function SoundSpace.Distant(distance, range, reach)
 	if Config.snd_distant == false then return nil end
 	local from = range * 0.6
 	if distance <= from then return nil end
-	local t = math.clamp((distance - from) / math.max(range * 2.4, 1), 0, 1)
+	reach = math.max(tonumber(reach) or range * 3, from + 1)
+	-- Duller with the distance, as the air takes the highs first; the
+	-- loudness itself falls off along the gunshot's curve (Player/Sounds).
+	local t = math.clamp((distance - from) / (reach - from), 0, 1)
 	local out = {
-		cutoff = lerp(6000, 900, t),
-		gain = lerp(1, 0.55, t),
+		cutoff = lerp(7000, 1500, t),
+		gain = lerp(1, 0.8, t),
 	}
 	-- Outdoors, off hills and buildings: an echo that comes later the
 	-- further away the shot was.

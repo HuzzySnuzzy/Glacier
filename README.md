@@ -389,11 +389,13 @@ Sounds in the world reach you the way sound does (`Player/SoundSpace`):
 - **The room echoes:** rays from your ear, a few times a second, find how
   closed in you are and how big the space is; a reverb on everything you
   hear follows it, long in a hall and near dry outdoors.
-- **Distant gunfire:** a gunshot (`fire_...`, or `gunshot = true`) carries
-  past its range out to its `reach` (three times its range) and is heard
-  dull and thin there -- or as its own `<key>_distant` sound (`distant =
-  "<key>"` names another) -- with an echo outdoors that comes later the
-  further off it was.
+- **Distant gunfire:** a gunshot (`fire_...` in any case, or `gunshot =
+  true`; `gunshot = false` for one that is not, a knife's swing) carries
+  past its range, fading slowly out to its `reach` (seven times its range,
+  up to 5000 studs, or the def's `reach`), duller the further off -- or as
+  its own `<key>_distant` sound (`distant = "<key>"` names another). With no
+  distant sound, or one that will not load, it is the shot itself. Outdoors
+  an echo follows, later the further off it was.
 - A round's whiz, or its crack if it is faster than sound, is not delayed:
   it arrives with the round, before the shot that fired it.
 - **Never from inside a part:** a sound placed inside something solid -- a

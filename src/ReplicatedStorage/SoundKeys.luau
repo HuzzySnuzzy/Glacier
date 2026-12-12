@@ -113,7 +113,7 @@ SoundKeys.Defs = {
 	fire_ak47 = { ids = {"rbxassetid://76827549463931"}, volume = 0.85, range = 300 },
 	fire_M4A1 = { ids = {"rbxassetid://18511610136"}, volume = 0.85, range = 250 },
 	fire_USP = { ids = {"rbxassetid://118438076092471"}, volume = 0.85, range = 250 },
-	fire_Knife = { ids = {"rbxassetid://118786671060829"}, volume = 0.85, range = 50 },
+	fire_Knife = { ids = {"rbxassetid://118786671060829"}, volume = 0.85, range = 50, gunshot = false },   -- a swing: does not carry
 	fire_glock = { ids = {"rbxassetid://139943212269145"}, volume = 0.85, range = 300 },
 	fire_Non = { ids = {"rbxassetid://118786671060829"}, volume = 0.85, range = 150 },
 	fire_flintlock = { ids = {"rbxassetid://130315587754040"}, volume = 0.85, range = 250 },
@@ -215,15 +215,17 @@ for name, step in pairs(SoundKeys.MaterialSteps) do
 end
 
 -- GUNSHOTS carry: past their range they are still heard, as DISTANT
--- gunfire (Player/Sounds, Player/SoundSpace), out to their `reach` -- three
--- times the range unless a def says (up to 2000 studs). A gunshot is a key
--- named fire_..., or a def with gunshot = true. `distant = "<key>"` names a
--- sound to play past its range instead (else <key>_distant, if there is
--- one; else this one, muffled by the distance).
+-- gunfire (Player/Sounds, Player/SoundSpace), fading slowly out to their
+-- `reach` -- seven times the range unless a def says (up to 5000 studs). A
+-- gunshot is a key named fire_... (any case), or a def with gunshot = true
+-- (gunshot = false: one that is not, a knife's swing). `distant = "<key>"`
+-- names a sound to play past its range instead (else <key>_distant, if
+-- there is one); with none, or one that will not load, the shot itself is
+-- played, muffled by the distance.
 function SoundKeys.IsGunshot(key)
 	local def = SoundKeys.Defs[key]
 	if def and def.gunshot ~= nil then return def.gunshot == true end
-	return type(key) == "string" and key:sub(1, 5) == "fire_"
+	return type(key) == "string" and key:sub(1, 5):lower() == "fire_"
 end
 
 -- How far away a sound is still heard at all.
@@ -232,7 +234,7 @@ function SoundKeys.Reach(key)
 	if not def then return 0 end
 	local range = tonumber(def.range) or 60
 	if tonumber(def.reach) then return math.max(tonumber(def.reach), range) end
-	if SoundKeys.IsGunshot(key) then return math.min(range * 3, 2000) end
+	if SoundKeys.IsGunshot(key) then return math.min(range * 7, 5000) end
 	return range
 end
 
@@ -351,7 +353,7 @@ function SoundKeys.Clean(def)
 		loop = def.loop == true or nil,
 		rate = def.rate ~= nil and math.clamp(tonumber(def.rate) or 1, 0.25, 4) or nil,
 		fallback = type(def.fallback) == "string" and def.fallback or nil,
-		reach = tonumber(def.reach) and math.clamp(tonumber(def.reach), 1, 4000) or nil,
+		reach = tonumber(def.reach) and math.clamp(tonumber(def.reach), 1, 5000) or nil,
 		distant = type(def.distant) == "string" and def.distant or nil,
 		gunshot = type(def.gunshot) == "boolean" and def.gunshot or nil,
 		weapon = type(def.weapon) == "boolean" and def.weapon or nil,   -- follows the Weapons volume when heard from others

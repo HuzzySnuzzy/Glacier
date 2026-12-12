@@ -659,6 +659,27 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	if flyReason then lockNew(sec, flyBefore, flyReason, ctx) end
 	numberRow(sec, text, "tracer.chance", "1", "how often a round is a tracer (0..1): it glows and streaks", deps, ctx)
 	numberRow(sec, text, "tracer.width", "0.05", "a tracer's streak, studs", deps, ctx)
+	-- A hitscan shot is drawn down its whole path at once: a faint trail
+	-- that fades, or the weapon's beam.
+	if hitscan and not blockReason then
+		UI.Label(sec, "HITSCAN BEAM", { small = true, bold = true })
+		UI.Label(sec, "A hitscan shot is drawn down its whole path at once. Set nothing here: a faint trail that fades (bullet.trail, cl_bullet_trails). Set any of these: a beam, in place of the tracer.",
+			{ dim = true, small = true })
+		colourRow(sec, text, module, "beam.color", Color3.fromRGB(255, 225, 170), deps, ctx)
+		numberRow(sec, text, "beam.width", "0.12", "how thick, studs", deps, ctx)
+		numberRow(sec, text, "beam.life", "0.6", "seconds it takes to fade", deps, ctx)
+		numberRow(sec, text, "beam.transparency", "0.1", "how see-through it starts (0..0.95)", deps, ctx)
+		boolRow(sec, text, "beam.glow", true, "neon: it glows", deps, ctx)
+		boolRow(sec, text, "beam.shrink", true, "it thins as it fades", deps, ctx)
+		if WeaponSource.Get(text, "beam") then
+			local rb = UI.Row(sec)
+			UI.Button(rb, "No beam", function()
+				local ok, err = deps.removeField("beam")
+				ctx.setStatus(ok and "beam: removed -- a faint trail again" or tostring(err), not ok)
+				ctx.rebuild()
+			end, { width = 90, kind = "danger" })
+		end
+	end
 	if blockReason then lockNew(sec, bulletBefore, blockReason, ctx) end
 
 	-- ---- spent shells ----

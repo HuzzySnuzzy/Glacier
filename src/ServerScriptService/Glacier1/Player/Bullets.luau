@@ -84,6 +84,35 @@ local function acquireTracer()
 	return tracerPool[i], i
 end
 
+-- HITSCAN TRAILS AND BEAMS. A hitscan shot is drawn down its whole path at
+-- once, so the trail a flying round leaves behind it lingers here instead,
+-- and fades: faint on every shot (cl_bullet_trails, bullet.trail), or the
+-- weapon's `beam` -- { color, width, life, glow, shrink, transparency } --
+-- for a railgun's beam. Cylinders, so a thick one is round.
+local BEAM_POOL = 48
+local beamPool, beamBorn, beamLife, beamStart, beamWidth, beamLen = {}, {}, {}, {}, {}, {}
+local beamIndex = 1
+
+local function makeBeam()
+	local p = Instance.new("Part")
+	p.Name = "HitscanTrail"
+	p.Shape = Enum.PartType.Cylinder
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Size = Vector3.new(1, 0.05, 0.05)
+	p.Transparency = 1
+	pcall(function() p.AudioCanCollide = false end)
+	p.Parent = fxFolder
+	return p
+end
+
+local function acquireBeam()
+	local i = beamIndex
+	beamIndex = (beamIndex % BEAM_POOL) + 1
+	if not (beamPool[i] and beamPool[i].Parent) then beamPool[i] = makeBeam() end
+	return beamPool[i], i
+end
+
 -- One loop over the pool instead of a RenderStepped connection per shot.
 -- The old per-shot connection kept fading a part after the pool had already
 -- handed it to a newer bullet, so at high RPM tracers flickered out early.
@@ -101,6 +130,29 @@ local function fadeStep()
 				tracerBorn[i] = nil
 			else
 				p.Transparency = 0.3 + 0.7 * t
+			end
+		end
+	end
+	for i = 1, BEAM_POOL do
+		local born = beamBorn[i]
+		if born then
+			local t = (now - born) / (beamLife[i] or 0.3)
+			local p = beamPool[i]
+			if not p then
+				beamBorn[i] = nil
+			elseif t >= 1 then
+				p.Transparency = 1
+				beamBorn[i] = nil
+			else
+				-- Quick to start fading, slow to finish: it hangs a moment.
+				local ease = 1 - (1 - t) * (1 - t)
+				local start = beamStart[i] or 0.75
+				p.Transparency = start + (1 - start) * ease
+				local w = beamWidth[i]
+				if w then
+					local now_w = w * (1 - 0.7 * ease)
+					p.Size = Vector3.new(beamLen[i] or p.Size.X, now_w, now_w)
+				end
 			end
 		end
 	end
@@ -142,9 +194,39 @@ end
 -- FX
 --=====================================================================
 
+-- The trail (or beam) down one stretch of a hitscan shot.
+local function drawTrail(from, to, stats)
+	local beam = type(stats) == "table" and stats.beam
+	if beam == false then return end
+	local look = type(stats) == "table" and type(stats.bullet) == "table" and stats.bullet or {}
+	local custom = type(beam) == "table"
+	if not custom and (look.trail == false or Config.cl_bullet_trails == false) then return end
+	local delta = to - from
+	local dist = delta.Magnitude
+	if dist < 0.5 then return end
+	local width = custom and math.clamp(tonumber(beam.width) or 0.12, 0.01, 10) or 0.03
+	local p, i = acquireBeam()
+	p.Material = (custom and beam.glow == false) and Enum.Material.SmoothPlastic or Enum.Material.Neon
+	p.Color = (custom and typeof(beam.color) == "Color3" and beam.color)
+		or (typeof(look.color) == "Color3" and look.color) or Color3.fromRGB(255, 225, 170)
+	p.Size = Vector3.new(dist, width, width)
+	-- A cylinder's length is its X: turned to lie along the shot.
+	p.CFrame = CFrame.lookAt(from + delta * 0.5, to) * CFrame.Angles(0, math.rad(90), 0)
+	local start = custom and math.clamp(tonumber(beam.transparency) or 0.1, 0, 0.95) or 0.7
+	p.Transparency = start
+	beamBorn[i] = State.gameTime or 0
+	beamLife[i] = custom and math.clamp(tonumber(beam.life) or 0.6, 0.05, 10) or 0.25
+	beamStart[i] = start
+	beamWidth[i] = (custom and beam.shrink ~= false) and width or nil
+	beamLen[i] = dist
+end
+
 local function drawTracer(from, to, stats)
-	if Config.cl_tracers == false then return end
 	if not from then return end
+	-- A hitscan shot's trail, or its beam -- which stands in for the tracer.
+	drawTrail(from, to, stats)
+	if type(stats) == "table" and type(stats.beam) == "table" then return end
+	if Config.cl_tracers == false then return end
 
 	local cfg = (stats and stats.tracer) or {}
 	if (cfg.chance or 1) < 1 and math.random() > (cfg.chance or 1) then return end
@@ -359,6 +441,9 @@ function Bullets.Init()
 	for i = 1, POOL_SIZE do
 		tracerPool[i] = makeTracer()
 	end
+	for i = 1, BEAM_POOL do
+		beamPool[i] = makeBeam()
+	end
 	fadeConn = RunService.RenderStepped:Connect(fadeStep)
 
 	if RecoilSync then
@@ -396,6 +481,9 @@ function Bullets.Shutdown()
 	table.clear(tracerBorn)
 	table.clear(tracerLife)
 	poolIndex = 1
+	table.clear(beamPool)
+	table.clear(beamBorn)
+	beamIndex = 1
 end
 
 -- Called from Weapons.fire.

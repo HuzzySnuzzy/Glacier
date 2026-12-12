@@ -214,13 +214,24 @@ local function wire(from, to)
 	return w
 end
 
-local function curveFor(range)
-	return {
-		[0]            = 1.0,
-		[range * 0.25] = 0.70,
-		[range * 0.60] = 0.30,
-		[range]        = 0.0,
-	}
+-- A gunshot's (`reach` given): the same close in, then a long, slow tail
+-- out to its reach instead of nothing past its range -- a shot is loud, and
+-- is still heard far off.
+local function curveFor(range, reach)
+	if not reach or reach <= range then
+		return {
+			[0]            = 1.0,
+			[range * 0.25] = 0.70,
+			[range * 0.60] = 0.30,
+			[range]        = 0.0,
+		}
+	end
+	local curve = { [0] = 1.0, [range * 0.25] = 0.70, [range * 0.60] = 0.30, [range] = 0.28 }
+	if range * 2 < reach then curve[range * 2] = 0.20 end
+	if range * 4 < reach then curve[range * 4] = 0.14 end
+	curve[reach] = 0.08
+	curve[reach * 1.2] = 0.0
+	return curve
 end
 
 --------------------------------------------------------------------
@@ -282,14 +293,15 @@ local worldPool = {}
 local WORLD_POOL_SIZE = 24   -- room for bullet impacts and whizzes alongside the rest
 local worldIndex = 1
 
-local function acquireWorld(range)
+local function acquireWorld(range, reach)
 	local slot = worldPool[worldIndex]
 	worldIndex = (worldIndex % WORLD_POOL_SIZE) + 1
 
-	-- Re-curving is not free, so only when the range actually differs.
-	if slot.range ~= range then
-		slot.emitter:SetDistanceAttenuation(curveFor(range))
-		slot.range = range
+	-- Re-curving is not free, so only when the curve actually differs.
+	local curveKey = reach and (tostring(range) .. "/" .. tostring(reach)) or range
+	if slot.range ~= curveKey then
+		slot.emitter:SetDistanceAttenuation(curveFor(range, reach))
+		slot.range = curveKey
 	end
 	return slot
 end
@@ -345,24 +357,30 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	local distance = ear and (position - ear).Magnitude or 0
 	local range = baseDef and baseDef.range or 60
 
-	-- DISTANT GUNFIRE: past its range, its distant sound or itself made dull.
+	-- DISTANT GUNFIRE: a gunshot is heard out to its reach, on a long tail;
+	-- past its range, as its distant sound, or as itself made dull when it
+	-- has none (or that one will not load).
 	local far = nil
-	local curve = range
-	if ear and baseDef and SoundKeys.IsGunshot(key) then
-		far = SoundSpace.Distant(distance, range)
-		if far then
-			curve = SoundKeys.Reach(key)
-			local variant = SoundKeys.DistantOf(key)
-			if variant then
-				key = variant
-				far.cutoff = nil   -- it already sounds far
-			end
-		end
+	local gun = ear ~= nil and baseDef ~= nil and SoundKeys.IsGunshot(key)
+	local reach = gun and SoundKeys.Reach(key) or nil
+	local shotKey = key
+	if gun then
+		far = SoundSpace.Distant(distance, range, reach)
+		local variant = far and SoundKeys.DistantOf(key)
+		if variant then key = variant end
 	end
 
 	local id, def, usedKey = pickSample(key)
+	if key ~= shotKey then
+		if id then
+			far.cutoff = nil   -- it already sounds far
+		else
+			key = shotKey
+			id, def, usedKey = pickSample(key)
+		end
+	end
 	if not id then return end
-	if not far then curve = def.range end
+	local curve = gun and range or def.range
 
 	local path = (ear and distance > 2) and SoundSpace.Path(position, ear) or nil
 	local gain = (path and path.gain or 1) * (far and far.gain or 1)
@@ -373,7 +391,7 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	local speed = scaled(math.clamp(pitch or 1, 0.05, 20))
 
 	local function start()
-		local slot = acquireWorld(curve)
+		local slot = acquireWorld(curve, reach)
 		slot.att.Position = position
 		shape(slot, cutoff, echo)
 		local p = slot.player

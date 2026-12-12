@@ -234,6 +234,24 @@ has dropped and how much speed it has left.
 - **The look:** a small glowing sphere, or the weapon's `bullet.model`.
 - **Trails:** a faint trail on every round, and a bright streak on **tracer
   rounds** (`tracer.chance` of them).
+- **Hitscan shots** (`ballistic = false`, or `sv_ballistics 0`) are drawn
+  down their whole path at once: a faint trail that fades over a quarter
+  second (`bullet.trail`, `cl_bullet_trails`), and the tracer streak. Give
+  the weapon a `beam` for a railgun's beam instead -- in Dev Tools, Weapons
+  > Bullet > HITSCAN BEAM:
+
+  ```lua
+  beam = {
+  	color = Color3.fromRGB(120, 200, 255),
+  	width = 0.25,        -- studs
+  	life = 0.8,          -- seconds it takes to fade
+  	transparency = 0.1,  -- how see-through it starts
+  	glow = true,         -- neon
+  	shrink = true,       -- it thins as it fades
+  },
+  ```
+
+  `beam = false`: no trail at all, only the tracer.
 
 **NPC soldiers** lead a moving target and aim above it by the drop.
 
