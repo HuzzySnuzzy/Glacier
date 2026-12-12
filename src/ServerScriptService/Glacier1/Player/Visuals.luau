@@ -29,6 +29,8 @@ local Sounds   = require(script.Parent.Sounds)
 local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local ViewBob  = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
+local Flinch   = require(script.Parent.Flinch)
+local Suppression = require(script.Parent.Suppression)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 local Shells = require(script.Parent:WaitForChild("Shells"))
@@ -2233,7 +2235,9 @@ function Visuals.Update(deltaTime)
 	-- Nothing is folded back into State.cameraX/Y: those stay pure mouse
 	-- input, which is exactly what makes the view snap back to true aim when
 	-- the trigger is released.
-	local viewPunch = State.recoilViewPunch or Vector2.zero
+	-- And a hit's flinch (Player/Flinch): the camera's alone, like this.
+	-- And being shot at's shake (Player/Suppression).
+	local viewPunch = (State.recoilViewPunch or Vector2.zero) + Flinch.ViewOffset() + Suppression.ViewOffset()
 
 	local camRotation = CFrame.Angles(0, math.rad(State.cameraX - viewPunch.X), 0)
 		* CFrame.Angles(math.rad(State.cameraY + viewPunch.Y), 0, 0)

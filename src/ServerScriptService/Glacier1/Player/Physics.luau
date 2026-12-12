@@ -22,6 +22,7 @@ local Math    = require(script.Parent.MovementMath)
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
 local ViewBob = require(script.Parent.ViewBob)
+local Flinch  = require(script.Parent.Flinch)
 local ViewSway = require(script.Parent.ViewSway)
 local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
 local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
@@ -1007,6 +1008,9 @@ function Physics.Step(deltaTime)
 	if analog < 1 then
 		targetSpeed = targetSpeed * math.max(analog, 0)
 	end
+
+	-- TAGGING (Player/Flinch): a hit slows you a moment, easing back.
+	targetSpeed = targetSpeed * Flinch.SpeedScale()
 
 	-- A PACK'S SLOW (or quickening): the MoveScale attribute on the player,
 	-- set by the server -- tired, sick, carrying too much. Absent is 1.

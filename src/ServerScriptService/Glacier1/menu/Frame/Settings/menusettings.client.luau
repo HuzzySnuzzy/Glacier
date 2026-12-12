@@ -1474,6 +1474,7 @@ toggle("cl_muzzleflash", "Muzzle flash", "Guns flash at the barrel as they fire.
 toggle("cl_muzzleflash_light", "Flash lights the room", "The flash lights up what is around the gun for a moment.", { needs = "cl_muzzleflash", keywords = "muzzle light" })
 toggle("cl_bulletHoles", "Bullet holes", "A mark where each shot hit, went in, came out or glanced off.", { keywords = "decals" })
 slider("cl_bulletHoleLife", "Holes last", "Seconds before a hole fades.", 1, 60, 1, function(v) return string.format("%d s", v) end, { needs = "cl_bulletHoles" })
+slider("cl_suppression", "Under fire", "How much rounds passing close shake your view and drain the colour from the screen. 0 is off.", 0, 2, 0.1, times, { keywords = "suppression shake blur near miss" })
 section("Flashlight")
 toggle("cl_flashlight_shadows", "Flashlight shadows", "Your flashlight's beam casts shadows. Off is cheaper on slow machines.", { keywords = "torch light shadow" })
 toggle("cl_flashlight_others", "Others' flashlights", "Other players' flashlights light the world.", { keywords = "torch light" })

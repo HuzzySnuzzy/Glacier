@@ -22,6 +22,7 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local ImpactEffects = require(ReplicatedStorage:WaitForChild("ImpactEffects"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Suppression = require(script.Parent:WaitForChild("Suppression"))
 
 local BulletSounds = {}
 
@@ -86,9 +87,12 @@ function BulletSounds.PassBy(from, to, round)
 	local t = math.clamp((ear - from):Dot(dir), 0, len)
 	local nearest = from + dir * t
 	local miss = (ear - nearest).Magnitude
-	if miss > WHIZ_RADIUS then return end
 	-- It has to go past: one that stops short of you made no whiz.
-	if t >= len - 0.05 and (to - ear).Magnitude > 1 then return end
+	local past = not (t >= len - 0.05 and (to - ear).Magnitude > 1)
+	-- UNDER FIRE (Player/Suppression): any that went by close, whizzed or not.
+	if past and not (round and whizzed[round]) then Suppression.Near(miss) end
+	if miss > WHIZ_RADIUS then return end
+	if not past then return end
 	if round then whizzed[round] = true end
 	local now = GameClock.Now()
 	if now - lastWhiz < WHIZ_GAP or math.random() > WHIZ_CHANCE then return end

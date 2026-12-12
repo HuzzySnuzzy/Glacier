@@ -90,7 +90,21 @@ task.spawn(function()
 			local victim, kind = Glacier.Identify(model)
 			if kind ~= "player" or typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
 			local text = describe(attacker, cause, victim)
-			HurtInfo:FireClient(victim, { amount = tonumber(damage) or 0, source = text, group = group })
+			-- A weapon's hit (someone did it, with nothing else named) and where
+			-- from: the victim's view flinches away from it (Player/Flinch).
+			local weapon = cause == nil and typeof(attacker) == "Instance" and attacker ~= victim
+			local from = nil
+			if weapon then
+				local ok, pos = pcall(Glacier.PositionOf, attacker)
+				if ok and typeof(pos) == "Vector3" then
+					from = pos
+				elseif attacker:IsA("Model") then
+					local okPivot, pivot = pcall(attacker.GetPivot, attacker)
+					if okPivot then from = pivot.Position end
+				end
+			end
+			HurtInfo:FireClient(victim, { amount = tonumber(damage) or 0, source = text, group = group,
+				weapon = weapon or nil, from = from })
 			if Config.Values.sv_damagelog ~= true then return end
 			Glacier.Tell(victim, ("[damage] -%d %s from %s"):format(
 				tonumber(damage) or 0, tostring(group or "?"), text))

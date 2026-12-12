@@ -380,6 +380,9 @@ Define("sv_prop_damage_scale", 1, FCVAR.REPLICATED)       -- every hit on a prop
 Define("cl_prop_debris", 1, FCVAR.CLIENT)                 -- how many shards a break throws (0 none, 2 twice)
 
 -- BULLETS THROUGH AND OFF THINGS (ReplicatedStorage.BulletPath, docs/BULLETS.md).
+Define("sv_flinch", 1, FCVAR.REPLICATED)                        -- how hard a hit knocks your view (0: off) (Player/Flinch)
+Define("sv_tagging", 0.55, FCVAR.REPLICATED)                    -- your speed just after a hit, as a share (1: not slowed)
+Define("sv_tagging_time", 0.4, FCVAR.REPLICATED)                -- seconds it takes to get your speed back
 Define("sv_water_bullet_reach", 6, FCVAR.REPLICATED)            -- studs a round goes on under water (at half damage) before it stops; 0: water stops it (BulletPath)
 Define("sv_penetration", true, FCVAR.REPLICATED)                       -- 0: every bullet stops at the first thing it hits
 Define("sv_penetration_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)      -- every weapon's penetration power, times this
@@ -767,6 +770,7 @@ Define("cl_npcFootsteps", true, FCVAR.CLIENT)   -- hear NPCs' steps (per floor, 
 -- RAGDOLLS (Player/Ragdoll): every body that dies falls as a body, laid
 -- down by each client from the pose it was drawing, carried on at its speed
 -- and pushed by what killed it.
+Define("cl_suppression", 1, FCVAR.CLIENT)            -- how strongly near misses shake and drain your screen, 0..2 (0: off) (Player/Suppression)
 Define("cl_flashlight_shadows", true, FCVAR.CLIENT)  -- your flashlight's beam casts shadows (Player/Flashlight)
 Define("cl_flashlight_others", true, FCVAR.CLIENT)   -- other players' flashlights are drawn
 Define("cl_ragdolls", true, FCVAR.CLIENT)           -- bodies fall as ragdolls; 0: the Death animation
