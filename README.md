@@ -534,13 +534,14 @@ screen says how to open it.
   Settings > Developer > Mod menu) picks Crouch + Inspect or Aim + Use
   instead; `modmenu` opens it from the console or a bind.
 - **Move about:** the arrow keys or the d-pad scroll (hold to keep going),
-  Right / Enter / A picks, Left / Backspace / B goes back; on a choice,
-  Left and Right step through it. You still move and look; the d-pad's own
-  binds rest while it is open.
+  Right / Enter / A picks, Left / Backspace / B goes back -- on every row.
+  A choice (game speed, colour, side, combo) is a submenu with an entry for
+  each value, the one in use marked ●, and its row shows the value. You
+  still move and look; the d-pad's own binds rest while it is open.
 - **In it:** Main Mods (God Mode, Demi-God, UFO Mode, Third Person,
   Flashlight, Heal, Ragdoll, Respawn, Suicide); Weapons (give any weapon
   or item, every weapon lab mod on the gun in your hands, Max Ammo, Drop,
-  Take All, the Weapon Lab); Fun Menu (slow motion, low gravity, super
+  Take All, the Weapon Lab); Fun Menu (game speed 0.05x to 5x, low gravity, super
   speed, super jump, spawn NPCs, vehicles, throw grenades); Teleport (save
   and load a position, to your crosshair, to a player); World (lighting
   presets, change map, clear drops, respawn everyone, restart); Menu

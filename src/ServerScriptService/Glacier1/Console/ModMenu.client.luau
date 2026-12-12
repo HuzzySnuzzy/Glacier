@@ -6,7 +6,8 @@
 -- white options with a coloured bar behind the one you are on, ON/OFF
 -- beside the toggles, and messages fed in at the bottom left as you use
 -- it. Scrolled with the ARROW KEYS or the D-PAD; Right (or Enter, or A)
--- picks, Left (or Backspace, or B) goes back.
+-- picks, Left (or Backspace, or B) goes back -- always, on every row: a
+-- choice (game speed, the menu's colour) is a submenu of its values.
 --
 -- OPENED WITH A COMBO, as those menus were with aim + knife. Glacier has no
 -- knife while a gun is out, so Inspect stands in: hold AIM and press
@@ -343,14 +344,46 @@ end
 -- A page is { title, items }; an item is one of:
 --   { kind = "action", label, run }
 --   { kind = "toggle", label, get, set }
---   { kind = "cycle",  label, options = { {label, value} }, get, set }
---   { kind = "sub",    label, page = function() return page end }
+--   { kind = "sub",    label, page = function() return page end[, current] }
+--   { kind = "option", label, run, current }   -- one of a choice's values
+--
+-- A CHOICE (slow motion's speed, the menu's colour) is a submenu of its
+-- values, the one in use marked, rather than a value stepped with Left and
+-- Right -- so Left is always Back, on every row of every page.
 
 local function action(label, run) return { kind = "action", label = label, run = run } end
 local function toggle(label, get, set) return { kind = "toggle", label = label, get = get, set = set } end
 local function sub(label, page) return { kind = "sub", label = label, page = page } end
-local function cycle(label, options, get, set)
-	return { kind = "cycle", label = label, options = options, get = get, set = set }
+local function same(a, b)
+	if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 1e-3 end
+	return a == b
+end
+
+-- A choice: a submenu with an entry for each value; picking one sets it and
+-- stays, so the mark can be seen to move. The row it opens from shows the
+-- value in use.
+local function choice(label, options, get, set)
+	local function now()
+		local ok, v = pcall(get)
+		if not ok then return nil end
+		for _, o in ipairs(options) do
+			if same(o.value, v) then return o.label end
+		end
+		return v ~= nil and tostring(v) or nil
+	end
+	return { kind = "sub", label = label, current = now, page = function()
+		local items = {}
+		for _, o in ipairs(options) do
+			table.insert(items, { kind = "option", label = o.label,
+				current = function()
+					local ok, v = pcall(get)
+					return ok and same(o.value, v)
+				end,
+				run = function() set(o.value) end,
+			})
+		end
+		return { title = label, items = items }
+	end }
 end
 
 local function list(title, entries, onPick, empty)
@@ -453,8 +486,12 @@ function Pages.weapons()
 	} }
 end
 
-local SLOWMO = { { label = "1x", value = 1 }, { label = "0.5x", value = 0.5 }, { label = "0.25x", value = 0.25 },
-	{ label = "0.1x", value = 0.1 } }
+-- Slowest to fastest.
+local SLOWMO = {
+	{ label = "0.05x", value = 0.05 }, { label = "0.1x", value = 0.1 }, { label = "0.25x", value = 0.25 },
+	{ label = "0.5x", value = 0.5 }, { label = "0.75x", value = 0.75 }, { label = "1x  (normal)", value = 1 },
+	{ label = "1.5x", value = 1.5 }, { label = "2x", value = 2 }, { label = "3x", value = 3 }, { label = "5x", value = 5 },
+}
 
 function Pages.spawnNPC()
 	local kinds = splitAttribute("GlacierNPCKinds")
@@ -504,7 +541,7 @@ function Pages.fun()
 	local speed = defaultOf("sv_maxspeed", 22.7)
 	local jump = defaultOf("sv_jump_impulse", 24.4)
 	return { title = "Fun Menu", items = {
-		cycle("Slow Motion", SLOWMO, function() return cvarNumber("host_timescale", 1) end, function(v)
+		choice("Game Speed", SLOWMO, function() return cvarNumber("host_timescale", 1) end, function(v)
 			exec("host_timescale " .. v)
 			say(("Time: %sx"):format(tostring(v)))
 		end),
@@ -616,20 +653,22 @@ end
 
 local function optionsOf(order)
 	local out = {}
-	for _, v in ipairs(order) do table.insert(out, { label = v, value = v }) end
+	for _, v in ipairs(order) do
+		table.insert(out, { label = (v:gsub("^%l", string.upper)), value = v })
+	end
 	return out
 end
 
 function Pages.settings()
 	return { title = "Menu Settings", items = {
-		cycle("Theme", optionsOf(THEME_ORDER), function() return Config.Get("cl_modmenu_theme") end, function(v)
+		choice("Theme", optionsOf(THEME_ORDER), function() return Config.Get("cl_modmenu_theme") end, function(v)
 			Config.Set("cl_modmenu_theme", v)
 		end),
-		cycle("Side", optionsOf({ "right", "left" }), function() return Config.Get("cl_modmenu_side") end, function(v)
+		choice("Side", optionsOf({ "right", "left" }), function() return Config.Get("cl_modmenu_side") end, function(v)
 			Config.Set("cl_modmenu_side", v)
 			menu.place(true)
 		end),
-		cycle("Open With", optionsOf(COMBO_ORDER), function() return Config.Get("cl_modmenu_combo") end, function(v)
+		choice("Open With", optionsOf(COMBO_ORDER), function() return Config.Get("cl_modmenu_combo") end, function(v)
 			Config.Set("cl_modmenu_combo", v)
 			local c = COMBOS[v]
 			if c then say(("Opens with %s + %s"):format(c[3], c[4])) end
@@ -687,16 +726,14 @@ local function valueText(item, selected)
 	if item.kind == "toggle" then
 		local ok, on = pcall(item.get)
 		return onOff(ok and on == true)
-	elseif item.kind == "cycle" then
-		local ok, v = pcall(item.get)
-		local shown = tostring(v)
-		for _, o in ipairs(item.options) do
-			if o.value == v or (type(v) == "number" and type(o.value) == "number" and math.abs(v - o.value) < 1e-3) then
-				shown = o.label
-			end
-		end
-		return selected and ("‹ " .. shown .. " ›") or shown
+	elseif item.kind == "option" then
+		local ok, on = pcall(item.current)
+		return (ok and on) and ('<font color="%s">●</font>'):format(hex(accent())) or ""
 	elseif item.kind == "sub" then
+		if item.current then
+			local ok, v = pcall(item.current)
+			if ok and v ~= nil then return tostring(v) .. "  ›" end
+		end
 		return "›"
 	end
 	return ""
@@ -784,18 +821,6 @@ local function move(step)
 	render()
 end
 
-local function shiftCycle(item, step)
-	local ok, v = pcall(item.get)
-	local at = 1
-	for i, o in ipairs(item.options) do
-		if o.value == v or (ok and type(v) == "number" and type(o.value) == "number" and math.abs(v - o.value) < 1e-3) then
-			at = i
-		end
-	end
-	local nextOne = item.options[((at - 1 + step) % #item.options) + 1]
-	item.set(nextOne.value)
-end
-
 local function pick()
 	local entry = current()
 	local item = entry and entry.page.items[entry.index]
@@ -807,8 +832,6 @@ local function pick()
 	elseif item.kind == "toggle" then
 		local ok, on = pcall(item.get)
 		item.set(not (ok and on == true))
-	elseif item.kind == "cycle" then
-		shiftCycle(item, 1)
 	else
 		item.run()
 	end
@@ -873,17 +896,12 @@ local KEYS = {
 	[Enum.KeyCode.DPadLeft] = "left", [Enum.KeyCode.ButtonB] = "back",
 }
 
+-- Right always opens or picks; Left always goes back -- on every row.
 local function press(what)
-	local entry = current()
-	local item = entry and entry.page.items[entry.index]
 	if what == "up" then move(-1)
 	elseif what == "down" then move(1)
-	elseif what == "select" then pick()
-	elseif what == "right" then
-		if item and item.kind == "cycle" then click() shiftCycle(item, 1) render() else pick() end
-	elseif what == "left" then
-		if item and item.kind == "cycle" then click() shiftCycle(item, -1) render() else back() end
-	elseif what == "back" then back()
+	elseif what == "select" or what == "right" then pick()
+	elseif what == "left" or what == "back" then back()
 	end
 end
 
