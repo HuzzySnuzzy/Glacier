@@ -149,6 +149,7 @@ local function hiddenNow()
 	if Config.cl_crosshair == false then return true end
 	if not State.playerBody then return true end
 	if Input.IsModal() then return true end
+	if State.wheelOpen then return true end   -- the hotbar wheel is up
 	if State.inVehicle == true and Config.cl_vehicle_crosshair ~= true then return true end
 	if State.isThirdPerson and Config.cl_crosshair_thirdperson == false then return true end
 	return false
