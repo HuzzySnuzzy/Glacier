@@ -395,6 +395,16 @@ Sounds in the world reach you the way sound does (`Player/SoundSpace`):
   "<key>"` names another) -- with an echo outdoors that comes later the
   further off it was.
 - A round's whiz is not delayed: it arrives with the round.
+- **Never from inside a part:** a sound placed inside something solid -- a
+  door's at its middle, a turret's shot inside its box, an impact on the
+  face it hit -- is moved just out of it first, by the nearest face (the one
+  on your side, for a door), so that part is not a wall to it.
+- **What is never in the way:** bodies and what they carry, NPCs, ragdolls,
+  effects, drops, drones, turrets, the viewmodel, and any part you can
+  neither see nor bump into (CanCollide off, Transparency 0.95 or more:
+  regions, triggers, volumes) have `AudioCanCollide` turned off on each
+  client, so Roblox's own acoustics do not muffle through them either. A
+  wall or prop that should not block sound: turn its `AudioCanCollide` off.
 
 Each can be turned off in Settings > Audio (`snd_delay`, `snd_raytrace`,
 `snd_reverb`, `snd_distant`). Roblox's own acoustic simulation

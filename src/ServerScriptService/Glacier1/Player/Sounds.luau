@@ -339,6 +339,9 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 
 	local baseDef = SoundKeys.Defs[key]
 	local ear = earPos()
+	-- Not from inside a part (a door's middle, a turret's box, the face a
+	-- round hit): it would be heard through it.
+	if ear then position = SoundSpace.Lift(position, ear) end
 	local distance = ear and (position - ear).Magnitude or 0
 	local range = baseDef and baseDef.range or 60
 
@@ -535,6 +538,7 @@ end
 function Sounds.Init()
 	if pool[1] then return end
 	prewarm()
+	SoundSpace.Start()
 
 	graph = Instance.new("Folder")
 	graph.Name = "GlacierAudio"

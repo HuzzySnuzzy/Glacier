@@ -18,6 +18,15 @@
 --                           reverb on all you hear, long and wet in a hall,
 --                           near dry in the open. And whether you are under
 --                           the sky.
+--   OUT OF THE PART         a sound placed inside something solid (a
+--                           door's at its middle, a turret's shot inside
+--                           its box, a round's impact on the face it hit)
+--                           is moved just out of it first, so that part is
+--                           not a wall between it and you.
+--   NOT IN THE WAY          bodies, effects, drops, the viewmodel and
+--                           volumes you can neither see nor bump into are
+--                           taken out of Roblox's own acoustics too
+--                           (AudioCanCollide off, on this client).
 --   DISTANT GUNFIRE         past a gunshot's range (out to its reach,
 --   (snd_distant)           SoundKeys.Reach) it is heard dull and thin -- or
 --                           as its own <key>_distant sound -- and outdoors
@@ -37,6 +46,16 @@ local MAX_FULL_PER_FRAME = 6 -- full checks (with the way round) a frame; past i
 local CACHE_FOR = 0.2        -- seconds a check is reused for sounds from the same spot
 local ROOM_EVERY = 0.3       -- seconds between looks round the room
 local ROOM_REACH = 90        -- studs the room's rays go
+local SHORT = 0.25           -- rays to a sound stop this short of it: a face it sits on is no wall
+local LIFT_GAP = 0.35        -- a sound inside a part is moved this far out of it
+local ON_FACE = 0.06         -- this near a part's face counts as in it
+
+-- Workspace folders whose parts never stand in a sound's way.
+local SILENT_FOLDERS = {
+	NPCs = true, BulletFX = true, WeaponDrops = true, EntropyDrops = true, Ragdolls = true,
+	Drones = true, Turrets = true, Grenades = true, Projectiles = true, Ballistics = true,
+	GlacierAudioAnchors = true,
+}
 
 --------------------------------------------------------------------
 -- WHAT SOUND IS STOPPED BY
@@ -47,13 +66,17 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
 params.IgnoreWater = true
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Exclude
+overlap.RespectCanCollide = true
+overlap.MaxParts = 8
 local filterAt = -math.huge
 
 local function refreshFilter()
 	if os.clock() - filterAt < 1 then return end
 	filterAt = os.clock()
 	local list = { Workspace.CurrentCamera }
-	for _, name in ipairs({ "NPCs", "BulletFX", "WeaponDrops", "Ragdolls", "Drones", "GlacierAudioAnchors" }) do
+	for name in pairs(SILENT_FOLDERS) do
 		local f = Workspace:FindFirstChild(name)
 		if f then table.insert(list, f) end
 	end
@@ -62,6 +85,7 @@ local function refreshFilter()
 		if body then table.insert(list, body) end
 	end
 	params.FilterDescendantsInstances = list
+	overlap.FilterDescendantsInstances = list
 end
 
 -- Walls between a and b: how many, glass and the like (see-through) counting
@@ -71,7 +95,9 @@ local function wallsBetween(a, b)
 	local dist = dir.Magnitude
 	if dist < 0.5 then return 0 end
 	local unit = dir / dist
-	local walls, from, left = 0, a, dist
+	-- Short of the sound: what it sits on (a wall it hit, the floor) is not
+	-- in its way.
+	local walls, from, left = 0, a, dist - SHORT
 	for _ = 1, 3 do
 		local hit = Workspace:Raycast(from, unit * left, params)
 		if not hit then break end
@@ -88,8 +114,9 @@ end
 
 local function clear(a, b)
 	local dir = b - a
-	if dir.Magnitude < 0.05 then return true end
-	return Workspace:Raycast(a, dir, params) == nil
+	local dist = dir.Magnitude
+	if dist <= SHORT then return true end
+	return Workspace:Raycast(a, dir * ((dist - SHORT) / dist), params) == nil
 end
 
 -- Points round `at` it can reach without going through anything.
@@ -106,6 +133,102 @@ local function probesRound(at)
 	local upReach = upHit and math.max(upHit.Distance - 0.6, 0) or PROBE_RADIUS
 	if upReach > 1.5 then table.insert(out, at + Vector3.new(0, upReach, 0)) end
 	return out
+end
+
+--------------------------------------------------------------------
+-- OUT OF THE PART IT IS IN
+--------------------------------------------------------------------
+-- A sound placed inside something solid would be heard through it: a wall
+-- to the rays below, and to Roblox's own acoustics. It is moved just out,
+-- by the nearest face -- the one on your side when two are as near, as a
+-- door's middle is to both of its faces. A round's impact on the far side of
+-- a wall stays on the far side: that face is the nearest.
+local SIGNS = { 1, -1 }
+
+local function outOf(part, pos, ear)
+	local cf, size = part.CFrame, part.Size
+	if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+		local r = math.min(size.X, size.Y, size.Z) * 0.5
+		local off = pos - cf.Position
+		if off.Magnitude > r + ON_FACE then return nil end
+		local dir = off.Magnitude > 1e-3 and off.Unit
+			or ((ear - pos).Magnitude > 1e-3 and (ear - pos).Unit or Vector3.yAxis)
+		return cf.Position + dir * (r + LIFT_GAP)
+	end
+	-- Anything else as its box (a wedge, a mesh: near enough).
+	local l = cf:PointToObjectSpace(pos)
+	local h = size * 0.5
+	if math.abs(l.X) > h.X + ON_FACE or math.abs(l.Y) > h.Y + ON_FACE or math.abs(l.Z) > h.Z + ON_FACE then
+		return nil
+	end
+	local e = cf:PointToObjectSpace(ear)
+	local la, ha, ea = { l.X, l.Y, l.Z }, { h.X, h.Y, h.Z }, { e.X, e.Y, e.Z }
+	local bestAxis, bestSign, bestDepth = 2, 1, math.huge
+	for axis = 1, 3 do
+		for _, sign in ipairs(SIGNS) do
+			local depth = ha[axis] - sign * la[axis]
+			if ea[axis] * sign > ha[axis] then depth -= 0.03 end   -- your side wins a tie
+			if depth < bestDepth then bestAxis, bestSign, bestDepth = axis, sign, depth end
+		end
+	end
+	la[bestAxis] = bestSign * (ha[bestAxis] + LIFT_GAP)
+	return cf:PointToWorldSpace(Vector3.new(la[1], la[2], la[3]))
+end
+
+-- `pos`, or the nearest point to it outside whatever solid it is in.
+function SoundSpace.Lift(pos, ear)
+	if typeof(pos) ~= "Vector3" or typeof(ear) ~= "Vector3" then return pos end
+	refreshFilter()
+	for _ = 1, 3 do   -- out of one part can be into the next
+		local moved = nil
+		for _, part in ipairs(Workspace:GetPartBoundsInRadius(pos, ON_FACE, overlap)) do
+			if part.CanCollide and not part:IsA("Terrain") then
+				moved = outOf(part, pos, ear)
+				if moved then break end
+			end
+		end
+		if not moved then break end
+		pos = moved
+	end
+	return pos
+end
+
+--------------------------------------------------------------------
+-- NOT IN THE WAY, to Roblox's own acoustics
+--------------------------------------------------------------------
+-- Roblox muffles a sound for every part between it and you, and for the
+-- part it is in, unless that part's AudioCanCollide is off. Off here, on
+-- this client, for what should never stand in a sound's way: bodies and
+-- what they carry (players', NPCs', ragdolls), effects, drops, drones and
+-- turrets, the viewmodel, and anything you can neither see nor bump into
+-- (regions, triggers, other volumes). Footsteps on another player's feet, a
+-- voice in a head, an NPC's steps are then heard as they should be.
+local function topOf(d)
+	local node = d
+	while node.Parent and node.Parent ~= Workspace do node = node.Parent end
+	return node.Parent == Workspace and node or nil
+end
+
+local function quiet(d)
+	if not d:IsA("BasePart") or d:IsA("Terrain") then return end
+	local top = topOf(d)
+	local silent = top ~= nil and (top == Workspace.CurrentCamera or SILENT_FOLDERS[top.Name] == true
+		or string.sub(top.Name, -7) == "RawBody")
+	if not silent and not d.CanCollide and d.Transparency >= 0.95 then silent = true end
+	if silent then pcall(function() d.AudioCanCollide = false end) end
+end
+
+local started = false
+function SoundSpace.Start()
+	if started then return end
+	started = true
+	Workspace.DescendantAdded:Connect(quiet)
+	task.defer(function()
+		for i, d in ipairs(Workspace:GetDescendants()) do
+			quiet(d)
+			if i % 4000 == 0 then task.wait() end
+		end
+	end)
 end
 
 --------------------------------------------------------------------
