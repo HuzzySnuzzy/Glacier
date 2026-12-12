@@ -488,6 +488,37 @@ head under, the view goes blue and muffled and guns will not fire. See
 network keep real time. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 (Time).
 
+## Weapon lab
+
+`wedit` (sv_cheats 1, an admin) opens the weapon lab for the weapon in your
+hands, styled as the main menu, and closes it again. Under the weapon's
+name, its damage a second, time to kill 100 HP, magazine and dump time,
+and what it fires, worked out as you change it. Three pages:
+
+- **Mods:** one click each, again to turn it off: Laser Beam, Minigun,
+  Shotgun Everything, One Tap, Railgun, Rocket Launcher, Grenade Launcher,
+  Explosive Rounds, Moon Bullets, Banana Arc, Pinball, Bottomless Mag,
+  Speed Demon, Kicks Like a Mule, Scope It, and Chaos (every number rolled
+  at random; press again to reroll). A mod is worked out from what the
+  weapon shipped with, so it is the same however often it is turned on,
+  and shows ON while the weapon still has its values. One that does not
+  fit (a knife has no accuracy to perfect) says so.
+- **Tune:** sliders and switches for the numbers that matter, grouped:
+  damage, firing, accuracy and recoil, bullet flight, the hitscan beam,
+  the projectile and its blast, run speed. Drag or type; ↺ puts a field
+  back. Hovering a row says what it does at the foot of the panel.
+- **All fields:** every number, switch and word on the weapon, searchable.
+
+A field the weapon does not have can be ADDED -- a rifle given a
+projectile, a pistol given pellets -- and putting it back takes it away
+again, with any table made to hold it (`WeaponTuning.SCHEMA`, `MODS`).
+
+Changes go through the server to everyone, NPCs holding the same weapon
+included, and are gone when the server stops: **Copy as Lua** shows them
+ready to paste into the module (and prints them). Console: `wedit_set
+damage 40`, `wedit_reset [field]`, `wedit_mod rocket [on|off]`,
+`wedit_mods`, `wedit_export`.
+
 ## Console names
 
 Any command that takes the name of something -- a map, a pack, an item or

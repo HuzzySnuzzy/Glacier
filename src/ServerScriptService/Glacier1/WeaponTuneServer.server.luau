@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config       = require(ReplicatedStorage:WaitForChild("Config"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local WeaponTuning = require(ReplicatedStorage:WaitForChild("WeaponTuning"))
+local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 
 local ensureRemote = Glacier.EnsureRemote
 
@@ -60,20 +61,64 @@ end
 -- Returns ok, reason. Applies here and pushes to every client, including the
 -- one that asked -- it applied nothing locally, so this is what makes its own
 -- edit take effect and keeps every VM agreeing on one value.
-local function apply(class, path, value)
-	local ok, result = WeaponTuning.Set(class, path, value)
+--
+-- `create`: as WeaponTuning.Set's. A field the weapon does not have is added
+-- only when it is in the lab's schema, or a mod (already checked) says so.
+local function apply(class, path, value, create)
+	local ok, result = WeaponTuning.Set(class, path, value, create)
 	if not ok then return false, result end
 
 	WeaponTune:FireAllClients("set", class, path, result)
 	return true, result
 end
 
+-- Restored here, and every client restores its own: an ADDED field's
+-- original is "none", which cannot be sent as a value.
 local function resetField(class, path)
 	local ok, result = WeaponTuning.Reset(class, path)
 	if not ok then return false, result end
 
-	WeaponTune:FireAllClients("set", class, path, result)
+	WeaponTune:FireAllClients("reset", class, path)
 	return true, result
+end
+
+local function resetAll(class)
+	local n = 0
+	for _, path in ipairs(WeaponTuning.ChangedPaths(class)) do
+		if resetField(class, path) then n += 1 end
+	end
+	return n
+end
+
+local rng = Random.new()
+
+-- A mod on or off (nil: the other way). Returns ok, message.
+local function setMod(class, mod, on)
+	local canonical = WeaponRegistry.Class(class)
+	if not canonical then return false, ("no weapon named %s"):format(tostring(class)) end
+	if mod.roll then
+		local edits = WeaponTuning.ModEdits(canonical, mod, rng)
+		local n = 0
+		for path, value in pairs(edits) do
+			if apply(canonical, path, value, true) then n += 1 end
+		end
+		return n > 0, ("%s: %s rolled (%d fields)"):format(tostring(canonical), mod.name, n)
+	end
+
+	if on == nil then on = not WeaponTuning.ModOn(canonical, mod) end
+	local edits = WeaponTuning.ModEdits(canonical, mod)
+	if next(edits) == nil then
+		return false, ("%s does not fit %s"):format(mod.name, tostring(canonical))
+	end
+	local n = 0
+	for path, value in pairs(edits) do
+		if on then
+			if apply(canonical, path, value, true) then n += 1 end
+		elseif WeaponTuning.IsChanged(canonical, path) then
+			if resetField(canonical, path) then n += 1 end
+		end
+	end
+	return true, ("%s: %s %s"):format(tostring(canonical), mod.name, on and "on" or "off")
 end
 
 WeaponTune.OnServerEvent:Connect(function(plr, action, class, path, value)
@@ -83,25 +128,36 @@ WeaponTune.OnServerEvent:Connect(function(plr, action, class, path, value)
 		return
 	end
 
+	if type(class) ~= "string" then return end
+
+	-- The panel shows what it set; only a refusal is worth a console line
+	-- (a slider dragged across would otherwise print forty of them).
 	if action == "set" then
+		if type(path) ~= "string" then return end
 		local ok, result = apply(class, path, value)
-		Glacier.Tell(plr, ok
-			and ("[wedit] %s.%s = %s"):format(tostring(class), tostring(path), tostring(result))
-			or ("[wedit] %s"):format(tostring(result)), not ok)
+		if not ok then Glacier.Tell(plr, ("[wedit] %s"):format(tostring(result)), true) end
 
 	elseif action == "reset" then
+		if type(path) ~= "string" then return end
 		local ok, result = resetField(class, path)
-		Glacier.Tell(plr, ok
-			and ("[wedit] %s.%s restored to %s"):format(tostring(class), tostring(path), tostring(result))
-			or ("[wedit] %s"):format(tostring(result)), not ok)
+		if not ok then Glacier.Tell(plr, ("[wedit] %s"):format(tostring(result)), true) end
 
 	elseif action == "resetall" then
-		-- Reset each field individually rather than calling ResetAll, so every
-		-- client is told about every field -- ResetAll only fixes this VM.
-		for _, field in ipairs(WeaponTuning.Fields(class)) do
-			if WeaponTuning.IsChanged(class, field) then resetField(class, field) end
+		-- Each field on its own rather than ResetAll, so every client is told
+		-- about every field -- ResetAll only fixes this VM.
+		local n = resetAll(class)
+		Glacier.Tell(plr, ("[wedit] %s: %d field%s restored"):format(class, n, n == 1 and "" or "s"))
+
+	elseif action == "mod" then
+		local mod = WeaponTuning.FindMod(path)
+		if not mod then
+			Glacier.Tell(plr, ("[wedit] no mod called %s"):format(tostring(path)), true)
+			return
 		end
-		Glacier.Tell(plr, ("[wedit] %s restored"):format(tostring(class)))
+		local on = nil
+		if value == true or value == false then on = value end
+		local ok, message = setMod(class, mod, on)
+		Glacier.Tell(plr, "[wedit] " .. message, not ok)
 	end
 end)
 
@@ -113,9 +169,10 @@ Players.PlayerAdded:Connect(function(plr)
 	task.delay(4, function()
 		if not plr.Parent then return end
 		for _, class in ipairs(WeaponTuning.ChangedClasses()) do
-			for _, path in ipairs(WeaponTuning.Fields(class)) do
-				if WeaponTuning.IsChanged(class, path) then
-					WeaponTune:FireClient(plr, "set", class, path, WeaponTuning.Get(class, path))
+			for _, path in ipairs(WeaponTuning.ChangedPaths(class)) do
+				local value = WeaponTuning.Get(class, path)
+				if value ~= nil then
+					WeaponTune:FireClient(plr, "set", class, path, value)
 				end
 			end
 		end
@@ -170,10 +227,7 @@ Config.Command("wedit_reset", {
 		if not class then return false, "not holding a weapon, and no class given" end
 
 		if not path then
-			local n = 0
-			for _, field in ipairs(WeaponTuning.Fields(class)) do
-				if WeaponTuning.IsChanged(class, field) and resetField(class, field) then n += 1 end
-			end
+			local n = resetAll(class)
 			reply(ctx, ("[wedit] %s: restored %d field%s"):format(class, n, n == 1 and "" or "s"))
 			return true
 		end
@@ -181,6 +235,41 @@ Config.Command("wedit_reset", {
 		local ok, result = resetField(class, path)
 		if not ok then return false, result end
 		reply(ctx, ("[wedit] %s.%s restored to %s"):format(class, path, tostring(result)))
+		return true
+	end,
+})
+
+Config.Command("wedit_mod", {
+	args = { "string", "string?", "string?" },
+	flag = FLAG,
+	help = "turn a weapon lab mod on or off: wedit_mod rocket [on|off] [class] (wedit_mods lists them)",
+	run = function(ctx, name, state, class)
+		local mod = WeaponTuning.FindMod(name)
+		if not mod then return false, ("no mod called %s -- wedit_mods lists them"):format(tostring(name)) end
+		-- `wedit_mod rocket ak47`: a class where the state would be.
+		local on = nil
+		if state == "on" or state == "1" or state == "true" then on = true
+		elseif state == "off" or state == "0" or state == "false" then on = false
+		elseif state and state ~= "" then class = state end
+		class = heldClass(ctx, class)
+		if not class then return false, "not holding a weapon, and no class given" end
+		local ok, message = setMod(class, mod, on)
+		if not ok then return false, message end
+		reply(ctx, "[wedit] " .. message)
+		return true
+	end,
+})
+
+Config.Command("wedit_mods", {
+	args = {},
+	flag = Config.FCVAR.REPLICATED,
+	help = "list the weapon lab's mods",
+	run = function(ctx)
+		local lines = {}
+		for _, mod in ipairs(WeaponTuning.MODS) do
+			table.insert(lines, ("  %-12s %s -- %s"):format(mod.id, mod.name, mod.text))
+		end
+		reply(ctx, "[wedit] mods (wedit_mod <id> [on|off]):\n" .. table.concat(lines, "\n"))
 		return true
 	end,
 })
