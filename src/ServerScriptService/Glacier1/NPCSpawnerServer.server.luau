@@ -469,6 +469,15 @@ for _, inst in ipairs(CollectionService:GetTagged(TAG)) do onTagged(inst) end
 CollectionService:GetInstanceAddedSignal(TAG):Connect(onTagged)
 CollectionService:GetInstanceRemovedSignal(TAG):Connect(onUntagged)
 
+-- PACKS FIRST: nothing spawns until every listed pack is installed
+-- (PackServer's GlacierPacksReady) -- a soldier made before its pack's gun
+-- and kind are in would be made without them -- or long enough that one is
+-- not coming.
+local bootAt = os.clock()
+local function packsReady()
+	return ReplicatedStorage:GetAttribute("GlacierPacksReady") == true or os.clock() - bootAt > 90
+end
+
 task.spawn(function()
 	local ticks = 0
 	while true do
@@ -479,7 +488,7 @@ task.spawn(function()
 		if ticks % 20 == 0 then
 			for _, inst in ipairs(CollectionService:GetTagged(TAG)) do onTagged(inst) end
 		end
-		if next(spawners) ~= nil and npcApi() and Config.Values.sv_npc_spawners ~= false then
+		if next(spawners) ~= nil and packsReady() and npcApi() and Config.Values.sv_npc_spawners ~= false then
 			refreshSightFilter()
 			local list = viewers()
 			local now = GameClock.Now()   -- respawns, delays, timeouts: game time

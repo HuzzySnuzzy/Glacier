@@ -2004,6 +2004,14 @@ end
 -- roam, leash, ignorePlayers (never fights players), drops (false: its
 -- kind's onDeath is not run). Returns the puppet and the NPC's table, or nil
 -- and why.
+-- PACKS FIRST: every listed pack installed (PackServer), or long enough that
+-- one is not coming. An NPC spawned before then that finds none of its
+-- weapons waits for them (rearm, below) rather than staying unarmed.
+local bootAt = os.clock()
+local function packsReady()
+	return ReplicatedStorage:GetAttribute("GlacierPacksReady") == true or os.clock() - bootAt > 90
+end
+
 function API.Spawn(name, where, opts)
 	opts = opts or {}
 	local def = API.Defined(name)
@@ -2029,9 +2037,18 @@ function API.Spawn(name, where, opts)
 			if c then table.insert(choices, c) end
 		end
 		if #choices > 0 then class = choices[math.random(1, #choices)] end
-		if #(def.weapons or {}) > 0 and not class then
+		if #(def.weapons or {}) > 0 and not class and packsReady() then
 			warn(("[NPC] none of %s's weapons are installed (%s) -- it spawns unarmed")
 				:format(def.name, table.concat(def.weapons, ", ")))
+		end
+	end
+	-- Packs still coming: it takes one up when they are in (rearm).
+	local wantWeapons = nil
+	if not class and not packsReady() then
+		if opts.weapon then
+			wantWeapons = { opts.weapon }
+		elseif #(def.weapons or {}) > 0 then
+			wantWeapons = def.weapons
 		end
 	end
 	local stats = class and ItemRegistry.Stats(class) or nil
@@ -2066,6 +2083,7 @@ function API.Spawn(name, where, opts)
 		model = puppet,
 		root = puppet.PrimaryPart,
 		weapon = class,
+		wantWeapons = wantWeapons,
 		stats = stats,
 		magSize = (stats and stats.magSize) or 0,
 		ammo = (stats and stats.magSize) or 0,
@@ -2228,6 +2246,36 @@ Registry.NPC = API
 -- of its body, its state to clients -- which are the network's pace.
 local lastStep = GameClock.Now()
 local nextSync, nextPlace, nextRecord = 0, 0, 0
+local nextArm = 0
+
+-- An NPC that spawned before its weapons' pack was in: one of them, once it
+-- is -- in its hand and ready to fire. Gives up (unarmed, said once) when
+-- the packs are all in and still none of them is there.
+local function rearm(npc)
+	local choices = {}
+	for _, w in ipairs(npc.wantWeapons) do
+		local c = ItemRegistry.Class(w)
+		if c then table.insert(choices, c) end
+	end
+	if #choices == 0 then
+		if packsReady() then
+			warn(("[NPC] none of %s's weapons are installed (%s) -- it stays unarmed")
+				:format(npc.name, table.concat(npc.wantWeapons, ", ")))
+			npc.wantWeapons = nil
+		end
+		return
+	end
+	local class = choices[math.random(1, #choices)]
+	local stats = ItemRegistry.Stats(class)
+	npc.wantWeapons = nil
+	npc.weapon, npc.stats = class, stats
+	npc.magSize = (stats and stats.magSize) or 0
+	npc.ammo = npc.magSize
+	if npc.model and npc.model.Parent then
+		npc.model:SetAttribute("NPCWeapon", class)
+		attachWeapon(npc.model, class)
+	end
+end
 RunService.Heartbeat:Connect(function()
 	frameNo += 1
 	local now = GameClock.Now()
@@ -2254,6 +2302,18 @@ RunService.Heartbeat:Connect(function()
 	if real >= nextPlace then
 		nextPlace = real + PLACE_EVERY
 		for _, npc in pairs(live) do place(npc) end
+	end
+	if real >= nextArm then
+		nextArm = real + 1
+		for _, npc in pairs(live) do
+			if npc.wantWeapons and not npc.weapon then
+				local ok, err = pcall(rearm, npc)
+				if not ok then
+					npc.wantWeapons = nil
+					warn(("[NPC] %s #%d could not take up its weapon: %s"):format(npc.name, npc.id, tostring(err)))
+				end
+			end
+		end
 	end
 	if real >= nextSync and next(live) ~= nil then
 		nextSync = real + SYNC_EVERY

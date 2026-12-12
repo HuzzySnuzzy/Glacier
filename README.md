@@ -127,7 +127,19 @@ pack being loaded ("Loading pack 12345... (2 of 3)") -- and has a **Skip**
 button after a second (packs still coming arrive while you play). The
 server says how it's going in attributes on ReplicatedStorage:
 `GlacierPacksReady`, `GlacierPacksTotal`, `GlacierPacksDone`,
-`GlacierPacksStatus`.
+`GlacierPacksStatus`. Then it loads every asset the game will show or play
+("Loading assets 120 of 640"): every mesh, texture, image, animation and
+sound in ReplicatedStorage, the world, Lighting and SoundService, and the
+ids that live only in modules -- each weapon's and item's sounds,
+animations and images, and every sound key's -- so nothing pops in or
+plays late. It waits 60 s at most (the rest keeps loading behind).
+
+**Packs first.** On the server, NPC spawners spawn nothing until every pack
+is installed (`GlacierPacksReady`, or 90 s), so a soldier is never made
+before its pack's kind and gun are in; and an NPC spawned before then that
+finds none of its weapons takes one up as soon as its pack arrives, rather
+than staying unarmed. The gamemode and the start map wait for the packs
+too.
 
 ## NPCs
 

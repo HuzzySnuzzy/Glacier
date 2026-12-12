@@ -1,9 +1,10 @@
 -- LocalScript: ReplicatedFirst.LoadScreen
 -- THE LOAD SCREEN, from the first frame of joining until the game is in --
--- the place loaded, and every content pack installed on the server
--- (PackServer's GlacierPacks* attributes on ReplicatedStorage): a bar, what
--- is being loaded, and a Skip button that drops it at once (packs still on
--- their way arrive while you play). Roblox's own loading screen is taken
+-- the place loaded, every content pack installed on the server
+-- (PackServer's GlacierPacks* attributes on ReplicatedStorage), and then
+-- every ASSET the game will show or play loaded (below): a bar, what is
+-- being loaded, and a Skip button that drops it at once (packs and assets
+-- still on their way arrive while you play). Roblox's own loading screen is taken
 -- away for it. It runs before anything else has arrived (no Config here),
 -- so it is always shown and always skippable; a server that never says how
 -- its packs are going (no attribute 10 s after the place is in) lets it go.
@@ -26,6 +27,9 @@ local ICE = Color3.fromRGB(141, 225, 255)
 
 local SKIP_AFTER = 1        -- seconds before Skip shows
 local MIN_SHOWN = 0.6       -- seconds it shows at least (no flash)
+local ASSET_CAP = 60        -- seconds it waits for assets at most (the rest load behind)
+local ASSET_BATCH = 25      -- assets a PreloadAsync call
+local ASSET_WORKERS = 4     -- calls at once
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "GlacierLoadScreen"
@@ -167,9 +171,124 @@ local function update()
 end
 
 while not done do
-	if update() and os.clock() - started >= MIN_SHOWN then
-		finish()
-		break
-	end
+	if update() then break end
 	RunService.Heartbeat:Wait()
 end
+
+--=====================================================================
+-- ASSETS: everything the game will show or play, loaded before you are
+-- let in, packs' included (they are installed by now) -- every mesh,
+-- texture, image, animation and sound in ReplicatedStorage, the world,
+-- Lighting and SoundService, and the ids that only live in modules: each
+-- weapon's and item's sounds, animations and images (ItemRegistry), and
+-- every sound key's (SoundKeys). A few batches at a time, the bar showing
+-- how far. Skip still lets you in, and after ASSET_CAP seconds it stops
+-- waiting: what is left keeps loading behind.
+--=====================================================================
+local ContentProvider = game:GetService("ContentProvider")
+
+local CONTENT = {
+	MeshPart = true, UnionOperation = true, SpecialMesh = true, SurfaceAppearance = true,
+	Decal = true, Texture = true, ImageLabel = true, ImageButton = true,
+	ParticleEmitter = true, Beam = true, Trail = true, Sky = true,
+	Shirt = true, Pants = true, ShirtGraphic = true,
+	Animation = true, Sound = true, AudioPlayer = true,
+}
+
+-- "rbxassetid://123", or a long whole number given as an id.
+local function idOf(v, idLike)
+	if type(v) == "string" then
+		local digits = v:match("^%s*rbxassetid://(%d+)%s*$") or (idLike and v:match("^%s*(%d%d%d%d%d+)%s*$"))
+		return digits and ("rbxassetid://" .. digits) or nil
+	end
+	if type(v) == "number" and idLike and v >= 100000 and v == math.floor(v) then
+		return ("rbxassetid://%d"):format(v)
+	end
+	return nil
+end
+
+local function collect()
+	local list, seen = {}, {}
+	local function add(inst)
+		if not seen[inst] then
+			seen[inst] = true
+			table.insert(list, inst)
+		end
+	end
+	local roots = { ReplicatedStorage, workspace, game:GetService("Lighting"), game:GetService("SoundService"), playerGui }
+	for _, root in ipairs(roots) do
+		for i, d in ipairs(root:GetDescendants()) do
+			if CONTENT[d.ClassName] then add(d) end
+			if i % 4000 == 0 then task.wait() end
+		end
+	end
+
+	-- Ids that only live in tables: what each is, by the key it is under.
+	local ids = {}
+	local function scan(t, kind, depth)
+		if depth > 5 or type(t) ~= "table" then return end
+		for k, v in pairs(t) do
+			local key = type(k) == "string" and k:lower() or ""
+			local here = kind
+			if key:find("sound") or key:find("audio") then here = "Sound"
+			elseif key:find("anim") then here = "Animation"
+			elseif key:find("image") or key:find("overlay") or key:find("texture") or key:find("icon") then here = "Decal" end
+			if type(v) == "table" then
+				scan(v, here, depth + 1)
+			elseif here then
+				local id = idOf(v, type(k) == "number" or key == "id" or key == "ids" or key:find("id$") ~= nil)
+				if id and not ids[id] then ids[id] = here end
+			end
+		end
+	end
+	pcall(function()
+		local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry", 5))
+		for _, stats in pairs(ItemRegistry.All()) do scan(stats, nil, 0) end
+	end)
+	pcall(function()
+		local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys", 5))
+		for _, def in pairs(SoundKeys.Defs) do scan(def, "Sound", 0) end
+	end)
+	for id, kind in pairs(ids) do
+		local inst = Instance.new(kind)
+		if kind == "Sound" then inst.SoundId = id
+		elseif kind == "Animation" then inst.AnimationId = id
+		else inst.Texture = id end
+		add(inst)
+	end
+	return list
+end
+
+local function preloadAssets()
+	status.Text = "Finding assets..."
+	bar.Size = UDim2.fromScale(0, 1)
+	local ok, list = pcall(collect)
+	if not ok or type(list) ~= "table" or #list == 0 then return end
+	local total = #list
+	local nextIndex, finished = 1, 0
+	local t0 = os.clock()
+	local function worker()
+		while not done and nextIndex <= total do
+			local from = nextIndex
+			local to = math.min(from + ASSET_BATCH - 1, total)
+			nextIndex = to + 1
+			local batch = table.move(list, from, to, 1, {})
+			pcall(function() ContentProvider:PreloadAsync(batch) end)
+			finished += #batch
+		end
+	end
+	for _ = 1, ASSET_WORKERS do task.spawn(worker) end
+	while not done and finished < total and os.clock() - t0 < ASSET_CAP do
+		bar.Size = UDim2.fromScale(finished / total, 1)
+		status.Text = ("Loading assets  %d of %d"):format(finished, total)
+		RunService.Heartbeat:Wait()
+	end
+	bar.Size = UDim2.fromScale(1, 1)
+	status.Text = "Ready"
+end
+
+if not done then preloadAssets() end
+while not done and os.clock() - started < MIN_SHOWN do
+	RunService.Heartbeat:Wait()
+end
+finish()
