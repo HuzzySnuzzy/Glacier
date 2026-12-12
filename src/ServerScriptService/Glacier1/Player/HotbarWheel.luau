@@ -4,8 +4,10 @@
 -- THE HOTBAR AS A WHEEL, for a controller: hold L1 (+hotbarwheel) and your
 -- slots fan out round the middle of the screen; push the look stick towards
 -- one and let go of L1 to take it out. The look stick does not turn the
--- camera while the wheel is up (Gamepad.Look), and letting go with the stick
--- in the middle changes nothing.
+-- camera while the wheel is up (Gamepad.Look).
+--
+-- LETTING GO WITHOUT PICKING (a tap of L1) puts your hands down: the weapon
+-- goes away. Tap again with empty hands and the last one comes back out.
 --
 -- Bound to anything else (a key), it opens the same and the mouse's
 -- direction picks instead.
@@ -41,7 +43,6 @@ local ui = nil
 local open = false
 local picked = nil
 local pushed = false      -- the stick (or mouse) went over a slot this time
-local openedOn = nil      -- what you held when it opened
 local mouseAim = Vector2.zero
 
 local function build()
@@ -189,8 +190,9 @@ local function paint()
 		u.centreName.Text = item and nameOf(item) or "Empty"
 		u.centreNote.Text = ("Slot %d%s"):format(picked == 10 and 0 or picked, count > 1 and ("  ·  x" .. count) or "")
 	else
-		u.centreName.Text = "Hotbar"
-		u.centreNote.Text = Gamepad.UsingPad() and "Push the stick at a slot" or "Move the mouse at a slot"
+		-- What letting go now does (putAway).
+		u.centreName.Text = Inventory.Get(State, State.activeSlot) and "Put away" or "Take out last"
+		u.centreNote.Text = Gamepad.UsingPad() and "or push the stick at a slot" or "or move the mouse at a slot"
 	end
 end
 
@@ -207,6 +209,24 @@ local function aimSlot()
 	return (math.floor(angle / step + 0.5) % n) + 1
 end
 
+-- Nothing picked: hands down, on an empty slot (how the hotbar already
+-- means "nothing in hand") or, with every slot full, on none. Already
+-- empty-handed, the last thing you held comes back out instead.
+local function putAway()
+	if not Inventory.Get(State, State.activeSlot) then
+		local last = State.lastSlot
+		if last and last >= 1 and Inventory.Get(State, last) then Input.SelectSlot(last) end
+		return
+	end
+	for i = 1, Inventory.ActiveCount() do
+		if not Inventory.Get(State, i) then
+			Input.SelectSlot(i)
+			return
+		end
+	end
+	Input.SelectSlot(0)
+end
+
 local function setOpen(on)
 	if open == on then return end
 	open = on
@@ -215,7 +235,6 @@ local function setOpen(on)
 	if on then
 		picked = nil
 		pushed = false
-		openedOn = State.activeSlot
 		mouseAim = Vector2.zero
 		layout()
 		paint()
@@ -224,12 +243,10 @@ local function setOpen(on)
 		u.gui.Enabled = false
 		if pushed and picked and Inventory.Get(State, picked) then
 			if picked ~= State.activeSlot then Input.SelectSlot(picked) end
-		elseif openedOn and State.activeSlot ~= openedOn then
-			-- Nothing picked: whatever else moved the hands while it was up
-			-- (a second bind on the same button), you keep what you had.
-			Input.SelectSlot(openedOn)
+		elseif not pushed or not picked then
+			putAway()
 		end
-		picked, openedOn, pushed = nil, nil, false
+		picked, pushed = nil, false
 	end
 end
 

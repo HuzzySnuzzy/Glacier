@@ -535,8 +535,10 @@ of it (`GrenadeServer`): the pin, what is left of the fuse, and the throw.
 
 Hold **L1** on a controller (`+hotbarwheel`; any key can be bound to it):
 your slots fan out round the middle of the screen, the look stick (or the
-mouse, off a pad) points at one, and letting go takes it out. The view
-holds still while the wheel is up. The controller's shoulders used to
+mouse, off a pad) points at one, and letting go takes it out. Letting go
+without pointing at one (a tap of L1) puts your weapon away; tap again with
+empty hands and the last one comes back. The view holds still while the
+wheel is up. The controller's shoulders used to
 cycle weapons; a profile still on that layout moves to R1 grenade, L1
 wheel, with drop on the d-pad's down.
 
