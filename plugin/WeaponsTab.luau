@@ -214,8 +214,11 @@ local function ammoClasses()
 		engine = {}
 		for _, key in ipairs(WeaponSource.ENGINE_AMMO) do table.insert(engine, { key = key, name = key, carry = 0, box = 0 }) end
 	end
+	local byKey = {}
 	for _, def in ipairs(engine) do
-		table.insert(list, { key = def.key, name = def.name, short = def.short, carry = def.carry, box = def.box, owner = "engine" })
+		local entry = { key = def.key, name = def.name, short = def.short, carry = def.carry, box = def.box, owner = "engine" }
+		table.insert(list, entry)
+		byKey[def.key] = entry
 		owner[def.key] = "engine"
 	end
 	for _, root in ipairs(packRoots()) do
@@ -231,9 +234,17 @@ local function ammoClasses()
 					if type(def) == "table" then
 						local taken = owner[k]
 						if not taken or def.replaces == true then
-							if not taken then
-								table.insert(list, { key = k, name = def.name, short = def.short, carry = def.carry, box = def.box, owner = root.Name })
+							local entry = byKey[k]
+							if not entry then
+								entry = { key = k }
+								table.insert(list, entry)
+								byKey[k] = entry
+							else
+								-- A pack's replacement: its values, and whose it was.
+								entry.replaced = entry.owner
 							end
+							entry.name, entry.short, entry.carry, entry.box = def.name, def.short, def.carry, def.box
+							entry.owner, entry.root = root.Name, root
 							owner[k] = root.Name
 						end
 					end
@@ -1807,15 +1818,51 @@ end
 local function ammoSection(body, ctx)
 	local sec = UI.Section(body, "Ammo classes", true)
 	local classes, owner = ammoClasses()
-	UI.Label(sec, "A gun's ammoType names one of these. Every gun of a class reloads from the player's one pool of it.", { dim = true, small = true })
-	for _, c in ipairs(classes) do
-		UI.Label(sec, ("%-8s  %s  (carry %s, box %s)  -- %s"):format(c.key, tostring(c.name), tostring(c.carry), tostring(c.box), c.owner), { small = true })
-	end
-
 	local a = state.ammoForm
 	local roots = packRoots()
 	if not a.pack or not a.pack.Parent then a.pack = roots[1] end
-	UI.Label(sec, "Add a class to a pack:", { bold = true, small = true })
+	UI.Label(sec, "A gun's ammoType names one of these. Every gun of a class reloads from the player's one pool of it. Click one to change it.", { dim = true, small = true })
+
+	-- Each class: click to load it into the form below.
+	for _, c in ipairs(classes) do
+		local r = UI.Row(sec)
+		local whose = c.owner == "engine" and "engine" or c.owner
+		if c.replaced then whose = whose .. " (over " .. c.replaced .. "'s)" end
+		UI.Button(r, ("%s  ·  %s"):format(c.key, tostring(c.name or c.key)), function()
+			a.key, a.name, a.short = c.key, tostring(c.name or ""), tostring(c.short or "")
+			a.carry, a.box = tostring(c.carry or ""), tostring(c.box or "")
+			if c.root and c.root.Parent then
+				-- A pack's own: changed where it is.
+				a.pack = c.root
+				a.replaces = c.replaced ~= nil
+			else
+				-- The engine's: changed by a pack putting its own over it.
+				a.replaces = true
+			end
+			ctx.rebuild()
+		end, { width = 190, active = a.key == c.key, kind = "plain" })
+		UI.Label(r, ("carry %s, box %s  --  %s"):format(tostring(c.carry), tostring(c.box), whose),
+			{ small = true, dim = true, width = UDim.new(1, -200) })
+	end
+
+	local editing = owner[a.key ~= nil and a.key or ""]
+	local ownsIt = editing ~= nil and a.pack ~= nil and editing == a.pack.Name
+	local title
+	if editing == nil then
+		title = "Add a class to a pack:"
+	elseif ownsIt then
+		title = ("Change %s (%s's):"):format(a.key, editing)
+	else
+		title = ("Change %s -- a pack puts its own over %s's:"):format(a.key, editing)
+	end
+	local rt = UI.Row(sec)
+	UI.Label(rt, title, { bold = true, small = true, width = UDim.new(1, -80) })
+	if a.key ~= "" then
+		UI.Button(rt, "New", function()
+			a.key, a.name, a.short, a.carry, a.box, a.replaces = "", "", "", "120", "30", false
+			ctx.rebuild()
+		end, { width = 70, kind = "plain" })
+	end
 	local r1 = UI.Row(sec)
 	UI.Label(r1, "Pack", { width = UDim.new(0, 50) })
 	UI.Button(r1, a.pack and a.pack.Name or "(no packs)", function()
@@ -1844,7 +1891,10 @@ local function ammoSection(body, ctx)
 		ctx.rebuild()
 	end, { width = 100, active = a.replaces })
 	UI.Label(r4, "on: change a class the engine or another pack already has", { dim = true, small = true, width = UDim.new(1, -110) })
-	UI.Button(sec, "Add ammo class", function()
+	local verb = "Add ammo class"
+	if ownsIt then verb = "Save " .. a.key
+	elseif editing ~= nil then verb = ("Put %s over it in %s"):format(a.key, a.pack and a.pack.Name or "a pack") end
+	UI.Button(sec, verb, function()
 		local check = WeaponSource.CheckAmmo(a, owner, a.pack and a.pack.Name)
 		if #check.errors > 0 then
 			ctx.setStatus(table.concat(check.errors, " "), true)
@@ -1870,10 +1920,32 @@ local function ammoSection(body, ctx)
 			ctx.setStatus(result, true)
 			return
 		end
-		ctx.setStatus(("Added %s to %s.Ammo"):format(check.def.key, a.pack.Name))
-		a.key, a.name, a.short = "", "", ""
+		ctx.setStatus(("%s %s in %s.Ammo"):format(ownsIt and "Saved" or "Added", check.def.key, a.pack.Name))
+		if not ownsIt and editing == nil then a.key, a.name, a.short = "", "", "" end
 		ctx.rebuild()
-	end, { active = true })
+	end, { active = true, kind = "go" })
+
+	-- A pack's own can go: an override goes back to what it covered.
+	if ownsIt then
+		UI.Button(sec, ("Remove %s from %s"):format(a.key, a.pack.Name), function()
+			local module = a.pack:FindFirstChild("Ammo")
+			if not (module and module:IsA("ModuleScript")) then return end
+			local text = CodeIndex.SourceOf(module) or ""
+			local new, why = WeaponSource.Remove(text, a.key)
+			if not new then
+				ctx.setStatus(why, true)
+				return
+			end
+			local ok, result = writeModule(module, a.pack, "Ammo", new, "remove ammo " .. a.key)
+			if not ok then
+				ctx.setStatus(result, true)
+				return
+			end
+			ctx.setStatus(("Removed %s from %s.Ammo"):format(a.key, a.pack.Name))
+			a.key, a.name, a.short = "", "", ""
+			ctx.rebuild()
+		end, { kind = "danger" })
+	end
 end
 
 function WeaponsTab.Render(body, ctx, mode)
