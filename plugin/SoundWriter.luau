@@ -216,7 +216,7 @@ end
 -- saved (Archivable off) and gone when done.
 local previewing = nil
 
-function SoundWriter.Preview(id, onResult)
+function SoundWriter.Preview(id, onResult, volume)
 	id = CodeIndex.CleanSoundId(id)
 	if not id then return false, "not a sound id" end
 	local SoundService = game:GetService("SoundService")
@@ -229,7 +229,7 @@ function SoundWriter.Preview(id, onResult)
 	local sound = Instance.new("Sound")
 	sound.Archivable = false
 	sound.SoundId = id
-	sound.Volume = 0.8
+	sound.Volume = math.clamp(tonumber(volume) or 0.8, 0, 10)
 	sound.Name = "GlacierSoundPreview"
 	pcall(function() sound.Parent = SoundService end)
 	previewing = sound

@@ -950,7 +950,7 @@ local function mediaSection(body, ctx, stats)
 			local r = UI.Row(sec)
 			UI.Label(r, n, { width = UDim.new(0, 92), small = true })
 			local was = idOf(current[n]) or ""
-			local box = UI.TextBox(r, "asset id", UDim.new(1, isSound and -212 or -166))
+			local box = UI.TextBox(r, "asset id", UDim.new(1, isSound and -262 or -166))
 			box.Text = was
 			box.FocusLost:Connect(function(enter)
 				if not enter or box.Text == was then return end
@@ -965,10 +965,29 @@ local function mediaSection(body, ctx, stats)
 				end)
 			end)
 			if isSound then
-				UI.Button(r, "Play", function()
-					local ok, why = SoundWriter.Preview(idOf(current[n]), function(played, message)
-						ctx.setStatus(message, not played)
+				-- Its volume: what you hear of it, and everyone else too.
+				local volWas = type(current[n]) == "table" and tonumber(current[n].volume) or nil
+				local vol = UI.TextBox(r, "0.5", UDim.new(0, 46))
+				vol.Text = volWas and WeaponSource.Number(volWas) or ""
+				vol.FocusLost:Connect(function(enter)
+					if not enter then return end
+					local v = tonumber(vol.Text)
+					if not v then
+						ctx.setStatus("Volume: a number, 0 to 10 (0.5 if left empty)", true)
+						vol.Text = volWas and WeaponSource.Number(volWas) or ""
+						return
+					end
+					v = math.clamp(v, 0, 10)
+					if volWas and math.abs(v - volWas) < 1e-6 then return end
+					rewrite(ctx, field .. "." .. n .. ".volume", function(text)
+						return WeaponSource.SetEntryNumber(text, field .. "." .. n, "volume", v)
 					end)
+				end)
+				UI.Button(r, "Play", function()
+					local v = tonumber(vol.Text) or volWas or 0.5
+					local ok, why = SoundWriter.Preview(idOf(current[n]), function(played, message)
+						ctx.setStatus(message .. (" at volume %s"):format(WeaponSource.Number(v)), not played)
+					end, v)
 					if ok then ctx.setStatus("Loading " .. n .. "...") else ctx.setStatus(tostring(why), true) end
 				end, { width = 40 })
 			end
@@ -1035,7 +1054,7 @@ local function mediaSection(body, ctx, stats)
 
 	group("Animations (viewmodelAnims)", "viewmodelAnims", ANIM_SLOTS, makeAnim, false)
 	group("Sounds", "sounds", SOUND_SLOTS, makeSound, true)
-	UI.Label(sec, "Others hear a sound only when it has a netKey (a sound key, as Fire's fire_<weapon>): set that in the module.", { dim = true, small = true })
+	UI.Label(sec, "The box after a sound's id is its volume (0.5 when empty): yours, and what others hear of it. Others hear a sound only when it has a netKey (a sound key, as Fire's fire_<weapon>): set that in the module.", { dim = true, small = true })
 end
 
 -- RECOIL: the pattern as a spray (each shot's pull on the aim, degrees:

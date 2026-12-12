@@ -341,6 +341,7 @@ end
 -- a netKey -- kept by its Fire's netKey, read from the weapon modules along
 -- with the netKeys (refreshNetKeys, below) every ten seconds at most.
 local weaponDistant = {}   -- [Fire's netKey] = a sound key, or a def { ids, volume }
+local weaponVolume = {}    -- [netKey] = the volume its weapon module gives that sound
 local netKeys, netKeysAt = {}, -math.huge
 local refreshNetKeys
 
@@ -456,6 +457,7 @@ refreshNetKeys = function()
 	netKeysAt = os.clock()
 	table.clear(netKeys)
 	table.clear(weaponDistant)
+	table.clear(weaponVolume)
 	local ok, ItemRegistry = pcall(require, ReplicatedStorage:WaitForChild("ItemRegistry", 1))
 	if not (ok and type(ItemRegistry) == "table" and ItemRegistry.All) then return end
 	local okAll, all = pcall(ItemRegistry.All)
@@ -463,7 +465,10 @@ refreshNetKeys = function()
 	for _, stats in pairs(all) do
 		if type(stats) == "table" and type(stats.sounds) == "table" then
 			for _, sd in pairs(stats.sounds) do
-				if type(sd) == "table" and type(sd.netKey) == "string" then netKeys[sd.netKey] = true end
+				if type(sd) == "table" and type(sd.netKey) == "string" then
+					netKeys[sd.netKey] = true
+					if tonumber(sd.volume) then weaponVolume[sd.netKey] = tonumber(sd.volume) end
+				end
 			end
 			-- Its distant shot, by its Fire's netKey.
 			local fire = stats.sounds.Fire or stats.sounds.fire
@@ -486,6 +491,17 @@ refreshNetKeys = function()
 			end
 		end
 	end
+end
+
+-- A weapon sound heard from someone else plays at the volume its weapon
+-- module gives it (Dev Tools' volume box), as the shooter hears their own:
+-- that volume over the sound key's.
+function Sounds.WeaponVolumeScale(key)
+	if os.clock() - netKeysAt > 10 then refreshNetKeys() end
+	local want = weaponVolume[key]
+	local def = SoundKeys.Defs[key]
+	if not want or not def or not (tonumber(def.volume) and def.volume > 0) then return 1 end
+	return math.clamp(want / def.volume, 0, 10)
 end
 
 function Sounds.IsWeaponKey(key)
@@ -755,6 +771,7 @@ function Sounds.Init()
 				local key, position, pitch, volScale = ...
 				if Sounds.IsWeaponKey(key) then
 					volScale = (tonumber(volScale) or 1) * (tonumber(Config.cl_weaponVolume) or 1)
+						* Sounds.WeaponVolumeScale(key)
 				end
 				Sounds.PlayAt(key, position, pitch, volScale)
 			elseif kind == "loop" then

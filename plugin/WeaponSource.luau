@@ -296,6 +296,54 @@ function WeaponSource.SetEntryId(text, path, id, make)
 	return string.sub(text, 1, qs - 1) .. literal .. string.sub(text, qe + 1)
 end
 
+-- A number (`key = n`) inside the table entry at `path` -- a sound's volume
+-- -- changed, or added before its closing brace. A bare id ("...") becomes
+-- { id = "...", key = n }. Only the entry's own field, never one inside a
+-- table within it; one that is not a plain number is left to change by hand.
+function WeaponSource.SetEntryNumber(text, path, key, value)
+	local p, why = WeaponSource.Parse(text)
+	if not p then return nil, why end
+	local e = p.fields[path]
+	if not e then return nil, path .. " is not in the module" end
+	if e.valueEnd < e.valueStart then return nil, path .. " has no value to change" end
+	local num = WeaponSource.Number(value)
+	local vm = string.sub(p.masked, e.valueStart, e.valueEnd)
+	local vt = string.sub(text, e.valueStart, e.valueEnd)
+	if string.match(vm, "^[\"']") then
+		return string.sub(text, 1, e.valueStart - 1) .. "{ id = " .. vt .. ", " .. key .. " = " .. num .. " }"
+			.. string.sub(text, e.valueEnd + 1)
+	end
+	if not string.match(vm, "^{") or not string.match(vm, "}$") then
+		return nil, path .. " is not a table -- change it by hand"
+	end
+	-- Its own `key =`: at depth 1, inside the entry's braces only.
+	local pos = 1
+	while true do
+		local s, f = string.find(vm, "%f[%w_]" .. key .. "%s*=%s*", pos)
+		if not s then break end
+		local depth = 0
+		for i = 1, s - 1 do
+			local c = string.sub(vm, i, i)
+			if c == "{" then depth = depth + 1 elseif c == "}" then depth = depth - 1 end
+		end
+		if depth == 1 and string.sub(vm, f + 1, f + 1) ~= "=" then
+			local numText = string.match(vm, "^%-?[%d%.]+[eE]?[%-+]?%d*", f + 1)
+			if not numText then return nil, path .. "." .. key .. " is not a plain number -- change it by hand" end
+			local at = e.valueStart + f
+			return string.sub(text, 1, at - 1) .. num .. string.sub(text, at + #numText)
+		end
+		pos = f + 1
+	end
+	-- None yet: before the closing brace.
+	local body = string.sub(vm, 1, #vm - 1)
+	local trailing = string.match(body, "%s*$")
+	local cut = #body - #trailing
+	local prev = string.sub(body, cut, cut)
+	local sep = (prev == "," or prev == "{") and " " or ", "
+	local at = e.valueStart + cut
+	return string.sub(text, 1, at - 1) .. sep .. key .. " = " .. num .. string.sub(text, at)
+end
+
 -- The indent of the line the field at `path` is on ("" when it has none).
 function WeaponSource.IndentOf(text, path)
 	local p = WeaponSource.Parse(text)

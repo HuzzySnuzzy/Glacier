@@ -231,7 +231,11 @@ Sniper and Charge templates kick.
 lists the module's `viewmodelAnims` and `sounds`, a row each: paste an id
 (a number, `rbxassetid://...`, or a link) and press Enter -- only that id
 is rewritten, the rest of the entry (`looped`, `volume`, `netKey`...) as
-written; **Play** to hear a sound; **x** to take one out. Add one from the
+written; **Play** to hear a sound (at its volume); **x** to take one out.
+The box after a sound's id is its **volume** (0.5 when empty; Enter to
+write it): what you hear of it, and what others hear of it too -- a
+sound with a netKey plays for everyone at its module's volume, not the
+sound key's. Add one from the
 list (Idle, Walk, Fire, Reload, Inspect, Charge...; ChargeStart, DryFire,
 Reload...; or Other... with a name of your own).
 
