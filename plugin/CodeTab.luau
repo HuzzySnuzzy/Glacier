@@ -297,8 +297,10 @@ local function renderSounds(section, ctx)
 			ctx.setStatus("Give it an id to hear", true)
 			return
 		end
-		local ok, why = SoundWriter.Preview(first)
-		if ok then ctx.setStatus("Playing " .. first) else ctx.setStatus(why, true) end
+		local ok, why = SoundWriter.Preview(first, function(played, message)
+			ctx.setStatus(message, not played)
+		end)
+		if ok then ctx.setStatus("Loading " .. first .. "...") else ctx.setStatus(why, true) end
 	end, { width = 80 })
 	UI.Button(actions, "Add to " .. tostring(soundPack), function()
 		recheck()

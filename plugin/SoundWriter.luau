@@ -207,19 +207,59 @@ function SoundWriter.Write(packRoot, key, line)
 	return true, module:GetFullName()
 end
 
--- Hear it in Studio, without pressing Play.
-function SoundWriter.Preview(id)
+-- Hear it in Studio, without pressing Play. Played once it has LOADED:
+-- PlayLocalSound on a sound not loaded yet plays nothing, which every first
+-- press was. `onResult(ok, message)` is told once it plays or will not load
+-- (a private sound, one still in moderation, one this experience may not
+-- use). A new preview stops the one before. It sits in SoundService while
+-- it plays (some Studios play nothing that is not in the place), never
+-- saved (Archivable off) and gone when done.
+local previewing = nil
+
+function SoundWriter.Preview(id, onResult)
 	id = CodeIndex.CleanSoundId(id)
 	if not id then return false, "not a sound id" end
 	local SoundService = game:GetService("SoundService")
-	local ok, err = pcall(function()
-		local sound = Instance.new("Sound")
-		sound.SoundId = id
-		sound.Volume = 0.8
-		SoundService:PlayLocalSound(sound)
-		task.delay(15, function() sound:Destroy() end)
+	local ContentProvider = game:GetService("ContentProvider")
+	if previewing then
+		local old = previewing
+		pcall(function() old:Stop() end)
+		task.delay(0.1, function() old:Destroy() end)
+	end
+	local sound = Instance.new("Sound")
+	sound.Archivable = false
+	sound.SoundId = id
+	sound.Volume = 0.8
+	sound.Name = "GlacierSoundPreview"
+	pcall(function() sound.Parent = SoundService end)
+	previewing = sound
+	local function tell(ok, message)
+		if onResult then pcall(onResult, ok, message) end
+	end
+	task.spawn(function()
+		local status = nil
+		pcall(function()
+			ContentProvider:PreloadAsync({ sound }, function(_, s) status = s end)
+		end)
+		if previewing ~= sound then sound:Destroy() return end
+		if status == Enum.AssetFetchStatus.Failure then
+			tell(false, id .. " did not load: it may be private, still in moderation, or not allowed in this experience (its permissions, on the Creator Dashboard)")
+			sound:Destroy()
+			previewing = nil
+			return
+		end
+		local ok, err = pcall(function() SoundService:PlayLocalSound(sound) end)
+		if not ok then
+			tell(false, "Could not play " .. id .. ": " .. tostring(err))
+			return
+		end
+		local length = sound.TimeLength
+		tell(true, ("Playing %s%s"):format(id, length > 0 and (" (%.1f s)"):format(length) or ""))
+		task.delay(math.clamp(length > 0 and length + 1 or 15, 2, 30), function()
+			if previewing == sound then previewing = nil end
+			sound:Destroy()
+		end)
 	end)
-	if not ok then return false, tostring(err) end
 	return true
 end
 

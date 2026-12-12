@@ -966,8 +966,10 @@ local function mediaSection(body, ctx, stats)
 			end)
 			if isSound then
 				UI.Button(r, "Play", function()
-					local ok, why = SoundWriter.Preview(idOf(current[n]))
-					if not ok then ctx.setStatus(tostring(why), true) end
+					local ok, why = SoundWriter.Preview(idOf(current[n]), function(played, message)
+						ctx.setStatus(message, not played)
+					end)
+					if ok then ctx.setStatus("Loading " .. n .. "...") else ctx.setStatus(tostring(why), true) end
 				end, { width = 40 })
 			end
 			UI.Button(r, "x", function()
