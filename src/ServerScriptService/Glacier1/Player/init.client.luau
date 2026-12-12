@@ -43,6 +43,7 @@ local Flinch = require(script.Flinch)
 Flinch.Init()
 local Suppression = require(script.Suppression)
 local Explosions = require(script.Explosions)
+local RoundView = require(script.RoundView)
 Explosions.Init()
 local Ragdoll = require(script.Ragdoll)
 local Drones = require(script.Drones)
@@ -442,6 +443,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Suppression.Update(deltaTime)
 	-- Old blast marks fading (Player/Explosions).
 	Explosions.Update()
+	-- A fired rocket gone from its launcher until the reload (Player/RoundView).
+	RoundView.Update()
 	-- AFTER the frame, whichever way it went -- dead, driving or on foot --
 	-- because it draws where lights are on screen, and that is only known
 	-- once something has placed the camera. Inside frame() it would be cut

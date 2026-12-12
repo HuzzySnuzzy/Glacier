@@ -385,6 +385,14 @@ end
 --=====================================================================
 
 -- The gun in its right hand, exactly as a player's body holds one.
+-- THE ROUND IT SHOWS (ReplicatedStorage.LoadedRound): a fired rocket gone
+-- from its launcher until it has reloaded, on every screen.
+local LoadedRound = require(ReplicatedStorage:WaitForChild("LoadedRound"))
+local function setRound(npc, loaded)
+	local holding = npc.model and npc.model:FindFirstChild("Holding")
+	if holding and holding:GetAttribute("RoundPart") then holding:SetAttribute("RoundLoaded", loaded) end
+end
+
 local function attachWeapon(puppet, class)
 	local template = class and ItemRegistry.Model(class)
 	local arm = puppet:FindFirstChild("Right Arm")
@@ -423,6 +431,13 @@ local function attachWeapon(puppet, class)
 	grip.C1 = ItemRegistry.GripFor(class, handle, grip.C0, "puppet")
 	grip.Parent = arm
 	weapon.Parent = puppet
+	-- Its visible round, loaded to start with (setRound hides it when fired).
+	local roundCfg = LoadedRound.Of(ItemRegistry.Stats(class))
+	if roundCfg then
+		weapon:SetAttribute("RoundPart", roundCfg.part)
+		weapon:SetAttribute("RoundLoaded", true)
+		CollectionService:AddTag(weapon, LoadedRound.TAG)
+	end
 	return weapon
 end
 
@@ -1276,6 +1291,7 @@ local function shoot(npc, now)
 	if npc.reloadUntil then
 		npc.reloadUntil = nil
 		npc.ammo = npc.magSize
+		setRound(npc, true)
 	end
 	if npc.ammo <= 0 then
 		reload(npc, now)
@@ -1344,6 +1360,7 @@ local function shoot(npc, now)
 		through = function(model) return npcOf(model) ~= nil and friendOf(npc, model) end,
 	})
 	npc.ammo -= 1
+	if npc.ammo <= 0 then setRound(npc, false) end
 	npc.lastShotAt = now
 	soundAt(weaponSoundKey(stats, "Fire"), origin)
 

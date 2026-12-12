@@ -387,6 +387,26 @@ local function humanoidOf(p)
 	return puppet and puppet:FindFirstChildOfClass("Humanoid")
 end
 
+-- THE ROUND YOU SEE IN THE GUN (ReplicatedStorage.LoadedRound): on the gun
+-- in their hands, whether its magazine has a round in it -- for everyone
+-- else's screen (Player/RoundView) to hide a fired rocket until the reload.
+-- After every shot, reload and equip.
+local LoadedRound = require(ReplicatedStorage:WaitForChild("LoadedRound"))
+local function syncRound(p)
+	local body = bodyOf(p)
+	local puppet = body and body:FindFirstChild("Puppet")
+	local holding = puppet and puppet:FindFirstChild("Holding")
+	if not holding then return end
+	local class = holding:GetAttribute("WeaponClass")
+	local cfg = LoadedRound.Of(class and statsFor(class))
+	if not cfg then return end
+	local item = heldItem(p, class)
+	local ammo = item and tonumber(item.ammo)
+	holding:SetAttribute("RoundPart", cfg.part)
+	holding:SetAttribute("RoundLoaded", ammo == nil or ammo > 0)
+	game:GetService("CollectionService"):AddTag(holding, LoadedRound.TAG)
+end
+
 -- THE RIG, AT REST: each hit part's place relative to the root and its size,
 -- read off the player's own puppet. The server never animates that puppet,
 -- so it stands in its rest pose -- the fallback for any part a pose does not
@@ -1457,6 +1477,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		if item.usesAmmo then
 			if (item.ammo or 0) <= 0 then return reject("the server's magazine for it is empty") end
 			item.ammo -= 1
+			if item.ammo <= 0 then syncRound(p) end
 		end
 	else
 		local ammo = session.ammo[packet.weapon]
@@ -1723,6 +1744,7 @@ local function loadOne(p, weaponName, slot)
 	local take = Inventory.TakeReserve(inv, item, 1)
 	if take <= 0 then return false end
 	item.ammo = (item.ammo or 0) + take
+	syncRound(p)
 	return true
 end
 
@@ -1811,6 +1833,7 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 			local take = inv and Inventory.TakeReserve(inv, held, need) or 0
 			held.ammo = (held.ammo or 0) + take
 			pushInventory(p)
+			syncRound(p)
 		else
 			live.ammo[weaponName] = cap
 		end
@@ -2009,6 +2032,9 @@ function WeaponServer.ResetRecoil(p)
 	Recoil.reset(session.recoil, GameClock.Now())
 	syncRecoil(p, false)
 end
+
+-- The gun in their hands showing its round or not (equips, from init).
+WeaponServer.SyncRound = syncRound
 
 Registry.WeaponServer = WeaponServer
 

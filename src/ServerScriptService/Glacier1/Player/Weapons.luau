@@ -40,6 +40,7 @@ local Bullets = require(script.Parent.Bullets)
 local Scope = require(script.Parent.Scope)
 local Reload = require(game:GetService("ReplicatedStorage"):WaitForChild("Reload"))
 local Shells = require(script.Parent.Shells)
+local RoundView = require(script.Parent:WaitForChild("RoundView"))
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
 local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
@@ -390,6 +391,7 @@ local function beginReload(s)
 	Scope.Out()
 	State.isReloading = true
 	State.reloadCap = Reload.Cap(s, ammo)
+	RoundView.ReloadStarted()   -- the round you see back at the reload's event
 
 	if ReloadWeapon then
 		ReloadWeapon:FireServer(s.name, State.activeSlot)

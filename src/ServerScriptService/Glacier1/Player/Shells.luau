@@ -64,6 +64,7 @@ local RunService = game:GetService("RunService")
 local Config    = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local State     = require(script.Parent:WaitForChild("State"))
+local RoundView = require(script.Parent:WaitForChild("RoundView"))
 local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
 
 local Shells = {}
@@ -486,6 +487,8 @@ end
 -- remote one. Called by Visuals each time it loads a weapon's set.
 function Shells.Hook(tracks, stats, whose, model)
 	if type(tracks) ~= "table" then return end
+	-- The round you see in the gun, back at the reload's event (RoundView).
+	RoundView.Hook(tracks, stats, whose, model)
 	-- The mag, at the Reload animation's event.
 	local mag = Shells.MagOf(stats)
 	local reload = tracks.Reload

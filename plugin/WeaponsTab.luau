@@ -97,6 +97,8 @@ local STAT_FIELDS = {
 	{ "reloadStartTime", "number", "seconds before the first round goes in (0.4)", "shell" },
 	{ "shellTime", "number", "seconds for each round (0.5)", "shell" },
 	{ "reloadFinishTime", "number", "seconds after the last before it fires (0.35)", "shell" },
+	{ "loadedRound.part", "text", "the round you see in the gun (a part or Model's name, a rocket): hidden once fired, back as it reloads" },
+	{ "loadedRound.marker", "text", "the reload animation's event where that round is back in (unset: when the reload ends)" },
 	{ "pellets", "number", "rounds in one shot -- a shotgun's pellets (unset: 1); damage is each one's" },
 	{ "pelletSpread", "number", "degrees the pellets spread round the shot (3)" },
 	{ "equipTime", "number", "seconds after drawing before it fires" },
@@ -573,6 +575,17 @@ local function statsSection(body, ctx, stats, fields)
 					local nextOne = options[index % #options + 1]
 					if nextOne == "none" then write("nil") else write(string.format("%q", nextOne)) end
 				end, { width = 90 })
+			elseif kind == "text" then
+				-- A name: written as a string; emptied, taken out.
+				local shown = written and (string.match(written, "^[\"'](.-)[\"']$") or written) or ""
+				local box = UI.TextBox(r, "(not set)", UDim.new(0, 90))
+				box.Text = shown
+				box.FocusLost:Connect(function(enter)
+					if not enter then return end
+					local t = box.Text:match("^%s*(.-)%s*$")
+					if t == shown then return end
+					if t == "" then write("nil") else write(string.format("%q", t)) end
+				end)
 			else
 				local box = UI.TextBox(r, "(not set)", UDim.new(0, 90))
 				box.Text = written or ""

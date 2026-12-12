@@ -505,6 +505,32 @@ magDrop = {
 - `cl_magdrop 0` turns it off ("Dropped magazines" in Settings). It counts
   towards `cl_shells_max`.
 
+**The round you see in the gun** -- a rocket in an RPG's tube, an arrow on
+a bow -- is hidden once it is fired and back in as the reload loads the
+next one:
+
+```lua
+loadedRound = {
+	part = "Rocket",     -- the round in the weapon's model: a part or Model, by name
+	marker = "RoundIn",  -- the reload animation's event where it is back in;
+	                     -- left out: when the reload finishes
+},
+-- or loadedRound = "Rocket"
+```
+
+- **When:** hidden while the magazine is empty -- from the shot that
+  empties it -- until the reload reaches `marker` (in `Reload`,
+  `ReloadEmpty`, `ReloadStart` or `ReloadShell`), or finishes.
+- **Everyone sees it:** yours in the viewmodel and on your body, by your
+  own magazine; other players' and NPCs' by the server, which keeps
+  `RoundLoaded` on the gun in their hands, and their reload's event as
+  your screen plays it.
+- **The animations** still move it as they like: Fire can push the rocket
+  out of the tube, Reload bring the next one in; this only hides it
+  between the two.
+- In Dev Tools: Weapons > Stats, `loadedRound.part` and
+  `loadedRound.marker`.
+
 **Animation events in Dev Tools** (shells and the mag drop alike) come
 from the published animation, read once a session, and from the Animation
 Editor's own saves of the weapon's rig (`ServerStorage.RBX_ANIMSAVES`,

@@ -443,6 +443,11 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	-- A Motor6D chain can't contain anchored parts: unanchored, and any
 	-- loose part welded to the handle so it comes along.
 	require(ReplicatedStorage:WaitForChild("ItemRegistry")).HoldTogether(weapon, handle)
+	-- Its visible round (a rocket) shown or not by its magazine (loadedRound).
+	do
+		local ws = require(script:WaitForChild("Registry")).WeaponServer
+		if ws and ws.SyncRound then pcall(ws.SyncRound, player) end
+	end
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")
 	if not armGrip then return end
