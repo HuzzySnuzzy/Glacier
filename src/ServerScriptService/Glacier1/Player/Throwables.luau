@@ -28,6 +28,7 @@ local RunService        = game:GetService("RunService")
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Recoil       = require(ReplicatedStorage:WaitForChild("Recoil"))
 local State        = require(script.Parent.State)
 local Input        = require(script.Parent.Input)
 local Visuals      = require(script.Parent.Visuals)
@@ -204,10 +205,15 @@ local function startPull()
 	send("pin", cur.slot)
 end
 
+-- Where you are looking, up and down included: the throw goes there.
+local function aim()
+	return Recoil.aimCFrame(Vector3.zero, State.cameraX or 0, State.cameraY or 0, Vector2.zero).LookVector
+end
+
 local function release()
 	if not cur or cur.sent then return end
 	cur.sent = true
-	send("throw", cur.style)
+	send("throw", cur.style, aim())
 end
 
 local function startThrow()

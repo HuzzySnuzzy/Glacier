@@ -196,6 +196,9 @@ local COMMANDS = {
 	-- (Player/Throwables). From whatever is in your hands, a grenade from
 	-- your slots is swapped in and out again.
 	["+grenade"] = { order = 20.5, label = "Throw Grenade", button = true },
+	-- Held: a wheel of your hotbar; the look stick picks, letting go
+	-- equips (Player/HotbarWheel). A controller's way to reach slot 7.
+	["+hotbarwheel"] = { order = 20.6, label = "Hotbar Wheel", button = true },
 
 	-- Same reasoning as toggleconsole: the menu makes the game modal, so
 	-- without passthrough the key that opened it could not close it.
@@ -303,9 +306,9 @@ local GAMEPAD_DEFAULTS = {
 	{ "buttona", "+jump" }, { "buttonb", "+duck" },
 	{ "buttonx", "+reload" }, { "buttony", "+use" },
 	{ "buttonr2", "+attack" }, { "buttonl2", "+attack2" },
-	{ "buttonr1", "invnext" }, { "buttonl1", "invprev" },
+	{ "buttonr1", "+grenade" }, { "buttonl1", "+hotbarwheel" },
 	{ "buttonl3", "+sprint" }, { "buttonr3", "prone" },
-	{ "dpadup", "+showscores" }, { "dpaddown", "+grenade" },
+	{ "dpadup", "+showscores" }, { "dpaddown", "drop" },
 	{ "dpadleft", "+lookatweapon" }, { "dpadright", "thirdperson" },
 	{ "buttonselect", "togglemenu" },
 
@@ -1106,13 +1109,18 @@ function Input.LoadBindings(data)
 	-- the old default -- G on drop, nothing on +grenade -- moves to the new
 	-- one: G throws, drop goes to H (if H is free), and the d-pad's down
 	-- does the same. A G the player chose for something else is left alone.
-	if #Input.GetKeysFor("+grenade") == 0 then
-		if binds["g"] == "drop" then
-			Input.Bind("g", "+grenade")
-			if Input.GetBind("h") == nil then Input.Bind("h", "drop") end
-		end
-		if binds["dpaddown"] == "drop" then Input.Bind("dpaddown", "+grenade") end
+	if binds["g"] == "drop" and #Input.GetKeysFor("+grenade") <= (binds["dpaddown"] == "+grenade" and 1 or 0) then
+		Input.Bind("g", "+grenade")
+		if Input.GetBind("h") == nil then Input.Bind("h", "drop") end
 	end
+	-- THE CONTROLLER'S SHOULDERS were weapon next / previous; now R1 throws
+	-- a grenade and L1 holds the hotbar wheel, and drop is back on the
+	-- d-pad's down. Only a profile still on the old layout is moved.
+	if binds["buttonr1"] == "invnext" and binds["buttonl1"] == "invprev" then
+		Input.Bind("buttonr1", "+grenade")
+		Input.Bind("buttonl1", "+hotbarwheel")
+	end
+	if binds["dpaddown"] == "+grenade" then Input.Bind("dpaddown", "drop") end
 
 	-- Commands a pack defined: a profile saved before the pack existed has
 	-- never heard of them, so they get their default key if it is free.
@@ -1818,6 +1826,8 @@ local function bindMouseLook()
 		if modalActive then return end
 		if UserInputService:GetFocusedTextBox() then return end
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+		-- The hotbar wheel is picking with the mouse: the view holds still.
+		if State.wheelOpen then return end
 
 		local sens = Config.sensitivity or 0.2
 		local dx, dy = input.Delta.X, input.Delta.Y

@@ -288,7 +288,8 @@ end)
 -- opts (all optional): def (a grenade def to use instead of the kind's: a
 -- throwable item's own numbers), fuse (seconds left on it: a cooked one),
 -- velocity and origin (a grenade dropped, or gone off in a hand), alive
--- (false: thrown by a player who just died).
+-- (false: thrown by a player who just died), look (where the thrower is
+-- AIMING, up and down included: a throwable item's throw).
 local function throw(plr, kind, style, opts)
 	opts = opts or {}
 	if not Config.sv_nades then return false, "grenades are disabled (sv_nades 0)" end
@@ -309,7 +310,9 @@ local function throw(plr, kind, style, opts)
 	if not puppet then return false, "you have no body" end
 
 	local pivot = puppet:GetPivot()
-	local look = pivot.LookVector
+	-- The body only turns about the vertical, so its facing is always level:
+	-- a grenade thrown along it ignores where you look up or down.
+	local look = typeof(opts.look) == "Vector3" and opts.look or pivot.LookVector
 	local origin = typeof(opts.origin) == "Vector3" and opts.origin or (pivot.Position + look * 1.6 + Vector3.new(0, 1.2, 0))
 
 	local def_ = def
@@ -414,7 +417,21 @@ local function onPin(plr, slot)
 	}
 end
 
-local function onThrow(plr, style)
+-- Where the thrower aims, from their screen: any pitch, but the same way
+-- round as their body faces (a client cannot throw behind itself).
+local function aimOf(plr, look)
+	if typeof(look) ~= "Vector3" or not (look.Magnitude > 0.5 and look.Magnitude < 2) then return nil end
+	look = look.Unit
+	local puppet = Glacier.PuppetOf(plr)
+	local facing = puppet and puppet:GetPivot().LookVector
+	if facing then
+		local a, b = Vector3.new(look.X, 0, look.Z), Vector3.new(facing.X, 0, facing.Z)
+		if a.Magnitude > 0.05 and b.Magnitude > 0.05 and a.Unit:Dot(b.Unit) < 0.3 then return nil end
+	end
+	return look
+end
+
+local function onThrow(plr, style, look)
 	local p = pins[plr]
 	if not p then return end
 	pins[plr] = nil
@@ -424,7 +441,7 @@ local function onThrow(plr, style)
 	local fuse = num(p.def.fuse, 1.6)
 	if p.cook then fuse = math.max(fuse - (now - p.at), 0.05) end
 	style = (style == "lob") and "lob" or "throw"
-	local ok = throw(plr, p.def.kind, style, { def = p.def, fuse = fuse })
+	local ok = throw(plr, p.def.kind, style, { def = p.def, fuse = fuse, look = aimOf(plr, look) })
 	if ok then takeOne(plr, p) end
 end
 
@@ -439,9 +456,9 @@ local function onCancel(plr)
 	end
 end
 
-NadeThrow.OnServerEvent:Connect(function(plr, action, a)
+NadeThrow.OnServerEvent:Connect(function(plr, action, a, b)
 	if action == "pin" then onPin(plr, a)
-	elseif action == "throw" then onThrow(plr, a)
+	elseif action == "throw" then onThrow(plr, a, b)
 	elseif action == "cancel" then onCancel(plr)
 	end
 end)

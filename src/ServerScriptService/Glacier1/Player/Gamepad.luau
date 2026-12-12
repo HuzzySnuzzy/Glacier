@@ -155,8 +155,17 @@ function Gamepad.LookDelta(dt, slow)
 	return -yaw * dt, pitch * dt
 end
 
--- The look stick, applied to the view you play with.
+-- The look stick as it lies, -1..1 each way (Y up), whatever it is used for:
+-- the hotbar wheel reads it to pick a slot.
+function Gamepad.RightStick()
+	if not Gamepad.UsingPad() then return Vector2.zero end
+	return stickR
+end
+
+-- The look stick, applied to the view you play with. Not while the hotbar
+-- wheel has it.
 function Gamepad.Look(dt, slow)
+	if State.wheelOpen then return end
 	local dx, dy = Gamepad.LookDelta(dt, slow)
 	if dx == 0 and dy == 0 then return end
 	State.cameraX = (State.cameraX or 0) + dx

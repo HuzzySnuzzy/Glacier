@@ -190,6 +190,17 @@ function Inventory.Clear(state, slot)
 	return old
 end
 
+-- HOW MANY OF A THING ONE SLOT HOLDS: the item's `stack` (or a survival
+-- pack's survival.stack), else 1. Grenades stack; a rifle does not.
+function Inventory.StackOf(name)
+	local _, stats = WeaponRegistry.Resolve(name)
+	if type(stats) ~= "table" then return 1 end
+	local n = tonumber(stats.stack)
+		or (type(stats.survival) == "table" and tonumber(stats.survival.stack))
+		or 1
+	return math.max(math.floor(n), 1)
+end
+
 function Inventory.Give(state, slot, name, opts)
 	local item = Inventory.NewItem(name, opts)
 	if not item then return nil end

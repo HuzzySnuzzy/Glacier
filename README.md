@@ -490,7 +490,7 @@ network keep real time. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Grenades
 
-Press **G** (the d-pad's down; `+grenade`) with anything in your hands: the
+Press **G** (a controller's **R1**; `+grenade`) with anything in your hands: the
 first grenade in your slots is swapped in, its pin comes out, and while you
 keep holding it, it is held; let go and it is thrown, then what you had out
 comes back. With a grenade already in your hands, the trigger does the same
@@ -499,7 +499,12 @@ from G to **H**; a saved profile with G still on drop is moved over once.
 
 A grenade is any item with `throwable = { ... }`. The engine's own is the
 **dev nade** (`give dev_nade`; `ReplicatedStorage.GlacierItems.dev_nade`, its
-model the box `ReplicatedStorage.dev_nade`), which never runs out, for testing:
+model the box `ReplicatedStorage.dev_nade`), for testing: each throw uses
+one, and they stack 16 to a slot (`give dev_nade 16`). An item's `stack`
+says how many one slot holds: a give or a pickup goes onto a stack of it you
+already have before taking a slot of its own. The throw goes where you are
+LOOKING, up and down included (the server takes your aim, as long as it is
+the way your body faces):
 
 ```lua
 throwable = {
@@ -509,9 +514,11 @@ throwable = {
 	pullTime = 0.45,           -- the pin, without a Pull animation (its length with one)
 	releaseMarker = "Release", -- the Throw/Lob animation's event where it leaves the hand
 	releaseAt = 0.15,          -- seconds into the throw without that event
+	speed = 80,                -- studs/s out of the hand
 	keep = false,              -- true: never used up
-	-- and any GrenadeDefs number: speed, lift, damage, radius, restitution...
+	-- and any GrenadeDefs number: lift, damage, radius, restitution...
 },
+stack = 16,                    -- how many one slot holds
 viewmodelAnims = { Pull = ..., Hold = ... (looped), Throw = ..., Lob = ... },
 ```
 
@@ -521,6 +528,15 @@ its "Release" event. A cooking grenade shows its fuse in a bar under the
 crosshair. Let it run out and it goes off in your hand; swap away or die
 holding a cooked one and it drops live at your feet. The server decides all
 of it (`GrenadeServer`): the pin, what is left of the fuse, and the throw.
+
+## Hotbar wheel
+
+Hold **L1** on a controller (`+hotbarwheel`; any key can be bound to it):
+your slots fan out round the middle of the screen, the look stick (or the
+mouse, off a pad) points at one, and letting go takes it out. The view
+holds still while the wheel is up. The controller's shoulders used to
+cycle weapons; a profile still on that layout moves to R1 grenade, L1
+wheel, with drop on the d-pad's down.
 
 ## Weapon lab
 

@@ -1,8 +1,9 @@
 -- ModuleScript: ReplicatedStorage.GlacierItems.dev_nade
 --
 -- THE DEV NADE: the engine's own throwable, for testing throwing -- the
--- quick throw on G, the pin, cooking, the throw and the lob -- before a pack
--- has a grenade of its own. `give dev_nade`. It never runs out (keep).
+-- quick throw on G (R1), the pin, cooking, the throw and the lob -- before a pack
+-- has a grenade of its own. `give dev_nade` (or `give dev_nade 16` for a
+-- full stack). Each throw uses one up; 16 to a slot.
 --
 -- A THROWABLE is any item with a `throwable` table (Player/Throwables on
 -- the client, GrenadeServer on the server):
@@ -20,6 +21,7 @@ return {
 	name = "Dev Nade",
 	slot = "utility",
 	equipTime = 0.2,
+	stack = 16,                     -- how many one slot holds (Inventory.StackOf)
 
 	throwable = {
 		kind = "hegrenade",         -- the GrenadeDefs kind: its blast, bounce and sounds
@@ -28,7 +30,8 @@ return {
 		pullTime = 0.45,            -- seconds the pin takes before it can be thrown (the Pull animation's length when it has one)
 		releaseMarker = "Release",  -- the Throw / Lob animation's event where it leaves the hand
 		releaseAt = 0.15,           -- seconds into the throw it leaves, when that animation has no such event
-		keep = true,                -- never runs out: a dev tool. A real grenade leaves this out and is used up.
+		speed = 80,                 -- studs/s out of the hand (an HE's is 68)
+		-- keep = true,             -- never used up
 		-- Any GrenadeDefs number goes here too and overrides the kind's:
 		-- speed, lift, damage, radius, falloff, restitution, friction, selfDamage.
 	},

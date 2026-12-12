@@ -123,7 +123,7 @@ local ITEMS = {
 
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 
-local function giveTo(plr, raw)
+local function giveTo(plr, raw, count)
 	local query = string.lower(raw)
 
 	local item = ITEMS[query]
@@ -153,22 +153,28 @@ local function giveTo(plr, raw)
 	-- No slot is passed, so GiveWeapon uses the weapon's designated slot if it
 	-- has one and the player's ACTIVE slot if it doesn't -- give swaps what
 	-- you're holding, and never touches the slots you aren't.
-	local ok, result = Glacier.GiveWeapon(plr, class)
+	local ok, result = Glacier.GiveWeapon(plr, class, count and { count = count } or nil)
 	if not ok then return false, result end
-	return true, ("%s (%s)"):format(class, Inventory.SlotName(result))
+	return true, ("%s%s (%s)"):format(count and (count .. " x ") or "", class, Inventory.SlotName(result))
 end
 
 Config.Command("give", {
 	args = { "string", "string?" },
 	flag = SERVER_CHEAT,
-	help = "give a weapon or item: give weapon_ak47 | give ak47 | give item_assaultsuit",
+	help = "give a weapon or item: give weapon_ak47 | give ak47 | give dev_nade 16 (a count stacks) | give ak47 <player>",
 	run = function(ctx, what, who)
+		-- A number where the player would be is how many.
+		local count = tonumber(who)
+		if count then
+			who = nil
+			count = math.clamp(math.floor(count), 1, 999)
+		end
 		local targets, reason = resolveTargets(ctx, who, "give")
 		if not targets then return false, reason end
 
 		local given, failures, label = 0, {}, what
 		for _, plr in ipairs(targets) do
-			local ok, result = giveTo(plr, what)
+			local ok, result = giveTo(plr, what, count)
 			if ok then
 				given += 1
 				label = result

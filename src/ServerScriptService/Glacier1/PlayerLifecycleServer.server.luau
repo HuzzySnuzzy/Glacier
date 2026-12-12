@@ -673,6 +673,34 @@ end
 function Lifecycle_API.GiveWeapon(plr, class, opts, slot)
 	local inv = inventoryFor(plr)
 
+	-- A THING THAT STACKS (a grenade, a bandage: Inventory.StackOf) goes on
+	-- a stack of it already in the slots first, and only what does not fit
+	-- takes a slot of its own -- unless a slot was named.
+	local stackMax = Inventory.StackOf(class)
+	if stackMax > 1 and slot == nil then
+		local resolved = require(ReplicatedStorage:WaitForChild("ItemRegistry")).Class(class) or class
+		local want = math.max(math.floor(tonumber(opts and opts.count) or 1), 1)
+		local merged = nil
+		for i = 1, Inventory.SLOT_COUNT do
+			if want <= 0 then break end
+			local it = Inventory.Get(inv, i)
+			if it and (it.class == class or it.class == resolved) and (it.count or 1) < stackMax then
+				local add = math.min(stackMax - (it.count or 1), want)
+				it.count = (it.count or 1) + add
+				want -= add
+				merged = merged or i
+			end
+		end
+		if want <= 0 then
+			pushInventory(plr)
+			return true, merged
+		end
+		local rest = {}
+		for k, v in pairs(opts or {}) do rest[k] = v end
+		rest.count = math.min(want, stackMax)
+		opts = rest
+	end
+
 	local target, reason
 	if slot ~= nil then
 		-- An explicitly named slot is a DEMAND: the caller said secondary, so
