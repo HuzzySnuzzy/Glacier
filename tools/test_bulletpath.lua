@@ -111,11 +111,13 @@ function workspace:Raycast(origin, dir, params)
 	if dir.Magnitude > RAY_LIMIT then return nil end
 	local best, bestT, bestN = nil, math.huge, nil
 	for _, w in ipairs(walls) do
+		if not (params.IgnoreWater and w.material == "Water") then
 		local include = params.FilterType == "Include"
 		local inList = listed(params.FilterDescendantsInstances, w.inst)
 		if (include and inList) or (not include and not inList) then
 			local t, n = rayBox(origin, dir, w)
 			if t and t < bestT then best, bestT, bestN = w, t, n end
+		end
 		end
 	end
 	if not best then return nil end
@@ -292,6 +294,34 @@ do
 	local last = segs[#segs]
 	check(last and last.hit and last.hit.Instance.Name == "Slab",
 		"and meets the slab under it (got " .. table.concat(kinds, " > ") .. ")")
+end
+
+-- 4d. Into water: a splash at the surface, on under it at half damage --
+-- through to a body below -- and stopped within sv_water_bullet_reach.
+do
+	Config.Values.sv_water_bullet_reach = 6
+	walls = {}
+	wall("Pool", vec(-50, -20, -50), vec(50, 0, 50), "Water")
+	local down = vec(0, -1, 0)
+	local stats = { range = 100, slot = "primary", damage = 33, penetration = 2.5 }
+	local segs = BulletPath.Trace(vec(0, 10, 0), down, 100, stats, params(), 1)
+	check(segs[1] and segs[1].kind == "water" and near(segs[1].to.Y, 0, 1e-6), "a round splashes in at the surface")
+	local last = segs[#segs]
+	check(last and near(last.to.Y, -6, 1e-3), "and stops 6 studs under it (got " .. tostring(last and last.to.Y) .. ")")
+	check(last and near(last.mult, 0.5, 1e-6), "at half damage")
+	wall("Rock", vec(-50, -4, -50), vec(50, -3, 50), "Rock")
+	segs = BulletPath.Trace(vec(0, 10, 0), down, 100, stats, params(), 1)
+	local metRock = false
+	for _, seg in ipairs(segs) do
+		if seg.hit and seg.hit.Instance.Name == "Rock" then metRock = true end
+	end
+	check(metRock, "it hits what is under the surface, within reach")
+	Config.Values.sv_water_bullet_reach = 0
+	walls = {}
+	wall("Pool", vec(-50, -20, -50), vec(50, 0, 50), "Water")
+	segs = BulletPath.Trace(vec(0, 10, 0), down, 100, stats, params(), 1)
+	check(#segs == 1 and segs[1].hit and segs[1].hit.Instance.Name == "Pool", "reach 0: water stops it")
+	Config.Values.sv_water_bullet_reach = 6
 end
 
 -- 5. Grazing metal with a sure ricochet: it glances off, slower.

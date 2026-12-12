@@ -262,6 +262,21 @@ end
 -- seeded rolls, in the same order -- so the shooter's screen and the
 -- server agree either way.
 
+-- `params` seeing through water: a copy the first time.
+local function throughWater(params, copied)
+	if copied then
+		params.IgnoreWater = true
+		return params
+	end
+	local fresh = RaycastParams.new()
+	fresh.FilterType = params.FilterType
+	fresh.IgnoreWater = true
+	fresh.CollisionGroup = params.CollisionGroup
+	fresh.RespectCanCollide = params.RespectCanCollide
+	fresh.FilterDescendantsInstances = table.clone(params.FilterDescendantsInstances)
+	return fresh
+end
+
 local function newWalker(stats, params, seed, isBody)
 	local power0 = BulletPath.Power(stats)
 	local bodyCost, bodyMost = BulletPath.BodyCost(stats)
@@ -293,6 +308,15 @@ local function walk(w, from, d, length, segments, minLeft)
 	local left = length
 	minLeft = minLeft or 1e-4
 	for _ = 1, MAX_STEPS do
+		-- UNDER WATER: it goes only so far (sv_water_bullet_reach), then stops.
+		if w.waterEnd and not w.done then
+			local rem = w.waterEnd - w.travelled
+			if rem <= 1e-3 then
+				w.done = true
+				break
+			end
+			if left > rem then left = rem end
+		end
 		if left <= minLeft or w.done then break end
 		if w.surfaces >= MAX_STEPS * 2 then
 			w.done = true
@@ -347,7 +371,26 @@ local function walk(w, from, d, length, segments, minLeft)
 		left -= hit.Distance
 		from = hit.Position
 
-		if w.isBody(hit.Instance) then
+		if hit.Material == Enum.Material.Water and not w.waterEnd then
+			-- INTO WATER: a splash at the surface, and on under it -- slowed
+			-- hard (half its damage left) and stopped within
+			-- sv_water_bullet_reach studs, hitting what is under the surface.
+			-- 0: water stops it, as before.
+			local reach = math.max(tonumber(Config.Values.sv_water_bullet_reach) or 6, 0)
+			if reach <= 0 then
+				w.done = true
+				break
+			end
+			seg.kind = "water"
+			w.waterEnd = w.travelled + reach
+			w.mult *= 0.5
+			params = throughWater(params, w.copied)
+			w.params = params
+			w.copied = true
+			from = hit.Position + d * NUDGE
+			w.travelled += NUDGE
+			left -= NUDGE
+		elseif w.isBody(hit.Instance) then
 			seg.kind = "body"
 			-- Through it, while the round has the power and has not gone
 			-- through its most: on from where it went in, the body left out.

@@ -380,6 +380,7 @@ Define("sv_prop_damage_scale", 1, FCVAR.REPLICATED)       -- every hit on a prop
 Define("cl_prop_debris", 1, FCVAR.CLIENT)                 -- how many shards a break throws (0 none, 2 twice)
 
 -- BULLETS THROUGH AND OFF THINGS (ReplicatedStorage.BulletPath, docs/BULLETS.md).
+Define("sv_water_bullet_reach", 6, FCVAR.REPLICATED)            -- studs a round goes on under water (at half damage) before it stops; 0: water stops it (BulletPath)
 Define("sv_penetration", true, FCVAR.REPLICATED)                       -- 0: every bullet stops at the first thing it hits
 Define("sv_penetration_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)      -- every weapon's penetration power, times this
 Define("sv_penetration_body", 2.5, FCVAR.REPLICATED)                    -- penetration power a body costs a round going through it (a rifle's ~3 gets through one)
