@@ -125,11 +125,12 @@ projectile = {
 ```
 
 **In Dev Tools:** Weapons > a weapon > Bullet, shells, flash & scope >
-**PROJECTILE**. **Launch a projectile** turns its shots into one; then its
-speed, gravity, radius, life and pierce, and under **EXPLOSION ON IMPACT**:
+**It shoots**: Bullets, Hitscan or **Projectile** -- picking one switches
+to it, and back. A projectile shows only its own settings: its speed,
+gravity, radius, life and pierce, and under **EXPLOSION ON IMPACT**:
 Explodes (no / where it lands), its size (small / medium / large), radius,
 damage, selfDamage, falloff, and whether it goes off in the air when its
-life runs out. **Back to bullets** takes the projectile out again.
+life runs out.
 
 **A grenade launcher or a rocket** is a projectile weapon with `explode`:
 it hurts what it hits (the weapon's `damage`), then goes off there -- a

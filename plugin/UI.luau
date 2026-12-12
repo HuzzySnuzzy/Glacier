@@ -62,43 +62,91 @@ end
 -- title across rebuilds, so one you opened stays open. `forceOpen` shows it
 -- open this time whatever was remembered (a search that matched in it).
 -- Returns the body to fill.
+--
+-- EACH SECTION HAS ITS OWN COLOUR, always the same for the same title (from
+-- its name): its bar, the stripe down its contents and its sub-headings
+-- (a bold label in capitals) -- so a section is known at a glance, by
+-- colour and place, as well as by its name.
 local folded = {}
+
+local PALETTE = {
+	Color3.fromRGB(66, 133, 244),   -- blue
+	Color3.fromRGB(52, 168, 83),    -- green
+	Color3.fromRGB(232, 145, 45),   -- orange
+	Color3.fromRGB(156, 98, 230),   -- purple
+	Color3.fromRGB(0, 166, 166),    -- teal
+	Color3.fromRGB(222, 72, 96),    -- rose
+	Color3.fromRGB(205, 172, 32),   -- gold
+	Color3.fromRGB(96, 125, 160),   -- slate
+}
+
+function UI.SectionColor(title)
+	local h = 0
+	title = tostring(title or "")
+	for i = 1, #title do h = (h * 31 + string.byte(title, i)) % 1000003 end
+	return PALETTE[h % #PALETTE + 1]
+end
 
 function UI.Section(parent, title, startFolded, forceOpen)
 	if folded[title] == nil then folded[title] = startFolded ~= false end
+	local colour = UI.SectionColor(title)
 	local frame = vertical(parent)
 	UI.List(frame, 4)
 
 	local header = Instance.new("TextButton")
 	header.AutoButtonColor = true
-	header.BackgroundColor3 = UI.Color("Titlebar")
+	header.BackgroundColor3 = colour
+	header.BackgroundTransparency = 0.72
 	header.BorderSizePixel = 0
 	header.Font = BOLD
-	header.TextSize = 14
+	header.TextSize = 17
 	header.TextColor3 = UI.Color("BrightText")
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	header.TextTruncate = Enum.TextTruncate.AtEnd
 	header.ClipsDescendants = true
-	header.Size = UDim2.new(1, 0, 0, 24)
+	header.Size = UDim2.new(1, 0, 0, 30)
 	header.LayoutOrder = nextOrder(frame)
 	local hpad = Instance.new("UIPadding")
-	hpad.PaddingLeft = UDim.new(0, 6)
+	hpad.PaddingLeft = UDim.new(0, 12)
 	hpad.PaddingRight = UDim.new(0, 6)
 	hpad.Parent = header
+	local accent = Instance.new("Frame")
+	accent.Name = "Accent"
+	accent.BackgroundColor3 = colour
+	accent.BorderSizePixel = 0
+	accent.Position = UDim2.fromOffset(-12, 0)
+	accent.Size = UDim2.new(0, 5, 1, 0)
+	accent.Parent = header
 	header.Parent = frame
 
-	local body = vertical(frame)
+	-- The contents, with the section's stripe down their left.
+	local holder = vertical(frame)
+	holder:SetAttribute("GlacierSectionColor", colour)
+	local stripe = Instance.new("Frame")
+	stripe.Name = "Stripe"
+	stripe.BackgroundColor3 = colour
+	stripe.BackgroundTransparency = 0.45
+	stripe.BorderSizePixel = 0
+	stripe.Size = UDim2.new(0, 3, 1, 0)
+	stripe.Parent = holder
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.BackgroundTransparency = 1
+	body.Position = UDim2.fromOffset(10, 0)
+	body.Size = UDim2.new(1, -10, 0, 0)
+	body.AutomaticSize = Enum.AutomaticSize.Y
+	body.Parent = holder
 	UI.List(body, 4)
 	local bpad = Instance.new("UIPadding")
-	bpad.PaddingLeft = UDim.new(0, 4)
-	bpad.PaddingBottom = UDim.new(0, 6)
+	bpad.PaddingTop = UDim.new(0, 2)
+	bpad.PaddingBottom = UDim.new(0, 8)
 	bpad.Parent = body
 
 	local override = forceOpen == true
 	local function paint()
 		local shut = folded[title] and not override
 		header.Text = (shut and "+   " or "-   ") .. title
-		body.Visible = not shut
+		holder.Visible = not shut
 	end
 	header.Activated:Connect(function()
 		local shut = folded[title] and not override
@@ -108,6 +156,17 @@ function UI.Section(parent, title, startFolded, forceOpen)
 	end)
 	paint()
 	return body
+end
+
+-- The colour of the section `inst` is in, or nil.
+local function sectionColourOf(inst)
+	local node = inst
+	while node do
+		local c = node:GetAttribute("GlacierSectionColor")
+		if typeof(c) == "Color3" then return c end
+		node = node.Parent
+	end
+	return nil
 end
 
 -- A wrapping grid of equal cells, for many small buttons.
@@ -158,6 +217,16 @@ function UI.Label(parent, text, opts)
 	label.TextColor3 = UI.Color(opts.color or (opts.dim and "DimmedText" or "MainText"))
 	label.Text = text or ""
 	label.LayoutOrder = nextOrder(parent)
+	-- A SUB-HEADING (bold, in capitals: "BULLET", "SHELLS"): bigger, in the
+	-- colour of its section, with room above it.
+	local str = tostring(text or "")
+	if opts.bold and not opts.width and #str >= 3 and not string.find(str, "%l") then
+		label.TextSize = 15
+		label.TextColor3 = sectionColourOf(parent) or UI.Color("BrightText")
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0, 8)
+		pad.Parent = label
+	end
 	if opts.width then
 		label.Size = UDim2.new(opts.width.Scale, opts.width.Offset, 1, 0)
 		label.TextTruncate = Enum.TextTruncate.AtEnd

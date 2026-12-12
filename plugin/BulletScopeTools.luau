@@ -561,19 +561,8 @@ local function explodeLiteral(e)
 	return #parts > 0 and ("{ " .. table.concat(parts, ", ") .. " }") or "{}"
 end
 
-local function projectileBlock(sec, text, deps, ctx, thrown)
+local function projectileBlock(sec, text, deps, ctx)
 	UI.Label(sec, "PROJECTILE", { small = true, bold = true })
-	if not thrown then
-		UI.Label(sec, "Its shots are bullets. A grenade launcher, a rocket launcher or a bow launches a projectile instead: "
-			.. "slower, dropping, and it can explode where it lands.", { dim = true, small = true })
-		local r = UI.Row(sec)
-		UI.Button(r, "Launch a projectile", function()
-			local ok, err = deps.setField("projectile", "{ speed = 120, gravity = 0.5 }")
-			ctx.setStatus(ok and "projectile = { speed = 120, gravity = 0.5 } -- its shots now fly as a projectile" or tostring(err), not ok)
-			ctx.rebuild()
-		end, { width = 160, kind = "go" })
-		return
-	end
 
 	numberRow(sec, text, "projectile.speed", "120", "studs/s it leaves at", deps, ctx)
 	numberRow(sec, text, "projectile.gravity", "0.5", "share of gravity it falls by: 0 flies straight (a rocket)", deps, ctx)
@@ -656,13 +645,6 @@ local function projectileBlock(sec, text, deps, ctx, thrown)
 		write(e)
 	end, { width = 90, active = e.onExpire })
 	UI.Label(r3, "when its life runs out before it hits anything", { width = UDim.new(1, -230), dim = true, small = true })
-
-	local r4 = UI.Row(sec)
-	UI.Button(r4, "Back to bullets", function()
-		local ok, err = deps.removeField("projectile")
-		ctx.setStatus(ok and "projectile removed: its shots are bullets again" or tostring(err), not ok)
-		ctx.rebuild()
-	end, { width = 130, kind = "danger" })
 end
 
 function BulletScopeTools.Section(body, ctx, deps, module)
@@ -676,27 +658,51 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	local melee = WeaponSource.Get(text, "slot") == '"melee"' or (tonumber(WeaponSource.Get(text, "range")) or 500) < 20
 	local thrown = WeaponSource.Get(text, "projectile") ~= nil
 
-	-- ---- the bullet ----
-	UI.Label(sec, "BULLET", { small = true, bold = true })
+	-- ---- what it shoots: bullets that fly, hitscan, or a projectile ----
+	UI.Label(sec, "WHAT IT SHOOTS", { small = true, bold = true })
 	local hitscan = WeaponSource.Get(text, "ballistic") == "false"
 	local blockReason = melee and "it's a blade (slot \"melee\", or a range under 20), so nothing flies out of it or is thrown."
-		or thrown and "it launches a projectile instead of bullets -- its settings are under PROJECTILE, below."
 		or nil
 	if blockReason then blocked(sec, blockReason) end
 	local bulletBefore = snapshot(sec)
+	local shoots = thrown and "projectile" or (hitscan and "hitscan" or "fly")
+	local SHOOTS = {
+		{ key = "fly", label = "Bullets", note = "Bullets that fly and drop, taking time to arrive; through and off things (penetration, ricochet). sv_ballistics 0 makes every gun hitscan." },
+		{ key = "hitscan", label = "Hitscan", note = "Bullets that arrive at once, drawn down their whole path (a trail, or a beam)." },
+		{ key = "projectile", label = "Projectile", note = "A launched round -- a grenade launcher, a rocket, a bow: slower, dropping, and it can explode where it lands." },
+	}
 	local r0 = UI.Row(sec)
-	UI.Label(r0, "Its rounds", { width = UDim.new(0, 130), small = true })
-	UI.Button(r0, hitscan and "arrive at once (hitscan)" or "fly and drop", function()
-		local ok, err
-		if hitscan then ok, err = deps.removeField("ballistic") else ok, err = deps.setField("ballistic", "false") end
-		ctx.setStatus(ok and (hitscan and "Rounds fly (with sv_ballistics on)" or "Rounds are hitscan") or tostring(err), not ok)
-		ctx.rebuild()
-	end, { width = 180, active = not hitscan })
-	UI.Label(sec, "Flying rounds go through and off things as hitscan ones do (penetration, ricochet). A blade never flies; "
-		.. "sv_ballistics 0 makes every gun hitscan.", { dim = true, small = true })
+	UI.Label(r0, "It shoots", { width = UDim.new(0, 130), small = true })
+	local noteFor = ""
+	for _, choice in ipairs(SHOOTS) do
+		if choice.key == shoots then noteFor = choice.note end
+		UI.Button(r0, choice.label, function()
+			if choice.key == shoots then return end
+			local ok, err = true, nil
+			if choice.key == "projectile" then
+				ok, err = deps.setField("projectile", "{ speed = 120, gravity = 0.5 }")
+				if ok and hitscan then deps.removeField("ballistic") end
+			else
+				if thrown then ok, err = deps.removeField("projectile") end
+				if ok then
+					if choice.key == "hitscan" then ok, err = deps.setField("ballistic", "false")
+					elseif hitscan then ok, err = deps.removeField("ballistic") end
+				end
+			end
+			ctx.setStatus(ok and ("It shoots: " .. choice.label) or tostring(err), not ok)
+			ctx.rebuild()
+		end, { width = 90, active = choice.key == shoots })
+	end
+	UI.Label(sec, noteFor, { dim = true, small = true })
+
+	if thrown and not melee then
+		-- A projectile: only its own settings, nothing a bullet has.
+		projectileBlock(sec, text, deps, ctx)
+	else
+	UI.Label(sec, "BULLET", { small = true, bold = true })
 
 	local flyReason = (not blockReason and hitscan)
-		and "\"Its rounds\" is set to hitscan (they arrive at once), so nothing flies: speed, drop, drag, life and look don't apply. Set it to \"fly and drop\" to use them." or nil
+		and "it shoots Hitscan (they arrive at once), so nothing flies: speed, drop, drag, life and look don't apply. Pick Bullets above to use them." or nil
 	if flyReason then blocked(sec, flyReason) end
 	local flyBefore = snapshot(sec)
 	do
@@ -825,10 +831,8 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			end, { width = 90, kind = "danger" })
 		end
 	end
+	end   -- bullets, not a projectile
 	if blockReason then lockNew(sec, bulletBefore, blockReason, ctx) end
-
-	-- ---- a launched projectile, and its explosion ----
-	if not melee then projectileBlock(sec, text, deps, ctx, thrown) end
 
 	-- ---- spent shells ----
 	UI.Label(sec, "SHELLS", { small = true, bold = true })

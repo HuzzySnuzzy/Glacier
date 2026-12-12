@@ -38,7 +38,9 @@ replaces Map Tools: delete `GlacierMapTools.rbxm` from the plugins folder if
 you had it.)
 
 Each tab's sections start folded -- click a bar to open it; one you opened
-stays open -- except the tab's main list or picker. What an action did
+stays open -- except the tab's main list or picker. Each section has its
+own colour, always the same (from its name): its bar, a stripe down its
+contents and its sub-headings, so it is known at a glance. What an action did
 ("Wrote sounds.Fire", "Playing ... (1.2 s)", an error in red) pops up at
 the top of the 3D view and fades, rather than in the panel.
 
