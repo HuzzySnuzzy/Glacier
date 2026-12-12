@@ -526,6 +526,145 @@ local function boolRow(sec, text, path, default, note, deps, ctx)
 	UI.Label(r, note, { width = UDim.new(1, -230), dim = true, small = true })
 end
 
+
+--=====================================================================
+-- PROJECTILE: a launched round (a grenade launcher, a rocket, a bow)
+--=====================================================================
+-- `projectile = { ... }` on the module: it flies its own flight instead of
+-- a bullet, and with `explode` goes off where it lands (Glacier1.Explosions).
+-- The explosion's settings live in one table, projectile.explode, read and
+-- written whole here.
+local GRADES = { "small", "medium", "large" }
+local GRADE_SIZE = { small = "10 studs, 55 damage", medium = "20 studs, 98 damage", large = "32 studs, 160 damage" }
+local EXPLODE_NUMBERS = { "radius", "damage", "selfDamage", "falloff" }
+
+local function readExplode(literal)
+	if type(literal) ~= "string" then return nil end
+	if trim(literal) == "true" then return {} end
+	if not string.match(literal, "^%s*{") then return nil end
+	local e = {}
+	e.grade = string.match(literal, "grade%s*=%s*[\"']([%a]+)[\"']")
+	for _, k in ipairs(EXPLODE_NUMBERS) do
+		e[k] = tonumber(string.match(literal, "%f[%w_]" .. k .. "%s*=%s*(%-?[%d%.]+)"))
+	end
+	e.onExpire = string.match(literal, "onExpire%s*=%s*false") == nil
+	return e
+end
+
+local function explodeLiteral(e)
+	local parts = {}
+	if e.grade then table.insert(parts, ("grade = %q"):format(e.grade)) end
+	for _, k in ipairs(EXPLODE_NUMBERS) do
+		if e[k] then table.insert(parts, k .. " = " .. WeaponSource.Number(e[k])) end
+	end
+	if e.onExpire == false then table.insert(parts, "onExpire = false") end
+	return #parts > 0 and ("{ " .. table.concat(parts, ", ") .. " }") or "{}"
+end
+
+local function projectileBlock(sec, text, deps, ctx, thrown)
+	UI.Label(sec, "PROJECTILE", { small = true, bold = true })
+	if not thrown then
+		UI.Label(sec, "Its shots are bullets. A grenade launcher, a rocket launcher or a bow launches a projectile instead: "
+			.. "slower, dropping, and it can explode where it lands.", { dim = true, small = true })
+		local r = UI.Row(sec)
+		UI.Button(r, "Launch a projectile", function()
+			local ok, err = deps.setField("projectile", "{ speed = 120, gravity = 0.5 }")
+			ctx.setStatus(ok and "projectile = { speed = 120, gravity = 0.5 } -- its shots now fly as a projectile" or tostring(err), not ok)
+			ctx.rebuild()
+		end, { width = 160, kind = "go" })
+		return
+	end
+
+	numberRow(sec, text, "projectile.speed", "120", "studs/s it leaves at", deps, ctx)
+	numberRow(sec, text, "projectile.gravity", "0.5", "share of gravity it falls by: 0 flies straight (a rocket)", deps, ctx)
+	numberRow(sec, text, "projectile.radius", "0.25", "how fat it is, for hitting", deps, ctx)
+	numberRow(sec, text, "projectile.life", "3", "seconds before it is gone (or goes off)", deps, ctx)
+	numberRow(sec, text, "projectile.pierce", "0", "bodies it goes through before it stops", deps, ctx)
+	UI.Label(sec, "Its look: projectile.model -- a model's name in the pack's Assets (turn it nose first in the Bullets tab) -- or a glowing ball.",
+		{ dim = true, small = true })
+
+	-- ---- explosion on impact ----
+	UI.Label(sec, "EXPLOSION ON IMPACT", { small = true, bold = true })
+	local e = readExplode(WeaponSource.Get(text, "projectile.explode"))
+	local function write(new)
+		local ok, err = deps.setField("projectile.explode", explodeLiteral(new))
+		ctx.setStatus(ok and ("projectile.explode = " .. explodeLiteral(new)) or tostring(err), not ok)
+		ctx.rebuild()
+	end
+	local r1 = UI.Row(sec)
+	UI.Label(r1, "Explodes", { width = UDim.new(0, 130), small = true })
+	UI.Button(r1, e and "where it lands" or "no", function()
+		if e then
+			local ok, err = deps.removeField("projectile.explode")
+			ctx.setStatus(ok and "It no longer explodes" or tostring(err), not ok)
+			ctx.rebuild()
+		else
+			write({ grade = "medium" })
+		end
+	end, { width = 180, active = e ~= nil })
+	UI.Label(r1, e and "a blast where it hits -- the fireball, the bang, the mark, the damage" or "it only hurts what it hits",
+		{ width = UDim.new(1, -320), dim = true, small = true })
+	if not e then return end
+
+	local r2 = UI.Row(sec)
+	UI.Label(r2, "Size", { width = UDim.new(0, 130), small = true })
+	for _, g in ipairs(GRADES) do
+		UI.Button(r2, g, function()
+			e.grade = g
+			write(e)
+		end, { width = 70, active = (e.grade or "medium") == g })
+	end
+	UI.Label(sec, ("%s: the look and sound, and %s unless set below."):format(e.grade or "medium", GRADE_SIZE[e.grade or "medium"]),
+		{ dim = true, small = true })
+
+	local notes = {
+		radius = "studs it reaches (unset: the size's)",
+		damage = "hit points at its centre (unset: the size's)",
+		selfDamage = "share of it you take from your own (0.85)",
+		falloff = "how fast damage falls with distance (1.4; higher: sharper)",
+	}
+	for _, k in ipairs(EXPLODE_NUMBERS) do
+		local r = UI.Row(sec)
+		UI.Label(r, "explode." .. k, { width = UDim.new(0, 130), small = true })
+		local box = UI.TextBox(r, k == "selfDamage" and "0.85" or (k == "falloff" and "1.4" or "(the size's)"), UDim.new(0, 90))
+		box.Text = e[k] and WeaponSource.Number(e[k]) or ""
+		box.FocusLost:Connect(function(enter)
+			if not enter then return end
+			local t = trim(box.Text)
+			if t == "" then
+				if e[k] == nil then return end
+				e[k] = nil
+				write(e)
+				return
+			end
+			local v = tonumber(t)
+			if not v then
+				ctx.setStatus("explode." .. k .. " takes a number", true)
+				box.Text = e[k] and WeaponSource.Number(e[k]) or ""
+				return
+			end
+			if e[k] == v then return end
+			e[k] = v
+			write(e)
+		end)
+		UI.Label(r, notes[k], { width = UDim.new(1, -230), dim = true, small = true })
+	end
+	local r3 = UI.Row(sec)
+	UI.Label(r3, "In the air", { width = UDim.new(0, 130), small = true })
+	UI.Button(r3, e.onExpire and "goes off" or "fizzles", function()
+		e.onExpire = not e.onExpire
+		write(e)
+	end, { width = 90, active = e.onExpire })
+	UI.Label(r3, "when its life runs out before it hits anything", { width = UDim.new(1, -230), dim = true, small = true })
+
+	local r4 = UI.Row(sec)
+	UI.Button(r4, "Back to bullets", function()
+		local ok, err = deps.removeField("projectile")
+		ctx.setStatus(ok and "projectile removed: its shots are bullets again" or tostring(err), not ok)
+		ctx.rebuild()
+	end, { width = 130, kind = "danger" })
+end
+
 function BulletScopeTools.Section(body, ctx, deps, module)
 	local sec = UI.Section(body, "Bullet, shells, flash & scope", true)
 	local text = CodeIndex.SourceOf(module) or ""
@@ -541,7 +680,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	UI.Label(sec, "BULLET", { small = true, bold = true })
 	local hitscan = WeaponSource.Get(text, "ballistic") == "false"
 	local blockReason = melee and "it's a blade (slot \"melee\", or a range under 20), so nothing flies out of it or is thrown."
-		or thrown and "it throws a projectile (projectile = { ... }) -- that flies instead, with its own look (Bullets tab)."
+		or thrown and "it launches a projectile instead of bullets -- its settings are under PROJECTILE, below."
 		or nil
 	if blockReason then blocked(sec, blockReason) end
 	local bulletBefore = snapshot(sec)
@@ -687,6 +826,9 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		end
 	end
 	if blockReason then lockNew(sec, bulletBefore, blockReason, ctx) end
+
+	-- ---- a launched projectile, and its explosion ----
+	if not melee then projectileBlock(sec, text, deps, ctx, thrown) end
 
 	-- ---- spent shells ----
 	UI.Label(sec, "SHELLS", { small = true, bold = true })
