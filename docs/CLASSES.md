@@ -119,6 +119,7 @@ projectile = {
 		grade = "large",   -- "small" / "medium" / "large": the look and the sound
 		radius = 26, damage = 140,
 		selfDamage = 0.5,  -- share of it you take from your own
+		armorRatio = 1,    -- share that gets past body armour (the size's: 0.6 / 0.75 / 1)
 		onExpire = true,   -- also when its life runs out in the air (false: only on a hit)
 	},
 },
@@ -129,7 +130,7 @@ projectile = {
 to it, and back. A projectile shows only its own settings: its speed,
 gravity, radius, life and pierce, and under **EXPLOSION ON IMPACT**:
 Explodes (no / where it lands), its size (small / medium / large), radius,
-damage, selfDamage, falloff, and whether it goes off in the air when its
+damage, selfDamage, falloff, armorRatio, and whether it goes off in the air when its
 life runs out.
 
 **A grenade launcher or a rocket** is a projectile weapon with `explode`:

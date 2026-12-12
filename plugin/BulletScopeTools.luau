@@ -536,7 +536,7 @@ end
 -- written whole here.
 local GRADES = { "small", "medium", "large" }
 local GRADE_SIZE = { small = "10 studs, 55 damage", medium = "20 studs, 98 damage", large = "32 studs, 160 damage" }
-local EXPLODE_NUMBERS = { "radius", "damage", "selfDamage", "falloff" }
+local EXPLODE_NUMBERS = { "radius", "damage", "selfDamage", "falloff", "armorRatio" }
 
 local function readExplode(literal)
 	if type(literal) ~= "string" then return nil end
@@ -611,6 +611,7 @@ local function projectileBlock(sec, text, deps, ctx)
 		damage = "hit points at its centre (unset: the size's)",
 		selfDamage = "share of it you take from your own (0.85)",
 		falloff = "how fast damage falls with distance (1.4; higher: sharper)",
+		armorRatio = "share that gets past body armour (unset: small 0.6, medium 0.75, large 1 = all)",
 	}
 	for _, k in ipairs(EXPLODE_NUMBERS) do
 		local r = UI.Row(sec)

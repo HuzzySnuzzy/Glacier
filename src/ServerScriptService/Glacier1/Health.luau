@@ -105,7 +105,10 @@ local function applyArmor(model, damage, armorRatio)
 	local armor = model:GetAttribute("Armor") or 0
 	if armor <= 0 then return damage, 0 end
 
-	local reduced = damage * armorRatio
+	-- The share that gets through, never more than all of it: a ratio over 1
+	-- (an AK's 1.55) would otherwise hurt an armoured body MORE than a bare
+	-- one, and give it armour back.
+	local reduced = damage * math.clamp(armorRatio, 0, 1)
 	local armorDamage = (damage - reduced) * ARMOR_BONUS
 
 	if armorDamage > armor then
@@ -123,6 +126,8 @@ end
 --   attacker  Player or nil
 --   cause     string or nil     -- what did it, when nobody did: "fall", "hunger"
 --   stats     weapon module     -- armorRatio, falloff
+--   armorRatio number           -- how much gets past armour, without a weapon
+--                                  (an explosion's); else the weapon's, else 0.5
 --   distance  studs             -- for falloff
 --
 -- Returns dealt, killed, hitgroup.
@@ -251,7 +256,8 @@ function Health.Damage(model, amount, opts)
 	local armorDamage = 0
 	if group ~= "leg" then
 		-- Kevlar doesn't cover legs, same as CS.
-		damage, armorDamage = applyArmor(model, damage, (stats and stats.armorRatio) or 0.5)
+		local ratio = tonumber(opts.armorRatio) or (stats and stats.armorRatio) or 0.5
+		damage, armorDamage = applyArmor(model, damage, math.max(ratio, 0))
 	end
 
 	damage = math.floor(damage + 0.5)

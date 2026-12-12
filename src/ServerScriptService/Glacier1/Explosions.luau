@@ -49,10 +49,13 @@ local Explosions = {}
 
 -- The three sizes: how it looks and sounds, and its reach and damage when
 -- the caller does not say.
+-- armorRatio: how much of the blast gets past body armour, as a weapon's
+-- armorRatio (Health: 0.5 halves it, 1 and over: armour stops none of it).
+-- A hand grenade is kept off by kevlar the way CS's is; a rocket is not.
 Explosions.GRADES = {
-	small  = { radius = 10, damage = 55,  sound = "explosion_small" },   -- a small charge, a firework
-	medium = { radius = 20, damage = 98,  sound = "explosion" },         -- a hand grenade, a 40 mm round
-	large  = { radius = 32, damage = 160, sound = "explosion_large" },   -- a rocket, a barrel, a car
+	small  = { radius = 10, damage = 55,  armorRatio = 0.6, sound = "explosion_small" },   -- a small charge, a firework
+	medium = { radius = 20, damage = 98,  armorRatio = 0.75, sound = "explosion" },        -- a hand grenade, a 40 mm round
+	large  = { radius = 32, damage = 160, armorRatio = 1, sound = "explosion_large" },     -- a rocket, a barrel, a car
 }
 
 local function gradeFor(radius)
@@ -89,6 +92,11 @@ local function castParams()
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local body = Glacier.RawBody(plr)
 		if body then table.insert(ignore, body) end
+	end
+	-- Bodies are no cover: a soldier standing in front of another does not
+	-- shield him from a rocket between their feet. Only the world does.
+	for _, model in ipairs(CollectionService:GetTagged("TrainingDummy")) do
+		if model:IsDescendantOf(workspace) then table.insert(ignore, model) end
 	end
 	params.FilterDescendantsInstances = ignore
 	pcall(function() params.RespectCanCollide = true end)
@@ -130,6 +138,7 @@ function Explosions.Explode(at, opts)
 		selfDamage = tonumber(opts.selfDamage) or 0.85,
 		teamDamage = tonumber(opts.teamDamage),
 	}
+	local armorRatio = tonumber(opts.armorRatio) or g.armorRatio or 0.75
 	-- From just off the surface it went off against: a cast from inside the
 	-- wall would find nothing in the way of anything.
 	local origin = normal and (at + normal * 0.5) or at
@@ -161,8 +170,9 @@ function Explosions.Explode(at, opts)
 			direction = away.Magnitude > 1e-3 and away.Unit or Vector3.yAxis,
 			at = at,
 			explosive = true,
+			armorRatio = armorRatio,
 		})
-		table.insert(hits, { model = model, damage = amount })
+		table.insert(hits, { model = model, damage = amount, victim = victim })
 	end
 
 	-- Players.
@@ -199,6 +209,21 @@ function Explosions.Explode(at, opts)
 				return GrenadeDefs.BlastDamage(def, distance, false, "enemy", true)
 			end, attacker)
 		end)
+	end
+
+	-- The thrower sees it land: a hit marker when it hurt anyone but them.
+	if typeof(attacker) == "Instance" and attacker:IsA("Player") then
+		local hurtOthers, killed = false, false
+		for _, hit in ipairs(hits) do
+			if hit.victim ~= attacker then
+				hurtOthers = true
+				if hit.model:GetAttribute("Dead") then killed = true end
+			end
+		end
+		local remote = ReplicatedStorage:FindFirstChild("BulletFX")
+		if hurtOthers and remote and remote:IsA("BaseRemoteEvent") then
+			remote:FireClient(attacker, { hitmarker = true, killed = killed })
+		end
 	end
 	return hits
 end

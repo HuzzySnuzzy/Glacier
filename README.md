@@ -437,7 +437,10 @@ Each can be turned off in Settings > Audio (`snd_delay`, `snd_raytrace`,
 `Glacier.Explode(position, opts)` (server; `Glacier1/Explosions`) sets one
 off: its damage -- to players, NPCs, training dummies and breakable props,
 the nearer the more (`(1 - d/r) ^ falloff`), less behind something solid
-(`cover`), your own at `selfDamage` -- and on every screen
+(`cover`, which only the world gives: bodies do not shield each other),
+your own at `selfDamage`, and through body armour by `armorRatio` (small
+0.6, medium 0.75, large 1: a rocket is not stopped by kevlar). The thrower
+gets a hit marker when it hurt anyone else. And on every screen
 (`Player/Explosions`):
 
 - **the fireball:** an 8x8 flipbook played once, a second one turned behind

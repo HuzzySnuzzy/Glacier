@@ -1208,7 +1208,7 @@ end
 -- where its life ran out (unless explode.onExpire is false) -- a grenade
 -- launcher's round, a rocket (Glacier1.Explosions).
 --   explode = { grade, radius, damage, falloff, cover, selfDamage,
---               teamDamage, sound, props, onExpire }   (or true: a grenade's)
+--               teamDamage, armorRatio, sound, props, onExpire }   (or true: a grenade's)
 local function stopProjectile(i, proj)
 	table.remove(flying, i)
 	ProjectileFX:FireAllClients({ id = proj.id, stop = proj.pos })
@@ -1224,6 +1224,7 @@ local function stopProjectile(i, proj)
 			cover = boom.cover,
 			selfDamage = boom.selfDamage,
 			teamDamage = boom.teamDamage,
+			armorRatio = boom.armorRatio,
 			sound = boom.sound,
 			props = boom.props,
 			attacker = proj.owner,
