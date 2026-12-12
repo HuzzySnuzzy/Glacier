@@ -150,9 +150,9 @@ end
 -- WHAT DOESN'T APPLY: greyed, with why
 --=====================================================================
 -- A setting another one makes pointless (a flying round's speed on a
--- hitscan gun, the scope's picture with no overlay) is shown greyed out
--- under a red line saying which setting stops it; clicking it says so
--- again instead of changing anything.
+-- hitscan gun, the scope's picture with no overlay) is shown greyed out,
+-- under one line saying which setting above turns it off and what to change
+-- to use it; clicking a greyed one says so again instead of changing it.
 
 local function snapshot(sec)
 	local set = {}
@@ -161,7 +161,7 @@ local function snapshot(sec)
 end
 
 local function blocked(sec, reason)
-	UI.Label(sec, "Can't change these: " .. reason, { small = true, color = "ErrorText" })
+	UI.Label(sec, "Greyed out below -- " .. reason, { small = true, color = "WarningText" })
 end
 
 -- Greys every row built into `sec` since `before`, and puts a shield over
@@ -183,15 +183,21 @@ local function lockNew(sec, before, reason, ctx)
 					d.BackgroundTransparency = math.max(d.BackgroundTransparency, 0.5)
 				end
 			end
-			if child:IsA("Frame") then
-				local shield = Instance.new("TextButton")
-				shield.Name = "Locked"
-				shield.Text = ""
-				shield.BackgroundTransparency = 1
-				shield.Size = UDim2.fromScale(1, 1)
-				shield.ZIndex = 50
-				shield.Parent = child
-				shield.MouseButton1Click:Connect(function() ctx.setStatus("Can't change this: " .. reason, true) end)
+			-- A shield over each control (never the row itself: its list
+			-- layout would put the shield first and push the rest out of
+			-- sight), answering a click with why.
+			for _, d in ipairs(all) do
+				if d:IsA("TextButton") or d:IsA("TextBox") or d:IsA("ImageButton") then
+					local shield = Instance.new("TextButton")
+					shield.Name = "Locked"
+					shield.Text = ""
+					shield.BackgroundTransparency = 1
+					shield.Position = UDim2.fromOffset(-6, -3)
+					shield.Size = UDim2.new(1, 12, 1, 6)
+					shield.ZIndex = 50
+					shield.Parent = d
+					shield.MouseButton1Click:Connect(function() ctx.setStatus("Greyed out -- " .. reason, true) end)
+				end
 			end
 		end
 	end
@@ -534,7 +540,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	-- ---- the bullet ----
 	UI.Label(sec, "BULLET", { small = true, bold = true })
 	local hitscan = WeaponSource.Get(text, "ballistic") == "false"
-	local blockReason = melee and "it's a blade (slot \"melee\", or range under 20) -- nothing flies or is thrown out."
+	local blockReason = melee and "it's a blade (slot \"melee\", or a range under 20), so nothing flies out of it or is thrown."
 		or thrown and "it throws a projectile (projectile = { ... }) -- that flies instead, with its own look (Bullets tab)."
 		or nil
 	if blockReason then blocked(sec, blockReason) end
@@ -551,7 +557,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		.. "sv_ballistics 0 makes every gun hitscan.", { dim = true, small = true })
 
 	local flyReason = (not blockReason and hitscan)
-		and "\"Its rounds\" is set to arrive at once (hitscan) -- nothing flies, so its speed, drop, life and look don't apply." or nil
+		and "\"Its rounds\" is set to hitscan (they arrive at once), so nothing flies: speed, drop, drag, life and look don't apply. Set it to \"fly and drop\" to use them." or nil
 	if flyReason then blocked(sec, flyReason) end
 	local flyBefore = snapshot(sec)
 	do
@@ -561,12 +567,12 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		numberRow(sec, text, "bullet.life", "3", "seconds before it is gone", deps, ctx)
 		local namedRound = WeaponSource.Unquote(WeaponSource.Get(text, "bullet.model"))
 		if namedRound and not flyReason then
-			blocked(sec, ("bullet.model is set (%s) -- a model round has no sphere size or colour."):format(namedRound))
+			blocked(sec, ("it flies its own model (%s), so the plain sphere's size and colour don't apply. Press Sphere below to use them."):format(namedRound))
 		end
 		local sphereBefore = snapshot(sec)
 		numberRow(sec, text, "bullet.size", "0.12", "the sphere's size, studs", deps, ctx)
 		if namedRound and not flyReason then
-			lockNew(sec, sphereBefore, ("bullet.model is set (%s) -- a model round has no sphere size."):format(namedRound), ctx)
+			lockNew(sec, sphereBefore, ("it flies its own model (%s), so the sphere's size doesn't apply. Press Sphere to use it."):format(namedRound), ctx)
 		end
 
 		-- How far it falls.
@@ -652,7 +658,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		local colorBefore = snapshot(sec)
 		colourRow(sec, text, module, "bullet.color", Color3.fromRGB(255, 225, 170), deps, ctx)
 		if namedRound and not flyReason then
-			lockNew(sec, colorBefore, ("bullet.model is set (%s) -- a model round keeps its own colours."):format(namedRound), ctx)
+			lockNew(sec, colorBefore, ("it flies its own model (%s), which keeps its own colours. Press Sphere to colour a sphere."):format(namedRound), ctx)
 		end
 		boolRow(sec, text, "bullet.trail", true, "a faint streak behind it (tracer rounds always glow)", deps, ctx)
 	end
@@ -779,7 +785,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	if reloadSide then sideRows("reload", reloadSide, { "Reload" }) end
 
 	local noShells = (not blockReason and mode == "none")
-		and "\"Throws shells\" is set to never -- pick when it throws them first." or nil
+		and "\"Throws shells\" is set to never. Pick when it throws them (on each shot, on each reload) to use these." or nil
 	if noShells then blocked(sec, noShells) end
 	local lookBefore = snapshot(sec)
 	do
@@ -831,13 +837,13 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			end, { width = 50 })
 		end
 		if shellModel and not noShells then
-			blocked(sec, ("shells.model is set (%s) -- a model case keeps its own size and colours."):format(shellModel))
+			blocked(sec, ("it throws its own case model (%s), which keeps its own size and colours."):format(shellModel))
 		end
 		local brassBefore = snapshot(sec)
 		colourRow(sec, text, module, "shells.color", Color3.fromRGB(205, 165, 75), deps, ctx)
 		numberRow(sec, text, "shells.size", "0.22", "the brass cylinder's length, studs", deps, ctx)
 		if shellModel and not noShells then
-			lockNew(sec, brassBefore, ("shells.model is set (%s) -- a model case keeps its own size and colours."):format(shellModel), ctx)
+			lockNew(sec, brassBefore, ("it throws its own case model (%s), which keeps its own size and colours."):format(shellModel), ctx)
 		end
 		numberRow(sec, text, "shells.speed", "8", "studs/s they leave at", deps, ctx)
 		numberRow(sec, text, "shells.life", "20", "seconds they lie there", deps, ctx)
@@ -867,7 +873,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			or tostring(err), not ok)
 		ctx.rebuild()
 	end, { width = 180, active = dropsMag })
-	local noMag = (not blockReason and not dropsMag) and "\"Drops its mag\" is set to never." or nil
+	local noMag = (not blockReason and not dropsMag) and "\"Drops its mag\" is set to never. Set it to drop one to use these." or nil
 	if noMag then blocked(sec, noMag) end
 	local magRowsBefore = snapshot(sec)
 	do
@@ -999,7 +1005,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		ctx.setStatus(ok and (flashOff and "Muzzle flash on" or "No muzzle flash") or tostring(err), not ok)
 		ctx.rebuild()
 	end, { width = 180, active = not flashOff })
-	if flashOff then blocked(sec, "\"Muzzle flash\" is set to none -- turn it on to change these.") end
+	if flashOff then blocked(sec, "\"Muzzle flash\" is set to none. Turn it on to use these.") end
 	local flashBefore = snapshot(sec)
 	local gunModel = modelOf(module)
 	local muzzleAtt = gunModel and gunModel:FindFirstChild("MuzzleAttachment", true)
@@ -1034,11 +1040,11 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			.. "Each emitter then emits its EmitCount attribute (1 when unset) per shot and each light comes on for "
 			.. "`time`, in place of the built flash.", { dim = true, small = true })
 	end
-	if flashOff then lockNew(sec, flashBefore, "\"Muzzle flash\" is set to none -- turn it on to change these.", ctx) end
+	if flashOff then lockNew(sec, flashBefore, "\"Muzzle flash\" is set to none. Turn it on to use these.", ctx) end
 
 	UI.Label(sec, "SCOPE", { small = true, bold = true })
 	local hasScope = WeaponSource.Get(text, "scope") ~= nil
-	if melee then blocked(sec, "it's a blade -- alt fire can't zoom.") end
+	if melee then blocked(sec, "it's a blade, so alt fire can't zoom.") end
 	local scopeBefore = snapshot(sec)
 	local r3 = UI.Row(sec)
 	UI.Label(r3, "Alt fire", { width = UDim.new(0, 130), small = true })
@@ -1055,7 +1061,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	if not hasScope then
 		UI.Label(sec, "Give it a scope for a zoom on alt fire: a sniper's with a picture over the screen, or an iron sight or red dot.",
 			{ dim = true, small = true })
-		if melee then lockNew(sec, scopeBefore, "it's a blade -- alt fire can't zoom.", ctx) end
+		if melee then lockNew(sec, scopeBefore, "it's a blade, so alt fire can't zoom.", ctx) end
 		hideScope()
 		return
 	end
@@ -1085,7 +1091,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 
 	boolRow(sec, text, "scope.overlay", false, "a picture over the screen (a sniper's); off: an iron sight / red dot", deps, ctx)
 	local overlay = WeaponSource.Get(text, "scope.overlay") == "true"
-	local noOverlay = not overlay and "\"scope.overlay\" is off -- an iron sight or red dot has no picture over the screen." or nil
+	local noOverlay = not overlay and "\"scope.overlay\" is off (an iron sight or red dot: no picture over the screen). Turn it on to use these." or nil
 	if noOverlay then blocked(sec, noOverlay) end
 	local overlayBefore = snapshot(sec)
 	do
@@ -1140,7 +1146,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	boolRow(sec, text, "scope.unscopeOnFire", false, "a bolt action: out after each shot, back in when ready", deps, ctx)
 	UI.Label(sec, "Animations ScopeIn, ScopeIdle (looped, held while in), ScopeFire and ScopeOut, and sounds ScopeIn and "
 		.. "ScopeOut, come from Animations & sounds above. The crosshair hides while in.", { dim = true, small = true })
-	if melee then lockNew(sec, scopeBefore, "it's a blade -- alt fire can't zoom.", ctx) end
+	if melee then lockNew(sec, scopeBefore, "it's a blade, so alt fire can't zoom.", ctx) end
 end
 
 return BulletScopeTools
