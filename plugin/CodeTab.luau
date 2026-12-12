@@ -299,7 +299,7 @@ local function renderSounds(section, ctx)
 		end
 		local ok, why = SoundWriter.Preview(first, function(played, message)
 			ctx.setStatus(message, not played)
-		end)
+		end, tonumber(volBox.Text) or 0.6)
 		if ok then ctx.setStatus("Loading " .. first .. "...") else ctx.setStatus(why, true) end
 	end, { width = 80 })
 	UI.Button(actions, "Add to " .. tostring(soundPack), function()

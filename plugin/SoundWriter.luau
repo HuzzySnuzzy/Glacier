@@ -207,20 +207,21 @@ function SoundWriter.Write(packRoot, key, line)
 	return true, module:GetFullName()
 end
 
--- Hear it in Studio, without pressing Play. The sound sits in SoundService
--- as GlacierSoundPreview (never saved: Archivable off) while it loads and
--- plays -- look at it there -- and is gone a second after it ends. It waits
--- for the sound itself to load (IsLoaded), up to 8 s: Studio's preload
--- check says "failed" for sounds that play fine, so it is not asked. It is
--- played as a sound in the place (:Play()), or, where Studio will not do
--- that while editing, with PlayLocalSound. `onResult(ok, message)` says
--- how it went. A new preview stops the one before.
-local previewing = nil
+-- Hear it in Studio, without pressing Play. Through the newer audio
+-- objects -- an AudioPlayer wired to an AudioDeviceOutput, as the engine
+-- plays everything in game -- because a Sound, while editing, loads and
+-- says it is playing and is not heard. At the volume given (the sound's
+-- own, 0.5 when it has none), so it is as loud as it will be in game.
+-- They sit in SoundService as GlacierSoundPreview (never saved:
+-- Archivable off) while it plays, and are gone a second after it ends.
+-- It waits for the sound to be ready, up to 8 s. `onResult(ok, message)`
+-- says how it went. A new preview stops the one before.
+local previewing = nil   -- the folder
 
-local function drop(sound, after)
+local function drop(folder, after)
 	task.delay(after or 0, function()
-		if previewing == sound then previewing = nil end
-		pcall(function() sound:Destroy() end)
+		if previewing == folder then previewing = nil end
+		pcall(function() folder:Destroy() end)
 	end)
 end
 
@@ -231,48 +232,62 @@ function SoundWriter.Preview(id, onResult, volume)
 	if previewing then
 		local old = previewing
 		previewing = nil
-		pcall(function() old:Stop() end)
+		pcall(function()
+			local p = old:FindFirstChildWhichIsA("AudioPlayer")
+			if p then p:Stop() end
+		end)
 		drop(old, 0.05)
 	end
-	local sound = Instance.new("Sound")
-	sound.Name = "GlacierSoundPreview"
-	sound.Archivable = false
-	sound.SoundId = id
-	sound.Volume = math.clamp(tonumber(volume) or 0.8, 0, 10)
-	pcall(function() sound.Parent = SoundService end)
-	previewing = sound
 	local function tell(ok, message)
 		if onResult then pcall(onResult, ok, message) end
 	end
+
+	local folder, player
+	local okMade, err = pcall(function()
+		folder = Instance.new("Folder")
+		folder.Name = "GlacierSoundPreview"
+		folder.Archivable = false
+		player = Instance.new("AudioPlayer")
+		player.Archivable = false
+		player.Asset = id
+		player.Volume = math.clamp(tonumber(volume) or 0.5, 0, 10)
+		player.Parent = folder
+		local out = Instance.new("AudioDeviceOutput")
+		out.Archivable = false
+		out.Parent = folder
+		local wire = Instance.new("Wire")
+		wire.Archivable = false
+		wire.SourceInstance = player
+		wire.TargetInstance = out
+		wire.Parent = folder
+		folder.Parent = SoundService
+	end)
+	if not okMade then
+		if folder then pcall(function() folder:Destroy() end) end
+		return false, "Studio would not make the preview: " .. tostring(err)
+	end
+	previewing = folder
+
 	task.spawn(function()
 		local t0 = os.clock()
-		while previewing == sound and not sound.IsLoaded and os.clock() - t0 < 8 do
+		while previewing == folder and not player.IsReady and os.clock() - t0 < 8 do
 			task.wait(0.05)
 		end
-		if previewing ~= sound then return end   -- another took its place
-		if not sound.IsLoaded then
-			tell(false, id .. " has not loaded after 8 s -- it may be private, still in moderation, or not allowed in this experience (its permissions, on the Creator Dashboard). It stays in SoundService for 10 s to look at.")
-			drop(sound, 10)
+		if previewing ~= folder then return end   -- another took its place
+		if not player.IsReady then
+			tell(false, id .. " has not loaded after 8 s -- it may be private, still in moderation, or not allowed in this experience (its permissions, on the Creator Dashboard)")
+			drop(folder, 0)
 			return
 		end
-		local how = "playing"
-		local okPlay = pcall(function() sound:Play() end)
-		task.wait(0.2)
-		if previewing ~= sound then return end
-		if not okPlay or (not sound.IsPlaying and sound.TimePosition <= 0) then
-			-- Not played as a sound in the place while editing: as a local one.
-			local okLocal, err = pcall(function() SoundService:PlayLocalSound(sound) end)
-			if not okLocal then
-				tell(false, "Studio would not play " .. id .. ": " .. tostring(err))
-				drop(sound, 10)
-				return
-			end
-			how = "playing (local)"
+		local okPlay, playErr = pcall(function() player:Play() end)
+		if not okPlay then
+			tell(false, "Studio would not play " .. id .. ": " .. tostring(playErr))
+			drop(folder, 0)
+			return
 		end
-		local length = sound.TimeLength
-		tell(true, ("%s %s%s"):format(how:gsub("^%l", string.upper), id,
-			length > 0 and (" (%.1f s)"):format(length) or ""))
-		drop(sound, math.clamp((length > 0 and length or 10) + 1, 2, 60))
+		local length = player.TimeLength
+		tell(true, ("Playing %s%s"):format(id, length > 0 and (" (%.1f s)"):format(length) or ""))
+		drop(folder, math.clamp((length > 0 and length or 10) + 1, 2, 60))
 	end)
 	return true
 end
