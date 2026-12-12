@@ -8,18 +8,29 @@
 --             little higher or lower each time. A shotgun's pellets landing
 --             together are a few of them, not eight; one too far off to
 --             hear is not played at all.
---   WHIZZES   someone else's round going past close to your head, now and
+--   CRACKS    someone else's round FASTER THAN SOUND (snd_speed) going past:
+--             its shock wave's crack (bullet_crack), every time, from up to
+--             CRACK_RADIUS off. The wave leaves the round at the Mach angle,
+--             so it reaches you from a point on the round's path a little
+--             before it passed nearest -- not from the gun. It is heard as
+--             the round goes by, before the shot's own report.
+--   WHIZZES   one SLOWER than sound going past close to your head, now and
 --             then: one of bullet_whiz's, where it passed nearest you,
 --             louder the closer.
 --
+-- A round's speed: a flight's as it goes by (drag slows it), a hitscan
+-- shot's its weapon's bullet.speed.
+--
 -- Nothing crosses the network: each screen plays what it draws.
--- cl_bullet_impact_sounds and cl_bullet_whiz switch them off.
+-- cl_bullet_impact_sounds, cl_bullet_crack and cl_bullet_whiz switch them
+-- off (cracks off: those rounds whiz instead).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
 local ImpactEffects = require(ReplicatedStorage:WaitForChild("ImpactEffects"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Suppression = require(script.Parent:WaitForChild("Suppression"))
@@ -32,9 +43,12 @@ local SAME_NEAR = 1.5        -- studs: one this close to another just played is 
 local WHIZ_RADIUS = 6        -- studs from your eyes a round passes within to be heard
 local WHIZ_CHANCE = 0.7      -- "sometimes"
 local WHIZ_GAP = 0.15        -- seconds at least between two
+local CRACK_RADIUS = 16      -- studs: a round faster than sound cracks from this far off
+local CRACK_GAP = 0.05       -- seconds at least between two
 
 local recent = {}            -- { t, pos, key }, newest last
 local lastWhiz = -math.huge
+local lastCrack = -math.huge
 local whizzed = setmetatable({}, { __mode = "k" })   -- [flight] = true: one whiz a round
 
 local function listener()
@@ -72,10 +86,17 @@ function BulletSounds.Impact(pos, material, isBody)
 	end
 end
 
--- Someone else's round from `from` to `to`: a whiz, now and then, if it
--- went by close to your head. `round` (a flight, a path) is whizzed once.
-function BulletSounds.PassBy(from, to, round)
-	if Config.cl_bullet_whiz == false then return end
+-- A round's speed (studs/s): a number, or its weapon's stats (its bullet's
+-- speed); the default round's when neither.
+local function speedOf(x)
+	if type(x) == "number" then return x end
+	return (BulletPath.BulletOf(type(x) == "table" and x or nil))
+end
+
+-- Someone else's round from `from` to `to`, at `speed` (studs/s, or its
+-- weapon's stats): a crack if faster than sound, else a whiz now and then,
+-- if it went by close to your head. `round` (a flight, a path) is heard once.
+function BulletSounds.PassBy(from, to, round, speed)
 	if round and whizzed[round] then return end
 	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then return end
 	local ear = listener()
@@ -91,8 +112,29 @@ function BulletSounds.PassBy(from, to, round)
 	local past = not (t >= len - 0.05 and (to - ear).Magnitude > 1)
 	-- UNDER FIRE (Player/Suppression): any that went by close, whizzed or not.
 	if past and not (round and whizzed[round]) then Suppression.Near(miss) end
-	if miss > WHIZ_RADIUS then return end
 	if not past then return end
+
+	-- FASTER THAN SOUND: its crack. The shock wave leaves the round at the
+	-- Mach angle (sin = c / v), so the bit that reaches you left it `back`
+	-- studs before it passed nearest.
+	local v = speedOf(speed)
+	local c = math.max(tonumber(Config.snd_speed) or 1125, 1)
+	if Config.cl_bullet_crack ~= false and v > c * 1.02 then
+		if miss > CRACK_RADIUS then return end
+		if round then whizzed[round] = true end
+		local now = GameClock.Now()
+		if now - lastCrack < CRACK_GAP then return end
+		lastCrack = now
+		local back = miss * c / math.sqrt(v * v - c * c)
+		local at = from + dir * math.max(t - back, 0)
+		local def = SoundKeys.Defs.bullet_crack
+		local pitch = (def and tonumber(def.pitch) or 1) * (0.95 + math.random() * 0.1)
+		Sounds.PlayAt("bullet_crack", at, pitch, 1 - 0.5 * (miss / CRACK_RADIUS), { now = true })
+		return
+	end
+
+	if Config.cl_bullet_whiz == false then return end
+	if miss > WHIZ_RADIUS then return end
 	if round then whizzed[round] = true end
 	local now = GameClock.Now()
 	if now - lastWhiz < WHIZ_GAP or math.random() > WHIZ_CHANCE then return end

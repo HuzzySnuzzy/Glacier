@@ -183,7 +183,7 @@ local function drawPath(path, muzzle, stats, remote)
 		local to = seg.t
 		if from and to then
 			drawTracer(from, to, stats)
-			if remote then BulletSounds.PassBy(from, to, path) end
+			if remote then BulletSounds.PassBy(from, to, path, stats) end
 			-- A ragdoll on the way is pushed (and shows the hit), but does
 			-- not stop the round: the server has no ragdolls, and a tracer
 			-- that stopped at one would lie about where the shot went.
@@ -292,7 +292,7 @@ local function onBulletFX(packet)
 		end
 		if from and packet.hitPos then
 			drawTracer(from, packet.hitPos, stats)
-			BulletSounds.PassBy(from, packet.hitPos, packet)
+			BulletSounds.PassBy(from, packet.hitPos, packet, stats)
 		end
 		if packet.hitPos and packet.hitNormal then
 			drawImpact(packet.hitPos, packet.hitNormal, packet.material, stats)
@@ -327,7 +327,7 @@ local function onBulletFX(packet)
 	end
 	if from and packet.hitPos then
 		drawTracer(from, packet.hitPos, stats)
-		BulletSounds.PassBy(from, packet.hitPos, packet)
+		BulletSounds.PassBy(from, packet.hitPos, packet, stats)
 	end
 	if packet.hitPos and packet.hitNormal then
 		drawImpact(packet.hitPos, packet.hitNormal, packet.material, stats)

@@ -60,6 +60,11 @@ SoundKeys.Defs = {
 	impact_flesh    = { ids = { "rbxassetid://121630173864664", "rbxassetid://137127080014551" }, volume = 0.7, range = 60 },
 	-- A round going by close to you, someone else's: now and then (Player/BulletSounds).
 	bullet_whiz     = { ids = { "rbxassetid://108893721768018", "rbxassetid://120992871261386", "rbxassetid://92387458125824", "rbxassetid://107896098783996", "rbxassetid://102419286509601", "rbxassetid://98869219249636" }, volume = 0.75, range = 30 },
+	-- A round FASTER THAN SOUND (snd_speed) going by: its shock wave's crack,
+	-- every time, out to further than a whiz (Player/BulletSounds). Slower
+	-- rounds whiz. PLACEHOLDER: the concrete impacts, played higher (pitch)
+	-- for a sharp snap until real crack sounds go in -- then set pitch = 1.
+	bullet_crack    = { ids = { "rbxassetid://131554175554758", "rbxassetid://78578946566141", "rbxassetid://91269662967532" }, volume = 0.9, range = 40, pitch = 1.35, fallback = "bullet_whiz" },
 
 	swim         = { ids = {"rbxasset://sounds/action_swim.mp3"}, volume = 0.45, range = 60, loop = true },
 	land         = { ids = {"rbxassetid://137033663835090"}, volume = 0.6, range = 80 },

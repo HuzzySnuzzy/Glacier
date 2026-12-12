@@ -394,7 +394,8 @@ Sounds in the world reach you the way sound does (`Player/SoundSpace`):
   dull and thin there -- or as its own `<key>_distant` sound (`distant =
   "<key>"` names another) -- with an echo outdoors that comes later the
   further off it was.
-- A round's whiz is not delayed: it arrives with the round.
+- A round's whiz, or its crack if it is faster than sound, is not delayed:
+  it arrives with the round, before the shot that fired it.
 - **Never from inside a part:** a sound placed inside something solid -- a
   door's at its middle, a turret's shot inside its box, an impact on the
   face it hit -- is moved just out of it first, by the nearest face (the one

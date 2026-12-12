@@ -591,10 +591,27 @@ experience (its permissions on the Creator Dashboard). Every sound key's
 ids are loaded as the client starts, and a sound plays once its asset has
 loaded, so a first play is on time.
 
-**Whizzes.** Someone else's round -- a player's or an NPC's -- going past
-within 6 studs of your head whizzes past now and then (7 in 10, at most
-one each 0.15 s, once a round): one of `bullet_whiz`'s, from where it
-passed nearest, louder the closer. Your own rounds never whiz.
+**Cracks and whizzes.** Someone else's round -- a player's or an NPC's --
+going past your head:
+
+- **Faster than sound** (`snd_speed`, 1125 studs/s): a CRACK, every time,
+  from up to 16 studs off (`bullet_crack`), louder the closer. It is the
+  round's shock wave, which leaves it at the Mach angle, so it comes from a
+  point on the round's path a little before it passed nearest you -- not
+  from the gun -- and it is heard as the round goes by, before the shot's
+  own report (which travels at the speed of sound). As in DayZ: snap, then
+  boom, the gap growing with the distance.
+- **Slower than sound:** a whiz now and then, within 6 studs (7 in 10, at
+  most one each 0.15 s): one of `bullet_whiz`'s, from where it passed
+  nearest, louder the closer.
+
+A flight's speed is its speed as it goes by (drag slows it, so a far round
+can drop below the speed of sound and whiz); a hitscan shot's is its
+weapon's `bullet.speed`. Weapons that do not say fire at `sv_bullet_speed`
+(2200), faster than sound. Each is heard once a round, and your own rounds
+never crack or whiz. `bullet_crack` is a placeholder (the concrete impacts,
+played higher -- its `pitch`) until real crack sounds go in: swap its ids
+in SoundKeys and set `pitch = 1`.
 
 ## Settings
 
@@ -618,7 +635,8 @@ passed nearest, louder the closer. Your own rounds never whiz.
 | `cl_impactParticles` | 8 | how many: 8 as each surface says, 16 twice, 0 none |
 | `cl_impactBlood` | 1 | blood on hits to bodies (off: a plain puff) |
 | `cl_bullet_impact_sounds` | 1 | a sound where rounds land, by what they hit |
-| `cl_bullet_whiz` | 1 | others' rounds going by close whiz past now and then |
+| `cl_bullet_whiz` | 1 | others' rounds slower than sound going by close whiz past now and then |
+| `cl_bullet_crack` | 1 | others' rounds faster than sound crack as they go by (0: they whiz) |
 | `cl_debug_impact_sounds` | 0 | print each impact: what it hit, the key, the id it played |
 | `sv_penetration` | 1 | 0: every bullet stops at the first thing it hits |
 | `sv_penetration_scale` | 1 | every weapon's power, times this (cheat) |
