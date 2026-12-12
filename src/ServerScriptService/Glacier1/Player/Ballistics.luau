@@ -229,6 +229,7 @@ local function start(stats, origin, velocity, seed, opts)
 	if #live >= MAX_LIVE then finish(table.remove(live, 1)) end
 	local f = BulletPath.NewFlight(origin, velocity, stats, worldParams(), seed)
 	if opts.drop then f.drop = opts.drop end
+	if opts.drag then f.drag = opts.drag end
 	if opts.range then f.range = opts.range end
 	if opts.life then f.life = opts.life end
 	local tracer, tcfg = isTracer(stats, seed)
@@ -277,7 +278,7 @@ function Ballistics.OnPacket(packet, muzzle)
 	if typeof(packet.origin) ~= "Vector3" or typeof(packet.velocity) ~= "Vector3" then return end
 	local stats = hooks.statsFor and hooks.statsFor(packet.weapon) or nil
 	local fl = start(stats, packet.origin, packet.velocity, packet.seed, {
-		muzzle = muzzle, drop = tonumber(packet.drop), range = tonumber(packet.range), life = tonumber(packet.life),
+		muzzle = muzzle, drop = tonumber(packet.drop), drag = tonumber(packet.drag), range = tonumber(packet.range), life = tonumber(packet.life),
 	})
 	fl.id = packet.launch
 	byId[packet.launch] = fl

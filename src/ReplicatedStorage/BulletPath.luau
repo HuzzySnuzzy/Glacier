@@ -501,6 +501,14 @@ end
 --   bullet = {
 --       speed = 2200,      studs/s it leaves at (sv_bullet_speed)
 --       drop = 1,          of sv_gravity (sv_bullet_drop; 0: flies straight)
+--       drag = 0.2,        AIR DRAG: the share of its speed lost a second
+--                          (sv_bullet_drag; 0: none, up to 0.95). It slows
+--                          as it flies, so it hangs longer and its path
+--                          bends down harder the further it goes -- the
+--                          real arc. A pistol round ~0.45, a rifle's 0.2,
+--                          a sniper's 0.1.
+--       dragDamage = false, its damage falls with that lost speed too
+--                          (falloff already does this job; one or the other)
 --       life = 3,          seconds before it is gone
 --       size, color, model, trail -- how it looks (Player/Ballistics)
 --   }
@@ -549,22 +557,33 @@ function BulletPath.Ballistic(stats)
 	return true
 end
 
--- Its speed (studs/s), drop (of sv_gravity) and life (seconds).
+-- Its speed (studs/s), drop (of sv_gravity), life (seconds) and drag (the
+-- share of speed lost a second).
 function BulletPath.BulletOf(stats)
 	local b = type(stats) == "table" and type(stats.bullet) == "table" and stats.bullet or {}
 	local speed = math.max(num(b.speed, num(Config.Values.sv_bullet_speed, 2200)), 10)
 	local drop = math.max(num(b.drop, num(Config.Values.sv_bullet_drop, 1)), 0)
 	local life = math.clamp(num(b.life, 3), 0.1, 30)
-	return speed, drop, life
+	local drag = math.clamp(num(b.drag, num(Config.Values.sv_bullet_drag, 0.2)), 0, 0.95)
+	return speed, drop, life, drag
+end
+
+-- The drag RATE (per second) for a share of speed lost a second.
+function BulletPath.DragRate(share)
+	share = math.clamp(tonumber(share) or 0, 0, 0.95)
+	if share <= 0 then return 0 end
+	return -math.log(1 - share)
 end
 
 -- A bullet leaving `origin` at `velocity`. Step it with StepFlight.
 function BulletPath.NewFlight(origin, velocity, stats, params, seed, isBody)
 	local w = newWalker(stats, params, seed, isBody)
-	local _, drop, life = BulletPath.BulletOf(stats)
+	local _, drop, life, drag = BulletPath.BulletOf(stats)
 	w.pos = origin
 	w.vel = velocity
 	w.drop = drop
+	w.drag = BulletPath.DragRate(drag)
+	w.dragDamage = type(stats) == "table" and type(stats.bullet) == "table" and stats.bullet.dragDamage == true
 	w.life = life
 	w.range = math.max(num(type(stats) == "table" and stats.range or nil, 500), 1)
 	w.age = 0
@@ -576,18 +595,32 @@ end
 -- range or time. f.done once it is over.
 --
 -- `dt` is FLIGHT_STEP unless given. Every step ends exactly on the round's
--- true curve (gravity is constant), so a longer step only cuts the corner
--- between two points of it: by g * dt^2 / 8 -- at 1/20 s, two hundredths of
--- a stud. The server takes long steps (less work); screens take short ones
--- (a smooth trail).
+-- true curve (gravity is constant, and the drag -- a pull back in step with
+-- its speed, f.drag a second -- has an exact answer too), so a longer step
+-- only cuts the corner between two points of it: by g * dt^2 / 8 -- at
+-- 1/20 s, two hundredths of a stud. The server takes long steps (less
+-- work); screens take short ones (a smooth trail), and both end each step
+-- in the same place.
 function BulletPath.StepFlight(f, gravity, dt)
 	local segments = {}
 	if f.done then return segments end
 	dt = dt or BulletPath.FLIGHT_STEP
 	f.age += dt
 	local v0 = f.vel
-	local v1 = v0 - Vector3.new(0, (gravity or 0) * f.drop * dt, 0)
-	local move = (v0 + v1) * 0.5 * dt
+	local fall = Vector3.new(0, -(gravity or 0) * f.drop, 0)
+	local k = f.drag or 0
+	local v1, move
+	if k > 1e-6 then
+		-- dv/dt = fall - k v: it tends to fall / k (how fast it would end
+		-- up falling), closing the gap by e^(-k t).
+		local e = math.exp(-k * dt)
+		local terminal = fall / k
+		v1 = terminal + (v0 - terminal) * e
+		move = terminal * dt + (v0 - terminal) * ((1 - e) / k)
+	else
+		v1 = v0 + fall * dt
+		move = (v0 + v1) * 0.5 * dt
+	end
 	local length = move.Magnitude
 	local last = false
 	if f.travelled + length >= f.range then
@@ -600,6 +633,11 @@ function BulletPath.StepFlight(f, gravity, dt)
 		local d = move.Unit
 		local pos, dir = walk(f, f.pos, d, length, segments)
 		f.pos = pos
+		-- Its damage falling with the speed drag took (dragDamage).
+		if f.dragDamage and k > 1e-6 then
+			local left = math.exp(-k * f.age)
+			for _, seg in ipairs(segments) do seg.mult *= left end
+		end
 		-- A ricochet turns it, and it comes off slower.
 		if dir ~= d then f.vel = dir * (v1.Magnitude * 0.7) end
 	end

@@ -557,6 +557,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	do
 		numberRow(sec, text, "bullet.speed", "2200", "studs/s it leaves at (sv_bullet_speed)", deps, ctx)
 		numberRow(sec, text, "bullet.drop", "1", "of gravity: 0 flies straight (sv_bullet_drop)", deps, ctx)
+		numberRow(sec, text, "bullet.drag", "0.2", "air drag: share of its speed lost a second (sv_bullet_drag); pistol ~0.45, rifle 0.2, sniper 0.1", deps, ctx)
 		numberRow(sec, text, "bullet.life", "3", "seconds before it is gone", deps, ctx)
 		local namedRound = WeaponSource.Unquote(WeaponSource.Get(text, "bullet.model"))
 		if namedRound and not flyReason then
@@ -571,10 +572,27 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		-- How far it falls.
 		local speed = tonumber(WeaponSource.Get(text, "bullet.speed")) or 2200
 		local drop = tonumber(WeaponSource.Get(text, "bullet.drop")) or 1
+		local drag = math.clamp(tonumber(WeaponSource.Get(text, "bullet.drag")) or 0.2, 0, 0.95)
+		local k = drag > 0 and -math.log(1 - drag) or 0
 		local bits = {}
 		for _, range in ipairs({ 100, 300, 600 }) do
-			local t = range / math.max(speed, 1)
-			table.insert(bits, ("%d studs: %.2fs, drops %.1f"):format(range, t, 0.5 * GRAVITY * drop * t * t))
+			-- With drag it slows on the way (x = v (1 - e^-kt) / k), and it
+			-- falls as a thing falls through air.
+			local t
+			if k > 1e-6 then
+				local frac = k * range / math.max(speed, 1)
+				t = frac < 1 and -math.log(1 - frac) / k or nil
+			else
+				t = range / math.max(speed, 1)
+			end
+			if not t then
+				table.insert(bits, ("%d studs: never gets there"):format(range))
+			else
+				local g = GRAVITY * drop
+				local fall = k > 1e-6 and (g / k * t - g / (k * k) * (1 - math.exp(-k * t))) or 0.5 * g * t * t
+				local left = k > 1e-6 and math.exp(-k * t) or 1
+				table.insert(bits, ("%d studs: %.2fs, drops %.1f, %d%% speed"):format(range, t, fall, math.floor(left * 100 + 0.5)))
+			end
 		end
 		UI.Label(sec, table.concat(bits, "   |   "), { dim = true, small = true })
 

@@ -39,6 +39,21 @@ local ORIGIN = Vector3.new(0, 2000, 0)
 local RANGE = 260            -- studs of range the round is watched over
 local FLOOR_DROP = 4         -- the floor, below the gun
 local BULLET_G = 72.7        -- sv_gravity's default, as a round's drop uses
+
+-- One short step of a round's flight, as the game flies it: gravity, and
+-- the air's drag (a share of its speed lost a second; BulletPath).
+local function flightStep(pos, vel, drop, drag, s)
+	local k = (drag and drag > 0) and -math.log(1 - math.min(drag, 0.95)) or 0
+	local fall = Vector3.new(0, -BULLET_G * drop, 0)
+	if k > 1e-6 then
+		local e = math.exp(-k * s)
+		local terminal = fall / k
+		local v1 = terminal + (vel - terminal) * e
+		return pos + terminal * s + (vel - terminal) * ((1 - e) / k), v1
+	end
+	local v1 = vel + fall * s
+	return pos + (vel + v1) * 0.5 * s, v1
+end
 local PASS_CAP = 8           -- real seconds a pass may last at most
 local PAUSE = 0.7            -- real seconds between passes
 
@@ -320,8 +335,7 @@ function ShotTest.Run(info, opts)
 			local pos, vel = from, Vector3.xAxis * (info.bulletSpeed or 2200)
 			local s = 1 / 120
 			for _ = 1, 120 * 30 do
-				vel = vel - Vector3.new(0, BULLET_G * (info.bulletDrop or 1) * s, 0)
-				pos = pos + vel * s
+				pos, vel = flightStep(pos, vel, info.bulletDrop or 1, info.bulletDrag or 0.2, s)
 				low, high = math.min(low, pos.Y), math.max(high, pos.Y)
 				if pos.X - from.X > RANGE or pos.Y < floorY then break end
 			end
@@ -568,8 +582,7 @@ function ShotTest.Run(info, opts)
 		local sub = math.max(1, math.ceil(dt / (1 / 120)))
 		local s = dt / sub
 		for _ = 1, sub do
-			shot.vel = shot.vel - (Vector3.new(0, BULLET_G * (info.bulletDrop or 1) * s, 0))
-			shot.pos = shot.pos + (shot.vel * s)
+			shot.pos, shot.vel = flightStep(shot.pos, shot.vel, info.bulletDrop or 1, info.bulletDrag or 0.2, s)
 		end
 		place(shot.round, CFrame.lookAt(shot.pos, shot.pos + shot.vel) * shot.roundFix)
 		if shot.drawn and (shot.pos - shot.lastMark).Magnitude >= shot.markEvery then

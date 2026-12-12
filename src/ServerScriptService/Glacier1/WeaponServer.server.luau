@@ -891,6 +891,7 @@ local function launchFlight(o)
 		velocity = f.vel,
 		seed = o.seed,
 		drop = f.drop,
+		drag = f.drag,
 		range = f.range,
 		life = f.life,
 		shotId = o.shotId,

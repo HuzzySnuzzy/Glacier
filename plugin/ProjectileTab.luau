@@ -207,6 +207,7 @@ local function testInfo(entry)
 	info.ballistic = not melee and not info.thrown and get("ballistic") ~= "false"
 	info.bulletSpeed = num("bullet.speed", 2200)
 	info.bulletDrop = num("bullet.drop", 1)
+	info.bulletDrag = num("bullet.drag", 0.2)
 	info.bulletSize = num("bullet.size", 0.12)
 	info.bulletColor = colorOf(get("bullet.color"))
 	if get("bullet.model") ~= "false" then

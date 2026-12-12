@@ -128,7 +128,9 @@ end
 
 local Config = { Values = { sv_penetration = true, sv_penetration_scale = 1, sv_ricochet = true,
 	sv_ricochet_scale = 1, sv_penetration_body = 2.5, sv_collateral_max = 5,
-	sv_ballistics = true, sv_bullet_speed = 2200, sv_bullet_drop = 1 } }
+	sv_ballistics = true, sv_bullet_speed = 2200, sv_bullet_drop = 1,
+	-- No drag unless a test asks: the flight tests below check the plain arc.
+	sv_bullet_drag = 0 } }
 game = { GetService = function() return { WaitForChild = function() return "ConfigModule" end } end }
 local realRequire = require
 require = function(m) if m == "ConfigModule" then return Config end return realRequire(m) end
@@ -322,6 +324,34 @@ do
 	segs = BulletPath.Trace(vec(0, 10, 0), down, 100, stats, params(), 1)
 	check(#segs == 1 and segs[1].hit and segs[1].hit.Instance.Name == "Pool", "reach 0: water stops it")
 	Config.Values.sv_water_bullet_reach = 6
+end
+
+-- 4e. AIR DRAG: it slows as it flies; the same end point however finely
+-- it is stepped (the server's long steps, a screen's short ones); and over
+-- the same distance it has dropped more than without.
+do
+	walls = {}
+	local function fly(dragShare, stepDt, seconds, gravity)
+		local stats = { range = 100000, slot = "primary", damage = 30, bullet = { drag = dragShare, drop = 1, life = 30 } }
+		local f = BulletPath.NewFlight(vec(0, 0, 0), vec(1000, 0, 0), stats, params(), 1)
+		local steps = math.floor(seconds / stepDt + 0.5)
+		for _ = 1, steps do BulletPath.StepFlight(f, gravity, stepDt) end
+		return f
+	end
+	local f = fly(0.2, 1 / 120, 1, 0)
+	check(near(f.vel.X, 800, 1e-6), "drag 0.2: 80% of its speed after a second (got " .. f.vel.X .. ")")
+	local fine, coarse = fly(0.3, 1 / 120, 1, 72.7), fly(0.3, 1 / 20, 1, 72.7)
+	check(near(fine.pos.X, coarse.pos.X, 1e-6) and near(fine.pos.Y, coarse.pos.Y, 1e-6),
+		"stepped finely or coarsely, it ends in the same place")
+	-- The drop where it has gone 500 studs along: more with drag.
+	local function dropAt(dragShare)
+		local stats = { range = 100000, slot = "primary", damage = 30, bullet = { drag = dragShare, drop = 1, life = 30 } }
+		local g = BulletPath.NewFlight(vec(0, 0, 0), vec(1000, 0, 0), stats, params(), 1)
+		while g.pos.X < 500 do BulletPath.StepFlight(g, 72.7, 1 / 120) end
+		return -g.pos.Y
+	end
+	local plain, dragged = dropAt(0), dropAt(0.4)
+	check(dragged > plain * 1.1, ("over 500 studs it drops more with drag (%.2f against %.2f)"):format(dragged, plain))
 end
 
 -- 5. Grazing metal with a sure ricochet: it glances off, slower.

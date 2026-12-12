@@ -395,6 +395,7 @@ Define("sv_ricochet_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)         -- every 
 -- ballistic = false, and its own bullet = { speed, drop } -- blades never fly.
 Define("sv_ballistics", true, FCVAR.REPLICATED)                         -- 0: every gun is hitscan again
 Define("sv_bullet_speed", 2200, FCVAR.REPLICATED)                       -- studs/s a round leaves at, for a weapon that does not say
+Define("sv_bullet_drag", 0.2, FCVAR.REPLICATED)                         -- air drag: share of a round's speed lost a second, for a weapon that does not say (bullet.drag); 0: none
 Define("sv_bullet_drop", 1, FCVAR.REPLICATED)                           -- of sv_gravity, for a weapon that does not say; 0: rounds fly straight
 -- How they look (Player/Ballistics).
 Define("cl_bullet_trails", true, FCVAR.CLIENT)                          -- a faint trail behind every round in flight

@@ -178,12 +178,24 @@ change entries in them at load.
 ## Flying rounds
 
 With `sv_ballistics` on (the default), a gun's bullet **travels**. It
-leaves the muzzle at its speed, drops under gravity, and takes time to get
-there. It still goes through and off things by every rule above.
+leaves the muzzle at its speed, drops under gravity, slows in the air, and
+takes time to get there. It still goes through and off things by every rule
+above.
+
+**Air drag:** `bullet.drag` is the share of its speed a round loses a second
+(`sv_bullet_drag`, 0.2). Slowing as it goes, it hangs in the air longer and
+its path bends down more and more steeply with range -- the real arc, not
+the same parabola at every distance. Guides: a pistol round ~0.45, an SMG's
+0.4, a rifle's 0.2, a sniper's 0.1, a shotgun pellet 0.6. With
+`bullet.dragDamage = true` its damage falls with the speed it has lost too
+(falloff does that job already, so use one or the other). Dev Tools'
+bullet rows show, for 100, 300 and 600 studs, how long it takes, how far it
+has dropped and how much speed it has left.
 
 **How it's flown:**
 - **In steps:** `BulletPath.NewFlight` / `StepFlight` fly it in steps. Every
-  step ends exactly on the round's true curve, because gravity is constant.
+  step ends exactly on the round's true curve: gravity is constant, and the
+  drag (a pull back in step with its speed) has an exact answer too.
 - **Screens and server:** screens take short steps (1/120 s) for a smooth
   trail. The server takes longer ones, a frame's worth and at most 1/20 s,
   for less work; a longer step only cuts the corner between two points of
@@ -231,6 +243,8 @@ ballistic = false,      -- this one stays hitscan
 bullet = {
 	speed = 2400,       -- studs/s (sv_bullet_speed)
 	drop = 1,           -- of sv_gravity; 0 flies straight (sv_bullet_drop)
+	drag = 0.2,         -- share of its speed lost a second (sv_bullet_drag); 0: none
+	dragDamage = false, -- its damage falls with the lost speed too
 	life = 3,           -- seconds before it is gone
 	model = "RifleRound",  -- a Model at the ReplicatedStorage root (a pack's Assets); false: a sphere
 	size = 0.12, color = Color3.fromRGB(255, 225, 170), trail = true,
@@ -589,6 +603,7 @@ passed nearest, louder the closer. Your own rounds never whiz.
 | `sv_ballistics` | 1 | 0: every gun is hitscan again |
 | `sv_bullet_speed` | 2200 | studs/s, for a weapon that does not say |
 | `sv_bullet_drop` | 1 | of sv_gravity, for a weapon that does not say; 0: rounds fly straight |
+| `sv_bullet_drag` | 0.2 | air drag, for a weapon that does not say: share of its speed a round loses a second; 0: none |
 | `cl_bullet_trails` | 1 | a faint trail behind every round (tracer rounds always glow) |
 | `cl_bullet_size` | 1 | rounds in flight drawn this many times their size |
 | `cl_scope_hold` | 0 | alt fire zooms only while held |

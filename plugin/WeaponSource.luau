@@ -413,31 +413,31 @@ end
 -- Where each kind starts. A starting point to tune, not a balance pass:
 -- rounded from the example guns (docs/examples/Base/Weapons).
 WeaponSource.KINDS = {
-	{ key = "pistol", bulletSpeed = 1300, label = "Pistol", slot = "secondary", isAuto = false, fireRate = 400, magSize = 12, maxReserve = 36,
+	{ key = "pistol", bulletDrag = 0.45, bulletSpeed = 1300, label = "Pistol", slot = "secondary", isAuto = false, fireRate = 400, magSize = 12, maxReserve = 36,
 		reloadTime = 2.2, equipTime = 0.8, damage = 30, range = 300, armorRatio = 0.5, speed = 21.25,
 		falloff = { 80, 300, 0.6 }, ammoType = "pistol", climb = 1.4,
 		accuracy = { 0.004, 0.03, 0.2, 0.85, 0.004, 0.2, 0.03, 16 } },
-	{ key = "smg", bulletSpeed = 1400, label = "SMG", slot = "primary", isAuto = true, fireRate = 800, magSize = 30, maxReserve = 90,
+	{ key = "smg", bulletDrag = 0.4, bulletSpeed = 1400, label = "SMG", slot = "primary", isAuto = true, fireRate = 800, magSize = 30, maxReserve = 90,
 		reloadTime = 2.4, equipTime = 0.9, damage = 24, range = 250, armorRatio = 0.6, speed = 20.5,
 		falloff = { 60, 250, 0.5 }, ammoType = "smg", climb = 0.7,
 		accuracy = { 0.006, 0.02, 0.2, 0.85, 0.002, 0.18, 0.03, 16 } },
-	{ key = "rifle", bulletSpeed = 2400, label = "Rifle", slot = "primary", isAuto = true, fireRate = 600, magSize = 30, maxReserve = 90,
+	{ key = "rifle", bulletDrag = 0.2, bulletSpeed = 2400, label = "Rifle", slot = "primary", isAuto = true, fireRate = 600, magSize = 30, maxReserve = 90,
 		reloadTime = 2.4, equipTime = 1, damage = 33, range = 500, armorRatio = 1.4, speed = 19.8,
 		falloff = { 200, 550, 0.62 }, ammoType = "ar", climb = 1,
 		accuracy = { 0.0025, 0.055, 0.28, 0.75, 0.0015, 0.25, 0.02, 16 } },
-	{ key = "shotgun", bulletSpeed = 1100, label = "Shotgun", slot = "primary", isAuto = false, fireRate = 70, magSize = 7, maxReserve = 28,
+	{ key = "shotgun", bulletDrag = 0.6, bulletSpeed = 1100, label = "Shotgun", slot = "primary", isAuto = false, fireRate = 70, magSize = 7, maxReserve = 28,
 		reloadTime = 3, equipTime = 1, damage = 90, range = 120, armorRatio = 1, speed = 20,
 		falloff = { 15, 60, 0.25 }, ammoType = "shotgun", climb = 4,
 		accuracy = { 0.02, 0.04, 0.25, 0.85, 0.01, 0.2, 0.05, 16 } },
-	{ key = "lmg", bulletSpeed = 2300, label = "LMG", slot = "primary", isAuto = true, fireRate = 750, magSize = 100, maxReserve = 200,
+	{ key = "lmg", bulletDrag = 0.2, bulletSpeed = 2300, label = "LMG", slot = "primary", isAuto = true, fireRate = 750, magSize = 100, maxReserve = 200,
 		reloadTime = 5.5, equipTime = 1.2, damage = 32, range = 500, armorRatio = 1.5, speed = 18,
 		falloff = { 180, 500, 0.6 }, ammoType = "lmg", climb = 0.6,
 		accuracy = { 0.006, 0.06, 0.3, 0.7, 0.0012, 0.25, 0.02, 16 } },
-	{ key = "sniper", bulletSpeed = 3200, label = "Sniper", slot = "primary", isAuto = false, fireRate = 45, magSize = 5, maxReserve = 20,
+	{ key = "sniper", bulletDrag = 0.1, bulletSpeed = 3200, label = "Sniper", slot = "primary", isAuto = false, fireRate = 45, magSize = 5, maxReserve = 20,
 		reloadTime = 3.5, equipTime = 1.2, damage = 100, range = 1000, armorRatio = 1.9, speed = 18,
 		falloff = { 500, 1000, 0.85 }, ammoType = "sniper", climb = 6, kick = 3, scoped = true,
 		accuracy = { 0.0008, 0.12, 0.35, 0.6, 0.02, 0.3, 0.05, 16 } },
-	{ key = "charge", bulletSpeed = 3600, label = "Charge", slot = "primary", isAuto = false, fireRate = 60, magSize = 4, maxReserve = 16,
+	{ key = "charge", bulletDrag = 0.05, bulletSpeed = 3600, label = "Charge", slot = "primary", isAuto = false, fireRate = 60, magSize = 4, maxReserve = 16,
 		reloadTime = 3.2, equipTime = 1.1, damage = 120, range = 1000, armorRatio = 1.9, speed = 18,
 		falloff = { 600, 1000, 0.9 }, ammoType = "sniper", climb = 7, kick = 3.5, scoped = true,
 		accuracy = { 0.0006, 0.1, 0.3, 0.6, 0.01, 0.25, 0.04, 16 },
@@ -592,10 +592,11 @@ function WeaponSource.Template(f)
 		add("\ttracer = { color = Color3.fromRGB(255, 230, 150), width = 0.05, life = 0.06, chance = 1 },")
 		add("\timpact = { particles = 8, holeSize = 0.25 },")
 		add("")
-		add("\t-- ITS ROUNDS FLY (sv_ballistics): studs/s, and how hard they drop (of")
-		add("\t-- gravity). model = a Model's name at the ReplicatedStorage root to")
+		add("\t-- ITS ROUNDS FLY (sv_ballistics): studs/s, how hard they drop (of")
+		add("\t-- gravity) and the air's drag (share of speed lost a second: the arc")
+		add("\t-- steepens with range). model = a Model's name at the ReplicatedStorage root to")
 		add("\t-- draw instead of a small sphere. ballistic = false: hitscan.")
-		add("\tbullet = { speed = " .. N(k.bulletSpeed or 2200) .. ", drop = 1 },")
+		add("\tbullet = { speed = " .. N(k.bulletSpeed or 2200) .. ", drop = 1, drag = " .. N(k.bulletDrag or 0.2) .. " },")
 		add("")
 		add("\t-- SPENT SHELLS: thrown on each shot, at the Fire animation's event \"Eject\"")
 		add("\t-- (Animation Editor: Add Animation Event); reload = { ... } for a reload.")
