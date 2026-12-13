@@ -180,8 +180,10 @@ Zombies uses both to send each zombie to its own window. See
 
 ## Quick melee
 
-Z (rebind it in Options > Keys) swings whatever is in your hands, or your
-bare hands, like Call of Duty's knife. The swing:
+V, or R3 on a controller (rebind it in Options > Keys), swings whatever is
+in your hands, or your bare hands, like Call of Duty's knife. Third person
+has no keyboard key of its own any more: it's the d-pad's right, or bind
+one. The swing:
 - stops a reload or a charge, ends a sprint, and holds the trigger for a
   moment
 - hits the nearest player, NPC or training dummy within `sv_melee_range`
@@ -194,6 +196,27 @@ shoved forward and across. The swing and hit sounds are the `melee_swing`
 and `melee_hit` sound keys (placeholders). `sv_melee 0` turns it off.
 Something killed this way has the `DeathCause` attribute `"melee"`.
 (`Player/Weapons`, `Glacier1/MeleeServer`.)
+
+## Prone and downed
+
+- **Prone** is X on a keyboard. On a controller, hold B (Circle) a moment
+  (`mv_proneHoldTime`, 0.4 s); a tap crouches, and from prone a tap
+  crouches back up. Jump stands you up from prone instead of jumping. You
+  lie face down, arms out ahead with the gun, and crawl at `mv_proneSpeed`.
+  `mv_canProne 0` turns it off.
+- **Downed** is a game mode's last stand: `Glacier.SetDowned(player, true)`.
+  You lie on your back, propped up, legs out in front, and crawl at
+  `mv_downedSpeed` (3.2) with your gun. You can't stand, jump or sprint
+  until it's turned off or you respawn. Reviving and bleeding out are the
+  mode's to decide. `downed` (cheat) tries it out.
+
+Until there are animations for them, the limbs are posed in code
+(`Player/BodyPose`), on your own body and everyone else's. Give
+`AnimDefs.PUPPET`'s `Prone`, `ProneMove`, `Downed` or `DownedMove` an id
+and that animation plays instead.
+
+**Ground strafing** (`mv_groundStrafe`) is off now: a mode that wants the
+trick turns it on.
 
 **For a game mode's feel:**
 - `mp_shiftsprint`: 1 makes Shift sprint for everyone while the mode runs,
@@ -264,7 +287,9 @@ leaves it as it was. Set Lighting > Technology to Future in Studio once.
 light is, and a veil when you look straight in) and `LensFlare` (ghosts
 across the screen -- iris shapes, rings, soft discs -- and a rainbow halo
 when you look right at it). Hidden lights fade out behind walls and dim
-through glass. Per light: `FlareStyle` (`default`, `anamorphic` for a long
+through glass. A part with **CastShadow off** hides no light: glare and
+flares shine straight through it (a lamp's shade or fitting, a fake
+window). Per light: `FlareStyle` (`default`, `anamorphic` for a long
 blue streak and wide ghosts, `soft` for a lamp that should not dazzle),
 `GlareSize`, `GlareRays = false`. Players turn them down with `r_glare`,
 `r_flare` and their `_scale`s.

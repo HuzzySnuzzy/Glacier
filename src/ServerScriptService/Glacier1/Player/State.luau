@@ -55,6 +55,10 @@ return {
 	sprintDry = false,     -- ran out: no sprint until some comes back and the key is pressed again
 	isCrouching = false,
 	isProne = false,
+	isDowned = false,        -- the Downed attribute (a game mode's last stand): on your back (Physics, Visuals)
+	padDuckHeld = false,     -- a controller's crouch is down (Input); held long enough it goes prone
+	padDuckAt = 0,
+	padDuckProned = false,
 	isGrounded = false,
 	isJumping = false,
 	jumpStartTime = -1e9,   -- gameTime of the last jump; Visuals holds the jump pose 0.31 s from it

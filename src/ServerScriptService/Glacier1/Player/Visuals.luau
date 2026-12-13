@@ -37,6 +37,7 @@ local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 local Shells = require(script.Parent:WaitForChild("Shells"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local LookPose = require(script.Parent.LookPose)
+local BodyPose = require(script.Parent.BodyPose)
 
 local cam = workspace.CurrentCamera
 
@@ -798,6 +799,7 @@ end
 
 local function isCycleState(name)
 	return name == "Walk" or name == "Sprint" or name == "CrouchWalk" or name == "Climb" or name == "Swim"
+		or name == "ProneMove" or name == "DownedMove"
 end
 
 -- YOUR VIEW UNDER WATER (cl_underwater_fx): the world tinted blue-green,
@@ -890,7 +892,11 @@ local function updateLocomotion(speed, isMoving)
 	local targetState = "Idle"
 	local airCrouch = false
 
-	if State.onLadder and tracks.Climb then
+	-- DOWNED (a last stand) and PRONE: lying down. With no animation of
+	-- their own (AnimDefs), BodyPose bends the limbs.
+	if State.isDowned then
+		targetState = isMoving and "DownedMove" or "Downed"
+	elseif State.onLadder and tracks.Climb then
 		targetState = "Climb"
 	elseif (State.waterLevel or 0) >= 2 and not isGrounded and not State.waterJumpUntil and tracks.Swim then
 		targetState = "Swim"
@@ -906,8 +912,8 @@ local function updateLocomotion(speed, isMoving)
 	elseif not isGrounded then
 		local since = (State.gameTime or 0) - (State.jumpStartTime or -math.huge)
 		targetState = (tracks.Jump and since >= 0 and since < JUMP_POSE_TIME) and "Jump" or "Fall"
-	elseif State.isProne and tracks.Prone then
-		targetState = "Prone"
+	elseif State.isProne then
+		targetState = isMoving and "ProneMove" or "Prone"
 	elseif State.isCrouching then
 		targetState = isMoving and "CrouchWalk" or "CrouchIdle"
 	elseif isMoving then
@@ -931,9 +937,13 @@ local function updateLocomotion(speed, isMoving)
 	-- In the air the base is the fall pose, take-off or not; the take-off
 	-- plays once over it (takeoff, below).
 	local baseState = (targetState == "Jump" and tracks.Fall) and "Fall" or targetState
+	BodyPose.SetState(State.playerPuppet, targetState)
 	local nextTrack = tracks[baseState]
 	if not nextTrack then
-		warnOnce("missing_" .. baseState, "No '%s' track -- falling back to Idle.", baseState)
+		-- Lying down with no animation for it is expected: BodyPose poses it.
+		if not BodyPose.Posed(baseState) then
+			warnOnce("missing_" .. baseState, "No '%s' track -- falling back to Idle.", baseState)
+		end
 		nextTrack, baseState = tracks.Idle, "Idle"
 	end
 
@@ -1134,6 +1144,8 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 	if entry.dead or puppet:GetAttribute("Dead") == true then return end
 	-- On a ladder: no aim and no weapon body offsets on the arms (LookPose).
 	LookPose.SetClimbing(puppet, stateName == "Climb")
+	-- Lying down: the limbs posed (BodyPose), if no animation does it.
+	BodyPose.SetState(puppet, stateName)
 
 	-- SITTING IN A CAR: the sit pose alone, no weapon pose over it -- the
 	-- arms rest, whatever is in the hands.
@@ -2192,7 +2204,11 @@ function Visuals.Update(deltaTime)
 		end
 	end
 
-	if lying then
+	if State.isDowned then
+		-- On its back, propped up, legs out in front (BodyPose).
+		targetPitch = math.rad(55)
+		targetHeightOffset = -(body.Size.Y / 2) + (1.15 * bodyScale)
+	elseif lying then
 		targetPitch = math.rad(-80)
 		targetHeightOffset = -(body.Size.Y / 2) + (0.8 * bodyScale)
 	end
@@ -2217,6 +2233,7 @@ function Visuals.Update(deltaTime)
 	-- limbs where the joints now say before the frame is drawn. The other
 	-- way round, a joint written after it showed a frame late or not at all.
 	LookPose.SetClimbing(puppet, State.onLadder == true and not State.inVehicle)
+	BodyPose.Apply(puppet, State.currentWeaponStats ~= nil, deltaTime)
 	LookPose.Apply(puppet, State.cameraY or 0, State.currentWeaponStats ~= nil, deltaTime)
 
 	puppet.PrimaryPart.CFrame = body.CFrame

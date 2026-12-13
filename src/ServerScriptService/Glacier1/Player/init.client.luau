@@ -29,6 +29,7 @@ local Flares = require(script.Flares)
 local PackSystems = require(script.PackSystems)
 local Hud = require(script.Hud)
 local LookPose = require(script.LookPose)
+local BodyPose = require(script.BodyPose)
 local Leaderboard = require(script.Leaderboard)
 local Chat = require(script.Chat)
 local PacksPage = require(script.PacksPage)
@@ -722,6 +723,7 @@ local function updateRemotePuppets()
 				end
 				if cf then
 					-- Aim first, root last: see LookPose.Apply.
+					BodyPose.Apply(puppet, remoteHolding[plr], dt)
 					LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
 					puppet.PrimaryPart.CFrame = cf
 					-- An NPC's feet are heard from how it is drawn (Sounds).
@@ -758,6 +760,7 @@ task.spawn(function()
 				if typeof(puppet) == "Instance" and puppet:IsA("Model") and puppet.Parent
 					and typeof(packet.CFRAME) == "CFrame" then
 					if Config.cl_interpolateRemotes == false then
+						BodyPose.Apply(puppet, remoteHolding[puppet], nil)
 						LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[puppet], nil)
 						if puppet.PrimaryPart then puppet.PrimaryPart.CFrame = packet.CFRAME end
 						if type(packet.T) == "number" then State.npcViewTime = packet.T end
@@ -847,6 +850,7 @@ PuppetSync.OnClientEvent:Connect(function(plr, packet)
 	if typeof(packet.CFRAME) == "CFrame" and puppet.PrimaryPart then
 		if Config.cl_interpolateRemotes == false then
 			-- Escape hatch: snap straight to the packet, the old behaviour.
+			BodyPose.Apply(puppet, remoteHolding[plr], nil)
 			LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[plr], nil)
 			puppet.PrimaryPart.CFrame = packet.CFRAME
 		else

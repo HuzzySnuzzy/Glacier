@@ -214,7 +214,12 @@ Define("sv_sprint_min", 1, FCVAR.REPLICATED)
 Define("mv_weaponSpeed", true, FCVAR.REPLICATED)
 
 Define("mv_canWalk", true, FCVAR.REPLICATED)
-Define("mv_canProne", false, FCVAR.REPLICATED)
+Define("mv_canProne", true, FCVAR.REPLICATED)
+Define("mv_proneHoldTime", 0.4, FCVAR.REPLICATED)      -- a controller's crouch (B / Circle) held this long goes prone; a tap crouches
+-- DOWNED (the player attribute Downed, set by the server: Glacier.SetDowned):
+-- on your back, legs out in front, crawling at this pace; no standing,
+-- jumping or sprinting until you are back up. A game mode's last stand.
+Define("mv_downedSpeed", 3.2, FCVAR.REPLICATED)
 Define("mv_canDive", false, FCVAR.REPLICATED)
 
 Define("mv_coyoteTime", 0.05, FCVAR.REPLICATED)           -- grace after leaving ground
@@ -260,7 +265,7 @@ Define("mv_abhBoostPercDucked", 0.1, FCVAR.REPLICATED + FCVAR.CHEAT)   -- ducked
 
 -- Ground strafing. Ducking briefly unglues you from the floor; those airborne
 -- frames run air-accel instead of friction.
-Define("mv_groundStrafe", true, FCVAR.REPLICATED + FCVAR.CHEAT)
+Define("mv_groundStrafe", false, FCVAR.REPLICATED + FCVAR.CHEAT)   -- off: a speed trick; a mode that wants it turns it on
 Define("mv_duckLiftTime", 0.12, FCVAR.REPLICATED + FCVAR.CHEAT)        -- SECONDS of airborne window per duck; 0 also disables it
 Define("mv_sgsCapMult", 4, FCVAR.REPLICATED + FCVAR.CHEAT)             -- raises the air cap during lift frames
 Define("mv_sgsFrictionMult", 0.3, FCVAR.REPLICATED + FCVAR.CHEAT)      -- friction between notches; 1 = authentic

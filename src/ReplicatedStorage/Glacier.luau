@@ -565,6 +565,21 @@ function Glacier.OpenPacks(mode)
 	return true
 end
 
+-- DOWNED (server): a player on their back, legs out, crawling at
+-- mv_downedSpeed with their gun -- no standing, jumping or sprinting -- until
+-- it is turned off or they respawn. A game mode's last stand: reviving
+-- and bleeding out are the mode's to decide. Both sides read IsDowned.
+function Glacier.SetDowned(plr, on)
+	requireServer("SetDowned")
+	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return false, "SetDowned needs a Player" end
+	plr:SetAttribute("Downed", on and true or nil)
+	return true
+end
+
+function Glacier.IsDowned(plr)
+	return typeof(plr) == "Instance" and plr:IsA("Player") and plr:GetAttribute("Downed") == true
+end
+
 function Glacier.MenuOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")

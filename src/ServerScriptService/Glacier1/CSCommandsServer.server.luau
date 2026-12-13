@@ -233,6 +233,22 @@ Config.Command("kill", {
 	end,
 })
 
+-- DOWNED: on your back, crawling, gun in hand -- a game mode's last stand
+-- (Glacier.SetDowned). Again to get up. For trying it out.
+Config.Command("downed", {
+	args = { "string?" },
+	flag = SERVER_CHEAT,
+	help = "go down (on your back, crawling) or get back up; another player with a name",
+	run = function(ctx, who)
+		local targets, reason = resolveTargets(ctx, who, "downed")
+		if not targets then return false, reason end
+		return forEach(ctx, targets, "downed", function(plr)
+			if not Glacier.IsAlive(plr) then return false, "not alive" end
+			return Glacier.SetDowned(plr, not Glacier.IsDowned(plr))
+		end)
+	end,
+})
+
 -- Same verb, different killfeed reason. Cheap to keep, and it's the one every
 -- CS player types when kill is on cooldown in the real game.
 Config.Command("explode", {

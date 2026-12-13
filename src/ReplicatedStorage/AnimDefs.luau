@@ -39,6 +39,12 @@ AnimDefs.PUPPET = {
 	-- Roblox's own R6 sit, held for as long as you are in a car (Vehicle,
 	-- Visuals.UpdateSeated). Sent as the "Sit" state like any other.
 	Sit        = { id = "rbxassetid://178130996", looped = true },
+	-- LYING DOWN: prone (face down; ProneMove crawling) and downed (on the
+	-- back, legs out in front: a game mode's last stand; DownedMove
+	-- shuffling). No animation yet: Player/BodyPose poses the limbs. Put an
+	-- id in any of these and it plays instead, e.g.
+	--   Prone = { id = "rbxassetid://123", looped = true },
+	-- ProneMove and DownedMove play at your speed, like the walk.
 }
 
 AnimDefs.VIEWMODEL = {

@@ -903,6 +903,8 @@ function Lifecycle_API.Spawn(plr, cframe)
 	end
 
 	destroyRawBody(plr)
+	-- A new body starts on its feet, whatever the last one was.
+	plr:SetAttribute("Downed", nil)
 
 	local body, why = buildRawBody(plr, cframe)
 	if not body then return false, why or "buildRawBody failed" end

@@ -237,7 +237,7 @@ local function pastSlopes(src, from, to)
 	local vis = 1
 	local seg = to - from
 	for _, wedge in ipairs(slopes) do
-		if wedge:IsA("BasePart") and not wedge.CanQuery and wedge.Transparency < 0.98
+		if wedge:IsA("BasePart") and not wedge.CanQuery and wedge.Transparency < 0.98 and wedge.CastShadow
 			and not wedge:IsDescendantOf(src.inst) and wedge:IsDescendantOf(Workspace)
 			and throughWedge(wedge, from, seg) then
 			if wedge.Transparency < 0.25 then return 0 end
@@ -265,8 +265,12 @@ local function visibility(src, mount, from, to)
 		local part = hit.Instance
 		if part == mount or part:IsDescendantOf(src.inst) then return vis end
 
-		-- Through what can be seen through, dimmed by how solid it is.
+		-- Through what can be seen through, dimmed by how solid it is. A part
+		-- with CastShadow off casts no shadow, so it hides no light either:
+		-- the glare goes straight through it (a lamp shade, a light's own
+		-- fitting, a fake window, a trigger box).
 		local clear = hit.Material == Enum.Material.Water and 0.5 or part.Transparency
+		if part:IsA("BasePart") and not part.CastShadow then clear = 1 end
 		if clear < 0.25 then return 0 end
 		vis *= clear
 		if vis < 0.05 then return 0 end

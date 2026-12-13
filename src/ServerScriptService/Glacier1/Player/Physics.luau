@@ -857,6 +857,30 @@ function Physics.Step(deltaTime)
 	-- No standing and no jumping out of it. When it ends you go back to what
 	-- you asked for: still holding crouch (or toggled into it before the
 	-- fall) stays down, anything else stands as soon as there is room.
+	-- DOWNED (the server's Downed attribute: a game mode's last stand): on
+	-- your back at the prone hull, crawling; no standing up until it ends.
+	local downed = Players.LocalPlayer:GetAttribute("Downed") == true
+	if downed then
+		State.isProne = true
+		State.isCrouching = false
+		State.wantsStand = false
+		State.wantsSprint = false
+		State.padDuckHeld = false
+	elseif State.isDowned then
+		State.wantsStand = true   -- back up, as soon as there is room
+	end
+	State.isDowned = downed
+
+	-- A CONTROLLER'S CROUCH HELD (B / Circle) goes prone; a tap crouches
+	-- (Input).
+	if State.padDuckHeld and not State.padDuckProned and Config.mv_canProne ~= false
+		and (State.gameTime or 0) - (State.padDuckAt or 0) >= (tonumber(Config.mv_proneHoldTime) or 0.4) then
+		State.padDuckProned = true
+		State.isProne = true
+		State.isCrouching = false
+		State.wantsStand = false
+	end
+
 	local landLocked = State.landLockUntil ~= nil and (State.gameTime or 0) < State.landLockUntil
 	if landLocked then
 		State.isCrouching = true
@@ -972,7 +996,7 @@ function Physics.Step(deltaTime)
 		State.wantsSprint = false
 	end
 	local sprinting = State.wantsSprint == true and Config.sv_sprint ~= false
-		and tryingToMove and not State.isWalking and not proneForSpeed and not swimming
+		and tryingToMove and not State.isWalking and not proneForSpeed and not swimming and not State.isDowned
 		and (crouchSprint or not duckedForSpeed)
 	-- SPRINT TIME (sv_sprint_time), as Call of Duty has it: so many seconds
 	-- of it, then you are DRY -- back to a run, and the key has to be pressed
@@ -1018,6 +1042,7 @@ function Physics.Step(deltaTime)
 	elseif sprinting then
 		targetSpeed = math.max(tonumber(Config.sv_sprintspeed) or 29.1, Config.sv_maxspeed)
 	end
+	if State.isDowned then targetSpeed = tonumber(Config.mv_downedSpeed) or 3.2 end
 
 	-- Per-weapon speed. CS:GO gives every weapon its own MaxPlayerSpeed, and
 	-- the held one sets the player's: knife 250 units, rifle 215, Negev 150.
@@ -1235,6 +1260,17 @@ function Physics.Step(deltaTime)
 	-- Holding crouch through the jump is the crouch-jump: stay ducked, tuck
 	-- the feet, clear more. Toggle mode keeps whatever was toggled.
 	local keepCrouched = State.cIsHeld or (not Config.mv_crouchHold and State.isCrouching)
+
+	-- FROM PRONE, JUMP GETS YOU UP rather than into the air, as console
+	-- shooters have it; downed, it does nothing at all.
+	if canJump and wantsJump and (State.isProne or State.isDowned) then
+		State.jumpBufferTimer = 0
+		wantsJump = false
+		if not State.isDowned then
+			State.wantsStand = true
+			State.padDuckProned = false
+		end
+	end
 
 	if canJump and wantsJump and not State.isDiving and not landLocked then
 		-- Only need headroom if we're actually going to stand up.

@@ -30,7 +30,7 @@ map, the lobby button and a hidden HUD.
   after round 9. Health follows Call of Duty's curve: 150 on round 1, 100
   more a round to 950 on round 9, then 10% more each round
   (`sv_zombies_health` scales it).
-- **Melee** (Z; rebind it in Options > Keys) does 150 here, so a zombie
+- **Melee** (V, R3 on a controller) does 150 here, so a zombie
   dies to one swing on round 1, two on round 2, three on round 3.
 - **Going down.** You are out until the next round starts, when everyone
   who is down comes back, losing their perks. Second Wind gets you up where

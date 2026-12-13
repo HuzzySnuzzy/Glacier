@@ -268,11 +268,13 @@ local DEFAULT_BINDS = {
 	{ "w", "+forward" }, { "s", "+back" }, { "a", "+moveleft" }, { "d", "+moveright" },
 	{ "space", "+jump" }, { "c", "+duck" }, { "shift", "+speed" }, { "alt", "+sprint" },
 	{ "x", "prone" }, { "ctrl", "dive" },
-	{ "mouse1", "+attack" }, { "mouse2", "+attack2" }, { "r", "+reload" }, { "z", "+melee" },
+	{ "mouse1", "+attack" }, { "mouse2", "+attack2" }, { "r", "+reload" },
 	-- Tilde is the console key everyone reaches for; F3 stays as a second one
 	-- for keyboards that make the backquote awkward.
 	{ "`", "toggleconsole" }, { "f3", "toggleconsole" },
-	{ "v", "thirdperson" }, { "f", "+lookatweapon" }, { "mouse3", "flashlight" },
+	-- V MELEES, as in Call of Duty; third person has no key of its own
+	-- (the d-pad's right on a controller, or bind one in Options).
+	{ "v", "+melee" }, { "f", "+lookatweapon" }, { "mouse3", "flashlight" },
 	{ "e", "+use" }, { "g", "+grenade" }, { "h", "drop" },
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
 	{ "tab", "+showscores" },
@@ -314,7 +316,8 @@ local GAMEPAD_DEFAULTS = {
 	{ "buttonx", "+usereload" }, { "buttony", "lastinv" },
 	{ "buttonr2", "+attack" }, { "buttonl2", "+attack2" },
 	{ "buttonr1", "+grenade" }, { "buttonl1", "+hotbarwheel" },
-	{ "buttonl3", "+sprint" }, { "buttonr3", "prone" },
+	-- R3 MELEES; prone is B held (Physics: hold crouch to go prone).
+	{ "buttonl3", "+sprint" }, { "buttonr3", "+melee" },
 	{ "dpadup", "+showscores" }, { "dpaddown", "drop" },
 	{ "dpadleft", "+lookatweapon" }, { "dpadright", "thirdperson" },
 	{ "buttonselect", "togglemenu" },
@@ -423,6 +426,15 @@ local function applyPressInner(name)
 
 	elseif name == "+duck" then
 		if State.isDiving then return end
+		-- A CONTROLLER'S CROUCH (B / Circle), as console shooters have it: a
+		-- tap crouches (or stands, or from prone, crouches), held a moment
+		-- it goes prone (Physics, mv_proneHoldTime).
+		if string.find(tostring(UserInputService:GetLastInputType()), "Gamepad", 1, true) then
+			State.padDuckHeld = true
+			State.padDuckAt = State.gameTime or 0
+			State.padDuckProned = false
+			return
+		end
 		State.cIsHeld = true
 		State.wantsStand = false
 		-- Virtual clock, not os.clock(): every other gameplay timestamp in
@@ -558,6 +570,22 @@ local function applyRelease(name)
 		State.spaceHeld = false
 
 	elseif name == "+duck" then
+		if State.padDuckHeld then
+			State.padDuckHeld = false
+			if not State.padDuckProned then
+				if State.isProne then
+					State.isProne = false
+					State.isCrouching = true
+					State.wantsStand = false
+				elseif State.isCrouching then
+					State.wantsStand = true
+				else
+					State.isCrouching = true
+					State.wantsStand = false
+				end
+			end
+			return
+		end
 		State.cIsHeld = false
 		if Config.mv_crouchHold then
 			-- Physics owns standing up: it must check headroom, and keep
@@ -1165,9 +1193,14 @@ function Input.LoadBindings(data)
 		Input.Bind("buttony", "lastinv")
 	end
 
-	-- MELEE came after most profiles were saved: Z, if Z is free and it
-	-- has no key yet.
-	if #Input.GetKeysFor("+melee") == 0 and binds["z"] == nil then Input.Bind("z", "+melee") end
+	-- MELEE is V and R3 now. A profile from before: V off third person
+	-- (still on the d-pad's right) and onto melee, R3 off prone (B held
+	-- goes prone) and onto melee, and the Z melee of the first try gone.
+	if binds["v"] == "thirdperson" or (binds["v"] == nil and #Input.GetKeysFor("+melee") == 0) then
+		Input.Bind("v", "+melee")
+	end
+	if binds["z"] == "+melee" and binds["v"] == "+melee" then Input.Unbind("z") end
+	if binds["buttonr3"] == "prone" or binds["buttonr3"] == nil then Input.Bind("buttonr3", "+melee") end
 
 	-- Commands a pack defined: a profile saved before the pack existed has
 	-- never heard of them, so they get their default key if it is free.
