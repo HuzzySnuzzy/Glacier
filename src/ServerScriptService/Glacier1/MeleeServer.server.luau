@@ -71,6 +71,34 @@ local function reaches(from, to, params)
 	return true
 end
 
+-- WHERE IT LANDS on the world, straight ahead: a window's clip and what
+-- can't be seen are passed through.
+local function surfaceAhead(eye, look, dist, params)
+	local at, left = eye, dist
+	for _ = 1, 3 do
+		local hit = workspace:Raycast(at, look * left, params)
+		if not hit then return nil end
+		local inst = hit.Instance
+		if inst:GetAttribute("PlayerClip") ~= true and not (inst:IsA("BasePart") and inst.Transparency >= 0.95) then
+			return hit
+		end
+		left -= (hit.Position - at).Magnitude + 0.05
+		at = hit.Position + look * 0.05
+		if left <= 0 then return nil end
+	end
+	return nil
+end
+
+-- AN IMPACT everyone sees and hears, as a round's (Player/ImpactFX):
+-- blood on a body; on a surface its particles, a small mark and its own
+-- impact sound.
+local function impact(pos, normal, material, body)
+	local fx = ReplicatedStorage:FindFirstChild("BulletFX")
+	if fx and fx:IsA("BaseRemoteEvent") then
+		fx:FireAllClients({ melee = true, hitPos = pos, hitNormal = normal, material = material, body = body or nil })
+	end
+end
+
 local function friendly(attacker, victim)
 	if Config.Values.mp_friendlyfire == true then return false end
 	return typeof(victim) == "Instance" and victim:IsA("Player")
@@ -128,8 +156,12 @@ remote.OnServerEvent:Connect(function(plr, look)
 			consider(model, model:GetPivot().Position, model)
 		end
 	end
-	if not best then return end
-	if not reaches(eye, bestPoint, castParams(plr)) then return end
+	if not (best and reaches(eye, bestPoint, castParams(plr))) then
+		-- Nobody in reach (or a wall in the way): the knife lands on what is there.
+		local hit = surfaceAhead(eye, look, range + 0.5, castParams(plr))
+		if hit then impact(hit.Position, hit.Normal, hit.Material.Name, false) end
+		return
+	end
 
 	local push = Vector3.new(bestPoint.X - eye.X, 0, bestPoint.Z - eye.Z)
 	local dealt = Health.Damage(best, damage, {
@@ -140,6 +172,12 @@ remote.OnServerEvent:Connect(function(plr, look)
 		at = bestPoint,
 	})
 	pcall(Glacier.SoundKeyAt, "melee_hit", bestPoint)
+	do
+		-- Blood where the blade went in: the near side of the body.
+		local into = bestPoint - eye
+		local dir = into.Magnitude > 1e-3 and into.Unit or look
+		impact(bestPoint - dir * 0.6, -dir, nil, true)
+	end
 	if (tonumber(dealt) or 0) > 0 then
 		local fx = ReplicatedStorage:FindFirstChild("BulletFX")
 		if fx and fx:IsA("BaseRemoteEvent") then

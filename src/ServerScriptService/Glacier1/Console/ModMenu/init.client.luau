@@ -12,8 +12,9 @@
 -- OPENED WITH A COMBO, as those menus were: hold AIM and press MELEE (right
 -- mouse + V; L2 + R3) -- the quick melee is the knife. cl_modmenu_combo
 -- picks another (aim+inspect, crouch+inspect, aim+use); `modmenu` opens it
--- from the console or a bind. The same combo closes it, and the press that
--- does either is not also a swing.
+-- from the console or a bind. The same combo closes it. With aim + melee
+-- the knife swings as it opens or closes, as it did in those menus; an
+-- inspect that opens it is not also an inspect.
 --
 -- A CHEAT: it opens only with sv_cheats 1 AND sv_modmenu 1. Everything it
 -- does is an ordinary console command or cvar (god, noclip, give,
@@ -791,9 +792,9 @@ Input.ActionPressed.Event:Connect(function(cmd)
 		if cmd ~= "+melee" then toggleMenu() end
 		return
 	end
-	-- The press that opened it is not also an inspect, or a swing.
+	-- The press that opened it is not also an inspect. A melee still swings:
+	-- the knife plays as the menu comes up, as it did.
 	if cmd == "+lookatweapon" then State.inspectRequested = false end
-	if cmd == "+melee" then State.meleeRequested = false end
 	toggleMenu()
 end)
 

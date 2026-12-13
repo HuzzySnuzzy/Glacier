@@ -191,10 +191,15 @@ one. The swing:
   (5 studs) in front of you, for `sv_melee_damage` (50; Zombies 150), once
   every `sv_melee_cooldown` (0.75 s)
 - reaches through window clips but not walls
+- leaves an impact everyone sees and hears, as a round does: blood on a
+  body, or on a wall or floor in front of you that surface's particles, a
+  small mark and its impact sound
 
 A weapon with a `Melee` viewmodel animation plays it; otherwise the gun is
-shoved forward and across. The swing and hit sounds are the `melee_swing`
-and `melee_hit` sound keys (placeholders). `sv_melee 0` turns it off.
+shoved forward and across. The swing is the `melee_swing` sound key (three
+knife swings, one at random); a blow on a body adds `melee_hit` (a
+placeholder). `sv_melee 0` turns it off. With the mod menu's aim + melee
+combo, the knife swings as the menu opens.
 Something killed this way has the `DeathCause` attribute `"melee"`.
 (`Player/Weapons`, `Glacier1/MeleeServer`.)
 

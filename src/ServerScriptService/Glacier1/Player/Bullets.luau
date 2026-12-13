@@ -325,8 +325,19 @@ local function drawPellets(packet, from, stats)
 	end
 end
 
+local MELEE_IMPACT = { impact = { particles = 5, size = 0.8, holeSize = 0.14 } }
+
 local function onBulletFX(packet)
 	if type(packet) ~= "table" then return end
+
+	-- A KNIFE LANDING (MeleeServer): a round's impact, smaller -- blood on a
+	-- body; on a surface its particles, a small mark and its sound.
+	if packet.melee then
+		if typeof(packet.hitPos) == "Vector3" then
+			ImpactFX.Play(packet.hitPos, packet.hitNormal, packet.material, MELEE_IMPACT, packet.body == true, fxFolder)
+		end
+		return
+	end
 
 	-- Server-confirmed hit. No shooter field on this packet.
 	if packet.hitmarker then
