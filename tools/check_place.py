@@ -592,6 +592,36 @@ def run_plugin_code_test():
     return errors, []
 
 
+def check_redefinitions(dirs):
+    """A function defined twice in one file (`function Glacier.IsDown` twice:
+    the second silently takes the first's place, and every caller of the
+    first gets the second). Allowed when the first is kept first
+    (`local renderModels = ProjectileTab.Render`), to wrap it."""
+    errors = []
+    pattern = re.compile(r"^function ([A-Za-z_]\w*(?:[.:][A-Za-z_]\w*)+)\s*\(", re.M)
+    for top in dirs:
+        for dirpath, _, files in os.walk(top):
+            for name in files:
+                if not name.endswith(".luau"):
+                    continue
+                path = os.path.join(dirpath, name)
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                seen = {}
+                for m in pattern.finditer(text):
+                    fn = m.group(1)
+                    line = text.count("\n", 0, m.start()) + 1
+                    if fn in seen:
+                        between = text[seen[fn][1]:m.start()]
+                        kept = re.search(r"=\s*" + re.escape(fn) + r"\s*(\n|$|--)", between)
+                        if not kept:
+                            rel = os.path.relpath(path, ROOT)
+                            errors.append(f"{rel}:{line}: {fn} is defined again (first at line {seen[fn][0]}) "
+                                          "-- the second replaces the first for every caller")
+                    seen[fn] = (line, m.end())
+    return errors
+
+
 def main():
     if len(sys.argv) > 1:
         place = sys.argv[1]
@@ -612,6 +642,7 @@ def main():
     errors += gerrors
     warnings += gwarnings
     errors += check_remote_names(os.path.join(ROOT, "src"))
+    errors += check_redefinitions([os.path.join(ROOT, "src"), os.path.join(ROOT, "plugin")])
 
     # The dev tools plugin builds on its own, as a model; its scripts get the
     # same require checks. XML, so it parses like the place does.

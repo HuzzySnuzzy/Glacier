@@ -603,8 +603,14 @@ function Glacier.GetUp(x, health)
 	return ok
 end
 
--- Whether a player or an NPC is down in a last stand.
+-- Whether a player or an NPC is down in a last stand. Given a command's
+-- name instead (client: "+attack"), whether that is held -- one function
+-- for both, as one name can only be one function.
 function Glacier.IsDown(x)
+	if type(x) == "string" then
+		if not RunService:IsClient() then error("[Glacier] IsDown(command) is client-only.", 2) end
+		return resolve("Input").IsDown(x)
+	end
 	local puppet = Glacier.PuppetOf(x)
 	return puppet ~= nil and puppet:GetAttribute("Downed") == true
 end
@@ -1638,10 +1644,8 @@ function Glacier.Unbind(key)
 	return resolve("Input").Unbind(key)
 end
 
-function Glacier.IsDown(command)
-	requireClient("IsDown")
-	return resolve("Input").IsDown(command)
-end
+-- (Glacier.IsDown("+command"), whether a command is held: with the last
+-- stand's IsDown, above.)
 
 -- Shorthands for the two State fields most external scripts actually want.
 function Glacier.Velocity()

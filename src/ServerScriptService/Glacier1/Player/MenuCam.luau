@@ -178,7 +178,7 @@ local function focus()
 	end
 
 	local target = Spectate.active and Spectate.target
-	local theirs = target and workspace:FindFirstChild(target.UserId .. "RawBody")
+	local theirs = target and (target:IsA("Player") and workspace:FindFirstChild(target.UserId .. "RawBody") or target)
 	theirs = theirs and theirs:FindFirstChild("Puppet") or nil
 	if theirs then
 		local at = headOf(theirs)

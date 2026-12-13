@@ -4,6 +4,11 @@
 -- Owns the camera for as long as State.playerBody is nil. Modes mirror CS:GO
 -- observer modes: in-eye, chase, roaming.
 --
+-- WHO: the other players, and any NPC a game mode marks as one of yours to
+-- watch -- its puppet's Spectatable attribute true (Zombies' companion
+-- soldiers), named by its SpectateName. A target is a Player or an NPC's
+-- body Model.
+--
 -- Controls while spectating:
 --   Mouse1 / Mouse2  next / previous target
 --   Space            cycle mode
@@ -62,16 +67,34 @@ local function alphaFor(rate, dt)
 	return 1 - math.exp(-rate * dt)   -- framerate independent lerp
 end
 
-local function getRawBody(plr)
-	return workspace:FindFirstChild(plr.UserId .. "RawBody")
+local function isPlayer(t)
+	return typeof(t) == "Instance" and t:IsA("Player")
 end
 
-local function getPuppet(plr)
-	local rb = getRawBody(plr)
+local function getRawBody(t)
+	if isPlayer(t) then return workspace:FindFirstChild(t.UserId .. "RawBody") end
+	return (typeof(t) == "Instance" and t.Parent) and t or nil   -- an NPC's body
+end
+
+local function getPuppet(t)
+	local rb = getRawBody(t)
 	local p = rb and rb:FindFirstChild("Puppet")
+	if p and not p.PrimaryPart and not isPlayer(t) then
+		local root = p:FindFirstChild("HumanoidRootPart") or p:FindFirstChild("Torso")
+		if root then pcall(function() p.PrimaryPart = root end) end
+	end
 	if p and p.PrimaryPart then return p end
 	return nil
 end
+
+-- What the HUD calls a target.
+local function nameOf(t)
+	if isPlayer(t) then return t.DisplayName end
+	local p = t and t:FindFirstChild("Puppet")
+	local name = p and (p:GetAttribute("SpectateName") or p:GetAttribute("ZombiesName"))
+	return type(name) == "string" and name or (t and t.Name or "?")
+end
+Spectate.NameOf = nameOf
 
 -- Teams aren't in yet. Until a player actually has a Team assigned this returns
 -- true, so spec_everyone false doesn't lock you out of spectating entirely.
@@ -90,22 +113,37 @@ local function isAlive(plr, puppet)
 	return hp > 0
 end
 
-local function isValidTarget(plr)
-	if plr == LocalPlayer then return false end
-	local puppet = getPuppet(plr)
+local function isValidTarget(t)
+	if t == LocalPlayer or typeof(t) ~= "Instance" then return false end
+	local puppet = getPuppet(t)
 	if not puppet then return false end
-	if not isAlive(plr, puppet) then return false end
-	if not Config.spec_everyone and not sameTeam(LocalPlayer, plr) then return false end
-	return true
+	if isPlayer(t) then
+		if not isAlive(t, puppet) then return false end
+		if not Config.spec_everyone and not sameTeam(LocalPlayer, t) then return false end
+		return true
+	end
+	-- An NPC: only one marked to be watched, and not dead.
+	if puppet:GetAttribute("Spectatable") ~= true or puppet:GetAttribute("Dead") == true then return false end
+	return isAlive(t, puppet)
 end
 
--- Sorted by UserId so cycling order is stable for everyone.
+-- The players by UserId, then the NPCs marked to be watched by name, so
+-- cycling order is stable for everyone.
 function Spectate.Targets()
 	local out = {}
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if isValidTarget(plr) then table.insert(out, plr) end
 	end
 	table.sort(out, function(a, b) return a.UserId < b.UserId end)
+	local npcs = workspace:FindFirstChild("NPCs")
+	if npcs then
+		local found = {}
+		for _, body in ipairs(npcs:GetChildren()) do
+			if body:IsA("Model") and isValidTarget(body) then table.insert(found, body) end
+		end
+		table.sort(found, function(a, b) return nameOf(a) < nameOf(b) end)
+		for _, body in ipairs(found) do table.insert(out, body) end
+	end
 	return out
 end
 
@@ -115,9 +153,12 @@ local function refreshCastFilter()
 		local rb = getRawBody(plr)
 		if rb then table.insert(ignore, rb) end
 	end
-	-- Ragdolls are no wall for the camera (and one's own is what it looks at).
+	-- Ragdolls are no wall for the camera (and one's own is what it looks at),
+	-- nor are NPCs (one may be what it looks at).
 	local ragdolls = workspace:FindFirstChild("Ragdolls")
 	if ragdolls then table.insert(ignore, ragdolls) end
+	local npcs = workspace:FindFirstChild("NPCs")
+	if npcs then table.insert(ignore, npcs) end
 	castParams.FilterDescendantsInstances = ignore
 end
 
@@ -307,7 +348,7 @@ local function updateHud()
 	elseif Spectate.target then
 		hudLabel.Text = string.format(
 			"SPECTATING  %s   [%s]   |   %s: switch%s",
-			Spectate.target.DisplayName, modeStr, switchHint, modeKey)
+			nameOf(Spectate.target), modeStr, switchHint, modeKey)
 	else
 		hudLabel.Text = "NO ONE TO SPECTATE" .. (forced and "" or ("   |   " .. modeHint .. ": mode"))
 	end

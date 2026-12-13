@@ -108,6 +108,7 @@ Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a tea
 Config.Define("sv_zombies_bot", 0, FLAG)                        -- how many soldiers come in with the players (THE COMPANION); 0 none
 Config.Define("sv_zombies_bot_name", "", FLAG)                  -- what they are called; "" each its own name off a list
 Config.Define("sv_zombies_bot_tag", "[GLCR]", FLAG)             -- in front of their names ("" none)
+Config.Define("sv_zombies_bot_carry_on", true, FLAG)            -- every player out, the soldiers on their feet play on (you watch them)
 Config.Define("sv_zombies_bot_health", 250, FLAG)              -- its health (a player's is 100); Iron Hide adds 150, as it does yours
 Config.Define("sv_zombies_bot_spare_last", true, FLAG)          -- it leaves each round's last zombie to you (unless you are down)
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
@@ -153,6 +154,8 @@ local RULES = {
 		desc = "Play alone and a soldier comes in with you: earns points, buys guns and perks, revives you." },
 	{ key = "sv_zombies_bot_spare_last", label = "Soldier Leaves The Last Zombie", choices = { true, false },
 		desc = "The soldier leaves each round's last zombie for you, so you choose when the round ends." },
+	{ key = "sv_zombies_bot_carry_on", label = "Soldiers Play On", choices = { true, false },
+		desc = "With every player out, the soldiers still on their feet play on while you watch them, and you are back at the next round. Off: the game ends." },
 	{ key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
 		desc = "Zombies only come in at spawns no player can see." },
 }
@@ -1736,6 +1739,9 @@ function bot.adopt(puppet, npc, points, before)
 	-- Its name over its head (the HUD), in its colour, and on its body.
 	puppet:SetAttribute("ZombiesName", name)
 	puppet:SetAttribute("ZombiesNameColor", b.colour)
+	-- Yours to watch when you are dead (the engine's spectating).
+	puppet:SetAttribute("Spectatable", true)
+	puppet:SetAttribute("SpectateName", name)
 	local hum = puppet:FindFirstChildOfClass("Humanoid")
 	if hum then hum.DisplayName = name end
 	bot.applyPerks(b)
@@ -2154,13 +2160,17 @@ function bot.think(b, now)
 	-- THE LAST ZOMBIE of a round (sv_zombies_bot_spare_last) it leaves be:
 	-- yours to finish, or to keep about while you get ready. With you down
 	-- it does what it has to.
+	-- (Not with none of you on your feet to finish it: then it does.)
 	local last = nil
 	if Config.Get("sv_zombies_bot_spare_last") ~= false and m.phase == "round" and m.left == 1 then
-		local anyDown = false
+		local anyDown, anyUp = false, false
 		for who, d in pairs(m.down) do
 			if isPlayer(who) and not d.selfAt then anyDown = true end
 		end
-		if not anyDown then last = next(m.zombies) end
+		for p in pairs(m.joined) do
+			if p.Parent and standing(p) then anyUp = true end
+		end
+		if anyUp and not anyDown then last = next(m.zombies) end
 	end
 	if b.spared ~= last then
 		if b.spared then pcall(G.SpareNPC, model, b.spared, false) end
@@ -2401,8 +2411,9 @@ end
 -- Nobody left on their feet, and nobody about to get up: a player Second
 -- Wind is bringing back (m.reviving, or down with it) still counts as
 -- standing, or the last one would lose the game in the moment before it
--- saves them. With every player down or out, the companion on its feet can
--- still get one up -- but not play on alone.
+-- saves them. A soldier on its feet keeps it going: it can get one of you
+-- up, and with every player out it plays on while you watch it
+-- (sv_zombies_bot_carry_on; off, it only gets a downed one up).
 local function everyoneDown()
 	if not anyJoined() then return false end
 	local downed = 0
@@ -2417,7 +2428,7 @@ local function everyoneDown()
 	for p, until_ in pairs(m.reviving or {}) do
 		if p.Parent and GameClock.Now() < until_ then return false end
 	end
-	if downed > 0 and anyCrewStanding() then return false end
+	if anyCrewStanding() and (downed > 0 or Config.Get("sv_zombies_bot_carry_on") ~= false) then return false end
 	return true
 end
 

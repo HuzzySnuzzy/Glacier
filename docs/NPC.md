@@ -322,6 +322,9 @@ target it searches where they were last seen for `memory` seconds.
 - `Glacier.SpareNPC(model, target, on)` has it leave `target` (a player or
   an NPC's body) be: never its target, even when hurt by it. Zombies' companion
   spares each round's last zombie this way.
+- **Watched when you're dead:** the puppet's `Spectatable` attribute true
+  puts the NPC among who a dead player spectates (after the players), named
+  by its `SpectateName` attribute. Zombies' companion soldiers are.
 - A game mode can also set `reloadScale` and `fireScale` on the NPC's table
   (the second thing `SpawnNPC` returns): 0.5 reloads in half the time, or
   fires twice as often.

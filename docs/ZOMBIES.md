@@ -68,6 +68,7 @@ way, the main menu is the usual one again.
 | Revive Time | `sv_zombies_revive_time` | 3 s |
 | Companion Soldiers | `sv_zombies_bot` | none (0-4; the console takes up to 8) |
 | Soldier Leaves The Last Zombie | `sv_zombies_bot_spare_last` | on |
+| Soldiers Play On | `sv_zombies_bot_carry_on` | on |
 | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
 
 The lobby steps each rule through a set list of values. The console sets
@@ -111,11 +112,16 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
 - **Out.** Bled out, or killed with nobody to get you up (alone), you are
   out until the next round starts, when everyone out comes back. Second
   Wind gets you up by yourself, keeping your other perks, even as the last
-  one standing. When nobody is left on their feet, the game is over: after
-  a few seconds it starts again from round 1, with the map reset (boards
-  up, doors shut, power off) and everyone's points and perks gone. The
-  companion on its feet can still get a downed player up, but it doesn't
-  play on alone.
+  one standing. Out, you watch the others (the engine's spectating: the
+  mouse buttons or the bumpers switch who, Space or A the view), the
+  companion soldiers among them. When nobody is left on their feet --
+  players and soldiers alike -- the game is over: after a few seconds it
+  starts again from round 1, with the map reset (boards up, doors shut,
+  power off) and everyone's points and perks gone. A soldier on its feet
+  gets a downed player up, and with every player out it plays on while you
+  watch it, and you're all back at the next round (Soldiers Play On,
+  `sv_zombies_bot_carry_on`; off, the game ends with the last player). It
+  then finishes the round's last zombie itself.
 - **Health comes back** a few seconds after you were last hurt
   (`sv_zombies_regen`).
 - **Grenades.** You start each life with two dev nades (G throws one),
@@ -533,7 +539,8 @@ named `Egg...`, to replace with your own models.
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |
 | `sv_zombies_bot_health` | 250 | its health (yours is 100); Iron Hide adds 150 |
-| `sv_zombies_bot_spare_last` | true | it leaves each round's last zombie to you (unless you're down) |
+| `sv_zombies_bot_spare_last` | true | it leaves each round's last zombie to you (unless you're down, or none of you is standing) |
+| `sv_zombies_bot_carry_on` | true | every player out, the soldiers on their feet play on while you watch them (off: the game ends) |
 
 | `sv_zombies_health_start` | 150 | health on round 1 |
 | `sv_zombies_health_add` | 100 | more each round, rounds 2-9 |
