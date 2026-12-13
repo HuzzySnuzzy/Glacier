@@ -1554,30 +1554,64 @@ pushParams.FilterType       = Enum.RaycastFilterType.Exclude
 pushParams.IgnoreWater      = true
 pushParams.RespectCanCollide = true
 
-local pushFilterBody, pushFilterPuppet, pushFilterDrops
+-- THE WORLD ONLY. pushParams has RespectCanCollide set, and plenty that
+-- collides is no wall: a zombie on your muzzle, a corpse or ragdoll at your
+-- feet, a team-mate, a training dummy, a shell case, a gun on the floor.
+-- Any of them would lower the gun as if against a wall -- and, pushed far
+-- enough (wp_wallBlock), stop it firing at the very thing in front of it.
+-- Their folders and bodies are left out, rebuilt twice a second (the server
+-- owns most of them, and a map reload replaces them); anything else with a
+-- body that the cast still meets is left out from then on (pushExtra).
+local CollectionService = game:GetService("CollectionService")
+local PlayersService = game:GetService("Players")
 
--- pushParams has RespectCanCollide set, and a dropped weapon's hull collides --
--- so without this, walking over a rifle on the floor retracts your viewmodel as
--- if you had put the muzzle against a wall. Resolved lazily: the server owns
--- the folder, and a map reload replaces it.
-local function dropsFolder()
-	if pushFilterDrops and pushFilterDrops.Parent then return pushFilterDrops end
-	return workspace:FindFirstChild("WeaponDrops")
-end
+local PUSH_IGNORE_FOLDERS = { "WeaponDrops", "BulletFX", "NPCs", "Ragdolls" }
+local pushFilterAt = -math.huge
+local pushFilterBody = nil
+local pushExtra = {}   -- [Model] = true: a body the cast met
 
-local function refreshPushFilter()
-	local body, puppet = State.playerBody, State.playerPuppet
-	local drops = dropsFolder()
-	if body == pushFilterBody and puppet == pushFilterPuppet and drops == pushFilterDrops then
-		return
-	end
-	pushFilterBody, pushFilterPuppet, pushFilterDrops = body, puppet, drops
+local function refreshPushFilter(force)
+	local t = os.clock()
+	if not force and State.playerBody == pushFilterBody and t - pushFilterAt < 0.5 then return end
+	pushFilterAt, pushFilterBody = t, State.playerBody
 
 	local list = {}
-	if body   then table.insert(list, body)   end
-	if puppet then table.insert(list, puppet) end
-	if drops  then table.insert(list, drops)  end
+	local function add(inst) if inst then table.insert(list, inst) end end
+	add(State.playerBody)
+	add(State.playerPuppet)
+	for _, name in ipairs(PUSH_IGNORE_FOLDERS) do add(workspace:FindFirstChild(name)) end
+	for _, f in ipairs(workspace:GetChildren()) do
+		if f:GetAttribute("GlacierLoose") == true then add(f) end
+	end
+	-- Everyone's hull, with their puppet inside it.
+	for _, plr in ipairs(PlayersService:GetPlayers()) do
+		add(workspace:FindFirstChild(plr.UserId .. "RawBody"))
+	end
+	for _, model in ipairs(CollectionService:GetTagged("TrainingDummy")) do add(model) end
+	local kept = 0
+	for model in pairs(pushExtra) do
+		if model.Parent and kept < 48 then
+			add(model)
+			kept += 1
+		else
+			pushExtra[model] = nil
+		end
+	end
 	pushParams.FilterDescendantsInstances = list
+end
+
+-- The body a part belongs to, if it belongs to one: a model with a
+-- Humanoid, a training dummy, or anything that has died (a corpse).
+local function bodyOfPart(inst)
+	local model = inst:FindFirstAncestorOfClass("Model")
+	while model do
+		if model:FindFirstChildOfClass("Humanoid") or model:GetAttribute("Dead") ~= nil
+			or CollectionService:HasTag(model, "TrainingDummy") then
+			return model
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return nil
 end
 
 -- Most-forward corner of the model, in pivot space. -Z is forward.
@@ -1644,6 +1678,15 @@ local function pushbackOffset(vm, desiredPivot, deltaTime)
 	local radius = math.max(Config.vm_pushbackRadius or 0.3, 0.05)
 	local ok, hit = pcall(workspace.Spherecast, workspace,
 		camCF.Position, radius, camCF.LookVector * castLen, pushParams)
+	-- A body is no wall: leave it out and look again.
+	for _ = 1, 2 do
+		local body = ok and hit and bodyOfPart(hit.Instance)
+		if not body then break end
+		pushExtra[body] = true
+		refreshPushFilter(true)
+		ok, hit = pcall(workspace.Spherecast, workspace,
+			camCF.Position, radius, camCF.LookVector * castLen, pushParams)
+	end
 
 	local target = 0
 	if ok and hit then
