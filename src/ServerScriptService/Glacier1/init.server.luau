@@ -196,45 +196,197 @@ local ConsoleEvent = Instance.new("RemoteEvent")
 ConsoleEvent.Name = "ConsoleEvent"
 ConsoleEvent.Parent = ReplicatedStorage
 
+-- THE DEVELOPERS: admins in every server, on every host's world. They still
+-- have to type `admin` to turn it on (ADMIN IS OPT-IN, below).
 local ADMIN_USER_IDS = {
 	[32358526] = true,
 	[-1] = true,   -- Studio solo play; REMOVE BEFORE SHIPPING
 }
 
 --=====================================================================
--- ADMIN IS OPT-IN
+-- WHO IS AN ADMIN
 --=====================================================================
--- Being on the list is permission to elevate, not elevation. Until a listed
--- player runs `admin`, every command they send is refused exactly as it would
--- be for anyone else.
+-- Three ways to be one:
 --
--- The point is not to stop the admin -- they can elevate in one word -- it is
--- that an admin playing normally cannot fire a cheat command by muscle memory,
--- a stale bind, or a pasted line, and that what they see of the game is what
--- everyone else sees until they choose otherwise.
+--   THE HOST (Registry.Host, ModMenuServer) is one, from the moment they
+--   are host -- no `admin` to type. It is their session.
+--   MADE ONE by the host (or a developer): `admin <name>`, closest match.
+--   Kept in the host's world save (section "admins"), so on that host's
+--   world they are an admin again next time, from the moment they join.
+--   `unadmin <name>` undoes it.
+--   THE DEVELOPERS above, who opt in with `admin` each session.
+--
+-- Anyone can drop their own powers for the session with `unadmin` and take
+-- them back with `admin`. The host and the developers can make and unmake
+-- admins; an admin the host made cannot, so nobody climbs past the host.
+--
+-- Each admin carries an "Admin" attribute while their powers are on (the
+-- scoreboard shows it).
 
-local elevated = {}   -- [Player] = true
+local Registry = require(script:WaitForChild("Registry"))
+
+local elevated = {}   -- [Player] = true: powers on
+local granted = {}    -- [UserId] = name, made admin by a host (saved)
+local adminSave = nil -- the world's "admins" section, once loaded
+
+local function isPlayer(plr)
+	return typeof(plr) == "Instance" and plr:IsA("Player")
+end
+
+local function isDeveloper(plr)
+	return isPlayer(plr) and ADMIN_USER_IDS[plr.UserId] == true
+end
+
+local function isHost(plr)
+	local host = Registry.Host
+	return isPlayer(plr) and host ~= nil and type(host.Is) == "function" and host.Is(plr) == true
+end
+
+-- May be an admin at all (whether or not their powers are on now).
+local function isListed(plr)
+	return isDeveloper(plr) or (isPlayer(plr) and granted[plr.UserId] ~= nil) or isHost(plr)
+end
+
+-- May make and unmake other admins.
+local function canGrant(plr)
+	return isHost(plr) or isDeveloper(plr)
+end
+
+local function mark(plr)
+	if not isPlayer(plr) or not plr.Parent then return end
+	local on = elevated[plr] == true and isListed(plr)
+	if plr:GetAttribute("Admin") ~= (on or nil) then plr:SetAttribute("Admin", on or nil) end
+end
+
+local function setElevated(plr, on)
+	elevated[plr] = on and true or nil
+	mark(plr)
+end
 
 Players.PlayerRemoving:Connect(function(plr) elevated[plr] = nil end)
 
-local function isListed(plr)
-	return typeof(plr) == "Instance"
-		and plr:IsA("Player")
-		and ADMIN_USER_IDS[plr.UserId] == true
+-- The saved list, written whenever it changes (the world saves it with
+-- everything else).
+local function writeGrants()
+	if not adminSave then return end
+	local ids, names = {}, {}
+	for userId, name in pairs(granted) do
+		table.insert(ids, userId)
+		names[tostring(userId)] = name
+	end
+	table.sort(ids)
+	adminSave.v = 1
+	adminSave.ids = ids
+	adminSave.names = names
 end
+
+local function grant(target)
+	granted[target.UserId] = target.Name
+	writeGrants()
+	setElevated(target, true)
+end
+
+local function revoke(userId)
+	granted[userId] = nil
+	writeGrants()
+	local plr = Players:GetPlayerByUserId(userId)
+	if plr and not isDeveloper(plr) and not isHost(plr) then setElevated(plr, false) end
+end
+
+-- A granted admin joining, and the host: powers on from the start.
+Players.PlayerAdded:Connect(function(plr)
+	if granted[plr.UserId] ~= nil then setElevated(plr, true) end
+end)
+
+local function onHostChanged()
+	local id = tonumber(workspace:GetAttribute("GlacierHost")) or 0
+	local host = id ~= 0 and Players:GetPlayerByUserId(id) or nil
+	if host and not elevated[host] then setElevated(host, true) end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if elevated[p] and not isListed(p) then elevated[p] = nil end   -- was host, is not now
+		mark(p)
+	end
+end
+workspace:GetAttributeChangedSignal("GlacierHost"):Connect(onHostChanged)
+task.defer(onHostChanged)
+
+-- The host's world, once open: who they made admin before.
+task.spawn(function()
+	local deadline = os.clock() + 300
+	while not (Registry.Save and Registry.Save.AwaitWorld) do
+		if os.clock() > deadline then return end
+		task.wait(0.5)
+	end
+	local section = Registry.Save.AwaitWorld("admins", 600)
+	if not section then return end
+	local before = granted
+	granted = {}
+	if type(section.ids) == "table" then
+		local names = type(section.names) == "table" and section.names or {}
+		for _, userId in ipairs(section.ids) do
+			if type(userId) == "number" then granted[userId] = tostring(names[tostring(userId)] or userId) end
+		end
+	end
+	for userId, name in pairs(before) do granted[userId] = name end   -- made before it opened
+	adminSave = section
+	writeGrants()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if granted[p.UserId] ~= nil then setElevated(p, true) end
+	end
+end)
 
 -- Published so another server script applies the SAME rule rather than
 -- inventing a second admin list that drifts from this one. It reports
--- ELEVATION, not membership -- otherwise wedit and the rest would still be
--- open to a listed admin who had not elevated, and the opt-in would only
--- cover the console.
-do
-	local Registry = require(script:WaitForChild("Registry"))
-	Registry.IsAdmin = function(plr)
-		return isListed(plr) and elevated[plr] == true
-	end
-	Registry.IsListedAdmin = isListed
+-- POWERS ON, not membership -- otherwise wedit and the rest would be open to
+-- a developer who had not opted in.
+Registry.IsAdmin = function(plr)
+	return isListed(plr) and elevated[plr] == true
 end
+-- May pick a new host from: the developers and the admins the host made.
+Registry.IsListedAdmin = function(plr)
+	return isDeveloper(plr) or (isPlayer(plr) and granted[plr.UserId] ~= nil)
+end
+Registry.Admins = {
+	IsAdmin = Registry.IsAdmin,
+	CanGrant = canGrant,
+	Granted = function()
+		local out = {}
+		for userId, name in pairs(granted) do out[userId] = name end
+		return out
+	end,
+	Grant = function(target) if isPlayer(target) then grant(target) return true end return false end,
+	Revoke = function(userId) revoke(tonumber(userId)) return true end,
+}
+
+-- The closest player to a name typed short: user name or display name,
+-- exact, then the start, then anywhere in it (Config.Match). Two equally
+-- close is refused -- making the wrong person admin is not a small mistake.
+local function closestPlayer(query)
+	local byName = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		byName[p.Name] = p
+		if p.DisplayName ~= p.Name and byName[p.DisplayName] == nil then byName[p.DisplayName] = p end
+	end
+	local name, ties = Config.Match(tostring(query), byName, "player")
+	if not name then return nil, ("no player matching '%s'"):format(tostring(query)) end
+	local others = {}
+	for _, tie in ipairs(ties or {}) do
+		if byName[tie] ~= byName[name] then table.insert(others, byName[tie].Name) end
+	end
+	if #others > 0 then
+		return nil, ("'%s' could be %s or %s -- type more of the name"):format(tostring(query),
+			byName[name].Name, table.concat(others, ", "))
+	end
+	return byName[name]
+end
+
+--=====================================================================
+-- ADMIN IS OPT-IN (for the developers)
+--=====================================================================
+-- Being on the developer list is permission to elevate, not elevation.
+-- Until a developer runs `admin`, every command they send is refused
+-- exactly as it would be for anyone else -- so one playing normally cannot
+-- fire a cheat command by muscle memory, a stale bind, or a pasted line.
 
 --=====================================================================
 -- BROADCAST PREFIX
@@ -258,36 +410,125 @@ end
 -- REPLICATED, which is what makes the console forward them rather than trying
 -- to run them in the client VM where the elevation table does not exist.
 
-Config.Command("admin", {
-	args = {},
-	flag = FCVAR.REPLICATED,
-	help = "elevate yourself, if you are on the admin list",
-	run = function(ctx)
-		local plr = ctx and ctx.player
-		if not plr then return false, "admin needs a player" end
+local function say(ctx, text)
+	if ctx and ctx.reply then ctx.reply(text) end
+end
 
+local function tellPlayer(plr, text)
+	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+	if log and plr.Parent then log:FireClient(plr, text, false) end
+end
+
+-- Whether whoever ran a line may make or unmake admins: the server console
+-- itself, or the host / a developer with their powers on.
+local function mayGrant(ctx)
+	local plr = ctx and ctx.player
+	if not plr then return true end
+	if not canGrant(plr) then return false, "Only the host can make admins." end
+	if not elevated[plr] then return false, "Your admin powers are off -- run `admin` first." end
+	return true
+end
+
+Config.Command("admin", {
+	args = { "rest?" },
+	flag = FCVAR.REPLICATED,
+	help = "admin -- turn your admin powers on; admin <player> -- make them an admin on this host's world (host)",
+	run = function(ctx, who)
+		local plr = ctx and ctx.player
+		if who and who:match("%S") then
+			local ok, why = mayGrant(ctx)
+			if not ok then return false, why end
+			local target, reason = closestPlayer(who:match("^%s*(.-)%s*$"))
+			if not target then return false, reason end
+			if isDeveloper(target) or isHost(target) then
+				setElevated(target, true)
+				say(ctx, ("%s is an admin already."):format(target.Name))
+				return true
+			end
+			grant(target)
+			say(ctx, ("%s is now an admin (saved with this world)."):format(target.Name))
+			if target ~= plr then
+				tellPlayer(target, ("%s made you an admin. Server commands work for you now; `unadmin` turns them off.")
+					:format(plr and plr.Name or "The server"))
+				pcall(function()
+					local G = require(ReplicatedStorage:WaitForChild("Glacier"))
+					G.ChatSystem(("^3%s^9 is now an admin"):format((target.DisplayName:gsub("%^", "^^"))))
+				end)
+			end
+			return true
+		end
+
+		if not plr then return false, "admin needs a player" end
 		-- An unlisted player learns nothing from typing this that they would
 		-- not learn from typing any other command.
 		if not isListed(plr) then return false, "Access denied." end
-
-		elevated[plr] = true
-		if ctx.reply then
-			ctx.reply("Elevated. Commands are live -- `unadmin` to drop back.")
-		end
+		setElevated(plr, true)
+		say(ctx, "Admin powers on. Commands are live -- `unadmin` to drop back.")
 		return true
 	end,
 })
 
 Config.Command("unadmin", {
+	args = { "rest?" },
+	flag = FCVAR.REPLICATED,
+	help = "unadmin -- turn your own admin powers off; unadmin <player> -- they are no admin any more (host)",
+	run = function(ctx, who)
+		local plr = ctx and ctx.player
+		if who and who:match("%S") then
+			local ok, why = mayGrant(ctx)
+			if not ok then return false, why end
+			who = who:match("^%s*(.-)%s*$")
+			local target = closestPlayer(who)
+			-- Someone made admin who is not here: by the name they were saved under.
+			if not target then
+				local wanted = who:lower()
+				for userId, name in pairs(granted) do
+					if tostring(name):lower() == wanted or tostring(userId) == who then
+						revoke(userId)
+						say(ctx, ("%s is no admin any more."):format(tostring(name)))
+						return true
+					end
+				end
+				return false, ("no player or saved admin matching '%s'"):format(who)
+			end
+			if isHost(target) then return false, "The host is always an admin." end
+			if isDeveloper(target) then return false, ("%s is a developer; they can turn their own powers off."):format(target.Name) end
+			if granted[target.UserId] == nil and not elevated[target] then
+				return false, ("%s is not an admin."):format(target.Name)
+			end
+			revoke(target.UserId)
+			say(ctx, ("%s is no admin any more."):format(target.Name))
+			if target ~= plr then tellPlayer(target, "You are no longer an admin.") end
+			return true
+		end
+
+		if not plr then return false, "unadmin needs a player" end
+		setElevated(plr, false)
+		say(ctx, "Admin powers off. `admin` turns them back on.")
+		return true
+	end,
+})
+
+Config.Command("admins", {
 	args = {},
 	flag = FCVAR.REPLICATED,
-	help = "drop back to being an ordinary player",
+	help = "who is an admin here, and who this host's world has made admin",
 	run = function(ctx)
-		local plr = ctx and ctx.player
-		if not plr then return false, "unadmin needs a player" end
-
-		elevated[plr] = nil
-		if ctx.reply then ctx.reply("Dropped to player.") end
+		local lines = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			local what = isHost(p) and "host" or isDeveloper(p) and "developer" or granted[p.UserId] and "admin" or nil
+			if what then
+				table.insert(lines, ("  %s  (%s, powers %s)"):format(p.Name, what, elevated[p] and "on" or "off"))
+			end
+		end
+		local away = {}
+		for userId, name in pairs(granted) do
+			if not Players:GetPlayerByUserId(userId) then table.insert(away, ("%s (%d)"):format(tostring(name), userId)) end
+		end
+		table.sort(away)
+		say(ctx, #lines > 0 and ("Admins here:\n" .. table.concat(lines, "\n")) or "No admins here.")
+		if #away > 0 then say(ctx, "Saved, not here: " .. table.concat(away, ", ")) end
+		if not adminSave then say(ctx, "(this world's save is not open yet -- grants are kept once it is)") end
 		return true
 	end,
 })
@@ -310,13 +551,15 @@ ConsoleEvent.OnServerEvent:Connect(function(player, commandString)
 	-- they autocomplete, appear in help, and have one implementation -- this
 	-- only decides that the gate does not apply to them.
 	local verb = string.match(commandString, "^%s*!?%s*(%S+)")
-	local isAuthCommand = (verb == "admin" or verb == "unadmin")
+	local isAuthCommand = (verb == "admin" or verb == "unadmin" or verb == "admins")
 
-	if not isAuthCommand and not elevated[player] then
+	-- Powers on AND still allowed them: someone who was host a moment ago
+	-- is not an admin once another player hosts.
+	if not isAuthCommand and not (elevated[player] and isListed(player)) then
 		-- Listed but not elevated gets told how; everyone else gets the same
 		-- flat refusal, and cannot tell the two apart.
 		ConsoleLog:FireClient(player, isListed(player)
-			and "Access denied. Run `admin` to elevate."
+			and "Access denied. Your admin powers are off -- run `admin`."
 			or "Access denied.", true)
 		return
 	end

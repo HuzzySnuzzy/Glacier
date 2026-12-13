@@ -1668,7 +1668,139 @@ local function takeOff(plr, slot)
 	push(plr)
 end
 
+--=====================================================================
+-- THE STATION'S PAGE (the main menu's Entropy Station button, Manage.luau)
+--=====================================================================
+-- What anyone can see about this world, and what they may do to it:
+--
+--   everyone   see whose world it is and how saving goes; Unstuck (back to
+--              their bed, or a spawn -- once a minute); start their own
+--              character over
+--   admins     save now
+--   the host   make and unmake admins (kept with this world), and wipe
+--              the world: builds, research, searched containers, doors --
+--              the map starts over. Everyone's character is theirs to keep,
+--              unless the host wipes them too.
+
+local unstuckAt = {}   -- [Player] = os.clock() they may use it again
+local nameCache = {}   -- [UserId] = name, for a world owner who is not here
+
+local function nameOf(userId)
+	if not userId then return nil end
+	local here = Players:GetPlayerByUserId(userId)
+	if here then return here.DisplayName end
+	if nameCache[userId] == nil then
+		local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+		nameCache[userId] = ok and name or ("#" .. tostring(userId))
+	end
+	return nameCache[userId]
+end
+
+local function manageInfo(plr)
+	local ok, status = pcall(G.SaveStatus)
+	status = ok and type(status) == "table" and status or {}
+	local okSaved, saved = pcall(G.SavedAdmins)
+	saved = okSaved and type(saved) == "table" and saved or {}
+	local okGrant, canGrant = pcall(G.CanMakeAdmins, plr)
+	local okMap, _, map = pcall(G.CurrentMap)
+	local research = 0
+	for _ in pairs(known) do research += 1 end
+	local players = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		table.insert(players, { name = p.Name, display = p.DisplayName, id = p.UserId,
+			host = G.IsHost(p), admin = G.IsAdmin(p), saved = saved[p.UserId] ~= nil })
+	end
+	local away = {}
+	for id, name in pairs(saved) do
+		if not Players:GetPlayerByUserId(id) then table.insert(away, { id = id, name = tostring(name) }) end
+	end
+	local host = G.Host()
+	return {
+		owner = nameOf(status.worldOwner), ownerIsYou = status.worldOwner == plr.UserId,
+		host = host and host.DisplayName or nil,
+		youHost = G.IsHost(plr), youAdmin = G.IsAdmin(plr),
+		canGrant = okGrant and canGrant == true and G.IsAdmin(plr),
+		mode = status.mode, held = status.worldHeld == true, why = status.worldWhy,
+		savedAgo = tonumber(status.worldSavedAt) and (os.time() - status.worldSavedAt) or nil,
+		map = okMap and map or nil, builds = buildsFolder and #buildsFolder:GetChildren() or 0, research = research,
+		players = players, away = away,
+		unstuckIn = math.max(math.ceil((unstuckAt[plr] or 0) - os.clock()), 0),
+	}
+end
+
+local function unstuck(plr)
+	if not G.IsAlive(plr) then return toast(plr, "You're not in the world -- join first", true) end
+	local now = os.clock()
+	if (unstuckAt[plr] or 0) > now then
+		return toast(plr, ("Unstuck again in %d s"):format(math.ceil(unstuckAt[plr] - now)), true)
+	end
+	if sleeping[plr] then wake(plr) end
+	local bed = spawnBed[plr]
+	local spot = bed and bed.Parent and bedSpot(bed)
+	if not spot then
+		local ok, cf = pcall(G.GetSpawnPoint, plr)
+		spot = ok and typeof(cf) == "CFrame" and cf or nil
+	end
+	if not spot then return toast(plr, "Nowhere to put you -- this map has no spawn", true) end
+	unstuckAt[plr] = now + 60
+	closeContainer(plr)
+	G.Move(plr, spot)
+	toast(plr, bed and bed.Parent and "Back at your bed" or "Back at a spawn")
+end
+
+local function manage(plr, op, arg)
+	local admin = G.IsAdmin(plr)
+	local host = G.IsHost(plr)
+	if op == "info" then
+		-- below
+	elseif op == "save" then
+		if not admin then return toast(plr, "Only an admin can save", true) end
+		task.spawn(function()
+			local ok = pcall(G.SaveNow)
+			toast(plr, ok and "Saved" or "Couldn't save", not ok)
+			stateRemote:FireClient(plr, "manage", manageInfo(plr))
+		end)
+		return
+	elseif op == "unstuck" then
+		unstuck(plr)
+	elseif op == "resetme" then
+		if not Server.ResetPlayer then return toast(plr, "Saves aren't ready yet", true) end
+		Server.ResetPlayer(plr)
+		toast(plr, "Your character starts over -- join when you're ready")
+	elseif op == "wipe" or op == "wipeall" then
+		if not host then return toast(plr, "Only the host can wipe their world", true) end
+		if not Server.WipeWorld then return toast(plr, "Saves aren't ready yet", true) end
+		Server.WipeWorld(op == "wipeall")
+		for _, p in ipairs(Players:GetPlayers()) do
+			toast(p, op == "wipeall" and "The host wiped the world and everyone's characters -- a fresh start"
+				or "The host wiped the world -- a fresh start")
+		end
+	elseif op == "admin" or op == "unadmin" then
+		local okGrant, canGrant = pcall(G.CanMakeAdmins, plr)
+		if not (okGrant and canGrant and admin) then return toast(plr, "Only the host can make admins", true) end
+		local id = tonumber(arg)
+		if not id then return end
+		if op == "admin" then
+			local target = Players:GetPlayerByUserId(id)
+			if not target then return toast(plr, "They're not here", true) end
+			G.MakeAdmin(target)
+			toast(plr, target.DisplayName .. " is an admin")
+			toast(target, plr.DisplayName .. " made you an admin")
+		else
+			if G.IsHost(Players:GetPlayerByUserId(id)) then return toast(plr, "The host is always an admin", true) end
+			G.RemoveAdmin(id)
+			toast(plr, "No longer an admin: " .. tostring(nameOf(id)))
+			local target = Players:GetPlayerByUserId(id)
+			if target then toast(target, "You're no longer an admin") end
+		end
+	else
+		return
+	end
+	stateRemote:FireClient(plr, "manage", manageInfo(plr))
+end
+
 local ACTIONS = {
+	manage = function(plr, op, arg) manage(plr, op, arg) end,
 	use = function(plr, index) consume(plr, tonumber(index)) end,
 	wear = function(plr, index) wear(plr, tonumber(index)) end,
 	takeoff = function(plr, slot) takeOff(plr, slot) end,
@@ -2250,6 +2382,63 @@ local function startSaves()
 			end
 		end
 	end)
+	-- A CHARACTER STARTING OVER: what they carry, wear, know and need,
+	-- their skills, their bed and where they stood -- in their save and in
+	-- this session. They are taken out of the world (nothing is dropped)
+	-- and join again fresh.
+	Server.ResetPlayer = function(plr)
+		local section = G.PlayerSave(plr, SAVE)
+		if section then table.clear(section) end
+		pendingPlayer[plr] = nil
+		hotbarCache[plr], ammoCache[plr] = {}, {}
+		Server.LastSpot[plr] = nil
+		closeContainer(plr)
+		if sleeping[plr] then wake(plr) end
+		for slot in pairs(wornOf(plr)) do applyGear(plr, slot, nil) end
+		bags[plr], needs[plr], effects[plr], skills[plr] = nil, nil, nil, nil
+		worn[plr], seen[plr], spawnBed[plr] = nil, nil, nil
+		for class, n in pairs(poolOf(plr) or {}) do pcall(G.TakeAmmo, plr, class, n) end
+		pcall(G.Unload, plr)
+		-- The join screen, so Join puts them in fresh.
+		local showJoin = ReplicatedStorage:FindFirstChild("ShowJoinUI")
+		if showJoin then showJoin:FireClient(plr, true) end
+		publishLevel(plr)
+		updateMoveScale(plr)
+		push(plr)
+		pcall(G.SaveNow, plr)
+	end
+
+	-- A FRESH WORLD: every build, the research, what containers hold, doors
+	-- and switches -- the save keeps only who the host made admin -- and the
+	-- map loaded again. With everyone: each character here starts over too.
+	Server.WipeWorld = function(everyone)
+		table.clear(known)
+		table.clear(savedLoot)
+		table.clear(orphans)
+		table.clear(spawnBed)
+		for p in pairs(opened) do closeContainer(p) end
+		for inst in pairs(boxes) do
+			if CollectionService:HasTag(inst, Shared.TAG_LOOT) then
+				boxes[inst] = nil
+				refillAt[inst] = nil
+			end
+		end
+		buildsFolder:ClearAllChildren()
+		dropsFolder:ClearAllChildren()
+		pcall(G.WipeWorldSave, { admins = true })
+		if everyone then
+			for _, p in ipairs(Players:GetPlayers()) do Server.ResetPlayer(p) end
+		end
+		local map = mapName()
+		restoredMaps[map] = nil
+		local ok, why = pcall(G.LoadMap, map)
+		if not ok then warn("[Entropy Station] reloading the map after a wipe: " .. tostring(why)) end
+		for _, p in ipairs(Players:GetPlayers()) do push(p) end
+		-- Written once the map is back, so the wipe sticks even if the
+		-- server closes before the next save.
+		task.delay(5, function() pcall(G.SaveNow) end)
+	end
+
 	Server.WritePlayerSave = function(plr)
 		pcall(writePlayer, plr)
 		left[plr] = true
@@ -2278,6 +2467,11 @@ function Server.Start(ctx)
 	Config.Set("sv_dropMelee", true)
 	Config.Set("sv_dropOnDeath", true)
 	Config.Set("sv_dropAllOnDeath", true)
+
+	-- EVERY WORLD HAS A HOST: in a public server too, the first player in
+	-- hosts when no admin is here. The world saved is theirs, and the host
+	-- is an admin of it (`admin <name>` makes others admins, kept in it).
+	Config.Set("sv_host_public", true)
 
 	-- EVERYONE IS ON ONE SIDE: a healer's bolts mend any player they reach,
 	-- and turrets and stealth count every player a friend (mp_coop).

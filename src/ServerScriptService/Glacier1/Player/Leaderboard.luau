@@ -16,9 +16,9 @@
 -- Glacier.SetScoreColumns (Zombies: points, kills, downs). Rows are sorted
 -- by the first column, then the next. Ping is always last.
 --
--- Beside a name: HOST for the host, the mod menu's VIP / ADMIN / CO-HOST
--- while the mod menu is on, DEAD while their body is down, MUTED if you
--- muted them in chat.
+-- Beside a name: HOST for the host, ADMIN for an admin with their powers
+-- on, the mod menu's VIP / ADMIN / CO-HOST while the mod menu is on, DEAD
+-- while their body is down, MUTED if you muted them in chat.
 --
 -- Redrawn only when something it shows has changed: what would be drawn is
 -- built as one string twice a second and compared with the last.
@@ -143,6 +143,8 @@ local function tagsOf(p)
 	local tags = {}
 	if p:GetAttribute("Host") == true then
 		table.insert(tags, { "HOST", GOLD })
+	elseif p:GetAttribute("Admin") == true then
+		table.insert(tags, { "ADMIN", Color3.fromRGB(120, 200, 255) })
 	elseif Config.Values.sv_modmenu == true then
 		local level = tonumber(p:GetAttribute("MenuAccess")) or 0
 		if LEVEL_TAGS[level] then table.insert(tags, { LEVEL_TAGS[level], Color3.fromRGB(120, 200, 255) }) end

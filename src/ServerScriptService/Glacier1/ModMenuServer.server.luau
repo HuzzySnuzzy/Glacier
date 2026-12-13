@@ -5,8 +5,10 @@
 --
 -- THE HOST is the one player a session belongs to, as the lobby host did in
 -- the console shooters: the private server's owner when they are here, else
--- the listed admin who has been here longest, else (in Studio) the first
--- player in. When the host leaves, the next one by the same rule takes over.
+-- the admin who has been here longest (a developer, or one a host made),
+-- else -- in Studio, or anywhere with sv_host_public 1 -- the first player
+-- in. When the host leaves, the next one by the same rule takes over. The
+-- host is always an admin (init.server.luau, WHO IS AN ADMIN).
 -- Published as workspace's "GlacierHost" attribute (a UserId) and a "Host"
 -- attribute on that player, so anything -- a pack deciding whose world a
 -- save is, a gamemode -- can ask Glacier.Host() / Glacier.IsHost(plr).
@@ -74,7 +76,7 @@ local function pickHost()
 		if listedAdmin(p) and (joinedAt[p] or 0) < bestAt then best, bestAt = p, joinedAt[p] or 0 end
 	end
 	if best then return best end
-	if RunService:IsStudio() then
+	if RunService:IsStudio() or truthy(Config.Get("sv_host_public")) then
 		for _, p in ipairs(Players:GetPlayers()) do
 			if (joinedAt[p] or 0) < bestAt then best, bestAt = p, joinedAt[p] or 0 end
 		end
@@ -132,6 +134,10 @@ Players.PlayerAdded:Connect(function(plr)
 end)
 
 setHost(pickHost())
+-- A pack turning public hosting on after players are in: someone hosts now.
+Config.OnChange("sv_host_public", function()
+	if not host then setHost(pickHost()) end
+end)
 
 Registry.Host = {
 	Get = function() return host end,

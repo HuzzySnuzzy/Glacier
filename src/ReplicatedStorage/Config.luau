@@ -1107,6 +1107,13 @@ Define("sv_lifecycleDebug", false, FCVAR.CHEAT)   -- announce body/puppet create
 Define("sv_cheats", false, FCVAR.REPLICATED)
 Define("host_timescale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
 
+-- THE HOST (ModMenuServer) is always an admin. In a private server it is the
+-- owner; otherwise an admin who is here. With this on, a public server's
+-- first player in hosts when no admin is here -- for a game where each
+-- world is its host's (Entropy Station turns it on). Off, a public server
+-- with no admin in it has no host.
+Define("sv_host_public", false, FCVAR.REPLICATED)
+
 -- THE MOD MENU (Console/ModMenu): a menu down the side of the screen,
 -- scrolled with the arrow keys or the d-pad, opened with a combo -- Aim +
 -- Inspect by default, Inspect standing in for the knife. A cheat: it opens

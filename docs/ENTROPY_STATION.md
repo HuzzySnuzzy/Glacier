@@ -364,7 +364,25 @@ Through the engine's saves (docs/SAVES.md), section `Entropy_Station`:
 A world is the HOST'S (`sv_save_world host`, the default: a private
 server's owner, else whoever hosts -- docs/SAVES.md): each player who hosts
 comes back to their own builds, research and boxes. Builds still belong to
-the map they were placed on: another map has its own.
+the map they were placed on: another map has its own. The pack turns on
+`sv_host_public`, so a public server's first player hosts too; the host is
+an admin of their world, and whoever they make admin (`admin <name>`) is
+kept in it.
+
+## The station page
+
+**Entropy Station** in the main menu (under Options) opens a page about
+this world:
+
+| Section | For | What |
+|---|---|---|
+| This world | everyone | whose world it is, who hosts, the map, how saving is going (saved how long ago, in memory only, or not here because another server has it open), builds and research so far. **Save now** for admins. |
+| You | everyone | **Unstuck**: back to your bed, or a spawn (once a minute). **Start my character over**: your bag, hotbar, gear, skills, discoveries and bed are forgotten and you go back to the join screen (nothing is dropped). |
+| Admins | the host | everyone here, the host and admins marked; **Make admin** / **Remove admin**, and the saved admins who are not here. Kept with this world. |
+| Wipe | the host | **Wipe the world**: builds, research, what containers hold and the map's doors and switches start over, and the map loads again; everyone keeps their character. **Wipe all** does that and starts everyone here over too. Who the host made admin is kept. |
+
+Anything that cannot be undone takes two clicks. The server checks who is
+asking for each (the `manage` action).
 
 **Air**: a region with `World_Oxygen` false (a vented room, outside the
 hull) spends your breath as water does, then you suffocate.

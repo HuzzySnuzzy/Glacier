@@ -24,6 +24,7 @@ local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
 local ArmorSets = require(ReplicatedStorage:WaitForChild("ArmorSets"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
+local Manage = require(script.Parent:WaitForChild("Manage"))
 
 local Client = {}
 
@@ -1699,6 +1700,9 @@ function Client.Start(ctx)
 			render()
 		elseif kind == "toast" then
 			toast(tostring(a), b == true)
+			Manage.Notice(tostring(a), b == true)
+		elseif kind == "manage" then
+			Manage.Update(a)
 		elseif kind == "unlocked" and type(a) == "table" then
 			for _, entry in ipairs(a) do queueUnlock(entry) end
 		elseif kind == "open" then
@@ -1716,6 +1720,11 @@ function Client.Start(ctx)
 			end
 			renderNeeds()
 		end
+	end)
+
+	-- The station's page, from its button in the main menu (Manage.luau).
+	task.spawn(function()
+		Manage.Start({ Glacier = G, send = send })
 	end)
 
 	send("sync")

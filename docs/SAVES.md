@@ -104,6 +104,14 @@ owner's UserId, `save_status` names them, and workspace's
 Two servers cannot hold one world at once: a host whose world is still
 open on another server plays fresh and unsaved here, and is told.
 
+**Admins** the host makes (`admin <name>`) are kept in the world's
+`admins` section: an admin of that host's world, from the moment they
+join. `Glacier.WipeWorldSave({ admins = true })` drops every other section
+(a pack clears what it holds in memory first; `Glacier.SaveNow()` makes it
+stick); Entropy Station's Wipe button does this. `Glacier.SaveStatus()`
+says how saving is going (mode, whether the world is held here, when it
+last saved).
+
 ## Studio
 
 DataStores need **Game Settings > Security > Enable Studio Access to API

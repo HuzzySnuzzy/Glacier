@@ -169,20 +169,85 @@ local IDLE = Color3.fromRGB(198, 204, 214)
 local HOT = Color3.fromRGB(255, 255, 255)
 local HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
+-- Where a button rests: read each time, since a pack's buttons move Quit.
+local function restOf(item)
+	local rest = item:GetAttribute("Rest")
+	return typeof(rest) == "UDim2" and rest or item.Position
+end
+
+local hovered = {}
+local function hookHover(item)
+	if hovered[item] then return end
+	hovered[item] = true
+	item.TextColor3 = IDLE
+	item.MouseEnter:Connect(function()
+		TweenService:Create(item, HOVER, {
+			TextColor3 = HOT, Position = restOf(item) + UDim2.fromOffset(6, 0),
+		}):Play()
+	end)
+	item.MouseLeave:Connect(function()
+		TweenService:Create(item, HOVER, { TextColor3 = IDLE, Position = restOf(item) }):Play()
+	end)
+end
+
 for _, item in ipairs(panel:GetChildren()) do
 	if item:IsA("TextButton") then
-		local rest = item.Position
-		item.TextColor3 = IDLE
-		item.MouseEnter:Connect(function()
-			TweenService:Create(item, HOVER, {
-				TextColor3 = HOT, Position = rest + UDim2.fromOffset(6, 0),
-			}):Play()
-		end)
-		item.MouseLeave:Connect(function()
-			TweenService:Create(item, HOVER, { TextColor3 = IDLE, Position = rest }):Play()
-		end)
+		item:SetAttribute("Rest", item.Position)
+		hookHover(item)
 	end
 end
+
+--=====================================================================
+-- A PACK'S BUTTONS (Glacier.AddMenuButton)
+--=====================================================================
+-- Below Options, one line each in their MenuOrder, and Quit after them.
+-- The panel grows upward (it is anchored at its bottom), so nothing moves
+-- under the pointer but Quit.
+
+local STEP = 40
+local QUIT_GAP = 54
+local baseHeight = panel.Size.Y.Offset
+local optionsButton = panel:FindFirstChild("Settings")
+local quitButton = panel:FindFirstChild("Quit")
+local optionsY = optionsButton and optionsButton.Position.Y.Offset or 148
+local quitY = quitButton and quitButton.Position.Y.Offset or (optionsY + QUIT_GAP)
+
+local function relayout()
+	local extra = {}
+	for _, item in ipairs(panel:GetChildren()) do
+		if item:IsA("TextButton") and item:GetAttribute("MenuButton") == true then table.insert(extra, item) end
+	end
+	table.sort(extra, function(a, b)
+		local oa, ob = tonumber(a:GetAttribute("MenuOrder")) or 50, tonumber(b:GetAttribute("MenuOrder")) or 50
+		if oa ~= ob then return oa < ob end
+		return a.Name < b.Name
+	end)
+	for i, item in ipairs(extra) do
+		local pos = UDim2.new(0, 4, 0, optionsY + STEP * i)
+		item:SetAttribute("Rest", pos)
+		item.Position = pos
+		hookHover(item)
+	end
+	local push = STEP * #extra
+	if quitButton then
+		local pos = UDim2.new(0, 4, 0, quitY + push)
+		quitButton:SetAttribute("Rest", pos)
+		quitButton.Position = pos
+	end
+	panel.Size = UDim2.new(panel.Size.X.Scale, panel.Size.X.Offset, 0, baseHeight + push)
+	syncBackdrop()
+end
+
+panel.ChildAdded:Connect(function(item)
+	if item:IsA("TextButton") and item:GetAttribute("MenuButton") == true then task.defer(relayout) end
+end)
+panel.ChildRemoved:Connect(function(item)
+	if item:IsA("TextButton") and item:GetAttribute("MenuButton") == true then
+		hovered[item] = nil
+		task.defer(relayout)
+	end
+end)
+relayout()
 
 -- Resume says what it will do: put you into the game, or back into it.
 local function relabel()

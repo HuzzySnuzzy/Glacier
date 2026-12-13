@@ -436,6 +436,19 @@ function API.SaveNow(plr)
 	return saveWorld("manual", false)
 end
 
+-- A FRESH WORLD: every section of the world's save dropped but those named
+-- in `keep` ({ admins = true }). Not written at once -- a system that keeps
+-- state in memory (a pack's builds) clears its own first, and the next save
+-- writes what is left (SaveNow to make it stick now).
+function API.WipeWorld(keep)
+	if not world.loaded then return false, "the world is not loaded yet" end
+	keep = type(keep) == "table" and keep or {}
+	for name in pairs(world.data) do
+		if not keep[name] then world.data[name] = nil end
+	end
+	return true
+end
+
 function API.Status()
 	return {
 		mode = (Config.Values.sv_save == false and "off") or (memoryMode and "memory") or "datastore",

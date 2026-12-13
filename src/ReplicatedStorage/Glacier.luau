@@ -247,6 +247,7 @@ local MODULES = {
 	Drops        = { vm = "server", get = registryEntry("Drops") },
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
+	Admins       = { vm = "server", get = registryEntry("Admins") },
 	Movers       = { vm = "server", get = registryEntry("Movers") },
 	ClassServer  = { vm = "server", get = registryEntry("Classes") },
 	Engineer     = { vm = "server", get = registryEntry("Engineer") },
@@ -517,6 +518,55 @@ function Glacier.IsHost(plr)
 	return plr ~= nil and Glacier.Host() == plr
 end
 
+-- A BUTTON IN THE MAIN MENU, for a pack's own page (client only): under
+-- Options, styled and lit like the engine's own, with Quit moved down to
+-- make room. `order` places it among other packs' (50 by default).
+--
+--   Glacier.AddMenuButton("Entropy Station", function() openMyPage() end)
+--
+-- Returns the TextButton; Destroy it to take it away. Glacier.MenuOpen()
+-- says whether the menu is up -- close your page when it goes.
+function Glacier.AddMenuButton(text, onClick, order)
+	if not IS_CLIENT then error("[Glacier] AddMenuButton is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("menu", 60)
+	local panel = gui and gui:FindFirstChild("Frame")
+	if not panel then return nil, "the main menu was not found" end
+	local style = panel:FindFirstChild("Settings")
+	local button = Instance.new("TextButton")
+	button.Name = "Menu_" .. tostring(text):gsub("%W", "")
+	button.Text = tostring(text)
+	button.Font = style and style.Font or Enum.Font.SourceSansSemibold
+	button.TextSize = style and style.TextSize or 30
+	button.TextColor3 = style and style.TextColor3 or Color3.fromRGB(198, 204, 214)
+	button.TextXAlignment = Enum.TextXAlignment.Left
+	button.BackgroundTransparency = 1
+	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
+	button.Size = style and style.Size or UDim2.fromOffset(360, 38)
+	button.Position = style and style.Position or UDim2.fromOffset(4, 148)
+	button:SetAttribute("MenuButton", true)
+	button:SetAttribute("MenuOrder", tonumber(order) or 50)
+	if type(onClick) == "function" then
+		button.Activated:Connect(function() task.spawn(onClick) end)
+	end
+	button.Parent = panel
+	return button
+end
+
+function Glacier.MenuOpen()
+	if not IS_CLIENT then return false end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local menu = gui and gui:FindFirstChild("menu")
+	return menu ~= nil and menu:IsA("ScreenGui") and menu.Enabled
+end
+
+-- AN ADMIN with their powers on: the host, anyone the host made admin
+-- (`admin <name>`), or a developer who opted in. The server keeps an
+-- "Admin" attribute on them, so both sides read the same answer.
+function Glacier.IsAdmin(plr)
+	return typeof(plr) == "Instance" and plr:IsA("Player") and plr:GetAttribute("Admin") == true
+end
+
 -- ALIVE, and this is the ONLY definition of it in the engine.
 --
 -- It used to have three. The lifecycle checked an attribute on the Puppet;
@@ -611,6 +661,33 @@ function Glacier.AwaitWorldSave(section, timeout) return saves("AwaitWorldSave")
 -- Whose world is being played (sv_save_world "host"): their UserId, or nil.
 function Glacier.WorldOwner() return saves("WorldOwner").WorldOwner() end
 function Glacier.SaveNow(plr) return saves("SaveNow").SaveNow(plr) end
+-- How saving goes: { mode = "datastore" | "memory" | "off", worldHeld,
+-- worldSavedAt (os.time), worldOwner, worldKey, worldWhy }.
+function Glacier.SaveStatus() return saves("SaveStatus").Status() end
+-- Everything the world's save holds, dropped but the sections in `keep`
+-- ({ admins = true }); clear what you hold in memory first, SaveNow after.
+function Glacier.WipeWorldSave(keep) return saves("WipeWorldSave").WipeWorld(keep) end
+
+-- ADMINS (init.server.luau, WHO IS AN ADMIN). The host is one; others are
+-- made one by the host and kept in the host's world save. Server only.
+--   MakeAdmin(player)        an admin now and on this world from now on
+--   RemoveAdmin(player|id)   not any more (never the host)
+--   SavedAdmins()            { [UserId] = name }: who this world made admin
+--   CanMakeAdmins(player)    the host or a developer
+local function admins(what)
+	requireServer(what)
+	return resolve("Admins", true) or Glacier.Await("Admins", 10)
+		or error("[Glacier] the admin list is not ready", 3)
+end
+function Glacier.MakeAdmin(plr) return admins("MakeAdmin").Grant(plr) end
+function Glacier.RemoveAdmin(who)
+	local id = (typeof(who) == "Instance" and who:IsA("Player")) and who.UserId or tonumber(who)
+	if not id then return false end
+	if Glacier.IsHost(Players:GetPlayerByUserId(id)) then return false end
+	return admins("RemoveAdmin").Revoke(id)
+end
+function Glacier.SavedAdmins() return admins("SavedAdmins").Granted() end
+function Glacier.CanMakeAdmins(plr) return admins("CanMakeAdmins").CanGrant(plr) == true end
 
 -- MOVERS (MoverServer; ReplicatedStorage.Movers). A toggle mover -- a door,
 -- a lift -- sent to 0 (home), 1 (the far end), or its other end; and where

@@ -704,6 +704,9 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD.
   mode runs, each `{ attr, label, low }` read from an attribute on every
   Player; nil when you stop puts the engine's kills and deaths back. Zombies
   shows points, kills and downs this way.
+- **`Glacier.AddMenuButton(text, onClick, order)`** (client): a button in
+  the main menu under Options, for your pack's own page; `Glacier.MenuOpen()`
+  to close the page with the menu. Entropy Station's station page uses it.
 - **`Glacier.ChatSystem(text, [players])`**: a grey line in chat, with ^
   codes ("^3Round 5^9 begins"), to everyone or to some. Never for text a
   player typed: that would skip Roblox's filter.

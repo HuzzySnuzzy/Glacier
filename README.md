@@ -646,10 +646,12 @@ toggles, what it did fed in at the bottom left, and "Welcome ... Status:
 
 **The host and verification.** Every session has a **host**
 (`Glacier.Host()`, `Glacier.IsHost(plr)`; workspace's `GlacierHost`): the
-private server's owner when they are here, else the listed admin who has
-been here longest, else in Studio the first player; when the host leaves,
-the next takes over. The menu opens only for players the host (or a
-Co-Host) has **verified**, at a level that decides what they get:
+private server's owner when they are here, else the admin who has been
+here longest, else -- in Studio, or with `sv_host_public 1` (Entropy
+Station turns it on) -- the first player in; when the host leaves, the
+next takes over. The host is always an admin (see [Admins](#admins)). The
+menu opens only for players the host (or a Co-Host) has **verified**, at a
+level that decides what they get:
 
 | Level | Gets |
 |---|---|
@@ -692,6 +694,33 @@ screen and the server's check, so No Recoil, No Spread and Rapid Fire never
 disagree with it. Everything spawned goes in `workspace.ModMenuBuilds`.
 Left out, as Glacier has no such thing: the zombies pages, prestige and
 stats, clan tags, killstreaks, weapon attachments and Forge Mode.
+
+## Admins
+
+An admin's console commands reach the server (anyone else's are refused).
+Three ways to be one:
+
+- **The host**, from the moment they host -- nothing to type.
+- **Made one by the host**: `admin <name>` (the closest name: user or
+  display name, typed short; two equally close is refused). Kept in the
+  host's world save (section `admins`), so on that world they are an admin
+  from the moment they join, every time. `unadmin <name>` undoes it, for
+  someone here or by the name they were saved under.
+- **The developers** in `init.server.luau`'s `ADMIN_USER_IDS`, on every
+  world -- who type `admin` each session to turn it on.
+
+`unadmin` alone turns your own powers off for the session, `admin` back on.
+Only the host and the developers make and unmake admins, so nobody climbs
+past the host. `admins` lists who is one, here and saved. An admin carries
+an `Admin` attribute (the scoreboard's ADMIN tag); in code,
+`Glacier.IsAdmin(plr)` on either side, and on the server
+`Glacier.MakeAdmin(plr)`, `Glacier.RemoveAdmin(plr or id)`,
+`Glacier.SavedAdmins()`, `Glacier.CanMakeAdmins(plr)`.
+
+**A pack's own page in the main menu**: `Glacier.AddMenuButton(text,
+onClick, order)` (client) puts a button under Options, styled like the
+engine's, with Quit moved down; `Glacier.MenuOpen()` says whether the menu
+is up. Entropy Station's is its station page (docs/ENTROPY_STATION.md).
 
 ## Console names
 
