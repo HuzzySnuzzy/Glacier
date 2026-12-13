@@ -92,14 +92,19 @@ return {
 	{
 		name = "LightGlare",
 		label = "Light glare",
-		help = "On a light, or the part holding one: a halo and streak on screen while you can see it. As strong as the light's Brightness (times r_glare_scale); a spot or surface light only glares at whoever it points at.",
+		help = "On a light, or the part holding one: a glow, starburst rays and a streak on screen while you can see it. As strong as the light's Brightness (times r_glare_scale); a spot or surface light glares most at whoever it points at. Its pictures are in ReplicatedStorage.FlareImages.",
 		system = "Flares",
 		classes = { "Light", "BasePart" },
+		attributes = {
+			{ name = "FlareStyle", type = "string", options = { "default", "anamorphic", "soft" }, help = "default; anamorphic (a long blue streak and wide ghosts, as a cinema lens); soft (glow and faint ghosts only, for a lamp that should not dazzle)." },
+			{ name = "GlareSize", type = "number", help = "How big its glare is (1)." },
+			{ name = "GlareRays", type = "boolean", help = "false: no starburst rays." },
+		},
 	},
 	{
 		name = "LensFlare",
 		label = "Lens flare",
-		help = "On a light, or the part holding one: lens ghosts across the screen when you look toward it. As strong as the light's Brightness (times r_flare_scale). Best kept for a few bright lights.",
+		help = "On a light, or the part holding one: lens ghosts across the screen when you look toward it, and a rainbow halo when you look right at it. As strong as the light's Brightness (times r_flare_scale). Best kept for a few bright lights. FlareStyle (on the light or this) changes its look.",
 		system = "Flares",
 		classes = { "Light", "BasePart" },
 	},

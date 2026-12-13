@@ -214,6 +214,22 @@ The place's Technology (Future) is set when Rojo **builds** the place. It
 cannot be set by a script, so syncing into an open place with Rojo's plugin
 leaves it as it was. Set Lighting > Technology to Future in Studio once.
 
+**Glare and lens flares** (Player/Flares) come from lights a map tags
+`LightGlare` (a glow, a bright core, starburst rays and a streak where the
+light is, and a veil when you look straight in) and `LensFlare` (ghosts
+across the screen -- iris shapes, rings, soft discs -- and a rainbow halo
+when you look right at it). Hidden lights fade out behind walls and dim
+through glass. Per light: `FlareStyle` (`default`, `anamorphic` for a long
+blue streak and wide ghosts, `soft` for a lamp that should not dazzle),
+`GlareSize`, `GlareRays = false`. Players turn them down with `r_glare`,
+`r_flare` and their `_scale`s.
+
+They draw best with their pictures. `assets/flares` has them (made by
+`tools/make_flare_textures.py`): upload them (View > Asset Manager > Bulk
+Import), copy each one's asset ID, and paste them into
+`ReplicatedStorage/FlareImages.luau`. Any left empty is built from plain
+shapes instead, so nothing breaks before they are in.
+
 ## Movers, doors and triggers
 
 Tag a part or model `Mover` and it moves on a path -- there and back, on

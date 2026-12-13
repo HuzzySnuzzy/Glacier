@@ -1,0 +1,27 @@
+-- ModuleScript: FlareImages
+-- Parent: ReplicatedStorage
+--
+-- THE PICTURES light glare and lens flares are drawn with (Player/Flares).
+--
+-- The PNGs are in the repo, in assets/flares (tools/make_flare_textures.py
+-- draws them: run it again after changing a shape). Upload them in Studio
+-- -- View > Asset Manager > Bulk Import, then right-click each > Copy Asset
+-- ID -- and paste the ids here: a number, or "rbxassetid://123".
+--
+-- One left empty is drawn from plain shapes instead (soft discs, rings,
+-- tapered bars), which works everywhere but looks plainer. So set them all
+-- for the real look; any one on its own still works.
+--
+-- They are white on transparency: each is tinted the light's colour as it
+-- is drawn. Your own pictures work as long as they are made the same way
+-- (the rainbow halo is the one in colour).
+
+return {
+	glow   = "",   -- glow.png    the soft round halo round a light
+	star   = "",   -- star.png    starburst rays through it
+	streak = "",   -- streak.png  the long thin line across it
+	ring   = "",   -- ring.png    ghosts as thin circles
+	hex    = "",   -- hex.png     ghosts in the shape of the lens's iris
+	disc   = "",   -- disc.png    soft round ghosts
+	halo   = "",   -- halo.png    the rainbow ring round the middle of the screen
+}

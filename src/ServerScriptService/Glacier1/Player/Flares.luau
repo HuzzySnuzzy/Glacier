@@ -5,11 +5,13 @@
 -- attachment or model holding one -- MapTags lists both, so Dev Tools offers
 -- them:
 --
---   LightGlare   a bloom halo and a horizontal streak where the light is,
---                while you can see it, plus a faint veil over the whole view
---                when you look straight into it
---   LensFlare    ghosts strung across the screen through its centre, the way
---                a camera's lens reflects a bright source
+--   LightGlare   where the light is: a soft glow, a brighter core, starburst
+--                rays and a long thin streak, while you can see it -- plus a
+--                faint veil over the whole view when you look straight in
+--   LensFlare    ghosts strung across the screen through its centre -- iris
+--                shapes, rings and soft discs, each tinted as a lens's
+--                coatings tint them -- and a rainbow halo round the middle
+--                of the screen when you look right at it
 --
 -- A light can carry both. INTENSITY is the light's Brightness times
 -- r_glare_scale (or r_flare_scale), faded by distance (r_glare_distance), by
@@ -18,13 +20,22 @@
 -- disabled light (Enabled false) gives nothing; a tag with no light under it
 -- counts as a white light of Brightness 1.
 --
+-- PER LIGHT, attributes on the tagged thing (or its light):
+--   FlareStyle  "default"; "anamorphic" -- a long blue streak and wide
+--               ghosts, as a cinema lens; "soft" -- glow and faint ghosts
+--               only, for a lamp that should not dazzle
+--   GlareSize   how big its glare is (1)
+--   GlareRays   false: no starburst
+--
 -- VISIBILITY is a ray from the camera to the light, throttled to a few per
 -- frame and eased, so a light passing behind a pillar fades rather than
 -- blinks. See-through parts let it through, dimmed by how solid they are:
 -- glass dims a glare, a wall stops it.
 --
--- Drawn in 2D on a ScreenGui under the HUD, from rounded frames -- there are
--- no image assets to upload or lose.
+-- DRAWN in 2D on a ScreenGui under the HUD, with the pictures in
+-- ReplicatedStorage.FlareImages (upload assets/flares and paste the ids).
+-- Any picture not set is built from plain shapes instead -- stacked soft
+-- discs, tapered bars, stroked rings -- so it always works.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,25 +55,26 @@ local RAYS_PER_FRAME = 8      -- occlusion tests per frame, shared by every ligh
 local CHECK_INTERVAL = 0.05   -- seconds between tests of any one light
 local FADE_RATE = 14          -- how fast visibility eases, per second
 
--- The halo: concentric discs, faint and wide to small and bright, which
--- read as one soft falloff. `size` is of the halo's diameter.
-local HALO = {
-	{ size = 1.00, alpha = 0.07 },
-	{ size = 0.62, alpha = 0.10 },
-	{ size = 0.38, alpha = 0.16 },
-	{ size = 0.20, alpha = 0.30 },
-	{ size = 0.08, alpha = 0.85, core = true },
+-- The flare's ghosts, along the line from the light through the middle of
+-- the screen: t = 1 is the centre, 2 the light's mirror image. `size` is of
+-- the screen's height; each is tinted the way lens coatings tint
+-- reflections, times the light's own colour.
+local GHOSTS = {
+	{ t = 0.42, size = 0.035, alpha = 0.30, shape = "disc", tint = Color3.fromRGB(255, 210, 150) },
+	{ t = 0.62, size = 0.060, alpha = 0.22, shape = "hex",  tint = Color3.fromRGB(255, 180, 120) },
+	{ t = 0.84, size = 0.022, alpha = 0.40, shape = "disc", tint = Color3.fromRGB(170, 255, 190) },
+	{ t = 1.18, size = 0.110, alpha = 0.18, shape = "ring", tint = Color3.fromRGB(140, 175, 255) },
+	{ t = 1.36, size = 0.045, alpha = 0.26, shape = "hex",  tint = Color3.fromRGB(255, 150, 220) },
+	{ t = 1.62, size = 0.080, alpha = 0.16, shape = "hex",  tint = Color3.fromRGB(150, 210, 255) },
+	{ t = 1.95, size = 0.170, alpha = 0.10, shape = "disc", tint = Color3.fromRGB(255, 225, 170) },
+	{ t = 2.25, size = 0.050, alpha = 0.22, shape = "ring", tint = Color3.fromRGB(255, 200, 140) },
 }
 
--- The flare's ghosts, along the line from the light through the middle of
--- the screen: t = 1 is the centre, 2 the light's mirror image. Each is tinted
--- the way lens coatings tint reflections, times the light's own colour.
-local GHOSTS = {
-	{ t = 0.55, size = 0.050, alpha = 0.16, tint = Color3.fromRGB(255, 190, 120) },
-	{ t = 0.80, size = 0.022, alpha = 0.26, tint = Color3.fromRGB(170, 255, 180) },
-	{ t = 1.20, size = 0.090, alpha = 0.09, tint = Color3.fromRGB(140, 170, 255) },
-	{ t = 1.45, size = 0.032, alpha = 0.20, tint = Color3.fromRGB(255, 140, 220) },
-	{ t = 1.90, size = 0.150, alpha = 0.06, tint = Color3.fromRGB(255, 220, 160) },
+local STYLES = {
+	default = { rays = true, streak = 1, streakTint = nil, ghostScale = 1, ghostStretch = 1, halo = true },
+	anamorphic = { rays = false, streak = 2.2, streakTint = Color3.fromRGB(110, 165, 255), ghostScale = 1.1,
+		ghostStretch = 1.9, halo = false, ghostTint = Color3.fromRGB(120, 170, 255) },
+	soft = { rays = false, streak = 0, ghostScale = 0.55, ghostStretch = 1, halo = false },
 }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -270,17 +282,186 @@ end
 -- DRAWING
 --=====================================================================
 
-local function disc(parent, z)
+local Images = {}
+do
+	local ok, module = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("FlareImages", 10))
+	end)
+	if ok and type(module) == "table" then Images = module end
+end
+
+-- The picture for `key`, as a Content id, or nil to build it from shapes.
+local function imageOf(key)
+	local v = Images[key]
+	if type(v) == "number" and v > 0 then return "rbxassetid://" .. string.format("%d", v) end
+	if type(v) ~= "string" then return nil end
+	v = v:match("^%s*(.-)%s*$")
+	if v:match("^%d+$") then return "rbxassetid://" .. v end
+	if v:match("^rbxassetid://%d+$") or v:match("^rbxasset://") or v:match("^https?://") then return v end
+	return nil
+end
+
+local function frame(parent, z)
 	local f = Instance.new("Frame")
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
 	f.BorderSizePixel = 0
 	f.BackgroundTransparency = 1
 	f.ZIndex = z
+	f.Parent = parent
+	return f
+end
+
+local function round(f)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = f
-	f.Parent = parent
 	return f
+end
+
+local function taper(f, middle)
+	local g = Instance.new("UIGradient")
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, middle or 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	g.Parent = f
+	return g
+end
+
+-- SPRITES: one picture each, from FlareImages or, without one, from shapes.
+-- Each is { inst, paint(colour, opacity), size(w, h) } and is placed by its
+-- centre. Opacity is 0..1.
+
+local SHAPES = {}
+
+-- A soft round glow: discs from wide and faint to small and bright, which
+-- read as one smooth falloff.
+local GLOW_RINGS = { { 1.00, 0.05 }, { 0.78, 0.06 }, { 0.58, 0.08 }, { 0.42, 0.11 },
+	{ 0.30, 0.15 }, { 0.20, 0.22 }, { 0.12, 0.34 }, { 0.06, 0.6 } }
+function SHAPES.glow(parent, z)
+	local root = frame(parent, z)
+	local discs = {}
+	for i, ring in ipairs(GLOW_RINGS) do
+		local d = round(frame(root, z))
+		d.Position = UDim2.fromScale(0.5, 0.5)
+		d.Size = UDim2.fromScale(ring[1], ring[1])
+		discs[i] = d
+	end
+	return { inst = root, paint = function(colour, opacity)
+		for i, d in ipairs(discs) do
+			local ring = GLOW_RINGS[i]
+			d.BackgroundColor3 = i == #discs and colour:Lerp(WHITE, 0.6) or colour
+			d.BackgroundTransparency = 1 - math.clamp(ring[2] * opacity * 1.6, 0, 1)
+		end
+	end }
+end
+SHAPES.disc = function(parent, z)
+	local root = frame(parent, z)
+	local outer, inner = round(frame(root, z)), round(frame(root, z))
+	outer.Position, outer.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+	inner.Position, inner.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.7, 0.7)
+	return { inst = root, paint = function(colour, opacity)
+		outer.BackgroundColor3, inner.BackgroundColor3 = colour, colour
+		outer.BackgroundTransparency = 1 - math.clamp(0.35 * opacity, 0, 1)
+		inner.BackgroundTransparency = 1 - math.clamp(0.25 * opacity, 0, 1)
+	end }
+end
+SHAPES.hex = SHAPES.disc   -- no six sides from frames; a soft disc reads well enough
+
+-- Starburst: four bars through the middle, tapering to their tips, the
+-- upright pair longest.
+local STAR_BARS = { { 0, 1 }, { 90, 1 }, { 45, 0.62 }, { 135, 0.62 } }
+function SHAPES.star(parent, z)
+	local root = frame(parent, z)
+	local bars = {}
+	for i, bar in ipairs(STAR_BARS) do
+		local b = frame(root, z)
+		b.Position = UDim2.fromScale(0.5, 0.5)
+		b.Rotation = bar[1]
+		taper(b)
+		bars[i] = b
+	end
+	return { inst = root, paint = function(colour, opacity)
+		for _, b in ipairs(bars) do
+			b.BackgroundColor3 = colour
+			b.BackgroundTransparency = 1 - math.clamp(0.9 * opacity, 0, 1)
+		end
+	end, size = function(w)
+		local thick = math.max(1.5, w * 0.008)
+		for i, b in ipairs(bars) do b.Size = UDim2.fromOffset(w * STAR_BARS[i][2], thick) end
+	end }
+end
+
+-- The streak: a soft wide band with a bright thin line along its middle.
+function SHAPES.streak(parent, z)
+	local root = frame(parent, z)
+	local soft, core = frame(root, z), frame(root, z)
+	soft.Position, soft.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.8, 1)
+	core.Position, core.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 0.3)
+	taper(soft)
+	taper(core)
+	return { inst = root, paint = function(colour, opacity)
+		soft.BackgroundColor3, core.BackgroundColor3 = colour, colour:Lerp(WHITE, 0.5)
+		soft.BackgroundTransparency = 1 - math.clamp(0.3 * opacity, 0, 1)
+		core.BackgroundTransparency = 1 - math.clamp(0.9 * opacity, 0, 1)
+	end }
+end
+
+-- A ring: a stroked circle, its line as thick as the ring is wide.
+local function strokedRing(parent, z, widthShare, rainbow)
+	local root = round(frame(parent, z))
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = root
+	if rainbow then
+		local g = Instance.new("UIGradient")
+		g.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 220, 90)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(110, 240, 130)),
+			ColorSequenceKeypoint.new(0.75, Color3.fromRGB(90, 170, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 110, 255)),
+		})
+		g.Rotation = 35
+		g.Parent = stroke
+	end
+	return { inst = root, paint = function(colour, opacity)
+		stroke.Color = rainbow and WHITE or colour
+		stroke.Transparency = 1 - math.clamp(opacity, 0, 1)
+		root.BackgroundColor3 = colour
+		root.BackgroundTransparency = 1 - math.clamp(0.06 * opacity, 0, 1)
+	end, size = function(w)
+		stroke.Thickness = math.max(1, w * widthShare)
+	end }
+end
+SHAPES.ring = function(parent, z) return strokedRing(parent, z, 0.03) end
+SHAPES.halo = function(parent, z) return strokedRing(parent, z, 0.05, true) end
+
+local function sprite(parent, key, z)
+	local id = imageOf(key)
+	if id then
+		local img = Instance.new("ImageLabel")
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.BackgroundTransparency = 1
+		img.BorderSizePixel = 0
+		img.Image = id
+		img.ImageTransparency = 1
+		img.ZIndex = z
+		img.Parent = parent
+		return { inst = img, paint = function(colour, opacity)
+			img.ImageColor3 = colour
+			img.ImageTransparency = 1 - math.clamp(opacity, 0, 1)
+		end }
+	end
+	return SHAPES[key](parent, z)
+end
+
+local function place(s, x, y, w, h, rotation)
+	s.inst.Position = UDim2.fromOffset(x, y)
+	s.inst.Size = UDim2.fromOffset(w, h)
+	s.inst.Rotation = rotation or 0
+	if s.size then s.size(w, h) end
 end
 
 local function group(name)
@@ -323,27 +504,17 @@ local function ensureGui()
 	return true
 end
 
+-- The glare's parts, positioned in screen pixels (the group sits at 0, 0).
 local function glareGuiOf(src)
 	if src.glareGui then return src.glareGui end
 	local root = group("Glare")
-	local layers = {}
-	for i in ipairs(HALO) do layers[i] = disc(root, 2 + i) end
-
-	local streak = Instance.new("Frame")
-	streak.AnchorPoint = Vector2.new(0.5, 0.5)
-	streak.BorderSizePixel = 0
-	streak.BackgroundColor3 = WHITE
-	streak.ZIndex = 2
-	local fade = Instance.new("UIGradient")
-	fade.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.5, 0),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	fade.Parent = streak
-	streak.Parent = root
-
-	src.glareGui = { root = root, layers = layers, streak = streak }
+	src.glareGui = {
+		root = root,
+		streak = sprite(root, "streak", 2),
+		glow = sprite(root, "glow", 3),
+		star = sprite(root, "star", 4),
+		core = sprite(root, "glow", 5),
+	}
 	return src.glareGui
 end
 
@@ -351,8 +522,8 @@ local function flareGuiOf(src)
 	if src.flareGui then return src.flareGui end
 	local root = group("Flare")
 	local ghosts = {}
-	for i in ipairs(GHOSTS) do ghosts[i] = disc(root, 1) end
-	src.flareGui = { root = root, ghosts = ghosts }
+	for i, def in ipairs(GHOSTS) do ghosts[i] = sprite(root, def.shape, 1) end
+	src.flareGui = { root = root, ghosts = ghosts, halo = sprite(root, "halo", 1) }
 	return src.flareGui
 end
 
@@ -366,38 +537,72 @@ local function opacityOf(intensity)
 	return 1 - math.exp(-intensity)
 end
 
+-- What a light asks for of itself: on the tagged thing, else on its light.
+local function attr(src, name)
+	local v = src.inst:GetAttribute(name)
+	if v == nil and src.light then v = src.light:GetAttribute(name) end
+	return v
+end
+
+local function styleOf(src)
+	return STYLES[tostring(attr(src, "FlareStyle") or "default"):lower()] or STYLES.default
+end
+
 local function drawGlare(src, view, intensity)
 	local g = glareGuiOf(src)
+	local style = styleOf(src)
 	local opacity = opacityOf(intensity)
-	local size = view.Y * (0.10 + 0.08 * math.min(intensity, 2))
+	local scale = math.clamp(tonumber(attr(src, "GlareSize")) or 1, 0.1, 8)
+	local size = view.Y * (0.12 + 0.10 * math.min(intensity, 2)) * scale
+	local x, y = src.screen.X, src.screen.Y
+	local hot = src.color:Lerp(WHITE, 0.55)
 
-	g.root.Position = UDim2.fromOffset(src.screen.X, src.screen.Y)
-	for i, def in ipairs(HALO) do
-		local layer = g.layers[i]
-		local px = size * def.size
-		layer.Size = UDim2.fromOffset(px, px)
-		layer.BackgroundColor3 = def.core and src.color:Lerp(WHITE, 0.7) or src.color
-		layer.BackgroundTransparency = 1 - math.clamp(def.alpha * opacity, 0, 1)
+	place(g.glow, x, y, size, size)
+	g.glow.paint(src.color, opacity * 0.85)
+	place(g.core, x, y, size * 0.22, size * 0.22)
+	g.core.paint(hot, opacity)
+
+	-- Rays turn a little as the light crosses the screen, so they live.
+	local rays = style.rays and attr(src, "GlareRays") ~= false
+	g.star.inst.Visible = rays
+	if rays then
+		local turn = 8 + 22 * (x / math.max(view.X, 1) - 0.5)
+		place(g.star, x, y, size * 1.9, size * 1.9, turn)
+		g.star.paint(hot, opacity * 0.75)
 	end
-	g.streak.Size = UDim2.fromOffset(view.X * 0.35 * math.sqrt(math.min(intensity, 2)),
-		math.max(2, view.Y * 0.004))
-	g.streak.BackgroundColor3 = src.color:Lerp(WHITE, 0.4)
-	g.streak.BackgroundTransparency = 1 - 0.55 * opacity
+
+	g.streak.inst.Visible = style.streak > 0
+	if style.streak > 0 then
+		local length = view.X * 0.32 * style.streak * math.sqrt(math.min(intensity, 2)) * scale
+		place(g.streak, x, y, length, math.max(6, size * 0.12))
+		g.streak.paint(style.streakTint and multiply(style.streakTint, hot):Lerp(style.streakTint, 0.5) or hot,
+			opacity * (style.streakTint and 0.85 or 0.6))
+	end
 	g.root.Visible = true
 end
 
-local function drawFlare(src, view, center, intensity)
+local function drawFlare(src, view, center, intensity, centered)
 	local f = flareGuiOf(src)
+	local style = styleOf(src)
 	local opacity = opacityOf(intensity)
 	local toCenter = center - src.screen
+	local light = src.color:Lerp(WHITE, 0.5)
 	for i, def in ipairs(GHOSTS) do
 		local ghost = f.ghosts[i]
 		local at = src.screen + toCenter * def.t
-		local px = view.Y * def.size
-		ghost.Position = UDim2.fromOffset(at.X, at.Y)
-		ghost.Size = UDim2.fromOffset(px, px)
-		ghost.BackgroundColor3 = multiply(def.tint, src.color:Lerp(WHITE, 0.5))
-		ghost.BackgroundTransparency = 1 - math.clamp(def.alpha * opacity, 0, 0.9)
+		local px = view.Y * def.size * style.ghostScale
+		place(ghost, at.X, at.Y, px * style.ghostStretch, px)
+		local tint = style.ghostTint and def.tint:Lerp(style.ghostTint, 0.6) or def.tint
+		ghost.paint(multiply(tint, light), math.clamp(def.alpha * opacity, 0, 0.9))
+	end
+	-- The rainbow halo, round the middle of the screen, only when you look
+	-- nearly straight at the light.
+	local haloOn = style.halo and centered > 0.75
+	f.halo.inst.Visible = haloOn
+	if haloOn then
+		local px = view.Y * 0.62
+		place(f.halo, center.X, center.Y, px, px)
+		f.halo.paint(WHITE, opacity * 0.22 * ((centered - 0.75) / 0.25) ^ 2)
 	end
 	f.root.Visible = true
 end
@@ -508,7 +713,7 @@ function Flares.Update(dt)
 
 		local flare = (flareOn and src.flare) and src.strength * flareScale * centered or 0
 		if flare > 0.01 then
-			drawFlare(src, view, center, flare)
+			drawFlare(src, view, center, flare, centered)
 		elseif src.flareGui then
 			src.flareGui.root.Visible = false
 		end
