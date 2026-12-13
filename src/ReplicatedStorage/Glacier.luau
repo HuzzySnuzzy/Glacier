@@ -580,6 +580,35 @@ function Glacier.IsDowned(plr)
 	return typeof(plr) == "Instance" and plr:IsA("Player") and plr:GetAttribute("Downed") == true
 end
 
+-- A LAST STAND for a player or an NPC (a game mode's: Zombies with a
+-- teammate): on, a lethal hit puts the body down instead of killing it --
+-- no more harm while down, the WentDown signal (body, attacker), a player
+-- lying as SetDowned has it, an NPC lying still. GetUp stands it up again
+-- with `health` (half its most by default); Kill lets it bleed out.
+function Glacier.SetLastStand(x, on)
+	requireServer("SetLastStand")
+	local puppet = Glacier.PuppetOf(x)
+	if not puppet then return false, "no body" end
+	puppet:SetAttribute("LastStand", on and true or nil)
+	return true
+end
+
+function Glacier.GetUp(x, health)
+	requireServer("GetUp")
+	local puppet = Glacier.PuppetOf(x)
+	if not puppet then return false, "no body" end
+	local h = resolve("Health")
+	local ok = h and h.GetUp(puppet, health) or false
+	if typeof(x) == "Instance" and x:IsA("Player") then x:SetAttribute("Downed", nil) end
+	return ok
+end
+
+-- Whether a player or an NPC is down in a last stand.
+function Glacier.IsDown(x)
+	local puppet = Glacier.PuppetOf(x)
+	return puppet ~= nil and puppet:GetAttribute("Downed") == true
+end
+
 function Glacier.MenuOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -629,7 +658,16 @@ end
 function Glacier.IsAlive(plr)
 	return Glacier.Alive(Glacier.RawBody(plr))
 end
-function Glacier.Kill(plr, by, why)   return lifecycle().Kill(plr, by, why) end
+-- A player, or an NPC's body (a game mode letting one bleed out).
+function Glacier.Kill(plr, by, why)
+	if typeof(plr) == "Instance" and not plr:IsA("Player") then
+		requireServer("Kill")
+		local puppet = Glacier.PuppetOf(plr)
+		local h = resolve("Health")
+		return puppet ~= nil and h ~= nil and h.Kill(puppet, by, why) or false
+	end
+	return lifecycle().Kill(plr, by, why)
+end
 
 --------------------------------------------------------------
 -- NPCs  (server; NPCServer has what a definition can say)
@@ -656,6 +694,11 @@ function Glacier.NPCs() return npcs("NPCs").List() end
 -- again. NPCArrived says whether (and since when) it got there.
 function Glacier.OrderNPC(model, goal, opts) return npcs("OrderNPC").Order(model, goal, opts) end
 function Glacier.NPCArrived(model) return npcs("NPCArrived").Arrived(model) end
+-- A new gun in an NPC's hands, loaded (a weapon's class). Returns whether it took it.
+function Glacier.ArmNPC(model, class) return npcs("ArmNPC").Arm(model, class) end
+-- Where an NPC keeps to with nothing to do (its home; `roam`: how far it
+-- strolls from there). A game mode moving one along with the players.
+function Glacier.SetNPCHome(model, where, roam) return npcs("SetNPCHome").SetHome(model, where, roam) end
 -- STRANDED: seconds an NPC has stood lost -- it can't get to what it is
 -- after, and can't see it from anywhere it can reach -- or false.
 function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) end
@@ -1577,6 +1620,12 @@ local SIGNALS = {
 	-- elsewhere into your section now. why: auto, leave, shutdown, manual.
 	Saving = { vm = "server", get = function()
 		local e = ReplicatedStorage:FindFirstChild("OnSaving")
+		return e and e.Event or nil
+	end },
+	-- (body, attacker, group): a body with a last stand went down instead of
+	-- dying (SetLastStand).
+	WentDown = { vm = "server", get = function()
+		local e = game:GetService("ServerStorage"):FindFirstChild("OnWentDown")
 		return e and e.Event or nil
 	end },
 	-- The bindable is "OnDamage", not Health.Damaged. Health fires it; nothing

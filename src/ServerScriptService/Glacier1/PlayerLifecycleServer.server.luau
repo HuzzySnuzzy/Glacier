@@ -166,6 +166,14 @@ local function deathSound(model)
 	if ok then Glacier.SoundKeyAt(key, pivot.Position) end
 end
 
+-- A PLAYER DOWN in a last stand (Health.WentDown: a game mode's LastStand):
+-- their own movement lies them down (Physics reads Downed on the player);
+-- Glacier.GetUp or a respawn clears it.
+Health.WentDown.Event:Connect(function(model)
+	local plr = playerFromModel(model)
+	if plr then plr:SetAttribute("Downed", true) end
+end)
+
 Health.Killed.Event:Connect(function(model, attacker, group)
 	pcall(deathSound, model)
 	local victim = playerFromModel(model)

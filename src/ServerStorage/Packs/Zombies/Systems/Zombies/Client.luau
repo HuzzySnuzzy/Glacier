@@ -143,6 +143,23 @@ function Client.Start(ctx)
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 40), Size = UDim2.new(0.8, 0, 0, 26),
 		TextSize = 20, TextTransparency = 1, TextStrokeTransparency = 1,
 	})
+	-- DOWN: how long until you bleed out (or Second Wind has you up).
+	local downBox = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.fromOffset(320, 48),
+		BackgroundTransparency = 1, Visible = false,
+	})
+	local downText = label(downBox, {
+		Size = UDim2.new(1, 0, 0, 24), TextSize = 20, TextColor3 = BAD, Text = "",
+	})
+	local downTrack = make("Frame", downBox, {
+		Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 8),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, BorderSizePixel = 0,
+	})
+	local downFill = make("Frame", downTrack, {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = BAD, BorderSizePixel = 0,
+	})
+	local downUntil, downFor = 0, 1
+
 	local refusal = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 60), Size = UDim2.fromOffset(500, 24),
 		TextSize = 18, TextColor3 = BAD, TextTransparency = 1, TextStrokeTransparency = 1,
@@ -220,21 +237,30 @@ function Client.Start(ctx)
 		end
 	end
 
+	-- Everyone else's points -- and the companion's (ZombiesBot: "name|points|state") --
+	-- red while they are down.
 	local function paintOthers()
 		for _, c in ipairs(others:GetChildren()) do
 			if c:IsA("TextLabel") then c:Destroy() end
 		end
 		local i = 0
+		local function line(name, n, down, out)
+			i += 1
+			label(others, {
+				Size = UDim2.fromOffset(190, 20), TextSize = 16, LayoutOrder = i,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = down and BAD or (out and Color3.fromRGB(140, 130, 120) or Color3.fromRGB(230, 220, 190)),
+				Text = ("%s%s  %d"):format(name, down and "  DOWN" or "", n),
+			})
+		end
 		for _, p in ipairs(Players:GetPlayers()) do
 			local n = p:GetAttribute("ZombiePoints")
-			if p ~= plr and type(n) == "number" then
-				i += 1
-				label(others, {
-					Size = UDim2.fromOffset(190, 20), TextSize = 16, LayoutOrder = i,
-					TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromRGB(230, 220, 190),
-					Text = ("%s  %d"):format(p.DisplayName, n),
-				})
-			end
+			if p ~= plr and type(n) == "number" then line(p.DisplayName, n, p:GetAttribute("Downed") == true, false) end
+		end
+		local raw = ReplicatedStorage:GetAttribute("ZombiesBot")
+		if type(raw) == "string" then
+			local name, n, state = string.match(raw, "^(.-)|(%d+)|(%a*)$")
+			if name then line(name, tonumber(n) or 0, state == "down", state == "out") end
 		end
 	end
 
@@ -261,6 +287,11 @@ function Client.Start(ctx)
 			left.Text = ""
 		end
 		points.Text = tostring(tonumber(plr:GetAttribute("ZombiePoints")) or 0)
+		if downBox.Visible then
+			local leftFor = math.max(downUntil - os.clock(), 0)
+			downFill.Size = UDim2.fromScale(leftFor / downFor, 1)
+			if plr:GetAttribute("Downed") ~= true and leftFor < downFor - 0.5 then downBox.Visible = false end
+		end
 		slow += dt
 		if slow > 0.5 then
 			slow = 0
@@ -292,9 +323,21 @@ function Client.Start(ctx)
 				small.Text = ""
 			elseif what == "deny" then
 				refuse(tostring(a))
+			elseif what == "downed" then
+				-- Down, not out: a teammate can get you up (Second Wind: yourself).
+				downFor = math.max(tonumber(a) or 30, 0.5)
+				downUntil = os.clock() + downFor
+				downText.Text = b and "Second Wind..." or "You're down -- hold on"
+				downFill.BackgroundColor3 = b and GOOD or BAD
+				downBox.Visible = true
+			elseif what == "revived" then
+				downBox.Visible = false
+				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
 			elseif what == "down" then
-				announce("You're down", ("back when round %d starts"):format(tonumber(a) or 0), BAD)
+				downBox.Visible = false
+				announce("You're out", ("back when round %d starts"):format(tonumber(a) or 0), BAD)
 			elseif what == "over" then
+				downBox.Visible = false
 				local r = tonumber(a) or 0
 				announce("Game over", ("You survived %d round%s"):format(r, r == 1 and "" or "s"))
 				cue(CUE.over)

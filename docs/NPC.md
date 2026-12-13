@@ -312,8 +312,35 @@ target it searches where they were last seen for `memory` seconds.
   of `via` (up onto a sill, then down), whatever is in the way. It plays
   the kind's `Vault` animation if it has one, and clears any order.
 
+- `Glacier.SetNPCHome(model, point, roam)` moves where it keeps to with
+  nothing else to do (its home, the middle of its roam), and how far it
+  strolls from there.
+- `Glacier.ArmNPC(model, class)` puts a new gun in its hands, loaded.
+- A game mode can also set `reloadScale` and `fireScale` on the NPC's table
+  (the second thing `SpawnNPC` returns): 0.5 reloads in half the time, or
+  fires twice as often.
+
 Zombies sends each zombie to its window with an order, then vaults it in
-once the boards are off.
+once the boards are off. Its companion is moved along with you by
+`SetNPCHome`, sent on errands with orders, and armed with `ArmNPC`.
+
+### On a side
+
+Spawned with a team (`SpawnNPC`'s `team`, or the definition's `team`), an
+NPC is a friend to that team's players: never their target, nor they its.
+Its body carries `NPCTeam`, and unless `mp_friendlyfire` is on, its rounds,
+knife and blasts don't hurt those players, nor theirs it.
+
+### A last stand
+
+`Glacier.SetLastStand(x, true)` on a player or an NPC: a lethal hit puts the
+body **down** instead (1 health, `Downed` on it, the `WentDown` signal with
+the body and the attacker). It takes no more harm while down, and nothing
+targets it. An NPC lies still; a player lies as `SetDowned` has it.
+`Glacier.GetUp(x, health)` stands it up again (half its most by default);
+`Glacier.Kill(x)` lets it bleed out (`Kill` takes an NPC's body too).
+`Glacier.IsDown(x)` says whether it's down. Zombies uses this for downing
+and reviving.
 
 ## Fighting
 

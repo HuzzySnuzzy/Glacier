@@ -109,7 +109,8 @@ src/
                               building, needs (docs/ENTROPY_STATION.md);
                               ships off -- `pack_load Entropy_Station`
     Packs/Zombies/            round-based survival: barricades, wall buys,
-                              points, doors, perks, power (docs/ZOMBIES.md);
+                              points, doors, perks, power, downs and
+                              revives, a companion when alone (docs/ZOMBIES.md);
                               `gamemode Zombies`
 docs/examples/Base/           the old starter pack, to copy weapons and items from
                               (not built; the core content is the Glacier1 Base
@@ -209,6 +210,12 @@ Something killed this way has the `DeathCause` attribute `"melee"`.
   `mv_downedSpeed` (3.2) with your gun. You can't stand, jump or sprint
   until it's turned off or you respawn. Reviving and bleeding out are the
   mode's to decide. `downed` (cheat) tries it out.
+- **A last stand** goes with it: `Glacier.SetLastStand(x, true)` on a player
+  or an NPC, and a lethal hit puts them down instead of killing them (the
+  `WentDown` signal); `Glacier.GetUp(x)` or `Glacier.Kill(x)` after. Down,
+  you can't use anything. A tagged use target with `UseNotFor` set to a
+  UserId is hidden from that player (their own revive). Zombies revives
+  this way (docs/ZOMBIES.md).
 
 Prone has its animations (`AnimDefs.PUPPET`'s `Prone` and `ProneMove`, the
 crawl playing at 1 at full crawl speed). Downed has none yet, so its limbs

@@ -25,9 +25,16 @@
 --   ZombieLight    lights (a part's lights, or its Neon) that come on with it
 --   spawn_any      the engine's spawn points: where players come in
 --
--- DYING: you are out until the next round starts, when everyone down comes
--- back (Second Wind gets you up once where you fell). Everyone down at once
--- is the end: the game starts over from round one.
+-- GOING DOWN: with a teammate -- another player, or the companion -- a
+-- lethal hit puts you DOWN instead: on your back with your gun, the
+-- zombies leaving you be, your perks gone. A teammate holding use on you
+-- gets you up; nobody in time and you bleed out, out until the next round
+-- starts, when everyone out comes back. Alone a lethal hit is the end of
+-- you. Second Wind gets you up once by yourself. Nobody left standing is
+-- the end: the game starts over from round one.
+--
+-- THE COMPANION (sv_zombies_bot): play alone and a soldier comes in with
+-- you, playing as a player would -- see THE COMPANION below.
 
 local Players           = game:GetService("Players")
 local Teams             = game:GetService("Teams")
@@ -68,6 +75,11 @@ Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on th
 Config.Define("sv_zombies_hidden_spawns", true, FLAG)            -- a zombie only comes in at a spawn no player can see; 0: any of them
 Config.Define("sv_zombies_stranded", 12, FLAG)                  -- seconds one stands lost (can't reach you, can't see you) before it comes back from a spawn; 0 never
 Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes back after a few seconds unhurt
+Config.Define("sv_zombies_laststand", true, FLAG)               -- with a teammate, a lethal hit puts you DOWN to be revived; 0: straight out
+Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down before you bleed out
+Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a teammate holds use to get you up
+Config.Define("sv_zombies_bot", true, FLAG)                     -- a soldier joins a player playing alone (THE COMPANION)
+Config.Define("sv_zombies_bot_name", "Soldier", FLAG)           -- what it is called
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
@@ -714,6 +726,9 @@ local function newMatch(map)
 		windows = {}, wallBuys = {}, doors = {}, perkMachines = {}, switches = {}, lights = {}, spawns = {},
 		zombies = {}, points = {}, perks = {}, joined = {}, queued = {}, lastHurt = {}, lastPos = {},
 		boardPoints = {}, lastBoard = {}, lastHit = {},
+		-- [player or the companion's body] = { since, bleedAt, selfAt, part }
+		down = {}, revives = {},
+		bot = nil,   -- the companion: see THE COMPANION
 	}
 	return mm
 end
@@ -825,6 +840,40 @@ local function defineKinds()
 			dropWeapon = false,
 		}
 	end
+	-- THE COMPANION (below): a soldier on the players' side.
+	pcall(G.DefineNPC, "zombies_survivor", {
+		displayName = tostring(Config.Get("sv_zombies_bot_name") or "Soldier"),
+		look = {
+			shirt = { 88799608902488 },
+			pants = { 12893371045 },
+			accessories = { 122980582819130 },   -- the helmet
+			skin = { "#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524" },
+		},
+		faction = "human",
+		hunts = { "zombie" },
+		team = "Survivors",        -- a friend to the players: never their target, nor they its
+		hostile = false,
+		health = 100,
+		walkSpeed = 12,
+		runSpeed = 18,
+		sprintSpeed = 22,
+		senses = "sight",
+		sight = 200,
+		fov = 160,
+		noticeTime = 0.4,
+		hearing = 40,
+		gunHearing = 120,
+		reaction = 0.3,
+		spread = 1.5,
+		headshotChance = 0.35,
+		kiteRange = 10,            -- backs off a zombie that gets close
+		memory = 4,
+		roam = 10,                 -- strolls about near you (its home follows you)
+		inspectEvery = false,
+		dropWeapon = false,
+		corpseTime = 3,
+		agentRadius = 1.6,
+	})
 	pcall(G.DefineNPC, "zombie", def(6, { 7, 9 }))
 	pcall(G.DefineNPC, "zombie_runner", def(8, { 13, 16 }))
 	pcall(G.DefineNPC, "zombie_sprinter", def(9, { 18, 22 }))
@@ -1065,6 +1114,594 @@ local function deploy(plr)
 end
 
 --=====================================================================
+-- DOWN, NOT OUT
+--=====================================================================
+-- With someone to get you up -- another player, or the companion (below)
+-- -- a lethal hit puts you DOWN instead (the engine's last stand): on your
+-- back with your gun, crawling, the zombies leaving you be, your perks
+-- gone. A teammate holding use on you for sv_zombies_revive_time gets you
+-- up; nobody in sv_zombies_bleedout seconds and you bleed out, out until
+-- the next round. Second Wind gets you up by yourself, the rest kept.
+-- Alone there is no last stand: a lethal hit is the end of you (Second
+-- Wind still brings you back where you fell).
+
+local bot = {}   -- the companion's own (THE COMPANION, below)
+
+local function isPlayer(who) return typeof(who) == "Instance" and who:IsA("Player") end
+
+local function botName()
+	return tostring(Config.Get("sv_zombies_bot_name") or "Soldier")
+end
+
+local function nameOf(who)
+	if isPlayer(who) then return who.DisplayName end
+	return botName()
+end
+
+local function isDown(x)
+	local ok, yes = pcall(G.IsDown, x)
+	return ok and yes == true
+end
+
+-- On their feet: alive and not down.
+local function standing(p)
+	return alive(p) and not isDown(p)
+end
+
+local function botAlive()
+	local b = m and m.bot
+	return b ~= nil and b.model.Parent ~= nil and b.npc.alive == true
+end
+
+local function botStanding()
+	return botAlive() and m.bot.model:GetAttribute("Downed") ~= true
+end
+
+-- Where a body is: a player's, or the companion's (its feet, raised).
+local function bodyAt(who)
+	if isPlayer(who) then return positionOf(who) end
+	if m.bot and who == m.bot.model and typeof(m.bot.npc.pos) == "Vector3" then
+		return m.bot.npc.pos + Vector3.new(0, 1, 0)
+	end
+	return who.Parent and who:GetPivot().Position or nil
+end
+
+-- How many are in it together: the players in the game, and the companion.
+local function teamSize()
+	local n = 0
+	for p in pairs(m.joined) do
+		if p.Parent then n += 1 end
+	end
+	if botAlive() then n += 1 end
+	return n
+end
+
+-- The last stand on or off for everyone, as the team is now.
+local function refreshLastStand()
+	local on = Config.Get("sv_zombies_laststand") ~= false and teamSize() > 1
+	for p in pairs(m.joined) do
+		if p.Parent and alive(p) then pcall(G.SetLastStand, p, on) end
+	end
+	if botAlive() then pcall(G.SetLastStand, m.bot.model, on) end
+end
+
+local function reviveFolder()
+	local f = workspace:FindFirstChild("ZombiesRevives")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "ZombiesRevives"
+		f.Parent = workspace
+	end
+	return f
+end
+
+-- What a teammate holds use on: over the body (kept with it as it crawls),
+-- with a red cross the others see through walls.
+local function markDown(who)
+	local part = Instance.new("Part")
+	part.Name = "Revive_" .. nameOf(who)
+	part.Size = Vector3.new(4, 3, 4)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+	part.CFrame = CFrame.new(bodyAt(who) or Vector3.zero)
+	useable(part, "Revive", nameOf(who), true, math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2))
+	local marker = Instance.new("BillboardGui")
+	marker.Name = "Marker"
+	marker.Size = UDim2.fromOffset(30, 30)
+	marker.StudsOffset = Vector3.new(0, 2.5, 0)
+	marker.AlwaysOnTop = true
+	marker.LightInfluence = 0
+	marker.MaxDistance = 400
+	if isPlayer(who) then
+		-- Not your own to use, nor to see.
+		part:SetAttribute("UseNotFor", who.UserId)
+		marker.PlayerToHideFrom = who
+	end
+	local cross = Instance.new("TextLabel")
+	cross.BackgroundTransparency = 1
+	cross.Size = UDim2.fromScale(1, 1)
+	cross.Font = Enum.Font.GothamBlack
+	cross.TextScaled = true
+	cross.Text = "+"
+	cross.TextColor3 = Color3.fromRGB(230, 40, 40)
+	cross.TextStrokeTransparency = 0.3
+	cross.Parent = marker
+	marker.Parent = part
+	part.Parent = reviveFolder()
+	return part
+end
+
+local function clearDown(who)
+	local d = m and m.down[who]
+	if not d then return end
+	m.down[who] = nil
+	if d.part then
+		m.revives[d.part] = nil
+		d.part:Destroy()
+	end
+end
+
+-- Up again: by a teammate (`by`), or by Second Wind (no `by`).
+local function getUp(who, by, health)
+	if not (m and m.down[who]) then return false end
+	clearDown(who)
+	pcall(G.GetUp, who, health)
+	if isPlayer(who) then
+		m.lastHurt[who] = GameClock.Now()
+		event(who, "revived", by and nameOf(by) or nil)
+	end
+	if by then eventAll("note", ("%s got %s up"):format(nameOf(by), nameOf(who))) end
+	bot.publish()
+	return true
+end
+
+local function onWentDown(model)
+	if not m or typeof(model) ~= "Instance" then return end
+	local who = nil
+	if m.bot and model == m.bot.model then
+		who = model
+	else
+		local plr, kind = G.Identify(model)
+		if kind == "player" and isPlayer(plr) then who = plr end
+	end
+	if not who or m.down[who] then return end
+	local now = GameClock.Now()
+	local d = { since = now, bleedAt = now + math.max(tonumber(Config.Get("sv_zombies_bleedout")) or 30, 3) }
+	m.down[who] = d
+	local perks = isPlayer(who) and (m.perks[who] or {}) or m.bot.perks
+	if perks.secondwind then
+		-- Second Wind: up again in a moment, the rest kept.
+		perks.secondwind = nil
+		d.selfAt = now + 2.5
+		if isPlayer(who) then applyPerks(who) else bot.applyPerks() end
+	elseif isPlayer(who) then
+		clearPerks(who)
+	else
+		bot.clearPerks()
+	end
+	d.part = markDown(who)
+	m.revives[d.part] = who
+	if isPlayer(who) then
+		event(who, "downed", (d.selfAt or d.bleedAt) - now, d.selfAt ~= nil)
+		for p in pairs(m.joined) do
+			if p ~= who and p.Parent then
+				event(p, "note", ("%s is down -- hold use on them"):format(who.DisplayName))
+			end
+		end
+	else
+		eventAll("note", ("%s is down -- hold use on them"):format(botName()))
+	end
+	bot.publish()
+end
+
+-- Several times a second (tick): Second Wind, bleeding out, the cross kept
+-- over a crawling body.
+local function stepDowns(now)
+	for who, d in pairs(m.down) do
+		local gone
+		if isPlayer(who) then
+			gone = not who.Parent or not alive(who) or not isDown(who)
+		else
+			gone = not (m.bot and who == m.bot.model and botAlive())
+		end
+		if gone then
+			clearDown(who)
+		elseif d.selfAt then
+			if now >= d.selfAt then getUp(who, nil, 1e6) end
+		elseif now >= d.bleedAt then
+			clearDown(who)
+			eventAll("note", ("%s bled out"):format(nameOf(who)))
+			pcall(G.Kill, who, nil, "bleedout")
+		else
+			local at = bodyAt(who)
+			if at and d.part then d.part.CFrame = CFrame.new(at) end
+		end
+	end
+end
+
+-- Everyone on their feet again (the game over; the mode stopping).
+local function everyoneUp()
+	for who in pairs(m.down) do
+		clearDown(who)
+		pcall(G.GetUp, who, 1e6)
+	end
+end
+
+--=====================================================================
+-- THE COMPANION (sv_zombies_bot)
+--=====================================================================
+-- Playing alone, a soldier comes in with you as another player would, with
+-- sv_zombies_start_points and the starting pistol. It fights on its own
+-- (the engine's NPC: sees, shoots, backs off what gets close); earns points
+-- for its hits, its kills and the boards it puts back; buys better guns off
+-- the walls, and perks once the power is on; gets you up when you are
+-- down; and keeps near you. Down itself, you get it up (hold use on it).
+-- Bled out, it is back next round with its points, with the pistol and
+-- without its perks. A second player in the game and it leaves at the
+-- next round.
+
+local BOT_KIND = "zombies_survivor"
+local BOT_RESERVE = 250   -- points it always keeps back
+local BOT_REACH = 70      -- it shops no further than this from you
+local BOT_PERKS = { "ironhide", "secondwind", "quickhands", "rapidround", "fleetfoot" }
+
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Exclude
+floorParams.IgnoreWater = true
+
+-- The floor under `at` (from just above it), or nil.
+local function floorBelow(at, filter)
+	floorParams.FilterDescendantsInstances = filter
+	local hit = workspace:Raycast(at + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), floorParams)
+	return hit and hit.Position or nil
+end
+
+-- A spot on the floor `dist` from `near`, in sight of it; else `near`.
+local function spotNear(near, dist, filter)
+	local up = Vector3.new(0, 2, 0)
+	local start = math.random() * math.pi * 2
+	for i = 0, 7 do
+		local a = start + i * math.pi / 4
+		local p = near + Vector3.new(math.cos(a) * dist, 0, math.sin(a) * dist)
+		if clearView(near + up, p + up, filter) then
+			local floor = floorBelow(p, filter)
+			if floor then return floor end
+		end
+	end
+	return near
+end
+
+-- Where to stand to use something (a gun on a wall, a perk machine): the
+-- floor just in front of it, on a side it can be reached from, nearest `from`.
+local function standSpot(inst, from, filter)
+	local centre = centreOf(inst)
+	local size = inst:IsA("Model") and inst:GetExtentsSize() or (inst:IsA("BasePart") and inst.Size) or Vector3.one
+	local reach = math.max(size.X, size.Z) / 2 + 2
+	local skip = table.clone(filter)
+	table.insert(skip, inst)
+	local best, bestD = nil, math.huge
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local p = centre + Vector3.new(math.cos(a) * reach, 0, math.sin(a) * reach)
+		if clearView(centre, p, skip) then
+			local floor = floorBelow(p, skip)
+			if floor then
+				local dd = (floor - from).Magnitude
+				if dd < bestD then best, bestD = floor, dd end
+			end
+		end
+	end
+	return best
+end
+
+local function flatDistance(a, b)
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- The one player in the game, or nil (none, or more than one).
+local function soloPlayer()
+	local only = nil
+	for p in pairs(m.joined) do
+		if p.Parent then
+			if only then return nil end
+			only = p
+		end
+	end
+	return only
+end
+
+function bot.publish()
+	if not m then return end
+	local b = m.bot
+	if not b then
+		publish("ZombiesBot", nil)
+		return
+	end
+	local state = not botAlive() and "out" or (m.down[b.model] and "down" or "up")
+	publish("ZombiesBot", ("%s|%d|%s"):format(botName(), b.points, state))
+end
+
+function bot.earn(n)
+	local b = m and m.bot
+	if not b or n == 0 then return end
+	b.points = math.max(math.floor(b.points + n), 0)
+	bot.publish()
+end
+
+-- Its perks, as the engine's NPC has them: more health, quicker reloads
+-- and fire, more pace. (Third Hand is no use to it: it carries one gun.)
+function bot.applyPerks()
+	local b = m and m.bot
+	if not (b and botAlive()) then return end
+	local has, npc, model = b.perks, b.npc, b.model
+	local maxHp = has.ironhide and 250 or 100
+	model:SetAttribute("MaxHealth", maxHp)
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then hum.MaxHealth = maxHp end
+	if (tonumber(model:GetAttribute("Health")) or 0) > maxHp then
+		model:SetAttribute("Health", maxHp)
+		if hum then hum.Health = maxHp end
+	end
+	npc.reloadScale = has.quickhands and 0.5 or nil
+	npc.fireScale = has.rapidround and 0.75 or nil
+	local pace = has.fleetfoot and 1.15 or 1
+	if b.speeds.walk then npc.walkSpeed = b.speeds.walk * pace end
+	if b.speeds.run then npc.runSpeed = b.speeds.run * pace end
+	if b.speeds.sprint then npc.sprintSpeed = b.speeds.sprint * pace end
+end
+
+function bot.clearPerks()
+	if not (m and m.bot) then return end
+	m.bot.perks = {}
+	bot.applyPerks()
+end
+
+function bot.spawn(near)
+	local filter = viewFilter()
+	local at = spotNear(near, 4, filter)
+	local ok, puppet, npc = pcall(G.SpawnNPC, BOT_KIND, CFrame.new(at), { weapon = startWeapon(), team = "Survivors" })
+	if not (ok and puppet and type(npc) == "table") then
+		warn(("[Zombies] the companion could not come in: %s"):format(tostring(ok and npc or puppet)))
+		return false
+	end
+	local before = m.bot
+	m.bot = {
+		model = puppet, npc = npc,
+		-- Its points carry over from a life before (bled out last round).
+		points = before and before.points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
+		perks = {}, gunCost = 0, skip = {},
+		speeds = { walk = npc.walkSpeed, run = npc.runSpeed, sprint = npc.sprintSpeed },
+	}
+	bot.applyPerks()
+	refreshLastStand()
+	bot.publish()
+	return true
+end
+
+function bot.remove()
+	local b = m and m.bot
+	if not b then return end
+	clearDown(b.model)
+	m.bot = nil
+	if b.model.Parent then despawn(b.model) end
+	publish("ZombiesBot", nil)
+end
+
+-- At each round's break: in for a player alone, out once there are more.
+function bot.refresh()
+	local solo = Config.Get("sv_zombies_bot") ~= false and soloPlayer() or nil
+	if not solo then
+		if m.bot then
+			if botAlive() then eventAll("note", ("%s heads off -- you have company now"):format(botName())) end
+			bot.remove()
+		end
+		return
+	end
+	if botAlive() then return end
+	local near = positionOf(solo)
+	if not near then return end
+	if bot.spawn(near) then event(solo, "note", ("%s is with you"):format(botName())) end
+end
+
+local function stopErrand(b)
+	b.task = nil
+	pcall(G.OrderNPC, b.model, nil)
+end
+
+local function startErrand(b, task, goal, opts)
+	task.since = GameClock.Now()
+	task.goal = goal
+	b.task = task
+	pcall(G.OrderNPC, b.model, goal, opts or { within = 2 })
+end
+
+-- Something to do while it is quiet: boards down near it, a better gun on
+-- a wall, a perk -- the first gun before any perk, as a player would.
+local function pickErrand(b, now, anchor)
+	if now < (b.nextErrand or 0) then return end
+	b.nextErrand = now + 2
+	local me = b.npc.pos
+	local spend = b.points - BOT_RESERVE
+	local function free(inst) return not (b.skip[inst] and now < b.skip[inst]) end
+	local function nearYou(inst) return (centreOf(inst) - anchor).Magnitude < BOT_REACH end
+
+	for _, w in pairs(m.windows) do
+		if w.up < w.max and free(w.part) and (w.inside - me).Magnitude < 30 then
+			return startErrand(b, { kind = "board", w = w, inst = w.part }, w.inside, { within = 1.5, face = w.part.Position })
+		end
+	end
+
+	local filter = nil
+	local function goTo(task)
+		filter = filter or viewFilter()
+		local spot = standSpot(task.inst, me, filter)
+		if not spot then
+			b.skip[task.inst] = now + 60
+			return false
+		end
+		startErrand(b, task, spot, { within = 1.5, face = centreOf(task.inst) })
+		return true
+	end
+
+	local gun, gunCost = nil, b.gunCost
+	for inst, wb in pairs(m.wallBuys) do
+		local class = ItemRegistry.Class(wb.weapon)
+		if class and isGun(class) and wb.cost > gunCost and wb.cost <= spend and free(inst) and nearYou(inst) then
+			gun, gunCost = { kind = "gun", wb = wb, class = class, inst = inst }, wb.cost
+		end
+	end
+	if gun and b.gunCost == 0 and goTo(gun) then return end
+
+	local count = 0
+	for _ in pairs(b.perks) do count += 1 end
+	if count < PERK_LIMIT and (not m.hasPower or m.power) then
+		for _, id in ipairs(BOT_PERKS) do
+			if not b.perks[id] then
+				for _, pm in ipairs(m.perkMachines) do
+					if pm.perk == id and pm.cost <= spend and free(pm.inst) and nearYou(pm.inst) then
+						if goTo({ kind = "perk", pm = pm, inst = pm.inst }) then return end
+					end
+				end
+			end
+		end
+	end
+	if gun then goTo(gun) end
+end
+
+-- At the errand's end: done (true), or more to do there (boards).
+local function doErrand(b, t, now)
+	if t.kind == "gun" then
+		local wb = t.wb
+		if b.points - wb.cost < 0 then return true end
+		b.points -= wb.cost
+		local okA, took = pcall(G.ArmNPC, b.model, t.class)
+		if okA and took then
+			b.gunCost = wb.cost
+			sound(SOUND.buy, centreOf(wb.inst))
+			eventAll("note", ("%s bought %s"):format(botName(), (wallBuyLabel(wb):match("^(.-) %-%-") or wb.weapon)))
+		else
+			b.points += wb.cost
+			b.skip[t.inst] = now + 120
+		end
+		bot.publish()
+		return true
+	elseif t.kind == "perk" then
+		local pm = t.pm
+		local def = PERKS[pm.perk]
+		if not def or b.perks[pm.perk] or b.points < pm.cost or (m.hasPower and not m.power) then return true end
+		b.points -= pm.cost
+		b.perks[pm.perk] = true
+		bot.applyPerks()
+		if pm.perk == "ironhide" then pcall(G.Heal, b.model, 250) end
+		sound(SOUND.perk, centreOf(pm.inst))
+		eventAll("note", ("%s drank %s"):format(botName(), def.name))
+		bot.publish()
+		return true
+	elseif t.kind == "board" then
+		local w = t.w
+		if w.up >= w.max then return true end
+		if now >= (t.nextBoard or 0) then
+			t.nextBoard = now + 0.9
+			for i = 1, w.max do
+				if not w.boards[i].up then
+					rebuildBoard(w, i)
+					local got = m.boardPoints[b.model] or 0
+					if got < POINTS.boardsPerRound then
+						m.boardPoints[b.model] = got + POINTS.board
+						bot.earn(POINTS.board)
+					end
+					break
+				end
+			end
+		end
+		return w.up >= w.max
+	end
+	return true
+end
+
+-- Its mind, a few times a second, over the engine's: what to do when it is
+-- not fighting.
+function bot.think(now)
+	local b = m.bot
+	if not (b and botAlive()) or m.down[b.model] then return end
+	if now < (b.nextThink or 0) then return end
+	b.nextThink = now + 0.4
+	local npc, model = b.npc, b.model
+	local me = npc.pos
+	if typeof(me) ~= "Vector3" then return end
+
+	-- The nearest zombie in with us.
+	local close = math.huge
+	for zm, z in pairs(m.zombies) do
+		if z.phase == "hunt" then
+			local at = zombieAt(zm)
+			if at then close = math.min(close, (at - me).Magnitude) end
+		end
+	end
+
+	-- 1. SOMEONE DOWN: over to them and get them up -- unless a zombie is
+	-- right on it, when it fights first.
+	local downed, downAt, downD = nil, nil, math.huge
+	for who, d in pairs(m.down) do
+		if isPlayer(who) and not d.selfAt then
+			local at = bodyAt(who)
+			if at and (at - me).Magnitude < downD then downed, downAt, downD = who, at, (at - me).Magnitude end
+		end
+	end
+	if downed and close > 6 then
+		local d = m.down[downed]
+		local t = b.task
+		if not (t and t.kind == "revive" and t.who == downed) or (t.goal - downAt).Magnitude > 3 then
+			startErrand(b, { kind = "revive", who = downed }, downAt, { within = 1.8, face = downAt })
+		end
+		if flatDistance(downAt, me) < 3.5 and math.abs(downAt.Y - me.Y) < 5 then
+			d.botAt = d.botAt or now
+			if now - d.botAt >= math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2) then
+				stopErrand(b)
+				getUp(downed, model)
+			end
+		else
+			d.botAt = nil
+		end
+		return
+	end
+	if b.task and b.task.kind == "revive" then
+		local d = m.down[b.task.who]
+		if d then d.botAt = nil end
+		stopErrand(b)
+	end
+
+	-- 2. A FIGHT: its own (the engine's) mind, nothing in the way.
+	if (npc.target ~= nil and npc.visible == true) or close < 10 then
+		if b.task then stopErrand(b) end
+		return
+	end
+
+	-- 3. AN ERRAND under way: there, it does it; too long getting there
+	-- (cut off, a shut door), it gives that one up for a minute.
+	local t = b.task
+	if t then
+		if flatDistance(t.goal, me) < 3.5 then
+			if doErrand(b, t, now) then stopErrand(b) end
+		elseif now - t.since > 25 then
+			b.skip[t.inst] = now + 60
+			stopErrand(b)
+		end
+		return
+	end
+
+	-- 4. NEAR YOU: its home goes where you are, and it strolls about there.
+	local anchor = nil
+	local solo = soloPlayer()
+	if solo and alive(solo) then anchor = positionOf(solo) end
+	if anchor then pcall(G.SetNPCHome, model, anchor, 10) end
+
+	-- 5. A NEW ERRAND, while it is quiet.
+	pickErrand(b, now, anchor or me)
+end
+
+--=====================================================================
 -- THE ROUNDS
 --=====================================================================
 
@@ -1075,15 +1712,26 @@ local function anyJoined()
 	return false
 end
 
--- Everyone down, and nobody about to get up: a player Second Wind is
--- bringing back (m.reviving) still counts as standing, or the last one
--- standing would lose the game in the moment before it saves them.
+-- Nobody left on their feet, and nobody about to get up: a player Second
+-- Wind is bringing back (m.reviving, or down with it) still counts as
+-- standing, or the last one would lose the game in the moment before it
+-- saves them. With every player down or out, the companion on its feet can
+-- still get one up -- but not play on alone.
 local function everyoneDown()
 	if not anyJoined() then return false end
-	if #livingPlayers() > 0 then return false end
+	local downed = 0
+	for p in pairs(m.joined) do
+		if p.Parent and alive(p) then
+			if not isDown(p) then return false end
+			local d = m.down[p]
+			if d and d.selfAt then return false end
+			downed += 1
+		end
+	end
 	for p, until_ in pairs(m.reviving or {}) do
 		if p.Parent and GameClock.Now() < until_ then return false end
 	end
+	if downed > 0 and botStanding() then return false end
 	return true
 end
 
@@ -1100,6 +1748,9 @@ local function gameOver(gen)
 	clearZombies()
 	GameClock.Wait(9)
 	if gen ~= generation then return end
+	-- On their feet, and the companion back fresh at the next break.
+	everyoneUp()
+	bot.remove()
 	-- From the top: the map as it was, everyone's points and perks gone.
 	resetFixtures()
 	for p in pairs(m.points) do
@@ -1118,6 +1769,9 @@ local function playRound(gen)
 	publishState()
 	respawnEveryone()
 	for _, p in ipairs(livingPlayers()) do topUpGrenades(p) end
+	-- The companion in for a player alone (back if it bled out), out for more.
+	bot.refresh()
+	refreshLastStand()
 	local breakFor = m.round == 0 and 6 or (tonumber(Config.Get("sv_zombies_break")) or 12)
 	local untilAt = GameClock.Now() + breakFor
 	while GameClock.Now() < untilAt do
@@ -1218,6 +1872,13 @@ local function onUsed(plr, inst)
 	if not m or typeof(inst) ~= "Instance" then return end
 	local at = centreOf(inst)
 
+	-- A TEAMMATE DOWN: held long enough (the prompt's UseHold), up they get.
+	local downed = m.revives[inst]
+	if downed then
+		if downed ~= plr and standing(plr) then getUp(downed, plr) end
+		return
+	end
+
 	local w = m.windows[inst]
 	if w then
 		local now = os.clock()
@@ -1306,6 +1967,19 @@ local function onDamaged(model, damage, attacker, _group, _armor, cause)
 		m.lastHurt[plr] = GameClock.Now()
 		return
 	end
+	if m.bot and model == m.bot.model then
+		m.bot.lastHurt = GameClock.Now()
+		return
+	end
+	-- The companion's hits are worth what a player's are.
+	if m.zombies[model] and m.bot and attacker == m.bot.model and (damage or 0) > 0 then
+		local now = os.clock()
+		if now - (m.bot.lastHit or 0) >= 0.06 then
+			m.bot.lastHit = now
+			bot.earn(POINTS.hit)
+		end
+		return
+	end
 	if m.zombies[model] and typeof(attacker) == "Instance" and attacker:IsA("Player") and (damage or 0) > 0 then
 		-- One hit's points per shot, not per pellet.
 		local now = os.clock()
@@ -1320,6 +1994,7 @@ local function onKilled(victim, attacker, group)
 	if not m or typeof(victim) ~= "Instance" then return end
 	if victim:IsA("Player") then
 		local plr = victim
+		clearDown(plr)
 		local has = m.perks[plr] or {}
 		if has.secondwind then
 			-- Back up where they fell, keeping the rest.
@@ -1351,10 +2026,23 @@ local function onKilled(victim, attacker, group)
 		end
 		return
 	end
+	-- THE COMPANION out: back next round with its points.
+	if m.bot and victim == m.bot.model then
+		clearDown(victim)
+		m.bot.perks = {}
+		m.bot.task = nil
+		eventAll("note", ("%s is out until the next round"):format(botName()))
+		task.defer(bot.publish)
+		return
+	end
 	if m.zombies[victim] then
 		local z = m.zombies[victim]
 		m.zombies[victim] = nil
 		m.left = math.max(m.left - 1, 0)
+		if m.bot and attacker == m.bot.model then
+			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
+			bot.earn(POINTS.kill + (melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)))
+		end
 		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
 			local bonus = melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)
@@ -1471,12 +2159,18 @@ local function tick(gen)
 					end
 				end
 			end
-			-- HEALTH BACK after a few seconds unhurt.
+			-- HEALTH BACK after a few seconds unhurt (not while down).
 			if Config.Get("sv_zombies_regen") ~= false then
 				for _, p in ipairs(Players:GetPlayers()) do
-					if alive(p) and now - (m.lastHurt[p] or 0) > 3.5 then pcall(G.Heal, p, 6) end
+					if alive(p) and not isDown(p) and now - (m.lastHurt[p] or 0) > 3.5 then pcall(G.Heal, p, 6) end
 				end
+				if botStanding() and now - (m.bot.lastHurt or 0) > 3.5 then pcall(G.Heal, m.bot.model, 6) end
 			end
+			-- DOWN: Second Wind, bleeding out; the last stand as the team is
+			-- now; the companion's mind.
+			stepDowns(now)
+			refreshLastStand()
+			bot.think(now)
 			-- STUCK OR LOST: one far from everyone for long, or fallen out
 			-- of the world, goes and comes back from a spawn.
 			if now >= nextSlow then
@@ -1582,6 +2276,7 @@ function Zombies.Start()
 	on("Used", onUsed)
 	on("Damaged", onDamaged)
 	on("PlayerKilled", onKilled)
+	on("WentDown", onWentDown)
 	on("MapChanged", function()
 		-- Someone loaded another map: the match starts over on it, if it
 		-- has zombie spawns (else on sv_zombies_map).
@@ -1596,6 +2291,7 @@ function Zombies.Start()
 	end)
 	track(Players.PlayerRemoving:Connect(function(plr)
 		if not m then return end
+		clearDown(plr)
 		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
 		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
 	end))
@@ -1610,6 +2306,8 @@ function Zombies.Stop()
 	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 	conns = {}
 	if m then
+		everyoneUp()
+		bot.remove()
 		clearZombies()
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
@@ -1619,6 +2317,7 @@ function Zombies.Stop()
 			p:SetAttribute("ZombiePoints", nil)
 			p:SetAttribute("ZombiePerks", nil)
 			p:SetAttribute("ZombieKills", nil)
+			pcall(G.SetLastStand, p, false)
 			pcall(G.ClearModifiers, p, "zombies_perks")
 			pcall(G.SetClassBonus, p, "zombies_perks", nil)
 		end
@@ -1631,6 +2330,9 @@ function Zombies.Stop()
 	end
 	publish("ZombiesActive", false)
 	publish("ZombiesPhase", nil)
+	publish("ZombiesBot", nil)
+	local revives = workspace:FindFirstChild("ZombiesRevives")
+	if revives then revives:Destroy() end
 end
 
 function Zombies.Status()

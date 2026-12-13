@@ -38,16 +38,47 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
 - **Melee** (V, R3 on a controller) does 150 here, so a zombie
   dies to one swing on round 1, two on round 2, three on round 3.
-- **Going down.** You are out until the next round starts, when everyone
-  who is down comes back, losing their perks. Second Wind gets you up where
-  you fell, even as the last one standing. If everyone is down at once,
-  the game is over: after a few seconds it starts again from round 1, with
-  the map reset (boards up, doors shut, power off) and everyone's points
-  and perks gone.
+- **Going down.** With a teammate (another player, or the companion below),
+  a lethal hit puts you **down** instead: you lie on your back with your
+  gun and crawl, the zombies leave you be, and you lose your perks. A red
+  cross over you shows your teammates where you are, through walls. One of
+  them holding use on you for `sv_zombies_revive_time` (3 s) gets you up.
+  Nobody in `sv_zombies_bleedout` (30 s) and you bleed out. While down you
+  can't use anything.
+- **Out.** Bled out, or killed with nobody to get you up (alone), you are
+  out until the next round starts, when everyone out comes back. Second
+  Wind gets you up by yourself, keeping your other perks, even as the last
+  one standing. When nobody is left on their feet, the game is over: after
+  a few seconds it starts again from round 1, with the map reset (boards
+  up, doors shut, power off) and everyone's points and perks gone. The
+  companion on its feet can still get a downed player up, but it doesn't
+  play on alone.
 - **Health comes back** a few seconds after you were last hurt
   (`sv_zombies_regen`).
 - **Grenades.** You start each life with two dev nades (G throws one),
   topped up to two at each break.
+
+## The companion
+
+Playing alone (`sv_zombies_bot`, on), a soldier comes in with you at the
+first break, as another player would: `sv_zombies_start_points` and the
+starting pistol. It's the NPC kind `zombies_survivor` (dress it in Dev
+Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
+
+- **Fights** on its own: it sees, shoots, and backs off a zombie that gets
+  close. Your rounds and its don't hurt each other.
+- **Earns points** as you do: hits, kills (head and melee bonuses), and
+  boards it puts back. Its points show under yours.
+- **Spends them** while it's quiet, keeping 250 back: the first better gun
+  on a wall, then perks once the power is on (Iron Hide, Second Wind,
+  Quickhands, Rapid Round, Fleet Foot), then better guns. It only shops
+  within 70 studs of you, and gives up on anything it can't reach.
+- **Boards up** windows near it that have boards down.
+- **Gets you up** when you're down, unless a zombie is right on it.
+- **Keeps near you**, strolling about wherever you are.
+- **Down itself**, you get it up: hold use on it. Bled out, it comes back
+  at the next break with its points, the pistol, and no perks.
+- **Leaves** at the next break once a second player is in the game.
 
 ## Points
 
@@ -195,6 +226,11 @@ installed reads "(not installed)" and can't be bought.
 | `sv_zombies_break` | 12 | seconds between rounds |
 | `sv_zombies_max_alive` | 24 | zombies on the map at once (the engine's `sv_npc_max` caps it too) |
 | `sv_zombies_regen` | true | health back after a few seconds unhurt |
+| `sv_zombies_laststand` | true | with a teammate, a lethal hit puts you down to be revived (0: straight out) |
+| `sv_zombies_bleedout` | 30 | seconds down before you bleed out |
+| `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
+| `sv_zombies_bot` | true | the companion joins a player playing alone |
+| `sv_zombies_bot_name` | Soldier | what it's called |
 
 | `sv_zombies_health_start` | 150 | health on round 1 |
 | `sv_zombies_health_add` | 100 | more each round, rounds 2-9 |
@@ -252,6 +288,6 @@ a **Zombies Menu** page in the mod menu (VIP and up):
 
 ## Not here
 
-Power-ups, a random weapon box, an upgrade machine, and being downed and
-revived by a teammate. The game mode is one file
-(`Gamemodes/Zombies.luau`) built so these can be added.
+Power-ups, a random weapon box, and an upgrade machine. The game mode is
+one file (`Gamemodes/Zombies.luau`) built so these can be added. The
+companion doesn't open doors or turn on the power: those are yours.

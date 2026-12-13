@@ -143,6 +143,10 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	if not CollectionService:HasTag(instance, TAG) then return end
 	if not instance:IsDescendantOf(workspace) then return end
 	if not Glacier.IsAlive(plr) then return end
+	-- Down in a last stand: nothing to use. UseNotFor: not theirs to use
+	-- (their own revive).
+	if plr:GetAttribute("Downed") == true then return end
+	if instance:GetAttribute("UseNotFor") == plr.UserId then return end
 
 	local now = os.clock()
 	if last[plr] and now - last[plr] < 1 / RATE then return end

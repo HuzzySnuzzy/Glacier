@@ -330,8 +330,12 @@ Interact.AddSource("tagged", function(add)
 		-- Tagged instances are global; the ones in ReplicatedStorage or in
 		-- somebody's Backpack are not in the world and must not be offered.
 		-- Nor one switched off (UseEnabled = false) or broken.
+		-- Not for you (UseNotFor: your own UserId -- your own revive), and
+		-- nothing at all while you are down in a last stand.
 		if object:IsDescendantOf(workspace) and object:GetAttribute("UseEnabled") ~= false
-			and object:GetAttribute("Broken") ~= true then
+			and object:GetAttribute("Broken") ~= true
+			and object:GetAttribute("UseNotFor") ~= plr.UserId
+			and plr:GetAttribute("Downed") ~= true then
 			local verb = object:GetAttribute("UseVerb") or "Use"
 			-- A DOOR LOCKED ON ONE SIDE says which side you are on: Unlock
 			-- from the side it opens from, Locked from the other (Movers).

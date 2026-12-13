@@ -406,6 +406,10 @@ local function attachWeapon(puppet, class)
 	local template = class and ItemRegistry.Model(class)
 	local arm = puppet:FindFirstChild("Right Arm")
 	if not (template and arm) then return nil end
+	-- The gun it had before, gone (a new one handed over: API.Arm).
+	for _, old in ipairs(puppet:GetChildren()) do
+		if old.Name == "Holding" and old:GetAttribute("IsEquippedWeapon") == true then old:Destroy() end
+	end
 	-- Any grip joint left from a weapon before (it hangs off the arm).
 	for _, joint in ipairs(arm:GetChildren()) do
 		if joint.Name == "WeaponGrip" and joint:IsA("JointInstance") then joint:Destroy() end
@@ -575,10 +579,17 @@ local function huntsFaction(npc, faction)
 	return false
 end
 
+-- Alive and STANDING: one down in a last stand (Health: Downed) is no
+-- target -- zombies leave a downed player be, as Call of Duty's do.
 local function targetAlive(who)
 	local other = npcOf(who)
-	if other then return other.alive == true and who:GetAttribute("Dead") ~= true end
-	return isPlayer(who) and Glacier.IsAlive(who)
+	if other then
+		return other.alive == true and who:GetAttribute("Dead") ~= true and who:GetAttribute("Downed") ~= true
+	end
+	if not (isPlayer(who) and Glacier.IsAlive(who)) then return false end
+	if who:GetAttribute("Downed") == true then return false end
+	local puppet = Glacier.PuppetOf(who)
+	return not (puppet and puppet:GetAttribute("Downed") == true)
 end
 
 -- A player on its team, or an NPC of its own kind or its own faction.
@@ -1444,7 +1455,9 @@ end
 
 local function reload(npc, now)
 	local stats = npc.stats
-	npc.reloadUntil = now + ((stats and stats.reloadTime) or 2)
+	-- reloadScale / fireScale: a game mode's say (Zombies' perks on its
+	-- companion) -- 0.5 reloads in half the time.
+	npc.reloadUntil = now + ((stats and stats.reloadTime) or 2) * (tonumber(npc.reloadScale) or 1)
 	oneShot(npc, "Reload")
 	local key = weaponSoundKey(stats, "Reload")
 	if key then soundAt(key, npc.pos) end
@@ -1532,7 +1545,7 @@ local function shoot(npc, now)
 
 	-- PACE: bursts for an automatic, a steady trigger finger otherwise --
 	-- and, with something rushing it at close quarters, the trigger held.
-	local interval = 60 / math.max(stats.fireRate or 400, 1)
+	local interval = 60 / math.max(stats.fireRate or 400, 1) * (tonumber(npc.fireScale) or 1)
 	local close = npc.rushed == true
 	if stats.isAuto and close then
 		npc.nextFire = now + interval
@@ -2149,6 +2162,7 @@ end
 local JUMP_POSE_TIME = 0.31
 
 local function animState(npc)
+	if npc.downed then return "Downed", 1 end
 	if npc.gliding then return "Idle", 1 end
 	if not npc.grounded then
 		local since = GameClock.Now() - (npc.jumpedAt or -math.huge)
@@ -2216,6 +2230,23 @@ end
 
 local function step(npc, now, dt)
 	if not npc.alive then return end
+	-- DOWN in a last stand (Health: Downed on its body, from a lethal hit
+	-- with LastStand): it lies where it fell, doing nothing, until it is
+	-- stood up (GetUp) or bleeds out.
+	local down = npc.model and npc.model:GetAttribute("Downed") == true
+	if down ~= (npc.downed == true) then
+		npc.downed = down or nil
+		stop(npc)
+		npc.order, npc.gliding = nil, nil
+		npc.target, npc.visible, npc.spotted = nil, false, nil
+		npc.state = down and "downed" or "roam"
+		npc.crouched = false
+	end
+	if npc.downed then
+		npc.moveTo = nil
+		moveBody(npc, dt)
+		return
+	end
 	if npc.gliding then
 		stepGlide(npc, dt)
 		return
@@ -2506,6 +2537,8 @@ function API.Spawn(name, where, opts)
 	if opts.team then
 		npc.def = setmetatable({ team = opts.team }, { __index = def })
 	end
+	-- Its side, on the body (Health: a teammate's rounds don't hurt it).
+	if type(npc.def.team) == "string" then puppet:SetAttribute("NPCTeam", npc.def.team) end
 	npc.hip = hipOf(puppet)
 	if def.build then
 		local ok, err = pcall(def.build, puppet, npc)
@@ -2592,6 +2625,36 @@ function API.Arrived(model)
 	local npc = live[model]
 	local order = npc and npc.order
 	return (order and order.arrived) or false
+end
+
+-- WHERE IT KEEPS TO with nothing else to do: its home, the middle of its
+-- roam (and `roam`, how far it strolls from there). A game mode moving it
+-- along -- Zombies' companion keeping near you. Returns whether it took it.
+function API.SetHome(model, where, roam)
+	local npc = live[model]
+	if not (npc and npc.alive) or typeof(where) ~= "Vector3" then return false end
+	npc.home = where
+	npc.homeWet = Water.Contains(where + Vector3.new(0, 1, 0))
+	if tonumber(roam) then npc.roam = math.max(tonumber(roam), 0) end
+	return true
+end
+
+-- A NEW GUN for an NPC (a game mode's: Zombies' companion buying one off the
+-- wall): in its hands, loaded. Returns whether it took it.
+function API.Arm(model, class)
+	local npc = live[model]
+	if not (npc and npc.alive) then return false end
+	class = ItemRegistry.Class(class)
+	local stats = class and ItemRegistry.Stats(class)
+	if not stats then return false end
+	npc.wantWeapons = nil
+	npc.weapon, npc.stats = class, stats
+	npc.magSize = stats.magSize or 0
+	npc.ammo = npc.magSize
+	npc.reloadUntil = nil
+	model:SetAttribute("NPCWeapon", class)
+	attachWeapon(model, class)
+	return true
 end
 
 -- STRANDED: how many seconds this NPC has stood lost -- it can't get to

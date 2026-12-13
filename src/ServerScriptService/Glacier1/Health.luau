@@ -51,6 +51,23 @@ local function ownerOf(model)
 end
 local warnedSelf = false
 
+-- WHOSE SIDE: a player's team, or the team an NPC was spawned on (NPCTeam:
+-- Zombies' companion). Read lazily, so requiring Health stays cheap.
+local Config = nil
+local function teamOf(x)
+	if typeof(x) ~= "Instance" then return nil end
+	if x:IsA("Player") then return x.Team and x.Team.Name or nil end
+	local team = x:GetAttribute("NPCTeam")
+	return type(team) == "string" and team or nil
+end
+local function friendlyFire()
+	if not Config then
+		local ok, c = pcall(require, game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+		if ok then Config = c end
+	end
+	return Config ~= nil and Config.Values.mp_friendlyfire == true
+end
+
 function Health.Setup(model, opts)
 	opts = opts or {}
 	local hum = humanoidOf(model)
@@ -215,6 +232,22 @@ function Health.Damage(model, amount, opts)
 	-- Source too, and a round-end cleanup that couldn't kill a god-moded player
 	-- would hang the round.
 	if model:GetAttribute("God") then return 0, false, nil end
+	-- AN NPC ON YOUR SIDE (spawned with a team) and you don't hurt each
+	-- other -- a stray round, a knife, a grenade -- unless mp_friendlyfire.
+	-- Players among themselves are left as they were.
+	do
+		local victim = ownerOf(model) or model
+		local by = opts.attacker
+		local npcInvolved = not victim:IsA("Player")
+			or (typeof(by) == "Instance" and not by:IsA("Player"))
+		local side = npcInvolved and teamOf(victim)
+		if side and side ~= "FFA" and teamOf(by) == side and by ~= victim and not friendlyFire() then
+			return 0, false, nil
+		end
+	end
+	-- DOWN (a last stand, below): no more harm until it is up again, or it
+	-- bleeds out (Health.Kill).
+	if model:GetAttribute("Downed") == true then return 0, false, nil end
 
 	local hp = model:GetAttribute("Health")
 	if hp == nil then
@@ -276,6 +309,17 @@ function Health.Damage(model, amount, opts)
 		damage = math.max(hp - 1, 0)
 	end
 
+	-- A LAST STAND (LastStand on the body, a game mode's: Zombies with a
+	-- teammate): a lethal hit puts it DOWN instead -- 1 health, no more harm
+	-- (above), WentDown fired; the game mode gets it up again (GetUp) or
+	-- lets it bleed out (Kill).
+	local wentDown = false
+	if newHp <= 0 and model:GetAttribute("LastStand") == true then
+		newHp = 1
+		damage = math.max(hp - 1, 0)
+		wentDown = true
+	end
+
 	model:SetAttribute("Health", newHp)
 	hum.Health = newHp
 
@@ -288,6 +332,11 @@ function Health.Damage(model, amount, opts)
 		cause = opts.cause,
 		attacker = opts.attacker,
 	}
+
+	if wentDown then
+		model:SetAttribute("Downed", true)
+		Health.WentDown:Fire(model, opts.attacker, group)
+	end
 
 	local killed = newHp <= 0
 	if killed then
@@ -351,6 +400,19 @@ function Health.Revive(model, opts)
 	Health.Setup(model, opts)
 end
 
+-- Up again from a last stand, with `hp` (half its most, by default).
+function Health.GetUp(model, hp)
+	if not model or model:GetAttribute("Dead") then return false end
+	if model:GetAttribute("Downed") ~= true then return false end
+	local maxHp = tonumber(model:GetAttribute("MaxHealth")) or 100
+	local newHp = math.clamp(tonumber(hp) or maxHp * 0.5, 1, maxHp)
+	model:SetAttribute("Downed", nil)
+	model:SetAttribute("Health", newHp)
+	local hum = humanoidOf(model)
+	if hum then hum.Health = newHp end
+	return true
+end
+
 --=====================================================================
 -- EVENTS
 --=====================================================================
@@ -359,5 +421,9 @@ end
 -- without this module knowing anything about it.
 Health.Damaged = Instance.new("BindableEvent",game.ReplicatedStorage)
 Health.Killed  = Instance.new("BindableEvent")
+-- (model, attacker, group): a body with LastStand went down instead of dying.
+Health.WentDown = Instance.new("BindableEvent")
+Health.WentDown.Name = "OnWentDown"
+Health.WentDown.Parent = game:GetService("ServerStorage")
 Health.Damaged.Name = "OnDamage"
 return Health
