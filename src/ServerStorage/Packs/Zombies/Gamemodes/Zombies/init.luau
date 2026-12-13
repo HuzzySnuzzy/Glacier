@@ -105,6 +105,7 @@ Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes 
 Config.Define("sv_zombies_laststand", true, FLAG)               -- with a teammate, a lethal hit puts you DOWN to be revived; 0: straight out
 Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down before you bleed out
 Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a teammate holds use to get you up
+Config.Define("sv_zombies_secondwind_time", 45, FLAG)           -- seconds your double has to revive your body (Second Wind)
 Config.Define("sv_zombies_bot", 0, FLAG)                        -- how many soldiers come in with the players (THE COMPANION); 0 none
 Config.Define("sv_zombies_bot_name", "", FLAG)                  -- what they are called; "" each its own name off a list
 Config.Define("sv_zombies_bot_tag", "[GLCR]", FLAG)             -- in front of their names ("" none)
@@ -176,7 +177,7 @@ local PERKS = {
 	rapidround = { name = "Rapid Round", cost = 2000, text = "fire a third faster" },
 	fleetfoot  = { name = "Fleet Foot",  cost = 2000, text = "run faster, and sprint twice as long" },
 	thirdhand  = { name = "Third Hand",  cost = 4000, text = "carry a third gun" },
-	secondwind = { name = "Second Wind", cost = 1500, text = "get back up once where you fell" },
+	secondwind = { name = "Second Wind", cost = 1500, text = "go down, and come back as your double to revive yourself" },
 }
 local PERK_ORDER = { "ironhide", "quickhands", "rapidround", "fleetfoot", "thirdhand", "secondwind" }
 local PERK_LIMIT = 4
@@ -417,6 +418,8 @@ local function applyPerks(plr)
 	pcall(G.SetModifier, plr, "zombies_perks", "MoveScale", has.fleetfoot and 1.15 or nil)
 	pcall(G.SetModifier, plr, "zombies_perks", "SprintTime", has.fleetfoot and 2 or nil)
 	pcall(G.SetClassBonus, plr, "zombies_perks", has.rapidround and { all = { speed = 0.33 } } or nil)
+	-- Second Wind: going down rather than dying, even alone (SECOND WIND).
+	if has.secondwind then pcall(G.SetLastStand, plr, true) end
 	plr:SetAttribute("ZombiePerks", table.concat(perkList(plr), ","))
 end
 
@@ -1236,6 +1239,7 @@ end
 -- Wind still brings you back where you fell).
 
 local bot = {}   -- the companion's own (THE COMPANION, below)
+local secondWind = {}   -- Second Wind's double (SECOND WIND, below)
 
 local function isPlayer(who) return typeof(who) == "Instance" and who:IsA("Player") end
 
@@ -1332,7 +1336,12 @@ end
 
 -- Where a body is: a player's, or a companion's (its feet, raised).
 local function bodyAt(who)
-	if isPlayer(who) then return positionOf(who) end
+	if isPlayer(who) then
+		-- With a double up and about, their body is where it was left.
+		local d = m and m.down[who]
+		if d and d.double then return d.double.at end
+		return positionOf(who)
+	end
 	local b = crewOf(who)
 	if b and typeof(b.npc.pos) == "Vector3" then
 		return b.npc.pos + Vector3.new(0, 1, 0)
@@ -1356,7 +1365,13 @@ end
 local function refreshLastStand()
 	local on = Config.Get("sv_zombies_laststand") ~= false and teamSize() > 1
 	for p in pairs(m.joined) do
-		if p.Parent and alive(p) then pcall(G.SetLastStand, p, on) end
+		if p.Parent and alive(p) then
+			-- Second Wind goes down even alone; a double already out does not.
+			local mine = on or (m.perks[p] or {}).secondwind == true
+			local d = m.down[p]
+			if d and d.double then mine = false end
+			pcall(G.SetLastStand, p, mine)
+		end
 	end
 	for _, b in pairs(m.crew) do
 		if botAlive(b) then pcall(G.SetLastStand, b.model, on) end
@@ -1375,7 +1390,7 @@ end
 
 -- What a teammate holds use on: over the body (kept with it as it crawls),
 -- with a red cross the others see through walls.
-local function markDown(who)
+local function markDown(who, own)
 	local part = Instance.new("Part")
 	part.Name = "Revive_" .. nameOf(who)
 	part.Size = Vector3.new(4, 3, 4)
@@ -1391,8 +1406,9 @@ local function markDown(who)
 	marker.AlwaysOnTop = true
 	marker.LightInfluence = 0
 	marker.MaxDistance = 400
-	if isPlayer(who) then
-		-- Not your own to use, nor to see.
+	if isPlayer(who) and not own then
+		-- Not your own to use, nor to see -- unless it is your body and
+		-- you are its double (Second Wind).
 		part:SetAttribute("UseNotFor", who.UserId)
 		marker.PlayerToHideFrom = who
 	end
@@ -1402,7 +1418,7 @@ local function markDown(who)
 	cross.Font = Enum.Font.GothamBlack
 	cross.TextScaled = true
 	cross.Text = "+"
-	cross.TextColor3 = Color3.fromRGB(230, 40, 40)
+	cross.TextColor3 = own and Color3.fromRGB(110, 190, 255) or Color3.fromRGB(230, 40, 40)
 	cross.TextStrokeTransparency = 0.3
 	cross.Parent = marker
 	marker.Parent = part
@@ -1418,12 +1434,18 @@ local function clearDown(who)
 		m.revives[d.part] = nil
 		d.part:Destroy()
 	end
+	if d.double then secondWind.drop(who, d.double) end
 end
 
 -- Up again: by a teammate (`by`), or by Second Wind (no `by`).
 local function getUp(who, by, health)
 	if not (m and m.down[who]) then return false end
+	local double = m.down[who].double
 	clearDown(who)
+	if double then
+		secondWind.back(who, double, by)
+		return true
+	end
 	pcall(G.GetUp, who, health)
 	if isPlayer(who) then
 		m.lastHurt[who] = GameClock.Now()
@@ -1456,6 +1478,9 @@ local function onWentDown(model)
 	m.down[who] = d
 	local crew = crewOf(who)
 	local perks = isPlayer(who) and (m.perks[who] or {}) or crew.perks
+	-- A player's Second Wind: up again at once as their double, a little way
+	-- off, to come back and revive the body they left (SECOND WIND).
+	if perks.secondwind and isPlayer(who) and secondWind.start(who, d, now) then return end
 	if perks.secondwind then
 		-- Second Wind: up again in a moment, the rest kept.
 		perks.secondwind = nil
@@ -1472,11 +1497,11 @@ local function onWentDown(model)
 		event(who, "downed", (d.selfAt or d.bleedAt) - now, d.selfAt ~= nil)
 		for p in pairs(m.joined) do
 			if p ~= who and p.Parent then
-				event(p, "note", ("%s is down -- hold use on them"):format(who.DisplayName))
+				event(p, "note", ("%s is down -- revive them!"):format(who.DisplayName))
 			end
 		end
 	else
-		bot.say(crew, "I'm down! Hold use on me!", { wait = 0.5 })
+		bot.say(crew, "I'm down! Revive me!", { wait = 0.5 })
 	end
 	bot.publish()
 end
@@ -1487,7 +1512,7 @@ local function stepDowns(now)
 	for who, d in pairs(m.down) do
 		local gone
 		if isPlayer(who) then
-			gone = not who.Parent or not alive(who) or not isDown(who)
+			gone = not who.Parent or not alive(who) or (not d.double and not isDown(who))
 		else
 			gone = not botAlive(crewOf(who))
 		end
@@ -1497,7 +1522,7 @@ local function stepDowns(now)
 			if now >= d.selfAt then getUp(who, nil, 1e6) end
 		elseif now >= d.bleedAt then
 			clearDown(who)
-			eventAll("note", ("%s bled out"):format(nameOf(who)))
+			eventAll("note", (d.double and "%s didn't get back in time" or "%s bled out"):format(nameOf(who)))
 			pcall(G.Kill, who, nil, "bleedout")
 		else
 			local at = bodyAt(who)
@@ -1588,6 +1613,159 @@ local function spotNear(near, dist, filter)
 		end
 	end
 	return near
+end
+
+--=====================================================================
+-- SECOND WIND
+--=====================================================================
+-- Down with it, you are up again at once -- as your DOUBLE, tinted blue, a
+-- short run away (in sight of where you fell, with no zombie near), with
+-- the starting pistol and grenades and nothing else: no other perks, your
+-- points as they are. Your body stays lying where you fell. Get back to it
+-- and hold use on it -- or a teammate or a soldier can -- before it bleeds
+-- out (sv_zombies_secondwind_time, 45 s), and you are back in it: where it
+-- lay, your guns and rounds as you had them, your other perks, full
+-- health; Second Wind is spent. Out of time, or killed as your double, and
+-- you are out until the next round. It works alone too: with it you go
+-- down rather than die. (The crew's own Second Wind is the plain kind: up
+-- again where they fell.)
+
+-- The body left lying: a copy of you on your back, still, where you fell.
+function secondWind.shell(puppet, floor, plr)
+	local wasArchivable = puppet.Archivable
+	puppet.Archivable = true
+	local ok, shell = pcall(function() return puppet:Clone() end)
+	puppet.Archivable = wasArchivable
+	if not (ok and shell) then return nil end
+	shell.Name = "SecondWind_" .. plr.Name
+	for name in pairs(shell:GetAttributes()) do shell:SetAttribute(name, nil) end
+	for _, tag in ipairs(CollectionService:GetTags(shell)) do CollectionService:RemoveTag(shell, tag) end
+	for _, inst in ipairs(shell:GetDescendants()) do
+		for _, tag in ipairs(CollectionService:GetTags(inst)) do CollectionService:RemoveTag(inst, tag) end
+		if inst:IsA("LuaSourceContainer") or inst:IsA("Highlight") or inst:IsA("BillboardGui")
+			or inst:IsA("Sound") or inst:IsA("ParticleEmitter") or inst:IsA("ProximityPrompt") then
+			inst:Destroy()
+		elseif inst:IsA("BasePart") then
+			inst.Anchored, inst.CanCollide, inst.CanQuery, inst.CanTouch, inst.Massless = true, false, false, false, true
+		elseif inst:IsA("Humanoid") then
+			inst.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			inst.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		end
+	end
+	local _, yaw = puppet:GetPivot():ToEulerAnglesYXZ()
+	pcall(function()
+		shell:PivotTo(CFrame.new(floor + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(90), 0, 0))
+	end)
+	shell.Parent = reviveFolder()
+	return shell
+end
+
+-- Where the double comes in: a spot 9 to 26 studs from the body, in sight
+-- of it, on a floor, with no zombie within 10 studs; else beside it.
+function secondWind.spot(from, filter)
+	local up = Vector3.new(0, 2, 0)
+	local start = math.random() * math.pi * 2
+	for _, dist in ipairs({ 26, 20, 14, 9 }) do
+		for i = 0, 7 do
+			local a = start + i * math.pi / 4
+			local floor = floorBelow(from + Vector3.new(math.cos(a) * dist, 0, math.sin(a) * dist), filter)
+			if floor and clearView(from + up, floor + up, filter) then
+				local near = false
+				for zm in pairs(m.zombies) do
+					local z = zombieAt(zm)
+					if z and (z - floor).Magnitude < 10 then near = true break end
+				end
+				if not near then return floor end
+			end
+		end
+	end
+	return spotNear(from, 4, filter)
+end
+
+-- Down with Second Wind: the double. False when it could not be (no body
+-- to copy): then it is the plain kind.
+function secondWind.start(plr, d, now)
+	local okP, puppet = pcall(G.PuppetOf, plr)
+	if not (okP and puppet) then return false end
+	local filter = viewFilter()
+	local at = positionOf(plr) or puppet:GetPivot().Position
+	local floor = floorBelow(at, filter) or (at - Vector3.new(0, 3, 0))
+	local perks = m.perks[plr] or {}
+	perks.secondwind = nil
+	local okS, saved = pcall(G.SaveInventory, plr)
+	d.double = {
+		shell = secondWind.shell(puppet, floor, plr),
+		at = floor + Vector3.new(0, 2.5, 0),
+		saved = okS and saved or nil,
+		perks = perks,
+	}
+	d.bleedAt = now + math.max(tonumber(Config.Get("sv_zombies_secondwind_time")) or 45, 5)
+	-- Up, over there, with the pistol and no perks.
+	local spot = secondWind.spot(floor, filter)
+	m.perks[plr] = {}
+	pcall(G.SetLastStand, plr, false)
+	pcall(G.GetUp, plr, 1e6)
+	task.defer(function()
+		if isDown(plr) then pcall(G.GetUp, plr, 1e6) end
+	end)
+	pcall(G.Move, plr, CFrame.new(spot + Vector3.new(0, 3, 0)))
+	for slot = 1, Inventory.SLOT_COUNT do pcall(G.ClearSlot, plr, slot) end
+	kit(plr)
+	m.lastHurt[plr] = GameClock.Now()
+	local okP2, body = pcall(G.PuppetOf, plr)
+	if okP2 and body then
+		local tint = Instance.new("Highlight")
+		tint.Name = "SecondWindDouble"
+		tint.FillColor = Color3.fromRGB(90, 170, 255)
+		tint.FillTransparency = 0.55
+		tint.OutlineColor = Color3.fromRGB(170, 220, 255)
+		tint.OutlineTransparency = 0.2
+		tint.DepthMode = Enum.HighlightDepthMode.Occluded
+		tint.Parent = body
+		d.double.tint = tint
+	end
+	plr:SetAttribute("ZombieDouble", true)
+	-- Its body's mark: yours to see and to use.
+	d.part = markDown(plr, true)
+	m.revives[d.part] = plr
+	event(plr, "double", d.bleedAt - now)
+	for p in pairs(m.joined) do
+		if p ~= plr and p.Parent then
+			event(p, "note", ("%s is down -- revive them, or they'll come back for themselves"):format(plr.DisplayName))
+		end
+	end
+	return true
+end
+
+-- The double done with, whichever way: its body, its tint.
+function secondWind.drop(plr, dbl)
+	if dbl.shell then dbl.shell:Destroy() end
+	if dbl.tint then dbl.tint:Destroy() end
+	if typeof(plr) == "Instance" and plr:IsA("Player") and plr.Parent then
+		plr:SetAttribute("ZombieDouble", nil)
+		event(plr, "double_end", nil, "gone")
+	end
+end
+
+-- Revived (by yourself or anyone): back in your body, where it lay, as you
+-- were -- your guns and rounds, your other perks -- at full health.
+function secondWind.back(plr, dbl, by)
+	if not (plr.Parent and alive(plr)) then return end
+	m.perks[plr] = dbl.perks or {}
+	if dbl.saved then pcall(G.LoadInventory, plr, dbl.saved) end
+	pcall(G.Move, plr, CFrame.new(dbl.at + Vector3.new(0, 1, 0)))
+	pcall(G.Heal, plr, 1e6)
+	applyPerks(plr)
+	refreshLastStand()
+	m.lastHurt[plr] = GameClock.Now()
+	local helper = (by and by ~= plr) and nameOf(by) or nil
+	event(plr, "double_end", helper, "back")
+	if helper then
+		eventAll("note", ("%s got %s back"):format(helper, nameOf(plr)))
+		local byCrew = crewOf(by)
+		if byCrew then bot.say(byCrew, "Back in one piece.", { wait = 0.4 }) end
+	end
+	bot.publish()
 end
 
 -- Where to stand to use something (a gun on a wall, a perk machine): the
@@ -2173,7 +2351,7 @@ function bot.think(b, now)
 	if Config.Get("sv_zombies_bot_spare_last") ~= false and m.phase == "round" and m.left == 1 then
 		local anyDown, anyUp = false, false
 		for who, d in pairs(m.down) do
-			if isPlayer(who) and not d.selfAt then anyDown = true end
+			if isPlayer(who) and not d.selfAt and not d.double then anyDown = true end
 		end
 		for p in pairs(m.joined) do
 			if p.Parent and standing(p) then anyUp = true end
@@ -3073,7 +3251,9 @@ local function onUsed(plr, inst)
 	-- A TEAMMATE DOWN: held long enough (the prompt's UseHold), up they get.
 	local downed = m.revives[inst]
 	if downed then
-		if downed ~= plr and standing(plr) then getUp(downed, plr) end
+		-- Anyone else's -- or your own body, as its double (Second Wind).
+		local dd = m.down[downed]
+		if (downed ~= plr or (dd and dd.double)) and standing(plr) then getUp(downed, plr) end
 		return
 	end
 

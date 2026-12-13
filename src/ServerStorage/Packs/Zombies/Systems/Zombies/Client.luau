@@ -759,6 +759,24 @@ function Client.Start(ctx)
 			elseif what == "revived" then
 				downBox.Visible = false
 				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
+			elseif what == "double" then
+				-- Second Wind: up as your double; your body is down back there.
+				announce("Second Wind", "Get back to your body and revive yourself", Color3.fromRGB(110, 190, 255))
+				powerupTimer("secondwind", "REVIVE YOURSELF", tonumber(a) or 45)
+				local r = running.secondwind
+				if r then
+					r.label.Size = UDim2.fromOffset(220, 30)
+					r.label.TextColor3 = Color3.fromRGB(110, 190, 255)
+				end
+			elseif what == "double_end" then
+				local r = running.secondwind
+				if r then
+					r.label:Destroy()
+					running.secondwind = nil
+				end
+				if b == "back" then
+					announce("Back in your body", a and ("thanks to " .. tostring(a)) or nil, GOOD)
+				end
 			elseif what == "down" then
 				downBox.Visible = false
 				announce("You're out", ("back when round %d starts"):format(tonumber(a) or 0), BAD)

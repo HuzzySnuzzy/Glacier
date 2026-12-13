@@ -111,8 +111,8 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   can't use anything.
 - **Out.** Bled out, or killed with nobody to get you up (alone), you are
   out until the next round starts, when everyone out comes back. Second
-  Wind gets you up by yourself, keeping your other perks, even as the last
-  one standing. Out, you watch the others (the engine's spectating: the
+  Wind sends you back as your double to revive yourself, even alone (see
+  Second Wind, below). Out, you watch the others (the engine's spectating: the
   mouse buttons or the bumpers switch who, Space or A the view), the
   companion soldiers among them. When nobody is left on their feet --
   players and soldiers alike -- the game is over: after a few seconds it
@@ -258,7 +258,21 @@ key.
 | Rapid Round | 2000 | fire a third faster (a class bonus) |
 | Fleet Foot | 2000 | run faster (`MoveScale`), and sprint twice as long (`SprintTime`) |
 | Third Hand | 4000 | carry a third gun |
-| Second Wind | 1500 | when you go down, get back up where you fell (once) |
+| Second Wind | 1500 | when you go down, you come back as your double to revive yourself (once) |
+
+**Second Wind.** Go down with it -- alone too: with it you go down rather
+than die -- and you are up again at once as your double, tinted blue, a
+short run away (in sight of where you fell, with no zombie near), with
+the starting pistol and grenades, no other perks and your points as they
+are. Your body stays lying where you fell, a blue cross over it. Get back
+to it and revive it (hold use, as on a teammate) -- or a teammate or a
+soldier can -- before the time runs out (`sv_zombies_secondwind_time`, 45
+s; REVIVE YOURSELF counts it down at the bottom), and you are back in your
+body where it lay, with your guns and rounds as you had them, your other
+perks and full health. Second Wind is spent. Out of time, or killed as
+your double, and you are out until the next round. While you are the
+double you count as on your feet. (The soldiers' Second Wind is the plain
+kind: up again where they fell.)
 
 - **The power switch.** Thrown once (hold use). The perk machines start
   working and the map's `ZombieLight`s come on. On a map with no switch,
@@ -560,6 +574,7 @@ named `Egg...`, to replace with your own models.
 | `sv_zombies_laststand` | true | with a teammate, a lethal hit puts you down to be revived (0: straight out) |
 | `sv_zombies_bleedout` | 30 | seconds down before you bleed out |
 | `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
+| `sv_zombies_secondwind_time` | 45 | seconds your double has to revive your body (Second Wind) |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |

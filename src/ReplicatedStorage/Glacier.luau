@@ -985,6 +985,11 @@ function Glacier.AmmoPool(plr)
 	return lifecycle().AmmoPool(plr) or {}
 end
 function Glacier.ClearSlot(plr, slot)     return lifecycle().ClearSlot(plr, slot) end
+-- A copy of everything a player carries (slots with their rounds, ammo
+-- pools, the slot in hand), and putting such a copy back over what they
+-- have -- a game mode lending them something for a while. Server only.
+function Glacier.SaveInventory(plr)       return lifecycle().SaveInventory(plr) end
+function Glacier.LoadInventory(plr, saved) return lifecycle().LoadInventory(plr, saved) end
 function Glacier.GetSlot(plr, slot)       return lifecycle().GetSlot(plr, slot) end
 function Glacier.ActiveSlot(plr)          return lifecycle().ActiveSlot(plr) end
 function Glacier.SetActiveSlot(plr, slot) return lifecycle().SetActiveSlot(plr, slot) end

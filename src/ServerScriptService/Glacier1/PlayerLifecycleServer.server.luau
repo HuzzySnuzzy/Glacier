@@ -839,6 +839,30 @@ function Lifecycle_API.ActiveSlot(plr)
 	return inv and inv.activeSlot or Inventory.SLOT_PRIMARY
 end
 
+-- A COPY OF WHAT THEY CARRY, to put back later (a game mode's: Zombies'
+-- Second Wind hands you a pistol for a while, then your own guns again):
+-- every slot with its rounds, the ammo pools, the slot in hand. LoadInventory
+-- puts such a copy back over whatever they have now.
+function Lifecycle_API.SaveInventory(plr)
+	local inv = inventories[plr]
+	if not inv then return nil end
+	return {
+		slots = Inventory.SerializeAll(inv),
+		pool = Inventory.SerializePool(inv),
+		active = inv.activeSlot,
+	}
+end
+
+function Lifecycle_API.LoadInventory(plr, saved)
+	if type(saved) ~= "table" or type(saved.slots) ~= "table" then return false end
+	local inv = inventoryFor(plr)
+	Inventory.ApplyAll(inv, saved.slots)
+	Inventory.ApplyPool(inv, saved.pool)
+	if saved.active then inv.activeSlot = Inventory.SlotIndex(saved.active) or inv.activeSlot end
+	pushInventory(plr)
+	return true
+end
+
 -- Read-only handle for WeaponServer: validate a FireWeapon packet's weapon
 -- against what the player is ACTUALLY holding, rather than trusting the name
 -- the client put on the wire.
