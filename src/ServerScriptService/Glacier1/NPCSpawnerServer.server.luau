@@ -140,9 +140,13 @@ pcall(function() sightParams.RespectCanCollide = true end)
 
 local function refreshSightFilter()
 	local ignore = {}
-	for _, name in ipairs({ "NPCs", "BulletFX", "WeaponDrops", "EntropyDrops" }) do
+	for _, name in ipairs({ "NPCs", "BulletFX", "WeaponDrops" }) do
 		local f = workspace:FindFirstChild(name)
 		if f then table.insert(ignore, f) end
+	end
+	-- A pack's loose things (a folder marked GlacierLoose: its drops).
+	for _, f in ipairs(workspace:GetChildren()) do
+		if f:GetAttribute("GlacierLoose") == true then table.insert(ignore, f) end
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local body = workspace:FindFirstChild(plr.UserId .. "RawBody")

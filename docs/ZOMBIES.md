@@ -134,6 +134,21 @@ The zombies are three NPC kinds, `zombie`, `zombie_runner` and
 `zombie_sprinter`, defined when the mode starts. Dress them in Dev Tools'
 NPCs tab.
 
+## Cheats
+
+The pack's own commands (its `Commands` module), with `sv_cheats 1`, and as
+a **Zombies Menu** page in the mod menu (VIP and up):
+
+| Command | |
+|---|---|
+| `zombies_points <n> [player]` | points |
+| `zombies_skip` | end this round (every zombie gone) |
+| `zombies_round <n>` | the next round to start |
+| `zombies_power` | turn the power on |
+| `zombies_doors` | open every door |
+| `zombies_perk <perk\|all> [player]` | a perk, free |
+| `zombies_boards` | every window boarded up again |
+
 ## Not here
 
 Power-ups, a random weapon box, an upgrade machine, and being downed and

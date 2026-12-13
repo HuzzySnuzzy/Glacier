@@ -29,7 +29,7 @@ Packs.FOLDERS = { "Weapons", "Items", "Maps", "Systems", "Vehicles", "Assets", "
 -- with one of these names is a pack's contents, not a pack.
 local PACK_CHILD = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
 	Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true,
-	ArmorSets = true, Materials = true, Gamemodes = true }
+	ArmorSets = true, Materials = true, Gamemodes = true, Commands = true }
 
 local plugin
 

@@ -713,9 +713,13 @@ local function solid()
 		-- Added one by one: a constructor with a nil in it (BulletFX never
 		-- exists on the server) leaves a hole, and the filter stops there.
 		local ignore = { folder }
-		for _, name in ipairs({ "BulletFX", "EntropyDrops", "WeaponDrops" }) do
+		for _, name in ipairs({ "BulletFX", "WeaponDrops" }) do
 			local f = workspace:FindFirstChild(name)
 			if f then table.insert(ignore, f) end
+		end
+		-- A pack's loose things (a folder marked GlacierLoose: its drops).
+		for _, f in ipairs(workspace:GetChildren()) do
+			if f:GetAttribute("GlacierLoose") == true and f.Name ~= "WeaponDrops" then table.insert(ignore, f) end
 		end
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local body = Glacier.RawBody(plr)

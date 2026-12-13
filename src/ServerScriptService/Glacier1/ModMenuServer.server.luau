@@ -35,6 +35,7 @@ local CollectionService = game:GetService("CollectionService")
 local TweenService      = game:GetService("TweenService")
 
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
+local PackCommands = require(ReplicatedStorage:WaitForChild("PackCommands"))
 local Glacier  = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
@@ -167,7 +168,8 @@ local function runLine(plr, line)
 	local tokens = {}
 	for t in string.gmatch(line, "%S+") do table.insert(tokens, t) end
 	local verb = tokens[1]
-	local need = verb and COMMAND_LEVEL[verb]
+	-- The engine's own, or a level a pack gave its command (its Commands module).
+	local need = verb and (COMMAND_LEVEL[verb] or PackCommands.LevelOf(verb))
 	if not need then return tell(plr, ("The menu cannot run %s."):format(tostring(verb)), true) end
 	local targetAt = TARGETS_AT[verb]
 	if targetAt and tokens[targetAt] ~= nil and need < ADMIN then need = ADMIN end

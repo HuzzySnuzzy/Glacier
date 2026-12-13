@@ -639,6 +639,7 @@ one from the console.
 | All Players | god, infinite ammo, verify / VIP / unverify everyone, kill, freeze, everyone to you or the sky, heal, respawn, blow up, take weapons, kick all |
 | Lobby / Host | gravity, timescale, jump and speed for everyone, Anti-Join, Lock Menu for Others, Pause, Fast Restart, Restart Map, End Game, Change Map, Lighting, clear drops and spawned models, respawn everyone |
 | Customization | theme, scrollbar / background / title / text colour, position (left, center, right), see-through, animations, sounds, the instructions under it, the combo, reset |
+| A pack's page | each installed pack can add one (its `Commands` module, docs/PACKS.md): **Zombies Menu** (points, rounds, perks, power, doors) and **Entropy Station** (materials, food, medical, clear builds) |
 
 What the mods are is a set of player attributes only the server sets
 (`ReplicatedStorage.PlayerMods`), read the same way by the shot on your

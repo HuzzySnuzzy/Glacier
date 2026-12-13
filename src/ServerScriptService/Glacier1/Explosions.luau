@@ -78,7 +78,7 @@ end
 
 -- What can stand between the bang and a victim: the world's solid parts --
 -- not bodies, effects, drops or other grenades.
-local IGNORE_FOLDERS = { "Grenades", "WeaponDrops", "EntropyDrops", "BulletFX", "NPCs", "Ragdolls",
+local IGNORE_FOLDERS = { "Grenades", "WeaponDrops", "BulletFX", "NPCs", "Ragdolls",
 	"Projectiles", "Ballistics", "Drones" }
 
 local function castParams()
@@ -88,6 +88,10 @@ local function castParams()
 	for _, name in ipairs(IGNORE_FOLDERS) do
 		local f = workspace:FindFirstChild(name)
 		if f then table.insert(ignore, f) end
+	end
+	-- And any folder a pack marked loose (GlacierLoose): its drops.
+	for _, f in ipairs(workspace:GetChildren()) do
+		if f:GetAttribute("GlacierLoose") == true then table.insert(ignore, f) end
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local body = Glacier.RawBody(plr)

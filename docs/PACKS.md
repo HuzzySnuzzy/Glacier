@@ -85,6 +85,8 @@ RiflePack                (Model or Folder; the name is up to you)
   MapTags                ModuleScript, optional: the tags the pack's systems read,
                            for Glacier Dev Tools (left where it is by the install)
   Sounds                 ModuleScript, optional: the pack's sound keys (Sounds, below)
+  Commands               ModuleScript, optional: its console commands and its mod menu
+                           page (Commands, below)
   Ammo                   ModuleScript, optional: ammo classes of its own (Ammo, below)
   ArmorSets              ModuleScript, optional: armour sets (docs/CLASSES.md, Armour sets)
   Materials/             Folder, optional: MaterialVariants (Materials, below)
@@ -105,6 +107,7 @@ Where each part ends up:
 | `Assets/Props/...`                  | nowhere: a library to build maps from (Dev Tools' Props tab); what's put down travels in the map. It stays on the server (an asset pack's in `ServerStorage.PackProps`) for the mod menu's Model Menu to put copies down |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
 | `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
+| `Commands` module                   | `ReplicatedStorage.PackCommandModules.<pack>`: its commands registered on the server (and, `side = "client"`, every client); its page added to the mod menu |
 | `Ammo` module                       | `ReplicatedStorage.PackAmmo.<pack>`, merged into AmmoTypes the same way |
 | `ArmorSets` module                  | `ReplicatedStorage.PackArmorSets.<pack>`, read by ArmorSets on both sides |
 | `Materials/<variant>`               | `MaterialService`, for every part in the game to use |
@@ -547,6 +550,52 @@ install would refuse, at its line. Autocomplete inside `SoundKeyAt("` offers
 the packs' keys, labelled with their pack; and a pack's code that plays
 another pack's key is warned about -- it is only there while that pack is
 installed. A door whose `MoverSound*` names no key is found too.
+
+## Commands
+
+A pack's own console commands -- and its page in the mod menu -- belong in
+the pack, not the engine: a ModuleScript named **`Commands`** at the pack's
+root (`ReplicatedStorage.PackCommands` reads it).
+
+```lua
+return {
+	commands = {
+		zombies_points = {
+			help = "give points: zombies_points 5000 [player]",
+			args = { "number", "string?" },   -- Config.Command's arg types
+			cheat = true,                     -- needs sv_cheats
+			level = "VIP",                    -- least mod menu level to run it from the menu (Admin)
+			side = "server",                  -- or "client": runs on the player's own screen
+			run = function(ctx, amount, name) ... return true end,
+		},
+	},
+	-- Commands the pack defines in its system: the menu may run them at these levels.
+	levels = { entropy_give = "VIP" },
+	-- Its page on the mod menu's main page.
+	menu = {
+		title = "Zombies Menu", level = "VIP",
+		items = {
+			{ label = "+10,000 Points", run = "zombies_points 10000" },
+			{ label = "Power", run = "zombies_power", on = function(player) return ... end },  -- ON/OFF
+			{ label = "Rounds", items = { ... } },                                            -- a submenu
+			{ label = "Here only", run = function(player) ... end },                          -- on the screen
+		},
+	},
+}
+```
+
+- **Names** are letters, digits and `_`, up to 48. One the engine (or an
+  earlier pack) already has is refused and reported, never replaced, so a
+  pack cannot break `god` or `give`. Prefix yours with the pack's name.
+- **The help** says which pack a command came from (`help`, `find`).
+- **Both sides require it**: keep anything only the server may touch
+  inside the `run` functions (the Zombies pack finds its game mode there).
+- **The mod menu** lists each pack's page on its main page, for players at
+  the page's `level` or above. Every item runs a console line, which the
+  server checks against the command's `level`.
+- A system can still call `Config.Command` itself (Entropy Station's
+  `entropy_give` does, to reach its bags); `levels` puts such a command on
+  the menu.
 
 ## Vehicles
 

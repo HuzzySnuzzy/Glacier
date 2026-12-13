@@ -233,10 +233,13 @@ local function scorchParams()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore = { folder() }
-	for _, name in ipairs({ "NPCs", "Ragdolls", "WeaponDrops", "EntropyDrops", "Grenades",
+	for _, name in ipairs({ "NPCs", "Ragdolls", "WeaponDrops", "Grenades",
 		"Projectiles", "Ballistics", "Drones", "Turrets" }) do
 		local f = Workspace:FindFirstChild(name)
 		if f then table.insert(ignore, f) end
+	end
+	for _, f in ipairs(Workspace:GetChildren()) do
+		if f:GetAttribute("GlacierLoose") == true and f.Name ~= "WeaponDrops" then table.insert(ignore, f) end
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local body = Workspace:FindFirstChild(plr.UserId .. "RawBody")

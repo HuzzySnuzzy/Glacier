@@ -1247,4 +1247,87 @@ function Zombies.Status()
 	return ("round %d, %s, %d left, %d on the map"):format(m.round, m.phase, m.left, zombieCount())
 end
 
+--=====================================================================
+-- FOR THE PACK'S COMMANDS (Commands.luau: zombies_points and the rest)
+--=====================================================================
+-- Each returns true, or false and why.
+
+Zombies.Cheat = {}
+
+local function running()
+	if not m then return false, "Zombies is not running (gamemode Zombies)" end
+	return true
+end
+
+function Zombies.Cheat.Points(plr, n)
+	local ok, why = running()
+	if not ok then return ok, why end
+	n = math.floor(tonumber(n) or 0)
+	if m.points[plr] == nil then m.joined[plr] = true end
+	earn(plr, n, "cheat")
+	return true
+end
+
+-- Every zombie gone and the round over: the next starts after the break.
+function Zombies.Cheat.Skip()
+	local ok, why = running()
+	if not ok then return ok, why end
+	clearZombies()
+	m.spawned = m.total
+	m.left = 0
+	return true
+end
+
+-- The next round to start is `n`.
+function Zombies.Cheat.Round(n)
+	local ok, why = running()
+	if not ok then return ok, why end
+	n = math.clamp(math.floor(tonumber(n) or 1), 1, 999)
+	m.round = n - 1
+	publishState()
+	if m.phase == "round" then Zombies.Cheat.Skip() end
+	return true
+end
+
+function Zombies.Cheat.Power()
+	local ok, why = running()
+	if not ok then return ok, why end
+	if not m.power then
+		setPower(true)
+		eventAll("power", "the console")
+	end
+	return true
+end
+
+function Zombies.Cheat.Doors()
+	local ok, why = running()
+	if not ok then return ok, why end
+	for _, d in pairs(m.doors) do
+		if not d.open then openDoor(d) end
+	end
+	return true
+end
+
+function Zombies.Cheat.Perk(plr, id)
+	local ok, why = running()
+	if not ok then return ok, why end
+	local ids = {}
+	if id == "all" then ids = PERK_ORDER else ids = { string.lower(tostring(id)) } end
+	m.perks[plr] = m.perks[plr] or {}
+	for _, perk in ipairs(ids) do
+		if not PERKS[perk] then return false, ("no perk %s (%s, or all)"):format(tostring(perk), table.concat(PERK_ORDER, ", ")) end
+		m.perks[plr][perk] = true
+	end
+	applyPerks(plr)
+	if m.perks[plr].ironhide then pcall(G.Heal, plr, 250) end
+	return true
+end
+
+function Zombies.Cheat.Boards()
+	local ok, why = running()
+	if not ok then return ok, why end
+	for _, w in pairs(m.windows) do resetWindow(w) end
+	return true
+end
+
 return Zombies

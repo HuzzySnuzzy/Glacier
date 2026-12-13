@@ -85,7 +85,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true }
 
 -- GAME MODES (Gamemodes/<Name>): ModuleScripts put in Glacier1.Gamemode,
 -- where `gamemode <Name>` (and mp_gamemode) finds them. The engine's own
@@ -120,6 +120,28 @@ ensureFolder(ReplicatedStorage, "Vehicles")
 local systemsFolder = ensureFolder(ReplicatedStorage, "PackSystems")
 -- Packs' sound keys, one module each, merged by SoundKeys on both sides.
 local soundsFolder = ensureFolder(ReplicatedStorage, SoundKeys.PACK_FOLDER)
+
+-- A pack's Commands module (console commands and its mod menu page:
+-- ReplicatedStorage.PackCommands): in under the pack's name; the server
+-- registers its commands as it arrives, each client its own.
+local PackCommands = require(ReplicatedStorage:WaitForChild("PackCommands"))
+local commandsFolder = ensureFolder(ReplicatedStorage, PackCommands.FOLDER)
+local commandsOrder = 0
+PackCommands.Start("server")
+
+local function installCommands(module, pack)
+	if not module:IsA("ModuleScript") then
+		table.insert(pack.notes, ("ignored Commands (%s) -- a pack's commands are a ModuleScript"):format(module.ClassName))
+		return
+	end
+	local existing = commandsFolder:FindFirstChild(pack.name)
+	if existing then existing:Destroy() end
+	commandsOrder += 1
+	module.Name = pack.name
+	module:SetAttribute("Pack", pack.name)
+	module:SetAttribute("Order", commandsOrder)
+	module.Parent = commandsFolder
+end
 local soundOrder = 0
 
 -- A pack's Sounds module, in under the pack's name; then merged at once, so
@@ -571,6 +593,8 @@ local function install(root, source)
 			installKinds(child, pack)
 		elseif child.Name == "Sounds" then
 			installSounds(child, pack)
+		elseif child.Name == "Commands" then
+			installCommands(child, pack)
 		elseif child.Name == "Ammo" then
 			installAmmo(child, pack)
 		elseif child.Name == "ArmorSets" then
@@ -592,7 +616,7 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials and PackInfo")
 				:format(child.Name))
 		end
 	end

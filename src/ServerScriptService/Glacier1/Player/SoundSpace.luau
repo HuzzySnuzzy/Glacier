@@ -52,7 +52,7 @@ local ON_FACE = 0.06         -- this near a part's face counts as in it
 
 -- Workspace folders whose parts never stand in a sound's way.
 local SILENT_FOLDERS = {
-	NPCs = true, BulletFX = true, WeaponDrops = true, EntropyDrops = true, Ragdolls = true,
+	NPCs = true, BulletFX = true, WeaponDrops = true, Ragdolls = true,
 	Drones = true, Turrets = true, Grenades = true, Projectiles = true, Ballistics = true,
 	GlacierAudioAnchors = true,
 }
@@ -79,6 +79,9 @@ local function refreshFilter()
 	for name in pairs(SILENT_FOLDERS) do
 		local f = Workspace:FindFirstChild(name)
 		if f then table.insert(list, f) end
+	end
+	for _, f in ipairs(Workspace:GetChildren()) do
+		if f:GetAttribute("GlacierLoose") == true and not SILENT_FOLDERS[f.Name] then table.insert(list, f) end
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local body = Workspace:FindFirstChild(plr.UserId .. "RawBody")
@@ -213,7 +216,7 @@ local function quiet(d)
 	if not d:IsA("BasePart") or d:IsA("Terrain") then return end
 	local top = topOf(d)
 	local silent = top ~= nil and (top == Workspace.CurrentCamera or SILENT_FOLDERS[top.Name] == true
-		or string.sub(top.Name, -7) == "RawBody")
+		or top:GetAttribute("GlacierLoose") == true or string.sub(top.Name, -7) == "RawBody")
 	if not silent and not d.CanCollide and d.Transparency >= 0.95 then silent = true end
 	if silent then pcall(function() d.AudioCanCollide = false end) end
 end

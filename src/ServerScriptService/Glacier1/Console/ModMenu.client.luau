@@ -2044,6 +2044,54 @@ function Pages.settings()
 	} }
 end
 
+--=====================================================================
+-- PACKS' PAGES
+--=====================================================================
+-- A pack adds its own page with a Commands module (ReplicatedStorage.
+-- PackCommands): its items run console lines -- its own commands -- which
+-- the server checks against the level the pack gave each.
+
+local PackCommands = require(ReplicatedStorage:WaitForChild("PackCommands"))
+
+local function packItems(list)
+	local items = {}
+	for _, it in ipairs(type(list) == "table" and list or {}) do
+		if type(it) == "table" then
+			local label = tostring(it.label or "?")
+			if type(it.items) == "table" then
+				local inner = it.items
+				table.insert(items, sub(label, function() return { title = label, items = packItems(inner) } end))
+			elseif type(it.run) == "string" then
+				local line = it.run
+				if type(it.on) == "function" then
+					local on = it.on
+					table.insert(items, toggle(label, function()
+						local ok, v = pcall(on, plr)
+						return ok and v == true
+					end, function(now)
+						exec(line)
+						say(label, now)
+					end))
+				else
+					table.insert(items, action(label, function()
+						exec(line)
+						say(label)
+					end))
+				end
+			elseif type(it.run) == "function" then
+				-- Runs here, on this screen.
+				local fn = it.run
+				table.insert(items, action(label, function()
+					local ok, why = pcall(fn, plr)
+					if not ok then feed(('<font color="%s">%s</font>'):format(BAD, tostring(why))) end
+				end))
+			end
+		end
+	end
+	if #items == 0 then table.insert(items, action("(nothing here)", function() end)) end
+	return items
+end
+
 -- Each page with the least level it needs; the server checks again.
 function Pages.main()
 	local items = {}
@@ -2065,6 +2113,12 @@ function Pages.main()
 	add(ADMIN, sub("Players Menu", Pages.players))
 	add(ADMIN, sub("All Players Menu", Pages.allPlayers))
 	add(ADMIN, sub("Lobby / Host Menu", Pages.lobby))
+	-- Then every installed pack's own page.
+	local okMenus, menus = pcall(PackCommands.Menus)
+	for _, m in ipairs(okMenus and menus or {}) do
+		local entry = m
+		add(entry.level, sub(entry.title, function() return { title = entry.title, items = packItems(entry.items) } end))
+	end
 	add(VERIFIED, sub("Menu Customization", Pages.settings))
 	add(VERIFIED, action("Close Menu", function() menu.close() end))
 	return { title = "Main Menu", items = items }

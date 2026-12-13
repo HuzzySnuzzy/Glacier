@@ -83,6 +83,9 @@ ServerDebug.Init()
 Vehicle.Init()
 -- Last: a pack system's client half may reach for any module above.
 PackSystems.Init()
+-- Packs' own console commands that run on this screen (a pack's Commands
+-- module, side = "client"); the server registers the rest.
+require(ReplicatedStorage:WaitForChild("PackCommands")).Start("client")
 --=====================================================================
 -- Lifecycle helpers (shared by loadhere / unload)
 --=====================================================================
