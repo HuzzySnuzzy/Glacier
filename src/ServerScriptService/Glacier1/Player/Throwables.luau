@@ -268,8 +268,10 @@ local function begin(source)
 		quick = slot ~= State.activeSlot, returnSlot = State.activeSlot,
 		phase = "swap", swapStarted = now(),
 	}
+	State.throwBusy = true
 	if cur.quick then
-		Input.SelectSlot(slot)
+		-- Into the hands for the throw, though a grenade can't be held.
+		Input.SelectSlot(slot, true)
 	elseif now() >= (State.equipEndTime or 0) then
 		startPull()
 	end
@@ -285,6 +287,7 @@ end
 local wasAttack, wasAlt = false, false
 
 local function step()
+	State.throwBusy = cur ~= nil
 	-- The trigger, with a grenade in your hands.
 	local attack, alt = Input.IsDown("+attack"), Input.IsDown("+attack2")
 	if not cur and not Input.IsModal() and cfgOf(State.currentWeaponStats) then

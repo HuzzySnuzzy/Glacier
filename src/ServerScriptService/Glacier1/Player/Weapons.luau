@@ -810,7 +810,8 @@ function Weapons.Update()
 	-- Put there by the server (a pickup into empty hands, a give): it is
 	-- thrown, not held (Input.Holdable, sv_hold_throwables) -- back to the
 	-- last thing that can be held, or hands down.
-	if Input.Holdable and State.activeSlot and State.activeSlot > 0 and not Input.Holdable(State.activeSlot) then
+	if Input.Holdable and State.activeSlot and State.activeSlot > 0 and not Input.Holdable(State.activeSlot)
+		and not State.throwBusy then
 		local last = State.lastSlot
 		if not (last and last > 0 and Input.SelectSlot(last)) then Input.SelectSlot(0) end
 	end

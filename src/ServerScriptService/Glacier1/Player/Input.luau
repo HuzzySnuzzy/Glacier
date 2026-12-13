@@ -467,8 +467,10 @@ Input.Holdable = holdable
 -- Every way the held slot changes goes through here, so "last slot" always
 -- means the one you were holding before this one. False when it can't be
 -- held (a grenade).
-local function selectSlot(index)
-	if not holdable(index) then return false end
+-- `force`: even a slot that can't be held (a grenade, for the moment a throw
+-- takes: Throwables' quick throw).
+local function selectSlot(index, force)
+	if not force and not holdable(index) then return false end
 	if index ~= State.activeSlot then State.lastSlot = State.activeSlot end
 	State.activeSlot = index
 	return true
