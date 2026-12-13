@@ -701,7 +701,9 @@ seconds. **T** talks to everyone, **Y** to your team (`messagemode`,
 every message through TextChatService, so filtering, flood checks and
 blocking work as they always did; only the drawing is Glacier's, and
 nothing a player types is ever shown as rich text. `cl_chat 0` brings
-Roblox's own window back.
+Roblox's own window back. It needs the place on TextChatService
+(TextChatService > ChatVersion). The Rojo project sets that; a place still
+on the legacy chat says so once in the console and leaves T quiet.
 
 ^ codes colour and animate the rest of a message:
 

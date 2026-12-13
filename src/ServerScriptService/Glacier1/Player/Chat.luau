@@ -673,15 +673,21 @@ end
 --=====================================================================
 
 local function defineCommands()
-	local function offReason()
-		if Config.Values.cl_chat == false then return "Glacier chat is off (cl_chat 0)." end
-		return "Glacier chat is off: this place uses Roblox's legacy chat (TextChatService > ChatVersion)."
+	-- Why T does nothing, said ONCE a session (each press saying it again
+	-- filled the console); after that the key is just quiet. Roblox's own
+	-- chat, where Glacier's is off, still opens with its own key (/).
+	local told = false
+	local function off()
+		if told then return true end
+		told = true
+		if Config.Values.cl_chat == false then return false, "Glacier chat is off (cl_chat 0)." end
+		return false, "Glacier chat is off: this place uses Roblox's legacy chat. Set TextChatService > ChatVersion to TextChatService (the project file does)."
 	end
 	Config.Command("messagemode", {
 		args = {},
 		help = "open chat to say something to everyone (T)",
 		run = function()
-			if not active then return false, offReason() end
+			if not active then return off() end
 			setOpen(true, false)
 			return true
 		end,
@@ -690,7 +696,7 @@ local function defineCommands()
 		args = {},
 		help = "open chat to say something to your team (Y)",
 		run = function()
-			if not active then return false, offReason() end
+			if not active then return off() end
 			setOpen(true, true)
 			return true
 		end,
@@ -730,7 +736,7 @@ function Chat.Init()
 	apply()
 	Config.OnChange("cl_chat", apply)
 	if not usingTextChat() then
-		warn("[Chat] this place uses Roblox's legacy chat; Glacier chat needs TextChatService (Game Settings > Chat).")
+		warn("[Chat] this place uses Roblox's legacy chat; Glacier chat needs TextChatService (TextChatService > ChatVersion; Rojo's project sets it).")
 	end
 
 	TextChatService.MessageReceived:Connect(function(message)
