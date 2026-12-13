@@ -6,6 +6,7 @@
 --   bottom right  your points (and everyone else's above), with each gain
 --                 or spend floating up beside them -- above the ammo
 --   above them    your perks
+--   over heads    everyone else's name, and the companion's (red when down)
 --   the menu      a "Zombies" button: the lobby (the engine's Packs page on
 --                 Zombies) -- pick a map, and the host or an admin starts it
 --   the middle    round starts and ends, the power coming on, being down,
@@ -41,6 +42,18 @@ local PERK_COLOURS = {
 	rapidround = Color3.fromRGB(240, 170, 40), fleetfoot = Color3.fromRGB(70, 170, 255),
 	thirdhand = Color3.fromRGB(150, 90, 220), secondwind = Color3.fromRGB(240, 240, 240),
 }
+
+-- NAMES OVER HEADS, as Call of Duty's zombies has them: each other
+-- player's in a colour of their own (by when they joined), the
+-- companion's in grey -- seen through walls, so you can find each other --
+-- and red while they are down.
+local NAME_COLOURS = {
+	Color3.fromRGB(255, 255, 255), Color3.fromRGB(110, 170, 255),
+	Color3.fromRGB(255, 220, 90), Color3.fromRGB(120, 230, 120),
+}
+local NAME_BOT = Color3.fromRGB(200, 200, 190)
+local NAME_DOWN = Color3.fromRGB(255, 70, 60)
+local BOT_KIND = "zombies_survivor"
 
 -- The cues, as engine sound keys: swap any for your own.
 local CUE = { round = "power_down", roundover = "power_up", power = "power_up", perk = "power_switch", over = "death" }
@@ -264,10 +277,97 @@ function Client.Start(ctx)
 		end
 	end
 
+	-- ---- names over heads ----
+	local nameFolder = Instance.new("Folder")
+	nameFolder.Name = "ZombiesNames"
+	nameFolder.Parent = plr:WaitForChild("PlayerGui")
+	local nameTags = {}   -- [body model] = { gui, label }
+
+	local function tagFor(model)
+		local tag = nameTags[model]
+		if tag and tag.gui.Parent then return tag end
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "Name"
+		bb.Size = UDim2.fromOffset(220, 24)
+		bb.StudsOffset = Vector3.new(0, 1.9, 0)
+		bb.AlwaysOnTop = true
+		bb.LightInfluence = 0
+		bb.MaxDistance = 160
+		bb.ResetOnSpawn = false
+		local l = label(bb, {
+			Size = UDim2.fromScale(1, 1), TextSize = 17, Font = TEXT_FONT,
+			TextStrokeTransparency = 0.35,
+		})
+		bb.Parent = nameFolder
+		tag = { gui = bb, label = l }
+		nameTags[model] = tag
+		return tag
+	end
+
+	local function show(model, text, colour, seen)
+		local head = model:FindFirstChild("Head")
+		if not head then return end
+		local tag = tagFor(model)
+		tag.gui.Adornee = head
+		tag.label.Text = text
+		tag.label.TextColor3 = colour
+		tag.gui.Enabled = true
+		seen[model] = true
+	end
+
+	local function paintNames(on)
+		local seen = {}
+		if on then
+			-- Players: a colour each, in the order they are in the game.
+			local others = {}
+			for _, p in ipairs(Players:GetPlayers()) do
+				if type(p:GetAttribute("ZombiePoints")) == "number" then table.insert(others, p) end
+			end
+			for i, p in ipairs(others) do
+				if p ~= plr then
+					local body = workspace:FindFirstChild(p.UserId .. "RawBody")
+					local puppet = body and body:FindFirstChild("Puppet")
+					if puppet and puppet:GetAttribute("Dead") ~= true then
+						local down = p:GetAttribute("Downed") == true or puppet:GetAttribute("Downed") == true
+						show(puppet, p.DisplayName, down and NAME_DOWN or NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1], seen)
+					end
+				end
+			end
+			-- The companion, by its kind, with the name the server gives it.
+			local raw = ReplicatedStorage:GetAttribute("ZombiesBot")
+			local botName = type(raw) == "string" and string.match(raw, "^(.-)|") or nil
+			local npcs = botName and workspace:FindFirstChild("NPCs")
+			if npcs then
+				for _, body in ipairs(npcs:GetChildren()) do
+					local puppet = body:FindFirstChild("Puppet")
+					if puppet and puppet:GetAttribute("NPC") == BOT_KIND and puppet:GetAttribute("Dead") ~= true then
+						show(puppet, botName, puppet:GetAttribute("Downed") == true and NAME_DOWN or NAME_BOT, seen)
+					end
+				end
+			end
+		end
+		for model, tag in pairs(nameTags) do
+			if not seen[model] then
+				if model.Parent and on then
+					tag.gui.Enabled = false
+				else
+					tag.gui:Destroy()
+					nameTags[model] = nil
+				end
+			end
+		end
+	end
+
 	local slow = 0
+	local nameAt = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local on = ReplicatedStorage:GetAttribute("ZombiesActive") == true
 		gui.Enabled = on
+		nameAt += dt
+		if nameAt > 0.2 then
+			nameAt = 0
+			paintNames(on)
+		end
 		if not on then return end
 		local r = tonumber(ReplicatedStorage:GetAttribute("ZombiesRound")) or 0
 		if r ~= shownRound then

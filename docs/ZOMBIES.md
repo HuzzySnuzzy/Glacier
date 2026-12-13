@@ -131,7 +131,11 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 | A board put back | 10 (500 a round at most) |
 
 The HUD shows your points bottom right, with each gain or spend floating up
-beside them. Everyone else's points are listed above yours. Hold Tab and
+beside them. Everyone else's points are listed above yours. Everyone
+else's name floats over their head, as in Call of Duty's zombies, in a
+colour of their own (white, blue, yellow, green, by the order they're in
+the game), and the companion's in grey. Names show through walls (up to 160
+studs) so you can find each other, and turn red while someone is down. Hold Tab and
 the scoreboard ranks everyone by points, with kills and downs beside them.
 
 ## What to spend them on
