@@ -65,6 +65,7 @@ Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each p
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- the first of these that is installed
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
+Config.Define("sv_zombies_hidden_spawns", true, FLAG)            -- a zombie only comes in at a spawn no player can see; 0: any of them
 Config.Define("sv_zombies_stranded", 12, FLAG)                  -- seconds one stands lost (can't reach you, can't see you) before it comes back from a spawn; 0 never
 Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes back after a few seconds unhurt
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
@@ -860,9 +861,99 @@ local function openSpawns()
 	return list
 end
 
+-- SEEN: whether any living player can see a spot -- from their eyes to it
+-- at a zombie's waist and head, through what can be seen through (glass, a
+-- clip, a window's pane: Transparency 0.5 or more), past bodies and drops.
+local seeParams = RaycastParams.new()
+seeParams.FilterType = Enum.RaycastFilterType.Exclude
+seeParams.IgnoreWater = true
+
+local function viewFilter()
+	local list = {}
+	for _, name in ipairs({ "NPCs", "Ragdolls", "BulletFX", "WeaponDrops" }) do
+		local folder = workspace:FindFirstChild(name)
+		if folder then table.insert(list, folder) end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local ok, body = pcall(G.BodyOf, p, "player")
+		if ok and typeof(body) == "Instance" then table.insert(list, body) end
+	end
+	return list
+end
+
+local function clearView(from, to, filter)
+	local skip = table.clone(filter)
+	local origin = from
+	for _ = 1, 8 do
+		local delta = to - origin
+		if delta.Magnitude < 0.5 then return true end
+		seeParams.FilterDescendantsInstances = skip
+		local hit = workspace:Raycast(origin, delta, seeParams)
+		if not hit then return true end
+		local inst = hit.Instance
+		if inst:IsA("BasePart") and inst.Transparency < 0.5 and inst ~= workspace.Terrain then return false end
+		if inst == workspace.Terrain then return false end
+		table.insert(skip, inst)
+		origin = hit.Position
+	end
+	return false
+end
+
+local function seenByAnyone(at, players, filter)
+	for _, p in ipairs(players) do
+		local pos = positionOf(p)
+		if pos and (pos - at).Magnitude < 300 then
+			local eye = pos + Vector3.new(0, 1.6, 0)
+			if clearView(eye, at + Vector3.new(0, 3, 0), filter) or clearView(eye, at + Vector3.new(0, 5.5, 0), filter) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function pickSpawn()
 	local list = openSpawns()
 	if #list == 0 then return nil end
+	-- OUT OF SIGHT (sv_zombies_hidden_spawns): only where no one can see a
+	-- zombie appear -- the near spawns first, then any. Everywhere in view
+	-- (someone out in the open with every spawn in sight): none for a few
+	-- seconds, then the one furthest from everyone, so a round can't stall.
+	if Config.Get("sv_zombies_hidden_spawns") ~= false then
+		local players = livingPlayers()
+		local filter = viewFilter()
+		local hidden, hiddenNear = {}, {}
+		for _, s in ipairs(list) do
+			if not seenByAnyone(s.part.Position, players, filter) then
+				table.insert(hidden, s)
+				for _, p in ipairs(players) do
+					local at = positionOf(p)
+					if at and (at - s.part.Position).Magnitude < 140 then
+						table.insert(hiddenNear, s)
+						break
+					end
+				end
+			end
+		end
+		local now = GameClock.Now()
+		if #hidden > 0 then
+			m.allSeenSince = nil
+			local from = #hiddenNear > 0 and hiddenNear or hidden
+			return from[math.random(1, #from)]
+		end
+		m.allSeenSince = m.allSeenSince or now
+		if now - m.allSeenSince < 6 then return nil end
+		local best, bestD = nil, -1
+		for _, s in ipairs(list) do
+			local nearest = math.huge
+			for _, p in ipairs(players) do
+				local at = positionOf(p)
+				if at then nearest = math.min(nearest, (at - s.part.Position).Magnitude) end
+			end
+			if nearest > bestD then best, bestD = s, nearest end
+		end
+		return best
+	end
 	local near = {}
 	local players = livingPlayers()
 	for _, s in ipairs(list) do

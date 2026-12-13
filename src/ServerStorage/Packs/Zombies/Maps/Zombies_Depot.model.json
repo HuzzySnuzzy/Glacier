@@ -4828,6 +4828,1516 @@
    }
   },
   {
+   "name": "Cover_OfficeNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -8.0,
+       4.5,
+       -25.5
+      ],
+      "orientation": [
+       [
+        1.0,
+        0,
+        0.0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.0,
+        0,
+        1.0
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_OfficeNorth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -11.5,
+       0.04,
+       -27.75
+      ],
+      "orientation": [
+       [
+        0.5407575913134987,
+        0,
+        -0.8411784753765535
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.8411784753765535,
+        0,
+        0.5407575913134987
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_OfficeNorth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     13.686265262597473
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -11.5,
+       0.04,
+       -21.8
+      ],
+      "orientation": [
+       [
+        0.7264684169547158,
+        0,
+        0.6871998538760826
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.6871998538760826,
+        0,
+        0.7264684169547158
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_OfficeNorthWest",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -26.873,
+       4.5,
+       -20.764
+      ],
+      "orientation": [
+       [
+        0.7190284314566827,
+        0,
+        0.694980657829369
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.694980657829369,
+        0,
+        0.7190284314566827
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_OfficeNorthWest_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -30.953,
+       0.04,
+       -19.95
+      ],
+      "orientation": [
+       [
+        0.9734228528495418,
+        0,
+        -0.22901517318784675
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.22901517318784675,
+        0,
+        0.9734228528495418
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_OfficeNorthWest_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     27.50684849353175
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -19.953,
+       0.04,
+       -17.0
+      ],
+      "orientation": [
+       [
+        -0.09166103359853925,
+        0,
+        0.9957902665318874
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.9957902665318874,
+        0,
+        -0.09166103359853925
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_OfficeNorthWest_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     21.675153517981638
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -27.503,
+       0.04,
+       -7.95
+      ],
+      "orientation": [
+       [
+        0.8747935712294878,
+        0,
+        0.48449582839851063
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.48449582839851063,
+        0,
+        0.8747935712294878
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_OfficeSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       8.0,
+       4.5,
+       25.5
+      ],
+      "orientation": [
+       [
+        -1.0,
+        0,
+        1.2246467991473532e-16
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -1.2246467991473532e-16,
+        0,
+        -1.0
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_OfficeSouth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       11.5,
+       0.04,
+       27.75
+      ],
+      "orientation": [
+       [
+        -0.5407575913134987,
+        0,
+        0.8411784753765535
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.8411784753765535,
+        0,
+        -0.5407575913134987
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_OfficeSouth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     13.686265262597473
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       11.5,
+       0.04,
+       21.8
+      ],
+      "orientation": [
+       [
+        -0.7264684169547156,
+        0,
+        -0.6871998538760826
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.6871998538760826,
+        0,
+        -0.7264684169547156
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_OfficeWest",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -31.5,
+       4.5,
+       0.0
+      ],
+      "orientation": [
+       [
+        6.123233995736766e-17,
+        0,
+        1.0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -1.0,
+        0,
+        6.123233995736766e-17
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_OfficeWest_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -33.75,
+       0.04,
+       3.5
+      ],
+      "orientation": [
+       [
+        0.8411784753765535,
+        0,
+        0.5407575913134988
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.5407575913134988,
+        0,
+        0.8411784753765535
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_OfficeWest_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     14.434349546269315
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -27.3,
+       0.04,
+       3.5
+      ],
+      "orientation": [
+       [
+        -0.6401843996644799,
+        0,
+        0.7682212795973757
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.7682212795973757,
+        0,
+        -0.6401843996644799
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_WorkshopEast",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       135.5,
+       4.5,
+       0.0
+      ],
+      "orientation": [
+       [
+        6.123233995736766e-17,
+        0,
+        -1.0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        1.0,
+        0,
+        6.123233995736766e-17
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_WorkshopEast_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       137.75,
+       0.04,
+       -3.5
+      ],
+      "orientation": [
+       [
+        -0.8411784753765534,
+        0,
+        -0.5407575913134989
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.5407575913134989,
+        0,
+        -0.8411784753765534
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_WorkshopEast_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     14.43434954626932
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       131.3,
+       0.04,
+       -3.5
+      ],
+      "orientation": [
+       [
+        0.6401843996644796,
+        0,
+        -0.7682212795973761
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.7682212795973761,
+        0,
+        0.6401843996644796
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_WorkshopNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104.0,
+       4.5,
+       -29.5
+      ],
+      "orientation": [
+       [
+        1.0,
+        0,
+        0.0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.0,
+        0,
+        1.0
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_WorkshopNorth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       100.5,
+       0.04,
+       -31.75
+      ],
+      "orientation": [
+       [
+        0.5407575913134987,
+        0,
+        -0.8411784753765535
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.8411784753765535,
+        0,
+        0.5407575913134987
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_WorkshopNorth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     14.434349546269315
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       100.5,
+       0.04,
+       -25.3
+      ],
+      "orientation": [
+       [
+        0.7682212795973759,
+        0,
+        0.6401843996644799
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.6401843996644799,
+        0,
+        0.7682212795973759
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_WorkshopSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       110.0,
+       4.5,
+       29.5
+      ],
+      "orientation": [
+       [
+        -1.0,
+        0,
+        1.2246467991473532e-16
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -1.2246467991473532e-16,
+        0,
+        -1.0
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_WorkshopSouth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       113.5,
+       0.04,
+       31.75
+      ],
+      "orientation": [
+       [
+        -0.5407575913134987,
+        0,
+        0.8411784753765535
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.8411784753765535,
+        0,
+        -0.5407575913134987
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_WorkshopSouth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     14.434349546269315
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       113.5,
+       0.04,
+       25.3
+      ],
+      "orientation": [
+       [
+        -0.7682212795973756,
+        0,
+        -0.64018439966448
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.64018439966448,
+        0,
+        -0.7682212795973756
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_YardNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52.0,
+       4.5,
+       -43.5
+      ],
+      "orientation": [
+       [
+        1.0,
+        0,
+        0.0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.0,
+        0,
+        1.0
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_YardNorth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       48.5,
+       0.04,
+       -45.75
+      ],
+      "orientation": [
+       [
+        0.5407575913134987,
+        0,
+        -0.8411784753765535
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.8411784753765535,
+        0,
+        0.5407575913134987
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_YardNorth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     14.434349546269315
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       48.5,
+       0.04,
+       -39.3
+      ],
+      "orientation": [
+       [
+        0.7682212795973759,
+        0,
+        0.6401843996644799
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.6401843996644799,
+        0,
+        0.7682212795973759
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_YardNorthEast",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       66.151,
+       4.5,
+       -43.669
+      ],
+      "orientation": [
+       [
+        0.517985720951016,
+        0,
+        -0.8553892639558064
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.8553892639558064,
+        0,
+        0.517985720951016
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_YardNorthEast_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.821658488546621
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       66.262,
+       0.04,
+       -47.828
+      ],
+      "orientation": [
+       [
+        -0.43943032611155974,
+        0,
+        -0.8982766770285691
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.8982766770285691,
+        0,
+        -0.43943032611155974
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_YardNorthEast_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     21.463088264935532
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       57.262,
+       0.04,
+       -42.378
+      ],
+      "orientation": [
+       [
+        0.810372297275093,
+        0,
+        -0.5859153008832321
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.5859153008832321,
+        0,
+        0.810372297275093
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Cover_YardSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     9,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       44.0,
+       4.5,
+       43.5
+      ],
+      "orientation": [
+       [
+        -1.0,
+        0,
+        1.2246467991473532e-16
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -1.2246467991473532e-16,
+        0,
+        -1.0
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Path_YardSouth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     11.82165848854662
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       47.5,
+       0.04,
+       45.75
+      ],
+      "orientation": [
+       [
+        -0.5407575913134987,
+        0,
+        0.8411784753765535
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.8411784753765535,
+        0,
+        -0.5407575913134987
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Path_YardSouth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3.5,
+     0.06,
+     14.434349546269315
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       47.5,
+       0.04,
+       39.3
+      ],
+      "orientation": [
+       [
+        -0.7682212795973756,
+        0,
+        -0.64018439966448
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.64018439966448,
+        0,
+        -0.7682212795973756
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.36,
+     0.27,
+     0.18
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   }
+  },
+  {
    "name": "PowerSwitch",
    "className": "Part",
    "properties": {

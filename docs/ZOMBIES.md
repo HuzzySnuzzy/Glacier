@@ -123,6 +123,15 @@ One that stops moving on its way to its window for 4 seconds is helped up
 to the gap if it's close, given a fresh route if it's far, and after two of
 those sent back to a spawn. One simply waiting its turn is left alone.
 
+**Out of sight.** A zombie only comes in at a spawn no player can see
+(`sv_zombies_hidden_spawns`, on): a line from each player's eyes to the
+spawn at a zombie's waist and head, seeing through glass, clips and a
+window's pane (Transparency 0.5 or more). The nearest hidden spawns are
+used first. With every spawn in someone's view (out in the open), none
+comes for six seconds, then the one furthest from everyone, so a round
+can't stall. Put spawns behind cover, round a corner, or in a doorway out
+of the play area.
+
 Which window: a spawn's `Window` attribute names it (`Window1`, or
 `Window1,Window2` for a choice of two), else the spawn uses its nearest
 window. In Dev Tools, select a spawn: the Tag tab lists every
@@ -170,7 +179,9 @@ the truck's roof (players can't camp there; zombies walk through), and
 walk round them instead of snagging; players walk through). Its lamps glare
 (`LightGlare`; the indoor ones `soft`), the yard's floodlights flare too
 (`LensFlare`), and the lamps and the lamp post cast no shadow, so they
-never hide their own light. Its wall buys name the Base
+never hide their own light. Each spawn has a wall in front of it
+(`Cover_...`), so zombies come out from behind cover, and a worn dirt path
+(`Path_...`, not solid) from the spawn round its wall to its window. Its wall buys name the Base
 pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`). A gun that isn't
 installed reads "(not installed)" and can't be bought.
 
