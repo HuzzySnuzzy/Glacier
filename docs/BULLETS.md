@@ -131,7 +131,11 @@ pellet is a round of its own here: through, off and into things as any.
 - **Against a wall:** the gun slides back from a wall in front of its
   muzzle; past a third of the way it is lowered (tipped down by
   `vm_pushbackRotate`, 28 degrees at full), and pushed `wp_wallBlock` of the
-  way back (0.6; 1 never) it will not fire until you step back.
+  way back (0.6; 1 never) it will not fire until you step back. Only what
+  you can see counts as a wall: bodies (living or dead), dropped guns and
+  shells don't, and nor does anything invisible -- a clip brush, a trigger,
+  a barricade's window, an invisible wall (a part at 0.95 transparency or
+  more, with no decal or surface GUI showing on it).
 
 ## Materials
 

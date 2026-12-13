@@ -1612,6 +1612,8 @@ pushParams.RespectCanCollide = true
 -- Their folders and bodies are left out, rebuilt twice a second (the server
 -- owns most of them, and a map reload replaces them); anything else with a
 -- body that the cast still meets is left out from then on (pushExtra).
+-- So is anything you can't see (pushClear): a clip brush, a trigger, a
+-- barricade's window, an invisible wall -- no gun bumps into thin air.
 local CollectionService = game:GetService("CollectionService")
 local PlayersService = game:GetService("Players")
 
@@ -1619,6 +1621,7 @@ local PUSH_IGNORE_FOLDERS = { "WeaponDrops", "BulletFX", "NPCs", "Ragdolls" }
 local pushFilterAt = -math.huge
 local pushFilterBody = nil
 local pushExtra = {}   -- [Model] = true: a body the cast met
+local pushClear = {}   -- [BasePart] = true: an invisible part the cast met
 
 local function refreshPushFilter(force)
 	local t = os.clock()
@@ -1647,7 +1650,28 @@ local function refreshPushFilter(force)
 			pushExtra[model] = nil
 		end
 	end
+	-- (One made visible since counts again.)
+	kept = 0
+	for part in pairs(pushClear) do
+		if part.Parent and part.Transparency >= 0.95 and kept < 96 then
+			add(part)
+			kept += 1
+		else
+			pushClear[part] = nil
+		end
+	end
 	pushParams.FilterDescendantsInstances = list
+end
+
+-- A part you can't see: (nearly) fully transparent, with no decal,
+-- texture or surface GUI on it showing something.
+local function unseen(inst)
+	if not inst:IsA("BasePart") or inst == workspace.Terrain then return false end
+	if inst.Transparency < 0.95 then return false end
+	for _, c in ipairs(inst:GetChildren()) do
+		if (c:IsA("Decal") and c.Transparency < 0.95) or (c:IsA("SurfaceGui") and c.Enabled) then return false end
+	end
+	return true
 end
 
 -- The body a part belongs to, if it belongs to one: a model with a
@@ -1728,11 +1752,18 @@ local function pushbackOffset(vm, desiredPivot, deltaTime)
 	local radius = math.max(Config.vm_pushbackRadius or 0.3, 0.05)
 	local ok, hit = pcall(workspace.Spherecast, workspace,
 		camCF.Position, radius, camCF.LookVector * castLen, pushParams)
-	-- A body is no wall: leave it out and look again.
-	for _ = 1, 2 do
-		local body = ok and hit and bodyOfPart(hit.Instance)
-		if not body then break end
-		pushExtra[body] = true
+	-- A body is no wall, nor is a part you can't see: leave it out and
+	-- look again.
+	for _ = 1, 4 do
+		if not (ok and hit) then break end
+		local body = bodyOfPart(hit.Instance)
+		if body then
+			pushExtra[body] = true
+		elseif unseen(hit.Instance) then
+			pushClear[hit.Instance] = true
+		else
+			break
+		end
 		refreshPushFilter(true)
 		ok, hit = pcall(workspace.Spherecast, workspace,
 			camCF.Position, radius, camCF.LookVector * castLen, pushParams)
