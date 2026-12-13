@@ -85,8 +85,9 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
   gives up for a minute on anything it can't reach in 25 s.
 - **Leaves the last zombie of each round to you** (`sv_zombies_bot_spare_last`):
   it won't shoot it or turn on it, and steps out of its way when it gets
-  close, so you can finish it or keep it about while you get ready. If
-  you're down, it does what it has to.
+  close, so you can finish it or keep it about while you get ready. It
+  says so when it starts ("Soldier leaves the last one to you"). If you're
+  down, it does what it has to.
 - **Gets you up** when you're down, unless a zombie is right on it.
 - **Keeps near you**, strolling about wherever you are.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back

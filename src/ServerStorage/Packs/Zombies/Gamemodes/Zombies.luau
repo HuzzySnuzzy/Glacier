@@ -1765,6 +1765,12 @@ function bot.think(now)
 		if b.spared then pcall(G.SpareNPC, model, b.spared, false) end
 		if last then pcall(G.SpareNPC, model, last, true) end
 		b.spared = last
+		-- Said once a round, so its holding fire is not taken for a fault.
+		if last and b.sparedRound ~= m.round then
+			b.sparedRound = m.round
+			local solo = soloPlayer()
+			if solo then event(solo, "note", ("%s leaves the last one to you"):format(botName())) end
+		end
 	end
 
 	-- The nearest zombie in with us (not the one it is sparing).
