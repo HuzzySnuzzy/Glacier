@@ -213,24 +213,42 @@ names another zone, and that zone's spawns join in once the door is
 bought. Leave a few studs of floor clear on both sides of a window: zombies
 stand outside it to tear the boards and land inside it when they climb in.
 
-**Zombies_Depot** has three areas: the office (start: a pistol and a rifle
-on the walls), the yard behind a 750-point door (two perks, two guns) and
-the workshop behind a 1250-point door (the power switch, four perks, the
-LMG). Every part is a box to dress later. Two of its spawns name their
-windows (`ZSpawn_OfficeNorthWest` picks between the north and west office
-windows, `ZSpawn_OfficeWest` the west one); the rest use their nearest. It
-has clips to try (invisible; Dev Tools' debug view draws them): a
+**Zombies_Depot** has five areas:
+
+| Area | Zone | Way in | Barricades | In it |
+|---|---|---|---|---|
+| The office (start) | `Start` | | 4 (two north, two west) | USP and M4A1 on the walls; a door east and a door south |
+| The yard | `Yard` | east door, 750 | 2 in the fence | two perks, the AK-47 and flintlock, the truck |
+| The workshop | `Workshop` | yard's east door, 1250 | 3 | the power switch, four perks, the Negev |
+| Storage | `Storage` | office's south door, 1000 | 2 (west, east) | the Glock; a door south |
+| The lake | `Lake` | storage's south door, 1250 | 3 in the fence (west, south, east) | a pond with a dock, the Hellock on a board |
+
+The lake is open ground in a fence: a knee-deep shelf (you wade) round a
+deep pool (you swim; zombies keep out of the water and wait at the edge),
+with a dock out over it. Get out of the pool by holding Space and W at an
+edge.
+
+**Nobody leaves the map.** The rooms have roofs. Over the yard's and the
+lake's fences, invisible player-only clip walls rise to 60 studs with a
+lid over the top, so no jump, Super Jump or climb gets you out (rounds and
+zombies pass through them; UFO mode still flies through, as it's meant to).
+Windows stop players too.
+
+Every spawn names its window (`Window` on it) and has a wall in front of it
+(`Cover_...`), so zombies come out from behind cover, and a worn dirt path
+(`Path_...`, not solid) from the spawn round its wall to its window. It has
+other clips to try (invisible; Dev Tools' debug view draws them): a
 **player-only clip** filling the nook behind the office cabinet and over
 the truck's roof (players can't camp there; zombies walk through), and
-**NPC clips** a stud out round the truck, the pallets and the barrel (zombies
-walk round them instead of snagging; players walk through). Its lamps glare
-(`LightGlare`; the indoor ones `soft`), the yard's floodlights flare too
-(`LensFlare`), and the lamps and the lamp post cast no shadow, so they
-never hide their own light. Each spawn has a wall in front of it
-(`Cover_...`), so zombies come out from behind cover, and a worn dirt path
-(`Path_...`, not solid) from the spawn round its wall to its window. Its wall buys name the Base
-pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`). A gun that isn't
-installed reads "(not installed)" and can't be bought.
+**NPC clips** a stud out round the truck, the pallets, the barrel and
+storage's crates and pallets (zombies walk round them instead of snagging;
+players walk through). Its lamps glare (`LightGlare`; the indoor ones
+`soft`), the yard's floodlights flare too (`LensFlare`), and the lamps and
+lamp posts cast no shadow, so they never hide their own light. One of
+storage's lamps and the workshop's come on with the power. Its wall buys
+name the Base pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`,
+`glock`, `hellock`). A gun that isn't installed reads "(not installed)"
+and can't be bought.
 
 ## Settings
 
