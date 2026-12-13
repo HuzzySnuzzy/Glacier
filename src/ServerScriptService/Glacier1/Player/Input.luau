@@ -410,11 +410,26 @@ end
 -- STATE APPLICATION
 --=====================================================================
 
+-- NOT HELD: a grenade -- anything with `throwable` -- is thrown with the
+-- grenade key from whatever is in your hands (Throwables), never taken out
+-- and held, as Call of Duty has it. sv_hold_throwables 1 lets them be held
+-- (CS). An empty slot (hands down) is always fine.
+local function holdable(index)
+	if Config.sv_hold_throwables == true then return true end
+	local item = index and index > 0 and Inventory.Get(State, index)
+	local stats = item and Inventory.Stats(item)
+	return not (type(stats) == "table" and type(stats.throwable) == "table")
+end
+Input.Holdable = holdable
+
 -- Every way the held slot changes goes through here, so "last slot" always
--- means the one you were holding before this one.
+-- means the one you were holding before this one. False when it can't be
+-- held (a grenade).
 local function selectSlot(index)
+	if not holdable(index) then return false end
 	if index ~= State.activeSlot then State.lastSlot = State.activeSlot end
 	State.activeSlot = index
+	return true
 end
 -- For what switches the hands itself (Throwables' quick throw).
 Input.SelectSlot = selectSlot
@@ -503,10 +518,14 @@ local function applyPressInner(name)
 	elseif name == "invnext" or name == "invprev" then
 		-- The next slot, empty or not, wrapping round: an empty slot is how
 		-- you put your hands down, so the wheel stops on those too.
+		-- Past a grenade (holdable), to the next that can be held.
 		local step = name == "invnext" and 1 or -1
 		local count = Inventory.ActiveCount()
 		local at = math.clamp(State.activeSlot or 1, 1, count)
-		selectSlot((at - 1 + step) % count + 1)
+		for _ = 1, count do
+			at = (at - 1 + step) % count + 1
+			if selectSlot(at) then break end
+		end
 
 	elseif name == "lastinv" then
 		local last = State.lastSlot

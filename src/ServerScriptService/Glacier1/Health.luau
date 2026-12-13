@@ -227,6 +227,10 @@ function Health.Damage(model, amount, opts)
 	-- ---- hitgroup ----
 	local partName = typeof(opts.hitPart) == "Instance" and opts.hitPart.Name or opts.hitPart
 	local group, mult = Health.HitgroupFor(partName)
+	-- A body's own say over a hitgroup (HitMult_head, HitMult_leg...): a
+	-- game mode's -- Zombies' legs take full damage, as Call of Duty's do.
+	local own = tonumber(model:GetAttribute("HitMult_" .. group))
+	if own then mult = math.max(own, 0) end
 
 	-- A helmet negates the headshot multiplier for most weapons. In CS it's
 	-- the single most valuable purchase for exactly this reason.

@@ -86,6 +86,7 @@ task.spawn(function()
 	end)
 end)
 local Gamepad = require(script.Parent.Gamepad)
+local Input = require(script.Parent.Input)   -- Holdable / SelectSlot (a grenade is not held)
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
@@ -441,9 +442,13 @@ local function beginReload(s)
 	local time, empty = Reload.Time(s, ammo, Players.LocalPlayer)
 	State.reloadEndTime = State.gameTime + time
 	local fromEmpty = empty and hasAnim(s, "ReloadEmpty")
-	-- A faster reload (ReloadSpeed, a perk) plays its animation as fast.
+	-- THE ANIMATION LASTS THE RELOAD: played at the pace that fills its time
+	-- (reloadTime / reloadTimeEmpty, a perk's ReloadSpeed already in it),
+	-- so the mag goes in as the rounds do. reloadAnimFit = false in a
+	-- weapon's module plays it as authored (a perk still speeds it up).
 	local speed = Reload.SpeedOf(Players.LocalPlayer)
-	Visuals.PlayAnim(fromEmpty and "ReloadEmpty" or "Reload", 0.05, speed ~= 1 and speed or nil)
+	Visuals.PlayAnim(fromEmpty and "ReloadEmpty" or "Reload", 0.05, speed ~= 1 and speed or nil, nil, nil,
+		s.reloadAnimFit ~= false and time or nil)
 	Sounds.Push("weapon", (empty and type(s.sounds) == "table" and s.sounds.ReloadEmpty) and "ReloadEmpty" or "Reload")
 end
 
@@ -785,6 +790,15 @@ function Weapons.Update()
 	lastTriggerDown = triggerDown
 
 	serviceInventoryRequests()
+
+	-- ---- a grenade in hand ----
+	-- Put there by the server (a pickup into empty hands, a give): it is
+	-- thrown, not held (Input.Holdable, sv_hold_throwables) -- back to the
+	-- last thing that can be held, or hands down.
+	if Input.Holdable and State.activeSlot and State.activeSlot > 0 and not Input.Holdable(State.activeSlot) then
+		local last = State.lastSlot
+		if not (last and last > 0 and Input.SelectSlot(last)) then Input.SelectSlot(0) end
+	end
 
 	-- ---- quick melee ----
 	if State.meleeRequested then

@@ -176,6 +176,9 @@ local function paint()
 		t.label.TextColor3 = Color3.new(1, 1, 1)
 		local on = picked == i
 		local held = State.activeSlot == i
+		-- A grenade is thrown, not taken out (Input.Holdable): dimmed.
+		local throwOnly = item and Input.Holdable and not Input.Holdable(i)
+		if throwOnly then t.label.TextColor3 = Color3.fromRGB(150, 156, 170) end
 		t.stroke.Color = on and ACCENT or (held and Color3.fromRGB(200, 200, 210) or Color3.fromRGB(70, 76, 90))
 		t.stroke.Thickness = on and 2 or 1
 		t.stroke.Transparency = (item or on) and 0 or 0.6
@@ -189,6 +192,9 @@ local function paint()
 		local count = item and (item.count or 1) or 0
 		u.centreName.Text = item and nameOf(item) or "Empty"
 		u.centreNote.Text = ("Slot %d%s"):format(picked == 10 and 0 or picked, count > 1 and ("  ·  x" .. count) or "")
+		if item and Input.Holdable and not Input.Holdable(picked) then
+			u.centreNote.Text = Gamepad.UsingPad() and "Thrown with R1, not held" or "Thrown with G, not held"
+		end
 	else
 		-- What letting go now does (putAway).
 		u.centreName.Text = Inventory.Get(State, State.activeSlot) and "Put away" or "Take out last"

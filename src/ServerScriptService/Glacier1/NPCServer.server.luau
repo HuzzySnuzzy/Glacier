@@ -698,18 +698,25 @@ local solidOverlap = OverlapParams.new()
 solidOverlap.FilterType = Enum.RaycastFilterType.Exclude
 solidOverlap.MaxParts = 16
 pcall(function() solidOverlap.RespectCanCollide = true end)
--- Walking as players do: on boxes and brushes, not meshes and wedges.
+-- Walking as players do: on boxes and brushes, not meshes and wedges --
+-- and as an NPC: through player clips, stopped by NPC clips (MoveShapes).
 local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
-MoveShapes.Apply(solidParams)
-MoveShapes.Apply(solidOverlap)
+MoveShapes.ApplyNPC(solidParams)
+MoveShapes.ApplyNPC(solidOverlap)
+-- SEEING is not walking: a clip of either kind is no wall to the eye, and
+-- a mesh is. The same things left out, in the default group.
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Exclude
+sightParams.RespectCanCollide = true
+sightParams.IgnoreWater = true
 local solidAt = -1
 local frameNo = 0          -- counted by the Heartbeat below
 
 local function solid()
 	if frameNo ~= solidAt then
 		solidAt = frameNo
-		MoveShapes.Apply(solidParams)
-		MoveShapes.Apply(solidOverlap)
+		MoveShapes.ApplyNPC(solidParams)
+		MoveShapes.ApplyNPC(solidOverlap)
 		-- Added one by one: a constructor with a nil in it (BulletFX never
 		-- exists on the server) leaves a hole, and the filter stops there.
 		local ignore = { folder }
@@ -727,6 +734,7 @@ local function solid()
 		end
 		solidParams.FilterDescendantsInstances = ignore
 		solidOverlap.FilterDescendantsInstances = ignore
+		sightParams.FilterDescendantsInstances = ignore
 	end
 	return solidParams
 end
@@ -740,7 +748,8 @@ end
 local function clearLine(from, to)
 	local delta = to - from
 	if delta.Magnitude < 1e-3 then return true end
-	local hit = workspace:Raycast(from, delta, solid())
+	solid()   -- (fills sightParams' filter)
+	local hit = workspace:Raycast(from, delta, sightParams)
 	return hit == nil or hit.Distance >= delta.Magnitude - 1.5
 end
 
@@ -1067,6 +1076,10 @@ end
 
 -- CAN IT JUST WALK THERE? Open ground, nothing in the way at the knee or
 -- the chest, no big climb or drop, and floor all the way (sampled).
+-- How wide a body is, either side of its middle, for the straight-line
+-- test: a line clear down the middle can still put a shoulder into a corner.
+local HALF_WIDTH = 0.75
+
 local function walkable(from, to)
 	local d = flat(to - from)
 	local dist = d.Magnitude
@@ -1076,6 +1089,11 @@ local function walkable(from, to)
 	local dir = d.Unit * dist
 	for _, lift in ipairs({ 1.0, 2.6 }) do   -- knee and chest, from the feet
 		if workspace:Raycast(Vector3.new(from.X, from.Y + lift, from.Z), dir, params) then return false end
+	end
+	-- And either side, at the hip: past a corner, not through it.
+	local side = Vector3.new(-d.Unit.Z, 0, d.Unit.X) * HALF_WIDTH
+	for _, off in ipairs({ side, -side }) do
+		if workspace:Raycast(Vector3.new(from.X, from.Y + 1.6, from.Z) + off, dir, params) then return false end
 	end
 	local steps = math.clamp(math.floor(dist / 6), 1, 8)
 	for i = 1, steps do
@@ -1088,6 +1106,34 @@ local function walkable(from, to)
 end
 
 local pathsInFlight = 0
+
+-- OFF THE WALL. A route is planned for a body agentRadius wide, and one
+-- that starts nearer a wall than that starts inside it, as far as the
+-- planner is concerned: no route, and the NPC walks into the wall. It is
+-- planned from a step out from whatever is that close instead -- as far as
+-- is clear.
+local NUDGE_DIRS = {}
+for i = 0, 7 do
+	local a = i * math.pi / 4
+	NUDGE_DIRS[i + 1] = Vector3.new(math.cos(a), 0, math.sin(a))
+end
+
+local function routeStart(npc)
+	local feet = npc.pos
+	local reach = (tonumber(npc.def.agentRadius) or 1.8) + 0.3
+	local params = solid()
+	local at = feet + Vector3.new(0, 1.6, 0)
+	local push = Vector3.zero
+	for _, d in ipairs(NUDGE_DIRS) do
+		local hit = workspace:Raycast(at, d * reach, params)
+		if hit then push -= d * (reach - hit.Distance) end
+	end
+	if push.Magnitude < 0.05 then return feet end
+	if push.Magnitude > reach then push = push.Unit * reach end
+	local hit = workspace:Raycast(at, push, params)
+	if hit then push = push.Unit * math.max(hit.Distance - 0.3, 0) end
+	return feet + push
+end
 
 local function clearPath(npc)
 	if npc.blockedConn then npc.blockedConn:Disconnect() npc.blockedConn = nil end
@@ -1146,9 +1192,12 @@ local function travelTo(npc, goal, now)
 			-- Wade rather than swim, and keep out of anything a map marks
 			-- as Danger with a PathfindingModifier.
 			-- A land-bound NPC's route never goes through it at all.
-			Costs = { Water = landBound(npc) and math.huge or 20, Danger = 25, DangerZone = math.huge },
+			-- And never through an NPC clip (its PathfindingModifier says
+			-- NPCClip); a player clip is marked PassThrough and planned
+			-- through like air.
+			Costs = { Water = landBound(npc) and math.huge or 20, Danger = 25, DangerZone = math.huge, NPCClip = math.huge },
 		})
-		local ok = pcall(path.ComputeAsync, path, npc.pos + Vector3.new(0, 2.5, 0), goal)
+		local ok = pcall(path.ComputeAsync, path, routeStart(npc) + Vector3.new(0, 2.5, 0), goal)
 		pathsInFlight -= 1
 		npc.computing = false
 		if not npc.alive or npc.pathToken ~= token then return end

@@ -29,6 +29,18 @@ MoveShapes.SKIP_GROUP = "GlacierNoMove"
 MoveShapes.MOVE_GROUP = "GlacierMovement"
 MoveShapes.MARK = "GlacierNoMove"   -- attribute on a part put in SKIP_GROUP here
 
+-- CLIPS, as Source has them (MoveShapesServer, tags of the same name): a
+-- part tagged PlayerClip stops players and nothing else -- NPCs walk through
+-- it, rounds fly through it, the camera sees through it; one tagged NPCClip
+-- stops NPCs and nothing else. Each is in a group of its own that only one
+-- side's movement queries meet: players ask as MOVE_GROUP, NPCs as
+-- NPC_MOVE_GROUP.
+MoveShapes.NPC_MOVE_GROUP = "GlacierNPCMovement"
+MoveShapes.PLAYER_CLIP_GROUP = "GlacierPlayerClip"
+MoveShapes.NPC_CLIP_GROUP = "GlacierNPCClip"
+MoveShapes.PLAYER_CLIP_TAG = "PlayerClip"
+MoveShapes.NPC_CLIP_TAG = "NPCClip"
+
 -- `params` (RaycastParams or OverlapParams) asking as the movement does --
 -- once the server has made the groups (they replicate); before then, left
 -- as they are.
@@ -42,6 +54,22 @@ function MoveShapes.Apply(params)
 	end
 	if ready then
 		pcall(function() params.CollisionGroup = MoveShapes.MOVE_GROUP end)
+	end
+	return params
+end
+
+-- The same, asking as an NPC's movement does: through player clips,
+-- stopped by NPC clips (and, as a player's, not meeting meshes).
+local npcReady = false
+function MoveShapes.ApplyNPC(params)
+	if not npcReady then
+		local ok, registered = pcall(function()
+			return PhysicsService:IsCollisionGroupRegistered(MoveShapes.NPC_MOVE_GROUP)
+		end)
+		npcReady = ok and registered == true
+	end
+	if npcReady then
+		pcall(function() params.CollisionGroup = MoveShapes.NPC_MOVE_GROUP end)
 	end
 	return params
 end

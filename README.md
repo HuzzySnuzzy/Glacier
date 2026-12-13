@@ -221,6 +221,38 @@ Lying down, the held weapon's standing pose stays off the arms.
 **Ground strafing** (`mv_groundStrafe`) is off now: a mode that wants the
 trick turns it on.
 
+**Grenades are thrown, not held**, as in Call of Duty: a grenade
+(anything with `throwable`) can't be selected from the hotbar, the scroll
+wheel or the hotbar wheel, which shows it dimmed. The grenade key (G, R1)
+throws one from whatever is in your hands. `sv_hold_throwables 1` lets them
+be held, as in CS.
+
+**Reloads**: the Reload (and ReloadEmpty) animation is played at the pace
+that makes it last the reload time, on your view and your body, so the mag
+goes in as the rounds do. `reloadAnimFit = false` in a weapon's module
+plays it as authored.
+
+## Clips
+
+Tags, as Source has them (Dev Tools' Tag tab offers both; on a Model or
+Folder, every part of it):
+- **`PlayerClip`**: a wall only players bump into. NPCs walk through it and
+  route through it. Rounds, the camera, ragdolls and dropped things pass
+  through it.
+- **`NPCClip`**: a wall only NPCs bump into, and route round. Players walk
+  through it. Rounds and the rest pass through it, and NPCs still see and
+  shoot through it.
+
+Make them invisible yourself (Transparency 1). Each is in a collision group
+that only one side's movement queries meet (`MoveShapes`,
+`MoveShapesServer`). The `PlayerClip` *attribute* on its own (as Zombies'
+windows have) is unchanged: it stops players and NPCs, and lets rounds
+through.
+
+NPCs also keep off walls better: a route is planned from a step out from a
+wall they are pressed against, and the straight-line check takes their
+width, so they go round corners rather than into them.
+
 **For a game mode's feel:**
 - `mp_shiftsprint`: 1 makes Shift sprint for everyone while the mode runs,
   0 makes it sneak, -1 leaves it to each player.

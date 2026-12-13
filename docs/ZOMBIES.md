@@ -30,9 +30,11 @@ with the mode only a lobby click away.
   round, half again for each extra player), a few on the map at a time
   (`sv_zombies_max_alive`, 24). When the last one dies the round is over and
   the next break begins. Walkers first, runners from round 3, sprinters
-  after round 9. Health follows Call of Duty's curve: 150 on round 1, 100
-  more a round to 950 on round 9, then 10% more each round
-  (`sv_zombies_health` scales it).
+  after round 9. Health is Call of Duty's curve exactly: 150 on round 1,
+  100 more a round to 950 on round 9, then `950 * 1.1^(round - 9) - 10`
+  (1035 on round 10, 2700 on round 20, 7020 on round 30). Each number is a
+  setting (below), with an optional cap. A zombie's legs and arms take full
+  damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
 - **Melee** (V, R3 on a controller) does 150 here, so a zombie
   dies to one swing on round 1, two on round 2, three on round 3.
 - **Going down.** You are out until the next round starts, when everyone
@@ -148,7 +150,11 @@ installed reads "(not installed)" and can't be bought.
 | `sv_zombies_max_alive` | 24 | zombies on the map at once (the engine's `sv_npc_max` caps it too) |
 | `sv_zombies_regen` | true | health back after a few seconds unhurt |
 
-| `sv_zombies_health` | 1 | zombies' health, as a share of Call of Duty's curve |
+| `sv_zombies_health_start` | 150 | health on round 1 |
+| `sv_zombies_health_add` | 100 | more each round, rounds 2-9 |
+| `sv_zombies_health_mult` | 1.1 | times this each round from round 10 |
+| `sv_zombies_health_cap` | 0 | the most it gets to (0: no cap) |
+| `sv_zombies_health` | 1 | all of it, as a share |
 
 **The classic feel.** While the mode runs it sets the engine up to play like
 classic Call of Duty zombies, and puts every value back when it stops:

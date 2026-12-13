@@ -2506,7 +2506,17 @@ end
 -- One-shot on both the local puppet and viewmodel, replicated.
 -- vmOnly: the first-person viewmodel and nothing else -- not the body, not
 -- the other clients.
-function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly)
+-- fitSeconds: play each copy -- the view's and your body's -- at whatever
+-- pace makes it last that long (a reload fills its reload time). A copy not
+-- loaded yet (no length) plays at `speed`.
+local function fitSpeed(track, fitSeconds)
+	if not (fitSeconds and fitSeconds > 0.05 and trackAlive(track)) then return nil end
+	local len = tonumber(track.Length) or 0
+	if len <= 0.05 then return nil end
+	return math.clamp(len / fitSeconds / (playRate[track] or 1), 0.05, 20)
+end
+
+function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly, fitSeconds)
 	fadeTime = fadeTime or 0.15
 
 	--------------------------------------------------------------
@@ -2515,7 +2525,11 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly)
 	local vmTrack = (State.vmWeaponTracks and State.vmWeaponTracks[name])
 		or (State.vmTracks and State.vmTracks[name])
 	if vmTrack and not vmTrack.Looped then
-		playVmOneShot(vmTrack, fadeTime)
+		if playVmOneShot(vmTrack, fadeTime) then
+			-- The pace asked for (a perk's faster reload), or to fit.
+			local vmSpeed = fitSpeed(vmTrack, fitSeconds) or speed
+			if vmSpeed then safeSpeed(vmTrack, vmSpeed) end
+		end
 	end
 	if vmOnly then return end
 
@@ -2535,7 +2549,7 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly)
 
 	if trackAlive(track) then
 		if not track.Looped then
-			safeSpeed(track, speed)
+			safeSpeed(track, fitSpeed(track, fitSeconds) or speed)
 			if fromWeaponLayer then
 				playPuppetOneShot(track, fadeTime)
 			else

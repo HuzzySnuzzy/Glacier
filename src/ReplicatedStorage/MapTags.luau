@@ -90,6 +90,20 @@ return {
 		classes = { "BasePart", "Model" },
 	},
 	{
+		name = "PlayerClip",
+		label = "Player clip",
+		help = "A wall only players bump into: NPCs walk through it, and rounds, the camera, ragdolls and dropped things pass through it (on a Model or Folder, every part of it). Make it invisible yourself (Transparency 1). As Source's playerclip.",
+		system = "Movement",
+		classes = { "BasePart", "Model", "Folder" },
+	},
+	{
+		name = "NPCClip",
+		label = "NPC clip",
+		help = "A wall only NPCs bump into, and route round: players walk through it, and rounds, the camera, ragdolls and dropped things pass through it; NPCs still see and shoot through it. Make it invisible yourself (Transparency 1). As Source's npcclip.",
+		system = "Movement",
+		classes = { "BasePart", "Model", "Folder" },
+	},
+	{
 		name = "LightGlare",
 		label = "Light glare",
 		help = "On a light, or the part holding one: a glow, starburst rays and a streak on screen while you can see it. As strong as the light's Brightness (times r_glare_scale); a spot or surface light glares most at whoever it points at. Its pictures are in ReplicatedStorage.FlareImages.",

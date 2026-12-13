@@ -198,6 +198,8 @@ many pellets hit.
 chamber = true,            -- a round in the chamber: reloaded with rounds left it holds magSize + 1
 reloadTime = 2.2,          -- seconds, with rounds left
 reloadTimeEmpty = 2.8,     -- seconds from empty (the bolt or slide has to be worked)
+reloadAnimFit = false,     -- optional: the Reload / ReloadEmpty animation plays as authored;
+                           -- by default it is played at the pace that fills the reload time
 
 reloadStyle = "shell",     -- ONE ROUND AT A TIME (shotguns, lever guns):
 reloadStartTime = 0.4,     --   seconds before the first goes in

@@ -924,6 +924,10 @@ Define("mp_gamemode", "Custom", FCVAR.REPLICATED + FCVAR.CHEAT)   -- module name
 -- default (the first such pack, in install order). A place that set
 -- mp_gamemode itself keeps its own. 0: always mp_gamemode.
 Define("mp_packmode", true, FCVAR.REPLICATED)
+-- GRENADES IN HAND: off, as in Call of Duty, a grenade (anything with
+-- `throwable`) is only thrown -- the grenade key, from whatever you hold --
+-- never selected and held; 1 lets the hotbar take one out (CS).
+Define("sv_hold_throwables", false, FCVAR.REPLICATED)
 
 Define("mp_freezetime", 6, FCVAR.REPLICATED)
 Define("mp_roundtime", 115, FCVAR.REPLICATED)

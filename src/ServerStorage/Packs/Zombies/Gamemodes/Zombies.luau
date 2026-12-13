@@ -66,7 +66,13 @@ Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- the first of 
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
 Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes back after a few seconds unhurt
-Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of Call of Duty's
+Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
+-- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
+-- to round 9, then times `mult` a round (less 10). cap: none at 0.
+Config.Define("sv_zombies_health_start", 150, FLAG)
+Config.Define("sv_zombies_health_add", 100, FLAG)
+Config.Define("sv_zombies_health_mult", 1.1, FLAG)
+Config.Define("sv_zombies_health_cap", 0, FLAG)
 
 local POINTS = {
 	hit = 10,          -- each hit on one
@@ -103,14 +109,29 @@ local function zombiesFor(round, players)
 	return math.clamp(math.floor(base * scale), 1, 300)
 end
 
--- CALL OF DUTY'S CURVE: 150 on round 1 and 100 more each round to 950 on
--- round 9, then a tenth more a round. With the knife at 150
--- (sv_melee_damage), that is one swing on round 1, two on round 2, three
--- on round 3... sv_zombies_health scales all of it.
+-- CALL OF DUTY'S CURVE, as the game has it:
+--   round 1      start (150)
+--   rounds 2-9   start + add * (round - 1)            (250 ... 950)
+--   round 10+    (start + add * 8) * mult^(round - 9) - 10
+--                (1035, 1139, 1254, ... round 20: 2700, round 30: 7020)
+-- With the knife at 150 (sv_melee_damage) that is one swing on round 1,
+-- two on round 2, three on round 3. sv_zombies_health_cap holds it there
+-- (0: no cap); sv_zombies_health scales all of it.
 local function healthFor(round)
+	round = math.max(math.floor(tonumber(round) or 1), 1)
+	local start = tonumber(Config.Get("sv_zombies_health_start")) or 150
+	local add = tonumber(Config.Get("sv_zombies_health_add")) or 100
+	local mult = tonumber(Config.Get("sv_zombies_health_mult")) or 1.1
 	local hp
-	if round <= 9 then hp = 150 + (round - 1) * 100
-	else hp = 950 * (1.1 ^ (round - 9)) end
+	if round == 1 then
+		hp = start
+	elseif round < 10 then
+		hp = start + add * (round - 1)
+	else
+		hp = math.floor((start + add * 8) * (mult ^ (round - 9)) - 10)
+	end
+	local cap = tonumber(Config.Get("sv_zombies_health_cap")) or 0
+	if cap > 0 then hp = math.min(hp, cap) end
 	local scale = math.clamp(tonumber(Config.Get("sv_zombies_health")) or 1, 0.05, 20)
 	return math.max(math.floor(hp * scale + 0.5), 1)
 end
@@ -750,6 +771,9 @@ local function defineKinds()
 			hunts = { "human" },
 			health = 150,
 			senses = "omniscient",
+			-- Narrower than the engine's 1.8 for its routes: a zombie fits
+			-- through a doorway and along a wall without losing its way.
+			agentRadius = 1.4,
 			walkSpeed = walk,
 			runSpeed = run,
 			melee = { damage = 40, range = 3.2, cooldown = 1.2, windup = 0.35 },
@@ -838,6 +862,10 @@ local function spawnZombie()
 	local hp = healthFor(m.round)
 	puppet:SetAttribute("MaxHealth", hp)
 	puppet:SetAttribute("Health", hp)
+	-- Shot in the legs or arms, as hard as in the chest: Call of Duty's
+	-- zombies take no less there (the engine's CS legs take 0.75).
+	puppet:SetAttribute("HitMult_leg", 1)
+	puppet:SetAttribute("HitMult_arm", 1)
 	local hum = puppet:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.MaxHealth = hp
