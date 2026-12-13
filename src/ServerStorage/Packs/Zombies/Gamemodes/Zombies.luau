@@ -319,9 +319,17 @@ local function applyPerks(plr)
 	plr:SetAttribute("ZombiePerks", table.concat(perkList(plr), ","))
 end
 
+local gunsOf   -- (GUNS, below)
+
 local function clearPerks(plr)
+	local had = m and m.perks[plr] and m.perks[plr].thirdhand
 	if m then m.perks[plr] = {} end
 	applyPerks(plr)
+	-- Third Hand gone, the third gun with it (as Mule Kick's).
+	if had then
+		local guns = gunsOf(plr)
+		if #guns > 2 then pcall(G.ClearSlot, plr, guns[#guns].slot) pcall(G.PushInventory, plr) end
+	end
 end
 
 --=====================================================================
@@ -333,7 +341,7 @@ local function isGun(class)
 	return type(s) == "table" and (s.fireRate ~= nil or s.magSize ~= nil) and s.throwable == nil and s.Action ~= "throw"
 end
 
-local function gunsOf(plr)
+gunsOf = function(plr)
 	local out = {}
 	for slot = 1, Inventory.SLOT_COUNT do
 		local ok, item = pcall(G.GetSlot, plr, slot)
@@ -360,29 +368,40 @@ local function startWeapon()
 	return nil
 end
 
--- A gun into their hands: a free slot, or in place of the one they hold
--- once they carry as many as they may.
+-- THE SLOTS (mp_slotrules "free", mp_slots 4): guns in 1-3, grenades in 4.
+local GUN_SLOTS = { 1, 2, 3 }
+local GRENADE_SLOT = 4
+
+-- How many guns they may carry: two, three with Third Hand.
+local function gunLimit(plr)
+	return (m and m.perks[plr] and m.perks[plr].thirdhand) and 3 or 2
+end
+
+-- A gun into their hands: a free gun slot, or in place of the gun they
+-- hold (else their last) once they carry as many as they may.
 local function giveGun(plr, class)
-	local limit = (m and m.perks[plr] and m.perks[plr].thirdhand) and 3 or 2
 	local guns = gunsOf(plr)
-	if #guns >= limit then
+	local target = nil
+	if #guns >= gunLimit(plr) then
 		local okA, active = pcall(G.ActiveSlot, plr)
-		local drop = guns[1].slot
+		target = guns[#guns].slot
 		for _, g in ipairs(guns) do
-			if okA and g.slot == active then drop = g.slot end
+			if okA and g.slot == active then target = g.slot end
 		end
-		pcall(G.ClearSlot, plr, drop)
+		pcall(G.ClearSlot, plr, target)
+	else
+		for _, slot in ipairs(GUN_SLOTS) do
+			local okS, item = pcall(G.GetSlot, plr, slot)
+			if okS and item == nil then target = slot break end
+		end
 	end
-	local okG, ok, where = pcall(G.GiveWeapon, plr, class)
+	local okG, ok, where
+	if target then
+		okG, ok, where = pcall(G.GiveWeapon, plr, class, nil, target)
+	end
 	if not (okG and ok) then
-		-- No free slot it may go in (a rifle needs the primary): the gun in
-		-- the slot it wants makes way.
-		local s = ItemRegistry.Stats(class)
-		local want = s and s.slot and Inventory.SlotIndex(s.slot)
-		if want then
-			pcall(G.ClearSlot, plr, want)
-			okG, ok, where = pcall(G.GiveWeapon, plr, class, nil, want)
-		end
+		-- Somewhere it may go after all (CS slot rules left on by hand).
+		okG, ok, where = pcall(G.GiveWeapon, plr, class)
 	end
 	if okG and ok then
 		local slot = tonumber(where) or slotOfClass(plr, class)
@@ -411,13 +430,22 @@ local function topUpGrenades(plr)
 	if not ItemRegistry.Class("dev_nade") then return end
 	local okC, have = pcall(G.CountItem, plr, "dev_nade")
 	local n = okC and tonumber(have) or 0
-	if n < 2 then pcall(G.GiveWeapon, plr, "dev_nade", { count = 2 - n }) end
+	if n >= 2 then return end
+	-- Into the grenade slot when there are none yet (and it is free),
+	-- onto the stack after that.
+	local okS, there = pcall(G.GetSlot, plr, GRENADE_SLOT)
+	local done = false
+	if n == 0 and okS and there == nil then
+		local okG, ok = pcall(G.GiveWeapon, plr, "dev_nade", { count = 2 }, GRENADE_SLOT)
+		done = okG and ok
+	end
+	if not done then pcall(G.GiveWeapon, plr, "dev_nade", { count = 2 - n }) end
 end
 
 local function kit(plr)
 	local class = startWeapon()
 	if class then
-		pcall(G.GiveWeapon, plr, class)
+		giveGun(plr, class)
 	else
 		event(plr, "note", "No starting pistol is installed (sv_zombies_start_weapon)")
 	end
@@ -1340,6 +1368,11 @@ end
 local SETTINGS = {
 	mp_autorespawn = false, mp_respawn = false, sv_dropOnDeath = false,
 	mp_friendlyfire = false,
+	-- ANY GUN IN ANY GUN SLOT, as Call of Duty has it (giveGun): slots 1-3
+	-- for guns -- two, three with Third Hand -- and 4 for grenades. CS's
+	-- rules (a rifle only in the primary) left no room for a third gun.
+	mp_slotrules = "free",
+	mp_slots = 4,
 	mp_shiftsprint = 1,            -- Shift sprints (Alt sneaks) for everyone
 	sv_movescale = 0.8,            -- a run at ~200 units, not CS's 250
 	sv_sprintspeed = 34,           -- sprint 1.5x a run (before the pace above)
