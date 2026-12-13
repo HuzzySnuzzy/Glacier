@@ -487,8 +487,20 @@ to them, as wide as its hull, from its feet to `mv_npcBlockAbove` (3)
 studs over its head. You can't walk into one, you're slid off it rather
 than standing on its head, and you can't jump over it. An NPC walking into
 you pushes you sideways, swept against the world, so it never puts you
-through a wall; pinned against one, you stay put. `mv_npcBlock 0` lets
-players walk through NPCs.
+through a wall; pinned against one, you stay put. Which side of one you're
+on is remembered while you overlap it, so being pressed past its middle
+never lets you out the far side, and nothing of your own movement goes
+into one you touch. Cornered, the way out is through them dead.
+`mv_npcBlock 0` lets players walk through NPCs.
+
+The server keeps its side of it too: an NPC never steps into a player. It
+stops at their side, and one already in them backs off.
+
+## A horde, not a heap
+
+NPCs keep `sv_npc_crowd` studs (1.2) of room between their bodies: each
+is steered off the others near it, harder the closer they are, whether
+standing or walking. `0` lets them bunch up.
 
 ## Not here yet
 

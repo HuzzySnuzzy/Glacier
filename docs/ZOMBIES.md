@@ -111,7 +111,13 @@ waits; with nowhere to see you from it stands lost (`IdleConfused`, its
 id goes in `ANIM_IDLE_CONFUSED` at the top of the zombie kinds) and after
 `sv_zombies_stranded` seconds (12; 0 never) it comes back from a spawn.
 They block you as columns: no standing on a head, no jumping over one, and
-a zombie pushing into you never shoves you through a wall.
+a zombie pushing into you never shoves you through a wall. Cornered by
+them, you can't slip through: kill your way out. They keep a little room
+between each other (the engine's `sv_npc_crowd`), so a crowd at a window
+queues a few studs back, and the ones behind count as at the window too.
+One that stops moving on its way to its window for 4 seconds is helped up
+to the gap if it's close, given a fresh route if it's far, and after two of
+those sent back to a spawn. One simply waiting its turn is left alone.
 
 Which window: a spawn's `Window` attribute names it (`Window1`, or
 `Window1,Window2` for a choice of two), else the spawn uses its nearest

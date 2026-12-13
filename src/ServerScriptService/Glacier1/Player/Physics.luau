@@ -650,11 +650,19 @@ end
 -- on it (you are slid off the side as you come down) and can't jump over
 -- it. Only ever pushed SIDEWAYS, by a move swept against the world, so an
 -- NPC walking into you never puts you inside a wall: pinned against one,
--- you just stay where you are. What you were moving into it with is lost.
-local function blockByNPCs(pos, vel, hullSize, params)
-	if Config.mv_npcBlock == false then return pos, vel end
+-- you just stay where you are -- and stay on YOUR side of it. Which side
+-- you are on is remembered while you overlap one (npcSide), so being
+-- pressed past its middle never lets you out the far side: cornered by
+-- them, the only way out is through them dead.
+local npcSide = setmetatable({}, { __mode = "k" })   -- [its hull] = the way from it to you
+
+-- Calls fn(dir, dist, need, offset) for each living NPC whose column you are
+-- within `margin` of touching: `dir` the (remembered) way from it to you,
+-- `offset` the flat way from its middle to yours.
+local function nearNPCs(pos, vel, hullSize, margin, fn)
+	if Config.mv_npcBlock == false then return end
 	local folder = npcFolder
-	if not (folder and folder.Parent) then return pos, vel end
+	if not (folder and folder.Parent) then return end
 	local above = tonumber(Config.mv_npcBlockAbove) or 3
 	local myRadius = math.max(hullSize.X, hullSize.Z) / 2
 	local myBottom, myTop = pos.Y - hullSize.Y / 2, pos.Y + hullSize.Y / 2
@@ -663,31 +671,55 @@ local function blockByNPCs(pos, vel, hullSize, params)
 		local root = puppet and puppet.PrimaryPart
 		if root and puppet:GetAttribute("Dead") ~= true then
 			local feet = hull.Position.Y - hull.Size.Y / 2
-			if myTop > feet and myBottom < feet + hull.Size.Y + above then
-				local at = root.Position
-				local flat = Vector3.new(pos.X - at.X, 0, pos.Z - at.Z)
-				local need = myRadius + math.max(hull.Size.X, hull.Size.Z) / 2
-				local dist = flat.Magnitude
-				if dist < need then
-					local dir
+			local at = root.Position
+			local flat = Vector3.new(pos.X - at.X, 0, pos.Z - at.Z)
+			local need = myRadius + math.max(hull.Size.X, hull.Size.Z) / 2
+			local dist = flat.Magnitude
+			if myTop > feet and myBottom < feet + hull.Size.Y + above and dist < need + margin then
+				local dir = npcSide[hull]
+				if dist > need * 0.4 or not dir then
 					if dist > 1e-3 then
 						dir = flat / dist
 					else
 						local v = Vector3.new(vel.X, 0, vel.Z)
-						dir = v.Magnitude > 1e-3 and -v.Unit or root.CFrame.LookVector * -1
-						dir = Vector3.new(dir.X, 0, dir.Z)
+						dir = v.Magnitude > 1e-3 and -v.Unit or Vector3.new(-root.CFrame.LookVector.X, 0, -root.CFrame.LookVector.Z)
 						dir = dir.Magnitude > 1e-3 and dir.Unit or Vector3.xAxis
 					end
-					local push = dir * (need - dist)
-					local hit = Sweep(pos, hullSize, push, params)
-					if hit then push = dir * math.max(hit.Distance - SKIN, 0) end
-					pos = pos + push
-					local into = -Vector3.new(vel.X, 0, vel.Z):Dot(dir)
-					if into > 0 then vel = vel + dir * into end
+					npcSide[hull] = dir
 				end
+				fn(dir, dist, need, flat)
+			elseif dist > need + 1 then
+				npcSide[hull] = nil
 			end
 		end
 	end
+end
+
+-- BEFORE the move: nothing of your velocity goes into one you touch (you
+-- slide along it instead).
+local function clipIntoNPCs(pos, vel, hullSize)
+	nearNPCs(pos, vel, hullSize, 0.15, function(dir)
+		local into = -Vector3.new(vel.X, 0, vel.Z):Dot(dir)
+		if into > 0 then vel = vel + dir * into end
+	end)
+	return vel
+end
+
+-- AFTER it: out of any you are inside, to your side of it, by a sweep.
+local function blockByNPCs(pos, vel, hullSize, params)
+	nearNPCs(pos, vel, hullSize, 0, function(dir, dist, need, offset)
+		-- How far along `dir` (your remembered side -- not always the
+		-- straight line out) until clear of it: |offset + dir * t| = need.
+		local b = offset:Dot(dir)
+		local along = -b + math.sqrt(math.max(b * b - dist * dist + need * need, 0))
+		if along <= 1e-4 then return end
+		local push = dir * along
+		local hit = Sweep(pos, hullSize, push, params)
+		if hit then push = dir * math.max(hit.Distance - SKIN, 0) end
+		pos = pos + push
+		local into = -Vector3.new(vel.X, 0, vel.Z):Dot(dir)
+		if into > 0 then vel = vel + dir * into end
+	end)
 	return pos, vel
 end
 
@@ -1823,6 +1855,7 @@ function Physics.Step(deltaTime)
 		State.fallSpeed = math.max(-vel.Y, 0)
 	end
 
+	vel = clipIntoNPCs(pos, vel, hullSize)
 	pos, vel = MoveWithStep(pos, vel, hullSize, deltaTime, params, op, maxStep, grounded)
 	pos, vel = blockByNPCs(pos, vel, hullSize, params)
 

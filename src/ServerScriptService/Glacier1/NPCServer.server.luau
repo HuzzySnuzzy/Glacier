@@ -936,6 +936,78 @@ local function sweep(npc, delta, bottom, clip)
 	return out
 end
 
+-- THE CROWD. NPCs keep a little room between them (sv_npc_crowd), as a
+-- horde does rather than a heap: each is steered off the others near it,
+-- harder the closer they are, standing or walking. And none walks INTO a
+-- player: it stops at their side -- so a cornered player is held there by
+-- the horde, never shoved through the wall behind them. Where the players
+-- are is looked up once a frame.
+local PLAYER_RADIUS = 1   -- half a player's hull
+local crowdFrame, crowdPlayers = -1, {}
+
+local function playersNow()
+	if crowdFrame == frameNo then return crowdPlayers end
+	crowdFrame = frameNo
+	table.clear(crowdPlayers)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if targetAlive(plr) then
+			local feet = motionOf(plr)
+			if feet then table.insert(crowdPlayers, feet) end
+		end
+	end
+	return crowdPlayers
+end
+
+local function radiusOf(npc)
+	return math.max(npc.hullSize.X, npc.hullSize.Z) / 2
+end
+
+-- Off the others near it: added to where it wants to go.
+local function crowdPush(npc, desired)
+	local gap = tonumber(Config.Values.sv_npc_crowd) or 1.2
+	if gap <= 0 then return desired end
+	local radius = radiusOf(npc)
+	local push = Vector3.zero
+	for _, other in pairs(live) do
+		if other ~= npc and other.alive and math.abs(npc.pos.Y - other.pos.Y) < 4 then
+			local away = flat(npc.pos - other.pos)
+			local d = away.Magnitude
+			local room = radius + radiusOf(other) + gap
+			if d < room then
+				-- Right on top of each other: apart by who came first.
+				local dir = d > 1e-3 and away / d
+					or Vector3.new(math.cos(npc.id * 2.4), 0, math.sin(npc.id * 2.4))
+				push += dir * ((room - d) / room)
+			end
+		end
+	end
+	if push.Magnitude < 1e-3 then return desired end
+	local pace = math.max(npc.moveSpeed or 0, 4)
+	local out = desired + push * pace * 1.5
+	if out.Magnitude > pace then out = out.Unit * pace end
+	return out
+end
+
+-- Never closer to a player than their side; one already in them backs off.
+local function keepOffPlayers(npc, delta, dt)
+	local radius = radiusOf(npc)
+	for _, feet in ipairs(playersNow()) do
+		if math.abs(feet.Y - npc.pos.Y) < 5 then
+			local to = flat(feet - npc.pos)
+			local d = to.Magnitude
+			local contact = radius + PLAYER_RADIUS + 0.15
+			if d > 1e-3 and d < contact + delta.Magnitude + 0.5 then
+				local dir = to / d
+				local allowed = d - contact
+				local into = delta:Dot(dir)
+				if into > allowed then delta -= dir * (into - math.max(allowed, 0)) end
+				if d < contact then delta -= dir * math.min(contact - d, 6 * dt) end
+			end
+		end
+	end
+	return delta
+end
+
 local function moveBody(npc, dt)
 	local desired = Vector3.zero
 	if npc.moveTo then
@@ -945,9 +1017,11 @@ local function moveBody(npc, dt)
 			desired = d.Unit * math.min(npc.moveSpeed, dist / math.max(dt, 1e-3))
 		end
 	end
+	if npc.grounded then desired = crowdPush(npc, desired) end
 	local accel = npc.grounded and 12 or 3
 	npc.vel = npc.vel:Lerp(desired, math.clamp(accel * dt, 0, 1))
 	local delta = npc.vel * dt
+	delta = keepOffPlayers(npc, Vector3.new(delta.X, 0, delta.Z), dt) + Vector3.new(0, delta.Y, 0)
 	local lift = npc.grounded and STEP_UP or airStepHeight()
 	if delta.Magnitude > 1e-4 then delta = sweep(npc, delta, lift + 0.1, npc.grounded) end
 	local pos = npc.pos + delta

@@ -1310,25 +1310,68 @@ local function tick(gen)
 				if w and z.phase ~= "hunt" then
 					local at = zombieAt(model)
 					local flatOut = at and Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z).Magnitude or math.huge
+					-- A HORDE QUEUES: zombies keep room between them (the
+					-- engine's sv_npc_crowd), so the ones behind the first
+					-- wait a few studs back; they count as at the window too.
 					if z.phase == "approach" then
 						local arrived = false
 						local okA, when = pcall(G.NPCArrived, model)
 						if okA and when then arrived = true end
-						if arrived or flatOut < 2.5 then
+						-- STUCK ON THE WAY (a corner, a fence post, a wall it
+						-- hugs): not half a stud in 4 s. Close to its window,
+						-- helped up to the gap; further, a fresh route, and
+						-- after two of those it comes back from a spawn. One
+						-- waiting its turn behind another at the window is
+						-- only queueing, and is left be.
+						if at and (not z.lastAt or (at - z.lastAt).Magnitude > 0.5) then
+							z.lastAt, z.stillSince = at, now
+						end
+						if not arrived and flatOut >= 4.5 and at and z.stillSince and now - z.stillSince > 4 then
+							z.stillSince = now
+							local queued = false
+							for other, oz in pairs(m.zombies) do
+								if other ~= model and oz.window == w and oz.phase == "tear" then queued = true break end
+							end
+							if not queued then
+								z.unsticks = (z.unsticks or 0) + 1
+								local gap = Vector3.new(w.outside.X, at.Y, w.outside.Z)
+								if flatOut < 10 then
+									pcall(G.VaultNPC, model, gap, at:Lerp(gap, 0.5), 0.6)
+									-- (a vault ends its orders: standing at the window again)
+									pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
+								elseif z.unsticks <= 2 then
+									pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
+								else
+									despawn(model)
+									m.spawned = math.max(m.spawned - 1, 0)
+								end
+							end
+						end
+						if not m.zombies[model] then
+							-- (sent back, above)
+						elseif arrived or flatOut < 4.5 then
 							z.phase, z.atWindow = "tear", now
-						elseif now - (z.born or now) > 60 then
+						elseif now - (z.born or now) > 60 and flatOut > 9 then
 							-- Never got there (cut off, stuck): it comes back fresh.
 							despawn(model)
 							m.spawned = math.max(m.spawned - 1, 0)
 						end
 					elseif z.phase == "tear" then
-						if flatOut > 5 then
+						if flatOut > 8 then
 							-- Pushed or wandered off: back to it.
 							z.phase = "approach"
+							z.stepping = nil
 							pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
 						elseif w.up <= 0 then
-							z.phase = "in"
-							pcall(G.VaultNPC, model, w.inside, w.sill, 1.3)
+							if flatOut < 2.6 then
+								z.phase = "in"
+								z.stepping = nil
+								pcall(G.VaultNPC, model, w.inside, w.sill, 1.3)
+							elseif not z.stepping or now - z.stepping > 3 then
+								-- Clear now, but it's back in the queue: up to the gap first.
+								z.stepping = now
+								pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.2 })
+							end
 						end
 					end
 					if z.phase == "in" then
