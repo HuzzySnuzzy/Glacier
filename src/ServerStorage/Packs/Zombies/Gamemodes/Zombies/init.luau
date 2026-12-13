@@ -38,6 +38,11 @@
 --
 -- THE EASTER EGG: steps tagged ZombieEgg on the map, done in order, and a
 -- ZombieEggReward at the end -- the Quest module, beside this one.
+--
+-- POWER-UPS (Powerups), THE MYSTERY CRATE (Crate: ZombieCrate places) and
+-- THE UPGRADER (Upgrader: ZombieUpgrader machines), each a module beside
+-- this one; what they hold and cost is Loot, which Dev Tools' Zombies tab
+-- writes.
 
 local Players           = game:GetService("Players")
 local Teams             = game:GetService("Teams")
@@ -53,6 +58,22 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
 
 local Quest = require(script:WaitForChild("Quest"))
+local Powerups = require(script:WaitForChild("Powerups"))
+local Crate = require(script:WaitForChild("Crate"))
+local Upgrader = require(script:WaitForChild("Upgrader"))
+
+-- Loot: plain data (Dev Tools' Zombies tab writes it). Read once.
+local LOOT = {}
+do
+	local mod = script:FindFirstChild("Loot")
+	local ok, data = false, nil
+	if mod then ok, data = pcall(require, mod) end
+	if ok and type(data) == "table" then
+		LOOT = data
+	elseif mod then
+		warn("[Zombies] Loot did not load: " .. tostring(data))
+	end
+end
 
 local Registry = nil
 pcall(function()
@@ -328,8 +349,16 @@ local function setPoints(plr, n)
 	plr:SetAttribute("ZombiePoints", m.points[plr])
 end
 
+-- Double Pay doubles what is earned by playing (not power-ups' own, the
+-- easter egg's, a refund or the console's).
+local UNDOUBLED = { powerup = true, egg = true, cheat = true, refund = true }
+local function doublePay()
+	return m ~= nil and m.powerups ~= nil and m.powerups:Active("doublepay")
+end
+
 local function earn(plr, n, why)
 	if not (m and plr and plr.Parent) or n == 0 then return end
+	if n > 0 and not UNDOUBLED[why] and doublePay() then n *= 2 end
 	setPoints(plr, pointsOf(plr) + n)
 	event(plr, "points", n, why)
 end
@@ -775,6 +804,7 @@ local function setPower(on)
 	setLights(on)
 	refreshPerkLabels()
 	if m and m.quest then m.quest:Refresh() end
+	if m and m.upgrader then m.upgrader:Refresh() end
 end
 
 local function newMatch(map)
@@ -1594,6 +1624,7 @@ end
 
 function bot.earn(b, n)
 	if not b or n == 0 then return end
+	if n > 0 and doublePay() then n *= 2 end
 	b.points = math.max(math.floor(b.points + n), 0)
 	bot.publish()
 end
@@ -2338,6 +2369,9 @@ local function resetMatch()
 	m.fresh = true
 	m.boardPoints = {}
 	if m.quest then m.quest:Reset() end
+	if m.powerups then m.powerups:Clear() end
+	if m.crate then m.crate:Reset() end
+	if m.upgrader then m.upgrader:Reset() end
 	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 end
 
@@ -2369,6 +2403,7 @@ local function playRound(gen)
 	end
 
 	m.round += 1
+	if m.powerups then m.powerups:NewRound() end
 	m.phase = "round"
 	m.total = zombiesFor(m.round, math.max(#livingPlayers(), 1))
 	m.left = m.total
@@ -2450,6 +2485,60 @@ local function eggReward(plr, rec)
 	sound(SOUND.buy, at)
 	event(plr, "bought", rec.weapon or "reward")
 end
+
+-- What Powerups, Crate and Upgrader need from the mode.
+local EXTRA_ENV = {
+	G = G,
+	ItemRegistry = ItemRegistry,
+	now = function() return GameClock.Now() end,
+	tagged = tagged,
+	useable = useable,
+	sound = sound,
+	deny = deny,
+	spend = spend,
+	setPoints = setPoints,
+	pointsOf = pointsOf,
+	event = event,
+	eventAll = eventAll,
+	giveGun = giveGun,
+	gunsOf = function(plr) return gunsOf(plr) end,
+	isGun = isGun,
+	positionOf = positionOf,
+	players = function()
+		local out = {}
+		for _, p in ipairs(livingPlayers()) do
+			if standing(p) then table.insert(out, p) end
+		end
+		return out
+	end,
+	refillAll = function()
+		for _, p in ipairs(livingPlayers()) do
+			for _, g in ipairs(gunsOf(p)) do refill(p, g.item.class) end
+			topUpGrenades(p)
+		end
+	end,
+	killAll = function()
+		if not m then return end
+		local list = {}
+		for model in pairs(m.zombies) do table.insert(list, model) end
+		for _, model in ipairs(list) do pcall(G.Kill, model, nil, "blast") end
+	end,
+	boardAll = function()
+		if not m then return end
+		for _, w in pairs(m.windows) do resetWindow(w) end
+	end,
+	earnAll = function(n)
+		if not m then return end
+		for p in pairs(m.joined) do
+			if p.Parent then earn(p, n, "powerup") end
+		end
+	end,
+	hasCrate = function() return m ~= nil and m.crate ~= nil and m.crate:Any() end,
+	hasWindows = function() return m ~= nil and next(m.windows) ~= nil end,
+	bargain = function() return m ~= nil and m.powerups ~= nil and m.powerups:Active("bargain") end,
+	power = function() return m ~= nil and m.power == true end,
+	hasPower = function() return m ~= nil and m.hasPower == true end,
+}
 
 local QUEST_ENV = {
 	G = G,
@@ -2686,6 +2775,12 @@ local function run(gen)
 	else
 		warn("[Zombies] the easter egg did not set up: " .. tostring(quest))
 	end
+	local okP, pu = pcall(Powerups.new, EXTRA_ENV, LOOT.powerups)
+	if okP then m.powerups = pu else warn("[Zombies] power-ups did not set up: " .. tostring(pu)) end
+	local okC, crate = pcall(Crate.new, map, EXTRA_ENV, LOOT.crate)
+	if okC then m.crate = crate:Any() and crate or nil else warn("[Zombies] the Mystery Crate did not set up: " .. tostring(crate)) end
+	local okU, up = pcall(Upgrader.new, map, EXTRA_ENV, LOOT.upgrade)
+	if okU then m.upgrader = up:Any() and up or nil else warn("[Zombies] the Upgrader did not set up: " .. tostring(up)) end
 	publish("ZombiesActive", true)
 	publish("ZombiesHasPower", m.hasPower)
 	publishState()
@@ -2761,6 +2856,8 @@ local function onUsed(plr, inst)
 
 	-- THE EASTER EGG's parts and its reward.
 	if m.quest and m.quest:OnUsed(plr, inst) then return end
+	if m.crate and m.crate:OnUsed(plr, inst) then return end
+	if m.upgrader and m.upgrader:OnUsed(plr, inst) then return end
 
 	local w = m.windows[inst]
 	if w then
@@ -2845,6 +2942,13 @@ local function onDamaged(model, damage, attacker, _group, _armor, cause)
 	if not m or typeof(model) ~= "Instance" then return end
 	local z = m.zombies[model]
 	if z then z.lastCause = cause end
+	-- ONE HIT: whatever lands kills it.
+	if z and (damage or 0) > 0 and typeof(attacker) == "Instance" and m.powerups and m.powerups:Active("onehit") then
+		local hp = tonumber(model:GetAttribute("Health"))
+		if hp and hp > 0 then
+			task.defer(function() pcall(G.Kill, model, attacker, cause) end)
+		end
+	end
 	local plr, kind = G.Identify(model)
 	if kind == "player" and plr then
 		m.lastHurt[plr] = GameClock.Now()
@@ -2931,10 +3035,15 @@ local function onKilled(victim, attacker, group)
 	end
 	if m.zombies[victim] then
 		local z = m.zombies[victim]
-		if m.quest then m.quest:OnZombieKilled(zombieAt(victim)) end
+		local deadAt = zombieAt(victim)
+		if m.quest then m.quest:OnZombieKilled(deadAt) end
 		m.zombies[victim] = nil
 		m.left = math.max(m.left - 1, 0)
 		local killer = crewOf(attacker)
+		-- A power-up now and then, from a kill by a player or the companion.
+		if m.powerups and (killer or (typeof(attacker) == "Instance" and attacker:IsA("Player"))) then
+			m.powerups:OnKill(deadAt)
+		end
 		if killer then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
 			bot.earn(killer, POINTS.kill + (melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)))
@@ -2959,6 +3068,9 @@ local function tick(gen)
 			for _, p in ipairs(Players:GetPlayers()) do
 				if alive(p) then m.lastPos[p] = positionOf(p) end
 			end
+			-- Power-ups taken, blinking, gone; the crate's price (Bargain).
+			if m.powerups then m.powerups:Step() end
+			if m.crate then m.crate:Refresh() end
 			-- THE BOARDS: a zombie at the outside of a window tears one off
 			-- every second or so.
 			for _, w in pairs(m.windows) do
@@ -3234,6 +3346,8 @@ function Zombies.Stop()
 		bot.removeAll()
 		clearZombies()
 		if m.quest then pcall(m.quest.Clear, m.quest) end
+		if m.powerups then pcall(m.powerups.Clear, m.powerups) end
+		if m.crate then pcall(m.crate.Clear, m.crate) end
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
 			w.part.CanCollide = true
@@ -3344,6 +3458,23 @@ function Zombies.Cheat.Perk(plr, id)
 	applyPerks(plr)
 	if m.perks[plr].ironhide then pcall(G.Heal, plr, 250) end
 	return true
+end
+
+-- A power-up dropped in front of `plr`.
+function Zombies.Cheat.Powerup(plr, id)
+	local ok, why = running()
+	if not ok then return ok, why end
+	local at = positionOf(plr)
+	if not (m.powerups and at) then return false, "nowhere to put it" end
+	return m.powerups:Give(id, at + Vector3.new(0, -1, 0))
+end
+
+-- The Mystery Crate moves on now.
+function Zombies.Cheat.Crate()
+	local ok, why = running()
+	if not ok then return ok, why end
+	if not m.crate then return false, "this map has no Mystery Crate" end
+	return m.crate:Move()
 end
 
 -- The easter egg's step under way, done as if by hand.

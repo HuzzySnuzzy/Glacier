@@ -882,6 +882,16 @@ function Glacier.GiveWeapon(plr, class, opts, slot)
 	return lifecycle().GiveWeapon(plr, class, opts, slot)
 end
 
+-- A NEW WEAPON FROM AN OLD ONE (server): a copy of `base` named `class`,
+-- its numbers changed -- { scale = { damage = 2, magSize = 1.5 },
+-- set = { isAuto = true }, name = "AK-47 Mk II" } -- loaded the same on
+-- every client, looking like `base`. Zombies' Upgrader makes its guns so.
+-- Returns the class, or nil and why. (ItemRegistry.Derive.)
+function Glacier.DeriveWeapon(base, class, changes)
+	requireServer("DeriveWeapon")
+	return require(ReplicatedStorage:WaitForChild("ItemRegistry")).Derive(base, class, changes)
+end
+
 function Glacier.HeldClass(plr)
 	return lifecycle().HeldClass(plr)
 end

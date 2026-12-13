@@ -75,6 +75,7 @@ local CodeTab = require(script.CodeTab)
 local WeaponsTab = require(script.WeaponsTab)
 local ProjectileTab = require(script.ProjectileTab)
 local PropPlacer = require(script.PropPlacer)
+local ZombiesTab = require(script.ZombiesTab)
 local ScenePreview = require(script.ScenePreview)
 
 Maps.Init(plugin)
@@ -105,7 +106,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Props", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Check", "Code" }
+local TABS = { "Tag", "Packs", "Maps", "Props", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Zombies", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -1353,7 +1354,13 @@ local function renderProps()
 	PropPlacer.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Props = renderProps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Check = renderCheck, Code = renderCode }
+-- Zombies: the Zombies pack's Mystery Crate, Upgrader and power-ups (its
+-- Loot module), and their places on the map (ZombiesTab).
+local function renderZombies()
+	ZombiesTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+end
+
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Props = renderProps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Zombies = renderZombies, Check = renderCheck, Code = renderCode }
 
 -- WHERE EACH TAB WAS SCROLLED TO: a button redraws the tab, and the
 -- redraw comes back where it was rather than at the top. Put back once the

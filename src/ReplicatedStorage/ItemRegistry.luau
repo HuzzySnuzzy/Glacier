@@ -21,13 +21,67 @@
 -- picked up by the ChildAdded watch rather than needing a restart.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 
 local ItemRegistry = {}
 
 local statsByClass = {}   -- "AK47" -> definition table
 local classByAlias = {}   -- "ak47" -> "AK47"
+local moduleByClass = {}  -- "AK47" -> its ModuleScript (for Derive)
 local sources = {}        -- [Instance] = true, so a folder is never watched twice
 local built = false
+
+-- DERIVED ITEMS (Derive, below): a copy of an item's module, made at run
+-- time, whose numbers are changed as it is loaded -- on the server and on
+-- every client alike, from what the copy carries in its attributes:
+--   DeriveOf       the item it was made from
+--   DeriveChanges  JSON: { scale = { [path] = factor }, set = { [path] = value },
+--                  name = "its display name" }
+-- A path is a field, or fields with dots ("accuracy.base"). Only numbers
+-- scale; whole numbers that count things (magSize, maxReserve, pellets)
+-- stay whole, rounded up. It looks like the item it came from (heldModel)
+-- unless it says otherwise.
+local WHOLE = { magSize = true, maxReserve = true, pellets = true }
+
+local function pathOf(t, path)
+	local parts = string.split(path, ".")
+	for i = 1, #parts - 1 do
+		local nextT = t[parts[i]]
+		if type(nextT) ~= "table" then return nil end
+		t = nextT
+	end
+	return t, parts[#parts]
+end
+
+local function applyDerive(mod, s)
+	local base = mod:GetAttribute("DeriveOf")
+	if type(base) ~= "string" or rawget(s, "derivedFrom") ~= nil then return end
+	local ok, changes = pcall(function()
+		return HttpService:JSONDecode(tostring(mod:GetAttribute("DeriveChanges") or "{}"))
+	end)
+	if not ok or type(changes) ~= "table" then changes = {} end
+	for path, factor in pairs(type(changes.scale) == "table" and changes.scale or {}) do
+		local t, key = pathOf(s, path)
+		if t and type(t[key]) == "number" and type(factor) == "number" then
+			local v = t[key] * factor
+			if WHOLE[key] and v ~= math.huge then v = math.ceil(v - 1e-6) end
+			t[key] = v
+		end
+	end
+	for path, value in pairs(type(changes.set) == "table" and changes.set or {}) do
+		local t, key = pathOf(s, path)
+		if t then t[key] = value end
+	end
+	if type(changes.name) == "string" and changes.name ~= "" then s.name = changes.name end
+	-- It looks like what it came from: that one's held model (a derived one
+	-- has one), else that one's own model.
+	if s.heldModel == nil then
+		local baseStats = statsByClass[base]
+		s.heldModel = (baseStats and baseStats.heldModel) or base
+	end
+	s.derivedFrom = base
+end
 
 local function ingest(mod)
 	local ok, s = pcall(require, mod)
@@ -35,6 +89,8 @@ local function ingest(mod)
 		warn(("[ItemRegistry] '%s' failed to load: %s"):format(mod.Name, tostring(s)))
 		return
 	end
+	applyDerive(mod, s)
+	moduleByClass[mod.Name] = mod
 
 	statsByClass[mod.Name] = s
 	classByAlias[mod.Name:lower()] = mod.Name
@@ -220,10 +276,15 @@ end
 -- The visual model, which lives at the ReplicatedStorage root rather than in
 -- the item folder and is named with the canonical class.
 function ItemRegistry.Model(name)
-	local class = ItemRegistry.Class(name)
+	local class, stats = ItemRegistry.Resolve(name)
 	if not class then return nil end
 	local m = ReplicatedStorage:FindFirstChild(class)
-	return (m and m:IsA("Model")) and m or nil
+	if m and m:IsA("Model") then return m end
+	-- A derived item looks like the one it was made from.
+	if type(stats) == "table" and type(stats.derivedFrom) == "string" and stats.derivedFrom ~= class then
+		return ItemRegistry.Model(stats.derivedFrom)
+	end
+	return nil
 end
 
 -- WHAT YOUR HANDS SHOW: the world model, unless the item names another model
@@ -480,6 +541,30 @@ end
 function ItemRegistry.All()
 	build()
 	return statsByClass
+end
+
+-- A NEW ITEM FROM AN OLD ONE (server): a copy of `base`'s module named
+-- `class`, beside it, with `changes` (see DERIVED ITEMS above) -- an
+-- upgraded gun, say. It replicates, so every client loads the same copy.
+-- Returns the class (at once, if it is there already), or nil and why.
+function ItemRegistry.Derive(base, class, changes)
+	if RunService:IsClient() then return nil, "Derive is server-only" end
+	if type(class) ~= "string" or class == "" then return nil, "no name for it" end
+	build()
+	if statsByClass[class] then return class end
+	local baseClass = ItemRegistry.Resolve(base)
+	local mod = baseClass and moduleByClass[baseClass]
+	if not mod or not mod.Parent then return nil, ("there is no item called %s"):format(tostring(base)) end
+	local okJson, json = pcall(function() return HttpService:JSONEncode(changes or {}) end)
+	if not okJson then return nil, "its changes are not plain data" end
+	local copy = mod:Clone()
+	copy.Name = class
+	copy:SetAttribute("DeriveOf", baseClass)
+	copy:SetAttribute("DeriveChanges", json)
+	copy.Parent = mod.Parent
+	ingest(copy)
+	if not statsByClass[class] then return nil, "the copy did not load" end
+	return class
 end
 
 return ItemRegistry

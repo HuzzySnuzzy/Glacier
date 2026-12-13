@@ -13554,6 +13554,217 @@
     "Label": "Open the foreman's locker",
     "Hint": "The foreman's locker swings open in the office."
    }
+  },
+  {
+   "name": "Crate_Office",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     2.5,
+     4.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -25.5,
+       1.25,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.3373,
+     0.2039
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieCrate"
+     ]
+    }
+   },
+   "attributes": {
+    "Start": true
+   }
+  },
+  {
+   "name": "Crate_Yard",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4.5,
+     2.5,
+     2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       70,
+       1.25,
+       10
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.3373,
+     0.2039
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieCrate"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Crate_Lake",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     2.5,
+     4.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       24,
+       1.25,
+       58
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.3373,
+     0.2039
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieCrate"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Upgrader",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3,
+     5,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -35,
+       2.5,
+       51.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2353,
+     0.251,
+     0.3137
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieUpgrader"
+     ]
+    }
+   },
+   "attributes": {
+    "Cost": 5000,
+    "Power": true
+   }
   }
  ]
 }

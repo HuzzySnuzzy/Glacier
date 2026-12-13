@@ -14,10 +14,14 @@
 --                 game over -- and why a buy was refused, below the crosshair
 --   the egg       a quiet line up top as the map's easter egg moves on,
 --                 souls flying into what collects them, what you carry
+--   power-ups     dropped ones turning and bobbing (blinking before they
+--                 go); taken, its name big, and a timed one's seconds left
+--                 at the bottom
 -- Everything it shows the server decides; this only draws it.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 local RunService        = game:GetService("RunService")
 local SoundService      = game:GetService("SoundService")
 local TweenService      = game:GetService("TweenService")
@@ -209,6 +213,71 @@ function Client.Start(ctx)
 	end
 	plr:GetAttributeChangedSignal("ZombieEggItem"):Connect(paintCarrying)
 	paintCarrying()
+	-- ---- power-ups ----
+	local POWERUP_COLOURS = {
+		fullreload = Color3.fromRGB(90, 210, 100), onehit = Color3.fromRGB(230, 60, 60),
+		doublepay = Color3.fromRGB(255, 205, 60), blast = Color3.fromRGB(255, 130, 40),
+		boardsup = Color3.fromRGB(170, 120, 70), bargain = Color3.fromRGB(80, 175, 255),
+	}
+	local timers = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 10), Size = UDim2.fromOffset(600, 30),
+		BackgroundTransparency = 1,
+	})
+	make("UIListLayout", timers, {
+		FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+	local running = {}   -- [id] = { label, untilT }
+	local function powerupTimer(id, name, seconds)
+		local r = running[id]
+		if not r then
+			local l = label(timers, {
+				Size = UDim2.fromOffset(150, 30), TextSize = 18, TextColor3 = POWERUP_COLOURS[id] or GOLD,
+				BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
+			})
+			make("UICorner", l, { CornerRadius = UDim.new(0, 6) })
+			r = { label = l, name = name }
+			running[id] = r
+		end
+		r.untilT = os.clock() + seconds
+	end
+	local function paintTimers()
+		local now = os.clock()
+		for id, r in pairs(running) do
+			local left = r.untilT - now
+			if left <= 0 then
+				r.label:Destroy()
+				running[id] = nil
+			else
+				r.label.Text = ("%s  %d"):format(r.name, math.ceil(left))
+				r.label.TextTransparency = (left < 5 and math.floor(left * 4) % 2 == 0) and 0.6 or 0
+			end
+		end
+	end
+	local function clearTimers()
+		for id, r in pairs(running) do
+			r.label:Destroy()
+			running[id] = nil
+		end
+	end
+	-- Dropped ones turn and bob where they lie (only here: the server set
+	-- them down once), and blink when they are about to go.
+	local baseOf = setmetatable({}, { __mode = "k" })
+	RunService.RenderStepped:Connect(function()
+		local t = os.clock()
+		for _, part in ipairs(CollectionService:GetTagged("ZombiesPowerup")) do
+			if part:IsA("BasePart") and part:IsDescendantOf(workspace) then
+				local base = baseOf[part]
+				if not base then
+					base = part.CFrame
+					baseOf[part] = base
+				end
+				part.CFrame = base * CFrame.new(0, math.sin(t * 2.2) * 0.35, 0) * CFrame.Angles(0, t * 1.8, 0)
+				part.LocalTransparencyModifier = (part:GetAttribute("Blink") == true and math.floor(t * 6) % 2 == 0) and 0.8 or 0
+			end
+		end
+	end)
+
 	-- A soul: a wisp from where the zombie fell into what collects them.
 	local function soul(from, to)
 		if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then return end
@@ -450,6 +519,7 @@ function Client.Start(ctx)
 			left.Text = ""
 		end
 		points.Text = tostring(tonumber(plr:GetAttribute("ZombiePoints")) or 0)
+		paintTimers()
 		if downBox.Visible then
 			local leftFor = math.max(downUntil - os.clock(), 0)
 			downFill.Size = UDim2.fromScale(leftFor / downFor, 1)
@@ -467,7 +537,7 @@ function Client.Start(ctx)
 	-- ---- what the server says ----
 	task.spawn(function()
 		local remote = ReplicatedStorage:WaitForChild("ZombiesEvent", math.huge)
-		remote.OnClientEvent:Connect(function(what, a, b, c)
+		remote.OnClientEvent:Connect(function(what, a, b, c, d)
 			if what == "points" then
 				float(tonumber(a) or 0)
 			elseif what == "round" then
@@ -504,6 +574,15 @@ function Client.Start(ctx)
 				local r = tonumber(a) or 0
 				announce("Game over", ("You survived %d round%s"):format(r, r == 1 and "" or "s"))
 				cue(CUE.over)
+			elseif what == "powerup" then
+				-- (id, name, seconds for a timed one, who took it)
+				announce(tostring(b or a), d and ("taken by " .. tostring(d)) or nil, POWERUP_COLOURS[a] or GOLD)
+				cue("power_up")
+				if tonumber(c) then powerupTimer(a, tostring(b or a), tonumber(c)) end
+			elseif what == "powerup_clear" then
+				clearTimers()
+			elseif what == "crate_moved" then
+				eggSay("The Mystery Crate has moved on", Color3.fromRGB(120, 200, 255))
 			elseif what == "egg" then
 				-- The easter egg (Gamemodes/Zombies/Quest): a, b as each says.
 				if a == "part" then

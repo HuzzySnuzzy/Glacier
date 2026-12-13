@@ -1,0 +1,180 @@
+-- ModuleScript: Zombies/Upgrader -- a gun in, a better gun out
+--
+-- A machine tagged ZombieUpgrader. Hold use on it with a gun in your hands
+-- and pay (Cost, else Loot's upgrade.cost: 5000): it takes the gun, works on
+-- it for a few seconds, and hands back the upgraded one in the same slot,
+-- full. With Power (on unless the attribute says false) it waits for the
+-- power, on a map that has a switch.
+--
+-- What a gun becomes (Loot's upgrade):
+--   weapons[name].to     another weapon altogether
+--   otherwise            the same gun, better: its numbers times boost (or
+--                        its own in weapons[name]), named with the suffix
+--                        (or weapons[name].name) -- a copy made the first
+--                        time (Glacier.DeriveWeapon) and kept for the server's
+--                        life. An upgraded gun cannot be upgraded again
+--                        unless its own entry says `to`.
+
+local Upgrader = {}
+Upgrader.__index = Upgrader
+
+local TAG = "ZombieUpgrader"
+local WORK = 4      -- seconds it works on a gun
+
+local function centreOf(inst)
+	if inst:IsA("BasePart") then return inst.Position end
+	return inst:GetPivot().Position
+end
+
+-- env: G, ItemRegistry, tagged, useable, sound, deny, spend, event,
+--      isGun, power() -> bool, hasPower() -> bool
+function Upgrader.new(map, env, cfg)
+	cfg = type(cfg) == "table" and cfg or {}
+	local u = setmetatable({
+		env = env,
+		cost = math.max(math.floor(tonumber(cfg.cost) or 5000), 0),
+		suffix = type(cfg.suffix) == "string" and cfg.suffix or " Mk II",
+		boost = type(cfg.boost) == "table" and cfg.boost or {},
+		weapons = type(cfg.weapons) == "table" and cfg.weapons or {},
+		machines = {},
+	}, Upgrader)
+	for _, inst in ipairs(env.tagged(map, TAG)) do
+		local mc = {
+			inst = inst,
+			cost = math.max(math.floor(tonumber(inst:GetAttribute("Cost")) or u.cost), 0),
+			power = inst:GetAttribute("Power") ~= false,
+			busy = false,
+		}
+		table.insert(u.machines, mc)
+		env.useable(inst, "Upgrade", "", false, 0.8)
+	end
+	u:Refresh()
+	return u
+end
+
+function Upgrader:Any()
+	return #self.machines > 0
+end
+
+function Upgrader:powered(mc)
+	return not mc.power or not self.env.hasPower() or self.env.power()
+end
+
+-- Its prompt: the price, or why not (no power: it says so when used).
+function Upgrader:Refresh()
+	for _, mc in ipairs(self.machines) do
+		mc.inst:SetAttribute("UseEnabled", not mc.busy)
+		local label
+		if mc.busy then
+			label = "(working...)"
+		elseif not self:powered(mc) then
+			label = "your gun (no power)"
+		else
+			label = ("your gun -- %d"):format(mc.cost)
+		end
+		mc.inst:SetAttribute("UseLabel", label)
+	end
+end
+
+-- Its entry in Loot's upgrade.weapons, by any spelling of its name.
+function Upgrader:entryOf(class)
+	local want = string.lower(tostring(class))
+	for name, entry in pairs(self.weapons) do
+		if string.lower(tostring(name)) == want and type(entry) == "table" then return entry end
+	end
+	return nil
+end
+
+-- What `class` becomes: a class, or nil and why.
+function Upgrader:TargetOf(class)
+	local env = self.env
+	local stats = env.ItemRegistry.Stats(class)
+	if not stats then return nil, "Not a gun it knows" end
+	local entry = self:entryOf(class)
+	if entry and type(entry.to) == "string" and entry.to ~= "" then
+		local to = env.ItemRegistry.Class(entry.to)
+		if not to then return nil, ("%s is not installed"):format(entry.to) end
+		return to
+	end
+	if stats.slot == "melee" then return nil, "It only takes guns" end
+	if stats.upgraded then return nil, "It's as good as it gets" end
+	local scale = {}
+	for path, f in pairs(self.boost) do
+		if type(f) == "number" then scale[path] = f end
+	end
+	if entry then
+		for path, f in pairs(entry) do
+			if type(f) == "number" then scale[path] = f end
+		end
+	end
+	local baseName = (type(stats.name) == "string" and stats.name ~= "") and stats.name or class
+	local name = (entry and type(entry.name) == "string" and entry.name ~= "") and entry.name or (baseName .. self.suffix)
+	local made, why = env.G.DeriveWeapon(class, class .. "_Upgraded", {
+		scale = scale, set = { upgraded = true }, name = name,
+	})
+	if not made then return nil, "It won't take that one (" .. tostring(why) .. ")" end
+	return made
+end
+
+-- +use. True when it was an upgrader's, so the mode looks no further.
+function Upgrader:OnUsed(plr, inst)
+	local mc = nil
+	for _, m in ipairs(self.machines) do
+		if m.inst == inst or inst:IsDescendantOf(m.inst) then mc = m end
+	end
+	if not mc then return false end
+	local env, G = self.env, self.env.G
+	local at = centreOf(mc.inst)
+	if mc.busy then
+		env.deny(plr, "It's busy", at)
+		return true
+	end
+	if not self:powered(mc) then
+		env.deny(plr, "It needs the power on", at)
+		return true
+	end
+	local okA, slot = pcall(G.ActiveSlot, plr)
+	local okI, item = pcall(G.GetSlot, plr, okA and slot or 0)
+	if not (okA and okI and type(item) == "table" and item.class and env.isGun(item.class)) then
+		env.deny(plr, "Hold the gun you want upgraded", at)
+		return true
+	end
+	local target, why = self:TargetOf(item.class)
+	if not target then
+		env.deny(plr, why, at)
+		return true
+	end
+	if not env.spend(plr, mc.cost, at) then return true end
+
+	-- In it goes; out it comes, better.
+	mc.busy = true
+	self:Refresh()
+	pcall(G.ClearSlot, plr, slot)
+	pcall(G.PushInventory, plr)
+	env.sound("power_switch", at)
+	env.event(plr, "note", "Upgrading...")
+	task.delay(WORK, function()
+		mc.busy = false
+		self:Refresh()
+		if not plr.Parent then return end
+		env.sound("power_up", at)
+		local okG, ok = pcall(G.GiveWeapon, plr, target, nil, slot)
+		if not (okG and ok) then okG, ok = pcall(G.GiveWeapon, plr, target) end
+		if okG and ok then
+			pcall(G.SetActiveSlot, plr, slot)
+			pcall(G.PushInventory, plr)
+			local s = env.ItemRegistry.Stats(target)
+			env.event(plr, "bought", s and s.name or target)
+		else
+			env.deny(plr, "Your gun couldn't be handed back", at)
+		end
+	end)
+	return true
+end
+
+function Upgrader:Reset()
+	for _, mc in ipairs(self.machines) do mc.busy = false end
+	self:Refresh()
+end
+
+return Upgrader

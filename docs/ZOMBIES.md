@@ -227,6 +227,63 @@ key.
 - **The power switch.** Thrown once (hold use). The perk machines start
   working and the map's `ZombieLight`s come on. On a map with no switch,
   the power is on from the start.
+- **The Mystery Crate** (950). Hold use and the names of guns spin over it,
+  then it settles on one. It never gives a gun you already have, a melee
+  weapon, or an upgraded gun. You have 10 seconds to take it, and only you
+  can. It's at one place at a time, with a beam of light up into the sky
+  to find it by. After 4 goes it may move on (a 1 in 4 chance each go):
+  your points come back, it vanishes, and it turns up at another of its
+  places, beam and all.
+- **The Upgrader** (5000, needs the power). Hold use with a gun in your
+  hands: it takes the gun, works on it for 4 seconds, and hands back the
+  upgraded one in the same slot, full. Upgraded means one of two things:
+  - **Another weapon**, if Loot names one for that gun (`to`).
+  - **The same gun, better**: by default twice the damage, half as big
+    again a magazine, twice the reserve, a tenth faster, reloads 15%
+    quicker, named "Mk II".
+
+  An upgraded gun can't be upgraded again. The copy is made with the
+  engine's `Glacier.DeriveWeapon` the first time, and looks and sounds like
+  the gun it came from.
+
+### Power-ups
+
+Now and then a zombie killed by a player or the companion drops one: 3%
+a kill, at most 4 a round. It hovers where the zombie fell, turning,
+for 25 seconds (blinking for the last 5). Walk into it and it works for
+everyone:
+
+| Power-up | Does |
+|---|---|
+| Full Reload | every gun full, grenades topped up |
+| One Hit | zombies die to one hit, for 30 seconds |
+| Double Pay | points twice over, for 30 seconds (not the easter egg's or a power-up's own) |
+| Blast | every zombie on the map gone, 400 points each (no drops from it) |
+| Boards Up | every window boarded, 200 points each |
+| Bargain | the Mystery Crate for 10, for 30 seconds |
+
+A timed one's seconds left show at the bottom of the screen.
+
+### Loot: what they hold
+
+The crate's guns, the upgrades and the power-ups are plain data in
+`Gamemodes/Zombies/Loot`, which **Dev Tools' Zombies tab** edits:
+
+- **Mystery Crate:** its cost, when it may move on, and each gun in it with
+  a weight (how often it comes up against the rest). Tick none and it holds
+  every installed gun, the same.
+- **Upgrader:** its cost, the name it adds (" Mk II"), how much better every
+  gun gets (times each number: damage, magazine, reserve, fire rate, reload
+  times, blast damage), and per gun: **becomes** another weapon's name, or
+  its own upgraded **name**. The line under each gun shows what it would
+  become ("AK-47 Mk II: dmg 36>72 mag 30>45...").
+- **Power-ups:** the chance a kill, the most a round, how long one lies
+  there, how long a timed one lasts, and which are on.
+- **On the map:** put down a crate place or an upgrader where the camera
+  looks (into the selected folder, or the map being edited), and select the
+  ones there.
+
+Save writes the file (one Ctrl+Z). It's read when a game of Zombies starts.
 
 ## Barricades
 
@@ -297,6 +354,8 @@ with its attributes (the pack's `MapTags`):
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
 | `ZombiePower` | the power switch | `Grid` (an engine power grid to turn on with it) |
 | `ZombieLight` | lights that come on with the power | |
+| `ZombieCrate` | a place the Mystery Crate can be | `Start` (where it starts; else any), `Cost` |
+| `ZombieUpgrader` | the Upgrader | `Cost` (5000), `Power` (waits for the power) |
 | `ZombieEgg` | one thing to do for the map's easter egg (below) | `Step`, `Action`, and the rest below |
 | `ZombieEggReward` | what the easter egg gives, once it is done | `Points`, `Perks`, `Weapon`, `Label`, `Hint` |
 
@@ -340,7 +399,10 @@ lamp posts cast no shadow, so they never hide their own light. One of
 storage's lamps and the workshop's come on with the power. Its wall buys
 name the Base pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`,
 `glock`, `hellock`). A gun that isn't installed reads "(not installed)"
-and can't be bought.
+and can't be bought. The Mystery Crate starts in the office, by the west
+wall, and moves between there, the yard and the lake's east shore. The
+Upgrader is in the lake's north-west corner, so it takes the lake door
+and the power. Each of these is one box part (`Crate_...`, `Upgrader`).
 
 ## The easter egg
 
@@ -471,9 +533,16 @@ a **Zombies Menu** page in the mod menu (VIP and up):
 | `zombies_perk <perk\|all> [player]` | a perk, free |
 | `zombies_boards` | every window boarded up again |
 | `zombies_egg` | the easter egg's step under way, done |
+| `zombies_powerup <kind> [player]` | a power-up at your feet: fullreload, onehit, doublepay, blast, boardsup, bargain |
+| `zombies_crate` | the Mystery Crate moves on now |
 
 ## Not here
 
-Power-ups, a random weapon box, and an upgrade machine. The game mode
-(`Gamemodes/Zombies/init.luau`, with the easter egg in `Quest` beside it)
-is built so these can be added.
+The game mode is `Gamemodes/Zombies/init.luau`, with modules beside it:
+- `Quest`: the easter egg.
+- `Powerups`.
+- `Crate`: the Mystery Crate.
+- `Upgrader`.
+- `Loot`: their data.
+
+Each is its own module, so more can be added the same way.

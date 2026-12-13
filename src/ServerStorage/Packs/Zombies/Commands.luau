@@ -99,6 +99,25 @@ return {
 				return cheat("Perk", plr, perk)
 			end,
 		},
+		zombies_powerup = {
+			help = "drop a power-up at your feet: zombies_powerup fullreload|onehit|doublepay|blast|boardsup|bargain [player]",
+			args = { "string", "string?" },
+			cheat = true,
+			level = "VIP",
+			run = function(ctx, id, name)
+				local plr = who(ctx, name)
+				if not plr then return false, "no such player" end
+				return cheat("Powerup", plr, id)
+			end,
+		},
+		zombies_crate = {
+			help = "the Mystery Crate moves on now",
+			cheat = true,
+			level = "Admin",
+			run = function()
+				return cheat("Crate")
+			end,
+		},
 		zombies_egg = {
 			help = "the easter egg's step under way, done",
 			cheat = true,
@@ -145,6 +164,15 @@ return {
 				{ label = "Third Hand", run = "zombies_perk thirdhand" },
 				{ label = "Second Wind", run = "zombies_perk secondwind" },
 			} },
+			{ label = "Power-Ups", items = {
+				{ label = "Full Reload", run = "zombies_powerup fullreload" },
+				{ label = "One Hit", run = "zombies_powerup onehit" },
+				{ label = "Double Pay", run = "zombies_powerup doublepay" },
+				{ label = "Blast", run = "zombies_powerup blast" },
+				{ label = "Boards Up", run = "zombies_powerup boardsup" },
+				{ label = "Bargain", run = "zombies_powerup bargain" },
+			} },
+			{ label = "Move the Mystery Crate", run = "zombies_crate" },
 			{ label = "Turn On the Power", run = "zombies_power", on = function() return powerOn() end },
 			{ label = "Open All Doors", run = "zombies_doors" },
 			{ label = "Board Up Every Window", run = "zombies_boards" },
