@@ -673,15 +673,27 @@ end
 --=====================================================================
 
 local function defineCommands()
+	local function offReason()
+		if Config.Values.cl_chat == false then return "Glacier chat is off (cl_chat 0)." end
+		return "Glacier chat is off: this place uses Roblox's legacy chat (TextChatService > ChatVersion)."
+	end
 	Config.Command("messagemode", {
 		args = {},
 		help = "open chat to say something to everyone (T)",
-		run = function() setOpen(true, false) end,
+		run = function()
+			if not active then return false, offReason() end
+			setOpen(true, false)
+			return true
+		end,
 	})
 	Config.Command("messagemode2", {
 		args = {},
 		help = "open chat to say something to your team (Y)",
-		run = function() setOpen(true, true) end,
+		run = function()
+			if not active then return false, offReason() end
+			setOpen(true, true)
+			return true
+		end,
 	})
 	Config.Command("say", {
 		args = { "rest" },

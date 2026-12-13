@@ -638,13 +638,22 @@ end
 -- toggleconsole) are announced on ActionPressed and handled by whoever owns
 -- them; one a pack defined has no such listener, so it is run as a console
 -- line -- which is what its Config.Command is for. Announced either way.
+local lastFired = {}   -- [command] = os.clock() it last ran from a key (see the BACKUP in bindRawDispatch)
+
 local function pressCommand(cmd, def)
 	if def and def.exec then
+		lastFired[cmd] = os.clock()
 		-- A pack's command (an inventory key) can be claimed like any other:
 		-- the mod menu borrows the d-pad, whatever a pack put on it.
 		local claim = claims[cmd]
 		if claim then
 			if claim.press then task.spawn(claim.press) end
+		elseif Config.Commands[cmd] then
+			-- Defined on this screen (chat's messagemode, a pack's inventory):
+			-- run here and now, not handed to the console as a typed line --
+			-- one less thing between the key and what it does.
+			local ok, why = Config.Exec(cmd, { source = "bind", reply = replyTo })
+			if not ok and why then replyTo(why) end
 		else
 			execLine(cmd)
 		end
@@ -1356,7 +1365,24 @@ local function bindRawDispatch()
 		if not kc then return end
 
 		local cmd = commandFor(keyNameFor(kc))
-		if not cmd or COMMANDS[cmd] then return end
+		if not cmd then return end
+		local def = COMMANDS[cmd]
+		if def then
+			-- THE BACKUP for a one-shot command defined at runtime (chat's T,
+			-- a pack's backpack key): its InputAction should have fired; if a
+			-- moment later it has not, it runs from here. Never twice: the
+			-- action's own press is what this waits to see.
+			if def.exec and not UserInputService:GetFocusedTextBox() then
+				local at = os.clock()
+				task.delay(0.08, function()
+					if (lastFired[cmd] or 0) < at - 0.02 and not modalActive then
+						lastFired[cmd] = os.clock()
+						pressCommand(cmd, def)
+					end
+				end)
+			end
+			return
+		end
 		dispatchDown(cmd, "action")
 	end))
 
@@ -2053,6 +2079,41 @@ Config.Command("bind_commands", {
 					#entry.keys > 0 and table.concat(entry.keys, ", ") or "-"))
 		end
 		ctx.reply(table.concat(lines, "\n"))
+	end,
+})
+
+-- WHY A KEY DOES NOTHING: everything between it and its command.
+Config.Command("input_why", {
+	args = { "string" },
+	help = "input_why <key> -- what that key is bound to, and why it would or would not fire (t, i, mouse1...)",
+	run = function(ctx, key)
+		local keyName = normalizeKey(key)
+		if not keyName then return false, ("unknown key '%s'"):format(tostring(key)) end
+		local cmd = commandFor(keyName)
+		local def = cmd and COMMANDS[cmd]
+		local list = cmd and actionBindings[cmd] or {}
+		local live = 0
+		for _, b in ipairs(list) do
+			if b.Parent and b.Name == keyName then live += 1 end
+		end
+		local lines = {
+			("=== %s ==="):format(keyName),
+			("  bound to      : %s%s"):format(tostring(cmd or "<nothing>"),
+				cmd and (" (" .. (def and (def.exec and "pack/runtime command" or (def.button and "held button" or "command"))
+					or "console line") .. ")") or ""),
+			("  in this set   : %s"):format(activeSet),
+			("  action        : %s"):format(cmd and (actions[cmd] and actions[cmd]:GetFullName() or "<none>") or "-"),
+			("  key binding   : %s"):format(cmd and (live > 0 and "yes" or "NO -- this key has no InputBinding") or "-"),
+			("  defined here  : %s"):format(cmd and tostring(Config.Commands[cmd] ~= nil) or "-"),
+			("  claimed       : %s"):format(cmd and tostring(claims[cmd] ~= nil) or "-"),
+			("  modal         : %s (passthrough %s)"):format(tostring(modalActive), tostring(def and def.modalPassthrough or false)),
+			("  context on    : %s"):format(context and tostring(context.Enabled) or "<no context>"),
+			("  text box      : %s"):format(UserInputService:GetFocusedTextBox()
+				and UserInputService:GetFocusedTextBox():GetFullName() or "none focused"),
+			("  last fired    : %s"):format(cmd and lastFired[cmd] and (("%.1f s ago"):format(os.clock() - lastFired[cmd])) or "never"),
+		}
+		ctx.reply(table.concat(lines, "\n"))
+		return true
 	end,
 })
 
