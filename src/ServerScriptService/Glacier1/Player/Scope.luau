@@ -482,7 +482,16 @@ function Scope.Update(deltaTime)
 		if gui and gui.Enabled then gui.Enabled = false end
 		shownAmount = -1
 	end
-	Scope.debugLast = { level = level, progress = progress, fov = State.scopeFov, down = down,
+	local aimName = nil
+	if sc and sc.ads then
+		local track = aimTrack or aimTrackOf()
+		local wt = State.vmWeaponTracks or {}
+		local slot = (wt.Aim and "Aim") or (wt.ADS and "ADS") or (wt.ScopeIn and "ScopeIn") or nil
+		aimName = track and ("%s animation (%s, %s)"):format(slot or "?", aimDir > 0 and "going in" or aimDir < 0 and "coming out"
+			or (aimTrack and "held" or "not playing"), track.Length > 0 and ("%.2f s"):format(track.Length) or "NOT LOADED")
+			or "no Aim / ScopeIn animation: placed by its sight"
+	end
+	Scope.debugLast = { level = level, progress = progress, fov = State.scopeFov, down = down, aim = aimName,
 		blocked = blocked and (not sc and "no scope" or not alive and "dead" or State.isReloading and "reloading"
 			or State.isSprinting and "sprinting" or State.inVehicle and "in a vehicle" or "?") or nil }
 end
@@ -570,6 +579,7 @@ Config.Command("scope_debug", {
 				tostring(d.level), d.progress or 0, d.fov and ("%.2f"):format(d.fov) or "none", camera.FieldOfView,
 				d.down and "held" or "up", d.blocked and (", BLOCKED: " .. d.blocked) or "", tostring(State.isThirdPerson),
 				gui and tostring(gui.Enabled) or "never built"))
+			if d.aim then table.insert(lines, "aiming down the sights: " .. d.aim) end
 			table.insert(lines, ("%d FOV changes"):format(changes))
 			table.sort(order)
 			for _, name in ipairs(order) do

@@ -25,7 +25,7 @@ local cam = workspace.CurrentCamera
 
 local FireWeapon = ReplicatedStorage:WaitForChild("FireWeapon", 10)
 local BulletFX   = ReplicatedStorage:WaitForChild("BulletFX", 10)
-local RecoilSync = ReplicatedStorage:WaitForChild("RecoilSync", 10)
+local RecoilSync = ReplicatedStorage:FindFirstChild("RecoilSync")   -- waited for in Init, however long
 local Visuals = require(script.Parent:WaitForChild("Visuals"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
@@ -450,23 +450,25 @@ function Bullets.Init()
 	end
 	fadeConn = RunService.RenderStepped:Connect(fadeStep)
 
-	if RecoilSync then
-		RecoilSync.OnClientEvent:Connect(onRecoilSync)
-
-		-- CLIENT-PULL, once, here -- not a server broadcast on PlayerAdded,
-		-- which fires before this listener exists. Without the salt the player
-		-- cannot shoot at all, so this is retried until it lands.
-		task.spawn(function()
-			for _ = 1, 20 do
-				if State.recoilSalt then return end
-				RecoilSync:FireServer()
-				task.wait(0.5)
+	-- CLIENT-PULL, here -- not a server broadcast on PlayerAdded, which fires
+	-- before this listener exists. Without the salt the player cannot shoot
+	-- at all, so it is asked for until it lands -- and the remote itself is
+	-- waited for as long as the server takes to make it (a slow start while
+	-- packs install), not given up on after ten seconds.
+	task.spawn(function()
+		local remote = RecoilSync or ReplicatedStorage:WaitForChild("RecoilSync")
+		RecoilSync = remote
+		remote.OnClientEvent:Connect(onRecoilSync)
+		local tries = 0
+		while not State.recoilSalt do
+			remote:FireServer()
+			tries += 1
+			if tries == 20 then
+				warn("[Bullets] no recoil salt from the server yet -- still asking.")
 			end
-			warn("[Bullets] never received a recoil salt from the server.")
-		end)
-	else
-		warn("[Bullets] RecoilSync remote missing -- firing will be suppressed.")
-	end
+			task.wait(tries < 20 and 0.5 or 2)
+		end
+	end)
 
 	if BulletFX then
 		BulletFX.OnClientEvent:Connect(onBulletFX)

@@ -413,7 +413,7 @@ Out on a reload, a weapon change or a sprint.
 
 ```lua
 ads = {
-	zoom = 56,              -- field of view aimed (default: 0.8 of the player's)
+	zoom = 56,              -- field of view aimed (default: 0.85 of the player's)
 	sensitivity = 0.8,      -- look speed aimed, times this
 	spread = 0.65,          -- inaccuracy aimed, times this
 	hipSpread = 1,          -- inaccuracy from the hip, times this
@@ -435,9 +435,14 @@ ads = {
   fire, dead centre, turned so the line from the sight to the muzzle points
   straight ahead (at most 25 degrees). The sight is `ads.sight`, else an
   `AimAttachment`, `SightAttachment`, `Sight` or `AimPoint` on the model.
-  With no sight, the muzzle goes just under the middle of the view. Put an
-  `AimAttachment` on the rear sight for a clean iron sight, or set
-  `ads.offset` to place it by hand.
+  With no sight, you look along the top of the gun: its muzzle in the middle
+  across, its highest point just under the middle. Put an `AimAttachment`
+  on the rear sight for a clean iron sight, or set `ads.offset` to place it
+  by hand.
+
+`scope_debug` (console) says which it is doing: which animation it found
+(`Aim`, `ADS` or `ScopeIn`), whether it's going in, held or coming out, and
+whether it loaded; or that the gun is being placed by its sight.
 
 ## Shells
 

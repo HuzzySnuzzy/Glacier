@@ -297,7 +297,9 @@ local function fire(s, charge)
 	if not State.recoilSalt then
 		if State.gameTime >= nextSaltComplaint then
 			nextSaltComplaint = State.gameTime + 1
-			warn("[Weapons] no recoil salt yet -- shot suppressed.")
+			warn("[Weapons] no recoil salt yet -- shot suppressed; asking the server again.")
+			local sync = game:GetService("ReplicatedStorage"):FindFirstChild("RecoilSync")
+			if sync then sync:FireServer() end
 		end
 		State.nextFireTime = State.gameTime + 0.1
 		return false

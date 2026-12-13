@@ -1837,9 +1837,10 @@ end
 -- the line of fire. The sight is the weapon's `ads.sight`, else an
 -- AimAttachment / SightAttachment / Sight / AimPoint on the model; turned
 -- so the line from it to the muzzle points straight ahead. With no sight,
--- the muzzle is put just under the middle of the view. Measured from where
--- the gun was last frame, relative to the arms, so it doesn't chase itself.
--- A weapon's `ads.offset` places it by hand instead.
+-- the muzzle goes to the middle across, and the top of the gun just under
+-- the middle: you look along it, over the top, as down iron sights. Measured
+-- from where the gun was last frame, relative to the arms, so it doesn't
+-- chase itself. A weapon's `ads.offset` places it by hand instead.
 local SIGHT_NAMES = { "AimAttachment", "SightAttachment", "Sight", "AimPoint" }
 
 local function pointOf(inst)
@@ -1862,6 +1863,28 @@ local function adsPlace(vm, desired, amount, spec)
 	local muzzle = weapon:FindFirstChild("MuzzleAttachment", true)
 	if not (sight or muzzle) then return desired end
 	local pivot = vm:GetPivot()
+	if not sight then
+		-- No sight: along the top of the gun. Its highest point in view
+		-- (the corners of its box, where they'd be) just under the middle,
+		-- its muzzle in the middle across.
+		local camCF = cam.CFrame
+		local rel = camCF:ToObjectSpace(desired)
+		local boxCF, size = weapon:GetBoundingBox()
+		local half = size / 2
+		local top = -math.huge
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sy in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					local corner = boxCF * Vector3.new(half.X * sx, half.Y * sy, half.Z * sz)
+					local p = rel * pivot:PointToObjectSpace(corner)
+					if p.Y > top then top = p.Y end
+				end
+			end
+		end
+		local m = rel * pivot:PointToObjectSpace(muzzle.WorldPosition)
+		local shift = Vector3.new(-m.X, -0.04 - top, 0) * amount
+		return camCF * (CFrame.new(shift) * rel)
+	end
 	local sp = pivot:PointToObjectSpace(pointOf(sight or muzzle))
 	local mp = muzzle and pivot:PointToObjectSpace(muzzle.WorldPosition) or nil
 	local camCF = cam.CFrame

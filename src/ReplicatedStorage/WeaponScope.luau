@@ -12,7 +12,7 @@ local WeaponScope = {}
 -- when its module says so --
 --
 --   ads = {
---       zoom = 56,            -- field of view aimed (default: 0.8 of yours)
+--       zoom = 56,            -- field of view aimed (default: 0.85 of yours)
 --       sensitivity = 0.8,    -- look speed aimed, times this
 --       spread = 0.65,        -- inaccuracy aimed, times this
 --       hipSpread = 1,        -- inaccuracy from the hip, times this
@@ -46,7 +46,7 @@ local function adsOf(stats)
 	if typeof(offset) == "Vector3" then offset = CFrame.new(offset) end
 	return {
 		ads = true,
-		levels = { math.clamp(tonumber(ads.zoom) or yours * 0.8, 1, 120) },
+		levels = { math.clamp(tonumber(ads.zoom) or yours * 0.85, 1, 120) },
 		overlay = false,
 		image = nil,
 		sideBars = false,

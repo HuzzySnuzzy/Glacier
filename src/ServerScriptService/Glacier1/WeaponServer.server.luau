@@ -268,10 +268,17 @@ else
 	warn("[WeaponServer] PuppetSync missing -- no lag compensation history.")
 end
 
-Players.PlayerAdded:Connect(function(p)
-	history[p] = {}
-	sessions[p] = newSession()
-end)
+-- A player's weapon session (their recoil salt with it). Made on joining --
+-- and for anyone already in when this script started: a player who joined
+-- first (Play solo in Studio, a slow start while packs install) had none,
+-- and with no salt could never fire.
+local function ensureSession(p)
+	if not history[p] then history[p] = {} end
+	if not sessions[p] then sessions[p] = newSession() end
+	return sessions[p]
+end
+Players.PlayerAdded:Connect(ensureSession)
+for _, p in ipairs(Players:GetPlayers()) do ensureSession(p) end
 
 Players.PlayerRemoving:Connect(function(p)
 	history[p] = nil
@@ -296,8 +303,8 @@ end
 -- Client-pull. A broadcast on PlayerAdded fires before the client's listener
 -- exists, so the client asks and we answer.
 RecoilSync.OnServerEvent:Connect(function(p)
-	local session = sessions[p]
-	if not session then return end
+	if not p.Parent then return end
+	local session = ensureSession(p)
 	RecoilSync:FireClient(p, { salt = session.salt })
 end)
 
