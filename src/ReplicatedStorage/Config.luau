@@ -303,6 +303,12 @@ Define("mv_collisionFidelity", true, FCVAR.REPLICATED)
 -- and NPCs'); Roblox's own physics still meets them (ReplicatedStorage.MoveShapes).
 Define("mv_ignoreMeshes", true, FCVAR.REPLICATED)
 Define("mv_ignoreWedges", true, FCVAR.REPLICATED)
+-- NPCs in a player's way: each a column as wide as its hull, from its feet
+-- to this many studs over its head -- not walked into, not stood on (slid
+-- off), not jumped over; an NPC walking into you pushes you sideways, never
+-- into a wall (Player/Physics). 0: walk through them.
+Define("mv_npcBlock", true, FCVAR.REPLICATED)
+Define("mv_npcBlockAbove", 3, FCVAR.REPLICATED)
 
 -- 0 = raw input (authentic), 1 = the optimal strafe angle computed for you.
 -- Server-owned: this is an aim assist for movement.

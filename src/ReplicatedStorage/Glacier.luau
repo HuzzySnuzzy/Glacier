@@ -656,6 +656,9 @@ function Glacier.NPCs() return npcs("NPCs").List() end
 -- again. NPCArrived says whether (and since when) it got there.
 function Glacier.OrderNPC(model, goal, opts) return npcs("OrderNPC").Order(model, goal, opts) end
 function Glacier.NPCArrived(model) return npcs("NPCArrived").Arrived(model) end
+-- STRANDED: seconds an NPC has stood lost -- it can't get to what it is
+-- after, and can't see it from anywhere it can reach -- or false.
+function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) end
 -- A CLIMB: the NPC over to `to`, by way of `via` (up onto a sill), whatever
 -- is in the way, in about `seconds` -- a zombie in through its window.
 function Glacier.VaultNPC(model, to, via, seconds) return npcs("VaultNPC").Vault(model, to, via, seconds) end

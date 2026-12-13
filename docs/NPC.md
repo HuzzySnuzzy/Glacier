@@ -454,6 +454,10 @@ All optional.
 | `look` | none | `{ shirt, pants, tshirt, face, hair = { asset ids }, accessories = { ids }, skin = { Color3 }, avatar = { user ids } }`: one of each list at random (accessories all worn). A kind's settings (NPCs tab) go over it |
 | `agentRadius` | 1.8 | the width routes are planned for |
 | `swims` | false | true: goes into water; otherwise one from dry land keeps out of it |
+| `jumps` | true | false: never jumps; walks up steps (2.2 studs) and no higher, and its routes leave out jumps and jump links |
+| `runAnimAt` | past `sv_maxspeed` | studs a second at which it plays its run (`Sprint`) instead of `Walk` (a zombie runner: 11) |
+| `walkPace`, `runPace` | `sv_maxspeed`, `sv_sprintspeed` | studs a second its `Walk` and run are made for: each plays at 1 there |
+| `animations.IdleConfused` | Idle | looped: standing lost (below) |
 | `corpseTime` | `sv_npc_corpsetime` | |
 | `dropWeapon` | true | its gun falls where it dies, with what was in it (`sv_dropOnDeath`); false keeps it, for a kind whose `onDeath` drops its own |
 | `sounds` | none | `{ melee = key, alert = key, death = key }` (SoundKeys); a gun brings its own. `death` left out plays the shared `death` key (anyone's death); `false` is silent |
@@ -462,6 +466,29 @@ All optional.
 Spawn options: `weapon`, `team`, `roam`, `leash`. `npc` tables carry `id`,
 `name`, `body` (the hull), `model` (the puppet), `root`, `pos` (feet),
 `weapon`, `stats`, `state`, `target`, `home`, `roam` and `leash`.
+
+## Can't get to them
+
+A melee NPC whose target is somewhere its routes don't reach (up on
+something it can't climb, across a gap) stops running at the wall. It
+goes to a spot it can see them from, the closest its route got or a point
+on a ring round them on the ground near its level, and waits there facing
+them. With nowhere like that it stands lost and plays `IdleConfused`.
+Every three seconds it checks again whether they can be reached (they came
+down, a door opened) and goes back to the chase if so. A game mode can ask
+how long one has stood lost with `G.NPCStranded(model)` (seconds, or false);
+Zombies sends such a zombie back to a spawn after `sv_zombies_stranded`
+seconds (12).
+
+## In a player's way
+
+Players never meet an NPC's body as geometry. Each living NPC is a column
+to them, as wide as its hull, from its feet to `mv_npcBlockAbove` (3)
+studs over its head. You can't walk into one, you're slid off it rather
+than standing on its head, and you can't jump over it. An NPC walking into
+you pushes you sideways, swept against the world, so it never puts you
+through a wall; pinned against one, you stay put. `mv_npcBlock 0` lets
+players walk through NPCs.
 
 ## Not here yet
 

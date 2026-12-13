@@ -164,6 +164,10 @@ local DEFAULTS = {
 	look = nil,           -- { shirt, pants, tshirt, face, hair, accessories, skin, avatar } (above)
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
+	jumps = true,         -- false: never jumps -- walks up steps (STEP_UP) and no higher; its routes leave jumps out
+	runAnimAt = nil,      -- studs/s: at this pace or over it plays its run (Sprint) instead of Walk; nil: past sv_maxspeed
+	walkPace = nil,       -- studs/s its Walk is made for (plays at 1 there); nil: sv_maxspeed
+	runPace = nil,        -- studs/s its run (Sprint) is made for; nil: sv_sprintspeed
 	sounds = nil,         -- { melee, alert, death = SoundKeys key } -- a gun brings its own;
 	                      -- death: the "death" key unless set (false: none)
 	build = nil,          -- function(puppet, npc), after it is built
@@ -966,7 +970,7 @@ local function moveBody(npc, dt)
 		npc.atShore = GameClock.Now()
 	end
 
-	if npc.jump and npc.grounded then
+	if npc.jump and npc.grounded and npc.def.jumps ~= false then
 		npc.vy = tonumber(Config.Values.sv_jump_impulse) or 24.4
 		npc.grounded = false
 		npc.jumpedAt = GameClock.Now()
@@ -1154,6 +1158,8 @@ local function directTo(npc, goal)
 	npc.direct = true
 end
 
+local newPath   -- (below)
+
 -- GO THERE. Straight if it can; otherwise a route, worked out off the frame
 -- (at most PATH_BUDGET at once across the server), heading straight meanwhile.
 local function travelTo(npc, goal, now)
@@ -1163,6 +1169,7 @@ local function travelTo(npc, goal, now)
 	if walkable(from, goal) then
 		npc.goal = goal
 		directTo(npc, goal)
+		npc.pathReach = { goal = goal, ok = true, at = now }
 		return
 	end
 
@@ -1183,26 +1190,24 @@ local function travelTo(npc, goal, now)
 	local token = {}
 	npc.pathToken = token
 	task.spawn(function()
-		local path = PathfindingService:CreatePath({
-			AgentRadius = npc.def.agentRadius,
-			AgentHeight = 5.2,
-			AgentCanJump = true,
-			AgentCanClimb = true,
-			WaypointSpacing = 5,
-			-- Wade rather than swim, and keep out of anything a map marks
-			-- as Danger with a PathfindingModifier.
-			-- A land-bound NPC's route never goes through it at all.
-			-- And never through an NPC clip (its PathfindingModifier says
-			-- NPCClip); a player clip is marked PassThrough and planned
-			-- through like air.
-			Costs = { Water = landBound(npc) and math.huge or 20, Danger = 25, DangerZone = math.huge, NPCClip = math.huge },
-		})
+		local path = newPath(npc)
 		local ok = pcall(path.ComputeAsync, path, routeStart(npc) + Vector3.new(0, 2.5, 0), goal)
 		pathsInFlight -= 1
 		npc.computing = false
 		if not npc.alive or npc.pathToken ~= token then return end
 
 		local status = ok and path.Status or nil
+		-- WHETHER IT GETS THERE: a route that ends well short of the goal
+		-- (the closest the pathfinder could do) does not (stranded, think).
+		local reached, last = false, nil
+		if status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
+			or status == Enum.PathStatus.ClosestOutOfRange then
+			local wps = path:GetWaypoints()
+			last = wps[#wps] and wps[#wps].Position or nil
+			reached = status == Enum.PathStatus.Success and last ~= nil
+				and flat(last - goal).Magnitude < 3.5 and math.abs(last.Y - goal.Y) < 4
+		end
+		npc.pathReach = { goal = goal, ok = reached, last = last, at = GameClock.Now() }
 		if status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
 			or status == Enum.PathStatus.ClosestOutOfRange then
 			clearPath(npc)
@@ -1220,6 +1225,26 @@ local function travelTo(npc, goal, now)
 			npc.nextPathAt = GameClock.Now() + 1.5
 		end
 	end)
+end
+
+-- A ROUTE PLANNER for this NPC: its width, whether it jumps, what it keeps out of.
+newPath = function(npc)
+	return PathfindingService:CreatePath({
+		AgentRadius = npc.def.agentRadius,
+		AgentHeight = 5.2,
+		AgentCanJump = npc.def.jumps ~= false,
+		AgentCanClimb = true,
+		WaypointSpacing = 5,
+		-- Wade rather than swim, and keep out of anything a map marks
+		-- as Danger with a PathfindingModifier.
+		-- A land-bound NPC's route never goes through it at all.
+		-- And never through an NPC clip (its PathfindingModifier says
+		-- NPCClip); a player clip is marked PassThrough and planned
+		-- through like air.
+		-- One that never jumps leaves out the map's jump links too.
+		Costs = { Water = landBound(npc) and math.huge or 20, Danger = 25, DangerZone = math.huge, NPCClip = math.huge,
+			Jump = (npc.def.jumps == false) and math.huge or nil },
+	})
 end
 
 -- A link's far end, climbed or vaulted along rather than walked.
@@ -1615,6 +1640,69 @@ end
 -- THINKING
 --=====================================================================
 
+--=====================================================================
+-- STRANDED: a melee NPC that can't get to what it is after
+--=====================================================================
+local VANTAGE_RINGS = { 6, 10, 15, 21 }
+
+local function spotKey(p)
+	return math.floor(p.X / 3) .. ":" .. math.floor(p.Y / 3) .. ":" .. math.floor(p.Z / 3)
+end
+
+-- Somewhere to stand and see them from: the closest its route got, or a
+-- point on a ring round them -- on the ground near its own level, with room
+-- for its body and a clear line from its eyes to their head. The nearest
+-- such, to it and to them; none it has already found it can't get to.
+local function vantageFor(npc, feet, head, st)
+	local eyeUp = rootHeight(npc) + 1.5
+	local best, bestScore = nil, math.huge
+	local function try(p)
+		if not p or st.tried[spotKey(p)] then return end
+		if math.abs(p.Y - npc.pos.Y) > 8 then return end
+		if landBound(npc) and wet(p) then return end
+		if not clearLine(p + Vector3.new(0, eyeUp, 0), head) then return end
+		solid()
+		local parts = workspace:GetPartBoundsInBox(CFrame.new(p + Vector3.new(0, 2.7, 0)), Vector3.new(1.6, 4.4, 1.6), solidOverlap)
+		if #parts > 0 then return end
+		local score = (p - npc.pos).Magnitude + flat(p - feet).Magnitude
+		if score < bestScore then best, bestScore = p, score end
+	end
+	try(st.closest)
+	for _, radius in ipairs(VANTAGE_RINGS) do
+		for i = 0, 7 do
+			local a = (i + (radius % 2) * 0.5) * math.pi / 4
+			try(groundBelow(feet + Vector3.new(math.cos(a) * radius, 2, math.sin(a) * radius), 40))
+		end
+	end
+	return best and { pos = best, feet = feet, at = GameClock.Now() } or nil
+end
+
+-- WHETHER THEY CAN BE REACHED, asked on the side: a route straight to
+-- their feet, worked out off the frame (within PATH_BUDGET). `onResult`
+-- gets whether it gets there, and the closest point it got to.
+local function testReach(npc, feet, onResult)
+	if npc.reachTesting or pathsInFlight >= PATH_BUDGET then return end
+	npc.reachTesting = true
+	pathsInFlight += 1
+	task.spawn(function()
+		local path = newPath(npc)
+		local ok = pcall(path.ComputeAsync, path, routeStart(npc) + Vector3.new(0, 2.5, 0), feet)
+		pathsInFlight -= 1
+		npc.reachTesting = nil
+		if not (ok and npc.alive) then return end
+		local status = path.Status
+		local reached, last = false, nil
+		if status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
+			or status == Enum.PathStatus.ClosestOutOfRange then
+			local wps = path:GetWaypoints()
+			last = wps[#wps] and wps[#wps].Position or nil
+			reached = status == Enum.PathStatus.Success and last ~= nil
+				and flat(last - feet).Magnitude < 3.5 and math.abs(last.Y - feet.Y) < 4
+		end
+		onResult(reached, last)
+	end)
+end
+
 local function think(npc, now, dt)
 	local def = npc.def
 	local was = npc.state
@@ -1732,11 +1820,62 @@ local function think(npc, now, dt)
 	end
 	if npc.retreatUntil then npc.state = "retreat" end
 
+	-- CAN'T GET TO THEM. A melee NPC whose target is somewhere its routes
+	-- don't reach -- up on something it can't climb, across a gap -- stops
+	-- running at the wall: it goes to a spot it can see them from and waits
+	-- there, facing them. With nowhere like that it stands, lost (its
+	-- IdleConfused), and a game mode may send it back (API.Stranded). Every
+	-- few seconds it asks again whether they can be reached.
+	if not npc.stats and npc.target and targetAlive(npc.target)
+		and (npc.state == "chase" or npc.state == "search") then
+		local feet = motionOf(npc.target)
+		local st = npc.stranded
+		if st and st.target ~= npc.target then
+			st = nil
+			npc.stranded = nil
+		end
+		-- A route to them that fell short is checked once more, straight to
+		-- their feet (a place beside them can be in a wall): only if that
+		-- falls short too is it stranded.
+		if not st and feet then
+			local r = npc.pathReach
+			if r and not r.ok and now - r.at < 4 and flat(r.goal - feet).Magnitude < 8
+				and math.abs(r.goal.Y - feet.Y) < 6 then
+				local target = npc.target
+				testReach(npc, feet, function(reached, last)
+					if npc.pathReach == r then npc.pathReach = nil end
+					if reached or npc.stranded or npc.target ~= target then return end
+					local at = GameClock.Now()
+					npc.stranded = { target = target, since = at, tried = {}, closest = last or r.last, nextCheck = at + 3 }
+					stop(npc)
+				end)
+			end
+		end
+		if st and feet then
+			npc.state = "stranded"
+			-- They came down, a door opened: back to the chase.
+			if now >= st.nextCheck then
+				st.nextCheck = now + 3
+				testReach(npc, feet, function(reached)
+					if reached and npc.stranded == st then
+						npc.stranded = nil
+						npc.confused = nil
+					end
+				end)
+			end
+		end
+	elseif npc.stranded and (npc.state == "attack" or not npc.target) then
+		npc.stranded = nil
+	end
+	if npc.state ~= "stranded" then npc.confused = nil end
+	if npc.state == "stranded" then npc.unleashed = true end
+
 	-- AN ORDER (API.Order: a game mode's): there first, whatever it can
 	-- see -- a zombie to its window, then in through it. Its arms still
 	-- work on the way: anyone in reach gets a swing (step).
 	if npc.order then
 		npc.state = "order"
+		npc.confused = nil
 		npc.unleashed = true
 		npc.retreatUntil, npc.retreatGoal = nil, nil
 	end
@@ -1824,6 +1963,44 @@ local function think(npc, now, dt)
 		-- Close in on melee: its own place round them.
 		if not npc.stats and (feet - npc.pos).Magnitude < 12 then feet = slotAround(npc, feet) end
 		travelTo(npc, feet, now)
+	elseif npc.state == "stranded" then
+		local st = npc.stranded
+		local feet = motionOf(npc.target) or npc.pos
+		local head = feet + Vector3.new(0, 4.5, 0)
+		npc.moveSpeed = npc.walkSpeed
+		local v = st.spot
+		if v then
+			local r = npc.pathReach
+			if r and not r.ok and r.at > v.at and flat(r.goal - v.pos).Magnitude < 3 then
+				-- The way there doesn't get there either.
+				st.tried[spotKey(v.pos)] = true
+				v = nil
+			elseif flat(v.pos - npc.pos).Magnitude <= 2.5 and not clearLine(eyeOf(npc), head) then
+				-- There, and they're out of sight from it now.
+				st.tried[spotKey(v.pos)] = true
+				v = nil
+			elseif flat(v.feet - feet).Magnitude > 8 then
+				v = nil   -- they've moved on: look again
+			end
+			st.spot = v
+		end
+		if not v and now >= (st.nextPick or 0) then
+			st.nextPick = now + 1.5
+			v = vantageFor(npc, feet, head, st)
+			st.spot = v
+		end
+		if v and flat(v.pos - npc.pos).Magnitude > 2.5 then
+			travelTo(npc, v.pos, now)
+			npc.confused = nil
+		else
+			stop(npc)
+			npc.faceMove = false
+			if clearLine(eyeOf(npc), head) then
+				npc.confused = nil
+			else
+				npc.confused = npc.confused or now
+			end
+		end
 	elseif npc.state == "retreat" then
 		npc.moveSpeed = npc.sprintSpeed or npc.runSpeed
 		if npc.retreatGoal and not npc.waypoints and not npc.computing then
@@ -1909,14 +2086,20 @@ local function animState(npc)
 		if speed < 1 then return "CrouchIdle", 1 end
 		return "CrouchWalk", math.clamp(speed / math.max(run, 0.01), 0.1, 2)
 	end
-	if speed < 1 then return "Idle", 1 end
+	-- Standing about lost (stranded, out of sight of who it is after).
+	if speed < 1 then return npc.confused and "IdleConfused" or "Idle", 1 end
 	-- The run is measured against the sprint speed it is for, as a
-	-- player's is (Visuals, cycleRatio), or it plays too fast.
-	if speed > run + 1 then
-		local sprint = math.max(tonumber(Config.Values.sv_sprintspeed) or 29.1, run)
+	-- player's is (Visuals, cycleRatio), or it plays too fast. A kind can
+	-- say at what pace it runs (runAnimAt: a zombie runner) and the paces
+	-- its walk and run are made for (walkPace, runPace).
+	local def = npc.def
+	local runAt = tonumber(def.runAnimAt)
+	if (runAt and speed >= runAt) or (not runAt and speed > run + 1) then
+		local sprint = tonumber(def.runPace) or math.max(tonumber(Config.Values.sv_sprintspeed) or 29.1, run)
 		return "Sprint", math.clamp(speed / math.max(sprint, 0.01), 0.1, 2)
 	end
-	return "Walk", math.clamp(speed / math.max(run, 0.01), 0.1, 2)
+	local walkPace = tonumber(def.walkPace) or run
+	return "Walk", math.clamp(speed / math.max(walkPace, 0.01), 0.1, 2)
 end
 
 local function rootCF(npc)
@@ -1999,6 +2182,16 @@ local function step(npc, now, dt)
 			turnToward(npc, npc.order.face, dt, 480)
 		end
 		if not npc.stats and npc.target then melee(npc, now) end
+	elseif npc.state == "stranded" then
+		-- Walking to where it can see them; there, watching them; lost,
+		-- left as it is (its IdleConfused does the looking about).
+		if npc.faceMove and flat(npc.vel).Magnitude > 0.5 then
+			turnToward(npc, npc.pos + npc.vel, dt, 480)
+		elseif npc.target and not npc.confused then
+			local feet = motionOf(npc.target)
+			if feet then turnToward(npc, feet, dt, 360) end
+		end
+		if npc.target then melee(npc, now) end
 	elseif npc.state == "investigate" and npc.investigatePos and not npc.faceMove then
 		turnToward(npc, npc.investigatePos, dt, 300)
 	elseif npc.faceMove and flat(npc.vel).Magnitude > 0.5 then
@@ -2325,6 +2518,15 @@ function API.Arrived(model)
 	local npc = live[model]
 	local order = npc and npc.order
 	return (order and order.arrived) or false
+end
+
+-- STRANDED: how many seconds this NPC has stood lost -- it can't get to
+-- what it is after and can't see it either -- or false. A game mode sends
+-- such a one back (Zombies respawns it).
+function API.Stranded(model)
+	local npc = live[model]
+	if not (npc and npc.alive and npc.confused) then return false end
+	return GameClock.Now() - npc.confused
 end
 
 function API.List()

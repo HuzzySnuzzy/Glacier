@@ -50,7 +50,16 @@ AnimDefs.PUPPET = {
 	ProneMove  = { id = "rbxassetid://106729753188922", looped = true },
 	--   Downed     = { id = "rbxassetid://...", looped = true },
 	--   DownedMove = { id = "rbxassetid://...", looped = true },
+	-- STANDING LOST: an NPC that can't get to who it is after and can't see
+	-- them (NPCServer: stranded) -- looking about, shaking its head. Looped.
+	-- An NPC kind brings its own (animations = { IdleConfused = id }); with
+	-- none anywhere it plays Idle.
+	--   IdleConfused = { id = "rbxassetid://...", looped = true },
 }
+
+-- Held poses a body may carry that the players' set has no entry for (an
+-- NPC kind's Anim_<Name>): looped, under the weapon's arms, not one-shots.
+AnimDefs.EXTRA_LOOPED = { IdleConfused = true }
 
 AnimDefs.VIEWMODEL = {
 	Idle       = { id = "rbxassetid://125750544", looped = true },

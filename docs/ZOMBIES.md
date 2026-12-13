@@ -18,11 +18,12 @@ gamemode Zombies
 It plays on the current map if that map has zombie spawns, else it loads
 `sv_zombies_map` (**Zombies_Depot**, the pack's own). Everyone already
 playing starts with the starting pistol; anyone else gets the join screen.
-The pack is on by default, and plays as Zombies: with it installed at Play
-(Dev Tools' Autoload on), the server starts Zombies on its own, loading
+The pack ships OFF: nothing loads until it's chosen. On the main menu's
+**Packs** page the host installs Zombies, picks a map and presses Start (or
+`pack_load Zombies`). For testing in Studio, tick Dev Tools' Autoload on
+the pack: installed at Play, the server starts Zombies on its own, loading
 Zombies_Depot if the start map has no zombie spawns (its PackInfo's
-`Gamemode`). Turn Autoload off, or set `mp_packmode 0`, to start in Custom
-with the mode only a lobby click away.
+`Gamemode`; `mp_packmode 0` keeps Custom).
 
 ## How a game goes
 
@@ -102,6 +103,15 @@ another every half second for as long as you hold, 10 points each. Boards
 back up before it climbs keep it out there. Rounds and melee go straight
 through the boards and the gap, so you can shoot or knife zombies on the
 other side. The gap stays solid for players: nobody climbs out.
+
+Zombies never jump (`jumps = false`): a ledge or a box more than a step
+high keeps them off it. Runners and sprinters play the run animation;
+walkers walk. One that can't reach anyone goes where it can see you and
+waits; with nowhere to see you from it stands lost (`IdleConfused`, its
+id goes in `ANIM_IDLE_CONFUSED` at the top of the zombie kinds) and after
+`sv_zombies_stranded` seconds (12; 0 never) it comes back from a spawn.
+They block you as columns: no standing on a head, no jumping over one, and
+a zombie pushing into you never shoves you through a wall.
 
 Which window: a spawn's `Window` attribute names it (`Window1`, or
 `Window1,Window2` for a choice of two), else the spawn uses its nearest

@@ -10,9 +10,11 @@ return {
 	Name = "Zombies",
 	Author = "Glacier",
 	Version = "1",
-	-- On: installed at Play (Dev Tools' Autoload decides, when ticked).
-	Enabled = true,
-	-- And played as Zombies when it is: the engine starts this mode at boot
-	-- instead of Custom (mp_packmode 0, or Autoload off, to keep Custom).
+	-- Off: nothing loads until it is chosen -- the main menu's Packs page
+	-- (Install, then pick the map and Start), or `pack_load Zombies`. Dev
+	-- Tools' Autoload tick turns it on at Play for testing.
+	Enabled = false,
+	-- Played as Zombies when it is installed at Play: the engine starts this
+	-- mode at boot instead of Custom (mp_packmode 0 keeps Custom).
 	Gamemode = "Zombies",
 }

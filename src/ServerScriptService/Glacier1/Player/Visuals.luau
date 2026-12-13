@@ -1092,12 +1092,13 @@ local function puppetAnimDefs(puppet)
 		if name and (type(value) == "string" or type(value) == "number") and tostring(value) ~= "" then
 			out = out or table.clone(defs)
 			local base = defs[name]
+			local held = AnimDefs.EXTRA_LOOPED and AnimDefs.EXTRA_LOOPED[name] == true
 			out[name] = {
 				id = tostring(value),
-				-- A held pose stays held; anything new (Melee, Death) is a
-				-- one-shot over the top.
-				looped = base and base.looped or false,
-				priority = (not base) and Enum.AnimationPriority.Action3 or nil,
+				-- A held pose stays held (IdleConfused is one too); anything
+				-- new (Melee, Death) is a one-shot over the top.
+				looped = (base and base.looped) or held or false,
+				priority = (not base and not held) and Enum.AnimationPriority.Action3 or nil,
 			}
 		end
 	end

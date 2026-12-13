@@ -65,6 +65,7 @@ Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each p
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- the first of these that is installed
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
+Config.Define("sv_zombies_stranded", 12, FLAG)                  -- seconds one stands lost (can't reach you, can't see you) before it comes back from a spawn; 0 never
 Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes back after a few seconds unhurt
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
@@ -786,9 +787,14 @@ end
 -- ZOMBIES
 --=====================================================================
 
+-- STANDING LOST (can't get to you, can't see you): put the IdleConfused
+-- animation's id here -- head shaking, looking about. Idle until then.
+local ANIM_IDLE_CONFUSED = nil
+
 local function defineKinds()
 	local function def(walk, run)
 		return {
+			animations = ANIM_IDLE_CONFUSED and { IdleConfused = ANIM_IDLE_CONFUSED } or nil,
 			displayName = "Zombie",
 			look = {
 				shirt = { 124985938421281 },
@@ -802,6 +808,12 @@ local function defineKinds()
 			-- Narrower than the engine's 1.8 for its routes: a zombie fits
 			-- through a doorway and along a wall without losing its way.
 			agentRadius = 1.4,
+			-- They shamble, run and climb in at windows -- never jump.
+			jumps = false,
+			-- Runners and sprinters RUN (the run animation, made for about
+			-- 16 studs a second); walkers walk.
+			runAnimAt = 11,
+			runPace = 16,
 			walkSpeed = walk,
 			runSpeed = run,
 			melee = { damage = 40, range = 3.2, cooldown = 1.2, windup = 0.35 },
@@ -1346,6 +1358,14 @@ local function tick(gen)
 							if pos then nearest = math.min(nearest, (pos - at).Magnitude) end
 						end
 						lost = nearest > 110
+					end
+					-- LOST WHERE IT IS: it can't get to anyone and can't
+					-- see them from anywhere it can reach (the engine's
+					-- stranded NPC, standing about confused) -- back it goes.
+					local giveUp = tonumber(Config.Get("sv_zombies_stranded")) or 12
+					if not lost and giveUp > 0 and z.phase == "hunt" then
+						local okS, secs = pcall(G.NPCStranded, model)
+						if okS and type(secs) == "number" and secs > giveUp then lost = true end
 					end
 					if lost then
 						despawn(model)

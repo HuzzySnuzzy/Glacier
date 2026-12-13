@@ -172,6 +172,12 @@ local ragdollFolder = nil
 -- are props too -- once shot, their things tumble about on boxes of their
 -- own. Looked for again every second.
 local looseFolders, looseAt = {}, -math.huge
+-- NPCs are not level geometry either: their bodies are moving, animated
+-- limbs (and a Humanoid sets a head and torso solid on its own), so a hull
+-- that met them could stand on a head, be jumped clean over, or be shoved
+-- out of one into a wall. They stand in your way by a rule of their own
+-- instead (blockByNPCs, below).
+local npcFolder = nil
 local function ignoreList(body, puppet)
 	if os.clock() - looseAt > 1 then
 		looseAt = os.clock()
@@ -191,7 +197,11 @@ local function ignoreList(body, puppet)
 	if not (ragdollFolder and ragdollFolder.Parent) then
 		ragdollFolder = workspace:FindFirstChild("Ragdolls")
 	end
+	if not (npcFolder and npcFolder.Parent) then
+		npcFolder = workspace:FindFirstChild("NPCs")
+	end
 	local list = { body, puppet }
+	if npcFolder then table.insert(list, npcFolder) end
 	if dropFolder then table.insert(list, dropFolder) end
 	if fxFolder then table.insert(list, fxFolder) end
 	if ragdollFolder then table.insert(list, ragdollFolder) end
@@ -629,6 +639,56 @@ local function UpdateCameraRoll(vel)
 	side = math.abs(side)
 
 	State.cameraRoll = ((side < speed) and (side * angle / speed) or angle) * sign
+end
+
+--=====================================================================
+-- NPCs IN THE WAY  (mv_npcBlock)
+--=====================================================================
+
+-- Each living NPC is a COLUMN to you: as wide as its hull, from its feet to
+-- mv_npcBlockAbove studs over its head. You can't walk into it, can't stand
+-- on it (you are slid off the side as you come down) and can't jump over
+-- it. Only ever pushed SIDEWAYS, by a move swept against the world, so an
+-- NPC walking into you never puts you inside a wall: pinned against one,
+-- you just stay where you are. What you were moving into it with is lost.
+local function blockByNPCs(pos, vel, hullSize, params)
+	if Config.mv_npcBlock == false then return pos, vel end
+	local folder = npcFolder
+	if not (folder and folder.Parent) then return pos, vel end
+	local above = tonumber(Config.mv_npcBlockAbove) or 3
+	local myRadius = math.max(hullSize.X, hullSize.Z) / 2
+	local myBottom, myTop = pos.Y - hullSize.Y / 2, pos.Y + hullSize.Y / 2
+	for _, hull in ipairs(folder:GetChildren()) do
+		local puppet = hull:IsA("BasePart") and hull:FindFirstChild("Puppet")
+		local root = puppet and puppet.PrimaryPart
+		if root and puppet:GetAttribute("Dead") ~= true then
+			local feet = hull.Position.Y - hull.Size.Y / 2
+			if myTop > feet and myBottom < feet + hull.Size.Y + above then
+				local at = root.Position
+				local flat = Vector3.new(pos.X - at.X, 0, pos.Z - at.Z)
+				local need = myRadius + math.max(hull.Size.X, hull.Size.Z) / 2
+				local dist = flat.Magnitude
+				if dist < need then
+					local dir
+					if dist > 1e-3 then
+						dir = flat / dist
+					else
+						local v = Vector3.new(vel.X, 0, vel.Z)
+						dir = v.Magnitude > 1e-3 and -v.Unit or root.CFrame.LookVector * -1
+						dir = Vector3.new(dir.X, 0, dir.Z)
+						dir = dir.Magnitude > 1e-3 and dir.Unit or Vector3.xAxis
+					end
+					local push = dir * (need - dist)
+					local hit = Sweep(pos, hullSize, push, params)
+					if hit then push = dir * math.max(hit.Distance - SKIN, 0) end
+					pos = pos + push
+					local into = -Vector3.new(vel.X, 0, vel.Z):Dot(dir)
+					if into > 0 then vel = vel + dir * into end
+				end
+			end
+		end
+	end
+	return pos, vel
 end
 
 --=====================================================================
@@ -1764,6 +1824,7 @@ function Physics.Step(deltaTime)
 	end
 
 	pos, vel = MoveWithStep(pos, vel, hullSize, deltaTime, params, op, maxStep, grounded)
+	pos, vel = blockByNPCs(pos, vel, hullSize, params)
 
 	-- FinishGravity: the second half, after the move, where Source puts it.
 	-- Skipped entirely when the tick was grounded or on a ladder, since
