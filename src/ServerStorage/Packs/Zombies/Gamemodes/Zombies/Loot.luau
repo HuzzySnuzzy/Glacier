@@ -46,12 +46,12 @@ return {
 	-- on its colour.
 	icons = {
 		perks = {
-			ironhide = "",
-			quickhands = "",
-			rapidround = "",
-			fleetfoot = "",
-			thirdhand = "",
-			secondwind = "",
+			ironhide = "71741627857477",
+			quickhands = "129073564404522",
+			rapidround = "110891104198319",
+			fleetfoot = "86903235908437",
+			thirdhand = "122931210817886",
+			secondwind = "73920331425547",
 		},
 		items = {
 			Fuse = "124926471192535",

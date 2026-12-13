@@ -390,7 +390,9 @@ place, they aren't there):
   each a crystal gem -- a hexagon with a bevelled edge of lit ice,
   see-through round it -- with its perk's sign in front of the lobby
   backdrop's orange ice, glowing in its perk's colour. (A perk with no icon
-  shows as a round badge with its initials.) Upload each and put its id here.
+  shows as a round badge with its initials.) They're uploaded, and their
+  ids are the pack's defaults (Loot's `icons.perks`); redraw one, upload it
+  and put its new id here.
   `tools/art/perk_icons.py` draws them (another seed, another arrangement
   of the ice; `node tools/art/render.js` makes the PNGs).
 - **On the map:** put down a crate place or an upgrader where the camera
