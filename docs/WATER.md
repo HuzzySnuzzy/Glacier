@@ -96,10 +96,19 @@ On the client, `State.waterLevel` is your own level, every physics tick.
 
 ## NPCs
 
-An NPC from dry land keeps out of water: its routes refuse it (tagged parts
-are labelled `Water` for pathfinding, as Terrain water is), it never wades
-in past its knees, and a target in the water is fought from the shore --
-shot if it is armed, waited for if not. With your head under water it
-cannot see or hear you from land: dive, and after its `memory` it loses
-interest. A kind with `swims = true` (or one spawned in water) goes in,
-walking the bottom (NPC.md).
+NPCs swim:
+- **Wading.** Where their feet reach the bottom, they walk.
+- **Swimming.** Deeper, they float with their heads and shoulders out, at
+  `sv_swimspeed` of their pace, playing the Swim animation.
+- **Getting out.** They climb out onto a bank up to about 4 studs above
+  their feet.
+- **Routes.** They prefer land. Tagged parts are labelled `Water` for
+  pathfinding, as Terrain water is, and water costs 20 times as much to
+  cross.
+
+A kind with `swims = false` keeps out:
+- Its routes refuse water, and it never wades in past its knees.
+- A target in the water is fought from the shore: shot if it's armed,
+  waited for if not.
+- With your head under water it can't see or hear you from land. Dive, and
+  after its `memory` it loses interest (NPC.md).

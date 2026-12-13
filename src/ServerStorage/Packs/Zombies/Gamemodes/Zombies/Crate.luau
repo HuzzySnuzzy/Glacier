@@ -12,8 +12,11 @@
 -- move on instead (crate.moveChance a go): you get your points back, it
 -- goes, and turns up at another of its places, beam and all.
 --
--- What it can give, and how often: Loot's crate.weapons ({ ak47 = 3 }),
--- else every installed gun the same. Upgraded guns never come out of it.
+-- What it can give, and how often: the mode's say (env.crateWeights: Loot's
+-- crate.weapons, else every gun, as the host has ticked them in the
+-- lobby's MYSTERY CRATE). With upgraded guns on (env.crateUpgraded), each
+-- one's upgrade too, a quarter as often: another weapon (the Flintlock's is
+-- the Hellock), or the gun made better, made as it comes out.
 
 local Crate = {}
 Crate.__index = Crate
@@ -74,7 +77,6 @@ function Crate.new(map, env, cfg)
 		cost = math.max(math.floor(tonumber(cfg.cost) or 950), 0),
 		moveAfter = math.max(math.floor(tonumber(cfg.moveAfter) or 4), 1),
 		moveChance = math.clamp(tonumber(cfg.moveChance) or 0.25, 0, 1),
-		weights = type(cfg.weapons) == "table" and cfg.weapons or {},
 		spots = {},
 		at = nil,          -- the spot it is at (nil while away)
 		start = nil,
@@ -193,29 +195,35 @@ local function nameOf(env, class)
 	return (s and type(s.name) == "string" and s.name ~= "") and s.name or tostring(class)
 end
 
--- The guns it can make for `plr`: not upgraded ones, not ones they have.
+local UPGRADE_SHARE = 0.25
+
+-- What it can make for `plr`: { class | base (an upgrade made when it comes
+-- out), label, w } -- nothing they already carry.
 function Crate:pool(plr)
 	local env = self.env
 	local have = {}
 	if plr then
-		for _, g in ipairs(env.gunsOf(plr)) do
-			have[g.item.class] = true
-			local s = env.ItemRegistry.Stats(g.item.class)
-			if s and s.derivedFrom then have[s.derivedFrom] = true end
-		end
+		for _, g in ipairs(env.gunsOf(plr)) do have[g.item.class] = true end
 	end
 	local out, total = {}, 0
-	local function add(class, w)
-		if not class or have[class] or w <= 0 then return end
-		local s = env.ItemRegistry.Stats(class)
-		if not s or s.derivedFrom or s.slot == "melee" or not env.isGun(class) then return end
-		table.insert(out, { class = class, w = w })
+	local function add(entry, w)
+		if w <= 0 then return end
+		entry.w = w
+		table.insert(out, entry)
 		total += w
 	end
-	if next(self.weights) ~= nil then
-		for name, w in pairs(self.weights) do add(env.ItemRegistry.Class(name), tonumber(w) or 0) end
-	else
-		for class in pairs(env.ItemRegistry.All()) do add(class, 1) end
+	local upgraded = env.crateUpgraded()
+	for class, w in pairs(env.crateWeights()) do
+		local s = env.ItemRegistry.Stats(class)
+		if s and env.isGun(class) then
+			if not have[class] then add({ class = class, label = nameOf(env, class) }, w) end
+			if upgraded then
+				local to, label = env.upgradeInfo(class)
+				if label and not have[to or (class .. "_Upgraded")] then
+					add({ class = to, base = to == nil and class or nil, label = label }, w * UPGRADE_SHARE)
+				end
+			end
+		end
 	end
 	return out, total
 end
@@ -225,9 +233,9 @@ local function pick(list, total)
 	local r = math.random() * total
 	for _, e in ipairs(list) do
 		r -= e.w
-		if r <= 0 then return e.class end
+		if r <= 0 then return e end
 	end
-	return list[#list].class
+	return list[#list]
 end
 
 function Crate:moveOn(token)
@@ -262,8 +270,8 @@ function Crate:roll(plr, spot, cost, token)
 	local t0 = os.clock()
 	while os.clock() - t0 < ROLL do
 		if token ~= self.token then return end
-		local any = #list > 0 and list[math.random(1, #list)].class or nil
-		self.sign.Text = any and nameOf(env, any) or "?"
+		local any = #list > 0 and list[math.random(1, #list)] or nil
+		self.sign.Text = any and any.label or "?"
 		-- Slower and slower as it settles.
 		task.wait(0.06 + 0.25 * ((os.clock() - t0) / ROLL) ^ 2)
 	end
@@ -283,8 +291,13 @@ function Crate:roll(plr, spot, cost, token)
 		end
 		return self:moveOn(token)
 	end
-	local class = pick(list, total)
-	self.state, self.offer, self.offerName = "offer", class, nameOf(env, class)
+	local chosen = pick(list, total)
+	-- An upgrade made now, the first time one comes out.
+	local class = chosen.class or env.upgradeOf(chosen.base)
+	if not class then
+		class = chosen.base
+	end
+	self.state, self.offer, self.offerName = "offer", class, chosen.label
 	self.sign.Text = self.offerName
 	self:Refresh()
 	local until_ = os.clock() + OFFER

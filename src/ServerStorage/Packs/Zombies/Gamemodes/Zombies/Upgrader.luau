@@ -85,6 +85,24 @@ function Upgrader:entryOf(class)
 	return nil
 end
 
+-- What `class` would become, without making it: (the class, when it is
+-- another weapon, else nil), and its name -- nil, nil when it can't be.
+function Upgrader:Describe(class)
+	local env = self.env
+	local stats = env.ItemRegistry.Stats(class)
+	if not stats or stats.slot == "melee" then return nil, nil end
+	local entry = self:entryOf(class)
+	if entry and type(entry.to) == "string" and entry.to ~= "" then
+		local to = env.ItemRegistry.Class(entry.to)
+		if not to then return nil, nil end
+		local s = env.ItemRegistry.Stats(to)
+		return to, (s and type(s.name) == "string" and s.name ~= "") and s.name or to
+	end
+	if stats.upgraded then return nil, nil end
+	local baseName = (type(stats.name) == "string" and stats.name ~= "") and stats.name or class
+	return nil, (entry and type(entry.name) == "string" and entry.name ~= "") and entry.name or (baseName .. self.suffix)
+end
+
 -- What `class` becomes: a class, or nil and why.
 function Upgrader:TargetOf(class)
 	local env = self.env

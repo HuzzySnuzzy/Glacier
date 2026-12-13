@@ -15,6 +15,10 @@ the map: everyone sees the Zombies lobby in place of the main menu
     HOST.
   - **MAP:** the maps with zombie spawns.
   - **CUSTOM RULES** (below).
+  - **MYSTERY CRATE:** each gun In or Out, ALL IN / ALL OUT, and UPGRADED
+    WEAPONS on or off (whether upgraded guns come out too). It starts from
+    the pack's Loot, and the host's changes last as long as the server
+    runs.
   - **GAME MODE** (admins): the engine's Packs page, to play something else.
   - **OPTIONS:** the engine's settings, opened over the lobby.
   - **LEAVE GAME.**
@@ -240,8 +244,13 @@ key.
   working and the map's `ZombieLight`s come on. On a map with no switch,
   the power is on from the start.
 - **The Mystery Crate** (950). Hold use and the names of guns spin over it,
-  then it settles on one. It never gives a gun you already have, a melee
-  weapon, or an upgraded gun. You have 10 seconds to take it, and only you
+  then it settles on one. It never gives a gun you already have or a melee
+  weapon. The guns in it are the host's choice in the lobby (MYSTERY
+  CRATE), starting from the pack's Loot. With UPGRADED WEAPONS on, each
+  gun's upgrade can come out too, a quarter as often as the gun itself.
+  That's another weapon where Loot names one (the Flintlock's is the
+  Hellock), or the gun made better (Mk II). A gun that another one upgrades
+  into, like the Hellock, comes out only that way. You have 10 seconds to take it, and only you
   can. It's at one place at a time, with a beam of light up into the sky
   to find it by. After 4 goes it may move on (a 1 in 4 chance each go):
   your points come back, it vanishes, and it turns up at another of its
@@ -254,7 +263,8 @@ key.
     again a magazine, twice the reserve, a tenth faster, reloads 15%
     quicker, named "Mk II".
 
-  An upgraded gun can't be upgraded again. The copy is made with the
+  An upgraded gun can't be upgraded again. The Flintlock becomes the Hellock
+  (Loot: `flintlock = { to = "hellock" }`). The copy is made with the
   engine's `Glacier.DeriveWeapon` the first time, and looks and sounds like
   the gun it came from.
 
@@ -281,9 +291,10 @@ A timed one's seconds left show at the bottom of the screen.
 The crate's guns, the upgrades and the power-ups are plain data in
 `Gamemodes/Zombies/Loot`, which **Dev Tools' Zombies tab** edits:
 
-- **Mystery Crate:** its cost, when it may move on, and each gun in it with
-  a weight (how often it comes up against the rest). Tick none and it holds
-  every installed gun, the same.
+- **Mystery Crate:** its cost, when it may move on, whether upgraded guns
+  come out too (`upgraded`, off by default), and each gun in it with a
+  weight (how often it comes up against the rest). Tick none and it holds
+  every installed gun, the same. The host can change both in the lobby.
 - **Upgrader:** its cost, the name it adds (" Mk II"), how much better every
   gun gets (times each number: damage, magazine, reserve, fire rate, reload
   times, blast damage), and per gun: **becomes** another weapon's name, or
@@ -387,7 +398,7 @@ stand outside it to tear the boards and land inside it when they climb in.
 | The lake | `Lake` | storage's south door, 1250 | 3 in the fence (west, south, east) | a pond with a dock, the Hellock on a board |
 
 The lake is open ground in a fence: a knee-deep shelf (you wade) round a
-deep pool (you swim; zombies keep out of the water and wait at the edge),
+deep pool (you swim, and so do zombies, though they go round when they can),
 with a dock out over it. Get out of the pool by holding Space and W at an
 edge.
 

@@ -159,8 +159,9 @@ local DEFAULTS = {
 	faction = nil,        -- what it is, to other NPCs: "human", "zombie", ...
 	hunts = nil,          -- NPC factions it fights on sight, as it does players: { "zombie" }
 	                      -- (left out: what its faction hunts in FACTION_HUNTS)
-	swims = false,        -- true: walks into water as onto land (along the bottom). An NPC
-	                      -- spawned in water swims too; one from land keeps out of it
+	swims = true,         -- swims: in deep water it floats with its head out, at sv_swimspeed
+	                      -- of its pace, and climbs out at a bank. false: keeps out of water
+	                      -- (one spawned in it swims all the same)
 	look = nil,           -- { shirt, pants, tshirt, face, hair, accessories, skin, avatar } (above)
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
@@ -231,7 +232,33 @@ local function wet(feet)
 	return Water.Contains(feet + Vector3.new(0, 1, 0))
 end
 local function landBound(npc)
-	return npc.def.swims ~= true and not npc.homeWet
+	return npc.def.swims == false and not npc.homeWet
+end
+
+-- SWIMMING: water up to its chest. It floats with its head and shoulders
+-- out (FLOAT_AT of its height under the surface), no gravity, at
+-- sv_swimspeed of its pace, and climbs out onto a bank up to WATER_STEP
+-- over its feet. Where its feet are on the bottom it wades instead.
+local FLOAT_AT = 0.62
+local WATER_STEP = 4.2
+
+local function surfaceAbove(point)
+	local part = Water.PartAt(point)
+	if part then return part.Position.Y + part.Size.Y / 2 end
+	local y = point.Y
+	for _ = 1, 80 do
+		y += 0.5
+		if not Water.Contains(Vector3.new(point.X, y, point.Z)) then return y end
+	end
+	return y
+end
+
+-- The water's surface over it, while its chest is under; else nil.
+local function swimSurface(npc, feet)
+	if npc.def.swims == false and not npc.homeWet then return nil end
+	local chest = feet + Vector3.new(0, npc.hullSize.Y * 0.55, 0)
+	if not Water.Contains(chest) then return nil end
+	return surfaceAbove(chest)
 end
 
 -- How high its root stands over its feet: lower as it crouches.
@@ -1027,20 +1054,25 @@ local function keepOffPlayers(npc, delta, dt)
 end
 
 local function moveBody(npc, dt)
+	local surface = swimSurface(npc, npc.pos)
+	npc.swimming = surface ~= nil
+	local swimPace = tonumber(Config.Values.sv_swimspeed) or 0.8
 	local desired = Vector3.zero
 	if npc.moveTo then
 		local d = flat(npc.moveTo - npc.pos)
 		local dist = d.Magnitude
 		if dist > 0.15 then
-			desired = d.Unit * math.min(npc.moveSpeed, dist / math.max(dt, 1e-3))
+			local pace = npc.moveSpeed * (npc.swimming and swimPace or 1)
+			desired = d.Unit * math.min(pace, dist / math.max(dt, 1e-3))
 		end
 	end
 	if npc.grounded then desired = crowdPush(npc, desired) end
-	local accel = npc.grounded and 12 or 3
+	local accel = npc.grounded and 12 or (npc.swimming and 5 or 3)
 	npc.vel = npc.vel:Lerp(desired, math.clamp(accel * dt, 0, 1))
 	local delta = npc.vel * dt
 	delta = keepOffPlayers(npc, Vector3.new(delta.X, 0, delta.Z), dt) + Vector3.new(0, delta.Y, 0)
-	local lift = npc.grounded and STEP_UP or airStepHeight()
+	-- Swimming, it reaches up onto a bank as a step (the air step, below).
+	local lift = npc.swimming and WATER_STEP or (npc.grounded and STEP_UP or airStepHeight())
 	if delta.Magnitude > 1e-4 then delta = sweep(npc, delta, lift + 0.1, npc.grounded) end
 	local pos = npc.pos + delta
 
@@ -1079,7 +1111,14 @@ local function moveBody(npc, dt)
 		npc.gravityAt = GameClock.Now()
 		npc.gravityScale = Regions.GravityAt(npc.pos or pos)
 	end
-	npc.vy -= (tonumber(Config.Values.sv_gravity) or 72.7) * (npc.gravityScale or 1) * dt
+	if surface then
+		-- Floating: drawn to where its head and shoulders are out.
+		local up = tonumber(Config.Values.sv_swimup) or 9.1
+		local want = surface - npc.hullSize.Y * FLOAT_AT
+		npc.vy = math.clamp((want - pos.Y) * 4, -up, up)
+	else
+		npc.vy -= (tonumber(Config.Values.sv_gravity) or 72.7) * (npc.gravityScale or 1) * dt
+	end
 	local fall = npc.vy * dt
 	-- THE FLOOR (footing, above): up a step as soon as it reaches it, held
 	-- to the ground down a slope, or caught at the end of a fall.
@@ -2171,6 +2210,11 @@ local JUMP_POSE_TIME = 0.31
 local function animState(npc)
 	if npc.downed then return "Downed", 1 end
 	if npc.gliding then return "Idle", 1 end
+	-- Afloat (its feet off the bottom): the swim, at its pace.
+	if npc.swimming and not npc.grounded then
+		local ref = math.max((tonumber(npc.walkSpeed) or 14) * (tonumber(Config.Values.sv_swimspeed) or 0.8), 0.01)
+		return "Swim", math.clamp(flat(npc.vel).Magnitude / ref, 0.35, 1.5)
+	end
 	if not npc.grounded then
 		local since = GameClock.Now() - (npc.jumpedAt or -math.huge)
 		return (since < JUMP_POSE_TIME) and "Jump" or "Fall", 1

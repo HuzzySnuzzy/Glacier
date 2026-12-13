@@ -2499,6 +2499,74 @@ local function eggReward(plr, rec)
 	event(plr, "bought", rec.weapon or "reward")
 end
 
+--=====================================================================
+-- WHAT THE MYSTERY CRATE HOLDS
+--=====================================================================
+-- Every installed gun, but for melee weapons and the guns another upgrades
+-- into (Loot's upgrade.weapons[...].to: the Hellock is the Flintlock's),
+-- which come out only as upgrades. Which are in is Loot's crate.weapons
+-- (empty: all of them), and the host changes it in the lobby (MYSTERY
+-- CRATE) for as long as the server runs; likewise whether upgraded guns
+-- come out too (Loot's crate.upgraded).
+
+local crateRules = { choice = { on = {}, off = {}, upgraded = nil } }
+
+function crateRules.loot()
+	return type(LOOT.crate) == "table" and LOOT.crate or {}
+end
+
+-- The guns other guns upgrade into.
+function crateRules.targets()
+	local out = {}
+	local up = type(LOOT.upgrade) == "table" and LOOT.upgrade.weapons or nil
+	for _, entry in pairs(type(up) == "table" and up or {}) do
+		if type(entry) == "table" and type(entry.to) == "string" then
+			local class = ItemRegistry.Class(entry.to)
+			if class then out[class] = true end
+		end
+	end
+	return out
+end
+
+function crateRules.weight(class)
+	local weights = type(crateRules.loot().weapons) == "table" and crateRules.loot().weapons or {}
+	local want = string.lower(class)
+	for name, w in pairs(weights) do
+		if string.lower(tostring(name)) == want then return tonumber(w) or 0 end
+	end
+	return nil
+end
+
+-- { { class, label, weight, on } }, by name: every gun the crate can hold.
+function crateRules.catalogue()
+	local targets = crateRules.targets()
+	local listed = type(crateRules.loot().weapons) == "table" and next(crateRules.loot().weapons) ~= nil
+	local choice = crateRules.choice
+	local out = {}
+	for class, s in pairs(ItemRegistry.All()) do
+		if type(s) == "table" and not s.derivedFrom and s.slot ~= "melee" and isGun(class) then
+			local w = crateRules.weight(class)
+			if not targets[class] or (w and w > 0) then
+				local on = (listed and (w or 0) > 0) or (not listed)
+				if choice.on[class] then on = true elseif choice.off[class] then on = false end
+				table.insert(out, {
+					class = class,
+					label = (type(s.name) == "string" and s.name ~= "") and s.name or class,
+					weight = (w and w > 0) and w or 1,
+					on = on,
+				})
+			end
+		end
+	end
+	table.sort(out, function(a, b) return string.lower(a.label) < string.lower(b.label) end)
+	return out
+end
+
+function crateRules.upgraded()
+	if crateRules.choice.upgraded ~= nil then return crateRules.choice.upgraded end
+	return crateRules.loot().upgraded == true
+end
+
 -- What Powerups, Crate and Upgrader need from the mode.
 local EXTRA_ENV = {
 	G = G,
@@ -2551,6 +2619,27 @@ local EXTRA_ENV = {
 	bargain = function() return m ~= nil and m.powerups ~= nil and m.powerups:Active("bargain") end,
 	power = function() return m ~= nil and m.power == true end,
 	hasPower = function() return m ~= nil and m.hasPower == true end,
+	-- The crate's guns now: [class] = weight, and whether upgrades come out.
+	crateWeights = function()
+		local out = {}
+		for _, g in ipairs(crateRules.catalogue()) do
+			if g.on then out[g.class] = g.weight end
+		end
+		return out
+	end,
+	crateUpgraded = crateRules.upgraded,
+	-- What `class` upgrades into: (its class when it is another weapon, else
+	-- nil -- made when it comes out), and its name.
+	upgradeInfo = function(class)
+		local rules = m and m.upgradeRules
+		if not rules then return nil, nil end
+		return rules:Describe(class)
+	end,
+	upgradeOf = function(class)
+		local rules = m and m.upgradeRules
+		if not rules then return nil end
+		return (rules:TargetOf(class))
+	end,
 }
 
 local QUEST_ENV = {
@@ -2644,6 +2733,13 @@ local function lobbyState(plr)
 		image = tostring(Config.Get("sv_zombies_lobby_image") or ""),
 		maxPlayers = Players.MaxPlayers,
 		bots = botCount(),
+		crate = (function()
+			local guns = {}
+			for _, g in ipairs(crateRules.catalogue()) do
+				table.insert(guns, { class = g.class, label = g.label, on = g.on })
+			end
+			return { upgraded = crateRules.upgraded(), guns = guns }
+		end)(),
 		botName = botName(),
 		canChange = canRun(plr),
 	}
@@ -2770,6 +2866,20 @@ local function onLobby(plr, op, a, b)
 		pcall(G.Set, rule.key, b, true)
 	elseif op == "reset" then
 		for _, r in ipairs(RULES) do pcall(G.Set, r.key, Config.GetDefault(r.key), true) end
+	elseif op == "crate_gun" then
+		local class = type(a) == "string" and ItemRegistry.Class(a)
+		if not class then return refuse(("%s is not installed"):format(tostring(a))) end
+		crateRules.choice.on[class] = b == true or nil
+		crateRules.choice.off[class] = b ~= true or nil
+	elseif op == "crate_all" then
+		for _, g in ipairs(crateRules.catalogue()) do
+			crateRules.choice.on[g.class] = a == true or nil
+			crateRules.choice.off[g.class] = a ~= true or nil
+		end
+	elseif op == "crate_upgraded" then
+		crateRules.choice.upgraded = a == true
+	elseif op == "crate_reset" then
+		crateRules.choice = { on = {}, off = {}, upgraded = nil }
 	elseif op == "start" then
 		m.startAsked = plr
 		pcall(G.ChatSystem, ("%s started the game"):format(plr.DisplayName))
@@ -2800,7 +2910,13 @@ local function run(gen)
 	local okC, crate = pcall(Crate.new, map, EXTRA_ENV, LOOT.crate)
 	if okC then m.crate = crate:Any() and crate or nil else warn("[Zombies] the Mystery Crate did not set up: " .. tostring(crate)) end
 	local okU, up = pcall(Upgrader.new, map, EXTRA_ENV, LOOT.upgrade)
-	if okU then m.upgrader = up:Any() and up or nil else warn("[Zombies] the Upgrader did not set up: " .. tostring(up)) end
+	if okU then
+		-- Its rules hold with no machine on the map (the crate's upgraded guns).
+		m.upgradeRules = up
+		m.upgrader = up:Any() and up or nil
+	else
+		warn("[Zombies] the Upgrader did not set up: " .. tostring(up))
+	end
 	publish("ZombiesActive", true)
 	publish("ZombiesHasPower", m.hasPower)
 	publishState()

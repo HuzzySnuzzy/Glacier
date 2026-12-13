@@ -773,7 +773,7 @@ task.spawn(function()
 					local feet = npcFeet[puppet] or {}
 					npcFeet[puppet] = feet
 					feet.placed = tonumber(packet.FEET)
-					feet.air = packet.ANIM == "Jump" or packet.ANIM == "Fall"
+					feet.air = packet.ANIM == "Jump" or packet.ANIM == "Fall" or packet.ANIM == "Swim"
 					if feet.air then feet.reach = nil end
 					Visuals.ApplyRemoteState(puppet, packet.ANIM, packet.ANIM_SPEED, packet.WEAPON)
 				end

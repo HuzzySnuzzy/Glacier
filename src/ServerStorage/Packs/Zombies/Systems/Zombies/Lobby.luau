@@ -365,6 +365,18 @@ function Lobby.Start(ctx)
 				desc = can and "Starting round, points, zombie health, the power, the companion and more."
 					or "The rules the host set for this game.",
 				press = function() open("rules") end })
+			do
+				local crate = state.crate or {}
+				local n, all = 0, 0
+				for _, g in ipairs(crate.guns or {}) do
+					all += 1
+					if g.on then n += 1 end
+				end
+				add({ text = "MYSTERY CRATE", value = (n == all) and "ALL GUNS" or ("%d OF %d"):format(n, all),
+					desc = can and "Which guns can come out of the Mystery Crate, and whether upgraded ones can."
+						or "The guns the host put in the Mystery Crate.",
+					press = function() open("crate") end })
+			end
 			if can then
 				add({ text = "GAME MODE", desc = "Another game mode, or more packs: the Packs page.",
 					press = function() pcall(G.OpenPacks, nil) end })
@@ -388,6 +400,44 @@ function Lobby.Start(ctx)
 						send("map", m.name)
 						goBack()
 					end or nil })
+			end
+			add({ text = "BACK", desc = "Back to the lobby.", press = goBack, back = true })
+
+		elseif menu == "crate" then
+			local crate = state.crate or { guns = {} }
+			-- Each one's own: step it, tell the server, show it at once.
+			local function setGun(g, on)
+				g.on = on
+				send("crate_gun", g.class, on)
+				rebuild()
+			end
+			add({ text = "UPGRADED WEAPONS", value = crate.upgraded and "On" or "Off", disabled = not can,
+				desc = "Upgraded guns come out too, a quarter as often as their own: another weapon (the Flintlock's is the Hellock), or the gun made better (Mk II).",
+				step = can and function()
+					crate.upgraded = not crate.upgraded
+					send("crate_upgraded", crate.upgraded)
+					rebuild()
+				end or nil })
+			for _, g in ipairs(crate.guns or {}) do
+				add({ text = string.upper(g.label), value = g.on and "In" or "Out", disabled = not can,
+					desc = g.on and ("The %s can come out of the crate."):format(g.label)
+						or ("The %s stays out of the crate."):format(g.label),
+					step = can and function() setGun(g, not g.on) end or nil })
+			end
+			if can then
+				add({ text = "ALL IN", desc = "Every gun in the crate.", press = function()
+					for _, g in ipairs(crate.guns or {}) do g.on = true end
+					send("crate_all", true)
+					rebuild()
+				end })
+				add({ text = "ALL OUT", desc = "Every gun out -- then tick the ones you want.", press = function()
+					for _, g in ipairs(crate.guns or {}) do g.on = false end
+					send("crate_all", false)
+					rebuild()
+				end })
+				add({ text = "RESET TO DEFAULTS", desc = "The crate as the pack has it (Dev Tools' Zombies tab).", press = function()
+					send("crate_reset")
+				end })
 			end
 			add({ text = "BACK", desc = "Back to the lobby.", press = goBack, back = true })
 
@@ -416,7 +466,7 @@ function Lobby.Start(ctx)
 		return out
 	end
 
-	local HEADINGS = { main = "", maps = "<   MAP", rules = "<   CUSTOM RULES", quit = "<   LEAVE GAME" }
+	local HEADINGS = { main = "", maps = "<   MAP", rules = "<   CUSTOM RULES", crate = "<   MYSTERY CRATE", quit = "<   LEAVE GAME" }
 
 	local function paintRow(i)
 		local row, item = rows[i], items[i]
@@ -426,7 +476,7 @@ function Lobby.Start(ctx)
 		row.label.TextColor3 = item.disabled and (hot and IDLE or DIM) or (hot and TEXT or IDLE)
 		if row.value then
 			row.value.TextColor3 = hot and (item.disabled and IDLE or ACCENT) or DIM
-			if item.rule and hot and not item.disabled then
+			if (item.rule or item.step) and hot and not item.disabled then
 				row.value.Text = "<  " .. item.value .. "  >"
 			else
 				row.value.Text = item.value or ""
@@ -469,7 +519,9 @@ function Lobby.Start(ctx)
 	local function press(i)
 		local item = items[i]
 		if not item then return end
-		if item.press then
+		if item.step and not item.press then
+			item.step(1)
+		elseif item.press then
 			item.press()
 		elseif item.disabled and menu ~= "main" then
 			say(item.desc or "", true)
@@ -525,7 +577,7 @@ function Lobby.Start(ctx)
 				press(i)
 			end)
 			button.MouseButton2Click:Connect(function()
-				if item.rule then stepRule(item.rule, -1) end
+				if item.rule then stepRule(item.rule, -1) elseif item.step then item.step(-1) end
 			end)
 		end
 		paint()
@@ -695,9 +747,19 @@ function Lobby.Start(ctx)
 		elseif KEY_BACK[kc] then
 			goBack()
 		elseif KEY_LEFT[kc] then
-			if item and item.rule then stepRule(item.rule, -1) else goBack() end
+			if item and item.rule then
+				stepRule(item.rule, -1)
+			elseif item and item.step then
+				item.step(-1)
+			else
+				goBack()
+			end
 		elseif KEY_RIGHT[kc] then
-			if item and item.rule then stepRule(item.rule, 1) end
+			if item and item.rule then
+				stepRule(item.rule, 1)
+			elseif item and item.step then
+				item.step(1)
+			end
 		end
 	end)
 

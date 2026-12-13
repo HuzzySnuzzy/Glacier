@@ -330,6 +330,15 @@ function ZombiesTab.Render(body, ctx)
 	labelled(crate, "Cost", d.crate.cost, function(v) d.crate.cost = v end, ctx)
 	labelled(crate, "Moves after (goes)", d.crate.moveAfter, function(v) d.crate.moveAfter = v end, ctx)
 	labelled(crate, "Move chance (0-1)", d.crate.moveChance, function(v) d.crate.moveChance = v end, ctx)
+	do
+		local on = d.crate.upgraded == true
+		local row = UI.Row(crate)
+		UI.Button(row, (on and "[x] " or "[  ] ") .. "Upgraded weapons come out too", function()
+			d.crate.upgraded = not on
+			changed(ctx)
+		end, { width = 240, left = true, active = on })
+	end
+	UI.Label(crate, "Upgraded: a quarter as often as their own gun -- another weapon (Upgrader \"becomes\") or the gun made better. A gun another one becomes (the Hellock, the Flintlock's) is left out of the crate unless ticked here. The host can change all of this in the lobby (MYSTERY CRATE).", { small = true, dim = true })
 	local ticked = 0
 	for _ in pairs(d.crate.weapons) do ticked = ticked + 1 end
 	UI.Label(crate, ticked == 0 and "Nothing ticked: every installed gun, the same." or

@@ -9,6 +9,7 @@ return {
 		cost = 950,          -- points a go
 		moveAfter = 4,       -- goes before it may move on
 		moveChance = 0.25,   -- the chance it moves on, each go after that
+		upgraded = false,    -- upgraded guns come out too (a quarter as often as their own)
 		-- What it can give, and how often against the rest (a weight).
 		-- Empty: every installed gun, the same.
 		weapons = {
@@ -32,6 +33,7 @@ return {
 		-- A gun of its own: `to` another weapon instead, or its own `name`
 		-- and numbers (any of boost's, over the ones above).
 		weapons = {
+			flintlock = { to = "hellock" },
 		},
 	},
 

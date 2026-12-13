@@ -404,15 +404,26 @@ again if the target comes inside 70% of that range, and whenever it moves.
 its weapon over (`inspectEvery` seconds apart): the weapon's Inspect
 animation on its arms and its inspect sound, pausing its stroll for it.
 
-**Water.** An NPC that lives on land keeps out of water (docs/WATER.md). Its
-routes refuse it, it never steps from dry ground into water deeper than its
-knees, and anywhere it means to go in the water becomes the nearest dry
-ground on the way: the shore. Someone in the water is chased only that far.
-Armed, it shoots them from the shore, at any distance within its gun's
-range; unarmed, it waits at the edge. Someone with their head under water
-cannot be seen or heard from dry land, so a dive loses it, and after its
-`memory` it gives up. A kind with `swims = true`, or one spawned in water,
-goes in like dry ground (walking the bottom).
+**Water.** NPCs swim (docs/WATER.md):
+- **Wading.** Where its feet reach the bottom, it walks.
+- **Swimming.** With water up to its chest, it floats with its head and
+  shoulders out. There's no gravity on it; it moves at `sv_swimspeed` of its
+  pace (0.8) and plays the Swim animation.
+- **Getting out.** It climbs out onto a bank up to about 4 studs above its
+  feet.
+- **Routes.** They prefer land: water costs 20 times as much to cross, so
+  it swims when that's much the shorter way.
+
+A kind with `swims = false` keeps out of water instead:
+- Its routes refuse water, and it never steps from dry ground into water
+  deeper than its knees.
+- Anywhere it means to go in the water becomes the nearest dry ground on the
+  way: the shore. Someone in the water is chased only that far.
+- Armed, it shoots them from the shore, at any distance within its gun's
+  range. Unarmed, it waits at the edge.
+- Someone with their head under water can't be seen or heard from dry land,
+  so a dive loses it, and after its `memory` it gives up.
+- One spawned in water swims all the same.
 
 **Melee** (`melee`, used when it has no gun) is a blow at `range` studs. It
 lands if you are still in reach after `windup` seconds, measured from where
@@ -483,7 +494,7 @@ All optional.
 | `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }`; `"all"`: every NPC not of its side |
 | `look` | none | `{ shirt, pants, tshirt, face, hair = { asset ids }, accessories = { ids }, skin = { Color3 }, avatar = { user ids } }`: one of each list at random (accessories all worn). A kind's settings (NPCs tab) go over it |
 | `agentRadius` | 1.8 | the width routes are planned for |
-| `swims` | false | true: goes into water; otherwise one from dry land keeps out of it |
+| `swims` | true | swims in deep water (afloat, head out, `sv_swimspeed` of its pace; climbs out at banks); false: keeps out of water |
 | `jumps` | true | false: never jumps; walks up steps (2.2 studs) and no higher, and its routes leave out jumps and jump links |
 | `runAnimAt` | past `sv_maxspeed` | studs a second at which it plays its run (`Sprint`) instead of `Walk` (a zombie runner: 11) |
 | `walkPace`, `runPace` | `sv_maxspeed`, `sv_sprintspeed` | studs a second its `Walk` and run are made for: each plays at 1 there |

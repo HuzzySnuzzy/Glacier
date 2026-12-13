@@ -658,7 +658,9 @@ Settings: Explosion shake, Deafened by blasts, Blast marks
 Tag a part `Water` (or use Terrain water) and it is swimmable, Source-style:
 you swim where you look, Space rises, Ctrl sinks, idle you drift down, and
 Space + W at an edge hops you out. Waist-deep water takes a fall; with your
-head under, the view goes blue and muffled and guns will not fire. See
+head under, the view goes blue and muffled and guns will not fire. NPCs
+swim too: afloat with their heads out, at swim pace, climbing out at the
+banks (a kind with `swims = false` keeps out). See
 [docs/WATER.md](docs/WATER.md).
 
 ## Slow motion
