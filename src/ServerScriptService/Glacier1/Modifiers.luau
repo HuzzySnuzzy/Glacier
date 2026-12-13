@@ -23,6 +23,7 @@
 -- the keys below through here, never with SetAttribute.
 --
 --   MoveScale     movement speed (packs: tiredness, perks)
+--   SprintTime    how long a sprint lasts, where sv_sprint_time limits it (Physics)
 --   ReloadSpeed   reload speed (Reload.SpeedOf)
 --   Frozen        no movement (Physics)
 --   ModSpeed, JumpScale, GravityScale, and the mod menu's flags (PlayerMods)

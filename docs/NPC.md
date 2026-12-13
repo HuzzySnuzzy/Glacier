@@ -296,6 +296,25 @@ target it searches where they were last seen for `memory` seconds.
   spot round the target, so a horde surrounds you rather than queueing.
 - **A budget.** At most six routes are worked out at once across the server.
 
+### Orders (a game mode's say)
+
+- `Glacier.OrderNPC(model, point, opts)` sends it to `point` (put down on
+  the ground below) before anything else, whatever it sees. On the way and
+  once there it still swings at anyone in reach. `opts`:
+  - `walk`: at a walk, not a run
+  - `direct`: straight there, no route
+  - `within`: the studs that count as there (1.5)
+  - `face`: a point to turn to once there
+
+  `Glacier.OrderNPC(model, nil)` hands it back to its own mind.
+  `Glacier.NPCArrived(model)` says whether it got there, and when.
+- `Glacier.VaultNPC(model, to, via, seconds)` climbs it over to `to` by way
+  of `via` (up onto a sill, then down), whatever is in the way. It plays
+  the kind's `Vault` animation if it has one, and clears any order.
+
+Zombies sends each zombie to its window with an order, then vaults it in
+once the boards are off.
+
 ## Fighting
 
 A **gun** is a real weapon from the registry, with its damage, range, falloff,

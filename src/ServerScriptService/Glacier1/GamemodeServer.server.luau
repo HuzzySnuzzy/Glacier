@@ -129,6 +129,21 @@ task.spawn(function()
 end)
 
 
+-- For the main menu's Packs page (LobbyServer): start a mode by name, and
+-- every mode there is, loaded, with what it says about itself (Name,
+-- Description, MapTag: a tag a map needs to suit it).
+Registry.StartGamemode = start
+Registry.Gamemodes = function()
+	local out = {}
+	for _, name in ipairs(list()) do
+		local ok, mode = pcall(require, folder:FindFirstChild(name))
+		if ok and type(mode) == "table" then
+			table.insert(out, { name = name, mode = mode })
+		end
+	end
+	return out
+end
+
 Registry.Gamemode = function()
 	if not current then return nil end
 	local ok, status = pcall(function()

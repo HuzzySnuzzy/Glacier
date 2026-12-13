@@ -26,7 +26,9 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local G = require(ReplicatedStorage:WaitForChild("Glacier"))
 
-local Custom = { Name = "Custom" }
+local Custom = { Name = "Custom",
+	-- What the main menu's Packs page says about it.
+	Description = "Free play for building and testing: spawn, look around, try things. No rounds, no score." }
 
 local TEAM_NAME = "FFA"
 local JOIN_SCREEN_AFTER_DEATH = 2   -- seconds

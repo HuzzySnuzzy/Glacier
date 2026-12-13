@@ -1,10 +1,13 @@
 -- ModuleScript: Zombies/Client -- the Zombies HUD
 --
 -- Shown while the Zombies game mode runs (ReplicatedStorage's ZombiesActive):
---   bottom left   the round, big, and how many are left in it
+--   bottom left   the round, big, and how many are left in it -- above the
+--                 engine's health, never over it
 --   bottom right  your points (and everyone else's above), with each gain
---                 or spend floating up beside them
+--                 or spend floating up beside them -- above the ammo
 --   above them    your perks
+--   the menu      a "Zombies" button: the lobby (the engine's Packs page on
+--                 Zombies) -- pick a map, and the host or an admin starts it
 --   the middle    round starts and ends, the power coming on, being down,
 --                 game over -- and why a buy was refused, below the crosshair
 -- Everything it shows the server decides; this only draws it.
@@ -26,6 +29,10 @@ local DARK_RED = Color3.fromRGB(110, 8, 8)
 local GOLD = Color3.fromRGB(255, 214, 90)
 local GOOD = Color3.fromRGB(110, 230, 110)
 local BAD = Color3.fromRGB(255, 90, 80)
+-- How far up from the bottom the engine's own HUD reaches (Player/Hud:
+-- health and armour bottom left, the gun and its ammo bottom right, each
+-- 70 px tall, 20 px up). Everything here sits above it.
+local HUD_CLEAR = 98
 local ROUND_FONT = Enum.Font.Fondamento
 local TEXT_FONT = Enum.Font.GothamBold
 
@@ -75,24 +82,32 @@ local function perkNames()
 end
 
 function Client.Start(ctx)
+	-- THE LOBBY: a "Zombies" button in the main menu opening the engine's
+	-- Packs page on Zombies -- its maps, and Start for the host or an admin.
+	task.spawn(function()
+		local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
+		local ok, why = pcall(G.AddMenuButton, "Zombies", function() G.OpenPacks("Zombies") end, 15)
+		if not ok then warn("[Zombies] no menu button: " .. tostring(why)) end
+	end)
+
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "ZombiesHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
 	})
 
 	-- ---- the round ----
 	local round = label(gui, {
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -18), Size = UDim2.fromOffset(260, 110),
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -HUD_CLEAR), Size = UDim2.fromOffset(260, 110),
 		Font = ROUND_FONT, TextSize = 104, TextColor3 = RED, TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeColor3 = DARK_RED, TextStrokeTransparency = 0.2,
 	})
 	local left = label(gui, {
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 34, 1, -128), Size = UDim2.fromOffset(260, 22),
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 110), Size = UDim2.fromOffset(260, 22),
 		TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(220, 200, 200),
 	})
 
 	-- ---- points ----
 	local pointsBox = make("Frame", gui, {
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -28, 1, -28), Size = UDim2.fromOffset(190, 44),
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR), Size = UDim2.fromOffset(190, 44),
 		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0,
 	})
 	make("UICorner", pointsBox, { CornerRadius = UDim.new(0, 6) })
@@ -101,7 +116,7 @@ function Client.Start(ctx)
 		Size = UDim2.fromScale(1, 1), TextSize = 30, TextColor3 = GOLD, Text = "0",
 	})
 	local others = make("Frame", gui, {
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -28, 1, -80), Size = UDim2.fromOffset(190, 120),
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR - 52), Size = UDim2.fromOffset(190, 120),
 		BackgroundTransparency = 1,
 	})
 	make("UIListLayout", others, {
@@ -111,7 +126,7 @@ function Client.Start(ctx)
 
 	-- ---- perks ----
 	local perks = make("Frame", gui, {
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 34, 1, -156), Size = UDim2.fromOffset(300, 40),
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 138), Size = UDim2.fromOffset(300, 40),
 		BackgroundTransparency = 1,
 	})
 	make("UIListLayout", perks, {
@@ -166,7 +181,7 @@ function Client.Start(ctx)
 		local text = (n > 0 and "+" or "") .. tostring(n)
 		local l = label(gui, {
 			AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(90, 26), TextSize = 22,
-			Position = UDim2.new(1, -228 + math.random(-12, 12), 1, -36 - math.random(0, 10)),
+			Position = UDim2.new(1, -220 + math.random(-12, 12), 1, -HUD_CLEAR - 8 - math.random(0, 10)),
 			TextColor3 = n > 0 and GOLD or BAD, Text = text, TextXAlignment = Enum.TextXAlignment.Right,
 		})
 		local goal = l.Position + UDim2.fromOffset(-math.random(10, 40), -math.random(40, 70))

@@ -16,7 +16,9 @@
 -- always Gun Game and `gamemode` could neither stop it nor switch away. Now
 -- it runs only when GamemodeServer starts it, and Stop takes all of it down.
 
-local GunGame = { Name = "Gun Game" }
+local GunGame = { Name = "Gun Game",
+	-- What the main menu's Packs page says about it.
+	Description = "A ladder of guns: every kill moves you to the next. First through the last one wins the round." }
 
 local stop = nil
 

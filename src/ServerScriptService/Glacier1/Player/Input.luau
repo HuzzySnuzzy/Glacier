@@ -180,6 +180,9 @@ local COMMANDS = {
 	["+attack"]  = { order = 10, label = "Fire",      button = true },
 	["+attack2"] = { order = 11, label = "Alt Fire",  button = true },
 	["+reload"]  = { order = 12, label = "Reload",    button = true },
+	-- A quick swing with whatever is in your hands, as Call of Duty's knife
+	-- (Player/Weapons starts it; MeleeServer finds what it hit).
+	["+melee"]   = { order = 12.5, label = "Melee",   button = true },
 
 	["thirdperson"] = { order = 16, label = "Third Person", button = false },
 	-- Must survive modal or the console can be opened and never closed.
@@ -265,7 +268,7 @@ local DEFAULT_BINDS = {
 	{ "w", "+forward" }, { "s", "+back" }, { "a", "+moveleft" }, { "d", "+moveright" },
 	{ "space", "+jump" }, { "c", "+duck" }, { "shift", "+speed" }, { "alt", "+sprint" },
 	{ "x", "prone" }, { "ctrl", "dive" },
-	{ "mouse1", "+attack" }, { "mouse2", "+attack2" }, { "r", "+reload" },
+	{ "mouse1", "+attack" }, { "mouse2", "+attack2" }, { "r", "+reload" }, { "z", "+melee" },
 	-- Tilde is the console key everyone reaches for; F3 stays as a second one
 	-- for keyboards that make the backquote awkward.
 	{ "`", "toggleconsole" }, { "f3", "toggleconsole" },
@@ -516,6 +519,8 @@ local function applyPressInner(name)
 		State.isThirdPerson = not State.isThirdPerson
 	elseif name == "flashlight" then
 		State.flashlightRequested = true   -- Player/Flashlight, this frame
+	elseif name == "+melee" then
+		State.meleeRequested = true   -- Player/Weapons, this frame
 	elseif name == "+lookatweapon" then
 		-- One-shot today. The held state is tracked regardless, so
 		-- hold-to-inspect only needs Weapons to read Input.IsDown.
@@ -903,8 +908,17 @@ local extraDefaults = {   -- { key, command }, in definition order
 -- bind_defaults, a row's Reset and a newly added default all agree with it.
 local SHIFT_PAIR = { ["+speed"] = "+sprint", ["+sprint"] = "+speed" }
 
+-- Whether Shift sprints: the player's choice, unless the game mode running
+-- has a say (mp_shiftsprint: 1 sprints, 0 sneaks, -1 the player's).
+local function shiftSprints()
+	local forced = tonumber(Config.Values.mp_shiftsprint) or -1
+	if forced == 1 then return true end
+	if forced == 0 then return false end
+	return Config.cl_shiftsprint == true
+end
+
 local function shiftSwapped(command)
-	if Config.cl_shiftsprint and SHIFT_PAIR[command] then return SHIFT_PAIR[command] end
+	if shiftSprints() and SHIFT_PAIR[command] then return SHIFT_PAIR[command] end
 	return command
 end
 
@@ -1027,13 +1041,15 @@ end
 -- Shift does NOW, so setting it twice, or at load over binds that already
 -- agree, changes nothing. Shift bound to something else entirely is left
 -- alone and said so.
-local function applyShiftSprint()
-	local want = Config.cl_shiftsprint and "+sprint" or "+speed"
+local function applyShiftSprint(quiet)
+	local want = shiftSprints() and "+sprint" or "+speed"
 	local onShift = Input.GetBind("shift")
 	if onShift == want then return end
 	if onShift ~= SHIFT_PAIR[want] then
-		replyTo(("cl_shiftsprint: Shift is bound to %s, so walk and sprint were left where they are")
-			:format(tostring(onShift or "nothing")))
+		if not quiet then
+			replyTo(("cl_shiftsprint: Shift is bound to %s, so walk and sprint were left where they are")
+				:format(tostring(onShift or "nothing")))
+		end
 		return
 	end
 	local walkKeys, sprintKeys = Input.GetKeysFor("+speed"), Input.GetKeysFor("+sprint")
@@ -1046,6 +1062,9 @@ local function applyShiftSprint()
 	end
 end
 Config.OnChange("cl_shiftsprint", function() applyShiftSprint() end)
+-- A game mode taking it over, or handing it back (Zombies: Shift sprints).
+Config.OnChange("mp_shiftsprint", function() applyShiftSprint(true) end)
+Input.ApplyShiftSprint = applyShiftSprint
 
 -- Put one command back to its shipped keys. Returns the keys it now has.
 --
@@ -1146,6 +1165,10 @@ function Input.LoadBindings(data)
 		Input.Bind("buttony", "lastinv")
 	end
 
+	-- MELEE came after most profiles were saved: Z, if Z is free and it
+	-- has no key yet.
+	if #Input.GetKeysFor("+melee") == 0 and binds["z"] == nil then Input.Bind("z", "+melee") end
+
 	-- Commands a pack defined: a profile saved before the pack existed has
 	-- never heard of them, so they get their default key if it is free.
 	for _, pair in ipairs(extraDefaults) do
@@ -1153,6 +1176,11 @@ function Input.LoadBindings(data)
 	end
 
 	Input.ApplyPadDefaults()
+
+	-- Shift as it should be NOW: a profile saved while a game mode had
+	-- Shift sprinting (mp_shiftsprint) comes back with your own choice,
+	-- and one joining such a mode gets the mode's.
+	if Input.ApplyShiftSprint then Input.ApplyShiftSprint(true) end
 end
 
 -- THE CONTROLLER LAYOUT on a profile saved before it existed: each default

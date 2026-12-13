@@ -6,6 +6,11 @@ brings more of them, and they take more killing. Points for every hit, kill
 and board put back buy guns off the walls, doors into the rest of the map,
 and, once someone throws the power switch, perks.
 
+**The lobby:** the main menu's **Zombies** button opens the engine's Packs
+page on Zombies, listing the maps with zombie spawns. Choose one and press
+Start (twice, to be sure). The host and admins can start it; everyone else
+can only look. From the console:
+
 ```
 gamemode Zombies
 ```
@@ -13,8 +18,8 @@ gamemode Zombies
 It plays on the current map if that map has zombie spawns, else it loads
 `sv_zombies_map` (**Zombies_Depot**, the pack's own). Everyone already
 playing starts with the starting pistol; anyone else gets the join screen.
-The pack is on by default. Until `gamemode Zombies` it only adds the mode,
-the map and a hidden HUD.
+The pack is on by default. Until a game starts it only adds the mode, the
+map, the lobby button and a hidden HUD.
 
 ## How a game goes
 
@@ -22,10 +27,14 @@ the map and a hidden HUD.
   round, half again for each extra player), a few on the map at a time
   (`sv_zombies_max_alive`, 24). When the last one dies the round is over and
   the next break begins. Walkers first, runners from round 3, sprinters
-  after round 9. Health goes from 150 up by 100 a round to round 9, then
-  10% more each round.
+  after round 9. Health follows Call of Duty's curve: 150 on round 1, 100
+  more a round to 950 on round 9, then 10% more each round
+  (`sv_zombies_health` scales it).
+- **Melee** (Z; rebind it in Options > Keys) does 150 here, so a zombie
+  dies to one swing on round 1, two on round 2, three on round 3.
 - **Going down.** You are out until the next round starts, when everyone
-  who is down comes back, losing their perks. If everyone is down at once,
+  who is down comes back, losing their perks. Second Wind gets you up where
+  you fell, even as the last one standing. If everyone is down at once,
   the game is over: after a few seconds it starts again from round 1, with
   the map reset (boards up, doors shut, power off) and everyone's points
   and perks gone.
@@ -42,6 +51,7 @@ the map and a hidden HUD.
 | A hit on a zombie | 10 |
 | A kill | 50 |
 | A kill in the head | 100 |
+| A kill with a melee | 130 |
 | A board put back | 10 (500 a round at most) |
 
 The HUD shows your points bottom right, with each gain or spend floating up
@@ -67,7 +77,7 @@ key.
 | Iron Hide | 2500 | 250 health instead of 100 |
 | Quickhands | 3000 | reload twice as fast (the engine's `ReloadSpeed` attribute) |
 | Rapid Round | 2000 | fire a third faster (a class bonus) |
-| Fleet Foot | 2000 | run faster (`MoveScale`) |
+| Fleet Foot | 2000 | run faster (`MoveScale`), and sprint twice as long (`SprintTime`) |
 | Third Hand | 4000 | carry a third gun |
 | Second Wind | 1500 | when you go down, get back up where you fell (once) |
 
@@ -78,11 +88,23 @@ key.
 ## Barricades
 
 A window is a gap the zombies come in by, with boards across it (six,
-unless set otherwise). A zombie standing outside tears a board off every
-second or so. With every board gone, the gap is open. Players put boards
-back by holding use: one goes up almost at once, then another every half
-second for as long as you hold, 10 points each. Rounds go straight through
-the boards and the gap, so you can shoot zombies on the other side.
+unless set otherwise). Every zombie has its own window: it walks there from
+its spawn, stands outside tearing a board off every second or so, and only
+once every board is gone climbs in over the sill and comes for you. A
+zombie at the boards swings at anyone standing within reach on the inside.
+Players put boards back by holding use: one goes up almost at once, then
+another every half second for as long as you hold, 10 points each. Boards
+back up before it climbs keep it out there. Rounds and melee go straight
+through the boards and the gap, so you can shoot or knife zombies on the
+other side. The gap stays solid for players: nobody climbs out.
+
+Which window: a spawn's `Window` attribute names it (`Window1`, or
+`Window1,Window2` for a choice of two), else the spawn uses its nearest
+window. A zombie that can't reach its window within a minute is sent back
+and spawns again. A map with no windows has zombies come straight for you.
+
+Boards go across the window part's widest side and up its tallest, however
+the part is turned, so a window rotated a quarter turn is boarded properly.
 
 ## Making a map
 
@@ -92,8 +114,8 @@ with its attributes (the pack's `MapTags`):
 | Tag | What it is | Attributes |
 |---|---|---|
 | `spawn_any` | where players come in (the engine's) | |
-| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start) |
-| `ZombieWindow` | a part filling a gap in a wall, floor to head height, its front facing out. If you get the front wrong, the side nearer a zombie spawn counts as outside | `Boards` (6), `Zone` |
+| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest) |
+| `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside | `Boards` (6), `Zone` |
 | `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost` |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it) |
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
@@ -102,8 +124,8 @@ with its attributes (the pack's `MapTags`):
 
 **Zones** tie it together. Everything starts in `Start`. A door's `Opens`
 names another zone, and that zone's spawns join in once the door is
-bought. Keep windows wide enough for a zombie (six studs) and floor-level:
-zombies walk through, they don't climb.
+bought. Leave a few studs of floor clear on both sides of a window: zombies
+stand outside it to tear the boards and land inside it when they climb in.
 
 **Zombies_Depot** has three areas: the office (start: a pistol and a rifle
 on the walls), the yard behind a 750-point door (two perks, two guns) and
@@ -123,8 +145,30 @@ installed reads "(not installed)" and can't be bought.
 | `sv_zombies_max_alive` | 24 | zombies on the map at once (the engine's `sv_npc_max` caps it too) |
 | `sv_zombies_regen` | true | health back after a few seconds unhurt |
 
-While the mode runs it turns off `mp_autorespawn` and `sv_dropOnDeath`, and
-turns them back on when it stops.
+| `sv_zombies_health` | 1 | zombies' health, as a share of Call of Duty's curve |
+
+**The classic feel.** While the mode runs it sets the engine up to play like
+classic Call of Duty zombies, and puts every value back when it stops:
+
+| Cvar | Zombies | Engine default | |
+|---|---|---|---|
+| `mp_shiftsprint` | 1 | -1 (each player's choice) | Shift sprints, Alt sneaks, for everyone |
+| `sv_movescale` | 0.8 | 1 | a run at about 200 units, not CS's 250 |
+| `sv_sprintspeed` | 34 | 29.1 | sprint 1.5 times a run |
+| `sv_sprint_time` | 4 | 0 (no limit) | seconds of sprint before you're winded |
+| `sv_sprint_recharge` | 2.5 | 3 | seconds to get it all back |
+| `sv_sprint_min` | 1 | 1 | sprint needed back, and the key pressed again, before you can go again |
+| `sv_duckspeed` | 14.5 | 7.5 | crouch-walk at about two thirds of a run |
+| `sv_jump_impulse` | 22.7 | 24.4 | jumps 3.5 studs high (39 units) |
+| `sv_accelerate` / `sv_friction` | 8 / 5 | 5 / 4 | up to speed, and stopped, sooner |
+| `sv_airaccelerate` | 3 | 10 | next to no air strafing |
+| `sv_falldamage_safe` / `_fatal` | 41 / 63 | 52.7 / 93.1 | a fall of 128 units starts to hurt, 300 kills |
+| `sv_tagging` / `_time` | 0.8 / 0.3 | 0.55 / 0.4 | a swipe slows you a little, briefly |
+| `sv_melee_damage` | 150 | 50 | the knife |
+| `mp_friendlyfire` | false | false | |
+
+It also turns off `mp_autorespawn` and `sv_dropOnDeath`. Change any of these
+in the `SETTINGS` table at the top of `Gamemodes/Zombies`.
 
 **Sounds** are engine sound keys: a `SOUND` table at the top of
 `Gamemodes/Zombies` (boards, buying, doors, power, perks) and `CUE` at the

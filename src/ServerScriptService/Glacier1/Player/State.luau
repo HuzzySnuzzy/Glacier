@@ -46,6 +46,13 @@ return {
 	-- Movement States
 	isSprinting = false,   -- actually sprinting this tick (Physics); wantsSprint is the key
 	wantsSprint = false,
+	meleeRequested = false, -- +melee pressed (Input); Weapons swings this frame
+	meleeStart = nil,       -- game time the swing began (Visuals shoves the gun)
+	meleeUntil = nil,       -- the gun does not fire until then
+	meleeAnim = false,      -- the weapon has a Melee animation of its own
+	nextMelee = 0,
+	sprintLeft = nil,      -- seconds of sprint left, while sv_sprint_time limits it (Physics)
+	sprintDry = false,     -- ran out: no sprint until some comes back and the key is pressed again
 	isCrouching = false,
 	isProne = false,
 	isGrounded = false,

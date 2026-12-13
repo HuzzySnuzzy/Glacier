@@ -553,6 +553,18 @@ function Glacier.AddMenuButton(text, onClick, order)
 	return button
 end
 
+-- THE PACKS PAGE (client): what the server runs -- game mode, map, packs
+-- -- opened on one mode for a pack's lobby: Glacier.OpenPacks("Zombies").
+-- nil opens it on every mode. The host and admins can change things there.
+function Glacier.OpenPacks(mode)
+	if not IS_CLIENT then error("[Glacier] OpenPacks is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierPacks", 30)
+	local open = gui and gui:FindFirstChild("Open")
+	if not open then return false, "the Packs page is not there" end
+	open:Fire(mode)
+	return true
+end
+
 function Glacier.MenuOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -624,6 +636,14 @@ function Glacier.SpawnNPC(name, where, opts) return npcs("SpawnNPC").Spawn(name,
 
 -- Every living NPC's table: { id, name, model, weapon, state, target, ... }.
 function Glacier.NPCs() return npcs("NPCs").List() end
+-- AN ORDER for one NPC: go to `goal` first, whatever it sees (opts: walk,
+-- direct -- straight, through a gap --, within, face). nil: its own mind
+-- again. NPCArrived says whether (and since when) it got there.
+function Glacier.OrderNPC(model, goal, opts) return npcs("OrderNPC").Order(model, goal, opts) end
+function Glacier.NPCArrived(model) return npcs("NPCArrived").Arrived(model) end
+-- A CLIMB: the NPC over to `to`, by way of `via` (up onto a sill), whatever
+-- is in the way, in about `seconds` -- a zombie in through its window.
+function Glacier.VaultNPC(model, to, via, seconds) return npcs("VaultNPC").Vault(model, to, via, seconds) end
 
 -- VEHICLES (VehicleServer). SpawnVehicle puts one down: a VehicleDefs class
 -- or a model's name in ReplicatedStorage.Vehicles ("Car"), at a CFrame on

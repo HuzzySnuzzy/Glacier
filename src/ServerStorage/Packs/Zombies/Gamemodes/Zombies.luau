@@ -48,7 +48,12 @@ pcall(function()
 	if r then Registry = require(r) end
 end)
 
-local Zombies = { Name = "Zombies" }
+local Zombies = { Name = "Zombies",
+	-- For the main menu's Packs page (the Zombies lobby): what it is, and
+	-- that a map needs zombie spawns to run it.
+	Description = "Round-based survival: hold the windows, buy guns off the walls, open the map, find the power.",
+	MapTag = "ZombieSpawn",
+}
 
 --=====================================================================
 -- TUNING
@@ -61,11 +66,13 @@ Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- the first of 
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
 Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes back after a few seconds unhurt
+Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of Call of Duty's
 
 local POINTS = {
 	hit = 10,          -- each hit on one
 	kill = 50,         -- the kill
 	headshot = 50,     -- on top, for a kill in the head
+	melee = 70,        -- on top, for a kill with a melee (130 in all, as Call of Duty's knife)
 	board = 10,        -- each board put back
 	boardsPerRound = 500,   -- the most a player earns from boards in a round
 }
@@ -75,7 +82,7 @@ local PERKS = {
 	ironhide   = { name = "Iron Hide",   cost = 2500, text = "250 health instead of 100" },
 	quickhands = { name = "Quickhands",  cost = 3000, text = "reload twice as fast" },
 	rapidround = { name = "Rapid Round", cost = 2000, text = "fire a third faster" },
-	fleetfoot  = { name = "Fleet Foot",  cost = 2000, text = "run faster" },
+	fleetfoot  = { name = "Fleet Foot",  cost = 2000, text = "run faster, and sprint twice as long" },
 	thirdhand  = { name = "Third Hand",  cost = 4000, text = "carry a third gun" },
 	secondwind = { name = "Second Wind", cost = 1500, text = "get back up once where you fell" },
 }
@@ -96,9 +103,16 @@ local function zombiesFor(round, players)
 	return math.clamp(math.floor(base * scale), 1, 300)
 end
 
+-- CALL OF DUTY'S CURVE: 150 on round 1 and 100 more each round to 950 on
+-- round 9, then a tenth more a round. With the knife at 150
+-- (sv_melee_damage), that is one swing on round 1, two on round 2, three
+-- on round 3... sv_zombies_health scales all of it.
 local function healthFor(round)
-	if round <= 9 then return 150 + (round - 1) * 100 end
-	return math.floor(950 * (1.1 ^ (round - 9)))
+	local hp
+	if round <= 9 then hp = 150 + (round - 1) * 100
+	else hp = 950 * (1.1 ^ (round - 9)) end
+	local scale = math.clamp(tonumber(Config.Get("sv_zombies_health")) or 1, 0.05, 20)
+	return math.max(math.floor(hp * scale + 0.5), 1)
 end
 
 -- Walkers early, runners from round 3, sprinters past round 9.
@@ -279,6 +293,7 @@ local function applyPerks(plr)
 	-- anyone else's.
 	pcall(G.SetModifier, plr, "zombies_perks", "ReloadSpeed", has.quickhands and 2 or nil)
 	pcall(G.SetModifier, plr, "zombies_perks", "MoveScale", has.fleetfoot and 1.15 or nil)
+	pcall(G.SetModifier, plr, "zombies_perks", "SprintTime", has.fleetfoot and 2 or nil)
 	pcall(G.SetClassBonus, plr, "zombies_perks", has.rapidround and { all = { speed = 0.33 } } or nil)
 	plr:SetAttribute("ZombiePerks", table.concat(perkList(plr), ","))
 end
@@ -396,18 +411,47 @@ end
 
 local BOARD_COLOR = Color3.fromRGB(120, 86, 56)
 
-local function boardCFrame(w, i)
-	local part = w.part
-	local h = part.Size.Y
-	local y = -h / 2 + (i - 0.5) * h / w.max
-	local tilt = math.rad(((i * 37) % 23) - 11)
-	-- On the inside face: +Z when its front (-Z) faces out, else -Z.
-	return part.CFrame * CFrame.new(0, y, w.side * (part.Size.Z / 2 + 0.15)) * CFrame.Angles(0, 0, tilt)
+-- THE WINDOW'S OWN AXES, from its shape rather than how the part happens
+-- to be turned: UP is whichever of its sides points most up, ACROSS the
+-- wider of the other two, and DEPTH -- through the wall -- the thinnest.
+-- A window part turned on its side, or a quarter turn round, boards up the
+-- same as one placed just so.
+local function windowFrame(part)
+	local cf, size = part.CFrame, part.Size
+	local axes = {
+		{ v = cf.RightVector, len = size.X },
+		{ v = cf.UpVector, len = size.Y },
+		{ v = -cf.LookVector, len = size.Z },
+	}
+	local upIndex, best = 2, -1
+	for i, a in ipairs(axes) do
+		local d = math.abs(a.v:Dot(Vector3.yAxis))
+		if d > best then upIndex, best = i, d end
+	end
+	local others = {}
+	for i, a in ipairs(axes) do
+		if i ~= upIndex then table.insert(others, a) end
+	end
+	table.sort(others, function(a, b) return a.len > b.len end)
+	local up = axes[upIndex].v
+	if up:Dot(Vector3.yAxis) < 0 then up = -up end
+	local across = others[1].v
+	-- X across, Y up; its Z (and LookVector) is then through the wall.
+	local frame = CFrame.fromMatrix(part.Position, across, up)
+	return frame, others[1].len, axes[upIndex].len, others[2].len
 end
 
+local function boardCFrame(w, i)
+	local y = -w.height / 2 + (i - 0.5) * w.height / w.max
+	local tilt = math.rad(((i * 37) % 23) - 11)
+	-- On the inside face: +Z when its front (-Z) faces out, else -Z.
+	return w.frame * CFrame.new(0, y, w.side * (w.depth / 2 + 0.15)) * CFrame.Angles(0, 0, tilt)
+end
+
+-- SOLID FOR PLAYERS ALWAYS, as Call of Duty's are: nobody climbs out. The
+-- zombies come in over the sill once the boards are off (Glacier.VaultNPC).
 local function setWindowSolid(w)
-	local up = w.up > 0
-	w.part.CanCollide = up
+	w.part.CanCollide = true
 	-- Rebuild prompt only while something is missing.
 	w.part:SetAttribute("UseEnabled", w.up < w.max)
 	w.part:SetAttribute("Boards", w.up)
@@ -420,18 +464,21 @@ local function setupWindow(part)
 		zone = tostring(part:GetAttribute("Zone") or "Start"),
 		boards = {}, up = 0, nextTear = 0,
 	}
-	-- WHICH SIDE IS OUT: its front (-Z) -- unless a zombie spawn is nearer
-	-- its back, so a window turned the wrong way round still works.
-	w.out, w.side = part.CFrame.LookVector, 1
+	w.frame, w.width, w.height, w.depth = windowFrame(part)
+	-- WHICH SIDE IS OUT: the side its nearest zombie spawn is on -- with
+	-- none, the part's front (-Z) -- so a window turned any way round works.
+	local look = w.frame.LookVector
+	w.out, w.side = look, 1
+	if part.CFrame.LookVector:Dot(look) < 0 then w.out, w.side = -look, -1 end
 	local nearest, best = nil, math.huge
 	for _, s in ipairs(m.spawns) do
 		local d = (s.part.Position - part.Position).Magnitude
 		if d < best then nearest, best = s, d end
 	end
 	if nearest then
-		local front = (part.Position + part.CFrame.LookVector * 4 - nearest.part.Position).Magnitude
-		local back = (part.Position - part.CFrame.LookVector * 4 - nearest.part.Position).Magnitude
-		if back < front then w.out, w.side = -part.CFrame.LookVector, -1 end
+		local front = (part.Position + look * 4 - nearest.part.Position).Magnitude
+		local back = (part.Position - look * 4 - nearest.part.Position).Magnitude
+		if front <= back then w.out, w.side = look, 1 else w.out, w.side = -look, -1 end
 	end
 	part:SetAttribute("BoardCount", w.max)
 	part.Transparency = 1
@@ -450,13 +497,17 @@ local function setupWindow(part)
 		b.CanCollide, b.CanQuery, b.CanTouch = false, false, false
 		b.Material = Enum.Material.WoodPlanks
 		b.Color = BOARD_COLOR
-		b.Size = Vector3.new(part.Size.X + 0.8, math.min(0.8, part.Size.Y / w.max * 0.7), 0.25)
+		b.Size = Vector3.new(w.width + 0.8, math.min(0.8, w.height / w.max * 0.7), 0.25)
 		b.CFrame = boardCFrame(w, i)
 		b.Parent = folder
 		w.boards[i] = { part = b, up = true }
 	end
 	w.up = w.max
-	w.outside = part.Position + w.out * (part.Size.Z / 2 + 2.5)
+	-- Where a zombie stands to tear at it, where it lands inside, and the
+	-- sill it climbs over between the two.
+	w.outside = part.Position + w.out * (w.depth / 2 + 2.5)
+	w.inside = part.Position - w.out * (w.depth / 2 + 2.5)
+	w.sill = part.Position - w.frame.UpVector * (w.height / 2)
 	-- Held: a board goes back every half second for as long as you hold.
 	useable(part, "Rebuild", "barricade", false, 0.2, 0.45)
 	setWindowSolid(w)
@@ -630,6 +681,34 @@ local function setupFixtures(map)
 			m.windows[p] = w
 		end
 	end
+	-- EACH SPAWN'S BARRICADE: the window(s) its zombies go to -- named on
+	-- the spawn (Window = "Window1", or "Window1,Window2" for a choice),
+	-- else the nearest one. Its zombies walk there, tear the boards off and
+	-- climb in; only then do they come for you. A map with no windows has
+	-- zombies come straight for you.
+	local byName = {}
+	for part, w in pairs(m.windows) do byName[part.Name] = byName[part.Name] or {} table.insert(byName[part.Name], w) end
+	for _, sp in ipairs(m.spawns) do
+		sp.windows = {}
+		local want = sp.part:GetAttribute("Window")
+		if type(want) == "string" and want ~= "" then
+			for name in string.gmatch(want, "[^,]+") do
+				name = name:match("^%s*(.-)%s*$")
+				for _, w in ipairs(byName[name] or {}) do table.insert(sp.windows, w) end
+				if not byName[name] then
+					warn(("[Zombies] %s's Window names %q, which is no ZombieWindow -- it uses its nearest"):format(sp.part.Name, name))
+				end
+			end
+		end
+		if #sp.windows == 0 then
+			local nearest, best = nil, math.huge
+			for _, w in pairs(m.windows) do
+				local d = (w.outside - sp.part.Position).Magnitude
+				if d < best then nearest, best = w, d end
+			end
+			if nearest then table.insert(sp.windows, nearest) end
+		end
+	end
 	for _, inst in ipairs(tagged(map, "ZombieWallBuy")) do m.wallBuys[inst] = setupWallBuy(inst) end
 	for _, inst in ipairs(tagged(map, "ZombieDoor")) do m.doors[inst] = setupDoor(inst) end
 	for _, inst in ipairs(tagged(map, "ZombiePerk")) do table.insert(m.perkMachines, setupPerk(inst)) end
@@ -764,7 +843,15 @@ local function spawnZombie()
 		hum.MaxHealth = hp
 		hum.Health = hp
 	end
-	m.zombies[puppet] = { npc = npc, born = GameClock.Now() }
+	local z = { npc = npc, born = GameClock.Now(), phase = "hunt" }
+	m.zombies[puppet] = z
+	-- To its barricade first (see setupFixtures).
+	local windows = s.windows or {}
+	if #windows > 0 then
+		local w = windows[math.random(1, #windows)]
+		z.window, z.phase = w, "approach"
+		pcall(G.OrderNPC, puppet, w.outside, { face = w.part.Position, within = 1.8 })
+	end
 	return true
 end
 
@@ -829,9 +916,16 @@ local function anyJoined()
 	return false
 end
 
+-- Everyone down, and nobody about to get up: a player Second Wind is
+-- bringing back (m.reviving) still counts as standing, or the last one
+-- standing would lose the game in the moment before it saves them.
 local function everyoneDown()
 	if not anyJoined() then return false end
-	return #livingPlayers() == 0
+	if #livingPlayers() > 0 then return false end
+	for p, until_ in pairs(m.reviving or {}) do
+		if p.Parent and GameClock.Now() < until_ then return false end
+	end
+	return true
 end
 
 local function publishState()
@@ -1044,8 +1138,10 @@ local function onUsed(plr, inst)
 	end
 end
 
-local function onDamaged(model, damage, attacker)
+local function onDamaged(model, damage, attacker, _group, _armor, cause)
 	if not m or typeof(model) ~= "Instance" then return end
+	local z = m.zombies[model]
+	if z then z.lastCause = cause end
 	local plr, kind = G.Identify(model)
 	if kind == "player" and plr then
 		m.lastHurt[plr] = GameClock.Now()
@@ -1070,10 +1166,20 @@ local function onKilled(victim, attacker, group)
 			-- Back up where they fell, keeping the rest.
 			has.secondwind = nil
 			local at = m.lastPos[plr]
+			local match = m
 			event(plr, "note", "Second Wind: back on your feet")
+			-- Standing, as far as the game is concerned, until they are up.
+			m.reviving = m.reviving or {}
+			m.reviving[plr] = GameClock.Now() + 6
 			task.delay(2.5, function()
-				if not (m and plr.Parent) or alive(plr) then return end
-				if spawnPlayer(plr, true) and at then
+				if m ~= match then return end
+				if not plr.Parent or alive(plr) then
+					m.reviving[plr] = nil
+					return
+				end
+				local up = spawnPlayer(plr, true)
+				m.reviving[plr] = nil
+				if up and at then
 					task.delay(0.3, function() pcall(G.Move, plr, CFrame.new(at + Vector3.new(0, 3, 0))) end)
 				end
 			end)
@@ -1087,10 +1193,13 @@ local function onKilled(victim, attacker, group)
 		return
 	end
 	if m.zombies[victim] then
+		local z = m.zombies[victim]
 		m.zombies[victim] = nil
 		m.left = math.max(m.left - 1, 0)
 		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
-			earn(attacker, POINTS.kill + (group == "head" and POINTS.headshot or 0), group == "head" and "headshot" or "kill")
+			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
+			local bonus = melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)
+			earn(attacker, POINTS.kill + bonus, melee and "melee" or (group == "head" and "headshot" or "kill"))
 			attacker:SetAttribute("ZombieKills", (tonumber(attacker:GetAttribute("ZombieKills")) or 0) + 1)
 		end
 	end
@@ -1121,6 +1230,42 @@ local function tick(gen)
 								break
 							end
 						end
+					end
+				end
+			end
+			-- TO THE BARRICADE, THROUGH IT, THEN AFTER YOU: a zombie walks to
+			-- its window, waits there while the boards come off (above),
+			-- climbs in over the sill once they are all gone, and only then
+			-- hunts. Boards put back before it climbs keep it out there.
+			for model, z in pairs(m.zombies) do
+				local w = z.window
+				if w and z.phase ~= "hunt" then
+					local at = zombieAt(model)
+					local flatOut = at and Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z).Magnitude or math.huge
+					if z.phase == "approach" then
+						local arrived = false
+						local okA, when = pcall(G.NPCArrived, model)
+						if okA and when then arrived = true end
+						if arrived or flatOut < 2.5 then
+							z.phase, z.atWindow = "tear", now
+						elseif now - (z.born or now) > 60 then
+							-- Never got there (cut off, stuck): it comes back fresh.
+							despawn(model)
+							m.spawned = math.max(m.spawned - 1, 0)
+						end
+					elseif z.phase == "tear" then
+						if flatOut > 5 then
+							-- Pushed or wandered off: back to it.
+							z.phase = "approach"
+							pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
+						elseif w.up <= 0 then
+							z.phase = "in"
+							pcall(G.VaultNPC, model, w.inside, w.sill, 1.3)
+						end
+					end
+					if z.phase == "in" then
+						-- Over and down: its own mind from here.
+						z.phase = "hunt"
 					end
 				end
 			end
@@ -1160,7 +1305,30 @@ end
 -- START AND STOP
 --=====================================================================
 
-local SETTINGS = { mp_autorespawn = false, mp_respawn = false, sv_dropOnDeath = false }
+-- THE ENGINE, SET TO FEEL LIKE CLASSIC ZOMBIES while the mode runs (each
+-- put back as it was when it stops). In units: Call of Duty runs at 190
+-- and sprints at 1.5 times that for about four seconds; jumps 39 high; a
+-- fall from 128 starts to hurt and 300 kills.
+local SETTINGS = {
+	mp_autorespawn = false, mp_respawn = false, sv_dropOnDeath = false,
+	mp_friendlyfire = false,
+	mp_shiftsprint = 1,            -- Shift sprints (Alt sneaks) for everyone
+	sv_movescale = 0.8,            -- a run at ~200 units, not CS's 250
+	sv_sprintspeed = 34,           -- sprint 1.5x a run (before the pace above)
+	sv_sprint_time = 4,            -- seconds of sprint, then you are winded
+	sv_sprint_recharge = 2.5,      -- seconds to get it all back
+	sv_sprint_min = 1,             -- and this much back before you can go again
+	sv_duckspeed = 14.5,           -- crouched at ~0.65 of a run, not CS's creep
+	sv_jump_impulse = 22.7,        -- 3.5 studs high (39 units), not 4.1
+	sv_accelerate = 8,             -- up to speed sooner
+	sv_friction = 5,               -- and stops sooner
+	sv_airaccelerate = 3,          -- next to no air strafing
+	sv_falldamage_safe = 41,       -- 128 units of fall before it hurts
+	sv_falldamage_fatal = 63,      -- 300 kills
+	sv_tagging = 0.8,              -- a swipe slows you a little, briefly
+	sv_tagging_time = 0.3,
+	sv_melee_damage = 150,         -- the knife: one on round 1, two on round 2
+}
 
 function Zombies.Start()
 	Zombies.Stop()

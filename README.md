@@ -126,6 +126,20 @@ asset ID in `Glacier1/PackList.luau`, or live with `pack_load <id>`.
 `pack_list` shows what is installed. Format, publishing and the ownership
 rule are in [docs/PACKS.md](docs/PACKS.md).
 
+**The Packs page** (main menu > Packs, under Options) shows what the server
+runs and lets the host or an admin change it:
+- the game mode, from every mode installed, with each mode's `Description`
+- the map, from the maps that suit that mode
+- Start (two clicks), which loads the map and starts the mode on it
+- the packs installed, plus any repo pack that is off, with an Install
+  button that runs `pack_load` for as long as the server runs
+
+Everyone else can only look. A mode that needs a particular kind of map
+says so with `MapTag` (Zombies: `ZombieSpawn`), and only maps with that tag
+are offered. A pack opens the page on its own mode with
+`Glacier.OpenPacks("Zombies")`; that is the Zombies lobby.
+(`Player/PacksPage`, `Glacier1/LobbyServer`.)
+
 **The load screen** (`ReplicatedFirst/LoadScreen`) covers joining until the
 place is in and every pack has been installed on the server -- a bar, the
 pack being loaded ("Loading pack 12345... (2 of 3)") -- and has a **Skip**
@@ -156,7 +170,38 @@ zeds. On a map, a part tagged `NPCSpawner` spawns them when players come
 near (out of their sight), with dropdowns for when the dead come back and
 whether they are put away when everyone leaves. Dev Tools' **NPCs** tab
 dresses each kind and changes how it fights, without touching its code.
-See [docs/NPC.md](docs/NPC.md).
+A game mode can steer one:
+- `Glacier.OrderNPC(model, point)` sends it somewhere first, whatever it
+  sees, and it still swings at anyone in reach.
+- `Glacier.VaultNPC(model, to, via)` climbs it over a sill.
+
+Zombies uses both to send each zombie to its own window. See
+[docs/NPC.md](docs/NPC.md).
+
+## Quick melee
+
+Z (rebind it in Options > Keys) swings whatever is in your hands, or your
+bare hands, like Call of Duty's knife. The swing:
+- stops a reload or a charge, ends a sprint, and holds the trigger for a
+  moment
+- hits the nearest player, NPC or training dummy within `sv_melee_range`
+  (5 studs) in front of you, for `sv_melee_damage` (50; Zombies 150), once
+  every `sv_melee_cooldown` (0.75 s)
+- reaches through window clips but not walls
+
+A weapon with a `Melee` viewmodel animation plays it; otherwise the gun is
+shoved forward and across. The swing and hit sounds are the `melee_swing`
+and `melee_hit` sound keys (placeholders). `sv_melee 0` turns it off.
+Something killed this way has the `DeathCause` attribute `"melee"`.
+(`Player/Weapons`, `Glacier1/MeleeServer`.)
+
+**For a game mode's feel:**
+- `mp_shiftsprint`: 1 makes Shift sprint for everyone while the mode runs,
+  0 makes it sneak, -1 leaves it to each player.
+- `sv_movescale` scales everyone's pace.
+- `sv_sprint_time` limits a sprint to so many seconds, Call of Duty style,
+  with `sv_sprint_recharge` and `sv_sprint_min`. The `SprintTime` modifier
+  stretches it per player.
 
 ## Props
 

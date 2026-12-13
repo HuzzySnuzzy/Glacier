@@ -1784,7 +1784,19 @@ local function updateViewmodel(viewPunch, deltaTime)
 	if typeof(own) == "Vector3" then own = CFrame.new(own) end
 	if typeof(own) == "CFrame" then offset = offset * own end
 
-	local desired = base * offset * ViewBob.vmOffset * ViewSway.offset
+	-- QUICK MELEE with no Melee animation of its own: the gun shoved forward
+	-- and across in a short swipe, and back (Player/Weapons starts it).
+	local meleeOffset = CFrame.identity
+	if State.meleeStart and not State.meleeAnim then
+		local t = ((State.gameTime or 0) - State.meleeStart) / 0.42
+		if t >= 0 and t < 1 then
+			local k = t < 0.3 and math.sin(t / 0.3 * math.pi / 2) or math.cos((t - 0.3) / 0.7 * math.pi / 2)
+			meleeOffset = CFrame.new(-0.35 * k, -0.2 * k, -1.1 * k)
+				* CFrame.Angles(math.rad(-8 * k), math.rad(28 * k), math.rad(-40 * k))
+		end
+	end
+
+	local desired = base * offset * ViewBob.vmOffset * ViewSway.offset * meleeOffset
 
 	-- Retract along the CAMERA's forward axis, not the viewmodel's: the vm
 	-- carries pitch/yaw/roll tweaks and bob, and pushing along those would

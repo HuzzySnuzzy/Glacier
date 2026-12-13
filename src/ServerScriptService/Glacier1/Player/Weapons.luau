@@ -710,6 +710,15 @@ end
 
 -- Stopped without firing. silent: no cancel sound (a swap, a death -- the
 -- weapon it was is no longer the one in hand).
+-- QUICK MELEE (+melee): a swing with whatever is in your hands -- nothing
+-- at all included -- as Call of Duty's knife. It stops a reload and a
+-- charge, ends a sprint, and holds the trigger for a moment. The weapon's
+-- own Melee animation plays if it has one (viewmodelAnims.Melee); else the
+-- gun is shoved forward and across (Visuals). The server (MeleeServer)
+-- works out what it hit, from where you are looking.
+local meleeRemote = nil
+local quickMelee   -- below, once endCharge is defined
+
 local function endCharge(silent)
 	local c = State.charge
 	if not c then return end
@@ -777,6 +786,13 @@ function Weapons.Update()
 
 	serviceInventoryRequests()
 
+	-- ---- quick melee ----
+	if State.meleeRequested then
+		State.meleeRequested = false
+		quickMelee(s)
+	end
+	if State.meleeUntil and (State.gameTime or 0) >= State.meleeUntil then State.meleeUntil = nil end
+
 	if not s then
 		State.reloadRequested = false
 		endCharge(true)
@@ -830,7 +846,7 @@ function Weapons.Update()
 		or (State.isSprinting and Config.wp_noFireWhileSprinting ~= false)) then
 		endCharge(false)
 	end
-	if isBusy or State.isDiving then
+	if isBusy or State.isDiving or State.meleeUntil then
 		burstLeft = 0
 		return
 	end
@@ -977,6 +993,24 @@ function Weapons.ApplyRecoilSync(packet)
 	-- it is cosmetic on this side (the server owns bullet direction), and any
 	-- attempt to reconstruct it would have to guess how much decay the server
 	-- applied between the two clocks.
+end
+
+quickMelee = function(s)
+	if Config.sv_melee == false then return end
+	if not State.playerBody then return end
+	local now = State.gameTime or 0
+	if now < (State.nextMelee or 0) then return end
+	State.nextMelee = now + math.max(tonumber(Config.sv_melee_cooldown) or 0.75, 0.2)
+	State.meleeStart = now
+	State.meleeUntil = now + 0.45
+	State.wantsSprint = false
+	if State.isReloading then Weapons.CancelReload() end
+	if State.charge then endCharge(false) end
+	State.meleeAnim = (s and s.viewmodelAnims and s.viewmodelAnims.Melee) and true or false
+	if State.meleeAnim then Visuals.PlayAnim("Melee", 0.05) end
+	meleeRemote = meleeRemote or ReplicatedStorage:FindFirstChild("GlacierMelee")
+	local cam = workspace.CurrentCamera
+	if meleeRemote and cam then meleeRemote:FireServer(cam.CFrame.LookVector) end
 end
 
 function Weapons.CancelReload()

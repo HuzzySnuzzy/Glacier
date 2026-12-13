@@ -85,6 +85,10 @@ SoundKeys.Defs = {
 	falldamage   = { ids = {"rbxassetid://155288625"}, volume = 0.8, range = 100 },
 	-- An NPC's melee swing landing (the Entropy Station pack's zeds).
 	zed_swipe    = { ids = {"rbxassetid://136650469995272"}, volume = 0.7, range = 60 },
+	-- QUICK MELEE (+melee): the swing, and the blow landing. Placeholders
+	-- (the zed swipe and the landing thud) until real ones go in.
+	melee_swing  = { ids = {"rbxassetid://136650469995272"}, volume = 0.45, range = 40 },
+	melee_hit    = { ids = {"rbxassetid://137033663835090"}, volume = 0.8, range = 50, fallback = "land" },
 	-- A soldier calling out as it spots someone and tells its side (the
 	-- Entropy Station pack's soldiers: sounds.alert). At most every few
 	-- seconds per soldier (NPCServer's ALERT_COOLDOWN).

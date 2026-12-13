@@ -1186,6 +1186,12 @@ local function stepGlide(npc, dt)
 	npc.pos = g.from:Lerp(g.to, a)
 	npc.vel, npc.vy = Vector3.zero, 0
 	if a >= 1 then
+		-- A climb in two legs (API.Vault: up onto a sill, then down).
+		if g.next then
+			local to = g.next
+			npc.gliding = { from = npc.pos, to = to, t = 0, time = g.nextTime or math.max((to - npc.pos).Magnitude / 8, 0.2) }
+			return
+		end
 		npc.gliding = nil
 		npc.grounded = true
 	end
@@ -1670,6 +1676,15 @@ local function think(npc, now, dt)
 	end
 	if npc.retreatUntil then npc.state = "retreat" end
 
+	-- AN ORDER (API.Order: a game mode's): there first, whatever it can
+	-- see -- a zombie to its window, then in through it. Its arms still
+	-- work on the way: anyone in reach gets a swing (step).
+	if npc.order then
+		npc.state = "order"
+		npc.unleashed = true
+		npc.retreatUntil, npc.retreatGoal = nil, nil
+	end
+
 	-- Crouched only while it stands and shoots.
 	if npc.state ~= "attack" then npc.crouched = false end
 
@@ -1731,6 +1746,21 @@ local function think(npc, now, dt)
 					stop(npc)
 				end
 			end
+		end
+	elseif npc.state == "order" then
+		local order = npc.order
+		npc.moveSpeed = order.walk and npc.walkSpeed or npc.runSpeed
+		if flat(order.goal - npc.pos).Magnitude > order.within then
+			order.arrived = nil
+			if order.direct then
+				if not npc.waypoints then directTo(npc, order.goal) end
+			else
+				travelTo(npc, order.goal, now)
+			end
+		else
+			stop(npc)
+			npc.faceMove = false
+			order.arrived = order.arrived or now
 		end
 	elseif npc.state == "chase" then
 		npc.moveSpeed = npc.runSpeed
@@ -1904,6 +1934,15 @@ local function step(npc, now, dt)
 		else
 			melee(npc, now)
 		end
+	elseif npc.state == "order" then
+		-- Under orders: facing its way, or what it was told to once there
+		-- (a zombie at its window, the boards); a swing at anyone in reach.
+		if npc.faceMove and flat(npc.vel).Magnitude > 0.5 then
+			turnToward(npc, npc.pos + npc.vel, dt, 480)
+		elseif npc.order and npc.order.face then
+			turnToward(npc, npc.order.face, dt, 480)
+		end
+		if not npc.stats and npc.target then melee(npc, now) end
 	elseif npc.state == "investigate" and npc.investigatePos and not npc.faceMove then
 		turnToward(npc, npc.investigatePos, dt, 300)
 	elseif npc.faceMove and flat(npc.vel).Magnitude > 0.5 then
@@ -2170,6 +2209,66 @@ function API.Spawn(name, where, opts)
 		task.spawn(dress, npc, def.look)
 	end
 	return puppet, npc
+end
+
+-- AN ORDER: go to `goal` (a Vector3; put down on the ground below it)
+-- before anything else, whatever it sees -- a game mode's say over its
+-- mind. opts: walk (at a walk, not a run), direct (straight there, no
+-- route: through a gap), within (studs that count as there, 1.5), face
+-- (a point to turn to once there). nil clears it: its own mind again.
+function API.Order(model, goal, opts)
+	local npc = live[model]
+	if not npc then return false end
+	if goal == nil then
+		npc.order = nil
+		npc.nextThink = 0
+		return true
+	end
+	if typeof(goal) ~= "Vector3" then return false end
+	opts = opts or {}
+	local ground = groundBelow(goal + Vector3.new(0, 2, 0), 40)
+	npc.order = {
+		goal = ground or goal,
+		walk = opts.walk == true,
+		direct = opts.direct == true,
+		within = math.max(tonumber(opts.within) or 1.5, 0.5),
+		face = typeof(opts.face) == "Vector3" and opts.face or nil,
+	}
+	stop(npc)
+	npc.nextThink = 0
+	return true
+end
+
+-- A CLIMB: over to `to` -- by way of `via`, a point it goes up onto first
+-- (a window's sill) -- whatever is in the way, in about `seconds` (1.2).
+-- A zombie in through its window. Plays the kind's Vault animation if it
+-- has one (animations.Vault). Clears any order; its own mind after.
+function API.Vault(model, to, via, seconds)
+	local npc = live[model]
+	if not (npc and npc.alive) or typeof(to) ~= "Vector3" then return false end
+	npc.order = nil
+	stop(npc)
+	local landing = groundBelow(to + Vector3.new(0, 2, 0), 40) or to
+	local total = math.clamp(tonumber(seconds) or 1.2, 0.2, 5)
+	if typeof(via) == "Vector3" then
+		local up = (via - npc.pos).Magnitude
+		local down = (landing - via).Magnitude
+		local share = up / math.max(up + down, 1e-3)
+		npc.gliding = { from = npc.pos, to = via, t = 0, time = math.max(total * share, 0.1),
+			next = landing, nextTime = math.max(total * (1 - share), 0.1) }
+	else
+		npc.gliding = { from = npc.pos, to = landing, t = 0, time = total }
+	end
+	pcall(oneShot, npc, "Vault")
+	npc.nextThink = 0
+	return true
+end
+
+-- Whether it is where its order sent it (and since when), or false.
+function API.Arrived(model)
+	local npc = live[model]
+	local order = npc and npc.order
+	return (order and order.arrived) or false
 end
 
 function API.List()

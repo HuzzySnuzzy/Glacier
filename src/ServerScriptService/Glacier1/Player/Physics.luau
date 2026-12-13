@@ -974,6 +974,34 @@ function Physics.Step(deltaTime)
 	local sprinting = State.wantsSprint == true and Config.sv_sprint ~= false
 		and tryingToMove and not State.isWalking and not proneForSpeed and not swimming
 		and (crouchSprint or not duckedForSpeed)
+	-- SPRINT TIME (sv_sprint_time), as Call of Duty has it: so many seconds
+	-- of it, then you are DRY -- back to a run, and the key has to be pressed
+	-- again once sv_sprint_min seconds have come back. It refills from empty
+	-- in sv_sprint_recharge. 0: sprint as long as you like.
+	-- A perk can stretch it (the SprintTime modifier: Zombies' Fleet Foot).
+	local sprintTime = (tonumber(Config.sv_sprint_time) or 0)
+		* PlayerMods.Scale(Players.LocalPlayer, "SprintTime", 0.1, 10)
+	if sprintTime > 0 then
+		local left = math.clamp(State.sprintLeft or sprintTime, 0, sprintTime)
+		if State.sprintDry and left >= math.min(tonumber(Config.sv_sprint_min) or 1, sprintTime) then
+			State.sprintDry = false
+		end
+		if State.sprintDry then sprinting = false end
+		if sprinting then
+			left = math.max(0, left - deltaTime)
+			if left <= 0 then
+				State.sprintDry = true
+				State.wantsSprint = false
+				sprinting = false
+			end
+		else
+			local recharge = math.max(tonumber(Config.sv_sprint_recharge) or 3, 0.1)
+			left = math.min(sprintTime, left + deltaTime * sprintTime / recharge)
+		end
+		State.sprintLeft = left
+	else
+		State.sprintLeft, State.sprintDry = nil, false
+	end
 	State.isSprinting = sprinting
 
 	local targetSpeed = Config.sv_maxspeed
@@ -1031,6 +1059,11 @@ function Physics.Step(deltaTime)
 	end
 	-- The mod menu's Super Speed (ModSpeed: x2, x5, x10).
 	targetSpeed = targetSpeed * PlayerMods.Scale(Players.LocalPlayer, "ModSpeed", 0.1, 10)
+	-- The game mode's pace for everyone (sv_movescale: Zombies 0.8).
+	local paceScale = tonumber(Config.sv_movescale) or 1
+	if paceScale > 0 and paceScale ~= 1 then
+		targetSpeed = targetSpeed * math.clamp(paceScale, 0.1, 3)
+	end
 
 	--------------------------------------------------------------
 	-- 2. DEPENETRATE

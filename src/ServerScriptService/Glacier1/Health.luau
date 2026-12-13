@@ -287,6 +287,9 @@ function Health.Damage(model, amount, opts)
 
 	local killed = newHp <= 0
 	if killed then
+		-- How it died ("melee", "explosion", a grenade's kind...), for
+		-- whoever hears of the kill: Zombies pays more for a knife.
+		model:SetAttribute("DeathCause", type(opts.cause) == "string" and opts.cause or nil)
 		model:SetAttribute("Dead", true)
 		Health.Killed:Fire(model, opts.attacker, group)
 	end

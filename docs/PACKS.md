@@ -102,7 +102,7 @@ Where each part ends up:
 | `Maps/<name>`                       | `ReplicatedStorage.Maps`, so `loadmap` and `mp_startmap` find it |
 | `Vehicles/<name>`                   | `ReplicatedStorage.Vehicles`, so `vehicle_spawn <name>` finds it |
 | `Systems/<name>`                    | `ReplicatedStorage.PackSystems`, and started (below) |
-| `Gamemodes/<name>`                  | `ServerScriptService.Glacier1.Gamemode`, where `gamemode <name>` and `mp_gamemode` find it; never over one the engine ships (Custom, GunGame). It can require modules under itself |
+| `Gamemodes/<name>`                  | `ServerScriptService.Glacier1.Gamemode`, where `gamemode <name>` and `mp_gamemode` find it; never over one the engine ships (Custom, GunGame). It can require modules under itself. Its table's `Description` is shown on the main menu's Packs page, and `MapTag` (a tag name) limits the maps offered there to those that have it |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 | `Assets/Props/...`                  | nowhere: a library to build maps from (Dev Tools' Props tab); what's put down travels in the map. It stays on the server (an asset pack's in `ServerStorage.PackProps`) for the mod menu's Model Menu to put copies down |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
@@ -683,7 +683,9 @@ One that has already started keeps running until the server restarts.
 The Entropy Station pack (`src/ServerStorage/Packs/Entropy_Station/`,
 [ENTROPY_STATION.md](ENTROPY_STATION.md)) is a complete example. The Zombies
 pack ([ZOMBIES.md](ZOMBIES.md)) is the other kind: its rules are a **game
-mode** (`Gamemodes/Zombies`), and its system is only the HUD.
+mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
+button (`Glacier.OpenPacks("Zombies")`: the engine's Packs page, on its
+mode).
 
 ### Hooks a system can pull on
 
@@ -697,6 +699,8 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD.
   - **`MoveScale`** multiplies how fast they move: 0.8 is a fifth slower.
     Entropy Station's tiredness ("entropy_needs") and Zombies' Fleet Foot
     ("zombies_perks") both use it, and stack.
+  - **`SprintTime`** stretches a sprint where `sv_sprint_time` limits it:
+    2 sprints twice as long (Zombies' Fleet Foot).
   - **`ReloadSpeed`**: 2 reloads twice as fast (both sides time it).
   - **`Frozen`** stops their movement; Entropy Station's sleep and the mod
     menu's freeze both use it, and neither undoes the other.

@@ -183,6 +183,28 @@ Define("mv_sprintKeyToggle", false, FCVAR.CLIENT)         -- false = hold to spr
 -- have it. Changing it SWAPS THE KEYS of +speed and +sprint (Player/Input),
 -- so the Controls page always shows what each key really does.
 Define("cl_shiftsprint", false, FCVAR.CLIENT)
+-- THE GAME MODE'S SAY over that, for everyone while it runs: -1 leaves it
+-- to each player (cl_shiftsprint), 1 makes Shift sprint, 0 makes it sneak.
+-- A mode sets it in Start and puts it back in Stop (Zombies: 1).
+Define("mp_shiftsprint", -1, FCVAR.REPLICATED)
+-- SPRINT TIME, as Call of Duty has it: seconds of sprint before you run
+-- dry (0: as long as you like). Dry, you slow to a run and need
+-- sv_sprint_min seconds of it back -- and the key pressed again -- before
+-- you can go again; it refills from empty in sv_sprint_recharge seconds.
+Define("sv_sprint_time", 0, FCVAR.REPLICATED)
+-- QUICK MELEE (+melee, Z): a swing with whatever is in your hands
+-- (MeleeServer). The nearest thing alive within range, in front, takes the
+-- damage. Zombies sets it to 150: a zombie on round 1 in one, round 2 in two.
+Define("sv_melee", true, FCVAR.REPLICATED)
+Define("sv_melee_damage", 50, FCVAR.REPLICATED)
+Define("sv_melee_range", 5, FCVAR.REPLICATED)       -- studs from your eyes (~55 units)
+Define("sv_melee_cooldown", 0.75, FCVAR.REPLICATED) -- seconds between swings
+-- EVERYONE'S PACE, as a share: every stance, sprint included, after the
+-- held weapon's speed. A mode with a slower, heavier feel sets it (Zombies:
+-- 0.8, Call of Duty's 190 units against CS's 250).
+Define("sv_movescale", 1, FCVAR.REPLICATED)
+Define("sv_sprint_recharge", 3, FCVAR.REPLICATED)
+Define("sv_sprint_min", 1, FCVAR.REPLICATED)
 -- Per-weapon movement speed (CS:GO MaxPlayerSpeed). Each weapon module may
 -- carry maxPlayerSpeed in studs/second; the held weapon's value becomes a
 -- ratio of sv_maxspeed and scales every stance with it. A knife runs at the
