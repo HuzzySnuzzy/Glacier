@@ -41,6 +41,7 @@ local Teams             = game:GetService("Teams")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local TweenService      = game:GetService("TweenService")
+local PathfindingService = game:GetService("PathfindingService")
 
 local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config       = require(ReplicatedStorage:WaitForChild("Config"))
@@ -662,11 +663,14 @@ local function openDoor(d)
 		TweenService:Create(rec.part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
 	end
 	if d.opens ~= "" then m.zones[d.opens] = true end
+	-- (Routes the companion worked out are worked out again: THE COMPANION.)
+	m.opened = (m.opened or 0) + 1
 	sound(SOUND.door, centreOf(d.inst))
 end
 
 local function closeDoor(d)
 	d.open = false
+	if m then m.opened = (m.opened or 0) + 1 end
 	for _, rec in ipairs(d.parts) do
 		rec.part.Transparency = rec.transparency
 		rec.part.CanCollide = rec.collide
@@ -1334,16 +1338,18 @@ end
 -- Playing alone, a soldier comes in with you as another player would, with
 -- sv_zombies_start_points and the starting pistol. It fights on its own
 -- (the engine's NPC: sees, shoots, backs off what gets close); earns points
--- for its hits, its kills and the boards it puts back; buys better guns off
--- the walls, and perks once the power is on; gets you up when you are
--- down; and keeps near you. Down itself, you get it up (hold use on it).
+-- for its hits, its kills and the boards it puts back; gets you up when
+-- you are down; and keeps near you. While it is quiet it spends, in this
+-- order: the best gun on a wall it can afford over its own, the perks it
+-- hasn't got; the power, when perks are what it wants; a door, when one is
+-- in the way of what it wants; and last, now and then, boards near you. Down itself, you get it up (hold use on it).
 -- Bled out, it is back next round with its points, with the pistol and
 -- without its perks. A second player in the game and it leaves at the
 -- next round.
 
 local BOT_KIND = "zombies_survivor"
 local BOT_RESERVE = 250   -- points it always keeps back
-local BOT_REACH = 70      -- it shops no further than this from you
+local BOT_REACH = 90      -- it shops no further than this from you
 local BOT_PERKS = { "ironhide", "secondwind", "quickhands", "rapidround", "fleetfoot" }
 
 local floorParams = RaycastParams.new()
@@ -1471,6 +1477,9 @@ function bot.spawn(near)
 		-- Its points carry over from a life before (bled out last round).
 		points = before and before.points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
 		perks = {}, gunCost = 0, skip = {},
+		-- What it worked out: where to stand at each thing, whether it can
+		-- get there with the doors as they are, doors opened for each.
+		spots = {}, reach = {}, doorsFor = {},
 		speeds = { walk = npc.walkSpeed, run = npc.runSpeed, sprint = npc.sprintSpeed },
 	}
 	bot.applyPerks()
@@ -1516,57 +1525,141 @@ local function startErrand(b, task, goal, opts)
 	pcall(G.OrderNPC, b.model, goal, opts or { within = 2 })
 end
 
--- Something to do while it is quiet: boards down near it, a better gun on
--- a wall, a perk -- the first gun before any perk, as a player would.
+-- CAN IT GET THERE, with the doors as they are: a route worked out (as
+-- its own are: never through an NPC clip, never a jump) from where it
+-- stands to `spot`. true, false, or nil while it is being worked out; kept
+-- until a door opens or shuts (m.opened) or a minute passes.
+local function reachable(b, inst, spot)
+	local key = m.opened or 0
+	local r = b.reach[inst]
+	if r and r.key == key and (r.pending or GameClock.Now() - r.at < 60) then
+		if r.pending then return nil end
+		return r.ok
+	end
+	b.reach[inst] = { pending = true, key = key, at = GameClock.Now() }
+	local from = b.npc.pos
+	local match = m
+	task.spawn(function()
+		local path = PathfindingService:CreatePath({
+			AgentRadius = 1.6, AgentHeight = 5.2, AgentCanJump = false, AgentCanClimb = true,
+			Costs = { NPCClip = math.huge, DangerZone = math.huge, Jump = math.huge },
+		})
+		local called = pcall(function() path:ComputeAsync(from, spot) end)
+		local ok = called and path.Status == Enum.PathStatus.Success
+		if m == match and m.bot == b then b.reach[inst] = { ok = ok, key = key, at = GameClock.Now() } end
+	end)
+	return nil
+end
+
+-- What to do while it is quiet, in this order: the best gun on a wall it
+-- can afford over its own; the perks it hasn't got; the power, when perks
+-- are what it wants and the switch is off; a DOOR when one is in the way of
+-- what it wants (the one nearest that, which it can get to and pay for);
+-- and last, now and then, boards on a window near you.
 local function pickErrand(b, now, anchor)
 	if now < (b.nextErrand or 0) then return end
-	b.nextErrand = now + 2
+	b.nextErrand = now + 1.5
 	local me = b.npc.pos
 	local spend = b.points - BOT_RESERVE
-	local function free(inst) return not (b.skip[inst] and now < b.skip[inst]) end
-	local function nearYou(inst) return (centreOf(inst) - anchor).Magnitude < BOT_REACH end
-
-	for _, w in pairs(m.windows) do
-		if w.up < w.max and free(w.part) and (w.inside - me).Magnitude < 30 then
-			return startErrand(b, { kind = "board", w = w, inst = w.part }, w.inside, { within = 1.5, face = w.part.Position })
-		end
-	end
-
 	local filter = nil
-	local function goTo(task)
-		filter = filter or viewFilter()
-		local spot = standSpot(task.inst, me, filter)
-		if not spot then
-			b.skip[task.inst] = now + 60
-			return false
+
+	local function spotOf(inst)
+		local spot = b.spots[inst]
+		if spot == nil then
+			filter = filter or viewFilter()
+			spot = standSpot(inst, me, filter) or false
+			b.spots[inst] = spot
 		end
+		return spot or nil
+	end
+	-- "yes", "no" (no way there), "wait" (being worked out), "skip" (given
+	-- up on for now), "far" (too far from you); and where to stand.
+	local function state(inst)
+		if b.skip[inst] and now < b.skip[inst] then return "skip" end
+		if (centreOf(inst) - anchor).Magnitude > BOT_REACH then return "far" end
+		local spot = spotOf(inst)
+		if not spot then return "skip" end
+		local r = reachable(b, inst, spot)
+		if r == nil then return "wait", spot end
+		return r and "yes" or "no", spot
+	end
+	local function go(task, spot)
 		startErrand(b, task, spot, { within = 1.5, face = centreOf(task.inst) })
 		return true
 	end
 
-	local gun, gunCost = nil, b.gunCost
+	-- WHAT IT WANTS: guns better than its own, the dearest first; then the
+	-- perks it hasn't got, once there is power for them.
+	local wants = {}
 	for inst, wb in pairs(m.wallBuys) do
 		local class = ItemRegistry.Class(wb.weapon)
-		if class and isGun(class) and wb.cost > gunCost and wb.cost <= spend and free(inst) and nearYou(inst) then
-			gun, gunCost = { kind = "gun", wb = wb, class = class, inst = inst }, wb.cost
+		if class and isGun(class) and wb.cost > b.gunCost then
+			table.insert(wants, { kind = "gun", wb = wb, class = class, inst = inst, cost = wb.cost })
 		end
 	end
-	if gun and b.gunCost == 0 and goTo(gun) then return end
-
-	local count = 0
-	for _ in pairs(b.perks) do count += 1 end
-	if count < PERK_LIMIT and (not m.hasPower or m.power) then
+	table.sort(wants, function(x, y) return x.cost > y.cost end)
+	local perkCount = 0
+	for _ in pairs(b.perks) do perkCount += 1 end
+	local wantsPerks = perkCount < PERK_LIMIT and #m.perkMachines > 0
+	if wantsPerks and (not m.hasPower or m.power) then
 		for _, id in ipairs(BOT_PERKS) do
 			if not b.perks[id] then
 				for _, pm in ipairs(m.perkMachines) do
-					if pm.perk == id and pm.cost <= spend and free(pm.inst) and nearYou(pm.inst) then
-						if goTo({ kind = "perk", pm = pm, inst = pm.inst }) then return end
-					end
+					if pm.perk == id then table.insert(wants, { kind = "perk", pm = pm, inst = pm.inst, cost = pm.cost }) end
 				end
 			end
 		end
 	end
-	if gun then goTo(gun) end
+
+	-- 1. THE BEST OF IT THAT IT CAN AFFORD AND GET TO. Noted on the way:
+	-- the first thing it wants that there is no way to (a door shut).
+	local blocked = nil
+	for _, w in ipairs(wants) do
+		local st, spot = state(w.inst)
+		if st == "yes" and w.cost <= spend then return go(w, spot) end
+		-- (Only for what it has the points for: the door first, then saving up.)
+		if st == "no" and not blocked and w.cost <= spend and (b.doorsFor[w.inst] or 0) < 2 then blocked = w end
+	end
+
+	-- 2. THE POWER: perks are what it wants, and the switch is off.
+	if wantsPerks and m.hasPower and not m.power then
+		for _, sw in ipairs(m.switches) do
+			local st, spot = state(sw)
+			if st == "yes" then return go({ kind = "power", inst = sw }, spot) end
+			if st == "no" and not blocked and (b.doorsFor[sw] or 0) < 2 then blocked = { kind = "power", inst = sw } end
+		end
+	end
+
+	-- 3. A DOOR IN THE WAY: the shut one nearest what it can't get to,
+	-- that it can get to and pay for. (Two at most for any one thing.)
+	if blocked then
+		local target = centreOf(blocked.inst)
+		local best, bestD, bestSpot = nil, math.huge, nil
+		for inst, d in pairs(m.doors) do
+			if not d.open and d.cost <= spend then
+				local st, spot = state(inst)
+				if st == "yes" then
+					local dd = (centreOf(inst) - target).Magnitude
+					if dd < bestD then best, bestD, bestSpot = d, dd, spot end
+				end
+			end
+		end
+		if best then
+			b.doorsFor[blocked.inst] = (b.doorsFor[blocked.inst] or 0) + 1
+			return go({ kind = "door", door = best, inst = best.inst }, bestSpot)
+		end
+	end
+
+	-- 4. BOARDS, last and now and then: a window near you with boards down,
+	-- while boards are still worth points this round.
+	if now >= (b.restUntil or 0) and (m.boardPoints[b.model] or 0) < POINTS.boardsPerRound then
+		for _, w in pairs(m.windows) do
+			if w.up < w.max and not (b.skip[w.part] and now < b.skip[w.part])
+				and (w.inside - me).Magnitude < 30 and (w.inside - anchor).Magnitude < 25 then
+				return startErrand(b, { kind = "board", w = w, inst = w.part }, w.inside, { within = 1.5, face = w.part.Position })
+			end
+		end
+	end
 end
 
 -- At the errand's end: done (true), or more to do there (boards).
@@ -1598,9 +1691,30 @@ local function doErrand(b, t, now)
 		eventAll("note", ("%s drank %s"):format(botName(), def.name))
 		bot.publish()
 		return true
+	elseif t.kind == "door" then
+		local d = t.door
+		if d.open then return true end
+		if b.points < d.cost then return true end
+		b.points -= d.cost
+		openDoor(d)
+		eventAll("note", ("%s opened the way%s"):format(botName(), d.opens ~= "" and (" to " .. d.opens) or ""))
+		bot.publish()
+		return true
+	elseif t.kind == "power" then
+		if not m.power then
+			setPower(true)
+			sound(SOUND.power, centreOf(t.inst))
+			eventAll("power", botName())
+		end
+		return true
 	elseif t.kind == "board" then
 		local w = t.w
-		if w.up >= w.max then return true end
+		t.started = t.started or now
+		-- A few boards, then a rest: it has other things to do.
+		if w.up >= w.max or now - t.started > 10 then
+			b.restUntil = now + 15
+			return true
+		end
 		if now >= (t.nextBoard or 0) then
 			t.nextBoard = now + 0.9
 			for i = 1, w.max do
@@ -1615,7 +1729,11 @@ local function doErrand(b, t, now)
 				end
 			end
 		end
-		return w.up >= w.max
+		if w.up >= w.max then
+			b.restUntil = now + 15
+			return true
+		end
+		return false
 	end
 	return true
 end

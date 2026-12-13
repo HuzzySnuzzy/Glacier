@@ -69,11 +69,20 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
   close. Your rounds and its don't hurt each other.
 - **Earns points** as you do: hits, kills (head and melee bonuses), and
   boards it puts back. Its points show under yours.
-- **Spends them** while it's quiet, keeping 250 back: the first better gun
-  on a wall, then perks once the power is on (Iron Hide, Second Wind,
-  Quickhands, Rapid Round, Fleet Foot), then better guns. It only shops
-  within 70 studs of you, and gives up on anything it can't reach.
-- **Boards up** windows near it that have boards down.
+- **Spends them** while it's quiet, keeping 250 back, in this order:
+  1. the best gun on a wall it can afford that beats its own
+  2. perks, once there's power (Iron Hide, Second Wind, Quickhands, Rapid
+     Round, Fleet Foot)
+  3. the power switch, when perks are what it wants and the power is off
+  4. a door, when one is in the way of something it wants and has the
+     points for: the shut door nearest that thing that it can get to and
+     afford (two doors at most for any one thing)
+  5. boards, last: a window near you with boards down, a few at a time with
+     a rest between, while boards still pay this round
+
+  It shops within 90 studs of you. It works out whether it can get to
+  each thing with the doors as they are (again whenever a door opens), and
+  gives up for a minute on anything it can't reach in 25 s.
 - **Gets you up** when you're down, unless a zombie is right on it.
 - **Keeps near you**, strolling about wherever you are.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
@@ -289,5 +298,4 @@ a **Zombies Menu** page in the mod menu (VIP and up):
 ## Not here
 
 Power-ups, a random weapon box, and an upgrade machine. The game mode is
-one file (`Gamemodes/Zombies.luau`) built so these can be added. The
-companion doesn't open doors or turn on the power: those are yours.
+one file (`Gamemodes/Zombies.luau`) built so these can be added.
