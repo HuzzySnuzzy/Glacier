@@ -18,8 +18,11 @@ gamemode Zombies
 It plays on the current map if that map has zombie spawns, else it loads
 `sv_zombies_map` (**Zombies_Depot**, the pack's own). Everyone already
 playing starts with the starting pistol; anyone else gets the join screen.
-The pack is on by default. Until a game starts it only adds the mode, the
-map, the lobby button and a hidden HUD.
+The pack is on by default, and plays as Zombies: with it installed at Play
+(Dev Tools' Autoload on), the server starts Zombies on its own, loading
+Zombies_Depot if the start map has no zombie spawns (its PackInfo's
+`Gamemode`). Turn Autoload off, or set `mp_packmode 0`, to start in Custom
+with the mode only a lobby click away.
 
 ## How a game goes
 

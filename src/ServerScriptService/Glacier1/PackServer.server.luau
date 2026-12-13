@@ -558,6 +558,9 @@ local function install(root, source)
 		name = tostring(meta.Name or root.Name),
 		author = meta.Author,
 		version = meta.Version,
+		-- The game mode this pack is played as (PackInfo's Gamemode):
+		-- GamemodeServer starts it at boot (mp_packmode).
+		gamemode = type(meta.Gamemode) == "string" and meta.Gamemode or nil,
 		source = source,
 		classes = {}, maps = {}, vehicles = {}, systems = {}, assets = {}, npcs = {},
 		missingModels = {}, notes = {},

@@ -916,6 +916,11 @@ Define("sv_spawnStrict", true, FCVAR.REPLICATED)      -- false = allow any-team 
 
 -- REPLICATED: clients branch on the active mode for HUD and scoring.
 Define("mp_gamemode", "Custom", FCVAR.REPLICATED + FCVAR.CHEAT)   -- module name under Glacier1.Gamemode
+-- A PACK'S OWN GAME MODE at boot: a pack installed at Play whose PackInfo
+-- says Gamemode = "Zombies" starts that mode instead of mp_gamemode's
+-- default (the first such pack, in install order). A place that set
+-- mp_gamemode itself keeps its own. 0: always mp_gamemode.
+Define("mp_packmode", true, FCVAR.REPLICATED)
 
 Define("mp_freezetime", 6, FCVAR.REPLICATED)
 Define("mp_roundtime", 115, FCVAR.REPLICATED)

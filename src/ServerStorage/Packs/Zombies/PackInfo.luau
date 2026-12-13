@@ -10,7 +10,9 @@ return {
 	Name = "Zombies",
 	Author = "Glacier",
 	Version = "1",
-	-- On: it only adds a game mode, its map and its HUD, none of which do
-	-- anything until `gamemode Zombies`.
+	-- On: installed at Play (Dev Tools' Autoload decides, when ticked).
 	Enabled = true,
+	-- And played as Zombies when it is: the engine starts this mode at boot
+	-- instead of Custom (mp_packmode 0, or Autoload off, to keep Custom).
+	Gamemode = "Zombies",
 }

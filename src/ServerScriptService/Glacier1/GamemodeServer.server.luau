@@ -124,7 +124,21 @@ task.spawn(function()
 		return
 	end
 
-	local ok, reason = start(Config.Values.mp_gamemode)
+	-- A PACK'S OWN MODE (PackInfo's Gamemode; mp_packmode): Zombies plays as
+	-- Zombies when its pack installs at Play -- unless the place chose a
+	-- mode of its own (mp_gamemode off its default).
+	local want = Config.Values.mp_gamemode
+	if Config.Values.mp_packmode ~= false and want == Config.Defaults.mp_gamemode then
+		for _, pack in ipairs(Registry.Packs and Registry.Packs.Installed or {}) do
+			local mode = pack.gamemode
+			if mode and folder:FindFirstChild(mode) then
+				print(("[Gamemode] the %s pack plays as %s (mp_packmode 0 for %s)"):format(pack.name, mode, tostring(want)))
+				want = mode
+				break
+			end
+		end
+	end
+	local ok, reason = start(want)
 	if not ok then warn("[Gamemode] boot failed: " .. tostring(reason)) end
 end)
 

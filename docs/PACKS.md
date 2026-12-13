@@ -29,6 +29,13 @@ systems and all, whenever you want it. The Entropy Station pack ships this way.
 A pack's `AutoLoad` attribute, when it is set, decides instead (Dev Tools'
 Packs tab: **Autoload**): `true` installs it at boot, `false` leaves it off.
 
+**A pack can be a game.** `Gamemode = "Zombies"` in its PackInfo names the
+mode it is played as. When the pack installs at Play, the engine starts that
+mode instead of the default (Custom). It is the first such pack in install
+order, and a place that set `mp_gamemode` itself keeps its own.
+`mp_packmode 0`, or the pack's Autoload off, keeps Custom. The Zombies pack
+ships this way.
+
 **Editing a pack from Roblox (Dev Tools: Load a pack).** Type its asset id,
 or click **Insert** by an entry of PackList. A copy goes in
 `ServerStorage.Packs` and can be edited with every tab: its maps on Maps, its
@@ -58,7 +65,8 @@ Base: ..."), so a pack that overrides another goes after it.
 ```
 RiflePack                (Model or Folder; the name is up to you)
   PackInfo               ModuleScript, optional: return { Name = "Rifles", Author = "you", Version = "1",
-                           Enabled = false -- only for a repo pack that should wait for pack_load }
+                           Enabled = false, -- only for a repo pack that should wait for pack_load
+                           Gamemode = "Zombies" -- optional: the mode it is played as, started at boot }
   Weapons                Folder
     ak47                 ModuleScript: the weapon's definition
     ak47                 Model, same name: how it looks, in hand and on the floor
