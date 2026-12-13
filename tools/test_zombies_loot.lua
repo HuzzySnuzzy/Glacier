@@ -1,13 +1,13 @@
--- tools/test_zombies_loot.lua: plugin/LootSource -- the Zombies pack's Loot
+-- tools/test_zombies_loot.lua: the Zombies pack's DevTools/LootSource -- its Loot
 -- module as Dev Tools' Zombies tab writes it -- outside Roblox: the shipped
 -- Loot read, written, and read back unchanged; then edited (crate weights,
--- an upgrade of its own, power-ups off) and read back as edited. Run by
+-- an upgrade of its own, power-ups off, their looks) and read back as edited. Run by
 -- tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_zombies_loot.lua <repo root>
 
 local root = arg[1] or "."
-local LootSource = dofile(root .. "/plugin/LootSource.luau")
+local LootSource = dofile(root .. "/src/ServerStorage/Packs/Zombies/DevTools/LootSource.luau")
 local loot = dofile(root .. "/src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Loot.luau")
 
 local fails = 0
@@ -63,6 +63,10 @@ loot.powerups.enabled.blast = false
 loot.powerups.chance = 0.05
 loot.icons.perks.ironhide = "1234567"
 loot.icons.items["Old Key"] = "7654321"
+loot.powerups.looks.onehit = { mesh = "111", colour = { 10, 20, 30 } }
+loot.powerups.looks.blast = { colour = { 200, 100, 0 } }
+loot.powerups.glow = { 0, 128, 255 }
+loot.powerups.size = 3.5
 local edited = readBack(LootSource.Render(loot))
 check(edited ~= nil, "the edited Loot loads")
 if edited then
@@ -73,6 +77,9 @@ if edited then
 	check(edited.powerups.enabled.blast == false, "a power-up turned off stays off")
 	check(edited.icons.perks.ironhide == "1234567", "a perk's icon is kept")
 	check(edited.icons.items["Old Key"] == "7654321", "a carried thing's icon is kept, its name with a space too")
+	check(edited.powerups.looks.onehit.mesh == "111" and edited.powerups.looks.onehit.colour[3] == 30, "a power-up's mesh and colour are kept")
+	check(edited.powerups.looks.blast.mesh == nil and edited.powerups.looks.blast.colour[1] == 200, "a power-up with only a colour keeps it, and no mesh")
+	check(edited.powerups.glow[3] == 255 and edited.powerups.size == 3.5, "the glow and size are kept")
 end
 
 -- A weight of 0 or none leaves the gun out of the crate.

@@ -271,9 +271,11 @@ key.
 ### Power-ups
 
 Now and then a zombie killed by a player or the companion drops one: 3%
-a kill, at most 4 a round. It hovers where the zombie fell, turning,
-for 25 seconds (blinking for the last 5). Walk into it and it works for
-everyone:
+a kill, at most 4 a round. It hovers where the zombie fell for 25 seconds
+(blinking for the last 5): a mesh in shining neon, turning, bobbing and
+rocking, in a glow -- a light that breathes, a soft cloud about it and
+sparks drifting up -- green unless set otherwise. Walk into it and it
+works for everyone:
 
 | Power-up | Does |
 |---|---|
@@ -284,12 +286,20 @@ everyone:
 | Boards Up | every window boarded, 200 points each |
 | Bargain | the Mystery Crate for 10, for 30 seconds |
 
+Each one's mesh and colour, and the size and glow they share, are in Loot's
+`powerups` (`looks`, `size`, `glow`; Dev Tools edits them, below). Roblox
+reads each mesh's true size when the game starts, so `size` fits any mesh;
+one that can't be read is shown as uploaded. With no mesh, a glowing box
+with its name over it.
+
 A timed one's seconds left show at the bottom of the screen.
 
 ### Loot: what they hold
 
 The crate's guns, the upgrades and the power-ups are plain data in
-`Gamemodes/Zombies/Loot`, which **Dev Tools' Zombies tab** edits:
+`Gamemodes/Zombies/Loot`, which the pack's own sections on **Dev Tools'
+Hooks tab** edit (the pack's `DevTools` module; with the pack not in the
+place, they aren't there):
 
 - **Mystery Crate:** its cost, when it may move on, whether upgraded guns
   come out too (`upgraded`, off by default), and each gun in it with a
@@ -301,7 +311,12 @@ The crate's guns, the upgrades and the power-ups are plain data in
   its own upgraded **name**. The line under each gun shows what it would
   become ("AK-47 Mk II: dmg 36>72 mag 30>45...").
 - **Power-ups:** the chance a kill, the most a round, how long one lies
-  there, how long a timed one lasts, and which are on.
+  there, how long a timed one lasts, and which are on. And how each looks:
+  a **mesh id** shown in neon of its **colour** (click the square), with
+  the **size** (studs, the longest way) and the **glow** (the colour of the
+  light and sparks) shared. **See** puts one in the corner of the 3D view;
+  **Show them where I look** puts all six in the world, glowing and turning
+  as in a game, for a minute (not saved with the place).
 - **Icons:** an image id for each perk, and for each thing the easter egg
   has you carry (every `Gives` on the maps' egg parts is listed). The HUD
   shows your perks as these icons, low on the left under the chat, with

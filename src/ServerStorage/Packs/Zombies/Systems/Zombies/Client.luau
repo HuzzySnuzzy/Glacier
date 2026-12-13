@@ -252,20 +252,53 @@ function Client.Start(ctx)
 			running[id] = nil
 		end
 	end
-	-- Dropped ones turn and bob where they lie (only here: the server set
-	-- them down once), and blink when they are about to go.
-	local baseOf = setmetatable({}, { __mode = "k" })
+	-- Dropped ones turn, bob and rock where they lie (only here: the server
+	-- set them down once), their light breathing, and blink when they are
+	-- about to go. The same sums as the game mode's Powerups.Pose and
+	-- Powerups.Breath (Dev Tools' preview uses those).
+	-- Held strongly and let go of when the part goes: a weak key can be
+	-- dropped while the part lives, and the place it is turning at would
+	-- then be taken for where it lies.
+	local seenPU = {}
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
+		for part in pairs(seenPU) do
+			if not part:IsDescendantOf(workspace) then seenPU[part] = nil end
+		end
 		for _, part in ipairs(CollectionService:GetTagged("ZombiesPowerup")) do
 			if part:IsA("BasePart") and part:IsDescendantOf(workspace) then
-				local base = baseOf[part]
-				if not base then
-					base = part.CFrame
-					baseOf[part] = base
+				local r = seenPU[part]
+				if not r then
+					local p = part.Position
+					local light = part:FindFirstChild("Glow")
+					local halo = part:FindFirstChild("Halo")
+					r = {
+						base = part.CFrame,
+						phase = (p.X * 0.37 + p.Z * 0.61) % (math.pi * 2),
+						light = light and light:IsA("PointLight") and light or nil,
+						bright = light and light:IsA("PointLight") and light.Brightness or 0,
+						range = light and light:IsA("PointLight") and light.Range or 0,
+						halo = halo and halo:FindFirstChild("Image"),
+						aura = part:FindFirstChild("Aura"),
+					}
+					seenPU[part] = r
 				end
-				part.CFrame = base * CFrame.new(0, math.sin(t * 2.2) * 0.35, 0) * CFrame.Angles(0, t * 1.8, 0)
-				part.LocalTransparencyModifier = (part:GetAttribute("Blink") == true and math.floor(t * 6) % 2 == 0) and 0.8 or 0
+				local ph = r.phase
+				part.CFrame = r.base * CFrame.new(0, math.sin(t * 2.2 + ph) * 0.35, 0)
+					* CFrame.Angles(0, t * 1.8 + ph, 0)
+					* CFrame.Angles(math.sin(t * 1.6 + ph) * 0.22, 0, math.cos(t * 1.3 + ph) * 0.22)
+				local breath = 0.8 + 0.3 * math.sin(t * 4.2 + ph) + 0.1 * math.sin(t * 11.3 + ph * 2)
+				local off = part:GetAttribute("Blink") == true and math.floor(t * 6) % 2 == 0
+				part.LocalTransparencyModifier = off and 0.85 or 0
+				if r.light then
+					r.light.Enabled = not off
+					r.light.Brightness = r.bright * breath
+					r.light.Range = r.range * (0.92 + 0.08 * math.sin(t * 2.7 + ph))
+				end
+				if r.halo and r.halo:IsA("ImageLabel") then
+					r.halo.ImageTransparency = off and 1 or math.clamp(0.75 - 0.3 * breath, 0, 1)
+				end
+				if r.aura and r.aura:IsA("ParticleEmitter") then r.aura.Enabled = not off end
 			end
 		end
 	end)

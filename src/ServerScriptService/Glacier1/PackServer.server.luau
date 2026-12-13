@@ -45,6 +45,9 @@
 --               give a bonus of their own (ReplicatedStorage.ArmorSets) ->
 --               ReplicatedStorage.PackArmorSets.<pack>.
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
+--   DevTools    (ModuleScript, optional) the pack's own sections on Glacier
+--               Dev Tools' Hooks tab, run by the plugin in Studio only:
+--               left where it is, never sent to players.
 --
 -- A REPO PACK CAN SHIP OFF: Enabled = false in its PackInfo leaves it out at
 -- boot, listed as available; `pack_load <name>` installs it then. (Entropy_Station
@@ -98,7 +101,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true }
 
 -- GAME MODES (Gamemodes/<Name>): ModuleScripts put in Glacier1.Gamemode,
 -- where `gamemode <Name>` (and mp_gamemode) finds them. The engine's own
@@ -632,7 +635,7 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials, DevTools and PackInfo")
 				:format(child.Name))
 		end
 	end

@@ -41,7 +41,7 @@
 --
 -- POWER-UPS (Powerups), THE MYSTERY CRATE (Crate: ZombieCrate places) and
 -- THE UPGRADER (Upgrader: ZombieUpgrader machines), each a module beside
--- this one; what they hold and cost is Loot, which Dev Tools' Zombies tab
+-- this one; what they hold and cost is Loot, which Dev Tools' Hooks tab (Zombies)
 -- writes.
 
 local Players           = game:GetService("Players")
@@ -62,7 +62,7 @@ local Powerups = require(script:WaitForChild("Powerups"))
 local Crate = require(script:WaitForChild("Crate"))
 local Upgrader = require(script:WaitForChild("Upgrader"))
 
--- Loot: plain data (Dev Tools' Zombies tab writes it). Read once.
+-- Loot: plain data (Dev Tools' Hooks tab (Zombies) writes it). Read once.
 local LOOT = {}
 do
 	local mod = script:FindFirstChild("Loot")

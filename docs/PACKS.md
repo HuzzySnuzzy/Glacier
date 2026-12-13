@@ -98,6 +98,8 @@ RiflePack                (Model or Folder; the name is up to you)
   Ammo                   ModuleScript, optional: ammo classes of its own (Ammo, below)
   ArmorSets              ModuleScript, optional: armour sets (docs/CLASSES.md, Armour sets)
   Materials/             Folder, optional: MaterialVariants (Materials, below)
+  DevTools               ModuleScript, optional: the pack's own sections on Dev Tools'
+                           Hooks tab (Dev Tools hooks, below); Studio only
 ```
 
 Where each part ends up:
@@ -778,6 +780,49 @@ same powers as the engine. Install only packs you trust, and read the
 modules of one you did not write. Stripping scripts stops a pack from doing
 something just by arriving, not a module from doing something when it is
 required.
+
+## Dev Tools hooks
+
+A pack can add its own sections to Glacier Dev Tools, on the **Hooks**
+tab, with a `DevTools` ModuleScript at its root. The Zombies pack's is the
+example: its Mystery Crate, Upgrader, power-ups and icons. Only packs in
+the place show there, so the tab is what you have installed. **Add
+DevTools** on the tab gives a pack one to start from.
+
+```lua
+-- ServerStorage.Packs.MyPack.DevTools
+local state = { clicks = 0 }   -- kept while the tab redraws
+
+return {
+	Title = "My pack",          -- optional: the pack's name otherwise
+	Render = function(body, ctx)
+		local UI = ctx.UI
+		local sec = UI.Section(body, "My pack: tools", true)
+		UI.Button(UI.Row(sec), "Click me", function()
+			state.clicks = state.clicks + 1
+			ctx.setStatus(("Clicked %d times"):format(state.clicks))
+			ctx.rebuild()
+		end, { width = 110 })
+	end,
+}
+```
+
+`ctx` has `pack` (the pack's root), `module` (its DevTools module),
+`plugin`, `setStatus(text, isError)`, `rebuild()` (draw the tab again) and
+Dev Tools' kits: `UI` (sections, rows, labels, buttons, text boxes,
+swatches, a colour picker), `History` (`History.Record(name, fn)`: one
+Ctrl+Z), `Registry` (the packs' tags and definitions), `Maps` (the map
+being edited) and `ScenePreview` (the preview in the 3D view's corner;
+use the owner `"hooks"`). Modules inside DevTools come along
+(`require(script.LootSource)`).
+
+Dev Tools runs a copy of it, and requires it again only when its code (or
+a module inside it) changes, so module-level state survives the redraw
+after each click. **Reload hooks** runs every one afresh. It runs in Studio
+with the plugin's rights, so the same trust applies as to the rest of a
+pack. The game never runs it: PackServer leaves it in the pack, on the
+server, and sends it to nobody. Write it in plain Lua 5.1 (no `+=`), as the
+plugin is, so `tools/check_place.py` can check it.
 
 ## Writing code
 

@@ -1,31 +1,40 @@
--- ModuleScript: ZombiesTab
+-- ModuleScript: Zombies/DevTools
 --
--- THE ZOMBIES TAB: what the Zombies pack's Mystery Crate holds, what its
--- Upgrader makes of each gun, and its power-ups -- all in the pack's
+-- THE ZOMBIES PACK'S PART OF GLACIER DEV TOOLS (its Hooks tab): what the
+-- Mystery Crate holds, what the Upgrader makes of each gun, the power-ups
+-- and how they look, the HUD's icons -- all in the pack's
 -- Gamemodes/Zombies/Loot module, which this reads and writes (Save, one
--- Ctrl+Z) -- and the places on the map for both:
+-- Ctrl+Z) -- and the places on the map for the crate and the upgrader:
 --
 --   Mystery Crate   its price, when it moves on, and each gun in it with how
 --                   often it comes up (none ticked: every installed gun)
 --   Upgrader        its price, the name it adds, how much better a gun gets
 --                   (times each number), and a gun of its own: becomes
 --                   another weapon, or its own name
---   Power-ups       how often they drop, for how long, which ones
+--   Power-ups       how often they drop, for how long, which ones, and each
+--                   one's mesh and colour (the glow and size shared); seen
+--                   in the corner of the 3D view, or all of them, glowing
+--                   and turning, where the camera looks
+--   Icons           an image for each perk and each thing the easter egg
+--                   has you carry
 --   On the map      a crate place or an upgrader put down where you look,
 --                   and the ones there selected
 --
--- Plain Lua 5.1, as the plugin is.
+-- Dev Tools runs a copy of this (Studio only; the game never does) and
+-- hands it its widget kit in ctx: see the plugin's Hooks module. Plain Lua
+-- 5.1, as the plugin is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 local Selection = game:GetService("Selection")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
+local RunService = game:GetService("RunService")
 
-local UI = require(script.Parent.UI)
-local History = require(script.Parent.History)
-local Registry = require(script.Parent.Registry)
-local Maps = require(script.Parent.Maps)
-local LootSource = require(script.Parent.LootSource)
+local LootSource = require(script.LootSource)
+
+-- Dev Tools' kits, from ctx each time it draws.
+local UI, History, Maps, ScenePreview
 
 local ZombiesTab = {}
 
@@ -34,11 +43,15 @@ local BOOSTS = LootSource.BOOSTS
 local lit = LootSource.Lit
 
 local state = {
+	pack = nil,     -- the Zombies pack (ctx.pack)
+	plugin = nil,
 	module = nil,   -- the Loot ModuleScript
 	data = nil,     -- what it holds, as edited here
 	dirty = false,
 	guns = nil,     -- { { name, label, stats } }
-	gunFilter = "",
+	gunsKey = nil,  -- the weapon modules they were read from
+	pick = nil,     -- the colour being picked: { id = power-up or "glow", color }
+	scene = nil,    -- the power-ups shown in the world: { folder, conn, parts }
 }
 
 --=====================================================================
@@ -63,7 +76,7 @@ end
 
 local function packRoots()
 	local out = {}
-	local packs = Registry.PacksFolder()
+	local packs = ServerStorage:FindFirstChild("Packs")
 	if packs then
 		for _, root in ipairs(packs:GetChildren()) do table.insert(out, root) end
 	end
@@ -71,6 +84,13 @@ local function packRoots()
 end
 
 local function findLoot()
+	local own = state.pack
+	if own then
+		local modes = own:FindFirstChild("Gamemodes")
+		local zombies = modes and modes:FindFirstChild("Zombies")
+		local loot = zombies and zombies:FindFirstChild("Loot")
+		if loot and loot:IsA("ModuleScript") then return loot, zombies end
+	end
 	for _, root in ipairs(packRoots()) do
 		local modes = root:FindFirstChild("Gamemodes")
 		local zombies = modes and modes:FindFirstChild("Zombies")
@@ -107,6 +127,24 @@ local function readGuns()
 	return out
 end
 
+-- The weapon modules there are now: when a pack goes in or comes out (the
+-- Packs tab's Load), the guns are read again.
+local function gunsKey()
+	local bits = {}
+	local function from(folder)
+		if not folder then return end
+		for _, d in ipairs(folder:GetDescendants()) do
+			if d:IsA("ModuleScript") then table.insert(bits, d.Name) end
+		end
+	end
+	for _, root in ipairs(packRoots()) do
+		table.insert(bits, "#" .. root.Name)
+		from(root:FindFirstChild("Weapons"))
+	end
+	from(ReplicatedStorage:FindFirstChild("Weapons"))
+	return table.concat(bits, "|")
+end
+
 local function reload()
 	state.module = findLoot()
 	state.data, state.dirty = nil, false
@@ -127,11 +165,13 @@ local function reload()
 		d.upgrade.weapons = type(d.upgrade.weapons) == "table" and d.upgrade.weapons or {}
 		d.powerups = type(d.powerups) == "table" and d.powerups or {}
 		d.powerups.enabled = type(d.powerups.enabled) == "table" and d.powerups.enabled or {}
+		d.powerups.looks = type(d.powerups.looks) == "table" and d.powerups.looks or {}
 		d.icons = type(d.icons) == "table" and d.icons or {}
 		d.icons.perks = type(d.icons.perks) == "table" and d.icons.perks or {}
 		d.icons.items = type(d.icons.items) == "table" and d.icons.items or {}
 	end
 	state.guns = readGuns()
+	state.gunsKey = gunsKey()
 end
 
 --=====================================================================
@@ -298,11 +338,177 @@ local function tagged(tag)
 end
 
 --=====================================================================
+-- HOW THE POWER-UPS LOOK
+--=====================================================================
+
+-- The game mode's Powerups module (a copy), for its Look, Build, Pose and
+-- Breath: what is shown here is built the way the game builds it.
+local function powerupsModule()
+	local modes = state.pack and state.pack:FindFirstChild("Gamemodes")
+	local zombies = modes and modes:FindFirstChild("Zombies")
+	local src = zombies and zombies:FindFirstChild("Powerups")
+	if not (src and src:IsA("ModuleScript")) then return nil, "the pack has no Gamemodes/Zombies/Powerups" end
+	local key = ""
+	pcall(function() key = src.Source end)
+	if state.pu and state.puKey == key then return state.pu end
+	local ok, mod = pcall(require, src:Clone())
+	if not ok then return nil, tostring(mod) end
+	if type(mod) ~= "table" or type(mod.Build) ~= "function" or type(mod.Look) ~= "function" then
+		return nil, "Powerups has no Build and Look"
+	end
+	state.pu, state.puKey = mod, key
+	return mod
+end
+
+local function rgbList(c)
+	return { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) }
+end
+
+local function lookEntry(d, id)
+	local looks = d.powerups.looks
+	if type(looks[id]) ~= "table" then looks[id] = {} end
+	return looks[id]
+end
+
+local function hideScene()
+	local sc = state.scene
+	state.scene = nil
+	state.sceneToken = nil
+	if sc then
+		if sc.conn then sc.conn:Disconnect() end
+		if sc.folder then sc.folder:Destroy() end
+	end
+end
+
+-- Every power-up, built as the game builds it, in a row where the camera
+-- looks: turning, bobbing, rocking, the light breathing, the sparks going
+-- up. Not saved with the place; gone after a minute, or on Take away.
+local function showScene(ctx)
+	local Powerups, why = powerupsModule()
+	if not Powerups then
+		ctx.setStatus("Could not read the power-ups: " .. tostring(why), true)
+		return
+	end
+	hideScene()
+	local cfg = state.data.powerups
+	local ids = {}
+	for _, pu in ipairs(POWERUPS) do table.insert(ids, pu[1]) end
+	local token = {}
+	state.sceneToken = token
+	local left, built = #ids, false
+	local function build()
+		if built or state.sceneToken ~= token then return end
+		built = true
+		local cam = workspace.CurrentCamera
+		local at = lookPoint()
+		local camPos = cam and cam.CFrame.Position or (at + Vector3.new(0, 5, 20))
+		local back = Vector3.new(camPos.X - at.X, 0, camPos.Z - at.Z)
+		if back.Magnitude < 1e-3 then back = Vector3.new(0, 0, 1) end
+		back = back.Unit
+		local right = Vector3.new(0, 1, 0):Cross(back).Unit
+		local folder = Instance.new("Folder")
+		folder.Name = "GlacierPowerupPreview"
+		folder.Archivable = false
+		local rows = {}
+		local size = tonumber(cfg.size) or 2.4
+		local gap = math.max(size * 1.9, 3)
+		for i, id in ipairs(ids) do
+			local part = Powerups.Build(id, Powerups.Look(id, cfg))
+			local pos = at + right * ((i - (#ids + 1) / 2) * gap) + Vector3.new(0, 2.5, 0)
+			local base = CFrame.lookAt(pos, pos + back)
+			part.CFrame = base
+			part.Archivable = false
+			part.Parent = folder
+			local light = part:FindFirstChild("Glow")
+			local halo = part:FindFirstChild("Halo")
+			table.insert(rows, {
+				part = part, base = base, phase = i * 1.07,
+				light = light, bright = light and light.Brightness or 0,
+				halo = halo and halo:FindFirstChild("Image"),
+			})
+		end
+		folder.Parent = workspace
+		local started = os.clock()
+		local conn
+		conn = RunService.Heartbeat:Connect(function()
+			local t = os.clock()
+			if t - started > 60 or not folder.Parent then
+				if state.scene and state.scene.folder == folder then hideScene() else conn:Disconnect() end
+				return
+			end
+			for _, r in ipairs(rows) do
+				r.part.CFrame = Powerups.Pose(r.base, t, r.phase)
+				local b = Powerups.Breath(t, r.phase)
+				if r.light then r.light.Brightness = r.bright * b end
+				if r.halo then r.halo.ImageTransparency = math.clamp(0.75 - 0.3 * b, 0, 1) end
+			end
+		end)
+		state.scene = { folder = folder, conn = conn }
+		ctx.setStatus("The power-ups are where the camera looks, for a minute (not saved with the place)")
+	end
+	ctx.setStatus("Reading the power-ups' meshes...")
+	for _, id in ipairs(ids) do
+		local url = Powerups.Look(id, cfg).mesh
+		if url then
+			Powerups.Preload(url, function()
+				left = left - 1
+				if left <= 0 then build() end
+			end)
+		else
+			left = left - 1
+		end
+	end
+	if left <= 0 then build() end
+	-- A mesh that never answers holds nothing up for long.
+	task.delay(8, build)
+end
+
+-- One, in the corner of the 3D view (its mesh and colour; a view there
+-- shows no light or sparks).
+local function showOne(ctx, id, name)
+	local Powerups, why = powerupsModule()
+	if not Powerups then
+		ctx.setStatus("Could not read the power-ups: " .. tostring(why), true)
+		return
+	end
+	local look = Powerups.Look(id, state.data.powerups)
+	local function put()
+		local part = Powerups.Build(id, look)
+		for _, d in ipairs(part:GetChildren()) do
+			if not d:IsA("DataModelMesh") then d:Destroy() end
+		end
+		ScenePreview.Show("hooks", part, name .. (look.mesh and "" or " (no mesh: a box)"))
+		part:Destroy()
+	end
+	if look.mesh then
+		ctx.setStatus("Reading " .. name .. "'s mesh...")
+		Powerups.Preload(look.mesh, function(ok)
+			put()
+			ctx.setStatus(ok and (name .. " is in the corner of the 3D view")
+				or (name .. "'s mesh did not load: shown as uploaded"), not ok)
+		end)
+	else
+		put()
+	end
+end
+
+--=====================================================================
 -- THE TAB
 --=====================================================================
 
+ZombiesTab.Title = "Zombies"
+
 function ZombiesTab.Render(body, ctx)
+	UI, History, Maps, ScenePreview = ctx.UI, ctx.History, ctx.Maps, ctx.ScenePreview
+	if ctx.pack ~= state.pack then
+		state.pack, state.module, state.data = ctx.pack, nil, nil
+	end
+	state.plugin = ctx.plugin
 	if state.data == nil and state.module == nil then reload() end
+	if state.gunsKey ~= gunsKey() then
+		state.guns = readGuns()
+		state.gunsKey = gunsKey()
+	end
 
 	local top = UI.Row(body)
 	UI.Button(top, state.dirty and "Save (changed)" or "Save", function() save(ctx) end,
@@ -313,11 +519,11 @@ function ZombiesTab.Render(body, ctx)
 		ctx.rebuild()
 	end, { width = 80 })
 	UI.Button(top, "Open file", function()
-		if state.module then pcall(function() plugin:OpenScript(state.module) end) end
+		if state.module then pcall(function() state.plugin:OpenScript(state.module) end) end
 	end, { width = 90 })
 
 	if not state.module then
-		UI.Label(body, "No Zombies pack here: the Zombies pack's Gamemodes/Zombies/Loot module was not found under ServerStorage.Packs (install it from the Packs tab).", { small = true, color = "ErrorText" })
+		UI.Label(body, "This pack has no Gamemodes/Zombies/Loot module to edit.", { small = true, color = "ErrorText" })
 		return
 	end
 	if not state.data then
@@ -421,14 +627,90 @@ function ZombiesTab.Render(body, ctx)
 	labelled(pu, "Most a round", d.powerups.perRound, function(v) d.powerups.perRound = v end, ctx)
 	labelled(pu, "Lies there (s)", d.powerups.life, function(v) d.powerups.life = v end, ctx)
 	labelled(pu, "Timed ones last (s)", d.powerups.duration, function(v) d.powerups.duration = v end, ctx)
+	local Powerups = powerupsModule()
+	local function colourNow(id)
+		if Powerups then
+			local look = Powerups.Look(id == "glow" and POWERUPS[1][1] or id, d.powerups)
+			return id == "glow" and look.glow or look.colour
+		end
+		return Color3.fromRGB(255, 196, 70)
+	end
+	local function picker(parent, id, label)
+		if not (state.pick and state.pick.id == id) then return end
+		UI.ColorPicker(parent, state.pick.color, function(c) state.pick.color = c end, function(c)
+			if id == "glow" then
+				d.powerups.glow = rgbList(c)
+			else
+				lookEntry(d, id).colour = rgbList(c)
+			end
+			state.pick = nil
+			ctx.setStatus(label .. ": " .. UI.Hex(c))
+			changed(ctx)
+		end, "Use this colour")
+	end
+	local function swatch(row, id)
+		local c = colourNow(id)
+		UI.Swatch(row, c, function()
+			if state.pick and state.pick.id == id then
+				state.pick = nil
+			else
+				state.pick = { id = id, color = c }
+			end
+			ctx.rebuild()
+		end, state.pick ~= nil and state.pick.id == id)
+	end
+
+	UI.Label(pu, "EACH ONE", { small = true, bold = true })
+	UI.Label(pu, "A mesh id each, shown in neon of its colour (the square: click it to change). No mesh: a glowing box with its name over it. See puts one in the corner of the 3D view.", { small = true, dim = true })
 	for _, p in ipairs(POWERUPS) do
-		local on = d.powerups.enabled[p[1]] ~= false
+		local id = p[1]
+		local on = d.powerups.enabled[id] ~= false
 		local row = UI.Row(pu)
 		UI.Button(row, (on and "[x] " or "[  ] ") .. p[2], function()
-			d.powerups.enabled[p[1]] = not on
+			d.powerups.enabled[id] = not on
 			changed(ctx)
 		end, { width = 130, left = true, active = on })
 		UI.Label(row, p[3], { small = true, dim = true, width = UDim.new(1, -140) })
+		local looks = UI.Row(pu)
+		UI.Label(looks, "", { width = UDim.new(0, 8) })
+		swatch(looks, id)
+		local entry = d.powerups.looks[id]
+		local box = UI.TextBox(looks, "mesh id", UDim.new(0, 130))
+		box.Text = (type(entry) == "table" and string.match(tostring(entry.mesh or ""), "%d+")) or ""
+		box.FocusLost:Connect(function()
+			local typed = string.match(box.Text, "%d+")
+			local e = lookEntry(d, id)
+			if (e.mesh or "") ~= (typed or "") then
+				e.mesh = typed
+				changed(ctx)
+			end
+		end)
+		UI.Button(looks, "See", function() showOne(ctx, id, p[2]) end, { width = 50 })
+		picker(pu, id, p[2])
+	end
+
+	UI.Label(pu, "ALL OF THEM", { small = true, bold = true })
+	labelled(pu, "Size (studs across)", d.powerups.size, function(v) d.powerups.size = v end, ctx)
+	do
+		local row = UI.Row(pu)
+		UI.Label(row, "Glow (light, sparks)", { width = UDim.new(0, 150) })
+		swatch(row, "glow")
+		picker(pu, "glow", "Glow")
+	end
+	local sceneRow = UI.Row(pu)
+	UI.Button(sceneRow, state.scene and "Show them again" or "Show them where I look", function()
+		showScene(ctx)
+	end, { width = 170, kind = "go" })
+	if state.scene then
+		UI.Button(sceneRow, "Take them away", function()
+			hideScene()
+			ctx.setStatus("Took the power-ups away")
+			ctx.rebuild()
+		end, { width = 120 })
+	end
+	UI.Label(pu, "In the world they turn, bob and rock, their light breathing, sparks going up -- as in a game (unsaved edits too). Save to keep them.", { small = true, dim = true })
+	if not Powerups then
+		UI.Label(pu, "The pack's Gamemodes/Zombies/Powerups module did not load, so the colours here are guesses and nothing can be shown.", { small = true, color = "ErrorText" })
 	end
 
 	-- ---- icons ----

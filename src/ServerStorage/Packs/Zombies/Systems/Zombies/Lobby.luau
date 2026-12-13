@@ -435,7 +435,7 @@ function Lobby.Start(ctx)
 					send("crate_all", false)
 					rebuild()
 				end })
-				add({ text = "RESET TO DEFAULTS", desc = "The crate as the pack has it (Dev Tools' Zombies tab).", press = function()
+				add({ text = "RESET TO DEFAULTS", desc = "The crate as the pack has it (Dev Tools' Hooks tab (Zombies)).", press = function()
 					send("crate_reset")
 				end })
 			end

@@ -82,7 +82,7 @@ return {
 	{
 		name = "ZombieCrate",
 		label = "Mystery Crate place",
-		help = "A place the Mystery Crate can be: pay, and it makes a random gun. It is at one place at a time, with a beam of light up into the sky; the rest stay empty until it moves there. What it holds and costs: Dev Tools' Zombies tab (Loot).",
+		help = "A place the Mystery Crate can be: pay, and it makes a random gun. It is at one place at a time, with a beam of light up into the sky; the rest stay empty until it moves there. What it holds and costs: Dev Tools' Hooks tab (Zombies) (Loot).",
 		system = "Zombies",
 		classes = { "BasePart", "Model" },
 		attributes = {
@@ -93,7 +93,7 @@ return {
 	{
 		name = "ZombieUpgrader",
 		label = "Upgrader",
-		help = "Hold use with a gun in hand and pay: it comes back upgraded -- another weapon, or the same one with better numbers (Dev Tools' Zombies tab, Loot).",
+		help = "Hold use with a gun in hand and pay: it comes back upgraded -- another weapon, or the same one with better numbers (Dev Tools' Hooks tab (Zombies), Loot).",
 		system = "Zombies",
 		classes = { "BasePart", "Model" },
 		attributes = {

@@ -2,7 +2,7 @@
 --
 -- An assistant for making a Glacier game in Studio. Studio's own tools do
 -- the building; this does the Glacier-specific parts that are easy to get
--- wrong by hand. Seven tabs:
+-- wrong by hand. Its tabs:
 --
 --   TAG     the selection's tags, from the engine's list and every pack's
 --           (MapTags modules), grouped by who reads them, searchable. Each
@@ -31,6 +31,10 @@
 --           warnings in the script editor (the engine's names, read from
 --           its own source in the place), a check of every pack's and map's
 --           scripts, snippets to insert, and a searchable reference.
+--   HOOKS   what the packs here add to Dev Tools themselves: each pack's
+--           DevTools module draws its own sections (the Zombies pack's:
+--           its Mystery Crate, Upgrader, power-ups and how they look,
+--           icons). See the Hooks module.
 --
 -- A thing tagged Destructible or Usable can carry its own code -- a
 -- Behavior module the engine runs (OnUse, OnDamaged, OnBreak, ...); the
@@ -75,7 +79,7 @@ local CodeTab = require(script.CodeTab)
 local WeaponsTab = require(script.WeaponsTab)
 local ProjectileTab = require(script.ProjectileTab)
 local PropPlacer = require(script.PropPlacer)
-local ZombiesTab = require(script.ZombiesTab)
+local Hooks = require(script.Hooks)
 local ScenePreview = require(script.ScenePreview)
 
 Maps.Init(plugin)
@@ -86,6 +90,7 @@ Packs.Init(plugin)
 NPCs.Init(plugin)
 Overlay.Init(plugin)
 Editor.Init(plugin)
+Hooks.Init(plugin)
 
 -- Glacier's icon: the toolbar button, the debug shortcut. (The game shows the
 -- same one on its load screen and scoreboard.)
@@ -106,10 +111,12 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Props", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Zombies", "Check", "Code" }
+local TABS = { "Tag", "Packs", "Maps", "Props", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Hooks", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
+	-- The Zombies tab is the Zombies pack's part of Hooks now.
+	if saved == "Zombies" then saved = "Hooks" end
 	if ok and type(saved) == "string" then
 		for _, name in ipairs(TABS) do
 			if name == saved then tab = saved end
@@ -1391,13 +1398,14 @@ local function renderProps()
 	PropPlacer.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
 
--- Zombies: the Zombies pack's Mystery Crate, Upgrader and power-ups (its
--- Loot module), and their places on the map (ZombiesTab).
-local function renderZombies()
-	ZombiesTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+-- Hooks: what the packs here add to Dev Tools themselves (each pack's
+-- DevTools module) -- the Zombies pack's Mystery Crate, Upgrader, power-ups
+-- and icons, for one (Hooks).
+local function renderHooks()
+	Hooks.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Props = renderProps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Zombies = renderZombies, Check = renderCheck, Code = renderCode }
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Props = renderProps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Hooks = renderHooks, Check = renderCheck, Code = renderCode }
 
 -- WHERE EACH TAB WAS SCROLLED TO: a button redraws the tab, and the
 -- redraw comes back where it was rather than at the top. Put back once the
@@ -1446,6 +1454,7 @@ build = function()
 	-- with their tab.
 	if tab ~= "Props" then PropPlacer.HidePreview() end
 	if tab ~= "Weapons" and tab ~= "Items" then ScenePreview.Hide("weapons") end
+	if tab ~= "Hooks" then Hooks.Leave() end
 	local ok, err = pcall(RENDER[tab])
 	if not ok then
 		UI.Label(body, "This tab hit an error: " .. tostring(err), { small = true, color = "ErrorText" })

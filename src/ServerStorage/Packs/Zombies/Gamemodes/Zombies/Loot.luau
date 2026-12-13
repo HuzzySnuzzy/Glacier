@@ -1,7 +1,7 @@
 -- ModuleScript: Zombies/Loot
 --
 -- What the Mystery Crate holds, what the Upgrader makes of each gun, and the
--- power-ups. Dev Tools' Zombies tab writes this file (Save); it is plain
+-- power-ups. Dev Tools' Hooks tab (Zombies) writes this file (Save); it is plain
 -- data, so editing it by hand works too. Weapon names are their modules'
 -- names (case does not matter).
 return {
@@ -59,6 +59,18 @@ return {
 		perRound = 4,        -- the most dropped in one round
 		life = 25,           -- seconds one lies there before it goes
 		duration = 30,       -- seconds a timed one lasts
+		size = 2.4,          -- studs across, the longest way
+		glow = { 120, 255, 110 },   -- the light and the sparks around every one
+		-- What each looks like: a mesh id, shown in neon of its colour. No
+		-- mesh: a glowing box with its name over it.
+		looks = {
+			blast = { mesh = "117530185970951", colour = { 255, 196, 70 } },
+			bargain = { mesh = "135750928580865", colour = { 255, 196, 70 } },
+			boardsup = { mesh = "3631395533", colour = { 255, 196, 70 } },
+			doublepay = { mesh = "2622877048", colour = { 255, 196, 70 } },
+			fullreload = { mesh = "725833400", colour = { 255, 196, 70 } },
+			onehit = { mesh = "7498770281", colour = { 255, 196, 70 } },
+		},
 		enabled = {
 			fullreload = true,   -- Full Reload: every gun full
 			onehit = true,       -- One Hit: zombies die to one hit (timed)

@@ -1,8 +1,9 @@
--- ModuleScript: LootSource
+-- ModuleScript: Zombies/DevTools/LootSource
 --
--- The Zombies pack's Loot module as text: what the Zombies tab (ZombiesTab)
--- writes when it saves -- the Mystery Crate, the Upgrader, the power-ups,
--- with their comments -- from the table it edits. Pure: no Roblox, so
+-- The Zombies pack's Loot module as text: what its Dev Tools sections (the
+-- Hooks tab; DevTools) write when they save -- the Mystery Crate, the
+-- Upgrader, the power-ups and how they look, the icons, with their comments
+-- -- from the table they edit. Pure: no Roblox, so
 -- tools/test_zombies_loot.lua runs it outside Studio. Plain Lua 5.1.
 
 local LootSource = {}
@@ -53,6 +54,18 @@ local function sortedKeys(t)
 	return keys
 end
 
+-- { r, g, b } as written: whole numbers 0-255 (or the default).
+local function rgbText(t, default)
+	local c = (type(t) == "table" and tonumber(t[1]) and tonumber(t[2]) and tonumber(t[3])) and t or default
+	local out = {}
+	for i = 1, 3 do
+		local v = math.floor((tonumber(c[i]) or 0) + 0.5)
+		if v < 0 then v = 0 elseif v > 255 then v = 255 end
+		out[i] = tostring(v)
+	end
+	return "{ " .. table.concat(out, ", ") .. " }"
+end
+
 function LootSource.Render(d)
 	local L = {}
 	local function w(s) table.insert(L, s) end
@@ -60,7 +73,7 @@ function LootSource.Render(d)
 	w("-- ModuleScript: Zombies/Loot")
 	w("--")
 	w("-- What the Mystery Crate holds, what the Upgrader makes of each gun, and the")
-	w("-- power-ups. Dev Tools' Zombies tab writes this file (Save); it is plain")
+	w("-- power-ups. Dev Tools' Hooks tab (Zombies) writes this file (Save); it is plain")
 	w("-- data, so editing it by hand works too. Weapon names are their modules'")
 	w("-- names (case does not matter).")
 	w("return {")
@@ -144,6 +157,23 @@ function LootSource.Render(d)
 	w(("\t\tperRound = %s,        -- the most dropped in one round"):format(lit(tonumber(p.perRound) or 4)))
 	w(("\t\tlife = %s,           -- seconds one lies there before it goes"):format(lit(tonumber(p.life) or 25)))
 	w(("\t\tduration = %s,       -- seconds a timed one lasts"):format(lit(tonumber(p.duration) or 30)))
+	w(("\t\tsize = %s,          -- studs across, the longest way"):format(lit(tonumber(p.size) or 2.4)))
+	w(("\t\tglow = %s,   -- the light and the sparks around every one"):format(rgbText(p.glow, { 120, 255, 110 })))
+	w("\t\t-- What each looks like: a mesh id, shown in neon of its colour. No")
+	w("\t\t-- mesh: a glowing box with its name over it.")
+	w("\t\tlooks = {")
+	local looks = type(p.looks) == "table" and p.looks or {}
+	for _, k in ipairs(sortedKeys(looks)) do
+		local e = looks[k]
+		if type(e) == "table" then
+			local parts = {}
+			local mesh = string.match(tostring(e.mesh or ""), "%d+")
+			if mesh then table.insert(parts, "mesh = " .. lit(mesh)) end
+			if type(e.colour) == "table" then table.insert(parts, "colour = " .. rgbText(e.colour, { 255, 196, 70 })) end
+			if #parts > 0 then w(("\t\t\t%s = { %s },"):format(keyText(k), table.concat(parts, ", "))) end
+		end
+	end
+	w("\t\t},")
 	w("\t\tenabled = {")
 	for _, pu in ipairs(POWERUPS) do
 		w(("\t\t\t%s = %s,   -- %s: %s"):format(pu[1], lit(p.enabled[pu[1]] ~= false), pu[2], pu[3]))

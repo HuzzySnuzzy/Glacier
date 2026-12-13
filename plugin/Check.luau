@@ -29,7 +29,8 @@ local CodeIndex = require(script.Parent.CodeIndex)
 local Check = {}
 
 local PACK_CHILDREN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
-	Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true }
+	Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true,
+	ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true }
 
 local function add(out, level, text, insts)
 	if insts and typeof(insts) == "Instance" then insts = { insts } end
@@ -132,7 +133,7 @@ local function checkPack(out, pack, owners, held)
 	end
 	for _, child in ipairs(pack:GetChildren()) do
 		if not PACK_CHILDREN[child.Name] then
-			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Assets, NPCs, Sounds, PackInfo and MapTags")
+			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials, DevTools, PackInfo and MapTags")
 				:format(pack.Name, child.Name), child)
 		end
 	end
