@@ -13,13 +13,13 @@ just picking the other one up.
 | RT | fire (`+attack`) | throttle (by trigger travel) |
 | LT | aim / alt fire (`+attack2`) | brake (by trigger travel) |
 | A | jump | handbrake |
-| B | crouch | |
+| B | crouch (**hold**: prone) | |
 | X | **tap** reload, **hold** use (pick up, open, buy) | get out |
 | Y | last weapon | get out |
 | RB | throw a grenade (hold to cook) | |
 | LB | hotbar wheel (hold, right stick picks) | |
 | L3 | sprint (click; lasts until you stop) | |
-| R3 | prone | |
+| R3 | quick melee (`+melee`) | |
 | D-pad up / down / left / right | scores / drop / inspect / third person | |
 
 **X does two things.** A tap reloads; held on something you can use (a
@@ -29,6 +29,12 @@ goes down. A profile saved before this (X reload, Y use) is moved over.
 | View (Back) | menu | |
 
 Start stays with Roblox, which keeps it for its own menu.
+
+**A held button that doesn't reach its bind** (some pads' stick presses
+don't always arrive through Roblox's input actions) is pressed from the
+raw input instead, a moment later, and let go with the button. If one
+still does nothing, `input_watch` shows whether the press reaches the
+game at all, and `input_why r3` what it's bound to.
 
 The buttons are ordinary binds. Rebind them in **Options → Controls** (press
 the row, then the button) or in the console: `bind buttony +use`

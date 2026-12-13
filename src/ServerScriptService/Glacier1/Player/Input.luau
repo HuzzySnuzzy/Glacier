@@ -733,6 +733,8 @@ end
 -- them; one a pack defined has no such listener, so it is run as a console
 -- line -- which is what its Config.Command is for. Announced either way.
 local lastFired = {}   -- [command] = os.clock() it last ran from a key (see the BACKUP in bindRawDispatch)
+local actionPressedAt = {}   -- [held command] = os.clock() its InputAction last pressed it
+local rawPadHeld = {}        -- [KeyCode] = the held command a pad button pressed from raw input
 
 local function pressCommand(cmd, def)
 	if def and def.exec then
@@ -959,6 +961,7 @@ function makeAction(cmd, def)
 	action.Pressed:Connect(function()
 		if modalActive then return end
 		if def.button then
+			actionPressedAt[cmd] = os.clock()
 			-- One source for every InputBinding on this action: the action
 			-- already collapses multiple keys into one Pressed/Released
 			-- pair, so counting them individually would double-count.
@@ -1508,6 +1511,24 @@ local function bindRawDispatch()
 			if not UserInputService:GetFocusedTextBox() then dispatchDown(cmd, "rawkey") end
 			return
 		end
+		-- A PAD BUTTON'S BACKUP for a held command (+melee on R3, +sprint on
+		-- L3): its InputAction should press it; a moment later, if it has
+		-- not, it is pressed from here -- and let go with the button. Some
+		-- buttons (the stick presses) don't always reach the action.
+		if def and def.button and input.UserInputType == Enum.UserInputType.Gamepad1 then
+			local at = os.clock()
+			task.delay(0.08, function()
+				if modalActive or (actionPressedAt[cmd] or 0) >= at - 0.02 then return end
+				buttonPress(cmd, "rawpad")
+				rawPadHeld[kc] = cmd
+				-- Let go already (a tap): a press and a release, so it registers.
+				if not padButtonDown(kc) then
+					rawPadHeld[kc] = nil
+					buttonRelease(cmd, "rawpad")
+				end
+			end)
+			return
+		end
 		if def then
 			-- THE BACKUP for a one-shot command defined at runtime (chat's T,
 			-- a pack's backpack key): its InputAction should have fired; if a
@@ -1531,6 +1552,11 @@ local function bindRawDispatch()
 		local kc = keyCodeFor(input)
 		if not kc then return end
 
+		local held = rawPadHeld[kc]
+		if held then
+			rawPadHeld[kc] = nil
+			buttonRelease(held, "rawpad")
+		end
 		local cmd = commandFor(keyNameFor(kc))
 		if not cmd then return end
 		if COMMANDS[cmd] then
