@@ -22,7 +22,13 @@ the map: everyone sees the Zombies lobby in place of the main menu
 - **Right:** who is here, the host marked, and the companion soldiers that
   will come in (Companion Soldiers).
 - **Behind it:** an image, `sv_zombies_lobby_image` (an image id; blank
-  leaves it dark).
+  leaves it dark). The repo has one in `art/`: orange ice breaking up in
+  front of a corrupted Earth. `zombies_lobby_backdrop_1024.png` is the size
+  Roblox keeps (images are cut down to 1024 across), and
+  `zombies_lobby_backdrop.png` is 1920x1080. Upload one as an image and
+  put its id in `sv_zombies_lobby_image`. `tools/art/zombies_backdrop.py`
+  draws it as an SVG (another seed number gives another arrangement), and
+  `tools/art/render.js` turns that into a PNG.
 
 To get around:
 
