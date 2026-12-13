@@ -178,6 +178,31 @@ function Lobby.Start(ctx)
 		TextStrokeTransparency = 0.5, TextTransparency = 1,
 	})
 
+	-- ---- the map's picture (its MapImage): on MAP, and in the map list ----
+	local preview = make("Frame", gui, {
+		Position = UDim2.fromOffset(560, 226), Size = UDim2.fromOffset(448, 286),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Visible = false,
+	})
+	make("UIStroke", preview, { Color = ACCENT, Thickness = 1, Transparency = 0.5 })
+	local previewImage = make("ImageLabel", preview, {
+		Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, 252),
+		BackgroundColor3 = Color3.fromRGB(14, 14, 18), BorderSizePixel = 0, ScaleType = Enum.ScaleType.Crop, Image = "",
+	})
+	local previewNone = text(previewImage, {
+		Size = UDim2.fromScale(1, 1), Text = "NO PICTURE", TextSize = 18, TextColor3 = DIM,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local previewName = text(preview, {
+		Position = UDim2.new(0, 10, 1, -28), Size = UDim2.new(1, -20, 0, 26), Text = "", TextSize = 20, TextColor3 = TEXT,
+	})
+	if HEAVY then previewName.FontFace = HEAVY end
+	local function imageId(id)
+		id = tostring(id or "")
+		if id == "" then return "" end
+		if string.match(id, "^%d+$") then return "rbxassetid://" .. id end
+		return id
+	end
+
 	-- ---- who is here ----
 	local side = make("Frame", gui, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 196), Size = UDim2.fromOffset(380, 460),
@@ -333,7 +358,7 @@ function Lobby.Start(ctx)
 				add({ text = "WAITING FOR HOST", disabled = true,
 					desc = ("%s picks the map and the rules, and starts the game."):format(host and host.DisplayName or "The host") })
 			end
-			add({ text = "MAP", value = string.upper(mapText),
+			add({ text = "MAP", value = string.upper(mapText), map = mapName,
 				desc = can and "Choose the map." or "The map the host picked.",
 				press = function() open("maps") end })
 			add({ text = "CUSTOM RULES",
@@ -355,7 +380,7 @@ function Lobby.Start(ctx)
 			end
 			for _, m in ipairs(maps) do
 				local chosen = m.name == mapName
-				add({ text = string.upper(m.label), value = chosen and "SELECTED" or nil, disabled = not can,
+				add({ text = string.upper(m.label), value = chosen and "SELECTED" or nil, disabled = not can, map = m.name,
 					desc = chosen and ("%s: the game starts here."):format(m.label)
 						or (can and ("Start the game on %s."):format(m.label) or "Only the host picks the map."),
 					press = can and function()
@@ -409,10 +434,27 @@ function Lobby.Start(ctx)
 		end
 	end
 
+	local function paintPreview(item)
+		local name = item and item.map
+		if not name then
+			preview.Visible = false
+			return
+		end
+		local entry = nil
+		for _, m in ipairs(state and state.maps or {}) do
+			if m.name == name then entry = m end
+		end
+		previewImage.Image = imageId(entry and entry.image)
+		previewNone.Visible = previewImage.Image == ""
+		previewName.Text = string.upper(entry and entry.label or mapLabel(name))
+		preview.Visible = true
+	end
+
 	local function paint()
 		for i = 1, #rows do paintRow(i) end
 		local item = items[cursor]
 		desc.Text = item and item.desc or ""
+		paintPreview(item)
 	end
 
 	local function setCursor(i, fromPad)

@@ -626,6 +626,43 @@ local function renderMaps()
 		end, { width = 66 })
 		UI.Label(open, "Press Play to test it: an open map loads instead of mp_startmap. Close puts it back where it came from.",
 			{ dim = true, small = true })
+
+		-- ITS PICTURE (MapImage): the loading screen's, and menus' (the
+		-- Zombies lobby's map list). tools/art/map_image.py draws one from a
+		-- repo map; upload it and paste the id here.
+		local pic = UI.Row(open)
+		UI.Label(pic, "Picture", { width = UDim.new(0, 60) })
+		local idBox = UI.TextBox(pic, "image id", UDim.new(1, -70))
+		local had = current:GetAttribute("MapImage")
+		idBox.Text = had ~= nil and tostring(had) or ""
+		local holder = UI.Row(open, 120)
+		local frame = Instance.new("ImageLabel")
+		frame.Size = UDim2.fromOffset(213, 120)
+		frame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+		frame.BorderSizePixel = 0
+		frame.ScaleType = Enum.ScaleType.Crop
+		local function idOf(text)
+			text = string.match(tostring(text or ""), "%d+")
+			return text
+		end
+		local function showPic()
+			local id = idOf(current:GetAttribute("MapImage"))
+			frame.Image = id and ("rbxassetid://" .. id) or ""
+		end
+		showPic()
+		frame.Parent = holder
+		UI.Label(holder, "The loading screen shows it full screen, with the map's name and a bar along the bottom.",
+			{ dim = true, small = true, width = UDim.new(1, -220) })
+		idBox.FocusLost:Connect(function()
+			local id = idOf(idBox.Text)
+			History.Record("Glacier: map picture", function()
+				current:SetAttribute("MapImage", id)
+			end)
+			idBox.Text = id or ""
+			showPic()
+			setStatus(id and ("%s's picture is %s -- Export to keep it in the repo"):format(current.Name, id)
+				or (current.Name .. " has no picture now"))
+		end)
 	else
 		UI.Label(open, "No map open. Opening one moves it into Workspace to edit and Play-test.", { dim = true, small = true })
 	end

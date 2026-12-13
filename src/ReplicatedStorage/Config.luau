@@ -1017,6 +1017,11 @@ Define("mp_frozen", false, FCVAR.REPLICATED)
 
 Define("mp_map", "", FCVAR.REPLICATED)
 Define("mp_startmap", "Dev_Baseplate", FCVAR.REPLICATED)   -- loaded once at boot; ships in the repo
+-- The map loading screen (Player/MapLoading): the map's picture (MapImage)
+-- and a bar, shown at least this long -- a quick load still reads as one.
+-- 0: only while the map is arriving. cl_maploading 0: never shown to you.
+Define("sv_maploading_min", 3, FCVAR.REPLICATED)
+Define("cl_maploading", true, FCVAR.CLIENT)
 
 --=====================================================================
 -- SPECTATOR  (CS:GO observer-mode flavoured)

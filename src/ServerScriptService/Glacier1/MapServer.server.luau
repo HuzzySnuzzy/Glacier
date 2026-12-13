@@ -138,10 +138,23 @@ function Map.Clear()
 	return clear(true)
 end
 
+-- THE LOADING SCREEN (Player/MapLoading) for everyone: which map, how many
+-- pieces it has (each client counts them arriving), when it began, and the
+-- least it shows for (sv_maploading_min) -- so a quick load still reads as
+-- one. Glacier.ShowMapLoading puts it up for a map already loaded (parts 0).
+function Map.Announce(name, parts, seconds)
+	ReplicatedStorage:SetAttribute("MapLoadName", tostring(name or ""))
+	ReplicatedStorage:SetAttribute("MapLoadParts", math.max(math.floor(tonumber(parts) or 0), 0))
+	ReplicatedStorage:SetAttribute("MapLoadMin", math.max(tonumber(seconds) or tonumber(Config.Get("sv_maploading_min")) or 0, 0))
+	ReplicatedStorage:SetAttribute("MapLoadAt", workspace:GetServerTimeNow())
+	ReplicatedStorage:SetAttribute("MapLoadId", (tonumber(ReplicatedStorage:GetAttribute("MapLoadId")) or 0) + 1)
+end
+
 function Map.Load(name)
 	local template, reason = resolve(name)
 	if not template then return false, reason end
 
+	Map.Announce(template.Name, #template:GetDescendants())
 	clear(false)
 
 	local clone = template:Clone()
@@ -153,6 +166,20 @@ function Map.Load(name)
 	Config.Set("mp_map", template.Name)
 	MapChanged:Fire(clone)
 	return true, template.Name
+end
+
+-- Glacier.ShowMapLoading reaches Announce here (server to server).
+do
+	local show = ReplicatedStorage:FindFirstChild("ShowMapLoading")
+	if not show then
+		show = Instance.new("BindableFunction")
+		show.Name = "ShowMapLoading"
+		show.Parent = ReplicatedStorage
+	end
+	show.OnInvoke = function(name, seconds)
+		Map.Announce(name, 0, seconds)
+		return true
+	end
 end
 
 --=====================================================================

@@ -1319,6 +1319,28 @@ function Glacier.SetTimescale(scale, rampTime)
 end
 
 -- Defaults to mp_startmap so a game loop never has to hardcode a map name.
+-- A MAP'S PICTURE: the MapImage attribute on its model (an image id), for
+-- its loading screen and menus. Both sides; nil when it has none.
+function Glacier.MapImage(name)
+	local maps = ReplicatedStorage:FindFirstChild("Maps")
+	local map = maps and type(name) == "string" and maps:FindFirstChild(name)
+	local id = map and map:GetAttribute("MapImage")
+	if id == nil or id == "" or id == 0 then return nil end
+	id = tostring(id)
+	if string.match(id, "^%d+$") then return "rbxassetid://" .. id end
+	return id
+end
+
+-- THE MAP LOADING SCREEN for everyone (server): `name`'s picture with a bar
+-- along the bottom, for `seconds` (sv_maploading_min by default) -- as a
+-- map load shows on its own, for a game starting on the map already up.
+function Glacier.ShowMapLoading(name, seconds)
+	requireServer("ShowMapLoading")
+	local show = ReplicatedStorage:WaitForChild("ShowMapLoading", 10)
+	if not show then return false, "the map server is not running" end
+	return show:Invoke(name, seconds)
+end
+
 function Glacier.LoadMap(name)
 	requireServer("LoadMap")
 	name = name or cfg().Get("mp_startmap")

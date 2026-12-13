@@ -120,7 +120,7 @@ Config.Define("sv_zombies_health_cap", 0, FLAG)
 -- or an admin -- starts it, and everyone goes back there after game over.
 -- 0: no lobby, the game starts as soon as someone joins.
 Config.Define("sv_zombies_lobby", true, FLAG)
-Config.Define("sv_zombies_lobby_image", "", FLAG)               -- the lobby's background (an image id); blank: dark
+Config.Define("sv_zombies_lobby_image", "129017123346368", FLAG) -- the lobby's background (an image id); blank: dark
 Config.Define("sv_zombies_start_round", 1, FLAG)                -- the round a game starts on
 Config.Define("sv_zombies_power_start", false, FLAG)            -- the power is on from the start (no switch to find)
 Config.Define("sv_zombies_egg_progress", true, FLAG)            -- the easter egg says "step 2 of 6" as each step is done
@@ -2624,7 +2624,9 @@ end
 
 local function lobbyState(plr)
 	local maps = {}
-	for _, name in ipairs(zombieMaps()) do table.insert(maps, { name = name, label = mapLabel(name) }) end
+	for _, name in ipairs(zombieMaps()) do
+		table.insert(maps, { name = name, label = mapLabel(name), image = G.MapImage(name) })
+	end
 	local rules = {}
 	for _, r in ipairs(RULES) do
 		table.insert(rules, {
@@ -2688,7 +2690,12 @@ local function lobbyPhase(gen)
 		local by = m.startAsked
 		m.startAsked = nil
 		local want = tostring(Config.Get("sv_zombies_map") or "")
-		if want == "" or want == m.mapName then return true end
+		if want == "" or want == m.mapName then
+			-- In on the map that is up: its loading screen all the same, with
+			-- everyone put in behind it.
+			pcall(G.ShowMapLoading, m.mapName)
+			return true
+		end
 
 		m.phase = "loading"
 		publishState()

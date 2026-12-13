@@ -21,8 +21,8 @@ the map: everyone sees the Zombies lobby in place of the main menu
 - **Bottom left:** what the highlighted line does.
 - **Right:** who is here, the host marked, and the companion soldiers that
   will come in (Companion Soldiers).
-- **Behind it:** an image, `sv_zombies_lobby_image` (an image id; blank
-  leaves it dark). The repo has one in `art/`: orange ice breaking up in
+- **Behind it:** an image, `sv_zombies_lobby_image`: 129017123346368, the
+  orange ice and corrupted Earth (blank leaves it dark). The repo has it in `art/`: orange ice breaking up in
   front of a corrupted Earth. `zombies_lobby_backdrop_1024.png` is the size
   Roblox keeps (images are cut down to 1024 across), and
   `zombies_lobby_backdrop.png` is 1920x1080. Upload one as an image and
@@ -39,6 +39,9 @@ To get around:
 | Go back | Backspace | B | |
 | Change a rule | Left and right | D-pad left and right | Click forward, right-click back |
 
+MAP, and each map in its list, shows that map's picture (its `MapImage`)
+beside the menu. Start brings up the map's loading screen for everyone
+(its picture and a bar along the bottom) and puts everyone in behind it.
 Everyone sees the same lobby, and only the host and admins can change it.
 On a server with neither in it, anyone can.
 When the host presses Start, everyone in the server goes in together. Picking
@@ -412,6 +415,9 @@ and can't be bought. The Mystery Crate starts in the office, by the west
 wall, and moves between there, the yard and the lake's east shore. The
 Upgrader is in the lake's north-west corner, so it takes the lake door
 and the power. Each of these is one box part (`Crate_...`, `Upgrader`).
+Its picture, a night view drawn from its own parts, is
+`art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload
+it and put the id on the map's `MapImage` (Dev Tools' Maps tab, Picture).
 
 ## The easter egg
 
