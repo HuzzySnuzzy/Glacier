@@ -3,8 +3,12 @@
 -- A GUN GETS HOT. Every shot (yours, another player's, an NPC's: MuzzleFlash
 -- tells this) warms the gun that fired it, and it cools when it stops.
 --
---   SMOKE   after a sustained burst, thin smoke curls up from the muzzle once
---           the trigger is let go, more the hotter it got (cl_barrel_smoke).
+--   SMOKE   after a sustained burst, a thin ribbon of smoke trails off the
+--           muzzle once the trigger is let go -- streaming behind the
+--           barrel as it moves, wisping as it sits -- longer and thicker
+--           the hotter it got (cl_barrel_smoke). A Trail between two
+--           attachments at the muzzle; cl_barrel_smoke_trail 0 puffs
+--           particles instead, as it used to.
 --   GLOW    a gun whose module says barrelGlow heats slower and glows from
 --           dull red to orange through a long burst, cooling back over a few
 --           seconds -- an LMG's barrel (cl_barrel_glow):
@@ -95,6 +99,65 @@ local function emitterOf(rec)
 	return e
 end
 
+-- THE TRAIL: two attachments a hair apart at the muzzle (the ribbon's
+-- width), on the part the muzzle attachment is on, and a Trail between.
+local TRAIL_WIDTH = 0.07
+
+local function trailOf(rec)
+	if rec.trail and rec.trail.Parent and rec.a0 and rec.a0.Parent then return rec.trail end
+	local att = rec.att
+	local part = att and att.Parent
+	if not (part and part:IsA("BasePart")) then return nil end
+	local a0 = Instance.new("Attachment")
+	a0.Name = "BarrelSmoke0"
+	a0:SetAttribute(MARK, true)
+	a0.Position = att.Position
+	a0.Parent = part
+	local a1 = Instance.new("Attachment")
+	a1.Name = "BarrelSmoke1"
+	a1:SetAttribute(MARK, true)
+	a1.Position = att.Position + Vector3.new(0, TRAIL_WIDTH, 0)
+	a1.Parent = part
+	local t = Instance.new("Trail")
+	t.Name = "BarrelSmoke"
+	t:SetAttribute(MARK, true)
+	t.Attachment0, t.Attachment1 = a0, a1
+	t.Texture = SMOKE_TEXTURE
+	t.TextureMode = Enum.TextureMode.Stretch
+	t.FaceCamera = true
+	t.LightEmission = 0
+	t.LightInfluence = 1
+	t.Color = ColorSequence.new(Color3.fromRGB(214, 214, 214))
+	-- Thin at the muzzle, spreading as it goes.
+	t.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 2.6),
+		NumberSequenceKeypoint.new(1, 4.5),
+	})
+	t.MinLength = 0.01
+	t.Lifetime = 1
+	t.Enabled = false
+	t.Parent = part
+	rec.trail, rec.a0, rec.a1, rec.base = t, a0, a1, att.Position
+	return t
+end
+
+-- How much of it there is (0..1): the ribbon's opacity and length.
+local function shadeTrail(rec, k)
+	local t = rec.trail
+	if not t then return end
+	local q = math.floor(k * 20 + 0.5) / 20
+	if rec.shade == q then return end
+	rec.shade = q
+	local start = 1 - (0.2 + 0.45 * q)
+	t.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, math.clamp(start + 0.15, 0, 1)),
+		NumberSequenceKeypoint.new(0.15, start),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	t.Lifetime = 0.45 + 1.1 * q
+end
+
 local function glowPartsOf(rec, gun)
 	if rec.glowParts then return rec.glowParts end
 	local spec = rec.stats and rec.stats.barrelGlow
@@ -137,6 +200,9 @@ end
 
 local function drop(gun, rec)
 	if rec.emitter then rec.emitter:Destroy() end
+	for _, inst in ipairs({ rec.trail, rec.a0, rec.a1 }) do
+		if inst then inst:Destroy() end
+	end
 	if gun.Parent then setGlow(rec, gun, 0) end
 	guns[gun] = nil
 end
@@ -157,8 +223,28 @@ function BarrelHeat.Update(dt)
 
 			-- Smoke once the shooting stops (the flash makes its own while firing).
 			local want = smokeOn and idle > 0.12 and rec.smoke > 0.25
-			local e = (want or rec.emitter) and emitterOf(rec)
-			if e then e.Rate = want and (3 + 20 * (rec.smoke - 0.25) / 0.75) or 0 end
+			local k = math.clamp((rec.smoke - 0.25) / 0.75, 0, 1)
+			if Config.Values.cl_barrel_smoke_trail ~= false then
+				if rec.emitter then rec.emitter.Rate = 0 end
+				local t = (want or rec.trail) and trailOf(rec)
+				if t then
+					t.Enabled = want
+					if want then
+						shadeTrail(rec, k)
+						-- A drift at the muzzle, so a gun held still still
+						-- draws a wisp (a trail only draws as it moves).
+						rec.phase = (rec.phase or math.random() * 10) + dt
+						local p = rec.phase
+						local drift = Vector3.new(math.sin(p * 2.3) * 0.035, math.sin(p * 1.7) * 0.03 + 0.02, math.cos(p * 2.9) * 0.035)
+						rec.a0.Position = rec.base + drift
+						rec.a1.Position = rec.base + drift + Vector3.new(0, TRAIL_WIDTH, 0)
+					end
+				end
+			else
+				if rec.trail then rec.trail.Enabled = false end
+				local e = (want or rec.emitter) and emitterOf(rec)
+				if e then e.Rate = want and (3 + 20 * k) or 0 end
+			end
 
 			local t = glowOn and math.clamp((rec.hot - 0.3) / 0.7, 0, 1) or 0
 			if rec.glowParts or t > 0 then setGlow(rec, gun, t) end

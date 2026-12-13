@@ -581,10 +581,13 @@ off, a colour, the numbers above, and the two images.
 ## Barrel heat
 
 Every shot warms the gun that fired it, on each screen (Player/BarrelHeat;
-nothing goes over the network). After a sustained burst, thin smoke curls
-up from the muzzle once the trigger is let go (`cl_barrel_smoke`). A gun
-made to glows dull red to orange through a long burst, and cools back
-(`cl_barrel_glow`):
+nothing goes over the network). After a sustained burst, a thin ribbon of
+smoke trails off the muzzle once the trigger is let go (`cl_barrel_smoke`).
+It's a Trail between two attachments at the muzzle, so it streams behind
+the barrel as you move and look around and wisps while you hold still,
+longer and thicker the hotter the gun got. `cl_barrel_smoke_trail 0` puffs
+particles up from it instead. A gun made to glows dull red to orange
+through a long burst, and cools back (`cl_barrel_glow`):
 
 ```lua
 barrelGlow = true,            -- parts named "Barrel" (any case)
