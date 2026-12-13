@@ -15,6 +15,6 @@
 -- over them as each is drawn (a kind of NPC can set its own: BloodColor).
 
 return {
-	splash = { "", "", "" },   -- splash1.png, splash2.png, splash3.png: one picked at random
-	pool   = "",               -- pool.png
+	splash = { 99037382696147, 79942439879062, 98787478478404 },   -- splash1.png, splash2.png, splash3.png: one picked at random
+	pool   = 126749447961377,                                      -- pool.png
 }

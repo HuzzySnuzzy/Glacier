@@ -408,6 +408,26 @@ function SHAPES.streak(parent, z)
 	end }
 end
 
+-- AN ARC, not a whole ring: brightest on the side facing the light and
+-- fading away round to nothing on the far side, as a lens's halo is.
+-- `depth` is how far the far side fades (1: gone).
+local function ARC(depth)
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.15 * depth),
+		NumberSequenceKeypoint.new(0.6, 0.7 * depth),
+		NumberSequenceKeypoint.new(1, depth),
+	})
+end
+
+-- The rotation that puts a gradient's bright start toward `toward` from `from`
+-- (screen pixels; a UIGradient's Rotation turns clockwise, y down).
+local function facing(from, toward)
+	local d = toward - from
+	if d.Magnitude < 1e-3 then return 0 end
+	return math.deg(math.atan2(-d.Y, -d.X))
+end
+
 -- A ring: a stroked circle, its line as thick as the ring is wide.
 local function strokedRing(parent, z, widthShare, rainbow)
 	local root = round(frame(parent, z))
@@ -426,6 +446,7 @@ local function strokedRing(parent, z, widthShare, rainbow)
 		g.Rotation = 35
 		g.Parent = stroke
 	end
+	local fadeGradient = nil
 	return { inst = root, paint = function(colour, opacity)
 		stroke.Color = rainbow and WHITE or colour
 		stroke.Transparency = 1 - math.clamp(opacity, 0, 1)
@@ -433,6 +454,14 @@ local function strokedRing(parent, z, widthShare, rainbow)
 		root.BackgroundTransparency = 1 - math.clamp(0.06 * opacity, 0, 1)
 	end, size = function(w)
 		stroke.Thickness = math.max(1, w * widthShare)
+	end, aim = function(deg, depth)
+		fadeGradient = fadeGradient or stroke:FindFirstChildOfClass("UIGradient")
+		if not fadeGradient then
+			fadeGradient = Instance.new("UIGradient")
+			fadeGradient.Parent = stroke
+		end
+		fadeGradient.Rotation = deg
+		fadeGradient.Transparency = ARC(depth)
 	end }
 end
 SHAPES.ring = function(parent, z) return strokedRing(parent, z, 0.03) end
@@ -449,9 +478,17 @@ local function sprite(parent, key, z)
 		img.ImageTransparency = 1
 		img.ZIndex = z
 		img.Parent = parent
+		local fadeGradient = nil
 		return { inst = img, paint = function(colour, opacity)
 			img.ImageColor3 = colour
 			img.ImageTransparency = 1 - math.clamp(opacity, 0, 1)
+		end, aim = function(deg, depth)
+			if not fadeGradient then
+				fadeGradient = Instance.new("UIGradient")
+				fadeGradient.Parent = img
+			end
+			fadeGradient.Rotation = deg
+			fadeGradient.Transparency = ARC(depth)
 		end }
 	end
 	return SHAPES[key](parent, z)
@@ -594,6 +631,8 @@ local function drawFlare(src, view, center, intensity, centered)
 		place(ghost, at.X, at.Y, px * style.ghostStretch, px)
 		local tint = style.ghostTint and def.tint:Lerp(style.ghostTint, 0.6) or def.tint
 		ghost.paint(multiply(tint, light), math.clamp(def.alpha * opacity, 0, 0.9))
+		-- A ring ghost is an arc, lit on the side the light is on.
+		if def.shape == "ring" and ghost.aim then ghost.aim(facing(at, src.screen), 0.9) end
 	end
 	-- The rainbow halo, round the middle of the screen, only when you look
 	-- nearly straight at the light.
@@ -603,6 +642,8 @@ local function drawFlare(src, view, center, intensity, centered)
 		local px = view.Y * 0.62
 		place(f.halo, center.X, center.Y, px, px)
 		f.halo.paint(WHITE, opacity * 0.22 * ((centered - 0.75) / 0.25) ^ 2)
+		-- Brightest where it passes nearest the light, gone on the far side.
+		if f.halo.aim then f.halo.aim(facing(center, src.screen), 0.95) end
 	end
 	f.root.Visible = true
 end

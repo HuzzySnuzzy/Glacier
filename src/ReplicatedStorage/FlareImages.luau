@@ -17,11 +17,11 @@
 -- (the rainbow halo is the one in colour).
 
 return {
-	glow   = "",   -- glow.png    the soft round halo round a light
-	star   = "",   -- star.png    starburst rays through it
-	streak = "",   -- streak.png  the long thin line across it
-	ring   = "",   -- ring.png    ghosts as thin circles
-	hex    = "",   -- hex.png     ghosts in the shape of the lens's iris
-	disc   = "",   -- disc.png    soft round ghosts
-	halo   = "",   -- halo.png    the rainbow ring round the middle of the screen
+	glow   = 123412038886388,   -- glow.png    the soft round halo round a light
+	star   = 106836991467301,   -- star.png    starburst rays through it
+	streak = 138773996886732,   -- streak.png  the long thin line across it
+	ring   = 85573293792740,    -- ring.png    ghosts as thin circles
+	hex    = 100099190550334,   -- hex.png     ghosts in the shape of the lens's iris
+	disc   = 130077417784908,   -- disc.png    soft round ghosts
+	halo   = 88722833641998,    -- halo.png    the rainbow ring round the middle of the screen
 }
