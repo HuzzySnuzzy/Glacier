@@ -746,11 +746,11 @@ toggles, what it did fed in at the bottom left, and "Welcome ... Status:
 ... Press ... for the menu" when you spawn. It is a cheat: the server needs
 **`sv_cheats 1`** and **`sv_modmenu 1`**.
 
-- **Open and close:** hold **Aim** and press **Inspect** (right mouse + F;
-  LT + d-pad left). Inspect stands in for the knife those menus opened
-  with, since a gun in Glacier has no knife. `cl_modmenu_combo` (or
-  Settings > Developer > Mod menu) picks Crouch + Inspect or Aim + Use
-  instead; `modmenu` opens it from the console or a bind.
+- **Open and close:** hold **Aim** and press **Melee** (right mouse + V;
+  L2 + R3), as those menus opened with aim + knife. The press doesn't also
+  swing. `cl_modmenu_combo` (or Settings > Developer > Mod menu) picks Aim
+  + Inspect, Crouch + Inspect or Aim + Use instead; `modmenu` opens it from
+  the console or a bind.
 - **Move about:** the arrow keys or the d-pad scroll (hold to keep going),
   Right / Enter / A picks, Left / Backspace / B goes back -- on every row.
   A choice (game speed, colour, side, combo) is a submenu with an entry for

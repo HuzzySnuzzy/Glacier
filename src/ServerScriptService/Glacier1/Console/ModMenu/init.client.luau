@@ -9,11 +9,11 @@
 -- picks, Left (or Backspace, or B) goes back -- always, on every row: a
 -- choice (game speed, the menu's colour) is a submenu of its values.
 --
--- OPENED WITH A COMBO, as those menus were with aim + knife. Glacier has no
--- knife while a gun is out, so Inspect stands in: hold AIM and press
--- INSPECT (right mouse + F; LT + d-pad left). cl_modmenu_combo picks
--- another (crouch+inspect, aim+use); `modmenu` opens it from the console
--- or a bind. The same combo closes it.
+-- OPENED WITH A COMBO, as those menus were: hold AIM and press MELEE (right
+-- mouse + V; L2 + R3) -- the quick melee is the knife. cl_modmenu_combo
+-- picks another (aim+inspect, crouch+inspect, aim+use); `modmenu` opens it
+-- from the console or a bind. The same combo closes it, and the press that
+-- does either is not also a swing.
 --
 -- A CHEAT: it opens only with sv_cheats 1 AND sv_modmenu 1. Everything it
 -- does is an ordinary console command or cvar (god, noclip, give,
@@ -80,11 +80,12 @@ local COLOUR_ORDER = { "white", "black", "grey", "red", "orange", "gold", "green
 
 -- [combo] = { hold, press, holdName, pressName }
 local COMBOS = {
+	["aim+melee"] = { "+attack2", "+melee", "Aim", "Melee" },
 	["aim+inspect"] = { "+attack2", "+lookatweapon", "Aim", "Inspect" },
 	["crouch+inspect"] = { "+duck", "+lookatweapon", "Crouch", "Inspect" },
 	["aim+use"] = { "+attack2", "+use", "Aim", "Use" },
 }
-local COMBO_ORDER = { "aim+inspect", "crouch+inspect", "aim+use" }
+local COMBO_ORDER = { "aim+melee", "aim+inspect", "crouch+inspect", "aim+use" }
 
 local PANEL_W = 360
 local ROW_H = 32
@@ -501,7 +502,7 @@ local Pages = require(script:WaitForChild("Pages"))({
 local function current() return menu.stack[#menu.stack] end
 
 local function comboOf()
-	return COMBOS[tostring(Config.Get("cl_modmenu_combo") or "")] or COMBOS["aim+inspect"]
+	return COMBOS[tostring(Config.Get("cl_modmenu_combo") or "")] or COMBOS["aim+melee"]
 end
 
 local function rowsFit()
@@ -781,8 +782,16 @@ Input.ActionPressed.Event:Connect(function(cmd)
 	local combo = comboOf()
 	if cmd ~= combo[2] or not Input.IsDown(combo[1]) then return end
 	if not menu.isOpen and Input.IsModal() then return end
-	-- The press that opened it is not also an inspect.
+	-- With the menu not allowed here (no sv_cheats / sv_modmenu, or not
+	-- verified), aim + melee is only an aimed swing, and is left alone; the
+	-- other combos still say why the menu will not open.
+	if not menu.isOpen and not allowed() then
+		if cmd ~= "+melee" then toggleMenu() end
+		return
+	end
+	-- The press that opened it is not also an inspect, or a swing.
 	if cmd == "+lookatweapon" then State.inspectRequested = false end
+	if cmd == "+melee" then State.meleeRequested = false end
 	toggleMenu()
 end)
 

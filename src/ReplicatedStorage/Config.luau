@@ -1165,7 +1165,7 @@ Define("sv_host_public", false, FCVAR.REPLICATED)
 -- Inspect by default, Inspect standing in for the knife. A cheat: it opens
 -- only with sv_cheats 1 AND sv_modmenu 1.
 Define("sv_modmenu", false, FCVAR.REPLICATED + FCVAR.CHEAT)    -- the mod menu may be opened (with sv_cheats 1)
-Define("cl_modmenu_combo", "aim+inspect", FCVAR.CLIENT)     -- what opens it: aim+inspect, crouch+inspect, aim+use
+Define("cl_modmenu_combo", "aim+melee", FCVAR.CLIENT)       -- what opens it: aim+melee, aim+inspect, crouch+inspect, aim+use
 Define("cl_modmenu_theme", "cyan", FCVAR.CLIENT)            -- its colour: cyan, red, green, purple, orange, gold, rainbow
 Define("cl_modmenu_side", "right", FCVAR.CLIENT)            -- where it sits: right, left, center
 Define("cl_modmenu_sounds", true, FCVAR.CLIENT)             -- a tick as you scroll, a click as you pick

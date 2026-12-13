@@ -1661,7 +1661,8 @@ section("Checks")
 toggle("mv_debugStops", "Warn on lost speed", "Prints to the console when a collision eats most of your speed.", { needs = DEV })
 toggle("snd_checkAssets", "Check sound IDs", "Tests each sound once; one that will not load plays its fallback, with one warning. Off plays every ID as written.", { keywords = "audio assets fallback" })
 section("Mod menu")
-choice("cl_modmenu_combo", "Opens with", "Hold the first and press the second. Inspect stands in for the knife those menus opened with. The mod menu needs sv_cheats 1 and sv_modmenu 1 on the server.", {
+choice("cl_modmenu_combo", "Opens with", "Hold the first and press the second: aim and the knife (quick melee), as those menus opened. The mod menu needs sv_cheats 1 and sv_modmenu 1 on the server.", {
+	{ label = "Aim + Melee", value = "aim+melee" },
 	{ label = "Aim + Inspect", value = "aim+inspect" },
 	{ label = "Crouch + Inspect", value = "crouch+inspect" },
 	{ label = "Aim + Use", value = "aim+use" },
