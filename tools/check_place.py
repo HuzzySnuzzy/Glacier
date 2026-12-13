@@ -580,7 +580,7 @@ def run_plugin_code_test():
         return [], ["no lua5.1 on PATH -- the plugin's code helpers were not tested"]
     errors = []
     for name in ("test_plugin_code.lua", "test_anim_rig.lua", "test_bulletpath.lua", "test_weapontuning.lua",
-                 "test_chattext.lua"):
+                 "test_chattext.lua", "test_balance.lua"):
         path = os.path.join(ROOT, "tools", name)
         if not os.path.exists(path):
             continue

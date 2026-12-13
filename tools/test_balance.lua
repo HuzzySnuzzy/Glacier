@@ -1,0 +1,84 @@
+-- tools/test_balance.lua: plugin/Balance -- every weapon's numbers as text
+-- and back -- outside Roblox: written, read back unchanged, edited, and the
+-- changes and mistakes found. Run by tools/check_place.py; prints FAIL:
+-- lines.
+--
+--   lua5.1 tools/test_balance.lua <repo root>
+
+local root = arg[1] or "."
+local Balance = dofile(root .. "/plugin/Balance.luau")
+
+local fails = 0
+local function check(cond, what)
+	if not cond then
+		fails = fails + 1
+		print("FAIL: " .. what)
+	end
+end
+
+local ak = { damage = 36, fireRate = 600, isAuto = true, magSize = 30, reloadTime = 2.4,
+	accuracy = { base = 0.0025, moving = 0.05 }, recoil = { scale = 1 }, slot = "primary" }
+local knife = { damage = 40, magSize = math.huge, range = 6 }
+local shotgun = { damage = 12, pellets = 8, fireRate = 70, magSize = 6, reloadTime = 3 }
+
+local text = Balance.Format({
+	{ id = "Glacier1 Base Pack/ak47", stats = ak },
+	{ id = "Glacier1 Base Pack/Knife", stats = knife },
+	{ id = "Zombies/shotgun", stats = shotgun },
+})
+check(text:find(Balance.HEADER, 1, true) == 1, "the text starts with the header")
+check(text:find("Glacier1 Base Pack/ak47: damage=36 fireRate=600 isAuto=true magSize=30 reloadTime=2.4", 1, true) ~= nil,
+	"ak47's line has its numbers in order")
+check(text:find("accuracy.base=0.0025", 1, true) ~= nil, "a field one level down is written")
+check(text:find("magSize=inf", 1, true) ~= nil, "math.huge is written as inf")
+check(not text:find("slot=", 1, true), "a string field is not written")
+check(text:find("# dps 360", 1, true) ~= nil, "the note works out damage a second")
+
+-- Read back as written: nothing changes.
+local entries, problems = Balance.ParseText(text)
+check(#entries == 3, ("three weapon lines read back (got %d)"):format(#entries))
+check(#problems == 0, ("no problems reading it back (got %d)"):format(#problems))
+local byId = {}
+for _, e in ipairs(entries) do byId[e.id] = e end
+local stats = { ["Glacier1 Base Pack/ak47"] = ak, ["Glacier1 Base Pack/Knife"] = knife, ["Zombies/shotgun"] = shotgun }
+for id, e in pairs(byId) do
+	check(#Balance.Diff(stats[id], e.values) == 0, id .. " reads back with nothing to change")
+end
+check(byId["Glacier1 Base Pack/Knife"].values.magSize == math.huge, "inf reads back as math.huge")
+
+-- Edited, inside a script's long comment, with a mistake or two.
+local edited = "--[==[\n" .. text
+	:gsub("damage=36", "damage=30")
+	:gsub("reloadTime=2.4", "reloadTime=2")
+	:gsub("Zombies/shotgun: damage=12", "Zombies/shotgun: damage=14 dmg=99 pellets=lots")
+	.. "\nNope/missing: damage=1\n]==]\nreturn nil\n"
+entries, problems = Balance.ParseText(edited)
+byId = {}
+for _, e in ipairs(entries) do byId[e.id] = e end
+local diff = Balance.Diff(ak, byId["Glacier1 Base Pack/ak47"].values)
+local changed = {}
+for _, d in ipairs(diff) do changed[d.path] = d end
+check(#diff == 2, ("ak47: two changes (got %d)"):format(#diff))
+check(changed.damage and changed.damage.from == 36 and changed.damage.to == 30, "ak47: damage 36 > 30")
+check(changed.reloadTime and changed.reloadTime.to == 2, "ak47: reloadTime 2.4 > 2")
+local sg = Balance.Diff(shotgun, byId["Zombies/shotgun"].values)
+check(#sg == 1 and sg[1].path == "damage" and sg[1].to == 14, "shotgun: only its damage changes")
+local saw = { field = false, value = false }
+for _, p in ipairs(problems) do
+	if p.text:find("dmg is not a field", 1, true) then saw.field = true end
+	if p.text:find("pellets=lots", 1, true) then saw.value = true end
+end
+check(saw.field, "an unknown field is reported")
+check(saw.value, "a value that isn't a number is reported")
+check(byId["Nope/missing"] ~= nil, "a line for a weapon that isn't there is still read (the tab reports it)")
+
+-- Adding a field the weapon doesn't have yet.
+local add = Balance.Diff(ak, { pellets = 2, isAuto = false })
+check(#add == 2, "adding pellets and turning off isAuto are two changes")
+
+-- Written as source.
+check(Balance.Literal(math.huge) == "math.huge", "inf is written as math.huge in a module")
+check(Balance.Literal(2.5) == "2.5" and Balance.Literal(30) == "30" and Balance.Literal(true) == "true",
+	"numbers and booleans are written as Lua")
+
+print(("balance: %d failure%s"):format(fails, fails == 1 and "" or "s"))

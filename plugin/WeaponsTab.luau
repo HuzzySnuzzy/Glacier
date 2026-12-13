@@ -45,6 +45,8 @@ local BulletScopeTools = require(script.Parent.BulletScopeTools)
 local MuzzleTools = require(script.Parent.MuzzleTools)
 local ScenePreview = require(script.Parent.ScenePreview)
 local ShotTest = require(script.Parent.ShotTest)
+local Balance = require(script.Parent.Balance)
+local History = require(script.Parent.History)
 
 local WeaponsTab = {}
 
@@ -324,6 +326,207 @@ local function setField(module, path, literal)
 	if not new then return false, why end
 	if new == text then return true end
 	return writeModule(module, nil, nil, new, module.Name .. "." .. path)
+end
+
+
+--=====================================================================
+-- BALANCE: every pack's weapons, as text (plugin/Balance)
+--=====================================================================
+-- Write: every weapon's numbers into one script (ServerStorage.
+-- GlacierWeaponBalance), a line a weapon, and open it -- copy it out (say,
+-- to an assistant to balance), paste the edited lines back over it.
+-- Check: what the lines would change. Apply: change them, one Ctrl+Z.
+
+local BALANCE_SCRIPT = "GlacierWeaponBalance"
+
+-- Every weapon module: [id] = module, and the ids in order. id: pack/name.
+local function balanceTargets()
+	local byId, order = {}, {}
+	local function from(folder, where)
+		if not folder then return end
+		for _, d in ipairs(folder:GetDescendants()) do
+			if d:IsA("ModuleScript") and not d:FindFirstAncestorWhichIsA("ModuleScript") then
+				local id = where .. "/" .. d.Name
+				if not byId[id] then
+					byId[id] = d
+					table.insert(order, id)
+				end
+			end
+		end
+	end
+	for _, root in ipairs(packRoots()) do from(root:FindFirstChild("Weapons"), root.Name) end
+	from(ReplicatedStorage:FindFirstChild("Weapons"), "ReplicatedStorage")
+	return byId, order
+end
+
+-- Its numbers: loaded, or -- one that won't load on its own -- as written.
+local function balanceStats(module)
+	local stats = loadStats(module)
+	if stats then return stats end
+	local text = CodeIndex.SourceOf(module) or ""
+	local parsed = WeaponSource.Parse(text)
+	if not parsed then return nil end
+	local t = {}
+	for _, f in ipairs(Balance.FIELDS) do
+		local e = parsed.fields[f[1]]
+		if e and e.valueEnd >= e.valueStart then
+			local written = string.match(string.sub(text, e.valueStart, e.valueEnd), "^%s*(.-)%s*$")
+			local v = Balance.Parse1(written)
+			if v ~= nil then
+				local a, b = string.match(f[1], "^([^%.]+)%.(.+)$")
+				if a then
+					t[a] = type(t[a]) == "table" and t[a] or {}
+					t[a][b] = v
+				else
+					t[f[1]] = v
+				end
+			end
+		end
+	end
+	return t
+end
+
+local function balanceScript(make)
+	local ServerStorage = game:GetService("ServerStorage")
+	local s = ServerStorage:FindFirstChild(BALANCE_SCRIPT)
+	if not s and make then
+		s = Instance.new("ModuleScript")
+		s.Name = BALANCE_SCRIPT
+		s.Parent = ServerStorage
+	end
+	return s
+end
+
+local function writeBalance()
+	local byId, order = balanceTargets()
+	local entries, failed = {}, {}
+	for _, id in ipairs(order) do
+		local stats = balanceStats(byId[id])
+		if stats then
+			table.insert(entries, { id = id, stats = stats })
+		else
+			table.insert(failed, id)
+		end
+	end
+	local text = Balance.Format(entries)
+	local source = "--[==[\n" .. text .. "\n]==]\nreturn nil\n"
+	local script = balanceScript(true)
+	local ok = pcall(function()
+		game:GetService("ScriptEditorService"):UpdateSourceAsync(script, function() return source end)
+	end)
+	if not ok then ok = pcall(function() script.Source = source end) end
+	if ok and plugin then pcall(function() plugin:OpenScript(script) end) end
+	state.balanceReport = {
+		lines = {
+			ok and ("Wrote %d weapons to ServerStorage.%s and opened it: Ctrl+A, Ctrl+C to copy it out."):format(#entries, BALANCE_SCRIPT)
+				or "Studio would not let the script be written.",
+		},
+		bad = failed,
+	}
+end
+
+-- What the script's lines would change: { changes = { { module, id, diff } }, problems }.
+local function readBalance()
+	local script = balanceScript(false)
+	if not script then return nil, ("No %s yet: press Write first."):format(BALANCE_SCRIPT) end
+	local text = CodeIndex.SourceOf(script) or script.Source
+	local entries, problems = Balance.ParseText(text)
+	if #entries == 0 then return nil, "No weapon lines in it (pack/weapon: field=value ...)." end
+	local byId = balanceTargets()
+	local out = {}
+	local lowerIds = {}
+	for id, module in pairs(byId) do lowerIds[id:lower()] = module end
+	for _, e in ipairs(entries) do
+		local module = byId[e.id] or lowerIds[e.id:lower()]
+		if not module then
+			table.insert(problems, { line = e.line, text = ("%s: no such weapon here"):format(e.id) })
+		else
+			local stats = balanceStats(module)
+			local diff = stats and Balance.Diff(stats, e.values) or {}
+			if #diff > 0 then table.insert(out, { module = module, id = e.id, diff = diff }) end
+		end
+	end
+	return { changes = out, problems = problems }
+end
+
+local function describeChanges(result)
+	local lines = {}
+	local count = 0
+	for _, c in ipairs(result.changes) do
+		local parts = {}
+		for _, d in ipairs(c.diff) do
+			count = count + 1
+			table.insert(parts, ("%s %s > %s"):format(d.path, tostring(Balance.Value(d.from) or "unset"), Balance.Value(d.to)))
+		end
+		table.insert(lines, c.id .. ": " .. table.concat(parts, ", "))
+	end
+	return lines, count
+end
+
+local function applyBalance()
+	local result, why = readBalance()
+	if not result then
+		state.balanceReport = { lines = { why }, bad = {} }
+		return
+	end
+	local written, fields, bad = 0, 0, {}
+	local token = History.Begin("Glacier: weapon balance")
+	for _, c in ipairs(result.changes) do
+		local text = CodeIndex.SourceOf(c.module) or ""
+		local new = text
+		for _, d in ipairs(c.diff) do
+			local t, err = WeaponSource.Set(new, d.path, Balance.Literal(d.to))
+			if t then
+				new = t
+				fields = fields + 1
+			else
+				table.insert(bad, ("%s: %s (%s)"):format(c.id, d.path, tostring(err)))
+			end
+		end
+		if new ~= text then
+			local ok = writeModule(c.module, nil, nil, new, c.id .. " balance")
+			if ok then written = written + 1 else table.insert(bad, c.id .. ": could not be written") end
+		end
+	end
+	History.Finish(token, true)
+	for _, p in ipairs(result.problems) do table.insert(bad, ("line %d: %s"):format(p.line, p.text)) end
+	state.balanceReport = {
+		lines = { ("Applied %d change%s to %d weapon%s (one Ctrl+Z undoes it all)."):format(
+			fields, fields == 1 and "" or "s", written, written == 1 and "" or "s") },
+		bad = bad,
+	}
+end
+
+local function balanceSection(body, ctx)
+	local sec = UI.Section(body, "Balance: every pack's weapons", true)
+	UI.Label(sec, "Every weapon's numbers as text, a line a weapon. Write puts them in a script and opens it: copy it out (to balance it yourself, or have it balanced), paste the edited lines back over it, then Check and Apply.", { dim = true, small = true })
+	local r = UI.Row(sec)
+	UI.Button(r, "Write and open", function()
+		writeBalance()
+		ctx.rebuild()
+	end, { width = 130 })
+	UI.Button(r, "Check", function()
+		local result, why = readBalance()
+		if not result then
+			state.balanceReport = { lines = { why }, bad = {} }
+		else
+			local lines, count = describeChanges(result)
+			table.insert(lines, 1, count == 0 and "Nothing would change." or ("%d change%s:"):format(count, count == 1 and "" or "s"))
+			local bad = {}
+			for _, p in ipairs(result.problems) do table.insert(bad, ("line %d: %s"):format(p.line, p.text)) end
+			state.balanceReport = { lines = lines, bad = bad }
+		end
+		ctx.rebuild()
+	end, { width = 80, kind = "plain" })
+	UI.Button(r, "Apply", function()
+		applyBalance()
+		ctx.rebuild()
+	end, { width = 80, kind = "go" })
+	local report = state.balanceReport
+	if report then
+		for _, line in ipairs(report.lines or {}) do UI.Label(sec, line, { small = true }) end
+		for _, line in ipairs(report.bad or {}) do UI.Label(sec, line, { small = true, color = "ErrorText" }) end
+	end
 end
 
 --=====================================================================
@@ -2045,6 +2248,7 @@ function WeaponsTab.Render(body, ctx, mode)
 	else
 		newWeaponSection(body, ctx)
 		ammoSection(body, ctx)
+		balanceSection(body, ctx)
 	end
 end
 
