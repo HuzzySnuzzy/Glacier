@@ -480,6 +480,7 @@ local Effects = require(script:WaitForChild("Effects"))({
 	plr = plr, positionOf = positionOf, scrollCue = scrollCue, text = text, ui = ui,
 })
 local Mods, VISIONS, VISION_ORDER, setProMod = Effects.Mods, Effects.VISIONS, Effects.VISION_ORDER, Effects.setProMod
+local setUfo = Effects.setUfo
 
 -- The open state: its page stack, the keys it holds, where the list is scrolled.
 local menu = { isOpen = false, stack = {}, claims = {}, held = nil, repeatAt = 0, top = 1, visible = 8 }
@@ -492,6 +493,7 @@ local Pages = require(script:WaitForChild("Pages"))({
 	action = action, choice = choice, cvarNumber = cvarNumber, defaultOf = defaultOf, exec = exec, feed = feed,
 	givables = givables, heldClass = heldClass, levelOf = levelOf, list = list, myLevel = myLevel, myPuppet = myPuppet,
 	paintPanel = paintPanel, plr = plr, positionOf = positionOf, say = say, server = server, setProMod = setProMod,
+	setUfo = setUfo, Input = Input,
 	setpos = setpos, splitAttribute = splitAttribute, sub = sub, toggle = toggle, ui = ui, menu = menu,
 })
 

@@ -739,12 +739,16 @@ function Physics.Step(deltaTime)
 	-- Bypasses every collision stage entirely, exactly as Source does. Vertical
 	-- comes from jump/duck rather than view pitch, since wishDir is already
 	-- flattened by the time it reaches us.
-	if State.noclip then
+	-- UFO (the mod menu's: its key, the grenade's, held): the same, flying
+	-- the way you look as well; let go and you drop from where you are.
+	if State.noclip or State.ufoFlying then
 		local speed = (Config.sv_noclipspeed or 45) * (State.isWalking and 0.25 or 1)
 		local wish = State.wishDir or Vector3.zero
 		local move = Vector3.new(wish.X, 0, wish.Z)
 		if move.Magnitude > 1 then move = move.Unit end
 		move = move + Vector3.new(0, (State.spaceHeld and 1 or 0) - (State.cIsHeld and 1 or 0), 0)
+		local cam = workspace.CurrentCamera
+		if State.ufoFlying and cam then move = move + cam.CFrame.LookVector end
 
 		vel = move.Magnitude > 0.01 and move.Unit * speed or Vector3.zero
 		pos = pos + vel * deltaTime

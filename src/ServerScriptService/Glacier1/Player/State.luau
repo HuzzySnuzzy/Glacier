@@ -55,6 +55,8 @@ return {
 	sprintDry = false,     -- ran out: no sprint until some comes back and the key is pressed again
 	isCrouching = false,
 	isProne = false,
+	ufoMode = false,         -- the mod menu's UFO mode: the grenade key flies you (Effects)
+	ufoFlying = false,       -- ...and it is held right now (Physics flies as noclip, the way you look)
 	isDowned = false,        -- the Downed attribute (a game mode's last stand): on your back (Physics, Visuals)
 	padDuckHeld = false,     -- a controller's crouch is down (Input); held long enough it goes prone
 	padDuckAt = 0,

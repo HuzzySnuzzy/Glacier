@@ -446,7 +446,10 @@ Define("sv_aimassist_range", 300, FCVAR.REPLICATED) -- studs
 -- alone only holds while sv_cheats is 0.
 Define("cl_standingCamHeight", 2, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("cl_crouchingCamHeight", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
-Define("cl_proneCamHeight", 0, FCVAR.REPLICATED + FCVAR.CHEAT)
+Define("cl_proneCamHeight", 0.6, FCVAR.REPLICATED + FCVAR.CHEAT)   -- above the prone hull's middle (downed sits 0.7 higher)
+-- LYING DOWN the arms in view are raised this far (studs), eased in: at a
+-- prone eye their usual place, 1.5 under it, is in the floor.
+Define("vm_proneLift", 0.9, FCVAR.CLIENT)
 -- The eye at the body's head, in whatever pose is playing, rather than at the
 -- fixed heights above -- so crouching lowers the view as far as the head
 -- goes. mv_camHeadOffset is studs above the head's centre (eye level).

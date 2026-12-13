@@ -37,7 +37,27 @@ return function(ctx)
 		unfair = false, aimAt = "Head", autoShoot = false, adsOnly = true,
 		wallhack = false, espBoxes = false, espNames = false,
 		showFps = false, showCoords = false, vision = "default", proMod = false,
+		ufo = false,
 	}
+
+	-- ---- UFO mode ----
+	-- On, the grenade key (G; R1) is the UFO: held, you fly the way you
+	-- look, through anything (Physics, State.ufoFlying); let go and you drop
+	-- from where you are. It throws no grenade while UFO mode is on
+	-- (Throwables reads State.ufoMode). Off the moment cheats are.
+	local function ufoStep()
+		local on = Mods.ufo and allowed()
+		if State.ufoMode ~= on then State.ufoMode = on end
+		local flying = on and Input.IsDown("+grenade") and State.playerBody ~= nil
+		if State.ufoFlying and not flying then
+			State.velocity = Vector3.zero   -- a stop, not a fling
+		end
+		State.ufoFlying = flying
+	end
+	local function setUfo(on)
+		Mods.ufo = on == true
+		ufoStep()
+	end
 
 	local function fxFolder()
 		local f = Workspace:FindFirstChild("ModMenuFX")
@@ -625,6 +645,7 @@ return function(ctx)
 	end
 
 	RunService.RenderStepped:Connect(function(dt)
+		ufoStep()
 		infoStep(dt)
 		tickerStep(dt)
 		orbitStep(dt)
@@ -646,7 +667,7 @@ return function(ctx)
 	end
 
 	return {
-		Mods = Mods, VISIONS = VISIONS, VISION_ORDER = VISION_ORDER, setProMod = setProMod,
+		Mods = Mods, VISIONS = VISIONS, VISION_ORDER = VISION_ORDER, setProMod = setProMod, setUfo = setUfo,
 		fireworks = fireworks, bloodFountain = bloodFountain, lightning = lightning, orbit = orbit,
 		showMessage = showMessage, playKey = playKey, blind = blind, quake = quake,
 	}

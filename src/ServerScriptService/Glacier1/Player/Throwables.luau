@@ -339,7 +339,8 @@ function Throwables.Init()
 
 	-- G from anything in your hands.
 	Input.ActionPressed.Event:Connect(function(cmd)
-		if cmd == "+grenade" and not Input.IsModal() then begin("key") end
+		-- (Not in the mod menu's UFO mode: there the key flies you.)
+		if cmd == "+grenade" and not Input.IsModal() and not State.ufoMode then begin("key") end
 	end)
 
 	-- Cooked too long: it went off in your hand.

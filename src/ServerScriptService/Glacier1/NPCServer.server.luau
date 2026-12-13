@@ -1576,6 +1576,13 @@ local function think(npc, now, dt)
 	else
 		seen, point, dist = perceiveSight(npc, now, dt)
 	end
+	-- ARM'S LENGTH for a melee NPC is along the ground, from its middle: a
+	-- player lying prone at its feet is in reach, though their torso is
+	-- four studs below its eyes (and so never was).
+	if seen and point and dist and not npc.stats then
+		local fromRoot = point - (npc.pos + Vector3.new(0, rootHeight(npc), 0))
+		if math.abs(fromRoot.Y) <= 4 then dist = math.min(dist, flat(fromRoot).Magnitude) end
+	end
 
 	if seen then
 		-- THE REACTION is to SEEING them, not to knowing of them: being shot

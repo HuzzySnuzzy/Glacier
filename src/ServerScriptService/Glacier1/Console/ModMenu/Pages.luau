@@ -108,9 +108,20 @@ return function(ctx)
 			selfFlag("No Recoil", "NoRecoil"),
 			selfFlag("No Spread", "NoSpread"),
 			selfFlag("Rapid Fire", "RapidFire"),
-			toggle("No Clip / UFO Mode", function() return State.noclip == true end, function(on)
+			toggle("No Clip", function() return State.noclip == true end, function(on)
 				exec("noclip")
+				say("No Clip", on)
+			end),
+			-- Hold the grenade key to fly the way you look (Effects: UFO).
+			toggle("UFO Mode", function() return Mods.ufo == true end, function(on)
+				ctx.setUfo(on)
 				say("UFO Mode", on)
+				if on then
+					local keys = ctx.Input.GetKeysFor("+grenade")
+					local names = {}
+					for _, k in ipairs(keys) do table.insert(names, string.upper(k)) end
+					feed(("Hold %s to fly"):format(#names > 0 and table.concat(names, " / ") or "the grenade key"))
+				end
 			end),
 			selfFlag("Invisible", "Invisible"),
 			selfScale("Super Speed", "ModSpeed", times({ 1, 2, 5, 10 })),

@@ -1876,6 +1876,13 @@ local function updateViewmodel(viewPunch, deltaTime)
 	if typeof(own) == "Vector3" then own = CFrame.new(own) end
 	if typeof(own) == "CFrame" then offset = offset * own end
 
+	-- LYING DOWN (prone, downed): the eye is a stud or two off the floor, and
+	-- the arms in their usual place under it would be buried in it -- raised
+	-- into view (vm_proneLift), eased in and out.
+	local liftWant = (State.isProne or State.isDowned) and (tonumber(Config.vm_proneLift) or 0.9) or 0
+	State.vmLift = (State.vmLift or 0) + (liftWant - (State.vmLift or 0)) * (1 - math.exp(-8 * deltaTime))
+	if State.vmLift > 0.001 then offset = CFrame.new(0, State.vmLift, 0) * offset end
+
 	-- QUICK MELEE with no Melee animation of its own: the gun shoved forward
 	-- and across in a short swipe, and back (Player/Weapons starts it).
 	local meleeOffset = CFrame.identity
@@ -2317,7 +2324,8 @@ function Visuals.Update(deltaTime)
 	local proneH  = Config.cl_proneCamHeight * bodyScale
 	local targetCamHeight
 	if lying then
-		targetCamHeight = proneH
+		-- Downed sits propped up: a little higher than prone.
+		targetCamHeight = State.isDowned and (proneH + 0.7 * bodyScale) or proneH
 	else
 		targetCamHeight = standH + (duckH - standH) * (State.duckFraction or 0)
 		-- Not through a scope: the head sways with every idle and breath,
