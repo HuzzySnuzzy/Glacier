@@ -752,6 +752,7 @@ on the legacy chat says so once in the console and leaves T quiet.
 | `^W` | wave | `^S` | shake |
 | `^P` | pulse | `^B` | blink |
 | `^T` | types itself out | `^N` | back to plain |
+| `^#rrggbb` | any colour, by its hex (`^#ff9640`) | | |
 
 They stack (`^R^W` is a rainbow wave) until `^N`, and `^^` is a caret.
 `sv_chat_codes` sets what everyone may use: 2 colours and effects, 1

@@ -3,8 +3,9 @@
 -- Shown while the Zombies game mode runs (ReplicatedStorage's ZombiesActive):
 --   bottom left   the round, big, and how many are left in it -- above the
 --                 engine's health, never over it
---   bottom right  your points (and everyone else's above), with each gain
---                 or spend floating up beside them -- above the ammo
+--   bottom right  your points (and everyone else's above, each name in its
+--                 colour), every gain bursting off the score it went to --
+--                 yours and each teammate's -- above the ammo
 --   above them    your perks
 --   over heads    everyone else's name, and the companion's (red when down)
 --   the lobby     before a game (and after game over): the Lobby module,
@@ -136,7 +137,7 @@ function Client.Start(ctx)
 		Size = UDim2.fromScale(1, 1), TextSize = 30, TextColor3 = GOLD, Text = "0",
 	})
 	local others = make("Frame", gui, {
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR - 52), Size = UDim2.fromOffset(190, 120),
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR - 52), Size = UDim2.fromOffset(300, 200),
 		BackgroundTransparency = 1,
 	})
 	make("UIListLayout", others, {
@@ -358,19 +359,57 @@ function Client.Start(ctx)
 		end)
 	end
 
-	-- Each gain or spend floats up beside the points.
-	local function float(n)
-		local text = (n > 0 and "+" or "") .. tostring(n)
-		local l = label(gui, {
-			AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(90, 26), TextSize = 22,
-			Position = UDim2.new(1, -220 + math.random(-12, 12), 1, -HUD_CLEAR - 8 - math.random(0, 10)),
-			TextColor3 = n > 0 and GOLD or BAD, Text = text, TextXAlignment = Enum.TextXAlignment.Right,
+	-- POINTS BURSTING OFF THE SCORE, as Call of Duty's do: each gain flies
+	-- out to the left of the score it went to -- yours, and every
+	-- teammate's -- in a little arc, swelling as it leaves and shrinking as
+	-- it fades. The bigger the gain the bigger and brighter (a hundred and up
+	-- glows); a spend drops away in red. `x`: where it starts, from the left
+	-- of `host`.
+	local POP_FONT = Enum.Font.Oswald
+	local pops = {}
+	local function pop(host, n, x)
+		n = math.floor(tonumber(n) or 0)
+		if n == 0 or not (host and host.Parent) then return end
+		local a = math.abs(n)
+		local size = a >= 100 and 30 or (a >= 50 and 25 or (a >= 20 and 22 or 19))
+		local l = label(host, {
+			AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(140, size + 8), TextSize = size,
+			Font = POP_FONT, Text = (n > 0 and "+" or "") .. tostring(n), ZIndex = 5,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = n < 0 and BAD or (a >= 100 and Color3.fromRGB(255, 246, 180) or GOLD),
+			TextStrokeColor3 = (n > 0 and a >= 100) and Color3.fromRGB(210, 90, 0) or Color3.new(0, 0, 0),
+			TextStrokeTransparency = 0.15, Position = UDim2.new(0, x or -6, 0.5, 0),
 		})
-		local goal = l.Position + UDim2.fromOffset(-math.random(10, 40), -math.random(40, 70))
-		TweenService:Create(l, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Position = goal, TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		task.delay(1, function() l:Destroy() end)
+		local gain = n > 0
+		table.insert(pops, {
+			label = l, scale = make("UIScale", l, { Scale = 0.3 }), t0 = os.clock(),
+			dur = a >= 100 and 1.15 or 0.95, x0 = x or -6,
+			dx = -math.random(55, 105) * (a >= 100 and 1.25 or 1),
+			dy = gain and math.random(-32, 16) or math.random(22, 40),
+			arc = gain and -math.random(14, 30) or 4,
+			spin = math.random(-10, 10),
+		})
 	end
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		for i = #pops, 1, -1 do
+			local p = pops[i]
+			local t = (now - p.t0) / p.dur
+			if t >= 1 or not p.label.Parent then
+				p.label:Destroy()
+				table.remove(pops, i)
+			else
+				local e = 1 - (1 - t) ^ 2
+				p.label.Position = UDim2.new(0, p.x0 + p.dx * e, 0.5, p.dy * e + p.arc * 4 * t * (1 - t))
+				p.label.Rotation = p.spin * t
+				p.scale.Scale = t < 0.12 and (0.3 + t / 0.12)
+					or (t < 0.3 and (1.3 - 0.3 * (t - 0.12) / 0.18) or (1 - 0.15 * (t - 0.3) / 0.7))
+				local fade = t < 0.5 and 0 or (t - 0.5) / 0.5
+				p.label.TextTransparency = fade
+				p.label.TextStrokeTransparency = 0.15 + 0.85 * fade
+			end
+		end
+	end)
 
 	-- ---- kept current ----
 	local shownRound = -1
@@ -400,7 +439,8 @@ function Client.Start(ctx)
 		make("UICorner", t, { CornerRadius = UDim.new(0, 6) })
 		make("UIStroke", t, { Color = stroke or Color3.new(1, 1, 1), Thickness = 1.5, Transparency = image and 1 or 0.3 })
 		if image then
-			make("ImageLabel", t, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = image, ScaleType = Enum.ScaleType.Fit })
+			local pic = make("ImageLabel", t, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = image, ScaleType = Enum.ScaleType.Fit })
+			make("UICorner", pic, { CornerRadius = UDim.new(0, 6) })
 		else
 			local initials = ""
 			for word in string.gmatch(name, "%a+") do initials = initials .. string.sub(word, 1, 1) end
@@ -433,35 +473,114 @@ function Client.Start(ctx)
 		end
 	end
 
-	-- Everyone else's points -- and the companion's (ZombiesBot: "name|points|state") --
-	-- red while they are down.
+	-- EVERYONE ELSE'S POINTS, a row each over yours -- players in their
+	-- colour (the one over their heads), the crew (ZombiesBot:
+	-- "name|points|state|rrggbb") with its tag in Glacier's blue and the name
+	-- in its own; red while they are down, grey while they are out. Rows are
+	-- kept, so a gain bursts off the row it went to.
+	local rows = {}   -- [key] = { frame, bar, name, pts, n }
+	local ROW_W, PTS_W, GAP = 280, 64, 10
+	local TAG_HEX = "#8fdcff"
+	local function hexOf(c)
+		return ("#%02x%02x%02x"):format(math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+	end
+	local function esc(t)
+		return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+	end
+	local function rowFor(key)
+		local r = rows[key]
+		if r and r.frame.Parent then return r end
+		local frame = make("Frame", others, { Size = UDim2.fromOffset(ROW_W, 22), BackgroundTransparency = 1, Name = key })
+		r = {
+			frame = frame,
+			bar = make("Frame", frame, {
+				AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(3, 18),
+				BorderSizePixel = 0,
+			}),
+			pts = label(frame, {
+				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, PTS_W, 1, 0),
+				TextSize = 17, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromRGB(240, 230, 200),
+			}),
+			name = label(frame, {
+				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8 - PTS_W - GAP, 0, 0),
+				Size = UDim2.new(0, ROW_W - PTS_W - GAP - 12, 1, 0), TextSize = 16, RichText = true,
+				TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
+			}),
+		}
+		rows[key] = r
+		return r
+	end
+	local function setRow(key, order, nameRich, colour, n, down, out)
+		local r = rowFor(key)
+		r.frame.LayoutOrder = order
+		r.name.Text = nameRich .. (down and '  <font color="#ff5a50">DOWN</font>' or "")
+		r.name.TextColor3 = down and BAD or (out and Color3.fromRGB(140, 130, 120) or colour)
+		r.bar.BackgroundColor3 = down and BAD or colour
+		r.bar.BackgroundTransparency = out and 0.7 or 0
+		r.pts.Text = tostring(n)
+		r.pts.TextColor3 = out and Color3.fromRGB(140, 130, 120) or Color3.fromRGB(240, 230, 200)
+		-- A gain or a spend since it was last drawn: off the left of its name.
+		if r.n ~= nil and n ~= r.n then
+			local x = ROW_W - 8 - PTS_W - GAP - math.min(r.name.TextBounds.X, ROW_W - PTS_W - GAP - 12) - 6
+			pop(r.frame, n - r.n, x)
+		end
+		r.n = n
+	end
 	local function paintOthers()
-		for _, c in ipairs(others:GetChildren()) do
-			if c:IsA("TextLabel") then c:Destroy() end
-		end
+		local seen = {}
+		local order = 0
+		-- Players, in the order they are in the game (their colours too).
 		local i = 0
-		local function line(name, n, down, out)
-			i += 1
-			label(others, {
-				Size = UDim2.fromOffset(190, 20), TextSize = 16, LayoutOrder = i,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				TextColor3 = down and BAD or (out and Color3.fromRGB(140, 130, 120) or Color3.fromRGB(230, 220, 190)),
-				Text = ("%s%s  %d"):format(name, down and "  DOWN" or "", n),
-			})
-		end
 		for _, p in ipairs(Players:GetPlayers()) do
 			local n = p:GetAttribute("ZombiePoints")
-			if p ~= plr and type(n) == "number" then line(p.DisplayName, n, p:GetAttribute("Downed") == true, false) end
+			if type(n) == "number" then
+				i += 1
+				if p ~= plr then
+					order += 1
+					local key = "p" .. p.UserId
+					seen[key] = true
+					local colour = NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1]
+					setRow(key, order, esc(p.DisplayName), colour, n, p:GetAttribute("Downed") == true, false)
+				end
+			end
 		end
-		-- The crew: "Name|points|state;Name|points|state".
+		-- The crew.
 		local raw = ReplicatedStorage:GetAttribute("ZombiesBot")
 		if type(raw) == "string" then
 			for entry in string.gmatch(raw, "[^;]+") do
-				local name, n, state = string.match(entry, "^(.-)|(%d+)|(%a*)$")
-				if name then line(name, tonumber(n) or 0, state == "down", state == "out") end
+				local name, n, state, hex = string.match(entry, "^(.-)|(%d+)|(%a*)|?(%x*)$")
+				if name then
+					order += 1
+					local key = "c" .. name
+					seen[key] = true
+					local colour = NAME_BOT
+					if #hex == 6 then
+						colour = Color3.fromRGB(tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16))
+					end
+					local tag, rest = string.match(name, "^(%[[^%]]+%])%s+(.+)$")
+					local rich = tag and ('<font color="%s">%s</font> <font color="%s">%s</font>'):format(
+						TAG_HEX, esc(tag), hexOf(colour), esc(rest)) or esc(name)
+					if state == "down" or state == "out" then rich = esc(name) end
+					setRow(key, order, rich, colour, tonumber(n) or 0, state == "down", state == "out")
+				end
+			end
+		end
+		for key, r in pairs(rows) do
+			if not seen[key] then
+				r.frame:Destroy()
+				rows[key] = nil
 			end
 		end
 	end
+	-- At once on a change, so each gain bursts off as it comes.
+	local function watchPlayer(p)
+		if p == plr then return end
+		p:GetAttributeChangedSignal("ZombiePoints"):Connect(paintOthers)
+		p:GetAttributeChangedSignal("Downed"):Connect(paintOthers)
+	end
+	for _, p in ipairs(Players:GetPlayers()) do watchPlayer(p) end
+	Players.PlayerAdded:Connect(watchPlayer)
+	ReplicatedStorage:GetAttributeChangedSignal("ZombiesBot"):Connect(paintOthers)
 
 	-- ---- names over heads ----
 	local nameFolder = Instance.new("Folder")
@@ -611,7 +730,7 @@ function Client.Start(ctx)
 		local remote = ReplicatedStorage:WaitForChild("ZombiesEvent", math.huge)
 		remote.OnClientEvent:Connect(function(what, a, b, c, d)
 			if what == "points" then
-				float(tonumber(a) or 0)
+				pop(pointsBox, tonumber(a) or 0, -8)
 			elseif what == "round" then
 				announce(("Round %d"):format(tonumber(a) or 0), "They're coming")
 				cue(CUE.round)

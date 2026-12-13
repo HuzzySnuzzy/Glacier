@@ -86,6 +86,10 @@ end
 local function colourOf(key, teamColour)
 	if key == nil then return nil end
 	if key == "8" then return teamColour or NO_TEAM end
+	if string.sub(key, 1, 1) == "#" then
+		local r, g, b = tonumber(string.sub(key, 2, 3), 16), tonumber(string.sub(key, 4, 5), 16), tonumber(string.sub(key, 6, 7), 16)
+		return (r and g and b) and Color3.fromRGB(r, g, b) or nil
+	end
 	local c = ChatText.COLOURS[key]
 	return c and Color3.fromRGB(c[1], c[2], c[3]) or nil
 end

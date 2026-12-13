@@ -136,7 +136,7 @@ starting pistol. It's the NPC kind `zombies_survivor` (dress it in Dev
 Tools' NPCs tab). Each has its own name behind the crew's tag, `[GLCR]`
 (Glacier; `sv_zombies_bot_tag`), "[GLCR] Voss", "[GLCR] Harlow", and its own
 colour: over its head the tag is in Glacier's blue and the name in its
-colour; in chat the tag is cyan and the name the team's red. One back from
+colour; in chat and on the points the tag is blue and the name its own colour. One back from
 bleeding out keeps its name and colour. `sv_zombies_bot_name` set names
 them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
 
@@ -224,8 +224,13 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
 | A kill with a melee | 130 |
 | A board put back | 10 (500 a round at most) |
 
-The HUD shows your points bottom right, with each gain or spend floating up
-beside them. Everyone else's points are listed above yours. Everyone
+The HUD shows your points bottom right, and everyone else's above yours,
+a row each, every name in its colour (a soldier's tag in Glacier's blue,
+its name in its own colour; red while down, grey while out). Every gain
+bursts off the score it went to -- yours and each teammate's, as in Call
+of Duty's zombies: out to the left in a little arc, swelling as it leaves
+and shrinking as it fades, bigger and brighter the more it is (a hundred
+and up glows orange); a spend drops away in red. Everyone
 else's name floats over their head, as in Call of Duty's zombies, in a
 colour of their own (white, blue, yellow, green, by the order they're in
 the game), and the companion's in grey. Names show through walls (up to 160
@@ -336,7 +341,12 @@ place, they aren't there):
   has you carry (every `Gives` on the maps' egg parts is listed). The HUD
   shows your perks as these icons, low on the left under the chat, with
   what you carry after them, edged in gold. With no icon it shows the
-  initials on the perk's colour.
+  initials on the perk's colour. The repo has a set for the six perks in
+  `art/perks/` (`_sheet.png` shows them all, big and at the HUD's size):
+  each perk's sign in front of the lobby backdrop's orange ice, glowing in
+  its perk's colour. Upload each and put its id here.
+  `tools/art/perk_icons.py` draws them (another seed, another arrangement
+  of the ice; `node tools/art/render.js` makes the PNGs).
 - **On the map:** put down a crate place or an upgrader where the camera
   looks (into the selected folder, or the map being edited), and select the
   ones there.

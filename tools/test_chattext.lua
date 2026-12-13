@@ -1,5 +1,5 @@
 -- tools/test_chattext.lua: ReplicatedStorage.ChatText -- chat's ^ codes --
--- outside Roblox: colours, effects stacking and resetting, ^^, codes it
+-- outside Roblox: colours (^#rrggbb too), effects stacking and resetting, ^^, codes it
 -- does not know left as typed, the levels sv_chat_codes picks, and rich
 -- text turned back into plain characters. Run by tools/check_place.py;
 -- prints FAIL: lines.
@@ -68,6 +68,14 @@ check("strip", CT.Strip("^1Hello ^R^Wworld^N!") == "Hello world!")
 check("plain escapes", CT.Plain("a &lt;b&gt; &amp; c") == "a <b> & c")
 check("plain tags", CT.Plain("<font color='#ff0000'>sys</font>") == "sys")
 check("plain amp order", CT.Plain("&amp;lt;") == "&lt;")
+
+-- ^#rrggbb: any colour; too short or not hex is left as typed; off at level 0
+r = CT.Parse("^5[GLCR] ^#FF9640Voss^7: hi")
+check("hex colour", #r == 3 and r[2].colour == "#ff9640" and r[2].text == "Voss" and r[3].colour == "7")
+check("hex bad kept", CT.Strip("^#12zz34 x") == "^#12zz34 x" and CT.Strip("^#12 x") == "^#12 x")
+r = CT.Parse("^#00ff00green", 0)
+check("hex off", #r == 1 and r[1].colour == nil and r[1].text == "green")
+check("hex strip", CT.Strip("^#00ff00green") == "green")
 
 -- same-style runs are joined
 r = CT.Parse("^1a^1b")

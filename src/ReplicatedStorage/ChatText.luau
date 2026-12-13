@@ -6,6 +6,8 @@
 --
 --   ^0 black   ^1 red    ^2 green   ^3 yellow   ^4 blue
 --   ^5 cyan    ^6 pink   ^7 white   ^8 the sender's team colour   ^9 grey
+--   ^#rrggbb   any colour, by its hex ("^#ff9640" orange): a name in its
+--              own colour (Zombies' soldiers)
 --
 --   ^R rainbow   ^W wave   ^S shake   ^P pulse   ^B blink
 --   ^T typewriter (types itself out)        ^N back to plain
@@ -81,6 +83,14 @@ function ChatText.Parse(text, level)
 					effects.rainbow = nil
 				end
 				i += 2
+			elseif code == "#" and text:sub(i + 2, i + 7):match("^%x%x%x%x%x%x$") then
+				-- ^#rrggbb: any colour.
+				flush()
+				if level >= 1 then
+					colour = "#" .. text:sub(i + 2, i + 7):lower()
+					effects.rainbow = nil
+				end
+				i += 8
 			elseif ChatText.EFFECTS[lower] then
 				flush()
 				if level >= 2 then effects[ChatText.EFFECTS[lower]] = true end

@@ -1276,11 +1276,16 @@ function bot.say(b, text, opts)
 	end
 	local wait = opts.wait or (0.7 + #tostring(text) * 0.03 + math.random() * 0.5)
 	local match = m
-	-- The crew's tag in cyan, the name in the team's red.
+	-- The crew's tag in Glacier's blue, the name in its own colour (the one
+	-- over its head and on the points; else the team's red).
 	local who = b and b.name or botName()
 	local tag, rest = string.match(who, "^(%[[^%]]+%])%s+(.+)$")
-	local line = tag and ("^5%s ^1%s^7: %s"):format(escape(tag), escape(rest), escape(text))
-		or ("^1%s^7: %s"):format(escape(who), escape(text))
+	local nameCode = "^1"
+	if b and typeof(b.colour) == "Color3" then
+		nameCode = ("^#%02x%02x%02x"):format(math.floor(b.colour.R * 255 + 0.5), math.floor(b.colour.G * 255 + 0.5), math.floor(b.colour.B * 255 + 0.5))
+	end
+	local line = tag and ("^#8fdcff%s %s%s^7: %s"):format(escape(tag), nameCode, escape(rest), escape(text))
+		or ("%s%s^7: %s"):format(nameCode, escape(who), escape(text))
 	task.delay(wait, function()
 		if m ~= match then return end
 		pcall(G.ChatSystem, line)
@@ -1619,7 +1624,10 @@ function bot.publish()
 	local parts = {}
 	for _, b in ipairs(crewList()) do
 		local state = not botAlive(b) and "out" or (m.down[b.model] and "down" or "up")
-		table.insert(parts, ("%s|%d|%s"):format((string.gsub(b.name, "[|;]", "")), b.points, state))
+		-- "name|points|state|rrggbb": its colour, for its name on the HUD.
+		local c = typeof(b.colour) == "Color3" and b.colour or Color3.new(0.78, 0.78, 0.75)
+		table.insert(parts, ("%s|%d|%s|%02x%02x%02x"):format((string.gsub(b.name, "[|;]", "")), b.points, state,
+			math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)))
 	end
 	publish("ZombiesBot", #parts > 0 and table.concat(parts, ";") or nil)
 end
