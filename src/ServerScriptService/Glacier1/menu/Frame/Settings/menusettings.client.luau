@@ -210,7 +210,7 @@ local Pages, PageList, Rows, CvarRow = {}, {}, {}, {}
 local build = { page = nil, section = nil, group = nil }
 
 -- Defined further down; rows built before then reach them through these.
-local inspect, resetRow, refreshSoon, selectPage, notify, paintInspector
+local inspect, resetRow, refreshSoon, selectPage, notify, paintInspector, padEnter
 
 -- HEADER: the name, the search box, the close box.
 do
@@ -561,7 +561,11 @@ local function newPage(id, title, blurb, opts)
 	b.MouseLeave:Connect(function()
 		if S.current ~= pg then Kit.Tween(b, Kit.HOVER, { BackgroundTransparency = 1 }) end
 	end)
-	b.Activated:Connect(function() selectPage(pg) end)
+	b.Activated:Connect(function()
+		selectPage(pg)
+		-- A on a page's name, on a controller: into the page.
+		if GuiService.SelectedObject == b and padEnter then task.delay(0.05, padEnter) end
+	end)
 	-- On a controller, moving onto a page's name opens it, the way a tab
 	-- strip behaves; you never have to press A to see what is there.
 	b.SelectionGained:Connect(function()
@@ -2366,6 +2370,156 @@ UI.resetEvery.Activated:Connect(function()
 end)
 
 --=====================================================================
+-- A CONTROLLER, ROW BY ROW
+--=====================================================================
+-- Left to Roblox, a pad's up and down went to whatever control was nearest
+-- -- and every row's control sits somewhere else (a switch far right, a
+-- slider in the middle, a set of choices wide), so down skipped rows or
+-- jumped sideways. So the page (or the search results) is worked out as
+-- lines, top to bottom -- each row, or each line of a block's buttons --
+-- every time the selection moves: up and down go straight to the line
+-- above or below, left off a line's first control to the page list. A
+-- value's own control keeps left and right to change it (MenuKit.PadSteps).
+--
+--   up / down      the row above / below          LT / RT  six rows up / down
+--   left / right   change it                      A        press it
+--   X              back to its default            Y        search
+--   LB / RB        the page before / after        B        to the page list,
+--                                                          then close
+
+local function bodyNow()
+	if S.searching then return UI.results end
+	return S.current and S.current.frame or nil
+end
+
+local function shownIn(d, container)
+	local node = d
+	while node and node ~= container do
+		if node:IsA("GuiObject") and not node.Visible then return false end
+		node = node.Parent
+	end
+	return node == container
+end
+
+local padLines = {}
+local function workOutLines()
+	local container = bodyNow()
+	local lines = {}
+	if not (container and container.Visible) then return lines end
+	for _, child in ipairs(container:GetChildren()) do
+		if child:IsA("GuiObject") and child.Visible then
+			local targets = {}
+			for _, d in ipairs(child:GetDescendants()) do
+				if (d:IsA("GuiButton") or d:IsA("TextBox")) and d.Selectable and shownIn(d, container) then
+					table.insert(targets, d)
+				end
+			end
+			if (child:IsA("GuiButton") or child:IsA("TextBox")) and child.Selectable then table.insert(targets, child) end
+			table.sort(targets, function(a, b)
+				if math.abs(a.AbsolutePosition.Y - b.AbsolutePosition.Y) > 6 then
+					return a.AbsolutePosition.Y < b.AbsolutePosition.Y
+				end
+				return a.AbsolutePosition.X < b.AbsolutePosition.X
+			end)
+			-- One line per height (a block can hold several).
+			local line = nil
+			for _, t in ipairs(targets) do
+				if not line or math.abs(t.AbsolutePosition.Y - line.y) > 6 then
+					line = { y = t.AbsolutePosition.Y, order = child.LayoutOrder, targets = {} }
+					table.insert(lines, line)
+				end
+				table.insert(line.targets, t)
+			end
+		end
+	end
+	table.sort(lines, function(a, b)
+		if a.order ~= b.order then return a.order < b.order end
+		return a.y < b.y
+	end)
+	return lines
+end
+
+local function linkLines()
+	local lines = workOutLines()
+	padLines = lines
+	local side = (not S.searching and S.current) and S.current.button or nil
+	for i, line in ipairs(lines) do
+		local up = lines[i - 1] and lines[i - 1].targets[1] or nil
+		local down = lines[i + 1] and lines[i + 1].targets[1] or nil
+		for _, t in ipairs(line.targets) do
+			t.NextSelectionUp = up
+			t.NextSelectionDown = down
+		end
+		local first = line.targets[1]
+		if first.NextSelectionLeft ~= first then first.NextSelectionLeft = side end
+	end
+	if S.current then
+		S.current.button.NextSelectionRight = lines[1] and lines[1].targets[1] or nil
+	end
+end
+
+local linkQueued = false
+local function linkSoon()
+	if linkQueued then return end
+	linkQueued = true
+	task.delay(0.03, function()
+		linkQueued = false
+		if S.open then linkLines() end
+	end)
+end
+
+local function lineOf(sel)
+	for i, line in ipairs(padLines) do
+		for _, t in ipairs(line.targets) do
+			if t == sel then return i end
+		end
+	end
+	return nil
+end
+
+-- Into the page from its name (A, or right): its first line.
+padEnter = function()
+	linkLines()
+	local first = padLines[1] and padLines[1].targets[1]
+	if first then GuiService.SelectedObject = first end
+end
+
+-- LT / RT: six lines up or down.
+local function padJump(direction)
+	linkLines()
+	local at = lineOf(GuiService.SelectedObject)
+	if not at then
+		if padLines[1] then GuiService.SelectedObject = padLines[1].targets[1] end
+		return
+	end
+	local to = math.clamp(at + direction * 6, 1, #padLines)
+	if padLines[to] then GuiService.SelectedObject = padLines[to].targets[1] end
+end
+
+GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+	if S.open then linkSoon() end
+end)
+
+-- What is selected, plainly: a ring in the accent colour round it, rather
+-- than Roblox's thin default.
+do
+	local ring = Instance.new("Frame")
+	ring.Name = "PadRing"
+	ring.BackgroundTransparency = 1
+	ring.Size = UDim2.fromScale(1, 1)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = C.accent
+	stroke.Thickness = 2
+	stroke.Parent = ring
+	Kit.Corner(ring, 6)
+	local function ringOn(d)
+		if d:IsA("GuiObject") then d.SelectionImageObject = ring end
+	end
+	for _, d in ipairs(panel:GetDescendants()) do ringOn(d) end
+	panel.DescendantAdded:Connect(ringOn)
+end
+
+--=====================================================================
 -- OPEN / CLOSE
 --=====================================================================
 
@@ -2396,7 +2550,7 @@ UI.close.Activated:Connect(hide)
 local function paintTips()
 	local pad = Input and Input.UsingPad and Input.UsingPad()
 	UI.tips.Text = pad
-		and "Select a setting to read about it here. LB / RB change page; B closes."
+		and "Up / down: the row. Left / right: change it. A press, X back to its default, Y search. LB / RB page, LT / RT jump. B: the page list, then close."
 		or "Point at a setting to read about it here. A blue dot marks one you changed: click the dot to put it back. / searches."
 end
 
@@ -2420,10 +2574,33 @@ local function showSettings()
 		local kc = input.KeyCode
 
 		if kc == Enum.KeyCode.ButtonB then
-			if S.searching then clearSearch() else hide() end
+			if S.searching then clearSearch() return end
+			-- In a page: back to its name in the list first; from there, out.
+			local sel = GuiService.SelectedObject
+			local body = bodyNow()
+			if sel and body and sel:IsDescendantOf(body) and S.current then
+				GuiService.SelectedObject = S.current.button
+				return
+			end
+			hide()
 			return
 		elseif kc == Enum.KeyCode.ButtonL1 or kc == Enum.KeyCode.ButtonR1 then
 			stepPage(kc == Enum.KeyCode.ButtonR1 and 1 or -1)
+			return
+		elseif kc == Enum.KeyCode.ButtonL2 or kc == Enum.KeyCode.ButtonR2 then
+			padJump(kc == Enum.KeyCode.ButtonR2 and 1 or -1)
+			return
+		elseif kc == Enum.KeyCode.ButtonX then
+			-- The selected setting back to its default.
+			local r = S.inspected
+			if r and r.reset and not (r.isDefault and r.isDefault()) and not r.lock then
+				resetRow(r)
+			elseif r and r.label then
+				notify(("%s is already at its default."):format(r.label))
+			end
+			return
+		elseif kc == Enum.KeyCode.ButtonY then
+			task.defer(function() UI.search:CaptureFocus() end)
 			return
 		end
 

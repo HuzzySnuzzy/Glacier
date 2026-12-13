@@ -316,6 +316,63 @@ end
 -- TOGGLE
 --=====================================================================
 
+-- A CONTROLLER ON A VALUE: while `gui` is selected, left and right on the
+-- d-pad or the left stick call onStep(-1 or 1), and keep calling it while
+-- held. Left and right stay on it -- they change it rather than leave it;
+-- up and down still go to the next row, and B (the settings panel) back.
+function MenuKit.PadSteps(gui, onStep, onGained, onLost)
+	local UserInputService = game:GetService("UserInputService")
+	gui.NextSelectionLeft = gui
+	gui.NextSelectionRight = gui
+	local conns = {}
+	local stickDir, stickToken = 0, 0
+	local function drop()
+		for _, c in ipairs(conns) do c:Disconnect() end
+		table.clear(conns)
+		stickDir = 0
+		stickToken += 1
+	end
+	gui.SelectionGained:Connect(function()
+		drop()
+		if onGained then onGained() end
+		table.insert(conns, UserInputService.InputBegan:Connect(function(input)
+			local kc = input.KeyCode
+			local dir = (kc == Enum.KeyCode.DPadLeft and -1) or (kc == Enum.KeyCode.DPadRight and 1) or nil
+			if not dir then return end
+			onStep(dir)
+			task.spawn(function()
+				task.wait(0.35)
+				while #conns > 0 and UserInputService:IsGamepadButtonDown(input.UserInputType, kc) do
+					onStep(dir)
+					task.wait(0.06)
+				end
+			end)
+		end))
+		table.insert(conns, UserInputService.InputChanged:Connect(function(input)
+			if input.KeyCode ~= Enum.KeyCode.Thumbstick1 then return end
+			local x = input.Position.X
+			local dir = (x < -0.6 and -1) or (x > 0.6 and 1) or 0
+			if dir == stickDir then return end
+			stickDir = dir
+			stickToken += 1
+			if dir == 0 then return end
+			local mine = stickToken
+			onStep(dir)
+			task.spawn(function()
+				task.wait(0.4)
+				while stickToken == mine and #conns > 0 do
+					onStep(dir)
+					task.wait(0.08)
+				end
+			end)
+		end))
+	end)
+	gui.SelectionLost:Connect(function()
+		drop()
+		if onLost then onLost() end
+	end)
+end
+
 function MenuKit.Toggle(slot, initial, onChange)
 	local C = MenuKit.C
 	local state = initial and true or false
@@ -355,6 +412,15 @@ function MenuKit.Toggle(slot, initial, onChange)
 		paint(true)
 		if onChange then onChange(state) end
 	end)
+	-- A controller: A flips it; right turns it on, left off.
+	MenuKit.PadSteps(track, function(dir)
+		local want = dir > 0
+		if want == state then return end
+		state = want
+		paint(true)
+		if onChange then onChange(state) end
+	end, function() MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0 }) end,
+		function() MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0.4 }) end)
 
 	track.MouseEnter:Connect(function()
 		MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0 })
@@ -557,39 +623,16 @@ function MenuKit.Slider(slot, min, max, initial, step, format, onChange, parse)
 		end
 	end)
 
-	-- A CONTROLLER: with the bar selected, left and right on the d-pad (or
-	-- the stick) move it a notch, and keep moving it while held. Left and
+	-- A CONTROLLER: with the bar selected, left and right on the d-pad or
+	-- the stick move it a notch, and keep moving it while held. Left and
 	-- right are kept on the bar rather than hopping to the next control;
 	-- up and down still move between rows.
-	track.NextSelectionLeft = track
-	track.NextSelectionRight = track
 	local notch = math.max(step or 0, (max - min) / 40)
-	local padConn
-	local LEFT = { [Enum.KeyCode.DPadLeft] = true }
-	local RIGHT = { [Enum.KeyCode.DPadRight] = true }
-	local function nudge(direction)
+	MenuKit.PadSteps(track, function(direction)
 		apply(value + direction * notch, true, true)
-	end
-	track.SelectionGained:Connect(function()
+	end, function()
 		MenuKit.Tween(knob, MenuKit.HOVER, { BackgroundColor3 = C.accent })
-		if padConn then padConn:Disconnect() end
-		padConn = UserInputService.InputBegan:Connect(function(input)
-			local kc = input.KeyCode
-			local direction = (LEFT[kc] and -1) or (RIGHT[kc] and 1) or nil
-			if not direction then return end
-			nudge(direction)
-			-- Held: after a beat, keep going.
-			task.spawn(function()
-				task.wait(0.35)
-				while padConn and UserInputService:IsGamepadButtonDown(input.UserInputType, kc) do
-					nudge(direction)
-					task.wait(0.06)
-				end
-			end)
-		end)
-	end)
-	track.SelectionLost:Connect(function()
-		if padConn then padConn:Disconnect() padConn = nil end
+	end, function()
 		if not dragging then
 			MenuKit.Tween(knob, MenuKit.HOVER, { BackgroundColor3 = C.text })
 		end
@@ -739,6 +782,16 @@ function MenuKit.Segmented(slot, options, initialIndex, onChange)
 		b.Activated:Connect(function() set(i, true) end)
 	end
 	paint(false)
+	-- A controller: left and right pick the one beside it, and the
+	-- selection goes with it.
+	local GuiService = game:GetService("GuiService")
+	for _, b in ipairs(buttons) do
+		MenuKit.PadSteps(b, function(dir)
+			local was = index
+			set(index + dir, true)
+			if index ~= was and buttons[index] then GuiService.SelectedObject = buttons[index] end
+		end)
+	end
 
 	return function(value)
 		for i, opt in ipairs(options) do
@@ -850,21 +903,11 @@ function MenuKit.Cycle(slot, options, initialIndex, onChange)
 	holder.MouseEnter:Connect(function() MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0 }) end)
 	holder.MouseLeave:Connect(function() MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0.4 }) end)
 
-	-- A controller: the d-pad steps it while it is selected.
-	name.NextSelectionLeft = name
-	name.NextSelectionRight = name
-	local padConn
-	name.SelectionGained:Connect(function()
+	-- A controller: the d-pad or the stick steps it while it is selected.
+	MenuKit.PadSteps(name, function(dir) set(index + dir, true) end, function()
 		MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0, Color = C.accent })
-		if padConn then padConn:Disconnect() end
-		padConn = UserInputService.InputBegan:Connect(function(input)
-			if input.KeyCode == Enum.KeyCode.DPadLeft then set(index - 1, true)
-			elseif input.KeyCode == Enum.KeyCode.DPadRight then set(index + 1, true) end
-		end)
-	end)
-	name.SelectionLost:Connect(function()
+	end, function()
 		MenuKit.Tween(stroke, MenuKit.HOVER, { Transparency = 0.4, Color = C.line })
-		if padConn then padConn:Disconnect() padConn = nil end
 	end)
 
 	paint()

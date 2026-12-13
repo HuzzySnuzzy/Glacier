@@ -87,6 +87,25 @@ whatever is selected -- there are no hover tooltips a controller cannot open.
 | `joy_sprintToggle` | 1 | the stick click sprints until you stop |
 | `joy_vibration` | 0.6 | rumble on firing and on being hit; 0 = off |
 
+## The settings panel on a pad
+
+It goes row by row: up and down move to the setting above or below, in a
+straight line, whatever kind of control it is. Left and right (d-pad or
+left stick, held to keep going) change the selected setting: a switch on
+or off, a slider a notch, the next choice. A bright ring shows what is
+selected, and the row is lit with its details on the right.
+
+| Button | Does |
+| --- | --- |
+| up / down | the setting above / below |
+| left / right | change it (held: keeps going) |
+| A | press it; on a page's name, go into the page |
+| X | put the selected setting back to its default |
+| Y | search |
+| LB / RB | the page before / after |
+| LT / RT | six settings up / down |
+| B | back to the page list, then close |
+
 ## Aim assist
 
 Controller only — a mouse never gets it.
