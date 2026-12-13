@@ -116,6 +116,14 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
   at the next break with its points, the pistol, and no perks.
 - **Leaves** at the next break once a second player is in the game.
+- **More of them:** any `zombies_survivor` spawned on the map while Zombies
+  runs (by hand, a spawner, `npc_spawn zombies_survivor`) joins the crew
+  within two seconds ("Reporting in."). Each one has its own name
+  (Soldier 2, Soldier 3...), points, perks, gun and knife-to-ask, with its
+  name over its head and its points on the HUD. They revive you and each
+  other, and each keeps near the nearest of you. Knifing a buyable tempts
+  the nearest of them. One spawned by hand that dies is gone; the mode's
+  own comes back next round. A new game (everyone down) clears the crew.
 - **Talks in chat**, as a teammate would: its name in red, after a moment
   (as long as it takes to say it, never on the instant). It only speaks
   when it's about to do something ("Going for the AK-47.", "Getting Iron

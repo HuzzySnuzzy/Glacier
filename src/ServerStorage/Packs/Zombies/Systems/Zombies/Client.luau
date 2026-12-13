@@ -270,10 +270,13 @@ function Client.Start(ctx)
 			local n = p:GetAttribute("ZombiePoints")
 			if p ~= plr and type(n) == "number" then line(p.DisplayName, n, p:GetAttribute("Downed") == true, false) end
 		end
+		-- The crew: "Name|points|state;Name|points|state".
 		local raw = ReplicatedStorage:GetAttribute("ZombiesBot")
 		if type(raw) == "string" then
-			local name, n, state = string.match(raw, "^(.-)|(%d+)|(%a*)$")
-			if name then line(name, tonumber(n) or 0, state == "down", state == "out") end
+			for entry in string.gmatch(raw, "[^;]+") do
+				local name, n, state = string.match(entry, "^(.-)|(%d+)|(%a*)$")
+				if name then line(name, tonumber(n) or 0, state == "down", state == "out") end
+			end
 		end
 	end
 
@@ -333,15 +336,15 @@ function Client.Start(ctx)
 					end
 				end
 			end
-			-- The companion, by its kind, with the name the server gives it.
-			local raw = ReplicatedStorage:GetAttribute("ZombiesBot")
-			local botName = type(raw) == "string" and string.match(raw, "^(.-)|") or nil
-			local npcs = botName and workspace:FindFirstChild("NPCs")
+			-- The crew, by kind, each with the name the server gave it.
+			local npcs = workspace:FindFirstChild("NPCs")
 			if npcs then
 				for _, body in ipairs(npcs:GetChildren()) do
 					local puppet = body:FindFirstChild("Puppet")
-					if puppet and puppet:GetAttribute("NPC") == BOT_KIND and puppet:GetAttribute("Dead") ~= true then
-						show(puppet, botName, puppet:GetAttribute("Downed") == true and NAME_DOWN or NAME_BOT, seen)
+					local name = puppet and puppet:GetAttribute("ZombiesName")
+					if puppet and type(name) == "string" and puppet:GetAttribute("NPC") == BOT_KIND
+						and puppet:GetAttribute("Dead") ~= true then
+						show(puppet, name, puppet:GetAttribute("Downed") == true and NAME_DOWN or NAME_BOT, seen)
 					end
 				end
 			end

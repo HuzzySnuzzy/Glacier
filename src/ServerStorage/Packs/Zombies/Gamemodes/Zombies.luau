@@ -734,7 +734,8 @@ local function newMatch(map)
 		boardPoints = {}, lastBoard = {}, lastHit = {},
 		-- [player or the companion's body] = { since, bleedAt, selfAt, part }
 		down = {}, revives = {},
-		bot = nil,   -- the companion: see THE COMPANION
+		bot = nil,   -- the companion the mode brings in for a player alone
+		crew = {},   -- [body] = every companion on the map: see THE COMPANION
 	}
 	return mm
 end
@@ -857,6 +858,15 @@ local function defineKinds()
 		},
 		faction = "human",
 		hunts = { "zombie" },
+		-- The starting pistols (sv_zombies_start_weapon): one spawned by
+		-- hand comes armed, as the mode's own does.
+		weapons = (function()
+			local list = {}
+			for name in string.gmatch(tostring(Config.Get("sv_zombies_start_weapon") or ""), "[^,%s]+") do
+				table.insert(list, name)
+			end
+			return list
+		end)(),
 		team = "Survivors",        -- a friend to the players: never their target, nor they its
 		hostile = false,
 		health = 250,              -- sv_zombies_bot_health, set when it comes in
@@ -1139,9 +1149,18 @@ local function botName()
 	return tostring(Config.Get("sv_zombies_bot_name") or "Soldier")
 end
 
+-- THE CREW: every companion on the map -- the one the mode brings in for
+-- a player alone (m.bot), and any other zombies_survivor spawned here (by
+-- hand, a spawner, a command) -- each with its own name, points, perks
+-- and mind.
+local function crewOf(x)
+	return (m and typeof(x) == "Instance") and m.crew[x] or nil
+end
+
 local function nameOf(who)
 	if isPlayer(who) then return who.DisplayName end
-	return botName()
+	local b = crewOf(who)
+	return b and b.name or botName()
 end
 
 -- IT SPEAKS IN CHAT, as a teammate would: its name in the team's red, its
@@ -1151,10 +1170,9 @@ end
 -- `opts.key` with `opts.every` (seconds) keeps it from saying the same
 -- thing twice in that time.
 local function escape(text) return (tostring(text):gsub("%^", "^^")) end
-function bot.say(text, opts)
+function bot.say(b, text, opts)
 	if not m then return end
 	opts = opts or {}
-	local b = m.bot
 	if opts.key and b then
 		b.said = b.said or {}
 		local now = GameClock.Now()
@@ -1163,7 +1181,7 @@ function bot.say(text, opts)
 	end
 	local wait = opts.wait or (0.7 + #tostring(text) * 0.03 + math.random() * 0.5)
 	local match = m
-	local line = ("^1%s^7: %s"):format(escape(botName()), escape(text))
+	local line = ("^1%s^7: %s"):format(escape(b and b.name or botName()), escape(text))
 	task.delay(wait, function()
 		if m ~= match then return end
 		pcall(G.ChatSystem, line)
@@ -1185,31 +1203,48 @@ local function standing(p)
 	return alive(p) and not isDown(p)
 end
 
-local function botAlive()
-	local b = m and m.bot
+local function botAlive(b)
 	return b ~= nil and b.model.Parent ~= nil and b.npc.alive == true
 end
 
-local function botStanding()
-	return botAlive() and m.bot.model:GetAttribute("Downed") ~= true
+local function botStanding(b)
+	return botAlive(b) and b.model:GetAttribute("Downed") ~= true
 end
 
--- Where a body is: a player's, or the companion's (its feet, raised).
+local function anyCrewStanding()
+	for _, b in pairs(m.crew) do
+		if botStanding(b) then return true end
+	end
+	return false
+end
+
+-- The crew, in the order they joined.
+local function crewList()
+	local out = {}
+	for _, b in pairs(m.crew) do table.insert(out, b) end
+	table.sort(out, function(a, c) return a.joined < c.joined end)
+	return out
+end
+
+-- Where a body is: a player's, or a companion's (its feet, raised).
 local function bodyAt(who)
 	if isPlayer(who) then return positionOf(who) end
-	if m.bot and who == m.bot.model and typeof(m.bot.npc.pos) == "Vector3" then
-		return m.bot.npc.pos + Vector3.new(0, 1, 0)
+	local b = crewOf(who)
+	if b and typeof(b.npc.pos) == "Vector3" then
+		return b.npc.pos + Vector3.new(0, 1, 0)
 	end
 	return who.Parent and who:GetPivot().Position or nil
 end
 
--- How many are in it together: the players in the game, and the companion.
+-- How many are in it together: the players in the game, and the crew.
 local function teamSize()
 	local n = 0
 	for p in pairs(m.joined) do
 		if p.Parent then n += 1 end
 	end
-	if botAlive() then n += 1 end
+	for _, b in pairs(m.crew) do
+		if botAlive(b) then n += 1 end
+	end
 	return n
 end
 
@@ -1219,7 +1254,9 @@ local function refreshLastStand()
 	for p in pairs(m.joined) do
 		if p.Parent and alive(p) then pcall(G.SetLastStand, p, on) end
 	end
-	if botAlive() then pcall(G.SetLastStand, m.bot.model, on) end
+	for _, b in pairs(m.crew) do
+		if botAlive(b) then pcall(G.SetLastStand, b.model, on) end
+	end
 end
 
 local function reviveFolder()
@@ -1288,10 +1325,11 @@ local function getUp(who, by, health)
 		m.lastHurt[who] = GameClock.Now()
 		event(who, "revived", by and nameOf(by) or nil)
 	end
-	if by and m.bot and by == m.bot.model then
-		bot.say("Up you get.", { wait = 0.4 })
-	elseif by and m.bot and who == m.bot.model then
-		bot.say("Thanks.")
+	local byCrew, whoCrew = crewOf(by), crewOf(who)
+	if byCrew then
+		bot.say(byCrew, "Up you get.", { wait = 0.4 })
+	elseif by and whoCrew then
+		bot.say(whoCrew, "Thanks.")
 	elseif by then
 		eventAll("note", ("%s got %s up"):format(nameOf(by), nameOf(who)))
 	end
@@ -1302,7 +1340,7 @@ end
 local function onWentDown(model)
 	if not m or typeof(model) ~= "Instance" then return end
 	local who = nil
-	if m.bot and model == m.bot.model then
+	if crewOf(model) then
 		who = model
 	else
 		local plr, kind = G.Identify(model)
@@ -1312,16 +1350,17 @@ local function onWentDown(model)
 	local now = GameClock.Now()
 	local d = { since = now, bleedAt = now + math.max(tonumber(Config.Get("sv_zombies_bleedout")) or 30, 3) }
 	m.down[who] = d
-	local perks = isPlayer(who) and (m.perks[who] or {}) or m.bot.perks
+	local crew = crewOf(who)
+	local perks = isPlayer(who) and (m.perks[who] or {}) or crew.perks
 	if perks.secondwind then
 		-- Second Wind: up again in a moment, the rest kept.
 		perks.secondwind = nil
 		d.selfAt = now + 2.5
-		if isPlayer(who) then applyPerks(who) else bot.applyPerks() end
+		if isPlayer(who) then applyPerks(who) else bot.applyPerks(crew) end
 	elseif isPlayer(who) then
 		clearPerks(who)
 	else
-		bot.clearPerks()
+		bot.clearPerks(crew)
 	end
 	d.part = markDown(who)
 	m.revives[d.part] = who
@@ -1333,7 +1372,7 @@ local function onWentDown(model)
 			end
 		end
 	else
-		bot.say("I'm down! Hold use on me!", { wait = 0.5 })
+		bot.say(crew, "I'm down! Hold use on me!", { wait = 0.5 })
 	end
 	bot.publish()
 end
@@ -1346,7 +1385,7 @@ local function stepDowns(now)
 		if isPlayer(who) then
 			gone = not who.Parent or not alive(who) or not isDown(who)
 		else
-			gone = not (m.bot and who == m.bot.model and botAlive())
+			gone = not botAlive(crewOf(who))
 		end
 		if gone then
 			clearDown(who)
@@ -1484,19 +1523,19 @@ local function soloPlayer()
 	return only
 end
 
+-- Every companion's name, points and state for the HUD:
+-- "Name|points|up;Name|points|down" (ZombiesBot).
 function bot.publish()
 	if not m then return end
-	local b = m.bot
-	if not b then
-		publish("ZombiesBot", nil)
-		return
+	local parts = {}
+	for _, b in ipairs(crewList()) do
+		local state = not botAlive(b) and "out" or (m.down[b.model] and "down" or "up")
+		table.insert(parts, ("%s|%d|%s"):format((string.gsub(b.name, "[|;]", "")), b.points, state))
 	end
-	local state = not botAlive() and "out" or (m.down[b.model] and "down" or "up")
-	publish("ZombiesBot", ("%s|%d|%s"):format(botName(), b.points, state))
+	publish("ZombiesBot", #parts > 0 and table.concat(parts, ";") or nil)
 end
 
-function bot.earn(n)
-	local b = m and m.bot
+function bot.earn(b, n)
 	if not b or n == 0 then return end
 	b.points = math.max(math.floor(b.points + n), 0)
 	bot.publish()
@@ -1504,9 +1543,8 @@ end
 
 -- Its perks, as the engine's NPC has them: more health, quicker reloads
 -- and fire, more pace. (Third Hand is no use to it: it carries one gun.)
-function bot.applyPerks()
-	local b = m and m.bot
-	if not (b and botAlive()) then return end
+function bot.applyPerks(b)
+	if not botAlive(b) then return end
 	local has, npc, model = b.perks, b.npc, b.model
 	local base = math.max(tonumber(Config.Get("sv_zombies_bot_health")) or 250, 1)
 	local maxHp = base + (has.ironhide and 150 or 0)
@@ -1525,25 +1563,33 @@ function bot.applyPerks()
 	if b.speeds.sprint then npc.sprintSpeed = b.speeds.sprint * pace end
 end
 
-function bot.clearPerks()
-	if not (m and m.bot) then return end
-	m.bot.perks = {}
-	bot.applyPerks()
+function bot.clearPerks(b)
+	if not b then return end
+	b.perks = {}
+	bot.applyPerks(b)
 end
 
-function bot.spawn(near)
-	local filter = viewFilter()
-	local at = spotNear(near, 4, filter)
-	local ok, puppet, npc = pcall(G.SpawnNPC, BOT_KIND, CFrame.new(at), { weapon = startWeapon(), team = "Survivors" })
-	if not (ok and puppet and type(npc) == "table") then
-		warn(("[Zombies] the companion could not come in: %s"):format(tostring(ok and npc or puppet)))
-		return false
+-- A name no one else in the crew has: Soldier, Soldier 2, Soldier 3...
+local function freeName()
+	local taken = {}
+	for _, b in pairs(m.crew) do
+		if botAlive(b) then taken[b.name] = true end
 	end
-	local before = m.bot
-	m.bot = {
-		model = puppet, npc = npc,
-		-- Its points carry over from a life before (bled out last round).
-		points = before and before.points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
+	local base = botName()
+	if not taken[base] then return base end
+	local n = 2
+	while taken[("%s %d"):format(base, n)] do n += 1 end
+	return ("%s %d"):format(base, n)
+end
+
+-- One more of the crew: a zombies_survivor's body and the engine's NPC
+-- (Registry.NPC), with its own name, points (`points`), perks and mind.
+function bot.adopt(puppet, npc, points)
+	m.crewJoins = (m.crewJoins or 0) + 1
+	local name = freeName()
+	local b = {
+		model = puppet, npc = npc, name = name, joined = m.crewJoins,
+		points = points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
 		-- gunScore: how good its gun is (gunScore); it buys only better.
 		perks = {}, gunScore = gunScore(npc.weapon), skip = {},
 		-- What it worked out: where to stand at each thing, whether it can
@@ -1551,37 +1597,83 @@ function bot.spawn(near)
 		spots = {}, reach = {}, doorsFor = {},
 		speeds = { walk = npc.walkSpeed, run = npc.runSpeed, sprint = npc.sprintSpeed },
 	}
-	bot.applyPerks()
+	m.crew[puppet] = b
+	-- Empty-handed (spawned before the guns were in): the starting pistol.
+	if not npc.weapon then
+		local class = startWeapon()
+		if class and pcall(G.ArmNPC, puppet, class) then b.gunScore = gunScore(npc.weapon) end
+	end
+	-- Its name over its head (the HUD) and on its body.
+	puppet:SetAttribute("ZombiesName", name)
+	local hum = puppet:FindFirstChildOfClass("Humanoid")
+	if hum then hum.DisplayName = name end
+	bot.applyPerks(b)
 	-- In at its full health (sv_zombies_bot_health).
 	pcall(G.Heal, puppet, 1e6)
 	refreshLastStand()
 	bot.publish()
+	return b
+end
+
+-- The one the mode brings in for a player alone (m.bot), near `near`.
+function bot.spawn(near)
+	local filter = viewFilter()
+	local at = spotNear(near, 4, filter)
+	-- Its points carry over from a life before (bled out last round).
+	local before = m.bot
+	if before then m.crew[before.model] = nil end
+	local ok, puppet, npc = pcall(G.SpawnNPC, BOT_KIND, CFrame.new(at), { weapon = startWeapon(), team = "Survivors" })
+	if not (ok and puppet and type(npc) == "table") then
+		warn(("[Zombies] the companion could not come in: %s"):format(tostring(ok and npc or puppet)))
+		return false
+	end
+	m.bot = bot.adopt(puppet, npc, before and before.points or nil)
 	return true
 end
 
-function bot.remove()
-	local b = m and m.bot
+function bot.remove(b)
 	if not b then return end
 	clearDown(b.model)
-	m.bot = nil
+	m.crew[b.model] = nil
+	if m.bot == b then m.bot = nil end
 	if b.model.Parent then despawn(b.model) end
-	publish("ZombiesBot", nil)
+	bot.publish()
+end
+
+function bot.removeAll()
+	for _, b in ipairs(crewList()) do bot.remove(b) end
+	m.bot = nil
 end
 
 -- At each round's break: in for a player alone, out once there are more.
+-- (Only the mode's own: a companion spawned by hand stays as long as it lives.)
 function bot.refresh()
 	local solo = Config.Get("sv_zombies_bot") ~= false and soloPlayer() or nil
 	if not solo then
 		if m.bot then
-			if botAlive() then bot.say("You've got company now. I'm heading off.", { wait = 0.3 }) end
-			bot.remove()
+			if botAlive(m.bot) then bot.say(m.bot, "You've got company now. I'm heading off.", { wait = 0.3 }) end
+			bot.remove(m.bot)
 		end
 		return
 	end
-	if botAlive() then return end
+	if botAlive(m.bot) then return end
 	local near = positionOf(solo)
 	if not near then return end
-	if bot.spawn(near) then bot.say("I've got your back.", { key = "hello", every = 600 }) end
+	if bot.spawn(near) then bot.say(m.bot, "I've got your back.", { key = "hello", every = 600 }) end
+end
+
+-- Any zombies_survivor on the map that isn't in the crew yet (spawned by
+-- hand, a spawner, npc_spawn) joins it.
+function bot.adoptStrays()
+	local npcs = Registry and Registry.NPC
+	if not (npcs and npcs.List) then return end
+	for _, npc in ipairs(npcs.List()) do
+		local model = type(npc) == "table" and npc.model
+		if model and model.Parent and npc.alive and npc.name == BOT_KIND and not m.crew[model] then
+			local b = bot.adopt(model, npc)
+			bot.say(b, "Reporting in.", { key = "hello", every = 600 })
+		end
+	end
 end
 
 local function stopErrand(b)
@@ -1617,7 +1709,7 @@ local function reachable(b, inst, spot)
 		})
 		local called = pcall(function() path:ComputeAsync(from, spot) end)
 		local ok = called and path.Status == Enum.PathStatus.Success
-		if m == match and m.bot == b then b.reach[inst] = { ok = ok, key = key, at = GameClock.Now() } end
+		if m == match and m.crew[b.model] == b then b.reach[inst] = { ok = ok, key = key, at = GameClock.Now() } end
 	end)
 	return nil
 end
@@ -1668,7 +1760,7 @@ local function pickErrand(b, now, anchor)
 			elseif task.kind == "power" then
 				line = "I'll get the power on."
 			end
-			if line then bot.say(line, { key = task.inst, every = 90 }) end
+			if line then bot.say(b, line, { key = task.inst, every = 90 }) end
 		end
 		return true
 	end
@@ -1682,7 +1774,7 @@ local function pickErrand(b, now, anchor)
 	if w then
 		local what = bot.buyableName(w.kind, w.inst, w.pm)
 		local function say(text)
-			bot.say(text)
+			bot.say(b, text)
 		end
 		local function giveUp(text)
 			b.wish = nil
@@ -1844,7 +1936,7 @@ local function doErrand(b, t, now)
 		if not def or b.perks[pm.perk] or b.points < pm.cost or (m.hasPower and not m.power) then return true end
 		b.points -= pm.cost
 		b.perks[pm.perk] = true
-		bot.applyPerks()
+		bot.applyPerks(b)
 		if pm.perk == "ironhide" then pcall(G.Heal, b.model, 1e6) end
 		sound(SOUND.perk, centreOf(pm.inst))
 		bot.publish()
@@ -1880,7 +1972,7 @@ local function doErrand(b, t, now)
 					local got = m.boardPoints[b.model] or 0
 					if got < POINTS.boardsPerRound then
 						m.boardPoints[b.model] = got + POINTS.board
-						bot.earn(POINTS.board)
+						bot.earn(b, POINTS.board)
 					end
 					break
 				end
@@ -1897,9 +1989,8 @@ end
 
 -- Its mind, a few times a second, over the engine's: what to do when it is
 -- not fighting.
-function bot.think(now)
-	local b = m.bot
-	if not (b and botAlive()) or m.down[b.model] then return end
+function bot.think(b, now)
+	if not botAlive(b) or m.down[b.model] then return end
 	if now < (b.nextThink or 0) then return end
 	b.nextThink = now + 0.4
 	local npc, model = b.npc, b.model
@@ -1921,11 +2012,11 @@ function bot.think(now)
 		if b.spared then pcall(G.SpareNPC, model, b.spared, false) end
 		if last then pcall(G.SpareNPC, model, last, true) end
 		b.spared = last
-		-- Said once a round, so its holding fire is not taken for a fault.
-		if last and b.sparedRound ~= m.round then
-			b.sparedRound = m.round
-			local solo = soloPlayer()
-			if solo then bot.say("Last one's yours.") end
+		-- Said once a round (by one of the crew), so holding fire is not
+		-- taken for a fault.
+		if last and m.sparedRound ~= m.round then
+			m.sparedRound = m.round
+			bot.say(b, "Last one's yours.")
 		end
 	end
 
@@ -1938,11 +2029,11 @@ function bot.think(now)
 		end
 	end
 
-	-- 1. SOMEONE DOWN: over to them and get them up -- unless a zombie is
-	-- right on it, when it fights first.
+	-- 1. SOMEONE DOWN -- a player, or another of the crew: over to them and
+	-- get them up, unless a zombie is right on it, when it fights first.
 	local downed, downAt, downD = nil, nil, math.huge
 	for who, d in pairs(m.down) do
-		if isPlayer(who) and not d.selfAt then
+		if (isPlayer(who) or (crewOf(who) and who ~= model)) and not d.selfAt then
 			local at = bodyAt(who)
 			if at and (at - me).Magnitude < downD then downed, downAt, downD = who, at, (at - me).Magnitude end
 		end
@@ -2016,17 +2107,25 @@ function bot.think(now)
 			if t.wish and b.wish then
 				local by = b.wish.by
 				b.wish = nil
-				if by and by.Parent then bot.say("Couldn't get to it.") end
+				if by and by.Parent then bot.say(b, "Couldn't get to it.") end
 			end
 			stopErrand(b)
 		end
 		return
 	end
 
-	-- 4. NEAR YOU: its home goes where you are, and it strolls about there.
-	local anchor = nil
-	local solo = soloPlayer()
-	if solo and alive(solo) then anchor = positionOf(solo) end
+	-- 4. NEAR YOU: its home goes where the nearest of you is (on your feet
+	-- if any are), and it strolls about there.
+	local anchor, best = nil, math.huge
+	for p in pairs(m.joined) do
+		if p.Parent and alive(p) then
+			local pos = positionOf(p)
+			if pos then
+				local dd = (pos - me).Magnitude + (isDown(p) and 1000 or 0)
+				if dd < best then anchor, best = pos, dd end
+			end
+		end
+	end
 	if anchor then pcall(G.SetNPCHome, model, anchor, 10) end
 
 	-- 5. A NEW ERRAND, while it is quiet.
@@ -2074,8 +2173,16 @@ end
 
 local function onKnifed(plr, inst, _at, isBody)
 	if not m or isBody or not isPlayer(plr) or typeof(inst) ~= "Instance" then return end
-	local b = m.bot
-	if not (b and botAlive()) or m.down[b.model] then return end
+	-- The nearest of the crew (on its feet) is the one tempted.
+	local from = positionOf(plr)
+	local b, bestD = nil, math.huge
+	for _, c in pairs(m.crew) do
+		if botAlive(c) and not m.down[c.model] and from and typeof(c.npc.pos) == "Vector3" then
+			local dd = (c.npc.pos - from).Magnitude
+			if dd < bestD then b, bestD = c, dd end
+		end
+	end
+	if not b then return end
 	local kind, target, pm = buyableOf(inst)
 	if not kind or (kind == "door" and m.doors[target].open) then return end
 	local now = GameClock.Now()
@@ -2106,7 +2213,7 @@ local function onKnifed(plr, inst, _at, isBody)
 		if b.task and not b.task.wish and b.task.kind ~= "revive" then stopErrand(b) end
 		b.nextErrand = 0
 		local line = t.reluctant and "Fine, the %s, if you say so." or "Alright, I'll get the %s."
-		bot.say(line:format(what))
+		bot.say(b, line:format(what))
 	end
 end
 
@@ -2140,7 +2247,7 @@ local function everyoneDown()
 	for p, until_ in pairs(m.reviving or {}) do
 		if p.Parent and GameClock.Now() < until_ then return false end
 	end
-	if downed > 0 and botStanding() then return false end
+	if downed > 0 and anyCrewStanding() then return false end
 	return true
 end
 
@@ -2157,9 +2264,10 @@ local function gameOver(gen)
 	clearZombies()
 	GameClock.Wait(9)
 	if gen ~= generation then return end
-	-- On their feet, and the companion back fresh at the next break.
+	-- On their feet, and the companion back fresh at the next break (the
+	-- whole crew gone: a new game).
 	everyoneUp()
-	bot.remove()
+	bot.removeAll()
 	-- From the top: the map as it was, everyone's points and perks gone.
 	resetFixtures()
 	for p in pairs(m.points) do
@@ -2376,8 +2484,9 @@ local function onDamaged(model, damage, attacker, _group, _armor, cause)
 		m.lastHurt[plr] = GameClock.Now()
 		return
 	end
-	if m.bot and model == m.bot.model then
-		m.bot.lastHurt = GameClock.Now()
+	local hurtCrew = crewOf(model)
+	if hurtCrew then
+		hurtCrew.lastHurt = GameClock.Now()
 		return
 	end
 	-- ONE HIT'S POINTS PER SHOT, PER ZOMBIE: a shotgun's pellets in one
@@ -2392,8 +2501,9 @@ local function onDamaged(model, damage, attacker, _group, _armor, cause)
 		return true
 	end
 	-- The companion's hits are worth what a player's are.
-	if m.bot and attacker == m.bot.model then
-		if firstThisShot() then bot.earn(POINTS.hit) end
+	local byCrew = crewOf(attacker)
+	if byCrew then
+		if firstThisShot() then bot.earn(byCrew, POINTS.hit) end
 		return
 	end
 	if attacker:IsA("Player") and firstThisShot() then
@@ -2437,12 +2547,19 @@ local function onKilled(victim, attacker, group)
 		end
 		return
 	end
-	-- THE COMPANION out: back next round with its points.
-	if m.bot and victim == m.bot.model then
+	-- ONE OF THE CREW out. The mode's own comes back next round with its
+	-- points; one spawned by hand is gone.
+	local deadCrew = crewOf(victim)
+	if deadCrew then
 		clearDown(victim)
-		m.bot.perks = {}
-		m.bot.task = nil
-		chatNote(("%s is out until the next round"):format(botName()))
+		deadCrew.perks = {}
+		deadCrew.task = nil
+		if deadCrew == m.bot then
+			chatNote(("%s is out until the next round"):format(deadCrew.name))
+		else
+			m.crew[victim] = nil
+			chatNote(("%s is gone"):format(deadCrew.name))
+		end
 		task.defer(bot.publish)
 		return
 	end
@@ -2450,9 +2567,10 @@ local function onKilled(victim, attacker, group)
 		local z = m.zombies[victim]
 		m.zombies[victim] = nil
 		m.left = math.max(m.left - 1, 0)
-		if m.bot and attacker == m.bot.model then
+		local killer = crewOf(attacker)
+		if killer then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
-			bot.earn(POINTS.kill + (melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)))
+			bot.earn(killer, POINTS.kill + (melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)))
 		end
 		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
@@ -2575,17 +2693,21 @@ local function tick(gen)
 				for _, p in ipairs(Players:GetPlayers()) do
 					if alive(p) and not isDown(p) and now - (m.lastHurt[p] or 0) > 3.5 then pcall(G.Heal, p, 6) end
 				end
-				if botStanding() and now - (m.bot.lastHurt or 0) > 3.5 then pcall(G.Heal, m.bot.model, 6) end
+				for _, b in pairs(m.crew) do
+					if botStanding(b) and now - (b.lastHurt or 0) > 3.5 then pcall(G.Heal, b.model, 6) end
+				end
 			end
 			-- DOWN: Second Wind, bleeding out; the last stand as the team is
 			-- now; the companion's mind.
 			stepDowns(now)
 			refreshLastStand()
-			bot.think(now)
+			for _, b in ipairs(crewList()) do bot.think(b, now) end
 			-- STUCK OR LOST: one far from everyone for long, or fallen out
 			-- of the world, goes and comes back from a spawn.
 			if now >= nextSlow then
 				nextSlow = now + 2
+				-- Any zombies_survivor spawned here since joins the crew.
+				bot.adoptStrays()
 				local players = livingPlayers()
 				for model, z in pairs(m.zombies) do
 					local at = zombieAt(model)
@@ -2719,7 +2841,7 @@ function Zombies.Stop()
 	conns = {}
 	if m then
 		everyoneUp()
-		bot.remove()
+		bot.removeAll()
 		clearZombies()
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
