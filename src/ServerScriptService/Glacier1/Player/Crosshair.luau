@@ -25,6 +25,9 @@ local Crosshair = {}
 local gui
 local top, bottom, left, right, dot
 local hitTop, hitBottom, hitLeft, hitRight
+local adsDot, adsTicks = nil, {}   -- the aimed-down-the-sights reticle
+local drawHit, hideAds             -- (below)
+local adsSpread = 0                -- its ticks' gap, smoothed
 local hitFade = 0
 local smoothedGap = 0
 local sprintFade = 0
@@ -275,6 +278,19 @@ function Crosshair.Init()
 	stealthBack.Name = "Stealth"
 	stealthBack.Parent = gui
 	stealthFill = stealthBack:FindFirstChild("Fill")
+
+	-- AIMED DOWN THE SIGHTS (cl_ads_crosshair): a small round dot, and four
+	-- tiny ticks round it that open with the spread -- moving, jumping.
+	adsDot = makeBar(gui, "AdsDot")
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = adsDot
+	adsDot.Visible = false
+	for _, name in ipairs({ "AdsTop", "AdsBottom", "AdsLeft", "AdsRight" }) do
+		local tick = makeBar(gui, name)
+		tick.Visible = false
+		table.insert(adsTicks, tick)
+	end
 	
 	
 end
@@ -298,6 +314,94 @@ end
 
 -- healed: a healer's bolt mending an ally -- the marker shows green.
 local hitHealed = false
+
+-- THE HIT MARKER: four diagonal ticks round (cx, cy), fading.
+drawHit = function(cx, cy, gap, length, thickness, outlineThickness, deltaTime)
+	if hitFade > 0 then
+		hitFade = math.max(hitFade - deltaTime, 0)
+		local t = hitFade / (Config.cl_crosshairHitTime or 0.25)
+		local hitOffset = gap + length
+		local hitColour = hitHealed and Color3.fromRGB(110, 235, 130)
+			or Config.cl_crosshairHitColor or Color3.fromRGB(255, 60, 60)
+
+		local function placeHit(bar, dx, dy)
+			bar.Position = UDim2.fromOffset(cx + dx, cy + dy)
+			bar.Size = UDim2.fromOffset(thickness, length * 0.8)
+			bar.BackgroundColor3 = hitColour
+			bar.BackgroundTransparency = 1 - t
+			-- UIStroke has its own transparency; it does not follow the
+			-- frame's BackgroundTransparency.
+			bar.Outline.Transparency = 1 - t
+			bar.Outline.Thickness = outlineThickness
+		end
+
+		local d = hitOffset * 0.7
+		placeHit(hitTop,    -d, -d)
+		placeHit(hitBottom,  d, -d)
+		placeHit(hitLeft,   -d,  d)
+		placeHit(hitRight,   d,  d)
+	else
+		for _, f in ipairs({hitTop, hitBottom, hitLeft, hitRight}) do
+			f.BackgroundTransparency = 1
+			f.Outline.Transparency = 1
+		end
+	end
+end
+
+hideAds = function()
+	if adsDot then adsDot.Visible = false end
+	for _, tick in ipairs(adsTicks) do tick.Visible = false end
+end
+
+-- AIMED DOWN THE SIGHTS: the small reticle, `shown` (0..1) of the way in.
+-- "dot": the dot, and ticks that open only when the spread does (moving,
+-- jumping); "cross": the ticks always; "off": nothing.
+local function drawAds(cx, cy, shown, deltaTime)
+	local style = tostring(Config.cl_ads_crosshair or "dot")
+	if style == "off" or shown <= 0 or not adsDot then
+		hideAds()
+		return
+	end
+	local colour = Config.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
+	local alpha = 1 - (Config.cl_crosshairalpha or 1) * shown
+	local outline = 1 - shown
+	local px, py = math.floor(cx), math.floor(cy)
+	adsDot.AnchorPoint = Vector2.new(0.5, 0.5)
+	adsDot.Position = UDim2.fromOffset(px + 0.5, py + 0.5)
+	adsDot.Size = UDim2.fromOffset(4, 4)
+	adsDot.BackgroundColor3 = colour
+	adsDot.BackgroundTransparency = alpha
+	adsDot.Outline.Transparency = outline
+	adsDot.Outline.Thickness = 1
+	adsDot.Visible = true
+
+	local spreadPx = degreesToPixels(State.spreadDegrees or 0)
+	local rate = (spreadPx > adsSpread) and 30 or 10
+	adsSpread += (spreadPx - adsSpread) * (1 - math.exp(-rate * deltaTime))
+	local tickShown = shown
+	if style ~= "cross" then tickShown = shown * math.clamp((adsSpread - 1.5) / 4, 0, 1) end
+	if tickShown <= 0.01 then
+		for _, tick in ipairs(adsTicks) do tick.Visible = false end
+		return
+	end
+	local gap = 5 + adsSpread
+	local len = 4
+	local specs = {
+		{ 0, -(gap + len / 2), 1, len }, { 0, gap + len / 2, 1, len },
+		{ -(gap + len / 2), 0, len, 1 }, { gap + len / 2, 0, len, 1 },
+	}
+	for i, tick in ipairs(adsTicks) do
+		local sp = specs[i]
+		tick.AnchorPoint = Vector2.new(0.5, 0.5)
+		tick.Position = UDim2.fromOffset(px + 0.5 + sp[1], py + 0.5 + sp[2])
+		tick.Size = UDim2.fromOffset(sp[3], sp[4])
+		tick.BackgroundColor3 = colour
+		tick.BackgroundTransparency = 1 - (Config.cl_crosshairalpha or 1) * tickShown
+		tick.Outline.Transparency = 1 - tickShown
+		tick.Outline.Thickness = 1
+		tick.Visible = true
+	end
+end
 function Crosshair.HitMarker(healed)
 	if Config.cl_crosshairHitMarker == false then return end
 	hitFade = Config.cl_crosshairHitTime or 0.25
@@ -374,18 +478,27 @@ function Crosshair.Update(deltaTime)
 	-- Faded out as the scope comes in (State.scopeFade), not cut: gone
 	-- once it is all the way.
 	local scopeFade = math.clamp(tonumber(State.scopeFade) or 0, 0, 1)
+	-- Aimed down the sights (not a scope): a small reticle of its own fades
+	-- in as the crosshair fades out, and hits still show.
+	local aimed = State.adsSpec ~= nil and scopeFade > 0
 	if scopeFade >= 0.999 then
 		for _, f in ipairs({ top, bottom, left, right, dot }) do
 			f.Visible = false
-		end
-		for _, f in ipairs({ hitTop, hitBottom, hitLeft, hitRight }) do
-			f.BackgroundTransparency = 1
-			f.Outline.Transparency = 1
 		end
 		thirdAt, thirdScale = nil, nil
 		State.thirdAimHidden = false
 		updateCharge(cx, cy)
 		updateStealth(cx, cy)
+		if aimed then
+			drawAds(cx, cy, scopeFade, deltaTime)
+			drawHit(cx, cy, 6, 5, 1, 1, deltaTime)
+		else
+			hideAds()
+			for _, f in ipairs({ hitTop, hitBottom, hitLeft, hitRight }) do
+				f.BackgroundTransparency = 1
+				f.Outline.Transparency = 1
+			end
+		end
 		return
 	end
 
@@ -472,35 +585,11 @@ function Crosshair.Update(deltaTime)
 		place(bars[spec.name], spec)
 	end
 
-	-- ---- hit marker ----
-	if hitFade > 0 then
-		hitFade = math.max(hitFade - deltaTime, 0)
-		local t = hitFade / (Config.cl_crosshairHitTime or 0.25)
-		local hitOffset = gap + length
-		local hitColour = hitHealed and Color3.fromRGB(110, 235, 130)
-			or Config.cl_crosshairHitColor or Color3.fromRGB(255, 60, 60)
-
-		local function placeHit(bar, dx, dy)
-			bar.Position = UDim2.fromOffset(cx + dx, cy + dy)
-			bar.Size = UDim2.fromOffset(thickness, length * 0.8)
-			bar.BackgroundColor3 = hitColour
-			bar.BackgroundTransparency = 1 - t
-			-- UIStroke has its own transparency; it does not follow the
-			-- frame's BackgroundTransparency.
-			bar.Outline.Transparency = 1 - t
-			bar.Outline.Thickness = outlineThickness
-		end
-
-		local d = hitOffset * 0.7
-		placeHit(hitTop,    -d, -d)
-		placeHit(hitBottom,  d, -d)
-		placeHit(hitLeft,   -d,  d)
-		placeHit(hitRight,   d,  d)
+	drawHit(cx, cy, gap, length, thickness, outlineThickness, deltaTime)
+	if aimed and not State.isThirdPerson then
+		drawAds(math.floor(viewport.X / 2), math.floor(viewport.Y / 2), scopeFade, deltaTime)
 	else
-		for _, f in ipairs({hitTop, hitBottom, hitLeft, hitRight}) do
-			f.BackgroundTransparency = 1
-			f.Outline.Transparency = 1
-		end
+		hideAds()
 	end
 end
 

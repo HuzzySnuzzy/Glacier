@@ -1404,6 +1404,11 @@ slider("cl_crosshairsize", "Length", "Pixels each line reaches out from the gap.
 slider("cl_crosshairgap", "Gap", "Pixels from the centre to where each line starts, at rest.", 0, 20, 1, int, { needs = "cl_crosshair" })
 slider("cl_crosshairthickness", "Thickness", "Pixels wide.", 1, 8, 1, int, { needs = "cl_crosshair" })
 toggle("cl_crosshairdot", "Centre dot", "A dot in the middle.", { needs = "cl_crosshair" })
+choice("cl_ads_crosshair", "Aiming down sights", "What shows in the middle while aimed down the sights. Dot: a small dot, with tiny ticks round it when moving spreads your shots. Cross: the dot and ticks always. Off: nothing.", {
+	{ label = "Dot", value = "dot" },
+	{ label = "Cross", value = "cross" },
+	{ label = "Off", value = "off" },
+}, { keywords = "ads aim iron sights reticle crosshair dot", needs = "cl_crosshair" })
 toggle("cl_crosshair_drawoutline", "Outline", "A black edge, so it reads on bright walls.", { needs = "cl_crosshair" })
 section("Colour")
 local CROSS_COLOURS = {

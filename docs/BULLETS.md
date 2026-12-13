@@ -408,7 +408,9 @@ module has `ads`, or when the game mode turns it on for every gun
 false` keeps a gun from it. It works like a scope with no picture: held
 while alt fire is (`cl_ads_hold`; Settings > Controls has *Aim down
 sights: Hold / Toggle*), the view narrows a little, the mouse slows, the
-crosshair goes, and the bob and sway mostly stop. Out on a reload, a weapon
+crosshair gives way to a small dot of its own (`cl_ads_crosshair`: `dot`,
+with tiny ticks that open as moving spreads your shots; `cross`, the ticks
+always; `off`), hit markers still show, and the bob and sway mostly stop. Out on a reload, a weapon
 change or a sprint.
 
 **Where it lands:** aimed (and settled in), a shot goes **on the sights**:

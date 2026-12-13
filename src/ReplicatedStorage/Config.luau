@@ -741,6 +741,7 @@ Define("cl_crosshairsize", 7, FCVAR.CLIENT)
 Define("cl_crosshairgap", 4, FCVAR.CLIENT)
 Define("cl_crosshairalpha", 1, FCVAR.CLIENT)
 Define("cl_crosshairdot", false, FCVAR.CLIENT)
+Define("cl_ads_crosshair", "dot", FCVAR.CLIENT)   -- aimed down the sights: "dot" (ticks open as it spreads), "cross" (ticks always), "off"
 Define("cl_crosshair_drawoutline", true, FCVAR.CLIENT)
 Define("cl_dynamiccrosshair", true, FCVAR.CLIENT)
 
