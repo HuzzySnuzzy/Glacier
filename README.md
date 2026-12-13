@@ -111,7 +111,7 @@ src/
                               ships off -- `pack_load Entropy_Station`
     Packs/Zombies/            round-based survival: barricades, wall buys,
                               points, doors, perks, power, downs and
-                              revives, a companion when alone (docs/ZOMBIES.md);
+                              revives, companion soldiers (docs/ZOMBIES.md);
                               `gamemode Zombies`
 docs/examples/Base/           the old starter pack, to copy weapons and items from
                               (not built; the core content is the Glacier1 Base

@@ -143,10 +143,16 @@ function Lobby.Start(ctx)
 		Position = UDim2.fromOffset(64, 138), Size = UDim2.fromOffset(600, 24),
 		Text = "CUSTOM GAME", TextSize = 20, TextColor3 = ACCENT,
 	})
-	local heading = text(gui, {
-		Position = UDim2.fromOffset(60, 196), Size = UDim2.fromOffset(LIST_W, 24),
-		Text = "", TextSize = 20, TextColor3 = IDLE,
+	-- In a submenu, "< CUSTOM RULES": click it to go back.
+	local heading = make("TextButton", gui, {
+		Position = UDim2.fromOffset(56, 192), Size = UDim2.fromOffset(LIST_W, 30),
+		BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false, Selectable = false,
+		Text = "", TextSize = 20, TextColor3 = IDLE, Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
 	})
+	if MEDIUM then heading.FontFace = MEDIUM end
+	heading.MouseEnter:Connect(function() if heading.Text ~= "" then heading.TextColor3 = ACCENT end end)
+	heading.MouseLeave:Connect(function() heading.TextColor3 = IDLE end)
 
 	-- ---- the list ----
 	local list = make("Frame", gui, {
@@ -276,6 +282,10 @@ function Lobby.Start(ctx)
 		rebuild()
 	end
 
+	heading.Activated:Connect(function()
+		if showing and not covered() then goBack() end
+	end)
+
 	local function stepRule(rule, step)
 		if not (state and rule) then return end
 		if not canChange() then return say("Only the host can change the rules", true) end
@@ -354,6 +364,7 @@ function Lobby.Start(ctx)
 						goBack()
 					end or nil })
 			end
+			add({ text = "BACK", desc = "Back to the lobby.", press = goBack, back = true })
 
 		elseif menu == "rules" then
 			for _, rule in ipairs(state.rules or {}) do
@@ -370,16 +381,17 @@ function Lobby.Start(ctx)
 						rebuild()
 					end })
 			end
+			add({ text = "BACK", desc = "Back to the lobby.", press = goBack, back = true })
 
 		elseif menu == "quit" then
 			add({ text = "LEAVE THE GAME", desc = "You will be taken out of this server.",
 				press = function() plr:Kick("You left the game.") end })
-			add({ text = "STAY", desc = "Back to the lobby.", press = goBack })
+			add({ text = "BACK", desc = "Stay, and back to the lobby.", press = goBack, back = true })
 		end
 		return out
 	end
 
-	local HEADINGS = { main = "", maps = "MAP", rules = "CUSTOM RULES", quit = "LEAVE GAME" }
+	local HEADINGS = { main = "", maps = "<   MAP", rules = "<   CUSTOM RULES", quit = "<   LEAVE GAME" }
 
 	local function paintRow(i)
 		local row, item = rows[i], items[i]
@@ -520,8 +532,12 @@ function Lobby.Start(ctx)
 			end
 			table.insert(entries, { name = p.DisplayName, me = p == plr, tag = tag, colour = colour })
 		end
-		if state and state.bot and #all == 1 then
-			table.insert(entries, { name = tostring(state.botName or "Soldier"), tag = "COMPANION", colour = DIM, bot = true })
+		-- The soldiers the mode brings in (Companion Soldiers): Soldier,
+		-- Soldier 2...
+		local bots = state and tonumber(state.bots) or 0
+		for i = 1, bots do
+			local base = tostring(state.botName or "Soldier")
+			table.insert(entries, { name = i == 1 and base or ("%s %d"):format(base, i), tag = "COMPANION", colour = DIM, bot = true })
 		end
 		local most = state and tonumber(state.maxPlayers) or Players.MaxPlayers
 		count.Text = ("%d PLAYER%s  (%d MAX)"):format(#all, #all == 1 and "" or "S", most)

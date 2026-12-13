@@ -33,8 +33,8 @@
 -- you. Second Wind gets you up once by yourself. Nobody left standing is
 -- the end: the game starts over from round one.
 --
--- THE COMPANION (sv_zombies_bot): play alone and a soldier comes in with
--- you, playing as a player would -- see THE COMPANION below.
+-- THE COMPANIONS (sv_zombies_bot): that many soldiers come in with you,
+-- playing as players would -- see THE COMPANION below.
 --
 -- THE EASTER EGG: steps tagged ZombieEgg on the map, done in order, and a
 -- ZombieEggReward at the end -- the Quest module, beside this one.
@@ -105,7 +105,7 @@ Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes 
 Config.Define("sv_zombies_laststand", true, FLAG)               -- with a teammate, a lethal hit puts you DOWN to be revived; 0: straight out
 Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down before you bleed out
 Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a teammate holds use to get you up
-Config.Define("sv_zombies_bot", true, FLAG)                     -- a soldier joins a player playing alone (THE COMPANION)
+Config.Define("sv_zombies_bot", 0, FLAG)                        -- how many soldiers come in with the players (THE COMPANION); 0 none
 Config.Define("sv_zombies_bot_name", "Soldier", FLAG)           -- what it is called
 Config.Define("sv_zombies_bot_health", 250, FLAG)              -- its health (a player's is 100); Iron Hide adds 150, as it does yours
 Config.Define("sv_zombies_bot_spare_last", true, FLAG)          -- it leaves each round's last zombie to you (unless you are down)
@@ -148,7 +148,7 @@ local RULES = {
 		desc = "Seconds a downed player lasts before they bleed out." },
 	{ key = "sv_zombies_revive_time", label = "Revive Time", choices = { 1, 2, 3, 5 }, fmt = "s",
 		desc = "Seconds a teammate holds use to get you up." },
-	{ key = "sv_zombies_bot", label = "Companion Soldier", choices = { true, false },
+	{ key = "sv_zombies_bot", label = "Companion Soldiers", choices = { 0, 1, 2, 3, 4 }, names = { "None", "1", "2", "3", "4" },
 		desc = "Play alone and a soldier comes in with you: earns points, buys guns and perks, revives you." },
 	{ key = "sv_zombies_bot_spare_last", label = "Soldier Leaves The Last Zombie", choices = { true, false },
 		desc = "The soldier leaves each round's last zombie for you, so you choose when the round ends." },
@@ -816,7 +816,7 @@ local function newMatch(map)
 		boardPoints = {}, lastBoard = {}, lastHit = {},
 		-- [player or the companion's body] = { since, bleedAt, selfAt, part }
 		down = {}, revives = {},
-		bot = nil,   -- the companion the mode brings in for a player alone
+		bots = {},   -- the companions the mode brings in (sv_zombies_bot), in order
 		crew = {},   -- [body] = every companion on the map: see THE COMPANION
 	}
 	return mm
@@ -1236,8 +1236,8 @@ local function botName()
 	return tostring(Config.Get("sv_zombies_bot_name") or "Soldier")
 end
 
--- THE CREW: every companion on the map -- the one the mode brings in for
--- a player alone (m.bot), and any other zombies_survivor spawned here (by
+-- THE CREW: every companion on the map -- the ones the mode brings in
+-- (m.bots, sv_zombies_bot of them), and any other zombies_survivor spawned here (by
 -- hand, a spawner, a command) -- each with its own name, points, perks
 -- and mind.
 local function crewOf(x)
@@ -1498,10 +1498,10 @@ local function everyoneUp()
 end
 
 --=====================================================================
--- THE COMPANION (sv_zombies_bot)
+-- THE COMPANION (sv_zombies_bot: how many; 0, none, by default)
 --=====================================================================
--- Playing alone, a soldier comes in with you as another player would, with
--- sv_zombies_start_points and the starting pistol. It fights on its own
+-- That many soldiers come in with the players, each as another player
+-- would, with sv_zombies_start_points and the starting pistol. It fights on its own
 -- (the engine's NPC: sees, shoots, backs off what gets close); earns points
 -- for its hits, its kills and the boards it puts back; gets you up when
 -- you are down; and keeps near you. While it is quiet it spends, in this
@@ -1509,8 +1509,10 @@ end
 -- hasn't got; the power, when perks are what it wants; a door, when one is
 -- in the way of what it wants; and last, now and then, boards near you. Down itself, you get it up (hold use on it).
 -- Bled out, it is back next round with its points, with the pistol and
--- without its perks. A second player in the game and it leaves at the
--- next round.
+-- without its perks. sv_zombies_bot turned down, the last ones leave at
+-- the next round; up, more come in.
+
+local MAX_BOTS = 8        -- the most the mode brings in
 
 local BOT_KIND = "zombies_survivor"
 local BOT_RESERVE = 250   -- points it always keeps back
@@ -1596,18 +1598,6 @@ end
 
 local function flatDistance(a, b)
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
-end
-
--- The one player in the game, or nil (none, or more than one).
-local function soloPlayer()
-	local only = nil
-	for p in pairs(m.joined) do
-		if p.Parent then
-			if only then return nil end
-			only = p
-		end
-	end
-	return only
 end
 
 -- Every companion's name, points and state for the HUD:
@@ -1703,51 +1693,74 @@ function bot.adopt(puppet, npc, points)
 	return b
 end
 
--- The one the mode brings in for a player alone (m.bot), near `near`.
-function bot.spawn(near)
+-- One the mode brings in (m.bots), near `near`; `before`: the one it takes
+-- the place of (bled out last round), whose points it keeps.
+function bot.spawn(near, before)
 	local filter = viewFilter()
 	local at = spotNear(near, 4, filter)
-	-- Its points carry over from a life before (bled out last round).
-	local before = m.bot
 	if before then m.crew[before.model] = nil end
 	local ok, puppet, npc = pcall(G.SpawnNPC, BOT_KIND, CFrame.new(at), { weapon = startWeapon(), team = "Survivors" })
 	if not (ok and puppet and type(npc) == "table") then
-		warn(("[Zombies] the companion could not come in: %s"):format(tostring(ok and npc or puppet)))
-		return false
+		warn(("[Zombies] a companion could not come in: %s"):format(tostring(ok and npc or puppet)))
+		return nil
 	end
-	m.bot = bot.adopt(puppet, npc, before and before.points or nil)
-	return true
+	local b = bot.adopt(puppet, npc, before and before.points or nil)
+	b.own = true
+	return b
 end
 
 function bot.remove(b)
 	if not b then return end
 	clearDown(b.model)
 	m.crew[b.model] = nil
-	if m.bot == b then m.bot = nil end
+	local i = table.find(m.bots, b)
+	if i then table.remove(m.bots, i) end
 	if b.model.Parent then despawn(b.model) end
 	bot.publish()
 end
 
 function bot.removeAll()
 	for _, b in ipairs(crewList()) do bot.remove(b) end
-	m.bot = nil
+	table.clear(m.bots)
 end
 
--- At each round's break: in for a player alone, out once there are more.
--- (Only the mode's own: a companion spawned by hand stays as long as it lives.)
+-- How many the mode brings in.
+local function botCount()
+	return math.clamp(math.floor(tonumber(Config.Get("sv_zombies_bot")) or 0), 0, MAX_BOTS)
+end
+
+-- At each round's break: as many as sv_zombies_bot says -- the ones out
+-- back in, more come in, or the last ones leave. (Only the mode's own: one
+-- spawned by hand stays as long as it lives.)
 function bot.refresh()
-	local solo = Config.Get("sv_zombies_bot") ~= false and soloPlayer() or nil
-	if not solo then
-		if m.bot then
-			if botAlive(m.bot) then bot.say(m.bot, "You've got company now. I'm heading off.", { wait = 0.3 }) end
-			bot.remove(m.bot)
-		end
-		return
+	local want = botCount()
+	while #m.bots > want do
+		local b = m.bots[#m.bots]
+		if botAlive(b) then bot.say(b, "I'm heading off.", { wait = 0.3 }) end
+		bot.remove(b)
 	end
-	if botAlive(m.bot) then return end
-	local near = positionOf(solo)
+	if want == 0 then return end
+	-- In beside a player on their feet.
+	local near = nil
+	for p in pairs(m.joined) do
+		if p.Parent and alive(p) then
+			near = positionOf(p)
+			if near then break end
+		end
+	end
 	if not near then return end
-	if bot.spawn(near) then bot.say(m.bot, "I've got your back.", { key = "hello", every = 600 }) end
+	for i = 1, want do
+		local b = m.bots[i]
+		if not botAlive(b) then
+			local made = bot.spawn(near, b)
+			if made then
+				m.bots[i] = made
+				if not b then bot.say(made, "I've got your back.", { key = "hello", every = 600 }) end
+			elseif not b then
+				break   -- no room for it now: the next break tries again
+			end
+		end
+	end
 end
 
 -- Any zombies_survivor on the map that isn't in the crew yet (spawned by
@@ -2628,7 +2641,7 @@ local function lobbyState(plr)
 		rules = rules,
 		image = tostring(Config.Get("sv_zombies_lobby_image") or ""),
 		maxPlayers = Players.MaxPlayers,
-		bot = Config.Get("sv_zombies_bot") ~= false,
+		bots = botCount(),
 		botName = botName(),
 		canChange = canRun(plr),
 	}
@@ -3024,7 +3037,7 @@ local function onKilled(victim, attacker, group)
 		clearDown(victim)
 		deadCrew.perks = {}
 		deadCrew.task = nil
-		if deadCrew == m.bot then
+		if deadCrew.own then
 			chatNote(("%s is out until the next round"):format(deadCrew.name))
 		else
 			m.crew[victim] = nil

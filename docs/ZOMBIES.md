@@ -19,8 +19,8 @@ the map: everyone sees the Zombies lobby in place of the main menu
   - **OPTIONS:** the engine's settings, opened over the lobby.
   - **LEAVE GAME.**
 - **Bottom left:** what the highlighted line does.
-- **Right:** who is here, the host marked. The companion soldier is listed
-  when one would come in with a player alone.
+- **Right:** who is here, the host marked, and the companion soldiers that
+  will come in (Companion Soldiers).
 - **Behind it:** an image, `sv_zombies_lobby_image` (an image id; blank
   leaves it dark).
 
@@ -54,7 +54,7 @@ way, the main menu is the usual one again.
 | Last Stand | `sv_zombies_laststand` | on |
 | Bleed-Out Time | `sv_zombies_bleedout` | 30 s |
 | Revive Time | `sv_zombies_revive_time` | 3 s |
-| Companion Soldier | `sv_zombies_bot` | on |
+| Companion Soldiers | `sv_zombies_bot` | none (0-4; the console takes up to 8) |
 | Soldier Leaves The Last Zombie | `sv_zombies_bot_spare_last` | on |
 | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
 
@@ -111,8 +111,9 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
 
 ## The companion
 
-Playing alone (`sv_zombies_bot`, on), a soldier comes in with you at the
-first break, as another player would: `sv_zombies_start_points` and the
+With `sv_zombies_bot` set to a number (Companion Soldiers in the lobby; 0,
+none, by default), that many soldiers come in at the first break, however
+many players there are. Each plays as another player would, starting with `sv_zombies_start_points` and the
 starting pistol. It's the NPC kind `zombies_survivor` (dress it in Dev
 Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 
@@ -166,7 +167,9 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 - **Keeps near you**, strolling about wherever you are.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
   at the next break with its points, the pistol, and no perks.
-- **Leaves** at the next break once a second player is in the game.
+- **Leaves** at the next break if `sv_zombies_bot` is turned down (the
+  last ones go first). Turned up, more come in at the next break. Several
+  are Soldier, Soldier 2, Soldier 3...
 - **More of them:** any `zombies_survivor` spawned on the map while Zombies
   runs (by hand, a spawner, `npc_spawn zombies_survivor`) joins the crew
   within two seconds ("Reporting in."). Each one has its own name
@@ -474,7 +477,7 @@ named `Egg...`, to replace with your own models.
 | `sv_zombies_laststand` | true | with a teammate, a lethal hit puts you down to be revived (0: straight out) |
 | `sv_zombies_bleedout` | 30 | seconds down before you bleed out |
 | `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
-| `sv_zombies_bot` | true | the companion joins a player playing alone |
+| `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | Soldier | what it's called |
 | `sv_zombies_bot_health` | 250 | its health (yours is 100); Iron Hide adds 150 |
 | `sv_zombies_bot_spare_last` | true | it leaves each round's last zombie to you (unless you're down) |
