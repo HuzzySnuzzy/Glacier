@@ -58,7 +58,8 @@ loot.crate.cost = 1250
 loot.crate.weapons = { ak47 = 3, M4A1 = 2, ["Sten Mk2"] = 1 }
 loot.upgrade.boost.damage = 2.5
 loot.upgrade.boost["accuracy.base"] = 0.5
-loot.upgrade.weapons = { glock = { name = "Glock Twin", damage = 3 }, ak47 = { to = "ak47_gold" } }
+loot.upgrade.weapons = { glock = { name = "Glock Twin", damage = 3, sound = "fire_upgraded_glock" }, ak47 = { to = "ak47_gold" } }
+loot.upgrade.sound = "fire_pap"
 loot.powerups.enabled.blast = false
 loot.powerups.chance = 0.05
 loot.icons.perks.ironhide = "1234567"
@@ -74,12 +75,34 @@ if edited then
 	check(ok, "the edited Loot reads back as edited (differs at " .. tostring(where) .. ")")
 	check(edited.crate.weapons["Sten Mk2"] == 1, "a weapon name that is not a plain word is kept")
 	check(edited.upgrade.weapons.ak47.to == "ak47_gold", "an upgrade into another weapon is kept")
+	check(edited.upgrade.weapons.glock.sound == "fire_upgraded_glock", "a gun's own upgraded shot is kept")
+	check(edited.upgrade.sound == "fire_pap", "every upgraded gun's shot is kept")
 	check(edited.powerups.enabled.blast == false, "a power-up turned off stays off")
 	check(edited.icons.perks.ironhide == "1234567", "a perk's icon is kept")
 	check(edited.icons.items["Old Key"] == "7654321", "a carried thing's icon is kept, its name with a space too")
 	check(edited.powerups.looks.onehit.mesh == "111" and edited.powerups.looks.onehit.colour[3] == 30, "a power-up's mesh and colour are kept")
 	check(edited.powerups.looks.blast.mesh == nil and edited.powerups.looks.blast.colour[1] == 200, "a power-up with only a colour keeps it, and no mesh")
 	check(edited.powerups.glow[3] == 255 and edited.powerups.size == 3.5, "the glow and size are kept")
+end
+
+-- The pack's Sounds, as the tab writes it: read back the same, the
+-- upgraded shot first, ids as asset ids.
+local soundsSrc = assert(io.open(root .. "/src/ServerStorage/Packs/Zombies/Sounds.luau")):read("*a")
+local shipped = assert(loadstring(soundsSrc))()
+check(shipped.fire_upgraded and tostring(shipped.fire_upgraded.ids[1]):find("10998895498", 1, true),
+	"the pack ships fire_upgraded as 10998895498")
+local defs = { fire_upgraded_glock = { ids = { 123456 }, volume = 0.9, range = 250 },
+	fire_upgraded = { ids = { "rbxassetid://10998895498" }, volume = 0.85, range = 300 } }
+local soundsText = LootSource.RenderSounds(defs)
+local soundsBack = readBack(soundsText)
+check(soundsBack ~= nil, "the Sounds it writes loads")
+if soundsBack then
+	check(soundsBack.fire_upgraded_glock.ids[1] == "rbxassetid://123456" and soundsBack.fire_upgraded_glock.range == 250,
+		"a gun's shot key reads back, its id as an asset id")
+	check(soundsText:find("fire_upgraded =", 1, true) < soundsText:find("fire_upgraded_glock", 1, true),
+		"fire_upgraded is written first")
+	local ok, where = same(readBack(LootSource.RenderSounds(shipped)), shipped)
+	check(ok, "the shipped Sounds reads back unchanged (differs at " .. tostring(where) .. ")")
 end
 
 -- A weight of 0 or none leaves the gun out of the crate.

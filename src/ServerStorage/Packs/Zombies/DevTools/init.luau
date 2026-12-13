@@ -34,7 +34,7 @@ local RunService = game:GetService("RunService")
 local LootSource = require(script.LootSource)
 
 -- Dev Tools' kits, from ctx each time it draws.
-local UI, History, Maps, ScenePreview
+local UI, History, Maps, ScenePreview, SoundWriter
 
 local ZombiesTab = {}
 
@@ -52,7 +52,14 @@ local state = {
 	gunsKey = nil,  -- the weapon modules they were read from
 	pick = nil,     -- the colour being picked: { id = power-up or "glow", color }
 	scene = nil,    -- the power-ups shown in the world: { folder, conn, parts }
+	soundsModule = nil,  -- the pack's Sounds module (nil until there is one)
+	sounds = nil,        -- its keys, as edited here
+	soundsDirty = false,
 }
+
+-- The upgraded shot as the pack ships it.
+local DEFAULT_SHOT = "fire_upgraded"
+local DEFAULT_SHOT_DEF = { ids = { "rbxassetid://10998895498" }, volume = 0.85, range = 300 }
 
 --=====================================================================
 -- READING
@@ -170,6 +177,15 @@ local function reload()
 		d.icons.perks = type(d.icons.perks) == "table" and d.icons.perks or {}
 		d.icons.items = type(d.icons.items) == "table" and d.icons.items or {}
 	end
+	-- The pack's own sound keys (Sounds), where an upgraded gun's shot is.
+	state.soundsModule = state.pack and state.pack:FindFirstChild("Sounds")
+	if state.soundsModule and not state.soundsModule:IsA("ModuleScript") then state.soundsModule = nil end
+	state.sounds, state.soundsDirty = nil, false
+	if state.soundsModule then
+		local defs = loadModule(state.soundsModule)
+		if type(defs) == "table" then state.sounds = deepCopy(defs) end
+	end
+	state.sounds = state.sounds or { [DEFAULT_SHOT] = deepCopy(DEFAULT_SHOT_DEF) }
 	state.guns = readGuns()
 	state.gunsKey = gunsKey()
 end
@@ -178,15 +194,31 @@ end
 -- WRITING
 --=====================================================================
 
+local function writeSource(module, text)
+	local ok = pcall(function()
+		game:GetService("ScriptEditorService"):UpdateSourceAsync(module, function() return text end)
+	end)
+	if not ok then ok = pcall(function() module.Source = text end) end
+	return ok
+end
+
 local function save(ctx)
 	if not (state.module and state.data) then return end
 	local text = LootSource.Render(state.data)
 	local recording = nil
 	pcall(function() recording = ChangeHistoryService:TryBeginRecording("Glacier: Zombies loot") end)
-	local ok = pcall(function()
-		game:GetService("ScriptEditorService"):UpdateSourceAsync(state.module, function() return text end)
-	end)
-	if not ok then ok = pcall(function() state.module.Source = text end) end
+	local ok = writeSource(state.module, text)
+	-- The pack's sound keys, when a shot was given as an id here.
+	if ok and state.soundsDirty and state.sounds and state.pack then
+		if not state.soundsModule then
+			local m = Instance.new("ModuleScript")
+			m.Name = "Sounds"
+			m.Parent = state.pack
+			state.soundsModule = m
+		end
+		ok = writeSource(state.soundsModule, LootSource.RenderSounds(state.sounds))
+		if ok then state.soundsDirty = false end
+	end
 	if recording then
 		pcall(function()
 			ChangeHistoryService:FinishRecording(recording,
@@ -499,7 +531,7 @@ end
 ZombiesTab.Title = "Zombies"
 
 function ZombiesTab.Render(body, ctx)
-	UI, History, Maps, ScenePreview = ctx.UI, ctx.History, ctx.Maps, ctx.ScenePreview
+	UI, History, Maps, ScenePreview, SoundWriter = ctx.UI, ctx.History, ctx.Maps, ctx.ScenePreview, ctx.SoundWriter
 	if ctx.pack ~= state.pack then
 		state.pack, state.module, state.data = ctx.pack, nil, nil
 	end
@@ -590,6 +622,55 @@ function ZombiesTab.Render(body, ctx)
 			changed(ctx)
 		end)
 	end
+	-- ITS SHOT: a sound key, or an id (written into the pack's Sounds as a
+	-- key, so everyone near hears it too).
+	local function shotIdOf(key)
+		local def = state.sounds and state.sounds[key]
+		local first = type(def) == "table" and type(def.ids) == "table" and def.ids[1]
+		return first and string.match(tostring(first), "%d+") or nil
+	end
+	local function setShot(typed, keyForId)
+		typed = string.match(tostring(typed or ""), "^%s*(.-)%s*$")
+		if typed == "" then return nil end
+		local digits = string.match(typed, "^(%d+)$") or string.match(typed, "^rbxassetid://(%d+)$")
+		if digits then
+			local def = state.sounds[keyForId] or deepCopy(DEFAULT_SHOT_DEF)
+			def.ids = { "rbxassetid://" .. digits }
+			state.sounds[keyForId] = def
+			state.soundsDirty = true
+			return keyForId
+		end
+		return typed
+	end
+	local function playShot(key)
+		local id = string.match(tostring(key or ""), "^%d+$") or shotIdOf(key)
+		if not id then
+			ctx.setStatus(tostring(key) .. " is not one of this pack's sounds (an engine or other pack's key plays in game)", true)
+			return
+		end
+		local def = state.sounds[key]
+		SoundWriter.Preview(id, function(ok, why)
+			if not ok then ctx.setStatus("Could not play " .. id .. ": " .. tostring(why), true) end
+		end, type(def) == "table" and tonumber(def.volume) or 0.85)
+	end
+	do
+		local current = (d.upgrade.sound ~= nil and d.upgrade.sound ~= "") and tostring(d.upgrade.sound) or DEFAULT_SHOT
+		local row = UI.Row(up)
+		UI.Label(row, "Shot (every upgraded gun)", { width = UDim.new(0, 150) })
+		local box = UI.TextBox(row, "a sound key, or an id", UDim.new(0, 120))
+		box.Text = current
+		box.FocusLost:Connect(function()
+			local v = setShot(box.Text, DEFAULT_SHOT)
+			d.upgrade.sound = v or DEFAULT_SHOT
+			changed(ctx)
+		end)
+		UI.Button(row, "Play", function() playShot(current) end, { width = 50 })
+		local id = shotIdOf(current)
+		UI.Label(up, (id and ("%s is %s. "):format(current, id) or "")
+			.. "A key is heard by everyone near; an id typed here becomes the pack's " .. DEFAULT_SHOT
+			.. " (in its Sounds, on Save). A gun's own shot below, or a FireUpgraded in its module, comes first; one that becomes another weapon fires as that one does.",
+			{ small = true, dim = true })
+	end
 	UI.Label(up, "Every gun's numbers times (blank: unchanged):", { small = true, dim = true })
 	for _, b in ipairs(BOOSTS) do
 		labelled(up, b[2], d.upgrade.boost[b[1]], function(v) d.upgrade.boost[b[1]] = v end, ctx)
@@ -617,6 +698,25 @@ function ZombiesTab.Render(body, ctx)
 		nm.FocusLost:Connect(commit)
 		if not (entry and entry.to) then
 			UI.Label(up, "    " .. preview(g, entry, d.upgrade.boost, tostring(d.upgrade.suffix or "")), { small = true, dim = true })
+			-- Its own shot (blank: the one above).
+			local shotRow = UI.Row(up)
+			UI.Label(shotRow, "", { width = UDim.new(0, 12) })
+			UI.Label(shotRow, "its shot", { small = true, dim = true, width = UDim.new(0, 60) })
+			local shot = UI.TextBox(shotRow, "(every gun's)", UDim.new(0, 150))
+			shot.Text = (entry and entry.sound ~= nil) and tostring(entry.sound) or ""
+			shot.FocusLost:Connect(function()
+				local own = DEFAULT_SHOT .. "_" .. string.lower((string.gsub(g.name, "[^%w]", "")))
+				local v = setShot(shot.Text, own)
+				local e = d.upgrade.weapons[key] or {}
+				e.sound = v
+				local any = false
+				for _ in pairs(e) do any = true end
+				d.upgrade.weapons[key] = any and e or nil
+				changed(ctx)
+			end)
+			if entry and entry.sound then
+				UI.Button(shotRow, "Play", function() playShot(entry.sound) end, { width = 50 })
+			end
 		end
 	end
 

@@ -20,10 +20,11 @@
 --   plugin        the plugin (OpenScript, GetMouse, settings, ...)
 --   setStatus(text, isError)   the line at the foot of Dev Tools
 --   rebuild()     draw the tab again (after a change)
---   UI, History, Registry, Maps, ScenePreview   Dev Tools' own kits:
---                 widgets, one-Ctrl+Z changes, the packs' tags and
+--   UI, History, Registry, Maps, ScenePreview, SoundWriter   Dev Tools'
+--                 own kits: widgets, one-Ctrl+Z changes, the packs' tags and
 --                 definitions, the map being edited, the preview in the
---                 3D view's corner (owner "hooks")
+--                 3D view's corner (owner "hooks"), and hearing a sound id
+--                 (SoundWriter.Preview(id, onResult, volume))
 --
 -- The plugin runs a COPY of the module, required again only when its code
 -- (or a module inside it) changes -- so what a section is in the middle of
@@ -42,6 +43,7 @@ local History = require(script.Parent.History)
 local Registry = require(script.Parent.Registry)
 local Maps = require(script.Parent.Maps)
 local ScenePreview = require(script.Parent.ScenePreview)
+local SoundWriter = require(script.Parent.SoundWriter)
 
 local Hooks = {}
 
@@ -236,6 +238,7 @@ function Hooks.Render(body, ctx)
 					Registry = Registry,
 					Maps = Maps,
 					ScenePreview = ScenePreview,
+					SoundWriter = SoundWriter,
 				}
 				local ok, why = pcall(hooks.Render, body, kit)
 				if not ok then

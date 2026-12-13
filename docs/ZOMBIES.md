@@ -285,8 +285,17 @@ key.
 
   An upgraded gun can't be upgraded again. The Flintlock becomes the Hellock
   (Loot: `flintlock = { to = "hellock" }`). The copy is made with the
-  engine's `Glacier.DeriveWeapon` the first time, and looks and sounds like
-  the gun it came from.
+  engine's `Glacier.DeriveWeapon` the first time, and looks like the gun it
+  came from.
+
+  **Its shot:** an upgraded gun fires with the upgraded sound,
+  10998895498, heard by you and everyone near: the pack's sound key
+  `fire_upgraded` (in its `Sounds` module), Loot's `upgrade.sound`. Unless
+  another is given: the gun's own `sound` in Loot's `upgrade.weapons`, or a
+  `FireUpgraded` in its weapon module (`{ id = ..., netKey = ... }`) --
+  each a sound key, or an id (you hear an id; everyone else hears
+  `fire_upgraded`, unless it is made a key, as Dev Tools does). A gun that
+  becomes another weapon fires as that weapon does.
 
 ### Power-ups
 
@@ -329,7 +338,11 @@ place, they aren't there):
   gun gets (times each number: damage, magazine, reserve, fire rate, reload
   times, blast damage), and per gun: **becomes** another weapon's name, or
   its own upgraded **name**. The line under each gun shows what it would
-  become ("AK-47 Mk II: dmg 36>72 mag 30>45...").
+  become ("AK-47 Mk II: dmg 36>72 mag 30>45..."). **Shot** (every upgraded
+  gun) and each gun's **its shot**: a sound key, or an id -- an id is
+  written into the pack's `Sounds` as a key on Save (`fire_upgraded`, or
+  `fire_upgraded_<gun>` for one gun), so everyone near hears it. **Play**
+  plays it.
 - **Power-ups:** the chance a kill, the most a round, how long one lies
   there, how long a timed one lasts, and which are on. And how each looks:
   a **mesh id** shown in neon of its **colour** (click the square), with

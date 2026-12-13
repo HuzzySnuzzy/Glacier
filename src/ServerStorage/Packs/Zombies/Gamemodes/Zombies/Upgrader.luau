@@ -14,9 +14,20 @@
 --                        time (Glacier.DeriveWeapon) and kept for the server's
 --                        life. An upgraded gun cannot be upgraded again
 --                        unless its own entry says `to`.
+--
+-- ITS SHOT: an upgraded gun fires with weapons[name].sound, else its own
+-- module's sounds.FireUpgraded, else Loot's upgrade.sound ("fire_upgraded",
+-- the pack's Sounds: 10998895498) -- for you and for everyone near. A sound
+-- key (heard by all), or an id (yours; others hear fire_upgraded). One that
+-- becomes another weapon (`to`) fires as that one does.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 
 local Upgrader = {}
 Upgrader.__index = Upgrader
+
+local DEFAULT_SHOT = "fire_upgraded"
 
 local TAG = "ZombieUpgrader"
 local WORK = 4      -- seconds it works on a gun
@@ -36,6 +47,7 @@ function Upgrader.new(map, env, cfg)
 		suffix = type(cfg.suffix) == "string" and cfg.suffix or " Mk II",
 		boost = type(cfg.boost) == "table" and cfg.boost or {},
 		weapons = type(cfg.weapons) == "table" and cfg.weapons or {},
+		sound = (type(cfg.sound) == "string" or type(cfg.sound) == "number") and cfg.sound or DEFAULT_SHOT,
 		machines = {},
 	}, Upgrader)
 	for _, inst in ipairs(env.tagged(map, TAG)) do
@@ -85,6 +97,37 @@ function Upgrader:entryOf(class)
 	return nil
 end
 
+-- The shot an upgraded `class` fires with: its sound's id (what you hear)
+-- and its key (what everyone near hears), or nil to keep its own.
+function Upgrader:shotOf(stats, entry)
+	local want = entry and entry.sound
+	if (want == nil or want == "") and type(stats.sounds) == "table" and type(stats.sounds.FireUpgraded) == "table" then
+		local own = stats.sounds.FireUpgraded
+		local id = own.id or (type(own.ids) == "table" and own.ids[1]) or nil
+		local key = (type(own.netKey) == "string" and SoundKeys.Defs[own.netKey]) and own.netKey or DEFAULT_SHOT
+		if id then return id, key end
+	end
+	if want == nil or want == "" then want = self.sound end
+	local def = type(want) == "string" and SoundKeys.Defs[want]
+	if def and type(def.ids) == "table" and def.ids[1] ~= nil then
+		local id = def.ids[1]
+		if type(id) == "number" then id = "rbxassetid://" .. id end
+		return id, want
+	end
+	local digits = string.match(tostring(want), "^%s*(%d+)%s*$") or string.match(tostring(want), "^%s*rbxassetid://(%d+)%s*$")
+	if digits then
+		return "rbxassetid://" .. digits, SoundKeys.Defs[DEFAULT_SHOT] and DEFAULT_SHOT or nil
+	end
+	-- Named but not there: the default, if the pack's Sounds has it.
+	def = SoundKeys.Defs[DEFAULT_SHOT]
+	if def and type(def.ids) == "table" and def.ids[1] ~= nil then
+		local id = def.ids[1]
+		if type(id) == "number" then id = "rbxassetid://" .. id end
+		return id, DEFAULT_SHOT
+	end
+	return nil
+end
+
 -- What `class` would become, without making it: (the class, when it is
 -- another weapon, else nil), and its name -- nil, nil when it can't be.
 function Upgrader:Describe(class)
@@ -127,8 +170,17 @@ function Upgrader:TargetOf(class)
 	end
 	local baseName = (type(stats.name) == "string" and stats.name ~= "") and stats.name or class
 	local name = (entry and type(entry.name) == "string" and entry.name ~= "") and entry.name or (baseName .. self.suffix)
+	local set = { upgraded = true }
+	-- Its shot (shotOf), over the gun's own Fire.
+	if type(stats.sounds) == "table" and type(stats.sounds.Fire) == "table" then
+		local id, key = self:shotOf(stats, entry)
+		if id then
+			set["sounds.Fire.id"] = id
+			if key then set["sounds.Fire.netKey"] = key end
+		end
+	end
 	local made, why = env.G.DeriveWeapon(class, class .. "_Upgraded", {
-		scale = scale, set = { upgraded = true }, name = name,
+		scale = scale, set = set, name = name,
 	})
 	if not made then return nil, "It won't take that one (" .. tostring(why) .. ")" end
 	return made

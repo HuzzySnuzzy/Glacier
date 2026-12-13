@@ -19,6 +19,10 @@ return {
 	upgrade = {
 		cost = 5000,
 		suffix = " Mk II",   -- added to an upgraded gun's name
+		-- An upgraded gun's shot: a sound key (the pack's Sounds; fire_upgraded
+		-- is 10998895498). A gun's own `sound` below, or a FireUpgraded in its
+		-- module, comes first; one that becomes another weapon keeps that one's.
+		sound = "fire_upgraded",
 		-- Every gun the Upgrader takes: its numbers times these (a path with
 		-- dots reaches inside: "explosion.damage").
 		boost = {

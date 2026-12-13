@@ -812,8 +812,9 @@ return {
 Dev Tools' kits: `UI` (sections, rows, labels, buttons, text boxes,
 swatches, a colour picker), `History` (`History.Record(name, fn)`: one
 Ctrl+Z), `Registry` (the packs' tags and definitions), `Maps` (the map
-being edited) and `ScenePreview` (the preview in the 3D view's corner;
-use the owner `"hooks"`). Modules inside DevTools come along
+being edited), `ScenePreview` (the preview in the 3D view's corner;
+use the owner `"hooks"`) and `SoundWriter` (`SoundWriter.Preview(id,
+onResult, volume)` plays a sound id in Studio). Modules inside DevTools come along
 (`require(script.LootSource)`).
 
 Dev Tools runs a copy of it, and requires it again only when its code (or

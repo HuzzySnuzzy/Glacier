@@ -95,6 +95,10 @@ function LootSource.Render(d)
 	w("\tupgrade = {")
 	w(("\t\tcost = %s,"):format(lit(tonumber(u.cost) or 5000)))
 	w(("\t\tsuffix = %s,   -- added to an upgraded gun's name"):format(lit(tostring(u.suffix or " Mk II"))))
+	w("\t\t-- An upgraded gun's shot: a sound key (the pack's Sounds; fire_upgraded")
+	w("\t\t-- is 10998895498). A gun's own `sound` below, or a FireUpgraded in its")
+	w("\t\t-- module, comes first; one that becomes another weapon keeps that one's.")
+	w(("\t\tsound = %s,"):format(lit(tostring(u.sound ~= nil and u.sound ~= "" and u.sound or "fire_upgraded"))))
 	w("\t\t-- Every gun the Upgrader takes: its numbers times these (a path with")
 	w("\t\t-- dots reaches inside: \"explosion.damage\").")
 	w("\t\tboost = {")
@@ -108,8 +112,8 @@ function LootSource.Render(d)
 		if not done[k] and tonumber(u.boost[k]) then w(("\t\t\t%s = %s,"):format(keyText(k), lit(tonumber(u.boost[k])))) end
 	end
 	w("\t\t},")
-	w("\t\t-- A gun of its own: `to` another weapon instead, or its own `name`")
-	w("\t\t-- and numbers (any of boost's, over the ones above).")
+	w("\t\t-- A gun of its own: `to` another weapon instead, or its own `name`,")
+	w("\t\t-- `sound` and numbers (any of boost's, over the ones above).")
 	w("\t\tweapons = {")
 	for _, k in ipairs(sortedKeys(u.weapons)) do
 		local e = u.weapons[k]
@@ -117,8 +121,11 @@ function LootSource.Render(d)
 			local parts = {}
 			if type(e.to) == "string" and e.to ~= "" then table.insert(parts, "to = " .. lit(e.to)) end
 			if type(e.name) == "string" and e.name ~= "" then table.insert(parts, "name = " .. lit(e.name)) end
+			if (type(e.sound) == "string" and e.sound ~= "") or type(e.sound) == "number" then
+				table.insert(parts, "sound = " .. lit(tostring(e.sound)))
+			end
 			for _, f in ipairs(sortedKeys(e)) do
-				if f ~= "to" and f ~= "name" and type(e[f]) == "number" then
+				if f ~= "to" and f ~= "name" and f ~= "sound" and type(e[f]) == "number" then
 					table.insert(parts, keyText(f) .. " = " .. lit(e[f]))
 				end
 			end
@@ -180,6 +187,49 @@ function LootSource.Render(d)
 	end
 	w("\t\t},")
 	w("\t},")
+	w("}")
+	return table.concat(L, "\n") .. "\n"
+end
+
+-- THE PACK'S SOUNDS module as text (Zombies/Sounds): its sound keys, from
+-- { key = { ids = { ... }, volume, range } }, fire_upgraded first.
+function LootSource.RenderSounds(defs)
+	local L = {}
+	local function w(s) table.insert(L, s) end
+	w("-- ModuleScript: Zombies/Sounds -- the pack's own sound keys (SoundKeys'")
+	w("-- shape; merged on the server and every client at install).")
+	w("--")
+	w("-- fire_upgraded: an upgraded gun's shot (the Upgrader's, unless Loot or the")
+	w("-- gun names another), heard by you and everyone near. Dev Tools' Hooks tab")
+	w("-- (Zombies, Upgrader) writes this file when a shot is given as an id:")
+	w("-- fire_upgraded for every upgraded gun, fire_upgraded_<gun> for one.")
+	w("return {")
+	local keys = sortedKeys(defs)
+	table.sort(keys, function(a, b)
+		if a == "fire_upgraded" then return b ~= "fire_upgraded" end
+		if b == "fire_upgraded" then return false end
+		return string.lower(tostring(a)) < string.lower(tostring(b))
+	end)
+	for _, k in ipairs(keys) do
+		local d = defs[k]
+		if type(d) == "table" then
+			local ids = {}
+			for _, id in ipairs(type(d.ids) == "table" and d.ids or {}) do
+				local n = string.match(tostring(id), "%d+")
+				if n then table.insert(ids, lit("rbxassetid://" .. n)) end
+			end
+			local parts = { "ids = { " .. table.concat(ids, ", ") .. " }" }
+			for _, f in ipairs(sortedKeys(d)) do
+				if f ~= "ids" then
+					local v = d[f]
+					if type(v) == "number" or type(v) == "boolean" or type(v) == "string" then
+						table.insert(parts, keyText(f) .. " = " .. lit(v))
+					end
+				end
+			end
+			w(("\t%s = { %s },"):format(keyText(k), table.concat(parts, ", ")))
+		end
+	end
 	w("}")
 	return table.concat(L, "\n") .. "\n"
 end
