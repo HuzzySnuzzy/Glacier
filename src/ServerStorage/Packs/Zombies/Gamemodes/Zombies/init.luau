@@ -2272,9 +2272,9 @@ local function buyableOf(inst)
 	return nil
 end
 
-local function onKnifed(plr, inst, _at, isBody)
+local function onKnifed(plr, inst, at, isBody)
 	if not m or isBody or not isPlayer(plr) or typeof(inst) ~= "Instance" then return end
-	if m.quest then m.quest:OnKnifed(plr, inst) end
+	if m.quest then m.quest:OnKnifed(plr, inst, at) end
 	-- The nearest of the crew (on its feet) is the one tempted.
 	local from = positionOf(plr)
 	local b, bestD = nil, math.huge
@@ -3409,6 +3409,18 @@ function Zombies.Start()
 	local info = {}
 	for _, id in ipairs(PERK_ORDER) do table.insert(info, id .. ":" .. PERKS[id].name) end
 	publish("ZombiesPerkInfo", table.concat(info, ","))
+	-- The HUD's icons (Loot's icons): "perk:ironhide=123;item:Fuse=456".
+	do
+		local icons = type(LOOT.icons) == "table" and LOOT.icons or {}
+		local out = {}
+		for kind, list in pairs({ perk = icons.perks, item = icons.items }) do
+			for name, id in pairs(type(list) == "table" and list or {}) do
+				id = string.match(tostring(id or ""), "%d+")
+				if id then table.insert(out, ("%s:%s=%s"):format(kind, tostring(name), id)) end
+			end
+		end
+		publish("ZombiesIcons", table.concat(out, ";"))
+	end
 	-- The scoreboard (Tab) in points, kills and downs.
 	pcall(G.SetScoreColumns, {
 		{ attr = "ZombiePoints", label = "POINTS" },

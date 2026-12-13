@@ -415,9 +415,36 @@ function Quest:OnUsed(plr, inst)
 	return true
 end
 
-function Quest:OnKnifed(_plr, inst)
-	local rec = self:recordOf(inst)
-	if rec and rec.action == "knife" then self:try(rec, _plr) end
+-- How far `point` is from a thing's surface (0 inside it).
+local function distanceTo(inst, point)
+	local best = math.huge
+	for _, p in ipairs(partsOf(inst)) do
+		local lp = p.CFrame:PointToObjectSpace(point)
+		local h = p.Size / 2
+		local c = Vector3.new(math.clamp(lp.X, -h.X, h.X), math.clamp(lp.Y, -h.Y, h.Y), math.clamp(lp.Z, -h.Z, h.Z))
+		best = math.min(best, (lp - c).Magnitude)
+	end
+	return best
+end
+
+local KNIFE_REACH = 2.5   -- studs from where the knife landed to a knife part
+
+-- The knife landed on `inst` at `at`. On the part itself, or close by: a
+-- knife's ray passes through parts that do not collide, and a thin panel on
+-- a wall is easy to miss by a hair.
+function Quest:OnKnifed(plr, inst, at)
+	local rec = typeof(inst) == "Instance" and self:recordOf(inst) or nil
+	if not (rec and rec.action == "knife") and typeof(at) == "Vector3" then
+		rec = nil
+		local best = KNIFE_REACH
+		for _, r in ipairs(self.steps[self:stepNumber()] or {}) do
+			if r.action == "knife" and not r.done then
+				local d = distanceTo(r.inst, at)
+				if d <= best then rec, best = r, d end
+			end
+		end
+	end
+	if rec and rec.action == "knife" then self:try(rec, plr) end
 end
 
 -- A Destructible broke. One shot out of its step's time comes back whole.

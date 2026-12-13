@@ -127,6 +127,9 @@ local function reload()
 		d.upgrade.weapons = type(d.upgrade.weapons) == "table" and d.upgrade.weapons or {}
 		d.powerups = type(d.powerups) == "table" and d.powerups or {}
 		d.powerups.enabled = type(d.powerups.enabled) == "table" and d.powerups.enabled or {}
+		d.icons = type(d.icons) == "table" and d.icons or {}
+		d.icons.perks = type(d.icons.perks) == "table" and d.icons.perks or {}
+		d.icons.items = type(d.icons.items) == "table" and d.icons.items or {}
 	end
 	state.guns = readGuns()
 end
@@ -427,6 +430,61 @@ function ZombiesTab.Render(body, ctx)
 		end, { width = 130, left = true, active = on })
 		UI.Label(row, p[3], { small = true, dim = true, width = UDim.new(1, -140) })
 	end
+
+	-- ---- icons ----
+	local ic = UI.Section(body, "Icons", true)
+	UI.Label(ic, "What the HUD shows for each perk you have, and for what the easter egg has you carrying (after the perks, edged in gold). An image id each; blank shows its initials on its colour.", { small = true, dim = true })
+	local function iconRow(parent, labelText, get, set)
+		local row = UI.Row(parent, 30)
+		local pic = Instance.new("ImageLabel")
+		pic.Size = UDim2.fromOffset(28, 28)
+		pic.BackgroundColor3 = Color3.fromRGB(30, 32, 38)
+		pic.BorderSizePixel = 0
+		pic.ScaleType = Enum.ScaleType.Fit
+		local id = string.match(tostring(get() or ""), "%d+")
+		pic.Image = id and ("rbxassetid://" .. id) or ""
+		pic.Parent = row
+		UI.Label(row, labelText, { width = UDim.new(0, 110) })
+		local box = UI.TextBox(row, "image id", UDim.new(0, 130))
+		box.Text = id or ""
+		box.FocusLost:Connect(function()
+			local typed = string.match(box.Text, "%d+")
+			set(typed or "")
+			changed(ctx)
+		end)
+	end
+	UI.Label(ic, "Perks", { small = true, bold = true })
+	local perkNames = { ironhide = "Iron Hide", quickhands = "Quickhands", rapidround = "Rapid Round",
+		fleetfoot = "Fleet Foot", thirdhand = "Third Hand", secondwind = "Second Wind" }
+	for _, id in ipairs(LootSource.PERKS) do
+		iconRow(ic, perkNames[id] or id, function() return d.icons.perks[id] end, function(v) d.icons.perks[id] = v end)
+	end
+	-- Carried things: every ZombieEgg part's Gives in the maps here, and any
+	-- named already.
+	local items, seen = {}, {}
+	local function addItem(name)
+		name = tostring(name or "")
+		if name ~= "" and not seen[string.lower(name)] then
+			seen[string.lower(name)] = true
+			table.insert(items, name)
+		end
+	end
+	for name in pairs(d.icons.items) do addItem(name) end
+	for _, inst in ipairs(tagged("ZombieEgg")) do addItem(inst:GetAttribute("Gives")) end
+	table.sort(items, function(a, b) return string.lower(a) < string.lower(b) end)
+	UI.Label(ic, "Carried (the easter egg's Gives)", { small = true, bold = true })
+	for _, name in ipairs(items) do
+		iconRow(ic, name, function() return d.icons.items[name] end, function(v) d.icons.items[name] = v end)
+	end
+	local addRow = UI.Row(ic)
+	local newName = UI.TextBox(addRow, "another thing's name", UDim.new(0, 170))
+	UI.Button(addRow, "Add", function()
+		local name = string.match(newName.Text, "^%s*(.-)%s*$")
+		if name ~= "" then
+			d.icons.items[name] = d.icons.items[name] or ""
+			changed(ctx)
+		end
+	end, { width = 60 })
 
 	-- ---- on the map ----
 	local map = UI.Section(body, "On the map", true)

@@ -13314,7 +13314,7 @@
       "ZombieEgg"
      ]
     },
-    "CanCollide": false,
+    "CanCollide": true,
     "CastShadow": false
    },
    "attributes": {
@@ -13372,7 +13372,7 @@
       "ZombieEgg"
      ]
     },
-    "CanCollide": false,
+    "CanCollide": true,
     "CastShadow": false
    },
    "attributes": {
@@ -13430,7 +13430,7 @@
       "ZombieEgg"
      ]
     },
-    "CanCollide": false,
+    "CanCollide": true,
     "CastShadow": false
    },
    "attributes": {
@@ -13488,7 +13488,7 @@
       "ZombieEgg"
      ]
     },
-    "CanCollide": false,
+    "CanCollide": true,
     "CastShadow": false
    },
    "attributes": {
@@ -13766,5 +13766,8 @@
     "Power": true
    }
   }
- ]
+ ],
+ "attributes": {
+  "MapImage": "94351906156209"
+ }
 }

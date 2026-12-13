@@ -302,6 +302,11 @@ The crate's guns, the upgrades and the power-ups are plain data in
   become ("AK-47 Mk II: dmg 36>72 mag 30>45...").
 - **Power-ups:** the chance a kill, the most a round, how long one lies
   there, how long a timed one lasts, and which are on.
+- **Icons:** an image id for each perk, and for each thing the easter egg
+  has you carry (every `Gives` on the maps' egg parts is listed). The HUD
+  shows your perks as these icons, low on the left under the chat, with
+  what you carry after them, edged in gold. With no icon it shows the
+  initials on the perk's colour.
 - **On the map:** put down a crate place or an upgrader where the camera
   looks (into the selected folder, or the map being edited), and select the
   ones there.
@@ -426,7 +431,7 @@ and can't be bought. The Mystery Crate starts in the office, by the west
 wall, and moves between there, the yard and the lake's east shore. The
 Upgrader is in the lake's north-west corner, so it takes the lake door
 and the power. Each of these is one box part (`Crate_...`, `Upgrader`).
-Its picture, a night view drawn from its own parts, is
+Its picture is set (`MapImage` 94351906156209). The night view drawn from its own parts is
 `art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload
 it and put the id on the map's `MapImage` (Dev Tools' Maps tab, Picture).
 
@@ -443,7 +448,7 @@ with +use. A new game puts it all back. The quest code is
 | Attribute | |
 |---|---|
 | `Step` | 1, 2, 3... the order the steps come in (gaps are fine) |
-| `Action` | **use**: hold use on it (`Label` is the prompt, `Hold` the seconds). **shoot**: shoot it until it breaks (`Health`, 1). **knife**: melee it. **souls**: kill zombies near it, `Souls` of them (10) within `Radius` studs (12); it's an invisible marker the souls fly into |
+| `Action` | **use**: hold use on it (`Label` is the prompt, `Hold` the seconds). **shoot**: shoot it until it breaks (`Health`, 1). **knife**: melee it (a knife landing within 2.5 studs of it counts too, as the knife's swing passes through parts that don't collide). **souls**: kill zombies near it, `Souls` of them (10) within `Radius` studs (12); it's an invisible marker the souls fly into |
 | `Order` | within a step, the order its parts must be done in. One done out of turn undoes the step's ordered parts, so start again |
 | `Gives` | (use) taking it, the player carries this ("Fuse"), one thing at a time, shown on their HUD |
 | `Needs` | (use) only someone carrying this can do it, and it's used up |

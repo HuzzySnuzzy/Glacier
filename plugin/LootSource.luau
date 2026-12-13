@@ -16,6 +16,8 @@ LootSource.POWERUPS = {
 	{ "bargain", "Bargain", "the Mystery Crate for 10 (timed)" },
 }
 
+LootSource.PERKS = { "ironhide", "quickhands", "rapidround", "fleetfoot", "thirdhand", "secondwind" }
+
 LootSource.BOOSTS = {
 	{ "damage", "Damage" },
 	{ "magSize", "Magazine" },
@@ -109,6 +111,30 @@ function LootSource.Render(d)
 			end
 			if #parts > 0 then w(("\t\t\t%s = { %s },"):format(keyText(k), table.concat(parts, ", "))) end
 		end
+	end
+	w("\t\t},")
+	w("\t},")
+	w("")
+	local icons = type(d.icons) == "table" and d.icons or {}
+	local perkIcons = type(icons.perks) == "table" and icons.perks or {}
+	local itemIcons = type(icons.items) == "table" and icons.items or {}
+	w("\t-- What the HUD shows for each perk, and for each thing the easter egg has")
+	w("\t-- you carry (a ZombieEgg part's Gives): an image id. Blank: its initials")
+	w("\t-- on its colour.")
+	w("\ticons = {")
+	w("\t\tperks = {")
+	local seen = {}
+	for _, id in ipairs(LootSource.PERKS) do
+		seen[id] = true
+		w(("\t\t\t%s = %s,"):format(keyText(id), lit(tostring(perkIcons[id] or ""))))
+	end
+	for _, k in ipairs(sortedKeys(perkIcons)) do
+		if not seen[k] then w(("\t\t\t%s = %s,"):format(keyText(k), lit(tostring(perkIcons[k] or "")))) end
+	end
+	w("\t\t},")
+	w("\t\titems = {")
+	for _, k in ipairs(sortedKeys(itemIcons)) do
+		w(("\t\t\t%s = %s,"):format(keyText(k), lit(tostring(itemIcons[k] or ""))))
 	end
 	w("\t\t},")
 	w("\t},")

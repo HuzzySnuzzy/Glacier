@@ -145,8 +145,10 @@ function Client.Start(ctx)
 	})
 
 	-- ---- perks ----
+	-- (and after them, what the easter egg has you carrying: one row, under
+	-- the chat)
 	local perks = make("Frame", gui, {
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 138), Size = UDim2.fromOffset(300, 40),
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 138), Size = UDim2.fromOffset(440, 40),
 		BackgroundTransparency = 1,
 	})
 	make("UIListLayout", perks, {
@@ -190,10 +192,6 @@ function Client.Start(ctx)
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96), Size = UDim2.fromOffset(700, 24),
 		TextSize = 19, TextColor3 = GOLD, TextTransparency = 1, TextStrokeTransparency = 1,
 	})
-	local carrying = label(gui, {
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 184), Size = UDim2.fromOffset(300, 22),
-		TextSize = 17, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "",
-	})
 	local eggToken = 0
 	local function eggSay(text, colour)
 		if not text or text == "" then return end
@@ -207,12 +205,6 @@ function Client.Start(ctx)
 			TweenService:Create(eggLine, TweenInfo.new(1), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		end)
 	end
-	local function paintCarrying()
-		local item = plr:GetAttribute("ZombieEggItem")
-		carrying.Text = (type(item) == "string" and item ~= "") and ("Carrying: " .. item) or ""
-	end
-	plr:GetAttributeChangedSignal("ZombieEggItem"):Connect(paintCarrying)
-	paintCarrying()
 	-- ---- power-ups ----
 	local POWERUP_COLOURS = {
 		fullreload = Color3.fromRGB(90, 210, 100), onehit = Color3.fromRGB(230, 60, 60),
@@ -354,26 +346,57 @@ function Client.Start(ctx)
 		TweenService:Create(round, TweenInfo.new(1.6), { TextColor3 = RED }):Play()
 	end
 
+	-- The icons Loot gives them (ZombiesIcons: "perk:ironhide=123;item:Fuse=456").
+	local function icons()
+		local out = { perk = {}, item = {} }
+		local raw = ReplicatedStorage:GetAttribute("ZombiesIcons")
+		if type(raw) == "string" then
+			for kind, name, id in string.gmatch(raw, "(%a+):([^=;]+)=(%d+)") do
+				if out[kind] then out[kind][string.lower(name)] = "rbxassetid://" .. id end
+			end
+		end
+		return out
+	end
+
+	-- A square: the icon, else the name's initials on its colour.
+	local function tile(order, name, colour, image, stroke)
+		local t = make("Frame", perks, {
+			Size = UDim2.fromOffset(34, 34), BackgroundColor3 = colour, BackgroundTransparency = image and 1 or 0,
+			BorderSizePixel = 0, LayoutOrder = order, Name = name,
+		})
+		make("UICorner", t, { CornerRadius = UDim.new(0, 6) })
+		make("UIStroke", t, { Color = stroke or Color3.new(1, 1, 1), Thickness = 1.5, Transparency = image and 1 or 0.3 })
+		if image then
+			make("ImageLabel", t, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = image, ScaleType = Enum.ScaleType.Fit })
+		else
+			local initials = ""
+			for word in string.gmatch(name, "%a+") do initials = initials .. string.sub(word, 1, 1) end
+			label(t, { Size = UDim2.fromScale(1, 1), Text = string.upper(string.sub(initials, 1, 3)), TextSize = 16 })
+		end
+		return t
+	end
+
 	local function paintPerks()
 		for _, c in ipairs(perks:GetChildren()) do
 			if c:IsA("Frame") then c:Destroy() end
 		end
 		local names = perkNames()
-		local raw = plr:GetAttribute("ZombiePerks")
-		if type(raw) ~= "string" then return end
+		local got = icons()
 		local i = 0
-		for id in string.gmatch(raw, "[^,]+") do
-			i += 1
-			local tile = make("Frame", perks, {
-				Size = UDim2.fromOffset(34, 34), BackgroundColor3 = PERK_COLOURS[id] or Color3.fromRGB(120, 120, 120),
-				BorderSizePixel = 0, LayoutOrder = i,
-			})
-			make("UICorner", tile, { CornerRadius = UDim.new(0, 6) })
-			make("UIStroke", tile, { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.3 })
-			local name = names[id] or id
-			local initials = ""
-			for word in string.gmatch(name, "%a+") do initials = initials .. string.sub(word, 1, 1) end
-			label(tile, { Size = UDim2.fromScale(1, 1), Text = string.upper(initials), TextSize = 16 })
+		local raw = plr:GetAttribute("ZombiePerks")
+		if type(raw) == "string" then
+			for id in string.gmatch(raw, "[^,]+") do
+				i += 1
+				tile(i, names[id] or id, PERK_COLOURS[id] or Color3.fromRGB(120, 120, 120), got.perk[string.lower(id)])
+			end
+		end
+		-- What the easter egg has you carrying, after a gap, edged in gold.
+		local item = plr:GetAttribute("ZombieEggItem")
+		if type(item) == "string" and item ~= "" then
+			if i > 0 then
+				make("Frame", perks, { Size = UDim2.fromOffset(8, 34), BackgroundTransparency = 1, LayoutOrder = 50 })
+			end
+			tile(51, item, Color3.fromRGB(70, 56, 20), got.item[string.lower(item)], GOLD)
 		end
 	end
 
@@ -532,6 +555,8 @@ function Client.Start(ctx)
 		end
 	end)
 	plr:GetAttributeChangedSignal("ZombiePerks"):Connect(paintPerks)
+	plr:GetAttributeChangedSignal("ZombieEggItem"):Connect(paintPerks)
+	ReplicatedStorage:GetAttributeChangedSignal("ZombiesIcons"):Connect(paintPerks)
 	paintPerks()
 
 	-- ---- what the server says ----

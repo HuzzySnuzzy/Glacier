@@ -37,6 +37,23 @@ return {
 		},
 	},
 
+	-- What the HUD shows for each perk, and for each thing the easter egg has
+	-- you carry (a ZombieEgg part's Gives): an image id. Blank: its initials
+	-- on its colour.
+	icons = {
+		perks = {
+			ironhide = "",
+			quickhands = "",
+			rapidround = "",
+			fleetfoot = "",
+			thirdhand = "",
+			secondwind = "",
+		},
+		items = {
+			Fuse = "",
+		},
+	},
+
 	powerups = {
 		chance = 0.03,       -- each kill
 		perRound = 4,        -- the most dropped in one round

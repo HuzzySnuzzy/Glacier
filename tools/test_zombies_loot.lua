@@ -61,6 +61,8 @@ loot.upgrade.boost["accuracy.base"] = 0.5
 loot.upgrade.weapons = { glock = { name = "Glock Twin", damage = 3 }, ak47 = { to = "ak47_gold" } }
 loot.powerups.enabled.blast = false
 loot.powerups.chance = 0.05
+loot.icons.perks.ironhide = "1234567"
+loot.icons.items["Old Key"] = "7654321"
 local edited = readBack(LootSource.Render(loot))
 check(edited ~= nil, "the edited Loot loads")
 if edited then
@@ -69,6 +71,8 @@ if edited then
 	check(edited.crate.weapons["Sten Mk2"] == 1, "a weapon name that is not a plain word is kept")
 	check(edited.upgrade.weapons.ak47.to == "ak47_gold", "an upgrade into another weapon is kept")
 	check(edited.powerups.enabled.blast == false, "a power-up turned off stays off")
+	check(edited.icons.perks.ironhide == "1234567", "a perk's icon is kept")
+	check(edited.icons.items["Old Key"] == "7654321", "a carried thing's icon is kept, its name with a space too")
 end
 
 -- A weight of 0 or none leaves the gun out of the crate.
