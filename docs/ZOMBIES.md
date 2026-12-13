@@ -96,20 +96,18 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 - **Leaves the last zombie of each round to you** (`sv_zombies_bot_spare_last`):
   it won't shoot it or turn on it, and steps out of its way when it gets
   close, so you can finish it or keep it about while you get ready. It
-  says so when it starts ("Soldier leaves the last one to you"). If you're
-  down, it does what it has to.
+  says so in chat when it starts ("Last one's yours."). If you're down,
+  it does what it has to.
 - **Knife it to ask.** Knife a gun on the wall, a perk machine or a shut
-  door and the soldier gets tempted: each knife gets a line, escalating
-  ("Soldier glances at the M4A1" ... "really wants the M4A1"). After 3 to 6
-  knifes (a random number per item that it doesn't tell you) it says
-  "Alright -- the M4A1." and buys it first thing when it's quiet. That
+  door and the soldier gets tempted, quietly. After 3 to 6 knifes (a random
+  number per item that it doesn't tell you) it says in chat "Alright, I'll
+  get the M4A1." and buys it first thing when it's quiet. That
   comes before its own shopping, and it spends down to its last point,
   reserve and all. Short of points, it says how many it needs and saves up
   for two minutes. A minute without another knife and the count starts
   over. A gun worse than the one it has takes more talking into, up to
   2.5 times the knifes (8 to 15 for a Flintlock or Hellock over a Glock),
-  and it grumbles meanwhile ("frowns at the Flintlock" ... "might give the
-  Flintlock a go", then "Fine -- the Flintlock, if you say so."). It tells
+  and it gives in with "Fine, the Flintlock, if you say so." It tells
   you if it can't use the thing (Third Hand), already has it, needs the
   power first, or can't get to it. A gun you asked for it keeps: it won't
   swap it back for the better one it had.
@@ -118,6 +116,12 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
   at the next break with its points, the pistol, and no perks.
 - **Leaves** at the next break once a second player is in the game.
+- **Talks in chat**, as a teammate would: its name in red, after a moment
+  (as long as it takes to say it, never on the instant). It only speaks
+  when it's about to do something ("Going for the AK-47.", "Getting Iron
+  Hide.", "Opening the way to the Lake.", "I'll get the power on.", "Up you
+  get.") or to say why it can't ("Need 1400 for the AK-47, saving up.").
+  It doesn't repeat itself about the same thing within a minute and a half.
 
 ## Points
 

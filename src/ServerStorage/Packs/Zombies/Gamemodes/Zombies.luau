@@ -1144,6 +1144,37 @@ local function nameOf(who)
 	return botName()
 end
 
+-- IT SPEAKS IN CHAT, as a teammate would: its name in the team's red, its
+-- words in white -- and after a moment, as long as it takes a person to
+-- say it, never on the instant. It speaks when it is about to do
+-- something, or to say why it can't. `opts.wait` overrides the moment;
+-- `opts.key` with `opts.every` (seconds) keeps it from saying the same
+-- thing twice in that time.
+local function escape(text) return (tostring(text):gsub("%^", "^^")) end
+function bot.say(text, opts)
+	if not m then return end
+	opts = opts or {}
+	local b = m.bot
+	if opts.key and b then
+		b.said = b.said or {}
+		local now = GameClock.Now()
+		if b.said[opts.key] and now - b.said[opts.key] < (opts.every or 60) then return end
+		b.said[opts.key] = now
+	end
+	local wait = opts.wait or (0.7 + #tostring(text) * 0.03 + math.random() * 0.5)
+	local match = m
+	local line = ("^1%s^7: %s"):format(escape(botName()), escape(text))
+	task.delay(wait, function()
+		if m ~= match then return end
+		pcall(G.ChatSystem, line)
+	end)
+end
+
+-- A line in chat from the game itself (grey): the companion gone, say.
+local function chatNote(text)
+	pcall(G.ChatSystem, "^9" .. escape(text))
+end
+
 local function isDown(x)
 	local ok, yes = pcall(G.IsDown, x)
 	return ok and yes == true
@@ -1257,7 +1288,13 @@ local function getUp(who, by, health)
 		m.lastHurt[who] = GameClock.Now()
 		event(who, "revived", by and nameOf(by) or nil)
 	end
-	if by then eventAll("note", ("%s got %s up"):format(nameOf(by), nameOf(who))) end
+	if by and m.bot and by == m.bot.model then
+		bot.say("Up you get.", { wait = 0.4 })
+	elseif by and m.bot and who == m.bot.model then
+		bot.say("Thanks.")
+	elseif by then
+		eventAll("note", ("%s got %s up"):format(nameOf(by), nameOf(who)))
+	end
 	bot.publish()
 	return true
 end
@@ -1296,7 +1333,7 @@ local function onWentDown(model)
 			end
 		end
 	else
-		eventAll("note", ("%s is down -- hold use on them"):format(botName()))
+		bot.say("I'm down! Hold use on me!", { wait = 0.5 })
 	end
 	bot.publish()
 end
@@ -1536,7 +1573,7 @@ function bot.refresh()
 	local solo = Config.Get("sv_zombies_bot") ~= false and soloPlayer() or nil
 	if not solo then
 		if m.bot then
-			if botAlive() then eventAll("note", ("%s heads off -- you have company now"):format(botName())) end
+			if botAlive() then bot.say("You've got company now. I'm heading off.", { wait = 0.3 }) end
 			bot.remove()
 		end
 		return
@@ -1544,7 +1581,7 @@ function bot.refresh()
 	if botAlive() then return end
 	local near = positionOf(solo)
 	if not near then return end
-	if bot.spawn(near) then event(solo, "note", ("%s is with you"):format(botName())) end
+	if bot.spawn(near) then bot.say("I've got your back.", { key = "hello", every = 600 }) end
 end
 
 local function stopErrand(b)
@@ -1619,6 +1656,20 @@ local function pickErrand(b, now, anchor)
 	end
 	local function go(task, spot)
 		startErrand(b, task, spot, { within = 1.5, face = centreOf(task.inst) })
+		if not task.wish then
+			local line = nil
+			if task.kind == "gun" then
+				line = ("Going for the %s."):format(bot.buyableName("gun", task.inst))
+			elseif task.kind == "perk" then
+				line = ("Getting %s."):format(bot.buyableName("perk", task.inst, task.pm))
+			elseif task.kind == "door" then
+				local d = task.door
+				line = d and d.opens ~= "" and ("Opening the way to the %s."):format(d.opens) or "Opening this door."
+			elseif task.kind == "power" then
+				line = "I'll get the power on."
+			end
+			if line then bot.say(line, { key = task.inst, every = 90 }) end
+		end
 		return true
 	end
 
@@ -1631,7 +1682,7 @@ local function pickErrand(b, now, anchor)
 	if w then
 		local what = bot.buyableName(w.kind, w.inst, w.pm)
 		local function say(text)
-			if w.by and w.by.Parent then event(w.by, "note", ("%s: \"%s\""):format(botName(), text)) end
+			bot.say(text)
 		end
 		local function giveUp(text)
 			b.wish = nil
@@ -1674,7 +1725,7 @@ local function pickErrand(b, now, anchor)
 				-- Saving up for it: two minutes, then it lets it go.
 				if not w.told then
 					w.told = true
-					say(("Need %d for the %s -- saving up."):format(cost, what))
+					say(("Need %d for the %s, saving up."):format(cost, what))
 				end
 				if now - w.since > 120 then giveUp(("Couldn't save up for the %s."):format(what)) end
 				return
@@ -1781,7 +1832,6 @@ local function doErrand(b, t, now)
 			local score = gunScore(t.class)
 			b.gunScore = t.wish and math.max(b.gunScore, score) or score
 			sound(SOUND.buy, centreOf(wb.inst))
-			eventAll("note", ("%s bought %s"):format(botName(), (wallBuyLabel(wb):match("^(.-) %-%-") or wb.weapon)))
 		else
 			b.points += wb.cost
 			b.skip[t.inst] = now + 120
@@ -1797,7 +1847,6 @@ local function doErrand(b, t, now)
 		bot.applyPerks()
 		if pm.perk == "ironhide" then pcall(G.Heal, b.model, 1e6) end
 		sound(SOUND.perk, centreOf(pm.inst))
-		eventAll("note", ("%s drank %s"):format(botName(), def.name))
 		bot.publish()
 		return true
 	elseif t.kind == "door" then
@@ -1806,7 +1855,6 @@ local function doErrand(b, t, now)
 		if b.points < d.cost then return true end
 		b.points -= d.cost
 		openDoor(d)
-		eventAll("note", ("%s opened the way%s"):format(botName(), d.opens ~= "" and (" to " .. d.opens) or ""))
 		bot.publish()
 		return true
 	elseif t.kind == "power" then
@@ -1877,7 +1925,7 @@ function bot.think(now)
 		if last and b.sparedRound ~= m.round then
 			b.sparedRound = m.round
 			local solo = soloPlayer()
-			if solo then event(solo, "note", ("%s leaves the last one to you"):format(botName())) end
+			if solo then bot.say("Last one's yours.") end
 		end
 	end
 
@@ -1968,9 +2016,7 @@ function bot.think(now)
 			if t.wish and b.wish then
 				local by = b.wish.by
 				b.wish = nil
-				if by and by.Parent then
-					event(by, "note", ("%s: \"Couldn't get to it.\""):format(botName()))
-				end
+				if by and by.Parent then bot.say("Couldn't get to it.") end
 			end
 			stopErrand(b)
 		end
@@ -1993,22 +2039,9 @@ end
 -- and buys it: first thing when it's quiet, down to its last point. A
 -- minute without another knife and it forgets about it.
 local TEMPT_FADE = 60
-local TEMPT_LINES = {
-	"glances at the %s",
-	"eyes the %s",
-	"is thinking about the %s",
-	"really wants the %s",
-	"can't stop looking at the %s",
-}
--- A gun worse than the one it has (gunScore) takes more talking into --
--- up to 2.5 times the knifes for a poor one -- and it grumbles meanwhile.
-local RELUCTANT_LINES = {
-	"shrugs at the %s",
-	"frowns at the %s",
-	"isn't sold on the %s",
-	"is coming round to the %s",
-	"might give the %s a go",
-}
+
+-- A gun worse than the one it has (gunScore) takes more talking into:
+-- up to 2.5 times the knifes for a poor one.
 local MOST_RELUCTANCE = 2.5
 
 function bot.buyableName(kind, inst, pm)
@@ -2072,12 +2105,8 @@ local function onKnifed(plr, inst, _at, isBody)
 		-- Whatever it was off to do can wait (not a revive).
 		if b.task and not b.task.wish and b.task.kind ~= "revive" then stopErrand(b) end
 		b.nextErrand = 0
-		local line = t.reluctant and "Fine -- the %s, if you say so." or "Alright -- the %s."
-		event(plr, "note", ("%s: \"%s\""):format(botName(), line:format(what)))
-	else
-		local lines = t.reluctant and RELUCTANT_LINES or TEMPT_LINES
-		local i = math.clamp(math.ceil(t.count / t.need * #lines), 1, #lines)
-		event(plr, "note", ("%s %s"):format(botName(), lines[i]:format(what)))
+		local line = t.reluctant and "Fine, the %s, if you say so." or "Alright, I'll get the %s."
+		bot.say(line:format(what))
 	end
 end
 
@@ -2413,7 +2442,7 @@ local function onKilled(victim, attacker, group)
 		clearDown(victim)
 		m.bot.perks = {}
 		m.bot.task = nil
-		eventAll("note", ("%s is out until the next round"):format(botName()))
+		chatNote(("%s is out until the next round"):format(botName()))
 		task.defer(bot.publish)
 		return
 	end
