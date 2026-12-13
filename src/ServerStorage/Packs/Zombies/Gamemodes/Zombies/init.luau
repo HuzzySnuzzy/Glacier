@@ -1705,9 +1705,17 @@ function secondWind.start(plr, d, now)
 	m.perks[plr] = {}
 	pcall(G.SetLastStand, plr, false)
 	pcall(G.GetUp, plr, 1e6)
-	task.defer(function()
+	-- Up for good: should anything lay them down again after this (the body
+	-- or the player marked Downed -- either leaves them on the floor, and
+	-- zombies pass over anyone down), up again.
+	local function stillUp()
+		local dd = m and m.down[plr]
+		if not (dd and dd.double and plr.Parent) then return end
 		if isDown(plr) then pcall(G.GetUp, plr, 1e6) end
-	end)
+		if plr:GetAttribute("Downed") == true then plr:SetAttribute("Downed", nil) end
+	end
+	task.defer(stillUp)
+	task.delay(0.3, stillUp)
 	pcall(G.Move, plr, CFrame.new(spot + Vector3.new(0, 3, 0)))
 	for slot = 1, Inventory.SLOT_COUNT do pcall(G.ClearSlot, plr, slot) end
 	kit(plr)

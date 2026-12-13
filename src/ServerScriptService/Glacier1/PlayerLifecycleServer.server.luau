@@ -169,9 +169,15 @@ end
 -- A PLAYER DOWN in a last stand (Health.WentDown: a game mode's LastStand):
 -- their own movement lies them down (Physics reads Downed on the player);
 -- Glacier.GetUp or a respawn clears it.
+-- Only while the body is still down: a game mode's own WentDown handler may
+-- have run first and got them straight up again (Zombies' Second Wind), and
+-- laying them down after that left them stuck on the floor, passed over by
+-- every zombie.
 Health.WentDown.Event:Connect(function(model)
 	local plr = playerFromModel(model)
-	if plr then plr:SetAttribute("Downed", true) end
+	if plr and model:GetAttribute("Downed") == true and model:GetAttribute("Dead") ~= true then
+		plr:SetAttribute("Downed", true)
+	end
 end)
 
 Health.Killed.Event:Connect(function(model, attacker, group)
