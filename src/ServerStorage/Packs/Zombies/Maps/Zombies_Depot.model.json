@@ -12841,6 +12841,719 @@
      ]
     }
    }
+  },
+  {
+   "name": "EggCan_Office",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.8,
+     1,
+     0.8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -26.5,
+       6.5,
+       16
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.4706,
+     0.1176
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg",
+      "Destructible"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 1,
+    "Action": "shoot",
+    "Health": 1,
+    "MaxHealth": 1
+   }
+  },
+  {
+   "name": "EggCan_Yard",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.8,
+     1,
+     0.8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       40,
+       7.5,
+       -21.2
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.4706,
+     0.1176
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg",
+      "Destructible"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 1,
+    "Action": "shoot",
+    "Health": 1,
+    "MaxHealth": 1
+   }
+  },
+  {
+   "name": "EggCan_Storage",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.8,
+     1,
+     0.8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -17,
+       8.5,
+       46.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.4706,
+     0.1176
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg",
+      "Destructible"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 1,
+    "Action": "shoot",
+    "Health": 1,
+    "MaxHealth": 1
+   }
+  },
+  {
+   "name": "EggRadio",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.6,
+     1.2,
+     0.8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       102,
+       3.6,
+       8
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2745,
+     0.2353,
+     0.1961
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    },
+    "CanCollide": false
+   },
+   "attributes": {
+    "Step": 2,
+    "Action": "use",
+    "Power": true,
+    "Hold": 1.5,
+    "Label": "Tune the radio",
+    "Intro": "A radio crackles somewhere in the workshop.",
+    "Hint": "\"...the lake keeps what the night shift lost. Feed it.\""
+   }
+  },
+  {
+   "name": "EggSouls_Lake",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     2,
+     2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -4,
+       1.5,
+       78
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.7843,
+     1.0
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    },
+    "Transparency": 1,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 3,
+    "Action": "souls",
+    "Souls": 12,
+    "Radius": 20,
+    "Hint": "Something surfaces at the end of the dock."
+   }
+  },
+  {
+   "name": "EggFuse",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.6,
+     1,
+     0.6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -4,
+       0.9,
+       78.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.8235,
+     0.2353
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 4,
+    "Action": "use",
+    "Hidden": true,
+    "Gives": "Fuse",
+    "Label": "Take the fuse",
+    "Hint": "It would fit the old breaker in storage."
+   }
+  },
+  {
+   "name": "EggBreaker",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.6,
+     2.2,
+     1.6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -27.2,
+       4.5,
+       41
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2157,
+     0.2275,
+     0.2431
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    }
+   },
+   "attributes": {
+    "Step": 5,
+    "Action": "use",
+    "Needs": "Fuse",
+    "Label": "Fit the fuse",
+    "Hint": "\"Red, blue, green, yellow -- like the old shift lights.\""
+   }
+  },
+  {
+   "name": "EggLight_Red",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.4,
+     1.2,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       19.3,
+       5.5,
+       -6
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.7843,
+     0.1569,
+     0.1569
+    ],
+    "Material": "Glass",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 6,
+    "Action": "knife",
+    "Order": 1
+   }
+  },
+  {
+   "name": "EggLight_Blue",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.2,
+     1.2,
+     0.4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       56,
+       5,
+       8.7
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1569,
+     0.3529,
+     0.8627
+    ],
+    "Material": "Glass",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 6,
+    "Action": "knife",
+    "Order": 2
+   }
+  },
+  {
+   "name": "EggLight_Green",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.4,
+     1.2,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       120.3,
+       5,
+       10
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1961,
+     0.7059,
+     0.2745
+    ],
+    "Material": "Glass",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 6,
+    "Action": "knife",
+    "Order": 3
+   }
+  },
+  {
+   "name": "EggLight_Yellow",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.2,
+     1.2,
+     0.4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -28,
+       5,
+       60.7
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.902,
+     0.7843,
+     0.1569
+    ],
+    "Material": "Glass",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEgg"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Step": 6,
+    "Action": "knife",
+    "Order": 4
+   }
+  },
+  {
+   "name": "EggLocker",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3,
+     7,
+     1.6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -24,
+       3.5,
+       -20.6
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.3922,
+     0.4314
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieEggReward"
+     ]
+    }
+   },
+   "attributes": {
+    "Points": 5000,
+    "Perks": "all",
+    "Weapon": "Railgun, negev",
+    "Label": "Open the foreman's locker",
+    "Hint": "The foreman's locker swings open in the office."
+   }
   }
  ]
 }

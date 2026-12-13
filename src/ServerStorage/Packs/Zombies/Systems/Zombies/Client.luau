@@ -12,6 +12,8 @@
 --                 who is here; the host starts it
 --   the middle    round starts and ends, the power coming on, being down,
 --                 game over -- and why a buy was refused, below the crosshair
+--   the egg       a quiet line up top as the map's easter egg moves on,
+--                 souls flying into what collects them, what you carry
 -- Everything it shows the server decides; this only draws it.
 
 local Players           = game:GetService("Players")
@@ -178,6 +180,61 @@ function Client.Start(ctx)
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 60), Size = UDim2.fromOffset(500, 24),
 		TextSize = 18, TextColor3 = BAD, TextTransparency = 1, TextStrokeTransparency = 1,
 	})
+
+	-- ---- the easter egg ----
+	local eggLine = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96), Size = UDim2.fromOffset(700, 24),
+		TextSize = 19, TextColor3 = GOLD, TextTransparency = 1, TextStrokeTransparency = 1,
+	})
+	local carrying = label(gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 184), Size = UDim2.fromOffset(300, 22),
+		TextSize = 17, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "",
+	})
+	local eggToken = 0
+	local function eggSay(text, colour)
+		if not text or text == "" then return end
+		eggToken += 1
+		local mine = eggToken
+		eggLine.Text = text
+		eggLine.TextColor3 = colour or GOLD
+		eggLine.TextTransparency, eggLine.TextStrokeTransparency = 0, 0.5
+		task.delay(4, function()
+			if eggToken ~= mine then return end
+			TweenService:Create(eggLine, TweenInfo.new(1), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end)
+	end
+	local function paintCarrying()
+		local item = plr:GetAttribute("ZombieEggItem")
+		carrying.Text = (type(item) == "string" and item ~= "") and ("Carrying: " .. item) or ""
+	end
+	plr:GetAttributeChangedSignal("ZombieEggItem"):Connect(paintCarrying)
+	paintCarrying()
+	-- A soul: a wisp from where the zombie fell into what collects them.
+	local function soul(from, to)
+		if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then return end
+		local wisp = Instance.new("Part")
+		wisp.Name = "ZombieSoul"
+		wisp.Shape = Enum.PartType.Ball
+		wisp.Size = Vector3.new(0.6, 0.6, 0.6)
+		wisp.Material = Enum.Material.Neon
+		wisp.Color = Color3.fromRGB(150, 220, 255)
+		wisp.Anchored, wisp.CanCollide, wisp.CanQuery, wisp.CanTouch, wisp.CastShadow = true, false, false, false, false
+		wisp.Position = from + Vector3.new(0, 2.5, 0)
+		local glow = Instance.new("PointLight")
+		glow.Color, glow.Range, glow.Brightness = wisp.Color, 8, 2
+		glow.Parent = wisp
+		wisp.Parent = workspace
+		local up = TweenService:Create(wisp, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = from + Vector3.new(0, 5, 0) })
+		up:Play()
+		up.Completed:Connect(function()
+			local fly = TweenService:Create(wisp, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Position = to, Size = Vector3.new(0.2, 0.2, 0.2) })
+			fly:Play()
+			fly.Completed:Connect(function() wisp:Destroy() end)
+		end)
+		task.delay(3, function() if wisp.Parent then wisp:Destroy() end end)
+	end
 
 	local bigToken = 0
 	local function announce(text, sub, colour)
@@ -410,7 +467,7 @@ function Client.Start(ctx)
 	-- ---- what the server says ----
 	task.spawn(function()
 		local remote = ReplicatedStorage:WaitForChild("ZombiesEvent", math.huge)
-		remote.OnClientEvent:Connect(function(what, a, b)
+		remote.OnClientEvent:Connect(function(what, a, b, c)
 			if what == "points" then
 				float(tonumber(a) or 0)
 			elseif what == "round" then
@@ -447,6 +504,21 @@ function Client.Start(ctx)
 				local r = tonumber(a) or 0
 				announce("Game over", ("You survived %d round%s"):format(r, r == 1 and "" or "s"))
 				cue(CUE.over)
+			elseif what == "egg" then
+				-- The easter egg (Gamemodes/Zombies/Quest): a, b as each says.
+				if a == "part" then
+					eggSay(b)
+				elseif a == "step" then
+					local done, total = tonumber(b), tonumber(c)
+					eggSay(done and total and ("Something has changed  (%d / %d)"):format(done, total) or "Something has changed")
+				elseif a == "wrong" then
+					eggSay("Nothing. Start again.", BAD)
+				elseif a == "soul" then
+					soul(b, c)
+				elseif a == "done" then
+					announce("Easter egg complete", b or "Something waits for you", GOLD)
+					cue(CUE.power)
+				end
 			elseif what == "note" then
 				refusal.TextColor3 = Color3.fromRGB(230, 230, 230)
 				refuse(tostring(a))

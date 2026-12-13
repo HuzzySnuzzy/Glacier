@@ -99,6 +99,14 @@ return {
 				return cheat("Perk", plr, perk)
 			end,
 		},
+		zombies_egg = {
+			help = "the easter egg's step under way, done",
+			cheat = true,
+			level = "Admin",
+			run = function()
+				return cheat("Egg")
+			end,
+		},
 		zombies_boards = {
 			help = "every window boarded up again",
 			cheat = true,
@@ -140,6 +148,7 @@ return {
 			{ label = "Turn On the Power", run = "zombies_power", on = function() return powerOn() end },
 			{ label = "Open All Doors", run = "zombies_doors" },
 			{ label = "Board Up Every Window", run = "zombies_boards" },
+			{ label = "Easter Egg: Next Step", run = "zombies_egg" },
 			{ label = "Kill All Zombies", run = "zombies_skip" },
 		},
 	},

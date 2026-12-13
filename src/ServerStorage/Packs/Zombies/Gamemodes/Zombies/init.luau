@@ -35,6 +35,9 @@
 --
 -- THE COMPANION (sv_zombies_bot): play alone and a soldier comes in with
 -- you, playing as a player would -- see THE COMPANION below.
+--
+-- THE EASTER EGG: steps tagged ZombieEgg on the map, done in order, and a
+-- ZombieEggReward at the end -- the Quest module, beside this one.
 
 local Players           = game:GetService("Players")
 local Teams             = game:GetService("Teams")
@@ -48,6 +51,8 @@ local Config       = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock    = require(ReplicatedStorage:WaitForChild("GameClock"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
+
+local Quest = require(script:WaitForChild("Quest"))
 
 local Registry = nil
 pcall(function()
@@ -97,6 +102,7 @@ Config.Define("sv_zombies_lobby", true, FLAG)
 Config.Define("sv_zombies_lobby_image", "", FLAG)               -- the lobby's background (an image id); blank: dark
 Config.Define("sv_zombies_start_round", 1, FLAG)                -- the round a game starts on
 Config.Define("sv_zombies_power_start", false, FLAG)            -- the power is on from the start (no switch to find)
+Config.Define("sv_zombies_egg_progress", true, FLAG)            -- the easter egg says "step 2 of 6" as each step is done
 
 -- THE CUSTOM RULES the lobby offers the host: each a setting above, and
 -- the values it steps through. (The console sets any value at all.)
@@ -768,6 +774,7 @@ local function setPower(on)
 	end
 	setLights(on)
 	refreshPerkLabels()
+	if m and m.quest then m.quest:Refresh() end
 end
 
 local function newMatch(map)
@@ -2223,6 +2230,7 @@ end
 
 local function onKnifed(plr, inst, _at, isBody)
 	if not m or isBody or not isPlayer(plr) or typeof(inst) ~= "Instance" then return end
+	if m.quest then m.quest:OnKnifed(plr, inst) end
 	-- The nearest of the crew (on its feet) is the one tempted.
 	local from = positionOf(plr)
 	local b, bestD = nil, math.huge
@@ -2329,6 +2337,7 @@ local function resetMatch()
 	m.round = firstRound()
 	m.fresh = true
 	m.boardPoints = {}
+	if m.quest then m.quest:Reset() end
 	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 end
 
@@ -2406,6 +2415,54 @@ local function loadMap(gen)
 	warn(("[Zombies] %s has no ZombieSpawn: load a map with zombie spawns (sv_zombies_map)"):format(want))
 	return nil
 end
+
+--=====================================================================
+-- THE EASTER EGG (Quest)
+--=====================================================================
+-- What the Quest module needs from the mode. Its reward: Points to the
+-- player who takes it, Perks ("all", or names), a Weapon (the first of a
+-- comma list that is installed).
+
+local function eggReward(plr, rec)
+	if not m then return end
+	local at = centreOf(rec.inst)
+	if rec.points > 0 then earn(plr, rec.points, "egg") end
+	if rec.perks then
+		m.perks[plr] = m.perks[plr] or {}
+		local want = string.lower(rec.perks)
+		local list = want == "all" and PERK_ORDER or string.split(want, ",")
+		for _, id in ipairs(list) do
+			id = string.gsub(id, "%s", "")
+			if PERKS[id] then m.perks[plr][id] = true end
+		end
+		applyPerks(plr)
+		if m.perks[plr].ironhide then pcall(G.Heal, plr, 250) end
+	end
+	if rec.weapon then
+		for _, name in ipairs(string.split(rec.weapon, ",")) do
+			local class = ItemRegistry.Class((string.gsub(name, "^%s*(.-)%s*$", "%1")))
+			if class then
+				giveGun(plr, class)
+				break
+			end
+		end
+	end
+	sound(SOUND.buy, at)
+	event(plr, "bought", rec.weapon or "reward")
+end
+
+local QUEST_ENV = {
+	G = G,
+	tagged = tagged,
+	useable = useable,
+	sound = sound,
+	event = event,
+	eventAll = eventAll,
+	note = function(text) chatNote(text) end,
+	deny = deny,
+	power = function() return m ~= nil and m.power == true end,
+	reward = eggReward,
+}
 
 --=====================================================================
 -- THE LOBBY
@@ -2623,6 +2680,12 @@ local function run(gen)
 	m = newMatch(map)
 	m.mapName = mapName or map.Name
 	setupFixtures(map)
+	local okQ, quest = pcall(Quest.new, map, QUEST_ENV)
+	if okQ then
+		m.quest = quest:Any() and quest or nil
+	else
+		warn("[Zombies] the easter egg did not set up: " .. tostring(quest))
+	end
 	publish("ZombiesActive", true)
 	publish("ZombiesHasPower", m.hasPower)
 	publishState()
@@ -2695,6 +2758,9 @@ local function onUsed(plr, inst)
 		if downed ~= plr and standing(plr) then getUp(downed, plr) end
 		return
 	end
+
+	-- THE EASTER EGG's parts and its reward.
+	if m.quest and m.quest:OnUsed(plr, inst) then return end
 
 	local w = m.windows[inst]
 	if w then
@@ -2865,6 +2931,7 @@ local function onKilled(victim, attacker, group)
 	end
 	if m.zombies[victim] then
 		local z = m.zombies[victim]
+		if m.quest then m.quest:OnZombieKilled(zombieAt(victim)) end
 		m.zombies[victim] = nil
 		m.left = math.max(m.left - 1, 0)
 		local killer = crewOf(attacker)
@@ -3127,6 +3194,9 @@ function Zombies.Start()
 	on("PlayerKilled", onKilled)
 	on("WentDown", onWentDown)
 	on("MeleeHit", onKnifed)
+	on("PropBroken", function(inst)
+		if m and m.quest and typeof(inst) == "Instance" then m.quest:OnBroken(inst) end
+	end)
 	on("MapChanged", function()
 		-- Someone loaded another map: the match starts over on it, if it
 		-- has zombie spawns (else on sv_zombies_map).
@@ -3143,6 +3213,7 @@ function Zombies.Start()
 		if not m then return end
 		clearDown(plr)
 		lobbyAsk[plr] = nil
+		if m.quest then m.quest:OnLeft(plr) end
 		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
 		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
 	end))
@@ -3162,6 +3233,7 @@ function Zombies.Stop()
 		everyoneUp()
 		bot.removeAll()
 		clearZombies()
+		if m.quest then pcall(m.quest.Clear, m.quest) end
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
 			w.part.CanCollide = true
@@ -3191,6 +3263,10 @@ end
 function Zombies.Status()
 	if not m then return "loading" end
 	if m.phase == "lobby" then return "in the lobby, waiting for the host to start" end
+	local egg = m.quest and m.quest:Status()
+	if egg then
+		return ("round %d, %s, %d left, %d on the map, easter egg %s"):format(m.round, m.phase, m.left, zombieCount(), egg)
+	end
 	return ("round %d, %s, %d left, %d on the map"):format(m.round, m.phase, m.left, zombieCount())
 end
 
@@ -3268,6 +3344,14 @@ function Zombies.Cheat.Perk(plr, id)
 	applyPerks(plr)
 	if m.perks[plr].ironhide then pcall(G.Heal, plr, 250) end
 	return true
+end
+
+-- The easter egg's step under way, done as if by hand.
+function Zombies.Cheat.Egg()
+	local ok, why = running()
+	if not ok then return ok, why end
+	if not m.quest then return false, "this map has no easter egg" end
+	return m.quest:Skip()
 end
 
 function Zombies.Cheat.Boards()

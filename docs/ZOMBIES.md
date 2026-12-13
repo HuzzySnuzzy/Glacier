@@ -297,6 +297,8 @@ with its attributes (the pack's `MapTags`):
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
 | `ZombiePower` | the power switch | `Grid` (an engine power grid to turn on with it) |
 | `ZombieLight` | lights that come on with the power | |
+| `ZombieEgg` | one thing to do for the map's easter egg (below) | `Step`, `Action`, and the rest below |
+| `ZombieEggReward` | what the easter egg gives, once it is done | `Points`, `Perks`, `Weapon`, `Label`, `Hint` |
 
 **Zones** tie it together. Everything starts in `Start`. A door's `Opens`
 names another zone, and that zone's spawns join in once the door is
@@ -340,6 +342,58 @@ name the Base pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`,
 `glock`, `hellock`). A gun that isn't installed reads "(not installed)"
 and can't be bought.
 
+## The easter egg
+
+A map's easter egg is a chain of steps, all tagged on the map: every part
+tagged **`ZombieEgg`** is one thing to do. Its `Step` number says which step
+it belongs to. Every part of a step has to be done before the next step
+starts, and a part does nothing until its step comes. When the last step is
+done, every **`ZombieEggReward`** appears, and each player can take it once
+with +use. A new game puts it all back. The quest code is
+`Gamemodes/Zombies/Quest`.
+
+| Attribute | |
+|---|---|
+| `Step` | 1, 2, 3... the order the steps come in (gaps are fine) |
+| `Action` | **use**: hold use on it (`Label` is the prompt, `Hold` the seconds). **shoot**: shoot it until it breaks (`Health`, 1). **knife**: melee it. **souls**: kill zombies near it, `Souls` of them (10) within `Radius` studs (12); it's an invisible marker the souls fly into |
+| `Order` | within a step, the order its parts must be done in. One done out of turn undoes the step's ordered parts, so start again |
+| `Gives` | (use) taking it, the player carries this ("Fuse"), one thing at a time, shown on their HUD |
+| `Needs` | (use) only someone carrying this can do it, and it's used up |
+| `Power` | only works once the power is on |
+| `Hidden` | not there (unseen, nothing to hit) until its step comes |
+| `Hint` | said to everyone in chat, and on the HUD, when it's done |
+| `Intro` | said when its step starts: the clue to it (never for step 1) |
+
+The reward: `Points` (to each player who takes it), `Perks` (`all`, or perk
+names), `Weapon` (a comma list; the first installed is given), `Label` (the
+prompt), `Hint` (said when the egg is done). With
+`sv_zombies_egg_progress` on, each finished step shows "Something has
+changed (2 / 6)". Turn it off to keep players guessing. `zombies_egg` (a
+cheat, and the mod menu's Zombies page) does the step under way, to test
+the next one.
+
+Dev Tools' Tag tab offers both tags with these attributes. **Zombies_Depot's
+egg is "The Night Shift"** (spoilers):
+
+1. **Three signal canisters.** Shoot the orange cans on top of the office
+   cabinet, on the front of the truck's roof in the yard, and on top of the
+   tall shelf in storage.
+2. **The foreman's radio.** With the power on, hold use on the radio on the
+   workshop bench.
+3. **Feed the lake.** Kill 12 zombies near the end of the dock. Their souls
+   fly into the water.
+4. **The fuse.** It surfaces at the end of the dock. Take it.
+5. **The breaker.** Fit the fuse in the breaker on storage's west wall.
+6. **The shift lights.** Knife the four lamps in order: red (office, by the
+   yard door), blue (the yard's lamp post), green (the workshop shelf),
+   yellow (the lake's west lamp post). One out of order and the four start
+   over.
+
+**The reward:** the foreman's locker opens in the office, by the desk. Each
+player who opens it gets 5,000 points, every perk, and the Railgun (the
+Negev if the Railgun isn't installed). All of it is one box part each,
+named `Egg...`, to replace with your own models.
+
 ## Settings
 
 | Cvar | Default | |
@@ -349,6 +403,7 @@ and can't be bought.
 | `sv_zombies_lobby_image` | (blank) | the lobby's background image id (blank: dark) |
 | `sv_zombies_start_round` | 1 | the round a game starts on |
 | `sv_zombies_power_start` | false | the power on from the start, with no switch to find |
+| `sv_zombies_egg_progress` | true | the easter egg says "Something has changed (2 / 6)" as each step is done |
 | `sv_zombies_start_points` | 500 | |
 | `sv_zombies_start_weapon` | glock,USP | the first of these that is installed |
 | `sv_zombies_break` | 12 | seconds between rounds |
@@ -390,7 +445,7 @@ classic Call of Duty zombies, and puts every value back when it stops:
 | `mp_slotrules` / `mp_slots` | free / 4 | strict / 4 | any gun in any of slots 1-3 (two guns, three with Third Hand), grenades in 4 |
 
 It also turns off `mp_autorespawn` and `sv_dropOnDeath`. Change any of these
-in the `SETTINGS` table at the top of `Gamemodes/Zombies`.
+in the `SETTINGS` table at the top of `Gamemodes/Zombies` (`Zombies/init.luau`).
 
 **Sounds** are engine sound keys: a `SOUND` table at the top of
 `Gamemodes/Zombies` (boards, buying, doors, power, perks) and `CUE` at the
@@ -415,8 +470,10 @@ a **Zombies Menu** page in the mod menu (VIP and up):
 | `zombies_doors` | open every door |
 | `zombies_perk <perk\|all> [player]` | a perk, free |
 | `zombies_boards` | every window boarded up again |
+| `zombies_egg` | the easter egg's step under way, done |
 
 ## Not here
 
-Power-ups, a random weapon box, and an upgrade machine. The game mode is
-one file (`Gamemodes/Zombies.luau`) built so these can be added.
+Power-ups, a random weapon box, and an upgrade machine. The game mode
+(`Gamemodes/Zombies/init.luau`, with the easter egg in `Quest` beside it)
+is built so these can be added.
