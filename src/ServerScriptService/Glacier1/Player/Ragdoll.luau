@@ -266,6 +266,7 @@ local MOVING, STILL = "GlacierRagdoll", "GlacierRagdollStill"
 -- mid-air.
 local SETTLE_SPEED, SETTLE_SPIN = 0.8, 1.2
 local SETTLE_TIME, SETTLE_MAX = 0.6, 15
+local UPRIGHT_PUSHES = 6   -- tries at pushing over a body left standing
 
 --=====================================================================
 -- MAKING ONE
@@ -782,9 +783,10 @@ end
 -- way along the floor, so the body tips -- the way the blow sent it, or,
 -- with no blow to go by, backward and a little to one side. A body that
 -- only lost its joints folds straight down and stays sitting there.
-buckle = function(rec, dir)
+buckle = function(rec, dir, strength)
 	local torso = rec.torso
 	if not (torso and torso.Parent) then return end
+	strength = tonumber(strength) or 1
 	local fall
 	if typeof(dir) == "Vector3" then fall = Vector3.new(dir.X, 0, dir.Z) end
 	if not fall or fall.Magnitude < 1e-3 then
@@ -794,7 +796,7 @@ buckle = function(rec, dir)
 	end
 	if fall.Magnitude < 1e-3 then fall = Vector3.new(0, 0, 1) end
 	fall = fall.Unit
-	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25)
+	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25) * strength
 	local up = torso.CFrame.UpVector * (torso.Size.Y * 0.45)
 	torso:ApplyImpulseAtPosition(fall * 6 * scale * torso.AssemblyMass, torso.Position + up)
 	for _, name in ipairs({ "Right Leg", "Left Leg", "RightLowerLeg", "LeftLowerLeg" }) do
@@ -974,7 +976,19 @@ function Ragdoll.Update(dt)
 				end
 				rec.age = (rec.age or 0) + dt * scale
 				local since = rec.age - (rec.wokeAge or 0)
-				if since > 1 and (rec.stillFor >= SETTLE_TIME or since > SETTLE_MAX) then
+				-- STILL, BUT STANDING: a body that died against a wall, a window
+				-- or the crowd round it -- its push over blocked -- would be
+				-- settled on its feet. It is pushed over again instead, harder
+				-- each time and a new way (UPRIGHT_PUSHES at most), and only
+				-- settled once it is down.
+				local upright = rec.torso.CFrame.UpVector.Y > 0.6
+				if upright and since > 0.35 and rec.stillFor >= 0.2 and (rec.pushes or 0) < UPRIGHT_PUSHES
+					and since <= SETTLE_MAX then
+					rec.pushes = (rec.pushes or 0) + 1
+					rec.stillFor = 0
+					local a = math.random() * math.pi * 2
+					buckle(rec, Vector3.new(math.cos(a), 0, math.sin(a)), 1.5 + rec.pushes * 0.75)
+				elseif since > 1 and (rec.stillFor >= SETTLE_TIME or since > SETTLE_MAX) then
 					settle(rec)
 				end
 			end
