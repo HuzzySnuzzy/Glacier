@@ -545,6 +545,51 @@ wheel is up. The controller's shoulders used to
 cycle weapons; a profile still on that layout moves to R1 grenade, L1
 wheel, with drop on the d-pad's down.
 
+## Chat and scoreboard
+
+**Chat** (Player/Chat) replaces Roblox's chat window: lines of white text
+down the left, names in their team's colour, fading after `cl_chat_time`
+seconds. **T** talks to everyone, **Y** to your team (`messagemode`,
+`messagemode2`; `say` and `say_team` in the console). Roblox still carries
+every message through TextChatService, so filtering, flood checks and
+blocking work as they always did; only the drawing is Glacier's, and
+nothing a player types is ever shown as rich text. `cl_chat 0` brings
+Roblox's own window back.
+
+^ codes colour and animate the rest of a message:
+
+| Code | Does | Code | Does |
+|---|---|---|---|
+| `^0`..`^9` | black, red, green, yellow, blue, cyan, pink, white, team colour, grey | `^R` | rainbow |
+| `^W` | wave | `^S` | shake |
+| `^P` | pulse | `^B` | blink |
+| `^T` | types itself out | `^N` | back to plain |
+
+They stack (`^R^W` is a rainbow wave) until `^N`, and `^^` is a caret.
+`sv_chat_codes` sets what everyone may use: 2 colours and effects, 1
+colours only, 0 none. In chat, `/t <text>` goes to your team, `/mute` and
+`/unmute <name>` hide someone for you, `/clear` empties it. Settings > HUD
+> Chat has the rest. The server talks with `Glacier.ChatSystem(text,
+[players])`: a grey line with codes, never for text a player typed.
+
+**The scoreboard** (Player/Leaderboard, hold **Tab**) is one flat panel:
+the map and mode on top, a ranked row for everyone, yours in gold, players
+grouped under their team's colour band, spectators last, ping in colour.
+HOST, the mod menu's VIP / ADMIN / CO-HOST, DEAD and MUTED show beside
+names. Its columns are kills and deaths unless a mode picks its own:
+
+```lua
+Glacier.SetScoreColumns({
+    { attr = "ZombiePoints", label = "POINTS" },
+    { attr = "ZombieKills",  label = "KILLS" },
+    { attr = "Deaths",       label = "DOWNS", low = true },
+})
+```
+
+Each column is an attribute on every Player; rows sort by the first
+(`low = true` sorts fewest first), and `Glacier.SetScoreColumns(nil)` puts
+the engine's back. `cl_scoreboard 1` also keeps a narrow copy top right.
+
 ## Weapon lab
 
 `wedit` (sv_cheats 1, an admin) opens the weapon lab for the weapon in your
@@ -731,6 +776,8 @@ Where Lua 5.1 is installed it also runs `tools/test_plugin_code.lua`: Dev
 Tools' code helpers against this repo's engine and packs -- that they still
 read the engine's names, that every snippet compiles, and that no pack uses
 a facade function, signal, sound key, cvar or hook the engine does not have.
+The other `tools/test_*.lua` files (bullet paths, the weapon lab, chat's ^
+codes) run beside it.
 CI runs it on every push.
 
 ## Place settings

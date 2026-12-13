@@ -1182,6 +1182,12 @@ function Zombies.Start()
 	local info = {}
 	for _, id in ipairs(PERK_ORDER) do table.insert(info, id .. ":" .. PERKS[id].name) end
 	publish("ZombiesPerkInfo", table.concat(info, ","))
+	-- The scoreboard (Tab) in points, kills and downs.
+	pcall(G.SetScoreColumns, {
+		{ attr = "ZombiePoints", label = "POINTS" },
+		{ attr = "ZombieKills", label = "KILLS" },
+		{ attr = "Deaths", label = "DOWNS", low = true },
+	})
 
 	task.spawn(defineKinds)
 
@@ -1234,6 +1240,7 @@ function Zombies.Stop()
 		end
 	end
 	m = nil
+	pcall(G.SetScoreColumns, nil)
 	if saved then
 		for key, value in pairs(saved) do pcall(G.Set, key, value, true) end
 		saved = nil

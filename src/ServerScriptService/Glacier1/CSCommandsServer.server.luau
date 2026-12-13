@@ -529,29 +529,45 @@ Config.Command("map", {
 -- CHAT
 --=====================================================================
 
+-- A PLAYER'S say and say_team run on their own screen (Player/Chat) and go
+-- through Roblox's chat, filtered. These are the server's: the console (or
+-- RCON) speaking, which is not a player's text. A player's line that reaches
+-- here anyway (`!say`) is refused rather than shown to everyone unfiltered.
+Glacier.EnsureRemote("GlacierChat", "RemoteEvent")
+
+local function notFromPlayers(ctx)
+	if ctx and ctx.player then
+		return false, "say from you goes through chat: press T (or type it without the !)"
+	end
+	return true
+end
+
 Config.Command("say", {
 	args = { "rest" },
 	flag = SERVER,
-	help = "print a line in everyone's console",
+	help = "the server says a line in everyone's chat and console",
 	run = function(ctx, message)
-		local who = (ctx and ctx.player and ctx.player.Name) or "Console"
-		Glacier.Broadcast(("%s : %s"):format(who, message))
+		local ok, why = notFromPlayers(ctx)
+		if not ok then return false, why end
+		Glacier.ChatSystem("^3Console:^7 " .. message)
+		Glacier.Broadcast(("Console : %s"):format(message))
 		return true
 	end,
 })
 
 Config.Command("say_team", {
-	args = { "rest" },
+	args = { "string", "rest" },
 	flag = SERVER,
-	help = "print a line in your team's consoles only",
-	run = function(ctx, message)
-		local plr = ctx and ctx.player
-		if not plr then return false, "say_team needs a player" end
-		if not plr.Team then return false, "you're not on a team" end
-
-		local line = ("(TEAM) %s : %s"):format(plr.Name, message)
-		for _, mate in ipairs(Glacier.PlayersOnTeam(plr.Team)) do
-			Glacier.Tell(mate, line)
+	help = "say_team <team> <text> -- the server says a line in one team's chat",
+	run = function(ctx, teamName, message)
+		local ok, why = notFromPlayers(ctx)
+		if not ok then return false, why end
+		local team = Glacier.ResolveTeam(teamName)
+		if not team then return false, ("no team '%s'"):format(tostring(teamName)) end
+		local mates = Glacier.PlayersOnTeam(team)
+		Glacier.ChatSystem("^9(Team) ^3Console:^7 " .. message, mates)
+		for _, mate in ipairs(mates) do
+			Glacier.Tell(mate, ("(TEAM) Console : %s"):format(message))
 		end
 		return true
 	end,

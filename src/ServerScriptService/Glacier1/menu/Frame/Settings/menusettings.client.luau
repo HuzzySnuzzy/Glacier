@@ -1451,6 +1451,15 @@ toggle("cl_scoreboard", "Leaderboard in the corner", "Hold Tab for the full scor
 toggle("cl_hurtinfo", "What hurt you", "How much damage you took and from what, briefly under your health.", { keywords = "damage" })
 toggle("cl_usePrompts", "Use prompts", "A label on what you look at, saying what the use key would do to it. Off hides the label; the key still works.", { keywords = "interact" })
 
+section("Chat")
+toggle("cl_chat", "Glacier chat", "T to talk to everyone, Y to your team. Off gives you Roblox's own chat window instead.", { keywords = "messages talk" })
+slider("cl_chat_time", "Lines stay for", "Seconds a message stays on screen before it fades.", 3, 30, 1, secs, { keywords = "chat fade" })
+slider("cl_chat_lines", "Lines shown", "How many messages show at once while you're not typing.", 2, 12, 1, int, { keywords = "chat" })
+slider("cl_chat_size", "Text size", "How big chat is.", 12, 26, 1, int, { keywords = "chat font" })
+toggle("cl_chat_effects", "Moving text", "^R rainbow, ^W wave, ^S shake and the rest move. Off keeps them still.", { keywords = "chat animation codes" })
+toggle("cl_chat_joins", "Joins and leaves", "A line when someone joins or leaves.", { keywords = "chat" })
+toggle("cl_chat_sound", "Message sound", "A quiet tick when someone else says something.", { keywords = "chat" })
+
 newPage("effects", "Effects", "Shots, impacts, lights and the look of places. Turning these down helps a slow computer most.")
 section("Shooting")
 toggle("cl_tracers", "Bullet tracers", "A streak along each shot.")

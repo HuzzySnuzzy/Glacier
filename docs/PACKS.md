@@ -700,6 +700,13 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD.
   - **`ReloadSpeed`**: 2 reloads twice as fast (both sides time it).
   - **`Frozen`** stops their movement; Entropy Station's sleep and the mod
     menu's freeze both use it, and neither undoes the other.
+- **`Glacier.SetScoreColumns(list)`**: the scoreboard's columns while your
+  mode runs, each `{ attr, label, low }` read from an attribute on every
+  Player; nil when you stop puts the engine's kills and deaths back. Zombies
+  shows points, kills and downs this way.
+- **`Glacier.ChatSystem(text, [players])`**: a grey line in chat, with ^
+  codes ("^3Round 5^9 begins"), to everyone or to some. Never for text a
+  player typed: that would skip Roblox's filter.
 - **`Glacier.DefineNPC` / `Glacier.SpawnNPC`**: NPC kinds, see
   [NPC.md](NPC.md).
 - **`Glacier.SpawnVehicle(name, cframe)` / `Glacier.RemoveVehicle(model)`**:

@@ -45,7 +45,8 @@ the map and a hidden HUD.
 | A board put back | 10 (500 a round at most) |
 
 The HUD shows your points bottom right, with each gain or spend floating up
-beside them. Everyone else's points are listed above yours.
+beside them. Everyone else's points are listed above yours. Hold Tab and
+the scoreboard ranks everyone by points, with kills and downs beside them.
 
 ## What to spend them on
 

@@ -745,6 +745,25 @@ Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the b
 Define("cl_scoreboard", false, FCVAR.CLIENT)         -- keep the leaderboard docked top right; it always shows while Tab is held
 
 --=====================================================================
+-- CHAT  (Player/Chat, in place of Roblox's chat window)
+--=====================================================================
+-- Sent and filtered by Roblox's TextChatService as before; only the window
+-- is Glacier's. T says to everyone, Y to your team (messagemode,
+-- messagemode2). ^ codes colour and animate text (ReplicatedStorage/ChatText).
+Define("cl_chat", true, FCVAR.CLIENT)                -- Glacier's chat; off brings Roblox's own window back
+Define("cl_chat_time", 10, FCVAR.CLIENT)             -- seconds a line stays before it fades
+Define("cl_chat_lines", 6, FCVAR.CLIENT)             -- lines shown while you are not typing
+Define("cl_chat_width", 470, FCVAR.CLIENT)           -- pixels
+Define("cl_chat_size", 17, FCVAR.CLIENT)             -- text size
+Define("cl_chat_height", 250, FCVAR.CLIENT)          -- how far above the bottom of the screen it sits
+Define("cl_chat_effects", true, FCVAR.CLIENT)        -- ^R ^W ^S ... move; off shows them still
+Define("cl_chat_joins", true, FCVAR.CLIENT)          -- "joined" / "left" lines
+Define("cl_chat_sound", true, FCVAR.CLIENT)          -- a tick for each message
+-- What ^ codes may do, for everyone: 2 colours and effects, 1 colours
+-- only, 0 none (they are taken out and the text shown plain).
+Define("sv_chat_codes", 2, FCVAR.REPLICATED)
+
+--=====================================================================
 -- LIGHT GLARE / LENS FLARE  (Player/Flares)
 --=====================================================================
 -- From lights a map tags LightGlare or LensFlare. Strength is the light's

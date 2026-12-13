@@ -34,6 +34,7 @@
 --   world       LoadMap ClearMap CurrentMap SetTimescale SoundAt SoundKeyAt GetSpawnPoint RegionAt
 --   weapons     WeaponClass WeaponStats WeaponNames DropItem ClearDrops
 --   console     Exec Get Set OnChange Command Alias Log Broadcast Tell
+--   chat/scores ChatSystem SetScoreColumns
 --   events      On (see SIGNALS), ListSignals
 --
 -- Anything that reads or writes server state is server-only and says so when
@@ -399,6 +400,59 @@ function Glacier.Tell(plr, message, isError)
 	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
 	if not log then return false, "ConsoleLog remote missing" end
 	log:FireClient(plr, tostring(message), isError or false)
+	return true
+end
+
+-- A LINE IN CHAT from the game itself (Player/Chat): grey, with ^ codes
+-- ("^3Round 5^9 begins"). To everyone, or to one player or a list of them.
+-- Never for text a player typed: that would skip Roblox's filter, and goes
+-- through their own chat instead.
+function Glacier.ChatSystem(message, who, isError)
+	requireServer("ChatSystem")
+	local remote = Glacier.EnsureRemote("GlacierChat", "RemoteEvent")
+	message = tostring(message)
+	if who == nil then
+		remote:FireAllClients(message, isError == true)
+		return true
+	end
+	local list = (typeof(who) == "Instance") and { who } or who
+	if type(list) ~= "table" then return false, "ChatSystem: who is a Player or a list of them" end
+	for _, p in ipairs(list) do
+		if typeof(p) == "Instance" and p:IsA("Player") then remote:FireClient(p, message, isError == true) end
+	end
+	return true
+end
+
+-- THE SCOREBOARD'S COLUMNS (Player/Leaderboard), for a mode or pack that
+-- keeps score its own way. Each column reads one attribute on every Player:
+--
+--   Glacier.SetScoreColumns({
+--       { attr = "ZombiePoints", label = "POINTS" },
+--       { attr = "ZombieKills",  label = "KILLS" },
+--       { attr = "Deaths",       label = "DOWNS" },
+--   })
+--
+-- The board is sorted by the first column, most first (low = true on a
+-- column sorts it fewest first). Ping is always the last column. nil puts
+-- back the engine's own: kills and deaths.
+function Glacier.SetScoreColumns(columns)
+	requireServer("SetScoreColumns")
+	if columns == nil then
+		workspace:SetAttribute("GlacierScoreColumns", nil)
+		return true
+	end
+	if type(columns) ~= "table" then return false, "SetScoreColumns takes a list of { attr, label }" end
+	local parts = {}
+	for _, col in ipairs(columns) do
+		local attr = type(col) == "table" and col.attr
+		if type(attr) ~= "string" or not attr:match("^[%a_][%w_]*$") then
+			return false, ("SetScoreColumns: %s is no attribute name"):format(tostring(attr))
+		end
+		local label = tostring(col.label or attr):gsub("[;:,]", ""):sub(1, 12)
+		table.insert(parts, attr .. ":" .. label .. (col.low and ":low" or ""))
+		if #parts >= 6 then break end
+	end
+	workspace:SetAttribute("GlacierScoreColumns", table.concat(parts, ";"))
 	return true
 end
 
