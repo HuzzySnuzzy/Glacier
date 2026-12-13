@@ -167,7 +167,10 @@ has clips to try (invisible; Dev Tools' debug view draws them): a
 **player-only clip** filling the nook behind the office cabinet and over
 the truck's roof (players can't camp there; zombies walk through), and
 **NPC clips** a stud out round the truck, the pallets and the barrel (zombies
-walk round them instead of snagging; players walk through). Its wall buys name the Base
+walk round them instead of snagging; players walk through). Its lamps glare
+(`LightGlare`; the indoor ones `soft`), the yard's floodlights flare too
+(`LensFlare`), and the lamps and the lamp post cast no shadow, so they
+never hide their own light. Its wall buys name the Base
 pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`). A gun that isn't
 installed reads "(not installed)" and can't be bought.
 

@@ -1000,7 +1000,13 @@
     "Material": "Neon",
     "TopSurface": "Smooth",
     "BottomSurface": "Smooth",
-    "CanCollide": false
+    "CanCollide": false,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "LightGlare"
+     ]
+    }
    },
    "children": [
     {
@@ -1018,7 +1024,10 @@
       "Enabled": true
      }
     }
-   ]
+   ],
+   "attributes": {
+    "FlareStyle": "soft"
+   }
   },
   {
    "name": "Office_Lamp2",
@@ -1064,7 +1073,13 @@
     "Material": "Neon",
     "TopSurface": "Smooth",
     "BottomSurface": "Smooth",
-    "CanCollide": false
+    "CanCollide": false,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "LightGlare"
+     ]
+    }
    },
    "children": [
     {
@@ -1082,7 +1097,10 @@
       "Enabled": true
      }
     }
-   ]
+   ],
+   "attributes": {
+    "FlareStyle": "soft"
+   }
   },
   {
    "name": "WallBuy_USP",
@@ -3511,7 +3529,8 @@
     ],
     "Material": "Metal",
     "TopSurface": "Smooth",
-    "BottomSurface": "Smooth"
+    "BottomSurface": "Smooth",
+    "CastShadow": false
    }
   },
   {
@@ -3558,7 +3577,13 @@
     "Material": "Neon",
     "TopSurface": "Smooth",
     "BottomSurface": "Smooth",
-    "CanCollide": false
+    "CanCollide": false,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "LightGlare"
+     ]
+    }
    },
    "children": [
     {
@@ -3624,9 +3649,12 @@
     "CanCollide": false,
     "Tags": {
      "Tags": [
-      "ZombieLight"
+      "ZombieLight",
+      "LightGlare",
+      "LensFlare"
      ]
-    }
+    },
+    "CastShadow": false
    },
    "children": [
     {
@@ -3695,9 +3723,12 @@
     "CanCollide": false,
     "Tags": {
      "Tags": [
-      "ZombieLight"
+      "ZombieLight",
+      "LightGlare",
+      "LensFlare"
      ]
-    }
+    },
+    "CastShadow": false
    },
    "children": [
     {
@@ -5509,9 +5540,11 @@
     "CanCollide": false,
     "Tags": {
      "Tags": [
-      "ZombieLight"
+      "ZombieLight",
+      "LightGlare"
      ]
-    }
+    },
+    "CastShadow": false
    },
    "children": [
     {
@@ -5529,7 +5562,10 @@
       "Enabled": false
      }
     }
-   ]
+   ],
+   "attributes": {
+    "FlareStyle": "soft"
+   }
   },
   {
    "name": "Workshop_Lamp2",
@@ -5578,9 +5614,11 @@
     "CanCollide": false,
     "Tags": {
      "Tags": [
-      "ZombieLight"
+      "ZombieLight",
+      "LightGlare"
      ]
-    }
+    },
+    "CastShadow": false
    },
    "children": [
     {
@@ -5598,7 +5636,10 @@
       "Enabled": false
      }
     }
-   ]
+   ],
+   "attributes": {
+    "FlareStyle": "soft"
+   }
   },
   {
    "name": "Workshop_Dim",
@@ -5644,7 +5685,13 @@
     "Material": "Neon",
     "TopSurface": "Smooth",
     "BottomSurface": "Smooth",
-    "CanCollide": false
+    "CanCollide": false,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "LightGlare"
+     ]
+    }
    },
    "children": [
     {
@@ -5661,7 +5708,11 @@
       "Shadows": false
      }
     }
-   ]
+   ],
+   "attributes": {
+    "FlareStyle": "soft",
+    "GlareSize": 0.6
+   }
   },
   {
    "name": "Depot",
