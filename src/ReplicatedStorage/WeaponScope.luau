@@ -14,7 +14,9 @@ local WeaponScope = {}
 --   ads = {
 --       zoom = 56,            -- field of view aimed (default: 0.85 of yours)
 --       sensitivity = 0.8,    -- look speed aimed, times this
---       spread = 0.65,        -- inaccuracy aimed, times this
+--       spread = 0,           -- the gun's standing spread (and firing bloom)
+--                             -- aimed, times this: 0, on the sights
+--       moveSpread = 1,       -- the spread moving and jumping adds, aimed, times this
 --       hipSpread = 1,        -- inaccuracy from the hip, times this
 --       time = 0.2,           -- seconds to aim in (out is a third quicker)
 --       offset = Vector3/CFrame, -- the viewmodel's place aimed, on top of its
@@ -52,7 +54,8 @@ local function adsOf(stats)
 		sideBars = false,
 		scale = 1,
 		sensitivity = math.clamp(tonumber(ads.sensitivity) or 0.8, 0.05, 2),
-		spread = math.max(tonumber(ads.spread) or 0.65, 0),
+		spread = math.max(tonumber(ads.spread) or 0, 0),
+		moveSpread = math.max(tonumber(ads.moveSpread) or 1, 0),
 		hipSpread = math.max(tonumber(ads.hipSpread) or 1, 0),
 		time = math.clamp(tonumber(ads.time) or 0.2, 0, 2),
 		unscopeOnFire = false,
@@ -97,11 +100,21 @@ function WeaponScope.Of(stats)
 	}
 end
 
--- The spread multiplier for a shot: `scoped` (in, and settled) or not.
+-- The spread multiplier for a shot: `scoped` (in, and settled) or not. An
+-- aimed shot's spread is worked out by Recoil.inaccuracy itself (Aimed).
 function WeaponScope.SpreadScale(stats, scoped)
 	local sc = WeaponScope.Of(stats)
 	if not sc then return 1 end
+	if sc.ads and scoped then return 1 end
 	return scoped and sc.spread or sc.hipSpread
+end
+
+-- The aim-down-the-sights settings for a shot that is aimed (`scoped`), for
+-- Recoil.inaccuracy; nil for a hip shot or a real scope.
+function WeaponScope.Aimed(stats, scoped)
+	if not scoped then return nil end
+	local sc = WeaponScope.Of(stats)
+	return (sc and sc.ads) and sc or nil
 end
 
 return WeaponScope

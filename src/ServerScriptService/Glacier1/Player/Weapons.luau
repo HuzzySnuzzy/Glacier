@@ -284,7 +284,7 @@ function Weapons.PreRender()
 	-- Crosshair gap shows the authoritative cone, so what the player sees is
 	-- what the server will actually roll against.
 	State.spreadDegrees = PlayerMods.On(Players.LocalPlayer, "NoSpread") and 0 or math.deg(Recoil.inaccuracy(st, s,
-		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s))
+		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching, Scope.Aimed(s)) * Scope.SpreadScale(s))
 end
 
 --=====================================================================
@@ -363,11 +363,23 @@ local function fire(s, charge)
 	end
 	publishRecoil(st)
 
-	local aimCF = Recoil.aimCFrame(eye, State.cameraX, State.cameraY, punch)
+	-- ON THE SIGHTS: aimed down them, a shot goes where the view points as
+	-- it is fired -- its recoil as shown, the first-shot kick, a flinch --
+	-- since that is where the sights are. Sent as the angles (the server
+	-- rebuilds the shot from them and its own recoil, so they carry what the
+	-- view shows beyond the recoil).
+	local aimed = Scope.Aimed(s)
+	local yaw, pitch = State.cameraX, State.cameraY
+	if aimed then
+		local shown = State.cameraPunchShown or State.recoilViewPunch or Vector2.zero
+		yaw = State.cameraX - (shown.X - punch.X)
+		pitch = State.cameraY + (shown.Y - punch.Y)
+	end
+	local aimCF = Recoil.aimCFrame(eye, yaw, pitch, punch)
 	-- In or out of a scope (Player/Scope): its spread, as the server rolls it.
 	local moveSpeed = Visuals.lastSpeed or 0
 	local inacc = Recoil.inaccuracy(st, s,
-		moveSpeed, State.isGrounded, State.isCrouching) * Scope.SpreadScale(s)
+		moveSpeed, State.isGrounded, State.isCrouching, aimed) * Scope.SpreadScale(s)
 	if PlayerMods.On(Players.LocalPlayer, "NoSpread") then inacc = 0 end
 	-- Scoped AS THE SPREAD WAS ROLLED: a bolt action drops out of the scope
 	-- as it fires (Scope.OnFire, below), before the shot is sent.
@@ -394,7 +406,7 @@ local function fire(s, charge)
 	-- dir is for the local tracer only. Bullets puts the BASE angles on the
 	-- wire and the server rebuilds direction from its own recoil state, so a
 	-- modified client cannot zero its own spread.
-	Bullets.Fire(s, eye, dir, shotId, State.cameraX, State.cameraY, seed, charge,
+	Bullets.Fire(s, eye, dir, shotId, yaw, pitch, seed, charge,
 		{ gt = State.gameTime, speed = moveSpeed, scoped = scopedShot, spread = inacc })
 
 	return true

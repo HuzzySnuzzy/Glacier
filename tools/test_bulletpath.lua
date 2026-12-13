@@ -457,6 +457,10 @@ do
 	check(WeaponScope.Of({ fireRate = 600, ads = false }) == nil, "ads = false: never")
 	check(WeaponScope.Of({ fireRate = 600, scope = { zoom = 30, overlay = true } }).ads == nil,
 		"a gun with a scope keeps its scope")
+	check(WeaponScope.Aimed(gun, true) ~= nil and WeaponScope.Aimed(gun, false) == nil,
+		"an aimed shot has its aim settings; a hip shot none")
+	check(WeaponScope.SpreadScale(gun, true) == 1 and aimed.spread == 0 and aimed.moveSpread == 1,
+		"aimed: on the sights standing, moving still throws it (worked out by Recoil.inaccuracy)")
 	Config.Values.sv_ads = nil
 	typeof = savedTypeof
 end

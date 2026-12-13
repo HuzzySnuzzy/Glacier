@@ -64,8 +64,15 @@ Scope.Of = WeaponScope.Of
 function Scope.SpreadScale(stats)
 	local sc = Scope.Of(stats)
 	if not sc then return 1 end
-	if level > 0 and progress >= 0.8 then return sc.spread end
+	if level > 0 and progress >= 0.8 then return sc.ads and 1 or sc.spread end
 	return sc.hipSpread
+end
+
+-- Aimed down the sights and settled: the settings Recoil.inaccuracy takes.
+function Scope.Aimed(stats)
+	local sc = Scope.Of(stats)
+	if sc and sc.ads and level > 0 and progress >= 0.8 then return sc end
+	return nil
 end
 
 function Scope.Level() return level end

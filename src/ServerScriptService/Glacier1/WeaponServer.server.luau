@@ -1587,7 +1587,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local scopedClaim = nil
 	if type(packet.scoped) == "boolean" then scopedClaim = packet.scoped end
 	local scopedNow = scopedFor(p, s, scopedClaim)
-	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched)
+	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched, WeaponScope.Aimed(s, scopedNow))
 		* WeaponScope.SpreadScale(s, scopedNow)
 	if PlayerMods.On(p, "NoSpread") then inacc = 0 end
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)

@@ -235,11 +235,22 @@ end
 -- Inaccuracy (the cone)
 --------------------------------------------------------------------------------
 
-function Recoil.inaccuracy(s: State, weapon: any, speed: number, grounded: boolean, ducked: boolean): number
+-- `aimed`: the gun's aim-down-the-sights settings (WeaponScope) when the
+-- shot is aimed. Then it goes ON THE SIGHTS standing -- the gun's own spread
+-- and the bloom of firing times aimed.spread (0 by default) -- and moving
+-- and jumping still throw it (times aimed.moveSpread, 1 by default).
+function Recoil.inaccuracy(s: State, weapon: any, speed: number, grounded: boolean, ducked: boolean, aimed: any?): number
 	local acc = weapon.accuracy
+	local moveFrac = math.clamp(speed / (acc.maxSpeed or 16), 0, 1)
+	if aimed then
+		local still = (acc.base + s.accuracy) * (tonumber(aimed.spread) or 0)
+		local thrown = acc.moving * moveFrac * moveFrac + (grounded and 0 or (acc.air or 0))
+		local inacc = still + thrown * (tonumber(aimed.moveSpread) or 1)
+		if grounded and ducked then inacc *= (acc.crouchMul or 1) end
+		return inacc
+	end
 	local inacc = acc.base + s.accuracy
 
-	local moveFrac = math.clamp(speed / (acc.maxSpeed or 16), 0, 1)
 	inacc += acc.moving * moveFrac * moveFrac
 
 	if not grounded then

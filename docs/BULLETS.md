@@ -408,14 +408,22 @@ module has `ads`, or when the game mode turns it on for every gun
 false` keeps a gun from it. It works like a scope with no picture: held
 while alt fire is (`cl_ads_hold`; Settings > Controls has *Aim down
 sights: Hold / Toggle*), the view narrows a little, the mouse slows, the
-crosshair goes, the spread tightens, and the bob and sway mostly stop.
-Out on a reload, a weapon change or a sprint.
+crosshair goes, and the bob and sway mostly stop. Out on a reload, a weapon
+change or a sprint.
+
+**Where it lands:** aimed (and settled in), a shot goes **on the sights**:
+where the view points as you fire it (its recoil as shown, the first-shot
+kick, a flinch), with none of the gun's standing spread or the bloom of
+firing. Moving and jumping still throw it, as much as from the hip. The
+recoil still climbs the view between shots, so a spray walks up the sights.
+The server rolls the same spread from the same numbers.
 
 ```lua
 ads = {
 	zoom = 56,              -- field of view aimed (default: 0.85 of the player's)
 	sensitivity = 0.8,      -- look speed aimed, times this
-	spread = 0.65,          -- inaccuracy aimed, times this
+	spread = 0,             -- the gun's standing spread and bloom aimed, times this (0: on the sights)
+	moveSpread = 1,         -- the spread moving and jumping add aimed, times this
 	hipSpread = 1,          -- inaccuracy from the hip, times this
 	time = 0.2,             -- seconds to aim in (coming out is a third quicker)
 	offset = Vector3.new(-0.6, 0.35, 0.3), -- the viewmodel's place aimed, by hand

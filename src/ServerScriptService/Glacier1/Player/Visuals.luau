@@ -2465,6 +2465,7 @@ function Visuals.Update(deltaTime)
 	-- And a blast's (Player/Explosions).
 	local viewPunch = (State.recoilViewPunch or Vector2.zero) + Flinch.ViewOffset() + Suppression.ViewOffset()
 		+ ExplosionFX.ViewOffset()
+	State.cameraPunchShown = viewPunch   -- what an aimed shot follows (Player/Weapons)
 
 	local camRotation = CFrame.Angles(0, math.rad(State.cameraX - viewPunch.X), 0)
 		* CFrame.Angles(math.rad(State.cameraY + viewPunch.Y), 0, 0)
