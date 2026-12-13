@@ -543,7 +543,11 @@ compensates for lag over the whole flight. They're drawn as a small sphere or
 the weapon's own bullet model, with trails and tracer rounds. A weapon can
 have a **scope** on alt fire: zoom levels, an overlay picture of its own (or
 an iron sight with none), slower aim, tighter spread, scope animations, and
-the crosshair hidden while in. See [docs/BULLETS.md](docs/BULLETS.md).
+the crosshair hidden while in. Guns without a scope can **aim down their
+sights** (a weapon's `ads`, or every gun with `sv_ads 1`, which Zombies
+turns on): an `Aim` animation held on its last frame and played backwards
+coming out, or, with none, the gun brought to the middle of the view by its
+sight. See [docs/BULLETS.md](docs/BULLETS.md).
 
 ## Sound
 

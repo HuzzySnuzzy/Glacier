@@ -1237,6 +1237,10 @@ choice("cl_scope_hold", "Scope", "Toggle: each press of alt fire zooms in a step
 	{ label = "Toggle", value = false },
 	{ label = "Hold", value = true },
 }, { keywords = "zoom aim ads sniper scope hold toggle alt fire" })
+choice("cl_ads_hold", "Aim down sights", "Hold: aimed down the sights while you hold alt fire. Toggle: each press goes in, or back out. For guns that aim (a game mode like Zombies makes every gun aim).", {
+	{ label = "Hold", value = true },
+	{ label = "Toggle", value = false },
+}, { keywords = "ads aim iron sights hold toggle alt fire" })
 section("Using things")
 toggle("cl_useLos", "Must see it to use it", "You can only use what you can see, rather than reaching through the wall it is behind.", { keywords = "line of sight use" })
 slider("cl_use_hold", "Hold to use", "Seconds the use key is held to pick something up, buy it or open it, a bar filling under the prompt. 0 uses it on the press. Some things set their own (a wall buy), and a controller's reload button always needs a short hold.", 0, 1.5, 0.05, two, { keywords = "use hold pickup interact press" })

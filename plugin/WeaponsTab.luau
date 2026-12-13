@@ -902,15 +902,18 @@ end
 -- each (its asset id: change it and press Enter; Play; x to take it out),
 -- and a list to add one from.
 local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Inspect", "Charge",
-	"ScopeIn", "ScopeIdle", "ScopeFire", "ScopeOut" }
+	"ScopeIn", "ScopeIdle", "ScopeFire", "ScopeOut", "Aim", "FireAim" }
 local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true, ScopeIdle = true }
-local SOUND_SLOTS = { "Fire", "FireDistant", "DryFire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut" }
+local SOUND_SLOTS = { "Fire", "FireDistant", "DryFire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut", "AimIn", "AimOut" }
 local SLOT_NOTE = {
 	Idle = "held still", Walk = "while moving", Jump = "in the air", Equip = "drawing it",
 	Fire = "each shot", FireDistant = "a shot heard far off, past its range (none: Fire, muffled)", Reload = "reloading", Inspect = "inspecting (F)", Charge = "while charging (charge weapons)",
 	DryFire = "the trigger on an empty gun", ChargeStart = "the wind-up as a charge starts, cut off on release",
 	ChargeReady = "fully charged", ChargeCancel = "let go too soon", ScopeIn = "aiming in", ScopeOut = "aiming out",
 	ScopeIdle = "held while scoped in", ScopeFire = "each shot while scoped in",
+	Aim = "aiming down the sights: played once going in and held on its last frame, backwards coming out",
+	FireAim = "each shot aimed down the sights (none: no fire animation while aimed)",
+	AimIn = "aiming down the sights", AimOut = "lowering from the sights",
 }
 local OTHER = "Other..."
 

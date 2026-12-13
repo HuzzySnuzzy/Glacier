@@ -379,8 +379,9 @@ local function fire(s, charge)
 	ViewSway.Fire(State.spreadDegrees)
 
 	-- Through a scope its own fire animation (ScopeFire), and a bolt action
-	-- comes out of it.
-	Visuals.PlayAnim(Scope.OnFire(s, fireInterval(s)), 0.02, nil, false)
+	-- comes out of it; aimed down the sights, its FireAim or none.
+	local fireAnim = Scope.OnFire(s, fireInterval(s))
+	if fireAnim then Visuals.PlayAnim(fireAnim, 0.02, nil, false) end
 	Sounds.Push("weapon", "Fire")
 	Shells.Fired(s)   -- a spent shell, unless the Fire animation's event throws it
 	-- A kick in the hands on a controller, harder for a harder-hitting gun.

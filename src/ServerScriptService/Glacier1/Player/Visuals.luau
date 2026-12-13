@@ -1832,6 +1832,57 @@ local function destroyViewmodel()
 	clothingApplied = false
 end
 
+-- AIMING DOWN THE SIGHTS with no Aim animation of its own (Player/Scope,
+-- State.adsAmount): the gun brought to the middle of the view, its sight on
+-- the line of fire. The sight is the weapon's `ads.sight`, else an
+-- AimAttachment / SightAttachment / Sight / AimPoint on the model; turned
+-- so the line from it to the muzzle points straight ahead. With no sight,
+-- the muzzle is put just under the middle of the view. Measured from where
+-- the gun was last frame, relative to the arms, so it doesn't chase itself.
+-- A weapon's `ads.offset` places it by hand instead.
+local SIGHT_NAMES = { "AimAttachment", "SightAttachment", "Sight", "AimPoint" }
+
+local function pointOf(inst)
+	if inst:IsA("Attachment") then return inst.WorldPosition end
+	if inst:IsA("BasePart") then return inst.Position end
+	return nil
+end
+
+local function adsPlace(vm, desired, amount, spec)
+	if typeof(spec.offset) == "CFrame" then
+		return desired:Lerp(desired * spec.offset, amount)
+	end
+	local weapon = vm:FindFirstChild("LocalWeapon")
+	if not weapon then return desired end
+	local sight = nil
+	for _, name in ipairs(spec.sight and { spec.sight } or SIGHT_NAMES) do
+		local found = weapon:FindFirstChild(name, true)
+		if found and pointOf(found) then sight = found break end
+	end
+	local muzzle = weapon:FindFirstChild("MuzzleAttachment", true)
+	if not (sight or muzzle) then return desired end
+	local pivot = vm:GetPivot()
+	local sp = pivot:PointToObjectSpace(pointOf(sight or muzzle))
+	local mp = muzzle and pivot:PointToObjectSpace(muzzle.WorldPosition) or nil
+	local camCF = cam.CFrame
+	local rel = camCF:ToObjectSpace(desired)          -- the arms where they'd be, in camera space
+	local s = rel * sp                                -- the sight, in camera space
+	local rot = CFrame.identity
+	if sight and mp and (mp - sp).Magnitude > 0.2 then
+		local f = rel:VectorToWorldSpace(mp - sp).Unit
+		local want = Vector3.new(0, 0, -1)
+		local axis = f:Cross(want)
+		local angle = math.acos(math.clamp(f:Dot(want), -1, 1))
+		-- At most a quarter turn's worth of a model's odd lines.
+		angle = math.min(angle, math.rad(25))
+		if axis.Magnitude > 1e-4 and angle > 1e-3 then
+			rot = CFrame.fromAxisAngle(axis.Unit, angle * amount)
+		end
+	end
+	local target = Vector3.new(0, sight and 0 or -0.14, s.Z)
+	return camCF * (CFrame.new(s:Lerp(target, amount)) * rot * CFrame.new(-s) * rel)
+end
+
 -- viewPunch is passed in rather than re-read, so the arms and the camera
 -- always agree even mid-frame.
 local function updateViewmodel(viewPunch, deltaTime)
@@ -1896,7 +1947,17 @@ local function updateViewmodel(viewPunch, deltaTime)
 		end
 	end
 
-	local desired = base * offset * ViewBob.vmOffset * ViewSway.offset * meleeOffset
+	-- Aimed down the sights: the bob and sway mostly gone.
+	local ads = tonumber(State.adsAmount) or 0
+	local bob, sway = ViewBob.vmOffset, ViewSway.offset
+	if ads > 0 then
+		bob = CFrame.identity:Lerp(bob, 1 - 0.85 * ads)
+		sway = CFrame.identity:Lerp(sway, 1 - 0.7 * ads)
+	end
+	local desired = base * offset * bob * sway * meleeOffset
+	if ads > 0 and State.adsSpec and not State.adsAnimated then
+		desired = adsPlace(vm, desired, ads, State.adsSpec)
+	end
 
 	-- Retract along the CAMERA's forward axis, not the viewmodel's: the vm
 	-- carries pitch/yaw/roll tweaks and bob, and pushing along those would

@@ -104,6 +104,10 @@ back up before it climbs keep it out there. Rounds and melee go straight
 through the boards and the gap, so you can shoot or knife zombies on the
 other side. The gap stays solid for players: nobody climbs out.
 
+Every gun aims down its sights with alt fire (`sv_ads`): its `Aim`
+animation if it has one, held at the sights and played backwards out, or an
+iron sight placed for you (docs/BULLETS.md, Aiming down the sights).
+
 Zombies never jump (`jumps = false`): a ledge or a box more than a step
 high keeps them off it. Runners and sprinters play the run animation;
 walkers walk. One that can't reach anyone goes where it can see you and

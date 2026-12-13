@@ -17,6 +17,14 @@
 --       hideViewmodel = true,    -- the gun out of sight while in (overlay's default)
 --   }
 --
+-- AIMING DOWN THE SIGHTS (ReplicatedStorage.WeaponScope: a gun's `ads`, or
+-- every gun with sv_ads) is a scope without a picture, held while alt fire
+-- is (cl_ads_hold). Its Aim animation plays once going in and holds its last
+-- frame, and runs backwards coming out, timed to the aim; with none, the gun
+-- is brought to the middle of the view by its sight (Player/Visuals reads
+-- State.adsAmount). Shots aimed play FireAim (or ScopeFire) if it has one,
+-- and no hip Fire over the sights otherwise.
+--
 -- While in: the crosshair is hidden, the view narrows (eased), the mouse
 -- slows, and the viewmodel plays ScopeIn, then ScopeIdle (looped) -- with
 -- ScopeFire for its shots and ScopeOut on the way out, each if the weapon
@@ -45,6 +53,7 @@ local rescopeAt = nil    -- a bolt action's way back in: { time, level }
 local signal = nil
 local gui, lens, picture, sides = nil, nil, nil, nil
 local idleTrack = nil
+local aimTrack, aimDir, aimLast = nil, 0, 0   -- the Aim animation: going in (1), held (0), coming out (-1)
 local thirdBefore = false   -- in third person when the scope went in: back to it when out
 
 -- The weapon's scope settings, filled in; nil when it has none (shared:
@@ -219,6 +228,95 @@ local function stopIdle(fade)
 	end
 end
 
+-- THE AIM ANIMATION (viewmodelAnims.Aim, or ADS): played over the arms'
+-- idle at Action3 (the same priority would only blend half of it in),
+-- looped so it never finishes and fades by itself -- held on its last frame
+-- by hand (stepAim), and run backwards coming out, then stopped. Its speed
+-- makes it last as long as the aim does.
+local function aimTrackOf()
+	local wt = State.vmWeaponTracks
+	return wt and (wt.Aim or wt.ADS) or nil
+end
+
+local function aimSpeed(sc, out)
+	local len = aimTrack and aimTrack.Length or 0
+	local time = math.max((sc and sc.time or 0.2) / (out and 1.5 or 1), 0.05)
+	if len <= 0 then return out and -1 or 1 end
+	return (out and -1 or 1) * len / time * (State.timeScale or 1)
+end
+
+local function aimIn(sc)
+	local track = aimTrackOf()
+	if not track then return end
+	aimTrack = track
+	aimDir = 1
+	pcall(function()
+		track.Looped = true
+		if track.Priority.Value < Enum.AnimationPriority.Action3.Value then
+			track.Priority = Enum.AnimationPriority.Action3
+		end
+		if not track.IsPlaying then
+			track:Play(0.08)
+			track.TimePosition = 0
+		end
+		track:AdjustSpeed(aimSpeed(sc, false))
+	end)
+	aimLast = 0
+end
+
+local function aimOut(sc, now)
+	if not aimTrack then return end
+	if now then
+		pcall(function() aimTrack:Stop(0.1) end)
+		aimTrack, aimDir = nil, 0
+		return
+	end
+	aimDir = -1
+	aimLast = aimTrack.TimePosition
+	pcall(function() aimTrack:AdjustSpeed(aimSpeed(sc, true)) end)
+end
+
+-- Every frame: held at its end once there; stopped once back at its start.
+local function stepAim()
+	local track = aimTrack
+	if not track then return end
+	if not track.IsPlaying then
+		aimTrack, aimDir = nil, 0
+		return
+	end
+	local len = track.Length
+	if len <= 0 then return end
+	local tp = track.TimePosition
+	-- Held, and something set it going again (a change of host_timescale
+	-- re-speeds every track): pinned back on the last frame.
+	if aimDir == 0 then
+		if math.abs(track.Speed) > 1e-3 or tp < len - 0.05 then
+			pcall(function()
+				track:AdjustSpeed(0)
+				track.TimePosition = math.max(len - 0.001, 0)
+			end)
+		end
+		return
+	end
+	if aimDir > 0 then
+		-- At the end, or looped round past it: held on the last frame.
+		if tp >= len - 0.03 or tp < aimLast - 0.001 then
+			pcall(function()
+				track.TimePosition = math.max(len - 0.001, 0)
+				track:AdjustSpeed(0)
+			end)
+			aimDir = 0
+		end
+	elseif aimDir < 0 then
+		if tp <= 0.03 or tp > aimLast + 0.001 then
+			pcall(function() track:Stop(0.08) end)
+			aimTrack, aimDir = nil, 0
+			return
+		end
+	end
+	aimLast = tp
+end
+
 local function setLevel(n, stats, quiet)
 	local Visuals = require(script.Parent:WaitForChild("Visuals"))
 	local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -226,6 +324,17 @@ local function setLevel(n, stats, quiet)
 	local was = level
 	level = n
 	tell(n)
+	local sc = Scope.Of(stats)
+	if sc and sc.ads then
+		if was == 0 and n > 0 then
+			aimIn(sc)
+			if not quiet and hasSound(stats, "AimIn") then Sounds.Push("weapon", "AimIn") end
+		elseif was > 0 and n == 0 then
+			aimOut(sc, quiet)
+			if not quiet and hasSound(stats, "AimOut") then Sounds.Push("weapon", "AimOut") end
+		end
+		return
+	end
 	if was == 0 and n > 0 then
 		if not quiet then
 			if hasAnim(stats, "ScopeIn") then Visuals.PlayAnim("ScopeIn", 0.05, nil, false, true) end
@@ -252,6 +361,7 @@ end
 function Scope.Out(quiet)
 	rescopeAt = nil
 	setLevel(0, State.currentWeaponStats, quiet)
+	if quiet then aimOut(nil, true) end
 end
 
 -- A shot fired. The name of the animation to play for it ("ScopeFire"
@@ -259,6 +369,13 @@ end
 function Scope.OnFire(stats, interval)
 	local sc = Scope.Of(stats)
 	if not sc or level == 0 then return "Fire" end
+	if sc.ads then
+		-- Aimed: its own aimed shot, or none -- the hip Fire would throw the
+		-- gun out of the sights (the kick still moves it).
+		if hasAnim(stats, "FireAim") then return "FireAim" end
+		if hasAnim(stats, "ScopeFire") then return "ScopeFire" end
+		return nil
+	end
 	local anim = hasAnim(stats, "ScopeFire") and "ScopeFire" or "Fire"
 	if sc.unscopeOnFire then
 		local back = level
@@ -284,7 +401,7 @@ function Scope.Update(deltaTime)
 	if blocked then
 		if level > 0 then Scope.Out(not alive) end
 		rescopeAt = nil
-	elseif Config.cl_scope_hold == true then
+	elseif (sc.ads and Config.cl_ads_hold ~= false) or (not sc.ads and Config.cl_scope_hold == true) then
 		if down and level == 0 and not rescopeAt then setLevel(1, stats)
 		elseif not down and level > 0 then Scope.Out() end
 		-- Let go while a bolt action cycles: it stays out.
@@ -335,7 +452,13 @@ function Scope.Update(deltaTime)
 		State.isThirdPerson = true
 	end
 
+	stepAim()
+
 	-- What the rest reads: the view, the mouse, the crosshair, the gun.
+	local eased = progress * progress * (3 - 2 * progress)
+	State.adsAmount = (sc and sc.ads) and eased or 0
+	State.adsSpec = (sc and sc.ads) and sc or nil
+	State.adsAnimated = aimTrack ~= nil or aimTrackOf() ~= nil
 	if sc and progress > 0 then
 		local base = Config.fov or 70
 		local zoomed = sc.levels[math.max(level, 1)] or base

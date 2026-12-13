@@ -440,6 +440,25 @@ do
 	check(WeaponScope.Of({ scope = { zoom = 500 } }).levels[1] == 120, "a zoom is kept to 120 or less")
 	check(sniper.sideBars == true and WeaponScope.Of({ scope = { sideBars = false } }).sideBars == false,
 		"side bars: on unless the weapon turns them off")
+
+	-- Aiming down the sights: a gun's own `ads`, or every gun with sv_ads.
+	local savedTypeof = typeof
+	typeof = typeof or type
+	local gun = { fireRate = 600, slot = "primary" }
+	check(WeaponScope.Of(gun) == nil, "sv_ads off: a gun with no scope has none")
+	local own = WeaponScope.Of({ fireRate = 600, ads = { zoom = 50 } })
+	check(own and own.ads == true and own.levels[1] == 50 and own.overlay == false and own.hideViewmodel == false,
+		"a gun's own ads: a zoom, no picture, the gun stays")
+	Config.Values.sv_ads = true
+	local aimed = WeaponScope.Of(gun)
+	check(aimed and aimed.ads == true and aimed.spread < 1, "sv_ads on: every gun aims, tighter")
+	check(WeaponScope.Of({ fireRate = 1, slot = "melee" }) == nil, "a knife does not aim")
+	check(WeaponScope.Of({ fireRate = 1, throwable = {} }) == nil, "a grenade does not aim")
+	check(WeaponScope.Of({ fireRate = 600, ads = false }) == nil, "ads = false: never")
+	check(WeaponScope.Of({ fireRate = 600, scope = { zoom = 30, overlay = true } }).ads == nil,
+		"a gun with a scope keeps its scope")
+	Config.Values.sv_ads = nil
+	typeof = savedTypeof
 end
 
 -- 9. Impact effects: every surface's numbers make valid emitters (a range

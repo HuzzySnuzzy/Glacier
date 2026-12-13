@@ -3,15 +3,73 @@
 -- the client zooms and draws by them (Player/Scope), the server rolls the
 -- same spread by them (WeaponServer).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
 local WeaponScope = {}
+
+-- AIMING DOWN THE SIGHTS: a gun with no scope of its own aims with alt fire
+-- when its module says so --
+--
+--   ads = {
+--       zoom = 56,            -- field of view aimed (default: 0.8 of yours)
+--       sensitivity = 0.8,    -- look speed aimed, times this
+--       spread = 0.65,        -- inaccuracy aimed, times this
+--       hipSpread = 1,        -- inaccuracy from the hip, times this
+--       time = 0.2,           -- seconds to aim in (out is a third quicker)
+--       offset = Vector3/CFrame, -- the viewmodel's place aimed, on top of its
+--                             -- own (camera space); in place of the sight below
+--       sight = "AimAttachment", -- what on the gun to line up with the middle
+--                             -- of the view (an attachment or a part)
+--   }
+--
+-- -- or the game mode turns it on for every gun (sv_ads: Zombies). ads =
+-- false never. An Aim animation on the viewmodel (viewmodelAnims.Aim) plays
+-- once going in and holds its last frame, and runs backwards coming out;
+-- with none, the gun is brought to the middle of the view by its sight
+-- (Player/Visuals). It is a scope without a picture: Player/Scope zooms,
+-- slows the mouse and hides the crosshair the same way.
+local function isGun(stats)
+	if type(stats.throwable) == "table" or stats.slot == "melee" then return false end
+	return stats.kind == "weapon" or type(stats.fireRate) == "number"
+end
+
+local function adsOf(stats)
+	local ads = stats.ads
+	if ads == false or stats.scope == false then return nil end
+	if type(ads) ~= "table" then
+		if not (Config.Values.sv_ads == true and isGun(stats)) then return nil end
+		ads = {}
+	end
+	local yours = tonumber(Config.Values.fov) or 70
+	local offset = ads.offset
+	if typeof(offset) == "Vector3" then offset = CFrame.new(offset) end
+	return {
+		ads = true,
+		levels = { math.clamp(tonumber(ads.zoom) or yours * 0.8, 1, 120) },
+		overlay = false,
+		image = nil,
+		sideBars = false,
+		scale = 1,
+		sensitivity = math.clamp(tonumber(ads.sensitivity) or 0.8, 0.05, 2),
+		spread = math.max(tonumber(ads.spread) or 0.65, 0),
+		hipSpread = math.max(tonumber(ads.hipSpread) or 1, 0),
+		time = math.clamp(tonumber(ads.time) or 0.2, 0, 2),
+		unscopeOnFire = false,
+		hideViewmodel = false,
+		offset = typeof(offset) == "CFrame" and offset or nil,
+		sight = type(ads.sight) == "string" and ads.sight or nil,
+	}
+end
 
 -- { levels = { fov, ... }, overlay, image, sideBars, sensitivity, spread,
 -- hipSpread, time, unscopeOnFire, hideViewmodel }, or nil when the weapon
 -- has none. sideBars: the overlay blacks out the screen beyond its square
 -- (true, the default) or leaves the world showing there (false).
 function WeaponScope.Of(stats)
-	local sc = type(stats) == "table" and stats.scope
-	if type(sc) ~= "table" then return nil end
+	if type(stats) ~= "table" then return nil end
+	local sc = stats.scope
+	if type(sc) ~= "table" then return adsOf(stats) end
 	local zoom = sc.zoom
 	local levels = {}
 	if type(zoom) == "table" then

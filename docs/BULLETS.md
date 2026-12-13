@@ -400,6 +400,44 @@ takes you out of the scope.
   instant the button goes down is a hip shot, at `hipSpread`.
 - **Your crosshair** shows the same.
 
+## Aiming down the sights
+
+A gun with no scope of its own aims down its sights with alt fire when its
+module has `ads`, or when the game mode turns it on for every gun
+(`sv_ads 1`; Zombies does). Knives and grenades never aim, and `ads =
+false` keeps a gun from it. It works like a scope with no picture: held
+while alt fire is (`cl_ads_hold`; Settings > Controls has *Aim down
+sights: Hold / Toggle*), the view narrows a little, the mouse slows, the
+crosshair goes, the spread tightens, and the bob and sway mostly stop.
+Out on a reload, a weapon change or a sprint.
+
+```lua
+ads = {
+	zoom = 56,              -- field of view aimed (default: 0.8 of the player's)
+	sensitivity = 0.8,      -- look speed aimed, times this
+	spread = 0.65,          -- inaccuracy aimed, times this
+	hipSpread = 1,          -- inaccuracy from the hip, times this
+	time = 0.2,             -- seconds to aim in (coming out is a third quicker)
+	offset = Vector3.new(-0.6, 0.35, 0.3), -- the viewmodel's place aimed, by hand
+	sight = "AimAttachment", -- what on the gun to put on the line of fire
+},
+```
+
+**The gun, aimed:**
+- **With an `Aim` animation** in `viewmodelAnims` (Dev Tools offers it):
+  it plays once going in and holds on its last frame, then plays backwards
+  coming out, stretched to last as long as the aim does. Author the last
+  frame as the gun at the sights. `FireAim` is the shot while aimed; with
+  none, no fire animation plays over the sights (the kick still moves the
+  gun). Sounds `AimIn` and `AimOut`.
+- **With none**, it's placed for you: the gun's sight is put on the line of
+  fire, dead centre, turned so the line from the sight to the muzzle points
+  straight ahead (at most 25 degrees). The sight is `ads.sight`, else an
+  `AimAttachment`, `SightAttachment`, `Sight` or `AimPoint` on the model.
+  With no sight, the muzzle goes just under the middle of the view. Put an
+  `AimAttachment` on the rear sight for a clean iron sight, or set
+  `ads.offset` to place it by hand.
+
 ## Shells
 
 A weapon can throw its **spent shells**: on each shot, on each reload, or
