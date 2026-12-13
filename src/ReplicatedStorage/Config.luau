@@ -777,6 +777,20 @@ Define("r_flare_scale", 1, FCVAR.CLIENT)         -- x the light's Brightness
 Define("r_glare_distance", 150, FCVAR.CLIENT)    -- studs at which a light's effect has halved
 
 --=====================================================================
+-- HURT, BLOOD, HEAT, OUTLINES  (Player/LowHealth, Player/Gore, Player/Outlines)
+--=====================================================================
+Define("cl_lowhealth", 1, FCVAR.CLIENT)          -- 0..2: red edges, heartbeat, colour drain, muffling (0 off)
+Define("cl_lowhealth_at", 0.4, FCVAR.CLIENT)     -- the share of your health it starts below
+Define("cl_lowhealth_sound", true, FCVAR.CLIENT) -- the heartbeat (SoundKeys heartbeat) and muffled hearing
+Define("cl_gore", true, FCVAR.CLIENT)            -- blood on walls behind hits and pools under bodies
+Define("cl_blood_time", 90, FCVAR.CLIENT)        -- seconds blood stays before it fades
+Define("cl_blood_max", 60, FCVAR.CLIENT)         -- the most splashes and pools at once; the oldest go first
+Define("cl_barrel_smoke", true, FCVAR.CLIENT)    -- smoke from a gun's muzzle after sustained fire
+Define("cl_barrel_glow", true, FCVAR.CLIENT)     -- a hot barrel glows (weapons with barrelGlow)
+Define("cl_outline_use", true, FCVAR.CLIENT)     -- an outline on what your use key would use
+Define("cl_outline_team", true, FCVAR.CLIENT)    -- teammates outlined through walls, in co-op or on your team
+
+--=====================================================================
 -- SOUND
 --=====================================================================
 

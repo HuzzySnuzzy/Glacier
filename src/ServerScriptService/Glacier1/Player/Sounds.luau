@@ -626,6 +626,13 @@ function Sounds.Deafen(seconds, depth)
 	end
 end
 
+-- HELD MUFFLING (0..1), for as long as something says so: near death
+-- (Player/LowHealth). The worse of this and a blast's deafening wins.
+local muffleFloor = 0
+function Sounds.SetMuffle(amount)
+	muffleFloor = math.clamp(tonumber(amount) or 0, 0, 1)
+end
+
 local function applyMuffle()
 	if not underwater then return end
 	if isUnderwater then
@@ -633,13 +640,20 @@ local function applyMuffle()
 		trySet(underwater, "Frequency", 600)
 		return
 	end
+	local freq = 20000
 	local t = (os.clock() - deafenAt) / math.max(deafenFor, 1e-3)
 	if t < 1 and deafenDepth > 0 then
 		-- Shut to a few hundred Hz, opening up slowly at first.
 		local open = t * t
 		local low = 250 + (1 - deafenDepth) * 2500
+		freq = low + (20000 - low) * open
+	end
+	if muffleFloor > 0 then
+		freq = math.min(freq, 20000 - (20000 - 900) * muffleFloor)
+	end
+	if freq < 19990 then
 		trySet(underwater, "Bypass", false)
-		trySet(underwater, "Frequency", low + (20000 - low) * open)
+		trySet(underwater, "Frequency", freq)
 	else
 		trySet(underwater, "Bypass", true)
 	end

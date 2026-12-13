@@ -34,6 +34,8 @@ local Config    = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local State     = require(script.Parent:WaitForChild("State"))
 
+local BarrelHeat = require(script.Parent.BarrelHeat)
+
 local MuzzleFlash = {}
 
 local DEFAULT = {
@@ -250,6 +252,8 @@ function MuzzleFlash.Own(stats)
 		gun = vm and vm:FindFirstChild("LocalWeapon")
 	end
 	if not gun then return end
+	-- The gun warms with every shot, flash or none (Player/BarrelHeat).
+	BarrelHeat.Shot(gun, stats, attachmentOf(gun))
 	if State.scoped and State.scopeHideViewmodel and not State.isThirdPerson then
 		local rig = rigOf(gun)
 		if rig and rig.light and cfg.light > 0 then
@@ -264,7 +268,9 @@ end
 -- SOMEONE ELSE'S SHOT (a player's body or an NPC's): the gun in its hands.
 function MuzzleFlash.Remote(model, stats)
 	if not model then return end
-	MuzzleFlash.Flash(model:FindFirstChild("Holding"), MuzzleFlash.Of(stats))
+	local gun = model:FindFirstChild("Holding")
+	if gun then BarrelHeat.Shot(gun, stats, attachmentOf(gun)) end
+	MuzzleFlash.Flash(gun, MuzzleFlash.Of(stats))
 end
 
 return MuzzleFlash

@@ -92,6 +92,9 @@ SoundKeys.Defs = {
 	-- ANYONE DYING: a player, a dummy, an NPC (PlayerLifecycleServer). An NPC
 	-- kind can have its own (sounds.death = key) or none (false).
 	death        = { ids = {"rbxassetid://9125651364"}, volume = 0.9, range = 120 },
+	-- YOUR HEART near death (Player/LowHealth), heard only by you. None
+	-- ships: put an id in and it beats; without one the screen still pulses.
+	heartbeat    = { ids = {}, volume = 0.6, range = 0 },
 
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name

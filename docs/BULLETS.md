@@ -578,6 +578,26 @@ Looking through a scope that hides the gun, only the light flashes.
 **In Dev Tools** (Weapons tab, **Bullet, shells, flash & scope**): on or
 off, a colour, the numbers above, and the two images.
 
+## Barrel heat
+
+Every shot warms the gun that fired it, on each screen (Player/BarrelHeat;
+nothing goes over the network). After a sustained burst, thin smoke curls
+up from the muzzle once the trigger is let go (`cl_barrel_smoke`). A gun
+made to glows dull red to orange through a long burst, and cools back
+(`cl_barrel_glow`):
+
+```lua
+barrelGlow = true,            -- parts named "Barrel" (any case)
+barrelGlow = "Shroud",        -- parts with this name; or a list of names
+heat = { perShot = 0.06, cool = 0.22, glowRate = 0.2, glowCool = 0.06 },  -- all optional
+```
+
+A part with a `BarrelGlow` attribute set true glows too. `perShot` is the
+heat a shot adds (smoke shows past 0.25), `cool` what is lost a second,
+`glowRate` the share of it that goes to the glow (so it takes a long
+burst), `glowCool` how fast the glow fades. The Negev ships with
+`barrelGlow = true`. The weapon lab has them under **Barrel heat**.
+
 ## Impacts
 
 Where a shot lands, its surface throws up its own particles, each with its

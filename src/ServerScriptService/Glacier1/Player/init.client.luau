@@ -45,6 +45,10 @@ local Flashlight = require(script.Flashlight)
 local Flinch = require(script.Flinch)
 Flinch.Init()
 local Suppression = require(script.Suppression)
+local LowHealth = require(script.LowHealth)
+local Gore = require(script.Gore)
+local BarrelHeat = require(script.BarrelHeat)
+local Outlines = require(script.Outlines)
 local Explosions = require(script.Explosions)
 local RoundView = require(script.RoundView)
 Explosions.Init()
@@ -450,6 +454,12 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
 	Suppression.Update(deltaTime)
+	LowHealth.Update(deltaTime)
+	-- Blood fading, hot guns cooling (Player/Gore, Player/BarrelHeat).
+	Gore.Update()
+	BarrelHeat.Update(deltaTime)
+	-- What your use key would use, and teammates through walls (Player/Outlines).
+	Outlines.Update(deltaTime)
 	-- Old blast marks fading (Player/Explosions).
 	Explosions.Update()
 	-- A fired rocket gone from its launcher until the reload (Player/RoundView).
@@ -797,6 +807,8 @@ task.spawn(function()
 				-- Your own: the death camera watches it fall.
 				Spectate.SetDeathFocus(function() return Ragdoll.TorsoPosition(puppet) end)
 			end
+			-- A pool spreading under it once it lands (Player/Gore).
+			Gore.Pool(puppet, rec and function() return Ragdoll.TorsoPosition(puppet) end or nil)
 		end)
 	end
 	local NPCAnim = ReplicatedStorage:WaitForChild("NPCAnim", 60)

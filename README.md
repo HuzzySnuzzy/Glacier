@@ -230,6 +230,28 @@ Import), copy each one's asset ID, and paste them into
 `ReplicatedStorage/FlareImages.luau`. Any left empty is built from plain
 shapes instead, so nothing breaks before they are in.
 
+**Hurt, blood and heat** (Player/LowHealth, Player/Gore, Player/BarrelHeat,
+Player/Outlines), all on each screen only:
+- **A hit** flashes the edges of your screen red, as hard as it hurt.
+- **Low health** (below `cl_lowhealth_at`, 40%): the edges go dark red and
+  pulse with a heartbeat that quickens near death; the colour drains and
+  what you hear goes muffled. The heartbeat is heard once SoundKeys'
+  `heartbeat` has an id (none ships).
+- **Blood**: a hit sprays the wall or floor behind the body, and a body
+  that dies leaves a pool where it lands. It fades after `cl_blood_time`;
+  `cl_gore 0` is none. Training dummies (and anything with `NoBlood`) do not
+  bleed; `BloodColor` on a puppet changes the colour. Its pictures are in
+  `assets/blood` (`tools/make_blood_textures.py`): upload them and paste the
+  ids into `ReplicatedStorage/BloodImages.luau`; without them it is drawn
+  from round blobs.
+- **Hot guns**: smoke from the muzzle after a long burst; a gun with
+  `barrelGlow` (the Negev) glows red to orange (docs/BULLETS.md, Barrel heat).
+- **Outlines**: what your use key would use is outlined, turning gold as
+  you hold it; teammates are outlined through walls in co-op or on your
+  team (`cl_outline_use`, `cl_outline_team`).
+
+Settings > HUD and Settings > Effects have each of them.
+
 ## Movers, doors and triggers
 
 Tag a part or model `Mover` and it moves on a path -- there and back, on

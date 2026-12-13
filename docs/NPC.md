@@ -176,7 +176,10 @@ anyway.
 
 **The same body a player has.** It gets the hull and the Puppet the
 lifecycle builds for every player (`Lifecycle.BuildBody`), from the same
-templates, with Health on the puppet. A gun goes in its hand the way a
+templates, with Health on the puppet. It bleeds as a player does (blood on
+the wall behind a hit, a pool where it falls: Player/Gore): set
+`BloodColor` (a Color3) on its puppet for another colour -- a zed's green --
+or `NoBlood` true for none (a robot). A gun goes in its hand the way a
 player's is held. Nothing is posed, and nothing is dressed on it unless its
 kind has a look (above).
 

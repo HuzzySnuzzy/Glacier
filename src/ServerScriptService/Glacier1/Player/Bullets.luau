@@ -37,6 +37,7 @@ end
 local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Shells = require(script.Parent:WaitForChild("Shells"))
+local Gore = require(script.Parent:WaitForChild("Gore"))
 local BulletSounds = require(script.Parent:WaitForChild("BulletSounds"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 local Ballistics = require(script.Parent:WaitForChild("Ballistics"))
@@ -272,6 +273,7 @@ local function drawPath(path, muzzle, stats, remote)
 			local through = Ragdoll.ShotThrough(from, to, stats and stats.damage)
 			if through then
 				drawImpact(through.Position, through.Normal, nil, stats, true)
+				Gore.BodyHit(through.Position, to - from, stats and stats.damage)
 			end
 			-- Shells and dropped mags on the way are knocked along, and the
 			-- ones where it lands are thrown off the surface.
@@ -279,6 +281,8 @@ local function drawPath(path, muzzle, stats, remote)
 			if seg.k == "body" then
 				local back = from - to
 				drawImpact(to, back.Magnitude > 1e-3 and back.Unit or Vector3.yAxis, nil, stats, true)
+				-- Blood on what is behind them (Player/Gore).
+				Gore.BodyHit(to, to - from, stats and stats.damage)
 			elseif seg.n then
 				drawImpact(to, seg.n, seg.m, stats)
 				Shells.Splash(to, seg.n, stats and stats.damage)
