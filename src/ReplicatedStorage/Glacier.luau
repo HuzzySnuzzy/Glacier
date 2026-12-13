@@ -696,6 +696,9 @@ function Glacier.OrderNPC(model, goal, opts) return npcs("OrderNPC").Order(model
 function Glacier.NPCArrived(model) return npcs("NPCArrived").Arrived(model) end
 -- A new gun in an NPC's hands, loaded (a weapon's class). Returns whether it took it.
 function Glacier.ArmNPC(model, class) return npcs("ArmNPC").Arm(model, class) end
+-- An NPC leaves `target` (a player or an NPC's body) be while `on`: never
+-- its target, even when hurt by it.
+function Glacier.SpareNPC(model, target, on) return npcs("SpareNPC").Spare(model, target, on) end
 -- Where an NPC keeps to with nothing to do (its home; `roam`: how far it
 -- strolls from there). A game mode moving one along with the players.
 function Glacier.SetNPCHome(model, where, roam) return npcs("SetNPCHome").SetHome(model, where, roam) end

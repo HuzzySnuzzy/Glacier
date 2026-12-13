@@ -613,8 +613,15 @@ local function wants(npc, who)
 	return npc.def.hostile ~= false or grudge
 end
 
+-- SPARED (API.Spare: a game mode's): one it leaves be, whatever -- never its
+-- target, not even after it is hurt by it.
+local function spared(npc, who)
+	return npc.spare ~= nil and npc.spare[who] == true
+end
+
 -- Who it could fight: every player (unless ai_ignoreplayers), every living
--- NPC of a faction it hunts, and any other NPC that has hurt it.
+-- NPC of a faction it hunts, and any other NPC that has hurt it -- less any
+-- it has been told to spare.
 local function candidates(npc)
 	local out = {}
 	if not Config.Values.ai_ignoreplayers and not npc.ignorePlayers then
@@ -626,7 +633,7 @@ local function candidates(npc)
 	local grudge = npc.grudge
 	if type(npc.def.hunts) == "table" or grudge ~= nil then
 		for puppet, other in pairs(live) do
-			if other ~= npc and other.alive and not friendOf(npc, puppet)
+			if other ~= npc and other.alive and not friendOf(npc, puppet) and not spared(npc, puppet)
 				and (huntsFaction(npc, other.def.faction) or (grudge ~= nil and grudge[puppet] == true)) then
 				table.insert(out, puppet)
 			end
@@ -2370,7 +2377,7 @@ Health.Damaged.Event:Connect(function(model, _, attacker)
 	npc.alertUntil = now + 8
 	-- A player, or another NPC (a soldier's round in a zed, a zed's claws in
 	-- a soldier) -- not one of its own side.
-	if (isPlayer(attacker) or npcOf(attacker)) and not friendOf(npc, attacker) then
+	if (isPlayer(attacker) or npcOf(attacker)) and not friendOf(npc, attacker) and not spared(npc, attacker) then
 		callOut(npc, attacker, aimPointOf(attacker, false) or npc.pos, now)
 		npc.grudge = npc.grudge or setmetatable({}, { __mode = "k" })
 		npc.grudge[attacker] = true
@@ -2625,6 +2632,26 @@ function API.Arrived(model)
 	local npc = live[model]
 	local order = npc and npc.order
 	return (order and order.arrived) or false
+end
+
+-- SPARE ONE: `target` (a player or an NPC's body) is never this NPC's
+-- target while `on` -- it does not shoot it, chase it, or turn on it when
+-- hurt by it. A game mode's: Zombies' companion leaving a round's last
+-- zombie to you. Returns whether it took it.
+function API.Spare(model, target, on)
+	local npc = live[model]
+	if not npc or typeof(target) ~= "Instance" then return false end
+	npc.spare = npc.spare or setmetatable({}, { __mode = "k" })
+	npc.spare[target] = on and true or nil
+	if on then
+		if npc.grudge then npc.grudge[target] = nil end
+		if npc.awareness then npc.awareness[target] = nil end
+		if npc.target == target then
+			npc.target, npc.visible, npc.spotted = nil, false, nil
+			npc.lastSeenPos, npc.investigatePos = nil, nil
+		end
+	end
+	return true
 end
 
 -- WHERE IT KEEPS TO with nothing else to do: its home, the middle of its

@@ -83,6 +83,10 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
   It shops within 90 studs of you. It works out whether it can get to
   each thing with the doors as they are (again whenever a door opens), and
   gives up for a minute on anything it can't reach in 25 s.
+- **Leaves the last zombie of each round to you** (`sv_zombies_bot_spare_last`):
+  it won't shoot it or turn on it, and steps out of its way when it gets
+  close, so you can finish it or keep it about while you get ready. If
+  you're down, it does what it has to.
 - **Gets you up** when you're down, unless a zombie is right on it.
 - **Keeps near you**, strolling about wherever you are.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
@@ -240,6 +244,7 @@ installed reads "(not installed)" and can't be bought.
 | `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
 | `sv_zombies_bot` | true | the companion joins a player playing alone |
 | `sv_zombies_bot_name` | Soldier | what it's called |
+| `sv_zombies_bot_spare_last` | true | it leaves each round's last zombie to you (unless you're down) |
 
 | `sv_zombies_health_start` | 150 | health on round 1 |
 | `sv_zombies_health_add` | 100 | more each round, rounds 2-9 |

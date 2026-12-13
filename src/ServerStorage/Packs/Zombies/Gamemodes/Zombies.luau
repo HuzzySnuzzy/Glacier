@@ -81,6 +81,7 @@ Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down 
 Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a teammate holds use to get you up
 Config.Define("sv_zombies_bot", true, FLAG)                     -- a soldier joins a player playing alone (THE COMPANION)
 Config.Define("sv_zombies_bot_name", "Soldier", FLAG)           -- what it is called
+Config.Define("sv_zombies_bot_spare_last", true, FLAG)          -- it leaves each round's last zombie to you (unless you are down)
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
@@ -1749,10 +1750,27 @@ function bot.think(now)
 	local me = npc.pos
 	if typeof(me) ~= "Vector3" then return end
 
-	-- The nearest zombie in with us.
+	-- THE LAST ZOMBIE of a round (sv_zombies_bot_spare_last) it leaves be:
+	-- yours to finish, or to keep about while you get ready. With you down
+	-- it does what it has to.
+	local last = nil
+	if Config.Get("sv_zombies_bot_spare_last") ~= false and m.phase == "round" and m.left == 1 then
+		local anyDown = false
+		for who, d in pairs(m.down) do
+			if isPlayer(who) and not d.selfAt then anyDown = true end
+		end
+		if not anyDown then last = next(m.zombies) end
+	end
+	if b.spared ~= last then
+		if b.spared then pcall(G.SpareNPC, model, b.spared, false) end
+		if last then pcall(G.SpareNPC, model, last, true) end
+		b.spared = last
+	end
+
+	-- The nearest zombie in with us (not the one it is sparing).
 	local close = math.huge
 	for zm, z in pairs(m.zombies) do
-		if z.phase == "hunt" then
+		if z.phase == "hunt" and zm ~= last then
 			local at = zombieAt(zm)
 			if at then close = math.min(close, (at - me).Magnitude) end
 		end
@@ -1788,6 +1806,32 @@ function bot.think(now)
 		local d = m.down[b.task.who]
 		if d then d.botAt = nil end
 		stopErrand(b)
+	end
+
+	-- OUT OF THE LAST ONE'S WAY: it won't shoot it, so it keeps its
+	-- distance -- a few steps away from it, somewhere it can see to.
+	if last then
+		local t = b.task
+		if t and t.kind == "evade" and (now - t.since > 3 or flatDistance(t.goal, me) < 2.5) then
+			stopErrand(b)
+		end
+		local at = zombieAt(last)
+		if at and (at - me).Magnitude < 8 and not (b.task and b.task.kind == "evade") then
+			local filter = viewFilter()
+			local up = Vector3.new(0, 2, 0)
+			local away = Vector3.new(me.X - at.X, 0, me.Z - at.Z)
+			away = away.Magnitude > 0.1 and away.Unit or Vector3.xAxis
+			for _, turn in ipairs({ 0, 50, -50, 100, -100 }) do
+				local dir = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(away)
+				local goal = me + dir * 12
+				local floor = clearView(me + up, goal + up, filter) and floorBelow(goal, filter)
+				if floor then
+					startErrand(b, { kind = "evade", inst = last }, floor, { within = 2 })
+					break
+				end
+			end
+		end
+		if b.task and b.task.kind == "evade" then return end
 	end
 
 	-- 2. A FIGHT: its own (the engine's) mind, nothing in the way.

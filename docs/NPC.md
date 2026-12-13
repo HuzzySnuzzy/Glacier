@@ -316,6 +316,9 @@ target it searches where they were last seen for `memory` seconds.
   nothing else to do (its home, the middle of its roam), and how far it
   strolls from there.
 - `Glacier.ArmNPC(model, class)` puts a new gun in its hands, loaded.
+- `Glacier.SpareNPC(model, target, on)` has it leave `target` (a player or
+  an NPC's body) be: never its target, even when hurt by it. Zombies' companion
+  spares each round's last zombie this way.
 - A game mode can also set `reloadScale` and `fireScale` on the NPC's table
   (the second thing `SpawnNPC` returns): 0.5 reloads in half the time, or
   fires twice as often.
