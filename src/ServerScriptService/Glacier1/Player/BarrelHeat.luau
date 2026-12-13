@@ -38,7 +38,15 @@ local MARK = "GlacierFlash"   -- MuzzleFlash's mark for what the engine made und
 local DULL = Color3.fromRGB(110, 26, 12)
 local HOT = Color3.fromRGB(255, 125, 45)
 
-local guns = setmetatable({}, { __mode = "k" })   -- [gun model] = record
+-- [gun model] = record. Held STRONGLY: a weak key let a destroyed gun (a
+-- weapon swapped, a body taken away) be collected before Update saw it
+-- gone, and its ribbon's beams were left hanging in the air for good.
+-- Update drops a gun the moment it is out of the world.
+local guns = {}
+-- Every ribbon's pieces, for the sweep in Update: anything of ours in
+-- Terrain that no ribbon owns is taken away.
+local owned = setmetatable({}, { __mode = "k" })
+local nextSweep = 0
 
 local function heatOf(stats)
 	return type(stats) == "table" and type(stats.heat) == "table" and stats.heat or {}
@@ -122,6 +130,7 @@ local function ribbonOf(rec)
 		a.Name = "BarrelSmoke"
 		a:SetAttribute(MARK, true)
 		a.Parent = terrain
+		owned[a] = true
 		r.atts[i] = a
 	end
 	for i = 1, RIBBON_POINTS - 1 do
@@ -138,6 +147,7 @@ local function ribbonOf(rec)
 		b.Color = ColorSequence.new(Color3.fromRGB(214, 214, 214))
 		b.Enabled = false
 		b.Parent = terrain
+		owned[b] = true
 		r.beams[i] = b
 	end
 	rec.ribbon = r
@@ -222,8 +232,8 @@ end
 local function dropRibbon(rec)
 	local r = rec.ribbon
 	if not r then return end
-	for _, b in ipairs(r.beams) do b:Destroy() end
-	for _, a in ipairs(r.atts) do a:Destroy() end
+	for _, b in ipairs(r.beams) do owned[b] = nil b:Destroy() end
+	for _, a in ipairs(r.atts) do owned[a] = nil a:Destroy() end
 	rec.ribbon = nil
 end
 
@@ -268,10 +278,18 @@ local function setGlow(rec, gun, t)
 end
 
 local function drop(gun, rec)
-	if rec.emitter then rec.emitter:Destroy() end
-	dropRibbon(rec)
-	if gun.Parent then setGlow(rec, gun, 0) end
 	guns[gun] = nil
+	if rec.emitter then pcall(rec.emitter.Destroy, rec.emitter) end
+	dropRibbon(rec)
+	if gun.Parent then pcall(setGlow, rec, gun, 0) end
+end
+
+-- Smoke of ours in Terrain that no ribbon owns (left by anything that
+-- went wrong): gone.
+local function sweep()
+	for _, d in ipairs(workspace.Terrain:GetChildren()) do
+		if d.Name == "BarrelSmoke" and d:GetAttribute(MARK) == true and not owned[d] then d:Destroy() end
+	end
 end
 
 function BarrelHeat.Update(dt)
@@ -279,10 +297,17 @@ function BarrelHeat.Update(dt)
 	local now = os.clock()
 	local smokeOn = Config.Values.cl_barrel_smoke ~= false
 	local glowOn = Config.Values.cl_barrel_glow ~= false
+	if now >= nextSweep then
+		nextSweep = now + 5
+		sweep()
+	end
 	for gun, rec in pairs(guns) do
-		if not gun.Parent then
+		if not gun.Parent or not gun:IsDescendantOf(game) then
 			drop(gun, rec)
 		else
+			-- One gun going wrong must not stop the rest cooling (or leave
+			-- its own smoke hanging): it is dropped.
+			local ok, err = pcall(function()
 			local heat = heatOf(rec.stats)
 			local idle = now - rec.last
 			if idle > 0.3 then rec.smoke = math.max(rec.smoke - (tonumber(heat.cool) or 0.22) * dt, 0) end
@@ -308,8 +333,19 @@ function BarrelHeat.Update(dt)
 			if rec.glowParts or t > 0 then setGlow(rec, gun, t) end
 
 			if rec.smoke <= 0 and rec.hot <= 0 and idle > 4 then drop(gun, rec) end
+			end)
+			if not ok then
+				warn("[BarrelHeat] " .. tostring(err))
+				drop(gun, rec)
+			end
 		end
 	end
+end
+
+-- Everything taken away at once (a map change, the client resetting).
+function BarrelHeat.Clear()
+	for gun, rec in pairs(guns) do drop(gun, rec) end
+	sweep()
 end
 
 return BarrelHeat
