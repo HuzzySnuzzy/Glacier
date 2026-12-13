@@ -187,10 +187,14 @@ local COMMANDS = {
 	["+lookatweapon"] = { order = 18, label = "Inspect", button = true },
 	["flashlight"]    = { order = 18.5, label = "Flashlight", button = false },
 
-	-- Held rather than one-shot: +use is the slot for anything you hold to
-	-- interact with later (a hostage, a bomb), and Weapons only reads the
-	-- press edge for now.
-	["+use"]  = { order = 19, label = "Use / Pick Up",  button = true },
+	-- HELD: what you look at is used once the key has been held a moment
+	-- (cl_use_hold; a thing's UseHold), with a bar filling under the prompt
+	-- (Player/Interact). Let go early and nothing happens.
+	["+use"]  = { order = 19, label = "Use / Pick Up (hold)",  button = true },
+	-- A CONTROLLER'S SQUARE (X): a tap reloads, a hold uses what you look at
+	-- -- one button for both, as console shooters do it. With nothing to use
+	-- in front of you it reloads at once.
+	["+usereload"] = { order = 19.2, label = "Reload (tap) / Use (hold)", button = true },
 	["drop"]  = { order = 20, label = "Drop Weapon",    button = false },
 	-- Held: the pin comes out on the press, the grenade goes on the release
 	-- (Player/Throwables). From whatever is in your hands, a grenade from
@@ -304,7 +308,7 @@ end
 -- partly over, so the stick click is always sprint.
 local GAMEPAD_DEFAULTS = {
 	{ "buttona", "+jump" }, { "buttonb", "+duck" },
-	{ "buttonx", "+reload" }, { "buttony", "+use" },
+	{ "buttonx", "+usereload" }, { "buttony", "lastinv" },
 	{ "buttonr2", "+attack" }, { "buttonl2", "+attack2" },
 	{ "buttonr1", "+grenade" }, { "buttonl1", "+hotbarwheel" },
 	{ "buttonl3", "+sprint" }, { "buttonr3", "prone" },
@@ -315,7 +319,7 @@ local GAMEPAD_DEFAULTS = {
 	-- Driving: the triggers are throttle and brake (their travel too -- see
 	-- UpdateWishDir), A the handbrake, Y out of the car the way it got in.
 	{ "buttonr2", "+vthrottle" }, { "buttonl2", "+vbrake" },
-	{ "buttona", "+handbrake" }, { "buttony", "vexit" },
+	{ "buttona", "+handbrake" }, { "buttony", "vexit" }, { "buttonx", "vexit" },
 }
 
 -- A controller's key, by its canonical name: buttona, dpadup, thumbstick1.
@@ -495,10 +499,12 @@ local function applyPressInner(name)
 			selectSlot(last)
 		end
 
-	elseif name == "+use" then
-		-- Consumed by Weapons, which owns the remote. Input stays free of
-		-- anything that talks to the server.
-		State.useRequested = true
+	elseif name == "+use" or name == "+usereload" then
+		-- THE HOLD starts here; Interact times it, and sets useRequested
+		-- (which Weapons and Vehicle act on) once it has been held long
+		-- enough -- or, for +usereload let go quickly, asks for a reload.
+		State.useHeld = true
+		State.useHoldReload = name == "+usereload"
 	elseif name == "vexit" then
 		-- Its own request rather than a second meaning for +use, because it is
 		-- a different key on a different keyboard the moment anybody moves it.
@@ -571,6 +577,8 @@ local function applyRelease(name)
 		State.triggerDown = false
 	elseif name == "+attack2" then
 		State.trigger2Down = false
+	elseif name == "+use" or name == "+usereload" then
+		State.useHeld = false
 	end
 end
 
@@ -1121,6 +1129,13 @@ function Input.LoadBindings(data)
 		Input.Bind("buttonl1", "+hotbarwheel")
 	end
 	if binds["dpaddown"] == "+grenade" then Input.Bind("dpaddown", "drop") end
+	-- USE MOVED TO SQUARE (X), shared with reload: tap reloads, hold uses.
+	-- A profile still on the old pair (X reload, Y use) moves; Y becomes
+	-- the last weapon.
+	if binds["buttonx"] == "+reload" and binds["buttony"] == "+use" then
+		Input.Bind("buttonx", "+usereload")
+		Input.Bind("buttony", "lastinv")
+	end
 
 	-- Commands a pack defined: a profile saved before the pack existed has
 	-- never heard of them, so they get their default key if it is free.

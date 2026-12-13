@@ -1239,6 +1239,7 @@ choice("cl_scope_hold", "Scope", "Toggle: each press of alt fire zooms in a step
 }, { keywords = "zoom aim ads sniper scope hold toggle alt fire" })
 section("Using things")
 toggle("cl_useLos", "Must see it to use it", "You can only use what you can see, rather than reaching through the wall it is behind.", { keywords = "line of sight use" })
+slider("cl_use_hold", "Hold to use", "Seconds the use key is held to pick something up, buy it or open it, a bar filling under the prompt. 0 uses it on the press. Some things set their own (a wall buy), and a controller's reload button always needs a short hold.", 0, 1.5, 0.05, two, { keywords = "use hold pickup interact press" })
 slider("cl_useSlack", "Aim forgiveness", "Studs of slack around a thing's own size. Higher is easier to point at, and quicker to grab the wrong one of two side by side.", 0, 5, 0.1, two, { keywords = "use reach" })
 section("Movement")
 toggle("cl_smoothstairs", "Smooth stairs", "Your view eases up steps instead of jumping a step at a time.", { keywords = "steps camera" })

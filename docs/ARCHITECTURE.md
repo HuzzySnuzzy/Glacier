@@ -74,7 +74,12 @@ same moment as the rest, in no guaranteed order. They meet through:
 **any Humanoid model**, with state in attributes so HUDs read it for free.
 
 **+use on tagged things.** Anything tagged `GlacierUse` gets a prompt
-(Player/Interact). Pressing +use on one sends it to `UseServer`, which checks
+(Player/Interact). Use is **held**: the key down for `cl_use_hold` seconds
+(0.35; a thing's own `UseHold` attribute wins, and `UseRepeat` uses it again
+every so often while still held), a bar filling under the prompt. Interact
+picks what you look at by a ray down the aim first (what the crosshair is
+actually on), then by a cylinder around it, nearer and more central
+winning. Using one sends it to `UseServer`, which checks
 it is real, in the world, and in reach of a living player, then fires
 `Glacier.On("Used", fn(player, instance))`. The engine gives it no meaning;
 whoever listens does.

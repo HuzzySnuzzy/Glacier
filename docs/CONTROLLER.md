@@ -14,18 +14,25 @@ just picking the other one up.
 | LT | aim / alt fire (`+attack2`) | brake (by trigger travel) |
 | A | jump | handbrake |
 | B | crouch | |
-| X | reload | |
-| Y | use | get out |
-| RB / LB | next / previous weapon | |
+| X | **tap** reload, **hold** use (pick up, open, buy) | get out |
+| Y | last weapon | get out |
+| RB | throw a grenade (hold to cook) | |
+| LB | hotbar wheel (hold, right stick picks) | |
 | L3 | sprint (click; lasts until you stop) | |
 | R3 | prone | |
 | D-pad up / down / left / right | scores / drop / inspect / third person | |
+
+**X does two things.** A tap reloads; held on something you can use (a
+weapon on the floor, a door, a wall buy) it uses it once the bar under the
+prompt fills. With nothing to use in front of you it reloads the moment it
+goes down. A profile saved before this (X reload, Y use) is moved over.
 | View (Back) | menu | |
 
 Start stays with Roblox, which keeps it for its own menu.
 
 The buttons are ordinary binds. Rebind them in **Options → Controls** (press
-the row, then the button) or in the console: `bind buttony +use`. Names are
+the row, then the button) or in the console: `bind buttony +use`
+(`+usereload` is X's tap-reload, hold-use). Names are
 Roblox's (`buttona`, `buttonr2`, `dpadup`), and the console also takes the
 printed ones: `rt`, `lt`, `rb`, `lb`, `l3`, `r3`, `start`, `select`.
 A profile saved before controllers were supported gets this layout on every
@@ -34,8 +41,8 @@ button it has not used.
 ## Prompts follow your hands
 
 Every on-screen key prompt names the key for whatever you touched last:
-"[E] Pick up AK-47" after the keyboard, "[Y] Pick up AK-47" (or
-"[Triangle]") after the pad — as the keys are bound now, not as they
+"[Hold E] Pick up AK-47" after the keyboard, "[Hold X] Pick up AK-47" (or
+"[Hold Square]") after the pad — as the keys are bound now, not as they
 shipped. That covers use prompts, the hotbar's slot keys (blank on a pad,
 where RB / LB step through slots), the spectator bar, and the Entropy Station
 backpack and building hints. Button names come from the connected controller;

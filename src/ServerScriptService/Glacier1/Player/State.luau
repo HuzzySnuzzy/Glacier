@@ -127,6 +127,8 @@ return {
 	-- Set by Input on a keypress, consumed by Weapons, which fires the remote.
 	dropRequested = false,
 	useRequested = false,
+	useHeld = false,          -- the use key is down (Input); Interact times the hold
+	useHoldReload = false,    -- ...and it is the controller's tap-to-reload one
 
 	-- CS:GO jump fatigue. Only read when sv_stamina is on; 0 is "rested".
 	stamina = 0,

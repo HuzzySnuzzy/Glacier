@@ -170,13 +170,16 @@ local function judge(c, eye, look, from, range, slack)
 	if along <= -radius then return "behind you" end
 
 	local perpendicular = (to - look * along).Magnitude
-	local allowance = radius + slack
+	local allowance = radius + num(c.slack, slack)
 	if perpendicular > allowance then
 		return ("not pointing at it (%.1f off, needs %.1f)")
 			:format(perpendicular, allowance)
 	end
 
-	return "ok", math.max(reach, 0)
+	-- NEAREST AND MOST POINTED AT: how far off the aim counts twice what
+	-- the distance does, so of two guns side by side the one the crosshair
+	-- is on wins, not the one a foot nearer your boots.
+	return "ok", math.max(reach, 0) + perpendicular * 2
 end
 
 function Interact.Pick(candidates, eye, look, from, opts)
@@ -312,6 +315,8 @@ Interact.AddSource("pickups", function(add)
 				verb = "Pick up",
 				label = displayName(class),
 				class = class,
+				-- Things on the floor lie close together: less slack.
+				slack = math.min(num(Config.cl_useSlack, 1.5), 0.6),
 			})
 		end
 	end
@@ -407,7 +412,8 @@ end
 -- THE PROMPT
 --=====================================================================
 
-local gui, panel, label
+local gui, panel, label, bar
+local holdTimeFor   -- HOLDING TO USE, below: the prompt says "Hold" by it
 
 local function build()
 	if gui then return end
@@ -454,6 +460,18 @@ local function build()
 	label.RichText = true
 	label.Text = ""
 	label.Parent = panel
+
+	-- HOLD: fills along the bottom of the prompt while the key is held.
+	bar = Instance.new("Frame")
+	bar.Name = "Hold"
+	bar.AnchorPoint = Vector2.new(0, 1)
+	bar.Position = UDim2.new(0, -10, 1, 0)
+	bar.Size = UDim2.new(0, 0, 0, 3)
+	bar.BackgroundColor3 = Color3.fromRGB(255, 214, 90)
+	bar.BorderSizePixel = 0
+	bar.Visible = false
+	bar.ZIndex = 2
+	bar.Parent = panel
 end
 
 -- THE KEY AS IT IS BOUND RIGHT NOW, not as it was shipped. A prompt that says
@@ -522,12 +540,21 @@ function Interact.PromptText(target)
 		end
 	end
 
-	local key = keyText(target.command or "+use")
+	-- On a controller the use key is the reload one (+usereload), if that
+	-- is where it is.
+	local command = target.command or "+use"
+	local key = nil
+	if command == "+use" and Input.UsingPad and Input.UsingPad() and Input.KeyLabel then
+		key = Input.KeyLabel("+usereload", true)
+	end
+	key = key or keyText(command)
 	-- UNBOUND IS SAID OUT LOUD rather than shown as an empty bracket. "[ ] Pick
 	-- up AK-47" reads as a rendering fault; this reads as the thing to fix.
 	if not key then
 		return ("%s -- no key bound"):format(phrase) .. extra
 	end
+	local pad = Input.UsingPad and Input.UsingPad() and command == "+use"
+	if command == "+use" and holdTimeFor(target, pad) > 0 then key = "Hold " .. key end
 	return ("[%s] %s"):format(key, phrase) .. extra
 end
 
@@ -538,6 +565,116 @@ end
 local target = nil
 local nextScanAt = 0
 local scratch = {}
+
+-- WHAT THE CROSSHAIR IS ACTUALLY ON: a ray straight down the aim that can
+-- only hit the candidates. When it lands on one in reach, that one is the
+-- target, whatever the slack around its neighbours says -- the accurate
+-- answer first, the forgiving one (the cylinder, Interact.Pick) only when
+-- the ray misses everything.
+local directParams = RaycastParams.new()
+directParams.FilterType = Enum.RaycastFilterType.Include
+local function aimedAt(candidates, eye, look, from, range)
+	if #candidates == 0 then return nil end
+	local list = table.create(#candidates)
+	for i, c in ipairs(candidates) do list[i] = c.instance end
+	directParams.FilterDescendantsInstances = list
+	local hit = workspace:Raycast(eye, look * (range + 12), directParams)
+	if not hit then return nil end
+	for _, c in ipairs(candidates) do
+		if hit.Instance == c.instance or hit.Instance:IsDescendantOf(c.instance) then
+			local limit = num(c.range, range)
+			local reach = num(c.reach, (hit.Position - from).Magnitude)
+			if reach <= limit then return c end
+			return nil
+		end
+	end
+	return nil
+end
+
+--=====================================================================
+-- HOLDING TO USE
+--=====================================================================
+-- The use key is HELD: what you look at is used once it has been down
+-- long enough, a bar filling under the prompt meanwhile. Looking away
+-- starts it over on whatever you look at next; letting go stops it.
+--
+--   cl_use_hold          seconds, for everything (0: a plain press)
+--   UseHold (attribute)  a thing's own: a wall buy 0.5, a barricade 0.2
+--   UseRepeat            seconds: still held after it fires, it fires again
+--                        this often (boarding up a window)
+--
+-- THE CONTROLLER'S SQUARE (+usereload) is reload as well: a quick tap
+-- reloads, a hold uses -- and with nothing to use in front of you it
+-- reloads the moment it goes down.
+
+local TAP = 0.3           -- a press shorter than this is a tap (as long as the pad's shortest hold: no dead zone between)
+local PAD_MIN_HOLD = 0.3  -- +usereload always needs a hold, or every tap would also use
+
+local hold = nil          -- { pressedAt, startedAt, instance, need, fired, nextRepeat, reloadTap, reloaded }
+
+function holdTimeFor(t, pad)
+	if not t then return 0 end
+	local own = t.instance and tonumber(t.instance:GetAttribute("UseHold"))
+	local need = own or num(t.hold, num(Config.cl_use_hold, 0.35))
+	need = math.clamp(need, 0, 5)
+	if pad then need = math.max(need, PAD_MIN_HOLD) end
+	return need
+end
+
+local function stepHold(now)
+	if not State.useHeld then
+		if hold then
+			-- A quick tap of the controller's square: reload.
+			if hold.reloadTap and not hold.fired and not hold.reloaded and now - hold.pressedAt < TAP then
+				State.reloadRequested = true
+			end
+			hold = nil
+		end
+		return
+	end
+
+	if not hold then
+		hold = { pressedAt = now, reloadTap = State.useHoldReload == true }
+		-- Square with nothing to use: a reload, straight away.
+		if hold.reloadTap and not target then
+			State.reloadRequested = true
+			hold.reloaded = true
+			return
+		end
+	end
+	if hold.reloaded then return end
+
+	local current = target and target.instance or nil
+	if current ~= hold.instance then
+		-- Looked at something else (or at nothing): start over on it.
+		hold.instance = current
+		hold.startedAt = now
+		hold.fired = false
+		hold.nextRepeat = nil
+		hold.need = holdTimeFor(target, hold.reloadTap)
+	end
+	if not current then return end
+
+	if not hold.fired then
+		if now - hold.startedAt >= hold.need then
+			hold.fired = true
+			State.useRequested = true
+			local again = tonumber(current:GetAttribute("UseRepeat"))
+			hold.nextRepeat = (again and again > 0) and (now + again) or nil
+		end
+	elseif hold.nextRepeat and now >= hold.nextRepeat then
+		State.useRequested = true
+		hold.nextRepeat = now + (tonumber(current:GetAttribute("UseRepeat")) or 0.5)
+	end
+end
+
+-- How far along the hold is, 0..1, for the bar; nil when not holding.
+function Interact.HoldProgress()
+	if not (hold and hold.instance and target and target.instance == hold.instance) then return nil end
+	if hold.fired then return hold.nextRepeat and 1 or nil end
+	if (hold.need or 0) <= 0 then return nil end
+	return math.clamp((os.clock() - hold.startedAt) / hold.need, 0, 1)
+end
 
 -- HOW MUCH BETTER a new candidate has to be before it takes the prompt off
 -- the one that has it. Two rifles at almost the same distance would otherwise
@@ -627,11 +764,20 @@ function Interact.Update(deltaTime)
 				slack = num(Config.cl_useSlack, 1.5),
 			}
 
-			local best, score = Interact.Pick(candidates, ctx.eye, ctx.look, from, opts)
+			local best, score
+			local direct = aimedAt(candidates, ctx.eye, ctx.look, from, opts.range)
+			if direct then
+				best = direct
+				local _, s = Interact.Pick({ direct }, ctx.eye, ctx.look, from, opts)
+				score = s or 0
+			else
+				best, score = Interact.Pick(candidates, ctx.eye, ctx.look, from, opts)
+			end
 
 			-- The one we already had keeps it unless the new one is clearly
-			-- better AND we can see it.
-			if best and target and best.instance ~= target.instance then
+			-- better AND we can see it -- or the crosshair is right on the
+			-- new one.
+			if best and target and best.instance ~= target.instance and best ~= direct then
 				local _, hadScore = Interact.Pick({ target }, ctx.eye, ctx.look, from, opts)
 				if hadScore and score and score > hadScore * HYSTERESIS then
 					best = target
@@ -665,6 +811,8 @@ function Interact.Update(deltaTime)
 		end
 	end
 
+	stepHold(now)
+
 	--------------------------------------------------------------
 	-- DRAW
 	--------------------------------------------------------------
@@ -682,6 +830,9 @@ function Interact.Update(deltaTime)
 
 	label.Text = Interact.PromptText(target)
 	panel.Visible = true
+	local progress = Interact.HoldProgress()
+	bar.Visible = progress ~= nil
+	if progress then bar.Size = UDim2.new(progress, 0, 0, 3) end
 end
 
 -- The current target, or nil. What Weapons and Vehicle ask instead of each

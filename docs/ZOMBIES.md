@@ -49,7 +49,11 @@ beside them. Everyone else's points are listed above yours.
 
 ## What to spend them on
 
-- **Wall buys.** A gun on the wall: +use buys it, or ammo for it once you
+Buying is a hold: half a second on the use key (E, or X on a controller),
+a bar filling under the prompt, so nobody spends 3000 points by brushing a
+key.
+
+- **Wall buys.** A gun on the wall: hold use to buy it, or ammo for it once you
   carry it (half the price). You carry two guns. Buying a third replaces
   the one in your hands (Third Hand lets you carry three).
 - **Doors.** A door opens the way into another area. Its zombie spawns and
@@ -66,7 +70,7 @@ beside them. Everyone else's points are listed above yours.
 | Third Hand | 4000 | carry a third gun |
 | Second Wind | 1500 | when you go down, get back up where you fell (once) |
 
-- **The power switch.** Thrown once with +use. The perk machines start
+- **The power switch.** Thrown once (hold use). The perk machines start
   working and the map's `ZombieLight`s come on. On a map with no switch,
   the power is on from the start.
 
@@ -75,7 +79,8 @@ beside them. Everyone else's points are listed above yours.
 A window is a gap the zombies come in by, with boards across it (six,
 unless set otherwise). A zombie standing outside tears a board off every
 second or so. With every board gone, the gap is open. Players put boards
-back with +use, one each press, 10 points each. Rounds go straight through
+back by holding use: one goes up almost at once, then another every half
+second for as long as you hold, 10 points each. Rounds go straight through
 the boards and the gap, so you can shoot zombies on the other side.
 
 ## Making a map

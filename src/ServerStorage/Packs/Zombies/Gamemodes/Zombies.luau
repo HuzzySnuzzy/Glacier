@@ -201,11 +201,16 @@ local function centreOf(inst)
 	return parts[1] and parts[1].Position or Vector3.zero
 end
 
-local function useable(inst, verb, label, on)
+-- Held to use (Player/Interact): `hold` seconds, and with `again`, used
+-- once more every `again` seconds while still held.
+local HOLD_BUY = 0.5
+local function useable(inst, verb, label, on, hold, again)
 	CollectionService:AddTag(inst, "GlacierUse")
 	inst:SetAttribute("UseVerb", verb)
 	inst:SetAttribute("UseLabel", label)
 	inst:SetAttribute("UseEnabled", on ~= false)
+	inst:SetAttribute("UseHold", hold or HOLD_BUY)
+	inst:SetAttribute("UseRepeat", again)
 end
 
 --=====================================================================
@@ -450,7 +455,8 @@ local function setupWindow(part)
 	end
 	w.up = w.max
 	w.outside = part.Position + w.out * (part.Size.Z / 2 + 2.5)
-	useable(part, "Rebuild", "barricade", false)
+	-- Held: a board goes back every half second for as long as you hold.
+	useable(part, "Rebuild", "barricade", false, 0.2, 0.45)
 	setWindowSolid(w)
 	return w
 end
@@ -960,7 +966,7 @@ local function onUsed(plr, inst)
 	local w = m.windows[inst]
 	if w then
 		local now = os.clock()
-		if now - (m.lastBoard[plr] or 0) < 0.45 then return end
+		if now - (m.lastBoard[plr] or 0) < 0.35 then return end
 		m.lastBoard[plr] = now
 		for i = 1, w.max do
 			if not w.boards[i].up then
