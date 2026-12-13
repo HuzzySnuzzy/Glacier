@@ -31,6 +31,7 @@ local DEFAULT_SHOT = "fire_upgraded"
 
 local TAG = "ZombieUpgrader"
 local WORK = 4      -- seconds it works on a gun
+Upgrader.WORK = WORK
 
 local function centreOf(inst)
 	if inst:IsA("BasePart") then return inst.Position end
@@ -184,6 +185,28 @@ function Upgrader:TargetOf(class)
 	})
 	if not made then return nil, "It won't take that one (" .. tostring(why) .. ")" end
 	return made
+end
+
+-- FOR THE MODE'S SOLDIERS, who have no inventory: the machine works on
+-- `class` as it would on your gun -- busy, the same sounds, the same few
+-- seconds -- then calls done(target). The caller pays. false and why when
+-- it can't (busy, no power, a gun it won't take).
+function Upgrader:Work(mc, class, done)
+	if mc.busy then return false, "It's busy" end
+	if not self:powered(mc) then return false, "It needs the power on" end
+	local target, why = self:TargetOf(class)
+	if not target then return false, why end
+	local at = centreOf(mc.inst)
+	mc.busy = true
+	self:Refresh()
+	self.env.sound("power_switch", at)
+	task.delay(WORK, function()
+		mc.busy = false
+		self:Refresh()
+		self.env.sound("power_up", at)
+		done(target)
+	end)
+	return true, target
 end
 
 -- +use. True when it was an upgrader's, so the mode looks no further.

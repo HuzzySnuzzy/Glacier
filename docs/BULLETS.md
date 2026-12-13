@@ -340,9 +340,9 @@ Weapons tab shows a weapon's drop at 100, 300 and 600 studs.
 
 ## Scopes
 
-Give a weapon a `scope` and alt fire (`+attack2`) zooms in. Each press goes
-one zoom level further, then out; with `cl_scope_hold`, it's in only while
-held (Settings, Gameplay: **Scope** Toggle / Hold).
+Give a weapon a `scope` and alt fire (`+attack2`) zooms in while it's held
+(`cl_scope_hold`, on by default). With it off, each press goes one zoom level
+further, then out (Settings, Gameplay: **Scope** Hold / Toggle).
 
 ```lua
 scope = {
@@ -748,7 +748,7 @@ not load.
 | `sv_bullet_drag` | 0.2 | air drag, for a weapon that does not say: share of its speed a round loses a second; 0: none |
 | `cl_bullet_trails` | 1 | a faint trail behind every round (tracer rounds always glow) |
 | `cl_bullet_size` | 1 | rounds in flight drawn this many times their size |
-| `cl_scope_hold` | 0 | alt fire zooms only while held |
+| `cl_scope_hold` | 1 | alt fire zooms only while held (0: each press a step in, then out) |
 | `cl_shells` | 1 | spent shells thrown from guns that throw them |
 | `cl_shells_max` | 120 | most shells (and dropped mags) lying around at once |
 | `cl_magdrop` | 1 | guns that drop their mag on reload drop a copy of it |

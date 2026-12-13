@@ -1237,9 +1237,9 @@ note("Default layout: RT fire, LT aim, A jump, B crouch, X reload, Y use, RB / L
 newPage("gameplay", "Gameplay", "How the game responds to you: weapons, using things, and how movement feels.")
 section("Weapons")
 toggle("wp_autoReloadOnEmpty", "Reload when empty", "Reloads on its own when the magazine runs out. Off, as in CS: an empty gun clicks until you press reload.", { keywords = "auto reload" })
-choice("cl_scope_hold", "Scope", "Toggle: each press of alt fire zooms in a step, and past the last, out. Hold: zoomed in only while you hold it.", {
-	{ label = "Toggle", value = false },
+choice("cl_scope_hold", "Scope", "Hold: zoomed in only while you hold alt fire. Toggle: each press zooms in a step, and past the last, out.", {
 	{ label = "Hold", value = true },
+	{ label = "Toggle", value = false },
 }, { keywords = "zoom aim ads sniper scope hold toggle alt fire" })
 choice("cl_ads_hold", "Aim down sights", "Hold: aimed down the sights while you hold alt fire. Toggle: each press goes in, or back out. For guns that aim (a game mode like Zombies makes every gun aim).", {
 	{ label = "Hold", value = true },

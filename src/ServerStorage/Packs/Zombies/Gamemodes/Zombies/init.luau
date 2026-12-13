@@ -1558,7 +1558,7 @@ local MAX_BOTS = 8        -- the most the mode brings in
 
 local BOT_KIND = "zombies_survivor"
 local BOT_RESERVE = 250   -- points it always keeps back
-local BOT_REACH = 90      -- it shops no further than this from you
+local BOT_REACH = 90      -- it shops no further than this from its zone (or you)
 local BOT_PERKS = { "ironhide", "secondwind", "quickhands", "rapidround", "fleetfoot" }
 
 -- HOW GOOD A GUN IS, to it: the damage it keeps up through a magazine and
@@ -2060,11 +2060,121 @@ local function reachable(b, inst, spot)
 	return nil
 end
 
+-- UPGRADING ITS GUN at the machine (m.upgrader), as you would: the gun
+-- it holds, if the machine takes it (not one already upgraded). From round
+-- SAVE_UP on it saves its points for it once Iron Hide is had, rather than
+-- spending them on lesser perks -- the zombies are getting tough.
+bot.SAVE_UP = 6
+
+-- What upgrading its gun would be: a want for pickErrand (the nearest
+-- machine, its price), or nil.
+function bot.upgradeWant(b)
+	local up = m.upgrader
+	local class = b.npc.weapon
+	if not (up and class and isGun(class)) then return nil end
+	local _, name = up:Describe(class)
+	if not name then return nil end   -- as good as it gets
+	local me = b.npc.pos
+	local best, bestD = nil, math.huge
+	for _, mc in ipairs(up.machines) do
+		local dd = (centreOf(mc.inst) - me).Magnitude
+		if dd < bestD then best, bestD = mc, dd end
+	end
+	if not best then return nil end
+	return { kind = "upgrade", mc = best, inst = best.inst, cost = best.cost, class = class,
+		needsPower = not up:powered(best) }
+end
+
+-- ITS ZONE FOR THE ROUND: rather than trailing you about, each of the crew
+-- takes an open part of the map (the windows' Zone) at the start of each
+-- round and holds it -- strolling about between its windows, boarding them,
+-- shopping near there -- spread out one to a zone where there are enough
+-- to go round. Someone down, and it still comes running.
+function bot.zoneInfo(zone)
+	local spots = {}
+	for _, w in pairs(m.windows) do
+		if w.zone == zone and w.inside then table.insert(spots, w.inside) end
+	end
+	if #spots == 0 then return nil end
+	local mid = Vector3.zero
+	for _, p in ipairs(spots) do mid += p end
+	mid /= #spots
+	local spread, near, nearD = 0, spots[1], math.huge
+	for _, p in ipairs(spots) do
+		local dd = flatDistance(p, mid)
+		spread = math.max(spread, dd)
+		if dd < nearD then near, nearD = p, dd end
+	end
+	-- Home: the floor in the middle of its windows, when that's open floor
+	-- level with them and in sight of one (not on a crate, not behind a
+	-- wall); else by the window nearest the middle.
+	local filter = viewFilter()
+	local up = Vector3.new(0, 2, 0)
+	local base = floorBelow(near, filter) or near
+	local home = base
+	local floor = floorBelow(mid, filter)
+	if floor and math.abs(floor.Y - base.Y) < 2.5 and clearView(base + up, floor + up, filter) then home = floor end
+	return { home = home, roam = math.clamp(spread * 0.75, 8, 28) }
+end
+
+function bot.zoneLine(zone)
+	if zone == "Start" then return "I'll hold the start." end
+	return ("I'll hold the %s."):format(zone)
+end
+
+-- A zone for it: of the open ones it can get to, one the fewest of the
+-- crew hold, at random.
+function bot.pickZone(b)
+	local before = b.zone
+	b.zone, b.zoneHome, b.zoneRoam = nil, nil, nil
+	local held = {}
+	for _, o in pairs(m.crew) do
+		if o ~= b and o.zone and o.zoneRound == m.round then held[o.zone] = (held[o.zone] or 0) + 1 end
+	end
+	local best, bestScore, bestInfo, choices = nil, math.huge, nil, 0
+	for zone in pairs(m.zones) do
+		if not b.zoneSkip[zone] then
+			local info = bot.zoneInfo(zone)
+			if info then
+				choices += 1
+				local score = (held[zone] or 0) * 10 + math.random()
+				if score < bestScore then best, bestScore, bestInfo = zone, score, info end
+			end
+		end
+	end
+	if not best then return end
+	b.zone, b.zoneHome, b.zoneRoam = best, bestInfo.home, bestInfo.roam
+	-- (Said only when there was a choice to make.)
+	if best ~= before and choices > 1 then bot.say(b, bot.zoneLine(best)) end
+end
+
+-- Its home for now (and the engine told so): its zone's, chosen afresh
+-- each round; nil on a map with no windows to hold.
+function bot.holdZone(b)
+	if b.zoneRound ~= m.round then
+		b.zoneRound = m.round
+		b.zoneSkip = {}
+		bot.pickZone(b)
+	end
+	-- No way there (a door shut on it): another, this round.
+	if b.zone then
+		local r = reachable(b, "zone:" .. b.zone, b.zoneHome)
+		if r == false then
+			b.zoneSkip[b.zone] = true
+			bot.pickZone(b)
+		end
+	end
+	if not b.zone then return nil end
+	pcall(G.SetNPCHome, b.model, b.zoneHome, b.zoneRoam, 0)
+	return b.zoneHome
+end
+
 -- What to do while it is quiet, in this order: the best gun on a wall it
--- can afford over its own; the perks it hasn't got; the power, when perks
--- are what it wants and the switch is off; a DOOR when one is in the way of
+-- can afford over its own; Iron Hide; its gun upgraded (saving up for it
+-- from bot.SAVE_UP); the other perks it hasn't got; the power, when perks or
+-- the upgrade need it and the switch is off; a DOOR when one is in the way of
 -- what it wants (the one nearest that, which it can get to and pay for);
--- and last, now and then, boards on a window near you.
+-- and last, now and then, boards on its zone's windows.
 local function pickErrand(b, now, anchor)
 	if now < (b.nextErrand or 0) then return end
 	b.nextErrand = now + 1.5
@@ -2083,9 +2193,9 @@ local function pickErrand(b, now, anchor)
 	end
 	-- "yes", "no" (no way there), "wait" (being worked out), "skip" (given
 	-- up on for now), "far" (too far from you); and where to stand.
-	local function state(inst)
+	local function state(inst, anywhere)
 		if b.skip[inst] and now < b.skip[inst] then return "skip" end
-		if (centreOf(inst) - anchor).Magnitude > BOT_REACH then return "far" end
+		if not anywhere and (centreOf(inst) - anchor).Magnitude > BOT_REACH then return "far" end
 		local spot = spotOf(inst)
 		if not spot then return "skip" end
 		local r = reachable(b, inst, spot)
@@ -2105,6 +2215,9 @@ local function pickErrand(b, now, anchor)
 				line = d and d.opens ~= "" and ("Opening the way to the %s."):format(d.opens) or "Opening this door."
 			elseif task.kind == "power" then
 				line = "I'll get the power on."
+			elseif task.kind == "upgrade" then
+				local s = ItemRegistry.Stats(task.class)
+				line = ("Upgrading my %s."):format(s and s.name or task.class)
 			end
 			if line then bot.say(b, line, { key = task.inst, every = 90 }) end
 		end
@@ -2196,8 +2309,15 @@ local function pickErrand(b, now, anchor)
 		return x.cost < y.cost
 	end)
 	local wantsPerks = perkCount < PERK_LIMIT and #m.perkMachines > 0
+	-- Its gun upgraded (bot.upgradeWant): after Iron Hide, before the rest.
+	local upgrade = bot.upgradeWant(b)
+	local placed = false
 	if wantsPerks and (not m.hasPower or m.power) then
 		for _, id in ipairs(BOT_PERKS) do
+			if id ~= "ironhide" and upgrade and not placed then
+				table.insert(wants, upgrade)
+				placed = true
+			end
 			if not b.perks[id] then
 				for _, pm in ipairs(m.perkMachines) do
 					if pm.perk == id then table.insert(wants, { kind = "perk", pm = pm, inst = pm.inst, cost = pm.cost }) end
@@ -2205,19 +2325,30 @@ local function pickErrand(b, now, anchor)
 			end
 		end
 	end
+	if upgrade and not placed then table.insert(wants, upgrade) end
 
 	-- 1. THE BEST OF IT THAT IT CAN AFFORD AND GET TO. Noted on the way:
 	-- the first thing it wants that there is no way to (a door shut).
 	local blocked = nil
 	for _, w in ipairs(wants) do
-		local st, spot = state(w.inst)
-		if st == "yes" and w.cost <= spend then return go(w, spot) end
-		-- (Only for what it has the points for: the door first, then saving up.)
-		if st == "no" and not blocked and w.cost <= spend and (b.doorsFor[w.inst] or 0) < 2 then blocked = w end
+		if not w.needsPower then
+			-- (The upgrade machine wherever it is: there's only the one.)
+			local st, spot = state(w.inst, w.kind == "upgrade")
+			if st == "yes" and w.cost <= spend then return go(w, spot) end
+			-- (Only for what it has the points for: the door first, then saving up.)
+			if st == "no" and not blocked and w.cost <= spend and (b.doorsFor[w.inst] or 0) < 2 then blocked = w end
+			-- SAVING UP for the upgrade (bot.SAVE_UP): nothing after it
+			-- until it has the points.
+			if w.kind == "upgrade" and st == "yes" and m.round >= bot.SAVE_UP then
+				bot.say(b, "Saving up to upgrade my gun.", { key = "saveup", every = 240 })
+				break
+			end
+		end
 	end
 
-	-- 2. THE POWER: perks are what it wants, and the switch is off.
-	if wantsPerks and m.hasPower and not m.power then
+	-- 2. THE POWER: perks (or the upgrade machine) are what it wants, and
+	-- the switch is off.
+	if (wantsPerks or (upgrade and upgrade.needsPower)) and m.hasPower and not m.power then
 		for _, sw in ipairs(m.switches) do
 			local st, spot = state(sw)
 			if st == "yes" then return go({ kind = "power", inst = sw }, spot) end
@@ -2249,8 +2380,10 @@ local function pickErrand(b, now, anchor)
 	-- while boards are still worth points this round.
 	if now >= (b.restUntil or 0) and (m.boardPoints[b.model] or 0) < POINTS.boardsPerRound then
 		for _, w in pairs(m.windows) do
+			local mine = b.zone ~= nil and w.zone == b.zone
 			if w.up < w.max and not (b.skip[w.part] and now < b.skip[w.part])
-				and (w.inside - me).Magnitude < 30 and (w.inside - anchor).Magnitude < 25 then
+				and (w.inside - me).Magnitude < (mine and 60 or 30)
+				and (mine or (w.inside - anchor).Magnitude < 25) then
 				return startErrand(b, { kind = "board", w = w, inst = w.part }, w.inside, { within = 1.5, face = w.part.Position })
 			end
 		end
@@ -2295,6 +2428,39 @@ local function doErrand(b, t, now)
 		openDoor(d)
 		bot.publish()
 		return true
+	elseif t.kind == "upgrade" then
+		-- Its gun in; it waits by the machine while it works (a fight
+		-- takes it away: the gun is handed back all the same).
+		if t.ready then return now >= t.ready end
+		local up, mc = m.upgrader, t.mc
+		if not up or b.npc.weapon ~= t.class then return true end
+		if mc.busy then
+			-- Someone's gun in it: it waits its turn, a while.
+			t.queued = t.queued or now
+			return now - t.queued > 20
+		end
+		if not up:powered(mc) or b.points < mc.cost then return true end
+		local cost = mc.cost
+		local ok = up:Work(mc, t.class, function(target)
+			if not m or not botAlive(b) or m.crew[b.model] ~= b then return end
+			local okA, took = pcall(G.ArmNPC, b.model, target)
+			if okA and took then
+				b.gunScore = gunScore(target)
+				local s = ItemRegistry.Stats(target)
+				bot.say(b, ("Got the %s!"):format(s and s.name or target))
+			else
+				b.points += cost
+				bot.publish()
+			end
+		end)
+		if not ok then
+			b.skip[t.inst] = now + 120
+			return true
+		end
+		b.points -= cost
+		bot.publish()
+		t.ready = now + up.WORK + 0.3
+		return false
 	elseif t.kind == "power" then
 		if not m.power then
 			setPower(true)
@@ -2477,21 +2643,25 @@ function bot.think(b, now)
 		return
 	end
 
-	-- 4. NEAR YOU: its home goes where the nearest of you is (on your feet
-	-- if any are), and it strolls about there.
-	local anchor, best = nil, math.huge
-	for p in pairs(m.joined) do
-		if p.Parent and alive(p) then
-			local pos = positionOf(p)
-			if pos then
-				local dd = (pos - me).Magnitude + (isDown(p) and 1000 or 0)
-				if dd < best then anchor, best = pos, dd end
+	-- 4. ITS ZONE for the round (bot.holdZone): home there, strolling about
+	-- its windows. On a map with no windows to hold, near you instead: its
+	-- home goes where the nearest of you is (on your feet if any are).
+	local anchor = bot.holdZone(b)
+	if not anchor then
+		local best = math.huge
+		for p in pairs(m.joined) do
+			if p.Parent and alive(p) then
+				local pos = positionOf(p)
+				if pos then
+					local dd = (pos - me).Magnitude + (isDown(p) and 1000 or 0)
+					if dd < best then anchor, best = pos, dd end
+				end
 			end
 		end
+		-- Never in your face: it keeps a few steps off (6 studs) and
+		-- strolls out to 12, stepping back if you walk up to it.
+		if anchor then pcall(G.SetNPCHome, model, anchor, 12, 6) end
 	end
-	-- Never in your face: it keeps a few steps off (6 studs) and strolls
-	-- out to 12, stepping back if you walk up to it.
-	if anchor then pcall(G.SetNPCHome, model, anchor, 12, 6) end
 
 	-- 5. A NEW ERRAND, while it is quiet.
 	pickErrand(b, now, anchor or me)

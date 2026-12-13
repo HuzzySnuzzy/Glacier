@@ -444,7 +444,7 @@ Define("cl_shells", true, FCVAR.CLIENT)                                 -- spent
 Define("cl_shells_max", 120, FCVAR.CLIENT)                              -- most lying around at once (dropped mags too); past it the oldest goes
 Define("cl_magdrop", true, FCVAR.CLIENT)                                -- guns that drop their mag on reload drop it
 Define("cl_shells_shootable", true, FCVAR.CLIENT)                       -- rounds knock shells and dropped mags about
-Define("cl_scope_hold", false, FCVAR.CLIENT)                            -- alt fire zooms only while held (0: each press a step in, then out)
+Define("cl_scope_hold", true, FCVAR.CLIENT)                             -- alt fire zooms only while held (0: each press a step in, then out)
 Define("cl_ads_hold", true, FCVAR.CLIENT)                               -- aiming down the sights while alt fire is held (0: each press toggles)
 Define("sv_ads", false, FCVAR.REPLICATED)                               -- every gun with no scope of its own aims down its sights with alt fire (Zombies turns it on)
 -- Under the health bar, what last hurt you and how much (Player/Hud).

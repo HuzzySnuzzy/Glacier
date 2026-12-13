@@ -1,7 +1,7 @@
 -- ModuleScript: Player/Scope
 -- A weapon's SCOPE (docs/BULLETS.md, Scopes): alt fire (+attack2) zooms in
--- -- through each zoom level, then out -- or, with cl_scope_hold, while it
--- is held.
+-- while it is held (cl_scope_hold, the default) -- or, with that off, a
+-- step further each press, then out.
 --
 --   scope = {
 --       zoom = { 40, 15 },       -- field of view at each level (or one number)

@@ -149,14 +149,23 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
 - **Spends them** while it's quiet, keeping 250 back, in this order:
   1. the best gun on a wall it can afford that beats its own by 15% or more,
      judged by how good it is, not by its price
-  2. perks, once there's power (Iron Hide, Second Wind, Quickhands, Rapid
+  2. Iron Hide, once there's power
+  3. **its gun upgraded** at the upgrade machine, wherever on the map it is,
+     as you would (5000, or the machine's Cost): it says "Upgrading my
+     Glock.", waits by the machine while it works, and comes away with the
+     better gun ("Got the Glock Mk II!"). A gun that's already upgraded it
+     keeps. From round 6 on it **saves up** for this, rather than spending
+     on the perks below ("Saving up to upgrade my gun."); a better gun off
+     the wall still comes first, and then it upgrades that one
+  4. the other perks, once there's power (Second Wind, Quickhands, Rapid
      Round, Fleet Foot)
-  3. the power switch, when perks are what it wants and the power is off
-  4. a door, when one is in the way of something it wants and has the
+  5. the power switch, when perks or the upgrade machine need it and the
+     power is off
+  6. a door, when one is in the way of something it wants and has the
      points for: the shut door nearest that thing that it can get to and
      afford (two doors at most for any one thing)
-  5. boards, last: a window near you with boards down, a few at a time with
-     a rest between, while boards still pay this round
+  7. boards, last: its zone's windows with boards down, a few at a time
+     with a rest between, while boards still pay this round
 
   **How it judges a gun:** the damage it keeps up through a magazine and
   a reload, at the pace the soldier fires, times the share of the time
@@ -165,9 +174,10 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   Glock ~45, M4A1 ~40, USP ~36, Hellock ~9, Flintlock ~5. Starting with the
   Glock, it saves for the AK-47 or the Negev.
 
-  It shops within 90 studs of you. It works out whether it can get to
-  each thing with the doors as they are (again whenever a door opens), and
-  gives up for a minute on anything it can't reach in 25 s.
+  It shops within 90 studs of its zone (the upgrade machine anywhere). It
+  works out whether it can get to each thing with the doors as they are
+  (again whenever a door opens), and gives up for a minute on anything it
+  can't reach in 25 s.
 - **Leaves the last zombie of each round to you** (`sv_zombies_bot_spare_last`):
   it won't shoot it or turn on it, and steps out of its way when it gets
   close, so you can finish it or keep it about while you get ready. It
@@ -191,9 +201,16 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   when you have under 10 seconds left. It kneels beside you, not on top of
   you, and if it has to break off it carries on where it got to rather
   than starting over.
-- **Keeps near you**, strolling about wherever you are, but never in your
-  face: it keeps 6 studs off you (out to 12), and steps back if you walk up
-  to it.
+- **Holds a zone each round.** At the start of every round each soldier
+  picks an open part of the map (a `Zone`, from the windows' Zone
+  attribute) and keeps to it: it strolls about between that zone's
+  windows, boards them, and shops from there. The crew spread out, one to
+  a zone where there are enough to go round, at random each round; it says
+  which ("I'll hold the Yard.") when there was a choice. A zone it can't
+  get to (a door shut) it swaps for another. Someone down, and it still
+  comes running. On a map with no windows it keeps near you instead,
+  never in your face: 6 studs off (out to 12), stepping back if you walk
+  up to it.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
   at the next break with its points, the pistol, and no perks.
 - **Leaves** at the next break if `sv_zombies_bot` is turned down (the
