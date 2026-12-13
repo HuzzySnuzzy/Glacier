@@ -882,6 +882,17 @@ contains it, then one with its letters in order; the shortest wins a tie.
 Player names work the same way, except that two players equally near is an
 error rather than a guess (`Config.Match`, `Config.ResolvePlayer`).
 
+## Mouse side buttons
+
+`mouse4` and `mouse5` bind like any key (Settings > Controls, or `bind
+mouse4 +melee`), if Roblox passes the buttons on at all. That depends on
+the engine version, the mouse and its driver. `input_watch` prints every
+press for ten seconds, with what Roblox reports and the name it binds as.
+A button that prints nothing never reaches the game; map it to a keyboard
+key in the mouse's own software (G Hub, Synapse, ...) and bind that key.
+`input_why mouse4` says what a key is bound to and why it would or would
+not fire.
+
 ## Controllers
 
 Gamepads work out of the box: sticks, a console-style default layout,

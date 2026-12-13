@@ -51,6 +51,38 @@ local MOUSE_TYPE_TO_KEYCODE = {
 	[Enum.UserInputType.MouseButton3] = Enum.KeyCode.MouseMiddleButton,
 }
 
+-- A MOUSE'S SIDE BUTTONS (mouse4, mouse5), by whichever names this engine
+-- version has for them -- looked up, not assumed, as indexing an enum item
+-- that does not exist is an error.
+local function enumItem(enum, names)
+	for _, name in ipairs(names) do
+		local ok, item = pcall(function() return enum[name] end)
+		if ok and item then return item end
+	end
+	return nil
+end
+local SIDE_KEYS = {
+	mouse4 = { "MouseX1", "MouseBackButton", "MouseButton4" },
+	mouse5 = { "MouseX2", "MouseForwardButton", "MouseButton5" },
+}
+for name, keyNames in pairs(SIDE_KEYS) do
+	local inputType = enumItem(Enum.UserInputType, { name == "mouse4" and "MouseButton4" or "MouseButton5" })
+	local kc = enumItem(Enum.KeyCode, keyNames)
+	if inputType and kc then MOUSE_TYPE_TO_KEYCODE[inputType] = kc end
+end
+
+-- Keys the InputAction system may not fire for: a mouse's own buttons past
+-- the three it always knew (side buttons, by whatever name). Bound commands
+-- on these are dispatched from the raw input instead (bindRawDispatch), and
+-- get no InputBinding, so they never fire twice.
+local function rawOnly(kc)
+	if kc == Enum.KeyCode.MouseLeftButton or kc == Enum.KeyCode.MouseRightButton
+		or kc == Enum.KeyCode.MouseMiddleButton then
+		return false
+	end
+	return kc.Name:sub(1, 5) == "Mouse"
+end
+
 --=====================================================================
 -- KEY NAMES
 --=====================================================================
@@ -69,7 +101,8 @@ local SCROLL_KEYS = { mwheelup = "Up", mwheeldown = "Down" }
 -- every engine version, and indexing a missing one would error at require.
 local ALIASES = {
 	mouse1 = "MouseLeftButton", mouse2 = "MouseRightButton",
-	mouse3 = "MouseMiddleButton", mouse4 = "MouseX1", mouse5 = "MouseX2",
+	mouse3 = "MouseMiddleButton",
+	-- (mouse4, mouse5: SIDE_KEYS above, whichever name the engine has.)
 
 	ctrl = "LeftControl", lctrl = "LeftControl", rctrl = "RightControl",
 	shift = "LeftShift", lshift = "LeftShift", rshift = "RightShift",
@@ -108,6 +141,8 @@ local ALIASES = {
 local PREFERRED = {
 	MouseLeftButton = "mouse1", MouseRightButton = "mouse2",
 	MouseMiddleButton = "mouse3", MouseX1 = "mouse4", MouseX2 = "mouse5",
+	MouseBackButton = "mouse4", MouseForwardButton = "mouse5",
+	MouseButton4 = "mouse4", MouseButton5 = "mouse5",
 	LeftControl = "ctrl", LeftShift = "shift", LeftAlt = "alt",
 	RightControl = "rctrl", RightShift = "rshift", RightAlt = "ralt",
 	Return = "enter", Up = "uparrow", Down = "downarrow",
@@ -128,6 +163,13 @@ do
 	for alias, enumName in pairs(ALIASES) do
 		local ok, kc = pcall(function() return Enum.KeyCode[enumName] end)
 		if ok and kc then NAME_TO_KEY[alias] = kc end
+	end
+	for alias, keyNames in pairs(SIDE_KEYS) do
+		local kc = enumItem(Enum.KeyCode, keyNames)
+		if kc then
+			NAME_TO_KEY[alias] = kc
+			KEY_TO_NAME[kc] = alias
+		end
 	end
 end
 
@@ -785,7 +827,7 @@ local function syncActionBindings()
 	for keyName, cmd in pairs(effective) do
 		local action = actions[cmd]
 		local kc = NAME_TO_KEY[keyName]
-		if action and kc then
+		if action and kc and not rawOnly(kc) then
 			local b = Instance.new("InputBinding")
 			b.Name = keyName
 			b.KeyCode = kc
@@ -1412,13 +1454,26 @@ end
 -- stick nudged on the way to pressing something.
 local STICKS = { [Enum.KeyCode.Thumbstick1] = true, [Enum.KeyCode.Thumbstick2] = true }
 
+local NOT_BUTTONS = {
+	[Enum.UserInputType.MouseMovement] = true, [Enum.UserInputType.MouseWheel] = true,
+	[Enum.UserInputType.Touch] = true, [Enum.UserInputType.TextInput] = true,
+}
+
 local function keyCodeFor(input)
 	local t = input.UserInputType
 	if t == Enum.UserInputType.Keyboard or t == Enum.UserInputType.Gamepad1 then
 		if STICKS[input.KeyCode] then return nil end
 		return input.KeyCode
 	end
-	return MOUSE_TYPE_TO_KEYCODE[t]
+	local mapped = MOUSE_TYPE_TO_KEYCODE[t]
+	if mapped then return mapped end
+	-- ANY OTHER BUTTON the engine reports with a key code -- a mouse's side
+	-- buttons, where Roblox passes them on -- binds as that key.
+	if not NOT_BUTTONS[t] and not t.Name:match("^Gamepad") then
+		local kc = input.KeyCode
+		if kc and kc ~= Enum.KeyCode.Unknown and not STICKS[kc] then return kc end
+	end
+	return nil
 end
 
 -- Every button a pad has, for asking which are held.
@@ -1447,6 +1502,12 @@ local function bindRawDispatch()
 		local cmd = commandFor(keyNameFor(kc))
 		if not cmd then return end
 		local def = COMMANDS[cmd]
+		-- A mouse's side button: no InputBinding fires it (rawOnly), so it
+		-- is pressed from here, whatever it is bound to.
+		if def and rawOnly(kc) then
+			if not UserInputService:GetFocusedTextBox() then dispatchDown(cmd, "rawkey") end
+			return
+		end
 		if def then
 			-- THE BACKUP for a one-shot command defined at runtime (chat's T,
 			-- a pack's backpack key): its InputAction should have fired; if a
@@ -1471,7 +1532,11 @@ local function bindRawDispatch()
 		if not kc then return end
 
 		local cmd = commandFor(keyNameFor(kc))
-		if not cmd or COMMANDS[cmd] then return end
+		if not cmd then return end
+		if COMMANDS[cmd] then
+			if rawOnly(kc) then dispatchUp(cmd, "rawkey") end
+			return
+		end
 		dispatchUp(cmd, "action")
 	end))
 end
@@ -2183,7 +2248,9 @@ Config.Command("input_why", {
 					or "console line") .. ")") or ""),
 			("  in this set   : %s"):format(activeSet),
 			("  action        : %s"):format(cmd and (actions[cmd] and actions[cmd]:GetFullName() or "<none>") or "-"),
-			("  key binding   : %s"):format(cmd and (live > 0 and "yes" or "NO -- this key has no InputBinding") or "-"),
+			("  key binding   : %s"):format(cmd and ((NAME_TO_KEY[keyName] and rawOnly(NAME_TO_KEY[keyName]))
+				and "fired from raw input (a mouse side button: input_watch shows what it sends)"
+				or (live > 0 and "yes" or "NO -- this key has no InputBinding")) or "-"),
 			("  defined here  : %s"):format(cmd and tostring(Config.Commands[cmd] ~= nil) or "-"),
 			("  claimed       : %s"):format(cmd and tostring(claims[cmd] ~= nil) or "-"),
 			("  modal         : %s (passthrough %s)"):format(tostring(modalActive), tostring(def and def.modalPassthrough or false)),
@@ -2194,6 +2261,31 @@ Config.Command("input_why", {
 		}
 		ctx.reply(table.concat(lines, "\n"))
 		return true
+	end,
+})
+
+-- WHAT A BUTTON SENDS: every press for a while, as Roblox reports it and
+-- the name it binds as -- for a mouse's side buttons, an odd keyboard key, a
+-- pad. A press that never shows up here never reaches the game at all.
+Config.Command("input_watch", {
+	args = { "number?" },
+	help = "input_watch [seconds] -- show every button press for a while (10 s): what Roblox reports, and the name to bind it with",
+	run = function(ctx, seconds)
+		seconds = math.clamp(tonumber(seconds) or 10, 1, 60)
+		local conn = UserInputService.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseMovement then return end
+			local kc = keyCodeFor(input)
+			local name = kc and keyNameFor(kc)
+			if t == Enum.UserInputType.MouseWheel then name = nil end
+			ctx.reply(("%s  %s  ->  %s"):format(t.Name, input.KeyCode.Name,
+				name and ("bind " .. name) or "can't be bound"))
+		end)
+		task.delay(seconds, function()
+			conn:Disconnect()
+			ctx.reply("input_watch: done. A button that printed nothing isn't passed to Roblox at all -- map it to a key in the mouse's own software.")
+		end)
+		return true, ("input_watch: press the buttons (%d s)"):format(seconds)
 	end,
 })
 
