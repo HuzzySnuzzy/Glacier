@@ -124,7 +124,7 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 | For | Points |
 |---|---|
 | Starting | 500 (`sv_zombies_start_points`) |
-| A hit on a zombie | 10 |
+| A hit on a zombie | 10 (once per shot for each zombie it hits: a shotgun's pellets in one zombie pay once, a round through three pays three times) |
 | A kill | 50 |
 | A kill in the head | 100 |
 | A kill with a melee | 130 |

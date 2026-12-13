@@ -2351,22 +2351,24 @@ local function onDamaged(model, damage, attacker, _group, _armor, cause)
 		m.bot.lastHurt = GameClock.Now()
 		return
 	end
-	-- The companion's hits are worth what a player's are.
-	if m.zombies[model] and m.bot and attacker == m.bot.model and (damage or 0) > 0 then
+	-- ONE HIT'S POINTS PER SHOT, PER ZOMBIE: a shotgun's pellets in one
+	-- zombie pay once, and a round through several (a collateral) pays for
+	-- each one it hits. Kept on the zombie, by who hit it.
+	if not (z and (damage or 0) > 0 and typeof(attacker) == "Instance") then return end
+	local function firstThisShot()
 		local now = os.clock()
-		if now - (m.bot.lastHit or 0) >= 0.06 then
-			m.bot.lastHit = now
-			bot.earn(POINTS.hit)
-		end
+		z.hitAt = z.hitAt or {}
+		if now - (z.hitAt[attacker] or 0) < 0.06 then return false end
+		z.hitAt[attacker] = now
+		return true
+	end
+	-- The companion's hits are worth what a player's are.
+	if m.bot and attacker == m.bot.model then
+		if firstThisShot() then bot.earn(POINTS.hit) end
 		return
 	end
-	if m.zombies[model] and typeof(attacker) == "Instance" and attacker:IsA("Player") and (damage or 0) > 0 then
-		-- One hit's points per shot, not per pellet.
-		local now = os.clock()
-		if now - (m.lastHit[attacker] or 0) >= 0.06 then
-			m.lastHit[attacker] = now
-			earn(attacker, POINTS.hit, "hit")
-		end
+	if attacker:IsA("Player") and firstThisShot() then
+		earn(attacker, POINTS.hit, "hit")
 	end
 end
 
