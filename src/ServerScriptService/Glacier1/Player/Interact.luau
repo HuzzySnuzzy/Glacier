@@ -376,6 +376,9 @@ losParams.FilterType = Enum.RaycastFilterType.Exclude
 -- them as geometry is a sight test that always says no.
 losParams.RespectCanCollide = true
 
+-- Where bodies are (Ragdoll.Folder: corpses; NPCServer; EngineerServer).
+local BODY_FOLDERS = { "NPCs", "Ragdolls", "Drones", "Turrets" }
+
 -- Can we actually see it, or is there a wall in the way?
 --
 -- One cast, against the WINNER only. Casting per candidate would be a cast
@@ -398,6 +401,20 @@ local function visible(instance, eye, position)
 	-- occlude each other and neither ever wins.
 	local drops = workspace:FindFirstChild("WeaponDrops")
 	if drops then table.insert(ignore, drops) end
+	-- Nor is a body: a living NPC, a corpse fallen as a ragdoll, another
+	-- player, a drone or a turret. Each moves or goes in a moment, and one
+	-- standing (or lying) between you and a door is not a reason it can't be
+	-- used -- you could reach past it.
+	for _, name in ipairs(BODY_FOLDERS) do
+		local folder = workspace:FindFirstChild(name)
+		if folder then table.insert(ignore, folder) end
+	end
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= plr then
+			local body = workspace:FindFirstChild(other.UserId .. "RawBody")
+			if body then table.insert(ignore, body) end
+		end
+	end
 
 	losParams.FilterDescendantsInstances = ignore
 
