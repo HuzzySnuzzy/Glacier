@@ -66,7 +66,9 @@ starting pistol. It's the NPC kind `zombies_survivor` (dress it in Dev
 Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 
 - **Fights** on its own: it sees, shoots, and backs off a zombie that gets
-  close. Your rounds and its don't hurt each other.
+  close. Your rounds and its don't hurt each other. It's tougher than you:
+  250 health (`sv_zombies_bot_health`), 400 with Iron Hide, and it heals
+  when unhurt for a few seconds, as you do.
 - **Earns points** as you do: hits, kills (head and melee bonuses), and
   boards it puts back. Its points show under yours.
 - **Spends them** while it's quiet, keeping 250 back, in this order:
@@ -245,6 +247,7 @@ installed reads "(not installed)" and can't be bought.
 | `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
 | `sv_zombies_bot` | true | the companion joins a player playing alone |
 | `sv_zombies_bot_name` | Soldier | what it's called |
+| `sv_zombies_bot_health` | 250 | its health (yours is 100); Iron Hide adds 150 |
 | `sv_zombies_bot_spare_last` | true | it leaves each round's last zombie to you (unless you're down) |
 
 | `sv_zombies_health_start` | 150 | health on round 1 |

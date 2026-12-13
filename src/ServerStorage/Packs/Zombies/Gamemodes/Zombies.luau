@@ -81,6 +81,7 @@ Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down 
 Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a teammate holds use to get you up
 Config.Define("sv_zombies_bot", true, FLAG)                     -- a soldier joins a player playing alone (THE COMPANION)
 Config.Define("sv_zombies_bot_name", "Soldier", FLAG)           -- what it is called
+Config.Define("sv_zombies_bot_health", 250, FLAG)              -- its health (a player's is 100); Iron Hide adds 150, as it does yours
 Config.Define("sv_zombies_bot_spare_last", true, FLAG)          -- it leaves each round's last zombie to you (unless you are down)
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
@@ -858,7 +859,7 @@ local function defineKinds()
 		hunts = { "zombie" },
 		team = "Survivors",        -- a friend to the players: never their target, nor they its
 		hostile = false,
-		health = 100,
+		health = 250,              -- sv_zombies_bot_health, set when it comes in
 		walkSpeed = 12,
 		runSpeed = 18,
 		sprintSpeed = 22,
@@ -1442,7 +1443,8 @@ function bot.applyPerks()
 	local b = m and m.bot
 	if not (b and botAlive()) then return end
 	local has, npc, model = b.perks, b.npc, b.model
-	local maxHp = has.ironhide and 250 or 100
+	local base = math.max(tonumber(Config.Get("sv_zombies_bot_health")) or 250, 1)
+	local maxHp = base + (has.ironhide and 150 or 0)
 	model:SetAttribute("MaxHealth", maxHp)
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if hum then hum.MaxHealth = maxHp end
@@ -1484,6 +1486,8 @@ function bot.spawn(near)
 		speeds = { walk = npc.walkSpeed, run = npc.runSpeed, sprint = npc.sprintSpeed },
 	}
 	bot.applyPerks()
+	-- In at its full health (sv_zombies_bot_health).
+	pcall(G.Heal, puppet, 1e6)
 	refreshLastStand()
 	bot.publish()
 	return true
@@ -1687,7 +1691,7 @@ local function doErrand(b, t, now)
 		b.points -= pm.cost
 		b.perks[pm.perk] = true
 		bot.applyPerks()
-		if pm.perk == "ironhide" then pcall(G.Heal, b.model, 250) end
+		if pm.perk == "ironhide" then pcall(G.Heal, b.model, 1e6) end
 		sound(SOUND.perk, centreOf(pm.inst))
 		eventAll("note", ("%s drank %s"):format(botName(), def.name))
 		bot.publish()
