@@ -26,6 +26,15 @@
 
 local Reload = {}
 
+-- A PLAYER'S RELOAD SPEED: the ReloadSpeed attribute on the Player (only the
+-- server sets it -- a pack's perk), 2 = twice as fast. Both sides time a
+-- reload by it, so they agree.
+function Reload.SpeedOf(player)
+	local v = typeof(player) == "Instance" and tonumber(player:GetAttribute("ReloadSpeed")) or nil
+	if not v or v ~= v then return 1 end
+	return math.clamp(v, 0.25, 4)
+end
+
 -- The most rounds it holds after a reload that starts with `ammo` in it.
 function Reload.Cap(stats, ammo)
 	local mag = tonumber(stats and stats.magSize) or 0
@@ -42,11 +51,12 @@ end
 
 -- Seconds for a whole-magazine reload that starts with `ammo` in it, and
 -- whether it is the from-empty one.
-function Reload.Time(stats, ammo)
+function Reload.Time(stats, ammo, player)
+	local speed = Reload.SpeedOf(player)
 	local empty = (tonumber(ammo) or 0) <= 0
 	local emptyTime = tonumber(stats and stats.reloadTimeEmpty)
-	if empty and emptyTime then return emptyTime, true end
-	return tonumber(stats and stats.reloadTime) or 2, false
+	if empty and emptyTime then return emptyTime / speed, true end
+	return (tonumber(stats and stats.reloadTime) or 2) / speed, false
 end
 
 function Reload.IsShell(stats)
@@ -54,10 +64,11 @@ function Reload.IsShell(stats)
 end
 
 -- A shell-by-shell reload's times: before the first, each, after the last.
-function Reload.ShellTimes(stats)
-	return math.max(tonumber(stats.reloadStartTime) or 0.4, 0),
-		math.max(tonumber(stats.shellTime) or 0.5, 0.05),
-		math.max(tonumber(stats.reloadFinishTime) or 0.35, 0)
+function Reload.ShellTimes(stats, player)
+	local speed = Reload.SpeedOf(player)
+	return math.max(tonumber(stats.reloadStartTime) or 0.4, 0) / speed,
+		math.max(tonumber(stats.shellTime) or 0.5, 0.05) / speed,
+		math.max(tonumber(stats.reloadFinishTime) or 0.35, 0) / speed
 end
 
 return Reload

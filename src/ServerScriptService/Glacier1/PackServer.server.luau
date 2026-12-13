@@ -85,7 +85,16 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true }
+
+-- GAME MODES (Gamemodes/<Name>): ModuleScripts put in Glacier1.Gamemode,
+-- where `gamemode <Name>` (and mp_gamemode) finds them. The engine's own
+-- (there before any pack) are never replaced.
+local modeFolder = script.Parent:FindFirstChild("Gamemode")
+local ENGINE_MODES = {}
+if modeFolder then
+	for _, m in ipairs(modeFolder:GetChildren()) do ENGINE_MODES[m.Name] = true end
+end
 
 local installed = {}   -- in install order
 local available = {}   -- [lower-case name] = { name, root, meta }: repo packs left off (Enabled = false)
@@ -540,6 +549,24 @@ local function install(root, source)
 			installVehicles(child, pack)
 		elseif child.Name == "Systems" then
 			installSystems(child, pack)
+		elseif child.Name == "Gamemodes" then
+			pack.gamemodes = {}
+			if not modeFolder then
+				table.insert(pack.notes, "there is no Glacier1.Gamemode folder: its game modes were left out")
+			else
+				for _, m in ipairs(child:GetChildren()) do
+					if not m:IsA("ModuleScript") then
+						-- folders and models are not game modes
+					elseif ENGINE_MODES[m.Name] then
+						table.insert(pack.notes, ("left out its game mode %s -- the engine has one by that name; rename it"):format(m.Name))
+					else
+						local existing = modeFolder:FindFirstChild(m.Name)
+						if existing then existing:Destroy() end
+						m.Parent = modeFolder
+						table.insert(pack.gamemodes, m.Name)
+					end
+				end
+			end
 		elseif child.Name == "NPCs" then
 			installKinds(child, pack)
 		elseif child.Name == "Sounds" then
@@ -565,7 +592,7 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials and PackInfo")
 				:format(child.Name))
 		end
 	end

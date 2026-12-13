@@ -1779,7 +1779,7 @@ end
 local function startShell(p, session, s, weaponName, slot, cap)
 	local sr = { weapon = weaponName, slot = slot, loaded = 0, cap = cap }
 	session.shellReload = sr
-	local start, each = Reload.ShellTimes(s)
+	local start, each = Reload.ShellTimes(s, p)
 	task.spawn(function()
 		GameClock.Wait(start)
 		while session.shellReload == sr do
@@ -1842,7 +1842,7 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 		startShell(p, session, s, weaponName, slot, cap)
 		return
 	end
-	local time = Reload.Time(s, ammo)
+	local time = Reload.Time(s, ammo, p)
 	session.reloadEnd = now + time
 	local token = {}
 	session.reloadToken = token

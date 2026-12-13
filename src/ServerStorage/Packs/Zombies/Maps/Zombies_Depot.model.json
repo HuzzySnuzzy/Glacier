@@ -1,0 +1,5444 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "Ground",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     360,
+     1,
+     300
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       50,
+       -0.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2039,
+     0.2196,
+     0.1725
+    ],
+    "Material": "Ground",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_Floor",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     40,
+     1,
+     30
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0,
+       -0.45,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3765,
+     0.3608,
+     0.3373
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_North_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     9.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -15.75,
+       6.0,
+       -15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_North_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     5,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -8,
+       9.5,
+       -15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_North_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     25.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       7.75,
+       6.0,
+       -15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_South_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     25.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -7.75,
+       6.0,
+       15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_South_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     5,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       8,
+       9.5,
+       15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_South_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     9.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       15.75,
+       6.0,
+       15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_West_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     11.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -20,
+       6.0,
+       -8.75
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_West_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -20,
+       9.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_West_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     11.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -20,
+       6.0,
+       8.75
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_East_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     10.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       20,
+       6.0,
+       -9.25
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_East_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     3,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       20,
+       10.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_East_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     10.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       20,
+       6.0,
+       9.25
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_Roof",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     42,
+     1,
+     32
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0,
+       12.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3137,
+     0.3059,
+     0.2902
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Window_OfficeNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     7,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -8,
+       3.5,
+       -15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Start"
+   }
+  },
+  {
+   "name": "Window_OfficeSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     7,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       8,
+       3.5,
+       15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Start"
+   }
+  },
+  {
+   "name": "Window_OfficeWest",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.2,
+     7,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -20,
+       3.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Start"
+   }
+  },
+  {
+   "name": "Door_Yard",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     9,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       20,
+       4.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2745,
+     0.2902,
+     0.3137
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieDoor"
+     ]
+    }
+   },
+   "attributes": {
+    "Cost": 750,
+    "Opens": "Yard"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Left",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 20,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "750",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Office_Lamp1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     0.3,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -8,
+       11.7,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.902,
+     0.7059
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "PointLight",
+     "properties": {
+      "Brightness": 1.4,
+      "Range": 30,
+      "Color": [
+       1.0,
+       0.8392,
+       0.6275
+      ],
+      "Shadows": true,
+      "Enabled": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "Office_Lamp2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     0.3,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       8,
+       11.7,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.902,
+     0.7059
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "PointLight",
+     "properties": {
+      "Brightness": 1.4,
+      "Range": 30,
+      "Color": [
+       1.0,
+       0.8392,
+       0.6275
+      ],
+      "Shadows": true,
+      "Enabled": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "WallBuy_USP",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     5,
+     2.2,
+     0.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       8,
+       4.5,
+       -14.35
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1569,
+     0.1569,
+     0.1725
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieWallBuy"
+     ]
+    }
+   },
+   "attributes": {
+    "Weapon": "USP",
+    "Cost": 500
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Back",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 40,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "USP\n500",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         0.85,
+         0.35
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "WallBuy_M4A1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     5,
+     2.2,
+     0.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -8,
+       4.5,
+       14.35
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1569,
+     0.1569,
+     0.1725
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieWallBuy"
+     ]
+    }
+   },
+   "attributes": {
+    "Weapon": "M4A1",
+    "Cost": 1200
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Front",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 40,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "M4A1\n1200",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         0.85,
+         0.35
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PlayerSpawn1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -6,
+       0.5,
+       -5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.8627,
+     0.4706,
+     0.1569
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "spawn_any"
+     ]
+    }
+   }
+  },
+  {
+   "name": "PlayerSpawn2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       6,
+       0.5,
+       -5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.8627,
+     0.4706,
+     0.1569
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "spawn_any"
+     ]
+    }
+   }
+  },
+  {
+   "name": "PlayerSpawn3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -6,
+       0.5,
+       5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.8627,
+     0.4706,
+     0.1569
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "spawn_any"
+     ]
+    }
+   }
+  },
+  {
+   "name": "PlayerSpawn4",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       6,
+       0.5,
+       5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.8627,
+     0.4706,
+     0.1569
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "spawn_any"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Office_Desk",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     3,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -14,
+       1.5,
+       -9
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4314,
+     0.3137,
+     0.2157
+    ],
+    "Material": "Wood",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_Cabinet",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     6,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -18.5,
+       3,
+       9
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.3725,
+     0.3922
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_Crate1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3,
+     3,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       16,
+       1.5,
+       -11
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.549,
+     0.4118,
+     0.2549
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Office_Crate2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3,
+     3,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       16,
+       1.5,
+       11
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.549,
+     0.4118,
+     0.2549
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "ZSpawn_OfficeNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -8,
+       0.5,
+       -30
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Start"
+   }
+  },
+  {
+   "name": "ZSpawn_OfficeSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       8,
+       0.5,
+       30
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Start"
+   }
+  },
+  {
+   "name": "ZSpawn_OfficeWest",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -36,
+       0.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Start"
+   }
+  },
+  {
+   "name": "ZSpawn_OfficeNorthWest",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -30,
+       0.5,
+       -24
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Start"
+   }
+  },
+  {
+   "name": "Yard_Gravel",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     64,
+     1,
+     64
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52,
+       -0.45,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3451,
+     0.3294,
+     0.298
+    ],
+    "Material": "Pebble",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceWestN_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     10,
+     18.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       20,
+       5.0,
+       -23.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceWestS_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     10,
+     18.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       20,
+       5.0,
+       23.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceNorth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     29.0,
+     10,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       34.5,
+       5.0,
+       -32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceNorth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     3,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52,
+       8.5,
+       -32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceNorth_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     29.0,
+     10,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       69.5,
+       5.0,
+       -32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceSouth_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     21.0,
+     10,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       30.5,
+       5.0,
+       32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceSouth_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     3,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       44,
+       8.5,
+       32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceSouth_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     37.0,
+     10,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       65.5,
+       5.0,
+       32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceEastN_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     10,
+     15.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       84,
+       5.0,
+       -25.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceEastS_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     10,
+     15.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       84,
+       5.0,
+       25.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Window_YardNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     7,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52,
+       3.5,
+       -32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Yard"
+   }
+  },
+  {
+   "name": "Window_YardSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     7,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       44,
+       3.5,
+       32
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Yard"
+   }
+  },
+  {
+   "name": "ZSpawn_YardNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52,
+       0.5,
+       -48
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Yard"
+   }
+  },
+  {
+   "name": "ZSpawn_YardSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       44,
+       0.5,
+       48
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Yard"
+   }
+  },
+  {
+   "name": "ZSpawn_YardNorthEast",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       70,
+       0.5,
+       -46
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Yard"
+   }
+  },
+  {
+   "name": "WallBuy_AK47",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.2,
+     2.2,
+     5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       20.65,
+       4.5,
+       -9
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1569,
+     0.1569,
+     0.1725
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieWallBuy"
+     ]
+    }
+   },
+   "attributes": {
+    "Weapon": "ak47",
+    "Cost": 1400
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Right",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 40,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "ak47\n1400",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         0.85,
+         0.35
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "WallBuy_Flintlock",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     5,
+     2.2,
+     0.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       66,
+       4.5,
+       31.35
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1569,
+     0.1569,
+     0.1725
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieWallBuy"
+     ]
+    }
+   },
+   "attributes": {
+    "Weapon": "flintlock",
+    "Cost": 800
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Front",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 40,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "flintlock\n800",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         0.85,
+         0.35
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Perk_ironhide",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     7,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       77,
+       3.5,
+       -27
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.7451,
+     0.1176,
+     0.1176
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombiePerk"
+     ]
+    }
+   },
+   "attributes": {
+    "Perk": "ironhide"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Left",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 30,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "IRON HIDE",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Perk_rapidround",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     7,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       77,
+       3.5,
+       27
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.9216,
+     0.6275,
+     0.1176
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombiePerk"
+     ]
+    }
+   },
+   "attributes": {
+    "Perk": "rapidround"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Left",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 30,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "RAPID ROUND",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Yard_Truck",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     8,
+     7,
+     16
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       40,
+       3.5,
+       -14
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2353,
+     0.2745,
+     0.2431
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_Barrel1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     3,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       30,
+       1.5,
+       22
+      ],
+      "orientation": [
+       [
+        0,
+        -1,
+        0
+       ],
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.5882,
+     0.1569,
+     0.1176
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Shape": "Cylinder"
+   }
+  },
+  {
+   "name": "Yard_Pallets",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     1.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       66,
+       0.75,
+       -12
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.5098,
+     0.3922,
+     0.2353
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_LampPole",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     11,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       56,
+       5.5,
+       8
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2353,
+     0.2353,
+     0.2353
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_Lamp",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3,
+     0.5,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       56,
+       11.2,
+       8
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.8627,
+     0.5882
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "PointLight",
+     "properties": {
+      "Brightness": 0.9,
+      "Range": 42,
+      "Color": [
+       1.0,
+       0.7843,
+       0.549
+      ],
+      "Shadows": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "Yard_Flood1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     1,
+     2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       24,
+       9.5,
+       -28
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.7843,
+     0.7843,
+     0.7843
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Tags": {
+     "Tags": [
+      "ZombieLight"
+     ]
+    }
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "SpotLight",
+     "properties": {
+      "Brightness": 3,
+      "Range": 60,
+      "Angle": 80,
+      "Face": "Bottom",
+      "Color": [
+       0.902,
+       0.9412,
+       1.0
+      ],
+      "Shadows": true,
+      "Enabled": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "Yard_Flood2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     1,
+     2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       80,
+       9.5,
+       28
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.7843,
+     0.7843,
+     0.7843
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Tags": {
+     "Tags": [
+      "ZombieLight"
+     ]
+    }
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "SpotLight",
+     "properties": {
+      "Brightness": 3,
+      "Range": 60,
+      "Angle": 80,
+      "Face": "Bottom",
+      "Color": [
+       0.902,
+       0.9412,
+       1.0
+      ],
+      "Shadows": true,
+      "Enabled": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "Workshop_Floor",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     40,
+     1,
+     36
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104,
+       -0.45,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3294,
+     0.3373,
+     0.3529
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_North_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     17.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       92.25,
+       6.0,
+       -18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_North_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     5,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104,
+       9.5,
+       -18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_North_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     17.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       115.75,
+       6.0,
+       -18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_South_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     23.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       95.25,
+       6.0,
+       18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_South_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     5,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       110,
+       9.5,
+       18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_South_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     11.5,
+     12,
+     1.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       118.75,
+       6.0,
+       18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_West_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     13.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       84,
+       6.0,
+       -10.75
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_West_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     3,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       84,
+       10.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_West_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     13.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       84,
+       6.0,
+       10.75
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_East_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     14.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       124,
+       6.0,
+       -10.25
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_East_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       124,
+       9.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_East_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.0,
+     12,
+     14.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       124,
+       6.0,
+       10.25
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_Roof",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     42,
+     1,
+     38
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104,
+       12.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2902,
+     0.298,
+     0.3137
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Door_Workshop",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     9,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       84,
+       4.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2745,
+     0.2902,
+     0.3137
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieDoor"
+     ]
+    }
+   },
+   "attributes": {
+    "Cost": 1250,
+    "Opens": "Workshop"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Left",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 20,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "1250",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Window_WorkshopNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     7,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104,
+       3.5,
+       -18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Workshop"
+   }
+  },
+  {
+   "name": "Window_WorkshopSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     7,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       110,
+       3.5,
+       18
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Workshop"
+   }
+  },
+  {
+   "name": "Window_WorkshopEast",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.2,
+     7,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       124,
+       3.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.2745,
+     0.1961
+    ],
+    "Material": "WoodPlanks",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 0.6,
+    "Tags": {
+     "Tags": [
+      "ZombieWindow"
+     ]
+    }
+   },
+   "attributes": {
+    "Boards": 6,
+    "Zone": "Workshop"
+   }
+  },
+  {
+   "name": "ZSpawn_WorkshopNorth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104,
+       0.5,
+       -34
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Workshop"
+   }
+  },
+  {
+   "name": "ZSpawn_WorkshopSouth",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       110,
+       0.5,
+       34
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Workshop"
+   }
+  },
+  {
+   "name": "ZSpawn_WorkshopEast",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       140,
+       0.5,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 0.5,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Workshop"
+   }
+  },
+  {
+   "name": "PowerSwitch",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.6,
+     3,
+     2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       123.35,
+       4,
+       -10
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.902,
+     0.7451,
+     0.1569
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombiePower"
+     ]
+    }
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Left",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 30,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "POWER",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         0.1,
+         0.1,
+         0.1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Perk_quickhands",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     7,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       90,
+       3.5,
+       -14.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1961,
+     0.7059,
+     0.3137
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombiePerk"
+     ]
+    }
+   },
+   "attributes": {
+    "Perk": "quickhands"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Back",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 30,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "QUICKHANDS",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Perk_fleetfoot",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     7,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       118,
+       3.5,
+       -14.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2353,
+     0.5882,
+     0.9412
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombiePerk"
+     ]
+    }
+   },
+   "attributes": {
+    "Perk": "fleetfoot"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Back",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 30,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "FLEET FOOT",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Perk_thirdhand",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     7,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       118,
+       3.5,
+       14.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.549,
+     0.3137,
+     0.8235
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombiePerk"
+     ]
+    }
+   },
+   "attributes": {
+    "Perk": "thirdhand"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Front",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 30,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "THIRD HAND",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Perk_secondwind",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     7,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       90,
+       3.5,
+       14.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.8627,
+     0.8627,
+     0.8627
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombiePerk"
+     ]
+    }
+   },
+   "attributes": {
+    "Perk": "secondwind"
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Front",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 30,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "SECOND WIND",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         1,
+         1
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "WallBuy_Negev",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     5,
+     2.2,
+     0.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       96,
+       4.5,
+       -17.35
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1569,
+     0.1569,
+     0.1725
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieWallBuy"
+     ]
+    }
+   },
+   "attributes": {
+    "Weapon": "negev",
+    "Cost": 3000
+   },
+   "children": [
+    {
+     "name": "Sign",
+     "className": "SurfaceGui",
+     "properties": {
+      "Face": "Back",
+      "SizingMode": "PixelsPerStud",
+      "PixelsPerStud": 40,
+      "LightInfluence": 0
+     },
+     "children": [
+      {
+       "name": "Text",
+       "className": "TextLabel",
+       "properties": {
+        "Size": {
+         "UDim2": [
+          [
+           1,
+           0
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        },
+        "BackgroundTransparency": 1,
+        "Text": "negev\n3000",
+        "TextScaled": true,
+        "Font": "GothamBold",
+        "TextColor3": [
+         1,
+         0.85,
+         0.35
+        ],
+        "TextStrokeTransparency": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Workshop_Bench",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     8,
+     3,
+     3
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104,
+       1.5,
+       8
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3922,
+     0.3529,
+     0.3137
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_Shelf",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     8,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       121.5,
+       4,
+       10
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.3725,
+     0.3922
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Workshop_Lamp1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     0.3,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       96,
+       11.7,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.902,
+     0.7059
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Tags": {
+     "Tags": [
+      "ZombieLight"
+     ]
+    }
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "PointLight",
+     "properties": {
+      "Brightness": 1.6,
+      "Range": 34,
+      "Color": [
+       1.0,
+       0.8392,
+       0.6275
+      ],
+      "Shadows": true,
+      "Enabled": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "Workshop_Lamp2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     0.3,
+     1.2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       112,
+       11.7,
+       0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.902,
+     0.7059
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Tags": {
+     "Tags": [
+      "ZombieLight"
+     ]
+    }
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "PointLight",
+     "properties": {
+      "Brightness": 1.6,
+      "Range": 34,
+      "Color": [
+       1.0,
+       0.8392,
+       0.6275
+      ],
+      "Shadows": true,
+      "Enabled": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "Workshop_Dim",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     0.3,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       104,
+       11.7,
+       -12
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.6275,
+     0.1176,
+     0.1176
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "PointLight",
+     "properties": {
+      "Brightness": 0.5,
+      "Range": 18,
+      "Color": [
+       1.0,
+       0.2353,
+       0.1961
+      ],
+      "Shadows": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "Depot",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Depot",
+    "Priority": 0,
+    "IsDefault": true,
+    "Lighting_ClockTime": 0.4,
+    "Lighting_Brightness": 0.4,
+    "Lighting_Ambient": {
+     "Color3": [
+      0.1098,
+      0.1098,
+      0.1412
+     ]
+    },
+    "Lighting_OutdoorAmbient": {
+     "Color3": [
+      0.1804,
+      0.1882,
+      0.2353
+     ]
+    },
+    "Lighting_ExposureCompensation": 0.1,
+    "Lighting_FogColor": {
+     "Color3": [
+      0.0549,
+      0.0627,
+      0.0784
+     ]
+    },
+    "Lighting_FogStart": 25,
+    "Lighting_FogEnd": 230,
+    "Ambience_Loop": "",
+    "Ambience_OneShots": ""
+   }
+  }
+ ]
+}

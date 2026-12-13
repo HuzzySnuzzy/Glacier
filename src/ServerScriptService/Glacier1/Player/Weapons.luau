@@ -428,7 +428,7 @@ local function beginReload(s)
 
 	-- ONE ROUND AT A TIME (Reload.IsShell): stepped in Weapons.Update.
 	if Reload.IsShell(s) then
-		local start, each = Reload.ShellTimes(s)
+		local start, each = Reload.ShellTimes(s, Players.LocalPlayer)
 		State.shellReload = { nextAt = State.gameTime + start, each = each, loaded = 0 }
 		State.reloadEndTime = math.huge
 		Visuals.PlayAnim(hasAnim(s, "ReloadStart") and "ReloadStart" or "Reload", 0.05)
@@ -438,10 +438,12 @@ local function beginReload(s)
 
 	Shells.Reloaded(s)   -- shells out, unless the Reload animation's event throws them
 	-- From empty: its own time (reloadTimeEmpty) and animation (ReloadEmpty).
-	local time, empty = Reload.Time(s, ammo)
+	local time, empty = Reload.Time(s, ammo, Players.LocalPlayer)
 	State.reloadEndTime = State.gameTime + time
 	local fromEmpty = empty and hasAnim(s, "ReloadEmpty")
-	Visuals.PlayAnim(fromEmpty and "ReloadEmpty" or "Reload", 0.05)
+	-- A faster reload (ReloadSpeed, a perk) plays its animation as fast.
+	local speed = Reload.SpeedOf(Players.LocalPlayer)
+	Visuals.PlayAnim(fromEmpty and "ReloadEmpty" or "Reload", 0.05, speed ~= 1 and speed or nil)
 	Sounds.Push("weapon", (empty and type(s.sounds) == "table" and s.sounds.ReloadEmpty) and "ReloadEmpty" or "Reload")
 end
 
@@ -479,7 +481,7 @@ local function endShellReload(s, stopped)
 	State.shellReload = nil
 	State.isReloading = false
 	State.reloadCap = nil
-	local _, _, finish = Reload.ShellTimes(s)
+	local _, _, finish = Reload.ShellTimes(s, Players.LocalPlayer)
 	State.reloadEndTime = 0
 	State.nextFireTime = math.max(State.nextFireTime or 0, State.gameTime + finish)
 	resetRecoil()

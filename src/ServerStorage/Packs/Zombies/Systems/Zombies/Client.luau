@@ -1,0 +1,295 @@
+-- ModuleScript: Zombies/Client -- the Zombies HUD
+--
+-- Shown while the Zombies game mode runs (ReplicatedStorage's ZombiesActive):
+--   bottom left   the round, big, and how many are left in it
+--   bottom right  your points (and everyone else's above), with each gain
+--                 or spend floating up beside them
+--   above them    your perks
+--   the middle    round starts and ends, the power coming on, being down,
+--                 game over -- and why a buy was refused, below the crosshair
+-- Everything it shows the server decides; this only draws it.
+
+local Players           = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService        = game:GetService("RunService")
+local SoundService      = game:GetService("SoundService")
+local TweenService      = game:GetService("TweenService")
+
+local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+
+local Client = {}
+
+local plr = Players.LocalPlayer
+
+local RED = Color3.fromRGB(200, 24, 24)
+local DARK_RED = Color3.fromRGB(110, 8, 8)
+local GOLD = Color3.fromRGB(255, 214, 90)
+local GOOD = Color3.fromRGB(110, 230, 110)
+local BAD = Color3.fromRGB(255, 90, 80)
+local ROUND_FONT = Enum.Font.Fondamento
+local TEXT_FONT = Enum.Font.GothamBold
+
+local PERK_COLOURS = {
+	ironhide = Color3.fromRGB(200, 40, 40), quickhands = Color3.fromRGB(60, 200, 90),
+	rapidround = Color3.fromRGB(240, 170, 40), fleetfoot = Color3.fromRGB(70, 170, 255),
+	thirdhand = Color3.fromRGB(150, 90, 220), secondwind = Color3.fromRGB(240, 240, 240),
+}
+
+-- The cues, as engine sound keys: swap any for your own.
+local CUE = { round = "power_down", roundover = "power_up", power = "power_up", perk = "power_switch", over = "death" }
+
+local function make(class, parent, props)
+	local inst = Instance.new(class)
+	for k, v in pairs(props or {}) do inst[k] = v end
+	inst.Parent = parent
+	return inst
+end
+
+local function label(parent, props)
+	local l = make("TextLabel", parent, {
+		BackgroundTransparency = 1, Font = TEXT_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeTransparency = 0.4, TextStrokeColor3 = Color3.new(0, 0, 0), Text = "",
+	})
+	for k, v in pairs(props or {}) do l[k] = v end
+	return l
+end
+
+local function cue(key)
+	local def = SoundKeys.Defs[key]
+	local id = def and def.ids and def.ids[1]
+	if not id then return end
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = math.clamp((tonumber(def.volume) or 0.6), 0, 2)
+	pcall(function() SoundService:PlayLocalSound(s) end)
+	task.delay(6, function() s:Destroy() end)
+end
+
+local function perkNames()
+	local out = {}
+	local raw = ReplicatedStorage:GetAttribute("ZombiesPerkInfo")
+	if type(raw) == "string" then
+		for id, name in string.gmatch(raw, "([%w_]+):([^,]+)") do out[id] = name end
+	end
+	return out
+end
+
+function Client.Start(ctx)
+	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
+		Name = "ZombiesHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
+	})
+
+	-- ---- the round ----
+	local round = label(gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -18), Size = UDim2.fromOffset(260, 110),
+		Font = ROUND_FONT, TextSize = 104, TextColor3 = RED, TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeColor3 = DARK_RED, TextStrokeTransparency = 0.2,
+	})
+	local left = label(gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 34, 1, -128), Size = UDim2.fromOffset(260, 22),
+		TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(220, 200, 200),
+	})
+
+	-- ---- points ----
+	local pointsBox = make("Frame", gui, {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -28, 1, -28), Size = UDim2.fromOffset(190, 44),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0,
+	})
+	make("UICorner", pointsBox, { CornerRadius = UDim.new(0, 6) })
+	make("UIStroke", pointsBox, { Color = GOLD, Thickness = 1, Transparency = 0.4 })
+	local points = label(pointsBox, {
+		Size = UDim2.fromScale(1, 1), TextSize = 30, TextColor3 = GOLD, Text = "0",
+	})
+	local others = make("Frame", gui, {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -28, 1, -80), Size = UDim2.fromOffset(190, 120),
+		BackgroundTransparency = 1,
+	})
+	make("UIListLayout", others, {
+		VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2),
+	})
+
+	-- ---- perks ----
+	local perks = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 34, 1, -156), Size = UDim2.fromOffset(300, 40),
+		BackgroundTransparency = 1,
+	})
+	make("UIListLayout", perks, {
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+
+	-- ---- the middle ----
+	local big = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(0.8, 0, 0, 70),
+		Font = ROUND_FONT, TextSize = 56, TextColor3 = RED, TextStrokeColor3 = DARK_RED,
+		TextTransparency = 1, TextStrokeTransparency = 1,
+	})
+	local small = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 40), Size = UDim2.new(0.8, 0, 0, 26),
+		TextSize = 20, TextTransparency = 1, TextStrokeTransparency = 1,
+	})
+	local refusal = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 60), Size = UDim2.fromOffset(500, 24),
+		TextSize = 18, TextColor3 = BAD, TextTransparency = 1, TextStrokeTransparency = 1,
+	})
+
+	local bigToken = 0
+	local function announce(text, sub, colour)
+		bigToken += 1
+		local mine = bigToken
+		big.Text = text
+		big.TextColor3 = colour or RED
+		small.Text = sub or ""
+		big.TextTransparency, big.TextStrokeTransparency = 0, 0.2
+		small.TextTransparency, small.TextStrokeTransparency = 0, 0.4
+		task.delay(3.5, function()
+			if bigToken ~= mine then return end
+			TweenService:Create(big, TweenInfo.new(0.8), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(small, TweenInfo.new(0.8), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end)
+	end
+
+	local refuseToken = 0
+	local function refuse(text)
+		refuseToken += 1
+		local mine = refuseToken
+		refusal.Text = text
+		refusal.TextTransparency, refusal.TextStrokeTransparency = 0, 0.4
+		task.delay(1.8, function()
+			if refuseToken ~= mine then return end
+			TweenService:Create(refusal, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end)
+	end
+
+	-- Each gain or spend floats up beside the points.
+	local function float(n)
+		local text = (n > 0 and "+" or "") .. tostring(n)
+		local l = label(gui, {
+			AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(90, 26), TextSize = 22,
+			Position = UDim2.new(1, -228 + math.random(-12, 12), 1, -36 - math.random(0, 10)),
+			TextColor3 = n > 0 and GOLD or BAD, Text = text, TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		local goal = l.Position + UDim2.fromOffset(-math.random(10, 40), -math.random(40, 70))
+		TweenService:Create(l, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = goal, TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.delay(1, function() l:Destroy() end)
+	end
+
+	-- ---- kept current ----
+	local shownRound = -1
+	local function pulseRound()
+		round.TextColor3 = Color3.new(1, 1, 1)
+		TweenService:Create(round, TweenInfo.new(1.6), { TextColor3 = RED }):Play()
+	end
+
+	local function paintPerks()
+		for _, c in ipairs(perks:GetChildren()) do
+			if c:IsA("Frame") then c:Destroy() end
+		end
+		local names = perkNames()
+		local raw = plr:GetAttribute("ZombiePerks")
+		if type(raw) ~= "string" then return end
+		local i = 0
+		for id in string.gmatch(raw, "[^,]+") do
+			i += 1
+			local tile = make("Frame", perks, {
+				Size = UDim2.fromOffset(34, 34), BackgroundColor3 = PERK_COLOURS[id] or Color3.fromRGB(120, 120, 120),
+				BorderSizePixel = 0, LayoutOrder = i,
+			})
+			make("UICorner", tile, { CornerRadius = UDim.new(0, 6) })
+			make("UIStroke", tile, { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.3 })
+			local name = names[id] or id
+			local initials = ""
+			for word in string.gmatch(name, "%a+") do initials = initials .. string.sub(word, 1, 1) end
+			label(tile, { Size = UDim2.fromScale(1, 1), Text = string.upper(initials), TextSize = 16 })
+		end
+	end
+
+	local function paintOthers()
+		for _, c in ipairs(others:GetChildren()) do
+			if c:IsA("TextLabel") then c:Destroy() end
+		end
+		local i = 0
+		for _, p in ipairs(Players:GetPlayers()) do
+			local n = p:GetAttribute("ZombiePoints")
+			if p ~= plr and type(n) == "number" then
+				i += 1
+				label(others, {
+					Size = UDim2.fromOffset(190, 20), TextSize = 16, LayoutOrder = i,
+					TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromRGB(230, 220, 190),
+					Text = ("%s  %d"):format(p.DisplayName, n),
+				})
+			end
+		end
+	end
+
+	local slow = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local on = ReplicatedStorage:GetAttribute("ZombiesActive") == true
+		gui.Enabled = on
+		if not on then return end
+		local r = tonumber(ReplicatedStorage:GetAttribute("ZombiesRound")) or 0
+		if r ~= shownRound then
+			shownRound = r
+			round.Text = r > 0 and tostring(r) or ""
+			if r > 0 then pulseRound() end
+		end
+		local phase = ReplicatedStorage:GetAttribute("ZombiesPhase")
+		local n = tonumber(ReplicatedStorage:GetAttribute("ZombiesLeft")) or 0
+		if phase == "round" then
+			left.Text = ("%d left"):format(n)
+		elseif phase == "break" then
+			left.Text = "next round coming"
+		elseif phase == "waiting" then
+			left.Text = "waiting for players"
+		else
+			left.Text = ""
+		end
+		points.Text = tostring(tonumber(plr:GetAttribute("ZombiePoints")) or 0)
+		slow += dt
+		if slow > 0.5 then
+			slow = 0
+			paintOthers()
+		end
+	end)
+	plr:GetAttributeChangedSignal("ZombiePerks"):Connect(paintPerks)
+	paintPerks()
+
+	-- ---- what the server says ----
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild("ZombiesEvent", math.huge)
+		remote.OnClientEvent:Connect(function(what, a, b)
+			if what == "points" then
+				float(tonumber(a) or 0)
+			elseif what == "round" then
+				announce(("Round %d"):format(tonumber(a) or 0), "They're coming")
+				cue(CUE.round)
+			elseif what == "roundover" then
+				announce(("Round %d survived"):format(tonumber(a) or 0), "Get ready", GOOD)
+				cue(CUE.roundover)
+			elseif what == "power" then
+				announce("The power is on", a and ("thrown by " .. tostring(a)) or nil, GOLD)
+				cue(CUE.power)
+			elseif what == "perk" then
+				announce(tostring(b or a), "perk", PERK_COLOURS[a] or GOLD)
+				cue(CUE.perk)
+			elseif what == "bought" then
+				small.Text = ""
+			elseif what == "deny" then
+				refuse(tostring(a))
+			elseif what == "down" then
+				announce("You're down", ("back when round %d starts"):format(tonumber(a) or 0), BAD)
+			elseif what == "over" then
+				local r = tonumber(a) or 0
+				announce("Game over", ("You survived %d round%s"):format(r, r == 1 and "" or "s"))
+				cue(CUE.over)
+			elseif what == "note" then
+				refusal.TextColor3 = Color3.fromRGB(230, 230, 230)
+				refuse(tostring(a))
+				task.delay(2, function() refusal.TextColor3 = BAD end)
+			end
+		end)
+	end)
+end
+
+return Client

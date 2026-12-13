@@ -72,6 +72,9 @@ RiflePack                (Model or Folder; the name is up to you)
     de_example           Model or Folder: a map, as Dev Tools makes them
   Systems                Folder
     Crafting             ModuleScript: a game feature's code (see Systems below)
+  Gamemodes              Folder, optional
+    Zombies              ModuleScript: a game mode, as Glacier1.Gamemode's own
+                           ({ Name, Start, Stop, Status }); `gamemode Zombies` runs it
   Vehicles               Folder
     Sedan                Model: one vehicle; its attributes are its tuning
   Assets                 Folder
@@ -97,6 +100,7 @@ Where each part ends up:
 | `Maps/<name>`                       | `ReplicatedStorage.Maps`, so `loadmap` and `mp_startmap` find it |
 | `Vehicles/<name>`                   | `ReplicatedStorage.Vehicles`, so `vehicle_spawn <name>` finds it |
 | `Systems/<name>`                    | `ReplicatedStorage.PackSystems`, and started (below) |
+| `Gamemodes/<name>`                  | `ServerScriptService.Glacier1.Gamemode`, where `gamemode <name>` and `mp_gamemode` find it; never over one the engine ships (Custom, GunGame). It can require modules under itself |
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 | `Assets/Props/...`                  | nowhere: a library to build maps from (Dev Tools' Props tab); what's put down travels in the map. It stays on the server (an asset pack's in `ServerStorage.PackProps`) for the mod menu's Model Menu to put copies down |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
@@ -628,7 +632,9 @@ A system replaced by a later pack before it starts is simply the later one.
 One that has already started keeps running until the server restarts.
 
 The Entropy Station pack (`src/ServerStorage/Packs/Entropy_Station/`,
-[ENTROPY_STATION.md](ENTROPY_STATION.md)) is a complete example.
+[ENTROPY_STATION.md](ENTROPY_STATION.md)) is a complete example. The Zombies
+pack ([ZOMBIES.md](ZOMBIES.md)) is the other kind: its rules are a **game
+mode** (`Gamemodes/Zombies`), and its system is only the HUD.
 
 ### Hooks a system can pull on
 

@@ -108,6 +108,9 @@ src/
     Packs/Entropy_Station/    Abiotic Factor in space: scavenging, crafting,
                               building, needs (docs/ENTROPY_STATION.md);
                               ships off -- `pack_load Entropy_Station`
+    Packs/Zombies/            round-based survival: barricades, wall buys,
+                              points, doors, perks, power (docs/ZOMBIES.md);
+                              `gamemode Zombies`
 docs/examples/Base/           the old starter pack, to copy weapons and items from
                               (not built; the core content is the Glacier1 Base
                               Pack in PackList)

@@ -1,0 +1,1244 @@
+-- ModuleScript: Zombies -- a game mode, from the Zombies pack
+--
+-- ROUND-BASED SURVIVAL. Waves of the dead come out of the dark, tear the
+-- boards off the windows and come in; each round there are more of them and
+-- they take more killing. Points for every hit, every kill and every board
+-- put back buy guns off the walls, doors into the rest of the map, and --
+-- once someone finds the power -- perks.
+--
+--   gamemode Zombies     starts it: on the current map if it has zombie
+--                        spawns, else on sv_zombies_map (Zombies_Depot)
+--
+-- THE MAP says where everything is, with tags (Dev Tools' Tag tab offers
+-- each, with its attributes -- the pack's MapTags):
+--   ZombieSpawn    where they come from (Zone: only once that zone is open)
+--   ZombieWindow   a gap they come in by: the part fills it, its FRONT (the
+--                  blue face, -Z) facing OUT; boards are put across it
+--                  (Boards, 6). They tear them off from outside; players put
+--                  them back with +use, 10 points a board
+--   ZombieWallBuy  a gun on the wall: Weapon, Cost, AmmoCost
+--   ZombieDoor     a way on: Cost, Opens (the zone behind it)
+--   ZombiePerk     a perk machine: Perk (ironhide, quickhands, rapidround,
+--                  fleetfoot, thirdhand, secondwind), Cost
+--   ZombiePower    the power switch: perks work once it is thrown (a map
+--                  with none has power from the start)
+--   ZombieLight    lights (a part's lights, or its Neon) that come on with it
+--   spawn_any      the engine's spawn points: where players come in
+--
+-- DYING: you are out until the next round starts, when everyone down comes
+-- back (Second Wind gets you up once where you fell). Everyone down at once
+-- is the end: the game starts over from round one.
+
+local Players           = game:GetService("Players")
+local Teams             = game:GetService("Teams")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local TweenService      = game:GetService("TweenService")
+
+local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
+local Config       = require(ReplicatedStorage:WaitForChild("Config"))
+local GameClock    = require(ReplicatedStorage:WaitForChild("GameClock"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
+
+local Registry = nil
+pcall(function()
+	local glacier = script.Parent and script.Parent.Parent
+	local r = glacier and glacier:FindFirstChild("Registry")
+	if r then Registry = require(r) end
+end)
+
+local Zombies = { Name = "Zombies" }
+
+--=====================================================================
+-- TUNING
+--=====================================================================
+
+local FLAG = Config.FCVAR.REPLICATED
+Config.Define("sv_zombies_map", "Zombies_Depot", FLAG)          -- loaded when the current map has no zombie spawns
+Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each player starts with
+Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- the first of these that is installed
+Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
+Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
+Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes back after a few seconds unhurt
+
+local POINTS = {
+	hit = 10,          -- each hit on one
+	kill = 50,         -- the kill
+	headshot = 50,     -- on top, for a kill in the head
+	board = 10,        -- each board put back
+	boardsPerRound = 500,   -- the most a player earns from boards in a round
+}
+
+-- Original perks, as the machines' Perk attribute names them.
+local PERKS = {
+	ironhide   = { name = "Iron Hide",   cost = 2500, text = "250 health instead of 100" },
+	quickhands = { name = "Quickhands",  cost = 3000, text = "reload twice as fast" },
+	rapidround = { name = "Rapid Round", cost = 2000, text = "fire a third faster" },
+	fleetfoot  = { name = "Fleet Foot",  cost = 2000, text = "run faster" },
+	thirdhand  = { name = "Third Hand",  cost = 4000, text = "carry a third gun" },
+	secondwind = { name = "Second Wind", cost = 1500, text = "get back up once where you fell" },
+}
+local PERK_ORDER = { "ironhide", "quickhands", "rapidround", "fleetfoot", "thirdhand", "secondwind" }
+local PERK_LIMIT = 4
+
+-- The sounds, as engine sound keys (SoundKeys): swap any for your own.
+local SOUND = {
+	tear = "land", rebuild = "door_shut", buy = "door_unlock", deny = "door_locked",
+	door = "door_open", power = "power_up", perk = "power_switch",
+}
+
+local KINDS = { zombie = true, zombie_runner = true, zombie_sprinter = true }
+
+local function zombiesFor(round, players)
+	local base = round < 5 and (6 + round * 3) or math.floor(round * round * 0.18 + round * 3 + 6)
+	local scale = 1 + 0.5 * math.max(players - 1, 0)
+	return math.clamp(math.floor(base * scale), 1, 300)
+end
+
+local function healthFor(round)
+	if round <= 9 then return 150 + (round - 1) * 100 end
+	return math.floor(950 * (1.1 ^ (round - 9)))
+end
+
+-- Walkers early, runners from round 3, sprinters past round 9.
+local function kindFor(round)
+	local r = math.random()
+	if round <= 2 then return "zombie" end
+	if round <= 5 then return r < (round - 2) * 0.25 and "zombie_runner" or "zombie" end
+	if round <= 9 then return r < 0.15 and "zombie" or "zombie_runner" end
+	return r < 0.35 and "zombie_sprinter" or "zombie_runner"
+end
+
+local function spawnGap(round)
+	return math.max(2 - round * 0.12, 0.35)
+end
+
+--=====================================================================
+-- STATE
+--=====================================================================
+
+local generation = 0
+local conns = {}
+local saved = nil       -- engine settings put back on Stop
+local Event = nil       -- the ZombiesEvent remote
+
+local m = nil           -- the match: see newMatch
+
+local function track(c)
+	if c then table.insert(conns, c) end
+	return c
+end
+
+-- An engine signal, or a warning if it is not there.
+local function on(name, fn)
+	local ok, c = pcall(G.On, name, fn)
+	if ok then return track(c) end
+	warn(("[Zombies] no %s signal: %s"):format(name, tostring(c)))
+	return nil
+end
+
+local function publish(key, value)
+	ReplicatedStorage:SetAttribute(key, value)
+end
+
+local function event(plr, ...)
+	if Event and plr and plr.Parent then Event:FireClient(plr, ...) end
+end
+local function eventAll(...)
+	if Event then Event:FireAllClients(...) end
+end
+
+local function sound(key, at)
+	if key and typeof(at) == "Vector3" then pcall(G.SoundKeyAt, key, at) end
+end
+
+local function positionOf(plr)
+	local ok, pos = pcall(G.PositionOf, plr, "player")
+	if ok and typeof(pos) == "Vector3" then return pos end
+	local okP, puppet = pcall(G.PuppetOf, plr)
+	return okP and puppet and puppet:GetPivot().Position or nil
+end
+
+local function alive(plr)
+	local ok, yes = pcall(G.IsAlive, plr)
+	return ok and yes == true
+end
+
+local function survivors()
+	local team = Teams:FindFirstChild("Survivors")
+	if not team then
+		team = Instance.new("Team")
+		team.Name = "Survivors"
+		team.TeamColor = BrickColor.new("Bright red")
+		team.Parent = Teams
+	end
+	team.AutoAssignable = false
+	return team
+end
+
+local function tagged(map, tag)
+	local out = {}
+	for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+		if inst:IsDescendantOf(map) then table.insert(out, inst) end
+	end
+	return out
+end
+
+local function partsOf(inst)
+	if inst:IsA("BasePart") then return { inst } end
+	local out = {}
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(out, d) end
+	end
+	return out
+end
+
+local function centreOf(inst)
+	if inst:IsA("BasePart") then return inst.Position end
+	if inst:IsA("Model") then return inst:GetPivot().Position end
+	local parts = partsOf(inst)
+	return parts[1] and parts[1].Position or Vector3.zero
+end
+
+local function useable(inst, verb, label, on)
+	CollectionService:AddTag(inst, "GlacierUse")
+	inst:SetAttribute("UseVerb", verb)
+	inst:SetAttribute("UseLabel", label)
+	inst:SetAttribute("UseEnabled", on ~= false)
+end
+
+--=====================================================================
+-- POINTS
+--=====================================================================
+
+local function pointsOf(plr) return m and m.points[plr] or 0 end
+
+local function setPoints(plr, n)
+	if not m then return end
+	m.points[plr] = math.max(math.floor(n), 0)
+	plr:SetAttribute("ZombiePoints", m.points[plr])
+end
+
+local function earn(plr, n, why)
+	if not (m and plr and plr.Parent) or n == 0 then return end
+	setPoints(plr, pointsOf(plr) + n)
+	event(plr, "points", n, why)
+end
+
+local function deny(plr, text, at)
+	event(plr, "deny", text)
+	if at then sound(SOUND.deny, at) end
+end
+
+local function spend(plr, cost, at)
+	cost = math.max(math.floor(tonumber(cost) or 0), 0)
+	if pointsOf(plr) < cost then
+		deny(plr, ("Not enough points (%d)"):format(cost), at)
+		return false
+	end
+	setPoints(plr, pointsOf(plr) - cost)
+	if cost > 0 then event(plr, "points", -cost, "spent") end
+	return true
+end
+
+--=====================================================================
+-- PERKS
+--=====================================================================
+
+local function perkList(plr)
+	local out = {}
+	local has = m and m.perks[plr] or {}
+	for _, id in ipairs(PERK_ORDER) do
+		if has[id] then table.insert(out, id) end
+	end
+	return out
+end
+
+local function applyPerks(plr)
+	if not m then return end
+	local has = m.perks[plr] or {}
+	local okP, puppet = pcall(G.PuppetOf, plr)
+	if okP and puppet then
+		local maxHp = has.ironhide and 250 or 100
+		puppet:SetAttribute("MaxHealth", maxHp)
+		local hum = puppet:FindFirstChildOfClass("Humanoid")
+		if hum then hum.MaxHealth = maxHp end
+		local hp = tonumber(puppet:GetAttribute("Health")) or maxHp
+		if hp > maxHp then
+			puppet:SetAttribute("Health", maxHp)
+			if hum then hum.Health = maxHp end
+		end
+	end
+	plr:SetAttribute("ReloadSpeed", has.quickhands and 2 or nil)
+	plr:SetAttribute("MoveScale", has.fleetfoot and 1.15 or nil)
+	pcall(G.SetClassBonus, plr, "zombies_perks", has.rapidround and { all = { speed = 0.33 } } or nil)
+	plr:SetAttribute("ZombiePerks", table.concat(perkList(plr), ","))
+end
+
+local function clearPerks(plr)
+	if m then m.perks[plr] = {} end
+	applyPerks(plr)
+end
+
+--=====================================================================
+-- GUNS
+--=====================================================================
+
+local function isGun(class)
+	local s = ItemRegistry.Stats(class)
+	return type(s) == "table" and (s.fireRate ~= nil or s.magSize ~= nil) and s.throwable == nil and s.Action ~= "throw"
+end
+
+local function gunsOf(plr)
+	local out = {}
+	for slot = 1, Inventory.SLOT_COUNT do
+		local ok, item = pcall(G.GetSlot, plr, slot)
+		if ok and type(item) == "table" and item.class and isGun(item.class) then
+			table.insert(out, { slot = slot, item = item })
+		end
+	end
+	return out
+end
+
+local function slotOfClass(plr, class)
+	for slot = 1, Inventory.SLOT_COUNT do
+		local ok, item = pcall(G.GetSlot, plr, slot)
+		if ok and type(item) == "table" and item.class == class then return slot, item end
+	end
+	return nil
+end
+
+local function startWeapon()
+	for name in string.gmatch(tostring(Config.Get("sv_zombies_start_weapon") or ""), "[^,%s]+") do
+		local class = ItemRegistry.Class(name)
+		if class then return class end
+	end
+	return nil
+end
+
+-- A gun into their hands: a free slot, or in place of the one they hold
+-- once they carry as many as they may.
+local function giveGun(plr, class)
+	local limit = (m and m.perks[plr] and m.perks[plr].thirdhand) and 3 or 2
+	local guns = gunsOf(plr)
+	if #guns >= limit then
+		local okA, active = pcall(G.ActiveSlot, plr)
+		local drop = guns[1].slot
+		for _, g in ipairs(guns) do
+			if okA and g.slot == active then drop = g.slot end
+		end
+		pcall(G.ClearSlot, plr, drop)
+	end
+	local okG, ok, where = pcall(G.GiveWeapon, plr, class)
+	if not (okG and ok) then
+		-- No free slot it may go in (a rifle needs the primary): the gun in
+		-- the slot it wants makes way.
+		local s = ItemRegistry.Stats(class)
+		local want = s and s.slot and Inventory.SlotIndex(s.slot)
+		if want then
+			pcall(G.ClearSlot, plr, want)
+			okG, ok, where = pcall(G.GiveWeapon, plr, class, nil, want)
+		end
+	end
+	if okG and ok then
+		local slot = tonumber(where) or slotOfClass(plr, class)
+		if slot then pcall(G.SetActiveSlot, plr, slot) end
+		pcall(G.PushInventory, plr)
+		return true
+	end
+	return false
+end
+
+local function refill(plr, class)
+	local slot, item = slotOfClass(plr, class)
+	if not item then return false end
+	local s = ItemRegistry.Stats(class) or {}
+	item.ammo = tonumber(s.magSize) or item.ammo
+	item.reserve = tonumber(s.maxReserve) or item.reserve
+	if type(s.ammoType) == "string" then
+		pcall(G.GiveAmmo, plr, s.ammoType, tonumber(s.maxReserve) or (tonumber(s.magSize) or 30) * 4)
+	end
+	pcall(G.PushInventory, plr)
+	return slot ~= nil
+end
+
+-- Two grenades to start a life, topped up to two each round.
+local function topUpGrenades(plr)
+	if not ItemRegistry.Class("dev_nade") then return end
+	local okC, have = pcall(G.CountItem, plr, "dev_nade")
+	local n = okC and tonumber(have) or 0
+	if n < 2 then pcall(G.GiveWeapon, plr, "dev_nade", { count = 2 - n }) end
+end
+
+local function kit(plr)
+	local class = startWeapon()
+	if class then
+		pcall(G.GiveWeapon, plr, class)
+	else
+		event(plr, "note", "No starting pistol is installed (sv_zombies_start_weapon)")
+	end
+	topUpGrenades(plr)
+	pcall(G.PushInventory, plr)
+	applyPerks(plr)
+end
+
+--=====================================================================
+-- THE MAP'S FIXTURES
+--=====================================================================
+
+local BOARD_COLOR = Color3.fromRGB(120, 86, 56)
+
+local function boardCFrame(w, i)
+	local part = w.part
+	local h = part.Size.Y
+	local y = -h / 2 + (i - 0.5) * h / w.max
+	local tilt = math.rad(((i * 37) % 23) - 11)
+	-- On the inside face: +Z when its front (-Z) faces out, else -Z.
+	return part.CFrame * CFrame.new(0, y, w.side * (part.Size.Z / 2 + 0.15)) * CFrame.Angles(0, 0, tilt)
+end
+
+local function setWindowSolid(w)
+	local up = w.up > 0
+	w.part.CanCollide = up
+	-- Rebuild prompt only while something is missing.
+	w.part:SetAttribute("UseEnabled", w.up < w.max)
+	w.part:SetAttribute("Boards", w.up)
+end
+
+local function setupWindow(part)
+	local w = {
+		part = part,
+		max = math.clamp(math.floor(tonumber(part:GetAttribute("BoardCount") or part:GetAttribute("Boards")) or 6), 1, 10),
+		zone = tostring(part:GetAttribute("Zone") or "Start"),
+		boards = {}, up = 0, nextTear = 0,
+	}
+	-- WHICH SIDE IS OUT: its front (-Z) -- unless a zombie spawn is nearer
+	-- its back, so a window turned the wrong way round still works.
+	w.out, w.side = part.CFrame.LookVector, 1
+	local nearest, best = nil, math.huge
+	for _, s in ipairs(m.spawns) do
+		local d = (s.part.Position - part.Position).Magnitude
+		if d < best then nearest, best = s, d end
+	end
+	if nearest then
+		local front = (part.Position + part.CFrame.LookVector * 4 - nearest.part.Position).Magnitude
+		local back = (part.Position - part.CFrame.LookVector * 4 - nearest.part.Position).Magnitude
+		if back < front then w.out, w.side = -part.CFrame.LookVector, -1 end
+	end
+	part:SetAttribute("BoardCount", w.max)
+	part.Transparency = 1
+	part.CanTouch = false
+	part.CanQuery = true
+	-- Players and zombies stop at it; rounds go through (BulletPath).
+	part:SetAttribute("PlayerClip", true)
+	local folder = Instance.new("Folder")
+	folder.Name = part.Name .. "_Boards"
+	folder.Parent = part.Parent
+	w.folder = folder
+	for i = 1, w.max do
+		local b = Instance.new("Part")
+		b.Name = "Board"
+		b.Anchored = true
+		b.CanCollide, b.CanQuery, b.CanTouch = false, false, false
+		b.Material = Enum.Material.WoodPlanks
+		b.Color = BOARD_COLOR
+		b.Size = Vector3.new(part.Size.X + 0.8, math.min(0.8, part.Size.Y / w.max * 0.7), 0.25)
+		b.CFrame = boardCFrame(w, i)
+		b.Parent = folder
+		w.boards[i] = { part = b, up = true }
+	end
+	w.up = w.max
+	w.outside = part.Position + w.out * (part.Size.Z / 2 + 2.5)
+	useable(part, "Rebuild", "barricade", false)
+	setWindowSolid(w)
+	return w
+end
+
+local function tearBoard(w)
+	for i = #w.boards, 1, -1 do
+		local b = w.boards[i]
+		if b.up then
+			b.up = false
+			w.up -= 1
+			local goal = b.part.CFrame + w.out * 3 + Vector3.new(0, -1.5, 0)
+			TweenService:Create(b.part, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ CFrame = goal * CFrame.Angles(math.rad(60), 0, math.rad(40)), Transparency = 1 }):Play()
+			sound(SOUND.tear, w.part.Position)
+			setWindowSolid(w)
+			return true
+		end
+	end
+	return false
+end
+
+local function rebuildBoard(w, i)
+	local b = w.boards[i]
+	if not b or b.up then return false end
+	b.up = true
+	w.up += 1
+	b.part.CFrame = boardCFrame(w, i) + w.out * 2
+	b.part.Transparency = 0
+	TweenService:Create(b.part, TweenInfo.new(0.2), { CFrame = boardCFrame(w, i) }):Play()
+	sound(SOUND.rebuild, w.part.Position)
+	setWindowSolid(w)
+	return true
+end
+
+local function resetWindow(w)
+	for i = 1, w.max do
+		local b = w.boards[i]
+		b.up = true
+		b.part.Transparency = 0
+		b.part.CFrame = boardCFrame(w, i)
+	end
+	w.up = w.max
+	setWindowSolid(w)
+end
+
+local function wallBuyLabel(wb)
+	local class = ItemRegistry.Class(wb.weapon)
+	local s = class and ItemRegistry.Stats(class)
+	local name = (type(s) == "table" and (s.displayName or s.name)) or wb.weapon
+	if not class then return ("%s (not installed)"):format(wb.weapon), false end
+	return ("%s -- %d  (ammo %d)"):format(tostring(name), wb.cost, wb.ammoCost), true
+end
+
+local function setupWallBuy(inst)
+	local cost = math.max(math.floor(tonumber(inst:GetAttribute("Cost")) or 500), 0)
+	local wb = {
+		inst = inst,
+		weapon = tostring(inst:GetAttribute("Weapon") or ""),
+		cost = cost,
+		ammoCost = math.max(math.floor(tonumber(inst:GetAttribute("AmmoCost")) or math.floor(cost / 2)), 0),
+	}
+	local label, ok = wallBuyLabel(wb)
+	useable(inst, "Buy", label, ok)
+	return wb
+end
+
+local function setupDoor(inst)
+	local d = {
+		inst = inst,
+		cost = math.max(math.floor(tonumber(inst:GetAttribute("Cost")) or 750), 0),
+		opens = tostring(inst:GetAttribute("Opens") or ""),
+		parts = {},
+	}
+	for _, p in ipairs(partsOf(inst)) do
+		table.insert(d.parts, { part = p, transparency = p.Transparency, collide = p.CanCollide, query = p.CanQuery })
+	end
+	useable(inst, "Open", ("door -- %d"):format(d.cost), true)
+	return d
+end
+
+local function openDoor(d)
+	d.open = true
+	d.inst:SetAttribute("UseEnabled", false)
+	for _, rec in ipairs(d.parts) do
+		rec.part.CanCollide = false
+		rec.part.CanQuery = false
+		TweenService:Create(rec.part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+	end
+	if d.opens ~= "" then m.zones[d.opens] = true end
+	sound(SOUND.door, centreOf(d.inst))
+end
+
+local function closeDoor(d)
+	d.open = false
+	for _, rec in ipairs(d.parts) do
+		rec.part.Transparency = rec.transparency
+		rec.part.CanCollide = rec.collide
+		rec.part.CanQuery = rec.query
+	end
+	d.inst:SetAttribute("UseEnabled", true)
+end
+
+local function perkLabel(pm)
+	local def = PERKS[pm.perk]
+	if not def then return ("%s (no such perk)"):format(pm.perk), false end
+	if m.hasPower and not m.power then return ("%s (needs power)"):format(def.name), true end
+	return ("%s -- %d: %s"):format(def.name, pm.cost, def.text), true
+end
+
+local function setupPerk(inst)
+	local id = string.lower(tostring(inst:GetAttribute("Perk") or ""))
+	local def = PERKS[id]
+	local pm = { inst = inst, perk = id, cost = math.floor(tonumber(inst:GetAttribute("Cost")) or (def and def.cost or 2000)) }
+	useable(inst, "Buy", "", true)
+	return pm
+end
+
+local function refreshPerkLabels()
+	for _, pm in ipairs(m.perkMachines) do
+		local label, ok = perkLabel(pm)
+		pm.inst:SetAttribute("UseLabel", label)
+		pm.inst:SetAttribute("UseEnabled", ok)
+	end
+end
+
+local function setLights(on)
+	for _, l in ipairs(m.lights) do
+		for _, d in ipairs(l.inst:GetDescendants()) do
+			if d:IsA("Light") then d.Enabled = on end
+		end
+		if l.inst:IsA("BasePart") then l.inst.Material = on and Enum.Material.Neon or l.material end
+	end
+end
+
+local function setPower(on)
+	m.power = on
+	publish("ZombiesPower", on)
+	for _, sw in ipairs(m.switches) do
+		sw:SetAttribute("UseEnabled", not on)
+		local grid = sw:GetAttribute("Grid")
+		if type(grid) == "string" and grid ~= "" then pcall(G.SetPower, grid, on) end
+	end
+	setLights(on)
+	refreshPerkLabels()
+end
+
+local function newMatch(map)
+	local mm = {
+		map = map, round = 0, phase = "waiting", left = 0, spawned = 0, total = 0,
+		zones = { Start = true }, power = false, hasPower = false,
+		windows = {}, wallBuys = {}, doors = {}, perkMachines = {}, switches = {}, lights = {}, spawns = {},
+		zombies = {}, points = {}, perks = {}, joined = {}, queued = {}, lastHurt = {}, lastPos = {},
+		boardPoints = {}, lastBoard = {}, lastHit = {},
+	}
+	return mm
+end
+
+local function setupFixtures(map)
+	for _, p in ipairs(tagged(map, "ZombieSpawn")) do
+		if p:IsA("BasePart") then
+			p.Transparency = 1
+			p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+			table.insert(m.spawns, { part = p, zone = tostring(p:GetAttribute("Zone") or "Start") })
+		end
+	end
+	for _, p in ipairs(tagged(map, "ZombieWindow")) do
+		if p:IsA("BasePart") then
+			local w = setupWindow(p)
+			m.windows[p] = w
+		end
+	end
+	for _, inst in ipairs(tagged(map, "ZombieWallBuy")) do m.wallBuys[inst] = setupWallBuy(inst) end
+	for _, inst in ipairs(tagged(map, "ZombieDoor")) do m.doors[inst] = setupDoor(inst) end
+	for _, inst in ipairs(tagged(map, "ZombiePerk")) do table.insert(m.perkMachines, setupPerk(inst)) end
+	for _, inst in ipairs(tagged(map, "ZombiePower")) do
+		table.insert(m.switches, inst)
+		useable(inst, "Turn on", "the power", true)
+	end
+	m.hasPower = #m.switches > 0
+	for _, inst in ipairs(tagged(map, "ZombieLight")) do
+		table.insert(m.lights, { inst = inst, material = inst:IsA("BasePart") and inst.Material or nil })
+	end
+	setPower(not m.hasPower)
+	if m.hasPower then setLights(false) end
+end
+
+-- Back as the map was: boards up, doors shut, power off.
+local function resetFixtures()
+	for _, w in pairs(m.windows) do resetWindow(w) end
+	for _, d in pairs(m.doors) do closeDoor(d) end
+	m.zones = { Start = true }
+	setPower(not m.hasPower)
+	if m.hasPower then setLights(false) end
+end
+
+--=====================================================================
+-- ZOMBIES
+--=====================================================================
+
+local function defineKinds()
+	local function def(walk, run)
+		return {
+			displayName = "Zombie",
+			look = {
+				shirt = { 124985938421281 },
+				pants = { 81137689855035 },
+				skin = { "#7f8c6e", "#6b8e4e", "#8a9a7b", "#4f6b3a" },
+			},
+			faction = "zombie",
+			hunts = { "human" },
+			health = 150,
+			senses = "omniscient",
+			walkSpeed = walk,
+			runSpeed = run,
+			melee = { damage = 40, range = 3.2, cooldown = 1.2, windup = 0.35 },
+			sounds = { melee = "zed_swipe" },
+			roam = 0,
+			memory = 60,
+			corpseTime = 4,
+			dropWeapon = false,
+		}
+	end
+	pcall(G.DefineNPC, "zombie", def(6, { 7, 9 }))
+	pcall(G.DefineNPC, "zombie_runner", def(8, { 13, 16 }))
+	pcall(G.DefineNPC, "zombie_sprinter", def(9, { 18, 22 }))
+end
+
+local function despawn(model)
+	m.zombies[model] = nil
+	if Registry and Registry.NPC and Registry.NPC.Despawn then
+		pcall(Registry.NPC.Despawn, model)
+	elseif model.Parent then
+		model:Destroy()
+	end
+end
+
+local function clearZombies()
+	if not m then return end
+	for model in pairs(m.zombies) do despawn(model) end
+	m.zombies = {}
+end
+
+local function livingPlayers()
+	local out = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if alive(p) then table.insert(out, p) end
+	end
+	return out
+end
+
+local function openSpawns()
+	local list = {}
+	for _, s in ipairs(m.spawns) do
+		if m.zones[s.zone] then table.insert(list, s) end
+	end
+	return list
+end
+
+local function pickSpawn()
+	local list = openSpawns()
+	if #list == 0 then return nil end
+	local near = {}
+	local players = livingPlayers()
+	for _, s in ipairs(list) do
+		for _, p in ipairs(players) do
+			local at = positionOf(p)
+			if at and (at - s.part.Position).Magnitude < 140 then
+				table.insert(near, s)
+				break
+			end
+		end
+	end
+	local from = #near > 0 and near or list
+	return from[math.random(1, #from)]
+end
+
+local function zombieCount()
+	local n = 0
+	for model in pairs(m.zombies) do
+		if model.Parent then
+			n += 1
+		else
+			-- Gone without dying (npc_clear, the mod menu's Delete Gun):
+			-- another takes its place, or the round could never end.
+			m.zombies[model] = nil
+			m.spawned = math.max(m.spawned - 1, 0)
+		end
+	end
+	return n
+end
+
+local function spawnZombie()
+	local s = pickSpawn()
+	if not s then return false end
+	local at = s.part.Position + Vector3.new(math.random(-20, 20) / 10, 3, math.random(-20, 20) / 10)
+	local ok, puppet, npc = pcall(G.SpawnNPC, kindFor(m.round), CFrame.new(at))
+	if not (ok and puppet) then return false end
+	local hp = healthFor(m.round)
+	puppet:SetAttribute("MaxHealth", hp)
+	puppet:SetAttribute("Health", hp)
+	local hum = puppet:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.MaxHealth = hp
+		hum.Health = hp
+	end
+	m.zombies[puppet] = { npc = npc, born = GameClock.Now() }
+	return true
+end
+
+local function zombieAt(model)
+	local z = m.zombies[model]
+	local npc = z and z.npc
+	if type(npc) == "table" and typeof(npc.pos) == "Vector3" then return npc.pos end
+	return model.Parent and model:GetPivot().Position or nil
+end
+
+--=====================================================================
+-- PLAYERS IN AND OUT
+--=====================================================================
+
+local ShowJoinUI, RequestSpawn
+
+local function spawnPlayer(plr, keepPerks)
+	if not (m and plr.Parent) then return false end
+	if alive(plr) then return true end
+	plr.Team = survivors()
+	local called, ok, reason = pcall(G.Respawn, plr)
+	if not called then ok, reason = false, ok end
+	if not ok then
+		G.Tell(plr, "[zombies] could not spawn: " .. tostring(reason), true)
+		return false
+	end
+	if ShowJoinUI then ShowJoinUI:FireClient(plr, false) end
+	if not keepPerks then m.perks[plr] = {} end
+	m.lastHurt[plr] = 0
+	task.defer(kit, plr)
+	return true
+end
+
+local function respawnEveryone()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if m.joined[p] and not alive(p) then spawnPlayer(p) end
+	end
+	table.clear(m.queued)
+end
+
+local function deploy(plr)
+	if not m then return end
+	m.joined[plr] = true
+	if m.points[plr] == nil then setPoints(plr, tonumber(Config.Get("sv_zombies_start_points")) or 500) end
+	if m.phase == "waiting" or m.phase == "break" or #livingPlayers() == 0 then
+		spawnPlayer(plr)
+	else
+		m.queued[plr] = true
+		event(plr, "note", ("You join when round %d starts"):format(m.round + 1))
+		if ShowJoinUI then ShowJoinUI:FireClient(plr, false) end
+	end
+end
+
+--=====================================================================
+-- THE ROUNDS
+--=====================================================================
+
+local function anyJoined()
+	for p in pairs(m.joined) do
+		if p.Parent then return true end
+	end
+	return false
+end
+
+local function everyoneDown()
+	if not anyJoined() then return false end
+	return #livingPlayers() == 0
+end
+
+local function publishState()
+	publish("ZombiesRound", m.round)
+	publish("ZombiesLeft", math.max(m.left, 0))
+	publish("ZombiesPhase", m.phase)
+end
+
+local function gameOver(gen)
+	m.phase = "over"
+	publishState()
+	eventAll("over", m.round)
+	clearZombies()
+	GameClock.Wait(9)
+	if gen ~= generation then return end
+	-- From the top: the map as it was, everyone's points and perks gone.
+	resetFixtures()
+	for p in pairs(m.points) do
+		if p.Parent then setPoints(p, tonumber(Config.Get("sv_zombies_start_points")) or 500) end
+	end
+	for p in pairs(m.perks) do
+		if p.Parent then clearPerks(p) end
+	end
+	m.round = 0
+	m.boardPoints = {}
+end
+
+local function playRound(gen)
+	-- THE BREAK: everyone down comes back, grenades topped up.
+	m.phase = "break"
+	publishState()
+	respawnEveryone()
+	for _, p in ipairs(livingPlayers()) do topUpGrenades(p) end
+	local breakFor = m.round == 0 and 6 or (tonumber(Config.Get("sv_zombies_break")) or 12)
+	local untilAt = GameClock.Now() + breakFor
+	while GameClock.Now() < untilAt do
+		if gen ~= generation then return false end
+		GameClock.Wait(0.25)
+	end
+
+	m.round += 1
+	m.phase = "round"
+	m.total = zombiesFor(m.round, math.max(#livingPlayers(), 1))
+	m.left = m.total
+	m.spawned = 0
+	m.boardPoints = {}
+	publishState()
+	eventAll("round", m.round)
+
+	local nextSpawn = 0
+	while m.left > 0 do
+		if gen ~= generation then return false end
+		if everyoneDown() then return "over" end
+		local now = GameClock.Now()
+		local cap = math.clamp(tonumber(Config.Get("sv_zombies_max_alive")) or 24, 1, 64)
+		if m.spawned < m.total and now >= nextSpawn and zombieCount() < cap then
+			if spawnZombie() then m.spawned += 1 end
+			nextSpawn = now + spawnGap(m.round)
+		end
+		publish("ZombiesLeft", math.max(m.left, 0))
+		GameClock.Wait(0.2)
+	end
+	eventAll("roundover", m.round)
+	return true
+end
+
+local function loadMap(gen)
+	local function current()
+		local ok, model, name = pcall(G.CurrentMap)
+		if ok then return model, name end
+		return nil
+	end
+	local model = current()
+	if model and #tagged(model, "ZombieSpawn") > 0 then return model end
+	local want = tostring(Config.Get("sv_zombies_map") or "Zombies_Depot")
+	print(("[Zombies] loading %s"):format(want))
+	pcall(G.LoadMap, want)
+	for _ = 1, 120 do
+		if gen ~= generation then return nil end
+		local now = current()
+		if now and #tagged(now, "ZombieSpawn") > 0 then return now end
+		task.wait(0.25)
+	end
+	warn(("[Zombies] %s has no ZombieSpawn: load a map with zombie spawns (sv_zombies_map)"):format(want))
+	return nil
+end
+
+local function run(gen)
+	local map = loadMap(gen)
+	if not map or gen ~= generation then return end
+	m = newMatch(map)
+	setupFixtures(map)
+	publish("ZombiesActive", true)
+	publish("ZombiesHasPower", m.hasPower)
+	publishState()
+
+	-- Anyone playing already is in, with the starting kit; anyone not gets
+	-- the join screen.
+	for _, p in ipairs(Players:GetPlayers()) do
+		if alive(p) then
+			m.joined[p] = true
+			setPoints(p, tonumber(Config.Get("sv_zombies_start_points")) or 500)
+			p.Team = survivors()
+			for slot = 1, Inventory.SLOT_COUNT do pcall(G.ClearSlot, p, slot) end
+			kit(p)
+		elseif ShowJoinUI then
+			ShowJoinUI:FireClient(p, true)
+		end
+	end
+
+	while gen == generation do
+		while gen == generation and not anyJoined() do
+			m.phase = "waiting"
+			publishState()
+			GameClock.Wait(0.5)
+		end
+		if gen ~= generation then return end
+		local result = playRound(gen)
+		if result == false then return end
+		if result == "over" then
+			gameOver(gen)
+		end
+	end
+end
+
+--=====================================================================
+-- WHAT HAPPENS
+--=====================================================================
+
+local function onUsed(plr, inst)
+	if not m or typeof(inst) ~= "Instance" then return end
+	local at = centreOf(inst)
+
+	local w = m.windows[inst]
+	if w then
+		local now = os.clock()
+		if now - (m.lastBoard[plr] or 0) < 0.45 then return end
+		m.lastBoard[plr] = now
+		for i = 1, w.max do
+			if not w.boards[i].up then
+				rebuildBoard(w, i)
+				local got = m.boardPoints[plr] or 0
+				if got < POINTS.boardsPerRound then
+					m.boardPoints[plr] = got + POINTS.board
+					earn(plr, POINTS.board, "board")
+				end
+				return
+			end
+		end
+		return
+	end
+
+	local wb = m.wallBuys[inst]
+	if wb then
+		local class = ItemRegistry.Class(wb.weapon)
+		if not class then return deny(plr, ("%s is not installed"):format(wb.weapon), at) end
+		if slotOfClass(plr, class) then
+			if not spend(plr, wb.ammoCost, at) then return end
+			refill(plr, class)
+			sound(SOUND.buy, at)
+			event(plr, "bought", "Ammo")
+		else
+			if not spend(plr, wb.cost, at) then return end
+			if giveGun(plr, class) then
+				sound(SOUND.buy, at)
+				event(plr, "bought", wb.weapon)
+			else
+				setPoints(plr, pointsOf(plr) + wb.cost)
+				deny(plr, "Your hands are full", at)
+			end
+		end
+		return
+	end
+
+	local d = m.doors[inst]
+	if d then
+		if d.open then return end
+		if not spend(plr, d.cost, at) then return end
+		openDoor(d)
+		eventAll("note", ("%s opened the way%s"):format(plr.DisplayName, d.opens ~= "" and (" to " .. d.opens) or ""))
+		return
+	end
+
+	for _, pm in ipairs(m.perkMachines) do
+		if pm.inst == inst then
+			local def = PERKS[pm.perk]
+			if not def then return end
+			if m.hasPower and not m.power then return deny(plr, "The power is off", at) end
+			m.perks[plr] = m.perks[plr] or {}
+			if m.perks[plr][pm.perk] then return deny(plr, ("You have %s"):format(def.name), at) end
+			if #perkList(plr) >= PERK_LIMIT then return deny(plr, ("%d perks at most"):format(PERK_LIMIT), at) end
+			if not spend(plr, pm.cost, at) then return end
+			m.perks[plr][pm.perk] = true
+			applyPerks(plr)
+			if pm.perk == "ironhide" then pcall(G.Heal, plr, 250) end
+			sound(SOUND.perk, at)
+			event(plr, "perk", pm.perk, def.name)
+			return
+		end
+	end
+
+	for _, sw in ipairs(m.switches) do
+		if sw == inst then
+			if m.power then return end
+			setPower(true)
+			sound(SOUND.power, at)
+			eventAll("power", plr.DisplayName)
+			return
+		end
+	end
+end
+
+local function onDamaged(model, damage, attacker)
+	if not m or typeof(model) ~= "Instance" then return end
+	local plr, kind = G.Identify(model)
+	if kind == "player" and plr then
+		m.lastHurt[plr] = GameClock.Now()
+		return
+	end
+	if m.zombies[model] and typeof(attacker) == "Instance" and attacker:IsA("Player") and (damage or 0) > 0 then
+		-- One hit's points per shot, not per pellet.
+		local now = os.clock()
+		if now - (m.lastHit[attacker] or 0) >= 0.06 then
+			m.lastHit[attacker] = now
+			earn(attacker, POINTS.hit, "hit")
+		end
+	end
+end
+
+local function onKilled(victim, attacker, group)
+	if not m or typeof(victim) ~= "Instance" then return end
+	if victim:IsA("Player") then
+		local plr = victim
+		local has = m.perks[plr] or {}
+		if has.secondwind then
+			-- Back up where they fell, keeping the rest.
+			has.secondwind = nil
+			local at = m.lastPos[plr]
+			event(plr, "note", "Second Wind: back on your feet")
+			task.delay(2.5, function()
+				if not (m and plr.Parent) or alive(plr) then return end
+				if spawnPlayer(plr, true) and at then
+					task.delay(0.3, function() pcall(G.Move, plr, CFrame.new(at + Vector3.new(0, 3, 0))) end)
+				end
+			end)
+		else
+			m.perks[plr] = {}
+			plr:SetAttribute("ZombiePerks", "")
+			plr:SetAttribute("ReloadSpeed", nil)
+			plr:SetAttribute("MoveScale", nil)
+			pcall(G.SetClassBonus, plr, "zombies_perks", nil)
+			event(plr, "down", m.round + 1)
+		end
+		return
+	end
+	if m.zombies[victim] then
+		m.zombies[victim] = nil
+		m.left = math.max(m.left - 1, 0)
+		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
+			earn(attacker, POINTS.kill + (group == "head" and POINTS.headshot or 0), group == "head" and "headshot" or "kill")
+			attacker:SetAttribute("ZombieKills", (tonumber(attacker:GetAttribute("ZombieKills")) or 0) + 1)
+		end
+	end
+end
+
+-- Several times a second: boards torn, health back, stuck zombies.
+local function tick(gen)
+	local nextSlow = 0
+	while gen == generation do
+		GameClock.Wait(0.2)
+		if m and m.phase ~= "waiting" then
+			local now = GameClock.Now()
+			-- Where everyone is, for Second Wind.
+			for _, p in ipairs(Players:GetPlayers()) do
+				if alive(p) then m.lastPos[p] = positionOf(p) end
+			end
+			-- THE BOARDS: a zombie at the outside of a window tears one off
+			-- every second or so.
+			for _, w in pairs(m.windows) do
+				if w.up > 0 and now >= w.nextTear then
+					for model in pairs(m.zombies) do
+						local at = zombieAt(model)
+						if at then
+							local flat = Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z)
+							if flat.Magnitude < 4.5 and math.abs(at.Y - w.outside.Y) < 8 then
+								tearBoard(w)
+								w.nextTear = now + 1 + math.random() * 0.5
+								break
+							end
+						end
+					end
+				end
+			end
+			-- HEALTH BACK after a few seconds unhurt.
+			if Config.Get("sv_zombies_regen") ~= false then
+				for _, p in ipairs(Players:GetPlayers()) do
+					if alive(p) and now - (m.lastHurt[p] or 0) > 3.5 then pcall(G.Heal, p, 6) end
+				end
+			end
+			-- STUCK OR LOST: one far from everyone for long, or fallen out
+			-- of the world, goes and comes back from a spawn.
+			if now >= nextSlow then
+				nextSlow = now + 2
+				local players = livingPlayers()
+				for model, z in pairs(m.zombies) do
+					local at = zombieAt(model)
+					local lost = not at or at.Y < -60
+					if not lost and now - (z.born or now) > 45 then
+						local nearest = math.huge
+						for _, p in ipairs(players) do
+							local pos = positionOf(p)
+							if pos then nearest = math.min(nearest, (pos - at).Magnitude) end
+						end
+						lost = nearest > 110
+					end
+					if lost then
+						despawn(model)
+						m.spawned = math.max(m.spawned - 1, 0)
+					end
+				end
+			end
+		end
+	end
+end
+
+--=====================================================================
+-- START AND STOP
+--=====================================================================
+
+local SETTINGS = { mp_autorespawn = false, mp_respawn = false, sv_dropOnDeath = false }
+
+function Zombies.Start()
+	Zombies.Stop()
+	generation += 1
+	local gen = generation
+
+	Event = G.EnsureRemote("ZombiesEvent")
+	ShowJoinUI = G.Remote("ShowJoinUI")
+	RequestSpawn = G.Remote("RequestSpawn")
+
+	saved = {}
+	for key, value in pairs(SETTINGS) do
+		local ok, was = pcall(G.Get, key)
+		if ok and was ~= nil then
+			saved[key] = was
+			pcall(G.Set, key, value, true)
+		end
+	end
+	local info = {}
+	for _, id in ipairs(PERK_ORDER) do table.insert(info, id .. ":" .. PERKS[id].name) end
+	publish("ZombiesPerkInfo", table.concat(info, ","))
+
+	task.spawn(defineKinds)
+
+	track(RequestSpawn.OnServerEvent:Connect(deploy))
+	on("PlayerJoined", function(plr)
+		if not alive(plr) and ShowJoinUI then ShowJoinUI:FireClient(plr, true) end
+	end)
+	on("Used", onUsed)
+	on("Damaged", onDamaged)
+	on("PlayerKilled", onKilled)
+	on("MapChanged", function()
+		-- Someone loaded another map: the match starts over on it, if it
+		-- has zombie spawns (else on sv_zombies_map).
+		task.delay(1, function()
+			if gen ~= generation then return end
+			local ok, model = pcall(G.CurrentMap)
+			if ok and m and model ~= m.map then
+				clearZombies()
+				Zombies.Start()
+			end
+		end)
+	end)
+	track(Players.PlayerRemoving:Connect(function(plr)
+		if not m then return end
+		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
+		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
+	end))
+
+	task.spawn(run, gen)
+	task.spawn(tick, gen)
+	print("[Zombies] started")
+end
+
+function Zombies.Stop()
+	generation += 1
+	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+	conns = {}
+	if m then
+		clearZombies()
+		for _, w in pairs(m.windows) do
+			if w.folder then w.folder:Destroy() end
+			w.part.CanCollide = true
+		end
+		for _, p in ipairs(Players:GetPlayers()) do
+			p:SetAttribute("ZombiePoints", nil)
+			p:SetAttribute("ZombiePerks", nil)
+			p:SetAttribute("ZombieKills", nil)
+			p:SetAttribute("ReloadSpeed", nil)
+			p:SetAttribute("MoveScale", nil)
+			pcall(G.SetClassBonus, p, "zombies_perks", nil)
+		end
+	end
+	m = nil
+	if saved then
+		for key, value in pairs(saved) do pcall(G.Set, key, value, true) end
+		saved = nil
+	end
+	publish("ZombiesActive", false)
+	publish("ZombiesPhase", nil)
+end
+
+function Zombies.Status()
+	if not m then return "loading" end
+	return ("round %d, %s, %d left, %d on the map"):format(m.round, m.phase, m.left, zombieCount())
+end
+
+return Zombies
