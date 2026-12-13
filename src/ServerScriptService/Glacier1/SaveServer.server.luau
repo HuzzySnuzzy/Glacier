@@ -9,6 +9,8 @@
 --   WORLD   one per world (sv_save_world): what the map keeps -- saved props'
 --           state (doors left open: the SaveState attribute, section
 --           "props", Movers) and any pack's (Glacier.WorldSave("MyPack")).
+--           By default THE HOST'S: each player who hosts has a world of
+--           their own, as a survival game's host does (WORLD OWNER, below).
 --
 -- A save is a table of SECTIONS, each a plain table its owner changes in
 -- place. Saved as JSON, so: strings, numbers, booleans and tables of those.
@@ -284,11 +286,43 @@ end
 -- THE WORLD
 --=====================================================================
 
-local world = { data = nil, key = nil, held = false, why = nil, savedAt = nil, loaded = false }
+local world = { data = nil, key = nil, held = false, why = nil, savedAt = nil, loaded = false, owner = nil }
+
+-- WORLD OWNER (sv_save_world "host", the default): whose world this server
+-- plays. A private server's owner, from the start; otherwise the session's
+-- host (Registry.Host: ModMenuServer) -- a listed admin, or in Studio the
+-- first player in -- and, with no host named a few seconds after the first
+-- player arrives, that first player. Decided once: if they leave, the world
+-- stays theirs (and keeps saving to them) until the server closes -- a new
+-- host does not swap the world out from under everyone.
+local function worldOwner()
+	if game.PrivateServerOwnerId and game.PrivateServerOwnerId ~= 0 then
+		return game.PrivateServerOwnerId
+	end
+	local first = Players:GetPlayers()[1]
+	while not first do
+		Players.PlayerAdded:Wait()
+		first = Players:GetPlayers()[1]
+	end
+	local deadline = os.clock() + 5
+	while os.clock() < deadline do
+		local hostApi = Registry.Host
+		local host = hostApi and hostApi.Get and hostApi.Get()
+		if host then return host.UserId end
+		task.wait(0.2)
+	end
+	local now = first.Parent and first or Players:GetPlayers()[1]
+	return now and now.UserId or first.UserId
+end
 
 local function worldKey()
-	local v = tostring(Config.Values.sv_save_world or "auto")
+	local v = tostring(Config.Values.sv_save_world or "host")
 	if v == "off" or v == "" then return nil end
+	if v == "host" then
+		world.owner = worldOwner()
+		workspace:SetAttribute("GlacierWorldOwner", world.owner)
+		return "host_" .. tostring(world.owner)
+	end
 	if v == "auto" then
 		if game.PrivateServerId ~= "" then return "ps_" .. game.PrivateServerId end
 		return "place_" .. game.PlaceId
@@ -391,6 +425,8 @@ function API.AwaitWorld(section, timeout)
 end
 
 function API.WorldLoaded() return world.loaded end
+-- Whose world this is (sv_save_world "host"): a UserId, or nil.
+function API.WorldOwner() return world.owner end
 function API.WorldSaving() return world.held end
 
 -- Save now: one player, or (nil) everyone and the world.
@@ -404,6 +440,7 @@ function API.Status()
 	return {
 		mode = (Config.Values.sv_save == false and "off") or (memoryMode and "memory") or "datastore",
 		worldKey = world.key, worldHeld = world.held, worldWhy = world.why, worldSavedAt = world.savedAt,
+		worldOwner = world.owner,
 	}
 end
 
@@ -558,8 +595,13 @@ Config.Command("save_status", {
 	help = "what is saved: the store, the world, and your own save",
 	run = function(ctx)
 		local st = API.Status()
+		local owner = ""
+		if st.worldOwner then
+			local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, st.worldOwner)
+			owner = (" (%s's)"):format(ok and name or tostring(st.worldOwner))
+		end
 		local lines = {
-			("store %s   world %s: %s%s, saved %s"):format(st.mode, tostring(st.worldKey or "-"),
+			("store %s   world %s%s: %s%s, saved %s"):format(st.mode, tostring(st.worldKey or "-"), owner,
 				st.worldHeld and "kept here" or "not kept",
 				st.worldWhy and (" (" .. tostring(st.worldWhy) .. ")") or "", ago(st.worldSavedAt)),
 		}

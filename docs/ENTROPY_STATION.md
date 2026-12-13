@@ -361,8 +361,10 @@ Through the engine's saves (docs/SAVES.md), section `Entropy_Station`:
 - **The map's own doors and switches** keep themselves with `SaveState`
   (docs/MOVERS.md): a map door left open stays open.
 
-A world is a private server's own (or the place's, `sv_save_world`). Builds
-still belong to the map they were placed on: another map has its own.
+A world is the HOST'S (`sv_save_world host`, the default: a private
+server's owner, else whoever hosts -- docs/SAVES.md): each player who hosts
+comes back to their own builds, research and boxes. Builds still belong to
+the map they were placed on: another map has its own.
 
 **Air**: a region with `World_Oxygen` false (a vented room, outside the
 hull) spends your breath as water does, then you suffocate.

@@ -87,13 +87,22 @@ play unsaved and are told; their real save is not overwritten.
 
 | Value | World |
 |-------|-------|
-| `auto` (default) | a private server's own world; otherwise the place's one world |
+| `host` (default) | **the host's own world**: each player who hosts has one, as in a survival game |
+| `auto` | a private server's own world; otherwise the place's one world |
 | `off` | nothing is saved for the world |
 | anything else | a world of that name |
 
-Several public servers of one place share the place's world, and only the
-first to open it keeps it. For a survival game, private servers (each its
-own world) are the natural fit.
+**Whose world, with `host`**: a private server's owner's, from the start.
+Otherwise the session's host (`Glacier.Host()`: a listed admin, or in
+Studio the first player in), or -- with no host named a few seconds after
+the first player arrives -- that first player. It is decided once: if they
+leave, the server keeps playing (and saving) their world until it closes;
+a new host does not swap the world out. `Glacier.WorldOwner()` is the
+owner's UserId, `save_status` names them, and workspace's
+`GlacierWorldOwner` attribute holds it for the HUD.
+
+Two servers cannot hold one world at once: a host whose world is still
+open on another server plays fresh and unsaved here, and is told.
 
 ## Studio
 

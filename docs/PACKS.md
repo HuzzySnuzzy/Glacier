@@ -687,11 +687,19 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD.
 
 ### Hooks a system can pull on
 
-- **`MoveScale`** (a number attribute on the Player, set by the server)
-  multiplies how fast that player moves: 0.8 is a fifth slower, nil is
-  normal. The Entropy Station pack uses it for being tired, soiled or sick.
-- **`Frozen`** (a boolean attribute on the Player) stops their movement
-  input; Entropy Station sets it while someone sleeps.
+- **Player modifiers: `Glacier.SetModifier(player, source, key, value)`**.
+  Several systems change the same thing about a player, so each sets ITS
+  OWN value under a source name and the attribute is them combined: numbers
+  multiply, booleans are on while any source says so. nil takes yours
+  away; `Glacier.ClearModifiers(player, source)` takes all of yours;
+  `Glacier.ModifierOf(player, key)` reads them. Never `SetAttribute` these
+  keys yourself, or you undo everyone else's:
+  - **`MoveScale`** multiplies how fast they move: 0.8 is a fifth slower.
+    Entropy Station's tiredness ("entropy_needs") and Zombies' Fleet Foot
+    ("zombies_perks") both use it, and stack.
+  - **`ReloadSpeed`**: 2 reloads twice as fast (both sides time it).
+  - **`Frozen`** stops their movement; Entropy Station's sleep and the mod
+    menu's freeze both use it, and neither undoes the other.
 - **`Glacier.DefineNPC` / `Glacier.SpawnNPC`**: NPC kinds, see
   [NPC.md](NPC.md).
 - **`Glacier.SpawnVehicle(name, cframe)` / `Glacier.RemoveVehicle(model)`**:
@@ -778,6 +786,37 @@ version of the engine and which packs are there.
 - **Reference**: every facade function, signal, cvar, sound key, tag,
   attribute, item, NPC kind and power grid, searchable, each with its
   description. Click one to insert it.
+
+## Publishing a pack
+
+A pack in the repo is built into the place; a pack on Roblox is loaded by
+asset ID when a server starts, and can be updated on its own -- overwrite
+the asset and every new server has the new version, with no place
+publish. To move a repo pack onto Roblox:
+
+1. **Build it**: `python3 tools/build_packs.py Zombies` writes
+   `build/packs/Zombies.rbxm` (no name: every pack in
+   `src/ServerStorage/Packs/` and `packs/`).
+2. **Upload it**: in Studio, File > Insert from File, pick the `.rbxm`
+   (a Folder named for the pack arrives), right-click it > **Save to
+   Roblox** as a Model owned by the game's owner (the account or group --
+   InsertService only loads those). Copy its asset ID, then delete the
+   inserted copy.
+3. **List it**: in `Glacier1/PackList.luau`, at the top for every place,
+   or under `places[<PlaceId>]` for one place (an Entropy Station place
+   and a Zombies place from the same engine).
+4. **Take it out of the place**: move its folder from
+   `src/ServerStorage/Packs/` to `packs/` (not built into the place;
+   `build_packs.py` still builds it from there).
+
+**Updating it** later: edit it in `packs/`, build, insert, Save to Roblox
+choosing the **same asset** to overwrite. To try your edits before
+uploading, put the folder in `ServerStorage.Packs` in Studio (Dev Tools'
+Packs tab can import a listed pack for you): a local copy with the same
+name stands in for the listed one, so what plays is your copy.
+
+A listed pack always installs; `Enabled = false` in PackInfo holds back
+only a repo pack. `pack_load <id>` loads one into a running server.
 
 ## Packs in the repo
 

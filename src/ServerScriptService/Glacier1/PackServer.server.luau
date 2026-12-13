@@ -79,7 +79,20 @@ local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local AmmoTypes = require(ReplicatedStorage:WaitForChild("AmmoTypes"))
 local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
-local PackList = require(script.Parent:WaitForChild("PackList"))
+local PackListModule = require(script.Parent:WaitForChild("PackList"))
+
+-- What this place loads: PackList's own entries (every place), then its
+-- `places` entry for this game's PlaceId, if it has one -- so one engine
+-- can run a dev place, an Entropy Station place and a Zombies place, each
+-- with only its packs.
+local PackList = {}
+for _, entry in ipairs(PackListModule) do table.insert(PackList, entry) end
+if type(PackListModule.places) == "table" then
+	local mine = PackListModule.places[game.PlaceId] or PackListModule.places[tostring(game.PlaceId)]
+	if type(mine) == "table" then
+		for _, entry in ipairs(mine) do table.insert(PackList, entry) end
+	end
+end
 
 local FCVAR = Config.FCVAR
 

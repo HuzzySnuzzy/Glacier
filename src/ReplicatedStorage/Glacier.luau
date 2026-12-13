@@ -236,6 +236,7 @@ local MODULES = {
 	-- server
 	Health       = { vm = "server", get = serverModule("Health") },
 	Explosions   = { vm = "server", get = serverModule("Explosions") },
+	Modifiers    = { vm = "server", get = serverModule("Modifiers") },   -- per-source player attributes
 	Registry     = { vm = "server", get = serverModule("Registry") },
 	Lifecycle    = { vm = "server", get = registryEntry("Lifecycle") },
 	WeaponServer = { vm = "server", get = registryEntry("WeaponServer") },
@@ -553,6 +554,8 @@ function Glacier.PlayerSave(plr, section) return saves("PlayerSave").Player(plr,
 function Glacier.AwaitPlayerSave(plr, section, timeout) return saves("AwaitPlayerSave").AwaitPlayer(plr, section, timeout) end
 function Glacier.WorldSave(section) return saves("WorldSave").World(section) end
 function Glacier.AwaitWorldSave(section, timeout) return saves("AwaitWorldSave").AwaitWorld(section, timeout) end
+-- Whose world is being played (sv_save_world "host"): their UserId, or nil.
+function Glacier.WorldOwner() return saves("WorldOwner").WorldOwner() end
 function Glacier.SaveNow(plr) return saves("SaveNow").SaveNow(plr) end
 
 -- MOVERS (MoverServer; ReplicatedStorage.Movers). A toggle mover -- a door,
@@ -885,6 +888,27 @@ end
 -- CLASS BONUSES (ReplicatedStorage.Classes). A SOURCE of them for a player
 -- -- a piece of gear worn, a perk -- as { [class] = { [key] = n } }, or nil
 -- to take that source away. They add up; both sides read the sum.
+-- A PLAYER MODIFIER from one source: MoveScale, ReloadSpeed, Frozen... Each
+-- source keeps its own value and the attribute is them combined (numbers
+-- multiply, booleans: any true), so systems never undo each other. nil takes
+-- this source's away. (Glacier1/Modifiers has the keys.)
+function Glacier.SetModifier(plr, source, key, value)
+	requireServer("SetModifier")
+	return resolve("Modifiers").Set(plr, source, key, value)
+end
+
+-- Every modifier this source set on the player, taken away.
+function Glacier.ClearModifiers(plr, source)
+	requireServer("ClearModifiers")
+	return resolve("Modifiers").Clear(plr, source)
+end
+
+-- The combined value, and { [source] = value }.
+function Glacier.ModifierOf(plr, key)
+	requireServer("ModifierOf")
+	return resolve("Modifiers").Get(plr, key)
+end
+
 function Glacier.SetClassBonus(plr, source, bonuses)
 	requireServer("SetClassBonus")
 	local api = resolve("ClassServer", true)

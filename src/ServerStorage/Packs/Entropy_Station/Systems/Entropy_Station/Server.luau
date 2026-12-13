@@ -508,12 +508,9 @@ local function updateMoveScale(plr)
 		if now < e.sickUntil then scale *= 0.9 end
 	end
 	scale = math.floor(scale * 100 + 0.5) / 100
-	local current = plr:GetAttribute("MoveScale")
-	if scale >= 1 then
-		if current ~= nil then plr:SetAttribute("MoveScale", nil) end
-	elseif current ~= scale then
-		plr:SetAttribute("MoveScale", scale)
-	end
+	-- Its own share of MoveScale (the engine's modifiers): a perk or a mod
+	-- menu speed from elsewhere is kept, not overwritten.
+	G.SetModifier(plr, "entropy_needs", "MoveScale", scale < 1 and scale or nil)
 end
 
 -- A puddle where they stand, for a while.
@@ -1417,7 +1414,8 @@ function wake(plr, why)
 	local s = sleeping[plr]
 	if not s then return end
 	sleeping[plr] = nil
-	plr:SetAttribute("Frozen", s.frozenWas)
+	-- Its own share of Frozen: an admin's freeze holds through waking up.
+	G.SetModifier(plr, "entropy_sleep", "Frozen", nil)
 	plr:SetAttribute("Sleeping", nil)
 	if why then toast(plr, why) end
 	updateMoveScale(plr)
@@ -1445,9 +1443,8 @@ local function sleep(plr, bed)
 	sleeping[plr] = {
 		bed = bed,
 		rate = tonumber(bed:GetAttribute("RestRate")) or 1,
-		frozenWas = plr:GetAttribute("Frozen"),
 	}
-	plr:SetAttribute("Frozen", true)
+	G.SetModifier(plr, "entropy_sleep", "Frozen", true)
 	plr:SetAttribute("Sleeping", true)
 	G.Move(plr, spot)
 	toast(plr, "You lie down. Use the bed again to get up.")

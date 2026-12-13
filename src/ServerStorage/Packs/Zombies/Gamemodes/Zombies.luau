@@ -275,8 +275,10 @@ local function applyPerks(plr)
 			if hum then hum.Health = maxHp end
 		end
 	end
-	plr:SetAttribute("ReloadSpeed", has.quickhands and 2 or nil)
-	plr:SetAttribute("MoveScale", has.fleetfoot and 1.15 or nil)
+	-- Its own share of each (the engine's modifiers), kept apart from
+	-- anyone else's.
+	pcall(G.SetModifier, plr, "zombies_perks", "ReloadSpeed", has.quickhands and 2 or nil)
+	pcall(G.SetModifier, plr, "zombies_perks", "MoveScale", has.fleetfoot and 1.15 or nil)
 	pcall(G.SetClassBonus, plr, "zombies_perks", has.rapidround and { all = { speed = 0.33 } } or nil)
 	plr:SetAttribute("ZombiePerks", table.concat(perkList(plr), ","))
 end
@@ -1078,8 +1080,7 @@ local function onKilled(victim, attacker, group)
 		else
 			m.perks[plr] = {}
 			plr:SetAttribute("ZombiePerks", "")
-			plr:SetAttribute("ReloadSpeed", nil)
-			plr:SetAttribute("MoveScale", nil)
+			pcall(G.ClearModifiers, plr, "zombies_perks")
 			pcall(G.SetClassBonus, plr, "zombies_perks", nil)
 			event(plr, "down", m.round + 1)
 		end
@@ -1228,8 +1229,7 @@ function Zombies.Stop()
 			p:SetAttribute("ZombiePoints", nil)
 			p:SetAttribute("ZombiePerks", nil)
 			p:SetAttribute("ZombieKills", nil)
-			p:SetAttribute("ReloadSpeed", nil)
-			p:SetAttribute("MoveScale", nil)
+			pcall(G.ClearModifiers, p, "zombies_perks")
 			pcall(G.SetClassBonus, p, "zombies_perks", nil)
 		end
 	end

@@ -548,6 +548,14 @@ function Packs.PackList()
 			local id = tonumber(type(entry) == "table" and entry.id or entry)
 			if id then table.insert(out, { id = id, label = labels[id] or ("asset " .. id) }) end
 		end
+		-- This place's own (PackList.places[PlaceId]).
+		local mine = type(list.places) == "table" and (list.places[game.PlaceId] or list.places[tostring(game.PlaceId)])
+		if type(mine) == "table" then
+			for _, entry in ipairs(mine) do
+				local id = tonumber(type(entry) == "table" and entry.id or entry)
+				if id then table.insert(out, { id = id, label = labels[id] or ("asset " .. id) }) end
+			end
+		end
 	end
 	return out
 end

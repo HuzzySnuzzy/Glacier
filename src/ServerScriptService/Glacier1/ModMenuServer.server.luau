@@ -195,9 +195,12 @@ local function moveTo(plr, pos)
 	return ok and why ~= false
 end
 
+-- The menu's own share of a player flag (the engine's modifiers): turning
+-- it off never undoes a pack's freeze, nor a pack's the menu's.
 local function flag(plr, attribute)
-	local on = not (plr:GetAttribute(attribute) == true)
-	plr:SetAttribute(attribute, on)
+	local _, sources = Glacier.ModifierOf(plr, attribute)
+	local on = not (sources and sources.modmenu == true)
+	Glacier.SetModifier(plr, "modmenu", attribute, on or nil)
 	return on
 end
 
@@ -822,14 +825,18 @@ local function onOff(v) return v and "ON" or "OFF" end
 local function setSelf(plr, name, value)
 	if SELF_FLAGS[name] then
 		local on
-		if type(value) == "boolean" then on = value else on = not (plr:GetAttribute(name) == true) end
-		plr:SetAttribute(name, on or nil)
+		if type(value) == "boolean" then
+			on = value
+			Glacier.SetModifier(plr, "modmenu", name, on or nil)
+		else
+			on = flag(plr, name)
+		end
 		if name == "Torch" then setTorch(plr, on) end
 		return ("%s: %s"):format(SELF_FLAGS[name], onOff(on))
 	elseif SELF_NUMBERS[name] then
 		local spec = SELF_NUMBERS[name]
 		local n = math.clamp(tonumber(value) or 1, spec[2], spec[3])
-		plr:SetAttribute(name, n ~= 1 and n or nil)
+		Glacier.SetModifier(plr, "modmenu", name, n ~= 1 and n or nil)
 		return ("%s: x%s"):format(spec[1], tostring(n))
 	elseif name == "BulletMode" then
 		local mode = BULLET_MODES[value] and value or nil

@@ -510,21 +510,25 @@ end
 
 -- ---- who there is to aim at, or see ----
 
+-- The bodies there are, as controller aim assist finds them: an NPC is
+-- its Puppet (tagged AimAssistTarget) hanging off its hull; a player's is
+-- the Puppet under their RawBody. `root` is the whole body, for sight.
 local function aimTargets()
 	local out = {}
-	local npcs = Workspace:FindFirstChild("NPCs")
-	if npcs then
-		for _, m in ipairs(npcs:GetChildren()) do
-			if m:IsA("Model") and (tonumber(m:GetAttribute("Health")) or 1) > 0 then
-				table.insert(out, { model = m })
-			end
+	local function living(model)
+		return model:GetAttribute("Dead") ~= true and (tonumber(model:GetAttribute("Health")) or 1) > 0
+	end
+	for _, model in ipairs(CollectionService:GetTagged("AimAssistTarget")) do
+		if model:IsA("Model") and model:IsDescendantOf(Workspace) and living(model) then
+			table.insert(out, { model = model, root = model.Parent or model })
 		end
 	end
 	for _, other in ipairs(Players:GetPlayers()) do
 		if other ~= plr and other:GetAttribute("Invisible") ~= true then
-			local ok, puppet = pcall(Glacier.PuppetOf, other)
-			if ok and puppet and (tonumber(puppet:GetAttribute("Health")) or 1) > 0 then
-				table.insert(out, { model = puppet, player = other })
+			local body = Workspace:FindFirstChild(other.UserId .. "RawBody")
+			local puppet = body and body:FindFirstChild("Puppet")
+			if puppet and living(puppet) then
+				table.insert(out, { model = puppet, root = body, player = other })
 			end
 		end
 	end
@@ -554,12 +558,12 @@ local function ownIgnore()
 	return ignore
 end
 
-local function canSee(from, part, model)
+local function canSee(from, part, root)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ownIgnore()
 	local hit = Workspace:Raycast(from, part.Position - from, params)
-	return hit == nil or hit.Instance:IsDescendantOf(model)
+	return hit == nil or hit.Instance == root or hit.Instance:IsDescendantOf(root)
 end
 
 -- ---- the aimbot ----
@@ -593,7 +597,7 @@ local function aimbotStep()
 			local dist = d.Magnitude
 			if dist > 1 and dist < (Mods.unfair and 3000 or 600) then
 				local angle = math.acos(math.clamp(look:Dot(d.Unit), -1, 1))
-				local ok = Mods.unfair or (angle < math.rad(30) and canSee(from, part, t.model))
+				local ok = Mods.unfair or (angle < math.rad(30) and canSee(from, part, t.root or t.model))
 				local score = Mods.unfair and dist or angle
 				if ok and score < bestScore then best, bestScore = part, score end
 			end
