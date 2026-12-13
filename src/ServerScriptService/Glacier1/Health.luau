@@ -277,6 +277,14 @@ function Health.Damage(model, amount, opts)
 
 	local damage = amount * mult
 
+	-- A body's own take of a GUN's damage (GunDamageTaken, a game mode's:
+	-- Zombies' zombies take 4.5 times, as Call of Duty's guns hit them):
+	-- rounds only -- a weapon's shot, never a knife or a blast.
+	if type(opts.stats) == "table" and opts.cause ~= "melee" and opts.cause ~= "explosion" then
+		local gun = tonumber(model:GetAttribute("GunDamageTaken"))
+		if gun then damage = damage * math.max(gun, 0) end
+	end
+
 	-- ---- range falloff ----
 	local stats = opts.stats
 	if stats and stats.falloffStart and opts.distance then

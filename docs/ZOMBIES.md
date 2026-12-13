@@ -59,6 +59,7 @@ way, the main menu is the usual one again.
 | Starting Round | `sv_zombies_start_round` | 1 |
 | Starting Points | `sv_zombies_start_points` | 500 |
 | Zombie Health | `sv_zombies_health` | x1 |
+| Gun Damage | `sv_zombies_gun_damage` | x4.5 |
 | Zombies At Once | `sv_zombies_max_alive` | 24 |
 | Time Between Rounds | `sv_zombies_break` | 12 s |
 | Power | `sv_zombies_power_start` | find the switch |
@@ -102,6 +103,12 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
 - **Melee** (V, R3 on a controller) does 150 here, so a zombie
   dies to one swing on round 1, two on round 2, three on round 3.
+  **Guns** hit zombies 4.5 times as hard as they hit players
+  (`sv_zombies_gun_damage`, Gun Damage in the lobby; the engine's
+  `GunDamageTaken` on each zombie), as Call of Duty's guns do: the base
+  guns are made for players' 100 health. An M4A1 (22) does 99 a body shot,
+  so a round 11 zombie (~1140) takes about 12 body shots or 3 to the head;
+  an AK-47 about 8; a pistol 2 on round 1, or 1 to the head.
 - **Going down.** With a teammate (another player, or the companion below),
   a lethal hit puts you **down** instead: you lie on your back with your
   gun and crawl, the zombies leave you be, and you lose your perks. A red
@@ -585,6 +592,7 @@ named `Egg...`, to replace with your own models.
 | `sv_zombies_health_start` | 150 | health on round 1 |
 | `sv_zombies_health_add` | 100 | more each round, rounds 2-9 |
 | `sv_zombies_health_mult` | 1.1 | times this each round from round 10 |
+| `sv_zombies_gun_damage` | 4.5 | guns hit zombies this many times their damage against players (not the knife or grenades) |
 | `sv_zombies_health_cap` | 0 | the most it gets to (0: no cap) |
 | `sv_zombies_health` | 1 | all of it, as a share |
 

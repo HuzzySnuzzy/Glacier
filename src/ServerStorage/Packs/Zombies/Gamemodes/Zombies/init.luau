@@ -116,6 +116,11 @@ Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' heal
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
 Config.Define("sv_zombies_health_start", 150, FLAG)
+-- GUNS AGAINST ZOMBIES: a gun's damage (made for players' 100 health) times
+-- this, as Call of Duty's guns hit its zombies -- an M4A1's 22 is 99, so a
+-- round 11 zombie (~1140) takes about 12 body shots or 3 to the head. The
+-- knife and grenades are left as they are.
+Config.Define("sv_zombies_gun_damage", 4.5, FLAG)
 Config.Define("sv_zombies_health_add", 100, FLAG)
 Config.Define("sv_zombies_health_mult", 1.1, FLAG)
 Config.Define("sv_zombies_health_cap", 0, FLAG)
@@ -147,6 +152,8 @@ local RULES = {
 		desc = "Health comes back after a few seconds without being hurt." },
 	{ key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
 		desc = "With a teammate, a lethal hit puts you down to be revived instead of out." },
+	{ key = "sv_zombies_gun_damage", label = "Gun Damage", choices = { 1, 3, 4.5, 6, 8 }, fmt = "x",
+		desc = "How hard guns hit zombies, times their damage against players. 4.5: an M4A1 takes about 12 body shots on round 11." },
 	{ key = "sv_zombies_bleedout", label = "Bleed-Out Time", choices = { 15, 30, 45, 60, 90 }, fmt = "s",
 		desc = "Seconds a downed player lasts before they bleed out." },
 	{ key = "sv_zombies_revive_time", label = "Revive Time", choices = { 1, 2, 3, 5 }, fmt = "s",
@@ -1154,6 +1161,8 @@ local function spawnZombie()
 	-- zombies take no less there (the engine's CS legs take 0.75).
 	puppet:SetAttribute("HitMult_leg", 1)
 	puppet:SetAttribute("HitMult_arm", 1)
+	-- Guns hit them harder than they hit players (sv_zombies_gun_damage).
+	puppet:SetAttribute("GunDamageTaken", math.max(tonumber(Config.Get("sv_zombies_gun_damage")) or 4.5, 0))
 	local hum = puppet:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.MaxHealth = hp
