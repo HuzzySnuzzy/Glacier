@@ -1667,6 +1667,59 @@
    }
   },
   {
+   "name": "PlayerOnlyClip_CabinetNook",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2,
+     12,
+     3.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -18.5,
+       6,
+       12.75
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.5098,
+     0.5882,
+     1.0
+    ],
+    "Material": "SmoothPlastic",
+    "Transparency": 1,
+    "CastShadow": false,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "PlayerOnlyClip"
+     ]
+    }
+   }
+  },
+  {
    "name": "ZSpawn_OfficeNorth",
    "className": "Part",
    "properties": {
@@ -1831,7 +1884,8 @@
     }
    },
    "attributes": {
-    "Zone": "Start"
+    "Zone": "Start",
+    "Window": "Window_OfficeWest"
    }
   },
   {
@@ -1887,7 +1941,8 @@
     }
    },
    "attributes": {
-    "Zone": "Start"
+    "Zone": "Start",
+    "Window": "Window_OfficeNorth,Window_OfficeWest"
    }
   },
   {
@@ -3199,6 +3254,218 @@
     "Material": "WoodPlanks",
     "TopSurface": "Smooth",
     "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "PlayerOnlyClip_TruckRoof",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     8,
+     8,
+     16
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       40,
+       11,
+       -14
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.5098,
+     0.5882,
+     1.0
+    ],
+    "Material": "SmoothPlastic",
+    "Transparency": 1,
+    "CastShadow": false,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "PlayerOnlyClip"
+     ]
+    }
+   }
+  },
+  {
+   "name": "NPCClip_Truck",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     10,
+     7,
+     18
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       40,
+       3.5,
+       -14
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.92,
+     0.92,
+     0.92
+    ],
+    "Material": "SmoothPlastic",
+    "Transparency": 1,
+    "CastShadow": false,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "NPCClip"
+     ]
+    }
+   }
+  },
+  {
+   "name": "NPCClip_Pallets",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     8,
+     4,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       66,
+       2,
+       -12
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.92,
+     0.92,
+     0.92
+    ],
+    "Material": "SmoothPlastic",
+    "Transparency": 1,
+    "CastShadow": false,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "NPCClip"
+     ]
+    }
+   }
+  },
+  {
+   "name": "NPCClip_Barrel",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     4,
+     5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       30,
+       2,
+       22
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.92,
+     0.92,
+     0.92
+    ],
+    "Material": "SmoothPlastic",
+    "Transparency": 1,
+    "CastShadow": false,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "NPCClip"
+     ]
+    }
    }
   },
   {

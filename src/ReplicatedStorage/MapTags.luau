@@ -20,7 +20,14 @@
 --                 { name, type = "string" | "number" | "boolean" | "vector",
 --                   options = { ... } (a fixed set of values),
 --                   default = (set when the tag is added),
---                   required = true (Check flags it missing), help }
+--                   required = true (Check flags it missing), help,
+--                   link = "<tag>" (it names things carrying that tag, by
+--                     their Name: the Tag tab offers their names to pick
+--                     from, the debug view draws a line to each, Check
+--                     flags a name that matches none),
+--                   list = true (several, comma separated),
+--                   nearest = true (left empty, the nearest one is used --
+--                     the debug view draws that line dimmer) }
 --   behavior    true: the thing can carry a Behavior module the engine runs
 --               (ReplicatedStorage.PropBehavior); the plugin offers to add one
 --
@@ -90,9 +97,9 @@ return {
 		classes = { "BasePart", "Model" },
 	},
 	{
-		name = "PlayerClip",
-		label = "Player clip",
-		help = "A wall only players bump into: NPCs walk through it, and rounds, the camera, ragdolls and dropped things pass through it (on a Model or Folder, every part of it). Make it invisible yourself (Transparency 1). As Source's playerclip.",
+		name = "PlayerOnlyClip",
+		label = "Player-only clip",
+		help = "A wall only players bump into: NPCs walk through it, and rounds, the camera, ragdolls and dropped things pass through it (on a Model or Folder, every part of it). Make it invisible yourself (Transparency 1). As Source's playerclip. (A prop's PlayerClip brush is different: it stops NPCs too.)",
 		system = "Movement",
 		classes = { "BasePart", "Model", "Folder" },
 	},

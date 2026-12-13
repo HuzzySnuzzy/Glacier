@@ -20,7 +20,7 @@ pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, MOVE)
 pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, SKIP, MOVE, false)
 
 --=====================================================================
--- CLIPS (MoveShapes): PlayerClip and NPCClip, by tag
+-- CLIPS (MoveShapes): PlayerOnlyClip and NPCClip, by tag
 --=====================================================================
 local NPC_MOVE = MoveShapes.NPC_MOVE_GROUP
 local PCLIP, NCLIP = MoveShapes.PLAYER_CLIP_GROUP, MoveShapes.NPC_CLIP_GROUP
@@ -66,7 +66,7 @@ local function clipPart(part, tag)
 		mod.Parent = part
 	end
 	if tag == MoveShapes.PLAYER_CLIP_TAG then
-		mod.Label = "PlayerClip"
+		mod.Label = "PlayerOnlyClip"
 		mod.PassThrough = true
 	else
 		mod.Label = "NPCClip"

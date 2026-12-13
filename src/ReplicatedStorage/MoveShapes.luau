@@ -30,7 +30,7 @@ MoveShapes.MOVE_GROUP = "GlacierMovement"
 MoveShapes.MARK = "GlacierNoMove"   -- attribute on a part put in SKIP_GROUP here
 
 -- CLIPS, as Source has them (MoveShapesServer, tags of the same name): a
--- part tagged PlayerClip stops players and nothing else -- NPCs walk through
+-- part tagged PlayerOnlyClip stops players and nothing else -- NPCs walk through
 -- it, rounds fly through it, the camera sees through it; one tagged NPCClip
 -- stops NPCs and nothing else. Each is in a group of its own that only one
 -- side's movement queries meet: players ask as MOVE_GROUP, NPCs as
@@ -38,7 +38,10 @@ MoveShapes.MARK = "GlacierNoMove"   -- attribute on a part put in SKIP_GROUP her
 MoveShapes.NPC_MOVE_GROUP = "GlacierNPCMovement"
 MoveShapes.PLAYER_CLIP_GROUP = "GlacierPlayerClip"
 MoveShapes.NPC_CLIP_GROUP = "GlacierNPCClip"
-MoveShapes.PLAYER_CLIP_TAG = "PlayerClip"
+-- (Not "PlayerClip": that is a prop's collision brush -- the tag Dev Tools
+-- puts on them for its debug view, with the PlayerClip attribute -- which
+-- stops players and NPCs alike and lets rounds through.)
+MoveShapes.PLAYER_CLIP_TAG = "PlayerOnlyClip"
 MoveShapes.NPC_CLIP_TAG = "NPCClip"
 
 -- `params` (RaycastParams or OverlapParams) asking as the movement does --

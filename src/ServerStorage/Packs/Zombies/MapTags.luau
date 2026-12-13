@@ -13,10 +13,14 @@ return {
 	{
 		name = "ZombieSpawn",
 		label = "Zombie spawn",
-		help = "Where zombies come from, out of sight beyond a window. Hidden when the match starts.",
+		help = "Where zombies come from, out of sight beyond a window. Its zombies go to its window (Window), tear the boards off and climb in. Hidden when the match starts.",
 		system = "Zombies",
 		classes = { "BasePart" },
-		attributes = { ZONE },
+		attributes = {
+			ZONE,
+			{ name = "Window", type = "string", link = "ZombieWindow", list = true, nearest = true,
+				help = "The barricade(s) its zombies attack: ZombieWindow names, comma separated (each zombie picks one). Empty: the nearest window. Dev Tools' debug view (Links) draws a line from each spawn to its window." },
+		},
 	},
 	{
 		name = "ZombieWindow",

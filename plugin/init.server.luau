@@ -173,7 +173,57 @@ local function attributeEditor(parent, attr, insts)
 	local row = UI.Row(parent)
 	UI.Label(row, attr.name, { width = UDim.new(0, 104), color = nameColor })
 
-	if attr.options then
+	if attr.link then
+		-- Names things tagged attr.link: a button per one in the map (a list
+		-- toggles each in or out), and one to clear it (the nearest, when
+		-- the tag uses that). The debug view's Links draw where it points.
+		local have, chosen = {}, Attributes.LinkNames(attr, (not mixed) and value or nil)
+		for _, name in ipairs(chosen) do have[name] = true end
+		local shown = "(not set)"
+		if mixed then
+			shown = "mixed"
+		elseif #chosen > 0 then
+			shown = table.concat(chosen, ", ")
+		elseif attr.nearest then
+			shown = "(the nearest)"
+		end
+		UI.Label(row, shown, { width = UDim.new(1, -110), dim = true })
+		local targets = Attributes.LinkTargets(attr)
+		local names = {}
+		for name in pairs(targets) do table.insert(names, name) end
+		table.sort(names)
+		local function setNames(list)
+			local text = #list > 0 and table.concat(list, ",") or nil
+			report(Attributes.Set(insts, attr.name, text), nil, ("%s = %s"):format(attr.name, text or (attr.nearest and "the nearest" or "nothing")))
+			renderTagList()
+		end
+		local grid = UI.Grid(parent, 150, 22)
+		UI.Button(grid, attr.nearest and "Nearest" or "None", function() setNames({}) end,
+			{ active = (not mixed) and #chosen == 0 })
+		for _, name in ipairs(names) do
+			UI.Button(grid, name, function()
+				local list = {}
+				if attr.list then
+					for _, n in ipairs(chosen) do
+						if n ~= name then table.insert(list, n) end
+					end
+					if not have[name] then table.insert(list, name) end
+				elseif not have[name] then
+					list = { name }
+				end
+				setNames(list)
+			end, { active = have[name] == true })
+		end
+		for _, name in ipairs(chosen) do
+			if not targets[name] then
+				UI.Label(parent, ("%q: nothing tagged %s is called that%s"):format(name, attr.link,
+					attr.nearest and " -- the nearest is used" or ""), { color = "ErrorText", small = true })
+			end
+		end
+		if #names == 0 then
+			UI.Label(parent, ("Nothing in the map is tagged %s yet."):format(attr.link), { dim = true, small = true })
+		end
+	elseif attr.options then
 		local shown = "(not set)"
 		if mixed then shown = "mixed" elseif value ~= nil then shown = tostring(value) end
 		UI.Label(row, shown, { width = UDim.new(1, -110), dim = true })

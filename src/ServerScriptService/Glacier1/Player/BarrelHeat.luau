@@ -3,12 +3,12 @@
 -- A GUN GETS HOT. Every shot (yours, another player's, an NPC's: MuzzleFlash
 -- tells this) warms the gun that fired it, and it cools when it stops.
 --
---   SMOKE   after a sustained burst, a thin ribbon of smoke trails off the
---           muzzle once the trigger is let go -- streaming behind the
---           barrel as it moves, wisping as it sits -- longer and thicker
---           the hotter it got (cl_barrel_smoke). A Trail between two
---           attachments at the muzzle; cl_barrel_smoke_trail 0 puffs
---           particles instead, as it used to.
+--   SMOKE   after a sustained burst, a thin ribbon of smoke curls off the
+--           muzzle once the trigger is let go and RISES -- left behind
+--           where the barrel moved, floating up and swaying as it thins --
+--           longer and thicker the hotter it got (cl_barrel_smoke). Points
+--           let go at the muzzle that drift up on their own, joined by
+--           beams; cl_barrel_smoke_trail 0 puffs particles instead.
 --   GLOW    a gun whose module says barrelGlow heats slower and glows from
 --           dull red to orange through a long burst, cooling back over a few
 --           seconds -- an LMG's barrel (cl_barrel_glow):
@@ -29,6 +29,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 
 local BarrelHeat = {}
 
@@ -99,63 +100,131 @@ local function emitterOf(rec)
 	return e
 end
 
--- THE TRAIL: two attachments a hair apart at the muzzle (the ribbon's
--- width), on the part the muzzle attachment is on, and a Trail between.
-local TRAIL_WIDTH = 0.07
+-- THE RIBBON: smoke that rises. While it smokes, a point is let go at the
+-- muzzle every RIBBON_EVERY seconds; each floats up on its own (lift, drag,
+-- a slow sway) and thins as it ages, and a beam joins each to the next --
+-- so the ribbon curls up off the barrel, and where the gun moved it is left
+-- hanging in the air. The newest point stays on the muzzle while it smokes.
+local RIBBON_POINTS = 14
+local RIBBON_EVERY = 0.09     -- seconds between points let go
+local RIBBON_LIFE = 1.3       -- seconds a point lasts, at its thickest
+local RIBBON_LIFT = 3.2       -- studs/s^2 up
+local RIBBON_DRAG = 1.8       -- share of speed lost per second
+local RIBBON_SWAY = 0.35      -- studs/s of sideways drift
+local RIBBON_WIDTH = 0.06     -- at the muzzle; it spreads to 4x
 
-local function trailOf(rec)
-	if rec.trail and rec.trail.Parent and rec.a0 and rec.a0.Parent then return rec.trail end
-	local att = rec.att
-	local part = att and att.Parent
-	if not (part and part:IsA("BasePart")) then return nil end
-	local a0 = Instance.new("Attachment")
-	a0.Name = "BarrelSmoke0"
-	a0:SetAttribute(MARK, true)
-	a0.Position = att.Position
-	a0.Parent = part
-	local a1 = Instance.new("Attachment")
-	a1.Name = "BarrelSmoke1"
-	a1:SetAttribute(MARK, true)
-	a1.Position = att.Position + Vector3.new(0, TRAIL_WIDTH, 0)
-	a1.Parent = part
-	local t = Instance.new("Trail")
-	t.Name = "BarrelSmoke"
-	t:SetAttribute(MARK, true)
-	t.Attachment0, t.Attachment1 = a0, a1
-	t.Texture = SMOKE_TEXTURE
-	t.TextureMode = Enum.TextureMode.Stretch
-	t.FaceCamera = true
-	t.LightEmission = 0
-	t.LightInfluence = 1
-	t.Color = ColorSequence.new(Color3.fromRGB(214, 214, 214))
-	-- Thin at the muzzle, spreading as it goes.
-	t.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.5, 2.6),
-		NumberSequenceKeypoint.new(1, 4.5),
-	})
-	t.MinLength = 0.01
-	t.Lifetime = 1
-	t.Enabled = false
-	t.Parent = part
-	rec.trail, rec.a0, rec.a1, rec.base = t, a0, a1, att.Position
-	return t
+local function ribbonOf(rec)
+	if rec.ribbon then return rec.ribbon end
+	local terrain = workspace.Terrain
+	local r = { pts = {}, atts = {}, beams = {}, gen = 0, acc = 0 }
+	for i = 1, RIBBON_POINTS do
+		local a = Instance.new("Attachment")
+		a.Name = "BarrelSmoke"
+		a:SetAttribute(MARK, true)
+		a.Parent = terrain
+		r.atts[i] = a
+	end
+	for i = 1, RIBBON_POINTS - 1 do
+		local b = Instance.new("Beam")
+		b.Name = "BarrelSmoke"
+		b:SetAttribute(MARK, true)
+		b.Attachment0, b.Attachment1 = r.atts[i], r.atts[i + 1]
+		b.Texture = SMOKE_TEXTURE
+		b.TextureMode = Enum.TextureMode.Stretch
+		b.FaceCamera = true
+		b.Segments = 1
+		b.LightEmission = 0
+		b.LightInfluence = 1
+		b.Color = ColorSequence.new(Color3.fromRGB(214, 214, 214))
+		b.Enabled = false
+		b.Parent = terrain
+		r.beams[i] = b
+	end
+	rec.ribbon = r
+	return r
 end
 
--- How much of it there is (0..1): the ribbon's opacity and length.
-local function shadeTrail(rec, k)
-	local t = rec.trail
-	if not t then return end
-	local q = math.floor(k * 20 + 0.5) / 20
-	if rec.shade == q then return end
-	rec.shade = q
-	local start = 1 - (0.2 + 0.45 * q)
-	t.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, math.clamp(start + 0.15, 0, 1)),
-		NumberSequenceKeypoint.new(0.15, start),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	t.Lifetime = 0.45 + 1.1 * q
+local function freePoint(pos, life, gen)
+	return {
+		pos = pos,
+		vel = Vector3.new((math.random() - 0.5) * 0.3, 0.35 + math.random() * 0.25, (math.random() - 0.5) * 0.3),
+		age = 0, life = life, gen = gen, seed = math.random() * 10,
+	}
+end
+
+-- One step: `emit` whether it is smoking now, `k` how much (0..1), `muzzle`
+-- the muzzle's world position (nil: the gun has none to come out of).
+local function stepRibbon(rec, dt, emit, k, muzzle)
+	local r = ribbonOf(rec)
+	local pts = r.pts
+	local life = RIBBON_LIFE * (0.45 + 0.55 * k)
+	emit = emit and muzzle ~= nil
+	local head = pts[1]
+	if emit then
+		if not (head and head.pinned) then
+			r.gen = r.gen + 1
+			table.insert(pts, 1, { pos = muzzle, vel = Vector3.zero, age = 0, life = life, gen = r.gen, pinned = true, seed = 0 })
+			r.acc = 0
+		end
+		pts[1].pos = muzzle
+		r.acc = r.acc + dt
+		while r.acc >= RIBBON_EVERY do
+			r.acc = r.acc - RIBBON_EVERY
+			table.insert(pts, 2, freePoint(muzzle, life, r.gen))
+		end
+	elseif head and head.pinned then
+		-- Let go: the last of it floats off with the rest.
+		head.pinned = false
+		head.vel = Vector3.new(0, 0.4, 0)
+		head.life = life
+	end
+	local now = GameClock.Now()
+	for i = #pts, 1, -1 do
+		local p = pts[i]
+		if not p.pinned then
+			p.age = p.age + dt
+			if p.age >= p.life or i > RIBBON_POINTS then
+				table.remove(pts, i)
+			else
+				local sway = Vector3.new(math.sin(now * 1.3 + p.seed), 0, math.cos(now * 1.1 + p.seed * 1.7)) * RIBBON_SWAY
+				p.vel = (p.vel + Vector3.new(0, RIBBON_LIFT * dt, 0)) * math.max(1 - RIBBON_DRAG * dt, 0)
+				p.pos = p.pos + (p.vel + sway * math.min(p.age * 2, 1)) * dt
+			end
+		end
+	end
+
+	-- Drawn: each point's attachment where it is, a beam to the next one let
+	-- go in the same breath, thicker and fainter as it ages.
+	local base = 1 - (0.2 + 0.45 * k)
+	local function fade(p)
+		local f = p.pinned and 0 or math.clamp(p.age / p.life, 0, 1)
+		return f, math.clamp(base + (1 - base) * f + (p.pinned and 0.12 or 0), 0, 1)
+	end
+	for i, a in ipairs(r.atts) do
+		local p = pts[i]
+		if p then a.WorldPosition = p.pos end
+	end
+	for i, b in ipairs(r.beams) do
+		local p0, p1 = pts[i], pts[i + 1]
+		local on = p0 ~= nil and p1 ~= nil and p0.gen == p1.gen
+		if on then
+			local f0, t0 = fade(p0)
+			local f1, t1 = fade(p1)
+			b.Width0 = RIBBON_WIDTH * (1 + 3 * f0)
+			b.Width1 = RIBBON_WIDTH * (1 + 3 * f1)
+			b.Transparency = NumberSequence.new(t0, t1)
+		end
+		if b.Enabled ~= on then b.Enabled = on end
+	end
+	return #pts > 0
+end
+
+local function dropRibbon(rec)
+	local r = rec.ribbon
+	if not r then return end
+	for _, b in ipairs(r.beams) do b:Destroy() end
+	for _, a in ipairs(r.atts) do a:Destroy() end
+	rec.ribbon = nil
 end
 
 local function glowPartsOf(rec, gun)
@@ -200,15 +269,13 @@ end
 
 local function drop(gun, rec)
 	if rec.emitter then rec.emitter:Destroy() end
-	for _, inst in ipairs({ rec.trail, rec.a0, rec.a1 }) do
-		if inst then inst:Destroy() end
-	end
+	dropRibbon(rec)
 	if gun.Parent then setGlow(rec, gun, 0) end
 	guns[gun] = nil
 end
 
 function BarrelHeat.Update(dt)
-	dt = math.max(dt or 0, 0)
+	dt = GameClock.Delta(math.max(dt or 0, 0))
 	local now = os.clock()
 	local smokeOn = Config.Values.cl_barrel_smoke ~= false
 	local glowOn = Config.Values.cl_barrel_glow ~= false
@@ -226,22 +293,13 @@ function BarrelHeat.Update(dt)
 			local k = math.clamp((rec.smoke - 0.25) / 0.75, 0, 1)
 			if Config.Values.cl_barrel_smoke_trail ~= false then
 				if rec.emitter then rec.emitter.Rate = 0 end
-				local t = (want or rec.trail) and trailOf(rec)
-				if t then
-					t.Enabled = want
-					if want then
-						shadeTrail(rec, k)
-						-- A drift at the muzzle, so a gun held still still
-						-- draws a wisp (a trail only draws as it moves).
-						rec.phase = (rec.phase or math.random() * 10) + dt
-						local p = rec.phase
-						local drift = Vector3.new(math.sin(p * 2.3) * 0.035, math.sin(p * 1.7) * 0.03 + 0.02, math.cos(p * 2.9) * 0.035)
-						rec.a0.Position = rec.base + drift
-						rec.a1.Position = rec.base + drift + Vector3.new(0, TRAIL_WIDTH, 0)
-					end
+				if want or rec.ribbon then
+					local att = rec.att
+					local muzzle = att and att.Parent and att:IsDescendantOf(workspace) and att.WorldPosition or nil
+					if not stepRibbon(rec, dt, want, k, muzzle) and not want then dropRibbon(rec) end
 				end
 			else
-				if rec.trail then rec.trail.Enabled = false end
+				dropRibbon(rec)
 				local e = (want or rec.emitter) and emitterOf(rec)
 				if e then e.Rate = want and (3 + 20 * k) or 0 end
 			end

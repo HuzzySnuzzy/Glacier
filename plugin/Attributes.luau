@@ -5,6 +5,8 @@
 -- values. Studio's Properties panel edits attributes too; what this adds is
 -- knowing which ones a tag wants, what goes in them, and what each does.
 
+local CollectionService = game:GetService("CollectionService")
+
 local History = require(script.Parent.History)
 
 local Attributes = {}
@@ -76,6 +78,30 @@ local function typeName(attr)
 	return "string"
 end
 
+-- A link attribute's value (MapTags `link`) as the names it holds, in order.
+function Attributes.LinkNames(attr, value)
+	local out = {}
+	if type(value) ~= "string" then return out end
+	local pattern = attr.list and "[^,]+" or ".+"
+	for name in string.gmatch(value, pattern) do
+		name = string.match(name, "^%s*(.-)%s*$")
+		if name ~= "" then table.insert(out, name) end
+	end
+	return out
+end
+
+-- The things in the map a link attribute can name: [name] = { inst, ... }.
+function Attributes.LinkTargets(attr)
+	local byName = {}
+	for _, inst in ipairs(CollectionService:GetTagged(attr.link)) do
+		if inst:IsDescendantOf(workspace) and not inst:IsDescendantOf(workspace.CurrentCamera) then
+			byName[inst.Name] = byName[inst.Name] or {}
+			table.insert(byName[inst.Name], inst)
+		end
+	end
+	return byName
+end
+
 -- What is wrong with one thing's attributes for this tag, as sentences, and
 -- whether any of it is an error (a required one missing) rather than a slip.
 function Attributes.Problems(def, inst)
@@ -96,6 +122,14 @@ function Attributes.Problems(def, inst)
 			end
 			if not found then
 				table.insert(out, ("%s is %q, not one of %s"):format(attr.name, tostring(v), table.concat(attr.options, ", ")))
+			end
+		elseif attr.link then
+			local targets = Attributes.LinkTargets(attr)
+			for _, name in ipairs(Attributes.LinkNames(attr, v)) do
+				if not targets[name] then
+					table.insert(out, ("%s names %q, but nothing tagged %s is called that%s"):format(
+						attr.name, name, attr.link, attr.nearest and " -- the nearest is used" or ""))
+				end
 			end
 		end
 	end

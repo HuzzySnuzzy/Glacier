@@ -57,6 +57,9 @@ local function normalize(entry, group)
 					default = a.default,
 					required = a.required == true,
 					help = a.help,
+					link = type(a.link) == "string" and a.link or nil,
+					list = a.list == true,
+					nearest = a.nearest == true,
 				})
 			end
 		end

@@ -105,7 +105,12 @@ other side. The gap stays solid for players: nobody climbs out.
 
 Which window: a spawn's `Window` attribute names it (`Window1`, or
 `Window1,Window2` for a choice of two), else the spawn uses its nearest
-window. A zombie that can't reach its window within a minute is sent back
+window. In Dev Tools, select a spawn: the Tag tab lists every
+`ZombieWindow` in the map as a button (click to add or take one out;
+**Nearest** clears it), and the debug view's **Links** draws a pink line
+from each spawn to its window(s), a dimmer one to the nearest when it names
+none, labels every window with its name, and shows a name that matches no
+window in red (Check flags it too). A zombie that can't reach its window within a minute is sent back
 and spawns again. A map with no windows has zombies come straight for you.
 
 Boards go across the window part's widest side and up its tallest, however
@@ -135,7 +140,14 @@ stand outside it to tear the boards and land inside it when they climb in.
 **Zombies_Depot** has three areas: the office (start: a pistol and a rifle
 on the walls), the yard behind a 750-point door (two perks, two guns) and
 the workshop behind a 1250-point door (the power switch, four perks, the
-LMG). Every part is a box to dress later. Its wall buys name the Base
+LMG). Every part is a box to dress later. Two of its spawns name their
+windows (`ZSpawn_OfficeNorthWest` picks between the north and west office
+windows, `ZSpawn_OfficeWest` the west one); the rest use their nearest. It
+has clips to try (invisible; Dev Tools' debug view draws them): a
+**player-only clip** filling the nook behind the office cabinet and over
+the truck's roof (players can't camp there; zombies walk through), and
+**NPC clips** a stud out round the truck, the pallets and the barrel (zombies
+walk round them instead of snagging; players walk through). Its wall buys name the Base
 pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`). A gun that isn't
 installed reads "(not installed)" and can't be bought.
 

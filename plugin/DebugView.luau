@@ -17,12 +17,22 @@
 --                 colour of its own, so two regions on one grid match);
 --                 breakers, generators and emergency lights, and the grid
 --                 each is on; "needs power" on doors, buttons and triggers.
+--   LINKS         an attribute that names other tagged things (a MapTags
+--                 `link`, like a zombie spawn's Window): a line from each to
+--                 what it names (pink), or dimmer to the nearest when it
+--                 names none; each named thing labelled with its name; a
+--                 name that matches nothing, in red.
+--   CLIPS         prop brushes (PlayerClip, teal), player-only clips
+--                 (PlayerOnlyClip, blue), NPC clips (NPCClip, white).
 --
 -- Worked out here from the attributes, as the engine works them out
 -- (ReplicatedStorage.Movers) -- not by requiring the engine, whose clock
 -- would start writing to the place while you edit it.
 
 local CollectionService = game:GetService("CollectionService")
+
+local Registry = require(script.Parent.Registry)
+local Attributes = require(script.Parent.Attributes)
 
 local DebugView = {}
 
@@ -37,7 +47,10 @@ DebugView.CATEGORIES = {
 	{ key = "water", label = "Water", colour = Color3.fromRGB(70, 140, 255) },
 	{ key = "saved", label = "Saved state", colour = Color3.fromRGB(255, 235, 170) },
 	{ key = "power", label = "Power grids", colour = Color3.fromRGB(190, 120, 255) },
-	{ key = "clips", label = "Player clips", colour = Color3.fromRGB(120, 255, 210) },
+	{ key = "links", label = "Links", colour = Color3.fromRGB(255, 120, 220) },
+	{ key = "clips", label = "Prop brushes", colour = Color3.fromRGB(120, 255, 210) },
+	{ key = "pclips", label = "Player-only clips", colour = Color3.fromRGB(130, 150, 255) },
+	{ key = "nclips", label = "NPC clips", colour = Color3.fromRGB(235, 235, 235) },
 }
 
 local COLOURS = {
@@ -50,6 +63,10 @@ local COLOURS = {
 	water = Color3.fromRGB(70, 140, 255),
 	power = Color3.fromRGB(190, 120, 255),
 	clips = Color3.fromRGB(120, 255, 210),
+	link = Color3.fromRGB(255, 120, 220),
+	linkNear = Color3.fromRGB(150, 90, 135),
+	pclips = Color3.fromRGB(130, 150, 255),
+	nclips = Color3.fromRGB(235, 235, 235),
 }
 
 local wires = {}     -- [colour name] = WireframeHandleAdornment
@@ -464,6 +481,99 @@ local function drawLadder(part)
 	arrow(w, c - axis * half, -axis, 1.5)
 end
 
+local function posOf(inst)
+	if inst:IsA("BasePart") then return inst.Position end
+	if inst:IsA("Model") then return inst:GetPivot().Position end
+	if inst:IsA("Attachment") then return inst.WorldPosition end
+	local part = inst:FindFirstChildWhichIsA("BasePart", true)
+	return part and part.Position or nil
+end
+
+-- Every tag's link attributes (MapTags `link`): a line from each tagged thing
+-- to what it names, or (dimmer) to the nearest when it names none and the
+-- tag uses the nearest.
+local function drawLinks(wanted)
+	local ok, defs = pcall(Registry.Definitions)
+	if not ok then return end
+	for _, def in ipairs(defs) do
+		for _, attr in ipairs(def.attributes) do
+			if attr.link and not string.find(def.name, "*", 1, true) then
+				local byName = Attributes.LinkTargets(attr)
+				local all = {}
+				for name, list in pairs(byName) do
+					for _, t in ipairs(list) do
+						if posOf(t) then
+							table.insert(all, t)
+							if not wanted.labels[t] then
+								label(t, name, COLOURS.link)
+								wanted.labels[t] = true
+							end
+						end
+					end
+				end
+				for _, inst in ipairs(CollectionService:GetTagged(def.name)) do
+					local from = inWorld(inst) and posOf(inst)
+					if from then
+						local named, missing = {}, {}
+						for _, name in ipairs(Attributes.LinkNames(attr, inst:GetAttribute(attr.name))) do
+							if byName[name] then
+								table.insert(named, name)
+								for _, t in ipairs(byName[name]) do
+									local to = posOf(t)
+									if to and (to - from).Magnitude > 0.1 then
+										arrow(wire("link"), from, (to - from).Unit, (to - from).Magnitude)
+									end
+								end
+							else
+								table.insert(missing, name)
+							end
+						end
+						local text
+						if #named > 0 then
+							text = ("%s: %s"):format(attr.name, table.concat(named, ", "))
+						elseif attr.nearest and #all > 0 then
+							local best, bestD = nil, math.huge
+							for _, t in ipairs(all) do
+								local d = (posOf(t) - from).Magnitude
+								if d < bestD then best, bestD = t, d end
+							end
+							if bestD > 0.1 then
+								local to = posOf(best)
+								arrow(wire("linkNear"), from, (to - from).Unit, bestD)
+							end
+							text = ("%s: nearest (%s)"):format(attr.name, best.Name)
+						else
+							text = ("%s: nothing"):format(attr.name)
+						end
+						if #missing > 0 then
+							text = text .. (" -- NO %s CALLED %s"):format(attr.link, table.concat(missing, ", "))
+						end
+						if not wanted.labels[inst] then
+							label(inst, text, #missing > 0 and COLOURS.locked or COLOURS.link)
+							wanted.labels[inst] = true
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function drawClipTag(tag, colourName)
+	local w = wire(colourName)
+	for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+		if inWorld(inst) then
+			if inst:IsA("BasePart") then
+				boxLines(w, inst.CFrame, inst.Size)
+			else
+				for _, d in ipairs(inst:GetDescendants()) do
+					if d:IsA("BasePart") then boxLines(w, d.CFrame, d.Size) end
+				end
+			end
+		end
+	end
+end
+
 -- `cats`: [key] = false for what is switched off (CATEGORIES); all on when nil.
 function DebugView.Sync(parent, on, catsOff)
 	folder = parent
@@ -522,6 +632,9 @@ function DebugView.Sync(parent, on, catsOff)
 				if inWorld(part) and part:IsA("BasePart") then boxLines(wire("clips"), part.CFrame, part.Size) end
 			end
 		end
+		if cats.pclips then drawClipTag("PlayerOnlyClip", "pclips") end
+		if cats.nclips then drawClipTag("NPCClip", "nclips") end
+		if cats.links then drawLinks(wanted) end
 	end
 	for mover, ghost in pairs(ghosts) do
 		if not wanted.ghosts[mover] then
