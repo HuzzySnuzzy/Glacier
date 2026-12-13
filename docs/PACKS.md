@@ -694,8 +694,7 @@ The Entropy Station pack (`src/ServerStorage/Packs/Entropy_Station/`,
 [ENTROPY_STATION.md](ENTROPY_STATION.md)) is a complete example. The Zombies
 pack ([ZOMBIES.md](ZOMBIES.md)) is the other kind: its rules are a **game
 mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
-button (`Glacier.OpenPacks("Zombies")`: the engine's Packs page, on its
-mode).
+(the screen before a game, in place of the main menu: `Glacier.CoverMenu`).
 
 ### Hooks a system can pull on
 
@@ -721,6 +720,12 @@ mode).
 - **`Glacier.AddMenuButton(text, onClick, order)`** (client): a button in
   the main menu under Options, for your pack's own page; `Glacier.MenuOpen()`
   to close the page with the menu. Entropy Station's station page uses it.
+- **`Glacier.CoverMenu(owner, on)`** (client): your own screen IN PLACE of
+  the main menu. The menu keeps the input (the mouse is free and the game
+  keys are off) but shows nothing of itself, and F1 leaves it alone.
+  **`Glacier.OpenSettings()`** opens Options over your screen, and
+  **`Glacier.SettingsOpen()`** says whether it is up. Draw your screen at a
+  DisplayOrder under 50 so Options lands on top. The Zombies lobby does this.
 - **`Glacier.ChatSystem(text, [players])`**: a grey line in chat, with ^
   codes ("^3Round 5^9 begins"), to everyone or to some. Never for text a
   player typed: that would skip Roblox's filter.

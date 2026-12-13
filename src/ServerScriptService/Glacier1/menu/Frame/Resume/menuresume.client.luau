@@ -154,11 +154,19 @@ local function shadowWords(on)
 	end
 end
 
+-- COVERED (Glacier.CoverMenu): a pack's own screen stands in for this one --
+-- the Zombies lobby before a game starts. The menu still holds the input
+-- and opens Options over that screen, but shows none of itself, and F1
+-- leaves it be.
+local function covered()
+	return gui:GetAttribute("Covered") == true
+end
+
 local function syncBackdrop()
 	local blurred = (tonumber(Config.cl_menu_blur) or 0) > 0
 	local circling = Config.cl_menu_cinematic ~= false
 	local plain = not blurred and not circling
-	backdrop.Visible = plain
+	backdrop.Visible = plain and not covered()
 	shadowWords(not plain)
 end
 Config.OnChange("cl_menu_blur", syncBackdrop)
@@ -263,7 +271,7 @@ local function open(newMode)
 	if closeTween then closeTween:Cancel() closeTween = nil end
 
 	gui.Enabled = true
-	panel.Visible = true
+	panel.Visible = not covered()
 	scale.Scale = 0.97
 	TweenService:Create(scale, OPEN_INFO, { Scale = 1 }):Play()
 end
@@ -370,6 +378,7 @@ local function toggle()
 	-- and a player who dismissed it would be left looking at an empty world
 	-- with no way back except another server event -- which, when the server
 	-- has already said everything it is going to say, never comes.
+	if covered() then return end
 	if gui.Enabled then
 		if syncMode() == "join" then return end
 		close()
@@ -377,6 +386,11 @@ local function toggle()
 		open(syncMode())
 	end
 end
+
+gui:GetAttributeChangedSignal("Covered"):Connect(function()
+	panel.Visible = not covered()
+	syncBackdrop()
+end)
 
 if Input then
 	-- The bind (f1 by default) resolves to this command through the console

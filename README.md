@@ -138,7 +138,8 @@ runs and lets the host or an admin change it:
 Everyone else can only look. A mode that needs a particular kind of map
 says so with `MapTag` (Zombies: `ZombieSpawn`), and only maps with that tag
 are offered. A pack opens the page on its own mode with
-`Glacier.OpenPacks("Zombies")`; that is the Zombies lobby.
+`Glacier.OpenPacks("Zombies")`. The Zombies lobby's GAME MODE line opens it
+too.
 (`Player/PacksPage`, `Glacier1/LobbyServer`.)
 
 **The load screen** (`ReplicatedFirst/LoadScreen`) covers joining until the
@@ -889,6 +890,12 @@ an `Admin` attribute (the scoreboard's ADMIN tag); in code,
 onClick, order)` (client) puts a button under Options, styled like the
 engine's, with Quit moved down; `Glacier.MenuOpen()` says whether the menu
 is up. Entropy Station's is its station page (docs/ENTROPY_STATION.md).
+
+**A pack's own screen in place of the main menu**: `Glacier.CoverMenu(owner,
+on)` (client) keeps the menu holding the input but shows none of it, and F1
+leaves it alone. `Glacier.OpenSettings()` opens Options over your screen, and
+`Glacier.SettingsOpen()` says whether it is up. The Zombies lobby uses all
+three (docs/ZOMBIES.md).
 
 ## Console names
 

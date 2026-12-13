@@ -7,8 +7,9 @@
 --                 or spend floating up beside them -- above the ammo
 --   above them    your perks
 --   over heads    everyone else's name, and the companion's (red when down)
---   the menu      a "Zombies" button: the lobby (the engine's Packs page on
---                 Zombies) -- pick a map, and the host or an admin starts it
+--   the lobby     before a game (and after game over): the Lobby module,
+--                 in place of the main menu -- the map, the custom rules,
+--                 who is here; the host starts it
 --   the middle    round starts and ends, the power coming on, being down,
 --                 game over -- and why a buy was refused, below the crosshair
 -- Everything it shows the server decides; this only draws it.
@@ -95,12 +96,12 @@ local function perkNames()
 end
 
 function Client.Start(ctx)
-	-- THE LOBBY: a "Zombies" button in the main menu opening the engine's
-	-- Packs page on Zombies -- its maps, and Start for the host or an admin.
+	-- THE LOBBY: before a game starts, in place of the main menu.
 	task.spawn(function()
-		local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
-		local ok, why = pcall(G.AddMenuButton, "Zombies", function() G.OpenPacks("Zombies") end, 15)
-		if not ok then warn("[Zombies] no menu button: " .. tostring(why)) end
+		local ok, why = pcall(function()
+			require(script.Parent:WaitForChild("Lobby")).Start(ctx)
+		end)
+		if not ok then warn("[Zombies] no lobby: " .. tostring(why)) end
 	end)
 
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
@@ -365,7 +366,9 @@ function Client.Start(ctx)
 	local nameAt = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local on = ReplicatedStorage:GetAttribute("ZombiesActive") == true
-		gui.Enabled = on
+		local phase0 = ReplicatedStorage:GetAttribute("ZombiesPhase")
+		-- Not over the lobby: nothing to show until the game starts.
+		gui.Enabled = on and phase0 ~= "lobby" and phase0 ~= "loading"
 		nameAt += dt
 		if nameAt > 0.2 then
 			nameAt = 0

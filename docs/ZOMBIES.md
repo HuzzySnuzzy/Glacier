@@ -6,19 +6,70 @@ brings more of them, and they take more killing. Points for every hit, kill
 and board put back buy guns off the walls, doors into the rest of the map,
 and, once someone throws the power switch, perks.
 
-**The lobby:** the main menu's **Zombies** button opens the engine's Packs
-page on Zombies, listing the maps with zombie spawns. Choose one and press
-Start (twice, to be sure). The host and admins can start it; everyone else
-can only look. From the console:
+**The lobby.** Before a game starts, and again after game over, nobody is on
+the map: everyone sees the Zombies lobby in place of the main menu
+(`Systems/Zombies/Lobby`):
+
+- **Left:** ZOMBIES, and the menu under it.
+  - **START GAME** (the host or an admin). Everyone else sees WAITING FOR
+    HOST.
+  - **MAP:** the maps with zombie spawns.
+  - **CUSTOM RULES** (below).
+  - **GAME MODE** (admins): the engine's Packs page, to play something else.
+  - **OPTIONS:** the engine's settings, opened over the lobby.
+  - **LEAVE GAME.**
+- **Bottom left:** what the highlighted line does.
+- **Right:** who is here, the host marked. The companion soldier is listed
+  when one would come in with a player alone.
+- **Behind it:** an image, `sv_zombies_lobby_image` (an image id; blank
+  leaves it dark).
+
+To get around:
+
+| | Keyboard | Controller | Mouse |
+|---|---|---|---|
+| Choose a line | Up and down arrows | D-pad or stick | Point |
+| Pick it | Enter | A | Click |
+| Go back | Backspace | B | |
+| Change a rule | Left and right | D-pad left and right | Click forward, right-click back |
+
+Everyone sees the same lobby, and only the host and admins can change it.
+On a server with neither in it, anyone can.
+When the host presses Start, everyone in the server goes in together. Picking
+another map loads it first. A player who joins after the start gets the usual
+join screen and comes in when the next round starts. Once the game is under
+way, the main menu is the usual one again.
+
+**Custom rules:**
+
+| Rule | Cvar | Default |
+|---|---|---|
+| Starting Round | `sv_zombies_start_round` | 1 |
+| Starting Points | `sv_zombies_start_points` | 500 |
+| Zombie Health | `sv_zombies_health` | x1 |
+| Zombies At Once | `sv_zombies_max_alive` | 24 |
+| Time Between Rounds | `sv_zombies_break` | 12 s |
+| Power | `sv_zombies_power_start` | find the switch |
+| Health Regeneration | `sv_zombies_regen` | on |
+| Last Stand | `sv_zombies_laststand` | on |
+| Bleed-Out Time | `sv_zombies_bleedout` | 30 s |
+| Revive Time | `sv_zombies_revive_time` | 3 s |
+| Companion Soldier | `sv_zombies_bot` | on |
+| Soldier Leaves The Last Zombie | `sv_zombies_bot_spare_last` | on |
+| Hidden Spawns | `sv_zombies_hidden_spawns` | on |
+
+The lobby steps each rule through a set list of values. The console sets
+any value, and the lobby shows that value too. RESET TO DEFAULTS puts every
+rule back. `sv_zombies_lobby 0` turns the lobby off: the game starts as soon
+as someone joins, as it used to. From the console:
 
 ```
 gamemode Zombies
 ```
 
 It plays on the current map if that map has zombie spawns, else it loads
-`sv_zombies_map` (**Zombies_Depot**, the pack's own). Everyone already
-playing starts with the starting pistol; anyone else gets the join screen.
-The pack ships OFF: nothing loads until it's chosen. On the main menu's
+`sv_zombies_map` (**Zombies_Depot**, the pack's own), then waits in the
+lobby. The pack ships OFF: nothing loads until it's chosen. On the main menu's
 **Packs** page the host installs Zombies, picks a map and presses Start (or
 `pack_load Zombies`). For testing in Studio, tick Dev Tools' Autoload on
 the pack: installed at Play, the server starts Zombies on its own, loading
@@ -293,7 +344,11 @@ and can't be bought.
 
 | Cvar | Default | |
 |---|---|---|
-| `sv_zombies_map` | Zombies_Depot | the map loaded when the current one has no zombie spawns |
+| `sv_zombies_map` | Zombies_Depot | the map loaded when the current one has no zombie spawns; the lobby's MAP sets it |
+| `sv_zombies_lobby` | true | wait in the lobby for the host's Start, and go back there after game over (0: start when someone joins) |
+| `sv_zombies_lobby_image` | (blank) | the lobby's background image id (blank: dark) |
+| `sv_zombies_start_round` | 1 | the round a game starts on |
+| `sv_zombies_power_start` | false | the power on from the start, with no switch to find |
 | `sv_zombies_start_points` | 500 | |
 | `sv_zombies_start_weapon` | glock,USP | the first of these that is installed |
 | `sv_zombies_break` | 12 | seconds between rounds |

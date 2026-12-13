@@ -1,0 +1,693 @@
+-- ModuleScript: Zombies/Lobby -- the screen before a game starts
+--
+-- While the Zombies mode is in its lobby (ReplicatedStorage's ZombiesPhase
+-- "lobby", or "loading" while the host's map comes up), this stands in for
+-- the engine's main menu (Glacier.CoverMenu):
+--
+--   left          ZOMBIES, and the menu under it: START GAME (the host, or
+--                 an admin; WAITING FOR HOST for everyone else), MAP,
+--                 CUSTOM RULES, GAME MODE (admins: the engine's Packs page),
+--                 OPTIONS (the engine's), LEAVE GAME
+--   bottom left   what the highlighted line does
+--   right         who is here, the host marked, and the companion soldier
+--                 when one would come in with a player alone
+--   behind        an image: sv_zombies_lobby_image (blank: dark)
+--
+-- Up and down (arrows, the D-pad or the stick) choose; Enter, A or a click
+-- picks; Backspace or B goes back. On a rule, left and right step its value.
+-- Everyone sees the same lobby; only the host and admins change anything --
+-- each change asks the server (the ZombiesLobby remote), which checks who
+-- is asking and sends everyone the new contents. Once the game starts it
+-- goes, and the usual main menu is back.
+
+local Players           = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService        = game:GetService("RunService")
+local UserInputService  = game:GetService("UserInputService")
+local GuiService        = game:GetService("GuiService")
+local TweenService      = game:GetService("TweenService")
+
+local Lobby = {}
+
+local plr = Players.LocalPlayer
+
+local OWNER = "zombies_lobby"
+
+local BG = Color3.fromRGB(8, 8, 10)
+local TEXT = Color3.fromRGB(240, 240, 240)
+local IDLE = Color3.fromRGB(170, 170, 170)
+local DIM = Color3.fromRGB(92, 92, 96)
+local ACCENT = Color3.fromRGB(255, 146, 38)
+local GOLD = Color3.fromRGB(255, 214, 90)
+local BAD = Color3.fromRGB(255, 96, 84)
+
+local ROW_H = 46
+local LIST_W = 470
+
+local function face(weight)
+	local ok, f = pcall(Font.new, "rbxasset://fonts/families/Oswald.json", weight or Enum.FontWeight.Bold)
+	return ok and f or nil
+end
+local HEAVY = face(Enum.FontWeight.Bold)
+local MEDIUM = face(Enum.FontWeight.Medium)
+
+local function make(class, parent, props)
+	local inst = Instance.new(class)
+	for k, v in pairs(props or {}) do inst[k] = v end
+	inst.Parent = parent
+	return inst
+end
+
+local function text(parent, props)
+	local t = make("TextLabel", parent, {
+		BackgroundTransparency = 1, BorderSizePixel = 0, TextColor3 = TEXT,
+		Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	if props.FontFace == nil and MEDIUM then t.FontFace = MEDIUM end
+	for k, v in pairs(props) do t[k] = v end
+	return t
+end
+
+-- 2500 -> "2,500"
+local function commas(n)
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local function valueText(rule, v)
+	if rule.names then
+		for i, c in ipairs(rule.choices) do
+			if c == v then return rule.names[i] end
+		end
+	end
+	if type(v) == "boolean" then return v and "On" or "Off" end
+	if type(v) == "number" then
+		if rule.fmt == "x" then return "x" .. tostring(v) end
+		if rule.fmt == "s" then return tostring(v) .. "s" end
+		if v == math.floor(v) and math.abs(v) >= 1000 then return commas(v) end
+		return tostring(v)
+	end
+	return tostring(v)
+end
+
+local function imageOf(id)
+	id = tostring(id or "")
+	if id == "" then return "" end
+	if id:match("^%d+$") then return "rbxassetid://" .. id end
+	return id
+end
+
+function Lobby.Start(ctx)
+	local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
+	local Input = nil
+	pcall(function() Input = G.Input end)
+
+	local playerGui = plr:WaitForChild("PlayerGui")
+	local gui = make("ScreenGui", playerGui, {
+		Name = "ZombiesLobby", ResetOnSpawn = false, IgnoreGuiInset = true, Enabled = false,
+		-- Under the menu (50): Options opens over the lobby, from it.
+		DisplayOrder = 49, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
+
+	-- ---- behind ----
+	local back = make("ImageButton", gui, {
+		Name = "Background", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BG, BorderSizePixel = 0,
+		AutoButtonColor = false, Selectable = false, ScaleType = Enum.ScaleType.Crop, Image = "",
+	})
+	local shade = make("Frame", gui, {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
+	})
+	make("UIGradient", shade, {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.45, 0.6), NumberSequenceKeypoint.new(1, 0.75),
+		}),
+	})
+	local floor = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 220),
+		BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
+	})
+	make("UIGradient", floor, {
+		Rotation = 90,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) }),
+	})
+
+	-- ---- the title ----
+	local title = text(gui, {
+		Position = UDim2.fromOffset(60, 52), Size = UDim2.fromOffset(600, 84),
+		Text = "ZOMBIES", TextSize = 82, TextColor3 = TEXT,
+		TextStrokeTransparency = 0.6,
+	})
+	if HEAVY then title.FontFace = HEAVY end
+	local subtitle = text(gui, {
+		Position = UDim2.fromOffset(64, 138), Size = UDim2.fromOffset(600, 24),
+		Text = "CUSTOM GAME", TextSize = 20, TextColor3 = ACCENT,
+	})
+	local heading = text(gui, {
+		Position = UDim2.fromOffset(60, 196), Size = UDim2.fromOffset(LIST_W, 24),
+		Text = "", TextSize = 20, TextColor3 = IDLE,
+	})
+
+	-- ---- the list ----
+	local list = make("Frame", gui, {
+		Position = UDim2.fromOffset(44, 226), Size = UDim2.fromOffset(LIST_W + 16, 520),
+		BackgroundTransparency = 1,
+	})
+	make("UIListLayout", list, { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder })
+	local noRing = make("Frame", gui, { Name = "NoRing", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), Visible = false })
+
+	-- ---- what it does ----
+	local desc = text(gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 60, 1, -78), Size = UDim2.fromOffset(600, 64),
+		Text = "", TextSize = 19, TextColor3 = TEXT, TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+	})
+	local hints = text(gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 60, 1, -36), Size = UDim2.fromOffset(700, 22),
+		Text = "", TextSize = 16, TextColor3 = DIM,
+	})
+	local notice = text(gui, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -130), Size = UDim2.fromOffset(700, 28),
+		Text = "", TextSize = 22, TextColor3 = BAD, TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0.5, TextTransparency = 1,
+	})
+
+	-- ---- who is here ----
+	local side = make("Frame", gui, {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 196), Size = UDim2.fromOffset(380, 460),
+		BackgroundTransparency = 1,
+	})
+	local count = text(side, {
+		Size = UDim2.new(1, 0, 0, 26), Text = "", TextSize = 22, TextColor3 = TEXT,
+	})
+	make("Frame", side, {
+		Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = ACCENT, BorderSizePixel = 0,
+	})
+	local roster = make("Frame", side, {
+		Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1,
+	})
+	make("UIListLayout", roster, { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+
+	local fade = make("Frame", gui, {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
+		BackgroundTransparency = 1, ZIndex = 20,
+	})
+
+	--=================================================================
+	-- STATE
+	--=================================================================
+
+	local remote = nil
+	local state = nil          -- what the server last said (see Zombies' lobbyState)
+	local showing = false
+	local menu = "main"        -- main | maps | rules | quit
+	local cursor = 1
+	local cameFrom = {}        -- [menu] = the main line it was opened from
+	local items = {}
+	local rows = {}
+	local noticeToken = 0
+
+	local function send(...)
+		if remote then remote:FireServer(...) end
+	end
+
+	-- The host and admins -- or anyone, with neither here (the server's rule).
+	local function canChange()
+		if G.IsAdmin(plr) then return true end
+		for _, p in ipairs(Players:GetPlayers()) do
+			if G.IsAdmin(p) then return false end
+		end
+		return true
+	end
+
+	local function mapLabel(name)
+		if state then
+			for _, m in ipairs(state.maps or {}) do
+				if m.name == name then return m.label end
+			end
+		end
+		local label = string.gsub(tostring(name or ""), "^Zombies_", "")
+		label = string.gsub(label, "_", " ")
+		return label
+	end
+
+	local function say(msg, bad)
+		noticeToken += 1
+		local token = noticeToken
+		notice.Text = tostring(msg)
+		notice.TextColor3 = bad and BAD or TEXT
+		notice.TextTransparency = 0
+		task.delay(3, function()
+			if token ~= noticeToken then return end
+			TweenService:Create(notice, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+		end)
+	end
+
+	local function usingPad()
+		local ok, yes = pcall(function() return Input and Input.UsingPad() end)
+		return ok and yes == true
+	end
+
+	-- Something of the engine's is up over the lobby: Options or Packs.
+	local function covered()
+		if G.SettingsOpen() then return true end
+		local packs = playerGui:FindFirstChild("GlacierPacks")
+		return packs ~= nil and packs:IsA("ScreenGui") and packs.Enabled
+	end
+
+	--=================================================================
+	-- THE LINES
+	--=================================================================
+
+	local rebuild -- forward
+
+	local function open(which)
+		cameFrom[which] = cursor
+		menu = which
+		cursor = 1
+		rebuild()
+	end
+
+	local function goBack()
+		if menu == "main" then return end
+		local was = menu
+		menu = "main"
+		cursor = cameFrom[was] or 1
+		rebuild()
+	end
+
+	local function stepRule(rule, step)
+		if not (state and rule) then return end
+		if not canChange() then return say("Only the host can change the rules", true) end
+		local choices = rule.choices or {}
+		if #choices == 0 then return end
+		local at = table.find(choices, rule.value)
+		if not at then
+			-- Set from the console to something not on the list: from the nearest.
+			at = step > 0 and 0 or #choices + 1
+			if type(rule.value) == "number" then
+				for i, c in ipairs(choices) do
+					if type(c) == "number" and c <= rule.value then at = i end
+				end
+			end
+		end
+		local nextAt = ((at - 1 + step) % #choices) + 1
+		rule.value = choices[nextAt]
+		send("rule", rule.key, rule.value)
+		rebuild()
+	end
+
+	local function lines()
+		local out = {}
+		local function add(item) table.insert(out, item) end
+		if not state then
+			add({ text = "CONNECTING", disabled = true, desc = "Asking the server about the game." })
+			return out
+		end
+		local can = canChange()
+		local mapName = state.map ~= "" and state.map or state.current
+		local mapText = mapLabel(mapName)
+
+		if menu == "main" then
+			if state.phase == "loading" then
+				add({ text = "LOADING " .. string.upper(mapText), disabled = true,
+					desc = "The map is coming up. Everyone goes in when it is ready." })
+			elseif can then
+				add({ text = "START GAME", desc = ("Everyone here goes in together, on %s."):format(mapText),
+					press = function()
+						send("start")
+						say("Starting...", false)
+					end })
+			else
+				local host = G.Host()
+				add({ text = "WAITING FOR HOST", disabled = true,
+					desc = ("%s picks the map and the rules, and starts the game."):format(host and host.DisplayName or "The host") })
+			end
+			add({ text = "MAP", value = string.upper(mapText),
+				desc = can and "Choose the map." or "The map the host picked.",
+				press = function() open("maps") end })
+			add({ text = "CUSTOM RULES",
+				desc = can and "Starting round, points, zombie health, the power, the companion and more."
+					or "The rules the host set for this game.",
+				press = function() open("rules") end })
+			if can then
+				add({ text = "GAME MODE", desc = "Another game mode, or more packs: the Packs page.",
+					press = function() pcall(G.OpenPacks, nil) end })
+			end
+			add({ text = "OPTIONS", desc = "Controls, sound, graphics: your own settings.",
+				press = function() pcall(G.OpenSettings) end })
+			add({ text = "LEAVE GAME", desc = "Leave this server.", press = function() open("quit") end })
+
+		elseif menu == "maps" then
+			local maps = state.maps or {}
+			if #maps == 0 then
+				add({ text = "NO ZOMBIES MAPS", disabled = true, desc = "No installed map has zombie spawns (ZombieSpawn)." })
+			end
+			for _, m in ipairs(maps) do
+				local chosen = m.name == mapName
+				add({ text = string.upper(m.label), value = chosen and "SELECTED" or nil, disabled = not can,
+					desc = chosen and ("%s: the game starts here."):format(m.label)
+						or (can and ("Start the game on %s."):format(m.label) or "Only the host picks the map."),
+					press = can and function()
+						state.map = m.name
+						send("map", m.name)
+						goBack()
+					end or nil })
+			end
+
+		elseif menu == "rules" then
+			for _, rule in ipairs(state.rules or {}) do
+				local def = rule.default ~= nil and (" Usually " .. valueText(rule, rule.default) .. ".") or ""
+				add({ text = string.upper(rule.label), value = valueText(rule, rule.value), rule = rule,
+					disabled = not can, desc = tostring(rule.desc or "") .. def,
+					press = can and function() stepRule(rule, 1) end or nil })
+			end
+			if can then
+				add({ text = "RESET TO DEFAULTS", desc = "Every rule back to how the game usually plays.",
+					press = function()
+						for _, rule in ipairs(state.rules or {}) do rule.value = rule.default end
+						send("reset")
+						rebuild()
+					end })
+			end
+
+		elseif menu == "quit" then
+			add({ text = "LEAVE THE GAME", desc = "You will be taken out of this server.",
+				press = function() plr:Kick("You left the game.") end })
+			add({ text = "STAY", desc = "Back to the lobby.", press = goBack })
+		end
+		return out
+	end
+
+	local HEADINGS = { main = "", maps = "MAP", rules = "CUSTOM RULES", quit = "LEAVE GAME" }
+
+	local function paintRow(i)
+		local row, item = rows[i], items[i]
+		if not (row and item) then return end
+		local hot = i == cursor
+		row.bar.Visible = hot
+		row.label.TextColor3 = item.disabled and (hot and IDLE or DIM) or (hot and TEXT or IDLE)
+		if row.value then
+			row.value.TextColor3 = hot and (item.disabled and IDLE or ACCENT) or DIM
+			if item.rule and hot and not item.disabled then
+				row.value.Text = "<  " .. item.value .. "  >"
+			else
+				row.value.Text = item.value or ""
+			end
+		end
+	end
+
+	local function paint()
+		for i = 1, #rows do paintRow(i) end
+		local item = items[cursor]
+		desc.Text = item and item.desc or ""
+	end
+
+	local function setCursor(i, fromPad)
+		if #items == 0 then return end
+		cursor = math.clamp(i, 1, #items)
+		paint()
+		if not fromPad and rows[cursor] and GuiService.SelectedObject ~= nil then
+			GuiService.SelectedObject = rows[cursor].button
+		end
+	end
+
+	local function press(i)
+		local item = items[i]
+		if not item then return end
+		if item.press then
+			item.press()
+		elseif item.disabled and menu ~= "main" then
+			say(item.desc or "", true)
+		end
+	end
+
+	rebuild = function()
+		local hadPad = GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(gui)
+		for _, row in ipairs(rows) do row.button:Destroy() end
+		rows = {}
+		items = lines()
+		heading.Text = HEADINGS[menu] or ""
+		cursor = math.clamp(cursor, 1, math.max(#items, 1))
+		for i, item in ipairs(items) do
+			local button = make("TextButton", list, {
+				Name = "Line" .. i, LayoutOrder = i, Size = UDim2.fromOffset(LIST_W, ROW_H),
+				BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false,
+				Selectable = true, SelectionImageObject = noRing,
+			})
+			-- Left and right step a rule, and never move the pad's selection.
+			button.NextSelectionLeft = button
+			button.NextSelectionRight = button
+			local bar = make("Frame", button, {
+				Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BorderSizePixel = 0, Visible = false,
+			})
+			make("UIGradient", bar, {
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.78), NumberSequenceKeypoint.new(0.7, 0.92), NumberSequenceKeypoint.new(1, 1),
+				}),
+			})
+			make("Frame", bar, {
+				Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = ACCENT, BorderSizePixel = 0,
+			})
+			local label = text(button, {
+				Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -24, 1, 0),
+				Text = item.text, TextSize = item.rule and 26 or 32, TextColor3 = IDLE,
+			})
+			if HEAVY then label.FontFace = HEAVY end
+			local value = nil
+			if item.value then
+				value = text(button, {
+					AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0.5, 0, 1, 0),
+					Text = item.value, TextSize = 20, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Right,
+				})
+			end
+			local row = { button = button, bar = bar, label = label, value = value }
+			rows[i] = row
+			button.MouseEnter:Connect(function() setCursor(i) end)
+			button.Activated:Connect(function()
+				cursor = i
+				paint()
+				press(i)
+			end)
+			button.MouseButton2Click:Connect(function()
+				if item.rule then stepRule(item.rule, -1) end
+			end)
+		end
+		paint()
+		if hadPad and rows[cursor] then GuiService.SelectedObject = rows[cursor].button end
+	end
+
+	--=================================================================
+	-- WHO IS HERE
+	--=================================================================
+
+	local rosterRows = {}
+	local function rosterRow(i)
+		local r = rosterRows[i]
+		if r then return r end
+		local frame = make("Frame", roster, {
+			LayoutOrder = i, Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.4, BorderSizePixel = 0,
+		})
+		local name = text(frame, {
+			Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -110, 1, 0), Text = "", TextSize = 20,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		local tag = text(frame, {
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(100, 36),
+			Text = "", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		r = { frame = frame, name = name, tag = tag }
+		rosterRows[i] = r
+		return r
+	end
+
+	local function paintRoster()
+		local host = G.Host()
+		local all = Players:GetPlayers()
+		table.sort(all, function(a, b)
+			if (a == host) ~= (b == host) then return a == host end
+			return a.DisplayName:lower() < b.DisplayName:lower()
+		end)
+		local entries = {}
+		for _, p in ipairs(all) do
+			local tag, colour = "", IDLE
+			if p == host then
+				tag, colour = "HOST", GOLD
+			elseif G.IsAdmin(p) then
+				tag, colour = "ADMIN", IDLE
+			end
+			table.insert(entries, { name = p.DisplayName, me = p == plr, tag = tag, colour = colour })
+		end
+		if state and state.bot and #all == 1 then
+			table.insert(entries, { name = tostring(state.botName or "Soldier"), tag = "COMPANION", colour = DIM, bot = true })
+		end
+		local most = state and tonumber(state.maxPlayers) or Players.MaxPlayers
+		count.Text = ("%d PLAYER%s  (%d MAX)"):format(#all, #all == 1 and "" or "S", most)
+		for i, e in ipairs(entries) do
+			local r = rosterRow(i)
+			r.frame.Visible = true
+			r.name.Text = e.name
+			r.name.TextColor3 = e.bot and IDLE or (e.me and TEXT or Color3.fromRGB(205, 205, 205))
+			r.tag.Text = e.tag
+			r.tag.TextColor3 = e.colour
+			r.frame.BackgroundTransparency = e.me and 0.25 or 0.45
+		end
+		for i = #entries + 1, #rosterRows do rosterRows[i].frame.Visible = false end
+	end
+
+	local function paintHints()
+		if usingPad() then
+			hints.Text = "A  select        B  back        D-pad  choose / change"
+		else
+			hints.Text = "Arrows  choose        Enter  select        Backspace  back        Left / Right  change"
+		end
+	end
+
+	local function paintBackground()
+		local image = imageOf(state and state.image)
+		back.Image = image
+		shade.BackgroundTransparency = 0
+		local mapName = state and (state.map ~= "" and state.map or state.current) or nil
+		subtitle.Text = mapName and ("CUSTOM GAME  /  " .. string.upper(mapLabel(mapName))) or "CUSTOM GAME"
+	end
+
+	--=================================================================
+	-- SHOWN WHILE THE GAME WAITS
+	--=================================================================
+
+	local function wanted()
+		if ReplicatedStorage:GetAttribute("ZombiesActive") ~= true then return false end
+		local phase = ReplicatedStorage:GetAttribute("ZombiesPhase")
+		return phase == "lobby" or phase == "loading"
+	end
+
+	local function show()
+		if showing then return end
+		showing = true
+		menu, cursor = "main", 1
+		gui.Enabled = true
+		fade.BackgroundTransparency = 0
+		TweenService:Create(fade, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+		task.spawn(pcall, G.CoverMenu, OWNER, true)
+		pcall(function() if Input then Input.SetModal(OWNER, true) end end)
+		send("state")
+		rebuild()
+		paintRoster()
+		paintHints()
+		paintBackground()
+	end
+
+	local function hide()
+		if not showing then return end
+		showing = false
+		gui.Enabled = false
+		pcall(function() if Input then Input.SetModal(OWNER, false) end end)
+		local sel = GuiService.SelectedObject
+		if sel and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
+		-- A moment's grace: the server is putting everyone in, and the join
+		-- screen under the lobby would otherwise flash up first.
+		task.delay(0.6, function()
+			if not showing then pcall(G.CoverMenu, OWNER, false) end
+		end)
+	end
+
+	task.spawn(function()
+		remote = ReplicatedStorage:WaitForChild("ZombiesLobby", math.huge)
+		remote.OnClientEvent:Connect(function(what, a, b)
+			if what == "state" and type(a) == "table" then
+				state = a
+				if showing then
+					rebuild()
+					paintRoster()
+					paintBackground()
+				end
+			elseif what == "notice" then
+				say(a, b)
+			end
+		end)
+		if showing then send("state") end
+	end)
+
+	-- ---- keys ----
+	local KEY_UP = { [Enum.KeyCode.Up] = true }
+	local KEY_DOWN = { [Enum.KeyCode.Down] = true }
+	local KEY_PICK = { [Enum.KeyCode.Return] = true, [Enum.KeyCode.KeypadEnter] = true, [Enum.KeyCode.Space] = true }
+	local KEY_BACK = { [Enum.KeyCode.Backspace] = true, [Enum.KeyCode.ButtonB] = true }
+	local KEY_LEFT = { [Enum.KeyCode.Left] = true, [Enum.KeyCode.DPadLeft] = true }
+	local KEY_RIGHT = { [Enum.KeyCode.Right] = true, [Enum.KeyCode.DPadRight] = true }
+
+	UserInputService.InputBegan:Connect(function(input)
+		if not showing or covered() then return end
+		if UserInputService:GetFocusedTextBox() then return end
+		local kc = input.KeyCode
+		local item = items[cursor]
+		-- Up and down on the pad move its selection (Roblox's), which the
+		-- lobby follows; on the keyboard the lobby moves it.
+		local sel = GuiService.SelectedObject
+		local padHas = sel ~= nil and sel:IsDescendantOf(gui)
+		if KEY_UP[kc] then
+			if not padHas then setCursor(cursor <= 1 and #items or cursor - 1) end
+		elseif KEY_DOWN[kc] then
+			if not padHas then setCursor(cursor >= #items and 1 or cursor + 1) end
+		elseif KEY_PICK[kc] or kc == Enum.KeyCode.ButtonA then
+			-- A line the pad has selected, Roblox presses itself.
+			if not padHas then press(cursor) end
+		elseif KEY_BACK[kc] then
+			goBack()
+		elseif KEY_LEFT[kc] then
+			if item and item.rule then stepRule(item.rule, -1) else goBack() end
+		elseif KEY_RIGHT[kc] then
+			if item and item.rule then stepRule(item.rule, 1) end
+		end
+	end)
+
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		local sel = GuiService.SelectedObject
+		if not (showing and sel) then return end
+		for i, row in ipairs(rows) do
+			if row.button == sel then
+				if cursor ~= i then setCursor(i, true) end
+				return
+			end
+		end
+	end)
+
+	local slow = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local want = wanted()
+		if want and not showing then
+			show()
+		elseif showing and not want then
+			hide()
+		end
+		if not showing then return end
+		-- The pad's selection is the lobby's while it is up (unless Options
+		-- or Packs is over it): A presses the highlighted line.
+		if not covered() then
+			local sel = GuiService.SelectedObject
+			local ours = sel ~= nil and sel:IsDescendantOf(gui)
+			if usingPad() then
+				if not ours and rows[cursor] then GuiService.SelectedObject = rows[cursor].button end
+			elseif ours then
+				-- Back on the keyboard and mouse: Enter is the lobby's again.
+				GuiService.SelectedObject = nil
+			end
+		end
+		slow += dt
+		if slow > 0.5 then
+			slow = 0
+			paintRoster()
+			paintHints()
+			-- Host or admin can change hands while it is up.
+			local first = items[1]
+			if menu == "main" and state and state.phase ~= "loading" and first
+				and (first.text == "START GAME") ~= canChange() then
+				rebuild()
+			end
+		end
+	end)
+end
+
+return Lobby

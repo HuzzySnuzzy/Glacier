@@ -90,6 +90,44 @@ Config.Define("sv_zombies_health_start", 150, FLAG)
 Config.Define("sv_zombies_health_add", 100, FLAG)
 Config.Define("sv_zombies_health_mult", 1.1, FLAG)
 Config.Define("sv_zombies_health_cap", 0, FLAG)
+-- THE LOBBY (see THE LOBBY below): the game waits there until the host --
+-- or an admin -- starts it, and everyone goes back there after game over.
+-- 0: no lobby, the game starts as soon as someone joins.
+Config.Define("sv_zombies_lobby", true, FLAG)
+Config.Define("sv_zombies_lobby_image", "", FLAG)               -- the lobby's background (an image id); blank: dark
+Config.Define("sv_zombies_start_round", 1, FLAG)                -- the round a game starts on
+Config.Define("sv_zombies_power_start", false, FLAG)            -- the power is on from the start (no switch to find)
+
+-- THE CUSTOM RULES the lobby offers the host: each a setting above, and
+-- the values it steps through. (The console sets any value at all.)
+local RULES = {
+	{ key = "sv_zombies_start_round", label = "Starting Round", choices = { 1, 5, 10, 15, 20, 25, 30, 40, 50 },
+		desc = "The round the game starts on. Zombies come in that round's numbers, with that round's health." },
+	{ key = "sv_zombies_start_points", label = "Starting Points", choices = { 500, 1000, 2500, 5000, 10000, 50000 },
+		desc = "Points each player starts with, and gets back on a new game." },
+	{ key = "sv_zombies_health", label = "Zombie Health", choices = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3 }, fmt = "x",
+		desc = "Zombies' health against the usual curve: x1 is one knife on round 1, two on round 2." },
+	{ key = "sv_zombies_max_alive", label = "Zombies At Once", choices = { 8, 16, 24, 32, 48, 64 },
+		desc = "The most zombies on the map at the same time. The rest wait their turn." },
+	{ key = "sv_zombies_break", label = "Time Between Rounds", choices = { 5, 8, 12, 20, 30 }, fmt = "s",
+		desc = "Seconds between one round's last zombie and the next round." },
+	{ key = "sv_zombies_power_start", label = "Power", choices = { false, true }, names = { "Find the switch", "On from the start" },
+		desc = "Whether the power, and with it the perks, has to be switched on first." },
+	{ key = "sv_zombies_regen", label = "Health Regeneration", choices = { true, false },
+		desc = "Health comes back after a few seconds without being hurt." },
+	{ key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
+		desc = "With a teammate, a lethal hit puts you down to be revived instead of out." },
+	{ key = "sv_zombies_bleedout", label = "Bleed-Out Time", choices = { 15, 30, 45, 60, 90 }, fmt = "s",
+		desc = "Seconds a downed player lasts before they bleed out." },
+	{ key = "sv_zombies_revive_time", label = "Revive Time", choices = { 1, 2, 3, 5 }, fmt = "s",
+		desc = "Seconds a teammate holds use to get you up." },
+	{ key = "sv_zombies_bot", label = "Companion Soldier", choices = { true, false },
+		desc = "Play alone and a soldier comes in with you: earns points, buys guns and perks, revives you." },
+	{ key = "sv_zombies_bot_spare_last", label = "Soldier Leaves The Last Zombie", choices = { true, false },
+		desc = "The soldier leaves each round's last zombie for you, so you choose when the round ends." },
+	{ key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
+		desc = "Zombies only come in at spawns no player can see." },
+}
 
 local POINTS = {
 	hit = 10,          -- each hit on one
@@ -172,10 +210,17 @@ end
 
 local generation = 0
 local conns = {}
+local unhook = {}       -- Config.OnChange disconnects, run on Stop
 local saved = nil       -- engine settings put back on Stop
 local Event = nil       -- the ZombiesEvent remote
 
 local m = nil           -- the match: see newMatch
+-- The host pressed Start on another map: it loads, the mode starts over on
+-- it, and goes straight in rather than back to the lobby. When (os.clock),
+-- so a load that never finished does not skip a later lobby.
+local startOnLoad = nil
+local START_ON_LOAD_FOR = 30
+local Lobby = nil       -- the ZombiesLobby remote
 
 local function track(c)
 	if c then table.insert(conns, c) end
@@ -1118,6 +1163,11 @@ end
 
 local function deploy(plr)
 	if not m then return end
+	-- In the lobby everyone goes in together, when the host starts.
+	if m.phase == "lobby" or m.phase == "loading" then
+		event(plr, "note", "The game starts when the host starts it")
+		return
+	end
 	m.joined[plr] = true
 	if m.points[plr] == nil then setPoints(plr, tonumber(Config.Get("sv_zombies_start_points")) or 500) end
 	if m.phase == "waiting" or m.phase == "break" or #livingPlayers() == 0 then
@@ -2257,18 +2307,18 @@ local function publishState()
 	publish("ZombiesPhase", m.phase)
 end
 
-local function gameOver(gen)
-	m.phase = "over"
-	publishState()
-	eventAll("over", m.round)
+-- The round a new game starts on (sv_zombies_start_round), less one: the
+-- break before it counts it up.
+local function firstRound()
+	return math.clamp(math.floor(tonumber(Config.Get("sv_zombies_start_round")) or 1), 1, 999) - 1
+end
+
+-- A NEW GAME: on their feet, the crew gone (the companion comes back fresh
+-- at the next break), the map as it was, everyone's points and perks gone.
+local function resetMatch()
 	clearZombies()
-	GameClock.Wait(9)
-	if gen ~= generation then return end
-	-- On their feet, and the companion back fresh at the next break (the
-	-- whole crew gone: a new game).
 	everyoneUp()
 	bot.removeAll()
-	-- From the top: the map as it was, everyone's points and perks gone.
 	resetFixtures()
 	for p in pairs(m.points) do
 		if p.Parent then setPoints(p, tonumber(Config.Get("sv_zombies_start_points")) or 500) end
@@ -2276,8 +2326,20 @@ local function gameOver(gen)
 	for p in pairs(m.perks) do
 		if p.Parent then clearPerks(p) end
 	end
-	m.round = 0
+	m.round = firstRound()
+	m.fresh = true
 	m.boardPoints = {}
+	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
+end
+
+local function gameOver(gen)
+	m.phase = "over"
+	publishState()
+	eventAll("over", m.round)
+	clearZombies()
+	GameClock.Wait(9)
+	if gen ~= generation then return end
+	resetMatch()
 end
 
 local function playRound(gen)
@@ -2289,7 +2351,8 @@ local function playRound(gen)
 	-- The companion in for a player alone (back if it bled out), out for more.
 	bot.refresh()
 	refreshLastStand()
-	local breakFor = m.round == 0 and 6 or (tonumber(Config.Get("sv_zombies_break")) or 12)
+	local breakFor = (m.round == 0 or m.fresh) and 6 or (tonumber(Config.Get("sv_zombies_break")) or 12)
+	m.fresh = nil
 	local untilAt = GameClock.Now() + breakFor
 	while GameClock.Now() < untilAt do
 		if gen ~= generation then return false end
@@ -2308,6 +2371,7 @@ local function playRound(gen)
 	local nextSpawn = 0
 	while m.left > 0 do
 		if gen ~= generation then return false end
+		if not anyJoined() then return "empty" end
 		if everyoneDown() then return "over" end
 		local now = GameClock.Now()
 		local cap = math.clamp(tonumber(Config.Get("sv_zombies_max_alive")) or 24, 1, 64)
@@ -2328,55 +2392,291 @@ local function loadMap(gen)
 		if ok then return model, name end
 		return nil
 	end
-	local model = current()
-	if model and #tagged(model, "ZombieSpawn") > 0 then return model end
+	local model, name = current()
+	if model and #tagged(model, "ZombieSpawn") > 0 then return model, name end
 	local want = tostring(Config.Get("sv_zombies_map") or "Zombies_Depot")
 	print(("[Zombies] loading %s"):format(want))
 	pcall(G.LoadMap, want)
 	for _ = 1, 120 do
 		if gen ~= generation then return nil end
-		local now = current()
-		if now and #tagged(now, "ZombieSpawn") > 0 then return now end
+		local now, nowName = current()
+		if now and #tagged(now, "ZombieSpawn") > 0 then return now, nowName end
 		task.wait(0.25)
 	end
 	warn(("[Zombies] %s has no ZombieSpawn: load a map with zombie spawns (sv_zombies_map)"):format(want))
 	return nil
 end
 
+--=====================================================================
+-- THE LOBBY
+--=====================================================================
+-- Before a game, and after one ends: nobody on the map, and everyone looking
+-- at the lobby (the pack's client) -- the map, the custom rules, who is
+-- here. The host, or an admin, picks the map and the rules and presses
+-- Start, and everyone in the server goes in together. Whoever joins once it
+-- has started gets the usual join screen, and comes in at the next round.
+-- sv_zombies_lobby 0: no lobby -- the game starts when someone joins.
+
+local MAP_PREFIX = "Zombies_"
+local hasSpawns = setmetatable({}, { __mode = "k" })   -- [map template] = bool
+
+-- Every map with zombie spawns, by name.
+local function zombieMaps()
+	local out = {}
+	local folder = ReplicatedStorage:FindFirstChild("Maps")
+	if not folder then return out end
+	for _, map in ipairs(folder:GetChildren()) do
+		if map:IsA("Model") or map:IsA("Folder") then
+			if hasSpawns[map] == nil then
+				local found = CollectionService:HasTag(map, "ZombieSpawn")
+				if not found then
+					for _, d in ipairs(map:GetDescendants()) do
+						if CollectionService:HasTag(d, "ZombieSpawn") then
+							found = true
+							break
+						end
+					end
+				end
+				hasSpawns[map] = found
+			end
+			if hasSpawns[map] then table.insert(out, map.Name) end
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+-- "Zombies_Depot" -> "Depot"
+local function mapLabel(name)
+	local label = string.gsub(tostring(name), "^" .. MAP_PREFIX, "")
+	label = string.gsub(label, "_", " ")
+	return label
+end
+
+-- Who runs the lobby: the host and admins -- or, with neither here (a public
+-- server), anyone, or nobody could ever start.
+local function canRun(plr)
+	if G.IsAdmin(plr) then return true end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if G.IsAdmin(p) then return false end
+	end
+	return true
+end
+
+local function lobbyState(plr)
+	local maps = {}
+	for _, name in ipairs(zombieMaps()) do table.insert(maps, { name = name, label = mapLabel(name) }) end
+	local rules = {}
+	for _, r in ipairs(RULES) do
+		table.insert(rules, {
+			key = r.key, label = r.label, desc = r.desc, fmt = r.fmt,
+			choices = r.choices, names = r.names,
+			value = Config.Get(r.key), default = Config.GetDefault(r.key),
+		})
+	end
+	return {
+		phase = m and m.phase or "loading",
+		map = tostring(Config.Get("sv_zombies_map") or ""),
+		current = m and m.mapName or nil,
+		maps = maps,
+		rules = rules,
+		image = tostring(Config.Get("sv_zombies_lobby_image") or ""),
+		maxPlayers = Players.MaxPlayers,
+		bot = Config.Get("sv_zombies_bot") ~= false,
+		botName = botName(),
+		canChange = canRun(plr),
+	}
+end
+
+local function lobbyPush()
+	if not Lobby then return end
+	for _, p in ipairs(Players:GetPlayers()) do
+		Lobby:FireClient(p, "state", lobbyState(p))
+	end
+end
+
+local pushQueued = false
+local function lobbyPushSoon()
+	if pushQueued then return end
+	pushQueued = true
+	task.delay(0.1, function()
+		pushQueued = false
+		lobbyPush()
+	end)
+end
+
+-- Everyone off the map and into the lobby, until the host starts. True when
+-- they did on this map; false when the mode stopped, or another map is
+-- loading (the mode starts over on it, and goes straight in: startOnLoad).
+local function lobbyPhase(gen)
+	m.phase = "lobby"
+	m.startAsked = nil
+	table.clear(m.joined)
+	table.clear(m.queued)
+	-- The lobby starts on the map that is up, unless the host picks another.
+	if m.mapName and Config.Get("sv_zombies_map") ~= m.mapName then
+		pcall(G.Set, "sv_zombies_map", m.mapName, true)
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if alive(p) then pcall(G.Unload, p) end
+	end
+	publishState()
+	lobbyPush()
+	while true do
+		-- Real time: the lobby waits for the host, not the game's clock.
+		while gen == generation and not m.startAsked do task.wait(0.2) end
+		if gen ~= generation then return false end
+		local by = m.startAsked
+		m.startAsked = nil
+		local want = tostring(Config.Get("sv_zombies_map") or "")
+		if want == "" or want == m.mapName then return true end
+
+		m.phase = "loading"
+		publishState()
+		lobbyPush()
+		startOnLoad = os.clock()
+		local called, ok, why = pcall(G.LoadMap, want)
+		if called and ok then
+			-- MapChanged starts the mode over on it; in case it does not come:
+			task.delay(10, function()
+				if gen == generation and startOnLoad then Zombies.Start() end
+			end)
+			return false
+		end
+		startOnLoad = nil
+		m.phase = "lobby"
+		publishState()
+		lobbyPush()
+		if by and by.Parent and Lobby then
+			Lobby:FireClient(by, "notice", ("Could not load %s: %s"):format(mapLabel(want), tostring(called and why or ok)), true)
+		end
+	end
+end
+
+-- The host pressed Start: everyone in the server is in it.
+local function beginMatch()
+	local start = tonumber(Config.Get("sv_zombies_start_points")) or 500
+	for _, p in ipairs(Players:GetPlayers()) do
+		m.joined[p] = true
+		setPoints(p, start)
+		if m.perks[p] then clearPerks(p) end
+		p.Team = survivors()
+	end
+	m.round = firstRound()
+	m.fresh = true
+	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
+	m.phase = "break"
+	publishState()
+	lobbyPush()
+end
+
+local lobbyAsk = {}
+
+local function onLobby(plr, op, a, b)
+	if not (m and Lobby) then return end
+	local now = os.clock()
+	if op ~= "state" and lobbyAsk[plr] and now - lobbyAsk[plr] < 0.1 then return end
+	lobbyAsk[plr] = now
+	if op == "state" then
+		Lobby:FireClient(plr, "state", lobbyState(plr))
+		return
+	end
+	local function refuse(why)
+		Lobby:FireClient(plr, "notice", why, true)
+	end
+	if not canRun(plr) then return refuse("Only the host can change the game") end
+	if m.phase ~= "lobby" then return refuse("The game has already started") end
+
+	if op == "map" then
+		if not table.find(zombieMaps(), a) then
+			return refuse(("There is no zombies map called %s"):format(tostring(a)))
+		end
+		pcall(G.Set, "sv_zombies_map", a, true)
+	elseif op == "rule" then
+		local rule = nil
+		for _, r in ipairs(RULES) do
+			if r.key == a then rule = r end
+		end
+		if not rule then return refuse(("%s is not a custom rule"):format(tostring(a))) end
+		if not table.find(rule.choices, b) then
+			return refuse(("%s cannot be %s here"):format(rule.label, tostring(b)))
+		end
+		pcall(G.Set, rule.key, b, true)
+	elseif op == "reset" then
+		for _, r in ipairs(RULES) do pcall(G.Set, r.key, Config.GetDefault(r.key), true) end
+	elseif op == "start" then
+		m.startAsked = plr
+		pcall(G.ChatSystem, ("%s started the game"):format(plr.DisplayName))
+	else
+		return
+	end
+	lobbyPushSoon()
+end
+
+--=====================================================================
+-- THE GAME
+--=====================================================================
+
 local function run(gen)
-	local map = loadMap(gen)
+	local map, mapName = loadMap(gen)
 	if not map or gen ~= generation then return end
 	m = newMatch(map)
+	m.mapName = mapName or map.Name
 	setupFixtures(map)
 	publish("ZombiesActive", true)
 	publish("ZombiesHasPower", m.hasPower)
 	publishState()
 
-	-- Anyone playing already is in, with the starting kit; anyone not gets
-	-- the join screen.
-	for _, p in ipairs(Players:GetPlayers()) do
-		if alive(p) then
-			m.joined[p] = true
-			setPoints(p, tonumber(Config.Get("sv_zombies_start_points")) or 500)
-			p.Team = survivors()
-			for slot = 1, Inventory.SLOT_COUNT do pcall(G.ClearSlot, p, slot) end
-			kit(p)
-		elseif ShowJoinUI then
-			ShowJoinUI:FireClient(p, true)
+	local useLobby = Config.Get("sv_zombies_lobby") ~= false
+	if useLobby then
+		local straightIn = startOnLoad ~= nil and os.clock() - startOnLoad < START_ON_LOAD_FOR
+		startOnLoad = nil
+		if not straightIn and not lobbyPhase(gen) then return end
+		beginMatch()
+	else
+		-- Anyone playing already is in, with the starting kit; anyone not
+		-- gets the join screen.
+		m.round = firstRound()
+		m.fresh = true
+		if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
+		for _, p in ipairs(Players:GetPlayers()) do
+			if alive(p) then
+				m.joined[p] = true
+				setPoints(p, tonumber(Config.Get("sv_zombies_start_points")) or 500)
+				p.Team = survivors()
+				for slot = 1, Inventory.SLOT_COUNT do pcall(G.ClearSlot, p, slot) end
+				kit(p)
+			elseif ShowJoinUI then
+				ShowJoinUI:FireClient(p, true)
+			end
 		end
 	end
 
 	while gen == generation do
-		while gen == generation and not anyJoined() do
-			m.phase = "waiting"
-			publishState()
-			GameClock.Wait(0.5)
+		if not anyJoined() then
+			if useLobby then
+				-- Everyone left: a new game, from the lobby, for whoever comes.
+				resetMatch()
+				if not lobbyPhase(gen) then return end
+				beginMatch()
+			else
+				while gen == generation and not anyJoined() do
+					m.phase = "waiting"
+					publishState()
+					GameClock.Wait(0.5)
+				end
+			end
 		end
 		if gen ~= generation then return end
 		local result = playRound(gen)
 		if result == false then return end
 		if result == "over" then
 			gameOver(gen)
+			if gen ~= generation then return end
+			if useLobby then
+				if not lobbyPhase(gen) then return end
+				beginMatch()
+			end
 		end
 	end
 end
@@ -2779,6 +3079,7 @@ function Zombies.Start()
 	local gen = generation
 
 	Event = G.EnsureRemote("ZombiesEvent")
+	Lobby = G.EnsureRemote("ZombiesLobby")
 	ShowJoinUI = G.Remote("ShowJoinUI")
 	RequestSpawn = G.Remote("RequestSpawn")
 
@@ -2803,9 +3104,24 @@ function Zombies.Start()
 	task.spawn(defineKinds)
 
 	track(RequestSpawn.OnServerEvent:Connect(deploy))
+	track(Lobby.OnServerEvent:Connect(onLobby))
 	on("PlayerJoined", function(plr)
+		-- In the lobby they see the lobby (it asks for its contents too).
+		if m and (m.phase == "lobby" or m.phase == "loading") then
+			if Lobby then Lobby:FireClient(plr, "state", lobbyState(plr)) end
+			return
+		end
 		if not alive(plr) and ShowJoinUI then ShowJoinUI:FireClient(plr, true) end
 	end)
+	-- The lobby keeps up with the console: a rule set there shows there.
+	local watched = { "sv_zombies_map", "sv_zombies_lobby_image" }
+	for _, r in ipairs(RULES) do table.insert(watched, r.key) end
+	for _, key in ipairs(watched) do
+		local okHook, off = pcall(Config.OnChange, key, function()
+			if m and (m.phase == "lobby" or m.phase == "loading") then lobbyPushSoon() end
+		end)
+		if okHook and type(off) == "function" then table.insert(unhook, off) end
+	end
 	on("Used", onUsed)
 	on("Damaged", onDamaged)
 	on("PlayerKilled", onKilled)
@@ -2826,6 +3142,7 @@ function Zombies.Start()
 	track(Players.PlayerRemoving:Connect(function(plr)
 		if not m then return end
 		clearDown(plr)
+		lobbyAsk[plr] = nil
 		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
 		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
 	end))
@@ -2839,6 +3156,8 @@ function Zombies.Stop()
 	generation += 1
 	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 	conns = {}
+	for _, off in ipairs(unhook) do pcall(off) end
+	unhook = {}
 	if m then
 		everyoneUp()
 		bot.removeAll()
@@ -2871,6 +3190,7 @@ end
 
 function Zombies.Status()
 	if not m then return "loading" end
+	if m.phase == "lobby" then return "in the lobby, waiting for the host to start" end
 	return ("round %d, %s, %d left, %d on the map"):format(m.round, m.phase, m.left, zombieCount())
 end
 

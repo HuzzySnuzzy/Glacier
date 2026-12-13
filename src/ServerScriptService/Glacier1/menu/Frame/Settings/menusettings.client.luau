@@ -2374,15 +2374,19 @@ local escapeListener
 local function hide()
 	if not S.open then return end
 	S.open = false
+	gui:SetAttribute("SettingsOpen", nil)
 	if escapeListener then escapeListener:Disconnect() escapeListener = nil end
 	if S.searching then clearSearch() end
 	if SettingsSave and SettingsSave.Flush then pcall(SettingsSave.Flush) end
 	closePanel()
 	-- A pad's selection goes back to the button that opened the panel,
 	-- rather than staying on a row that is no longer on screen.
+	-- (Opened over a pack's screen that covers the menu: back to nothing,
+	-- and that screen picks its own.)
 	local sel = GuiService.SelectedObject
 	if sel and sel:IsDescendantOf(panel) then
-		GuiService.SelectedObject = button:IsA("GuiButton") and button or nil
+		local covered = gui:GetAttribute("Covered") == true
+		GuiService.SelectedObject = (button:IsA("GuiButton") and not covered) and button or nil
 	end
 end
 
@@ -2396,9 +2400,10 @@ local function paintTips()
 		or "Point at a setting to read about it here. A blue dot marks one you changed: click the dot to put it back. / searches."
 end
 
-button.Activated:Connect(function()
+local function showSettings()
 	if S.open then return end
 	S.open = true
+	gui:SetAttribute("SettingsOpen", true)
 	openPanel()
 	paintTips()
 
@@ -2459,7 +2464,24 @@ button.Activated:Connect(function()
 			task.wait(0.5)
 		end
 	end)
-end)
+end
+
+button.Activated:Connect(showSettings)
+
+-- FROM ANYWHERE (Glacier.OpenSettings): a pack's own screen -- the Zombies
+-- lobby -- opens Options too. The menu is put up for it if it is down.
+do
+	local opener = gui:FindFirstChild("OpenSettings")
+	if not (opener and opener:IsA("BindableEvent")) then
+		opener = Instance.new("BindableEvent")
+		opener.Name = "OpenSettings"
+		opener.Parent = gui
+	end
+	opener.Event:Connect(function()
+		if not gui.Enabled then gui.Enabled = true end
+		showSettings()
+	end)
+end
 
 -- The panel is a child of the menu, so it goes when the menu goes. Without
 -- this it would survive a spawn and sit over the running game.

@@ -609,6 +609,37 @@ function Glacier.IsDown(x)
 	return puppet ~= nil and puppet:GetAttribute("Downed") == true
 end
 
+-- A PACK'S SCREEN IN PLACE OF THE MAIN MENU (client): while covered the
+-- menu shows nothing of itself and F1 leaves it be, but Options still opens
+-- over it (Glacier.OpenSettings). The Zombies lobby covers it until a game
+-- starts. `owner` is any key; each owner uncovers its own.
+local menuCovers = {}
+function Glacier.CoverMenu(owner, on)
+	if not IS_CLIENT then error("[Glacier] CoverMenu is client-only.", 2) end
+	menuCovers[owner == nil and "?" or owner] = on and true or nil
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("menu", 30)
+	if gui then gui:SetAttribute("Covered", next(menuCovers) ~= nil or nil) end
+	return gui ~= nil
+end
+
+-- OPTIONS, from anywhere (client): the engine's settings panel, with the
+-- menu put up under it if it is down. SettingsOpen says whether it is up.
+function Glacier.OpenSettings()
+	if not IS_CLIENT then error("[Glacier] OpenSettings is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("menu", 30)
+	local opener = gui and gui:FindFirstChild("OpenSettings")
+	if not opener then return false, "Options is not there" end
+	opener:Fire()
+	return true
+end
+
+function Glacier.SettingsOpen()
+	if not IS_CLIENT then return false end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local menu = gui and gui:FindFirstChild("menu")
+	return menu ~= nil and menu.Enabled and menu:GetAttribute("SettingsOpen") == true
+end
+
 function Glacier.MenuOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
