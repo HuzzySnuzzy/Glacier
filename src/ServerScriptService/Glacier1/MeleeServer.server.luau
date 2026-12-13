@@ -99,6 +99,19 @@ local function impact(pos, normal, material, body)
 	end
 end
 
+-- WHAT IT LANDED ON, for game modes (Glacier.On("MeleeHit")): the body,
+-- or the part of the world in front of you.
+local ServerStorage = game:GetService("ServerStorage")
+local function landed(plr, instance, position, isBody)
+	local e = ServerStorage:FindFirstChild("OnMeleeHit")
+	if not e then
+		e = Instance.new("BindableEvent")
+		e.Name = "OnMeleeHit"
+		e.Parent = ServerStorage
+	end
+	e:Fire(plr, instance, position, isBody == true)
+end
+
 local function friendly(attacker, victim)
 	if Config.Values.mp_friendlyfire == true then return false end
 	return typeof(victim) == "Instance" and victim:IsA("Player")
@@ -159,7 +172,10 @@ remote.OnServerEvent:Connect(function(plr, look)
 	if not (best and reaches(eye, bestPoint, castParams(plr))) then
 		-- Nobody in reach (or a wall in the way): the knife lands on what is there.
 		local hit = surfaceAhead(eye, look, range + 0.5, castParams(plr))
-		if hit then impact(hit.Position, hit.Normal, hit.Material.Name, false) end
+		if hit then
+			impact(hit.Position, hit.Normal, hit.Material.Name, false)
+			landed(plr, hit.Instance, hit.Position, false)
+		end
 		return
 	end
 
@@ -178,6 +194,7 @@ remote.OnServerEvent:Connect(function(plr, look)
 		local dir = into.Magnitude > 1e-3 and into.Unit or look
 		impact(bestPoint - dir * 0.6, -dir, nil, true)
 	end
+	landed(plr, best, bestPoint, true)
 	if (tonumber(dealt) or 0) > 0 then
 		local fx = ReplicatedStorage:FindFirstChild("BulletFX")
 		if fx and fx:IsA("BaseRemoteEvent") then

@@ -90,6 +90,17 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
   close, so you can finish it or keep it about while you get ready. It
   says so when it starts ("Soldier leaves the last one to you"). If you're
   down, it does what it has to.
+- **Knife it to ask.** Knife a gun on the wall, a perk machine or a shut
+  door and the soldier gets tempted: each knife gets a line, escalating
+  ("Soldier glances at the M4A1" ... "really wants the M4A1"). After 3 to 6
+  knifes (a random number per item that it doesn't tell you) it says
+  "Alright -- the M4A1." and buys it first thing when it's quiet. That
+  comes before its own shopping, and it spends down to its last point,
+  reserve and all. Short of points, it says how many it needs and saves up
+  for two minutes. A minute without another knife and the count starts
+  over. It tells you if it can't use the thing (Third Hand), already has
+  it, needs the power first, or can't get to it. A gun you asked for it
+  keeps: it won't swap it back for the dearer one it had.
 - **Gets you up** when you're down, unless a zombie is right on it.
 - **Keeps near you**, strolling about wherever you are.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back

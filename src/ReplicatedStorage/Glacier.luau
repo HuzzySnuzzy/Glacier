@@ -1651,6 +1651,19 @@ local SIGNALS = {
 		end
 		return e.Event
 	end },
+	-- A knife landed (+melee): (player, instance, position, isBody) -- the
+	-- body it hit, or the part of the world in front of you (a wall, a door,
+	-- a gun on the wall). Made here if missing, as Used is.
+	MeleeHit = { vm = "server", get = function()
+		local ServerStorage = game:GetService("ServerStorage")
+		local e = ServerStorage:FindFirstChild("OnMeleeHit")
+		if not e then
+			e = Instance.new("BindableEvent")
+			e.Name = "OnMeleeHit"
+			e.Parent = ServerStorage
+		end
+		return e.Event
+	end },
 	-- A Destructible broke: (instance, attacker). Made here if missing, as
 	-- Used is.
 	PropBroken = { vm = "server", get = function()

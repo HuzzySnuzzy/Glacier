@@ -1593,6 +1593,75 @@ local function pickErrand(b, now, anchor)
 		return true
 	end
 
+	local perkCount = 0
+	for _ in pairs(b.perks) do perkCount += 1 end
+
+	-- 0. WHAT YOU ASKED FOR (knifed it enough: KNIFE IT TO ASK, below),
+	-- before anything else -- whatever it costs, its reserve and all.
+	local w = b.wish
+	if w then
+		local what = bot.buyableName(w.kind, w.inst, w.pm)
+		local function say(text)
+			if w.by and w.by.Parent then event(w.by, "note", ("%s: \"%s\""):format(botName(), text)) end
+		end
+		local function giveUp(text)
+			b.wish = nil
+			say(text)
+		end
+		local task, cost = nil, 0
+		if w.kind == "gun" then
+			local wb = m.wallBuys[w.inst]
+			local class = wb and ItemRegistry.Class(wb.weapon)
+			if not (class and isGun(class)) then
+				giveUp(("Can't use the %s."):format(what))
+			elseif b.npc.weapon == class then
+				giveUp(("Already got the %s."):format(what))
+			else
+				task, cost = { kind = "gun", wb = wb, class = class, inst = w.inst }, wb.cost
+			end
+		elseif w.kind == "perk" then
+			local pm = w.pm
+			if b.perks[pm.perk] then
+				giveUp(("Already got %s."):format(what))
+			elseif pm.perk == "thirdhand" or not PERKS[pm.perk] then
+				giveUp(("%s is no use to me."):format(what))
+			elseif perkCount >= PERK_LIMIT then
+				giveUp("Can't take another perk.")
+			elseif m.hasPower and not m.power then
+				giveUp("Needs the power on first.")
+			else
+				task, cost = { kind = "perk", pm = pm, inst = w.inst }, pm.cost
+			end
+		elseif w.kind == "door" then
+			local door = m.doors[w.inst]
+			if not door or door.open then
+				b.wish = nil
+			else
+				task, cost = { kind = "door", door = door, inst = w.inst }, door.cost
+			end
+		end
+		if task then
+			if b.points < cost then
+				-- Saving up for it: two minutes, then it lets it go.
+				if not w.told then
+					w.told = true
+					say(("Need %d for the %s -- saving up."):format(cost, what))
+				end
+				if now - w.since > 120 then giveUp(("Couldn't save up for the %s."):format(what)) end
+				return
+			end
+			local spot = spotOf(w.inst)
+			local r = spot and reachable(b, w.inst, spot)
+			if not spot or r == false then
+				giveUp(("Can't get to the %s."):format(what))
+			elseif r == true then
+				task.wish = true
+				return go(task, spot)
+			end
+			return   -- (working out the way there)
+		end
+	end
+
 	-- WHAT IT WANTS: guns better than its own, the dearest first; then the
 	-- perks it hasn't got, once there is power for them.
 	local wants = {}
@@ -1603,8 +1672,6 @@ local function pickErrand(b, now, anchor)
 		end
 	end
 	table.sort(wants, function(x, y) return x.cost > y.cost end)
-	local perkCount = 0
-	for _ in pairs(b.perks) do perkCount += 1 end
 	local wantsPerks = perkCount < PERK_LIMIT and #m.perkMachines > 0
 	if wantsPerks and (not m.hasPower or m.power) then
 		for _, id in ipairs(BOT_PERKS) do
@@ -1675,7 +1742,9 @@ local function doErrand(b, t, now)
 		b.points -= wb.cost
 		local okA, took = pcall(G.ArmNPC, b.model, t.class)
 		if okA and took then
-			b.gunCost = wb.cost
+			-- Asked for (a wish): the bar stays where it was, so it keeps
+			-- what you asked for rather than buying its old gun back.
+			b.gunCost = t.wish and math.max(b.gunCost, wb.cost) or wb.cost
 			sound(SOUND.buy, centreOf(wb.inst))
 			eventAll("note", ("%s bought %s"):format(botName(), (wallBuyLabel(wb):match("^(.-) %-%-") or wb.weapon)))
 		else
@@ -1855,9 +1924,19 @@ function bot.think(now)
 	local t = b.task
 	if t then
 		if flatDistance(t.goal, me) < 3.5 then
-			if doErrand(b, t, now) then stopErrand(b) end
+			if doErrand(b, t, now) then
+				if t.wish then b.wish = nil end
+				stopErrand(b)
+			end
 		elseif now - t.since > 25 then
 			b.skip[t.inst] = now + 60
+			if t.wish and b.wish then
+				local by = b.wish.by
+				b.wish = nil
+				if by and by.Parent then
+					event(by, "note", ("%s: \"Couldn't get to it.\""):format(botName()))
+				end
+			end
 			stopErrand(b)
 		end
 		return
@@ -1871,6 +1950,77 @@ function bot.think(now)
 
 	-- 5. A NEW ERRAND, while it is quiet.
 	pickErrand(b, now, anchor or me)
+end
+
+-- KNIFE IT TO ASK FOR IT: knife a gun on the wall, a perk machine or a
+-- shut door and the companion is tempted -- more with each knife, and it
+-- says so -- until, after 3 to 6 of them (it doesn't say how many), it goes
+-- and buys it: first thing when it's quiet, down to its last point. A
+-- minute without another knife and it forgets about it.
+local TEMPT_FADE = 60
+local TEMPT_LINES = {
+	"glances at the %s",
+	"eyes the %s",
+	"is thinking about the %s",
+	"really wants the %s",
+	"can't stop looking at the %s",
+}
+
+function bot.buyableName(kind, inst, pm)
+	if kind == "gun" then
+		local wb = m.wallBuys[inst]
+		if not wb then return "gun" end
+		local label = wallBuyLabel(wb)
+		return label:match("^(.-) %-%-") or wb.weapon
+	elseif kind == "perk" then
+		local def = pm and PERKS[pm.perk]
+		return def and def.name or "perk"
+	end
+	local d = m.doors[inst]
+	return (d and d.opens ~= "" and ("door to " .. d.opens)) or "door"
+end
+
+-- The buyable a struck part is (or is part of).
+local function buyableOf(inst)
+	local x = inst
+	while x and x ~= workspace do
+		if m.wallBuys[x] then return "gun", x end
+		if m.doors[x] then return "door", x end
+		for _, pm in ipairs(m.perkMachines) do
+			if pm.inst == x then return "perk", x, pm end
+		end
+		x = x.Parent
+	end
+	return nil
+end
+
+local function onKnifed(plr, inst, _at, isBody)
+	if not m or isBody or not isPlayer(plr) or typeof(inst) ~= "Instance" then return end
+	local b = m.bot
+	if not (b and botAlive()) or m.down[b.model] then return end
+	local kind, target, pm = buyableOf(inst)
+	if not kind or (kind == "door" and m.doors[target].open) then return end
+	local now = GameClock.Now()
+	b.tempt = b.tempt or {}
+	local t = b.tempt[target]
+	if not t or now - t.at > TEMPT_FADE then
+		t = { count = 0, need = math.random(3, 6) }
+		b.tempt[target] = t
+	end
+	t.at = now
+	t.count += 1
+	local what = bot.buyableName(kind, target, pm)
+	if t.count >= t.need then
+		b.tempt[target] = nil
+		b.wish = { kind = kind, inst = target, pm = pm, since = now, by = plr }
+		-- Whatever it was off to do can wait (not a revive).
+		if b.task and not b.task.wish and b.task.kind ~= "revive" then stopErrand(b) end
+		b.nextErrand = 0
+		event(plr, "note", ("%s: \"Alright -- the %s.\""):format(botName(), what))
+	else
+		local i = math.clamp(math.ceil(t.count / t.need * #TEMPT_LINES), 1, #TEMPT_LINES)
+		event(plr, "note", ("%s %s"):format(botName(), TEMPT_LINES[i]:format(what)))
+	end
 end
 
 --=====================================================================
@@ -2449,6 +2599,7 @@ function Zombies.Start()
 	on("Damaged", onDamaged)
 	on("PlayerKilled", onKilled)
 	on("WentDown", onWentDown)
+	on("MeleeHit", onKnifed)
 	on("MapChanged", function()
 		-- Someone loaded another map: the match starts over on it, if it
 		-- has zombie spawns (else on sv_zombies_map).

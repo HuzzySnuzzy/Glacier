@@ -199,7 +199,10 @@ A weapon with a `Melee` viewmodel animation plays it; otherwise the gun is
 shoved forward and across. The swing is the `melee_swing` sound key (three
 knife swings, one at random); a blow on a body adds `melee_hit` (a
 placeholder). `sv_melee 0` turns it off. With the mod menu's aim + melee
-combo, the knife swings as the menu opens.
+combo, the knife swings as the menu opens. A game mode hears where each
+blow landed with `Glacier.On("MeleeHit", function(player, instance,
+position, isBody) ... end)`: the body, or the part of the world in front
+of you (Zombies' companion buys what you knife at).
 Something killed this way has the `DeathCause` attribute `"melee"`.
 (`Player/Weapons`, `Glacier1/MeleeServer`.)
 
