@@ -19,10 +19,10 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local SurfaceMark = require(script.Parent.SurfaceMark)
 
 local Gore = {}
 
@@ -60,7 +60,7 @@ local function splashImage()
 end
 
 local folder
-local marks = {}          -- oldest first: { part, born, on, labels, decal, fading }
+local marks = {}          -- oldest first: { rec (SurfaceMark), born, on }
 local sinceCheck = 0
 local lastSplashAt, splashesThisFrame = 0, 0
 
@@ -142,113 +142,69 @@ end
 --=====================================================================
 -- MARKS
 --=====================================================================
-
--- A flat, invisible plate lying on the surface at `pos`, its X along
--- `along` (the spray's way), its top facing out of the surface.
-local function plate(pos, normal, along, w, h)
-	local up = normal.Unit
-	local right = along - up * along:Dot(up)
-	if right.Magnitude < 1e-3 then
-		right = up:Cross(Vector3.xAxis)
-		if right.Magnitude < 1e-3 then right = up:Cross(Vector3.zAxis) end
-	end
-	right = right.Unit
-	local p = Instance.new("Part")
-	p.Name = "Blood"
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Transparency = 1
-	p.Size = Vector3.new(w, 0.05, h)
-	p.CFrame = CFrame.fromMatrix(pos + up * 0.03, right, up)
-	return p
-end
+-- Laid with Player/SurfaceMark: cropped to the surface, and a splash near
+-- a corner carries on across the floor or round the edge.
 
 local function remember(mark)
 	table.insert(marks, mark)
 	local max = math.max(math.floor(tonumber(Config.Values.cl_blood_max) or 60), 1)
 	while #marks > max do
 		local old = table.remove(marks, 1)
-		if old.part then old.part:Destroy() end
+		SurfaceMark.Destroy(old.rec)
 	end
 end
 
--- Round blobs on the plate's top: a main splash, droplets thrown toward
--- +X, and a few streaks -- for when there is no picture to use.
-local function blobs(part, colour, spray)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Top
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	gui.CanvasSize = Vector2.new(200, 200)
-	gui.LightInfluence = 1
-	gui.ClipsDescendants = true
-	local labels = {}
-	local function blob(x, y, w, h, rot, alpha)
-		local f = Instance.new("Frame")
-		f.AnchorPoint = Vector2.new(0.5, 0.5)
-		f.Position = UDim2.fromScale(x, y)
-		f.Size = UDim2.fromScale(w, h)
-		f.Rotation = rot or 0
-		f.BorderSizePixel = 0
-		f.BackgroundColor3 = colour:Lerp(Color3.new(0, 0, 0), math.random() * 0.25)
-		f.BackgroundTransparency = alpha
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0.5, 0)
-		c.Parent = f
-		f.Parent = gui
-		table.insert(labels, { frame = f, alpha = alpha })
+-- Without a picture: round blobs in the picture's space (-1..1, up is +y)
+-- -- a splash flung toward +x, with droplets and streaks.
+local function splashBlobs(colour)
+	local list = {}
+	local function add(x, y, w, h, rot, alpha)
+		table.insert(list, { x = x, y = y, w = w, h = h, rot = rot, alpha = alpha,
+			color = colour:Lerp(Color3.new(0, 0, 0), math.random() * 0.25) })
 	end
-	if spray then
-		local cx = 0.35 + math.random() * 0.05
-		blob(cx, 0.5, 0.34, 0.3, math.random(0, 180), 0.05)
-		blob(cx + 0.04, 0.47, 0.22, 0.22, 0, 0.1)
-		for _ = 1, math.random(8, 13) do
-			local ang = (math.random() - 0.5) * 1.4
-			local d = 0.16 + math.random() * 0.3
-			local r = 0.02 + math.random() * 0.045
-			blob(cx + math.cos(ang) * d, 0.5 + math.sin(ang) * d, r, r, 0, 0.1)
-		end
-		for _ = 1, math.random(3, 5) do
-			local ang = (math.random() - 0.5) * 0.7
-			local d = 0.2 + math.random() * 0.15
-			local len = 0.12 + math.random() * 0.14
-			blob(cx + math.cos(ang) * (d + len / 2), 0.5 + math.sin(ang) * (d + len / 2), len, 0.025,
-				math.deg(ang), 0.15)
-		end
-	else
-		-- A pool: overlapping rounds, darker in the middle.
-		blob(0.5, 0.5, 0.86, 0.8, math.random(0, 180), 0.05)
-		blob(0.5 + (math.random() - 0.5) * 0.2, 0.5 + (math.random() - 0.5) * 0.2, 0.6, 0.66, math.random(0, 180), 0.05)
-		blob(0.5, 0.5, 0.45, 0.42, 0, 0.35)
+	local cx = -0.3 + math.random() * 0.1
+	add(cx, 0, 0.68, 0.6, math.random(0, 180), 0.05)
+	add(cx + 0.08, 0.06, 0.44, 0.44, 0, 0.1)
+	for _ = 1, math.random(8, 13) do
+		local ang = (math.random() - 0.5) * 1.4
+		local d = 0.32 + math.random() * 0.6
+		local r = 0.04 + math.random() * 0.09
+		add(cx + math.cos(ang) * d, math.sin(ang) * d, r, r, 0, 0.1)
 	end
-	gui.Parent = part
-	return labels
+	for _ = 1, math.random(3, 5) do
+		local ang = (math.random() - 0.5) * 0.7
+		local d = 0.4 + math.random() * 0.3
+		local len = 0.24 + math.random() * 0.28
+		add(cx + math.cos(ang) * (d + len / 2), math.sin(ang) * (d + len / 2), len, 0.05, math.deg(ang), 0.15)
+	end
+	return list
 end
 
-local function decal(part, id, colour)
-	local d = Instance.new("Decal")
-	d.Face = Enum.NormalId.Top
-	d.Texture = id
-	d.Color3 = colour
-	d.Transparency = 0.02
-	d.Parent = part
-	return d
+local function poolBlobs(colour)
+	local list = {}
+	local function add(x, y, w, h, rot, alpha)
+		table.insert(list, { x = x, y = y, w = w, h = h, rot = rot, alpha = alpha, color = colour })
+	end
+	add(0, 0, 1.72, 1.6, math.random(0, 180), 0.05)
+	add((math.random() - 0.5) * 0.4, (math.random() - 0.5) * 0.4, 1.2, 1.32, math.random(0, 180), 0.05)
+	add(0, 0, 0.9, 0.84, 0, 0.35)
+	return list
+end
+
+local function placeable(inst)
+	return not moves(inst)
 end
 
 -- A splash on a surface: `along` is the way it was flung.
-local function splashAt(pos, normal, along, size, colour, on_)
-	local part = plate(pos, normal, along, size, size)
-	local id = splashImage()
-	local mark = { part = part, born = os.clock(), on = on_ }
-	if id then
-		mark.decal = decal(part, id, colour)
-	else
-		mark.labels = blobs(part, colour, true)
-	end
-	part.Parent = ensureFolder()
-	remember(mark)
+local function splashAt(pos, normal, along, size, colour, onPart)
+	local image = splashImage()
+	local rec = SurfaceMark.Place({
+		part = onPart, point = pos, normal = normal, size = size, along = along,
+		image = image, blobs = not image and splashBlobs(colour) or nil,
+		color = colour, alpha = 0.97, fold = true,
+		params = params, markable = placeable, parent = ensureFolder(), name = "Blood",
+	})
+	if rec then remember({ rec = rec, born = os.clock(), on = onPart }) end
 end
 
 --=====================================================================
@@ -303,36 +259,21 @@ function Gore.Pool(puppet, where)
 		local floor = Workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -8, 0), params)
 		if not (floor and floor.Normal.Y > 0.6) or moves(floor.Instance) then return end
 		local size = 3 + math.random() * 1.6
-		local part = plate(floor.Position, floor.Normal, Vector3.new(math.random() - 0.5, 0, math.random() - 0.5),
-			size * 0.15, size * 0.15)
-		local mark = { part = part, born = os.clock(), on = floor.Instance }
 		local id = idOf(Images.pool)
-		if id then
-			mark.decal = decal(part, id, colour)
-		else
-			mark.labels = blobs(part, colour, false)
-		end
-		part.Parent = ensureFolder()
-		remember(mark)
-		TweenService:Create(part, TweenInfo.new(POOL_GROW, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.new(size, 0.05, size * (0.85 + math.random() * 0.25)) }):Play()
+		local rec = SurfaceMark.Place({
+			part = floor.Instance, point = floor.Position, normal = floor.Normal, size = size,
+			along = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5),
+			image = id, blobs = not id and poolBlobs(colour) or nil,
+			color = colour, alpha = 0.97, fold = false, grow = POOL_GROW,
+			params = params, markable = placeable, parent = ensureFolder(), name = "BloodPool",
+		})
+		if rec then remember({ rec = rec, born = os.clock(), on = floor.Instance }) end
 	end)
 end
 
 function Gore.Clear()
-	for _, m in ipairs(marks) do
-		if m.part then m.part:Destroy() end
-	end
+	for _, m in ipairs(marks) do SurfaceMark.Destroy(m.rec) end
 	table.clear(marks)
-end
-
-local function setFade(m, t)
-	if m.decal then m.decal.Transparency = 0.02 + 0.98 * t end
-	if m.labels then
-		for _, l in ipairs(m.labels) do
-			l.frame.BackgroundTransparency = l.alpha + (1 - l.alpha) * t
-		end
-	end
 end
 
 function Gore.Update()
@@ -350,11 +291,11 @@ function Gore.Update()
 		local age = now - m.born
 		if age < life then break end
 		local t = (age - life) / FADE
-		if t >= 1 or not m.part.Parent then
-			m.part:Destroy()
+		if t >= 1 or not SurfaceMark.Alive(m.rec) then
+			SurfaceMark.Destroy(m.rec)
 			table.remove(marks, i)
 		else
-			setFade(m, t)
+			SurfaceMark.Fade(m.rec, t)
 			i += 1
 		end
 	end
@@ -364,8 +305,8 @@ function Gore.Update()
 		sinceCheck = 0
 		for j = #marks, 1, -1 do
 			local m = marks[j]
-			if not (m.on and m.on:IsDescendantOf(Workspace)) then
-				m.part:Destroy()
+			if not (m.on and m.on:IsDescendantOf(Workspace)) or not SurfaceMark.Alive(m.rec) then
+				SurfaceMark.Destroy(m.rec)
 				table.remove(marks, j)
 			end
 		end

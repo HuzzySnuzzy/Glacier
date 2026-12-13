@@ -8,10 +8,11 @@
 --              shadows (medium and large)
 --   DEBRIS     sparks and bits thrown out and falling, and smoke rising
 --              and spreading after
---   SCORCH     a blast mark (one of SCORCH, turned at random) on EVERY
---              surface the blast reaches -- the floor and the wall of a
---              corner both, each sized by how close the blast was to it
---              and kept on its face -- fading after a while
+--   SCORCH     a blast mark (one of SCORCH) on EVERY surface the blast
+--              reaches, each sized by how close the blast was to it and
+--              cropped to its face (Player/SurfaceMark); the one it went
+--              off against WRAPS -- across the floor beside a wall, over
+--              the edge of a ledge -- as one unbroken mark. Fading after a while
 --              (cl_explosion_scorch). A SCORCH id that will not load is
 --              left out (said once in the output).
 --   SHAKE      the view shaken by how near it was (cl_explosion_shake)
@@ -34,6 +35,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local SurfaceMark = require(script.Parent:WaitForChild("SurfaceMark"))
 
 local Explosions = {}
 
@@ -53,7 +55,7 @@ local SCORCH_LIFE = 30       -- seconds before a mark starts to fade
 local SHAKE_TIME = 0.9       -- seconds a shake lasts
 local VISIBLE_FROM = 3000    -- studs: further off, heard and not drawn
 
-local scorches = {}          -- { part, born }
+local scorches = {}          -- { rec (SurfaceMark), born }
 local shakeAmp, shakeUntil = 0, 0
 local quakeAmp, quakeFrom, quakeUntil = 0, 0, 0   -- a long rumble (Explosions.Quake)
 
@@ -261,58 +263,14 @@ local function markable(inst)
 	return true
 end
 
--- The mark kept on the face it lies on: on a box, moved in from an edge and
--- made smaller when the face is, so it never hangs off a ledge into the air.
--- Returns the centre and radius to use.
-local function onFace(part, centre, n, radius)
-	if not (part:IsA("Part") and part.Shape == Enum.PartType.Block) then return centre, radius end
-	local cf = part.CFrame
-	local ln = cf:VectorToObjectSpace(n)
-	local lc = cf:PointToObjectSpace(centre)
-	local half = part.Size / 2
-	local ax, ay, az = math.abs(ln.X), math.abs(ln.Y), math.abs(ln.Z)
-	local x, y, z = lc.X, lc.Y, lc.Z
-	local function fit(c, h)
-		if h <= 0.05 then return 0, 0 end
-		local r = math.min(radius, h)
-		return math.clamp(c, -h + r, h - r), r
-	end
-	local r1, r2
-	if ax >= ay and ax >= az then
-		y, r1 = fit(y, half.Y); z, r2 = fit(z, half.Z)
-	elseif ay >= az then
-		x, r1 = fit(x, half.X); z, r2 = fit(z, half.Z)
-	else
-		x, r1 = fit(x, half.X); y, r2 = fit(y, half.Y)
-	end
-	local r = math.min(r1, r2)
-	return cf:PointToWorldSpace(Vector3.new(x, y, z)), r
-end
-
-local function placeMark(point, n, radius, texture)
-	local size = radius * 2
-	local mark = Instance.new("Part")
-	mark.Name = "Scorch"
-	mark.Anchored, mark.CanCollide, mark.CanQuery, mark.CanTouch, mark.CastShadow = true, false, false, false, false
-	mark.Transparency = 1
-	mark.Size = Vector3.new(size, size, 0.05)
-	local pos = point + n * 0.03
-	-- Up given, or a mark on a floor (looking straight up) has no roll to
-	-- build its frame from.
-	local up = math.abs(n.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
-	mark.CFrame = CFrame.lookAt(pos, pos + n, up) * CFrame.Angles(0, 0, math.random() * math.pi * 2)
-	pcall(function() mark.AudioCanCollide = false end)
-	local decal = Instance.new("Decal")
-	decal.Texture = texture
-	decal.Face = Enum.NormalId.Front
-	decal.Transparency = 0.05
-	decal.Parent = mark
-	mark.Parent = folder()
-
-	table.insert(scorches, { part = mark, decal = decal, born = GameClock.Now() })
+-- Laid with Player/SurfaceMark: cropped to the face it lands on, and the
+-- one on the surface the blast went off against carried on across the
+-- floor beside it and round the edges it reaches.
+local function remember(rec)
+	table.insert(scorches, { rec = rec, born = GameClock.Now() })
 	while #scorches > MAX_SCORCH do
 		local old = table.remove(scorches, 1)
-		if old.part then old.part:Destroy() end
+		SurfaceMark.Destroy(old.rec)
 	end
 end
 
@@ -348,15 +306,27 @@ local function scorch(at, normal, look, scale)
 		end
 	end
 
+	-- Nearest first: the surface it went off against is laid first and
+	-- folds across what is beside it; a surface a fold already covers gets
+	-- no second mark of its own.
+	local list = {}
+	for _, sfc in pairs(surfaces) do table.insert(list, sfc) end
+	table.sort(list, function(a, b) return a.gap < b.gap end)
 	local texture = scorchTexture()
+	local covered = {}
 	local placed = 0
-	for _, sfc in pairs(surfaces) do
+	for i, sfc in ipairs(list) do
 		if placed >= 5 then break end
 		local radius = math.sqrt(math.max(reach * reach - sfc.gap * sfc.gap, 0))
-		if radius >= 0.6 then
-			local centre, r = onFace(sfc.part, sfc.point, sfc.n, radius)
-			if r >= 0.5 then
-				placeMark(centre, sfc.n, r, texture)
+		if radius >= 0.6 and not covered[sfc.part] then
+			local rec = SurfaceMark.Place({
+				part = sfc.part, point = sfc.point, normal = sfc.n, size = radius * 2,
+				image = texture, alpha = 0.95, fold = i == 1,
+				params = params, markable = markable, parent = folder(), name = "Scorch",
+			})
+			if rec then
+				for p in pairs(rec.covered) do covered[p] = true end
+				remember(rec)
 				placed += 1
 			end
 		end
@@ -441,15 +411,16 @@ function Explosions.Update()
 	for i = #scorches, 1, -1 do
 		local s = scorches[i]
 		local age = now - s.born
-		if not s.part.Parent then
+		if not SurfaceMark.Alive(s.rec) then
+			SurfaceMark.Destroy(s.rec)
 			table.remove(scorches, i)
 		elseif age > SCORCH_LIFE then
 			local t = (age - SCORCH_LIFE) / 5
 			if t >= 1 then
-				s.part:Destroy()
+				SurfaceMark.Destroy(s.rec)
 				table.remove(scorches, i)
 			else
-				s.decal.Transparency = 0.05 + 0.95 * t
+				SurfaceMark.Fade(s.rec, t)
 			end
 		end
 	end

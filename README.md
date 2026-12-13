@@ -238,7 +238,10 @@ Player/Outlines), all on each screen only:
   what you hear goes muffled. The heartbeat is heard once SoundKeys'
   `heartbeat` has an id (none ships).
 - **Blood**: a hit sprays the wall or floor behind the body, and a body
-  that dies leaves a pool where it lands. It fades after `cl_blood_time`;
+  that dies leaves a pool where it lands. Like blast marks, a splash
+  WRAPS: cropped to the face it lands on, and carried on across the floor
+  where a wall meets it, or over the edge of a ledge, as one unbroken mark
+  (Player/SurfaceMark). Pools only crop: blood does not climb walls. It fades after `cl_blood_time`;
   `cl_gore 0` is none. Training dummies (and anything with `NoBlood`) do not
   bleed; `BloodColor` on a puppet changes the colour. Its pictures are in
   `assets/blood` (`tools/make_blood_textures.py`): upload them and paste the
