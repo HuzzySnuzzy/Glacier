@@ -427,7 +427,9 @@ ads = {
 - **With an `Aim` animation** in `viewmodelAnims` (Dev Tools offers it):
   it plays once going in and holds on its last frame, then plays backwards
   coming out, stretched to last as long as the aim does. Author the last
-  frame as the gun at the sights. (One put in `ScopeIn` instead is used the
+  frame as the gun at the sights: in Dev Tools put the camera on **Eyes**
+  (Weapons tab, Animate) and switch on **Centre mark** on the panel on the
+  3D view, then line the sights up on its dot. (One put in `ScopeIn` instead is used the
   same way; the other Scope slots are for guns with a `scope`.) `FireAim` is the shot while aimed; with
   none, no fire animation plays over the sights (the kick still moves the
   gun). Sounds `AimIn` and `AimOut`.
