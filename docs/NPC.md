@@ -312,9 +312,12 @@ target it searches where they were last seen for `memory` seconds.
   of `via` (up onto a sill, then down), whatever is in the way. It plays
   the kind's `Vault` animation if it has one, and clears any order.
 
-- `Glacier.SetNPCHome(model, point, roam)` moves where it keeps to with
-  nothing else to do (its home, the middle of its roam), and how far it
-  strolls from there.
+- `Glacier.SetNPCHome(model, point, roam, keepOff)` moves where it keeps to
+  with nothing else to do (its home, the middle of its roam), how far it
+  strolls from there, and how near the middle it comes (`keepOff`, none by
+  default): with one, it strolls between the two, walks back to its own
+  side rather than the middle, and steps out when the middle comes within
+  60% of it -- a companion kept on a player stays a few steps off them.
 - `Glacier.ArmNPC(model, class)` puts a new gun in its hands, loaded.
 - `Glacier.SpareNPC(model, target, on)` has it leave `target` (a player or
   an NPC's body) be: never its target, even when hurt by it. Zombies' companion

@@ -299,10 +299,13 @@ function Lobby.Start(ctx)
 		rebuild()
 	end
 
+	-- A page inside another goes back to it: the crate is one of the rules.
+	local PARENT = { crate = "rules" }
+
 	local function goBack()
 		if menu == "main" then return end
 		local was = menu
-		menu = "main"
+		menu = PARENT[was] or "main"
 		cursor = cameFrom[was] or 1
 		rebuild()
 	end
@@ -362,21 +365,9 @@ function Lobby.Start(ctx)
 				desc = can and "Choose the map." or "The map the host picked.",
 				press = function() open("maps") end })
 			add({ text = "CUSTOM RULES",
-				desc = can and "Starting round, points, zombie health, the power, the companion and more."
+				desc = can and "Starting round, points, zombie health, the power, the companions, the Mystery Crate and more."
 					or "The rules the host set for this game.",
 				press = function() open("rules") end })
-			do
-				local crate = state.crate or {}
-				local n, all = 0, 0
-				for _, g in ipairs(crate.guns or {}) do
-					all += 1
-					if g.on then n += 1 end
-				end
-				add({ text = "MYSTERY CRATE", value = (n == all) and "ALL GUNS" or ("%d OF %d"):format(n, all),
-					desc = can and "Which guns can come out of the Mystery Crate, and whether upgraded ones can."
-						or "The guns the host put in the Mystery Crate.",
-					press = function() open("crate") end })
-			end
 			if can then
 				add({ text = "GAME MODE", desc = "Another game mode, or more packs: the Packs page.",
 					press = function() pcall(G.OpenPacks, nil) end })
@@ -439,7 +430,7 @@ function Lobby.Start(ctx)
 					send("crate_reset")
 				end })
 			end
-			add({ text = "BACK", desc = "Back to the lobby.", press = goBack, back = true })
+			add({ text = "BACK", desc = "Back to the custom rules.", press = goBack, back = true })
 
 		elseif menu == "rules" then
 			for _, rule in ipairs(state.rules or {}) do
@@ -447,6 +438,18 @@ function Lobby.Start(ctx)
 				add({ text = string.upper(rule.label), value = valueText(rule, rule.value), rule = rule,
 					disabled = not can, desc = tostring(rule.desc or "") .. def,
 					press = can and function() stepRule(rule, 1) end or nil })
+			end
+			do
+				local crate = state.crate or {}
+				local n, all = 0, 0
+				for _, g in ipairs(crate.guns or {}) do
+					all += 1
+					if g.on then n += 1 end
+				end
+				add({ text = "MYSTERY CRATE", value = (n == all) and "ALL GUNS" or ("%d OF %d"):format(n, all),
+					desc = can and "Which guns can come out of the Mystery Crate, and whether upgraded ones can."
+						or "The guns the host put in the Mystery Crate.",
+					press = function() open("crate") end })
 			end
 			if can then
 				add({ text = "RESET TO DEFAULTS", desc = "Every rule back to how the game usually plays.",

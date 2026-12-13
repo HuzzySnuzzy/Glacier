@@ -106,7 +106,8 @@ Config.Define("sv_zombies_laststand", true, FLAG)               -- with a teamma
 Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down before you bleed out
 Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a teammate holds use to get you up
 Config.Define("sv_zombies_bot", 0, FLAG)                        -- how many soldiers come in with the players (THE COMPANION); 0 none
-Config.Define("sv_zombies_bot_name", "Soldier", FLAG)           -- what it is called
+Config.Define("sv_zombies_bot_name", "", FLAG)                  -- what they are called; "" each its own name off a list
+Config.Define("sv_zombies_bot_tag", "[GLCR]", FLAG)             -- in front of their names ("" none)
 Config.Define("sv_zombies_bot_health", 250, FLAG)              -- its health (a player's is 100); Iron Hide adds 150, as it does yours
 Config.Define("sv_zombies_bot_spare_last", true, FLAG)          -- it leaves each round's last zombie to you (unless you are down)
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
@@ -931,7 +932,10 @@ local function defineKinds()
 	end
 	-- THE COMPANION (below): a soldier on the players' side.
 	pcall(G.DefineNPC, "zombies_survivor", {
-		displayName = tostring(Config.Get("sv_zombies_bot_name") or "Soldier"),
+		displayName = (function()
+			local own = tostring(Config.Get("sv_zombies_bot_name") or "")
+			return own ~= "" and own or "Soldier"
+		end)(),
 		look = {
 			shirt = { 88799608902488 },
 			pants = { 12893371045 },
@@ -1233,7 +1237,8 @@ local bot = {}   -- the companion's own (THE COMPANION, below)
 local function isPlayer(who) return typeof(who) == "Instance" and who:IsA("Player") end
 
 local function botName()
-	return tostring(Config.Get("sv_zombies_bot_name") or "Soldier")
+	local own = tostring(Config.Get("sv_zombies_bot_name") or "")
+	return own ~= "" and own or "Soldier"
 end
 
 -- THE CREW: every companion on the map -- the ones the mode brings in
@@ -1268,7 +1273,11 @@ function bot.say(b, text, opts)
 	end
 	local wait = opts.wait or (0.7 + #tostring(text) * 0.03 + math.random() * 0.5)
 	local match = m
-	local line = ("^1%s^7: %s"):format(escape(b and b.name or botName()), escape(text))
+	-- The crew's tag in cyan, the name in the team's red.
+	local who = b and b.name or botName()
+	local tag, rest = string.match(who, "^(%[[^%]]+%])%s+(.+)$")
+	local line = tag and ("^5%s ^1%s^7: %s"):format(escape(tag), escape(rest), escape(text))
+		or ("^1%s^7: %s"):format(escape(who), escape(text))
 	task.delay(wait, function()
 		if m ~= match then return end
 		pcall(G.ChatSystem, line)
@@ -1647,26 +1656,69 @@ function bot.clearPerks(b)
 	bot.applyPerks(b)
 end
 
--- A name no one else in the crew has: Soldier, Soldier 2, Soldier 3...
-local function freeName()
+-- THEIR NAMES: each its own off this list, behind the crew's tag
+-- (sv_zombies_bot_tag: "[GLCR] Harlow"); sv_zombies_bot_name set, every one
+-- is that (numbered). Each has its own colour over its head too.
+bot.NAMES = { "Harlow", "Voss", "Kade", "Mercer", "Reyes", "Okafor", "Brandt", "Novak", "Sato",
+	"Quinn", "Hale", "Doyle", "Rourke", "Ibarra", "Kovac", "Lund", "Ashby", "Torres", "Wilde", "Petrov" }
+bot.COLOURS = {
+	Color3.fromRGB(255, 150, 60),   -- orange
+	Color3.fromRGB(120, 230, 90),   -- green
+	Color3.fromRGB(90, 200, 255),   -- sky
+	Color3.fromRGB(240, 110, 200),  -- pink
+	Color3.fromRGB(250, 220, 80),   -- yellow
+	Color3.fromRGB(170, 130, 255),  -- violet
+	Color3.fromRGB(80, 230, 200),   -- teal
+	Color3.fromRGB(255, 120, 110),  -- coral
+}
+
+-- A name no one else in the crew has ("[GLCR] Voss"; with a name set:
+-- "[GLCR] Soldier", "[GLCR] Soldier 2"...). `want`: the one it had (back
+-- from bleeding out), kept if it is free.
+local function freeName(want)
 	local taken = {}
 	for _, b in pairs(m.crew) do
 		if botAlive(b) then taken[b.name] = true end
 	end
-	local base = botName()
-	if not taken[base] then return base end
-	local n = 2
-	while taken[("%s %d"):format(base, n)] do n += 1 end
-	return ("%s %d"):format(base, n)
+	if type(want) == "string" and want ~= "" and not taken[want] then return want end
+	local tag = tostring(Config.Get("sv_zombies_bot_tag") or "")
+	local function full(n) return tag ~= "" and (tag .. " " .. n) or n end
+	local own = tostring(Config.Get("sv_zombies_bot_name") or "")
+	if own == "" then
+		local start = math.random(1, #bot.NAMES)
+		for i = 0, #bot.NAMES - 1 do
+			local n = full(bot.NAMES[(start + i - 1) % #bot.NAMES + 1])
+			if not taken[n] then return n end
+		end
+		own = "Soldier"
+	end
+	if not taken[full(own)] then return full(own) end
+	local k = 2
+	while taken[full(("%s %d"):format(own, k))] do k += 1 end
+	return full(("%s %d"):format(own, k))
+end
+
+-- A colour no one else in the crew has (the first free one), or `want`.
+function bot.freeColour(want)
+	local used = {}
+	for _, b in pairs(m.crew) do
+		if botAlive(b) and b.colour then used[b.colour] = true end
+	end
+	if typeof(want) == "Color3" and not used[want] then return want end
+	for _, c in ipairs(bot.COLOURS) do
+		if not used[c] then return c end
+	end
+	return bot.COLOURS[math.random(1, #bot.COLOURS)]
 end
 
 -- One more of the crew: a zombies_survivor's body and the engine's NPC
 -- (Registry.NPC), with its own name, points (`points`), perks and mind.
-function bot.adopt(puppet, npc, points)
+function bot.adopt(puppet, npc, points, before)
 	m.crewJoins = (m.crewJoins or 0) + 1
-	local name = freeName()
+	local name = freeName(before and before.name)
 	local b = {
 		model = puppet, npc = npc, name = name, joined = m.crewJoins,
+		colour = bot.freeColour(before and before.colour),
 		points = points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
 		-- gunScore: how good its gun is (gunScore); it buys only better.
 		perks = {}, gunScore = gunScore(npc.weapon), skip = {},
@@ -1681,8 +1733,9 @@ function bot.adopt(puppet, npc, points)
 		local class = startWeapon()
 		if class and pcall(G.ArmNPC, puppet, class) then b.gunScore = gunScore(npc.weapon) end
 	end
-	-- Its name over its head (the HUD) and on its body.
+	-- Its name over its head (the HUD), in its colour, and on its body.
 	puppet:SetAttribute("ZombiesName", name)
+	puppet:SetAttribute("ZombiesNameColor", b.colour)
 	local hum = puppet:FindFirstChildOfClass("Humanoid")
 	if hum then hum.DisplayName = name end
 	bot.applyPerks(b)
@@ -1704,7 +1757,7 @@ function bot.spawn(near, before)
 		warn(("[Zombies] a companion could not come in: %s"):format(tostring(ok and npc or puppet)))
 		return nil
 	end
-	local b = bot.adopt(puppet, npc, before and before.points or nil)
+	local b = bot.adopt(puppet, npc, before and before.points or nil, before)
 	b.own = true
 	return b
 end
@@ -2139,26 +2192,39 @@ function bot.think(b, now)
 			if at and (at - me).Magnitude < downD then downed, downAt, downD = who, at, (at - me).Magnitude end
 		end
 	end
-	if downed and close > 6 then
-		local d = m.down[downed]
+	-- It goes even with zombies about: only one right on it (3.5 studs)
+	-- makes it fight first, and not when the one down is nearly gone (10
+	-- seconds left). It kneels beside them, not on them; how far it got is
+	-- kept if it has to break off, so it carries on where it was.
+	local d = downed and m.down[downed]
+	if d and (close > 3.5 or (d.bleedAt or math.huge) - now < 10) then
+		local side = Vector3.new(me.X - downAt.X, 0, me.Z - downAt.Z)
+		side = side.Magnitude > 0.5 and side.Unit or Vector3.xAxis
 		local t = b.task
-		if not (t and t.kind == "revive" and t.who == downed) or (t.goal - downAt).Magnitude > 3 then
-			startErrand(b, { kind = "revive", who = downed }, downAt, { within = 1.8, face = downAt })
+		if not (t and t.kind == "revive" and t.who == downed) or (t.at - downAt).Magnitude > 3 then
+			startErrand(b, { kind = "revive", who = downed, at = downAt }, downAt + side * 2.2, { within = 1.2, face = downAt })
+			bot.say(b, ("Hold on, %s!"):format(nameOf(downed)), { key = "revive", every = 15 })
 		end
-		if flatDistance(downAt, me) < 3.5 and math.abs(downAt.Y - me.Y) < 5 then
-			d.botAt = d.botAt or now
-			if now - d.botAt >= math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2) then
+		d.botProg = d.botProg or {}
+		local prog = d.botProg[model]
+		if flatDistance(downAt, me) < 4.5 and math.abs(downAt.Y - me.Y) < 5 then
+			prog = prog or { done = 0 }
+			if prog.last then prog.done += math.min(now - prog.last, 0.6) end
+			prog.last = now
+			d.botProg[model] = prog
+			if prog.done >= math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2) then
 				stopErrand(b)
 				getUp(downed, model)
 			end
-		else
-			d.botAt = nil
+		elseif prog then
+			prog.last = nil   -- paused, not lost
 		end
 		return
 	end
 	if b.task and b.task.kind == "revive" then
-		local d = m.down[b.task.who]
-		if d then d.botAt = nil end
+		local dd = m.down[b.task.who]
+		local prog = dd and dd.botProg and dd.botProg[model]
+		if prog then prog.last = nil end
 		stopErrand(b)
 	end
 
@@ -2227,7 +2293,9 @@ function bot.think(b, now)
 			end
 		end
 	end
-	if anchor then pcall(G.SetNPCHome, model, anchor, 10) end
+	-- Never in your face: it keeps a few steps off (6 studs) and strolls
+	-- out to 12, stepping back if you walk up to it.
+	if anchor then pcall(G.SetNPCHome, model, anchor, 12, 6) end
 
 	-- 5. A NEW ERRAND, while it is quiet.
 	pickErrand(b, now, anchor or me)

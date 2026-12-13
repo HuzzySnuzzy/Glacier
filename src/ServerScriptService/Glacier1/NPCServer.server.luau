@@ -2161,14 +2161,30 @@ local function think(npc, now, dt)
 		end
 	elseif npc.state == "roam" then
 		npc.moveSpeed = npc.walkSpeed * 0.6
-		if flat(npc.pos - npc.home).Magnitude > npc.roam + 4 then
+		-- KEEPING OFF its home's middle (SetHome's keepOff: a companion
+		-- that keeps near you without walking into you): back into its area
+		-- on its own side, not to the middle, and a step back out when
+		-- the middle comes to it.
+		local keep = math.min(npc.keepOff or 0, npc.roam)
+		local away = flat(npc.pos - npc.home)
+		local function ring()
+			local dir = away.Magnitude > 0.5 and away.Unit
+				or Vector3.new(math.cos(math.random() * math.pi * 2), 0, math.sin(math.random() * math.pi * 2)).Unit
+			local spot = npc.home + dir * (keep + (npc.roam - keep) * 0.35)
+			return groundBelow(spot + Vector3.new(0, 6, 0), 30) or npc.home
+		end
+		if away.Magnitude > npc.roam + 4 then
 			-- Strayed (a chase, a search): walk back into its area.
 			npc.moveSpeed = npc.walkSpeed
-			travelTo(npc, npc.home, now)
+			travelTo(npc, keep > 0 and ring() or npc.home, now)
+		elseif keep > 0 and away.Magnitude < keep * 0.6 and now >= (npc.nextBackOff or 0) then
+			npc.nextBackOff = now + 1.5
+			npc.nextRoam = now + rand(4, 9)
+			travelTo(npc, ring(), now)
 		elseif not npc.waypoints and now >= (npc.nextRoam or 0) then
 			npc.nextRoam = now + rand(4, 9)
 			local a = math.random() * math.pi * 2
-			local r = math.random() * npc.roam
+			local r = keep + math.random() * (npc.roam - keep)
 			local spot = npc.home + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
 			local ground = groundBelow(spot + Vector3.new(0, 6, 0), 30)
 			if ground and not (landBound(npc) and wet(ground)) then travelTo(npc, ground, now) end
@@ -2699,14 +2715,17 @@ function API.Spare(model, target, on)
 end
 
 -- WHERE IT KEEPS TO with nothing else to do: its home, the middle of its
--- roam (and `roam`, how far it strolls from there). A game mode moving it
--- along -- Zombies' companion keeping near you. Returns whether it took it.
-function API.SetHome(model, where, roam)
+-- roam (and `roam`, how far it strolls from there; `keepOff`, how close to
+-- the middle it comes: none by default). A game mode moving it along --
+-- Zombies' companion keeping near you, a few steps off. Returns whether it
+-- took it.
+function API.SetHome(model, where, roam, keepOff)
 	local npc = live[model]
 	if not (npc and npc.alive) or typeof(where) ~= "Vector3" then return false end
 	npc.home = where
 	npc.homeWet = Water.Contains(where + Vector3.new(0, 1, 0))
 	if tonumber(roam) then npc.roam = math.max(tonumber(roam), 0) end
+	if keepOff ~= nil then npc.keepOff = math.max(tonumber(keepOff) or 0, 0) end
 	return true
 end
 

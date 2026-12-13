@@ -50,7 +50,7 @@ return {
 			secondwind = "",
 		},
 		items = {
-			Fuse = "",
+			Fuse = "124926471192535",
 		},
 	},
 

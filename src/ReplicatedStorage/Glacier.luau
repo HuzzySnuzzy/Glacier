@@ -731,8 +731,10 @@ function Glacier.ArmNPC(model, class) return npcs("ArmNPC").Arm(model, class) en
 -- its target, even when hurt by it.
 function Glacier.SpareNPC(model, target, on) return npcs("SpareNPC").Spare(model, target, on) end
 -- Where an NPC keeps to with nothing to do (its home; `roam`: how far it
--- strolls from there). A game mode moving one along with the players.
-function Glacier.SetNPCHome(model, where, roam) return npcs("SetNPCHome").SetHome(model, where, roam) end
+-- strolls from there; `keepOff`: how near the middle it comes, so one kept
+-- by a player stays a few steps off). A game mode moving one along with
+-- the players.
+function Glacier.SetNPCHome(model, where, roam, keepOff) return npcs("SetNPCHome").SetHome(model, where, roam, keepOff) end
 -- STRANDED: seconds an NPC has stood lost -- it can't get to what it is
 -- after, and can't see it from anywhere it can reach -- or false.
 function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) end

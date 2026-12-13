@@ -484,18 +484,30 @@ function Client.Start(ctx)
 			Size = UDim2.fromScale(1, 1), TextSize = 17, Font = TEXT_FONT,
 			TextStrokeTransparency = 0.35,
 		})
+		l.RichText = true
 		bb.Parent = nameFolder
 		tag = { gui = bb, label = l }
 		nameTags[model] = tag
 		return tag
 	end
 
-	local function show(model, text, colour, seen)
+	-- A crew tag in front ("[GLCR] Voss") in Glacier's blue, the name in
+	-- its own colour (down: all of it red).
+	local TAG_COLOUR = "#8fdcff"
+	local function rich(text)
+		return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+	end
+	local function show(model, text, colour, seen, down)
 		local head = model:FindFirstChild("Head")
 		if not head then return end
 		local tag = tagFor(model)
 		tag.gui.Adornee = head
-		tag.label.Text = text
+		local crewTag, rest = string.match(tostring(text), "^(%[[^%]]+%])%s+(.+)$")
+		if crewTag and not down then
+			tag.label.Text = ('<font color="%s">%s</font> %s'):format(TAG_COLOUR, rich(crewTag), rich(rest))
+		else
+			tag.label.Text = rich(text)
+		end
 		tag.label.TextColor3 = colour
 		tag.gui.Enabled = true
 		seen[model] = true
@@ -515,7 +527,7 @@ function Client.Start(ctx)
 					local puppet = body and body:FindFirstChild("Puppet")
 					if puppet and puppet:GetAttribute("Dead") ~= true then
 						local down = p:GetAttribute("Downed") == true or puppet:GetAttribute("Downed") == true
-						show(puppet, p.DisplayName, down and NAME_DOWN or NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1], seen)
+						show(puppet, p.DisplayName, down and NAME_DOWN or NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1], seen, down)
 					end
 				end
 			end
@@ -527,7 +539,9 @@ function Client.Start(ctx)
 					local name = puppet and puppet:GetAttribute("ZombiesName")
 					if puppet and type(name) == "string" and puppet:GetAttribute("NPC") == BOT_KIND
 						and puppet:GetAttribute("Dead") ~= true then
-						show(puppet, name, puppet:GetAttribute("Downed") == true and NAME_DOWN or NAME_BOT, seen)
+						local down = puppet:GetAttribute("Downed") == true
+						local own = puppet:GetAttribute("ZombiesNameColor")
+						show(puppet, name, down and NAME_DOWN or (typeof(own) == "Color3" and own or NAME_BOT), seen, down)
 					end
 				end
 			end

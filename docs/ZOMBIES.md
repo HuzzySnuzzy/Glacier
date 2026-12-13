@@ -14,11 +14,10 @@ the map: everyone sees the Zombies lobby in place of the main menu
   - **START GAME** (the host or an admin). Everyone else sees WAITING FOR
     HOST.
   - **MAP:** the maps with zombie spawns.
-  - **CUSTOM RULES** (below).
-  - **MYSTERY CRATE:** each gun In or Out, ALL IN / ALL OUT, and UPGRADED
-    WEAPONS on or off (whether upgraded guns come out too). It starts from
-    the pack's Loot, and the host's changes last as long as the server
-    runs.
+  - **CUSTOM RULES** (below), with the **MYSTERY CRATE** among them: each
+    gun In or Out, ALL IN / ALL OUT, and UPGRADED WEAPONS on or off
+    (whether upgraded guns come out too). It starts from the pack's Loot,
+    and the host's changes last as long as the server runs.
   - **GAME MODE** (admins): the engine's Packs page, to play something else.
   - **OPTIONS:** the engine's settings, opened over the lobby.
   - **LEAVE GAME.**
@@ -128,7 +127,12 @@ With `sv_zombies_bot` set to a number (Companion Soldiers in the lobby; 0,
 none, by default), that many soldiers come in at the first break, however
 many players there are. Each plays as another player would, starting with `sv_zombies_start_points` and the
 starting pistol. It's the NPC kind `zombies_survivor` (dress it in Dev
-Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
+Tools' NPCs tab). Each has its own name behind the crew's tag, `[GLCR]`
+(Glacier; `sv_zombies_bot_tag`), "[GLCR] Voss", "[GLCR] Harlow", and its own
+colour: over its head the tag is in Glacier's blue and the name in its
+colour; in chat the tag is cyan and the name the team's red. One back from
+bleeding out keeps its name and colour. `sv_zombies_bot_name` set names
+them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
 
 - **Fights** on its own: it sees, shoots, and backs off a zombie that gets
   close. Your rounds and its don't hurt each other. It's tougher than you:
@@ -176,17 +180,22 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
   you if it can't use the thing (Third Hand), already has it, needs the
   power first, or can't get to it. A gun you asked for it keeps: it won't
   swap it back for the better one it had.
-- **Gets you up** when you're down, unless a zombie is right on it.
-- **Keeps near you**, strolling about wherever you are.
+- **Gets you up** when you're down ("Hold on, Alex!"), even with zombies
+  about: only one right on it (3.5 studs) makes it fight first, and not
+  when you have under 10 seconds left. It kneels beside you, not on top of
+  you, and if it has to break off it carries on where it got to rather
+  than starting over.
+- **Keeps near you**, strolling about wherever you are, but never in your
+  face: it keeps 6 studs off you (out to 12), and steps back if you walk up
+  to it.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
   at the next break with its points, the pistol, and no perks.
 - **Leaves** at the next break if `sv_zombies_bot` is turned down (the
-  last ones go first). Turned up, more come in at the next break. Several
-  are Soldier, Soldier 2, Soldier 3...
+  last ones go first). Turned up, more come in at the next break.
 - **More of them:** any `zombies_survivor` spawned on the map while Zombies
   runs (by hand, a spawner, `npc_spawn zombies_survivor`) joins the crew
-  within two seconds ("Reporting in."). Each one has its own name
-  (Soldier 2, Soldier 3...), points, perks, gun and knife-to-ask, with its
+  within two seconds ("Reporting in."). Each one has its own name and
+  colour, points, perks, gun and knife-to-ask, with its
   name over its head and its points on the HUD. They revive you and each
   other, and each keeps near the nearest of you. Knifing a buyable tempts
   the nearest of them. One spawned by hand that dies is gone; the mode's
@@ -446,7 +455,7 @@ and can't be bought. The Mystery Crate starts in the office, by the west
 wall, and moves between there, the yard and the lake's east shore. The
 Upgrader is in the lake's north-west corner, so it takes the lake door
 and the power. Each of these is one box part (`Crate_...`, `Upgrader`).
-Its picture is set (`MapImage` 94351906156209). The night view drawn from its own parts is
+Its picture is set (`MapImage` 117456070331908). The night view drawn from its own parts is
 `art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload
 it and put the id on the map's `MapImage` (Dev Tools' Maps tab, Picture).
 
@@ -521,7 +530,8 @@ named `Egg...`, to replace with your own models.
 | `sv_zombies_bleedout` | 30 | seconds down before you bleed out |
 | `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
-| `sv_zombies_bot_name` | Soldier | what it's called |
+| `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
+| `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |
 | `sv_zombies_bot_health` | 250 | its health (yours is 100); Iron Hide adds 150 |
 | `sv_zombies_bot_spare_last` | true | it leaves each round's last zombie to you (unless you're down) |
 
