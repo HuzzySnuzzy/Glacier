@@ -1354,6 +1354,34 @@ local BOT_RESERVE = 250   -- points it always keeps back
 local BOT_REACH = 90      -- it shops no further than this from you
 local BOT_PERKS = { "ironhide", "secondwind", "quickhands", "rapidround", "fleetfoot" }
 
+-- HOW GOOD A GUN IS, to it: the damage it keeps up through a magazine and
+-- a reload, at the pace it fires (NPCServer's: bursts from an automatic, a
+-- steady trigger finger otherwise), times the share of the time it spends
+-- firing rather than reloading. One that hits hard but mostly reloads (a
+-- flintlock, a three-round hand cannon) is poor; a big magazine that keeps
+-- going is good. Base pack: Negev ~122, AK-47 ~87, Glock ~45, M4A1 ~40,
+-- USP ~36, Hellock ~9, Flintlock ~5.
+local NPC_PISTOL_PACE = 0.415             -- NPCServer's pistolPace, on average
+local NPC_BURST, NPC_BURST_PAUSE = 4.5, 0.575
+local UPGRADE = 1.15                      -- better by this much to be worth buying
+local function gunScore(class)
+	local stats = class and ItemRegistry.Stats(class)
+	if type(stats) ~= "table" then return 0 end
+	local damage = (tonumber(stats.damage) or 20) * math.max(math.floor(tonumber(stats.pellets) or 1), 1)
+	local mag = math.clamp(tonumber(stats.magSize) or 1, 1, 500)
+	local interval = 60 / math.max(tonumber(stats.fireRate) or 400, 1)
+	if stats.isAuto then
+		interval += NPC_BURST_PAUSE / NPC_BURST
+	else
+		interval = math.max(interval, NPC_PISTOL_PACE)
+	end
+	local firing = mag * interval
+	local cycle = firing + math.max(tonumber(stats.reloadTime) or 2, 0)
+	if cycle <= 0 then return 0 end
+	return (mag * damage / cycle) * (firing / cycle)
+end
+bot.gunScore = gunScore
+
 local floorParams = RaycastParams.new()
 floorParams.FilterType = Enum.RaycastFilterType.Exclude
 floorParams.IgnoreWater = true
@@ -1479,7 +1507,8 @@ function bot.spawn(near)
 		model = puppet, npc = npc,
 		-- Its points carry over from a life before (bled out last round).
 		points = before and before.points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
-		perks = {}, gunCost = 0, skip = {},
+		-- gunScore: how good its gun is (gunScore); it buys only better.
+		perks = {}, gunScore = gunScore(npc.weapon), skip = {},
 		-- What it worked out: where to stand at each thing, whether it can
 		-- get there with the doors as they are, doors opened for each.
 		spots = {}, reach = {}, doorsFor = {},
@@ -1662,16 +1691,21 @@ local function pickErrand(b, now, anchor)
 		end
 	end
 
-	-- WHAT IT WANTS: guns better than its own, the dearest first; then the
-	-- perks it hasn't got, once there is power for them.
+	-- WHAT IT WANTS: guns better than its own (gunScore: not dearer --
+	-- better), the best first; then the perks it hasn't got, once there is
+	-- power for them.
 	local wants = {}
 	for inst, wb in pairs(m.wallBuys) do
 		local class = ItemRegistry.Class(wb.weapon)
-		if class and isGun(class) and wb.cost > b.gunCost then
-			table.insert(wants, { kind = "gun", wb = wb, class = class, inst = inst, cost = wb.cost })
+		local score = class and isGun(class) and gunScore(class) or 0
+		if score > b.gunScore * UPGRADE then
+			table.insert(wants, { kind = "gun", wb = wb, class = class, inst = inst, cost = wb.cost, score = score })
 		end
 	end
-	table.sort(wants, function(x, y) return x.cost > y.cost end)
+	table.sort(wants, function(x, y)
+		if x.score ~= y.score then return x.score > y.score end
+		return x.cost < y.cost
+	end)
 	local wantsPerks = perkCount < PERK_LIMIT and #m.perkMachines > 0
 	if wantsPerks and (not m.hasPower or m.power) then
 		for _, id in ipairs(BOT_PERKS) do
@@ -1744,7 +1778,8 @@ local function doErrand(b, t, now)
 		if okA and took then
 			-- Asked for (a wish): the bar stays where it was, so it keeps
 			-- what you asked for rather than buying its old gun back.
-			b.gunCost = t.wish and math.max(b.gunCost, wb.cost) or wb.cost
+			local score = gunScore(t.class)
+			b.gunScore = t.wish and math.max(b.gunScore, score) or score
 			sound(SOUND.buy, centreOf(wb.inst))
 			eventAll("note", ("%s bought %s"):format(botName(), (wallBuyLabel(wb):match("^(.-) %-%-") or wb.weapon)))
 		else
@@ -1965,6 +2000,16 @@ local TEMPT_LINES = {
 	"really wants the %s",
 	"can't stop looking at the %s",
 }
+-- A gun worse than the one it has (gunScore) takes more talking into --
+-- up to 2.5 times the knifes for a poor one -- and it grumbles meanwhile.
+local RELUCTANT_LINES = {
+	"shrugs at the %s",
+	"frowns at the %s",
+	"isn't sold on the %s",
+	"is coming round to the %s",
+	"might give the %s a go",
+}
+local MOST_RELUCTANCE = 2.5
 
 function bot.buyableName(kind, inst, pm)
 	if kind == "gun" then
@@ -2001,10 +2046,21 @@ local function onKnifed(plr, inst, _at, isBody)
 	local kind, target, pm = buyableOf(inst)
 	if not kind or (kind == "door" and m.doors[target].open) then return end
 	local now = GameClock.Now()
+	-- How it rates a gun against its own: worse takes more knifes.
+	local reluctance = 1
+	if kind == "gun" then
+		local wb = m.wallBuys[target]
+		local class = wb and ItemRegistry.Class(wb.weapon)
+		local score = class and isGun(class) and gunScore(class) or 0
+		local own = math.max(gunScore(b.npc.weapon), 1)
+		if score < own then
+			reluctance = math.clamp(own / math.max(score, 1e-3), 1, MOST_RELUCTANCE)
+		end
+	end
 	b.tempt = b.tempt or {}
 	local t = b.tempt[target]
 	if not t or now - t.at > TEMPT_FADE then
-		t = { count = 0, need = math.random(3, 6) }
+		t = { count = 0, need = math.max(math.floor(math.random(3, 6) * reluctance + 0.5), 3), reluctant = reluctance > 1.05 }
 		b.tempt[target] = t
 	end
 	t.at = now
@@ -2016,10 +2072,12 @@ local function onKnifed(plr, inst, _at, isBody)
 		-- Whatever it was off to do can wait (not a revive).
 		if b.task and not b.task.wish and b.task.kind ~= "revive" then stopErrand(b) end
 		b.nextErrand = 0
-		event(plr, "note", ("%s: \"Alright -- the %s.\""):format(botName(), what))
+		local line = t.reluctant and "Fine -- the %s, if you say so." or "Alright -- the %s."
+		event(plr, "note", ("%s: \"%s\""):format(botName(), line:format(what)))
 	else
-		local i = math.clamp(math.ceil(t.count / t.need * #TEMPT_LINES), 1, #TEMPT_LINES)
-		event(plr, "note", ("%s %s"):format(botName(), TEMPT_LINES[i]:format(what)))
+		local lines = t.reluctant and RELUCTANT_LINES or TEMPT_LINES
+		local i = math.clamp(math.ceil(t.count / t.need * #lines), 1, #lines)
+		event(plr, "note", ("%s %s"):format(botName(), lines[i]:format(what)))
 	end
 end
 

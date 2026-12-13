@@ -72,7 +72,8 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
 - **Earns points** as you do: hits, kills (head and melee bonuses), and
   boards it puts back. Its points show under yours.
 - **Spends them** while it's quiet, keeping 250 back, in this order:
-  1. the best gun on a wall it can afford that beats its own
+  1. the best gun on a wall it can afford that beats its own by 15% or more,
+     judged by how good it is, not by its price
   2. perks, once there's power (Iron Hide, Second Wind, Quickhands, Rapid
      Round, Fleet Foot)
   3. the power switch, when perks are what it wants and the power is off
@@ -81,6 +82,13 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
      afford (two doors at most for any one thing)
   5. boards, last: a window near you with boards down, a few at a time with
      a rest between, while boards still pay this round
+
+  **How it judges a gun:** the damage it keeps up through a magazine and
+  a reload, at the pace the soldier fires, times the share of the time
+  spent firing rather than reloading. So a gun that hits hard but mostly
+  reloads is poor. The Base pack's, best first: Negev ~122, AK-47 ~87,
+  Glock ~45, M4A1 ~40, USP ~36, Hellock ~9, Flintlock ~5. Starting with the
+  Glock, it saves for the AK-47 or the Negev.
 
   It shops within 90 studs of you. It works out whether it can get to
   each thing with the doors as they are (again whenever a door opens), and
@@ -98,9 +106,13 @@ Tools' NPCs tab; `sv_zombies_bot_name` names it, "Soldier").
   comes before its own shopping, and it spends down to its last point,
   reserve and all. Short of points, it says how many it needs and saves up
   for two minutes. A minute without another knife and the count starts
-  over. It tells you if it can't use the thing (Third Hand), already has
-  it, needs the power first, or can't get to it. A gun you asked for it
-  keeps: it won't swap it back for the dearer one it had.
+  over. A gun worse than the one it has takes more talking into, up to
+  2.5 times the knifes (8 to 15 for a Flintlock or Hellock over a Glock),
+  and it grumbles meanwhile ("frowns at the Flintlock" ... "might give the
+  Flintlock a go", then "Fine -- the Flintlock, if you say so."). It tells
+  you if it can't use the thing (Third Hand), already has it, needs the
+  power first, or can't get to it. A gun you asked for it keeps: it won't
+  swap it back for the better one it had.
 - **Gets you up** when you're down, unless a zombie is right on it.
 - **Keeps near you**, strolling about wherever you are.
 - **Down itself**, you get it up: hold use on it. Bled out, it comes back
