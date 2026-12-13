@@ -233,9 +233,10 @@ end
 -- looped so it never finishes and fades by itself -- held on its last frame
 -- by hand (stepAim), and run backwards coming out, then stopped. Its speed
 -- makes it last as long as the aim does.
+-- (A gun that aims but was given ScopeIn rather than Aim: that, the same way.)
 local function aimTrackOf()
 	local wt = State.vmWeaponTracks
-	return wt and (wt.Aim or wt.ADS) or nil
+	return wt and (wt.Aim or wt.ADS or wt.ScopeIn) or nil
 end
 
 local function aimSpeed(sc, out)
