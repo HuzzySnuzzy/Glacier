@@ -430,17 +430,19 @@ function Client.Start(ctx)
 		return out
 	end
 
-	-- A square: the icon, else the name's initials on its colour.
-	local function tile(order, name, colour, image, stroke)
+	-- A tile: the icon, else the name's initials on its colour. A perk's
+	-- (`gem`) is its icon as cut -- the pack's are crystal gems, see-through
+	-- round the edge -- or a round badge; anything else a rounded square.
+	local function tile(order, name, colour, image, stroke, gem)
 		local t = make("Frame", perks, {
 			Size = UDim2.fromOffset(34, 34), BackgroundColor3 = colour, BackgroundTransparency = image and 1 or 0,
 			BorderSizePixel = 0, LayoutOrder = order, Name = name,
 		})
-		make("UICorner", t, { CornerRadius = UDim.new(0, 6) })
+		make("UICorner", t, { CornerRadius = gem and UDim.new(0.5, 0) or UDim.new(0, 6) })
 		make("UIStroke", t, { Color = stroke or Color3.new(1, 1, 1), Thickness = 1.5, Transparency = image and 1 or 0.3 })
 		if image then
 			local pic = make("ImageLabel", t, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = image, ScaleType = Enum.ScaleType.Fit })
-			make("UICorner", pic, { CornerRadius = UDim.new(0, 6) })
+			if not gem then make("UICorner", pic, { CornerRadius = UDim.new(0, 6) }) end
 		else
 			local initials = ""
 			for word in string.gmatch(name, "%a+") do initials = initials .. string.sub(word, 1, 1) end
@@ -460,7 +462,7 @@ function Client.Start(ctx)
 		if type(raw) == "string" then
 			for id in string.gmatch(raw, "[^,]+") do
 				i += 1
-				tile(i, names[id] or id, PERK_COLOURS[id] or Color3.fromRGB(120, 120, 120), got.perk[string.lower(id)])
+				tile(i, names[id] or id, PERK_COLOURS[id] or Color3.fromRGB(120, 120, 120), got.perk[string.lower(id)], nil, true)
 			end
 		end
 		-- What the easter egg has you carrying, after a gap, edged in gold.

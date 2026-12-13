@@ -343,8 +343,10 @@ place, they aren't there):
   what you carry after them, edged in gold. With no icon it shows the
   initials on the perk's colour. The repo has a set for the six perks in
   `art/perks/` (`_sheet.png` shows them all, big and at the HUD's size):
-  each perk's sign in front of the lobby backdrop's orange ice, glowing in
-  its perk's colour. Upload each and put its id here.
+  each a crystal gem -- a hexagon with a bevelled edge of lit ice,
+  see-through round it -- with its perk's sign in front of the lobby
+  backdrop's orange ice, glowing in its perk's colour. (A perk with no icon
+  shows as a round badge with its initials.) Upload each and put its id here.
   `tools/art/perk_icons.py` draws them (another seed, another arrangement
   of the ice; `node tools/art/render.js` makes the PNGs).
 - **On the map:** put down a crate place or an upgrader where the camera

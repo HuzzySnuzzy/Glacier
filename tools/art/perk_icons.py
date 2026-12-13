@@ -7,7 +7,9 @@ SVG per perk; tools/art/render.js renders them.
     python3 tools/art/perk_icons.py <out dir> [seed]
 
 writes <out dir>/<perk>.svg for ironhide, quickhands, rapidround,
-fleetfoot, thirdhand and secondwind. 512 x 512. Each sign is pale, edged
+fleetfoot, thirdhand and secondwind. 512 x 512, cut to a gem: a pointy-top
+hexagon with a bevelled edge of lit ice, see-through outside it (render
+with --transparent). Each sign is pale, edged
 dark, lit from above and glowing in its perk's colour (the HUD's), so it
 reads at the HUD's 34 pixels; the ice behind is kept low and dim in the
 middle for the same reason.
@@ -149,6 +151,20 @@ SIGNS = {
 }
 
 
+# The cut: a pointy-top hexagon filling the square, and the same a bevel in.
+def hexagon(r, cx=S / 2, cy=S / 2):
+    return [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
+            for a in (-90, -30, 30, 90, 150, 210)]
+
+
+GEM = hexagon(S / 2 - 6)
+BEVEL = hexagon(S / 2 - 30)
+
+
+def polypts(poly):
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in poly)
+
+
 def svg_for(perk, seed):
     rng = random.Random(seed)
     colour = PERKS[perk]
@@ -215,6 +231,12 @@ def svg_for(perk, seed):
   <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
   <stop offset="0.4" stop-color="#ffffff" stop-opacity="0"/>
 </linearGradient>
+<clipPath id="gem"><polygon points="{polypts(GEM)}"/></clipPath>
+<linearGradient id="bevelLight" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#fff1d6" stop-opacity="0.55"/>
+  <stop offset="0.5" stop-color="#ff9a40" stop-opacity="0.12"/>
+  <stop offset="1" stop-color="#3a0e02" stop-opacity="0.6"/>
+</linearGradient>
 <radialGradient id="vignette" cx="50%" cy="50%" r="72%">
   <stop offset="0.6" stop-color="#000" stop-opacity="0"/>
   <stop offset="1" stop-color="#000" stop-opacity="0.85"/>
@@ -223,6 +245,8 @@ def svg_for(perk, seed):
     w('</defs>')
 
     # Space and the glow the ice stands in.
+    # Everything inside the gem.
+    w('<g clip-path="url(#gem)">')
     w(f'<rect width="{S}" height="{S}" fill="url(#space)"/>')
     w(f'<rect width="{S}" height="{S}" filter="url(#nebula)" opacity="0.5"/>')
     w(f'<ellipse cx="{S / 2}" cy="{S + 30}" rx="{S * 0.75}" ry="{S * 0.42}" fill="url(#ember)"/>')
@@ -321,7 +345,7 @@ def svg_for(perk, seed):
 
     # ---- the sign
     sign = SIGNS[perk]
-    scale = S * 0.68 / 100
+    scale = S * 0.62 / 100
     ox, oy = S / 2 - 50 * scale, S * 0.49 - 50 * scale
     w(f'<rect width="{S}" height="{S}" fill="url(#hush)"/>')
     w(f'<circle cx="{S / 2}" cy="{S * 0.49}" r="{S * 0.36}" fill="url(#halo)"/>')
@@ -371,12 +395,26 @@ def svg_for(perk, seed):
           f'paint-order="stroke">{sign["badge"]}</text>')
     w('</g>')
 
-    # The finish: a vignette and a thin bevelled edge of lit ice.
+    # The finish: a vignette, then the gem's bevel -- six facets of lit ice
+    # round the edge, light from the upper left, a dark edge outside them.
     w(f'<rect width="{S}" height="{S}" fill="url(#vignette)"/>')
-    w(f'<rect x="5" y="5" width="{S - 10}" height="{S - 10}" rx="44" fill="none" stroke="#ff9a40" '
-      f'stroke-width="6" opacity="0.55"/>')
-    w(f'<rect x="10" y="10" width="{S - 20}" height="{S - 20}" rx="40" fill="none" stroke="#ffe2aa" '
-      f'stroke-width="1.5" opacity="0.5"/>')
+    for i in range(6):
+        a, b = GEM[i], GEM[(i + 1) % 6]
+        c, d = BEVEL[(i + 1) % 6], BEVEL[i]
+        # The facets facing up and left catch the light; the rest are in shade.
+        lit = (0.55, 0.35, 0.1, 0.05, 0.25, 0.6)[i]
+        tone = ice(0.35 + lit * 0.65)
+        w(f'<polygon points="{polypts((a, b, c, d))}" fill="{hexc(*tone)}" opacity="0.88"/>')
+    w(f'<polygon points="{polypts(GEM)}" fill="url(#bevelLight)" opacity="0.35" '
+      f'style="mix-blend-mode:screen"/>')
+    for i in range(6):
+        w(f'<line x1="{GEM[i][0]:.1f}" y1="{GEM[i][1]:.1f}" x2="{BEVEL[i][0]:.1f}" y2="{BEVEL[i][1]:.1f}" '
+          f'stroke="#fff1d6" stroke-width="1.4" opacity="0.6"/>')
+    w(f'<polygon points="{polypts(BEVEL)}" fill="none" stroke="#ffe2aa" stroke-width="2" opacity="0.8"/>')
+    w('</g>')
+    w(f'<polygon points="{polypts(GEM)}" fill="none" stroke="#2a0a02" stroke-width="5" stroke-linejoin="round"/>')
+    w(f'<polygon points="{polypts(hexagon(S / 2 - 9))}" fill="none" stroke="#ffb060" stroke-width="1.5" '
+      f'stroke-linejoin="round" opacity="0.7"/>')
     w('</svg>')
     return "\n".join(out)
 
