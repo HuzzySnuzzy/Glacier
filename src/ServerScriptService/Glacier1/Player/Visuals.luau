@@ -790,11 +790,39 @@ end
 -- pace at full speed, and slower below it. Measuring the run against the
 -- walk's speed played it about 1.3 times too fast.
 local function cycleRatio(state, speed)
+	-- Lying down: 1 at full crawl.
+	if state == "ProneMove" or state == "DownedMove" then
+		local full = state == "ProneMove" and (tonumber(Config.mv_proneSpeed) or 9) or (tonumber(Config.mv_downedSpeed) or 3.2)
+		return math.clamp(speed / math.max(full, 0.01), 0.1, 2)
+	end
 	if state == "Sprint" then
 		local sprint = math.max(tonumber(Config.sv_sprintspeed) or 29.1, Config.sv_maxspeed or 16)
 		return math.clamp(speed / math.max(sprint, 0.01), 0.1, 2)
 	end
 	return walkRatio(speed)
+end
+
+-- Lying down (prone, downed): the weapon's standing pose stays off the arms.
+local LYING_STATES = { Prone = true, ProneMove = true, Downed = true, DownedMove = true }
+
+-- AN ANIMATION THAT LAYS THE BODY DOWN ITSELF -- its root joint turned more
+-- than 45 degrees, as a prone one made in the editor is -- needs no tipping
+-- over by the engine: the joint, or nil.
+local function rootJointOf(puppet)
+	local root = puppet.PrimaryPart
+	if not root then return nil end
+	for _, j in ipairs(root:GetChildren()) do
+		if j:IsA("Motor6D") and j.Part1 and j.Part1.Name == "Torso" then return j end
+	end
+	return nil
+end
+
+local function animationLies(puppet)
+	local joint = rootJointOf(puppet)
+	if not joint then return nil end
+	local _, angle = joint.Transform:ToAxisAngle()
+	if math.abs(angle) < math.rad(45) then return nil end
+	return joint
 end
 
 local function isCycleState(name)
@@ -965,6 +993,10 @@ local function updateLocomotion(speed, isMoving)
 	if pwt and targetState == "Climb" then
 		-- Both hands on the rungs: no weapon pose over the climb.
 		setPuppetOverlay(nil, 0.15)
+	elseif pwt and LYING_STATES[targetState] then
+		-- Lying down, the lying animation has the arms -- unless the weapon
+		-- has a pose of its own for it.
+		setPuppetOverlay(pwt[targetState], 0.15)
 	elseif pwt then
 		local track = pwt[targetState] or pwt.Idle
 		if track then
@@ -1192,7 +1224,12 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 	end
 
 	-- Climbing: both hands on the rungs, no weapon pose over it.
-	local overlay = stateName ~= "Climb" and (entry.weaponTracks[stateName] or entry.weaponTracks.Idle) or nil
+	local overlay = nil
+	if LYING_STATES[stateName] then
+		overlay = entry.weaponTracks[stateName]   -- the lying animation has the arms
+	elseif stateName ~= "Climb" then
+		overlay = entry.weaponTracks[stateName] or entry.weaponTracks.Idle
+	end
 	if not overlay and entry.currentOverlay then
 		safeStop(entry.currentOverlay, 0.15)
 		entry.currentOverlay = nil
@@ -2204,11 +2241,24 @@ function Visuals.Update(deltaTime)
 		end
 	end
 
-	if State.isDowned then
+	local liesItself = lying and not State.isDiving and animationLies(puppet) or nil
+	if liesItself then
+		-- The animation lays it down: kept upright, and lowered so the torso,
+		-- where the animation puts it, rests just off the floor -- eased, so
+		-- the crawl's own rise and fall still shows.
+		local rel = liesItself.C0 * liesItself.Transform * liesItself.C1:Inverse()
+		local rest = (State.isDowned and 1.0 or 0.55) * bodyScale
+		local want = rest - rel.Position.Y
+		State.lieLift = (State.lieLift or want) + (want - (State.lieLift or want)) * (1 - math.exp(-4 * deltaTime))
+		targetPitch = 0
+		targetHeightOffset = -(body.Size.Y / 2) + State.lieLift
+	elseif State.isDowned then
+		State.lieLift = nil
 		-- On its back, propped up, legs out in front (BodyPose).
 		targetPitch = math.rad(55)
 		targetHeightOffset = -(body.Size.Y / 2) + (1.15 * bodyScale)
 	elseif lying then
+		State.lieLift = nil
 		targetPitch = math.rad(-80)
 		targetHeightOffset = -(body.Size.Y / 2) + (0.8 * bodyScale)
 	end

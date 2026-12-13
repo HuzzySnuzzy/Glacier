@@ -210,10 +210,13 @@ Something killed this way has the `DeathCause` attribute `"melee"`.
   until it's turned off or you respawn. Reviving and bleeding out are the
   mode's to decide. `downed` (cheat) tries it out.
 
-Until there are animations for them, the limbs are posed in code
-(`Player/BodyPose`), on your own body and everyone else's. Give
-`AnimDefs.PUPPET`'s `Prone`, `ProneMove`, `Downed` or `DownedMove` an id
-and that animation plays instead.
+Prone has its animations (`AnimDefs.PUPPET`'s `Prone` and `ProneMove`, the
+crawl playing at 1 at full crawl speed). Downed has none yet, so its limbs
+are posed in code (`Player/BodyPose`); give `Downed` or `DownedMove` an id
+and that animation plays instead. An animation that lays the body down
+itself (its root joint turned flat, as one made in the editor is) isn't
+tipped over again by the engine: the body is only lowered onto the floor.
+Lying down, the held weapon's standing pose stays off the arms.
 
 **Ground strafing** (`mv_groundStrafe`) is off now: a mode that wants the
 trick turns it on.

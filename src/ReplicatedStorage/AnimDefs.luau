@@ -41,10 +41,15 @@ AnimDefs.PUPPET = {
 	Sit        = { id = "rbxassetid://178130996", looped = true },
 	-- LYING DOWN: prone (face down; ProneMove crawling) and downed (on the
 	-- back, legs out in front: a game mode's last stand; DownedMove
-	-- shuffling). No animation yet: Player/BodyPose poses the limbs. Put an
-	-- id in any of these and it plays instead, e.g.
-	--   Prone = { id = "rbxassetid://123", looped = true },
-	-- ProneMove and DownedMove play at your speed, like the walk.
+	-- shuffling). One with no id here is posed by Player/BodyPose instead.
+	-- ProneMove plays at 1 at full crawl speed (mv_proneSpeed), DownedMove
+	-- at mv_downedSpeed. An animation that lays the body down itself (its
+	-- root joint turned flat, as one made in the editor is) is not tipped
+	-- over again: the body is only lowered onto the floor (Visuals).
+	Prone      = { id = "rbxassetid://138838180555813", looped = true },
+	ProneMove  = { id = "rbxassetid://106729753188922", looped = true },
+	--   Downed     = { id = "rbxassetid://...", looped = true },
+	--   DownedMove = { id = "rbxassetid://...", looped = true },
 }
 
 AnimDefs.VIEWMODEL = {
