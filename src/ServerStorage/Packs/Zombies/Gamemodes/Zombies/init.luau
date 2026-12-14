@@ -3856,8 +3856,19 @@ local function onKilled(victim, attacker, group)
 		m.left = math.max(m.left - 1, 0)
 		local killer = crewOf(attacker)
 		-- A power-up now and then, from a kill by a player or the companion.
-		if m.powerups and (killer or (typeof(attacker) == "Instance" and attacker:IsA("Player"))) then
-			m.powerups:OnKill(deadAt)
+		-- One that died outside (not yet climbed in) leaves it out of reach:
+		-- it drifts over to where its killer stood.
+		local byPlayer = typeof(attacker) == "Instance" and attacker:IsA("Player")
+		if m.powerups and deadAt and (killer or byPlayer) then
+			local toward = nil
+			if z.phase ~= "hunt" then
+				local at = byPlayer and positionOf(attacker) or (killer and killer.npc.pos)
+				if at then
+					local floor = floorBelow(at + Vector3.new(0, 1, 0), viewFilter())
+					toward = floor or (byPlayer and at - Vector3.new(0, 3, 0) or at)
+				end
+			end
+			m.powerups:OnKill(deadAt, toward)
 		end
 		if killer then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"

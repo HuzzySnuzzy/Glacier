@@ -315,7 +315,18 @@ function Client.Start(ctx)
 					seenPU[part] = r
 				end
 				local ph = r.phase
-				part.CFrame = r.base * CFrame.new(0, math.sin(t * 2.2 + ph) * 0.35, 0)
+				-- Drifting into play (the server's Glide): where it has got to.
+				local base = r.base
+				local to = part:GetAttribute("GlideTo")
+				local from = part:GetAttribute("GlideFrom")
+				if typeof(to) == "Vector3" and typeof(from) == "Vector3" then
+					local time = math.max(tonumber(part:GetAttribute("GlideTime")) or 1, 0.1)
+					local start = tonumber(part:GetAttribute("GlideStart")) or 0
+					local a = math.clamp((workspace:GetServerTimeNow() - start) / time, 0, 1)
+					a = a * a * (3 - 2 * a)
+					base = CFrame.new(from:Lerp(to, a))
+				end
+				part.CFrame = base * CFrame.new(0, math.sin(t * 2.2 + ph) * 0.35, 0)
 					* CFrame.Angles(0, t * 1.8 + ph, 0)
 					* CFrame.Angles(math.sin(t * 1.6 + ph) * 0.22, 0, math.cos(t * 1.3 + ph) * 0.22)
 				local breath = 0.8 + 0.3 * math.sin(t * 4.2 + ph) + 0.1 * math.sin(t * 11.3 + ph * 2)

@@ -320,13 +320,39 @@ function Powerups:Drop(id, pos)
 	return part
 end
 
--- A zombie died at `pos`, killed by a player or the companion.
-function Powerups:OnKill(pos)
+-- A zombie died at `pos`, killed by a player or the companion. `toward`:
+-- where the killer stood, when it died out of reach (outside, not yet
+-- climbed in) -- the power-up drifts over to there (Glide).
+function Powerups:OnKill(pos, toward)
 	if self.env.now() < self.quietUntil or self.thisRound >= self.perRound then return end
 	if math.random() >= self.chance then return end
 	local list = self:choices()
 	if #list == 0 then return end
-	if self:Drop(list[math.random(1, #list)], pos) then self.thisRound += 1 end
+	local part = self:Drop(list[math.random(1, #list)], pos)
+	if part then
+		self.thisRound += 1
+		if typeof(toward) == "Vector3" then self:Glide(part, toward) end
+	end
+end
+
+-- INTO PLAY: one dropped out of reach drifts slowly (GLIDE_SPEED) over to
+-- `to` (the floor there), through whatever is between, and lies there --
+-- with its full life left once it gets there. Every screen draws it on
+-- the way (the Zombies client, from its Glide attributes).
+local GLIDE_SPEED = 4
+function Powerups:Glide(part, to)
+	local drop = self.drops[part]
+	if not drop or typeof(to) ~= "Vector3" then return end
+	local from = part.Position
+	local goal = to + Vector3.new(0, 2.5, 0)
+	local time = math.clamp((goal - from).Magnitude / GLIDE_SPEED, 1.5, 15)
+	local start = workspace:GetServerTimeNow()
+	drop.glide = { from = from, to = goal, start = start, time = time }
+	drop.untilT = self.env.now() + time + self.life
+	part:SetAttribute("GlideFrom", from)
+	part:SetAttribute("GlideTo", goal)
+	part:SetAttribute("GlideTime", time)
+	part:SetAttribute("GlideStart", start)
 end
 
 function Powerups:apply(id, who)
@@ -372,6 +398,14 @@ function Powerups:Step()
 		for _, b in ipairs(self.env.bots()) do table.insert(here, b) end
 	end
 	for part, drop in pairs(self.drops) do
+		-- On its way (Glide): where it has got to, for who reaches it.
+		local g = drop.glide
+		if g and part.Parent then
+			local a = math.clamp((workspace:GetServerTimeNow() - g.start) / g.time, 0, 1)
+			a = a * a * (3 - 2 * a)
+			part.CFrame = CFrame.new(g.from:Lerp(g.to, a))
+			if a >= 1 then drop.glide = nil end
+		end
 		if not part.Parent or now >= drop.untilT then
 			self.drops[part] = nil
 			if part.Parent then part:Destroy() end

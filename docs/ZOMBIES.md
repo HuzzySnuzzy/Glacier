@@ -430,8 +430,11 @@ Now and then a zombie killed by a player or the companion drops one: 3%
 a kill, at most 4 a round. It hovers where the zombie fell for 25 seconds
 (blinking for the last 5): a mesh in shining neon, turning, bobbing and
 rocking, in a glow -- a light that breathes, a soft cloud about it and
-sparks drifting up -- green unless set otherwise. Walk into it and it
-works for everyone:
+sparks drifting up -- green unless set otherwise. One dropped by a zombie
+killed outside, before it climbed in, would be out of reach: it drifts
+slowly (4 studs a second) through the wall to where its killer stood, and
+its 25 seconds start once it gets there. Walk into it and it works for
+everyone:
 
 | Power-up | Does |
 |---|---|
