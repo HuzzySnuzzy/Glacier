@@ -266,6 +266,11 @@ local function rootHeight(npc)
 	return npc.hip - (npc.crouchAmt or 0) * (tonumber(npc.def.crouchDrop) or 0)
 end
 
+-- CRAWLING (API.Crawl): face down, the root this far tipped over and this
+-- high off the floor -- sent so, and rewound so, so its hit boxes lie too.
+local CRAWL_TILT = 80
+local CRAWL_HEIGHT = 0.8
+
 --=====================================================================
 -- DEFINITIONS
 --=====================================================================
@@ -1063,6 +1068,7 @@ local function moveBody(npc, dt)
 		local dist = d.Magnitude
 		if dist > 0.15 then
 			local pace = npc.moveSpeed * (npc.swimming and swimPace or 1)
+			if npc.crawling then pace = math.min(pace, npc.crawlSpeed or 4) end
 			desired = d.Unit * math.min(pace, dist / math.max(dt, 1e-3))
 		end
 	end
@@ -1094,7 +1100,7 @@ local function moveBody(npc, dt)
 		npc.atShore = GameClock.Now()
 	end
 
-	if npc.jump and npc.grounded and npc.def.jumps ~= false then
+	if npc.jump and npc.grounded and npc.def.jumps ~= false and not npc.crawling then
 		npc.vy = tonumber(Config.Values.sv_jump_impulse) or 24.4
 		npc.grounded = false
 		npc.jumpedAt = GameClock.Now()
@@ -2225,6 +2231,13 @@ local JUMP_POSE_TIME = 0.31
 
 local function animState(npc)
 	if npc.downed then return "Downed", 1 end
+	-- Crawling (API.Crawl): the prone pose, its crawl paced against a
+	-- player's (mv_proneSpeed), so the arms keep time with the floor.
+	if npc.crawling then
+		local speed = flat(npc.vel).Magnitude
+		if speed < 0.5 then return "Prone", 1 end
+		return "ProneMove", math.clamp(speed / math.max(tonumber(Config.Values.mv_proneSpeed) or 9, 0.1), 0.2, 2)
+	end
 	if npc.gliding then return "Idle", 1 end
 	-- Afloat (its feet off the bottom): the swim, at its pace.
 	if npc.swimming and not npc.grounded then
@@ -2258,6 +2271,10 @@ local function animState(npc)
 end
 
 local function rootCF(npc)
+	if npc.crawling then
+		return CFrame.new(npc.pos + Vector3.new(0, CRAWL_HEIGHT, 0)) * yawCF(npc.yaw)
+			* CFrame.Angles(math.rad(-CRAWL_TILT), 0, 0)
+	end
 	return CFrame.new(npc.pos + Vector3.new(0, rootHeight(npc), 0)) * yawCF(npc.yaw)
 end
 
@@ -2719,6 +2736,47 @@ end
 -- the middle it comes: none by default). A game mode moving it along --
 -- Zombies' companion keeping near you, a few steps off. Returns whether it
 -- took it.
+-- CRAWLING: face down, dragging itself along at `speed` (4 by default) --
+-- drawn prone (Prone, ProneMove: its kind's own, else the defaults), its
+-- root tipped so its hit boxes lie down too, and never jumping. `legless`
+-- (true unless false): the legs gone -- hidden, and not hit. For a game
+-- mode's crawlers (Zombies: a zombie whose legs are shot or blown off).
+-- There's no getting up from it once the legs are gone.
+function API.Crawl(model, on, speed, legless)
+	local npc = live[model]
+	if not (npc and npc.alive) then return false end
+	npc.crawling = on and true or nil
+	npc.crawlSpeed = math.max(tonumber(speed) or 4, 0.5)
+	npc.crouched = false
+	model:SetAttribute("Crawling", on and true or nil)
+	-- How the root is tipped and raised: a client whose prone animation
+	-- lays the body down itself stands the root back up (Visuals.RemoteLie).
+	model:SetAttribute("LieTilt", on and CRAWL_TILT or nil)
+	model:SetAttribute("LieHeight", on and CRAWL_HEIGHT or nil)
+	if on and legless ~= false then
+		model:SetAttribute("Legless", true)
+		local legs = {}
+		for _, name in ipairs({ "Left Leg", "Right Leg" }) do
+			local leg = model:FindFirstChild(name)
+			if leg and leg:IsA("BasePart") then
+				legs[leg] = true
+				leg.Transparency = 1
+				leg.CanQuery = false
+				for _, d in ipairs(leg:GetChildren()) do
+					if d:IsA("Decal") then d.Transparency = 1 end
+				end
+			end
+		end
+		-- Anything worn on them (an accessory welded to a leg) goes too.
+		for _, acc in ipairs(model:GetChildren()) do
+			local handle = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
+			local weld = handle and handle:FindFirstChildWhichIsA("JointInstance")
+			if weld and (legs[weld.Part0] or legs[weld.Part1]) then handle.Transparency = 1 end
+		end
+	end
+	return true
+end
+
 function API.SetHome(model, where, roam, keepOff)
 	local npc = live[model]
 	if not (npc and npc.alive) or typeof(where) ~= "Vector3" then return false end

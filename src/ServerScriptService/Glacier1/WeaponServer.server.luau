@@ -466,13 +466,16 @@ acceptPose = function(p, reported)
 end
 
 -- Every hit part's box at this root transform: { name, cframe, size }.
+-- (A crawler's legs are gone: NPCServer's Crawl marks it Legless.)
+local LEGS = { ["Left Leg"] = true, ["Right Leg"] = true }
 local function boxesOfPuppet(puppet, cf, pose)
 	local rest = restOf(puppet)
 	local out = {}
 	if not rest then return out end
+	local legless = puppet:GetAttribute("Legless") == true
 	for _, name in ipairs(HIT_PARTS) do
 		local entry = rest[name]
-		if entry then
+		if entry and not (legless and LEGS[name]) then
 			local offset = (pose and pose[name]) or entry.offset
 			table.insert(out, { name = name, cf = cf * offset, size = entry.size })
 		end

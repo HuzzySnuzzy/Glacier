@@ -723,6 +723,8 @@ local function updateRemotePuppets()
 						cf = cf + Vector3.new(0, feet.reach - feet.placed, 0)
 					end
 				end
+				-- A crawler: its prone animation may lie it down itself.
+				if cf and not plr:IsA("Player") then cf = Visuals.RemoteLie(puppet, cf) end
 				if cf then
 					-- Aim first, root last: see LookPose.Apply.
 					BodyPose.Apply(puppet, remoteHolding[plr], dt)
@@ -773,8 +775,17 @@ task.spawn(function()
 					local feet = npcFeet[puppet] or {}
 					npcFeet[puppet] = feet
 					feet.placed = tonumber(packet.FEET)
+					-- (Lying, a crawler: no feet to stand it on.)
 					feet.air = packet.ANIM == "Jump" or packet.ANIM == "Fall" or packet.ANIM == "Swim"
+						or packet.ANIM == "Prone" or packet.ANIM == "ProneMove"
 					if feet.air then feet.reach = nil end
+					-- Its legs just gone (a crawler, NPCServer's Crawl): blood
+					-- thrown on the floor under the hips, once.
+					if puppet:GetAttribute("Legless") == true and not feet.legless then
+						feet.legless = true
+						local torso = puppet:FindFirstChild("Torso") or puppet.PrimaryPart
+						if torso then Gore.BodyHit(torso.Position, Vector3.new(0, -1, 0), 150) end
+					end
 					Visuals.ApplyRemoteState(puppet, packet.ANIM, packet.ANIM_SPEED, packet.WEAPON)
 				end
 			end

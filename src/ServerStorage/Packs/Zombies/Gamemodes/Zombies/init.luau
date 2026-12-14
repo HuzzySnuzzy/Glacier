@@ -112,6 +112,10 @@ Config.Define("sv_zombies_bot_tag", "[GLCR]", FLAG)             -- in front of t
 Config.Define("sv_zombies_bot_carry_on", true, FLAG)            -- every player out, the soldiers on their feet play on (you watch them)
 Config.Define("sv_zombies_bot_health", 250, FLAG)              -- its health (a player's is 100); Iron Hide adds 150, as it does yours
 Config.Define("sv_zombies_bot_spare_last", true, FLAG)          -- it leaves each round's last zombie to you (unless you are down)
+Config.Define("sv_zombies_crawlers", true, FLAG)                -- zombies lose their legs (shot away, blown off) and crawl on
+Config.Define("sv_zombies_crawler_legs", 0.4, FLAG)             -- the share of its health taken in the legs that takes them off
+Config.Define("sv_zombies_crawler_blast", 0.5, FLAG)            -- the chance a blast that leaves one alive takes its legs
+Config.Define("sv_zombies_crawler_speed", 4, FLAG)              -- studs a second a crawler drags itself
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
@@ -3519,10 +3523,35 @@ local function onUsed(plr, inst)
 	end
 end
 
-local function onDamaged(model, damage, attacker, _group, _armor, cause)
+local function onDamaged(model, damage, attacker, group, _armor, cause, explosive)
 	if not m or typeof(model) ~= "Instance" then return end
 	local z = m.zombies[model]
 	if z then z.lastCause = cause end
+	-- CRAWLERS: its legs shot away (sv_zombies_crawler_legs of its health
+	-- taken in them) or blown off (a blast it lives through, half the time):
+	-- it carries on face down, dragging itself at you, legs gone
+	-- (Glacier.CrawlNPC). The one to keep alive while you get ready.
+	if z and not z.crawler and (damage or 0) > 0 and Config.Get("sv_zombies_crawlers") ~= false then
+		local hp = tonumber(model:GetAttribute("Health")) or 0
+		if hp > 0 then
+			local maxHp = tonumber(model:GetAttribute("MaxHealth")) or hp
+			local legs = false
+			if group == "leg" then
+				z.legHurt = (z.legHurt or 0) + damage
+				local share = math.clamp(tonumber(Config.Get("sv_zombies_crawler_legs")) or 0.4, 0.05, 1)
+				legs = z.legHurt >= maxHp * share
+			end
+			if explosive and math.random() < (tonumber(Config.Get("sv_zombies_crawler_blast")) or 0.5) then legs = true end
+			if legs then
+				z.crawler = true
+				task.defer(function()
+					if m and m.zombies[model] == z and (tonumber(model:GetAttribute("Health")) or 0) > 0 then
+						pcall(G.CrawlNPC, model, true, tonumber(Config.Get("sv_zombies_crawler_speed")) or 4)
+					end
+				end)
+			end
+		end
+	end
 	-- ONE HIT: whatever lands kills it.
 	if z and (damage or 0) > 0 and typeof(attacker) == "Instance" and m.powerups and m.powerups:Active("onehit") then
 		local hp = tonumber(model:GetAttribute("Health"))

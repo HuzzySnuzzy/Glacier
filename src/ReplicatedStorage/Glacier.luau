@@ -741,6 +741,10 @@ function Glacier.SpareNPC(model, target, on) return npcs("SpareNPC").Spare(model
 -- by a player stays a few steps off). A game mode moving one along with
 -- the players.
 function Glacier.SetNPCHome(model, where, roam, keepOff) return npcs("SetNPCHome").SetHome(model, where, roam, keepOff) end
+-- CRAWLING: an NPC face down, dragging itself along at `speed` (4), drawn
+-- with the prone animations and hit lying down; `legless` (unless false)
+-- hides its legs and stops them being hit. Zombies' crawlers.
+function Glacier.CrawlNPC(model, on, speed, legless) return npcs("CrawlNPC").Crawl(model, on, speed, legless) end
 -- STRANDED: seconds an NPC has stood lost -- it can't get to what it is
 -- after, and can't see it from anywhere it can reach -- or false.
 function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) end

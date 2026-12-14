@@ -350,7 +350,8 @@ function Health.Damage(model, amount, opts)
 	
 	-- opts.cause names what did it when nobody did ("fall", "hunger"), or how
 	-- (a grenade's kind): the HUD's hurt line and the damage log say it.
-	Health.Damaged:Fire(model, damage, opts.attacker, group, armorDamage, opts.cause)
+	-- (The last: whether a blast did it -- Zombies takes legs off with one.)
+	Health.Damaged:Fire(model, damage, opts.attacker, group, armorDamage, opts.cause, opts.explosive == true)
 
 	return damage, killed, group
 end

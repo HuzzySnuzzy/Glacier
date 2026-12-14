@@ -2742,4 +2742,24 @@ end
 Visuals.FeetBelowRoot = feetBelowRoot
 Visuals.HipHeightOf = hipHeightOf
 
+-- A LYING NPC'S ROOT (a crawler: NPCServer tips it face down, LieTilt
+-- degrees, LieHeight off the floor). Where its prone animation lays the
+-- body down itself (the root joint turned over), the root is stood back up
+-- and lowered so the torso, where the animation puts it, rests just off the
+-- floor -- as your own body is (updateLocomotion) -- or it would lie down
+-- twice. Otherwise as sent: BodyPose bends the limbs over the tipped root.
+function Visuals.RemoteLie(puppet, cf)
+	local tilt = tonumber(puppet:GetAttribute("LieTilt"))
+	if not tilt then return cf end
+	local entry = remoteState[puppet]
+	if not (entry and entry.lastState and LYING_STATES[entry.lastState]) then return cf end
+	local joint = animationLies(puppet)
+	if not joint then return cf end
+	local upright = cf * CFrame.Angles(math.rad(tilt), 0, 0)
+	local rel = joint.C0 * joint.Transform * joint.C1:Inverse()
+	local floorY = cf.Position.Y - (tonumber(puppet:GetAttribute("LieHeight")) or 0.8)
+	local p = upright.Position
+	return CFrame.new(p.X, floorY + 0.55 - rel.Position.Y, p.Z) * upright.Rotation
+end
+
 return Visuals
