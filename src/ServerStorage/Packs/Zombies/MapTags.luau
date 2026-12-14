@@ -19,9 +19,9 @@ return {
 		attributes = {
 			ZONE,
 			{ name = "Window", type = "string", link = "ZombieWindow", list = true, nearest = true,
-				help = "The barricade(s) its zombies attack: ZombieWindow names, comma separated (each zombie picks one). Empty: the nearest window. Dev Tools' debug view (Links) draws a line from each spawn to its window." },
+				help = "The barricade(s) its zombies attack: ZombieWindow names, comma separated (each zombie picks one). Empty: the nearest window (a Dig spawn: none, it is in the map). Dev Tools' debug view (Links) draws a line from each spawn to its window." },
 			{ name = "Dig", type = "boolean", default = false,
-				help = "Its zombies dig up out of the ground here, in view (a burst of dirt, a mound left), and come straight for you: no window. Put it where players can stand, on open ground." },
+				help = "Its zombies dig up out of the ground here (a burst of dirt, a mound left). Window empty: it is IN the map -- put it where players can stand -- and they come straight for you. Window named: it is outside, and they rise, then go to that window and climb in." },
 		},
 	},
 	{

@@ -592,7 +592,7 @@ with its attributes (the pack's `MapTags`):
 | Tag | What it is | Attributes |
 |---|---|---|
 | `spawn_any` | where players come in (the engine's) | |
-| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; then to their window if it names one or stands outside one, else straight for you) |
+| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; with a `Window`, then to that window; without, straight for you) |
 | `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside | `Boards` (6), `Zone` |
 | `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost` |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it) |
@@ -646,12 +646,11 @@ Windows stop players too.
 ground there, clawing its way up over a couple of seconds in a puff of
 dirt, leaving a mound that fades. Then:
 
-- **Outside** (it names a `Window`, or stands on the outside of the window
-  nearest it): it goes to that window like any other, tears the boards and
-  climbs in. Tick `Dig` on a window spawn and its zombies come up out of
-  the ground instead of from behind the cover.
-- **Inside the play space** (no window named, not outside one): it comes
-  straight for you.
+- **In the map** (its `Window` left empty): put it where players can
+  stand, and its zombies come straight for you.
+- **Outside** (its `Window` names one): they go to that window like any
+  other, tear the boards and climb in. Tick `Dig` on a window spawn and its
+  zombies come up out of the ground instead of from behind the cover.
 
 They are used once their zone is open, like any spawn, and can sit in
 plain sight (that is the point). A window still takes its outside side from

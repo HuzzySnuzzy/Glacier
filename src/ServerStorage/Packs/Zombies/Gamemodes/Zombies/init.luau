@@ -915,18 +915,13 @@ local function setupFixtures(map)
 				end
 			end
 		end
-		if #sp.windows == 0 then
+		-- None named: the nearest window -- except for a dig spawn, which
+		-- with no Window is in the play space and comes straight for you.
+		if #sp.windows == 0 and not sp.dig then
 			local nearest, best = nil, math.huge
 			for _, w in pairs(m.windows) do
 				local d = (w.outside - sp.part.Position).Magnitude
 				if d < best then nearest, best = w, d end
-			end
-			-- A dig spawn naming none: its nearest only if it is out on
-			-- that window's outside (else it is in the play space, and its
-			-- zombies come straight for you).
-			if nearest and sp.dig then
-				local off = sp.part.Position - nearest.part.Position
-				if best > 40 or off:Dot(nearest.out) <= 0 then nearest = nil end
 			end
 			if nearest then table.insert(sp.windows, nearest) end
 		end
