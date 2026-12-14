@@ -200,10 +200,15 @@ local function goreOf(model, hit)
 		end
 		if math.random() < chance * 0.5 then take("Head") end
 	elseif hit.part == "Head" then
-		if math.random() < math.clamp(tonumber(V.sv_gore_head) or 0.6, 0, 1) then take("Head") end
-	elseif type(hit.part) == "string" and table.find(LIMBS, hit.part)
-		and (tonumber(hit.damage) or 0) >= (tonumber(V.sv_gore_limb_damage) or 80) then
-		take(hit.part)
+		if math.random() < math.clamp(tonumber(V.sv_gore_head) or 0.75, 0, 1) then take("Head") end
+	elseif type(hit.part) == "string" and table.find(LIMBS, hit.part) then
+		if (tonumber(hit.damage) or 0) >= (tonumber(V.sv_gore_limb_damage) or 25)
+			and math.random() < math.clamp(tonumber(V.sv_gore_limbs) or 0.5, 0, 1) then
+			take(hit.part)
+		end
+	elseif (tonumber(hit.damage) or 0) >= (tonumber(V.sv_gore_burst_damage) or 120) then
+		-- A heavy kill to the body: a limb goes with it.
+		take(LIMBS[math.random(1, #LIMBS)])
 	end
 	return #out > 0 and out or nil
 end

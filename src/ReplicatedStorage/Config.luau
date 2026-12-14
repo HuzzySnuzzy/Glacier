@@ -864,11 +864,14 @@ Define("sv_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with
 -- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen
 -- sees the same body; Player/Ragdoll shows it, cl_gore 0 hides it): a
 -- headshot that kills can take the head off, a blast that kills limbs (and
--- sometimes the head), a heavy kill to an arm or leg that limb.
+-- sometimes the head), a kill to an arm or leg that limb, a heavy kill to
+-- the body a limb. And on CORPSES, each screen its own (its ragdolls are
+-- its own): a shot to one's head or limb, or a blast near it, the same.
 Define("sv_gore", true, FCVAR.REPLICATED)              -- 0: bodies come down whole
-Define("sv_gore_head", 0.6, FCVAR.REPLICATED)          -- the chance a killing headshot takes the head
-Define("sv_gore_limbs", 0.5, FCVAR.REPLICATED)         -- each limb's chance a killing blast takes it
-Define("sv_gore_limb_damage", 80, FCVAR.REPLICATED)    -- a kill to an arm or leg doing this much takes it
+Define("sv_gore_head", 0.75, FCVAR.REPLICATED)         -- the chance a killing headshot (or a shot to a corpse's head) takes it
+Define("sv_gore_limbs", 0.5, FCVAR.REPLICATED)         -- the chance a limb goes: hit by a killing shot, or in a blast
+Define("sv_gore_limb_damage", 25, FCVAR.REPLICATED)    -- a shot to an arm or leg doing this much can take it
+Define("sv_gore_burst_damage", 120, FCVAR.REPLICATED)  -- a kill to the body doing this much takes a limb with it
 Define("sv_gore_players", false, FCVAR.REPLICATED)     -- players' bodies too (else NPCs only)
 
 -- THE MAIN MENU'S BACKGROUND (Player/MenuCam): the game blurred behind it,

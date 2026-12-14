@@ -873,7 +873,8 @@ dismember = function(rec, info)
 	local push = typeof(info.dir) == "Vector3" and info.dir or Vector3.zero
 	for _, name in ipairs(info.gore) do
 		local part = model:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
+		if part and part:IsA("BasePart") and part:GetAttribute("GoreOff") ~= true then
+			part:SetAttribute("GoreOff", true)
 			if name == "Head" then
 				-- Gone in a burst: its wear too, and the neck spurts.
 				local at = part.Position
@@ -988,6 +989,32 @@ function Ragdoll.Strike(rec, info)
 end
 
 -- A round passing through a ragdoll after death: pushed, a little.
+-- GORE ON A CORPSE (sv_gore...): a shot to its head can take it, one to an
+-- arm or leg that does enough that limb. Each screen's own -- its ragdolls
+-- are its own. Not a living body gone limp, nor a player's unless
+-- sv_gore_players.
+local LIMB_NAMES = { ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true }
+local function goreAllowed(rec)
+	local V = Config.Values
+	if V.sv_gore == false or rec.limp or rec.fading then return false end
+	local parent = rec.original and rec.original.Parent
+	if parent and string.match(parent.Name, "^%d+RawBody$") and V.sv_gore_players ~= true then return false end
+	return true
+end
+local function corpseGore(rec, part, dir, damage)
+	if not goreAllowed(rec) or part:GetAttribute("GoreOff") == true then return end
+	local V = Config.Values
+	if part.Name == "Head" then
+		if math.random() < math.clamp(tonumber(V.sv_gore_head) or 0.75, 0, 1) then
+			dismember(rec, { gore = { "Head" }, dir = dir })
+		end
+	elseif LIMB_NAMES[part.Name] and (tonumber(damage) or 0) >= (tonumber(V.sv_gore_limb_damage) or 25) then
+		if math.random() < math.clamp(tonumber(V.sv_gore_limbs) or 0.5, 0, 1) then
+			dismember(rec, { gore = { part.Name }, dir = dir })
+		end
+	end
+end
+
 function Ragdoll.ShotThrough(from, to, damage)
 	if not (folder and folder.Parent) or #order == 0 then return nil end
 	local delta = to - from
@@ -1000,8 +1027,37 @@ function Ragdoll.ShotThrough(from, to, damage)
 	local rec = partOwner[hit.Instance]
 	if rec then
 		Ragdoll.Strike(rec, { dir = delta.Unit, at = hit.Position, part = hit.Instance.Name, damage = (damage or 30) * 0.6 })
+		corpseGore(rec, hit.Instance, delta.Unit, damage or 30)
 	end
 	return hit
+end
+
+-- A BLAST near the corpses (Player/Explosions): each within `radius` thrown
+-- from it, harder the nearer -- and its limbs (and now and then its head)
+-- torn off, likelier the nearer.
+function Ragdoll.Blast(at, radius)
+	if typeof(at) ~= "Vector3" or #order == 0 then return end
+	radius = math.max(tonumber(radius) or 20, 1)
+	local chance = math.clamp(tonumber(Config.Values.sv_gore_limbs) or 0.5, 0, 1)
+	for _, rec in ipairs(table.clone(order)) do
+		local torso = rec.torso
+		if torso and torso.Parent and not rec.limp then
+			local away = torso.Position - at
+			local near = 1 - away.Magnitude / radius
+			if near > 0 then
+				local dir = away.Magnitude > 1e-3 and away.Unit or Vector3.yAxis
+				Ragdoll.Strike(rec, { dir = dir, blast = true, damage = 60 + 140 * near })
+				if goreAllowed(rec) then
+					local gone = {}
+					for name in pairs(LIMB_NAMES) do
+						if math.random() < chance * near * 1.5 then table.insert(gone, name) end
+					end
+					if math.random() < chance * near * 0.6 then table.insert(gone, "Head") end
+					if #gone > 0 then dismember(rec, { gore = gone, dir = dir }) end
+				end
+			end
+		end
+	end
 end
 
 function Ragdoll.Of(original)

@@ -36,6 +36,7 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local SurfaceMark = require(script.Parent:WaitForChild("SurfaceMark"))
+local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
 local Explosions = {}
 
@@ -387,6 +388,9 @@ function Explosions.Play(data)
 		GameClock.Debris(host, 6)
 		scorch(at, normal, look, scale)
 	end
+
+	-- THE CORPSES near it thrown, and torn (Player/Ragdoll).
+	pcall(Ragdoll.Blast, at, radius)
 
 	-- FELT: the view shaken, and close by, deafened for a moment.
 	local strength = math.clamp(1 - distance / (radius * 4), 0, 1)

@@ -165,6 +165,11 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   when unhurt for a few seconds, as you do.
 - **Earns points** as you do: hits, kills (head and melee bonuses), and
   boards it puts back. Its points show under yours.
+- **Takes power-ups** as you do, by walking into them, and goes for one
+  lying within 60 studs that it can get to ("Grabbing it!") once nothing
+  is on it. While it leaves each round's last zombie to you
+  (`sv_zombies_bot_spare_last`), it leaves **Blast** alone -- it would kill
+  that zombie and end the round before you choose to.
 - **Spends them** while it's quiet, keeping 250 back, in this order:
   1. the best gun on a wall it can afford that beats its own by 15% or more,
      judged by how good it is, not by its price

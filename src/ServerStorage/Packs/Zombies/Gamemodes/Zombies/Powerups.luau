@@ -257,7 +257,9 @@ function Powerups.Breath(t, phase)
 end
 
 -- env: now(), sound(key, at), eventAll(...), players() -> standing players,
---      positionOf(plr), refillAll(), killAll(), boardAll(), earnAll(n),
+--      positionOf(plr), bots() -> { { who = name, pos, avoids(id) } } (the
+--      soldiers on their feet: they take them too), refillAll(), killAll(),
+--      boardAll(), earnAll(n),
 --      hasCrate(), hasWindows()
 function Powerups.new(env, cfg)
 	cfg = type(cfg) == "table" and cfg or {}
@@ -363,7 +365,11 @@ function Powerups:Step()
 	local here = {}
 	for _, p in ipairs(self.env.players()) do
 		local pos = self.env.positionOf(p)
-		if pos then table.insert(here, { who = p, pos = pos }) end
+		if pos then table.insert(here, { who = p.DisplayName, pos = pos }) end
+	end
+	-- The soldiers take them too -- not one they leave alone (avoids).
+	if self.env.bots then
+		for _, b in ipairs(self.env.bots()) do table.insert(here, b) end
 	end
 	for part, drop in pairs(self.drops) do
 		if not part.Parent or now >= drop.untilT then
@@ -372,13 +378,26 @@ function Powerups:Step()
 		else
 			if drop.untilT - now < BLINK and part:GetAttribute("Blink") ~= true then part:SetAttribute("Blink", true) end
 			for _, h in ipairs(here) do
-				if (h.pos - part.Position).Magnitude <= REACH then
-					self:take(part, h.who.DisplayName)
+				if (h.pos - part.Position).Magnitude <= REACH and not (h.avoids and h.avoids(drop.id)) then
+					self:take(part, h.who)
 					break
 				end
 			end
 		end
 	end
+end
+
+-- The nearest one lying within `range` of `pos` that `avoids` (id -> bool)
+-- doesn't rule out, and its id: for a soldier to go and take.
+function Powerups:Nearest(pos, range, avoids)
+	local best, bestId, bestD = nil, nil, range or math.huge
+	for part, drop in pairs(self.drops) do
+		if part.Parent and not (avoids and avoids(drop.id)) then
+			local d = (part.Position - pos).Magnitude
+			if d < bestD then best, bestId, bestD = part, drop.id, d end
+		end
+	end
+	return best, bestId
 end
 
 -- The console: one dropped in front of someone.

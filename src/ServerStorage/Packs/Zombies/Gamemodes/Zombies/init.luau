@@ -2113,6 +2113,13 @@ local function reachable(b, inst, spot)
 	return nil
 end
 
+-- THE POWER-UPS IT LEAVES ALONE: Blast, while it leaves each round's last
+-- zombie to you (sv_zombies_bot_spare_last) -- Blast would kill it, and end
+-- the round before you choose to.
+function bot.avoidsPowerup(id)
+	return id == "blast" and Config.Get("sv_zombies_bot_spare_last") ~= false
+end
+
 -- UPGRADING ITS GUN at the machine (m.upgrader), as you would: the gun
 -- it holds, if the machine takes it (not one already upgraded). From round
 -- SAVE_UP on it saves its points for it once Iron Hide is had, rather than
@@ -2675,6 +2682,24 @@ function bot.think(b, now)
 		return
 	end
 
+	-- 2b. A POWER-UP lying near (60 studs), that it can get to: over to it
+	-- and take it -- not one it leaves alone (bot.avoidsPowerup).
+	if m.powerups and not (b.task and b.task.kind == "powerup") then
+		local part = m.powerups:Nearest(me, 60, bot.avoidsPowerup)
+		if part then
+			local spot = floorBelow(part.Position, viewFilter()) or part.Position
+			if reachable(b, part, spot) == true then
+				startErrand(b, { kind = "powerup", inst = part }, spot, { within = 1 })
+				bot.say(b, "Grabbing it!", { key = "powerup", every = 30 })
+			end
+		end
+	end
+	if b.task and b.task.kind == "powerup" then
+		-- Taken (by it or anyone) or gone: done.
+		if not b.task.inst.Parent or now - b.task.since > 15 then stopErrand(b) end
+		return
+	end
+
 	-- 3. AN ERRAND under way: there, it does it; too long getting there
 	-- (cut off, a shut door), it gives that one up for a minute.
 	local t = b.task
@@ -3206,6 +3231,20 @@ local EXTRA_ENV = {
 	zombieAt = function(model)
 		if not (m and m.zombies[model]) then return nil end
 		return zombieAt(model)
+	end,
+	-- The soldiers on their feet, for the power-ups: who, where, and which
+	-- they leave alone (bot.avoidsPowerup).
+	bots = function()
+		local out = {}
+		if m then
+			for _, b in ipairs(m.bots) do
+				if botStanding(b) and typeof(b.npc.pos) == "Vector3" then
+					table.insert(out, { who = nameOf(b.model), pos = b.npc.pos + Vector3.new(0, 2.5, 0),
+						avoids = function(id) return bot.avoidsPowerup(id) end })
+				end
+			end
+		end
+		return out
 	end,
 	botsUp = function()
 		local n = 0

@@ -2183,7 +2183,9 @@ local function leanAboutFeet(body, dt, lying)
 end
 
 -- What the camera's ceiling check ignores: every player's body and puppet
--- (ours included), the viewmodel, effects. Rebuilt twice a second.
+-- (ours included), the viewmodel, effects -- and bodies and loose things:
+-- NPCs, corpses and their pieces, dropped guns, grenades (a limb flung
+-- over your head is no ceiling to duck under). Rebuilt twice a second.
 local ceilingParams = RaycastParams.new()
 ceilingParams.FilterType = Enum.RaycastFilterType.Exclude
 ceilingParams.RespectCanCollide = true
@@ -2207,6 +2209,10 @@ local function ceilingFilter()
 		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX"))
 	for i = 1, list.n do
 		if list[i] then table.insert(ignore, list[i]) end
+	end
+	for _, name in ipairs({ "NPCs", "Ragdolls", "WeaponDrops", "Grenades", "Drones", "Turrets" }) do
+		local f = workspace:FindFirstChild(name)
+		if f then table.insert(ignore, f) end
 	end
 	ceilingParams.FilterDescendantsInstances = ignore
 	thirdParams.FilterDescendantsInstances = ignore

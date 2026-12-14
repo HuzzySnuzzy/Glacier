@@ -390,12 +390,18 @@ Player/Outlines), all on each screen only:
   ids into `ReplicatedStorage/BloodImages.luau`; without them it is drawn
   from round blobs.
 - **Gore** on a killing blow (`sv_gore`): a headshot that kills can take
-  the head off (`sv_gore_head`, 60%: gone in a burst, with whatever it
+  the head off (`sv_gore_head`, 75%: gone in a burst, with whatever it
   wore), a blast that kills limbs (`sv_gore_limbs`, each 50%) and
-  sometimes the head, and a kill to an arm or leg doing `sv_gore_limb_damage`
-  (80) that limb, torn free and thrown. Chunks fly and blood spurts from
-  where it was. The server decides it once, so every screen sees the same
-  body; `cl_gore 0` shows none of it. NPCs only, unless `sv_gore_players`.
+  sometimes the head, a kill to an arm or leg doing `sv_gore_limb_damage`
+  (25) that limb half the time, torn free and thrown, and a kill to the
+  body doing `sv_gore_burst_damage` (120) a limb with it. Chunks fly and
+  blood spurts from where it was. The server decides it once, so every
+  screen sees the same body. **Corpses** too: a shot to a corpse's head or
+  limb can take it the same way, and a blast near corpses throws them and
+  tears limbs off, likelier the nearer (each screen its own: its ragdolls
+  are its own). `cl_gore 0` shows none of it. NPCs only, unless
+  `sv_gore_players`. Corpses, NPCs and dropped things are never a ceiling
+  to the camera, nor in a third-person camera's way.
 - **Hot guns**: smoke from the muzzle after a long burst; a gun with
   `barrelGlow` (the Negev) glows red to orange (docs/BULLETS.md, Barrel heat).
 - **Outlines**: what your use key would use is outlined, turning gold as
