@@ -145,8 +145,9 @@ def player_clip(name, pos, size):
 # --------------------------------------------------------------------------
 def wall(name, axis, fixed, a0, a1, height, gaps, color=CONCRETE, material="Concrete", thick=1.0):
     """A wall along X (axis "x", at z = fixed) or along Z (axis "z", at x =
-    fixed) from a0 to a1, `height` tall, with gaps (centre, width, top): the
-    wall stops either side of each gap and goes on above it from `top`."""
+    fixed) from a0 to a1, `height` tall, with gaps (centre, width, top[,
+    bottom]): the wall stops either side of each gap, goes on above it from
+    `top`, and below it up to `bottom` (a window's sill)."""
     n = [0]
 
     def seg(lo, hi, y0, y1):
@@ -159,10 +160,14 @@ def wall(name, axis, fixed, a0, a1, height, gaps, color=CONCRETE, material="Conc
         part("%s_%d" % (name, n[0]), pos, size, color, material)
 
     cur = a0
-    for centre, width, top in sorted(gaps):
+    for gap in sorted(gaps):
+        centre, width, top = gap[0], gap[1], gap[2]
+        bottom = gap[3] if len(gap) > 3 else 0
         lo, hi = centre - width / 2, centre + width / 2
         if lo > cur + 0.01:
             seg(cur, lo, 0, height)
+        if bottom > 0:
+            seg(lo, hi, 0, bottom)
         if top < height:
             seg(lo, hi, top, height)
         cur = hi
@@ -170,7 +175,8 @@ def wall(name, axis, fixed, a0, a1, height, gaps, color=CONCRETE, material="Conc
         seg(cur, a1, 0, height)
 
 
-WIN_W, WIN_TOP = 6, 7
+# A window: a waist-high sill (the zombies climb over it), 5 studs of gap.
+WIN_W, WIN_SILL, WIN_TOP = 6, 2.5, 7.5
 DOOR_W, DOOR_TOP = 8, 9
 
 
@@ -178,10 +184,11 @@ def window(name, axis, fixed, at, zone, out):
     """A ZombieWindow in a wall (see wall()), and its zombie spawn `out`
     (+1/-1 along the wall's normal) 16 studs away, hidden behind a cover
     wall, with a dirt path round the cover to the window."""
+    mid, tall = (WIN_SILL + WIN_TOP) / 2, WIN_TOP - WIN_SILL
     if axis == "x":
-        pos, size, normal, along = (at, 3.5, fixed), (WIN_W, WIN_TOP, 1.2), (0, out), (1, 0)
+        pos, size, normal, along = (at, mid, fixed), (WIN_W, tall, 1.2), (0, out), (1, 0)
     else:
-        pos, size, normal, along = (fixed, 3.5, at), (1.2, WIN_TOP, WIN_W), (out, 0), (0, 1)
+        pos, size, normal, along = (fixed, mid, at), (1.2, tall, WIN_W), (out, 0), (0, 1)
     wname = "Window_" + name
     part(wname, pos, size, WINDOW, "WoodPlanks", tags=["ZombieWindow"], attrs={"Boards": 6, "Zone": zone},
          Transparency=0.6)
@@ -292,10 +299,10 @@ part("Ground_East", ((PX1 + GX1) / 2, -0.5, (PZ0 + PZ1) / 2), (GX1 - PX1, 1, PZ1
 #   x =  30 : Roundhouse | Yard     | Gatehouse (east)    z -90 .. 20
 #   z = -20 : Gatehouse | Roundhouse                       x -30 .. 30
 # ==========================================================================
-wall("Wall_West", "z", -30, -90, 20, 16, [(-80, WIN_W, WIN_TOP), (-45, DOOR_W, DOOR_TOP),
-                                          (-4, DOOR_W, DOOR_TOP), (15, WIN_W, WIN_TOP)])
-wall("Wall_East", "z", 30, -90, 20, 16, [(-80, WIN_W, WIN_TOP), (-45, DOOR_W, DOOR_TOP),
-                                        (-4, DOOR_W, DOOR_TOP), (15, WIN_W, WIN_TOP)])
+wall("Wall_West", "z", -30, -90, 20, 16, [(-80, WIN_W, WIN_TOP, WIN_SILL), (-45, DOOR_W, DOOR_TOP),
+                                          (-4, DOOR_W, DOOR_TOP), (15, WIN_W, WIN_TOP, WIN_SILL)])
+wall("Wall_East", "z", 30, -90, 20, 16, [(-80, WIN_W, WIN_TOP, WIN_SILL), (-45, DOOR_W, DOOR_TOP),
+                                        (-4, DOOR_W, DOOR_TOP), (15, WIN_W, WIN_TOP, WIN_SILL)])
 wall("Wall_GateHall", "x", -20, -30, 30, 16, [])
 
 # ==========================================================================
@@ -303,7 +310,7 @@ wall("Wall_GateHall", "x", -20, -30, 30, 16, [])
 # ==========================================================================
 part("Gate_Floor", (0, -0.45, 0), (60, 1, 40), [0.3765, 0.3608, 0.3373], "Concrete")
 part("Gate_Roof", (0, 12.5, 0), (61, 1, 41), [0.3137, 0.3059, 0.2902], "Concrete")
-wall("Gate_South", "x", 20, -30, 30, 12, [(-14, WIN_W, WIN_TOP), (14, WIN_W, WIN_TOP)])
+wall("Gate_South", "x", 20, -30, 30, 12, [(-14, WIN_W, WIN_TOP, WIN_SILL), (14, WIN_W, WIN_TOP, WIN_SILL)])
 window("GateSouth_1", "x", 20, -14, "Start", 1)
 window("GateSouth_2", "x", 20, 14, "Start", 1)
 window("GateWest", "z", -30, 15, "Start", -1)
@@ -328,9 +335,9 @@ for i, (x, z) in enumerate(((-12, -8), (12, -8), (-12, 9), (12, 9)), start=1):
 # ==========================================================================
 part("Platform_Floor", (-60, -0.45, -30), (60, 1, 80), [0.3294, 0.3176, 0.302], "Concrete")
 part("Platform_Roof", (-60, 12.5, -30), (61, 1, 81), [0.3137, 0.3059, 0.2902], "Concrete")
-wall("Platform_North", "x", -70, -90, -30, 12, [(-60, WIN_W, WIN_TOP)])
-wall("Platform_West", "z", -90, -70, 10, 12, [(-50, WIN_W, WIN_TOP), (-15, WIN_W, WIN_TOP)])
-wall("Platform_South", "x", 10, -90, -30, 12, [(-60, WIN_W, WIN_TOP)])
+wall("Platform_North", "x", -70, -90, -30, 12, [(-60, WIN_W, WIN_TOP, WIN_SILL)])
+wall("Platform_West", "z", -90, -70, 10, 12, [(-50, WIN_W, WIN_TOP, WIN_SILL), (-15, WIN_W, WIN_TOP, WIN_SILL)])
+wall("Platform_South", "x", 10, -90, -30, 12, [(-60, WIN_W, WIN_TOP, WIN_SILL)])
 window("PlatformNorth", "x", -70, -60, "Platform", -1)
 window("PlatformWest_1", "z", -90, -50, "Platform", -1)
 window("PlatformWest_2", "z", -90, -15, "Platform", -1)
@@ -357,9 +364,9 @@ ceiling_lamp("Platform_Lamp4", (-82, 11.7, -15), (1.2, 0.3, 6), True)
 # the trap on the lane to the Roundhouse, the power in the signal box.
 # ==========================================================================
 part("Yard_Gravel", (62.5, -0.45, -30), (65, 1, 80), [0.3451, 0.3294, 0.298], "Pebble")
-wall("Yard_FenceNorth", "x", -70, 30, 95, 10, [(62, WIN_W, WIN_TOP)], FENCE, "CorrodedMetal")
-wall("Yard_FenceEast", "z", 95, -70, 10, 10, [(-50, WIN_W, WIN_TOP), (-15, WIN_W, WIN_TOP)], FENCE, "CorrodedMetal")
-wall("Yard_FenceSouth", "x", 10, 30, 95, 10, [(62, WIN_W, WIN_TOP)], FENCE, "CorrodedMetal")
+wall("Yard_FenceNorth", "x", -70, 30, 95, 10, [(62, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
+wall("Yard_FenceEast", "z", 95, -70, 10, 10, [(-50, WIN_W, WIN_TOP, WIN_SILL), (-15, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
+wall("Yard_FenceSouth", "x", 10, 30, 95, 10, [(62, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
 window("YardNorth", "x", -70, 62, "Yard", -1)
 window("YardEast_1", "z", 95, -50, "Yard", 1)
 window("YardEast_2", "z", 95, -15, "Yard", 1)
@@ -434,9 +441,9 @@ ceiling_lamp("Hall_Lamp4", (0, 15.7, -82), (6, 0.3, 1.2), False, 0.8, 26)
 # a pool you swim), the dock, and the teleporter's mainframe on the far
 # fence: link the pad in the Roundhouse, then run here.
 # ==========================================================================
-wall("Lake_FenceWest", "z", -40, -150, -90, 10, [(-120, WIN_W, WIN_TOP)], FENCE, "CorrodedMetal")
-wall("Lake_FenceEast", "z", 40, -150, -90, 10, [(-120, WIN_W, WIN_TOP)], FENCE, "CorrodedMetal")
-wall("Lake_FenceNorth", "x", -150, -40, 40, 10, [(-22, WIN_W, WIN_TOP)], FENCE, "CorrodedMetal")
+wall("Lake_FenceWest", "z", -40, -150, -90, 10, [(-120, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
+wall("Lake_FenceEast", "z", 40, -150, -90, 10, [(-120, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
+wall("Lake_FenceNorth", "x", -150, -40, 40, 10, [(-22, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
 wall("Lake_FenceSouthW", "x", -90, -40, -30, 10, [], FENCE, "CorrodedMetal")
 wall("Lake_FenceSouthE", "x", -90, 30, 40, 10, [], FENCE, "CorrodedMetal")
 window("LakeWest", "z", -40, -120, "Lake", -1)

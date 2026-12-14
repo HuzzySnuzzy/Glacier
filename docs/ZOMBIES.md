@@ -510,7 +510,12 @@ Save writes the file (one Ctrl+Z). It's read when a game of Zombies starts.
 A window is a gap the zombies come in by, with boards across it (six,
 unless set otherwise). Every zombie has its own window: it walks there from
 its spawn, stands outside tearing a board off every second or so, and only
-once every board is gone climbs in over the sill and comes for you. A
+once every board is gone climbs in over the sill and comes for you. All of
+it is posed on every screen, with no animation to make (Player/BodyPose's
+acts): at the boards it claws at them, arms by turns, leaning in; for each
+board it reaches in with both hands and yanks it back, and the board comes
+off on the yank; over the sill it leans across, hands down, a knee up, legs
+over, and drops in. The Depot's windows have a waist-high sill to climb. A
 zombie at the boards **swipes through the gap**, boards up or not, at
 anyone standing right behind the window on the inside (within about 4
 studs): its swing, its bite sound and its melee damage (40), every 1.4

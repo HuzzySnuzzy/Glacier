@@ -1419,6 +1419,11 @@ local function stepGlide(npc, dt)
 		end
 		npc.gliding = nil
 		npc.grounded = true
+		-- The climb is over: its pose (Player/BodyPose's Climb) lets go.
+		if npc.climbing then
+			npc.climbing = nil
+			if npc.model then npc.model:SetAttribute("PoseAct", nil) end
+		end
 	end
 end
 
@@ -2336,6 +2341,10 @@ local function step(npc, now, dt)
 		npc.downed = down or nil
 		stop(npc)
 		npc.order, npc.gliding = nil, nil
+		if npc.climbing then
+			npc.climbing = nil
+			if npc.model then npc.model:SetAttribute("PoseAct", nil) end
+		end
 		npc.target, npc.visible, npc.spotted = nil, false, nil
 		npc.state = down and "downed" or "roam"
 		npc.crouched = false
@@ -2714,6 +2723,17 @@ function API.Vault(model, to, via, seconds)
 		npc.gliding = { from = npc.pos, to = landing, t = 0, time = total }
 	end
 	pcall(oneShot, npc, "Vault")
+	-- THE CLIMB, posed on every screen (Player/BodyPose): leaning over the
+	-- sill, hands on it, a knee up, legs over, dropping down the other side
+	-- -- as high a climb as the sill is. Not for a crawler, which slides over.
+	if not npc.crawling then
+		npc.climbing = true
+		local height = typeof(via) == "Vector3" and math.max(via.Y - npc.pos.Y, 0) or 0
+		model:SetAttribute("PoseActLength", total)
+		model:SetAttribute("PoseActHeight", height)
+		model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
+		model:SetAttribute("PoseAct", "Climb")
+	end
 	npc.nextThink = 0
 	return true
 end

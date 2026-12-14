@@ -15,6 +15,19 @@
 -- tipped over by Visuals (face down for prone, back for downed); this does
 -- the limbs, in the torso's own space, the way LookPose aims the arms --
 -- and runs before it, so the aim is laid on top.
+--
+-- ACTS, the same way: a short piece of business asked of a body by its
+-- attributes, bent over whatever it plays, the torso leaning with it --
+--   PoseAct "Tear"   clawing at a barricade's boards, arms by turns (Zombies);
+--                    PoseActBeat (the server's time) starts a PULL -- both
+--                    hands in, then the board yanked back -- and
+--                    PoseActSwipe a SWIPE through the gap.
+--   PoseAct "Climb"  over a sill (NPCServer's Vault sets it): leaning over,
+--                    hands on it, a knee up, legs over, dropping down the
+--                    far side, over PoseActLength seconds from
+--                    PoseActStart; as big a climb as PoseActHeight (studs).
+-- Times are the server's (workspace:GetServerTimeNow()), so every screen
+-- sees the same moment.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -72,6 +85,103 @@ local POSES = {
 	end,
 }
 
+local function smooth(x)
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+local function mix(a, b, t) return a + (b - a) * t end
+
+-- An act's pose: per limb { pitch, roll } as above, and `lean`, the torso
+-- tipped forward (radians).
+local ACTS = {}
+
+-- TEAR: `t` seconds into it, `beat` seconds since the last pull, `swipe`
+-- since the last swipe (nil: none lately).
+function ACTS.Tear(t, beat, swipe)
+	local s = math.sin(t * 5.5)
+	local armR, armL = { 1.75 + 0.4 * s, -0.12 }, { 1.75 - 0.4 * s, 0.12 }
+	local lean = 0.22 + 0.05 * math.sin(t * 2.3)
+	local head = { -0.15, 0 }
+	-- The pull: reach in with both hands, then yank the board back.
+	if beat and beat < 0.9 then
+		local k, p, r, l
+		if beat < 0.3 then
+			k, p, r, l = smooth(beat / 0.3), 2.1, 0.25, 0.45
+		elseif beat < 0.55 then
+			local y = smooth((beat - 0.3) / 0.25)
+			k, p, r, l = 1, mix(2.1, 0.7, y), mix(0.25, -0.35, y), mix(0.45, -0.1, y)
+		else
+			k, p, r, l = 1 - smooth((beat - 0.55) / 0.35), 0.7, -0.35, -0.1
+		end
+		armR = { mix(armR[1], p, k), mix(armR[2], -r, k) }
+		armL = { mix(armL[1], p, k), mix(armL[2], r, k) }
+		lean = mix(lean, l, k)
+	end
+	-- The swipe: the right arm up high, then down and across.
+	if swipe and swipe < 0.6 then
+		local k, p, r
+		if swipe < 0.15 then
+			k, p, r = smooth(swipe / 0.15), 2.6, 0.1
+		elseif swipe < 0.35 then
+			local y = smooth((swipe - 0.15) / 0.2)
+			k, p, r = 1, mix(2.6, 0.9, y), mix(0.1, -0.5, y)
+		else
+			k, p, r = 1 - smooth((swipe - 0.35) / 0.25), 0.9, -0.5
+		end
+		armR = { mix(armR[1], p, k), mix(armR[2], r, k) }
+		lean = lean + 0.15 * k
+	end
+	return { armR = armR, armL = armL, legR = { 0.15, 0.04 }, legL = { -0.1, -0.04 }, head = head, lean = lean }
+end
+
+-- CLIMB: `u` 0..1 through it, `h` studs up to the sill.
+local CLIMB_KEYS = {
+	-- u, lean, arms (pitch, inward roll), right leg, left leg, head
+	{ 0.00, 0.20, 1.40, 0.10, 0.00, 0.00, -0.10 },
+	{ 0.25, 0.80, 0.90, 0.15, 1.40, -0.20, 0.30 },
+	{ 0.55, 1.10, 0.20, 0.05, 1.20, 1.30, 0.50 },
+	{ 0.80, 0.60, 1.30, -0.10, 0.50, 0.90, 0.20 },
+	{ 1.00, 0.15, 0.40, 0.00, 0.00, 0.00, 0.00 },
+}
+function ACTS.Climb(u, h)
+	u = math.clamp(u, 0, 1)
+	local a, b = CLIMB_KEYS[1], CLIMB_KEYS[#CLIMB_KEYS]
+	for i = 1, #CLIMB_KEYS - 1 do
+		if u >= CLIMB_KEYS[i][1] and u <= CLIMB_KEYS[i + 1][1] then
+			a, b = CLIMB_KEYS[i], CLIMB_KEYS[i + 1]
+			break
+		end
+	end
+	local t = smooth((u - a[1]) / math.max(b[1] - a[1], 1e-3))
+	local v = {}
+	for i = 2, 7 do v[i] = mix(a[i], b[i], t) end
+	-- A low sill is a step over; a high one, a scramble.
+	local k = math.clamp((tonumber(h) or 0) / 3, 0.35, 1)
+	return {
+		armR = { v[3], -v[4] }, armL = { v[3], v[4] },
+		legR = { v[5] * k, 0.05 }, legL = { v[6] * k, -0.05 },
+		head = { v[7], 0 },
+		lean = v[2] * k,
+	}
+end
+
+-- The act a body is in now, posed for this moment, or nil.
+local function actPose(puppet)
+	local act = puppet:GetAttribute("PoseAct")
+	if type(act) ~= "string" or not ACTS[act] then return nil end
+	-- (A crawler has its own pose: lying down.)
+	if puppet:GetAttribute("Crawling") == true then return nil end
+	local now = workspace:GetServerTimeNow()
+	local start = tonumber(puppet:GetAttribute("PoseActStart")) or now
+	if act == "Climb" then
+		local length = math.max(tonumber(puppet:GetAttribute("PoseActLength")) or 1.5, 0.1)
+		return ACTS.Climb((now - start) / length, puppet:GetAttribute("PoseActHeight"))
+	end
+	local beat = tonumber(puppet:GetAttribute("PoseActBeat"))
+	local swipe = tonumber(puppet:GetAttribute("PoseActSwipe"))
+	return ACTS.Tear(now - start, beat and (now - beat) or nil, swipe and (now - swipe) or nil)
+end
+
 local stateOf = setmetatable({}, { __mode = "k" })   -- [puppet] = its locomotion state
 local rigs = setmetatable({}, { __mode = "k" })      -- [puppet] = { joints, weight, phase, last }
 
@@ -96,12 +206,20 @@ local function rigOf(puppet)
 		end
 		if ok then return rig end
 	end
-	rig = { list = {}, weight = rig and rig.weight or 0, phase = rig and rig.phase or 0 }
+	rig = { list = {}, weight = rig and rig.weight or 0, phase = rig and rig.phase or 0,
+		actWeight = rig and rig.actWeight or 0 }
 	local torso = puppet:FindFirstChild("Torso")
 	if torso then
 		for _, joint in ipairs(torso:GetChildren()) do
 			local limb = joint:IsA("Motor6D") and joint.Part1 and LIMBS[joint.Part1.Name]
 			if limb then table.insert(rig.list, { joint = joint, limb = limb }) end
+		end
+		-- The root's joint to the torso: an act leans the body on it.
+		local root = puppet.PrimaryPart
+		if root then
+			for _, joint in ipairs(root:GetChildren()) do
+				if joint:IsA("Motor6D") and joint.Part1 == torso then rig.root = joint break end
+			end
 		end
 	end
 	rigs[puppet] = rig
@@ -110,16 +228,48 @@ end
 
 -- Each frame, before LookPose.Apply. holding: a weapon in hand. dt: seconds
 -- since the last call (nil snaps).
+-- An act's pose over whatever the body is doing, by `w` (0..1).
+local function applyAct(rig, pose, w)
+	for _, e in ipairs(rig.list) do
+		local want = pose[e.limb]
+		if want then
+			local joint = e.joint
+			local base = (LookPose.BaseC0 and LookPose.BaseC0(joint)) or joint.C0
+			local rot = base.Rotation
+			local target = rot:Inverse() * CFrame.Angles(want[1], 0, want[2]) * rot
+			joint.Transform = (w >= 0.999) and target or joint.Transform:Lerp(target, w)
+		end
+	end
+	-- The lean, at the root: tipped forward about the torso's own right.
+	local root = rig.root
+	if root and root.Parent and pose.lean then
+		local rot = root.C0.Rotation
+		local target = rot:Inverse() * CFrame.Angles(-pose.lean, 0, 0) * rot
+		root.Transform = (w >= 0.999) and target or root.Transform:Lerp(target, w)
+	end
+end
+
 function BodyPose.Apply(puppet, holding, dt)
 	if not puppet then return end
 	local state = stateOf[puppet]
 	local active = posed(state)
+	local actNow = actPose(puppet)
 	local rig = rigs[puppet]
-	if not active and not (rig and rig.weight > 0.001) then return end
+	if not active and not actNow and not (rig and (rig.weight > 0.001 or rig.actWeight > 0.001)) then return end
 	rig = rigOf(puppet)
 	if #rig.list == 0 then return end
 
 	local step = dt or 1
+	-- AN ACT (above) eases in and out over the rest.
+	rig.actWeight += ((actNow and 1 or 0) - rig.actWeight) * math.clamp(step * 7, 0, 1)
+	if actNow then rig.lastAct = actNow end
+	if rig.actWeight <= 0.001 then
+		rig.actWeight = 0
+	elseif not active and rig.weight <= 0.001 then
+		applyAct(rig, actNow or rig.lastAct, rig.actWeight)
+		return
+	end
+
 	rig.weight += ((active and 1 or 0) - rig.weight) * math.clamp(step * 8, 0, 1)
 	if rig.weight <= 0.001 then
 		rig.weight = 0
@@ -154,6 +304,7 @@ function BodyPose.Apply(puppet, holding, dt)
 			joint.Transform = (w >= 0.999) and target or joint.Transform:Lerp(target, w)
 		end
 	end
+	if rig.actWeight > 0.001 then applyAct(rig, actNow or rig.lastAct, rig.actWeight) end
 end
 
 return BodyPose

@@ -3877,8 +3877,14 @@ local function tick(gen)
 						if at then
 							local flat = Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z)
 							if flat.Magnitude < 4.5 and math.abs(at.Y - w.outside.Y) < 8 then
-								tearBoard(w)
+								-- THE PULL (Player/BodyPose's Tear): its hands go in,
+								-- and the board comes off on the yank, a moment later.
+								model:SetAttribute("PoseActBeat", workspace:GetServerTimeNow())
 								w.nextTear = now + 1 + math.random() * 0.5
+								local thisGame = m
+								GameClock.Delay(0.3, function()
+									if m == thisGame and w.up > 0 then tearBoard(w) end
+								end)
 								break
 							end
 						end
@@ -3935,6 +3941,9 @@ local function tick(gen)
 							-- (sent back, above)
 						elseif arrived or flatOut < 4.5 then
 							z.phase, z.atWindow = "tear", now
+							-- Clawing at the boards, on every screen (BodyPose's Tear).
+							model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
+							model:SetAttribute("PoseAct", "Tear")
 						elseif now - (z.born or now) > 60 and flatOut > 9 then
 							-- Never got there (cut off, stuck): it comes back fresh.
 							despawn(model)
@@ -3968,6 +3977,7 @@ local function tick(gen)
 						end
 						if victim then
 							z.swipeAt = now + 1.4
+							model:SetAttribute("PoseActSwipe", workspace:GetServerTimeNow())
 							pcall(G.SwingNPC, model)
 							local melee = (type(z.npc) == "table" and type(z.npc.def) == "table" and z.npc.def.melee) or {}
 							local dmg = tonumber(melee.damage) or 40
@@ -3991,12 +4001,14 @@ local function tick(gen)
 							-- Pushed or wandered off: back to it.
 							z.phase = "approach"
 							z.stepping = nil
+							if model:GetAttribute("PoseAct") == "Tear" then model:SetAttribute("PoseAct", nil) end
 							pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
 						elseif w.up <= 0 then
 							if flatOut < 2.6 then
 								z.phase = "in"
 								z.stepping = nil
-								pcall(G.VaultNPC, model, w.inside, w.sill, 1.3)
+								-- Over the sill (the engine poses the climb: BodyPose).
+								pcall(G.VaultNPC, model, w.inside, w.sill, 1.6)
 							elseif not z.stepping or now - z.stepping > 3 then
 								-- Clear now, but it's back in the queue: up to the gap first.
 								z.stepping = now

@@ -238,14 +238,14 @@
     "Anchored": true,
     "Size": [
      1,
-     9,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -30,
-       11.5,
+       1.25,
        -80
       ],
       "orientation": [
@@ -279,6 +279,52 @@
   },
   {
    "name": "Wall_West_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     8.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -30,
+       11.75,
+       -80
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Wall_West_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -324,7 +370,7 @@
    }
   },
   {
-   "name": "Wall_West_4",
+   "name": "Wall_West_5",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -370,7 +416,7 @@
    }
   },
   {
-   "name": "Wall_West_5",
+   "name": "Wall_West_6",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -416,7 +462,7 @@
    }
   },
   {
-   "name": "Wall_West_6",
+   "name": "Wall_West_7",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -462,7 +508,7 @@
    }
   },
   {
-   "name": "Wall_West_7",
+   "name": "Wall_West_8",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -508,20 +554,20 @@
    }
   },
   {
-   "name": "Wall_West_8",
+   "name": "Wall_West_9",
    "className": "Part",
    "properties": {
     "Anchored": true,
     "Size": [
      1,
-     9,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -30,
-       11.5,
+       1.25,
        15
       ],
       "orientation": [
@@ -554,7 +600,53 @@
    }
   },
   {
-   "name": "Wall_West_9",
+   "name": "Wall_West_10",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     8.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -30,
+       11.75,
+       15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Wall_West_11",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -652,14 +744,14 @@
     "Anchored": true,
     "Size": [
      1,
-     9,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        30,
-       11.5,
+       1.25,
        -80
       ],
       "orientation": [
@@ -693,6 +785,52 @@
   },
   {
    "name": "Wall_East_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     8.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       30,
+       11.75,
+       -80
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Wall_East_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -738,7 +876,7 @@
    }
   },
   {
-   "name": "Wall_East_4",
+   "name": "Wall_East_5",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -784,7 +922,7 @@
    }
   },
   {
-   "name": "Wall_East_5",
+   "name": "Wall_East_6",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -830,7 +968,7 @@
    }
   },
   {
-   "name": "Wall_East_6",
+   "name": "Wall_East_7",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -876,7 +1014,7 @@
    }
   },
   {
-   "name": "Wall_East_7",
+   "name": "Wall_East_8",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -922,20 +1060,20 @@
    }
   },
   {
-   "name": "Wall_East_8",
+   "name": "Wall_East_9",
    "className": "Part",
    "properties": {
     "Anchored": true,
     "Size": [
      1,
-     9,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        30,
-       11.5,
+       1.25,
        15
       ],
       "orientation": [
@@ -968,7 +1106,53 @@
    }
   },
   {
-   "name": "Wall_East_9",
+   "name": "Wall_East_10",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     8.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       30,
+       11.75,
+       15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Wall_East_11",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -1204,14 +1388,14 @@
     "Anchored": true,
     "Size": [
      6,
-     5,
+     2.5,
      1
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -14,
-       9.5,
+       1.25,
        20
       ],
       "orientation": [
@@ -1245,6 +1429,52 @@
   },
   {
    "name": "Gate_South_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     4.5,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -14,
+       9.75,
+       20
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Gate_South_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -1290,20 +1520,20 @@
    }
   },
   {
-   "name": "Gate_South_4",
+   "name": "Gate_South_5",
    "className": "Part",
    "properties": {
     "Anchored": true,
     "Size": [
      6,
-     5,
+     2.5,
      1
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        14,
-       9.5,
+       1.25,
        20
       ],
       "orientation": [
@@ -1336,7 +1566,53 @@
    }
   },
   {
-   "name": "Gate_South_5",
+   "name": "Gate_South_6",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     4.5,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       14,
+       9.75,
+       20
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Gate_South_7",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -1388,14 +1664,14 @@
     "Anchored": true,
     "Size": [
      6,
-     7,
+     5,
      1.2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -14,
-       3.5,
+       5,
        20
       ],
       "orientation": [
@@ -1647,14 +1923,14 @@
     "Anchored": true,
     "Size": [
      6,
-     7,
+     5,
      1.2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        14,
-       3.5,
+       5,
        20
       ],
       "orientation": [
@@ -1906,14 +2182,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -30,
-       3.5,
+       5,
        15
       ],
       "orientation": [
@@ -2165,14 +2441,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        30,
-       3.5,
+       5,
        15
       ],
       "orientation": [
@@ -3760,14 +4036,14 @@
     "Anchored": true,
     "Size": [
      6,
-     5,
+     2.5,
      1
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -60,
-       9.5,
+       1.25,
        -70
       ],
       "orientation": [
@@ -3801,6 +4077,52 @@
   },
   {
    "name": "Platform_North_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     4.5,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -60,
+       9.75,
+       -70
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Platform_North_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -3898,14 +4220,14 @@
     "Anchored": true,
     "Size": [
      1,
-     5,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -90,
-       9.5,
+       1.25,
        -50
       ],
       "orientation": [
@@ -3939,6 +4261,52 @@
   },
   {
    "name": "Platform_West_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     4.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -90,
+       9.75,
+       -50
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Platform_West_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -3984,20 +4352,20 @@
    }
   },
   {
-   "name": "Platform_West_4",
+   "name": "Platform_West_5",
    "className": "Part",
    "properties": {
     "Anchored": true,
     "Size": [
      1,
-     5,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -90,
-       9.5,
+       1.25,
        -15
       ],
       "orientation": [
@@ -4030,7 +4398,53 @@
    }
   },
   {
-   "name": "Platform_West_5",
+   "name": "Platform_West_6",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     4.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -90,
+       9.75,
+       -15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Platform_West_7",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -4128,14 +4542,14 @@
     "Anchored": true,
     "Size": [
      6,
-     5,
+     2.5,
      1
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -60,
-       9.5,
+       1.25,
        10
       ],
       "orientation": [
@@ -4169,6 +4583,52 @@
   },
   {
    "name": "Platform_South_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     4.5,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -60,
+       9.75,
+       10
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4627,
+     0.4392,
+     0.4078
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Platform_South_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -4220,14 +4680,14 @@
     "Anchored": true,
     "Size": [
      6,
-     7,
+     5,
      1.2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -60,
-       3.5,
+       5,
        -70
       ],
       "orientation": [
@@ -4479,14 +4939,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -90,
-       3.5,
+       5,
        -50
       ],
       "orientation": [
@@ -4738,14 +5198,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -90,
-       3.5,
+       5,
        -15
       ],
       "orientation": [
@@ -4997,14 +5457,14 @@
     "Anchored": true,
     "Size": [
      6,
-     7,
+     5,
      1.2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -60,
-       3.5,
+       5,
        10
       ],
       "orientation": [
@@ -6380,14 +6840,14 @@
     "Anchored": true,
     "Size": [
      6,
-     3,
+     2.5,
      1
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        62,
-       8.5,
+       1.25,
        -70
       ],
       "orientation": [
@@ -6421,6 +6881,52 @@
   },
   {
    "name": "Yard_FenceNorth_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     2.5,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       62,
+       8.75,
+       -70
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceNorth_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -6518,14 +7024,14 @@
     "Anchored": true,
     "Size": [
      1,
-     3,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        95,
-       8.5,
+       1.25,
        -50
       ],
       "orientation": [
@@ -6559,6 +7065,52 @@
   },
   {
    "name": "Yard_FenceEast_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     2.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       95,
+       8.75,
+       -50
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceEast_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -6604,20 +7156,20 @@
    }
   },
   {
-   "name": "Yard_FenceEast_4",
+   "name": "Yard_FenceEast_5",
    "className": "Part",
    "properties": {
     "Anchored": true,
     "Size": [
      1,
-     3,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        95,
-       8.5,
+       1.25,
        -15
       ],
       "orientation": [
@@ -6650,7 +7202,53 @@
    }
   },
   {
-   "name": "Yard_FenceEast_5",
+   "name": "Yard_FenceEast_6",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     2.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       95,
+       8.75,
+       -15
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceEast_7",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -6748,14 +7346,14 @@
     "Anchored": true,
     "Size": [
      6,
-     3,
+     2.5,
      1
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        62,
-       8.5,
+       1.25,
        10
       ],
       "orientation": [
@@ -6789,6 +7387,52 @@
   },
   {
    "name": "Yard_FenceSouth_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     2.5,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       62,
+       8.75,
+       10
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Yard_FenceSouth_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -6840,14 +7484,14 @@
     "Anchored": true,
     "Size": [
      6,
-     7,
+     5,
      1.2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        62,
-       3.5,
+       5,
        -70
       ],
       "orientation": [
@@ -7099,14 +7743,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        95,
-       3.5,
+       5,
        -50
       ],
       "orientation": [
@@ -7358,14 +8002,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        95,
-       3.5,
+       5,
        -15
       ],
       "orientation": [
@@ -7617,14 +8261,14 @@
     "Anchored": true,
     "Size": [
      6,
-     7,
+     5,
      1.2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        62,
-       3.5,
+       5,
        10
       ],
       "orientation": [
@@ -9566,14 +10210,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -30,
-       3.5,
+       5,
        -80
       ],
       "orientation": [
@@ -9825,14 +10469,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        30,
-       3.5,
+       5,
        -80
       ],
       "orientation": [
@@ -11616,14 +12260,14 @@
     "Anchored": true,
     "Size": [
      1,
-     3,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -40,
-       8.5,
+       1.25,
        -120
       ],
       "orientation": [
@@ -11657,6 +12301,52 @@
   },
   {
    "name": "Lake_FenceWest_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     2.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -40,
+       8.75,
+       -120
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Lake_FenceWest_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -11754,14 +12444,14 @@
     "Anchored": true,
     "Size": [
      1,
-     3,
+     2.5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        40,
-       8.5,
+       1.25,
        -120
       ],
       "orientation": [
@@ -11795,6 +12485,52 @@
   },
   {
    "name": "Lake_FenceEast_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     2.5,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       40,
+       8.75,
+       -120
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Lake_FenceEast_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -11892,14 +12628,14 @@
     "Anchored": true,
     "Size": [
      6,
-     3,
+     2.5,
      1
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -22,
-       8.5,
+       1.25,
        -150
       ],
       "orientation": [
@@ -11933,6 +12669,52 @@
   },
   {
    "name": "Lake_FenceNorth_3",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     2.5,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -22,
+       8.75,
+       -150
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3294,
+     0.2745
+    ],
+    "Material": "CorrodedMetal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Lake_FenceNorth_4",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -12076,14 +12858,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -40,
-       3.5,
+       5,
        -120
       ],
       "orientation": [
@@ -12335,14 +13117,14 @@
     "Anchored": true,
     "Size": [
      1.2,
-     7,
+     5,
      6
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        40,
-       3.5,
+       5,
        -120
       ],
       "orientation": [
@@ -12594,14 +13376,14 @@
     "Anchored": true,
     "Size": [
      6,
-     7,
+     5,
      1.2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
        -22,
-       3.5,
+       5,
        -150
       ],
       "orientation": [

@@ -315,7 +315,20 @@ target it searches where they were last seen for `memory` seconds.
   `Glacier.NPCArrived(model)` says whether it got there, and when.
 - `Glacier.VaultNPC(model, to, via, seconds)` climbs it over to `to` by way
   of `via` (up onto a sill, then down), whatever is in the way. It plays
-  the kind's `Vault` animation if it has one, and clears any order.
+  the kind's `Vault` animation if it has one, and clears any order. Every
+  screen also poses the climb itself (Player/BodyPose's `Climb` act): the
+  body leans over the sill, hands on it, a knee comes up, the legs go over
+  and it drops down the far side -- as big a climb as the sill is high.
+  A crawler just slides over.
+
+**Acts** (Player/BodyPose): a piece of business posed over whatever a body
+is playing, read from its attributes. `PoseAct` names it -- `"Climb"` (the
+vault sets it) or `"Tear"` (clawing at boards, arms by turns) -- from
+`PoseActStart` (the server's time, `workspace:GetServerTimeNow()`). A
+`Tear` is given a PULL (both hands in, then yanked back) by setting
+`PoseActBeat` to the server's time, and a SWIPE (one arm up high, then down
+and across) by `PoseActSwipe`. A `Climb` runs `PoseActLength` seconds and
+is as big as `PoseActHeight` studs. Bodies in an act are not foot-planted.
 
 - `Glacier.SetNPCHome(model, point, roam, keepOff)` moves where it keeps to
   with nothing else to do (its home, the middle of its roam), how far it

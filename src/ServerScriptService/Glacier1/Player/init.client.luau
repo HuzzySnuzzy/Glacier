@@ -722,7 +722,10 @@ local function updateRemotePuppets()
 			if puppet and puppet.PrimaryPart then
 				local cf, pitch = sampleAt(buf, renderTime)
 				local feet = cf and not plr:IsA("Player") and npcFeet[plr]
-				if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false then
+				-- (Not in the middle of an act -- a climb, clawing at boards: the
+				-- legs are lifted on purpose, BodyPose.)
+				if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false
+					and puppet:GetAttribute("PoseAct") == nil then
 					local reach = Visuals.FeetBelowRoot(puppet)
 					local hip = Visuals.HipHeightOf(puppet)
 					if reach and hip then
