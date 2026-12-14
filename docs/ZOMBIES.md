@@ -95,13 +95,19 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   round, half again for each extra player), a few on the map at a time
   (`sv_zombies_max_alive`, 24). When the last one dies the round is over and
   the next break begins. Walkers first, runners from round 3, sprinters
-  after round 9. Health is Call of Duty's curve exactly: 150 on round 1,
+  after round 9. Health follows Call of Duty's curve -- 150 on round 1,
   100 more a round to 950 on round 9, then `950 * 1.1^(round - 9) - 10`
-  (1035 on round 10, 2700 on round 20, 7020 on round 30). Each number is a
-  setting (below), with an optional cap. A zombie's legs and arms take full
+  (1035 on round 10, 2700 on round 20, 7020 on round 30) -- **halved** by
+  default (`sv_zombies_health` 0.5: 75 on round 1, 125 on round 2). Each
+  number is a setting (below), with an optional cap. A zombie's legs and arms take full
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
-- **Melee** (V, R3 on a controller) does 150 here, so a zombie
-  dies to one swing on round 1, two on round 2, three on round 3.
+- **Melee** (V, R3 on a controller) does 150 here, so at the default
+  health a zombie dies to one swing on rounds 1 and 2, two on rounds 3 to
+  5 (at x1: one on round 1, two on round 2, three on round 3).
+- **The round** is shown bottom left: rounds one to five as tally marks,
+  the fifth struck through the other four, then the number. A new round
+  blinks it white a few times before it settles back to red, with the
+  round's sound.
 - **Crawlers.** Shoot a zombie's legs enough (40% of its health taken in
   them, `sv_zombies_crawler_legs`) or catch it in a blast it lives through
   (half the time, `sv_zombies_crawler_blast`), and its legs are gone: it
@@ -505,7 +511,11 @@ A window is a gap the zombies come in by, with boards across it (six,
 unless set otherwise). Every zombie has its own window: it walks there from
 its spawn, stands outside tearing a board off every second or so, and only
 once every board is gone climbs in over the sill and comes for you. A
-zombie at the boards swings at anyone standing within reach on the inside.
+zombie at the boards **swipes through the gap**, boards up or not, at
+anyone standing right behind the window on the inside (within about 4
+studs): its swing, its bite sound and its melee damage (40), every 1.4
+seconds. Rebuilding is not safe. Soldiers **see through** the windows
+(they are tagged `SeeThrough`), so they spot and shoot zombies outside.
 Players put boards back by holding use: one goes up almost at once, then
 another every half second for as long as you hold, 10 points each. Boards
 back up before it climbs keep it out there. Rounds and melee go straight
@@ -687,6 +697,23 @@ wall. Each
 player who opens it gets 5,000 points, every perk, and the Railgun (the
 Negev if the Railgun isn't installed). All of it is one box part each,
 named `Egg...`, to replace with your own models.
+
+## Sounds
+
+The pack's own sound keys are in its `Sounds` module; change an id there
+(or in Dev Tools) and the sound changes everywhere:
+
+| Key | When | |
+|---|---|---|
+| `zombie_growl` | each zombie, every 5 to 11 seconds (no more than two a moment across the horde) | three growls, one at random |
+| `zombie_bite` | a zombie's hit, and its swipe through a window | three bites |
+| `zombies_round_start` | a new round, on every screen | ten seconds, fading itself out |
+| `zombies_purchase` | anything bought: a wall gun, its ammo, a perk, a door, the easter egg's reward | |
+| `zombies_door` | a door's debris clearing as it opens | played at 0.35 speed with the lows cut (`speed`, `eq`) |
+| `fire_upgraded` | an upgraded gun's shot | |
+
+The heartbeat when you are low (and while you are down) is the engine's
+`heartbeat`, a loop.
 
 ## Settings
 

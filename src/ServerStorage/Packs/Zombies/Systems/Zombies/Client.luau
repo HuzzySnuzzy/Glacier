@@ -64,7 +64,8 @@ local NAME_DOWN = Color3.fromRGB(255, 70, 60)
 local BOT_KIND = "zombies_survivor"
 
 -- The cues, as engine sound keys: swap any for your own.
-local CUE = { round = "power_down", roundover = "power_up", power = "power_up", perk = "power_switch", over = "death" }
+-- (zombies_round_start is the pack's own: Sounds.)
+local CUE = { round = "zombies_round_start", roundover = "power_up", power = "power_up", perk = "power_switch", over = "death" }
 
 local function make(class, parent, props)
 	local inst = Instance.new(class)
@@ -89,8 +90,10 @@ local function cue(key)
 	local s = Instance.new("Sound")
 	s.SoundId = id
 	s.Volume = math.clamp((tonumber(def.volume) or 0.6), 0, 2)
+	s.PlaybackSpeed = tonumber(def.speed) or 1
 	pcall(function() SoundService:PlayLocalSound(s) end)
-	task.delay(6, function() s:Destroy() end)
+	-- (Kept long enough for the longest cue: the round start runs ten.)
+	task.delay(20, function() s:Destroy() end)
 end
 
 local function perkNames()
@@ -128,6 +131,26 @@ function Client.Start(ctx)
 		Font = ROUND_FONT, TextSize = 104, TextColor3 = RED, TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeColor3 = DARK_RED, TextStrokeTransparency = 0.2,
 	})
+	-- THE TALLY: rounds one to five as marks scratched in a row, the fifth
+	-- struck through the other four; the number from six on.
+	local tally = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -HUD_CLEAR), Size = UDim2.fromOffset(260, 110),
+		BackgroundTransparency = 1, Visible = false,
+	})
+	local TILT = { -3, 2, -1.5, 3.5 }
+	local marks = {}
+	for i = 1, 5 do
+		local bar = make("Frame", tally, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = i < 5 and UDim2.new(0, 22 + (i - 1) * 24, 0.5, 4) or UDim2.new(0, 58, 0.5, 4),
+			Size = i < 5 and UDim2.fromOffset(11, 84) or UDim2.fromOffset(11, 124),
+			Rotation = i < 5 and TILT[i] or 62,
+			BackgroundColor3 = RED, BorderSizePixel = 0, Visible = false,
+		})
+		make("UICorner", bar, { CornerRadius = UDim.new(0, 3) })
+		make("UIStroke", bar, { Color = DARK_RED, Thickness = 2, Transparency = 0.2 })
+		marks[i] = bar
+	end
 	local left = label(gui, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 110), Size = UDim2.fromOffset(260, 22),
 		TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(220, 200, 200),
@@ -420,9 +443,43 @@ function Client.Start(ctx)
 
 	-- ---- kept current ----
 	local shownRound = -1
-	local function pulseRound()
-		round.TextColor3 = Color3.new(1, 1, 1)
-		TweenService:Create(round, TweenInfo.new(1.6), { TextColor3 = RED }):Play()
+	local roundAnim = 0
+	local function showRound(r)
+		local marked = r >= 1 and r <= 5
+		tally.Visible = marked
+		round.Visible = not marked
+		round.Text = (r > 0 and not marked) and tostring(r) or ""
+		for i, bar in ipairs(marks) do bar.Visible = marked and i <= r end
+	end
+	local function paintRound(colour)
+		round.TextColor3 = colour
+		for _, bar in ipairs(marks) do bar.BackgroundColor3 = colour end
+	end
+	-- A NEW ROUND: the count blinks white a few times, then settles back to
+	-- red. (Coming in mid-game, it is simply there.)
+	local function pulseRound(r, quiet)
+		roundAnim += 1
+		local mine = roundAnim
+		showRound(r)
+		if quiet or r <= 0 then
+			paintRound(RED)
+			return
+		end
+		paintRound(Color3.new(1, 1, 1))
+		local holder = (r <= 5) and tally or round
+		task.spawn(function()
+			for _ = 1, 3 do
+				holder.Visible = false
+				task.wait(0.14)
+				if roundAnim ~= mine then return end
+				holder.Visible = true
+				task.wait(0.2)
+				if roundAnim ~= mine then return end
+			end
+			local info = TweenInfo.new(1.6)
+			TweenService:Create(round, info, { TextColor3 = RED }):Play()
+			for _, bar in ipairs(marks) do TweenService:Create(bar, info, { BackgroundColor3 = RED }):Play() end
+		end)
 	end
 
 	-- The icons Loot gives them (ZombiesIcons: "perk:ironhide=123;item:Fuse=456").
@@ -701,9 +758,9 @@ function Client.Start(ctx)
 		if not on then return end
 		local r = tonumber(ReplicatedStorage:GetAttribute("ZombiesRound")) or 0
 		if r ~= shownRound then
+			local first = shownRound < 0
 			shownRound = r
-			round.Text = r > 0 and tostring(r) or ""
-			if r > 0 then pulseRound() end
+			pulseRound(r, first)
 		end
 		local phase = ReplicatedStorage:GetAttribute("ZombiesPhase")
 		local n = tonumber(ReplicatedStorage:GetAttribute("ZombiesLeft")) or 0

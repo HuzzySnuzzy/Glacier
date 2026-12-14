@@ -796,7 +796,13 @@ local function solid()
 		end
 		solidParams.FilterDescendantsInstances = ignore
 		solidOverlap.FilterDescendantsInstances = ignore
-		sightParams.FilterDescendantsInstances = ignore
+		-- SEE-THROUGH (the SeeThrough tag: glass, a barricade's window): no
+		-- wall to the eye, though it is one to the feet.
+		local sightIgnore = table.clone(ignore)
+		for _, inst in ipairs(CollectionService:GetTagged("SeeThrough")) do
+			if inst:IsDescendantOf(workspace) then table.insert(sightIgnore, inst) end
+		end
+		sightParams.FilterDescendantsInstances = sightIgnore
 	end
 	return solidParams
 end
@@ -2750,6 +2756,16 @@ end
 -- (true unless false): the legs gone -- hidden, and not hit. For a game
 -- mode's crawlers (Zombies: a zombie whose legs are shot or blown off).
 -- There's no getting up from it once the legs are gone.
+-- A SWING, played and nothing more (a game mode's: a zombie clawing
+-- through a window at whoever stands behind it, the mode dealing the blow):
+-- its Melee animation on every client.
+function API.Swing(model)
+	local npc = live[model]
+	if not (npc and npc.alive) then return false end
+	oneShot(npc, "Melee")
+	return true
+end
+
 function API.Crawl(model, on, speed, legless)
 	local npc = live[model]
 	if not (npc and npc.alive) then return false end

@@ -193,9 +193,12 @@ local PERK_ORDER = { "ironhide", "quickhands", "rapidround", "fleetfoot", "third
 local PERK_LIMIT = 4
 
 -- The sounds, as engine sound keys (SoundKeys): swap any for your own.
+-- (The pack's own keys -- zombie_growl and the rest -- are its Sounds
+-- module's.)
 local SOUND = {
-	tear = "land", rebuild = "door_shut", buy = "door_unlock", deny = "door_locked",
-	door = "door_open", power = "power_up", perk = "power_switch",
+	tear = "land", rebuild = "door_shut", buy = "zombies_purchase", deny = "door_locked",
+	door = "zombies_door", power = "power_up", perk = "zombies_purchase",
+	growl = "zombie_growl", bite = "zombie_bite",
 }
 
 local KINDS = { zombie = true, zombie_runner = true, zombie_sprinter = true }
@@ -212,8 +215,9 @@ end
 --   round 10+    (start + add * 8) * mult^(round - 9) - 10
 --                (1035, 1139, 1254, ... round 20: 2700, round 30: 7020)
 -- With the knife at 150 (sv_melee_damage) that is one swing on round 1,
--- two on round 2, three on round 3. sv_zombies_health_cap holds it there
--- (0: no cap); sv_zombies_health scales all of it.
+-- two on round 2, three on round 3 -- at x1. sv_zombies_health scales all
+-- of it (0.5 by default: one swing on rounds 1 and 2, two on 3 to 5);
+-- sv_zombies_health_cap holds it there (0: no cap).
 local function healthFor(round)
 	round = math.max(math.floor(tonumber(round) or 1), 1)
 	local start = tonumber(Config.Get("sv_zombies_health_start")) or 150
@@ -667,6 +671,8 @@ local function setupWindow(part)
 	part.Transparency = 1
 	part.CanTouch = false
 	part.CanQuery = true
+	-- Soldiers see (and shoot) through it at what is outside.
+	CollectionService:AddTag(part, "SeeThrough")
 	-- Players and zombies stop at it; rounds go through (BulletPath).
 	part:SetAttribute("PlayerClip", true)
 	local folder = Instance.new("Folder")
@@ -964,7 +970,7 @@ local function defineKinds()
 			walkSpeed = walk,
 			runSpeed = run,
 			melee = { damage = 40, range = 3.2, cooldown = 1.2, windup = 0.35 },
-			sounds = { melee = "zed_swipe" },
+			sounds = { melee = SOUND.bite },
 			roam = 0,
 			memory = 60,
 			corpseTime = 4,
@@ -1194,7 +1200,7 @@ local function spawnZombie()
 		hum.MaxHealth = hp
 		hum.Health = hp
 	end
-	local z = { npc = npc, born = GameClock.Now(), phase = "hunt" }
+	local z = { npc = npc, born = GameClock.Now(), phase = "hunt", growlAt = GameClock.Now() + 1 + math.random() * 5 }
 	m.zombies[puppet] = z
 	-- To its barricade first (see setupFixtures).
 	local windows = s.windows or {}
@@ -3648,6 +3654,7 @@ local function onUsed(plr, inst)
 	if d then
 		if d.open then return end
 		if not spend(plr, d.cost, at) then return end
+		sound(SOUND.buy, at)
 		openDoor(d)
 		eventAll("note", ("%s opened the way%s"):format(plr.DisplayName, d.opens ~= "" and (" to " .. d.opens) or ""))
 		return
@@ -3847,6 +3854,20 @@ local function tick(gen)
 			-- Traps running out; a teleporter link timing out.
 			if m.traps then m.traps:Step(now) end
 			if m.teleporter then m.teleporter:Step(now) end
+			-- THE GROWLS: each zombie now and then, a few seconds apart; no
+			-- more than two a tick, so a horde murmurs rather than roars.
+			local growled = 0
+			for model, z in pairs(m.zombies) do
+				if growled >= 2 then break end
+				if now >= (z.growlAt or 0) then
+					z.growlAt = now + 5 + math.random() * 6
+					local at = model:GetAttribute("Dead") ~= true and zombieAt(model)
+					if at then
+						sound(SOUND.growl, at + Vector3.new(0, 4, 0))
+						growled += 1
+					end
+				end
+			end
 			-- THE BOARDS: a zombie at the outside of a window tears one off
 			-- every second or so.
 			for _, w in pairs(m.windows) do
@@ -3919,6 +3940,52 @@ local function tick(gen)
 							despawn(model)
 							m.spawned = math.max(m.spawned - 1, 0)
 						end
+					end
+					-- A SWIPE THROUGH THE GAP, boards up or not, at whoever
+					-- stands right behind the window: rebuilding is not safe.
+					if z.phase == "tear" and at and flatOut < 4.5 and now >= (z.swipeAt or 0) then
+						local centre = w.part.Position
+						local victim, victimAt = nil, nil
+						local function within(pos)
+							if not pos then return false end
+							local rel = pos - centre
+							return Vector3.new(rel.X, 0, rel.Z).Magnitude <= 3.8 and math.abs(rel.Y) < 6
+								and rel:Dot(w.out) < 0.5
+						end
+						for _, p in ipairs(Players:GetPlayers()) do
+							if not victim and alive(p) and not isDown(p) then
+								local pos = positionOf(p)
+								if within(pos) then victim, victimAt = p, pos end
+							end
+						end
+						if not victim then
+							for _, b in ipairs(m.bots) do
+								if not victim and botStanding(b) then
+									local pos = b.model:GetPivot().Position
+									if within(pos) then victim, victimAt = b.model, pos end
+								end
+							end
+						end
+						if victim then
+							z.swipeAt = now + 1.4
+							pcall(G.SwingNPC, model)
+							local melee = (type(z.npc) == "table" and type(z.npc.def) == "table" and z.npc.def.melee) or {}
+							local dmg = tonumber(melee.damage) or 40
+							local inward = -w.out
+							GameClock.Delay(tonumber(melee.windup) or 0.35, function()
+								if not (m and m.zombies[model]) or model:GetAttribute("Dead") == true then return end
+								local pos = (typeof(victim) == "Instance" and victim:IsA("Player")) and positionOf(victim)
+									or (victim.Parent and victim:GetPivot().Position)
+								if within(pos) then
+									pcall(G.Damage, victim, dmg, { hitPart = "Torso", attacker = model,
+										direction = inward, at = pos })
+									sound(SOUND.bite, pos)
+								end
+							end)
+						end
+					end
+					if z.phase == "approach" then
+						-- (handled above)
 					elseif z.phase == "tear" then
 						if flatOut > 8 then
 							-- Pushed or wandered off: back to it.

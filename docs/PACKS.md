@@ -547,9 +547,11 @@ client (which plays them), the same way on both, in install order.
 - Key names are letters, digits and `_`, starting with a letter, up to 64.
   Ids are numbers, `"rbxassetid://<number>"` or `"rbxasset://..."`, up to
   16; one that is not is left out, and an entry with none is left out.
-  `volume` is kept to 0..4, `range` to 1..2000 studs, `rate` to 0.25..4; a
-  `fallback` must name a key that exists. Anything else in an entry is
-  ignored.
+  `volume` is kept to 0..4, `range` to 1..2000 studs, `rate` to 0.25..4,
+  `speed` (its playback speed, as Studio's PlaybackSpeed) to 0.05..4; `eq`
+  is an equalizer over it, `{ low = -8.9, mid = 0, high = 0 }` in dB
+  (-80..10), as Studio's EqualizerSoundEffect; a `fallback` must name a key
+  that exists. Anything else in an entry is ignored.
 - What was refused or changed is printed with the pack's install notes, and
   `sound_list` in the console lists the packs' keys and every problem.
 

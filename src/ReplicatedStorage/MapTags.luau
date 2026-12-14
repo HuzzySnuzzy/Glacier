@@ -111,6 +111,13 @@ return {
 		classes = { "BasePart", "Model", "Folder" },
 	},
 	{
+		name = "SeeThrough",
+		label = "See-through",
+		help = "NPCs see through it, as if it were not there, though it still stops them walking: glass, a fence of bars, a barricade's window. (Rounds go through whatever has the PlayerClip attribute or no collision.)",
+		system = "NPCs",
+		classes = { "BasePart", "Model", "Folder" },
+	},
+	{
 		name = "LightGlare",
 		label = "Light glare",
 		help = "On a light, or the part holding one: a glow, starburst rays and a streak on screen while you can see it. As strong as the light's Brightness (times r_glare_scale); a spot or surface light glares most at whoever it points at. Its pictures are in ReplicatedStorage.FlareImages.",

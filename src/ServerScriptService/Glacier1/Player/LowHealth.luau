@@ -99,8 +99,9 @@ local function heartSound()
 		heart.Parent = SoundService
 	end
 	if heart.SoundId ~= id then heart.SoundId = id end
+	heart.Looped = def.loop == true
 	heart.Volume = tonumber(def.volume) or 0.6
-	return heart
+	return heart, def.loop == true
 end
 
 -- 0..1 at time `t` into a beat: lub, then dub a little after.
@@ -113,6 +114,7 @@ end
 local function hide()
 	if gui then gui.Enabled = false end
 	if cc then cc.Enabled = false end
+	if heart and heart.IsPlaying then heart:Stop() end
 	pcall(Sounds.SetMuffle, 0)
 end
 
@@ -146,13 +148,26 @@ function LowHealth.Update(dt)
 		return
 	end
 
-	-- THE HEARTBEAT, quicker the lower you are.
+	-- THE HEARTBEAT, quicker the lower you are: a looping one (SoundKeys'
+	-- heartbeat, loop) plays all the while, louder and quicker the lower; a
+	-- single beat is played once a beat.
 	local period = SLOW_BEAT + (FAST_BEAT - SLOW_BEAT) * level
 	beatPhase += dt / period
 	local now = os.clock()
+	local loopSound, looping = nil, false
+	if SoundKeys.Defs.heartbeat and SoundKeys.Defs.heartbeat.loop then loopSound, looping = heartSound() end
+	if looping and loopSound then
+		if level > 0.05 then
+			loopSound.PlaybackSpeed = 1 + 0.25 * level
+			loopSound.Volume = (tonumber(SoundKeys.Defs.heartbeat.volume) or 0.6) * math.min(level * 1.5, 1)
+			if not loopSound.IsPlaying then loopSound:Play() end
+		elseif loopSound.IsPlaying then
+			loopSound:Stop()
+		end
+	end
 	if beatPhase >= 1 then
 		beatPhase -= math.floor(beatPhase)
-		if level > 0.05 and now - lastBeatAt > 0.3 then
+		if level > 0.05 and now - lastBeatAt > 0.3 and not looping then
 			lastBeatAt = now
 			local sound = heartSound()
 			if sound then

@@ -266,6 +266,11 @@ always tells it where from.
 **`senses = "omniscient"`** (zeds). It always knows where the closest living
 player is, through any wall, and goes for them.
 
+**See-through.** A part tagged `SeeThrough` (glass, bars, a barricade's
+window -- Zombies tags its windows) is no wall to the eye: NPCs see past
+it, though they still can't walk through it. (Their rounds pass whatever
+has the `PlayerClip` attribute or no collision.)
+
 ## Where it goes
 
 It **roams** within `roam` studs of where it was spawned; `roam = 0` stands
@@ -319,6 +324,9 @@ target it searches where they were last seen for `memory` seconds.
   side rather than the middle, and steps out when the middle comes within
   60% of it -- a companion kept on a player stays a few steps off them.
 - `Glacier.ArmNPC(model, class)` puts a new gun in its hands, loaded.
+- `Glacier.SwingNPC(model)` plays its `Melee` animation on every client
+  and nothing more: the blow is the caller's to deal (Zombies' swipes
+  through a window).
 - `Glacier.CrawlNPC(model, on, speed, legless)` puts it face down,
   dragging itself along at `speed` (4): drawn with the prone animations
   (`Prone`, `ProneMove`; its kind's own, else the defaults), its root tipped

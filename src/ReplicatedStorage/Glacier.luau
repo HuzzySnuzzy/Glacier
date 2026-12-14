@@ -754,6 +754,9 @@ function Glacier.SetNPCHome(model, where, roam, keepOff) return npcs("SetNPCHome
 -- with the prone animations and hit lying down; `legless` (unless false)
 -- hides its legs and stops them being hit. Zombies' crawlers.
 function Glacier.CrawlNPC(model, on, speed, legless) return npcs("CrawlNPC").Crawl(model, on, speed, legless) end
+-- A SWING: the NPC's Melee animation, played on every client, and nothing
+-- more -- the blow is the caller's to deal (Zombies' swipes through a window).
+function Glacier.SwingNPC(model) return npcs("SwingNPC").Swing(model) end
 -- STRANDED: seconds an NPC has stood lost -- it can't get to what it is
 -- after, and can't see it from anywhere it can reach -- or false.
 function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) end

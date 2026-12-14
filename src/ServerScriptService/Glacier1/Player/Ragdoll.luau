@@ -49,6 +49,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local LookPose = require(script.Parent.LookPose)
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local Gore = require(script.Parent.Gore)
+local TweenService = game:GetService("TweenService")
 
 local Ragdoll = {}
 
@@ -407,6 +409,7 @@ end
 -- sees it. As a plain `local function` after Become it was a global nil
 -- there -- every ragdoll stopped at it, unpushed, standing up.
 local buckle
+local dismember
 
 -- The body it stands for, as a ragdoll this client simulates. info (from
 -- the server, all optional): dir, at, part, damage, blast, vel. opts: limp
@@ -760,6 +763,8 @@ function Ragdoll.Become(original, info, opts)
 	-- blow itself.
 	if not info.blast then buckle(rec, info.dir) end
 	Ragdoll.Strike(rec, info)
+	-- What the killing blow took off (Health.RagdollInfo's gore).
+	if type(info.gore) == "table" then dismember(rec, info) end
 
 	-- Alive again where it fell (a dummy's revive): the ragdoll goes at once.
 	table.insert(rec.conns, original:GetAttributeChangedSignal("Dead"):Connect(function()
@@ -777,6 +782,131 @@ function Ragdoll.Become(original, info, opts)
 		end
 	end
 	return rec
+end
+
+-- GORE (Health.RagdollInfo's gore: the parts the killing blow took off,
+-- decided on the server so every screen sees the same body; cl_gore 0 shows
+-- none of it). A head bursts and is gone, with whatever it wore; an arm or a
+-- leg is torn free and thrown. Chunks fly, blood sprays from where it was
+-- and splashes what is near.
+local GIB_DARK = Color3.fromRGB(80, 8, 8)
+local GIB_LIGHT = Color3.fromRGB(150, 40, 32)
+
+local function gibs(at, dir, count, group, colour)
+	local folderNow = Ragdoll.Folder()
+	for _ = 1, count do
+		local p = Instance.new("Part")
+		p.Name = "Gib"
+		local s = 0.22 + math.random() * 0.38
+		p.Size = Vector3.new(s, s * (0.5 + math.random() * 0.7), s * (0.7 + math.random() * 0.5))
+		p.Color = (colour or GIB_DARK):Lerp(GIB_LIGHT, math.random() * 0.45)
+		p.Material = Enum.Material.SmoothPlastic
+		p.CanQuery, p.CanTouch, p.CastShadow = false, false, false
+		p.CFrame = CFrame.new(at + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 0.5)
+			* CFrame.Angles(math.random() * 6.3, math.random() * 6.3, math.random() * 6.3)
+		if group then pcall(function() p.CollisionGroup = group end) end
+		p.Parent = folderNow
+		local out = dir + Vector3.new(math.random() - 0.5, 0.3 + math.random() * 0.9, math.random() - 0.5)
+		p.AssemblyLinearVelocity = (out.Magnitude > 1e-3 and out.Unit or Vector3.yAxis) * (9 + math.random() * 14)
+		p.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 20
+		task.delay(5 + math.random() * 4, function()
+			if not p.Parent then return end
+			TweenService:Create(p, TweenInfo.new(FADE_TIME), { Transparency = 1 }):Play()
+			task.delay(FADE_TIME, function() p:Destroy() end)
+		end)
+	end
+end
+
+-- A spurt from a stump: a moment of blood thrown out along `dir`.
+local function spurt(part, localPos, dir, colour)
+	local att = Instance.new("Attachment")
+	att.Name = "GoreSpurt"
+	att.Position = localPos
+	local look = part.CFrame:VectorToObjectSpace(dir)
+	if look.Magnitude > 1e-3 then att.Axis = look.Unit end
+	att.Parent = part
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(colour or GIB_DARK)
+	e.LightEmission = 0
+	e.LightInfluence = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.08) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.6) })
+	e.Lifetime = NumberRange.new(0.35, 0.8)
+	e.Speed = NumberRange.new(7, 14)
+	e.SpreadAngle = Vector2.new(22, 22)
+	e.Acceleration = Vector3.new(0, -workspace.Gravity * 0.5, 0)
+	e.Drag = 1.5
+	e.EmissionDirection = Enum.NormalId.Right   -- along the attachment's Axis
+	e.Rate = 70
+	local image = Gore.Image()
+	if image then e.Texture = image end
+	e.Parent = att
+	e:Emit(18)
+	task.delay(0.7, function() e.Enabled = false end)
+	task.delay(2, function() att:Destroy() end)
+end
+
+-- What a head wore: an accessory hung on one of its attachments.
+local function headWear(model, head)
+	local out = {}
+	for _, acc in ipairs(model:GetChildren()) do
+		if acc:IsA("Accessory") then
+			local handle = acc:FindFirstChild("Handle")
+			local on = false
+			if handle then
+				for _, a in ipairs(handle:GetChildren()) do
+					if a:IsA("Attachment") and head:FindFirstChild(a.Name) then on = true break end
+				end
+			end
+			if on then table.insert(out, acc) end
+		end
+	end
+	return out
+end
+
+dismember = function(rec, info)
+	if not Gore.On() then return end
+	local model, torso = rec.model, rec.torso
+	if not (model and torso and torso.Parent) then return end
+	local colour = Gore.ColourOf(rec.original)
+	if not colour then return end   -- (a dummy, a turret: nothing to bleed)
+	local push = typeof(info.dir) == "Vector3" and info.dir or Vector3.zero
+	for _, name in ipairs(info.gore) do
+		local part = model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			if name == "Head" then
+				-- Gone in a burst: its wear too, and the neck spurts.
+				local at = part.Position
+				for _, acc in ipairs(headWear(model, part)) do acc:Destroy() end
+				part:Destroy()
+				gibs(at, push * 0.6 + Vector3.new(0, 0.6, 0), 9, rec.group, colour)
+				spurt(torso, Vector3.new(0, torso.Size.Y / 2, 0), torso.CFrame.UpVector, colour)
+				Gore.BodyHit(at, push.Magnitude > 1e-3 and push or Vector3.new(0, -1, 0), 160)
+				Gore.BodyHit(at, Vector3.new(0, -1, 0), 120)
+			else
+				-- Torn free: its joint gone, thrown out from the body.
+				for _, d in ipairs(model:GetDescendants()) do
+					if d:IsA("Constraint") and not d:IsA("NoCollisionConstraint") then
+						local a0, a1 = d.Attachment0, d.Attachment1
+						if (a0 and a0.Parent == part) or (a1 and a1.Parent == part) then d:Destroy() end
+					elseif d:IsA("JointInstance") and (d.Part0 == part or d.Part1 == part) then
+						d:Destroy()
+					end
+				end
+				local out = part.Position - torso.Position
+				out = out.Magnitude > 1e-3 and out.Unit or Vector3.yAxis
+				local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25)
+				part:ApplyImpulse((out + push * 0.7 + Vector3.new(0, 0.6, 0)) * part.AssemblyMass * 22 * scale)
+				part.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+				local stump = torso.CFrame:PointToObjectSpace(part.Position)
+				stump = Vector3.new(math.clamp(stump.X, -torso.Size.X / 2, torso.Size.X / 2),
+					math.clamp(stump.Y, -torso.Size.Y / 2, torso.Size.Y / 2), 0)
+				gibs(torso.CFrame:PointToWorldSpace(stump), out, 4, rec.group, colour)
+				spurt(torso, stump, out, colour)
+				Gore.BodyHit(part.Position, out, 130)
+			end
+		end
+	end
 end
 
 -- THE LEGS GIVE: the trunk is pushed over, high up, and the feet the other

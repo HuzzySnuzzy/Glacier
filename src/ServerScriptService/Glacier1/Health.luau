@@ -179,6 +179,35 @@ local function whereIs(x)
 	return nil
 end
 
+-- GORE: what the killing blow takes off -- decided here, once, so every
+-- screen sees the same body (sv_gore and the rest; Player/Ragdoll shows it).
+local LIMBS = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local function goreOf(model, hit)
+	if not Config then friendlyFire() end   -- (loads Config)
+	local V = Config and Config.Values or {}
+	if V.sv_gore == false or not hit then return nil end
+	if ownerOf(model) and V.sv_gore_players ~= true then return nil end
+	if model:GetAttribute("NoBlood") == true then return nil end
+	local out = {}
+	local function take(name)
+		local p = model:FindFirstChild(name)
+		if p and p:IsA("BasePart") and p.Transparency < 1 then table.insert(out, name) end
+	end
+	if hit.explosive then
+		local chance = math.clamp(tonumber(V.sv_gore_limbs) or 0.5, 0, 1)
+		for _, name in ipairs(LIMBS) do
+			if math.random() < chance then take(name) end
+		end
+		if math.random() < chance * 0.5 then take("Head") end
+	elseif hit.part == "Head" then
+		if math.random() < math.clamp(tonumber(V.sv_gore_head) or 0.6, 0, 1) then take("Head") end
+	elseif type(hit.part) == "string" and table.find(LIMBS, hit.part)
+		and (tonumber(hit.damage) or 0) >= (tonumber(V.sv_gore_limb_damage) or 80) then
+		take(hit.part)
+	end
+	return #out > 0 and out or nil
+end
+
 function Health.RagdollInfo(model, velocity, extra)
 	local hit = lastHit[model] or {}
 	-- No way given (a blow from anything that did not say): away from
@@ -198,6 +227,7 @@ function Health.RagdollInfo(model, velocity, extra)
 		damage = hit.damage,
 		blast = hit.explosive or nil,
 		vel = typeof(velocity) == "Vector3" and velocity or Vector3.zero,
+		gore = goreOf(model, hit),
 	}
 	if type(extra) == "table" then
 		for k, v in pairs(extra) do info[k] = v end

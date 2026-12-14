@@ -99,9 +99,10 @@ SoundKeys.Defs = {
 	-- ANYONE DYING: a player, a dummy, an NPC (PlayerLifecycleServer). An NPC
 	-- kind can have its own (sounds.death = key) or none (false).
 	death        = { ids = {"rbxassetid://9125651364"}, volume = 0.9, range = 120 },
-	-- YOUR HEART near death (Player/LowHealth), heard only by you. None
-	-- ships: put an id in and it beats; without one the screen still pulses.
-	heartbeat    = { ids = {}, volume = 0.6, range = 0 },
+	-- YOUR HEART near death (Player/LowHealth), heard only by you: a loop,
+	-- played for as long as you are low, quicker and louder the lower. (A
+	-- single beat -- loop off -- is played once a beat instead.)
+	heartbeat    = { ids = {"rbxassetid://139481207162657"}, volume = 0.6, range = 0, loop = true },
 
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name
@@ -324,8 +325,18 @@ end
 
 local MAX_IDS = 16
 local FIELDS = { ids = true, id = true, volume = true, range = true, loop = true,
-	reach = true, distant = true, gunshot = true,
+	reach = true, distant = true, gunshot = true, speed = true, eq = true,
 	rate = true, fallback = true, replaces = true, note = true, weapon = true, pitch = true }
+
+-- An equalizer's three gains (dB, -80 .. 10), as Studio's
+-- EqualizerSoundEffect has them: { low = -8.9, mid = 0, high = 0 }.
+local function cleanEq(eq)
+	if type(eq) ~= "table" then return nil end
+	local function gain(v) return math.clamp(tonumber(v) or 0, -80, 10) end
+	local out = { low = gain(eq.low or eq.LowGain), mid = gain(eq.mid or eq.MidGain), high = gain(eq.high or eq.HighGain) }
+	if out.low == 0 and out.mid == 0 and out.high == 0 then return nil end
+	return out
+end
 
 local function cleanId(v)
 	if type(v) == "number" then
@@ -379,6 +390,10 @@ function SoundKeys.Clean(def)
 		distant = type(def.distant) == "string" and def.distant or nil,
 		gunshot = type(def.gunshot) == "boolean" and def.gunshot or nil,
 		weapon = type(def.weapon) == "boolean" and def.weapon or nil,   -- follows the Weapons volume when heard from others
+		-- PLAYBACK SPEED (Studio's PlaybackSpeed): slower is lower and longer.
+		speed = tonumber(def.speed) and math.clamp(tonumber(def.speed), 0.05, 4) or nil,
+		-- AN EQUALIZER over it (Studio's EqualizerSoundEffect): gains in dB.
+		eq = cleanEq(def.eq),
 	}, notes
 end
 

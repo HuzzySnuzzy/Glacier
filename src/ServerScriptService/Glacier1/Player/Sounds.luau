@@ -312,6 +312,20 @@ local function earPos()
 	return cam and cam.CFrame.Position or nil
 end
 
+-- A slot's equalizer, set for one sound: its def's eq { low, mid, high }
+-- (dB), or none.
+local function equalize(slot, eq)
+	if not slot.eq then return end
+	pcall(function()
+		slot.eq.Bypass = eq == nil
+		if eq then
+			slot.eq.LowGain = eq.low or 0
+			slot.eq.MidGain = eq.mid or 0
+			slot.eq.HighGain = eq.high or 0
+		end
+	end)
+end
+
 -- A slot's filter and echo, set for one sound: a cutoff (Hz) or none, an
 -- echo { delay, wet } or none.
 local function shape(slot, cutoff, echo)
@@ -419,12 +433,15 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	if far and far.cutoff then cutoff = cutoff and math.min(cutoff, far.cutoff) or far.cutoff end
 	local echo = far and far.echo or nil
 	local volume = math.clamp(def.volume * (volScale or 1) * (Config.volume or 1) * gain, 0, 10)
-	local speed = scaled(math.clamp(pitch or 1, 0.05, 20))
+	-- Its own playback speed (SoundKeys' speed), times the pitch it was sent.
+	local speed = scaled(math.clamp((pitch or 1) * (tonumber(def.speed) or 1), 0.05, 20))
+	local eq = def.eq
 
 	local function start()
 		local slot = acquireWorld(curve, reach)
 		slot.att.Position = position
 		shape(slot, cutoff, echo)
+		equalize(slot, eq)
 		local p = slot.player
 		p:Stop()
 		p.Asset = id
@@ -783,10 +800,10 @@ function Sounds.Init()
 		p.Volume = 1
 		p.Parent = graph
 
-		-- Player -> muffle -> echo -> emitter (Player/SoundSpace), each
-		-- bypassed until a sound needs it; straight through if this client
-		-- cannot make them.
-		local okFx, lowpass, echo = pcall(function()
+		-- Player -> its equalizer -> muffle -> echo -> emitter (Player/
+		-- SoundSpace), each bypassed until a sound needs it; straight through
+		-- if this client cannot make them.
+		local okFx, lowpass, echo, eq = pcall(function()
 			local f = Instance.new("AudioFilter")
 			f.Name = "Muffle" .. i
 			f.FilterType = Enum.AudioFilterType.Lowpass12dB
@@ -795,20 +812,25 @@ function Sounds.Init()
 			local e = Instance.new("AudioEcho")
 			e.Name = "Echo" .. i
 			e.Bypass = true
-			return f, e
+			local q = Instance.new("AudioEqualizer")
+			q.Name = "Eq" .. i
+			q.Bypass = true
+			return f, e, q
 		end)
-		if okFx and lowpass and echo then
+		if okFx and lowpass and echo and eq then
+			eq.Parent = graph
 			lowpass.Parent = graph
 			echo.Parent = graph
-			wire(p, lowpass)
+			wire(p, eq)
+			wire(eq, lowpass)
 			wire(lowpass, echo)
 			wire(echo, em)
 		else
-			lowpass, echo = nil, nil
+			lowpass, echo, eq = nil, nil, nil
 			wire(p, em)
 		end
 
-		worldPool[i] = {att = att, emitter = em, player = p, range = 90, filter = lowpass, echo = echo}
+		worldPool[i] = {att = att, emitter = em, player = p, range = 90, filter = lowpass, echo = echo, eq = eq}
 	end
 
 	-- ---- relay receiver ----

@@ -376,8 +376,9 @@ Player/Outlines), all on each screen only:
 - **A hit** flashes the edges of your screen red, as hard as it hurt.
 - **Low health** (below `cl_lowhealth_at`, 40%): the edges go dark red and
   pulse with a heartbeat that quickens near death; the colour drains and
-  what you hear goes muffled. The heartbeat is heard once SoundKeys'
-  `heartbeat` has an id (none ships).
+  what you hear goes muffled. The heartbeat is SoundKeys' `heartbeat`: a
+  loop (`loop = true`) plays all the while, louder and quicker the lower
+  you are; without `loop`, it is played once a beat.
 - **Blood**: a hit sprays the wall or floor behind the body, and a body
   that dies leaves a pool where it lands. Like blast marks, a splash
   WRAPS: cropped to the face it lands on, and carried on across the floor
@@ -388,6 +389,13 @@ Player/Outlines), all on each screen only:
   `assets/blood` (`tools/make_blood_textures.py`): upload them and paste the
   ids into `ReplicatedStorage/BloodImages.luau`; without them it is drawn
   from round blobs.
+- **Gore** on a killing blow (`sv_gore`): a headshot that kills can take
+  the head off (`sv_gore_head`, 60%: gone in a burst, with whatever it
+  wore), a blast that kills limbs (`sv_gore_limbs`, each 50%) and
+  sometimes the head, and a kill to an arm or leg doing `sv_gore_limb_damage`
+  (80) that limb, torn free and thrown. Chunks fly and blood spurts from
+  where it was. The server decides it once, so every screen sees the same
+  body; `cl_gore 0` shows none of it. NPCs only, unless `sv_gore_players`.
 - **Hot guns**: smoke from the muzzle after a long burst; a gun with
   `barrelGlow` (the Negev) glows red to orange (docs/BULLETS.md, Barrel heat).
 - **Outlines**: what your use key would use is outlined, turning gold as

@@ -212,6 +212,12 @@ end
 --=====================================================================
 
 -- A round met a body at `pos`, going `dir`, doing `damage`.
+-- For the ragdoll's gore (Player/Ragdoll): whether blood is shown at all,
+-- the colour a body bleeds (nil: it doesn't), and a splash picture.
+function Gore.On() return on() end
+function Gore.ColourOf(inst) return bloodOf(inst) end
+function Gore.Image() return splashImage() end
+
 function Gore.BodyHit(pos, dir, damage)
 	if not on() or typeof(pos) ~= "Vector3" or typeof(dir) ~= "Vector3" or dir.Magnitude < 1e-3 then return end
 	-- A shotgun's nine pellets do not paint nine splashes in one frame.

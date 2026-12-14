@@ -861,6 +861,15 @@ Define("cl_ragdoll_force", 1, FCVAR.CLIENT)         -- how hard a killing shot o
 Define("cl_ragdoll_friction", 1, FCVAR.CLIENT)      -- stiffness in the joints: 0 swings freely
 Define("cl_deathcam", true, FCVAR.CLIENT)           -- dead, the camera pulls back to watch your body fall
 Define("sv_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with `ragdoll`
+-- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen
+-- sees the same body; Player/Ragdoll shows it, cl_gore 0 hides it): a
+-- headshot that kills can take the head off, a blast that kills limbs (and
+-- sometimes the head), a heavy kill to an arm or leg that limb.
+Define("sv_gore", true, FCVAR.REPLICATED)              -- 0: bodies come down whole
+Define("sv_gore_head", 0.6, FCVAR.REPLICATED)          -- the chance a killing headshot takes the head
+Define("sv_gore_limbs", 0.5, FCVAR.REPLICATED)         -- each limb's chance a killing blast takes it
+Define("sv_gore_limb_damage", 80, FCVAR.REPLICATED)    -- a kill to an arm or leg doing this much takes it
+Define("sv_gore_players", false, FCVAR.REPLICATED)     -- players' bodies too (else NPCs only)
 
 -- THE MAIN MENU'S BACKGROUND (Player/MenuCam): the game blurred behind it,
 -- and the camera circling slowly round you -- or where you fell, a

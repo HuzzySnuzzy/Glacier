@@ -265,6 +265,12 @@ function LootSource.RenderSounds(defs)
 	w("-- gun names another), heard by you and everyone near. Dev Tools' Hooks tab")
 	w("-- (Zombies, Upgrader) writes this file when a shot is given as an id:")
 	w("-- fire_upgraded for every upgraded gun, fire_upgraded_<gun> for one.")
+	w("--")
+	w("-- The rest are the mode's: zombie_growl (each zombie now and then),")
+	w("-- zombie_bite (a zombie's hit, and its swipe through a window), and the")
+	w("-- round start (on every screen), a purchase (anything bought) and a door's")
+	w("-- debris clearing. `speed` is the playback speed, `eq` an equalizer's gains")
+	w("-- in dB, as Studio's PlaybackSpeed and EqualizerSoundEffect.")
 	w("return {")
 	local keys = sortedKeys(defs)
 	table.sort(keys, function(a, b)
@@ -286,6 +292,16 @@ function LootSource.RenderSounds(defs)
 					local v = d[f]
 					if type(v) == "number" or type(v) == "boolean" or type(v) == "string" then
 						table.insert(parts, keyText(f) .. " = " .. lit(v))
+					elseif type(v) == "table" then
+						-- A flat table (eq's gains): its plain values, in order.
+						local inner = {}
+						for _, g in ipairs(sortedKeys(v)) do
+							local gv = v[g]
+							if type(gv) == "number" or type(gv) == "boolean" or type(gv) == "string" then
+								table.insert(inner, keyText(g) .. " = " .. lit(gv))
+							end
+						end
+						table.insert(parts, keyText(f) .. " = { " .. table.concat(inner, ", ") .. " }")
 					end
 				end
 			end
