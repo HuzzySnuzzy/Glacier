@@ -30,6 +30,7 @@
 -- sees the same moment.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local AnimDefs = require(ReplicatedStorage:WaitForChild("AnimDefs"))
 local LookPose = require(script.Parent.LookPose)
@@ -182,6 +183,33 @@ local function actPose(puppet)
 	return ACTS.Tear(now - start, beat and (now - beat) or nil, swipe and (now - swipe) or nil)
 end
 
+-- WRITTEN AGAIN AFTER THE ANIMATIONS. The Animator sets every joint's
+-- Transform each frame; what Apply writes (on the render step) is laid
+-- over what it set last -- and the Animator's next step would put its own
+-- back before the body is drawn. So each joint's target is kept here and
+-- written again on Stepped, after the animations have been stepped, by
+-- the same weight. (A joint not written for a moment is let go.)
+local pending = setmetatable({}, { __mode = "k" })   -- [joint] = { target, w, at }
+local function write(joint, target, w)
+	joint.Transform = (w >= 0.999) and target or joint.Transform:Lerp(target, w)
+	local p = pending[joint]
+	if p then
+		p.target, p.w, p.at = target, w, os.clock()
+	else
+		pending[joint] = { target = target, w = w, at = os.clock() }
+	end
+end
+RunService.Stepped:Connect(function()
+	local now = os.clock()
+	for joint, p in pairs(pending) do
+		if now - p.at > 0.25 or not joint.Parent then
+			pending[joint] = nil
+		else
+			joint.Transform = (p.w >= 0.999) and p.target or joint.Transform:Lerp(p.target, p.w)
+		end
+	end
+end)
+
 local stateOf = setmetatable({}, { __mode = "k" })   -- [puppet] = its locomotion state
 local rigs = setmetatable({}, { __mode = "k" })      -- [puppet] = { joints, weight, phase, last }
 
@@ -237,7 +265,7 @@ local function applyAct(rig, pose, w)
 			local base = (LookPose.BaseC0 and LookPose.BaseC0(joint)) or joint.C0
 			local rot = base.Rotation
 			local target = rot:Inverse() * CFrame.Angles(want[1], 0, want[2]) * rot
-			joint.Transform = (w >= 0.999) and target or joint.Transform:Lerp(target, w)
+			write(joint, target, w)
 		end
 	end
 	-- The lean, at the root: tipped forward about the torso's own right.
@@ -245,7 +273,7 @@ local function applyAct(rig, pose, w)
 	if root and root.Parent and pose.lean then
 		local rot = root.C0.Rotation
 		local target = rot:Inverse() * CFrame.Angles(-pose.lean, 0, 0) * rot
-		root.Transform = (w >= 0.999) and target or root.Transform:Lerp(target, w)
+		write(root, target, w)
 	end
 end
 
@@ -301,7 +329,7 @@ function BodyPose.Apply(puppet, holding, dt)
 			local base = (LookPose.BaseC0 and LookPose.BaseC0(joint)) or joint.C0
 			local rot = base.Rotation
 			local target = rot:Inverse() * CFrame.Angles(want[1], 0, want[2]) * rot
-			joint.Transform = (w >= 0.999) and target or joint.Transform:Lerp(target, w)
+			write(joint, target, w)
 		end
 	end
 	if rig.actWeight > 0.001 then applyAct(rig, actNow or rig.lastAct, rig.actWeight) end
