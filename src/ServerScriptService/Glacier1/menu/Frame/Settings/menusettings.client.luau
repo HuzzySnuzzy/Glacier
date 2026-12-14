@@ -1322,6 +1322,25 @@ choice("joy_glyphs", "Button names", "What prompts call the buttons. They follow
 }, { keywords = "glyphs icons prompts" })
 note("Default layout: RT fire, LT aim, A jump, B crouch, X reload, Y use, RB / LB next and previous weapon, L3 sprint, R3 prone, d-pad scores / drop / inspect / third person, View opens this menu.")
 
+newPage("touch", "Touch", "The on-screen controls on a phone or tablet: a stick for your left thumb, drag to look, buttons for the rest.")
+section("Controls")
+choice("cl_touch", "Touch controls", "Automatic: shown on a touch screen while you play by touch (a keyboard, mouse or controller hides them). Always: on any screen, to try them out.", {
+	{ label = "Off", value = 0 },
+	{ label = "Automatic", value = 1 },
+	{ label = "Always", value = 2 },
+}, { keywords = "mobile phone tablet ipad iphone android touchscreen" })
+section("Look")
+slider("cl_touch_sens", "Look speed", "How far the view turns for each bit you drag. Through a scope a drag turns as far on screen as it would without.", 0.05, 1.5, 0.01, two, { keywords = "sensitivity mobile" })
+toggle("cl_touch_aimassist", "Aim assist", "Slows your look over a target and follows it while you steer, as on a controller.", { warn = serverAssist })
+section("Layout")
+slider("cl_touch_scale", "Button size", "Bigger for big thumbs, smaller to see more.", 0.6, 1.5, 0.05, times)
+slider("cl_touch_opacity", "Button opacity", "How solid the buttons are drawn.", 0.1, 1, 0.05, pct, { parse = parsePct })
+toggle("cl_touch_lefty", "Left-handed", "The stick on the right and the buttons on the left.")
+toggle("cl_touch_leftfire", "Second fire button", "A fire button on the left too, above the stick, so you can shoot with one thumb and look with the other.")
+section("Moving")
+toggle("cl_touch_autosprint", "Push to sprint", "Push the stick on past its ring, forwards, and you sprint until you stop.")
+note("Fire is the big button; drag from it to look while you fire. Aim is a tap in and a tap out. Crouch: tap, or hold to go prone. Use comes up when there is something to use: hold it. Tap a hotbar slot to take it up.")
+
 newPage("gameplay", "Gameplay", "How the game responds to you: weapons, using things, and how movement feels.")
 section("Weapons")
 toggle("wp_autoReloadOnEmpty", "Reload when empty", "Reloads on its own when the magazine runs out. Off, as in CS: an empty gun clicks until you press reload.", { keywords = "auto reload" })

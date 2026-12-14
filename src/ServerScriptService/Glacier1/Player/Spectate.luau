@@ -307,6 +307,7 @@ local function buildHud()
 	hudGui.Name = "SpectateHud"
 	hudGui.ResetOnSpawn = false
 	hudGui.IgnoreGuiInset = true
+	pcall(function() hudGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	hudGui.Enabled = false
 	hudGui.Parent = pg
 

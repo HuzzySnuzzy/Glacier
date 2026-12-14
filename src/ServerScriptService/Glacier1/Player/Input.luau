@@ -26,6 +26,7 @@ local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config
 local State  = require(script.Parent.State)
 local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("Inventory"))
 local Gamepad = require(script.Parent.Gamepad)
+local Touch = require(script.Parent.Touch)
 
 local plr = Players.LocalPlayer
 local cam = workspace.CurrentCamera
@@ -488,7 +489,8 @@ local function applyPressInner(name)
 		-- A CONTROLLER'S CROUCH (B / Circle), as console shooters have it: a
 		-- tap crouches (or stands, or from prone, crouches), held a moment
 		-- it goes prone (Physics, mv_proneHoldTime).
-		if string.find(tostring(UserInputService:GetLastInputType()), "Gamepad", 1, true) then
+		-- (And a touch screen's CROUCH button, the same way.)
+		if string.find(tostring(UserInputService:GetLastInputType()), "Gamepad", 1, true) or Touch.InUse() then
 			State.padDuckHeld = true
 			State.padDuckAt = State.gameTime or 0
 			State.padDuckProned = false
@@ -519,6 +521,7 @@ local function applyPressInner(name)
 		-- cramp, not a control.
 		local toggle = Config.mv_sprintKeyToggle
 			or (Config.joy_sprintToggle ~= false and Gamepad.UsingPad())
+			or Touch.InUse()   -- (the touch stick pushed on past its ring)
 		State.sprintToggle = toggle and true or false
 		if toggle then
 			State.wantsSprint = not State.wantsSprint
@@ -1036,6 +1039,11 @@ function Input.DefineCommand(command, def, defaultKey, padKey)
 		modalPassthrough = def.modalPassthrough == true,
 		exec = true,
 	}
+	-- A button for it on a touch screen's top row: def.touch = its label
+	-- (or true, for its own).
+	if def.touch then
+		Touch.AddButton(command, type(def.touch) == "string" and def.touch or def.label or command, command, "tap")
+	end
 	makeAction(command, COMMANDS[command])
 	syncActionBindings()
 	if defaultKey then
@@ -1321,6 +1329,23 @@ Input.IsPadKey = isPadKey
 
 -- Whether the pad is what was touched last.
 function Input.UsingPad() return Gamepad.UsingPad() end
+-- Whether the touch controls are how you are playing (Player/Touch).
+function Input.UsingTouch() return Touch.InUse() end
+
+-- A TOUCH BUTTON, pressed and let go (Player/Touch): as a key would be, held
+-- by its own source so a key on the same command does not let it go. Not
+-- while a menu is open, unless the command works there (togglemenu).
+function Input.TouchDown(command, source)
+	if type(command) ~= "string" then return end
+	local def = COMMANDS[command]
+	if modalActive and not (def and def.modalPassthrough) then return end
+	dispatchDown(command, source or "touch")
+end
+
+function Input.TouchUp(command, source)
+	if type(command) ~= "string" then return end
+	dispatchUp(command, source or "touch")
+end
 
 -- Fires (with UsingPad) when that changes, or when the pad's button names do
 -- -- for a prompt that is drawn once rather than every frame.
@@ -1336,6 +1361,11 @@ end
 -- first; failing that any key it has, unless `strict` -- for a prompt that
 -- would rather show nothing than a keyboard key to someone on a pad.
 function Input.KeyLabel(command, strict)
+	-- On a touch screen: the button it is on.
+	if Touch.InUse() then
+		local onScreen = Touch.LabelFor(command)
+		if onScreen then return onScreen end
+	end
 	local keys = Input.GetKeysFor(command)
 	local pad = Gamepad.UsingPad()
 	for _, keyName in ipairs(keys) do
@@ -1977,6 +2007,12 @@ function Input.UpdateWishDir()
 		fwd, side = stick.Y, stick.X
 		State.wishScale = travel
 	end
+	-- THE TOUCH STICK, the same way.
+	local tStick, tTravel = Touch.Move()
+	if tTravel > 0 and fwd == 0 and side == 0 then
+		fwd, side = tStick.Y, tStick.X
+		State.wishScale = tTravel
+	end
 
 	-- The signed forward axis survives separately: wishDir is normalised and
 	-- rotated, so ABH can't recover the sign from it.
@@ -2011,6 +2047,12 @@ function Input.UpdateWishDir()
 		local padDrive = r2 - l2
 		if math.abs(padDrive) > math.abs(drive) then drive = padDrive end
 		if math.abs(stick.X) > math.abs(steer) then steer = stick.X end
+	end
+
+	-- The touch stick drives too: up and down for the pedals, across to steer.
+	if tTravel > 0 then
+		if math.abs(tStick.Y) > math.abs(drive) then drive = tStick.Y end
+		if math.abs(tStick.X) > math.abs(steer) then steer = tStick.X end
 	end
 
 	State.vehicleThrottleAxis = drive

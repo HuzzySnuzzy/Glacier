@@ -27,6 +27,8 @@ local Hud = {}
 local plr = Players.LocalPlayer
 local gui, healthLabel, armorLabel, healthFill, weaponLabel, ammoLabel
 local hotbar, cells = nil, {}
+local leftBox, rightBox          -- health, and ammo: their corners swap for touch
+local touchLayout = nil          -- the layout last laid out for (State.touchUI)
 local lastHotbar = nil   -- what the hotbar last drew, so it only redraws on change
 -- WHAT HURT YOU: the last hit, under the health bar, for a few seconds --
 -- "-24  soldier (NPC, M4A1)", "-12  fall". Damage from out of sight
@@ -60,12 +62,14 @@ local function buildHotbar()
 
 	local count = Inventory.ActiveCount()
 	builtCount = count
-	local width = count <= 5 and 120 or 78
+	-- Narrower between a phone's thumbs (and tapped to take a slot up).
+	local touch = State.touchUI == true
+	local width = touch and 66 or (count <= 5 and 120 or 78)
 
 	hotbar = Instance.new("Frame")
 	hotbar.BackgroundTransparency = 1
 	hotbar.AnchorPoint = Vector2.new(0.5, 1)
-	hotbar.Position = UDim2.new(0.5, 0, 1, -20)
+	hotbar.Position = UDim2.new(0.5, 0, 1, touch and -6 or -20)
 	hotbar.Size = UDim2.fromOffset(count * (width + 6) - 6, 58)
 	hotbar.Parent = gui
 	local layout = Instance.new("UIListLayout")
@@ -108,7 +112,7 @@ local function buildHotbar()
 			}),
 			name = label(cell, {
 				Position = UDim2.fromOffset(6, 18), Size = UDim2.new(1, -12, 0, 20),
-				TextSize = width > 100 and 15 or 12, TextXAlignment = Enum.TextXAlignment.Left,
+				TextSize = width > 100 and 15 or (width < 70 and 11 or 12), TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
 			ammo = label(cell, {
@@ -125,10 +129,14 @@ function Hud.Init()
 	gui.Name = "Hud"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	-- Clear of a phone's notch or Dynamic Island, its corners and home bar
+	-- (nothing, on a monitor).
+	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	gui.DisplayOrder = 1
 	gui.Parent = plr:WaitForChild("PlayerGui")
 
 	local left = Instance.new("Frame")
+	leftBox = left
 	left.BackgroundTransparency = 1
 	left.AnchorPoint = Vector2.new(0, 1)
 	left.Position = UDim2.new(0, 20, 1, -20)
@@ -172,6 +180,7 @@ function Hud.Init()
 	end)
 
 	local right = Instance.new("Frame")
+	rightBox = right
 	right.BackgroundTransparency = 1
 	right.AnchorPoint = Vector2.new(1, 1)
 	right.Position = UDim2.new(1, -20, 1, -20)
@@ -254,8 +263,39 @@ local function updateHotbar()
 	end
 end
 
+-- ON A TOUCH SCREEN health and ammo go up to the top corners, below
+-- Roblox's own buttons, out from under your thumbs; the hotbar narrows.
+local function applyLayout(touch)
+	touchLayout = touch
+	pcall(function()
+		gui.ScreenInsets = touch and Enum.ScreenInsets.CoreUISafeInsets or Enum.ScreenInsets.DeviceSafeInsets
+	end)
+	if leftBox then
+		leftBox.AnchorPoint = touch and Vector2.zero or Vector2.new(0, 1)
+		leftBox.Position = touch and UDim2.fromOffset(14, 6) or UDim2.new(0, 20, 1, -20)
+	end
+	if rightBox then
+		rightBox.AnchorPoint = touch and Vector2.new(1, 0) or Vector2.new(1, 1)
+		rightBox.Position = touch and UDim2.new(1, -14, 0, 6) or UDim2.new(1, -20, 1, -20)
+	end
+	buildHotbar()
+end
+
+-- The hotbar slot under a point on screen (a touch), or nil.
+function Hud.SlotAt(pos)
+	if not (gui and gui.Enabled and hotbar and hotbar.Visible) then return nil end
+	for index, cell in pairs(cells) do
+		local at, size = cell.frame.AbsolutePosition, cell.frame.AbsoluteSize
+		if pos.X >= at.X and pos.X <= at.X + size.X and pos.Y >= at.Y and pos.Y <= at.Y + size.Y then
+			return index
+		end
+	end
+	return nil
+end
+
 function Hud.Update()
 	if not gui then return end
+	if (State.touchUI == true) ~= touchLayout then applyLayout(State.touchUI == true) end
 	local puppet = State.playerPuppet
 	local alive = State.playerBody ~= nil and puppet ~= nil and puppet.Parent ~= nil
 		and puppet:GetAttribute("Dead") ~= true

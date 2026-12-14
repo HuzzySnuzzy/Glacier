@@ -400,7 +400,8 @@ local function fit()
 		pane.Size = UDim2.fromOffset(WIDE, top + listH + 8)
 	else
 		pane.AnchorPoint = Vector2.new(1, 0)
-		pane.Position = UDim2.new(1, -12, 0, 12)
+		-- (On a phone, under the ammo, which has gone up to that corner.)
+		pane.Position = UDim2.new(1, -12, 0, plr:GetAttribute("GlacierTouch") == true and 84 or 12)
 		pane.Size = UDim2.fromOffset(DOCKED, top + listH + 8)
 	end
 end

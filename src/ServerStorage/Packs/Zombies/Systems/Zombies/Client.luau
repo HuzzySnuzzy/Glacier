@@ -250,6 +250,46 @@ function Client.Start(ctx)
 		FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder,
 	})
+
+	-- ON A PHONE (the engine's touch controls up: GlacierTouch on you): clear
+	-- of the notch or Dynamic Island and the corners always; and with the
+	-- engine's health and ammo gone up to the top corners and thumbs over the
+	-- bottom ones, the round and perks go up top-left (smaller) and the
+	-- points top-right, under the ammo.
+	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
+	local shrink = {}
+	for _, inst in ipairs({ round, tally, left, perks }) do
+		shrink[inst] = make("UIScale", inst, { Scale = 1 })
+	end
+	local listLayout = others:FindFirstChildOfClass("UIListLayout")
+	local function relayout()
+		local touch = plr:GetAttribute("GlacierTouch") == true
+		local s = touch and 0.6 or 1
+		for _, scale in pairs(shrink) do scale.Scale = s end
+		if touch then
+			-- (Under Roblox's top bar and the engine's health and ammo.)
+			round.AnchorPoint, round.Position = Vector2.zero, UDim2.fromOffset(14, 140)
+			tally.AnchorPoint, tally.Position = Vector2.zero, UDim2.fromOffset(14, 140)
+			left.AnchorPoint, left.Position = Vector2.zero, UDim2.fromOffset(18, 210)
+			perks.AnchorPoint, perks.Position = Vector2.zero, UDim2.fromOffset(18, 228)
+			pointsBox.AnchorPoint, pointsBox.Position = Vector2.new(1, 0), UDim2.new(1, -14, 0, 144)
+			others.AnchorPoint, others.Position = Vector2.new(1, 0), UDim2.new(1, -14, 0, 192)
+			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Top end
+			timers.Position = UDim2.new(0.5, 0, 1, -72)
+		else
+			round.AnchorPoint, round.Position = Vector2.new(0, 1), UDim2.new(0, 24, 1, -HUD_CLEAR)
+			tally.AnchorPoint, tally.Position = Vector2.new(0, 1), UDim2.new(0, 24, 1, -HUD_CLEAR)
+			left.AnchorPoint, left.Position = Vector2.new(0, 1), UDim2.new(0, 30, 1, -HUD_CLEAR - 110)
+			perks.AnchorPoint, perks.Position = Vector2.new(0, 1), UDim2.new(0, 30, 1, -HUD_CLEAR - 138)
+			pointsBox.AnchorPoint, pointsBox.Position = Vector2.new(1, 1), UDim2.new(1, -20, 1, -HUD_CLEAR)
+			others.AnchorPoint, others.Position = Vector2.new(1, 1), UDim2.new(1, -20, 1, -HUD_CLEAR - 52)
+			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom end
+			timers.Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 10)
+		end
+	end
+	relayout()
+	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
+
 	local running = {}   -- [id] = { label, untilT }
 	local function powerupTimer(id, name, seconds)
 		local r = running[id]

@@ -689,7 +689,7 @@ a normal spawn (`sv_pack_respawn 0` leaves players where they are).
 | `Glacier.Cutscene(cframe, seconds, opts)` | client: the camera cut to a shot for a few seconds -- `opts.flash` (white in and out, on), `opts.fov`, `opts.shake`, `opts.lookAt`; `nil` ends it. The game's own camera is untouched underneath (Zombies' teleporter) |
 | `Config.Define(name, default, flag)` | add cvars; a name that exists is left alone, so both halves can define it |
 | `Config.Command(name, spec)` | console commands, as the engine's own |
-| `Input.DefineCommand(cmd, { label, order, modalPassthrough }, key)` | client: a bindable command, listed in Controls, on `key` if that key is free |
+| `Input.DefineCommand(cmd, { label, order, modalPassthrough, touch }, key)` | client: a bindable command, listed in Controls, on `key` if that key is free; `touch = "BAG"` also gives it a button on a phone's top row (docs/MOBILE.md) |
 | `Input.Claim(command, onPress, onRelease)` | client: borrow a command (left click to place instead of fire); returns the function that gives it back |
 | `Input.SetModal(owner, open)` | client: free the cursor for a panel |
 

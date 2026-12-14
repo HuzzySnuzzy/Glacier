@@ -392,7 +392,16 @@ Define("joy_glyphs", 0, FCVAR.CLIENT)
 Define("joy_aimassist", true, FCVAR.CLIENT)
 Define("joy_aimassist_strength", 0.5, FCVAR.CLIENT) -- how much of a target's drift the view follows
 Define("joy_aimassist_slowdown", 0.4, FCVAR.CLIENT) -- how much the look stick slows on a target
-Define("joy_aimassist_snap", false, FCVAR.CLIENT)   -- aiming (+attack2) turns onto a nearby target
+Define("joy_aimassist_snap", false, FCVAR.CLIENT)
+-- TOUCH (Player/Touch): the on-screen controls on a phone or tablet.
+Define("cl_touch", 1, FCVAR.CLIENT)              -- 0 never, 1 on a touch screen you last touched, 2 always
+Define("cl_touch_sens", 0.3, FCVAR.CLIENT)       -- degrees the view turns per point dragged
+Define("cl_touch_scale", 1, FCVAR.CLIENT)        -- the buttons' size
+Define("cl_touch_opacity", 0.6, FCVAR.CLIENT)    -- how solid they are drawn
+Define("cl_touch_aimassist", true, FCVAR.CLIENT) -- the aim assist for touch (sv_aimassist allowing)
+Define("cl_touch_autosprint", true, FCVAR.CLIENT) -- push the stick on past its ring, forwards, to sprint
+Define("cl_touch_leftfire", true, FCVAR.CLIENT)  -- a second fire button on the left, over the stick
+Define("cl_touch_lefty", false, FCVAR.CLIENT)    -- mirrored: the stick on the right, the buttons on the left   -- aiming (+attack2) turns onto a nearby target
 -- The server's say: 0 turns aim assist off for everyone, whatever they chose.
 Define("sv_aimassist", true, FCVAR.REPLICATED)
 

@@ -550,6 +550,8 @@ local function build()
 	gui.Name = "GlacierChat"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	-- Clear of a phone's notch or Dynamic Island and corners.
+	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	gui.DisplayOrder = 6
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Enabled = false
@@ -563,11 +565,20 @@ local function build()
 	local function place()
 		local width = math.clamp(math.floor(tonumber(Config.Values.cl_chat_width) or 470), 200, 1200)
 		local up = math.max(math.floor(tonumber(Config.Values.cl_chat_height) or 250), 0)
+		-- ON A PHONE: up over the thumb that steers, and no wider than
+		-- the left of the screen.
+		if plr:GetAttribute("GlacierTouch") == true then
+			local cam = workspace.CurrentCamera
+			local view = cam and cam.ViewportSize or Vector2.new(1280, 720)
+			width = math.min(width, math.floor(view.X * 0.4))
+			up = math.max(up, math.floor(view.Y * 0.5))
+		end
 		holder.Position = UDim2.new(0, 26, 1, -up)
 		holder.Size = UDim2.fromOffset(width, 600)
 	end
 	place()
 	for _, key in ipairs({ "cl_chat_width", "cl_chat_height" }) do Config.OnChange(key, place) end
+	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(place)
 
 	local size = math.clamp(math.floor(tonumber(Config.Values.cl_chat_size) or 17), 10, 32)
 	local rowH = math.floor(size * 1.25 + 0.5) + 6

@@ -70,6 +70,12 @@ Debug.Physics = Physics     -- lets it read the step counter
 
 -- Initialize
 Input.Init()
+-- TOUCH CONTROLS (a phone or tablet): presses go through Input, the use
+-- button comes up when there is something to use, hotbar slots tap.
+require(script.Touch).Init({
+	down = Input.TouchDown, up = Input.TouchUp, isModal = Input.IsModal,
+	target = Interact.Target, slotAt = Hud.SlotAt,
+})
 task.spawn(SettingsSave.Init)   -- your saved settings and binds, back from the server
 TriggerFX.Init()                -- triggers' client hooks, for you
 --Character.Spawn()
@@ -401,7 +407,11 @@ local function frame(deltaTime)
 	-- unless the pad is what you last touched): before anything reads the
 	-- view angles this frame, and in real time, like the mouse.
 	if not Input.IsModal() then
-		Gamepad.Look(deltaTime, AimAssist.Update(deltaTime))
+		-- (Its slowdown is kept for the touch look too, which moves the view
+		-- as the finger moves rather than here.)
+		local slow = AimAssist.Update(deltaTime)
+		State.aimAssistSlow = slow
+		Gamepad.Look(deltaTime, slow)
 	end
 
 	-- Vehicle first, and it returns whether it has taken over. Driving and

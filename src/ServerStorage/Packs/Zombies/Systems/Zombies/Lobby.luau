@@ -123,6 +123,28 @@ function Lobby.Start(ctx)
 			NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.45, 0.6), NumberSequenceKeypoint.new(1, 0.75),
 		}),
 	})
+	-- THE CONTENT, on a root inside the screen's safe area (clear of a
+	-- phone's notch or Dynamic Island, corners and home bar), laid out for
+	-- 1280 x 760 and scaled down to fit anything smaller; 1:1 on anything
+	-- bigger. The background above, and the fade, stay edge to edge.
+	local probe = make("ScreenGui", playerGui, { Name = "ZombiesLobbySafe", ResetOnSpawn = false, DisplayOrder = -10 })
+	pcall(function() probe.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
+	local safe = make("Frame", probe, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+	local root = make("Frame", gui, { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+	local rootScale = make("UIScale", root, { Scale = 1 })
+	local function fitRoot()
+		local at, size = safe.AbsolutePosition - gui.AbsolutePosition, safe.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then return end
+		local scale = math.clamp(math.min(size.X / 1280, size.Y / 760), 0.4, 1)
+		rootScale.Scale = scale
+		root.Position = UDim2.fromOffset(at.X, at.Y)
+		root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
+	end
+	safe:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoot)
+	safe:GetPropertyChangedSignal("AbsolutePosition"):Connect(fitRoot)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoot)
+	task.defer(fitRoot)
+
 	local floor = make("Frame", gui, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 220),
 		BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
@@ -144,7 +166,7 @@ function Lobby.Start(ctx)
 		Text = "CUSTOM GAME", TextSize = 20, TextColor3 = ACCENT,
 	})
 	-- In a submenu, "< CUSTOM RULES": click it to go back.
-	local heading = make("TextButton", gui, {
+	local heading = make("TextButton", root, {
 		Position = UDim2.fromOffset(56, 192), Size = UDim2.fromOffset(LIST_W, 30),
 		BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false, Selectable = false,
 		Text = "", TextSize = 20, TextColor3 = IDLE, Font = Enum.Font.GothamBold,
@@ -155,12 +177,12 @@ function Lobby.Start(ctx)
 	heading.MouseLeave:Connect(function() heading.TextColor3 = IDLE end)
 
 	-- ---- the list ----
-	local list = make("Frame", gui, {
+	local list = make("Frame", root, {
 		Position = UDim2.fromOffset(44, 226), Size = UDim2.fromOffset(LIST_W + 16, 520),
 		BackgroundTransparency = 1,
 	})
 	make("UIListLayout", list, { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder })
-	local noRing = make("Frame", gui, { Name = "NoRing", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), Visible = false })
+	local noRing = make("Frame", root, { Name = "NoRing", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), Visible = false })
 
 	-- ---- what it does ----
 	local desc = text(gui, {
@@ -179,7 +201,7 @@ function Lobby.Start(ctx)
 	})
 
 	-- ---- the map's picture (its MapImage): on MAP, and in the map list ----
-	local preview = make("Frame", gui, {
+	local preview = make("Frame", root, {
 		Position = UDim2.fromOffset(560, 226), Size = UDim2.fromOffset(448, 286),
 		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Visible = false,
 	})
@@ -204,7 +226,7 @@ function Lobby.Start(ctx)
 	end
 
 	-- ---- who is here ----
-	local side = make("Frame", gui, {
+	local side = make("Frame", root, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 196), Size = UDim2.fromOffset(380, 460),
 		BackgroundTransparency = 1,
 	})

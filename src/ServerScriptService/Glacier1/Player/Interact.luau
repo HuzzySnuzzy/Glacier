@@ -568,6 +568,10 @@ function Interact.PromptText(target)
 	if command == "+use" and Input.UsingPad and Input.UsingPad() and Input.KeyLabel then
 		key = Input.KeyLabel("+usereload", true)
 	end
+	-- On a touch screen: the USE button.
+	if Input.UsingTouch and Input.UsingTouch() and Input.KeyLabel then
+		key = Input.KeyLabel(command, true) or key
+	end
 	key = key or keyText(command)
 	-- UNBOUND IS SAID OUT LOUD rather than shown as an empty bracket. "[ ] Pick
 	-- up AK-47" reads as a rendering fault; this reads as the thing to fix.

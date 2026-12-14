@@ -978,6 +978,13 @@ rumble, menu navigation, and aim assist for controller players only. Layout,
 settings and how the aim assist behaves are in
 [docs/CONTROLLER.md](docs/CONTROLLER.md).
 
+Phones and tablets get the engine's own touch controls: a stick where your
+left thumb lands (push past its ring to sprint), drag to look, a big fire
+button you can look from, aim, crouch (hold for prone), jump, reload,
+grenade, melee, swap, and use when there is something to use. Everything
+keeps clear of a notch or Dynamic Island, and the HUD moves out from under
+your thumbs. See [docs/MOBILE.md](docs/MOBILE.md).
+
 ## Content that lives in Studio
 
 The code expects some things that are not code. Until they are in `src/`,

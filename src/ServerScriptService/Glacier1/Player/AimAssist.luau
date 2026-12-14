@@ -40,6 +40,7 @@ local Recoil = require(ReplicatedStorage:WaitForChild("Recoil"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent.State)
 local Gamepad = require(script.Parent.Gamepad)
+local Touch = require(script.Parent.Touch)
 
 local AimAssist = {}
 
@@ -136,7 +137,7 @@ end
 local function active()
 	return Config.sv_aimassist ~= false
 		and Config.joy_aimassist ~= false
-		and Gamepad.UsingPad()
+		and (Gamepad.UsingPad() or (Touch.InUse() and Config.cl_touch_aimassist ~= false))
 		and State.playerBody ~= nil
 		and State.currentWeaponStats ~= nil
 		and not State.inVehicle

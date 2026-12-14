@@ -1392,11 +1392,21 @@ function MenuKit.Overlay(parent, width, height, opts)
 
 	local closing = false
 
+	-- A PHONE: the layout scaled to fit would be too small to read or tap,
+	-- so it is drawn a third bigger and laid out across fewer pixels (it is
+	-- placed from the edges, and its lists scroll).
+	local function phone()
+		local uis = game:GetService("UserInputService")
+		return uis.TouchEnabled and not uis.KeyboardEnabled and not uis.MouseEnabled
+	end
+
 	local function baseScale()
 		if opts.full then
 			local size = parent.AbsoluteSize
 			if size.X <= 0 or size.Y <= 0 then return 1 end
-			return math.clamp(math.min(size.X / width, size.Y / height), 0.5, 1.5)
+			local fit = math.min(size.X / width, size.Y / height)
+			if phone() and fit < 1 then fit = math.min(fit * 1.35, 1, size.X / (width * 0.6)) end
+			return math.clamp(fit, 0.5, 1.5)
 		end
 		if not opts.fit then return 1 end
 		local size = parent.AbsoluteSize
