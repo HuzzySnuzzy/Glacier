@@ -686,6 +686,14 @@ end
 local function aimPointOf(plr, head)
 	local other = npcOf(plr)
 	if other then
+		if other.crawling then
+			-- CRAWLING (API.Crawl): face down, its torso a stud off the
+			-- floor and its head out in front -- where its hit boxes lie
+			-- (rootCF), not where a standing one's would be.
+			local cf = CFrame.new(other.pos + Vector3.new(0, CRAWL_HEIGHT, 0)) * yawCF(other.yaw)
+				* CFrame.Angles(math.rad(-CRAWL_TILT), 0, 0)
+			return head and (cf * Vector3.new(0, 1.5, 0)) or cf.Position
+		end
 		local root = other.pos + Vector3.new(0, rootHeight(other), 0)
 		return head and (root + Vector3.new(0, 1.5, 0)) or root
 	end
