@@ -3190,6 +3190,26 @@ local EXTRA_ENV = {
 	hasPower = function() return m ~= nil and m.hasPower == true end,
 	-- (Traps, Teleporter.)
 	isZombie = function(model) return m ~= nil and m.zombies[model] ~= nil end,
+	zombies = function()
+		local out = {}
+		if m then
+			for model in pairs(m.zombies) do table.insert(out, model) end
+		end
+		return out
+	end,
+	zombieAt = function(model)
+		if not (m and m.zombies[model]) then return nil end
+		return zombieAt(model)
+	end,
+	botsUp = function()
+		local n = 0
+		if m then
+			for _, b in ipairs(m.bots) do
+				if botStanding(b) then n += 1 end
+			end
+		end
+		return n
+	end,
 	delay = function(seconds, fn) GameClock.Delay(seconds, fn) end,
 	note = function(text) chatNote(text) end,
 	dropPowerup = function(pos)

@@ -1,4 +1,4 @@
--- ModuleScript: Zombies/Teleporter -- link it, pay, and be somewhere else
+-- ModuleScript: Zombies/Teleporter -- link it, and be somewhere else
 --
 -- A TELEPORTER is a pad (a part or model tagged ZombieTeleporter) and what
 -- it is linked to by name (its Teleporter attribute, "Teleporter" unless
@@ -18,15 +18,23 @@
 --                          lighting up, the machine sparking). None: the
 --                          camera looks down on the pad.
 --
--- Linked, hold use on the pad and pay (Cost): a moment's warm-up (Warmup
--- seconds), then everyone standing within Radius studs of the pad goes --
--- the scene, then the room -- for Duration seconds, and back onto the pad
--- (another scene, a short one). It rests Cooldown seconds before it can go
--- again. Reward "powerup": a power-up waiting where they arrive.
+-- Linked, hold use on the pad (free, unless the map sets a Cost): a
+-- moment's warm-up (Warmup seconds), then everyone standing within Radius
+-- studs of the pad goes -- the scene, then the room -- for Duration
+-- seconds, and back AT THE SPAWN (another scene, a short one). It rests
+-- Cooldown seconds before it can go again. Reward "powerup": a power-up
+-- waiting where they arrive.
 --
--- The pad's attributes: Teleporter, Cost (1500), Power (true), LinkTime
+-- SHELTERED: while it warms up, the players standing on the pad take no
+-- harm, and while anyone else is still out there (a player off the pad, a
+-- soldier) the zombies leave them be and go for the others. With everyone
+-- on the pad, the zombies come for it -- and any that reach it are burnt
+-- up, as in a trap. Back at the spawn, the same for ShelterTime seconds,
+-- to find your feet.
+--
+-- The pad's attributes: Teleporter, Cost (0: free), Power (true), LinkTime
 -- (30), Warmup (3), Radius (6), SceneTime (2.5), Duration (25), Cooldown
--- (60), Reward ("" or "powerup").
+-- (60), ShelterTime (3), Reward ("" or "powerup").
 
 local Teleporter = {}
 Teleporter.__index = Teleporter
@@ -62,9 +70,15 @@ end
 
 -- env: G, tagged, useable, sound, deny, spend, event, eventAll, note, now,
 --      power() -> bool, hasPower() -> bool, players() (on their feet),
---      positionOf(plr), dropPowerup(pos)
+--      positionOf(plr), dropPowerup(pos), zombies() -> { model },
+--      zombieAt(model) -> Vector3?, botsUp() -> number (soldiers on their feet)
 function Teleporter.new(map, env)
-	local self = setmetatable({ env = env, pads = {}, mainframes = {} }, Teleporter)
+	local self = setmetatable({
+		env = env, pads = {}, mainframes = {},
+		inside = {},   -- [plr] = true: sheltered now
+		spared = {},   -- [zombie] = { [plr] = true }: told to leave them be
+		guarded = {},  -- [plr] = until: back at the spawn, still sheltered
+	}, Teleporter)
 	local by = {}
 	local function list(tag)
 		local out = {}
@@ -80,7 +94,7 @@ function Teleporter.new(map, env)
 		local n = nameOf(inst)
 		local p = {
 			inst = inst, name = n,
-			cost = math.floor(num(inst, "Cost", 1500)),
+			cost = math.floor(num(inst, "Cost", 0)),
 			power = inst:GetAttribute("Power") ~= false,
 			linkTime = num(inst, "LinkTime", 30, 3),
 			warmup = num(inst, "Warmup", 3),
@@ -88,12 +102,13 @@ function Teleporter.new(map, env)
 			scene = num(inst, "SceneTime", 2.5, 0.3),
 			duration = num(inst, "Duration", 25, 1),
 			cooldown = num(inst, "Cooldown", 60),
+			shelterAfter = num(inst, "ShelterTime", 3),
 			reward = tostring(inst:GetAttribute("Reward") or ""),
 			mainframes = mains[n] or {},
 			dests = dests[n] or {},
 			camera = (cams[n] or {})[1],
 			linked = mains[n] == nil,
-			linkUntil = nil, busy = false, restUntil = nil,
+			linkUntil = nil, busy = false, restUntil = nil, shieldUntil = nil,
 		}
 		if #p.dests == 0 then
 			warn(("[Zombies] the teleporter %q has nowhere to send you (a part tagged %s with Teleporter = %q)")
@@ -131,8 +146,10 @@ function Teleporter:Refresh()
 			label = (p.linkUntil and now < p.linkUntil) and "(get to the mainframe!)" or "link the teleporter"
 		elseif p.restUntil and now < p.restUntil then
 			label = "the teleporter (resting)"
-		else
+		elseif p.cost > 0 then
 			label = ("the teleporter -- %d"):format(p.cost)
+		else
+			label = "the teleporter"
 		end
 		p.inst:SetAttribute("UseLabel", label)
 		p.inst:SetAttribute("UseEnabled", not p.busy)
@@ -173,12 +190,15 @@ function Teleporter:send(p, by)
 	local trip = p.trip
 	local function still() return p.trip == trip end
 	p.busy = true
+	-- Sheltered on the pad until they go (Guard).
+	p.shieldUntil = env.now() + p.warmup + 0.5
 	self:Refresh()
 	env.sound("power_switch", at)
 	env.eventAll("note", "The teleporter is warming up -- stand on the pad")
 	later(env, p.warmup, function()
 		if not still() then return end
 		local going = self:onPad(p)
+		p.shieldUntil = nil
 		if #going == 0 or #p.dests == 0 then
 			p.busy = false
 			p.restUntil = env.now() + math.min(p.cooldown, 10)
@@ -201,13 +221,18 @@ function Teleporter:send(p, by)
 				if still() then env.dropPowerup(centreOf(p.dests[1])) end
 			end)
 		end
-		-- And back, when the time is up.
+		-- And back, when the time is up: at the spawn (the pad when the map
+		-- has none), sheltered a moment to find their feet.
 		later(env, p.scene + p.duration, function()
 			if not still() then return end
-			local home = cframeOf(p.inst) + Vector3.new(0, 4, 0)
+			local pad = cframeOf(p.inst) + Vector3.new(0, 4, 0)
 			for _, plr in ipairs(going) do
 				if plr.Parent then
-					env.event(plr, "cutscene", CFrame.lookAt(at + Vector3.new(0, 10, 12), at), 1.2)
+					local ok, cf = pcall(G.GetSpawnPoint, plr)
+					local home = (ok and typeof(cf) == "CFrame") and cf or pad
+					local look = home.Position
+					env.event(plr, "cutscene", CFrame.lookAt(look + Vector3.new(0, 10, 12), look), 1.2)
+					self.guarded[plr] = env.now() + 0.15 + p.shelterAfter
 					later(env, 0.15, function()
 						if still() and plr.Parent then pcall(G.Move, plr, home) end
 					end)
@@ -264,7 +289,7 @@ function Teleporter:OnUsed(plr, inst)
 		env.deny(plr, ("It needs %d more seconds"):format(math.ceil(p.restUntil - now)), at)
 		return true
 	end
-	if not env.spend(plr, p.cost, at) then return true end
+	if p.cost > 0 and not env.spend(plr, p.cost, at) then return true end
 	self:send(p, plr)
 	return true
 end
@@ -283,14 +308,109 @@ function Teleporter:Step(now)
 		end
 	end
 	if changed then self:Refresh() end
+	self:Guard(now)
+end
+
+-- A player's body, sheltered (Health: nothing hurts it) or not.
+function Teleporter:shelter(plr, on)
+	local ok, puppet = pcall(self.env.G.PuppetOf, plr)
+	if ok and puppet then puppet:SetAttribute("Sheltered", on or nil) end
+end
+
+-- THE SHELTER, each tick: who is on a warming pad (or just back at the
+-- spawn) takes no harm; the zombies leave them be while someone else is
+-- out there to chase; and any zombie that reaches a warming pad burns up.
+function Teleporter:Guard(now)
+	local env, G = self.env, self.env.G
+	local inside, zones = {}, {}
+	for _, p in ipairs(self.pads) do
+		if p.shieldUntil and now < p.shieldUntil then
+			-- (A zombie reaching in from the edge counts as on it.)
+			table.insert(zones, { at = centreOf(p.inst), radius = p.radius + 2 })
+			for _, plr in ipairs(self:onPad(p)) do inside[plr] = true end
+		end
+	end
+	for plr, untilT in pairs(self.guarded) do
+		if now >= untilT or not plr.Parent then
+			self.guarded[plr] = nil
+		else
+			inside[plr] = true
+		end
+	end
+	for plr in pairs(self.inside) do
+		if not inside[plr] and plr.Parent then self:shelter(plr, false) end
+	end
+	for plr in pairs(inside) do self:shelter(plr, true) end
+	self.inside = inside
+
+	-- Left be only while there is someone else to go for.
+	local others = (env.botsUp and env.botsUp() or 0) > 0
+	if not others then
+		for _, plr in ipairs(env.players()) do
+			if not inside[plr] then others = true break end
+		end
+	end
+	local spare = others and inside or {}
+	local seen = {}
+	for _, model in ipairs(env.zombies()) do
+		seen[model] = true
+		local had = self.spared[model]
+		if had then
+			for plr in pairs(had) do
+				if not spare[plr] then
+					pcall(G.SpareNPC, model, plr, false)
+					had[plr] = nil
+				end
+			end
+		end
+		for plr in pairs(spare) do
+			if not (had and had[plr]) then
+				pcall(G.SpareNPC, model, plr, true)
+				had = had or {}
+				had[plr] = true
+			end
+		end
+		self.spared[model] = (had and next(had)) and had or nil
+		-- Into a warming pad: burnt up, like a trap -- nobody's kill.
+		if #zones > 0 and model:GetAttribute("Dead") ~= true then
+			local pos = env.zombieAt(model)
+			if pos then
+				for _, z in ipairs(zones) do
+					if Vector3.new(pos.X - z.at.X, 0, pos.Z - z.at.Z).Magnitude <= z.radius
+						and math.abs(pos.Y - z.at.Y) < 8 then
+						env.sound("power_switch", pos)
+						pcall(G.Kill, model, nil, "trap")
+						break
+					end
+				end
+			end
+		end
+	end
+	for model in pairs(self.spared) do
+		if not seen[model] then self.spared[model] = nil end
+	end
+end
+
+-- Everyone sheltered let go, and the zombies told to forget it.
+function Teleporter:Release()
+	for plr in pairs(self.inside) do
+		if plr.Parent then self:shelter(plr, false) end
+	end
+	for model, had in pairs(self.spared) do
+		if model.Parent then
+			for plr in pairs(had) do pcall(self.env.G.SpareNPC, model, plr, false) end
+		end
+	end
+	self.inside, self.spared, self.guarded = {}, {}, {}
 end
 
 function Teleporter:Reset()
 	for _, p in ipairs(self.pads) do
 		p.trip = (p.trip or 0) + 1
 		p.linked = #p.mainframes == 0
-		p.linkUntil, p.restUntil, p.busy = nil, nil, false
+		p.linkUntil, p.restUntil, p.busy, p.shieldUntil = nil, nil, false, nil
 	end
+	self:Release()
 	self:Refresh()
 end
 

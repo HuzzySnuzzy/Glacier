@@ -232,6 +232,9 @@ function Health.Damage(model, amount, opts)
 	-- Source too, and a round-end cleanup that couldn't kill a god-moded player
 	-- would hang the round.
 	if model:GetAttribute("God") then return 0, false, nil end
+	-- SHELTERED (a game mode's: Zombies' teleporter while it warms up):
+	-- nothing hurts it for now. Kill still does.
+	if model:GetAttribute("Sheltered") then return 0, false, nil end
 	-- AN NPC ON YOUR SIDE (spawned with a team) and you don't hurt each
 	-- other -- a stray round, a knife, a grenade -- unless mp_friendlyfire.
 	-- Players among themselves are left as they were.

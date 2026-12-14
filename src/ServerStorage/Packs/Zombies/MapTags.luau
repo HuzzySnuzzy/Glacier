@@ -120,12 +120,12 @@ return {
 	{
 		name = "ZombieTeleporter",
 		label = "Teleporter pad",
-		help = "Link it (power on, use the pad, reach its mainframe in time), then pay: everyone on the pad sees the scene from its camera and is sent to its destination for a while, then brought back.",
+		help = "Link it (power on, use the pad, reach its mainframe in time), then use it: everyone on the pad sees the scene from its camera and is sent to its destination for a while, then brought back to the spawn. While it warms up, nothing hurts the players on the pad, and zombies that reach it burn up.",
 		system = "Zombies",
 		classes = { "BasePart", "Model" },
 		attributes = {
 			{ name = "Teleporter", type = "string", default = "Teleporter", help = "Its name: its mainframe, destination and camera carry the same one." },
-			{ name = "Cost", type = "number", default = 1500, help = "Points a trip." },
+			{ name = "Cost", type = "number", default = 0, help = "Points a trip (0: free)." },
 			{ name = "Power", type = "boolean", default = true, help = "Needs the power on (on a map with a switch)." },
 			{ name = "LinkTime", type = "number", default = 30, help = "Seconds to reach the mainframe after starting the link at the pad." },
 			{ name = "Warmup", type = "number", default = 3, help = "Seconds from paying to going: get on the pad." },
@@ -133,6 +133,7 @@ return {
 			{ name = "SceneTime", type = "number", default = 2.5, help = "Seconds everyone going sees from the camera part." },
 			{ name = "Duration", type = "number", default = 25, help = "Seconds at the destination before coming back." },
 			{ name = "Cooldown", type = "number", default = 60, help = "Seconds it rests after a trip." },
+			{ name = "ShelterTime", type = "number", default = 3, help = "Seconds back at the spawn that nothing hurts you and the zombies leave you be." },
 			{ name = "Reward", type = "string", default = "", help = "\"powerup\": a power-up waiting where you arrive." },
 		},
 	},

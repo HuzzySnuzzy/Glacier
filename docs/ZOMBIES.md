@@ -390,14 +390,21 @@ camera** (`ZombieTeleportCamera`).
    `LinkTime` (30) seconds to reach the mainframe and hold use there. Miss
    it and the link times out -- try again. (A teleporter with no mainframe
    starts linked.) Linked, it stays linked for the game.
-2. **Go.** Hold use on the pad and pay (1500). It warms up for 3 seconds:
-   everyone standing on it (within `Radius`, 6 studs) goes. The screen
+2. **Go.** Hold use on the pad -- it's free (a map can set a `Cost`). It
+   warms up for 3 seconds: everyone standing on it (within `Radius`, 6
+   studs) goes. While it warms up the players on the pad are **sheltered**:
+   nothing hurts them, and while someone else is still out there (a player
+   off the pad, a soldier) the zombies leave them be and go for the others.
+   With everyone on the pad, the zombies come for it -- and any zombie that
+   reaches the pad burns up, as in a trap (nobody's kill, no points). The screen
    flashes white and everyone going sees the scene -- the view from the
    camera part, out of its front, for `SceneTime` (2.5 s) -- while they're
    moved; then they're there. Set the camera up to look at something worth
    seeing.
-3. **Back.** After `Duration` (25 s) another flash and a short look at the
-   pad, and they're back on it. It rests for `Cooldown` (60 s).
+3. **Back.** After `Duration` (25 s) another flash and a short look, and
+   they're back **at the spawn** (the pad, on a map with no spawn points),
+   sheltered the same way for `ShelterTime` (3 s) to find their feet. It
+   rests for `Cooldown` (60 s).
 
 `Reward` "powerup" leaves a power-up waiting where you arrive. On the
 Depot, the pad is in the workshop and the mainframe in storage, by the
@@ -563,7 +570,7 @@ with its attributes (the pack's `MapTags`):
 | `ZombieCrate` | a place the Mystery Crate can be | `Start` (where it starts; else any), `Cost` |
 | `ZombieUpgrader` | the Upgrader | `Cost` (5000), `Power` (waits for the power) |
 | `ZombieTrap` | a trap's handle; its zones are `Trigger` parts with the same `Trap` | `Trap`, `Cost` (1000), `Duration` (25), `Cooldown` (60), `Power`, `HurtPerSecond` (40), `Kind` (electric, fire) |
-| `ZombieTeleporter` | a teleporter's pad | `Teleporter` (its name), `Cost` (1500), `Power`, `LinkTime` (30), `Warmup` (3), `Radius` (6), `SceneTime` (2.5), `Duration` (25), `Cooldown` (60), `Reward` |
+| `ZombieTeleporter` | a teleporter's pad | `Teleporter` (its name), `Cost` (0: free), `Power`, `LinkTime` (30), `Warmup` (3), `Radius` (6), `SceneTime` (2.5), `Duration` (25), `Cooldown` (60), `ShelterTime` (3), `Reward` |
 | `ZombieMainframe` | where a teleporter is linked (none: linked from the start) | `Teleporter` |
 | `ZombieTeleportDest` | where a teleporter sends you | `Teleporter` |
 | `ZombieTeleportCamera` | the teleport's scene: seen from here, out of its front | `Teleporter` |

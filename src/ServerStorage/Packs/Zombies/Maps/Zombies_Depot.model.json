@@ -13987,7 +13987,7 @@
    },
    "attributes": {
     "Teleporter": "Depot",
-    "Cost": 1500,
+    "Cost": 0,
     "Power": true,
     "LinkTime": 30,
     "Warmup": 3,

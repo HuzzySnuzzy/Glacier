@@ -1104,7 +1104,7 @@ function ZombiesTab.PlaceTeleporter(ctx)
 		local pad = box("TeleportPad_" .. name, Vector3.new(8, 0.6, 8), Color3.fromRGB(80, 90, 110),
 			Enum.Material.DiamondPlate, at, parent)
 		pad:SetAttribute("Teleporter", name)
-		pad:SetAttribute("Cost", 1500)
+		pad:SetAttribute("Cost", 0)
 		pad:SetAttribute("Power", true)
 		pad:SetAttribute("LinkTime", 30)
 		pad:SetAttribute("Duration", 25)
