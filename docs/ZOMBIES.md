@@ -374,9 +374,9 @@ Everything is an attribute on the handle (`Cost`, `Duration`, `Cooldown`,
 `Power`, `HurtPerSecond`, `Kind`). A zone is any trigger: put down more
 than one with the same `Trap` name for a longer stretch.
 
-The Depot's is in the yard: the handle on the north fence, east of the
-north window; the zone is the floor just inside that window, over a metal
-grate.
+The Depot's is in the yard: the zone is the lane from the start's door to
+the roundhouse door, over a metal grate, and the handle is on the wall
+beside it.
 
 ### The teleporter
 
@@ -407,8 +407,9 @@ camera** (`ZombieTeleportCamera`).
    rests for `Cooldown` (60 s).
 
 `Reward` "powerup" leaves a power-up waiting where you arrive. On the
-Depot, the pad is in the workshop and the mainframe in storage, by the
-lake door: a run across the map, so open the doors first. It sends you to
+Depot, the pad is on the turntable in the middle of the roundhouse and the
+mainframe on the lake's far fence: a run across the lake, so open the lake
+door first. It sends you to
 a sealed room off the map (lit blue, a power-up waiting), with the camera
 in its corner.
 
@@ -582,15 +583,22 @@ names another zone, and that zone's spawns join in once the door is
 bought. Leave a few studs of floor clear on both sides of a window: zombies
 stand outside it to tear the boards and land inside it when they climb in.
 
-**Zombies_Depot** has five areas:
+**Zombies_Depot** is a rail freight depot at night, built as a loop: the
+start opens both ways, each wing opens into the roundhouse in the middle,
+and the roundhouse opens north onto the lake. It has five areas:
 
 | Area | Zone | Way in | Barricades | In it |
 |---|---|---|---|---|
-| The office (start) | `Start` | | 4 (two north, two west) | USP and M4A1 on the walls; a door east and a door south |
-| The yard | `Yard` | east door, 750 | 2 in the fence | two perks, the AK-47 and flintlock, the truck |
-| The workshop | `Workshop` | yard's east door, 1250 | 3 | the power switch, four perks, the Negev |
-| Storage | `Storage` | office's south door, 1000 | 2 (west, east) | the Glock; a door south |
-| The lake | `Lake` | storage's south door, 1250 | 3 in the fence (west, south, east) | a pond with a dock, the Hellock on a board |
+| The gatehouse (start) | `Start` | | 4 (two south, one west, one east) | USP and M4A1 on the walls, the Mystery Crate's first spot, the foreman's locker; a door west and a door east |
+| The platform | `Platform` | gatehouse's west door, 750 | 4 (north, two west, south) | a boxcar on the loading lane to run round, Quickhands and Second Wind, the Glock and flintlock, the Upgrader in the far corner |
+| The yard | `Yard` | gatehouse's east door, 750 | 4 in the fence (north, two east, south) | the power switch on the signal box, Iron Hide and Rapid Round, the AK-47, the truck and a container, the trap |
+| The roundhouse | `Roundhouse` | the platform's door or the yard's, 1000 each | 2 (west, east) | the hub: a turntable with the teleporter on it, four pillars to circle round, Fleet Foot and Third Hand, the Negev |
+| The lake | `Lake` | roundhouse's north door, 1250 | 3 in the fence (west, north, east) | a pond with a dock, the teleporter's mainframe on the far fence, the Hellock on a board |
+
+Either wing gets you to the roundhouse; buy the other wing's door too and
+the map is a loop: gatehouse, platform, roundhouse, yard, gatehouse. The
+whole map is made by `tools/build_depot.py`: change the layout there and
+run it again rather than editing the JSON by hand.
 
 The lake is open ground in a fence: a knee-deep shelf (you wade) round a
 deep pool (you swim, and so do zombies, though they go round when they can),
@@ -607,20 +615,21 @@ Every spawn names its window (`Window` on it) and has a wall in front of it
 (`Cover_...`), so zombies come out from behind cover, and a worn dirt path
 (`Path_...`, not solid) from the spawn round its wall to its window. It has
 other clips to try (invisible; Dev Tools' debug view draws them): a
-**player-only clip** filling the nook behind the office cabinet and over
-the truck's roof (players can't camp there; zombies walk through), and
-**NPC clips** a stud out round the truck, the pallets, the barrel and
-storage's crates and pallets (zombies walk round them instead of snagging;
-players walk through). Its lamps glare (`LightGlare`; the indoor ones
+**player-only clip** over the truck's roof (players can't camp there;
+zombies walk through), and **NPC clips** a stud out round the boxcar, the
+truck, the container, the signal box, the pallets, the drums and the big
+rock by the lake (zombies walk round them instead of snagging; players
+walk through). Its lamps glare (`LightGlare`; the indoor ones
 `soft`), the yard's floodlights flare too (`LensFlare`), and the lamps and
-lamp posts cast no shadow, so they never hide their own light. One of
-storage's lamps and the workshop's come on with the power. Its wall buys
+lamp posts cast no shadow, so they never hide their own light. The
+platform's back-lane lamps, the yard's floodlights and the roundhouse's big
+lamps come on with the power. Its wall buys
 name the Base pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`,
 `glock`, `hellock`). A gun that isn't installed reads "(not installed)"
-and can't be bought. The Mystery Crate starts in the office, by the west
-wall, and moves between there, the yard and the lake's east shore. The
-Upgrader is in the lake's north-west corner, so it takes the lake door
-and the power. Each of these is one box part (`Crate_...`, `Upgrader`).
+and can't be bought. The Mystery Crate starts in the gatehouse, by the
+north wall, and moves between there, the platform, the yard and the lake's
+west shore. The Upgrader is in the platform's far north-west corner, so it
+takes the platform door and the power. Each of these is one box part (`Crate_...`, `Upgrader`).
 Its picture is set (`MapImage` 117456070331908). The night view drawn from its own parts is
 `art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload
 it and put the id on the map's `MapImage` (Dev Tools' Maps tab, Picture).
@@ -658,21 +667,23 @@ the next one.
 Dev Tools' Tag tab offers both tags with these attributes. **Zombies_Depot's
 egg is "The Night Shift"** (spoilers):
 
-1. **Three signal canisters.** Shoot the orange cans on top of the office
-   cabinet, on the front of the truck's roof in the yard, and on top of the
-   tall shelf in storage.
+1. **Three signal canisters.** Shoot the orange cans on top of the
+   gatehouse cabinet, on the front of the truck's roof in the yard, and on
+   the roof of the boxcar on the platform.
 2. **The foreman's radio.** With the power on, hold use on the radio on the
-   workshop bench.
+   roundhouse bench, by the lake door.
 3. **Feed the lake.** Kill 12 zombies near the end of the dock. Their souls
    fly into the water.
 4. **The fuse.** It surfaces at the end of the dock. Take it.
-5. **The breaker.** Fit the fuse in the breaker on storage's west wall.
-6. **The shift lights.** Knife the four lamps in order: red (office, by the
-   yard door), blue (the yard's lamp post), green (the workshop shelf),
-   yellow (the lake's west lamp post). One out of order and the four start
-   over.
+5. **The breaker.** Fit the fuse in the breaker on the platform's north
+   wall.
+6. **The shift lights.** Knife the four lamps in order: red (the platform's
+   south wall), blue (the yard's lamp post), green (the roundhouse's west
+   wall), yellow (the lake's lamp post by the door). One out of order and
+   the four start over.
 
-**The reward:** the foreman's locker opens in the office, by the desk. Each
+**The reward:** the foreman's locker opens in the gatehouse, by the north
+wall. Each
 player who opens it gets 5,000 points, every perk, and the Railgun (the
 Negev if the Railgun isn't installed). All of it is one box part each,
 named `Egg...`, to replace with your own models.
