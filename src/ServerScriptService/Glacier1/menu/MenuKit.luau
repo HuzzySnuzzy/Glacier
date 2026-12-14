@@ -138,6 +138,9 @@ end
 -- does; nothing else about the button changes, so a row of them still reads
 -- as a row.
 function MenuKit.Button(parent, text, kind, onClick)
+	-- In a themed panel ("bars"): words, no box (MenuKit.BarsButton).
+	local T = parent and MenuKit.ThemeOf(parent)
+	if T then return MenuKit.BarsButton(parent, text, kind, onClick, T) end
 	local C = MenuKit.C
 	local accent = C.accent
 	if kind == "danger" then accent = C.danger end
@@ -373,7 +376,272 @@ function MenuKit.PadSteps(gui, onStep, onGained, onLost)
 	end)
 end
 
+--=====================================================================
+-- THEMES
+--=====================================================================
+-- A panel can have its controls drawn another way: KitTheme on it (or on
+-- any ancestor of the slot) names one. "bars", the settings menu's: a
+-- military shooter's front end -- values as words (ON / OFF, the option's
+-- name), sliders as a row of blocks with the number beside them, bold
+-- condensed capitals, and orange for whatever you are on. The controls work
+-- exactly as the plain ones do (the same callbacks, the same setter back,
+-- the same pad steps); only how they look differs.
+
+MenuKit.Condensed = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
+
+MenuKit.THEMES = {
+	bars = {
+		text  = Color3.fromRGB(236, 234, 228),
+		dim   = Color3.fromRGB(160, 158, 152),
+		faint = Color3.fromRGB(96, 94, 90),
+		hot   = Color3.fromRGB(255, 96, 32),
+		fill  = Color3.fromRGB(255, 228, 224),
+		empty = Color3.fromRGB(64, 60, 58),
+		danger = Color3.fromRGB(255, 92, 80),
+	},
+}
+
+function MenuKit.ThemeOf(inst)
+	local node = inst
+	while node do
+		local name = node:GetAttribute("KitTheme")
+		if type(name) == "string" then return MenuKit.THEMES[name] end
+		node = node.Parent
+	end
+	return nil
+end
+
+-- The text every "bars" control is drawn in.
+local function barsText(inst, T, size)
+	inst.FontFace = MenuKit.Condensed
+	inst.TextSize = size or 20
+	inst.TextColor3 = T.text
+	inst.TextXAlignment = Enum.TextXAlignment.Left
+	inst.TextYAlignment = Enum.TextYAlignment.Center
+end
+
+-- Lit while pointed at or selected, as a row is.
+local function hotWhile(target, apply)
+	local hovering, selected = false, false
+	local function paint() apply(hovering or selected) end
+	target.MouseEnter:Connect(function() hovering = true paint() end)
+	target.MouseLeave:Connect(function() hovering = false paint() end)
+	return function(on) selected = on paint() end
+end
+
+-- A button as words: condensed capitals, no box, orange under the pointer
+-- or a controller's selection; a danger one red.
+function MenuKit.BarsButton(parent, text, kind, onClick, T)
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = false
+	b.BackgroundTransparency = 1
+	b.BorderSizePixel = 0
+	b.Text = text
+	b.Size = UDim2.new(1, 0, 0, 30)
+	barsText(b, T, 17)
+	b.TextXAlignment = Enum.TextXAlignment.Center
+	local rest = (kind == "danger") and T.danger or ((kind == "primary") and T.text or T.dim)
+	b.TextColor3 = rest
+	b.Parent = parent
+	local select = hotWhile(b, function(on) b.TextColor3 = on and T.hot or rest end)
+	b.SelectionGained:Connect(function() select(true) end)
+	b.SelectionLost:Connect(function() select(false) end)
+	if onClick then b.Activated:Connect(onClick) end
+	return b
+end
+
+local function barsToggle(slot, initial, onChange, T)
+	local state = initial and true or false
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = false
+	b.BackgroundTransparency = 1
+	b.AnchorPoint = Vector2.new(0, 0.5)
+	b.Position = UDim2.new(0, 0, 0.5, 0)
+	b.Size = UDim2.new(0, 120, 1, 0)
+	barsText(b, T)
+	b.Parent = slot
+	local hot = false
+	local function paint()
+		b.Text = state and "ON" or "OFF"
+		b.TextColor3 = hot and T.hot or T.text
+	end
+	local select = hotWhile(b, function(on) hot = on paint() end)
+	b.Activated:Connect(function()
+		state = not state
+		paint()
+		if onChange then onChange(state) end
+	end)
+	MenuKit.PadSteps(b, function(dir)
+		local want = dir > 0
+		if want == state then return end
+		state = want
+		paint()
+		if onChange then onChange(state) end
+	end, function() select(true) end, function() select(false) end)
+	paint()
+	return function(value)
+		state = value and true or false
+		paint()
+	end
+end
+
+local BLOCKS = 20
+
+local function barsSlider(slot, min, max, initial, step, format, onChange, parse, T)
+	local UserInputService = game:GetService("UserInputService")
+	local value = math.clamp(initial or min, min, max)
+	format = format or function(v) return string.format("%.2f", v) end
+
+	-- The blocks: clicked or dragged anywhere along them.
+	local track = Instance.new("TextButton")
+	track.AutoButtonColor = false
+	track.Text = ""
+	track.BackgroundTransparency = 1
+	track.AnchorPoint = Vector2.new(0, 0.5)
+	track.Position = UDim2.new(0, 0, 0.5, 0)
+	track.Size = UDim2.new(0, BLOCKS * 8, 0, 16)
+	track.Parent = slot
+	local layout = MenuKit.List(track, 2, Enum.FillDirection.Horizontal)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local blocks = {}
+	for i = 1, BLOCKS do
+		local blk = Instance.new("Frame")
+		blk.BorderSizePixel = 0
+		blk.Size = UDim2.new(0, 6, 0, 13)
+		blk.LayoutOrder = i
+		blk.Parent = track
+		blocks[i] = blk
+	end
+
+	-- The number: typed into, as the plain slider's is.
+	local readout = Instance.new("TextBox")
+	readout.BackgroundTransparency = 1
+	readout.AnchorPoint = Vector2.new(0, 0.5)
+	readout.Position = UDim2.new(0, BLOCKS * 8 + 12, 0.5, 0)
+	readout.Size = UDim2.new(0, 72, 0, 24)
+	barsText(readout, T, 17)
+	readout.ClearTextOnFocus = true
+	readout.Selectable = false
+	readout.Parent = slot
+
+	local hot, dragging = false, false
+	local function paint()
+		local alpha = (max > min) and (value - min) / (max - min) or 0
+		local lit = math.floor(alpha * BLOCKS + 0.5)
+		if alpha > 0 and lit == 0 then lit = 1 end
+		for i, blk in ipairs(blocks) do
+			local on = i <= lit
+			blk.BackgroundColor3 = on and (hot and T.hot or T.fill) or T.empty
+			blk.BackgroundTransparency = on and 0 or 0.25
+		end
+		readout.TextColor3 = hot and T.hot or T.text
+	end
+
+	local function apply(v, notify)
+		if step and step > 0 then
+			v = min + math.floor((v - min) / step + 0.5) * step
+		end
+		value = math.clamp(v, min, max)
+		paint()
+		readout.Text = format(value)
+		if notify and onChange then onChange(value) end
+	end
+
+	readout.FocusLost:Connect(function()
+		local typed
+		if parse then typed = parse(readout.Text) else typed = tonumber((readout.Text:gsub("%s", ""))) end
+		if typed then apply(typed, true) end
+		readout.Text = format(value)
+	end)
+
+	local moveConn, endConn
+	local function sample(x)
+		local left = track.AbsolutePosition.X
+		local width = math.max(track.AbsoluteSize.X, 1)
+		apply(min + (max - min) * math.clamp((x - left) / width, 0, 1), true)
+	end
+	local function stopDrag()
+		if not dragging then return end
+		dragging = false
+		if moveConn then moveConn:Disconnect() moveConn = nil end
+		if endConn then endConn:Disconnect() endConn = nil end
+	end
+	track.MouseButton1Down:Connect(function(x)
+		if dragging then return end
+		dragging = true
+		sample(x)
+		moveConn = UserInputService.InputChanged:Connect(function(input)
+			if input.UserInputType ~= Enum.UserInputType.MouseMovement
+				and input.UserInputType ~= Enum.UserInputType.Touch then return end
+			sample(input.Position.X)
+		end)
+		endConn = UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1
+				and input.UserInputType ~= Enum.UserInputType.Touch then return end
+			stopDrag()
+		end)
+	end)
+	local select = hotWhile(track, function(on) hot = on paint() end)
+	local notch = math.max(step or 0, (max - min) / BLOCKS)
+	MenuKit.PadSteps(track, function(direction)
+		apply(value + direction * notch, true)
+	end, function() select(true) end, function() select(false) end)
+	track.AncestryChanged:Connect(function()
+		if not track:IsDescendantOf(game) then stopDrag() end
+	end)
+	slot:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not slot.Visible then stopDrag() end
+	end)
+
+	apply(value, false)
+	return function(v) apply(v, false) end
+end
+
+-- One word for a choice, the way a shooter's menu has it: the option's name
+-- (arrows either side while you are on it), click or right for the next,
+-- right-click or left for the one before.
+local function barsCycle(slot, options, initialIndex, onChange, T)
+	local n = #options
+	local index = math.clamp(initialIndex or 1, 1, n)
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = false
+	b.BackgroundTransparency = 1
+	b.AnchorPoint = Vector2.new(0, 0.5)
+	b.Position = UDim2.new(0, 0, 0.5, 0)
+	b.Size = UDim2.new(1, 0, 1, 0)
+	b.TextTruncate = Enum.TextTruncate.AtEnd
+	barsText(b, T)
+	b.Parent = slot
+	local hot = false
+	local function paint()
+		local label = string.upper(tostring(options[index].label))
+		b.Text = (hot and n > 1) and ("<  " .. label .. "  >") or label
+		b.TextColor3 = hot and T.hot or T.text
+	end
+	local function set(i, notify)
+		index = ((i - 1) % n) + 1
+		paint()
+		if notify and onChange then onChange(options[index].value, index) end
+	end
+	local select = hotWhile(b, function(on) hot = on paint() end)
+	b.Activated:Connect(function() set(index + 1, true) end)
+	b.MouseButton2Click:Connect(function() set(index - 1, true) end)
+	MenuKit.PadSteps(b, function(dir) set(index + dir, true) end,
+		function() select(true) end, function() select(false) end)
+	paint()
+	return function(value)
+		for i, opt in ipairs(options) do
+			if opt.value == value then
+				if i ~= index then index = i paint() end
+				return
+			end
+		end
+	end, b
+end
+
 function MenuKit.Toggle(slot, initial, onChange)
+	local T = MenuKit.ThemeOf(slot)
+	if T then return barsToggle(slot, initial, onChange, T) end
 	local C = MenuKit.C
 	local state = initial and true or false
 
@@ -447,6 +715,8 @@ end
 -- `parse`, optional: turns what was typed into the box into a value, for a
 -- readout that is not the raw number (a volume shown as "50%" is 0.5).
 function MenuKit.Slider(slot, min, max, initial, step, format, onChange, parse)
+	local T = MenuKit.ThemeOf(slot)
+	if T then return barsSlider(slot, min, max, initial, step, format, onChange, parse, T) end
 	local C = MenuKit.C
 	local UserInputService = game:GetService("UserInputService")
 
@@ -720,6 +990,8 @@ end
 -- choices ARE without pressing through them. The caller decides when the
 -- labels are too long to fit and falls back to Cycle.
 function MenuKit.Segmented(slot, options, initialIndex, onChange)
+	local T = MenuKit.ThemeOf(slot)
+	if T then return barsCycle(slot, options, initialIndex, onChange, T) end
 	local C = MenuKit.C
 	local index = math.clamp(initialIndex or 1, 1, #options)
 
@@ -815,6 +1087,8 @@ end
 -- arrows do the same. On a controller, left and right on the d-pad step it
 -- while it is selected, as they nudge a slider.
 function MenuKit.Cycle(slot, options, initialIndex, onChange)
+	local T = MenuKit.ThemeOf(slot)
+	if T then return barsCycle(slot, options, initialIndex, onChange, T) end
 	local C = MenuKit.C
 	local UserInputService = game:GetService("UserInputService")
 	local n = #options
@@ -950,9 +1224,19 @@ function MenuKit.Field(slot, initial, onCommit, opts)
 	-- on-screen keyboard, which is rarely what a pad user meant.
 	box.Selectable = opts.selectable == true
 	box.Parent = slot
-	MenuKit.Corner(box, 5)
+	-- A themed panel's: square, dark, from the left like its other values.
+	local T = MenuKit.ThemeOf(slot)
+	if T then
+		box.AnchorPoint = Vector2.new(0, 0.5)
+		box.Position = UDim2.new(0, 0, 0.5, 0)
+		box.BackgroundColor3 = Color3.new(0, 0, 0)
+		box.BackgroundTransparency = 0.5
+		box.TextColor3 = T.text
+	else
+		MenuKit.Corner(box, 5)
+	end
 	MenuKit.Pad(box, 0, 8, 8, 0)
-	local stroke = MenuKit.Stroke(box, C.line, 1, 0.4)
+	local stroke = MenuKit.Stroke(box, T and T.faint or C.line, 1, 0.4)
 
 	box.Focused:Connect(function()
 		MenuKit.Tween(stroke, MenuKit.SNAP, { Transparency = 0, Color = C.accent })
@@ -986,7 +1270,9 @@ function MenuKit.Swatches(slot, colours, onPick, size)
 	holder.Size = UDim2.new(1, 0, 0, size + 4)
 	holder.Parent = slot
 	local layout = MenuKit.List(holder, 6, Enum.FillDirection.Horizontal)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	-- A themed panel's values start from the left.
+	layout.HorizontalAlignment = MenuKit.ThemeOf(slot) and Enum.HorizontalAlignment.Left
+		or Enum.HorizontalAlignment.Right
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 
 	local strokes = {}

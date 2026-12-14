@@ -1,19 +1,28 @@
 -- LocalScript: menusettings
 -- ui = menu / Frame / Settings / menusettings
 --
--- THE SETTINGS PANEL, in three columns:
+-- THE SETTINGS PANEL, the way a military shooter's front end has it:
 --
---   PAGES    down the left, in four groups (Play, View, Sound, System).
---            Each page carries a count of what you have changed on
---            it, so you can find your own changes without opening anything.
---   SETTINGS the page: one row per setting, one control per row. A blue dot
---            before a name means it is off its default; clicking the dot
---            puts that one back.
---   DETAILS  on the right, about whatever you last pointed at -- or
---            selected, on a controller: what it does, what it depends on,
---            its console name, its default, a live readout where a number
---            means more than it says (sensitivity as a turn per mouse step,
---            field of view side to side on this screen), and Reset.
+--   TITLE    SETTINGS, big, at the top; whether your settings are kept and
+--            how many you changed, and the search line, top left.
+--   TABS     every page along a strip under it, with arrows either side
+--            (Q / E, LB / RB): the one open in orange, each with how many
+--            you have changed on it, in four groups (Play, View, Sound,
+--            System) with a divider between.
+--   PAGE     one row per setting: the name down the left in bold condensed
+--            capitals, the value beside it -- ON / OFF and choices as
+--            words, sliders as a row of blocks with the number (MenuKit's
+--            "bars" theme). The row you are on is lit, its name orange. An
+--            orange dot before a name means it is off its default; clicking
+--            the dot puts that one back.
+--   UNDER    what the row you are on does, what it depends on or why it is
+--            locked; its console name, value and default; a live readout
+--            where a number means more than it says (sensitivity as a turn
+--            per mouse step, field of view side to side on this screen);
+--            and Reset.
+--   KEYS     along the bottom: Back, Page, Search, Reset to default, Reset
+--            page -- each a button too, named for a controller when one is
+--            in use.
 --
 -- WHY IT CHANGED. The old panel had ten tabs along the top, its help hidden
 -- in hover tooltips that a controller could never open, a Debug tab that
@@ -75,7 +84,21 @@ end
 local SettingsSave = optional("SettingsSave")
 local CrosshairMod = optional("Crosshair")
 
-local C = Kit.C
+-- The colours: MenuKit's, warmed to the "bars" theme -- near-black,
+-- off-white words, orange for what you are on.
+local C = table.clone(Kit.C)
+do
+	local T = Kit.THEMES.bars
+	C.bg = Color3.fromRGB(4, 4, 5)
+	C.raised = Color3.fromRGB(34, 33, 32)
+	C.lit = Color3.fromRGB(110, 40, 12)      -- the row you are on
+	C.line = Color3.fromRGB(128, 124, 118)
+	C.lineSoft = Color3.fromRGB(60, 58, 56)
+	C.text, C.dim, C.faint = T.text, T.dim, T.faint
+	C.accent = T.hot
+	C.accentDim = Color3.fromRGB(150, 56, 20)
+	C.warn = Color3.fromRGB(255, 180, 60)
+end
 local F = Config.FCVAR
 
 --=====================================================================
@@ -164,13 +187,22 @@ end
 -- SHELL
 --=====================================================================
 
-local W, H = 1040, 680
-local HEAD_H, FOOT_H = 60, 56
-local SIDE_W, INSPECT_W = 204, 280
-local BODY_W = W - SIDE_W - INSPECT_W
-local MID_H = H - HEAD_H - FOOT_H
+local W, H = 1200, 720
+local MARGIN = 96                          -- the page's inset from either side
+local HEAD_H, DESC_H, FOOT_H = 150, 96, 52 -- title and tabs; what you are on; the keys
+local BODY_W = W - MARGIN * 2
+local MID_H = H - HEAD_H - DESC_H - FOOT_H
 local ROW_H = 36
-local SLOT_W = 224
+local SLOT_W = 300
+
+-- THE LOOK (MenuKit's "bars" theme, set on the panel below): a military
+-- shooter's front end -- a big title, the pages as tabs along the top with
+-- arrows either side, names in bold condensed capitals down the left and
+-- values as words or rows of blocks beside them, orange for whatever you
+-- are on, what it does in a line underneath, and the keys along the bottom.
+local BARS = Kit.THEMES.bars
+local CONDENSED = Kit.Condensed
+local KEY_HEX = "#FFB43C"     -- a key's name in the hints
 
 local function make(class, props)
 	local inst = Instance.new(class)
@@ -189,11 +221,54 @@ local function hairline(parent, position, size)
 	})
 end
 
+-- The frame's top or bottom edge: a line across with its ends turned out at
+-- 45 degrees (up for the top, down for the bottom) and on to the sides.
+local function rail(parent, y, up)
+	local inset, rise = 48, 16
+	local dy = up and -rise or rise
+	make("Frame", {
+		BackgroundColor3 = C.line, BorderSizePixel = 0, BackgroundTransparency = 0.2,
+		Position = UDim2.new(0, inset, 0, y), Size = UDim2.new(1, -inset * 2, 0, 2), Parent = parent,
+	})
+	for _, side in ipairs({ -1, 1 }) do
+		local x = inset - rise / 2
+		make("Frame", {
+			BackgroundColor3 = C.line, BorderSizePixel = 0, BackgroundTransparency = 0.2,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = side < 0 and UDim2.new(0, x, 0, y + 1 + dy / 2) or UDim2.new(1, -x, 0, y + 1 + dy / 2),
+			Size = UDim2.fromOffset(math.sqrt(2) * rise + 2, 2),
+			Rotation = ((side < 0) == up) and 45 or -45,
+			Parent = parent,
+		})
+		make("Frame", {
+			BackgroundColor3 = C.line, BorderSizePixel = 0, BackgroundTransparency = 0.2,
+			AnchorPoint = Vector2.new(side < 0 and 0 or 1, 0),
+			Position = side < 0 and UDim2.new(0, 0, 0, y + dy) or UDim2.new(1, 0, 0, y + dy),
+			Size = UDim2.fromOffset(inset - rise, 2), Parent = parent,
+		})
+	end
+end
+
 -- Not closed by a click on the scrim: every slider drag that runs past the
 -- end of its bar ends outside the panel, and losing a page of settings to a
 -- stray click is the most irritating thing a settings menu can do. The scrim
 -- still swallows the click, so it does not reach the menu behind.
 local panel, openPanel, closePanel = Kit.Overlay(gui, W, H, { fit = true })
+-- Dark, square, darker at the sides; the game (blurred by the menu) shows
+-- through the middle. Every control in it is drawn the "bars" way.
+panel:SetAttribute("KitTheme", "bars")
+for _, d in ipairs(panel:GetChildren()) do
+	if d:IsA("UICorner") or d:IsA("UIStroke") then d:Destroy() end
+end
+panel.BackgroundColor3 = C.bg
+panel.BackgroundTransparency = 0.1
+do
+	local shade = Instance.new("UIGradient")
+	shade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.4), NumberSequenceKeypoint.new(1, 0),
+	})
+	shade.Parent = panel
+end
 
 local UI = {}
 local S = {
@@ -212,94 +287,110 @@ local build = { page = nil, section = nil, group = nil }
 -- Defined further down; rows built before then reach them through these.
 local inspect, resetRow, refreshSoon, selectPage, notify, paintInspector, padEnter
 
--- HEADER: the name, the search box, the close box.
+-- HEADER: the title, whether your settings are kept, the search line, the
+-- tabs.
 do
 	local header = make("Frame", {
 		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, HEAD_H), Parent = panel,
 	})
-	local title = Kit.Label(header, "Settings", C.text, 20, true)
-	title.Position = UDim2.fromOffset(24, 0)
-	title.Size = UDim2.new(0, SIDE_W - 24, 1, 0)
-
-	local box = make("Frame", {
-		BackgroundColor3 = C.bg, BackgroundTransparency = 0.2, BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, SIDE_W + 20, 0.5, 0),
-		Size = UDim2.fromOffset(BODY_W - 40, 34),
+	make("TextLabel", {
+		BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(520, 62),
+		FontFace = CONDENSED, TextSize = 58, TextColor3 = C.text, Text = "SETTINGS",
 		Parent = header,
 	})
-	Kit.Corner(box, 8)
-	local boxStroke = Kit.Stroke(box, C.line, 1, 0.3)
+	-- The build, small, top right: the place's version.
+	make("TextLabel", {
+		BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -30, 0, 24), Size = UDim2.fromOffset(220, 14),
+		Font = Enum.Font.Code, TextSize = 11, TextColor3 = C.faint,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = ("GLACIER  %d"):format(game.PlaceVersion), Parent = header,
+	})
 
+	-- Whether your settings are kept, and how many you have changed.
+	UI.statusDot = make("Frame", {
+		BackgroundColor3 = C.faint, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(30, 25), Size = UDim2.fromOffset(7, 7), Parent = header,
+	})
+	UI.status = Kit.Label(header, "", C.dim, 12)
+	UI.status.Position = UDim2.fromOffset(44, 20)
+	UI.status.Size = UDim2.fromOffset(330, 16)
+	UI.status.TextTruncate = Enum.TextTruncate.AtEnd
+
+	-- SEARCH: a line to type on, under the status.
+	local box = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(30, 44),
+		Size = UDim2.fromOffset(300, 26), Parent = header,
+	})
+	local underline = make("Frame", {
+		BackgroundColor3 = C.line, BackgroundTransparency = 0.4, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 0, 1), Parent = box,
+	})
 	local search = make("TextBox", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -84, 1, 0),
-		Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = C.text,
+		BackgroundTransparency = 1, Size = UDim2.new(1, -70, 1, 0),
+		Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		PlaceholderText = "Search settings, keys and console names",
-		PlaceholderColor3 = C.faint,
-		ClearTextOnFocus = false, Text = "",
+		PlaceholderColor3 = C.faint, ClearTextOnFocus = false, Text = "",
 		-- Off a controller's path: A on it would raise the on-screen keyboard.
-		Selectable = false,
-		Parent = box,
+		Selectable = false, Parent = box,
 	})
 	UI.search = search
-
 	local hint = Kit.Label(box, "/", C.faint, 12, true)
 	hint.AnchorPoint = Vector2.new(1, 0.5)
-	hint.Position = UDim2.new(1, -10, 0.5, 0)
+	hint.Position = UDim2.new(1, 0, 0.5, 0)
 	hint.Size = UDim2.fromOffset(18, 18)
 	hint.TextXAlignment = Enum.TextXAlignment.Center
-	hint.BackgroundColor3 = C.raised
-	hint.BackgroundTransparency = 0.3
-	Kit.Corner(hint, 4)
 	UI.searchHint = hint
-
 	local clear = make("TextButton", {
 		AutoButtonColor = false, BackgroundTransparency = 1, Selectable = false,
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -34, 0.5, 0),
-		Size = UDim2.fromOffset(40, 24),
-		Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.dim,
-		Text = "Clear", Visible = false, Parent = box,
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(52, 22), FontFace = CONDENSED, TextSize = 15,
+		TextColor3 = C.dim, Text = "CLEAR", Visible = false, Parent = box,
 	})
 	UI.searchClear = clear
-
 	search.Focused:Connect(function()
-		Kit.Tween(boxStroke, Kit.SNAP, { Transparency = 0, Color = C.accent })
+		Kit.Tween(underline, Kit.SNAP, { BackgroundColor3 = C.accent, BackgroundTransparency = 0 })
 	end)
 	search.FocusLost:Connect(function()
-		Kit.Tween(boxStroke, Kit.HOVER, { Transparency = 0.3, Color = C.line })
+		Kit.Tween(underline, Kit.HOVER, { BackgroundColor3 = C.line, BackgroundTransparency = 0.4 })
 	end)
 
-	local close = make("TextButton", {
-		AutoButtonColor = false, BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(30, 30),
-		Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = C.dim, Text = "X",
+	-- (Closed from the footer's Back; this stays for the code that wires it.)
+	UI.close = make("TextButton", { Visible = false, Text = "", Parent = header })
+
+	-- THE TABS: every page along a strip, the one you are on in orange, the
+	-- strip turned to keep it in the middle; arrows (and Q / E, LB / RB)
+	-- either side for the page before and after.
+	local strip = make("ScrollingFrame", {
+		BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true,
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90),
+		Size = UDim2.new(1, -300, 0, 40),
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X,
 		Parent = header,
 	})
-	close.MouseEnter:Connect(function() Kit.Tween(close, Kit.HOVER, { TextColor3 = C.text }) end)
-	close.MouseLeave:Connect(function() Kit.Tween(close, Kit.HOVER, { TextColor3 = C.dim }) end)
-	UI.close = close
+	local tabs = Kit.List(strip, 30, Enum.FillDirection.Horizontal)
+	tabs.VerticalAlignment = Enum.VerticalAlignment.Center
+	Kit.Pad(strip, 0, 24, 24, 0)
+	UI.side = strip
+	local function arrow(text, x, anchor)
+		local a = make("TextButton", {
+			AutoButtonColor = false, BackgroundTransparency = 1, Selectable = false,
+			AnchorPoint = Vector2.new(anchor, 0.5), Position = UDim2.new(x, anchor == 1 and -132 or 132, 0, 110),
+			Size = UDim2.fromOffset(30, 30), Font = Enum.Font.GothamBlack, TextSize = 18,
+			TextColor3 = C.text, Text = text, Parent = header,
+		})
+		a.MouseEnter:Connect(function() a.TextColor3 = C.accent end)
+		a.MouseLeave:Connect(function() a.TextColor3 = C.text end)
+		return a
+	end
+	UI.prevTab = arrow("◀", 0, 1)
+	UI.nextTab = arrow("▶", 1, 0)
 
-	hairline(panel, UDim2.fromOffset(0, HEAD_H - 1), UDim2.new(1, 0, 0, 1))
-end
-
--- SIDEBAR
-do
-	local side = make("ScrollingFrame", {
-		BackgroundTransparency = 1, BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.fromOffset(SIDE_W, MID_H),
-		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 2, ScrollBarImageColor3 = C.line,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Parent = panel,
-	})
-	Kit.Pad(side, 8, 12, 12, 12)
-	Kit.List(side, 2)
-	UI.side = side
-	hairline(panel, UDim2.fromOffset(SIDE_W - 1, HEAD_H), UDim2.fromOffset(1, MID_H))
+	rail(panel, HEAD_H - 8, true)
 end
 
 -- BODY: the pages, and the search results that stand in for them.
@@ -312,7 +403,7 @@ local function scroller(parent)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = parent,
 	})
-	Kit.Pad(f, 16, 16, 16, 28)
+	Kit.Pad(f, 10, 0, 16, 20)
 	Kit.List(f, 0)
 	return f
 end
@@ -320,38 +411,32 @@ end
 do
 	UI.body = make("Frame", {
 		BackgroundTransparency = 1, ClipsDescendants = true,
-		Position = UDim2.fromOffset(SIDE_W, HEAD_H), Size = UDim2.fromOffset(BODY_W, MID_H),
+		Position = UDim2.fromOffset(MARGIN, HEAD_H), Size = UDim2.fromOffset(BODY_W, MID_H),
 		Parent = panel,
 	})
 	UI.results = scroller(UI.body)
 end
 
--- DETAILS, on the right.
+-- WHAT YOU ARE ON, under the page: where it is, a line on what it does (and
+-- what it needs, or why it is locked); beside that its console name, its
+-- value and default, a live readout where a number means more than it says,
+-- and Reset.
 do
-	local insp = make("Frame", {
-		BackgroundColor3 = C.bg, BackgroundTransparency = 0.55, BorderSizePixel = 0,
-		Position = UDim2.fromOffset(W - INSPECT_W, HEAD_H), Size = UDim2.fromOffset(INSPECT_W, MID_H),
-		Parent = panel,
+	local desc = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(MARGIN, HEAD_H + MID_H),
+		Size = UDim2.fromOffset(BODY_W, DESC_H), Parent = panel,
 	})
-	hairline(insp, UDim2.new(), UDim2.new(0, 1, 1, 0))
+	hairline(desc, UDim2.new(), UDim2.new(1, 0, 0, 1))
 
-	local TIPS_H = 74
-	local scroll = make("ScrollingFrame", {
-		BackgroundTransparency = 1, BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 1, -TIPS_H),
-		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 2, ScrollBarImageColor3 = C.line,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Parent = insp,
+	local left = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 10),
+		Size = UDim2.new(0.6, -16, 1, -12), ClipsDescendants = true, Parent = desc,
 	})
-	Kit.Pad(scroll, 18, 20, 18, 12)
-	Kit.List(scroll, 8)
-
+	Kit.List(left, 3)
 	local n = 0
-	local function text(size, colour, bold, font)
+	local function text(parent, size, colour, bold)
 		n += 1
-		local l = Kit.Label(scroll, "", colour, size, bold)
-		if font then l.Font = font end
+		local l = Kit.Label(parent, "", colour, size, bold)
 		l.Size = UDim2.new(1, 0, 0, 0)
 		l.AutomaticSize = Enum.AutomaticSize.Y
 		l.TextWrapped = true
@@ -359,140 +444,156 @@ do
 		l.LayoutOrder = n
 		return l
 	end
+	UI.crumb = text(left, 10, C.faint, true)
+	UI.desc = text(left, 14, C.text)
+	UI.desc.LineHeight = 1.1
+	UI.warn = text(left, 12, C.warn)
+	UI.needs = text(left, 12, C.faint)
+	-- (The setting's own name is the lit row above; not said twice.)
+	UI.title = Kit.Label(nil, "", C.text, 14)
 
-	UI.crumb = text(10, C.faint, true)
-	UI.title = text(18, C.text, true)
-	UI.desc = text(13, C.dim)
-	UI.desc.LineHeight = 1.15
-
-	-- A text box that cannot be edited, so a readout -- a crosshair code, a
-	-- sensitivity -- can be selected and copied.
-	n += 1
-	UI.extra = make("TextBox", {
-		BackgroundColor3 = C.raised, BackgroundTransparency = 0.3, BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-		Font = Enum.Font.Code, TextSize = 12, TextColor3 = C.text,
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-		TextWrapped = true, MultiLine = true, ClearTextOnFocus = false, TextEditable = false,
-		Selectable = false, Text = "", LayoutOrder = n, Parent = scroll,
+	local right = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.new(0.6, 0, 0, 10),
+		Size = UDim2.new(0.4, 0, 1, -12), Parent = desc,
 	})
-	Kit.Corner(UI.extra, 6)
-	Kit.Pad(UI.extra, 8, 10, 10, 8)
+	Kit.List(right, 5)
 
-	UI.warn = text(12, C.warn)
-	UI.needs = text(12, C.faint)
-
-	n += 1
-	UI.rule = make("Frame", {
-		BackgroundColor3 = C.lineSoft, BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 1), LayoutOrder = n, Parent = scroll,
-	})
-
-	n += 1
+	-- Facts on one line: CONSOLE sensitivity   NOW 0.50   DEFAULT 0.50.
 	local facts = make("Frame", {
 		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = n, Parent = scroll,
+		AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = right,
 	})
-	Kit.List(facts, 4)
+	local factsLayout = Kit.List(facts, 14, Enum.FillDirection.Horizontal)
+	factsLayout.Wraps = true
 	UI.factsFrame = facts
 	UI.facts = {}
 	for i = 1, 5 do
 		local line = make("Frame", {
-			BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = i, Parent = facts,
+			BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 16),
+			AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = i, Parent = facts,
 		})
-		local key = Kit.Label(line, "", C.faint, 12)
-		key.Size = UDim2.fromOffset(70, 16)
-		key.TextYAlignment = Enum.TextYAlignment.Top
+		Kit.List(line, 5, Enum.FillDirection.Horizontal)
+		local key = Kit.Label(line, "", C.faint, 10, true)
+		key.Size = UDim2.fromOffset(0, 16)
+		key.AutomaticSize = Enum.AutomaticSize.X
+		key.LayoutOrder = 1
 		local value = make("TextBox", {
-			BackgroundTransparency = 1, Position = UDim2.fromOffset(74, 0),
-			Size = UDim2.new(1, -74, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 16),
+			AutomaticSize = Enum.AutomaticSize.X,
 			Font = Enum.Font.Code, TextSize = 12, TextColor3 = C.text,
-			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-			TextWrapped = true, ClearTextOnFocus = false, TextEditable = false,
-			Selectable = false, Text = "", Parent = line,
+			TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, TextEditable = false,
+			Selectable = false, Text = "", LayoutOrder = 2, Parent = line,
 		})
 		UI.facts[i] = { frame = line, key = key, value = value }
 	end
+	UI.rule = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(), LayoutOrder = 2, Parent = right })
 
-	n += 1
-	local actions = make("Frame", {
-		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = n, Parent = scroll,
+	-- A text box that cannot be edited, so a readout -- a crosshair code, a
+	-- sensitivity -- can be selected and copied.
+	UI.extra = make("TextBox", {
+		BackgroundColor3 = C.raised, BackgroundTransparency = 0.4, BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		Font = Enum.Font.Code, TextSize = 12, TextColor3 = C.text,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true, MultiLine = true, ClearTextOnFocus = false, TextEditable = false,
+		Selectable = false, Text = "", LayoutOrder = 3, Parent = right,
 	})
-	Kit.List(actions, 6)
+	Kit.Pad(UI.extra, 4, 8, 8, 4)
+
+	local actions = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), LayoutOrder = 4, Parent = right,
+	})
+	Kit.List(actions, 18, Enum.FillDirection.Horizontal)
 	UI.actions, UI.actionFns = {}, {}
 	for i = 1, 3 do
 		local b = Kit.Button(actions, "", "normal", function()
 			local fn = UI.actionFns[i]
 			if fn then fn() end
 		end)
-		b.Size = UDim2.new(1, 0, 0, 30)
-		b.TextSize = 13
+		b.Size = UDim2.fromOffset(0, 26)
+		b.AutomaticSize = Enum.AutomaticSize.X
+		b.TextSize = 16
 		b.LayoutOrder = i
 		b.Visible = false
 		UI.actions[i] = b
 	end
-
-	local tips = Kit.Label(insp, "", C.faint, 11)
-	tips.AnchorPoint = Vector2.new(0, 1)
-	tips.Position = UDim2.new(0, 20, 1, -12)
-	tips.Size = UDim2.new(1, -38, 0, TIPS_H - 18)
-	tips.TextWrapped = true
-	tips.TextYAlignment = Enum.TextYAlignment.Bottom
-	UI.tips = tips
-	hairline(insp, UDim2.new(0, 20, 1, -TIPS_H), UDim2.new(1, -38, 0, 1))
 end
 
--- FOOTER: whether your settings are being kept and how many you have
--- changed; Reset page; Done.
+-- FOOTER: the keys -- Back on the left; Search, Reset to default and Reset
+-- page on the right -- each a button too, and named for a controller when
+-- one is in use (paintTips).
 do
 	local footer = make("Frame", {
 		BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, FOOT_H),
 		Parent = panel,
 	})
-	hairline(panel, UDim2.new(0, 0, 1, -FOOT_H), UDim2.new(1, 0, 0, 1))
+	rail(panel, H - FOOT_H, false)
 
-	UI.statusDot = make("Frame", {
-		BackgroundColor3 = C.faint, BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0),
-		Size = UDim2.fromOffset(8, 8), Parent = footer,
+	local function hint(parent, order)
+		local b = make("TextButton", {
+			AutoButtonColor = false, BackgroundTransparency = 1, Selectable = false,
+			Size = UDim2.fromOffset(0, FOOT_H - 8), AutomaticSize = Enum.AutomaticSize.X,
+			FontFace = CONDENSED, TextSize = 20, TextColor3 = C.text, RichText = true,
+			Text = "", LayoutOrder = order, Parent = parent,
+		})
+		b.MouseEnter:Connect(function() b.TextTransparency = 0.25 end)
+		b.MouseLeave:Connect(function() b.TextTransparency = 0 end)
+		return b
+	end
+	local left = make("Frame", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(MARGIN, 4),
+		Size = UDim2.new(0.5, -MARGIN, 1, -4), Parent = footer,
 	})
-	Kit.Corner(UI.statusDot, 4)
-	UI.status = Kit.Label(footer, "", C.dim, 12)
-	UI.status.Position = UDim2.fromOffset(40, 0)
-	UI.status.Size = UDim2.new(1, -330, 1, 0)
-	UI.status.TextTruncate = Enum.TextTruncate.AtEnd
+	Kit.List(left, 26, Enum.FillDirection.Horizontal).VerticalAlignment = Enum.VerticalAlignment.Center
+	UI.done = hint(left, 1)
+	UI.tabKey = hint(left, 2)
 
-	local buttons = make("Frame", {
+	local right = make("Frame", {
 		BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 0), Size = UDim2.new(0, 300, 1, 0),
-		Parent = footer,
+		Position = UDim2.new(1, -MARGIN, 0, 4), Size = UDim2.new(0.5, -MARGIN, 1, -4), Parent = footer,
 	})
-	local layout = Kit.List(buttons, 10, Enum.FillDirection.Horizontal)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local rl = Kit.List(right, 26, Enum.FillDirection.Horizontal)
+	rl.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	rl.VerticalAlignment = Enum.VerticalAlignment.Center
+	UI.searchKey = hint(right, 1)
+	UI.resetKey = hint(right, 2)
+	UI.resetPage = hint(right, 3)
+	UI.resetPage.RichText = false
 
-	UI.resetPage = Kit.Button(buttons, "Reset page", "normal", nil)
-	UI.resetPage.Size = UDim2.fromOffset(160, 34)
-	UI.resetPage.LayoutOrder = 1
-	UI.done = Kit.Button(buttons, "Done", "primary", nil)
-	UI.done.Size = UDim2.fromOffset(110, 34)
-	UI.done.LayoutOrder = 2
+	-- (Tips are the hints now; kept for the code that writes them.)
+	UI.tips = Kit.Label(nil, "", C.faint, 11)
+
+	UI.searchKey.Activated:Connect(function()
+		task.defer(function() UI.search:CaptureFocus() end)
+	end)
+	-- What you are on, back to its default: this hint, R, or X on a pad.
+	function UI.resetInspected()
+		local r = S.inspected
+		if r and r.reset and not (r.isDefault and r.isDefault()) and not r.lock then
+			resetRow(r)
+		elseif r and r.label then
+			notify(("%s is already at its default."):format(r.label))
+		else
+			notify("Point at a setting first.")
+		end
+	end
+	UI.resetKey.Activated:Connect(function() UI.resetInspected() end)
 end
 
 --=====================================================================
 -- PAGES AND ROWS
 --=====================================================================
 
+-- A group of pages: a short divider in the tab strip before it.
 local function group(name)
-	local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22) })
-	Kit.Order(UI.side, holder)
-	holder.Parent = UI.side
-	local l = Kit.Label(holder, string.upper(name), C.faint, 10, true)
-	l.Position = UDim2.fromOffset(10, 6)
-	l.Size = UDim2.new(1, -10, 1, -6)
+	if build.group ~= nil then
+		local sep = make("Frame", {
+			BackgroundColor3 = C.lineSoft, BorderSizePixel = 0, Size = UDim2.fromOffset(2, 18),
+		})
+		Kit.Order(UI.side, sep)
+		sep.Parent = UI.side
+	end
 	build.group = name
 end
 
@@ -500,51 +601,34 @@ local function newPage(id, title, blurb, opts)
 	opts = opts or {}
 	local frame = scroller(UI.body)
 
-	local head = make("Frame", {
-		BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-	})
-	Kit.Order(frame, head)
-	head.Parent = frame
-	Kit.Pad(head, 0, 8, 8, 6)
-	Kit.List(head, 4)
-	local t = Kit.Label(head, title, C.text, 20, true)
-	t.Size = UDim2.new(1, 0, 0, 26)
-	t.LayoutOrder = 1
-	local d = Kit.Label(head, blurb or "", C.dim, 13)
-	d.Size = UDim2.new(1, 0, 0, 0)
-	d.AutomaticSize = Enum.AutomaticSize.Y
-	d.TextWrapped = true
-	d.TextYAlignment = Enum.TextYAlignment.Top
-	d.LayoutOrder = 2
-
-	-- Its entry in the sidebar.
+	-- Its tab: the name in capitals, how many you changed on it beside it
+	-- (or how many a search found there), orange while it is the one open.
 	local b = make("TextButton", {
-		AutoButtonColor = false, BackgroundColor3 = C.raised, BackgroundTransparency = 1,
-		BorderSizePixel = 0, Text = "", Size = UDim2.new(1, 0, 0, 28),
+		AutoButtonColor = false, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "",
+		Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X,
 	})
 	Kit.Order(UI.side, b)
 	b.Parent = UI.side
-	Kit.Corner(b, 6)
+	local inner = make("Frame", {
+		BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 36),
+		AutomaticSize = Enum.AutomaticSize.X, Parent = b,
+	})
+	Kit.List(inner, 4, Enum.FillDirection.Horizontal).VerticalAlignment = Enum.VerticalAlignment.Center
+	local label = make("TextLabel", {
+		BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X,
+		FontFace = CONDENSED, TextSize = 22, TextColor3 = C.dim, Text = string.upper(title),
+		LayoutOrder = 1, Parent = inner,
+	})
+	local badge = make("TextLabel", {
+		BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X,
+		FontFace = CONDENSED, TextSize = 14, TextColor3 = C.accent, TextYAlignment = Enum.TextYAlignment.Top,
+		Text = "", Visible = false, LayoutOrder = 2, Parent = inner,
+	})
 	local bar = make("Frame", {
 		BackgroundColor3 = C.accent, BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(3, 14), Visible = false, Parent = b,
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 0, 2), Visible = false, Parent = b,
 	})
-	Kit.Corner(bar, 2)
-	local label = Kit.Label(b, title, C.dim, 14)
-	label.Font = Enum.Font.GothamMedium
-	label.Position = UDim2.fromOffset(12, 0)
-	label.Size = UDim2.new(1, -52, 1, 0)
-	local badge = make("TextLabel", {
-		BackgroundColor3 = C.accent, BackgroundTransparency = 0.8, BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X,
-		Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.accent,
-		Text = "", Visible = false, Parent = b,
-	})
-	Kit.Corner(badge, 9)
-	Kit.Pad(badge, 0, 6, 6, 0)
 
 	local pg = {
 		id = id, title = title, blurb = blurb, group = build.group,
@@ -556,10 +640,10 @@ local function newPage(id, title, blurb, opts)
 	table.insert(PageList, pg)
 
 	b.MouseEnter:Connect(function()
-		if S.current ~= pg then Kit.Tween(b, Kit.HOVER, { BackgroundTransparency = 0.6 }) end
+		if S.current ~= pg then label.TextColor3 = C.text end
 	end)
 	b.MouseLeave:Connect(function()
-		if S.current ~= pg then Kit.Tween(b, Kit.HOVER, { BackgroundTransparency = 1 }) end
+		if S.current ~= pg then label.TextColor3 = C.dim end
 	end)
 	b.Activated:Connect(function()
 		selectPage(pg)
@@ -578,17 +662,13 @@ end
 
 local function section(name)
 	local pg = build.page
-	local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36) })
+	local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 38) })
 	Kit.Order(pg.frame, holder)
 	holder.Parent = pg.frame
-	local l = Kit.Label(holder, string.upper(name), C.faint, 11, true)
-	l.Position = UDim2.new(0, 8, 0, 14)
-	l.Size = UDim2.new(1, -8, 0, 16)
-	make("Frame", {
-		BackgroundColor3 = C.lineSoft, BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -2),
-		Size = UDim2.new(1, -16, 0, 1), Parent = holder,
-	})
+	local l = Kit.Label(holder, string.upper(name), C.faint, 15)
+	l.FontFace = CONDENSED
+	l.Position = UDim2.new(0, 26, 0, 14)
+	l.Size = UDim2.new(1, -26, 0, 22)
 	build.section = name
 	if pg.built then table.insert(pg.built, holder) end
 	return holder
@@ -630,10 +710,15 @@ local function newRow(spec)
 	r.page, r.section = pg, build.section
 
 	local frame = make("Frame", {
-		BackgroundColor3 = C.raised, BackgroundTransparency = 1, BorderSizePixel = 0,
+		BackgroundColor3 = C.lit, BackgroundTransparency = 1, BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, ROW_H),
 	})
-	Kit.Corner(frame, 6)
+	-- The lit row: warm on the left, gone by the right.
+	local warm = Instance.new("UIGradient")
+	warm.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.7, 0.75), NumberSequenceKeypoint.new(1, 1),
+	})
+	warm.Parent = frame
 	Kit.Order(pg.frame, frame)
 	frame.Parent = pg.frame
 	r.frame, r.home, r.order = frame, pg.frame, frame.LayoutOrder
@@ -666,18 +751,19 @@ local function newRow(spec)
 		})
 	end
 
+	-- The name down the left in condensed capitals (a console name stays as
+	-- it is typed); the value from the middle of the page.
 	local slotW = r.slotW or SLOT_W
-	local title = Kit.Label(frame, r.label, C.text, r.mono and 13 or 14)
-	if r.mono then title.Font = Enum.Font.Code end
+	local title = Kit.Label(frame, r.mono and r.label or string.upper(r.label), C.text, r.mono and 13 or 20)
+	if r.mono then title.Font = Enum.Font.Code else title.FontFace = CONDENSED end
 	title.Position = UDim2.fromOffset(26 + indent, 0)
-	title.Size = UDim2.new(1, -(26 + indent + slotW + 18), 1, 0)
+	title.Size = UDim2.new(0.5, -(26 + indent + 12), 1, 0)
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	r.title = title
 
 	local slot = make("Frame", {
-		BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, slotW, 1, 0),
-		Parent = frame,
+		BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.new(0, slotW, 1, 0), Parent = frame,
 	})
 	r.slot = slot
 
@@ -846,16 +932,12 @@ local function readonly(cvar, label, desc)
 	if Config.Values[cvar] == nil then return nil end
 	local r, slot = newRow({ label = label, desc = desc, cvar = cvar, slotW = 150 })
 	r.lock = "Set by the server. Shown so you can see it; only the server can change it."
-	local pill = Kit.Label(slot, "", C.text, 12)
-	pill.Font = Enum.Font.Code
-	pill.AnchorPoint = Vector2.new(1, 0.5)
-	pill.Position = UDim2.new(1, 0, 0.5, 0)
+	local pill = Kit.Label(slot, "", C.dim, 18)
+	pill.FontFace = CONDENSED
+	pill.AnchorPoint = Vector2.new(0, 0.5)
+	pill.Position = UDim2.new(0, 0, 0.5, 0)
 	pill.Size = UDim2.fromOffset(0, 22)
 	pill.AutomaticSize = Enum.AutomaticSize.X
-	pill.BackgroundColor3 = C.raised
-	pill.BackgroundTransparency = 0.4
-	Kit.Corner(pill, 5)
-	Kit.Pad(pill, 0, 8, 8, 0)
 	r.sync = function(v) pill.Text = "server: " .. show(v) end
 	r.sync(Config.Values[cvar])
 	cleanupLater(r, Config.OnChange(cvar, r.sync))
@@ -927,7 +1009,7 @@ local function bindRow(entry)
 
 	local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = slot })
 	local layout = Kit.List(holder, 4, Enum.FillDirection.Horizontal)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 
 	local function keysNow() return Input.GetKeysFor(entry.command) end
@@ -963,7 +1045,7 @@ local function bindRow(entry)
 			Font = isPad and Enum.Font.GothamMedium or Enum.Font.Code, TextSize = 12,
 			TextColor3 = isPad and C.dim or C.text, Text = text, Parent = holder,
 		})
-		Kit.Corner(b, isPad and 13 or 5)
+		Kit.Corner(b, isPad and 13 or 2)
 		Kit.Pad(b, 0, 9, 9, 0)
 		local stroke = Kit.Stroke(b, C.line, 1, 0.3)
 		return b, stroke
@@ -1015,9 +1097,9 @@ local function bindRow(entry)
 
 		local keys = sortedKeys(keysNow())
 		if #keys == 0 then
-			local none = Kit.Label(holder, "no key", C.faint, 12)
-			none.Size = UDim2.fromOffset(52, 26)
-			none.TextXAlignment = Enum.TextXAlignment.Right
+			local none = Kit.Label(holder, "NO KEY", C.faint, 18)
+			none.FontFace = CONDENSED
+			none.Size = UDim2.fromOffset(60, 26)
 			none.LayoutOrder = 0
 		end
 		for i, key in ipairs(keys) do
@@ -1639,11 +1721,11 @@ do
 		label = "Reset every setting", slotW = 180, keywords = "defaults factory",
 		desc = "Every setting on every page, and every key, back to how the game ships. Asks twice. Keep my settings stays as it is.",
 	})
-	local b = Kit.Button(slot, "Reset everything", "danger", nil)
-	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, 0, 0.5, 0)
+	local b = Kit.Button(slot, "RESET EVERYTHING", "danger", nil)
+	b.AnchorPoint = Vector2.new(0, 0.5)
+	b.Position = UDim2.new(0, 0, 0.5, 0)
 	b.Size = UDim2.fromOffset(170, 28)
-	b.TextSize = 13
+	b.TextXAlignment = Enum.TextXAlignment.Left
 	UI.resetEvery = b
 	hook(r)
 end
@@ -1808,6 +1890,7 @@ local function labelFor(cvar)
 end
 
 local function setText(label, text)
+	if label == UI.desc and text ~= nil and text ~= "" then text = "▸  " .. text end
 	label.Text = text or ""
 	label.Visible = text ~= nil and text ~= ""
 end
@@ -1875,7 +1958,7 @@ paintInspector = function()
 		setActions(nil)
 		if S.searching then
 			local count = #S.moved
-			UI.crumb.Text = "SEARCH"
+			UI.crumb.Text = "SEARCH  ·  " .. (count == 1 and "1 SETTING" or ("%d SETTINGS"):format(count))
 			setText(UI.title, count == 1 and "1 setting" or ("%d settings"):format(count))
 			setText(UI.desc, ("match \"%s\". Point at one to read about it; click a heading to open its page."):format(UI.search.Text))
 			setText(UI.extra, nil)
@@ -1931,13 +2014,27 @@ paintInspector = function()
 	end
 end
 
+-- A row's name at rest: greyed while what it needs is off.
+local function titleColour(r)
+	if r.needs and not active(Config.Values[r.needs]) then return C.faint end
+	return C.text
+end
+
+-- The row you are on: lit warm, its name in orange.
+local function unlight(r)
+	if not (r and r.frame) then return end
+	Kit.Tween(r.frame, Kit.HOVER, { BackgroundTransparency = 1 })
+	if r.title then r.title.TextColor3 = titleColour(r) end
+end
+
 inspect = function(r)
 	if S.inspected ~= r then
-		if S.inspected and S.inspected.frame then
-			Kit.Tween(S.inspected.frame, Kit.HOVER, { BackgroundTransparency = 1 })
-		end
+		unlight(S.inspected)
 		S.inspected = r
-		if r then Kit.Tween(r.frame, Kit.HOVER, { BackgroundTransparency = 0.55 }) end
+		if r then
+			Kit.Tween(r.frame, Kit.HOVER, { BackgroundTransparency = 0.45 })
+			if r.title then r.title.TextColor3 = C.accent end
+		end
 	end
 	paintInspector()
 end
@@ -2010,14 +2107,12 @@ local function paintBadge(pg)
 		pg.badge.Visible = pg.matches > 0
 		pg.badge.Text = tostring(pg.matches)
 		pg.badge.TextColor3 = C.text
-		pg.badge.BackgroundColor3 = C.line
-		pg.label.TextColor3 = (S.current == pg) and C.text or (pg.matches > 0 and C.dim or C.faint)
+		pg.label.TextColor3 = (pg.matches > 0) and C.dim or C.faint
 	else
 		pg.badge.Visible = pg.changed > 0
 		pg.badge.Text = tostring(pg.changed)
 		pg.badge.TextColor3 = C.accent
-		pg.badge.BackgroundColor3 = C.accent
-		pg.label.TextColor3 = (S.current == pg) and C.text or C.dim
+		pg.label.TextColor3 = (S.current == pg) and C.accent or C.dim
 	end
 end
 
@@ -2025,11 +2120,11 @@ local function paintResetPage()
 	local n = S.current and S.current.changed or 0
 	if S.searching or not S.current or S.current.uncounted then n = 0 end
 	if S.armed and n > 0 then
-		UI.resetPage.Text = ("Reset %d? Click again"):format(n)
+		UI.resetPage.Text = ("RESET %d? CLICK AGAIN"):format(n)
 		UI.resetPage.TextColor3 = C.danger
 	else
 		S.armed = false
-		UI.resetPage.Text = n > 0 and ("Reset page (%d)"):format(n) or "Reset page"
+		UI.resetPage.Text = n > 0 and ("RESET PAGE (%d)"):format(n) or "RESET PAGE"
 		UI.resetPage.TextColor3 = n > 0 and C.text or C.faint
 	end
 end
@@ -2112,7 +2207,7 @@ local function refreshAll()
 				if not (pg.advanced and r.twin) then total += 1 end
 			end
 			if r.needs then
-				r.title.TextColor3 = active(Config.Values[r.needs]) and C.text or C.faint
+				r.title.TextColor3 = (r == S.inspected) and C.accent or titleColour(r)
 			end
 		end
 		-- Every setting duplicates the curated pages; its count is only the
@@ -2183,13 +2278,22 @@ selectPage = function(pg)
 		local on = p == pg
 		p.frame.Visible = on
 		p.bar.Visible = on
-		Kit.Tween(p.button, Kit.HOVER, { BackgroundTransparency = on and 0.3 or 1 })
 		paintBadge(p)
 	end
+	-- Its tab turned to the middle of the strip.
+	task.defer(function()
+		local strip = UI.side
+		if S.current ~= pg or not pg.button.Parent then return end
+		local scale = (panel:FindFirstChildOfClass("UIScale") or { Scale = 1 }).Scale
+		local x = (pg.button.AbsolutePosition.X - strip.AbsolutePosition.X) / scale + strip.CanvasPosition.X
+		local w = pg.button.AbsoluteSize.X / scale
+		local view = strip.AbsoluteSize.X / scale
+		Kit.Tween(strip, Kit.OPEN, { CanvasPosition = Vector2.new(math.max(0, x + w / 2 - view / 2), 0) })
+	end)
 	if pg == advancedPage then ensureAdvanced() refreshAll() end
 	if pg == changesPage then rebuildChanges() end
 	if S.inspected then
-		if S.inspected.frame then Kit.Tween(S.inspected.frame, Kit.HOVER, { BackgroundTransparency = 1 }) end
+		unlight(S.inspected)
 		S.inspected = nil
 	end
 	paintInspector()
@@ -2277,7 +2381,7 @@ local function runSearch(query)
 	UI.results.Visible = true
 	UI.results.CanvasPosition = Vector2.zero
 	if S.inspected then
-		Kit.Tween(S.inspected.frame, Kit.HOVER, { BackgroundTransparency = 1 })
+		unlight(S.inspected)
 		S.inspected = nil
 	end
 	paintResetPage()
@@ -2298,7 +2402,7 @@ UI.search:GetPropertyChangedSignal("Text"):Connect(function()
 end)
 UI.searchClear.Activated:Connect(function() clearSearch() end)
 
--- The next or previous page, for the shoulder buttons.
+-- The next or previous page, for the arrows, Q / E and the shoulder buttons.
 local function stepPage(direction)
 	if #PageList == 0 then return end
 	local at = table.find(PageList, S.current) or 1
@@ -2306,6 +2410,8 @@ local function stepPage(direction)
 	selectPage(PageList[at])
 	if GuiService.SelectedObject then GuiService.SelectedObject = PageList[at].button end
 end
+UI.prevTab.Activated:Connect(function() stepPage(-1) end)
+UI.nextTab.Activated:Connect(function() stepPage(1) end)
 
 --=====================================================================
 -- RESET BUTTONS
@@ -2343,17 +2449,17 @@ end)
 UI.resetEvery.Activated:Connect(function()
 	if not S.everyArmed then
 		S.everyArmed = true
-		UI.resetEvery.Text = "Sure? Click again"
+		UI.resetEvery.Text = "SURE? CLICK AGAIN"
 		task.delay(3, function()
 			if S.everyArmed then
 				S.everyArmed = false
-				UI.resetEvery.Text = "Reset everything"
+				UI.resetEvery.Text = "RESET EVERYTHING"
 			end
 		end)
 		return
 	end
 	S.everyArmed = false
-	UI.resetEvery.Text = "Reset everything"
+	UI.resetEvery.Text = "RESET EVERYTHING"
 	local n = 0
 	for _, key in ipairs(clientCvars()) do
 		if key ~= "cl_save_settings" and not same(Config.Values[key], Config.GetDefault(key)) then
@@ -2378,13 +2484,13 @@ end)
 -- jumped sideways. So the page (or the search results) is worked out as
 -- lines, top to bottom -- each row, or each line of a block's buttons --
 -- every time the selection moves: up and down go straight to the line
--- above or below, left off a line's first control to the page list. A
+-- above or below, up off the first line to the page's tab. A
 -- value's own control keeps left and right to change it (MenuKit.PadSteps).
 --
 --   up / down      the row above / below          LT / RT  six rows up / down
 --   left / right   change it                      A        press it
 --   X              back to its default            Y        search
---   LB / RB        the page before / after        B        to the page list,
+--   LB / RB        the page before / after        B        up to the tabs,
 --                                                          then close
 
 local function bodyNow()
@@ -2453,8 +2559,13 @@ local function linkLines()
 		local first = line.targets[1]
 		if first.NextSelectionLeft ~= first then first.NextSelectionLeft = side end
 	end
+	-- The tabs are above the page: up from its first row to its tab, down
+	-- from the tab into the page.
+	if lines[1] and side then
+		for _, t in ipairs(lines[1].targets) do t.NextSelectionUp = side end
+	end
 	if S.current then
-		S.current.button.NextSelectionRight = lines[1] and lines[1].targets[1] or nil
+		S.current.button.NextSelectionDown = lines[1] and lines[1].targets[1] or nil
 	end
 end
 
@@ -2509,9 +2620,8 @@ do
 	ring.Size = UDim2.fromScale(1, 1)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = C.accent
-	stroke.Thickness = 2
+	stroke.Thickness = 1
 	stroke.Parent = ring
-	Kit.Corner(ring, 6)
 	local function ringOn(d)
 		if d:IsA("GuiObject") then d.SelectionImageObject = ring end
 	end
@@ -2547,11 +2657,16 @@ end
 UI.done.Activated:Connect(hide)
 UI.close.Activated:Connect(hide)
 
+-- The keys along the bottom, for whichever you are using: a key's name in
+-- amber, what it does in white.
+local function key(name) return ('<font color="%s">%s</font>'):format(KEY_HEX, name) end
 local function paintTips()
 	local pad = Input and Input.UsingPad and Input.UsingPad()
-	UI.tips.Text = pad
-		and "Up / down: the row. Left / right: change it. A press, X back to its default, Y search. LB / RB page, LT / RT jump. B: the page list, then close."
-		or "Point at a setting to read about it here. A blue dot marks one you changed: click the dot to put it back. / searches."
+	UI.done.Text = (pad and key("B") or key("ESC")) .. " BACK"
+	UI.tabKey.Text = (pad and key("LB RB") or key("Q E")) .. " PAGE"
+	UI.searchKey.Text = (pad and key("Y") or key("/")) .. " SEARCH"
+	UI.resetKey.Text = (pad and key("X") or key("R")) .. " RESET TO DEFAULT"
+	UI.tips.Text = ""
 end
 
 local function showSettings()
@@ -2623,6 +2738,11 @@ local function showSettings()
 		if kc == Enum.KeyCode.Slash or (ctrl and kc == Enum.KeyCode.F) then
 			S.stripSlash = kc == Enum.KeyCode.Slash
 			task.defer(function() UI.search:CaptureFocus() end)
+		elseif kc == Enum.KeyCode.Q or kc == Enum.KeyCode.E then
+			stepPage(kc == Enum.KeyCode.E and 1 or -1)
+		elseif kc == Enum.KeyCode.R and not ctrl then
+			-- What you are on, back to its default (the hint's button).
+			UI.resetInspected()
 		end
 	end)
 

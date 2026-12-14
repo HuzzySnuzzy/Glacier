@@ -431,16 +431,23 @@ and build turrets that shoot hostile NPCs. See
 
 ## Settings
 
-The Settings panel has three columns: pages down the left (Play, View,
-Sound, System), the settings in the middle, and a details pane on the right
-that explains whatever you point at or select -- what it does, what it
-depends on, its console name, its default and range, and a reset. Some show
-a live readout: sensitivity as a turn per mouse step and its CS / Source
-equivalent, field of view side to side on your screen, interpolation
-against your ping.
+The Settings panel looks like a military shooter's front end: a dark
+screen over the blurred game, SETTINGS big at the top, the pages as tabs
+along a strip with arrows either side (the one you're on in orange; Q / E or
+LB / RB for the next), the settings down the page with their names in bold
+condensed capitals on the left and their values beside them -- ON / OFF and
+choices as words, sliders as a row of blocks with the number -- and the row
+you're on lit orange. Under the page, a line on what it does (and what it
+depends on, or why it's locked), with its console name, value, default and
+range, a live readout where a number means more than it says (sensitivity as
+a turn per mouse step and its CS / Source equivalent, field of view side to
+side on your screen, interpolation against your ping), and a reset. Along
+the bottom, the keys: ESC Back, Q E Page, / Search, R Reset to default and
+Reset page (B, LB RB, Y and X on a controller). Angled lines frame the top
+and bottom.
 
-- **Changed settings** get a blue dot (click it to put that one back), and
-  each page in the sidebar shows how many it has. The **Changes** page lists
+- **Changed settings** get an orange dot (click it to put that one back), and
+  each page's tab shows how many it has. The **Changes** page lists
   every one with its value and default, says whether your settings are being
   saved, and can reset everything.
 - **Search** (`/` or Ctrl+F) finds any setting by name, description, console

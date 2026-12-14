@@ -70,8 +70,8 @@ command can ship a pad button too: `Input.DefineCommand(name, def, "i", "dpadup"
 In menus the first button is selected when the menu opens; the d-pad moves,
 A presses, B backs out of Settings (or out of a search first), LB / RB change
 page, and left / right on the d-pad move a slider or step a choice. Moving
-onto a page's name opens it, and the details pane on the right describes
-whatever is selected -- there are no hover tooltips a controller cannot open.
+onto a page's tab opens it, and the line under the page describes whatever
+is selected -- there are no hover tooltips a controller cannot open.
 
 ## Settings (Settings → Controller)
 
@@ -93,18 +93,18 @@ It goes row by row: up and down move to the setting above or below, in a
 straight line, whatever kind of control it is. Left and right (d-pad or
 left stick, held to keep going) change the selected setting: a switch on
 or off, a slider a notch, the next choice. A bright ring shows what is
-selected, and the row is lit with its details on the right.
+selected, the row is lit orange, and what it does is under the page.
 
 | Button | Does |
 | --- | --- |
 | up / down | the setting above / below |
 | left / right | change it (held: keeps going) |
-| A | press it; on a page's name, go into the page |
+| A | press it; on a page's tab, go into the page |
 | X | put the selected setting back to its default |
 | Y | search |
 | LB / RB | the page before / after |
 | LT / RT | six settings up / down |
-| B | back to the page list, then close |
+| B | back up to the tabs, then close |
 
 ## Aim assist
 
