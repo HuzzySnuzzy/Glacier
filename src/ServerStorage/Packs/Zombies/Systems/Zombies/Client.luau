@@ -104,6 +104,12 @@ end
 
 function Client.Start(ctx)
 	local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
+	-- GAME OVER: the end screen (rounds, everyone's tally, the best round),
+	-- until the game moves on (the lobby, a new game).
+	local EndScreen = require(script.Parent:WaitForChild("EndScreen"))
+	ReplicatedStorage:GetAttributeChangedSignal("ZombiesPhase"):Connect(function()
+		if ReplicatedStorage:GetAttribute("ZombiesPhase") ~= "over" then EndScreen.Hide() end
+	end)
 	-- THE LOBBY: before a game starts, in place of the main menu.
 	task.spawn(function()
 		local ok, why = pcall(function()
@@ -786,8 +792,7 @@ function Client.Start(ctx)
 				announce("You're out", ("back when round %d starts"):format(tonumber(a) or 0), BAD)
 			elseif what == "over" then
 				downBox.Visible = false
-				local r = tonumber(a) or 0
-				announce("Game over", ("You survived %d round%s"):format(r, r == 1 and "" or "s"))
+				EndScreen.Show(tonumber(a) or 0, b)
 				cue(CUE.over)
 			elseif what == "powerup" then
 				-- (id, name, seconds for a timed one, who took it)

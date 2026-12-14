@@ -371,9 +371,29 @@ local function doublePay()
 	return m ~= nil and m.powerups ~= nil and m.powerups:Active("doublepay")
 end
 
+-- THE GAME'S TALLY, for the end screen: `key` ("score", "kills", "heads",
+-- "downs", "revives") up by `n` (1) for a player, or for a soldier (its
+-- record: kept by its name, so one back from bleeding out adds to it).
+local function stat(who, key, n)
+	if not (m and m.stats and who) then return end
+	local id, name, colour = who, nil, nil
+	if type(who) == "table" and who.name then
+		id, name, colour = "crew:" .. tostring(who.name), who.name, who.colour
+	elseif not (typeof(who) == "Instance" and who:IsA("Player")) then
+		return
+	end
+	local s = m.stats[id]
+	if not s then
+		s = { score = 0, kills = 0, heads = 0, downs = 0, revives = 0, name = name, colour = colour }
+		m.stats[id] = s
+	end
+	s[key] = (s[key] or 0) + (n or 1)
+end
+
 local function earn(plr, n, why)
 	if not (m and plr and plr.Parent) or n == 0 then return end
 	if n > 0 and not UNDOUBLED[why] and doublePay() then n *= 2 end
+	if n > 0 then stat(plr, "score", n) end
 	setPoints(plr, pointsOf(plr) + n)
 	event(plr, "points", n, why)
 end
@@ -833,6 +853,9 @@ local function newMatch(map)
 		windows = {}, wallBuys = {}, doors = {}, perkMachines = {}, switches = {}, lights = {}, spawns = {},
 		zombies = {}, points = {}, perks = {}, joined = {}, queued = {}, lastHurt = {}, lastPos = {},
 		boardPoints = {}, lastBoard = {}, lastHit = {},
+		-- The game's tally for the end screen (stat): by player, or by a
+		-- soldier's name.
+		stats = {},
 		-- [player or the companion's body] = { since, bleedAt, selfAt, part }
 		down = {}, revives = {},
 		bots = {},   -- the companions the mode brings in (sv_zombies_bot), in order
@@ -1452,6 +1475,8 @@ end
 -- Up again: by a teammate (`by`), or by Second Wind (no `by`).
 local function getUp(who, by, health)
 	if not (m and m.down[who]) then return false end
+	-- A revive, for the one who did it (not a soldier's own Second Wind).
+	if by and by ~= who then stat(crewOf(by) or by, "revives") end
 	local double = m.down[who].double
 	clearDown(who)
 	if double then
@@ -1488,6 +1513,7 @@ local function onWentDown(model)
 	local now = GameClock.Now()
 	local d = { since = now, bleedAt = now + math.max(tonumber(Config.Get("sv_zombies_bleedout")) or 30, 3) }
 	m.down[who] = d
+	stat(crewOf(who) or who, "downs")
 	local crew = crewOf(who)
 	local perks = isPlayer(who) and (m.perks[who] or {}) or crew.perks
 	-- A player's Second Wind: up again at once as their double, a little way
@@ -1833,6 +1859,7 @@ end
 function bot.earn(b, n)
 	if not b or n == 0 then return end
 	if n > 0 and doublePay() then n *= 2 end
+	if n > 0 then stat(b, "score", n) end
 	b.points = math.max(math.floor(b.points + n), 0)
 	bot.publish()
 end
@@ -2845,10 +2872,47 @@ local function resetMatch()
 	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 end
 
+-- THE END SCREEN: rounds survived, each player's (and soldier's) tally,
+-- best first, and the best round on this map -- kept in the host's world
+-- save (Glacier.WorldSave("Zombies").best[map]).
+local function endSummary()
+	local rows = {}
+	for id, s in pairs(m.stats) do
+		local name, colour = s.name, s.colour
+		if typeof(id) == "Instance" then
+			name = id.Parent and id.DisplayName or nil
+		end
+		if name then
+			local c = typeof(colour) == "Color3" and colour or nil
+			table.insert(rows, {
+				name = tostring(name), crew = typeof(id) ~= "Instance" or nil,
+				colour = c and ("%02x%02x%02x"):format(math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5),
+					math.floor(c.B * 255 + 0.5)) or nil,
+				score = s.score, kills = s.kills, heads = s.heads, downs = s.downs, revives = s.revives,
+			})
+		end
+	end
+	table.sort(rows, function(a, b) return a.score > b.score end)
+	local best, newBest = m.round, false
+	local okW, world = pcall(G.WorldSave, "Zombies")
+	if okW and type(world) == "table" and m.mapName then
+		world.best = type(world.best) == "table" and world.best or {}
+		local before = tonumber(world.best[m.mapName]) or 0
+		if m.round > before then
+			world.best[m.mapName] = m.round
+			newBest = before > 0
+		end
+		best = math.max(before, m.round)
+	end
+	local mapLabel = tostring(m.mapName or ""):gsub("^Zombies_", ""):gsub("_", " ")
+	return { rows = rows, map = mapLabel, best = best, newBest = newBest }
+end
+
 local function gameOver(gen)
 	m.phase = "over"
 	publishState()
-	eventAll("over", m.round)
+	local okS, summary = pcall(endSummary)
+	eventAll("over", m.round, okS and summary or nil)
 	clearZombies()
 	GameClock.Wait(9)
 	if gen ~= generation then return end
@@ -3732,12 +3796,16 @@ local function onKilled(victim, attacker, group)
 		if killer then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
 			bot.earn(killer, POINTS.kill + (melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)))
+			stat(killer, "kills")
+			if group == "head" then stat(killer, "heads") end
 		end
 		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
 			local bonus = melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)
 			earn(attacker, POINTS.kill + bonus, melee and "melee" or (group == "head" and "headshot" or "kill"))
 			attacker:SetAttribute("ZombieKills", (tonumber(attacker:GetAttribute("ZombieKills")) or 0) + 1)
+			stat(attacker, "kills")
+			if group == "head" then stat(attacker, "heads") end
 		end
 	end
 end
