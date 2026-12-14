@@ -76,7 +76,7 @@ function Traps.new(map, env)
 			self.byZone[zone] = t
 		end
 		table.insert(self.traps, t)
-		env.useable(inst, "Use", "", false, 0.8)
+		env.useable(inst, "Use", "", false, 0.4)
 	end
 	self:Refresh()
 	return self

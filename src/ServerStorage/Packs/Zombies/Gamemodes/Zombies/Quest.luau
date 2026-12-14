@@ -151,7 +151,7 @@ function Quest.new(map, env)
 		}
 		if action == "use" then
 			local verb, what = prompt(rec.label or ("Use " .. inst.Name))
-			env.useable(inst, verb, what, false, rec.hold or 0.5)
+			env.useable(inst, verb, what, false, rec.hold or 0.25)
 		elseif action == "shoot" then
 			if not CollectionService:HasTag(inst, "Destructible") then
 				local hp = math.max(tonumber(inst:GetAttribute("Health")) or 1, 1)
@@ -184,7 +184,7 @@ function Quest.new(map, env)
 			look = snapshot(inst),
 		}
 		local verb, what = prompt(rec.label)
-		env.useable(inst, verb, what, false, 1)
+		env.useable(inst, verb, what, false, 0.5)
 		table.insert(q.rewards, rec)
 		q.byInst[inst] = rec
 	end

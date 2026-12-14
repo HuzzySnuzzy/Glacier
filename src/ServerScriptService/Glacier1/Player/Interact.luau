@@ -620,7 +620,7 @@ end
 -- starts it over on whatever you look at next; letting go stops it.
 --
 --   cl_use_hold          seconds, for everything (0: a plain press)
---   UseHold (attribute)  a thing's own: a wall buy 0.5, a barricade 0.2
+--   UseHold (attribute)  a thing's own: a wall buy 0.25, a barricade 0.2
 --   UseRepeat            seconds: still held after it fires, it fires again
 --                        this often (boarding up a window)
 --
@@ -628,15 +628,15 @@ end
 -- reloads, a hold uses -- and with nothing to use in front of you it
 -- reloads the moment it goes down.
 
-local TAP = 0.3           -- a press shorter than this is a tap (as long as the pad's shortest hold: no dead zone between)
-local PAD_MIN_HOLD = 0.3  -- +usereload always needs a hold, or every tap would also use
+local TAP = 0.2           -- a press shorter than this is a tap (as long as the pad's shortest hold: no dead zone between)
+local PAD_MIN_HOLD = 0.2  -- +usereload always needs a hold, or every tap would also use
 
 local hold = nil          -- { pressedAt, startedAt, instance, need, fired, nextRepeat, reloadTap, reloaded }
 
 function holdTimeFor(t, pad)
 	if not t then return 0 end
 	local own = t.instance and tonumber(t.instance:GetAttribute("UseHold"))
-	local need = own or num(t.hold, num(Config.cl_use_hold, 0.35))
+	local need = own or num(t.hold, num(Config.cl_use_hold, 0.2))
 	need = math.clamp(need, 0, 5)
 	if pad then need = math.max(need, PAD_MIN_HOLD) end
 	return need

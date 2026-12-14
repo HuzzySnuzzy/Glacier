@@ -720,7 +720,7 @@ Define("cl_usePrompts", true)      -- show "[E] Pick up ..." on what you are loo
 Define("cl_useSlack", 1.5)         -- studs of aim forgiveness around a thing's own size
 Define("cl_useLos", true)          -- and you must be able to see it
 Define("cl_useRate", 20)           -- scans per second; the label does not need your frame rate
-Define("cl_use_hold", 0.35, FCVAR.CLIENT)   -- seconds the use key is held to use something (a thing's UseHold wins); 0 = a press
+Define("cl_use_hold", 0.2, FCVAR.CLIENT)    -- seconds the use key is held to use something (a thing's UseHold wins); 0 = a press
 
 --=====================================================================
 -- CROSSHAIR  (CS 1.6 cvar names)

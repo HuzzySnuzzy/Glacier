@@ -59,7 +59,7 @@ function Upgrader.new(map, env, cfg)
 			busy = false,
 		}
 		table.insert(u.machines, mc)
-		env.useable(inst, "Upgrade", "", false, 0.8)
+		env.useable(inst, "Upgrade", "", false, 0.4)
 	end
 	u:Refresh()
 	return u

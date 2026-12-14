@@ -75,7 +75,7 @@ same moment as the rest, in no guaranteed order. They meet through:
 
 **+use on tagged things.** Anything tagged `GlacierUse` gets a prompt
 (Player/Interact). Use is **held**: the key down for `cl_use_hold` seconds
-(0.35; a thing's own `UseHold` attribute wins, and `UseRepeat` uses it again
+(0.2; a thing's own `UseHold` attribute wins, and `UseRepeat` uses it again
 every so often while still held), a bar filling under the prompt. Interact
 picks what you look at by a ray down the aim first (what the crosshair is
 actually on), then by a cylinder around it, nearer and more central

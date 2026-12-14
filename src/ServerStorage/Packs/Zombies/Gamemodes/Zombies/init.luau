@@ -346,7 +346,7 @@ end
 
 -- Held to use (Player/Interact): `hold` seconds, and with `again`, used
 -- once more every `again` seconds while still held.
-local HOLD_BUY = 0.5
+local HOLD_BUY = 0.25
 local function useable(inst, verb, label, on, hold, again)
 	CollectionService:AddTag(inst, "GlacierUse")
 	inst:SetAttribute("UseVerb", verb)
@@ -4025,6 +4025,11 @@ local function tick(gen)
 							for other, oz in pairs(m.zombies) do
 								if other ~= model and oz.window == w and oz.phase == "tear" then queued = true break end
 							end
+							-- (Not for ever: after three of these it is helped up anyway.)
+							if queued then
+								z.queueWaits = (z.queueWaits or 0) + 1
+								if z.queueWaits >= 3 then queued, z.queueWaits = false, 0 end
+							end
 							if not queued then
 								z.unsticks = (z.unsticks or 0) + 1
 								local gap = Vector3.new(w.outside.X, at.Y, w.outside.Z)
@@ -4150,16 +4155,54 @@ local function tick(gen)
 				-- Any zombies_survivor spawned here since joins the crew.
 				bot.adoptStrays()
 				local players = livingPlayers()
+				-- Who a zombie could be busy with: players and the crew.
+				local prey = {}
+				for _, p in ipairs(players) do
+					local pos = positionOf(p)
+					if pos then table.insert(prey, pos) end
+				end
+				for _, b in pairs(m.crew) do
+					local pos = b.model and b.model.Parent and b.model:GetPivot().Position
+					if pos then table.insert(prey, pos) end
+				end
 				for model, z in pairs(m.zombies) do
 					local at = zombieAt(model)
 					local lost = not at or at.Y < -60
+					local nearest = math.huge
+					if at then
+						for _, pos in ipairs(prey) do nearest = math.min(nearest, (pos - at).Magnitude) end
+					end
 					if not lost and now - (z.born or now) > 45 then
-						local nearest = math.huge
-						for _, p in ipairs(players) do
-							local pos = positionOf(p)
-							if pos then nearest = math.min(nearest, (pos - at).Magnitude) end
-						end
 						lost = nearest > 110
+					end
+					-- OUT THERE AND HUNTING (a climb that left it outside, or a
+					-- route that brought it round to a window to watch you
+					-- through it): it comes in the way the rest do, to the
+					-- window it is standing outside of -- the boards, then
+					-- over the sill.
+					-- (Not one mid-climb, or rising: still out there for a moment.)
+					local moving = type(z.npc) == "table" and z.npc.gliding ~= nil
+					if not lost and at and z.phase == "hunt" and not moving then
+						for _, w in pairs(m.windows) do
+							local off = at - w.outside
+							if Vector3.new(off.X, 0, off.Z).Magnitude < 7 and math.abs(off.Y) < 6
+								and (at - w.part.Position):Dot(w.out) > 0.5 then
+								z.window, z.phase = w, "approach"
+								z.lastAt, z.stillSince, z.unsticks, z.queueWaits, z.huntAt = nil, nil, 0, 0, nil
+								pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
+								break
+							end
+						end
+					end
+					-- STOOD STILL, hunting, with no one in reach (wedged
+					-- somewhere, or with no way to anyone): back it goes after
+					-- 10 seconds, wherever it came from.
+					if not lost and at and z.phase == "hunt" and not moving then
+						if not z.huntAt or (at - z.huntAt).Magnitude > 1 or nearest < 6 then
+							z.huntAt, z.huntStill = at, now
+						elseif now - (z.huntStill or now) > 10 then
+							lost = true
+						end
 					end
 					-- LOST WHERE IT IS: it can't get to anyone and can't
 					-- see them from anywhere it can reach (the engine's

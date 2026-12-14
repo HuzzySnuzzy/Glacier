@@ -116,10 +116,10 @@ function Teleporter.new(map, env)
 		end
 		by[n] = p
 		table.insert(self.pads, p)
-		env.useable(inst, "Use", "", true, 0.8)
+		env.useable(inst, "Use", "", true, 0.4)
 		for _, mf in ipairs(p.mainframes) do
 			self.mainframes[mf] = p
-			env.useable(mf, "Link", "", false, 0.8)
+			env.useable(mf, "Link", "", false, 0.4)
 		end
 	end
 	self:Refresh()

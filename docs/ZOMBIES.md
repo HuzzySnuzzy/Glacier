@@ -280,7 +280,8 @@ the scoreboard ranks everyone by points, with kills and downs beside them.
 
 ## What to spend them on
 
-Buying is a hold: half a second on the use key (E, or X on a controller),
+Buying is a hold: a quarter of a second on the use key (E, or X on a controller; the
+Upgrader, traps and the teleporter take 0.4),
 a bar filling under the prompt, so nobody spends 3000 points by brushing a
 key.
 
@@ -527,6 +528,10 @@ over, and drops in. The Depot's windows have a waist-high sill to climb.
 They come over **one at a time**: once a zombie starts its climb the
 window is taken for about two seconds, and the others crowd at the gap and
 wait their turn, so a pack bunched at one window spills in one by one. A
+zombie that ends up hunting from **outside** (beside a window, looking in)
+is sent to that window to come in properly, and one that stands still
+hunting for 10 seconds with nobody in reach goes back and comes again from
+a spawn. A
 zombie at the boards **swipes through the gap**, boards up or not, at
 anyone standing right behind the window on the inside (within about 4
 studs): its swing, its bite sound and its melee damage (40), every 1.4

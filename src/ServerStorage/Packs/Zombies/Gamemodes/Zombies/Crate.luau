@@ -88,7 +88,7 @@ function Crate.new(map, env, cfg)
 		local spot = { inst = inst, look = snapshot(inst), cost = tonumber(inst:GetAttribute("Cost")) }
 		table.insert(c.spots, spot)
 		if inst:GetAttribute("Start") == true and not c.start then c.start = spot end
-		env.useable(inst, "Open", "the Mystery Crate", false, 0.5)
+		env.useable(inst, "Open", "the Mystery Crate", false, 0.25)
 	end
 	if #c.spots == 0 then return c end
 	c.start = c.start or c.spots[math.random(1, #c.spots)]
