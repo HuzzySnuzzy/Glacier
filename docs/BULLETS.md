@@ -742,6 +742,33 @@ never crack or whiz. A far crack falls back to the medium one, a close one
 to the medium one, and the medium one to the whiz, if their sounds will
 not load.
 
+## Special weapons
+
+What a weapon does besides its round (server `Specials`, drawn by every
+screen's `Player/SpecialFX`), each a table on its module:
+
+```lua
+-- LIGHTNING that jumps from the body it hits to the next nearest one in
+-- sight of it, `hops` times, each within `range` studs of the last and
+-- doing `falloff` of the hit before (the first: `damage`, else the hit's).
+chain = { hops = 4, range = 12, falloff = 0.8, damage = nil, color = { 130, 220, 255 } },
+
+-- AN AIR BLAST in place of a round: everything in a cone `cone` degrees
+-- either side of the aim, out to `range` studs and in sight of the muzzle,
+-- is hit for the weapon's damage (`falloff` less at the far end) and thrown
+-- `push` studs a second away (and `lift` up). Your own screen draws it when
+-- you fire.
+blast = { cone = 25, range = 20, falloff = 0.6, push = 80, lift = 25, color = { 200, 230, 255 } },
+```
+
+A splash on impact is a `projectile` with an explosion, as a rocket has.
+Who can be hurt is Health's to say, as for any round: an NPC on your side
+never is, and other players only with `mp_friendlyfire` or on another team.
+`chain` works on hitscan rounds, flying rounds and projectiles alike.
+Zombies makes its special weapons from installed guns with these
+(docs/ZOMBIES.md, Special weapons); a gun made from one that was itself
+made (an upgraded special) keeps both sets of changes.
+
 ## Settings
 
 | Cvar | Default | |

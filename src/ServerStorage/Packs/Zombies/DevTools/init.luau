@@ -55,6 +55,8 @@ local state = {
 	soundsModule = nil,  -- the pack's Sounds module (nil until there is one)
 	sounds = nil,        -- its keys, as edited here
 	soundsDirty = false,
+	crateMap = nil,      -- whose crate list is being edited: nil every map's, else a map's (crate.maps)
+	newSpecial = "",     -- the name typed for a new special weapon
 }
 
 -- The upgraded shot as the pack ships it.
@@ -167,6 +169,8 @@ local function reload()
 	if d then
 		d.crate = type(d.crate) == "table" and d.crate or {}
 		d.crate.weapons = type(d.crate.weapons) == "table" and d.crate.weapons or {}
+		d.crate.maps = type(d.crate.maps) == "table" and d.crate.maps or {}
+		d.specials = type(d.specials) == "table" and d.specials or {}
 		d.upgrade = type(d.upgrade) == "table" and d.upgrade or {}
 		d.upgrade.boost = type(d.upgrade.boost) == "table" and d.upgrade.boost or {}
 		d.upgrade.weapons = type(d.upgrade.weapons) == "table" and d.upgrade.weapons or {}
@@ -580,33 +584,159 @@ function ZombiesTab.Render(body, ctx)
 		end, { width = 240, left = true, active = on })
 	end
 	UI.Label(crate, "Upgraded: a quarter as often as their own gun -- another weapon (Upgrader \"becomes\") or the gun made better. A gun another one becomes (the Hellock, the Flintlock's) is left out of the crate unless ticked here. The host can change all of this in the lobby (MYSTERY CRATE).", { small = true, dim = true })
+	-- WHOSE LIST: every map's (crate.weapons), or one map's own (crate.maps),
+	-- used instead on that map.
+	local zmaps = {}
+	for _, entry in ipairs(Maps.List()) do
+		local short = string.match(entry.map.Name, "^Zombies_(.+)$")
+		if short then table.insert(zmaps, short) end
+	end
+	for key in pairs(d.crate.maps) do
+		local seen = false
+		for _, k in ipairs(zmaps) do if string.lower(k) == string.lower(tostring(key)) then seen = true end end
+		if not seen then table.insert(zmaps, tostring(key)) end
+	end
+	table.sort(zmaps)
+	local whose = UI.Row(crate)
+	UI.Button(whose, "Every map", function()
+		state.crateMap = nil
+		ctx.rebuild()
+	end, { width = 90, active = state.crateMap == nil })
+	for _, short in ipairs(zmaps) do
+		local own = d.crate.maps[entryKey(d.crate.maps, short)]
+		UI.Button(whose, short .. ((type(own) == "table" and next(own) ~= nil) and " *" or ""), function()
+			state.crateMap = short
+			ctx.rebuild()
+		end, { width = 90, active = state.crateMap == short })
+	end
+	local list
+	if state.crateMap then
+		local mk = entryKey(d.crate.maps, state.crateMap)
+		d.crate.maps[mk] = type(d.crate.maps[mk]) == "table" and d.crate.maps[mk] or {}
+		list = d.crate.maps[mk]
+	else
+		list = d.crate.weapons
+	end
 	local ticked = 0
-	for _ in pairs(d.crate.weapons) do ticked = ticked + 1 end
-	UI.Label(crate, ticked == 0 and "Nothing ticked: every installed gun, the same." or
-		"In it, and how often (a bigger number comes up more):", { small = true, dim = true })
+	for _ in pairs(list) do ticked = ticked + 1 end
+	if state.crateMap then
+		UI.Label(crate, ticked == 0 and ("Nothing ticked: " .. state.crateMap .. " uses every map's list.") or
+			(state.crateMap .. "'s own list (instead of every map's), and how often:"), { small = true, dim = true })
+	else
+		UI.Label(crate, ticked == 0 and "Nothing ticked: every installed gun, the same." or
+			"In it, and how often (a bigger number comes up more):", { small = true, dim = true })
+	end
+	-- The guns, and the special weapons (made in the game from a gun).
+	local choices = {}
+	for _, g in ipairs(guns) do table.insert(choices, { name = g.name, label = g.label }) end
+	local specialNames = {}
+	for k in pairs(d.specials) do table.insert(specialNames, k) end
+	table.sort(specialNames)
+	for _, k in ipairs(specialNames) do
+		local e = d.specials[k]
+		local shown = (type(e) == "table" and type(e.name) == "string" and e.name ~= "") and e.name or k
+		table.insert(choices, { name = k, label = shown .. " (special)" })
+	end
 	local quick = UI.Row(crate)
 	UI.Button(quick, "All in", function()
-		for _, g in ipairs(guns) do d.crate.weapons[g.name] = d.crate.weapons[g.name] or 1 end
+		for _, g in ipairs(choices) do list[g.name] = list[g.name] or 1 end
 		changed(ctx)
 	end, { width = 70 })
 	UI.Button(quick, "Clear", function()
-		d.crate.weapons = {}
+		for k in pairs(list) do list[k] = nil end
 		changed(ctx)
 	end, { width = 70 })
-	for _, g in ipairs(guns) do
-		local key = entryKey(d.crate.weapons, g.name)
-		local weight = tonumber(d.crate.weapons[key])
+	for _, g in ipairs(choices) do
+		local key = entryKey(list, g.name)
+		local weight = tonumber(list[key])
 		local row = UI.Row(crate)
 		UI.Button(row, (weight and "[x] " or "[  ] ") .. g.label, function()
-			if weight then d.crate.weapons[key] = nil else d.crate.weapons[g.name] = 1 end
+			if weight then list[key] = nil else list[g.name] = 1 end
 			changed(ctx)
 		end, { width = 190, left = true, active = weight ~= nil })
 		if weight then
 			numberBox(row, weight, 44, function(v)
-				d.crate.weapons[key] = (v and v > 0) and v or nil
+				list[key] = (v and v > 0) and v or nil
 			end, ctx)
 		end
 	end
+
+	-- ---- special weapons ----
+	local sp = UI.Section(body, "Special weapons", true)
+	UI.Label(sp, "Each is made when a game starts from a gun that is installed, and looks like it. Only the Mystery Crate gives them, less often than a gun, and one at a time each. Chain: lightning jumps from the body it hits on to the next. Blast: a cone of force out of the muzzle instead of a round.", { small = true, dim = true })
+	labelled(sp, "How often (0-1)", d.crate.specials or 0.25, function(v) d.crate.specials = v end, ctx)
+	for _, key in ipairs(specialNames) do
+		local e = d.specials[key]
+		if type(e) == "table" then
+			e.set = type(e.set) == "table" and e.set or {}
+			local head = UI.Row(sp)
+			UI.Label(head, key, { width = UDim.new(0, 150) })
+			UI.Button(head, "Remove", function()
+				d.specials[key] = nil
+				changed(ctx)
+			end, { width = 80 })
+			local function textRow(label, value, set)
+				local row = UI.Row(sp)
+				UI.Label(row, label, { width = UDim.new(0, 150) })
+				local box = UI.TextBox(row, "", UDim.new(0, 140))
+				box.Text = tostring(value or "")
+				box.FocusLost:Connect(function()
+					set(string.match(box.Text, "^%s*(.-)%s*$"))
+					changed(ctx)
+				end)
+			end
+			textRow("Made from (a gun)", e.base, function(v) e.base = v end)
+			textRow("Its name", e.name, function(v) e.name = (v ~= "" and v) or nil end)
+			local kind = (type(e.set.chain) == "table" and "chain") or (type(e.set.blast) == "table" and "blast") or "none"
+			local kinds = UI.Row(sp)
+			UI.Label(kinds, "What it does", { width = UDim.new(0, 150) })
+			for _, k in ipairs({ "chain", "blast", "none" }) do
+				UI.Button(kinds, k, function()
+					e.set.chain, e.set.blast = nil, nil
+					if k == "chain" then
+						e.set.chain = { hops = 4, range = 12, falloff = 0.8 }
+					elseif k == "blast" then
+						e.set.blast = { cone = 25, range = 20, falloff = 0.6, push = 80, lift = 25 }
+					end
+					changed(ctx)
+				end, { width = 60, active = kind == k })
+			end
+			labelled(sp, "Damage", e.set.damage, function(v) e.set.damage = v end, ctx)
+			labelled(sp, "Magazine", e.set.magSize, function(v) e.set.magSize = v end, ctx)
+			labelled(sp, "Fire rate (a minute)", e.set.fireRate, function(v) e.set.fireRate = v end, ctx)
+			labelled(sp, "Reload (s)", e.set.reloadTime, function(v) e.set.reloadTime = v end, ctx)
+			if kind == "chain" then
+				local c = e.set.chain
+				labelled(sp, "Jumps", c.hops, function(v) c.hops = v end, ctx)
+				labelled(sp, "Jump reach (studs)", c.range, function(v) c.range = v end, ctx)
+				labelled(sp, "Each jump keeps (x)", c.falloff, function(v) c.falloff = v end, ctx)
+			elseif kind == "blast" then
+				local b = e.set.blast
+				labelled(sp, "Cone (degrees)", b.cone, function(v) b.cone = v end, ctx)
+				labelled(sp, "Reach (studs)", b.range, function(v) b.range = v end, ctx)
+				labelled(sp, "Throw (studs/s)", b.push, function(v) b.push = v end, ctx)
+			end
+		end
+	end
+	local addRow = UI.Row(sp)
+	local nameBox = UI.TextBox(addRow, "New_Special", UDim.new(0, 150))
+	nameBox.Text = state.newSpecial or ""
+	nameBox.FocusLost:Connect(function() state.newSpecial = nameBox.Text end)
+	UI.Button(addRow, "Add a special weapon", function()
+		local name = string.gsub(string.match(nameBox.Text, "^%s*(.-)%s*$") or "", "[^%w_]", "_")
+		if name == "" then name = "Special_" .. tostring(#specialNames + 1) end
+		if d.specials[name] then
+			ctx.setStatus(name .. " is already one", true)
+			return
+		end
+		d.specials[name] = {
+			base = (guns[1] and guns[1].name) or "USP",
+			name = string.gsub(name, "_", " "),
+			set = { damage = 150, chain = { hops = 4, range = 12, falloff = 0.8 } },
+		}
+		state.newSpecial = ""
+		changed(ctx)
+	end, { width = 170 })
 
 	-- ---- the Upgrader ----
 	local up = UI.Section(body, "Upgrader", true)
@@ -885,6 +1015,127 @@ function ZombiesTab.Render(body, ctx)
 		Selection:Set(ups)
 		ctx.setStatus(("%d selected"):format(#ups))
 	end, { width = 140 })
+
+	local traps, pads = tagged("ZombieTrap"), tagged("ZombieTeleporter")
+	UI.Label(map, ("%d trap%s, %d teleporter%s. A trap is a handle (ZombieTrap) and trigger zones with the same Trap name; a teleporter is a pad, a mainframe, where it sends you and the scene's camera, all with the same Teleporter name. Their settings are attributes on the handle and the pad."):format(
+		#traps, #traps == 1 and "" or "s", #pads, #pads == 1 and "" or "s"), { small = true, dim = true })
+	local r3 = UI.Row(map)
+	UI.Button(r3, "Add a trap", function() ZombiesTab.PlaceTrap(ctx) end, { width = 140 })
+	UI.Button(r3, "Add a teleporter", function() ZombiesTab.PlaceTeleporter(ctx) end, { width = 140 })
+	local r4 = UI.Row(map)
+	UI.Button(r4, "Select traps", function()
+		Selection:Set(traps)
+		ctx.setStatus(("%d selected"):format(#traps))
+	end, { width = 140 })
+	UI.Button(r4, "Select teleporters", function()
+		Selection:Set(pads)
+		ctx.setStatus(("%d selected"):format(#pads))
+	end, { width = 140 })
+end
+
+-- A box part, anchored, put down `at` (its bottom there).
+local function box(name, size, colour, material, at, parent)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.Color = colour
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.CFrame = CFrame.new(at + Vector3.new(0, size.Y / 2, 0))
+	p.Parent = parent
+	return p
+end
+
+-- A name no other one of `tag` has: "Trap", "Trap2", ...
+local function freeName(tag, attr, base)
+	local used = {}
+	for _, inst in ipairs(CollectionService:GetTagged(tag)) do used[tostring(inst:GetAttribute(attr) or base)] = true end
+	if not used[base] then return base end
+	local i = 2
+	while used[base .. i] do i = i + 1 end
+	return base .. i
+end
+
+-- A TRAP where the camera looks: its handle on the wall side, and a zone
+-- (an engine trigger) in front of it with the same name.
+function ZombiesTab.PlaceTrap(ctx)
+	local made = {}
+	local ok, why = History.Record("Glacier: add a trap", function()
+		local at = lookPoint()
+		local parent = parentFor()
+		local name = freeName("ZombieTrap", "Trap", "Trap")
+		local handle = box("TrapHandle_" .. name, Vector3.new(1.5, 3, 1), Color3.fromRGB(60, 64, 80),
+			Enum.Material.DiamondPlate, at, parent)
+		handle:SetAttribute("Trap", name)
+		handle:SetAttribute("Cost", 1000)
+		handle:SetAttribute("Duration", 25)
+		handle:SetAttribute("Cooldown", 60)
+		handle:SetAttribute("Power", true)
+		handle:SetAttribute("HurtPerSecond", 40)
+		handle:SetAttribute("Kind", "electric")
+		CollectionService:AddTag(handle, "ZombieTrap")
+		local zone = box("TrapZone_" .. name, Vector3.new(10, 8, 6), Color3.fromRGB(90, 170, 255),
+			Enum.Material.ForceField, at + Vector3.new(0, 0, -6), parent)
+		zone.Transparency = 0.6
+		zone.CanCollide = false
+		zone:SetAttribute("Trap", name)
+		zone:SetAttribute("TriggerFor", "all")
+		zone:SetAttribute("TriggerEnabled", false)
+		CollectionService:AddTag(zone, "Trigger")
+		made = { handle, zone }
+	end)
+	if ok then
+		Selection:Set(made)
+		ctx.setStatus("Put down a trap's handle and one zone -- add more zones with the same Trap name")
+	else
+		ctx.setStatus("Could not put it down: " .. tostring(why), true)
+	end
+end
+
+-- A TELEPORTER where the camera looks: the pad, the mainframe a little way
+-- off, where it sends you further on, and the scene's camera looking at it.
+function ZombiesTab.PlaceTeleporter(ctx)
+	local made = {}
+	local ok, why = History.Record("Glacier: add a teleporter", function()
+		local at = lookPoint()
+		local parent = parentFor()
+		local name = freeName("ZombieTeleporter", "Teleporter", "Teleporter")
+		local pad = box("TeleportPad_" .. name, Vector3.new(8, 0.6, 8), Color3.fromRGB(80, 90, 110),
+			Enum.Material.DiamondPlate, at, parent)
+		pad:SetAttribute("Teleporter", name)
+		pad:SetAttribute("Cost", 1500)
+		pad:SetAttribute("Power", true)
+		pad:SetAttribute("LinkTime", 30)
+		pad:SetAttribute("Duration", 25)
+		pad:SetAttribute("Cooldown", 60)
+		pad:SetAttribute("Radius", 6)
+		pad:SetAttribute("SceneTime", 2.5)
+		CollectionService:AddTag(pad, "ZombieTeleporter")
+		local main = box("Mainframe_" .. name, Vector3.new(4, 6, 2), Color3.fromRGB(50, 56, 70),
+			Enum.Material.Metal, at + Vector3.new(14, 0, 0), parent)
+		main:SetAttribute("Teleporter", name)
+		CollectionService:AddTag(main, "ZombieMainframe")
+		local dest = box("TeleportDest_" .. name, Vector3.new(4, 0.4, 4), Color3.fromRGB(120, 200, 255),
+			Enum.Material.Neon, at + Vector3.new(0, 0, -40), parent)
+		dest:SetAttribute("Teleporter", name)
+		dest.CanCollide = false
+		CollectionService:AddTag(dest, "ZombieTeleportDest")
+		local cam = box("TeleportCamera_" .. name, Vector3.new(1, 1, 2), Color3.fromRGB(255, 214, 90),
+			Enum.Material.Neon, at + Vector3.new(-12, 8, -12), parent)
+		cam.CFrame = CFrame.lookAt(cam.Position, at + Vector3.new(0, 2, 0))
+		cam.Transparency = 0.5
+		cam.CanCollide = false
+		cam:SetAttribute("Teleporter", name)
+		CollectionService:AddTag(cam, "ZombieTeleportCamera")
+		made = { pad, main, dest, cam }
+	end)
+	if ok then
+		Selection:Set(made)
+		ctx.setStatus("Put down a teleporter: the pad, its mainframe, where it sends you and the scene's camera (it looks out of its front)")
+	else
+		ctx.setStatus("Could not put it down: " .. tostring(why), true)
+	end
 end
 
 return ZombiesTab

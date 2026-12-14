@@ -102,6 +102,14 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
 - **Melee** (V, R3 on a controller) does 150 here, so a zombie
   dies to one swing on round 1, two on round 2, three on round 3.
+- **Crawlers.** Shoot a zombie's legs enough (40% of its health taken in
+  them, `sv_zombies_crawler_legs`) or catch it in a blast it lives through
+  (half the time, `sv_zombies_crawler_blast`), and its legs are gone: it
+  drops face down and drags itself at you at 4 studs a second
+  (`sv_zombies_crawler_speed`), with your prone animations, blood under
+  its hips. It still bites, and it still climbs in at a window. Keep the
+  last one of a round crawling about while you go shopping, as you would
+  in the classics. `sv_zombies_crawlers` 0 turns them off.
 - **Going down.** With a teammate (another player, or the companion below),
   a lethal hit puts you **down** instead: you lie on your back with your
   gun and crawl, the zombies leave you be, and you lose your perks. A red
@@ -126,6 +134,11 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   (`sv_zombies_regen`).
 - **Grenades.** You start each life with two dev nades (G throws one),
   topped up to two at each break.
+- **Game over** shows everyone the end screen: GAME OVER, the rounds you
+  survived, and every player's and soldier's tally -- points earned, kills,
+  headshots, downs, revives -- best score first, your own row lit. Under it,
+  the best round on this map, kept in the host's world save, with NEW BEST
+  when you beat it. It goes when the lobby (or the next game) comes up.
 
 ## The companion
 
@@ -306,6 +319,26 @@ kind: up again where they fell.)
   to find it by. After 4 goes it may move on (a 1 in 4 chance each go):
   your points come back, it vanishes, and it turns up at another of its
   places, beam and all.
+- **Special weapons** come only from the Mystery Crate, less often than
+  a gun (`crate.specials`, a quarter as often), and you carry one at a time
+  (the crate won't give you another while you have one). Two come with the
+  pack, made when a game starts from guns the Base pack has, so they look
+  like them:
+  - **Arc Pistol** (from the USP): a hit sends lightning jumping on to the
+    next zombie in sight, and the next -- five jumps, 14 studs each, each
+    doing 80% of the last.
+  - **Gale Cannon** (from the M4A1): no bullet -- a cone of force 28 degrees
+    either side, 24 studs long, that hits everything in it for 1500 (less at
+    the far end) and throws what lives through it back.
+
+  Make your own in Dev Tools (Special weapons, below), or give any gun
+  module `special = true`. What a special weapon can do is the engine's
+  (`chain`, `blast`, or a `projectile` with an explosion for a splash on
+  impact): see docs/BULLETS.md, Special weapons. The Upgrader takes them
+  too (Arc Pistol Mk II keeps its lightning).
+- **Each map its own crate.** Loot's `crate.maps` gives a map a list of its
+  own, used instead of `crate.weapons` on that map (Dev Tools: pick the map
+  above the crate's gun list).
 - **The Upgrader** (5000, needs the power). Hold use with a gun in your
   hands: it takes the gun, works on it for 4 seconds, and hands back the
   upgraded one in the same slot, full. Upgraded means one of two things:
@@ -327,6 +360,50 @@ kind: up again where they fell.)
   each a sound key, or an id (you hear an id; everyone else hears
   `fire_upgraded`, unless it is made a key, as Dev Tools does). A gun that
   becomes another weapon fires as that weapon does.
+
+### Traps
+
+A **trap** is a handle on a wall (`ZombieTrap`) and the floor it covers:
+trigger zones (the engine's `Trigger` parts, invisible in play) with the
+same `Trap` name. Hold use on the handle and pay (1000; needs the power):
+for 25 seconds every zombie that walks into a zone dies -- nobody's kill,
+no points, as in the classics -- and a player or a soldier in one takes 40
+a second. Then it rests for 60 seconds. Electric ones throw sparks and blue
+light over their zones while they run; `Kind` "fire" throws flames.
+Everything is an attribute on the handle (`Cost`, `Duration`, `Cooldown`,
+`Power`, `HurtPerSecond`, `Kind`). A zone is any trigger: put down more
+than one with the same `Trap` name for a longer stretch.
+
+The Depot's is in the yard: the handle on the north fence, east of the
+north window; the zone is the floor just inside that window, over a metal
+grate.
+
+### The teleporter
+
+A **teleporter** is a pad (`ZombieTeleporter`) and three things with the
+same `Teleporter` name: a **mainframe** (`ZombieMainframe`) where it's
+linked, where it **sends you** (`ZombieTeleportDest`, facing the way it
+faces; more than one and you spread over them), and the **scene's
+camera** (`ZombieTeleportCamera`).
+
+1. **Link it.** With the power on, hold use on the pad: you have
+   `LinkTime` (30) seconds to reach the mainframe and hold use there. Miss
+   it and the link times out -- try again. (A teleporter with no mainframe
+   starts linked.) Linked, it stays linked for the game.
+2. **Go.** Hold use on the pad and pay (1500). It warms up for 3 seconds:
+   everyone standing on it (within `Radius`, 6 studs) goes. The screen
+   flashes white and everyone going sees the scene -- the view from the
+   camera part, out of its front, for `SceneTime` (2.5 s) -- while they're
+   moved; then they're there. Set the camera up to look at something worth
+   seeing.
+3. **Back.** After `Duration` (25 s) another flash and a short look at the
+   pad, and they're back on it. It rests for `Cooldown` (60 s).
+
+`Reward` "powerup" leaves a power-up waiting where you arrive. On the
+Depot, the pad is in the workshop and the mainframe in storage, by the
+lake door: a run across the map, so open the doors first. It sends you to
+a sealed room off the map (lit blue, a power-up waiting), with the camera
+in its corner.
 
 ### Power-ups
 
@@ -365,6 +442,15 @@ place, they aren't there):
   come out too (`upgraded`, off by default), and each gun in it with a
   weight (how often it comes up against the rest). Tick none and it holds
   every installed gun, the same. The host can change both in the lobby.
+  **Every map / Depot / ...** above the list picks whose list you're
+  editing: every map's, or one map's own (used instead on that map; a `*`
+  marks a map that has one). The special weapons are in the list too.
+- **Special weapons:** how often they come out (against a gun), and each:
+  the gun it's **made from**, **its name**, **what it does** (chain,
+  blast or none) and its numbers -- damage, magazine, fire rate, reload,
+  and the jumps, jump reach and how much each jump keeps (chain) or the
+  cone, reach and throw (blast). **Add a special weapon** starts a new one
+  with lightning.
 - **Upgrader:** its cost, the name it adds (" Mk II"), how much better every
   gun gets (times each number: damage, magazine, reserve, fire rate, reload
   times, blast damage), and per gun: **becomes** another weapon's name, or
@@ -395,9 +481,13 @@ place, they aren't there):
   and put its new id here.
   `tools/art/perk_icons.py` draws them (another seed, another arrangement
   of the ice; `node tools/art/render.js` makes the PNGs).
-- **On the map:** put down a crate place or an upgrader where the camera
-  looks (into the selected folder, or the map being edited), and select the
-  ones there.
+- **On the map:** put down a crate place, an upgrader, a **trap** (its
+  handle and one zone, linked by a new name) or a **teleporter** (the pad,
+  a mainframe beside it, where it sends you and the scene's camera looking
+  at the pad -- all with a new name; move them where they belong) where the
+  camera looks (into the selected folder, or the map being edited), and
+  select the ones there. Their settings are attributes on the trap's
+  handle and the teleporter's pad (the Tag tab lists them).
 
 Save writes the file (one Ctrl+Z). It's read when a game of Zombies starts.
 
@@ -472,6 +562,11 @@ with its attributes (the pack's `MapTags`):
 | `ZombieLight` | lights that come on with the power | |
 | `ZombieCrate` | a place the Mystery Crate can be | `Start` (where it starts; else any), `Cost` |
 | `ZombieUpgrader` | the Upgrader | `Cost` (5000), `Power` (waits for the power) |
+| `ZombieTrap` | a trap's handle; its zones are `Trigger` parts with the same `Trap` | `Trap`, `Cost` (1000), `Duration` (25), `Cooldown` (60), `Power`, `HurtPerSecond` (40), `Kind` (electric, fire) |
+| `ZombieTeleporter` | a teleporter's pad | `Teleporter` (its name), `Cost` (1500), `Power`, `LinkTime` (30), `Warmup` (3), `Radius` (6), `SceneTime` (2.5), `Duration` (25), `Cooldown` (60), `Reward` |
+| `ZombieMainframe` | where a teleporter is linked (none: linked from the start) | `Teleporter` |
+| `ZombieTeleportDest` | where a teleporter sends you | `Teleporter` |
+| `ZombieTeleportCamera` | the teleport's scene: seen from here, out of its front | `Teleporter` |
 | `ZombieEgg` | one thing to do for the map's easter egg (below) | `Step`, `Action`, and the rest below |
 | `ZombieEggReward` | what the easter egg gives, once it is done | `Points`, `Perks`, `Weapon`, `Label`, `Hint` |
 
@@ -594,6 +689,10 @@ named `Egg...`, to replace with your own models.
 | `sv_zombies_bleedout` | 30 | seconds down before you bleed out |
 | `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
 | `sv_zombies_secondwind_time` | 45 | seconds your double has to revive your body (Second Wind) |
+| `sv_zombies_crawlers` | true | zombies lose their legs (shot away, blown off) and crawl on |
+| `sv_zombies_crawler_legs` | 0.4 | the share of a zombie's health taken in the legs that takes them off |
+| `sv_zombies_crawler_blast` | 0.5 | the chance a blast it lives through takes its legs |
+| `sv_zombies_crawler_speed` | 4 | studs a second a crawler drags itself |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |

@@ -146,6 +146,13 @@ return {
 Inside means the middle of their body is in the box, as it is rotated.
 `trigger_list` shows every trigger and who is in it.
 
+**From a pack**, without a Behavior in each: `Glacier.On("Triggered",
+fn(trigger, who, hook, kind, dt))` hears every trigger -- `hook` is
+`OnEnter`, `OnStay` (each step) or `OnLeave`, `who` a Player or an NPC's
+model, `kind` `player` or `npc`. Zombies' traps are triggers this way: the
+mode turns `TriggerEnabled` on while a trap runs and kills what it hears
+about.
+
 ## Making them in Studio
 
 Glacier Dev Tools, **Tag** tab, **CREATE**:

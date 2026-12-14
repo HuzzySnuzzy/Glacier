@@ -13765,6 +13765,945 @@
     "Cost": 5000,
     "Power": true
    }
+  },
+  {
+   "name": "TrapHandle_Yard",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1.5,
+     3,
+     0.6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       62,
+       3.5,
+       -31.2
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2353,
+     0.251,
+     0.3137
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieTrap"
+     ]
+    }
+   },
+   "attributes": {
+    "Trap": "YardTrap",
+    "Cost": 1000,
+    "Duration": 25,
+    "Cooldown": 60,
+    "Power": true,
+    "HurtPerSecond": 40,
+    "Kind": "electric"
+   }
+  },
+  {
+   "name": "TrapZone_Yard",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     12,
+     8,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52,
+       4,
+       -26
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.6667,
+     1.0
+    ],
+    "Material": "ForceField",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "Trigger"
+     ]
+    },
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "Transparency": 1,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Trap": "YardTrap",
+    "TriggerFor": "all",
+    "TriggerEnabled": false
+   }
+  },
+  {
+   "name": "Yard_TrapGrate",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     12,
+     0.1,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52,
+       0.08,
+       -26
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2745,
+     0.2902,
+     0.3216
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "TeleportPad_Depot",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     8,
+     0.4,
+     8
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       108,
+       0.25,
+       -4
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3137,
+     0.3529,
+     0.4314
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieTeleporter"
+     ]
+    }
+   },
+   "attributes": {
+    "Teleporter": "Depot",
+    "Cost": 1500,
+    "Power": true,
+    "LinkTime": 30,
+    "Warmup": 3,
+    "Radius": 6,
+    "SceneTime": 2.5,
+    "Duration": 25,
+    "Cooldown": 60,
+    "Reward": "powerup"
+   }
+  },
+  {
+   "name": "TeleportPad_DepotRing",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6.5,
+     0.05,
+     6.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       108,
+       0.47,
+       -4
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.7843,
+     1.0
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CastShadow": false,
+    "Transparency": 0.4
+   }
+  },
+  {
+   "name": "Mainframe_Depot",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     6,
+     2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       10,
+       3,
+       46.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1961,
+     0.2196,
+     0.2745
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieMainframe"
+     ]
+    }
+   },
+   "attributes": {
+    "Teleporter": "Depot"
+   }
+  },
+  {
+   "name": "Mainframe_DepotScreen",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     3,
+     2,
+     0.1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       10,
+       4,
+       45.45
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.7843,
+     1.0
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Bonus_Floor",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     28,
+     1,
+     28
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       300,
+       -0.45,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1569,
+     0.1725,
+     0.2196
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Bonus_Roof",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     30,
+     1,
+     30
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       300,
+       12.5,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1176,
+     0.1255,
+     0.1569
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Bonus_WallN",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     30,
+     12,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       300,
+       6,
+       -54.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1412,
+     0.1569,
+     0.2039
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Bonus_WallS",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     30,
+     12,
+     1
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       300,
+       6,
+       -25.5
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1412,
+     0.1569,
+     0.2039
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Bonus_WallW",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     12,
+     28
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       285.5,
+       6,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1412,
+     0.1569,
+     0.2039
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Bonus_WallE",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     12,
+     28
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       314.5,
+       6,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.1412,
+     0.1569,
+     0.2039
+    ],
+    "Material": "Concrete",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Bonus_Strip1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.2,
+     0.4,
+     26
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       286.1,
+       6,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.7843,
+     1.0
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Bonus_Strip2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.2,
+     0.4,
+     26
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       313.9,
+       6,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.7843,
+     1.0
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Bonus_Lamp",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     0.3,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       300,
+       11.8,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.7843,
+     0.902,
+     1.0
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "children": [
+    {
+     "name": "Light",
+     "className": "PointLight",
+     "properties": {
+      "Brightness": 2,
+      "Range": 32,
+      "Color": [
+       0.7,
+       0.85,
+       1.0
+      ],
+      "Shadows": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "TeleportDest_Depot",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     6,
+     0.4,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       300,
+       0.25,
+       -34
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.7843,
+     1.0
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieTeleportDest"
+     ]
+    },
+    "CanCollide": false,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Teleporter": "Depot"
+   }
+  },
+  {
+   "name": "TeleportCamera_Depot",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     1,
+     1,
+     2
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       289,
+       8,
+       -51
+      ],
+      "orientation": [
+       [
+        -0.83957,
+        0.15434,
+        -0.52087
+       ],
+       [
+        0.0,
+        0.95879,
+        0.28411
+       ],
+       [
+        0.54325,
+        0.23853,
+        -0.80497
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.8392,
+     0.3529
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Tags": {
+     "Tags": [
+      "ZombieTeleportCamera"
+     ]
+    },
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "Transparency": 1,
+    "CastShadow": false
+   },
+   "attributes": {
+    "Teleporter": "Depot"
+   }
   }
  ],
  "attributes": {

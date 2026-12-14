@@ -319,6 +319,16 @@ target it searches where they were last seen for `memory` seconds.
   side rather than the middle, and steps out when the middle comes within
   60% of it -- a companion kept on a player stays a few steps off them.
 - `Glacier.ArmNPC(model, class)` puts a new gun in its hands, loaded.
+- `Glacier.CrawlNPC(model, on, speed, legless)` puts it face down,
+  dragging itself along at `speed` (4): drawn with the prone animations
+  (`Prone`, `ProneMove`; its kind's own, else the defaults), its root tipped
+  so its hit boxes lie down too, never jumping. `legless` (unless false)
+  hides its legs, and anything worn on them, and shots stop hitting them;
+  blood splashes under its hips. Zombies' crawlers. (A client whose prone
+  animation lays the body down itself stands the root back up, so it
+  doesn't lie down twice.)
+- An air blast (`Specials`) throws an NPC with `Registry.NPC.Push(model,
+  velocity)`: off its feet, carried on by its own fall.
 - `Glacier.SpareNPC(model, target, on)` has it leave `target` (a player or
   an NPC's body) be: never its target, even when hurt by it. Zombies' companion
   spares each round's last zombie this way.
