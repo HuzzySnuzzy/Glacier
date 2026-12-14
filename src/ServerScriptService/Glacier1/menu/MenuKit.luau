@@ -1349,6 +1349,10 @@ end
 -- opts.fit: shrink the panel (never grow it) to fit the screen with a margin,
 -- and keep fitting it while it is open and the window changes size. A panel
 -- built for a monitor is otherwise cut off on a laptop and unusable on a phone.
+-- opts.full: the panel IS the screen, edge to edge. Laid out for a screen of
+-- width x height, and scaled to the real one (bigger on a big screen,
+-- smaller on a small one, never past half or one and a half): its size is
+-- set to the screen over that scale, so once scaled it covers it exactly.
 function MenuKit.Overlay(parent, width, height, opts)
 	local C = MenuKit.C
 	opts = opts or {}
@@ -1389,6 +1393,11 @@ function MenuKit.Overlay(parent, width, height, opts)
 	local closing = false
 
 	local function baseScale()
+		if opts.full then
+			local size = parent.AbsoluteSize
+			if size.X <= 0 or size.Y <= 0 then return 1 end
+			return math.clamp(math.min(size.X / width, size.Y / height), 0.5, 1.5)
+		end
 		if not opts.fit then return 1 end
 		local size = parent.AbsoluteSize
 		if size.X <= 0 or size.Y <= 0 then return 1 end
@@ -1405,9 +1414,19 @@ function MenuKit.Overlay(parent, width, height, opts)
 		return group
 	end
 
-	if opts.fit then
+	-- The panel's own size: the screen over the scale, when it is the screen.
+	local function sizeFor(base)
+		if opts.full then return UDim2.fromScale(1 / base, 1 / base) end
+		return UDim2.fromOffset(width, height)
+	end
+
+	if opts.fit or opts.full then
 		parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			if scrim.Visible and not closing then scaleOf().Scale = baseScale() end
+			if scrim.Visible and not closing then
+				local base = baseScale()
+				scaleOf().Scale = base
+				panel.Size = sizeFor(base)
+			end
 		end)
 	end
 
@@ -1415,7 +1434,7 @@ function MenuKit.Overlay(parent, width, height, opts)
 		closing = false
 		scrim.Visible = true
 		scrim.BackgroundTransparency = 1
-		panel.Size = UDim2.fromOffset(width, height)
+		panel.Size = sizeFor(baseScale())
 		panel.Position = UDim2.new(0.5, 0, 0.5, 18)
 
 		-- Scale rather than transparency, and only a little of it. Fading a

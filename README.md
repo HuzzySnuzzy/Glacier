@@ -431,8 +431,9 @@ and build turrets that shoot hostile NPCs. See
 
 ## Settings
 
-The Settings panel looks like a military shooter's front end: a dark
-screen over the blurred game, SETTINGS big at the top, the pages as tabs
+The Settings panel looks like a military shooter's front end: it fills the
+whole screen (laid out for 1280 x 760 and scaled to yours) over the blurred
+game, SETTINGS big at the top, the pages as tabs
 along a strip with arrows either side (the one you're on in orange; Q / E or
 LB / RB for the next), the settings down the page with their names in bold
 condensed capitals on the left and their values beside them -- ON / OFF and
@@ -442,7 +443,8 @@ depends on, or why it's locked), with its console name, value, default and
 range, a live readout where a number means more than it says (sensitivity as
 a turn per mouse step and its CS / Source equivalent, field of view side to
 side on your screen, interpolation against your ping), and a reset. Along
-the bottom, the keys: ESC Back, Q E Page, / Search, R Reset to default and
+the bottom, the keys: BACKSPACE Back (ESC too; Backspace still deletes while
+you type), Q E Page, / Search, R Reset to default and
 Reset page (B, LB RB, Y and X on a controller). Angled lines frame the top
 and bottom.
 

@@ -1,7 +1,8 @@
 -- LocalScript: menusettings
 -- ui = menu / Frame / Settings / menusettings
 --
--- THE SETTINGS PANEL, the way a military shooter's front end has it:
+-- THE SETTINGS PANEL, the way a military shooter's front end has it, filling
+-- the whole screen (laid out for 1280 x 760, scaled to the real one):
 --
 --   TITLE    SETTINGS, big, at the top; whether your settings are kept and
 --            how many you changed, and the search line, top left.
@@ -20,9 +21,9 @@
 --            where a number means more than it says (sensitivity as a turn
 --            per mouse step, field of view side to side on this screen);
 --            and Reset.
---   KEYS     along the bottom: Back, Page, Search, Reset to default, Reset
---            page -- each a button too, named for a controller when one is
---            in use.
+--   KEYS     along the bottom: Back (Backspace or Esc; B on a pad), Page,
+--            Search, Reset to default, Reset page -- each a button too,
+--            named for a controller when one is in use.
 --
 -- WHY IT CHANGED. The old panel had ten tabs along the top, its help hidden
 -- in hover tooltips that a controller could never open, a Debug tab that
@@ -187,11 +188,12 @@ end
 -- SHELL
 --=====================================================================
 
-local W, H = 1200, 720
-local MARGIN = 96                          -- the page's inset from either side
-local HEAD_H, DESC_H, FOOT_H = 150, 96, 52 -- title and tabs; what you are on; the keys
-local BODY_W = W - MARGIN * 2
-local MID_H = H - HEAD_H - DESC_H - FOOT_H
+-- FULL SCREEN, edge to edge: laid out for a 1280 x 760 screen and scaled to
+-- yours (MenuKit.Overlay's `full`), so it reads the same on a laptop and a
+-- big monitor. Everything below is placed from the edges.
+local W, H = 1280, 760
+local MARGIN = 120                         -- the page's inset from either side
+local HEAD_H, DESC_H, FOOT_H = 156, 100, 56 -- title and tabs; what you are on; the keys
 local ROW_H = 36
 local SLOT_W = 300
 
@@ -223,19 +225,22 @@ end
 
 -- The frame's top or bottom edge: a line across with its ends turned out at
 -- 45 degrees (up for the top, down for the bottom) and on to the sides.
-local function rail(parent, y, up)
-	local inset, rise = 48, 16
+-- (`y` pixels down from the top; `fromBottom`: up from the bottom instead.)
+local function rail(parent, y, up, fromBottom)
+	local inset, rise = 56, 16
 	local dy = up and -rise or rise
+	local sy = fromBottom and 1 or 0
+	if fromBottom then y = -y end
 	make("Frame", {
 		BackgroundColor3 = C.line, BorderSizePixel = 0, BackgroundTransparency = 0.2,
-		Position = UDim2.new(0, inset, 0, y), Size = UDim2.new(1, -inset * 2, 0, 2), Parent = parent,
+		Position = UDim2.new(0, inset, sy, y), Size = UDim2.new(1, -inset * 2, 0, 2), Parent = parent,
 	})
 	for _, side in ipairs({ -1, 1 }) do
 		local x = inset - rise / 2
 		make("Frame", {
 			BackgroundColor3 = C.line, BorderSizePixel = 0, BackgroundTransparency = 0.2,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = side < 0 and UDim2.new(0, x, 0, y + 1 + dy / 2) or UDim2.new(1, -x, 0, y + 1 + dy / 2),
+			Position = side < 0 and UDim2.new(0, x, sy, y + 1 + dy / 2) or UDim2.new(1, -x, sy, y + 1 + dy / 2),
 			Size = UDim2.fromOffset(math.sqrt(2) * rise + 2, 2),
 			Rotation = ((side < 0) == up) and 45 or -45,
 			Parent = parent,
@@ -243,7 +248,7 @@ local function rail(parent, y, up)
 		make("Frame", {
 			BackgroundColor3 = C.line, BorderSizePixel = 0, BackgroundTransparency = 0.2,
 			AnchorPoint = Vector2.new(side < 0 and 0 or 1, 0),
-			Position = side < 0 and UDim2.new(0, 0, 0, y + dy) or UDim2.new(1, 0, 0, y + dy),
+			Position = side < 0 and UDim2.new(0, 0, sy, y + dy) or UDim2.new(1, 0, sy, y + dy),
 			Size = UDim2.fromOffset(inset - rise, 2), Parent = parent,
 		})
 	end
@@ -253,7 +258,7 @@ end
 -- end of its bar ends outside the panel, and losing a page of settings to a
 -- stray click is the most irritating thing a settings menu can do. The scrim
 -- still swallows the click, so it does not reach the menu behind.
-local panel, openPanel, closePanel = Kit.Overlay(gui, W, H, { fit = true })
+local panel, openPanel, closePanel = Kit.Overlay(gui, W, H, { full = true })
 -- Dark, square, darker at the sides; the game (blurred by the menu) shows
 -- through the middle. Every control in it is drawn the "bars" way.
 panel:SetAttribute("KitTheme", "bars")
@@ -411,7 +416,8 @@ end
 do
 	UI.body = make("Frame", {
 		BackgroundTransparency = 1, ClipsDescendants = true,
-		Position = UDim2.fromOffset(MARGIN, HEAD_H), Size = UDim2.fromOffset(BODY_W, MID_H),
+		Position = UDim2.fromOffset(MARGIN, HEAD_H),
+		Size = UDim2.new(1, -MARGIN * 2, 1, -(HEAD_H + DESC_H + FOOT_H)),
 		Parent = panel,
 	})
 	UI.results = scroller(UI.body)
@@ -423,8 +429,8 @@ end
 -- and Reset.
 do
 	local desc = make("Frame", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(MARGIN, HEAD_H + MID_H),
-		Size = UDim2.fromOffset(BODY_W, DESC_H), Parent = panel,
+		BackgroundTransparency = 1, Position = UDim2.new(0, MARGIN, 1, -(DESC_H + FOOT_H)),
+		Size = UDim2.new(1, -MARGIN * 2, 0, DESC_H), Parent = panel,
 	})
 	hairline(desc, UDim2.new(), UDim2.new(1, 0, 0, 1))
 
@@ -528,7 +534,7 @@ do
 		Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, FOOT_H),
 		Parent = panel,
 	})
-	rail(panel, H - FOOT_H, false)
+	rail(panel, FOOT_H, false, true)
 
 	local function hint(parent, order)
 		local b = make("TextButton", {
@@ -2662,7 +2668,7 @@ UI.close.Activated:Connect(hide)
 local function key(name) return ('<font color="%s">%s</font>'):format(KEY_HEX, name) end
 local function paintTips()
 	local pad = Input and Input.UsingPad and Input.UsingPad()
-	UI.done.Text = (pad and key("B") or key("ESC")) .. " BACK"
+	UI.done.Text = (pad and key("B") or key("BACKSPACE")) .. " BACK"
 	UI.tabKey.Text = (pad and key("LB RB") or key("Q E")) .. " PAGE"
 	UI.searchKey.Text = (pad and key("Y") or key("/")) .. " SEARCH"
 	UI.resetKey.Text = (pad and key("X") or key("R")) .. " RESET TO DEFAULT"
@@ -2728,6 +2734,15 @@ local function showSettings()
 			end
 			local focused = UserInputService:GetFocusedTextBox()
 			if focused and focused ~= UI.search then return end
+			hide()
+			return
+		end
+
+		-- BACKSPACE is Back, like B on a pad: out of a search, then out of
+		-- the panel. Not while typing, where it deletes a letter as usual.
+		if kc == Enum.KeyCode.Backspace then
+			if UserInputService:GetFocusedTextBox() then return end
+			if S.searching then clearSearch() return end
 			hide()
 			return
 		end
