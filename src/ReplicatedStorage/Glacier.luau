@@ -757,6 +757,10 @@ function Glacier.CrawlNPC(model, on, speed, legless) return npcs("CrawlNPC").Cra
 -- A SWING: the NPC's Melee animation, played on every client, and nothing
 -- more -- the blow is the caller's to deal (Zombies' swipes through a window).
 function Glacier.SwingNPC(model) return npcs("SwingNPC").Swing(model) end
+-- RISING out of the ground: the NPC put `depth` studs (5) under where it
+-- stands and brought up over `seconds` (1.8), clawing its way out (posed on
+-- every screen). Zombies' dig spawns.
+function Glacier.RiseNPC(model, depth, seconds) return npcs("RiseNPC").Rise(model, depth, seconds) end
 -- STRANDED: seconds an NPC has stood lost -- it can't get to what it is
 -- after, and can't see it from anywhere it can reach -- or false.
 function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) end

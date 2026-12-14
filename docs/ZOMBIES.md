@@ -523,7 +523,10 @@ it is posed on every screen, with no animation to make (Player/BodyPose's
 acts): at the boards it claws at them, arms by turns, leaning in; for each
 board it reaches in with both hands and yanks it back, and the board comes
 off on the yank; over the sill it leans across, hands down, a knee up, legs
-over, and drops in. The Depot's windows have a waist-high sill to climb. A
+over, and drops in. The Depot's windows have a waist-high sill to climb.
+They come over **one at a time**: once a zombie starts its climb the
+window is taken for about two seconds, and the others crowd at the gap and
+wait their turn, so a pack bunched at one window spills in one by one. A
 zombie at the boards **swipes through the gap**, boards up or not, at
 anyone standing right behind the window on the inside (within about 4
 studs): its swing, its bite sound and its melee damage (40), every 1.4
@@ -584,7 +587,7 @@ with its attributes (the pack's `MapTags`):
 | Tag | What it is | Attributes |
 |---|---|---|
 | `spawn_any` | where players come in (the engine's) | |
-| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest) |
+| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here instead: inside the play space, no window) |
 | `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside | `Boards` (6), `Zone` |
 | `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost` |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it) |
@@ -634,7 +637,14 @@ lid over the top, so no jump, Super Jump or climb gets you out (rounds and
 zombies pass through them; UFO mode still flies through, as it's meant to).
 Windows stop players too.
 
-Every spawn names its window (`Window` on it) and has a wall in front of it
+**Dig spawns** (`ZombieSpawn` with `Dig` ticked) are the other kind: a
+zombie rises out of the ground there, clawing its way up over a couple of
+seconds in a puff of dirt, leaving a mound that fades, and comes straight
+for you, with no window to get through. They are used once their zone is
+open, like any spawn, and can sit in plain sight (that is the point). The
+Depot has three: in the Yard, and two by the Lake.
+
+Every window spawn names its window (`Window` on it) and has a wall in front of it
 (`Cover_...`), so zombies come out from behind cover, and a worn dirt path
 (`Path_...`, not solid) from the spawn round its wall to its window. It has
 other clips to try (invisible; Dev Tools' debug view draws them): a

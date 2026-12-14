@@ -320,15 +320,20 @@ target it searches where they were last seen for `memory` seconds.
   body leans over the sill, hands on it, a knee comes up, the legs go over
   and it drops down the far side -- as big a climb as the sill is high.
   A crawler just slides over.
+- `Glacier.RiseNPC(model, depth, seconds)` brings it up out of the ground
+  where it stands: it starts `depth` studs (5.5) under the floor and is
+  lifted to it over `seconds` (1.8), posed clawing its way out (the `Rise`
+  act). Effects (dirt, a mound) are the caller's; Zombies' dig spawns use it.
 
 **Acts** (Player/BodyPose): a piece of business posed over whatever a body
 is playing, read from its attributes. `PoseAct` names it -- `"Climb"` (the
-vault sets it) or `"Tear"` (clawing at boards, arms by turns) -- from
+vault sets it), `"Rise"` (RiseNPC sets it: arms reaching up and hauling)
+or `"Tear"` (clawing at boards, arms by turns) -- from
 `PoseActStart` (the server's time, `workspace:GetServerTimeNow()`). A
 `Tear` is given a PULL (both hands in, then yanked back) by setting
 `PoseActBeat` to the server's time, and a SWIPE (one arm up high, then down
-and across) by `PoseActSwipe`. A `Climb` runs `PoseActLength` seconds and
-is as big as `PoseActHeight` studs. Bodies in an act are not foot-planted.
+and across) by `PoseActSwipe`. A `Climb` or `Rise` runs `PoseActLength`
+seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-planted.
 
 - `Glacier.SetNPCHome(model, point, roam, keepOff)` moves where it keeps to
   with nothing else to do (its home, the middle of its roam), how far it

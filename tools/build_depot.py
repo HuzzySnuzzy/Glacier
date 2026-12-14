@@ -211,6 +211,13 @@ def window(name, axis, fixed, at, zone, out):
     return (fixed, at) if axis == "z" else (at, fixed)
 
 
+def dig_spawn(name, x, z, zone):
+    """A spawn whose zombies dig up out of the ground here, in view, and come
+    straight for you (no window): open ground players can stand on."""
+    part("ZDig_" + name, (x, 0.5, z), (4, 1, 4), SPAWN, "Neon", tags=["ZombieSpawn"],
+         attrs={"Zone": zone, "Dig": True}, CanCollide=False, Transparency=1)
+
+
 def door(name, axis, fixed, at, cost, opens):
     if axis == "x":
         pos, size, faces = (at, 4.5, fixed), (DOOR_W, DOOR_TOP, 1), ("Front", "Back")
@@ -400,6 +407,7 @@ part("TrapZone_Yard", (39, 4, -38), (16, 8, 8), [0.3529, 0.6667, 1.0], "ForceFie
 part("Yard_TrapGrate", (39, 0.08, -38), (16, 0.1, 8), [0.2745, 0.2902, 0.3216], "DiamondPlate",
      CanCollide=False, CastShadow=False)
 lamp_post("Yard_Lamp", 62, -10)
+dig_spawn("Yard", 52, -55, "Yard")
 floodlight("Yard_Flood1", (34, 9.5, -66))
 floodlight("Yard_Flood2", (91, 9.5, 6))
 
@@ -479,6 +487,8 @@ part("Lake_Rock2", (28, 1, -136), (4, 2, 3), [0.3529, 0.3529, 0.3333], "Slate")
 part("Lake_Rock3", (26, 1.25, -110), (3, 2.5, 3), [0.3529, 0.3529, 0.3333], "Slate")
 lamp_post("Lake_Lamp1", -24, -96)
 lamp_post("Lake_Lamp2", 24, -142)
+dig_spawn("Lake_1", -35, -137, "Lake")
+dig_spawn("Lake_2", 22, -96, "Lake")
 
 bounds("Yard", 30, 95, -70, 10)
 bounds("Lake", -40, 40, -150, -90)

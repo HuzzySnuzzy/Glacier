@@ -9826,6 +9826,63 @@
    ]
   },
   {
+   "name": "ZDig_Yard",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       52,
+       0.5,
+       -55
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 1,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Yard",
+    "Dig": true
+   }
+  },
+  {
    "name": "Yard_Flood1",
    "className": "Part",
    "properties": {
@@ -15275,6 +15332,120 @@
      }
     }
    ]
+  },
+  {
+   "name": "ZDig_Lake_1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -35,
+       0.5,
+       -137
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 1,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Lake",
+    "Dig": true
+   }
+  },
+  {
+   "name": "ZDig_Lake_2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     4,
+     1,
+     4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       22,
+       0.5,
+       -96
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.0784,
+     0.0784
+    ],
+    "Material": "Neon",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "Transparency": 1,
+    "Tags": {
+     "Tags": [
+      "ZombieSpawn"
+     ]
+    }
+   },
+   "attributes": {
+    "Zone": "Lake",
+    "Dig": true
+   }
   },
   {
    "name": "PlayerOnlyClip_YardBounds_North",

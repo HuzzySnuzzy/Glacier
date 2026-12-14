@@ -2738,6 +2738,30 @@ function API.Vault(model, to, via, seconds)
 	return true
 end
 
+-- RISING out of the ground where it stands: put `depth` studs (5) under
+-- it and brought up over `seconds` (1.8), posed clawing its way out on
+-- every screen (Player/BodyPose's Rise), its orders cleared. Zombies' dig
+-- spawns.
+function API.Rise(model, depth, seconds)
+	local npc = live[model]
+	if not (npc and npc.alive) then return false end
+	depth = math.clamp(tonumber(depth) or 5, 0.5, 20)
+	local total = math.clamp(tonumber(seconds) or 1.8, 0.2, 6)
+	npc.order = nil
+	stop(npc)
+	-- Up to the floor where it stands (it may have been put down above it).
+	local top = groundBelow(npc.pos + Vector3.new(0, 2, 0), 40) or npc.pos
+	npc.pos = top - Vector3.new(0, depth, 0)
+	npc.gliding = { from = npc.pos, to = top, t = 0, time = total }
+	npc.climbing = true
+	model:SetAttribute("PoseActLength", total)
+	model:SetAttribute("PoseActHeight", depth)
+	model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
+	model:SetAttribute("PoseAct", "Rise")
+	npc.nextThink = 0
+	return true
+end
+
 -- Whether it is where its order sent it (and since when), or false.
 function API.Arrived(model)
 	local npc = live[model]

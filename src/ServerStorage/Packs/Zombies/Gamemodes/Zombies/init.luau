@@ -875,7 +875,10 @@ local function setupFixtures(map)
 		if p:IsA("BasePart") then
 			p.Transparency = 1
 			p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
-			table.insert(m.spawns, { part = p, zone = tostring(p:GetAttribute("Zone") or "Start") })
+			-- Dig: its zombies come up out of the ground there, in view, and
+			-- come straight for you (no window).
+			table.insert(m.spawns, { part = p, zone = tostring(p:GetAttribute("Zone") or "Start"),
+				dig = p:GetAttribute("Dig") == true })
 		end
 	end
 	for _, p in ipairs(tagged(map, "ZombieWindow")) do
@@ -893,7 +896,7 @@ local function setupFixtures(map)
 	for part, w in pairs(m.windows) do byName[part.Name] = byName[part.Name] or {} table.insert(byName[part.Name], w) end
 	for _, sp in ipairs(m.spawns) do
 		sp.windows = {}
-		local want = sp.part:GetAttribute("Window")
+		local want = (not sp.dig) and sp.part:GetAttribute("Window") or nil
 		if type(want) == "string" and want ~= "" then
 			for name in string.gmatch(want, "[^,]+") do
 				name = name:match("^%s*(.-)%s*$")
@@ -903,7 +906,7 @@ local function setupFixtures(map)
 				end
 			end
 		end
-		if #sp.windows == 0 then
+		if #sp.windows == 0 and not sp.dig then
 			local nearest, best = nil, math.huge
 			for _, w in pairs(m.windows) do
 				local d = (w.outside - sp.part.Position).Magnitude
@@ -1122,7 +1125,8 @@ local function pickSpawn()
 		local filter = viewFilter()
 		local hidden, hiddenNear = {}, {}
 		for _, s in ipairs(list) do
-			if not seenByAnyone(s.part.Position, players, filter) then
+			-- (A dig spawn is meant to be seen: clawing up out of the ground.)
+			if s.dig or not seenByAnyone(s.part.Position, players, filter) then
 				table.insert(hidden, s)
 				for _, p in ipairs(players) do
 					local at = positionOf(p)
@@ -1202,6 +1206,55 @@ local function spawnZombie()
 	end
 	local z = { npc = npc, born = GameClock.Now(), phase = "hunt", growlAt = GameClock.Now() + 1 + math.random() * 5 }
 	m.zombies[puppet] = z
+	-- UP OUT OF THE GROUND (a dig spawn): it claws its way up through a
+	-- burst of dirt, leaving a mound, growling, and comes straight for you.
+	if s.dig then
+		local ground = s.part.Position - Vector3.new(0, s.part.Size.Y / 2, 0)
+		local down = RaycastParams.new()
+		down.FilterType = Enum.RaycastFilterType.Exclude
+		down.FilterDescendantsInstances = viewFilter()
+		down.RespectCanCollide = true
+		local hit = workspace:Raycast(at + Vector3.new(0, 2, 0), Vector3.new(0, -30, 0), down)
+		if hit then ground = hit.Position end
+		pcall(G.RiseNPC, puppet, 5.5, 1.8)
+		local dust = Instance.new("Part")
+		dust.Name = "ZombieDirt"
+		dust.Anchored, dust.CanCollide, dust.CanQuery, dust.CanTouch = true, false, false, false
+		dust.Transparency = 1
+		dust.Size = Vector3.new(3, 0.2, 3)
+		dust.CFrame = CFrame.new(ground + Vector3.new(0, 0.2, 0))
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.Color = ColorSequence.new(Color3.fromRGB(78, 60, 42))
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 2.4) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime = NumberRange.new(0.8, 1.6)
+		e.Speed = NumberRange.new(5, 11)
+		e.SpreadAngle = Vector2.new(40, 40)
+		e.Acceleration = Vector3.new(0, -14, 0)
+		e.Drag = 2
+		e.Rate = 35
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Parent = dust
+		local mound = Instance.new("Part")
+		mound.Name = "ZombieMound"
+		mound.Anchored, mound.CanCollide, mound.CanQuery, mound.CanTouch = true, false, false, false
+		mound.CastShadow = false
+		mound.Material = Enum.Material.Ground
+		mound.Color = Color3.fromRGB(70, 54, 38)
+		mound.Size = Vector3.new(4.5, 0.5, 4.5)
+		mound.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, math.random() * 6.3, 0)
+		mound.Parent = dust
+		dust.Parent = workspace
+		e:Emit(25)
+		sound(SOUND.growl, ground + Vector3.new(0, 2, 0))
+		task.delay(1.8, function() e.Enabled = false end)
+		task.delay(8, function()
+			if mound.Parent then TweenService:Create(mound, TweenInfo.new(3), { Transparency = 1 }):Play() end
+		end)
+		task.delay(11.5, function() dust:Destroy() end)
+		return true
+	end
 	-- To its barricade first (see setupFixtures).
 	local windows = s.windows or {}
 	if #windows > 0 then
@@ -4054,12 +4107,16 @@ local function tick(gen)
 							if model:GetAttribute("PoseAct") == "Tear" then model:SetAttribute("PoseAct", nil) end
 							pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
 						elseif w.up <= 0 then
-							if flatOut < 2.6 then
+							-- ONE AT A TIME over the sill: the next waits until
+							-- the one climbing is through, then steps up to the gap.
+							local free = now >= (w.climbUntil or 0)
+							if flatOut < 2.6 and free then
+								w.climbUntil = now + 1.9
 								z.phase = "in"
 								z.stepping = nil
 								-- Over the sill (the engine poses the climb: BodyPose).
 								pcall(G.VaultNPC, model, w.inside, w.sill, 1.6)
-							elseif not z.stepping or now - z.stepping > 3 then
+							elseif not z.stepping or now - z.stepping > (free and 1 or 3) then
 								-- Clear now, but it's back in the queue: up to the gap first.
 								z.stepping = now
 								pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.2 })

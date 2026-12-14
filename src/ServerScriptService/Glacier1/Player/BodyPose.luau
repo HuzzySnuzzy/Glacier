@@ -22,6 +22,8 @@
 --                    PoseActBeat (the server's time) starts a PULL -- both
 --                    hands in, then the board yanked back -- and
 --                    PoseActSwipe a SWIPE through the gap.
+--   PoseAct "Rise"   clawing up out of the ground (NPCServer's Rise),
+--                    over PoseActLength seconds.
 --   PoseAct "Climb"  over a sill (NPCServer's Vault sets it): leaning over,
 --                    hands on it, a knee up, legs over, dropping down the
 --                    far side, over PoseActLength seconds from
@@ -165,6 +167,22 @@ function ACTS.Climb(u, h)
 	}
 end
 
+-- RISE: `u` 0..1 out of the ground -- both arms up clawing at the air and
+-- the earth by turns, the body pulled up after them, then stepping clear.
+function ACTS.Rise(u)
+	u = math.clamp(u, 0, 1)
+	local t = u * 9
+	local claw = math.sin(t * 2.2)
+	local out = smooth((u - 0.7) / 0.3)          -- the last part: clear of it
+	local reach = 2.7 - 1.5 * out
+	return {
+		armR = { reach + 0.35 * claw, -0.15 }, armL = { reach - 0.35 * claw, 0.15 },
+		legR = { mix(0.5, 0, out), 0.05 }, legL = { mix(-0.2, 0, out), -0.05 },
+		head = { mix(0.45, 0, out), 0 },
+		lean = mix(-0.15, 0.1, out),
+	}
+end
+
 -- The act a body is in now, posed for this moment, or nil.
 local function actPose(puppet)
 	local act = puppet:GetAttribute("PoseAct")
@@ -173,9 +191,9 @@ local function actPose(puppet)
 	if puppet:GetAttribute("Crawling") == true then return nil end
 	local now = workspace:GetServerTimeNow()
 	local start = tonumber(puppet:GetAttribute("PoseActStart")) or now
-	if act == "Climb" then
+	if act == "Climb" or act == "Rise" then
 		local length = math.max(tonumber(puppet:GetAttribute("PoseActLength")) or 1.5, 0.1)
-		return ACTS.Climb((now - start) / length, puppet:GetAttribute("PoseActHeight"))
+		return ACTS[act]((now - start) / length, puppet:GetAttribute("PoseActHeight"))
 	end
 	local beat = tonumber(puppet:GetAttribute("PoseActBeat"))
 	local swipe = tonumber(puppet:GetAttribute("PoseActSwipe"))
