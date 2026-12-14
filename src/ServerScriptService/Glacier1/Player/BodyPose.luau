@@ -30,7 +30,6 @@
 -- sees the same moment.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local AnimDefs = require(ReplicatedStorage:WaitForChild("AnimDefs"))
 local LookPose = require(script.Parent.LookPose)
@@ -183,32 +182,13 @@ local function actPose(puppet)
 	return ACTS.Tear(now - start, beat and (now - beat) or nil, swipe and (now - swipe) or nil)
 end
 
--- WRITTEN AGAIN AFTER THE ANIMATIONS. The Animator sets every joint's
--- Transform each frame; what Apply writes (on the render step) is laid
--- over what it set last -- and the Animator's next step would put its own
--- back before the body is drawn. So each joint's target is kept here and
--- written again on Stepped, after the animations have been stepped, by
--- the same weight. (A joint not written for a moment is let go.)
-local pending = setmetatable({}, { __mode = "k" })   -- [joint] = { target, w, at }
+-- WRITTEN AFTER THE ANIMATIONS, by LookPose: the Animator sets every
+-- joint's Transform each frame, after the render step this runs in, so the
+-- pose is held there (LookPose.Hold) and written on Stepped, the aim laid
+-- on top. (A joint not held for a moment is let go.)
 local function write(joint, target, w)
-	joint.Transform = (w >= 0.999) and target or joint.Transform:Lerp(target, w)
-	local p = pending[joint]
-	if p then
-		p.target, p.w, p.at = target, w, os.clock()
-	else
-		pending[joint] = { target = target, w = w, at = os.clock() }
-	end
+	LookPose.Hold(joint, target, w)
 end
-RunService.Stepped:Connect(function()
-	local now = os.clock()
-	for joint, p in pairs(pending) do
-		if now - p.at > 0.25 or not joint.Parent then
-			pending[joint] = nil
-		else
-			joint.Transform = (p.w >= 0.999) and p.target or joint.Transform:Lerp(p.target, p.w)
-		end
-	end
-end)
 
 local stateOf = setmetatable({}, { __mode = "k" })   -- [puppet] = its locomotion state
 local rigs = setmetatable({}, { __mode = "k" })      -- [puppet] = { joints, weight, phase, last }

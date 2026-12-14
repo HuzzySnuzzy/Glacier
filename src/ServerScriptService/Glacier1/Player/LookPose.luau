@@ -7,11 +7,10 @@
 -- the pitch PuppetSync carries.
 --
 -- LAYERED ON THE ANIMATION: each joint's Transform -- the part an animation
--- drives -- gets the aim added on top of what the Animator last wrote. See
--- Apply for why it is written in the render step, before the root is placed:
--- that ordering, and Visuals anchoring every remote rig at its root, are what
--- stop a turned neck swinging the whole body round it.
---
+-- drives -- gets the aim turned on top of what the Animator set, written
+-- after the animations each frame (Stepped, below), where it holds until
+-- the body is drawn. Poses held by BodyPose go on first, the aim on top.
+
 -- Arms aim only while something is held -- empty hands swing as the walk
 -- has them. The head always follows, at a share of the pitch.
 --
@@ -26,9 +25,73 @@
 -- before the frame, which a body standing still is not.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 local LookPose = {}
+
+-- WRITTEN AFTER THE ANIMATIONS. The Animator sets every joint's Transform
+-- each frame, after the render step -- so a turn written there was gone
+-- before the body was drawn, and the aim never showed. Here, once a frame
+-- on Stepped (after the animations have been stepped), every joint someone
+-- has asked about is written: first a pose HELD on it (BodyPose's prone,
+-- downed and acts: LookPose.Hold), then the aim's turn (Apply) on top.
+-- What was written is remembered, so a joint no animation drives is not
+-- turned again on top of its own last turn, and is put back when let go.
+local holds = setmetatable({}, { __mode = "k" })   -- [joint] = { target, w, at }
+local turns = setmetatable({}, { __mode = "k" })   -- [joint] = { turn, at }
+local wrote = setmetatable({}, { __mode = "k" })   -- [joint] = { written, base }
+local LET_GO = 0.25    -- seconds unasked before a joint is let go
+
+-- A pose held on a joint this frame: its Transform taken `w` of the way to
+-- `target` (BodyPose).
+function LookPose.Hold(joint, target, w)
+	local h = holds[joint]
+	if h then
+		h.target, h.w, h.at = target, w, os.clock()
+	else
+		holds[joint] = { target = target, w = w, at = os.clock() }
+	end
+end
+
+local function writeJoint(joint, now)
+	if not joint.Parent then
+		holds[joint], turns[joint], wrote[joint] = nil, nil, nil
+		return
+	end
+	local h, t = holds[joint], turns[joint]
+	if h and now - h.at > LET_GO then holds[joint], h = nil, nil end
+	if t and now - t.at > LET_GO then turns[joint], t = nil, nil end
+	local last = wrote[joint]
+	if not h and not t then
+		-- Let go: back to what it was, if nothing has written it since.
+		if last and joint.Transform == last.written then joint.Transform = last.base end
+		wrote[joint] = nil
+		return
+	end
+	local current = joint.Transform
+	if last and current == last.written then current = last.base end
+	local base = current
+	if h then current = (h.w >= 0.999) and h.target or current:Lerp(h.target, h.w) end
+	if t then current = t.turn * current end
+	wrote[joint] = { written = current, base = base }
+	joint.Transform = current
+end
+
+RunService.Stepped:Connect(function()
+	local now = os.clock()
+	local done = {}
+	for joint in pairs(holds) do
+		done[joint] = true
+		writeJoint(joint, now)
+	end
+	for joint in pairs(turns) do
+		if not done[joint] then writeJoint(joint, now) end
+	end
+	for joint in pairs(wrote) do
+		if not done[joint] and not turns[joint] then writeJoint(joint, now) end
+	end
+end)
 
 -- The joints that aim, found by the part they move. R6 names, and R15's
 -- upper arms for a rig that has them.
@@ -86,16 +149,11 @@ end
 -- pitchDeg: the view's pitch, up positive. holding: whether the arms aim.
 -- dt: seconds since the last call, for the easing; nil snaps.
 --
--- Writes the joints NOW, in the render step, and the caller places the
--- root AFTER it (Visuals for our own body, the remote loop for everyone
--- else's). That order is the fix: when the joints change, Roblox keeps the
--- assembly's root part still and moves the rest -- and if that root is not
--- the HumanoidRootPart (a rig whose parts are not anchored the way the
--- engine expects), turning the neck swings the torso and legs round the
--- head. Placing the root last puts every part back where it belongs before
--- the frame is drawn, whichever part Roblox chose. The Animator overwrites
--- Transform later in the frame; the next render step layers the aim on
--- again, before the next draw.
+-- Works out the turns now, in the render step, and they are written after
+-- the next animation step (Stepped, above): the Animator sets every
+-- joint's Transform after the render step, so a turn written here was gone
+-- before the body was drawn. The body offsets go in C0, which no animation
+-- touches, so those are set here.
 -- CLIMBING: both hands on the rungs. The arms neither aim nor take the held
 -- weapon's body offsets (bodyOffset / Left / Right) -- those place them on a
 -- weapon pose, and the climb plays none -- easing out as you get on and back
@@ -132,19 +190,20 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	end
 	local rightOffset, leftOffset = offsetOf("BodyOffsetRight"), offsetOf("BodyOffsetLeft")
 
+	local now = os.clock()
 	for _, entry in ipairs(rig.joints) do
 		local joint = entry.joint
 		if joint.Parent then
-			-- The animation's own value -- or, where no animation drives this
-			-- joint, what was there before our last write. Without this check
-			-- the turn would be added to itself every frame.
-			local current = joint.Transform
-			if entry.written and current == entry.written then
-				current = entry.base
-			end
+			-- The turn, written after the animations (Stepped, above); none
+			-- to write when there is nothing to turn.
 			local angle = entry.kind == "arm" and rig.arm or rig.head
-			local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
-			local written = turn * current
+			if math.abs(angle) > 1e-4 then
+				local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
+				local t = turns[joint]
+				if t then t.turn, t.at = turn, now else turns[joint] = { turn = turn, at = now } end
+			else
+				turns[joint] = nil
+			end
 			-- The arm's body offset, in its C0: Part1 = Part0 * offset * C0 *
 			-- (aim, animation) * C1^-1 -- in the torso's space. Back to the
 			-- C0 it was built with when there is none.
@@ -162,9 +221,6 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 				end
 				if joint.C0 ~= want then joint.C0 = want end
 			end
-			entry.base = current
-			entry.written = written
-			joint.Transform = entry.written
 		end
 	end
 end
