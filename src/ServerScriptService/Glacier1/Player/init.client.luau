@@ -44,6 +44,8 @@ local TimeScaleFX = require(script.TimeScaleFX)
 local SettingsSave = require(script.SettingsSave)
 local TriggerFX = require(script.TriggerFX)
 local MenuCam = require(script.MenuCam)
+-- A pack's shot for a few seconds (Glacier.Cutscene): a teleport's scene.
+local Cutscene = require(script.Cutscene)
 local Flashlight = require(script.Flashlight)
 local Flinch = require(script.Flinch)
 Flinch.Init()
@@ -442,8 +444,10 @@ local function frame(deltaTime)
 end
 
 RunService.RenderStepped:Connect(function(deltaTime)
-	-- The game's own camera back from the menu's shot (MenuCam), before
-	-- anything this frame reads it.
+	-- The game's own camera back from the menu's shot (MenuCam) and any
+	-- cutscene's (Cutscene, put on last: taken off first), before anything
+	-- this frame reads it.
+	Cutscene.Restore()
 	MenuCam.Restore()
 	-- Lifts, platforms and doors where they are now (shared clock), BEFORE
 	-- you move: you are carried by what you stand on, as it is this frame.
@@ -456,6 +460,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- (alive, dead, driving), and before Flares, which draws glare where
 	-- lights are on the screen the camera ended up on.
 	MenuCam.Update(deltaTime)
+	-- A pack's cutscene (a teleport): over everything, while it lasts.
+	Cutscene.Update(deltaTime)
 	-- The flashlight follows the camera wherever it ended up this frame.
 	Flashlight.Update(deltaTime)
 	-- Being shot at: the screen's drain and blur (Player/Suppression).

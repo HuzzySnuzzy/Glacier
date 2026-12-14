@@ -1,0 +1,297 @@
+-- ModuleScript: Zombies/Teleporter -- link it, pay, and be somewhere else
+--
+-- A TELEPORTER is a pad (a part or model tagged ZombieTeleporter) and what
+-- it is linked to by name (its Teleporter attribute, "Teleporter" unless
+-- set; every other part below carries the same name):
+--
+--   ZombieMainframe        where it is LINKED. With one on the map the pad
+--                          starts unlinked: hold use on the pad (the power on,
+--                          when Power), then reach the mainframe within
+--                          LinkTime seconds and hold use there. Linked, it
+--                          stays linked. With none: linked from the start.
+--   ZombieTeleportDest     where it sends you (one or more; you spread out
+--                          over them), facing the way each part faces.
+--   ZombieTeleportCamera   THE SCENE: as you go, everyone sent sees from this
+--                          part (looking the way its front faces) for
+--                          SceneTime seconds, a flash of white in and out --
+--                          set it to look at something worth seeing (the room
+--                          lighting up, the machine sparking). None: the
+--                          camera looks down on the pad.
+--
+-- Linked, hold use on the pad and pay (Cost): a moment's warm-up (Warmup
+-- seconds), then everyone standing within Radius studs of the pad goes --
+-- the scene, then the room -- for Duration seconds, and back onto the pad
+-- (another scene, a short one). It rests Cooldown seconds before it can go
+-- again. Reward "powerup": a power-up waiting where they arrive.
+--
+-- The pad's attributes: Teleporter, Cost (1500), Power (true), LinkTime
+-- (30), Warmup (3), Radius (6), SceneTime (2.5), Duration (25), Cooldown
+-- (60), Reward ("" or "powerup").
+
+local Teleporter = {}
+Teleporter.__index = Teleporter
+
+local TAG = "ZombieTeleporter"
+local MAINFRAME = "ZombieMainframe"
+local DEST = "ZombieTeleportDest"
+local CAMERA = "ZombieTeleportCamera"
+
+local function centreOf(inst)
+	if inst:IsA("BasePart") then return inst.Position end
+	return inst:GetPivot().Position
+end
+
+local function cframeOf(inst)
+	if inst:IsA("BasePart") then return inst.CFrame end
+	return inst:GetPivot()
+end
+
+local function nameOf(inst)
+	local n = inst:GetAttribute("Teleporter")
+	return (type(n) == "string" and n ~= "") and n or "Teleporter"
+end
+
+-- On game time when the mode gives it (host_timescale), else real time.
+local function later(env, seconds, fn)
+	if env.delay then env.delay(seconds, fn) else task.delay(seconds, fn) end
+end
+
+local function num(inst, key, default, low)
+	return math.max(tonumber(inst:GetAttribute(key)) or default, low or 0)
+end
+
+-- env: G, tagged, useable, sound, deny, spend, event, eventAll, note, now,
+--      power() -> bool, hasPower() -> bool, players() (on their feet),
+--      positionOf(plr), dropPowerup(pos)
+function Teleporter.new(map, env)
+	local self = setmetatable({ env = env, pads = {}, mainframes = {} }, Teleporter)
+	local by = {}
+	local function list(tag)
+		local out = {}
+		for _, inst in ipairs(env.tagged(map, tag)) do
+			local n = nameOf(inst)
+			out[n] = out[n] or {}
+			table.insert(out[n], inst)
+		end
+		return out
+	end
+	local mains, dests, cams = list(MAINFRAME), list(DEST), list(CAMERA)
+	for _, inst in ipairs(env.tagged(map, TAG)) do
+		local n = nameOf(inst)
+		local p = {
+			inst = inst, name = n,
+			cost = math.floor(num(inst, "Cost", 1500)),
+			power = inst:GetAttribute("Power") ~= false,
+			linkTime = num(inst, "LinkTime", 30, 3),
+			warmup = num(inst, "Warmup", 3),
+			radius = num(inst, "Radius", 6, 1),
+			scene = num(inst, "SceneTime", 2.5, 0.3),
+			duration = num(inst, "Duration", 25, 1),
+			cooldown = num(inst, "Cooldown", 60),
+			reward = tostring(inst:GetAttribute("Reward") or ""),
+			mainframes = mains[n] or {},
+			dests = dests[n] or {},
+			camera = (cams[n] or {})[1],
+			linked = mains[n] == nil,
+			linkUntil = nil, busy = false, restUntil = nil,
+		}
+		if #p.dests == 0 then
+			warn(("[Zombies] the teleporter %q has nowhere to send you (a part tagged %s with Teleporter = %q)")
+				:format(n, DEST, n))
+		end
+		by[n] = p
+		table.insert(self.pads, p)
+		env.useable(inst, "Use", "", true, 0.8)
+		for _, mf in ipairs(p.mainframes) do
+			self.mainframes[mf] = p
+			env.useable(mf, "Link", "", false, 0.8)
+		end
+	end
+	self:Refresh()
+	return self
+end
+
+function Teleporter:Any()
+	return #self.pads > 0
+end
+
+function Teleporter:powered(p)
+	return not p.power or not self.env.hasPower() or self.env.power()
+end
+
+function Teleporter:Refresh()
+	local now = self.env.now()
+	for _, p in ipairs(self.pads) do
+		local label
+		if p.busy then
+			label = "(in use)"
+		elseif not self:powered(p) then
+			label = "the teleporter (no power)"
+		elseif not p.linked then
+			label = (p.linkUntil and now < p.linkUntil) and "(get to the mainframe!)" or "link the teleporter"
+		elseif p.restUntil and now < p.restUntil then
+			label = "the teleporter (resting)"
+		else
+			label = ("the teleporter -- %d"):format(p.cost)
+		end
+		p.inst:SetAttribute("UseLabel", label)
+		p.inst:SetAttribute("UseEnabled", not p.busy)
+		local linking = not p.linked and p.linkUntil ~= nil and now < p.linkUntil
+		for _, mf in ipairs(p.mainframes) do
+			mf:SetAttribute("UseLabel", linking and "the teleporter" or "")
+			mf:SetAttribute("UseEnabled", linking)
+		end
+	end
+end
+
+-- Everyone on their feet within the pad's radius.
+function Teleporter:onPad(p)
+	local env = self.env
+	local at = centreOf(p.inst)
+	local out = {}
+	for _, plr in ipairs(env.players()) do
+		local pos = env.positionOf(plr)
+		if pos and Vector3.new(pos.X - at.X, 0, pos.Z - at.Z).Magnitude <= p.radius
+			and math.abs(pos.Y - at.Y) < 8 then
+			table.insert(out, plr)
+		end
+	end
+	return out
+end
+
+-- The scene's camera: the camera part, else looking down on `at`.
+local function sceneOf(p, at)
+	if p.camera then return cframeOf(p.camera) end
+	return CFrame.lookAt(at + Vector3.new(10, 14, 10), at)
+end
+
+function Teleporter:send(p, by)
+	local env, G = self.env, self.env.G
+	local at = centreOf(p.inst)
+	-- (A new game meanwhile -- Reset -- and the rest of this trip is off.)
+	p.trip = (p.trip or 0) + 1
+	local trip = p.trip
+	local function still() return p.trip == trip end
+	p.busy = true
+	self:Refresh()
+	env.sound("power_switch", at)
+	env.eventAll("note", "The teleporter is warming up -- stand on the pad")
+	later(env, p.warmup, function()
+		if not still() then return end
+		local going = self:onPad(p)
+		if #going == 0 or #p.dests == 0 then
+			p.busy = false
+			p.restUntil = env.now() + math.min(p.cooldown, 10)
+			self:Refresh()
+			if by and by.Parent then env.deny(by, "Nobody was on the pad", at) end
+			return
+		end
+		env.sound("power_up", at)
+		-- The scene: everyone going sees it, moved while the white is up.
+		local cam = sceneOf(p, at)
+		for i, plr in ipairs(going) do
+			env.event(plr, "cutscene", cam, p.scene)
+			local dest = p.dests[((i - 1) % #p.dests) + 1]
+			later(env, 0.15, function()
+				if still() and plr.Parent then pcall(G.Move, plr, cframeOf(dest) + Vector3.new(0, 3, 0)) end
+			end)
+		end
+		if p.reward == "powerup" then
+			later(env, p.scene, function()
+				if still() then env.dropPowerup(centreOf(p.dests[1])) end
+			end)
+		end
+		-- And back, when the time is up.
+		later(env, p.scene + p.duration, function()
+			if not still() then return end
+			local home = cframeOf(p.inst) + Vector3.new(0, 4, 0)
+			for _, plr in ipairs(going) do
+				if plr.Parent then
+					env.event(plr, "cutscene", CFrame.lookAt(at + Vector3.new(0, 10, 12), at), 1.2)
+					later(env, 0.15, function()
+						if still() and plr.Parent then pcall(G.Move, plr, home) end
+					end)
+				end
+			end
+			p.busy = false
+			p.restUntil = env.now() + p.cooldown
+			self:Refresh()
+		end)
+	end)
+end
+
+-- +use: the pad, or a mainframe. True when it was one, so the mode looks no
+-- further.
+function Teleporter:OnUsed(plr, inst)
+	local env = self.env
+	local now = env.now()
+	-- A mainframe: the link made.
+	for mf, p in pairs(self.mainframes) do
+		if inst == mf or inst:IsDescendantOf(mf) then
+			if not p.linked and p.linkUntil and now < p.linkUntil then
+				p.linked, p.linkUntil = true, nil
+				env.sound("power_up", centreOf(mf))
+				env.eventAll("note", "The teleporter is linked")
+				self:Refresh()
+			end
+			return true
+		end
+	end
+	local p = nil
+	for _, each in ipairs(self.pads) do
+		if each.inst == inst or inst:IsDescendantOf(each.inst) then p = each end
+	end
+	if not p then return false end
+	local at = centreOf(p.inst)
+	if p.busy then return true end
+	if not self:powered(p) then
+		env.deny(plr, "It needs the power on", at)
+		return true
+	end
+	if not p.linked then
+		-- The first step: start the link, then get to the mainframe in time.
+		if p.linkUntil and now < p.linkUntil then
+			env.deny(plr, "Get to the mainframe!", at)
+		else
+			p.linkUntil = now + p.linkTime
+			env.sound("power_switch", at)
+			env.eventAll("note", ("Get to the mainframe within %d seconds to link the teleporter"):format(p.linkTime))
+			self:Refresh()
+		end
+		return true
+	end
+	if p.restUntil and now < p.restUntil then
+		env.deny(plr, ("It needs %d more seconds"):format(math.ceil(p.restUntil - now)), at)
+		return true
+	end
+	if not env.spend(plr, p.cost, at) then return true end
+	self:send(p, plr)
+	return true
+end
+
+-- Each tick: a link not made in time lapses.
+function Teleporter:Step(now)
+	local changed = false
+	for _, p in ipairs(self.pads) do
+		if p.linkUntil and now >= p.linkUntil then
+			p.linkUntil = nil
+			changed = true
+			self.env.eventAll("note", "The link timed out -- try again")
+		elseif p.restUntil and now >= p.restUntil then
+			p.restUntil = nil
+			changed = true
+		end
+	end
+	if changed then self:Refresh() end
+end
+
+function Teleporter:Reset()
+	for _, p in ipairs(self.pads) do
+		p.trip = (p.trip or 0) + 1
+		p.linked = #p.mainframes == 0
+		p.linkUntil, p.restUntil, p.busy = nil, nil, false
+	end
+	self:Refresh()
+end
+
+return Teleporter

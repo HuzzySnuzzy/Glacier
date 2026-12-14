@@ -62,8 +62,18 @@ local function ctxFor(trigger, who, kind, dt)
 	}
 end
 
+-- Every pack hears it too (Glacier.On("Triggered", fn)): (trigger, who,
+-- hook, kind, dt).
+local Triggered = game:GetService("ServerStorage"):FindFirstChild("OnTriggered")
+if not Triggered then
+	Triggered = Instance.new("BindableEvent")
+	Triggered.Name = "OnTriggered"
+	Triggered.Parent = game:GetService("ServerStorage")
+end
+
 local function call(trigger, hook, who, kind, dt)
 	PropBehavior.Call(trigger, "server", hook, ctxFor(trigger, who, kind, dt))
+	Triggered:Fire(trigger, who, hook, kind, dt)
 end
 
 -- Everyone who might be inside something: living players and NPCs, with

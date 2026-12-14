@@ -226,6 +226,7 @@ local MODULES = {
 	Input        = { vm = "client", get = clientModule("Input") },
 	Sounds       = { vm = "client", get = clientModule("Sounds") },
 	SoundReceiver= { vm = "client", get = clientModule("SoundReceiver") },
+	Cutscene     = { vm = "client", get = clientModule("Cutscene") },
 	ViewBob      = { vm = "client", get = clientModule("ViewBob") },
 	ViewSway     = { vm = "client", get = clientModule("ViewSway") },
 	Crosshair    = { vm = "client", get = clientModule("Crosshair") },
@@ -620,6 +621,14 @@ end
 -- over it (Glacier.OpenSettings). The Zombies lobby covers it until a game
 -- starts. `owner` is any key; each owner uncovers its own.
 local menuCovers = {}
+-- A SHOT FOR A FEW SECONDS (client): the camera cut to `cframe` and held
+-- there, with a white flash in and out (opts.flash), opts.fov, opts.shake
+-- (studs) and opts.lookAt (a point it keeps turned to). nil ends it early.
+-- A teleport, a door opening across the map. Player/Cutscene.
+function Glacier.Cutscene(cframe, seconds, opts)
+	return resolve("Cutscene").Play(cframe, seconds, opts)
+end
+
 function Glacier.CoverMenu(owner, on)
 	if not IS_CLIENT then error("[Glacier] CoverMenu is client-only.", 2) end
 	menuCovers[owner == nil and "?" or owner] = on and true or nil
@@ -1701,6 +1710,14 @@ local SIGNALS = {
 	-- elsewhere into your section now. why: auto, leave, shutdown, manual.
 	Saving = { vm = "server", get = function()
 		local e = ReplicatedStorage:FindFirstChild("OnSaving")
+		return e and e.Event or nil
+	end },
+	-- (trigger, who, hook, kind, dt): someone in a trigger zone (a Part
+	-- tagged Trigger) -- hook "OnEnter", "OnStay" (each step) or "OnLeave";
+	-- who a Player or an NPC's model, kind "player" or "npc". For a pack's
+	-- own zones (Zombies' traps), without a Behavior module in each.
+	Triggered = { vm = "server", get = function()
+		local e = game:GetService("ServerStorage"):FindFirstChild("OnTriggered")
 		return e and e.Event or nil
 	end },
 	-- (body, attacker, group): a body with a last stand went down instead of

@@ -103,6 +103,7 @@ local function perkNames()
 end
 
 function Client.Start(ctx)
+	local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
 	-- THE LOBBY: before a game starts, in place of the main menu.
 	task.spawn(function()
 		local ok, why = pcall(function()
@@ -759,6 +760,9 @@ function Client.Start(ctx)
 			elseif what == "revived" then
 				downBox.Visible = false
 				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
+			elseif what == "cutscene" then
+				-- A teleport (Teleporter): the camera cut away for a moment.
+				if typeof(a) == "CFrame" then pcall(G.Cutscene, a, tonumber(b) or 2.5, { flash = true }) end
 			elseif what == "double" then
 				-- Second Wind: up as your double; your body is down back there.
 				announce("Second Wind", "Get back to your body and revive yourself", Color3.fromRGB(110, 190, 255))

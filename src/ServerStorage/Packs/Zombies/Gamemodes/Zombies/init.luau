@@ -61,6 +61,12 @@ local Quest = require(script:WaitForChild("Quest"))
 local Powerups = require(script:WaitForChild("Powerups"))
 local Crate = require(script:WaitForChild("Crate"))
 local Upgrader = require(script:WaitForChild("Upgrader"))
+-- The map's machinery: Traps (pay, and a stretch of floor kills, on the
+-- engine's trigger zones) and the Teleporter (link it, pay, go).
+local Machinery = {
+	Traps = require(script:WaitForChild("Traps")),
+	Teleporter = require(script:WaitForChild("Teleporter")),
+}
 
 -- Loot: plain data (Dev Tools' Hooks tab (Zombies) writes it). Read once.
 local LOOT = {}
@@ -816,6 +822,8 @@ local function setPower(on)
 	refreshPerkLabels()
 	if m and m.quest then m.quest:Refresh() end
 	if m and m.upgrader then m.upgrader:Refresh() end
+	if m and m.traps then m.traps:Refresh() end
+	if m and m.teleporter then m.teleporter:Refresh() end
 end
 
 local function newMatch(map)
@@ -2832,6 +2840,8 @@ local function resetMatch()
 	if m.powerups then m.powerups:Clear() end
 	if m.crate then m.crate:Reset() end
 	if m.upgrader then m.upgrader:Reset() end
+	if m.traps then m.traps:Reset() end
+	if m.teleporter then m.teleporter:Reset() end
 	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 end
 
@@ -3114,6 +3124,15 @@ local EXTRA_ENV = {
 	bargain = function() return m ~= nil and m.powerups ~= nil and m.powerups:Active("bargain") end,
 	power = function() return m ~= nil and m.power == true end,
 	hasPower = function() return m ~= nil and m.hasPower == true end,
+	-- (Traps, Teleporter.)
+	isZombie = function(model) return m ~= nil and m.zombies[model] ~= nil end,
+	delay = function(seconds, fn) GameClock.Delay(seconds, fn) end,
+	note = function(text) chatNote(text) end,
+	dropPowerup = function(pos)
+		if not (m and m.powerups) then return end
+		local list = m.powerups:choices()
+		if #list > 0 then m.powerups:Drop(list[math.random(1, #list)], pos) end
+	end,
 	-- The crate's guns now: [class] = weight, and whether upgrades come out.
 	crateWeights = function()
 		-- A special weapon comes out crate.specials as often as a gun.
@@ -3414,6 +3433,10 @@ local function run(gen)
 	else
 		warn("[Zombies] the Upgrader did not set up: " .. tostring(up))
 	end
+	local okT, traps = pcall(Machinery.Traps.new, map, EXTRA_ENV)
+	if okT then m.traps = traps:Any() and traps or nil else warn("[Zombies] the traps did not set up: " .. tostring(traps)) end
+	local okTp, tele = pcall(Machinery.Teleporter.new, map, EXTRA_ENV)
+	if okTp then m.teleporter = tele:Any() and tele or nil else warn("[Zombies] the teleporter did not set up: " .. tostring(tele)) end
 	publish("ZombiesActive", true)
 	publish("ZombiesHasPower", m.hasPower)
 	publishState()
@@ -3493,6 +3516,8 @@ local function onUsed(plr, inst)
 	if m.quest and m.quest:OnUsed(plr, inst) then return end
 	if m.crate and m.crate:OnUsed(plr, inst) then return end
 	if m.upgrader and m.upgrader:OnUsed(plr, inst) then return end
+	if m.traps and m.traps:OnUsed(plr, inst) then return end
+	if m.teleporter and m.teleporter:OnUsed(plr, inst) then return end
 
 	local w = m.windows[inst]
 	if w then
@@ -3731,6 +3756,9 @@ local function tick(gen)
 			-- Power-ups taken, blinking, gone; the crate's price (Bargain).
 			if m.powerups then m.powerups:Step() end
 			if m.crate then m.crate:Refresh() end
+			-- Traps running out; a teleporter link timing out.
+			if m.traps then m.traps:Step(now) end
+			if m.teleporter then m.teleporter:Step(now) end
 			-- THE BOARDS: a zombie at the outside of a window tears one off
 			-- every second or so.
 			for _, w in pairs(m.windows) do
@@ -3977,6 +4005,10 @@ function Zombies.Start()
 	on("Damaged", onDamaged)
 	on("PlayerKilled", onKilled)
 	on("WentDown", onWentDown)
+	-- Someone in a trap's zone (the engine's trigger zones).
+	on("Triggered", function(trigger, who, hook, kind, dt)
+		if m and m.traps then m.traps:OnTriggered(trigger, who, hook, kind, dt) end
+	end)
 	on("MeleeHit", onKnifed)
 	on("PropBroken", function(inst)
 		if m and m.quest and typeof(inst) == "Instance" then m.quest:OnBroken(inst) end
@@ -4020,6 +4052,8 @@ function Zombies.Stop()
 		if m.quest then pcall(m.quest.Clear, m.quest) end
 		if m.powerups then pcall(m.powerups.Clear, m.powerups) end
 		if m.crate then pcall(m.crate.Clear, m.crate) end
+		if m.traps then pcall(m.traps.Reset, m.traps) end
+		if m.teleporter then pcall(m.teleporter.Reset, m.teleporter) end
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
 			w.part.CanCollide = true
