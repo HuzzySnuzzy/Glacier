@@ -54,6 +54,28 @@ local function sortedKeys(t)
 	return keys
 end
 
+-- Any plain value on one line: a list as { 1, 2, 3 }, a table by its keys
+-- (sorted), nested as deep as it goes.
+local function inline(v, depth)
+	depth = depth or 0
+	if type(v) ~= "table" then return lit(v) end
+	if depth > 6 then return "{}" end
+	local n = #v
+	local count = 0
+	for _ in pairs(v) do count = count + 1 end
+	local parts = {}
+	if n > 0 and count == n then
+		for i = 1, n do parts[i] = inline(v[i], depth + 1) end
+	else
+		for _, k in ipairs(sortedKeys(v)) do
+			table.insert(parts, keyText(k) .. " = " .. inline(v[k], depth + 1))
+		end
+	end
+	if #parts == 0 then return "{}" end
+	return "{ " .. table.concat(parts, ", ") .. " }"
+end
+LootSource.Inline = inline
+
 -- { r, g, b } as written: whole numbers 0-255 (or the default).
 local function rgbText(t, default)
 	local c = (type(t) == "table" and tonumber(t[1]) and tonumber(t[2]) and tonumber(t[3])) and t or default
@@ -82,6 +104,7 @@ function LootSource.Render(d)
 	w(("\t\tmoveAfter = %s,       -- goes before it may move on"):format(lit(tonumber(c.moveAfter) or 4)))
 	w(("\t\tmoveChance = %s,   -- the chance it moves on, each go after that"):format(lit(tonumber(c.moveChance) or 0.25)))
 	w(("\t\tupgraded = %s,    -- upgraded guns come out too (a quarter as often as their own)"):format(lit(c.upgraded == true)))
+	w(("\t\tspecials = %s,     -- a special weapon comes out this often against a gun of the same weight"):format(lit(tonumber(c.specials) or 0.25)))
 	w("\t\t-- What it can give, and how often against the rest (a weight).")
 	w("\t\t-- Empty: every installed gun, the same.")
 	w("\t\tweapons = {")
@@ -90,6 +113,45 @@ function LootSource.Render(d)
 		if wt and wt > 0 then w(("\t\t\t%s = %s,"):format(keyText(k), lit(wt))) end
 	end
 	w("\t\t},")
+	w("\t\t-- A map's own list, used instead of `weapons` on that map (its name,")
+	w("\t\t-- with or without \"Zombies_\"): Depot = { ak47 = 1, Arc_Pistol = 1 }.")
+	w("\t\tmaps = {")
+	local maps = type(c.maps) == "table" and c.maps or {}
+	for _, k in ipairs(sortedKeys(maps)) do
+		local list = maps[k]
+		if type(list) == "table" and next(list) ~= nil then
+			local clean = {}
+			for name, wt in pairs(list) do
+				if tonumber(wt) and tonumber(wt) > 0 then clean[name] = tonumber(wt) end
+			end
+			if next(clean) ~= nil then w(("\t\t\t%s = %s,"):format(keyText(k), inline(clean))) end
+		end
+	end
+	w("\t\t},")
+	w("\t},")
+	w("")
+	w("\t-- SPECIAL WEAPONS: each made at the start of a game from a gun that is")
+	w("\t-- installed (`base`; it looks like it), with `set` over its numbers and")
+	w("\t-- `scale` times them. The Mystery Crate's only (rarer: crate.specials),")
+	w("\t-- and one at a time each. What makes one special (engine, Specials):")
+	w("\t--   chain = { hops, range, falloff, damage, color }   lightning that jumps")
+	w("\t--                                                     from a hit body on")
+	w("\t--   blast = { cone, range, falloff, push, lift, color } a cone of force in")
+	w("\t--                                                     place of a round")
+	w("\t--   projectile = { ..., explode = ... }               a splash on impact")
+	w("\tspecials = {")
+	local specials = type(d.specials) == "table" and d.specials or {}
+	for _, k in ipairs(sortedKeys(specials)) do
+		local e = specials[k]
+		if type(e) == "table" and type(e.base) == "string" and e.base ~= "" then
+			w(("\t\t%s = {"):format(keyText(k)))
+			w(("\t\t\tbase = %s,"):format(lit(e.base)))
+			if type(e.name) == "string" and e.name ~= "" then w(("\t\t\tname = %s,"):format(lit(e.name))) end
+			if type(e.set) == "table" and next(e.set) ~= nil then w(("\t\t\tset = %s,"):format(inline(e.set))) end
+			if type(e.scale) == "table" and next(e.scale) ~= nil then w(("\t\t\tscale = %s,"):format(inline(e.scale))) end
+			w("\t\t},")
+		end
+	end
 	w("\t},")
 	w("")
 	w("\tupgrade = {")

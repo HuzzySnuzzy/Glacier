@@ -54,13 +54,11 @@ local function pathOf(t, path)
 	return t, parts[#parts]
 end
 
-local function applyDerive(mod, s)
-	local base = mod:GetAttribute("DeriveOf")
-	if type(base) ~= "string" or rawget(s, "derivedFrom") ~= nil then return end
-	local ok, changes = pcall(function()
-		return HttpService:JSONDecode(tostring(mod:GetAttribute("DeriveChanges") or "{}"))
-	end)
-	if not ok or type(changes) ~= "table" then changes = {} end
+-- One set of changes; `before` (the changes the item it came from was made
+-- with, when that one was derived too -- a special weapon upgraded) first.
+local function applyChanges(s, changes, depth)
+	if type(changes) ~= "table" then return end
+	if type(changes.before) == "table" and depth < 8 then applyChanges(s, changes.before, depth + 1) end
 	for path, factor in pairs(type(changes.scale) == "table" and changes.scale or {}) do
 		local t, key = pathOf(s, path)
 		if t and type(t[key]) == "number" and type(factor) == "number" then
@@ -74,6 +72,16 @@ local function applyDerive(mod, s)
 		if t then t[key] = value end
 	end
 	if type(changes.name) == "string" and changes.name ~= "" then s.name = changes.name end
+end
+
+local function applyDerive(mod, s)
+	local base = mod:GetAttribute("DeriveOf")
+	if type(base) ~= "string" or rawget(s, "derivedFrom") ~= nil then return end
+	local ok, changes = pcall(function()
+		return HttpService:JSONDecode(tostring(mod:GetAttribute("DeriveChanges") or "{}"))
+	end)
+	if not ok or type(changes) ~= "table" then changes = {} end
+	applyChanges(s, changes, 0)
 	-- It looks like what it came from: that one's held model (a derived one
 	-- has one), else that one's own model.
 	if s.heldModel == nil then
@@ -555,7 +563,15 @@ function ItemRegistry.Derive(base, class, changes)
 	local baseClass = ItemRegistry.Resolve(base)
 	local mod = baseClass and moduleByClass[baseClass]
 	if not mod or not mod.Parent then return nil, ("there is no item called %s"):format(tostring(base)) end
-	local okJson, json = pcall(function() return HttpService:JSONEncode(changes or {}) end)
+	-- Made from one that was made too: its changes go first (`before`), as
+	-- the copy is loaded from the same module source as it was.
+	changes = table.clone(type(changes) == "table" and changes or {})
+	local prior = mod:GetAttribute("DeriveChanges")
+	if type(prior) == "string" and prior ~= "" then
+		local okPrior, decoded = pcall(function() return HttpService:JSONDecode(prior) end)
+		if okPrior and type(decoded) == "table" then changes.before = decoded end
+	end
+	local okJson, json = pcall(function() return HttpService:JSONEncode(changes) end)
 	if not okJson then return nil, "its changes are not plain data" end
 	local copy = mod:Clone()
 	copy.Name = class

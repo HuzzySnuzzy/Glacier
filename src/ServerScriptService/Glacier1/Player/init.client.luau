@@ -55,6 +55,8 @@ local Outlines = require(script.Outlines)
 local Explosions = require(script.Explosions)
 local RoundView = require(script.RoundView)
 Explosions.Init()
+-- What special weapons do, drawn: chain lightning, air blasts (Specials).
+require(script.SpecialFX).Init()
 local Ragdoll = require(script.Ragdoll)
 local Drones = require(script.Drones)
 local Scope = require(script.Scope)

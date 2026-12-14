@@ -2975,8 +2975,54 @@ function crateRules.targets()
 	return out
 end
 
+-- The map the crate's list is for: the one being played, else the one the
+-- lobby has chosen.
+function crateRules.mapName()
+	return (m and m.mapName) or tostring(Config.Get("sv_zombies_map") or "")
+end
+
+-- ITS LIST: the map's own (Loot's crate.maps, by the map's name, with or
+-- without "Zombies_"), else crate.weapons. Empty: every installed gun.
+function crateRules.list()
+	local loot = crateRules.loot()
+	local name = string.lower(crateRules.mapName())
+	for key, list in pairs(type(loot.maps) == "table" and loot.maps or {}) do
+		local k = string.lower(tostring(key))
+		if type(list) == "table" and next(list) ~= nil and (k == name or "zombies_" .. k == name) then
+			return list
+		end
+	end
+	return type(loot.weapons) == "table" and loot.weapons or {}
+end
+
+-- SPECIAL WEAPONS (Loot's specials): each made from an installed gun (its
+-- `base`) the first time the crate is looked at, marked special -- the
+-- crate's only, rarer (crate.specials), and one at a time each. A gun
+-- module of a pack's own with `special = true` is one too. Those made:
+-- [class] = true.
+function crateRules.specials()
+	local out = {}
+	for class, def in pairs(type(LOOT.specials) == "table" and LOOT.specials or {}) do
+		if type(def) == "table" and type(def.base) == "string" then
+			local made = ItemRegistry.Class(class)
+			if not made then
+				local set = type(def.set) == "table" and table.clone(def.set) or {}
+				set.special = true
+				local ok, got = pcall(G.DeriveWeapon, def.base, class, {
+					scale = type(def.scale) == "table" and def.scale or nil,
+					set = set,
+					name = type(def.name) == "string" and def.name or nil,
+				})
+				made = ok and got or nil
+			end
+			if made then out[made] = true end
+		end
+	end
+	return out
+end
+
 function crateRules.weight(class)
-	local weights = type(crateRules.loot().weapons) == "table" and crateRules.loot().weapons or {}
+	local weights = crateRules.list()
 	local want = string.lower(class)
 	for name, w in pairs(weights) do
 		if string.lower(tostring(name)) == want then return tonumber(w) or 0 end
@@ -2987,11 +3033,12 @@ end
 -- { { class, label, weight, on } }, by name: every gun the crate can hold.
 function crateRules.catalogue()
 	local targets = crateRules.targets()
-	local listed = type(crateRules.loot().weapons) == "table" and next(crateRules.loot().weapons) ~= nil
+	local listed = next(crateRules.list()) ~= nil
+	local specials = crateRules.specials()
 	local choice = crateRules.choice
 	local out = {}
 	for class, s in pairs(ItemRegistry.All()) do
-		if type(s) == "table" and not s.derivedFrom and s.slot ~= "melee" and isGun(class) then
+		if type(s) == "table" and (not s.derivedFrom or specials[class]) and s.slot ~= "melee" and isGun(class) then
 			local w = crateRules.weight(class)
 			if not targets[class] or (w and w > 0) then
 				local on = (listed and (w or 0) > 0) or (not listed)
@@ -3001,6 +3048,7 @@ function crateRules.catalogue()
 					label = (type(s.name) == "string" and s.name ~= "") and s.name or class,
 					weight = (w and w > 0) and w or 1,
 					on = on,
+					special = s.special == true or nil,
 				})
 			end
 		end
@@ -3068,9 +3116,11 @@ local EXTRA_ENV = {
 	hasPower = function() return m ~= nil and m.hasPower == true end,
 	-- The crate's guns now: [class] = weight, and whether upgrades come out.
 	crateWeights = function()
+		-- A special weapon comes out crate.specials as often as a gun.
+		local share = math.max(tonumber(crateRules.loot().specials) or 0.25, 0)
 		local out = {}
 		for _, g in ipairs(crateRules.catalogue()) do
-			if g.on then out[g.class] = g.weight end
+			if g.on then out[g.class] = g.weight * (g.special and share or 1) end
 		end
 		return out
 	end,

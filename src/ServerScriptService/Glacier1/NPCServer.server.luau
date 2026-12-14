@@ -2777,6 +2777,19 @@ function API.Crawl(model, on, speed, legless)
 	return true
 end
 
+-- THROWN: off its feet at `velocity` (studs a second; up as well as away),
+-- carried on by its own fall -- an air blast, a shove.
+function API.Push(model, velocity)
+	local npc = live[model]
+	if not (npc and npc.alive) or typeof(velocity) ~= "Vector3" then return false end
+	npc.vel = Vector3.new(velocity.X, 0, velocity.Z)
+	if velocity.Y > 0 then
+		npc.vy = math.max(npc.vy or 0, velocity.Y)
+		npc.grounded = false
+	end
+	return true
+end
+
 function API.SetHome(model, where, roam, keepOff)
 	local npc = live[model]
 	if not (npc and npc.alive) or typeof(where) ~= "Vector3" then return false end

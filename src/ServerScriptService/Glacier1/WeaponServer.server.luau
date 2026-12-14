@@ -39,6 +39,8 @@ BulletPath.OnLoose = function(model, at, dir, stats) Loose.Shot(model, at, dir, 
 local Water    = require(ReplicatedStorage:WaitForChild("Water"))
 local Health    = require(script.Parent:WaitForChild("Health"))
 local Explosions = require(script.Parent:WaitForChild("Explosions"))
+-- What a special weapon does besides its round: chain lightning, an air blast.
+local Specials  = require(script.Parent:WaitForChild("Specials"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
 local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
 -- Canonical class resolution: the packet carries the lowercase `name` while
@@ -827,6 +829,9 @@ local function flightHit(fl, hit)
 		at = hit.pos,
 	})
 	if dealt <= 0 then return end
+	if type(fl.stats) == "table" and fl.stats.chain then
+		Specials.Chain(fl.attacker, fl.stats, hit.model, hit.pos, fl.damage * hit.mult, fl.origin)
+	end
 	if group == "head" then headshotSound(hit.pos, fl.owner) end
 	if fl.owner then
 		BulletFX:FireClient(fl.owner, { hitmarker = true, headshot = group == "head", killed = killed })
@@ -912,7 +917,7 @@ local function launchFlight(o)
 		ownBody = o.owner and bodyOf(o.owner) or nil, stats = o.stats,
 		t0 = o.t0, view = o.view or o.t0, realAge = 0, pending = 0, state = {},
 		damage = o.damage, attacker = o.attacker, through = o.through, noPlayers = o.noPlayers,
-		pellet = o.pellet,
+		pellet = o.pellet, origin = o.origin,
 	}
 	BulletFX:FireAllClients({
 		launch = fl.id,
@@ -1150,6 +1155,9 @@ local function projectileHits(proj, model, part, pos, dir)
 		direction = dir,
 		at = pos,
 	})
+	if dealt > 0 and type(proj.stats) == "table" and proj.stats.chain then
+		Specials.Chain(owner, proj.stats, model, pos, proj.damage, nil)
+	end
 	if dealt > 0 and group == "head" then headshotSound(pos, owner) end
 	if dealt > 0 and typeof(owner) == "Instance" and owner:IsA("Player") then
 		BulletFX:FireClient(owner, { hitmarker = true, headshot = group == "head", killed = killed })
@@ -1614,6 +1622,14 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		chargeScale *= 1.5 + Classes.Bonus(p, "rogue", "stealthStrike")
 	end
 
+	-- AN AIR BLAST (a special weapon's `blast`): no round at all -- a cone
+	-- of force out of the muzzle (Specials).
+	if type(s.blast) == "table" then
+		Specials.Blast(p, s, packet.origin, dir, chargeScale)
+		ShotFired:Fire(p, packet.origin, packet.origin + dir * 20, packet.weapon)
+		return
+	end
+
 	-- A ROUND THAT FLIES (sv_ballistics): the server flies it from here.
 	-- A shotgun's pellets (BulletPath.PelletDirs) each fly, keyed shotId/n.
 	local pelletDirs = BulletPath.PelletDirs(dir, s, seed)
@@ -1672,6 +1688,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- A shotgun's pellets: each traced and resolved as a shot of its own;
 	-- one hitmarker for them all, and every path in one packet.
 	local marked, headshot, killedAny = false, false, false
+	local chained = false
 	local hitPos, hitNormal, material, firstPath
 	local extra = many and {} or nil
 	for i, pdir in ipairs(pelletDirs) do
@@ -1715,6 +1732,12 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 			hitlog(p, ("hit %s (%s) at %.0f studs: %.1f damage%s"):format(hit.model.Name, tostring(group or hit.part),
 				hit.distance or 0, dealt or 0, killed and ", killed" or ""))
 			if dealt > 0 then
+				-- Chain lightning (a special weapon's `chain`): on from the
+				-- first body this shot hurt.
+				if s.chain and not chained then
+					chained = true
+					Specials.Chain(p, s, hit.model, hit.pos, (s.damage or 25) * hit.mult * chargeScale, packet.origin)
+				end
 				marked = true
 				if group == "head" and not headshot then headshotSound(hit.pos, p) end
 				headshot = headshot or group == "head"

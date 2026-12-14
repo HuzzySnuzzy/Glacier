@@ -41,6 +41,7 @@ local Gore = require(script.Parent:WaitForChild("Gore"))
 local BulletSounds = require(script.Parent:WaitForChild("BulletSounds"))
 local Projectiles = require(script.Parent:WaitForChild("Projectiles"))
 local Ballistics = require(script.Parent:WaitForChild("Ballistics"))
+local SpecialFX = require(script.Parent:WaitForChild("SpecialFX"))
 local ImpactFX = require(script.Parent:WaitForChild("ImpactFX"))
 local MuzzleFlash = require(script.Parent:WaitForChild("MuzzleFlash"))
 
@@ -543,7 +544,12 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 	local many = #dirs > 1
 	local segments
 	local pelletPaths = { }
-	if type(stats) == "table" and type(stats.projectile) == "table" then
+	if type(stats) == "table" and type(stats.blast) == "table" then
+		-- AN AIR BLAST (a special weapon): no round -- the cone of force,
+		-- drawn now; the server hits what is in it (Specials).
+		segments = {}
+		SpecialFX.Own(stats, localMuzzle(origin), direction)
+	elseif type(stats) == "table" and type(stats.projectile) == "table" then
 		segments = {}
 		Projectiles.Predict(stats, localMuzzle(origin), direction, shotId, params)
 	elseif BulletPath.Ballistic(stats) then

@@ -198,12 +198,21 @@ end
 local UPGRADE_SHARE = 0.25
 
 -- What it can make for `plr`: { class | base (an upgrade made when it comes
--- out), label, w } -- nothing they already carry.
+-- out), label, w } -- nothing they already carry, and no special weapon
+-- while they carry one (special = true in its module: one at a time).
+local function isSpecial(env, class)
+	local s = class and env.ItemRegistry.Stats(class)
+	return type(s) == "table" and s.special == true
+end
+
 function Crate:pool(plr)
 	local env = self.env
-	local have = {}
+	local have, haveSpecial = {}, false
 	if plr then
-		for _, g in ipairs(env.gunsOf(plr)) do have[g.item.class] = true end
+		for _, g in ipairs(env.gunsOf(plr)) do
+			have[g.item.class] = true
+			if isSpecial(env, g.item.class) then haveSpecial = true end
+		end
 	end
 	local out, total = {}, 0
 	local function add(entry, w)
@@ -215,7 +224,7 @@ function Crate:pool(plr)
 	local upgraded = env.crateUpgraded()
 	for class, w in pairs(env.crateWeights()) do
 		local s = env.ItemRegistry.Stats(class)
-		if s and env.isGun(class) then
+		if s and env.isGun(class) and not (haveSpecial and s.special == true) then
 			if not have[class] then add({ class = class, label = nameOf(env, class) }, w) end
 			if upgraded then
 				local to, label = env.upgradeInfo(class)

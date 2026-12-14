@@ -10,9 +10,42 @@ return {
 		moveAfter = 4,       -- goes before it may move on
 		moveChance = 0.25,   -- the chance it moves on, each go after that
 		upgraded = false,    -- upgraded guns come out too (a quarter as often as their own)
+		specials = 0.25,     -- a special weapon comes out this often against a gun of the same weight
 		-- What it can give, and how often against the rest (a weight).
 		-- Empty: every installed gun, the same.
 		weapons = {
+		},
+		-- A map's own list, used instead of `weapons` on that map (its name,
+		-- with or without "Zombies_"): Depot = { ak47 = 1, Arc_Pistol = 1 }.
+		maps = {
+		},
+	},
+
+	-- SPECIAL WEAPONS: each made at the start of a game from a gun that is
+	-- installed (`base`; it looks like it), with `set` over its numbers and
+	-- `scale` times them. The Mystery Crate's only (rarer: crate.specials),
+	-- and one at a time each. What makes one special (engine, Specials):
+	--   chain = { hops, range, falloff, damage, color }   lightning that jumps
+	--                                                     from a hit body on
+	--   blast = { cone, range, falloff, push, lift, color } a cone of force in
+	--                                                     place of a round
+	--   projectile = { ..., explode = ... }               a splash on impact
+	specials = {
+		Arc_Pistol = {
+			base = "USP",
+			name = "Arc Pistol",
+			set = {
+				damage = 150, fireRate = 300, magSize = 8, maxReserve = 72, reloadTime = 2,
+				chain = { hops = 5, range = 14, falloff = 0.8, color = { 130, 220, 255 } },
+			},
+		},
+		Gale_Cannon = {
+			base = "M4A1",
+			name = "Gale Cannon",
+			set = {
+				damage = 1500, fireRate = 70, isAuto = false, magSize = 2, maxReserve = 24, reloadTime = 2.6,
+				blast = { cone = 28, range = 24, falloff = 0.5, push = 90, lift = 30, color = { 200, 230, 255 } },
+			},
 		},
 	},
 
