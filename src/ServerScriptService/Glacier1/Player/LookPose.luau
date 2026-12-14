@@ -194,11 +194,11 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	for _, entry in ipairs(rig.joints) do
 		local joint = entry.joint
 		if joint.Parent then
-			-- The turn, written after the animations (Stepped, above); none
-			-- to write when there is nothing to turn.
-			local angle = entry.kind == "arm" and rig.arm or rig.head
-			if math.abs(angle) > 1e-4 then
-				local turn = entry.rot:Inverse() * CFrame.Angles(angle, 0, 0) * entry.rot
+			-- THE HEAD'S turn, written after the animations (Stepped, above);
+			-- none to write when there is nothing to turn. (The arms' aim is
+			-- in their C0, below.)
+			if entry.kind == "head" and math.abs(rig.head) > 1e-4 then
+				local turn = entry.rot:Inverse() * CFrame.Angles(rig.head, 0, 0) * entry.rot
 				local t = turns[joint]
 				if t then t.turn, t.at = turn, now else turns[joint] = { turn = turn, at = now } end
 			else
@@ -218,6 +218,14 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 					want = offset * base
 				elseif offset and share > 0.001 then
 					want = base:Lerp(offset * base, share)
+				end
+				-- THE AIM, turned about the SHOULDER itself (where the joint
+				-- was built), the offset swung round with it: turned about the
+				-- joint's own origin -- moved by the offset, out in front of the
+				-- body -- the arms swung away from the shoulders looking down.
+				if math.abs(rig.arm) > 1e-4 then
+					local shoulder = base.Position
+					want = CFrame.new(shoulder) * CFrame.Angles(rig.arm, 0, 0) * CFrame.new(-shoulder) * want
 				end
 				if joint.C0 ~= want then joint.C0 = want end
 			end
