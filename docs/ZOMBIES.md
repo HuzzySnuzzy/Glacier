@@ -58,7 +58,7 @@ way, the main menu is the usual one again.
 |---|---|---|
 | Starting Round | `sv_zombies_start_round` | 1 |
 | Starting Points | `sv_zombies_start_points` | 500 |
-| Zombie Health | `sv_zombies_health` | x1 |
+| Zombie Health | `sv_zombies_health` | x0.5 |
 | Zombies At Once | `sv_zombies_max_alive` | 24 |
 | Time Between Rounds | `sv_zombies_break` | 12 s |
 | Power | `sv_zombies_power_start` | find the switch |
@@ -722,7 +722,7 @@ named `Egg...`, to replace with your own models.
 | `sv_zombies_health_add` | 100 | more each round, rounds 2-9 |
 | `sv_zombies_health_mult` | 1.1 | times this each round from round 10 |
 | `sv_zombies_health_cap` | 0 | the most it gets to (0: no cap) |
-| `sv_zombies_health` | 1 | all of it, as a share |
+| `sv_zombies_health` | 0.5 | all of it, as a share (half the curve by default) |
 
 **The classic feel.** While the mode runs it sets the engine up to play like
 classic Call of Duty zombies, and puts every value back when it stops:

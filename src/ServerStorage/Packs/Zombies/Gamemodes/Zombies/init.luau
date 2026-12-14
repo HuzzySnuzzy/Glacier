@@ -122,7 +122,7 @@ Config.Define("sv_zombies_crawlers", true, FLAG)                -- zombies lose 
 Config.Define("sv_zombies_crawler_legs", 0.4, FLAG)             -- the share of its health taken in the legs that takes them off
 Config.Define("sv_zombies_crawler_blast", 0.5, FLAG)            -- the chance a blast that leaves one alive takes its legs
 Config.Define("sv_zombies_crawler_speed", 4, FLAG)              -- studs a second a crawler drags itself
-Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below
+Config.Define("sv_zombies_health", 0.5, FLAG)                   -- zombies' health, as a share of the curve below (half by default)
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
 Config.Define("sv_zombies_health_start", 150, FLAG)
@@ -146,7 +146,7 @@ local RULES = {
 	{ key = "sv_zombies_start_points", label = "Starting Points", choices = { 500, 1000, 2500, 5000, 10000, 50000 },
 		desc = "Points each player starts with, and gets back on a new game." },
 	{ key = "sv_zombies_health", label = "Zombie Health", choices = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3 }, fmt = "x",
-		desc = "Zombies' health against the usual curve: x1 is one knife on round 1, two on round 2." },
+		desc = "Zombies' health against the usual curve: x0.5 (the default) is half of it; at x1 it takes one knife on round 1, two on round 2." },
 	{ key = "sv_zombies_max_alive", label = "Zombies At Once", choices = { 8, 16, 24, 32, 48, 64 },
 		desc = "The most zombies on the map at the same time. The rest wait their turn." },
 	{ key = "sv_zombies_break", label = "Time Between Rounds", choices = { 5, 8, 12, 20, 30 }, fmt = "s",
@@ -229,7 +229,7 @@ local function healthFor(round)
 	end
 	local cap = tonumber(Config.Get("sv_zombies_health_cap")) or 0
 	if cap > 0 then hp = math.min(hp, cap) end
-	local scale = math.clamp(tonumber(Config.Get("sv_zombies_health")) or 1, 0.05, 20)
+	local scale = math.clamp(tonumber(Config.Get("sv_zombies_health")) or 0.5, 0.05, 20)
 	return math.max(math.floor(hp * scale + 0.5), 1)
 end
 
