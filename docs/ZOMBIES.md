@@ -592,7 +592,7 @@ with its attributes (the pack's `MapTags`):
 | Tag | What it is | Attributes |
 |---|---|---|
 | `spawn_any` | where players come in (the engine's) | |
-| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here instead: inside the play space, no window) |
+| `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; then to their window if it names one or stands outside one, else straight for you) |
 | `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside | `Boards` (6), `Zone` |
 | `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost` |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it) |
@@ -642,12 +642,21 @@ lid over the top, so no jump, Super Jump or climb gets you out (rounds and
 zombies pass through them; UFO mode still flies through, as it's meant to).
 Windows stop players too.
 
-**Dig spawns** (`ZombieSpawn` with `Dig` ticked) are the other kind: a
-zombie rises out of the ground there, clawing its way up over a couple of
-seconds in a puff of dirt, leaving a mound that fades, and comes straight
-for you, with no window to get through. They are used once their zone is
-open, like any spawn, and can sit in plain sight (that is the point). The
-Depot has three: in the Yard, and two by the Lake.
+**Dig spawns** (`ZombieSpawn` with `Dig` ticked): a zombie rises out of the
+ground there, clawing its way up over a couple of seconds in a puff of
+dirt, leaving a mound that fades. Then:
+
+- **Outside** (it names a `Window`, or stands on the outside of the window
+  nearest it): it goes to that window like any other, tears the boards and
+  climbs in. Tick `Dig` on a window spawn and its zombies come up out of
+  the ground instead of from behind the cover.
+- **Inside the play space** (no window named, not outside one): it comes
+  straight for you.
+
+They are used once their zone is open, like any spawn, and can sit in
+plain sight (that is the point). A window still takes its outside side from
+the ordinary spawns, so a dig spawn inside never turns one round. The Depot
+has three inside: in the Yard, and two by the Lake.
 
 Every window spawn names its window (`Window` on it) and has a wall in front of it
 (`Cover_...`), so zombies come out from behind cover, and a worn dirt path

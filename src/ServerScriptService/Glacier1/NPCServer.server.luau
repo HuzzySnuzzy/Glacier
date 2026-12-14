@@ -812,13 +812,15 @@ local function solidOverlaps()
 	return solidOverlap
 end
 
--- Nothing solid between the two points.
+-- Nothing solid between the two points. (Only a hair's slack at the far
+-- end: a wall is about a stud thick, so anything more and one standing
+-- pressed to the far side of it was seen -- and shot at -- through it.)
 local function clearLine(from, to)
 	local delta = to - from
 	if delta.Magnitude < 1e-3 then return true end
 	solid()   -- (fills sightParams' filter)
 	local hit = workspace:Raycast(from, delta, sightParams)
-	return hit == nil or hit.Distance >= delta.Magnitude - 1.5
+	return hit == nil or hit.Distance >= delta.Magnitude - 0.35
 end
 
 local function eyeOf(npc)

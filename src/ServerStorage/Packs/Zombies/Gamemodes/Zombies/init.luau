@@ -654,13 +654,21 @@ local function setupWindow(part)
 	w.frame, w.width, w.height, w.depth = windowFrame(part)
 	-- WHICH SIDE IS OUT: the side its nearest zombie spawn is on -- with
 	-- none, the part's front (-Z) -- so a window turned any way round works.
+	-- (A dig spawn only if nothing else names or neighbours it: those are
+	-- often inside.)
 	local look = w.frame.LookVector
 	w.out, w.side = look, 1
 	if part.CFrame.LookVector:Dot(look) < 0 then w.out, w.side = -look, -1 end
 	local nearest, best = nil, math.huge
-	for _, s in ipairs(m.spawns) do
-		local d = (s.part.Position - part.Position).Magnitude
-		if d < best then nearest, best = s, d end
+	for pass = 1, 2 do
+		for _, s in ipairs(m.spawns) do
+			local named = tostring(s.part:GetAttribute("Window") or "")
+			if pass == 2 or not s.dig or string.find("," .. named .. ",", "," .. part.Name .. ",", 1, true) then
+				local d = (s.part.Position - part.Position).Magnitude
+				if d < best then nearest, best = s, d end
+			end
+		end
+		if nearest then break end
 	end
 	if nearest then
 		local front = (part.Position + look * 4 - nearest.part.Position).Magnitude
@@ -896,7 +904,8 @@ local function setupFixtures(map)
 	for part, w in pairs(m.windows) do byName[part.Name] = byName[part.Name] or {} table.insert(byName[part.Name], w) end
 	for _, sp in ipairs(m.spawns) do
 		sp.windows = {}
-		local want = (not sp.dig) and sp.part:GetAttribute("Window") or nil
+		-- (A dig spawn too: it rises out of the ground, then goes to it.)
+		local want = sp.part:GetAttribute("Window")
 		if type(want) == "string" and want ~= "" then
 			for name in string.gmatch(want, "[^,]+") do
 				name = name:match("^%s*(.-)%s*$")
@@ -906,11 +915,18 @@ local function setupFixtures(map)
 				end
 			end
 		end
-		if #sp.windows == 0 and not sp.dig then
+		if #sp.windows == 0 then
 			local nearest, best = nil, math.huge
 			for _, w in pairs(m.windows) do
 				local d = (w.outside - sp.part.Position).Magnitude
 				if d < best then nearest, best = w, d end
+			end
+			-- A dig spawn naming none: its nearest only if it is out on
+			-- that window's outside (else it is in the play space, and its
+			-- zombies come straight for you).
+			if nearest and sp.dig then
+				local off = sp.part.Position - nearest.part.Position
+				if best > 40 or off:Dot(nearest.out) <= 0 then nearest = nil end
 			end
 			if nearest then table.insert(sp.windows, nearest) end
 		end
@@ -1253,7 +1269,9 @@ local function spawnZombie()
 			if mound.Parent then TweenService:Create(mound, TweenInfo.new(3), { Transparency = 1 }):Play() end
 		end)
 		task.delay(11.5, function() dust:Destroy() end)
-		return true
+		-- In the play space: straight for you. Outside: to its window, as
+		-- the rest do, once it is up (an order waits out the rise).
+		if #(s.windows or {}) == 0 then return true end
 	end
 	-- To its barricade first (see setupFixtures).
 	local windows = s.windows or {}
