@@ -64,11 +64,20 @@ local function smooth(x)
 	return x * x * (3 - 2 * x)
 end
 
+-- Nothing to bump into, and KEPT that way: a Humanoid makes its rig's Torso
+-- and Head solid again, and solid parts in your own head would push you out
+-- through walls (Player/Physics also ignores the camera's children now).
 local function strip(model)
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
 			d.CastShadow, d.Massless = false, true
+			d:GetPropertyChangedSignal("CanCollide"):Connect(function()
+				if d.CanCollide then d.CanCollide = false end
+			end)
+			d:GetPropertyChangedSignal("CanQuery"):Connect(function()
+				if d.CanQuery then d.CanQuery = false end
+			end)
 		end
 	end
 end
@@ -315,8 +324,10 @@ function Knife.Start(s, land)
 		end
 	end
 
-	-- A lunge, if there is something to lunge at.
-	local eye = cam and cam.CFrame.Position
+	-- A lunge, if there is something to lunge at -- measured from your own
+	-- eyes, not the camera (in third person it is well behind you).
+	local body = State.playerBody
+	local eye = body and body.Position + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 1.5, 0)
 	local look = cam and cam.CFrame.LookVector
 	local target, dist = nil, nil
 	if eye and look and not State.isDowned and not State.isProne and not State.noclip then
@@ -384,8 +395,8 @@ function Knife.Update(dt)
 	if not swing.landedAt then
 		if swing.target then
 			local chest = swing.target.chest
-			local cam = workspace.CurrentCamera
-			local eye = cam and cam.CFrame.Position
+			local body = State.playerBody
+			local eye = body and body.Position + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 1.5, 0)
 			local range = tonumber(Config.sv_melee_range) or 5
 			local gone = not (chest and chest.Parent) or swing.target.model:GetAttribute("Dead") == true
 			if gone or not eye or now >= (swing.lungeUntil or 0) or (chest.Position - eye).Magnitude <= range * 0.6 then

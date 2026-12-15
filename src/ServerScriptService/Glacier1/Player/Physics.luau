@@ -201,6 +201,12 @@ local function ignoreList(body, puppet)
 		npcFolder = workspace:FindFirstChild("NPCs")
 	end
 	local list = { body, puppet }
+	-- Nothing under the camera is in the world: your arms, the knife's,
+	-- what a scope or the menu shows. A rig there with a Humanoid gets its
+	-- Torso and Head made solid again by Roblox -- sitting in your own head,
+	-- it would shove you out of it, through walls (the knife did).
+	local cam = workspace.CurrentCamera
+	if cam then table.insert(list, cam) end
 	if npcFolder then table.insert(list, npcFolder) end
 	if dropFolder then table.insert(list, dropFolder) end
 	if fxFolder then table.insert(list, fxFolder) end
