@@ -1642,6 +1642,7 @@ choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
 	{ label = "Double", value = 2 },
 }, { keywords = "shards break" })
 toggle("cl_underwater_fx", "Underwater effects", "A tint, blur and muffle while your view is under water.", { keywords = "water" })
+toggle("cl_menu_fx", "Moving menu backgrounds", "Menu backgrounds in layers that drift, sparkle and move to the music. Off keeps them still.", { keywords = "lobby background particles motion" })
 toggle("cl_regions", "Place looks and sounds", "Each named place's own lighting, fog and ambience. Off keeps the map's own look everywhere.", { keywords = "regions ambience fog lighting" })
 slider("cl_region_fade", "Change between places over", "Seconds to fade from one place's look to the next.", 0, 6, 0.25, secs, { needs = "cl_regions" })
 section("Lights")

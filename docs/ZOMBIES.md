@@ -35,6 +35,56 @@ the map: everyone sees the Zombies lobby in place of the main menu
   draws it as an SVG (another seed number gives another arrangement), and
   `tools/art/render.js` turns that into a PNG.
 
+**The background moves** (`Systems/Zombies/LobbyFX`). It is the picture in
+layers, back to front:
+
+| Layer | What | How it moves |
+|---|---|---|
+| sky | space and the corrupted Earth | drifts slowly |
+| halo | the Earth's sick green rim, two hex rings, the orange glow the ice stands in | rings turn opposite ways; rim and glow breathe |
+| back | the tall shards behind | |
+| mid | chips of ice flung out from the Earth; seven crystal slivers orbiting it | slivers fade as they pass behind it |
+| front | the shards in front | a glint sweeps over them now and then |
+| fore | embers rising, sparks, big chips drifting past close up, out of focus | |
+
+Each layer shifts with the mouse by its depth, so the picture has depth to
+it. On a controller or a phone it sways slowly instead.
+
+**It moves to the music** (the title songs' loudness, `Music.Loudness`):
+
+- The louder it gets, the brighter the glows, the faster the rings and
+  slivers turn, the faster the chips fly and the embers rise.
+- On each beat, the rings and the front shards kick, sparks flash, and on a
+  big one the glint sweeps.
+
+Settings > Graphics > **Moving menu backgrounds** (`cl_menu_fx`) off keeps
+it still.
+
+**The layers are images to upload.** `art/zombies_lobby/` has them, cut from
+the same picture:
+
+- `sky.png`
+- `ice_back.png` and `ice_front.png` (see-through)
+- `sprites.png`: a 4x4 sheet of the particles (8 ice chips, 4 crystal
+  slivers, an ember, a spark, a soft glow, a hex ring)
+
+Upload them (View > Asset Manager > Bulk Import) and paste the ids into
+`Systems/Zombies/LobbyArt`. Until then the one picture stands in for the
+three layers, with the rings, chips and embers still over it, and the
+particles are plain shapes and the engine's glare pictures. To draw them
+again: `python3 tools/art/zombies_backdrop.py --layer sky` (or `ice_back`,
+`ice_front`, `sprites`), then `node tools/art/render.js in.svg out.png`
+(`--transparent` for all but the sky; `1024 1024` for the sprites).
+
+The layers and the Earth's rings go only with the picture they were cut
+from (LobbyArt's `base`, the default `sv_zombies_lobby_image`). A lobby
+image of your own gets the embers, sparks and glow, and nothing laid over
+it.
+
+**The music fades:** each song fades in as it starts and out as it stops,
+and one title song crosses into the next over its last three seconds
+(`Music.FADE_IN`, `FADE_OUT`, `CROSS`).
+
 To get around:
 
 | | Keyboard | Controller | Mouse |
@@ -846,8 +896,9 @@ box part, named `SongEgg_...`, to replace with your own model.
 
 The lobby plays a title song while it's up: the first one of a session is
 one of three openers, picked at random; after that, songs come from the
-rest in a shuffled order, one after another, until the game starts. The
-lists are at the top of `Systems/Zombies/Music`. The music slider
+rest in a shuffled order, each crossing into the next, until the game
+starts (when it fades out). The lists are at the top of
+`Systems/Zombies/Music`. The music slider
 (`snd_music`, Settings > Audio) sets how loud both the title songs and the
 hidden song are.
 

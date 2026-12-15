@@ -17,7 +17,8 @@
 -- The server (Zombies' Ready) starts a 10 second countdown once three in
 -- four are ready, and everyone goes in at 0; one player alone goes in as
 -- soon as they ready up.
---   behind        an image: sv_zombies_lobby_image (blank: dark)
+--   behind        an image: sv_zombies_lobby_image (blank: dark), in layers
+--                 that move with the mouse and to the music (LobbyFX)
 --
 -- Up and down (arrows, the D-pad or the stick) choose; Enter, A or a click
 -- picks; Backspace or B goes back. On a rule, left and right step its value.
@@ -141,6 +142,15 @@ function Lobby.Start(ctx)
 		Name = "Background", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BG, BorderSizePixel = 0,
 		AutoButtonColor = false, Selectable = false, ScaleType = Enum.ScaleType.Crop, Image = "",
 	})
+	-- The picture in layers, alive and moving to the music (LobbyFX): inside
+	-- the background, under the shade. Without it, the one picture as it is.
+	local fx = nil
+	do
+		local ok, made = pcall(function()
+			return require(script.Parent:WaitForChild("LobbyFX")).new(back)
+		end)
+		if ok then fx = made else warn("[Zombies] the lobby's moving background did not start: " .. tostring(made)) end
+	end
 	local shade = make("Frame", gui, {
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
 	})
@@ -837,7 +847,12 @@ function Lobby.Start(ctx)
 
 	local function paintBackground()
 		local image = imageOf(state and state.image)
-		back.Image = image
+		if fx then
+			back.Image = ""
+			fx:SetImage(state and state.image)
+		else
+			back.Image = image
+		end
 		shade.BackgroundTransparency = 0
 		local mapName = state and (state.map ~= "" and state.map or state.current) or nil
 		subtitle.Text = mapName and ("CUSTOM GAME  /  " .. string.upper(mapLabel(mapName))) or "CUSTOM GAME"
@@ -1050,6 +1065,16 @@ function Lobby.Start(ctx)
 		end
 		paintCountdown()
 		breathe(dt)
+		if fx then
+			local ok, err = pcall(fx.Step, fx, dt)
+			if not ok then
+				-- Once: the plain picture from here on.
+				warn("[Zombies] the lobby's moving background stopped: " .. tostring(err))
+				pcall(function() fx:Destroy() end)
+				fx = nil
+				paintBackground()
+			end
+		end
 		slow += dt
 		if slow > 0.5 then
 			slow = 0

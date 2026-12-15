@@ -159,6 +159,7 @@ Define("sv_waterjump", 23.3, FCVAR.REPLICATED + FCVAR.CHEAT)       -- studs/s up
 Define("sv_waterjump_push", 4.5, FCVAR.REPLICATED + FCVAR.CHEAT)   -- studs/s onto the edge meanwhile (50 units)
 Define("sv_water_noguns", true, FCVAR.REPLICATED)                  -- a gun will not fire with your head under (blades and grenades do)
 Define("cl_underwater_fx", true, FCVAR.CLIENT)                     -- tint, blur and muffle while your view is under
+Define("cl_menu_fx", true, FCVAR.CLIENT)                           -- menu backgrounds that move (layers, particles, to the music); 0: still
 
 -- REGIONS (ReplicatedStorage.Regions, Player/RegionFX): each region's
 -- lighting, atmosphere, sky and ambience, on your own screen.

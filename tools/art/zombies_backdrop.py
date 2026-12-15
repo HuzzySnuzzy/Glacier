@@ -2,23 +2,49 @@
 """The Zombies lobby's backdrop: orange ice, shattered, in front of a
 corrupted Earth. Writes an SVG; tools/art/render.js renders it to PNG.
 
-    python3 tools/art/zombies_backdrop.py [seed] > out.svg
+    python3 tools/art/zombies_backdrop.py [seed] [--layer NAME] > out.svg
 
 Everything is drawn from shapes and SVG filters, so another seed gives
 another arrangement. 1920x1080; the left third is kept quieter, because the
 lobby's menu sits there.
+
+LAYERS, for the lobby to move apart (Systems/Zombies/LobbyFX): the same
+picture, cut into what lies at different depths. Render the see-through ones
+with render.js --transparent.
+
+    all        the whole picture (the default; sv_zombies_lobby_image)
+    sky        space and the corrupted Earth                  (opaque)
+    ice_back   the tall shards behind, and the glow they stand in
+    ice_front  the shards in front, the frost, and the darkened edges
+    sprites    1024x1024: a 4x4 sheet of 256px cells -- 8 ice chips, 4
+               crystal slivers, an ember, a spark, a soft glow, a hex ring
+               (the lobby's particles)
+
+The fragments in the air and the embers are left out of the layers: the
+lobby draws them live, from the sprites.
 """
 import math
 import random
 import sys
 
 W, H = 1920, 1080
-SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 7
+ARGS = [a for a in sys.argv[1:]]
+LAYER = "all"
+if "--layer" in ARGS:
+    i = ARGS.index("--layer")
+    LAYER = ARGS[i + 1]
+    del ARGS[i:i + 2]
+SEED = int(ARGS[0]) if ARGS else 7
 rng = random.Random(SEED)
 
-out = []
+# Each part of the picture goes into its own buffer; the layer asked for
+# picks which are written (ORDER, at the end).
+bufs = {}
+cur = ["head"]
 def w(s):
-    out.append(s)
+    bufs.setdefault(cur[0], []).append(s)
+def part(name):
+    cur[0] = name
 
 def hexc(r, g, b):
     return "#%02x%02x%02x" % (max(0, min(255, int(r))), max(0, min(255, int(g))), max(0, min(255, int(b))))
@@ -42,10 +68,120 @@ def ice(t):
 
 EX, EY, ER = 1230, 480, 345   # the Earth
 
+# ------------------------------------------------------------------ sprites
+# The lobby's particles, on one sheet (Roblox shows one cell of it with
+# ImageRectOffset/ImageRectSize): 4x4 cells of 256px.
+def sprites():
+    rs = random.Random(SEED + 101)
+    C = 256
+    o = []
+    o.append('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">')
+    o.append('''<defs>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+  <feGaussianBlur stdDeviation="5" result="b"/>
+  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+<radialGradient id="ember">
+  <stop offset="0" stop-color="#fff1d0"/>
+  <stop offset="0.25" stop-color="#ffb060"/>
+  <stop offset="0.6" stop-color="#ff5a00" stop-opacity="0.45"/>
+  <stop offset="1" stop-color="#ff3000" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="softglow">
+  <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+  <stop offset="0.35" stop-color="#ffffff" stop-opacity="0.45"/>
+  <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+</defs>''')
+    def cell(i):
+        return (i % 4) * C + C / 2, (i // 4) * C + C / 2
+
+    def poly(pts, fill, stroke=None, sw=0.0, op=1.0):
+        d = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+        st = f' stroke="{stroke}" stroke-width="{sw}" stroke-linejoin="round"' if stroke else ""
+        o.append(f'<polygon points="{d}" fill="{fill}"{st} opacity="{op:.2f}"/>')
+
+    # 0-7: chips of ice, faceted from a point off their middle.
+    for i in range(8):
+        cx, cy = cell(i)
+        k = rs.randint(3, 6)
+        base = rs.uniform(0, 2 * math.pi)
+        pts = []
+        for j in range(k):
+            a = base + j * (2 * math.pi / k) + rs.uniform(-0.35, 0.35)
+            r = 92 * rs.uniform(0.55, 1.0)
+            pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+        fx, fy = cx + rs.uniform(-18, 18), cy + rs.uniform(-18, 18)
+        o.append('<g filter="url(#glow)">')
+        for j in range(k):
+            a, b = pts[j], pts[(j + 1) % k]
+            # Lit from the top left: a facet facing that way is brighter.
+            mx, my = (a[0] + b[0]) / 2 - fx, (a[1] + b[1]) / 2 - fy
+            facing = (-mx - my) / (math.hypot(mx, my) * 1.414 + 1e-6)
+            t = max(0.0, min(1.0, 0.55 + 0.4 * facing + rs.uniform(-0.12, 0.12)))
+            poly([(fx, fy), a, b], hexc(*ice(t)), hexc(*ice(min(1, t + 0.3))), 1.2)
+        poly(pts, "none", "#ffe7c0", 2.2, 0.9)
+        o.append('</g>')
+
+    # 8-11: crystal slivers, long and pointed, standing up.
+    for i in range(8, 12):
+        cx, cy = cell(i)
+        length = rs.uniform(200, 228)
+        width = rs.uniform(38, 64)
+        top, bot = (cx + rs.uniform(-6, 6), cy - length / 2), (cx + rs.uniform(-6, 6), cy + length / 2)
+        shoulder = rs.uniform(0.18, 0.3)
+        ly1 = top[1] + length * shoulder
+        ly2 = bot[1] - length * rs.uniform(0.12, 0.22)
+        left = [(cx - width / 2, ly1), (cx - width / 2 * rs.uniform(0.8, 1.0), ly2)]
+        right = [(cx + width / 2, ly1), (cx + width / 2 * rs.uniform(0.8, 1.0), ly2)]
+        ridge_top, ridge_bot = (cx + rs.uniform(-4, 4), ly1 + 4), (cx + rs.uniform(-4, 4), ly2 - 4)
+        o.append('<g filter="url(#glow)">')
+        poly([top, left[0], ridge_top], hexc(*ice(0.55)))
+        poly([top, ridge_top, right[0]], hexc(*ice(0.95)))
+        poly([left[0], left[1], ridge_bot, ridge_top], hexc(*ice(0.35)))
+        poly([ridge_top, ridge_bot, right[1], right[0]], hexc(*ice(0.8)))
+        poly([left[1], bot, ridge_bot], hexc(*ice(0.2)))
+        poly([ridge_bot, bot, right[1]], hexc(*ice(0.6)))
+        outline = [top, right[0], right[1], bot, left[1], left[0]]
+        poly(outline, "none", "#ffe2aa", 2.0, 0.9)
+        d = " ".join(f"{x:.1f},{y:.1f}" for x, y in (top, ridge_top, ridge_bot, bot))
+        o.append(f'<polyline points="{d}" fill="none" stroke="#fff1d6" stroke-width="1.4" opacity="0.75"/>')
+        o.append('</g>')
+
+    # 12: an ember. 13: a spark. 14: a soft glow (white: tinted in the game).
+    # 15: a hex ring (white).
+    cx, cy = cell(12)
+    o.append(f'<circle cx="{cx}" cy="{cy}" r="100" fill="url(#ember)"/>')
+    cx, cy = cell(13)
+    o.append(f'<circle cx="{cx}" cy="{cy}" r="60" fill="url(#ember)" opacity="0.7"/>')
+    for ang, ln, wd in ((0, 118, 10), (90, 118, 10), (45, 70, 6), (135, 70, 6)):
+        a = math.radians(ang)
+        ex, ey = math.cos(a) * ln, math.sin(a) * ln
+        px, py = -math.sin(a) * wd, math.cos(a) * wd
+        poly([(cx - ex, cy - ey), (cx + px, cy + py), (cx + ex, cy + ey), (cx - px, cy - py)], "#fff4dc")
+    o.append(f'<circle cx="{cx}" cy="{cy}" r="12" fill="#ffffff"/>')
+    cx, cy = cell(14)
+    o.append(f'<circle cx="{cx}" cy="{cy}" r="124" fill="url(#softglow)"/>')
+    cx, cy = cell(15)
+    hexpts = [(cx + math.cos(math.radians(60 * j + 30)) * 112, cy + math.sin(math.radians(60 * j + 30)) * 112) for j in range(6)]
+    o.append('<g filter="url(#glow)">')
+    poly(hexpts, "none", "#ffffff", 5, 0.95)
+    inner = [(cx + (x - cx) * 0.84, cy + (y - cy) * 0.84) for x, y in hexpts]
+    poly(inner, "none", "#ffffff", 1.6, 0.6)
+    o.append('</g>')
+    o.append('</svg>')
+    return "\n".join(o)
+
+if LAYER == "sprites":
+    print(sprites())
+    sys.exit(0)
+
 w(f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
   f'viewBox="0 0 {W} {H}" width="{W}" height="{H}">')
 
 # ------------------------------------------------------------------ defs
+part("defs")
 w('<defs>')
 w('''
 <radialGradient id="space" cx="68%" cy="42%" r="85%">
@@ -161,6 +297,7 @@ w('''
 w('</defs>')
 
 # ------------------------------------------------------------------ space
+part("sky")
 w(f'<rect width="{W}" height="{H}" fill="url(#space)"/>')
 w(f'<rect width="{W}" height="{H}" filter="url(#nebula)" opacity="0.55"/>')
 for _ in range(520):
@@ -300,6 +437,7 @@ def shard(bx, by, length, width, ang, light=0.6, glow=True):
         w(f'<polyline points="{dd}" fill="none" stroke="#fff6e6" stroke-width="0.9" opacity="0.55"/>')
 
 # The glow they stand in.
+part("ice_back")
 w(f'<ellipse cx="1150" cy="{H+40}" rx="1100" ry="420" fill="url(#ember)"/>')
 
 # Back row: tall, dim, behind the front.
@@ -308,6 +446,7 @@ for i in range(9):
     shard(bx, H + 30, rng.uniform(380, 720), rng.uniform(70, 140),
           -math.pi / 2 + rng.uniform(-0.45, 0.45), light=0.2)
 # The lower left: a few low ones, quiet under the menu.
+part("ice_front")
 for i in range(4):
     shard(rng.uniform(-40, 420), H + 40, rng.uniform(110, 230), rng.uniform(55, 100),
           -math.pi / 2 + rng.uniform(0.05, 0.6), light=0.1, glow=False)
@@ -341,6 +480,7 @@ def fragment(x, y, size, ang):
       f'stroke="#ff9a40" stroke-width="{max(0.5, size * 0.08):.1f}" opacity="0.16" stroke-linecap="round"/>')
     w(f'<polygon points="{d}" fill="{hexc(*ice(t))}" stroke="#ffe7c0" stroke-width="0.7" opacity="0.95"/>')
 
+part("fragments")
 w('<g filter="url(#glow)">')
 for _ in range(150):
     if rng.random() < 0.6:
@@ -357,10 +497,24 @@ w('</g>')
 
 # ------------------------------------------------------------------ finish
 # Embers drifting up.
+part("embers")
 for _ in range(90):
     x, y = rng.uniform(500, W), rng.uniform(H * 0.35, H)
     w(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rng.uniform(0.8, 2.4):.1f}" fill="#ffb060" '
       f'opacity="{rng.uniform(0.3, 0.9):.2f}"/>')
+part("vignette")
 w(f'<rect width="{W}" height="{H}" fill="url(#vignette)"/>')
-w('</svg>')
-print("\n".join(out))
+
+ORDER = {
+    "all": ["defs", "sky", "ice_back", "ice_front", "fragments", "embers", "vignette"],
+    "sky": ["defs", "sky"],
+    "ice_back": ["defs", "ice_back"],
+    "ice_front": ["defs", "ice_front", "vignette"],
+}
+if LAYER not in ORDER:
+    sys.exit("no layer called %s (all, sky, ice_back, ice_front, sprites)" % LAYER)
+lines = list(bufs.get("head", []))
+for name in ORDER[LAYER]:
+    lines += bufs.get(name, [])
+lines.append('</svg>')
+print("\n".join(lines))
