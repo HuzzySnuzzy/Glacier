@@ -26,6 +26,19 @@ local RESUME_AFTER = 1.5           -- seconds after a drag before it turns again
 local ELEVATION = math.rad(24)     -- how far above it the camera looks down
 
 local view = nil   -- { gui, frame, world, cam, title, owner, shown, centre, dist, angle, ... }
+-- FOLDED to its title bar (a click on the bar, or its - / +): kept for the
+-- rest of the session, whatever it shows next.
+local folded = false
+local OPEN_SIZE = UDim2.fromOffset(300, 270)
+local FOLDED_SIZE = UDim2.fromOffset(300, 30)
+
+local function applyFold()
+	if not view then return end
+	view.holder.Size = folded and FOLDED_SIZE or OPEN_SIZE
+	view.frame.Visible = not folded
+	view.hint.Visible = (not folded) and view.hintWanted == true
+	view.fold.Text = folded and "+" or "-"
+end
 
 local function clean(copy)
 	local all = copy:GetDescendants()
@@ -74,7 +87,7 @@ local function ensure()
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
 	title.Position = UDim2.fromOffset(10, 4)
-	title.Size = UDim2.new(1, -20, 0, 22)
+	title.Size = UDim2.new(1, -44, 0, 22)
 	title.Font = Enum.Font.GothamBold
 	title.TextSize = 13
 	title.TextXAlignment = Enum.TextXAlignment.Left
@@ -82,6 +95,31 @@ local function ensure()
 	title.TextColor3 = Color3.fromRGB(235, 238, 245)
 	title.Text = ""
 	title.Parent = holder
+	-- The bar folds it away, and opens it again.
+	local bar = Instance.new("TextButton")
+	bar.Name = "Bar"
+	bar.BackgroundTransparency = 1
+	bar.Text = ""
+	bar.AutoButtonColor = false
+	bar.Size = UDim2.new(1, 0, 0, 30)
+	bar.ZIndex = 2
+	bar.Parent = holder
+	local fold = Instance.new("TextButton")
+	fold.Name = "Fold"
+	fold.AnchorPoint = Vector2.new(1, 0)
+	fold.Position = UDim2.new(1, -6, 0, 4)
+	fold.Size = UDim2.fromOffset(22, 22)
+	fold.BackgroundColor3 = Color3.fromRGB(48, 53, 64)
+	fold.BorderSizePixel = 0
+	fold.Font = Enum.Font.GothamBold
+	fold.TextSize = 16
+	fold.TextColor3 = Color3.fromRGB(235, 238, 245)
+	fold.Text = "-"
+	fold.ZIndex = 3
+	fold.Parent = holder
+	local foldCorner = Instance.new("UICorner")
+	foldCorner.CornerRadius = UDim.new(0, 4)
+	foldCorner.Parent = fold
 	local hint = Instance.new("TextLabel")
 	hint.BackgroundTransparency = 1
 	hint.AnchorPoint = Vector2.new(1, 1)
@@ -115,9 +153,16 @@ local function ensure()
 	frame.CurrentCamera = cam
 	gui.Parent = game:GetService("CoreGui")
 
-	view = { gui = gui, frame = frame, world = world, cam = cam, title = title, hint = hint,
+	view = { gui = gui, holder = holder, frame = frame, world = world, cam = cam, title = title, hint = hint, fold = fold,
 		owner = nil, shown = nil, angle = math.rad(40), dist = 10, dragging = false, lastX = nil, heldUntil = 0,
-		sway = nil, phase = 0 }
+		sway = nil, phase = 0, hintWanted = true }
+	local function toggle()
+		folded = not folded
+		applyFold()
+	end
+	bar.MouseButton1Click:Connect(toggle)
+	fold.MouseButton1Click:Connect(toggle)
+	applyFold()
 
 	-- Turned by hand: across is round it.
 	frame.InputBegan:Connect(function(input)
@@ -147,7 +192,7 @@ local function ensure()
 
 	-- And by itself.
 	view.conn = RunService.Heartbeat:Connect(function(dt)
-		if not (view and view.shown) or view.dragging or os.clock() < view.heldUntil then return end
+		if not (view and view.shown) or folded or view.dragging or os.clock() < view.heldUntil then return end
 		if view.sway then
 			-- To and fro: a full swing in about nine seconds.
 			view.phase = view.phase + dt * 0.7
@@ -172,11 +217,13 @@ function ScenePreview.Show(owner, inst, note, opts)
 		view.centre = nil
 		view.world:ClearAllChildren()
 		view.title.Text = note or ""
-		view.hint.Visible = false
+		view.hintWanted = false
+		applyFold()
 		return
 	end
 	view.title.Text = inst.Name .. (note and note ~= "" and ("  --  " .. note) or "")
-	view.hint.Visible = true
+	view.hintWanted = true
+	applyFold()
 	if view.shown == inst and view.world:FindFirstChildWhichIsA("PVInstance") then return end
 	view.shown = inst
 	view.world:ClearAllChildren()
