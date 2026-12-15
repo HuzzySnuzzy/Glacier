@@ -826,7 +826,9 @@ Glacier.SetScoreColumns({
 
 Each column is an attribute on every Player; rows sort by the first
 (`low = true` sorts fewest first), and `Glacier.SetScoreColumns(nil)` puts
-the engine's back. `cl_scoreboard 1` also keeps a narrow copy top right.
+the engine's back. A narrow copy is docked top right the rest of the time
+(not in the main menu); `cl_scoreboard 0` (Settings: Leaderboard in the
+corner) turns it off.
 
 **Bots get rows too**: `Glacier.ScoreBot(key, { DisplayName, Team,
 NameColor, Dead, <your columns' attributes> })` lists something that is not

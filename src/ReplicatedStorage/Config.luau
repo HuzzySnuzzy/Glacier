@@ -803,7 +803,7 @@ Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo 
 Define("mp_slots", 4, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
-Define("cl_scoreboard", false, FCVAR.CLIENT)         -- keep the leaderboard docked top right; it always shows while Tab is held
+Define("cl_scoreboard", true, FCVAR.CLIENT)          -- keep the leaderboard docked top right; it always shows while Tab is held
 
 --=====================================================================
 -- CHAT  (Player/Chat, in place of Roblox's chat window)

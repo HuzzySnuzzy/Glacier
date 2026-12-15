@@ -4,8 +4,9 @@
 -- THE GLACIER SCOREBOARD, in place of Roblox's player list, drawn the way
 -- Call of Duty drew its own: one flat dark panel in the middle of the screen
 -- while Tab is held (+showscores), the map and mode across the top, a
--- numbered row for everyone, yours picked out in gold. cl_scoreboard 1 also
--- keeps a narrow copy docked top right the rest of the time.
+-- numbered row for everyone, yours picked out in gold. A narrow copy is
+-- docked top right the rest of the time (cl_scoreboard, on by default; not
+-- in the main menu).
 --
 -- Players are grouped by team, each under a band of the team's colour with
 -- its head count and its total. A team with nobody on it is not listed;
@@ -37,6 +38,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Input = require(script.Parent.Input)
 local Chat = require(script.Parent.Chat)
+local State = require(script.Parent.State)
 
 local Leaderboard = {}
 
@@ -542,7 +544,8 @@ function Leaderboard.Init()
 
 	RunService.RenderStepped:Connect(function()
 		local nowHeld = Input.IsDown("+showscores")
-		local shown = nowHeld or Config.Values.cl_scoreboard == true
+		-- The corner copy (on unless turned off) stays out of the main menu.
+		local shown = nowHeld or (Config.Values.cl_scoreboard == true and not State.menuOpen)
 		if nowHeld ~= held then
 			held = nowHeld
 			if shown then refresh() end
