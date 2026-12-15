@@ -38,6 +38,7 @@ local Shells = require(script.Parent:WaitForChild("Shells"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local LookPose = require(script.Parent.LookPose)
 local BodyPose = require(script.Parent.BodyPose)
+local Knife = require(script.Parent.Knife)
 
 local cam = workspace.CurrentCamera
 
@@ -1992,7 +1993,13 @@ local function updateViewmodel(viewPunch, deltaTime)
 	-- QUICK MELEE with no Melee animation of its own: the gun shoved forward
 	-- and across in a short swipe, and back (Player/Weapons starts it).
 	local meleeOffset = CFrame.identity
-	if State.meleeStart and not State.meleeAnim then
+	-- The knife out (Player/Knife), on its own arms: the gun down out of
+	-- the way while it is.
+	local dip = Knife.Place(base * offset)
+	if dip > 0.001 then
+		meleeOffset = CFrame.new(0.25 * dip, -1.7 * dip, 0.4 * dip)
+			* CFrame.Angles(math.rad(-40 * dip), math.rad(-10 * dip), math.rad(20 * dip))
+	elseif State.meleeStart and not State.meleeAnim and not (State.knife and State.knife.pull) then
 		local t = ((State.gameTime or 0) - State.meleeStart) / 0.42
 		if t >= 0 and t < 1 then
 			local k = t < 0.3 and math.sin(t / 0.3 * math.pi / 2) or math.cos((t - 0.3) / 0.7 * math.pi / 2)
@@ -2609,6 +2616,11 @@ function Visuals.Update(deltaTime)
 	else
 		State.gunBlocked = false   -- (measured by the viewmodel; none, nothing in the way)
 		guard("viewmodel", destroyViewmodel)
+		-- Empty-handed, the knife still comes up in first person; in third
+		-- person (or dead) its arms are put away.
+		local firstPerson = not State.isThirdPerson and not State.dead and State.playerBody ~= nil
+		guard("knife", Knife.Place, firstPerson and cam.CFrame * CFrame.new(
+			Config.viewmodel_offset_x or 0, Config.viewmodel_offset_y or -1.5, Config.viewmodel_offset_z or 0) or nil)
 		-- The draw delay is set when the viewmodel takes a weapon out. With
 		-- no viewmodel to do it, it is set here, or hiding the viewmodel
 		-- would be a way to skip it.

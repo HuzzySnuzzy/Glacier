@@ -2652,6 +2652,8 @@ function API.Spawn(name, where, opts)
 	end
 	-- Its side, on the body (Health: a teammate's rounds don't hurt it).
 	if type(npc.def.team) == "string" then puppet:SetAttribute("NPCTeam", npc.def.team) end
+	-- Never after players (a companion): a knife does not lunge at it.
+	if npc.def.hostile == false then puppet:SetAttribute("NPCPeaceful", true) end
 	npc.hip = hipOf(puppet)
 	if def.build then
 		local ok, err = pcall(def.build, puppet, npc)

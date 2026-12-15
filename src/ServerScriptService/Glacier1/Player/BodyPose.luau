@@ -183,6 +183,22 @@ function ACTS.Rise(u)
 	}
 end
 
+-- STAB: `u` 0..1 through a knife swing (MeleeServer) -- the right arm up
+-- and out, then driven down and across, and back. Nothing else is touched:
+-- the legs keep running.
+function ACTS.Stab(u)
+	if u >= 1 or u < 0 then return nil end
+	local up = smooth(math.min(u / 0.3, 1))
+	local across = smooth(math.clamp((u - 0.3) / 0.3, 0, 1))
+	local back = smooth(math.clamp((u - 0.65) / 0.35, 0, 1))
+	local pitch = mix(mix(0.3, 2.3, up), 1.3, across)
+	local roll = mix(mix(0, 0.35, up), -0.45, across)
+	return {
+		armR = { mix(pitch, 0.3, back), mix(roll, 0, back) },
+		lean = 0.12 * across * (1 - back),
+	}
+end
+
 -- The act a body is in now, posed for this moment, or nil.
 local function actPose(puppet)
 	local act = puppet:GetAttribute("PoseAct")
@@ -191,7 +207,7 @@ local function actPose(puppet)
 	if puppet:GetAttribute("Crawling") == true then return nil end
 	local now = workspace:GetServerTimeNow()
 	local start = tonumber(puppet:GetAttribute("PoseActStart")) or now
-	if act == "Climb" or act == "Rise" then
+	if act == "Climb" or act == "Rise" or act == "Stab" then
 		local length = math.max(tonumber(puppet:GetAttribute("PoseActLength")) or 1.5, 0.1)
 		return ACTS[act]((now - start) / length, puppet:GetAttribute("PoseActHeight"))
 	end

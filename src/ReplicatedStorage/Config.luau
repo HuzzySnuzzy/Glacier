@@ -199,6 +199,14 @@ Define("sv_melee", true, FCVAR.REPLICATED)
 Define("sv_melee_damage", 50, FCVAR.REPLICATED)
 Define("sv_melee_range", 5, FCVAR.REPLICATED)       -- studs from your eyes (~55 units)
 Define("sv_melee_cooldown", 0.75, FCVAR.REPLICATED) -- seconds between swings
+-- THE KNIFE (Player/Knife): the weapon whose model comes out and whose Melee
+-- animation (else Fire) plays; not installed, or no animation: a built-in
+-- knife and slash. THE LUNGE: something in front, in sight, within
+-- sv_melee_lunge studs (0: none) and you are carried at it at
+-- sv_melee_lunge_speed, the blade landing when you get there.
+Define("sv_melee_knife", "Knife", FCVAR.REPLICATED)
+Define("sv_melee_lunge", 9, FCVAR.REPLICATED)
+Define("sv_melee_lunge_speed", 40, FCVAR.REPLICATED)
 -- EVERYONE'S PACE, as a share: every stance, sprint included, after the
 -- held weapon's speed. A mode with a slower, heavier feel sets it (Zombies:
 -- 0.8, Call of Duty's 190 units against CS's 250).

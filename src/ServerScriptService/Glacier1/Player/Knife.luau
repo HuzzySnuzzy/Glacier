@@ -1,0 +1,466 @@
+-- ModuleScript: Knife
+-- Parent: Player
+--
+-- THE KNIFE, for the quick melee (+melee; Player/Weapons starts it): the gun
+-- goes down out of view, a knife comes up in your right hand, slashes
+-- across, and goes away again.
+--
+--   * sv_melee_knife names the knife: a weapon (Base's "Knife") whose
+--     model is held and whose Melee animation -- else its Fire -- plays on a
+--     second pair of arms (the `viewmodel` rig, dressed as yours are).
+--   * Not installed, or no animation on it: a knife built here, of boxes,
+--     and a slash done here (KEYS below). Nothing to set up.
+--   * A held weapon with a Melee animation of its own swings that (a rifle
+--     butt, say), and a melee weapon in hand is a knife already: neither
+--     pulls one out.
+--
+-- THE LUNGE, as Call of Duty has it: something to hit in front of you, in
+-- sight, past arm's reach but within sv_melee_lunge studs -- you are carried
+-- at it (State.lunge; Player/Physics) at sv_melee_lunge_speed, the view
+-- drawn onto it, and the blade lands when you get there, or when the lunge
+-- runs out. The server is told it was a lunge and allows that reach
+-- (MeleeServer).
+--
+-- Others see the swing as a stab of the right arm (BodyPose's Stab act,
+-- set by MeleeServer) with a knife in the hand.
+
+local Knife = {}
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
+local State = require(script.Parent:WaitForChild("State"))
+
+local plr = Players.LocalPlayer
+local GRIP_ATT = "RightGripAttachment"
+local TAGS = { "TrainingDummy", "AimAssistTarget" }
+
+-- THE SWING, in seconds: the knife comes up (DRAW), and once it lands the
+-- slash goes through (SLASH) and the knife goes away (AWAY).
+local DRAW, SLASH, AWAY = 0.09, 0.14, 0.2
+-- How long the hit waits with no lunge: the blade on its way.
+local HIT_AFTER = 0.1
+-- The longest a lunge carries you, and how near it stops (studs, eye to chest).
+local LUNGE_MAX = 0.28
+local LUNGE_CONE = math.cos(math.rad(25))
+
+-- Where the arms go, in the view's own space (x right, y up, z back), for
+-- the built-in slash: held low, up at the right, then swept across and down
+-- to the left.
+local REST = CFrame.new(0.3, -1.4, 0.4) * CFrame.Angles(math.rad(-50), math.rad(10), 0)
+local RAISED = CFrame.new(0.05, 0.3, 0.2) * CFrame.Angles(math.rad(18), math.rad(28), math.rad(-28))
+local ACROSS = CFrame.new(-0.3, -0.25, -0.35) * CFrame.Angles(math.rad(-16), math.rad(68), math.rad(38))
+
+local arms = nil       -- the second pair of arms, made once per knife
+local armsFor = nil    -- the knife they were made for ("built": the boxes)
+local track = nil      -- the knife's own animation on them, when it has one
+
+local function smooth(x)
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function strip(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+			d.CastShadow, d.Massless = false, true
+		end
+	end
+end
+
+-- The knife weapon, if there is one installed.
+local function knifeClass()
+	local name = tostring(Config.sv_melee_knife or "")
+	if name == "" then return nil end
+	local ok, class = pcall(ItemRegistry.Class, name)
+	return ok and class or nil
+end
+
+-- Its swing: Melee, else Fire (a knife's fire is its slash).
+local function animOf(class)
+	local ok, s = pcall(ItemRegistry.Stats, class)
+	local anims = ok and type(s) == "table" and s.viewmodelAnims
+	local def = type(anims) == "table" and (anims.Melee or anims.Fire)
+	if type(def) == "table" and not AssetId.IsBlank(def.id) then return def end
+	if (type(def) == "string" or type(def) == "number") and not AssetId.IsBlank(def) then return { id = def } end
+	return nil
+end
+
+-- THE BUILT-IN KNIFE: a handle in the fist and a blade on along the arm --
+-- boxes, to be replaced by a real knife (sv_melee_knife) when there is one.
+local function buildBlade(hand, parent)
+	local function piece(name, size, offset, colour, material)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = colour
+		p.Material = material
+		p.CFrame = hand.CFrame * offset
+		local weld = Instance.new("Weld")
+		weld.Part0, weld.Part1, weld.C0 = hand, p, offset
+		weld.Parent = p
+		p.Parent = parent
+	end
+	piece("KnifeHandle", Vector3.new(0.2, 0.5, 0.24), CFrame.new(0, -1.15, -0.05),
+		Color3.fromRGB(35, 32, 30), Enum.Material.SmoothPlastic)
+	piece("KnifeGuard", Vector3.new(0.12, 0.07, 0.42), CFrame.new(0, -1.42, -0.05),
+		Color3.fromRGB(70, 70, 74), Enum.Material.Metal)
+	piece("KnifeBlade", Vector3.new(0.04, 1, 0.2), CFrame.new(0, -1.95, 0),
+		Color3.fromRGB(185, 190, 196), Enum.Material.Metal)
+end
+
+-- THE ARMS, from the same rig as yours: holding the knife weapon (and ready
+-- to play its swing), or holding the built-in one with the arm straight out.
+local function build(class, def)
+	local key = def and class or "built"
+	if arms and armsFor == key and arms.PrimaryPart then return arms end
+	if arms then arms:Destroy() end
+	arms, armsFor, track = nil, nil, nil
+
+	local template = ReplicatedStorage:FindFirstChild("viewmodel")
+	if not template then return nil end
+	local rig = template:Clone()
+	rig.Name = "KnifeArms"
+	local animate = rig:FindFirstChild("Animate")
+	if animate then animate:Destroy() end
+	rig.PrimaryPart = rig.PrimaryPart or rig:FindFirstChild("Torso")
+	local torso, hand = rig.PrimaryPart, rig:FindFirstChild("Right Arm")
+	if not (torso and hand) then
+		rig:Destroy()
+		return nil
+	end
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.EvaluateStateMachine = false
+		hum.RequiresNeck = false
+		hum.BreakJointsOnDeath = false
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		if not hum:FindFirstChildOfClass("Animator") then Instance.new("Animator").Parent = hum end
+	end
+	for _, d in ipairs(rig:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = false end
+	end
+	torso.Anchored = true
+
+	local held = false
+	if def then
+		-- The knife weapon's own model, held as it holds it.
+		local model = ItemRegistry.HeldModel(class)
+		local armGrip = hand:FindFirstChild(GRIP_ATT)
+		if model and armGrip then
+			local blade = model:Clone()
+			blade.Name = "Knife"
+			blade.Parent = rig
+			local handle = blade.PrimaryPart or blade:FindFirstChildWhichIsA("BasePart", true)
+			if handle then
+				ItemRegistry.HoldTogether(blade, handle)
+				local c1, handleName = ItemRegistry.GripFor(class, handle, armGrip.CFrame, "viewmodel", Config.cl_holdlike)
+				if handleName and not blade:FindFirstChild(handleName, true) then handle.Name = handleName end
+				local grip = Instance.new("Motor6D")
+				grip.Name = "WeaponGrip"
+				grip.Part0, grip.Part1 = hand, handle
+				grip.C0, grip.C1 = armGrip.CFrame, c1
+				grip.Parent = hand
+				held = true
+			else
+				blade:Destroy()
+			end
+		end
+		local animator = hum and hum:FindFirstChildOfClass("Animator")
+		local id = AssetId.Resolve(def.id)
+		if held and animator and id then
+			local anim = Instance.new("Animation")
+			anim.AnimationId = id
+			local ok, t = pcall(animator.LoadAnimation, animator, anim)
+			if ok and t then
+				t.Looped = false
+				pcall(function() t.Priority = Enum.AnimationPriority.Action4 end)
+				track = t
+			end
+		end
+		if not track then
+			-- Nothing to play it with: the built-in knife and slash after all.
+			rig:Destroy()
+			return build(nil, nil)
+		end
+	else
+		buildBlade(hand, rig)
+		-- The arm straight out ahead, the blade on along it; only it shows.
+		local shoulder = torso:FindFirstChild("Right Shoulder")
+		if shoulder and shoulder:IsA("JointInstance") then
+			shoulder.C0 = shoulder.C0 * CFrame.Angles(0, 0, math.rad(90))
+		end
+		for _, name in ipairs({ "Head", "Torso", "Left Arm", "Left Leg", "Right Leg" }) do
+			local part = rig:FindFirstChild(name)
+			if part and part:IsA("BasePart") then part.LocalTransparencyModifier = 1 end
+		end
+		for _, d in ipairs(rig:GetDescendants()) do
+			if d:IsA("Decal") and d.Parent and d.Parent.Name == "Head" then d.Transparency = 1 end
+		end
+	end
+	strip(rig)
+	arms, armsFor = rig, key
+	return rig
+end
+
+-- Dressed as your own arms are (the viewmodel's shirt and colours).
+local function dress(rig)
+	local from = State.viewmodel
+	if not from then return end
+	for _, className in ipairs({ "Shirt", "Pants", "BodyColors" }) do
+		local src = from:FindFirstChildWhichIsA(className)
+		local have = rig:FindFirstChildWhichIsA(className)
+		if have then have:Destroy() end
+		if src then src:Clone().Parent = rig end
+	end
+end
+
+--=====================================================================
+-- THE LUNGE
+--=====================================================================
+
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Exclude
+
+local function teammates(other)
+	if not (plr.Team and other.Team) then return false end
+	if plr.Neutral or other.Neutral then return false end
+	return plr.Team == other.Team
+end
+
+-- The nearest thing to hit in front of you, in sight, within lunge reach.
+local function lungeTarget(eye, look)
+	local reach = tonumber(Config.sv_melee_lunge) or 0
+	if reach <= (tonumber(Config.sv_melee_range) or 5) then return nil end
+	local ignore = {}
+	local list = table.pack(State.playerBody, State.playerPuppet, State.viewmodel, arms,
+		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX"))
+	for i = 1, list.n do
+		if list[i] then table.insert(ignore, list[i]) end
+	end
+	sight.FilterDescendantsInstances = ignore
+
+	local best, bestDist = nil, math.huge
+	local function consider(model, root)
+		if model:GetAttribute("Dead") == true or model:GetAttribute("Downed") == true then return end
+		local chest = model:FindFirstChild("Torso") or model.PrimaryPart or root
+		if not (chest and chest:IsA("BasePart")) then return end
+		local to = chest.Position - eye
+		local dist = to.Magnitude
+		if dist < 0.5 or dist > reach + 1 or dist >= bestDist then return end
+		if math.abs(to.Y) > 4 then return end   -- not one on the floor above or below
+		if to.Unit:Dot(look) < LUNGE_CONE then return end
+		local hit = workspace:Raycast(eye, to, sight)
+		if hit and not (hit.Instance:IsDescendantOf(model) or (root and (hit.Instance == root
+			or hit.Instance:IsDescendantOf(root)))) then
+			return
+		end
+		best, bestDist = { model = model, chest = chest }, dist
+	end
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= plr and not teammates(other) then
+			local body = workspace:FindFirstChild(other.UserId .. "RawBody")
+			local puppet = body and body:FindFirstChild("Puppet")
+			if puppet then consider(puppet, body) end
+		end
+	end
+	for _, tag in ipairs(TAGS) do
+		for _, model in ipairs(CollectionService:GetTagged(tag)) do
+			if model:IsA("Model") and model:IsDescendantOf(workspace) then
+				-- Not a friend (a companion soldier; one on your team).
+				local team = model:GetAttribute("NPCTeam")
+				local friend = model:GetAttribute("NPCPeaceful") == true
+					or (type(team) == "string" and plr.Team ~= nil and plr.Team.Name == team)
+				-- An NPC's puppet hangs off its hull: a hit on that is a hit on it.
+				local hull = model.Parent
+				if not friend then consider(model, (hull and hull:IsA("BasePart")) and hull or nil) end
+			end
+		end
+	end
+	return best, bestDist
+end
+
+--=====================================================================
+-- THE SWING
+--=====================================================================
+
+-- A swing starts: `s` the held weapon's stats, `land(lunged)` what to do
+-- when the blade lands (Player/Weapons sends it to the server).
+function Knife.Start(s, land)
+	local now = State.gameTime or 0
+	local cam = workspace.CurrentCamera
+	local own = s and s.viewmodelAnims and s.viewmodelAnims.Melee
+	local pull = not own and not (s and s.slot == "melee")
+	local swing = { start = now, pull = pull, land = land }
+
+	if pull then
+		local class = knifeClass()
+		local def = class and animOf(class)
+		local rig = build(class, def)
+		if rig then
+			dress(rig)
+			if track then
+				pcall(track.Stop, track, 0)
+				pcall(track.Play, track, 0.05)
+				swing.animLength = (track.Length and track.Length > 0) and track.Length or 0.6
+			end
+		else
+			swing.pull = false
+		end
+	end
+
+	-- A lunge, if there is something to lunge at.
+	local eye = cam and cam.CFrame.Position
+	local look = cam and cam.CFrame.LookVector
+	local target, dist = nil, nil
+	if eye and look and not State.isDowned and not State.isProne and not State.noclip then
+		target, dist = lungeTarget(eye, look)
+	end
+	local range = tonumber(Config.sv_melee_range) or 5
+	if target and dist > range * 0.8 then
+		local speed = math.max(tonumber(Config.sv_melee_lunge_speed) or 40, 5)
+		local flat = Vector3.new(target.chest.Position.X - eye.X, 0, target.chest.Position.Z - eye.Z)
+		if flat.Magnitude > 0.1 then
+			swing.target = target
+			swing.lungeUntil = now + math.min(LUNGE_MAX, (dist - range * 0.6) / speed + 0.05)
+			State.lunge = { vel = flat.Unit * speed, untilTime = swing.lungeUntil }
+		end
+	end
+	if not swing.target then swing.hitAt = now + HIT_AFTER end
+	State.knife = swing
+	-- The gun waits until the knife is away.
+	State.meleeUntil = (swing.lungeUntil or swing.hitAt) + SLASH + AWAY * 0.5
+	return swing
+end
+
+local function landNow(swing, now)
+	if swing.landedAt then return end
+	swing.landedAt = now
+	-- Stopped where it got you, not sliding on past.
+	if State.lunge then
+		local v = State.velocity
+		if v then State.velocity = Vector3.new(v.X * 0.25, v.Y, v.Z * 0.25) end
+	end
+	State.lunge = nil
+	State.meleeUntil = math.max(State.meleeUntil or 0, now + SLASH + AWAY * 0.5)
+	if swing.land then task.spawn(swing.land, swing.target ~= nil, swing.pull) end
+end
+
+local lastClock = nil
+
+-- Every frame (Player/Weapons): the lunge carried on or ended, the blade
+-- landed when it is time, the view drawn onto what you lunge at.
+function Knife.Update(dt)
+	local clock = os.clock()
+	dt = dt or (lastClock and clock - lastClock) or 0
+	lastClock = clock
+	-- Your own body's knife (MeleeServer puts one in its hand for everyone
+	-- else) is not seen from behind your own eyes.
+	local puppet = State.playerPuppet
+	local own = puppet and puppet:FindFirstChild("GlacierKnife", true)
+	if own then
+		local hide = State.isThirdPerson and 0 or 1
+		for _, d in ipairs(own:GetDescendants()) do
+			if d:IsA("BasePart") then d.LocalTransparencyModifier = hide end
+		end
+		if own:IsA("BasePart") then own.LocalTransparencyModifier = hide end
+	end
+	local swing = State.knife
+	if swing and (not State.playerBody or State.dead) then
+		Knife.Cancel()
+		return
+	end
+	if not swing then
+		if arms and arms.Parent then arms.Parent = nil end
+		return
+	end
+	local now = State.gameTime or 0
+	if not swing.landedAt then
+		if swing.target then
+			local chest = swing.target.chest
+			local cam = workspace.CurrentCamera
+			local eye = cam and cam.CFrame.Position
+			local range = tonumber(Config.sv_melee_range) or 5
+			local gone = not (chest and chest.Parent) or swing.target.model:GetAttribute("Dead") == true
+			if gone or not eye or now >= (swing.lungeUntil or 0) or (chest.Position - eye).Magnitude <= range * 0.6 then
+				landNow(swing, now)
+			elseif dt and dt > 0 then
+				-- The view drawn onto it, quickly: a lunge you can't miss by
+				-- looking a little off.
+				local to = chest.Position - eye
+				local flat = math.sqrt(to.X * to.X + to.Z * to.Z)
+				local yaw = math.deg(math.atan2(-to.X, -to.Z))
+				local pitch = math.deg(math.atan2(to.Y, flat))
+				local k = 1 - math.exp(-14 * dt)
+				local dy = (yaw - (State.cameraX or 0) + 180) % 360 - 180
+				State.cameraX = (State.cameraX or 0) + dy * k
+				State.cameraY = (State.cameraY or 0) + (pitch - (State.cameraY or 0)) * k
+				-- Keep it going the way it is now.
+				local lunge = State.lunge
+				if lunge and flat > 0.1 then
+					lunge.vel = Vector3.new(to.X / flat, 0, to.Z / flat) * lunge.vel.Magnitude
+				end
+			end
+		elseif now >= (swing.hitAt or now) then
+			landNow(swing, now)
+		end
+	end
+	-- Done with: away, and nothing left to show.
+	local over = swing.landedAt and now >= swing.landedAt + SLASH + AWAY
+	if over and (not swing.animLength or now >= swing.start + swing.animLength) then
+		State.knife = nil
+	end
+end
+
+-- Cancelled (a death, a vehicle): no lunge, nothing shown.
+function Knife.Cancel()
+	State.knife = nil
+	State.lunge = nil
+	if arms then arms.Parent = nil end
+end
+
+-- WHERE THE ARMS ARE THIS FRAME (Visuals, with the view's own place:
+-- camera and viewmodel offset). Returns how far down the gun goes (0..1).
+function Knife.Place(base)
+	local swing = State.knife
+	local cam = workspace.CurrentCamera
+	if not (base and swing and swing.pull and arms and arms.PrimaryPart and cam) then
+		if arms and arms.Parent then arms.Parent = nil end
+		return 0
+	end
+	local now = State.gameTime or 0
+	local t = now - swing.start
+	-- The gun: down out of the way at once, back up as the knife goes.
+	local dip = smooth(t / 0.08)
+	local landed = swing.landedAt
+	if landed then
+		dip = dip * (1 - smooth((now - landed - SLASH - AWAY * 0.4) / 0.15))
+	end
+
+	local rel
+	if track then
+		-- Its own animation does the moving.
+		rel = CFrame.identity
+	elseif not landed then
+		-- Up, and held up until it lands.
+		rel = REST:Lerp(RAISED, smooth(t / DRAW))
+	else
+		local u = now - landed
+		if u < SLASH then
+			rel = RAISED:Lerp(ACROSS, smooth(u / SLASH))
+		else
+			rel = ACROSS:Lerp(REST, smooth((u - SLASH) / AWAY))
+		end
+	end
+	if arms.Parent ~= cam then arms.Parent = cam end
+	arms:PivotTo(base * rel)
+	return dip
+end
+
+return Knife

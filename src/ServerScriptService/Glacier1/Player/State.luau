@@ -50,6 +50,8 @@ return {
 	meleeStart = nil,       -- game time the swing began (Visuals shoves the gun)
 	meleeUntil = nil,       -- the gun does not fire until then
 	meleeAnim = false,      -- the weapon has a Melee animation of its own
+	knife = nil,            -- the knife swing under way (Player/Knife)
+	lunge = nil,            -- { vel, untilTime }: carried at a knife's target (Physics)
 	nextMelee = 0,
 	sprintLeft = nil,      -- seconds of sprint left, while sv_sprint_time limits it (Physics)
 	sprintDry = false,     -- ran out: no sprint until some comes back and the key is pressed again

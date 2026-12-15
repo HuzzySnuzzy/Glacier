@@ -825,6 +825,17 @@ function Physics.Step(deltaTime)
 	local vel = State.velocity
 	local pos = body.Position
 
+	-- A KNIFE LUNGE (Player/Knife): carried at what you lunge at, for a
+	-- moment, whatever the keys say.
+	local lunge = State.lunge
+	if lunge then
+		if (State.gameTime or 0) >= (lunge.untilTime or 0) or State.noclip or State.ufoFlying then
+			State.lunge = nil
+		else
+			vel = Vector3.new(lunge.vel.X, vel.Y, lunge.vel.Z)
+		end
+	end
+
 	--------------------------------------------------------------
 	-- 0. NOCLIP  (MOVETYPE_NOCLIP)
 	--------------------------------------------------------------

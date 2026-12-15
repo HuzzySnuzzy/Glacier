@@ -215,8 +215,23 @@ one. The swing:
   body, or on a wall or floor in front of you that surface's particles, a
   small mark and its impact sound
 
-A weapon with a `Melee` viewmodel animation plays it; otherwise the gun is
-shoved forward and across. The swing is the `melee_swing` sound key (three
+**The knife comes out** (`Player/Knife`): the gun goes down out of view and
+a knife comes up in your right hand, slashes across and goes away again --
+on its own pair of arms, dressed as yours. `sv_melee_knife` (`Knife`)
+names the knife: that weapon's model is held and its `Melee` animation
+(else its `Fire`) plays. Not installed, or no animation on it: a built-in
+knife (boxes) and a built-in slash. A weapon with a `Melee` viewmodel
+animation of its own swings that instead (a rifle butt), and a melee
+weapon in hand is the knife already. Everyone else sees your right arm
+stab (BodyPose's `Stab` act) with a knife in the hand.
+
+**The lunge**, as Call of Duty's: anything you could hit in front of you,
+in sight, past arm's reach but within `sv_melee_lunge` studs (9; 0 turns it
+off) -- you are carried at it at `sv_melee_lunge_speed` (40), the view drawn
+onto it, and the blade lands when you get there. Not at a teammate or a
+companion, nor while prone, downed or flying.
+
+The swing is the `melee_swing` sound key (three
 knife swings, one at random); a blow on a body adds `melee_hit` (a
 placeholder). `sv_melee 0` turns it off. With the mod menu's aim + melee
 combo, the knife swings as the menu opens. A game mode hears where each

@@ -118,7 +118,51 @@ local function friendly(attacker, victim)
 		and attacker.Team ~= nil and victim.Team == attacker.Team
 end
 
-remote.OnServerEvent:Connect(function(plr, look)
+-- THE KNIFE IN THE HAND, for everyone watching (Player/Knife does your own
+-- view): a box knife on the right arm and the arm's stab (BodyPose's Stab
+-- act), for as long as the swing.
+local STAB_TIME = 0.5
+local function showStab(plr, knife)
+	local puppet = Glacier.PuppetOf(plr)
+	if not puppet then return end
+	local start = workspace:GetServerTimeNow()
+	puppet:SetAttribute("PoseActLength", STAB_TIME)
+	puppet:SetAttribute("PoseActStart", start)
+	puppet:SetAttribute("PoseAct", "Stab")
+	local arm = knife and puppet:FindFirstChild("Right Arm")
+	local made = nil
+	if arm and arm:IsA("BasePart") and not arm:FindFirstChild("GlacierKnife") then
+		made = Instance.new("Model")
+		made.Name = "GlacierKnife"
+		local function piece(name, size, offset, colour, material)
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Size, p.Color, p.Material = size, colour, material
+			p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Massless = false, false, false, false, true
+			p.CFrame = arm.CFrame * offset
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1, weld.C0 = arm, p, offset
+			weld.Parent = p
+			p.Parent = made
+		end
+		piece("KnifeHandle", Vector3.new(0.2, 0.5, 0.24), CFrame.new(0, -1.15, -0.05),
+			Color3.fromRGB(35, 32, 30), Enum.Material.SmoothPlastic)
+		piece("KnifeBlade", Vector3.new(0.04, 1, 0.2), CFrame.new(0, -1.9, 0),
+			Color3.fromRGB(185, 190, 196), Enum.Material.Metal)
+		made.Parent = arm
+	end
+	task.delay(STAB_TIME + 0.05, function()
+		if made then made:Destroy() end
+		if puppet.Parent and puppet:GetAttribute("PoseActStart") == start then
+			puppet:SetAttribute("PoseAct", nil)
+		end
+	end)
+end
+
+-- `lunged`: the client carried you at it first (Player/Knife), so it is
+-- allowed the lunge's reach -- the server sees you a little behind where
+-- you got to. `knife`: a knife came out (not a weapon's own swing).
+remote.OnServerEvent:Connect(function(plr, look, lunged, knife)
 	if Config.Values.sv_melee == false then return end
 	if typeof(look) ~= "Vector3" or look.Magnitude < 0.5 or look.Magnitude > 1.5 then return end
 	look = look.Unit
@@ -133,9 +177,13 @@ remote.OnServerEvent:Connect(function(plr, look)
 	if not root then return end
 	local eye = root + Vector3.new(0, 1.5, 0)
 	local range = math.clamp(tonumber(Config.Values.sv_melee_range) or 5, 1, 20)
+	if lunged == true then
+		range = math.max(range, math.clamp(tonumber(Config.Values.sv_melee_lunge) or 0, 0, 20) + 1)
+	end
 	local damage = math.max(tonumber(Config.Values.sv_melee_damage) or 50, 0)
 
 	pcall(Glacier.SoundKeyAt, "melee_swing", eye)
+	pcall(showStab, plr, knife == true)
 
 	-- The nearest thing alive in reach, in front.
 	local best, bestDist, bestPoint, bestVictim = nil, math.huge, nil, nil

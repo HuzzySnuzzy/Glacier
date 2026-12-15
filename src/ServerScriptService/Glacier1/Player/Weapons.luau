@@ -36,6 +36,7 @@ local PlayerMods = require(ReplicatedStorage:WaitForChild("PlayerMods"))
 local State   = require(script.Parent.State)
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
+local Knife   = require(script.Parent.Knife)
 local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("Water"))
 local Bullets = require(script.Parent.Bullets)
 local Scope = require(script.Parent.Scope)
@@ -730,12 +731,14 @@ end
 
 -- Stopped without firing. silent: no cancel sound (a swap, a death -- the
 -- weapon it was is no longer the one in hand).
--- QUICK MELEE (+melee): a swing with whatever is in your hands -- nothing
--- at all included -- as Call of Duty's knife. It stops a reload and a
--- charge, ends a sprint, and holds the trigger for a moment. The weapon's
--- own Melee animation plays if it has one (viewmodelAnims.Melee); else the
--- gun is shoved forward and across (Visuals). The server (MeleeServer)
--- works out what it hit, from where you are looking.
+-- QUICK MELEE (+melee): the knife, as Call of Duty's -- with whatever is in
+-- your hands, nothing at all included. It stops a reload and a charge, ends
+-- a sprint, and holds the trigger for a moment. The gun goes down and a
+-- knife comes up and slashes (Player/Knife: sv_melee_knife's model and
+-- animation, else a built-in one), lunging at anything in reach; a weapon
+-- with a Melee animation of its own swings that instead. The server
+-- (MeleeServer) works out what it hit, from where you are looking as the
+-- blade lands.
 local meleeRemote = nil
 local quickMelee   -- below, once endCharge is defined
 
@@ -821,6 +824,7 @@ function Weapons.Update()
 		State.meleeRequested = false
 		quickMelee(s)
 	end
+	Knife.Update()
 	if State.meleeUntil and (State.gameTime or 0) >= State.meleeUntil then State.meleeUntil = nil end
 
 	if not s then
@@ -1038,9 +1042,12 @@ quickMelee = function(s)
 	if State.charge then endCharge(false) end
 	State.meleeAnim = (s and s.viewmodelAnims and s.viewmodelAnims.Melee) and true or false
 	if State.meleeAnim then Visuals.PlayAnim("Melee", 0.05) end
-	meleeRemote = meleeRemote or ReplicatedStorage:FindFirstChild("GlacierMelee")
-	local cam = workspace.CurrentCamera
-	if meleeRemote and cam then meleeRemote:FireServer(cam.CFrame.LookVector) end
+	-- Sent when the blade lands -- after a lunge, at the end of it.
+	Knife.Start(s, function(lunged, pulled)
+		meleeRemote = meleeRemote or ReplicatedStorage:FindFirstChild("GlacierMelee")
+		local cam = workspace.CurrentCamera
+		if meleeRemote and cam then meleeRemote:FireServer(cam.CFrame.LookVector, lunged == true, pulled == true) end
+	end)
 end
 
 function Weapons.CancelReload()
