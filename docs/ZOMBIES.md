@@ -590,8 +590,42 @@ the part is turned, so a window rotated a quarter turn is boarded properly.
 
 ## Making a map
 
-Tag the parts with Dev Tools' Tag tab, which offers each of these tags
-with its attributes (the pack's `MapTags`):
+**The quick way: Dev Tools > Hooks > Zombies > Make a map** (the pack's
+`DevTools/MapMaker`). Every piece goes where the camera looks, into the map
+being edited (or the folder selected), set up as the game reads it,
+selected so you can move it with Studio's tools, and undone with one
+Ctrl+Z:
+
+- **Create map** (type a name): `Zombies_<name>` in the pack's Maps
+  folder, open to edit, with a floor and four player spawns.
+- **Zone**: the zone new windows and spawns belong to. Start is the first
+  room; type a new one (or pick one a door opens) for the rooms behind
+  doors.
+- **Window here**: stand *inside* and look at a wall. If the wall is one
+  plain block part, the window's gap is cut out of it for you (it is split
+  round the gap, keeping its look). The window fills the gap, its zombie
+  spawn goes 16 studs outside it, behind a cover wall it comes round.
+  **Spawn for window** adds another spawn for the window selected.
+- **Door here**: the same with a door's gap. Set what it costs and the
+  zone it **opens** first.
+- **Wall buy here** (the gun's module name and its price), **Perk machine**
+  (click the perk's name to change it), **Power switch**, **Player spawn**,
+  **Dig spawn** (zombies rise out of the ground there, inside the map).
+- **Players only / NPCs only / See-through**: turns the selected parts into
+  invisible walls only players stop at (keep players in or off something),
+  walls only zombies and soldiers stop at, or parts soldiers see through.
+- **Check this map**: what would go wrong, each with a button to select the
+  parts. It flags no player spawn, no zombie spawns, a spawn naming a
+  window that isn't there, a window no spawn uses, a zone no door opens, a
+  door that opens nothing, a wall buy selling a gun no pack has, and a
+  perk name that doesn't exist.
+
+The crate places, upgrader, traps and teleporter are under **On the map**
+in the same hooks. Save the map as any other (Dev Tools > Maps), and give
+it a picture for the lobby (its `MapImage`).
+
+Or by hand: tag the parts with Dev Tools' Tag tab, which offers each of
+these tags with its attributes (the pack's `MapTags`):
 
 | Tag | What it is | Attributes |
 |---|---|---|

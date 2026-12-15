@@ -19,6 +19,8 @@
 --                   has you carry
 --   On the map      a crate place or an upgrader put down where you look,
 --                   and the ones there selected
+--   Make a map      a new map, and its windows, doors, wall buys, perks,
+--                   spawns and clips, and a check of it (MapMaker)
 --
 -- Dev Tools runs a copy of this (Studio only; the game never does) and
 -- hands it its widget kit in ctx: see the plugin's Hooks module. Plain Lua
@@ -32,6 +34,7 @@ local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local RunService = game:GetService("RunService")
 
 local LootSource = require(script.LootSource)
+local MapMaker = require(script.MapMaker)
 
 -- Dev Tools' kits, from ctx each time it draws.
 local UI, History, Maps, ScenePreview, SoundWriter
@@ -557,6 +560,11 @@ function ZombiesTab.Render(body, ctx)
 	UI.Button(top, "Open file", function()
 		if state.module then pcall(function() state.plugin:OpenScript(state.module) end) end
 	end, { width = 90 })
+
+	-- MAKING A MAP (DevTools/MapMaker): first, and there with or without Loot.
+	local gunNames = {}
+	for _, g in ipairs(state.guns or {}) do table.insert(gunNames, g.name) end
+	MapMaker.Render(body, ctx, gunNames)
 
 	if not state.module then
 		UI.Label(body, "This pack has no Gamemodes/Zombies/Loot module to edit.", { small = true, color = "ErrorText" })
