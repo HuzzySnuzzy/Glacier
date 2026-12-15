@@ -564,11 +564,10 @@ function Lobby.Start(ctx)
 			local button = make("TextButton", list, {
 				Name = "Line" .. i, LayoutOrder = i, Size = UDim2.fromOffset(LIST_W, ROW_H),
 				BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false,
-				Selectable = true, SelectionImageObject = noRing,
+				-- Never Roblox's controller selection: the lobby moves its own
+				-- cursor (THE LOBBY MOVES ITS OWN CURSOR, below).
+				Selectable = false, SelectionImageObject = noRing,
 			})
-			-- Left and right step a rule, and never move the pad's selection.
-			button.NextSelectionLeft = button
-			button.NextSelectionRight = button
 			local bar = make("Frame", button, {
 				Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 				BorderSizePixel = 0, Visible = false,
@@ -746,32 +745,30 @@ function Lobby.Start(ctx)
 	end)
 
 	-- ---- keys ----
-	local KEY_UP = { [Enum.KeyCode.Up] = true }
-	local KEY_DOWN = { [Enum.KeyCode.Down] = true }
-	local KEY_PICK = { [Enum.KeyCode.Return] = true, [Enum.KeyCode.KeypadEnter] = true, [Enum.KeyCode.Space] = true }
+	-- THE LOBBY MOVES ITS OWN CURSOR, keyboard and controller alike: up and
+	-- down go up and down the lines, left and right change a value (or left
+	-- goes back), A or Enter picks, B or Backspace goes back. Roblox's own
+	-- controller selection is kept off it -- it took left and right for a
+	-- move to the next line.
+	local KEY_UP = { [Enum.KeyCode.Up] = true, [Enum.KeyCode.DPadUp] = true }
+	local KEY_DOWN = { [Enum.KeyCode.Down] = true, [Enum.KeyCode.DPadDown] = true }
+	local KEY_PICK = { [Enum.KeyCode.Return] = true, [Enum.KeyCode.KeypadEnter] = true, [Enum.KeyCode.Space] = true,
+		[Enum.KeyCode.ButtonA] = true }
 	local KEY_BACK = { [Enum.KeyCode.Backspace] = true, [Enum.KeyCode.ButtonB] = true }
 	local KEY_LEFT = { [Enum.KeyCode.Left] = true, [Enum.KeyCode.DPadLeft] = true }
 	local KEY_RIGHT = { [Enum.KeyCode.Right] = true, [Enum.KeyCode.DPadRight] = true }
 
-	UserInputService.InputBegan:Connect(function(input)
-		if not showing or covered() then return end
-		if UserInputService:GetFocusedTextBox() then return end
-		local kc = input.KeyCode
+	local function act(what)
 		local item = items[cursor]
-		-- Up and down on the pad move its selection (Roblox's), which the
-		-- lobby follows; on the keyboard the lobby moves it.
-		local sel = GuiService.SelectedObject
-		local padHas = sel ~= nil and sel:IsDescendantOf(gui)
-		if KEY_UP[kc] then
-			if not padHas then setCursor(cursor <= 1 and #items or cursor - 1) end
-		elseif KEY_DOWN[kc] then
-			if not padHas then setCursor(cursor >= #items and 1 or cursor + 1) end
-		elseif KEY_PICK[kc] or kc == Enum.KeyCode.ButtonA then
-			-- A line the pad has selected, Roblox presses itself.
-			if not padHas then press(cursor) end
-		elseif KEY_BACK[kc] then
+		if what == "up" then
+			setCursor(cursor <= 1 and #items or cursor - 1)
+		elseif what == "down" then
+			setCursor(cursor >= #items and 1 or cursor + 1)
+		elseif what == "pick" then
+			press(cursor)
+		elseif what == "back" then
 			goBack()
-		elseif KEY_LEFT[kc] then
+		elseif what == "left" then
 			if item and item.rule then
 				stepRule(item.rule, -1)
 			elseif item and item.step then
@@ -779,13 +776,43 @@ function Lobby.Start(ctx)
 			else
 				goBack()
 			end
-		elseif KEY_RIGHT[kc] then
+		elseif what == "right" then
 			if item and item.rule then
 				stepRule(item.rule, 1)
 			elseif item and item.step then
 				item.step(1)
 			end
 		end
+	end
+
+	UserInputService.InputBegan:Connect(function(input)
+		if not showing or covered() then return end
+		if UserInputService:GetFocusedTextBox() then return end
+		local kc = input.KeyCode
+		if KEY_UP[kc] then act("up")
+		elseif KEY_DOWN[kc] then act("down")
+		elseif KEY_PICK[kc] then act("pick")
+		elseif KEY_BACK[kc] then act("back")
+		elseif KEY_LEFT[kc] then act("left")
+		elseif KEY_RIGHT[kc] then act("right")
+		end
+	end)
+
+	-- The left stick too: one step each time it is pushed past halfway.
+	local stick = { x = 0, y = 0 }
+	UserInputService.InputChanged:Connect(function(input)
+		if input.KeyCode ~= Enum.KeyCode.Thumbstick1 then return end
+		if not showing or covered() then
+			stick.x, stick.y = 0, 0
+			return
+		end
+		local function edge(axis, value, onLow, onHigh)
+			local now = value > 0.6 and 1 or (value < -0.6 and -1 or 0)
+			if now ~= 0 and now ~= stick[axis] then act(now < 0 and onLow or onHigh) end
+			stick[axis] = now
+		end
+		edge("y", input.Position.Y, "down", "up")
+		edge("x", input.Position.X, "left", "right")
 	end)
 
 	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
@@ -808,17 +835,11 @@ function Lobby.Start(ctx)
 			hide()
 		end
 		if not showing then return end
-		-- The pad's selection is the lobby's while it is up (unless Options
-		-- or Packs is over it): A presses the highlighted line.
+		-- Roblox's controller selection stays off the lobby's lines (unless
+		-- Options or Packs is over it): the lobby moves its own cursor.
 		if not covered() then
 			local sel = GuiService.SelectedObject
-			local ours = sel ~= nil and sel:IsDescendantOf(gui)
-			if usingPad() then
-				if not ours and rows[cursor] then GuiService.SelectedObject = rows[cursor].button end
-			elseif ours then
-				-- Back on the keyboard and mouse: Enter is the lobby's again.
-				GuiService.SelectedObject = nil
-			end
+			if sel ~= nil and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
 		end
 		slow += dt
 		if slow > 0.5 then
