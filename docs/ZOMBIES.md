@@ -359,7 +359,8 @@ kind: up again where they fell.)
   above the crate's gun list).
 - **The knife.** Loot's `knife.default` is the knife everyone starts each
   life with (a melee weapon's module name: its model, swing and
-  `meleeDamage` on the quick melee; blank, the engine's `sv_melee_knife`),
+  `meleeDamage` on the quick melee; blank, the engine's `sv_melee_knife`;
+  the pack ships with the Bayonet),
   and `knife.maps` a map's own over that. Dev Tools: Hooks > Zombies >
   Knife. **A knife on a wall buy** (a wall buy whose `Weapon` is a melee
   weapon) changes yours instead of taking a gun slot -- no ammo to buy --

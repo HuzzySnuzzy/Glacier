@@ -10,8 +10,9 @@
 --     second pair of arms (the `viewmodel` rig, dressed as yours are). A
 --     player's MeleeKnife attribute (a game mode's) is theirs instead, and
 --     the knife's `meleeDamage` is what it does (MeleeServer).
---   * Not installed, or no animation on it: a knife built here, of boxes,
---     and a slash done here (KEYS below). Nothing to set up.
+--   * No animation on it: its own model, swung by the slash done here
+--     (REST / RAISED / ACROSS below). Not installed at all: a knife built
+--     here, of boxes, and the same slash. Nothing to set up either way.
 --   * A held weapon with a Melee animation of its own swings that (a rifle
 --     butt, say), and a melee weapon in hand is a knife already: neither
 --     pulls one out.
@@ -131,7 +132,7 @@ end
 -- THE ARMS, from the same rig as yours: holding the knife weapon (and ready
 -- to play its swing), or holding the built-in one with the arm straight out.
 local function build(class, def)
-	local key = def and class or "built"
+	local key = (class or "built") .. (def and "+anim" or "")
 	if arms and armsFor == key and arms.PrimaryPart then return arms end
 	if arms then arms:Destroy() end
 	arms, armsFor, track = nil, nil, nil
@@ -162,9 +163,11 @@ local function build(class, def)
 	end
 	torso.Anchored = true
 
+	-- The knife weapon's own model, held as it holds it -- with its own
+	-- animation, or (none) the built-in slash: held as a weapon is, it lies
+	-- along the arm, so with the arm out ahead it points ahead.
 	local held = false
-	if def then
-		-- The knife weapon's own model, held as it holds it.
+	if class then
 		local model = ItemRegistry.HeldModel(class)
 		local armGrip = hand:FindFirstChild(GRIP_ATT)
 		if model and armGrip then
@@ -186,9 +189,11 @@ local function build(class, def)
 				blade:Destroy()
 			end
 		end
+	end
+	if held and def then
 		local animator = hum and hum:FindFirstChildOfClass("Animator")
 		local id = AssetId.Resolve(def.id)
-		if held and animator and id then
+		if animator and id then
 			local anim = Instance.new("Animation")
 			anim.AnimationId = id
 			local ok, t = pcall(animator.LoadAnimation, animator, anim)
@@ -198,14 +203,11 @@ local function build(class, def)
 				track = t
 			end
 		end
-		if not track then
-			-- Nothing to play it with: the built-in knife and slash after all.
-			rig:Destroy()
-			return build(nil, nil)
-		end
-	else
-		buildBlade(hand, rig)
-		-- The arm straight out ahead, the blade on along it; only it shows.
+	end
+	if not track then
+		-- THE BUILT-IN SLASH: the knife's own model if it has one to hold,
+		-- else the box knife; the arm straight out ahead and only it shown.
+		if not held then buildBlade(hand, rig) end
 		local shoulder = torso:FindFirstChild("Right Shoulder")
 		if shoulder and shoulder:IsA("JointInstance") then
 			shoulder.C0 = shoulder.C0 * CFrame.Angles(0, 0, math.rad(90))

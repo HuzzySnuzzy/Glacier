@@ -79,7 +79,7 @@ return {
 	-- (sv_melee_knife). A map's own (its name, with or without "Zombies_")
 	-- over that. A melee weapon on a wall buy changes yours for the game.
 	knife = {
-		default = "",
+		default = "Bayonet",
 		maps = {
 		},
 	},

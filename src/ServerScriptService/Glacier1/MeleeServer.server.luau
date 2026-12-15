@@ -23,12 +23,19 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 -- sets -- Zombies' map knife, one off a wall), else everyone's
 -- (sv_melee_knife). Its module's `meleeDamage`, when it has one, is what a
 -- blow does instead of sv_melee_damage.
-local function knifeDamage(plr)
+local function knifeOf(plr)
 	local own = plr:GetAttribute("MeleeKnife")
 	local name = (type(own) == "string" and own ~= "") and own or tostring(Config.Values.sv_melee_knife or "")
-	if name == "" then return nil end
-	local ok, stats = pcall(ItemRegistry.Stats, name)
-	local dmg = ok and type(stats) == "table" and tonumber(stats.meleeDamage) or nil
+	if name == "" then return nil, nil end
+	local ok, class = pcall(ItemRegistry.Class, name)
+	if not (ok and class) then return nil, nil end
+	local okS, stats = pcall(ItemRegistry.Stats, class)
+	return class, okS and stats or nil
+end
+
+local function knifeDamage(plr)
+	local _, stats = knifeOf(plr)
+	local dmg = type(stats) == "table" and tonumber(stats.meleeDamage) or nil
 	return dmg and math.max(dmg, 0) or nil
 end
 
@@ -145,7 +152,34 @@ local function showStab(plr, knife)
 	puppet:SetAttribute("PoseAct", "Stab")
 	local arm = knife and puppet:FindFirstChild("Right Arm")
 	local made = nil
-	if arm and arm:IsA("BasePart") and not arm:FindFirstChild("GlacierKnife") then
+	-- The knife's own model when it has one, held as a weapon is held.
+	local class = arm and knifeOf(plr)
+	local template = class and ItemRegistry.HeldModel(class)
+	local armGrip = arm and arm:FindFirstChild("RightGripAttachment")
+	if template and armGrip and arm:IsA("BasePart") and not arm:FindFirstChild("GlacierKnife") then
+		made = template:Clone()
+		made.Name = "GlacierKnife"
+		local handle = made:IsA("Model") and (made.PrimaryPart or made:FindFirstChildWhichIsA("BasePart", true)) or nil
+		if handle then
+			for _, d in ipairs(made:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.CanCollide, d.CanQuery, d.CanTouch, d.Massless = false, false, false, true
+				end
+			end
+			ItemRegistry.HoldTogether(made, handle)
+			local grip = Instance.new("Motor6D")
+			grip.Name = "KnifeGrip"
+			grip.Part0, grip.Part1 = arm, handle
+			grip.C0 = armGrip.CFrame
+			grip.C1 = ItemRegistry.GripFor(class, handle, armGrip.CFrame, "puppet")
+			grip.Parent = handle
+			made.Parent = arm
+		else
+			made:Destroy()
+			made = nil
+		end
+	end
+	if not made and arm and arm:IsA("BasePart") and not arm:FindFirstChild("GlacierKnife") then
 		made = Instance.new("Model")
 		made.Name = "GlacierKnife"
 		local function piece(name, size, offset, colour, material)
