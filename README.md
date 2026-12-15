@@ -1011,6 +1011,18 @@ as `.rbxm`, into `src/ReplicatedStorage/`:
 (Or ship any of them in a pack's `Assets`.) Weapons, items, maps and
 vehicles go in packs -- see [docs/PACKS.md](docs/PACKS.md).
 
+**Every map can have its own Roblox terrain.** Roblox has one Terrain, so a
+map carries a copy of its own: a `TerrainRegion` called `MapTerrain` inside
+it, with its water and material colours (ReplicatedStorage/MapTerrain). When
+a map loads, the server clears the Terrain and puts the map's down; loading
+a map without terrain, or `clearmap`, puts back the place's own (what was
+there at boot). In Dev Tools > Maps, opening a map sets the place's terrain
+aside and puts the map's down (none yet: an empty one to sculpt with
+Studio's Terrain Editor); Close and Export keep what you sculpted in the
+map, and Close puts the place's terrain back. The open map's row says how
+much terrain it has, with **Use the place's** (take the place's terrain for
+this map) and **Clear terrain**. Play with a map open plays its terrain.
+
 Maps go in `src/ReplicatedStorage/Maps/`, one `.rbxm` per map, named as
 `loadmap` should find it. `Dev_Baseplate` is built in (it is a
 `.model.json` in that folder) and is what the server loads at boot until

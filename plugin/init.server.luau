@@ -634,6 +634,26 @@ local function renderMaps()
 		UI.Label(open, "Press Play to test it: an open map loads instead of mp_startmap. Close puts it back where it came from.",
 			{ dim = true, small = true })
 
+		-- ITS TERRAIN: the Terrain down now is this map's own (sculpt it with
+		-- Studio's Terrain Editor); Close and Export keep it in the map, and
+		-- the game puts it down when the map loads.
+		local cells = Maps.TerrainCells()
+		local tr = UI.Row(open)
+		UI.Label(tr, cells > 0 and ("Terrain: %d cells, its own"):format(cells) or "Terrain: none",
+			{ width = UDim.new(1, -236) })
+		if Maps.BaseTerrain() then
+			UI.Button(tr, "Use the place's", function()
+				report(Maps.UsePlaceTerrain(), nil, current.Name .. " has the place's terrain now -- Close or Export keeps it")
+				build()
+			end, { width = 120, kind = "plain" })
+		end
+		UI.Button(tr, "Clear terrain", function()
+			report(Maps.ClearTerrain(), nil, current.Name .. "'s terrain is gone (Ctrl+Z brings it back)")
+			build()
+		end, { width = 104, kind = "danger" })
+		UI.Label(open, "Every map has its own Roblox terrain: the place's own is set aside while a map is open, and comes back when you close it. In the game, loading a map puts its terrain down; one without puts the place's back.",
+			{ dim = true, small = true })
+
 		-- ITS PICTURE (MapImage): the loading screen's, and menus' (the
 		-- Zombies lobby's map list). tools/art/map_image.py draws one from a
 		-- repo map; upload it and paste the id here.

@@ -17,6 +17,7 @@ local CollectionService = game:GetService("CollectionService")
 local Selection = game:GetService("Selection")
 
 local History = require(script.Parent.History)
+local MapTerrain = require(script.Parent.MapTerrain)
 
 local Maps = {}
 
@@ -100,7 +101,76 @@ local function pathOf(inst)
 	return table.concat(names, ".")
 end
 
+-- EVERY MAP ITS OWN TERRAIN (MapTerrain): opening the first map sets the
+-- place's own terrain aside (ServerStorage.GlacierBaseTerrain) and puts the
+-- map's down -- none, to start one; closing it keeps what you sculpted in
+-- the map and puts the place's back. MapServer reads the same marks, so
+-- Play with a map open plays its terrain.
+local STASH = "GlacierBaseTerrain"
+local OPEN = "GlacierTerrainOpen"       -- the terrain down is the open map's
+local EMPTY = "GlacierBaseTerrainEmpty" -- the place had none of its own
+
+local function setBaseAside()
+	if ServerStorage:GetAttribute(OPEN) then return end
+	local old = ServerStorage:FindFirstChild(STASH)
+	if old then old.Parent = nil end
+	local region = MapTerrain.Capture(workspace.Terrain)
+	if region then
+		region.Name = STASH
+		region.Parent = ServerStorage
+		ServerStorage:SetAttribute(EMPTY, nil)
+	else
+		ServerStorage:SetAttribute(EMPTY, true)
+	end
+	ServerStorage:SetAttribute(OPEN, true)
+end
+
+local function putBaseBack()
+	if not ServerStorage:GetAttribute(OPEN) then return end
+	local stash = ServerStorage:FindFirstChild(STASH)
+	MapTerrain.Apply(workspace.Terrain, stash)
+	if stash then stash.Parent = nil end
+	ServerStorage:SetAttribute(OPEN, nil)
+	ServerStorage:SetAttribute(EMPTY, nil)
+end
+
+-- The terrain down now, kept in the open map (none: its own taken out).
+local function keepTerrain(map)
+	if ServerStorage:GetAttribute(OPEN) then
+		MapTerrain.Store(map, MapTerrain.Capture(workspace.Terrain))
+	end
+end
+
+-- The place's own terrain, set aside while a map is open (nil: none).
+function Maps.BaseTerrain()
+	return ServerStorage:FindFirstChild(STASH)
+end
+
+-- The open map's terrain, in cells (0: none).
+function Maps.TerrainCells()
+	local ok, n = pcall(function() return workspace.Terrain:CountCells() end)
+	return ok and n or 0
+end
+
+-- The open map takes the place's own terrain for its own (Ctrl+Z undoes).
+function Maps.UsePlaceTerrain()
+	local stash = Maps.BaseTerrain()
+	if not (Maps.Current() and stash) then return false, "the place has no terrain of its own to take" end
+	return History.Record("Glacier: map takes the place's terrain", function()
+		MapTerrain.Apply(workspace.Terrain, stash)
+	end)
+end
+
+-- The open map's terrain, all of it, gone.
+function Maps.ClearTerrain()
+	if not Maps.Current() then return false, "open a map first" end
+	return History.Record("Glacier: clear the map's terrain", function()
+		workspace.Terrain:Clear()
+	end)
+end
+
 local function putBack(map)
+	keepTerrain(map)
 	local home = resolve(map:GetAttribute(Maps.FROM_ATTR)) or ensureFolder()
 	map:SetAttribute(Maps.EDIT_ATTR, nil)
 	map:SetAttribute(Maps.FROM_ATTR, nil)
@@ -124,6 +194,12 @@ function Maps.Open(map)
 		end
 		map:SetAttribute(Maps.EDIT_ATTR, true)
 		map.Parent = workspace
+		-- Its own terrain down (none: an empty one to sculpt) -- not again
+		-- for the map already open, over what you have sculpted since.
+		if current ~= map then
+			setBaseAside()
+			MapTerrain.Apply(workspace.Terrain, MapTerrain.Of(map))
+		end
 	end)
 	if ok then Selection:Set({ map }) end
 	return ok, err
@@ -134,6 +210,7 @@ function Maps.Close()
 	if not current then return false, "no map is open" end
 	return History.Record("Close map " .. current.Name, function()
 		putBack(current)
+		putBaseBack()
 	end)
 end
 
@@ -155,6 +232,9 @@ function Maps.New(name, home)
 	local ok, err = History.Record("New map " .. name, function()
 		local current = Maps.Current()
 		if current then putBack(current) end
+		-- A new map starts with no terrain of its own.
+		setBaseAside()
+		workspace.Terrain:Clear()
 
 		map = Instance.new("Model")
 		map.Name = name
@@ -199,6 +279,8 @@ function Maps.Export()
 
 	local before = Selection:Get()
 	local from = current:GetAttribute(Maps.FROM_ATTR)
+	-- Its terrain as it is now goes in the file with it.
+	keepTerrain(current)
 	current:SetAttribute(Maps.EDIT_ATTR, nil)
 	current:SetAttribute(Maps.FROM_ATTR, nil)
 	Selection:Set({ current })

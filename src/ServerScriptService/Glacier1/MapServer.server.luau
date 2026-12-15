@@ -31,6 +31,34 @@ end
 
 local MAP_TAG = "GlacierMap"
 
+-- EVERY MAP ITS OWN TERRAIN (ReplicatedStorage.MapTerrain): a map with a
+-- MapTerrain in it has Roblox's one Terrain cleared and its own pasted in
+-- when it loads; loading one without, or clearing the map, puts back the
+-- place's own -- what was there at boot, or what Dev Tools set aside
+-- (ServerStorage.GlacierBaseTerrain) while a map of its was open.
+local MapTerrain = require(ReplicatedStorage:WaitForChild("MapTerrain"))
+local terrainOwned = false   -- a map's terrain is down
+local baseTerrain = nil      -- the place's own (a TerrainRegion), or nil: none
+do
+	local stash = game:GetService("ServerStorage"):FindFirstChild("GlacierBaseTerrain")
+	if stash and stash:IsA("TerrainRegion") then
+		baseTerrain = stash
+	elseif not game:GetService("ServerStorage"):GetAttribute("GlacierBaseTerrainEmpty") then
+		baseTerrain = MapTerrain.Capture(workspace.Terrain)
+	end
+end
+
+local function mapTerrain(template)
+	local region = MapTerrain.Of(template)
+	if region then
+		MapTerrain.Apply(workspace.Terrain, region)
+		terrainOwned = true
+	elseif terrainOwned then
+		MapTerrain.Apply(workspace.Terrain, baseTerrain)
+		terrainOwned = false
+	end
+end
+
 -- Fired AFTER the map is parented / destroyed, with the live model (or nil).
 -- HullGenerator, spawn-point collection and the gamemode should listen here
 -- rather than polling workspace. A load fires exactly ONCE, with the new
@@ -120,8 +148,14 @@ end
 -- MapChanged(model) makes every listener tear down and immediately rebuild,
 -- which for HullGenerator means regenerating collision for a map that is
 -- about to be destroyed anyway.
-local function clear(notify)
+local function clear(notify, keepTerrain)
 	local removed = false
+	-- The map's terrain goes with it (not when another map is loading in:
+	-- that one decides).
+	if terrainOwned and not keepTerrain then
+		MapTerrain.Apply(workspace.Terrain, baseTerrain)
+		terrainOwned = false
+	end
 	for _, inst in ipairs(CollectionService:GetTagged(MAP_TAG)) do
 		if inst:IsDescendantOf(workspace) then
 			inst:Destroy()
@@ -155,11 +189,12 @@ function Map.Load(name)
 	if not template then return false, reason end
 
 	Map.Announce(template.Name, #template:GetDescendants())
-	clear(false)
+	clear(false, true)
 
 	local clone = template:Clone()
 	CollectionService:AddTag(clone, MAP_TAG)
 	clone.Parent = workspace
+	mapTerrain(template)
 
 	-- Set the cvar BEFORE firing, so a MapChanged listener reading mp_map
 	-- during its own handler sees the new value, not the old one.
@@ -340,6 +375,12 @@ local opened = {}
 for _, child in ipairs(workspace:GetChildren()) do
 	if child:GetAttribute(EDIT_ATTR) then
 		child:SetAttribute(EDIT_ATTR, nil)
+		-- The terrain there is the open map's, as sculpted so far: it goes
+		-- with the map, so loading the map puts it down again.
+		if game:GetService("ServerStorage"):GetAttribute("GlacierTerrainOpen") then
+			MapTerrain.Store(child, MapTerrain.Capture(workspace.Terrain))
+			terrainOwned = true
+		end
 		local stale = MapsFolder:FindFirstChild(child.Name)
 		if stale and stale ~= child then stale:Destroy() end
 		child.Parent = MapsFolder
