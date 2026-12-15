@@ -72,6 +72,16 @@ same moment as the rest, in no guaranteed order. They meet through:
 
 `Health` is a ModuleScript, not a system: CS 1.6 hitgroups and armour on
 **any Humanoid model**, with state in attributes so HUDs read it for free.
+**Damage by limb** (ReplicatedStorage.LimbDamage): a weapon's own
+`limbDamage = { Head, Torso, LeftArm, RightArm, LeftLeg, RightLeg }`,
+times its damage, for a hit on that part of an R6 body; a limb it leaves
+out takes its class's default (its `ammoType`: pistol, ar, smg, lmg,
+shotgun, sniper; melee for a melee weapon; or `limbClass`), and with no
+class, Counter-Strike's (head 4, legs 0.75). Class defaults: head 4 for
+pistols, rifles and snipers (whose torso is 1.25), 3 for SMGs and LMGs, 2
+for shotguns. A body's `HitMult_<group>` (a game mode's: Zombies' legs) is
+over the class's default, never over the weapon's own. Dev Tools' Weapons
+tab edits it (Damage by limb), each box showing the class's in grey.
 
 **+use on tagged things.** Anything tagged `GlacierUse` gets a prompt
 (Player/Interact). Use is **held**: the key down for `cl_use_hold` seconds

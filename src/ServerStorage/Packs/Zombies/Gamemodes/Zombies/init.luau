@@ -477,7 +477,9 @@ end
 
 local function isGun(class)
 	local s = ItemRegistry.Stats(class)
+	-- (A melee weapon is a knife here: the quick melee's, not a gun slot's.)
 	return type(s) == "table" and (s.fireRate ~= nil or s.magSize ~= nil) and s.throwable == nil and s.Action ~= "throw"
+		and s.slot ~= "melee"
 end
 
 gunsOf = function(plr)
@@ -582,6 +584,23 @@ local function topUpGrenades(plr)
 end
 
 local function kit(plr)
+	-- THE KNIFE (Loot's knife): this map's own, else every map's; blank, the
+	-- engine's (sv_melee_knife). Every life starts with it -- a knife bought
+	-- off a wall lasts until you are out.
+	do
+		local knife = type(LOOT.knife) == "table" and LOOT.knife or {}
+		local pick = tostring(knife.default or "")
+		local here = string.lower(tostring(m and m.mapName or ""))
+		for key, v in pairs(type(knife.maps) == "table" and knife.maps or {}) do
+			local k = string.lower(tostring(key))
+			if type(v) == "string" and v ~= "" and (k == here or "zombies_" .. k == here) then pick = v end
+		end
+		local knifeClass = pick ~= "" and ItemRegistry.Class(pick) or nil
+		if pick ~= "" and not knifeClass then
+			warn(("[Zombies] the knife %q (Loot's knife) is not installed -- the engine's is used"):format(pick))
+		end
+		plr:SetAttribute("MeleeKnife", knifeClass)
+	end
 	local class = startWeapon()
 	if class then
 		giveGun(plr, class)
@@ -853,6 +872,8 @@ local function wallBuyLabel(wb)
 	local s = class and ItemRegistry.Stats(class)
 	local name = (type(s) == "table" and (s.displayName or s.name)) or wb.weapon
 	if not class then return ("%s (not installed)"):format(wb.weapon), false end
+	-- A knife: no ammo to buy.
+	if type(s) == "table" and s.slot == "melee" then return ("%s -- %d"):format(tostring(name), wb.cost), true end
 	return ("%s -- %d  (ammo %d)"):format(tostring(name), wb.cost, wb.ammoCost), true
 end
 
@@ -3892,6 +3913,17 @@ local function onUsed(plr, inst)
 	if wb then
 		local class = ItemRegistry.Class(wb.weapon)
 		if not class then return deny(plr, ("%s is not installed"):format(wb.weapon), at) end
+		local st = ItemRegistry.Stats(class)
+		if type(st) == "table" and st.slot == "melee" and st.throwable == nil then
+			-- A KNIFE ON THE WALL: your quick melee's from now on (its model,
+			-- its swing, its meleeDamage), for this life. No slot taken.
+			if plr:GetAttribute("MeleeKnife") == class then return deny(plr, "You already have it", at) end
+			if not spend(plr, wb.cost, at) then return end
+			plr:SetAttribute("MeleeKnife", class)
+			sound(SOUND.buy, at)
+			event(plr, "bought", wb.weapon)
+			return
+		end
 		if slotOfClass(plr, class) then
 			if not spend(plr, wb.ammoCost, at) then return end
 			refill(plr, class)
@@ -4562,6 +4594,7 @@ function Zombies.Stop()
 			p:SetAttribute("ZombiePoints", nil)
 			p:SetAttribute("ZombiePerks", nil)
 			p:SetAttribute("ZombieKills", nil)
+			p:SetAttribute("MeleeKnife", nil)
 			pcall(G.SetLastStand, p, false)
 			pcall(G.ClearModifiers, p, "zombies_perks")
 			pcall(G.SetClassBonus, p, "zombies_perks", nil)

@@ -74,6 +74,16 @@ return {
 		},
 	},
 
+	-- THE KNIFE everyone starts with (the quick melee's): a melee weapon's
+	-- module name, its model, animation and meleeDamage. Blank: the engine's
+	-- (sv_melee_knife). A map's own (its name, with or without "Zombies_")
+	-- over that. A melee weapon on a wall buy changes yours for the game.
+	knife = {
+		default = "",
+		maps = {
+		},
+	},
+
 	-- What the HUD shows for each perk, and for each thing the easter egg has
 	-- you carry (a ZombieEgg part's Gives): an image id. Blank: its initials
 	-- on its colour.

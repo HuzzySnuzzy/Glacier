@@ -17,6 +17,20 @@ local Glacier  = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local Health   = require(script.Parent:WaitForChild("Health"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+
+-- THE KNIFE a player swings: theirs (the MeleeKnife attribute a game mode
+-- sets -- Zombies' map knife, one off a wall), else everyone's
+-- (sv_melee_knife). Its module's `meleeDamage`, when it has one, is what a
+-- blow does instead of sv_melee_damage.
+local function knifeDamage(plr)
+	local own = plr:GetAttribute("MeleeKnife")
+	local name = (type(own) == "string" and own ~= "") and own or tostring(Config.Values.sv_melee_knife or "")
+	if name == "" then return nil end
+	local ok, stats = pcall(ItemRegistry.Stats, name)
+	local dmg = ok and type(stats) == "table" and tonumber(stats.meleeDamage) or nil
+	return dmg and math.max(dmg, 0) or nil
+end
 
 local remote = Glacier.EnsureRemote("GlacierMelee", "RemoteEvent")
 
@@ -181,6 +195,8 @@ remote.OnServerEvent:Connect(function(plr, look, lunged, knife)
 		range = math.max(range, math.clamp(tonumber(Config.Values.sv_melee_lunge) or 0, 0, 20) + 1)
 	end
 	local damage = math.max(tonumber(Config.Values.sv_melee_damage) or 50, 0)
+	-- A knife that came out, with its own say over what it does.
+	if knife == true then damage = knifeDamage(plr) or damage end
 
 	pcall(Glacier.SoundKeyAt, "melee_swing", eye)
 	pcall(showStab, plr, knife == true)

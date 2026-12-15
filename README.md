@@ -239,6 +239,11 @@ blow landed with `Glacier.On("MeleeHit", function(player, instance,
 position, isBody) ... end)`: the body, or the part of the world in front
 of you (Zombies' companion buys what you knife at).
 Something killed this way has the `DeathCause` attribute `"melee"`.
+
+**Whose knife:** a player's `MeleeKnife` attribute (a game mode sets it --
+Zombies' map knife, a knife off a wall) is theirs, over `sv_melee_knife`.
+A knife module's `meleeDamage` is what its blow does, in place of
+`sv_melee_damage`.
 (`Player/Weapons`, `Glacier1/MeleeServer`.)
 
 ## Prone and downed

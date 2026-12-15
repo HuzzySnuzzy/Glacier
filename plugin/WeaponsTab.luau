@@ -832,6 +832,69 @@ local function statsSection(body, ctx, stats, fields)
 	end
 end
 
+-- DAMAGE BY LIMB (ReplicatedStorage.LimbDamage): what a hit on each part of
+-- a body counts, times the weapon's damage -- written as
+-- limbDamage = { Head = 4, ... }. A limb left empty takes the weapon's
+-- class's (its ammo type's) default, shown greyed in the box.
+local function limbSection(body, ctx, stats)
+	local sec = UI.Section(body, "Damage by limb", true)
+	local found = ReplicatedStorage:FindFirstChild("LimbDamage")
+	local okLD, LD = false, nil
+	if found and found:IsA("ModuleScript") then okLD, LD = pcall(require, found) end
+	if not (okLD and type(LD) == "table" and LD.KEYS) then
+		UI.Label(sec, "ReplicatedStorage.LimbDamage is not in the place (sync the engine).", { small = true, color = "ErrorText" })
+		return
+	end
+	local text = CodeIndex.SourceOf(state.module) or ""
+	local class = LD.ClassOf(stats)
+	UI.Label(sec, ("Times the damage, for a hit on each part. Empty: its class's -- %s -- in grey. Press Enter to write it. A game mode's own rule (Zombies hits legs in full) is over the class's, never over what you write here.")
+		:format(class and ("\"" .. class .. "\" (its ammo type)") or "none, so Counter-Strike's"), { small = true, dim = true })
+	local function write(new, what)
+		if not new then
+			ctx.setStatus(tostring(what), true)
+			return
+		end
+		if new ~= text then
+			local ok, err = writeModule(state.module, nil, nil, new, state.module.Name .. " - limb damage")
+			if not ok then
+				ctx.setStatus(tostring(err), true)
+				return
+			end
+		end
+		ctx.setStatus(what)
+		ctx.rebuild()
+	end
+	for _, key in ipairs(LD.KEYS) do
+		local path = "limbDamage." .. key
+		local written = WeaponSource.Get(text, path)
+		local r = UI.Row(sec)
+		UI.Label(r, LD.PART[key], { width = UDim.new(0, 90), small = true })
+		local box = UI.TextBox(r, tostring(LD.Default(stats, key)), UDim.new(0, 60))
+		box.Text = written or ""
+		box.FocusLost:Connect(function(enter)
+			if not enter then return end
+			local t = string.match(box.Text, "^%s*(.-)%s*$")
+			if t == (written or "") then return end
+			if t == "" then
+				local new, why = WeaponSource.Remove(text, path)
+				write(new, new and (LD.PART[key] .. ": the class's again") or why)
+			elseif not tonumber(t) or tonumber(t) < 0 then
+				box.Text = written or ""
+				ctx.setStatus(LD.PART[key] .. " takes a number, 0 or more", true)
+			else
+				local new, why = WeaponSource.Set(text, path, t)
+				write(new, new and (("%s = %s"):format(path, t)) or why)
+			end
+		end)
+		UI.Label(r, written and "this weapon's" or "class default", { dim = true, small = true, width = UDim.new(1, -170) })
+	end
+	local r = UI.Row(sec)
+	UI.Button(r, "All back to the class's", function()
+		local new, why = WeaponSource.Remove(text, "limbDamage")
+		write(new, new and "limbDamage taken out: the class's for every limb" or why)
+	end, { width = 170 })
+end
+
 -- ANIMATE: a rig in the workspace to animate this weapon on in Studio's
 -- Animation Editor, holding it as the game does (AnimRig).
 local HOW = {
@@ -2222,6 +2285,7 @@ function WeaponsTab.Render(body, ctx, mode)
 					end,
 				}, state.module)
 				statsSection(body, ctx, stats)
+				limbSection(body, ctx, stats)
 			end
 		end
 	else

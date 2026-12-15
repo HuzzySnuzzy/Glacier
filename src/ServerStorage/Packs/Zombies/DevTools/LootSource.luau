@@ -197,6 +197,24 @@ function LootSource.Render(d)
 	w("\t\t},")
 	w("\t},")
 	w("")
+	-- THE KNIFE everyone starts with: a melee weapon's module name; blank,
+	-- the engine's (sv_melee_knife). A map's own over that.
+	local knife = type(d.knife) == "table" and d.knife or {}
+	w("\t-- THE KNIFE everyone starts with (the quick melee's): a melee weapon's")
+	w("\t-- module name, its model, animation and meleeDamage. Blank: the engine's")
+	w("\t-- (sv_melee_knife). A map's own (its name, with or without \"Zombies_\")")
+	w("\t-- over that. A melee weapon on a wall buy changes yours for the game.")
+	w("\tknife = {")
+	w(("\t\tdefault = %s,"):format(lit(tostring(knife.default or ""))))
+	w("\t\tmaps = {")
+	local knifeMaps = type(knife.maps) == "table" and knife.maps or {}
+	for _, k in ipairs(sortedKeys(knifeMaps)) do
+		local v = knifeMaps[k]
+		if type(v) == "string" and v ~= "" then w(("\t\t\t%s = %s,"):format(keyText(k), lit(v))) end
+	end
+	w("\t\t},")
+	w("\t},")
+	w("")
 	local icons = type(d.icons) == "table" and d.icons or {}
 	local perkIcons = type(icons.perks) == "table" and icons.perks or {}
 	local itemIcons = type(icons.items) == "table" and icons.items or {}

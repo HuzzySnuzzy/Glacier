@@ -357,6 +357,13 @@ kind: up again where they fell.)
 - **Each map its own crate.** Loot's `crate.maps` gives a map a list of its
   own, used instead of `crate.weapons` on that map (Dev Tools: pick the map
   above the crate's gun list).
+- **The knife.** Loot's `knife.default` is the knife everyone starts each
+  life with (a melee weapon's module name: its model, swing and
+  `meleeDamage` on the quick melee; blank, the engine's `sv_melee_knife`),
+  and `knife.maps` a map's own over that. Dev Tools: Hooks > Zombies >
+  Knife. **A knife on a wall buy** (a wall buy whose `Weapon` is a melee
+  weapon) changes yours instead of taking a gun slot -- no ammo to buy --
+  until you are out; you start the next life with the map's again.
 - **The Upgrader** (5000, needs the power). Hold use with a gun in your
   hands: it takes the gun, works on it for 4 seconds, and hands back the
   upgraded one in the same slot, full. Upgraded means one of two things:

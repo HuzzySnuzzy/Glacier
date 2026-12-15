@@ -139,6 +139,28 @@ local function readGuns()
 	return out
 end
 
+-- Every melee weapon (a knife to swing on the quick melee), by its name.
+local function readKnives()
+	local out, seen = {}, {}
+	local function from(folder)
+		if not folder then return end
+		for _, d in ipairs(folder:GetDescendants()) do
+			if d:IsA("ModuleScript") and not d:FindFirstAncestorWhichIsA("ModuleScript") and not seen[d.Name] then
+				local stats = loadModule(d)
+				if type(stats) == "table" and stats.slot == "melee" and stats.throwable == nil then
+					seen[d.Name] = true
+					local label = (type(stats.name) == "string" and stats.name ~= "") and stats.name or d.Name
+					table.insert(out, { name = d.Name, label = label, stats = stats })
+				end
+			end
+		end
+	end
+	for _, root in ipairs(packRoots()) do from(root:FindFirstChild("Weapons")) end
+	from(ReplicatedStorage:FindFirstChild("Weapons"))
+	table.sort(out, function(a, b) return string.lower(a.label) < string.lower(b.label) end)
+	return out
+end
+
 -- The weapon modules there are now: when a pack goes in or comes out (the
 -- Packs tab's Load), the guns are read again.
 local function gunsKey()
@@ -183,6 +205,9 @@ local function reload()
 		d.icons = type(d.icons) == "table" and d.icons or {}
 		d.icons.perks = type(d.icons.perks) == "table" and d.icons.perks or {}
 		d.icons.items = type(d.icons.items) == "table" and d.icons.items or {}
+		d.knife = type(d.knife) == "table" and d.knife or {}
+		d.knife.default = type(d.knife.default) == "string" and d.knife.default or ""
+		d.knife.maps = type(d.knife.maps) == "table" and d.knife.maps or {}
 	end
 	-- The pack's own sound keys (Sounds), where an upgraded gun's shot is.
 	state.soundsModule = state.pack and state.pack:FindFirstChild("Sounds")
@@ -194,6 +219,7 @@ local function reload()
 	end
 	state.sounds = state.sounds or { [DEFAULT_SHOT] = deepCopy(DEFAULT_SHOT_DEF) }
 	state.guns = readGuns()
+	state.knives = readKnives()
 	state.gunsKey = gunsKey()
 end
 
@@ -546,6 +572,7 @@ function ZombiesTab.Render(body, ctx)
 	if state.data == nil and state.module == nil then reload() end
 	if state.gunsKey ~= gunsKey() then
 		state.guns = readGuns()
+		state.knives = readKnives()
 		state.gunsKey = gunsKey()
 	end
 
@@ -564,6 +591,8 @@ function ZombiesTab.Render(body, ctx)
 	-- MAKING A MAP (DevTools/MapMaker): first, and there with or without Loot.
 	local gunNames = {}
 	for _, g in ipairs(state.guns or {}) do table.insert(gunNames, g.name) end
+	-- (A knife on a wall changes your knife.)
+	for _, k in ipairs(state.knives or {}) do table.insert(gunNames, k.name) end
 	MapMaker.Render(body, ctx, gunNames)
 
 	if not state.module then
@@ -670,6 +699,36 @@ function ZombiesTab.Render(body, ctx)
 	end
 
 	-- ---- special weapons ----
+	-- ---- the knife ----
+	local kn = UI.Section(body, "Knife", true)
+	UI.Label(kn, "The knife everyone starts each life with: its model, its swing and its meleeDamage on the quick melee. Engine's: sv_melee_knife (Knife). A map's own is over every map's. A knife on a wall buy (Make a map > Wall buy, with a knife's name) changes yours until you are out.", { small = true, dim = true })
+	local knives = state.knives or {}
+	local function knifeRow(label, current, set)
+		local row = UI.Row(kn)
+		UI.Label(row, label, { width = UDim.new(0, 110), small = true })
+		UI.Button(row, "Engine's", function()
+			set("")
+			changed(ctx)
+		end, { width = 80, active = current == "" })
+		for _, k in ipairs(knives) do
+			UI.Button(row, k.label, function()
+				set(k.name)
+				changed(ctx)
+			end, { width = 90, active = string.lower(current) == string.lower(k.name) })
+		end
+	end
+	knifeRow("Every map", d.knife.default, function(v) d.knife.default = v end)
+	for _, short in ipairs(zmaps) do
+		local key = entryKey(d.knife.maps, short)
+		local current = tostring(d.knife.maps[key] or "")
+		knifeRow(short, current, function(v)
+			if v == "" then d.knife.maps[key] = nil else d.knife.maps[key] = v end
+		end)
+	end
+	if #knives == 0 then
+		UI.Label(kn, "No melee weapon (slot = \"melee\") is installed: the built-in knife is used.", { small = true, dim = true })
+	end
+
 	local sp = UI.Section(body, "Special weapons", true)
 	UI.Label(sp, "Each is made when a game starts from a gun that is installed, and looks like it. Only the Mystery Crate gives them, less often than a gun, and one at a time each. Chain: lightning jumps from the body it hits on to the next. Blast: a cone of force out of the muzzle instead of a round.", { small = true, dim = true })
 	labelled(sp, "How often (0-1)", d.crate.specials or 0.25, function(v) d.crate.specials = v end, ctx)

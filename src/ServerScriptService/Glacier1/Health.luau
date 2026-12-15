@@ -30,6 +30,9 @@ local HITGROUP = {
 	["Right Leg"]  = { mult = 0.75, group = "leg" },
 }
 
+-- A WEAPON'S OWN, limb by limb, or its class's (ReplicatedStorage.LimbDamage).
+local LimbDamage = require(game:GetService("ReplicatedStorage"):WaitForChild("LimbDamage"))
+
 -- How much of the damage armour soaks. GoldSrc's flArmorBonus.
 local ARMOR_BONUS = 0.5
 
@@ -309,10 +312,15 @@ function Health.Damage(model, amount, opts)
 	-- ---- hitgroup ----
 	local partName = typeof(opts.hitPart) == "Instance" and opts.hitPart.Name or opts.hitPart
 	local group, mult = Health.HitgroupFor(partName)
+	-- THE WEAPON'S SAY, limb by limb (LimbDamage): its own limbDamage, else
+	-- its class's defaults.
+	local limbMult, saidSo = LimbDamage.For(opts.stats, partName)
+	if limbMult then mult = limbMult end
 	-- A body's own say over a hitgroup (HitMult_head, HitMult_leg...): a
 	-- game mode's -- Zombies' legs take full damage, as Call of Duty's do.
+	-- Over a class default, not over what the weapon itself says.
 	local own = tonumber(model:GetAttribute("HitMult_" .. group))
-	if own then mult = math.max(own, 0) end
+	if own and not saidSo then mult = math.max(own, 0) end
 
 	-- A helmet negates the headshot multiplier for most weapons. In CS it's
 	-- the single most valuable purchase for exactly this reason.

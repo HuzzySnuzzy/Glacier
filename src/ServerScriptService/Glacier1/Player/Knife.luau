@@ -7,7 +7,9 @@
 --
 --   * sv_melee_knife names the knife: a weapon (Base's "Knife") whose
 --     model is held and whose Melee animation -- else its Fire -- plays on a
---     second pair of arms (the `viewmodel` rig, dressed as yours are).
+--     second pair of arms (the `viewmodel` rig, dressed as yours are). A
+--     player's MeleeKnife attribute (a game mode's) is theirs instead, and
+--     the knife's `meleeDamage` is what it does (MeleeServer).
 --   * Not installed, or no animation on it: a knife built here, of boxes,
 --     and a slash done here (KEYS below). Nothing to set up.
 --   * A held weapon with a Melee animation of its own swings that (a rifle
@@ -83,8 +85,11 @@ local function strip(model)
 end
 
 -- The knife weapon, if there is one installed.
+-- Yours (the MeleeKnife attribute a game mode gives you: Zombies' map
+-- knife, a knife off a wall), else everyone's (sv_melee_knife).
 local function knifeClass()
-	local name = tostring(Config.sv_melee_knife or "")
+	local own = plr:GetAttribute("MeleeKnife")
+	local name = tostring((type(own) == "string" and own ~= "") and own or Config.sv_melee_knife or "")
 	if name == "" then return nil end
 	local ok, class = pcall(ItemRegistry.Class, name)
 	return ok and class or nil
