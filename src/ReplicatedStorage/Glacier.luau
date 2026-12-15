@@ -458,6 +458,41 @@ function Glacier.SetScoreColumns(columns)
 	return true
 end
 
+-- A BOT ON THE SCOREBOARD (server): a row for something that is not a
+-- player -- a companion soldier -- tagged BOT, its ping 0. `key` names the
+-- row (the same each time you update it). `fields`: DisplayName, Team (a
+-- team's name: listed under it), NameColor (a Color3 for its name), Dead
+-- (true: greyed, DEAD), and the attributes your score columns read
+-- (SetScoreColumns), as numbers. nil takes the row away.
+function Glacier.ScoreBot(key, fields)
+	requireServer("ScoreBot")
+	if type(key) ~= "string" or key == "" then return false, "ScoreBot takes a name for the row" end
+	local folder = ReplicatedStorage:FindFirstChild("GlacierScoreBots")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "GlacierScoreBots"
+		folder.Parent = ReplicatedStorage
+	end
+	local entry = folder:FindFirstChild(key)
+	if fields == nil then
+		if entry then entry:Destroy() end
+		return true
+	end
+	if type(fields) ~= "table" then return false, "ScoreBot's fields are a table" end
+	if not entry then
+		entry = Instance.new("Configuration")
+		entry.Name = key
+		entry.Parent = folder
+	end
+	for k, v in pairs(fields) do
+		local t = typeof(v)
+		if type(k) == "string" and (t == "number" or t == "string" or t == "boolean" or t == "Color3") then
+			entry:SetAttribute(k, v)
+		end
+	end
+	return true
+end
+
 -- Console plumbing, forwarded so a script that already has Glacier doesn't
 -- have to require Config as well just to register one command.
 function Glacier.RemoveCommand(name)

@@ -828,6 +828,12 @@ Each column is an attribute on every Player; rows sort by the first
 (`low = true` sorts fewest first), and `Glacier.SetScoreColumns(nil)` puts
 the engine's back. `cl_scoreboard 1` also keeps a narrow copy top right.
 
+**Bots get rows too**: `Glacier.ScoreBot(key, { DisplayName, Team,
+NameColor, Dead, <your columns' attributes> })` lists something that is not
+a player -- tagged **BOT**, ping **0**, its name in its own colour, under its
+team -- and `Glacier.ScoreBot(key, nil)` takes it off. Zombies lists its
+companion soldiers this way, with their points, kills and downs.
+
 ## Weapon lab
 
 `wedit` (sv_cheats 1, an admin) opens the weapon lab for the weapon in your

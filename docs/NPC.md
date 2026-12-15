@@ -359,6 +359,11 @@ seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-pl
 - `Glacier.SpareNPC(model, target, on)` has it leave `target` (a player or
   an NPC's body) be: never its target, even when hurt by it. Zombies' companion
   spares each round's last zombie this way.
+- **Left be for a moment:** a Player's (or an NPC body's) `NPCGraceUntil`
+  attribute, a server time (`workspace:GetServerTimeNow()`), makes it
+  nobody's target until then -- any NPC chasing it lets it go, and a blow
+  already on its way misses. Zombies gives a player two seconds of this
+  when they are revived.
 - **Watched when you're dead:** the puppet's `Spectatable` attribute true
   puts the NPC among who a dead player spectates (after the players), named
   by its `SpectateName` attribute. Zombies' companion soldiers are.

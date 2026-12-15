@@ -20,6 +20,10 @@
 -- on, the mod menu's VIP / ADMIN / CO-HOST while the mod menu is on, DEAD
 -- while their body is down, MUTED if you muted them in chat.
 --
+-- BOTS (Glacier.ScoreBot: a mode's companion soldiers) have rows too, read
+-- the same way from their entry's attributes: tagged BOT, ping 0, their
+-- name in its own colour.
+--
 -- Redrawn only when something it shows has changed: what would be drawn is
 -- built as one string twice a second and compared with the last.
 
@@ -95,6 +99,25 @@ end
 -- WHAT IS SHOWN
 --=====================================================================
 
+-- A row is a Player, or a bot's entry (ReplicatedStorage.GlacierScoreBots).
+local function isBot(p)
+	return not p:IsA("Player")
+end
+
+local function nameOf(p)
+	if isBot(p) then return tostring(p:GetAttribute("DisplayName") or p.Name) end
+	return p.DisplayName
+end
+
+local function idOf(p)
+	return isBot(p) and ("bot:" .. p.Name) or tostring(p.UserId)
+end
+
+local function botEntries()
+	local folder = ReplicatedStorage:FindFirstChild("GlacierScoreBots")
+	return folder and folder:GetChildren() or {}
+end
+
 local function stat(p, key)
 	local v = p:GetAttribute(key)
 	if type(v) == "number" then return math.floor(v) end
@@ -126,12 +149,13 @@ local function sorter(columns)
 				return va > vb
 			end
 		end
-		return a.DisplayName:lower() < b.DisplayName:lower()
+		return nameOf(a):lower() < nameOf(b):lower()
 	end
 end
 
 -- Alive, dead, or not in the world at all (in the menu, between lives).
 local function stateOf(p)
+	if isBot(p) then return p:GetAttribute("Dead") == true and "dead" or "alive" end
 	local body = workspace:FindFirstChild(tostring(p.UserId) .. "RawBody")
 	if not body then return "out" end
 	local puppet = body:FindFirstChild("Puppet")
@@ -141,6 +165,12 @@ end
 
 local function tagsOf(p)
 	local tags = {}
+	if isBot(p) then
+		table.insert(tags, { "BOT", Color3.fromRGB(150, 210, 150) })
+		local state = stateOf(p)
+		if state == "dead" then table.insert(tags, { "DEAD", Color3.fromRGB(230, 110, 100) }) end
+		return tags, state
+	end
 	if p:GetAttribute("Host") == true then
 		table.insert(tags, { "HOST", GOLD })
 	elseif p:GetAttribute("Admin") == true then
@@ -159,14 +189,21 @@ end
 -- order, each only if someone is on it, then anyone on no team.
 local function groups(columns)
 	local byTeam, loose = {}, {}
-	for _, p in ipairs(Players:GetPlayers()) do
-		local team = (not p.Neutral) and p.Team or nil
+	local function place(p, team)
 		if team then
 			byTeam[team] = byTeam[team] or {}
 			table.insert(byTeam[team], p)
 		else
 			table.insert(loose, p)
 		end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		place(p, (not p.Neutral) and p.Team or nil)
+	end
+	for _, entry in ipairs(botEntries()) do
+		local teamName = entry:GetAttribute("Team")
+		local team = type(teamName) == "string" and Teams:FindFirstChild(teamName) or nil
+		place(entry, (team and team:IsA("Team")) and team or nil)
 	end
 	local sort = sorter(columns)
 	local out = {}
@@ -197,7 +234,7 @@ local function modeName()
 end
 
 local function signatureOf(groupList, columns, spec)
-	local parts = { tostring(#Players:GetPlayers()), spec, tostring(held),
+	local parts = { tostring(#Players:GetPlayers()) .. "+" .. tostring(#botEntries()), spec, tostring(held),
 		tostring(Config.Values.mp_map), modeName(), tostring(Config.Values.sv_modmenu) }
 	for _, group in ipairs(groupList) do
 		table.insert(parts, group.team and (group.team.Name .. tostring(group.team.TeamColor)) or "-")
@@ -207,8 +244,10 @@ local function signatureOf(groupList, columns, spec)
 			for _, col in ipairs(columns) do table.insert(values, stat(p, col.attr)) end
 			local tagNames = {}
 			for _, tag in ipairs(tags) do table.insert(tagNames, tag[1]) end
-			table.insert(parts, ("%d|%s|%s|%d|%s|%s"):format(p.UserId, p.DisplayName,
-				table.concat(values, ","), stat(p, "Ping"), table.concat(tagNames, ","), state))
+			local colour = isBot(p) and p:GetAttribute("NameColor")
+			table.insert(parts, ("%s|%s|%s|%d|%s|%s|%s"):format(idOf(p), nameOf(p),
+				table.concat(values, ","), stat(p, "Ping"), table.concat(tagNames, ","), state,
+				typeof(colour) == "Color3" and colour:ToHex() or ""))
 		end
 	end
 	return table.concat(parts, ";")
@@ -246,6 +285,8 @@ local function numbers(parent, values, ping, props)
 end
 
 local function pingCell(p)
+	-- A bot answers at once.
+	if isBot(p) then return { text = "0", colour = Color3.fromRGB(130, 220, 130) } end
 	local ping = stat(p, "Ping")
 	if ping <= 0 then return { text = "-", colour = DIM } end
 	local colour = ping < 80 and Color3.fromRGB(130, 220, 130)
@@ -281,7 +322,7 @@ local function playerRow(p, rank, tint, columns, order, stripe)
 	local isMe = p == plr
 	local tags, state = tagsOf(p)
 	local row = make("Frame", {
-		Name = p.Name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H),
+		Name = idOf(p), LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H),
 		BackgroundColor3 = isMe and GOLD or Color3.new(1, 1, 1),
 		BackgroundTransparency = isMe and 0.8 or (stripe and 0.95 or 1),
 		BorderSizePixel = 0,
@@ -309,11 +350,15 @@ local function playerRow(p, rank, tint, columns, order, stripe)
 	local tagsShown = held and tags or {}
 	for _, tag in ipairs(tagsShown) do tagW += #tag[1] * 7 + 14 end
 	local nameW = math.max(nameRoom - tagW, 60)
-	local nameLabel = label(row, p.DisplayName, {
+	local botColour = isBot(p) and p:GetAttribute("NameColor")
+	local nameColour = isMe and GOLD
+		or (typeof(botColour) == "Color3" and not faded and botColour)
+		or textColour
+	local nameLabel = label(row, nameOf(p), {
 		Position = UDim2.fromOffset(nameX, 0), Size = UDim2.new(0, nameW, 1, 0),
-		Font = isMe and Enum.Font.GothamBold or FONT_ROW, TextColor3 = isMe and GOLD or textColour,
+		Font = isMe and Enum.Font.GothamBold or FONT_ROW, TextColor3 = nameColour,
 	})
-	local ok, size = pcall(TextService.GetTextSize, TextService, p.DisplayName, nameLabel.TextSize,
+	local ok, size = pcall(TextService.GetTextSize, TextService, nameOf(p), nameLabel.TextSize,
 		nameLabel.Font, Vector2.new(2000, 100))
 	local used = math.min(ok and size.X or nameW, nameW)
 	local x = nameX + used + 8

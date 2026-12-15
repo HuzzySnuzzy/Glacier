@@ -611,9 +611,18 @@ local function huntsFaction(npc, faction)
 	return false
 end
 
+-- LEFT BE FOR A MOMENT: a player (or an NPC's puppet) whose NPCGraceUntil
+-- attribute -- the server's time -- is still to come is nobody's target
+-- until then: just revived (Zombies), say, and given a moment to get clear.
+local function graced(who)
+	local untilAt = typeof(who) == "Instance" and who:GetAttribute("NPCGraceUntil")
+	return type(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
+end
+
 -- Alive and STANDING: one down in a last stand (Health: Downed) is no
 -- target -- zombies leave a downed player be, as Call of Duty's do.
 local function targetAlive(who)
+	if graced(who) then return false end
 	local other = npcOf(who)
 	if other then
 		return other.alive == true and who:GetAttribute("Dead") ~= true and who:GetAttribute("Downed") ~= true
@@ -659,13 +668,13 @@ local function candidates(npc)
 	if not Config.Values.ai_ignoreplayers and not npc.ignorePlayers then
 		-- Not one the mod menu has made Invisible.
 		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr:GetAttribute("Invisible") ~= true then table.insert(out, plr) end
+			if plr:GetAttribute("Invisible") ~= true and not graced(plr) then table.insert(out, plr) end
 		end
 	end
 	local grudge = npc.grudge
 	if type(npc.def.hunts) == "table" or grudge ~= nil then
 		for puppet, other in pairs(live) do
-			if other ~= npc and other.alive and not friendOf(npc, puppet) and not spared(npc, puppet)
+			if other ~= npc and other.alive and not friendOf(npc, puppet) and not spared(npc, puppet) and not graced(puppet)
 				and (huntsFaction(npc, other.def.faction) or (grudge ~= nil and grudge[puppet] == true)) then
 				table.insert(out, puppet)
 			end

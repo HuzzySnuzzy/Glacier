@@ -723,6 +723,10 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   mode runs, each `{ attr, label, low }` read from an attribute on every
   Player; nil when you stop puts the engine's kills and deaths back. Zombies
   shows points, kills and downs this way.
+- **`Glacier.ScoreBot(key, fields)`**: a scoreboard row for a bot (a
+  companion soldier): tagged BOT, ping 0. `fields` are `DisplayName`,
+  `Team` (a team's name), `NameColor`, `Dead`, and the attributes your
+  columns read; call it again to update, with nil to remove it.
 - **`Glacier.AddMenuButton(text, onClick, order)`** (client): a button in
   the main menu under Options, for your pack's own page; `Glacier.MenuOpen()`
   to close the page with the menu. Entropy Station's station page uses it.

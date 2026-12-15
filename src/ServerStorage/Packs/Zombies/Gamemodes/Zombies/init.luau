@@ -111,6 +111,7 @@ Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes 
 Config.Define("sv_zombies_laststand", true, FLAG)               -- with a teammate, a lethal hit puts you DOWN to be revived; 0: straight out
 Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down before you bleed out
 Config.Define("sv_zombies_revive_time", 3, FLAG)                -- seconds a teammate holds use to get you up
+Config.Define("sv_zombies_revive_grace", 2, FLAG)               -- seconds zombies leave you be once you're up
 Config.Define("sv_zombies_secondwind_time", 45, FLAG)           -- seconds your double has to revive your body (Second Wind)
 Config.Define("sv_zombies_bot", 0, FLAG)                        -- how many soldiers come in with the players (THE COMPANION); 0 none
 Config.Define("sv_zombies_bot_name", "", FLAG)                  -- what they are called; "" each its own name off a list
@@ -1645,6 +1646,12 @@ end
 -- Up again: by a teammate (`by`), or by Second Wind (no `by`).
 local function getUp(who, by, health)
 	if not (m and m.down[who]) then return false end
+	-- A MOMENT TO GET CLEAR: no zombie goes for you (or swipes at you through
+	-- a window) for a couple of seconds after you are up (NPCServer: graced).
+	local grace = math.max(tonumber(Config.Values.sv_zombies_revive_grace) or 2, 0)
+	if grace > 0 and typeof(who) == "Instance" then
+		who:SetAttribute("NPCGraceUntil", workspace:GetServerTimeNow() + grace)
+	end
 	-- A revive, for the one who did it (not a soldier's own Second Wind).
 	if by and by ~= who then stat(crewOf(by) or by, "revives") end
 	local double = m.down[who].double
@@ -2053,6 +2060,27 @@ function bot.publish()
 			math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)))
 	end
 	publish("ZombiesBot", #parts > 0 and table.concat(parts, ";") or nil)
+	-- ON THE SCOREBOARD with everyone else (Glacier.ScoreBot): BOT, ping 0,
+	-- its points, kills and downs in the same columns.
+	local shown = {}
+	for _, b in ipairs(crewList()) do
+		local key = "zombies:" .. b.name
+		local s = m.stats and m.stats["crew:" .. tostring(b.name)] or {}
+		shown[key] = true
+		pcall(G.ScoreBot, key, {
+			DisplayName = b.name,
+			NameColor = typeof(b.colour) == "Color3" and b.colour or nil,
+			Dead = not botAlive(b),
+			ZombiePoints = b.points,
+			ZombieKills = s.kills or 0,
+			Deaths = s.downs or 0,
+		})
+	end
+	m.scoreBots = m.scoreBots or {}
+	for key in pairs(m.scoreBots) do
+		if not shown[key] then pcall(G.ScoreBot, key, nil) end
+	end
+	m.scoreBots = shown
 end
 
 function bot.earn(b, n)
@@ -4068,6 +4096,7 @@ local function onKilled(victim, attacker, group)
 			bot.earn(killer, POINTS.kill + (melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)))
 			stat(killer, "kills")
 			if group == "head" then stat(killer, "heads") end
+			bot.publish()   -- (its kills on the scoreboard)
 		end
 		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
@@ -4209,15 +4238,18 @@ local function tick(gen)
 							return Vector3.new(rel.X, 0, rel.Z).Magnitude <= 3.8 and math.abs(rel.Y) < 6
 								and rel:Dot(w.out) < 0.5
 						end
+						local nowServer = workspace:GetServerTimeNow()
 						for _, p in ipairs(Players:GetPlayers()) do
-							if not victim and alive(p) and not isDown(p) then
+							if not victim and alive(p) and not isDown(p)
+								and (tonumber(p:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
 								local pos = positionOf(p)
 								if within(pos) then victim, victimAt = p, pos end
 							end
 						end
 						if not victim then
 							for _, b in ipairs(m.bots) do
-								if not victim and botStanding(b) then
+								if not victim and botStanding(b)
+									and (tonumber(b.model:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
 									local pos = b.model:GetPivot().Position
 									if within(pos) then victim, victimAt = b.model, pos end
 								end
@@ -4532,6 +4564,10 @@ function Zombies.Stop()
 			pcall(G.SetLastStand, p, false)
 			pcall(G.ClearModifiers, p, "zombies_perks")
 			pcall(G.SetClassBonus, p, "zombies_perks", nil)
+		end
+		-- Off the scoreboard.
+		if m.scoreBots then
+			for key in pairs(m.scoreBots) do pcall(G.ScoreBot, key, nil) end
 		end
 	end
 	m = nil

@@ -124,7 +124,9 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   Nobody in `sv_zombies_bleedout` (30 s) and you bleed out. While someone
   is reviving you (holding use on you, or the companion at it) the
   bleed-out **waits**, and you see who it is with their progress in green;
-  if they stop it goes on from where it was. While down you can't use
+  if they stop it goes on from where it was. Once you're up, zombies leave
+  you be for `sv_zombies_revive_grace` (2 s) -- no chasing, no biting, no
+  swipes through a window -- so you can get out of the crowd. While down you can't use
   anything. **No friendly fire**: teammates' rounds, knives and grenades
   don't hurt you (`mp_friendlyfire`).
 - **Out.** Bled out, or killed with nobody to get you up (alone), you are
@@ -825,6 +827,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_laststand` | true | with a teammate, a lethal hit puts you down to be revived (0: straight out) |
 | `sv_zombies_bleedout` | 30 | seconds down before you bleed out |
 | `sv_zombies_revive_time` | 3 | seconds a teammate holds use to get you up |
+| `sv_zombies_revive_grace` | 2 | seconds zombies leave you be once you're up |
 | `sv_zombies_secondwind_time` | 45 | seconds your double has to revive your body (Second Wind) |
 | `sv_zombies_crawlers` | true | zombies lose their legs (shot away, blown off) and crawl on |
 | `sv_zombies_crawler_legs` | 0.4 | the share of a zombie's health taken in the legs that takes them off |
