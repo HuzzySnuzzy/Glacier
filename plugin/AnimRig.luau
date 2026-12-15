@@ -96,8 +96,11 @@ local function sourceOf(rig)
 end
 
 -- HANDS FORWARD (above): each shoulder turned about its own axis so the arm
--- points ahead; its C0 as it was kept on the joint (REST_C0) to be put back.
+-- points ahead, and brought a stud forward of the body and half a stud down
+-- (SHIFT, in the torso's own space) so the hands are in the eyes' view; its
+-- C0 as it was kept on the joint (REST_C0) to be put back.
 local RAISE = { ["Right Shoulder"] = math.rad(90), ["Left Shoulder"] = math.rad(-90) }
+local SHIFT = CFrame.new(0, -0.5, -1)
 local REST_C0 = "AnimRigRestC0"
 
 local function shoulders(rig)
@@ -115,7 +118,7 @@ local function raiseArms(rig)
 	for _, s in ipairs(shoulders(rig)) do
 		if typeof(s.joint:GetAttribute(REST_C0)) ~= "CFrame" then
 			s.joint:SetAttribute(REST_C0, s.joint.C0)
-			s.joint.C0 = s.joint.C0 * CFrame.Angles(0, 0, s.angle)
+			s.joint.C0 = SHIFT * s.joint.C0 * CFrame.Angles(0, 0, s.angle)
 		end
 	end
 end
