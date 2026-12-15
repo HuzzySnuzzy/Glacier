@@ -901,6 +901,24 @@ function Client.Start(ctx)
 				revive.start = nil
 				downBox.Visible = false
 				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
+			elseif what == "link" then
+				-- A teleporter's link under way (Teleporter): to the mainframe
+				-- in time. (It counts over the mainframe as well.)
+				powerupTimer("link", "LINK THE TELEPORTER", tonumber(a) or 30)
+				local r = running.link
+				if r then
+					r.label.Size = UDim2.fromOffset(260, 30)
+					r.label.TextColor3 = Color3.fromRGB(110, 190, 255)
+				end
+			elseif what == "link_end" then
+				local r = running.link
+				if r then
+					r.label:Destroy()
+					running.link = nil
+				end
+				if a == "linked" then
+					announce("Teleporter linked", "Hold use on the pad to go", Color3.fromRGB(110, 190, 255))
+				end
 			elseif what == "cutscene" then
 				-- A teleport (Teleporter): the camera cut away for a moment.
 				if typeof(a) == "CFrame" then pcall(G.Cutscene, a, tonumber(b) or 2.5, { flash = true }) end

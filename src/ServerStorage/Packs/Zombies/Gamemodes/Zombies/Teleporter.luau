@@ -59,6 +59,47 @@ local function nameOf(inst)
 	return (type(n) == "string" and n ~= "") and n or "Teleporter"
 end
 
+-- THE COUNTDOWN over each of a pad's mainframes while its link is under way
+-- (left: seconds; nil takes it down) -- seen through walls, so everyone
+-- knows where to run and how long they have. Everyone's HUD counts it too
+-- (the "link" event).
+local LINK_BLUE, LINK_RED = Color3.fromRGB(110, 190, 255), Color3.fromRGB(235, 90, 80)
+local function showLink(p, left)
+	for _, mf in ipairs(p.mainframes) do
+		local host = mf:IsA("BasePart") and mf
+			or (mf:IsA("Model") and (mf.PrimaryPart or mf:FindFirstChildWhichIsA("BasePart", true))) or nil
+		local gui = host and host:FindFirstChild("LinkTimer")
+		if left == nil then
+			if gui then gui:Destroy() end
+		elseif host then
+			if not gui then
+				gui = Instance.new("BillboardGui")
+				gui.Name = "LinkTimer"
+				gui.AlwaysOnTop = true
+				gui.LightInfluence = 0
+				gui.MaxDistance = 2000
+				gui.Size = UDim2.fromOffset(170, 48)
+				gui.StudsOffsetWorldSpace = Vector3.new(0, host.Size.Y / 2 + 2.5, 0)
+				local text = Instance.new("TextLabel")
+				text.Name = "Text"
+				text.BackgroundTransparency = 1
+				text.Size = UDim2.fromScale(1, 1)
+				text.Font = Enum.Font.Oswald
+				text.TextScaled = true
+				text.TextStrokeTransparency = 0.3
+				text.Parent = gui
+				gui.Parent = host
+			end
+			local text = gui:FindFirstChild("Text")
+			if text then
+				local whole = math.max(math.ceil(left), 0)
+				text.Text = ("MAINFRAME  %d"):format(whole)
+				text.TextColor3 = whole <= 5 and LINK_RED or LINK_BLUE
+			end
+		end
+	end
+end
+
 -- On game time when the mode gives it (host_timescale), else real time.
 local function later(env, seconds, fn)
 	if env.delay then env.delay(seconds, fn) else task.delay(seconds, fn) end
@@ -255,8 +296,9 @@ function Teleporter:OnUsed(plr, inst)
 		if inst == mf or inst:IsDescendantOf(mf) then
 			if not p.linked and p.linkUntil and now < p.linkUntil then
 				p.linked, p.linkUntil = true, nil
+				showLink(p, nil)
 				env.sound("power_up", centreOf(mf))
-				env.eventAll("note", "The teleporter is linked")
+				env.eventAll("link_end", "linked")
 				self:Refresh()
 			end
 			return true
@@ -280,6 +322,8 @@ function Teleporter:OnUsed(plr, inst)
 		else
 			p.linkUntil = now + p.linkTime
 			env.sound("power_switch", at)
+			showLink(p, p.linkTime)
+			env.eventAll("link", p.linkTime)
 			env.eventAll("note", ("Get to the mainframe within %d seconds to link the teleporter"):format(p.linkTime))
 			self:Refresh()
 		end
@@ -301,7 +345,12 @@ function Teleporter:Step(now)
 		if p.linkUntil and now >= p.linkUntil then
 			p.linkUntil = nil
 			changed = true
+			showLink(p, nil)
+			self.env.eventAll("link_end", "timeout")
 			self.env.eventAll("note", "The link timed out -- try again")
+		elseif p.linkUntil then
+			-- The count over the mainframe, a second at a time.
+			showLink(p, p.linkUntil - now)
 		elseif p.restUntil and now >= p.restUntil then
 			p.restUntil = nil
 			changed = true
@@ -407,6 +456,8 @@ end
 function Teleporter:Reset()
 	for _, p in ipairs(self.pads) do
 		p.trip = (p.trip or 0) + 1
+		if p.linkUntil then self.env.eventAll("link_end", "reset") end
+		showLink(p, nil)
 		p.linked = #p.mainframes == 0
 		p.linkUntil, p.restUntil, p.busy, p.shieldUntil = nil, nil, false, nil
 	end

@@ -405,8 +405,10 @@ faces; more than one and you spread over them), and the **scene's
 camera** (`ZombieTeleportCamera`).
 
 1. **Link it.** With the power on, hold use on the pad: you have
-   `LinkTime` (30) seconds to reach the mainframe and hold use there. Miss
-   it and the link times out -- try again. (A teleporter with no mainframe
+   `LinkTime` (30) seconds to reach the mainframe and hold use there. The
+   time left counts down on everyone's screen and over the mainframe itself
+   (through walls, red for the last five seconds). Miss it and the link
+   times out -- try again. (A teleporter with no mainframe
    starts linked.) Linked, it stays linked for the game.
 2. **Go.** Hold use on the pad -- it's free (a map can set a `Cost`). It
    warms up for 3 seconds: everyone standing on it (within `Radius`, 6
