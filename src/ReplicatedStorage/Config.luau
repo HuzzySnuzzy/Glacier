@@ -972,6 +972,10 @@ Define("mp_packmode", true, FCVAR.REPLICATED)
 -- `throwable`) is only thrown -- the grenade key, from whatever you hold --
 -- never selected and held; 1 lets the hotbar take one out (CS).
 Define("sv_hold_throwables", false, FCVAR.REPLICATED)
+-- EMPTY HANDS: 0 and an empty slot can't be chosen (its number key, the
+-- wheel or scroll, last slot, hands down) -- you always hold something, and
+-- are put onto a gun when your hands are empty. Zombies turns it off.
+Define("sv_select_empty", true, FCVAR.REPLICATED)
 
 Define("mp_freezetime", 6, FCVAR.REPLICATED)
 Define("mp_roundtime", 115, FCVAR.REPLICATED)

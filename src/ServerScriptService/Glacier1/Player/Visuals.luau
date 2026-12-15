@@ -2015,10 +2015,13 @@ local function updateViewmodel(viewPunch, deltaTime)
 		bob = CFrame.identity:Lerp(bob, 1 - 0.85 * ads)
 		sway = CFrame.identity:Lerp(sway, 1 - 0.7 * ads)
 	end
-	local desired = base * offset * bob * sway * meleeOffset
+	local desired = base * offset * bob * sway
 	if ads > 0 and State.adsSpec and not State.adsAnimated then
 		desired = adsPlace(vm, desired, ads, State.adsSpec)
 	end
+	-- The melee's push (the knife's dip, the shove) LAST, so aiming -- which
+	-- puts the gun back at the sights -- cannot undo it.
+	desired = desired * meleeOffset
 
 	-- Retract along the CAMERA's forward axis, not the viewmodel's: the vm
 	-- carries pitch/yaw/roll tweaks and bob, and pushing along those would

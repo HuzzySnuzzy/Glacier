@@ -405,7 +405,10 @@ function Scope.Update(deltaTime)
 	end
 	local down = State.trigger2Down == true
 	local alive = State.playerBody ~= nil
-	local blocked = not sc or not alive or State.isReloading or State.isSprinting or State.inVehicle
+	-- The knife out (Player/Knife) drops your aim; still holding aim, you are
+	-- back in once it is away.
+	local knifing = State.knife ~= nil and State.knife.pull == true
+	local blocked = not sc or not alive or State.isReloading or State.isSprinting or State.inVehicle or knifing
 	if blocked then
 		if level > 0 then Scope.Out(not alive) end
 		rescopeAt = nil
@@ -500,7 +503,7 @@ function Scope.Update(deltaTime)
 	end
 	Scope.debugLast = { level = level, progress = progress, fov = State.scopeFov, down = down, aim = aimName,
 		blocked = blocked and (not sc and "no scope" or not alive and "dead" or State.isReloading and "reloading"
-			or State.isSprinting and "sprinting" or State.inVehicle and "in a vehicle" or "?") or nil }
+			or State.isSprinting and "sprinting" or State.inVehicle and "in a vehicle" or knifing and "knifing" or "?") or nil }
 end
 
 -- scope_debug [seconds]: what the scope and the camera do, frame by frame,

@@ -876,6 +876,7 @@ classic Call of Duty zombies, and puts every value back when it stops:
 | `sv_melee_damage` | 150 | 50 | the knife |
 | `mp_friendlyfire` | false | false | |
 | `sv_dropWeapons` | false | true | no dropping guns: you swap them at a wall buy or the crate |
+| `sv_select_empty` | false | true | an empty slot can't be chosen (number key, scroll, last slot, the wheel's hands down); empty hands go onto a gun |
 | `mp_slotrules` / `mp_slots` | free / 4 | strict / 4 | any gun in any of slots 1-3 (two guns, three with Third Hand), grenades in 4 |
 
 It also turns off `mp_autorespawn` and `sv_dropOnDeath`. Change any of these

@@ -219,11 +219,22 @@ one. The swing:
 a knife comes up in your right hand, slashes across and goes away again --
 on its own pair of arms, dressed as yours. `sv_melee_knife` (`Knife`)
 names the knife: that weapon's model is held and its `Melee` animation
-(else its `Fire`) plays. Not installed, or no animation on it: a built-in
-knife (boxes) and a built-in slash. A weapon with a `Melee` viewmodel
+(else its `Fire`) plays. No animation on it: its own model, swung by the
+built-in motion -- a **swipe** (up at the right, across and down to the
+left) or, when you lunge, a **stab** (drawn back, driven straight ahead) --
+the knife turning at the hand as it goes (the whole knife, through its
+grip, so one that hangs off an invisible held part turns with it). Not
+installed: a built-in knife of boxes, the same motion. Aiming drops while
+the knife is out (and comes back if you are still holding aim), and the
+gun goes all the way down. **A trail** follows the blade through the cut,
+between its `TrailTip` and `TrailBase` attachments (Dev Tools' Weapons tab
+> Knife trail, for a melee weapon: make them from the guess, select them
+to move, or nudge them), or the game's guess: the end furthest from the
+grip and a third of the way back. A weapon with a `Melee` viewmodel
 animation of its own swings that instead (a rifle butt), and a melee
 weapon in hand is the knife already. Everyone else sees your right arm
-stab (BodyPose's `Stab` act) with a knife in the hand.
+swipe, or stab after a lunge (BodyPose's `Swipe` and `Stab` acts), with
+the knife -- its own model -- and its trail in your hand.
 
 **The lunge**, as Call of Duty's: anything you could hit in front of you,
 in sight, past arm's reach but within `sv_melee_lunge` studs (9; 0 turns it

@@ -895,6 +895,86 @@ local function limbSection(body, ctx, stats)
 	end, { width = 170 })
 end
 
+-- KNIFE TRAIL (ReplicatedStorage.KnifeTrail): a melee weapon's swing leaves
+-- a streak between two attachments on its blade, TrailTip and TrailBase, on
+-- the weapon's own model. Made from the game's own guess, then moved here
+-- (or with Studio's Move tool: Select).
+local function trailSection(body, ctx)
+	local sec = UI.Section(body, "Knife trail", true)
+	local model = state.module and modelFor(state.module)
+	if not model then
+		UI.Label(sec, "This weapon has no model to put the trail's points on.", { small = true, color = "ErrorText" })
+		return
+	end
+	local found = ReplicatedStorage:FindFirstChild("KnifeTrail")
+	local okKT, KT = false, nil
+	if found and found:IsA("ModuleScript") then okKT, KT = pcall(require, found) end
+	if not (okKT and type(KT) == "table" and KT.Find) then
+		UI.Label(sec, "ReplicatedStorage.KnifeTrail is not in the place (sync the engine).", { small = true, color = "ErrorText" })
+		return
+	end
+	UI.Label(sec, "Its swing leaves a streak between two points on the blade: TrailTip (the point) and TrailBase (back along it), attachments on the blade's part. Without them the game guesses each time: the end of the knife furthest from the grip, and a third of the way back.", { small = true, dim = true })
+	local tip, base = KT.Find(model)
+	local function where(att)
+		if not att then return "not set (guessed in game)" end
+		local p = att.Position
+		return ("%s  (%s, %s, %s)"):format(att.Parent and att.Parent.Name or "?",
+			WeaponSource.Number(math.floor(p.X * 100 + 0.5) / 100), WeaponSource.Number(math.floor(p.Y * 100 + 0.5) / 100),
+			WeaponSource.Number(math.floor(p.Z * 100 + 0.5) / 100))
+	end
+	UI.Label(sec, "Tip: " .. where(tip), { small = true })
+	UI.Label(sec, "Base: " .. where(base), { small = true })
+	local r = UI.Row(sec)
+	UI.Button(r, (tip or base) and "Guess them again" or "Make them", function()
+		-- Where the hand holds it: its handle's GripAttachment, else the handle.
+		local handle = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+		local grip = handle and handle:FindFirstChild("GripAttachment")
+		local hand = (grip and grip:IsA("Attachment") and grip.WorldPosition) or (handle and handle.Position) or nil
+		local ok, why = History.Record("Glacier: knife trail points on " .. model.Name, function()
+			if tip then tip:Destroy() end
+			if base then base:Destroy() end
+			KT.Points(model, hand)
+		end)
+		local t = KT.Find(model)
+		if ok and t then Selection:Set({ t }) end
+		ctx.setStatus(ok and "TrailTip and TrailBase made on the blade -- move them (Select, then Studio's Move tool) or nudge them below" or tostring(why), not ok)
+		ctx.rebuild()
+	end, { width = 140, kind = (tip or base) and nil or "go" })
+	if tip then UI.Button(r, "Select tip", function() Selection:Set({ tip }) end, { width = 80 }) end
+	if base then UI.Button(r, "Select base", function() Selection:Set({ base }) end, { width = 86 }) end
+	if tip or base then
+		UI.Button(r, "Remove", function()
+			History.Record("Glacier: remove knife trail points", function()
+				if tip then tip:Destroy() end
+				if base then base:Destroy() end
+			end)
+			ctx.setStatus("Trail points removed: the game guesses them again")
+			ctx.rebuild()
+		end, { width = 70, kind = "danger" })
+	end
+	-- Nudged in its part's own space (studs; Position's Step above).
+	local step = state.moveStep or 0.05
+	local function nudge(label, att)
+		if not att then return end
+		local row = UI.Row(sec)
+		UI.Label(row, label, { width = UDim.new(0, 34), small = true })
+		for axis = 1, 3 do
+			spinner(row, function()
+				local p = att.Position
+				return axis == 1 and p.X or axis == 2 and p.Y or p.Z
+			end, function(v)
+				local p = att.Position
+				local x, y, z = p.X, p.Y, p.Z
+				if axis == 1 then x = v elseif axis == 2 then y = v else z = v end
+				History.Record("Glacier: move " .. att.Name, function() att.Position = Vector3.new(x, y, z) end)
+				ctx.rebuild()
+			end, step)
+		end
+	end
+	nudge("Tip", tip)
+	nudge("Base", base)
+end
+
 -- ANIMATE: a rig in the workspace to animate this weapon on in Studio's
 -- Animation Editor, holding it as the game does (AnimRig).
 local HOW = {
@@ -2286,6 +2366,7 @@ function WeaponsTab.Render(body, ctx, mode)
 				}, state.module)
 				statsSection(body, ctx, stats)
 				limbSection(body, ctx, stats)
+				if type(stats) == "table" and stats.slot == "melee" then trailSection(body, ctx) end
 			end
 		end
 	else

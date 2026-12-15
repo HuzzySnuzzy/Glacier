@@ -813,10 +813,24 @@ function Weapons.Update()
 	-- Put there by the server (a pickup into empty hands, a give): it is
 	-- thrown, not held (Input.Holdable, sv_hold_throwables) -- back to the
 	-- last thing that can be held, or hands down.
-	if Input.Holdable and State.activeSlot and State.activeSlot > 0 and not Input.Holdable(State.activeSlot)
-		and not State.throwBusy then
+	-- EMPTY HANDS ruled out (sv_select_empty 0: Zombies) -- an empty slot, or
+	-- none, is not held either: onto the last gun, or any.
+	local emptyBanned = Config.sv_select_empty == false
+	local inHand = State.activeSlot and State.activeSlot > 0 and Inventory.Get(State, State.activeSlot)
+	if Input.Holdable and State.activeSlot and not State.throwBusy
+		and ((State.activeSlot > 0 and not Input.Holdable(State.activeSlot)) or (emptyBanned and not inHand)) then
 		local last = State.lastSlot
-		if not (last and last > 0 and Input.SelectSlot(last)) then Input.SelectSlot(0) end
+		if not (last and last > 0 and Input.SelectSlot(last)) then
+			local found = false
+			for i = 1, Inventory.ActiveCount() do
+				if Input.SelectSlot(i) then
+					found = true
+					break
+				end
+			end
+			-- Nothing that can be held: hands down after all.
+			if not found and (State.activeSlot or 0) > 0 then Input.SelectSlot(0, true) end
+		end
 	end
 
 	-- ---- quick melee ----

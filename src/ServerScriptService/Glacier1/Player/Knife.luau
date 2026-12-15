@@ -11,7 +11,7 @@
 --     player's MeleeKnife attribute (a game mode's) is theirs instead, and
 --     the knife's `meleeDamage` is what it does (MeleeServer).
 --   * No animation on it: its own model, swung by the slash done here
---     (REST / RAISED / ACROSS below). Not installed at all: a knife built
+--     (a SWIPE, or a STAB when you lunge; below). Not installed at all: a knife built
 --     here, of boxes, and the same slash. Nothing to set up either way.
 --   * A held weapon with a Melee animation of its own swings that (a rifle
 --     butt, say), and a melee weapon in hand is a knife already: neither
@@ -36,6 +36,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
+local KnifeTrail = require(ReplicatedStorage:WaitForChild("KnifeTrail"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local plr = Players.LocalPlayer
@@ -51,16 +52,36 @@ local HIT_AFTER = 0.1
 local LUNGE_MAX = 0.28
 local LUNGE_CONE = math.cos(math.rad(25))
 
--- Where the arms go, in the view's own space (x right, y up, z back), for
--- the built-in slash: held low, up at the right, then swept across and down
--- to the left.
-local REST = CFrame.new(0.3, -1.4, 0.4) * CFrame.Angles(math.rad(-50), math.rad(10), 0)
-local RAISED = CFrame.new(0.05, 0.3, 0.2) * CFrame.Angles(math.rad(18), math.rad(28), math.rad(-28))
-local ACROSS = CFrame.new(-0.3, -0.25, -0.35) * CFrame.Angles(math.rad(-16), math.rad(68), math.rad(38))
+-- THE BUILT-IN MOTION. `arms`: where the arms are, in the view's own space
+-- (x right, y up, z back). `wrist`: the knife turned at the hand, in the
+-- arm's own space (the arm out ahead: -Y along it, X to the right, Z down)
+-- -- the whole knife, so a knife that hangs off an invisible held part
+-- turns with it.
+local REST = { arms = CFrame.new(0.3, -1.4, 0.4) * CFrame.Angles(math.rad(-50), math.rad(10), 0),
+	wrist = CFrame.identity }
+-- THE SWIPE (no lunge): up at the right, then across and down to the left,
+-- the blade turned to lead the cut.
+local SWIPE_FROM = { arms = CFrame.new(0.2, 0.25, 0.1) * CFrame.Angles(math.rad(8), math.rad(-8), math.rad(-15)),
+	wrist = CFrame.Angles(math.rad(10), 0, math.rad(35)) }
+local SWIPE_TO = { arms = CFrame.new(-0.4, -0.15, -0.25) * CFrame.Angles(math.rad(-6), math.rad(75), math.rad(20)),
+	wrist = CFrame.Angles(math.rad(-5), math.rad(20), math.rad(-30)) }
+-- THE STAB (a lunge): drawn back in the middle, held there while you are
+-- carried in, then driven straight ahead, held a moment, and away.
+local STAB_FROM = { arms = CFrame.new(0, -0.05, 0.6) * CFrame.Angles(math.rad(4), math.rad(35), 0),
+	wrist = CFrame.Angles(math.rad(6), 0, 0) }
+local STAB_TO = { arms = CFrame.new(0, 0, -0.9) * CFrame.Angles(math.rad(2), math.rad(38), 0),
+	wrist = CFrame.identity }
+local STAB_IN, STAB_HOLD = 0.08, 0.06
+
+local function blend(a, b, k)
+	return { arms = a.arms:Lerp(b.arms, k), wrist = a.wrist:Lerp(b.wrist, k) }
+end
 
 local arms = nil       -- the second pair of arms, made once per knife
 local armsFor = nil    -- the knife they were made for ("built": the boxes)
 local track = nil      -- the knife's own animation on them, when it has one
+local wrist = nil      -- how the built-in motion turns the knife at the hand
+local trail = nil      -- the streak off its blade (ReplicatedStorage.KnifeTrail)
 
 local function smooth(x)
 	x = math.clamp(x, 0, 1)
@@ -120,13 +141,29 @@ local function buildBlade(hand, parent)
 		weld.Part0, weld.Part1, weld.C0 = hand, p, offset
 		weld.Parent = p
 		p.Parent = parent
+		return p, weld
 	end
-	piece("KnifeHandle", Vector3.new(0.2, 0.5, 0.24), CFrame.new(0, -1.15, -0.05),
-		Color3.fromRGB(35, 32, 30), Enum.Material.SmoothPlastic)
-	piece("KnifeGuard", Vector3.new(0.12, 0.07, 0.42), CFrame.new(0, -1.42, -0.05),
-		Color3.fromRGB(70, 70, 74), Enum.Material.Metal)
-	piece("KnifeBlade", Vector3.new(0.04, 1, 0.2), CFrame.new(0, -1.95, 0),
-		Color3.fromRGB(185, 190, 196), Enum.Material.Metal)
+	local welds = {}
+	for _, spec in ipairs({
+		{ "KnifeHandle", Vector3.new(0.2, 0.5, 0.24), CFrame.new(0, -1.15, -0.05), Color3.fromRGB(35, 32, 30), Enum.Material.SmoothPlastic },
+		{ "KnifeGuard", Vector3.new(0.12, 0.07, 0.42), CFrame.new(0, -1.42, -0.05), Color3.fromRGB(70, 70, 74), Enum.Material.Metal },
+		{ "KnifeBlade", Vector3.new(0.04, 1, 0.2), CFrame.new(0, -1.95, 0), Color3.fromRGB(185, 190, 196), Enum.Material.Metal },
+	}) do
+		local p, weld = piece(spec[1], spec[2], spec[3], spec[4], spec[5])
+		table.insert(welds, { weld = weld, base = spec[3] })
+		if spec[1] == "KnifeBlade" then
+			-- Its trail's two points: the tip and a third of the way back.
+			local tip = Instance.new("Attachment")
+			tip.Name = KnifeTrail.TIP
+			tip.Position = Vector3.new(0, -0.5, 0)
+			tip.Parent = p
+			local base = Instance.new("Attachment")
+			base.Name = KnifeTrail.BASE
+			base.Position = Vector3.new(0, -0.15, 0)
+			base.Parent = p
+		end
+	end
+	return welds
 end
 
 -- THE ARMS, from the same rig as yours: holding the knife weapon (and ready
@@ -135,7 +172,7 @@ local function build(class, def)
 	local key = (class or "built") .. (def and "+anim" or "")
 	if arms and armsFor == key and arms.PrimaryPart then return arms end
 	if arms then arms:Destroy() end
-	arms, armsFor, track = nil, nil, nil
+	arms, armsFor, track, wrist, trail = nil, nil, nil, nil, nil
 
 	local template = ReplicatedStorage:FindFirstChild("viewmodel")
 	if not template then return nil end
@@ -185,6 +222,12 @@ local function build(class, def)
 				grip.C0, grip.C1 = armGrip.CFrame, c1
 				grip.Parent = hand
 				held = true
+				-- The built-in motion turns it here, at the hand: the whole
+				-- knife, whatever hangs off its held part.
+				wrist = { joint = grip }
+				-- (Where the hand holds it, in the knife's own place as it
+				-- lies now: the joint has not moved it to the hand yet.)
+				trail = KnifeTrail.Make(blade, (handle.CFrame * c1).Position)
 			else
 				blade:Destroy()
 			end
@@ -207,7 +250,10 @@ local function build(class, def)
 	if not track then
 		-- THE BUILT-IN SLASH: the knife's own model if it has one to hold,
 		-- else the box knife; the arm straight out ahead and only it shown.
-		if not held then buildBlade(hand, rig) end
+		if not held then
+			wrist = { welds = buildBlade(hand, rig), pivot = Vector3.new(0, -1, 0) }
+			trail = KnifeTrail.Make(rig, hand.CFrame.Position)
+		end
 		local shoulder = torso:FindFirstChild("Right Shoulder")
 		if shoulder and shoulder:IsA("JointInstance") then
 			shoulder.C0 = shoulder.C0 * CFrame.Angles(0, 0, math.rad(90))
@@ -461,21 +507,52 @@ function Knife.Place(base)
 		dip = dip * (1 - smooth((now - landed - SLASH - AWAY * 0.4) / 0.15))
 	end
 
-	local rel
-	if track then
-		-- Its own animation does the moving.
-		rel = CFrame.identity
-	elseif not landed then
-		-- Up, and held up until it lands.
-		rel = REST:Lerp(RAISED, smooth(t / DRAW))
-	else
-		local u = now - landed
-		if u < SLASH then
-			rel = RAISED:Lerp(ACROSS, smooth(u / SLASH))
+	-- WHERE IT IS: its own animation does the moving; else the built-in --
+	-- a swipe, or a stab when you lunged -- up while it waits to land,
+	-- through when it does, then away.
+	local pose = nil
+	local cutting = false
+	if not track then
+		local stab = swing.target ~= nil
+		local from, to = stab and STAB_FROM or SWIPE_FROM, stab and STAB_TO or SWIPE_TO
+		if not landed then
+			pose = blend(REST, from, smooth(t / DRAW))
 		else
-			rel = ACROSS:Lerp(REST, smooth((u - SLASH) / AWAY))
+			local u = now - landed
+			if stab then
+				if u < STAB_IN then
+					pose, cutting = blend(from, to, smooth(u / STAB_IN)), true
+				elseif u < STAB_IN + STAB_HOLD then
+					pose, cutting = to, true
+				else
+					pose = blend(to, REST, smooth((u - STAB_IN - STAB_HOLD) / AWAY))
+				end
+			elseif u < SLASH then
+				pose, cutting = blend(from, to, smooth(u / SLASH)), true
+			else
+				pose = blend(to, REST, smooth((u - SLASH) / AWAY))
+			end
+		end
+	else
+		-- (Its trail through the middle of its animation.)
+		local length = swing.animLength or 0.6
+		cutting = t > length * 0.2 and t < length * 0.6
+	end
+	local rel = pose and pose.arms or CFrame.identity
+	if pose and wrist then
+		local R = pose.wrist
+		if wrist.joint and wrist.joint.Parent then
+			-- About the hand, in the arm's own axes: the grip's C0 is there.
+			local rg = wrist.joint.C0.Rotation
+			wrist.joint.Transform = rg:Inverse() * R * rg
+		elseif wrist.welds then
+			local about = CFrame.new(wrist.pivot) * R * CFrame.new(-wrist.pivot)
+			for _, w in ipairs(wrist.welds) do
+				if w.weld.Parent then w.weld.C0 = about * w.base end
+			end
 		end
 	end
+	if trail and trail.Parent then trail.Enabled = cutting end
 	if arms.Parent ~= cam then arms.Parent = cam end
 	arms:PivotTo(base * rel)
 	return dip

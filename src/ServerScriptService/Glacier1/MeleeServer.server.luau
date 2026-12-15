@@ -143,15 +143,18 @@ end
 -- view): a box knife on the right arm and the arm's stab (BodyPose's Stab
 -- act), for as long as the swing.
 local STAB_TIME = 0.5
-local function showStab(plr, knife)
+local KnifeTrail = require(ReplicatedStorage:WaitForChild("KnifeTrail"))
+local function showStab(plr, knife, lunged)
 	local puppet = Glacier.PuppetOf(plr)
 	if not puppet then return end
 	local start = workspace:GetServerTimeNow()
 	puppet:SetAttribute("PoseActLength", STAB_TIME)
 	puppet:SetAttribute("PoseActStart", start)
-	puppet:SetAttribute("PoseAct", "Stab")
+	-- A lunge's blow is a stab straight ahead; any other, a swipe.
+	puppet:SetAttribute("PoseAct", lunged and "Stab" or "Swipe")
 	local arm = knife and puppet:FindFirstChild("Right Arm")
 	local made = nil
+	local handPoint = nil   -- where the hand holds it, in the knife's place as it lies
 	-- The knife's own model when it has one, held as a weapon is held.
 	local class = arm and knifeOf(plr)
 	local template = class and ItemRegistry.HeldModel(class)
@@ -173,6 +176,7 @@ local function showStab(plr, knife)
 			grip.C0 = armGrip.CFrame
 			grip.C1 = ItemRegistry.GripFor(class, handle, armGrip.CFrame, "puppet")
 			grip.Parent = handle
+			handPoint = (handle.CFrame * grip.C1).Position
 			made.Parent = arm
 		else
 			made:Destroy()
@@ -198,6 +202,14 @@ local function showStab(plr, knife)
 		piece("KnifeBlade", Vector3.new(0.04, 1, 0.2), CFrame.new(0, -1.9, 0),
 			Color3.fromRGB(185, 190, 196), Enum.Material.Metal)
 		made.Parent = arm
+	end
+	-- Its streak through the cut (ReplicatedStorage.KnifeTrail).
+	if made then
+		local trail = KnifeTrail.Make(made, handPoint or (arm and (arm.CFrame * CFrame.new(0, -1, 0)).Position) or nil)
+		if trail then
+			trail.Enabled = true
+			task.delay(STAB_TIME * 0.6, function() if trail.Parent then trail.Enabled = false end end)
+		end
 	end
 	task.delay(STAB_TIME + 0.05, function()
 		if made then made:Destroy() end
@@ -233,7 +245,7 @@ remote.OnServerEvent:Connect(function(plr, look, lunged, knife)
 	if knife == true then damage = knifeDamage(plr) or damage end
 
 	pcall(Glacier.SoundKeyAt, "melee_swing", eye)
-	pcall(showStab, plr, knife == true)
+	pcall(showStab, plr, knife == true, lunged == true)
 
 	-- The nearest thing alive in reach, in front.
 	local best, bestDist, bestPoint, bestVictim = nil, math.huge, nil, nil

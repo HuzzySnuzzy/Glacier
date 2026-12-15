@@ -458,8 +458,10 @@ end
 -- and held, as Call of Duty has it. sv_hold_throwables 1 lets them be held
 -- (CS). An empty slot (hands down) is always fine.
 local function holdable(index)
-	if Config.sv_hold_throwables == true then return true end
 	local item = index and index > 0 and Inventory.Get(State, index)
+	-- Empty hands ruled out (sv_select_empty 0: Zombies).
+	if not item and Config.sv_select_empty == false then return false end
+	if Config.sv_hold_throwables == true then return true end
 	local stats = item and Inventory.Stats(item)
 	return not (type(stats) == "table" and type(stats.throwable) == "table")
 end
