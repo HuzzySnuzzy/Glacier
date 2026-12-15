@@ -10,7 +10,7 @@
 --   over heads    everyone else's name, and the companion's (red when down)
 --   the lobby     before a game (and after game over): the Lobby module,
 --                 in place of the main menu -- the map, the custom rules,
---                 who is here; the host starts it
+--                 who is here; it starts once enough are ready
 --   the middle    round starts and ends, the power coming on, being down,
 --                 game over -- and why a buy was refused, below the crosshair
 --   the egg       a quiet line up top as the map's easter egg moves on,

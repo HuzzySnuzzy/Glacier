@@ -4,13 +4,19 @@
 -- "lobby", or "loading" while the host's map comes up), this stands in for
 -- the engine's main menu (Glacier.CoverMenu):
 --
---   left          ZOMBIES, and the menu under it: START GAME (the host, or
---                 an admin; WAITING FOR HOST for everyone else), MAP,
---                 CUSTOM RULES, GAME MODE (admins: the engine's Packs page),
---                 OPTIONS (the engine's), LEAVE GAME
+--   left          ZOMBIES, and the menu under it: READY UP (everyone's own;
+--                 CANCEL READY once ready), MAP, CUSTOM RULES, GAME MODE
+--                 (admins: the engine's Packs page), OPTIONS (the
+--                 engine's), LEAVE GAME
 --   bottom left   what the highlighted line does
---   right         who is here, the host marked, and the companion soldier
---                 when one would come in with a player alone
+--   right         who is here, each with a ball before their name -- red,
+--                 or green and glowing once ready -- the host marked, and
+--                 the companion soldiers that will come in (always ready);
+--                 over it, the countdown once enough are ready
+--
+-- The server (Zombies' Ready) starts a 10 second countdown once three in
+-- four are ready, and everyone goes in at 0; one player alone goes in as
+-- soon as they ready up.
 --   behind        an image: sv_zombies_lobby_image (blank: dark)
 --
 -- Up and down (arrows, the D-pad or the stick) choose; Enter, A or a click
@@ -40,6 +46,26 @@ local DIM = Color3.fromRGB(92, 92, 96)
 local ACCENT = Color3.fromRGB(255, 146, 38)
 local GOLD = Color3.fromRGB(255, 214, 90)
 local BAD = Color3.fromRGB(255, 96, 84)
+local READY_ON = Color3.fromRGB(70, 232, 112)
+local READY_OFF = Color3.fromRGB(214, 52, 44)
+
+-- The light's pictures (the engine's glare and flares): the glow round a
+-- ready ball, and its star. Missing ones fall back to a soft disc.
+local FLARE = {}
+do
+	local mod = ReplicatedStorage:FindFirstChild("FlareImages")
+	local ok, data = false, nil
+	if mod then ok, data = pcall(require, mod) end
+	if ok and type(data) == "table" then
+		for k, v in pairs(data) do
+			if type(v) == "number" and v > 0 then
+				FLARE[k] = "rbxassetid://" .. tostring(v)
+			elseif type(v) == "string" and v ~= "" then
+				FLARE[k] = v
+			end
+		end
+	end
+end
 
 local ROW_H = 46
 local LIST_W = 470
@@ -236,10 +262,21 @@ function Lobby.Start(ctx)
 	make("Frame", side, {
 		Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = ACCENT, BorderSizePixel = 0,
 	})
+	local readyCount = text(side, {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0.5, 0, 0, 26),
+		Text = "", TextSize = 18, TextColor3 = IDLE, TextXAlignment = Enum.TextXAlignment.Right,
+	})
 	local roster = make("Frame", side, {
 		Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1,
 	})
 	make("UIListLayout", roster, { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+	-- THE COUNTDOWN, over who is here, once enough are ready.
+	local countdown = text(root, {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -60, 0, 186), Size = UDim2.fromOffset(380, 50),
+		Text = "", TextSize = 34, TextColor3 = ACCENT, TextXAlignment = Enum.TextXAlignment.Right,
+		TextStrokeTransparency = 0.6, Visible = false,
+	})
+	local countdownScale = make("UIScale", countdown, { Scale = 1 })
 
 	local fade = make("Frame", gui, {
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
@@ -259,9 +296,21 @@ function Lobby.Start(ctx)
 	local items = {}
 	local rows = {}
 	local noticeToken = 0
+	local countdownEnds = nil  -- os.clock() when the countdown reaches 0 (nil: none)
 
 	local function send(...)
 		if remote then remote:FireServer(...) end
+	end
+
+	-- Who is ready: [UserId] = true (the server's list).
+	local function readySet()
+		local out = {}
+		for _, id in ipairs(state and state.ready or {}) do out[id] = true end
+		return out
+	end
+
+	local function amReady()
+		return readySet()[plr.UserId] == true
 	end
 
 	-- The host and admins -- or anyone, with neither here (the server's rule).
@@ -313,6 +362,7 @@ function Lobby.Start(ctx)
 	--=================================================================
 
 	local rebuild -- forward
+	local paintRoster -- forward
 
 	local function open(which)
 		cameFrom[which] = cursor
@@ -372,16 +422,32 @@ function Lobby.Start(ctx)
 			if state.phase == "loading" then
 				add({ text = "LOADING " .. string.upper(mapText), disabled = true,
 					desc = "The map is coming up. Everyone goes in when it is ready." })
-			elseif can then
-				add({ text = "START GAME", desc = ("Everyone here goes in together, on %s."):format(mapText),
-					press = function()
-						send("start")
-						say("Starting...", false)
-					end })
 			else
-				local host = G.Host()
-				add({ text = "WAITING FOR HOST", disabled = true,
-					desc = ("%s picks the map and the rules, and starts the game."):format(host and host.DisplayName or "The host") })
+				-- READY UP: everyone's own. The server counts down once
+				-- enough are ready; one player alone goes in at once.
+				local ready = amReady()
+				local function toggle()
+					local want = not amReady()
+					-- Shown at once; the server's next word settles it.
+					local ids = {}
+					for _, id in ipairs(state.ready or {}) do
+						if id ~= plr.UserId then table.insert(ids, id) end
+					end
+					if want then table.insert(ids, plr.UserId) end
+					state.ready = ids
+					send("ready", want)
+					rebuild()
+					paintRoster()
+				end
+				if ready then
+					add({ text = "CANCEL READY",
+						desc = "You are ready. Pick this if you are not, after all.",
+						press = toggle })
+				else
+					add({ text = "READY UP",
+						desc = ("Tell everyone you are ready to play %s. The game starts once enough of you are."):format(mapText),
+						press = toggle })
+				end
 			end
 			add({ text = "MAP", value = string.upper(mapText), map = mapName,
 				desc = can and "Choose the map." or "The map the host picked.",
@@ -612,6 +678,78 @@ function Lobby.Start(ctx)
 	-- WHO IS HERE
 	--=================================================================
 
+	-- THE READY BALL before each name: a shaded ball, red until they are
+	-- ready, then green, lit by the engine's glare pictures (a glow round
+	-- it, a faint star turning through it) that breathe while it waits.
+	local BALL = 16
+	local function readyBall(frame)
+		local holder = make("Frame", frame, {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 18), Size = UDim2.fromOffset(BALL, BALL),
+			BackgroundTransparency = 1, ZIndex = 3,
+		})
+		local glow
+		if FLARE.glow then
+			glow = make("ImageLabel", holder, {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(48, 48),
+				BackgroundTransparency = 1, Image = FLARE.glow, ImageColor3 = READY_ON, ImageTransparency = 1, ZIndex = 2,
+			})
+		else
+			glow = make("Frame", holder, {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30),
+				BackgroundColor3 = READY_ON, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2,
+			})
+			make("UICorner", glow, { CornerRadius = UDim.new(0.5, 0) })
+		end
+		local star = FLARE.star and make("ImageLabel", holder, {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(58, 58),
+			BackgroundTransparency = 1, Image = FLARE.star, ImageColor3 = READY_ON, ImageTransparency = 1, ZIndex = 2,
+		}) or nil
+		local ball = make("Frame", holder, {
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = READY_OFF, BorderSizePixel = 0, ZIndex = 4,
+		})
+		make("UICorner", ball, { CornerRadius = UDim.new(0.5, 0) })
+		make("UIStroke", ball, { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.35 })
+		-- Shaded: lit from the top left, dark underneath.
+		make("UIGradient", ball, {
+			Rotation = 55,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(200, 200, 200)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 80, 80)),
+			}),
+		})
+		local shine = make("Frame", ball, {
+			Position = UDim2.fromScale(0.22, 0.16), Size = UDim2.fromScale(0.32, 0.28),
+			BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 5,
+		})
+		make("UICorner", shine, { CornerRadius = UDim.new(0.5, 0) })
+		local scale = make("UIScale", holder, { Scale = 1 })
+		return { holder = holder, ball = ball, glow = glow, star = star, scale = scale, on = nil }
+	end
+
+	local function paintBall(b, on, bot)
+		if b.on == on then return end
+		local was = b.on
+		b.on = on
+		b.ball.BackgroundColor3 = on and READY_ON or READY_OFF
+		local isImage = b.glow:IsA("ImageLabel")
+		if not on then
+			if isImage then b.glow.ImageTransparency = 1 else b.glow.BackgroundTransparency = 1 end
+			if b.star then b.star.ImageTransparency = 1 end
+			return
+		end
+		-- Just readied (not on first sight, nor a soldier): a flash and a pop.
+		if was == false and not bot then
+			b.scale.Scale = 1.5
+			TweenService:Create(b.scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			if isImage then
+				b.glow.Size = UDim2.fromOffset(96, 96)
+				b.glow.ImageTransparency = 0
+				TweenService:Create(b.glow, TweenInfo.new(0.5), { Size = UDim2.fromOffset(48, 48) }):Play()
+			end
+		end
+	end
+
 	local rosterRows = {}
 	local function rosterRow(i)
 		local r = rosterRows[i]
@@ -621,19 +759,19 @@ function Lobby.Start(ctx)
 			BackgroundTransparency = 0.4, BorderSizePixel = 0,
 		})
 		local name = text(frame, {
-			Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -110, 1, 0), Text = "", TextSize = 20,
+			Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -136, 1, 0), Text = "", TextSize = 20,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 		local tag = text(frame, {
 			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(100, 36),
 			Text = "", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right,
 		})
-		r = { frame = frame, name = name, tag = tag }
+		r = { frame = frame, name = name, tag = tag, ball = readyBall(frame) }
 		rosterRows[i] = r
 		return r
 	end
 
-	local function paintRoster()
+	paintRoster = function()
 		local host = G.Host()
 		local all = Players:GetPlayers()
 		table.sort(all, function(a, b)
@@ -641,6 +779,8 @@ function Lobby.Start(ctx)
 			return a.DisplayName:lower() < b.DisplayName:lower()
 		end)
 		local entries = {}
+		local ready = readySet()
+		local readyN = 0
 		for _, p in ipairs(all) do
 			local tag, colour = "", IDLE
 			if p == host then
@@ -648,17 +788,25 @@ function Lobby.Start(ctx)
 			elseif G.IsAdmin(p) then
 				tag, colour = "ADMIN", IDLE
 			end
-			table.insert(entries, { name = p.DisplayName, me = p == plr, tag = tag, colour = colour })
+			local on = ready[p.UserId] == true
+			if on then readyN += 1 end
+			table.insert(entries, { name = p.DisplayName, me = p == plr, tag = tag, colour = colour, ready = on })
 		end
 		-- The soldiers the mode brings in (Companion Soldiers): Soldier,
 		-- Soldier 2...
 		local bots = state and tonumber(state.bots) or 0
 		for i = 1, bots do
 			local base = tostring(state.botName or "Soldier")
-			table.insert(entries, { name = i == 1 and base or ("%s %d"):format(base, i), tag = "COMPANION", colour = DIM, bot = true })
+			-- Soldiers are always ready.
+			table.insert(entries, { name = i == 1 and base or ("%s %d"):format(base, i), tag = "COMPANION", colour = DIM, bot = true, ready = true })
+			readyN += 1
 		end
 		local most = state and tonumber(state.maxPlayers) or Players.MaxPlayers
 		count.Text = ("%d PLAYER%s  (%d MAX)"):format(#all, #all == 1 and "" or "S", most)
+		-- How many are ready, of how many it takes (the server's count).
+		local need = state and tonumber(state.need) or #entries
+		readyCount.Text = ("%d READY  /  %d NEEDED"):format(readyN, need)
+		readyCount.TextColor3 = readyN >= need and READY_ON or IDLE
 		for i, e in ipairs(entries) do
 			local r = rosterRow(i)
 			r.frame.Visible = true
@@ -667,6 +815,14 @@ function Lobby.Start(ctx)
 			r.tag.Text = e.tag
 			r.tag.TextColor3 = e.colour
 			r.frame.BackgroundTransparency = e.me and 0.25 or 0.45
+			-- A row moves to another player as people come and go: start its
+			-- ball afresh (no flash) when it does.
+			local who = e.bot and ("bot:" .. e.name) or e.name
+			if r.who ~= who then
+				r.who = who
+				r.ball.on = nil
+			end
+			paintBall(r.ball, e.ready == true, e.bot)
 		end
 		for i = #entries + 1, #rosterRows do rosterRows[i].frame.Visible = false end
 	end
@@ -719,6 +875,9 @@ function Lobby.Start(ctx)
 		if not showing then return end
 		showing = false
 		gui.Enabled = false
+		-- The next lobby starts with nobody ready and no countdown.
+		countdownEnds = nil
+		if state then state.ready, state.countdown = {}, nil end
 		pcall(function() require(script.Parent:WaitForChild("Music")).Stop("title") end)
 		pcall(function() if Input then Input.SetModal(OWNER, false) end end)
 		local sel = GuiService.SelectedObject
@@ -735,6 +894,9 @@ function Lobby.Start(ctx)
 		remote.OnClientEvent:Connect(function(what, a, b)
 			if what == "state" and type(a) == "table" then
 				state = a
+				-- The countdown, from the seconds the server says are left.
+				local left = tonumber(a.countdown)
+				countdownEnds = (left and a.phase == "lobby") and (os.clock() + left) or nil
 				if showing then
 					rebuild()
 					paintRoster()
@@ -829,7 +991,49 @@ function Lobby.Start(ctx)
 		end
 	end)
 
+	-- THE COUNTDOWN: the number big over who is here, with a kick each
+	-- second; "STARTING" at 0, while the server puts everyone in.
+	local shownSecond = nil
+	local function paintCountdown()
+		if not countdownEnds then
+			countdown.Visible = false
+			shownSecond = nil
+			return
+		end
+		local left = math.max(0, math.ceil(countdownEnds - os.clock()))
+		countdown.Visible = true
+		if left == shownSecond then return end
+		shownSecond = left
+		countdown.Text = left > 0 and ("STARTING IN %d"):format(left) or "STARTING"
+		countdown.TextColor3 = left <= 3 and READY_ON or ACCENT
+		countdownScale.Scale = 1.25
+		TweenService:Create(countdownScale, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+
+	-- The ready balls breathe: their glow swells and fades, their star turns.
+	local function breathe(dt)
+		local t = os.clock()
+		for i, r in ipairs(rosterRows) do
+			local b = r.ball
+			if r.frame.Visible and b.on then
+				local want = 0.32 + 0.14 * math.sin(t * 3 + i)
+				local k = math.min(1, dt * 4)
+				if b.glow:IsA("ImageLabel") then
+					b.glow.ImageTransparency += (want - b.glow.ImageTransparency) * k
+				else
+					local disc = 0.55 + 0.15 * math.sin(t * 3 + i)
+					b.glow.BackgroundTransparency += (disc - b.glow.BackgroundTransparency) * k
+				end
+				if b.star then
+					b.star.Rotation = (t * 25 + i * 40) % 360
+					b.star.ImageTransparency += ((want + 0.4) - b.star.ImageTransparency) * k
+				end
+			end
+		end
+	end
+
 	local slow = 0
+	local lastReady, lastCan = nil, nil
 	RunService.RenderStepped:Connect(function(dt)
 		local want = wanted()
 		if want and not showing then
@@ -844,17 +1048,20 @@ function Lobby.Start(ctx)
 			local sel = GuiService.SelectedObject
 			if sel ~= nil and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
 		end
+		paintCountdown()
+		breathe(dt)
 		slow += dt
 		if slow > 0.5 then
 			slow = 0
 			paintRoster()
 			paintHints()
-			-- Host or admin can change hands while it is up.
-			local first = items[1]
-			if menu == "main" and state and state.phase ~= "loading" and first
-				and (first.text == "START GAME") ~= canChange() then
+			-- Host or admin can change hands while it is up, and the server can
+			-- set you not ready (a map that would not load): the lines follow.
+			local can, ready = canChange(), amReady()
+			if menu == "main" and state and (can ~= lastCan or ready ~= lastReady) then
 				rebuild()
 			end
+			lastCan, lastReady = can, ready
 		end
 	end)
 end

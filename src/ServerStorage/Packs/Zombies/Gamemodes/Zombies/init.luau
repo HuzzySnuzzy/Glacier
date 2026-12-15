@@ -68,6 +68,8 @@ local Machinery = {
 	Teleporter = require(script:WaitForChild("Teleporter")),
 	-- And the hidden song (find its eggs: a song for everyone).
 	Song = require(script:WaitForChild("Song")),
+	-- The lobby's ready-up: who has to be ready, and the countdown.
+	Ready = require(script:WaitForChild("Ready")),
 }
 
 -- Loot: plain data (Dev Tools' Hooks tab (Zombies) writes it). Read once.
@@ -137,6 +139,8 @@ Config.Define("sv_zombies_health_cap", 0, FLAG)
 -- 0: no lobby, the game starts as soon as someone joins.
 Config.Define("sv_zombies_lobby", true, FLAG)
 Config.Define("sv_zombies_lobby_image", "129017123346368", FLAG) -- the lobby's background (an image id); blank: dark
+Config.Define("sv_zombies_countdown", 10, FLAG)        -- seconds the lobby counts down once enough are ready (0: in at once)
+Config.Define("sv_zombies_ready_share", 0.75, FLAG)    -- how many must be ready to start the countdown: 0.75, three in four
 Config.Define("sv_zombies_start_round", 1, FLAG)                -- the round a game starts on
 Config.Define("sv_zombies_power_start", false, FLAG)            -- the power is on from the start (no switch to find)
 Config.Define("sv_zombies_egg_progress", true, FLAG)            -- the easter egg says "step 2 of 6" as each step is done
@@ -1436,9 +1440,9 @@ end
 
 local function deploy(plr)
 	if not m then return end
-	-- In the lobby everyone goes in together, when the host starts.
+	-- In the lobby everyone goes in together, once enough are ready.
 	if m.phase == "lobby" or m.phase == "loading" then
-		event(plr, "note", "The game starts when the host starts it")
+		event(plr, "note", "The game starts once enough players are ready")
 		return
 	end
 	m.joined[plr] = true
@@ -3550,9 +3554,11 @@ local QUEST_ENV = {
 --=====================================================================
 -- Before a game, and after one ends: nobody on the map, and everyone looking
 -- at the lobby (the pack's client) -- the map, the custom rules, who is
--- here. The host, or an admin, picks the map and the rules and presses
--- Start, and everyone in the server goes in together. Whoever joins once it
--- has started gets the usual join screen, and comes in at the next round.
+-- here. The host, or an admin, picks the map and the rules; everyone
+-- readies up, and once enough are ready (Ready: three in four, counting the
+-- companion soldiers, who are always ready) a countdown runs and everyone in
+-- the server goes in together. Whoever joins once it has started gets the
+-- usual join screen, and comes in at the next round.
 -- sv_zombies_lobby 0: no lobby -- the game starts when someone joins.
 
 local MAP_PREFIX = "Zombies_"
@@ -3602,6 +3608,7 @@ local function canRun(plr)
 end
 
 local function lobbyState(plr)
+	local readyIds, countdownLeft = Machinery.Ready.Publish(m, os.clock(), function(p) return p.UserId end)
 	local maps = {}
 	for _, name in ipairs(zombieMaps()) do
 		table.insert(maps, { name = name, label = mapLabel(name), image = G.MapImage(name) })
@@ -3632,6 +3639,12 @@ local function lobbyState(plr)
 		end)(),
 		botName = botName(),
 		canChange = canRun(plr),
+		-- The ready-up: the UserIds of those ready, the seconds left on the
+		-- countdown (nil: none), and how many have to be ready.
+		ready = readyIds,
+		countdown = countdownLeft,
+		need = Machinery.Ready.Status(m and m.ready or {}, Players:GetPlayers(), botCount(),
+			Config.Get("sv_zombies_ready_share")).need,
 	}
 end
 
@@ -3652,12 +3665,13 @@ local function lobbyPushSoon()
 	end)
 end
 
--- Everyone off the map and into the lobby, until the host starts. True when
+-- Everyone off the map and into the lobby, until enough are ready. True when
 -- they did on this map; false when the mode stopped, or another map is
 -- loading (the mode starts over on it, and goes straight in: startOnLoad).
 local function lobbyPhase(gen)
 	m.phase = "lobby"
 	m.startAsked = nil
+	m.ready, m.countdownAt = {}, nil
 	table.clear(m.joined)
 	table.clear(m.queued)
 	-- The lobby starts on the map that is up, unless the host picks another.
@@ -3670,11 +3684,22 @@ local function lobbyPhase(gen)
 	publishState()
 	lobbyPush()
 	while true do
-		-- Real time: the lobby waits for the host, not the game's clock.
-		while gen == generation and not m.startAsked do task.wait(0.2) end
+		-- Real time: the lobby waits for everyone to ready up, not the
+		-- game's clock. Enough ready starts the countdown; its end (or one
+		-- player alone readying) starts the game (Ready).
+		while gen == generation and not m.startAsked do
+			local what = Machinery.Ready.Tick(m, Players:GetPlayers(), botCount(), os.clock(),
+				Config.Get("sv_zombies_countdown"), Config.Get("sv_zombies_ready_share"))
+			if what == "start" then
+				m.startAsked = true
+			elseif what == "changed" then
+				lobbyPush()
+			end
+			if not m.startAsked then task.wait(0.2) end
+		end
 		if gen ~= generation then return false end
-		local by = m.startAsked
 		m.startAsked = nil
+		m.countdownAt = nil
 		local want = tostring(Config.Get("sv_zombies_map") or "")
 		if want == "" or want == m.mapName then
 			-- In on the map that is up: its loading screen all the same, with
@@ -3697,15 +3722,17 @@ local function lobbyPhase(gen)
 		end
 		startOnLoad = nil
 		m.phase = "lobby"
+		-- Everyone readies up again (or the host picks another map).
+		m.ready, m.countdownAt = {}, nil
 		publishState()
 		lobbyPush()
-		if by and by.Parent and Lobby then
-			Lobby:FireClient(by, "notice", ("Could not load %s: %s"):format(mapLabel(want), tostring(called and why or ok)), true)
+		if Lobby then
+			Lobby:FireAllClients("notice", ("Could not load %s: %s"):format(mapLabel(want), tostring(called and why or ok)), true)
 		end
 	end
 end
 
--- The host pressed Start: everyone in the server is in it.
+-- Everyone ready (or the lobby off): everyone in the server is in it.
 local function beginMatch()
 	local start = tonumber(Config.Get("sv_zombies_start_points")) or 500
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -3735,6 +3762,14 @@ local function onLobby(plr, op, a, b)
 	end
 	local function refuse(why)
 		Lobby:FireClient(plr, "notice", why, true)
+	end
+	-- Readying up is everyone's own (Ready).
+	if op == "ready" then
+		if m.phase ~= "lobby" then return refuse("The game has already started") end
+		m.ready = m.ready or {}
+		m.ready[plr] = a == true or nil
+		lobbyPushSoon()
+		return
 	end
 	if not canRun(plr) then return refuse("Only the host can change the game") end
 	if m.phase ~= "lobby" then return refuse("The game has already started") end
@@ -3770,9 +3805,6 @@ local function onLobby(plr, op, a, b)
 		crateRules.choice.upgraded = a == true
 	elseif op == "crate_reset" then
 		crateRules.choice = { on = {}, off = {}, upgraded = nil }
-	elseif op == "start" then
-		m.startAsked = plr
-		pcall(G.ChatSystem, ("%s started the game"):format(plr.DisplayName))
 	else
 		return
 	end
@@ -4514,9 +4546,11 @@ function Zombies.Start()
 	track(RequestSpawn.OnServerEvent:Connect(deploy))
 	track(Lobby.OnServerEvent:Connect(onLobby))
 	on("PlayerJoined", function(plr)
-		-- In the lobby they see the lobby (it asks for its contents too).
+		-- In the lobby they see the lobby (it asks for its contents too),
+		-- and everyone sees one more who has to ready up.
 		if m and (m.phase == "lobby" or m.phase == "loading") then
 			if Lobby then Lobby:FireClient(plr, "state", lobbyState(plr)) end
+			lobbyPushSoon()
 			return
 		end
 		if not alive(plr) and ShowJoinUI then ShowJoinUI:FireClient(plr, true) end
@@ -4568,6 +4602,8 @@ function Zombies.Start()
 		if not m then return end
 		clearDown(plr)
 		lobbyAsk[plr] = nil
+		if m.ready then m.ready[plr] = nil end
+		if m.phase == "lobby" then lobbyPushSoon() end
 		if m.quest then m.quest:OnLeft(plr) end
 		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
 		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
@@ -4627,7 +4663,12 @@ end
 
 function Zombies.Status()
 	if not m then return "loading" end
-	if m.phase == "lobby" then return "in the lobby, waiting for the host to start" end
+	if m.phase == "lobby" then
+		if m.countdownAt then
+			return ("in the lobby, starting in %d"):format(math.max(0, math.ceil(m.countdownAt - os.clock())))
+		end
+		return "in the lobby, waiting for everyone to ready up"
+	end
 	local egg = m.quest and m.quest:Status()
 	if egg then
 		return ("round %d, %s, %d left, %d on the map, easter egg %s"):format(m.round, m.phase, m.left, zombieCount(), egg)

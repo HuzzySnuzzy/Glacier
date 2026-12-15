@@ -11,8 +11,8 @@ the map: everyone sees the Zombies lobby in place of the main menu
 (`Systems/Zombies/Lobby`):
 
 - **Left:** ZOMBIES, and the menu under it.
-  - **START GAME** (the host or an admin). Everyone else sees WAITING FOR
-    HOST.
+  - **READY UP**, everyone's own (CANCEL READY once you are): see
+    *Readying up* below.
   - **MAP:** the maps with zombie spawns.
   - **CUSTOM RULES** (below), with the **MYSTERY CRATE** among them: each
     gun In or Out, ALL IN / ALL OUT, and UPGRADED WEAPONS on or off
@@ -23,7 +23,9 @@ the map: everyone sees the Zombies lobby in place of the main menu
   - **LEAVE GAME.**
 - **Bottom left:** what the highlighted line does.
 - **Right:** who is here, the host marked, and the companion soldiers that
-  will come in (Companion Soldiers).
+  will come in (Companion Soldiers). Before each name is a ball: red, or
+  green and glowing once they're ready (soldiers always are). Over it, how
+  many are ready of how many it takes, and the countdown once it runs.
 - **Behind it:** an image, `sv_zombies_lobby_image`: 129017123346368, the
   orange ice and corrupted Earth (blank leaves it dark). The repo has it in `art/`: orange ice breaking up in
   front of a corrupted Earth. `zombies_lobby_backdrop_1024.png` is the size
@@ -43,14 +45,33 @@ To get around:
 | Change a rule | Left and right | D-pad left and right | Click forward, right-click back |
 
 MAP, and each map in its list, shows that map's picture (its `MapImage`)
-beside the menu. Start brings up the map's loading screen for everyone
-(its picture and a bar along the bottom) and puts everyone in behind it.
-Everyone sees the same lobby, and only the host and admins can change it.
-On a server with neither in it, anyone can.
-When the host presses Start, everyone in the server goes in together. Picking
-another map loads it first. A player who joins after the start gets the usual
-join screen and comes in when the next round starts. Once the game is under
-way, the main menu is the usual one again.
+beside the menu. Everyone sees the same lobby, and only the host and admins
+can change the map and the rules. On a server with neither in it, anyone
+can.
+
+**Readying up.** Everyone picks READY UP when they're set. Once at least
+three in four are ready (`sv_zombies_ready_share`, 0.75), counting the
+companion soldiers that will come in as ready, a countdown runs
+(`sv_zombies_countdown`, 10 seconds), and at 0 everyone in the server goes
+in together. At least one real player has to be ready: soldiers alone never
+start it.
+
+| Here | Ready needed |
+|---|---|
+| 1 player | 1, and the game starts at once (no countdown) |
+| 1 player + soldiers | 1, then the countdown |
+| 2 players | 2 |
+| 3 players | 3 |
+| 4 players | 3 |
+| 2 players + 2 soldiers | 1 player (with the soldiers, 3 of 4) |
+
+Someone cancelling, or joining, so that too few are ready calls the
+countdown off. The start brings up the map's loading screen for everyone
+(its picture and a bar along the bottom) and puts everyone in behind it;
+another map is loaded first. If it can't load, everyone is told, and readies
+up again. A player who joins after the start gets the usual join screen and
+comes in when the next round starts. Once the game is under way, the main
+menu is the usual one again.
 
 **Custom rules:**
 
@@ -853,7 +874,9 @@ The heartbeat when you are low (and while you are down) is the engine's
 | Cvar | Default | |
 |---|---|---|
 | `sv_zombies_map` | Zombies_Depot | the map loaded when the current one has no zombie spawns; the lobby's MAP sets it |
-| `sv_zombies_lobby` | true | wait in the lobby for the host's Start, and go back there after game over (0: start when someone joins) |
+| `sv_zombies_lobby` | true | wait in the lobby until enough are ready, and go back there after game over (0: start when someone joins) |
+| `sv_zombies_countdown` | 10 | the lobby's countdown, in seconds, once enough are ready (0: in at once) |
+| `sv_zombies_ready_share` | 0.75 | how many have to be ready to start the countdown (companion soldiers count, always ready) |
 | `sv_zombies_lobby_image` | (blank) | the lobby's background image id (blank: dark) |
 | `sv_zombies_start_round` | 1 | the round a game starts on |
 | `sv_zombies_power_start` | false | the power on from the start, with no switch to find |
