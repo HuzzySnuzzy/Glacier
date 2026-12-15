@@ -867,6 +867,7 @@ classic Call of Duty zombies, and puts every value back when it stops:
 | `sv_tagging` / `_time` | 0.8 / 0.3 | 0.55 / 0.4 | a swipe slows you a little, briefly |
 | `sv_melee_damage` | 150 | 50 | the knife |
 | `mp_friendlyfire` | false | false | |
+| `sv_dropWeapons` | false | true | no dropping guns: you swap them at a wall buy or the crate |
 | `mp_slotrules` / `mp_slots` | free / 4 | strict / 4 | any gun in any of slots 1-3 (two guns, three with Third Hand), grenades in 4 |
 
 It also turns off `mp_autorespawn` and `sv_dropOnDeath`. Change any of these
