@@ -121,8 +121,12 @@ Zombies_Depot if the start map has no zombie spawns (its PackInfo's
   gun and crawl, the zombies leave you be, and you lose your perks. A red
   cross over you shows your teammates where you are, through walls. One of
   them holding use on you for `sv_zombies_revive_time` (3 s) gets you up.
-  Nobody in `sv_zombies_bleedout` (30 s) and you bleed out. While down you
-  can't use anything.
+  Nobody in `sv_zombies_bleedout` (30 s) and you bleed out. While someone
+  is reviving you (holding use on you, or the companion at it) the
+  bleed-out **waits**, and you see who it is with their progress in green;
+  if they stop it goes on from where it was. While down you can't use
+  anything. **No friendly fire**: teammates' rounds, knives and grenades
+  don't hurt you (`mp_friendlyfire`).
 - **Out.** Bled out, or killed with nobody to get you up (alone), you are
   out until the next round starts, when everyone out comes back. Second
   Wind sends you back as your double to revive yourself, even alone (see

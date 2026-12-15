@@ -212,6 +212,9 @@ function Client.Start(ctx)
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = BAD, BorderSizePixel = 0,
 	})
 	local downUntil, downFor = 0, 1
+	-- Being revived: who, since when, how long it takes, and what was left
+	-- of the bleed-out (which waits meanwhile).
+	local revive = { start = nil, len = 3, left = 0 }
 
 	local refusal = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 60), Size = UDim2.fromOffset(500, 24),
@@ -827,9 +830,14 @@ function Client.Start(ctx)
 		points.Text = tostring(tonumber(plr:GetAttribute("ZombiePoints")) or 0)
 		paintTimers()
 		if downBox.Visible then
-			local leftFor = math.max(downUntil - os.clock(), 0)
-			downFill.Size = UDim2.fromScale(leftFor / downFor, 1)
-			if plr:GetAttribute("Downed") ~= true and leftFor < downFor - 0.5 then downBox.Visible = false end
+			if revive.start then
+				-- Filling up, green: the revive under way.
+				downFill.Size = UDim2.fromScale(math.clamp((os.clock() - revive.start) / revive.len, 0, 1), 1)
+			else
+				local leftFor = math.max(downUntil - os.clock(), 0)
+				downFill.Size = UDim2.fromScale(leftFor / downFor, 1)
+				if plr:GetAttribute("Downed") ~= true and leftFor < downFor - 0.5 then downBox.Visible = false end
+			end
 		end
 		slow += dt
 		if slow > 0.5 then
@@ -869,9 +877,28 @@ function Client.Start(ctx)
 				downFor = math.max(tonumber(a) or 30, 0.5)
 				downUntil = os.clock() + downFor
 				downText.Text = b and "Second Wind..." or "You're down -- hold on"
+				downText.TextColor3 = BAD
 				downFill.BackgroundColor3 = b and GOOD or BAD
+				revive.start = nil
 				downBox.Visible = true
+			elseif what == "reviving" then
+				-- Someone is getting you up: the bleed-out waits.
+				revive.left = math.max(downUntil - os.clock(), 0)
+				revive.len = math.max(tonumber(b) or 3, 0.2)
+				revive.start = os.clock() - math.clamp(tonumber(c) or 0, 0, revive.len)
+				downText.Text = ("%s is reviving you"):format(tostring(a or "Someone"))
+				downText.TextColor3 = GOOD
+				downFill.BackgroundColor3 = GOOD
+				downBox.Visible = true
+			elseif what == "revive_stop" then
+				-- They stopped: the bleed-out goes on from where it was.
+				revive.start = nil
+				downUntil = os.clock() + math.max(tonumber(a) or revive.left, 0)
+				downText.Text = "You're down -- hold on"
+				downText.TextColor3 = BAD
+				downFill.BackgroundColor3 = BAD
 			elseif what == "revived" then
+				revive.start = nil
 				downBox.Visible = false
 				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
 			elseif what == "cutscene" then

@@ -1753,6 +1753,20 @@ local SIGNALS = {
 		end
 		return e.Event
 	end },
+	-- HOLDING USE on something tagged GlacierUse with UseHoldTell, in range:
+	-- (player, instance, true) when the hold starts and (player, instance,
+	-- false) when it stops -- let go, looked away, walked off, went down.
+	-- Zombies' revive: the bleed-out waits, and the one down is told who.
+	UseHolding = { vm = "server", get = function()
+		local ServerStorage = game:GetService("ServerStorage")
+		local e = ServerStorage:FindFirstChild("OnUseHolding")
+		if not e then
+			e = Instance.new("BindableEvent")
+			e.Name = "OnUseHolding"
+			e.Parent = ServerStorage
+		end
+		return e.Event
+	end },
 	-- A knife landed (+melee): (player, instance, position, isBody) -- the
 	-- body it hit, or the part of the world in front of you (a wall, a door,
 	-- a gun on the wall). Made here if missing, as Used is.

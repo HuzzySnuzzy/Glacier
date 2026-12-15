@@ -1506,6 +1506,9 @@ local function markDown(who, own)
 	part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 	part.CFrame = CFrame.new(bodyAt(who) or Vector3.zero)
 	useable(part, "Revive", nameOf(who), true, math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2))
+	-- The server hears when someone starts and stops holding use on it: the
+	-- bleed-out waits meanwhile, and the one down is told who (stepDowns).
+	part:SetAttribute("UseHoldTell", true)
 	local marker = Instance.new("BillboardGui")
 	marker.Name = "Marker"
 	marker.Size = UDim2.fromOffset(30, 30)
@@ -1626,10 +1629,39 @@ local function stepDowns(now)
 		else
 			gone = not botAlive(crewOf(who))
 		end
+		-- BEING REVIVED: a teammate holding use on you (UseHolding), or the
+		-- companion at it, holds the bleed-out where it is -- and you are
+		-- told who, with how far along they are.
+		local by, done = nil, 0
+		if not gone then
+			for p in pairs(d.revivers or {}) do
+				if p.Parent and alive(p) and not isDown(p) then by = p break end
+				d.revivers[p] = nil
+			end
+			if not by then
+				for model, prog in pairs(d.botProg or {}) do
+					if prog.last and now - prog.last < 0.6 then by, done = model, prog.done or 0 break end
+				end
+			end
+			if by and not d.pausedAt then
+				d.pausedAt = now
+				if isPlayer(who) and not d.double then
+					event(who, "reviving", nameOf(by), math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2), done)
+				end
+			elseif not by and d.pausedAt then
+				d.bleedAt += now - d.pausedAt
+				d.pausedAt = nil
+				if isPlayer(who) and not d.double then event(who, "revive_stop", d.bleedAt - now) end
+			end
+		end
 		if gone then
 			clearDown(who)
 		elseif d.selfAt then
 			if now >= d.selfAt then getUp(who, nil, 1e6) end
+		elseif d.pausedAt then
+			-- (Waiting: someone is getting them up.)
+			local at = bodyAt(who)
+			if at and d.part then d.part.CFrame = CFrame.new(at) end
 		elseif now >= d.bleedAt then
 			clearDown(who)
 			eventAll("note", (d.double and "%s didn't get back in time" or "%s bled out"):format(nameOf(who)))
@@ -4332,6 +4364,16 @@ function Zombies.Start()
 		if okHook and type(off) == "function" then table.insert(unhook, off) end
 	end
 	on("Used", onUsed)
+	-- Someone holding use on a downed teammate (a revive under way): see
+	-- stepDowns.
+	on("UseHolding", function(plr, inst, holding)
+		if not m then return end
+		local who = m.revives[inst]
+		local d = who and m.down[who]
+		if not d then return end
+		d.revivers = d.revivers or {}
+		d.revivers[plr] = holding and GameClock.Now() or nil
+	end)
 	on("Damaged", onDamaged)
 	on("PlayerKilled", onKilled)
 	on("WentDown", onWentDown)

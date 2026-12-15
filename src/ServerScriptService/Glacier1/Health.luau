@@ -272,7 +272,10 @@ function Health.Damage(model, amount, opts)
 	if model:GetAttribute("Sheltered") then return 0, false, nil end
 	-- AN NPC ON YOUR SIDE (spawned with a team) and you don't hurt each
 	-- other -- a stray round, a knife, a grenade -- unless mp_friendlyfire.
-	-- Players among themselves are left as they were.
+	-- PLAYERS ON ONE SIDE neither: the same real team (not the "FFA" a
+	-- free-for-all puts everyone on), or anyone at all with mp_coop -- every
+	-- round, pellet, projectile and swing comes through here. Your own
+	-- grenade still hurts you.
 	do
 		local victim = ownerOf(model) or model
 		local by = opts.attacker
@@ -281,6 +284,14 @@ function Health.Damage(model, amount, opts)
 		local side = npcInvolved and teamOf(victim)
 		if side and side ~= "FFA" and teamOf(by) == side and by ~= victim and not friendlyFire() then
 			return 0, false, nil
+		end
+		if not npcInvolved and typeof(by) == "Instance" and by:IsA("Player") and by ~= victim
+			and not friendlyFire() then
+			local coop = Config ~= nil and Config.Values.mp_coop == true
+			local team = victim.Team
+			if coop or (team ~= nil and team == by.Team and team.Name ~= "FFA") then
+				return 0, false, nil
+			end
 		end
 	end
 	-- DOWN (a last stand, below): no more harm until it is up again, or it

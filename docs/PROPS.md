@@ -7,7 +7,7 @@ inside it, which the engine runs at the moments that matter.
 | Tag | What it is |
 |-----|------------|
 | `Destructible` | Has a health pool. Bullets and grenade blasts take it down; at 0 it breaks -- glass shatters, the rest crumbles -- and can come back after a while. |
-| `GlacierUse` (Usable) | Shows a `+use` prompt (`[Hold E] Open Locker`). Holding the key (`cl_use_hold`, or the thing's own `UseHold` seconds; `UseRepeat` seconds uses it again while held) runs the thing's `OnUse`. |
+| `GlacierUse` (Usable) | Shows a `+use` prompt (`[Hold E] Open Locker`). Holding the key (`cl_use_hold`, or the thing's own `UseHold` seconds; `UseRepeat` seconds uses it again while held) runs the thing's `OnUse`. With `UseHoldTell` the server also hears when someone starts and stops holding on it: `Glacier.On("UseHolding", function(player, instance, holding) end)`. |
 
 **Examples to try and copy:** Dev_Baseplate (the map the server boots
 into) has a `PropsDemo` group west of the spawns -- a glass window (one

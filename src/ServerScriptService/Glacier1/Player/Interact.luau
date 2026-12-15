@@ -646,7 +646,30 @@ function holdTimeFor(t, pad)
 	return need
 end
 
+-- HOLDING, TOLD (UseHoldTell on the thing: a downed teammate, so their
+-- bleed-out waits and they see you coming): the server hears when a hold on
+-- it starts and when it stops (UseServer).
+local holdingRemote = nil
+local told = nil
+local function tell(instance)
+	if instance == told then return end
+	holdingRemote = holdingRemote or ReplicatedStorage:FindFirstChild("UseHolding")
+	if holdingRemote then
+		if told then holdingRemote:FireServer(told, false) end
+		if instance then holdingRemote:FireServer(instance, true) end
+	end
+	told = instance
+end
+
+local stepHoldInner   -- (below)
 local function stepHold(now)
+	stepHoldInner(now)
+	local held = hold and not hold.reloaded and hold.instance or nil
+	if held and held:GetAttribute("UseHoldTell") ~= true then held = nil end
+	tell(held)
+end
+
+function stepHoldInner(now)
 	if not State.useHeld then
 		if hold then
 			-- A quick tap of the controller's square: reload.

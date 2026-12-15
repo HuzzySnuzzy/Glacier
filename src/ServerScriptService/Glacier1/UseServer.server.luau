@@ -138,6 +138,54 @@ local function reach(at, instance)
 	return outside.Magnitude
 end
 
+-- HOLDING (UseHoldTell on the thing): the client says when a hold on it
+-- starts and stops; checked as a use is (alive, up, in range, theirs to use)
+-- and passed on as Glacier.On("UseHolding", fn(player, instance, holding)).
+-- Dropped here too if they wander off, die or go down without saying.
+local holdingRemote = Glacier.EnsureRemote("UseHolding", "RemoteEvent")
+local holdingEvent = ServerStorage:FindFirstChild("OnUseHolding")
+if not holdingEvent then
+	holdingEvent = Instance.new("BindableEvent")
+	holdingEvent.Name = "OnUseHolding"
+	holdingEvent.Parent = ServerStorage
+end
+local holdingNow = {}   -- [player] = the instance they are holding use on
+
+local function setHolding(plr, instance)
+	local was = holdingNow[plr]
+	if was == instance then return end
+	holdingNow[plr] = instance
+	if was then holdingEvent:Fire(plr, was, false) end
+	if instance then holdingEvent:Fire(plr, instance, true) end
+end
+
+local function mayHold(plr, instance)
+	if typeof(instance) ~= "Instance" or not CollectionService:HasTag(instance, TAG) then return false end
+	if instance:GetAttribute("UseHoldTell") ~= true or not instance:IsDescendantOf(workspace) then return false end
+	if not Glacier.IsAlive(plr) or plr:GetAttribute("Downed") == true then return false end
+	if instance:GetAttribute("UseNotFor") == plr.UserId or instance:GetAttribute("UseEnabled") == false then return false end
+	local at = Glacier.PositionOf(plr, "player")
+	if not at then return false end
+	return reach(at, instance) <= (tonumber(Config.Values.sv_pickupRange) or 12) + 6
+end
+
+holdingRemote.OnServerEvent:Connect(function(plr, instance, on)
+	if on == true then
+		if mayHold(plr, instance) then setHolding(plr, instance) end
+	elseif instance == nil or holdingNow[plr] == instance then
+		setHolding(plr, nil)
+	end
+end)
+Players.PlayerRemoving:Connect(function(plr) setHolding(plr, nil) end)
+task.spawn(function()
+	while true do
+		task.wait(0.4)
+		for plr, instance in pairs(holdingNow) do
+			if not mayHold(plr, instance) then setHolding(plr, nil) end
+		end
+	end
+end)
+
 remote.OnServerEvent:Connect(function(plr, instance)
 	if typeof(instance) ~= "Instance" then return end
 	if not CollectionService:HasTag(instance, TAG) then return end
