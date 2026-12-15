@@ -834,7 +834,7 @@ local function flightHit(fl, hit)
 	end
 	if group == "head" then headshotSound(hit.pos, fl.owner) end
 	if fl.owner then
-		BulletFX:FireClient(fl.owner, { hitmarker = true, headshot = group == "head", killed = killed })
+		BulletFX:FireClient(fl.owner, { hitmarker = true, headshot = group == "head", killed = killed, damage = dealt })
 	end
 end
 
@@ -1160,7 +1160,7 @@ local function projectileHits(proj, model, part, pos, dir)
 	end
 	if dealt > 0 and group == "head" then headshotSound(pos, owner) end
 	if dealt > 0 and typeof(owner) == "Instance" and owner:IsA("Player") then
-		BulletFX:FireClient(owner, { hitmarker = true, headshot = group == "head", killed = killed })
+		BulletFX:FireClient(owner, { hitmarker = true, headshot = group == "head", killed = killed, damage = dealt })
 	end
 end
 
@@ -1688,6 +1688,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- A shotgun's pellets: each traced and resolved as a shot of its own;
 	-- one hitmarker for them all, and every path in one packet.
 	local marked, headshot, killedAny = false, false, false
+	local dealtAll = 0   -- what the shot did, every pellet and body (the hit marker's size)
 	local chained = false
 	local hitPos, hitNormal, material, firstPath
 	local extra = many and {} or nil
@@ -1739,6 +1740,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 					Specials.Chain(p, s, hit.model, hit.pos, (s.damage or 25) * hit.mult * chargeScale, packet.origin)
 				end
 				marked = true
+				dealtAll += dealt
 				if group == "head" and not headshot then headshotSound(hit.pos, p) end
 				headshot = headshot or group == "head"
 				killedAny = killedAny or killed == true
@@ -1758,6 +1760,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 			hitmarker = true,
 			headshot  = headshot,
 			killed    = killedAny,
+			damage    = dealtAll,
 		})
 	end
 

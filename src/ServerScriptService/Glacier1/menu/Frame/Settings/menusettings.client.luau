@@ -1474,7 +1474,7 @@ do
 		end
 		if Config.Values.cl_crosshair == false or not CrosshairMod then return end
 		local v = Config.Values
-		local colour = v.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
+		local colour = v.cl_crosshaircolor or Color3.new(1, 1, 1)
 		local alpha = 1 - (v.cl_crosshairalpha or 1)
 		local outline = v.cl_crosshair_drawoutline and 1 or 0
 		local layout = CrosshairMod.Layout(v.cl_crosshairgap or 4, v.cl_crosshairsize or 7,
@@ -1523,25 +1523,30 @@ choice("cl_ads_crosshair", "Aiming down sights", "What shows in the middle while
 toggle("cl_crosshair_drawoutline", "Outline", "A black edge, so it reads on bright walls.", { needs = "cl_crosshair" })
 section("Colour")
 local CROSS_COLOURS = {
+	{ colour = Color3.fromRGB(255, 255, 255) },
 	{ colour = Color3.fromRGB(0, 255, 0) },
 	{ colour = Color3.fromRGB(255, 255, 0) },
 	{ colour = Color3.fromRGB(0, 255, 255) },
 	{ colour = Color3.fromRGB(255, 0, 255) },
-	{ colour = Color3.fromRGB(255, 255, 255) },
 	{ colour = Color3.fromRGB(255, 60, 60) },
 }
-swatches("cl_crosshaircolor", "Colour", "Click a colour, or set exact values below. Green, yellow and cyan show on the most surfaces.", CROSS_COLOURS, { keywords = "color" })
+swatches("cl_crosshaircolor", "Colour", "Click a colour, or set exact values below. White by default; green, yellow and cyan show on the most surfaces.", CROSS_COLOURS, { keywords = "color" })
 channels("cl_crosshaircolor")
 slider("cl_crosshairalpha", "Opacity", "100% is solid, 0 invisible.", 0, 1, 0.01, pct, { parse = parsePct, keywords = "alpha transparency" })
 section("Hit marker")
-toggle("cl_crosshairHitMarker", "Hit marker", "The crosshair flashes when your shot hurts someone.", { keywords = "hitmarker" })
-swatches("cl_crosshairHitColor", "Flash colour", "The colour it flashes. Exact values: cl_crosshairHitColor r g b in the console.", {
-	{ colour = Color3.fromRGB(255, 60, 60) },
+toggle("cl_crosshairHitMarker", "Hit marker", "An X snaps in round the crosshair when your shot hurts someone: bigger the harder the hit and for hits in a run, and it shows aimed or scoped too.", { keywords = "hitmarker" })
+local HIT_COLOURS = {
 	{ colour = Color3.fromRGB(255, 255, 255) },
-	{ colour = Color3.fromRGB(255, 200, 0) },
+	{ colour = Color3.fromRGB(255, 190, 60) },
+	{ colour = Color3.fromRGB(255, 60, 60) },
+	{ colour = Color3.fromRGB(0, 255, 255) },
 	{ colour = Color3.fromRGB(255, 0, 255) },
-}, { needs = "cl_crosshairHitMarker" })
-slider("cl_crosshairHitTime", "Flash length", "How long it stays that colour.", 0.05, 1, 0.05, secs, { needs = "cl_crosshairHitMarker" })
+}
+swatches("cl_crosshairHitColor", "Hit colour", "A hit. Exact values: cl_crosshairHitColor r g b in the console.", HIT_COLOURS, { needs = "cl_crosshairHitMarker" })
+swatches("cl_crosshairHeadColor", "Headshot colour", "A hit to the head.", HIT_COLOURS, { needs = "cl_crosshairHitMarker" })
+swatches("cl_crosshairKillColor", "Kill colour", "The hit that kills (bigger, and it lasts longer).", HIT_COLOURS, { needs = "cl_crosshairHitMarker" })
+slider("cl_crosshairHitSize", "Size", "How big it is before a hit makes it bigger.", 0.5, 2, 0.05, times, { needs = "cl_crosshairHitMarker" })
+slider("cl_crosshairHitTime", "Length", "How long each one shows.", 0.05, 1, 0.05, secs, { needs = "cl_crosshairHitMarker" })
 section("Third person")
 toggle("cl_crosshair_thirdperson", "In third person", "Drawn where the shot will land, which is not the middle of the screen once the camera is over your shoulder.")
 slider("cl_crosshair_thirdperson_dist", "Size by distance", "Shrinks as what you aim at gets further away, as if painted on it: normal size this many studs from the camera. Off keeps one size.", 0, 100, 5,

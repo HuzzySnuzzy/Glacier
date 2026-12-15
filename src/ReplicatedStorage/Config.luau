@@ -754,10 +754,14 @@ Define("cl_ads_crosshair", "dot", FCVAR.CLIENT)   -- aimed down the sights: "dot
 Define("cl_crosshair_drawoutline", true, FCVAR.CLIENT)
 Define("cl_dynamiccrosshair", true, FCVAR.CLIENT)
 
-Define("cl_crosshaircolor", Color3.fromRGB(0, 255, 0), FCVAR.CLIENT)
-Define("cl_crosshairHitColor", Color3.fromRGB(255, 60, 60), FCVAR.CLIENT)
+Define("cl_crosshaircolor", Color3.fromRGB(255, 255, 255), FCVAR.CLIENT)
+-- THE HIT MARKER (Player/Crosshair): white a hit, gold a headshot, red a kill.
+Define("cl_crosshairHitColor", Color3.fromRGB(255, 255, 255), FCVAR.CLIENT)
+Define("cl_crosshairHeadColor", Color3.fromRGB(255, 190, 60), FCVAR.CLIENT)
+Define("cl_crosshairKillColor", Color3.fromRGB(255, 60, 60), FCVAR.CLIENT)
+Define("cl_crosshairHitSize", 1, FCVAR.CLIENT)   -- its size (a big hit or a run of them grows it further)
 Define("cl_crosshairHitMarker", true, FCVAR.CLIENT)
-Define("cl_crosshairHitTime", 0.25, FCVAR.CLIENT)
+Define("cl_crosshairHitTime", 0.3, FCVAR.CLIENT)
 
 --=====================================================================
 -- BULLET FX

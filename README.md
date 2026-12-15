@@ -475,7 +475,16 @@ and bottom.
   reachable only through the console. Server-owned values are shown
   read-only, not as switches that do nothing.
 - A crosshair code (console commands) can be copied to share and pasted to
-  apply; only crosshair cvars in it are used.
+  apply; only crosshair cvars in it are used. The crosshair is white by
+  default.
+- **Hit markers** move: each hit snaps an X in round the crosshair from
+  further out and fades -- bigger the more the hit did and for hits in a
+  run, tilted a touch, white for a hit, gold a headshot, red (bigger,
+  turning, lasting longer) a kill, green a heal. On a layer of their own, so
+  they show aimed down the sights, through a scope and with the crosshair
+  off. Colours, size and length are on the Crosshair page
+  (`cl_crosshairHitColor`, `cl_crosshairHeadColor`, `cl_crosshairKillColor`,
+  `cl_crosshairHitSize`, `cl_crosshairHitTime`).
 
 The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 

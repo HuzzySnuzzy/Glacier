@@ -24,11 +24,11 @@ local Crosshair = {}
 
 local gui
 local top, bottom, left, right, dot
-local hitTop, hitBottom, hitLeft, hitRight
+local hitGui, hitBars = nil, {}     -- the hit marker: a layer of its own, four ticks
+local hit = nil                    -- the marker showing: { at, life, strength, kind, tilt, run }
 local adsDot, adsTicks = nil, {}   -- the aimed-down-the-sights reticle
-local drawHit, hideAds             -- (below)
+local hideAds                      -- (below)
 local adsSpread = 0                -- its ticks' gap, smoothed
-local hitFade = 0
 local smoothedGap = 0
 local sprintFade = 0
 local thirdAt = nil   -- the third-person crosshair's smoothed screen position
@@ -244,20 +244,17 @@ function Crosshair.Init()
 	right  = makeBar(gui, "Right")
 	dot    = makeBar(gui, "Dot")
 
-	-- Hit marker: four diagonal ticks. Separate frames so they can fade
-	-- independently of the crosshair itself.
-	hitTop    = makeBar(gui, "HitTL")
-	hitBottom = makeBar(gui, "HitTR")
-	hitLeft   = makeBar(gui, "HitBL")
-	hitRight  = makeBar(gui, "HitBR")
-
-	for _, f in ipairs({hitTop, hitBottom, hitLeft, hitRight}) do
-		f.Rotation = 45
-		f.BackgroundTransparency = 1
-		f.Outline.Transparency = 1
-	end
-	hitBottom.Rotation = -45
-	hitLeft.Rotation = -45
+	-- THE HIT MARKER, on a layer of its own over everything (a scope's
+	-- picture too), so it shows aimed down the sights, scoped, and with the
+	-- crosshair turned off.
+	hitGui = Instance.new("ScreenGui")
+	hitGui.Name = "HitMarker"
+	hitGui.ResetOnSpawn = false
+	hitGui.IgnoreGuiInset = true
+	hitGui.DisplayOrder = 52
+	hitGui.Enabled = false
+	hitGui.Parent = gui.Parent
+	for i = 1, 4 do hitBars[i] = makeBar(hitGui, "Hit" .. i) end
 
 	chargeBack = Instance.new("Frame")
 	chargeBack.Name = "Charge"
@@ -312,39 +309,54 @@ end
 -- PUBLIC
 --=====================================================================
 
--- healed: a healer's bolt mending an ally -- the marker shows green.
-local hitHealed = false
+-- THE HIT MARKER: an X of four ticks round the crosshair, and it moves.
+-- Each hit snaps it in from further out -- bigger the more the hit did, and
+-- bigger again for hits in a run -- tilted a touch, and it fades. White a
+-- hit, gold a headshot, red, bigger and turning a little a kill, green a
+-- heal (a healer's bolt mending an ally).
+local HIT_POP = 0.07   -- seconds it takes to snap in
 
--- THE HIT MARKER: four diagonal ticks round (cx, cy), fading.
-drawHit = function(cx, cy, gap, length, thickness, outlineThickness, deltaTime)
-	if hitFade > 0 then
-		hitFade = math.max(hitFade - deltaTime, 0)
-		local t = hitFade / (Config.cl_crosshairHitTime or 0.25)
-		local hitOffset = gap + length
-		local hitColour = hitHealed and Color3.fromRGB(110, 235, 130)
-			or Config.cl_crosshairHitColor or Color3.fromRGB(255, 60, 60)
+local function hitColourOf(kind)
+	if kind == "heal" then return Color3.fromRGB(110, 235, 130) end
+	if kind == "kill" then return Config.cl_crosshairKillColor or Color3.fromRGB(255, 60, 60) end
+	if kind == "head" then return Config.cl_crosshairHeadColor or Color3.fromRGB(255, 190, 60) end
+	return Config.cl_crosshairHitColor or Color3.new(1, 1, 1)
+end
 
-		local function placeHit(bar, dx, dy)
-			bar.Position = UDim2.fromOffset(cx + dx, cy + dy)
-			bar.Size = UDim2.fromOffset(thickness, length * 0.8)
-			bar.BackgroundColor3 = hitColour
-			bar.BackgroundTransparency = 1 - t
-			-- UIStroke has its own transparency; it does not follow the
-			-- frame's BackgroundTransparency.
-			bar.Outline.Transparency = 1 - t
-			bar.Outline.Thickness = outlineThickness
-		end
-
-		local d = hitOffset * 0.7
-		placeHit(hitTop,    -d, -d)
-		placeHit(hitBottom,  d, -d)
-		placeHit(hitLeft,   -d,  d)
-		placeHit(hitRight,   d,  d)
-	else
-		for _, f in ipairs({hitTop, hitBottom, hitLeft, hitRight}) do
-			f.BackgroundTransparency = 1
-			f.Outline.Transparency = 1
-		end
+local function drawHitMarker(cx, cy)
+	if not hitGui then return end
+	if not hit or Config.cl_crosshairHitMarker == false or not State.playerBody or State.menuOpen then
+		hitGui.Enabled = false
+		return
+	end
+	local age = os.clock() - hit.at
+	if age >= hit.life then
+		hit = nil
+		hitGui.Enabled = false
+		return
+	end
+	hitGui.Enabled = true
+	local size = math.max(tonumber(Config.cl_crosshairHitSize) or 1, 0.3) * hit.strength
+	local pop = 1 - math.clamp(age / HIT_POP, 0, 1)
+	pop = pop * pop                                   -- in fast, settling
+	local kill = hit.kind == "kill"
+	local inner = (6 + 11 * pop) * size               -- from further out, in
+	local length = (7 + 5 * pop) * size * (kill and 1.3 or 1)
+	local thickness = math.max(1.6 * size + (kill and 0.9 or 0), 1)
+	-- Solid, then fading over the last 60% of its life.
+	local fade = math.clamp((hit.life - age) / (hit.life * 0.6), 0, 1)
+	local colour = hitColourOf(hit.kind)
+	local spin = kill and (age / hit.life) * 14 or 0
+	for i, bar in ipairs(hitBars) do
+		local angle = math.rad(45 + 90 * (i - 1) + hit.tilt + spin)
+		local d = inner + length / 2
+		bar.Position = UDim2.fromOffset(cx + math.cos(angle) * d, cy + math.sin(angle) * d)
+		bar.Size = UDim2.fromOffset(length, thickness)
+		bar.Rotation = math.deg(angle)
+		bar.BackgroundColor3 = colour
+		bar.BackgroundTransparency = 1 - fade
+		bar.Outline.Transparency = 1 - fade * 0.85
+		bar.Outline.Thickness = 1
 	end
 end
 
@@ -362,7 +374,7 @@ local function drawAds(cx, cy, shown, deltaTime)
 		hideAds()
 		return
 	end
-	local colour = Config.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
+	local colour = Config.cl_crosshaircolor or Color3.new(1, 1, 1)
 	local alpha = 1 - (Config.cl_crosshairalpha or 1) * shown
 	local outline = 1 - shown
 	local px, py = math.floor(cx), math.floor(cy)
@@ -402,10 +414,30 @@ local function drawAds(cx, cy, shown, deltaTime)
 		tick.Visible = true
 	end
 end
-function Crosshair.HitMarker(healed)
+-- A confirmed hit (Bullets, from the server): { killed, headshot, damage,
+-- healed } -- or just `healed`, as it used to be called.
+function Crosshair.HitMarker(info)
 	if Config.cl_crosshairHitMarker == false then return end
-	hitFade = Config.cl_crosshairHitTime or 0.25
-	hitHealed = healed == true
+	if type(info) ~= "table" then info = { healed = info == true } end
+	local now = os.clock()
+	local kind = info.healed and "heal" or (info.killed and "kill") or (info.headshot and "head") or "hit"
+	-- A kill still showing is not turned back into a hit by the next round.
+	if hit and hit.kind == "kill" and kind ~= "kill" and now - hit.at < hit.life * 0.5 then kind = "kill" end
+	local damage = tonumber(info.damage)
+	local strength = damage and math.clamp(0.6 + damage / 120, 0.65, 1.4) or 0.85
+	if kind == "kill" then strength = math.max(strength, 1.25) end
+	if kind == "head" then strength = math.max(strength, 1.05) end
+	-- IN A RUN (another within a moment): each punches a little harder.
+	local run = (hit and now - hit.at < 0.35) and math.min((hit.run or 0) + 1, 4) or 0
+	local base = math.max(tonumber(Config.cl_crosshairHitTime) or 0.3, 0.05)
+	hit = {
+		at = now,
+		life = base * (kind == "kill" and 1.8 or 1),
+		strength = strength * (1 + run * 0.08),
+		kind = kind,
+		tilt = (math.random() - 0.5) * 10,
+		run = run,
+	}
 end
 
 --=====================================================================
@@ -456,6 +488,15 @@ end
 function Crosshair.Update(deltaTime)
 	if not gui then return end
 
+	-- The hit marker first, whatever the crosshair does (hidden, scoped, off):
+	-- round the middle, or where the third-person crosshair last was.
+	do
+		local view = cam.ViewportSize
+		local hx, hy = view.X / 2, view.Y / 2
+		if State.isThirdPerson and thirdAt then hx, hy = thirdAt.X, thirdAt.Y end
+		drawHitMarker(hx, hy)
+	end
+
 	-- The crosshair belongs to a weapon. In a car there is nothing to aim,
 	-- and a dot pinned to the middle of the screen while you are looking
 	-- through a corner is something in the way -- so it is off by default and
@@ -491,13 +532,8 @@ function Crosshair.Update(deltaTime)
 		updateStealth(cx, cy)
 		if aimed then
 			drawAds(cx, cy, scopeFade, deltaTime)
-			drawHit(cx, cy, 6, 5, 1, 1, deltaTime)
 		else
 			hideAds()
-			for _, f in ipairs({ hitTop, hitBottom, hitLeft, hitRight }) do
-				f.BackgroundTransparency = 1
-				f.Outline.Transparency = 1
-			end
 		end
 		return
 	end
@@ -534,7 +570,7 @@ function Crosshair.Update(deltaTime)
 	local thickness = math.max((Config.cl_crosshairthickness or 2) * scale, 1)
 	local length    = (Config.cl_crosshairsize or 7) * scale
 	local baseGap   = (Config.cl_crosshairgap or 4) * scale
-	local colour    = Config.cl_crosshaircolor or Color3.fromRGB(0, 255, 0)
+	local colour    = Config.cl_crosshaircolor or Color3.new(1, 1, 1)
 	local alpha     = 1 - (Config.cl_crosshairalpha or 1) * (1 - sprintFade) * (1 - scopeFade)
 
 	-- ---- gap ----
@@ -585,7 +621,6 @@ function Crosshair.Update(deltaTime)
 		place(bars[spec.name], spec)
 	end
 
-	drawHit(cx, cy, gap, length, thickness, outlineThickness, deltaTime)
 	if aimed and not State.isThirdPerson then
 		drawAds(math.floor(viewport.X / 2), math.floor(viewport.Y / 2), scopeFade, deltaTime)
 	else

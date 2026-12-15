@@ -342,7 +342,10 @@ local function onBulletFX(packet)
 
 	-- Server-confirmed hit. No shooter field on this packet.
 	if packet.hitmarker then
-		Crosshair.HitMarker(packet.healed == true)
+		Crosshair.HitMarker({
+			healed = packet.healed == true, killed = packet.killed == true,
+			headshot = packet.headshot == true, damage = tonumber(packet.damage),
+		})
 		return
 	end
 
