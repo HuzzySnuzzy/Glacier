@@ -5,9 +5,11 @@
 -- dark bar down the side of the screen, a big title in the menu's colour,
 -- white options with a coloured bar behind the one you are on, ON/OFF
 -- beside the toggles, and messages fed in at the bottom left as you use
--- it. Scrolled with the ARROW KEYS or the D-PAD; Right (or Enter, or A)
--- picks, Left (or Backspace, or B) goes back -- always, on every row: a
--- choice (game speed, the menu's colour) is a submenu of its values.
+-- it. Driven by the GAME'S OWN BUTTONS, which still do their own thing:
+-- aim scrolls up, fire down, use picks, melee goes back (and closes it from
+-- the first page); the arrow keys too (Right / Enter picks, Left /
+-- Backspace back). A choice (game speed, the menu's colour) is a submenu of
+-- its values.
 --
 -- OPENED WITH A COMBO, as those menus were: hold AIM and press MELEE (right
 -- mouse + V; L2 + R3) -- the quick melee is the knife. cl_modmenu_combo
@@ -484,7 +486,7 @@ local Mods, VISIONS, VISION_ORDER, setProMod = Effects.Mods, Effects.VISIONS, Ef
 local setUfo = Effects.setUfo
 
 -- The open state: its page stack, the keys it holds, where the list is scrolled.
-local menu = { isOpen = false, stack = {}, claims = {}, held = nil, repeatAt = 0, top = 1, visible = 8 }
+local menu = { isOpen = false, stack = {}, held = nil, repeatAt = 0, top = 1, visible = 8 }
 
 local Pages = require(script:WaitForChild("Pages"))({
 	ADMIN = ADMIN, BAD = BAD, COHOST = COHOST, COLOUR_ORDER = COLOUR_ORDER, COMBOS = COMBOS, COMBO_ORDER = COMBO_ORDER,
@@ -601,11 +603,16 @@ local function render()
 	ui.moreDown.Visible = menu.top + menu.visible - 1 < n
 	ui.moreUp.TextColor3, ui.moreDown.TextColor3 = colour, colour
 
-	local c = comboOf()
+	-- The game's own buttons, as those menus had them: whatever they are
+	-- bound to here.
+	local function key(cmd, fallback) return Input.KeyLabel(cmd, true) or fallback end
+	local use = Input.KeyLabel("+use", true) or Input.KeyLabel("+usereload", true) or "Use"
+	local line = ("%s ▲   %s ▼   %s Select   %s Back"):format(key("+attack2", "Aim"), key("+attack", "Fire"),
+		use, key("+melee", "Melee"))
 	if Input.UsingPad() then
-		ui.footer.Text = ("D-Pad ▲▼ Scroll   A / ► Select   B / ◄ Back\n%s + %s to close"):format(c[3], c[4])
+		ui.footer.Text = line .. "\nBack on the first page closes it"
 	else
-		ui.footer.Text = ("[↑][↓] Scroll   [→] Select   [←] Back\n%s + %s to close"):format(c[3], c[4])
+		ui.footer.Text = line .. "\nArrow keys work too · Back on the first page closes"
 	end
 end
 
@@ -663,33 +670,6 @@ local function pick()
 	render()
 end
 
--- While it is open the d-pad's own binds rest, and on a controller A and B
--- -- whatever is on them, a pack's too (Entropy's backpack is on d-pad up).
-local REST = { "+showscores", "drop", "thirdperson", "+lookatweapon" }
-local NAV_KEYS = { "dpadup", "dpaddown", "dpadleft", "dpadright", "up", "down", "left", "right",
-	"uparrow", "downarrow", "leftarrow", "rightarrow", "return", "enter", "backspace" }
-
-local function restingCommands()
-	local out, seen = {}, {}
-	local function add(cmd)
-		if type(cmd) == "string" and cmd ~= "" and not seen[cmd] then
-			seen[cmd] = true
-			table.insert(out, cmd)
-		end
-	end
-	for _, cmd in ipairs(REST) do add(cmd) end
-	local keys = table.clone(NAV_KEYS)
-	if Input.UsingPad() then
-		table.insert(keys, "buttona")
-		table.insert(keys, "buttonb")
-	end
-	for _, key in ipairs(keys) do
-		local ok, cmd = pcall(Input.GetBind, key)
-		if ok then add(cmd) end
-	end
-	return out
-end
-
 function menu.open()
 	if menu.isOpen then return end
 	if not allowed() then
@@ -700,7 +680,6 @@ function menu.open()
 	end
 	menu.isOpen = true
 	menu.stack = {}
-	for _, cmd in ipairs(restingCommands()) do table.insert(menu.claims, Input.Claim(cmd)) end
 	ui.hint.Visible = false
 	local shown, hidden = menu.place(false)
 	ui.panel.Visible = true
@@ -718,8 +697,6 @@ function menu.close()
 	if not menu.isOpen then return end
 	menu.isOpen = false
 	menu.held = nil
-	for _, release in ipairs(menu.claims) do pcall(release) end
-	table.clear(menu.claims)
 	ui.input.Visible = false
 	local _, hidden = menu.place(false)
 	if not animated() then
@@ -739,13 +716,19 @@ end
 -- INPUT
 --=====================================================================
 
+-- NOTHING IS TAKEN FROM THE GAME while it is open: it reads the game's own
+-- buttons, as those menus did, and they still do what they do -- aiming
+-- scrolls up and aims, firing scrolls down and fires, use picks and uses,
+-- melee goes back and swings. Jump, crouch and the rest just happen.
+local GAME_KEYS = {
+	["+attack2"] = "up", ["+attack"] = "down", ["+use"] = "select", ["+usereload"] = "select",
+	["+melee"] = "back",
+}
+-- And the arrow keys, which the game leaves free.
 local KEYS = {
 	[Enum.KeyCode.Up] = "up", [Enum.KeyCode.Down] = "down",
 	[Enum.KeyCode.Right] = "right", [Enum.KeyCode.Return] = "select", [Enum.KeyCode.KeypadEnter] = "select",
 	[Enum.KeyCode.Left] = "left", [Enum.KeyCode.Backspace] = "back",
-	[Enum.KeyCode.DPadUp] = "up", [Enum.KeyCode.DPadDown] = "down",
-	[Enum.KeyCode.DPadRight] = "right", [Enum.KeyCode.ButtonA] = "select",
-	[Enum.KeyCode.DPadLeft] = "left", [Enum.KeyCode.ButtonB] = "back",
 }
 
 -- Right always opens or picks; Left always goes back -- on every row.
@@ -780,11 +763,28 @@ UserInputService.InputEnded:Connect(function(input)
 	if menu.held and menu.held.key == input.KeyCode then menu.held = nil end
 end)
 
--- THE COMBO: the second key pressed while the first is held.
+-- THE COMBO: the second key pressed while the first is held. Open, the
+-- game's buttons drive it instead (GAME_KEYS) -- one handler, so the press
+-- that opens it is not also read as a step inside it.
 Input.ActionPressed.Event:Connect(function(cmd)
 	local combo = comboOf()
-	if cmd ~= combo[2] or not Input.IsDown(combo[1]) then return end
-	if not menu.isOpen and Input.IsModal() then return end
+	local isCombo = cmd == combo[2] and Input.IsDown(combo[1])
+	if menu.isOpen then
+		local what = GAME_KEYS[cmd]
+		if what then
+			press(what)
+			if what == "up" or what == "down" then
+				-- Held: it keeps going, a little slower than the arrows.
+				menu.held = { cmd = cmd, what = what, every = 0.12 }
+				menu.repeatAt = os.clock() + 0.4
+			end
+		elseif isCombo then
+			toggleMenu()
+		end
+		return
+	end
+	if not isCombo then return end
+	if Input.IsModal() then return end
 	-- With the menu not allowed here (no sv_cheats / sv_modmenu, or not
 	-- verified), aim + melee is only an aimed swing, and is left alone; the
 	-- other combos still say why the menu will not open.
@@ -805,8 +805,10 @@ RunService.RenderStepped:Connect(function()
 		feed(('<font color="%s">Mod menu closed: cheats are off.</font>'):format(BAD))
 		return
 	end
+	-- A game button held down (GAME_KEYS) scrolls until it is let go.
+	if menu.held and menu.held.cmd and not Input.IsDown(menu.held.cmd) then menu.held = nil end
 	if menu.held and os.clock() >= menu.repeatAt then
-		menu.repeatAt = os.clock() + 0.07
+		menu.repeatAt = os.clock() + (menu.held.every or 0.07)
 		press(menu.held.what)
 	end
 	-- Values change under it (the server answers, a mod goes on): kept current.

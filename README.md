@@ -860,12 +860,15 @@ toggles, what it did fed in at the bottom left, and "Welcome ... Status:
   swing. `cl_modmenu_combo` (or Settings > Developer > Mod menu) picks Aim
   + Inspect, Crouch + Inspect or Aim + Use instead; `modmenu` opens it from
   the console or a bind.
-- **Move about:** the arrow keys or the d-pad scroll (hold to keep going),
-  Right / Enter / A picks, Left / Backspace / B goes back -- on every row.
+- **Move about with the game's own buttons**, as those menus had it: **aim**
+  scrolls up, **fire** scrolls down (hold either to keep going), **use**
+  (E; Square / X on a controller) picks, **melee** (V; R3) goes back, and on
+  the first page closes it. The arrow keys work too (Right / Enter picks,
+  Left / Backspace goes back). Nothing is taken from the game while it is
+  open: aiming still aims, firing fires, melee swings, jump jumps -- you can
+  be seen jumping and knifing while you go through it.
   A choice (game speed, colour, side, combo) is a submenu with an entry for
-  each value, the one in use marked ●. You still move and look; whatever is
-  bound to those keys (a pack's backpack on d-pad up too) waits while it is
-  open.
+  each value, the one in use marked ●.
 
 **The host and verification.** Every session has a **host**
 (`Glacier.Host()`, `Glacier.IsHost(plr)`; workspace's `GlacierHost`): the
