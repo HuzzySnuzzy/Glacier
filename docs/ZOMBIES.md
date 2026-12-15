@@ -68,9 +68,12 @@ the same picture:
 - `sprites.png`: a 4x4 sheet of the particles (8 ice chips, 4 crystal
   slivers, an ember, a spark, a soft glow, a hex ring)
 
-Upload them (View > Asset Manager > Bulk Import) and paste the ids into
-`Systems/Zombies/LobbyArt`. Until then the one picture stands in for the
-three layers, with the rings, chips and embers still over it, and the
+They're uploaded, and their ids are in `Systems/Zombies/LobbyArt` (sky
+125738956720810, ice_back 138802143883054, ice_front 92801462694609, sprites
+102252819486805). To swap one, upload the new PNG (View > Asset Manager >
+Bulk Import) and paste its id there. Set an id to 0 to go without it: with
+any of the three layers missing, the one picture stands in for all three
+(the rings, chips and embers still over it); without the sprites, the
 particles are plain shapes and the engine's glare pictures. To draw them
 again: `python3 tools/art/zombies_backdrop.py --layer sky` (or `ice_back`,
 `ice_front`, `sprites`), then `node tools/art/render.js in.svg out.png`

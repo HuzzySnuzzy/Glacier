@@ -17,10 +17,10 @@
 -- Plain data (no Luau-only syntax).
 
 return {
-	sky = 0,        -- sky.png        space and the corrupted Earth (opaque)
-	iceBack = 0,    -- ice_back.png   the tall shards behind, and their glow
-	iceFront = 0,   -- ice_front.png  the shards in front, and the dark edges
-	sprites = 0,    -- sprites.png    the particles: a 4x4 sheet of 256px cells
+	sky = 125738956720810,        -- sky.png        space and the corrupted Earth (opaque)
+	iceBack = 138802143883054,    -- ice_back.png   the tall shards behind, and their glow
+	iceFront = 92801462694609,    -- ice_front.png  the shards in front, and the dark edges
+	sprites = 102252819486805,    -- sprites.png    the particles: a 4x4 sheet of 256px cells
 
 	-- The whole picture these were cut from: the layers (and the Earth's
 	-- rings) are only used while the lobby shows this one, so a lobby image of
