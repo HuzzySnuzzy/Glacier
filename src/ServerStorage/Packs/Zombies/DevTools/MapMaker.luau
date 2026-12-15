@@ -229,7 +229,9 @@ local function spawnFor(window, out, parent, made)
 	return spawn
 end
 
-function MapMaker.Window(ctx)
+-- `wall`: a wall window (Style "Wall") -- chunks of this wall instead of
+-- boards, broken through in the game.
+function MapMaker.Window(ctx, wall)
 	local hit = lookHit()
 	if not isWall(hit) then
 		ctx.setStatus("Look at a wall from inside, where the window goes", true)
@@ -253,14 +255,26 @@ function MapMaker.Window(ctx)
 		local window = block(freeName(parent, "Window"), size, CFrame.lookAt(centre, centre + out),
 			WINDOW_COLOUR, Enum.Material.WoodPlanks, parent)
 		window.Transparency = 0.6
+		if wall then
+			-- Looks like the wall here, half see-through so you can find it.
+			window.Material = hit.Instance.Material
+			window.MaterialVariant = hit.Instance.MaterialVariant
+			window.Color = hit.Instance.Color
+			window.Transparency = 0.4
+			window:SetAttribute("Style", "Wall")
+		end
 		CollectionService:AddTag(window, "ZombieWindow")
+		-- A player clip, as the game makes it: players and zombies stop,
+		-- rounds go through.
+		CollectionService:AddTag(window, "PlayerClip")
+		window:SetAttribute("PlayerClip", true)
 		window:SetAttribute("Boards", 6)
 		window:SetAttribute("Zone", state.zone)
 		table.insert(made, window)
 		spawnFor(window, out, parent, made)
 	end)
-	done(ctx, ok, why, made, "Put down a window, its spawn and the cover in front of the spawn (zone "
-		.. state.zone .. ")" .. note)
+	done(ctx, ok, why, made, "Put down a " .. (wall and "wall window (broken through)" or "window")
+		.. ", its spawn and the cover in front of the spawn (zone " .. state.zone .. ")" .. note)
 end
 
 function MapMaker.Door(ctx)
@@ -656,8 +670,10 @@ function MapMaker.Render(body, ctx, gunNames)
 	UI.Label(sec, "Barricades and doors: stand INSIDE and look at the wall. A plain block wall gets its gap cut for you.", { small = true, dim = true })
 	local r1 = UI.Row(sec)
 	UI.Button(r1, "Window here", function() MapMaker.Window(ctx) end, { width = 120 })
-	UI.Button(r1, "Spawn for window", function() MapMaker.MoreSpawn(ctx) end, { width = 130 })
-	UI.Button(r1, "Dig spawn", function() MapMaker.DigSpawn(ctx) end, { width = 100 })
+	UI.Button(r1, "Wall window", function() MapMaker.Window(ctx, true) end, { width = 110 })
+	local r1b = UI.Row(sec)
+	UI.Button(r1b, "Spawn for window", function() MapMaker.MoreSpawn(ctx) end, { width = 130 })
+	UI.Button(r1b, "Dig spawn", function() MapMaker.DigSpawn(ctx) end, { width = 100 })
 	local r2 = UI.Row(sec)
 	UI.Button(r2, "Door here", function() MapMaker.Door(ctx) end, { width = 120 })
 	UI.Label(r2, "opens", { width = UDim.new(0, 44) })

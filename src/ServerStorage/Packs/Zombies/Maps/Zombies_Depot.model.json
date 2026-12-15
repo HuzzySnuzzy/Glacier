@@ -1704,13 +1704,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Start"
+    "Zone": "Start",
+    "PlayerClip": true
    }
   },
   {
@@ -1963,13 +1965,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Start"
+    "Zone": "Start",
+    "PlayerClip": true
    }
   },
   {
@@ -2222,13 +2226,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Start"
+    "Zone": "Start",
+    "PlayerClip": true
    }
   },
   {
@@ -2481,13 +2487,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Start"
+    "Zone": "Start",
+    "PlayerClip": true
    }
   },
   {
@@ -4720,13 +4728,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Platform"
+    "Zone": "Platform",
+    "PlayerClip": true
    }
   },
   {
@@ -4979,13 +4989,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Platform"
+    "Zone": "Platform",
+    "PlayerClip": true
    }
   },
   {
@@ -5238,13 +5250,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Platform"
+    "Zone": "Platform",
+    "PlayerClip": true
    }
   },
   {
@@ -5497,13 +5511,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Platform"
+    "Zone": "Platform",
+    "PlayerClip": true
    }
   },
   {
@@ -7524,13 +7540,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Yard"
+    "Zone": "Yard",
+    "PlayerClip": true
    }
   },
   {
@@ -7783,13 +7801,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Yard"
+    "Zone": "Yard",
+    "PlayerClip": true
    }
   },
   {
@@ -8042,13 +8062,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Yard"
+    "Zone": "Yard",
+    "PlayerClip": true
    }
   },
   {
@@ -8301,13 +8323,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Yard"
+    "Zone": "Yard",
+    "PlayerClip": true
    }
   },
   {
@@ -10307,13 +10331,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Roundhouse"
+    "Zone": "Roundhouse",
+    "PlayerClip": true
    }
   },
   {
@@ -10566,13 +10592,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Roundhouse"
+    "Zone": "Roundhouse",
+    "PlayerClip": true
    }
   },
   {
@@ -12955,13 +12983,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Lake"
+    "Zone": "Lake",
+    "PlayerClip": true
    }
   },
   {
@@ -13214,13 +13244,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Lake"
+    "Zone": "Lake",
+    "PlayerClip": true
    }
   },
   {
@@ -13473,13 +13505,15 @@
     "Transparency": 0.6,
     "Tags": {
      "Tags": [
-      "ZombieWindow"
+      "ZombieWindow",
+      "PlayerClip"
      ]
     }
    },
    "attributes": {
     "Boards": 6,
-    "Zone": "Lake"
+    "Zone": "Lake",
+    "PlayerClip": true
    }
   },
   {

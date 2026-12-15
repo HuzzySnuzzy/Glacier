@@ -1412,11 +1412,15 @@ local function stepGlide(npc, dt)
 	local a = math.clamp(g.t / g.time, 0, 1)
 	npc.pos = g.from:Lerp(g.to, a)
 	npc.vel, npc.vy = Vector3.zero, 0
+	-- A climb faces the way it goes (API.Vault), turned quickly -- not
+	-- side-on, still looking at whatever it last looked at.
+	if g.face then turnToward(npc, npc.pos + g.face, dt, 900) end
 	if a >= 1 then
 		-- A climb in two legs (API.Vault: up onto a sill, then down).
 		if g.next then
 			local to = g.next
-			npc.gliding = { from = npc.pos, to = to, t = 0, time = g.nextTime or math.max((to - npc.pos).Magnitude / 8, 0.2) }
+			npc.gliding = { from = npc.pos, to = to, t = 0, face = g.face,
+				time = g.nextTime or math.max((to - npc.pos).Magnitude / 8, 0.2) }
 			return
 		end
 		npc.gliding = nil
@@ -2724,6 +2728,9 @@ function API.Vault(model, to, via, seconds)
 	else
 		npc.gliding = { from = npc.pos, to = landing, t = 0, time = total }
 	end
+	-- Facing the way over: from here to where it lands.
+	local across = flat(landing - npc.pos)
+	if across.Magnitude > 0.3 then npc.gliding.face = across.Unit end
 	pcall(oneShot, npc, "Vault")
 	-- THE CLIMB, posed on every screen (Player/BodyPose): leaning over the
 	-- sill, hands on it, a knee up, legs over, dropping down the other side

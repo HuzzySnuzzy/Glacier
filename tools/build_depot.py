@@ -190,7 +190,7 @@ def window(name, axis, fixed, at, zone, out):
     else:
         pos, size, normal, along = (fixed, mid, at), (1.2, tall, WIN_W), (out, 0), (0, 1)
     wname = "Window_" + name
-    part(wname, pos, size, WINDOW, "WoodPlanks", tags=["ZombieWindow"], attrs={"Boards": 6, "Zone": zone},
+    part(wname, pos, size, WINDOW, "WoodPlanks", tags=["ZombieWindow", "PlayerClip"], attrs={"Boards": 6, "Zone": zone, "PlayerClip": True},
          Transparency=0.6)
     wx, wz = pos[0], pos[2]
     sx, sz = wx + normal[0] * 16, wz + normal[1] * 16

@@ -196,7 +196,7 @@ local PERK_LIMIT = 4
 -- (The pack's own keys -- zombie_growl and the rest -- are its Sounds
 -- module's.)
 local SOUND = {
-	tear = "land", rebuild = "door_shut", buy = "zombies_purchase", deny = "door_locked",
+	tear = "land", crumble = "impact_concrete", rebuild = "door_shut", buy = "zombies_purchase", deny = "door_locked",
 	door = "zombies_door", power = "power_up", perk = "zombies_purchase",
 	growl = "zombie_growl", bite = "zombie_bite",
 }
@@ -629,6 +629,8 @@ local function windowFrame(part)
 end
 
 local function boardCFrame(w, i)
+	-- A wall window's chunks sit where setupWindow laid them.
+	if w.pieces then return w.pieces[i].cf end
 	local y = -w.height / 2 + (i - 0.5) * w.height / w.max
 	local tilt = math.rad(((i * 37) % 23) - 11)
 	-- On the inside face: +Z when its front (-Z) faces out, else -Z.
@@ -652,6 +654,63 @@ local function setupWindow(part)
 		boards = {}, up = 0, nextTear = 0,
 	}
 	w.frame, w.width, w.height, w.depth = windowFrame(part)
+	-- A WALL WINDOW (Style "Wall"): no boards. The hole is filled with
+	-- chunks of the wall round it -- its material and colour, found either
+	-- side of the hole -- broken out from the middle, so the zombie looks
+	-- to be breaking through the wall itself.
+	if string.lower(tostring(part:GetAttribute("Style") or "")) == "wall" then
+		local f = w.frame
+		local look = { material = part.Material, variant = part.MaterialVariant, color = part.Color,
+			depth = w.depth, z = 0 }
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { part }
+		for _, dir in ipairs({ f.RightVector * (w.width / 2 + 2), -f.RightVector * (w.width / 2 + 2),
+			f.UpVector * (w.height / 2 + 2), -f.UpVector * (w.height / 2 + 2) }) do
+			local hit = workspace:Raycast(part.Position, dir, params)
+			local wall = hit and hit.Instance
+			if wall and wall:IsA("BasePart") and wall.Transparency < 0.6
+				and not CollectionService:HasTag(wall, "ZombieWindow") then
+				-- As thick as that wall, and level with its faces.
+				local cf, size = wall.CFrame, wall.Size
+				local thick = math.abs(cf.RightVector:Dot(f.LookVector)) * size.X
+					+ math.abs(cf.UpVector:Dot(f.LookVector)) * size.Y
+					+ math.abs(cf.LookVector:Dot(f.LookVector)) * size.Z
+				look = { material = wall.Material, variant = wall.MaterialVariant, color = wall.Color,
+					depth = thick, z = (wall.Position - part.Position):Dot(-f.LookVector) }
+				if thick > 4 or thick < 0.2 then look.depth, look.z = w.depth, 0 end
+				break
+			end
+		end
+		w.look = look
+		-- Rows of two (one each for three or fewer), the joint moved along
+		-- a little each row, as bricks are laid.
+		local n = w.max
+		local rows = n <= 3 and n or math.ceil(n / 2)
+		local base, extra = math.floor(n / rows), n % rows
+		local rowH = w.height / rows
+		local punch = Vector3.new(0, -w.height / 2 + math.min(3.2, w.height * 0.6), 0)
+		local pieces = {}
+		for r = 1, rows do
+			local k = base + ((r <= extra) and 1 or 0)
+			local y = -w.height / 2 + (r - 0.5) * rowH
+			local split = 0.5 + ((r % 2 == 0) and 0.12 or -0.12)
+			for c = 1, k do
+				local x0, x1 = (c - 1) / k, c / k
+				if k == 2 then x0, x1 = (c == 1) and 0 or split, (c == 1) and split or 1 end
+				local centre = Vector3.new((-0.5 + (x0 + x1) / 2) * w.width, y, look.z)
+				table.insert(pieces, {
+					cf = f * CFrame.new(centre),
+					size = Vector3.new((x1 - x0) * w.width - 0.06, rowH - 0.06, math.max(look.depth - 0.04, 0.2)),
+					far = (centre - punch).Magnitude,
+				})
+			end
+		end
+		-- Torn from the last down (tearBoard), put back from the first up:
+		-- the last is nearest where it punches through, the first furthest.
+		table.sort(pieces, function(a, b) return a.far > b.far end)
+		w.pieces = pieces
+	end
 	-- WHICH SIDE IS OUT: the side its nearest zombie spawn is on -- with
 	-- none, the part's front (-Z) -- so a window turned any way round works.
 	-- (A dig spawn only if nothing else names or neighbours it: those are
@@ -681,8 +740,10 @@ local function setupWindow(part)
 	part.CanQuery = true
 	-- Soldiers see (and shoot) through it at what is outside.
 	CollectionService:AddTag(part, "SeeThrough")
-	-- Players and zombies stop at it; rounds go through (BulletPath).
+	-- A player clip: players and zombies stop at it, rounds go through
+	-- (BulletPath), and Dev Tools draws it with the other clips.
 	part:SetAttribute("PlayerClip", true)
+	CollectionService:AddTag(part, "PlayerClip")
 	local folder = Instance.new("Folder")
 	folder.Name = part.Name .. "_Boards"
 	folder.Parent = part.Parent
@@ -695,6 +756,11 @@ local function setupWindow(part)
 		b.Material = Enum.Material.WoodPlanks
 		b.Color = BOARD_COLOR
 		b.Size = Vector3.new(w.width + 0.8, math.min(0.8, w.height / w.max * 0.7), 0.25)
+		if w.pieces then
+			b.Name = "Chunk"
+			b.Material, b.MaterialVariant, b.Color = w.look.material, w.look.variant, w.look.color
+			b.Size = w.pieces[i].size
+		end
 		b.CFrame = boardCFrame(w, i)
 		b.Parent = folder
 		w.boards[i] = { part = b, up = true }
@@ -717,6 +783,34 @@ local function tearBoard(w)
 		if b.up then
 			b.up = false
 			w.up -= 1
+			if w.pieces then
+				-- KNOCKED THROUGH: gone from the wall, falling into the room
+				-- as rubble that fades after a moment.
+				local cf, size = b.part.CFrame, b.part.Size
+				b.part.Transparency = 1
+				for _ = 1, 4 do
+					local c = Instance.new("Part")
+					c.Name = "Rubble"
+					c.Material, c.MaterialVariant, c.Color = b.part.Material, b.part.MaterialVariant, b.part.Color
+					c.Size = Vector3.new(size.X * (0.2 + math.random() * 0.25), size.Y * (0.35 + math.random() * 0.4),
+						size.Z * (0.35 + math.random() * 0.4))
+					c.CFrame = cf * CFrame.new((math.random() - 0.5) * size.X * 0.6, (math.random() - 0.5) * size.Y * 0.4, 0)
+						* CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+					-- Nothing walks or shoots into it: it only falls.
+					c.CanQuery, c.CanTouch = false, false
+					pcall(function() c.CollisionGroup = "GlacierDrops" end)
+					c.Parent = w.folder
+					c.AssemblyLinearVelocity = -w.out * (5 + math.random() * 7) + Vector3.new(0, 2 + math.random() * 4, 0)
+						+ w.frame.RightVector * (math.random() - 0.5) * 6
+					c.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16
+					TweenService:Create(c, TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 2.2),
+						{ Transparency = 1 }):Play()
+					GameClock.Delay(2.9, function() c:Destroy() end)
+				end
+				sound(SOUND.crumble, w.part.Position)
+				setWindowSolid(w)
+				return true
+			end
 			local goal = b.part.CFrame + w.out * 3 + Vector3.new(0, -1.5, 0)
 			TweenService:Create(b.part, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 				{ CFrame = goal * CFrame.Angles(math.rad(60), 0, math.rad(40)), Transparency = 1 }):Play()
@@ -733,7 +827,8 @@ local function rebuildBoard(w, i)
 	if not b or b.up then return false end
 	b.up = true
 	w.up += 1
-	b.part.CFrame = boardCFrame(w, i) + w.out * 2
+	-- A board from outside; a wall's chunk pushed back in from the room.
+	b.part.CFrame = boardCFrame(w, i) + (w.pieces and -w.out * 1.5 or w.out * 2)
 	b.part.Transparency = 0
 	TweenService:Create(b.part, TweenInfo.new(0.2), { CFrame = boardCFrame(w, i) }):Play()
 	sound(SOUND.rebuild, w.part.Position)

@@ -314,7 +314,8 @@ target it searches where they were last seen for `memory` seconds.
   `Glacier.OrderNPC(model, nil)` hands it back to its own mind.
   `Glacier.NPCArrived(model)` says whether it got there, and when.
 - `Glacier.VaultNPC(model, to, via, seconds)` climbs it over to `to` by way
-  of `via` (up onto a sill, then down), whatever is in the way. It plays
+  of `via` (up onto a sill, then down), whatever is in the way, turning to
+  face the way it climbs. It plays
   the kind's `Vault` animation if it has one, and clears any order. Every
   screen also poses the climb itself (Player/BodyPose's `Climb` act): the
   body leans over the sill, hands on it, a knee comes up, the legs go over

@@ -588,6 +588,22 @@ and spawns again. A map with no windows has zombies come straight for you.
 Boards go across the window part's widest side and up its tallest, however
 the part is turned, so a window rotated a quarter turn is boarded properly.
 
+A zombie climbing in turns to face the way it climbs: from where it
+stands, over the sill, to where it lands.
+
+**Windows are player clips.** Each window part carries the `PlayerClip`
+attribute and tag: players and zombies stop at it, rounds go through it,
+and Dev Tools' debug view draws it with the other clips. The game adds both
+when the match starts, so a window placed by hand works without them. (It is
+not a `PlayerOnlyClip`: zombies would then walk straight through.)
+
+**Wall windows** (`Style` = `Wall`): no boards. The gap is filled with
+chunks of the wall beside it -- its material and colour, found either side
+of the hole, as thick as that wall -- laid in rows of two like bricks.
+`Boards` says how many chunks. Zombies knock them through from the middle
+out, each one falling into the room as rubble that fades; players put them
+back from the outside in, the same way as boards, for the same points.
+
 ## Making a map
 
 **The quick way: Dev Tools > Hooks > Zombies > Make a map** (the pack's
@@ -605,6 +621,8 @@ Ctrl+Z:
   plain block part, the window's gap is cut out of it for you (it is split
   round the gap, keeping its look). The window fills the gap, its zombie
   spawn goes 16 studs outside it, behind a cover wall it comes round.
+  **Wall window** does the same as a wall window (`Style` = `Wall`): the
+  window part takes the wall's look, so you can see what it will be.
   **Spawn for window** adds another spawn for the window selected.
 - **Door here**: the same with a door's gap. Set what it costs and the
   zone it **opens** first.
@@ -631,7 +649,7 @@ these tags with its attributes (the pack's `MapTags`):
 |---|---|---|
 | `spawn_any` | where players come in (the engine's) | |
 | `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; with a `Window`, then to that window; without, straight for you) |
-| `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside | `Boards` (6), `Zone` |
+| `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside. A player clip | `Boards` (6), `Style` (empty: boards; `Wall`: chunks of the wall), `Zone` |
 | `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost` |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it) |
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
