@@ -215,6 +215,24 @@ function LootSource.Render(d)
 	w("\t\t},")
 	w("\t},")
 	w("")
+	-- THE STARTING WEAPON: a gun's module name, or several with commas (the
+	-- first installed). A map's own over that.
+	local start = type(d.start) == "table" and d.start or {}
+	w("\t-- THE STARTING WEAPON everyone starts each life with, and the companion")
+	w("\t-- soldiers too: a gun's module name, or several with commas (the first")
+	w("\t-- installed). A map's own (its name, with or without \"Zombies_\") over")
+	w("\t-- that. None of them installed: sv_zombies_start_weapon.")
+	w("\tstart = {")
+	w(("\t\tdefault = %s,"):format(lit(tostring(start.default or ""))))
+	w("\t\tmaps = {")
+	local startMaps = type(start.maps) == "table" and start.maps or {}
+	for _, k in ipairs(sortedKeys(startMaps)) do
+		local v = startMaps[k]
+		if type(v) == "string" and v ~= "" then w(("\t\t\t%s = %s,"):format(keyText(k), lit(v))) end
+	end
+	w("\t\t},")
+	w("\t},")
+	w("")
 	local icons = type(d.icons) == "table" and d.icons or {}
 	local perkIcons = type(icons.perks) == "table" and icons.perks or {}
 	local itemIcons = type(icons.items) == "table" and icons.items or {}

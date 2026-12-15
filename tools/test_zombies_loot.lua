@@ -1,7 +1,8 @@
 -- tools/test_zombies_loot.lua: the Zombies pack's DevTools/LootSource -- its Loot
 -- module as Dev Tools' Zombies tab writes it -- outside Roblox: the shipped
 -- Loot read, written, and read back unchanged; then edited (crate weights,
--- an upgrade of its own, power-ups off, their looks) and read back as edited. Run by
+-- an upgrade of its own, power-ups off, their looks, the starting weapon) and
+-- read back as edited. Run by
 -- tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_zombies_loot.lua <repo root>
@@ -68,6 +69,7 @@ loot.powerups.looks.onehit = { mesh = "111", colour = { 10, 20, 30 } }
 loot.powerups.looks.blast = { colour = { 200, 100, 0 } }
 loot.powerups.glow = { 0, 128, 255 }
 loot.powerups.size = 3.5
+loot.start = { default = "M1911", maps = { Depot = "USP, glock", ["Old Mill"] = "Colt Python" } }
 local edited = readBack(LootSource.Render(loot))
 check(edited ~= nil, "the edited Loot loads")
 if edited then
@@ -83,6 +85,9 @@ if edited then
 	check(edited.powerups.looks.onehit.mesh == "111" and edited.powerups.looks.onehit.colour[3] == 30, "a power-up's mesh and colour are kept")
 	check(edited.powerups.looks.blast.mesh == nil and edited.powerups.looks.blast.colour[1] == 200, "a power-up with only a colour keeps it, and no mesh")
 	check(edited.powerups.glow[3] == 255 and edited.powerups.size == 3.5, "the glow and size are kept")
+	check(edited.start.default == "M1911", "the starting weapon is kept")
+	check(edited.start.maps.Depot == "USP, glock" and edited.start.maps["Old Mill"] == "Colt Python",
+		"a map's own starting weapons are kept, a list and a name with a space")
 end
 
 -- The pack's Sounds, as the tab writes it: read back the same, the

@@ -436,6 +436,13 @@ kind: up again where they fell.)
   Knife. **A knife on a wall buy** (a wall buy whose `Weapon` is a melee
   weapon) changes yours instead of taking a gun slot -- no ammo to buy --
   until you are out; you start the next life with the map's again.
+- **The starting weapon.** Loot's `start.default` is the gun everyone (and
+  every companion soldier) starts each life with: **M1911** as shipped. It
+  can be a gun's module name or several with commas, and the first one
+  installed is used. `start.maps` gives a map its own over that. If none of
+  them is installed, `sv_zombies_start_weapon` (glock, USP) is used.
+  Dev Tools: Hooks > Zombies > Starting weapon, which also says whether
+  each one is installed.
 - **The Upgrader** (5000, needs the power). Hold use with a gun in your
   hands: it takes the gun, works on it for 4 seconds, and hands back the
   upgraded one in the same slot, full. Upgraded means one of two things:
@@ -933,7 +940,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_power_start` | false | the power on from the start, with no switch to find |
 | `sv_zombies_egg_progress` | true | the easter egg says "Something has changed (2 / 6)" as each step is done |
 | `sv_zombies_start_points` | 500 | |
-| `sv_zombies_start_weapon` | glock,USP | the first of these that is installed |
+| `sv_zombies_start_weapon` | glock,USP | if none of Loot's starting weapons (M1911) is installed: the first of these that is |
 | `sv_zombies_break` | 12 | seconds between rounds |
 | `sv_zombies_max_alive` | 24 | zombies on the map at once (the engine's `sv_npc_max` caps it too) |
 | `sv_zombies_regen` | true | health back after a few seconds unhurt |

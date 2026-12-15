@@ -106,7 +106,7 @@ local Zombies = { Name = "Zombies",
 local FLAG = Config.FCVAR.REPLICATED
 Config.Define("sv_zombies_map", "Zombies_Depot", FLAG)          -- loaded when the current map has no zombie spawns
 Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each player starts with
-Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- the first of these that is installed
+Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- with none of Loot's start installed: the first of these that is
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
 Config.Define("sv_zombies_hidden_spawns", true, FLAG)            -- a zombie only comes in at a spawn no player can see; 0: any of them
@@ -507,10 +507,24 @@ local function slotOfClass(plr, class)
 	return nil
 end
 
+-- THE STARTING WEAPON (Loot's start): this map's own, else every map's
+-- (M1911); with none of those installed, sv_zombies_start_weapon. Each a gun's
+-- name, or several with commas: the first installed.
 local function startWeapon()
-	for name in string.gmatch(tostring(Config.Get("sv_zombies_start_weapon") or ""), "[^,%s]+") do
-		local class = ItemRegistry.Class(name)
-		if class then return class end
+	local start = type(LOOT.start) == "table" and LOOT.start or {}
+	local lists = {}
+	local here = string.lower(tostring(m and m.mapName or ""))
+	for key, v in pairs(type(start.maps) == "table" and start.maps or {}) do
+		local k = string.lower(tostring(key))
+		if type(v) == "string" and v ~= "" and (k == here or "zombies_" .. k == here) then table.insert(lists, v) end
+	end
+	table.insert(lists, tostring(start.default or ""))
+	table.insert(lists, tostring(Config.Get("sv_zombies_start_weapon") or ""))
+	for _, list in ipairs(lists) do
+		for name in string.gmatch(list, "[^,%s]+") do
+			local class = ItemRegistry.Class(name)
+			if class then return class end
+		end
 	end
 	return nil
 end
@@ -611,7 +625,7 @@ local function kit(plr)
 	if class then
 		giveGun(plr, class)
 	else
-		event(plr, "note", "No starting pistol is installed (sv_zombies_start_weapon)")
+		event(plr, "note", "No starting weapon is installed (Loot's start, or sv_zombies_start_weapon)")
 	end
 	topUpGrenades(plr)
 	pcall(G.PushInventory, plr)
@@ -1128,12 +1142,14 @@ local function defineKinds()
 		},
 		faction = "human",
 		hunts = { "zombie" },
-		-- The starting pistols (sv_zombies_start_weapon): one spawned by
-		-- hand comes armed, as the mode's own does.
+		-- The starting weapons (Loot's start, then sv_zombies_start_weapon):
+		-- one spawned by hand comes armed, as the mode's own do (theirs is
+		-- the map's own: startWeapon).
 		weapons = (function()
 			local list = {}
-			for name in string.gmatch(tostring(Config.Get("sv_zombies_start_weapon") or ""), "[^,%s]+") do
-				table.insert(list, name)
+			local start = type(LOOT.start) == "table" and LOOT.start or {}
+			for _, text in ipairs({ tostring(start.default or ""), tostring(Config.Get("sv_zombies_start_weapon") or "") }) do
+				for name in string.gmatch(text, "[^,%s]+") do table.insert(list, name) end
 			end
 			return list
 		end)(),

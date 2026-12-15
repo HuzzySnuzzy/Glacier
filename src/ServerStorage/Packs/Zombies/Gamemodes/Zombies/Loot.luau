@@ -84,6 +84,16 @@ return {
 		},
 	},
 
+	-- THE STARTING WEAPON everyone starts each life with, and the companion
+	-- soldiers too: a gun's module name, or several with commas (the first
+	-- installed). A map's own (its name, with or without "Zombies_") over
+	-- that. None of them installed: sv_zombies_start_weapon.
+	start = {
+		default = "M1911",
+		maps = {
+		},
+	},
+
 	-- What the HUD shows for each perk, and for each thing the easter egg has
 	-- you carry (a ZombieEgg part's Gives): an image id. Blank: its initials
 	-- on its colour.

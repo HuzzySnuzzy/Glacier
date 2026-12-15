@@ -208,6 +208,9 @@ local function reload()
 		d.knife = type(d.knife) == "table" and d.knife or {}
 		d.knife.default = type(d.knife.default) == "string" and d.knife.default or ""
 		d.knife.maps = type(d.knife.maps) == "table" and d.knife.maps or {}
+		d.start = type(d.start) == "table" and d.start or {}
+		d.start.default = type(d.start.default) == "string" and d.start.default or ""
+		d.start.maps = type(d.start.maps) == "table" and d.start.maps or {}
 	end
 	-- The pack's own sound keys (Sounds), where an upgraded gun's shot is.
 	state.soundsModule = state.pack and state.pack:FindFirstChild("Sounds")
@@ -727,6 +730,38 @@ function ZombiesTab.Render(body, ctx)
 	end
 	if #knives == 0 then
 		UI.Label(kn, "No melee weapon (slot = \"melee\") is installed: the built-in knife is used.", { small = true, dim = true })
+	end
+
+	-- ---- the starting weapon ----
+	local sw = UI.Section(body, "Starting weapon", true)
+	UI.Label(sw, "The gun everyone starts each life with, and the companion soldiers too. A gun's name (M1911), or several with commas: the first one installed. A map's own is over every map's; blank uses every map's. None installed: sv_zombies_start_weapon (glock, USP).", { small = true, dim = true })
+	local installed = {}
+	for _, g in ipairs(state.guns or {}) do installed[string.lower(g.name)] = true end
+	local function startRow(label, current, set, placeholder)
+		local row = UI.Row(sw)
+		UI.Label(row, label, { width = UDim.new(0, 110), small = true })
+		local box = UI.TextBox(row, placeholder, UDim.new(0, 160))
+		box.Text = current
+		box.FocusLost:Connect(function()
+			local typed = string.gsub(string.gsub(box.Text, "^%s+", ""), "%s+$", "")
+			set(typed)
+			changed(ctx)
+		end)
+		-- Whether any of it is installed here.
+		if current ~= "" then
+			local found = false
+			for name in string.gmatch(current, "[^,%s]+") do
+				if installed[string.lower(name)] then found = true end
+			end
+			UI.Label(row, found and "installed" or "not installed here", { small = true, dim = found })
+		end
+	end
+	startRow("Every map", d.start.default, function(v) d.start.default = v end, "M1911")
+	for _, short in ipairs(zmaps) do
+		local key = entryKey(d.start.maps, short)
+		startRow(short, tostring(d.start.maps[key] or ""), function(v)
+			if v == "" then d.start.maps[key] = nil else d.start.maps[key] = v end
+		end, "(every map's)")
 	end
 
 	local sp = UI.Section(body, "Special weapons", true)
