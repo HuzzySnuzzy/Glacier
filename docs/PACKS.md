@@ -301,11 +301,16 @@ comes first.
    the weapon in the right hand, joined by the `WeaponGrip` Motor6D the game
    builds (C0 the arm's `RightGripAttachment`, C1 the handle's
    `GripAttachment`), and the camera moves to where the game's eyes are.
-   A weapon with no grip yet is left loose near the hand and selected: move
-   it where the hand should hold it and press **Lock grip here**. That
-   becomes a `GripAttachment` on the handle -- on the rig's copy and on the
-   weapon's own model, so the game holds it there too. **Move weapon**
-   frees it again.
+   A weapon with no grip yet is left loose near the hand and selected, with
+   **both arms held out ahead** the way a gun is held, so it is easy to put
+   in the hand: move it where the hand should hold it and press **Lock grip
+   here**. That becomes a `GripAttachment` on the handle -- on the rig's
+   copy and on the weapon's own model, so the game holds it there too --
+   and the arms go back down with the weapon in hand. The grip is the
+   hand's (the weapon against the arm's `RightGripAttachment`), so the arms
+   being raised changes nothing about it, and the shoulders are put back
+   exactly as they were before you animate. **Move weapon** frees it again
+   (the arms out ahead once more).
    Applying step 1 again later remakes the rig's copy from the weapon,
    held as before.
 3. Animation Editor (Avatar tab), click the rig, animate the arms and the

@@ -900,7 +900,7 @@ end
 local HOW = {
 	attachment = "held at its GripAttachment, as in game",
 	module = "held at the module's grip, as in game",
-	placed = "it has no grip yet -- move the weapon (selected) into the hand, then press Lock grip",
+	placed = "it has no grip yet -- the arms are out ahead: move the weapon (selected) into the right hand, then press Lock grip (the arms go back down, the grip as you set it)",
 }
 
 local function animateSection(body, ctx, stats)
@@ -955,7 +955,7 @@ local function animateSection(body, ctx, stats)
 	if locked then
 		UI.Button(row, "Move weapon", function()
 			local ok, why = AnimRig.Unlock(rig)
-			ctx.setStatus(ok and "Loose -- move the weapon (selected), then Lock grip" or tostring(why), not ok)
+			ctx.setStatus(ok and "Loose, the arms out ahead -- move the weapon (selected), then Lock grip" or tostring(why), not ok)
 			ctx.rebuild()
 		end, { width = 110 })
 	else

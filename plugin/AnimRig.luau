@@ -14,6 +14,13 @@
 --              RightGripAttachment, C1 the GripAttachment). What you animate
 --              against is what you get in game.
 --   Unlock     the weapon loose again, to be moved.
+--   HANDS FORWARD: while the weapon is loose (built with no grip yet, or
+--              unlocked) both arms point straight ahead, the way a gun is
+--              held, so it is easy to put in the hand. LockGrip saves the
+--              grip first -- it is the HAND's (the weapon against the arm's
+--              RightGripAttachment), so where the arm points changes
+--              nothing about it -- then puts the shoulders back exactly
+--              (their own C0), before anything is animated.
 --   Eyes       the Studio camera where the game's camera is for these arms.
 --   Rig        which of the weapon's parts the Animation Editor can move:
 --              Motor6Ds from its root where they sit, welds for the rest,
@@ -86,6 +93,47 @@ end
 local function sourceOf(rig)
 	local v = rig:FindFirstChild("Source")
 	return v and v:IsA("ObjectValue") and v.Value or nil
+end
+
+-- HANDS FORWARD (above): each shoulder turned about its own axis so the arm
+-- points ahead; its C0 as it was kept on the joint (REST_C0) to be put back.
+local RAISE = { ["Right Shoulder"] = math.rad(90), ["Left Shoulder"] = math.rad(-90) }
+local REST_C0 = "AnimRigRestC0"
+
+local function shoulders(rig)
+	local out = {}
+	local torso = rig:FindFirstChild("Torso")
+	if not torso then return out end
+	for name, angle in pairs(RAISE) do
+		local joint = torso:FindFirstChild(name)
+		if joint and joint:IsA("Motor6D") then table.insert(out, { joint = joint, angle = angle }) end
+	end
+	return out
+end
+
+local function raiseArms(rig)
+	for _, s in ipairs(shoulders(rig)) do
+		if typeof(s.joint:GetAttribute(REST_C0)) ~= "CFrame" then
+			s.joint:SetAttribute(REST_C0, s.joint.C0)
+			s.joint.C0 = s.joint.C0 * CFrame.Angles(0, 0, s.angle)
+		end
+	end
+end
+
+local function lowerArms(rig)
+	for _, s in ipairs(shoulders(rig)) do
+		local rest = s.joint:GetAttribute(REST_C0)
+		if typeof(rest) == "CFrame" then
+			s.joint.C0 = rest
+			s.joint:SetAttribute(REST_C0, nil)
+		end
+	end
+end
+
+-- Where a limb is for its joint as it stands now (the joint's sum, not the
+-- part's CFrame, which Studio may not have moved yet this frame).
+local function limbCFrame(joint)
+	return joint.Part0.CFrame * joint.C0 * joint.C1:Inverse()
 end
 
 local function armGrip(rig)
@@ -274,10 +322,16 @@ function AnimRig.Build(model, stats)
 			if not okHold then error(holdWhy, 0) end
 		else
 			-- Not held anywhere yet: where the game would put a weapon it
-			-- has no grip for, anchored, to be moved into the hand.
+			-- has no grip for, anchored, to be moved into the hand -- the
+			-- arms out ahead to put it in.
 			how = "placed"
+			raiseArms(rig)
+			local armCF = arm.CFrame
+			for _, s in ipairs(shoulders(rig)) do
+				if s.joint.Part1 == arm then armCF = limbCFrame(s.joint) end
+			end
 			local guess = WeaponPreview.GripC1(nil, handle, armAtt.CFrame, true)
-			local handleCF = arm.CFrame * armAtt.CFrame * guess:Inverse()
+			local handleCF = armCF * armAtt.CFrame * guess:Inverse()
 			weapon:PivotTo(handleCF * handle.CFrame:ToObjectSpace(weapon:GetPivot()))
 		end
 		result = rig
@@ -322,6 +376,8 @@ function AnimRig.LockGrip(rig)
 		end
 		local okHold, why = hold(rig, weapon, handle, c1)
 		if not okHold then error(why, 0) end
+		-- Held now: the arms back as they were, the weapon with them.
+		lowerArms(rig)
 	end)
 	if not ok then return false, err end
 	return true, note
@@ -331,7 +387,25 @@ function AnimRig.Unlock(rig)
 	local weapon = rig and weaponIn(rig)
 	if not weapon then return false, "the rig has lost its weapon" end
 	local ok, err = History.Record("Glacier: free the weapon in " .. rig.Name, function()
+		-- Held as it is, the arms go out ahead (the weapon with them), then
+		-- it is let go there, to be moved. Where the hand will be is worked
+		-- out from the joints, not read off the parts: Studio may not have
+		-- moved them yet this frame.
+		local handle = handleOf(weapon)
+		local arm = rig:FindFirstChild(ARM)
+		local grip = arm and arm:FindFirstChild(JOINT)
+		raiseArms(rig)
+		local handleAt = nil
+		if handle and grip and grip:IsA("Motor6D") then
+			for _, sh in ipairs(shoulders(rig)) do
+				if sh.joint.Part1 == arm then
+					handleAt = limbCFrame(sh.joint) * grip.C0 * grip.C1:Inverse()
+				end
+			end
+		end
+		local offset = handle and handle.CFrame:ToObjectSpace(weapon:GetPivot())
 		loosen(rig, weapon)
+		if handleAt and offset then weapon:PivotTo(handleAt * offset) end
 	end)
 	if not ok then return false, err end
 	Selection:Set({ weapon })
