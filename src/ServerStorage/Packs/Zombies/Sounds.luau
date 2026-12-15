@@ -9,7 +9,8 @@
 -- The rest are the mode's: zombie_growl (each zombie now and then),
 -- zombie_bite (a zombie's hit, and its swipe through a window), and the
 -- round start (on every screen), a purchase (anything bought) and a door's
--- debris clearing. `speed` is the playback speed, `eq` an equalizer's gains
+-- debris clearing; zombies_egg, the easter egg's (a part of it done, a
+-- hidden song's egg found). `speed` is the playback speed, `eq` an equalizer's gains
 -- in dB, as Studio's PlaybackSpeed and EqualizerSoundEffect.
 return {
 	fire_upgraded = { ids = { "rbxassetid://10998895498" }, volume = 0.85, range = 300 },
@@ -17,6 +18,7 @@ return {
 	zombie_bite = { ids = { "rbxassetid://186580721", "rbxassetid://79777687180289", "rbxassetid://117770793603412" }, volume = 0.9, range = 60 },
 	zombies_round_start = { ids = { "rbxassetid://1838029764" }, volume = 0.8, range = 1 },
 	zombies_purchase = { ids = { "rbxassetid://87123900728301" }, volume = 0.8, range = 50 },
+	zombies_egg = { ids = { "rbxassetid://91344957998781" }, volume = 0.9, range = 70 },
 	zombies_door = { ids = { "rbxassetid://73307031750307" }, volume = 0.9, range = 90, speed = 0.35,
 		eq = { low = -8.9, mid = 0, high = 0 } },
 }

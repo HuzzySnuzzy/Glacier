@@ -66,6 +66,8 @@ local Upgrader = require(script:WaitForChild("Upgrader"))
 local Machinery = {
 	Traps = require(script:WaitForChild("Traps")),
 	Teleporter = require(script:WaitForChild("Teleporter")),
+	-- And the hidden song (find its eggs: a song for everyone).
+	Song = require(script:WaitForChild("Song")),
 }
 
 -- Loot: plain data (Dev Tools' Hooks tab (Zombies) writes it). Read once.
@@ -3142,6 +3144,7 @@ local function resetMatch()
 	if m.upgrader then m.upgrader:Reset() end
 	if m.traps then m.traps:Reset() end
 	if m.teleporter then m.teleporter:Reset() end
+	if m.song then m.song:Reset() end
 	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 end
 
@@ -3808,6 +3811,8 @@ local function run(gen)
 	if okT then m.traps = traps:Any() and traps or nil else warn("[Zombies] the traps did not set up: " .. tostring(traps)) end
 	local okTp, tele = pcall(Machinery.Teleporter.new, map, EXTRA_ENV)
 	if okTp then m.teleporter = tele:Any() and tele or nil else warn("[Zombies] the teleporter did not set up: " .. tostring(tele)) end
+	local okSong, song = pcall(Machinery.Song.new, map, EXTRA_ENV)
+	if okSong then m.song = song:Any() and song or nil else warn("[Zombies] the hidden song did not set up: " .. tostring(song)) end
 	publish("ZombiesActive", true)
 	publish("ZombiesHasPower", m.hasPower)
 	publishState()
@@ -3889,6 +3894,7 @@ local function onUsed(plr, inst)
 	if m.upgrader and m.upgrader:OnUsed(plr, inst) then return end
 	if m.traps and m.traps:OnUsed(plr, inst) then return end
 	if m.teleporter and m.teleporter:OnUsed(plr, inst) then return end
+	if m.song and m.song:OnUsed(plr, inst) then return end
 
 	local w = m.windows[inst]
 	if w then
@@ -4587,6 +4593,7 @@ function Zombies.Stop()
 		if m.crate then pcall(m.crate.Clear, m.crate) end
 		if m.traps then pcall(m.traps.Reset, m.traps) end
 		if m.teleporter then pcall(m.teleporter.Reset, m.teleporter) end
+		if m.song then pcall(m.song.Reset, m.song) end
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
 			w.part.CanCollide = true

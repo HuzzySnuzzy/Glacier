@@ -38,6 +38,14 @@ return {
 		},
 	},
 	{
+		name = "ZombieSongEgg",
+		label = "Song egg (hidden)",
+		help = "One of a map's hidden song eggs (three, as a rule). Hold use on it -- no prompt or outline shows: players have to find it -- for the easter egg sound; the last one found plays the map's song for everyone (the map model's Song attribute, an asset id; else the default). Back for each new game.",
+		system = "Zombies",
+		classes = { "BasePart", "Model" },
+		attributes = {},
+	},
+	{
 		name = "ZombieWallBuy",
 		label = "Wall buy",
 		help = "A gun on the wall: buy it, or ammo for it once you have it.",

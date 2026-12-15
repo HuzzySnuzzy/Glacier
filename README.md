@@ -684,6 +684,9 @@ Each can be turned off in Settings > Audio (`snd_delay`, `snd_raytrace`,
 `snd_reverb`, `snd_distant`). Roblox's own acoustic simulation
 (`snd_acousticSim`) stays off for world sounds while `snd_raytrace` is on.
 
+Music (a mode's title songs, a map's hidden song) has its own slider,
+Settings > Audio > Music (`snd_music`, 0 to 1), on top of the master volume.
+
 ## Explosions
 
 `Glacier.Explode(position, opts)` (server; `Glacier1/Explosions`) sets one

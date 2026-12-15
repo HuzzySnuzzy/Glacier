@@ -524,6 +524,11 @@ for colour, order, pos, size, color in (
 ):
     part("EggLight_" + colour, pos, size, color, "Glass", tags=["ZombieEgg"],
          attrs={"Step": 6, "Action": "knife", "Order": order}, CanCollide=True, CastShadow=False)
+# THE HIDDEN SONG: three small boxes tucked away; hold use on each (no
+# prompt shows), the third plays the map's song (Gamemodes/Zombies/Song).
+for name, pos in (("Gatehouse", (26.5, 0.35, -21)), ("Yard", (60, 0.35, -40)), ("Roundhouse", (16, 0.35, -88))):
+    part("SongEgg_" + name, pos, (0.8, 0.7, 0.6), [0.4706, 0.1569, 0.1569], "Fabric", tags=["ZombieSongEgg"],
+         CanCollide=False, CastShadow=False)
 part("EggLocker", (24, 3.5, -18.6), (3, 7, 1.6), [0.3529, 0.3922, 0.4314], "Metal", tags=["ZombieEggReward"],
      attrs={"Points": 5000, "Perks": "all", "Weapon": "Railgun, negev", "Label": "Open the foreman's locker",
             "Hint": "The foreman's locker swings open in the gatehouse."})

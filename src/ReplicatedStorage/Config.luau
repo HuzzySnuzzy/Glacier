@@ -859,6 +859,7 @@ Define("cl_outline_team", true, FCVAR.CLIENT)    -- teammates outlined through w
 Define("cl_soundsEnabled", true, FCVAR.CLIENT)
 Define("volume", 1, FCVAR.CLIENT)
 Define("cl_weaponVolume", 1, FCVAR.CLIENT)
+Define("snd_music", 1, FCVAR.CLIENT)                 -- music: a mode's title songs, a hidden song
 Define("cl_jumpVolume", 0.5, FCVAR.CLIENT)
 Define("cl_landVolume", 0.6, FCVAR.CLIENT)
 Define("cl_falldamageVolume", 1, FCVAR.CLIENT)   -- scales the fall-damage sound (SoundKeys.falldamage)

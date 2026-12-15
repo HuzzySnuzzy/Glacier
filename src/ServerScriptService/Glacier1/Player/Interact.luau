@@ -871,7 +871,11 @@ function Interact.Update(deltaTime)
 	-- Nor over an open menu: the prompt's gui sits above the menu's, and
 	-- "[E] Open crate" hanging over the pause menu is a key that does nothing
 	-- there (menus are modal).
-	if not target or Config.cl_usePrompts == false or Input.IsModal() then
+	-- A SECRET (UseHidden): it works, held as long as anything, but nothing
+	-- on the screen says so -- you have to know it is there.
+	local secret = target and target.instance and typeof(target.instance) == "Instance"
+		and target.instance:GetAttribute("UseHidden") == true
+	if not target or secret or Config.cl_usePrompts == false or Input.IsModal() then
 		panel.Visible = false
 		return
 	end

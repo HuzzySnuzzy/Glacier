@@ -64,6 +64,8 @@ local function updateUse(dt)
 		and not Input.IsModal() and Interact.Target() or nil
 	local inst = target and target.instance
 	if inst and not inst:IsDescendantOf(Workspace) then inst = nil end
+	-- A secret (UseHidden) is never outlined.
+	if inst and inst:GetAttribute("UseHidden") == true then inst = nil end
 	-- A thing with nothing to draw an outline round (an attachment) is skipped.
 	if inst and not (inst:IsA("BasePart") or inst:IsA("Model")) then
 		inst = inst:FindFirstAncestorWhichIsA("Model") or inst:FindFirstAncestorWhichIsA("BasePart")

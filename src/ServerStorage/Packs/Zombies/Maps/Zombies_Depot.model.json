@@ -16667,6 +16667,165 @@
    }
   },
   {
+   "name": "SongEgg_Gatehouse",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.8,
+     0.7,
+     0.6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       26.5,
+       0.35,
+       -21
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.1569,
+     0.1569
+    ],
+    "Material": "Fabric",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "ZombieSongEgg"
+     ]
+    }
+   }
+  },
+  {
+   "name": "SongEgg_Yard",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.8,
+     0.7,
+     0.6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       60,
+       0.35,
+       -40
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.1569,
+     0.1569
+    ],
+    "Material": "Fabric",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "ZombieSongEgg"
+     ]
+    }
+   }
+  },
+  {
+   "name": "SongEgg_Roundhouse",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.8,
+     0.7,
+     0.6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       16,
+       0.35,
+       -88
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.4706,
+     0.1569,
+     0.1569
+    ],
+    "Material": "Fabric",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "ZombieSongEgg"
+     ]
+    }
+   }
+  },
+  {
    "name": "EggLocker",
    "className": "Part",
    "properties": {

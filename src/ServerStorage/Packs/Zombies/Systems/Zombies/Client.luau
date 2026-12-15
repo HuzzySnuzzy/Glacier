@@ -901,6 +901,11 @@ function Client.Start(ctx)
 				revive.start = nil
 				downBox.Visible = false
 				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
+			elseif what == "song" then
+				-- The hidden song: every one of the map's song eggs found.
+				require(script.Parent:WaitForChild("Music")).Song(tostring(a))
+			elseif what == "song_stop" then
+				require(script.Parent:WaitForChild("Music")).Stop("song")
 			elseif what == "link" then
 				-- A teleporter's link under way (Teleporter): to the mainframe
 				-- in time. (It counts over the mainframe as well.)

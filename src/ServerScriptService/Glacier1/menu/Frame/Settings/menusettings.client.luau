@@ -1682,6 +1682,7 @@ toggle("cl_soundsEnabled", "Game sounds", "Every sound the engine plays. Off is 
 local SND = "cl_soundsEnabled"
 slider("volume", "Master", "Everything, together.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND, keywords = "volume" })
 slider("cl_weaponVolume", "Weapons", "Gunfire, reloads and swings.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
+slider("snd_music", "Music", "Title songs, and any song a game plays.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND, keywords = "song" })
 slider("cl_footstepVolume", "Footsteps", "Yours, other players' and NPCs'.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
 slider("cl_jumpVolume", "Jumping", "The sound of leaving the ground.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
 slider("cl_landVolume", "Landing", "The sound of hitting it again.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })

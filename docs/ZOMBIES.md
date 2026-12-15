@@ -802,6 +802,34 @@ player who opens it gets 5,000 points, every perk, and the Railgun (the
 Negev if the Railgun isn't installed). All of it is one box part each,
 named `Egg...`, to replace with your own models.
 
+Every part of the egg that gets done (shot until it vanishes, used, knifed,
+fed) plays `zombies_egg`, the egg's chime, where it is.
+
+### The hidden song
+
+Each map can hide a song. Parts tagged **`ZombieSongEgg`** (put three on a
+map) have no prompt and no outline: hold use on one for a moment and it
+chimes (`zombies_egg`) for whoever found it. Find all of them in one game
+and the song plays for everyone. Each can be found once a game; a new game
+hides them again and stops the song. The code is `Gamemodes/Zombies/Song`.
+
+| Attribute | On | |
+|---|---|---|
+| `Song` | the map's model | the song's id (blank: `rbxassetid://131238313348302`) |
+
+Zombies_Depot's three (spoilers): small dark-red boxes on the floor, one
+in the gatehouse, one in the yard and one in the roundhouse. Each is one
+box part, named `SongEgg_...`, to replace with your own model.
+
+### Title music
+
+The lobby plays a title song while it's up: the first one of a session is
+one of three openers, picked at random; after that, songs come from the
+rest in a shuffled order, one after another, until the game starts. The
+lists are at the top of `Systems/Zombies/Music`. The music slider
+(`snd_music`, Settings > Audio) sets how loud both the title songs and the
+hidden song are.
+
 ## Sounds
 
 The pack's own sound keys are in its `Sounds` module; change an id there
@@ -815,6 +843,7 @@ The pack's own sound keys are in its `Sounds` module; change an id there
 | `zombies_purchase` | anything bought: a wall gun, its ammo, a perk, a door, the easter egg's reward | |
 | `zombies_door` | a door's debris clearing as it opens | played at 0.35 speed with the lows cut (`speed`, `eq`) |
 | `fire_upgraded` | an upgraded gun's shot | |
+| `zombies_egg` | a part of the easter egg done, and a hidden song part found | |
 
 The heartbeat when you are low (and while you are down) is the engine's
 `heartbeat`, a loop.

@@ -45,7 +45,7 @@ local ITEM_ATTR = "ZombieEggItem"
 
 -- Engine sound keys (SoundKeys): swap any for your own.
 local SOUND = {
-	part = "power_switch",   -- a part done
+	part = "zombies_egg",    -- a part done (shot away, knifed, used): the pack's Sounds
 	step = "power_up",       -- a whole step done
 	wrong = "door_locked",   -- out of order, or a Need not carried
 	item = "door_unlock",    -- something picked up or put in

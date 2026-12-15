@@ -711,12 +711,15 @@ function Lobby.Start(ctx)
 		paintRoster()
 		paintHints()
 		paintBackground()
+		-- The title songs while it is up (Music).
+		pcall(function() require(script.Parent:WaitForChild("Music")).Title() end)
 	end
 
 	local function hide()
 		if not showing then return end
 		showing = false
 		gui.Enabled = false
+		pcall(function() require(script.Parent:WaitForChild("Music")).Stop("title") end)
 		pcall(function() if Input then Input.SetModal(OWNER, false) end end)
 		local sel = GuiService.SelectedObject
 		if sel and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
