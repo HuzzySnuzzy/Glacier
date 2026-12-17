@@ -1434,9 +1434,9 @@ function Config.Set(key, value, forceOverride)
 			value = tonumber(cleaned)
 		elseif t == "boolean" then
 			local lower = string.lower(cleaned)
-			if lower == "true" or lower == "1" then
+			if lower == "true" or lower == "1" or lower == "yes" or lower == "on" then
 				value = true
-			elseif lower == "false" or lower == "0" then
+			elseif lower == "false" or lower == "0" or lower == "no" or lower == "off" then
 				value = false
 			end
 		elseif t == "Color3" then
@@ -1448,8 +1448,10 @@ function Config.Set(key, value, forceOverride)
 	end
 
 	if typeof(value) ~= t then
-		return false, ("type mismatch for %s: expected %s, got %s")
-			:format(key, t, typeof(value))
+		local wants = t == "boolean" and "1 or 0 (true / false)" or (t == "number" and "a number")
+			or (t == "Color3" and "three numbers, 0-255 (r g b)") or t
+		local got = type(value) == "string" and ('"' .. value .. '"') or typeof(value)
+		return false, ("%s takes %s, not %s"):format(key, wants, got)
 	end
 
 	Config.Values[key] = value
@@ -1844,6 +1846,23 @@ function Config.Exec(line, ctx)
 	for token in string.gmatch(line, "%S+") do table.insert(tokens, token) end
 	if #tokens == 0 then return false end
 
+	-- A CVAR SET WITH AN = (sv_cheats = 1, sv_cheats=1, sv_cheats =1): the
+	-- = is not part of the value.
+	do
+		local before, after = string.match(tokens[1], "^([^=]+)=(.*)$")
+		if before and Config.Values[before] ~= nil then
+			tokens[1] = before
+			if after ~= "" then table.insert(tokens, 2, after) end
+		end
+		if Config.Values[tokens[1]] ~= nil and tokens[2] then
+			if tokens[2] == "=" then
+				table.remove(tokens, 2)
+			elseif string.sub(tokens[2], 1, 1) == "=" then
+				tokens[2] = string.sub(tokens[2], 2)
+			end
+		end
+	end
+
 	local name = tokens[1]
 
 	if Config.Commands[name] then
@@ -1859,8 +1878,11 @@ function Config.Exec(line, ctx)
 				:format(name, tostring(Config.Values[name]), tostring(def)))
 			return true
 		end
-		-- Rejoin the tail so `cl_crosshaircolor 0 255 0` still parses.
-		local ok, reason = Config.Set(name, table.concat(tokens, " ", 2), ctx.forceOverride)
+		-- Rejoin the tail so `cl_crosshaircolor 0 255 0` still parses; quotes
+		-- round the whole of it ("false", 'Zombies_Depot') come off.
+		local value = table.concat(tokens, " ", 2)
+		value = string.match(value, '^"(.*)"$') or string.match(value, "^'(.*)'$") or value
+		local ok, reason = Config.Set(name, value, ctx.forceOverride)
 		if not ok and reason then reply(ctx, reason) end
 		return ok, reason
 	end
