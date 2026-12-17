@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State  = require(script.Parent.State)
+local LocalHide = require(script.Parent.LocalHide)
 local Gamepad = require(script.Parent.Gamepad)
 
 local LocalPlayer = Players.LocalPlayer
@@ -281,14 +282,22 @@ local function hideBodyOf(puppet)
 				if (d:IsA("BasePart") or d:IsA("Decal")) and not hiddenParts[d] and not keptInFirstPerson(d) then
 					d.LocalTransparencyModifier = 1
 					hiddenParts[d] = true
+				elseif LocalHide.IsEffect(d) and not keptInFirstPerson(d) then
+					-- An effect (fire on the torso, a GUI) goes with the
+					-- part it hangs from (Player/LocalHide), every scan: the
+					-- server may turn it back on.
+					LocalHide.Set(d, true)
+					hiddenParts[d] = "effect"
 				end
 			end
 		end
 		return
 	end
 
-	for d in pairs(hiddenParts) do
-		if d.Parent then d.LocalTransparencyModifier = 0 end
+	for d, how in pairs(hiddenParts) do
+		if d.Parent then
+			if how == "effect" then LocalHide.Set(d, false) else d.LocalTransparencyModifier = 0 end
+		end
 	end
 	table.clear(hiddenParts)
 	hiddenPuppet = puppet

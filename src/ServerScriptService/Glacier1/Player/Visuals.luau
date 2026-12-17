@@ -39,6 +39,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local LookPose = require(script.Parent.LookPose)
 local BodyPose = require(script.Parent.BodyPose)
 local Knife = require(script.Parent.Knife)
+local LocalHide = require(script.Parent.LocalHide)
 
 local cam = workspace.CurrentCamera
 
@@ -2084,7 +2085,12 @@ local function updateViewmodel(viewPunch, deltaTime)
 	if vmHiddenFor ~= vm or vmHidden ~= hide then
 		vmHiddenFor, vmHidden = vm, hide
 		for _, d in ipairs(vm:GetDescendants()) do
-			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = hide and 1 or 0 end
+			if d:IsA("BasePart") or d:IsA("Decal") then
+				d.LocalTransparencyModifier = hide and 1 or 0
+			elseif LocalHide.IsEffect(d) then
+				-- A reticle's GUI, a trail, particles: hidden with it.
+				LocalHide.Set(d, hide)
+			end
 		end
 	end
 end

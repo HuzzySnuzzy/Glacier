@@ -1,5 +1,6 @@
 	-- ModuleScript: Character
 	local State = require(script.Parent.State)
+	local LocalHide = require(script.Parent.LocalHide)
 	local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
 	local Character = {}
 	local Inventory = require(game.ReplicatedStorage:WaitForChild("Inventory"))
@@ -141,6 +142,11 @@
 				if part and part:IsA("BasePart") then
 					child.LocalTransparencyModifier = part.LocalTransparencyModifier
 				end
+			elseif LocalHide.IsEffect(child) then
+				-- A trail, particles, a beam, a GUI, fire: hidden with the
+				-- part it hangs from (Player/LocalHide) -- the knife's trail
+				-- and a gun's own effects were drawn off your hidden body too.
+				LocalHide.WithPart(child)
 			end
 		end
 	end

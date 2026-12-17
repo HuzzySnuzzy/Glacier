@@ -50,6 +50,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local LookPose = require(script.Parent.LookPose)
 local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local Gore = require(script.Parent.Gore)
+local LocalHide = require(script.Parent.LocalHide)
 local TweenService = game:GetService("TweenService")
 
 local Ragdoll = {}
@@ -301,6 +302,11 @@ local function hide(rec)
 		elseif d:IsA("Decal") then
 			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier } end
 			d.LocalTransparencyModifier = 1
+		elseif LocalHide.IsEffect(d) then
+			-- Its trail, particles, fire, GUIs: off the hidden body too
+			-- (Player/LocalHide); the ragdoll carries its own copies.
+			if rec.hidden[d] == nil then rec.hidden[d] = { effect = true } end
+			LocalHide.Set(d, true)
 		end
 	end
 	rec.hiddenAt = now()
@@ -310,6 +316,10 @@ local function unhide(rec)
 	for inst, was in pairs(rec.hidden) do
 		if inst.Parent then
 			pcall(function()
+				if was.effect then
+					LocalHide.Set(inst, false)
+					return
+				end
 				inst.LocalTransparencyModifier = was[1] or 0
 				if was[2] ~= nil then inst.CanQuery = was[2] end
 				if was[3] ~= nil then inst.CanCollide = was[3] end

@@ -51,6 +51,7 @@ local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
 local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
 local VehicleFX   = require(script.Parent.VehicleFX)
 local State       = require(script.Parent.State)
+local LocalHide   = require(script.Parent.LocalHide)
 local Interact    = require(script.Parent.Interact)
 local Input       = require(script.Parent.Input)
 
@@ -1543,6 +1544,8 @@ local function setViewmodelHidden(hidden)
 		-- Decals and textures too (a camo's): they have their own modifier.
 		if part:IsA("BasePart") or part:IsA("Decal") then
 			part.LocalTransparencyModifier = hidden and 1 or 0
+		elseif LocalHide.IsEffect(part) then
+			LocalHide.Set(part, hidden)
 		end
 	end
 end
