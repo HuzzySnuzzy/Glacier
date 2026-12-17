@@ -234,7 +234,7 @@ local function buildBody()
 		SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center })
 
 	slotList = make("ScrollingFrame", panel, {
-		Position = UDim2.fromOffset(0, 60), Size = UDim2.new(0, 250, 1, -150), BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 60), Size = UDim2.new(0, 250, 1, -150), BackgroundTransparency = 1, Selectable = false,
 		BorderSizePixel = 0, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
 	})
 	make("UIListLayout", slotList, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
@@ -253,23 +253,28 @@ local function buildBody()
 			dragging, lastX = true, input.Position.X
 		end
 	end)
-	if gui:GetAttribute("DragHooked") then return end
-	gui:SetAttribute("DragHooked", true)
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = false
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-			turn += (input.Position.X - lastX) * 0.01
-			lastX = input.Position.X
-		end
-	end)
+	-- Hooked once: the body is built again for another theme, and a second
+	-- pair would turn it twice as fast. (This returned from the build here
+	-- before -- so a rebuilt body had no option list, and picking a slot
+	-- showed nothing.)
+	if not gui:GetAttribute("DragHooked") then
+		gui:SetAttribute("DragHooked", true)
+		UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+			end
+		end)
+		UserInputService.InputChanged:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				turn += (input.Position.X - lastX) * 0.01
+				lastX = input.Position.X
+			end
+		end)
+	end
 
 	optionList = make("ScrollingFrame", panel, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 60), Size = UDim2.new(0, 300, 1, -150),
-		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, Selectable = false,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
 	})
 	make("UIListLayout", optionList, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
@@ -347,6 +352,7 @@ local function button(parent, text, sub, chosen, order, onClick)
 		label(b, { Position = UDim2.fromOffset(10, 25), Size = UDim2.new(1, -20, 0, 20), Text = sub,
 			TextColor3 = DIM, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false })
 	end
+	b:SetAttribute("Chosen", chosen == true)
 	b.Activated:Connect(onClick)
 	return b
 end
@@ -411,6 +417,7 @@ end
 local mode = "held"        -- held | presets
 local presetGun = nil      -- the gun being set up (presets), nil: the list
 local presets = {}         -- yours, from the server: [gun] = { attached, camo }
+local wantFocus = nil      -- where a controller's cursor goes after the next redraw: { list, order }
 
 local function askPresets()
 	remote = remote or ReplicatedStorage:FindFirstChild("GunsmithRequest")
@@ -519,6 +526,7 @@ local function drawGunList()
 		b.MouseLeave:Connect(function() l.TextColor3 = on and ACCENT or DIM end)
 		b.Activated:Connect(function()
 			gunTab = t.key
+			wantFocus = { list = "slots" }
 			refresh()
 		end)
 	end
@@ -526,13 +534,8 @@ local function drawGunList()
 	for i, g in ipairs(list) do
 		button(slotList, g.name, presetSummary(presets[g.class]) or "As it comes", false, i, function()
 			presetGun = g.class
+			wantFocus = { list = "slots" }
 			refresh()
-			local pad = false
-			pcall(function() pad = Input.UsingPad() end)
-			if pad then
-				local first = slotList:FindFirstChildWhichIsA("TextButton")
-				if first then GuiService.SelectedObject = first end
-			end
 		end)
 	end
 	label(optionList, { Size = UDim2.new(1, -6, 0, 60), TextColor3 = DIM, TextSize = 14, LayoutOrder = 1,
@@ -610,6 +613,7 @@ local function drawEditor(state, item)
 			local a = on and Gunsmith.Attachment(on)
 			button(slotList, Gunsmith.SLOT_LABEL[slot], a and a.label or "None", chosenSlot == slot, order, function()
 				chosenSlot = slot
+				wantFocus = { list = "options" }
 				refresh()
 			end)
 		end
@@ -619,6 +623,7 @@ local function drawEditor(state, item)
 		local c = state.camo and Gunsmith.Camo(state.camo)
 		button(slotList, "Camo", c and c.label or "None", chosenSlot == "camo", 99, function()
 			chosenSlot = "camo"
+			wantFocus = { list = "options" }
 			refresh()
 		end)
 	end
@@ -702,7 +707,7 @@ local function drawEditor(state, item)
 	setPreview(state, state.attached, state.camo)
 end
 
-refresh = function()
+local function redraw()
 	if not gui then return end
 	clear(slotList)
 	clear(optionList)
@@ -727,6 +732,47 @@ refresh = function()
 	drawEditor(state, item)
 end
 
+-- ON A CONTROLLER the cursor is kept: the lines are made again on every
+-- change, and it goes back to the same line (or where a press sent it:
+-- a gun's slots, a slot's options), else the chosen one, else the first.
+local function padOn()
+	local pad = false
+	pcall(function() pad = Input.UsingPad() end)
+	return pad
+end
+local function pickIn(frame, order)
+	local byOrder, chosen, first = nil, nil, nil
+	for _, c in ipairs(frame:GetChildren()) do
+		if c:IsA("TextButton") then
+			if order ~= nil and c.LayoutOrder == order then byOrder = c end
+			if c:GetAttribute("Chosen") then chosen = chosen or c end
+			if c.LayoutOrder >= 0 and (not first or c.LayoutOrder < first.LayoutOrder) then first = c end
+		end
+	end
+	return byOrder or chosen or first
+		or frame:FindFirstChildWhichIsA("TextButton")
+end
+local function focusOn(list, order)
+	if not padOn() then return end
+	local target = pickIn(list == "options" and optionList or slotList, order)
+	if target then GuiService.SelectedObject = target end
+end
+
+refresh = function()
+	local sel = GuiService.SelectedObject
+	local list, order = nil, nil
+	if gui and sel and sel:IsDescendantOf(gui) then
+		list = (sel.Parent == optionList and "options") or (sel.Parent == slotList and "slots") or nil
+		order = sel.LayoutOrder
+	end
+	if wantFocus then
+		list, order = wantFocus.list, wantFocus.order
+		wantFocus = nil
+	end
+	redraw()
+	if list then focusOn(list, order) end
+end
+
 --=====================================================================
 -- OPEN AND SHUT
 --=====================================================================
@@ -747,12 +793,7 @@ function GunsmithMenu.SetOpen(open)
 	if open then
 		turn = 0
 		refresh()
-		local pad = false
-		pcall(function() pad = Input.UsingPad() end)
-		if pad then
-			local first = slotList:FindFirstChildWhichIsA("TextButton")
-			if first then GuiService.SelectedObject = first end
-		end
+		focusOn("slots")
 	else
 		local sel = GuiService.SelectedObject
 		if sel and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
@@ -798,13 +839,28 @@ function GunsmithMenu.Init()
 				if t.key == gunTab then at = i end
 			end
 			gunTab = shownTabs[(at - 1 + step) % #shownTabs + 1].key
+			wantFocus = { list = "slots" }
 			refresh()
 			return
 		end
 		if kc == Enum.KeyCode.Escape or kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.ButtonB then
-			-- In a preset: back to the list of guns first.
+			-- Back a step: from a slot's options to the slots, from a
+			-- preset's slots to the list of guns (on the gun it was), then shut.
+			local sel = GuiService.SelectedObject
+			if kc == Enum.KeyCode.ButtonB and sel and optionList and sel.Parent == optionList then
+				focusOn("slots")
+				return
+			end
 			if mode == "presets" and presetGun then
+				local was = presetGun
 				presetGun = nil
+				local order = nil
+				for _, t in ipairs(shownTabs) do
+					for i, g in ipairs(t.guns) do
+						if g.class == was then gunTab, order = t.key, i end
+					end
+				end
+				wantFocus = { list = "slots", order = order }
 				refresh()
 				return
 			end
