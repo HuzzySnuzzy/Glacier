@@ -1,0 +1,167 @@
+# Attachments and camos
+
+Guns take **attachments** (optics, magazines, grips, stocks, lasers and
+lights, keychains) and **camos** (a picture or a colour over the gun, still
+or moving). The shared code is `ReplicatedStorage.Gunsmith`. The server half
+is `Glacier1/GunsmithServer`; on the client, `Player/GunsmithMenu` is the
+menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
+
+## Using them
+
+- **N opens the gunsmith** (`gunsmith`; Escape, Backspace or B closes it).
+  It shows the gun in your hands:
+  - **Left:** the slots the gun has a place for, plus Camo, each with what's
+    on it now.
+  - **Middle:** the gun as it would be. Drag it to turn it.
+  - **Right:** what goes in the chosen slot.
+  - **Bottom:** what that does to the gun's numbers.
+
+  Picking one puts it on at once. The gun is swapped in your hands and keeps
+  its rounds, up to what its magazine holds now.
+- **The console:**
+  - `attachments` lists what fits the gun in your hands, and the camos.
+  - `attach RedDot` puts one on.
+  - `attach none optic` takes one off (`attach none` takes them all off).
+  - `camo HexGrid` and `camo none`.
+- **A gun light** shines on the flashlight key (middle mouse) from the gun
+  instead of your chest.
+- **A laser** is always on.
+
+| Setting | Default | |
+|---|---|---|
+| `sv_attachments` | true | players change attachments. Off: only a game mode does (Zombies turns it off) |
+| `sv_camos` | true | players change camos. Off: only a game mode does |
+| `cl_lasers_others` | true | other players' and NPCs' lasers are drawn |
+
+## How it works
+
+A gun with attachments or a camo is **a gun of its own**, a derived weapon
+(`ItemRegistry.Derive`) named `<gun>@<attachments>#<camo>`, for example
+`ak47@RedDot+ExtendedMag#HexGrid`. It's made the first time anyone asks for
+it: its model first (the gun's, with the attachments placed and the camo on,
+at the ReplicatedStorage root), then its module. Because of that, everything
+else already works with it: damage, recoil, ammo, the viewmodel, everyone's
+view of you, NPCs, drops and pickups (a dropped gun keeps its attachments).
+
+Its stats carry `attached` (`{ optic = "RedDot", ... }`), `attachBase` (the
+gun before them) and `camo`. `ItemRegistry.BaseOf(class)` goes back to the
+gun it all started as. A wall buy uses that to sell ammo to its gun however
+it has been changed.
+
+## Places on a gun
+
+Each slot goes on an **Attachment on the gun's model** with the slot's name:
+
+| Slot | Point | |
+|---|---|---|
+| optic | `Optic` | on top, where a sight sits |
+| mag | `Mag` | or, with none, the gun's own magazine (found the way the mag drop finds it). The attachment takes its place, the gun's own is hidden, and a dropped mag is the new one |
+| grip | `Grip` | under the front |
+| stock | `Stock` | at the back |
+| rail | `Rail` | where a laser or light clamps on |
+| charm | `Charm` | where a keychain hangs from |
+
+Each point's **-Z (its LookVector) points down the barrel**, and +Y away
+from the gun. A slot with no point takes nothing. Dev Tools' Weapons tab
+places the points (**Attachment points**) and can guess them from the gun's
+shape.
+
+The weapon's module can narrow it:
+
+```lua
+attachments = false,                                -- none at all
+attachments = { optic = false, mag = { "AK_Drum" } }, -- no optic; only that mag
+```
+
+## Making an attachment
+
+A ModuleScript in a pack's **Attachments** folder (it goes to
+`ReplicatedStorage.Attachments`), with **its model inside it** (or next to
+it, with its name):
+
+```lua
+return {
+    name = "Red Dot",
+    slot = "optic",           -- optic | mag | grip | stock | rail | charm
+    desc = "A dot to aim by", -- said in the gunsmith
+    fits = { "ak47", "ar" },  -- the guns (or ammo types) it goes on; none: any with the place
+    stats = {
+        scale = { ["recoil.scale"] = 0.85 },   -- times
+        add   = { magSize = 10 },              -- plus
+        set   = { reloadTime = 1.8 },          -- instead
+    },
+    hides = { "RearSight" },  -- the gun's own parts it hides
+    -- optic: zoom = 50 (the aimed field of view), adsTime = 0.3,
+    --        scope = { ... } (a whole scope: a weapon's `scope`, picture and all)
+    -- rail:  laser = { color = { 255, 40, 40 }, range = 250, width = 0.035, dot = 0.12 }
+    --        flashlight = { range = 75, angle = 26, brightness = 2.8, color = { 255, 244, 228 } }
+    -- charm: image = "rbxassetid://...", back = "rbxassetid://...", size = 0.3, chain = 0.4, links = 4
+}
+```
+
+Stats use the same paths as the weapon lab (`accuracy.moving`, `ads.zoom`).
+A gun without a number is not given one by `scale`.
+
+**Its model:**
+
+- A `Mount` Attachment where it meets the gun, turned the same way as the
+  gun's point.
+- **An optic:** an `AimPoint` Attachment on its sight line. Aimed, the gun is
+  lined up by it and not by the gun's Aim animation, which knows nothing of
+  the optic.
+- **A laser or light:** an `Emitter` Attachment, pointing the way it shines.
+- **A keychain:** no model. Its picture goes on a card that hangs on a little
+  chain and swings as the gun moves.
+- A part with a **NoCamo** attribute (a lens) is left bare under a camo.
+
+## Making a camo
+
+A ModuleScript in a pack's **Camos** folder (it goes to
+`ReplicatedStorage.Camos`):
+
+```lua
+return {
+    name = "Tiger",
+    texture = "rbxassetid://...", tile = 2,     -- a tiled picture; studs a tile
+    color = { 255, 255, 255 }, transparency = 0, -- its tint
+    partColor = { 40, 40, 40 },                 -- the gun under it, recoloured
+    material = "Metal",
+    meshTexture = false,  -- true: a MeshPart's own TextureID (its UVs) instead of a tiled picture
+    -- MOVING (any of these): the same on every screen
+    scroll = { 0.5, 0 },                         -- studs a second, across and down
+    frames = { "rbxassetid://...", "rbxassetid://..." }, fps = 12,   -- a flipbook
+    hue = 0.1,                                   -- round the rainbow, turns a second
+    pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading in and out
+}
+```
+
+The picture goes on every face of every part as a Texture. A MeshPart gets
+it projected per face unless `meshTexture` is set.
+
+## For game modes
+
+- `Glacier.GunWith(gun, attached, camo)` gives you the class, made the first
+  time. Give it like any gun: `G.GiveWeapon(plr, G.GunWith("ak47", { optic = "RedDot" }))`.
+- `Glacier.SetAttachments(plr, slot, attached, camo)` changes the gun in a
+  slot past `sv_attachments` and `sv_camos`. `attached` is
+  `{ [slot] = name | false }`; `camo` is a name, `false` (none) or `nil` (as
+  it is).
+
+Put a mode's own rules (unlocks, prices) in front of these.
+
+## What comes with the engine
+
+In `src/ReplicatedStorage/Attachments` and `Camos`, each attachment a single
+box to replace with your own model:
+
+- **Optics:** Red Dot, 4x Scope.
+- **Mags:** Extended Mag (+10 rounds, slower reload), Fast Mag.
+- **Grip, stock and rail:** Foregrip, Heavy Stock, Laser, Weapon Light.
+- **Keychain:** the Glacier Charm.
+- **Camos:** Arctic, Gold, Prism (moving rainbow), Hex Grid (moving hexagons).
+
+## Not here yet
+
+- The left hand doesn't move to a foregrip. The animation still says where
+  it is.
+- Muzzle attachments (suppressors) aren't a slot yet.

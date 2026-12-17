@@ -242,6 +242,10 @@ end
 -- makes it last as long as the aim does.
 -- (A gun that aims but was given ScopeIn rather than Aim: that, the same way.)
 local function aimTrackOf()
+	-- An optic on the gun: aimed through it by its sight (Player/Visuals),
+	-- not by the gun's Aim animation.
+	local st = State.currentWeaponStats
+	if type(st) == "table" and type(st.ads) == "table" and st.ads.useSight == true then return nil end
 	local wt = State.vmWeaponTracks
 	return wt and (wt.Aim or wt.ADS or wt.ScopeIn) or nil
 end

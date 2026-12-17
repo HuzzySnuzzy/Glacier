@@ -4529,6 +4529,7 @@ local SETTINGS = {
 	mp_friendlyfire = false,
 	sv_dropWeapons = false,        -- no dropping guns: you swap them at a wall or the crate
 	sv_select_empty = false,       -- no empty hands: an empty slot can't be chosen
+	sv_attachments = false,        -- no free attachments: what you have is what the walls and crate give (camos stay)
 	-- ANY GUN IN ANY GUN SLOT, as Call of Duty has it (giveGun): slots 1-3
 	-- for guns -- two, three with Third Hand -- and 4 for grenades. CS's
 	-- rules (a rifle only in the primary) left no room for a third gun.

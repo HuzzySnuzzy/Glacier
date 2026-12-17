@@ -254,6 +254,7 @@ local MODULES = {
 	Engineer     = { vm = "server", get = registryEntry("Engineer") },
 	LightingAPI  = { vm = "server", get = registryEntry("Lighting") },
 	Gear         = { vm = "server", get = registryEntry("Gear") },
+	Gunsmith     = { vm = "server", get = registryEntry("Gunsmith") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -1259,6 +1260,26 @@ end
 function Glacier.FullSets(plr)
 	requireServer("FullSets")
 	return resolve("Gear").FullSets(plr)
+end
+
+-- ATTACHMENTS AND CAMOS (GunsmithServer; docs/ATTACHMENTS.md). Server.
+--   GunWith(gun, attached, camo)        the gun with them on, as a class of
+--                                       its own (made the first time):
+--                                       GunWith("ak47", { optic = "RedDot" }, "Tiger")
+--   SetAttachments(plr, slot, attached, camo)  the gun in that slot changed,
+--                                       its rounds kept; attached: { [slot] =
+--                                       name | false }, camo: name | false |
+--                                       nil (as it is). Packs' own rules (an
+--                                       unlock) go in front; this checks only
+--                                       that each fits.
+function Glacier.GunWith(gun, attached, camo)
+	requireServer("GunWith")
+	return resolve("Gunsmith").GunWith(gun, attached, camo)
+end
+
+function Glacier.SetAttachments(plr, slot, attached, camo)
+	requireServer("SetAttachments")
+	return resolve("Gunsmith").Set(plr, slot, attached, camo, true)
 end
 
 -- Every armour set ({ [id] = { name, pieces, bonuses, description } }), and

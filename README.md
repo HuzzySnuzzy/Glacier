@@ -687,6 +687,19 @@ Each can be turned off in Settings > Audio (`snd_delay`, `snd_raytrace`,
 Music (a mode's title songs, a map's hidden song) has its own slider,
 Settings > Audio > Music (`snd_music`, 0 to 1), on top of the master volume.
 
+## Attachments and camos
+
+Guns take attachments: optics, magazines (extended, fast), grips, stocks,
+lasers and lights, and keychains (a picture on a swinging chain). They also
+take camos: a picture or colour over the gun, still or moving (scrolling,
+flipbook, rainbow, pulsing). **N** opens the gunsmith on the gun in your
+hands; `attach`, `camo` and `attachments` do the same in the console. A gun
+with them is a gun of its own (`ak47@RedDot+ExtendedMag#HexGrid`), so
+damage, recoil, ammo, the viewmodel, everyone's view and drops all just work.
+Packs add their own in `Attachments` and `Camos` folders, and the engine
+ships a starter set. `sv_attachments` / `sv_camos` let players change them
+(Zombies turns attachments off). See [docs/ATTACHMENTS.md](docs/ATTACHMENTS.md).
+
 ## Explosions
 
 `Glacier.Explode(position, opts)` (server; `Glacier1/Explosions`) sets one

@@ -15,6 +15,11 @@
 -- Everyone sees yours: the server marks your puppet (`Flashlight`) and each
 -- client lights a beam from that head. The click is heard nearby.
 --
+-- A GUN WITH A LIGHT ON IT (a rail attachment with a flashlight: Gunsmith)
+-- shines from the gun instead -- out of its Emitter, the way it points, at
+-- the attachment's own range, angle, brightness and colour -- yours and
+-- everyone's, on the same key.
+--
 -- cl_flashlight_shadows 0: your beam casts no shadows (cheaper).
 -- cl_flashlight_others 0: other players' beams are not drawn.
 
@@ -24,8 +29,10 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Recoil = require(ReplicatedStorage:WaitForChild("Recoil"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
 local Sounds = require(script.Parent.Sounds)
+local WeaponGear = require(script.Parent.WeaponGear)
 
 local Flashlight = {}
 
@@ -74,6 +81,32 @@ local function makeBeam(parent, name)
 	return { att = att, hot = hot, spill = spill }
 end
 
+-- A gun's light's settings on a beam (spec: the attachment's flashlight), or
+-- the flashlight's own (nil).
+local function shape(beam, spec)
+	local colour = COLOR
+	if type(spec) == "table" and type(spec.color) == "table" then
+		colour = Color3.fromRGB(tonumber(spec.color[1]) or 255, tonumber(spec.color[2]) or 240, tonumber(spec.color[3]) or 218)
+	end
+	local range = type(spec) == "table" and tonumber(spec.range) or nil
+	local angle = type(spec) == "table" and tonumber(spec.angle) or nil
+	beam.hot.Color, beam.spill.Color = colour, colour
+	beam.hot.Range = math.clamp(range or HOT.range, 4, 60 * 2)
+	beam.spill.Range = math.clamp((range or HOT.range) * (SPILL.range / HOT.range), 4, 60 * 2)
+	beam.hot.Angle = math.clamp(angle or HOT.angle, 5, 90)
+	beam.spill.Angle = math.clamp((angle or HOT.angle) * (SPILL.angle / HOT.angle), 5, 120)
+	beam.scale = (type(spec) == "table" and tonumber(spec.brightness)) and (spec.brightness / HOT.brightness) or 1
+end
+
+-- The gun light on a body's held gun: its Emitter and settings, or nil.
+local function bodyGunLight(puppet)
+	local holding = puppet and puppet:FindFirstChild("Holding")
+	if not holding then return nil end
+	local class = holding:GetAttribute("WeaponClass")
+	local stats = type(class) == "string" and ItemRegistry.Stats(class) or nil
+	return WeaponGear.LightOf(holding, stats)
+end
+
 local function dropOwn()
 	if own then own.att:Destroy() end
 	own = nil
@@ -113,10 +146,18 @@ end
 
 function Flashlight.IsOn() return on end
 
--- Where your own beam comes from and points this frame.
+-- Where your own beam comes from and points this frame -- and, from a
+-- gun's light, that light's settings (it is the gun: no lag).
 local function ownTarget(cam)
 	local firstPerson = not State.isThirdPerson and not State.menuShot
-	if firstPerson then return cam.CFrame * HELD end
+	if firstPerson then
+		local vm = State.viewmodel
+		local emitter, spec = WeaponGear.LightOf(vm and vm:FindFirstChild("LocalWeapon"), State.currentWeaponStats)
+		if emitter then return emitter.WorldCFrame, spec end
+		return cam.CFrame * HELD
+	end
+	local emitter, spec = bodyGunLight(State.playerPuppet)
+	if emitter then return emitter.WorldCFrame, spec end
 	local head = headOf(State.playerPuppet)
 	if not head then return cam.CFrame * HELD end
 	local aim = Recoil.aimCFrame(head.Position, State.cameraX or 0, State.cameraY or 0, Vector2.zero)
@@ -138,14 +179,22 @@ local function updateOwn(dt)
 		own = makeBeam(Workspace.Terrain, "OwnFlashlight")
 		own.rot = nil
 	end
-	local target = ownTarget(cam)
-	local k = 1 - math.exp(-FOLLOW * math.max(dt, 0))
-	own.rot = own.rot and own.rot:Lerp(target.Rotation, k) or target.Rotation
+	local target, gunSpec = ownTarget(cam)
+	if gunSpec then
+		own.rot = target.Rotation
+	else
+		local k = 1 - math.exp(-FOLLOW * math.max(dt, 0))
+		own.rot = own.rot and own.rot:Lerp(target.Rotation, k) or target.Rotation
+	end
 	own.att.WorldCFrame = CFrame.new(target.Position) * own.rot
+	if own.spec ~= gunSpec then
+		own.spec = gunSpec
+		shape(own, gunSpec)
+	end
 
 	local ramp = math.clamp((os.clock() - onAt) / RAMP, 0, 1)
-	own.hot.Brightness = HOT.brightness * ramp
-	own.spill.Brightness = SPILL.brightness * ramp
+	own.hot.Brightness = HOT.brightness * ramp * (own.scale or 1)
+	own.spill.Brightness = SPILL.brightness * ramp * (own.scale or 1)
 	own.hot.Shadows = Config.cl_flashlight_shadows ~= false
 end
 
@@ -161,12 +210,17 @@ local function updateOthers()
 				if head and puppet:GetAttribute(ATTR) == true and puppet:GetAttribute("Dead") ~= true then
 					seen[puppet] = true
 					local beam = others[puppet]
-					if not (beam and beam.att.Parent == head) then
+					-- From their gun's light, when it has one; else the head.
+					local emitter, spec = bodyGunLight(puppet)
+					local parent = emitter and emitter.Parent or head
+					if not (beam and beam.att.Parent == parent and beam.spec == spec) then
 						if beam then beam.att:Destroy() end
-						beam = makeBeam(head, "Flashlight")
-						beam.att.CFrame = FROM_HEAD
-						beam.hot.Brightness = HOT.brightness
-						beam.spill.Brightness = SPILL.brightness
+						beam = makeBeam(parent, "Flashlight")
+						beam.att.CFrame = emitter and emitter.CFrame or FROM_HEAD
+						beam.spec = spec
+						shape(beam, spec)
+						beam.hot.Brightness = HOT.brightness * (beam.scale or 1)
+						beam.spill.Brightness = SPILL.brightness * (beam.scale or 1)
 						others[puppet] = beam
 					end
 				end

@@ -159,6 +159,7 @@ Define("sv_waterjump", 23.3, FCVAR.REPLICATED + FCVAR.CHEAT)       -- studs/s up
 Define("sv_waterjump_push", 4.5, FCVAR.REPLICATED + FCVAR.CHEAT)   -- studs/s onto the edge meanwhile (50 units)
 Define("sv_water_noguns", true, FCVAR.REPLICATED)                  -- a gun will not fire with your head under (blades and grenades do)
 Define("cl_underwater_fx", true, FCVAR.CLIENT)                     -- tint, blur and muffle while your view is under
+Define("cl_lasers_others", true, FCVAR.CLIENT)                     -- other players' (and NPCs') gun lasers drawn; 0: only yours
 Define("cl_menu_fx", true, FCVAR.CLIENT)                           -- menu backgrounds that move (layers, particles, to the music); 0: still
 
 -- REGIONS (ReplicatedStorage.Regions, Player/RegionFX): each region's
@@ -464,6 +465,8 @@ Define("cl_magdrop", true, FCVAR.CLIENT)                                -- guns 
 Define("cl_shells_shootable", true, FCVAR.CLIENT)                       -- rounds knock shells and dropped mags about
 Define("cl_scope_hold", true, FCVAR.CLIENT)                             -- alt fire zooms only while held (0: each press a step in, then out)
 Define("cl_ads_hold", true, FCVAR.CLIENT)                               -- aiming down the sights while alt fire is held (0: each press toggles)
+Define("sv_attachments", true, FCVAR.REPLICATED)                       -- players change their guns' attachments (the gunsmith, N); 0: only a game mode does
+Define("sv_camos", true, FCVAR.REPLICATED)                             -- players change their guns' camos (the gunsmith); 0: only a game mode does
 Define("sv_ads", false, FCVAR.REPLICATED)                               -- every gun with no scope of its own aims down its sights with alt fire (Zombies turns it on)
 -- Under the health bar, what last hurt you and how much (Player/Hud).
 Define("cl_hurtinfo", true, FCVAR.CLIENT)

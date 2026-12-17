@@ -62,6 +62,9 @@ local function adsOf(stats)
 		hideViewmodel = false,
 		offset = typeof(offset) == "CFrame" and offset or nil,
 		sight = type(ads.sight) == "string" and ads.sight or nil,
+		-- An optic on it (Gunsmith): aimed by its sight, never by an Aim
+		-- animation, which knows nothing of the optic.
+		useSight = ads.useSight == true,
 	}
 end
 

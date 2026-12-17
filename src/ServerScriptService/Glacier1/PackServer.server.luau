@@ -44,6 +44,10 @@
 --   ArmorSets   (ModuleScript) armour sets: pieces of gear that, all worn,
 --               give a bonus of their own (ReplicatedStorage.ArmorSets) ->
 --               ReplicatedStorage.PackArmorSets.<pack>.
+--   Attachments (Folder) gun attachments (ReplicatedStorage.Gunsmith): a
+--               module each, its model inside it or next to it with its name
+--               -> ReplicatedStorage.Attachments, the model in the module.
+--   Camos       (Folder) gun camos: a module each -> ReplicatedStorage.Camos.
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
 --   DevTools    (ModuleScript, optional) the pack's own sections on Glacier
 --               Dev Tools' Hooks tab, run by the plugin in Studio only:
@@ -101,7 +105,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true, Attachments = true, Camos = true }
 
 -- GAME MODES (Gamemodes/<Name>): ModuleScripts put in Glacier1.Gamemode,
 -- where `gamemode <Name>` (and mp_gamemode) finds them. The engine's own
@@ -324,6 +328,29 @@ local function installItems(source, dest, pack)
 		elseif child:IsA("Model") and not modules[child.Name] then
 			table.insert(pack.notes, ("ignored the Model %s in %s -- there is no module named %s for it")
 				:format(child.Name, source.Name, child.Name))
+		else
+			table.insert(pack.notes, ("ignored %s %s in %s -- only modules, their models and folders go there")
+				:format(child.ClassName, child.Name, source.Name))
+		end
+	end
+end
+
+-- ATTACHMENTS (and CAMOS): modules, into their ReplicatedStorage folder,
+-- subfolders kept. An attachment's model goes INTO its module (inside it
+-- already, or next to it with its name), so the two travel together.
+local function installGunsmith(source, dest, pack)
+	local children = source:GetChildren()
+	local modules = {}
+	for _, child in ipairs(children) do
+		if child:IsA("ModuleScript") then modules[child.Name] = child end
+	end
+	for _, child in ipairs(children) do
+		if child:IsA("ModuleScript") then
+			if place(child, dest, pack, "module") then table.insert(pack.classes, child.Name) end
+		elseif child:IsA("Folder") then
+			installGunsmith(child, ensureFolder(dest, child.Name), pack)
+		elseif child:IsA("Model") and modules[child.Name] then
+			child.Parent = modules[child.Name]
 		else
 			table.insert(pack.notes, ("ignored %s %s in %s -- only modules, their models and folders go there")
 				:format(child.ClassName, child.Name, source.Name))
@@ -616,6 +643,8 @@ local function install(root, source)
 			installCommands(child, pack)
 		elseif child.Name == "Ammo" then
 			installAmmo(child, pack)
+		elseif child.Name == "Attachments" or child.Name == "Camos" then
+			installGunsmith(child, ensureFolder(ReplicatedStorage, child.Name), pack)
 		elseif child.Name == "ArmorSets" then
 			installArmorSets(child, pack)
 		elseif child.Name == "Materials" then
@@ -635,7 +664,7 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials, DevTools and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials, Attachments, Camos, DevTools and PackInfo")
 				:format(child.Name))
 		end
 	end

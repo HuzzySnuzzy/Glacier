@@ -74,6 +74,12 @@ local function applyChanges(s, changes, depth)
 	if type(changes.name) == "string" and changes.name ~= "" then s.name = changes.name end
 end
 
+-- Changes laid over a copy of an item's stats (a preview: Gunsmith).
+function ItemRegistry.ApplyChanges(s, changes)
+	applyChanges(s, changes, 0)
+	return s
+end
+
 local function applyDerive(mod, s)
 	local base = mod:GetAttribute("DeriveOf")
 	if type(base) ~= "string" or rawget(s, "derivedFrom") ~= nil then return end
@@ -106,6 +112,9 @@ local function ingest(mod)
 	if type(s.name) == "string" and s.name ~= "" then
 		local alias = s.name:lower()
 		local clash = classByAlias[alias]
+		-- A derived one keeping its gun's name (with attachments, a camo):
+		-- the name still finds the gun itself.
+		if clash and clash ~= mod.Name and mod:GetAttribute("DeriveOf") ~= nil then return end
 		if clash and clash ~= mod.Name then
 			warn(("[ItemRegistry] '%s' and '%s' both claim the name '%s'.")
 				:format(clash, mod.Name, s.name))

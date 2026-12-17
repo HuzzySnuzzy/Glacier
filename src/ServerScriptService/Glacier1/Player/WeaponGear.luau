@@ -1,0 +1,417 @@
+-- ModuleScript: Player/WeaponGear
+-- WHAT A GUN'S ATTACHMENTS SHOW, on every screen (ReplicatedStorage.Gunsmith;
+-- docs/ATTACHMENTS.md):
+--
+--   * LASERS: a beam from the gun's laser (its rail attachment's Emitter) to
+--     where it lands, and a dot there -- yours (from the gun in your hands)
+--     and everyone else's, NPCs' too. cl_lasers_others 0: only yours.
+--   * KEYCHAINS: a picture on a short chain, hanging from the gun's Charm
+--     point, swinging as the gun moves and turns (a little chain of points,
+--     pulled down and held to their lengths, a few steps a frame).
+--   * CAMOS THAT MOVE: every texture a moving camo put on a gun, scrolled,
+--     flipped through its frames, turned round the rainbow or faded in and
+--     out, as its camo says -- the same on every screen, by the clock.
+--
+-- A gun's light is the flashlight's (Player/Flashlight): it shines from the
+-- gun's light when there is one, on the same key.
+
+local Players           = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Workspace         = game:GetService("Workspace")
+
+local Config       = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
+local State        = require(script.Parent:WaitForChild("State"))
+
+local WeaponGear = {}
+
+local plr = Players.LocalPlayer
+
+local SCAN_EVERY = 0.4       -- seconds between looks for guns in view
+local CHARM_GRAVITY = 70     -- studs a second a second (a light thing on a short chain)
+local CHARM_DAMP = 0.9
+local CHARM_RANGE = 120      -- studs: keychains on guns further away are not drawn
+local CAMO_EVERY = 1 / 30
+
+local fxFolder = nil
+local function folder()
+	if fxFolder and fxFolder.Parent then return fxFolder end
+	fxFolder = Instance.new("Folder")
+	fxFolder.Name = "GlacierGunGear"
+	fxFolder.Parent = Workspace
+	return fxFolder
+end
+
+--=====================================================================
+-- THE GUNS IN VIEW
+--=====================================================================
+
+local held = {}          -- [gun model] = { stats, own, holder }
+local scanAt = 0
+
+local function scan()
+	local found = {}
+	-- Yours, in first person: the viewmodel's.
+	local vm = State.viewmodel
+	local vmGun = vm and vm:FindFirstChild("LocalWeapon")
+	if vmGun and not State.isThirdPerson and type(State.currentWeaponStats) == "table" then
+		found[vmGun] = { stats = State.currentWeaponStats, own = true }
+	end
+	local function fromPuppet(puppet, mine)
+		local holding = puppet and puppet:FindFirstChild("Holding")
+		if not (holding and holding:GetAttribute("IsEquippedWeapon")) then return end
+		if mine and not State.isThirdPerson then return end   -- the viewmodel's instead
+		local class = holding:GetAttribute("WeaponClass")
+		local stats = type(class) == "string" and ItemRegistry.Stats(class) or nil
+		if type(stats) == "table" then found[holding] = { stats = stats, holder = puppet } end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local body = Workspace:FindFirstChild(p.UserId .. "RawBody")
+		fromPuppet(body and body:FindFirstChild("Puppet"), p == plr)
+	end
+	local npcs = Workspace:FindFirstChild("NPCs")
+	if npcs then
+		for _, body in ipairs(npcs:GetChildren()) do
+			local holding = body:FindFirstChild("Holding", true)
+			if holding then fromPuppet(holding.Parent, false) end
+		end
+	end
+	return found
+end
+
+--=====================================================================
+-- LASERS
+--=====================================================================
+
+local lasers = {}        -- [gun] = { emitter, endAtt, beam, dot }
+
+local function dropLaser(gun)
+	local l = lasers[gun]
+	if not l then return end
+	if l.endAtt then l.endAtt:Destroy() end
+	if l.dot then l.dot:Destroy() end
+	lasers[gun] = nil
+end
+
+local function laserFor(gun, emitter, spec)
+	local l = lasers[gun]
+	if l and l.emitter == emitter and l.beam and l.beam.Parent then return l end
+	dropLaser(gun)
+	local colour = Gunsmith.Colour(spec.color, Color3.fromRGB(255, 40, 40))
+	local width = math.clamp(tonumber(spec.width) or 0.035, 0.005, 0.5)
+	local endAtt = Instance.new("Attachment")
+	endAtt.Name = "LaserEnd"
+	endAtt.Parent = Workspace.Terrain
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = emitter
+	beam.Attachment1 = endAtt
+	beam.Width0, beam.Width1 = width, width
+	beam.Color = ColorSequence.new(colour)
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.FaceCamera = true
+	beam.Segments = 1
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.55),
+	})
+	beam.Parent = endAtt
+	local dot = Instance.new("Part")
+	dot.Name = "LaserDot"
+	dot.Shape = Enum.PartType.Ball
+	local size = math.clamp(tonumber(spec.dot) or 0.12, 0.02, 1)
+	dot.Size = Vector3.new(size, size, size)
+	dot.Material = Enum.Material.Neon
+	dot.Color = colour
+	dot.Anchored, dot.CanCollide, dot.CanQuery, dot.CanTouch, dot.CastShadow = true, false, false, false, false
+	local glow = Instance.new("PointLight")
+	glow.Color = colour
+	glow.Range = 3
+	glow.Brightness = 1.5
+	glow.Parent = dot
+	dot.Parent = folder()
+	l = { emitter = emitter, endAtt = endAtt, beam = beam, dot = dot }
+	lasers[gun] = l
+	return l
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
+local function stepLaser(gun, info, ignore)
+	local spec = info.stats.laser
+	local emitter = type(spec) == "table" and gun:FindFirstChild(Gunsmith.EMITTER, true) or nil
+	if not (emitter and emitter:IsA("Attachment")) then
+		dropLaser(gun)
+		return
+	end
+	if not info.own and Config.cl_lasers_others == false then
+		dropLaser(gun)
+		return
+	end
+	local l = laserFor(gun, emitter, spec)
+	local from = emitter.WorldCFrame
+	local range = math.clamp(tonumber(spec.range) or 250, 5, 2000)
+	local hit = Workspace:Raycast(from.Position, from.LookVector * range, ignore)
+	local at = hit and hit.Position or (from.Position + from.LookVector * range)
+	l.endAtt.WorldPosition = at
+	l.dot.Position = at
+	l.dot.Transparency = hit and 0 or 1
+	l.beam.Enabled = true
+end
+
+--=====================================================================
+-- KEYCHAINS
+--=====================================================================
+
+local charms = {}        -- [gun] = { point, pts, prev, links, card, spec }
+
+local function dropCharm(gun)
+	local c = charms[gun]
+	if not c then return end
+	for _, link in ipairs(c.links) do link:Destroy() end
+	if c.card then c.card:Destroy() end
+	charms[gun] = nil
+end
+
+local function buildCharm(gun, point, spec)
+	local n = math.clamp(math.floor(tonumber(spec.links) or 4), 1, 10)
+	local length = math.clamp(tonumber(spec.chain) or 0.45, 0.05, 3)
+	local size = math.clamp(tonumber(spec.size) or 0.35, 0.05, 3)
+	local c = { point = point, spec = spec, n = n, seg = length / n, size = size, pts = {}, prev = {}, links = {} }
+	local start = point.WorldPosition
+	for i = 1, n + 1 do
+		local p = start - Vector3.new(0, (i - 1) * c.seg, 0)
+		c.pts[i], c.prev[i] = p, p
+	end
+	for i = 1, n do
+		local link = Instance.new("Part")
+		link.Name = "CharmLink"
+		link.Size = Vector3.new(0.025, 0.025, c.seg)
+		link.Material = Enum.Material.Metal
+		link.Color = Color3.fromRGB(175, 178, 186)
+		link.Anchored, link.CanCollide, link.CanQuery, link.CanTouch, link.CastShadow = true, false, false, false, false
+		link.Parent = gun
+		table.insert(c.links, link)
+	end
+	local card = Instance.new("Part")
+	card.Name = "CharmCard"
+	card.Size = Vector3.new(size, size, 0.02)
+	card.Anchored, card.CanCollide, card.CanQuery, card.CanTouch, card.CastShadow = true, false, false, false, false
+	local image = type(spec.image) == "string" and spec.image ~= "" and spec.image or nil
+	if image then
+		card.Transparency = 1
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+			local d = Instance.new("Decal")
+			d.Face = face
+			d.Texture = (face == Enum.NormalId.Back and type(spec.back) == "string" and spec.back ~= "") and spec.back or image
+			d.Parent = card
+		end
+	else
+		card.Color = Gunsmith.Colour(spec.color, Color3.fromRGB(255, 150, 40))
+		card.Material = Enum.Material.SmoothPlastic
+	end
+	card.Parent = gun
+	c.card = card
+	charms[gun] = c
+	return c
+end
+
+local function stepCharm(gun, info, dt, camPos)
+	local spec = info.stats.charm
+	local point = type(spec) == "table" and gun:FindFirstChild("Charm", true) or nil
+	if not (point and point:IsA("Attachment")) then
+		dropCharm(gun)
+		return
+	end
+	if not info.own and (point.WorldPosition - camPos).Magnitude > CHARM_RANGE then
+		dropCharm(gun)
+		return
+	end
+	local c = charms[gun]
+	if not (c and c.point == point and c.card and c.card.Parent) then
+		dropCharm(gun)
+		c = buildCharm(gun, point, spec)
+	end
+	local anchor = point.WorldPosition
+	-- Moved a long way at once (a respawn, a teleport): hung straight again.
+	if (anchor - c.pts[1]).Magnitude > 4 then
+		for i = 1, c.n + 1 do
+			local p = anchor - Vector3.new(0, (i - 1) * c.seg, 0)
+			c.pts[i], c.prev[i] = p, p
+		end
+	end
+	local steps = 2
+	local h = math.min(dt, 1 / 20) / steps
+	local g = Vector3.new(0, -CHARM_GRAVITY, 0) * h * h
+	for _ = 1, steps do
+		c.pts[1], c.prev[1] = anchor, anchor
+		for i = 2, c.n + 1 do
+			local p = c.pts[i]
+			local v = (p - c.prev[i]) * CHARM_DAMP
+			c.prev[i] = p
+			c.pts[i] = p + v + g
+		end
+		for _ = 1, 3 do
+			c.pts[1] = anchor
+			for i = 1, c.n do
+				local a, b = c.pts[i], c.pts[i + 1]
+				local d = b - a
+				local len = d.Magnitude
+				if len > 1e-5 then
+					local fix = d * ((len - c.seg) / len)
+					if i == 1 then
+						c.pts[i + 1] = b - fix
+					else
+						c.pts[i] = a + fix * 0.5
+						c.pts[i + 1] = b - fix * 0.5
+					end
+				end
+			end
+		end
+	end
+	for i = 1, c.n do
+		local a, b = c.pts[i], c.pts[i + 1]
+		if (b - a).Magnitude > 1e-4 then c.links[i].CFrame = CFrame.lookAt((a + b) / 2, b) end
+	end
+	-- The card from the last link, its face turned as the gun is.
+	local last, before = c.pts[c.n + 1], c.pts[c.n]
+	local down = (last - before)
+	down = down.Magnitude > 1e-4 and down.Unit or Vector3.new(0, -1, 0)
+	local right = gun:GetPivot().RightVector
+	right = right - down * right:Dot(down)
+	right = right.Magnitude > 1e-4 and right.Unit or Vector3.new(1, 0, 0)
+	local centre = last + down * (c.size / 2)
+	c.card.CFrame = CFrame.fromMatrix(centre, right, -down)
+	-- Hidden with the gun (a scope's picture, the viewmodel put away).
+	local handle = gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart")
+	local ltm = handle and handle.LocalTransparencyModifier or 0
+	for _, link in ipairs(c.links) do link.LocalTransparencyModifier = ltm end
+	c.card.LocalTransparencyModifier = ltm
+	for _, d in ipairs(c.card:GetChildren()) do
+		if d:IsA("Decal") then d.LocalTransparencyModifier = ltm end
+	end
+end
+
+--=====================================================================
+-- CAMOS THAT MOVE
+--=====================================================================
+
+local camoClock = 0
+
+local function stepCamos()
+	local t = os.clock()
+	for _, tex in ipairs(CollectionService:GetTagged(Gunsmith.CAMO_TAG)) do
+		if tex:IsA("Texture") and tex:IsDescendantOf(Workspace) then
+			local c = Gunsmith.Camo(tex:GetAttribute("Camo"))
+			local def = c and c.def
+			if def then
+				local tile = math.max(tonumber(def.tile) or 2, 0.05)
+				if type(def.scroll) == "table" then
+					tex.OffsetStudsU = (t * (tonumber(def.scroll[1]) or 0)) % tile
+					tex.OffsetStudsV = (t * (tonumber(def.scroll[2]) or 0)) % tile
+				end
+				if type(def.frames) == "table" and #def.frames > 1 then
+					local i = math.floor(t * (tonumber(def.fps) or 10)) % #def.frames + 1
+					local frame = def.frames[i]
+					if type(frame) == "string" and tex.Texture ~= frame then tex.Texture = frame end
+				end
+				if (tonumber(def.hue) or 0) ~= 0 then
+					local h, s, v = Gunsmith.Colour(def.color, Color3.new(1, 0.4, 0.4)):ToHSV()
+					if s < 0.05 then s = 0.6 end
+					tex.Color3 = Color3.fromHSV((h + t * def.hue) % 1, s, v)
+				end
+				if type(def.pulse) == "table" then
+					local lo = tonumber(def.pulse.min) or 0
+					local hi = tonumber(def.pulse.max) or 0.6
+					local k = 0.5 + 0.5 * math.sin(t * (tonumber(def.pulse.speed) or 1) * math.pi * 2)
+					tex.Transparency = lo + (hi - lo) * k
+				end
+			end
+		end
+	end
+	for _, part in ipairs(CollectionService:GetTagged(Gunsmith.CAMO_PART_TAG)) do
+		if part:IsA("BasePart") and part:IsDescendantOf(Workspace) then
+			local c = Gunsmith.Camo(part:GetAttribute("Camo"))
+			local base = part:GetAttribute("CamoColor")
+			if c and typeof(base) == "Color3" and (tonumber(c.def.hue) or 0) ~= 0 then
+				local h, s, v = base:ToHSV()
+				if s < 0.05 then s = 0.6 end
+				part.Color = Color3.fromHSV((h + t * c.def.hue) % 1, s, math.max(v, 0.4))
+			end
+		end
+	end
+end
+
+--=====================================================================
+-- EACH FRAME (after the viewmodel is placed)
+--=====================================================================
+
+function WeaponGear.Update(dt)
+	local now = os.clock()
+	if now >= scanAt then
+		scanAt = now + SCAN_EVERY
+		local found = scan()
+		for gun in pairs(held) do
+			if not found[gun] then
+				dropLaser(gun)
+				dropCharm(gun)
+			end
+		end
+		held = found
+	end
+	-- Yours changes at once (a new gun out, first person and back).
+	local vm = State.viewmodel
+	local vmGun = vm and vm:FindFirstChild("LocalWeapon")
+	for gun, info in pairs(held) do
+		if info.own and (gun ~= vmGun or State.isThirdPerson) then
+			dropLaser(gun)
+			dropCharm(gun)
+			held[gun] = nil
+			scanAt = 0
+		end
+	end
+
+	local cam = Workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position or Vector3.zero
+	local ignore = { folder(), cam }
+	local bodyMine = Workspace:FindFirstChild(plr.UserId .. "RawBody")
+	if bodyMine then table.insert(ignore, bodyMine) end
+	for _, name in ipairs({ "BulletFX", "WeaponDrops", "NPCs" }) do
+		local f = Workspace:FindFirstChild(name)
+		if f then table.insert(ignore, f) end
+	end
+	for gun, info in pairs(held) do
+		if gun.Parent then
+			local filter = table.clone(ignore)
+			if info.holder then table.insert(filter, info.holder) end
+			rayParams.FilterDescendantsInstances = filter
+			stepLaser(gun, info, rayParams)
+			stepCharm(gun, info, dt, camPos)
+		else
+			dropLaser(gun)
+			dropCharm(gun)
+			held[gun] = nil
+		end
+	end
+
+	camoClock += dt
+	if camoClock >= CAMO_EVERY then
+		camoClock = 0
+		stepCamos()
+	end
+end
+
+-- The gun's light, for the flashlight: its Emitter and the light's settings,
+-- when the gun has one (yours: the viewmodel's gun; another's: their
+-- puppet's Holding).
+function WeaponGear.LightOf(gun, stats)
+	if not (gun and type(stats) == "table" and type(stats.flashlight) == "table") then return nil end
+	local emitter = gun:FindFirstChild(Gunsmith.EMITTER, true)
+	if not (emitter and emitter:IsA("Attachment")) then return nil end
+	return emitter, stats.flashlight
+end
+
+return WeaponGear

@@ -47,6 +47,8 @@ local MenuCam = require(script.MenuCam)
 -- A pack's shot for a few seconds (Glacier.Cutscene): a teleport's scene.
 local Cutscene = require(script.Cutscene)
 local Flashlight = require(script.Flashlight)
+local WeaponGear = require(script.WeaponGear)        -- lasers, keychains, moving camos
+local GunsmithMenu = require(script.GunsmithMenu)    -- N: attachments and camo
 local Flinch = require(script.Flinch)
 Flinch.Init()
 local Suppression = require(script.Suppression)
@@ -86,6 +88,7 @@ Interact.Init()
 Grenades.Init()
 Throwables.Init()
 HotbarWheel.Init()
+GunsmithMenu.Init()
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()
@@ -474,6 +477,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Cutscene.Update(deltaTime)
 	-- The flashlight follows the camera wherever it ended up this frame.
 	Flashlight.Update(deltaTime)
+	WeaponGear.Update(deltaTime)
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
 	Suppression.Update(deltaTime)
