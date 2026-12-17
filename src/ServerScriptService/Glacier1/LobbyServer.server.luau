@@ -243,3 +243,22 @@ remote.OnServerEvent:Connect(function(plr, op, a, b)
 end)
 
 Players.PlayerRemoving:Connect(function(plr) lastAsk[plr] = nil end)
+
+-- A pack installed (or a map added or taken out) any way at all -- this
+-- page, the console, a script, a game mode -- reaches every page: what
+-- each player has is sent again once the maps have settled.
+if mapsFolder then
+	local queued = false
+	local function mapsChanged()
+		if queued then return end
+		queued = true
+		task.delay(0.5, function()
+			queued = false
+			for _, p in ipairs(Players:GetPlayers()) do
+				remote:FireClient(p, "info", info(p))
+			end
+		end)
+	end
+	mapsFolder.ChildAdded:Connect(mapsChanged)
+	mapsFolder.ChildRemoved:Connect(mapsChanged)
+end

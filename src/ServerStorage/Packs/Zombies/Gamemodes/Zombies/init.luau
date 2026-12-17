@@ -4735,6 +4735,18 @@ function Zombies.Start()
 		end
 		if not alive(plr) and ShowJoinUI then ShowJoinUI:FireClient(plr, true) end
 	end)
+	-- The lobby keeps up with the packs: a pack loaded (or taken out) while
+	-- it is up puts its maps in the list (or takes them out) at once.
+	do
+		local mapsFolder = ReplicatedStorage:FindFirstChild("Maps") or ReplicatedStorage:WaitForChild("Maps", 5)
+		if mapsFolder then
+			local function mapsChanged()
+				if m and (m.phase == "lobby" or m.phase == "loading") then lobbyPushSoon() end
+			end
+			track(mapsFolder.ChildAdded:Connect(mapsChanged))
+			track(mapsFolder.ChildRemoved:Connect(mapsChanged))
+		end
+	end
 	-- The lobby keeps up with the console: a rule set there shows there.
 	local watched = { "sv_zombies_map", "sv_zombies_lobby_image" }
 	for _, r in ipairs(RULES) do table.insert(watched, r.key) end

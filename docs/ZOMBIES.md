@@ -13,7 +13,8 @@ the map: everyone sees the Zombies lobby in place of the main menu
 - **Left:** ZOMBIES, and the menu under it.
   - **READY UP**, everyone's own (CANCEL READY once you are): see
     *Readying up* below.
-  - **MAP:** the maps with zombie spawns.
+  - **MAP:** the maps with zombie spawns -- a pack loaded (or taken out)
+    while the lobby is up adds (or takes away) its maps there and then.
   - **CUSTOM RULES** (below), with the **MYSTERY CRATE** among them: each
     gun In or Out, ALL IN / ALL OUT, and UPGRADED WEAPONS on or off
     (whether upgraded guns come out too). It starts from the pack's Loot,

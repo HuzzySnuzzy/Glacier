@@ -139,7 +139,9 @@ runs and lets the host or an admin change it:
 - the packs installed, plus any repo pack that is off, with an Install
   button that runs `pack_load` for as long as the server runs
 
-Everyone else can only look. A mode that needs a particular kind of map
+Everyone else can only look. A pack installed any way while the page is
+open -- its button, `pack_load`, a script -- puts its maps in the list at
+once, on every open page. A mode that needs a particular kind of map
 says so with `MapTag` (Zombies: `ZombieSpawn`), and only maps with that tag
 are offered. A pack opens the page on its own mode with
 `Glacier.OpenPacks("Zombies")`. The Zombies lobby's GAME MODE line opens it
