@@ -385,6 +385,12 @@ key.
 - **Wall buys.** A gun on the wall: hold use to buy it, or ammo for it once you
   carry it (half the price). You carry two guns. Buying a third replaces
   the one in your hands (Third Hand lets you carry three).
+  **Ammo for an upgraded gun:** if what you carry is the wall's gun
+  upgraded (by the Upgrader, the crate, or into another weapon, like the
+  Flintlock into the Hellock), the wall sells you its ammo and your gun
+  stays upgraded. That costs `sv_zombies_upgraded_ammo_cost` (4500), or the
+  wall's own `UpgradedAmmoCost`. A companion soldier with the upgraded gun
+  doesn't buy the plain one either.
 - **Doors.** A door opens the way into another area. Its zombie spawns and
   windows only come alive once it is open.
 - **Perks**, from a machine, once the power is on. Four at most; going
@@ -760,7 +766,7 @@ these tags with its attributes (the pack's `MapTags`):
 | `spawn_any` | where players come in (the engine's) | |
 | `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; with a `Window`, then to that window; without, straight for you) |
 | `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside. A player clip | `Boards` (6), `Style` (empty: boards; `Wall`: chunks of the wall), `Zone` |
-| `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost` |
+| `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost`, `UpgradedAmmoCost` (ammo for it upgraded; else `sv_zombies_upgraded_ammo_cost`) |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it) |
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
 | `ZombiePower` | the power switch | `Grid` (an engine power grid to turn on with it) |

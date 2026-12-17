@@ -551,6 +551,28 @@ function ItemRegistry.All()
 	return statsByClass
 end
 
+-- WHAT IT WAS MADE FROM, all the way back: an upgraded gun (or one with
+-- attachments) to the gun it started as. Itself for one not derived.
+function ItemRegistry.BaseOf(name)
+	local class, stats = ItemRegistry.Resolve(name)
+	if not class then return nil end
+	local seen = {}
+	while type(stats) == "table" and type(stats.derivedFrom) == "string" and not seen[class] do
+		seen[class] = true
+		local from, fromStats = ItemRegistry.Resolve(stats.derivedFrom)
+		if not from then break end
+		class, stats = from, fromStats
+	end
+	return class
+end
+
+-- One gun, however it has been changed since: an upgraded M4A1 is still an
+-- M4A1 (a wall buy sells it ammo, not a new one).
+function ItemRegistry.SameFamily(a, b)
+	local ba, bb = ItemRegistry.BaseOf(a), ItemRegistry.BaseOf(b)
+	return ba ~= nil and ba == bb
+end
+
 -- A NEW ITEM FROM AN OLD ONE (server): a copy of `base`'s module named
 -- `class`, beside it, with `changes` (see DERIVED ITEMS above) -- an
 -- upgraded gun, say. It replicates, so every client loads the same copy.

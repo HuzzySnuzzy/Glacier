@@ -106,6 +106,7 @@ local Zombies = { Name = "Zombies",
 local FLAG = Config.FCVAR.REPLICATED
 Config.Define("sv_zombies_map", "Zombies_Depot", FLAG)          -- loaded when the current map has no zombie spawns
 Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each player starts with
+Config.Define("sv_zombies_upgraded_ammo_cost", 4500, FLAG)   -- a wall buy's ammo for its gun upgraded (the wall's UpgradedAmmoCost over this)
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- with none of Loot's start installed: the first of these that is
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
@@ -2569,7 +2570,7 @@ local function pickErrand(b, now, anchor)
 			local class = wb and ItemRegistry.Class(wb.weapon)
 			if not (class and isGun(class)) then
 				giveUp(("Can't use the %s."):format(what))
-			elseif b.npc.weapon == class then
+			elseif b.npc.weapon == class or (b.npc.weapon and ItemRegistry.SameFamily(b.npc.weapon, class)) then
 				giveUp(("Already got the %s."):format(what))
 			else
 				task, cost = { kind = "gun", wb = wb, class = class, inst = w.inst }, wb.cost
@@ -3978,9 +3979,44 @@ local function onUsed(plr, inst)
 			event(plr, "bought", wb.weapon)
 			return
 		end
+		-- THE SAME GUN, however it has been changed since (upgraded, with
+		-- attachments): ammo for it -- at the upgraded price if it is
+		-- upgraded -- and it stays as it is.
+		local heldClass, upgraded = nil, false
+		-- What the Upgrader turns this gun into, when that is another
+		-- weapon (Loot's upgrade `to`: the Flintlock's Hellock).
+		local intoClass = nil
+		do
+			local ups = type(LOOT.upgrade) == "table" and type(LOOT.upgrade.weapons) == "table" and LOOT.upgrade.weapons or {}
+			for key, up in pairs(ups) do
+				if type(up) == "table" and type(up.to) == "string" and ItemRegistry.Class(tostring(key)) == class then
+					intoClass = ItemRegistry.Class(up.to)
+				end
+			end
+		end
 		if slotOfClass(plr, class) then
-			if not spend(plr, wb.ammoCost, at) then return end
-			refill(plr, class)
+			heldClass = class
+		elseif intoClass and slotOfClass(plr, intoClass) then
+			heldClass, upgraded = intoClass, true
+		else
+			for slot = 1, Inventory.SLOT_COUNT do
+				local okS, item = pcall(G.GetSlot, plr, slot)
+				if okS and type(item) == "table" and item.class ~= class and ItemRegistry.SameFamily(item.class, class) then
+					heldClass = item.class
+					local st2 = ItemRegistry.Stats(item.class)
+					upgraded = type(st2) == "table" and st2.upgraded == true
+					break
+				end
+			end
+		end
+		if heldClass then
+			local cost = wb.ammoCost
+			if upgraded then
+				cost = math.max(math.floor(tonumber(inst:GetAttribute("UpgradedAmmoCost"))
+					or tonumber(Config.Get("sv_zombies_upgraded_ammo_cost")) or 4500), 0)
+			end
+			if not spend(plr, cost, at) then return end
+			refill(plr, heldClass)
 			sound(SOUND.buy, at)
 			event(plr, "bought", "Ammo")
 		else
