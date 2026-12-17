@@ -201,7 +201,8 @@ players).
   round, half again for each extra player), a few on the map at a time
   (`sv_zombies_max_alive`, 24). When the last one dies the round is over and
   the next break begins. Walkers first, runners from round 3, sprinters
-  after round 9. Health follows Call of Duty's curve -- 150 on round 1,
+  only after round 6 (`sv_zombies_sprinters_after`): a few on round 7,
+  more on round 8, about a third of them from round 9. Health follows Call of Duty's curve -- 150 on round 1,
   100 more a round to 950 on round 9, then `950 * 1.1^(round - 9) - 10`
   (1035 on round 10, 2700 on round 20, 7020 on round 30) -- **halved** by
   default (`sv_zombies_health` 0.5: 75 on round 1, 125 on round 2). Each
@@ -1009,6 +1010,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_crawler_legs` | 0.4 | the share of a zombie's health taken in the legs that takes them off |
 | `sv_zombies_crawler_blast` | 0.5 | the chance a blast it lives through takes its legs |
 | `sv_zombies_crawler_speed` | 4 | studs a second a crawler drags itself |
+| `sv_zombies_sprinters_after` | 6 | sprinting zombies only on rounds past this one |
 | `sv_zombies_last_sprint` | true | the round's last zombie runs flat out (a crawler stays crawling) |
 | `sv_zombies_last_sprint_after` | 10 | ...only on rounds past this one (0: every round) |
 | `sv_zombies_last_speed` | 22 | studs a second it runs at |
