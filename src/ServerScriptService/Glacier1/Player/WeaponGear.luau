@@ -10,7 +10,8 @@
 --     pulled down and held to their lengths, a few steps a frame).
 --   * CAMOS THAT MOVE: every texture a moving camo put on a gun, scrolled,
 --     flipped through its frames, turned round the rainbow or faded in and
---     out, as its camo says -- the same on every screen, by the clock.
+--     out, as its camo says -- the same on every screen, by the clock. Only
+--     when asked (cl_camo_motion 1 or 2): by default every camo stays still.
 --
 -- A gun's light is the flashlight's (Player/Flashlight): it shines from the
 -- gun's light when there is one, on the same key.
@@ -430,7 +431,7 @@ local function camoShown(part, cam, camPos, seen)
 				tiny = math.max(size.X, size.Y, size.Z) <= CAMO_TINY }
 			camoPartInfo[part] = info
 		end
-		local motion = tonumber(Config.cl_camo_motion) or 2
+		local motion = tonumber(Config.cl_camo_motion) or 0
 		if not info.tiny and (motion >= 2 or (motion == 1 and info.own))
 			and part.LocalTransparencyModifier < 0.99 and part.Transparency < 0.99
 			and (info.own or (part.Position - camPos).Magnitude <= CAMO_RANGE)
@@ -464,12 +465,13 @@ local function facesCamera(tex, part, camPos)
 end
 
 local function stepCamos(dt)
+	-- Still (cl_camo_motion 0, the default): nothing moved, nothing kept.
+	if (tonumber(Config.cl_camo_motion) or 0) <= 0 then return end
 	if not camoTex then trackCamos() end
 	local t = os.clock()
 	local cam = Workspace.CurrentCamera
 	local camPos = cam and cam.CFrame.Position or Vector3.zero
 	local memo, seen = {}, {}
-	if (tonumber(Config.cl_camo_motion) or 2) <= 0 then return end
 	for _ = 1, ringShare(camoTex, dt) do
 		local tex = ringNext(camoTex)
 		local part = tex and tex.Parent

@@ -33,7 +33,7 @@ menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
 | `sv_attachments` | true | players change attachments. Off: only a game mode does (Zombies turns it off) |
 | `sv_camos` | true | players change camos. Off: only a game mode does |
 | `cl_lasers_others` | true | other players' and NPCs' lasers are drawn |
-| `cl_camo_motion` | 2 | moving camos: 0 all still, 1 only your own gun's, 2 everyone's (Settings, Graphics: Moving camos) |
+| `cl_camo_motion` | 0 | moving camos: 0 all still (the default), 1 only your own gun's, 2 everyone's (Settings, Graphics: Moving camos) |
 | `cl_camo_rate` | 15 | times a second your gun's moving camo moves on; others' a third as often, and only within 60 studs (Camo motion rate) |
 
 ## How it works
@@ -202,8 +202,10 @@ many parts costs far more to move than one with few. Each frame moves
 on an even share of them: your own gun's `cl_camo_rate` (15) times a
 second, other guns' a third as often and only within 60 studs. A side
 facing away from the camera waits until it turns, and parts no bigger than
-0.2 studs keep theirs still. `cl_camo_motion 1` moves only your own gun's,
-`0` none. A pulse fades the picture by its tint, toward the colour of the
+0.2 studs keep theirs still. **By default they don't move at all**
+(`cl_camo_motion 0`, Settings, Graphics: Moving camos): a camo keeps the look
+it starts with -- on a gun of many parts, moving it cost too many frames.
+`1` moves only your own gun's, `2` everyone's. A pulse fades the picture by its tint, toward the colour of the
 part under it, never by making it see-through: a see-through texture is
 drawn in a slower pass, and hundreds of them going in and out of it every
 breath was a hitch every time.

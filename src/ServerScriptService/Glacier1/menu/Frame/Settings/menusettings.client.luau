@@ -1600,7 +1600,7 @@ swatches("cl_tracerColor", "Tracer colour", "The colour of the streak. Exact val
 	{ colour = Color3.fromRGB(255, 90, 60) },
 	{ colour = Color3.fromRGB(120, 220, 255) },
 }, { needs = "cl_tracers", keywords = "color" })
-choice("cl_camo_motion", "Moving camos", "Camos that scroll, pulse or change colour. They cost the most on guns with many parts: Your gun only keeps the rest still, Still keeps every one still.", {
+choice("cl_camo_motion", "Moving camos", "Camos that scroll, pulse or change colour. Still by default: on a gun with many parts, moving its camo costs a lot of frames. Your gun only moves yours and keeps the rest still.", {
 	{ label = "Still", value = 0 },
 	{ label = "Your gun only", value = 1 },
 	{ label = "Everyone's", value = 2 },
