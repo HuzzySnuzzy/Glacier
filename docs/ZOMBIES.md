@@ -207,6 +207,10 @@ players).
   default (`sv_zombies_health` 0.5: 75 on round 1, 125 on round 2). Each
   number is a setting (below), with an optional cap. A zombie's legs and arms take full
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
+- **The last zombie.** When the round has none left to come and one left
+  standing, that one runs flat out (`sv_zombies_last_speed`, 22) and glows
+  orange for everyone, seen through walls. A crawler stays crawling, but
+  glows.
 - **Melee** (V, R3 on a controller) does 150 here, so at the default
   health a zombie dies to one swing on rounds 1 and 2, two on rounds 3 to
   5 (at x1: one on round 1, two on round 2, three on round 3).
@@ -1003,6 +1007,9 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_crawler_legs` | 0.4 | the share of a zombie's health taken in the legs that takes them off |
 | `sv_zombies_crawler_blast` | 0.5 | the chance a blast it lives through takes its legs |
 | `sv_zombies_crawler_speed` | 4 | studs a second a crawler drags itself |
+| `sv_zombies_last_sprint` | true | the round's last zombie runs flat out (a crawler stays crawling) |
+| `sv_zombies_last_speed` | 22 | studs a second it runs at |
+| `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |

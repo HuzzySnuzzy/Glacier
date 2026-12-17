@@ -128,6 +128,9 @@ Config.Define("sv_zombies_crawlers", true, FLAG)                -- zombies lose 
 Config.Define("sv_zombies_crawler_legs", 0.4, FLAG)             -- the share of its health taken in the legs that takes them off
 Config.Define("sv_zombies_crawler_blast", 0.5, FLAG)            -- the chance a blast that leaves one alive takes its legs
 Config.Define("sv_zombies_crawler_speed", 4, FLAG)              -- studs a second a crawler drags itself
+Config.Define("sv_zombies_last_sprint", true, FLAG)             -- the round's last zombie runs flat out (a crawler stays crawling)
+Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
+Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
 Config.Define("sv_zombies_health", 0.5, FLAG)                   -- zombies' health, as a share of the curve below (half by default)
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
@@ -3266,6 +3269,7 @@ local function playRound(gen)
 	m.total = zombiesFor(m.round, math.max(#livingPlayers(), 1))
 	m.left = m.total
 	m.spawned = 0
+	m.lastZombie = nil
 	m.boardPoints = {}
 	publishState()
 	eventAll("round", m.round)
@@ -3280,6 +3284,32 @@ local function playRound(gen)
 		if m.spawned < m.total and now >= nextSpawn and zombieCount() < cap then
 			if spawnZombie() then m.spawned += 1 end
 			nextSpawn = now + spawnGap(m.round)
+		end
+		-- THE LAST ONE: none left to come and one left standing -- it runs
+		-- flat out (sv_zombies_last_sprint; a crawler stays crawling), and
+		-- glows for everyone, through walls (sv_zombies_last_highlight).
+		if m.left == 1 and m.spawned >= m.total
+			and not (m.lastZombie and m.lastZombie.Parent and m.zombies[m.lastZombie]) then
+			for model, z in pairs(m.zombies) do
+				if model.Parent and (tonumber(model:GetAttribute("Health")) or 0) > 0 then
+					m.lastZombie = model
+					if Config.Get("sv_zombies_last_sprint") ~= false and not z.crawler and z.npc then
+						local fast = math.max(tonumber(Config.Get("sv_zombies_last_speed")) or 22, 1)
+						z.npc.walkSpeed, z.npc.runSpeed, z.npc.sprintSpeed = fast, fast, fast
+					end
+					if Config.Get("sv_zombies_last_highlight") ~= false and not model:FindFirstChild("LastZombie") then
+						local glow = Instance.new("Highlight")
+						glow.Name = "LastZombie"
+						glow.FillColor = Color3.fromRGB(255, 120, 40)
+						glow.OutlineColor = Color3.fromRGB(255, 225, 160)
+						glow.FillTransparency = 0.6
+						glow.OutlineTransparency = 0
+						glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						glow.Parent = model
+					end
+					break
+				end
+			end
 		end
 		publish("ZombiesLeft", math.max(m.left, 0))
 		GameClock.Wait(0.2)
