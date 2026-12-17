@@ -221,14 +221,20 @@ a knife comes up in your right hand, slashes across and goes away again --
 on its own pair of arms, dressed as yours. `sv_melee_knife` (`Knife`)
 names the knife: that weapon's model is held and its `Melee` animation
 (else its `Fire`) plays. No animation on it: its own model, swung by the
-built-in motion -- a **swipe** (up at the right, across and down to the
-left) or, when you lunge, a **stab** (drawn back, driven straight ahead) --
-the knife turning at the hand as it goes (the whole knife, through its
-grip, so one that hangs off an invisible held part turns with it). Not
-installed: a built-in knife of boxes, the same motion. Aiming drops while
+built-in motion -- a **swipe** (from the right, across to the left, the
+blade pointing at what it cuts and its edge leading) or, when you lunge, a
+**stab** (drawn well back, driven deep straight ahead, edge down). The
+knife is turned at the hand to point that way whatever its model: its
+`TrailTip` and `TrailBase` say where the blade points, its thinnest side
+is its flat, and the side that faces down as the model lies is its edge
+(a `KnifeEdgeFlip` attribute on the model says it's the other side). The
+whole knife turns, through its grip, so one that hangs off an invisible
+held part turns with it. Not installed: a built-in knife of boxes, the
+same motion. Aiming drops while
 the knife is out (and comes back if you are still holding aim), and the
-gun goes all the way down. **A trail** follows the blade through the cut,
-between its `TrailTip` and `TrailBase` attachments (Dev Tools' Weapons tab
+gun goes all the way down. **A trail** follows the tip of the blade
+through the cut: a thin line where the point went, from its `TrailTip`
+a little way back toward its `TrailBase` attachment (Dev Tools' Weapons tab
 > Knife trail, for a melee weapon: make them from the guess, select them
 to move, or nudge them), or the game's guess: the end furthest from the
 grip and a third of the way back. A weapon with a `Melee` viewmodel

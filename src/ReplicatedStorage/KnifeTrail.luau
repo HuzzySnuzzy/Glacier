@@ -98,15 +98,30 @@ function KnifeTrail.Points(model, hand)
 	return tip, base
 end
 
--- THE STREAK, off to begin with: a pale smear that fades fast.
+-- How much of the blade, back from its tip, the streak is (studs): the tip
+-- only, a thin line drawn where the point went.
+KnifeTrail.WIDTH = 0.09
+
+-- THE STREAK, off to begin with: a pale line off the TIP of the blade that
+-- fades fast -- not the whole blade. Its other edge is a point a little way
+-- back from the tip towards the base (made here, TrailTipEnd).
 function KnifeTrail.Make(model, hand)
 	local tip, base = KnifeTrail.Points(model, hand)
 	if not (tip and base) then return nil end
+	local inner = tip.Parent:FindFirstChild("TrailTipEnd")
+	if not (inner and inner:IsA("Attachment")) then
+		inner = Instance.new("Attachment")
+		inner.Name = "TrailTipEnd"
+		inner.Parent = tip.Parent
+	end
+	local back = base.WorldPosition - tip.WorldPosition
+	local width = math.min(KnifeTrail.WIDTH, back.Magnitude)
+	inner.WorldPosition = tip.WorldPosition + (back.Magnitude > 1e-4 and back.Unit or Vector3.new(0, -1, 0)) * width
 	local trail = Instance.new("Trail")
 	trail.Name = "KnifeTrail"
 	trail.Attachment0 = tip
-	trail.Attachment1 = base
-	trail.Lifetime = 0.12
+	trail.Attachment1 = inner
+	trail.Lifetime = 0.16
 	trail.MinLength = 0
 	trail.FaceCamera = false
 	trail.LightEmission = 0.4

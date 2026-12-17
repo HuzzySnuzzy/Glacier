@@ -53,28 +53,44 @@ local LUNGE_MAX = 0.28
 local LUNGE_CONE = math.cos(math.rad(25))
 
 -- THE BUILT-IN MOTION. `arms`: where the arms are, in the view's own space
--- (x right, y up, z back). `wrist`: the knife turned at the hand, in the
--- arm's own space (the arm out ahead: -Y along it, X to the right, Z down)
--- -- the whole knife, so a knife that hangs off an invisible held part
--- turns with it.
+-- (x right, y up, z back). `point` and `edge`: where the BLADE points and
+-- which way its cutting edge faces, in the view's space too -- the knife is
+-- turned at the hand to match, whatever its model (its trail's tip and base
+-- say where it points; its thinnest side, its flat; KnifeEdgeFlip on its
+-- model, which side is the edge). `wrist`: the turn at the hand used when a
+-- knife has no tip and base to aim by (the arm's own space: -Y along it, X
+-- to the right, Z down).
 local REST = { arms = CFrame.new(0.3, -1.4, 0.4) * CFrame.Angles(math.rad(-50), math.rad(10), 0),
 	wrist = CFrame.identity }
--- THE SWIPE (no lunge): up at the right, then across and down to the left,
--- the blade turned to lead the cut.
-local SWIPE_FROM = { arms = CFrame.new(0.2, 0.25, 0.1) * CFrame.Angles(math.rad(8), math.rad(-8), math.rad(-15)),
-	wrist = CFrame.Angles(math.rad(10), 0, math.rad(35)) }
-local SWIPE_TO = { arms = CFrame.new(-0.4, -0.15, -0.25) * CFrame.Angles(math.rad(-6), math.rad(75), math.rad(20)),
-	wrist = CFrame.Angles(math.rad(-5), math.rad(20), math.rad(-30)) }
--- THE STAB (a lunge): drawn back in the middle, held there while you are
--- carried in, then driven straight ahead, held a moment, and away.
-local STAB_FROM = { arms = CFrame.new(0, -0.05, 0.6) * CFrame.Angles(math.rad(4), math.rad(35), 0),
-	wrist = CFrame.Angles(math.rad(6), 0, 0) }
-local STAB_TO = { arms = CFrame.new(0, 0, -0.9) * CFrame.Angles(math.rad(2), math.rad(38), 0),
-	wrist = CFrame.identity }
-local STAB_IN, STAB_HOLD = 0.08, 0.06
+-- THE SWIPE (no lunge): from the right, across to the left and a little
+-- down, the blade pointing at what it cuts and its EDGE LEADING the cut.
+local SWIPE_EDGE = Vector3.new(-1, -0.3, 0.1)
+local SWIPE_FROM = { arms = CFrame.new(0.35, 0.2, 0.05) * CFrame.Angles(math.rad(6), math.rad(-22), math.rad(-12)),
+	wrist = CFrame.Angles(math.rad(10), 0, math.rad(35)),
+	point = Vector3.new(0.55, 0.15, -1), edge = SWIPE_EDGE }
+local SWIPE_TO = { arms = CFrame.new(-0.45, -0.15, -0.3) * CFrame.Angles(math.rad(-6), math.rad(70), math.rad(18)),
+	wrist = CFrame.Angles(math.rad(-5), math.rad(20), math.rad(-30)),
+	point = Vector3.new(-0.7, -0.2, -1), edge = SWIPE_EDGE }
+-- THE STAB (a lunge): drawn well back in the middle, held there while you
+-- are carried in, then driven DEEP straight ahead, edge down, held a
+-- moment, and away.
+local STAB_FROM = { arms = CFrame.new(0.05, -0.1, 0.75) * CFrame.Angles(math.rad(4), math.rad(32), 0),
+	wrist = CFrame.Angles(math.rad(6), 0, 0),
+	point = Vector3.new(0.05, 0.05, -1), edge = Vector3.new(0, -1, 0) }
+local STAB_TO = { arms = CFrame.new(-0.05, -0.05, -1.7) * CFrame.Angles(math.rad(2), math.rad(36), 0),
+	wrist = CFrame.identity,
+	point = Vector3.new(0, -0.06, -1), edge = Vector3.new(0, -1, 0) }
+local STAB_IN, STAB_HOLD = 0.1, 0.12
 
 local function blend(a, b, k)
-	return { arms = a.arms:Lerp(b.arms, k), wrist = a.wrist:Lerp(b.wrist, k) }
+	local out = { arms = a.arms:Lerp(b.arms, k), wrist = a.wrist:Lerp(b.wrist, k) }
+	-- Where it points: between the two; with one (to and from rest), that one.
+	if a.point and b.point then
+		out.point, out.edge = a.point:Lerp(b.point, k), a.edge:Lerp(b.edge, k)
+	else
+		out.point, out.edge = b.point or a.point, b.edge or a.edge
+	end
+	return out
 end
 
 local arms = nil       -- the second pair of arms, made once per knife
@@ -82,6 +98,7 @@ local armsFor = nil    -- the knife they were made for ("built": the boxes)
 local track = nil      -- the knife's own animation on them, when it has one
 local wrist = nil      -- how the built-in motion turns the knife at the hand
 local trail = nil      -- the streak off its blade (ReplicatedStorage.KnifeTrail)
+local aim = nil        -- how to point its blade: { hand, K0, L } (aimFor)
 
 local function smooth(x)
 	x = math.clamp(x, 0, 1)
@@ -166,6 +183,37 @@ local function buildBlade(hand, parent)
 	return welds
 end
 
+-- HOW TO POINT A KNIFE'S BLADE, worked out once: its blade (base to tip)
+-- and its edge, in its held part's own space (`ref`), and how that part sits
+-- on the hand with no turn (`K0`). Place then turns it so the blade points
+-- and the edge faces where the motion says. nil: no tip and base to go by.
+local function aimFor(model, ref, hand, K0)
+	local tip, base = KnifeTrail.Find(model)
+	if not (tip and base and ref) then return nil end
+	local along = tip.WorldPosition - base.WorldPosition
+	if along.Magnitude < 1e-3 then return nil end
+	local a = ref.CFrame:VectorToObjectSpace(along.Unit)
+	-- Its flat: the thinnest side of the part the tip is on.
+	local blade = tip.Parent
+	local flat = Vector3.new(1, 0, 0)
+	if blade and blade:IsA("BasePart") then
+		local s = blade.Size
+		local world = blade.CFrame.RightVector
+		if s.Y < s.X and s.Y <= s.Z then world = blade.CFrame.UpVector
+		elseif s.Z < s.X and s.Z < s.Y then world = blade.CFrame.LookVector end
+		flat = ref.CFrame:VectorToObjectSpace(world)
+	end
+	local n = flat - a * flat:Dot(a)
+	if n.Magnitude < 1e-3 then return nil end
+	n = n.Unit
+	-- The edge: across the blade, in its flat -- the side that faces down as
+	-- the model lies (a knife is kept edge down), unless KnifeEdgeFlip.
+	local e = n:Cross(a).Unit
+	if ref.CFrame:VectorToWorldSpace(e).Y > 0 then e = -e end
+	if model:GetAttribute("KnifeEdgeFlip") == true then e = -e end
+	return { hand = hand, K0 = K0, L = CFrame.fromMatrix(Vector3.zero, a, e) }
+end
+
 -- THE ARMS, from the same rig as yours: holding the knife weapon (and ready
 -- to play its swing), or holding the built-in one with the arm straight out.
 local function build(class, def)
@@ -173,6 +221,7 @@ local function build(class, def)
 	if arms and armsFor == key and arms.PrimaryPart then return arms end
 	if arms then arms:Destroy() end
 	arms, armsFor, track, wrist, trail = nil, nil, nil, nil, nil
+	aim = nil
 
 	local template = ReplicatedStorage:FindFirstChild("viewmodel")
 	if not template then return nil end
@@ -228,6 +277,7 @@ local function build(class, def)
 				-- (Where the hand holds it, in the knife's own place as it
 				-- lies now: the joint has not moved it to the hand yet.)
 				trail = KnifeTrail.Make(blade, (handle.CFrame * c1).Position)
+				aim = aimFor(blade, handle, hand, (grip.C0 * grip.C1:Inverse()).Rotation)
 			else
 				blade:Destroy()
 			end
@@ -253,6 +303,8 @@ local function build(class, def)
 		if not held then
 			wrist = { welds = buildBlade(hand, rig), pivot = Vector3.new(0, -1, 0) }
 			trail = KnifeTrail.Make(rig, hand.CFrame.Position)
+			local bladePart = rig:FindFirstChild("KnifeBlade")
+			if bladePart then aim = aimFor(rig, bladePart, hand, CFrame.identity) end
 		end
 		local shoulder = torso:FindFirstChild("Right Shoulder")
 		if shoulder and shoulder:IsA("JointInstance") then
@@ -539,8 +591,21 @@ function Knife.Place(base)
 		cutting = t > length * 0.2 and t < length * 0.6
 	end
 	local rel = pose and pose.arms or CFrame.identity
+	-- The arms first, so the hand is where it is this frame.
+	if arms.Parent ~= cam then arms.Parent = cam end
+	arms:PivotTo(base * rel)
 	if pose and wrist then
 		local R = pose.wrist
+		-- POINTED: the blade where the motion says, its edge leading.
+		if aim and pose.point and aim.hand.Parent then
+			local A = base:VectorToWorldSpace(pose.point.Unit)
+			local E = base:VectorToWorldSpace(pose.edge)
+			E = E - A * E:Dot(A)
+			if E.Magnitude > 1e-3 then
+				local W = CFrame.fromMatrix(Vector3.zero, A, E.Unit) * aim.L:Inverse()
+				R = aim.hand.CFrame.Rotation:Inverse() * W * aim.K0:Inverse()
+			end
+		end
 		if wrist.joint and wrist.joint.Parent then
 			-- About the hand, in the arm's own axes: the grip's C0 is there.
 			local rg = wrist.joint.C0.Rotation
@@ -553,8 +618,6 @@ function Knife.Place(base)
 		end
 	end
 	if trail and trail.Parent then trail.Enabled = cutting end
-	if arms.Parent ~= cam then arms.Parent = cam end
-	arms:PivotTo(base * rel)
 	return dip
 end
 
