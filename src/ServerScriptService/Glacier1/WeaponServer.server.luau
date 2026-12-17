@@ -165,6 +165,17 @@ end
 -- of its own), and with TWO OF THE SAME weapon the stale slot still passed the
 -- check below: the shot spent the other copy's magazine, and once that one
 -- read empty every shot was refused -- no damage, nothing broken.
+-- Whether the weapon a packet names is the item's. The client names it by
+-- its display name, which a gun with attachments or upgraded (a class made
+-- from it: ak47@RedDot) shares with the gun it was made from -- so the same
+-- gun, however changed, counts. The numbers used are always the item's own
+-- (heldStats), never the name's.
+local function namesItem(weaponName, itemClass)
+	local class = WeaponRegistry.Class(weaponName)
+	if not class or class == itemClass then return true end
+	return WeaponRegistry.SameFamily(class, itemClass)
+end
+
 local function heldItem(p, weaponName, slot)
 	local Lifecycle = Registry.Lifecycle
 	local inv = Lifecycle and Lifecycle.GetInventory and Lifecycle.GetInventory(p)
@@ -173,8 +184,7 @@ local function heldItem(p, weaponName, slot)
 	local item = nil
 	if slot then
 		local there = Inventory.Get(inv, slot)
-		local class = weaponName and WeaponRegistry.Class(weaponName)
-		if there and (not class or class == there.class) then
+		if there and (not weaponName or namesItem(weaponName, there.class)) then
 			item = there
 			if inv.activeSlot ~= slot and Lifecycle.SetActiveSlot then Lifecycle.SetActiveSlot(p, slot) end
 		end
@@ -184,10 +194,7 @@ local function heldItem(p, weaponName, slot)
 
 	-- The packet names a weapon; it has to be the one they are holding, or a
 	-- client could spend a pistol's magazine to fire a rifle.
-	if weaponName then
-		local class = WeaponRegistry.Class(weaponName)
-		if class and class ~= item.class then return nil end
-	end
+	if weaponName and not namesItem(weaponName, item.class) then return nil end
 	return item
 end
 
@@ -369,6 +376,15 @@ end
 local function statsFor(name)
 	if name == nil then return nil end
 	return WeaponRegistry.Stats(name)
+end
+
+-- The item a packet's weapon is in their hands, and ITS stats: a gun with an
+-- extended mag fires and reloads by its own numbers, not by its name's (the
+-- plain gun's). With no item (a bot, mid-spawn), the name's.
+local function heldStats(p, weaponName, slot)
+	local item = heldItem(p, weaponName, slot)
+	if item then return item, statsFor(item.class) or statsFor(weaponName) end
+	return nil, statsFor(weaponName)
 end
 
 local function bodyOf(p)
@@ -1429,7 +1445,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	local session = sessions[p]
 	if not session then return end
 
-	local s = statsFor(packet.weapon)
+	-- The gun in their hands, by its own numbers (heldStats).
+	local item, s = heldStats(p, packet.weapon, packet.slot)
 	if not s then return end
 	if not (s.recoil and s.accuracy) then
 		warn(("[WeaponServer] '%s' has no recoil/accuracy block."):format(tostring(packet.weapon)))
@@ -1502,7 +1519,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- Spent on the ITEM where there is one, so the count travels with the
 	-- weapon. session.ammo remains for anything with no inventory behind it --
 	-- a bot, a test dummy, a player firing mid-spawn.
-	local item = heldItem(p, packet.weapon, packet.slot)
+	-- (`item`: the held one, found above.)
 	-- The mod menu's Infinite Ammo, or the weapon's Bottomless Mag (the lab).
 	local infinite = p:GetAttribute("InfiniteAmmo") == true or s.bottomless == true
 	if infinite then
@@ -1835,7 +1852,9 @@ end
 
 ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 	local session = sessions[p]
-	local s = statsFor(weaponName)
+	-- The held gun's own numbers: an extended mag fills to its own size, a
+	-- fast mag on its own time.
+	local _, s = heldStats(p, weaponName, slot)
 	if not (session and s) then return end
 
 	-- SWAPPED AWAY mid-reload: it never finishes. Nothing goes in, and the
