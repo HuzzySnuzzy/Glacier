@@ -206,11 +206,40 @@ local function passThrough(inst)
 	m.PassThrough = true
 	m.Parent = inst
 end
+-- BODIES ARE NOT WALLS to the route planner, as they are not to an NPC's
+-- feet (solid, below): every part of every NPC's body -- alive, and lying
+-- dead until it is buried -- every player's hull and the body on it, and
+-- everything on the floor (WeaponDrops, a pack's GlacierLoose folders) is
+-- planned through like air. Else the pathfinder walls each one in: a
+-- zombie in a doorway shuts the door to the rest, and every step one takes
+-- across another's route sets that one routing again (path.Blocked).
+local passWatched = setmetatable({}, { __mode = "k" })
+local function passAll(root)
+	if passWatched[root] then return end
+	passWatched[root] = true
+	if root:IsA("BasePart") then passThrough(root) end
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("BasePart") then passThrough(d) end
+	end
+	root.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") then passThrough(d) end
+	end)
+end
 local function maybeHull(child)
-	if child:IsA("BasePart") and child.Name:match("^%-?%d+RawBody$") then passThrough(child) end
+	if child:IsA("BasePart") and child.Name:match("^%-?%d+RawBody$") then
+		passAll(child)
+	elseif child.Name == "WeaponDrops" or child:GetAttribute("GlacierLoose") == true then
+		passAll(child)
+	end
 end
 workspace.ChildAdded:Connect(maybeHull)
-for _, child in ipairs(workspace:GetChildren()) do maybeHull(child) end
+for _, child in ipairs(workspace:GetChildren()) do
+	maybeHull(child)
+	-- A pack's folder marked loose after it was made.
+	child:GetAttributeChangedSignal("GlacierLoose"):Connect(function() maybeHull(child) end)
+end
+-- Every NPC, alive or dead (the NPCs folder).
+passAll(folder)
 
 local function weaponServer() return Registry.WeaponServer end
 local function lifecycle() return Registry.Lifecycle end

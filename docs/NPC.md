@@ -299,6 +299,13 @@ target it searches where they were last seen for `memory` seconds.
 - **Crowds.** NPCs pass through each other the way players do, and route
   through players' stale server-side hulls. Melee NPCs close on their own
   spot round the target, so a horde surrounds you rather than queueing.
+- **Bodies are no walls.** The route planner goes through what an NPC's feet
+  go through: every NPC's body (alive, and dead until it is buried), every
+  player's hull and the body on it, and what lies on the floor
+  (`WeaponDrops`, a pack's `GlacierLoose` folders). Each of their parts gets
+  a PathfindingModifier with PassThrough on. Without that, a zombie standing
+  in a doorway closes it to the rest, and every one that steps across
+  another's route sets it re-routing.
 - **A budget.** At most six routes are worked out at once across the server.
 
 ### Orders (a game mode's say)
