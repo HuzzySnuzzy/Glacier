@@ -10,6 +10,11 @@
 -- The mark is what MapServer looks for when you press Play: a map left open
 -- is put back into Maps before anything loads, and in Studio it is the map
 -- that loads. So Play tests the map you are building -- a pack's too.
+--
+-- A MAP IS A FOLDER: click a part and you get the part, not the whole map
+-- (a Model selects as one). New maps are Folders, and opening one that is
+-- still a Model makes it a Folder (Ctrl+Z puts it back). The game loads
+-- either.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -38,6 +43,34 @@ end
 
 local function isMap(inst)
 	return inst:IsA("Model") or inst:IsA("Folder")
+end
+
+-- A Model map as a Folder, in its place: same name, attributes, tags and
+-- children (the Model itself is taken out, not destroyed, so Ctrl+Z brings
+-- it back). Anything else comes back as it is. Call inside History.Record.
+local function asFolder(map)
+	if not map:IsA("Model") then return map end
+	local folder = Instance.new("Folder")
+	folder.Name = map.Name
+	for key, value in pairs(map:GetAttributes()) do folder:SetAttribute(key, value) end
+	for _, tag in ipairs(CollectionService:GetTags(map)) do CollectionService:AddTag(folder, tag) end
+	folder.Parent = map.Parent
+	for _, child in ipairs(map:GetChildren()) do child.Parent = folder end
+	map.Parent = nil
+	return folder
+end
+
+-- The open map, if it is still a Model, made a Folder.
+function Maps.MakeFolder()
+	local current = Maps.Current()
+	if not current then return false, "no map is open" end
+	if not current:IsA("Model") then return false, current.Name .. " is a folder already" end
+	local made
+	local ok, err = History.Record("Map " .. current.Name .. " as a folder", function()
+		made = asFolder(current)
+	end)
+	if ok and made then Selection:Set({ made }) end
+	return ok, err
 end
 
 -- Every map that is not open: { map, where } -- where is "place" for
@@ -185,10 +218,12 @@ function Maps.Home(map)
 end
 
 -- One open at a time: opening another puts the current one back first.
+-- A Model map is made a Folder as it opens.
 function Maps.Open(map)
 	local ok, err = History.Record("Open map " .. map.Name, function()
 		local current = Maps.Current()
 		if current and current ~= map then putBack(current) end
+		if map ~= current then map = asFolder(map) end
 		if map.Parent and map.Parent ~= workspace then
 			map:SetAttribute(Maps.FROM_ATTR, pathOf(map.Parent))
 		end
@@ -236,7 +271,7 @@ function Maps.New(name, home)
 		setBaseAside()
 		workspace.Terrain:Clear()
 
-		map = Instance.new("Model")
+		map = Instance.new("Folder")
 		map.Name = name
 
 		local floor = Instance.new("Part")

@@ -646,9 +646,12 @@ return function(ctx)
 			end
 		end
 		table.sort(entries, function(a, b) return a.label < b.label end)
-		local map = Workspace:FindFirstChild("Map")
-		if map and map:IsA("Model") then
-			local cf, size = map:GetBoundingBox()
+		-- The live map (MapServer tags it; it keeps its own name), a Folder
+		-- or a Model.
+		local map = CollectionService:GetTagged("GlacierMap")[1]
+		if map and map:IsDescendantOf(Workspace) then
+			local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
+			local cf, size = ModelAxis.Box(map)
 			table.insert(entries, { label = "Map Centre (on top)", at = cf.Position + Vector3.new(0, size.Y / 2 + 4, 0) })
 			table.insert(entries, { label = "Out of Map (above it)", at = cf.Position + Vector3.new(0, size.Y / 2 + 120, 0) })
 		end

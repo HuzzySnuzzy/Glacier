@@ -20,7 +20,8 @@ local AXES = {
 -- PrimaryPart with a PivotOffset, is measured the way it will be placed.
 function ModelAxis.Extent(inst)
 	if inst:IsA("BasePart") then return inst.Size end
-	local pivot = inst:GetPivot()
+	-- (A Folder, a map, has no pivot: measured in world space.)
+	local pivot = inst:IsA("PVInstance") and inst:GetPivot() or CFrame.identity
 	local lo = Vector3.new(math.huge, math.huge, math.huge)
 	local hi = -lo
 	local any = false
@@ -46,7 +47,7 @@ end
 -- Its outline as a box turned as its pivot is: (CFrame, size).
 function ModelAxis.Box(inst)
 	if inst:IsA("BasePart") then return inst.CFrame, inst.Size end
-	local pivot = inst:GetPivot()
+	local pivot = inst:IsA("PVInstance") and inst:GetPivot() or CFrame.identity
 	local lo = Vector3.new(math.huge, math.huge, math.huge)
 	local hi = -lo
 	local any = false

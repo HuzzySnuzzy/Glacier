@@ -218,7 +218,9 @@ Server-to-server **bindables**, also in ReplicatedStorage:
 
 ## Maps and the editor
 
-A map is a Model in `ReplicatedStorage.Maps`; MapServer clones it into
+A map is a Folder in `ReplicatedStorage.Maps` (a Model loads too, as older
+maps are; Dev Tools makes Folders, so a click in Studio selects a part, not
+the whole map); MapServer clones it into
 Workspace (`loadmap`, or `mp_startmap` at boot). What a map's parts DO is
 their CollectionService tags, read by the systems listed in
 `ReplicatedStorage.MapTags` -- and, for a pack's own tags, in that pack's

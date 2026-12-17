@@ -609,7 +609,7 @@ local function install(root, source)
 					place(map, maps, pack, "map")
 					table.insert(pack.maps, map.Name)
 				else
-					table.insert(pack.notes, ("ignored %s %s in Maps -- a map is a Model or Folder")
+					table.insert(pack.notes, ("ignored %s %s in Maps -- a map is a Folder (or a Model)")
 						:format(map.ClassName, map.Name))
 				end
 			end

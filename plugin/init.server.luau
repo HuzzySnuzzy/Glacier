@@ -634,6 +634,14 @@ local function renderMaps()
 		end, { width = 66 })
 		UI.Label(open, "Press Play to test it: an open map loads instead of mp_startmap. Close puts it back where it came from.",
 			{ dim = true, small = true })
+		if current:IsA("Model") then
+			local fr = UI.Row(open)
+			UI.Label(fr, "It's a Model: clicking any part selects the whole map.", { width = UDim.new(1, -128) })
+			UI.Button(fr, "Make it a folder", function()
+				report(Maps.MakeFolder(), nil, current.Name .. " is a folder now (Ctrl+Z puts it back)")
+				build()
+			end, { width = 124, kind = "go" })
+		end
 
 		-- ITS TERRAIN: the Terrain down now is this map's own (sculpt it with
 		-- Studio's Terrain Editor); Close and Export keep it in the map, and

@@ -99,9 +99,10 @@ end
 -- ("Mirage", "de_dust2"). Exact match wins, then case-insensitive, then a
 -- unique prefix -- ambiguity is an error, same rule as the player parser.
 
--- A map is a Model or a Folder. Anything else in there (a ModuleScript of map
--- metadata, a Configuration) is not a loadable map and must not appear in the
--- listing or be matched by resolve().
+-- A map is a Folder (Dev Tools makes them so: a click selects a part, not
+-- the whole map), or a Model, as older ones are. Anything else in there (a
+-- ModuleScript of map metadata, a Configuration) is not a loadable map and
+-- must not appear in the listing or be matched by resolve().
 local function isMapTemplate(inst)
 	return inst:IsA("Model") or inst:IsA("Folder")
 end

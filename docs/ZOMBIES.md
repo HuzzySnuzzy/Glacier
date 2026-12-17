@@ -1017,7 +1017,7 @@ hides them again and stops the song. The code is `Gamemodes/Zombies/Song`.
 
 | Attribute | On | |
 |---|---|---|
-| `Song` | the map's model | the song's id (blank: `rbxassetid://131238313348302`) |
+| `Song` | the map's folder | the song's id (blank: `rbxassetid://131238313348302`) |
 
 Zombies_Depot's three (spoilers): small dark-red boxes on the floor, one
 in the gatehouse, one in the yard and one in the roundhouse. Each is one

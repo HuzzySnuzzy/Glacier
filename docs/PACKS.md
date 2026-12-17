@@ -77,7 +77,7 @@ RiflePack                (Model or Folder; the name is up to you)
     Medkit               ModuleScript
     Medkit               Model
   Maps                   Folder
-    de_example           Model or Folder: a map, as Dev Tools makes them
+    de_example           Folder: a map, as Dev Tools makes them (a Model loads too)
   Systems                Folder
     Crafting             ModuleScript: a game feature's code (see Systems below)
   Gamemodes              Folder, optional

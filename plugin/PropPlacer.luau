@@ -286,10 +286,12 @@ end
 -- edited (its Props folder if it has one), the workspace.
 local function parentFor()
 	local first = Selection:Get()[1]
-	if first and first:IsA("Folder") and first:IsDescendantOf(workspace) and first.Name ~= "GlacierPropGhost" then
+	local map = Maps.Current()
+	-- (The map itself selected, a Folder too, still means its Props folder.)
+	if first and first:IsA("Folder") and first:IsDescendantOf(workspace) and first.Name ~= "GlacierPropGhost"
+		and first ~= map then
 		return first
 	end
-	local map = Maps.Current()
 	if map then
 		local props = map:FindFirstChild("Props")
 		if props and props:IsA("Folder") then return props end
