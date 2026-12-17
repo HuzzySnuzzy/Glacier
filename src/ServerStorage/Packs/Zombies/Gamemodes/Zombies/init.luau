@@ -3374,8 +3374,14 @@ local function loadMap(gen)
 	local model, name = current()
 	if model and #tagged(model, "ZombieSpawn") > 0 then return model, name end
 	local want = tostring(Config.Get("sv_zombies_map") or "Zombies_Depot")
-	-- One nobody here may play (G.OnlyFor) gives way to the first that
-	-- someone can.
+	-- Nobody here yet (the pack autoloads as the server starts): wait for
+	-- the first player. A map only some may play (G.OnlyFor) is judged by
+	-- who is here -- with no one, it was refused, and the mode never began.
+	while #Players:GetPlayers() == 0 do
+		if gen ~= generation then return nil end
+		task.wait(0.25)
+	end
+	-- One nobody here may play gives way to the first that someone can.
 	local playable = zombieMaps("here")
 	if not table.find(playable, want) and playable[1] then
 		print(("[Zombies] %s is not for anyone here: %s instead"):format(want, playable[1]))

@@ -781,8 +781,10 @@ own content is open to everyone.
   already has one keeps it, and others see it on your gun.
 - **Maps:** the Packs page, the Zombies lobby and `maps` list only those
   that are for you, and `loadmap` refuses the rest. A game mode or the server
-  loads one only while someone it is for is in the server. Zombies starts
-  on the first map someone here may play, when the chosen one is no one's.
+  loads one only while someone it is for is in the server. Zombies waits
+  for the first player to join before it picks a map (autoloaded, it starts
+  before anyone is there), then starts on the first map someone here may
+  play, when the chosen one is no one's.
   A map with `OnlyFor` cannot be the start map (`mp_startmap`): nobody is in
   the server when it loads.
 - Level-up banners and `weapon_xp` name only unlocks that are for you.
