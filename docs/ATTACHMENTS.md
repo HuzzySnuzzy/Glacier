@@ -136,8 +136,16 @@ pack's):
   hides; what it does to the numbers, a row each (times, plus or instead, by
   path); an optic's aimed view, aim time and full scope; a laser and a light
   with their colours and sizes; a keychain's picture, back, card size, chain
-  and links. **Use selected** makes the selected Model its model; **Guess
-  points** puts its Mount (and AimPoint or Emitter) by its shape.
+  and links. **Use selected** makes the selected Model its model.
+- **Place on (a gun)** puts it where it goes by hand: the gun picked under
+  Preview on and the attachment go into a black room far above the map,
+  the attachment where its Mount puts it (or on the gun's point, with no
+  Mount yet). Move and turn it with Studio's Move and Rotate until it sits
+  right; an optic's **AimPoint** (the sight line) and a rail's **Emitter**
+  are markers to move too, and so is the gun's own point. **Save** works the
+  Mount out from where it sits (and writes the gun's point too when it was
+  moved, or was only a guess because the gun had none); one Ctrl+Z.
+  **Guess points** puts them by its shape instead.
 - **A camo:** its picture, tile, tint, see-through, the gun's colour and
   material under it, meshes' own texture or tiled, and how it moves (scroll,
   frames, rainbow, pulse).

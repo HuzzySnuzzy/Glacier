@@ -1598,6 +1598,8 @@ end)
 
 plugin.Unloading:Connect(function()
 	pcall(function() require(script.MuzzleTools).StopEdit() end)
+	pcall(function() GunsmithTab.Leave() end)
+	pcall(function() require(script.GunsmithPoints).StopEdit() end)
 	pcall(function() PropPlacer.Stop() end)
 	pcall(function() PropPlacer.HidePreview() end)
 	pcall(function() ScenePreview.Hide() end)

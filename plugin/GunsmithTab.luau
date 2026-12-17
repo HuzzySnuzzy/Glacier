@@ -31,6 +31,7 @@ local ScenePreview = require(script.Parent.ScenePreview)
 local ShotTest = require(script.Parent.ShotTest)
 local GunsmithPoints = require(script.Parent.GunsmithPoints)
 local History = require(script.Parent.History)
+local Backdrop = require(script.Parent.Backdrop)
 
 local GunsmithTab = {}
 
@@ -562,6 +563,280 @@ local function guessPoints(module, slot)
 	end)
 end
 
+--=====================================================================
+-- PLACING IT ON A GUN BY HAND
+--=====================================================================
+-- A copy of the gun and one of the attachment, in a black room far above
+-- the map. The attachment sits where its Mount puts it (or on the gun's
+-- point, with none yet); move and turn it with Studio's tools until it sits
+-- right, and Save works its Mount out from where it is: on the gun's point.
+-- An optic's AimPoint and a rail's Emitter are markers to move too. The
+-- gun's own point can be moved here as well (or is a guess, when it has
+-- none): saved with it.
+
+local PLACE_SPOT = GunsmithPoints.SPOT + Vector3.new(0, 0, -120)
+local place = nil
+
+local function still(model, lock)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.Locked = lock
+		elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then
+			d.Parent = nil
+		end
+	end
+end
+
+local function partsOf(model)
+	local out = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(out, d) end
+	end
+	return out
+end
+
+-- The part of `source` that `part` (in its copy) is a copy of.
+local function counterpart(copy, source, part)
+	local a, b = partsOf(copy), partsOf(source)
+	if #a ~= #b then return nil end
+	for i, p in ipairs(a) do
+		if p == part then return b[i].Name == p.Name and b[i] or nil end
+	end
+	return nil
+end
+
+-- How far it reaches along `frame`'s axes, and its biggest part.
+local function reach(model, frame)
+	local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	local biggest, bv = nil, -1
+	for _, d in ipairs(partsOf(model)) do
+		local h = d.Size / 2
+		for _, x in ipairs({ -1, 1 }) do
+			for _, y in ipairs({ -1, 1 }) do
+				for _, z in ipairs({ -1, 1 }) do
+					local p = frame:PointToObjectSpace(d.CFrame:PointToWorldSpace(Vector3.new(h.X * x, h.Y * y, h.Z * z)))
+					lo = Vector3.new(math.min(lo.X, p.X), math.min(lo.Y, p.Y), math.min(lo.Z, p.Z))
+					hi = Vector3.new(math.max(hi.X, p.X), math.max(hi.Y, p.Y), math.max(hi.Z, p.Z))
+				end
+			end
+		end
+		local v = d.Size.X * d.Size.Y * d.Size.Z
+		if v > bv then biggest, bv = d, v end
+	end
+	return lo, hi, biggest
+end
+
+local function ownPoint(model, name)
+	local a = model:FindFirstChild(name, true)
+	if a and a:IsA("Attachment") then return a end
+	return nil
+end
+
+local function stopPlace()
+	local p = place
+	if not p then return end
+	place = nil
+	for _, c in ipairs(p.conns) do c:Disconnect() end
+	if p.gui then p.gui:Destroy() end
+	local sel, keep = Selection:Get(), {}
+	for _, inst in ipairs(sel) do
+		if not inst:IsDescendantOf(p.folder) then table.insert(keep, inst) end
+	end
+	if #keep ~= #sel then Selection:Set(keep) end
+	p.folder:Destroy()
+	local cam = workspace.CurrentCamera
+	if cam and p.cam then
+		cam.CFrame = p.cam.cframe
+		cam.Focus = p.cam.focus
+	end
+end
+
+local function startPlace(module, def, gunModule)
+	stopPlace()
+	GunsmithPoints.StopEdit()
+	local source = module:FindFirstChildWhichIsA("Model")
+	if not source then return false, "it has no model yet: select one and Use selected first" end
+	local gunModel = gunModule and modelFor(gunModule)
+	if not gunModel then return false, "pick a gun with a model under Preview on first" end
+	local slot = def.slot
+	local pointName = POINT[slot]
+	if not pointName or slot == "charm" then return false, "a keychain hangs from the gun's Charm point: place that in the Weapons tab" end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "GlacierPlaceAttachment"
+	folder.Archivable = false
+	local gun = gunModel:Clone()
+	still(gun, true)
+	gun:PivotTo(CFrame.new(PLACE_SPOT) * ShotTest.Held(gun))
+	gun.Parent = folder
+
+	-- The gun's point: its own, the magazine itself (a mag with no point),
+	-- or a guess.
+	local point = GunsmithPoints.PointOf(gun, pointName)
+	local guessed, onMag = false, false
+	if not point then
+		local magPart = slot == "mag" and GunsmithPoints.MagPart(gun) or nil
+		local at
+		if magPart then
+			at, onMag = magPart.CFrame, true
+		else
+			local places = GunsmithPoints.Guess(gun)
+			at = places and places[pointName]
+			guessed = true
+		end
+		if not at then
+			folder:Destroy()
+			return false, gunModel.Name .. " has no " .. pointName .. " point, and none can be guessed from its shape"
+		end
+		point = GunsmithPoints.Put(gun, pointName, at, magPart)
+	end
+	local target = point.WorldCFrame
+
+	local piece = source:Clone()
+	still(piece, false)
+	piece.Name = module.Name
+	local mount = ownPoint(piece, "Mount")
+	if mount then
+		piece:PivotTo(target * mount.WorldCFrame:ToObjectSpace(piece:GetPivot()))
+	else
+		-- No Mount yet: its middle on the point, turned as the gun is.
+		piece:PivotTo(target)
+		local box = piece:GetBoundingBox()
+		piece:PivotTo(piece:GetPivot() + (target.Position - box.Position))
+	end
+	piece.Parent = folder
+
+	-- Its sight line or beam: a guess where it has none, to move.
+	local lo, hi, biggest = reach(piece, target)
+	local c = (lo + hi) / 2
+	local own = {}
+	if slot == "optic" then own.AimPoint = Vector3.new(c.X, hi.Y - (hi.Y - lo.Y) * 0.3, c.Z) end
+	if slot == "rail" then own.Emitter = Vector3.new(c.X, c.Y, lo.Z) end
+	for name, at in pairs(own) do
+		if not ownPoint(piece, name) and biggest then
+			local a = Instance.new("Attachment")
+			a.Name = name
+			a.Parent = biggest
+			a.CFrame = biggest.CFrame:ToObjectSpace(target * CFrame.new(at))
+		end
+	end
+
+	local boxCF, size = gun:GetBoundingBox()
+	local long = math.max(size.X, size.Y, size.Z, 0.5)
+	Backdrop.Around(folder, boxCF.Position, long * 3 + 8)
+	folder.Parent = workspace
+
+	local gui = Instance.new("Folder")
+	gui.Name = "GlacierPlaceAttachmentMarkers"
+	gui.Archivable = false
+	gui.Parent = game:GetService("CoreGui")
+	local conns = {}
+	local function mark(att)
+		local m, cs = GunsmithPoints.Marker(att, long)
+		m.Parent = gui
+		for _, cn in ipairs(cs) do table.insert(conns, cn) end
+	end
+	mark(point)
+	for _, name in ipairs({ "AimPoint", "Emitter" }) do
+		local a = ownPoint(piece, name)
+		if a then mark(a) end
+	end
+
+	local cam = workspace.CurrentCamera
+	place = {
+		module = module, folder = folder, gui = gui, conns = conns, gun = gun, gunModel = gunModel,
+		piece = piece, point = point, pointName = pointName, from = point.WorldCFrame,
+		guessed = guessed, onMag = onMag, slot = slot,
+		cam = cam and { cframe = cam.CFrame, focus = cam.Focus } or nil,
+	}
+	if cam then
+		local centre = target.Position
+		local d = long * 0.9 + 1.5
+		cam.CFrame = CFrame.lookAt(centre + Vector3.new(0, d * 0.3, d), centre)
+		cam.Focus = CFrame.new(centre)
+	end
+	Selection:Set({ piece })
+	return true, guessed
+end
+
+local function savePlace()
+	local p = place
+	if not p then return false, "nothing is being placed" end
+	local source = p.module.Parent and p.module:FindFirstChildWhichIsA("Model")
+	if not source then
+		stopPlace()
+		return false, "its model is gone"
+	end
+	if not (p.point.Parent and p.piece.Parent) then
+		stopPlace()
+		return false, "the placing copy was taken apart"
+	end
+	local at = p.point.WorldCFrame
+	local mount = ownPoint(p.piece, "Mount")
+	local host = mount and mount.Parent
+	if not (host and host:IsA("BasePart")) then
+		local _, _, biggest = reach(p.piece, at)
+		host = biggest
+	end
+	if not host then return false, "its model has no parts" end
+	local srcHost = counterpart(p.piece, source, host)
+	if not srcHost then
+		stopPlace()
+		return false, "its model was changed while placing: place it again"
+	end
+	local gunMoved = (p.from.Position - at.Position).Magnitude > 1e-3
+		or p.from.LookVector:Dot(at.LookVector) < 0.9999 or p.from.UpVector:Dot(at.UpVector) < 0.9999
+	local wrote = { "Mount" }
+	local ok, err = History.Record("Glacier: place " .. p.module.Name .. " on " .. p.gunModel.Name, function()
+		local m = ownPoint(source, "Mount") or Instance.new("Attachment")
+		m.Name = "Mount"
+		m.Parent = srcHost
+		m.CFrame = host.CFrame:ToObjectSpace(at)
+		for _, name in ipairs({ "AimPoint", "Emitter" }) do
+			local a = ownPoint(p.piece, name)
+			if a and a.Parent and a.Parent:IsA("BasePart") then
+				local sh = counterpart(p.piece, source, a.Parent)
+				if sh then
+					local sa = ownPoint(source, name) or Instance.new("Attachment")
+					sa.Name = name
+					sa.Parent = sh
+					sa.CFrame = a.CFrame
+					table.insert(wrote, name)
+				end
+			end
+		end
+		-- The gun's own point, when it was a guess or was moved.
+		if p.gunModel.Parent and (p.guessed or (gunMoved and not p.onMag)) then
+			local world = p.gunModel:GetPivot() * p.gun:GetPivot():ToObjectSpace(at)
+			local onPart = p.pointName == "Mag" and GunsmithPoints.MagPart(p.gunModel) or nil
+			GunsmithPoints.Put(p.gunModel, p.pointName, world, onPart)
+			table.insert(wrote, p.gunModel.Name .. "'s " .. p.pointName)
+		elseif gunMoved and p.onMag and p.gunModel.Parent then
+			local world = p.gunModel:GetPivot() * p.gun:GetPivot():ToObjectSpace(at)
+			GunsmithPoints.Put(p.gunModel, "Mag", world, GunsmithPoints.MagPart(p.gunModel))
+			table.insert(wrote, p.gunModel.Name .. "'s Mag")
+		end
+	end)
+	stopPlace()
+	if not ok then return false, err end
+	return true, wrote
+end
+
+local function selectInPlace(name)
+	local p = place
+	if not p then return end
+	if name == "piece" then
+		Selection:Set({ p.piece })
+	elseif name == "gun" then
+		Selection:Set({ p.point })
+	else
+		local a = ownPoint(p.piece, name)
+		if a then Selection:Set({ a }) end
+	end
+end
+
 local function attachmentForm(body, ctx, f)
 	local sec = UI.Section(body, "Attachment: " .. state.module.Name)
 	textRow(sec, ctx, "Name", f.name, function(v) f.name = v ~= "" and v or nil end, "shown in the gunsmith")
@@ -676,10 +951,38 @@ local function attachmentForm(body, ctx, f)
 				local a = model:FindFirstChild(n, true)
 				if a and a:IsA("Attachment") then table.insert(names, n) end
 			end
-			UI.Label(m, ("%s, with %s"):format(model.Name, #names > 0 and table.concat(names, ", ") or "no points yet"),
+			UI.Label(m, ("%s, with %s"):format(model.Name, #names > 0 and table.concat(names, ", ")
+				or "no points yet: Place on a gun to put it where it goes"),
 				{ small = true, color = #names > 0 and "BrightText" or "WarningText" })
 		else
 			UI.Label(m, "No model yet: select one in the Explorer and Use selected.", { small = true, color = "WarningText" })
+		end
+		local gunName = state.gun and state.gun.Name or "a gun"
+		if place and place.module == state.module then
+			UI.Label(m, ("Placing on %s, in the black room: move and turn %s with Studio's Move and Rotate (Ctrl+2, Ctrl+4) "
+				.. "until it sits right on the gun. The %s marker is the gun's point%s.%s Save works its Mount out from where it is.")
+				:format(place.gunModel.Name, state.module.Name, place.pointName,
+					place.guessed and " (a guess: it has none yet, and it is saved with this)" or "",
+					f.slot == "optic" and " The AimPoint marker is the sight line: put it where the eye looks through."
+						or (f.slot == "rail" and " The Emitter marker is where the beam or light comes out, pointing the way it shines." or "")),
+				{ small = true, color = "BrightText" })
+			local pr = UI.Row(m)
+			UI.Button(pr, "Save", function()
+				local ok, res = savePlace()
+				if ok then ctx.setStatus("Saved " .. table.concat(res, ", ") .. " (one Ctrl+Z)")
+				else ctx.setStatus(tostring(res), true) end
+				ctx.rebuild()
+			end, { width = 70 })
+			UI.Button(pr, "Cancel", function()
+				stopPlace()
+				ctx.rebuild()
+			end, { width = 70 })
+			local sr = UI.Row(m)
+			UI.Button(sr, "Select it", function() selectInPlace("piece") end, { width = 80 })
+			if f.slot == "optic" then UI.Button(sr, "AimPoint", function() selectInPlace("AimPoint") end, { width = 80 }) end
+			if f.slot == "rail" then UI.Button(sr, "Emitter", function() selectInPlace("Emitter") end, { width = 80 }) end
+			UI.Button(sr, "Gun's " .. place.pointName, function() selectInPlace("gun") end, { width = 100 })
+			return
 		end
 		local mr = UI.Row(m)
 		UI.Button(mr, "Use selected", function()
@@ -703,6 +1006,16 @@ local function attachmentForm(body, ctx, f)
 			if ok then ctx.setStatus("Its model is a copy of " .. sel.Name .. " now -- Guess points next") else ctx.setStatus(tostring(err), true) end
 			ctx.rebuild()
 		end, { width = 100, active = true })
+		UI.Button(mr, "Place on " .. gunName, function()
+			local ok, res = startPlace(state.module, f, state.gun)
+			if ok then
+				ctx.setStatus(res and ("Placing: " .. gunName .. " has no " .. POINT[f.slot] .. " point yet, so it is a guess (saved with it)")
+					or ("Placing on " .. gunName .. ": move it, then Save"))
+			else
+				ctx.setStatus(tostring(res), true)
+			end
+			ctx.rebuild()
+		end, { width = 130, active = model ~= nil })
 		UI.Button(mr, "Guess points", function()
 			local ok, err = guessPoints(state.module, f.slot)
 			if ok then ctx.setStatus("Points put by its shape (its pivot's front is -Z): check them with Move and Rotate")
@@ -767,6 +1080,7 @@ end
 --=====================================================================
 
 local function pick(module)
+	if place and place.module ~= module then stopPlace() end
 	state.module = module
 	state.form = module and load(module) or nil
 	state.rows = state.form and rowsOf(state.form.stats) or nil
@@ -901,7 +1215,7 @@ function GunsmithTab.Render(body, ctx)
 		else
 			data = { name = name, slot = state.newSlot }
 			if state.newSlot == "charm" then
-				data.image = "rbxassetid://114992008048598"
+				data.image = "rbxassetid://139773569388926"
 				data.size, data.chain, data.links = 0.3, 0.4, 4
 			end
 		end
@@ -945,6 +1259,7 @@ end
 
 -- The tab is left: the preview goes.
 function GunsmithTab.Leave()
+	stopPlace()
 	ScenePreview.Hide(OWNER)
 	if animConn then animConn:Disconnect() end
 	animConn = nil

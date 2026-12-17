@@ -42,6 +42,8 @@ local POINTS = {
 local COLOR = {
 	Optic = Color3.fromRGB(90, 200, 255), Mag = Color3.fromRGB(255, 200, 80), Grip = Color3.fromRGB(120, 230, 120),
 	Stock = Color3.fromRGB(220, 140, 255), Rail = Color3.fromRGB(255, 80, 80), Charm = Color3.fromRGB(255, 160, 220),
+	-- An attachment's own points (the Gunsmith tab's placing).
+	AimPoint = Color3.fromRGB(80, 255, 230), Emitter = Color3.fromRGB(255, 120, 60),
 }
 local SPOT = Vector3.new(0, 2100, -400)   -- where the hand-placing copy goes: far above the map
 local MAG_WORDS = { "mag", "clip", "drum" }
@@ -590,5 +592,8 @@ end
 
 GunsmithPoints.POINTS = POINTS
 GunsmithPoints.PointOf = pointOf
+GunsmithPoints.Put = put          -- (model, name, worldCFrame, onPart?)
+GunsmithPoints.Marker = marker    -- (attachment, size) -> folder, connections
+GunsmithPoints.SPOT = SPOT
 
 return GunsmithPoints
