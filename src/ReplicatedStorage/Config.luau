@@ -244,7 +244,9 @@ Define("mv_scaleStepWithSpeed", true, FCVAR.REPLICATED)
 -- to stand on) and hand the lift back in full when nothing is under the
 -- landing, so clearing an edge never grants height -- only the horizontal
 -- progress is kept. A lift that buys no distance is discarded, which is what
--- stops it becoming a way to climb walls.
+-- stops it becoming a way to climb walls -- and one that lands back on the
+-- very face that stopped it, too steep to stand on, is refused, which is what
+-- stops it climbing a steep slope a step a tick.
 Define("mv_airStep", true, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_airStepHeight", 1.63, FCVAR.REPLICATED + FCVAR.CHEAT)  -- 18 units, same as the ground step
 -- How steep a blocking surface has to be before an airborne step will try to

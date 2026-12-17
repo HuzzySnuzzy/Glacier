@@ -564,6 +564,18 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 		-- so clearing a lip never grants free height. The only thing kept is
 		-- horizontal progress, which is the entire point.
 		local drop = downHit and math.max(downHit.Distance - SKIN, 0) or upDist
+		-- NOT UP A SLOPE TOO STEEP TO STAND ON. A face steeper than
+		-- mv_airStepMaxNormalY passes the near-vertical test above, but if it
+		-- leans back at all the lifted move finds room to go forward, and the
+		-- drop lands straight back on that same face, a step higher -- every
+		-- tick, so a player pressing into it rode all the way up. Landing on
+		-- the very face that stopped you is climbing it, not clearing it: a
+		-- lip's top, or the next surf ramp past a seam, is another face, and
+		-- those still step.
+		if downHit and blockNormal and downHit.Normal.Y < GROUND_NORMAL_Y
+			and downHit.Normal:Dot(blockNormal) > 0.95 and upDist - drop > 0.05 then
+			return flatPos, flatVel
+		end
 		acrossPos = acrossPos + Vector3.new(0, -math.min(drop, upDist), 0)
 	end
 
