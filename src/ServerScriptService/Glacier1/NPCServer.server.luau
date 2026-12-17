@@ -1434,7 +1434,14 @@ local function travelTo(npc, goal, now)
 	goal = dryGoal(npc, leashed(npc, goal))
 	local from = npc.pos
 
-	if walkable(from, goal) then
+	-- (Not after a straight walk toward here stalled a moment ago: the test
+	-- said open ground and the hull met something -- a shape it doesn't
+	-- see, a lip -- so the pathfinder, which knows the real shapes, decides
+	-- for a few seconds. Without this, every think sent it straight back
+	-- into the same wall: the stuck handler's fresh route never came.)
+	local distrust = npc.straightFailedAt and now - npc.straightFailedAt < 5
+		and npc.straightFailedGoal and flat(npc.straightFailedGoal - goal).Magnitude < 8
+	if not distrust and walkable(from, goal) then
 		npc.goal = goal
 		directTo(npc, goal)
 		npc.pathReach = { goal = goal, ok = true, at = now }
@@ -1630,6 +1637,16 @@ local function followPath(npc, now)
 		if stuck > 0.8 and not npc.stuckHop then
 			npc.stuckHop = true
 			npc.jump = true
+		elseif stuck > 1.2 and npc.direct and not npc.stuckRepath then
+			-- Walking straight and not getting anywhere: the straight-line
+			-- test was wrong here. A real route, at once (travelTo).
+			npc.stuckRepath = true
+			npc.straightFailedAt = now
+			npc.straightFailedGoal = npc.goal or wp.Position
+			clearPath(npc)
+			npc.direct = false
+			npc.pathAt, npc.nextPathAt = 0, 0
+			npc.nextThink = 0
 		elseif stuck > 1.6 and not npc.stuckRepath then
 			npc.stuckRepath = true
 			npc.pathAt, npc.nextPathAt = 0, 0
@@ -3498,7 +3515,7 @@ do
 		d.tag = bit()
 		d.tag.Transparency = 1
 		local board = Instance.new("BillboardGui")
-		board.Size = UDim2.fromOffset(230, 34)
+		board.Size = UDim2.fromOffset(260, 64)
 		board.StudsOffsetWorldSpace = Vector3.new(0, 1.2, 0)
 		board.AlwaysOnTop = true
 		board.MaxDistance = 220
@@ -3507,7 +3524,8 @@ do
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundTransparency = 1
 		text.Font = Enum.Font.GothamBold
-		text.TextSize = 12
+		text.TextSize = 14
+		text.TextYAlignment = Enum.TextYAlignment.Bottom
 		text.TextStrokeTransparency = 0.25
 		text.TextWrapped = true
 		text.Parent = board
@@ -3535,6 +3553,7 @@ do
 			end
 		end
 		local seen = {}
+		local cells = {}
 		for _, npc in pairs(live) do
 			if npc.alive and npc.pos then
 				seen[npc] = true
@@ -3597,9 +3616,33 @@ do
 				if npc.stranded then state = "STRANDED" end
 				if npc.confused then state = state .. " (lost)" end
 				d.tag.CFrame = CFrame.new(npc.pos + Vector3.new(0, 5.6, 0))
-				d.text.Text = ("%s\n%s"):format(state, how)
 				d.text.TextColor3 = short and SHORT or colour
+				-- ONE LABEL A SPOT: NPCs standing together (a 4-stud cell)
+				-- share one, each different line once with how many.
+				local cell = ("%d,%d,%d"):format(math.floor(npc.pos.X / 4), math.floor(npc.pos.Y / 6), math.floor(npc.pos.Z / 4))
+				local line = state .. ": " .. how
+				local group = cells[cell]
+				if not group then
+					group = { first = d, lines = {}, order = {}, count = 0 }
+					cells[cell] = group
+				end
+				group.count += 1
+				if not group.lines[line] then
+					group.lines[line] = 0
+					table.insert(group.order, line)
+				end
+				group.lines[line] += 1
+				d.text.Text = ""
 			end
+		end
+		for _, group in pairs(cells) do
+			local out = {}
+			for _, line in ipairs(group.order) do
+				local n = group.lines[line]
+				table.insert(out, (n > 1 and (n .. "x  ") or "") .. line)
+			end
+			if group.count > 1 then table.insert(out, 1, ("-- %d here --"):format(group.count)) end
+			group.first.text.Text = table.concat(out, "\n")
 		end
 		for npc, d in pairs(drawn) do
 			if not seen[npc] then

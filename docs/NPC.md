@@ -643,7 +643,15 @@ screen in play:
 - **Over its head:** what it's doing (`chase`, `order`, `search`,
   `STRANDED`, `(lost)`) and how it is getting there (`crowd of N, one
   route`, `own route`, `straight there`, `working out a route`, `no route`),
-  then `reaches` or `FALLS SHORT`.
+  then `reaches` or `FALLS SHORT`. NPCs standing together share one label,
+  `-- N here --` and each different line once with how many (`6x chase:
+  straight there, reaches`).
+
+"Straight there" means its straight-line test (open ground, nothing at knee
+or chest height, floor all the way) said it could just walk. When a straight
+walk stalls anyway (a shape the test doesn't see, a lip), the NPC stops
+trusting the test toward that spot for five seconds and asks the pathfinder,
+which knows the real shapes.
 
 A pile of them in one spot with red gaps running off toward you means the
 pathfinder finds no way from there to where you are. Either you're
