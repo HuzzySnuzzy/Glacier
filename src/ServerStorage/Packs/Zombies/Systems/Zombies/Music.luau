@@ -41,6 +41,7 @@ Music.FADE_OUT = 1.5
 Music.CROSS = 3
 
 Music.mode = nil      -- "title", "song" or nil
+Music.serial = 0      -- counts the songs started (a new one: LobbyFX finds its beat afresh)
 local current = nil   -- the entry playing now: { sound, fade, target, rate, onEnded, handed }
 local playing = {}    -- it, and any still fading out
 
@@ -60,6 +61,7 @@ end
 
 local function start(id, onEnded)
 	if current then release(current, Music.FADE_OUT) end
+	Music.serial += 1
 	local s = Instance.new("Sound")
 	s.Name = "ZombiesMusic"
 	s.SoundId = id
@@ -125,13 +127,16 @@ function Music.Stop(mode)
 end
 
 -- How loud the music is right now, as Roblox hears it (0 to about 1000):
--- what the lobby's background moves to (LobbyFX).
+-- what the lobby's background moves to (LobbyFX). The song playing now
+-- (the one fading in, in a cross); else the loudest still fading out.
 function Music.Loudness()
-	local most = 0
-	for _, e in ipairs(playing) do
+	local function read(e)
 		local ok, loud = pcall(function() return e.sound.PlaybackLoudness end)
-		if ok and type(loud) == "number" then most = math.max(most, loud * e.fade) end
+		return (ok and type(loud) == "number") and loud or 0
 	end
+	if current and current.sound.Parent then return read(current) end
+	local most = 0
+	for _, e in ipairs(playing) do most = math.max(most, read(e) * e.fade) end
 	return most
 end
 

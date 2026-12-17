@@ -18,8 +18,10 @@
 --
 -- TO THE MUSIC (Music.Loudness: the title songs): the louder it gets, the
 -- brighter the glows, the faster the rings and slivers turn and the faster
--- the embers rise; on each beat the rings and the front shards kick, sparks
--- flash, and the glint sweeps.
+-- the embers rise. ON THE BEAT (BeatTracker: the song's tempo and where its
+-- beat falls, found from its hits): the rings and the front shards kick,
+-- sparks flash, and every fourth beat the glint sweeps. Until it has the
+-- beat (a song's first seconds), each hit does instead.
 --
 -- Without the layers uploaded (LobbyArt at 0) the one picture stands in for
 -- all three, with everything else still over it; without the sprite sheet,
@@ -34,6 +36,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Art = require(script.Parent:WaitForChild("LobbyArt"))
 local Music = require(script.Parent:WaitForChild("Music"))
+local BeatTracker = require(script.Parent:WaitForChild("BeatTracker"))
 
 local LobbyFX = {}
 LobbyFX.__index = LobbyFX
@@ -197,7 +200,9 @@ function LobbyFX.new(host)
 	self.t = 0
 	-- The music, heard: level (0..1, the loudness against the loudest
 	-- lately), kick (1 on a beat, dying away).
-	self.level, self.avg, self.peak, self.kick, self.lastKick = 0, 0, 150, 0, -10
+	self.level, self.peak, self.kick = 0, 150, 0
+	self.beat = BeatTracker.new()
+	self.serial = nil
 	self.par = Vector2.zero
 	self.nextGlint = 4
 	self.nextSpark = 1.5
@@ -404,20 +409,34 @@ end
 function LobbyFX:listen(dt, now)
 	local ok, raw = pcall(Music.Loudness)
 	raw = ok and tonumber(raw) or 0
-	-- Against the loudest lately (so it follows any song, at any volume).
+	-- LOUDNESS against the loudest lately (so it follows any song, at any
+	-- volume): the glows and the speeds.
 	self.peak = math.max(raw, self.peak - self.peak * 0.12 * dt, 60)
 	local norm = math.clamp(raw / self.peak, 0, 1)
 	local rate = norm > self.level and 14 or 3
 	self.level += (norm - self.level) * math.min(1, dt * rate)
-	self.avg += (norm - self.avg) * math.min(1, dt * 1.2)
-	-- A beat: well over the running level, and not too soon after the last.
-	if raw > 20 and norm > self.avg * 1.25 + 0.06 and now - self.lastKick > 0.28 then
-		self.lastKick = now
-		self.kick = 1
-		if math.random() < 0.7 then self:spark() end
-		if self.layered and now >= self.nextGlint - 4 and norm > 0.85 then self.nextGlint = now end
+	-- THE BEAT, on the clock the song plays by (not the game's: a hitch must
+	-- not move it). A new song: found afresh.
+	if Music.serial ~= self.serial then
+		self.serial = Music.serial
+		self.beat:Reset()
 	end
-	self.kick = math.max(0, self.kick - dt * 3.2)
+	local clock = os.clock()
+	local beat = self.beat:Update(raw, clock)
+	local phase = self.beat:Phase(clock)
+	if phase then
+		-- Sure of it: the kick IS the beat -- full on it, falling away to the
+		-- next -- so it pulses in time even through a quiet bar.
+		self.kick = math.max(self.kick - dt * 3.2, (1 - phase) ^ 4)
+	else
+		self.kick = math.max(0, self.kick - dt * 3.2)
+		if beat then self.kick = 1 end
+	end
+	if beat then
+		if math.random() < 0.7 then self:spark() end
+		-- The glint on the bar's first beat (every fourth).
+		if self.layered and self.beat.count % 4 == 0 and now >= self.nextGlint - 6 then self.nextGlint = now end
+	end
 end
 
 --=====================================================================

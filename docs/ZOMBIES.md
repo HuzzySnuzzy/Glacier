@@ -54,8 +54,25 @@ it. On a controller or a phone it sways slowly instead.
 
 - The louder it gets, the brighter the glows, the faster the rings and
   slivers turn, the faster the chips fly and the embers rise.
-- On each beat, the rings and the front shards kick, sparks flash, and on a
-  big one the glint sweeps.
+- **On the beat**, the rings and the front shards kick and sparks flash, and
+  on the first beat of every four the glint sweeps.
+
+The beat comes from `Systems/Zombies/BeatTracker`, which works it out from
+the song's loudness:
+
+1. It hears each hit: a jump in loudness well over the usual jump lately.
+2. It finds the tempo the gaps between the last eight seconds of hits fit
+   best (80 to 175 BPM). Hard hits like a kick drum count for more than
+   hats.
+3. It finds where on that tempo the beat falls, and how sure it is.
+
+Once it's sure, usually a few seconds into a song, the pulses come on that
+beat grid. They stay in time through a quiet bar or a missed hit, and never
+fire twice for one beat. Before that, or through a breakdown or silence,
+each hit pulses instead. A new song starts it over. If the pulses look
+early or late against what you hear, `BeatTracker.LEAD` fires them that many
+seconds early (0 as shipped). `tools/test_beat_tracker.lua` checks it on
+made-up songs (90, 100, 128 and 150 BPM, kicks left out, silence).
 
 Settings > Graphics > **Moving menu backgrounds** (`cl_menu_fx`) off keeps
 it still.
