@@ -19,6 +19,14 @@ the map: everyone sees the Zombies lobby in place of the main menu
     (whether upgraded guns come out too). It starts from the pack's Loot,
     and the host's changes last as long as the server runs.
   - **GAME MODE** (admins): the engine's Packs page, to play something else.
+  - **GUNSMITH:** your guns. Every gun loaded is listed; pick one and put
+    attachments and a camo on it, with the gun shown as it will be and what
+    that does to its numbers. That gun comes to you that way whenever you
+    get it: off a wall, out of the crate, as your starting gun, from the
+    Upgrader. It is kept in your save for the whole game (docs/ATTACHMENTS.md,
+    Presets). Only what is unlocked at the gun's level (docs/WEAPON_LEVELS.md)
+    and what is for you counts. Attachments still can't be changed in a game
+    (`sv_attachments 0`); this is where you set them.
   - **OPTIONS:** the engine's settings, opened over the lobby.
   - **LEAVE GAME.**
 - **Bottom left:** what the highlighted line does.
@@ -485,7 +493,14 @@ kind: up again where they fell.)
     quicker, named "Mk II".
 
   An upgraded gun can't be upgraded again. The Flintlock becomes the Hellock
-  (Loot: `flintlock = { to = "hellock" }`). The copy is made with the
+  (Loot: `flintlock = { to = "hellock" }`).
+
+  **It comes back as you set it up** (your GUNSMITH preset for that gun) and
+  in the **Upgraded camo** over your own: an orange hex grid drifting and
+  breathing over a dark violet gun (the pack's `Camos/Upgraded`). Every
+  upgraded gun wears it, the crate's too. Loot's `upgrade.camo` names
+  another (`""` for none), and a gun's own entry can say its own
+  (`flintlock = { to = "hellock", camo = "Gold" }`). The copy is made with the
   engine's `Glacier.DeriveWeapon` the first time, and looks like the gun it
   came from.
 

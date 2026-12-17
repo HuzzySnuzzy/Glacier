@@ -56,6 +56,10 @@ return {
 		-- is 10998895498). A gun's own `sound` below, or a FireUpgraded in its
 		-- module, comes first; one that becomes another weapon keeps that one's.
 		sound = "fire_upgraded",
+		-- The camo every upgraded gun wears, over the player's own (a camo's
+		-- name: the pack's Camos/Upgraded; "" for none). A gun's own entry
+		-- below can say another (`camo`).
+		camo = "Upgraded",
 		-- Every gun the Upgrader takes: its numbers times these (a path with
 		-- dots reaches inside: "explosion.damage").
 		boost = {

@@ -12,6 +12,11 @@
 -- Picking one puts it on at once: the server makes the gun with it and
 -- swaps it into your hands, rounds kept (GunsmithServer). While the game
 -- mode does not allow it (sv_attachments, sv_camos 0) the menu says so.
+--
+-- YOUR PRESETS (OpenPresets; Glacier.OpenGunsmith("presets"), the Zombies
+-- lobby's GUNSMITH): the same, for any gun loaded -- the left column lists
+-- them, then that gun's slots -- kept in your save, and put on that gun
+-- whenever a game gives it to you (Glacier.KittedGun).
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -141,7 +146,8 @@ end
 
 local function build()
 	gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
-		Name = "GlacierGunsmith", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 45, Enabled = false,
+		-- Over a game mode's own menus (the Zombies lobby is 49).
+		Name = "GlacierGunsmith", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60, Enabled = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
 	make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0 })
@@ -277,20 +283,85 @@ local function send(attached, camo)
 	remote:FireServer("set", slot, attached, camo)
 end
 
-refresh = function()
-	if not gui then return end
-	clear(slotList)
-	clear(optionList)
-	local item = heldItem()
-	local state = item and Gunsmith.StateOf(item.class)
-	if not state then
-		title.Text = "GUNSMITH"
-		statsLabel.Text = "Hold a gun to change it."
-		if preview then preview:Destroy() preview, previewKey = nil, nil end
-		return
+-- PRESETS (GunsmithMenu.OpenPresets): every gun loaded, not just the one in
+-- your hands -- what you put on one here is put on it whenever a game
+-- gives you that gun (Glacier.KittedGun: Zombies' buys, crate, upgrader),
+-- kept in your save for the whole game.
+local mode = "held"        -- held | presets
+local presetGun = nil      -- the gun being set up (presets), nil: the list
+local presets = {}         -- yours, from the server: [gun] = { attached, camo }
+
+local function askPresets()
+	remote = remote or ReplicatedStorage:FindFirstChild("GunsmithRequest")
+	if remote then remote:FireServer("presets") end
+end
+
+local function sendPreset(gun, attached, camo)
+	remote = remote or ReplicatedStorage:FindFirstChild("GunsmithRequest")
+	if not remote then return say("The gunsmith isn't ready", true) end
+	-- Shown at once; the server's answer settles it.
+	presets[gun] = (next(attached) ~= nil or camo) and { attached = attached, camo = camo } or nil
+	remote:FireServer("preset", gun, attached, camo or false)
+end
+
+-- Every gun there is to set up: guns, not made from another (an upgraded
+-- or kitted one counts as its gun), with a place for something or a camo.
+local function gunList()
+	local out = {}
+	local camos = #Gunsmith.Camos() > 0
+	for class, s in pairs(ItemRegistry.All()) do
+		if type(s) == "table" and type(s.fireRate) == "number" and s.slot ~= "melee"
+			and type(s.throwable) ~= "table" and s.derivedFrom == nil and s.attachBase == nil then
+			if camos or next(Gunsmith.SlotsFor(class)) ~= nil then
+				table.insert(out, { class = class, name = type(s.name) == "string" and s.name ~= "" and s.name or class })
+			end
+		end
 	end
+	table.sort(out, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+	return out
+end
+
+local function presetSummary(p)
+	if type(p) ~= "table" then return nil end
+	local parts = {}
+	for _, slot in ipairs(Gunsmith.SLOTS) do
+		local a = p.attached and p.attached[slot] and Gunsmith.Attachment(p.attached[slot])
+		if a then table.insert(parts, a.label) end
+	end
+	local c = p.camo and Gunsmith.Camo(p.camo)
+	if c then table.insert(parts, c.label .. " camo") end
+	return #parts > 0 and table.concat(parts, ", ") or nil
+end
+
+local function drawGunList()
+	title.Text = "GUNSMITH  /  YOUR GUNS"
+	subtitle.Text = "Escape, Backspace or B to close"
+	statsLabel.Text = "Pick a gun. What you put on it here is on it whenever a game gives it to you (in Zombies: off a wall, "
+		.. "out of the crate, from the upgrader), as far as its level has unlocked."
+	local list = gunList()
+	for i, g in ipairs(list) do
+		button(slotList, g.name, presetSummary(presets[g.class]) or "As it comes", false, i, function()
+			presetGun = g.class
+			refresh()
+			local pad = false
+			pcall(function() pad = Input.UsingPad() end)
+			if pad then
+				local first = slotList:FindFirstChildWhichIsA("TextButton")
+				if first then GuiService.SelectedObject = first end
+			end
+		end)
+	end
+	label(optionList, { Size = UDim2.new(1, -6, 0, 60), TextColor3 = DIM, TextSize = 14, LayoutOrder = 1,
+		Text = #list > 0 and "Pick a gun on the left to set it up." or "No guns are installed." })
+	if preview then preview:Destroy() preview, previewKey = nil, nil end
+end
+
+-- The slots, what goes in them, the numbers and the preview, for `state`
+-- ({ base, attached, camo }): the gun in your hands (`item`), or a preset.
+local function drawEditor(state, item)
+	local isPreset = item == nil
 	local stats = ItemRegistry.Stats(state.base) or {}
-	title.Text = "GUNSMITH  /  " .. string.upper(tostring(stats.name or state.base))
+	title.Text = "GUNSMITH  /  " .. (isPreset and "YOUR " or "") .. string.upper(tostring(stats.name or state.base))
 	if GunLevels.On() then
 		local _, level, into, need = GunLevels.Get(state.base)
 		title.Text = title.Text .. (need == math.huge and "   LV MAX" or ("   LV %d  (%d / %d XP)"):format(level, into, need))
@@ -301,8 +372,8 @@ refresh = function()
 		if ok then return nil end
 		return need and ("Unlocks at level " .. need) or "Locked"
 	end
-	local slots = Gunsmith.SlotsFor(item.class)
-	local options = Gunsmith.OptionsFor(item.class)
+	local slots = Gunsmith.SlotsFor(state.base)
+	local options = Gunsmith.OptionsFor(state.base)
 	local camos = Gunsmith.Camos()
 	-- Only what is for you (OnlyFor: the engine's examples are its owner's),
 	-- and whatever the gun already has on.
@@ -321,11 +392,28 @@ refresh = function()
 		end
 		camos = kept
 	end
-	local attachOk = Config.sv_attachments ~= false
-	local camoOk = Config.sv_camos ~= false
+	-- A preset is yours to set whatever this game allows in hand.
+	local attachOk = isPreset or Config.sv_attachments ~= false
+	local camoOk = isPreset or Config.sv_camos ~= false
+	-- Put it on: the gun in your hands at once, or the preset kept.
+	local function choose(slotDelta, camoDelta)
+		if not isPreset then return send(slotDelta, camoDelta) end
+		local attached = table.clone(state.attached)
+		for s, n in pairs(slotDelta) do attached[s] = n or nil end
+		local camo = state.camo
+		if camoDelta ~= nil then camo = camoDelta or nil end
+		sendPreset(state.base, attached, camo)
+		refresh()
+	end
 
-	-- The slots this gun has (and Camo).
+	-- The slots this gun has (and Camo); a preset's list back first.
 	local order, any = 0, false
+	if isPreset then
+		button(slotList, "\u{2039}  All guns", nil, false, -1, function()
+			presetGun = nil
+			refresh()
+		end)
+	end
 	for _, slot in ipairs(Gunsmith.SLOTS) do
 		if slots[slot] then
 			any = true
@@ -360,7 +448,7 @@ refresh = function()
 	if chosenSlot == "camo" then
 		button(optionList, "None", "The gun as it comes", state.camo == nil, 0, function()
 			if not camoOk then return say("Camos can't be changed here", true) end
-			send({}, false)
+			choose({}, false)
 		end)
 		for i, c in ipairs(camos) do
 			local moves = Gunsmith.Moves(c.def)
@@ -368,7 +456,7 @@ refresh = function()
 			local b = button(optionList, c.label, why or (moves and "Moving" or nil), state.camo == c.name, i, function()
 				if not camoOk then return say("Camos can't be changed here", true) end
 				if why then return say(c.label .. ": " .. string.lower(why), true) end
-				send({}, c.name)
+				choose({}, c.name)
 			end)
 			if why then b.BackgroundTransparency = 0.55 end
 		end
@@ -376,14 +464,14 @@ refresh = function()
 		local slot = chosenSlot
 		button(optionList, "None", nil, state.attached[slot] == nil, 0, function()
 			if not attachOk then return say("Attachments can't be changed here", true) end
-			send({ [slot] = false }, nil)
+			choose({ [slot] = false }, nil)
 		end)
 		for i, a in ipairs(options[slot] or {}) do
 			local why = state.attached[slot] ~= a.name and locked("attachment", a.name) or nil
 			local b = button(optionList, a.label, why or summary(a.def), state.attached[slot] == a.name, i, function()
 				if not attachOk then return say("Attachments can't be changed here", true) end
 				if why then return say(a.label .. ": " .. string.lower(why), true) end
-				send({ [slot] = a.name }, nil)
+				choose({ [slot] = a.name }, nil)
 			end)
 			if why then b.BackgroundTransparency = 0.55 end
 		end
@@ -394,7 +482,12 @@ refresh = function()
 	end
 
 	-- Its numbers now, against the bare gun.
-	local now = ItemRegistry.Stats(item.class) or stats
+	local now
+	if isPreset then
+		now = Gunsmith.PreviewStats(state.base, state.attached, state.camo) or stats
+	else
+		now = ItemRegistry.Stats(item.class) or stats
+	end
 	local lines = {}
 	for _, row in ipairs(STAT_ROWS) do
 		local before, after = valueAt(stats, row[1]), valueAt(now, row[1])
@@ -407,12 +500,38 @@ refresh = function()
 	if any then
 		statsLabel.Text = #lines > 0 and table.concat(lines, "      ") or "As it comes."
 	end
-	if not attachOk and not camoOk then
+	if isPreset then
+		subtitle.Text = "Yours whenever a game gives you this gun.  Escape, Backspace or B: all guns"
+	elseif not attachOk and not camoOk then
 		subtitle.Text = "Changing guns is off here.  N, Escape or B to close"
 	else
 		subtitle.Text = "N, Escape or B to close"
 	end
 	setPreview(state, state.attached, state.camo)
+end
+
+refresh = function()
+	if not gui then return end
+	clear(slotList)
+	clear(optionList)
+	if mode == "presets" then
+		if not presetGun then return drawGunList() end
+		local p = presets[presetGun] or {}
+		return drawEditor({
+			base = presetGun,
+			attached = table.clone(type(p.attached) == "table" and p.attached or {}),
+			camo = p.camo,
+		}, nil)
+	end
+	local item = heldItem()
+	local state = item and Gunsmith.StateOf(item.class)
+	if not state then
+		title.Text = "GUNSMITH"
+		statsLabel.Text = "Hold a gun to change it."
+		if preview then preview:Destroy() preview, previewKey = nil, nil end
+		return
+	end
+	drawEditor(state, item)
 end
 
 --=====================================================================
@@ -421,7 +540,8 @@ end
 
 function GunsmithMenu.SetOpen(open)
 	if open == isOpen then return end
-	if open and (State.dead or not State.playerBody) then return end
+	-- The gun in your hands needs you alive; your presets do not.
+	if open and mode == "held" and (State.dead or not State.playerBody) then return end
 	if not gui then build() end
 	isOpen = open
 	gui.Enabled = open
@@ -439,10 +559,20 @@ function GunsmithMenu.SetOpen(open)
 		local sel = GuiService.SelectedObject
 		if sel and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
 		if preview then preview:Destroy() preview, previewKey = nil, nil end
+		mode, presetGun = "held", nil
 	end
 end
 
 function GunsmithMenu.IsOpen() return isOpen end
+
+-- YOUR PRESETS: every gun loaded, to set up for whenever a game gives you
+-- one (the Zombies lobby's GUNSMITH; Glacier.OpenGunsmith("presets")).
+function GunsmithMenu.OpenPresets()
+	if isOpen then GunsmithMenu.SetOpen(false) end
+	mode, presetGun = "presets", nil
+	askPresets()
+	GunsmithMenu.SetOpen(true)
+end
 
 function GunsmithMenu.Init()
 	Config.Command("gunsmith", {
@@ -458,6 +588,12 @@ function GunsmithMenu.Init()
 		if not isOpen then return end
 		local kc = input.KeyCode
 		if kc == Enum.KeyCode.Escape or kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.ButtonB then
+			-- In a preset: back to the list of guns first.
+			if mode == "presets" and presetGun then
+				presetGun = nil
+				refresh()
+				return
+			end
 			GunsmithMenu.SetOpen(false)
 		end
 	end)
@@ -465,9 +601,16 @@ function GunsmithMenu.Init()
 		remote = ReplicatedStorage:WaitForChild("GunsmithRequest", 60)
 		if not remote then return end
 		remote.OnClientEvent:Connect(function(what, a)
+			if what == "presets" then
+				presets = type(a) == "table" and a or {}
+				if isOpen and mode == "presets" then refresh() end
+				return
+			end
 			if not gui then return end
 			if what == "refused" then
 				say(a, true)
+				-- A preset it would not keep: back to what it has.
+				if mode == "presets" then askPresets() end
 			elseif what == "done" then
 				say("Done", false)
 			end
@@ -476,17 +619,28 @@ function GunsmithMenu.Init()
 	local lastRev, lastSlot = nil, nil
 	RunService.RenderStepped:Connect(function()
 		if not isOpen then return end
-		if State.dead then
-			GunsmithMenu.SetOpen(false)
-			return
-		end
-		-- The gun changed (the server's answer, another slot): drawn again.
-		local rev = State.inventoryRev
-		if rev ~= lastRev or State.activeSlot ~= lastSlot then
-			lastRev, lastSlot = rev, State.activeSlot
-			refresh()
+		if mode == "held" then
+			if State.dead then
+				GunsmithMenu.SetOpen(false)
+				return
+			end
+			-- The gun changed (the server's answer, another slot): drawn again.
+			local rev = State.inventoryRev
+			if rev ~= lastRev or State.activeSlot ~= lastSlot then
+				lastRev, lastSlot = rev, State.activeSlot
+				refresh()
+			end
 		end
 		frameCamera()
+	end)
+	-- Opened from elsewhere (Glacier.OpenGunsmith): ("presets") or the gun
+	-- in your hands.
+	if not gui then build() end
+	local opener = Instance.new("BindableEvent")
+	opener.Name = "Open"
+	opener.Parent = gui
+	opener.Event:Connect(function(which)
+		if which == "presets" then GunsmithMenu.OpenPresets() else GunsmithMenu.SetOpen(true) end
 	end)
 end
 

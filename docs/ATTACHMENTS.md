@@ -222,6 +222,20 @@ or camo can wait for the gun's level. The game's
 what isn't unlocked yet and refuses it. See
 [WEAPON_LEVELS.md](WEAPON_LEVELS.md).
 
+## Presets: your guns, set up once
+
+A player sets up any gun loaded, not just the one in their hands, with
+attachments and a camo. That is kept in their save for the whole game (the
+`gunsmith` section), and a game mode gives it to them on that gun whenever
+it hands them one. The Zombies lobby's **GUNSMITH** opens the list (any
+mode: `Glacier.OpenGunsmith("presets")`, client). The same menu as N lists
+every gun; pick one for its slots, camo, preview and numbers. Escape, Backspace
+or B goes back to the list.
+
+A preset counts only what still fits, is for the player (`OnlyFor`) and is
+unlocked at the gun's level. It is kept under the gun it was made from, so
+an upgraded M4A1 takes the M4A1's.
+
 ## For game modes
 
 - `Glacier.GunWith(gun, attached, camo)` gives you the class, made the first
@@ -230,6 +244,12 @@ what isn't unlocked yet and refuses it. See
   slot past `sv_attachments` and `sv_camos`. `attached` is
   `{ [slot] = name | false }`; `camo` is a name, `false` (none) or `nil` (as
   it is).
+
+- `Glacier.KittedGun(plr, class, camo)` is the class to give a player for
+  `class`: their preset for its gun on it. `camo` goes over theirs (an
+  upgraded gun's), and `false` means none. Zombies gives every gun through it.
+- `Glacier.GunPreset(plr, gun)` returns their preset: `{ attached, camo }`
+  or nil.
 
 Put a mode's own rules (unlocks, prices) in front of these.
 

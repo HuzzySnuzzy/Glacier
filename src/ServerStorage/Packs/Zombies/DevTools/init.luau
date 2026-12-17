@@ -854,6 +854,17 @@ function ZombiesTab.Render(body, ctx)
 			changed(ctx)
 		end)
 	end
+	do
+		-- The camo every upgraded gun wears, over the player's own.
+		local row = UI.Row(up)
+		UI.Label(row, "Upgraded camo", { width = UDim.new(0, 150) })
+		local box = UI.TextBox(row, "Upgraded (blank: none)", UDim.new(0, 150))
+		box.Text = tostring(d.upgrade.camo == nil and "Upgraded" or d.upgrade.camo)
+		box.FocusLost:Connect(function()
+			d.upgrade.camo = box.Text
+			changed(ctx)
+		end)
+	end
 	-- ITS SHOT: a sound key, or an id (written into the pack's Sounds as a
 	-- key, so everyone near hears it too).
 	local function shotIdOf(key)

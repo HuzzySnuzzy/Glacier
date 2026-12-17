@@ -232,7 +232,14 @@ function Upgrader:OnUsed(plr, inst)
 		env.deny(plr, "Hold the gun you want upgraded", at)
 		return true
 	end
-	local target, why = self:TargetOf(item.class)
+	-- The gun itself, not as they set it up (a red dot, a camo: their
+	-- preset goes back on when it comes out).
+	local plain = item.class
+	local okP, state = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Gunsmith")).StateOf(item.class)
+	end)
+	if okP and type(state) == "table" and type(state.base) == "string" then plain = state.base end
+	local target, why = self:TargetOf(plain)
 	if not target then
 		env.deny(plr, why, at)
 		return true
@@ -251,11 +258,10 @@ function Upgrader:OnUsed(plr, inst)
 		self:Refresh()
 		if not plr.Parent then return end
 		env.sound("power_up", at)
-		local okG, ok = pcall(G.GiveWeapon, plr, target, nil, slot)
-		if not (okG and ok) then okG, ok = pcall(G.GiveWeapon, plr, target) end
-		if okG and ok then
-			pcall(G.SetActiveSlot, plr, slot)
-			pcall(G.PushInventory, plr)
+		-- Back where it was, as they set it up, in the upgraded camo
+		-- (giveGun).
+		local ok = env.giveGun(plr, target, { slot = slot, upgraded = true })
+		if ok then
 			local s = env.ItemRegistry.Stats(target)
 			env.event(plr, "bought", s and s.name or target)
 		else

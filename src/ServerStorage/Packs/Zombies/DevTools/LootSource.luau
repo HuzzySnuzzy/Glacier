@@ -161,6 +161,10 @@ function LootSource.Render(d)
 	w("\t\t-- is 10998895498). A gun's own `sound` below, or a FireUpgraded in its")
 	w("\t\t-- module, comes first; one that becomes another weapon keeps that one's.")
 	w(("\t\tsound = %s,"):format(lit(tostring(u.sound ~= nil and u.sound ~= "" and u.sound or "fire_upgraded"))))
+	w("\t\t-- The camo every upgraded gun wears, over the player's own (a camo's")
+	w("\t\t-- name: the pack's Camos/Upgraded; \"\" for none). A gun's own entry")
+	w("\t\t-- below can say another (`camo`).")
+	w(("\t\tcamo = %s,"):format(lit(tostring(u.camo == nil and "Upgraded" or u.camo))))
 	w("\t\t-- Every gun the Upgrader takes: its numbers times these (a path with")
 	w("\t\t-- dots reaches inside: \"explosion.damage\").")
 	w("\t\tboost = {")
@@ -186,6 +190,7 @@ function LootSource.Render(d)
 			if (type(e.sound) == "string" and e.sound ~= "") or type(e.sound) == "number" then
 				table.insert(parts, "sound = " .. lit(tostring(e.sound)))
 			end
+			if type(e.camo) == "string" then table.insert(parts, "camo = " .. lit(e.camo)) end
 			for _, f in ipairs(sortedKeys(e)) do
 				if f ~= "to" and f ~= "name" and f ~= "sound" and type(e[f]) == "number" then
 					table.insert(parts, keyText(f) .. " = " .. lit(e[f]))

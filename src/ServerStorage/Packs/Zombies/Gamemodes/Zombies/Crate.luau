@@ -210,7 +210,15 @@ function Crate:pool(plr)
 	local have, haveSpecial = {}, false
 	if plr then
 		for _, g in ipairs(env.gunsOf(plr)) do
-			have[g.item.class] = true
+			-- The gun and what it was made from: one set up as theirs (a red
+			-- dot, a camo) or upgraded is still that gun.
+			local c, seen = g.item.class, 0
+			while type(c) == "string" and seen < 8 do
+				have[c] = true
+				local st = env.ItemRegistry.Stats(c)
+				c = type(st) == "table" and st.derivedFrom or nil
+				seen += 1
+			end
 			if isSpecial(env, g.item.class) then haveSpecial = true end
 		end
 	end
@@ -229,7 +237,7 @@ function Crate:pool(plr)
 			if upgraded then
 				local to, label = env.upgradeInfo(class)
 				if label and not have[to or (class .. "_Upgraded")] then
-					add({ class = to, base = to == nil and class or nil, label = label }, w * UPGRADE_SHARE)
+					add({ class = to, base = to == nil and class or nil, label = label, upgraded = true }, w * UPGRADE_SHARE)
 				end
 			end
 		end
@@ -307,6 +315,7 @@ function Crate:roll(plr, spot, cost, token)
 		class = chosen.base
 	end
 	self.state, self.offer, self.offerName = "offer", class, chosen.label
+	self.offerUpgraded = chosen.upgraded == true
 	self.sign.Text = self.offerName
 	self:Refresh()
 	local until_ = os.clock() + OFFER
@@ -336,11 +345,13 @@ function Crate:OnUsed(plr, inst)
 			env.deny(plr, "That one isn't yours", at)
 			return true
 		end
-		local class = self.offer
+		local class, upgraded = self.offer, self.offerUpgraded
 		self.state, self.buyer, self.offer, self.offerName = "idle", nil, nil, nil
+		self.offerUpgraded = nil
 		self.sign.Text = ""
 		self:Refresh()
-		if env.giveGun(plr, class) then
+		-- As they set it up (their preset); an upgraded one in the upgraded camo.
+		if env.giveGun(plr, class, { upgraded = upgraded }) then
 			env.sound("door_unlock", at)
 			env.event(plr, "bought", nameOf(env, class))
 		end

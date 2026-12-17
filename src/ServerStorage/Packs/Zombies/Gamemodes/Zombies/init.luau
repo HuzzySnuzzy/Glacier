@@ -541,10 +541,37 @@ end
 
 -- A gun into their hands: a free gun slot, or in place of the gun they
 -- hold (else their last) once they carry as many as they may.
-local function giveGun(plr, class)
+-- THEIR OWN GUN: as they set it up in the gunsmith (its preset, from the
+-- lobby's GUNSMITH: G.KittedGun), and an upgraded one (opts.upgraded, or a
+-- gun the Upgrader made) in the upgraded camo over theirs (Loot's
+-- upgrade.camo; a gun's own upgrade.weapons entry `camo`). opts.slot: that
+-- slot (the Upgrader hands it back where it was).
+local function giveGun(plr, class, opts)
+	opts = type(opts) == "table" and opts or {}
+	if typeof(plr) == "Instance" and plr:IsA("Player") then
+		local st = ItemRegistry.Stats(class)
+		local up = opts.upgraded == true or (type(st) == "table" and st.upgraded == true)
+		local camo = nil
+		if up then
+			local u = type(LOOT.upgrade) == "table" and LOOT.upgrade or {}
+			camo = type(u.camo) == "string" and u.camo or "Upgraded"
+			local mine, root = ItemRegistry.Class(class), ItemRegistry.BaseOf(class)
+			for key, e in pairs(type(u.weapons) == "table" and u.weapons or {}) do
+				if type(e) == "table" and type(e.camo) == "string" then
+					local k = ItemRegistry.Class(tostring(key))
+					if (k and k == root) or (type(e.to) == "string" and ItemRegistry.Class(e.to) == mine) then camo = e.camo end
+				end
+			end
+			if camo == "" then camo = false end
+		end
+		local okK, kitted = pcall(G.KittedGun, plr, class, camo)
+		if okK and type(kitted) == "string" and kitted ~= "" then class = kitted end
+	end
 	local guns = gunsOf(plr)
 	local target = nil
-	if #guns >= gunLimit(plr) then
+	if opts.slot then
+		target = opts.slot
+	elseif #guns >= gunLimit(plr) then
 		local okA, active = pcall(G.ActiveSlot, plr)
 		target = guns[#guns].slot
 		for _, g in ipairs(guns) do
@@ -4025,6 +4052,12 @@ local function onUsed(plr, inst)
 					heldClass = item.class
 					local st2 = ItemRegistry.Stats(item.class)
 					upgraded = type(st2) == "table" and st2.upgraded == true
+					break
+				end
+				-- What it upgrades into, set up as theirs (a Hellock with a
+				-- red dot, for the Flintlock's wall).
+				if okS and type(item) == "table" and intoClass and ItemRegistry.SameFamily(item.class, intoClass) then
+					heldClass, upgraded = item.class, true
 					break
 				end
 			end

@@ -174,14 +174,169 @@ function API.Set(plr, slot, attached, camo, forced)
 	return class
 end
 
+--=====================================================================
+-- PRESETS: each player's guns as they set them up (attachments and a camo,
+-- per gun), kept in their own save for the whole game (the `gunsmith`
+-- section) -- given to them on any gun a game mode hands out through
+-- Kitted (Zombies: wall buys, the crate, the start gun, the upgrader).
+-- Set from the gunsmith's preset list (GunsmithMenu.OpenPresets; the
+-- Zombies lobby's GUNSMITH).
+--=====================================================================
+
+local PRESET_SECTION = "gunsmith"
+
+local function presetsOf(plr)
+	local save = Registry.Save
+	local s = save and save.Player(plr, PRESET_SECTION)
+	if not s then return nil end
+	if type(s.presets) ~= "table" then s.presets = {} end
+	return s.presets
+end
+
+-- The gun a preset is kept under: the gun it was made from (an upgraded
+-- M4A1, or one with a red dot, is the M4A1's).
+local function presetKey(gun)
+	local class = ItemRegistry.Class(gun)
+	if not class then return nil end
+	local state = Gunsmith.StateOf(class)
+	local base = state and state.base or class
+	return ItemRegistry.BaseOf(base) or base
+end
+
+-- Whether they may have it on `gun` now: it fits, it is for them
+-- (OnlyFor), and the gun's level has it (WeaponXP). ok, or false and why.
+local function allowedOn(plr, gun, kind, name)
+	if kind == "attachment" then
+		local a = Gunsmith.Attachment(name)
+		if not (a and OnlyFor.Allows(plr, a.def)) then return false, ("there is no attachment called %s"):format(tostring(name)) end
+		local ok, why = Gunsmith.Fits(gun, a.name)
+		if not ok then return false, why end
+		name = a.name
+	else
+		local c = Gunsmith.Camo(name)
+		if not (c and OnlyFor.Allows(plr, c.def)) then return false, ("there is no camo called %s"):format(tostring(name)) end
+		name = c.name
+	end
+	local levels = Registry.WeaponXP
+	if levels then
+		local ok, need = levels.Unlocked(plr, gun, kind, name)
+		if not ok then
+			return false, need and ("it unlocks at level %d"):format(need) or "it is locked"
+		end
+	end
+	return true
+end
+
+-- Their preset for a gun: { attached = { [slot] = name }, camo = name|nil },
+-- or nil.
+function API.Preset(plr, gun)
+	local key = presetKey(gun)
+	local all = key and presetsOf(plr)
+	local p = all and all[key]
+	if type(p) ~= "table" then return nil end
+	return { attached = table.clone(type(p.attached) == "table" and p.attached or {}), camo = p.camo }
+end
+
+-- Every preset of theirs: { [gun] = { attached, camo } }.
+function API.Presets(plr)
+	local out = {}
+	for gun, p in pairs(presetsOf(plr) or {}) do
+		if type(p) == "table" then
+			out[gun] = { attached = table.clone(type(p.attached) == "table" and p.attached or {}), camo = p.camo }
+		end
+	end
+	return out
+end
+
+-- Set it (nothing on and no camo: taken away). ok, or false and why.
+function API.SetPreset(plr, gun, attached, camo)
+	local key = presetKey(gun)
+	if not key then return false, ("there is no gun called %s"):format(tostring(gun)) end
+	local all = presetsOf(plr)
+	if not all then return false, "Your save hasn't loaded yet" end
+	local clean = {}
+	for _, slot in ipairs(Gunsmith.SLOTS) do
+		local name = type(attached) == "table" and attached[slot] or nil
+		if type(name) == "string" and name ~= "" then
+			local a = Gunsmith.Attachment(name)
+			if not a or a.slot ~= slot then return false, ("there is no %s called %s"):format(string.lower(Gunsmith.SLOT_LABEL[slot]), name) end
+			local ok, why = allowedOn(plr, key, "attachment", a.name)
+			if not ok then return false, a.label .. ": " .. tostring(why) end
+			clean[slot] = a.name
+		end
+	end
+	local camoName = nil
+	if type(camo) == "string" and camo ~= "" then
+		local c = Gunsmith.Camo(camo)
+		if not c then return false, ("there is no camo called %s"):format(camo) end
+		local ok, why = allowedOn(plr, key, "camo", c.name)
+		if not ok then return false, c.label .. ": " .. tostring(why) end
+		camoName = c.name
+	end
+	if next(clean) == nil and not camoName then
+		all[key] = nil
+	else
+		all[key] = { attached = clean, camo = camoName }
+	end
+	return true
+end
+
+-- THE GUN THEY ARE GIVEN, as they set it up: `class` with their preset for
+-- its gun -- what still fits, is for them and is unlocked -- over what it
+-- has on. opts.camo: a camo over theirs (Zombies' upgraded camo), or false
+-- for none. Returns the class to give (the same one with nothing to add).
+function API.Kitted(plr, class, opts)
+	opts = type(opts) == "table" and opts or {}
+	local c = ItemRegistry.Class(class)
+	if not c then return class end
+	local state = Gunsmith.StateOf(c)
+	if not state then return c end
+	local stats = ItemRegistry.Stats(state.base)
+	if not (type(stats) == "table" and type(stats.fireRate) == "number") then return c end
+	local isPlayer = typeof(plr) == "Instance" and plr:IsA("Player")
+	local preset = isPlayer and API.Preset(plr, c) or nil
+	local override = opts.camo
+	if type(override) == "string" and not Gunsmith.Camo(override) then override = nil end
+	if not preset and override == nil then return c end
+	local attached = table.clone(state.attached)
+	local camo = state.camo
+	if preset then
+		local slots = Gunsmith.SlotsFor(state.base)
+		for slot, name in pairs(preset.attached) do
+			if slots[slot] and allowedOn(plr, state.base, "attachment", name) then attached[slot] = name end
+		end
+		if preset.camo and allowedOn(plr, state.base, "camo", preset.camo) then camo = preset.camo end
+	end
+	if override ~= nil then camo = override or nil end
+	local made = API.GunWith(state.base, attached, camo)
+	return made or c
+end
+
 Registry.Gunsmith = API
 
--- THE GUNSMITH (the client's menu) asks: ("set", slot, attached, camo).
+-- THE GUNSMITH (the client's menu) asks: ("set", slot, attached, camo);
+-- ("presets") for theirs; ("preset", gun, attached, camo) to keep one.
 local asked = {}
 Remote.OnServerEvent:Connect(function(plr, op, slot, attached, camo)
 	local now = os.clock()
 	if asked[plr] and now - asked[plr] < 0.15 then return end
 	asked[plr] = now
+	if op == "presets" then
+		Remote:FireClient(plr, "presets", API.Presets(plr))
+		return
+	end
+	if op == "preset" then
+		local gun = slot
+		if type(attached) ~= "table" then attached = {} end
+		if type(camo) ~= "string" then camo = nil end
+		local ok, why = API.SetPreset(plr, gun, attached, camo)
+		if ok then
+			Remote:FireClient(plr, "presets", API.Presets(plr))
+		else
+			Remote:FireClient(plr, "refused", tostring(why or "That can't be done"))
+		end
+		return
+	end
 	if op ~= "set" then return end
 	if type(attached) ~= "table" then attached = {} end
 	if camo ~= nil and camo ~= false and type(camo) ~= "string" then camo = nil end

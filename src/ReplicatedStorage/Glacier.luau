@@ -596,6 +596,24 @@ end
 -- THE PACKS PAGE (client): what the server runs -- game mode, map, packs
 -- -- opened on one mode for a pack's lobby: Glacier.OpenPacks("Zombies").
 -- nil opens it on every mode. The host and admins can change things there.
+-- THE GUNSMITH (client): the gun in your hands, or ("presets") every gun
+-- loaded, set up for whenever a game gives you one. GunsmithOpen: is it up.
+function Glacier.OpenGunsmith(mode)
+	if not IS_CLIENT then error("[Glacier] OpenGunsmith is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierGunsmith", 30)
+	local open = gui and gui:FindFirstChild("Open")
+	if not open then return false, "the gunsmith is not there" end
+	open:Fire(mode)
+	return true
+end
+
+function Glacier.GunsmithOpen()
+	if not IS_CLIENT then return false end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local g = gui and gui:FindFirstChild("GlacierGunsmith")
+	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
+end
+
 function Glacier.OpenPacks(mode)
 	if not IS_CLIENT then error("[Glacier] OpenPacks is client-only.", 2) end
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierPacks", 30)
@@ -1283,6 +1301,23 @@ end
 function Glacier.SetAttachments(plr, slot, attached, camo)
 	requireServer("SetAttachments")
 	return resolve("Gunsmith").Set(plr, slot, attached, camo, true)
+end
+
+-- A PLAYER'S PRESETS (their guns as they set them up in the gunsmith's
+-- preset list; kept in their save for the whole game). Server.
+--   KittedGun(plr, class, camo)   the class to give them: `class` with their
+--                                 preset for its gun (what fits, is theirs
+--                                 and is unlocked); camo: one over theirs
+--                                 (an upgraded gun's), false for none
+--   GunPreset(plr, gun)           { attached = { [slot] = name }, camo } or nil
+function Glacier.KittedGun(plr, class, camo)
+	requireServer("KittedGun")
+	return resolve("Gunsmith").Kitted(plr, class, { camo = camo })
+end
+
+function Glacier.GunPreset(plr, gun)
+	requireServer("GunPreset")
+	return resolve("Gunsmith").Preset(plr, gun)
 end
 
 -- WEAPON LEVELS (WeaponXPServer; docs/WEAPON_LEVELS.md). Server. A gun's XP

@@ -360,9 +360,12 @@ function Lobby.Start(ctx)
 		return ok and yes == true
 	end
 
-	-- Something of the engine's is up over the lobby: Options or Packs.
+	-- Something of the engine's is up over the lobby: Options, Packs or
+	-- the gunsmith.
 	local function covered()
 		if G.SettingsOpen() then return true end
+		local okG, smith = pcall(G.GunsmithOpen)
+		if okG and smith then return true end
 		local packs = playerGui:FindFirstChild("GlacierPacks")
 		return packs ~= nil and packs:IsA("ScreenGui") and packs.Enabled
 	end
@@ -470,6 +473,9 @@ function Lobby.Start(ctx)
 				add({ text = "GAME MODE", desc = "Another game mode, or more packs: the Packs page.",
 					press = function() pcall(G.OpenPacks, nil) end })
 			end
+			add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever you get it in a game "
+				.. "-- off a wall, out of the crate, from the upgrader.",
+				press = function() pcall(G.OpenGunsmith, "presets") end })
 			add({ text = "OPTIONS", desc = "Controls, sound, graphics: your own settings.",
 				press = function() pcall(G.OpenSettings) end })
 			add({ text = "LEAVE GAME", desc = "Leave this server.", press = function() open("quit") end })

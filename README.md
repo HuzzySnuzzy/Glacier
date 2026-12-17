@@ -705,7 +705,10 @@ with them is a gun of its own (`ak47@RedDot+ExtendedMag#HexGrid`), so
 damage, recoil, ammo, the viewmodel, everyone's view and drops all just work.
 Packs add their own in `Attachments` and `Camos` folders, and the engine
 ships a starter set. The starter set and the Zombies test map are examples
-only their owner sees (`OnlyFor`, docs/PACKS.md). `sv_attachments` / `sv_camos` let players change them
+only their owner sees (`OnlyFor`, docs/PACKS.md). **Presets:** a player
+sets up any gun once (the Zombies lobby's GUNSMITH) and gets it that way
+whenever a game gives them that gun (`Glacier.KittedGun`); Zombies'
+upgraded guns wear the Upgraded camo over it. `sv_attachments` / `sv_camos` let players change them
 (Zombies turns attachments off). See [docs/ATTACHMENTS.md](docs/ATTACHMENTS.md).
 
 ## Weapon levels
