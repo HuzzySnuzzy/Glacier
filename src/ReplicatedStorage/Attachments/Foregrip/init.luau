@@ -3,6 +3,7 @@
 -- it meets the gun.
 return {
 	name = "Foregrip",
+	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.OnlyFor)
 	slot = "grip",
 	desc = "Steadier",
 	stats = { scale = { ["recoil.scale"] = 0.85, ["accuracy.moving"] = 0.9 } },

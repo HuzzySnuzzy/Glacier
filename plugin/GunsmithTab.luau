@@ -135,7 +135,7 @@ end
 
 local ORDER = {
 	"maxLevel", "first", "step", "kill", "headshot", "unlisted", "unlocks",
-	"name", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
+	"name", "onlyFor", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
 	"image", "back", "size", "chain", "links", "hides", "stats",
 	"texture", "tile", "color", "transparency", "partColor", "material", "meshTexture",
 	"scroll", "frames", "fps", "hue", "pulse",
@@ -845,6 +845,14 @@ end
 local function attachmentForm(body, ctx, f)
 	local sec = UI.Section(body, "Attachment: " .. state.module.Name)
 	textRow(sec, ctx, "Name", f.name, function(v) f.name = v ~= "" and v or nil end, "shown in the gunsmith")
+	textRow(sec, ctx, "Only for", type(f.onlyFor) == "table" and listText(f.onlyFor) or f.onlyFor, function(v)
+		if v == "" then f.onlyFor = nil
+		elseif v == "examples" then f.onlyFor = "examples"
+		else f.onlyFor = listOf(v) end
+		if type(f.onlyFor) == "table" then
+			for i, x in ipairs(f.onlyFor) do f.onlyFor[i] = tonumber(x) or x end
+		end
+	end, "UserIds, or examples; blank: everyone")
 	local row = UI.Row(sec)
 	UI.Label(row, "Slot", { width = UDim.new(0, 110), small = true })
 	local grid = UI.Grid(sec, 90, 22)
@@ -1036,6 +1044,14 @@ end
 local function camoForm(body, ctx, f)
 	local sec = UI.Section(body, "Camo: " .. state.module.Name)
 	textRow(sec, ctx, "Name", f.name, function(v) f.name = v ~= "" and v or nil end, "shown in the gunsmith")
+	textRow(sec, ctx, "Only for", type(f.onlyFor) == "table" and listText(f.onlyFor) or f.onlyFor, function(v)
+		if v == "" then f.onlyFor = nil
+		elseif v == "examples" then f.onlyFor = "examples"
+		else f.onlyFor = listOf(v) end
+		if type(f.onlyFor) == "table" then
+			for i, x in ipairs(f.onlyFor) do f.onlyFor[i] = tonumber(x) or x end
+		end
+	end, "UserIds, or examples; blank: everyone")
 	textRow(sec, ctx, "Picture", f.texture, function(v) f.texture = v ~= "" and v or nil end, "rbxassetid://... (blank: none)")
 	numberRow(sec, ctx, "Tile", f.tile, function(n) f.tile = n end, "studs a tile (2)")
 	rgbRow(sec, ctx, "Tint", f.color, function(c) f.color = c end)

@@ -180,6 +180,13 @@ the pack: installed at Play, the server starts Zombies on its own, loading
 Zombies_Depot if the start map has no zombie spawns (its PackInfo's
 `Gamemode`; `mp_packmode 0` keeps Custom).
 
+**Zombies_Depot is an engine example** (its `OnlyFor` attribute is
+`"examples"`): only the players in `OnlyFor.EXAMPLES` see it in the lobby,
+and it is loaded only while one of them is in the server. Without them,
+Zombies plays the first map with zombie spawns that someone here may play.
+Take the attribute off to open it to everyone (docs/PACKS.md, Only for some
+players).
+
 ## How a game goes
 
 - **Rounds.** A short break, then a round: a number of zombies (more each

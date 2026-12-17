@@ -216,6 +216,7 @@ local MODULES = {
 	Classes        = { vm = "both",   get = sharedModule("Classes") },    -- melee, ranged, rogue, healer, engineer
 	ArmorSets      = { vm = "both",   get = sharedModule("ArmorSets") },  -- gear that, all worn, gives more
 	WeaponXP       = { vm = "both",   get = sharedModule("WeaponXP") },   -- weapon levels: the curve and the unlocks
+	OnlyFor        = { vm = "both",   get = sharedModule("OnlyFor") },    -- content only some players (UserIds) see
 
 	-- client
 	State        = { vm = "client", get = clientModule("State") },

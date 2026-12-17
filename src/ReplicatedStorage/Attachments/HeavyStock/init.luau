@@ -3,6 +3,7 @@
 -- it meets the gun.
 return {
 	name = "Heavy Stock",
+	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.OnlyFor)
 	slot = "stock",
 	desc = "Less kick, heavier to carry",
 	stats = { scale = { ["recoil.scale"] = 0.8, equipTime = 1.15, maxPlayerSpeed = 0.97 } },

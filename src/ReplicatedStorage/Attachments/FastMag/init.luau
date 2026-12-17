@@ -3,6 +3,7 @@
 -- it meets the gun.
 return {
 	name = "Fast Mag",
+	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.OnlyFor)
 	slot = "mag",
 	desc = "Quicker to change",
 	stats = { scale = { reloadTime = 0.75 } },

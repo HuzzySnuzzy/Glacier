@@ -698,7 +698,8 @@ hands; `attach`, `camo` and `attachments` do the same in the console. A gun
 with them is a gun of its own (`ak47@RedDot+ExtendedMag#HexGrid`), so
 damage, recoil, ammo, the viewmodel, everyone's view and drops all just work.
 Packs add their own in `Attachments` and `Camos` folders, and the engine
-ships a starter set. `sv_attachments` / `sv_camos` let players change them
+ships a starter set. The starter set and the Zombies test map are examples
+only their owner sees (`OnlyFor`, docs/PACKS.md). `sv_attachments` / `sv_camos` let players change them
 (Zombies turns attachments off). See [docs/ATTACHMENTS.md](docs/ATTACHMENTS.md).
 
 ## Weapon levels

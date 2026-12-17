@@ -23,6 +23,7 @@ local CollectionService = game:GetService("CollectionService")
 local G        = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
+local OnlyFor  = require(ReplicatedStorage:WaitForChild("OnlyFor"))
 
 local remote = G.EnsureRemote("GlacierLobby", "RemoteEvent")
 
@@ -126,11 +127,14 @@ local function info(plr)
 	local packOf = packOfMaps()
 	local modeList = modes()
 	for _, map in ipairs(allMaps()) do
-		local fits = {}
-		for _, m in ipairs(modeList) do
-			if m.tag and mapHasTag(map, m.tag) then fits[m.name] = true end
+		-- Only the maps that are for them (OnlyFor).
+		if OnlyFor.Allows(plr, map) then
+			local fits = {}
+			for _, m in ipairs(modeList) do
+				if m.tag and mapHasTag(map, m.tag) then fits[m.name] = true end
+			end
+			table.insert(mapList, { name = map.Name, pack = packOf[map.Name], fits = fits })
 		end
-		table.insert(mapList, { name = map.Name, pack = packOf[map.Name], fits = fits })
 	end
 
 	local packList = {}
@@ -178,7 +182,7 @@ local function start(plr, modeName, mapName)
 	local map = nil
 	if mapName ~= nil then
 		map = findMap(mapName)
-		if not map then return false, "There is no map called " .. tostring(mapName) end
+		if not map or not OnlyFor.Allows(plr, map) then return false, "There is no map called " .. tostring(mapName) end
 		if mode.tag and not mapHasTag(map, mode.tag) then
 			return false, ("%s has no %s, so %s cannot run on it"):format(map.Name, mode.tag, mode.label)
 		end

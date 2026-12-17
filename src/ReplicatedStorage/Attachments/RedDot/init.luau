@@ -3,6 +3,7 @@
 -- it meets the gun, its AimPoint where the eye looks through.
 return {
 	name = "Red Dot",
+	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.OnlyFor)
 	slot = "optic",
 	desc = "A dot to aim by, a little closer",
 	zoom = 55,                          -- field of view aimed

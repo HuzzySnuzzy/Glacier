@@ -17483,6 +17483,7 @@
   }
  ],
  "attributes": {
-  "MapImage": "117456070331908"
+  "MapImage": "117456070331908",
+  "OnlyFor": "examples"
  }
 }

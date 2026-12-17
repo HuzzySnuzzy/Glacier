@@ -3,6 +3,7 @@
 -- it meets the gun, its AimPoint where the eye looks through.
 return {
 	name = "4x Scope",
+	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.OnlyFor)
 	slot = "optic",
 	desc = "Further, slower to aim",
 	zoom = 22,

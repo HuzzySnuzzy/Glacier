@@ -26,6 +26,8 @@ local WeaponXP     = require(ReplicatedStorage:WaitForChild("WeaponXP"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Health       = require(script.Parent:WaitForChild("Health"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
 
 local FCVAR = Config.FCVAR
 local SECTION = "weaponXP"
@@ -203,11 +205,20 @@ local function describe(plr, gun)
 	else
 		line = line .. " (the top)"
 	end
-	local nextLv, got = WeaponXP.NextUnlock(gun, level)
-	if nextLv then
+	-- The next unlock that is there and for them (OnlyFor).
+	local s = WeaponXP.Settings()
+	for l = level + 1, s.maxLevel do
 		local names = {}
-		for _, u in ipairs(got) do table.insert(names, u.kind == "camo" and (u.name .. " camo") or u.name) end
-		line = line .. ("; next at %d: %s"):format(nextLv, table.concat(names, ", "))
+		for _, u in ipairs(WeaponXP.UnlocksAt(gun, l)) do
+			local found = u.kind == "camo" and Gunsmith.Camo(u.name) or (u.kind ~= "camo" and Gunsmith.Attachment(u.name))
+			if found and OnlyFor.Allows(plr, found.def) then
+				table.insert(names, u.kind == "camo" and (found.label .. " camo") or found.label)
+			end
+		end
+		if #names > 0 then
+			line = line .. ("; next at %d: %s"):format(l, table.concat(names, ", "))
+			break
+		end
 	end
 	return line
 end

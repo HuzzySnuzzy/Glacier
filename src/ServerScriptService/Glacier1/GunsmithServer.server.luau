@@ -21,6 +21,7 @@ local Config       = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 
@@ -106,6 +107,22 @@ function API.Set(plr, slot, attached, camo, forced)
 	if not forced then
 		if changedAttach and Config.Values.sv_attachments == false then return nil, "Attachments can't be changed here" end
 		if changedCamo and Config.Values.sv_camos == false then return nil, "Camos can't be changed here" end
+		-- Only what is for them (OnlyFor): one that isn't is not there.
+		for _, s in ipairs(Gunsmith.SLOTS) do
+			local name = now[s]
+			if name and name ~= state.attached[s] then
+				local a = Gunsmith.Attachment(name)
+				if a and not OnlyFor.Allows(plr, a.def) then
+					return nil, ("there is no attachment called %s"):format(name)
+				end
+			end
+		end
+		if camoNow and camoNow ~= state.camo then
+			local c = Gunsmith.Camo(camoNow)
+			if c and not OnlyFor.Allows(plr, c.def) then
+				return nil, ("there is no camo called %s"):format(camoNow)
+			end
+		end
 		-- Only what the gun's level has unlocked (WeaponXPServer).
 		local levels = Registry.WeaponXP
 		if levels then
@@ -242,14 +259,18 @@ Config.Command("attachments", {
 		for _, slot in ipairs(Gunsmith.SLOTS) do
 			if slots[slot] then
 				local names = {}
-				for _, a in ipairs(options[slot] or {}) do table.insert(names, a.name) end
+				for _, a in ipairs(options[slot] or {}) do
+					if OnlyFor.Allows(plr, a.def) then table.insert(names, a.name) end
+				end
 				reply(ctx, ("%s%s: %s"):format(Gunsmith.SLOT_LABEL[slot],
 					state.attached[slot] and (" [" .. state.attached[slot] .. "]") or "",
 					#names > 0 and table.concat(names, ", ") or "(none fit)"))
 			end
 		end
 		local camos = {}
-		for _, c in ipairs(Gunsmith.Camos()) do table.insert(camos, c.name) end
+		for _, c in ipairs(Gunsmith.Camos()) do
+			if OnlyFor.Allows(plr, c.def) then table.insert(camos, c.name) end
+		end
 		reply(ctx, "Camos: " .. (#camos > 0 and table.concat(camos, ", ") or "(none installed)"))
 		return true
 	end,

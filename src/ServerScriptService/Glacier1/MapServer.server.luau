@@ -12,6 +12,7 @@ local RunService        = game:GetService("RunService")
 local Players           = game:GetService("Players")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local OnlyFor = require(ReplicatedStorage:WaitForChild("OnlyFor"))
 -- Only used by the respawn-on-map-change pass at the bottom. Resolving the
 -- lifecycle is deferred inside Glacier, so requiring it here does not depend
 -- on PlayerLifecycleServer having started yet.
@@ -184,9 +185,16 @@ function Map.Announce(name, parts, seconds)
 	ReplicatedStorage:SetAttribute("MapLoadId", (tonumber(ReplicatedStorage:GetAttribute("MapLoadId")) or 0) + 1)
 end
 
-function Map.Load(name)
+-- `who`: the player asking (the console), who must be one it is for
+-- (OnlyFor); with none -- the server, a game mode -- someone here must be.
+function Map.Load(name, who)
 	local template, reason = resolve(name)
 	if not template then return false, reason end
+	if who ~= nil then
+		if not OnlyFor.Allows(who, template) then return false, ("there is no map called %s"):format(tostring(name)) end
+	elseif not OnlyFor.AnyoneHere(template) then
+		return false, ("%s is only for some players, and none of them is here"):format(template.Name)
+	end
 
 	Map.Announce(template.Name, #template:GetDescendants())
 	clear(false, true)
@@ -273,7 +281,7 @@ Config.Command("loadmap", {
 	flag = Config.FCVAR.REPLICATED,
 	help = "clone a map from ReplicatedStorage.Maps into workspace",
 	run = function(ctx, name)
-		local ok, result = Map.Load(name)
+		local ok, result = Map.Load(name, ctx and ctx.player or nil)
 		if not ok then return false, result end
 		reply(ctx, ("[Maps] loaded %s"):format(result))
 		return true
@@ -298,7 +306,10 @@ Config.Command("maps", {
 	flag = Config.FCVAR.REPLICATED,
 	help = "list maps available in ReplicatedStorage.Maps",
 	run = function(ctx)
-		local templates = listTemplates()
+		local templates = {}
+		for _, t in ipairs(listTemplates()) do
+			if not (ctx and ctx.player) or OnlyFor.Allows(ctx.player, t) then table.insert(templates, t) end
+		end
 
 		if #templates == 0 then
 			reply(ctx, "[Maps] ReplicatedStorage.Maps is empty (no Models or Folders)", true)

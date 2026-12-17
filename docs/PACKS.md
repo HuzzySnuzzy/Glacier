@@ -756,6 +756,39 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   about, and movement never stands on it ([BULLETS.md](BULLETS.md), What it
   hits). Entropy Station's drops folder has it.
 
+## Only for some players
+
+An attachment, a camo or a map can be for some players only, by UserId
+(`ReplicatedStorage.OnlyFor`, `Glacier.OnlyFor`). Nobody else sees it
+listed, and the server refuses it to them as if it weren't there:
+
+```lua
+-- an attachment's or a camo's module
+onlyFor = { 32358526, 1234 },     -- or "examples"
+```
+
+On a map's Model (or any Instance) it is the attribute `OnlyFor`:
+`"32358526, 1234"`, or `"examples"`.
+
+**"examples"** means the engine's own examples, the players in
+`OnlyFor.EXAMPLES` (32358526). The engine's built-in attachments and camos
+and the Zombies test map (Zombies_Depot) are marked that way. Players'
+own content is open to everyone.
+
+- **The gunsmith** (N and the console's `attach` / `camo` / `attachments`)
+  lists only what is for you. The server refuses the rest, unless a game
+  mode gives it (`Glacier.SetAttachments`, `Glacier.GunWith`). A gun that
+  already has one keeps it, and others see it on your gun.
+- **Maps:** the Packs page, the Zombies lobby and `maps` list only those
+  that are for you, and `loadmap` refuses the rest. A game mode or the server
+  loads one only while someone it is for is in the server. Zombies starts
+  on the first map someone here may play, when the chosen one is no one's.
+  A map with `OnlyFor` cannot be the start map (`mp_startmap`): nobody is in
+  the server when it loads.
+- Level-up banners and `weapon_xp` name only unlocks that are for you.
+- In Studio, Play solo is you. A local server's test players (Player1,
+  Player2) have made-up ids, so they see none of the examples.
+
 ## What install refuses
 
 - **Scripts and LocalScripts** anywhere in a pack are deleted before

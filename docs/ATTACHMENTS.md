@@ -205,7 +205,10 @@ Put a mode's own rules (unlocks, prices) in front of these.
 ## What comes with the engine
 
 In `src/ReplicatedStorage/Attachments` and `Camos`, each attachment a single
-box to replace with your own model:
+box to replace with your own model. They are the engine's **examples**
+(`onlyFor = "examples"`): only the players in `OnlyFor.EXAMPLES` see or use
+them. Take the line out to give one to everyone (docs/PACKS.md, Only for
+some players):
 
 - **Optics:** Red Dot, 4x Scope.
 - **Mags:** Extended Mag (+10 rounds, slower reload), Fast Mag.

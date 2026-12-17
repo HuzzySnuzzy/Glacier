@@ -2,6 +2,7 @@
 -- picture on a card, hanging on a little chain from the gun's Charm point.
 return {
 	name = "Glacier Charm",
+	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.OnlyFor)
 	slot = "charm",
 	desc = "Swings as you move",
 	image = "rbxassetid://139773569388926",   -- the card's front (and back, unless `back` says)

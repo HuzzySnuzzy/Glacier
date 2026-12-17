@@ -15,6 +15,7 @@ local TweenService      = game:GetService("TweenService")
 local Config       = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Rules        = require(ReplicatedStorage:WaitForChild("WeaponXP"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
 
 local plr = Players.LocalPlayer
 
@@ -103,14 +104,15 @@ local function build()
 	})
 end
 
+-- Its name to show, or nil when it is not for you (OnlyFor) or not here.
 local function labelOf(u)
 	local folder = ReplicatedStorage:FindFirstChild(u.kind == "camo" and "Camos" or "Attachments")
 	local module = folder and folder:FindFirstChild(u.name, true)
-	local name = u.name
-	if module and module:IsA("ModuleScript") then
-		local ok, def = pcall(require, module)
-		if ok and type(def) == "table" and type(def.name) == "string" and def.name ~= "" then name = def.name end
-	end
+	if not (module and module:IsA("ModuleScript")) then return nil end
+	local ok, def = pcall(require, module)
+	if not (ok and type(def) == "table") then return nil end
+	if not OnlyFor.Allows(plr, def) then return nil end
+	local name = type(def.name) == "string" and def.name ~= "" and def.name or u.name
 	return u.kind == "camo" and (name .. " camo") or name
 end
 
@@ -144,7 +146,10 @@ local function leveledUp(gun, from, to)
 	for level = from + 1, to do
 		local unlocks = {}
 		if Config.sv_weapon_unlocks ~= false then
-			for _, u in ipairs(Rules.UnlocksAt(gun, level)) do table.insert(unlocks, labelOf(u)) end
+			for _, u in ipairs(Rules.UnlocksAt(gun, level)) do
+				local label = labelOf(u)
+				if label then table.insert(unlocks, label) end
+			end
 		end
 		table.insert(queue, { gun = gun, gunName = gunName, level = level, top = level >= s.maxLevel, unlocks = unlocks })
 	end

@@ -3261,6 +3261,43 @@ local function playRound(gen)
 	return true
 end
 
+local MAP_PREFIX = "Zombies_"
+local hasSpawns = setmetatable({}, { __mode = "k" })   -- [map template] = bool
+
+-- Every map with zombie spawns, by name. `who`: only those for that player
+-- (G.OnlyFor: the Depot, an engine example, is its owner's); "here": only
+-- those someone in the server may play.
+local function zombieMaps(who)
+	local out = {}
+	local folder = ReplicatedStorage:FindFirstChild("Maps")
+	if not folder then return out end
+	for _, map in ipairs(folder:GetChildren()) do
+		local shown = true
+		if who == "here" then
+			shown = G.OnlyFor.AnyoneHere(map)
+		elseif who ~= nil then
+			shown = G.OnlyFor.Allows(who, map)
+		end
+		if shown and (map:IsA("Model") or map:IsA("Folder")) then
+			if hasSpawns[map] == nil then
+				local found = CollectionService:HasTag(map, "ZombieSpawn")
+				if not found then
+					for _, d in ipairs(map:GetDescendants()) do
+						if CollectionService:HasTag(d, "ZombieSpawn") then
+							found = true
+							break
+						end
+					end
+				end
+				hasSpawns[map] = found
+			end
+			if hasSpawns[map] then table.insert(out, map.Name) end
+		end
+	end
+	table.sort(out)
+	return out
+end
+
 local function loadMap(gen)
 	local function current()
 		local ok, model, name = pcall(G.CurrentMap)
@@ -3270,6 +3307,13 @@ local function loadMap(gen)
 	local model, name = current()
 	if model and #tagged(model, "ZombieSpawn") > 0 then return model, name end
 	local want = tostring(Config.Get("sv_zombies_map") or "Zombies_Depot")
+	-- One nobody here may play (G.OnlyFor) gives way to the first that
+	-- someone can.
+	local playable = zombieMaps("here")
+	if not table.find(playable, want) and playable[1] then
+		print(("[Zombies] %s is not for anyone here: %s instead"):format(want, playable[1]))
+		want = playable[1]
+	end
 	print(("[Zombies] loading %s"):format(want))
 	pcall(G.LoadMap, want)
 	for _ = 1, 120 do
@@ -3578,35 +3622,6 @@ local QUEST_ENV = {
 -- usual join screen, and comes in at the next round.
 -- sv_zombies_lobby 0: no lobby -- the game starts when someone joins.
 
-local MAP_PREFIX = "Zombies_"
-local hasSpawns = setmetatable({}, { __mode = "k" })   -- [map template] = bool
-
--- Every map with zombie spawns, by name.
-local function zombieMaps()
-	local out = {}
-	local folder = ReplicatedStorage:FindFirstChild("Maps")
-	if not folder then return out end
-	for _, map in ipairs(folder:GetChildren()) do
-		if map:IsA("Model") or map:IsA("Folder") then
-			if hasSpawns[map] == nil then
-				local found = CollectionService:HasTag(map, "ZombieSpawn")
-				if not found then
-					for _, d in ipairs(map:GetDescendants()) do
-						if CollectionService:HasTag(d, "ZombieSpawn") then
-							found = true
-							break
-						end
-					end
-				end
-				hasSpawns[map] = found
-			end
-			if hasSpawns[map] then table.insert(out, map.Name) end
-		end
-	end
-	table.sort(out)
-	return out
-end
-
 -- "Zombies_Depot" -> "Depot"
 local function mapLabel(name)
 	local label = string.gsub(tostring(name), "^" .. MAP_PREFIX, "")
@@ -3627,9 +3642,14 @@ end
 local function lobbyState(plr)
 	local readyIds, countdownLeft = Machinery.Ready.Publish(m, os.clock(), function(p) return p.UserId end)
 	local maps = {}
-	for _, name in ipairs(zombieMaps()) do
+	local visible = zombieMaps(plr)
+	for _, name in ipairs(visible) do
 		table.insert(maps, { name = name, label = mapLabel(name), image = G.MapImage(name) })
 	end
+	-- The map chosen, as this player may see it: one not for them shows as
+	-- the first that is.
+	local chosen = tostring(Config.Get("sv_zombies_map") or "")
+	if not table.find(visible, chosen) then chosen = visible[1] or "" end
 	local rules = {}
 	for _, r in ipairs(RULES) do
 		table.insert(rules, {
@@ -3640,7 +3660,7 @@ local function lobbyState(plr)
 	end
 	return {
 		phase = m and m.phase or "loading",
-		map = tostring(Config.Get("sv_zombies_map") or ""),
+		map = chosen,
 		current = m and m.mapName or nil,
 		maps = maps,
 		rules = rules,
@@ -3792,7 +3812,7 @@ local function onLobby(plr, op, a, b)
 	if m.phase ~= "lobby" then return refuse("The game has already started") end
 
 	if op == "map" then
-		if not table.find(zombieMaps(), a) then
+		if not table.find(zombieMaps(plr), a) then
 			return refuse(("There is no zombies map called %s"):format(tostring(a)))
 		end
 		pcall(G.Set, "sv_zombies_map", a, true)

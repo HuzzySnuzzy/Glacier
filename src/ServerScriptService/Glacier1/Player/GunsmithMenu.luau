@@ -23,6 +23,7 @@ local Config       = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
 local State        = require(script.Parent:WaitForChild("State"))
 local Input        = require(script.Parent:WaitForChild("Input"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
@@ -303,6 +304,23 @@ refresh = function()
 	local slots = Gunsmith.SlotsFor(item.class)
 	local options = Gunsmith.OptionsFor(item.class)
 	local camos = Gunsmith.Camos()
+	-- Only what is for you (OnlyFor: the engine's examples are its owner's),
+	-- and whatever the gun already has on.
+	local me = game:GetService("Players").LocalPlayer
+	for slot, list in pairs(options) do
+		local kept = {}
+		for _, a in ipairs(list) do
+			if state.attached[slot] == a.name or OnlyFor.Allows(me, a.def) then table.insert(kept, a) end
+		end
+		options[slot] = kept
+	end
+	do
+		local kept = {}
+		for _, c in ipairs(camos) do
+			if state.camo == c.name or OnlyFor.Allows(me, c.def) then table.insert(kept, c) end
+		end
+		camos = kept
+	end
 	local attachOk = Config.sv_attachments ~= false
 	local camoOk = Config.sv_camos ~= false
 
