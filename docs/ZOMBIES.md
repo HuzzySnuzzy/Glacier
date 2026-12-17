@@ -446,8 +446,10 @@ kind: up again where they fell.)
 - **The power switch.** Thrown once (hold use). The perk machines start
   working and the map's `ZombieLight`s come on. On a map with no switch,
   the power is on from the start.
-- **The Mystery Crate** (950). Hold use and the names of guns spin over it,
-  then it settles on one. It never gives a gun you already have or a melee
+- **The Mystery Crate** (950). Hold use: its lid opens and guns rise out of
+  it, one after another, slower and slower, then it settles on one, which
+  floats there and sinks slowly back in while you can take it. Idle, it
+  shows nothing. It never gives a gun you already have or a melee
   weapon. The guns in it are the host's choice in the lobby (MYSTERY
   CRATE), starting from the pack's Loot. With UPGRADED WEAPONS on, each
   gun's upgrade can come out too, a quarter as often as the gun itself.
@@ -494,8 +496,10 @@ kind: up again where they fell.)
   Dev Tools: Hooks > Zombies > Starting weapon, which also says whether
   each one is installed.
 - **The Upgrader** (5000, needs the power). Hold use with a gun in your
-  hands: it takes the gun, works on it for 4 seconds, and hands back the
-  upgraded one in the same slot, full. Upgraded means one of two things:
+  hands: the gun slides into it, it works on it for 4 seconds, and the
+  upgraded gun slides back out and waits there. **Take it within 30
+  seconds** (use), or it's gone; only you can. It goes back in the slot it
+  came from if that's still empty, full. Upgraded means one of two things:
   - **Another weapon**, if Loot names one for that gun (`to`).
   - **The same gun, better**: by default twice the damage, half as big
     again a magazine, twice the reserve, a tenth faster, reloads 15%
@@ -808,6 +812,30 @@ these tags with its attributes (the pack's `MapTags`):
 | `ZombieLight` | lights that come on with the power | |
 | `ZombieCrate` | a place the Mystery Crate can be | `Start` (where it starts; else any), `Cost` |
 | `ZombieUpgrader` | the Upgrader | `Cost` (5000), `Power` (waits for the power) |
+
+**How the crate and the Upgrader move.** Every screen draws it (the pack's
+`Systems/Zombies/Machines`); the map's own parts are never moved for anyone.
+
+- **The crate's lid**, opening while it rolls and offers, closing after:
+  1. its own animation: an `AnimationController` (or `Humanoid`) in the
+     crate's model, with an `Animation` named `Open` (and one named `Close`,
+     else Open is just stopped). The model needs joints for it, like any
+     animated rig;
+  2. else a part or model named `Lid`, turned up 105 degrees about its
+     `LidHinge` attachment (its yellow arrow is the hinge), else about its
+     back edge (the long side, on its +Z or +X side);
+  3. else one made for it: a lid the box's own colour on its top, with a
+     dark inside and a soft light coming up from under it. A plain box part
+     works.
+- **The guns float** at a `WeaponSpot` attachment in it, lying along its
+  yellow arrow; else 1.6 studs over its middle, along its long side. An
+  upgrade that comes out wears the Upgraded camo.
+- **The Upgrader's slide**: attachments in the machine -- `GunIn` (where the
+  gun starts, in front of it), `GunInside` (in it), `GunOut` (where the
+  upgraded gun waits; else GunIn). The gun lies along each one's yellow
+  arrow. Without them it slides out of the machine's Front face, at its
+  middle, lying across it. The machine itself never moves. In its last 5
+  seconds the waiting gun slides back in.
 | `ZombieTrap` | a trap's handle; its zones are `Trigger` parts with the same `Trap` | `Trap`, `Cost` (1000), `Duration` (25), `Cooldown` (60), `Power`, `HurtPerSecond` (40), `Kind` (electric, fire) |
 | `ZombieTeleporter` | a teleporter's pad | `Teleporter` (its name), `Cost` (0: free), `Power`, `LinkTime` (30), `Warmup` (3), `Radius` (6), `SceneTime` (2.5), `Duration` (25), `Cooldown` (60), `ShelterTime` (3), `Reward` |
 | `ZombieMainframe` | where a teleporter is linked (none: linked from the start) | `Teleporter` |
@@ -887,7 +915,7 @@ name the Base pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`,
 and can't be bought. The Mystery Crate starts in the gatehouse, by the
 north wall, and moves between there, the platform, the yard and the lake's
 west shore. The Upgrader is in the platform's far north-west corner, so it
-takes the platform door and the power. Each of these is one box part (`Crate_...`, `Upgrader`).
+takes the platform door and the power. Each of these is one box part (`Crate_...`, `Upgrader`): the crates get a lid made for them, and the Upgrader has `GunIn`, `GunInside` and `GunOut` attachments, so guns slide in from the platform side.
 Its picture is set (`MapImage` 117456070331908). The night view drawn from its own parts is
 `art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload
 it and put the id on the map's `MapImage` (Dev Tools' Maps tab, Picture).

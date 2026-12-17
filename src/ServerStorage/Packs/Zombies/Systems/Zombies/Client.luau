@@ -113,6 +113,13 @@ function Client.Start(ctx)
 	ReplicatedStorage:GetAttributeChangedSignal("ZombiesPhase"):Connect(function()
 		if ReplicatedStorage:GetAttribute("ZombiesPhase") ~= "over" then EndScreen.Hide() end
 	end)
+	-- THE CRATE AND THE UPGRADER at work: lids, floating guns, the slide.
+	task.spawn(function()
+		local ok, why = pcall(function()
+			require(script.Parent:WaitForChild("Machines")).Start()
+		end)
+		if not ok then warn("[Zombies] the crate and upgrader won't be drawn: " .. tostring(why)) end
+	end)
 	-- THE LOBBY: before a game starts, in place of the main menu.
 	task.spawn(function()
 		local ok, why = pcall(function()

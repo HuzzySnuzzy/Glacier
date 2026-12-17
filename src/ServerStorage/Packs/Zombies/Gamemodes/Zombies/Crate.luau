@@ -6,9 +6,20 @@
 -- up into the sky so it can be found from anywhere. Elsewhere its places
 -- are empty.
 --
--- Hold use on it and pay (Loot's crate.cost; 10 during Bargain): the names
--- of guns spin over it, then it settles on one -- never one you have -- and
--- you have a few seconds to take it. After crate.moveAfter goes it may
+-- Hold use on it and pay (Loot's crate.cost; 10 during Bargain): its lid
+-- opens and guns rise out of it, one after another, slower and slower,
+-- then it settles on one -- never one you have -- which floats there,
+-- sinking back in, while you have a few seconds to take it.
+--
+-- WHAT EVERY SCREEN DRAWS (Systems/Zombies/Machines): the server only says,
+-- on the crate's place, CrateState (idle | rolling | offer | leaving | away),
+-- CrateAt (the server time it began), CrateGuns (the guns it may show while
+-- it rolls), CrateGun and CrateUpgraded (what it settled on), CrateRoll and
+-- CrateOffer (how long each lasts). Its lid: the place's own Open (and Close)
+-- Animation on an AnimationController in it; else a part or model named Lid,
+-- turned up about its LidHinge attachment (else its back edge); else a lid
+-- made for it on top. The guns float at a WeaponSpot attachment, else over
+-- its middle. Idle, it shows nothing. After crate.moveAfter goes it may
 -- move on instead (crate.moveChance a go): you get your points back, it
 -- goes, and turns up at another of its places, beam and all.
 --
@@ -55,6 +66,21 @@ local function setShown(spot, shown)
 			end
 		end
 	end
+end
+
+local function serverNow() return workspace:GetServerTimeNow() end
+
+-- What every screen draws (Machines): its state, when it began, and the rest.
+local function publish(spot, state, extra)
+	local inst = spot.inst
+	inst:SetAttribute("CrateState", state)
+	inst:SetAttribute("CrateAt", serverNow())
+	inst:SetAttribute("CrateRoll", ROLL)
+	inst:SetAttribute("CrateOffer", OFFER)
+	extra = extra or {}
+	inst:SetAttribute("CrateGuns", extra.guns)
+	inst:SetAttribute("CrateGun", extra.gun)
+	inst:SetAttribute("CrateUpgraded", extra.upgraded == true or nil)
 end
 
 local function topOf(inst)
@@ -156,7 +182,10 @@ end
 
 function Crate:placeAt(spot)
 	self.at = spot
-	for _, s in ipairs(self.spots) do setShown(s, s == spot) end
+	for _, s in ipairs(self.spots) do
+		setShown(s, s == spot)
+		publish(s, s == spot and "idle" or "away")
+	end
 	if spot then
 		local top = topOf(spot.inst)
 		self.beam.CFrame = CFrame.new(top + Vector3.new(0, BEAM_HIGH / 2, 0))
@@ -185,6 +214,9 @@ function Crate:Clear()
 	for _, s in ipairs(self.spots) do
 		setShown(s, true)
 		s.inst:SetAttribute("UseEnabled", false)
+		for _, a in ipairs({ "CrateState", "CrateAt", "CrateRoll", "CrateOffer", "CrateGuns", "CrateGun", "CrateUpgraded" }) do
+			s.inst:SetAttribute(a, nil)
+		end
 	end
 	if self.beam then self.beam:Destroy() end
 	if self.board then self.board:Destroy() end
@@ -259,6 +291,7 @@ function Crate:moveOn(token)
 	local env = self.env
 	self.state = "leaving"
 	self.sign.Text = "Bye bye!"
+	if self.at then publish(self.at, "leaving") end
 	self:Refresh()
 	if self.at then env.sound("door_shut", topOf(self.at.inst)) end
 	task.wait(2)
@@ -284,13 +317,27 @@ function Crate:roll(plr, spot, cost, token)
 	env.sound("power_switch", topOf(spot.inst))
 	local list, total = self:pool(plr)
 	local leaving = self.uses >= self.moveAfter and #self.spots > 1 and math.random() < self.moveChance
+	-- What may rise out of it while it rolls: a mix of what it holds, as
+	-- every screen draws them (Machines) -- the guns, not their names.
+	local shown, seen = {}, {}
+	for _, e in ipairs(list) do
+		local c = e.class or e.base
+		if c and not seen[c] then
+			seen[c] = true
+			table.insert(shown, c)
+		end
+	end
+	for i = #shown, 2, -1 do
+		local j = math.random(1, i)
+		shown[i], shown[j] = shown[j], shown[i]
+	end
+	while #shown > 24 do table.remove(shown) end
+	self.sign.Text = ""
+	publish(spot, "rolling", { guns = table.concat(shown, ",") })
 	local t0 = os.clock()
 	while os.clock() - t0 < ROLL do
 		if token ~= self.token then return end
-		local any = #list > 0 and list[math.random(1, #list)] or nil
-		self.sign.Text = any and any.label or "?"
-		-- Slower and slower as it settles.
-		task.wait(0.06 + 0.25 * ((os.clock() - t0) / ROLL) ^ 2)
+		task.wait(0.1)
 	end
 	if token ~= self.token then return end
 	if leaving or #list == 0 then
@@ -303,6 +350,7 @@ function Crate:roll(plr, spot, cost, token)
 		if #list == 0 then
 			self.state, self.buyer = "idle", nil
 			self.sign.Text = ""
+			publish(spot, "idle")
 			self:Refresh()
 			return
 		end
@@ -317,6 +365,7 @@ function Crate:roll(plr, spot, cost, token)
 	self.state, self.offer, self.offerName = "offer", class, chosen.label
 	self.offerUpgraded = chosen.upgraded == true
 	self.sign.Text = self.offerName
+	publish(spot, "offer", { gun = class, upgraded = self.offerUpgraded })
 	self:Refresh()
 	local until_ = os.clock() + OFFER
 	while os.clock() < until_ do
@@ -327,6 +376,7 @@ function Crate:roll(plr, spot, cost, token)
 	-- Not taken: gone.
 	self.state, self.buyer, self.offer, self.offerName = "idle", nil, nil, nil
 	self.sign.Text = ""
+	publish(spot, "idle")
 	self:Refresh()
 end
 
@@ -349,6 +399,7 @@ function Crate:OnUsed(plr, inst)
 		self.state, self.buyer, self.offer, self.offerName = "idle", nil, nil, nil
 		self.offerUpgraded = nil
 		self.sign.Text = ""
+		publish(spot, "idle")
 		self:Refresh()
 		-- As they set it up (their preset); an upgraded one in the upgraded camo.
 		if env.giveGun(plr, class, { upgraded = upgraded }) then

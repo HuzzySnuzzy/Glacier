@@ -6463,7 +6463,105 @@
    "attributes": {
     "Cost": 5000,
     "Power": true
-   }
+   },
+   "children": [
+    {
+     "name": "GunIn",
+     "className": "Attachment",
+     "properties": {
+      "CFrame": {
+       "CFrame": {
+        "position": [
+         2.4,
+         0.4,
+         0
+        ],
+        "orientation": [
+         [
+          0.0,
+          0,
+          1.0
+         ],
+         [
+          0,
+          1,
+          0
+         ],
+         [
+          -1.0,
+          0,
+          0.0
+         ]
+        ]
+       }
+      }
+     }
+    },
+    {
+     "name": "GunInside",
+     "className": "Attachment",
+     "properties": {
+      "CFrame": {
+       "CFrame": {
+        "position": [
+         0,
+         0.4,
+         0
+        ],
+        "orientation": [
+         [
+          0.0,
+          0,
+          1.0
+         ],
+         [
+          0,
+          1,
+          0
+         ],
+         [
+          -1.0,
+          0,
+          0.0
+         ]
+        ]
+       }
+      }
+     }
+    },
+    {
+     "name": "GunOut",
+     "className": "Attachment",
+     "properties": {
+      "CFrame": {
+       "CFrame": {
+        "position": [
+         2.1,
+         0.4,
+         0
+        ],
+        "orientation": [
+         [
+          0.0,
+          0,
+          1.0
+         ],
+         [
+          0,
+          1,
+          0
+         ],
+         [
+          -1.0,
+          0,
+          0.0
+         ]
+        ]
+       }
+      }
+     }
+    }
+   ]
   },
   {
    "name": "Platform_Lamp1",

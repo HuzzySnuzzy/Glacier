@@ -1,10 +1,21 @@
 -- ModuleScript: Zombies/Upgrader -- a gun in, a better gun out
 --
 -- A machine tagged ZombieUpgrader. Hold use on it with a gun in your hands
--- and pay (Cost, else Loot's upgrade.cost: 5000): it takes the gun, works on
--- it for a few seconds, and hands back the upgraded one in the same slot,
--- full. With Power (on unless the attribute says false) it waits for the
--- power, on a map that has a switch.
+-- and pay (Cost, else Loot's upgrade.cost: 5000): the gun slides into it,
+-- it works on it for a few seconds, and the upgraded gun slides back out --
+-- then it waits for you. Take it (use) within 30 seconds, or it's gone.
+-- It goes back in the slot it came from when that is still empty, full.
+-- With Power (on unless the attribute says false) it waits for the power,
+-- on a map that has a switch.
+--
+-- THE SLIDE, drawn on every screen (Systems/Zombies/Machines) from the
+-- machine's UpgradeState (in | working | out | ready), UpgradeAt (the
+-- server time it began), UpgradeGun, UpgradeUntil (when a waiting gun goes)
+-- and UpgradeSlide (seconds a slide takes). Where the gun goes: Attachments
+-- in the machine -- GunIn (where it starts, in front), GunInside (in it),
+-- GunOut (where it waits; else GunIn) -- the gun lying along each one's
+-- yellow arrow (its Axis). Without them: out of its Front face, at its
+-- middle. The machine itself never moves.
 --
 -- What a gun becomes (Loot's upgrade):
 --   weapons[name].to     another weapon altogether
@@ -30,8 +41,13 @@ Upgrader.__index = Upgrader
 local DEFAULT_SHOT = "fire_upgraded"
 
 local TAG = "ZombieUpgrader"
-local WORK = 4      -- seconds it works on a gun
-Upgrader.WORK = WORK
+local SLIDE = 1.2   -- seconds the gun slides in, and back out
+local WORK = 4      -- seconds it works on a gun, out of sight
+local TAKE = 30     -- seconds to take it back before it's gone
+-- From paying to the gun in reach (what a soldier waits).
+Upgrader.WORK = SLIDE + WORK + SLIDE
+
+local function serverNow() return workspace:GetServerTimeNow() end
 
 local function centreOf(inst)
 	if inst:IsA("BasePart") then return inst.Position end
@@ -57,6 +73,8 @@ function Upgrader.new(map, env, cfg)
 			cost = math.max(math.floor(tonumber(inst:GetAttribute("Cost")) or u.cost), 0),
 			power = inst:GetAttribute("Power") ~= false,
 			busy = false,
+			state = "",     -- "" | in | working | out | ready
+			token = 0,
 		}
 		table.insert(u.machines, mc)
 		env.useable(inst, "Upgrade", "", false, 0.4)
@@ -73,20 +91,72 @@ function Upgrader:powered(mc)
 	return not mc.power or not self.env.hasPower() or self.env.power()
 end
 
--- Its prompt: the price, or why not (no power: it says so when used).
+-- Its prompt: the price, or why not (no power: it says so when used), or
+-- Take while a gun waits in it.
 function Upgrader:Refresh()
 	for _, mc in ipairs(self.machines) do
-		mc.inst:SetAttribute("UseEnabled", not mc.busy)
-		local label
-		if mc.busy then
+		local label, verb, on = nil, "Upgrade", not mc.busy
+		if mc.state == "ready" then
+			local s = mc.target and self.env.ItemRegistry.Stats(mc.target)
+			local name = (s and type(s.name) == "string" and s.name ~= "") and s.name or tostring(mc.target)
+			local owner = mc.owner
+			label = (owner and owner.Parent) and ("%s's %s"):format(owner.DisplayName, name) or name
+			verb, on = "Take", true
+		elseif mc.busy then
 			label = "(working...)"
 		elseif not self:powered(mc) then
 			label = "your gun (no power)"
 		else
 			label = ("your gun -- %d"):format(mc.cost)
 		end
+		mc.inst:SetAttribute("UseVerb", verb)
+		mc.inst:SetAttribute("UseEnabled", on)
 		mc.inst:SetAttribute("UseLabel", label)
 	end
+end
+
+-- What every screen draws (Machines).
+function Upgrader:show(mc, state, gun, upgraded)
+	mc.state = state
+	local inst = mc.inst
+	inst:SetAttribute("UpgradeState", state ~= "" and state or nil)
+	inst:SetAttribute("UpgradeAt", serverNow())
+	inst:SetAttribute("UpgradeGun", gun)
+	inst:SetAttribute("UpgradeUpgraded", upgraded == true or nil)
+	inst:SetAttribute("UpgradeSlide", SLIDE)
+	if state ~= "ready" then inst:SetAttribute("UpgradeUntil", nil) end
+	self:Refresh()
+end
+
+-- Back to waiting for a gun.
+function Upgrader:clear(mc)
+	mc.token += 1
+	mc.busy, mc.owner, mc.target, mc.slot = false, nil, nil, nil
+	self:show(mc, "")
+end
+
+-- In it goes (shown as `from`), it works, out comes `target`; then
+-- onReady(token) with it in reach.
+function Upgrader:run(mc, from, target, onReady)
+	mc.token += 1
+	local token = mc.token
+	local at = centreOf(mc.inst)
+	mc.busy = true
+	self:show(mc, "in", from)
+	self.env.sound("power_switch", at)
+	task.delay(SLIDE, function()
+		if mc.token ~= token then return end
+		self:show(mc, "working")
+		task.delay(WORK, function()
+			if mc.token ~= token then return end
+			self.env.sound("power_up", at)
+			self:show(mc, "out", target, true)
+			task.delay(SLIDE, function()
+				if mc.token ~= token then return end
+				onReady(token)
+			end)
+		end)
+	end)
 end
 
 -- Its entry in Loot's upgrade.weapons, by any spelling of its name.
@@ -197,14 +267,9 @@ function Upgrader:Work(mc, class, done)
 	if not self:powered(mc) then return false, "It needs the power on" end
 	local target, why = self:TargetOf(class)
 	if not target then return false, why end
-	local at = centreOf(mc.inst)
-	mc.busy = true
-	self:Refresh()
-	self.env.sound("power_switch", at)
-	task.delay(WORK, function()
-		mc.busy = false
-		self:Refresh()
-		self.env.sound("power_up", at)
+	-- The same slide in and out; a soldier takes it at once.
+	self:run(mc, class, target, function()
+		self:clear(mc)
 		done(target)
 	end)
 	return true, target
@@ -219,6 +284,27 @@ function Upgrader:OnUsed(plr, inst)
 	if not mc then return false end
 	local env, G = self.env, self.env.G
 	local at = centreOf(mc.inst)
+	-- A gun waiting in it: its owner takes it.
+	if mc.state == "ready" then
+		if plr ~= mc.owner then
+			env.deny(plr, "That one isn't yours", at)
+			return true
+		end
+		local target, slot = mc.target, mc.slot
+		self:clear(mc)
+		-- Back in its slot when that is still empty, else where a bought gun goes.
+		local okS, inSlot = pcall(G.GetSlot, plr, slot)
+		local free = slot ~= nil and okS and inSlot == nil
+		local ok = env.giveGun(plr, target, { slot = free and slot or nil, upgraded = true })
+		if ok then
+			env.sound("door_unlock", at)
+			local s = env.ItemRegistry.Stats(target)
+			env.event(plr, "bought", s and s.name or target)
+		else
+			env.deny(plr, "Your gun couldn't be handed back", at)
+		end
+		return true
+	end
 	if mc.busy then
 		env.deny(plr, "It's busy", at)
 		return true
@@ -247,34 +333,28 @@ function Upgrader:OnUsed(plr, inst)
 	end
 	if not env.spend(plr, mc.cost, at) then return true end
 
-	-- In it goes; out it comes, better.
-	mc.busy = true
-	self:Refresh()
+	-- In it goes, as they had it; out it comes, better -- and waits.
 	pcall(G.ClearSlot, plr, slot)
 	pcall(G.PushInventory, plr)
-	env.sound("power_switch", at)
 	env.event(plr, "note", "Upgrading...")
-	task.delay(WORK, function()
-		mc.busy = false
-		self:Refresh()
-		if not plr.Parent then return end
-		env.sound("power_up", at)
-		-- Back where it was, as they set it up, in the upgraded camo
-		-- (giveGun).
-		local ok = env.giveGun(plr, target, { slot = slot, upgraded = true })
-		if ok then
-			local s = env.ItemRegistry.Stats(target)
-			env.event(plr, "bought", s and s.name or target)
-		else
-			env.deny(plr, "Your gun couldn't be handed back", at)
-		end
+	self:run(mc, item.class, target, function(token)
+		if not plr.Parent then return self:clear(mc) end
+		mc.owner, mc.target, mc.slot = plr, target, slot
+		self:show(mc, "ready", target, true)
+		mc.inst:SetAttribute("UpgradeUntil", serverNow() + TAKE)
+		env.event(plr, "note", ("Take your gun -- %d seconds"):format(TAKE))
+		task.delay(TAKE, function()
+			if mc.token ~= token or mc.state ~= "ready" then return end
+			-- Not taken: gone.
+			if plr.Parent then env.event(plr, "note", "Your upgraded gun is gone") end
+			self:clear(mc)
+		end)
 	end)
 	return true
 end
 
 function Upgrader:Reset()
-	for _, mc in ipairs(self.machines) do mc.busy = false end
-	self:Refresh()
+	for _, mc in ipairs(self.machines) do self:clear(mc) end
 end
 
 return Upgrader

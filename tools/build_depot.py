@@ -82,6 +82,12 @@ def sign(face, text, pps, color=(1, 1, 1), name="Sign"):
     }
 
 
+def attachment(name, pos, ori=None):
+    """An Attachment at `pos` in its part; its yellow arrow (X) along ori's X."""
+    return {"name": name, "className": "Attachment",
+            "properties": {"CFrame": {"CFrame": {"position": [num(v) for v in pos], "orientation": ori or IDENT}}}}
+
+
 def point_light(brightness, rng, color, enabled=True):
     p = {"Brightness": brightness, "Range": rng, "Color": color, "Shadows": True}
     if not enabled:
@@ -359,8 +365,13 @@ perk("secondwind", (-32, 3.5, -28), "Left")
 wall_buy("Glock", "glock", 400, (-45, 4.5, 9.35), "Front")
 wall_buy("Flintlock", "flintlock", 800, (-45, 4.5, -69.35), "Back")
 crate("Platform", (-36, 1.25, 8.5), True)
+# The gun slides in from the room (east) and back out, lying across the
+# way it moves (GunIn -> GunInside, GunInside -> GunOut).
 part("Upgrader", (-86, 2.5, -66), (3, 5, 3), [0.2353, 0.251, 0.3137], "DiamondPlate", tags=["ZombieUpgrader"],
-     attrs={"Cost": 5000, "Power": True})
+     attrs={"Cost": 5000, "Power": True},
+     children=[attachment("GunIn", (2.4, 0.4, 0), yaw_to(1, 0)),
+               attachment("GunInside", (0, 0.4, 0), yaw_to(1, 0)),
+               attachment("GunOut", (2.1, 0.4, 0), yaw_to(1, 0))])
 ceiling_lamp("Platform_Lamp1", (-48, 11.7, -50), (6, 0.3, 1.2), False)
 ceiling_lamp("Platform_Lamp2", (-48, 11.7, -15), (6, 0.3, 1.2), False)
 ceiling_lamp("Platform_Lamp3", (-82, 11.7, -55), (1.2, 0.3, 6), True)

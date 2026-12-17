@@ -95,7 +95,7 @@ return {
 	{
 		name = "ZombieCrate",
 		label = "Mystery Crate place",
-		help = "A place the Mystery Crate can be: pay, and it makes a random gun. It is at one place at a time, with a beam of light up into the sky; the rest stay empty until it moves there. What it holds and costs: Dev Tools' Hooks tab (Zombies) (Loot).",
+		help = "A place the Mystery Crate can be: pay, and it makes a random gun. It is at one place at a time, with a beam of light up into the sky; the rest stay empty until it moves there. Its lid: an Open (and Close) Animation on an AnimationController in it, else a part named Lid (turned about its LidHinge attachment, else its back edge), else one made for it. Guns float at its WeaponSpot attachment, else over its middle. What it holds and costs: Dev Tools' Hooks tab (Zombies) (Loot).",
 		system = "Zombies",
 		classes = { "BasePart", "Model" },
 		attributes = {
@@ -106,7 +106,7 @@ return {
 	{
 		name = "ZombieUpgrader",
 		label = "Upgrader",
-		help = "Hold use with a gun in hand and pay: it comes back upgraded -- another weapon, or the same one with better numbers (Dev Tools' Hooks tab (Zombies), Loot).",
+		help = "Hold use with a gun in hand and pay: it slides in and comes back out upgraded -- another weapon, or the same one with better numbers (Dev Tools' Hooks tab (Zombies), Loot) -- and waits 30 seconds to be taken. The slide: attachments GunIn (in front), GunInside, GunOut (where it waits), the gun along their yellow arrows; else out of its Front face.",
 		system = "Zombies",
 		classes = { "BasePart", "Model" },
 		attributes = {
