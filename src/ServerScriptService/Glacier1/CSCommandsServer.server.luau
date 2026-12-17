@@ -56,7 +56,7 @@ local function resolveTargets(ctx, who, verb)
 		return { ctx.player }
 	end
 
-	if not Config.Get("sv_cheats") then
+	if not Config.Get("sv_cheats") and not (ctx and ctx.ignoreCheats) then
 		return nil, ("targeting another player with %s needs sv_cheats 1"):format(verb)
 	end
 

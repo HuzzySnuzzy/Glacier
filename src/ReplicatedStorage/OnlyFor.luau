@@ -15,6 +15,21 @@ local OnlyFor = {}
 -- Who sees the engine's own examples.
 OnlyFor.EXAMPLES = { 32358526 }
 
+-- THE DEVELOPERS: the mod menu is always theirs, at its top level, with
+-- sv_cheats and sv_modmenu off (ModMenuServer; the console lets what the
+-- menu runs for them past the cheat lock).
+OnlyFor.DEVELOPERS = { 32358526 }
+
+-- Whether `who` (a Player or a UserId) is one of them.
+function OnlyFor.IsDeveloper(who)
+	local id = (typeof(who) == "Instance" and who:IsA("Player")) and who.UserId or tonumber(who)
+	if not id then return false end
+	for _, dev in ipairs(OnlyFor.DEVELOPERS) do
+		if dev == id then return true end
+	end
+	return false
+end
+
 -- The UserIds a spec names, as a set; nil for everyone.
 function OnlyFor.Ids(spec)
 	if spec == nil or spec == false or spec == "" then return nil end

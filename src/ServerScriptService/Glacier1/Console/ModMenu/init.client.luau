@@ -318,7 +318,14 @@ local VERIFIED, VIP, ADMIN, COHOST, HOST = 1, 2, 3, 4, 5
 local function myLevel() return tonumber(plr:GetAttribute("MenuAccess")) or 0 end
 local function levelOf(p) return tonumber(p:GetAttribute("MenuAccess")) or 0 end
 
+-- A developer's is always on (OnlyFor.DEVELOPERS; the server agrees).
+local isDeveloper = (function()
+	local ok, OnlyFor = pcall(require, ReplicatedStorage:WaitForChild("OnlyFor"))
+	return ok and OnlyFor.IsDeveloper(plr) or false
+end)()
+
 local function allowed()
+	if isDeveloper then return true end
 	return truthy(Config.Get("sv_cheats")) and truthy(Config.Get("sv_modmenu")) and myLevel() >= VERIFIED
 end
 
@@ -339,7 +346,7 @@ end
 local function exec(line)
 	local name = line:match("^(%S+)")
 	if name and Config.Commands[name] then
-		Config.Exec(line, { player = plr, source = "modmenu", reply = function(text, isError)
+		Config.Exec(line, { player = plr, source = "modmenu", ignoreCheats = isDeveloper or nil, reply = function(text, isError)
 			if isError then feed(('<font color="%s">%s</font>'):format(BAD, tostring(text))) end
 		end })
 		return true

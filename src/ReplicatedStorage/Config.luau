@@ -1815,7 +1815,9 @@ local function runCommand(name, tokens, ctx)
 	local cmd = Config.Commands[name]
 	if not cmd then return false, ("unknown command '%s'"):format(name) end
 
-	if bit32.band(cmd.flag, FCVAR.CHEAT) ~= 0 and not Config.Values.sv_cheats then
+	-- ctx.ignoreCheats: run for a developer by the mod menu (ModMenuServer
+	-- sets it, on the server; a client's own only reaches its own screen).
+	if bit32.band(cmd.flag, FCVAR.CHEAT) ~= 0 and not Config.Values.sv_cheats and not ctx.ignoreCheats then
 		return false, ("'%s' is locked. Enable sv_cheats 1."):format(name)
 	end
 	if bit32.band(cmd.flag, FCVAR.REPLICATED) ~= 0 and not isServer and not ctx.admin then

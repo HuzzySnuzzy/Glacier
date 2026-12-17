@@ -27,7 +27,9 @@
 -- Everything the menu does comes through here (ModMenuAction) and is
 -- checked against the asker's level, then run as a console line on their
 -- behalf -- so a Verified player who is no admin can still use it, but
--- only for what their level allows. Needs sv_cheats 1 and sv_modmenu 1.
+-- only for what their level allows. Needs sv_cheats 1 and sv_modmenu 1 --
+-- except for a developer (OnlyFor.DEVELOPERS), whose menu is always on, at
+-- Host level, and whose lines pass the cheat lock (ctx.ignoreCheats).
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,6 +42,7 @@ local Config   = require(ReplicatedStorage:WaitForChild("Config"))
 local PackCommands = require(ReplicatedStorage:WaitForChild("PackCommands"))
 local Glacier  = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
+local OnlyFor  = require(ReplicatedStorage:WaitForChild("OnlyFor"))
 
 local LEVEL_NAMES = { [0] = "Unverified", "Verified", "VIP", "Admin", "Co-Host", "Host" }
 local HOST, COHOST, ADMIN, VIP, VERIFIED = 5, 4, 3, 2, 1
@@ -47,7 +50,11 @@ local HOST, COHOST, ADMIN, VIP, VERIFIED = 5, 4, 3, 2, 1
 local ModMenuAction = Glacier.EnsureRemote("ModMenuAction")
 
 local function truthy(v) return v == true or v == 1 or v == "1" end
-local function enabled() return truthy(Config.Get("sv_cheats")) and truthy(Config.Get("sv_modmenu")) end
+-- On for `plr`: sv_cheats 1 and sv_modmenu 1, or always for a developer.
+local function enabled(plr)
+	if plr and OnlyFor.IsDeveloper(plr) then return true end
+	return truthy(Config.Get("sv_cheats")) and truthy(Config.Get("sv_modmenu"))
+end
 
 local function tell(plr, text, isError)
 	if plr and plr.Parent then ModMenuAction:FireClient(plr, "say", tostring(text), isError == true) end
@@ -85,7 +92,7 @@ local function pickHost()
 end
 
 local function baseLevel(plr)
-	if plr == host then return HOST end
+	if plr == host or OnlyFor.IsDeveloper(plr) then return HOST end
 	local level = granted[plr.UserId]
 	if level == nil then level = listedAdmin(plr) and ADMIN or 0 end
 	return math.clamp(level, 0, COHOST)
@@ -166,6 +173,7 @@ local TARGETS_AT = { god = 2, buddha = 2, kill = 2, respawn = 2, heal = 3 }
 local function ctxFor(plr)
 	return {
 		player = plr, admin = true, source = "modmenu", forceOverride = true,
+		ignoreCheats = OnlyFor.IsDeveloper(plr) or nil,
 		reply = function(text, isError) tell(plr, text, isError) end,
 	}
 end
@@ -1103,7 +1111,7 @@ local BULLETS = {
 }
 
 local function onShot(p, origin, hitPos)
-	if not (p and p.Parent) or not enabled() then return end
+	if not (p and p.Parent) or not enabled(p) then return end
 	local mode = p:GetAttribute("BulletMode")
 	local act = type(mode) == "string" and BULLETS[mode]
 	if not act or typeof(origin) ~= "Vector3" or typeof(hitPos) ~= "Vector3" then return end
@@ -1165,7 +1173,7 @@ task.spawn(function()
 	if killed then
 		killed.Event:Connect(function(victim)
 			if typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
-			if victim:GetAttribute("AutoRevive") ~= true or not enabled() then return end
+			if victim:GetAttribute("AutoRevive") ~= true or not enabled(victim) then return end
 			local where = positionOf(victim)
 			task.delay(1.5, function()
 				if not victim.Parent then return end
@@ -1250,7 +1258,7 @@ local LOBBY = {
 local last = {}
 
 ModMenuAction.OnServerEvent:Connect(function(plr, action, a, b, c)
-	if not enabled() then return tell(plr, "The mod menu is off (sv_cheats 1, sv_modmenu 1).", true) end
+	if not enabled(plr) then return tell(plr, "The mod menu is off (sv_cheats 1, sv_modmenu 1).", true) end
 	if levelOf(plr) < VERIFIED then return tell(plr, "You are not verified.", true) end
 	if lobby.lockmenu and plr ~= host then return tell(plr, "The host has locked the menu.", true) end
 	local now = os.clock()

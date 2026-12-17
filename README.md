@@ -943,7 +943,9 @@ menus: a big title in the menu's colour, your status beside it, white
 options with a coloured bar behind the one you are on, ON/OFF beside the
 toggles, what it did fed in at the bottom left, and "Welcome ... Status:
 ... Press ... for the menu" when you spawn. It is a cheat: the server needs
-**`sv_cheats 1`** and **`sv_modmenu 1`**.
+**`sv_cheats 1`** and **`sv_modmenu 1`** -- except for a developer
+(`OnlyFor.DEVELOPERS`), whose menu is always on, at Host level, with
+everything in it working whatever those two are set to.
 
 - **Open and close:** hold **Aim** and press **Melee** (right mouse + V;
   L2 + R3), as those menus opened with aim + knife. The press doesn't also
