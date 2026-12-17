@@ -583,6 +583,15 @@ how long one has stood lost with `G.NPCStranded(model)` (seconds, or false);
 Zombies sends such a zombie back to a spawn after `sv_zombies_stranded`
 seconds (12).
 
+"Can't reach" is judged by where the route ends: within about 3.5 studs of
+them (and 4 up or down) is reaching them, whatever the pathfinder calls it.
+Someone backed against a wall, into a corner or up to a window stands where
+routes keep a body's width off, so the best route ends a stud or two short
+of their feet, and that still counts. A route that can't even start (the
+NPC wedged against a wall or a crowd, or up on a sill) doesn't count either
+way: it tries again a moment later. Other NPCs' bodies are never in a
+route's way.
+
 ## In a player's way
 
 Players never meet an NPC's body as geometry. Each living NPC is a column

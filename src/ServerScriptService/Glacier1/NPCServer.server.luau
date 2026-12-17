@@ -1360,6 +1360,24 @@ end
 
 local newPath   -- (below)
 
+-- WHETHER A ROUTE GETS THERE: its last point near enough the goal to be in
+-- reach -- whatever the pathfinder calls it. Someone standing against a
+-- wall, in a corner or at a window has their feet in the strip a body's
+-- width from it that routes keep out of, so the pathfinder says "closest
+-- point" (ClosestNoPath) for a route ending a stud or two from them -- one
+-- that very much gets there. Judged on Success alone, every NPC after a
+-- player backed into a corner thought them out of reach and stood about.
+local function routeReaches(npc, last, goal)
+	if not last then return false end
+	local near = math.max(3.5, (tonumber(npc.def.agentRadius) or 1.8) + 2)
+	return flat(last - goal).Magnitude < near and math.abs(last.Y - goal.Y) < 4
+end
+
+local function routed(status)
+	return status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
+		or status == Enum.PathStatus.ClosestOutOfRange
+end
+
 -- GO THERE. Straight if it can; otherwise a route, worked out off the frame
 -- (at most PATH_BUDGET at once across the server), heading straight meanwhile.
 local function travelTo(npc, goal, now)
@@ -1399,17 +1417,19 @@ local function travelTo(npc, goal, now)
 		local status = ok and path.Status or nil
 		-- WHETHER IT GETS THERE: a route that ends well short of the goal
 		-- (the closest the pathfinder could do) does not (stranded, think).
+		-- One that could not even start -- no route at all: wedged against
+		-- a wall or a crowd, up on a sill -- says nothing about the goal,
+		-- and is not counted either way.
 		local reached, last = false, nil
-		if status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
-			or status == Enum.PathStatus.ClosestOutOfRange then
+		if routed(status) then
 			local wps = path:GetWaypoints()
 			last = wps[#wps] and wps[#wps].Position or nil
-			reached = status == Enum.PathStatus.Success and last ~= nil
-				and flat(last - goal).Magnitude < 3.5 and math.abs(last.Y - goal.Y) < 4
+			reached = routeReaches(npc, last, goal)
+			npc.pathReach = { goal = goal, ok = reached, last = last, at = GameClock.Now() }
+		else
+			npc.pathReach = nil
 		end
-		npc.pathReach = { goal = goal, ok = reached, last = last, at = GameClock.Now() }
-		if status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
-			or status == Enum.PathStatus.ClosestOutOfRange then
+		if routed(status) then
 			clearPath(npc)
 			npc.waypoints = path:GetWaypoints()
 			npc.wp = math.min(2, #npc.waypoints)
@@ -1420,9 +1440,10 @@ local function travelTo(npc, goal, now)
 			end)
 		else
 			-- Nowhere to go from here. Head straight at it, and give the
-			-- pathfinder a moment before asking again.
+			-- pathfinder a moment before asking again (the step it takes
+			-- meanwhile usually frees it).
 			directTo(npc, goal)
-			npc.nextPathAt = GameClock.Now() + 1.5
+			npc.nextPathAt = GameClock.Now() + 0.6
 		end
 	end)
 end
@@ -1890,7 +1911,8 @@ end
 
 -- WHETHER THEY CAN BE REACHED, asked on the side: a route straight to
 -- their feet, worked out off the frame (within PATH_BUDGET). `onResult`
--- gets whether it gets there, and the closest point it got to.
+-- gets whether it gets there (nil: no route could start from here, so no
+-- answer), and the closest point it got to.
 local function testReach(npc, feet, onResult)
 	if npc.reachTesting or pathsInFlight >= PATH_BUDGET then return end
 	npc.reachTesting = true
@@ -1902,13 +1924,11 @@ local function testReach(npc, feet, onResult)
 		npc.reachTesting = nil
 		if not (ok and npc.alive) then return end
 		local status = path.Status
-		local reached, last = false, nil
-		if status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
-			or status == Enum.PathStatus.ClosestOutOfRange then
+		local reached, last = nil, nil
+		if routed(status) then
 			local wps = path:GetWaypoints()
 			last = wps[#wps] and wps[#wps].Position or nil
-			reached = status == Enum.PathStatus.Success and last ~= nil
-				and flat(last - feet).Magnitude < 3.5 and math.abs(last.Y - feet.Y) < 4
+			reached = routeReaches(npc, last, feet)
 		end
 		onResult(reached, last)
 	end)
@@ -2055,7 +2075,8 @@ local function think(npc, now, dt)
 				local target = npc.target
 				testReach(npc, feet, function(reached, last)
 					if npc.pathReach == r then npc.pathReach = nil end
-					if reached or npc.stranded or npc.target ~= target then return end
+					-- Only a definite no: a route that started and fell short.
+					if reached ~= false or npc.stranded or npc.target ~= target then return end
 					local at = GameClock.Now()
 					npc.stranded = { target = target, since = at, tried = {}, closest = last or r.last, nextCheck = at + 3 }
 					stop(npc)
