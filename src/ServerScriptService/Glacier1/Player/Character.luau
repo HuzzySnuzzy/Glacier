@@ -96,17 +96,21 @@
 	-- gun put in its hands, a hat on) rather than every frame: a camo puts
 	-- up to six textures on every part of a gun, and walking all of them --
 	-- and up each one's ancestors -- every frame was most of a frame's work.
-	-- The body is looked over again twice a second all the same (a gun
-	-- marked held after it arrived), and only written when what is shown
-	-- changes.
-	local seenBody = { puppet = nil, dirty = true, conns = {}, list = nil, effects = nil, key = nil, at = 0 }
-	local RELOOK_EVERY = 0.5
+	-- Only what it shows or hides marks it to be looked over again (a sound
+	-- or a weld coming and going does not), and a gun in its hands being
+	-- marked held after it arrived is noticed by its mark alone -- no
+	-- looking the whole body over on a timer, which was a stutter. It is
+	-- only written when what is shown changes.
+	local seenBody = { puppet = nil, dirty = true, conns = {}, list = nil, effects = nil, key = nil, held = nil }
 
+	local function matters(d)
+		return d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Model") or LocalHide.IsEffect(d)
+	end
 	local function watchBody(puppet)
 		for _, c in ipairs(seenBody.conns) do c:Disconnect() end
 		seenBody.conns = {
-			puppet.DescendantAdded:Connect(function() seenBody.dirty = true end),
-			puppet.DescendantRemoving:Connect(function() seenBody.dirty = true end),
+			puppet.DescendantAdded:Connect(function(d) if matters(d) then seenBody.dirty = true end end),
+			puppet.DescendantRemoving:Connect(function(d) if matters(d) then seenBody.dirty = true end end),
 		}
 		seenBody.puppet = puppet
 		seenBody.dirty = true
@@ -166,11 +170,13 @@
 		fade = math.floor(fade * 50 + 0.5) / 50   -- in steps too small to see
 
 		if seenBody.puppet ~= puppet then watchBody(puppet) end
-		local now = os.clock()
-		local relook = seenBody.dirty or not seenBody.list or now >= seenBody.at
+		-- What its hands hold, and whether that is marked held yet.
+		local holdingNow = puppet:FindFirstChild("Holding")
+		local held = holdingNow and (holdingNow:GetAttribute("IsEquippedWeapon") and "held" or "not") or "none"
+		local relook = seenBody.dirty or not seenBody.list or held ~= seenBody.held
 		if relook then
 			seenBody.dirty = false
-			seenBody.at = now + RELOOK_EVERY
+			seenBody.held = held
 			lookOver(puppet)
 		end
 		local key = (whole and "w" or "-") .. (showArms and "a" or "-") .. (showLegs and "l" or "-") .. fade

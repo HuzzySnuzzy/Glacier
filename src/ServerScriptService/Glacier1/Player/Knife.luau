@@ -479,7 +479,10 @@ function Knife.Update(dt)
 	-- Your own body's knife (MeleeServer puts one in its hand for everyone
 	-- else) is not seen from behind your own eyes.
 	local puppet = State.playerPuppet
-	local own = puppet and puppet:FindFirstChild("GlacierKnife", true)
+	-- In its right hand (MeleeServer): looked for there, not through the
+	-- whole body and the camo'd gun it holds, every frame.
+	local rightArm = puppet and puppet:FindFirstChild("Right Arm")
+	local own = rightArm and rightArm:FindFirstChild("GlacierKnife")
 	if own then
 		local hide = State.isThirdPerson and 0 or 1
 		for _, d in ipairs(own:GetDescendants()) do

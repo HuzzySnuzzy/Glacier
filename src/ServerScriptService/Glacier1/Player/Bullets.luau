@@ -167,12 +167,24 @@ end
 -- Tracers originate from the gun, not the eye. The shot itself comes from the
 -- eye (that is where the crosshair points), so the two disagree slightly at
 -- close range -- which is correct and what every shooter does.
+-- Found once per gun model, not searched for through every part (and every
+-- camo texture) each time: [gun] = the attachment, or false.
+local muzzleFound = setmetatable({}, { __mode = "k" })
+local function findOnGun(gun, name)
+	local got = muzzleFound[gun]
+	if got == nil or (got and not got.Parent) then
+		got = gun:FindFirstChild(name, true) or false
+		muzzleFound[gun] = got
+	end
+	return got or nil
+end
+
 local function muzzleOf(model)
 	if not model then return nil end
 	local weapon = model:FindFirstChild("LocalWeapon") or model:FindFirstChild("Holding")
 	if not weapon then return nil end
 
-	local att = weapon:FindFirstChild("MuzzleAttachment", true)
+	local att = findOnGun(weapon, "MuzzleAttachment")
 	if att and att:IsA("Attachment") then return att.WorldPosition end
 
 	local handle = weapon.PrimaryPart

@@ -97,8 +97,20 @@ end
 
 -- Where the flash sits: the gun's MuzzleAttachment, or one made at its
 -- handle (a placeholder box) -- the same place tracers leave from.
+-- Found once per gun model, not searched for through every part (and every
+-- camo texture) each time: [gun] = the attachment, or false.
+local muzzleFound = setmetatable({}, { __mode = "k" })
+local function findOnGun(gun, name)
+	local got = muzzleFound[gun]
+	if got == nil or (got and not got.Parent) then
+		got = gun:FindFirstChild(name, true) or false
+		muzzleFound[gun] = got
+	end
+	return got or nil
+end
+
 local function attachmentOf(gun)
-	local att = gun:FindFirstChild("MuzzleAttachment", true)
+	local att = findOnGun(gun, "MuzzleAttachment")
 	if att and att:IsA("Attachment") then return att, false end
 	local made = gun:FindFirstChild(OURS, true)
 	if made and made:IsA("Attachment") then return made, false end

@@ -219,9 +219,21 @@ local function buildCharm(gun, point, spec)
 	return c
 end
 
+-- Found once per gun model, not searched for through every part (and every
+-- camo texture) each time: [gun] = the attachment, or false.
+local charmFound = setmetatable({}, { __mode = "k" })
+local function findOnGun(gun, name)
+	local got = charmFound[gun]
+	if got == nil or (got and not got.Parent) then
+		got = gun:FindFirstChild(name, true) or false
+		charmFound[gun] = got
+	end
+	return got or nil
+end
+
 local function stepCharm(gun, info, dt, camPos)
 	local spec = info.stats.charm
-	local point = type(spec) == "table" and gun:FindFirstChild("Charm", true) or nil
+	local point = type(spec) == "table" and findOnGun(gun, "Charm") or nil
 	if not (point and point:IsA("Attachment")) then
 		dropCharm(gun)
 		return
@@ -299,20 +311,51 @@ end
 -- CAMOS THAT MOVE
 --=====================================================================
 
-local camoClock, camoPartClock = 0, 0
-local CAMO_PART_EVERY = 0.1   -- a gun's own colour round the rainbow: slow enough to step
-local CAMO_RANGE = 150        -- studs: camos further from the camera stand still
+local CAMO_RATE = 1 / CAMO_EVERY   -- times a second each moving camo texture or part is turned
+local CAMO_RANGE = 150            -- studs: camos further from the camera stand still
 
--- The textures and parts camos put on, kept as they are tagged and untagged
--- rather than gathered again every step.
+-- The textures and parts camos put on, in lists kept as they are tagged and
+-- untagged. Every frame turns its share of them, a few at a time and round
+-- and round, rather than all of them every other frame: the same work,
+-- spread evenly, so no one frame takes the lot -- that was a stutter.
 local camoTex, camoParts = nil, nil
+local function newRing() return { list = {}, at = {}, cursor = 1, owe = 0 } end
+local function ringAdd(r, inst)
+	if r.at[inst] then return end
+	table.insert(r.list, inst)
+	r.at[inst] = #r.list
+end
+local function ringRemove(r, inst)
+	local i = r.at[inst]
+	if not i then return end
+	local last = r.list[#r.list]
+	r.list[i] = last
+	r.at[last] = i
+	r.list[#r.list] = nil
+	r.at[inst] = nil
+end
 local function trackCamos()
-	camoTex, camoParts = {}, {}
-	for tag, set in pairs({ [Gunsmith.CAMO_TAG] = camoTex, [Gunsmith.CAMO_PART_TAG] = camoParts }) do
-		for _, inst in ipairs(CollectionService:GetTagged(tag)) do set[inst] = true end
-		CollectionService:GetInstanceAddedSignal(tag):Connect(function(inst) set[inst] = true end)
-		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst) set[inst] = nil end)
+	camoTex, camoParts = newRing(), newRing()
+	for tag, ring in pairs({ [Gunsmith.CAMO_TAG] = camoTex, [Gunsmith.CAMO_PART_TAG] = camoParts }) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do ringAdd(ring, inst) end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function(inst) ringAdd(ring, inst) end)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst) ringRemove(ring, inst) end)
 	end
+end
+-- How many of a ring this frame: each of them CAMO_RATE times a second.
+local function ringShare(r, dt)
+	local n = #r.list
+	if n == 0 then return 0 end
+	r.owe = math.min(r.owe + n * CAMO_RATE * dt, n)
+	local count = math.floor(r.owe)
+	r.owe -= count
+	return count
+end
+local function ringNext(r)
+	if r.cursor > #r.list then r.cursor = 1 end
+	local inst = r.list[r.cursor]
+	r.cursor += 1
+	return inst
 end
 
 -- What a moving camo looks like at time t, worked out once a step for all
@@ -365,15 +408,16 @@ local function camoShown(part, camPos, seen)
 	return v
 end
 
-local function stepCamos(doParts)
+local function stepCamos(dt)
 	if not camoTex then trackCamos() end
 	local t = os.clock()
 	local cam = Workspace.CurrentCamera
 	local camPos = cam and cam.CFrame.Position or Vector3.zero
 	local memo, seen = {}, {}
-	for tex in pairs(camoTex) do
-		local part = tex.Parent
-		if tex:IsA("Texture") and part and camoShown(part, camPos, seen) then
+	for _ = 1, ringShare(camoTex, dt) do
+		local tex = ringNext(camoTex)
+		local part = tex and tex.Parent
+		if part and tex:IsA("Texture") and camoShown(part, camPos, seen) then
 			local v = camoAt(tex:GetAttribute("Camo"), t, memo)
 			if v then
 				if v.u then tex.OffsetStudsU, tex.OffsetStudsV = v.u, v.v end
@@ -383,13 +427,13 @@ local function stepCamos(doParts)
 			end
 		end
 	end
-	for part in pairs(camoParts) do
-		if camoShown(part, camPos, seen) then
+	for _ = 1, ringShare(camoParts, dt) do
+		local part = ringNext(camoParts)
+		if part and camoShown(part, camPos, seen) then
 			local v = camoAt(part:GetAttribute("Camo"), t, memo)
 			if v then
-				local def = v.def
-				-- Its own colour round the rainbow (ten times a second).
-				if doParts and v.shift then
+				-- Its own colour round the rainbow.
+				if v.shift then
 					local base = part:GetAttribute("CamoColor")
 					if typeof(base) == "Color3" then
 						local h, sat, val = base:ToHSV()
@@ -404,7 +448,7 @@ local function stepCamos(doParts)
 					if mesh and v.frame and mesh[prop] ~= v.frame then
 						pcall(function() mesh[prop] = v.frame end)
 					end
-					if doParts and mesh and v.tint and mesh:IsA("SpecialMesh") then
+					if mesh and v.tint and mesh:IsA("SpecialMesh") then
 						mesh.VertexColor = Vector3.new(v.tint.R, v.tint.G, v.tint.B)
 					end
 				end
@@ -465,14 +509,7 @@ function WeaponGear.Update(dt)
 		end
 	end
 
-	camoClock += dt
-	camoPartClock += dt
-	if camoClock >= CAMO_EVERY then
-		camoClock = 0
-		local doParts = camoPartClock >= CAMO_PART_EVERY
-		if doParts then camoPartClock = 0 end
-		stepCamos(doParts)
-	end
+	stepCamos(math.min(dt, 0.1))
 end
 
 -- The gun's light, for the flashlight: its Emitter and the light's settings,

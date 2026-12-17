@@ -152,9 +152,21 @@ end
 
 -- Where shells leave a gun model: its ShellEject attachment's place and
 -- the way it points, or the gun's right side.
+-- Found once per gun model, not searched for through every part (and every
+-- camo texture) each time: [gun] = the attachment, or false.
+local ejectFound = setmetatable({}, { __mode = "k" })
+local function findOnGun(gun, name)
+	local got = ejectFound[gun]
+	if got == nil or (got and not got.Parent) then
+		got = gun:FindFirstChild(name, true) or false
+		ejectFound[gun] = got
+	end
+	return got or nil
+end
+
 local function portOf(gun)
 	if not gun then return nil end
-	local att = gun:FindFirstChild("ShellEject", true)
+	local att = findOnGun(gun, "ShellEject")
 	if att and att:IsA("Attachment") then
 		return att.WorldPosition, att.WorldAxis
 	end
