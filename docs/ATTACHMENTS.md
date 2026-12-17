@@ -243,6 +243,24 @@ mode: `Glacier.OpenGunsmith("presets")`, client). The same menu as N lists
 every gun; pick one for its slots, camo, preview and numbers. Escape, Backspace
 or B goes back to the list.
 
+**Tabs.** The guns are listed in tabs by sort: Pistols, SMGs, Rifles,
+Shotguns, LMGs, Snipers, Launchers, Special and Other, each with how many it
+has, and only those with guns. A gun's sort is its `ammoType` (pistol, smg,
+ar, shotgun, lmg, sniper); `special = true` puts it in Special; a gun that
+fires a `projectile` is a Launcher; the rest are Other. `sort = "..."` in a
+weapon module names its tab outright (one that is none of these gets a tab
+of its own, after them). Click a tab, or Q / E (LB / RB on a controller).
+
+**A game mode's own look.** `Glacier.OpenGunsmith("presets", theme)`
+dresses the list as the mode's own: `title`, `font` (a font family, like
+`"rbxasset://fonts/families/Oswald.json"`), `accent`, `panel`, `row`,
+`chosen`, `text`, `dim`, `good`, `bad` (Color3s), `shade` and
+`panelTransparency` (how much of what is behind shows),
+`viewportTransparency`, `flat = true` (rows without boxes, a bar beside the
+chosen one) and `upper = true` (names in capitals). Zombies' lobby uses its
+own font and colours over its moving background. The gun in your hands (N)
+is always in the engine's look.
+
 A preset counts only what still fits, is for the player (`OnlyFor`) and is
 unlocked at the gun's level. It is kept under the gun it was made from, so
 an upgraded M4A1 takes the M4A1's.

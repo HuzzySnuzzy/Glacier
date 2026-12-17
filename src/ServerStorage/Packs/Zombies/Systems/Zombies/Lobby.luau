@@ -71,6 +71,16 @@ end
 local ROW_H = 46
 local LIST_W = 470
 
+-- THE GUNSMITH, dressed as the lobby (Glacier.OpenGunsmith's theme): its
+-- font and colours, flat rows over the moving background -- the lobby's
+-- own lines hide while it is up.
+local SMITH_THEME = {
+	name = "zombies", title = "GUNSMITH", font = "rbxasset://fonts/families/Oswald.json",
+	accent = ACCENT, panel = BG, row = Color3.fromRGB(24, 24, 28), chosen = Color3.fromRGB(70, 38, 10),
+	text = TEXT, dim = IDLE, good = READY_ON, bad = BAD,
+	shade = 0.45, panelTransparency = 1, viewportTransparency = 0.55, flat = true, upper = true,
+}
+
 local function face(weight)
 	local ok, f = pcall(Font.new, "rbxasset://fonts/families/Oswald.json", weight or Enum.FontWeight.Bold)
 	return ok and f or nil
@@ -475,7 +485,7 @@ function Lobby.Start(ctx)
 			end
 			add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever you get it in a game "
 				.. "-- off a wall, out of the crate, from the upgrader.",
-				press = function() pcall(G.OpenGunsmith, "presets") end })
+				press = function() pcall(G.OpenGunsmith, "presets", SMITH_THEME) end })
 			add({ text = "OPTIONS", desc = "Controls, sound, graphics: your own settings.",
 				press = function() pcall(G.OpenSettings) end })
 			add({ text = "LEAVE GAME", desc = "Leave this server.", press = function() open("quit") end })
@@ -1068,6 +1078,23 @@ function Lobby.Start(ctx)
 		if not covered() then
 			local sel = GuiService.SelectedObject
 			if sel ~= nil and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
+		end
+		-- Under the gunsmith: only the moving background shows, its lines
+		-- and title hidden (put back as they were when it closes).
+		local okS, smithUp = pcall(G.GunsmithOpen)
+		smithUp = okS and smithUp == true
+		if smithUp ~= (gui:GetAttribute("SmithUp") == true) then
+			gui:SetAttribute("SmithUp", smithUp)
+			for _, c in ipairs(gui:GetChildren()) do
+				if c:IsA("GuiObject") and c ~= back and c ~= shade and c ~= fade then
+					if smithUp then
+						c:SetAttribute("ShownBeforeSmith", c.Visible)
+						c.Visible = false
+					else
+						c.Visible = c:GetAttribute("ShownBeforeSmith") ~= false
+					end
+				end
+			end
 		end
 		paintCountdown()
 		breathe(dt)

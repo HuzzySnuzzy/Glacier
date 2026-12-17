@@ -597,13 +597,16 @@ end
 -- -- opened on one mode for a pack's lobby: Glacier.OpenPacks("Zombies").
 -- nil opens it on every mode. The host and admins can change things there.
 -- THE GUNSMITH (client): the gun in your hands, or ("presets") every gun
--- loaded, set up for whenever a game gives you one. GunsmithOpen: is it up.
-function Glacier.OpenGunsmith(mode)
+-- loaded, set up for whenever a game gives you one, in tabs by sort.
+-- `theme` dresses the presets as a game mode's own (Player/GunsmithMenu:
+-- colours, a font, flat rows; Zombies' lobby passes its own). GunsmithOpen:
+-- is it up.
+function Glacier.OpenGunsmith(mode, theme)
 	if not IS_CLIENT then error("[Glacier] OpenGunsmith is client-only.", 2) end
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierGunsmith", 30)
 	local open = gui and gui:FindFirstChild("Open")
 	if not open then return false, "the gunsmith is not there" end
-	open:Fire(mode)
+	open:Fire(mode, type(theme) == "table" and theme or nil)
 	return true
 end
 

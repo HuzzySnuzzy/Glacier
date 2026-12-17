@@ -19,7 +19,10 @@ the map: everyone sees the Zombies lobby in place of the main menu
     (whether upgraded guns come out too). It starts from the pack's Loot,
     and the host's changes last as long as the server runs.
   - **GAME MODE** (admins): the engine's Packs page, to play something else.
-  - **GUNSMITH:** your guns. Every gun loaded is listed; pick one and put
+  - **GUNSMITH:** your guns, in the lobby's own look (its font and colours
+    over the moving background) and in tabs by sort -- Pistols, SMGs, Rifles,
+    Shotguns, LMGs, Snipers, Launchers, Special (Q / E or LB / RB). Every gun
+    loaded is listed; pick one and put
     attachments and a camo on it, with the gun shown as it will be and what
     that does to its numbers. That gun comes to you that way whenever you
     get it: off a wall, out of the crate, as your starting gun, from the

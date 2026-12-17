@@ -16,7 +16,20 @@
 -- YOUR PRESETS (OpenPresets; Glacier.OpenGunsmith("presets"), the Zombies
 -- lobby's GUNSMITH): the same, for any gun loaded -- the left column lists
 -- them, then that gun's slots -- kept in your save, and put on that gun
--- whenever a game gives it to you (Glacier.KittedGun).
+-- whenever a game gives it to you (Glacier.KittedGun). The guns are in
+-- TABS by sort (Pistols, SMGs, Rifles, Shotguns, LMGs, Snipers, Launchers,
+-- Special, Other: a gun's ammoType, `special = true`, a projectile; or its
+-- own `sort = "..."`); Q / E or LB / RB, or a click, change tab.
+--
+-- A THEME (OpenPresets(theme); Glacier.OpenGunsmith("presets", theme)) dresses
+-- it as a game mode's own -- Zombies' lobby passes its colours, its font and
+-- flat rows over its moving background. Fields, all optional:
+--   name (tells one from another), title ("GUNSMITH"), font (a font family,
+--   "rbxasset://fonts/families/Oswald.json"), accent, panel, row, chosen,
+--   text, dim, good, bad (Color3s), shade (0-1: how much of what is behind
+--   shows), panelTransparency, viewportTransparency, flat (rows without
+--   boxes: a bar on the chosen one), upper (names in capitals).
+-- The gun in your hands (N) is always in the engine's own look.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,14 +51,55 @@ local GunsmithMenu = {}
 local plr = Players.LocalPlayer
 local OWNER = "gunsmith"
 
-local ACCENT = Color3.fromRGB(143, 216, 255)
-local PANEL_BG = Color3.fromRGB(16, 18, 22)
-local ROW_BG = Color3.fromRGB(28, 31, 37)
-local CHOSEN_BG = Color3.fromRGB(34, 52, 66)
-local TEXT = Color3.fromRGB(232, 236, 242)
-local DIM = Color3.fromRGB(150, 156, 166)
-local GOOD = Color3.fromRGB(120, 210, 120)
-local BAD = Color3.fromRGB(230, 110, 100)
+-- The look in use: the engine's, or a game mode's theme over it.
+local ENGINE_LOOK = {
+	accent = Color3.fromRGB(143, 216, 255), panel = Color3.fromRGB(16, 18, 22), row = Color3.fromRGB(28, 31, 37),
+	chosen = Color3.fromRGB(34, 52, 66), text = Color3.fromRGB(232, 236, 242), dim = Color3.fromRGB(150, 156, 166),
+	good = Color3.fromRGB(120, 210, 120), bad = Color3.fromRGB(230, 110, 100),
+	shade = 0.45, panelTransparency = 0.05, viewportTransparency = 0, title = "GUNSMITH",
+}
+local ACCENT, PANEL_BG, ROW_BG, CHOSEN_BG, TEXT, DIM, GOOD, BAD
+local LOOK = ENGINE_LOOK
+local FACE, BOLD_FACE = nil, nil   -- the theme's font, when it has one
+local function useLook(theme)
+	local t = setmetatable({}, { __index = ENGINE_LOOK })
+	if type(theme) == "table" then
+		for k, v in pairs(theme) do t[k] = v end
+	end
+	LOOK = t
+	ACCENT, PANEL_BG, ROW_BG, CHOSEN_BG = t.accent, t.panel, t.row, t.chosen
+	TEXT, DIM, GOOD, BAD = t.text, t.dim, t.good, t.bad
+	FACE, BOLD_FACE = nil, nil
+	if type(t.font) == "string" and t.font ~= "" then
+		local ok, f = pcall(Font.new, t.font, Enum.FontWeight.Medium)
+		local okB, fb = pcall(Font.new, t.font, Enum.FontWeight.Bold)
+		FACE, BOLD_FACE = ok and f or nil, okB and fb or nil
+	end
+end
+useLook(nil)
+local function shout(s)
+	s = tostring(s or "")
+	return LOOK.upper and string.upper(s) or s
+end
+
+-- THE TABS the guns are listed in, in order; a gun's own `sort` that is
+-- none of these gets a tab of its own after them.
+local SORTS = {
+	{ key = "pistol", label = "Pistols" }, { key = "smg", label = "SMGs" }, { key = "ar", label = "Rifles" },
+	{ key = "shotgun", label = "Shotguns" }, { key = "lmg", label = "LMGs" }, { key = "sniper", label = "Snipers" },
+	{ key = "launcher", label = "Launchers" }, { key = "special", label = "Special" }, { key = "other", label = "Other" },
+}
+local function sortOf(s)
+	local own = type(s.sort) == "string" and string.lower(s.sort) or ""
+	if own ~= "" then return own end
+	if s.special == true then return "special" end
+	local ammo = type(s.ammoType) == "string" and string.lower(s.ammoType) or ""
+	for _, t in ipairs(SORTS) do
+		if t.key == ammo then return ammo end
+	end
+	if type(s.projectile) == "table" then return "launcher" end
+	return "other"
+end
 
 -- The numbers shown, and which way is better.
 local STAT_ROWS = {
@@ -111,6 +165,9 @@ end
 --=====================================================================
 
 local gui, panel, title, subtitle, slotList, optionList, statsLabel, notice, viewport, vcam = nil
+local body, tabBar = nil, nil   -- everything on the screen (rebuilt for a new theme), the tabs
+local builtLook = nil           -- the theme's name it was built in
+local gunTab = nil              -- the tab of guns shown
 local isOpen = false
 local chosenSlot = "optic"
 local preview, previewKey = nil, nil
@@ -131,6 +188,9 @@ local function label(parent, props)
 		TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true,
 	})
 	for k, v in pairs(props or {}) do l[k] = v end
+	-- The theme's font, bold where the engine's is.
+	local face = (l.Font == Enum.Font.GothamBold) and BOLD_FACE or FACE
+	if face then l.FontFace = face end
 	return l
 end
 
@@ -144,26 +204,34 @@ local function say(text, bad)
 	end)
 end
 
-local function build()
-	gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
-		-- Over a game mode's own menus (the Zombies lobby is 49).
-		Name = "GlacierGunsmith", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60, Enabled = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	})
-	make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0 })
-	panel = make("Frame", gui, {
+local function buildBody()
+	if body then body:Destroy() end
+	if preview then preview:Destroy() preview, previewKey = nil, nil end
+	builtLook = LOOK.name
+	body = make("Frame", gui, { Name = "Body", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+	make("Frame", body, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = LOOK.shade, BorderSizePixel = 0 })
+	panel = make("Frame", body, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.82),
-		BackgroundColor3 = PANEL_BG, BackgroundTransparency = 0.05, BorderSizePixel = 0,
+		BackgroundColor3 = PANEL_BG, BackgroundTransparency = LOOK.panelTransparency, BorderSizePixel = 0,
 	})
 	make("UISizeConstraint", panel, { MaxSize = Vector2.new(1180, 680) })
-	make("UICorner", panel, { CornerRadius = UDim.new(0, 6) })
-	make("UIStroke", panel, { Color = ACCENT, Transparency = 0.6, Thickness = 1 })
+	if not LOOK.flat then
+		make("UICorner", panel, { CornerRadius = UDim.new(0, 6) })
+		make("UIStroke", panel, { Color = ACCENT, Transparency = 0.6, Thickness = 1 })
+	end
 	make("UIPadding", panel, {
 		PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 14), PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16),
 	})
-	title = label(panel, { Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.GothamBold, TextSize = 24, Text = "GUNSMITH" })
-	subtitle = label(panel, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 18), TextColor3 = DIM, TextSize = 13,
-		Text = "N, Escape or B to close" })
+	title = label(panel, { Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.GothamBold, TextSize = LOOK.flat and 30 or 24,
+		Text = LOOK.title })
+	subtitle = label(panel, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 18), TextColor3 = LOOK.flat and ACCENT or DIM,
+		TextSize = 13, Text = "N, Escape or B to close" })
+	-- The tabs of guns (your presets' list only).
+	tabBar = make("Frame", panel, { Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 1, Visible = false })
+	make("UIListLayout", tabBar, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center })
 
 	slotList = make("ScrollingFrame", panel, {
 		Position = UDim2.fromOffset(0, 60), Size = UDim2.new(0, 250, 1, -150), BackgroundTransparency = 1,
@@ -173,10 +241,11 @@ local function build()
 
 	viewport = make("ViewportFrame", panel, {
 		Position = UDim2.new(0, 266, 0, 60), Size = UDim2.new(1, -266 - 316, 1, -150),
-		BackgroundColor3 = Color3.fromRGB(10, 12, 15), BorderSizePixel = 0, Ambient = Color3.fromRGB(150, 150, 160),
+		BackgroundColor3 = LOOK.flat and PANEL_BG or Color3.fromRGB(10, 12, 15), BackgroundTransparency = LOOK.viewportTransparency,
+		BorderSizePixel = 0, Ambient = Color3.fromRGB(150, 150, 160),
 		LightColor = Color3.fromRGB(255, 250, 240), LightDirection = Vector3.new(-1, -1, -1),
 	})
-	make("UICorner", viewport, { CornerRadius = UDim.new(0, 4) })
+	if not LOOK.flat then make("UICorner", viewport, { CornerRadius = UDim.new(0, 4) }) end
 	vcam = make("Camera", viewport, { FieldOfView = 30 })
 	viewport.CurrentCamera = vcam
 	viewport.InputBegan:Connect(function(input)
@@ -184,6 +253,8 @@ local function build()
 			dragging, lastX = true, input.Position.X
 		end
 	end)
+	if gui:GetAttribute("DragHooked") then return end
+	gui:SetAttribute("DragHooked", true)
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = false
@@ -213,6 +284,30 @@ local function build()
 	})
 end
 
+local function build()
+	if not gui then
+		gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
+			-- Over a game mode's own menus (the Zombies lobby is 49).
+			Name = "GlacierGunsmith", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60, Enabled = false,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		})
+	end
+	if not body or builtLook ~= LOOK.name then buildBody() end
+end
+
+-- The lists below the tabs while they show, else up under the title.
+local function layoutFor(tabs)
+	local top = tabs and 98 or 60
+	local h = UDim2.new(0, 0, 1, -(top + 90))
+	slotList.Position = UDim2.fromOffset(0, top)
+	slotList.Size = UDim2.new(0, 250, h.Height.Scale, h.Height.Offset)
+	viewport.Position = UDim2.new(0, 266, 0, top)
+	viewport.Size = UDim2.new(1, -266 - 316, h.Height.Scale, h.Height.Offset)
+	optionList.Position = UDim2.new(1, 0, 0, top)
+	optionList.Size = UDim2.new(0, 300, h.Height.Scale, h.Height.Offset)
+	tabBar.Visible = tabs
+end
+
 --=====================================================================
 -- WHAT IS IN YOUR HANDS
 --=====================================================================
@@ -225,20 +320,46 @@ local function heldItem()
 end
 
 local function button(parent, text, sub, chosen, order, onClick)
+	local flat = LOOK.flat == true
 	local b = make("TextButton", parent, {
 		Size = UDim2.new(1, -6, 0, sub and 50 or 34), BackgroundColor3 = chosen and CHOSEN_BG or ROW_BG,
-		BorderSizePixel = 0, AutoButtonColor = true, Text = "", LayoutOrder = order, Selectable = true,
+		BackgroundTransparency = flat and (chosen and 0.35 or 1) or 0,
+		BorderSizePixel = 0, AutoButtonColor = not flat, Text = "", LayoutOrder = order, Selectable = true,
 	})
-	make("UICorner", b, { CornerRadius = UDim.new(0, 4) })
-	if chosen then make("UIStroke", b, { Color = ACCENT, Transparency = 0.2, Thickness = 1 }) end
-	label(b, { Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 22), Text = text,
-		Font = Enum.Font.GothamBold, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false })
+	if flat then
+		-- A game mode's flat rows: a bar beside the chosen one, the name lit
+		-- under the pointer.
+		if chosen then make("Frame", b, { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = ACCENT, BorderSizePixel = 0 }) end
+	else
+		make("UICorner", b, { CornerRadius = UDim.new(0, 4) })
+		if chosen then make("UIStroke", b, { Color = ACCENT, Transparency = 0.2, Thickness = 1 }) end
+	end
+	local name = label(b, { Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 22), Text = shout(text),
+		Font = Enum.Font.GothamBold, TextSize = flat and 17 or 15, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false,
+		TextColor3 = (flat and chosen) and ACCENT or TEXT })
+	if flat then
+		b.MouseEnter:Connect(function() name.TextColor3 = ACCENT end)
+		b.MouseLeave:Connect(function() name.TextColor3 = chosen and ACCENT or TEXT end)
+		b.SelectionGained:Connect(function() name.TextColor3 = ACCENT end)
+		b.SelectionLost:Connect(function() name.TextColor3 = chosen and ACCENT or TEXT end)
+	end
 	if sub then
 		label(b, { Position = UDim2.fromOffset(10, 25), Size = UDim2.new(1, -20, 0, 20), Text = sub,
 			TextColor3 = DIM, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false })
 	end
 	b.Activated:Connect(onClick)
 	return b
+end
+
+-- Not to be had yet (locked): faded.
+local function dimmed(b)
+	if LOOK.flat then
+		for _, l in ipairs(b:GetChildren()) do
+			if l:IsA("TextLabel") then l.TextTransparency = 0.5 end
+		end
+	else
+		b.BackgroundTransparency = 0.55
+	end
 end
 
 local function clear(frame)
@@ -316,7 +437,8 @@ local function gunList()
 		if type(s) == "table" and type(s.fireRate) == "number" and s.slot ~= "melee"
 			and type(s.throwable) ~= "table" and s.derivedFrom == nil and s.attachBase == nil then
 			if camos or next(Gunsmith.SlotsFor(class)) ~= nil then
-				table.insert(out, { class = class, name = type(s.name) == "string" and s.name ~= "" and s.name or class })
+				table.insert(out, { class = class, name = type(s.name) == "string" and s.name ~= "" and s.name or class,
+					sort = sortOf(s) })
 			end
 		end
 	end
@@ -336,12 +458,71 @@ local function presetSummary(p)
 	return #parts > 0 and table.concat(parts, ", ") or nil
 end
 
+-- The tabs there are guns for, in order: { key, label, guns }.
+local function gunTabs(list)
+	local by, out = {}, {}
+	for _, g in ipairs(list) do
+		by[g.sort] = by[g.sort] or {}
+		table.insert(by[g.sort], g)
+	end
+	for _, t in ipairs(SORTS) do
+		if by[t.key] then
+			table.insert(out, { key = t.key, label = t.label, guns = by[t.key] })
+			by[t.key] = nil
+		end
+	end
+	local extra = {}
+	for key in pairs(by) do table.insert(extra, key) end
+	table.sort(extra)
+	for _, key in ipairs(extra) do
+		table.insert(out, { key = key, label = key:sub(1, 1):upper() .. key:sub(2), guns = by[key] })
+	end
+	return out
+end
+local shownTabs = {}
+
 local function drawGunList()
-	title.Text = "GUNSMITH  /  YOUR GUNS"
-	subtitle.Text = "Escape, Backspace or B to close"
+	title.Text = shout(LOOK.title .. "  /  YOUR GUNS")
+	subtitle.Text = "Q / E or LB / RB: another tab.  Escape, Backspace or B to close"
 	statsLabel.Text = "Pick a gun. What you put on it here is on it whenever a game gives it to you (in Zombies: off a wall, "
 		.. "out of the crate, from the upgrader), as far as its level has unlocked."
-	local list = gunList()
+	local all = gunList()
+	shownTabs = gunTabs(all)
+	local tab = nil
+	for _, t in ipairs(shownTabs) do
+		if t.key == gunTab then tab = t end
+	end
+	tab = tab or shownTabs[1]
+	gunTab = tab and tab.key or nil
+	-- The tabs.
+	for _, c in ipairs(tabBar:GetChildren()) do
+		if c:IsA("GuiObject") then c:Destroy() end
+	end
+	layoutFor(#shownTabs > 0)
+	for i, t in ipairs(shownTabs) do
+		local on = t.key == gunTab
+		local b = make("TextButton", tabBar, {
+			AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), LayoutOrder = i, Selectable = false,
+			BackgroundColor3 = on and CHOSEN_BG or ROW_BG, BackgroundTransparency = LOOK.flat and (on and 0.35 or 1) or 0,
+			BorderSizePixel = 0, AutoButtonColor = not LOOK.flat, Text = "",
+		})
+		if not LOOK.flat then make("UICorner", b, { CornerRadius = UDim.new(0, 4) }) end
+		make("UIPadding", b, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) })
+		local l = label(b, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), TextWrapped = false,
+			Font = Enum.Font.GothamBold, TextSize = 14, Text = shout(t.label) .. "  " .. #t.guns,
+			TextColor3 = on and ACCENT or DIM })
+		if on then
+			make("Frame", b, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 2),
+				BackgroundColor3 = ACCENT, BorderSizePixel = 0 })
+		end
+		b.MouseEnter:Connect(function() l.TextColor3 = ACCENT end)
+		b.MouseLeave:Connect(function() l.TextColor3 = on and ACCENT or DIM end)
+		b.Activated:Connect(function()
+			gunTab = t.key
+			refresh()
+		end)
+	end
+	local list = tab and tab.guns or {}
 	for i, g in ipairs(list) do
 		button(slotList, g.name, presetSummary(presets[g.class]) or "As it comes", false, i, function()
 			presetGun = g.class
@@ -355,7 +536,7 @@ local function drawGunList()
 		end)
 	end
 	label(optionList, { Size = UDim2.new(1, -6, 0, 60), TextColor3 = DIM, TextSize = 14, LayoutOrder = 1,
-		Text = #list > 0 and "Pick a gun on the left to set it up." or "No guns are installed." })
+		Text = #all > 0 and "Pick a gun on the left to set it up." or "No guns are installed." })
 	if preview then preview:Destroy() preview, previewKey = nil, nil end
 end
 
@@ -364,7 +545,8 @@ end
 local function drawEditor(state, item)
 	local isPreset = item == nil
 	local stats = ItemRegistry.Stats(state.base) or {}
-	title.Text = "GUNSMITH  /  " .. (isPreset and "YOUR " or "") .. string.upper(tostring(stats.name or state.base))
+	layoutFor(false)
+	title.Text = shout(LOOK.title) .. "  /  " .. (isPreset and "YOUR " or "") .. string.upper(tostring(stats.name or state.base))
 	if GunLevels.On() then
 		local _, level, into, need = GunLevels.Get(state.base)
 		title.Text = title.Text .. (need == math.huge and "   LV MAX" or ("   LV %d  (%d / %d XP)"):format(level, into, need))
@@ -468,7 +650,7 @@ local function drawEditor(state, item)
 				if why then return say(c.label .. ": " .. string.lower(why), true) end
 				choose({}, c.name)
 			end)
-			if why then b.BackgroundTransparency = 0.55 end
+			if why then dimmed(b) end
 		end
 	elseif slots[chosenSlot] then
 		local slot = chosenSlot
@@ -483,7 +665,7 @@ local function drawEditor(state, item)
 				if why then return say(a.label .. ": " .. string.lower(why), true) end
 				choose({ [slot] = a.name }, nil)
 			end)
-			if why then b.BackgroundTransparency = 0.55 end
+			if why then dimmed(b) end
 		end
 		if #(options[slot] or {}) == 0 then
 			label(optionList, { Size = UDim2.new(1, -6, 0, 40), TextColor3 = DIM, TextSize = 13, LayoutOrder = 99,
@@ -535,8 +717,9 @@ refresh = function()
 	end
 	local item = heldItem()
 	local state = item and Gunsmith.StateOf(item.class)
+	layoutFor(false)
 	if not state then
-		title.Text = "GUNSMITH"
+		title.Text = shout(LOOK.title)
 		statsLabel.Text = "Hold a gun to change it."
 		if preview then preview:Destroy() preview, previewKey = nil, nil end
 		return
@@ -555,7 +738,9 @@ function GunsmithMenu.SetOpen(open)
 	-- Closed in this game (sv_gunsmith 0, Zombies): not on the gun in your
 	-- hands -- your presets still open.
 	if open and mode == "held" and Config.sv_gunsmith == false then return end
-	if not gui then build() end
+	-- The gun in your hands: always the engine's own look.
+	if open and mode == "held" then useLook(nil) end
+	build()
 	isOpen = open
 	gui.Enabled = open
 	pcall(Input.SetModal, OWNER, open)
@@ -580,8 +765,9 @@ function GunsmithMenu.IsOpen() return isOpen end
 
 -- YOUR PRESETS: every gun loaded, to set up for whenever a game gives you
 -- one (the Zombies lobby's GUNSMITH; Glacier.OpenGunsmith("presets")).
-function GunsmithMenu.OpenPresets()
+function GunsmithMenu.OpenPresets(theme)
 	if isOpen then GunsmithMenu.SetOpen(false) end
+	useLook(theme)
 	mode, presetGun = "presets", nil
 	askPresets()
 	GunsmithMenu.SetOpen(true)
@@ -603,6 +789,18 @@ function GunsmithMenu.Init()
 	UserInputService.InputBegan:Connect(function(input)
 		if not isOpen then return end
 		local kc = input.KeyCode
+		-- Another tab of guns (your presets' list).
+		local step = (kc == Enum.KeyCode.Q or kc == Enum.KeyCode.ButtonL1) and -1
+			or (kc == Enum.KeyCode.E or kc == Enum.KeyCode.ButtonR1) and 1 or nil
+		if step and mode == "presets" and not presetGun and #shownTabs > 1 then
+			local at = 1
+			for i, t in ipairs(shownTabs) do
+				if t.key == gunTab then at = i end
+			end
+			gunTab = shownTabs[(at - 1 + step) % #shownTabs + 1].key
+			refresh()
+			return
+		end
 		if kc == Enum.KeyCode.Escape or kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.ButtonB then
 			-- In a preset: back to the list of guns first.
 			if mode == "presets" and presetGun then
@@ -655,8 +853,8 @@ function GunsmithMenu.Init()
 	local opener = Instance.new("BindableEvent")
 	opener.Name = "Open"
 	opener.Parent = gui
-	opener.Event:Connect(function(which)
-		if which == "presets" then GunsmithMenu.OpenPresets() else GunsmithMenu.SetOpen(true) end
+	opener.Event:Connect(function(which, theme)
+		if which == "presets" then GunsmithMenu.OpenPresets(theme) else GunsmithMenu.SetOpen(true) end
 	end)
 end
 
