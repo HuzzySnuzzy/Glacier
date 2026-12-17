@@ -61,10 +61,10 @@ Each slot goes on an **Attachment on the gun's model** with the slot's name:
 | rail | `Rail` | where a laser or light clamps on |
 | charm | `Charm` | where a keychain hangs from |
 
-Each point's **-Z (its LookVector) points down the barrel**, and +Y away
-from the gun. A slot with no point takes nothing. Dev Tools' Weapons tab
-places the points (**Attachment points**) and can guess them from the gun's
-shape.
+Each point is turned the way the gun is: **-Z (its LookVector) points down
+the barrel** and **+Y is the gun's up**, whatever the slot (a grip's point,
+under the gun, still has +Y up). A slot with no point takes nothing. Dev
+Tools places the points (below) and can guess them from the gun's shape.
 
 The weapon's module can narrow it:
 
@@ -113,6 +113,40 @@ A gun without a number is not given one by `scale`.
 - **A keychain:** no model. Its picture goes on a card that hangs on a little
   chain and swings as the gun moves.
 - A part with a **NoCamo** attribute (a lens) is left bare under a camo.
+
+## In Dev Tools
+
+**Weapons tab, 4. Attachment points** (for any gun, under the muzzle
+section):
+
+- **Guess all** puts every slot's point by the gun's shape: the optic on top,
+  the grip and the rail under the front, the stock at the back, the keychain
+  on the right by the grip, the mag on the gun's own magazine. Each slot also
+  has its own Guess and Remove.
+- **Place by hand** shows each point as a coloured marker on a copy of the gun:
+  pick one, move and turn it with Studio's tools, **Save** writes them back
+  into the gun's model.
+- Per slot: **Any**, **None**, or only some (type their names, with
+  commas), written to the module's `attachments`.
+
+**The Gunsmith tab** lists every attachment and camo (the engine's and each
+pack's):
+
+- **An attachment:** its name, slot, what it says, what it fits, the parts it
+  hides; what it does to the numbers, a row each (times, plus or instead, by
+  path); an optic's aimed view, aim time and full scope; a laser and a light
+  with their colours and sizes; a keychain's picture, back, card size, chain
+  and links. **Use selected** makes the selected Model its model; **Guess
+  points** puts its Mount (and AimPoint or Emitter) by its shape.
+- **A camo:** its picture, tile, tint, see-through, the gun's colour and
+  material under it, meshes' own texture or tiled, and how it moves (scroll,
+  frames, rainbow, pulse).
+- **The preview** (bottom right of the 3D view) puts it on any gun you pick,
+  placed by the gun's points as the game places it; a laser draws its beam,
+  a keychain hangs its card, a moving camo moves. A gun without the slot's
+  point says so.
+- **Save** writes the module (one Ctrl+Z). **New** makes one in a pack (or
+  the engine's folder), an attachment with a box to replace.
 
 ## Making a camo
 

@@ -285,4 +285,12 @@ function ScenePreview.Owner()
 	return view and view.owner or nil
 end
 
+-- The copy it is showing now (to change while it shows: a camo moving), if
+-- `owner` still has it.
+function ScenePreview.Copy(owner)
+	if not (view and view.world) then return nil end
+	if owner ~= nil and view.owner ~= owner then return nil end
+	return view.world:FindFirstChildWhichIsA("PVInstance")
+end
+
 return ScenePreview

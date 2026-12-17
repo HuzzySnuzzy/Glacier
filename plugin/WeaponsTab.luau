@@ -43,6 +43,7 @@ local AnimRig = require(script.Parent.AnimRig)
 local CraftTools = require(script.Parent.CraftTools)
 local BulletScopeTools = require(script.Parent.BulletScopeTools)
 local MuzzleTools = require(script.Parent.MuzzleTools)
+local GunsmithPoints = require(script.Parent.GunsmithPoints)
 local ScenePreview = require(script.Parent.ScenePreview)
 local ShotTest = require(script.Parent.ShotTest)
 local Balance = require(script.Parent.Balance)
@@ -2348,6 +2349,19 @@ function WeaponsTab.Render(body, ctx, mode)
 			local melee = stats.slot == "melee" or (tonumber(stats.range) or 500) < 20
 			if mode ~= "items" and not melee and stats.projectile == nil then
 				MuzzleTools.Section(body, ctx, modelFor(state.module))
+			end
+			-- 4. Where it takes attachments, and which (guns only).
+			if mode ~= "items" and not melee then
+				GunsmithPoints.Section(body, ctx, modelFor(state.module), stats, {
+					setField = function(path, literal) return setField(state.module, path, literal) end,
+					removeField = function(path)
+						local text = CodeIndex.SourceOf(state.module) or ""
+						local new, why = WeaponSource.Remove(text, path)
+						if not new then return false, why end
+						if new == text then return true end
+						return writeModule(state.module, nil, nil, new, state.module.Name .. " - " .. path)
+					end,
+				})
 			end
 			mediaSection(body, ctx, stats)
 			if mode == "items" then
