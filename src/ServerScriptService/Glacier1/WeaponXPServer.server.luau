@@ -211,7 +211,7 @@ local function describe(plr, gun)
 		local names = {}
 		for _, u in ipairs(WeaponXP.UnlocksAt(gun, l)) do
 			local found = u.kind == "camo" and Gunsmith.Camo(u.name) or (u.kind ~= "camo" and Gunsmith.Attachment(u.name))
-			if found and OnlyFor.Allows(plr, found.def) then
+			if found and OnlyFor.Allows(plr, found.def) and not (u.kind == "camo" and Gunsmith.Hidden(found)) then
 				table.insert(names, u.kind == "camo" and (found.label .. " camo") or found.label)
 			end
 		end

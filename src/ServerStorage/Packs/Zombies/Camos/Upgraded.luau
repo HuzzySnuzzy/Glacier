@@ -5,6 +5,8 @@
 -- slowly round the warm end of the rainbow; it fires deep purple.
 return {
 	name = "Upgraded",
+	-- Hidden: never in the gunsmith; only an upgrade (or the mod menu) puts it on.
+	hidden = true,
 	texture = "rbxassetid://100099190550334",
 	tile = 0.55,                        -- studs a tile
 	color = { 255, 140, 40 },           -- the picture's tint

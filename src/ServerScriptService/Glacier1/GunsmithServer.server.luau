@@ -107,6 +107,14 @@ function API.Set(plr, slot, attached, camo, forced)
 	if not forced then
 		if changedAttach and Config.Values.sv_attachments == false then return nil, "Attachments can't be changed here" end
 		if changedCamo and Config.Values.sv_camos == false then return nil, "Camos can't be changed here" end
+		-- A hidden camo (Gunsmith.Hidden) is only put on, never chosen, and
+		-- stays on the gun it came with.
+		if changedCamo and state.camo and Gunsmith.Hidden(state.camo) then
+			return nil, "this gun's camo can't be changed"
+		end
+		if changedCamo and camoNow and Gunsmith.Hidden(camoNow) then
+			return nil, ("there is no camo called %s"):format(camoNow)
+		end
 		-- Only what is for them (OnlyFor): one that isn't is not there.
 		for _, s in ipairs(Gunsmith.SLOTS) do
 			local name = now[s]
@@ -214,7 +222,9 @@ local function allowedOn(plr, gun, kind, name)
 		name = a.name
 	else
 		local c = Gunsmith.Camo(name)
-		if not (c and OnlyFor.Allows(plr, c.def)) then return false, ("there is no camo called %s"):format(tostring(name)) end
+		if not (c and OnlyFor.Allows(plr, c.def)) or Gunsmith.Hidden(c) then
+			return false, ("there is no camo called %s"):format(tostring(name))
+		end
 		name = c.name
 	end
 	local levels = Registry.WeaponXP
@@ -305,7 +315,10 @@ function API.Kitted(plr, class, opts)
 		for slot, name in pairs(preset.attached) do
 			if slots[slot] and allowedOn(plr, state.base, "attachment", name) then attached[slot] = name end
 		end
-		if preset.camo and allowedOn(plr, state.base, "camo", preset.camo) then camo = preset.camo end
+		-- Not over a hidden one it came with (an upgraded gun's).
+		if preset.camo and not (camo and Gunsmith.Hidden(camo)) and allowedOn(plr, state.base, "camo", preset.camo) then
+			camo = preset.camo
+		end
 	end
 	if override ~= nil then camo = override or nil end
 	local made = API.GunWith(state.base, attached, camo)
@@ -424,7 +437,7 @@ Config.Command("attachments", {
 		end
 		local camos = {}
 		for _, c in ipairs(Gunsmith.Camos()) do
-			if OnlyFor.Allows(plr, c.def) then table.insert(camos, c.name) end
+			if OnlyFor.Allows(plr, c.def) and not Gunsmith.Hidden(c) then table.insert(camos, c.name) end
 		end
 		reply(ctx, "Camos: " .. (#camos > 0 and table.concat(camos, ", ") or "(none installed)"))
 		return true

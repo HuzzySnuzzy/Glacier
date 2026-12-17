@@ -208,9 +208,9 @@ players).
   number is a setting (below), with an optional cap. A zombie's legs and arms take full
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
 - **The last zombie.** When the round has none left to come and one left
-  standing, that one runs flat out (`sv_zombies_last_speed`, 22) and glows
-  orange for everyone, seen through walls. A crawler stays crawling, but
-  glows.
+  standing, that one glows orange for everyone, seen through walls. Past
+  round 10 (`sv_zombies_last_sprint_after`) it also runs flat out
+  (`sv_zombies_last_speed`, 22). A crawler stays crawling, but glows.
 - **Melee** (V, R3 on a controller) does 150 here, so at the default
   health a zombie dies to one swing on rounds 1 and 2, two on rounds 3 to
   5 (at x1: one on round 1, two on round 2, three on round 3).
@@ -501,7 +501,9 @@ kind: up again where they fell.)
 
   **It comes back as you set it up** (your GUNSMITH preset for that gun) and
   in the **Upgraded camo** over your own: an orange hex grid drifting and
-  breathing over a dark violet gun (the pack's `Camos/Upgraded`). It fires
+  breathing over a dark violet gun (the pack's `Camos/Upgraded`). It is a
+  **hidden** camo: never in the gunsmith, only on upgraded guns (or from
+  the mod menu), and it stays on -- the gunsmith can't swap it. It fires
   **deep purple**: its muzzle flash and tracers (the engine's `fxColor`,
   which the camo and the Upgrader's own copy both carry). Every
   upgraded gun wears it, the crate's too. Loot's `upgrade.camo` names
@@ -1008,6 +1010,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_crawler_blast` | 0.5 | the chance a blast it lives through takes its legs |
 | `sv_zombies_crawler_speed` | 4 | studs a second a crawler drags itself |
 | `sv_zombies_last_sprint` | true | the round's last zombie runs flat out (a crawler stays crawling) |
+| `sv_zombies_last_sprint_after` | 10 | ...only on rounds past this one (0: every round) |
 | `sv_zombies_last_speed` | 22 | studs a second it runs at |
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |

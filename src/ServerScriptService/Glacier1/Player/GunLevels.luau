@@ -112,6 +112,7 @@ local function labelOf(u)
 	local ok, def = pcall(require, module)
 	if not (ok and type(def) == "table") then return nil end
 	if not OnlyFor.Allows(plr, def) then return nil end
+	if u.kind == "camo" and def.hidden == true then return nil end
 	local name = type(def.name) == "string" and def.name ~= "" and def.name or u.name
 	return u.kind == "camo" and (name .. " camo") or name
 end

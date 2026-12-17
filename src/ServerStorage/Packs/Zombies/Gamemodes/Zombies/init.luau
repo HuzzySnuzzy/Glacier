@@ -129,6 +129,7 @@ Config.Define("sv_zombies_crawler_legs", 0.4, FLAG)             -- the share of 
 Config.Define("sv_zombies_crawler_blast", 0.5, FLAG)            -- the chance a blast that leaves one alive takes its legs
 Config.Define("sv_zombies_crawler_speed", 4, FLAG)              -- studs a second a crawler drags itself
 Config.Define("sv_zombies_last_sprint", true, FLAG)             -- the round's last zombie runs flat out (a crawler stays crawling)
+Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on rounds past this one (0: every round)
 Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
 Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
 Config.Define("sv_zombies_health", 0.5, FLAG)                   -- zombies' health, as a share of the curve below (half by default)
@@ -3285,15 +3286,17 @@ local function playRound(gen)
 			if spawnZombie() then m.spawned += 1 end
 			nextSpawn = now + spawnGap(m.round)
 		end
-		-- THE LAST ONE: none left to come and one left standing -- it runs
-		-- flat out (sv_zombies_last_sprint; a crawler stays crawling), and
-		-- glows for everyone, through walls (sv_zombies_last_highlight).
+		-- THE LAST ONE: none left to come and one left standing -- past
+		-- round 10 it runs flat out (sv_zombies_last_sprint, _after; a crawler
+		-- stays crawling), and it glows for everyone, through walls
+		-- (sv_zombies_last_highlight).
 		if m.left == 1 and m.spawned >= m.total
 			and not (m.lastZombie and m.lastZombie.Parent and m.zombies[m.lastZombie]) then
 			for model, z in pairs(m.zombies) do
 				if model.Parent and (tonumber(model:GetAttribute("Health")) or 0) > 0 then
 					m.lastZombie = model
-					if Config.Get("sv_zombies_last_sprint") ~= false and not z.crawler and z.npc then
+					if Config.Get("sv_zombies_last_sprint") ~= false and not z.crawler and z.npc
+						and m.round > (tonumber(Config.Get("sv_zombies_last_sprint_after")) or 10) then
 						local fast = math.max(tonumber(Config.Get("sv_zombies_last_speed")) or 22, 1)
 						z.npc.walkSpeed, z.npc.runSpeed, z.npc.sprintSpeed = fast, fast, fast
 					end

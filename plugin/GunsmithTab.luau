@@ -167,7 +167,7 @@ end
 
 local ORDER = {
 	"maxLevel", "first", "step", "kill", "headshot", "unlisted", "unlocks",
-	"name", "onlyFor", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
+	"name", "onlyFor", "hidden", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
 	"image", "back", "size", "chain", "links", "hides", "stats",
 	"texture", "tile", "color", "transparency", "partColor", "material", "meshTexture",
 	"scroll", "frames", "fps", "hue", "pulse",
@@ -1323,6 +1323,12 @@ local function camoForm(body, ctx, f)
 			for i, x in ipairs(f.onlyFor) do f.onlyFor[i] = tonumber(x) or x end
 		end
 	end, "UserIds, or examples; blank: everyone")
+	local hr = UI.Row(sec)
+	UI.Label(hr, "Hidden", { width = UDim.new(0, 110), small = true })
+	UI.Button(hr, f.hidden and "Hidden: only put on by a mode or the mod menu" or "Listed in the gunsmith", function()
+		f.hidden = (not f.hidden) or nil
+		changed(ctx)
+	end, { width = 300, active = f.hidden == true })
 	textRow(sec, ctx, "Picture", f.texture, function(v) f.texture = v ~= "" and v or nil end, "rbxassetid://... (blank: none)")
 	numberRow(sec, ctx, "Tile", f.tile, function(n) f.tile = n end, "studs a tile (2)")
 	rgbRow(sec, ctx, "Tint", f.color, function(c) f.color = c end)

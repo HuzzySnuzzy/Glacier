@@ -308,7 +308,10 @@ end
 -- or kitted one counts as its gun), with a place for something or a camo.
 local function gunList()
 	local out = {}
-	local camos = #Gunsmith.Camos() > 0
+	local camos = false
+	for _, c in ipairs(Gunsmith.Camos()) do
+		if not Gunsmith.Hidden(c) then camos = true break end
+	end
 	for class, s in pairs(ItemRegistry.All()) do
 		if type(s) == "table" and type(s.fireRate) == "number" and s.slot ~= "melee"
 			and type(s.throwable) ~= "table" and s.derivedFrom == nil and s.attachBase == nil then
@@ -385,10 +388,13 @@ local function drawEditor(state, item)
 		end
 		options[slot] = kept
 	end
+	-- Hidden camos (Gunsmith.Hidden: Zombies' Upgraded) are never listed;
+	-- a gun that has one keeps it, and its camo can't be changed.
+	local fixedCamo = state.camo and Gunsmith.Hidden(state.camo) and Gunsmith.Camo(state.camo) or nil
 	do
 		local kept = {}
 		for _, c in ipairs(camos) do
-			if state.camo == c.name or OnlyFor.Allows(me, c.def) then table.insert(kept, c) end
+			if not Gunsmith.Hidden(c) and (state.camo == c.name or OnlyFor.Allows(me, c.def)) then table.insert(kept, c) end
 		end
 		camos = kept
 	end
@@ -426,7 +432,7 @@ local function drawEditor(state, item)
 			end)
 		end
 	end
-	if #camos > 0 then
+	if #camos > 0 or fixedCamo then
 		any = true
 		local c = state.camo and Gunsmith.Camo(state.camo)
 		button(slotList, "Camo", c and c.label or "None", chosenSlot == "camo", 99, function()
@@ -441,11 +447,15 @@ local function drawEditor(state, item)
 		for _, slot in ipairs(Gunsmith.SLOTS) do
 			if slots[slot] then chosenSlot = slot break end
 		end
-		if not slots[chosenSlot] and #camos > 0 then chosenSlot = "camo" end
+		if not slots[chosenSlot] and (#camos > 0 or fixedCamo) then chosenSlot = "camo" end
 	end
 
 	-- What goes in the chosen one.
-	if chosenSlot == "camo" then
+	if chosenSlot == "camo" and fixedCamo then
+		button(optionList, fixedCamo.label, "Comes with this gun", true, 0, function()
+			say(fixedCamo.label .. " comes with this gun and can't be changed", true)
+		end)
+	elseif chosenSlot == "camo" then
 		button(optionList, "None", "The gun as it comes", state.camo == nil, 0, function()
 			if not camoOk then return say("Camos can't be changed here", true) end
 			choose({}, false)

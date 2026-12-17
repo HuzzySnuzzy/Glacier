@@ -179,8 +179,17 @@ return {
     hue = 0.1,                                   -- round the rainbow, turns a second
     pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading in and out
     fxColor = { 105, 25, 210 },  -- the gun's muzzle flash and tracers in this colour
+    hidden = true,  -- never in the gunsmith: only a game mode or the mod menu puts it on
 }
 ```
+
+**A hidden camo** (`hidden = true`, the **Hidden** switch in Dev Tools)
+is a special one: the gunsmith never lists it, it can't be chosen in hand,
+by the `camo` command or as a preset, and `attachments` leaves it out of
+its list. A gun only gets it when a game mode puts it on (Zombies'
+Upgraded camo, on every upgraded gun) or from the mod menu (Weapons >
+Camos). A gun that has one keeps it: its camo can't be changed in the
+gunsmith (attachments still can), and a preset's camo doesn't replace it.
 
 **On a plain part** the picture goes on every side as a tiled Texture.
 

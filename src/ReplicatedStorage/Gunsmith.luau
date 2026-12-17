@@ -224,6 +224,15 @@ function Gunsmith.Camo(name)
 	return nil
 end
 
+-- Whether a camo is HIDDEN (`hidden = true`): a special one the gunsmith
+-- never lists and no one can choose or keep as a preset -- a gun only has
+-- it when a game mode puts it on (Zombies' Upgraded camo) or the mod menu
+-- does. Takes a camo (Gunsmith.Camo's) or a name.
+function Gunsmith.Hidden(c)
+	if type(c) == "string" then c = Gunsmith.Camo(c) end
+	return type(c) == "table" and type(c.def) == "table" and c.def.hidden == true
+end
+
 -- Whether a camo moves (CamoFX animates it on every screen).
 function Gunsmith.Moves(def)
 	if type(def) ~= "table" then return false end
