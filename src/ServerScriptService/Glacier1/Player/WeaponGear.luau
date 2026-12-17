@@ -394,11 +394,16 @@ local function camoAt(name, t, memo)
 		if sat < 0.05 then sat = 0.6 end
 		v.tint = Color3.fromHSV((h + v.shift) % 1, sat, val)
 	end
+	-- PULSE: the picture fading toward the gun's own colour under it, done
+	-- with its tint, not its Transparency. A texture at 0 is drawn solid and
+	-- one above it see-through, and Roblox re-sorts the lot each time
+	-- hundreds of them cross over -- once a breath, a hitch every time.
 	if type(def.pulse) == "table" then
 		local lo = tonumber(def.pulse.min) or 0
 		local hi = tonumber(def.pulse.max) or 0.6
 		local k = 0.5 + 0.5 * math.sin(t * (tonumber(def.pulse.speed) or 1) * math.pi * 2)
-		v.alpha = lo + (hi - lo) * k
+		v.fade = math.clamp(lo + (hi - lo) * k, 0, 1)
+		v.base = Gunsmith.Colour(def.color, Color3.new(1, 1, 1))
 	end
 	memo[name] = v
 	return v
@@ -475,8 +480,11 @@ local function stepCamos(dt)
 			if v then
 				if v.u then tex.OffsetStudsU, tex.OffsetStudsV = v.u, v.v end
 				if v.frame and tex.Texture ~= v.frame then tex.Texture = v.frame end
-				if v.tint then tex.Color3 = v.tint end
-				if v.alpha then tex.Transparency = v.alpha end
+				if v.fade then
+					tex.Color3 = (v.tint or v.base):Lerp(part.Color, v.fade)
+				elseif v.tint then
+					tex.Color3 = v.tint
+				end
 			end
 		end
 	end

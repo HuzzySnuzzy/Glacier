@@ -48,7 +48,7 @@
 --       scroll = { 0.5, 0 },     -- studs a second across, down
 --       frames = { "rbxassetid://..", .. }, fps = 12,   -- a flipbook
 --       hue = 0.1,               -- the tint (or the colour) round the rainbow, turns a second
---       pulse = { speed = 1, min = 0, max = 0.6 },     -- the picture fading in and out
+--       pulse = { speed = 1, min = 0, max = 0.6 },     -- the picture fading toward the gun's colour and back
 --   }
 --
 -- A part (or a model, and all in it) tagged camo_ignored -- or glass -- is left bare:

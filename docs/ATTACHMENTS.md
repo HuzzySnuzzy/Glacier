@@ -180,7 +180,7 @@ return {
     scroll = { 0.5, 0 },                         -- studs a second, across and down
     frames = { "rbxassetid://...", "rbxassetid://..." }, fps = 12,   -- a flipbook
     hue = 0.1,                                   -- round the rainbow, turns a second
-    pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading in and out
+    pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading toward the gun's own colour and back
     fxColor = { 105, 25, 210 },  -- the gun's muzzle flash and tracers in this colour
     hidden = true,  -- never in the gunsmith: only a game mode or the mod menu puts it on
 }
@@ -203,7 +203,10 @@ on an even share of them: your own gun's `cl_camo_rate` (15) times a
 second, other guns' a third as often and only within 60 studs. A side
 facing away from the camera waits until it turns, and parts no bigger than
 0.2 studs keep theirs still. `cl_camo_motion 1` moves only your own gun's,
-`0` none.
+`0` none. A pulse fades the picture by its tint, toward the colour of the
+part under it, never by making it see-through: a see-through texture is
+drawn in a slower pass, and hundreds of them going in and out of it every
+breath was a hitch every time.
 
 **On a mesh** (a MeshPart, or a Part with a SpecialMesh) the camo takes the
 place of the mesh's own look: its SurfaceAppearance and its texture, which
