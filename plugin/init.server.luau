@@ -82,10 +82,12 @@ local PropPlacer = require(script.PropPlacer)
 local Hooks = require(script.Hooks)
 local GunsmithTab = require(script.GunsmithTab)
 local ScenePreview = require(script.ScenePreview)
+local RegionPreview = require(script.RegionPreview)
 
 Maps.Init(plugin)
 PropPlacer.Init(plugin)
 Regions.Init(plugin)
+RegionPreview.Init(plugin)
 Behaviors.Init(plugin)
 Packs.Init(plugin)
 NPCs.Init(plugin)
@@ -634,6 +636,16 @@ local function renderMaps()
 		end, { width = 66 })
 		UI.Label(open, "Press Play to test it: an open map loads instead of mp_startmap. Close puts it back where it came from.",
 			{ dim = true, small = true })
+		do
+			local pr = UI.Row(open)
+			UI.Label(pr, "Region looks in the view", { width = UDim.new(1, -128) })
+			for _, on in ipairs({ true, false }) do
+				UI.Button(pr, on and "On" or "Off", function()
+					RegionPreview.SetEnabled(on)
+					build()
+				end, { width = 60, active = RegionPreview.Enabled() == on })
+			end
+		end
 		if current:IsA("Model") then
 			local fr = UI.Row(open)
 			UI.Label(fr, "It's a Model: clicking any part selects the whole map.", { width = UDim.new(1, -128) })
@@ -888,6 +900,17 @@ local function renderRegions()
 		UI.Label(body, "This place has no ReplicatedStorage.RegionFields (an older engine): regions can be drawn but not given settings.", { small = true, color = "WarningText" })
 	end
 	local _, map = Regions.Container(false)
+	do
+		local pr = UI.Row(body)
+		UI.Label(pr, "Region looks in the view", { width = UDim.new(1, -128) })
+		for _, on in ipairs({ true, false }) do
+			UI.Button(pr, on and "On" or "Off", function()
+				RegionPreview.SetEnabled(on)
+				build()
+			end, { width = 60, active = RegionPreview.Enabled() == on })
+		end
+		UI.Label(body, "On: the lighting, atmosphere and sky of the regions where the camera is, as in play (the map's default under them); the place's own comes back when it's off or the map is closed. Turn it off to change the place's own Lighting.", { dim = true, small = true })
+	end
 	if map then
 		UI.Label(body, "New regions go in the open map: " .. map.Name .. "." .. F.FOLDER .. " (saved and exported with it).", { dim = true, small = true })
 	else
@@ -1589,7 +1612,9 @@ Selection.SelectionChanged:Connect(function() refresh("tags") end)
 -- Packs and maps come and go (and maps move between their homes and
 -- Workspace when opened). Redrawn only on the tabs that show them, and not
 -- while you type in one of their boxes.
-local function structural()
+local function structural(inst)
+	-- (The region preview's note of the place's lighting comes and goes.)
+	if typeof(inst) == "Instance" and inst.Name == RegionPreview.STASH then return end
 	if tab == "NPCs" then NPCs.Invalidate() end
 	if tab == "Packs" or tab == "Maps" or tab == "NPCs" then refresh("all") end
 end
@@ -1615,6 +1640,7 @@ plugin.Unloading:Connect(function()
 	pcall(function() require(script.PropEditor).Stop() end)
 	pcall(function() require(script.ShotTest).Stop() end)
 	Regions.StopPick()
+	pcall(function() RegionPreview.Unload() end)
 	Overlay.SetEnabled(false)
 	SceneHud.Destroy()
 end)

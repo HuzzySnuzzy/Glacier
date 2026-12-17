@@ -23,6 +23,35 @@ local TweenService      = game:GetService("TweenService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
+-- DEV TOOLS' REGION PREVIEW (plugin/RegionPreview) puts the regions' looks
+-- on Lighting in Studio, and notes the place's own values first in
+-- ServerStorage.GlacierLightingBase (by region field attribute). A place
+-- played or saved with the preview on carries the note: the place's own
+-- lighting is put back from it here -- before light_reset takes what the
+-- place shipped with, and before any region looks -- and an Atmosphere or
+-- Sky it made for a region (GlacierRegionPreview) goes.
+do
+	local note = game:GetService("ServerStorage"):FindFirstChild("GlacierLightingBase")
+	if note then
+		local okF, fields = pcall(require, ReplicatedStorage:WaitForChild("RegionFields", 5))
+		if okF and type(fields) == "table" and type(fields.groups) == "table" then
+			for _, group in ipairs(fields.groups) do
+				local obj = group.target == "Lighting" and Lighting or Lighting:FindFirstChildOfClass(group.target)
+				if obj and obj:GetAttribute("GlacierRegionPreview") ~= true and type(group.fields) == "table" then
+					for _, field in ipairs(group.fields) do
+						local v = note:GetAttribute(field.attr)
+						if v ~= nil then pcall(function() obj[field.prop] = v end) end
+					end
+				end
+			end
+		end
+		note:Destroy()
+	end
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if child:GetAttribute("GlacierRegionPreview") == true then child:Destroy() end
+	end
+end
+
 --=====================================================================
 -- WHAT MAY BE TOUCHED
 --=====================================================================

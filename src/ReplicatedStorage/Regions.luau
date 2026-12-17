@@ -9,7 +9,9 @@
 -- THE STACK at a point, top first:
 --   1. every region whose box holds it, the highest Priority first, then the
 --      smallest (so a room inside a district wins)
---   2. the map's default region (IsDefault, in the world): the whole map
+--   2. the map's default region (IsDefault, in the world): the whole map --
+--      the loaded map's own first, then any other left in Workspace (one
+--      made with no map open), so a stray one never stands in for it
 --   3. the engine's default, ReplicatedStorage.DefaultRegion
 -- A field is taken from the first in the stack that sets it -- so a room
 -- that sets only its lighting keeps the district's (or the default's)
@@ -83,12 +85,31 @@ function Regions.EngineDefault()
 	return ReplicatedStorage:FindFirstChild(Fields.ENGINE_DEFAULT)
 end
 
--- The map's own default region, if it has one.
-function Regions.MapDefault()
-	for _, region in ipairs(Regions.All()) do
-		if isDefault(region) then return region end
+-- Whether it is in the map MapServer loaded (tagged GlacierMap).
+local function inLoadedMap(inst)
+	local at = inst.Parent
+	while at and at ~= workspace do
+		if CollectionService:HasTag(at, "GlacierMap") then return true end
+		at = at.Parent
 	end
-	return nil
+	return false
+end
+
+-- Every default region in the world, the loaded map's own first.
+function Regions.Defaults()
+	local own, other = {}, {}
+	for _, region in ipairs(Regions.All()) do
+		if isDefault(region) then
+			if inLoadedMap(region) then table.insert(own, region) else table.insert(other, region) end
+		end
+	end
+	for _, region in ipairs(other) do table.insert(own, region) end
+	return own
+end
+
+-- The map's own default region, if it has one (else any in the world).
+function Regions.MapDefault()
+	return Regions.Defaults()[1]
 end
 
 -- The stack at `point`, top first (see the top of this file).
@@ -106,8 +127,7 @@ function Regions.Stack(point)
 		if pa ~= pb then return pa > pb end
 		return volume(a) < volume(b)
 	end)
-	local mapDefault = Regions.MapDefault()
-	if mapDefault then table.insert(hits, mapDefault) end
+	for _, region in ipairs(Regions.Defaults()) do table.insert(hits, region) end
 	local engineDefault = Regions.EngineDefault()
 	if engineDefault then table.insert(hits, engineDefault) end
 	return hits

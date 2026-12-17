@@ -41,13 +41,33 @@ Colours are typed as `r, g, b` (0 to 255) or `#rrggbb`. Ids can be a number,
 While the panel is open every region is drawn as a blue wireframe box with
 its name over it. The selected one is yellow and drawn on top.
 
+## Seeing them in Studio
+
+With a map open (or any region in Workspace), **Region looks in the view**
+(on the Regions tab and under the open map on the Maps tab; on by default)
+puts the lighting, atmosphere and sky of the regions where the Studio
+camera is onto Lighting, as the game does in play: fly the camera through
+the map and each place fades into its own look, the map's default under
+them all. Ambience isn't played, and no power is out in Studio.
+
+The place's own lighting is noted first (`ServerStorage.GlacierLightingBase`)
+and comes back when you turn the preview off, close the map or unload the
+plugin. Saved or played with the preview on, the place carries the note,
+and the game puts the place's own lighting back from it as it starts -- so
+the preview never becomes the place's. A Lighting property you change by
+hand is left as you set it while the camera stays put (so **Capture
+current** takes what you see), but to change the place's own Lighting, turn
+the preview off first: it is put back when the preview stops.
+
 ## The default region
 
 Under every region there is a default:
 
 1. **The map's default**: a region marked *map default*, with no box, that
    covers the whole map (made with **Map default**, or **Make map default**
-   on an existing one).
+   on an existing one). The loaded map's own comes first; one left anywhere
+   else in Workspace (made with no map open, in `Workspace.Regions`) is
+   under it, never in its place.
 2. **The engine's default**: `ReplicatedStorage.DefaultRegion`, under every
    map. Its ambience loop is `rbxassetid://9112795400`, at volume 0.5; its
    one-shots ship empty. Change them on the Regions tab (it is first in the
@@ -61,7 +81,7 @@ Under every region there is a default:
 Each setting separately, from the top of the stack where your camera is:
 
 1. the regions you are in, by priority, then smallest first
-2. the map's default
+2. the map's default (the loaded map's own, then any other in Workspace)
 3. the engine's default
 4. none of them sets it: the place's own value, left alone
 
