@@ -175,6 +175,7 @@ function Upgrader:shotOf(stats, entry)
 	if (want == nil or want == "") and type(stats.sounds) == "table" and type(stats.sounds.FireUpgraded) == "table" then
 		local own = stats.sounds.FireUpgraded
 		local id = own.id or (type(own.ids) == "table" and own.ids[1]) or nil
+		if type(id) == "number" then id = "rbxassetid://" .. id end
 		local key = (type(own.netKey) == "string" and SoundKeys.Defs[own.netKey]) and own.netKey or DEFAULT_SHOT
 		if id then return id, key end
 	end

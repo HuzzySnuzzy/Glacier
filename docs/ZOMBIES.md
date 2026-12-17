@@ -524,8 +524,10 @@ kind: up again where they fell.)
   **Its shot:** an upgraded gun fires with the upgraded sound,
   10998895498, heard by you and everyone near: the pack's sound key
   `fire_upgraded` (in its `Sounds` module), Loot's `upgrade.sound`. Unless
-  another is given: the gun's own `sound` in Loot's `upgrade.weapons`, or a
-  `FireUpgraded` in its weapon module (`{ id = ..., netKey = ... }`) --
+  another is given: the gun's own `sound` in Loot's `upgrade.weapons` (Dev
+  Tools, Hooks: Zombies, Upgrader: its shot), or a `FireUpgraded` in its
+  weapon module (`{ id = ..., netKey = ... }`; Dev Tools' Weapons tab lists
+  it with the gun's other sounds) --
   each a sound key, or an id (you hear an id; everyone else hears
   `fire_upgraded`, unless it is made a key, as Dev Tools does). A gun that
   becomes another weapon fires as that weapon does.

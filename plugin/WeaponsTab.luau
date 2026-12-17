@@ -1251,10 +1251,11 @@ end
 local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Inspect", "Charge",
 	"ScopeIn", "ScopeIdle", "ScopeFire", "ScopeOut", "Aim", "FireAim" }
 local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true, ScopeIdle = true }
-local SOUND_SLOTS = { "Fire", "FireDistant", "DryFire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut", "AimIn", "AimOut" }
+local SOUND_SLOTS = { "Fire", "FireDistant", "FireUpgraded", "DryFire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut", "AimIn", "AimOut" }
 local SLOT_NOTE = {
 	Idle = "held still", Walk = "while moving", Jump = "in the air", Equip = "drawing it",
-	Fire = "each shot", FireDistant = "a shot heard far off, past its range (none: Fire, muffled)", Reload = "reloading", Inspect = "inspecting (F)", Charge = "while charging (charge weapons)",
+	Fire = "each shot", FireDistant = "a shot heard far off, past its range (none: Fire, muffled)",
+	FireUpgraded = "each shot once upgraded (Zombies' Upgrader; none: the game's upgraded shot)", Reload = "reloading", Inspect = "inspecting (F)", Charge = "while charging (charge weapons)",
 	DryFire = "the trigger on an empty gun", ChargeStart = "the wind-up as a charge starts, cut off on release",
 	ChargeReady = "fully charged", ChargeCancel = "let go too soon", ScopeIn = "aiming in", ScopeOut = "aiming out",
 	ScopeIdle = "held while scoped in", ScopeFire = "each shot while scoped in",
