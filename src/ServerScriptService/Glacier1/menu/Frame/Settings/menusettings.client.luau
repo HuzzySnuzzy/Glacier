@@ -554,6 +554,7 @@ do
 	Kit.List(left, 26, Enum.FillDirection.Horizontal).VerticalAlignment = Enum.VerticalAlignment.Center
 	UI.done = hint(left, 1)
 	UI.tabKey = hint(left, 2)
+	UI.advancedKey = hint(left, 3)
 
 	local right = make("Frame", {
 		BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
@@ -590,6 +591,39 @@ end
 --=====================================================================
 -- PAGES AND ROWS
 --=====================================================================
+
+-- EVERYDAY AND ADVANCED. With ADVANCED off (the footer's switch, L3 on a
+-- controller; cl_settings_advanced, kept with your settings) each page
+-- shows only the settings most players change -- these -- and its key
+-- binds, buttons and previews; the rest of it, and the pages that are all
+-- specialist (ADVANCED_PAGES, and Every setting), only with it on. A
+-- search finds everything either way, and each page says how many more it
+-- has.
+local BASIC = {}
+for _, cvar in ipairs({
+	-- Mouse, keys, controller, touch
+	"sensitivity", "m_invert",
+	"cl_shiftsprint", "mv_sprintKeyToggle", "mv_crouchHold",
+	"joy_enable", "joy_lookspeed", "joy_invert", "joy_aimassist", "joy_vibration", "joy_glyphs",
+	"cl_touch", "cl_touch_sens", "cl_touch_scale", "cl_touch_lefty", "cl_touch_aimassist",
+	-- Gameplay, driving
+	"wp_autoReloadOnEmpty", "cl_scope_hold", "cl_ads_hold",
+	"cl_vehicle_sensitivity", "cl_vehicle_camdist",
+	-- Camera, crosshair, HUD
+	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_bobEnabled",
+	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
+	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
+	"cl_hud", "cl_hotbar", "cl_scoreboard", "cl_lowhealth", "cl_chat", "cl_chat_size",
+	-- Effects
+	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash",
+	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
+	-- Audio, saving
+	"cl_soundsEnabled", "volume", "cl_weaponVolume", "snd_music", "cl_footstepVolume", "cl_ambience_volume",
+	"snd_hitsound", "cl_save_settings",
+}) do BASIC[cvar] = true end
+local ADVANCED_PAGES = { spectating = true, network = true, developer = true }
+local applyAdvanced   -- below: shows and hides by the switch
+local function showingAdvanced() return Config.Values.cl_settings_advanced == true end
 
 -- A group of pages: a short divider in the tab strip before it.
 local function group(name)
@@ -677,6 +711,8 @@ local function section(name)
 	l.Size = UDim2.new(1, -26, 0, 22)
 	build.section = name
 	if pg.built then table.insert(pg.built, holder) end
+	pg.sections = pg.sections or {}
+	table.insert(pg.sections, { name = name, holder = holder })
 	return holder
 end
 
@@ -691,6 +727,8 @@ local function note(text)
 	Kit.Pad(l, 6, 28, 8, 8)
 	Kit.Order(pg.frame, l)
 	l.Parent = pg.frame
+	pg.notes = pg.notes or {}
+	table.insert(pg.notes, { inst = l, section = build.section })
 	return l
 end
 
@@ -714,6 +752,14 @@ local function newRow(spec)
 	local pg = build.page
 	local r = spec
 	r.page, r.section = pg, build.section
+	-- Everyday (BASIC) or not; a page's own buttons and binds are everyday.
+	-- The Changes page lists what you changed, wherever it lives.
+	if pg.id == "changes" then
+		r.advanced = false
+	else
+		r.advanced = spec.advanced == true or ADVANCED_PAGES[pg.id] == true
+			or (r.cvar ~= nil and not BASIC[r.cvar])
+	end
 
 	local frame = make("Frame", {
 		BackgroundColor3 = C.lit, BackgroundTransparency = 1, BorderSizePixel = 0,
@@ -798,7 +844,7 @@ local function cvarRow(cvar, label, desc, slotW, opts)
 		label = label, desc = desc, cvar = cvar, slotW = slotW,
 		needs = opts.needs, indent = opts.indent, keywords = opts.keywords,
 		extra = opts.extra, warn = opts.warn, live = opts.live, range = opts.range,
-		mono = opts.mono, noCount = opts.noCount,
+		mono = opts.mono, noCount = opts.noCount, advanced = opts.advanced,
 	})
 	r.isDefault = function() return same(Config.Values[cvar], Config.GetDefault(cvar)) end
 	r.reset = function() Config.Set(cvar, Config.GetDefault(cvar)) end
@@ -882,7 +928,7 @@ local function channels(cvar, opts)
 	local setters = {}
 	for i, name in ipairs({ "Red", "Green", "Blue" }) do
 		local r, slot = cvarRow(cvar, name, ("The %s part of the colour, 0 to 255. The swatches above set all three at once."):format(name:lower()),
-			nil, { indent = true, noCount = true, needs = opts and opts.needs })
+			nil, { indent = true, noCount = true, needs = opts and opts.needs, advanced = true })
 		r.isDefault = function()
 			return Kit.ColourBytes(Config.Values[cvar])[i] == Kit.ColourBytes(Config.GetDefault(cvar))[i]
 		end
@@ -2285,6 +2331,8 @@ local function restoreRows()
 	for _, r in ipairs(S.moved) do
 		r.frame.Parent = r.home
 		r.frame.LayoutOrder = r.order
+		-- Back on its page: hidden again if it is advanced and that is off.
+		r.frame.Visible = not r.advanced or showingAdvanced()
 	end
 	table.clear(S.moved)
 	for _, h in ipairs(S.headers) do h:Destroy() end
@@ -2397,6 +2445,7 @@ local function runSearch(query)
 					order += 1
 					r.frame.LayoutOrder = order
 					r.frame.Parent = UI.results
+					r.frame.Visible = true   -- found, advanced or not
 					table.insert(S.moved, r)
 					pg.matches += 1
 				end
@@ -2444,7 +2493,11 @@ UI.searchClear.Activated:Connect(function() clearSearch() end)
 local function stepPage(direction)
 	if #PageList == 0 then return end
 	local at = table.find(PageList, S.current) or 1
-	at = (at - 1 + direction) % #PageList + 1
+	-- Past the pages hidden while ADVANCED is off.
+	for _ = 1, #PageList do
+		at = (at - 1 + direction) % #PageList + 1
+		if PageList[at].button.Visible then break end
+	end
 	selectPage(PageList[at])
 	if GuiService.SelectedObject then GuiService.SelectedObject = PageList[at].button end
 end
@@ -2704,8 +2757,74 @@ local function paintTips()
 	UI.tabKey.Text = (pad and key("LB RB") or key("Q E")) .. " PAGE"
 	UI.searchKey.Text = (pad and key("Y") or key("/")) .. " SEARCH"
 	UI.resetKey.Text = (pad and key("X") or key("R")) .. " RESET TO DEFAULT"
+	UI.advancedKey.Text = (pad and (key("L3") .. " ") or "") .. "ADVANCED: " .. (showingAdvanced() and "ON" or "OFF")
 	UI.tips.Text = ""
 end
+
+-- ADVANCED off: each page's everyday settings (BASIC) and its own
+-- buttons, binds and previews; its sections and notes with nothing left
+-- in them hidden too, and a line at the bottom saying how many more there
+-- are. Pages with nothing everyday on them (ADVANCED_PAGES, Every setting)
+-- leave the tab strip. On: everything, as it always was.
+applyAdvanced = function()
+	local all = showingAdvanced()
+	for _, pg in ipairs(PageList) do
+		if pg.advanced then
+			pg.button.Visible = all
+		else
+			local live, has, hidden, total = {}, {}, 0, 0
+			for _, r in ipairs(pg.rows) do
+				local show = all or not r.advanced
+				if r.frame.Parent == r.home then r.frame.Visible = show end
+				total += 1
+				has[r.section or false] = true
+				if show then live[r.section or false] = true else hidden += 1 end
+			end
+			for _, sec in ipairs(pg.sections or {}) do
+				sec.holder.Visible = all or live[sec.name] == true or not has[sec.name]
+			end
+			for _, n in ipairs(pg.notes or {}) do
+				n.inst.Visible = all or n.section == nil or live[n.section] == true or not has[n.section]
+			end
+			pg.button.Visible = all or (not ADVANCED_PAGES[pg.id] and (total == 0 or hidden < total))
+			if pg.id ~= "changes" then
+				if not pg.more then
+					local b = make("TextButton", {
+						AutoButtonColor = false, BackgroundTransparency = 1, Selectable = true,
+						Size = UDim2.new(1, 0, 0, 40), FontFace = CONDENSED, TextSize = 17,
+						TextColor3 = C.faint, TextXAlignment = Enum.TextXAlignment.Left, Text = "",
+					})
+					Kit.Pad(b, 0, 26, 8, 0)
+					Kit.Order(pg.frame, b)
+					b.Parent = pg.frame
+					b.MouseEnter:Connect(function() b.TextColor3 = C.accent end)
+					b.MouseLeave:Connect(function() b.TextColor3 = C.faint end)
+					b.Activated:Connect(function() Config.Set("cl_settings_advanced", true) end)
+					pg.more = b
+				end
+				pg.more.Visible = not all and hidden > 0
+				pg.more.Text = ("+ %d MORE ON THIS PAGE -- SHOW ADVANCED SETTINGS"):format(hidden)
+			end
+		end
+	end
+	if S.current and not S.current.button.Visible then
+		for _, pg in ipairs(PageList) do
+			if pg.button.Visible then selectPage(pg) break end
+		end
+	end
+	if UI.advancedKey then paintTips() end
+end
+
+UI.advancedKey.Activated:Connect(function()
+	Config.Set("cl_settings_advanced", not showingAdvanced())
+end)
+Config.OnChange("cl_settings_advanced", function()
+	applyAdvanced()
+	if S.open then
+		notify(showingAdvanced() and "Advanced settings shown: every setting on every page."
+			or "Advanced settings hidden: just the everyday ones. Search still finds everything.")
+	end
+end)
 
 local function showSettings()
 	if S.open then return end
@@ -2717,7 +2836,8 @@ local function showSettings()
 	-- Every time: a pack that started since may have defined settings.
 	S.advancedBuilt = true
 	ensureAdvanced()
-	selectPage(S.current or PageList[1])
+	applyAdvanced()
+	selectPage((S.current and S.current.button.Visible) and S.current or PageList[1])
 	refreshAll()
 
 	escapeListener = UserInputService.InputBegan:Connect(function(input, processed)
@@ -2754,6 +2874,9 @@ local function showSettings()
 			return
 		elseif kc == Enum.KeyCode.ButtonY then
 			task.defer(function() UI.search:CaptureFocus() end)
+			return
+		elseif kc == Enum.KeyCode.ButtonL3 then
+			Config.Set("cl_settings_advanced", not showingAdvanced())
 			return
 		end
 

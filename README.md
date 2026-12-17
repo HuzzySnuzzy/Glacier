@@ -500,6 +500,13 @@ you type), Q E Page, / Search, R Reset to default and
 Reset page (B, LB RB, Y and X on a controller). Angled lines frame the top
 and bottom.
 
+- **ADVANCED: OFF** (the footer's switch, L3 on a controller;
+  `cl_settings_advanced`, kept with your settings) shows only the everyday
+  settings on each page: sensitivity, field of view, crosshair, volume,
+  the effects that cost the most and so on, plus every key bind. The rest of a
+  page, and the Spectating, Network, Developer and Every setting pages,
+  appear with it on. Each page ends with how many more it has (click to
+  show them), and search still finds every setting.
 - **Changed settings** get an orange dot (click it to put that one back), and
   each page's tab shows how many it has. The **Changes** page lists
   every one with its value and default, says whether your settings are being

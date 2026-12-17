@@ -1122,6 +1122,7 @@ Define("spec_freecamMaxSpeed", 300, FCVAR.CLIENT)
 Define("sv_save", true, FCVAR.REPLICATED)              -- keep saves at all (0: nothing is loaded or written)
 Define("sv_save_interval", 180, FCVAR.REPLICATED)      -- seconds between autosaves
 Define("sv_save_world", "host", FCVAR.REPLICATED)      -- "host": the host's own world (a private server's owner, else the host / first player in); "auto": a private server's own world, else this place's; "off"; or a key of your own
+Define("cl_settings_advanced", false, FCVAR.CLIENT)    -- the settings menu shows every setting, not just the everyday ones
 Define("cl_save_settings", true, FCVAR.CLIENT)         -- keep your settings and binds between sessions
 
 --=====================================================================
