@@ -32,6 +32,7 @@ local ShotTest = require(script.Parent.ShotTest)
 local GunsmithPoints = require(script.Parent.GunsmithPoints)
 local History = require(script.Parent.History)
 local Backdrop = require(script.Parent.Backdrop)
+local Balance = require(script.Parent.Balance)
 
 local GunsmithTab = {}
 
@@ -39,14 +40,45 @@ local SLOTS = { "optic", "mag", "grip", "stock", "rail", "charm" }
 local SLOT_LABEL = { optic = "Optic", mag = "Magazine", grip = "Grip", stock = "Stock", rail = "Laser / light", charm = "Keychain" }
 local POINT = { optic = "Optic", mag = "Mag", grip = "Grip", stock = "Stock", rail = "Rail", charm = "Charm" }
 local MATERIALS = { "SmoothPlastic", "Plastic", "Metal", "Foil", "Neon", "Glass", "ForceField", "DiamondPlate", "Fabric" }
-local STAT_HINT = "magSize, reloadTime, recoil.scale, accuracy.base, accuracy.moving, accuracy.air, equipTime, maxPlayerSpeed, damage, range"
 local OWNER = "gunsmith"
+
+-- WHAT AN ATTACHMENT CAN CHANGE: every weapon number the balance sheet
+-- knows (Balance.FIELDS), and the aim, recoil and bullet ones an
+-- attachment is likely to touch. { path, kind, what it is }.
+local STAT_PATHS = {}
+do
+	local seen = {}
+	local function add(path, kind, desc)
+		if seen[path] then return end
+		seen[path] = true
+		table.insert(STAT_PATHS, { path = path, kind = kind, desc = desc })
+	end
+	for _, f in ipairs(Balance.FIELDS) do add(f[1], f[2], f[3]) end
+	add("recoil.jitterDegrees", "number", "recoil shake, degrees")
+	add("recoil.firstShotKick", "number", "the view's kick on the first shot, degrees")
+	add("ads.zoom", "number", "field of view aimed")
+	add("ads.time", "number", "seconds to aim in")
+	add("ads.spread", "number", "spread aimed, times this (0: on the sights)")
+	add("ads.moveSpread", "number", "spread moving aimed, times this")
+	add("ads.hipSpread", "number", "spread from the hip, times this")
+	add("ads.sensitivity", "number", "look speed aimed, times this")
+	add("bullet.speed", "number", "studs a second (rounds that fly)")
+	add("bullet.drop", "number", "how far rounds fall")
+	add("bullet.drag", "number", "how fast rounds slow")
+	add("projectile.speed", "number", "a launcher's round, studs a second")
+	add("projectile.explode.radius", "number", "a launcher's blast, studs")
+	add("projectile.explode.damage", "number", "a launcher's blast damage")
+end
+local PATH_KIND = {}
+for _, p in ipairs(STAT_PATHS) do PATH_KIND[p.path] = p.kind end
 
 local state = {
 	kind = "attachments",   -- attachments | camos
 	module = nil,           -- the one picked
 	form = nil,             -- its table, being changed
 	rows = nil,             -- its stats, as rows { kind, path, value }
+	picking = nil,          -- the stat list open: { kind } for a new row, { row = i } to change one
+	pickFilter = "",
 	dirty = false,
 	gun = nil,              -- the weapon module the preview puts it on
 	newName = "", newSlot = "optic", newPack = nil,
@@ -867,37 +899,111 @@ local function attachmentForm(body, ctx, f)
 	textRow(sec, ctx, "Hides", listText(f.hides), function(v) f.hides = listOf(v) end, "the gun's parts, by name")
 
 	local st = UI.Section(body, "What it does", false)
-	UI.Label(st, "Times (scale), plus (add) or instead (set), by path: " .. STAT_HINT .. ".", { dim = true, small = true })
+	UI.Label(st, "Times (scale), plus (add) or instead (set). + opens the list of what it can change (type to narrow it); "
+		.. "a row's ▾ changes what it changes. The first button of a row switches between times, plus and instead.",
+		{ dim = true, small = true })
+	-- The list of what it can change, dropped down under what opened it.
+	local function statList(parent)
+		local pick = state.picking
+		local kind = pick.kind or (state.rows[pick.row] and state.rows[pick.row].kind) or "scale"
+		local box = UI.Block(parent)
+		local fr = UI.Row(box)
+		UI.Label(fr, kind == "set" and "Set what:" or (kind == "add" and "Add to what:" or "Times what:"),
+			{ width = UDim.new(0, 90), small = true, bold = true })
+		local filter = UI.TextBox(fr, "type to narrow, or a path of your own", UDim.new(0, 200))
+		filter.Text = state.pickFilter or ""
+		filter.FocusLost:Connect(function(enter)
+			state.pickFilter = filter.Text
+			-- Enter on a path that is not listed: that path.
+			local typed = string.gsub(filter.Text, "^%s+", "")
+			typed = string.gsub(typed, "%s+$", "")
+			if enter and typed ~= "" and string.match(typed, "^[%a_][%w_%.]*$") and not PATH_KIND[typed] then
+				if pick.row and state.rows[pick.row] then
+					state.rows[pick.row].path = typed
+				else
+					table.insert(state.rows, { kind = kind, path = typed, value = kind == "scale" and 0.9 or nil })
+				end
+				state.picking, state.pickFilter = nil, ""
+				changed(ctx)
+				return
+			end
+			ctx.rebuild()
+		end)
+		UI.Button(fr, "Close", function()
+			state.picking, state.pickFilter = nil, ""
+			ctx.rebuild()
+		end, { width = 60, kind = "plain" })
+		local want = string.lower(state.pickFilter or "")
+		local shown = 0
+		for _, p in ipairs(STAT_PATHS) do
+			local fits = kind == "set" or p.kind == "number"
+			local match = want == "" or string.find(string.lower(p.path), want, 1, true)
+				or string.find(string.lower(p.desc or ""), want, 1, true)
+			if fits and match then
+				shown = shown + 1
+				local current = pick.row and state.rows[pick.row] and state.rows[pick.row].path == p.path
+				UI.Item(box, (current and "> " or "") .. p.path .. "   --  " .. (p.desc or ""),
+					{ small = true, color = current and "BrightText" or nil }, function()
+					if pick.row and state.rows[pick.row] then
+						local r = state.rows[pick.row]
+						r.path = p.path
+						if p.kind == "bool" and type(r.value) ~= "boolean" then r.value = true end
+						if p.kind == "number" and type(r.value) ~= "number" then r.value = nil end
+					else
+						local value = nil
+						if kind == "scale" then value = 0.9
+						elseif kind == "add" then value = (p.path == "magSize" and 10) or (p.path == "maxReserve" and 30) or nil
+						elseif p.kind == "bool" then value = true end
+						table.insert(state.rows, { kind = kind, path = p.path, value = value })
+					end
+					state.picking, state.pickFilter = nil, ""
+					changed(ctx)
+				end)
+			end
+		end
+		if shown == 0 then
+			UI.Label(box, "None of the list matches. Press Enter in the box to use it as a path of its own.",
+				{ small = true, dim = true })
+		end
+	end
+
 	for i, r in ipairs(state.rows) do
 		local rr = UI.Row(st)
 		UI.Button(rr, r.kind, function()
 			r.kind = r.kind == "scale" and "add" or (r.kind == "add" and "set" or "scale")
 			changed(ctx)
 		end, { width = 50 })
-		local p = UI.TextBox(rr, "path", UDim.new(0, 130))
-		p.Text = r.path or ""
-		p.FocusLost:Connect(function()
-			r.path = p.Text
-			changed(ctx)
-		end)
-		local v = UI.TextBox(rr, "number", UDim.new(0, 70))
+		local open = state.picking and state.picking.row == i
+		UI.Button(rr, ((r.path or "") ~= "" and r.path or "pick one") .. "  ▾", function()
+			if open then state.picking = nil else state.picking, state.pickFilter = { row = i }, "" end
+			ctx.rebuild()
+		end, { width = 150, left = true, active = open, kind = "plain" })
+		local isBool = PATH_KIND[r.path] == "bool"
+		local v = UI.TextBox(rr, isBool and "true / false" or "number", UDim.new(0, 70))
 		v.Text = r.value ~= nil and tostring(r.value) or ""
 		v.FocusLost:Connect(function()
-			r.value = tonumber(v.Text)
+			local t = string.lower(v.Text)
+			if t == "true" or t == "yes" or t == "on" then r.value = true
+			elseif t == "false" or t == "no" or t == "off" then r.value = false
+			else r.value = tonumber(v.Text) end
 			changed(ctx)
 		end)
 		UI.Button(rr, "x", function()
 			table.remove(state.rows, i)
+			if state.picking and state.picking.row then state.picking = nil end
 			changed(ctx)
 		end, { width = 24 })
+		if open then statList(st) end
 	end
 	local add = UI.Row(st)
 	for _, kind in ipairs({ "scale", "add", "set" }) do
-		UI.Button(add, "+ " .. kind, function()
-			table.insert(state.rows, { kind = kind, path = kind == "add" and "magSize" or "recoil.scale", value = kind == "add" and 10 or 0.9 })
-			changed(ctx)
-		end, { width = 66 })
+		local open = state.picking and state.picking.kind == kind
+		UI.Button(add, "+ " .. kind .. "  ▾", function()
+			if open then state.picking = nil else state.picking, state.pickFilter = { kind = kind }, "" end
+			ctx.rebuild()
+		end, { width = 80, active = open, kind = "plain" })
 	end
+	if state.picking and state.picking.kind then statList(st) end
 
 	if f.slot == "optic" then
 		local o = UI.Section(body, "Optic", false)
@@ -1103,6 +1209,7 @@ end
 
 local function pick(module)
 	if place and place.module ~= module then stopPlace() end
+	state.picking, state.pickFilter = nil, ""
 	state.module = module
 	state.form = module and load(module) or nil
 	state.rows = state.form and rowsOf(state.form.stats) or nil

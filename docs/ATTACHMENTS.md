@@ -136,8 +136,9 @@ section):
 pack's):
 
 - **An attachment:** its name, slot, what it says, what it fits, the parts it
-  hides; what it does to the numbers, a row each (times, plus or instead, by
-  path); an optic's aimed view, aim time and full scope; a laser and a light
+  hides; what it does to the numbers, a row each: times, plus or instead,
+  picked from a drop-down list of every weapon number with what it means
+  (type to narrow it, or Enter a path of your own); an optic's aimed view, aim time and full scope; a laser and a light
   with their colours and sizes; a keychain's picture, back, card size, chain
   and links. **Use selected** makes the selected Model its model.
 - **Place on (a gun)** puts it where it goes by hand: the gun picked under
