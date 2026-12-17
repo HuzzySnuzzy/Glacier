@@ -570,6 +570,7 @@ ZombiesTab.Title = "Zombies"
 -- Leaving the Hooks tab (or Dev Tools closing): point markers come down.
 function ZombiesTab.Leave()
 	MachineTools.Leave()
+	MapMaker.ShowArrows(false)
 end
 
 function ZombiesTab.Render(body, ctx)

@@ -813,6 +813,14 @@ local function setupWindow(part)
 		local back = (part.Position - look * 4 - nearest.part.Position).Magnitude
 		if front <= back then w.out, w.side = look, 1 else w.out, w.side = -look, -1 end
 	end
+	-- SET BY HAND (Outside: Front or Back; Dev Tools' Flip): that side is
+	-- out, whatever the spawns say. Front is the part's front (-Z) side.
+	local setOut = string.lower(tostring(part:GetAttribute("Outside") or ""))
+	if setOut == "front" or setOut == "back" then
+		local front = (part.CFrame.LookVector:Dot(look) < 0) and -look or look
+		if setOut == "back" then front = -front end
+		w.out, w.side = front, (front:Dot(look) >= 0) and 1 or -1
+	end
 	part:SetAttribute("BoardCount", w.max)
 	part.Transparency = 1
 	part.CanTouch = false

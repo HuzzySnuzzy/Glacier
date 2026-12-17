@@ -17,6 +17,9 @@
 --   Power switch   on the wall you look at
 --   Spawns         a player spawn; a dig spawn (zombies rise out of the
 --                  ground there); another zombie spawn for a selected window
+--   Facing         a red arrow out of every window to the side its zombies
+--                  come from (amber: set by hand); Flip selected turns it
+--                  round (the window's Outside), Auto lets the game decide
 --   Clips          the selected parts made into player-only walls (keep
 --                  players in or off), NPC-only walls, or see-through ones
 --   Check          what would go wrong with the open map, each with the
@@ -28,6 +31,7 @@ local CollectionService = game:GetService("CollectionService")
 local Selection = game:GetService("Selection")
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local MapMaker = {}
 
@@ -60,6 +64,7 @@ local state = {
 	perk = 1,
 	newName = "",
 	problems = nil,   -- the last check: { { text, parts, bad } }
+	arrows = true,    -- which way each window faces, drawn
 }
 
 --=====================================================================
@@ -523,6 +528,256 @@ local function weaponNames()
 	return names
 end
 
+--=====================================================================
+-- WHICH WAY A WINDOW FACES: the side its zombies come from
+--=====================================================================
+-- Worked out as the game works it out (Gamemodes/Zombies, setupWindow), so
+-- the arrow is what play does: through the window's thin axis, out to the
+-- side its nearest zombie spawn is on (a dig spawn only when it names the
+-- window, or nothing else is there), else its front -- unless its Outside
+-- says Front or Back.
+
+local UP = Vector3.new(0, 1, 0)
+
+local function throughAxis(part)
+	local cf, size = part.CFrame, part.Size
+	local axes = {
+		{ v = cf.RightVector, len = size.X },
+		{ v = cf.UpVector, len = size.Y },
+		{ v = -cf.LookVector, len = size.Z },
+	}
+	local upIndex, best = 2, -1
+	for i, a in ipairs(axes) do
+		local d = math.abs(a.v:Dot(UP))
+		if d > best then upIndex, best = i, d end
+	end
+	local others = {}
+	for i, a in ipairs(axes) do
+		if i ~= upIndex then table.insert(others, a) end
+	end
+	table.sort(others, function(a, b) return a.len > b.len end)
+	local up = axes[upIndex].v
+	if up:Dot(UP) < 0 then up = -up end
+	return CFrame.fromMatrix(part.Position, others[1].v, up).LookVector
+end
+
+-- Its front as the game reads it: the thin axis, the way the part's own
+-- front (-Z) points.
+local function frontOf(part)
+	local look = throughAxis(part)
+	if part.CFrame.LookVector:Dot(look) < 0 then return -look end
+	return look
+end
+
+local function spawnParts(map)
+	local out = {}
+	for _, s in ipairs(inMap(map, "ZombieSpawn")) do
+		if s:IsA("BasePart") then table.insert(out, s) end
+	end
+	return out
+end
+
+-- Out, by itself (as the game decides with no Outside set).
+local function autoOut(part, spawns)
+	local look = throughAxis(part)
+	local nearest, best = nil, math.huge
+	for pass = 1, 2 do
+		for _, s in ipairs(spawns) do
+			local named = tostring(s:GetAttribute("Window") or "")
+			if pass == 2 or s:GetAttribute("Dig") ~= true
+				or string.find("," .. named .. ",", "," .. part.Name .. ",", 1, true) then
+				local d = (s.Position - part.Position).Magnitude
+				if d < best then nearest, best = s, d end
+			end
+		end
+		if nearest then break end
+	end
+	if not nearest then return frontOf(part) end
+	local f = (part.Position + look * 4 - nearest.Position).Magnitude
+	local b = (part.Position - look * 4 - nearest.Position).Magnitude
+	if f <= b then return look end
+	return -look
+end
+
+-- Which way it faces out, and whether that is set by hand.
+local function outOf(part, spawns)
+	local set = string.lower(tostring(part:GetAttribute("Outside") or ""))
+	if set == "front" then return frontOf(part), true end
+	if set == "back" then return -frontOf(part), true end
+	return autoOut(part, spawns), false
+end
+
+-- THE ARROWS: one out of every window in the open map, drawn on top of
+-- everything, red where the game decides, amber where it is set by hand.
+-- Not saved, not played (Archivable off); kept up to date as you move
+-- windows and spawns.
+local ARROW_AUTO = Color3.fromRGB(255, 70, 50)
+local ARROW_SET = Color3.fromRGB(255, 185, 40)
+local arrows = { folder = nil, conn = nil, since = 0, byWindow = {} }
+
+local function arrowFolder()
+	if arrows.folder and arrows.folder.Parent then return arrows.folder end
+	local f = Instance.new("Folder")
+	f.Name = "GlacierWindowArrows"
+	f.Archivable = false
+	f.Parent = workspace
+	arrows.folder = f
+	return f
+end
+
+local function makeArrow(window)
+	local p = Instance.new("Part")
+	p.Name = "Arrow_" .. window.Name
+	p.Archivable = false
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.Transparency = 1
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	local shaft = Instance.new("CylinderHandleAdornment")
+	shaft.Name = "Shaft"
+	shaft.Adornee = p
+	shaft.Radius = 0.14
+	shaft.AlwaysOnTop, shaft.ZIndex = true, 2
+	shaft.Parent = p
+	local tip = Instance.new("ConeHandleAdornment")
+	tip.Name = "Tip"
+	tip.Adornee = p
+	tip.Radius, tip.Height = 0.6, 1.3
+	tip.AlwaysOnTop, tip.ZIndex = true, 2
+	tip.Parent = p
+	local board = Instance.new("BillboardGui")
+	board.Name = "Label"
+	board.Size = UDim2.fromOffset(200, 36)
+	board.AlwaysOnTop = true
+	board.Parent = p
+	local text = Instance.new("TextLabel")
+	text.Name = "Text"
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBold
+	text.TextSize = 13
+	text.TextStrokeTransparency = 0.2
+	text.Parent = board
+	p.Parent = arrowFolder()
+	return p
+end
+
+local function placeArrow(p, window, out, byHand)
+	local size = window.Size
+	local cf = window.CFrame
+	local half = (math.abs(out:Dot(cf.RightVector)) * size.X + math.abs(out:Dot(cf.UpVector)) * size.Y
+		+ math.abs(out:Dot(cf.LookVector)) * size.Z) / 2
+	local len = half + 3.5
+	-- Its +Z along out: the shaft from the window's middle, the tip beyond.
+	p.CFrame = CFrame.lookAt(window.Position, window.Position - out)
+	local colour = byHand and ARROW_SET or ARROW_AUTO
+	local shaft, tip, board = p:FindFirstChild("Shaft"), p:FindFirstChild("Tip"), p:FindFirstChild("Label")
+	if shaft then
+		shaft.Height = len
+		shaft.CFrame = CFrame.new(0, 0, len / 2)
+		shaft.Color3 = colour
+	end
+	if tip then
+		tip.CFrame = CFrame.new(0, 0, len)
+		tip.Color3 = colour
+	end
+	if board then
+		board.StudsOffsetWorldSpace = out * (len + 2) + UP * 0.6
+		local text = board:FindFirstChild("Text")
+		if text then
+			text.TextColor3 = colour
+			text.Text = window.Name .. "\nzombies come from here" .. (byHand and " (set)" or "")
+		end
+	end
+end
+
+local function refreshArrows()
+	local map = Maps and Maps.Current()
+	local seen = {}
+	if map then
+		local spawns = spawnParts(map)
+		for _, w in ipairs(inMap(map, "ZombieWindow")) do
+			if w:IsA("BasePart") then
+				local p = arrows.byWindow[w]
+				if not (p and p.Parent) then
+					p = makeArrow(w)
+					arrows.byWindow[w] = p
+				end
+				local out, byHand = outOf(w, spawns)
+				placeArrow(p, w, out, byHand)
+				seen[w] = true
+			end
+		end
+	end
+	for w, p in pairs(arrows.byWindow) do
+		if not seen[w] then
+			p:Destroy()
+			arrows.byWindow[w] = nil
+		end
+	end
+end
+
+-- On while the Zombies section is open (and its arrows are on).
+function MapMaker.ShowArrows(on)
+	if on then
+		if not arrows.conn then
+			arrows.conn = RunService.Heartbeat:Connect(function(dt)
+				arrows.since = arrows.since + dt
+				if arrows.since >= 0.4 then
+					arrows.since = 0
+					local ok, err = pcall(refreshArrows)
+					if not ok then warn("[Zombies Dev Tools] window arrows: " .. tostring(err)) end
+				end
+			end)
+		end
+		pcall(refreshArrows)
+	else
+		if arrows.conn then arrows.conn:Disconnect() end
+		arrows.conn = nil
+		if arrows.folder then pcall(function() arrows.folder:Destroy() end) end
+		arrows.folder = nil
+		arrows.byWindow = {}
+	end
+end
+
+-- The selected windows turned round (their Outside set to the other side),
+-- or (`auto`) left to the game again.
+function MapMaker.FlipWindows(ctx, auto)
+	local windows = {}
+	for _, s in ipairs(Selection:Get()) do
+		if s:IsA("BasePart") and CollectionService:HasTag(s, "ZombieWindow") then table.insert(windows, s) end
+	end
+	if #windows == 0 then
+		ctx.setStatus("Select a window (ZombieWindow) first", true)
+		return
+	end
+	local spawns = spawnParts(Maps.Current() or workspace)
+	local ok, why = History.Record(auto and "Glacier: window faces by itself" or "Glacier: flip window", function()
+		for _, w in ipairs(windows) do
+			if auto then
+				w:SetAttribute("Outside", nil)
+			else
+				local out = outOf(w, spawns)
+				if out:Dot(frontOf(w)) >= 0 then
+					w:SetAttribute("Outside", "Back")
+				else
+					w:SetAttribute("Outside", "Front")
+				end
+			end
+		end
+	end)
+	if not ok then
+		ctx.setStatus("Could not: " .. tostring(why), true)
+		return
+	end
+	pcall(refreshArrows)
+	local n = #windows == 1 and windows[1].Name or (#windows .. " windows")
+	if auto then
+		ctx.setStatus(n .. ": the game decides which side is out again (the arrow shows it)")
+	else
+		ctx.setStatus(n .. " flipped: zombies come from the side the arrow points to")
+	end
+end
+
 function MapMaker.Check(map)
 	local out = {}
 	local function say(text, parts, bad)
@@ -682,6 +937,17 @@ function MapMaker.Render(body, ctx, gunNames)
 	local r1b = UI.Row(sec)
 	UI.Button(r1b, "Spawn for window", function() MapMaker.MoreSpawn(ctx) end, { width = 130 })
 	UI.Button(r1b, "Dig spawn", function() MapMaker.DigSpawn(ctx) end, { width = 100 })
+	-- Which way they face: the arrows, and turning one round.
+	MapMaker.ShowArrows(state.arrows)
+	local r1c = UI.Row(sec)
+	UI.Button(r1c, "Flip selected", function() MapMaker.FlipWindows(ctx, false) end, { width = 110 })
+	UI.Button(r1c, "Auto", function() MapMaker.FlipWindows(ctx, true) end, { width = 60 })
+	UI.Button(r1c, state.arrows and "Arrows: on" or "Arrows: off", function()
+		state.arrows = not state.arrows
+		MapMaker.ShowArrows(state.arrows)
+		ctx.rebuild()
+	end, { width = 100, active = state.arrows })
+	UI.Label(sec, "A red arrow points out of each window to the side its zombies come from (amber: set by hand). Wrong way round? Select the window and Flip it; Auto lets the game decide again.", { small = true, dim = true })
 	local r2 = UI.Row(sec)
 	UI.Button(r2, "Door here", function() MapMaker.Door(ctx) end, { width = 120 })
 	UI.Label(r2, "opens", { width = UDim.new(0, 44) })

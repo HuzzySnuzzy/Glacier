@@ -34,6 +34,8 @@ return {
 			{ name = "Boards", type = "number", default = 6, help = "How many boards it holds (1-10). A wall window: how many chunks of wall." },
 			{ name = "Style", type = "string", default = "",
 				help = "Empty: boards. Wall: the gap is filled with chunks of the wall beside it (its material and colour), knocked through into the room from the middle out, so zombies break through the wall." },
+			{ name = "Outside", type = "string", default = "",
+				help = "Which side zombies come from. Empty: worked out (the side its nearest zombie spawn is on, else its front). Front: the part's front (-Z) side. Back: the other. Dev Tools' Zombies hook draws an arrow out of each window and flips it for you." },
 			ZONE,
 		},
 	},

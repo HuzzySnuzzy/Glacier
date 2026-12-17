@@ -809,6 +809,13 @@ Ctrl+Z:
   **Wall window** does the same as a wall window (`Style` = `Wall`): the
   window part takes the wall's look, so you can see what it will be.
   **Spawn for window** adds another spawn for the window selected.
+- **Which way windows face**: while the section is open, a red arrow
+  points out of every window in the open map to the side its zombies come
+  from -- worked out exactly as the game does it, and kept up to date as you
+  move windows and spawns. Facing the wrong way? Select the window and
+  **Flip selected**: its `Outside` is set to the other side and the arrow
+  turns amber (set by hand). **Auto** lets the game decide again.
+  **Arrows: on/off** hides them. They are never saved or played.
 - **Door here**: the same with a door's gap. Set what it costs and the
   zone it **opens** first.
 - **Wall buy here** (the gun's module name and its price), **Perk machine**
@@ -834,7 +841,7 @@ these tags with its attributes (the pack's `MapTags`):
 |---|---|---|
 | `spawn_any` | where players come in (the engine's) | |
 | `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; with a `Window`, then to that window; without, straight for you) |
-| `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside. A player clip | `Boards` (6), `Style` (empty: boards; `Wall`: chunks of the wall), `Zone` |
+| `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside, unless `Outside` says otherwise. A player clip | `Boards` (6), `Style` (empty: boards; `Wall`: chunks of the wall), `Outside` (empty: worked out; `Front`: the part's front, -Z; `Back`: the other side), `Zone` |
 | `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost`, `UpgradedAmmoCost` (ammo for it upgraded; else `sv_zombies_upgraded_ammo_cost`) |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it; a door between two zones names both, by a comma) |
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
