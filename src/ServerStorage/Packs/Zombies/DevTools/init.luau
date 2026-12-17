@@ -35,6 +35,7 @@ local RunService = game:GetService("RunService")
 
 local LootSource = require(script.LootSource)
 local MapMaker = require(script.MapMaker)
+local MachineTools = require(script.MachineTools)
 
 -- Dev Tools' kits, from ctx each time it draws.
 local UI, History, Maps, ScenePreview, SoundWriter
@@ -565,6 +566,11 @@ end
 --=====================================================================
 
 ZombiesTab.Title = "Zombies"
+
+-- Leaving the Hooks tab (or Dev Tools closing): point markers come down.
+function ZombiesTab.Leave()
+	MachineTools.Leave()
+end
 
 function ZombiesTab.Render(body, ctx)
 	UI, History, Maps, ScenePreview, SoundWriter = ctx.UI, ctx.History, ctx.Maps, ctx.ScenePreview, ctx.SoundWriter
@@ -1128,6 +1134,8 @@ function ZombiesTab.Render(body, ctx)
 		Selection:Set(ups)
 		ctx.setStatus(("%d selected"):format(#ups))
 	end, { width = 140 })
+	-- Your own model for a machine, and where its guns go (MachineTools).
+	MachineTools.Render(map, ctx, state.guns, UI, History)
 
 	local traps, pads = tagged("ZombieTrap"), tagged("ZombieTeleporter")
 	UI.Label(map, ("%d trap%s, %d teleporter%s. A trap is a handle (ZombieTrap) and trigger zones with the same Trap name; a teleporter is a pad, a mainframe, where it sends you and the scene's camera, all with the same Teleporter name. Their settings are attributes on the handle and the pad."):format(

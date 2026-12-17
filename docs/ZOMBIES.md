@@ -670,6 +670,28 @@ place, they aren't there):
   camera looks (into the selected folder, or the map being edited), and
   select the ones there. Their settings are attributes on the trap's
   handle and the teleporter's pad (the Tag tab lists them).
+- **Your own models** (also under On the map):
+  - **Swap for my model:** select a machine on the map (anything with a
+    Zombie tag: a crate place, the upgrader, a perk, the power switch, a
+    wall buy, a door...) and your own model, then Swap. Yours takes its
+    place: its name, tags, attributes and points (`WeaponSpot`, `LidHinge`,
+    `GunIn`, `GunInside`, `GunOut`, carried over where yours has none). It
+    is anchored and given a PrimaryPart, and the old one goes. One Ctrl+Z
+    puts it back. If yours already stands by the old one it stays where it
+    is; otherwise it's put where the old one stood, on the same floor,
+    turned the same way.
+  - **Place points:** on the selected crate place or upgrader, a marker for
+    each of its points, where it has them or where the game would put
+    them: the crate's WeaponSpot (where guns float) and LidHinge (when it
+    has a `Lid`), the upgrader's GunIn, GunInside and GunOut. Move and turn
+    them with Studio's tools; the cone is the way a gun lies (the
+    attachment's yellow arrow). **Play** shows the machine at work with
+    them as they are -- the lid opening, guns rising and floating and
+    sinking, or a gun sliding in and out -- using the crate's own Open
+    animation or Lid when it has one. **Save points** writes them as
+    Attachments in it (one Ctrl+Z); **Cancel** leaves it as it was. The
+    markers are never saved with the place, and go when you leave the
+    Hooks tab.
 
 Save writes the file (one Ctrl+Z). It's read when a game of Zombies starts.
 

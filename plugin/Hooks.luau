@@ -268,9 +268,13 @@ function Hooks.Render(body, ctx)
 	end
 end
 
--- Leaving the tab: what a pack put in the 3D view's corner comes down.
+-- Leaving the tab: what a pack put in the 3D view's corner comes down, and
+-- each pack's own Leave runs (what it left in the world, like markers).
 function Hooks.Leave()
 	pcall(function() ScenePreview.Hide("hooks") end)
+	for _, entry in pairs(cache) do
+		if entry.hooks and type(entry.hooks.Leave) == "function" then pcall(entry.hooks.Leave) end
+	end
 end
 
 return Hooks
