@@ -254,12 +254,12 @@ local function startThrow()
 end
 
 -- Begin a throw. source: "key" (G), "trigger" or "alt".
-local function begin(source)
+local function begin(source, quiet)
 	if cur then return end
 	if not alive() then return end
 	local slot, stats = findThrowable()
 	if not slot then
-		if source == "key" then say("No grenades") end
+		if source == "key" and not quiet then say("No grenades") end
 		return
 	end
 	cur = {
@@ -342,8 +342,10 @@ function Throwables.Init()
 
 	-- G from anything in your hands.
 	Input.ActionPressed.Event:Connect(function(cmd)
-		-- (Not in the mod menu's UFO mode: there the key flies you.)
-		if cmd == "+grenade" and not Input.IsModal() and not State.ufoMode then begin("key") end
+		-- In the mod menu's UFO mode the key flies you too (ModMenu/Effects):
+		-- held, you fly and cook one at once; let go, it's thrown as you
+		-- drop. With none to throw, it only flies -- no "No grenades".
+		if cmd == "+grenade" and not Input.IsModal() then begin("key", State.ufoMode == true) end
 	end)
 
 	-- Cooked too long: it went off in your hand.

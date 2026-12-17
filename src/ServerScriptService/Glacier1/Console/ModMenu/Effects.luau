@@ -43,8 +43,9 @@ return function(ctx)
 	-- ---- UFO mode ----
 	-- On, the grenade key (G; R1) is the UFO: held, you fly the way you
 	-- look, through anything (Physics, State.ufoFlying); let go and you drop
-	-- from where you are. It throws no grenade while UFO mode is on
-	-- (Throwables reads State.ufoMode). Off the moment cheats are.
+	-- from where you are. It still throws: held, it cooks a grenade as you
+	-- fly, and letting go throws it as you drop (Throwables). Off the
+	-- moment cheats are.
 	local function ufoStep()
 		local on = Mods.ufo and allowed()
 		if State.ufoMode ~= on then State.ufoMode = on end
