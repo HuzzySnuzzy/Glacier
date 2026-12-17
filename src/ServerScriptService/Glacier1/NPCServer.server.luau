@@ -644,7 +644,13 @@ end
 -- attribute -- the server's time -- is still to come is nobody's target
 -- until then: just revived (Zombies), say, and given a moment to get clear.
 local function graced(who)
-	local untilAt = typeof(who) == "Instance" and who:GetAttribute("NPCGraceUntil")
+	if typeof(who) ~= "Instance" then return false end
+	-- Left be outright (the mod menu's AI Ignores: NPCIgnore), or every
+	-- player while ai_ignoreplayers is on -- dropped even when already the
+	-- target, not just never picked.
+	if who:GetAttribute("NPCIgnore") == true then return true end
+	if Config.Values.ai_ignoreplayers and who:IsA("Player") then return true end
+	local untilAt = who:GetAttribute("NPCGraceUntil")
 	return type(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
 end
 

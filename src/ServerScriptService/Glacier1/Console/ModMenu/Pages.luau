@@ -277,9 +277,84 @@ return function(ctx)
 		say(("Upgraded %d weapon%s"):format(done, done == 1 and "" or "s"))
 	end
 
+	-- THE GUN IN YOUR HANDS: its camo, and what is in each of its slots
+	-- (ReplicatedStorage.Gunsmith) -- put on at once, past the mode's own
+	-- rules and the gun's level; only what is for you (OnlyFor).
+	local Gunsmith = require(ReplicatedStorage:WaitForChild("Gunsmith"))
+	local OnlyFor = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+	local function heldState()
+		local class = heldClass()
+		return class and Gunsmith.StateOf(class) or nil, class
+	end
+
+	function Pages.camos()
+		local state = heldState()
+		local items = {}
+		if not state then
+			table.insert(items, action("Hold a gun first", function() end))
+			return { title = "Camos", items = items }
+		end
+		table.insert(items, action(state.camo == nil and "None  (on)" or "None", function() server("gun", "camo", false) end))
+		for _, c in ipairs(Gunsmith.Camos()) do
+			if OnlyFor.Allows(plr, c.def) then
+				local on = state.camo == c.name
+				local moving = Gunsmith.Moves(c.def) and "  (moving)" or ""
+				table.insert(items, action(c.label .. moving .. (on and "  (on)" or ""), function()
+					server("gun", "camo", c.name)
+				end))
+			end
+		end
+		return { title = "Camos", items = items }
+	end
+
+	function Pages.attachSlot(slot)
+		return function()
+			local state, class = heldState()
+			local items = {}
+			if not state then
+				table.insert(items, action("Hold a gun first", function() end))
+				return { title = Gunsmith.SLOT_LABEL[slot], items = items }
+			end
+			local on = state.attached[slot]
+			table.insert(items, action(on == nil and "None  (on)" or "None", function() server("gun", "attach", false, slot) end))
+			for _, a in ipairs((Gunsmith.OptionsFor(class))[slot] or {}) do
+				if OnlyFor.Allows(plr, a.def) then
+					table.insert(items, action(a.label .. (on == a.name and "  (on)" or ""), function()
+						server("gun", "attach", a.name, slot)
+					end))
+				end
+			end
+			return { title = Gunsmith.SLOT_LABEL[slot], items = items }
+		end
+	end
+
+	function Pages.attachments()
+		local state, class = heldState()
+		local items = {}
+		if not state then
+			table.insert(items, action("Hold a gun first", function() end))
+			return { title = "Attachments", items = items }
+		end
+		local slots = Gunsmith.SlotsFor(class)
+		for _, slot in ipairs(Gunsmith.SLOTS) do
+			if slots[slot] then
+				table.insert(items, { kind = "sub", label = Gunsmith.SLOT_LABEL[slot], page = Pages.attachSlot(slot),
+					current = function()
+						local now = heldState()
+						local a = now and now.attached[slot] and Gunsmith.Attachment(now.attached[slot])
+						return a and a.label or "None"
+					end })
+			end
+		end
+		if #items == 0 then table.insert(items, action("This gun takes no attachments", function() end)) end
+		return { title = "Attachments", items = items }
+	end
+
 	function Pages.weapons()
 		return { title = "Weapons Menu", items = {
 			sub("Give Weapon", Pages.giveWeapons),
+			sub("Camos", Pages.camos),
+			sub("Attachments", Pages.attachments),
 			sub("Give Item", function()
 				local _, items = givables()
 				return giveFrom("Give Item", items)()
@@ -794,6 +869,8 @@ return function(ctx)
 				action("Take Weapons", function() onPlayer(p, "strip") end),
 				toggle("Make Them Invisible", function() return p:GetAttribute("Invisible") == true end,
 					function() onPlayer(p, "invisible") end),
+				toggle("AI Ignores Them", function() return p:GetAttribute("NPCIgnore") == true end,
+					function() onPlayer(p, "npcignore") end),
 				sub("Spawn NPC on Them", kindList("Spawn on " .. p.DisplayName, function(e)
 					onPlayer(p, "npc", e.kind)
 				end)),
@@ -846,6 +923,8 @@ return function(ctx)
 			all("Respawn All", "respawn"),
 			all("Blow Up All", "explode"),
 			all("Take All Weapons", "strip"),
+			toggle("AI Ignores All Players", function() return Config.ai_ignoreplayers == true end,
+				function() server("do", "aiignore") end),
 		}
 		if myLevel() >= COHOST then
 			table.insert(items, action("Kick All", function() server("kickall") end))

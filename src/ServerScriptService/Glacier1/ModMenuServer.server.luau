@@ -288,6 +288,11 @@ local OPS = {
 	invisible = { ADMIN, function(_, t)
 		return ("%s invisible: %s"):format(t.DisplayName, flag(t, "Invisible") and "ON" or "OFF")
 	end },
+	-- NPCs leave them be: no target, not even one already chasing them
+	-- (NPCServer reads NPCIgnore).
+	npcignore = { ADMIN, function(_, t)
+		return ("%s ignored by the AI: %s"):format(t.DisplayName, flag(t, "NPCIgnore") and "ON" or "OFF")
+	end },
 	aimbot = { ADMIN, function(_, t)
 		return ("%s aimbot: %s"):format(t.DisplayName, flag(t, "Aimbot") and "ON" or "OFF")
 	end },
@@ -865,6 +870,13 @@ end
 
 -- One-shot things on yourself.
 local DO = {
+	-- Every NPC leaves every player be (ai_ignoreplayers), or no longer.
+	aiignore = { ADMIN, function()
+		local on = not Config.Values.ai_ignoreplayers
+		local ok, why = Config.Set("ai_ignoreplayers", on, true)
+		if not ok then return tostring(why) end
+		return ("AI ignores all players: %s"):format(on and "ON" or "OFF")
+	end },
 	clone = { VERIFIED, function(plr)
 		local puppet = Glacier.PuppetOf(plr)
 		if not puppet then return "You have no body" end
@@ -1338,6 +1350,36 @@ ModMenuAction.OnServerEvent:Connect(function(plr, action, a, b, c)
 			end
 		end
 		tell(plr, ("%s: %d player%s"):format(a, n, n == 1 and "" or "s"))
+
+	elseif action == "gun" and (a == "camo" or a == "attach") then
+		-- THE GUN IN THEIR HANDS: a camo, or an attachment in a slot, put on
+		-- whatever the mode allows and whatever its level (a mod's say) --
+		-- but only what is for them (OnlyFor: the engine's examples).
+		if levelOf(plr) < VERIFIED then return tell(plr, "That needs Verified.", true) end
+		local smith = Registry.Gunsmith
+		if not smith then return tell(plr, "The gunsmith isn't running.", true) end
+		local Gunsmith = require(ReplicatedStorage:WaitForChild("Gunsmith"))
+		local OnlyFor = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+		local name = (type(b) == "string" and b ~= "") and b or false
+		local class, why
+		if a == "camo" then
+			if name then
+				local cm = Gunsmith.Camo(name)
+				if not (cm and OnlyFor.Allows(plr, cm.def)) then return tell(plr, ("There is no camo called %s."):format(name), true) end
+			end
+			class, why = smith.Set(plr, nil, {}, name, true)
+			if class then tell(plr, name and ("Camo: " .. name) or "Camo off") end
+		else
+			local slot = type(c) == "string" and c or nil
+			if not (slot and Gunsmith.POINT[slot]) then return tell(plr, "Which slot?", true) end
+			if name then
+				local at = Gunsmith.Attachment(name)
+				if not (at and OnlyFor.Allows(plr, at.def)) then return tell(plr, ("There is no attachment called %s."):format(name), true) end
+			end
+			class, why = smith.Set(plr, nil, { [slot] = name }, nil, true)
+			if class then tell(plr, name and ("On: " .. name) or (Gunsmith.SLOT_LABEL[slot] .. " off")) end
+		end
+		if not class then tell(plr, tostring(why or "That can't go on it"), true) end
 
 	elseif action == "world" and type(a) == "string" then
 		local op = WORLD[a]
