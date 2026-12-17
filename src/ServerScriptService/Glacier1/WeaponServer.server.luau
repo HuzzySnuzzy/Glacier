@@ -845,7 +845,7 @@ local function flightHit(fl, hit)
 		at = hit.pos,
 	})
 	if dealt <= 0 then return end
-	if type(fl.stats) == "table" and fl.stats.chain then
+	if type(fl.stats) == "table" and (fl.stats.chain or fl.stats.shock) then
 		Specials.Chain(fl.attacker, fl.stats, hit.model, hit.pos, fl.damage * hit.mult, fl.origin)
 	end
 	if group == "head" then headshotSound(hit.pos, fl.owner) end
@@ -1171,7 +1171,7 @@ local function projectileHits(proj, model, part, pos, dir)
 		direction = dir,
 		at = pos,
 	})
-	if dealt > 0 and type(proj.stats) == "table" and proj.stats.chain then
+	if dealt > 0 and type(proj.stats) == "table" and (proj.stats.chain or proj.stats.shock) then
 		Specials.Chain(owner, proj.stats, model, pos, proj.damage, nil)
 	end
 	if dealt > 0 and group == "head" then headshotSound(pos, owner) end
@@ -1751,8 +1751,8 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 				hit.distance or 0, dealt or 0, killed and ", killed" or ""))
 			if dealt > 0 then
 				-- Chain lightning (a special weapon's `chain`): on from the
-				-- first body this shot hurt.
-				if s.chain and not chained then
+				-- first body this shot hurt, which a `shock` stuns and burns.
+				if (s.chain or s.shock) and not chained then
 					chained = true
 					Specials.Chain(p, s, hit.model, hit.pos, (s.damage or 25) * hit.mult * chargeScale, packet.origin)
 				end

@@ -779,15 +779,29 @@ chain = { hops = 4, range = 12, falloff = 0.8, damage = nil, color = { 130, 220,
 -- AN AIR BLAST in place of a round: everything in a cone `cone` degrees
 -- either side of the aim, out to `range` studs and in sight of the muzzle,
 -- is hit for the weapon's damage (`falloff` less at the far end) and thrown
--- `push` studs a second away (and `lift` up). Your own screen draws it when
--- you fire.
+-- `push` studs a second away (and `lift` up). Thrown first, hurt after: a
+-- body it kills goes down still flying; an NPC that lives flies, can't steer
+-- in the air, and staggers half a second where it lands. Your own screen
+-- draws it when you fire.
 blast = { cone = 25, range = 20, falloff = 0.6, push = 80, lift = 25, color = { 200, 230, 255 } },
+
+-- A SHOCK on every body the round strikes (and every one its `chain`
+-- reaches): it stands stunned for `stun` seconds -- no moving, turning or
+-- attacking -- and burns for `time` seconds at `dps` a second, or `percent`
+-- of its full health a second when that is more, so it stays deadly as
+-- health grows. Crackles on every screen while it lasts. Works alone or
+-- with a chain.
+shock = { stun = 2, time = 3, dps = 300, percent = 0.3, color = { 130, 220, 255 } },
 ```
+
+An NPC stunned or thrown has a `Stunned` attribute while it lasts, and
+scripts can do the same: `NPC.Stun(model, seconds)`, `NPC.Stunned(model)`,
+and `NPC.Push(model, velocity, stagger)` (an upward push throws it).
 
 A splash on impact is a `projectile` with an explosion, as a rocket has.
 Who can be hurt is Health's to say, as for any round: an NPC on your side
 never is, and other players only with `mp_friendlyfire` or on another team.
-`chain` works on hitscan rounds, flying rounds and projectiles alike.
+`chain` and `shock` work on hitscan rounds, flying rounds and projectiles alike.
 Zombies makes its special weapons from installed guns with these
 (docs/ZOMBIES.md, Special weapons); a gun made from one that was itself
 made (an upgraded special) keeps both sets of changes.

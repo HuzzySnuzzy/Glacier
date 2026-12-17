@@ -771,7 +771,7 @@ function ZombiesTab.Render(body, ctx)
 	end
 
 	local sp = UI.Section(body, "Special weapons", true)
-	UI.Label(sp, "Each is made when a game starts from a gun that is installed, and looks like it. Only the Mystery Crate gives them, less often than a gun, and one at a time each. Chain: lightning jumps from the body it hits on to the next. Blast: a cone of force out of the muzzle instead of a round.", { small = true, dim = true })
+	UI.Label(sp, "Each is made when a game starts from a gun that is installed, and looks like it. Only the Mystery Crate gives them, less often than a gun, and one at a time each. Chain: lightning jumps from the body it hits on to the next. Blast: a cone of force out of the muzzle instead of a round, throwing what it hits. Shock (with either, or alone): every body it strikes stands stunned and burns.", { small = true, dim = true })
 	labelled(sp, "How often (0-1)", d.crate.specials or 0.25, function(v) d.crate.specials = v end, ctx)
 	for _, key in ipairs(specialNames) do
 		local e = d.specials[key]
@@ -823,6 +823,28 @@ function ZombiesTab.Render(body, ctx)
 				labelled(sp, "Cone (degrees)", b.cone, function(v) b.cone = v end, ctx)
 				labelled(sp, "Reach (studs)", b.range, function(v) b.range = v end, ctx)
 				labelled(sp, "Throw (studs/s)", b.push, function(v) b.push = v end, ctx)
+				labelled(sp, "Lift (studs/s)", b.lift, function(v) b.lift = v end, ctx)
+			end
+			local shockRow = UI.Row(sp)
+			UI.Label(shockRow, "Shock (stun, burn)", { width = UDim.new(0, 150) })
+			local shocked = type(e.set.shock) == "table"
+			for _, on in ipairs({ true, false }) do
+				UI.Button(shockRow, on and "on" or "off", function()
+					if on then
+						e.set.shock = type(e.set.shock) == "table" and e.set.shock
+							or { stun = 2, time = 3, dps = 300, percent = 0.3 }
+					else
+						e.set.shock = nil
+					end
+					changed(ctx)
+				end, { width = 60, active = shocked == on })
+			end
+			if shocked then
+				local k = e.set.shock
+				labelled(sp, "Stunned for (s)", k.stun, function(v) k.stun = v end, ctx)
+				labelled(sp, "Burns for (s)", k.time, function(v) k.time = v end, ctx)
+				labelled(sp, "Burn a second", k.dps, function(v) k.dps = v end, ctx)
+				labelled(sp, "Or x full health/s", k.percent, function(v) k.percent = v end, ctx)
 			end
 		end
 	end

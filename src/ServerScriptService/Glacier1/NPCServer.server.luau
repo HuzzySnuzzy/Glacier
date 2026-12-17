@@ -1134,6 +1134,9 @@ local function moveBody(npc, dt)
 	end
 	if npc.grounded then desired = crowdPush(npc, desired) end
 	local accel = npc.grounded and 12 or (npc.swimming and 5 or 3)
+	-- THROWN (API.Push): it flies on as it was thrown, a little air drag,
+	-- not steering back toward where it was going.
+	if npc.flung and not npc.grounded then accel = 0.4 end
 	npc.vel = npc.vel:Lerp(desired, math.clamp(accel * dt, 0, 1))
 	local delta = npc.vel * dt
 	delta = keepOffPlayers(npc, Vector3.new(delta.X, 0, delta.Z), dt) + Vector3.new(0, delta.Y, 0)
@@ -2408,6 +2411,25 @@ local function step(npc, now, dt)
 		stepGlide(npc, dt)
 		return
 	end
+	-- STUNNED (API.Stun: a shock) or THROWN (API.Push: a blast): no steps,
+	-- no swings, no turning -- carried on as it was thrown and falling where
+	-- it falls -- until it ends; a thrown one staggers a moment once it
+	-- lands. Stunned on its body while it lasts, for a game mode's own
+	-- attacks (Zombies' swipes and boards) to wait on too.
+	local held = npc.flung == true or (npc.stunUntil ~= nil and now < npc.stunUntil)
+	if npc.model and (npc.model:GetAttribute("Stunned") == true) ~= held then
+		npc.model:SetAttribute("Stunned", held or nil)
+	end
+	if held then
+		npc.moveTo = nil
+		npc.nextThink = 0   -- back to its order the moment it wears off
+		if npc.flung and npc.grounded and now >= (npc.flungAt or 0) + 0.15 then
+			npc.flung = nil
+			npc.stunUntil = math.max(npc.stunUntil or 0, now + (npc.flungStagger or 0.5))
+		end
+		moveBody(npc, dt)
+		return
+	end
 	if Config.Values.ai_disable then
 		npc.moveTo = nil
 		moveBody(npc, dt)
@@ -2900,17 +2922,40 @@ function API.Crawl(model, on, speed, legless)
 	return true
 end
 
--- THROWN: off its feet at `velocity` (studs a second; up as well as away),
--- carried on by its own fall -- an air blast, a shove.
-function API.Push(model, velocity)
+-- THROWN at `velocity` (a blast, an explosion): it flies with it, not
+-- steering, and staggers `stagger` seconds (0.5) once it lands. One that
+-- dies of the same blow a moment later goes down as a body still moving so
+-- -- thrown first, hurt after, it flies.
+function API.Push(model, velocity, stagger)
 	local npc = live[model]
 	if not (npc and npc.alive) or typeof(velocity) ~= "Vector3" then return false end
+	if npc.gliding or npc.downed then return false end
 	npc.vel = Vector3.new(velocity.X, 0, velocity.Z)
 	if velocity.Y > 0 then
 		npc.vy = math.max(npc.vy or 0, velocity.Y)
 		npc.grounded = false
+		npc.flung = true
+		npc.flungAt = GameClock.Now()
+		npc.flungStagger = tonumber(stagger) or 0.5
 	end
 	return true
+end
+
+-- STUNNED for `seconds`: it stands where it is (falls, if in the air),
+-- moving, turning and attacking nothing, until it wears off. Longer stuns
+-- win; a shorter one leaves a longer in place.
+function API.Stun(model, seconds)
+	local npc = live[model]
+	seconds = tonumber(seconds)
+	if not (npc and npc.alive and seconds and seconds > 0) then return false end
+	npc.stunUntil = math.max(npc.stunUntil or 0, GameClock.Now() + seconds)
+	stop(npc)
+	return true
+end
+
+function API.Stunned(model)
+	local npc = live[model]
+	return npc ~= nil and (npc.flung == true or (npc.stunUntil ~= nil and GameClock.Now() < npc.stunUntil))
 end
 
 function API.SetHome(model, where, roam, keepOff)

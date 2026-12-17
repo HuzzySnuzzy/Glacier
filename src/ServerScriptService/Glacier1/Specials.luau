@@ -15,9 +15,17 @@
 --     range = 20,        `range` studs, in sight of the muzzle, is hit for
 --     falloff = 0.6,     the weapon's damage -- `falloff` less of it at the
 --     push = 80,         far end -- and thrown away `push` studs a second
---     lift = 25,         (and `lift` up). A body it kills flies.
---     color = {200, 230, 255},
---   },
+--     lift = 25,         (and `lift` up). A body it kills flies: thrown
+--     color = {200, 230, 255},  first, hurt after. An NPC that lives
+--   },                   flies too, then staggers where it lands.
+--
+--   shock = {            A SHOCK on every body a round or its lightning
+--     stun = 2,          strikes: it stands stunned in place for `stun`
+--     time = 3,          seconds (no moving, turning or attacking) and
+--     dps = 300,         burns `time` seconds for `dps` a second, or
+--     percent = 0.3,     `percent` of its full health a second when that
+--     color = {130, 220, 255},  is more -- so it stays deadly as health
+--   },                   grows. Crackling on every screen while it lasts.
 --
 -- A splash on impact is a projectile's explosion (`projectile.explode`), as
 -- a rocket's is. Who can be hurt is Health's to say, as for any round: an
@@ -129,9 +137,55 @@ local function marker(attacker, any, killed)
 	end
 end
 
+-- A SHOCK on `model` (struck by a round or the lightning): stunned, and
+-- burning a while. One already burning starts over.
+local burning = setmetatable({}, { __mode = "k" })   -- [model] = token
+function Specials.Shock(attacker, stats, model)
+	local cfg = type(stats) == "table" and stats.shock
+	if type(cfg) ~= "table" or typeof(model) ~= "Instance" or not model.Parent then return end
+	if model:GetAttribute("Dead") then return end
+	local stun = math.clamp(tonumber(cfg.stun) or 2, 0, 15)
+	local time = math.clamp(tonumber(cfg.time) or 3, 0, 15)
+	local dps = math.max(tonumber(cfg.dps) or 200, 0)
+	local percent = math.clamp(tonumber(cfg.percent) or 0, 0, 1)
+	if stun > 0 and Registry.NPC and Registry.NPC.Stun then pcall(Registry.NPC.Stun, model, stun) end
+	local token = {}
+	burning[model] = token
+	SpecialFX:FireAllClients({ kind = "shock", model = model, time = math.max(stun, time),
+		color = colourOf(cfg, { 130, 220, 255 }) })
+	if time <= 0 or (dps <= 0 and percent <= 0) then return end
+	task.spawn(function()
+		local TICK = 0.25
+		local spent = 0
+		while spent < time do
+			task.wait(TICK)
+			spent += TICK
+			if burning[model] ~= token or not model.Parent or model:GetAttribute("Dead") then return end
+			local full = tonumber(model:GetAttribute("MaxHealth")) or 100
+			local pos = model:GetPivot().Position
+			local dealt, died = Health.Damage(model, math.max(dps, percent * full) * TICK, {
+				attacker = attacker,
+				hitPart = "Torso",
+				stats = stats,
+				cause = "shock",
+				direction = Vector3.yAxis,
+				at = pos,
+			})
+			if died then
+				marker(attacker, true, true)
+				return
+			end
+			if (dealt or 0) <= 0 and not model.Parent then return end
+		end
+		if burning[model] == token then burning[model] = nil end
+	end)
+end
+
 -- CHAIN LIGHTNING from a body just hit (`first`, at `at`) with `damage`:
--- `from` is where the shot came from, for the first arc.
+-- `from` is where the shot came from, for the first arc. With a shock, the
+-- body hit and every one the lightning reaches is shocked too.
 function Specials.Chain(attacker, stats, first, at, damage, from)
+	if type(stats) == "table" and type(stats.shock) == "table" then Specials.Shock(attacker, stats, first) end
 	local cfg = type(stats) == "table" and stats.chain
 	if type(cfg) ~= "table" or typeof(at) ~= "Vector3" then return end
 	local hops = math.clamp(math.floor(tonumber(cfg.hops) or 4), 0, 16)
@@ -167,6 +221,7 @@ function Specials.Chain(attacker, stats, first, at, damage, from)
 		if (dealt or 0) > 0 then
 			any = true
 			killed = killed or died == true
+			if not died and type(stats.shock) == "table" then Specials.Shock(attacker, stats, best.model) end
 		end
 		table.insert(arcs, { here, best.pos })
 		here = best.pos
@@ -200,6 +255,10 @@ function Specials.Blast(attacker, stats, origin, dir, scale)
 			local fling = Vector3.new(v.X, 0, v.Z)
 			fling = (fling.Magnitude > 1e-3 and fling.Unit or Vector3.new(dir.X, 0, dir.Z)) * push
 				+ Vector3.new(0, lift, 0)
+			-- THROWN FIRST, hurt after: an NPC the blast kills goes down as a
+			-- body still flying (its ragdoll carries on at how it moved);
+			-- one that lives flies, then staggers where it lands.
+			if Registry.NPC and Registry.NPC.Push then pcall(Registry.NPC.Push, t.model, fling) end
 			local dealt, died = Health.Damage(t.model, amount, {
 				attacker = attacker,
 				hitPart = "Torso",
@@ -211,10 +270,6 @@ function Specials.Blast(attacker, stats, origin, dir, scale)
 			if (dealt or 0) > 0 then
 				any = true
 				killed = killed or died == true
-			end
-			-- Thrown back, if it lived (an NPC: NPCServer's Push).
-			if not died and Registry.NPC and Registry.NPC.Push then
-				pcall(Registry.NPC.Push, t.model, fling)
 			end
 		end
 	end

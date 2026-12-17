@@ -28,15 +28,21 @@ return {
 	--   chain = { hops, range, falloff, damage, color }   lightning that jumps
 	--                                                     from a hit body on
 	--   blast = { cone, range, falloff, push, lift, color } a cone of force in
-	--                                                     place of a round
+	--                                                     place of a round that
+	--                                                     throws what it hits
+	--   shock = { stun, time, dps, percent, color }       every body struck
+	--                                                     stands stunned and
+	--                                                     burns (percent: of
+	--                                                     its full health/sec)
 	--   projectile = { ..., explode = ... }               a splash on impact
 	specials = {
 		Arc_Pistol = {
 			base = "USP",
 			name = "Arc Pistol",
 			set = {
-				damage = 150, fireRate = 300, magSize = 8, maxReserve = 72, reloadTime = 2,
-				chain = { hops = 5, range = 14, falloff = 0.8, color = { 130, 220, 255 } },
+				damage = 1200, fireRate = 150, magSize = 6, maxReserve = 42, reloadTime = 2.4,
+				chain = { hops = 8, range = 16, falloff = 1, color = { 130, 220, 255 } },
+				shock = { stun = 2.5, time = 3, dps = 400, percent = 0.35, color = { 130, 220, 255 } },
 			},
 		},
 		Gale_Cannon = {
@@ -44,7 +50,7 @@ return {
 			name = "Gale Cannon",
 			set = {
 				damage = 1500, fireRate = 70, isAuto = false, magSize = 2, maxReserve = 24, reloadTime = 2.6,
-				blast = { cone = 28, range = 24, falloff = 0.5, push = 90, lift = 30, color = { 200, 230, 255 } },
+				blast = { cone = 28, range = 24, falloff = 0.5, push = 85, lift = 40, color = { 200, 230, 255 } },
 			},
 		},
 	},

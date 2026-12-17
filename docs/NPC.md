@@ -362,7 +362,14 @@ seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-pl
   animation lays the body down itself stands the root back up, so it
   doesn't lie down twice.)
 - An air blast (`Specials`) throws an NPC with `Registry.NPC.Push(model,
-  velocity)`: off its feet, carried on by its own fall.
+  velocity, stagger)`: a push with any lift takes it off its feet, and it
+  can't steer until it lands, then staggers `stagger` seconds (0.5) before it
+  moves again. A body killed mid-throw goes down still flying.
+- **Stunned:** `Registry.NPC.Stun(model, seconds)` holds it in place -- no
+  moving, turning or attacking -- until then (a shock does this);
+  `Registry.NPC.Stunned(model)` says if it is. While thrown or stunned its
+  body has a `Stunned` attribute, which a mode reads to hold off its own
+  attacks (Zombies: no swipes, no tearing boards).
 - `Glacier.SpareNPC(model, target, on)` has it leave `target` (a player or
   an NPC's body) be: never its target, even when hurt by it. Zombies' companion
   spares each round's last zombie this way.

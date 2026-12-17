@@ -465,17 +465,22 @@ kind: up again where they fell.)
   (the crate won't give you another while you have one). Two come with the
   pack, made when a game starts from guns the Base pack has, so they look
   like them:
-  - **Arc Pistol** (from the USP): a hit sends lightning jumping on to the
-    next zombie in sight, and the next -- five jumps, 14 studs each, each
-    doing 80% of the last.
+  - **Arc Pistol** (from the USP): a hit for 1200 sends lightning jumping
+    on to the next zombie in sight, and the next -- eight jumps, 16 studs
+    each, none weaker than the first. Every zombie it strikes is shocked:
+    it stands crackling in place for 2.5 seconds, can't swipe or tear
+    boards, and burns for 3 seconds at 35% of its full health a second (or
+    400, whichever is more) -- whatever the round, it doesn't get up. Six
+    shots a magazine, 42 spare.
   - **Gale Cannon** (from the M4A1): no bullet -- a cone of force 28 degrees
     either side, 24 studs long, that hits everything in it for 1500 (less at
-    the far end) and throws what lives through it back.
+    the far end) and launches it: the dead fly as bodies, and the ones that
+    live sail through the air, land, and stagger before they come back.
 
   Make your own in Dev Tools (Special weapons, below), or give any gun
   module `special = true`. What a special weapon can do is the engine's
-  (`chain`, `blast`, or a `projectile` with an explosion for a splash on
-  impact): see docs/BULLETS.md, Special weapons. The Upgrader takes them
+  (`chain`, `blast`, `shock`, or a `projectile` with an explosion for a
+  splash on impact): see docs/BULLETS.md, Special weapons. The Upgrader takes them
   too (Arc Pistol Mk II keeps its lightning).
 - **Each map its own crate.** Loot's `crate.maps` gives a map a list of its
   own, used instead of `crate.weapons` on that map (Dev Tools: pick the map
@@ -633,7 +638,8 @@ place, they aren't there):
   the gun it's **made from**, **its name**, **what it does** (chain,
   blast or none) and its numbers -- damage, magazine, fire rate, reload,
   and the jumps, jump reach and how much each jump keeps (chain) or the
-  cone, reach and throw (blast). **Add a special weapon** starts a new one
+  cone, reach, throw and lift (blast) -- and **Shock** on or off, with how
+  long it stuns, how long it burns and how hard. **Add a special weapon** starts a new one
   with lightning.
 - **Upgrader:** its cost, the name it adds (" Mk II"), how much better every
   gun gets (times each number: damage, magazine, reserve, fire rate, reload

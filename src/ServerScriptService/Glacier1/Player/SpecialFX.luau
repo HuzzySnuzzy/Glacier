@@ -5,6 +5,9 @@
 --     new shape a few times before it fades, a flash of light where it lands.
 --   AN AIR BLAST: rings of pushed air thrown out along the cone, widening as
 --     they go and fading by its end; a shove of dust off the floor.
+--   A SHOCK: little arcs crawling over the body it struck, jumping from limb
+--     to limb many times a second, and a flickering light on it, while it
+--     is stunned and burning (until it dies).
 -- On game time (host_timescale slows it too). Your own blast is drawn the
 -- moment you fire (SpecialFX.Own), not when the server's word comes back.
 
@@ -142,10 +145,72 @@ local function blast(data)
 	})
 end
 
+local SHOCK_ARCS = 3       -- arcs crawling over a shocked body at once
+local SHOCK_BITS = 4       -- kinks in each
+local SHOCK_EVERY = 0.07   -- seconds between new shapes
+
+-- A point somewhere on one of the body's parts.
+local function onBody(list)
+	local p = list[math.random(1, #list)]
+	local h = p.Size / 2
+	return p.CFrame:PointToWorldSpace(Vector3.new(
+		(math.random() * 2 - 1) * h.X, (math.random() * 2 - 1) * h.Y, (math.random() * 2 - 1) * h.Z))
+end
+
+local function shock(data)
+	local model = data.model
+	if typeof(model) ~= "Instance" or not model.Parent then return end
+	local body = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Transparency < 0.9 then table.insert(body, d) end
+	end
+	if #body == 0 then return end
+	local colour = colourOf(data.color, Color3.fromRGB(130, 220, 255))
+	local arcs, all = {}, {}
+	for a = 1, SHOCK_ARCS do
+		arcs[a] = {}
+		for i = 1, SHOCK_BITS do
+			local bit = part(colour)
+			arcs[a][i] = bit
+			table.insert(all, bit)
+		end
+	end
+	local glow = part(colour, Enum.PartType.Ball)
+	glow.Transparency = 1
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = colour, 10, 2
+	light.Parent = glow
+	table.insert(all, glow)
+	local nextShape = 0
+	table.insert(live, {
+		parts = all, born = GameClock.Now(), life = math.clamp(tonumber(data.time) or 3, 0.2, 15),
+		step = function(age, k)
+			-- Gone, or dead (its body is a ragdoll now): it stops.
+			if not model.Parent or model:GetAttribute("Dead") then
+				for _, p in ipairs(all) do p.Transparency = 1 end
+				light.Enabled = false
+				return
+			end
+			if age >= nextShape then
+				nextShape = age + SHOCK_EVERY
+				for _, bits in ipairs(arcs) do
+					shapeArc(bits, onBody(body), onBody(body))
+					local on = math.random() < 0.8
+					for _, bit in ipairs(bits) do bit.Transparency = on and 0.1 or 1 end
+				end
+				glow.Position = onBody(body)
+				light.Brightness = (1.2 + math.random() * 1.8) * (1 - k * 0.5)
+			end
+		end,
+	})
+end
+
 function SpecialFX.Play(data)
 	if type(data) ~= "table" then return end
 	if data.kind == "chain" then
 		chain(data)
+	elseif data.kind == "shock" then
+		shock(data)
 	elseif data.kind == "blast" then
 		-- Your own was drawn when you fired.
 		if data.shooter and data.shooter == Players.LocalPlayer then return end

@@ -4379,7 +4379,7 @@ local function tick(gen)
 			for _, w in pairs(m.windows) do
 				if w.up > 0 and now >= w.nextTear then
 					for model in pairs(m.zombies) do
-						local at = zombieAt(model)
+						local at = model:GetAttribute("Stunned") ~= true and zombieAt(model) or nil
 						if at then
 							local flat = Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z)
 							if flat.Magnitude < 4.5 and math.abs(at.Y - w.outside.Y) < 8 then
@@ -4463,7 +4463,9 @@ local function tick(gen)
 					end
 					-- A SWIPE THROUGH THE GAP, boards up or not, at whoever
 					-- stands right behind the window: rebuilding is not safe.
-					if z.phase == "tear" and at and flatOut < 4.5 and now >= (z.swipeAt or 0) then
+					-- (Not while stunned: a shock, or flung by a blast.)
+					if z.phase == "tear" and at and flatOut < 4.5 and now >= (z.swipeAt or 0)
+						and model:GetAttribute("Stunned") ~= true then
 						local centre = w.part.Position
 						local victim, victimAt = nil, nil
 						local function within(pos)
