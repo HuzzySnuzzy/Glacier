@@ -497,7 +497,9 @@ kind: up again where they fell.)
 
   **It comes back as you set it up** (your GUNSMITH preset for that gun) and
   in the **Upgraded camo** over your own: an orange hex grid drifting and
-  breathing over a dark violet gun (the pack's `Camos/Upgraded`). Every
+  breathing over a dark violet gun (the pack's `Camos/Upgraded`). It fires
+  **deep purple**: its muzzle flash and tracers (the engine's `fxColor`,
+  which the camo and the Upgrader's own copy both carry). Every
   upgraded gun wears it, the crate's too. Loot's `upgrade.camo` names
   another (`""` for none), and a gun's own entry can say its own
   (`flintlock = { to = "hellock", camo = "Gold" }`). The copy is made with the

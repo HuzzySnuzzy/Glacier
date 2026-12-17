@@ -103,13 +103,25 @@ local function isTracer(stats, seed)
 	return Random.new((tonumber(seed) or 0) + 31):NextNumber() < chance, cfg
 end
 
+-- A weapon's EFFECTS COLOUR (`fxColor = { r, g, b }`, plain data so a
+-- derived gun -- an upgraded one, a camo's -- can carry it): its flash and
+-- tracers in that colour.
+local function fxColorOf(stats)
+	local c = type(stats) == "table" and stats.fxColor or nil
+	if typeof(c) == "Color3" then return c end
+	if type(c) == "table" and tonumber(c[1]) then
+		return Color3.fromRGB(tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0)
+	end
+	return nil
+end
+
 -- The round you see: a sphere, or the weapon's bullet model.
 local function makeVisual(stats, tracer, tcfg)
 	if Config.cl_tracers == false and Config.cl_bullet_trails == false then return nil end
 	local look = bulletLook(stats)
 	local scale = tonumber(Config.cl_bullet_size) or 1
-	local color = tracer and (tcfg.color or Config.cl_tracerColor or Color3.fromRGB(255, 230, 150))
-		or (typeof(look.color) == "Color3" and look.color) or Color3.fromRGB(255, 225, 170)
+	local color = fxColorOf(stats) or (tracer and (tcfg.color or Config.cl_tracerColor or Color3.fromRGB(255, 230, 150))
+		or (typeof(look.color) == "Color3" and look.color) or Color3.fromRGB(255, 225, 170))
 	local inst, root, fix = nil, nil, CFrame.identity
 	do
 		local template = roundModel(look)

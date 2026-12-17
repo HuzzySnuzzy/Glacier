@@ -178,6 +178,7 @@ return {
     frames = { "rbxassetid://...", "rbxassetid://..." }, fps = 12,   -- a flipbook
     hue = 0.1,                                   -- round the rainbow, turns a second
     pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading in and out
+    fxColor = { 105, 25, 210 },  -- the gun's muzzle flash and tracers in this colour
 }
 ```
 

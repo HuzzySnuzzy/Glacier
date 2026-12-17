@@ -2,7 +2,7 @@
 -- Every gun out of the Upgrader (or an upgraded one out of the Mystery
 -- Crate) wears it, over the player's own camo (Loot's upgrade.camo). Moving:
 -- an orange hex grid drifting over a dark violet gun, breathing, and turning
--- slowly round the warm end of the rainbow.
+-- slowly round the warm end of the rainbow; it fires deep purple.
 return {
 	name = "Upgraded",
 	texture = "rbxassetid://100099190550334",
@@ -13,4 +13,6 @@ return {
 	scroll = { 0.55, 0.3 },             -- studs a second, across and down
 	pulse = { speed = 0.7, min = 0, max = 0.45 },
 	hue = 0.06,                         -- round the rainbow, turns a second
+	-- Its muzzle flash and tracers, deep purple.
+	fxColor = { 105, 25, 210 },
 }

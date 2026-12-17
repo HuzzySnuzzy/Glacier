@@ -171,7 +171,8 @@ function Upgrader:TargetOf(class)
 	end
 	local baseName = (type(stats.name) == "string" and stats.name ~= "") and stats.name or class
 	local name = (entry and type(entry.name) == "string" and entry.name ~= "") and entry.name or (baseName .. self.suffix)
-	local set = { upgraded = true }
+	-- Deep purple flash and tracers (the engine's fxColor), the camo or not.
+	local set = { upgraded = true, fxColor = { 105, 25, 210 } }
 	-- Its shot (shotOf), over the gun's own Fire.
 	if type(stats.sounds) == "table" and type(stats.sounds.Fire) == "table" then
 		local id, key = self:shotOf(stats, entry)

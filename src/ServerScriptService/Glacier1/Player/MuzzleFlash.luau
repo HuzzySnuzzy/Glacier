@@ -61,6 +61,18 @@ local function isMelee(stats)
 	return stats.slot == "melee" or (tonumber(stats.range) or 500) < 20
 end
 
+-- A weapon's EFFECTS COLOUR (`fxColor = { r, g, b }`, plain data so a
+-- derived gun -- an upgraded one, a camo's -- can carry it): its flash and
+-- tracers in that colour.
+local function fxColorOf(stats)
+	local c = type(stats) == "table" and stats.fxColor or nil
+	if typeof(c) == "Color3" then return c end
+	if type(c) == "table" and tonumber(c[1]) then
+		return Color3.fromRGB(tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0)
+	end
+	return nil
+end
+
 -- A weapon's flash, filled in; nil when it has none.
 function MuzzleFlash.Of(stats)
 	if type(stats) ~= "table" then return nil end
@@ -71,7 +83,7 @@ function MuzzleFlash.Of(stats)
 		mf = {}
 	end
 	return {
-		color = typeof(mf.color) == "Color3" and mf.color or DEFAULT.color,
+		color = fxColorOf(stats) or (typeof(mf.color) == "Color3" and mf.color) or DEFAULT.color,
 		size = math.clamp(tonumber(mf.size) or 1, 0.05, 10),
 		time = math.clamp(tonumber(mf.time) or 0.05, 0.01, 1),
 		light = math.clamp(tonumber(mf.light) or 10, 0, 60),

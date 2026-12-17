@@ -446,6 +446,12 @@ function Gunsmith.Changes(base, attached, camo, class)
 	set.attached = shown
 	set.attachBase = base
 	set.camo = (type(camo) == "string" and camo ~= "") and camo or false
+	-- A camo's effects colour (fxColor = { r, g, b }): the gun's flash and
+	-- tracers in it (the Zombies upgraded camo's deep purple).
+	local c = set.camo and Gunsmith.Camo(set.camo)
+	if c and type(c.def.fxColor) == "table" and tonumber(c.def.fxColor[1]) then
+		set.fxColor = { tonumber(c.def.fxColor[1]), tonumber(c.def.fxColor[2]) or 0, tonumber(c.def.fxColor[3]) or 0 }
+	end
 	set.heldModel = class
 	return { scale = scale, set = set }
 end

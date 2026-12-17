@@ -197,6 +197,18 @@ end
 --=====================================================================
 
 -- The trail (or beam) down one stretch of a hitscan shot.
+-- A weapon's EFFECTS COLOUR (`fxColor = { r, g, b }`, plain data so a
+-- derived gun -- an upgraded one, a camo's -- can carry it): its flash and
+-- tracers in that colour.
+local function fxColorOf(stats)
+	local c = type(stats) == "table" and stats.fxColor or nil
+	if typeof(c) == "Color3" then return c end
+	if type(c) == "table" and tonumber(c[1]) then
+		return Color3.fromRGB(tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0)
+	end
+	return nil
+end
+
 local function drawTrail(from, to, stats)
 	local beam = type(stats) == "table" and stats.beam
 	if beam == false then return end
@@ -209,7 +221,7 @@ local function drawTrail(from, to, stats)
 	local width = custom and math.clamp(tonumber(beam.width) or 0.12, 0.01, 10) or 0.03
 	local p, i = acquireBeam()
 	p.Material = (custom and beam.glow == false) and Enum.Material.SmoothPlastic or Enum.Material.Neon
-	p.Color = (custom and typeof(beam.color) == "Color3" and beam.color)
+	p.Color = fxColorOf(stats) or (custom and typeof(beam.color) == "Color3" and beam.color)
 		or (typeof(look.color) == "Color3" and look.color) or Color3.fromRGB(255, 225, 170)
 	p.Size = Vector3.new(dist, width, width)
 	-- A cylinder's length is its X: turned to lie along the shot.
@@ -240,7 +252,7 @@ local function drawTracer(from, to, stats)
 	local width = cfg.width or Config.cl_tracerWidth or 0.05
 
 	local p, i = acquireTracer()
-	p.Color = cfg.color or Config.cl_tracerColor or Color3.fromRGB(255, 230, 150)
+	p.Color = fxColorOf(stats) or cfg.color or Config.cl_tracerColor or Color3.fromRGB(255, 230, 150)
 	p.Size = Vector3.new(width, width, dist)
 	p.CFrame = CFrame.lookAt(from + delta * 0.5, to)
 	p.Transparency = 0.3

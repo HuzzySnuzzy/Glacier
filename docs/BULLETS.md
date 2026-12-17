@@ -342,6 +342,14 @@ At the default speed, 2200 studs/s, a round drops under 1 stud by 300 studs
 and about 7.5 by 1000. A sniper at 3200 drops about 3.5 by 1000. Dev Tools'
 Weapons tab shows a weapon's drop at 100, 300 and 600 studs.
 
+## Effects colour
+
+`fxColor = { r, g, b }` on a weapon draws its muzzle flash and its tracers
+(and a hitscan trail or beam) in that colour, over their own. It is plain
+data, so a derived gun can carry it: a camo's `fxColor` puts it on any gun
+wearing that camo (docs/ATTACHMENTS.md), and Zombies' upgraded guns fire
+deep purple this way.
+
 ## Scopes
 
 Give a weapon a `scope` and alt fire (`+attack2`) zooms in while it's held
