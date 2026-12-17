@@ -423,6 +423,8 @@ Define("ai_ignoreplayers", false, FCVAR.REPLICATED + FCVAR.CHEAT) -- NPCs do not
 Define("sv_npc_max", 32, FCVAR.REPLICATED)                        -- alive at once
 Define("sv_npc_corpsetime", 15, FCVAR.REPLICATED)                 -- seconds a dead one lies
 Define("sv_npc_crowd", 1.2, FCVAR.REPLICATED)                     -- studs of room NPCs keep between their bodies (a horde, not a heap); 0: none
+Define("sv_npc_flock", true, FCVAR.REPLICATED)                     -- NPCs close together after the same thing share one route (a crowd moves as one)
+Define("sv_npc_flock_spread", 1.0, FCVAR.REPLICATED)              -- studs each keeps to its own side of a route (its lane: a crowd, not a queue); 0: none
 Define("sv_npc_spawners", true, FCVAR.REPLICATED)                 -- maps' NPCSpawner parts fill themselves (NPCSpawnerServer)
 -- Tell each player, in their console, every hit they take: how much, where,
 -- and from whom or what (ScoreServer). For working out where damage comes from.

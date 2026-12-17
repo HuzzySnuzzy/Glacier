@@ -614,6 +614,19 @@ NPCs keep `sv_npc_crowd` studs (1.2) of room between their bodies: each
 is steered off the others near it, harder the closer they are, whether
 standing or walking. `0` lets them bunch up.
 
+**They move as a crowd** (`sv_npc_flock`, on). An NPC that needs a route
+takes a fresh one from another within 14 studs on the same floor that is
+after the same thing (the same target, or a goal a few studs from its own),
+and gets on it at the nearest of its points it can walk straight to. So a
+group heads the same way as one body, and the route is worked out once for
+all of them, not once each (routes are worked out at most six at a time
+across the server, so a horde no longer waits its turn). A shared route
+goes stale with the one it came from and is worked out again by whichever
+asks first. Each keeps to its own side of a route by up to
+`sv_npc_flock_spread` studs (1; `0`: none), the same side every time, so a
+crowd spreads across a corridor instead of queueing down its middle. Never
+at a jump or the route's end, and only where it can walk to.
+
 ## Not here yet
 
 No cover-seeking and no grenades. NPCs do not hear each other's gunfire

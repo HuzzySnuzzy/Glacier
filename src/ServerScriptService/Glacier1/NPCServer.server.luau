@@ -1378,6 +1378,56 @@ local function routed(status)
 		or status == Enum.PathStatus.ClosestOutOfRange
 end
 
+-- A CROWD SHARES ONE ROUTE (sv_npc_flock). An NPC that needs a way
+-- somewhere takes a fresh one from another close by on the same floor that
+-- is after the same thing (the same target, or a goal a few studs from its
+-- own), joining it at the nearest of its points it can walk straight to --
+-- so a group goes the same way as one body, the route is worked out once
+-- for all of them, and its body room (crowdPush) and its lane (followPath)
+-- keep each apart from the rest. True when it took one.
+local FLOCK_NEAR = 14
+local function borrowRoute(npc, goal, now)
+	if Config.Values.sv_npc_flock == false then return false end
+	local reach = math.max(6, (goal - npc.pos).Magnitude * 0.15)
+	local best, bestD = nil, FLOCK_NEAR
+	for _, other in pairs(live) do
+		if other ~= npc and other.alive and other.waypoints and other.wp and not other.direct
+			and other.goal and now - (other.pathAt or -math.huge) < REPATH_EVERY
+			and math.abs(other.pos.Y - npc.pos.Y) < 4
+			and (other.target ~= nil and other.target == npc.target or flat(other.goal - goal).Magnitude < 3)
+			and flat(other.goal - goal).Magnitude < reach then
+			local d = flat(other.pos - npc.pos).Magnitude
+			if d < bestD then best, bestD = other, d end
+		end
+	end
+	if not best then return false end
+	-- Where to get on: of the walking points around where the other is on
+	-- its route, the nearest two it can walk straight to.
+	local wps = best.waypoints
+	local options = {}
+	for k = math.max(best.wp - 2, 1), math.min(best.wp + 6, #wps) do
+		if wps[k].Action == Enum.PathWaypointAction.Walk then
+			table.insert(options, { k = k, d = (wps[k].Position - npc.pos).Magnitude })
+		end
+	end
+	table.sort(options, function(a, b) return a.d < b.d end)
+	local join = nil
+	for i = 1, math.min(#options, 2) do
+		if walkable(npc.pos, wps[options[i].k].Position) then join = options[i].k break end
+	end
+	if not join then return false end
+	clearPath(npc)
+	npc.waypoints = wps   -- shared, never changed in place
+	npc.wp = join
+	npc.direct = false
+	npc.goal = goal
+	-- As fresh as the one it came from: stale together, worked out again by
+	-- whichever asks first, then shared again.
+	npc.pathAt = best.pathAt
+	npc.pathReach = best.pathReach
+	return true
+end
+
 -- GO THERE. Straight if it can; otherwise a route, worked out off the frame
 -- (at most PATH_BUDGET at once across the server), heading straight meanwhile.
 local function travelTo(npc, goal, now)
@@ -1398,6 +1448,7 @@ local function travelTo(npc, goal, now)
 		return
 	end
 	npc.goal = goal
+	if not npc.computing and borrowRoute(npc, goal, now) then return end
 	if not npc.waypoints then npc.moveTo = goal end
 	if npc.computing or pathsInFlight >= PATH_BUDGET then return end
 	if now < (npc.nextPathAt or 0) then return end
@@ -1549,6 +1600,27 @@ local function followPath(npc, now)
 
 	if wp.Action == Enum.PathWaypointAction.Jump then npc.jump = true end
 	npc.moveTo = wp.Position
+
+	-- ITS LANE (sv_npc_flock_spread): a little to its own side of the
+	-- route, the same side every time, so a crowd on one route spreads
+	-- across it rather than queueing down the middle. Only on a walk along
+	-- a straight stretch, never at the end or a jump, and only where it can
+	-- walk to that point (worked out once per point it heads for).
+	local spread = math.clamp(tonumber(Config.Values.sv_npc_flock_spread) or 0, 0, 1.3)
+	if spread > 0 and not npc.direct and wp.Action == Enum.PathWaypointAction.Walk and npc.wp < #wps then
+		if npc.laneWp ~= wp then
+			npc.laneWp, npc.laneAt = wp, nil
+			local prev = wps[npc.wp - 1]
+			local along = flat(wp.Position - (prev and prev.Position or feet))
+			if along.Magnitude > 2 then
+				local lane = ((npc.id or 0) * 0.618034) % 1 * 2 - 1
+				local side = Vector3.new(-along.Z, 0, along.X).Unit
+				local at = wp.Position + side * (lane * spread)
+				if walkable(feet, at) then npc.laneAt = at end
+			end
+		end
+		if npc.laneAt then npc.moveTo = npc.laneAt end
+	end
 
 	-- STUCK: meant to be moving and is not. A hop; then a fresh route; then
 	-- a step to one side and another route.
