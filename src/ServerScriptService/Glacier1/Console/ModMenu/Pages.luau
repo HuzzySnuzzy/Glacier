@@ -931,6 +931,8 @@ return function(ctx)
 			all("Take All Weapons", "strip"),
 			toggle("AI Ignores All Players", function() return Config.ai_ignoreplayers == true end,
 				function() server("do", "aiignore") end),
+			toggle("Show AI Routes", function() return Config.ai_showpaths == true end,
+				function() server("do", "aipaths") end),
 		}
 		if myLevel() >= COHOST then
 			table.insert(items, action("Kick All", function() server("kickall") end))

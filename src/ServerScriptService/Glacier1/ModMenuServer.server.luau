@@ -888,6 +888,13 @@ local DO = {
 		if not ok then return tostring(why) end
 		return ("AI ignores all players: %s"):format(on and "ON" or "OFF")
 	end },
+	-- Every NPC's route drawn live (ai_showpaths), or no longer.
+	aipaths = { ADMIN, function()
+		local on = not Config.Values.ai_showpaths
+		local ok, why = Config.Set("ai_showpaths", on, true)
+		if not ok then return tostring(why) end
+		return ("Show AI routes: %s"):format(on and "ON" or "OFF")
+	end },
 	clone = { VERIFIED, function(plr)
 		local puppet = Glacier.PuppetOf(plr)
 		if not puppet then return "You have no body" end

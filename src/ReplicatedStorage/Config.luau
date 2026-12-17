@@ -420,6 +420,7 @@ Define("sv_aimassist", true, FCVAR.REPLICATED)
 -- NPCS (NPCServer). Source's names where it has them.
 Define("ai_disable", false, FCVAR.REPLICATED + FCVAR.CHEAT)       -- freeze every NPC
 Define("ai_ignoreplayers", false, FCVAR.REPLICATED + FCVAR.CHEAT) -- NPCs do not see players
+Define("ai_showpaths", false, FCVAR.REPLICATED)                   -- every NPC's route drawn live (crowds sharing one in one colour, where it falls short in red)
 Define("sv_npc_max", 32, FCVAR.REPLICATED)                        -- alive at once
 Define("sv_npc_corpsetime", 15, FCVAR.REPLICATED)                 -- seconds a dead one lies
 Define("sv_npc_crowd", 1.2, FCVAR.REPLICATED)                     -- studs of room NPCs keep between their bodies (a horde, not a heap); 0: none

@@ -3404,3 +3404,217 @@ Config.Command("npc_clear", {
 		return true
 	end,
 })
+
+--=====================================================================
+-- SEEING THE ROUTES (ai_showpaths)
+--=====================================================================
+-- Every NPC's route drawn live in the world -- on the server, so Studio's
+-- Server view shows it as well as every screen in play -- a few times a
+-- second:
+--   the line     from its feet through every point it still has to go,
+--                one colour per route: NPCs sharing a route (a crowd,
+--                sv_npc_flock) share its colour; white is "straight there"
+--   its end      a green ball where the route gets there, red where it
+--                falls short, with a red line across the gap to where it
+--                wanted to be; a small yellow ball is that goal
+--   over it      what it is doing (chase, order, stranded...), how it is
+--                getting there (crowd of N, own route, straight, working
+--                one out, none) and whether that reaches
+-- Nothing of it is solid, hit or saved.
+do
+	local FOLDER_NAME = "GlacierAIRoutes"
+	local LIFT = Vector3.new(0, 0.35, 0)
+	local REACHED = Color3.fromRGB(80, 230, 110)
+	local SHORT = Color3.fromRGB(255, 60, 60)
+	local GOAL = Color3.fromRGB(255, 220, 60)
+	local STRAIGHT = Color3.fromRGB(235, 235, 235)
+	local folder = nil
+	local drawn = {}   -- [npc] = { segs = { Part }, ball, gap, goal, tag, text }
+	local colourOf = setmetatable({}, { __mode = "k" })   -- [route table] = Color3
+	local nextHue = 0
+
+	local function routeColour(wps)
+		local c = colourOf[wps]
+		if not c then
+			nextHue = (nextHue + 0.618034) % 1
+			c = Color3.fromHSV(nextHue, 0.85, 1)
+			colourOf[wps] = c
+		end
+		return c
+	end
+
+	local function bit(shape, colour)
+		local p = Instance.new("Part")
+		p.Archivable = false
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Material = Enum.Material.Neon
+		p.Shape = shape or Enum.PartType.Block
+		p.Color = colour or STRAIGHT
+		p.Size = Vector3.new(0.2, 0.2, 0.2)
+		p.Parent = folder
+		return p
+	end
+
+	local function line(p, a, b, colour, width)
+		local len = (b - a).Magnitude
+		if len < 0.05 then
+			p.Transparency = 1
+			return
+		end
+		p.Transparency = 0.15
+		p.Color = colour
+		p.Size = Vector3.new(width, width, len)
+		p.CFrame = CFrame.lookAt((a + b) / 2, b)
+	end
+
+	local function ball(p, at, colour, size)
+		p.Transparency = 0.1
+		p.Color = colour
+		p.Size = Vector3.new(size, size, size)
+		p.CFrame = CFrame.new(at)
+	end
+
+	local function forget(d)
+		for _, p in ipairs(d.segs) do p:Destroy() end
+		for _, key in ipairs({ "ball", "gap", "goal", "tag" }) do
+			if d[key] then d[key]:Destroy() end
+		end
+	end
+
+	local function clearAll()
+		for npc, d in pairs(drawn) do
+			forget(d)
+			drawn[npc] = nil
+		end
+		if folder then folder:Destroy() end
+		folder = nil
+	end
+
+	local function newDrawn()
+		local d = { segs = {} }
+		d.ball = bit(Enum.PartType.Ball)
+		d.gap = bit()
+		d.goal = bit(Enum.PartType.Ball, GOAL)
+		d.tag = bit()
+		d.tag.Transparency = 1
+		local board = Instance.new("BillboardGui")
+		board.Size = UDim2.fromOffset(230, 34)
+		board.StudsOffsetWorldSpace = Vector3.new(0, 1.2, 0)
+		board.AlwaysOnTop = true
+		board.MaxDistance = 220
+		board.Parent = d.tag
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundTransparency = 1
+		text.Font = Enum.Font.GothamBold
+		text.TextSize = 12
+		text.TextStrokeTransparency = 0.25
+		text.TextWrapped = true
+		text.Parent = board
+		d.text = text
+		return d
+	end
+
+	local function update()
+		if Config.Values.ai_showpaths ~= true then
+			if folder then clearAll() end
+			return
+		end
+		if not (folder and folder.Parent) then
+			folder = Instance.new("Folder")
+			folder.Name = FOLDER_NAME
+			folder.Archivable = false
+			folder.Parent = workspace
+			drawn = {}
+		end
+		-- How many walk each route (a crowd shares one).
+		local sharing = {}
+		for _, npc in pairs(live) do
+			if npc.alive and npc.waypoints and not npc.direct then
+				sharing[npc.waypoints] = (sharing[npc.waypoints] or 0) + 1
+			end
+		end
+		local seen = {}
+		for _, npc in pairs(live) do
+			if npc.alive and npc.pos then
+				seen[npc] = true
+				local d = drawn[npc]
+				if not d then
+					d = newDrawn()
+					drawn[npc] = d
+				end
+				local wps = npc.waypoints
+				local colour = STRAIGHT
+				if wps and not npc.direct then colour = routeColour(wps) end
+				-- The line: feet, then every point still to come.
+				local points = { npc.pos + LIFT }
+				if wps and npc.wp then
+					for k = npc.wp, #wps do table.insert(points, wps[k].Position + LIFT) end
+				end
+				local n = math.max(#points - 1, 0)
+				local width = (wps and sharing[wps] and sharing[wps] > 1) and 0.3 or 0.16
+				for i = 1, n do
+					d.segs[i] = d.segs[i] or bit()
+					line(d.segs[i], points[i], points[i + 1], colour, width)
+				end
+				for i = #d.segs, n + 1, -1 do
+					d.segs[i]:Destroy()
+					d.segs[i] = nil
+				end
+				-- Its end, the goal, and the gap between when it falls short.
+				local last = points[#points]
+				local r = npc.pathReach
+				local short = r ~= nil and r.ok == false
+				if n > 0 then
+					ball(d.ball, last, short and SHORT or REACHED, 0.8)
+				else
+					d.ball.Transparency = 1
+				end
+				if npc.goal then
+					ball(d.goal, npc.goal + LIFT, GOAL, 0.45)
+				else
+					d.goal.Transparency = 1
+				end
+				if short and npc.goal and n > 0 then
+					line(d.gap, last, npc.goal + LIFT, SHORT, 0.12)
+				else
+					d.gap.Transparency = 1
+				end
+				-- What it is doing, over its head.
+				local how
+				if npc.computing then
+					how = "working out a route"
+				elseif wps and npc.direct then
+					how = "straight there"
+				elseif wps then
+					local count = sharing[wps] or 1
+					how = count > 1 and ("crowd of %d, one route"):format(count) or "own route"
+				else
+					how = "no route"
+				end
+				if r then how = how .. (r.ok and ", reaches" or ", FALLS SHORT") end
+				local state = tostring(npc.state or "?")
+				if npc.stranded then state = "STRANDED" end
+				if npc.confused then state = state .. " (lost)" end
+				d.tag.CFrame = CFrame.new(npc.pos + Vector3.new(0, 5.6, 0))
+				d.text.Text = ("%s\n%s"):format(state, how)
+				d.text.TextColor3 = short and SHORT or colour
+			end
+		end
+		for npc, d in pairs(drawn) do
+			if not seen[npc] then
+				forget(d)
+				drawn[npc] = nil
+			end
+		end
+	end
+
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since < 0.2 then return end
+		since = 0
+		local ok, err = pcall(update)
+		if not ok then warn("[NPC] ai_showpaths: " .. tostring(err)) end
+	end)
+end

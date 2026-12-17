@@ -627,6 +627,32 @@ asks first. Each keeps to its own side of a route by up to
 crowd spreads across a corridor instead of queueing down its middle. Never
 at a jump or the route's end, and only where it can walk to.
 
+## Seeing their routes
+
+`ai_showpaths 1` (or the mod menu's **All Players > Show AI Routes**)
+draws every NPC's route in the world, live, a few times a second. It's
+drawn on the server, so Studio's Server view shows it as well as every
+screen in play:
+
+- **The line**, from its feet through every point it still has to go. Each
+  route has its own colour, and NPCs sharing one (a crowd) share its colour
+  and a thicker line. White is "straight there", no route needed.
+- **Its end:** a green ball where the route gets there, a **red** one where
+  it falls short, with a red line across the gap to where it wanted to be.
+  The small yellow ball is that goal.
+- **Over its head:** what it's doing (`chase`, `order`, `search`,
+  `STRANDED`, `(lost)`) and how it is getting there (`crowd of N, one
+  route`, `own route`, `straight there`, `working out a route`, `no route`),
+  then `reaches` or `FALLS SHORT`.
+
+A pile of them in one spot with red gaps running off toward you means the
+pathfinder finds no way from there to where you are. Either you're
+somewhere nothing can walk to (the top of a wall, a ledge, a box), or the
+way is shut to their route: routes keep a body's width (`agentRadius`,
+1.8) off walls, so a doorway or gap much under 4 studs wide, a step over
+about 2, or a missing bit of floor stops them though a player gets
+through. The red line ends where they gave up.
+
 ## Not here yet
 
 No cover-seeking and no grenades. NPCs do not hear each other's gunfire
