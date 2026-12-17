@@ -16,7 +16,9 @@
 --                                             -- Case), else a brass cylinder;
 --                                             -- false: the cylinder
 --       color = Color3.fromRGB(200, 160, 70), size = 0.25,
---       speed = 8, sound = "rbxassetid://...",  -- a tink on landing
+--       speed = 8, sound = "shell_drop",      -- a tink on landing: a sound
+--                                             -- key or an asset id; left out,
+--                                             -- sv_shell_sound's; false: none
 --       life = 20, fade = 1.5,                -- seconds on the ground, and
 --                                             -- the last of them fading out
 --   }
@@ -66,6 +68,8 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
 local State     = require(script.Parent:WaitForChild("State"))
 local RoundView = require(script.Parent:WaitForChild("RoundView"))
 local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+local Sounds    = require(script.Parent:WaitForChild("Sounds"))
 
 local Shells = {}
 
@@ -100,6 +104,9 @@ function Shells.Of(stats)
 	if type(sh) ~= "table" then return nil end
 	local fire, reload = sideOf(sh.fire), sideOf(sh.reload)
 	if not (fire or reload) then return nil end
+	-- Its landing sound: its own, else the game's (sv_shell_sound); false: none.
+	local sound = sh.sound
+	if sound ~= false and (type(sound) ~= "string" or sound == "") then sound = Config.sv_shell_sound end
 	return {
 		fire = fire,
 		reload = reload,
@@ -112,7 +119,7 @@ function Shells.Of(stats)
 		speed = tonumber(sh.speed) or 8,
 		life = math.clamp(tonumber(sh.life) or 20, 0.5, 300),
 		fade = math.max(tonumber(sh.fade) or 1.5, 0),
-		sound = type(sh.sound) == "string" and sh.sound ~= "" and sh.sound or nil,
+		sound = type(sound) == "string" and sound ~= "" and sound or nil,
 	}
 end
 
@@ -287,16 +294,26 @@ function Shells.Eject(gun, cfg, count, carry)
 			inst.Parent = getFolder()
 			root.AssemblyLinearVelocity = carry + out * speed + Vector3.new(0, 3 + math.random() * 2, 0) + jitter
 			root.AssemblyAngularVelocity = Vector3.new(math.random() * 20 - 10, math.random() * 20 - 10, math.random() * 20 - 10)
-			-- A tink when it first lands.
+			-- A tink when it first lands -- on the world, not off a body (the
+			-- shooter's arm as it leaves the gun, anyone's) or a part that
+			-- doesn't collide (a viewmodel, a held gun). A sound key plays as
+			-- one of its ids at random (shell_drop has seven); an id plays as is.
 			if cfg.sound then
 				local played = false
 				root.Touched:Connect(function(other)
-					if played or other:IsDescendantOf(getFolder()) then return end
+					if played or not other.CanCollide or other:IsDescendantOf(getFolder()) then return end
+					local model = other:FindFirstAncestorOfClass("Model")
+					if model and model:FindFirstChildOfClass("Humanoid") then return end
 					played = true
+					local pitch = 0.9 + math.random() * 0.25
+					if SoundKeys.Defs[cfg.sound] then
+						Sounds.PlayAt(cfg.sound, root.Position, pitch, nil, { now = true })
+						return
+					end
 					local s = Instance.new("Sound")
 					s.SoundId = cfg.sound
 					s.Volume = 0.35
-					s.PlaybackSpeed = 0.9 + math.random() * 0.25
+					s.PlaybackSpeed = pitch
 					s.RollOffMaxDistance = 40
 					s.Parent = root
 					s:Play()

@@ -459,6 +459,7 @@ Define("cl_bullet_size", 1, FCVAR.CLIENT)                               -- round
 -- the sphere and the cylinder. Turned by their long side (ModelAxis).
 Define("sv_bullet_model", "BulletProjectile", FCVAR.REPLICATED)
 Define("sv_shell_model", "Case", FCVAR.REPLICATED)
+Define("sv_shell_sound", "shell_drop", FCVAR.REPLICATED)                -- a spent shell's tink as it lands (a sound key or an asset id; "" none), unless its gun names its own
 Define("cl_shells", true, FCVAR.CLIENT)                                 -- spent shells thrown from guns that throw them
 Define("cl_shells_max", 120, FCVAR.CLIENT)                              -- most lying around at once (dropped mags too); past it the oldest goes
 Define("cl_magdrop", true, FCVAR.CLIENT)                                -- guns that drop their mag on reload drop it

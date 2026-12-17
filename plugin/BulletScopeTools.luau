@@ -1073,6 +1073,31 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		numberRow(sec, text, "shells.speed", "8", "studs/s they leave at", deps, ctx)
 		numberRow(sec, text, "shells.life", "20", "seconds they lie there", deps, ctx)
 		numberRow(sec, text, "shells.fade", "1.5", "seconds of that spent fading out", deps, ctx)
+		-- The tink as one lands: a sound key (shell_drop: seven at random) or
+		-- an id; blank, the game's (sv_shell_sound); None, silent.
+		local soundSrc = WeaponSource.Get(text, "shells.sound")
+		local silent = soundSrc == "false"
+		local r8 = UI.Row(sec)
+		UI.Label(r8, "Landing sound", { width = UDim.new(0, 130), small = true })
+		local snd = UI.TextBox(r8, "the game's (shell_drop)", UDim.new(0, 150))
+		snd.Text = silent and "" or (WeaponSource.Unquote(soundSrc) or "")
+		snd.FocusLost:Connect(function(enter)
+			if not enter then return end
+			local v = trim(snd.Text)
+			if v:match("^%d+$") then v = "rbxassetid://" .. v end
+			local ok, err
+			if v == "" then ok, err = deps.removeField("shells.sound")
+			else ok, err = deps.setField("shells.sound", string.format("%q", v)) end
+			ctx.setStatus(ok and ("Shells land with " .. (v == "" and "the game's sound (sv_shell_sound)" or v)) or tostring(err), not ok)
+			ctx.rebuild()
+		end)
+		UI.Button(r8, silent and "Silent" or "None", function()
+			local ok, err
+			if silent then ok, err = deps.removeField("shells.sound")
+			else ok, err = deps.setField("shells.sound", "false") end
+			ctx.setStatus(ok and (silent and "Shells land with the game's sound" or "Shells land silently") or tostring(err), not ok)
+			ctx.rebuild()
+		end, { width = 60, active = silent })
 		UI.Label(sec, "Where from: an Attachment named ShellEject on the weapon's model -- they fly along its yellow arrow, "
 			.. "a little up. Without one, out of the gun's right side.", { dim = true, small = true })
 	end

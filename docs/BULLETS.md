@@ -489,7 +489,7 @@ shells = {
 	speed = 8,        -- studs/s they leave at
 	life = 20,        -- seconds they lie there
 	fade = 1.5,       -- the last of those spent fading out
-	sound = "rbxassetid://...",   -- a tink as one first lands
+	sound = "shell_drop",  -- a tink as one first lands: a sound key or an asset id; left out, sv_shell_sound's; false: none
 },
 ```
 
@@ -526,6 +526,13 @@ about. Once it's all but down its spin dies away, and it's put to sleep
 when it comes to rest, or 2.5 seconds after it left the gun if it's still
 only creeping.
 
+**The tink as one lands:** the first time a shell hits the world (not a
+body, and not a part that doesn't collide), it plays `sv_shell_sound`:
+`shell_drop`, one of seven brass sounds at random, at a slightly random
+pitch. A weapon's `shells.sound` names another sound key or an asset id;
+`false` keeps its shells silent. `sv_shell_sound ""` silences every gun
+that doesn't name its own.
+
 A shell that has all but stopped is anchored and stops colliding, so one
 lying on the floor costs the physics nothing; over its last `fade`
 seconds it fades out. At most `cl_shells_max` (120) lie around at once, the
@@ -540,6 +547,9 @@ off.
 - **Look:** use the selected model (copied into the pack's Assets) or the
   brass cylinder, plus colour (a colour picker), size, speed and how long
   they lie.
+- **Landing sound:** type a sound key or an id (a bare number gets
+  `rbxassetid://`); blank is the game's (`shell_drop`). **None** keeps them
+  silent.
 
 ### Magazine drop
 

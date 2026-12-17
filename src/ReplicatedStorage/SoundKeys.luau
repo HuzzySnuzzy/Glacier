@@ -79,6 +79,13 @@ SoundKeys.Defs = {
 
 	swim         = { ids = {"rbxasset://sounds/action_swim.mp3"}, volume = 0.45, range = 60, loop = true },
 	land         = { ids = {"rbxassetid://137033663835090"}, volume = 0.6, range = 80 },
+	-- SPENT SHELLS: a casing's tink as it first lands, one of these at random
+	-- (Player/Shells; the game's default, sv_shell_sound -- a weapon's
+	-- shells.sound picks another, or false for none).
+	shell_drop   = { ids = {
+		"rbxassetid://7836829426", "rbxassetid://7836831778", "rbxassetid://7836829019",
+		"rbxassetid://7836831369", "rbxassetid://7836831993", "rbxassetid://7836831025", "rbxassetid://7836830697",
+	}, volume = 0.35, range = 40 },
 	-- A landing that HURTS, on top of the land thud: played for any landing
 	-- over sv_falldamage_safe (Player/Sounds), the same test that reports the
 	-- damage. Swap the id here to change it.
