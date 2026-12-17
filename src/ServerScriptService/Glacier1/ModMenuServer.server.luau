@@ -254,6 +254,9 @@ local OPS = {
 	infammo = { ADMIN, function(_, t)
 		return ("%s infinite ammo: %s"):format(t.DisplayName, flag(t, "InfiniteAmmo") and "ON" or "OFF")
 	end },
+	infreserve = { ADMIN, function(_, t)
+		return ("%s unlimited reserve: %s"):format(t.DisplayName, flag(t, "InfiniteReserve") and "ON" or "OFF")
+	end },
 	bring = { ADMIN, function(actor, t)
 		local at = positionOf(actor)
 		if at and moveTo(t, at + Vector3.new(3, 1, 0)) then return ("%s brought to you"):format(t.DisplayName) end
@@ -754,7 +757,7 @@ local spinning = {}   -- [player] = true while models orbit them (clients draw i
 --=====================================================================
 
 local SELF_FLAGS = {
-	InfiniteAmmo = "Infinite Ammo", InfiniteGrenades = "Infinite Grenades", NoRecoil = "No Recoil",
+	InfiniteAmmo = "Infinite Ammo", InfiniteReserve = "Unlimited Reserve", InfiniteGrenades = "Infinite Grenades", NoRecoil = "No Recoil",
 	NoSpread = "No Spread", RapidFire = "Rapid Fire", Invisible = "Invisible", Jetpack = "Jetpack",
 	NoStamina = "Unlimited Stamina", AutoRevive = "Auto Revive", Aimbot = "Aimbot", Torch = "Human Torch",
 }

@@ -145,6 +145,13 @@ local function endless(s)
 		or PlayerMods.On(Players.LocalPlayer, "InfiniteAmmo")
 end
 
+-- Reloads that never use up the reserve: the mod menu's Unlimited Reserve
+-- (the server reloads the same way). `need` rounds, or what the reserve has.
+local function takeReserve(item, need)
+	if PlayerMods.On(Players.LocalPlayer, "InfiniteReserve") then return need end
+	return item and Inventory.TakeReserve(State, item, need) or 0
+end
+
 local function fireInterval(s)
 	return 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s)
 		* PlayerMods.FireScale(Players.LocalPlayer), 1)
@@ -427,7 +434,7 @@ local function beginReload(s)
 	local ammo = State.currentAmmo or 0
 	-- (Reload.Wanted: a chambered gun with rounds left takes one more.)
 	if not Reload.Wanted(s, ammo) then return end
-	if (State.reserveAmmo or 0) <= 0 then return end
+	if (State.reserveAmmo or 0) <= 0 and not PlayerMods.On(Players.LocalPlayer, "InfiniteReserve") then return end
 
 	Scope.Out()
 	State.isReloading = true
@@ -482,7 +489,7 @@ local function finishReload(s)
 	State.reloadCap = nil
 	local need = math.max(0, cap - (State.currentAmmo or 0))
 	local item = Inventory.Active(State)
-	local take = item and Inventory.TakeReserve(State, item, need) or 0
+	local take = takeReserve(item, need)
 	State.currentAmmo = (State.currentAmmo or 0) + take
 	Inventory.Push(State)
 	Inventory.Pull(State)   -- the reserve shown, from the pool as it now is
@@ -529,7 +536,7 @@ local function stepShellReload(s, pressed)
 	while State.shellReload == sr and State.gameTime >= sr.nextAt and guard < 32 do
 		guard += 1
 		local item = Inventory.Active(State)
-		local take = item and Inventory.TakeReserve(State, item, 1) or 0
+		local take = takeReserve(item, 1)
 		if take <= 0 then
 			endShellReload(s, false)
 			return

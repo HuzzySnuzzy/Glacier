@@ -10,6 +10,8 @@
 --   NoSpread         true   every round goes dead centre
 --   RapidFire        true   four times the fire rate; held trigger fires
 --   InfiniteAmmo     true   (Weapons / WeaponServer read it directly)
+--   InfiniteReserve  true   reloads never use up the reserve: the mag still
+--                           empties and is reloaded (Weapons / WeaponServer)
 --   InfiniteGrenades true   throws use none up (GrenadeServer)
 --   Invisible        true   NPCs ignore you, other players cannot see you
 --   ModSpeed         number run speed scale (1 = normal)

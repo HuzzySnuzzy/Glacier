@@ -1813,7 +1813,8 @@ end
 local function loadOne(p, weaponName, slot)
 	local item, inv = reloadItem(p, weaponName, slot)
 	if not (item and item.usesAmmo and inv) then return false end
-	local take = Inventory.TakeReserve(inv, item, 1)
+	-- The mod menu's Unlimited Reserve: loaded without using any up.
+	local take = p:GetAttribute("InfiniteReserve") == true and 1 or Inventory.TakeReserve(inv, item, 1)
 	if take <= 0 then return false end
 	item.ammo = (item.ammo or 0) + take
 	syncRound(p)
@@ -1919,7 +1920,8 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 			-- first (AmmoTypes), then the gun's own -- the same rule the
 			-- client predicts with.
 			local need = math.max(0, cap - (held.ammo or 0))
-			local take = inv and Inventory.TakeReserve(inv, held, need) or 0
+			local take = (p:GetAttribute("InfiniteReserve") == true and need)
+				or (inv and Inventory.TakeReserve(inv, held, need)) or 0
 			held.ammo = (held.ammo or 0) + take
 			pushInventory(p)
 			syncRound(p)

@@ -104,6 +104,7 @@ return function(ctx)
 				say("Demi-God", on)
 			end),
 			selfFlag("Infinite Ammo", "InfiniteAmmo"),
+			selfFlag("Unlimited Reserve", "InfiniteReserve"),
 			selfFlag("Infinite Grenades", "InfiniteGrenades"),
 			selfFlag("No Recoil", "NoRecoil"),
 			selfFlag("No Spread", "NoSpread"),
@@ -852,6 +853,8 @@ return function(ctx)
 				end, function() onPlayer(p, "buddha") end),
 				toggle("Give Infinite Ammo", function() return p:GetAttribute("InfiniteAmmo") == true end,
 					function() onPlayer(p, "infammo") end),
+				toggle("Give Unlimited Reserve", function() return p:GetAttribute("InfiniteReserve") == true end,
+					function() onPlayer(p, "infreserve") end),
 				toggle("Give Aimbot", function() return p:GetAttribute("Aimbot") == true end,
 					function() onPlayer(p, "aimbot") end),
 				action("Give All Weapons", function() onPlayer(p, "giveall") end),
