@@ -215,6 +215,7 @@ local MODULES = {
 	WeaponTuning   = { vm = "both",   get = sharedModule("WeaponTuning") },
 	Classes        = { vm = "both",   get = sharedModule("Classes") },    -- melee, ranged, rogue, healer, engineer
 	ArmorSets      = { vm = "both",   get = sharedModule("ArmorSets") },  -- gear that, all worn, gives more
+	WeaponXP       = { vm = "both",   get = sharedModule("WeaponXP") },   -- weapon levels: the curve and the unlocks
 
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
@@ -255,6 +256,7 @@ local MODULES = {
 	LightingAPI  = { vm = "server", get = registryEntry("Lighting") },
 	Gear         = { vm = "server", get = registryEntry("Gear") },
 	Gunsmith     = { vm = "server", get = registryEntry("Gunsmith") },
+	WeaponXPServer = { vm = "server", get = registryEntry("WeaponXP") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -1282,6 +1284,36 @@ function Glacier.SetAttachments(plr, slot, attached, camo)
 	return resolve("Gunsmith").Set(plr, slot, attached, camo, true)
 end
 
+-- WEAPON LEVELS (WeaponXPServer; docs/WEAPON_LEVELS.md). Server. A gun's XP
+-- counts for the gun it was made from (an upgraded AK levels the AK), and is
+-- kept in the player's save for the whole game. Glacier.WeaponXP is the
+-- shared rules (Level, Need, UnlockLevel, UnlocksAt, NextUnlock).
+--   GunXP(plr, gun)                     xp, level
+--   GiveGunXP(plr, gun, amount, why)    total, level (or nil, why); a
+--                                       mode's own XP (a round survived)
+--   SetGunXP(plr, gun, xp)              outright; 0 starts it again
+--   GunUnlocked(plr, gun, kind, name)   ok, level it needs: kind
+--                                       "attachment" or "camo"
+function Glacier.GunXP(plr, gun)
+	requireServer("GunXP")
+	return resolve("WeaponXPServer").Get(plr, gun)
+end
+
+function Glacier.GiveGunXP(plr, gun, amount, why)
+	requireServer("GiveGunXP")
+	return resolve("WeaponXPServer").Give(plr, gun, amount, why)
+end
+
+function Glacier.SetGunXP(plr, gun, xp)
+	requireServer("SetGunXP")
+	return resolve("WeaponXPServer").Set(plr, gun, xp)
+end
+
+function Glacier.GunUnlocked(plr, gun, kind, name)
+	requireServer("GunUnlocked")
+	return resolve("WeaponXPServer").Unlocked(plr, gun, kind, name)
+end
+
 -- Every armour set ({ [id] = { name, pieces, bonuses, description } }), and
 -- how far `worn` ({ [slot] = class }) is through each. Both sides. (The
 -- module itself is Glacier.ArmorSets.)
@@ -1781,6 +1813,11 @@ local SIGNALS = {
 	-- own zones (Zombies' traps), without a Behavior module in each.
 	Triggered = { vm = "server", get = function()
 		local e = game:GetService("ServerStorage"):FindFirstChild("OnTriggered")
+		return e and e.Event or nil
+	end },
+	-- (plr, gun, level): a player's gun reached a new level (WeaponXPServer).
+	WeaponLevelUp = { vm = "server", get = function()
+		local e = game:GetService("ServerStorage"):FindFirstChild("OnWeaponLevelUp")
 		return e and e.Event or nil
 	end },
 	-- (body, attacker, group): a body with a last stand went down instead of

@@ -183,6 +183,14 @@ return {
 The picture goes on every face of every part as a Texture. A MeshPart gets
 it projected per face unless `meshTexture` is set.
 
+## Unlocked by level
+
+With weapon levels on (`sv_weapon_xp`, `sv_weapon_unlocks`), an attachment
+or camo can wait for the gun's level. The game's
+`ReplicatedStorage.WeaponLevels` says which, and when. The gunsmith dims
+what isn't unlocked yet and refuses it. See
+[WEAPON_LEVELS.md](WEAPON_LEVELS.md).
+
 ## For game modes
 
 - `Glacier.GunWith(gun, attached, camo)` gives you the class, made the first

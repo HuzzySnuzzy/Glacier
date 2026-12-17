@@ -560,6 +560,17 @@ function ItemRegistry.All()
 	return statsByClass
 end
 
+-- The class a loaded definition table is (the server's damage carries the
+-- table, not the name), or nil.
+function ItemRegistry.ClassOf(stats)
+	if type(stats) ~= "table" then return nil end
+	build()
+	for class, s in pairs(statsByClass) do
+		if s == stats then return class end
+	end
+	return nil
+end
+
 -- WHAT IT WAS MADE FROM, all the way back: an upgraded gun (or one with
 -- attachments) to the gun it started as. Itself for one not derived.
 function ItemRegistry.BaseOf(name)

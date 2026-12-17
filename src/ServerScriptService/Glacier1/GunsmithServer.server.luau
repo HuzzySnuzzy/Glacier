@@ -106,6 +106,29 @@ function API.Set(plr, slot, attached, camo, forced)
 	if not forced then
 		if changedAttach and Config.Values.sv_attachments == false then return nil, "Attachments can't be changed here" end
 		if changedCamo and Config.Values.sv_camos == false then return nil, "Camos can't be changed here" end
+		-- Only what the gun's level has unlocked (WeaponXPServer).
+		local levels = Registry.WeaponXP
+		if levels then
+			for _, s in ipairs(Gunsmith.SLOTS) do
+				local name = now[s]
+				if name and name ~= state.attached[s] then
+					local ok, need = levels.Unlocked(plr, state.base, "attachment", name)
+					if not ok then
+						local a = Gunsmith.Attachment(name)
+						local label = a and a.label or name
+						return nil, need and ("%s unlocks at level %d"):format(label, need) or (label .. " is locked")
+					end
+				end
+			end
+			if camoNow and camoNow ~= state.camo then
+				local ok, need = levels.Unlocked(plr, state.base, "camo", camoNow)
+				if not ok then
+					local c = Gunsmith.Camo(camoNow)
+					local label = (c and c.label or camoNow) .. " camo"
+					return nil, need and ("%s unlocks at level %d"):format(label, need) or (label .. " is locked")
+				end
+			end
+		end
 	end
 	if not (changedAttach or changedCamo) then return item.class end
 

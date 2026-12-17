@@ -49,6 +49,7 @@ local Cutscene = require(script.Cutscene)
 local Flashlight = require(script.Flashlight)
 local WeaponGear = require(script.WeaponGear)        -- lasers, keychains, moving camos
 local GunsmithMenu = require(script.GunsmithMenu)    -- N: attachments and camo
+local GunLevels = require(script.GunLevels)          -- your guns' XP and levels, the level-up banner
 local Flinch = require(script.Flinch)
 Flinch.Init()
 local Suppression = require(script.Suppression)
@@ -89,6 +90,7 @@ Grenades.Init()
 Throwables.Init()
 HotbarWheel.Init()
 GunsmithMenu.Init()
+GunLevels.Init()
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()

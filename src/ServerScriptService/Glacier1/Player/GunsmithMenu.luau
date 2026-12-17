@@ -25,6 +25,7 @@ local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
 local State        = require(script.Parent:WaitForChild("State"))
 local Input        = require(script.Parent:WaitForChild("Input"))
+local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
 
 local GunsmithMenu = {}
 
@@ -289,6 +290,16 @@ refresh = function()
 	end
 	local stats = ItemRegistry.Stats(state.base) or {}
 	title.Text = "GUNSMITH  /  " .. string.upper(tostring(stats.name or state.base))
+	if GunLevels.On() then
+		local _, level, into, need = GunLevels.Get(state.base)
+		title.Text = title.Text .. (need == math.huge and "   LV MAX" or ("   LV %d  (%d / %d XP)"):format(level, into, need))
+	end
+	-- Not unlocked yet: dimmed, the level it takes said, and refused.
+	local function locked(kind, name)
+		local ok, need = GunLevels.Unlocked(state.base, kind, name)
+		if ok then return nil end
+		return need and ("Unlocks at level " .. need) or "Locked"
+	end
 	local slots = Gunsmith.SlotsFor(item.class)
 	local options = Gunsmith.OptionsFor(item.class)
 	local camos = Gunsmith.Camos()
@@ -335,10 +346,13 @@ refresh = function()
 		end)
 		for i, c in ipairs(camos) do
 			local moves = Gunsmith.Moves(c.def)
-			button(optionList, c.label, moves and "Moving" or nil, state.camo == c.name, i, function()
+			local why = state.camo ~= c.name and locked("camo", c.name) or nil
+			local b = button(optionList, c.label, why or (moves and "Moving" or nil), state.camo == c.name, i, function()
 				if not camoOk then return say("Camos can't be changed here", true) end
+				if why then return say(c.label .. ": " .. string.lower(why), true) end
 				send({}, c.name)
 			end)
+			if why then b.BackgroundTransparency = 0.55 end
 		end
 	elseif slots[chosenSlot] then
 		local slot = chosenSlot
@@ -347,10 +361,13 @@ refresh = function()
 			send({ [slot] = false }, nil)
 		end)
 		for i, a in ipairs(options[slot] or {}) do
-			button(optionList, a.label, summary(a.def), state.attached[slot] == a.name, i, function()
+			local why = state.attached[slot] ~= a.name and locked("attachment", a.name) or nil
+			local b = button(optionList, a.label, why or summary(a.def), state.attached[slot] == a.name, i, function()
 				if not attachOk then return say("Attachments can't be changed here", true) end
+				if why then return say(a.label .. ": " .. string.lower(why), true) end
 				send({ [slot] = a.name }, nil)
 			end)
+			if why then b.BackgroundTransparency = 0.55 end
 		end
 		if #(options[slot] or {}) == 0 then
 			label(optionList, { Size = UDim2.new(1, -6, 0, 40), TextColor3 = DIM, TextSize = 13, LayoutOrder = 99,

@@ -581,7 +581,7 @@ def run_plugin_code_test():
     errors = []
     for name in ("test_plugin_code.lua", "test_anim_rig.lua", "test_bulletpath.lua", "test_weapontuning.lua",
                  "test_chattext.lua", "test_balance.lua", "test_zombies_loot.lua",
-                 "test_zombies_ready.lua", "test_beat_tracker.lua"):
+                 "test_zombies_ready.lua", "test_beat_tracker.lua", "test_weapon_xp.lua"):
         path = os.path.join(ROOT, "tools", name)
         if not os.path.exists(path):
             continue

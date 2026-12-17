@@ -21,11 +21,15 @@ local AmmoTypes = require(ReplicatedStorage:WaitForChild("AmmoTypes"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
 local Input = require(script.Parent.Input)
+local GunLevels = require(script.Parent.GunLevels)
 
 local Hud = {}
 
 local plr = Players.LocalPlayer
 local gui, healthLabel, armorLabel, healthFill, weaponLabel, ammoLabel
+-- The held gun's level: its bar under the name, "LV 4" by it, and the XP
+-- just earned over the ammo count (GunLevels).
+local xp = {}
 local hotbar, cells = nil, {}
 local leftBox, rightBox          -- health, and ammo: their corners swap for touch
 local touchLayout = nil          -- the layout last laid out for (State.touchUI)
@@ -184,8 +188,33 @@ function Hud.Init()
 	right.BackgroundTransparency = 1
 	right.AnchorPoint = Vector2.new(1, 1)
 	right.Position = UDim2.new(1, -20, 1, -20)
-	right.Size = UDim2.fromOffset(260, 70)
+	right.Size = UDim2.fromOffset(260, 74)
 	right.Parent = gui
+
+	xp.bar = Instance.new("Frame")
+	xp.bar.AnchorPoint = Vector2.new(1, 0)
+	xp.bar.Position = UDim2.new(1, 0, 0, 66)
+	xp.bar.Size = UDim2.fromOffset(150, 4)
+	xp.bar.BackgroundColor3 = Color3.fromRGB(40, 46, 56)
+	xp.bar.BackgroundTransparency = 0.25
+	xp.bar.BorderSizePixel = 0
+	xp.bar.Visible = false
+	xp.bar.Parent = right
+	xp.fill = Instance.new("Frame")
+	xp.fill.Size = UDim2.fromScale(0, 1)
+	xp.fill.BackgroundColor3 = Color3.fromRGB(120, 200, 255)
+	xp.fill.BorderSizePixel = 0
+	xp.fill.Parent = xp.bar
+	xp.level = label(right, {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -156, 0, 61), Size = UDim2.fromOffset(70, 14),
+		TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.fromRGB(150, 205, 255), Text = "",
+	})
+	xp.gain = label(right, {
+		Position = UDim2.fromOffset(0, -20), Size = UDim2.new(1, 0, 0, 18),
+		TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.fromRGB(255, 214, 120), Text = "",
+	})
 
 	ammoLabel = label(right, {
 		Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 36),
@@ -278,6 +307,8 @@ local function applyLayout(touch)
 		rightBox.AnchorPoint = touch and Vector2.new(1, 0) or Vector2.new(1, 1)
 		rightBox.Position = touch and UDim2.new(1, -14, 0, 6) or UDim2.new(1, -20, 1, -20)
 	end
+	-- The XP just earned: over the ammo, or under the box at the top.
+	if xp.gain then xp.gain.Position = touch and UDim2.fromOffset(0, 78) or UDim2.fromOffset(0, -20) end
 	buildHotbar()
 end
 
@@ -346,6 +377,27 @@ function Hud.Update()
 		end
 	else
 		weaponLabel.Text, ammoLabel.Text = "", ""
+	end
+
+	-- The held gun's level.
+	if xp.bar then
+		local isGun = s and type(s.fireRate) == "number" and s.slot ~= "melee" and held ~= nil
+		if isGun and GunLevels.On() and GunLevels.Loaded() then
+			local _, level, into, need = GunLevels.Get(held.class)
+			xp.bar.Visible = true
+			xp.fill.Size = UDim2.fromScale(need == math.huge and 1 or math.clamp(into / need, 0, 1), 1)
+			xp.level.Text = need == math.huge and "LV MAX" or ("LV " .. level)
+		else
+			xp.bar.Visible = false
+			xp.level.Text = ""
+		end
+		local amount, ago = GunLevels.LastGain()
+		if amount > 0 and ago < 1.8 then
+			xp.gain.Text = ("+%d XP"):format(amount)
+			xp.gain.TextTransparency = ago < 1.2 and 0 or (ago - 1.2) / 0.6
+		else
+			xp.gain.Text = ""
+		end
 	end
 
 	updateHotbar()

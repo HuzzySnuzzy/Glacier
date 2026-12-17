@@ -466,6 +466,9 @@ Define("cl_shells_shootable", true, FCVAR.CLIENT)                       -- round
 Define("cl_scope_hold", true, FCVAR.CLIENT)                             -- alt fire zooms only while held (0: each press a step in, then out)
 Define("cl_ads_hold", true, FCVAR.CLIENT)                               -- aiming down the sights while alt fire is held (0: each press toggles)
 Define("sv_attachments", true, FCVAR.REPLICATED)                       -- players change their guns' attachments (the gunsmith, N); 0: only a game mode does
+Define("sv_weapon_xp", true, FCVAR.REPLICATED)                        -- guns earn XP and levels from kills, kept in each player's save for the whole game (docs/WEAPON_LEVELS.md)
+Define("sv_weapon_xp_scale", 1, FCVAR.REPLICATED)                      -- XP a kill gives, times this (Zombies: 0.5)
+Define("sv_weapon_unlocks", true, FCVAR.REPLICATED)                    -- attachments and camos wait for the gun's level (ReplicatedStorage.WeaponLevels); 0: all open
 Define("sv_camos", true, FCVAR.REPLICATED)                             -- players change their guns' camos (the gunsmith); 0: only a game mode does
 Define("sv_ads", false, FCVAR.REPLICATED)                               -- every gun with no scope of its own aims down its sights with alt fire (Zombies turns it on)
 -- Under the health bar, what last hurt you and how much (Player/Hud).

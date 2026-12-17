@@ -388,6 +388,9 @@ function Health.Damage(model, amount, opts)
 		explosive = opts.explosive == true,
 		cause = opts.cause,
 		attacker = opts.attacker,
+		-- The weapon's table, when a weapon did it: whose kill it was, for
+		-- the gun's XP (WeaponXPServer).
+		stats = type(opts.stats) == "table" and opts.stats or nil,
 	}
 
 	if wentDown then

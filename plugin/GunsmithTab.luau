@@ -134,6 +134,7 @@ end
 --=====================================================================
 
 local ORDER = {
+	"maxLevel", "first", "step", "kill", "headshot", "unlisted", "unlocks",
 	"name", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
 	"image", "back", "size", "chain", "links", "hides", "stats",
 	"texture", "tile", "color", "transparency", "partColor", "material", "meshTexture",
@@ -187,6 +188,10 @@ local function lit(v, indent)
 			if name == b then ib = i end
 		end
 		if ia ~= ib then return ia < ib end
+		-- Numbers (levels) in order, before names; "*" first of the names.
+		if type(a) == "number" and type(b) == "number" then return a < b end
+		if type(a) == "number" or type(b) == "number" then return type(a) == "number" end
+		if a == "*" or b == "*" then return a == "*" end
 		return tostring(a) < tostring(b)
 	end)
 	local lines = {}
@@ -1088,6 +1093,261 @@ local function pick(module)
 	state.dirty = false
 end
 
+--=====================================================================
+-- LEVELS: the game's ReplicatedStorage.WeaponLevels (one for the whole
+-- game, not a pack's): the curve, XP a kill, and what unlocks when.
+--=====================================================================
+
+local LEVELS_HEAD = "-- THE GAME'S WEAPON LEVELS (ReplicatedStorage.WeaponXP; docs/WEAPON_LEVELS.md).\n"
+	.. "-- One for the whole game, not a pack's: every pack's guns level up by these,\n"
+	.. "-- and what a player earns is kept in their own save, in every mode and map.\n"
+	.. "-- Written by Glacier Dev Tools' Gunsmith tab (Levels).\n"
+	.. "-- unlocks: [\"*\"] is every gun, a gun's own (its name) goes over it; each\n"
+	.. "-- level a list of attachments by name and camos as \"camo:Name\".\n"
+	.. "-- unlisted: \"open\" (from level 1) or \"locked\" (never, until a list names it).\n"
+
+local lv = { data = nil, dirty = false, gun = "*", at = 2 }
+
+local function loadLevels()
+	local m = ReplicatedStorage:FindFirstChild("WeaponLevels")
+	local t = (m and m:IsA("ModuleScript") and load(m)) or {}
+	local out = {
+		maxLevel = math.max(1, math.floor(tonumber(t.maxLevel) or 20)),
+		first = tonumber(t.first) or 1000,
+		step = tonumber(t.step) or 250,
+		kill = tonumber(t.kill) or 100,
+		headshot = tonumber(t.headshot) or 50,
+		unlisted = t.unlisted == "locked" and "locked" or "open",
+		unlocks = {},
+	}
+	for gun, list in pairs(type(t.unlocks) == "table" and t.unlocks or {}) do
+		if type(gun) == "string" and type(list) == "table" then
+			local copy = {}
+			for level, names in pairs(list) do
+				local l = tonumber(level)
+				if l and type(names) == "table" then
+					copy[l] = {}
+					for _, n in ipairs(names) do
+						if type(n) == "string" then table.insert(copy[l], n) end
+					end
+				end
+			end
+			out.unlocks[gun] = copy
+		end
+	end
+	out.unlocks["*"] = out.unlocks["*"] or {}
+	lv.data, lv.dirty = out, false
+end
+
+local function saveLevels(ctx)
+	local d = lv.data
+	local clean = {}
+	for k, v in pairs(d) do clean[k] = v end
+	clean.unlocks = {}
+	for gun, list in pairs(d.unlocks) do
+		local copy, any = {}, false
+		for level, names in pairs(list) do
+			if #names > 0 then copy[level] = names any = true end
+		end
+		if any or gun == "*" then clean.unlocks[gun] = copy end
+	end
+	local text = LEVELS_HEAD .. "return " .. lit(clean, "") .. "\n"
+	local m = ReplicatedStorage:FindFirstChild("WeaponLevels")
+	local ok, err
+	if m and m:IsA("ModuleScript") then
+		ok, err = writeSource(m, text, "write WeaponLevels")
+	else
+		ok, err = History.Record("Glacier: make WeaponLevels", function()
+			local made = Instance.new("ModuleScript")
+			made.Name = "WeaponLevels"
+			made.Source = text
+			made.Parent = ReplicatedStorage
+		end)
+	end
+	if ok then
+		lv.dirty = false
+		ctx.setStatus("Saved ReplicatedStorage.WeaponLevels")
+	else
+		ctx.setStatus(tostring(err), true)
+	end
+	ctx.rebuild()
+end
+
+local function nameLabel(n)
+	local kind, name = "attachment", n
+	if string.sub(n, 1, 5) == "camo:" then kind, name = "camo", string.sub(n, 6) end
+	local folder = ReplicatedStorage:FindFirstChild(kind == "camo" and "Camos" or "Attachments")
+	local module = folder and folder:FindFirstChild(name, true)
+	for _, root in ipairs(packRoots()) do
+		if module then break end
+		local f = root:FindFirstChild(kind == "camo" and "Camos" or "Attachments")
+		module = f and f:FindFirstChild(name, true)
+	end
+	local def = module and module:IsA("ModuleScript") and load(module) or nil
+	local label = def and type(def.name) == "string" and def.name or name
+	return kind == "camo" and (label .. " camo") or label, module ~= nil
+end
+
+-- Take `n` out of a gun's list wherever it is.
+local function takeOut(list, n)
+	for _, names in pairs(list) do
+		for i = #names, 1, -1 do
+			if names[i] == n then table.remove(names, i) end
+		end
+	end
+end
+
+local function renderLevels(body, ctx)
+	if not lv.data then loadLevels() end
+	local d = lv.data
+	local function changedLv()
+		lv.dirty = true
+		ctx.rebuild()
+	end
+	UI.Label(body, "Guns earn XP from kills and level up; levels unlock attachments and camos. One set for the whole game "
+		.. "(ReplicatedStorage.WeaponLevels), and what players earn is kept in their own save, the same in every pack, "
+		.. "mode and map. Settings: sv_weapon_xp, sv_weapon_xp_scale, sv_weapon_unlocks (docs/WEAPON_LEVELS.md).",
+		{ dim = true, small = true })
+
+	local cs = UI.Section(body, "The curve", false)
+	local function num(label, key, hint)
+		local row = UI.Row(cs)
+		UI.Label(row, label, { width = UDim.new(0, 130), small = true })
+		local box = UI.TextBox(row, hint or "", UDim.new(0, 80))
+		box.Text = tostring(d[key])
+		box.FocusLost:Connect(function()
+			local n = tonumber(box.Text)
+			if n and n >= 0 then
+				d[key] = key == "maxLevel" and math.max(1, math.floor(n)) or n
+				changedLv()
+			else
+				box.Text = tostring(d[key])
+			end
+		end)
+	end
+	num("Top level", "maxLevel")
+	num("XP, level 1 to 2", "first")
+	num("Each level more", "step")
+	num("XP a kill", "kill")
+	num("More for the head", "headshot")
+	local n = d.maxLevel - 1
+	local total = n * d.first + d.step * n * (n - 1) / 2
+	UI.Label(cs, ("Level %d takes %d XP in all: about %d kills (%d in Zombies, at half)."):format(
+		d.maxLevel, total, math.ceil(total / math.max(d.kill, 1)), math.ceil(total / math.max(d.kill * 0.5, 1))),
+		{ small = true, color = "BrightText" })
+	local ur = UI.Row(cs)
+	UI.Label(ur, "Not on any list", { width = UDim.new(0, 130), small = true })
+	UI.Button(ur, "Open from level 1", function()
+		d.unlisted = "open"
+		changedLv()
+	end, { width = 130, active = d.unlisted == "open" })
+	UI.Button(ur, "Locked", function()
+		d.unlisted = "locked"
+		changedLv()
+	end, { width = 80, active = d.unlisted == "locked" })
+
+	-- Whose list.
+	local ws = UI.Section(body, "Unlocks for", false)
+	local wg = UI.Grid(ws, 120, 22)
+	UI.Button(wg, "Every gun", function()
+		lv.gun = "*"
+		ctx.rebuild()
+	end, { active = lv.gun == "*" })
+	for _, g in ipairs(guns()) do
+		local own = d.unlocks[g.module.Name]
+		UI.Button(wg, g.module.Name .. (own and " *" or ""), function()
+			lv.gun = g.module.Name
+			ctx.rebuild()
+		end, { active = lv.gun == g.module.Name })
+	end
+	UI.Label(ws, "A gun marked * has its own list: what it names goes over every gun's; the rest it gets from every gun's.",
+		{ dim = true, small = true })
+
+	local mine = d.unlocks[lv.gun]
+	local every = d.unlocks["*"]
+	local ls = UI.Section(body, lv.gun == "*" and "Every gun's ladder" or (lv.gun .. "'s ladder"), false)
+	local named = {}
+	if mine then
+		for _, names in pairs(mine) do
+			for _, x in ipairs(names) do named[x] = true end
+		end
+	end
+	local any = false
+	for level = 1, d.maxLevel do
+		local own = mine and mine[level] or {}
+		local inherited = {}
+		if lv.gun ~= "*" then
+			for _, x in ipairs(every[level] or {}) do
+				if not named[x] then table.insert(inherited, x) end
+			end
+		end
+		if #own > 0 or #inherited > 0 then
+			any = true
+			local row = UI.Row(ls)
+			UI.Label(row, "Level " .. level, { width = UDim.new(0, 60), small = true, bold = true })
+			for _, x in ipairs(own) do
+				local label, found = nameLabel(x)
+				local b = UI.Button(row, label .. "  x", function()
+					takeOut(mine, x)
+					changedLv()
+				end, { width = 130, kind = "plain" })
+				if not found then b.TextColor3 = UI.Color("WarningText") end
+			end
+			for _, x in ipairs(inherited) do
+				UI.Label(row, (nameLabel(x)) .. " (every gun)", { width = UDim.new(0, 150), small = true, dim = true })
+			end
+		end
+	end
+	if not any then UI.Label(ls, "Nothing unlocks by level here yet: add below.", { dim = true, small = true }) end
+	if lv.gun ~= "*" and mine then
+		UI.Button(ls, "Remove " .. lv.gun .. "'s own list (every gun's only)", function()
+			d.unlocks[lv.gun] = nil
+			changedLv()
+		end)
+	end
+
+	-- Add one.
+	local as = UI.Section(body, "Add to the ladder", false)
+	local ar = UI.Row(as)
+	UI.Label(ar, "At level", { width = UDim.new(0, 60), small = true })
+	local atBox = UI.TextBox(ar, "2", UDim.new(0, 60))
+	atBox.Text = tostring(lv.at)
+	atBox.FocusLost:Connect(function()
+		local l = tonumber(atBox.Text)
+		if l then lv.at = math.clamp(math.floor(l), 1, d.maxLevel) end
+		atBox.Text = tostring(lv.at)
+	end)
+	UI.Label(as, "Click one to put it at that level for " .. (lv.gun == "*" and "every gun" or lv.gun)
+		.. " (moved, if it is somewhere else on this ladder):", { small = true, dim = true })
+	local function adder(kindLabel, folderName, prefix)
+		UI.Label(as, kindLabel, { small = true, bold = true })
+		local grid = UI.Grid(as, 120, 22)
+		for _, e in ipairs(entries(folderName)) do
+			local x = prefix .. e.module.Name
+			UI.Button(grid, e.module.Name, function()
+				d.unlocks[lv.gun] = d.unlocks[lv.gun] or {}
+				local list = d.unlocks[lv.gun]
+				takeOut(list, x)
+				list[lv.at] = list[lv.at] or {}
+				table.insert(list[lv.at], x)
+				changedLv()
+			end, { kind = "plain" })
+		end
+	end
+	adder("ATTACHMENTS", "Attachments", "")
+	adder("CAMOS", "Camos", "camo:")
+
+	local sr = UI.Row(body)
+	UI.Button(sr, lv.dirty and "Save" or "Saved", function() saveLevels(ctx) end, { width = 80, active = lv.dirty })
+	UI.Button(sr, "Undo changes", function()
+		loadLevels()
+		ctx.rebuild()
+	end, { width = 110 })
+	if not ReplicatedStorage:FindFirstChild("WeaponLevels") then
+		UI.Label(body, "This place has no ReplicatedStorage.WeaponLevels yet: Save makes it.", { small = true, color = "WarningText" })
+	end
+end
+
 function GunsmithTab.Render(body, ctx)
 	UI.Label(body, "Attachments and camos for guns (docs/ATTACHMENTS.md). Pick one to change it; the preview puts it on a gun. "
 		.. "Where a gun takes them: Weapons tab, 4. Attachment points.", { dim = true, small = true })
@@ -1102,6 +1362,17 @@ function GunsmithTab.Render(body, ctx)
 		pick(nil)
 		ctx.rebuild()
 	end, { width = 80, active = state.kind == "camos" })
+	UI.Button(top, "Levels", function()
+		state.kind = "levels"
+		pick(nil)
+		loadLevels()
+		ctx.rebuild()
+	end, { width = 80, active = state.kind == "levels" })
+	if state.kind == "levels" then
+		ScenePreview.Hide(OWNER)
+		renderLevels(body, ctx)
+		return
+	end
 
 	local folderName = state.kind == "camos" and "Camos" or "Attachments"
 	local list = entries(folderName)

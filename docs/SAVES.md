@@ -4,7 +4,7 @@ Glacier keeps two kinds of save in Roblox's DataStore (`SaveServer`):
 
 | Save | One per | Holds |
 |------|---------|-------|
-| **Player** | player | their engine settings (`settings`: client cvars and key binds), and each pack's own section |
+| **Player** | player | their engine settings (`settings`: client cvars and key binds), their guns' XP (`weaponXP`, for the whole game: docs/WEAPON_LEVELS.md), and each pack's own section |
 | **World** | world (`sv_save_world`) | the map's saved props (`props`: doors left open, switches left off), and each pack's own section |
 
 A save is a table of **sections**. A pack takes its own by name and changes
