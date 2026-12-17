@@ -33,7 +33,6 @@ local SCAN_EVERY = 0.4       -- seconds between looks for guns in view
 local CHARM_GRAVITY = 70     -- studs a second a second (a light thing on a short chain)
 local CHARM_DAMP = 0.9
 local CHARM_RANGE = 120      -- studs: keychains on guns further away are not drawn
-local CAMO_EVERY = 1 / 30
 
 local fxFolder = nil
 local function folder()
@@ -311,8 +310,17 @@ end
 -- CAMOS THAT MOVE
 --=====================================================================
 
-local CAMO_RATE = 1 / CAMO_EVERY   -- times a second each moving camo texture or part is turned
-local CAMO_RANGE = 150            -- studs: camos further from the camera stand still
+-- HOW OFTEN: your own gun's (the viewmodel's) cl_camo_rate times a second,
+-- 15 by default; everyone else's a third as often, and only near. A moving
+-- camo is a texture on every side of every part, and each change to one
+-- has Roblox rebuild it -- so the fewer, the smoother. Left still too: a
+-- side facing away from the camera (until it turns), and tiny parts.
+-- cl_camo_motion: 0 all still, 1 only your own gun's, 2 everyone's.
+local CAMO_RANGE = 60             -- studs: camos further from the camera stand still
+local CAMO_TINY = 0.2             -- studs: a part no bigger than this a side keeps its camo still
+local function camoRate()
+	return math.clamp(tonumber(Config.cl_camo_rate) or 15, 1, 60)
+end
 
 -- The textures and parts camos put on, in lists kept as they are tagged and
 -- untagged. Every frame turns its share of them, a few at a time and round
@@ -342,11 +350,11 @@ local function trackCamos()
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst) ringRemove(ring, inst) end)
 	end
 end
--- How many of a ring this frame: each of them CAMO_RATE times a second.
+-- How many of a ring this frame: each of them camoRate() times a second.
 local function ringShare(r, dt)
 	local n = #r.list
 	if n == 0 then return 0 end
-	r.owe = math.min(r.owe + n * CAMO_RATE * dt, n)
+	r.owe = math.min(r.owe + n * camoRate() * dt, n)
 	local count = math.floor(r.owe)
 	r.owe -= count
 	return count
@@ -396,16 +404,58 @@ local function camoAt(name, t, memo)
 	return v
 end
 
--- Whether a part's camo is worth moving now: in the world, drawn on this
--- screen (not your body's hidden copy of the gun in first person, nor the
--- viewmodel behind a scope's picture) and near enough to see.
-local function camoShown(part, camPos, seen)
+-- What a camo'd part is, for good: on your own gun (the viewmodel's, in
+-- the camera) or not, and too small to bother. [part] = { own, tiny }
+local camoPartInfo = setmetatable({}, { __mode = "k" })
+local lastTurned = setmetatable({}, { __mode = "k" })   -- [texture or part] = os.clock() it was last moved on
+
+-- Whether a part's camo is worth moving now, and whether it is on your own
+-- gun: in the world, drawn on this screen (not your body's hidden copy of
+-- the gun in first person, nor the viewmodel behind a scope), near enough,
+-- big enough, and wanted (cl_camo_motion). Once a frame per part.
+local function camoShown(part, cam, camPos, seen)
 	local v = seen[part]
 	if v ~= nil then return v end
-	v = part:IsA("BasePart") and part.LocalTransparencyModifier < 0.99 and part.Transparency < 0.99
-		and (part.Position - camPos).Magnitude <= CAMO_RANGE and part:IsDescendantOf(Workspace)
+	v = false
+	if part:IsA("BasePart") then
+		local info = camoPartInfo[part]
+		if not info then
+			local size = part.Size
+			info = { own = cam ~= nil and part:IsDescendantOf(cam),
+				tiny = math.max(size.X, size.Y, size.Z) <= CAMO_TINY }
+			camoPartInfo[part] = info
+		end
+		local motion = tonumber(Config.cl_camo_motion) or 2
+		if not info.tiny and (motion >= 2 or (motion == 1 and info.own))
+			and part.LocalTransparencyModifier < 0.99 and part.Transparency < 0.99
+			and (info.own or (part.Position - camPos).Magnitude <= CAMO_RANGE)
+			and part:IsDescendantOf(Workspace) then
+			v = info.own and "own" or "other"
+		end
+	end
 	seen[part] = v
 	return v
+end
+
+-- Time to move this one on: your gun's every visit (cl_camo_rate a
+-- second), another's a third as often.
+local function camoDue(inst, shown, now)
+	if shown == "own" then return true end
+	local last = lastTurned[inst]
+	return not last or now - last >= 3 / camoRate()
+end
+
+-- A texture's side facing the camera (or near enough): one facing away is
+-- not seen, and is moved on when it turns.
+local NORMAL = {}
+for _, id in ipairs(Enum.NormalId:GetEnumItems()) do NORMAL[id] = Vector3.FromNormalId(id) end
+local function facesCamera(tex, part, camPos)
+	local n = NORMAL[tex.Face]
+	if not n then return true end
+	local toCam = camPos - part.Position
+	local m = toCam.Magnitude
+	if m < 1e-3 then return true end
+	return part.CFrame:VectorToWorldSpace(n):Dot(toCam / m) > -0.15
 end
 
 local function stepCamos(dt)
@@ -414,10 +464,13 @@ local function stepCamos(dt)
 	local cam = Workspace.CurrentCamera
 	local camPos = cam and cam.CFrame.Position or Vector3.zero
 	local memo, seen = {}, {}
+	if (tonumber(Config.cl_camo_motion) or 2) <= 0 then return end
 	for _ = 1, ringShare(camoTex, dt) do
 		local tex = ringNext(camoTex)
 		local part = tex and tex.Parent
-		if part and tex:IsA("Texture") and camoShown(part, camPos, seen) then
+		local shown = part and tex:IsA("Texture") and camoShown(part, cam, camPos, seen)
+		if shown and camoDue(tex, shown, t) and facesCamera(tex, part, camPos) then
+			lastTurned[tex] = t
 			local v = camoAt(tex:GetAttribute("Camo"), t, memo)
 			if v then
 				if v.u then tex.OffsetStudsU, tex.OffsetStudsV = v.u, v.v end
@@ -429,7 +482,9 @@ local function stepCamos(dt)
 	end
 	for _ = 1, ringShare(camoParts, dt) do
 		local part = ringNext(camoParts)
-		if part and camoShown(part, camPos, seen) then
+		local shown = part and camoShown(part, cam, camPos, seen)
+		if shown and camoDue(part, shown, t) then
+			lastTurned[part] = t
 			local v = camoAt(part:GetAttribute("Camo"), t, memo)
 			if v then
 				-- Its own colour round the rainbow.

@@ -33,6 +33,8 @@ menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
 | `sv_attachments` | true | players change attachments. Off: only a game mode does (Zombies turns it off) |
 | `sv_camos` | true | players change camos. Off: only a game mode does |
 | `cl_lasers_others` | true | other players' and NPCs' lasers are drawn |
+| `cl_camo_motion` | 2 | moving camos: 0 all still, 1 only your own gun's, 2 everyone's (Settings, Graphics: Moving camos) |
+| `cl_camo_rate` | 15 | times a second your gun's moving camo moves on; others' a third as often, and only within 60 studs (Camo motion rate) |
 
 ## How it works
 
@@ -193,6 +195,15 @@ Camos). A gun that has one keeps it: its camo can't be changed in the
 gunsmith (attachments still can), and a preset's camo doesn't replace it.
 
 **On a plain part** the picture goes on every side as a tiled Texture.
+
+**What moving costs.** A moving camo is a texture on every side of every
+part, and Roblox rebuilds a texture each time it changes, so a gun with
+many parts costs far more to move than one with few. Each frame moves
+on an even share of them: your own gun's `cl_camo_rate` (15) times a
+second, other guns' a third as often and only within 60 studs. A side
+facing away from the camera waits until it turns, and parts no bigger than
+0.2 studs keep theirs still. `cl_camo_motion 1` moves only your own gun's,
+`0` none.
 
 **On a mesh** (a MeshPart, or a Part with a SpecialMesh) the camo takes the
 place of the mesh's own look: its SurfaceAppearance and its texture, which

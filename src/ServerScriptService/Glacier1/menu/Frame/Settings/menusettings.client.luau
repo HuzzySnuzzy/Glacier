@@ -1600,6 +1600,12 @@ swatches("cl_tracerColor", "Tracer colour", "The colour of the streak. Exact val
 	{ colour = Color3.fromRGB(255, 90, 60) },
 	{ colour = Color3.fromRGB(120, 220, 255) },
 }, { needs = "cl_tracers", keywords = "color" })
+choice("cl_camo_motion", "Moving camos", "Camos that scroll, pulse or change colour. They cost the most on guns with many parts: Your gun only keeps the rest still, Still keeps every one still.", {
+	{ label = "Still", value = 0 },
+	{ label = "Your gun only", value = 1 },
+	{ label = "Everyone's", value = 2 },
+}, { keywords = "camo camouflage animated performance fps" })
+slider("cl_camo_rate", "Camo motion rate", "How many times a second your gun's moving camo moves on (other players' a third as often). Lower costs less.", 5, 30, 1, function(v) return ("%d a second"):format(v) end, { keywords = "camo performance fps" })
 toggle("cl_shells", "Spent shells", "Guns throw their spent shells, which bounce, settle and fade after a while.", { keywords = "casings brass eject" })
 slider("cl_shells_max", "Most shells at once", "Past this many lying around, the oldest goes first. Settled shells cost almost nothing.", 10, 500, 10, int, { needs = "cl_shells", keywords = "casings brass" })
 toggle("cl_magdrop", "Dropped magazines", "Guns that drop their magazine on reload drop a copy of it, which falls and lies with the shells.", { keywords = "mag magazine reload drop" })
