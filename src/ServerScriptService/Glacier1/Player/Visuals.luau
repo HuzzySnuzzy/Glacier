@@ -1881,6 +1881,23 @@ local function pointOf(inst)
 	return nil
 end
 
+-- The gun's own axes, from its Optic point (down the barrel, top up), not
+-- one inside an attachment's piece.
+local function gunAxes(weapon)
+	for _, d in ipairs(weapon:GetDescendants()) do
+		if d:IsA("Attachment") and d.Name == "Optic" then
+			local inside = false
+			local node = d.Parent
+			while node and node ~= weapon do
+				if string.sub(node.Name, 1, 9) == "Gunsmith_" then inside = true break end
+				node = node.Parent
+			end
+			if not inside then return d.WorldCFrame end
+		end
+	end
+	return nil
+end
+
 local function adsPlace(vm, desired, amount, spec)
 	if typeof(spec.offset) == "CFrame" then
 		return desired:Lerp(desired * spec.offset, amount)
@@ -1895,6 +1912,20 @@ local function adsPlace(vm, desired, amount, spec)
 	local muzzle = weapon:FindFirstChild("MuzzleAttachment", true)
 	if not (sight or muzzle) then return desired end
 	local pivot = vm:GetPivot()
+	local camCF0 = cam.CFrame
+	-- AN OPTIC ON THE GUN (the gunsmith's, ads.useSight): turned by the
+	-- gun's own axes -- its Optic point, else the sight's -- so the barrel
+	-- points straight ahead and the gun sits level, not tipped up along
+	-- the line from a raised sight down to the muzzle; and brought to
+	-- `ads.distance` in front of the eye (its eye relief), not left as far
+	-- off as it was at the hip.
+	if sight and spec.useSight and sight:IsA("Attachment") then
+		local axes = gunAxes(weapon) or sight.WorldCFrame
+		local sp = pivot:ToObjectSpace(CFrame.new(sight.WorldPosition) * axes.Rotation)
+		local dist = math.max(tonumber(spec.distance) or 1.1, 0.2)
+		local want = CFrame.new(0, 0, -dist) * sp:Inverse()
+		return camCF0 * camCF0:ToObjectSpace(desired):Lerp(want, amount)
+	end
 	if not sight then
 		-- No sight: along the top of the gun. Its highest point in view
 		-- (the corners of its box, where they'd be) just under the middle,
@@ -1934,7 +1965,7 @@ local function adsPlace(vm, desired, amount, spec)
 			rot = CFrame.fromAxisAngle(axis.Unit, angle * amount)
 		end
 	end
-	local target = Vector3.new(0, sight and 0 or -0.14, s.Z)
+	local target = Vector3.new(0, sight and 0 or -0.14, tonumber(spec.distance) and -math.abs(spec.distance) or s.Z)
 	return camCF * (CFrame.new(s:Lerp(target, amount)) * rot * CFrame.new(-s) * rel)
 end
 

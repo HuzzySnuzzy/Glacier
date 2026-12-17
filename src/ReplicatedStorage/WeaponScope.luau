@@ -23,6 +23,9 @@ local WeaponScope = {}
 --                             -- own (camera space); in place of the sight below
 --       sight = "AimAttachment", -- what on the gun to line up with the middle
 --                             -- of the view (an attachment or a part)
+--       distance = 1.1,       -- studs from the eye the sight comes to (as
+--                             -- far off as at the hip, when left out; an
+--                             -- optic's eyeRelief, 1.1 if it has none)
 --   }
 --
 -- -- or the game mode turns it on for every gun (sv_ads: Zombies). ads =
@@ -62,6 +65,7 @@ local function adsOf(stats)
 		hideViewmodel = false,
 		offset = typeof(offset) == "CFrame" and offset or nil,
 		sight = type(ads.sight) == "string" and ads.sight or nil,
+		distance = tonumber(ads.distance) and math.clamp(tonumber(ads.distance), 0.2, 6) or nil,
 		-- An optic on it (Gunsmith): aimed by its sight, never by an Aim
 		-- animation, which knows nothing of the optic.
 		useSight = ads.useSight == true,

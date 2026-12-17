@@ -6,6 +6,7 @@ return {
 	slot = "optic",
 	desc = "Further, slower to aim",
 	zoom = 22,
+	eyeRelief = 0.9,                    -- studs from the eye, aimed
 	adsTime = 0.32,                     -- seconds to aim in
 	stats = { scale = { ["accuracy.moving"] = 1.15 } },
 }

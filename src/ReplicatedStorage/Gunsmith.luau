@@ -418,6 +418,8 @@ function Gunsmith.Changes(base, attached, camo, class)
 				ads.useSight = true
 				if tonumber(a.def.zoom) then ads.zoom = tonumber(a.def.zoom) end
 				if tonumber(a.def.adsTime) then ads.time = tonumber(a.def.adsTime) end
+				-- How far in front of the eye it sits, aimed (studs).
+				ads.distance = tonumber(a.def.eyeRelief) or ads.distance
 				set.ads = ads
 				if type(a.def.scope) == "table" then set.scope = plain(a.def.scope) end
 			elseif slot == "rail" then

@@ -6,5 +6,6 @@ return {
 	slot = "optic",
 	desc = "A dot to aim by, a little closer",
 	zoom = 55,                          -- field of view aimed
+	eyeRelief = 1.1,                    -- studs from the eye, aimed
 	stats = { scale = { ["recoil.scale"] = 0.97 } },
 }

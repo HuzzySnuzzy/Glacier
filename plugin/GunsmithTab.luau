@@ -134,7 +134,7 @@ end
 --=====================================================================
 
 local ORDER = {
-	"name", "slot", "desc", "fits", "zoom", "adsTime", "scope", "laser", "flashlight",
+	"name", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
 	"image", "back", "size", "chain", "links", "hides", "stats",
 	"texture", "tile", "color", "transparency", "partColor", "material", "meshTexture",
 	"scroll", "frames", "fps", "hue", "pulse",
@@ -890,6 +890,7 @@ local function attachmentForm(body, ctx, f)
 		local o = UI.Section(body, "Optic", false)
 		numberRow(o, ctx, "Aimed view", f.zoom, function(n) f.zoom = n end, "field of view")
 		numberRow(o, ctx, "Aim time", f.adsTime, function(n) f.adsTime = n end, "seconds")
+		numberRow(o, ctx, "Eye distance", f.eyeRelief, function(n) f.eyeRelief = n end, "studs, aimed (1.1)")
 		local sr = UI.Row(o)
 		UI.Button(sr, f.scope and "Full scope: on" or "Full scope: off", function()
 			if f.scope then f.scope = nil else f.scope = { zoom = { 30, 15 }, overlay = true } end

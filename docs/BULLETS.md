@@ -434,6 +434,7 @@ ads = {
 	time = 0.2,             -- seconds to aim in (coming out is a third quicker)
 	offset = Vector3.new(-0.6, 0.35, 0.3), -- the viewmodel's place aimed, by hand
 	sight = "AimAttachment", -- what on the gun to put on the line of fire
+	distance = 1.1,         -- studs from the eye the sight comes to (left out: as far off as at the hip)
 },
 ```
 
@@ -455,6 +456,10 @@ ads = {
   across, its highest point just under the middle. Put an `AimAttachment`
   on the rear sight for a clean iron sight, or set `ads.offset` to place it
   by hand.
+- **An optic from the gunsmith** (docs/ATTACHMENTS.md) is always placed by
+  its sight: the gun turned by its own axes (its `Optic` point: barrel
+  straight ahead, top up) and the sight brought to the optic's `eyeRelief`
+  in front of the eye (1.1 studs if it has none).
 
 `scope_debug` (console) says which it is doing: which animation it found
 (`Aim`, `ADS` or `ScopeIn`), whether it's going in, held or coming out, and

@@ -92,6 +92,7 @@ return {
     },
     hides = { "RearSight" },  -- the gun's own parts it hides
     -- optic: zoom = 50 (the aimed field of view), adsTime = 0.3,
+    --        eyeRelief = 1.1 (studs from the eye, aimed),
     --        scope = { ... } (a whole scope: a weapon's `scope`, picture and all)
     -- rail:  laser = { color = { 255, 40, 40 }, range = 250, width = 0.035, dot = 0.12 }
     --        flashlight = { range = 75, angle = 26, brightness = 2.8, color = { 255, 244, 228 } }
@@ -108,7 +109,9 @@ A gun without a number is not given one by `scale`.
   gun's point.
 - **An optic:** an `AimPoint` Attachment on its sight line. Aimed, the gun is
   lined up by it and not by the gun's Aim animation, which knows nothing of
-  the optic.
+  the optic: turned by the gun's own axes (its `Optic` point), so it sits
+  level with the barrel straight ahead, and the sight brought to `eyeRelief`
+  studs in front of the eye (1.1 if it has none).
 - **A laser or light:** an `Emitter` Attachment, pointing the way it shines.
 - **A keychain:** no model. Its picture goes on a card that hangs on a little
   chain and swings as the gun moves.
