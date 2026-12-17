@@ -498,7 +498,7 @@ function Leaderboard.Init()
 	}, header)
 	make("ImageLabel", {
 		Name = "Icon", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 10),
-		Size = UDim2.fromOffset(30, 30), Image = "rbxassetid://114992008048598", ScaleType = Enum.ScaleType.Fit,
+		Size = UDim2.fromOffset(30, 30), Image = "rbxassetid://139773569388926", ScaleType = Enum.ScaleType.Fit,
 	}, header)
 	headerTitle = label(header, "", {
 		Position = UDim2.fromOffset(50, 5), Size = UDim2.new(1, -230, 0, 26),

@@ -18,7 +18,7 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local ICON = "rbxassetid://114992008048598"   -- Glacier's icon (the plugin's too)
+local ICON = "rbxassetid://139773569388926"   -- Glacier's icon (the plugin's too)
 
 -- The icon's own colours: deep sea navy, ice blue.
 local BACK = Color3.fromRGB(9, 24, 34)

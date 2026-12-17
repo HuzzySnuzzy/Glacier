@@ -95,7 +95,7 @@ Hooks.Init(plugin)
 
 -- Glacier's icon: the toolbar button, the debug shortcut. (The game shows the
 -- same one on its load screen and scoreboard.)
-local GLACIER_ICON = "rbxassetid://114992008048598"
+local GLACIER_ICON = "rbxassetid://139773569388926"
 
 local toolbar = plugin:CreateToolbar("Glacier")
 local button = toolbar:CreateButton("GlacierDevTools",
