@@ -20,7 +20,7 @@ Registry.ENGINE = "Engine"
 local FALLBACK = {
 	{ name = "spawn_any", label = "Spawn (any team)", help = "A spawn point every team may use.", classes = { "BasePart" } },
 	{ name = "spawn_*", label = "Spawn", help = "Only this team spawns here.", classes = { "BasePart" } },
-	{ name = "slope", label = "Clip brush", help = "Flush collision on a wedge's slope.", classes = { "WedgePart" } },
+	{ name = "slope", label = "Clip brush", help = "Flush collision on a wedge's slope; the wedge stays as the look (anchored in play if it isn't).", classes = { "WedgePart" } },
 	{ name = "Ladder", label = "Ladder", help = "A climbable volume.", classes = { "BasePart" } },
 	{ name = "GlacierUse", label = "Usable (+use)", help = "Shows a use prompt." },
 }

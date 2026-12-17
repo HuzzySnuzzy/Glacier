@@ -78,7 +78,7 @@ return {
 	{
 		name = "slope",
 		label = "Clip brush",
-		help = "On a WedgePart: the sloped face gets flush collision, so walking and surfing slide on the true slope rather than a stepped one.",
+		help = "On a WedgePart: the sloped face gets flush collision, so walking and surfing slide on the true slope rather than a stepped one. The wedge stays as the look (no collision of its own), anchored in play if it isn't.",
 		system = "ClipBrush",
 		classes = { "WedgePart" },
 	},

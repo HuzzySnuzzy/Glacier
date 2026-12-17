@@ -1,9 +1,26 @@
--- Script: HullGenerator (child of glacier1)
+-- Script: ClipBrush (child of Glacier1)
 -- Converts parts tagged "slope" into invisible, perfectly flush OBB clip brushes.
+--
+-- The wedge stays as the LOOK: no collision of its own, the brush under its
+-- slope is what is walked on. So it is anchored here when it is loose -- a
+-- wedge put in unanchored (Studio's default) only stayed put by resting on
+-- the floor, and with its collision off it fell through the map and was
+-- gone, leaving the brush floating where it had been. One welded into
+-- something that moves is left as it is.
 
 local CollectionService = game:GetService("CollectionService")
 
+local function holdStill(wedge)
+	if not wedge:IsA("BasePart") or wedge.Anchored then return end
+	if #wedge:GetJoints() > 0 then return end
+	wedge.Anchored = true
+end
+
 local function GenerateWedgeCollision(wedge)
+	-- A copy of a map whose wedges were done already (the stored map's own
+	-- were, as it sat in Maps or a pack) brings its brush along: only kept
+	-- from falling.
+	holdStill(wedge)
 	-- Prevent duplicate generations
 	if wedge:GetAttribute("ClipBrushGenerated") then return end
 	wedge:SetAttribute("ClipBrushGenerated", true)
@@ -70,4 +87,4 @@ CollectionService:GetInstanceAddedSignal("slope"):Connect(function(obj)
 	GenerateWedgeCollision(obj)
 end)
 
-print("[HullGenerator] Clip brushes generated correctly.")
+print("[ClipBrush] Clip brushes generated correctly.")

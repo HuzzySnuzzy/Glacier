@@ -978,6 +978,9 @@ local function openDoor(d)
 	d.open = true
 	d.inst:SetAttribute("UseEnabled", false)
 	for _, rec in ipairs(d.parts) do
+		-- (A loose piece put in unanchored only rested on the floor: with no
+		-- collision it would fall out of the map and be gone next game.)
+		if not rec.part.Anchored and #rec.part:GetJoints() == 0 then rec.part.Anchored = true end
 		rec.part.CanCollide = false
 		rec.part.CanQuery = false
 		TweenService:Create(rec.part, TweenInfo.new(0.6), { Transparency = 1 }):Play()

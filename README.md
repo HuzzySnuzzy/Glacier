@@ -355,7 +355,9 @@ and wedges. Left as they are: anything unanchored, a Mover's parts,
 anything with a Humanoid or in `workspace.Vehicles`, a part in a collision
 group of its own, and anything with the attribute `KeepCollision` (on it or
 a model above it). A ramp made of a wedge needs the `slope` tag to be
-walked on.
+walked on. The wedge then stays as the look, with no collision of its own;
+one put in unanchored (Studio's default) is anchored in play, or it would
+fall out of the map, leaving only its brush.
 
 ## Regions
 
