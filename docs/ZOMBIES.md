@@ -817,6 +817,9 @@ Ctrl+Z:
   **Flip selected**: its `Outside` is set to the other side and the arrow
   turns amber (set by hand). **Auto** lets the game decide again.
   **Arrows: on/off** hides them. They are never saved or played.
+  Teleporters get theirs too: a **blue** arrow out of each camera part
+  (where the scene looks as you go) and a **green** one out of each
+  destination (the way you face arriving). Turn the part to aim it.
 - **Door here**: the same with a door's gap. Set what it costs and the
   zone it **opens** first.
 - **Wall buy here** (the gun's module name and its price), **Perk machine**

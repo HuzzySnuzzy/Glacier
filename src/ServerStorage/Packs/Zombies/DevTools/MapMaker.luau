@@ -19,7 +19,10 @@
 --                  ground there); another zombie spawn for a selected window
 --   Facing         a red arrow out of every window to the side its zombies
 --                  come from (amber: set by hand); Flip selected turns it
---                  round (the window's Outside), Auto lets the game decide
+--                  round (the window's Outside), Auto lets the game decide.
+--                  A blue one out of every teleporter camera (where the
+--                  scene looks) and a green one out of every destination
+--                  (the way you face on arriving)
 --   Clips          the selected parts made into player-only walls (keep
 --                  players in or off), NPC-only walls, or see-through ones
 --   Check          what would go wrong with the open map, each with the
@@ -607,12 +610,16 @@ local function outOf(part, spawns)
 	return autoOut(part, spawns), false
 end
 
--- THE ARROWS: one out of every window in the open map, drawn on top of
--- everything, red where the game decides, amber where it is set by hand.
+-- THE ARROWS, drawn on top of everything: one out of every window in the
+-- open map (red where the game decides, amber where it is set by hand), one
+-- out of every teleporter camera (blue: where its scene looks) and one out
+-- of every teleporter destination (green: the way you face on arriving).
 -- Not saved, not played (Archivable off); kept up to date as you move
--- windows and spawns.
+-- things about.
 local ARROW_AUTO = Color3.fromRGB(255, 70, 50)
 local ARROW_SET = Color3.fromRGB(255, 185, 40)
+local ARROW_CAMERA = Color3.fromRGB(80, 170, 255)
+local ARROW_ARRIVE = Color3.fromRGB(90, 230, 120)
 local arrows = { folder = nil, conn = nil, since = 0, byWindow = {} }
 
 local function arrowFolder()
@@ -661,15 +668,10 @@ local function makeArrow(window)
 	return p
 end
 
-local function placeArrow(p, window, out, byHand)
-	local size = window.Size
-	local cf = window.CFrame
-	local half = (math.abs(out:Dot(cf.RightVector)) * size.X + math.abs(out:Dot(cf.UpVector)) * size.Y
-		+ math.abs(out:Dot(cf.LookVector)) * size.Z) / 2
-	local len = half + 3.5
-	-- Its +Z along out: the shaft from the window's middle, the tip beyond.
-	p.CFrame = CFrame.lookAt(window.Position, window.Position - out)
-	local colour = byHand and ARROW_SET or ARROW_AUTO
+-- An arrow `len` studs long from `origin` along `dir`, its label past the tip.
+local function aimArrow(p, origin, dir, len, colour, label)
+	-- Its +Z along dir: the shaft from the origin, the tip beyond.
+	p.CFrame = CFrame.lookAt(origin, origin - dir)
 	local shaft, tip, board = p:FindFirstChild("Shaft"), p:FindFirstChild("Tip"), p:FindFirstChild("Label")
 	if shaft then
 		shaft.Height = len
@@ -681,30 +683,71 @@ local function placeArrow(p, window, out, byHand)
 		tip.Color3 = colour
 	end
 	if board then
-		board.StudsOffsetWorldSpace = out * (len + 2) + UP * 0.6
+		board.StudsOffsetWorldSpace = dir * (len + 2) + UP * 0.6
 		local text = board:FindFirstChild("Text")
 		if text then
 			text.TextColor3 = colour
-			text.Text = window.Name .. "\nzombies come from here" .. (byHand and " (set)" or "")
+			text.Text = label
 		end
 	end
+end
+
+local function placeArrow(p, window, out, byHand)
+	local size = window.Size
+	local cf = window.CFrame
+	local half = (math.abs(out:Dot(cf.RightVector)) * size.X + math.abs(out:Dot(cf.UpVector)) * size.Y
+		+ math.abs(out:Dot(cf.LookVector)) * size.Z) / 2
+	aimArrow(p, window.Position, out, half + 3.5, byHand and ARROW_SET or ARROW_AUTO,
+		window.Name .. "\nzombies come from here" .. (byHand and " (set)" or ""))
+end
+
+-- A part's CFrame, or a model's pivot, as the game reads a teleporter piece.
+local function frameOf(inst)
+	if inst:IsA("BasePart") then return inst.CFrame end
+	if inst:IsA("Model") then return inst:GetPivot() end
+	return nil
+end
+
+local function teleporterName(inst)
+	local n = inst:GetAttribute("Teleporter")
+	if type(n) == "string" and n ~= "" then return n end
+	return "Teleporter"
 end
 
 local function refreshArrows()
 	local map = Maps and Maps.Current()
 	local seen = {}
+	local function arrowFor(inst)
+		local p = arrows.byWindow[inst]
+		if not (p and p.Parent) then
+			p = makeArrow(inst)
+			arrows.byWindow[inst] = p
+		end
+		seen[inst] = true
+		return p
+	end
 	if map then
 		local spawns = spawnParts(map)
 		for _, w in ipairs(inMap(map, "ZombieWindow")) do
 			if w:IsA("BasePart") then
-				local p = arrows.byWindow[w]
-				if not (p and p.Parent) then
-					p = makeArrow(w)
-					arrows.byWindow[w] = p
-				end
 				local out, byHand = outOf(w, spawns)
-				placeArrow(p, w, out, byHand)
-				seen[w] = true
+				placeArrow(arrowFor(w), w, out, byHand)
+			end
+		end
+		-- Teleporters: where each scene's camera looks, and which way you
+		-- face on arriving -- both the piece's front (-Z), as the game reads it.
+		for _, cam in ipairs(inMap(map, "ZombieTeleportCamera")) do
+			local cf = frameOf(cam)
+			if cf then
+				aimArrow(arrowFor(cam), cf.Position, cf.LookVector, 6, ARROW_CAMERA,
+					teleporterName(cam) .. " camera\nthe scene looks this way")
+			end
+		end
+		for _, dest in ipairs(inMap(map, "ZombieTeleportDest")) do
+			local cf = frameOf(dest)
+			if cf then
+				aimArrow(arrowFor(dest), cf.Position + UP * 1.5, cf.LookVector, 4, ARROW_ARRIVE,
+					teleporterName(dest) .. " arrival\nplayers face this way")
 			end
 		end
 	end
@@ -947,7 +990,7 @@ function MapMaker.Render(body, ctx, gunNames)
 		MapMaker.ShowArrows(state.arrows)
 		ctx.rebuild()
 	end, { width = 100, active = state.arrows })
-	UI.Label(sec, "A red arrow points out of each window to the side its zombies come from (amber: set by hand). Wrong way round? Select the window and Flip it; Auto lets the game decide again.", { small = true, dim = true })
+	UI.Label(sec, "A red arrow points out of each window to the side its zombies come from (amber: set by hand). Wrong way round? Select the window and Flip it; Auto lets the game decide again. Blue: where a teleporter's camera looks. Green: the way you face arriving at its destination. Turn those parts to aim them.", { small = true, dim = true })
 	local r2 = UI.Row(sec)
 	UI.Button(r2, "Door here", function() MapMaker.Door(ctx) end, { width = 120 })
 	UI.Label(r2, "opens", { width = UDim.new(0, 44) })
