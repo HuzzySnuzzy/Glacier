@@ -29,6 +29,7 @@ menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
 
 | Setting | Default | |
 |---|---|---|
+| `sv_gunsmith` | true | the gunsmith opens on the gun in your hands (N). Off: it doesn't, the `camo` command is refused, and only a game mode changes a gun; presets still open (Zombies turns it off) |
 | `sv_attachments` | true | players change attachments. Off: only a game mode does (Zombies turns it off) |
 | `sv_camos` | true | players change camos. Off: only a game mode does |
 | `cl_lasers_others` | true | other players' and NPCs' lasers are drawn |

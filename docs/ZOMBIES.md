@@ -25,8 +25,9 @@ the map: everyone sees the Zombies lobby in place of the main menu
     get it: off a wall, out of the crate, as your starting gun, from the
     Upgrader. It is kept in your save for the whole game (docs/ATTACHMENTS.md,
     Presets). Only what is unlocked at the gun's level (docs/WEAPON_LEVELS.md)
-    and what is for you counts. Attachments still can't be changed in a game
-    (`sv_attachments 0`); this is where you set them.
+    and what is for you counts. Guns can't be changed during a game: the
+    gunsmith key (N) does nothing there (`sv_gunsmith 0`), so this is where
+    you set them.
   - **OPTIONS:** the engine's settings, opened over the lobby.
   - **LEAVE GAME.**
 - **Bottom left:** what the highlighted line does.

@@ -466,6 +466,7 @@ Define("cl_magdrop", true, FCVAR.CLIENT)                                -- guns 
 Define("cl_shells_shootable", true, FCVAR.CLIENT)                       -- rounds knock shells and dropped mags about
 Define("cl_scope_hold", true, FCVAR.CLIENT)                             -- alt fire zooms only while held (0: each press a step in, then out)
 Define("cl_ads_hold", true, FCVAR.CLIENT)                               -- aiming down the sights while alt fire is held (0: each press toggles)
+Define("sv_gunsmith", true, FCVAR.REPLICATED)                          -- the gunsmith on the gun in your hands opens (N); 0: it doesn't, and only a game mode changes guns (presets stay)
 Define("sv_attachments", true, FCVAR.REPLICATED)                       -- players change their guns' attachments (the gunsmith, N); 0: only a game mode does
 Define("sv_weapon_xp", true, FCVAR.REPLICATED)                        -- guns earn XP and levels from kills, kept in each player's save for the whole game (docs/WEAPON_LEVELS.md)
 Define("sv_weapon_xp_scale", 1, FCVAR.REPLICATED)                      -- XP a kill gives, times this (Zombies: 0.5)

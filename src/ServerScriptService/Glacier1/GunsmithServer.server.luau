@@ -105,6 +105,7 @@ function API.Set(plr, slot, attached, camo, forced)
 		camoNow = c.name
 	end
 	if not forced then
+		if (changedAttach or changedCamo) and Config.Values.sv_gunsmith == false then return nil, "Guns can't be changed here" end
 		if changedAttach and Config.Values.sv_attachments == false then return nil, "Attachments can't be changed here" end
 		if changedCamo and Config.Values.sv_camos == false then return nil, "Camos can't be changed here" end
 		-- A hidden camo (Gunsmith.Hidden) is only put on, never chosen, and

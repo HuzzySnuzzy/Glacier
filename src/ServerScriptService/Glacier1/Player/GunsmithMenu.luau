@@ -552,6 +552,9 @@ function GunsmithMenu.SetOpen(open)
 	if open == isOpen then return end
 	-- The gun in your hands needs you alive; your presets do not.
 	if open and mode == "held" and (State.dead or not State.playerBody) then return end
+	-- Closed in this game (sv_gunsmith 0, Zombies): not on the gun in your
+	-- hands -- your presets still open.
+	if open and mode == "held" and Config.sv_gunsmith == false then return end
 	if not gui then build() end
 	isOpen = open
 	gui.Enabled = open
@@ -589,6 +592,9 @@ function GunsmithMenu.Init()
 		args = {},
 		help = "open or close the gunsmith: the attachments and camo on the gun in your hands",
 		run = function()
+			if not isOpen and Config.sv_gunsmith == false then
+				return false, "the gunsmith doesn't open in this game"
+			end
 			GunsmithMenu.SetOpen(not isOpen)
 			return true
 		end,
