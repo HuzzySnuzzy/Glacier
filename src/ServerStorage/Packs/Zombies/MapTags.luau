@@ -66,7 +66,7 @@ return {
 		classes = { "BasePart", "Model" },
 		attributes = {
 			{ name = "Cost", type = "number", default = 750, help = "Points to open it." },
-			{ name = "Opens", type = "string", required = true, help = "The zone it opens (the Zone on the spawns and windows behind it)." },
+			{ name = "Opens", type = "string", required = true, help = "The zone it opens (the Zone on the spawns and windows behind it). A door between two zones names both, by a comma (Roundhouse, Yard): whichever side it is bought from, both are open." },
 		},
 	},
 	{

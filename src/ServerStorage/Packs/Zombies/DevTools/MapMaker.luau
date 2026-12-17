@@ -539,10 +539,16 @@ function MapMaker.Check(map)
 	local zones = { Start = true }
 	for _, d in ipairs(doors) do
 		local opens = tostring(d:GetAttribute("Opens") or "")
-		if opens == "" then
+		local any = false
+		for name in string.gmatch(opens, "[^,]+") do
+			name = string.gsub(name, "^%s*(.-)%s*$", "%1")
+			if name ~= "" then
+				zones[name] = true
+				any = true
+			end
+		end
+		if not any then
 			say(d.Name .. ": a door that opens no zone (Opens)", { d })
-		else
-			zones[opens] = true
 		end
 	end
 
@@ -651,8 +657,10 @@ function MapMaker.Render(body, ctx, gunNames)
 	if map then
 		local zones = { Start = true }
 		for _, d in ipairs(inMap(map, "ZombieDoor")) do
-			local o = tostring(d:GetAttribute("Opens") or "")
-			if o ~= "" then zones[o] = true end
+			for o in string.gmatch(tostring(d:GetAttribute("Opens") or ""), "[^,]+") do
+				o = string.gsub(o, "^%s*(.-)%s*$", "%1")
+				if o ~= "" then zones[o] = true end
+			end
 		end
 		local list = {}
 		for z in pairs(zones) do table.insert(list, z) end
@@ -680,6 +688,8 @@ function MapMaker.Render(body, ctx, gunNames)
 	textBox(r2, state.opens, 90, function(v) if v ~= "" then state.opens = v end end)
 	UI.Label(r2, "for", { width = UDim.new(0, 26) })
 	textBox(r2, state.doorCost, 60, function(v) state.doorCost = tonumber(v) or state.doorCost end)
+	UI.Label(sec, "A door between two areas names both, by a comma (Yard, Start): whichever side it's bought from, the area you walk into comes alive.",
+		{ small = true, dim = true })
 
 	-- ---- buying ----
 	local r3 = UI.Row(sec)

@@ -2753,7 +2753,7 @@
    },
    "attributes": {
     "Cost": 750,
-    "Opens": "Platform"
+    "Opens": "Platform, Start"
    },
    "children": [
     {
@@ -2890,7 +2890,7 @@
    },
    "attributes": {
     "Cost": 750,
-    "Opens": "Yard"
+    "Opens": "Yard, Start"
    },
    "children": [
     {
@@ -9084,14 +9084,14 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     12,
+     11,
      9,
      10
     ],
     "CFrame": {
      "CFrame": {
       "position": [
-       88,
+       88.5,
        4.5,
        -62
       ],
@@ -10858,7 +10858,7 @@
    },
    "attributes": {
     "Cost": 1000,
-    "Opens": "Roundhouse"
+    "Opens": "Roundhouse, Platform"
    },
    "children": [
     {
@@ -10995,7 +10995,7 @@
    },
    "attributes": {
     "Cost": 1000,
-    "Opens": "Roundhouse"
+    "Opens": "Roundhouse, Yard"
    },
    "children": [
     {
@@ -11132,7 +11132,7 @@
    },
    "attributes": {
     "Cost": 1250,
-    "Opens": "Lake"
+    "Opens": "Lake, Platform"
    },
    "children": [
     {

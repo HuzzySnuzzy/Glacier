@@ -422,7 +422,23 @@ local function visible(instance, eye, position)
 	local distance = delta.Magnitude
 	if distance < 1e-3 then return true end
 
+	-- An INVISIBLE blocker is not a wall to reach past: a clip that keeps
+	-- NPCs or players out (NPCClip, PlayerOnlyClip, a PlayerClip brush), or
+	-- any part you cannot see. One built round a thing to keep zombies off
+	-- it -- the Depot's power switch -- hid it from the use key from every
+	-- side but straight on. Looked past, a few deep.
 	local hit = workspace:Raycast(eye, delta, losParams)
+	for _ = 1, 4 do
+		local part = hit and hit.Instance
+		if not (part and part:IsA("BasePart")) then break end
+		local seeThrough = part.Transparency >= 0.99
+			or CollectionService:HasTag(part, "NPCClip") or CollectionService:HasTag(part, "PlayerOnlyClip")
+			or part:GetAttribute("PlayerClip") == true
+		if not seeThrough then break end
+		table.insert(ignore, part)
+		losParams.FilterDescendantsInstances = ignore
+		hit = workspace:Raycast(eye, delta, losParams)
+	end
 	-- Short of the surface by a margin: the cast is aimed at the CENTRE of the
 	-- thing, so its own near face would otherwise count as a wall for anything
 	-- the filter missed.

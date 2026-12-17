@@ -802,7 +802,7 @@ these tags with its attributes (the pack's `MapTags`):
 | `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; with a `Window`, then to that window; without, straight for you) |
 | `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside. A player clip | `Boards` (6), `Style` (empty: boards; `Wall`: chunks of the wall), `Zone` |
 | `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost`, `UpgradedAmmoCost` (ammo for it upgraded; else `sv_zombies_upgraded_ammo_cost`) |
-| `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it) |
+| `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it; a door between two zones names both, by a comma) |
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
 | `ZombiePower` | the power switch | `Grid` (an engine power grid to turn on with it) |
 | `ZombieLight` | lights that come on with the power | |
@@ -818,7 +818,12 @@ these tags with its attributes (the pack's `MapTags`):
 
 **Zones** tie it together. Everything starts in `Start`. A door's `Opens`
 names another zone, and that zone's spawns join in once the door is
-bought. Leave a few studs of floor clear on both sides of a window: zombies
+bought. **A door between two zones names both** (`Roundhouse, Yard`): on a
+loop, a door can be reached from either side, and one naming only the far
+zone, bought from behind, opened the zone you were already in -- the one
+you walked into stayed dead. The first named is the one messages use. An
+invisible blocker (`NPCClip`, `PlayerOnlyClip`, any part you can't see)
+round something usable doesn't stop the use key reaching it. Leave a few studs of floor clear on both sides of a window: zombies
 stand outside it to tear the boards and land inside it when they climb in.
 
 **Zombies_Depot** is a rail freight depot at night, built as a loop: the

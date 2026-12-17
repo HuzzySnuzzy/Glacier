@@ -949,11 +949,22 @@ local function setupWallBuy(inst)
 	return wb
 end
 
+-- A DOOR opens its Opens: one zone, or several by commas -- a door between
+-- two zones names both ("Roundhouse, Yard"), so whichever side it is
+-- bought from, the area you walk into comes alive (named alone, bought
+-- from behind, it opened the zone you were already in). The first is the
+-- one messages name.
 local function setupDoor(inst)
+	local zones = {}
+	for name in string.gmatch(tostring(inst:GetAttribute("Opens") or ""), "[^,]+") do
+		name = string.gsub(name, "^%s*(.-)%s*$", "%1")
+		if name ~= "" then table.insert(zones, name) end
+	end
 	local d = {
 		inst = inst,
 		cost = math.max(math.floor(tonumber(inst:GetAttribute("Cost")) or 750), 0),
-		opens = tostring(inst:GetAttribute("Opens") or ""),
+		opens = zones[1] or "",
+		zones = zones,
 		parts = {},
 	}
 	for _, p in ipairs(partsOf(inst)) do
@@ -971,7 +982,7 @@ local function openDoor(d)
 		rec.part.CanQuery = false
 		TweenService:Create(rec.part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
 	end
-	if d.opens ~= "" then m.zones[d.opens] = true end
+	for _, zone in ipairs(d.zones) do m.zones[zone] = true end
 	-- (Routes the companion worked out are worked out again: THE COMPANION.)
 	m.opened = (m.opened or 0) + 1
 	sound(SOUND.door, centreOf(d.inst))

@@ -322,8 +322,8 @@ window("GateSouth_1", "x", 20, -14, "Start", 1)
 window("GateSouth_2", "x", 20, 14, "Start", 1)
 window("GateWest", "z", -30, 15, "Start", -1)
 window("GateEast", "z", 30, 15, "Start", 1)
-door("Platform", "z", -30, -4, 750, "Platform")
-door("Yard", "z", 30, -4, 750, "Yard")
+door("Platform", "z", -30, -4, 750, "Platform, Start")
+door("Yard", "z", 30, -4, 750, "Yard, Start")
 for i, (x, z) in enumerate(((-8, -4), (8, -4), (-8, 6), (8, 6)), start=1):
     part("PlayerSpawn%d" % i, (x, 0.5, z), (4, 1, 4), [0.8627, 0.4706, 0.1569], "Concrete", tags=["spawn_any"])
 wall_buy("USP", "USP", 500, (-12, 4.5, -19.35), "Back")
@@ -390,7 +390,8 @@ npc_clip("Drums", (42, 2, 4), (5, 4, 5))
 # The signal box: the power switch on its west face.
 part("Yard_SignalBox", (88, 4.5, -62), (10, 9, 8), [0.2902, 0.2627, 0.2235], "WoodPlanks")
 part("Yard_SignalBoxRoof", (88, 9.25, -62), (11, 0.5, 9), [0.1765, 0.1608, 0.1412], "Metal")
-npc_clip("SignalBox", (88, 4.5, -62), (12, 9, 10))
+# Clear of the power switch on its west face (x 82.4-83).
+npc_clip("SignalBox", (88.5, 4.5, -62), (11, 9, 10))
 part("PowerSwitch", (82.7, 4, -62), (0.6, 3, 2), [0.902, 0.7451, 0.1569], "SmoothPlastic", tags=["ZombiePower"],
      children=[sign("Left", "POWER", 30, (0.1, 0.1, 0.1))])
 perk("ironhide", (93, 3.5, -32), "Left")
@@ -421,9 +422,11 @@ part("Hall_Roof", (0, 16.5, -55), (61, 1, 71), [0.2627, 0.2549, 0.2431], "Concre
 wall("Hall_North", "x", -90, -30, 30, 16, [(0, DOOR_W, DOOR_TOP)], BRICK, "Brick")
 window("HallWest", "z", -30, -80, "Roundhouse", -1)
 window("HallEast", "z", 30, -80, "Roundhouse", 1)
-door("PlatformHall", "z", -30, -45, 1000, "Roundhouse")
-door("YardHall", "z", 30, -45, 1000, "Roundhouse")
-door("Lake", "x", -90, 0, 1250, "Lake")
+# Each between two zones names both, so the one you walk into comes alive
+# whichever side you buy it from.
+door("PlatformHall", "z", -30, -45, 1000, "Roundhouse, Platform")
+door("YardHall", "z", 30, -45, 1000, "Roundhouse, Yard")
+door("Lake", "x", -90, 0, 1250, "Lake, Platform")
 part("Hall_Turntable", (0, 0.06, -55), (22, 0.1, 22), [0.2353, 0.2353, 0.2471], "DiamondPlate", **DECOR)
 part("Hall_Rail1", (-2.5, 0.12, -55), (0.5, 0.06, 22), [0.45, 0.42, 0.38], "Metal", **DECOR)
 part("Hall_Rail2", (2.5, 0.12, -55), (0.5, 0.06, 22), [0.45, 0.42, 0.38], "Metal", **DECOR)
