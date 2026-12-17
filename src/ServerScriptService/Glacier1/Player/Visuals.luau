@@ -1882,9 +1882,27 @@ local function pointOf(inst)
 	return nil
 end
 
+-- What aiming looks for on a gun -- its sight, muzzle and own Optic point --
+-- found once per gun model rather than searched for through every part
+-- (and every camo texture) each frame you aim. [weapon] = { [what] = inst | false }
+local adsFound = setmetatable({}, { __mode = "k" })
+local function adsLookup(weapon, what, find)
+	local got = adsFound[weapon]
+	if not got then
+		got = {}
+		adsFound[weapon] = got
+	end
+	local v = got[what]
+	if v == nil or (v and not v.Parent) then
+		v = find() or false
+		got[what] = v
+	end
+	return v or nil
+end
+
 -- The gun's own axes, from its Optic point (down the barrel, top up), not
 -- one inside an attachment's piece.
-local function gunAxes(weapon)
+local function gunOptic(weapon)
 	for _, d in ipairs(weapon:GetDescendants()) do
 		if d:IsA("Attachment") and d.Name == "Optic" then
 			local inside = false
@@ -1893,10 +1911,14 @@ local function gunAxes(weapon)
 				if string.sub(node.Name, 1, 9) == "Gunsmith_" then inside = true break end
 				node = node.Parent
 			end
-			if not inside then return d.WorldCFrame end
+			if not inside then return d end
 		end
 	end
 	return nil
+end
+local function gunAxes(weapon)
+	local optic = adsLookup(weapon, "optic", function() return gunOptic(weapon) end)
+	return optic and optic.WorldCFrame or nil
 end
 
 local function adsPlace(vm, desired, amount, spec)
@@ -1905,12 +1927,14 @@ local function adsPlace(vm, desired, amount, spec)
 	end
 	local weapon = vm:FindFirstChild("LocalWeapon")
 	if not weapon then return desired end
-	local sight = nil
-	for _, name in ipairs(spec.sight and { spec.sight } or SIGHT_NAMES) do
-		local found = weapon:FindFirstChild(name, true)
-		if found and pointOf(found) then sight = found break end
-	end
-	local muzzle = weapon:FindFirstChild("MuzzleAttachment", true)
+	local sight = adsLookup(weapon, "sight:" .. tostring(spec.sight), function()
+		for _, name in ipairs(spec.sight and { spec.sight } or SIGHT_NAMES) do
+			local found = weapon:FindFirstChild(name, true)
+			if found and pointOf(found) then return found end
+		end
+		return nil
+	end)
+	local muzzle = adsLookup(weapon, "muzzle", function() return weapon:FindFirstChild("MuzzleAttachment", true) end)
 	if not (sight or muzzle) then return desired end
 	local pivot = vm:GetPivot()
 	local camCF0 = cam.CFrame

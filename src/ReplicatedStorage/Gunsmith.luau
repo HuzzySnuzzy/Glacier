@@ -202,6 +202,9 @@ function Gunsmith.Camos()
 				name = mod.Name,
 				label = type(def.name) == "string" and def.name ~= "" and def.name or mod.Name,
 				def = def,
+				-- Gunsmith.Camo's cache keeps it while this is still there;
+				-- without it every lookup listed and sorted every camo again.
+				module = mod,
 			})
 		end
 	end

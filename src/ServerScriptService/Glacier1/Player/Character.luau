@@ -92,6 +92,56 @@
 	-- included. While a viewmodel is on screen they give way to its hands;
 	-- with the viewmodel set to "World only", the body holds the weapon in
 	-- view instead.
+	-- What each part of the body is, worked out when the body changes (a
+	-- gun put in its hands, a hat on) rather than every frame: a camo puts
+	-- up to six textures on every part of a gun, and walking all of them --
+	-- and up each one's ancestors -- every frame was most of a frame's work.
+	-- The body is looked over again twice a second all the same (a gun
+	-- marked held after it arrived), and only written when what is shown
+	-- changes.
+	local seenBody = { puppet = nil, dirty = true, conns = {}, list = nil, effects = nil, key = nil, at = 0 }
+	local RELOOK_EVERY = 0.5
+
+	local function watchBody(puppet)
+		for _, c in ipairs(seenBody.conns) do c:Disconnect() end
+		seenBody.conns = {
+			puppet.DescendantAdded:Connect(function() seenBody.dirty = true end),
+			puppet.DescendantRemoving:Connect(function() seenBody.dirty = true end),
+		}
+		seenBody.puppet = puppet
+		seenBody.dirty = true
+	end
+
+	local function lookOver(puppet)
+		local list, effects = {}, {}
+		for _, child in ipairs(puppet:GetDescendants()) do
+			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
+				local role
+				if child:FindFirstAncestorOfClass("Accessory") then
+					role = "hat"
+				elseif heldByPuppet(child, puppet) or ARM_PARTS[child.Name] then
+					role = "arm"
+				elseif LEG_PARTS[child.Name] then
+					role = "leg"
+				else
+					role = "core"   -- head, torso
+				end
+				table.insert(list, { child, role })
+			elseif child:IsA("Decal") and child.Name == "face" then
+				table.insert(list, { child, "face" })
+			elseif child:IsA("Decal") then
+				-- A decal or texture (a camo's on the gun in its hands, a
+				-- shirt's logo) is hidden with its part: it has its own
+				-- modifier, and stays drawn when only the part's is set. Its
+				-- part comes before it in the list, so is already set.
+				table.insert(list, { child, "decal" })
+			elseif LocalHide.IsEffect(child) then
+				table.insert(effects, child)
+			end
+		end
+		seenBody.list, seenBody.effects = list, effects
+	end
+
 	function Character.UpdateVisibility()
 		local puppet = State.playerPuppet
 		if not puppet then return end
@@ -113,41 +163,41 @@
 		-- updateSelfFade): this much, on everything drawn.
 		local fade = (State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true)
 			and (tonumber(State.selfFade) or 0) or 0
+		fade = math.floor(fade * 50 + 0.5) / 50   -- in steps too small to see
 
-		for _, child in ipairs(puppet:GetDescendants()) do
-			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
-				local visible
-				if whole then
-					visible = true
-				elseif child:FindFirstAncestorOfClass("Accessory") then
-					visible = false
-				elseif heldByPuppet(child, puppet) then
-					visible = showArms
-				elseif ARM_PARTS[child.Name] then
-					visible = showArms
-				elseif LEG_PARTS[child.Name] then
-					visible = showLegs
+		if seenBody.puppet ~= puppet then watchBody(puppet) end
+		local now = os.clock()
+		local relook = seenBody.dirty or not seenBody.list or now >= seenBody.at
+		if relook then
+			seenBody.dirty = false
+			seenBody.at = now + RELOOK_EVERY
+			lookOver(puppet)
+		end
+		local key = (whole and "w" or "-") .. (showArms and "a" or "-") .. (showLegs and "l" or "-") .. fade
+		if relook or key ~= seenBody.key then
+			seenBody.key = key
+			local shown = whole and fade or 0
+			local show = { hat = whole, arm = whole or showArms, leg = whole or showLegs, core = whole }
+			for _, e in ipairs(seenBody.list) do
+				local inst, role = e[1], e[2]
+				if role == "face" then
+					inst.LocalTransparencyModifier = whole and fade or 1
+				elseif role == "decal" then
+					local part = inst.Parent
+					if part and part:IsA("BasePart") then
+						inst.LocalTransparencyModifier = part.LocalTransparencyModifier
+					end
 				else
-					visible = false   -- head, torso
+					inst.LocalTransparencyModifier = show[role] and shown or 1
 				end
-				child.LocalTransparencyModifier = visible and (whole and fade or 0) or 1
-			elseif child:IsA("Decal") and child.Name == "face" then
-				child.LocalTransparencyModifier = whole and fade or 1
-			elseif child:IsA("Decal") then
-				-- A decal or texture (a camo's on the gun in its hands, a
-				-- shirt's logo) is hidden with its part: it has its own
-				-- modifier, and stays drawn when only the part's is set. Its
-				-- part comes before it in the list, so is already set.
-				local part = child.Parent
-				if part and part:IsA("BasePart") then
-					child.LocalTransparencyModifier = part.LocalTransparencyModifier
-				end
-			elseif LocalHide.IsEffect(child) then
-				-- A trail, particles, a beam, a GUI, fire: hidden with the
-				-- part it hangs from (Player/LocalHide) -- the knife's trail
-				-- and a gun's own effects were drawn off your hidden body too.
-				LocalHide.WithPart(child)
 			end
+		end
+		-- A trail, particles, a beam, a GUI, fire: hidden with the part it
+		-- hangs from (Player/LocalHide) -- the knife's trail and a gun's own
+		-- effects were drawn off your hidden body too. Every frame: few, and
+		-- the server may turn one back on.
+		for _, effect in ipairs(seenBody.effects) do
+			LocalHide.WithPart(effect)
 		end
 	end
 
