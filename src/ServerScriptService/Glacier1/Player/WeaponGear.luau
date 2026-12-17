@@ -341,6 +341,25 @@ local function stepCamos()
 				if s < 0.05 then s = 0.6 end
 				part.Color = Color3.fromHSV((h + t * c.def.hue) % 1, s, math.max(v, 0.4))
 			end
+			-- A mesh wearing it by its UVs: a flipbook's frame as its
+			-- texture; a SpecialMesh's tint round the rainbow.
+			if c and part:GetAttribute("CamoMesh") then
+				local mesh, prop = Gunsmith.MeshOf(part)
+				local def = c.def
+				if mesh and type(def.frames) == "table" and #def.frames > 1 then
+					local i = math.floor(t * (tonumber(def.fps) or 10)) % #def.frames + 1
+					local frame = def.frames[i]
+					if type(frame) == "string" and mesh[prop] ~= frame then
+						pcall(function() mesh[prop] = frame end)
+					end
+				end
+				if mesh and mesh:IsA("SpecialMesh") and (tonumber(def.hue) or 0) ~= 0 then
+					local h, s, v = Gunsmith.Colour(def.color, Color3.new(1, 0.4, 0.4)):ToHSV()
+					if s < 0.05 then s = 0.6 end
+					local col = Color3.fromHSV((h + t * def.hue) % 1, s, v)
+					mesh.VertexColor = Vector3.new(col.R, col.G, col.B)
+				end
+			end
 		end
 	end
 end

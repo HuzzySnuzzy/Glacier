@@ -172,7 +172,7 @@ return {
     color = { 255, 255, 255 }, transparency = 0, -- its tint
     partColor = { 40, 40, 40 },                 -- the gun under it, recoloured
     material = "Metal",
-    meshTexture = false,  -- true: a MeshPart's own TextureID (its UVs) instead of a tiled picture
+    meshTexture = false,  -- on a mesh, tiled onto each side instead of by its UVs (the default)
     -- MOVING (any of these): the same on every screen
     scroll = { 0.5, 0 },                         -- studs a second, across and down
     frames = { "rbxassetid://...", "rbxassetid://..." }, fps = 12,   -- a flipbook
@@ -181,8 +181,16 @@ return {
 }
 ```
 
-The picture goes on every face of every part as a Texture. A MeshPart gets
-it projected per face unless `meshTexture` is set.
+**On a plain part** the picture goes on every side as a tiled Texture.
+
+**On a mesh** (a MeshPart, or a Part with a SpecialMesh) the camo takes the
+place of the mesh's own look: its SurfaceAppearance and its texture, which
+would otherwise hide the camo's colour and material, are taken off. Its
+picture goes on by the mesh's own UVs, as its texture, and a flipbook swaps
+its frames there. It is tiled onto each side instead when the camo scrolls,
+pulses, or goes round the rainbow on a MeshPart (only a tiled picture can),
+or with `meshTexture = false`. A SpecialMesh takes the camo's tint; a
+MeshPart's own texture can't be tinted.
 
 ## Unlocked by level
 

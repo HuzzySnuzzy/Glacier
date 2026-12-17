@@ -492,8 +492,37 @@ end
 
 local FACES = Enum.NormalId:GetEnumItems()
 
+-- A MESH (a MeshPart, or a Part with a SpecialMesh of a file): its texture,
+-- which is over its colour and material -- and a MeshPart's
+-- SurfaceAppearance, over all of it.
+local function meshOf(part)
+	if part:IsA("MeshPart") then return part, "TextureID" end
+	local special = part:FindFirstChildWhichIsA("SpecialMesh")
+	if special and special.MeshType == Enum.MeshType.FileMesh then return special, "TextureId" end
+	return nil
+end
+Gunsmith.MeshOf = meshOf
+
+-- A mesh's own look off, so a camo's colour, material and picture show.
+local function bareMesh(part)
+	local mesh, prop = meshOf(part)
+	if not mesh then return end
+	for _, sa in ipairs(part:GetChildren()) do
+		if sa:IsA("SurfaceAppearance") then sa:Destroy() end
+	end
+	pcall(function() mesh[prop] = "" end)
+end
+
 -- A camo on every part of a model (its parts marked NoCamo, and parts
 -- that are not seen, left bare).
+--
+-- ON A MESH the camo takes the place of its own look (its SurfaceAppearance
+-- and texture, which would hide a colour or a material). A picture goes on
+-- by the mesh's own UVs -- its texture -- unless the camo moves in a way
+-- only a tiled picture can (it scrolls, pulses, or turns round the rainbow
+-- on a MeshPart) or says meshTexture = false: then it is tiled onto each
+-- side of it, as on a plain part. A Part's SpecialMesh takes the camo's
+-- tint too (VertexColor).
 function Gunsmith.ApplyCamo(model, camoName)
 	local c = Gunsmith.Camo(camoName)
 	if not (model and c) then return false end
@@ -505,18 +534,31 @@ function Gunsmith.ApplyCamo(model, camoName)
 	local tint = colourOf(def.color, Color3.new(1, 1, 1))
 	local partColour = colourOf(def.partColor, nil)
 	local material = type(def.material) == "string" and Enum.Material[def.material] or nil
+	local hue = (tonumber(def.hue) or 0) ~= 0
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and d.Transparency < 0.95 and not bareOf(d, model) then
+			local mesh, prop = meshOf(d)
+			if mesh then bareMesh(d) end
 			if material then pcall(function() d.Material = material end) end
 			if partColour then d.Color = partColour end
-			if (tonumber(def.hue) or 0) ~= 0 and not texture then
+			if hue and not texture then
 				d:SetAttribute("CamoColor", d.Color)
 				d:SetAttribute("Camo", c.name)
 				d:AddTag(Gunsmith.CAMO_PART_TAG)
 			end
+			-- By its UVs: a still picture, or a flipbook.
+			local byUV = mesh and texture and def.meshTexture ~= false
+				and type(def.scroll) ~= "table" and type(def.pulse) ~= "table"
+				and not (hue and d:IsA("MeshPart"))
 			if texture then
-				if d:IsA("MeshPart") and def.meshTexture == true then
-					pcall(function() d.TextureID = texture end)
+				if byUV then
+					pcall(function() mesh[prop] = texture end)
+					if mesh:IsA("SpecialMesh") then mesh.VertexColor = Vector3.new(tint.R, tint.G, tint.B) end
+					if moves then
+						d:SetAttribute("Camo", c.name)
+						d:SetAttribute("CamoMesh", true)
+						d:AddTag(Gunsmith.CAMO_PART_TAG)
+					end
 				else
 					for _, face in ipairs(FACES) do
 						local t = Instance.new("Texture")

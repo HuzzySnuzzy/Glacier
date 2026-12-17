@@ -271,14 +271,34 @@ local function applyCamo(model, def)
 	local partColour = colourOf(def.partColor, nil)
 	local material = nil
 	if type(def.material) == "string" then pcall(function() material = Enum.Material[def.material] end) end
+	local hue = (tonumber(def.hue) or 0) ~= 0
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and d.Transparency < 0.95 and d:GetAttribute("NoCamo") == nil then
+			-- A mesh's own look off (as the game does: Gunsmith.ApplyCamo).
+			local mesh, prop = nil, nil
+			if d:IsA("MeshPart") then
+				mesh, prop = d, "TextureID"
+			else
+				local special = d:FindFirstChildWhichIsA("SpecialMesh")
+				if special and special.MeshType == Enum.MeshType.FileMesh then mesh, prop = special, "TextureId" end
+			end
+			if mesh then
+				for _, sa in ipairs(d:GetChildren()) do
+					if sa:IsA("SurfaceAppearance") then sa:Destroy() end
+				end
+				pcall(function() mesh[prop] = "" end)
+			end
 			if material then pcall(function() d.Material = material end) end
 			if partColour then d.Color = partColour end
 			d:SetAttribute("CamoHueBase", d.Color)
+			local byUV = mesh and texture and def.meshTexture ~= false
+				and type(def.scroll) ~= "table" and type(def.pulse) ~= "table"
+				and not (hue and d:IsA("MeshPart"))
 			if texture then
-				if d:IsA("MeshPart") and def.meshTexture == true then
-					pcall(function() d.TextureID = texture end)
+				if byUV then
+					pcall(function() mesh[prop] = texture end)
+					if mesh:IsA("SpecialMesh") then mesh.VertexColor = Vector3.new(tint.R, tint.G, tint.B) end
+					d:SetAttribute("CamoMesh", true)
 				else
 					for _, face in ipairs(FACES) do
 						local t = Instance.new("Texture")
@@ -424,6 +444,19 @@ local function animate()
 					local lo, hi = tonumber(def.pulse.min) or 0, tonumber(def.pulse.max) or 0.6
 					local k = 0.5 + 0.5 * math.sin(t * (tonumber(def.pulse.speed) or 1) * math.pi * 2)
 					d.Transparency = lo + (hi - lo) * k
+				end
+			elseif d:IsA("BasePart") and d:GetAttribute("CamoMesh") then
+				-- A mesh wearing it by its UVs: a flipbook's frame as its texture.
+				if type(def.frames) == "table" and #def.frames > 1 then
+					local i = math.floor(t * (tonumber(def.fps) or 10)) % #def.frames + 1
+					local f = def.frames[i]
+					if type(f) == "string" then
+						if string.match(f, "^%d+$") then f = "rbxassetid://" .. f end
+						local special = d:FindFirstChildWhichIsA("SpecialMesh")
+						pcall(function()
+							if d:IsA("MeshPart") then d.TextureID = f elseif special then special.TextureId = f end
+						end)
+					end
 				end
 			elseif d:IsA("BasePart") and hue ~= 0 and not (type(def.texture) == "string" and def.texture ~= "") then
 				local base = d:GetAttribute("CamoHueBase")
@@ -1177,10 +1210,13 @@ local function camoForm(body, ctx, f)
 		end, { active = f.material == mat })
 	end
 	local mr = UI.Row(sec)
-	UI.Button(mr, f.meshTexture and "Meshes: own texture" or "Meshes: tiled", function()
-		f.meshTexture = not f.meshTexture or nil
+	UI.Button(mr, f.meshTexture == false and "Meshes: tiled" or "Meshes: by their UVs", function()
+		if f.meshTexture == false then f.meshTexture = nil else f.meshTexture = false end
 		changed(ctx)
-	end, { width = 140, active = f.meshTexture == true })
+	end, { width = 150, active = f.meshTexture ~= false })
+	UI.Label(sec, "On a mesh the camo takes the place of its own look (its texture and SurfaceAppearance). Its picture goes "
+		.. "on by the mesh's UVs; tiled onto each side instead when it scrolls, pulses or goes round the rainbow, or "
+		.. "with Meshes: tiled.", { dim = true, small = true })
 
 	local mv = UI.Section(body, "How it moves", false)
 	UI.Label(mv, "Any of these makes it move, on every screen. Leave them blank for a still camo.", { dim = true, small = true })
