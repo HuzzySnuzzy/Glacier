@@ -4282,6 +4282,8 @@ local function onKilled(victim, attacker, group)
 		local deadAt = zombieAt(victim)
 		if m.quest then m.quest:OnZombieKilled(deadAt) end
 		m.zombies[victim] = nil
+		-- The last zombie's glow goes with it: the corpse doesn't glow.
+		if victim:FindFirstChild("LastZombie") then victim.LastZombie:Destroy() end
 		m.left = math.max(m.left - 1, 0)
 		local killer = crewOf(attacker)
 		-- A power-up now and then, from a kill by a player or the companion.

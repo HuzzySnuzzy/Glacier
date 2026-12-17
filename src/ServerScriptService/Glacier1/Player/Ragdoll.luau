@@ -463,8 +463,11 @@ function Ragdoll.Become(original, info, opts)
 	if not ok or not clone then return nil end
 	clone.Name = original.Name .. "_Ragdoll"
 
+	-- No scripts or animators, and no Highlight: a glow on the living body
+	-- (Zombies' last zombie, a teammate's outline) is not the corpse's.
 	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Animator") or d:IsA("AnimationController") then
+		if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Animator") or d:IsA("AnimationController")
+			or d:IsA("Highlight") then
 			d:Destroy()
 		end
 	end
