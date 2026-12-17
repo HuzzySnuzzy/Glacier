@@ -431,7 +431,7 @@ function Knife.Update(dt)
 	if own then
 		local hide = State.isThirdPerson and 0 or 1
 		for _, d in ipairs(own:GetDescendants()) do
-			if d:IsA("BasePart") then d.LocalTransparencyModifier = hide end
+			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = hide end
 		end
 		if own:IsA("BasePart") then own.LocalTransparencyModifier = hide end
 	end

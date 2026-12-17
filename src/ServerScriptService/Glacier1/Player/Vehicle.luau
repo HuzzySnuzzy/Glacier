@@ -1540,7 +1540,8 @@ local function setViewmodelHidden(hidden)
 	local vm = State.viewmodel
 	if not vm then return end
 	for _, part in ipairs(vm:GetDescendants()) do
-		if part:IsA("BasePart") then
+		-- Decals and textures too (a camo's): they have their own modifier.
+		if part:IsA("BasePart") or part:IsA("Decal") then
 			part.LocalTransparencyModifier = hidden and 1 or 0
 		end
 	end

@@ -132,6 +132,15 @@
 				child.LocalTransparencyModifier = visible and (whole and fade or 0) or 1
 			elseif child:IsA("Decal") and child.Name == "face" then
 				child.LocalTransparencyModifier = whole and fade or 1
+			elseif child:IsA("Decal") then
+				-- A decal or texture (a camo's on the gun in its hands, a
+				-- shirt's logo) is hidden with its part: it has its own
+				-- modifier, and stays drawn when only the part's is set. Its
+				-- part comes before it in the list, so is already set.
+				local part = child.Parent
+				if part and part:IsA("BasePart") then
+					child.LocalTransparencyModifier = part.LocalTransparencyModifier
+				end
 			end
 		end
 	end
