@@ -51,7 +51,7 @@
 --       pulse = { speed = 1, min = 0, max = 0.6 },     -- the picture fading in and out
 --   }
 --
--- A part (or a model, and all in it) with a NoCamo attribute is left bare:
+-- A part (or a model, and all in it) tagged camo_ignored -- or glass -- is left bare:
 -- a lens, a laser's glass.
 --
 -- THE GUN THEY MAKE: a derived weapon (ItemRegistry.Derive), named
@@ -481,14 +481,45 @@ local function weld(p0, p1)
 	return w
 end
 
-local function bareOf(inst, model)
-	local node = inst
-	while node and node ~= model.Parent do
-		if node:GetAttribute("NoCamo") ~= nil then return true end
-		node = node.Parent
+-- GLASS: a lens, a reticle, a glowing dot -- what a camo leaves bare. By
+-- its look (Glass, ForceField or Neon; see-through) or its name (glass,
+-- lens, reticle).
+local GLASS_WORDS = { "glass", "lens", "reticle", "reticule" }
+function Gunsmith.IsGlass(part)
+	if not (typeof(part) == "Instance" and part:IsA("BasePart")) then return false end
+	local m = part.Material
+	if m == Enum.Material.Glass or m == Enum.Material.ForceField or m == Enum.Material.Neon then return true end
+	if part.Transparency > 0.05 then return true end
+	local name = string.lower(part.Name)
+	for _, w in ipairs(GLASS_WORDS) do
+		if string.find(name, w, 1, true) then return true end
 	end
 	return false
 end
+
+-- WHICH PARTS TAKE A CAMO. The nearest that says, from the part up through
+-- the models it is in: tagged camo_ignored (or NoCamo = true) is left bare;
+-- NoCamo = false takes the camo (over looking like glass, or a model of it
+-- tagged). Nothing says: glass is left bare, the rest takes it. Dev Tools'
+-- Gunsmith tab sets these, part by part.
+Gunsmith.IGNORE_TAG = "camo_ignored"
+local function camoSay(node)
+	if node:HasTag(Gunsmith.IGNORE_TAG) then return true end
+	local say = node:GetAttribute("NoCamo")
+	if say ~= nil then return say ~= false end
+	return nil
+end
+function Gunsmith.CamoIgnores(inst, model)
+	local stop = model and model.Parent or nil
+	local node = inst
+	while node and node ~= stop do
+		local say = camoSay(node)
+		if say ~= nil then return say end
+		node = node.Parent
+	end
+	return Gunsmith.IsGlass(inst)
+end
+local bareOf = Gunsmith.CamoIgnores
 
 local FACES = Enum.NormalId:GetEnumItems()
 

@@ -115,7 +115,7 @@ A gun without a number is not given one by `scale`.
 - **A laser or light:** an `Emitter` Attachment, pointing the way it shines.
 - **A keychain:** no model. Its picture goes on a card that hangs on a little
   chain and swings as the gun moves.
-- A part with a **NoCamo** attribute (a lens) is left bare under a camo.
+- Glass is left bare under a camo by itself (below, Which parts take a camo).
 
 ## In Dev Tools
 
@@ -191,6 +191,28 @@ its frames there. It is tiled onto each side instead when the camo scrolls,
 pulses, or goes round the rainbow on a MeshPart (only a tiled picture can),
 or with `meshTexture = false`. A SpecialMesh takes the camo's tint; a
 MeshPart's own texture can't be tinted.
+
+### Which parts take a camo
+
+Every part of the gun and its attachments takes the camo, except:
+
+- **glass**: a part of Glass, ForceField or Neon, one that is see-through,
+  or one named with glass, lens or reticle (a scope's lens, a red dot's
+  reticle, a glowing dot);
+- **a part tagged `camo_ignored`** (a Roblox tag; on a model, everything in
+  it).
+
+The nearest say wins, from the part up through the models it is in. The
+`NoCamo` attribute says it too: `true` leaves it bare, and `false` makes it
+take the camo even when it looks like glass or a model it is in is tagged.
+
+**In Dev Tools** (Gunsmith tab), **Which parts take a camo** lists every
+part of the gun under Preview on (on a camo's page) or of the attachment's
+model (on an attachment's page). Each shows whether it takes the camo and
+why. Click a name to select it. **Camo it** / **Leave bare** writes the
+part's own say. **Selected: leave bare** / **Selected: camo** do it for
+whatever is selected, and **Back to auto** clears them all. The preview
+shows the result.
 
 ## Unlocked by level
 

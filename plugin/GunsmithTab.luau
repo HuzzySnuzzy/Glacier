@@ -262,6 +262,57 @@ end
 
 local FACES = Enum.NormalId:GetEnumItems()
 
+-- Which parts take a camo: the game's rule (Gunsmith.CamoIgnores), here.
+local CollectionService = game:GetService("CollectionService")
+local IGNORE_TAG = "camo_ignored"
+local GLASS_WORDS = { "glass", "lens", "reticle", "reticule" }
+
+local function looksGlass(part)
+	local m = part.Material
+	if m == Enum.Material.Glass or m == Enum.Material.ForceField or m == Enum.Material.Neon then return true end
+	if part.Transparency > 0.05 then return true end
+	local name = string.lower(part.Name)
+	for _, w in ipairs(GLASS_WORDS) do
+		if string.find(name, w, 1, true) then return true end
+	end
+	return false
+end
+
+local function sayOf(node)
+	if CollectionService:HasTag(node, IGNORE_TAG) then return true end
+	local say = node:GetAttribute("NoCamo")
+	if say ~= nil then return say ~= false end
+	return nil
+end
+
+-- Left bare, and why: "set" (it says), "model" (a model it is in says),
+-- "glass" (looks like it); or false, and why it takes it ("set" over glass).
+local function camoIgnores(part, model)
+	local own = sayOf(part)
+	if own ~= nil then return own, "set" end
+	local node = part.Parent
+	while node and node ~= model.Parent do
+		local say = sayOf(node)
+		if say ~= nil then return say, "model" end
+		node = node.Parent
+	end
+	if looksGlass(part) then return true, "glass" end
+	return false, nil
+end
+
+-- `part` takes the camo (true) or is left bare (false), by its own say: a
+-- tag to leave it, NoCamo = false to take it over glass or its model's tag.
+local function setCamo(part, model, take)
+	CollectionService:RemoveTag(part, IGNORE_TAG)
+	part:SetAttribute("NoCamo", nil)
+	if take then
+		local bare = camoIgnores(part, model)
+		if bare then part:SetAttribute("NoCamo", false) end
+	else
+		CollectionService:AddTag(part, IGNORE_TAG)
+	end
+end
+
 local function applyCamo(model, def)
 	local texture = type(def.texture) == "string" and def.texture ~= "" and def.texture
 		or (type(def.frames) == "table" and type(def.frames[1]) == "string" and def.frames[1]) or nil
@@ -273,7 +324,7 @@ local function applyCamo(model, def)
 	if type(def.material) == "string" then pcall(function() material = Enum.Material[def.material] end) end
 	local hue = (tonumber(def.hue) or 0) ~= 0
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d.Transparency < 0.95 and d:GetAttribute("NoCamo") == nil then
+		if d:IsA("BasePart") and d.Transparency < 0.95 and not camoIgnores(d, model) then
 			-- A mesh's own look off (as the game does: Gunsmith.ApplyCamo).
 			local mesh, prop = nil, nil
 			if d:IsA("MeshPart") then
@@ -907,6 +958,86 @@ local function selectInPlace(name)
 	end
 end
 
+--=====================================================================
+-- WHICH PARTS TAKE A CAMO (as Gunsmith.CamoIgnores decides)
+--=====================================================================
+
+local function camoPartsSection(body, ctx, model, title)
+	if not model then return end
+	local sec = UI.Section(body, title, true)
+	UI.Label(sec, "Each part of " .. model.Name .. ": takes the camo, or is left as it is (glass -- a lens, a reticle, a "
+		.. "glowing dot -- is, unless you say). Click a name to select it; the switch writes its own say (the "
+		.. "camo_ignored tag, or NoCamo = false to camo it anyway). The preview shows it.", { dim = true, small = true })
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 0.95 then table.insert(parts, d) end
+	end
+	table.sort(parts, function(a, b)
+		local ba, bb = camoIgnores(a, model), camoIgnores(b, model)
+		if ba ~= bb then return ba end
+		return a.Name < b.Name
+	end)
+	local shown = 0
+	for _, part in ipairs(parts) do
+		shown = shown + 1
+		if shown > 80 then
+			UI.Label(sec, ("... and %d more (select them and use the buttons below)"):format(#parts - 80), { small = true, dim = true })
+			break
+		end
+		local bare, why = camoIgnores(part, model)
+		local row = UI.Row(sec)
+		UI.Button(row, part.Name, function() Selection:Set({ part }) end, { width = 150, left = true, kind = "plain" })
+		local whyText = bare and ((why == "glass" and "bare: glass") or (why == "model" and "bare: its model") or "bare")
+			or (why == "set" and "camo (said so)" or "camo")
+		UI.Label(row, whyText, { width = UDim.new(0, 100), small = true, color = bare and "WarningText" or nil })
+		UI.Button(row, bare and "Camo it" or "Leave bare", function()
+			local ok, err = History.Record("Glacier: camo on " .. part.Name, function() setCamo(part, model, bare) end)
+			if not ok then ctx.setStatus(tostring(err), true) end
+			ctx.rebuild()
+		end, { width = 90, kind = "plain" })
+	end
+	local br = UI.Row(sec)
+	local function selectedIn()
+		local out = {}
+		for _, s in ipairs(Selection:Get()) do
+			if s:IsDescendantOf(model) then
+				if s:IsA("BasePart") then table.insert(out, s) end
+				for _, d in ipairs(s:GetDescendants()) do
+					if d:IsA("BasePart") then table.insert(out, d) end
+				end
+			end
+		end
+		return out
+	end
+	UI.Button(br, "Selected: leave bare", function()
+		local list = selectedIn()
+		if #list == 0 then return ctx.setStatus("Select parts of " .. model.Name .. " in the Explorer first", true) end
+		History.Record("Glacier: no camo on " .. #list .. " parts", function()
+			for _, p in ipairs(list) do setCamo(p, model, false) end
+		end)
+		ctx.rebuild()
+	end, { width = 150, kind = "plain" })
+	UI.Button(br, "Selected: camo", function()
+		local list = selectedIn()
+		if #list == 0 then return ctx.setStatus("Select parts of " .. model.Name .. " in the Explorer first", true) end
+		History.Record("Glacier: camo on " .. #list .. " parts", function()
+			for _, p in ipairs(list) do setCamo(p, model, true) end
+		end)
+		ctx.rebuild()
+	end, { width = 120, kind = "plain" })
+	UI.Button(br, "Back to auto", function()
+		History.Record("Glacier: camo says cleared on " .. model.Name, function()
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("BasePart") or d:IsA("Model") or d:IsA("Folder") then
+					CollectionService:RemoveTag(d, IGNORE_TAG)
+					d:SetAttribute("NoCamo", nil)
+				end
+			end
+		end)
+		ctx.rebuild()
+	end, { width = 110, kind = "plain" })
+end
+
 local function attachmentForm(body, ctx, f)
 	local sec = UI.Section(body, "Attachment: " .. state.module.Name)
 	textRow(sec, ctx, "Name", f.name, function(v) f.name = v ~= "" and v or nil end, "shown in the gunsmith")
@@ -1177,6 +1308,7 @@ local function attachmentForm(body, ctx, f)
 		end, { width = 100 })
 		UI.Label(m, "Mount: where it meets the gun, turned as the gun's point is (down the barrel, top up). "
 			.. "An optic's AimPoint is the sight line; a rail's Emitter points the way it shines.", { dim = true, small = true })
+		camoPartsSection(body, ctx, model, "Which of its parts take a camo")
 	end
 end
 
@@ -1237,6 +1369,14 @@ local function camoForm(body, ctx, f)
 		numberRow(mv, ctx, "Pulse from", f.pulse.min, function(n) f.pulse.min = n end, "see-through 0-1")
 		numberRow(mv, ctx, "Pulse to", f.pulse.max, function(n) f.pulse.max = n end, "see-through 0-1")
 	end
+
+	-- Which parts of the gun it is shown on take it.
+	if not state.gun then
+		local list = guns()
+		state.gun = list[1] and list[1].module or nil
+	end
+	local gunModel = state.gun and modelFor(state.gun)
+	if gunModel then camoPartsSection(body, ctx, gunModel, "Which parts of " .. gunModel.Name .. " take a camo") end
 end
 
 --=====================================================================
