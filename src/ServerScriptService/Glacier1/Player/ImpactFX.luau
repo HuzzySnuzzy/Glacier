@@ -18,9 +18,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config        = require(ReplicatedStorage:WaitForChild("Config"))
-local GameClock     = require(ReplicatedStorage:WaitForChild("GameClock"))
-local ImpactEffects = require(ReplicatedStorage:WaitForChild("ImpactEffects"))
+local Config        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GameClock     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local ImpactEffects = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ImpactEffects"))
 local BulletSounds  = require(script.Parent:WaitForChild("BulletSounds"))
 
 local ImpactFX = {}

@@ -13,7 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 script.Parent = game.ServerScriptService
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local FCVAR = Config.FCVAR
 
 local OnPlayerJoined = Instance.new("BindableEvent", ReplicatedStorage)
@@ -656,14 +656,14 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	local arm = puppet:FindFirstChild("Right Arm")
 	-- The registry's lookup, which also takes the lowercase netKey name --
 	-- and the item's heldModel, when it carries something other than itself.
-	local template = require(ReplicatedStorage:WaitForChild("ItemRegistry")).HeldModel(weaponName)
+	local template = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).HeldModel(weaponName)
 	if not (arm and template) then return end
 
 	local weapon = template:Clone()
 	weapon:SetAttribute("IsEquippedWeapon", true)
 	weapon:SetAttribute("WeaponClass", weaponName)   -- for weapon_bodyoffset, live
 	-- Where this body's arms hold it (bodyOffset[Left|Right]): every client's LookPose.
-	require(ReplicatedStorage:WaitForChild("ItemRegistry")).MarkBodyOffsets(weapon, weaponName)
+	require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).MarkBodyOffsets(weapon, weaponName)
 	weapon.Name = "Holding"
 	weapon.Parent = puppet
 
@@ -685,7 +685,7 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	end
 	-- A Motor6D chain can't contain anchored parts: unanchored, and any
 	-- loose part welded to the handle so it comes along.
-	require(ReplicatedStorage:WaitForChild("ItemRegistry")).HoldTogether(weapon, handle)
+	require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).HoldTogether(weapon, handle)
 	-- Its visible round (a rocket) shown or not by its magazine (loadedRound).
 	do
 		local ws = require(script:WaitForChild("Registry")).WeaponServer
@@ -701,6 +701,6 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	grip.Part1 = handle
 	grip.C0 = armGrip.CFrame
 	-- Its GripAttachment, the item's `grip`, or a placeholder's centre.
-	grip.C1 = require(ReplicatedStorage:WaitForChild("ItemRegistry")).GripFor(weaponName, handle, armGrip.CFrame, "puppet")
+	grip.C1 = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).GripFor(weaponName, handle, armGrip.CFrame, "puppet")
 	grip.Parent = arm
 end)

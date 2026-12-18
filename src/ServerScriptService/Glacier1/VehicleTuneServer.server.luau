@@ -19,9 +19,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
-local VehicleDefs  = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
+local VehicleDefs  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 
 local ensureRemote = Glacier.EnsureRemote

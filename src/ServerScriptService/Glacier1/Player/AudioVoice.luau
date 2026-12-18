@@ -33,8 +33,8 @@
 -- original Sound instead, with the same methods. Callers never branch.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 
 local AudioVoice = {}
 AudioVoice.__index = AudioVoice

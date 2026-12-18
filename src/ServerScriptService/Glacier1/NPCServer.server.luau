@@ -63,7 +63,7 @@
 -- NPCs folder installed there), its attributes laid over the definition at
 -- every spawn -- its look (clothes, face, hair, hats, skin: put on as a
 -- player's avatar is), who it fights, its health, speeds, accuracy and
--- strength. ReplicatedStorage.NPCKindFields lists them. A definition can
+-- strength. ReplicatedStorage.GlacierModules.NPCKindFields lists them. A definition can
 -- carry a look itself: `look = { shirt = { id, ... }, pants = { id },
 -- face = { id }, hair = { id }, accessories = { id, ... }, skin = { Color3 or
 -- "#rrggbb" }, avatar = { userId } }`.
@@ -78,17 +78,17 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
-local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
-local KindFields = require(ReplicatedStorage:WaitForChild("NPCKindFields"))
-local NPCLook = require(ReplicatedStorage:WaitForChild("NPCLook"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
+local KindFields = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCKindFields"))
+local NPCLook = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCLook"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
-local Water = require(ReplicatedStorage:WaitForChild("Water"))
-local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
+local HullCollision = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HullCollision"))
+local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
@@ -252,7 +252,7 @@ end
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 local function yawCF(yaw) return CFrame.Angles(0, yaw, 0) end
 
--- WATER (ReplicatedStorage.Water). A spot is WET when water reaches the
+-- WATER (ReplicatedStorage.GlacierModules.Water). A spot is WET when water reaches the
 -- knee of something standing there. An NPC from dry land is LAND-BOUND: it
 -- never walks into wet ground (moveBody), its routes refuse water (travelTo,
 -- the pathfinder's "Water" cost), and a goal in the water becomes the
@@ -455,9 +455,9 @@ end
 --=====================================================================
 
 -- The gun in its right hand, exactly as a player's body holds one.
--- THE ROUND IT SHOWS (ReplicatedStorage.LoadedRound): a fired rocket gone
+-- THE ROUND IT SHOWS (ReplicatedStorage.GlacierModules.LoadedRound): a fired rocket gone
 -- from its launcher until it has reloaded, on every screen.
-local LoadedRound = require(ReplicatedStorage:WaitForChild("LoadedRound"))
+local LoadedRound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("LoadedRound"))
 local function setRound(npc, loaded)
 	local holding = npc.model and npc.model:FindFirstChild("Holding")
 	if holding and holding:GetAttribute("RoundPart") then holding:SetAttribute("RoundLoaded", loaded) end
@@ -532,7 +532,7 @@ end
 
 -- ITS LOOK (a kind's `look`, from its settings or its definition), put on
 -- the way a player's avatar is put on theirs: a HumanoidDescription
--- (ReplicatedStorage.NPCLook) applied on the server, so every client sees the
+-- (ReplicatedStorage.GlacierModules.NPCLook) applied on the server, so every client sees the
 -- same. Where a field holds several, this one gets one at random. Run after
 -- it is spawned (it waits on the web); usually nobody is looking then --
 -- spawners wait until nobody is.
@@ -806,7 +806,7 @@ solidOverlap.MaxParts = 16
 pcall(function() solidOverlap.RespectCanCollide = true end)
 -- Walking as players do: on boxes and brushes, not meshes and wedges --
 -- and as an NPC: through player clips, stopped by NPC clips (MoveShapes).
-local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
+local MoveShapes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MoveShapes"))
 MoveShapes.ApplyNPC(solidParams)
 MoveShapes.ApplyNPC(solidOverlap)
 -- SEEING is not walking: a clip of either kind is no wall to the eye, and

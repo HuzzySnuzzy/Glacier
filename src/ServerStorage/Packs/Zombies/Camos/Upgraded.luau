@@ -1,4 +1,4 @@
--- A camo (ReplicatedStorage.Gunsmith; docs/ATTACHMENTS.md): THE UPGRADED GUN'S.
+-- A camo (ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md): THE UPGRADED GUN'S.
 -- Every gun out of the Upgrader (or an upgraded one out of the Mystery
 -- Crate) wears it, over the player's own camo (Loot's upgrade.camo). Moving:
 -- an orange hex grid drifting over a dark violet gun, breathing, and turning

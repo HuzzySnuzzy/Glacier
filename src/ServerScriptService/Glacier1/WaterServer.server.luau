@@ -1,7 +1,7 @@
 -- Script: WaterServer
 -- Parent: Glacier1
 --
--- A part tagged `Water` is a VOLUME, not a floor (ReplicatedStorage.Water).
+-- A part tagged `Water` is a VOLUME, not a floor (ReplicatedStorage.GlacierModules.Water).
 -- Here every one -- and every part of a Model tagged `Water` -- is made so:
 -- no collision (you swim in it, nothing stands on its surface), no casts
 -- (bullets and footsteps go through it, movement sweeps ignore it), no touch
@@ -12,7 +12,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Water = require(ReplicatedStorage:WaitForChild("Water"))
+local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 
 local function prep(part)
 	if not part:IsA("BasePart") then return end

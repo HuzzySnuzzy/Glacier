@@ -27,7 +27,7 @@ local RunService        = game:GetService("RunService")
 local SoundService      = game:GetService("SoundService")
 local TweenService      = game:GetService("TweenService")
 
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 
 local Client = {}
 

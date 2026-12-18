@@ -1,6 +1,6 @@
 -- Brawler Vest -- Entropy Station pack item (worn gear).
 -- WORN, not held: right-click it in the bag, Wear. While it is on it gives
--- the bonuses below (ReplicatedStorage.Classes); one piece per slot. Part
+-- the bonuses below (ReplicatedStorage.GlacierModules.Classes); one piece per slot. Part
 -- of the Brawler set (the pack's ArmorSets module). Its world model is the box
 -- beside this module.
 return {

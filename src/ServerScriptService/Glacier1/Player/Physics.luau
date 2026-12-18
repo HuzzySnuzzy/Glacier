@@ -16,7 +16,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State   = require(script.Parent.State)
 local Math    = require(script.Parent.MovementMath)
 local Visuals = require(script.Parent.Visuals)
@@ -24,11 +24,11 @@ local Sounds  = require(script.Parent.Sounds)
 local ViewBob = require(script.Parent.ViewBob)
 local Flinch  = require(script.Parent.Flinch)
 local ViewSway = require(script.Parent.ViewSway)
-local HullCollision = require(ReplicatedStorage:WaitForChild("HullCollision"))
-local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
-local Water = require(ReplicatedStorage:WaitForChild("Water"))
-local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
-local PlayerMods = require(ReplicatedStorage:WaitForChild("PlayerMods"))
+local HullCollision = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HullCollision"))
+local MoveShapes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MoveShapes"))
+local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
+local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
+local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
 
 -- GRAVITY WHERE YOU ARE (a region's World_Gravity: 0.16 the Moon, 0 none),
 -- looked up a few times a second rather than every tick.
@@ -132,7 +132,7 @@ local function findLadder(pos, size, op)
 end
 
 --=====================================================================
--- HULL COLLISION  (ReplicatedStorage.HullCollision)
+-- HULL COLLISION  (ReplicatedStorage.GlacierModules.HullCollision)
 --=====================================================================
 -- SAT against each part's box, the engine's own geometry for wedges and
 -- meshes, and the depenetration pass -- shared with NPCs (NPCServer), so a
@@ -235,7 +235,7 @@ end
 -- on anyway, and when those vanish it reads as the movement code breaking
 -- rather than as the map. One command settles which it is.
 -- And asked as the movement: meshes and wedges in the map are not met
--- (ReplicatedStorage.MoveShapes, mv_ignoreMeshes / mv_ignoreWedges).
+-- (ReplicatedStorage.GlacierModules.MoveShapes, mv_ignoreMeshes / mv_ignoreWedges).
 local function respectCanCollide(params)
 	MoveShapes.Apply(params)
 	if Config.mv_respectCanCollide == false then return params end
@@ -950,7 +950,7 @@ function Physics.Step(deltaTime)
 	--------------------------------------------------------------
 	-- 1a. WATER  (PM_CheckWater)
 	--------------------------------------------------------------
-	-- How deep, at the feet, the middle and the eyes (ReplicatedStorage.Water).
+	-- How deep, at the feet, the middle and the eyes (ReplicatedStorage.GlacierModules.Water).
 	-- Waist-deep or more is SWIMMING (section 6): no gravity, no sprint, no
 	-- ground jump. Hopping out at an edge (the water jump, section 6) is not:
 	-- it rises and falls like any jump until it lands or runs out.

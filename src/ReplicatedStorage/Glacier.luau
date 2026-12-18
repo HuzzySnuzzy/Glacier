@@ -163,9 +163,12 @@ end
 
 -- Each entry is { vm, get }. `get` returns the value or nil; it must never
 -- yield indefinitely, so callers get a clear error instead of a hang.
+-- (The engine's modules are in ReplicatedStorage.GlacierModules; one at
+-- the root by that name is still found, for a place laid out the old way.)
 local function sharedModule(name)
 	return function()
-		local m = ReplicatedStorage:FindFirstChild(name)
+		local folder = ReplicatedStorage:FindFirstChild("GlacierModules")
+		local m = (folder and folder:FindFirstChild(name)) or ReplicatedStorage:FindFirstChild(name)
 		return m and m:IsA("ModuleScript") and require(m) or nil
 	end
 end
@@ -892,7 +895,7 @@ end
 function Glacier.SavedAdmins() return admins("SavedAdmins").Granted() end
 function Glacier.CanMakeAdmins(plr) return admins("CanMakeAdmins").CanGrant(plr) == true end
 
--- MOVERS (MoverServer; ReplicatedStorage.Movers). A toggle mover -- a door,
+-- MOVERS (MoverServer; ReplicatedStorage.GlacierModules.Movers). A toggle mover -- a door,
 -- a lift -- sent to 0 (home), 1 (the far end), or its other end; and where
 -- along its path one is now. `x` is the mover or any part of it.
 local function movers(what)
@@ -906,13 +909,13 @@ function Glacier.MoverToggle(x) return movers("MoverToggle").Toggle(x) end
 function Glacier.MoverAt(x) return movers("MoverAt").At(x) end
 function Glacier.MoverLock(x, locked) return movers("MoverLock").Lock(x, locked) end
 
--- POWER GRIDS (PowerServer; ReplicatedStorage.Power). A grid is a code that
+-- POWER GRIDS (PowerServer; ReplicatedStorage.GlacierModules.Power). A grid is a code that
 -- regions share (Power_Grid): cut it and every place on it goes dark.
 -- PowerOn and GridOf work on either side; SetPower on the server: true holds
 -- the grid on, false cuts it, nil hands it back to its breakers and
 -- generators. Kept in the world save.
 local function powerModule()
-	return require(ReplicatedStorage:WaitForChild("Power"))
+	return require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Power"))
 end
 function Glacier.PowerOn(grid) return powerModule().IsOn(grid) end
 function Glacier.GridOf(x)
@@ -977,7 +980,7 @@ end
 -- Returns the class, or nil and why. (ItemRegistry.Derive.)
 function Glacier.DeriveWeapon(base, class, changes)
 	requireServer("DeriveWeapon")
-	return require(ReplicatedStorage:WaitForChild("ItemRegistry")).Derive(base, class, changes)
+	return require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).Derive(base, class, changes)
 end
 
 function Glacier.HeldClass(plr)
@@ -1036,7 +1039,7 @@ function Glacier.TakeItem(plr, class, n)
 	return taken
 end
 
--- AMMO BY CLASS (ReplicatedStorage.AmmoTypes: "pistol", "smg", "ar",
+-- AMMO BY CLASS (ReplicatedStorage.GlacierModules.AmmoTypes: "pistol", "smg", "ar",
 -- "shotgun", "lmg", "sniper", and any a pack's Ammo module adds). A gun
 -- whose module says ammoType = "ar" reloads from the player's pool of
 -- rifle rounds, shared by every rifle they carry. Server only.
@@ -1234,7 +1237,7 @@ function Glacier.Heal(x, amount)
 	return true
 end
 
--- CLASS BONUSES (ReplicatedStorage.Classes). A SOURCE of them for a player
+-- CLASS BONUSES (ReplicatedStorage.GlacierModules.Classes). A SOURCE of them for a player
 -- -- a piece of gear worn, a perk -- as { [class] = { [key] = n } }, or nil
 -- to take that source away. They add up; both sides read the sum.
 -- A PLAYER MODIFIER from one source: MoveScale, ReloadSpeed, Frozen... Each
@@ -1516,7 +1519,7 @@ end
 -- touch off each time, and each client plays it in 3D. Server.
 function Glacier.SoundKeyAt(key, position, pitch)
 	requireServer("SoundKeyAt")
-	local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+	local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 	local def = SoundKeys.Get(key)
 	if not def or typeof(position) ~= "Vector3" then return false end
 	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
@@ -1606,7 +1609,7 @@ function Glacier.ResolveTeam(query)
 	-- The nearest team name (Config.Match), as every command takes a name.
 	local names = {}
 	for _, team in ipairs(Teams:GetTeams()) do table.insert(names, team.Name) end
-	local Config = require(ReplicatedStorage:WaitForChild("Config"))
+	local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 	local match = Config.Match(query, names, "team")
 	if match then return Teams:FindFirstChild(match) end
 	return nil, ("no team '%s' (have: %s)"):format(query,
@@ -1741,14 +1744,14 @@ function Glacier.WeaponStats(name)
 	return resolve("WeaponRegistry").Stats(name)
 end
 
--- REGIONS (ReplicatedStorage.Regions, docs/REGIONS.md): what a place is
+-- REGIONS (ReplicatedStorage.GlacierModules.Regions, docs/REGIONS.md): what a place is
 -- called -- a point, or a player / NPC body (where it stands) -- and the
 -- region that names it. "" when nothing names it. Either side.
 function Glacier.RegionAt(x)
 	local point = x
 	if typeof(x) == "Instance" then point = Glacier.PositionOf(x) end
 	if typeof(point) ~= "Vector3" then return "", nil end
-	local ok, Regions = pcall(require, ReplicatedStorage:WaitForChild("Regions", 5))
+	local ok, Regions = pcall(require, (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("Regions", 5))
 	if not ok or type(Regions) ~= "table" then return "", nil end
 	return Regions.NameAt(point)
 end
@@ -1758,7 +1761,7 @@ end
 -- not the food, tools and building kits.
 local function isWeapon(registry, class, stats)
 	if registry.Action(stats) == "fire" then return true end
-	local defs = ReplicatedStorage:FindFirstChild("GrenadeDefs")
+	local defs = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("GrenadeDefs")
 	local ok, grenades = pcall(require, defs)
 	return ok and type(grenades) == "table" and type(grenades.KINDS) == "table"
 		and grenades.KINDS[string.lower(class)] ~= nil
@@ -2048,7 +2051,7 @@ setmetatable(Glacier, {
 --=====================================================================
 
 do
-	local Config = ReplicatedStorage:WaitForChild("Config")
+	local Config = ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config")
 	if Config then
 		local ok, C = pcall(require, Config)
 		if ok then

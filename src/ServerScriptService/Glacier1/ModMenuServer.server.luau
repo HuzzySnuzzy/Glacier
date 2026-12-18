@@ -38,11 +38,11 @@ local Lighting          = game:GetService("Lighting")
 local CollectionService = game:GetService("CollectionService")
 local TweenService      = game:GetService("TweenService")
 
-local Config   = require(ReplicatedStorage:WaitForChild("Config"))
-local PackCommands = require(ReplicatedStorage:WaitForChild("PackCommands"))
+local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local PackCommands = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackCommands"))
 local Glacier  = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
-local OnlyFor  = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+local OnlyFor  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 
 local LEVEL_NAMES = { [0] = "Unverified", "Verified", "VIP", "Admin", "Co-Host", "Host" }
 local HOST, COHOST, ADMIN, VIP, VERIFIED = 5, 4, 3, 2, 1
@@ -1376,8 +1376,8 @@ ModMenuAction.OnServerEvent:Connect(function(plr, action, a, b, c)
 		if levelOf(plr) < VERIFIED then return tell(plr, "That needs Verified.", true) end
 		local smith = Registry.Gunsmith
 		if not smith then return tell(plr, "The gunsmith isn't running.", true) end
-		local Gunsmith = require(ReplicatedStorage:WaitForChild("Gunsmith"))
-		local OnlyFor = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+		local Gunsmith = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
+		local OnlyFor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 		local name = (type(b) == "string" and b ~= "") and b or false
 		local class, why
 		if a == "camo" then

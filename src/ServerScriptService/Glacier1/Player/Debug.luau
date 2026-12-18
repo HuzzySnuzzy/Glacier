@@ -25,10 +25,10 @@
 -- Mixing the two is the class of bug this file exists to catch, so it must
 -- not commit it itself.
 
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State   = require(script.Parent.State)
-local VehicleDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("VehicleDefs"))
-local BulletPath = require(game:GetService("ReplicatedStorage"):WaitForChild("BulletPath"))
+local VehicleDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
+local BulletPath = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 local ViewBob = require(script.Parent.ViewBob)
 
 local UserInputService = game:GetService("UserInputService")

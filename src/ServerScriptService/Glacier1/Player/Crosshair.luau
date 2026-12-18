@@ -11,8 +11,8 @@
 --
 -- Weapons calls Crosshair.HitMarker() on a confirmed hit.
 
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
-local Recoil = require(game:GetService("ReplicatedStorage"):WaitForChild("Recoil"))
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Recoil = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local State  = require(script.Parent.State)
 local Input  = require(script.Parent.Input)
 

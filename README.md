@@ -46,7 +46,7 @@ the top of the 3D view and fades, rather than in the panel.
 
 | Tab | Does |
 |-----|------|
-| **Tag** | The selection's tags: every tag the engine reads (`ReplicatedStorage.MapTags`) and every tag a pack reads (its own `MapTags` module), grouped by who reads them, with a search box. A tag on the selection shows what it does and an editor for the attributes it reads -- a loot box's `LootTable`, a station's `Station` -- typed, with the allowed values as buttons; an attribute that names other tagged things (a zombie spawn's `Window`) offers their names as buttons to pick. Adding a tag fills in its defaults. **Labels** puts a label over every tagged thing in the world ("Loot box  office"). **Centre mark** (on the panel on the 3D view): a cross and dot at the exact middle of the view, with faint lines right across it -- the line of fire, for lining up a gun's sights in an aim animation with the camera on **Eyes**. **Debug** (also on a small panel on the 3D view itself, with each kind switchable) draws what the engine will do with the map: each mover's path and a ghost where it ends up, a door's unlock side (green) and locked side (red), call buttons' links to what they call, trigger boxes and what they do, ladders' climb faces, water, what is saved as what (two things under one save id in red), links (a line from each thing to what its attribute names, e.g. zombie spawns to their windows, dimmer to the nearest; a name that matches nothing in red), prop brushes, player-only clips and NPC clips -- with the labels. **CREATE** makes a trigger, a door, a lift, a call button, or locks a door from the camera's side. |
+| **Tag** | The selection's tags: every tag the engine reads (`ReplicatedStorage.GlacierModules.MapTags`) and every tag a pack reads (its own `MapTags` module), grouped by who reads them, with a search box. A tag on the selection shows what it does and an editor for the attributes it reads -- a loot box's `LootTable`, a station's `Station` -- typed, with the allowed values as buttons; an attribute that names other tagged things (a zombie spawn's `Window`) offers their names as buttons to pick. Adding a tag fills in its defaults. **Labels** puts a label over every tagged thing in the world ("Loot box  office"). **Centre mark** (on the panel on the 3D view): a cross and dot at the exact middle of the view, with faint lines right across it -- the line of fire, for lining up a gun's sights in an aim animation with the camera on **Eyes**. **Debug** (also on a small panel on the 3D view itself, with each kind switchable) draws what the engine will do with the map: each mover's path and a ghost where it ends up, a door's unlock side (green) and locked side (red), call buttons' links to what they call, trigger boxes and what they do, ladders' climb faces, water, what is saved as what (two things under one save id in red), links (a line from each thing to what its attribute names, e.g. zombie spawns to their windows, dimmer to the nearest; a name that matches nothing in red), prop brushes, player-only clips and NPC clips -- with the labels. **CREATE** makes a trigger, a door, a lift, a call button, or locks a door from the camera's side. |
 | **Packs** | Packs in `ServerStorage.Packs` (what Play installs). **New pack** makes one with its folders, a `PackInfo` and an empty `MapTags`. In a pack: new **Item**, **Weapon**, **System** or **Map** from a template, opened for editing (items and weapons get a placeholder box for a world model; an item in a pack that uses Entropy Station's `survival` block gets one too). **World models** lists modules with none and makes the selection one; **Grip it here** sets the part (or Attachment) a held model is held by. **Autoload** says whether Play installs it. **Export** saves the pack to a file. **Load a pack** inserts one from Roblox by asset id (or from PackList) to edit with every tab: it stays off until you tick Autoload, then plays instead of the original. See [docs/PACKS.md](docs/PACKS.md). |
 | **Props** | Every pack's `Assets/Props`, browsed like shelves: its folders (`Props/Warehouse`) are buttons to go into, hovering a prop shows it big in a preview in the bottom right of the 3D view (there while the tab is open), turning slowly as the camera orbits it -- drag across it to turn it yourself -- clicking one picks it -- then click the world to put it down (it's then selected and placing stops, for Studio's own tools; **After a click: keep placing** puts one down every click), each standing on what the mouse is over by the middle of its base (wherever its pivot is), anchored unless switched off, each mesh in it given an invisible box to be walked on (a `PlayerClip` part rounds go straight through; a prop's own `PlayerClip`/`Collision`/`Hull` parts are used instead; **Add collision boxes to selected meshes** does the same to meshes already in the map; the debug view shows them as *Prop brushes*; **Edit collision of** a picked prop opens a copy far above the map to draw its brushes by hand -- **Add box**, **Add slope** (a wedge tagged `slope`), **Box selected meshes**, **A box per mesh**, **Hide mesh** -- moved and scaled with Studio's tools, then **Save** puts them in the library prop and every copy already in a map), on a grid (none, 0.5, 1, 2, 4 studs), **R**/**T** turning it by 90, 45 or 15 degrees. They go into a folder selected in the workspace, else the open map (its `Props` folder if it has one); each one is one Ctrl+Z, tagged `PropAsset` with where it came from. The library itself stays in the pack at Play. |
 | **Maps** | Every map -- `ReplicatedStorage.Maps` and every pack's `Maps`. *Open* moves one into Workspace to edit; press **Play** and the open map is the one that loads; *Close* puts it back where it came from (a pack's map back in its pack); *Export* saves it to a file. A map is a Folder, so clicking a part selects the part, not the whole map: **New** makes Folders, and *Open* turns a map that is still a Model into one (Ctrl+Z undoes it; a map already open as a Model has a **Make it a folder** button). The open map's **Picture** (its `MapImage` id, with a preview) is what its loading screen and menus show. |
@@ -65,7 +65,7 @@ while the panel is open.
 Every change is one Ctrl+Z.
 
 **A pack's own tags.** A `MapTags` module at the top of a pack lists the
-tags its systems read, in the engine's format (`ReplicatedStorage.MapTags`
+tags its systems read, in the engine's format (`ReplicatedStorage.GlacierModules.MapTags`
 documents the fields: `classes`, and `attributes` with `type`, `options`,
 `default`, `required`). The Tag tab offers them and Check holds things to
 them; `tools/check_place.py` makes sure each one is read somewhere in the
@@ -93,7 +93,8 @@ named after, and file names decide the instance class:
 src/
   ReplicatedStorage/          shared by server and client
     Glacier.luau              the engine's front door: require this one
-    Config.luau               every cvar and console command
+    GlacierModules/           the engine's shared modules, Config.luau
+                              (every cvar and console command) among them
     Maps/                     the dev map; your maps while you build them
   ServerScriptService/
     Glacier1/                 the engine (a Script; its children run too)
@@ -130,7 +131,7 @@ modules, scripts, local scripts, remote events and functions, constraints,
 junk, and plain instances. Dev Tools does it while you edit (on load, when
 a folder is added, and when you click off one you renamed); the game does
 it for what it makes while a test runs in Studio. The rules, icons and
-tints are in `ReplicatedStorage/FolderStyle.luau`:
+tints are in `ReplicatedStorage/GlacierModules/FolderStyle.luau`:
 
 - **Which kind:** a `GlacierFolderKind` attribute if you set one (e.g.
   `weapons`), else where it sits (a folder in `Packs` is a pack, one in
@@ -142,10 +143,12 @@ tints are in `ReplicatedStorage/FolderStyle.luau`:
   folders does every folder again. `FolderStyle.TINTS_ON = false` keeps the
   icons without the colours.
 
-The modules and remotes at the top of ReplicatedStorage stay where they are:
-the engine, the packs and your own weapon modules find them there by name
-(`ReplicatedStorage.Glacier`, `ReplicatedStorage:WaitForChild("BodyDied")`),
-so moving them into folders would break every one of those.
+ReplicatedStorage keeps only `Glacier` (the front door packs require) and
+folders at its top: the engine's modules are in `GlacierModules`. Code that
+needs one of them asks there --
+`require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))`
+-- or goes through `Glacier`. Remotes are made at runtime, so they only
+show while a test runs.
 
 ## Content packs
 
@@ -435,7 +438,7 @@ blue streak and wide ghosts, `soft` for a lamp that should not dazzle),
 They draw best with their pictures. `assets/flares` has them (made by
 `tools/make_flare_textures.py`): upload them (View > Asset Manager > Bulk
 Import), copy each one's asset ID, and paste them into
-`ReplicatedStorage/FlareImages.luau`. Any left empty is built from plain
+`ReplicatedStorage/GlacierModules/FlareImages.luau`. Any left empty is built from plain
 shapes instead, so nothing breaks before they are in.
 
 **Hurt, blood and heat** (Player/LowHealth, Player/Gore, Player/BarrelHeat,
@@ -454,7 +457,7 @@ Player/Outlines), all on each screen only:
   `cl_gore 0` is none. Training dummies (and anything with `NoBlood`) do not
   bleed; `BloodColor` on a puppet changes the colour. Its pictures are in
   `assets/blood` (`tools/make_blood_textures.py`): upload them and paste the
-  ids into `ReplicatedStorage/BloodImages.luau`; without them it is drawn
+  ids into `ReplicatedStorage/GlacierModules/BloodImages.luau`; without them it is drawn
   from round blobs.
 - **Gore** on a killing blow (`sv_gore`): a headshot that kills can take
   the head off (`sv_gore_head`, 75%: gone in a burst, with whatever it
@@ -754,7 +757,7 @@ attachments and camos for that gun: for every gun, or a gun's own ladder
 over it. XP counts for the gun a gun was made from, so an upgraded AK
 levels the AK. **It is kept for the whole game**, in each player's own save,
 the same in every pack, mode and map. The rules are one module,
-`ReplicatedStorage.WeaponLevels`, which Dev Tools' Gunsmith tab (Levels)
+`ReplicatedStorage.GlacierModules.WeaponLevels`, which Dev Tools' Gunsmith tab (Levels)
 edits. The HUD shows the held gun's level and XP. A banner says what a new
 level unlocked, and the gunsmith dims what isn't unlocked yet.
 `sv_weapon_xp`, `sv_weapon_xp_scale` (Zombies 0.5), `sv_weapon_unlocks`. See
@@ -1032,7 +1035,7 @@ one from the console.
 | A pack's page | each installed pack can add one (its `Commands` module, docs/PACKS.md): **Zombies Menu** (points, rounds, perks, power, doors) and **Entropy Station** (materials, food, medical, clear builds) |
 
 What the mods are is a set of player attributes only the server sets
-(`ReplicatedStorage.PlayerMods`), read the same way by the shot on your
+(`ReplicatedStorage.GlacierModules.PlayerMods`), read the same way by the shot on your
 screen and the server's check, so No Recoil, No Spread and Rapid Fire never
 disagree with it. Everything spawned goes in `workspace.ModMenuBuilds`.
 Left out, as Glacier has no such thing: the zombies pages, prestige and
@@ -1133,7 +1136,7 @@ vehicles go in packs -- see [docs/PACKS.md](docs/PACKS.md).
 
 **Every map can have its own Roblox terrain.** Roblox has one Terrain, so a
 map carries a copy of its own: a `TerrainRegion` called `MapTerrain` inside
-it, with its water and material colours (ReplicatedStorage/MapTerrain). When
+it, with its water and material colours (ReplicatedStorage/GlacierModules/MapTerrain). When
 a map loads, the server clears the Terrain and puts the map's down; loading
 a map without terrain, or `clearmap`, puts back the place's own (what was
 there at boot). In Dev Tools > Maps, opening a map sets the place's terrain

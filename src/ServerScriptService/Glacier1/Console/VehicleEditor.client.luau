@@ -26,8 +26,8 @@ local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 
-local Config      = require(ReplicatedStorage:WaitForChild("Config"))
-local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
+local Config      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 
 local plr = Players.LocalPlayer
 

@@ -1,5 +1,5 @@
 -- ModuleScript: Axis
--- ReplicatedStorage.ModelAxis, for the plugin: which way a model is long,
+-- ReplicatedStorage.GlacierModules.ModelAxis, for the plugin: which way a model is long,
 -- and the turn that lays it along a flight -- kept the same as the engine's,
 -- so the Bullets tab and the shot test place things exactly as the game.
 

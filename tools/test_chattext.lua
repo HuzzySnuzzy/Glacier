@@ -1,4 +1,4 @@
--- tools/test_chattext.lua: ReplicatedStorage.ChatText -- chat's ^ codes --
+-- tools/test_chattext.lua: ReplicatedStorage.GlacierModules.ChatText -- chat's ^ codes --
 -- outside Roblox: colours (^#rrggbb too), effects stacking and resetting, ^^, codes it
 -- does not know left as typed, the levels sv_chat_codes picks, and rich
 -- text turned back into plain characters. Run by tools/check_place.py;
@@ -18,7 +18,7 @@ local function luau(src)
 	return src
 end
 
-local f = assert(io.open(root .. "/src/ReplicatedStorage/ChatText.luau"))
+local f = assert(io.open(root .. "/src/ReplicatedStorage/GlacierModules/ChatText.luau"))
 local CT = assert(loadstring(luau(f:read("*a")), "ChatText"))()
 f:close()
 

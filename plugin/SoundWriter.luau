@@ -26,7 +26,7 @@ local CodeIndex = require(script.Parent.CodeIndex)
 local SoundWriter = {}
 
 SoundWriter.TEMPLATE = [[
--- Sounds: this pack's sound keys (ReplicatedStorage.SoundKeys, PACKS' SOUNDS).
+-- Sounds: this pack's sound keys (ReplicatedStorage.GlacierModules.SoundKeys, PACKS' SOUNDS).
 -- Merged on the server and every client when the pack installs; play one with
 -- G.SoundKeyAt("key", position), or name it in a door's MoverSoundOpen.
 --

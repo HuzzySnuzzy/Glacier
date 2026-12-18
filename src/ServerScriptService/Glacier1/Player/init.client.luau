@@ -9,7 +9,7 @@ local Weapons = require(script.Weapons)
 local Lifecycle = ReplicatedStorage:WaitForChild("PlayerLifecycle")   -- ADD
 local ConfigSync = ReplicatedStorage:WaitForChild("ConfigSync")
 -- Require all our modules
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State = require(script.State)
 local Input = require(script.Input)
 local Character = require(script.Character)
@@ -65,9 +65,9 @@ require(script.SpecialFX).Init()
 local Ragdoll = require(script.Ragdoll)
 local Drones = require(script.Drones)
 local Scope = require(script.Scope)
-local Water = require(ReplicatedStorage:WaitForChild("Water"))
-local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
-local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
+local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
 local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
 Debug.Physics = Physics     -- lets it read the step counter
 
@@ -101,10 +101,10 @@ Spectate.Init()
 
 -- FOLDER ICONS on the folders this client makes (BulletFX, Shells, outlines
 -- and the like) and gets, while a test runs in Studio
--- (ReplicatedStorage.FolderStyle; the server does its own).
+-- (ReplicatedStorage.GlacierModules.FolderStyle; the server does its own).
 if game:GetService("RunService"):IsStudio() then
 	task.delay(3, function()
-		local ok, FolderStyle = pcall(require, ReplicatedStorage:WaitForChild("FolderStyle", 10))
+		local ok, FolderStyle = pcall(require, (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("FolderStyle", 10))
 		if not (ok and type(FolderStyle) == "table") then return end
 		pcall(FolderStyle.ApplyAll, workspace)
 		if FolderStyle.Supported() ~= false then FolderStyle.Watch(workspace) end
@@ -123,7 +123,7 @@ Vehicle.Init()
 PackSystems.Init()
 -- Packs' own console commands that run on this screen (a pack's Commands
 -- module, side = "client"); the server registers the rest.
-require(ReplicatedStorage:WaitForChild("PackCommands")).Start("client")
+require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackCommands")).Start("client")
 --=====================================================================
 -- Lifecycle helpers (shared by loadhere / unload)
 --=====================================================================

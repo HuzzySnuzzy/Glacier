@@ -50,9 +50,9 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 

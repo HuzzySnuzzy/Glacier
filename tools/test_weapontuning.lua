@@ -1,4 +1,4 @@
--- tools/test_weapontuning.lua: ReplicatedStorage.WeaponTuning -- the weapon
+-- tools/test_weapontuning.lua: ReplicatedStorage.GlacierModules.WeaponTuning -- the weapon
 -- lab's live edits -- outside Roblox: fields added and taken away again,
 -- refused values leaving nothing behind, and mods worked out from what the
 -- weapon shipped with. Run by tools/check_place.py; prints FAIL: lines.
@@ -36,10 +36,13 @@ Random = { new = function()
 	return { NextNumber = function() return 0.5 end, NextInteger = function(_, a) return a end }
 end }
 typeof = type
-game = { GetService = function() return { WaitForChild = function() return "WeaponRegistry" end } end }
+-- (The engine's modules sit in ReplicatedStorage.GlacierModules.)
+local rsStub
+rsStub = { WaitForChild = function(_, name) if name == "GlacierModules" then return rsStub end return "WeaponRegistry" end }
+game = { GetService = function() return rsStub end }
 require = function() return Registry end
 
-local f = assert(io.open(root .. "/src/ReplicatedStorage/WeaponTuning.luau"))
+local f = assert(io.open(root .. "/src/ReplicatedStorage/GlacierModules/WeaponTuning.luau"))
 local WT = assert(loadstring(luau(f:read("*a")), "WeaponTuning"))()
 f:close()
 

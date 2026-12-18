@@ -1,7 +1,7 @@
 -- ModuleScript: Registry
 --
 -- WHAT TAGS EXIST, and what each needs: the engine's list
--- (ReplicatedStorage.MapTags) and every pack's own (a `MapTags` module at the
+-- (ReplicatedStorage.GlacierModules.MapTags) and every pack's own (a `MapTags` module at the
 -- top of a pack in ServerStorage.Packs). The format is in the engine's
 -- module. Read from a COPY each time it is asked for (at most every couple of
 -- seconds): require caches, and a list edited in Studio should show up
@@ -88,7 +88,7 @@ function Registry.Definitions()
 	if cache and os.clock() - cachedAt < CACHE_SECONDS then return cache end
 	local out = {}
 
-	local engine = readList(ReplicatedStorage:FindFirstChild("MapTags")) or FALLBACK
+	local engine = readList((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("MapTags")) or FALLBACK
 	for _, entry in ipairs(engine) do
 		local def = normalize(entry, Registry.ENGINE)
 		if def then table.insert(out, def) end

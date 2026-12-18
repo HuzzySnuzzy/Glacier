@@ -25,15 +25,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local HttpService = game:GetService("HttpService")
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local Water = require(ReplicatedStorage:WaitForChild("Water"))
-local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
+local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
 -- GAME TIME (host_timescale) for everything that happens over time here:
 -- needs, breath, sickness, refills, how long a drop lies. The rate limits on
 -- what a client sends stay on the real clock.
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
-local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 
 local Server = {}

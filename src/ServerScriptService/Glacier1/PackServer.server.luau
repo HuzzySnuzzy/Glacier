@@ -42,9 +42,9 @@
 --               ({ plasma = { name, short, carry, box } }) ->
 --               ReplicatedStorage.PackAmmo.<pack>; merged the same way.
 --   ArmorSets   (ModuleScript) armour sets: pieces of gear that, all worn,
---               give a bonus of their own (ReplicatedStorage.ArmorSets) ->
+--               give a bonus of their own (ReplicatedStorage.GlacierModules.ArmorSets) ->
 --               ReplicatedStorage.PackArmorSets.<pack>.
---   Attachments (Folder) gun attachments (ReplicatedStorage.Gunsmith): a
+--   Attachments (Folder) gun attachments (ReplicatedStorage.GlacierModules.Gunsmith): a
 --               module each, its model inside it or next to it with its name
 --               -> ReplicatedStorage.Attachments, the model in the module.
 --   Camos       (Folder) gun camos: a module each -> ReplicatedStorage.Camos.
@@ -81,10 +81,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local InsertService = game:GetService("InsertService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
-local AmmoTypes = require(ReplicatedStorage:WaitForChild("AmmoTypes"))
-local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
+local AmmoTypes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AmmoTypes"))
+local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local PackListModule = require(script.Parent:WaitForChild("PackList"))
 
@@ -142,9 +142,9 @@ local systemsFolder = ensureFolder(ReplicatedStorage, "PackSystems")
 local soundsFolder = ensureFolder(ReplicatedStorage, SoundKeys.PACK_FOLDER)
 
 -- A pack's Commands module (console commands and its mod menu page:
--- ReplicatedStorage.PackCommands): in under the pack's name; the server
+-- ReplicatedStorage.GlacierModules.PackCommands): in under the pack's name; the server
 -- registers its commands as it arrives, each client its own.
-local PackCommands = require(ReplicatedStorage:WaitForChild("PackCommands"))
+local PackCommands = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackCommands"))
 local commandsFolder = ensureFolder(ReplicatedStorage, PackCommands.FOLDER)
 local commandsOrder = 0
 PackCommands.Start("server")
@@ -233,7 +233,7 @@ local function installArmorSets(module, pack)
 	module:SetAttribute("Pack", pack.name)
 	module:SetAttribute("Order", setsOrder)
 	module.Parent = setsFolder
-	local ArmorSets = require(ReplicatedStorage:WaitForChild("ArmorSets"))
+	local ArmorSets = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ArmorSets"))
 	ArmorSets.Refresh()
 	local count = 0
 	for _, set in pairs(ArmorSets.All()) do

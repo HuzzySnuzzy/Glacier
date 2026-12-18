@@ -13,7 +13,7 @@
 -- that many seconds; without, it stays broken until the map reloads.
 --
 -- BEHAVIOR. A ModuleScript named Behavior inside a Destructible or a
--- GlacierUse thing (ReplicatedStorage.PropBehavior) runs here: Init when its
+-- GlacierUse thing (ReplicatedStorage.GlacierModules.PropBehavior) runs here: Init when its
 -- map loads, OnUse when +use is pressed on it, OnDamaged / OnBreak /
 -- OnRepair as above. ctx carries the thing, the player, and helpers to
 -- damage, break or repair it -- full control from the prop's own code.
@@ -21,13 +21,13 @@
 -- Signals: Glacier.On("PropBroken", function(instance, attacker) end).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
+local PropBehavior = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PropBehavior"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local TAG = "Destructible"

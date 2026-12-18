@@ -1,7 +1,7 @@
--- A camo (ReplicatedStorage.Gunsmith; docs/ATTACHMENTS.md).
+-- A camo (ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md).
 return {
 	name = "Hex Grid",
-	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.OnlyFor)
+	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.GlacierModules.OnlyFor)
 	-- MOVING: a tiled picture of hexagons over a dark gun, drifting and
 	-- breathing.
 	texture = "rbxassetid://100099190550334",

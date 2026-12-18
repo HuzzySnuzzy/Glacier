@@ -17,7 +17,7 @@ return function(ctx)
 	local givables, heldClass, levelOf, list, myLevel, myPuppet = ctx.givables, ctx.heldClass, ctx.levelOf, ctx.list, ctx.myLevel, ctx.myPuppet
 	local paintPanel, plr, positionOf, say, server, setProMod = ctx.paintPanel, ctx.plr, ctx.positionOf, ctx.say, ctx.server, ctx.setProMod
 	local setpos, splitAttribute, sub, toggle, ui, menu = ctx.setpos, ctx.splitAttribute, ctx.sub, ctx.toggle, ctx.ui, ctx.menu
-	local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+	local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 
 
 	local Pages = {}
@@ -261,7 +261,7 @@ return function(ctx)
 		local mod = WeaponTuning.FindMod and WeaponTuning.FindMod("upgrade")
 		if not mod then return say("No upgrade mod") end
 		local done, seen = 0, {}
-		local okInv, Inventory = pcall(require, ReplicatedStorage:WaitForChild("Inventory"))
+		local okInv, Inventory = pcall(require, ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 		if not okInv then return say("No inventory") end
 		for slot = 1, 10 do
 			local item = Inventory.Get(State, slot)
@@ -279,10 +279,10 @@ return function(ctx)
 	end
 
 	-- THE GUN IN YOUR HANDS: its camo, and what is in each of its slots
-	-- (ReplicatedStorage.Gunsmith) -- put on at once, past the mode's own
+	-- (ReplicatedStorage.GlacierModules.Gunsmith) -- put on at once, past the mode's own
 	-- rules and the gun's level; only what is for you (OnlyFor).
-	local Gunsmith = require(ReplicatedStorage:WaitForChild("Gunsmith"))
-	local OnlyFor = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+	local Gunsmith = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
+	local OnlyFor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 	local function heldState()
 		local class = heldClass()
 		return class and Gunsmith.StateOf(class) or nil, class
@@ -650,7 +650,7 @@ return function(ctx)
 		-- or a Model.
 		local map = CollectionService:GetTagged("GlacierMap")[1]
 		if map and map:IsDescendantOf(Workspace) then
-			local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
+			local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 			local cf, size = ModelAxis.Box(map)
 			table.insert(entries, { label = "Map Centre (on top)", at = cf.Position + Vector3.new(0, size.Y / 2 + 4, 0) })
 			table.insert(entries, { label = "Out of Map (above it)", at = cf.Position + Vector3.new(0, size.Y / 2 + 120, 0) })
@@ -1083,7 +1083,7 @@ return function(ctx)
 	-- PackCommands): its items run console lines -- its own commands -- which
 	-- the server checks against the level the pack gave each.
 
-	local PackCommands = require(ReplicatedStorage:WaitForChild("PackCommands"))
+	local PackCommands = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackCommands"))
 
 	local function packItems(list)
 		local items = {}

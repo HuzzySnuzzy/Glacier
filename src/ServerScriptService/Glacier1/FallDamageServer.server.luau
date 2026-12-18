@@ -12,7 +12,7 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config  = require(ReplicatedStorage:WaitForChild("Config"))
+local Config  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 
 local FallDamage = ReplicatedStorage:FindFirstChild("FallDamage")

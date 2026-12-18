@@ -45,8 +45,10 @@ local services = { ReplicatedStorage = RS, ServerStorage = SS, ServerScriptServi
 game = gameRoot
 function gameRoot:GetService(n) return services[n] end
 
-for _, name in ipairs({ "Glacier", "Config", "SoundKeys", "RegionFields", "MapTags" }) do
-	new("ModuleScript", name, RS, read(repo .. "/src/ReplicatedStorage/" .. name .. ".luau"))
+new("ModuleScript", "Glacier", RS, read(repo .. "/src/ReplicatedStorage/Glacier.luau"))
+local RSModules = new("Folder", "GlacierModules", RS)
+for _, name in ipairs({ "Config", "SoundKeys", "RegionFields", "MapTags" }) do
+	new("ModuleScript", name, RSModules, read(repo .. "/src/ReplicatedStorage/GlacierModules/" .. name .. ".luau"))
 end
 new("Folder", "Glacier1", SSS)
 
@@ -76,7 +78,7 @@ local Registry = {
 	PacksFolder = function() return packs end,
 	Definitions = function()
 		-- MapTags is Luau but a plain table: load it as Lua.
-		local src = read(repo .. "/src/ReplicatedStorage/MapTags.luau")
+		local src = read(repo .. "/src/ReplicatedStorage/GlacierModules/MapTags.luau")
 		local fn = loadstring(src)
 		local ok, list = pcall(fn)
 		local out = {}
@@ -150,7 +152,7 @@ check(functions > 60 and documented / functions > 0.5,
 -- THE CHECK CATCHES MISTAKES, WITH THE RIGHT SUGGESTION
 local planted = [[
 local G = ctx.Glacier
-local Config = require(game.ReplicatedStorage.Config)
+local Config = require(game.ReplicatedStorage.GlacierModules.Config)
 G.SpawnNpc("soldier", cf)
 ctx.Glacier.Tel(plr, "hi")
 G.On("PowerChange", function() end)
@@ -311,7 +313,7 @@ local keepComments = SoundWriter.Upsert(testSounds.Source, "new_one", 'new_one =
 check(keepComments and keepComments:find("-- Sounds: a test pack's.", 1, true) and keepComments:find("multi = {", 1, true),
 	"adding a key lost the module's comments or other keys")
 
--- THE ENGINE'S MERGE (ReplicatedStorage.SoundKeys, PACKS' SOUNDS), run for
+-- THE ENGINE'S MERGE (ReplicatedStorage.GlacierModules.SoundKeys, PACKS' SOUNDS), run for
 -- real: SoundKeys is plain Lua, so it loads here with Roblox stubbed.
 do
 	local saved = { Instance = Instance, Enum = Enum, task = task, clamp = math.clamp, clear = table.clear, game = game, require = require }
@@ -339,7 +341,7 @@ do
 	end }
 	local realRequire = saved.require
 	require = function(m) if type(m) == "table" and m.defs then return m.defs end return realRequire(m) end
-	local chunk, err = loadfile(repo .. "/src/ReplicatedStorage/SoundKeys.luau")
+	local chunk, err = loadfile(repo .. "/src/ReplicatedStorage/GlacierModules/SoundKeys.luau")
 	check(chunk ~= nil, "SoundKeys did not load as plain Lua: " .. tostring(err))
 	if chunk then
 		local SK = chunk()
@@ -522,8 +524,8 @@ do
 	local entropySets = read(repo .. "/src/ServerStorage/Packs/Entropy_Station/ArmorSets.luau")
 	local esets = entropySets and WS.ReadSets(entropySets) or {}
 	check(#esets == 5, "WeaponSource.ReadSets: Entropy Station's five sets (got " .. #esets .. ")")
-	-- The plugin's class keys are the engine's (ReplicatedStorage.Classes.KEYS).
-	local classesSrc = read(repo .. "/src/ReplicatedStorage/Classes.luau") or ""
+	-- The plugin's class keys are the engine's (ReplicatedStorage.GlacierModules.Classes.KEYS).
+	local classesSrc = read(repo .. "/src/ReplicatedStorage/GlacierModules/Classes.luau") or ""
 	local keysBlock = classesSrc:match("Classes%.KEYS = (%b{})") or ""
 	for class, list in pairs(WS.CLASS_KEYS) do
 		for _, key in ipairs(list) do

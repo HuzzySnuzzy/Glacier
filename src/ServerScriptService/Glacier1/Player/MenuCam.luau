@@ -49,7 +49,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Spectate = require(script.Parent.Spectate)
 local Ragdoll = require(script.Parent.Ragdoll)

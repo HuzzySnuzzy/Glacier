@@ -35,7 +35,7 @@ local StarterGui = game:GetService("StarterGui")
 local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Input = require(script.Parent.Input)
 local Chat = require(script.Parent.Chat)
 local State = require(script.Parent.State)

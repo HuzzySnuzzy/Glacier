@@ -7,7 +7,7 @@ attachments and camos for that gun (docs/ATTACHMENTS.md).
 their own save (SaveServer, the engine's `weaponXP` section). It is the same
 in every pack, mode and map: a level earned in Zombies is there in
 deathmatch. The rules (the curve, the XP a kill gives, what unlocks when)
-are one module for the whole game: `ReplicatedStorage.WeaponLevels`.
+are one module for the whole game: `ReplicatedStorage.GlacierModules.WeaponLevels`.
 
 ## Earning it
 
@@ -38,7 +38,7 @@ more (250): 1000, 1250, 1500 ... up to `maxLevel` (20).
 ## Unlocks
 
 ```lua
--- ReplicatedStorage.WeaponLevels
+-- ReplicatedStorage.GlacierModules.WeaponLevels
 return {
     maxLevel = 20, first = 1000, step = 250,
     kill = 100, headshot = 50,
@@ -79,7 +79,7 @@ list names them (with `unlisted = "open"`).
   A gun's ladder also shows, dimmed, what it gets from every gun's.
 - **Add to the ladder:** a level, then click any attachment or camo
   installed.
-- **Save** writes `ReplicatedStorage.WeaponLevels` (one Ctrl+Z), and makes
+- **Save** writes `ReplicatedStorage.GlacierModules.WeaponLevels` (one Ctrl+Z), and makes
   it if the place has none.
 
 ## Settings and console

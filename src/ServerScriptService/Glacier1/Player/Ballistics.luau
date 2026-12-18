@@ -25,14 +25,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local Players           = game:GetService("Players")
 
-local Config     = require(ReplicatedStorage:WaitForChild("Config"))
-local GameClock  = require(ReplicatedStorage:WaitForChild("GameClock"))
-local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
+local Config     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GameClock  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 local State      = require(script.Parent:WaitForChild("State"))
 local Ragdoll    = require(script.Parent:WaitForChild("Ragdoll"))
 local Shells     = require(script.Parent:WaitForChild("Shells"))
 local BulletSounds = require(script.Parent:WaitForChild("BulletSounds"))
-local ModelAxis  = require(ReplicatedStorage:WaitForChild("ModelAxis"))
+local ModelAxis  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 local ImpactFX   = require(script.Parent:WaitForChild("ImpactFX"))
 
 local Ballistics = {}

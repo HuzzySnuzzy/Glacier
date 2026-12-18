@@ -72,7 +72,7 @@ same moment as the rest, in no guaranteed order. They meet through:
 
 `Health` is a ModuleScript, not a system: CS 1.6 hitgroups and armour on
 **any Humanoid model**, with state in attributes so HUDs read it for free.
-**Damage by limb** (ReplicatedStorage.LimbDamage): a weapon's own
+**Damage by limb** (ReplicatedStorage.GlacierModules.LimbDamage): a weapon's own
 `limbDamage = { Head, Torso, LeftArm, RightArm, LeftLeg, RightLeg }`,
 times its damage, for a hit on that part of an R6 body; a limb it leaves
 out takes its class's default (its `ammoType`: pistol, ar, smg, lmg,
@@ -154,7 +154,7 @@ wired through it would silently do nothing.
 - **Game time.** Real time times the scale.
   - On a client it is `State.gameTime`: movement, animations, recoil, view
     bob, tracers, vehicles.
-  - Everywhere else it is `ReplicatedStorage.GameClock`: `Now()`, `Wait()`,
+  - Everywhere else it is `ReplicatedStorage.GlacierModules.GameClock`: `Now()`, `Wait()`,
     `Delay()`, `Debris()`.
   - Gameplay timers count in it: NPCs (moves, thinking, reaction, melee,
     corpses), spawners, the server's fire-rate limit, recoil and reload,
@@ -223,7 +223,7 @@ maps are; Dev Tools makes Folders, so a click in Studio selects a part, not
 the whole map); MapServer clones it into
 Workspace (`loadmap`, or `mp_startmap` at boot). What a map's parts DO is
 their CollectionService tags, read by the systems listed in
-`ReplicatedStorage.MapTags` -- and, for a pack's own tags, in that pack's
+`ReplicatedStorage.GlacierModules.MapTags` -- and, for a pack's own tags, in that pack's
 `MapTags` module. The Glacier Dev Tools plugin (`plugin/`) draws its Tag tab
 and its checks from both.
 
@@ -244,7 +244,7 @@ into Maps before anything loads, and in Studio it is the map that loads.
 - **A server system**: `Glacier1/Foo.server.luau`. Publish your remotes with
   `Glacier.EnsureRemote`, your API on `Registry.Foo`.
 - **A map tag**: read it in your system, and add a line to
-  `ReplicatedStorage.MapTags` so the editor offers it (the checker fails if
+  `ReplicatedStorage.GlacierModules.MapTags` so the editor offers it (the checker fails if
   MapTags names a tag no script mentions).
 - **A gamemode**: `Glacier1/Gamemode/Foo.luau` returning
   `{ Name, Start, Stop, Status? }`; `gamemode Foo` switches to it.

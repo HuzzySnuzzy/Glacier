@@ -31,7 +31,7 @@ return {
 local MAP_TAGS = [[
 -- $name/MapTags -- the tags this pack's systems read off a map, so Glacier
 -- Dev Tools can offer them, edit their attributes and check them. The
--- format is ReplicatedStorage.MapTags'; the install leaves this module be.
+-- format is ReplicatedStorage.GlacierModules.MapTags'; the install leaves this module be.
 return {
 	-- {
 	-- 	name = "MyPackSign",
@@ -138,7 +138,7 @@ return {
 }
 ]]
 
--- A Behavior module for a prop (ReplicatedStorage.PropBehavior), with the
+-- A Behavior module for a prop (ReplicatedStorage.GlacierModules.PropBehavior), with the
 -- hooks that matter for what it is tagged: `usable` brings OnUse (both
 -- sides), `destructible` the damage hooks.
 local BEHAVIOR_HEAD = [[

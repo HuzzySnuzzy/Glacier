@@ -3,7 +3,7 @@
 -- THE NPC DRESSER: every kind of NPC there is, and its settings -- how it
 -- looks, who it fights, its health, speeds, accuracy and strength. Settings
 -- are attributes on a Configuration named after the kind; the engine's
--- ReplicatedStorage.NPCKindFields lists them (read from a copy, so a field
+-- ReplicatedStorage.GlacierModules.NPCKindFields lists them (read from a copy, so a field
 -- added there shows up here) and NPCServer lays them over the kind's
 -- definition every time one spawns.
 --
@@ -351,11 +351,11 @@ function NPCs.HasPreviews()
 end
 
 -- A body in front of the camera wearing the kind's look, as an NPC would
--- (ReplicatedStorage.NPCLook): one of each list at random, so Preview again
+-- (ReplicatedStorage.GlacierModules.NPCLook): one of each list at random, so Preview again
 -- for another. Not saved with the place. Yields on the web.
 function NPCs.Preview(k)
 	local Look = requireCopy("NPCLook")
-	if type(Look) ~= "table" then return false, "ReplicatedStorage.NPCLook is missing" end
+	if type(Look) ~= "table" then return false, "ReplicatedStorage.GlacierModules.NPCLook is missing" end
 	local cfg = NPCs.Settings(k)
 	local look = Look.FromAttributes(cfg and cfg:GetAttributes() or {}, nil) or {}
 

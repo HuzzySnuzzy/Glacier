@@ -18,11 +18,11 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local CollectionService = game:GetService("CollectionService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
-local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
-local ArmorSets = require(ReplicatedStorage:WaitForChild("ArmorSets"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local Classes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Classes"))
+local ArmorSets = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ArmorSets"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 local Manage = require(script.Parent:WaitForChild("Manage"))
 
@@ -1538,7 +1538,7 @@ end
 --=====================================================================
 -- WHERE YOU ARE
 --=====================================================================
--- A region's name (ReplicatedStorage.Regions; made in Dev Tools' Regions
+-- A region's name (ReplicatedStorage.GlacierModules.Regions; made in Dev Tools' Regions
 -- tab) across the top of the screen as you come into it -- "THE OFFICE" --
 -- faded in and out, every time it changes. cl_entropy_region_cooldown
 -- (seconds, 0 by default) keeps the same name from being announced again
@@ -1620,7 +1620,7 @@ function Client.Start(ctx)
 	startBuilding()
 	startCards()
 	task.spawn(function()
-		local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
+		local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
 		Regions.Changed:Connect(showRegionTitle)
 		-- Already somewhere named when the pack started: say where.
 		if Regions.CurrentName then showRegionTitle(Regions.CurrentName) end

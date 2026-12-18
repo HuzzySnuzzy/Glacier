@@ -1,5 +1,5 @@
 -- ModuleScript: GunsmithPoints
--- WHERE A GUN TAKES ATTACHMENTS (ReplicatedStorage.Gunsmith;
+-- WHERE A GUN TAKES ATTACHMENTS (ReplicatedStorage.GlacierModules.Gunsmith;
 -- docs/ATTACHMENTS.md): the Attachments on the weapon's model named Optic,
 -- Mag, Grip, Stock, Rail and Charm, each turned as the gun is -- its
 -- LookVector down the barrel, its top up. An attachment's Mount goes on it.

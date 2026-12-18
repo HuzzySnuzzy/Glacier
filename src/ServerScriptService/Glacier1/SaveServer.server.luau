@@ -42,7 +42,7 @@ local DataStoreService  = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 
-local Config   = require(ReplicatedStorage:WaitForChild("Config"))
+local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local F = Config.FCVAR   -- sv_save, sv_save_interval, sv_save_world: Config

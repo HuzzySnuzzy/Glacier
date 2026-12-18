@@ -19,8 +19,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 
 local remote = Instance.new("UnreliableRemoteEvent")
 remote.Name = "SoundFX"

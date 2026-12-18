@@ -1,9 +1,9 @@
 	-- ModuleScript: Character
 	local State = require(script.Parent.State)
 	local LocalHide = require(script.Parent.LocalHide)
-	local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+	local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 	local Character = {}
-	local Inventory = require(game.ReplicatedStorage:WaitForChild("Inventory"))
+	local Inventory = require(game.ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 	local plr = game.Players.LocalPlayer
 	-- Input.lua, module scope
 
@@ -240,7 +240,7 @@
 
 			-- The same poses every body uses (AnimDefs.PUPPET): one place to
 			-- change an animation, not two that drift apart.
-			local AnimDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("AnimDefs"))
+			local AnimDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("AnimDefs"))
 			for name, anim in pairs(anims) do
 				local def = AnimDefs.PUPPET[name]
 				anim.AnimationId = def and tostring(def.id) or ""

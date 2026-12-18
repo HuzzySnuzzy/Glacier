@@ -3,8 +3,8 @@
 -- The Regions tab's work. A region is a Configuration tagged GlacierRegion
 -- with two corners (Min, Max attributes): a box of any size -- no part size
 -- limit -- that the engine gives its own lighting, atmosphere, sky,
--- ambience and name (ReplicatedStorage.Regions). Which settings exist is
--- read from the engine's ReplicatedStorage.RegionFields, from a copy, so a
+-- ambience and name (ReplicatedStorage.GlacierModules.Regions). Which settings exist is
+-- read from the engine's ReplicatedStorage.GlacierModules.RegionFields, from a copy, so a
 -- field added there shows up here.
 --
 -- Regions are made in the OPEN map's `Regions` folder (Maps tab), so they
@@ -49,7 +49,7 @@ local cachedAt = -math.huge
 function Regions.Fields()
 	if cache and os.clock() - cachedAt < CACHE_SECONDS then return cache, cachedLive end
 	local found = nil
-	local module = ReplicatedStorage:FindFirstChild("RegionFields")
+	local module = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("RegionFields")
 	if module and module:IsA("ModuleScript") then
 		local copy = module:Clone()
 		local ok, list = pcall(require, copy)

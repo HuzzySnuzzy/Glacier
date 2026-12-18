@@ -2,7 +2,7 @@
 -- Parent: Glacier1
 --
 -- Keeps meshes, unions and wedges in the map out of the movement's way
--- (ReplicatedStorage.MoveShapes): puts each one in GlacierNoMove, which the
+-- (ReplicatedStorage.GlacierModules.MoveShapes): puts each one in GlacierNoMove, which the
 -- movement's queries don't meet, as maps load and as parts arrive -- and
 -- back in Default when mv_ignoreMeshes / mv_ignoreWedges are switched off.
 
@@ -10,8 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
 local CollectionService = game:GetService("CollectionService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local MoveShapes = require(ReplicatedStorage:WaitForChild("MoveShapes"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local MoveShapes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MoveShapes"))
 
 local SKIP, MOVE, MARK = MoveShapes.SKIP_GROUP, MoveShapes.MOVE_GROUP, MoveShapes.MARK
 

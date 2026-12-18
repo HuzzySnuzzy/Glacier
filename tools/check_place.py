@@ -147,7 +147,12 @@ REF = re.compile(
     r'\bscript((?:\.Parent)*)'
     r'(?:\.([A-Za-z_][A-Za-z0-9_]*)|:WaitForChild\("([^"]+)"([^)]*)\))')
 REQUIRE_SCRIPT = re.compile(r'require\(\s*script((?:\.Parent)*)(?:\.([A-Za-z_][A-Za-z0-9_]*)|:WaitForChild\("([^"]+)"[^)]*\))')
-REQUIRE_SHARED = re.compile(r'require\(\s*(?:ReplicatedStorage|game:GetService\("ReplicatedStorage"\)):WaitForChild\("([^"]+)"')
+# require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("X")), the
+# engine's modules; or a plain ReplicatedStorage:WaitForChild("X") (Glacier,
+# and a pack's own at the root).
+REQUIRE_SHARED = re.compile(r'require\(\s*\(?(?:ReplicatedStorage|game:GetService\("ReplicatedStorage"\))'
+                            r'(:WaitForChild\("GlacierModules"\)|\.GlacierModules|:FindFirstChild\("GlacierModules"\) or [^)]*\))?'
+                            r':WaitForChild\("([^"]+)"')
 
 # Members of a Script instance, which `script.X` can mean without X being a
 # child at all.
@@ -170,6 +175,7 @@ def check(place, place_rules=True):
         return (at, at.child(name) if at else None)
 
     shared = root.child("ReplicatedStorage")
+    modules = shared.child("GlacierModules") if shared else None
 
     for node in root.walk():
         if node.cls not in SCRIPT_CLASSES or node.source is None:
@@ -221,12 +227,14 @@ def check(place, place_rules=True):
                         errors.append(f"{where}:{n}: expects {at.path()}.{name}")
 
             for m in REQUIRE_SHARED.finditer(line):
-                name = m.group(1)
-                target = shared.child(name) if shared else None
+                name = m.group(2)
+                home = modules if m.group(1) else shared
+                label = "ReplicatedStorage.GlacierModules" if m.group(1) else "ReplicatedStorage"
+                target = home.child(name) if home else None
                 if target is None:
-                    errors.append(f"{where}:{n}: requires ReplicatedStorage.{name}, which does not exist")
+                    errors.append(f"{where}:{n}: requires {label}.{name}, which does not exist")
                 elif target.cls != "ModuleScript":
-                    errors.append(f"{where}:{n}: requires ReplicatedStorage.{name}, a {target.cls}")
+                    errors.append(f"{where}:{n}: requires {label}.{name}, a {target.cls}")
 
     if not place_rules:
         return root, errors, warnings
@@ -322,6 +330,8 @@ def check(place, place_rules=True):
                 if name and name not in service_members:
                     asked.setdefault(name, f"{node.path()}:{n}")
     built = {c.name for c in shared.children} if shared else set()
+    # The engine's modules, in their folder (asked for through it).
+    built |= {c.name for c in modules.children} if modules else set()
     # A local pack's Assets land at the ReplicatedStorage root at boot.
     for pack in packs:
         assets = pack.child("Assets")

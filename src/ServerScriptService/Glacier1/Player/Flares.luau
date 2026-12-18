@@ -33,7 +33,7 @@
 -- glass dims a glare, a wall stops it.
 --
 -- DRAWN in 2D on a ScreenGui under the HUD, with the pictures in
--- ReplicatedStorage.FlareImages (upload assets/flares and paste the ids).
+-- ReplicatedStorage.GlacierModules.FlareImages (upload assets/flares and paste the ids).
 -- Any picture not set is built from plain shapes instead -- stacked soft
 -- discs, tapered bars, stroked rings -- so it always works.
 
@@ -42,7 +42,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State = require(script.Parent.State)
 
 local Flares = {}
@@ -289,7 +289,7 @@ end
 local Images = {}
 do
 	local ok, module = pcall(function()
-		return require(ReplicatedStorage:WaitForChild("FlareImages", 10))
+		return require((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("FlareImages", 10))
 	end)
 	if ok and type(module) == "table" then Images = module end
 end

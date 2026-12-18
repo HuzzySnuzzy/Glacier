@@ -33,7 +33,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AnimDefs = require(ReplicatedStorage:WaitForChild("AnimDefs"))
+local AnimDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AnimDefs"))
 local LookPose = require(script.Parent.LookPose)
 
 local BodyPose = {}

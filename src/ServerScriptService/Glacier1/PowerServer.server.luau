@@ -1,7 +1,7 @@
 -- Script: PowerServer
 -- Parent: Glacier1
 --
--- POWER GRIDS (ReplicatedStorage.Power has the whole picture): which grids
+-- POWER GRIDS (ReplicatedStorage.GlacierModules.Power has the whole picture): which grids
 -- are on, the switches that decide it, and what losing it does.
 --
 --   grids      every code a region, a switch or a powered thing names; its
@@ -22,12 +22,12 @@ local CollectionService = game:GetService("CollectionService")
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config    = require(ReplicatedStorage:WaitForChild("Config"))
+local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier   = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Power     = require(ReplicatedStorage:WaitForChild("Power"))
-local Regions   = require(ReplicatedStorage:WaitForChild("Regions"))
-local Movers    = require(ReplicatedStorage:WaitForChild("Movers"))
-local ItemList  = require(ReplicatedStorage:WaitForChild("ItemList"))
+local Power     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Power"))
+local Regions   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
+local Movers    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
+local ItemList  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemList"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
 
 local F = Config.FCVAR

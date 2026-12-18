@@ -52,7 +52,7 @@ end)
 -- THE DAMAGE LOG (sv_damagelog 1): every hit a player takes, told to them
 -- in their console -- how much, where, and who or what dealt it. A player,
 -- an NPC by its kind and weapon, or "the world" (falls, hunger).
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 
 local function sourceName(attacker)
 	if typeof(attacker) ~= "Instance" then return "the world" end

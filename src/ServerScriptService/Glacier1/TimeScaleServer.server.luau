@@ -11,15 +11,15 @@
 --
 -- EVERYTHING FOLLOWS IT. Players' movement, animations and recoil run on
 -- their client's game time; every other gameplay timer, on either side, on
--- ReplicatedStorage.GameClock. And Roblox's own physics, which has no time
+-- ReplicatedStorage.GlacierModules.GameClock. And Roblox's own physics, which has no time
 -- scale, is given one here: gravity times the scale squared, and the
 -- velocity of every loose part the server simulates times the change -- so
 -- a dropped gun or a shard falls and bounces along the same path, slower.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 -- Bumped on every new request. An in-flight ramp captures the value it started
 -- under and aborts the moment it no longer matches -- same generation-guard

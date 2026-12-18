@@ -31,7 +31,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local LogService        = game:GetService("LogService")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local ConsoleEvent = ReplicatedStorage:WaitForChild("ConsoleEvent")
 local ConsoleLog   = ReplicatedStorage:WaitForChild("ConsoleLog")
 local ConsoleBroadcast = ReplicatedStorage:WaitForChild("ConsoleBroadcast", 10)

@@ -90,7 +90,7 @@ A toggle mover makes a sound as it starts to open (`door_open`), as it
 starts to close (`door_close`), when it is shut (`door_shut`), when a use is
 refused -- locked, no keycard, no power (`door_locked`) -- and when it is
 unlocked or locked (`door_unlock`, `door_lock`). Those are keys in
-`ReplicatedStorage.SoundKeys`, with Roblox's built-in sounds as
+`ReplicatedStorage.GlacierModules.SoundKeys`, with Roblox's built-in sounds as
 **placeholders**: swap the ids there and every door changes.
 
 One door can use other keys: `MoverSoundOpen`, `MoverSoundClose`,

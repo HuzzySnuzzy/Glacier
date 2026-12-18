@@ -22,7 +22,7 @@
 local Players           = game:GetService("Players")
 local Teams             = game:GetService("Teams")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local G = require(ReplicatedStorage:WaitForChild("Glacier"))
 

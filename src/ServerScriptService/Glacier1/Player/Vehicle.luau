@@ -46,9 +46,9 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config      = require(ReplicatedStorage:WaitForChild("Config"))
-local Regions = require(ReplicatedStorage:WaitForChild("Regions"))
-local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
+local Config      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
+local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 local VehicleFX   = require(script.Parent.VehicleFX)
 local State       = require(script.Parent.State)
 local LocalHide   = require(script.Parent.LocalHide)

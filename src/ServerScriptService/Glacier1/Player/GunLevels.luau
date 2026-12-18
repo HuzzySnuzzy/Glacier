@@ -2,7 +2,7 @@
 -- YOUR GUNS' LEVELS (docs/WEAPON_LEVELS.md). The server sends every gun's XP
 -- once your save is in, and each gain after (the WeaponXPUpdate remote);
 -- the levels and unlocks are worked out here from the game's own settings
--- (ReplicatedStorage.WeaponXP / WeaponLevels), as the server does.
+-- (ReplicatedStorage.GlacierModules.WeaponXP / WeaponLevels), as the server does.
 --
 -- Shows a LEVEL UP banner: the gun, its new level and what it unlocked. The
 -- HUD (Player/Hud) draws the bar and the "+XP" by the ammo count from
@@ -12,10 +12,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players           = game:GetService("Players")
 local TweenService      = game:GetService("TweenService")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local Rules        = require(ReplicatedStorage:WaitForChild("WeaponXP"))
-local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Rules        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponXP"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 
 local plr = Players.LocalPlayer
 

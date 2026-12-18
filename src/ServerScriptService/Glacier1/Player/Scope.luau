@@ -17,7 +17,7 @@
 --       hideViewmodel = true,    -- the gun out of sight while in (overlay's default)
 --   }
 --
--- AIMING DOWN THE SIGHTS (ReplicatedStorage.WeaponScope: a gun's `ads`, or
+-- AIMING DOWN THE SIGHTS (ReplicatedStorage.GlacierModules.WeaponScope: a gun's `ads`, or
 -- every gun with sv_ads) is a scope without a picture, held while alt fire
 -- is (cl_ads_hold). Its Aim animation plays once going in and holds its last
 -- frame, and runs backwards coming out, timed to the aim; with none, the gun
@@ -35,8 +35,8 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local WeaponScope = require(ReplicatedStorage:WaitForChild("WeaponScope"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local WeaponScope = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponScope"))
 local State  = require(script.Parent:WaitForChild("State"))
 
 local Scope = {}

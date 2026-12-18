@@ -26,7 +26,7 @@
 --                 (PlayerOnlyClip, blue), NPC clips (NPCClip, white).
 --
 -- Worked out here from the attributes, as the engine works them out
--- (ReplicatedStorage.Movers) -- not by requiring the engine, whose clock
+-- (ReplicatedStorage.GlacierModules.Movers) -- not by requiring the engine, whose clock
 -- would start writing to the place while you edit it.
 
 local CollectionService = game:GetService("CollectionService")
@@ -202,7 +202,7 @@ local function calledBy(inst)
 end
 
 --=====================================================================
--- POWER (the engine's rule, from the attributes: ReplicatedStorage.Power)
+-- POWER (the engine's rule, from the attributes: ReplicatedStorage.GlacierModules.Power)
 --=====================================================================
 
 local function regionBox(region)

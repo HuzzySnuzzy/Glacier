@@ -63,12 +63,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config    = require(ReplicatedStorage:WaitForChild("Config"))
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local State     = require(script.Parent:WaitForChild("State"))
 local RoundView = require(script.Parent:WaitForChild("RoundView"))
-local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local Sounds    = require(script.Parent:WaitForChild("Sounds"))
 
 local Shells = {}

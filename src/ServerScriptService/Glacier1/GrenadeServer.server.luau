@@ -4,7 +4,7 @@
 -- WHERE A GRENADE ACTUALLY WENT.
 --
 -- The model -- the throw, the bounce, the fuse, the blast, the flash -- is in
--- ReplicatedStorage.GrenadeDefs and is shared with the client, which predicts
+-- ReplicatedStorage.GlacierModules.GrenadeDefs and is shared with the client, which predicts
 -- the same throw to draw an arc you can aim with. Two implementations of a
 -- throw is two throws, and the one you practised would not be the one you get.
 --
@@ -21,12 +21,12 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Debris = game:GetService("Debris")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
-local GrenadeDefs  = require(ReplicatedStorage:WaitForChild("GrenadeDefs"))
+local GrenadeDefs  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GrenadeDefs"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Health       = require(script.Parent:WaitForChild("Health"))
 local Explosions   = require(script.Parent:WaitForChild("Explosions"))
@@ -357,7 +357,7 @@ end
 -- A player who dies holding a cooked grenade drops it, live.
 
 local NadeThrow = ensureRemote("NadeThrow")
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 
 local pins = {}      -- [player] = { slot, id, class, def, at, cook, keep }
 local lastPin = {}   -- [player] = game time of the last pin, for a rate floor

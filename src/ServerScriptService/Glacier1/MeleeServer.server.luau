@@ -14,10 +14,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local Glacier  = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Config   = require(ReplicatedStorage:WaitForChild("Config"))
+local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local Health   = require(script.Parent:WaitForChild("Health"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 
 -- THE KNIFE a player swings: theirs (the MeleeKnife attribute a game mode
 -- sets -- Zombies' map knife, one off a wall), else everyone's
@@ -143,7 +143,7 @@ end
 -- view): a box knife on the right arm and the arm's stab (BodyPose's Stab
 -- act), for as long as the swing.
 local STAB_TIME = 0.5
-local KnifeTrail = require(ReplicatedStorage:WaitForChild("KnifeTrail"))
+local KnifeTrail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("KnifeTrail"))
 local function showStab(plr, knife, lunged)
 	local puppet = Glacier.PuppetOf(plr)
 	if not puppet then return end
@@ -203,7 +203,7 @@ local function showStab(plr, knife, lunged)
 			Color3.fromRGB(185, 190, 196), Enum.Material.Metal)
 		made.Parent = arm
 	end
-	-- Its streak through the cut (ReplicatedStorage.KnifeTrail).
+	-- Its streak through the cut (ReplicatedStorage.GlacierModules.KnifeTrail).
 	if made then
 		local trail = KnifeTrail.Make(made, handPoint or (arm and (arm.CFrame * CFrame.new(0, -1, 0)).Position) or nil)
 		if trail then

@@ -33,7 +33,7 @@
 -- becomes another weapon (`to`) fires as that one does.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 
 local Upgrader = {}
 Upgrader.__index = Upgrader
@@ -324,7 +324,7 @@ function Upgrader:OnUsed(plr, inst)
 	-- preset goes back on when it comes out).
 	local plain = item.class
 	local okP, state = pcall(function()
-		return require(game:GetService("ReplicatedStorage"):WaitForChild("Gunsmith")).StateOf(item.class)
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Gunsmith")).StateOf(item.class)
 	end)
 	if okP and type(state) == "table" and type(state.base) == "string" then plain = state.base end
 	local target, why = self:TargetOf(plain)

@@ -19,10 +19,10 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
-local Config      = require(ReplicatedStorage:WaitForChild("Config"))
-local GrenadeDefs = require(ReplicatedStorage:WaitForChild("GrenadeDefs"))
+local Config      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GrenadeDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GrenadeDefs"))
 local State       = require(script.Parent.State)
 local Sounds      = require(script.Parent.Sounds)
 

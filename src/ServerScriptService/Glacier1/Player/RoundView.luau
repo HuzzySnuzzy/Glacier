@@ -1,5 +1,5 @@
 -- ModuleScript: Player/RoundView
--- THE ROUND YOU CAN SEE IN THE GUN (ReplicatedStorage.LoadedRound) -- a
+-- THE ROUND YOU CAN SEE IN THE GUN (ReplicatedStorage.GlacierModules.LoadedRound) -- a
 -- rocket in an RPG's tube -- hidden once it is fired, and back as the
 -- reload puts the next one in: at the reload animation's event
 -- (loadedRound.marker), or when the reload finishes.
@@ -17,7 +17,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
-local LoadedRound = require(ReplicatedStorage:WaitForChild("LoadedRound"))
+local LoadedRound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("LoadedRound"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local RoundView = {}

@@ -22,9 +22,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
 
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State  = require(script.Parent.State)
-local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("Inventory"))
+local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Gamepad = require(script.Parent.Gamepad)
 local Touch = require(script.Parent.Touch)
 

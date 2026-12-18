@@ -54,7 +54,7 @@ local READY_OFF = Color3.fromRGB(214, 52, 44)
 -- ready ball, and its star. Missing ones fall back to a soft disc.
 local FLARE = {}
 do
-	local mod = ReplicatedStorage:FindFirstChild("FlareImages")
+	local mod = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("FlareImages")
 	local ok, data = false, nil
 	if mod then ok, data = pcall(require, mod) end
 	if ok and type(data) == "table" then

@@ -12,7 +12,7 @@
 -- hears the signal is hearing about a real, alive player within reach of a
 -- real tagged thing in the world.
 --
--- ITEMS. A thing can call for items (ReplicatedStorage.ItemList lists:
+-- ITEMS. A thing can call for items (ReplicatedStorage.GlacierModules.ItemList lists:
 -- "Keycard, Battery x2"), counted wherever the player keeps them -- their
 -- slots, and every source a pack adds (Glacier.AddItemSource: Entropy
 -- Station's backpack):
@@ -29,13 +29,13 @@
 -- (UseResult), which is when a thing with items runs its client OnUse.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-local ItemList = require(ReplicatedStorage:WaitForChild("ItemList"))
+local ItemList = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemList"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 -- OTHER SYSTEMS' SAY in a use: each guard is fn(plr, instance, at) and

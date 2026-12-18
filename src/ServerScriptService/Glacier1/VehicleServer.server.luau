@@ -27,12 +27,12 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local Registry    = require(script.Parent:WaitForChild("Registry"))
-local Config      = require(ReplicatedStorage:WaitForChild("Config"))
+local Config      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier     = require(ReplicatedStorage:WaitForChild("Glacier"))
-local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
+local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 
 local FCVAR  = Config.FCVAR
 local SERVER = FCVAR.REPLICATED

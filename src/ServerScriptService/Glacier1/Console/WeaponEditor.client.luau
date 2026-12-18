@@ -38,9 +38,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 
 local Glacier        = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Config         = require(ReplicatedStorage:WaitForChild("Config"))
-local WeaponTuning   = require(ReplicatedStorage:WaitForChild("WeaponTuning"))
-local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local Config         = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local WeaponTuning   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponTuning"))
+local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 
 local plr = Players.LocalPlayer
 

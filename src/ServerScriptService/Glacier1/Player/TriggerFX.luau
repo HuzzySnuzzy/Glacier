@@ -1,7 +1,7 @@
 -- ModuleScript: TriggerFX
 -- Parent: Player
 --
--- TRIGGERS on your own screen (ReplicatedStorage.Triggers): their Behavior's
+-- TRIGGERS on your own screen (ReplicatedStorage.GlacierModules.Triggers): their Behavior's
 -- client.OnEnter / OnStay / OnLeave, for you only -- a tint as you walk into
 -- a radiation field, a hum, a shake. The server runs the rest (TriggerServer)
 -- and is what hurts you; this is how it looks and sounds to you.
@@ -13,9 +13,9 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
-local GameClock    = require(ReplicatedStorage:WaitForChild("GameClock"))
-local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
-local Triggers     = require(ReplicatedStorage:WaitForChild("Triggers"))
+local GameClock    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local PropBehavior = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PropBehavior"))
+local Triggers     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Triggers"))
 local State        = require(script.Parent.State)
 
 local TriggerFX = {}

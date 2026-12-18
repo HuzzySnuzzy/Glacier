@@ -536,7 +536,7 @@ function WeaponSource.Template(f)
 	add("\tisAuto = " .. tostring(pick("isAuto", k.isAuto)) .. ",")
 	if k.charge then
 		local c = k.charge
-		add("\t-- Hold the trigger to charge, let go to fire (ReplicatedStorage.WeaponCharge).")
+		add("\t-- Hold the trigger to charge, let go to fire (ReplicatedStorage.GlacierModules.WeaponCharge).")
 		add("\tfireMode = \"charge\",")
 		add("\tcharge = {")
 		add("\t\ttime = " .. N(c.time) .. ",        -- seconds to a full charge")
@@ -728,7 +728,7 @@ function WeaponSource.ItemTemplate(f)
 	if k.key == "gear" then
 		local class = f.class or "ranged"
 		add("\t-- WORN, not held: what it gives the class it is for, while worn")
-		add("\t-- (ReplicatedStorage.Classes: damage, speed, and the class's own).")
+		add("\t-- (ReplicatedStorage.GlacierModules.Classes: damage, speed, and the class's own).")
 		add("\tgear = {")
 		add("\t\tslot = " .. L(f.gearSlot or "body") .. ",   -- head, body, legs or accessory")
 		add("\t\tbonuses = {")
@@ -778,7 +778,7 @@ end
 --=====================================================================
 
 WeaponSource.AMMO_TEMPLATE = [[
--- Ammo: this pack's ammo classes (ReplicatedStorage.AmmoTypes). A gun whose
+-- Ammo: this pack's ammo classes (ReplicatedStorage.GlacierModules.AmmoTypes). A gun whose
 -- module says ammoType = "<key>" reloads from the player's pool of it.
 -- Merged when the pack installs, after the engine's own (pistol, smg, ar,
 -- shotgun, lmg, sniper). replaces = true changes one of those instead.
@@ -788,7 +788,7 @@ return {
 }
 ]]
 
--- The engine's own classes (ReplicatedStorage.AmmoTypes), for when the
+-- The engine's own classes (ReplicatedStorage.GlacierModules.AmmoTypes), for when the
 -- place does not have that module to read.
 WeaponSource.ENGINE_AMMO = { "pistol", "smg", "ar", "shotgun", "lmg", "sniper" }
 
@@ -845,7 +845,7 @@ end
 --=====================================================================
 
 -- What a bonus can say, by class: `all` counts for every class
--- (ReplicatedStorage.Classes.KEYS, kept in step by the plugin test).
+-- (ReplicatedStorage.GlacierModules.Classes.KEYS, kept in step by the plugin test).
 WeaponSource.CLASS_KEYS = {
 	all = { "damage", "speed" },
 	melee = {},
@@ -914,7 +914,7 @@ function WeaponSource.AssetIds(text)
 end
 
 -- A worn look ({ shirt, pants, tshirt = id-or-nil, accessories = { ids } })
--- as source -- the shape an NPC kind's look has (ReplicatedStorage.NPCLook):
+-- as source -- the shape an NPC kind's look has (ReplicatedStorage.GlacierModules.NPCLook):
 -- { shirt = { 123 }, accessories = { 456, 789 } }. nil when it has nothing.
 function WeaponSource.LookLiteral(look)
 	local parts = {}
@@ -1047,7 +1047,7 @@ function WeaponSource.SetEntry(def)
 		.. "\t}"
 end
 
-WeaponSource.SETS_TEMPLATE = "-- Armour sets (ReplicatedStorage.ArmorSets; docs/CLASSES.md): each set's\n"
+WeaponSource.SETS_TEMPLATE = "-- Armour sets (ReplicatedStorage.GlacierModules.ArmorSets; docs/CLASSES.md): each set's\n"
 	.. "-- bonus counts only with every piece on. Made by Glacier Dev Tools.\n"
 	.. "return {\n}\n"
 

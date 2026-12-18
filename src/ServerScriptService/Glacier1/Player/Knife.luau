@@ -33,10 +33,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
-local KnifeTrail = require(ReplicatedStorage:WaitForChild("KnifeTrail"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
+local KnifeTrail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("KnifeTrail"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local plr = Players.LocalPlayer
@@ -97,7 +97,7 @@ local arms = nil       -- the second pair of arms, made once per knife
 local armsFor = nil    -- the knife they were made for ("built": the boxes)
 local track = nil      -- the knife's own animation on them, when it has one
 local wrist = nil      -- how the built-in motion turns the knife at the hand
-local trail = nil      -- the streak off its blade (ReplicatedStorage.KnifeTrail)
+local trail = nil      -- the streak off its blade (ReplicatedStorage.GlacierModules.KnifeTrail)
 local aim = nil        -- how to point its blade: { hand, K0, L } (aimFor)
 
 local function smooth(x)

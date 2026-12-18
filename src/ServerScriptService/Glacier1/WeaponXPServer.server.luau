@@ -1,5 +1,5 @@
 -- Script: WeaponXPServer
--- WEAPON LEVELS (ReplicatedStorage.WeaponXP; docs/WEAPON_LEVELS.md).
+-- WEAPON LEVELS (ReplicatedStorage.GlacierModules.WeaponXP; docs/WEAPON_LEVELS.md).
 --
 -- A kill with a gun gives that gun XP (the game's WeaponLevels: so much a
 -- kill, more for the head, times sv_weapon_xp_scale) -- to the gun it was
@@ -20,14 +20,14 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local WeaponXP     = require(ReplicatedStorage:WaitForChild("WeaponXP"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local WeaponXP     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponXP"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Health       = require(script.Parent:WaitForChild("Health"))
-local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
-local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 
 local FCVAR = Config.FCVAR
 local SECTION = "weaponXP"

@@ -12,7 +12,7 @@
 --   MapTerrain.Apply(terrain, r)     cleared, then `r` pasted in (nil: left empty)
 --   MapTerrain.Store(map, r)         `r` kept in the map (nil: its own taken out)
 --
--- (The plugin's copy of ReplicatedStorage/MapTerrain, which MapServer uses:
+-- (The plugin's copy of ReplicatedStorage/GlacierModules/MapTerrain, which MapServer uses:
 -- keep the two in step. Plain Lua 5.1, as the plugin is.)
 
 local MapTerrain = {}

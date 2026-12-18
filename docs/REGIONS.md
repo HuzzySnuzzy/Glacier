@@ -154,7 +154,7 @@ See [POWER.md](POWER.md).
 ## From code
 
 ```lua
-local Regions = require(game.ReplicatedStorage.Regions)
+local Regions = require(game.ReplicatedStorage.GlacierModules.Regions)
 Regions.NameAt(point)          -- "The Office", and the region that names it
 Regions.Stack(point)           -- the regions there, top first, defaults last
 Regions.Value(stack, "Lighting_FogEnd")
@@ -164,5 +164,5 @@ Glacier.RegionAt(playerOrPoint) -- the name, either side
 
 A region is a `Configuration` tagged `GlacierRegion` with `Min`/`Max`
 (Vector3) attributes, or `IsDefault`. Every setting is an attribute, listed
-in `ReplicatedStorage.RegionFields`. A field added there shows up in the
+in `ReplicatedStorage.GlacierModules.RegionFields`. A field added there shows up in the
 plugin and is applied by RegionFX.

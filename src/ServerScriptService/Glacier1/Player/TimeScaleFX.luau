@@ -2,7 +2,7 @@
 --
 -- WHAT ROBLOX MOVES ON ITS OWN, AT host_timescale. The engine's own motion
 -- -- players, NPCs, grenades, tracers, animations, sounds -- already runs on
--- game time (State.gameTime, ReplicatedStorage.GameClock). These do not, so
+-- game time (State.gameTime, ReplicatedStorage.GlacierModules.GameClock). These do not, so
 -- they are told:
 --
 --   every ParticleEmitter   its TimeScale: its own (a map's slow smoke stays
@@ -15,7 +15,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local TimeScaleFX = {}
 

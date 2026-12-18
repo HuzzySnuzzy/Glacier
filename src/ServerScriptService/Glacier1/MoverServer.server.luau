@@ -1,7 +1,7 @@
 -- Script: MoverServer
 -- Parent: Glacier1
 --
--- MOVERS (ReplicatedStorage.Movers: lifts, platforms, doors, carousels) and
+-- MOVERS (ReplicatedStorage.GlacierModules.Movers: lifts, platforms, doors, carousels) and
 -- what a world KEEPS of its props.
 --
 -- Movers: each gets its home (MoverHome, where it was placed) when it
@@ -48,12 +48,12 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 
-local Config    = require(ReplicatedStorage:WaitForChild("Config"))
+local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier   = require(ReplicatedStorage:WaitForChild("Glacier"))
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
-local Movers    = require(ReplicatedStorage:WaitForChild("Movers"))
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
-local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local Movers    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
+local PropBehavior = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PropBehavior"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
 
 local USE_TAG = "GlacierUse"

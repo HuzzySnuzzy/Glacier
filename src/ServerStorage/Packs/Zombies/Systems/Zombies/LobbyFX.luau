@@ -33,7 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local ContentProvider = game:GetService("ContentProvider")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Art = require(script.Parent:WaitForChild("LobbyArt"))
 local Music = require(script.Parent:WaitForChild("Music"))
 local BeatTracker = require(script.Parent:WaitForChild("BeatTracker"))
@@ -55,7 +55,7 @@ end
 -- The engine's glare pictures, for a sprite sheet not yet uploaded.
 local FLARE = {}
 do
-	local mod = ReplicatedStorage:FindFirstChild("FlareImages")
+	local mod = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("FlareImages")
 	local ok, data = false, nil
 	if mod then ok, data = pcall(require, mod) end
 	if ok and type(data) == "table" then

@@ -1,5 +1,5 @@
 -- Script: GunsmithServer
--- ATTACHMENTS AND CAMOS on players' guns (ReplicatedStorage.Gunsmith;
+-- ATTACHMENTS AND CAMOS on players' guns (ReplicatedStorage.GlacierModules.Gunsmith;
 -- docs/ATTACHMENTS.md).
 --
 -- A gun with attachments is a gun of its own, made the first time it is
@@ -17,11 +17,11 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
-local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
-local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 

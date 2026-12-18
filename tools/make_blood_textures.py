@@ -6,7 +6,7 @@ shot was going.
     python3 tools/make_blood_textures.py
 
 Upload the PNGs (Studio: View > Asset Manager > Bulk Import) and paste each
-id into src/ReplicatedStorage/BloodImages.luau. Pure Python, no Pillow.
+id into src/ReplicatedStorage/GlacierModules/BloodImages.luau. Pure Python, no Pillow.
 """
 import math
 import os

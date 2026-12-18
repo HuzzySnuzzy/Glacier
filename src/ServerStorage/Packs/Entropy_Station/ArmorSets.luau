@@ -1,4 +1,4 @@
--- Entropy Station's ARMOUR SETS (ReplicatedStorage.ArmorSets; docs/CLASSES.md).
+-- Entropy Station's ARMOUR SETS (ReplicatedStorage.GlacierModules.ArmorSets; docs/CLASSES.md).
 -- Each set's bonus counts only with EVERY piece on -- two of three gives
 -- the two pieces' own bonuses and nothing more. A piece says which set it
 -- is in too (gear.set); a set's pieces are both. One per class, head, body

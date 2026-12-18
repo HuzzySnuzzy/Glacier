@@ -29,9 +29,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local Workspace         = game:GetService("Workspace")
 
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
-local ModelAxis    = require(ReplicatedStorage:WaitForChild("ModelAxis"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
+local ModelAxis    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 
 local Machines = {}
 

@@ -13,11 +13,11 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Debris            = game:GetService("Debris")
 local RunService        = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State  = require(script.Parent.State)
 
 local plr = Players.LocalPlayer
@@ -27,8 +27,8 @@ local FireWeapon = ReplicatedStorage:WaitForChild("FireWeapon", 10)
 local BulletFX   = ReplicatedStorage:WaitForChild("BulletFX", 10)
 local RecoilSync = ReplicatedStorage:FindFirstChild("RecoilSync")   -- waited for in Init, however long
 local Visuals = require(script.Parent:WaitForChild("Visuals"))
-local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
-local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
+local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 
 local function statsFor(name)
 	return WeaponRegistry.Stats(name)

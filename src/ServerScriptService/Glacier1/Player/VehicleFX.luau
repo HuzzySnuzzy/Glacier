@@ -52,7 +52,7 @@
 -- not there. See Player/AudioVoice; nothing below knows which it got.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local VehicleDefs = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
+local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 local AudioVoice = require(script.Parent:WaitForChild("AudioVoice"))
 
 local VehicleFX = {}

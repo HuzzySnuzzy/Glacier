@@ -1,5 +1,5 @@
 -- Script: Glacier1/FolderStyleServer
--- Folder icons and tints (ReplicatedStorage.FolderStyle) on what the server
+-- Folder icons and tints (ReplicatedStorage.GlacierModules.FolderStyle) on what the server
 -- has and makes while a test runs in Studio: the packs it installs, the map
 -- it loads, the folders systems make (Ragdolls, NPCs, ZombiesPowerups...).
 -- The client controller does the same for its own. Studio only: in a live
@@ -12,7 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local FolderStyle = require(ReplicatedStorage:WaitForChild("FolderStyle"))
+local FolderStyle = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FolderStyle"))
 
 -- A beat after boot, once the packs are in: everything there is, then what
 -- comes later.

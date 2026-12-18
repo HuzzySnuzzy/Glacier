@@ -2,7 +2,7 @@
 
 Guns take **attachments** (optics, magazines, grips, stocks, lasers and
 lights, keychains) and **camos** (a picture or a colour over the gun, still
-or moving). The shared code is `ReplicatedStorage.Gunsmith`. The server half
+or moving). The shared code is `ReplicatedStorage.GlacierModules.Gunsmith`. The server half
 is `Glacier1/GunsmithServer`; on the client, `Player/GunsmithMenu` is the
 menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
 
@@ -245,7 +245,7 @@ shows the result.
 
 With weapon levels on (`sv_weapon_xp`, `sv_weapon_unlocks`), an attachment
 or camo can wait for the gun's level. The game's
-`ReplicatedStorage.WeaponLevels` says which, and when. The gunsmith dims
+`ReplicatedStorage.GlacierModules.WeaponLevels` says which, and when. The gunsmith dims
 what isn't unlocked yet and refuses it. See
 [WEAPON_LEVELS.md](WEAPON_LEVELS.md).
 

@@ -65,7 +65,7 @@ local function isSet(v)
 	return true
 end
 
--- An id as the game reads it (ReplicatedStorage.AssetId.Resolve).
+-- An id as the game reads it (ReplicatedStorage.GlacierModules.AssetId.Resolve).
 local function content(v)
 	if type(v) == "number" then
 		if not (v > 0) then return nil end

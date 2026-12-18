@@ -16,9 +16,9 @@
 --           or the name of a Model or part at the ReplicatedStorage root (a
 --           pack's Assets), flying nose first (spin = true to tumble it).
 --           Either is turned by its long side, or its ForwardAxis
---           attribute (ReplicatedStorage.ModelAxis; Dev Tools' Bullets tab).
+--           attribute (ReplicatedStorage.GlacierModules.ModelAxis; Dev Tools' Bullets tab).
 --
--- A ROCKET (launchSpeed below speed: ReplicatedStorage.ProjectileMotor)
+-- A ROCKET (launchSpeed below speed: ReplicatedStorage.GlacierModules.ProjectileMotor)
 -- leaves slowly, and when its motor lights a flame and a smoke trail start
 -- from its tail (exhaust = false: none) and it drives up to speed.
 
@@ -26,11 +26,11 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
-local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
-local ModelAxis = require(ReplicatedStorage:WaitForChild("ModelAxis"))
-local ProjectileMotor = require(ReplicatedStorage:WaitForChild("ProjectileMotor"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
+local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
+local ProjectileMotor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ProjectileMotor"))
 
 local plr = Players.LocalPlayer
 

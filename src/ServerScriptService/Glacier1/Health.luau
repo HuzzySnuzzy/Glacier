@@ -30,8 +30,8 @@ local HITGROUP = {
 	["Right Leg"]  = { mult = 0.75, group = "leg" },
 }
 
--- A WEAPON'S OWN, limb by limb, or its class's (ReplicatedStorage.LimbDamage).
-local LimbDamage = require(game:GetService("ReplicatedStorage"):WaitForChild("LimbDamage"))
+-- A WEAPON'S OWN, limb by limb, or its class's (ReplicatedStorage.GlacierModules.LimbDamage).
+local LimbDamage = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("LimbDamage"))
 
 -- How much of the damage armour soaks. GoldSrc's flArmorBonus.
 local ARMOR_BONUS = 0.5
@@ -65,7 +65,7 @@ local function teamOf(x)
 end
 local function friendlyFire()
 	if not Config then
-		local ok, c = pcall(require, game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+		local ok, c = pcall(require, game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 		if ok then Config = c end
 	end
 	return Config ~= nil and Config.Values.mp_friendlyfire == true

@@ -398,7 +398,7 @@ local function sampleGun(guns, i)
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 	end
 	-- Laid along a CFrame's X, by its middle.
-	local okA, ModelAxis = pcall(function() return require(ReplicatedStorage:FindFirstChild("ModelAxis")) end)
+	local okA, ModelAxis = pcall(function() return require((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("ModelAxis")) end)
 	local fix = CFrame.new()
 	if okA and type(ModelAxis) == "table" then
 		local okF, f = pcall(ModelAxis.Fix, model, Vector3.new(1, 0, 0))

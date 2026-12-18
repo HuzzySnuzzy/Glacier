@@ -8,7 +8,7 @@
 --            leaves the gun lying the way the brass cylinder does.
 --   THROWN   a thrown thing's model (a weapon's projectile.model).
 --
--- The engine turns each by its long side (ReplicatedStorage.ModelAxis):
+-- The engine turns each by its long side (ReplicatedStorage.GlacierModules.ModelAxis):
 -- its longest side, or the side its ForwardAxis attribute names. Here you
 -- see it placed exactly as the game places it, with an arrow the way it
 -- goes, and pick the side that is its nose -- the attribute is written on
@@ -341,9 +341,9 @@ local function thumb(parent, image, tint, tip)
 end
 ProjectileTab.Thumb = thumb
 
--- ReplicatedStorage.ImpactEffects, read fresh (a copy, so an edit shows).
+-- ReplicatedStorage.GlacierModules.ImpactEffects, read fresh (a copy, so an edit shows).
 local function impactData()
-	local module = ReplicatedStorage:FindFirstChild("ImpactEffects")
+	local module = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("ImpactEffects")
 	if not (module and module:IsA("ModuleScript")) then return nil end
 	local ok, data = pcall(function() return require(module:Clone()) end)
 	if ok and type(data) == "table" then return data end
@@ -354,11 +354,11 @@ local function texturesSection(body)
 	local sec = UI.Section(body, "TEXTURES", true)
 	local data = impactData()
 	if not data or type(data.Surfaces) ~= "table" then
-		UI.Label(sec, "ReplicatedStorage.ImpactEffects did not load.", { color = "ErrorText", small = true })
+		UI.Label(sec, "ReplicatedStorage.GlacierModules.ImpactEffects did not load.", { color = "ErrorText", small = true })
 		return
 	end
 	UI.Label(sec, "What each surface throws up where a shot lands (ImpactEffects): each emitter's image, tinted its colour, "
-		.. "then its bullet hole. Change them in ReplicatedStorage.ImpactEffects (TEX at the top, or an emitter's texture).",
+		.. "then its bullet hole. Change them in ReplicatedStorage.GlacierModules.ImpactEffects (TEX at the top, or an emitter's texture).",
 		{ dim = true, small = true })
 	for _, name in ipairs(SURFACE_ORDER) do
 		local def = data.Surfaces[name]

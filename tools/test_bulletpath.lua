@@ -1,4 +1,4 @@
--- tools/test_bulletpath.lua: ReplicatedStorage.BulletPath -- the hitscan
+-- tools/test_bulletpath.lua: ReplicatedStorage.GlacierModules.BulletPath -- the hitscan
 -- trace and the flying round -- outside Roblox, against stand-in walls.
 -- Run by tools/check_place.py; prints FAIL: lines.
 --
@@ -131,7 +131,10 @@ local Config = { Values = { sv_penetration = true, sv_penetration_scale = 1, sv_
 	sv_ballistics = true, sv_bullet_speed = 2200, sv_bullet_drop = 1,
 	-- No drag unless a test asks: the flight tests below check the plain arc.
 	sv_bullet_drag = 0 } }
-game = { GetService = function() return { WaitForChild = function() return "ConfigModule" end } end }
+-- (The engine's modules sit in ReplicatedStorage.GlacierModules.)
+local rsStub
+rsStub = { WaitForChild = function(_, name) if name == "GlacierModules" then return rsStub end return "ConfigModule" end }
+game = { GetService = function() return rsStub end }
 local realRequire = require
 require = function(m) if m == "ConfigModule" then return Config end return realRequire(m) end
 
@@ -144,7 +147,7 @@ local function luau(src)
 	end)
 	return src
 end
-local f = assert(io.open(root .. "/src/ReplicatedStorage/BulletPath.luau"))
+local f = assert(io.open(root .. "/src/ReplicatedStorage/GlacierModules/BulletPath.luau"))
 local chunk = assert(loadstring(luau(f:read("*a")), "BulletPath"))
 f:close()
 local BulletPath = chunk()
@@ -424,9 +427,9 @@ do
 	check(speed == 2200 and drop == 1, "the defaults")
 end
 
--- 8. Scopes (ReplicatedStorage.WeaponScope).
+-- 8. Scopes (ReplicatedStorage.GlacierModules.WeaponScope).
 do
-	local sf = assert(io.open(root .. "/src/ReplicatedStorage/WeaponScope.luau"))
+	local sf = assert(io.open(root .. "/src/ReplicatedStorage/GlacierModules/WeaponScope.luau"))
 	local WeaponScope = assert(loadstring(luau(sf:read("*a")), "WeaponScope"))()
 	sf:close()
 	check(WeaponScope.Of({}) == nil, "no scope table: no scope")
@@ -471,7 +474,7 @@ do
 	local savedColor3, savedTypeof = Color3, typeof
 	typeof = typeof or type
 	Color3 = Color3 or { fromRGB = function(r, g, b) return { r = r, g = g, b = b } end }
-	local ef = assert(io.open(root .. "/src/ReplicatedStorage/ImpactEffects.luau"))
+	local ef = assert(io.open(root .. "/src/ReplicatedStorage/GlacierModules/ImpactEffects.luau"))
 	local Impact = assert(loadstring(luau(ef:read("*a")), "ImpactEffects"))()
 	ef:close()
 	local function ordered(v, what)

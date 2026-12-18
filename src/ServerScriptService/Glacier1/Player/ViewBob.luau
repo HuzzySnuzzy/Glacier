@@ -36,7 +36,7 @@
 -- readable here. Scaling on OUTPUT keeps the shape and dodges the (-7,+4)
 -- unit clamp, which would otherwise flatten the top of the sine.
 
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State  = require(script.Parent.State)
 
 local ViewBob = {}

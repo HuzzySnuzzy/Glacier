@@ -1,7 +1,7 @@
 -- ModuleScript: Player/RegionFX
 --
 -- WHAT THE REGION YOU ARE IN LOOKS AND SOUNDS LIKE, on your screen only
--- (ReplicatedStorage.Regions; the fields are ReplicatedStorage.RegionFields).
+-- (ReplicatedStorage.GlacierModules.Regions; the fields are ReplicatedStorage.GlacierModules.RegionFields).
 -- Every STEP it asks for the stack where your camera is and, for each field,
 -- the value the stack gives:
 --
@@ -23,12 +23,12 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
 local State = require(script.Parent.State)
 
 local RegionFX = {}
@@ -371,9 +371,9 @@ end
 function RegionFX.Init()
 	if started then return end
 	started = true
-	Regions = require(ReplicatedStorage:WaitForChild("Regions"))
+	Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
 	Fields = Regions.Fields
-	local ok, power = pcall(require, ReplicatedStorage:WaitForChild("Power", 10))
+	local ok, power = pcall(require, (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("Power", 10))
 	Power = ok and power or nil
 	RunService.Heartbeat:Connect(function()
 		stepFades()

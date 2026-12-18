@@ -15,16 +15,16 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 -- Safe from here: Glacier requires nothing at load, and it reaches this module
 -- back through Registry rather than through a require -- so there is no cycle
 -- even though this script is what Glacier's lifecycle verbs resolve to.
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
-local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
 -- Cheat commands. Same list as the console gate in Glacier1 -- worth hoisting
 -- into a shared module once there's a second copy of it.
@@ -692,7 +692,7 @@ function Lifecycle_API.GiveWeapon(plr, class, opts, slot)
 	-- takes a slot of its own -- unless a slot was named.
 	local stackMax = Inventory.StackOf(class)
 	if stackMax > 1 and slot == nil then
-		local resolved = require(ReplicatedStorage:WaitForChild("ItemRegistry")).Class(class) or class
+		local resolved = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).Class(class) or class
 		local want = math.max(math.floor(tonumber(opts and opts.count) or 1), 1)
 		local merged = nil
 		for i = 1, Inventory.SLOT_COUNT do

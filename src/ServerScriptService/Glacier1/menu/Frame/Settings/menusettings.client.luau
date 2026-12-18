@@ -47,7 +47,7 @@ local GuiService        = game:GetService("GuiService")
 local TextService       = game:GetService("TextService")
 local Players           = game:GetService("Players")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 
 local button = script.Parent
 local gui = button:FindFirstAncestorWhichIsA("ScreenGui")

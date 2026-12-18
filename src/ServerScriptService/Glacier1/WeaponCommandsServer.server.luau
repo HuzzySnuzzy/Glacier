@@ -27,9 +27,9 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config      = require(ReplicatedStorage:WaitForChild("Config"))
+local Config      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier     = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Inventory   = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Inventory   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
 local setPlayerDefaultLoadout = ReplicatedStorage:WaitForChild("setPlayerDefaultLoadout")
 
@@ -48,7 +48,7 @@ local EMPTY = "Non"
 
 local WeaponRegistry
 do
-	local module = ReplicatedStorage:FindFirstChild("WeaponRegistry")
+	local module = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("WeaponRegistry")
 	if module and module:IsA("ModuleScript") then
 		local ok, result = pcall(require, module)
 		if ok then WeaponRegistry = result end
@@ -247,7 +247,7 @@ end
 -- the torso's space (x right, y up, z back); the first-person viewmodel is
 -- never moved.
 
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 
 -- Every body holding `class`: its held model told each arm's offset, which
 -- every client's LookPose moves that body's arms by, next frame.

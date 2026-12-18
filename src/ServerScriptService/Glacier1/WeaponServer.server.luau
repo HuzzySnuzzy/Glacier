@@ -28,24 +28,24 @@ local RunService        = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris            = game:GetService("Debris")
 
-local Config   = require(ReplicatedStorage:WaitForChild("Config"))
-local Recoil   = require(ReplicatedStorage:WaitForChild("Recoil"))
-local PlayerMods = require(ReplicatedStorage:WaitForChild("PlayerMods"))
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
-local BulletPath = require(ReplicatedStorage:WaitForChild("BulletPath"))
+local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Recoil   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
+local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 -- Loose things a round meets (guns and items lying about) are pushed by it.
 local Loose = require(script.Parent:WaitForChild("Loose"))
 BulletPath.OnLoose = function(model, at, dir, stats) Loose.Shot(model, at, dir, stats) end
-local Water    = require(ReplicatedStorage:WaitForChild("Water"))
+local Water    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Health    = require(script.Parent:WaitForChild("Health"))
 local Explosions = require(script.Parent:WaitForChild("Explosions"))
 -- What a special weapon does besides its round: chain lightning, an air blast.
 local Specials  = require(script.Parent:WaitForChild("Specials"))
 local Registry  = require(script.Parent:WaitForChild("Registry"))
-local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 -- Canonical class resolution: the packet carries the lowercase `name` while
 -- the item stores the ModuleScript's name, and comparing them raw never matches.
-local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 
 --=====================================================================
 -- REMOTES
@@ -58,9 +58,9 @@ local ReloadWeapon = ensureRemote("ReloadWeapon")
 local RecoilSync   = ensureRemote("RecoilSync")
 local BulletFX     = ensureRemote("BulletFX", "UnreliableRemoteEvent")
 local ChargeRemote = ensureRemote("ChargeSignal")   -- not "WeaponCharge": that is the module
-local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
-local Reload = require(ReplicatedStorage:WaitForChild("Reload"))
-local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
+local WeaponCharge = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponCharge"))
+local Reload = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Reload"))
+local Classes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Classes"))
 
 -- A charge counts from when the server HEARS it began, and so does the
 -- shot that ends it -- the same delay at both ends; this much slack covers
@@ -413,11 +413,11 @@ local function humanoidOf(p)
 	return puppet and puppet:FindFirstChildOfClass("Humanoid")
 end
 
--- THE ROUND YOU SEE IN THE GUN (ReplicatedStorage.LoadedRound): on the gun
+-- THE ROUND YOU SEE IN THE GUN (ReplicatedStorage.GlacierModules.LoadedRound): on the gun
 -- in their hands, whether its magazine has a round in it -- for everyone
 -- else's screen (Player/RoundView) to hide a fired rocket until the reload.
 -- After every shot, reload and equip.
-local LoadedRound = require(ReplicatedStorage:WaitForChild("LoadedRound"))
+local LoadedRound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("LoadedRound"))
 local function syncRound(p)
 	local body = bodyOf(p)
 	local puppet = body and body:FindFirstChild("Puppet")
@@ -664,7 +664,7 @@ local function headshotSound(at, shooter)
 	local G = require(ReplicatedStorage:WaitForChild("Glacier"))
 	pcall(G.SoundKeyAt, "headshot", at)
 	if typeof(shooter) ~= "Instance" or not shooter:IsA("Player") then return end
-	local def = require(ReplicatedStorage:WaitForChild("SoundKeys")).Defs.headshot
+	local def = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys")).Defs.headshot
 	local puppet = G.PuppetOf(shooter)
 	local ear = puppet and puppet:GetPivot().Position
 	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
@@ -1180,7 +1180,7 @@ local function projectileHits(proj, model, part, pos, dir)
 	end
 end
 
-local ProjectileMotor = require(ReplicatedStorage:WaitForChild("ProjectileMotor"))
+local ProjectileMotor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ProjectileMotor"))
 
 local function launchProjectile(owner, ownerModel, s, origin, dir, opts)
 	local cfg = s.projectile
@@ -1371,11 +1371,11 @@ RunService.Heartbeat:Connect(function(realDt)
 	end
 end)
 
--- SCOPES (ReplicatedStorage.WeaponScope; Player/Scope): the client says
+-- SCOPES (ReplicatedStorage.GlacierModules.WeaponScope; Player/Scope): the client says
 -- when it goes in and out. A shot is rolled with the scope's spread only
 -- once the server has seen it in, on that weapon, for most of its zoom
 -- time -- so a shot fired the instant the button goes down is a hip shot.
-local WeaponScope = require(ReplicatedStorage:WaitForChild("WeaponScope"))
+local WeaponScope = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponScope"))
 local ScopeRemote = ensureRemote("ScopeSignal")
 local scopes = {}   -- [player] = { level, since (game time), weapon }
 
@@ -1697,7 +1697,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- on by then.
 	local viewTime = math.clamp(tonumber(packet.view) or shotTime, serverNow - MAX_REWIND, serverNow)
 
-	-- THE PATH (ReplicatedStorage.BulletPath): through what it can pierce,
+	-- THE PATH (ReplicatedStorage.GlacierModules.BulletPath): through what it can pierce,
 	-- off what it glances from, rolled from this shot's seed -- the same path
 	-- the shooter's client drew. Each stretch is tested against the rewound
 	-- players and NPCs on it; every body it meets is hit, as long as it has

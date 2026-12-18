@@ -1,7 +1,7 @@
 -- ModuleScript: GunsmithTab
 -- THE GUNSMITH TAB: every attachment and camo (the engine's in
 -- ReplicatedStorage, each pack's Attachments and Camos), made, changed and
--- seen here (ReplicatedStorage.Gunsmith; docs/ATTACHMENTS.md).
+-- seen here (ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md).
 --
 --   Attachments  pick one: its name, slot, what it says, the guns it fits,
 --                what it does to the numbers (times / plus / instead, by
@@ -235,8 +235,8 @@ end
 
 local function render(data, kind)
 	local head = kind == "camos"
-		and "-- A camo (ReplicatedStorage.Gunsmith; docs/ATTACHMENTS.md). Written by Glacier Dev Tools' Gunsmith tab.\n"
-		or "-- An attachment (ReplicatedStorage.Gunsmith; docs/ATTACHMENTS.md). Written by Glacier Dev Tools' Gunsmith tab.\n-- Its model is the Model inside it: a Mount where it meets the gun (an optic's AimPoint, a rail's Emitter).\n"
+		and "-- A camo (ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md). Written by Glacier Dev Tools' Gunsmith tab.\n"
+		or "-- An attachment (ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md). Written by Glacier Dev Tools' Gunsmith tab.\n-- Its model is the Model inside it: a Mount where it meets the gun (an optic's AimPoint, a rail's Emitter).\n"
 	return head .. "return " .. lit(data, "") .. "\n"
 end
 
@@ -1399,11 +1399,11 @@ local function pick(module)
 end
 
 --=====================================================================
--- LEVELS: the game's ReplicatedStorage.WeaponLevels (one for the whole
+-- LEVELS: the game's ReplicatedStorage.GlacierModules.WeaponLevels (one for the whole
 -- game, not a pack's): the curve, XP a kill, and what unlocks when.
 --=====================================================================
 
-local LEVELS_HEAD = "-- THE GAME'S WEAPON LEVELS (ReplicatedStorage.WeaponXP; docs/WEAPON_LEVELS.md).\n"
+local LEVELS_HEAD = "-- THE GAME'S WEAPON LEVELS (ReplicatedStorage.GlacierModules.WeaponXP; docs/WEAPON_LEVELS.md).\n"
 	.. "-- One for the whole game, not a pack's: every pack's guns level up by these,\n"
 	.. "-- and what a player earns is kept in their own save, in every mode and map.\n"
 	.. "-- Written by Glacier Dev Tools' Gunsmith tab (Levels).\n"
@@ -1414,7 +1414,7 @@ local LEVELS_HEAD = "-- THE GAME'S WEAPON LEVELS (ReplicatedStorage.WeaponXP; do
 local lv = { data = nil, dirty = false, gun = "*", at = 2 }
 
 local function loadLevels()
-	local m = ReplicatedStorage:FindFirstChild("WeaponLevels")
+	local m = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("WeaponLevels")
 	local t = (m and m:IsA("ModuleScript") and load(m)) or {}
 	local out = {
 		maxLevel = math.max(1, math.floor(tonumber(t.maxLevel) or 20)),
@@ -1457,7 +1457,7 @@ local function saveLevels(ctx)
 		if any or gun == "*" then clean.unlocks[gun] = copy end
 	end
 	local text = LEVELS_HEAD .. "return " .. lit(clean, "") .. "\n"
-	local m = ReplicatedStorage:FindFirstChild("WeaponLevels")
+	local m = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("WeaponLevels")
 	local ok, err
 	if m and m:IsA("ModuleScript") then
 		ok, err = writeSource(m, text, "write WeaponLevels")
@@ -1471,7 +1471,7 @@ local function saveLevels(ctx)
 	end
 	if ok then
 		lv.dirty = false
-		ctx.setStatus("Saved ReplicatedStorage.WeaponLevels")
+		ctx.setStatus("Saved ReplicatedStorage.GlacierModules.WeaponLevels")
 	else
 		ctx.setStatus(tostring(err), true)
 	end
@@ -1510,7 +1510,7 @@ local function renderLevels(body, ctx)
 		ctx.rebuild()
 	end
 	UI.Label(body, "Guns earn XP from kills and level up; levels unlock attachments and camos. One set for the whole game "
-		.. "(ReplicatedStorage.WeaponLevels), and what players earn is kept in their own save, the same in every pack, "
+		.. "(ReplicatedStorage.GlacierModules.WeaponLevels), and what players earn is kept in their own save, the same in every pack, "
 		.. "mode and map. Settings: sv_weapon_xp, sv_weapon_xp_scale, sv_weapon_unlocks (docs/WEAPON_LEVELS.md).",
 		{ dim = true, small = true })
 
@@ -1648,8 +1648,8 @@ local function renderLevels(body, ctx)
 		loadLevels()
 		ctx.rebuild()
 	end, { width = 110 })
-	if not ReplicatedStorage:FindFirstChild("WeaponLevels") then
-		UI.Label(body, "This place has no ReplicatedStorage.WeaponLevels yet: Save makes it.", { small = true, color = "WarningText" })
+	if not (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("WeaponLevels") then
+		UI.Label(body, "This place has no ReplicatedStorage.GlacierModules.WeaponLevels yet: Save makes it.", { small = true, color = "WarningText" })
 	end
 end
 

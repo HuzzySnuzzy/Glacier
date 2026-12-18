@@ -1,7 +1,7 @@
 -- ModuleScript: Zombies/Commands
 --
 -- The pack's console commands and its page in the mod menu (the engine's
--- ReplicatedStorage.PackCommands reads this): cheats for testing a game of
+-- ReplicatedStorage.GlacierModules.PackCommands reads this): cheats for testing a game of
 -- Zombies, kept here rather than in the engine. Each runs on the server and
 -- reaches the running game mode through its Cheat functions.
 

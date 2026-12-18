@@ -199,12 +199,12 @@ local function loadStats(module)
 	return result
 end
 
--- The ammo classes: the engine's (ReplicatedStorage.AmmoTypes) and every
+-- The ammo classes: the engine's (ReplicatedStorage.GlacierModules.AmmoTypes) and every
 -- pack's Ammo module. { {key, name, short, carry, box, owner} }, and
 -- [key] = owner.
 local function ammoClasses()
 	local list, owner = {}, {}
-	local module = ReplicatedStorage:FindFirstChild("AmmoTypes")
+	local module = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("AmmoTypes")
 	local engine = nil
 	if module and module:IsA("ModuleScript") then
 		local ok, t = pcall(require, module:Clone())
@@ -833,17 +833,17 @@ local function statsSection(body, ctx, stats, fields)
 	end
 end
 
--- DAMAGE BY LIMB (ReplicatedStorage.LimbDamage): what a hit on each part of
+-- DAMAGE BY LIMB (ReplicatedStorage.GlacierModules.LimbDamage): what a hit on each part of
 -- a body counts, times the weapon's damage -- written as
 -- limbDamage = { Head = 4, ... }. A limb left empty takes the weapon's
 -- class's (its ammo type's) default, shown greyed in the box.
 local function limbSection(body, ctx, stats)
 	local sec = UI.Section(body, "Damage by limb", true)
-	local found = ReplicatedStorage:FindFirstChild("LimbDamage")
+	local found = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("LimbDamage")
 	local okLD, LD = false, nil
 	if found and found:IsA("ModuleScript") then okLD, LD = pcall(require, found) end
 	if not (okLD and type(LD) == "table" and LD.KEYS) then
-		UI.Label(sec, "ReplicatedStorage.LimbDamage is not in the place (sync the engine).", { small = true, color = "ErrorText" })
+		UI.Label(sec, "ReplicatedStorage.GlacierModules.LimbDamage is not in the place (sync the engine).", { small = true, color = "ErrorText" })
 		return
 	end
 	local text = CodeIndex.SourceOf(state.module) or ""
@@ -896,7 +896,7 @@ local function limbSection(body, ctx, stats)
 	end, { width = 170 })
 end
 
--- KNIFE TRAIL (ReplicatedStorage.KnifeTrail): a melee weapon's swing leaves
+-- KNIFE TRAIL (ReplicatedStorage.GlacierModules.KnifeTrail): a melee weapon's swing leaves
 -- a streak between two attachments on its blade, TrailTip and TrailBase, on
 -- the weapon's own model. Made from the game's own guess, then moved here
 -- (or with Studio's Move tool: Select).
@@ -907,11 +907,11 @@ local function trailSection(body, ctx)
 		UI.Label(sec, "This weapon has no model to put the trail's points on.", { small = true, color = "ErrorText" })
 		return
 	end
-	local found = ReplicatedStorage:FindFirstChild("KnifeTrail")
+	local found = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("KnifeTrail")
 	local okKT, KT = false, nil
 	if found and found:IsA("ModuleScript") then okKT, KT = pcall(require, found) end
 	if not (okKT and type(KT) == "table" and KT.Find) then
-		UI.Label(sec, "ReplicatedStorage.KnifeTrail is not in the place (sync the engine).", { small = true, color = "ErrorText" })
+		UI.Label(sec, "ReplicatedStorage.GlacierModules.KnifeTrail is not in the place (sync the engine).", { small = true, color = "ErrorText" })
 		return
 	end
 	UI.Label(sec, "Its swing leaves a streak between two points on the blade: TrailTip (the point) and TrailBase (back along it), attachments on the blade's part. Without them the game guesses each time: the end of the knife furthest from the grip, and a third of the way back.", { small = true, dim = true })

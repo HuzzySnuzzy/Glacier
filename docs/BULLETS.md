@@ -4,7 +4,7 @@ A bullet does not stop at the first thing it hits. At every surface it
 can **glance off** or **go through**. If it does neither, it stops there.
 Players' and NPCs' shots work the same way.
 
-The path is worked out in `ReplicatedStorage.BulletPath`. The server runs it
+The path is worked out in `ReplicatedStorage.GlacierModules.BulletPath`. The server runs it
 to decide the shot (`WeaponServer`), and the shooter's client runs the same
 function to draw the shot at once (`Player/Bullets`). The only chance in it
 is the ricochet, rolled from the shot's own seed (the one the spread already
@@ -691,7 +691,7 @@ Where a shot lands, its surface throws up its own particles, each with its
 own texture: dust and chips off stone, sparks off metal, splinters off
 wood, shards off glass, clumps off dirt, bits of grass, sand, snow, ice, a
 splash off water, lint off fabric, and blood off bodies. They're set in
-one data module, `ReplicatedStorage.ImpactEffects`, not per weapon:
+one data module, `ReplicatedStorage.GlacierModules.ImpactEffects`, not per weapon:
 
 - **`TEX`:** the images, Roblox's built-in particle textures until real
   ones go in. Swap an id there, or on any one emitter's `texture`.
@@ -848,7 +848,7 @@ made (an upgraded special) keeps both sets of changes.
 ## From code
 
 ```lua
-local BulletPath = require(game.ReplicatedStorage.BulletPath)
+local BulletPath = require(game.ReplicatedStorage.GlacierModules.BulletPath)
 local segments = BulletPath.Trace(origin, dir, range, stats, raycastParams, seed)
 -- { from, to, mult, dist, kind = "end"|"stop"|"body"|"pierce"|"ricochet",
 --   hit = RaycastResult, exit = Vector3 (pierce) }

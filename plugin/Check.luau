@@ -290,7 +290,7 @@ end
 --=====================================================================
 -- BEHAVIORS
 --=====================================================================
--- A prop's own code (ReplicatedStorage.PropBehavior): a ModuleScript named
+-- A prop's own code (ReplicatedStorage.GlacierModules.PropBehavior): a ModuleScript named
 -- Behavior, inside something tagged GlacierUse or Destructible.
 
 local BEHAVIOR_TAGS = { "GlacierUse", "Destructible" }

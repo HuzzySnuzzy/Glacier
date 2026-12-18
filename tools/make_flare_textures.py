@@ -5,7 +5,7 @@ light's colour (ImageColor3); the rainbow halo is the one in colour.
     python3 tools/make_flare_textures.py
 
 Upload the PNGs (Studio: View > Asset Manager > Bulk Import) and paste each
-id into src/ReplicatedStorage/FlareImages.luau. Pure Python (no Pillow):
+id into src/ReplicatedStorage/GlacierModules/FlareImages.luau. Pure Python (no Pillow):
 tune the shapes below and run it again.
 """
 import colorsys

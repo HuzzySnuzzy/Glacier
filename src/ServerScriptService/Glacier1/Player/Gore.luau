@@ -7,7 +7,7 @@
 --   carried (up to SPRAY studs) -- and sometimes drips on the floor below.
 --   A BODY that dies leaves a pool spreading out under it once it lands.
 --
--- Drawn with the pictures in ReplicatedStorage.BloodImages (upload
+-- Drawn with the pictures in ReplicatedStorage.GlacierModules.BloodImages (upload
 -- assets/blood and paste the ids); without them, from round blobs and
 -- streaks on the surface. Every mark fades after cl_blood_time, the oldest
 -- go first past cl_blood_max, and cl_gore 0 turns it all off. Local to each
@@ -21,7 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local SurfaceMark = require(script.Parent.SurfaceMark)
 
 local Gore = {}
@@ -34,7 +34,7 @@ local POOL_GROW = 7      -- seconds a pool takes to spread
 local Images = {}
 do
 	local ok, module = pcall(function()
-		return require(ReplicatedStorage:WaitForChild("BloodImages", 10))
+		return require((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("BloodImages", 10))
 	end)
 	if ok and type(module) == "table" then Images = module end
 end

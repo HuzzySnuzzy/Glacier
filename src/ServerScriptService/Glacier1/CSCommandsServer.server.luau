@@ -24,11 +24,11 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
-local Config    = require(ReplicatedStorage:WaitForChild("Config"))
+local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier   = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
 local FCVAR      = Config.FCVAR
 local SERVER     = FCVAR.REPLICATED
@@ -121,7 +121,7 @@ local ITEMS = {
 	end,
 }
 
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 
 local function giveTo(plr, raw, count)
 	local query = string.lower(raw)

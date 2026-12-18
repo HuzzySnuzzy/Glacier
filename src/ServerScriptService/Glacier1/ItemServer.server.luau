@@ -43,12 +43,12 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 
 --=====================================================================
 -- REMOTES

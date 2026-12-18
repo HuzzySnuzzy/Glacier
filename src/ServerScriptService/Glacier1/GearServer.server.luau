@@ -5,10 +5,10 @@
 -- everything that follows from it --
 --
 --   * each piece's bonuses (its `gear.bonuses`), as a class-bonus source;
---   * ARMOUR SETS (ReplicatedStorage.ArmorSets): every piece of a set worn
+--   * ARMOUR SETS (ReplicatedStorage.GlacierModules.ArmorSets): every piece of a set worn
 --     at once adds the set's own bonuses -- only then, never for part of one;
 --   * HOW YOU LOOK: a piece's `gear.look` -- clothing and accessories, as an
---     NPC kind's look (ReplicatedStorage.NPCLook: shirt, pants, tshirt,
+--     NPC kind's look (ReplicatedStorage.GlacierModules.NPCLook: shirt, pants, tshirt,
 --     accessories, hair, face) -- put on your body over your own avatar, and
 --     taken off again with the piece.
 --
@@ -20,10 +20,10 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local ArmorSets    = require(ReplicatedStorage:WaitForChild("ArmorSets"))
-local NPCLook      = require(ReplicatedStorage:WaitForChild("NPCLook"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local ArmorSets    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ArmorSets"))
+local NPCLook      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCLook"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 
 local SLOTS = { "head", "body", "legs", "accessory" }

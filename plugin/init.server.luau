@@ -897,7 +897,7 @@ end
 local function renderRegions()
 	local F, live = Regions.Fields()
 	if not live then
-		UI.Label(body, "This place has no ReplicatedStorage.RegionFields (an older engine): regions can be drawn but not given settings.", { small = true, color = "WarningText" })
+		UI.Label(body, "This place has no ReplicatedStorage.GlacierModules.RegionFields (an older engine): regions can be drawn but not given settings.", { small = true, color = "WarningText" })
 	end
 	local _, map = Regions.Container(false)
 	do
@@ -1265,7 +1265,7 @@ end
 local function renderNPCs()
 	local F, live = NPCs.Fields()
 	if not live then
-		UI.Label(body, "ReplicatedStorage.NPCKindFields is missing -- the engine's list of what can be set. Sync or rebuild the place, then come back.",
+		UI.Label(body, "ReplicatedStorage.GlacierModules.NPCKindFields is missing -- the engine's list of what can be set. Sync or rebuild the place, then come back.",
 			{ small = true, color = "ErrorText" })
 		return
 	end
@@ -1625,7 +1625,7 @@ ReplicatedStorage.ChildRemoved:Connect(structural)
 workspace.ChildAdded:Connect(structural)
 workspace.ChildRemoved:Connect(structural)
 
--- FOLDER ICONS (ReplicatedStorage.FolderStyle): every folder in the place
+-- FOLDER ICONS (ReplicatedStorage.GlacierModules.FolderStyle): every folder in the place
 -- gets the icon and tint for what it holds -- on load, when one is added,
 -- and once you click off one you renamed. Plugins > Glacier: folder icons
 -- turns it on and off (off takes ours away); Glacier: restyle folders does
@@ -1637,7 +1637,7 @@ if RunService:IsEdit() then
 	local style = nil
 	local function folderStyle()
 		if style == nil then
-			local m = ReplicatedStorage:FindFirstChild("FolderStyle")
+			local m = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("FolderStyle")
 			local ok, mod = false, nil
 			if m and m:IsA("ModuleScript") then ok, mod = pcall(require, m) end
 			style = (ok and type(mod) == "table") and mod or false

@@ -155,7 +155,7 @@ Accessories are all worn. Click a chosen colour to take it off again.
 - **Its code** opens the definition.
 
 **Where settings live.** A Configuration named after the kind, its
-settings as attributes (the list is `ReplicatedStorage.NPCKindFields`):
+settings as attributes (the list is `ReplicatedStorage.GlacierModules.NPCKindFields`):
 
 - **in the pack that defines it**: `<Pack>/NPCs/<kind>`. These travel with
   the pack and are installed with it, into `ServerStorage.NPCKinds`.
@@ -167,7 +167,7 @@ For a pack in the repo, **Export** the settings into the pack's folder
 them.
 
 **How it looks in game.** The look is put on the way a player's avatar is,
-as a HumanoidDescription applied on the server (`ReplicatedStorage.NPCLook`),
+as a HumanoidDescription applied on the server (`ReplicatedStorage.GlacierModules.NPCLook`),
 so everyone sees the same. It goes on a moment after the NPC appears,
 because the catalog is asked first. Spawners wait until nobody is looking
 anyway.
@@ -197,7 +197,7 @@ kind has a look (above).
   in the air does not cost it its pace. The puppet rides a hip's height
   above the feet.
 - **Collision:** the hull is the player's (2 × 5 × 2) and is held out of
-  walls by the player's own collision code (`ReplicatedStorage.HullCollision`,
+  walls by the player's own collision code (`ReplicatedStorage.GlacierModules.HullCollision`,
   shared with `Player/Physics`). That code tests the real shape of wedges and
   meshes and pushes the hull out of anything it ends up inside, so a wall that
   stops a player stops an NPC too.

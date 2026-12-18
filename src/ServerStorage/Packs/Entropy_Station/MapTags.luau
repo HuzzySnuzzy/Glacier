@@ -3,7 +3,7 @@
 -- The tags this pack reads off a map, for Glacier Dev Tools: its Tag tab
 -- offers each one with an editor for its attributes, and its Check tab flags
 -- a fixture missing one. The format is the engine's
--- (ReplicatedStorage.MapTags has the field list). The install leaves this
+-- (ReplicatedStorage.GlacierModules.MapTags has the field list). The install leaves this
 -- module where it is: it is for the tools, not the game.
 --
 -- What each does is in docs/ENTROPY_STATION.md; the Server half

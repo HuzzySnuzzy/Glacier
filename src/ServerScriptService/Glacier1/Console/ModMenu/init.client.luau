@@ -40,12 +40,12 @@ local SoundService      = game:GetService("SoundService")
 local Workspace         = game:GetService("Workspace")
 
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
-local WeaponTuning = require(ReplicatedStorage:WaitForChild("WeaponTuning"))
-local VehicleDefs  = require(ReplicatedStorage:WaitForChild("VehicleDefs"))
-local GrenadeDefs  = require(ReplicatedStorage:WaitForChild("GrenadeDefs"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
+local WeaponTuning = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponTuning"))
+local VehicleDefs  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
+local GrenadeDefs  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GrenadeDefs"))
 
 local plr = Players.LocalPlayer
 
@@ -320,7 +320,7 @@ local function levelOf(p) return tonumber(p:GetAttribute("MenuAccess")) or 0 end
 
 -- A developer's is always on (OnlyFor.DEVELOPERS; the server agrees).
 local isDeveloper = (function()
-	local ok, OnlyFor = pcall(require, ReplicatedStorage:WaitForChild("OnlyFor"))
+	local ok, OnlyFor = pcall(require, ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 	return ok and OnlyFor.IsDeveloper(plr) or false
 end)()
 

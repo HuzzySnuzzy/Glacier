@@ -21,9 +21,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local G        = require(ReplicatedStorage:WaitForChild("Glacier"))
-local Config   = require(ReplicatedStorage:WaitForChild("Config"))
+local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
-local OnlyFor  = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+local OnlyFor  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 
 local remote = G.EnsureRemote("GlacierLobby", "RemoteEvent")
 

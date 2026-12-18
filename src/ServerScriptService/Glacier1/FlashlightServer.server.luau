@@ -8,7 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 
 local ATTR = "Flashlight"
 local MIN_GAP = 0.08   -- seconds: faster toggling than this is ignored

@@ -1,7 +1,7 @@
 -- Script: TriggerServer
 -- Parent: Glacier1
 --
--- TRIGGERS on the server (ReplicatedStorage.Triggers has what they are and
+-- TRIGGERS on the server (ReplicatedStorage.GlacierModules.Triggers has what they are and
 -- what they can say). Ten times a second: who is inside each one -- players,
 -- NPCs, or both (TriggerFor) -- and for each, OnEnter as they come in,
 -- OnStay while they stay, OnLeave as they go (or die, or leave the game);
@@ -14,11 +14,11 @@ local CollectionService = game:GetService("CollectionService")
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
-local GameClock    = require(ReplicatedStorage:WaitForChild("GameClock"))
-local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
-local Triggers     = require(ReplicatedStorage:WaitForChild("Triggers"))
+local GameClock    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local PropBehavior = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PropBehavior"))
+local Triggers     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Triggers"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 
 local STEP = 0.1

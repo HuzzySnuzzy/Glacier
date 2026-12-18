@@ -12,7 +12,7 @@
 -- would have them. Only the drawing is Glacier's. Nothing a player types is
 -- ever shown as rich text: every line is built from plain labels.
 --
--- ^ CODES colour and animate what follows (ReplicatedStorage/ChatText):
+-- ^ CODES colour and animate what follows (ReplicatedStorage/GlacierModules/ChatText):
 -- ^1..^9 colours, ^R rainbow, ^W wave, ^S shake, ^P pulse, ^B blink,
 -- ^T typewriter, ^N plain. sv_chat_codes decides what everyone may use.
 --
@@ -32,8 +32,8 @@ local StarterGui = game:GetService("StarterGui")
 local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local ChatText = require(ReplicatedStorage:WaitForChild("ChatText"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ChatText = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ChatText"))
 local Input = require(script.Parent.Input)
 
 local Chat = {}

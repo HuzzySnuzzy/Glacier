@@ -242,11 +242,11 @@ local function collect()
 		end
 	end
 	pcall(function()
-		local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry", 5))
+		local ItemRegistry = require((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("ItemRegistry", 5))
 		for _, stats in pairs(ItemRegistry.All()) do scan(stats, nil, 0) end
 	end)
 	pcall(function()
-		local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys", 5))
+		local SoundKeys = require((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("SoundKeys", 5))
 		for _, def in pairs(SoundKeys.Defs) do scan(def, "Sound", 0) end
 	end)
 	for id, kind in pairs(ids) do

@@ -20,7 +20,7 @@ local Lighting          = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService      = game:GetService("TweenService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 -- DEV TOOLS' REGION PREVIEW (plugin/RegionPreview) puts the regions' looks
@@ -33,7 +33,7 @@ local Registry = require(script.Parent:WaitForChild("Registry"))
 do
 	local note = game:GetService("ServerStorage"):FindFirstChild("GlacierLightingBase")
 	if note then
-		local okF, fields = pcall(require, ReplicatedStorage:WaitForChild("RegionFields", 5))
+		local okF, fields = pcall(require, (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("RegionFields", 5))
 		if okF and type(fields) == "table" and type(fields.groups) == "table" then
 			for _, group in ipairs(fields.groups) do
 				local obj = group.target == "Lighting" and Lighting or Lighting:FindFirstChildOfClass(group.target)

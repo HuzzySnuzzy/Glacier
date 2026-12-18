@@ -46,9 +46,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local Recoil = require(ReplicatedStorage:WaitForChild("Recoil"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Recoil = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
 local Input = require(script.Parent.Input)
 
@@ -56,9 +56,9 @@ local plr = Players.LocalPlayer
 
 local Interact = {}
 
-local ItemList = require(ReplicatedStorage:WaitForChild("ItemList"))
-local Movers = require(ReplicatedStorage:WaitForChild("Movers"))
-local Power = require(ReplicatedStorage:WaitForChild("Power"))
+local ItemList = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemList"))
+local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
+local Power = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Power"))
 
 -- The tag a plugin puts on anything it wants +use to reach.
 Interact.TAG = "GlacierUse"

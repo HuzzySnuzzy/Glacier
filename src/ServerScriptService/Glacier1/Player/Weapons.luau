@@ -28,24 +28,24 @@
 -- request to the server, which is the only side that may act on it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
-local Config  = require(ReplicatedStorage:WaitForChild("Config"))
-local Recoil  = require(ReplicatedStorage:WaitForChild("Recoil"))
-local PlayerMods = require(ReplicatedStorage:WaitForChild("PlayerMods"))
+local Config  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Recoil  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
+local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
 local State   = require(script.Parent.State)
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
 local Knife   = require(script.Parent.Knife)
-local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("Water"))
+local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Bullets = require(script.Parent.Bullets)
 local Scope = require(script.Parent.Scope)
-local Reload = require(game:GetService("ReplicatedStorage"):WaitForChild("Reload"))
+local Reload = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Reload"))
 local Shells = require(script.Parent.Shells)
 local RoundView = require(script.Parent:WaitForChild("RoundView"))
 local ViewSway = require(script.Parent.ViewSway)
 local Interact = require(script.Parent.Interact)
-local PropBehavior = require(ReplicatedStorage:WaitForChild("PropBehavior"))
+local PropBehavior = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PropBehavior"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Players = game:GetService("Players")
 local clientUseReady = setmetatable({}, { __mode = "k" })   -- [instance] = GameClock.Now(), for UseCooldown
@@ -55,7 +55,7 @@ local clientUseReady = setmetatable({}, { __mode = "k" })   -- [instance] = Game
 local awaitingUse = setmetatable({}, { __mode = "k" })
 
 -- The thing's own client code, on this screen only: a terminal's UI, a sound
--- (ReplicatedStorage.PropBehavior, client.OnUse). Held to its UseCooldown
+-- (ReplicatedStorage.GlacierModules.PropBehavior, client.OnUse). Held to its UseCooldown
 -- here as the server holds the real use to it.
 local function runClientUse(inst)
 	local cooldown = tonumber(inst:GetAttribute("UseCooldown")) or 0
@@ -88,10 +88,10 @@ task.spawn(function()
 end)
 local Gamepad = require(script.Parent.Gamepad)
 local Input = require(script.Parent.Input)   -- Holdable / SelectSlot (a grenade is not held)
-local Inventory = require(ReplicatedStorage:WaitForChild("Inventory"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local WeaponCharge = require(ReplicatedStorage:WaitForChild("WeaponCharge"))
-local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local WeaponCharge = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponCharge"))
+local Classes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Classes"))
 
 local ReloadWeapon = ReplicatedStorage:WaitForChild("ReloadWeapon", 10)
 -- Resolved on USE, not at load. WaitForChild here would cache a nil for the

@@ -1,5 +1,5 @@
 -- ModuleScript: Player/WeaponGear
--- WHAT A GUN'S ATTACHMENTS SHOW, on every screen (ReplicatedStorage.Gunsmith;
+-- WHAT A GUN'S ATTACHMENTS SHOW, on every screen (ReplicatedStorage.GlacierModules.Gunsmith;
 -- docs/ATTACHMENTS.md):
 --
 --   * LASERS: a beam from the gun's laser (its rail attachment's Emitter) to
@@ -21,9 +21,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Workspace         = game:GetService("Workspace")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 local State        = require(script.Parent:WaitForChild("State"))
 
 local WeaponGear = {}

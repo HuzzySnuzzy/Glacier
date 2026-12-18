@@ -1,7 +1,7 @@
 -- Script: ClassServer
 -- Parent: Glacier1
 --
--- CLASS BONUSES (ReplicatedStorage.Classes): each player's, from every
+-- CLASS BONUSES (ReplicatedStorage.GlacierModules.Classes): each player's, from every
 -- SOURCE that gives them -- a piece of gear worn, a perk, a buff -- added up
 -- and published on the Player as Class_<class>_<key> attributes, which
 -- both sides read (Classes.Bonus).
@@ -15,8 +15,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Classes = require(ReplicatedStorage:WaitForChild("Classes"))
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Classes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Classes"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local sources = {}   -- [player] = { [source] = { [class] = { [key] = n } } }

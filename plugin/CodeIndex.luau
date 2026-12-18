@@ -9,8 +9,8 @@
 --               each with the comment above it, and whether it is server or
 --               client only; its modules (Glacier.Power, Glacier.GameClock)
 --   signals     what Glacier.On can listen to, and what each passes
---   cvars       ReplicatedStorage.Config's, and every pack's Config.Define
---   sounds      ReplicatedStorage.SoundKeys' keys (and each floor's steps),
+--   cvars       ReplicatedStorage.GlacierModules.Config's, and every pack's Config.Define
+--   sounds      ReplicatedStorage.GlacierModules.SoundKeys' keys (and each floor's steps),
 --               and every pack's Sounds module -- whose they are, and what
 --               the install would refuse (soundProblems)
 --   tags        the engine's MapTags and every pack's, with attributes
@@ -220,7 +220,7 @@ end
 --=====================================================================
 
 local function readConfig(index)
-	local text = sourceOf(ReplicatedStorage:FindFirstChild("Config"))
+	local text = sourceOf((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("Config"))
 	if not text then return end
 	local ls = splitLines(text)
 	for n, l in ipairs(ls) do
@@ -245,7 +245,7 @@ local function readConfig(index)
 end
 
 local function readSounds(index)
-	local text = sourceOf(ReplicatedStorage:FindFirstChild("SoundKeys"))
+	local text = sourceOf((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("SoundKeys"))
 	if not text then return end
 	local ls = splitLines(text)
 	local inSteps = false
@@ -265,7 +265,7 @@ local function readSounds(index)
 end
 
 local function readRegions(index)
-	local text = sourceOf(ReplicatedStorage:FindFirstChild("RegionFields"))
+	local text = sourceOf((ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("RegionFields"))
 	if not text then return end
 	for _, l in ipairs(splitLines(text)) do
 		local attr = l:match("attr%s*=%s*\"([%w_]+)\"")

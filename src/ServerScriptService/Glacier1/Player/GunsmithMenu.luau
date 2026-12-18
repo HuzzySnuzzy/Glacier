@@ -1,6 +1,6 @@
 -- ModuleScript: Player/GunsmithMenu
 -- THE GUNSMITH: the gun in your hands, its attachments and its camo
--- (ReplicatedStorage.Gunsmith; docs/ATTACHMENTS.md). N (`gunsmith`) opens and
+-- (ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md). N (`gunsmith`) opens and
 -- closes it; so do Escape, Backspace and B on a controller.
 --
 --   left     the gun's slots (only those it has a place for) and Camo, each
@@ -37,11 +37,11 @@ local RunService        = game:GetService("RunService")
 local UserInputService  = game:GetService("UserInputService")
 local GuiService        = game:GetService("GuiService")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
-local ItemRegistry = require(ReplicatedStorage:WaitForChild("ItemRegistry"))
-local Inventory    = require(ReplicatedStorage:WaitForChild("Inventory"))
-local Gunsmith     = require(ReplicatedStorage:WaitForChild("Gunsmith"))
-local OnlyFor      = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
+local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 local State        = require(script.Parent:WaitForChild("State"))
 local Input        = require(script.Parent:WaitForChild("Input"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))

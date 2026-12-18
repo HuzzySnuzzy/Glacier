@@ -20,10 +20,10 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AmmoTypes = require(ReplicatedStorage:WaitForChild("AmmoTypes"))
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local AmmoTypes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AmmoTypes"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
-local GameClock = require(ReplicatedStorage:WaitForChild("GameClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local TAG = "AmmoBox"

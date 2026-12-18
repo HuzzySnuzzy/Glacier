@@ -1,12 +1,12 @@
--- tools/test_weapon_xp.lua: the weapon level rules (ReplicatedStorage.WeaponXP)
+-- tools/test_weapon_xp.lua: the weapon level rules (ReplicatedStorage.GlacierModules.WeaponXP)
 -- outside Roblox, on the game's own settings (WeaponLevels) and on made-up
 -- ones. Run by tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_weapon_xp.lua <repo root>
 
 local root = arg[1] or "."
-local WeaponXP = dofile(root .. "/src/ReplicatedStorage/WeaponXP.luau")
-local game_settings = dofile(root .. "/src/ReplicatedStorage/WeaponLevels.luau")
+local WeaponXP = dofile(root .. "/src/ReplicatedStorage/GlacierModules/WeaponXP.luau")
+local game_settings = dofile(root .. "/src/ReplicatedStorage/GlacierModules/WeaponLevels.luau")
 
 local fails = 0
 local function check(cond, what)

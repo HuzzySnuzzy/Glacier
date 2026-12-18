@@ -16,10 +16,10 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config       = require(ReplicatedStorage:WaitForChild("Config"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
-local WeaponTuning = require(ReplicatedStorage:WaitForChild("WeaponTuning"))
-local WeaponRegistry = require(ReplicatedStorage:WaitForChild("WeaponRegistry"))
+local WeaponTuning = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponTuning"))
+local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 
 local ensureRemote = Glacier.EnsureRemote
 
@@ -194,7 +194,7 @@ end
 local function heldClass(ctx, given)
 	if given and given ~= "" then
 		-- The nearest weapon name: `wedit_set damage 40 ak`.
-		local ItemRegistry = require(game:GetService("ReplicatedStorage"):WaitForChild("ItemRegistry"))
+		local ItemRegistry = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 		return ItemRegistry.Find(given) or given
 	end
 	local plr = ctx and ctx.player

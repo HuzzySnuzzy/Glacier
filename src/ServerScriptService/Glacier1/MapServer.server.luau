@@ -11,8 +11,8 @@ local CollectionService = game:GetService("CollectionService")
 local RunService        = game:GetService("RunService")
 local Players           = game:GetService("Players")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local OnlyFor = require(ReplicatedStorage:WaitForChild("OnlyFor"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local OnlyFor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 -- Only used by the respawn-on-map-change pass at the bottom. Resolving the
 -- lifecycle is deferred inside Glacier, so requiring it here does not depend
 -- on PlayerLifecycleServer having started yet.
@@ -32,12 +32,12 @@ end
 
 local MAP_TAG = "GlacierMap"
 
--- EVERY MAP ITS OWN TERRAIN (ReplicatedStorage.MapTerrain): a map with a
+-- EVERY MAP ITS OWN TERRAIN (ReplicatedStorage.GlacierModules.MapTerrain): a map with a
 -- MapTerrain in it has Roblox's one Terrain cleared and its own pasted in
 -- when it loads; loading one without, or clearing the map, puts back the
 -- place's own -- what was there at boot, or what Dev Tools set aside
 -- (ServerStorage.GlacierBaseTerrain) while a map of its was open.
-local MapTerrain = require(ReplicatedStorage:WaitForChild("MapTerrain"))
+local MapTerrain = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MapTerrain"))
 local terrainOwned = false   -- a map's terrain is down
 local baseTerrain = nil      -- the place's own (a TerrainRegion), or nil: none
 do

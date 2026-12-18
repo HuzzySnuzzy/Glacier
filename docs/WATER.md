@@ -82,10 +82,10 @@ then you drown (ENTROPY_STATION.md).
 
 ## From code
 
-`ReplicatedStorage.Water`, on either side:
+`ReplicatedStorage.GlacierModules.Water`, on either side:
 
 ```lua
-local Water = require(game.ReplicatedStorage.Water)
+local Water = require(game.ReplicatedStorage.GlacierModules.Water)
 Water.Contains(point)              -- in water, either kind?
 Water.Level(feet, centre, eye)     -- 0 dry .. 3 eyes under
 Water.PartAt(point)                -- the tagged part it is in, or nil

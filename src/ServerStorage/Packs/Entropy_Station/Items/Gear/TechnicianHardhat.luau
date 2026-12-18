@@ -1,6 +1,6 @@
 -- Technician Hardhat -- Entropy Station pack item (worn gear, Technician set).
 -- WORN, not held: right-click it in the bag, Wear. While it is on it gives
--- the bonuses below (ReplicatedStorage.Classes); with the rest of its set
+-- the bonuses below (ReplicatedStorage.GlacierModules.Classes); with the rest of its set
 -- on, the set's bonus too (the pack's ArmorSets module). Its world model is
 -- the box beside this module.
 return {

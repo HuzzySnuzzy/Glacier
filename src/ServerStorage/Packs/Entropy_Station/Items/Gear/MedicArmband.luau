@@ -1,6 +1,6 @@
 -- Medic Armband -- Entropy Station pack item (worn gear).
 -- WORN, not held: right-click it in the bag, Wear. While it is on it gives
--- the bonuses below (ReplicatedStorage.Classes); one piece per slot. Its
+-- the bonuses below (ReplicatedStorage.GlacierModules.Classes); one piece per slot. Its
 -- world model is the box beside this module.
 return {
 	name = "Medic Armband",

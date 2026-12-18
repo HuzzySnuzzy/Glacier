@@ -22,7 +22,7 @@ return function(ctx)
 	local Lighting          = game:GetService("Lighting")
 	local CollectionService = game:GetService("CollectionService")
 	local TweenService      = game:GetService("TweenService")
-	local SoundKeys         = require(ReplicatedStorage:WaitForChild("SoundKeys"))
+	local SoundKeys         = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 
 	local ExplosionsFX = nil
 	task.spawn(function()

@@ -6,6 +6,13 @@ server starts. A pack is one Model (or Folder) that carries everything a
 piece of content needs: the definition module and the world model, side by
 side.
 
+**The engine's modules** are in `ReplicatedStorage.GlacierModules` (Config,
+ItemRegistry, Classes, SoundKeys...); only `ReplicatedStorage.Glacier`, the
+front door, is at the top. Pack code that required one at the top
+(`ReplicatedStorage.Config`) asks the folder now:
+`require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))`.
+Weapon and item modules that are plain tables need no change.
+
 ## Where packs come from
 
 At boot, in this order:
@@ -194,7 +201,7 @@ is rolled from the shot's seed, so your screen and the server agree.
 Flying (ballistic) pellets each fly. One hitmarker for the shot, however
 many pellets hit.
 
-**Reloads** (all optional; `ReplicatedStorage.Reload` holds the rules):
+**Reloads** (all optional; `ReplicatedStorage.GlacierModules.Reload` holds the rules):
 
 ```lua
 chamber = true,            -- a round in the chamber: reloaded with rounds left it holds magSize + 1
@@ -534,7 +541,7 @@ row in Dev Tools has:
 ## Sounds
 
 A pack's own sound keys go in a `Sounds` ModuleScript at its root, in the
-shape of `ReplicatedStorage.SoundKeys`:
+shape of `ReplicatedStorage.GlacierModules.SoundKeys`:
 
 ```lua
 return {
@@ -582,7 +589,7 @@ installed. A door whose `MoverSound*` names no key is found too.
 
 A pack's own console commands -- and its page in the mod menu -- belong in
 the pack, not the engine: a ModuleScript named **`Commands`** at the pack's
-root (`ReplicatedStorage.PackCommands` reads it).
+root (`ReplicatedStorage.GlacierModules.PackCommands` reads it).
 
 ```lua
 return {
@@ -767,7 +774,7 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 ## Only for some players
 
 An attachment, a camo or a map can be for some players only, by UserId
-(`ReplicatedStorage.OnlyFor`, `Glacier.OnlyFor`). Nobody else sees it
+(`ReplicatedStorage.GlacierModules.OnlyFor`, `Glacier.OnlyFor`). Nobody else sees it
 listed, and the server refuses it to them as if it weren't there:
 
 ```lua

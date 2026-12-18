@@ -107,7 +107,7 @@ instead of a hitscan round.
 projectile = {
 	speed = 110,     -- studs/s it flies at (120)
 	gravity = 0.35,  -- share of sv_gravity (0.5; 0 flies straight)
-	-- A ROCKET MOTOR (ReplicatedStorage.ProjectileMotor), all optional:
+	-- A ROCKET MOTOR (ReplicatedStorage.GlacierModules.ProjectileMotor), all optional:
 	-- launchSpeed = 30,  -- studs/s it leaves the tube at; below `speed`, it
 	--                    -- coasts, then its motor lights and drives it up
 	-- ignite = 0.12,     -- seconds it coasts first (0.15)

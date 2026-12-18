@@ -35,7 +35,8 @@ function Lint.IsUserCode(script)
 	if script.Parent == ReplicatedStorage then return false end
 	local x = script
 	while x and x.Parent and x.Parent ~= ReplicatedStorage do x = x.Parent end
-	if x and x.Parent == ReplicatedStorage and x.Name ~= "Maps" and x:IsA("LuaSourceContainer") then return false end
+	if x and x.Parent == ReplicatedStorage and x.Name ~= "Maps"
+		and (x:IsA("LuaSourceContainer") or x.Name == "GlacierModules") then return false end
 	return true
 end
 

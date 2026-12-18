@@ -22,7 +22,7 @@ return {
 	fireRate = 600,
 	magSize = 30,
 	-- Which pool of rounds it reloads from: every gun of this class shares
-	-- the player's (ReplicatedStorage.AmmoTypes -- pistol, smg, ar, shotgun,
+	-- the player's (ReplicatedStorage.GlacierModules.AmmoTypes -- pistol, smg, ar, shotgun,
 	-- lmg, sniper). Leave it out and the gun keeps a reserve of its own.
 	ammoType = "ar",
 	maxReserve = 90,

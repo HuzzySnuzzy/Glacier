@@ -33,9 +33,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
-local AssetId = require(ReplicatedStorage:WaitForChild("AssetId"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
+local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
 local State = require(script.Parent.State)
 local SoundSpace = require(script.Parent.SoundSpace)
 
@@ -52,7 +52,7 @@ local remote
 -- SOUND SETS
 --------------------------------------------------------------------
 
--- Assets now live in ReplicatedStorage/SoundKeys so the server can validate
+-- Assets now live in ReplicatedStorage/GlacierModules/SoundKeys so the server can validate
 -- keys without knowing IDs. Resolve a key to one of its samples, avoiding
 -- the same sample twice running.
 -- SOUNDS THAT DO NOT LOAD -- taken down, made private, the wrong kind of
@@ -475,7 +475,7 @@ refreshNetKeys = function()
 	table.clear(netKeys)
 	table.clear(weaponDistant)
 	table.clear(weaponVolume)
-	local ok, ItemRegistry = pcall(require, ReplicatedStorage:WaitForChild("ItemRegistry", 1))
+	local ok, ItemRegistry = pcall(require, (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("ItemRegistry", 1))
 	if not (ok and type(ItemRegistry) == "table" and ItemRegistry.All) then return end
 	local okAll, all = pcall(ItemRegistry.All)
 	if not (okAll and type(all) == "table") then return end
