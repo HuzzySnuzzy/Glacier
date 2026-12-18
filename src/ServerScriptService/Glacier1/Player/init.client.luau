@@ -98,6 +98,18 @@ task.spawn(PropFX.Init)   -- waits for its remote; nothing else should
 task.spawn(RegionFX.Init) -- its own loop, for as long as the client runs
 TimeScaleFX.Init()        -- particles and loose shards at host_timescale
 Spectate.Init()
+
+-- FOLDER ICONS on the folders this client makes (BulletFX, Shells, outlines
+-- and the like) and gets, while a test runs in Studio
+-- (ReplicatedStorage.FolderStyle; the server does its own).
+if game:GetService("RunService"):IsStudio() then
+	task.delay(3, function()
+		local ok, FolderStyle = pcall(require, ReplicatedStorage:WaitForChild("FolderStyle", 10))
+		if not (ok and type(FolderStyle) == "table") then return end
+		pcall(FolderStyle.ApplyAll, workspace)
+		if FolderStyle.Supported() ~= false then FolderStyle.Watch(workspace) end
+	end)
+end
 Flares.Init()
 Hud.Init()
 Leaderboard.Init()
@@ -384,7 +396,13 @@ local function frame(deltaTime)
 	-- player it blinded then died to the grenade that did it.
 	Grenades.Update()
 
-	if not State.playerBody then return end
+	if not State.playerBody then
+		-- Dead or out: nothing of yours in first person (Visuals.PutAway),
+		-- and a scope you died in is out (Scope.Drop).
+		Visuals.PutAway()
+		Scope.Drop()
+		return
+	end
 
 	-- LIMP: the body is a ragdoll and the camera follows it; nothing moves,
 	-- shoots or animates until you get up.

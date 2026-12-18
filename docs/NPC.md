@@ -589,8 +589,16 @@ Someone backed against a wall, into a corner or up to a window stands where
 routes keep a body's width off, so the best route ends a stud or two short
 of their feet, and that still counts. A route that can't even start (the
 NPC wedged against a wall or a crowd, or up on a sill) doesn't count either
-way: it tries again a moment later. Other NPCs' bodies are never in a
-route's way.
+way: it tries again a moment later -- unless that keeps happening (four
+times running, over three seconds, without it moving four studs): then it
+is stuck somewhere with no way out, a pit or a corner, and counts as not
+reaching them, so it stands lost and a game mode can bring it back. Other
+NPCs' bodies are never in a route's way.
+
+Someone in the air (a jump, a fall) is chased to the floor under them,
+where they will land: chasing the point in the air made a chaser switch
+between walking straight at them and asking for a route every time they
+hopped.
 
 ## In a player's way
 

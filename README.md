@@ -122,6 +122,31 @@ docs/examples/Base/           the old starter pack, to copy weapons and items fr
     Props/                    placeholder props to copy into maps
 ```
 
+### Folder icons
+
+Every Folder in the Explorer gets an icon and a tint for what it holds:
+maps, packs, weapons, items, NPCs, sounds, music, effects, UI, materials,
+modules, scripts, local scripts, remote events and functions, constraints,
+junk, and plain instances. Dev Tools does it while you edit (on load, when
+a folder is added, and when you click off one you renamed); the game does
+it for what it makes while a test runs in Studio. The rules, icons and
+tints are in `ReplicatedStorage/FolderStyle.luau`:
+
+- **Which kind:** a `GlacierFolderKind` attribute if you set one (e.g.
+  `weapons`), else where it sits (a folder in `Packs` is a pack, one in
+  `Maps` a map), else its name (`Sounds`, `Camos`, `NPCs`, `Old`...), else
+  what is mostly in it.
+- **Left alone:** a folder with `GlacierNoStyle` set, or one you gave an
+  icon of your own.
+- **Turning it off:** Plugins > Glacier: folder icons. Glacier: restyle
+  folders does every folder again. `FolderStyle.TINTS_ON = false` keeps the
+  icons without the colours.
+
+The modules and remotes at the top of ReplicatedStorage stay where they are:
+the engine, the packs and your own weapon modules find them there by name
+(`ReplicatedStorage.Glacier`, `ReplicatedStorage:WaitForChild("BodyDied")`),
+so moving them into folders would break every one of those.
+
 ## Content packs
 
 Weapons, items, maps and models come in packs: one Model holding each

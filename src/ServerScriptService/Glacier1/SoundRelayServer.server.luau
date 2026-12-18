@@ -130,7 +130,7 @@ Config.Command("sound_list", {
 			local shown = filter and string.find(string.lower(key), string.lower(filter), 1, true)
 				or (not filter and owner ~= "engine")
 			if shown then
-				local def = SoundKeys.Defs[key]
+				local def = SoundKeys.Get(key)
 				table.insert(lines, ("  %-28s %-16s %d id(s), range %s%s"):format(key, owner, #(def.ids or {}),
 					tostring(def.range), def.fallback and (", falls back to " .. def.fallback) or ""))
 			end
@@ -146,7 +146,7 @@ Config.Command("sound_list", {
 
 local function relayShot(sender, key, _claimed, pitch, volScale)
 	if type(key) ~= "string" then return end
-	local def = SoundKeys.Defs[key]
+	local def = SoundKeys.Get(key)
 	if not def then return end
 	if not allow(sender, "shot") then return end
 
@@ -181,7 +181,7 @@ local function relayLoop(sender, channel, key, pitch, volScale, seq)
 	-- Only keys that ARE loops. A one-shot sent as a loop would play on
 	-- repeat at every listener until it timed out.
 	if type(key) ~= "string" then return end
-	local def = SoundKeys.Defs[key]
+	local def = SoundKeys.Get(key)
 	if not (def and def.loop) then return end
 
 	local position = sourceOf(sender)

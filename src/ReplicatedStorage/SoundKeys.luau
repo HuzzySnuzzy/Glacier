@@ -532,4 +532,96 @@ task.spawn(function()
 	if #folder:GetChildren() > 0 then SoundKeys.Refresh() end
 end)
 
+--=====================================================================
+-- A WEAPON'S OWN SOUNDS, HEARD BY EVERYONE
+--=====================================================================
+-- What others hear of a weapon travels as a sound key. A weapon module's
+-- sound with no netKey (sounds.Fire = { id = ..., volume = ... }) -- or one
+-- no pack registered -- was heard by the one firing it and nobody else, and
+-- an NPC firing that gun made the engine's stand-in noise. Such a sound is
+-- given a key of its own, w_<class>_<sound> (w_M1911_Fire), worked out from
+-- the installed weapons the same way on the server and on every screen: a
+-- shot is heard by everyone, an NPC's included, in the gun's own voice.
+
+local weaponBuiltAt = -math.huge
+local classOfStats = setmetatable({}, { __mode = "k" })
+
+local function weaponKeyName(class, soundName)
+	local n = string.gsub(tostring(soundName), "[^%w_]", "_")
+	local c = string.gsub(tostring(class), "[^%w_]", "_")
+	return "w_" .. string.sub(c, 1, math.max(64 - 3 - #n, 1)) .. "_" .. n
+end
+SoundKeys.WeaponKeyName = weaponKeyName
+
+local function itemRegistry()
+	local folderOk, module = pcall(function() return ReplicatedStorage:FindFirstChild("ItemRegistry") end)
+	if not (folderOk and module) then return nil end
+	local ok, registry = pcall(require, module)
+	if ok and type(registry) == "table" then return registry end
+	return nil
+end
+
+local function buildWeaponKeys()
+	weaponBuiltAt = os.clock()
+	local registry = itemRegistry()
+	if not (registry and registry.All) then return end
+	local ok, all = pcall(registry.All)
+	if not (ok and type(all) == "table") then return end
+	for class, stats in pairs(all) do
+		if type(stats) == "table" and type(stats.sounds) == "table" then
+			classOfStats[stats] = class
+			for soundName, sd in pairs(stats.sounds) do
+				if type(sd) == "table" and type(soundName) == "string" then
+					local own = sd.netKey
+					if not (type(own) == "string" and SoundKeys.Defs[own]) then
+						local key = weaponKeyName(class, soundName)
+						if not SoundKeys.Defs[key] then
+							local fire = string.lower(soundName) == "fire"
+							local clean = SoundKeys.Clean({ ids = sd.ids, id = sd.id,
+								volume = tonumber(sd.volume) or 0.8, range = fire and 300 or 60,
+								gunshot = fire, pitch = sd.pitch, weapon = true })
+							if clean then
+								SoundKeys.Defs[key] = clean
+								SoundKeys.Owner[key] = "weapon"
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- A key's sound, a weapon's own key (w_...) worked out when first asked.
+function SoundKeys.Get(key)
+	if type(key) ~= "string" then return nil end
+	local def = SoundKeys.Defs[key]
+	if def then return def end
+	if string.sub(key, 1, 2) == "w_" and os.clock() - weaponBuiltAt > 2 then
+		buildWeaponKeys()
+		return SoundKeys.Defs[key]
+	end
+	return nil
+end
+
+-- The key others hear a weapon's `soundName` (Fire, Reload...) by: its
+-- module's netKey when that is a sound key, else its own (w_...). nil when
+-- the weapon has no such sound.
+function SoundKeys.NetKeyFor(stats, soundName)
+	if type(stats) ~= "table" or type(stats.sounds) ~= "table" then return nil end
+	local sd = stats.sounds[soundName]
+	if type(sd) ~= "table" then return nil end
+	if type(sd.netKey) == "string" and SoundKeys.Get(sd.netKey) then return sd.netKey end
+	local class = classOfStats[stats]
+	if not class then
+		local registry = itemRegistry()
+		class = registry and registry.ClassOf and registry.ClassOf(stats) or nil
+		if class then classOfStats[stats] = class end
+	end
+	if not class then return nil end
+	local key = weaponKeyName(class, soundName)
+	if not SoundKeys.Get(key) then buildWeaponKeys() end
+	return SoundKeys.Defs[key] and key or nil
+end
+
 return SoundKeys

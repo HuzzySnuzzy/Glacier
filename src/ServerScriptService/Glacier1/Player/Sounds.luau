@@ -115,7 +115,7 @@ end
 -- random among several ids, never the same twice running (one-shots);
 -- otherwise the first that works (loops).
 local function resolveKey(key, pick, depth)
-	local def = type(key) == "string" and SoundKeys.Defs[key]
+	local def = SoundKeys.Get(key)
 	if not def then return nil end
 	local ids = def.ids or {}
 	if #ids == 0 then return nil end
@@ -397,7 +397,7 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	if Config.cl_soundsEnabled == false then return end
 	if typeof(position) ~= "Vector3" then return end
 
-	local baseDef = SoundKeys.Defs[key]
+	local baseDef = SoundKeys.Get(key)
 	local ear = earPos()
 	-- Not from inside a part (a door's middle, a turret's box, the face a
 	-- round hit): it would be heard through it.
@@ -516,14 +516,14 @@ end
 function Sounds.WeaponVolumeScale(key)
 	if os.clock() - netKeysAt > 10 then refreshNetKeys() end
 	local want = weaponVolume[key]
-	local def = SoundKeys.Defs[key]
+	local def = SoundKeys.Get(key)
 	if not want or not def or not (tonumber(def.volume) and def.volume > 0) then return 1 end
 	return math.clamp(want / def.volume, 0, 10)
 end
 
 function Sounds.IsWeaponKey(key)
 	if type(key) ~= "string" then return false end
-	local def = SoundKeys.Defs[key]
+	local def = SoundKeys.Get(key)
 	if def and def.weapon ~= nil then return def.weapon == true end
 	for _, prefix in ipairs(WEAPON_PREFIXES) do
 		if string.sub(key, 1, #prefix) == prefix then return true end
@@ -1052,7 +1052,7 @@ function Sounds.OnRemoteLoop(userId, channel, key, pitch, vol, seq)
 
 	loop.seq = seq
 	loop.heard = now
-	loop.key = (type(key) == "string" and SoundKeys.Defs[key]) and key or nil
+	loop.key = SoundKeys.Get(key) and key or nil
 	loop.pitch = tonumber(loop.key and pitch) or 1
 	loop.vol = math.clamp(tonumber(vol) or 1, 0, 1)
 	applyRemote(userId, loop)
@@ -1245,7 +1245,9 @@ function Sounds.HoldWeapon(kind)
 	local pitch = (def.pitch or 1) + (math.random() - 0.5) * 2 * var
 	local p = play(def.id, (def.volume or 0.5) * (Config.cl_weaponVolume or 1), pitch)
 	if p then held = { player = p, asset = p.Asset } end
-	if def.netKey then Sounds.Broadcast(def.netKey, feetPos(), pitch, 1) end
+	local netKey = SoundKeys.NetKeyFor(State.currentWeaponStats, kind)
+	if not netKey and def.netKey and SoundKeys.Get(def.netKey) then netKey = def.netKey end
+	if netKey then Sounds.Broadcast(netKey, feetPos(), pitch, 1) end
 end
 
 -- Keeps the ear on the current Camera and the mouth on the current body.
@@ -1342,10 +1344,13 @@ function Sounds.Update(deltaTime)
 				local var = def.pitchVar or 0
 				local pitch = (def.pitch or 1) + (math.random() - 0.5) * 2 * var
 				play(def.id, (def.volume or 0.5) * (Config.cl_weaponVolume or 1), pitch)
-				-- Weapon modules carry a netKey so others hear the gunshot at
-				-- its full range rather than the viewmodel's close mix.
-				if def.netKey then
-					Sounds.Broadcast(def.netKey, e.pos, pitch, 1)
+				-- Others hear it by its key, at its full range rather than the
+				-- viewmodel's close mix: the module's netKey, else the one the
+				-- weapon's own sound is given (SoundKeys.NetKeyFor).
+				local netKey = SoundKeys.NetKeyFor(State.currentWeaponStats, e.value)
+				if not netKey and def.netKey and SoundKeys.Get(def.netKey) then netKey = def.netKey end
+				if netKey then
+					Sounds.Broadcast(netKey, e.pos, pitch, 1)
 				end
 			end
 		end

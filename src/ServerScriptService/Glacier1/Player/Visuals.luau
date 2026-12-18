@@ -2698,6 +2698,17 @@ function Visuals.Update(deltaTime)
 	end
 end
 
+-- NO BODY (dead, bled out, spectating, between lives): the first-person
+-- gun and the knife arms go. The frame loop stops before Visuals.Update
+-- once the body is gone, so without this the view's gun was left hanging in
+-- front of the camera through the death cam, the spectator and the end
+-- screen. Cheap when there is nothing out, so it runs every such frame.
+function Visuals.PutAway()
+	State.gunBlocked = false
+	if State.viewmodel then guard("viewmodel", destroyViewmodel) end
+	guard("knife", Knife.Place, nil)
+end
+
 --=====================================================================
 -- PUBLIC PLAYBACK
 --=====================================================================

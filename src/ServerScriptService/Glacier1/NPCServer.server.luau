@@ -606,11 +606,11 @@ local function soundAt(key, position)
 	Glacier.SoundKeyAt(key, position)
 end
 
+-- The gun's own (its netKey, or the key its own sound is given:
+-- SoundKeys.NetKeyFor), as a player firing it is heard.
 local function weaponSoundKey(stats, kind)
-	local sounds = stats and stats.sounds
-	local s = sounds and sounds[kind]
-	local key = s and s.netKey
-	if key and SoundKeys.Defs[key] then return key end
+	local key = SoundKeys.NetKeyFor(stats, kind)
+	if key then return key end
 	if kind == "Fire" then return "fire_default" end
 	return nil
 end
@@ -1248,6 +1248,20 @@ local function groundBelow(position, depth)
 	return hit and hit.Position or nil
 end
 
+-- WHERE TO RUN AT SOMEONE: their feet, or -- in the air (a jump, a fall) --
+-- the floor under them, where they will land. A jump used to lift the goal
+-- off the floor: the straight walk said no (too big a climb), a route was
+-- asked for to a point in the air, that route "fell short" of it, and the
+-- chaser lurched between the two every time its target hopped.
+local function chaseFeet(target)
+	local feet, _, _, grounded = motionOf(target)
+	if feet and grounded == false then
+		local hit = workspace:Raycast(feet + Vector3.new(0, 0.5, 0), Vector3.new(0, -14, 0), solid())
+		if hit then feet = hit.Position end
+	end
+	return feet
+end
+
 -- THE SHORE. For a land-bound NPC, a goal in the water becomes the dry
 -- ground nearest it on the line back to where the NPC stands -- the edge it
 -- would wade in from. Where it stands, if there is none.
@@ -1488,6 +1502,7 @@ local function travelTo(npc, goal, now)
 			npc.pathReach = nil
 		end
 		if routed(status) then
+			npc.noPath = nil
 			clearPath(npc)
 			npc.waypoints = path:GetWaypoints()
 			npc.wp = math.min(2, #npc.waypoints)
@@ -1501,7 +1516,24 @@ local function travelTo(npc, goal, now)
 			-- pathfinder a moment before asking again (the step it takes
 			-- meanwhile usually frees it).
 			directTo(npc, goal)
-			npc.nextPathAt = GameClock.Now() + 0.6
+			local at = GameClock.Now()
+			npc.nextPathAt = at + 0.6
+			-- NO ROUTE, AGAIN AND AGAIN, AND GOING NOWHERE: one "no route" is
+			-- no answer (wedged for a moment), but four in a row for the
+			-- same goal over three seconds while it hasn't moved four studs
+			-- is a body in a pit or a corner with no way out. That counts as
+			-- falling short, so the chase strands it (think) and a mode can
+			-- bring it back (G.NPCStranded) -- it used to stand there for good.
+			local streak = npc.noPath
+			if not streak or flat(streak.goal - goal).Magnitude > 8 or (npc.pos - streak.from).Magnitude > 4 then
+				streak = { n = 0, from = npc.pos, goal = goal, since = at }
+				npc.noPath = streak
+			end
+			streak.n += 1
+			if streak.n >= 4 and at - streak.since >= 3 then
+				npc.noPath = nil
+				npc.pathReach = { goal = goal, ok = false, last = npc.pos, at = at, stuck = true }
+			end
 		end
 	end)
 end
@@ -2164,6 +2196,8 @@ local function think(npc, now, dt)
 				local target = npc.target
 				testReach(npc, feet, function(reached, last)
 					if npc.pathReach == r then npc.pathReach = nil end
+					-- Stuck with no route at all, and still none: a no too.
+					if reached == nil and r.stuck then reached = false end
 					-- Only a definite no: a route that started and fell short.
 					if reached ~= false or npc.stranded or npc.target ~= target then return end
 					local at = GameClock.Now()
@@ -2210,7 +2244,7 @@ local function think(npc, now, dt)
 		if not npc.stats then
 			-- Melee: keep closing to its place round the target.
 			npc.moveSpeed = npc.runSpeed
-			local feet = motionOf(npc.target)
+			local feet = chaseFeet(npc.target)
 			if feet then travelTo(npc, slotAround(npc, feet), now) end
 		else
 			npc.moveSpeed = npc.walkSpeed
@@ -2280,7 +2314,7 @@ local function think(npc, now, dt)
 		end
 	elseif npc.state == "chase" then
 		npc.moveSpeed = npc.runSpeed
-		local feet = motionOf(npc.target) or (npc.lastSeenPos - Vector3.new(0, 4.5, 0))
+		local feet = chaseFeet(npc.target) or (npc.lastSeenPos - Vector3.new(0, 4.5, 0))
 		-- Close in on melee: its own place round them.
 		if not npc.stats and (feet - npc.pos).Magnitude < 12 then feet = slotAround(npc, feet) end
 		travelTo(npc, feet, now)

@@ -1625,6 +1625,100 @@ ReplicatedStorage.ChildRemoved:Connect(structural)
 workspace.ChildAdded:Connect(structural)
 workspace.ChildRemoved:Connect(structural)
 
+-- FOLDER ICONS (ReplicatedStorage.FolderStyle): every folder in the place
+-- gets the icon and tint for what it holds -- on load, when one is added,
+-- and once you click off one you renamed. Plugins > Glacier: folder icons
+-- turns it on and off (off takes ours away); Glacier: restyle folders does
+-- the lot again. While a test runs, the game's own scripts do it.
+if RunService:IsEdit() then
+	local FOLDER_SETTING = "GlacierDevTools_folderIcons"
+	local okSaved, saved = pcall(function() return plugin:GetSetting(FOLDER_SETTING) end)
+	local iconsOn = not (okSaved and saved == false)
+	local style = nil
+	local function folderStyle()
+		if style == nil then
+			local m = ReplicatedStorage:FindFirstChild("FolderStyle")
+			local ok, mod = false, nil
+			if m and m:IsA("ModuleScript") then ok, mod = pcall(require, m) end
+			style = (ok and type(mod) == "table") and mod or false
+		end
+		return style or nil
+	end
+	local roots = { workspace, ReplicatedStorage, ServerStorage }
+	for _, name in ipairs({ "ServerScriptService", "ReplicatedFirst", "StarterPlayer", "StarterGui", "SoundService", "Lighting" }) do
+		local ok, service = pcall(function() return game:GetService(name) end)
+		if ok and service then roots[#roots + 1] = service end
+	end
+	-- One undo step for the lot; none when nothing changed.
+	local function styleAll(clear)
+		local fs = folderStyle()
+		if not fs then return 0 end
+		local token = History.Begin(clear and "Glacier: clear folder icons" or "Glacier: folder icons")
+		local n = 0
+		for _, root in ipairs(roots) do
+			local ok, changed = pcall(fs.ApplyAll, root, clear)
+			if ok then n = n + changed end
+		end
+		History.Finish(token, n > 0)
+		return n
+	end
+	local function styleOne(folder)
+		local fs = iconsOn and folderStyle()
+		if fs and typeof(folder) == "Instance" and folder:IsA("Folder") and folder.Parent then
+			pcall(fs.Apply, folder)
+		end
+	end
+	-- Added: styled as part of whatever added it (a paste, a sync, a tool).
+	for _, root in ipairs(roots) do
+		root.DescendantAdded:Connect(styleOne)
+	end
+	-- Renamed: looked at again when you click off it (and when you click it).
+	local lastPicked = {}
+	Selection.SelectionChanged:Connect(function()
+		if not iconsOn then return end
+		local picked = Selection:Get()
+		local check = {}
+		for _, inst in ipairs(lastPicked) do check[#check + 1] = inst end
+		for _, inst in ipairs(picked) do check[#check + 1] = inst end
+		lastPicked = picked
+		local fs = folderStyle()
+		if not fs then return end
+		local token = nil
+		for _, inst in ipairs(check) do
+			if typeof(inst) == "Instance" and inst:IsA("Folder") and inst.Parent then
+				token = token or History.Begin("Glacier: folder icon")
+				local ok, changed = pcall(fs.Apply, inst)
+				if ok and changed then token.changed = true end
+			end
+		end
+		if token then History.Finish(token, token.changed == true) end
+	end)
+	local toggleAction = plugin:CreatePluginAction("GlacierFolderIcons", "Glacier: folder icons",
+		"Turn Glacier's folder icons and tints on or off", GLACIER_ICON, true)
+	toggleAction.Triggered:Connect(function()
+		iconsOn = not iconsOn
+		pcall(function() plugin:SetSetting(FOLDER_SETTING, iconsOn) end)
+		local n = styleAll(not iconsOn)
+		print(("[Glacier Dev Tools] Folder icons %s (%d folders)."):format(iconsOn and "on" or "off", n))
+	end)
+	local restyleAction = plugin:CreatePluginAction("GlacierRestyleFolders", "Glacier: restyle folders",
+		"Give every folder the icon and tint for what it holds", GLACIER_ICON, true)
+	restyleAction.Triggered:Connect(function()
+		if not iconsOn then
+			iconsOn = true
+			pcall(function() plugin:SetSetting(FOLDER_SETTING, true) end)
+		end
+		local n = styleAll(false)
+		local fs = folderStyle()
+		if fs and fs.Supported() == false then
+			print("[Glacier Dev Tools] This Studio has no folder icons yet (ExplorerIconContent).")
+		else
+			print(("[Glacier Dev Tools] Restyled %d folders."):format(n))
+		end
+	end)
+	if iconsOn then task.defer(styleAll, false) end
+end
+
 settings().Studio.ThemeChanged:Connect(function()
 	if widget.Enabled then build() end
 end)

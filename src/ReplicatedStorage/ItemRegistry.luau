@@ -418,17 +418,68 @@ end
 -- READY TO HOLD: a clone of a model about to be jointed to a hand. A
 -- Motor6D cannot move an ANCHORED part -- it stays where it is and the hand
 -- moves without it -- and a model saved for the world is anchored (every
--- placeholder box is). So all of it is unanchored, and any other part that
--- was held in place only by being anchored is welded to the handle first,
--- where it is, so it comes along instead of being left behind.
+-- placeholder box is). So all of it is unanchored, and whatever is not
+-- already joined to the handle comes along with it instead of falling off
+-- the gun (half a pistol in an NPC's hand):
+--   * the model's own joints (welds, Motor6Ds, weld constraints) are
+--     followed part to part, and what they reach from the handle is held
+--     already -- a slide on its Motor6D keeps moving, not pinned by a weld;
+--   * each group of parts joined to each other but not to the handle (a
+--     loose part is a group of one) gets ONE weld, at its root -- the part
+--     no Motor6D in it moves -- so its own animated joints still work;
+--   * a group joined to something outside the model (a rig's joint to the
+--     mag) is left to that.
 function ItemRegistry.HoldTogether(model, handle)
+	local links, moved, outside = {}, {}, {}
+	local function link(a, b)
+		links[a] = links[a] or {}
+		links[b] = links[b] or {}
+		table.insert(links[a], b)
+		table.insert(links[b], a)
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+			local ok, p0, p1, on = pcall(function() return d.Part0, d.Part1, d.Enabled end)
+			if ok and p0 and p1 and on ~= false then
+				link(p0, p1)
+				if d:IsA("Motor6D") then moved[p1] = true end
+				if not p0:IsDescendantOf(model) then outside[p1] = true end
+				if not p1:IsDescendantOf(model) then outside[p0] = true end
+			end
+		end
+	end
+	local seen = {}
+	-- Everything joined to `first` inside the model: its parts, whether any
+	-- is held from outside, and its root.
+	local function group(first)
+		local parts, fromOutside, root = {}, false, nil
+		seen[first] = true
+		local queue = { first }
+		while #queue > 0 do
+			local part = table.remove(queue)
+			table.insert(parts, part)
+			if outside[part] then fromOutside = true end
+			if not root and not moved[part] then root = part end
+			for _, other in ipairs(links[part] or {}) do
+				if not seen[other] and other:IsDescendantOf(model) then
+					seen[other] = true
+					table.insert(queue, other)
+				end
+			end
+		end
+		return parts, fromOutside, root or first
+	end
+	if handle then group(handle) end
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
-			if d.Anchored and d ~= handle and handle then
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = handle
-				weld.Part1 = d
-				weld.Parent = handle
+			if handle and not seen[d] then
+				local _, fromOutside, root = group(d)
+				if not fromOutside then
+					local weld = Instance.new("WeldConstraint")
+					weld.Part0 = handle
+					weld.Part1 = root
+					weld.Parent = handle
+				end
 			end
 			d.Anchored = false
 		end

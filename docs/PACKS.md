@@ -258,6 +258,14 @@ sound key's. Add one from the
 list (Idle, Walk, Fire, Reload, Inspect, Charge...; ChargeStart, DryFire,
 Reload...; or Other... with a name of your own).
 
+**Heard by everyone without a netKey:** a weapon sound with no `netKey`
+(or one no pack registered) gets a sound key of its own, `w_<class>_<sound>`
+(`w_M1911_Fire`), worked out from the installed weapons on the server and
+every screen. So a gun's shots, reloads and the rest are heard by the
+players around it, and an NPC firing it uses the gun's own Fire sound, not
+the engine's stand-in. A netKey is still how you pick a shared key (one
+sound for a family of guns, a distant version).
+
 **A distant shot:** `sounds.FireDistant` -- `{ id = ..., volume = ... }`,
 or `{ netKey = "<a sound key>" }` -- is what others hear of the gun past
 its Fire sound's range, out to its reach (docs: README, Sound). Without

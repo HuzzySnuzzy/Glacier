@@ -376,6 +376,32 @@ function Scope.Out(quiet)
 	if quiet then aimOut(nil, true) end
 end
 
+-- NO BODY (dead, out, spectating): all the way out at once, nothing of it
+-- left on screen. Update stops running once the body is gone, so a scope you
+-- died in kept its zoom and its picture through the death cam and the
+-- spectator. Cheap when already out.
+function Scope.Drop()
+	if level == 0 and progress <= 0 and not State.scopeFov and not (gui and gui.Enabled) then return end
+	rescopeAt = nil
+	setLevel(0, nil, true)
+	aimOut(nil, true)
+	progress = 0
+	lastDown = false
+	if thirdBefore then
+		thirdBefore = false
+		State.isThirdPerson = true
+	end
+	State.adsAmount = 0
+	State.adsSpec = nil
+	State.scopeFov = nil
+	State.scopeSensitivity = nil
+	State.scoped = false
+	State.scopeHideViewmodel = false
+	State.scopeFade = 0
+	if gui and gui.Enabled then gui.Enabled = false end
+	shownAmount = -1
+end
+
 -- A shot fired. The name of the animation to play for it ("ScopeFire"
 -- while in, if the weapon has one), and a bolt action comes out.
 function Scope.OnFire(stats, interval)

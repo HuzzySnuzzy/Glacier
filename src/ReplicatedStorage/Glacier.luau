@@ -1517,7 +1517,7 @@ end
 function Glacier.SoundKeyAt(key, position, pitch)
 	requireServer("SoundKeyAt")
 	local SoundKeys = require(ReplicatedStorage:WaitForChild("SoundKeys"))
-	local def = type(key) == "string" and SoundKeys.Defs[key]
+	local def = SoundKeys.Get(key)
 	if not def or typeof(position) ~= "Vector3" then return false end
 	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
 	if not remote then return false, "SoundFX remote missing" end
