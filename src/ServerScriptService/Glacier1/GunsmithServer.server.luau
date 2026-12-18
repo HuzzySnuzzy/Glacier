@@ -16,6 +16,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
@@ -56,10 +57,10 @@ function API.GunWith(gun, attached, camo)
 	local class = Gunsmith.ClassFor(base, clean, camo)
 	if class == base then return base end
 	if ItemRegistry.Stats(class) then return class end
-	if not ReplicatedStorage:FindFirstChild(class) then
+	if not Content.Find(class) then
 		local okB, model, why = pcall(Gunsmith.Build, base, clean, camo, class)
 		if not (okB and model) then return nil, tostring(okB and why or model) end
-		model.Parent = ReplicatedStorage
+		Content.PutAsset(model)
 	end
 	local okC, changes = pcall(Gunsmith.Changes, base, clean, camo, class)
 	if not okC then return nil, tostring(changes) end

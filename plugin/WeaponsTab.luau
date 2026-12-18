@@ -167,6 +167,8 @@ local function weaponModules()
 	end
 	local folderName = state.mode == "items" and "Items" or "Weapons"
 	for _, root in ipairs(packRoots()) do from(root:FindFirstChild(folderName), root.Name) end
+	local contentRoot = ReplicatedStorage:FindFirstChild("GlacierContent")
+	if contentRoot then from(contentRoot:FindFirstChild(folderName), "GlacierContent") end
 	from(ReplicatedStorage:FindFirstChild(folderName), "ReplicatedStorage")
 	table.sort(out, function(a, b) return a.label:lower() < b.label:lower() end)
 	return out

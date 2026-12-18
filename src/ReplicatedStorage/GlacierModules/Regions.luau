@@ -12,7 +12,7 @@
 --   2. the map's default region (IsDefault, in the world): the whole map --
 --      the loaded map's own first, then any other left in Workspace (one
 --      made with no map open), so a stray one never stands in for it
---   3. the engine's default, ReplicatedStorage.DefaultRegion
+--   3. the engine's default, ReplicatedStorage.GlacierContent.DefaultRegion
 -- A field is taken from the first in the stack that sets it -- so a room
 -- that sets only its lighting keeps the district's (or the default's)
 -- ambience. Nothing setting it leaves the place's own value alone.
@@ -81,8 +81,10 @@ local function volume(region)
 	return s.X * s.Y * s.Z
 end
 
+-- (In ReplicatedStorage.GlacierContent; one at the root is the old place.)
 function Regions.EngineDefault()
-	return ReplicatedStorage:FindFirstChild(Fields.ENGINE_DEFAULT)
+	local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+	return (root and root:FindFirstChild(Fields.ENGINE_DEFAULT)) or ReplicatedStorage:FindFirstChild(Fields.ENGINE_DEFAULT)
 end
 
 -- Whether it is in the map MapServer loaded (tagged GlacierMap).

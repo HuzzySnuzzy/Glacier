@@ -1,4 +1,4 @@
--- ModuleScript: ReplicatedStorage.GlacierItems.dev_nade
+-- ModuleScript: ReplicatedStorage.GlacierContent.GlacierItems.dev_nade
 --
 -- THE DEV NADE: the engine's own throwable, for testing throwing -- the
 -- quick throw on G (R1), the pin, cooking, the throw and the lob -- before a pack
@@ -15,7 +15,7 @@
 --           Aim held as G is let go), and it leaves your hand at the
 --           animation's "Release" event.
 --
--- Its world and held model is the box at ReplicatedStorage.dev_nade.
+-- Its world and held model is the box at ReplicatedStorage.GlacierAssets.dev_nade.
 
 return {
 	name = "Dev Nade",

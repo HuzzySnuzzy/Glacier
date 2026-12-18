@@ -34,8 +34,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # and brought in by saving them as .rbxm / .rbxmx into the named folder.
 # Missing ones are warnings -- the place builds and runs, those features idle.
 ASSETS = {
-    ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/R6Rig.rbxm  (until then a plain default rig is built at runtime)",
-    ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/viewmodel.rbxm  (until then default arms are cut from the R6 rig at runtime)",
+    ("ReplicatedStorage", "R6Rig"): "src/ReplicatedStorage/GlacierAssets/R6Rig.rbxm  (until then a plain default rig is built at runtime)",
+    ("ReplicatedStorage", "viewmodel"): "src/ReplicatedStorage/GlacierAssets/viewmodel.rbxm  (until then default arms are cut from the R6 rig at runtime)",
 }
 
 SCRIPT_CLASSES = {"Script", "LocalScript", "ModuleScript"}
@@ -332,6 +332,11 @@ def check(place, place_rules=True):
     built = {c.name for c in shared.children} if shared else set()
     # The engine's modules, in their folder (asked for through it).
     built |= {c.name for c in modules.children} if modules else set()
+    # Content and models found by name (GlacierModules/Content): in their
+    # folders first, the root second.
+    for holder in ("GlacierContent", "GlacierAssets"):
+        h = shared.child(holder) if shared else None
+        built |= {c.name for c in h.children} if h else set()
     # A local pack's Assets land at the ReplicatedStorage root at boot.
     for pack in packs:
         assets = pack.child("Assets")

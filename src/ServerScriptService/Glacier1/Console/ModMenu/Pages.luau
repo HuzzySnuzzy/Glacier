@@ -530,7 +530,8 @@ return function(ctx)
 		for name in pairs(VehicleDefs.Classes or {}) do
 			if not seen[name] then seen[name] = true table.insert(names, name) end
 		end
-		local folder = ReplicatedStorage:FindFirstChild("Vehicles")
+		local contentRoot = ReplicatedStorage:FindFirstChild("GlacierContent")
+		local folder = (contentRoot and contentRoot:FindFirstChild("Vehicles")) or ReplicatedStorage:FindFirstChild("Vehicles")
 		if folder then
 			for _, m in ipairs(folder:GetChildren()) do
 				if m:IsA("Model") and not seen[m.Name] then seen[m.Name] = true table.insert(names, m.Name) end

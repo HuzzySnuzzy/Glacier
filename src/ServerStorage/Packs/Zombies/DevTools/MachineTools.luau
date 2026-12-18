@@ -369,7 +369,8 @@ local function sampleGun(guns, i)
 	local g = guns and guns[((i - 1) % math.max(#guns, 1)) + 1]
 	local model = nil
 	if g then
-		local m = ReplicatedStorage:FindFirstChild(g.name)
+		local assets = ReplicatedStorage:FindFirstChild("GlacierAssets")
+		local m = (assets and assets:FindFirstChild(g.name)) or ReplicatedStorage:FindFirstChild(g.name)
 		if not (m and m:IsA("Model")) then
 			-- In a pack (its Assets or wherever): the Model of that name.
 			m = nil

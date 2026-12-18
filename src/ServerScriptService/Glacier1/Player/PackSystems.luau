@@ -2,7 +2,7 @@
 -- Parent: Player
 --
 -- Starts the CLIENT half of every system a pack brought (PackServer installs
--- them into ReplicatedStorage.PackSystems; docs/PACKS.md has the format).
+-- them into ReplicatedStorage.GlacierContent.PackSystems; docs/PACKS.md has the format).
 -- Each module returns a table; if it has a Client function, that is called
 -- once, in its own thread, with
 --
@@ -14,6 +14,7 @@
 -- through remotes it waits for (Glacier.Remote), never assume them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 
@@ -60,7 +61,7 @@ function PackSystems.Init()
 	task.spawn(function()
 		-- PackServer makes this at boot, so it is there by the time anyone
 		-- can join; the wait is only for it to replicate.
-		local folder = ReplicatedStorage:WaitForChild("PackSystems", 30)
+		local folder = Content.WaitFolder("PackSystems", 30)
 		if not folder then return end
 		-- Each in its own thread: start() waits for its module to settle.
 		folder.ChildAdded:Connect(function(module) task.spawn(start, module) end)

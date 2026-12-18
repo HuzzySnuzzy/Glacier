@@ -795,7 +795,7 @@ local function regionEditor(region)
 
 	local head = UI.Section(body, "EDITING  " .. region.Name, false)
 	if engineDefault then
-		UI.Label(head, "The engine's default region (ReplicatedStorage.DefaultRegion): under every map and every region. It lives in the repo -- Export it and save the file over src/ReplicatedStorage/DefaultRegion, or a rebuild puts the empty one back.", { dim = true, small = true })
+		UI.Label(head, "The engine's default region (ReplicatedStorage.GlacierContent.DefaultRegion): under every map and every region. It lives in the repo -- Export it and save the file over src/ReplicatedStorage/GlacierContent/DefaultRegion, or a rebuild puts the empty one back.", { dim = true, small = true })
 		UI.Button(head, "Export DefaultRegion...", function()
 			report(Regions.ExportDefault(), nil, "Exported")
 		end)

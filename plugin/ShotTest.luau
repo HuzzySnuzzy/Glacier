@@ -141,7 +141,8 @@ end
 -- RightGripAttachment (what the game's arms are built from), else where the
 -- engine and Dev Tools' animation rig put it, unturned.
 local function handGrip()
-	local rig = ReplicatedStorage:FindFirstChild("R6Rig")
+	local assets = ReplicatedStorage:FindFirstChild("GlacierAssets")
+	local rig = (assets and assets:FindFirstChild("R6Rig")) or ReplicatedStorage:FindFirstChild("R6Rig")
 	local arm = rig and rig:FindFirstChild("Right Arm")
 	local att = arm and arm:FindFirstChild("RightGripAttachment")
 	if att and att:IsA("Attachment") then return att.CFrame end

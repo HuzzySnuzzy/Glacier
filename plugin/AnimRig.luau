@@ -3,7 +3,7 @@
 -- A RIG TO ANIMATE A WEAPON ON, as the game holds it. The Weapons tab's
 -- Animate section:
 --
---   Build      the game's first-person arms (ReplicatedStorage.viewmodel;
+--   Build      the game's first-person arms (ReplicatedStorage.GlacierAssets.viewmodel;
 --              else R6Rig; else a box body) with a copy of the weapon in
 --              the right hand, in the workspace in front of the camera,
 --              ready for the Animation Editor.
@@ -238,8 +238,9 @@ function AnimRig.Build(model, stats)
 	local result, how
 	local ok, err = History.Record("Glacier: animation rig for " .. model.Name, function()
 		local rig, kind
-		local vm = ReplicatedStorage:FindFirstChild("viewmodel")
-		local r6 = ReplicatedStorage:FindFirstChild("R6Rig")
+		local assets = ReplicatedStorage:FindFirstChild("GlacierAssets")
+		local vm = (assets and assets:FindFirstChild("viewmodel")) or ReplicatedStorage:FindFirstChild("viewmodel")
+		local r6 = (assets and assets:FindFirstChild("R6Rig")) or ReplicatedStorage:FindFirstChild("R6Rig")
 		if vm and vm:IsA("Model") then
 			rig, kind = vm:Clone(), "viewmodel"
 		elseif r6 and r6:IsA("Model") then

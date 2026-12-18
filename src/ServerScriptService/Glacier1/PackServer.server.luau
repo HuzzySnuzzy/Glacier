@@ -23,7 +23,7 @@
 --   Maps/       maps -> ReplicatedStorage.Maps
 --   Vehicles/   vehicle Models -> ReplicatedStorage.Vehicles; their
 --               attributes are their tuning (MaxSpeed, HP, Mass, ...)
---   Systems/    ModuleScripts -> ReplicatedStorage.PackSystems, each the
+--   Systems/    ModuleScripts -> ReplicatedStorage.GlacierContent.PackSystems, each the
 --               code of a game feature (crafting, a shop, a mode's rules).
 --               Each returns { Server = fn, Client = fn }; the engine calls
 --               Server(ctx) here as soon as its pack is installed, and
@@ -37,20 +37,20 @@
 --               Behaviours) -> ServerStorage.NPCBehaviors, server only;
 --               a kind runs the one its `behavior` names, or its namesake
 --   Sounds      (ModuleScript) its sound keys, as SoundKeys' Defs ->
---               ReplicatedStorage.PackSounds.<pack>; merged on the server and
+--               ReplicatedStorage.GlacierContent.PackSounds.<pack>; merged on the server and
 --               every client by SoundKeys, which checks them and refuses one
 --               that would take an engine or earlier pack key without
 --               replaces = true. What it refused is said here.
 --   Ammo        (ModuleScript) ammo classes of its own, as AmmoTypes'
 --               ({ plasma = { name, short, carry, box } }) ->
---               ReplicatedStorage.PackAmmo.<pack>; merged the same way.
+--               ReplicatedStorage.GlacierContent.PackAmmo.<pack>; merged the same way.
 --   ArmorSets   (ModuleScript) armour sets: pieces of gear that, all worn,
 --               give a bonus of their own (ReplicatedStorage.GlacierModules.ArmorSets) ->
---               ReplicatedStorage.PackArmorSets.<pack>.
+--               ReplicatedStorage.GlacierContent.PackArmorSets.<pack>.
 --   Attachments (Folder) gun attachments (ReplicatedStorage.GlacierModules.Gunsmith): a
 --               module each, its model inside it or next to it with its name
---               -> ReplicatedStorage.Attachments, the model in the module.
---   Camos       (Folder) gun camos: a module each -> ReplicatedStorage.Camos.
+--               -> ReplicatedStorage.GlacierContent.Attachments, the model in the module.
+--   Camos       (Folder) gun camos: a module each -> ReplicatedStorage.GlacierContent.Camos.
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
 --   DevTools    (ModuleScript, optional) the pack's own sections on Glacier
 --               Dev Tools' Hooks tab, run by the plugin in Studio only:
@@ -133,22 +133,28 @@ local function ensureFolder(parent, name)
 	return folder
 end
 
+-- WHERE IT GOES (GlacierModules/Content): folders of content in
+-- ReplicatedStorage.GlacierContent, models found by name in
+-- ReplicatedStorage.GlacierAssets; maps in ReplicatedStorage.Maps.
+local CONTENT = ensureFolder(ReplicatedStorage, "GlacierContent")
+local ASSETS = ensureFolder(ReplicatedStorage, "GlacierAssets")
+
 -- Made before anything is installed, so ItemRegistry and MapServer find the
 -- folders they watch even when no pack fills them.
-ensureFolder(ReplicatedStorage, "Weapons")
-ensureFolder(ReplicatedStorage, "Items")
+ensureFolder(CONTENT, "Weapons")
+ensureFolder(CONTENT, "Items")
 ensureFolder(ReplicatedStorage, "Maps")
-ensureFolder(ReplicatedStorage, "Vehicles")
+ensureFolder(CONTENT, "Vehicles")
 -- Made at boot even when empty: every client watches it for systems to start.
-local systemsFolder = ensureFolder(ReplicatedStorage, "PackSystems")
+local systemsFolder = ensureFolder(CONTENT, "PackSystems")
 -- Packs' sound keys, one module each, merged by SoundKeys on both sides.
-local soundsFolder = ensureFolder(ReplicatedStorage, SoundKeys.PACK_FOLDER)
+local soundsFolder = ensureFolder(CONTENT, SoundKeys.PACK_FOLDER)
 
 -- A pack's Commands module (console commands and its mod menu page:
 -- ReplicatedStorage.GlacierModules.PackCommands): in under the pack's name; the server
 -- registers its commands as it arrives, each client its own.
 local PackCommands = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackCommands"))
-local commandsFolder = ensureFolder(ReplicatedStorage, PackCommands.FOLDER)
+local commandsFolder = ensureFolder(CONTENT, PackCommands.FOLDER)
 local commandsOrder = 0
 PackCommands.Start("server")
 
@@ -194,7 +200,7 @@ end
 
 -- A pack's Ammo module, the same way: in under the pack's name, merged at
 -- once, refusals in the pack's notes.
-local ammoFolder = ensureFolder(ReplicatedStorage, "PackAmmo")
+local ammoFolder = ensureFolder(CONTENT, "PackAmmo")
 local ammoOrder = 0
 
 local function installAmmo(module, pack)
@@ -221,7 +227,7 @@ local function installAmmo(module, pack)
 end
 
 -- A pack's ArmorSets module, the same way again.
-local setsFolder = ensureFolder(ReplicatedStorage, "PackArmorSets")
+local setsFolder = ensureFolder(CONTENT, "PackArmorSets")
 local setsOrder = 0
 
 local function installArmorSets(module, pack)
@@ -317,8 +323,8 @@ local function installItems(source, dest, pack)
 			local model = child:FindFirstChildWhichIsA("Model") or besides[child.Name]
 			if model then
 				model.Name = child.Name
-				place(model, ReplicatedStorage, pack, "model")
-			elseif not ReplicatedStorage:FindFirstChild(child.Name) then
+				place(model, ASSETS, pack, "model")
+			elseif not (ASSETS:FindFirstChild(child.Name) or ReplicatedStorage:FindFirstChild(child.Name)) then
 				table.insert(pack.missingModels, child.Name)
 			end
 			if place(child, dest, pack, "module") then
@@ -391,7 +397,7 @@ end
 -- Case-insensitive, like VehicleDefs.Template's lookup: a later pack's "car"
 -- has to replace an earlier "Car", or the earlier one would still be found.
 local function installVehicles(source, pack)
-	local dest = ensureFolder(ReplicatedStorage, "Vehicles")
+	local dest = ensureFolder(CONTENT, "Vehicles")
 	for _, model in ipairs(source:GetChildren()) do
 		if model:IsA("Model") then
 			local wanted = model.Name:lower()
@@ -628,7 +634,7 @@ local function install(root, source)
 
 	for _, child in ipairs(root:GetChildren()) do
 		if ITEM_FOLDERS[child.Name] then
-			installItems(child, ensureFolder(ReplicatedStorage, child.Name), pack)
+			installItems(child, ensureFolder(CONTENT, child.Name), pack)
 		elseif child.Name == "Maps" then
 			local maps = ensureFolder(ReplicatedStorage, "Maps")
 			for _, map in ipairs(child:GetChildren()) do
@@ -673,7 +679,7 @@ local function install(root, source)
 		elseif child.Name == "Ammo" then
 			installAmmo(child, pack)
 		elseif child.Name == "Attachments" or child.Name == "Camos" then
-			installGunsmith(child, ensureFolder(ReplicatedStorage, child.Name), pack)
+			installGunsmith(child, ensureFolder(CONTENT, child.Name), pack)
 		elseif child.Name == "ArmorSets" then
 			installArmorSets(child, pack)
 		elseif child.Name == "Materials" then
@@ -688,7 +694,7 @@ local function install(root, source)
 					-- ServerStorage.PackProps, below), for the server to put
 					-- down copies of (the mod menu's Model Menu: Registry.Packs.Props)
 					pack.props = asset
-				elseif place(asset, ReplicatedStorage, pack, "asset") then
+				elseif place(asset, ASSETS, pack, "asset") then
 					table.insert(pack.assets, asset.Name)
 				end
 			end

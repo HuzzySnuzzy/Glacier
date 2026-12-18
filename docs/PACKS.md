@@ -120,21 +120,21 @@ Where each part ends up:
 
 | In the pack                         | Installed to                               |
 |-------------------------------------|--------------------------------------------|
-| `Weapons/<name>` module             | `ReplicatedStorage.Weapons`                |
-| `Items/<name>` module               | `ReplicatedStorage.Items`                  |
+| `Weapons/<name>` module             | `ReplicatedStorage.GlacierContent.Weapons` (its model: `GlacierAssets`) |
+| `Items/<name>` module               | `ReplicatedStorage.GlacierContent.Items` (its model: `GlacierAssets`) |
 | a module's Model                    | `ReplicatedStorage.<name>`, where `ItemRegistry.Model` looks for it |
 | `Maps/<name>`                       | `ReplicatedStorage.Maps`, so `loadmap` and `mp_startmap` find it |
-| `Vehicles/<name>`                   | `ReplicatedStorage.Vehicles`, so `vehicle_spawn <name>` finds it |
-| `Systems/<name>`                    | `ReplicatedStorage.PackSystems`, and started (below) |
+| `Vehicles/<name>`                   | `ReplicatedStorage.GlacierContent.Vehicles`, so `vehicle_spawn <name>` finds it |
+| `Systems/<name>`                    | `ReplicatedStorage.GlacierContent.PackSystems`, and started (below) |
 | `Gamemodes/<name>`                  | `ServerScriptService.Glacier1.Gamemode`, where `gamemode <name>` and `mp_gamemode` find it; never over one the engine ships (Custom, GunGame). It can require modules under itself. Its table's `Description` is shown on the main menu's Packs page, and `MapTag` (a tag name) limits the maps offered there to those that have it |
-| `Assets/<name>`                     | the `ReplicatedStorage` root                |
+| `Assets/<name>`                     | `ReplicatedStorage.GlacierAssets`          |
 | `Assets/Props/...`                  | nowhere: a library to build maps from (Dev Tools' Props tab); what's put down travels in the map. It stays on the server (an asset pack's in `ServerStorage.PackProps`) for the mod menu's Model Menu to put copies down |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
 | `Behaviors/<name>`                  | `ServerStorage.NPCBehaviors` (server only), unless the place has its own of that name |
-| `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
-| `Commands` module                   | `ReplicatedStorage.PackCommandModules.<pack>`: its commands registered on the server (and, `side = "client"`, every client); its page added to the mod menu |
-| `Ammo` module                       | `ReplicatedStorage.PackAmmo.<pack>`, merged into AmmoTypes the same way |
-| `ArmorSets` module                  | `ReplicatedStorage.PackArmorSets.<pack>`, read by ArmorSets on both sides |
+| `Sounds` module                     | `ReplicatedStorage.GlacierContent.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
+| `Commands` module                   | `ReplicatedStorage.GlacierContent.PackCommandModules.<pack>`: its commands registered on the server (and, `side = "client"`, every client); its page added to the mod menu |
+| `Ammo` module                       | `ReplicatedStorage.GlacierContent.PackAmmo.<pack>`, merged into AmmoTypes the same way |
+| `ArmorSets` module                  | `ReplicatedStorage.GlacierContent.PackArmorSets.<pack>`, read by ArmorSets on both sides |
 | `Materials/<variant>`               | `MaterialService`, for every part in the game to use |
 
 **What the engine needs from a weapon or item** is the module: a ModuleScript
@@ -319,7 +319,7 @@ comes first.
    moving piece still is taken out. Animations find a joint by the name of
    the part it moves, so give moving pieces names of their own.
 2. **Animation rig** (step 2): press **Make animation rig**.
-   The game's first-person arms (`ReplicatedStorage.viewmodel`; else
+   The game's first-person arms (`ReplicatedStorage.GlacierAssets.viewmodel`; else
    `R6Rig`; else a box body) appear in front of the camera with a copy of
    the weapon in the right hand, joined by the `WeaponGrip` Motor6D the game
    builds (C0 the arm's `RightGripAttachment`, C1 the handle's
@@ -562,7 +562,7 @@ return {
 Play them like the engine's -- `G.SoundKeyAt("vault_open", position)`, a
 door's `MoverSoundOpen = "vault_open"`, an NPC kind's `sounds` -- once the
 pack is installed. The install puts the module in
-`ReplicatedStorage.PackSounds`, and `SoundKeys` merges every pack's on the
+`ReplicatedStorage.GlacierContent.PackSounds`, and `SoundKeys` merges every pack's on the
 server (which then lets the keys through the sound relay) and on every
 client (which plays them), the same way on both, in install order.
 

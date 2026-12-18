@@ -9,6 +9,7 @@
 -- here; the gunsmith (Player/GunsmithMenu) greys out what isn't unlocked.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local Players           = game:GetService("Players")
 local TweenService      = game:GetService("TweenService")
 
@@ -106,7 +107,7 @@ end
 
 -- Its name to show, or nil when it is not for you (OnlyFor) or not here.
 local function labelOf(u)
-	local folder = ReplicatedStorage:FindFirstChild(u.kind == "camo" and "Camos" or "Attachments")
+	local folder = Content.Folder(u.kind == "camo" and "Camos" or "Attachments")
 	local module = folder and folder:FindFirstChild(u.name, true)
 	if not (module and module:IsA("ModuleScript")) then return nil end
 	local ok, def = pcall(require, module)

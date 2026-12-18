@@ -31,6 +31,7 @@ local Knife = {}
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
@@ -223,7 +224,7 @@ local function build(class, def)
 	arms, armsFor, track, wrist, trail = nil, nil, nil, nil, nil
 	aim = nil
 
-	local template = ReplicatedStorage:FindFirstChild("viewmodel")
+	local template = Content.Find("viewmodel")
 	if not template then return nil end
 	local rig = template:Clone()
 	rig.Name = "KnifeArms"

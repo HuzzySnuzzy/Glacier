@@ -61,6 +61,7 @@
 -- that the oldest goes first.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local RunService = game:GetService("RunService")
 
 local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
@@ -231,7 +232,7 @@ local function makeShell(cfg)
 	local look = nil
 	local fix = CFrame.identity
 	if cfg.model then
-		local template = ReplicatedStorage:FindFirstChild(cfg.model)
+		local template = Content.Find(cfg.model)
 		if template and (template:IsA("BasePart") or template:IsA("Model")) then
 			-- Its long side where the cylinder's is (X), however it was built.
 			fix = ModelAxis.Fix(template, Vector3.xAxis)

@@ -33,7 +33,7 @@
 --                 region, 0 to 1), on their own screen.
 --
 -- The state of each grid is a BoolValue named after it in
--- ReplicatedStorage.PowerGrids, written by the server and read here on both
+-- ReplicatedStorage.GlacierContent.PowerGrids, written by the server and read here on both
 -- sides. A grid nobody has written is on.
 
 local CollectionService = game:GetService("CollectionService")
@@ -49,15 +49,11 @@ Power.BREAKER_TAG = "PowerBreaker"
 Power.FOLDER = "PowerGrids"
 Power.NO_POWER = "No power"
 
--- ReplicatedStorage.PowerGrids; made by the server.
+-- ReplicatedStorage.GlacierContent.PowerGrids; made by the server.
 function Power.Folder(create)
-	local f = ReplicatedStorage:FindFirstChild(Power.FOLDER)
-	if not f and create and RunService:IsServer() then
-		f = Instance.new("Folder")
-		f.Name = Power.FOLDER
-		f.Parent = ReplicatedStorage
-	end
-	return f
+	local Content = require(script.Parent:WaitForChild("Content"))
+	if create and RunService:IsServer() then return Content.Make(Power.FOLDER) end
+	return Content.Folder(Power.FOLDER)
 end
 
 -- A grid code as written, trimmed; nil for none.
@@ -189,7 +185,8 @@ local changed = Instance.new("BindableEvent")
 Power.Changed = changed.Event
 
 task.spawn(function()
-	local f = Power.Folder(RunService:IsServer()) or ReplicatedStorage:WaitForChild(Power.FOLDER, 60)
+	local f = Power.Folder(RunService:IsServer())
+		or require(script.Parent:WaitForChild("Content")).WaitFolder(Power.FOLDER, 60)
 	if not f then return end
 	local hooked = {}
 	local function hook(v)

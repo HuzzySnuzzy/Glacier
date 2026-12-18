@@ -68,11 +68,11 @@ Under every region there is a default:
    on an existing one). The loaded map's own comes first; one left anywhere
    else in Workspace (made with no map open, in `Workspace.Regions`) is
    under it, never in its place.
-2. **The engine's default**: `ReplicatedStorage.DefaultRegion`, under every
+2. **The engine's default**: `ReplicatedStorage.GlacierContent.DefaultRegion`, under every
    map. Its ambience loop is `rbxassetid://9112795400`, at volume 0.5; its
    one-shots ship empty. Change them on the Regions tab (it is first in the
    list). It lives in the repo
-   (`src/ReplicatedStorage/DefaultRegion.model.json`), so **Export
+   (`src/ReplicatedStorage/GlacierContent/DefaultRegion.model.json`), so **Export
    DefaultRegion...** and save the file over it, or a rebuild puts the empty
    one back.
 

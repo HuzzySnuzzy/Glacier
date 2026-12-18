@@ -106,13 +106,14 @@ local function setEngine()
 	end
 end
 
--- Merges every installed pack's Ammo module (ReplicatedStorage.PackAmmo,
+-- Merges every installed pack's Ammo module (ReplicatedStorage.GlacierContent.PackAmmo,
 -- one ModuleScript per pack, Order attribute = install order).
 function AmmoTypes.Refresh()
 	setEngine()
 	table.clear(AmmoTypes.Problems)
 
-	local folder = ReplicatedStorage:FindFirstChild("PackAmmo")
+	local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+	local folder = (root and root:FindFirstChild("PackAmmo")) or ReplicatedStorage:FindFirstChild("PackAmmo")
 	local modules = {}
 	if folder then
 		for _, m in ipairs(folder:GetChildren()) do
@@ -209,7 +210,8 @@ setEngine()
 -- Kept current on its own wherever it is required (server, client): a pack's
 -- module arriving or leaving re-merges.
 local function watch()
-	local folder = ReplicatedStorage:FindFirstChild("PackAmmo")
+	local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+	local folder = (root and root:FindFirstChild("PackAmmo")) or ReplicatedStorage:FindFirstChild("PackAmmo")
 	if not folder then return false end
 	local pending = false
 	local function later()
@@ -228,10 +230,16 @@ end
 
 if game:GetService("RunService"):IsRunning() then
 	if not watch() then
-		local conn
-		conn = ReplicatedStorage.ChildAdded:Connect(function(child)
-			if child.Name == "PackAmmo" and watch() then conn:Disconnect() end
-		end)
+		-- (It comes in ReplicatedStorage.GlacierContent, or at the root.)
+		local conns = {}
+		local function arrived(child)
+			if child.Name == "PackAmmo" and watch() then
+				for _, c in ipairs(conns) do c:Disconnect() end
+			end
+		end
+		table.insert(conns, ReplicatedStorage.ChildAdded:Connect(arrived))
+		local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+		if root then table.insert(conns, root.ChildAdded:Connect(arrived)) end
 	end
 end
 

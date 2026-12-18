@@ -21,6 +21,8 @@
 -- picked up by the ChildAdded watch rather than needing a restart.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+-- (Content folders and models: GlacierContent and GlacierAssets, then the root.)
+local Content = require(script.Parent:WaitForChild("Content"))
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
@@ -168,20 +170,38 @@ local function build()
 	if built then return end
 	built = true
 
+	-- In ReplicatedStorage.GlacierContent (packs install there), and the
+	-- place's own at the root.
 	for _, name in ipairs(DEFAULT_SOURCES) do
-		local folder = ReplicatedStorage:FindFirstChild(name)
-		if folder then ItemRegistry.AddSource(folder) end
+		for _, folder in ipairs(Content.Folders(name)) do ItemRegistry.AddSource(folder) end
 	end
 
 	-- Content arrives in packs, installed by the server after startup, and a
 	-- client may build before the folders have replicated. A default folder
 	-- that turns up later is watched from then on, instead of the registry
 	-- staying empty for the session.
-	ReplicatedStorage.ChildAdded:Connect(function(child)
-		if child:IsA("Folder") and table.find(DEFAULT_SOURCES, child.Name) then
-			ItemRegistry.AddSource(child)
-		end
-	end)
+	local function watch(parent)
+		parent.ChildAdded:Connect(function(child)
+			if child:IsA("Folder") and table.find(DEFAULT_SOURCES, child.Name) then
+				ItemRegistry.AddSource(child)
+			end
+		end)
+	end
+	watch(ReplicatedStorage)
+	local root = Content.Root()
+	if root then
+		watch(root)
+	else
+		local conn
+		conn = ReplicatedStorage.ChildAdded:Connect(function(child)
+			if child.Name ~= Content.FOLDER then return end
+			conn:Disconnect()
+			watch(child)
+			for _, folder in ipairs(child:GetChildren()) do
+				if folder:IsA("Folder") and table.find(DEFAULT_SOURCES, folder.Name) then ItemRegistry.AddSource(folder) end
+			end
+		end)
+	end
 end
 
 -- Returns canonicalClass, definition -- or nil for an unknown name.
@@ -290,12 +310,13 @@ function ItemRegistry.Action(stats)
 	return nil
 end
 
--- The visual model, which lives at the ReplicatedStorage root rather than in
--- the item folder and is named with the canonical class.
+-- The visual model, which lives in ReplicatedStorage.GlacierAssets (or the
+-- root: the place's own) rather than in the item folder, named with the
+-- canonical class.
 function ItemRegistry.Model(name)
 	local class, stats = ItemRegistry.Resolve(name)
 	if not class then return nil end
-	local m = ReplicatedStorage:FindFirstChild(class)
+	local m = Content.Find(class)
 	if m and m:IsA("Model") then return m end
 	-- A derived item looks like the one it was made from.
 	if type(stats) == "table" and type(stats.derivedFrom) == "string" and stats.derivedFrom ~= class then
@@ -311,7 +332,7 @@ end
 function ItemRegistry.HeldModel(name)
 	local _, stats = ItemRegistry.Resolve(name)
 	if type(stats) == "table" and type(stats.heldModel) == "string" then
-		local m = ReplicatedStorage:FindFirstChild(stats.heldModel)
+		local m = Content.Find(stats.heldModel)
 		if m and m:IsA("Model") then return m end
 	end
 	return ItemRegistry.Model(name)

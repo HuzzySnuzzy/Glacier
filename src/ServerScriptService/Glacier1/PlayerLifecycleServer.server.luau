@@ -15,6 +15,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
@@ -315,7 +316,7 @@ end
 -- the client. It used to wait ten seconds for a Body a Rojo build never has,
 -- and then fail -- every spawn, in every fresh build.
 local function bodyTemplate()
-	local authored = ReplicatedStorage:FindFirstChild("Body")
+	local authored = Content.Find("Body")
 	if authored then return authored end
 
 	local body = Instance.new("Part")
@@ -327,7 +328,7 @@ local function bodyTemplate()
 	body.Material = Enum.Material.SmoothPlastic
 	body.TopSurface = Enum.SurfaceType.Smooth
 	body.BottomSurface = Enum.SurfaceType.Smooth
-	body.Parent = ReplicatedStorage
+	Content.PutAsset(body)
 	print("[Lifecycle] no Body in the place -- made a default hull")
 	return body
 end
@@ -370,7 +371,7 @@ local function createBody(plr, cframe)
 	return body
 end
 
--- THE RIG every puppet is cloned from. ReplicatedStorage.R6Rig if the place
+-- THE RIG every puppet is cloned from. ReplicatedStorage.GlacierAssets.R6Rig if the place
 -- has one -- export yours there and it is used as it is. Otherwise a plain
 -- R6 is built once, the way Roblox builds a default character, and set up
 -- like a Rig Builder dummy: root anchored, so the server can pin it where
@@ -379,12 +380,12 @@ end
 local rigBuilding = false
 
 local function rigTemplate()
-	local authored = ReplicatedStorage:FindFirstChild("R6Rig")
+	local authored = Content.Find("R6Rig")
 	if authored then return authored end
 
 	-- Two spawns at once must not build two rigs.
 	while rigBuilding do task.wait() end
-	authored = ReplicatedStorage:FindFirstChild("R6Rig")
+	authored = Content.Find("R6Rig")
 	if authored then return authored end
 
 	rigBuilding = true
@@ -394,7 +395,7 @@ local function rigTemplate()
 	end)
 	rigBuilding = false
 	if not ok or not rig then
-		error("no ReplicatedStorage.R6Rig, and building a default one failed: " .. tostring(rig), 0)
+		error("no ReplicatedStorage.GlacierAssets.R6Rig, and building a default one failed: " .. tostring(rig), 0)
 	end
 
 	for _, part in ipairs(rig:GetDescendants()) do
@@ -408,12 +409,12 @@ local function rigTemplate()
 	if animate then animate:Destroy() end
 
 	rig.Name = "R6Rig"
-	rig.Parent = ReplicatedStorage
+	Content.PutAsset(rig)
 	print("[Lifecycle] no R6Rig in the place -- built a default one")
 	return rig
 end
 
--- THE FIRST-PERSON ARMS. Visuals clones ReplicatedStorage.viewmodel for the
+-- THE FIRST-PERSON ARMS. Visuals clones ReplicatedStorage.GlacierAssets.viewmodel for the
 -- local player and dresses it in their Shirt, Pants and Body Colors. An
 -- authored one -- from the place, or a pack's Assets -- is used as it is.
 -- Otherwise it is cut from the rig above, the way a viewmodel is made by
@@ -423,11 +424,11 @@ end
 local VIEWMODEL_PARTS = { Torso = true, ["Left Arm"] = true, ["Right Arm"] = true }
 
 local function viewmodelTemplate()
-	local authored = ReplicatedStorage:FindFirstChild("viewmodel")
+	local authored = Content.Find("viewmodel")
 	if authored then return authored end
 
 	local vm = rigTemplate():Clone()
-	if not vm then error("ReplicatedStorage.R6Rig has Archivable off and cannot be copied", 0) end
+	if not vm then error("ReplicatedStorage.GlacierAssets.R6Rig has Archivable off and cannot be copied", 0) end
 
 	for _, child in ipairs(vm:GetChildren()) do
 		local keep = VIEWMODEL_PARTS[child.Name] or child:IsA("Humanoid") or child:IsA("BodyColors")
@@ -445,7 +446,7 @@ local function viewmodelTemplate()
 	local arm = vm:FindFirstChild("Right Arm")
 	if not (torso and arm and arm:FindFirstChild("RightGripAttachment")) then
 		vm:Destroy()
-		error("ReplicatedStorage.R6Rig has no Torso / Right Arm with a RightGripAttachment", 0)
+		error("ReplicatedStorage.GlacierAssets.R6Rig has no Torso / Right Arm with a RightGripAttachment", 0)
 	end
 	torso.Transparency = 1
 	for _, d in ipairs(torso:GetChildren()) do
@@ -454,12 +455,12 @@ local function viewmodelTemplate()
 	vm.PrimaryPart = torso
 
 	-- Checked again: a pack may have installed one while this was building.
-	if ReplicatedStorage:FindFirstChild("viewmodel") then
+	if Content.Find("viewmodel") then
 		vm:Destroy()
-		return ReplicatedStorage.viewmodel
+		return Content.Find("viewmodel")
 	end
 	vm.Name = "viewmodel"
-	vm.Parent = ReplicatedStorage
+	Content.PutAsset(vm)
 	print("[Lifecycle] no viewmodel in the place -- built default arms from the R6 rig")
 	return vm
 end
@@ -478,7 +479,7 @@ local function createPuppet(plr, preferredModel)
 	local Puppet
 
 	if preferredModel then
-		local obj = ReplicatedStorage:FindFirstChild(preferredModel)
+		local obj = Content.Find(preferredModel)
 		if not obj then
 			warn("[Lifecycle]", preferredModel, "doesn't exist in ReplicatedStorage")
 			return nil

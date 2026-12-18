@@ -5,7 +5,7 @@
 -- two of three and you get the two pieces' bonuses and nothing more.
 --
 -- A pack's `ArmorSets` module (PackServer puts it in
--- ReplicatedStorage.PackArmorSets, one per pack) returns its sets:
+-- ReplicatedStorage.GlacierContent.PackArmorSets, one per pack) returns its sets:
 --
 --   return {
 --       Infiltrator = {
@@ -40,7 +40,8 @@ function ArmorSets.Refresh() dirty = true end
 local function loadDefs()
 	local out = {}
 	table.clear(ArmorSets.Problems)
-	local folder = ReplicatedStorage:FindFirstChild(ArmorSets.FOLDER)
+	local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+	local folder = (root and root:FindFirstChild(ArmorSets.FOLDER)) or ReplicatedStorage:FindFirstChild(ArmorSets.FOLDER)
 	local modules = {}
 	if folder then
 		for _, m in ipairs(folder:GetChildren()) do
@@ -180,8 +181,8 @@ end
 
 -- Kept up to date as packs install.
 task.spawn(function()
-	local folder = ReplicatedStorage:FindFirstChild(ArmorSets.FOLDER)
-		or ReplicatedStorage:WaitForChild(ArmorSets.FOLDER, 60)
+	local Content = require(script.Parent:WaitForChild("Content"))
+	local folder = Content.WaitFolder(ArmorSets.FOLDER, 60)
 	if not folder then return end
 	folder.ChildAdded:Connect(markDirty)
 	folder.ChildRemoved:Connect(markDirty)

@@ -19,6 +19,7 @@
 --   Weapons.Update(dt)      -- fire/reload state machine
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
 local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
@@ -1789,9 +1790,9 @@ local function pushbackOffset(vm, desiredPivot, deltaTime)
 end
 
 local function buildViewmodel()
-	local template = ReplicatedStorage:FindFirstChild("viewmodel")
+	local template = Content.Find("viewmodel")
 	if not template then
-		warnOnce("no_vm", "No 'viewmodel' model in ReplicatedStorage.")
+		warnOnce("no_vm", "No 'viewmodel' model in ReplicatedStorage.GlacierAssets (or ReplicatedStorage).")
 		return nil
 	end
 

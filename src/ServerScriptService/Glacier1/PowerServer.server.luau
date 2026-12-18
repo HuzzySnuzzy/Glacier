@@ -5,7 +5,7 @@
 -- are on, the switches that decide it, and what losing it does.
 --
 --   grids      every code a region, a switch or a powered thing names; its
---              state a BoolValue in ReplicatedStorage.PowerGrids
+--              state a BoolValue in ReplicatedStorage.GlacierContent.PowerGrids
 --   switches   PowerBreaker (all on) and PowerSource (any one running) --
 --              Usable: a press throws it, or repairs it while PowerBroken
 --              (taking PowerRepair's items: "Fuse", "Wire x2"). Their state

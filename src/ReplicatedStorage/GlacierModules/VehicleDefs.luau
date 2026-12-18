@@ -592,7 +592,8 @@ end
 --
 -- Returns the TEMPLATE, not a clone. Callers that need an instance clone it.
 function VehicleDefs.Template(class)
-	local library = ReplicatedStorage:FindFirstChild("Vehicles")
+	local contentRoot = ReplicatedStorage:FindFirstChild("GlacierContent")
+	local library = (contentRoot and contentRoot:FindFirstChild("Vehicles")) or ReplicatedStorage:FindFirstChild("Vehicles")
 	if not library then return nil end
 
 	-- Case-insensitive, because a model called "Car" and a command typed as

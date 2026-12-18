@@ -22,6 +22,7 @@
 -- leave a bright streak; the rest a faint one (cl_bullet_trails).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local RunService        = game:GetService("RunService")
 local Players           = game:GetService("Players")
 
@@ -91,7 +92,7 @@ local function roundModel(look)
 	if look.model == false then return nil end
 	local name = (type(look.model) == "string" and look.model ~= "") and look.model or Config.sv_bullet_model
 	if type(name) ~= "string" or name == "" then return nil end
-	local template = ReplicatedStorage:FindFirstChild(name)
+	local template = Content.Find(name)
 	if template and (template:IsA("Model") or template:IsA("BasePart")) then return template end
 	return nil
 end

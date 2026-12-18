@@ -47,8 +47,11 @@ end
 -- packs put there as Assets: what a heldModel may name.
 local function heldModelsAvailable(packs)
 	local set = {}
-	for _, child in ipairs(ReplicatedStorage:GetChildren()) do
-		if child:IsA("Model") then set[child.Name] = true end
+	local assets = ReplicatedStorage:FindFirstChild("GlacierAssets")
+	for _, parent in ipairs({ ReplicatedStorage, assets }) do
+		for _, child in ipairs(parent:GetChildren()) do
+			if child:IsA("Model") then set[child.Name] = true end
+		end
 	end
 	for _, pack in ipairs(packs) do
 		local assets = pack:FindFirstChild("Assets")

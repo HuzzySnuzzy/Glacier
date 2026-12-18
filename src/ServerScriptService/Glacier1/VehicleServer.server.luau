@@ -27,6 +27,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local Registry    = require(script.Parent:WaitForChild("Registry"))
@@ -876,7 +877,7 @@ local function matchVehicle(class)
 	if type(class) ~= "string" then return class end
 	local names = {}
 	for _, key in ipairs(VehicleDefs.List()) do names[key] = true end
-	local library = ReplicatedStorage:FindFirstChild("Vehicles")
+	local library = Content.Folder("Vehicles")
 	if library then
 		for _, child in ipairs(library:GetChildren()) do names[child.Name] = true end
 	end

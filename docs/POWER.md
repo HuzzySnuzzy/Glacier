@@ -74,7 +74,7 @@ generator:SetAttribute("PowerBroken", true)
 
 `ReplicatedStorage.GlacierModules.Power` has `GridAt(point)`, `GridOf(inst)`,
 `IsOn(grid)`, `Blocked(inst)` and `Changed` (grid, on) on both sides. Each
-grid's state is a BoolValue named after it in `ReplicatedStorage.PowerGrids`.
+grid's state is a BoolValue named after it in `ReplicatedStorage.GlacierContent.PowerGrids`.
 
 ## Console
 

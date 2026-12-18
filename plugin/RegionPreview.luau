@@ -6,7 +6,7 @@
 -- Player/RegionFX puts it on in play: the rooms the camera is in, the
 -- highest Priority (then the smallest) first, then the map's default region
 -- under them (the open map's own before any other), then the engine's
--- (ReplicatedStorage.DefaultRegion). Numbers and colours fade over a moment,
+-- (ReplicatedStorage.GlacierContent.DefaultRegion). Numbers and colours fade over a moment,
 -- ClockTime the short way round; switches and sky textures change at once.
 -- So flying the camera through the map shows each place as it will look.
 -- (Ambience isn't played, and no power is out in Studio.)

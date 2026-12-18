@@ -293,7 +293,7 @@ end
 --       door_open  = { ids = { 456 }, volume = 0.5, range = 60, replaces = true },
 --   }
 --
--- PackServer puts it in ReplicatedStorage.PackSounds (one module per pack,
+-- PackServer puts it in ReplicatedStorage.GlacierContent.PackSounds (one module per pack,
 -- with its install Order), and this merges them -- on the server, which
 -- allows the keys on the wire, and on every client, which plays them -- the
 -- same way on both, from scratch each time one arrives, in install order.
@@ -407,8 +407,14 @@ end
 local loaded = {}     -- [module] = its table, or false when it would not load
 local loadError = {}  -- [module] = why it would not load
 
+-- (ReplicatedStorage.GlacierContent's, or the root's: GlacierModules/Content.)
+local function packFolder()
+	local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+	return (root and root:FindFirstChild(SoundKeys.PACK_FOLDER)) or ReplicatedStorage:FindFirstChild(SoundKeys.PACK_FOLDER)
+end
+
 local function packModules()
-	local folder = ReplicatedStorage:FindFirstChild(SoundKeys.PACK_FOLDER)
+	local folder = packFolder()
 	local list = {}
 	if not folder then return list end
 	for _, m in ipairs(folder:GetChildren()) do
@@ -506,13 +512,11 @@ end
 -- Kept up to date on whichever side this runs: a pack installed later
 -- (pack_load) merges in as its module arrives.
 task.spawn(function()
-	local folder = ReplicatedStorage:FindFirstChild(SoundKeys.PACK_FOLDER)
-	if not folder and RunService:IsServer() then
-		folder = Instance.new("Folder")
-		folder.Name = SoundKeys.PACK_FOLDER
-		folder.Parent = ReplicatedStorage
+	local folder = packFolder()
+	if not folder then
+		local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))
+		folder = RunService:IsServer() and Content.Make(SoundKeys.PACK_FOLDER) or Content.WaitFolder(SoundKeys.PACK_FOLDER, 60)
 	end
-	folder = folder or ReplicatedStorage:WaitForChild(SoundKeys.PACK_FOLDER, 60)
 	if not folder then return end
 	local queued = false
 	local function soon(module)

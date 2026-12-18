@@ -37,9 +37,9 @@ end
 for _, names in pairs((game_settings.unlocks or {})["*"] or {}) do
 	for _, n in ipairs(names) do
 		if string.sub(n, 1, 5) == "camo:" then
-			check(exists(root .. "/src/ReplicatedStorage/Camos/" .. string.sub(n, 6) .. ".luau"), "no built-in camo " .. n)
+			check(exists(root .. "/src/ReplicatedStorage/GlacierContent/Camos/" .. string.sub(n, 6) .. ".luau"), "no built-in camo " .. n)
 		else
-			check(exists(root .. "/src/ReplicatedStorage/Attachments/" .. n .. "/init.luau"), "no built-in attachment " .. n)
+			check(exists(root .. "/src/ReplicatedStorage/GlacierContent/Attachments/" .. n .. "/init.luau"), "no built-in attachment " .. n)
 		end
 	end
 end

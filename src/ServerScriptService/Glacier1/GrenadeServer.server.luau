@@ -340,7 +340,7 @@ end
 --=====================================================================
 -- THROWABLE ITEMS: THE PIN, THE COOK, THE RELEASE
 --=====================================================================
--- An item with `throwable = { ... }` (ReplicatedStorage.GlacierItems.
+-- An item with `throwable = { ... }` (ReplicatedStorage.GlacierContent.GlacierItems.
 -- dev_nade is the built-in one) is thrown the way a grenade is in a modern
 -- shooter: the PIN comes out on the press (the client plays Pull, then
 -- Hold while it is held) and it LEAVES on the release (Throw, or Lob on

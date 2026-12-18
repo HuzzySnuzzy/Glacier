@@ -4,7 +4,7 @@
 -- moving camos). docs/ATTACHMENTS.md has the whole of it.
 --
 -- AN ATTACHMENT is a ModuleScript in a pack's Attachments folder
--- (ReplicatedStorage.Attachments once installed), with its model inside it:
+-- (ReplicatedStorage.GlacierContent.Attachments once installed), with its model inside it:
 --
 --   return {
 --       name = "Red Dot",
@@ -141,11 +141,18 @@ end
 
 local function modulesIn(folderName)
 	local out = {}
-	local folder = ReplicatedStorage:FindFirstChild(folderName)
-	if not folder then return out end
-	for _, d in ipairs(folder:GetDescendants()) do
-		if d:IsA("ModuleScript") and not d:FindFirstAncestorWhichIsA("ModuleScript") then
-			table.insert(out, d)
+	-- ReplicatedStorage.GlacierContent's (the build's and the packs'), and
+	-- the place's own at the root.
+	local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+	local folders = { root and root:FindFirstChild(folderName), ReplicatedStorage:FindFirstChild(folderName) }
+	for i = 1, 2 do
+		local folder = folders[i]
+		if folder and not (i == 2 and folder == folders[1]) then
+			for _, d in ipairs(folder:GetDescendants()) do
+				if d:IsA("ModuleScript") and not d:FindFirstAncestorWhichIsA("ModuleScript") then
+					table.insert(out, d)
+				end
+			end
 		end
 	end
 	return out

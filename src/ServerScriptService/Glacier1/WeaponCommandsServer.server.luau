@@ -26,6 +26,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 
 local Config      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier     = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -81,9 +82,12 @@ local function resolveWeapon(query)
 		end
 	end
 
-	-- Fallback: match a template in ReplicatedStorage, case-insensitively.
-	for _, child in ipairs(ReplicatedStorage:GetChildren()) do
-		if string.lower(child.Name) == lower then return child.Name end
+	-- Fallback: match a template (ReplicatedStorage.GlacierAssets, or the
+	-- root), case-insensitively.
+	for _, parent in ipairs({ Content.AssetsFolder(), ReplicatedStorage }) do
+		for _, child in ipairs(parent:GetChildren()) do
+			if string.lower(child.Name) == lower then return child.Name end
+		end
 	end
 
 	return nil, ("no weapon named '%s'"):format(query)

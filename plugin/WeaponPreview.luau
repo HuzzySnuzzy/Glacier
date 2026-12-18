@@ -22,7 +22,7 @@
 -- joints would place it. Easing between keyframes is read as straight
 -- lines.
 --
--- The rigs are the place's own (ReplicatedStorage.R6Rig and .viewmodel),
+-- The rigs are the place's own (ReplicatedStorage.GlacierAssets.R6Rig and .viewmodel),
 -- copied; a box R6 body when there is none.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -384,13 +384,14 @@ function Preview:SetWeapon(stats, model)
 	if self.weaponBody then self.weaponBody:Destroy() end
 	self.weaponVm, self.weaponBody = nil, nil
 
-	local r6 = ReplicatedStorage:FindFirstChild("R6Rig")
+	local assets = ReplicatedStorage:FindFirstChild("GlacierAssets")
+	local r6 = (assets and assets:FindFirstChild("R6Rig")) or ReplicatedStorage:FindFirstChild("R6Rig")
 	local ok, body = pcall(prepare, (r6 and r6:IsA("Model")) and r6 or boxRig())
 	if not ok then body = prepare(boxRig()) end
 	self.body = body
 	body.model.Parent = self.world
 
-	local vmTemplate = ReplicatedStorage:FindFirstChild("viewmodel")
+	local vmTemplate = (assets and assets:FindFirstChild("viewmodel")) or ReplicatedStorage:FindFirstChild("viewmodel")
 	local okVm, vm = false, nil
 	if vmTemplate and vmTemplate:IsA("Model") then okVm, vm = pcall(prepare, vmTemplate) end
 	if not okVm or not vm then
@@ -659,7 +660,7 @@ function Preview:Render()
 			table.insert(bits, self.anim .. ": rest pose")
 		end
 	end
-	if self.vmFallback and self.view ~= "body" then table.insert(bits, "no ReplicatedStorage.viewmodel: box arms") end
+	if self.vmFallback and self.view ~= "body" then table.insert(bits, "no ReplicatedStorage.GlacierAssets.viewmodel: box arms") end
 	if not self.weaponVm then table.insert(bits, "no model for this weapon") end
 	self:SetNote(table.concat(bits, "  |  "))
 end

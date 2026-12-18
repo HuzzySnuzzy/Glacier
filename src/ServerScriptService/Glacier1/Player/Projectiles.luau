@@ -24,6 +24,7 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local RunService        = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
@@ -74,7 +75,7 @@ local function makeVisual(stats)
 		if cfg.model == "self" then
 			source = modelOf(stats)
 		else
-			source = ReplicatedStorage:FindFirstChild(cfg.model)
+			source = Content.Find(cfg.model)
 			if source and not (source:IsA("Model") or source:IsA("BasePart")) then source = nil end
 		end
 		if source then

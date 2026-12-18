@@ -36,7 +36,7 @@
 --       },
 --   }
 --
--- PackServer puts it in ReplicatedStorage.PackCommandModules (one module
+-- PackServer puts it in ReplicatedStorage.GlacierContent.PackCommandModules (one module
 -- per pack). The server registers the "server" commands and each client its
 -- "client" ones; the menu reads `menu` on the client. Keep what only the
 -- server may touch INSIDE the run functions: the module is required on both
@@ -79,7 +79,8 @@ local function problem(pack, name, text)
 end
 
 local function modules()
-	local folder = ReplicatedStorage:FindFirstChild(PackCommands.FOLDER)
+	local root = ReplicatedStorage:FindFirstChild("GlacierContent")
+	local folder = (root and root:FindFirstChild(PackCommands.FOLDER)) or ReplicatedStorage:FindFirstChild(PackCommands.FOLDER)
 	local list = {}
 	if not folder then return list end
 	for _, m in ipairs(folder:GetChildren()) do
@@ -162,13 +163,10 @@ function PackCommands.Start(side)
 	if started[side] then return end
 	started[side] = true
 	task.spawn(function()
-		local folder = ReplicatedStorage:FindFirstChild(PackCommands.FOLDER)
-		if not folder and side == "server" then
-			folder = Instance.new("Folder")
-			folder.Name = PackCommands.FOLDER
-			folder.Parent = ReplicatedStorage
-		end
-		folder = folder or ReplicatedStorage:WaitForChild(PackCommands.FOLDER, 120)
+		local Content = require(script.Parent:WaitForChild("Content"))
+		local folder = Content.Folder(PackCommands.FOLDER)
+		if not folder and side == "server" then folder = Content.Make(PackCommands.FOLDER) end
+		folder = folder or Content.WaitFolder(PackCommands.FOLDER, 120)
 		if not folder then return end
 		for _, m in ipairs(modules()) do register(m, side) end
 		folder.ChildAdded:Connect(function(m)

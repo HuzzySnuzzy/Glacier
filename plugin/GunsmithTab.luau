@@ -118,7 +118,10 @@ local function entries(folderName)
 		end
 	end
 	for _, root in ipairs(packRoots()) do from(root:FindFirstChild(folderName), root.Name) end
-	from(ReplicatedStorage:FindFirstChild(folderName), "engine")
+	-- The engine's, in ReplicatedStorage.GlacierContent; the place's own at the root.
+	local contentRoot = ReplicatedStorage:FindFirstChild("GlacierContent")
+	if contentRoot then from(contentRoot:FindFirstChild(folderName), "engine") end
+	from(ReplicatedStorage:FindFirstChild(folderName), "this place")
 	table.sort(out, function(a, b) return string.lower(a.module.Name) < string.lower(b.module.Name) end)
 	return out
 end
@@ -1481,7 +1484,9 @@ end
 local function nameLabel(n)
 	local kind, name = "attachment", n
 	if string.sub(n, 1, 5) == "camo:" then kind, name = "camo", string.sub(n, 6) end
-	local folder = ReplicatedStorage:FindFirstChild(kind == "camo" and "Camos" or "Attachments")
+	local contentRoot = ReplicatedStorage:FindFirstChild("GlacierContent")
+	local folderName = kind == "camo" and "Camos" or "Attachments"
+	local folder = (contentRoot and contentRoot:FindFirstChild(folderName)) or ReplicatedStorage:FindFirstChild(folderName)
 	local module = folder and folder:FindFirstChild(name, true)
 	for _, root in ipairs(packRoots()) do
 		if module then break end

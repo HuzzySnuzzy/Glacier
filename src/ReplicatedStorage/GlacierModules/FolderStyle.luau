@@ -85,12 +85,12 @@ local NAME_RULES = {
 		-- the engine's own markers and previews
 		"^glacier.*routes$", "^glacier.*arrows$", "^glacier.*points$", "^glacier.*preview$" } },
 	{ "ui", { "^ui$", "^ui[_ %-]", "gui", "hud", "^menus?$", "names$", "billboard", "scorebots" } },
-	{ "items", { "item", "pickup", "loot", "powerup", "ammo", "food", "medical", "resource", "building",
+	{ "items", { "^glaciercontent$", "item", "pickup", "loot", "powerup", "ammo", "food", "medical", "resource", "building",
 		"engineering", "^gear$", "grenade", "throwable", "drops$" } },
 	{ "script", { "^scripts?$", "^server$", "^serverscripts?$" } },
 	{ "localscript", { "^localscripts?$", "^client$", "^clientscripts?$" } },
 	{ "module", { "module", "system", "gamemode", "command", "devtools", "^shared$", "^lib", "util", "^hooks?$" } },
-	{ "instance", { "^assets?$", "props?$", "vehicles?$", "builds$", "instances?$", "^models?$", "spawns?$" } },
+	{ "instance", { "assets$", "props?$", "vehicles?$", "builds$", "instances?$", "^models?$", "spawns?$" } },
 }
 FolderStyle.NAME_RULES = NAME_RULES
 

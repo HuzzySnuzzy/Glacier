@@ -79,7 +79,7 @@ attachments = { optic = false, mag = { "AK_Drum" } }, -- no optic; only that mag
 ## Making an attachment
 
 A ModuleScript in a pack's **Attachments** folder (it goes to
-`ReplicatedStorage.Attachments`), with **its model inside it** (or next to
+`ReplicatedStorage.GlacierContent.Attachments`), with **its model inside it** (or next to
 it, with its name):
 
 ```lua
@@ -166,7 +166,7 @@ pack's):
 ## Making a camo
 
 A ModuleScript in a pack's **Camos** folder (it goes to
-`ReplicatedStorage.Camos`):
+`ReplicatedStorage.GlacierContent.Camos`):
 
 ```lua
 return {
@@ -300,7 +300,7 @@ Put a mode's own rules (unlocks, prices) in front of these.
 
 ## What comes with the engine
 
-In `src/ReplicatedStorage/Attachments` and `Camos`, each attachment a single
+In `src/ReplicatedStorage/GlacierContent/Attachments` and `Camos`, each attachment a single
 box to replace with your own model. They are the engine's **examples**
 (`onlyFor = "examples"`): only the players in `OnlyFor.EXAMPLES` see or use
 them. Take the line out to give one to everyone (docs/PACKS.md, Only for

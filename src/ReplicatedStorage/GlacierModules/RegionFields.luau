@@ -17,7 +17,7 @@
 --
 -- and any of the fields below. A field left out (or an empty id) is not set:
 -- the value comes from the next region down the stack -- the map's default
--- region, then the engine's (ReplicatedStorage.DefaultRegion), then the
+-- region, then the engine's (ReplicatedStorage.GlacierContent.DefaultRegion), then the
 -- place's own Lighting.
 --
 -- Each field: attr (the attribute), prop (the property it drives on its

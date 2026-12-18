@@ -10,7 +10,7 @@
 -- Regions are made in the OPEN map's `Regions` folder (Maps tab), so they
 -- are saved, exported and loaded with it; with no map open, in
 -- Workspace.Regions. The engine's default region is
--- ReplicatedStorage.DefaultRegion: it is under every map's regions, and its
+-- ReplicatedStorage.GlacierContent.DefaultRegion: it is under every map's regions, and its
 -- empty ids are filled in here.
 --
 -- Lua 5.1 subset (see init.server).
@@ -106,7 +106,8 @@ end
 
 function Regions.EngineDefault()
 	local F = Regions.Fields()
-	return ReplicatedStorage:FindFirstChild(F.ENGINE_DEFAULT)
+	local contentRoot = ReplicatedStorage:FindFirstChild("GlacierContent")
+	return (contentRoot and contentRoot:FindFirstChild(F.ENGINE_DEFAULT)) or ReplicatedStorage:FindFirstChild(F.ENGINE_DEFAULT)
 end
 
 function Regions.Bounds(region)
@@ -253,7 +254,7 @@ function Regions.ClearGroup(region, group)
 end
 
 -- The engine's default region, to a file: it lives in the repo
--- (src/ReplicatedStorage/DefaultRegion), so what is set here is kept by
+-- (src/ReplicatedStorage/GlacierContent/DefaultRegion), so what is set here is kept by
 -- saving it over that.
 function Regions.ExportDefault()
 	local region = Regions.EngineDefault()
