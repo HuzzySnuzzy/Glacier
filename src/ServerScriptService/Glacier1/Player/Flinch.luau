@@ -91,7 +91,7 @@ end
 
 function Flinch.Init()
 	task.spawn(function()
-		local remote = ReplicatedStorage:WaitForChild("HurtInfo", 30)
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("HurtInfo", 30)
 		if remote then remote.OnClientEvent:Connect(onHurt) end
 	end)
 end

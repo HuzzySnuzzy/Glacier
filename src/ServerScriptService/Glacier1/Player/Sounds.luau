@@ -834,7 +834,7 @@ function Sounds.Init()
 	end
 
 	-- ---- relay receiver ----
-	remote = ReplicatedStorage:WaitForChild("SoundFX", 10)
+	remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("SoundFX", 10)
 	if remote then
 		remote.OnClientEvent:Connect(function(kind, ...)
 			if kind == "shot" then

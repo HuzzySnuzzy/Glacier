@@ -42,7 +42,7 @@ end
 local Input = require(ClientModules:WaitForChild("Input"))
 local State = require(ClientModules:WaitForChild("State"))
 
-local VehicleTune = ReplicatedStorage:WaitForChild("VehicleTune", 20)
+local VehicleTune = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("VehicleTune", 20)
 if not VehicleTune then
 	warn("[VehicleEditor] no VehicleTune remote -- is VehicleTuneServer in ServerScriptService.Glacier1?")
 end

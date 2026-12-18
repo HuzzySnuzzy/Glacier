@@ -236,7 +236,7 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 					announce(("autorespawn %s: %s"):format(victim.Name, tostring(why)))
 					-- Never leave them stuck: the join screen, so Join Game
 					-- can try again the way the gamemode deploys them.
-					local showJoin = ReplicatedStorage:FindFirstChild("ShowJoinUI")
+					local showJoin = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ShowJoinUI")
 					if showJoin then showJoin:FireClient(victim, true) end
 				end
 			end)
@@ -631,7 +631,7 @@ local spawnPointFn
 
 local function getSpawnPointFn()
 	if spawnPointFn and spawnPointFn.Parent then return spawnPointFn end
-	spawnPointFn = ReplicatedStorage:FindFirstChild("GetSpawnPoint")
+	spawnPointFn = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GetSpawnPoint")
 	return spawnPointFn
 end
 

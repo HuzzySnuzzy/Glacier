@@ -240,7 +240,7 @@ local function update()
 end
 
 function SpecialFX.Init()
-	local remote = ReplicatedStorage:WaitForChild("SpecialFX", 30)
+	local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("SpecialFX", 30)
 	if remote then
 		remote.OnClientEvent:Connect(SpecialFX.Play)
 	end

@@ -3,7 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local gui = script.Parent
-local fx_Death = ReplicatedStorage:WaitForChild("fx_Death")
+local fx_Death = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("fx_Death")
 
 fx_Death.OnClientEvent:Connect(function()
 	gui.Black.Visible = true

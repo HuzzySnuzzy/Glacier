@@ -43,11 +43,11 @@ local Health = require(script.Parent:WaitForChild("Health"))
 
 local Specials = {}
 
-local SpecialFX = ReplicatedStorage:FindFirstChild("SpecialFX")
+local SpecialFX = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("SpecialFX")
 if not SpecialFX then
 	SpecialFX = Instance.new("RemoteEvent")
 	SpecialFX.Name = "SpecialFX"
-	SpecialFX.Parent = ReplicatedStorage
+	SpecialFX.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 local IGNORE_FOLDERS = { "Grenades", "WeaponDrops", "BulletFX", "NPCs", "Ragdolls",
@@ -130,7 +130,7 @@ end
 
 local function marker(attacker, any, killed)
 	if any and typeof(attacker) == "Instance" and attacker:IsA("Player") then
-		local remote = ReplicatedStorage:FindFirstChild("BulletFX")
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("BulletFX")
 		if remote and remote:IsA("BaseRemoteEvent") then
 			remote:FireClient(attacker, { hitmarker = true, killed = killed })
 		end

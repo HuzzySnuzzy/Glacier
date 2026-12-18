@@ -158,7 +158,7 @@ local function onBreak(packet)
 end
 
 function PropFX.Init()
-	local remote = ReplicatedStorage:WaitForChild("PropBreakFX", 10)
+	local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("PropBreakFX", 10)
 	if not remote then
 		warn("[PropFX] PropBreakFX remote missing -- breaks will not throw shards")
 		return

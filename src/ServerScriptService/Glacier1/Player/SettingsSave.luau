@@ -101,7 +101,7 @@ local function apply(packet)
 end
 
 function SettingsSave.Init()
-	remote = ReplicatedStorage:WaitForChild("SettingsSync", 30)
+	remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("SettingsSync", 30)
 	if not remote then
 		failed = true
 		warn("[SettingsSave] no SettingsSync remote -- settings will not be kept")

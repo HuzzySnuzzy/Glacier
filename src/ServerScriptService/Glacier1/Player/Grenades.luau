@@ -174,14 +174,14 @@ end
 function Grenades.Init()
 	build()
 
-	local flashed = ReplicatedStorage:FindFirstChild("Flashed")
+	local flashed = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("Flashed")
 	if flashed then
 		flashed.OnClientEvent:Connect(function(seconds, kind)
 			Grenades.Blind(seconds, kind)
 		end)
 	end
 
-	local event = ReplicatedStorage:FindFirstChild("NadeEvent")
+	local event = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("NadeEvent")
 	if event then
 		event.OnClientEvent:Connect(function(what, kind, position)
 			-- FLAT, for now. Sounds.Push has no positional form, and a bounce

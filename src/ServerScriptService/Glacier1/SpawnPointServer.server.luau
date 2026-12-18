@@ -259,7 +259,7 @@ end
 local GetSpawnPoint = Instance.new("BindableFunction")
 GetSpawnPoint.Name = "GetSpawnPoint"
 GetSpawnPoint.OnInvoke = getSpawnPoint
-GetSpawnPoint.Parent = ReplicatedStorage
+GetSpawnPoint.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 -- Invoke(teamName) -> count. Lets a gamemode check a map is playable at round
 -- start instead of discovering it one failed spawn at a time.
@@ -269,7 +269,7 @@ HasSpawnPoints.OnInvoke = function(teamName)
 	if type(teamName) ~= "string" or NO_SPAWN_TEAMS[teamName] then return 0 end
 	return #gather(TAG_PREFIX .. teamName) + #gather(ANY_TAG)
 end
-HasSpawnPoints.Parent = ReplicatedStorage
+HasSpawnPoints.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 --=====================================================================
 -- Tag watchers

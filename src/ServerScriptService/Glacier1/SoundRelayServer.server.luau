@@ -24,7 +24,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 
 local remote = Instance.new("UnreliableRemoteEvent")
 remote.Name = "SoundFX"
-remote.Parent = ReplicatedStorage
+remote.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 --------------------------------------------------------------------
 -- AUTHORITATIVE POSITION

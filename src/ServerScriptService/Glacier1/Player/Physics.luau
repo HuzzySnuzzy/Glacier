@@ -1318,7 +1318,7 @@ function Physics.Step(deltaTime)
 		local safe = Config.sv_falldamage_safe or 52.7
 		-- Waist-deep water takes the fall: no damage, no hard landing.
 		if Config.sv_falldamage ~= false and impact > safe and waterLevel < Water.WAIST then
-			local remote = ReplicatedStorage:FindFirstChild("FallDamage")
+			local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("FallDamage")
 			if remote then remote:FireServer(impact) end
 
 			-- What it will cost, on the server's own curve (FallDamageServer),
@@ -1935,7 +1935,7 @@ function Physics.Step(deltaTime)
 	-- 9. COMMIT
 	--------------------------------------------------------------
 	if pos.Y < -500 then
-		local remote = ReplicatedStorage:FindFirstChild("FallDamage")
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("FallDamage")
 		if remote then remote:FireServer(80) end
 		vel = Vector3.zero
 	end

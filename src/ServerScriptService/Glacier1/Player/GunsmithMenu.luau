@@ -405,7 +405,7 @@ local refresh -- forward
 
 local function send(attached, camo)
 	local _, slot = heldItem()
-	remote = remote or ReplicatedStorage:FindFirstChild("GunsmithRequest")
+	remote = remote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GunsmithRequest")
 	if not remote then return say("The gunsmith isn't ready", true) end
 	remote:FireServer("set", slot, attached, camo)
 end
@@ -420,12 +420,12 @@ local presets = {}         -- yours, from the server: [gun] = { attached, camo }
 local wantFocus = nil      -- where a controller's cursor goes after the next redraw: { list, order }
 
 local function askPresets()
-	remote = remote or ReplicatedStorage:FindFirstChild("GunsmithRequest")
+	remote = remote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GunsmithRequest")
 	if remote then remote:FireServer("presets") end
 end
 
 local function sendPreset(gun, attached, camo)
-	remote = remote or ReplicatedStorage:FindFirstChild("GunsmithRequest")
+	remote = remote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GunsmithRequest")
 	if not remote then return say("The gunsmith isn't ready", true) end
 	-- Shown at once; the server's answer settles it.
 	presets[gun] = (next(attached) ~= nil or camo) and { attached = attached, camo = camo } or nil
@@ -868,7 +868,7 @@ function GunsmithMenu.Init()
 		end
 	end)
 	task.spawn(function()
-		remote = ReplicatedStorage:WaitForChild("GunsmithRequest", 60)
+		remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("GunsmithRequest", 60)
 		if not remote then return end
 		remote.OnClientEvent:Connect(function(what, a)
 			if what == "presets" then

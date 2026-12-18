@@ -1164,7 +1164,7 @@ end)
 --=====================================================================
 
 task.spawn(function()
-	local spawned = ReplicatedStorage:WaitForChild("OnPlayerSpawned", 60)
+	local spawned = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("OnPlayerSpawned", 60)
 	if spawned then
 		spawned.Event:Connect(function(plr)
 			if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return end
@@ -1176,7 +1176,7 @@ task.spawn(function()
 			end)
 		end)
 	end
-	local killed = ReplicatedStorage:WaitForChild("OnPlayerKilled", 60)
+	local killed = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("OnPlayerKilled", 60)
 	if killed then
 		killed.Event:Connect(function(victim)
 			if typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end

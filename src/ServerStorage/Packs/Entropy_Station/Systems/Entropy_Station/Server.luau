@@ -2400,7 +2400,7 @@ local function startSaves()
 		for class, n in pairs(poolOf(plr) or {}) do pcall(G.TakeAmmo, plr, class, n) end
 		pcall(G.Unload, plr)
 		-- The join screen, so Join puts them in fresh.
-		local showJoin = ReplicatedStorage:FindFirstChild("ShowJoinUI")
+		local showJoin = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ShowJoinUI")
 		if showJoin then showJoin:FireClient(plr, true) end
 		publishLevel(plr)
 		updateMoveScale(plr)

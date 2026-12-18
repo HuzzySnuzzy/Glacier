@@ -73,7 +73,7 @@ local function takesItems(inst)
 end
 
 task.spawn(function()
-	local useResult = ReplicatedStorage:WaitForChild("UseResult", 60)
+	local useResult = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("UseResult", 60)
 	if not useResult then return end
 	useResult.OnClientEvent:Connect(function(inst, accepted, why)
 		if typeof(inst) ~= "Instance" then return end
@@ -93,13 +93,13 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local WeaponCharge = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponCharge"))
 local Classes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Classes"))
 
-local ReloadWeapon = ReplicatedStorage:WaitForChild("ReloadWeapon", 10)
+local ReloadWeapon = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ReloadWeapon", 10)
 -- Resolved on USE, not at load. WaitForChild here would cache a nil for the
 -- whole session if WeaponDropServer happened to publish its remotes after this
 -- module was required -- and a nil cached behind an `if remote then` guard
 -- fails silently forever, which is indistinguishable from a dead keybind.
 local function remote(name)
-	local found = ReplicatedStorage:FindFirstChild(name)
+	local found = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild(name)
 	if not found then
 		warn(("[Weapons] remote '%s' is missing -- is WeaponDropServer in ServerScriptService.Glacier1?")
 			:format(name))
@@ -306,7 +306,7 @@ local function fire(s, charge)
 		if State.gameTime >= nextSaltComplaint then
 			nextSaltComplaint = State.gameTime + 1
 			warn("[Weapons] no recoil salt yet -- shot suppressed; asking the server again.")
-			local sync = game:GetService("ReplicatedStorage"):FindFirstChild("RecoilSync")
+			local sync = (game:GetService("ReplicatedStorage"):FindFirstChild("GlacierRemotes") or game:GetService("ReplicatedStorage")):FindFirstChild("RecoilSync")
 			if sync then sync:FireServer() end
 		end
 		State.nextFireTime = State.gameTime + 0.1
@@ -732,7 +732,7 @@ end
 
 local chargeRemote = nil
 local function chargeSignal(weapon, on)
-	chargeRemote = chargeRemote or ReplicatedStorage:FindFirstChild("ChargeSignal")
+	chargeRemote = chargeRemote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ChargeSignal")
 	if chargeRemote then chargeRemote:FireServer(weapon, on) end
 end
 
@@ -1065,7 +1065,7 @@ quickMelee = function(s)
 	if State.meleeAnim then Visuals.PlayAnim("Melee", 0.05) end
 	-- Sent when the blade lands -- after a lunge, at the end of it.
 	Knife.Start(s, function(lunged, pulled)
-		meleeRemote = meleeRemote or ReplicatedStorage:FindFirstChild("GlacierMelee")
+		meleeRemote = meleeRemote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GlacierMelee")
 		local cam = workspace.CurrentCamera
 		if meleeRemote and cam then meleeRemote:FireServer(cam.CFrame.LookVector, lunged == true, pulled == true) end
 	end)

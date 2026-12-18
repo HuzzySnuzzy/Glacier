@@ -147,8 +147,11 @@ ReplicatedStorage keeps only `Glacier` (the front door packs require) and
 folders at its top: the engine's modules are in `GlacierModules`. Code that
 needs one of them asks there --
 `require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))`
--- or goes through `Glacier`. Remotes are made at runtime, so they only
-show while a test runs.
+-- or goes through `Glacier`. Remotes (RemoteEvents, RemoteFunctions and the
+engine's Bindables) are made at runtime in `GlacierRemotes`, a folder the
+build ships: `G.EnsureRemote(name)` makes one there, `G.Remote(name)` finds
+it, and `ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild(name)`
+works too.
 
 ## Content packs
 

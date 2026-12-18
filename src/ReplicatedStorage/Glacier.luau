@@ -113,13 +113,32 @@ Glacier.ServerFolder = findServerFolder
 -- make a SECOND instance of the same name and the two halves of the engine
 -- would end up on different objects. Waiting and failing loudly is correct
 -- here -- creating is the owner's job.
+--
+-- WHERE REMOTES LIVE: ReplicatedStorage.GlacierRemotes, a folder the build
+-- ships (so it is there on the server from the start and replicates with
+-- everything else). One at the ReplicatedStorage root is still found, for a
+-- place laid out the old way.
+local REMOTES = "GlacierRemotes"
+function Glacier.RemotesFolder()
+	local folder = ReplicatedStorage:FindFirstChild(REMOTES)
+	if folder then return folder end
+	if IS_SERVER then
+		folder = Instance.new("Folder")
+		folder.Name = REMOTES
+		folder.Parent = ReplicatedStorage
+		return folder
+	end
+	return ReplicatedStorage:WaitForChild(REMOTES, 10) or ReplicatedStorage
+end
+
 function Glacier.Remote(name, timeout)
-	local inst = ReplicatedStorage:FindFirstChild(name)
+	local folder = Glacier.RemotesFolder()
+	local inst = folder:FindFirstChild(name) or ReplicatedStorage:FindFirstChild(name)
 	if inst then return inst end
 
-	inst = ReplicatedStorage:WaitForChild(name, timeout or 10)
+	inst = folder:WaitForChild(name, timeout or 10)
 	if not inst then
-		error(("[Glacier] remote '%s' never appeared in ReplicatedStorage. " ..
+		error(("[Glacier] remote '%s' never appeared in ReplicatedStorage.GlacierRemotes. " ..
 			"Its owning script either didn't run or errored before publishing it.")
 			:format(name), 2)
 	end
@@ -128,7 +147,8 @@ end
 
 -- Same, but returns nil instead of erroring. For optional integrations.
 function Glacier.TryRemote(name)
-	return ReplicatedStorage:FindFirstChild(name)
+	local folder = ReplicatedStorage:FindFirstChild(REMOTES)
+	return (folder and folder:FindFirstChild(name)) or ReplicatedStorage:FindFirstChild(name)
 end	
 
 -- Find-or-create: the OWNER's half of the pair above. The script a remote
@@ -140,20 +160,21 @@ function Glacier.EnsureRemote(name, class)
 		error(("[Glacier] EnsureRemote('%s') is server-only; clients use Glacier.Remote")
 			:format(tostring(name)), 2)
 	end
-	local existing = ReplicatedStorage:FindFirstChild(name)
+	local folder = Glacier.RemotesFolder()
+	local existing = folder:FindFirstChild(name)
 	if existing then
-		-- Something else of that name (a module) would be handed back as the
-		-- remote, and the first :Connect on it would stop the whole script.
+		-- Something else of that name would be handed back as the remote,
+		-- and the first :Connect on it would stop the whole script.
 		if not (existing:IsA("RemoteEvent") or existing:IsA("UnreliableRemoteEvent")
 			or existing:IsA("RemoteFunction") or existing:IsA("BindableEvent") or existing:IsA("BindableFunction")) then
-			error(("[Glacier] EnsureRemote('%s'): ReplicatedStorage.%s is a %s, not a remote -- give the remote another name")
+			error(("[Glacier] EnsureRemote('%s'): ReplicatedStorage.GlacierRemotes.%s is a %s, not a remote -- give the remote another name")
 				:format(name, name, existing.ClassName), 2)
 		end
 		return existing
 	end
 	local remote = Instance.new(class or "RemoteEvent")
 	remote.Name = name
-	remote.Parent = ReplicatedStorage
+	remote.Parent = folder
 	return remote
 end
 
@@ -373,7 +394,7 @@ end
 -- so anything user-facing goes through here.
 function Glacier.Log(message, isError)
 	if IS_SERVER then
-		local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+		local log = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 		if log then
 			log:FireAllClients(tostring(message), isError or false)
 			return
@@ -392,7 +413,7 @@ end
 -- whoever is listening on THIS VM: an announcement has no single recipient.
 function Glacier.Broadcast(message)
 	requireServer("Broadcast")
-	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+	local log = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 	if not log then return false, "ConsoleLog remote missing" end
 	log:FireAllClients(tostring(message), false)
 	return true
@@ -406,7 +427,7 @@ function Glacier.Tell(plr, message, isError)
 	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then
 		return false, "Tell needs a Player"
 	end
-	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+	local log = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 	if not log then return false, "ConsoleLog remote missing" end
 	log:FireClient(plr, tostring(message), isError or false)
 	return true
@@ -1082,14 +1103,14 @@ function Glacier.PushInventory(plr)       return lifecycle().PushInventory(plr) 
 -- Returns cframe, part | nil, nil, reason.
 function Glacier.GetSpawnPoint(entity, teamOverride)
 	requireServer("GetSpawnPoint")
-	local fn = ReplicatedStorage:FindFirstChild("GetSpawnPoint")
+	local fn = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GetSpawnPoint")
 	if not fn then return nil, nil, "SpawnPointServer is not loaded" end
 	return fn:Invoke(entity, teamOverride)
 end
 
 function Glacier.HasSpawnPoints(teamName)
 	requireServer("HasSpawnPoints")
-	local fn = ReplicatedStorage:FindFirstChild("HasSpawnPoints")
+	local fn = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("HasSpawnPoints")
 	return fn and fn:Invoke(teamName) or 0
 end
 
@@ -1499,7 +1520,7 @@ end
 -- map load shows on its own, for a game starting on the map already up.
 function Glacier.ShowMapLoading(name, seconds)
 	requireServer("ShowMapLoading")
-	local show = ReplicatedStorage:WaitForChild("ShowMapLoading", 10)
+	local show = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ShowMapLoading", 10)
 	if not show then return false, "the map server is not running" end
 	return show:Invoke(name, seconds)
 end
@@ -1522,7 +1543,7 @@ function Glacier.SoundKeyAt(key, position, pitch)
 	local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 	local def = SoundKeys.Get(key)
 	if not def or typeof(position) ~= "Vector3" then return false end
-	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
+	local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("SoundFX")
 	if not remote then return false, "SoundFX remote missing" end
 	-- Out to its reach: a gunshot carries past its range (SoundKeys.Reach).
 	local cull = (SoundKeys.Reach(key) or def.range or 200) * 1.25
@@ -1556,7 +1577,7 @@ end
 -- "what map is this" gets a real answer rather than an error.
 function Glacier.CurrentMap()
 	if IS_SERVER then
-		local fn = ReplicatedStorage:FindFirstChild("GetMap")
+		local fn = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GetMap")
 		if fn then return fn:Invoke() end
 	end
 	local name = cfg().Get("mp_map")
@@ -1822,31 +1843,31 @@ end
 -- for a listener to be connected twice.
 local SIGNALS = {
 	PlayerKilled = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("OnPlayerKilled")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnPlayerKilled")
 		return e and e.Event or nil
 	end },
 	PlayerSpawned = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("OnPlayerSpawned")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnPlayerSpawned")
 		return e and e.Event or nil
 	end },
 	PlayerJoined = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("OnPlayerJoined")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnPlayerJoined")
 		return e and e.Event or nil
 	end },
 	-- (plr) when a player's save is loaded; (nil) when the world's is.
 	SaveLoaded = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("OnSaveLoaded")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnSaveLoaded")
 		return e and e.Event or nil
 	end },
 	-- (grid, on) when a power grid goes off or comes back (PowerServer).
 	PowerChanged = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("OnPowerChanged")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnPowerChanged")
 		return e and e.Event or nil
 	end },
 	-- (plr | nil, why) just before a save is written: put what you keep
 	-- elsewhere into your section now. why: auto, leave, shutdown, manual.
 	Saving = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("OnSaving")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnSaving")
 		return e and e.Event or nil
 	end },
 	-- (trigger, who, hook, kind, dt): someone in a trigger zone (a Part
@@ -1871,7 +1892,7 @@ local SIGNALS = {
 	-- The bindable is "OnDamage", not Health.Damaged. Health fires it; nothing
 	-- exposes a Damaged signal on the module itself.
 	Damaged = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("OnDamage")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnDamage")
 		return e and e.Event or nil
 	end },
 	-- Somebody pressed +use on a thing tagged GlacierUse, in range: (player,
@@ -1930,7 +1951,7 @@ local SIGNALS = {
 	-- Fires with the live model, or nil on a clear. A gamemode waiting for a
 	-- map should listen here rather than polling workspace for the tag.
 	MapChanged = { vm = "server", get = function()
-		local e = ReplicatedStorage:FindFirstChild("MapChanged")
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("MapChanged")
 		return e and e.Event or nil
 	end },
 

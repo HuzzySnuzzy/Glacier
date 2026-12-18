@@ -114,7 +114,7 @@ end
 -- blood on a body; on a surface its particles, a small mark and its own
 -- impact sound.
 local function impact(pos, normal, material, body)
-	local fx = ReplicatedStorage:FindFirstChild("BulletFX")
+	local fx = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("BulletFX")
 	if fx and fx:IsA("BaseRemoteEvent") then
 		fx:FireAllClients({ melee = true, hitPos = pos, hitNormal = normal, material = material, body = body or nil })
 	end
@@ -306,7 +306,7 @@ remote.OnServerEvent:Connect(function(plr, look, lunged, knife)
 	end
 	landed(plr, best, bestPoint, true)
 	if (tonumber(dealt) or 0) > 0 then
-		local fx = ReplicatedStorage:FindFirstChild("BulletFX")
+		local fx = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("BulletFX")
 		if fx and fx:IsA("BaseRemoteEvent") then
 			fx:FireClient(plr, { hitmarker = true, killed = best:GetAttribute("Dead") == true })
 		end

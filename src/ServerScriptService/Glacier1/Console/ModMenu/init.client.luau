@@ -331,7 +331,7 @@ end
 
 local actionRemote = nil
 local function server(...)
-	actionRemote = actionRemote or ReplicatedStorage:FindFirstChild("ModMenuAction")
+	actionRemote = actionRemote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ModMenuAction")
 	if actionRemote then
 		actionRemote:FireServer(...)
 		return true
@@ -864,7 +864,7 @@ end)
 
 -- What the server says back: results, refusals, and being verified.
 task.spawn(function()
-	local r = ReplicatedStorage:WaitForChild("ModMenuAction", 30)
+	local r = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ModMenuAction", 30)
 	if not r then return end
 	r.OnClientEvent:Connect(function(what, a, b, c)
 		if what == "fx" then

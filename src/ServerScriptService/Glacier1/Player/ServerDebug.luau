@@ -9,7 +9,7 @@ local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
-local Remote = ReplicatedStorage:WaitForChild("ServerDebug")
+local Remote = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("ServerDebug")
 
 local ServerDebug = {}
 

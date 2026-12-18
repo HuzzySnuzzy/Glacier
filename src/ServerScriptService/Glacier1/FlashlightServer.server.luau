@@ -29,7 +29,7 @@ remote.OnServerEvent:Connect(function(plr, state)
 	local head = puppet:FindFirstChild("Head")
 	local at = head and head.Position or puppet:GetPivot().Position
 	local def = SoundKeys.Defs.flashlight
-	local fx = ReplicatedStorage:FindFirstChild("SoundFX")
+	local fx = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("SoundFX")
 	if def and fx then
 		local reach = (def.range or 25) * 1.25
 		for _, other in ipairs(Players:GetPlayers()) do

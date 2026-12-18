@@ -31,7 +31,7 @@ local Config      = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wai
 local Glacier     = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Inventory   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
-local setPlayerDefaultLoadout = ReplicatedStorage:WaitForChild("setPlayerDefaultLoadout")
+local setPlayerDefaultLoadout = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("setPlayerDefaultLoadout")
 
 -- The sentinel an empty slot carries, matching GunGameWeaponCycle. This is a
 -- string rather than nil because the loadout table is serialised across the
@@ -168,7 +168,7 @@ Players.PlayerRemoving:Connect(function(player) cache[player] = nil end)
 
 local ClearLoadoutOverrides = Instance.new("BindableEvent")
 ClearLoadoutOverrides.Name = "ClearLoadoutOverrides"
-ClearLoadoutOverrides.Parent = ReplicatedStorage
+ClearLoadoutOverrides.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 ClearLoadoutOverrides.Event:Connect(function()
 	table.clear(cache)

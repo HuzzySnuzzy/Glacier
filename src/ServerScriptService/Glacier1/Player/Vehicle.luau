@@ -73,7 +73,7 @@ local function remote(name)
 	local found = remotes[name]
 	if found and found.Parent then return found end
 
-	found = ReplicatedStorage:FindFirstChild(name)
+	found = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild(name)
 	remotes[name] = found
 	return found
 end

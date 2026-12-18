@@ -192,10 +192,10 @@ end
 
 local NPCSync = Instance.new("UnreliableRemoteEvent")
 NPCSync.Name = "NPCSync"
-NPCSync.Parent = ReplicatedStorage
+NPCSync.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 local NPCAnim = Instance.new("RemoteEvent")
 NPCAnim.Name = "NPCAnim"
-NPCAnim.Parent = ReplicatedStorage
+NPCAnim.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 -- A body's death, for every client to lay it down (PlayerLifecycleServer
 -- makes it too; whichever runs first).
 local BodyDied = Glacier.EnsureRemote("BodyDied", "RemoteEvent")

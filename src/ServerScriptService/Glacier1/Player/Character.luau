@@ -208,14 +208,14 @@
 	end
 
 	function Character.Spawn()
-		game.ReplicatedStorage.CreateBody:FireServer()
+		game.ReplicatedStorage.GlacierRemotes.CreateBody:FireServer()
 		local body = workspace:WaitForChild(plr.UserId..'RawBody')
 		body.Parent = workspace
 		--body.CustomPhysicalProperties = PhysicalProperties.new(0, 0, 0, 0, 0)
 		body.CanCollide = false
 		body.Anchored = true
 
-		game.ReplicatedStorage.CreatePuppet:FireServer()
+		game.ReplicatedStorage.GlacierRemotes.CreatePuppet:FireServer()
 		local puppet = workspace:WaitForChild(plr.UserId..'RawBody'):WaitForChild("Puppet")
 		puppet.Parent = body
 

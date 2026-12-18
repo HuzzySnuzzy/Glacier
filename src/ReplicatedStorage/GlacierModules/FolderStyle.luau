@@ -74,7 +74,7 @@ local NAME_RULES = {
 	{ "map", { "^maps?$", "^regions?$", "^zones?$" } },
 	{ "music", { "music", "song", "soundtrack" } },
 	{ "sound", { "sound", "sfx", "audio" } },
-	{ "remoteevent", { "^remotes?$", "^events?$", "remoteevents?$", "^bindables?$" } },
+	{ "remoteevent", { "^remotes?$", "^events?$", "remoteevents?$", "remotes$", "^bindables?$" } },
 	{ "remotefunction", { "^functions?$", "remotefunctions?$" } },
 	{ "constraint", { "constraint", "weld", "joint" } },
 	{ "material", { "material", "camo", "texture", "decal", "skins?$" } },

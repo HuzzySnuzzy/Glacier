@@ -49,11 +49,11 @@ local ensureRemote = Glacier.EnsureRemote
 -- Unreliable: a flash is a thing that happens now or not at all, and a
 -- retransmitted one arriving after the white has faded is worse than a
 -- dropped one.
-local Flashed = ReplicatedStorage:FindFirstChild("Flashed")
+local Flashed = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("Flashed")
 if not Flashed then
 	Flashed = Instance.new("UnreliableRemoteEvent")
 	Flashed.Name = "Flashed"
-	Flashed.Parent = ReplicatedStorage
+	Flashed.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 local NadeEvent = ensureRemote("NadeEvent")

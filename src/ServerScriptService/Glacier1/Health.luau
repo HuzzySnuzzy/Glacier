@@ -480,7 +480,7 @@ end
 
 -- BindableEvents so game logic (scoring, killfeed, respawn) can subscribe
 -- without this module knowing anything about it.
-Health.Damaged = Instance.new("BindableEvent",game.ReplicatedStorage)
+Health.Damaged = Instance.new("BindableEvent", game.ReplicatedStorage:WaitForChild("GlacierRemotes"))
 Health.Killed  = Instance.new("BindableEvent")
 -- (model, attacker, group): a body with LastStand went down instead of dying.
 Health.WentDown = Instance.new("BindableEvent")

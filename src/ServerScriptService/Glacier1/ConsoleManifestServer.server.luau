@@ -10,11 +10,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 
-local Remote = ReplicatedStorage:FindFirstChild("ConsoleManifest")
+local Remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleManifest")
 if not Remote then
 	Remote = Instance.new("RemoteEvent")
 	Remote.Name = "ConsoleManifest"
-	Remote.Parent = ReplicatedStorage
+	Remote.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 local function manifest()

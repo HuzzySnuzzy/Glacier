@@ -30,8 +30,8 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 
 local plr = Players.LocalPlayer
 
-local RequestSpawn = ReplicatedStorage:WaitForChild("RequestSpawn")
-local ShowJoinUI   = ReplicatedStorage:WaitForChild("ShowJoinUI")
+local RequestSpawn = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("RequestSpawn")
+local ShowJoinUI   = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("ShowJoinUI")
 
 local button = script.Parent
 local gui = button:FindFirstAncestorWhichIsA("ScreenGui")

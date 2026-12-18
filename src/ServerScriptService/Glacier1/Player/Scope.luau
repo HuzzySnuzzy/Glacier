@@ -224,7 +224,7 @@ local function showOverlay(sc, amount)
 end
 
 local function tell(n)
-	signal = signal or ReplicatedStorage:FindFirstChild("ScopeSignal")
+	signal = signal or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ScopeSignal")
 	if signal then signal:FireServer(n, State.currentWeaponStats and State.currentWeaponStats.name or nil) end
 end
 

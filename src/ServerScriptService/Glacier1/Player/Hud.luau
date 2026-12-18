@@ -174,7 +174,7 @@ function Hud.Init()
 		TextColor3 = Color3.fromRGB(240, 125, 110), Text = "", TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 	task.spawn(function()
-		local remote = ReplicatedStorage:WaitForChild("HurtInfo", 30)
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("HurtInfo", 30)
 		if not remote then return end
 		remote.OnClientEvent:Connect(function(info)
 			if type(info) ~= "table" or Config.cl_hurtinfo == false then return end

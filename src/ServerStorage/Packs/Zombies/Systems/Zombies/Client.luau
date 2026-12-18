@@ -859,7 +859,7 @@ function Client.Start(ctx)
 
 	-- ---- what the server says ----
 	task.spawn(function()
-		local remote = ReplicatedStorage:WaitForChild("ZombiesEvent", math.huge)
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ZombiesEvent", math.huge)
 		remote.OnClientEvent:Connect(function(what, a, b, c, d)
 			if what == "points" then
 				pop(pointsBox, tonumber(a) or 0, -8)

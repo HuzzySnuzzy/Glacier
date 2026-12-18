@@ -43,8 +43,8 @@ local LocalHide = require(script.Parent.LocalHide)
 
 local cam = workspace.CurrentCamera
 
-local AnimationSync    = ReplicatedStorage:WaitForChild("AnimationSync", 10)
-local EquipWeaponEvent = ReplicatedStorage:WaitForChild("EquipWeaponEvent", 10)
+local AnimationSync    = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("AnimationSync", 10)
+local EquipWeaponEvent = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("EquipWeaponEvent", 10)
 
 if not AnimationSync then
 	warn("[Visuals] AnimationSync missing -- one-shots will not replicate.")

@@ -23,9 +23,9 @@ local State  = require(script.Parent.State)
 local plr = Players.LocalPlayer
 local cam = workspace.CurrentCamera
 
-local FireWeapon = ReplicatedStorage:WaitForChild("FireWeapon", 10)
-local BulletFX   = ReplicatedStorage:WaitForChild("BulletFX", 10)
-local RecoilSync = ReplicatedStorage:FindFirstChild("RecoilSync")   -- waited for in Init, however long
+local FireWeapon = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("FireWeapon", 10)
+local BulletFX   = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("BulletFX", 10)
+local RecoilSync = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("RecoilSync")   -- waited for in Init, however long
 local Visuals = require(script.Parent:WaitForChild("Visuals"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
@@ -495,7 +495,7 @@ function Bullets.Init()
 	-- waited for as long as the server takes to make it (a slow start while
 	-- packs install), not given up on after ten seconds.
 	task.spawn(function()
-		local remote = RecoilSync or ReplicatedStorage:WaitForChild("RecoilSync")
+		local remote = RecoilSync or ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("RecoilSync")
 		RecoilSync = remote
 		remote.OnClientEvent:Connect(onRecoilSync)
 		local tries = 0

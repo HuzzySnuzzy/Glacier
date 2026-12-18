@@ -64,11 +64,11 @@ end
 -- HullGenerator, spawn-point collection and the gamemode should listen here
 -- rather than polling workspace. A load fires exactly ONCE, with the new
 -- model -- it does not fire nil first.
-local MapChanged = ReplicatedStorage:FindFirstChild("MapChanged")
+local MapChanged = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("MapChanged")
 if not MapChanged then
 	MapChanged = Instance.new("BindableEvent")
 	MapChanged.Name = "MapChanged"
-	MapChanged.Parent = ReplicatedStorage
+	MapChanged.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 local Map = {}
@@ -214,11 +214,11 @@ end
 
 -- Glacier.ShowMapLoading reaches Announce here (server to server).
 do
-	local show = ReplicatedStorage:FindFirstChild("ShowMapLoading")
+	local show = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ShowMapLoading")
 	if not show then
 		show = Instance.new("BindableFunction")
 		show.Name = "ShowMapLoading"
-		show.Parent = ReplicatedStorage
+		show.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 	end
 	show.OnInvoke = function(name, seconds)
 		Map.Announce(name, 0, seconds)
@@ -233,8 +233,8 @@ end
 -- BindableEvents never cross the network boundary, so a client firing this
 -- only reaches client-side listeners (there are none).
 --
---   ReplicatedStorage.SetMap:Fire("dust2")   -- load
---   ReplicatedStorage.SetMap:Fire(nil)       -- clear
+--   ReplicatedStorage.GlacierRemotes.SetMap:Fire("dust2")   -- load
+--   ReplicatedStorage.GlacierRemotes.SetMap:Fire(nil)       -- clear
 --
 -- Fire-and-forget by design. Listen on MapChanged if you need to know when it
 -- actually landed, or call Config.Get("mp_map") after -- Fire is synchronous
@@ -242,7 +242,7 @@ end
 
 local SetMap = Instance.new("BindableEvent")
 SetMap.Name = "SetMap"
-SetMap.Parent = ReplicatedStorage
+SetMap.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 SetMap.Event:Connect(function(name)
 	if name == nil or name == "" then
@@ -267,7 +267,7 @@ GetMap.OnInvoke = function()
 	local current = Map.Current()
 	return current, current and current.Name or nil
 end
-GetMap.Parent = ReplicatedStorage
+GetMap.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 --=====================================================================
 -- COMMANDS

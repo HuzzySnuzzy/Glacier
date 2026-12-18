@@ -432,7 +432,7 @@ end
 
 function Explosions.Init()
 	task.spawn(function()
-		local remote = ReplicatedStorage:WaitForChild("ExplosionFX", 60)
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ExplosionFX", 60)
 		if not remote then
 			warn("[Explosions] ExplosionFX remote missing -- explosions will not show")
 			return

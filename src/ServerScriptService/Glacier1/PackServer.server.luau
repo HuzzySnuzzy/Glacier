@@ -470,8 +470,8 @@ local function waitForEngine()
 	if engineUp then return end
 	local deadline = os.clock() + 10
 	while os.clock() < deadline do
-		if Registry.Lifecycle and ReplicatedStorage:FindFirstChild("OnPlayerJoined")
-			and ReplicatedStorage:FindFirstChild("MapChanged") then
+		if Registry.Lifecycle and (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnPlayerJoined")
+			and (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("MapChanged") then
 			break
 		end
 		task.wait()

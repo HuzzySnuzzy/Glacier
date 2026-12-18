@@ -5,9 +5,9 @@
 -- that wants slow-mo fires the bindable rather than writing the cvar directly,
 -- so two effects can't fight over it mid-ramp.
 --
---   ReplicatedStorage.SetTimescale:Fire(0.25, 1.2)  -- ease to 0.25 over 1.2s
---   ReplicatedStorage.SetTimescale:Fire(1, 0.6)     -- ease back
---   ReplicatedStorage.SetTimescale:Fire(1, 0)       -- snap, cancels any ramp
+--   ReplicatedStorage.GlacierRemotes.SetTimescale:Fire(0.25, 1.2)  -- ease to 0.25 over 1.2s
+--   ReplicatedStorage.GlacierRemotes.SetTimescale:Fire(1, 0.6)     -- ease back
+--   ReplicatedStorage.GlacierRemotes.SetTimescale:Fire(1, 0)       -- snap, cancels any ramp
 --
 -- EVERYTHING FOLLOWS IT. Players' movement, animations and recoil run on
 -- their client's game time; every other gameplay timer, on either side, on
@@ -101,7 +101,7 @@ end
 
 local SetTimescale = Instance.new("BindableEvent")
 SetTimescale.Name = "SetTimescale"
-SetTimescale.Parent = ReplicatedStorage
+SetTimescale.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 SetTimescale.Event:Connect(function(target, duration)
 	ramp(target, duration, true)

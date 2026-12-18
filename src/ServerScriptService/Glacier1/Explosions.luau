@@ -69,11 +69,11 @@ Explosions.GradeFor = gradeFor
 
 -- One remote for the look of it; reliable, as they are few and each one
 -- matters (a bang that did not arrive is a grenade nobody heard).
-local ExplosionFX = ReplicatedStorage:FindFirstChild("ExplosionFX")
+local ExplosionFX = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ExplosionFX")
 if not ExplosionFX then
 	ExplosionFX = Instance.new("RemoteEvent")
 	ExplosionFX.Name = "ExplosionFX"
-	ExplosionFX.Parent = ReplicatedStorage
+	ExplosionFX.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 -- What can stand between the bang and a victim: the world's solid parts --
@@ -224,7 +224,7 @@ function Explosions.Explode(at, opts)
 				if hit.model:GetAttribute("Dead") then killed = true end
 			end
 		end
-		local remote = ReplicatedStorage:FindFirstChild("BulletFX")
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("BulletFX")
 		if hurtOthers and remote and remote:IsA("BaseRemoteEvent") then
 			remote:FireClient(attacker, { hitmarker = true, killed = killed })
 		end

@@ -36,11 +36,11 @@ local SECTION = "power"   -- the world save's section: grids a script set
 
 local folder = Power.Folder(true)
 
-local changedEvent = ReplicatedStorage:FindFirstChild("OnPowerChanged")
+local changedEvent = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("OnPowerChanged")
 if not changedEvent then
 	changedEvent = Instance.new("BindableEvent")
 	changedEvent.Name = "OnPowerChanged"
-	changedEvent.Parent = ReplicatedStorage
+	changedEvent.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 local function inWorld(inst) return inst:IsDescendantOf(workspace) end

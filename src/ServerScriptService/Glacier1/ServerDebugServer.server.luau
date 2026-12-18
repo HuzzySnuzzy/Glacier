@@ -14,13 +14,13 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
-local Remote = ReplicatedStorage:FindFirstChild("ServerDebug")
+local Remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ServerDebug")
 if not Remote then
 	-- Unreliable: these are periodic snapshots, so a dropped one is replaced
 	-- 200ms later. No point paying for ordered delivery.
 	Remote = Instance.new("UnreliableRemoteEvent")
 	Remote.Name = "ServerDebug"
-	Remote.Parent = ReplicatedStorage
+	Remote.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 --=====================================================================
@@ -60,7 +60,7 @@ local function worldSnapshot()
 		vehicleMax = tonumber(Config.Values.sv_vehicle_maxcount) or 24,
 	}
 	pcall(function()
-		local fn = ReplicatedStorage:FindFirstChild("GetMap")
+		local fn = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GetMap")
 		if fn then
 			local _, name = fn:Invoke()
 			world.map = name
@@ -140,7 +140,7 @@ Config.Command("sv_status", {
 	help = "dump server state to your console",
 	run = function(ctx)
 		local snap = baseSnapshot()
-		local ConsoleLog = ReplicatedStorage:FindFirstChild("ConsoleLog")
+		local ConsoleLog = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 
 		local w = snap.world or {}
 		local lines = {

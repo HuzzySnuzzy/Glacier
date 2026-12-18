@@ -3,11 +3,11 @@
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
-local AnimationSync = ReplicatedStorage:WaitForChild("AnimationSync")
-local PuppetSync = ReplicatedStorage:WaitForChild("PuppetSync")
+local AnimationSync = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("AnimationSync")
+local PuppetSync = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("PuppetSync")
 local Weapons = require(script.Weapons)
-local Lifecycle = ReplicatedStorage:WaitForChild("PlayerLifecycle")   -- ADD
-local ConfigSync = ReplicatedStorage:WaitForChild("ConfigSync")
+local Lifecycle = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("PlayerLifecycle")   -- ADD
+local ConfigSync = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("ConfigSync")
 -- Require all our modules
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State = require(script.State)
@@ -68,7 +68,7 @@ local Scope = require(script.Scope)
 local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
-local InventorySync = ReplicatedStorage:WaitForChild("InventorySync")
+local InventorySync = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("InventorySync")
 Debug.Physics = Physics     -- lets it read the step counter
 
 -- Initialize
@@ -800,7 +800,7 @@ end)
 -- speed, weapon -- batched, and they are drawn by exactly the code that
 -- draws other players. One-shots (reload, melee, death) come on NPCAnim.
 task.spawn(function()
-	local NPCSync = ReplicatedStorage:WaitForChild("NPCSync", 60)
+	local NPCSync = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("NPCSync", 60)
 	if NPCSync then
 		NPCSync.OnClientEvent:Connect(function(batch)
 			if type(batch) ~= "table" then return end
@@ -839,7 +839,7 @@ task.spawn(function()
 	-- ANY BODY DYING -- a player's (yours too), an NPC's, a dummy's: it
 	-- falls as a ragdoll from the pose it is drawn in, pushed by what killed
 	-- it (Player/Ragdoll). With cl_ragdolls off, its Death animation, held.
-	local BodyDied = ReplicatedStorage:WaitForChild("BodyDied", 60)
+	local BodyDied = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("BodyDied", 60)
 	if BodyDied then
 		BodyDied.OnClientEvent:Connect(function(puppet, info)
 			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
@@ -874,7 +874,7 @@ task.spawn(function()
 			Gore.Pool(puppet, rec and function() return Ragdoll.TorsoPosition(puppet) end or nil)
 		end)
 	end
-	local NPCAnim = ReplicatedStorage:WaitForChild("NPCAnim", 60)
+	local NPCAnim = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("NPCAnim", 60)
 	if NPCAnim then
 		NPCAnim.OnClientEvent:Connect(function(puppet, name, weapon)
 			if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
@@ -994,7 +994,7 @@ end
 -- Jump after a moment, or on `ragdoll` again. Shot dead while limp, the
 -- ragdoll is your corpse. sv_ragdoll_command 0 turns it off.
 
-local RagdollLimp = ReplicatedStorage:WaitForChild("RagdollLimp", 10)
+local RagdollLimp = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("RagdollLimp", 10)
 local limp = nil   -- { puppet, untilT, minUntil }
 
 local limpParams = RaycastParams.new()
@@ -1077,7 +1077,7 @@ local function limpImpact(l, now)
 	if torso and Water.Contains(torso) then return end
 	l.lastHurt = now
 	l.samples = {}
-	local remote = ReplicatedStorage:FindFirstChild("FallDamage")
+	local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("FallDamage")
 	if remote then remote:FireServer(impact) end
 	State.lastLandSpeed = impact
 	if torso and (tonumber(Config.Values.sv_falldamage_scale) or 1) > 0 then

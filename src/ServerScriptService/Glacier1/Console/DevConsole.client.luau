@@ -32,10 +32,10 @@ local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local LogService        = game:GetService("LogService")
 
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
-local ConsoleEvent = ReplicatedStorage:WaitForChild("ConsoleEvent")
-local ConsoleLog   = ReplicatedStorage:WaitForChild("ConsoleLog")
-local ConsoleBroadcast = ReplicatedStorage:WaitForChild("ConsoleBroadcast", 10)
-local Manifest     = ReplicatedStorage:WaitForChild("ConsoleManifest", 10)
+local ConsoleEvent = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("ConsoleEvent")
+local ConsoleLog   = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("ConsoleLog")
+local ConsoleBroadcast = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ConsoleBroadcast", 10)
+local Manifest     = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ConsoleManifest", 10)
 
 local BROADCAST_PREFIX = "!"
 local plr = Players.LocalPlayer

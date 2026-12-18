@@ -365,7 +365,7 @@ function Projectiles.Init()
 	started = true
 	RunService.RenderStepped:Connect(step)
 	task.spawn(function()
-		local remote = ReplicatedStorage:WaitForChild("ProjectileFX", 30)
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ProjectileFX", 30)
 		if remote then remote.OnClientEvent:Connect(onFX) end
 	end)
 end

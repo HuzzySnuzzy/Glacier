@@ -669,7 +669,7 @@ local holdingRemote = nil
 local told = nil
 local function tell(instance)
 	if instance == told then return end
-	holdingRemote = holdingRemote or ReplicatedStorage:FindFirstChild("UseHolding")
+	holdingRemote = holdingRemote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("UseHolding")
 	if holdingRemote then
 		if told then holdingRemote:FireServer(told, false) end
 		if instance then holdingRemote:FireServer(instance, true) end

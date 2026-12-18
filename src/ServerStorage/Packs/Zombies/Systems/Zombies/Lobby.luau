@@ -921,7 +921,7 @@ function Lobby.Start(ctx)
 	end
 
 	task.spawn(function()
-		remote = ReplicatedStorage:WaitForChild("ZombiesLobby", math.huge)
+		remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ZombiesLobby", math.huge)
 		remote.OnClientEvent:Connect(function(what, a, b)
 			if what == "state" and type(a) == "table" then
 				state = a

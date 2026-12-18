@@ -164,7 +164,7 @@ end
 function GunLevels.Init()
 	build()
 	task.spawn(function()
-		local remote = ReplicatedStorage:WaitForChild("WeaponXPUpdate", 60)
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("WeaponXPUpdate", 60)
 		if not remote then return end
 		remote.OnClientEvent:Connect(function(op, a, b, c)
 			if op == "all" and type(a) == "table" then

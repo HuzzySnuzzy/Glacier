@@ -15,11 +15,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 
-local FallDamage = ReplicatedStorage:FindFirstChild("FallDamage")
+local FallDamage = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("FallDamage")
 if not FallDamage then
 	FallDamage = Instance.new("RemoteEvent")
 	FallDamage.Name = "FallDamage"
-	FallDamage.Parent = ReplicatedStorage
+	FallDamage.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 -- One landing per player per this many seconds. A landing is a discrete event;

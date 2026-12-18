@@ -16,7 +16,9 @@ ItemRegistry, Classes, SoundKeys...); only `ReplicatedStorage.Glacier`, the
 front door, is at the top. Pack code that required one at the top
 (`ReplicatedStorage.Config`) asks the folder now:
 `require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))`.
-Weapon and item modules that are plain tables need no change.
+Weapon and item modules that are plain tables need no change. Remotes are in
+`ReplicatedStorage.GlacierRemotes`: make yours with `G.EnsureRemote(name)`
+and find them with `G.Remote(name)` (both use the folder).
 
 ## Where packs come from
 

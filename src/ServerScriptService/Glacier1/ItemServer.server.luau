@@ -63,7 +63,7 @@ local UseItem = ensureRemote("UseItem")
 -- WaitForChild here would either yield this whole script at startup or cache
 -- a nil for the session.
 local function animationRemote()
-	local found = ReplicatedStorage:FindFirstChild("AnimationSync")
+	local found = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("AnimationSync")
 	if not found then
 		warn("[ItemServer] AnimationSync is missing -- item animations will not play")
 	end

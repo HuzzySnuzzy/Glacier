@@ -71,7 +71,7 @@ local CHARGE_SLACK = 0.2
 local ShotFired = Instance.new("BindableEvent")
 
 -- Created by the main server script; we piggyback on it for history.
-local PuppetSync = ReplicatedStorage:WaitForChild("PuppetSync", 30)
+local PuppetSync = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("PuppetSync", 30)
 
 --=====================================================================
 -- TUNING
@@ -667,7 +667,7 @@ local function headshotSound(at, shooter)
 	local def = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys")).Defs.headshot
 	local puppet = G.PuppetOf(shooter)
 	local ear = puppet and puppet:GetPivot().Position
-	local remote = ReplicatedStorage:FindFirstChild("SoundFX")
+	local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("SoundFX")
 	if def and ear and remote and (ear - at).Magnitude > (def.range or 90) * 1.25 then
 		remote:FireClient(shooter, "shot", "headshot", ear, 1, 0.6)
 	end
@@ -676,7 +676,7 @@ end
 -- sv_debug_hitreg: a line to the shooter's console about their shot.
 local function hitlog(p, text)
 	if not Config.Values.sv_debug_hitreg or typeof(p) ~= "Instance" or not p:IsA("Player") then return end
-	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+	local log = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 	if log then log:FireClient(p, "[hitreg] " .. text, false) end
 end
 

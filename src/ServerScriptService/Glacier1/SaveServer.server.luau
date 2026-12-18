@@ -57,11 +57,12 @@ local WORLD_STORE = "GlacierWorlds"
 local JOB = (game.JobId ~= "" and game.JobId) or ("studio-" .. tostring(math.random(1, 1e9)))
 
 local function ensureRemote(name)
-	local e = ReplicatedStorage:FindFirstChild(name)
+	local folder = ReplicatedStorage:WaitForChild("GlacierRemotes")
+	local e = folder:FindFirstChild(name)
 	if not e then
 		e = Instance.new("BindableEvent")
 		e.Name = name
-		e.Parent = ReplicatedStorage
+		e.Parent = folder
 	end
 	return e
 end
@@ -239,7 +240,7 @@ local sessions = {}   -- [plr] = { data, loaded, held, savedAt, why }
 local function playerKey(plr) return "p_" .. plr.UserId end
 
 local function tell(plr, text)
-	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+	local log = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 	if log and plr.Parent then log:FireClient(plr, text, true) end
 end
 
@@ -512,11 +513,11 @@ end)
 -- sends it again on the next join. Only CLIENT cvars, never a cheat one, and
 -- bounded: a client can only ever write its own save, but not without limit.
 
-local SettingsSync = ReplicatedStorage:FindFirstChild("SettingsSync")
+local SettingsSync = ReplicatedStorage:WaitForChild("GlacierRemotes"):FindFirstChild("SettingsSync")
 if not SettingsSync then
 	SettingsSync = Instance.new("RemoteEvent")
 	SettingsSync.Name = "SettingsSync"
-	SettingsSync.Parent = ReplicatedStorage
+	SettingsSync.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 local MAX_CVARS, MAX_BINDS, MAX_STRING = 600, 400, 200

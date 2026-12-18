@@ -113,7 +113,7 @@ local function dropOwn()
 end
 
 local function tellServer(state)
-	remote = remote or ReplicatedStorage:FindFirstChild(REMOTE)
+	remote = remote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild(REMOTE)
 	if remote then remote:FireServer(state) end
 end
 

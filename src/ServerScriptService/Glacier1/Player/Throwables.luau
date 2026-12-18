@@ -49,7 +49,7 @@ local remoteCache = nil
 
 local function remote()
 	if remoteCache and remoteCache.Parent then return remoteCache end
-	remoteCache = ReplicatedStorage:FindFirstChild("NadeThrow")
+	remoteCache = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("NadeThrow")
 	return remoteCache
 end
 
@@ -350,7 +350,7 @@ function Throwables.Init()
 
 	-- Cooked too long: it went off in your hand.
 	task.spawn(function()
-		local r = ReplicatedStorage:WaitForChild("NadeThrow", 30)
+		local r = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("NadeThrow", 30)
 		if r then
 			remoteCache = r
 			r.OnClientEvent:Connect(function(what)

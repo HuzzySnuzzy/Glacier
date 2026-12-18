@@ -5,7 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local setPlayerDefaultLoadout = Instance.new("BindableEvent", ReplicatedStorage)
+local setPlayerDefaultLoadout = Instance.new("BindableEvent", ReplicatedStorage:WaitForChild("GlacierRemotes"))
 setPlayerDefaultLoadout.Name = "setPlayerDefaultLoadout"
 setPlayerDefaultLoadout.Event:Connect(function(plr, primary, secondary, melee)
 	local GT = plr:FindFirstChild("GT") if not GT then GT = Instance.new("Configuration", plr) GT.Name = "GT" end
@@ -17,7 +17,7 @@ setPlayerDefaultLoadout.Event:Connect(function(plr, primary, secondary, melee)
 	weapon_Melee.Value = melee
 end)
 
-local setPlayerSpawnReq = Instance.new("BindableEvent", ReplicatedStorage)
+local setPlayerSpawnReq = Instance.new("BindableEvent", ReplicatedStorage:WaitForChild("GlacierRemotes"))
 setPlayerSpawnReq.Name = "setPlayerSpawnReq"
 setPlayerSpawnReq.Event:Connect(function(plr, value)
 	local GT = plr:FindFirstChild("GT") if not GT then GT = Instance.new("Configuration", plr) GT.Name = "GT" end
@@ -27,7 +27,7 @@ end)
 
 -- Gun game progression. Lives on the Player (not the rawbody) so it survives
 -- death, and replicates to the client automatically for HUD use.
-local setPlayerGGLevel = Instance.new("BindableEvent", ReplicatedStorage)
+local setPlayerGGLevel = Instance.new("BindableEvent", ReplicatedStorage:WaitForChild("GlacierRemotes"))
 setPlayerGGLevel.Name = "setPlayerGGLevel"
 setPlayerGGLevel.Event:Connect(function(plr, value)
 	local GT = plr:FindFirstChild("GT") if not GT then GT = Instance.new("Configuration", plr) GT.Name = "GT" end
@@ -40,16 +40,16 @@ end)
 --==========================================================
 
 -- Server -> client. Arg is a bool: show or hide the join panel.
-local showJoinUI = ReplicatedStorage:FindFirstChild("ShowJoinUI")
+local showJoinUI = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ShowJoinUI")
 if not showJoinUI then
-	showJoinUI = Instance.new("RemoteEvent", ReplicatedStorage)
+	showJoinUI = Instance.new("RemoteEvent", ReplicatedStorage:WaitForChild("GlacierRemotes"))
 	showJoinUI.Name = "ShowJoinUI"
 end
 
 -- Client -> server. No payload; the sender is the payload. Never trust this
 -- for anything beyond "player pressed the button" - the gamemode validates.
-local requestSpawn = ReplicatedStorage:FindFirstChild("RequestSpawn")
+local requestSpawn = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("RequestSpawn")
 if not requestSpawn then
-	requestSpawn = Instance.new("RemoteEvent", ReplicatedStorage)
+	requestSpawn = Instance.new("RemoteEvent", ReplicatedStorage:WaitForChild("GlacierRemotes"))
 	requestSpawn.Name = "RequestSpawn"
 end

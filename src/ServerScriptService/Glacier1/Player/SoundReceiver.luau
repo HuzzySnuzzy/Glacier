@@ -3,7 +3,7 @@ local sndR = {}
 
 function sndR.Init()
 	print("Started")
-	local SoundReceiverEvent = game.ReplicatedStorage:WaitForChild("SoundReceiver")
+	local SoundReceiverEvent = game.ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("SoundReceiver")
 	SoundReceiverEvent.OnClientEvent:Connect(function(pos,id)
 		local loc = Instance.new("Part")
 		loc.CanCollide = false loc.Anchored = true loc.CanQuery = false loc.CanTouch = false

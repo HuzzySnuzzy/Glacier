@@ -761,7 +761,7 @@ function Chat.Init()
 
 	-- The game's own lines, from the server (Glacier.ChatSystem).
 	task.spawn(function()
-		local remote = ReplicatedStorage:WaitForChild("GlacierChat", 60)
+		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("GlacierChat", 60)
 		if not remote then return end
 		remote.OnClientEvent:Connect(function(text, isError)
 			if type(text) == "string" then Chat.System(text, isError == true) end

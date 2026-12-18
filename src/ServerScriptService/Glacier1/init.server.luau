@@ -16,7 +16,7 @@ script.Parent = game.ServerScriptService
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local FCVAR = Config.FCVAR
 
-local OnPlayerJoined = Instance.new("BindableEvent", ReplicatedStorage)
+local OnPlayerJoined = Instance.new("BindableEvent", ReplicatedStorage:WaitForChild("GlacierRemotes"))
 OnPlayerJoined.Name = "OnPlayerJoined"
 
 Players.PlayerAdded:Connect(function(plr)
@@ -69,20 +69,20 @@ end)
 
 -- Find-or-create: PlayerLifecycleServer also uses ConsoleLog, and start order
 -- between the two scripts isn't guaranteed.
-local ConsoleLog = ReplicatedStorage:FindFirstChild("ConsoleLog")
+local ConsoleLog = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 if not ConsoleLog then
 	ConsoleLog = Instance.new("RemoteEvent")
 	ConsoleLog.Name = "ConsoleLog"
-	ConsoleLog.Parent = ReplicatedStorage
+	ConsoleLog.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 
 local SoundReceiver = Instance.new("RemoteEvent")
 SoundReceiver.Name = "SoundReceiver"
-SoundReceiver.Parent = ReplicatedStorage
+SoundReceiver.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 local PuppetSyncEvent = Instance.new("UnreliableRemoteEvent")
 PuppetSyncEvent.Name = "PuppetSync"
-PuppetSyncEvent.Parent = ReplicatedStorage
+PuppetSyncEvent.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 PuppetSyncEvent.OnServerEvent:Connect(function(plr, packet)
 	local ID = plr.UserId
@@ -102,7 +102,7 @@ end)
 
 local AnimationSyncEvent = Instance.new("RemoteEvent")
 AnimationSyncEvent.Name = "AnimationSync"
-AnimationSyncEvent.Parent = ReplicatedStorage
+AnimationSyncEvent.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 AnimationSyncEvent.OnServerEvent:Connect(function(plr, packet)
 	if type(packet) ~= "table" then return end
@@ -120,11 +120,11 @@ end)
 -- The client applies with forceOverride, because the server is authoritative
 -- and the client's own permission checks would reject REPLICATED/CHEAT writes.
 
-local ConfigSync = ReplicatedStorage:FindFirstChild("ConfigSync")
+local ConfigSync = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConfigSync")
 if not ConfigSync then
 	ConfigSync = Instance.new("RemoteEvent")
 	ConfigSync.Name = "ConfigSync"
-	ConfigSync.Parent = ReplicatedStorage
+	ConfigSync.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
 -- Force-push a console line to every client. Distinct from ConfigSync, which
 -- only carries REPLICATED/CHEAT cvars: this carries whatever an admin typed,
@@ -132,7 +132,7 @@ end
 -- applies it with forceOverride.
 local ConsoleBroadcast = Instance.new("RemoteEvent")
 ConsoleBroadcast.Name = "ConsoleBroadcast"
-ConsoleBroadcast.Parent = ReplicatedStorage
+ConsoleBroadcast.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 -- Pure-CLIENT cvars (crosshair, viewmodel, bob) stay local; stomping those
 -- would wipe a player's personal settings every time the server touched one.
 local function shouldReplicate(key)
@@ -162,13 +162,13 @@ end)
 Players.PlayerRemoving:Connect(function(plr) lastPull[plr] = nil end)
 
 -- Server-to-server cvar writes. Any other server script can do
---   ReplicatedStorage.ConfigSet:Fire("mp_freezetime", 3)
+--   ReplicatedStorage.GlacierRemotes.ConfigSet:Fire("mp_freezetime", 3)
 -- and it replicates to everyone via OnServerVarChanged above. Safe to leave in
 -- ReplicatedStorage: BindableEvents never cross the network boundary, so a
 -- client firing this only reaches client-side listeners (there are none).
 local ConfigSet = Instance.new("BindableEvent")
 ConfigSet.Name = "ConfigSet"
-ConfigSet.Parent = ReplicatedStorage
+ConfigSet.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 ConfigSet.Event:Connect(function(key, value)
 	if type(key) ~= "string" then
@@ -181,7 +181,7 @@ end)
 -- Same idea for full command lines: ConfigExec:Fire("loadmap dust2")
 local ConfigExec = Instance.new("BindableEvent")
 ConfigExec.Name = "ConfigExec"
-ConfigExec.Parent = ReplicatedStorage
+ConfigExec.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 ConfigExec.Event:Connect(function(line)
 	if type(line) ~= "string" then return end
@@ -194,7 +194,7 @@ end)
 
 local ConsoleEvent = Instance.new("RemoteEvent")
 ConsoleEvent.Name = "ConsoleEvent"
-ConsoleEvent.Parent = ReplicatedStorage
+ConsoleEvent.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 -- THE DEVELOPERS: admins in every server, on every host's world. They still
 -- have to type `admin` to turn it on (ADMIN IS OPT-IN, below).
@@ -415,7 +415,7 @@ local function say(ctx, text)
 end
 
 local function tellPlayer(plr, text)
-	local log = ReplicatedStorage:FindFirstChild("ConsoleLog")
+	local log = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ConsoleLog")
 	if log and plr.Parent then log:FireClient(plr, text, false) end
 end
 
@@ -625,7 +625,7 @@ end)
 
 local EquipWeaponEvent = Instance.new("RemoteEvent")
 EquipWeaponEvent.Name = "EquipWeaponEvent"
-EquipWeaponEvent.Parent = ReplicatedStorage
+EquipWeaponEvent.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
 EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	local character = workspace:FindFirstChild(player.UserId .. "RawBody")
