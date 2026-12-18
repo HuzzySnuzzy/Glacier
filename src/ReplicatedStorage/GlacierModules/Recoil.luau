@@ -56,6 +56,8 @@ export type Cfg = {
 	viewRatio: number,     -- weapon_recoil_view_ratio       (presentational only)
 	adsScale: number,      -- weapon_recoil_ads_scale        (pattern while aimed / scoped)
 	adsKick: number,       -- weapon_recoil_ads_kick         (first-shot view kick while aimed)
+	moveSpread: number,    -- weapon_spread_move_scale       (hip spread from moving)
+	adsSpread: number,     -- weapon_spread_ads_scale        (all spread while aimed / scoped)
 }
 
 --------------------------------------------------------------------------------
@@ -108,6 +110,8 @@ function Recoil.readCfg(Config: any): Cfg
 		viewRatio     = v.weapon_recoil_view_ratio or 0.5,
 		adsScale      = v.weapon_recoil_ads_scale or 0.35,
 		adsKick       = v.weapon_recoil_ads_kick or 0.35,
+		moveSpread    = v.weapon_spread_move_scale or 0.5,
+		adsSpread     = v.weapon_spread_ads_scale or 0.5,
 	}
 end
 
@@ -264,7 +268,10 @@ end
 -- shot is aimed. Then it goes ON THE SIGHTS standing -- the gun's own spread
 -- and the bloom of firing times aimed.spread (0 by default) -- and moving
 -- and jumping still throw it (times aimed.moveSpread, 1 by default).
-function Recoil.inaccuracy(s: State, weapon: any, speed: number, grounded: boolean, ducked: boolean, aimed: any?): number
+-- cfg (Recoil.readCfg): aimed, all of it times weapon_spread_ads_scale;
+-- from the hip, the part from moving times weapon_spread_move_scale. Both
+-- sides pass the same, so the server rolls the same cone.
+function Recoil.inaccuracy(s: State, weapon: any, speed: number, grounded: boolean, ducked: boolean, aimed: any?, cfg: Cfg?): number
 	local acc = weapon.accuracy
 	local moveFrac = math.clamp(speed / (acc.maxSpeed or 16), 0, 1)
 	if aimed then
@@ -272,11 +279,11 @@ function Recoil.inaccuracy(s: State, weapon: any, speed: number, grounded: boole
 		local thrown = acc.moving * moveFrac * moveFrac + (grounded and 0 or (acc.air or 0))
 		local inacc = still + thrown * (tonumber(aimed.moveSpread) or 1)
 		if grounded and ducked then inacc *= (acc.crouchMul or 1) end
-		return inacc
+		return inacc * (cfg and cfg.adsSpread or 1)
 	end
 	local inacc = acc.base + s.accuracy
 
-	inacc += acc.moving * moveFrac * moveFrac
+	inacc += acc.moving * moveFrac * moveFrac * (cfg and cfg.moveSpread or 1)
 
 	if not grounded then
 		inacc += acc.air

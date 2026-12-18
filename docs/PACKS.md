@@ -267,6 +267,10 @@ pattern (`weapon_recoil_ads_scale`, 0.35) and of the first-shot kick
 way. A gun can set its own: `recoil.adsScale = 0.5`, `recoil.adsKick = 0.2`
 (1 is as from the hip).
 
+**Spread** is halved twice over: from the hip, the part that walking adds
+(`weapon_spread_move_scale`, 0.5), and aimed or scoped, all of it
+(`weapon_spread_ads_scale`, 0.5). The server rolls the same cone.
+
 **Animation and sound ids:** the Weapons tab's **Animations & sounds**
 lists the module's `viewmodelAnims` and `sounds`, a row each: paste an id
 (a number, `rbxassetid://...`, or a link) and press Enter -- only that id

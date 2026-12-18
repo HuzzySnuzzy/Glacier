@@ -1617,7 +1617,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	if PlayerMods.On(p, "NoRecoil") then punch = Vector2.zero end
 
 	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
-	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched, WeaponScope.Aimed(s, scopedNow))
+	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched, WeaponScope.Aimed(s, scopedNow), cfg)
 		* WeaponScope.SpreadScale(s, scopedNow)
 	if PlayerMods.On(p, "NoSpread") then inacc = 0 end
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)

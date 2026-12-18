@@ -726,7 +726,7 @@ local function drawDirt(view, lights)
 			place(d.s, d.x * view.X, d.y * view.Y, h * d.aspect, h, d.turn)
 		end
 	end
-	local scale = math.max(Config.r_lensdirt_scale or 1, 0)
+	local scale = math.max(Config.r_lensdirt_scale or 0.6, 0)
 	local reach = view.Y * 0.42
 	local any = false
 	for _, d in ipairs(dirt.spots) do
@@ -739,7 +739,7 @@ local function drawDirt(view, lights)
 			g += l.color.G * k
 			b += l.color.B * k
 		end
-		local opacity = math.clamp(lit * 0.22 * d.weight * scale, 0, 0.45)
+		local opacity = math.clamp(lit * 0.22 * d.weight * scale, 0, 0.35)
 		if opacity > 0.004 then
 			any = true
 			d.s.paint(Color3.new(r / lit, g / lit, b / lit):Lerp(WHITE, 0.35), opacity)
@@ -761,7 +761,7 @@ end
 -- you, or off). Its occlusion is one ray along its direction.
 local function skyLight(src, cam, camPos, view, now, rayBudget)
 	local which = src.sky
-	local scale = which == "sun" and (Config.r_sun_scale or 1) or (Config.r_moon_scale or 0.35)
+	local scale = which == "sun" and (Config.r_sun_scale or 0.7) or (Config.r_moon_scale or 0.25)
 	if (tonumber(scale) or 0) <= 0 then return nil, rayBudget end
 	local ok, dir = pcall(function()
 		return which == "sun" and Lighting:GetSunDirection() or Lighting:GetMoonDirection()
@@ -894,8 +894,8 @@ function Flares.Update(dt)
 
 	table.sort(candidates, byStrength)
 
-	local glareScale = math.max(Config.r_glare_scale or 1, 0)
-	local flareScale = math.max(Config.r_flare_scale or 1, 0)
+	local glareScale = math.max(Config.r_glare_scale or 0.7, 0)
+	local flareScale = math.max(Config.r_flare_scale or 0.7, 0)
 	local veilAmount, veilR, veilG, veilB = 0, 0, 0, 0
 	local dirtOn = Config.r_lensdirt ~= false
 	local dirtLights = {}
@@ -940,7 +940,7 @@ function Flares.Update(dt)
 	if veilAmount > 0.001 then
 		veil.BackgroundColor3 = Color3.new(veilR / veilAmount, veilG / veilAmount, veilB / veilAmount)
 			:Lerp(WHITE, 0.5)
-		veil.BackgroundTransparency = 1 - math.clamp(veilAmount * 0.12, 0, 0.3)
+		veil.BackgroundTransparency = 1 - math.clamp(veilAmount * 0.09, 0, 0.2)
 	else
 		veil.BackgroundTransparency = 1
 	end

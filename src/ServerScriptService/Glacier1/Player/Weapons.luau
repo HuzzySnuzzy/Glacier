@@ -292,7 +292,7 @@ function Weapons.PreRender()
 	-- Crosshair gap shows the authoritative cone, so what the player sees is
 	-- what the server will actually roll against.
 	State.spreadDegrees = PlayerMods.On(Players.LocalPlayer, "NoSpread") and 0 or math.deg(Recoil.inaccuracy(st, s,
-		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching, Scope.Aimed(s)) * Scope.SpreadScale(s))
+		Visuals.lastSpeed or 0, State.isGrounded, State.isCrouching, Scope.Aimed(s), cfg) * Scope.SpreadScale(s))
 end
 
 --=====================================================================
@@ -392,7 +392,7 @@ local function fire(s, charge)
 	-- In or out of a scope (Player/Scope): its spread, as the server rolls it.
 	local moveSpeed = Visuals.lastSpeed or 0
 	local inacc = Recoil.inaccuracy(st, s,
-		moveSpeed, State.isGrounded, State.isCrouching, aimed) * Scope.SpreadScale(s)
+		moveSpeed, State.isGrounded, State.isCrouching, aimed, cfg) * Scope.SpreadScale(s)
 	if PlayerMods.On(Players.LocalPlayer, "NoSpread") then inacc = 0 end
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
