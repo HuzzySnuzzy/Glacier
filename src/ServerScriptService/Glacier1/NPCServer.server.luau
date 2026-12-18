@@ -1075,8 +1075,11 @@ local function radiusOf(npc)
 end
 
 -- Off the others near it: added to where it wants to go.
+-- (A behaviour's ai:Tune: crowd = how much of the gap, 0..1 -- a horde
+-- hunting packs shoulder to shoulder; at a window it queues at full room.)
 local function crowdPush(npc, desired)
-	local gap = tonumber(Config.Values.sv_npc_crowd) or 1.2
+	local tune = npc.tune
+	local gap = (tonumber(Config.Values.sv_npc_crowd) or 1.2) * (tune and tonumber(tune.crowd) or 1)
 	if gap <= 0 then return desired end
 	local radius = radiusOf(npc)
 	local push = Vector3.zero
@@ -1095,7 +1098,7 @@ local function crowdPush(npc, desired)
 	end
 	if push.Magnitude < 1e-3 then return desired end
 	local pace = math.max(npc.moveSpeed or 0, 4)
-	local out = desired + push * pace * 1.5
+	local out = desired + push * pace * 1.5 * (tune and tonumber(tune.push) or 1)
 	if out.Magnitude > pace then out = out.Unit * pace end
 	return out
 end
@@ -1648,6 +1651,7 @@ local function followPath(npc, now)
 	-- a straight stretch, never at the end or a jump, and only where it can
 	-- walk to that point (worked out once per point it heads for).
 	local spread = math.clamp(tonumber(Config.Values.sv_npc_flock_spread) or 0, 0, 1.3)
+		* (npc.tune and tonumber(npc.tune.lane) or 1)   -- (ai:Tune: a single-file train)
 	if spread > 0 and not npc.direct and wp.Action == Enum.PathWaypointAction.Walk and npc.wp < #wps then
 		if npc.laneWp ~= wp then
 			npc.laneWp, npc.laneAt = wp, nil
@@ -2317,8 +2321,11 @@ local function think(npc, now, dt)
 	elseif npc.state == "chase" then
 		npc.moveSpeed = npc.runSpeed
 		local feet = chaseFeet(npc.target) or (npc.lastSeenPos - Vector3.new(0, 4.5, 0))
-		-- Close in on melee: its own place round them.
-		if not npc.stats and (feet - npc.pos).Magnitude < 12 then feet = slotAround(npc, feet) end
+		-- Close in on melee: its own place round them -- so a crowd wraps
+		-- round you rather than queueing behind one leader. Further out,
+		-- straight at you (ai:Tune's slotRange, 12 studs by default).
+		local slotRange = npc.tune and tonumber(npc.tune.slotRange) or 12
+		if not npc.stats and (feet - npc.pos).Magnitude < slotRange then feet = slotAround(npc, feet) end
 		travelTo(npc, feet, now)
 	elseif npc.state == "stranded" then
 		local st = npc.stranded
@@ -2875,6 +2882,13 @@ function AI:SetAct(name)
 	self.model:SetAttribute("PoseAct", name)
 end
 function AI:Act() return self.model:GetAttribute("PoseAct") end
+-- How it moves among others, nil for the defaults: { crowd = share of
+-- sv_npc_crowd's gap (0..1), push = how hard it is shoved off them (1),
+-- lane = share of sv_npc_flock_spread (0: single file), slotRange = studs
+-- from its target at which it heads for its own spot round them (12) }.
+function AI:Tune(t)
+	self.npc.tune = type(t) == "table" and t or nil
+end
 -- A beat within the act: "PoseActBeat" (a pull), "PoseActSwipe" (a swipe).
 function AI:Beat(which)
 	self.model:SetAttribute(which or "PoseActBeat", workspace:GetServerTimeNow())

@@ -712,6 +712,13 @@ back when stuck) is the pack's own zombie behaviour,
 `Behaviors/Zombie.luau`. Edit it there. Dev Tools' NPCs tab opens it from
 any zombie kind (Behaviour). docs/NPC.md, Behaviours, has what it can call.
 
+Once in and hunting, zombies move as a train: one shared route in single
+file, shoulder to shoulder (a light nudge apart instead of the window
+queue's room), straight at you from range, fanning out round you inside 14
+studs (`HUNT_TUNE` at the top of the behaviour). A zombie counts as in only
+once its climb over the sill has finished, and boards come off only from
+outside a window.
+
 A window is a gap the zombies come in by, with boards across it (six,
 unless set otherwise). Every zombie has its own window: it walks there from
 its spawn, stands outside tearing a board off every second or so, and only

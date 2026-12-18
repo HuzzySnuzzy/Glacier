@@ -450,6 +450,7 @@ errors is warned about once and the engine's mind carries on.
 | `ai:Vault(to, via, seconds)`, `ai:Moving()` | over a sill or a gap; true mid-climb |
 | `ai:Swing()`, `ai:Stunned()`, `ai:Stranded()`, `ai:Despawn()` | its melee animation; stunned or flung; seconds stood lost; gone |
 | `ai:SetAct("Tear")`, `ai:Act()`, `ai:Beat("PoseActBeat")` | a pose act on every screen (Tear, Climb...) and a beat within it |
+| `ai:Tune({ crowd, push, lane, slotRange })`, `ai:Tune(nil)` | how it moves among others: share of `sv_npc_crowd`'s gap, how hard it is shoved apart, share of `sv_npc_flock_spread` (0 = single file), studs from its target at which it heads for its own spot round them (12); nil = the defaults |
 
 **Dev Tools:** each kind in the NPCs tab has a **Behaviour** button. It
 opens the behaviour the kind runs, or (**Add behaviour**) makes one from a

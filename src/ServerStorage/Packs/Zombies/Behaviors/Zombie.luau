@@ -42,6 +42,11 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 
 local Zombie = {}
 
+-- HUNTING, A TRAIN: on the same route in single file, shoulder to shoulder
+-- (a light nudge apart, not the window queue's room), straight at you from
+-- range and fanning out round you inside 14 studs (ai:Tune: NPC.md).
+local HUNT_TUNE = { crowd = 0.25, push = 0.5, lane = 0.15, slotRange = 14 }
+
 -- Where it is, flat, from a window's outside.
 local function flatFrom(at, w)
 	return Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z).Magnitude
@@ -57,7 +62,9 @@ end
 local function pullBoards(ai, z, world, now, at)
 	if ai:Stunned() then return end
 	for _, w in pairs(world.Windows()) do
-		if w.up > 0 and now >= w.nextTear and flatFrom(at, w) < 4.5 and math.abs(at.Y - w.outside.Y) < 8 then
+		-- (From outside only: one inside walking past can't reach through.)
+		if w.up > 0 and now >= w.nextTear and flatFrom(at, w) < 4.5 and math.abs(at.Y - w.outside.Y) < 8
+			and (at - w.part.Position):Dot(w.out) > 0.3 then
 			ai:Beat("PoseActBeat")
 			w.nextTear = now + 1 + math.random() * 0.5
 			GameClock.Delay(0.3, function()
@@ -181,6 +188,7 @@ local function atTheWindow(ai, z, world, now, at)
 				z.stepping = nil
 				-- Over the sill (the engine poses the climb: BodyPose).
 				ai:Vault(w.inside, w.sill, 1.6)
+				z.climbDoneAt = now + 1.7
 			elseif not z.stepping or now - z.stepping > (free and 1 or 3) then
 				-- Clear now, but it's back in the queue: up to the gap first.
 				z.stepping = now
@@ -188,8 +196,8 @@ local function atTheWindow(ai, z, world, now, at)
 			end
 		end
 	end
-	if z.phase == "in" then
-		-- Over and down: its own mind from here.
+	if z.phase == "in" and now >= (z.climbDoneAt or 0) and not ai:Moving() then
+		-- Over and down (the climb finished): its own mind from here.
 		z.phase = "hunt"
 	end
 	return true
@@ -261,6 +269,13 @@ function Zombie.Think(ai, now)
 	-- than roars (world.Growl holds the rest back).
 	if now >= (z.growlAt or 0) and world.Growl(at + Vector3.new(0, 4, 0)) then
 		z.growlAt = now + 5 + math.random() * 6
+	end
+
+	-- Packed tight once hunting; full room while queueing at a window.
+	local hunting = z.phase == "hunt"
+	if z.tight ~= hunting then
+		z.tight = hunting
+		ai:Tune(hunting and HUNT_TUNE or nil)
 	end
 
 	pullBoards(ai, z, world, now, at)
