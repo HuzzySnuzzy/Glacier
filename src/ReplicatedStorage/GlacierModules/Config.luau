@@ -578,9 +578,9 @@ Define("cl_punchDamping", 9, FCVAR.CLIENT)
 -- VIEWMODEL
 --=====================================================================
 
-Define("viewmodel_offset_x", 0, FCVAR.CLIENT)
-Define("viewmodel_offset_y", -1.62, FCVAR.CLIENT)
-Define("viewmodel_offset_z", 0, FCVAR.CLIENT)
+Define("viewmodel_offset_x", -0.8, FCVAR.CLIENT)
+Define("viewmodel_offset_y", -1.5, FCVAR.CLIENT)
+Define("viewmodel_offset_z", 0.25, FCVAR.CLIENT)
 Define("vm_pitch", 0, FCVAR.CLIENT)
 Define("vm_yaw", 0, FCVAR.CLIENT)
 Define("vm_roll", 0, FCVAR.CLIENT)

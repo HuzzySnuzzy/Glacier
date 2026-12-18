@@ -2013,9 +2013,9 @@ local function updateViewmodel(viewPunch, deltaTime)
 	end
 
 	local offset = CFrame.new(
-		Config.viewmodel_offset_x or 0,
+		Config.viewmodel_offset_x or -0.8,
 		Config.viewmodel_offset_y or -1.5,
-		Config.viewmodel_offset_z or 0
+		Config.viewmodel_offset_z or 0.25
 	) * CFrame.Angles(
 		math.rad(Config.vm_pitch or 0),
 		math.rad(Config.vm_yaw or 0),
@@ -2684,7 +2684,7 @@ function Visuals.Update(deltaTime)
 		-- person (or dead) its arms are put away.
 		local firstPerson = not State.isThirdPerson and not State.dead and State.playerBody ~= nil
 		guard("knife", Knife.Place, firstPerson and cam.CFrame * CFrame.new(
-			Config.viewmodel_offset_x or 0, Config.viewmodel_offset_y or -1.5, Config.viewmodel_offset_z or 0) or nil)
+			Config.viewmodel_offset_x or -0.8, Config.viewmodel_offset_y or -1.5, Config.viewmodel_offset_z or 0.25) or nil)
 		-- The draw delay is set when the viewmodel takes a weapon out. With
 		-- no viewmodel to do it, it is set here, or hiding the viewmodel
 		-- would be a way to skip it.
