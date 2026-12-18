@@ -460,6 +460,15 @@ blue streak and wide ghosts, `soft` for a lamp that should not dazzle),
 `GlareSize`, `GlareRays = false`. Players turn them down with `r_glare`,
 `r_flare` and their `_scale`s.
 
+**The sun and the moon** glare too, with no tag: the sun with rays,
+a streak and lens flares, the moon with a soft glow. Each shows where
+Lighting puts it while it is up, fades at the horizon and through haze and
+cloud, and is hidden by whatever is in the way (`r_sun_flare`,
+`r_sun_scale`, `r_moon_scale`). **Lens dirt** (`r_lensdirt`,
+`r_lensdirt_scale`) is specks, blotches and smears on the lens that stay
+invisible until a bright light or the sun is in view. Then the ones near it
+light up in its colour, so the dirt follows the light across the screen.
+
 They draw best with their pictures. `assets/flares` has them (made by
 `tools/make_flare_textures.py`): upload them (View > Asset Manager > Bulk
 Import), copy each one's asset ID, and paste them into

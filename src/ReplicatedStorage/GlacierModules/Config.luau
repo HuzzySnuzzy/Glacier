@@ -857,6 +857,11 @@ Define("r_flare", true, FCVAR.CLIENT)            -- lens ghosts across the scree
 Define("r_glare_scale", 1, FCVAR.CLIENT)         -- x the light's Brightness
 Define("r_flare_scale", 1, FCVAR.CLIENT)         -- x the light's Brightness
 Define("r_glare_distance", 150, FCVAR.CLIENT)    -- studs at which a light's effect has halved
+Define("r_sun_flare", true, FCVAR.CLIENT)        -- the sun and moon glare and flare (Player/Flares)
+Define("r_sun_scale", 1, FCVAR.CLIENT)           -- how bright the sun's
+Define("r_moon_scale", 0.35, FCVAR.CLIENT)       -- how bright the moon's
+Define("r_lensdirt", true, FCVAR.CLIENT)         -- dirt on the lens, lit by bright lights in view
+Define("r_lensdirt_scale", 1, FCVAR.CLIENT)      -- how strongly it lights up
 
 --=====================================================================
 -- HURT, BLOOD, HEAT, OUTLINES  (Player/LowHealth, Player/Gore, Player/Outlines)

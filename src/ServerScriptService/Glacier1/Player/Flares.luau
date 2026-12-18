@@ -32,12 +32,23 @@
 -- blinks. See-through parts let it through, dimmed by how solid they are:
 -- glass dims a glare, a wall stops it.
 --
+-- THE SUN AND THE MOON glare and flare too, with no tag: where Lighting puts
+-- them, while they are up, fading at the horizon and through haze and cloud,
+-- hidden by whatever is in the way (r_sun_flare; r_sun_scale, r_moon_scale).
+-- The moon only glows, softly.
+--
+-- LENS DIRT (r_lensdirt): specks and smears on the lens, invisible until a
+-- bright light is in view -- then the ones near it light up in its colour,
+-- brighter the nearer and the brighter it is, so the dirt follows the light
+-- across the screen.
+--
 -- DRAWN in 2D on a ScreenGui under the HUD, with the pictures in
 -- ReplicatedStorage.GlacierModules.FlareImages (upload assets/flares and paste the ids).
 -- Any picture not set is built from plain shapes instead -- stacked soft
 -- discs, tapered bars, stroked rings -- so it always works.
 
 local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
@@ -81,6 +92,17 @@ local WHITE = Color3.new(1, 1, 1)
 
 local sources = {}   -- [tagged Instance] = source
 local gui, veil
+
+-- THE SUN AND THE MOON: sources with no instance (src.sky), always there.
+local SKY = {
+	sun = { sky = "sun", vis = 0, target = 0, nextCheck = 0, glare = true, flare = true,
+		attrs = { GlareSize = 1.35 } },
+	moon = { sky = "moon", vis = 0, target = 0, nextCheck = 0, glare = true, flare = false,
+		attrs = { FlareStyle = "soft", GlareSize = 0.7, GlareRays = false } },
+}
+local SUN_COLOUR = Color3.fromRGB(255, 238, 205)
+local SUNSET_COLOUR = Color3.fromRGB(255, 165, 95)
+local MOON_COLOUR = Color3.fromRGB(190, 210, 255)
 local frameId = 0
 
 --=====================================================================
@@ -526,6 +548,10 @@ local function ensureGui()
 	for _, src in pairs(sources) do
 		src.glareGui, src.flareGui = nil, nil
 	end
+	for _, src in pairs(SKY) do
+		src.glareGui, src.flareGui = nil, nil
+	end
+	dirt = nil
 
 	gui = Instance.new("ScreenGui")
 	gui.Name = "GlacierFlares"
@@ -580,6 +606,7 @@ end
 
 -- What a light asks for of itself: on the tagged thing, else on its light.
 local function attr(src, name)
+	if src.sky then return src.attrs[name] end
 	local v = src.inst:GetAttribute(name)
 	if v == nil and src.light then v = src.light:GetAttribute(name) end
 	return v
@@ -652,9 +679,127 @@ local function drawFlare(src, view, center, intensity, centered)
 	f.root.Visible = true
 end
 
+--=====================================================================
+-- LENS DIRT
+--=====================================================================
+-- Specks, blotches and a few smears, laid out once (the same every time:
+-- seeded), each a soft disc. Lit per frame by the lights drawn this frame.
+
+local DIRT_SEED = 7413
+local dirt = nil        -- { root, spots = { { s, x, y, size, aspect, turn, weight } } }
+local dirtView = nil
+
+local function buildDirt()
+	if dirt then dirt.root:Destroy() end
+	local root = Instance.new("Frame")
+	root.Name = "LensDirt"
+	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromScale(1, 1)
+	root.ZIndex = 6   -- in front of the glare: it is on the lens
+	root.Parent = gui
+	local rng = Random.new(DIRT_SEED)
+	local spots = {}
+	local function spot(size, aspect, weight)
+		local s = sprite(root, "glow", 6)
+		table.insert(spots, { s = s, x = rng:NextNumber(0.03, 0.97), y = rng:NextNumber(0.04, 0.96),
+			size = size, aspect = aspect, turn = rng:NextNumber(0, 180), weight = weight })
+	end
+	for _ = 1, 10 do spot(rng:NextNumber(0.10, 0.24), rng:NextNumber(0.8, 1.3), 0.5) end   -- blotches
+	for _ = 1, 4 do spot(rng:NextNumber(0.14, 0.30), rng:NextNumber(2.5, 4.5), 0.35) end   -- smears
+	for _ = 1, 34 do spot(rng:NextNumber(0.012, 0.035), 1, 1.0) end                        -- specks
+	dirt = { root = root, spots = spots }
+	dirtView = nil
+end
+
+local function hideDirt()
+	if dirt then dirt.root.Visible = false end
+end
+
+-- lights: { screen = Vector2, amount = number, color = Color3 }
+local function drawDirt(view, lights)
+	if not (dirt and dirt.root.Parent) then buildDirt() end
+	if dirtView ~= view then
+		dirtView = view
+		for _, d in ipairs(dirt.spots) do
+			local h = view.Y * d.size
+			place(d.s, d.x * view.X, d.y * view.Y, h * d.aspect, h, d.turn)
+		end
+	end
+	local scale = math.max(Config.r_lensdirt_scale or 1, 0)
+	local reach = view.Y * 0.42
+	local any = false
+	for _, d in ipairs(dirt.spots) do
+		local at = Vector2.new(d.x * view.X, d.y * view.Y)
+		local lit, r, g, b = 0, 0, 0, 0
+		for _, l in ipairs(lights) do
+			local k = l.amount * math.exp(-((at - l.screen).Magnitude / reach) ^ 2)
+			lit += k
+			r += l.color.R * k
+			g += l.color.G * k
+			b += l.color.B * k
+		end
+		local opacity = math.clamp(lit * 0.22 * d.weight * scale, 0, 0.45)
+		if opacity > 0.004 then
+			any = true
+			d.s.paint(Color3.new(r / lit, g / lit, b / lit):Lerp(WHITE, 0.35), opacity)
+		else
+			d.s.paint(WHITE, 0)
+		end
+	end
+	dirt.root.Visible = any
+end
+
 local function hideAll()
 	for _, src in pairs(sources) do hideSource(src) end
+	for _, src in pairs(SKY) do hideSource(src) end
+	hideDirt()
 	if veil then veil.BackgroundTransparency = 1 end
+end
+
+-- WHERE THE SUN OR MOON IS on screen and how bright, or nil (down, behind
+-- you, or off). Its occlusion is one ray along its direction.
+local function skyLight(src, cam, camPos, view, now, rayBudget)
+	local which = src.sky
+	local scale = which == "sun" and (Config.r_sun_scale or 1) or (Config.r_moon_scale or 0.35)
+	if (tonumber(scale) or 0) <= 0 then return nil, rayBudget end
+	local ok, dir = pcall(function()
+		return which == "sun" and Lighting:GetSunDirection() or Lighting:GetMoonDirection()
+	end)
+	if not ok or typeof(dir) ~= "Vector3" or dir.Magnitude < 0.5 then return nil, rayBudget end
+	dir = dir.Unit
+	-- Up, and fading in from the horizon.
+	local up = math.clamp((dir.Y + 0.02) / 0.14, 0, 1)
+	if up <= 0 then return nil, rayBudget end
+	local sp, onScreen = cam:WorldToViewportPoint(camPos + dir * 5000)
+	if not onScreen or sp.Z <= 0 then return nil, rayBudget end
+	if now >= src.nextCheck and rayBudget > 0 then
+		rayBudget -= 1
+		src.nextCheck = now + CHECK_INTERVAL
+		local hit = Workspace:Raycast(camPos, dir * 3000, rayParams)
+		if hit then
+			local through = math.clamp(hit.Instance.Transparency, 0, 1)
+			src.target = through >= 0.95 and 1 or through * 0.5
+		else
+			src.target = 1
+		end
+	end
+	-- Haze and cloud take the edge off it.
+	local clear = 1
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then clear *= 1 - math.clamp(atmosphere.Density, 0, 1) * 0.6 - math.clamp(atmosphere.Haze / 10, 0, 1) * 0.3 end
+	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds and clouds.Enabled then clear *= 1 - math.clamp(clouds.Cover, 0, 1) * 0.7 end
+	local base
+	if which == "sun" then
+		base = math.clamp(Lighting.Brightness / 2, 0.35, 1.6)
+		src.color = SUNSET_COLOUR:Lerp(SUN_COLOUR, math.clamp(dir.Y / 0.35, 0, 1))
+	else
+		base = 0.6
+		src.color = MOON_COLOUR
+	end
+	src.screen = Vector2.new(sp.X, sp.Y)
+	src.base = base * up * math.max(clear, 0.05) * scale
+	return true, rayBudget
 end
 
 --=====================================================================
@@ -669,7 +814,8 @@ function Flares.Update(dt)
 	local glareOn = Config.r_glare ~= false
 	local flareOn = Config.r_flare ~= false
 	local cam = Workspace.CurrentCamera
-	if not (glareOn or flareOn) or not cam or not next(sources) then
+	local skyOn = Config.r_sun_flare ~= false
+	if not (glareOn or flareOn) or not cam or not (next(sources) or skyOn) then
 		hideAll()
 		return
 	end
@@ -732,11 +878,26 @@ function Flares.Update(dt)
 		end
 	end
 
+	-- The sun and the moon, while they are up and in view.
+	for _, src in pairs(SKY) do
+		local up = false
+		if skyOn then up, rays = skyLight(src, cam, camPos, view, now, rays) end
+		if up then
+			src.vis += (src.target - src.vis) * math.min(1, FADE_RATE * dt)
+			src.strength = src.base * src.vis
+			if src.strength > 0.005 then table.insert(candidates, src) end
+		else
+			src.vis, src.target, src.nextCheck = 0, 0, 0
+		end
+	end
+
 	table.sort(candidates, byStrength)
 
 	local glareScale = math.max(Config.r_glare_scale or 1, 0)
 	local flareScale = math.max(Config.r_flare_scale or 1, 0)
 	local veilAmount, veilR, veilG, veilB = 0, 0, 0, 0
+	local dirtOn = Config.r_lensdirt ~= false
+	local dirtLights = {}
 
 	for i, src in ipairs(candidates) do
 		if i > MAX_DRAWN then break end
@@ -744,6 +905,9 @@ function Flares.Update(dt)
 		local centered = 1 - math.clamp((src.screen - center).Magnitude / halfDiag, 0, 1)
 
 		local glare = (glareOn and src.glare) and src.strength * glareScale or 0
+		if dirtOn and i <= 6 and src.strength > 0.02 then
+			table.insert(dirtLights, { screen = src.screen, amount = src.strength * math.max(glareScale, 0.5), color = src.color })
+		end
 		if glare > 0.01 then
 			drawGlare(src, view, glare)
 			-- The veil: looking straight into a light washes out the view.
@@ -767,6 +931,10 @@ function Flares.Update(dt)
 	for _, src in pairs(sources) do
 		if src.drawn ~= frameId then hideSource(src) end
 	end
+	for _, src in pairs(SKY) do
+		if src.drawn ~= frameId then hideSource(src) end
+	end
+	if dirtOn and #dirtLights > 0 then drawDirt(view, dirtLights) else hideDirt() end
 
 	if veilAmount > 0.001 then
 		veil.BackgroundColor3 = Color3.new(veilR / veilAmount, veilG / veilAmount, veilB / veilAmount)

@@ -617,6 +617,7 @@ for _, cvar in ipairs({
 	-- Effects
 	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
+	"r_sun_flare", "r_lensdirt",
 	-- Audio, saving
 	"cl_soundsEnabled", "volume", "cl_weaponVolume", "snd_music", "cl_footstepVolume", "cl_ambience_volume",
 	"snd_hitsound", "cl_save_settings",
@@ -1702,6 +1703,10 @@ toggle("r_glare", "Light glare", "A halo and streak around bright lights you can
 slider("r_glare_scale", "Glare strength", "Times each light's own brightness.", 0, 3, 0.05, times, { needs = "r_glare" })
 toggle("r_flare", "Lens flare", "Reflections strung across the screen when you look toward a bright light.")
 slider("r_flare_scale", "Flare strength", "Times each light's own brightness.", 0, 3, 0.05, times, { needs = "r_flare" })
+toggle("r_sun_flare", "Sun and moon glare", "The sun glares and flares, and the moon glows, when you look toward them and nothing is in the way.")
+slider("r_sun_scale", "Sun glare", "How bright the sun's glare and flare are.", 0, 3, 0.05, times, { needs = "r_sun_flare" })
+toggle("r_lensdirt", "Lens dirt", "Specks and smears on the lens that light up near bright lights and the sun.")
+slider("r_lensdirt_scale", "Lens dirt strength", "How much the dirt lights up.", 0, 3, 0.05, times, { needs = "r_lensdirt" })
 
 newPage("spectating", "Spectating", "How you watch once you are dead.")
 section("View")
