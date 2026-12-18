@@ -706,6 +706,11 @@ Define("weapon_recoil_decay_lin", 6.0, FCVAR.REPLICATED)
 Define("weapon_accuracy_delay", 0.15, FCVAR.REPLICATED)
 Define("weapon_recoil_view_punch_extra", 0, FCVAR.REPLICATED)
 Define("weapon_recoil_view_ratio", 1, FCVAR.REPLICATED)
+-- Aimed down the sights or scoped: how much of the recoil pattern a shot
+-- gets, and of the first-shot view kick (1 = as from the hip). A gun can
+-- say its own: recoil.adsScale, recoil.adsKick.
+Define("weapon_recoil_ads_scale", 0.35, FCVAR.REPLICATED + FCVAR.CHEAT)
+Define("weapon_recoil_ads_kick", 0.35, FCVAR.REPLICATED)
 -- Was the number 1, which made `cl_spray_debug false` fail type coercion.
 Define("cl_spray_debug", false, FCVAR.CLIENT + FCVAR.CHEAT)
 

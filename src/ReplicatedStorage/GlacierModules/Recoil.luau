@@ -54,6 +54,8 @@ export type Cfg = {
 	accuracyDelay: number, -- weapon_accuracy_delay          (s before accuracy recovers)
 	viewExtra: number,     -- weapon_recoil_view_punch_extra
 	viewRatio: number,     -- weapon_recoil_view_ratio       (presentational only)
+	adsScale: number,      -- weapon_recoil_ads_scale        (pattern while aimed / scoped)
+	adsKick: number,       -- weapon_recoil_ads_kick         (first-shot view kick while aimed)
 }
 
 --------------------------------------------------------------------------------
@@ -104,7 +106,29 @@ function Recoil.readCfg(Config: any): Cfg
 		accuracyDelay = v.weapon_accuracy_delay or 0.15,
 		viewExtra     = v.weapon_recoil_view_punch_extra or 0.055,
 		viewRatio     = v.weapon_recoil_view_ratio or 0.5,
+		adsScale      = v.weapon_recoil_ads_scale or 0.35,
+		adsKick       = v.weapon_recoil_ads_kick or 0.35,
 	}
+end
+
+-- AIMED DOWN THE SIGHTS OR SCOPED: how much of the recoil pattern a shot
+-- gets -- weapon_recoil_ads_scale, or the gun's own recoil.adsScale. Both
+-- sides use it with the same "aimed" (the shot's scoped claim), so the
+-- server rebuilds the same, smaller kick.
+function Recoil.aimScale(weapon: any, cfg: Cfg, aimed: boolean?): number
+	if not aimed then return 1 end
+	local rec = weapon and weapon.recoil
+	local own = type(rec) == "table" and tonumber(rec.adsScale) or nil
+	return own or cfg.adsScale or 1
+end
+
+-- And how much of the first-shot view kick (presentational): the gun's own
+-- recoil.adsKick, else weapon_recoil_ads_kick.
+function Recoil.aimKick(weapon: any, cfg: Cfg, aimed: boolean?): number
+	if not aimed then return 1 end
+	local rec = weapon and weapon.recoil
+	local own = type(rec) == "table" and tonumber(rec.adsKick) or nil
+	return own or cfg.adsKick or 1
 end
 
 --------------------------------------------------------------------------------
@@ -175,7 +199,8 @@ end
 --------------------------------------------------------------------------------
 
 -- Returns the aim punch (degrees) that this shot's bullet travels along.
-function Recoil.fire(s: State, gameTime: number, weapon: any, cfg: Cfg, seed: number): Vector2
+-- aimScale: Recoil.aimScale's (aimed or scoped: less of the pattern).
+function Recoil.fire(s: State, gameTime: number, weapon: any, cfg: Cfg, seed: number, aimScale: number?): Vector2
 	Recoil.step(s, gameTime, weapon, cfg)
 
 	local rec = weapon.recoil
@@ -198,7 +223,7 @@ function Recoil.fire(s: State, gameTime: number, weapon: any, cfg: Cfg, seed: nu
 		delta += Vector2.new(math.cos(ang), math.sin(ang)) * jit
 	end
 
-	s.punch = s.punch + delta * (cfg.scale * rec.scale)
+	s.punch = s.punch + delta * (cfg.scale * rec.scale * (aimScale or 1))
 	s.punchAtFire = s.punch
 	s.index = n
 	s.indexAtFire = n

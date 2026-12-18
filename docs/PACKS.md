@@ -261,6 +261,12 @@ recoil = {
 The Recoil section has it as a switch with the three numbers; the
 Sniper and Charge templates kick.
 
+**Aimed down the sights or scoped**, a shot gets only part of the recoil
+pattern (`weapon_recoil_ads_scale`, 0.35) and of the first-shot kick
+(`weapon_recoil_ads_kick`, 0.35). The server rebuilds the shot the same
+way. A gun can set its own: `recoil.adsScale = 0.5`, `recoil.adsKick = 0.2`
+(1 is as from the hip).
+
 **Animation and sound ids:** the Weapons tab's **Animations & sounds**
 lists the module's `viewmodelAnims` and `sounds`, a row each: paste an id
 (a number, `rbxassetid://...`, or a link) and press Enter -- only that id

@@ -348,7 +348,12 @@ local function fire(s, charge)
 	local shotId = st.shotId
 	local seed   = Recoil.shotSeed(State.recoilSalt, shotId)
 
-	local punch = Recoil.fire(st, State.gameTime, s, cfg, seed)
+	-- Scoped AS THE SHOT IS ROLLED (sent with it: the server rebuilds its
+	-- recoil and spread the same way). A bolt action drops out of the scope
+	-- as it fires (Scope.OnFire, below), after this. Aimed or scoped, the
+	-- recoil pattern is a fraction of the hip's (Recoil.aimScale).
+	local scopedShot = Scope.Of(s) ~= nil and Scope.Settled()
+	local punch = Recoil.fire(st, State.gameTime, s, cfg, seed, Recoil.aimScale(s, cfg, scopedShot))
 	local noRecoil = PlayerMods.On(Players.LocalPlayer, "NoRecoil")
 	if noRecoil then punch = Vector2.zero end
 	-- The first shot: the camera's kick, if the weapon has one. Every pull of
@@ -364,7 +369,7 @@ local function fire(s, charge)
 	if kickUp and kickUp ~= 0 and firstShot and not noRecoil then
 		local side = (tonumber(rec.firstShotKickYaw) or 0) * (math.random() * 2 - 1)
 		State.firstKick = {
-			amount = Vector2.new(side, kickUp),
+			amount = Vector2.new(side, kickUp) * Recoil.aimKick(s, cfg, scopedShot),
 			at = State.gameTime,
 			recover = tonumber(rec.kickRecover) or 0.3,
 		}
@@ -389,9 +394,6 @@ local function fire(s, charge)
 	local inacc = Recoil.inaccuracy(st, s,
 		moveSpeed, State.isGrounded, State.isCrouching, aimed) * Scope.SpreadScale(s)
 	if PlayerMods.On(Players.LocalPlayer, "NoSpread") then inacc = 0 end
-	-- Scoped AS THE SPREAD WAS ROLLED: a bolt action drops out of the scope
-	-- as it fires (Scope.OnFire, below), before the shot is sent.
-	local scopedShot = Scope.Of(s) ~= nil and Scope.Settled()
 	local dir   = Recoil.spreadDirection(aimCF, inacc, seed)
 
 	State.spreadDegrees = math.deg(inacc)

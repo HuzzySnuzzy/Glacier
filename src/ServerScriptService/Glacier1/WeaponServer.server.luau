@@ -1607,14 +1607,16 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 
 	local cfg   = getCfg()
 	local seed  = Recoil.shotSeed(session.salt, st.shotId)
-	local punch = Recoil.fire(st, recoilNow, s, cfg, seed)
+	-- Aimed or scoped (as the client claims, checked against the scope's own
+	-- clock here): less of the recoil pattern, as the client fired it.
+	local scopedClaim = nil
+	if type(packet.scoped) == "boolean" then scopedClaim = packet.scoped end
+	local scopedNow = scopedFor(p, s, scopedClaim)
+	local punch = Recoil.fire(st, recoilNow, s, cfg, seed, Recoil.aimScale(s, cfg, scopedNow))
 	-- The mod menu's No Recoil / No Spread (PlayerMods), as the client.
 	if PlayerMods.On(p, "NoRecoil") then punch = Vector2.zero end
 
 	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
-	local scopedClaim = nil
-	if type(packet.scoped) == "boolean" then scopedClaim = packet.scoped end
-	local scopedNow = scopedFor(p, s, scopedClaim)
 	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched, WeaponScope.Aimed(s, scopedNow))
 		* WeaponScope.SpreadScale(s, scopedNow)
 	if PlayerMods.On(p, "NoSpread") then inacc = 0 end
