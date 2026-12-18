@@ -1469,6 +1469,26 @@ local function rebuildVmTracks(viewmodel)
 	end
 end
 
+-- THE SAME GUN, REFITTED: an attachment or camo changed (the gunsmith,
+-- a preset) and the server handed back the same item -- same id, same
+-- slot -- as a different class. Its model is rebuilt in hand; it is not
+-- drawn again (no Equip animation, sound or equip delay). Also when the slot
+-- went empty for a moment in between (the swap is take, then give).
+local heldItem = { id = nil, slot = nil, leftAt = nil }
+local function refitted()
+	local item = Inventory.Get(State, State.activeSlot)
+	local id = item and item.id or nil
+	local now = State.gameTime or 0
+	local same = id ~= nil and heldItem.id == id and heldItem.slot == State.activeSlot
+		and (heldItem.leftAt == nil or now - heldItem.leftAt < 2)
+	if id ~= nil then
+		heldItem.id, heldItem.slot, heldItem.leftAt = id, State.activeSlot, nil
+	elseif heldItem.id ~= nil and heldItem.leftAt == nil then
+		heldItem.leftAt = now
+	end
+	return same
+end
+
 local function updateViewmodelWeapon(viewmodel)
 	local rev = State.inventoryRev or 0
 	if Visuals.renderedVmSlot == State.activeSlot
@@ -1481,6 +1501,7 @@ local function updateViewmodelWeapon(viewmodel)
 
 	Visuals.renderedVmSlot = State.activeSlot
 	Visuals.renderedVmRev  = rev
+	local refit = refitted()
 
 	local old = viewmodel:FindFirstChild("LocalWeapon")
 	if old then old:Destroy() end
@@ -1549,7 +1570,8 @@ local function updateViewmodelWeapon(viewmodel)
 	-- Weapon poses live on the weapon module, so the set is rebuilt per swap.
 	rebuildVmTracks(viewmodel)
 
-	if State.vmWeaponTracks and State.vmWeaponTracks.Equip then
+	-- (Refitted: still in your hands, not drawn again.)
+	if not refit and State.vmWeaponTracks and State.vmWeaponTracks.Equip then
 		Sounds.Push("weapon", "Equip")
 		Visuals.PlayAnim("Equip", 0)
 	end
@@ -1558,7 +1580,7 @@ local function updateViewmodelWeapon(viewmodel)
 	-- animation usually runs longer than the point you can realistically
 	-- shoot from, and CS sets deploy time independently for the same reason.
 	local s = State.currentWeaponStats
-	State.equipEndTime = State.gameTime + ((s and s.equipTime) or 0)
+	if not refit then State.equipEndTime = State.gameTime + ((s and s.equipTime) or 0) end
 
 	-- THE ITEM'S OWN DRESSING, last, on the model that now exists.
 	--
@@ -2692,7 +2714,7 @@ function Visuals.Update(deltaTime)
 		local s = State.currentWeaponStats
 		if s and (Visuals.noVmSlot ~= State.activeSlot or Visuals.noVmRev ~= State.inventoryRev) then
 			Visuals.noVmSlot, Visuals.noVmRev = State.activeSlot, State.inventoryRev
-			State.equipEndTime = State.gameTime + (s.equipTime or 0)
+			if not refitted() then State.equipEndTime = State.gameTime + (s.equipTime or 0) end
 		elseif not s then
 			Visuals.noVmSlot = nil
 		end
