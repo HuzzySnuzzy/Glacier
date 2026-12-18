@@ -2749,8 +2749,11 @@ local function fitSpeed(track, fitSeconds)
 	return math.clamp(len / fitSeconds / (playRate[track] or 1), 0.05, 20)
 end
 
+-- Returns the pace it was played at (1 = as authored): what a sound made for
+-- it plays at too, to stay in step (a reload fitted to its time).
 function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly, fitSeconds)
 	fadeTime = fadeTime or 0.15
+	local paced = nil
 
 	--------------------------------------------------------------
 	-- viewmodel
@@ -2762,9 +2765,10 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly, fitSeconds)
 			-- The pace asked for (a perk's faster reload), or to fit.
 			local vmSpeed = fitSpeed(vmTrack, fitSeconds) or speed
 			if vmSpeed then safeSpeed(vmTrack, vmSpeed) end
+			paced = vmSpeed
 		end
 	end
-	if vmOnly then return end
+	if vmOnly then return paced or speed or 1 end
 
 	--------------------------------------------------------------
 	-- puppet: weapon layer first, base layer as fallback.
@@ -2782,7 +2786,9 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly, fitSeconds)
 
 	if trackAlive(track) then
 		if not track.Looped then
-			safeSpeed(track, fitSpeed(track, fitSeconds) or speed)
+			local bodySpeed = fitSpeed(track, fitSeconds) or speed
+			safeSpeed(track, bodySpeed)
+			paced = paced or bodySpeed
 			if fromWeaponLayer then
 				playPuppetOneShot(track, fadeTime)
 			else
@@ -2798,6 +2804,7 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly, fitSeconds)
 	if replicate ~= false then
 		syncOneShot(name)
 	end
+	return paced or speed or 1
 end
 
 -- A one-shot stopped before its end (a charge let go early): the

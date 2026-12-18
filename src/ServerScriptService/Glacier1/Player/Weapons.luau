@@ -457,8 +457,10 @@ local function beginReload(s)
 		local start, each = Reload.ShellTimes(s, Players.LocalPlayer)
 		State.shellReload = { nextAt = State.gameTime + start, each = each, loaded = 0 }
 		State.reloadEndTime = math.huge
-		Visuals.PlayAnim(hasAnim(s, "ReloadStart") and "ReloadStart" or "Reload", 0.05)
-		Sounds.Push("weapon", "ReloadStart")
+		-- At the reload's pace (a perk's ReloadSpeed), its sounds with it.
+		local pace = Reload.SpeedOf(Players.LocalPlayer)
+		pace = Visuals.PlayAnim(hasAnim(s, "ReloadStart") and "ReloadStart" or "Reload", 0.05, pace ~= 1 and pace or nil)
+		Sounds.Push("weapon", "ReloadStart", pace)
 		return
 	end
 
@@ -472,9 +474,12 @@ local function beginReload(s)
 	-- so the mag goes in as the rounds do. reloadAnimFit = false in a
 	-- weapon's module plays it as authored (a perk still speeds it up).
 	local speed = Reload.SpeedOf(Players.LocalPlayer)
-	Visuals.PlayAnim(fromEmpty and "ReloadEmpty" or "Reload", 0.05, speed ~= 1 and speed or nil, nil, nil,
+	local pace = Visuals.PlayAnim(fromEmpty and "ReloadEmpty" or "Reload", 0.05, speed ~= 1 and speed or nil, nil, nil,
 		s.reloadAnimFit ~= false and time or nil)
-	Sounds.Push("weapon", (empty and type(s.sounds) == "table" and s.sounds.ReloadEmpty) and "ReloadEmpty" or "Reload")
+	-- ITS SOUND AT THE ANIMATION'S PACE: a reload fitted to a shorter time (a
+	-- perk, a fast mag) plays its sound faster too, so the clicks land with
+	-- the hands.
+	Sounds.Push("weapon", (empty and type(s.sounds) == "table" and s.sounds.ReloadEmpty) and "ReloadEmpty" or "Reload", pace)
 end
 
 local function finishReload(s)
@@ -515,8 +520,9 @@ local function endShellReload(s, stopped)
 	State.reloadEndTime = 0
 	State.nextFireTime = math.max(State.nextFireTime or 0, State.gameTime + finish)
 	resetRecoil()
-	if hasAnim(s, "ReloadEnd") then Visuals.PlayAnim("ReloadEnd", 0.05) end
-	Sounds.Push("weapon", "ReloadEnd")
+	local pace = Reload.SpeedOf(Players.LocalPlayer)
+	if hasAnim(s, "ReloadEnd") then pace = Visuals.PlayAnim("ReloadEnd", 0.05, pace ~= 1 and pace or nil) end
+	Sounds.Push("weapon", "ReloadEnd", pace)
 	if stopped and ReloadWeapon then
 		ReloadWeapon:FireServer(s.name, State.activeSlot, "stop", sr and sr.loaded or 0)
 	end
@@ -547,8 +553,9 @@ local function stepShellReload(s, pressed)
 		sr.loaded += take
 		Inventory.Push(State)
 		Inventory.Pull(State)
-		Visuals.PlayAnim(hasAnim(s, "ReloadShell") and "ReloadShell" or "Reload", 0.03)
-		Sounds.Push("weapon", "ReloadShell")
+		local pace = Reload.SpeedOf(Players.LocalPlayer)
+		pace = Visuals.PlayAnim(hasAnim(s, "ReloadShell") and "ReloadShell" or "Reload", 0.03, pace ~= 1 and pace or nil)
+		Sounds.Push("weapon", "ReloadShell", pace)
 		if State.currentAmmo >= (State.reloadCap or s.magSize or 0) then
 			endShellReload(s, false)
 			return

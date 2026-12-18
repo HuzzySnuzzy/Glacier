@@ -356,7 +356,9 @@ be held, as in CS.
 **Reloads**: the Reload (and ReloadEmpty) animation is played at the pace
 that makes it last the reload time, on your view and your body, so the mag
 goes in as the rounds do. `reloadAnimFit = false` in a weapon's module
-plays it as authored.
+plays it as authored. Its sound plays at the same pace (faster with a
+quicker reload), so the clicks land with the hands; shell-by-shell reloads
+and their end too.
 
 ## Clips
 

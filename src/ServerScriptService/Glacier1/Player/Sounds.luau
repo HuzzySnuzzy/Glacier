@@ -676,8 +676,10 @@ local function applyMuffle()
 	end
 end
 
-function Sounds.Push(kind, value)
-	queue[#queue + 1] = {kind = kind, value = value, pos = feetPos()}
+-- speed: a weapon sound played faster or slower (a reload at the pace its
+-- animation was played: Visuals.PlayAnim's), and so heard by others too.
+function Sounds.Push(kind, value, speed)
+	queue[#queue + 1] = {kind = kind, value = value, pos = feetPos(), speed = speed}
 end
 
 --------------------------------------------------------------------
@@ -1342,7 +1344,8 @@ function Sounds.Update(deltaTime)
 			local def = weaponSound(e.value)
 			if def then
 				local var = def.pitchVar or 0
-				local pitch = (def.pitch or 1) + (math.random() - 0.5) * 2 * var
+				local pitch = ((def.pitch or 1) + (math.random() - 0.5) * 2 * var)
+					* math.clamp(tonumber(e.speed) or 1, 0.25, 4)
 				play(def.id, (def.volume or 0.5) * (Config.cl_weaponVolume or 1), pitch)
 				-- Others hear it by its key, at its full range rather than the
 				-- viewmodel's close mix: the module's netKey, else the one the
