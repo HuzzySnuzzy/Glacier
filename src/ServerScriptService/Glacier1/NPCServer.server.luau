@@ -179,6 +179,8 @@ local DEFAULTS = {
 
 local defs = {}    -- [lower name] = def (defaults filled)
 local live = {}    -- [puppet] = npc
+-- A kind's own mind (A KIND'S OWN MIND, below): its behaviour modules.
+local Behaviors = { FOLDER = "NPCBehaviors", cache = {}, warned = {} }
 local nextId = 0
 
 local folder = workspace:FindFirstChild("NPCs")
@@ -2583,7 +2585,13 @@ local function step(npc, now, dt)
 		local thinkDt = math.min(now - (npc.lastThink or now), 0.5)
 		npc.lastThink = now
 		npc.nextThink = now + THINK_EVERY * rand(0.8, 1.2)
-		think(npc, now, thinkDt)
+		-- Its own mind first (a behaviour), which may steer it all itself.
+		local handled = false
+		if npc.behavior then
+			handled = Behaviors.Call(npc, "Think", now, thinkDt) == true
+			if not npc.alive or live[npc.model] ~= npc then return end   -- sent away
+		end
+		if not handled then think(npc, now, thinkDt) end
 	end
 	followPath(npc, now)
 	moveBody(npc, dt)
@@ -2679,15 +2687,18 @@ local function onDeath(model, attacker)
 		local ok, err = pcall(npc.def.onDeath, npc, attacker)
 		if not ok then warn("[NPC] " .. npc.name .. " onDeath: " .. tostring(err)) end
 	end
+	if npc.behavior then Behaviors.Call(npc, "Died", attacker) end
 	bury(npc, npc.def.corpseTime or tonumber(Config.Values.sv_npc_corpsetime) or 15)
 end
 
 Health.Killed.Event:Connect(onDeath)
 
 -- Hurt: it knows where that came from, whichever way it was facing.
-Health.Damaged.Event:Connect(function(model, _, attacker)
+Health.Damaged.Event:Connect(function(model, amount, attacker)
 	local npc = live[model]
 	if not npc or not npc.alive then return end
+	if npc.behavior then Behaviors.Call(npc, "Hurt", amount, attacker) end
+	if not npc.alive then return end
 	if npc.ignorePlayers and isPlayer(attacker) then return end
 	local now = GameClock.Now()
 	npc.alertUntil = now + 8
@@ -2755,6 +2766,129 @@ end
 local bootAt = os.clock()
 local function packsReady()
 	return ReplicatedStorage:GetAttribute("GlacierPacksReady") == true or os.clock() - bootAt > 90
+end
+
+--=====================================================================
+-- A KIND'S OWN MIND: BEHAVIOUR MODULES
+--=====================================================================
+-- What an NPC DOES can belong to its pack: a ModuleScript in the pack's
+-- Behaviors folder (installed to ServerStorage.NPCBehaviors), named by the
+-- kind's `behavior` -- or, with none named, by the kind itself. The engine
+-- keeps the body -- senses, routes, walking, climbing, crowds, aiming,
+-- swings, the stream to every screen -- and asks the behaviour, each
+-- think, what to do with it. Its hooks, all optional:
+--
+--   Spawned(ai)                once, as it comes in
+--   Think(ai, now, dt)         every think (about 0.15 s), BEFORE the
+--                              engine's own; return true and the engine's is
+--                              skipped this time (it steered the body itself)
+--   Hurt(ai, amount, attacker)
+--   Died(ai, attacker)
+--
+-- `ai` is the NPC as a behaviour sees it: ai.model, ai.kind, ai.def, ai.data
+-- (what its spawner handed over: SpawnNPC's opts.brain), ai.memory (its own
+-- scratch table), ai.npc (the engine's state: read, don't write) and the
+-- methods below. A kind with no behaviour, or one whose hook errors (warned
+-- once), runs on the engine's own mind. (Behaviors itself is declared up
+-- top, beside `live`: step and onDeath, above here, call it.)
+
+-- The behaviour a definition asks for: a table, a ModuleScript, or a name
+-- in ServerStorage.NPCBehaviors (any case); with none, one named after the
+-- kind. nil: the engine's own mind.
+function Behaviors.Resolve(def)
+	local want = def.behavior
+	if type(want) == "table" then return want end
+	local module = nil
+	if typeof(want) == "Instance" then
+		module = want
+	else
+		local named = type(want) == "string" and want ~= "" and want or nil
+		local folder = ServerStorage:FindFirstChild(Behaviors.FOLDER)
+		if folder then
+			local lower = string.lower(named or def.name or "")
+			for _, child in ipairs(folder:GetChildren()) do
+				if child:IsA("ModuleScript") and string.lower(child.Name) == lower then
+					module = child
+					break
+				end
+			end
+		end
+		if not module and named and not Behaviors.warned["missing " .. named] then
+			Behaviors.warned["missing " .. named] = true
+			warn(("[NPC] %s's behaviour '%s' is not in ServerStorage.%s -- it uses the engine's own mind")
+				:format(tostring(def.name), named, Behaviors.FOLDER))
+		end
+	end
+	if not (module and module:IsA("ModuleScript")) then return nil end
+	local cached = Behaviors.cache[module]
+	if cached ~= nil then return cached or nil end
+	local ok, result = pcall(require, module)
+	if ok and type(result) == "table" then
+		Behaviors.cache[module] = result
+		return result
+	end
+	Behaviors.cache[module] = false
+	warn(("[NPC] the behaviour %s did not load: %s"):format(module:GetFullName(),
+		ok and "it must return a table of hooks" or tostring(result)))
+	return nil
+end
+
+-- One of an NPC's hooks, run safely; what it returned.
+function Behaviors.Call(npc, hook, ...)
+	local b = npc.behavior
+	local fn = b and b[hook]
+	if type(fn) ~= "function" then return nil end
+	local ok, result = pcall(fn, npc.ai, ...)
+	if ok then return result end
+	local key = tostring(b) .. hook .. tostring(result)
+	if not Behaviors.warned[key] then
+		Behaviors.warned[key] = true
+		warn(("[NPC] %s's behaviour, %s: %s"):format(npc.name, hook, tostring(result)))
+	end
+	return nil
+end
+
+-- WHAT A BEHAVIOUR CAN DO WITH ITS BODY.
+local AI = {}
+AI.__index = AI
+Behaviors.AI = AI
+
+function AI:Position() return self.npc.pos end            -- its feet
+function AI:Alive() return self.npc.alive == true end
+function AI:Target() return self.npc.target end           -- who it is after (a Player or a model), or nil
+function AI:State() return self.npc.state end             -- the engine's: chase, attack, order, roam...
+function AI:Now() return GameClock.Now() end
+-- Go to `goal` before anything else (API.Order: walk, direct, within, face);
+-- nil: its own mind again. Arrived: when it got there, or false.
+function AI:Order(goal, opts) return API.Order(self.model, goal, opts) end
+function AI:Arrived() return API.Arrived(self.model) end
+-- Over something to `to` by way of `via` (a sill), in `seconds`.
+function AI:Vault(to, via, seconds) return API.Vault(self.model, to, via, seconds) end
+function AI:Moving() return self.npc.gliding ~= nil end   -- mid-climb or vault: not its to steer
+function AI:Swing() return API.Swing(self.model) end      -- its melee animation, on every screen
+function AI:Stunned() return self.model:GetAttribute("Stunned") == true end
+function AI:Stranded() return API.Stranded(self.model) end -- seconds stood lost, or false
+function AI:Despawn() return API.Despawn(self.model) end
+-- Its body's act on every screen (Player/BodyPose): "Tear", "Climb"...; nil ends it.
+function AI:SetAct(name)
+	if name then self.model:SetAttribute("PoseActStart", workspace:GetServerTimeNow()) end
+	self.model:SetAttribute("PoseAct", name)
+end
+function AI:Act() return self.model:GetAttribute("PoseAct") end
+-- A beat within the act: "PoseActBeat" (a pull), "PoseActSwipe" (a swipe).
+function AI:Beat(which)
+	self.model:SetAttribute(which or "PoseActBeat", workspace:GetServerTimeNow())
+end
+
+function Behaviors.Attach(npc, opts)
+	local b = Behaviors.Resolve(npc.def)
+	if not b then return end
+	npc.behavior = b
+	npc.ai = setmetatable({
+		model = npc.model, kind = npc.name, def = npc.def, npc = npc,
+		data = type(opts.brain) == "table" and opts.brain or {},
+		memory = {},
+	}, AI)
 end
 
 function API.Spawn(name, where, opts)
@@ -2886,6 +3020,9 @@ function API.Spawn(name, where, opts)
 		local ok, err = pcall(def.onSpawn, npc)
 		if not ok then warn("[NPC] " .. def.name .. " onSpawn: " .. tostring(err)) end
 	end
+	-- Its own mind, if its kind has one (a pack's behaviour).
+	Behaviors.Attach(npc, opts)
+	if npc.behavior then Behaviors.Call(npc, "Spawned") end
 	if type(def.look) == "table" and next(def.look) ~= nil then
 		task.spawn(dress, npc, def.look)
 	end

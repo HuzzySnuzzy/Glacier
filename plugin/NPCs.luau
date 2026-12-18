@@ -199,6 +199,21 @@ function NPCs.Kinds()
 							k.defaults = readDefaults(src, after)
 						end
 					end
+					-- Made through a helper (DefineNPC("zombie", def(6, ...))):
+					-- listed too, its defaults unread -- but the one behaviour
+					-- the script names, if it names just one, is taken as its.
+					local named, count = nil, 0
+					for b in string.gmatch(src, "behavior%s*=%s*[\"']([%w_%-]+)[\"']") do
+						named, count = b, count + 1
+					end
+					for name in string.gmatch(src, "DefineNPC[%s%(,]*[\"']([%w_%-]+)[\"']%s*,") do
+						local k = kind(name)
+						if not k.script then
+							k.script = d
+							k.pack = packOf(d)
+							if count == 1 then k.defaults.behavior = named end
+						end
+					end
 				end
 			end
 		end
@@ -310,6 +325,67 @@ function NPCs.Reset(k)
 	return History.Record("Reset NPC " .. k.name, function()
 		for attr in pairs(cfg:GetAttributes()) do cfg:SetAttribute(attr, nil) end
 	end)
+end
+
+--=====================================================================
+-- ITS OWN MIND (a behaviour module: docs/NPC.md, Behaviours)
+--=====================================================================
+
+local BEHAVIORS = "Behaviors"          -- a pack's folder of them
+local PLACE_BEHAVIORS = "NPCBehaviors" -- ServerStorage.<this>: the place's own
+
+local function moduleIn(folder, lower)
+	if not folder then return nil end
+	for _, child in ipairs(folder:GetChildren()) do
+		if child:IsA("ModuleScript") and string.lower(child.Name) == lower then return child end
+	end
+	return nil
+end
+
+-- The behaviour the kind runs: the one its settings or code name, else its
+-- namesake -- in its pack, any pack, or the place's own. nil: the engine's
+-- own mind. The name it looks for, as a second value.
+function NPCs.BehaviorOf(k)
+	local cfg = NPCs.Settings(k)
+	local named = cfg and cfg:GetAttribute("Behavior")
+	if not (type(named) == "string" and string.match(named, "%S")) then named = k.defaults.behavior end
+	if not (type(named) == "string" and string.match(named, "%S")) then named = k.name end
+	local lower = string.lower(named)
+	local found = k.pack and moduleIn(k.pack:FindFirstChild(BEHAVIORS), lower)
+	if not found then
+		for _, pack in ipairs(Packs.List()) do
+			found = moduleIn(pack:FindFirstChild(BEHAVIORS), lower)
+			if found then break end
+		end
+	end
+	found = found or moduleIn(ServerStorage:FindFirstChild(PLACE_BEHAVIORS), lower)
+	return found, named
+end
+
+-- A new behaviour for it, from the template, named after it: in its pack's
+-- Behaviors folder (it travels with the pack), else the place's own.
+-- Returns the module.
+function NPCs.AddBehavior(k)
+	local existing = NPCs.BehaviorOf(k)
+	if existing then return existing end
+	local Templates = require(script.Parent.Templates)
+	local made = nil
+	local ok, err = History.Record("Add behaviour for " .. k.name, function()
+		local parent, name = ServerStorage, PLACE_BEHAVIORS
+		if k.pack then parent, name = k.pack, BEHAVIORS end
+		local folder = parent:FindFirstChild(name)
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = name
+			folder.Parent = parent
+		end
+		made = Instance.new("ModuleScript")
+		made.Name = k.name
+		made.Source = Templates.NPCBehavior(k.name, k.name)
+		made.Parent = folder
+	end)
+	if not ok then return nil, err end
+	return made
 end
 
 -- Its settings to a file: for a pack in the repo, saved into the pack's

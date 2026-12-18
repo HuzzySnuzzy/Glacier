@@ -407,6 +407,61 @@ targets it. An NPC lies still; a player lies as `SetDowned` has it.
 `Glacier.IsDown(x)` says whether it's down. Zombies uses this for downing
 and reviving.
 
+## Behaviours: a kind's own mind
+
+The engine runs every NPC's **body**: senses, routes, walking, climbing,
+crowds, swimming, aiming, swings and bites, and what every screen sees. What
+a kind **does** with that body can be its pack's own: a ModuleScript in the
+pack's `Behaviors` folder. PackServer installs it to
+`ServerStorage.NPCBehaviors` (server only).
+
+A kind runs the behaviour its `behavior` names (`DefineNPC("zombie", {
+behavior = "Zombie", ... })`, or the **Behaviour** box under Mind in Dev
+Tools' NPCs tab). With none named, it runs one named after the kind, if
+there is one. Otherwise it uses the engine's own mind, as soldiers and the
+engine's zeds do.
+
+```lua
+local Behavior = {}
+
+function Behavior.Spawned(ai) end            -- once, as it comes in
+function Behavior.Think(ai, now, dt) end     -- every think, about 0.15 s
+function Behavior.Hurt(ai, amount, attacker) end
+function Behavior.Died(ai, attacker) end
+
+return Behavior
+```
+
+**Think runs before the engine's own mind.** Return nothing and the engine
+goes on as ever: its order if you gave one, else its own chase, search or
+roam. Return `true` and the engine's mind is skipped that time, because you
+steered the body yourself. Leave out any hook you don't need. A hook that
+errors is warned about once and the engine's mind carries on.
+
+**`ai`**, the NPC as a behaviour sees it:
+
+| | |
+|---|---|
+| `ai.model`, `ai.kind`, `ai.def` | its body, kind name and definition |
+| `ai.data` | what its spawner handed over (`SpawnNPC(kind, where, { brain = t })`) |
+| `ai.memory` | a table of your own, per NPC |
+| `ai:Position()`, `ai:Target()`, `ai:State()`, `ai:Alive()`, `ai:Now()` | where its feet are, who it is after, the engine's state (chase, attack, order...) |
+| `ai:Order(goal, { within, face, walk, direct })`, `ai:Order(nil)`, `ai:Arrived()` | go there before anything else; back to its own mind; when it got there |
+| `ai:Vault(to, via, seconds)`, `ai:Moving()` | over a sill or a gap; true mid-climb |
+| `ai:Swing()`, `ai:Stunned()`, `ai:Stranded()`, `ai:Despawn()` | its melee animation; stunned or flung; seconds stood lost; gone |
+| `ai:SetAct("Tear")`, `ai:Act()`, `ai:Beat("PoseActBeat")` | a pose act on every screen (Tear, Climb...) and a beat within it |
+
+**Dev Tools:** each kind in the NPCs tab has a **Behaviour** button. It
+opens the behaviour the kind runs, or (**Add behaviour**) makes one from a
+template in the kind's pack and opens it.
+
+**The Zombies pack's zombies** run `Packs/Zombies/Behaviors/Zombie`:
+walking to their window, tearing the boards, swiping through the gap,
+climbing in one at a time, then hunting, plus growls and being sent back
+when stuck or lost. The mode hands each one its record and a `world` (the
+windows, who can be hit, where everyone is: see the module's header). The
+engine's own zeds, and Entropy's, keep the engine's mind.
+
 ## Fighting
 
 A **gun** is a real weapon from the registry, with its damage, range, falloff,

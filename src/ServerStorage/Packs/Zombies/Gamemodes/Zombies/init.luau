@@ -1187,6 +1187,9 @@ local function defineKinds()
 			memory = 60,
 			corpseTime = 4,
 			dropWeapon = false,
+			-- WHAT IT DOES -- its window, the boards, the climb, the hunt --
+			-- is the pack's own: Behaviors/Zombie (docs/NPC.md, Behaviours).
+			behavior = "Zombie",
 		}
 	end
 	-- THE COMPANION (below): a soldier on the players' side.
@@ -1401,8 +1404,12 @@ local function spawnZombie()
 	local s = pickSpawn()
 	if not s then return false end
 	local at = s.part.Position + Vector3.new(math.random(-20, 20) / 10, 3, math.random(-20, 20) / 10)
-	local ok, puppet, npc = pcall(G.SpawnNPC, kindFor(m.round), CFrame.new(at))
+	-- Its record, handed to its behaviour (Behaviors/Zombie: ai.data) with
+	-- the match's side of things (m.world).
+	local z = { born = GameClock.Now(), phase = "hunt", growlAt = GameClock.Now() + 1 + math.random() * 5, world = m.world }
+	local ok, puppet, npc = pcall(G.SpawnNPC, kindFor(m.round), CFrame.new(at), { brain = z })
 	if not (ok and puppet) then return false end
+	z.npc = npc
 	local hp = healthFor(m.round)
 	puppet:SetAttribute("MaxHealth", hp)
 	puppet:SetAttribute("Health", hp)
@@ -1415,7 +1422,6 @@ local function spawnZombie()
 		hum.MaxHealth = hp
 		hum.Health = hp
 	end
-	local z = { npc = npc, born = GameClock.Now(), phase = "hunt", growlAt = GameClock.Now() + 1 + math.random() * 5 }
 	m.zombies[puppet] = z
 	-- UP OUT OF THE GROUND (a dig spawn): it claws its way up through a
 	-- burst of dirt, leaving a mound, growling, and comes straight for you.
@@ -3952,6 +3958,71 @@ local function run(gen)
 	if not map or gen ~= generation then return end
 	m = newMatch(map)
 	m.mapName = mapName or map.Name
+	-- THE MATCH'S SIDE OF THINGS for its zombies' behaviour
+	-- (Behaviors/Zombie): what it may know and do.
+	do
+		local mm = m
+		local growlSlot, growls = -1, 0
+		mm.world = {
+			Current = function() return m == mm end,
+			Zombies = function() return mm.zombies end,
+			Windows = function() return mm.windows end,
+			TearBoard = function(w) tearBoard(w) end,
+			-- Who a swipe through a window can hit: standing players, then
+			-- the soldiers (not one just revived: NPCGraceUntil).
+			Victims = function()
+				local out = {}
+				local nowServer = workspace:GetServerTimeNow()
+				for _, p in ipairs(Players:GetPlayers()) do
+					if alive(p) and not isDown(p) and (tonumber(p:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
+						local pos = positionOf(p)
+						if pos then table.insert(out, { who = p, pos = pos }) end
+					end
+				end
+				for _, b in ipairs(mm.bots) do
+					if botStanding(b) and (tonumber(b.model:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
+						table.insert(out, { who = b.model, pos = b.model:GetPivot().Position })
+					end
+				end
+				return out
+			end,
+			PositionOf = function(who)
+				if typeof(who) ~= "Instance" then return nil end
+				if who:IsA("Player") then return positionOf(who) end
+				return who.Parent and who:GetPivot().Position or nil
+			end,
+			Damage = function(who, amount, info) pcall(G.Damage, who, amount, info) end,
+			Sound = function(name, at) sound(SOUND[name] or name, at) end,
+			-- No more than two growls a fifth of a second: a horde murmurs.
+			Growl = function(at)
+				local slot = math.floor(GameClock.Now() / 0.2)
+				if slot ~= growlSlot then growlSlot, growls = slot, 0 end
+				if growls >= 2 then return false end
+				growls += 1
+				sound(SOUND.growl, at)
+				return true
+			end,
+			-- Where every player and soldier is (what a zombie is after).
+			Prey = function()
+				local out = {}
+				for _, p in ipairs(livingPlayers()) do
+					local pos = positionOf(p)
+					if pos then table.insert(out, pos) end
+				end
+				for _, b in pairs(mm.crew) do
+					local pos = b.model and b.model.Parent and b.model:GetPivot().Position
+					if pos then table.insert(out, pos) end
+				end
+				return out
+			end,
+			SendBack = function(model)
+				if not mm.zombies[model] then return end
+				despawn(model)
+				mm.spawned = math.max(mm.spawned - 1, 0)
+			end,
+			StrandedGiveUp = function() return tonumber(Config.Get("sv_zombies_stranded")) or 12 end,
+		}
+	end
 	setupFixtures(map)
 	local okQ, quest = pcall(Quest.new, map, QUEST_ENV)
 	if okQ then
@@ -4371,188 +4442,8 @@ local function tick(gen)
 			-- Traps running out; a teleporter link timing out.
 			if m.traps then m.traps:Step(now) end
 			if m.teleporter then m.teleporter:Step(now) end
-			-- THE GROWLS: each zombie now and then, a few seconds apart; no
-			-- more than two a tick, so a horde murmurs rather than roars.
-			local growled = 0
-			for model, z in pairs(m.zombies) do
-				if growled >= 2 then break end
-				if now >= (z.growlAt or 0) then
-					z.growlAt = now + 5 + math.random() * 6
-					local at = model:GetAttribute("Dead") ~= true and zombieAt(model)
-					if at then
-						sound(SOUND.growl, at + Vector3.new(0, 4, 0))
-						growled += 1
-					end
-				end
-			end
-			-- THE BOARDS: a zombie at the outside of a window tears one off
-			-- every second or so.
-			for _, w in pairs(m.windows) do
-				if w.up > 0 and now >= w.nextTear then
-					for model in pairs(m.zombies) do
-						local at = model:GetAttribute("Stunned") ~= true and zombieAt(model) or nil
-						if at then
-							local flat = Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z)
-							if flat.Magnitude < 4.5 and math.abs(at.Y - w.outside.Y) < 8 then
-								-- THE PULL (Player/BodyPose's Tear): its hands go in,
-								-- and the board comes off on the yank, a moment later.
-								model:SetAttribute("PoseActBeat", workspace:GetServerTimeNow())
-								w.nextTear = now + 1 + math.random() * 0.5
-								local thisGame = m
-								GameClock.Delay(0.3, function()
-									if m == thisGame and w.up > 0 then tearBoard(w) end
-								end)
-								break
-							end
-						end
-					end
-				end
-			end
-			-- TO THE BARRICADE, THROUGH IT, THEN AFTER YOU: a zombie walks to
-			-- its window, waits there while the boards come off (above),
-			-- climbs in over the sill once they are all gone, and only then
-			-- hunts. Boards put back before it climbs keep it out there.
-			for model, z in pairs(m.zombies) do
-				local w = z.window
-				if w and z.phase ~= "hunt" then
-					local at = zombieAt(model)
-					local flatOut = at and Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z).Magnitude or math.huge
-					-- A HORDE QUEUES: zombies keep room between them (the
-					-- engine's sv_npc_crowd), so the ones behind the first
-					-- wait a few studs back; they count as at the window too.
-					if z.phase == "approach" then
-						local arrived = false
-						local okA, when = pcall(G.NPCArrived, model)
-						if okA and when then arrived = true end
-						-- STUCK ON THE WAY (a corner, a fence post, a wall it
-						-- hugs): not half a stud in 4 s. Close to its window,
-						-- helped up to the gap; further, a fresh route, and
-						-- after two of those it comes back from a spawn. One
-						-- waiting its turn behind another at the window is
-						-- only queueing, and is left be.
-						if at and (not z.lastAt or (at - z.lastAt).Magnitude > 0.5) then
-							z.lastAt, z.stillSince = at, now
-						end
-						if not arrived and flatOut >= 4.5 and at and z.stillSince and now - z.stillSince > 4 then
-							z.stillSince = now
-							local queued = false
-							for other, oz in pairs(m.zombies) do
-								if other ~= model and oz.window == w and oz.phase == "tear" then queued = true break end
-							end
-							-- (Not for ever: after three of these it is helped up anyway.)
-							if queued then
-								z.queueWaits = (z.queueWaits or 0) + 1
-								if z.queueWaits >= 3 then queued, z.queueWaits = false, 0 end
-							end
-							if not queued then
-								z.unsticks = (z.unsticks or 0) + 1
-								local gap = Vector3.new(w.outside.X, at.Y, w.outside.Z)
-								if flatOut < 10 then
-									pcall(G.VaultNPC, model, gap, at:Lerp(gap, 0.5), 0.6)
-									-- (a vault ends its orders: standing at the window again)
-									pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
-								elseif z.unsticks <= 2 then
-									pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
-								else
-									despawn(model)
-									m.spawned = math.max(m.spawned - 1, 0)
-								end
-							end
-						end
-						if not m.zombies[model] then
-							-- (sent back, above)
-						elseif arrived or flatOut < 4.5 then
-							z.phase, z.atWindow = "tear", now
-							-- Clawing at the boards, on every screen (BodyPose's Tear).
-							model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
-							model:SetAttribute("PoseAct", "Tear")
-						elseif now - (z.born or now) > 60 and flatOut > 9 then
-							-- Never got there (cut off, stuck): it comes back fresh.
-							despawn(model)
-							m.spawned = math.max(m.spawned - 1, 0)
-						end
-					end
-					-- A SWIPE THROUGH THE GAP, boards up or not, at whoever
-					-- stands right behind the window: rebuilding is not safe.
-					-- (Not while stunned: a shock, or flung by a blast.)
-					if z.phase == "tear" and at and flatOut < 4.5 and now >= (z.swipeAt or 0)
-						and model:GetAttribute("Stunned") ~= true then
-						local centre = w.part.Position
-						local victim, victimAt = nil, nil
-						local function within(pos)
-							if not pos then return false end
-							local rel = pos - centre
-							return Vector3.new(rel.X, 0, rel.Z).Magnitude <= 3.8 and math.abs(rel.Y) < 6
-								and rel:Dot(w.out) < 0.5
-						end
-						local nowServer = workspace:GetServerTimeNow()
-						for _, p in ipairs(Players:GetPlayers()) do
-							if not victim and alive(p) and not isDown(p)
-								and (tonumber(p:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
-								local pos = positionOf(p)
-								if within(pos) then victim, victimAt = p, pos end
-							end
-						end
-						if not victim then
-							for _, b in ipairs(m.bots) do
-								if not victim and botStanding(b)
-									and (tonumber(b.model:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
-									local pos = b.model:GetPivot().Position
-									if within(pos) then victim, victimAt = b.model, pos end
-								end
-							end
-						end
-						if victim then
-							z.swipeAt = now + 1.4
-							model:SetAttribute("PoseActSwipe", workspace:GetServerTimeNow())
-							pcall(G.SwingNPC, model)
-							local melee = (type(z.npc) == "table" and type(z.npc.def) == "table" and z.npc.def.melee) or {}
-							local dmg = tonumber(melee.damage) or 40
-							local inward = -w.out
-							GameClock.Delay(tonumber(melee.windup) or 0.35, function()
-								if not (m and m.zombies[model]) or model:GetAttribute("Dead") == true then return end
-								local pos = (typeof(victim) == "Instance" and victim:IsA("Player")) and positionOf(victim)
-									or (victim.Parent and victim:GetPivot().Position)
-								if within(pos) then
-									pcall(G.Damage, victim, dmg, { hitPart = "Torso", attacker = model,
-										direction = inward, at = pos })
-									sound(SOUND.bite, pos)
-								end
-							end)
-						end
-					end
-					if z.phase == "approach" then
-						-- (handled above)
-					elseif z.phase == "tear" then
-						if flatOut > 8 then
-							-- Pushed or wandered off: back to it.
-							z.phase = "approach"
-							z.stepping = nil
-							if model:GetAttribute("PoseAct") == "Tear" then model:SetAttribute("PoseAct", nil) end
-							pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
-						elseif w.up <= 0 then
-							-- ONE AT A TIME over the sill: the next waits until
-							-- the one climbing is through, then steps up to the gap.
-							local free = now >= (w.climbUntil or 0)
-							if flatOut < 2.6 and free then
-								w.climbUntil = now + 1.9
-								z.phase = "in"
-								z.stepping = nil
-								-- Over the sill (the engine poses the climb: BodyPose).
-								pcall(G.VaultNPC, model, w.inside, w.sill, 1.6)
-							elseif not z.stepping or now - z.stepping > (free and 1 or 3) then
-								-- Clear now, but it's back in the queue: up to the gap first.
-								z.stepping = now
-								pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.2 })
-							end
-						end
-					end
-					if z.phase == "in" then
-						-- Over and down: its own mind from here.
-						z.phase = "hunt"
-					end
-				end
-			end
+			-- (Each zombie's growls, boards, window and climb are its own:
+			-- Behaviors/Zombie, the pack's zombie behaviour.)
 			-- HEALTH BACK after a few seconds unhurt (not while down).
 			if Config.Get("sv_zombies_regen") ~= false then
 				for _, p in ipairs(Players:GetPlayers()) do
@@ -4567,75 +4458,12 @@ local function tick(gen)
 			stepDowns(now)
 			refreshLastStand()
 			for _, b in ipairs(crewList()) do bot.think(b, now) end
-			-- STUCK OR LOST: one far from everyone for long, or fallen out
-			-- of the world, goes and comes back from a spawn.
+			-- (A zombie stuck, lost or stranded goes back by itself:
+			-- Behaviors/Zombie.)
 			if now >= nextSlow then
 				nextSlow = now + 2
 				-- Any zombies_survivor spawned here since joins the crew.
 				bot.adoptStrays()
-				local players = livingPlayers()
-				-- Who a zombie could be busy with: players and the crew.
-				local prey = {}
-				for _, p in ipairs(players) do
-					local pos = positionOf(p)
-					if pos then table.insert(prey, pos) end
-				end
-				for _, b in pairs(m.crew) do
-					local pos = b.model and b.model.Parent and b.model:GetPivot().Position
-					if pos then table.insert(prey, pos) end
-				end
-				for model, z in pairs(m.zombies) do
-					local at = zombieAt(model)
-					local lost = not at or at.Y < -60
-					local nearest = math.huge
-					if at then
-						for _, pos in ipairs(prey) do nearest = math.min(nearest, (pos - at).Magnitude) end
-					end
-					if not lost and now - (z.born or now) > 45 then
-						lost = nearest > 110
-					end
-					-- OUT THERE AND HUNTING (a climb that left it outside, or a
-					-- route that brought it round to a window to watch you
-					-- through it): it comes in the way the rest do, to the
-					-- window it is standing outside of -- the boards, then
-					-- over the sill.
-					-- (Not one mid-climb, or rising: still out there for a moment.)
-					local moving = type(z.npc) == "table" and z.npc.gliding ~= nil
-					if not lost and at and z.phase == "hunt" and not moving then
-						for _, w in pairs(m.windows) do
-							local off = at - w.outside
-							if Vector3.new(off.X, 0, off.Z).Magnitude < 7 and math.abs(off.Y) < 6
-								and (at - w.part.Position):Dot(w.out) > 0.5 then
-								z.window, z.phase = w, "approach"
-								z.lastAt, z.stillSince, z.unsticks, z.queueWaits, z.huntAt = nil, nil, 0, 0, nil
-								pcall(G.OrderNPC, model, w.outside, { face = w.part.Position, within = 1.8 })
-								break
-							end
-						end
-					end
-					-- STOOD STILL, hunting, with no one in reach (wedged
-					-- somewhere, or with no way to anyone): back it goes after
-					-- 10 seconds, wherever it came from.
-					if not lost and at and z.phase == "hunt" and not moving then
-						if not z.huntAt or (at - z.huntAt).Magnitude > 1 or nearest < 6 then
-							z.huntAt, z.huntStill = at, now
-						elseif now - (z.huntStill or now) > 10 then
-							lost = true
-						end
-					end
-					-- LOST WHERE IT IS: it can't get to anyone and can't
-					-- see them from anywhere it can reach (the engine's
-					-- stranded NPC, standing about confused) -- back it goes.
-					local giveUp = tonumber(Config.Get("sv_zombies_stranded")) or 12
-					if not lost and giveUp > 0 and z.phase == "hunt" then
-						local okS, secs = pcall(G.NPCStranded, model)
-						if okS and type(secs) == "number" and secs > giveUp then lost = true end
-					end
-					if lost then
-						despawn(model)
-						m.spawned = math.max(m.spawned - 1, 0)
-					end
-				end
 			end
 		end
 	end

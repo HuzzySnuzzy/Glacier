@@ -79,7 +79,7 @@ local NAME_RULES = {
 	{ "constraint", { "constraint", "weld", "joint" } },
 	{ "material", { "material", "camo", "texture", "decal", "skins?$" } },
 	{ "weapons", { "weapon", "attachment", "gun", "knife", "knives" } },
-	{ "npc", { "npc", "ragdoll", "bodies", "character", "enemies" } },
+	{ "npc", { "npc", "ragdoll", "bodies", "character", "enemies", "^behaviou?rs?$" } },
 	{ "effects", { "fx$", "^fx", "vfx", "effect", "particle", "gore", "outline", "ballistic", "bullet",
 		"shells?$", "projectile", "explosion", "debris",
 		-- the engine's own markers and previews

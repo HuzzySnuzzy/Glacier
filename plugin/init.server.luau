@@ -1364,7 +1364,24 @@ local function renderNPCs()
 				pcall(function() plugin:OpenScript(k.script) end)
 			end)
 		end
+		-- ITS OWN MIND: open the behaviour it runs, or start one.
+		local mind, mindName = NPCs.BehaviorOf(k)
+		UI.Button(actions, mind and "Behaviour" or "Add behaviour", function()
+			local module, err = mind, nil
+			if not module then module, err = NPCs.AddBehavior(k) end
+			if module then
+				pcall(function() plugin:OpenScript(module) end)
+				report(true, nil, mind and ("Opened " .. module:GetFullName())
+					or ("Made " .. module:GetFullName() .. " -- " .. k.name .. " runs it from its next spawn"))
+			else
+				report(false, err)
+			end
+			build()
+		end)
 		UI.Label(section, "Take look: select a character dressed from the catalog and its clothes, hair, hats and skin come over.",
+			{ dim = true, small = true })
+		UI.Label(section, mind and ("Its mind: " .. mind:GetFullName() .. " (Behaviour opens it).")
+			or ("Its mind: the engine's own. Add behaviour makes " .. tostring(mindName) .. " to write its own choices in."),
 			{ dim = true, small = true })
 
 		for _, group in ipairs(F.groups) do

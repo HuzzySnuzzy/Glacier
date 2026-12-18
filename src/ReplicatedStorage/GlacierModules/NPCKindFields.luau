@@ -37,9 +37,14 @@ return {
 		{ name = "Targets", help = "Who it fights. Players, and the NPC factions it hunts; an NPC of its own kind or faction is always a friend." },
 		{ name = "Fighting", help = "How tough it is and how well it fights." },
 		{ name = "Moving", help = "How fast it goes and how far it looks and strays." },
+		{ name = "Mind", help = "What it does: a behaviour module -- a pack's Behaviors folder, installed to ServerStorage.NPCBehaviors -- that makes its choices. Empty: one named after the kind, else the engine's own mind." },
 	},
 
 	fields = {
+		-- MIND
+		{ attr = "Behavior", type = "string", group = "Mind", label = "Behaviour", def = "behavior",
+			help = "The behaviour module it runs, by name (ServerStorage.NPCBehaviors). Empty: one named after the kind, if there is one; else the engine's own." },
+
 		-- LOOK
 		{ attr = "DisplayName", type = "string", group = "Look", label = "Display name", def = "displayName",
 			help = "Its name over its head and in the kill feed." },

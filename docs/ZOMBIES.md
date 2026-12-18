@@ -706,6 +706,12 @@ Save writes the file (one Ctrl+Z). It's read when a game of Zombies starts.
 
 ## Barricades
 
+**Where this lives:** what a zombie does here (walking to its window,
+tearing the boards, swiping through, climbing in, hunting, growling, going
+back when stuck) is the pack's own zombie behaviour,
+`Behaviors/Zombie.luau`. Edit it there. Dev Tools' NPCs tab opens it from
+any zombie kind (Behaviour). docs/NPC.md, Behaviours, has what it can call.
+
 A window is a gap the zombies come in by, with boards across it (six,
 unless set otherwise). Every zombie has its own window: it walks there from
 its spawn, stands outside tearing a board off every second or so, and only

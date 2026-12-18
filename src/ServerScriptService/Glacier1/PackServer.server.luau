@@ -33,6 +33,9 @@
 --   NPCs/       Configurations, one per NPC kind: its look and behaviour
 --               settings (Glacier Dev Tools' NPCs tab) -> ServerStorage.NPCKinds,
 --               unless the place has its own there for that kind
+--   Behaviors/  ModuleScripts, an NPC kind's own mind each (docs/NPC.md,
+--               Behaviours) -> ServerStorage.NPCBehaviors, server only;
+--               a kind runs the one its `behavior` names, or its namesake
 --   Sounds      (ModuleScript) its sound keys, as SoundKeys' Defs ->
 --               ReplicatedStorage.PackSounds.<pack>; merged on the server and
 --               every client by SoundKeys, which checks them and refuses one
@@ -105,7 +108,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true, Attachments = true, Camos = true }
+local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true, Attachments = true, Camos = true, Behaviors = true }
 
 -- GAME MODES (Gamemodes/<Name>): ModuleScripts put in Glacier1.Gamemode,
 -- where `gamemode <Name>` (and mp_gamemode) finds them. The engine's own
@@ -513,6 +516,30 @@ local function installKinds(source, pack)
 	end
 end
 
+-- NPC BEHAVIOURS (Behaviors/<name>: ModuleScripts) -> ServerStorage.
+-- NPCBehaviors, where NPCServer finds the one a kind runs. Server only: a
+-- behaviour is never sent to players. A later pack's replaces an earlier
+-- one's of that name; the place's own (put there in Studio) is kept.
+local function installBehaviors(source, pack)
+	local dest = ensureFolder(ServerStorage, "NPCBehaviors")
+	pack.behaviors = pack.behaviors or {}
+	for _, module in ipairs(source:GetChildren()) do
+		if module:IsA("ModuleScript") then
+			local existing = dest:FindFirstChild(module.Name)
+			if existing and not fromPack[existing] then
+				print(("[Packs] %s: kept the place's own NPC behaviour %s over the pack's")
+					:format(pack.name, existing.Name))
+				module:Destroy()
+			elseif place(module, dest, pack, "NPC behaviour") then
+				table.insert(pack.behaviors, module.Name)
+			end
+		else
+			table.insert(pack.notes, ("ignored %s %s in Behaviors -- a behaviour is a ModuleScript")
+				:format(module.ClassName, module.Name))
+		end
+	end
+end
+
 -- MATERIALS (Materials/: MaterialVariants, in folders or not) -> the
 -- MaterialService, where any part in the game uses one by name (its
 -- MaterialVariant, over its Material). MaterialService replicates, so every
@@ -637,6 +664,8 @@ local function install(root, source)
 			end
 		elseif child.Name == "NPCs" then
 			installKinds(child, pack)
+		elseif child.Name == "Behaviors" then
+			installBehaviors(child, pack)
 		elseif child.Name == "Sounds" then
 			installSounds(child, pack)
 		elseif child.Name == "Commands" then
@@ -664,7 +693,7 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials, Attachments, Camos, DevTools and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Behaviors, Sounds, Ammo, ArmorSets, Materials, Attachments, Camos, DevTools and PackInfo")
 				:format(child.Name))
 		end
 	end
@@ -906,6 +935,7 @@ Config.Command("pack_list", {
 			detail("vehicles: ", pack.vehicles)
 			detail("systems: ", pack.systems)
 			detail("NPC kinds: ", pack.npcs)
+			detail("NPC behaviours: ", pack.behaviors or {})
 			detail("no world model: ", pack.missingModels, WARN)
 		end
 		for _, entry in ipairs(off) do

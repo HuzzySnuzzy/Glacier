@@ -263,4 +263,45 @@ function Templates.System(name)
 	return fill(SYSTEM, { name = name })
 end
 
+-- An NPC kind's own mind (docs/NPC.md, Behaviours): a pack's Behaviors/<name>.
+local NPC_BEHAVIOR = [[
+-- ModuleScript: Behaviors/$name
+--
+-- What a $kind DOES. The engine keeps its body -- senses, routes, walking,
+-- climbing, crowds, aiming, swings, what every screen sees -- and calls
+-- these. Leave any out. Think runs every think (about 0.15 s) BEFORE the
+-- engine's own mind; return true from it and the engine's is skipped this
+-- time (you steered the body yourself). Nothing returned: the engine goes on
+-- as ever -- its order if it has one, else its own chase, search or roam.
+--
+-- ai.model, ai.kind, ai.def (its definition), ai.data (what its spawner
+-- handed over: SpawnNPC's opts.brain), ai.memory (yours, per NPC), and:
+--   ai:Position()  ai:Target()  ai:State()  ai:Alive()  ai:Now()
+--   ai:Order(goal, { within, face, walk, direct })   ai:Order(nil)  ai:Arrived()
+--   ai:Vault(to, via, seconds)  ai:Moving()  ai:Swing()  ai:Stunned()
+--   ai:Stranded()  ai:Despawn()  ai:SetAct("Tear")  ai:Act()  ai:Beat("PoseActBeat")
+
+local Behavior = {}
+
+function Behavior.Spawned(ai)
+end
+
+function Behavior.Think(ai, now, dt)
+	-- e.g. wander back to where it came in from when it has no one:
+	-- if not ai:Target() then ai:Order(ai.memory.home) end
+end
+
+function Behavior.Hurt(ai, amount, attacker)
+end
+
+function Behavior.Died(ai, attacker)
+end
+
+return Behavior
+]]
+
+function Templates.NPCBehavior(name, kind)
+	return fill(NPC_BEHAVIOR, { name = name, kind = kind or name })
+end
+
 return Templates

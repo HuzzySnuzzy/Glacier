@@ -6,6 +6,11 @@ server starts. A pack is one Model (or Folder) that carries everything a
 piece of content needs: the definition module and the world model, side by
 side.
 
+**NPC behaviours:** a pack's `Behaviors/` folder holds ModuleScripts, one
+kind's own mind each: what it does with the body the engine runs. They are
+installed to `ServerStorage.NPCBehaviors` and never sent to players
+(docs/NPC.md, Behaviours).
+
 **The engine's modules** are in `ReplicatedStorage.GlacierModules` (Config,
 ItemRegistry, Classes, SoundKeys...); only `ReplicatedStorage.Glacier`, the
 front door, is at the top. Pack code that required one at the top
@@ -123,6 +128,7 @@ Where each part ends up:
 | `Assets/<name>`                     | the `ReplicatedStorage` root                |
 | `Assets/Props/...`                  | nowhere: a library to build maps from (Dev Tools' Props tab); what's put down travels in the map. It stays on the server (an asset pack's in `ServerStorage.PackProps`) for the mod menu's Model Menu to put copies down |
 | `NPCs/<kind>`                       | `ServerStorage.NPCKinds`, unless the place has its own for that kind |
+| `Behaviors/<name>`                  | `ServerStorage.NPCBehaviors` (server only), unless the place has its own of that name |
 | `Sounds` module                     | `ReplicatedStorage.PackSounds.<pack>`, merged into SoundKeys on the server and every client |
 | `Commands` module                   | `ReplicatedStorage.PackCommandModules.<pack>`: its commands registered on the server (and, `side = "client"`, every client); its page added to the mod menu |
 | `Ammo` module                       | `ReplicatedStorage.PackAmmo.<pack>`, merged into AmmoTypes the same way |
