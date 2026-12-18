@@ -196,8 +196,9 @@ local function atTheWindow(ai, z, world, now, at)
 			end
 		end
 	end
-	if z.phase == "in" and now >= (z.climbDoneAt or 0) and not ai:Moving() then
-		-- Over and down (the climb finished): its own mind from here.
+	if z.phase == "in" and now >= (z.climbDoneAt or 0) then
+		-- Over and down (the climb, 1.6 s, is done by climbDoneAt): its own
+		-- mind from here.
 		z.phase = "hunt"
 	end
 	return true
@@ -271,16 +272,19 @@ function Zombie.Think(ai, now)
 		z.growlAt = now + 5 + math.random() * 6
 	end
 
+	-- (Not mid-climb over the sill: it would yank at the boards it is
+	-- climbing past.)
+	if z.phase ~= "in" then pullBoards(ai, z, world, now, at) end
+	if z.window and z.phase ~= "hunt" then
+		if not atTheWindow(ai, z, world, now, at) then return end
+	end
+
 	-- Packed tight once hunting; full room while queueing at a window.
+	-- (After the window: on the very tick the climb ends.)
 	local hunting = z.phase == "hunt"
 	if z.tight ~= hunting then
 		z.tight = hunting
 		ai:Tune(hunting and HUNT_TUNE or nil)
-	end
-
-	pullBoards(ai, z, world, now, at)
-	if z.window and z.phase ~= "hunt" then
-		if not atTheWindow(ai, z, world, now, at) then return end
 	end
 	if now >= (z.nextCheck or 0) then
 		z.nextCheck = now + 2
