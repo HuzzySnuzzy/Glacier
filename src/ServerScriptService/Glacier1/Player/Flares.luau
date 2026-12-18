@@ -92,6 +92,8 @@ local WHITE = Color3.new(1, 1, 1)
 
 local sources = {}   -- [tagged Instance] = source
 local gui, veil
+-- LENS DIRT (below): { root, spots }, and the view size it was laid out for.
+local dirt, dirtView = nil, nil
 
 -- THE SUN AND THE MOON: sources with no instance (src.sky), always there.
 local SKY = {
@@ -686,8 +688,7 @@ end
 -- seeded), each a soft disc. Lit per frame by the lights drawn this frame.
 
 local DIRT_SEED = 7413
-local dirt = nil        -- { root, spots = { { s, x, y, size, aspect, turn, weight } } }
-local dirtView = nil
+-- (dirt: { root, spots = { { s, x, y, size, aspect, turn, weight } } }, up top.)
 
 local function buildDirt()
 	if dirt then dirt.root:Destroy() end
