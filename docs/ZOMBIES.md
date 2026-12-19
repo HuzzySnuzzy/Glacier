@@ -174,6 +174,8 @@ menu is the usual one again.
 | Soldier Leaves The Last Zombie | `sv_zombies_bot_spare_last` | on |
 | Soldiers Play On | `sv_zombies_bot_carry_on` | on |
 | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
+| Character Voices | `sv_zombies_voices` | on |
+| Special Rounds | `sv_zombies_specials` | on |
 
 The lobby steps each rule through a set list of values. The console sets
 any value, and the lobby shows that value too. RESET TO DEFAULTS puts every
@@ -296,6 +298,67 @@ players).
   headshots, downs, revives -- best score first, your own row lit. Under it,
   the best round on this map, kept in the host's world save, with NEW BEST
   when you beat it. It goes when the lobby (or the next game) comes up.
+
+## The four
+
+Every player is one of four characters (`Gamemodes/Zombies/Cast`), the
+first four players each a different one, a fifth sharing. Your character's
+name is beside your points, and theirs is in the list over it. None of them knows what's
+really going on. They found themselves here, and they're here to fight their
+way out.
+
+| | Who | How they talk |
+|---|---|---|
+| **Rook** Halvorsen | Kept a lighthouse forty years | Few words, all dry. Sailor's sayings, understatement, misses tea |
+| **Viv** (Vivian) Sharpe | Stunt pilot, flying circus | Loud, cocky, counts her kills out loud. Swears (bleeped). "Gramps", "Big Guy", "Sparky" |
+| **Bricks** (Barnaby) Thorne | Circus strongman | Gentle giant: polite even to zombies, hungry, a bit scared, names his guns, quotes his Ma |
+| **Ada** Quill | Radio operator | Fast, suspicious, takes notes. A theory for everything (the water, the government, the moon) and wrong every time |
+
+**They talk** (`Gamemodes/Zombies/Voice`, lines in `Lines`): as subtitles
+for now, the speaker's name in their colour, seen by anyone within 100
+studs. When it happens to them:
+
+- **perks**: a taste as it goes down -- bitter, gross, amazing -- a burp, a
+  roar (Iron Hide). Each perk its own line, or a general reaction;
+- **the Mystery Crate**: what they make of what came out (something strange,
+  a rare one, or junk) and the crate moving on;
+- the Upgrader, wall guns, doors, the power, traps, the teleporter,
+  each power-up, the easter egg ("did that just glow?");
+- the round starting (who they are, the first round of a game; the Ice
+  Round has its own), the round over, the last zombie, a crawler;
+- kills now and then: headshots, melee, three at once;
+- badly hurt, going down, the nearest teammate calling it ("Bricks's down!"),
+  the revive and the thanks;
+- no points for something; game over; an idle thought in a break.
+
+**Banter**: two of them close together (22 studs), nothing near them,
+everyone quiet: now and then a little exchange between those two, line by
+line. Each pair has its own.
+
+**Kept natural**: lines are dealt like cards, so every line of a moment is
+said once, shuffled, before any comes round again, and never the same one twice
+running. Each moment has a chance and a cooldown per speaker: a kill gets a
+word about one in eight, at most every 30 seconds; a perk always. Small talk
+waits for everyone to have been quiet 7 seconds; nobody starts a line
+mid-line unless it matters (going down, a perk, the crate). Banter is at most
+every 100 seconds, the same two not again for 5 minutes. All of it is at the
+top of `Voice` (`MOMENTS`, the `BANTER_` numbers).
+
+**Censored**: a bad word is bleeped in the line itself, `#@$%`, never spelled
+out -- whatever the experience's age rating. `tools/test_zombies_lines.lua`
+fails on any spelled-out one.
+
+**Recordings, later**: a line can be text (`"Down you go."`) or text and its
+audio (`{ text = "Down you go.", sound = 1234567890 }`). One with a sound
+plays it from the speaker's body (your own in your ears), with the subtitle
+as ever. Add them line by line in `Lines`; the rest stay subtitles.
+
+**Your own lines**: each moment is a list per character in `Lines`, `{name}`
+standing for a teammate's name where there is one (downs and revives). The
+test checks every character has every moment.
+
+`zombies_character rook|viv|bricks|ada` is yours (whoever had them takes
+yours). `sv_zombies_voices 0` (the lobby's Character Voices) keeps them quiet.
 
 ## The companion
 
@@ -1142,6 +1205,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_speed` | 22 | studs a second it runs at |
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
+| `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |
@@ -1236,6 +1300,7 @@ Revive / Down. The switches go off for each new game.
 | `zombies_spawns [on\|off]` | no more zombies come until it is on again |
 | `zombies_headless [on\|off]` | zombies' heads hidden (still there to be shot) |
 | `zombies_speed <walk\|run\|sprint\|ice\|round>` | every zombie from now walks, runs or sprints (or is an ice zombie) |
+| `zombies_character <rook\|viv\|bricks\|ada>` | be one of the four (whoever had them takes yours) |
 | `zombies_special [ice]` | the next round is a special round (none named: the next in turn). Mod menu: Round Editor, Special Round Next |
 | `zombies_cratestay [on\|off]` | the Mystery Crate never moves on by itself |
 | `zombies_crateprice <n>` | what the Mystery Crate costs |

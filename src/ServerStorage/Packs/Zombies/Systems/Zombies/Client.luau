@@ -173,6 +173,19 @@ function Client.Start(ctx)
 	local points = label(pointsBox, {
 		Size = UDim2.fromScale(1, 1), TextSize = 30, TextColor3 = GOLD, Text = "0",
 	})
+	-- WHO YOU ARE: one of the four (the mode's Cast), beside your points.
+	local whoAmI = label(pointsBox, {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -10, 0.5, 0), Size = UDim2.fromOffset(160, 24),
+		TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	local function paintWho()
+		local name = plr:GetAttribute("ZombiesCharacter")
+		local colour = plr:GetAttribute("ZombiesCharacterColour")
+		whoAmI.Text = type(name) == "string" and name or ""
+		whoAmI.TextColor3 = typeof(colour) == "Color3" and colour or Color3.new(1, 1, 1)
+	end
+	plr:GetAttributeChangedSignal("ZombiesCharacter"):Connect(paintWho)
+	paintWho()
 	local others = make("Frame", gui, {
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR - 52), Size = UDim2.fromOffset(300, 200),
 		BackgroundTransparency = 1,
@@ -709,7 +722,14 @@ function Client.Start(ctx)
 					local key = "p" .. p.UserId
 					seen[key] = true
 					local colour = NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1]
-					setRow(key, order, esc(p.DisplayName), colour, n, p:GetAttribute("Downed") == true, false)
+					-- As one of the four (Cast): their name in their colour, the player's after it.
+					local who, whoColour = p:GetAttribute("ZombiesCharacter"), p:GetAttribute("ZombiesCharacterColour")
+					local rich = esc(p.DisplayName)
+					if type(who) == "string" and who ~= "" then
+						if typeof(whoColour) == "Color3" then colour = whoColour end
+						rich = ('%s <font size="13" color="#bdb5a5">%s</font>'):format(esc(who), esc(p.DisplayName))
+					end
+					setRow(key, order, rich, colour, n, p:GetAttribute("Downed") == true, false)
 				end
 			end
 		end
@@ -741,6 +761,65 @@ function Client.Start(ctx)
 			end
 		end
 	end
+	-- ---- the four, talking (the mode's Voice): subtitles ----
+	-- Each line: who says it, in their colour, and what -- up while it takes
+	-- to read, three at most (the oldest goes). A line with a recording
+	-- plays it from the one saying it (your own, in your ears).
+	local subs = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 46),
+		Size = UDim2.new(0.7, 0, 0, 140), BackgroundTransparency = 1,
+	})
+	make("UIListLayout", subs, {
+		VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4),
+	})
+	local subOrder = 0
+	local function subtitle(speaker, name, hex, text, soundId, len)
+		subOrder += 1
+		local shown = {}
+		for _, child in ipairs(subs:GetChildren()) do
+			if child:IsA("TextLabel") then table.insert(shown, child) end
+		end
+		table.sort(shown, function(x, y) return x.LayoutOrder < y.LayoutOrder end)
+		while #shown >= 3 do table.remove(shown, 1):Destroy() end
+		local line = label(subs, {
+			AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), TextSize = 19,
+			RichText = true, TextWrapped = true, LayoutOrder = subOrder,
+			BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
+			Text = ('<font color="#%s"><b>%s:</b></font> %s'):format(
+				tostring(hex or "ffffff"), esc(name or "?"), esc(text or "")),
+		})
+		make("UISizeConstraint", line, { MaxSize = Vector2.new(720, 200) })
+		make("UIPadding", line, {
+			PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3),
+		})
+		make("UICorner", line, { CornerRadius = UDim.new(0, 4) })
+		task.delay(math.clamp(tonumber(len) or 3, 1.5, 9), function()
+			if not line.Parent then return end
+			local fade = TweenInfo.new(0.4)
+			TweenService:Create(line, fade, { TextTransparency = 1, TextStrokeTransparency = 1, BackgroundTransparency = 1 }):Play()
+			task.delay(0.45, function() line:Destroy() end)
+		end)
+		-- Its recording, once it has one (Lines: { text, sound }).
+		local id = soundId and tostring(soundId):match("(%d+)")
+		if id then
+			local s = Instance.new("Sound")
+			s.SoundId = "rbxassetid://" .. id
+			s.Volume = 1
+			local body = typeof(speaker) == "Instance" and speaker:IsA("Player") and speaker ~= plr
+				and workspace:FindFirstChild(speaker.UserId .. "RawBody")
+			local root = body and body:FindFirstChild("Puppet") and body.Puppet.PrimaryPart
+			if root then
+				s.RollOffMaxDistance = 140
+				s.Parent = root
+				s:Play()
+			else
+				pcall(function() SoundService:PlayLocalSound(s) end)
+			end
+			task.delay(20, function() s:Destroy() end)
+		end
+	end
+
 	-- At once on a change, so each gain bursts off as it comes.
 	local function watchPlayer(p)
 		if p == plr then return end
@@ -902,8 +981,13 @@ function Client.Start(ctx)
 	-- ---- what the server says ----
 	task.spawn(function()
 		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ZombiesEvent", math.huge)
-		remote.OnClientEvent:Connect(function(what, a, b, c, d)
-			if what == "points" then
+		remote.OnClientEvent:Connect(function(what, a, b, c, d, e, f)
+			if what == "voice" then
+				-- One of the four says something (the mode's Voice): a, the
+				-- player; b, their character; c, its colour; d, the line; e, its
+				-- recording; f, how long it's up.
+				subtitle(a, b, c, d, e, f)
+			elseif what == "points" then
 				pop(pointsBox, tonumber(a) or 0, -8)
 			elseif what == "round" then
 				-- A special round says what it is (b: its name), in its colour.

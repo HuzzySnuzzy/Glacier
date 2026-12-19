@@ -334,6 +334,7 @@ function Teleporter:OnUsed(plr, inst)
 		return true
 	end
 	if p.cost > 0 and not env.spend(plr, p.cost, at) then return true end
+	if env.voice then env.voice(plr, "teleport") end
 	self:send(p, plr)
 	return true
 end

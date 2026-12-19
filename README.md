@@ -121,6 +121,7 @@ src/
                               points, doors, perks, power, downs and
                               revives, companion soldiers, crawlers,
                               special rounds (ice zombies that shatter),
+                              four characters who talk (subtitles, banter),
                               special weapons, traps, a teleporter, the
                               end screen (docs/ZOMBIES.md);
                               `gamemode Zombies`

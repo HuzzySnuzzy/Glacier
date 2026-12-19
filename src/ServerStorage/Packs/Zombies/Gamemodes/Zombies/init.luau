@@ -101,6 +101,8 @@ local Zombies = { Name = "Zombies",
 -- SPECIAL ROUNDS (Specials). On the mode's table, not a local: this script
 -- is at Lua's 200-local limit.
 Zombies.Specials = require(script:WaitForChild("Specials"))
+-- THE FOUR, and what they say (Cast, Lines, Voice). On the table too.
+Zombies.Voice = require(script:WaitForChild("Voice"))
 
 --=====================================================================
 -- TUNING
@@ -138,6 +140,7 @@ Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on ro
 Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
 Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
 Config.Define("sv_zombies_specials", true, FLAG)                -- special rounds now and then (Specials: the Ice Round); 0 never
+Config.Define("sv_zombies_voices", true, FLAG)                  -- the four talk (Cast, Lines, Voice): subtitles, and audio once recorded; 0 quiet
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below (all of it by default: the weapons are balanced for it)
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
@@ -187,6 +190,8 @@ local RULES = {
 		desc = "With every player out, the soldiers still on their feet play on while you watch them, and you are back at the next round. Off: the game ends." },
 	{ key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
 		desc = "Zombies only come in at spawns no player can see." },
+	{ key = "sv_zombies_voices", label = "Character Voices", choices = { true, false },
+		desc = "Each player is one of the four -- Rook, Viv, Bricks and Ada -- and they talk: at perks, the crate, kills, going down, and to each other when they're close." },
 	{ key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
 		desc = "Every few rounds, a special round: ice zombies, quick on their feet and brittle, that shatter like glass. The last one leaves a Full Reload." },
 }
@@ -440,6 +445,7 @@ local function spend(plr, cost, at)
 	cost = math.max(math.floor(tonumber(cost) or 0), 0)
 	if pointsOf(plr) < cost then
 		deny(plr, ("Not enough points (%d)"):format(cost), at)
+		Zombies.Voice.Say(plr, "deny_points")
 		return false
 	end
 	setPoints(plr, pointsOf(plr) - cost)
@@ -1804,6 +1810,12 @@ local function getUp(who, by, health)
 	if isPlayer(who) then
 		m.lastHurt[who] = GameClock.Now()
 		event(who, "revived", by and nameOf(by) or nil)
+		-- The one who got them up says so; then thanks (Voice).
+		if by and by ~= who then
+			if isPlayer(by) then Zombies.Voice.Say(by, "reviving", { name = Zombies.Voice.NameOf(who) }) end
+			local byName = isPlayer(by) and Zombies.Voice.NameOf(by) or nameOf(by)
+			task.delay(2.2, function() Zombies.Voice.Say(who, "revived", { name = byName }) end)
+		end
 	end
 	local byCrew, whoCrew = crewOf(by), crewOf(who)
 	if byCrew then
@@ -1853,6 +1865,18 @@ local function onWentDown(model)
 		for p in pairs(m.joined) do
 			if p ~= who and p.Parent then
 				event(p, "note", ("%s is down -- revive them!"):format(who.DisplayName))
+			end
+		end
+		-- They cry out; the nearest of the rest calls it (Voice).
+		Zombies.Voice.Say(who, "downed")
+		do
+			local downAt, nearest, best = positionOf(who), nil, 120
+			for p in pairs(m.joined) do
+				local pAt = p ~= who and p.Parent and not m.down[p] and positionOf(p)
+				if pAt and downAt and (pAt - downAt).Magnitude < best then nearest, best = p, (pAt - downAt).Magnitude end
+			end
+			if nearest then
+				task.delay(1.4, function() Zombies.Voice.Say(nearest, "teammate_down", { name = Zombies.Voice.NameOf(who) }) end)
 			end
 		end
 	else
@@ -3312,6 +3336,12 @@ end
 local function gameOver(gen)
 	m.phase = "over"
 	publishState()
+	for p in pairs(m.joined) do
+		if p.Parent then
+			Zombies.Voice.Say(p, "gameover")
+			break
+		end
+	end
 	local okS, summary = pcall(endSummary)
 	eventAll("over", m.round, okS and summary or nil)
 	clearZombies()
@@ -3335,6 +3365,7 @@ local function playRound(gen)
 	bot.refresh()
 	refreshLastStand()
 	local breakFor = (m.round == 0 or m.fresh) and 6 or (tonumber(Config.Get("sv_zombies_break")) or 12)
+	m.voiceIntro = (m.round == 0 or m.fresh) and true or nil
 	m.fresh = nil
 	local untilAt = GameClock.Now() + breakFor
 	while GameClock.Now() < untilAt do
@@ -3361,6 +3392,18 @@ local function playRound(gen)
 	m.boardPoints = {}
 	publishState()
 	eventAll("round", m.round, m.special and (m.special.name or m.special.id) or nil)
+	-- Someone says so (Voice): who they are, the first round of a game; what
+	-- it is, a special round's; else now and then, here they come.
+	task.delay(1.5, function()
+		if m.special then
+			Zombies.Voice.Say(nil, "special", { sub = m.special.id })
+		elseif m.voiceIntro then
+			Zombies.Voice.Say(nil, "intro")
+		else
+			Zombies.Voice.Say(nil, "round_start")
+		end
+		m.voiceIntro = nil
+	end)
 
 	local nextSpawn = 0
 	while m.left > 0 do
@@ -3387,6 +3430,7 @@ local function playRound(gen)
 						local fast = math.max(tonumber(Config.Get("sv_zombies_last_speed")) or 22, 1)
 						z.npc.walkSpeed, z.npc.runSpeed, z.npc.sprintSpeed = fast, fast, fast
 					end
+					Zombies.Voice.Say(nil, "last_zombie")
 					if Config.Get("sv_zombies_last_highlight") ~= false and not model:FindFirstChild("LastZombie") then
 						local glow = Instance.new("Highlight")
 						glow.Name = "LastZombie"
@@ -3405,6 +3449,7 @@ local function playRound(gen)
 		GameClock.Wait(0.2)
 	end
 	eventAll("roundover", m.round)
+	task.delay(1, function() Zombies.Voice.Say(nil, "round_end") end)
 	return true
 end
 
@@ -3634,6 +3679,19 @@ end
 -- What Powerups, Crate and Upgrader need from the mode.
 local EXTRA_ENV = {
 	G = G,
+	-- THE FOUR (Voice): something happened to `who` (nil: one of those on
+	-- their feet); they may say something about it. And what Voice reads.
+	voice = function(who, moment, ctx) Zombies.Voice.Say(who, moment, ctx) end,
+	joined = function()
+		local out = {}
+		if m then
+			for p in pairs(m.joined) do
+				if p.Parent then table.insert(out, p) end
+			end
+		end
+		return out
+	end,
+	phase = function() return m and m.phase or nil end,
 	ItemRegistry = ItemRegistry,
 	now = function() return GameClock.Now() end,
 	tagged = tagged,
@@ -4271,6 +4329,7 @@ local function onUsed(plr, inst)
 			if giveGun(plr, class) then
 				sound(SOUND.buy, at)
 				event(plr, "bought", wb.weapon)
+				Zombies.Voice.Say(plr, "wallbuy")
 			else
 				setPoints(plr, pointsOf(plr) + wb.cost)
 				deny(plr, "Your hands are full", at)
@@ -4285,6 +4344,7 @@ local function onUsed(plr, inst)
 		if not spend(plr, d.cost, at) then return end
 		sound(SOUND.buy, at)
 		openDoor(d)
+		Zombies.Voice.Say(plr, "door")
 		eventAll("note", ("%s opened the way%s"):format(plr.DisplayName, d.opens ~= "" and (" to " .. d.opens) or ""))
 		return
 	end
@@ -4305,6 +4365,8 @@ local function onUsed(plr, inst)
 			if pm.perk == "ironhide" then pcall(G.Heal, plr, 250) end
 			sound(SOUND.perk, at)
 			event(plr, "perk", pm.perk, def.name)
+			-- A taste of it, a burp, a roar (Voice: their perk lines), as it goes down.
+			task.delay(1.2, function() Zombies.Voice.Say(plr, "perk", { sub = pm.perk }) end)
 			return
 		end
 	end
@@ -4315,6 +4377,7 @@ local function onUsed(plr, inst)
 			setPower(true)
 			sound(SOUND.power, at)
 			eventAll("power", plr.DisplayName)
+			Zombies.Voice.Say(plr, "power")
 			return
 		end
 	end
@@ -4341,6 +4404,7 @@ local function onDamaged(model, damage, attacker, group, _armor, cause, explosiv
 			if explosive and math.random() < (tonumber(Config.Get("sv_zombies_crawler_blast")) or 0.5) then legs = true end
 			if legs then
 				z.crawler = true
+				if typeof(attacker) == "Instance" and attacker:IsA("Player") then Zombies.Voice.Say(attacker, "crawler") end
 				task.defer(function()
 					if m and m.zombies[model] == z and (tonumber(model:GetAttribute("Health")) or 0) > 0 then
 						pcall(G.CrawlNPC, model, true, tonumber(Config.Get("sv_zombies_crawler_speed")) or 4)
@@ -4359,6 +4423,9 @@ local function onDamaged(model, damage, attacker, group, _armor, cause, explosiv
 	local plr, kind = G.Identify(model)
 	if kind == "player" and plr then
 		m.lastHurt[plr] = GameClock.Now()
+		-- Badly hurt: they say so, now and then (Voice).
+		local hp, most = tonumber(model:GetAttribute("Health")) or 0, tonumber(model:GetAttribute("MaxHealth")) or 100
+		if hp > 0 and most > 0 and hp / most < 0.35 then Zombies.Voice.Say(plr, "hurt_low") end
 		return
 	end
 	local hurtCrew = crewOf(model)
@@ -4485,6 +4552,7 @@ local function onKilled(victim, attacker, group)
 		end
 		if typeof(attacker) == "Instance" and attacker:IsA("Player") then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
+			Zombies.Voice.Kill(attacker, group == "head", melee)
 			local bonus = melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)
 			earn(attacker, POINTS.kill + bonus, melee and "melee" or (group == "head" and "headshot" or "kill"))
 			attacker:SetAttribute("ZombieKills", (tonumber(attacker:GetAttribute("ZombieKills")) or 0) + 1)
@@ -4585,6 +4653,8 @@ function Zombies.Start()
 
 	Event = G.EnsureRemote("ZombiesEvent")
 	Lobby = G.EnsureRemote("ZombiesLobby")
+	-- The four, assigned and talking (Voice).
+	Zombies.Voice.Start(EXTRA_ENV)
 	ShowJoinUI = G.Remote("ShowJoinUI")
 	RequestSpawn = G.Remote("RequestSpawn")
 
@@ -4723,6 +4793,7 @@ end
 function Zombies.Stop()
 	generation += 1
 	pcall(G.ClearWeaponBalance, "Zombies")
+	pcall(Zombies.Voice.Stop)
 	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 	conns = {}
 	for _, off in ipairs(unhook) do pcall(off) end
@@ -4984,6 +5055,12 @@ end
 
 -- Every zombie from now walking, running or sprinting ("walk", "run",
 -- "sprint"), or as the round has them (nil).
+-- WHO YOU PLAY (Voice): one of the four by name; whoever had them takes yours.
+function Zombies.ChooseCharacter(plr, name)
+	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return false, "only a player can be one of the four" end
+	return Zombies.Voice.Choose(plr, name)
+end
+
 -- THE NEXT ROUND A SPECIAL ONE (Specials): `id` names which ("ice"); none:
 -- the next in turn.
 function Zombies.Cheat.Special(id)

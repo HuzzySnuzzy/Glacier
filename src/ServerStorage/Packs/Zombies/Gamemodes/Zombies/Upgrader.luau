@@ -301,6 +301,7 @@ function Upgrader:OnUsed(plr, inst)
 			env.sound("door_unlock", at)
 			local s = env.ItemRegistry.Stats(target)
 			env.event(plr, "bought", s and s.name or target)
+			if env.voice then env.voice(plr, "upgrade") end
 		else
 			env.deny(plr, "Your gun couldn't be handed back", at)
 		end

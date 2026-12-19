@@ -373,6 +373,8 @@ function Powerups:apply(id, who)
 		env.earnAll(200)
 	end
 	env.eventAll("powerup", id, kind.name, kind.timed and self.duration or nil, who)
+	-- Whoever took it says something (the mode's Voice; a soldier doesn't).
+	if env.voice and typeof(who) == "Instance" and who:IsA("Player") then env.voice(who, "powerup", { sub = id }) end
 end
 
 function Powerups:take(part, who)

@@ -287,6 +287,16 @@ return {
 				return cheat("Headless", onOff(on))
 			end,
 		},
+		zombies_character = {
+			help = "be one of the four: zombies_character rook|viv|bricks|ada (whoever had them takes yours)",
+			args = { "string" },
+			level = "Verified",
+			run = function(ctx, name)
+				local Zombies = mode()
+				if not (Zombies and Zombies.ChooseCharacter) then return false, "the Zombies game mode is not installed" end
+				return Zombies.ChooseCharacter(ctx and ctx.player, name)
+			end,
+		},
 		zombies_special = {
 			help = "the next round is a special round: zombies_special [ice] (none: the next in turn)",
 			args = { "string?" },

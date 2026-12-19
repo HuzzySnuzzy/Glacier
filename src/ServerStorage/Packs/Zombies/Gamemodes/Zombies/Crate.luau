@@ -355,6 +355,8 @@ function Crate:roll(plr, spot, cost, token)
 			self:Refresh()
 			return
 		end
+		-- (Who paid has something to say about it: the mode's Voice.)
+		if env.voice and plr.Parent then env.voice(plr, "box_move") end
 		return self:moveOn(token)
 	end
 	local chosen = pick(list, total)
@@ -365,6 +367,18 @@ function Crate:roll(plr, spot, cost, token)
 	end
 	self.state, self.offer, self.offerName = "offer", class, chosen.label
 	self.offerUpgraded = chosen.upgraded == true
+	-- What they make of it (Voice): something strange, a rare one (or
+	-- upgraded), or the common stuff.
+	if env.voice and plr.Parent then
+		local avg = #list > 0 and total / #list or 1
+		local moment = "box_good"
+		if isSpecial(env, class) then
+			moment = "box_special"
+		elseif not chosen.upgraded and (chosen.w or avg) > avg * 1.15 then
+			moment = "box_bad"
+		end
+		task.delay(0.6, function() env.voice(plr, moment) end)
+	end
 	self.sign.Text = self.offerName
 	publish(spot, "offer", { gun = class, upgraded = self.offerUpgraded })
 	self:Refresh()

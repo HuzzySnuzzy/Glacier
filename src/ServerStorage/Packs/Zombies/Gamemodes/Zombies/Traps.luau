@@ -174,6 +174,7 @@ function Traps:OnUsed(plr, inst)
 	t.by = plr
 	setOn(self, t, true)
 	env.sound("power_switch", at)
+	if env.voice then env.voice(plr, "trap") end
 	return true
 end
 

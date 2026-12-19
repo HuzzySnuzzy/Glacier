@@ -314,6 +314,8 @@ function Quest:advance()
 		return
 	end
 	self.env.eventAll("egg", "step", progress() and finished or nil, progress() and total or nil)
+	-- Somebody noticed something (the mode's Voice); they've no idea what.
+	if self.env.voice then task.delay(1, function() self.env.voice(nil, "egg") end) end
 	self:enterStep()
 end
 
