@@ -32,6 +32,7 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 local ProjectileMotor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ProjectileMotor"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 
 local plr = Players.LocalPlayer
 
@@ -336,7 +337,8 @@ local function advance(entry, dt, g)
 	entry.vel = vel
 	-- Yours stops on the first wall here; the server's word ends it anyway.
 	if entry.own and entry.params and move.Magnitude > 1e-4 then
-		local hit = workspace:Raycast(entry.pos, move, entry.params)
+		-- (Through player clips and Zombies windows, as the server's does.)
+		local hit = BulletPath.CastPastClips(entry.pos, move, entry.params)
 		if hit then
 			entry.pos = hit.Position
 			entry.frozen = true

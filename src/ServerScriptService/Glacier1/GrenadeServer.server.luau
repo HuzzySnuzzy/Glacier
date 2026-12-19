@@ -30,6 +30,7 @@ local GrenadeDefs  = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Health       = require(script.Parent:WaitForChild("Health"))
 local Explosions   = require(script.Parent:WaitForChild("Explosions"))
+local BulletPath   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 
 local FCVAR = Config.FCVAR
 local SERVER = FCVAR.REPLICATED
@@ -134,7 +135,7 @@ local function blockedBetween(from, to, owner)
 	local distance = delta.Magnitude
 	if distance < 1e-3 then return false end
 
-	local hit = workspace:Raycast(from, delta, params)
+	local hit = BulletPath.CastPastClips(from, delta, params)
 	-- Short of them by a margin: the cast is aimed at a body it has been told
 	-- to ignore, so anything it finds at all is between.
 	return hit ~= nil and hit.Distance < distance - 1
@@ -237,7 +238,8 @@ local function step(dt)
 				velocity += Vector3.new(0, -gravity * dt, 0)
 
 				local displacement = velocity * dt
-				local hit = workspace:Raycast(part.Position, displacement, entry.params)
+				-- Through player clips and Zombies windows, as rounds go.
+				local hit = BulletPath.CastPastClips(part.Position, displacement, entry.params, true)
 
 				if hit then
 					-- Landed ON the surface rather than in it, and the

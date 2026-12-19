@@ -109,11 +109,18 @@ end
 
 -- The spread multiplier for a shot: `scoped` (in, and settled) or not. An
 -- aimed shot's spread is worked out by Recoil.inaccuracy itself (Aimed).
+-- A scope's shot is also times weapon_spread_ads_scale (0.5), as an aimed
+-- one is (Recoil.inaccuracy), both sides reading the same replicated value.
+function WeaponScope.AdsSpreadScale()
+	local v = tonumber(Config.Values.weapon_spread_ads_scale)
+	return (v and v >= 0) and v or 0.5
+end
+
 function WeaponScope.SpreadScale(stats, scoped)
 	local sc = WeaponScope.Of(stats)
 	if not sc then return 1 end
 	if sc.ads and scoped then return 1 end
-	return scoped and sc.spread or sc.hipSpread
+	return scoped and (sc.spread * WeaponScope.AdsSpreadScale()) or sc.hipSpread
 end
 
 -- The aim-down-the-sights settings for a shot that is aimed (`scoped`), for

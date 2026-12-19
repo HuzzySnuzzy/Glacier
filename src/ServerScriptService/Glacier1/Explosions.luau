@@ -42,6 +42,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local GrenadeDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GrenadeDefs"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local Health = require(script.Parent:WaitForChild("Health"))
 
@@ -111,7 +112,8 @@ local function blocked(from, to, params)
 	local delta = to - from
 	local distance = delta.Magnitude
 	if distance < 1e-3 then return false end
-	local hit = workspace:Raycast(from, delta, params)
+	-- (A player clip or a Zombies window is no cover: BulletPath.)
+	local hit = BulletPath.CastPastClips(from, delta, params)
 	return hit ~= nil and hit.Distance < distance - 1
 end
 

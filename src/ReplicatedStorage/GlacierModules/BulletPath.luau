@@ -230,6 +230,26 @@ local function without(params, model, copied)
 	return params
 end
 
+-- A CAST FOR WHAT FLIES -- a rocket, a grenade, a special's bolt, a blast's
+-- line of sight -- as workspace:Raycast, but straight through player clips
+-- (the PlayerClip attribute: a prop's collision brush, a Zombies window's
+-- blocker), as rounds go. `keep`: the clips found are left out of `params`
+-- itself from now on (a projectile's own params); otherwise it is copied
+-- the first time one is met, and the caller's never changes. (PlayerOnlyClip
+-- and NPCClip parts are in collision groups nothing but movement meets,
+-- so no cast finds them anyway.)
+function BulletPath.CastPastClips(origin, move, params, keep)
+	local p, copied = params, keep == true
+	for _ = 1, 8 do
+		local hit = workspace:Raycast(origin, move, p)
+		if not (hit and BulletPath.IsClip(hit.Instance)) then return hit end
+		if p.FilterType ~= Enum.RaycastFilterType.Exclude then return hit end
+		p = without(p, hit.Instance, copied)
+		copied = true
+	end
+	return nil
+end
+
 -- Where a ray entering `part` at `entry` along `dir` comes out, within
 -- `reach` studs: cast back at it from beyond, against that part alone. nil
 -- when it is thicker than that (the far point is still inside it).

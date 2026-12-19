@@ -268,15 +268,17 @@ end
 -- shot is aimed. Then it goes ON THE SIGHTS standing -- the gun's own spread
 -- and the bloom of firing times aimed.spread (0 by default) -- and moving
 -- and jumping still throw it (times aimed.moveSpread, 1 by default).
--- cfg (Recoil.readCfg): aimed, all of it times weapon_spread_ads_scale;
--- from the hip, the part from moving times weapon_spread_move_scale. Both
--- sides pass the same, so the server rolls the same cone.
+-- cfg (Recoil.readCfg): the part from moving times weapon_spread_move_scale,
+-- from the hip and aimed alike; aimed, all of it times
+-- weapon_spread_ads_scale on top -- so moving with the sights up is half
+-- what it is from the hip. (A scope's own shots: WeaponScope.SpreadScale.)
+-- Both sides pass the same, so the server rolls the same cone.
 function Recoil.inaccuracy(s: State, weapon: any, speed: number, grounded: boolean, ducked: boolean, aimed: any?, cfg: Cfg?): number
 	local acc = weapon.accuracy
 	local moveFrac = math.clamp(speed / (acc.maxSpeed or 16), 0, 1)
 	if aimed then
 		local still = (acc.base + s.accuracy) * (tonumber(aimed.spread) or 0)
-		local thrown = acc.moving * moveFrac * moveFrac + (grounded and 0 or (acc.air or 0))
+		local thrown = acc.moving * moveFrac * moveFrac * (cfg and cfg.moveSpread or 1) + (grounded and 0 or (acc.air or 0))
 		local inacc = still + thrown * (tonumber(aimed.moveSpread) or 1)
 		if grounded and ducked then inacc *= (acc.crouchMul or 1) end
 		return inacc * (cfg and cfg.adsSpread or 1)

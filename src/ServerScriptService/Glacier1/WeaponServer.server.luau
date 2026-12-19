@@ -1290,7 +1290,8 @@ local function projectileStretch(proj, move)
 	-- Bodies the world raycast meets that are not walls -- a corpse, a dummy
 	-- already gone through -- are taken out and the stretch tried again.
 	for _ = 1, 6 do
-		local world = workspace:Raycast(proj.pos, move, proj.params)
+		-- (Through player clips -- a prop's brush, a Zombies window -- as rounds go.)
+		local world = BulletPath.CastPastClips(proj.pos, move, proj.params, true)
 		local worldT = world and world.Distance or len
 		local dummy = nil
 		if world then

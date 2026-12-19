@@ -38,6 +38,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local Health = require(script.Parent:WaitForChild("Health"))
 
@@ -79,7 +80,7 @@ end
 local function clear(from, to, params)
 	local delta = to - from
 	if delta.Magnitude < 1e-3 then return true end
-	local hit = workspace:Raycast(from, delta, params)
+	local hit = BulletPath.CastPastClips(from, delta, params)
 	return hit == nil or hit.Distance >= delta.Magnitude - 1
 end
 

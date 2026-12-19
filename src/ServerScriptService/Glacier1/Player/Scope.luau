@@ -64,7 +64,9 @@ Scope.Of = WeaponScope.Of
 function Scope.SpreadScale(stats)
 	local sc = Scope.Of(stats)
 	if not sc then return 1 end
-	if level > 0 and progress >= 0.8 then return sc.ads and 1 or sc.spread end
+	-- (A scope's own shot is also halved -- weapon_spread_ads_scale -- as
+	-- the server rolls it: WeaponScope.SpreadScale.)
+	if level > 0 and progress >= 0.8 then return sc.ads and 1 or (sc.spread * WeaponScope.AdsSpreadScale()) end
 	return sc.hipSpread
 end
 

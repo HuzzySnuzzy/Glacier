@@ -267,9 +267,17 @@ pattern (`weapon_recoil_ads_scale`, 0.35) and of the first-shot kick
 way. A gun can set its own: `recoil.adsScale = 0.5`, `recoil.adsKick = 0.2`
 (1 is as from the hip).
 
-**Spread** is halved twice over: from the hip, the part that walking adds
-(`weapon_spread_move_scale`, 0.5), and aimed or scoped, all of it
-(`weapon_spread_ads_scale`, 0.5). The server rolls the same cone.
+**Spread**: the part that walking adds is halved, from the hip and aimed
+alike (`weapon_spread_move_scale`, 0.5); aimed down the sights or in a
+scope, all of it is halved again on top (`weapon_spread_ads_scale`, 0.5)
+-- so moving with the sights up is half what it is from the hip, and a
+scope's own spread (`scope.spread`) is halved too. The server rolls the
+same cone.
+
+**Rockets, grenades, special weapons and blasts** go through player clips
+(the `PlayerClip` attribute: a prop's collision brush, a Zombies window)
+as rounds do (`BulletPath.CastPastClips`); PlayerOnlyClip and NPCClip
+parts are never met by them at all.
 
 **Animation and sound ids:** the Weapons tab's **Animations & sounds**
 lists the module's `viewmodelAnims` and `sounds`, a row each: paste an id
