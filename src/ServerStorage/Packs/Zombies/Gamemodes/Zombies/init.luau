@@ -128,6 +128,7 @@ Config.Define("sv_zombies_crawlers", true, FLAG)                -- zombies lose 
 Config.Define("sv_zombies_crawler_legs", 0.4, FLAG)             -- the share of its health taken in the legs that takes them off
 Config.Define("sv_zombies_crawler_blast", 0.5, FLAG)            -- the chance a blast that leaves one alive takes its legs
 Config.Define("sv_zombies_crawler_speed", 4, FLAG)              -- studs a second a crawler drags itself
+Config.Define("sv_zombies_runners_after", 5, FLAG)              -- running zombies only on rounds past this one (walkers before)
 Config.Define("sv_zombies_sprinters_after", 6, FLAG)            -- sprinting zombies only on rounds past this one
 Config.Define("sv_zombies_last_sprint", true, FLAG)             -- the round's last zombie runs flat out (a crawler stays crawling)
 Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on rounds past this one (0: every round)
@@ -250,19 +251,21 @@ local function healthFor(round)
 	return math.max(math.floor(hp * scale + 0.5), 1)
 end
 
--- Walkers early, runners from round 3, sprinters only past round 6
--- (sv_zombies_sprinters_after): 15% of them the first round, 25% the next,
--- 35% from then on.
+-- WALKERS ONLY until runners may come (sv_zombies_runners_after, 5: from
+-- round 6), then a growing share of runners -- 35% their first round, 15%
+-- more each round, all of them by the sixth. Sprinters only past
+-- sv_zombies_sprinters_after (6: from round 7): 15% of them the first
+-- round, 25% the next, 35% from then on. (Runners and sprinters both play
+-- the run: a runner on round 3 looked like a sprinter.)
 local function kindFor(round)
-	local after = tonumber(Config.Get("sv_zombies_sprinters_after")) or 6
-	if round > after and math.random() < math.min(0.15 + (round - after - 1) * 0.1, 0.35) then
+	local sprintAfter = tonumber(Config.Get("sv_zombies_sprinters_after")) or 6
+	if round > sprintAfter and math.random() < math.min(0.15 + (round - sprintAfter - 1) * 0.1, 0.35) then
 		return "zombie_sprinter"
 	end
-	local r = math.random()
-	if round <= 2 then return "zombie" end
-	if round <= 5 then return r < (round - 2) * 0.25 and "zombie_runner" or "zombie" end
-	if round <= 9 then return r < 0.15 and "zombie" or "zombie_runner" end
-	return "zombie_runner"
+	local runAfter = tonumber(Config.Get("sv_zombies_runners_after")) or 5
+	if round <= runAfter then return "zombie" end
+	local share = math.min(0.35 + (round - runAfter - 1) * 0.15, 1)
+	return math.random() < share and "zombie_runner" or "zombie"
 end
 
 local function spawnGap(round)
