@@ -162,7 +162,7 @@ menu is the usual one again.
 |---|---|---|
 | Starting Round | `sv_zombies_start_round` | 1 |
 | Starting Points | `sv_zombies_start_points` | 500 |
-| Zombie Health | `sv_zombies_health` | x0.5 |
+| Zombie Health | `sv_zombies_health` | x1 |
 | Zombies At Once | `sv_zombies_max_alive` | 24 |
 | Time Between Rounds | `sv_zombies_break` | 12 s |
 | Power | `sv_zombies_power_start` | find the switch |
@@ -211,8 +211,9 @@ players).
   round 6 (`sv_zombies_sprinters_after`): a few on round 7, more on round
   8, about a third of them from round 9. Health follows Call of Duty's curve -- 150 on round 1,
   100 more a round to 950 on round 9, then `950 * 1.1^(round - 9) - 10`
-  (1035 on round 10, 2700 on round 20, 7020 on round 30) -- **halved** by
-  default (`sv_zombies_health` 0.5: 75 on round 1, 125 on round 2). Each
+  (1035 on round 10, 2700 on round 20, 7020 on round 30) -- in full by
+  default (`sv_zombies_health` 1), which is what the weapons are balanced
+  for (Weapon balance, below); 0.5 halves it (75 on round 1, 125 on round 2). Each
   number is a setting (below), with an optional cap. A zombie's legs and arms take full
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
 - **The last zombie.** When the round has none left to come and one left
@@ -245,8 +246,8 @@ players).
   with its own run and bite), when it comes, how many, their health, what
   the last one leaves, its colours. Several are taken in turn.
 - **Melee** (V, R3 on a controller) does 150 here, so at the default
-  health a zombie dies to one swing on rounds 1 and 2, two on rounds 3 to
-  5 (at x1: one on round 1, two on round 2, three on round 3).
+  health a zombie dies to one swing on round 1, two on round 2, three on
+  round 3 (at x0.5: one on rounds 1 and 2, two on rounds 3 to 5).
 - **The round** is shown bottom left: rounds one to five as tally marks,
   the fifth struck through the other four, then the number. A new round
   blinks it white a few times before it settles back to red, with the
@@ -1151,7 +1152,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_health_add` | 100 | more each round, rounds 2-9 |
 | `sv_zombies_health_mult` | 1.1 | times this each round from round 10 |
 | `sv_zombies_health_cap` | 0 | the most it gets to (0: no cap) |
-| `sv_zombies_health` | 0.5 | all of it, as a share (half the curve by default) |
+| `sv_zombies_health` | 1 | all of it, as a share (the full curve by default, as the weapons are balanced for) |
 
 **The classic feel.** While the mode runs it sets the engine up to play like
 classic Call of Duty zombies, and puts every value back when it stops:

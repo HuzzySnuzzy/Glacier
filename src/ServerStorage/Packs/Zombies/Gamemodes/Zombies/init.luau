@@ -138,7 +138,7 @@ Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on ro
 Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
 Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
 Config.Define("sv_zombies_specials", true, FLAG)                -- special rounds now and then (Specials: the Ice Round); 0 never
-Config.Define("sv_zombies_health", 0.5, FLAG)                   -- zombies' health, as a share of the curve below (half by default)
+Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below (all of it by default: the weapons are balanced for it)
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
 Config.Define("sv_zombies_health_start", 150, FLAG)
@@ -164,7 +164,7 @@ local RULES = {
 	{ key = "sv_zombies_start_points", label = "Starting Points", choices = { 500, 1000, 2500, 5000, 10000, 50000 },
 		desc = "Points each player starts with, and gets back on a new game." },
 	{ key = "sv_zombies_health", label = "Zombie Health", choices = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3 }, fmt = "x",
-		desc = "Zombies' health against the usual curve: x0.5 (the default) is half of it; at x1 it takes one knife on round 1, two on round 2." },
+		desc = "Zombies' health against the usual curve: x1 (the default) takes one knife on round 1, two on round 2, three on round 3; x0.5 is half of it." },
 	{ key = "sv_zombies_max_alive", label = "Zombies At Once", choices = { 8, 16, 24, 32, 48, 64 },
 		desc = "The most zombies on the map at the same time. The rest wait their turn." },
 	{ key = "sv_zombies_break", label = "Time Between Rounds", choices = { 5, 8, 12, 20, 30 }, fmt = "s",
@@ -235,9 +235,10 @@ end
 --   round 10+    (start + add * 8) * mult^(round - 9) - 10
 --                (1035, 1139, 1254, ... round 20: 2700, round 30: 7020)
 -- With the knife at 150 (sv_melee_damage) that is one swing on round 1,
--- two on round 2, three on round 3 -- at x1. sv_zombies_health scales all
--- of it (0.5 by default: one swing on rounds 1 and 2, two on 3 to 5);
--- sv_zombies_health_cap holds it there (0: no cap).
+-- two on round 2, three on round 3. sv_zombies_health scales all of it (1
+-- by default -- the weapons are balanced for the full curve, Balance; 0.5:
+-- one swing on rounds 1 and 2, two on 3 to 5); sv_zombies_health_cap holds
+-- it there (0: no cap).
 local function healthFor(round)
 	round = math.max(math.floor(tonumber(round) or 1), 1)
 	local start = tonumber(Config.Get("sv_zombies_health_start")) or 150
@@ -253,7 +254,7 @@ local function healthFor(round)
 	end
 	local cap = tonumber(Config.Get("sv_zombies_health_cap")) or 0
 	if cap > 0 then hp = math.min(hp, cap) end
-	local scale = math.clamp(tonumber(Config.Get("sv_zombies_health")) or 0.5, 0.05, 20)
+	local scale = math.clamp(tonumber(Config.Get("sv_zombies_health")) or 1, 0.05, 20)
 	return math.max(math.floor(hp * scale + 0.5), 1)
 end
 
