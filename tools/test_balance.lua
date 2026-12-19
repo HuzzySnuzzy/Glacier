@@ -81,4 +81,21 @@ check(Balance.Literal(math.huge) == "math.huge", "inf is written as math.huge in
 check(Balance.Literal(2.5) == "2.5" and Balance.Literal(30) == "30" and Balance.Literal(true) == "true",
 	"numbers and booleans are written as Lua")
 
+-- A MODE'S OWN SHEET (Zombies'): shown as the mode has it, kept as what differs.
+local zak = Balance.Overlay(ak, { damage = 50, ["accuracy.base"] = 0.001 })
+check(zak.damage == 50 and zak.accuracy and zak.accuracy.base == 0.001 and zak.fireRate == 600,
+	"the mode's numbers go over the module's, the rest stay")
+check(ak.damage == 36, "the module's own table is left alone")
+local kept = Balance.ModeFields(ak, { damage = 50, maxReserve = 300 }, { damage = 36, fireRate = 700 })
+check(kept and kept.damage == nil, "set back to the module's number: dropped from the mode")
+check(kept and kept.fireRate == 700, "a new difference is kept")
+check(kept and kept.maxReserve == 300, "what the line leaves out, the mode keeps")
+check(Balance.ModeFields(ak, nil, { damage = 36 }) == nil, "all the module's: nothing kept")
+local src = Balance.ModeSource("Zombies", { ["Base/ak47"] = { damage = 50, ["accuracy.base"] = 0.001, magSize = math.huge } })
+check(src:find('["Base/ak47"]', 1, true) and src:find('["accuracy.base"] = 0.001', 1, true)
+	and src:find("magSize = math.huge", 1, true) and src:find("damage = 50", 1, true), "written as a Lua table")
+local okLoad, back = pcall(function() return (loadstring or load)(src)() end)
+check(okLoad and type(back) == "table" and back["Base/ak47"].damage == 50
+	and back["Base/ak47"]["accuracy.base"] == 0.001 and back["Base/ak47"].magSize == math.huge, "and it loads back")
+
 print(("balance: %d failure%s"):format(fails, fails == 1 and "" or "s"))

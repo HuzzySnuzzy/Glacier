@@ -541,6 +541,15 @@ animations. Move it there and Save writes `viewmodelOffset` (first person,
 x right / y up / z back, on top of the player's viewmodel settings) and the
 body offsets below.
 
+**A game mode's own weapon numbers:** a mode can change weapons while it
+runs and leave the modules alone -- `Glacier.ApplyWeaponBalance(source,
+{ ak47 = { damage = 50, maxReserve = 300 }, ["Pack/USP"] = { damage = 40 } })`
+on the server (and every screen, late joiners too, and any upgraded or
+kitted copy of those guns, scaled as the copy is), and
+`Glacier.ClearWeaponBalance(source)` to put the modules' back. Zombies
+keeps its own in `Gamemodes/Zombies/Balance` (docs/ZOMBIES.md, Weapon
+balance), edited in Dev Tools' Balance with the mode picked.
+
 ## Materials
 
 A pack's `Materials` folder holds MaterialVariants (sub-folders are fine).

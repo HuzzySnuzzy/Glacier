@@ -687,6 +687,11 @@ end
 -- `class`, beside it, with `changes` (see DERIVED ITEMS above) -- an
 -- upgraded gun, say. It replicates, so every client loads the same copy.
 -- Returns the class (at once, if it is there already), or nil and why.
+-- Told of every copy Derive makes (server): fn(class, baseClass). The
+-- weapon tuning server scales a mode's balance onto upgraded and kitted
+-- copies by it.
+ItemRegistry.DerivedHooks = {}
+
 function ItemRegistry.Derive(base, class, changes)
 	if RunService:IsClient() then return nil, "Derive is server-only" end
 	if type(class) ~= "string" or class == "" then return nil, "no name for it" end
@@ -712,6 +717,9 @@ function ItemRegistry.Derive(base, class, changes)
 	copy.Parent = mod.Parent
 	ingest(copy)
 	if not statsByClass[class] then return nil, "the copy did not load" end
+	for _, fn in ipairs(ItemRegistry.DerivedHooks) do
+		task.spawn(pcall, fn, class, baseClass)
+	end
 	return class
 end
 

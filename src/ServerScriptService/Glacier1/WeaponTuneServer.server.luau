@@ -121,6 +121,127 @@ local function setMod(class, mod, on)
 	return true, ("%s: %s %s"):format(tostring(canonical), mod.name, on and "on" or "off")
 end
 
+--=====================================================================
+-- A MODE'S OWN BALANCE
+--=====================================================================
+-- A game mode's numbers for weapons while it runs -- Zombies' are not
+-- multiplayer's -- set through the same path as an edit, so every screen
+-- and the server agree, and a player who joins later gets them too:
+--
+--   Glacier.ApplyWeaponBalance("Zombies", { ak47 = { damage = 50, maxReserve = 300 } })
+--   Glacier.ClearWeaponBalance("Zombies")   -- back to the weapon modules'
+--
+-- A key may be "Pack/weapon", as Dev Tools' Balance sheet writes it. A copy
+-- of a balanced gun (an upgraded one, one with attachments: ItemRegistry.
+-- Derive) gets the same numbers, scaled as it scaled its gun's: the copy's
+-- own number over its gun's shipped one. (The weapon lab's Reset puts
+-- these back too.)
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local balances = {}   -- [source] = { profile = { [class] = { [path] = value } }, set = { [class] = { [path] = true } } }
+
+local function finite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
+
+local function balanceSet(b, class, path, value)
+	local ok = apply(class, path, value, true)
+	if ok then
+		b.set[class] = b.set[class] or {}
+		b.set[class][path] = true
+	end
+	return ok
+end
+
+-- A copy of a balanced gun: its gun's numbers, scaled as the copy is.
+local function balanceCopy(b, class)
+	local base = ItemRegistry.BaseOf(class)
+	local fields = base and base ~= class and b.profile[base]
+	if not fields then return 0 end
+	local n = 0
+	for path, value in pairs(fields) do
+		local mine, theirs = WeaponTuning.Base(class, path), WeaponTuning.Base(base, path)
+		local v = value
+		if finite(value) and finite(mine) and finite(theirs) and theirs ~= 0 then
+			v = value * (mine / theirs)
+			if math.floor(value) == value and math.abs(v) >= 1 then v = math.floor(v + 0.5) end
+		elseif mine ~= theirs then
+			v = nil   -- the copy has its own (a switch it turned): left as it is
+		end
+		if v ~= nil and balanceSet(b, class, path, v) then n += 1 end
+	end
+	return n
+end
+
+local BalanceAPI = {}
+
+function BalanceAPI.Clear(source)
+	local b = balances[source]
+	if not b then return 0 end
+	balances[source] = nil
+	local n = 0
+	for class, paths in pairs(b.set) do
+		for path in pairs(paths) do
+			if WeaponTuning.IsChanged(class, path) and resetField(class, path) then n += 1 end
+		end
+	end
+	return n
+end
+
+-- Returns how many fields it set, and the weapons it could not find.
+function BalanceAPI.Apply(source, profile)
+	if type(source) ~= "string" or type(profile) ~= "table" then return 0, {} end
+	BalanceAPI.Clear(source)
+	local b = { profile = {}, set = {} }
+	balances[source] = b
+	local missing, n = {}, 0
+	for key, fields in pairs(profile) do
+		local name = tostring(key):match("([^/]+)$") or tostring(key)
+		local class = ItemRegistry.Class(name)
+		if class and type(fields) == "table" then
+			b.profile[class] = fields
+			for path, value in pairs(fields) do
+				if type(path) == "string" and balanceSet(b, class, path, value) then n += 1 end
+			end
+		elseif type(fields) == "table" then
+			table.insert(missing, tostring(key))
+		end
+	end
+	for class in pairs(ItemRegistry.All()) do n += balanceCopy(b, class) end
+	-- Weapons whose pack is still loading: tried again for a while.
+	if #missing > 0 then
+		task.spawn(function()
+			local left = table.clone(missing)
+			for _ = 1, 30 do
+				task.wait(2)
+				if balances[source] ~= b or #left == 0 then return end
+				for i = #left, 1, -1 do
+					local key = left[i]
+					local class = ItemRegistry.Class(key:match("([^/]+)$") or key)
+					local fields = profile[key]
+					if class then
+						table.remove(left, i)
+						b.profile[class] = fields
+						for path, value in pairs(fields) do
+							if type(path) == "string" then balanceSet(b, class, path, value) end
+						end
+						for other in pairs(ItemRegistry.All()) do
+							if ItemRegistry.BaseOf(other) == class and other ~= class then balanceCopy(b, other) end
+						end
+					end
+				end
+			end
+		end)
+	end
+	return n, missing
+end
+
+function BalanceAPI.Active(source) return balances[source] ~= nil end
+
+-- New copies (an upgrade, a gun kitted mid-game) while a balance is on.
+table.insert(ItemRegistry.DerivedHooks, function(class)
+	for _, b in pairs(balances) do balanceCopy(b, class) end
+end)
+
+Registry.WeaponBalance = BalanceAPI
+
 WeaponTune.OnServerEvent:Connect(function(plr, action, class, path, value)
 	local can, why = allowed(plr)
 	if not can then

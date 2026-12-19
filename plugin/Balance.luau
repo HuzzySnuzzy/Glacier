@@ -43,6 +43,7 @@ Balance.FIELDS = {
 	{ "penetration", "number", "power through walls and bodies (studs of wood)" },
 	{ "collateral", "number", "bodies one round goes through at most" },
 	{ "maxPlayerSpeed", "number", "studs a second while held" },
+	{ "meleeDamage", "number", "the quick melee's hit with it as your knife" },
 	{ "recoil.scale", "number", "the recoil pattern, scaled" },
 	{ "accuracy.base", "number", "cone standing still, radians" },
 	{ "accuracy.moving", "number", "added at a full run" },
@@ -214,6 +215,91 @@ function Balance.Literal(v)
 	if v == math.huge then return "math.huge" end
 	if type(v) == "boolean" then return tostring(v) end
 	return num(v)
+end
+
+--=====================================================================
+-- A MODE'S OWN SHEET (a game mode's Balance module: Zombies')
+--=====================================================================
+-- A mode keeps only what it changes, by weapon id ("Pack/Weapon"):
+--   { ["Pack/Weapon"] = { damage = 50, ["accuracy.base"] = 0.002 } }
+-- The sheet shows each weapon as that mode has it (its module's numbers,
+-- the mode's on top); Apply keeps the numbers that differ from the module's.
+
+-- A copy of `stats` with a mode's fields on top (only the balanced ones).
+function Balance.Overlay(stats, fields)
+	local out = {}
+	for _, f in ipairs(Balance.FIELDS) do
+		local v = Balance.Read(stats, f[1])
+		if type(fields) == "table" and fields[f[1]] ~= nil then v = fields[f[1]] end
+		if v ~= nil then
+			local a, b = string.match(f[1], "^([^%.]+)%.(.+)$")
+			if a then
+				out[a] = type(out[a]) == "table" and out[a] or {}
+				out[a][b] = v
+			else
+				out[f[1]] = v
+			end
+		end
+	end
+	return out
+end
+
+local function same(a, b)
+	if type(a) == "number" and type(b) == "number" then
+		return a == b or (a ~= math.huge and b ~= math.huge and math.abs(a - b) < 1e-6)
+	end
+	return a == b
+end
+
+-- The mode's fields for one weapon after its line is read back: what the
+-- line asks for that differs from the module's own (`stats`), and what the
+-- mode had already that the line does not mention. nil when it is all the
+-- module's.
+function Balance.ModeFields(stats, had, wanted)
+	local out, any = {}, false
+	for _, f in ipairs(Balance.FIELDS) do
+		local path = f[1]
+		local v = wanted[path]
+		if v == nil and type(had) == "table" then v = had[path] end
+		if v ~= nil and not same(v, Balance.Read(stats, path)) then
+			out[path] = v
+			any = true
+		end
+	end
+	return any and out or nil
+end
+
+-- The mode's Balance module, written out: `profile` is { [id] = fields }.
+function Balance.ModeSource(mode, profile)
+	local out = {
+		("-- ModuleScript: %s's own weapon numbers (Dev Tools > Weapons > Balance, %s)."):format(mode, mode),
+		"--",
+		("-- While a game of %s runs these replace the weapon modules' (Glacier."):format(mode),
+		"-- ApplyWeaponBalance); everywhere else the modules' stand. Only what differs",
+		"-- is kept. An upgraded or kitted copy of a gun gets its gun's numbers here,",
+		"-- scaled as the copy is. Keys are pack/weapon, as the Balance sheet has them.",
+		"",
+		"return {",
+	}
+	local ids = {}
+	for id in pairs(profile) do table.insert(ids, id) end
+	table.sort(ids, function(a, b) return a:lower() < b:lower() end)
+	for _, id in ipairs(ids) do
+		local fields = profile[id]
+		local parts = {}
+		for _, f in ipairs(Balance.FIELDS) do
+			local v = fields[f[1]]
+			if v ~= nil then
+				local key = string.find(f[1], ".", 1, true) and ('["%s"]'):format(f[1]) or f[1]
+				table.insert(parts, ("%s = %s"):format(key, Balance.Literal(v)))
+			end
+		end
+		if #parts > 0 then
+			table.insert(out, ('\t["%s"] = { %s },'):format(id, table.concat(parts, ", ")))
+		end
+	end
+	table.insert(out, "}")
+	return table.concat(out, "\n") .. "\n"
 end
 
 return Balance

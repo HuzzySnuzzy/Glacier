@@ -1068,7 +1068,20 @@ end)
 if WeaponTune then
 	WeaponTune.OnClientEvent:Connect(function(action, class, path, value)
 		if action == "set" then
-			WeaponTuning.Set(class, path, value, true)
+			local ok = WeaponTuning.Set(class, path, value, true)
+			-- A copy made a moment ago (an upgraded gun) may not have
+			-- replicated yet: tried again for a few seconds.
+			if not ok then
+				task.spawn(function()
+					for _ = 1, 20 do
+						task.wait(0.5)
+						if WeaponTuning.Set(class, path, value, true) then
+							if class == st.class and st.open then st.dirty = true end
+							return
+						end
+					end
+				end)
+			end
 		elseif action == "reset" then
 			WeaponTuning.Reset(class, path)
 		else

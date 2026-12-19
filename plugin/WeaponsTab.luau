@@ -389,12 +389,63 @@ local function balanceStats(module)
 	return t
 end
 
+-- WHOSE NUMBERS: the weapon modules' (every mode), or a game mode's own --
+-- its Balance module, beside its code (Gamemodes/<Mode>/Balance: Zombies'),
+-- which only it uses while it runs (Glacier.ApplyWeaponBalance). A mode's
+-- sheet shows each weapon as that mode has it; Apply keeps what differs.
+local function balanceModes()
+	local out = {}
+	for _, root in ipairs(packRoots()) do
+		local gm = root:FindFirstChild("Gamemodes")
+		for _, mode in ipairs(gm and gm:GetChildren() or {}) do
+			if mode:IsA("ModuleScript") or mode:IsA("Folder") then
+				table.insert(out, { name = mode.Name, owner = mode, pack = root.Name })
+			end
+		end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
+
+local function currentMode()
+	local want = state.balanceMode
+	if not want or want == "" then return nil end
+	for _, m in ipairs(balanceModes()) do
+		if m.name == want then return m end
+	end
+	return nil
+end
+
+local function modeModule(mode, make)
+	local m = mode.owner:FindFirstChild("Balance")
+	if m and m:IsA("ModuleScript") then return m end
+	if not make then return nil end
+	local ok, made = writeModule(nil, mode.owner, "Balance", Balance.ModeSource(mode.name, {}), mode.name .. " balance")
+	return ok and made or nil
+end
+
+-- The mode's table ({ ["Pack/Weapon"] = fields }), by id lowercased too.
+local function modeProfile(mode)
+	local module = mode and modeModule(mode, false)
+	local t = module and loadStats(module)
+	local profile, lower = {}, {}
+	for id, fields in pairs(type(t) == "table" and t or {}) do
+		if type(id) == "string" and type(fields) == "table" then
+			profile[id] = fields
+			lower[id:lower()] = id
+		end
+	end
+	return profile, lower
+end
+
 local function balanceScript(make)
 	local ServerStorage = game:GetService("ServerStorage")
-	local s = ServerStorage:FindFirstChild(BALANCE_SCRIPT)
+	local mode = currentMode()
+	local name = mode and (BALANCE_SCRIPT .. "_" .. mode.name) or BALANCE_SCRIPT
+	local s = ServerStorage:FindFirstChild(name)
 	if not s and make then
 		s = Instance.new("ModuleScript")
-		s.Name = BALANCE_SCRIPT
+		s.Name = name
 		s.Parent = ServerStorage
 	end
 	return s
@@ -402,16 +453,26 @@ end
 
 local function writeBalance()
 	local byId, order = balanceTargets()
+	local mode = currentMode()
+	local profile, lower = modeProfile(mode)
 	local entries, failed = {}, {}
 	for _, id in ipairs(order) do
 		local stats = balanceStats(byId[id])
 		if stats then
+			if mode then
+				local key = profile[id] and id or lower[id:lower()]
+				stats = Balance.Overlay(stats, key and profile[key] or nil)
+			end
 			table.insert(entries, { id = id, stats = stats })
 		else
 			table.insert(failed, id)
 		end
 	end
 	local text = Balance.Format(entries)
+	if mode then
+		text = ("MODE %s -- %s's own numbers, used only while it runs; the weapon modules\n"):format(mode.name, mode.name)
+			.. ("are not changed (Apply keeps what differs in %s's Balance module).\n"):format(mode.name) .. text
+	end
 	local source = "--[==[\n" .. text .. "\n]==]\nreturn nil\n"
 	local script = balanceScript(true)
 	local ok = pcall(function()
@@ -421,7 +482,7 @@ local function writeBalance()
 	if ok and plugin then pcall(function() plugin:OpenScript(script) end) end
 	state.balanceReport = {
 		lines = {
-			ok and ("Wrote %d weapons to ServerStorage.%s and opened it: Ctrl+A, Ctrl+C to copy it out."):format(#entries, BALANCE_SCRIPT)
+			ok and ("Wrote %d weapons to ServerStorage.%s and opened it: Ctrl+A, Ctrl+C to copy it out."):format(#entries, script.Name)
 				or "Studio would not let the script be written.",
 		},
 		bad = failed,
@@ -431,7 +492,11 @@ end
 -- What the script's lines would change: { changes = { { module, id, diff } }, problems }.
 local function readBalance()
 	local script = balanceScript(false)
-	if not script then return nil, ("No %s yet: press Write first."):format(BALANCE_SCRIPT) end
+	local mode = currentMode()
+	if not script then
+		return nil, ("No %s yet: press Write first."):format(mode and (BALANCE_SCRIPT .. "_" .. mode.name) or BALANCE_SCRIPT)
+	end
+	local profile, lower = modeProfile(mode)
 	local text = CodeIndex.SourceOf(script) or script.Source
 	local entries, problems = Balance.ParseText(text)
 	if #entries == 0 then return nil, "No weapon lines in it (pack/weapon: field=value ...)." end
@@ -445,11 +510,16 @@ local function readBalance()
 			table.insert(problems, { line = e.line, text = ("%s: no such weapon here"):format(e.id) })
 		else
 			local stats = balanceStats(module)
-			local diff = stats and Balance.Diff(stats, e.values) or {}
-			if #diff > 0 then table.insert(out, { module = module, id = e.id, diff = diff }) end
+			-- A mode's: against the weapon as that mode has it.
+			local key = mode and (profile[e.id] and e.id or lower[e.id:lower()]) or nil
+			local seen = (mode and stats) and Balance.Overlay(stats, key and profile[key] or nil) or stats
+			local diff = seen and Balance.Diff(seen, e.values) or {}
+			if #diff > 0 then
+				table.insert(out, { module = module, id = key or e.id, diff = diff, stats = stats, values = e.values })
+			end
 		end
 	end
-	return { changes = out, problems = problems }
+	return { changes = out, problems = problems, mode = mode, profile = profile }
 end
 
 local function describeChanges(result)
@@ -470,6 +540,31 @@ local function applyBalance()
 	local result, why = readBalance()
 	if not result then
 		state.balanceReport = { lines = { why }, bad = {} }
+		return
+	end
+	-- A MODE'S: its Balance module rewritten with what now differs from
+	-- the weapon modules; the modules themselves are not touched.
+	if result.mode then
+		local profile = result.profile
+		local fields = 0
+		for _, c in ipairs(result.changes) do
+			profile[c.id] = Balance.ModeFields(c.stats or {}, profile[c.id], c.values)
+			fields = fields + #c.diff
+		end
+		local module = modeModule(result.mode, true)
+		local bad = {}
+		if not module then
+			table.insert(bad, ("could not make %s's Balance module"):format(result.mode.name))
+		else
+			local ok = writeModule(module, nil, nil, Balance.ModeSource(result.mode.name, profile), result.mode.name .. " balance")
+			if not ok then table.insert(bad, ("%s's Balance module could not be written"):format(result.mode.name)) end
+		end
+		for _, p in ipairs(result.problems) do table.insert(bad, ("line %d: %s"):format(p.line, p.text)) end
+		state.balanceReport = {
+			lines = { ("Applied %d change%s to %s's own numbers (%s's Balance module); the weapon modules are as they were."):format(
+				fields, fields == 1 and "" or "s", result.mode.name, result.mode.name) },
+			bad = bad,
+		}
 		return
 	end
 	local written, fields, bad = 0, 0, {}
@@ -503,6 +598,28 @@ end
 local function balanceSection(body, ctx)
 	local sec = UI.Section(body, "Balance: every pack's weapons", true)
 	UI.Label(sec, "Every weapon's numbers as text, a line a weapon. Write puts them in a script and opens it: copy it out (to balance it yourself, or have it balanced), paste the edited lines back over it, then Check and Apply.", { dim = true, small = true })
+	-- Whose numbers: the weapon modules', or a game mode's own.
+	local modes = balanceModes()
+	if #modes > 0 then
+		local mr = UI.Row(sec)
+		local current = currentMode()
+		UI.Button(mr, "Weapon modules (every mode)", function()
+			state.balanceMode = nil
+			state.balanceReport = nil
+			ctx.rebuild()
+		end, { width = 190, kind = current == nil and "go" or "plain" })
+		for _, m in ipairs(modes) do
+			local mode = m
+			UI.Button(mr, mode.name .. " only", function()
+				state.balanceMode = mode.name
+				state.balanceReport = nil
+				ctx.rebuild()
+			end, { width = 120, kind = (current and current.name == mode.name) and "go" or "plain" })
+		end
+		UI.Label(sec, current
+			and ("%s's own numbers: written as %s has each weapon; Apply keeps only what differs from the weapon modules, in %s's Balance module, used while %s runs."):format(current.name, current.name, current.name, current.name)
+			or "The weapon modules themselves: every mode uses these, unless a mode has its own.", { dim = true, small = true })
+	end
 	local r = UI.Row(sec)
 	UI.Button(r, "Write and open", function()
 		writeBalance()

@@ -4530,6 +4530,23 @@ function Zombies.Start()
 	ShowJoinUI = G.Remote("ShowJoinUI")
 	RequestSpawn = G.Remote("RequestSpawn")
 
+	-- ZOMBIES' OWN WEAPON NUMBERS (Balance, beside this module; Dev Tools'
+	-- Weapons > Balance, Zombies): on while the mode runs, the weapon
+	-- modules' everywhere else (Glacier.ApplyWeaponBalance).
+	do
+		local mod = script:FindFirstChild("Balance")
+		local okB, profile = false, nil
+		if mod and mod:IsA("ModuleScript") then okB, profile = pcall(require, mod) end
+		if okB and type(profile) == "table" then
+			local okA, n, missing = pcall(G.ApplyWeaponBalance, "Zombies", profile)
+			if okA and type(missing) == "table" and #missing > 0 then
+				warn(("[Zombies] Balance: no weapon called %s (left out)"):format(table.concat(missing, ", ")))
+			elseif not okA then
+				warn("[Zombies] Balance: " .. tostring(n))
+			end
+		end
+	end
+
 	saved = {}
 	for key, value in pairs(SETTINGS) do
 		local ok, was = pcall(G.Get, key)
@@ -4647,6 +4664,7 @@ end
 
 function Zombies.Stop()
 	generation += 1
+	pcall(G.ClearWeaponBalance, "Zombies")
 	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 	conns = {}
 	for _, off in ipairs(unhook) do pcall(off) end

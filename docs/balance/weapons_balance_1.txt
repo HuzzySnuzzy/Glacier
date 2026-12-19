@@ -1,0 +1,39 @@
+--[==[
+GLACIER WEAPON BALANCE 1
+Paste this over ServerStorage.GlacierWeaponBalance (Dev Tools > Weapons >
+Balance, "Weapon modules (every mode)"), press Check, then Apply. Only the
+fields that change are on each line; every other field stays as it is, and
+weapons not listed are left alone. Zombies has its own numbers on top of
+these (Gamemodes/Zombies/Balance, applied only while Zombies runs).
+
+What changed and why (player health 100, a headshot 4x):
+- M4A1: 30 -> 33 damage. Still 4 to kill, but closer to the AK's 3 with
+  its softer recoil, as the M4 vs AK pairing should be.
+- USP: 400 -> 352 rounds a minute, so it does not out-pace the Glock it
+  out-damages.
+- M1911: a heavy pistol, not a USP copy: 36 damage (3 to kill), 8-round
+  magazine, slower to fire, steadier (its cone at its widest was a rifle's).
+- M-14: was weaker than the AK per shot while semi-automatic. Now a
+  marksman rifle: 52 damage (2 to the body up close, falls to 3 at range),
+  slower, more kick per shot, very accurate, longer reach.
+- Hellock: 480 dps out of a 3-round magazine was more than any rifle; half
+  the fire rate, a little faster reload.
+- Railgun: damage no longer drops to 0 past 1,000 studs (now 50%), the
+  recoil is 4 times instead of 10, and it carries 10 rounds, not 20.
+- RPG-7: had a pistol's numbers (400 a minute, pistol spread). Now one
+  rocket a second at most, 3 spare, slower to carry, wider cone moving.
+- Bayonet: the same as the Knife before; now heavier and slower (55, 90 a
+  minute) so the two differ.
+- AK-47, Glock, USP damage, Negev, Flintlock, Knife: left as they are --
+  they already match their class (the CS numbers they came from).
+
+Glacier1_Base_Pack/M4A1: damage=33  # 4 to kill 100hp (1 head)
+Glacier1_Base_Pack/USP: fireRate=352
+Glacier1_Base_Pack/M1911: damage=36 fireRate=300 magSize=8 maxReserve=40 reloadTime=2 range=400 falloffStart=80 falloffEnd=350 falloffMin=0.5 armorRatio=0.8 maxPlayerSpeed=21.82 accuracy.base=0.0035 accuracy.moving=0.045 accuracy.air=0.18 accuracy.crouchMul=0.85 accuracy.perShot=0.006 accuracy.max=0.12 accuracy.recovery=0.07  # 3 to kill 100hp (1 head)
+Glacier1_Base_Pack/M-14: damage=52 fireRate=280 maxReserve=60 reloadTime=2.6 range=800 falloffStart=300 falloffEnd=800 falloffMin=0.7 armorRatio=1.6 recoil.scale=1.4 accuracy.base=0.0015 accuracy.moving=0.07 accuracy.air=0.3 accuracy.crouchMul=0.7 accuracy.perShot=0.009 accuracy.max=0.06 accuracy.recovery=0.08  # 2 to kill 100hp up close (1 head)
+Glacier1_Base_Pack/hellock: fireRate=120 reloadTime=3.2  # dps 240
+Glacier1_Base_Pack/Railgun: maxReserve=10 falloffMin=0.5 recoil.scale=4
+Glacier1_Base_Pack/RPG-7: fireRate=60 maxReserve=3 reloadTime=3.2 equipTime=1 range=1000 maxPlayerSpeed=18.2 recoil.scale=2 accuracy.base=0.003 accuracy.moving=0.09 accuracy.air=0.3 accuracy.crouchMul=0.8 accuracy.perShot=0 accuracy.max=0.12 accuracy.recovery=0.08
+Glacier1_Base_Pack/Bayonet: damage=55 fireRate=90 range=5.5  # 2 to kill 100hp
+]==]
+return nil

@@ -1154,6 +1154,18 @@ The zombies are three NPC kinds, `zombie`, `zombie_runner` and
 `zombie_sprinter`, defined when the mode starts. Dress them in Dev Tools'
 NPCs tab.
 
+## Weapon balance
+
+Zombies has its own weapon numbers, `Gamemodes/Zombies/Balance` (by
+pack/weapon, only what differs from the weapon modules), put on when the
+mode starts and taken off when it stops (`Glacier.ApplyWeaponBalance`):
+more damage than multiplayer where the zombies' health needs it, big
+reserves, the crate's guns going through a line of zombies
+(`collateral`), and the starting knife's (`meleeDamage`, Bayonet) killing
+outright on round 1. An upgraded gun gets its gun's numbers here times
+what the Upgrader gives it. Edit it in Dev Tools > Weapons > Balance with
+**Zombies only** picked (the module's comment has the reasoning), or by hand.
+
 ## Cheats
 
 The pack's own commands (its `Commands` module), with `sv_cheats 1`, and as

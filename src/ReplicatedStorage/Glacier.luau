@@ -281,6 +281,7 @@ local MODULES = {
 	LightingAPI  = { vm = "server", get = registryEntry("Lighting") },
 	Gear         = { vm = "server", get = registryEntry("Gear") },
 	Gunsmith     = { vm = "server", get = registryEntry("Gunsmith") },
+	WeaponBalance = { vm = "server", get = registryEntry("WeaponBalance") },
 	WeaponXPServer = { vm = "server", get = registryEntry("WeaponXP") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
@@ -1338,6 +1339,26 @@ end
 function Glacier.SetAttachments(plr, slot, attached, camo)
 	requireServer("SetAttachments")
 	return resolve("Gunsmith").Set(plr, slot, attached, camo, true)
+end
+
+-- A MODE'S OWN WEAPON NUMBERS (server) while it runs: `profile` is
+-- { [weapon or "Pack/weapon"] = { damage = 50, ["accuracy.base"] = 0.002, ... } },
+-- applied on the server and every screen (late joiners too), and on any
+-- upgraded or kitted copy of those guns, scaled as the copy is. `source`
+-- names it, so it can be taken off again: ClearWeaponBalance(source).
+-- Returns how many fields it set, and the weapons it did not find.
+function Glacier.ApplyWeaponBalance(source, profile)
+	requireServer("ApplyWeaponBalance")
+	-- (A mode starting with the server may be here before the tuning server.)
+	local api = resolve("WeaponBalance", true) or Glacier.Await("WeaponBalance", 10)
+	if not api then error("[Glacier] WeaponTuneServer is not running", 2) end
+	return api.Apply(source, profile)
+end
+
+function Glacier.ClearWeaponBalance(source)
+	requireServer("ClearWeaponBalance")
+	local api = resolve("WeaponBalance", true)
+	return api and api.Clear(source) or 0
 end
 
 -- A PLAYER'S PRESETS (their guns as they set them up in the gunsmith's
