@@ -4669,6 +4669,55 @@ local function tick(gen)
 				nextSlow = now + 2
 				-- Any zombies_survivor spawned here since joins the crew.
 				bot.adoptStrays()
+				-- STUCK FOR GOOD: one that hasn't moved in a long while with
+				-- nobody near it -- wedged in a wall by a blast, thrown
+				-- somewhere it can't get out of, or dead without its death
+				-- counted -- goes back to a spawn (another comes in its
+				-- place), so a round can never hang on a zombie nobody can
+				-- find. Among the last few of a round, sooner. (The
+				-- behaviour's own check, Behaviors/Zombie, catches most;
+				-- this is for what gets past it.)
+				if m.phase == "round" then
+					local still = (m.spawned >= m.total and m.left <= 3) and 20 or 60
+					local prey = {}
+					for _, p in ipairs(livingPlayers()) do
+						local pos = positionOf(p)
+						if pos then table.insert(prey, pos) end
+					end
+					for _, b in pairs(m.crew) do
+						if botAlive(b) then table.insert(prey, b.model:GetPivot().Position) end
+					end
+					local back = {}
+					for model, z in pairs(m.zombies) do
+						if model.Parent and type(z) == "table" then
+							local okP, at = pcall(function() return model:GetPivot().Position end)
+							local hp = tonumber(model:GetAttribute("Health"))
+							if not okP or typeof(at) ~= "Vector3" then
+								table.insert(back, model)
+							elseif hp ~= nil and hp <= 0 then
+								z.deadSeen = z.deadSeen or now
+								if now - z.deadSeen > 5 then table.insert(back, model) end
+							elseif not z.stillAt or (at - z.stillAt).Magnitude > 3 then
+								z.stillAt, z.stillSince = at, now
+							else
+								local near = false
+								for _, pos in ipairs(prey) do
+									if (pos - at).Magnitude < 12 then near = true break end
+								end
+								if near then
+									z.stillSince = now
+								elseif now - (z.stillSince or now) > still then
+									table.insert(back, model)
+								end
+							end
+						end
+					end
+					for _, model in ipairs(back) do
+						warn(("[Zombies] a zombie stuck at %s went back to a spawn"):format(tostring(m.zombies[model] and m.zombies[model].stillAt)))
+						despawn(model)
+						m.spawned = math.max(m.spawned - 1, 0)
+					end
+				end
 			end
 		end
 	end

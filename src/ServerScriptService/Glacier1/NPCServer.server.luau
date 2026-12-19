@@ -2711,6 +2711,12 @@ local function step(npc, now, dt)
 		if npc.flung and npc.grounded and now >= (npc.flungAt or 0) + 0.15 then
 			npc.flung = nil
 			npc.stunUntil = math.max(npc.stunUntil or 0, now + (npc.flungStagger or 0.5))
+		elseif npc.flung and now >= (npc.flungAt or 0) + 4 then
+			-- Thrown and never landed (wedged in a wall or a ceiling, caught
+			-- on a ledge it can't stand on): its own mind again, or it would
+			-- hang there for good, thinking nothing -- and a game mode
+			-- waiting on it (Zombies' last one) would wait for ever.
+			npc.flung = nil
 		end
 		moveBody(npc, dt)
 		return

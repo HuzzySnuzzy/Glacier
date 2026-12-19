@@ -876,6 +876,13 @@ does not put that off. One stuck while hunting (still within 4 studs of
 where it was 6 seconds ago, no one in reach -- wedged, or jittering in a
 corner) comes back from a spawn too; not one frozen by the mod menu, nor
 one after no one.
+And a last net under all of that: one that hasn't moved 3 studs in 60
+seconds with nobody within 12 -- wedged in a wall or a ceiling by a blast
+(the Gale Cannon's), thrown somewhere it can't get out of, or dead without
+its death counted -- goes back to a spawn and another comes in its place;
+among the last three of a round, after 20 seconds. A round never hangs on a
+zombie nobody can find (the server's output says where it was). A thrown
+NPC that hasn't landed 4 seconds on is no longer thrown, and thinks again.
 They block you as columns: no standing on a head, no jumping over one, and
 a zombie pushing into you never shoves you through a wall. Cornered by
 them, you can't slip through: kill your way out. They keep a little room
