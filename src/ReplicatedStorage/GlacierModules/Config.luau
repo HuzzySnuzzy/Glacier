@@ -897,7 +897,8 @@ Define("volume", 1, FCVAR.CLIENT)
 Define("cl_weaponVolume", 1, FCVAR.CLIENT)
 Define("snd_music", 1, FCVAR.CLIENT)                 -- music: a mode's title songs, a hidden song
 Define("snd_voices", 1, FCVAR.CLIENT)                -- characters talking: a mode's recorded lines (Zombies' four)
-Define("snd_voice_duck", 0.5, FCVAR.CLIENT)          -- the rest of the game's sound while one talks to you (Sounds.Duck); 1 never lowered
+Define("snd_voice_ducking", true, FCVAR.CLIENT)      -- the rest of the game dips while someone talks to you (Sounds.Duck)
+Define("snd_voice_duck", 0.5, FCVAR.CLIENT)          -- ...to this much of its volume
 Define("cl_jumpVolume", 0.5, FCVAR.CLIENT)
 Define("cl_landVolume", 0.6, FCVAR.CLIENT)
 Define("cl_falldamageVolume", 1, FCVAR.CLIENT)   -- scales the fall-damage sound (SoundKeys.falldamage)

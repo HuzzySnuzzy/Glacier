@@ -835,12 +835,13 @@ function Client.Start(ctx)
 				s.Volume = math.clamp(2.6 * voice, 0, 10)
 				pcall(function() SoundService:PlayLocalSound(s) end)
 			end
-			-- THE REST DIPS while it plays (the engine's Sounds.Duck, to
-			-- snd_voice_duck): yours, or one said near you.
+			-- THE REST DIPS while it plays (the engine's Sounds.Duck; Settings >
+			-- Audio > Quieter under voices, snd_voice_ducking, to snd_voice_duck):
+			-- yours, or one said near you.
 			local duck = math.clamp(tonumber(Config.snd_voice_duck) or 0.5, 0, 1)
 			local cam = workspace.CurrentCamera
 			local near = not root or (cam and (cam.CFrame.Position - root.Position).Magnitude < 70)
-			if near and duck < 0.999 then
+			if near and Config.snd_voice_ducking ~= false and duck < 0.999 then
 				voiceDuck = voiceDuck or (function()
 					local okF, folder = pcall(function() return G.ClientFolder and G.ClientFolder() end)
 					local mod = okF and folder and folder:FindFirstChild("Sounds")

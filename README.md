@@ -781,8 +781,9 @@ Music (a mode's title songs, a map's hidden song) has its own slider,
 Settings > Audio > Music (`snd_music`, 0 to 1), on top of the master volume.
 Voices (a mode's spoken lines: the Zombies four) have theirs too, Settings >
 Audio > Voices (`snd_voices`), and while one talks to you the rest of the
-game's sound dips to Under voices (`snd_voice_duck`, 50%; `Sounds.Duck`,
-an `AudioFader` at the end of the client's audio graph).
+game's sound dips (Quieter under voices, `snd_voice_ducking`; to How quiet,
+`snd_voice_duck`, 50%; `Sounds.Duck`, an `AudioFader` at the end of the
+client's audio graph).
 
 ## Attachments and camos
 
