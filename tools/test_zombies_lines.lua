@@ -78,14 +78,10 @@ local function checkList(who, where, list, named, least)
 		check(not seen[text], ("%s %s: \"%s\" twice"):format(who, where, tostring(text)))
 		seen[tostring(text)] = true
 		if type(line) == "table" then
-			for _, field in ipairs({ "sound", "clean" }) do
-				local v = line[field]
-				if v ~= nil then
-					local n = tonumber(v)
-					check(n ~= nil and n > 0 and n == math.floor(n), ("%s %s: %s is not an asset id: \"%s\""):format(who, where, field, tostring(text)))
-				end
+			if line.sound ~= nil then
+				local n = tonumber(line.sound)
+				check(n ~= nil and n > 0 and n == math.floor(n), ("%s %s: sound is not an asset id: \"%s\""):format(who, where, tostring(text)))
 			end
-			check(line.clean == nil or line.sound ~= nil, ("%s %s: a clean take with no recording: \"%s\""):format(who, where, tostring(text)))
 		end
 	end
 end

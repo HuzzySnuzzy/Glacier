@@ -375,9 +375,9 @@ audio (`{ text = "Down you go.", sound = 1234567890 }`). One with a sound
 plays it from the speaker's body (your own in your ears; a soldier's from
 its own), with the subtitle as ever. Add them line by line in `Lines`; the
 rest stay subtitles. The first batch is in: every character's intro, kill
-and three-at-once lines (60). With Bleep Swearing on, a recorded line that
-swears plays its clean take, `clean = <id>` (the same line bleeped on the
-recording), or, with none, shows its subtitle without the audio.
+and three-at-once lines (60). The recordings come with their swears
+bleeped already, so they always play; Bleep Swearing only bleeps the
+subtitle.
 
 **Your own lines**: each moment is a list per character in `Lines`, `{name}`
 standing for a teammate's name where there is one (downs and revives). The

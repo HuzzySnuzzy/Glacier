@@ -6,11 +6,9 @@
 --
 --     "Down you go.",                                      -- text only
 --     { text = "Down you go.", sound = 1234567890 },       -- with its audio
---     { text = "Get fucked!", sound = 123, clean = 456 },  -- and a bleeped take
 --
--- With Bleep Swearing on, a line that swears plays its clean take (the same
--- line with the swear bleeped on the recording), or, with none, shows its
--- subtitle without the audio.
+-- Recordings come with their swears bleeped already, so they play as they
+-- are; Bleep Swearing only bleeps the subtitle.
 --
 -- {name} in a line is the other one's name (who went down, who got you up).
 --
