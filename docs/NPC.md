@@ -777,6 +777,8 @@ All optional.
 | `walkPace`, `runPace` | `sv_maxspeed`, `sv_sprintspeed` | studs a second its `Walk` and run are made for: each plays at 1 there |
 | `animations.IdleConfused` | Idle | looped: standing lost (below) |
 | `corpseTime` | `sv_npc_corpsetime` | |
+| `deathEffect` | none | `"shatter"`: it breaks like glass on every screen when it dies -- shards of every part, thrown the way the blow went, glass breaking -- with no ragdoll, gore or pool (give it a short `corpseTime`) |
+| `bloodColor` | blood | a Color3: what its hits throw (ice, oil) |
 | `dropWeapon` | true | its gun falls where it dies, with what was in it (`sv_dropOnDeath`); false keeps it, for a kind whose `onDeath` drops its own |
 | `sounds` | none | `{ melee = key, alert = key, death = key }` (SoundKeys); a gun brings its own. `death` left out plays the shared `death` key (anyone's death); `false` is silent |
 | `build(puppet, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |

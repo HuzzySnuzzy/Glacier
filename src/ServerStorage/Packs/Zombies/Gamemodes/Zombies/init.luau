@@ -98,6 +98,9 @@ local Zombies = { Name = "Zombies",
 	Description = "Round-based survival: hold the windows, buy guns off the walls, open the map, find the power.",
 	MapTag = "ZombieSpawn",
 }
+-- SPECIAL ROUNDS (Specials). On the mode's table, not a local: this script
+-- is at Lua's 200-local limit.
+Zombies.Specials = require(script:WaitForChild("Specials"))
 
 --=====================================================================
 -- TUNING
@@ -134,6 +137,7 @@ Config.Define("sv_zombies_last_sprint", true, FLAG)             -- the round's l
 Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on rounds past this one (0: every round)
 Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
 Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
+Config.Define("sv_zombies_specials", true, FLAG)                -- special rounds now and then (Specials: the Ice Round); 0 never
 Config.Define("sv_zombies_health", 0.5, FLAG)                   -- zombies' health, as a share of the curve below (half by default)
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
 -- to round 9, then times `mult` a round (less 10). cap: none at 0.
@@ -183,6 +187,8 @@ local RULES = {
 		desc = "With every player out, the soldiers still on their feet play on while you watch them, and you are back at the next round. Off: the game ends." },
 	{ key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
 		desc = "Zombies only come in at spawns no player can see." },
+	{ key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
+		desc = "Every few rounds, a special round: ice zombies, quick on their feet and brittle, that shatter like glass. The last one leaves a Full Reload." },
 }
 
 local POINTS = {
@@ -215,7 +221,7 @@ local SOUND = {
 	growl = "zombie_growl", bite = "zombie_bite",
 }
 
-local KINDS = { zombie = true, zombie_runner = true, zombie_sprinter = true }
+local KINDS = { zombie = true, zombie_runner = true, zombie_sprinter = true, zombie_ice = true }
 
 local function zombiesFor(round, players)
 	local base = round < 5 and (6 + round * 3) or math.floor(round * round * 0.18 + round * 3 + 6)
@@ -1243,6 +1249,20 @@ local function defineKinds()
 		corpseTime = 3,
 		agentRadius = 1.6,
 	})
+	-- THE ICE ZOMBIE (a special round's: Specials): it WALKS, but at a
+	-- runner's pace; brittle (its health is the round's); breaks like glass
+	-- when it dies (the engine's shatter), and throws ice, not blood.
+	do
+		local ice = def(13, { 13, 15 })
+		ice.displayName = "Ice Zombie"
+		ice.look = nil
+		ice.runAnimAt = 1000
+		ice.deathEffect = "shatter"
+		ice.bloodColor = Color3.fromRGB(200, 235, 255)
+		ice.corpseTime = 1
+		ice.build = function(puppet) Zombies.Specials.IceLook(puppet) end
+		pcall(G.DefineNPC, "zombie_ice", ice)
+	end
 	pcall(G.DefineNPC, "zombie", def(6, { 7, 9 }))
 	pcall(G.DefineNPC, "zombie_runner", def(8, { 13, 16 }))
 	pcall(G.DefineNPC, "zombie_sprinter", def(9, { 18, 22 }))
@@ -1411,12 +1431,15 @@ local function spawnZombie()
 	-- the match's side of things (m.world).
 	local z = { born = GameClock.Now(), phase = "hunt", growlAt = GameClock.Now() + 1 + math.random() * 5, world = m.world }
 	-- (The mod menu's Zombie Speed: m.forceKind; Freeze and Headless too.)
-	local ok, puppet, npc = pcall(G.SpawnNPC, m.forceKind or kindFor(m.round), CFrame.new(at), { brain = z })
+	-- (A special round's: its own kind -- Specials.)
+	if m.special then z.special = m.special.id end
+	local ok, puppet, npc = pcall(G.SpawnNPC, m.forceKind or (m.special and m.special.kind) or kindFor(m.round), CFrame.new(at), { brain = z })
 	if not (ok and puppet) then return false end
 	z.npc = npc
 	if m.frozen then pcall(G.StunNPC, puppet, 1e6) end
 	if m.headless then pcall(Zombies.HideHead, puppet) end
 	local hp = healthFor(m.round)
+	if m.special then hp = Zombies.Specials.Health(m.special, hp) end
 	puppet:SetAttribute("MaxHealth", hp)
 	puppet:SetAttribute("Health", hp)
 	-- Shot in the legs or arms, as hard as in the chest: Call of Duty's
@@ -3235,6 +3258,9 @@ local function resetMatch()
 	end
 	m.round = firstRound()
 	m.fresh = true
+	m.special = nil
+	Zombies.Specials.Plan(m, m.round + 1)
+	for _, key in ipairs({ "ZombiesSpecial", "ZombiesSpecialColour", "ZombiesSpecialTint" }) do publish(key, nil) end
 	m.boardPoints = {}
 	if m.quest then m.quest:Reset() end
 	if m.powerups then m.powerups:Clear() end
@@ -3296,6 +3322,11 @@ end
 local function playRound(gen)
 	-- THE BREAK: everyone down comes back, grenades topped up.
 	m.phase = "break"
+	-- A special round over: the counter and the world back as they were.
+	m.special = nil
+	publish("ZombiesSpecial", nil)
+	publish("ZombiesSpecialColour", nil)
+	publish("ZombiesSpecialTint", nil)
 	publishState()
 	respawnEveryone()
 	for _, p in ipairs(livingPlayers()) do topUpGrenades(p) end
@@ -3313,13 +3344,22 @@ local function playRound(gen)
 	m.round += 1
 	if m.powerups then m.powerups:NewRound() end
 	m.phase = "round"
-	m.total = zombiesFor(m.round, math.max(#livingPlayers(), 1))
+	-- A SPECIAL ROUND (Specials), now and then: its own zombies, its own count.
+	m.special = Zombies.Specials.For(m, m.round)
+	if m.special then
+		m.total = Zombies.Specials.Count(m.special, m, math.max(#livingPlayers(), 1))
+		publish("ZombiesSpecial", m.special.name or m.special.id)
+		publish("ZombiesSpecialColour", typeof(m.special.colour) == "Color3" and m.special.colour or nil)
+		publish("ZombiesSpecialTint", typeof(m.special.tint) == "Color3" and m.special.tint or nil)
+	else
+		m.total = zombiesFor(m.round, math.max(#livingPlayers(), 1))
+	end
 	m.left = m.total
 	m.spawned = 0
 	m.lastZombie = nil
 	m.boardPoints = {}
 	publishState()
-	eventAll("round", m.round)
+	eventAll("round", m.round, m.special and (m.special.name or m.special.id) or nil)
 
 	local nextSpawn = 0
 	while m.left > 0 do
@@ -3330,7 +3370,7 @@ local function playRound(gen)
 		local cap = math.clamp(tonumber(Config.Get("sv_zombies_max_alive")) or 24, 1, 64)
 		if m.spawned < m.total and now >= nextSpawn and zombieCount() < cap and not m.noSpawns then
 			if spawnZombie() then m.spawned += 1 end
-			nextSpawn = now + spawnGap(m.round)
+			nextSpawn = now + (m.special and tonumber(m.special.spawnGap) or spawnGap(m.round))
 		end
 		-- THE LAST ONE: none left to come and one left standing -- past
 		-- round 10 it runs flat out (sv_zombies_last_sprint, _after; a crawler
@@ -3893,6 +3933,7 @@ local function beginMatch()
 	end
 	m.round = firstRound()
 	m.fresh = true
+	m.specialDone = nil   -- special rounds planned from the round it starts on (Specials)
 	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 	m.phase = "break"
 	publishState()
@@ -4075,6 +4116,7 @@ local function run(gen)
 		-- gets the join screen.
 		m.round = firstRound()
 		m.fresh = true
+		m.specialDone = nil   -- special rounds planned from the round it starts on (Specials)
 		if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 		for _, p in ipairs(Players:GetPlayers()) do
 			if alive(p) then
@@ -4420,6 +4462,18 @@ local function onKilled(victim, attacker, group)
 				end
 			end
 			m.powerups:OnKill(deadAt, toward)
+		end
+		-- A SPECIAL ROUND'S LAST: what it leaves (Specials' lastDrop -- the Ice
+		-- Round's, a Full Reload), whoever or whatever killed it. One out of
+		-- reach drifts over to its killer, as any drop does.
+		local sp = m.special
+		if m.left == 0 and z.special and sp and sp.lastDrop and m.powerups and deadAt then
+			local part = m.powerups:Drop(sp.lastDrop, deadAt)
+			if part and z.phase ~= "hunt" and byPlayer then
+				local at = positionOf(attacker)
+				local floor = at and floorBelow(at + Vector3.new(0, 1, 0), viewFilter())
+				if floor or at then m.powerups:Glide(part, floor or (at - Vector3.new(0, 3, 0))) end
+			end
 		end
 		if killer then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
@@ -4929,10 +4983,24 @@ end
 
 -- Every zombie from now walking, running or sprinting ("walk", "run",
 -- "sprint"), or as the round has them (nil).
+-- THE NEXT ROUND A SPECIAL ONE (Specials): `id` names which ("ice"); none:
+-- the next in turn.
+function Zombies.Cheat.Special(id)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if id and id ~= "" and not Zombies.Specials.Get(id) then
+		local names = {}
+		for _, s in ipairs(Zombies.Specials.List()) do table.insert(names, s.id) end
+		return false, ("no special round called %s (%s)"):format(tostring(id), table.concat(names, ", "))
+	end
+	m.specialForce = (id and id ~= "") and id or true
+	return true, "the next round is a special round"
+end
+
 function Zombies.Cheat.Speed(kind)
 	local ok, why = running()
 	if not ok then return ok, why end
-	local KINDS = { walk = "zombie", run = "zombie_runner", sprint = "zombie_sprinter" }
+	local KINDS = { walk = "zombie", run = "zombie_runner", sprint = "zombie_sprinter", ice = "zombie_ice" }
 	m.forceKind = KINDS[tostring(kind)] or nil
 	return true, m.forceKind and ("every zombie from now: %s"):format(tostring(kind)) or "zombies as the round has them"
 end

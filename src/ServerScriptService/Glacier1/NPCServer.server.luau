@@ -167,6 +167,9 @@ local DEFAULTS = {
 	                      -- NPCs/Rigs) or a Model. R6-shaped (GlacierModules.NPCRig); worn as it
 	                      -- is -- its look is not put on it. nil: the players' body
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
+	deathEffect = nil,    -- "shatter": it breaks like glass on every screen when it dies (no
+	                      -- ragdoll, no blood pool) -- give it a short corpseTime
+	bloodColor = nil,     -- a Color3: what its hits throw (ice, oil...); nil: blood
 	agentRadius = 1.8,    -- the width pathfinding plans for
 	jumps = true,         -- false: never jumps -- walks up steps (STEP_UP) and no higher; its routes leave jumps out
 	runAnimAt = nil,      -- studs/s: at this pace or over it plays its run (Sprint) instead of Walk; nil: past sv_maxspeed
@@ -3130,6 +3133,12 @@ function API.Spawn(name, where, opts)
 			body.Size = Vector3.new(w, math.clamp(tall, 2.5, 14), w)
 		end
 	end
+	-- How it dies and what it bleeds, if its kind says (Player/PropFX
+	-- breaks a shattering one; Gore throws its colour).
+	if type(def.deathEffect) == "string" and string.lower(def.deathEffect) == "shatter" then
+		puppet:SetAttribute("DeathEffect", "Shatter")
+	end
+	if typeof(def.bloodColor) == "Color3" then puppet:SetAttribute("BloodColor", def.bloodColor) end
 	-- ANY SHAPE: every screen draws it from its own animations and hits it
 	-- part by part (FreeBody); a part marked "none" is not hit at all.
 	if free then

@@ -157,6 +157,46 @@ local function onBreak(packet)
 	playSound(packet.sound or DEFAULT_SOUND[effect], at)
 end
 
+-- A BODY THAT SHATTERS (DeathEffect "Shatter" on it: an NPC kind's
+-- deathEffect): gone at once on this screen, and in its place shards of
+-- every part of it -- glassy, its own colours -- thrown out from where it was
+-- hit and pushed the way the blow went, with the sound of breaking glass.
+-- `info` is the death's (BodyDied, Health.RagdollInfo): where it was hit
+-- (at) and the way the blow went (dir), when it has them.
+function PropFX.ShatterBody(puppet, info)
+	info = type(info) == "table" and info or {}
+	local pieces = {}
+	for _, d in ipairs(puppet:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Name ~= "HumanoidRootPart" and d.Transparency < 0.95 and d.Size.Magnitude > 0.3 then
+				table.insert(pieces, { d.CFrame, d.Size, d.Color, Enum.Material.Glass, 0.15 })
+			end
+			d.LocalTransparencyModifier = 1
+		elseif d:IsA("Decal") or d:IsA("Texture") then
+			d.LocalTransparencyModifier = 1
+		elseif d:IsA("ParticleEmitter") then
+			d.Enabled = false
+		end
+	end
+	if #pieces == 0 then return end
+	local root = puppet.PrimaryPart
+	local at = typeof(info.at) == "Vector3" and info.at or (root and root.Position) or pieces[1][1].Position
+	local push = typeof(info.dir) == "Vector3" and info.dir or nil
+	if push and push.Magnitude > 1e-3 then push = push.Unit else push = nil end
+
+	local amount = math.clamp(tonumber(Config.cl_prop_debris) or 1, 0, 3)
+	if amount > 0 then
+		local into = folder()
+		local per = math.max(1, math.floor(PER_BREAK * amount / #pieces))
+		for _, piece in ipairs(pieces) do
+			local size = piece[2]
+			local count = math.clamp(math.floor((size.X * size.Y * size.Z) ^ (1 / 3) * 3 * amount), 2, per)
+			throwPiece("shatter", piece, count, at, push, into)
+		end
+	end
+	playSound(DEFAULT_SOUND.shatter, at)
+end
+
 function PropFX.Init()
 	local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("PropBreakFX", 10)
 	if not remote then

@@ -191,8 +191,9 @@ local function goreOf(model, hit)
 	if V.sv_gore == false or not hit then return nil end
 	if ownerOf(model) and V.sv_gore_players ~= true then return nil end
 	if model:GetAttribute("NoBlood") == true then return nil end
-	-- A body of any shape has no limbs to lose (its parts are its own).
-	if model:GetAttribute("FreeBody") == true then return nil end
+	-- A body of any shape has no limbs to lose (its parts are its own); one
+	-- that shatters breaks whole.
+	if model:GetAttribute("FreeBody") == true or model:GetAttribute("DeathEffect") == "Shatter" then return nil end
 	local out = {}
 	local function take(name)
 		local p = model:FindFirstChild(name)

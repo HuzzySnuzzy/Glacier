@@ -516,6 +516,12 @@ function Client.Start(ctx)
 		round.TextColor3 = colour
 		for _, bar in ipairs(marks) do bar.BackgroundColor3 = colour end
 	end
+	-- A SPECIAL ROUND (the mode's Specials): the count in its colour while it
+	-- lasts (ZombiesSpecialColour), red again after.
+	local function roundColour()
+		local c = ReplicatedStorage:GetAttribute("ZombiesSpecialColour")
+		return typeof(c) == "Color3" and c or RED
+	end
 	-- A NEW ROUND: the count blinks white a few times, then settles back to
 	-- red. (Coming in mid-game, it is simply there.)
 	local function pulseRound(r, quiet)
@@ -523,7 +529,7 @@ function Client.Start(ctx)
 		local mine = roundAnim
 		showRound(r)
 		if quiet or r <= 0 then
-			paintRound(RED)
+			paintRound(roundColour())
 			return
 		end
 		paintRound(Color3.new(1, 1, 1))
@@ -538,10 +544,46 @@ function Client.Start(ctx)
 				if roundAnim ~= mine then return end
 			end
 			local info = TweenInfo.new(1.6)
-			TweenService:Create(round, info, { TextColor3 = RED }):Play()
-			for _, bar in ipairs(marks) do TweenService:Create(bar, info, { BackgroundColor3 = RED }):Play() end
+			local settle = roundColour()
+			TweenService:Create(round, info, { TextColor3 = settle }):Play()
+			for _, bar in ipairs(marks) do TweenService:Create(bar, info, { BackgroundColor3 = settle }):Play() end
 		end)
 	end
+	ReplicatedStorage:GetAttributeChangedSignal("ZombiesSpecialColour"):Connect(function()
+		local info = TweenInfo.new(1.2)
+		local to = roundColour()
+		TweenService:Create(round, info, { TextColor3 = to }):Play()
+		for _, bar in ipairs(marks) do TweenService:Create(bar, info, { BackgroundColor3 = to }):Play() end
+	end)
+	-- ...and the world goes cold (ZombiesSpecialTint): a tint over the picture,
+	-- strong as the round starts, settling to a chill while it lasts, gone after.
+	local tintFx = nil
+	local function setTint()
+		local c = ReplicatedStorage:GetAttribute("ZombiesSpecialTint")
+		if typeof(c) == "Color3" then
+			if not (tintFx and tintFx.Parent) then
+				tintFx = Instance.new("ColorCorrectionEffect")
+				tintFx.Name = "ZombiesSpecialTint"
+				tintFx.Parent = game:GetService("Lighting")
+			end
+			local fx = tintFx
+			TweenService:Create(fx, TweenInfo.new(0.6), { TintColor = c, Saturation = -0.3, Brightness = 0.05 }):Play()
+			task.delay(2.5, function()
+				if tintFx ~= fx or not fx.Parent then return end
+				TweenService:Create(fx, TweenInfo.new(3), {
+					TintColor = Color3.new(1, 1, 1):Lerp(c, 0.45), Saturation = -0.12, Brightness = 0,
+				}):Play()
+			end)
+		elseif tintFx then
+			local fx = tintFx
+			tintFx = nil
+			local tween = TweenService:Create(fx, TweenInfo.new(2), { TintColor = Color3.new(1, 1, 1), Saturation = 0, Brightness = 0 })
+			tween.Completed:Connect(function() fx:Destroy() end)
+			tween:Play()
+		end
+	end
+	ReplicatedStorage:GetAttributeChangedSignal("ZombiesSpecialTint"):Connect(setTint)
+	task.defer(setTint)
 
 	-- The icons Loot gives them (ZombiesIcons: "perk:ironhide=123;item:Fuse=456").
 	local function icons()
@@ -864,7 +906,12 @@ function Client.Start(ctx)
 			if what == "points" then
 				pop(pointsBox, tonumber(a) or 0, -8)
 			elseif what == "round" then
-				announce(("Round %d"):format(tonumber(a) or 0), "They're coming")
+				-- A special round says what it is (b: its name), in its colour.
+				if b then
+					announce(tostring(b), ("Round %d"):format(tonumber(a) or 0), roundColour())
+				else
+					announce(("Round %d"):format(tonumber(a) or 0), "They're coming")
+				end
 				cue(CUE.round)
 			elseif what == "roundover" then
 				announce(("Round %d survived"):format(tonumber(a) or 0), "Get ready", GOOD)

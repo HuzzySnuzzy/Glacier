@@ -287,8 +287,17 @@ return {
 				return cheat("Headless", onOff(on))
 			end,
 		},
+		zombies_special = {
+			help = "the next round is a special round: zombies_special [ice] (none: the next in turn)",
+			args = { "string?" },
+			cheat = true,
+			level = "Admin",
+			run = function(_, id)
+				return cheat("Special", id)
+			end,
+		},
 		zombies_speed = {
-			help = "every zombie from now walks, runs or sprints: zombies_speed walk|run|sprint|round",
+			help = "every zombie from now walks, runs or sprints: zombies_speed walk|run|sprint|ice|round",
 			args = { "string" },
 			cheat = true,
 			level = "Admin",
@@ -401,6 +410,7 @@ return {
 				{ label = "Round +10", run = "zombies_roundby 10" },
 				{ label = "Round -1", run = "zombies_roundby -1" },
 				{ label = "Round -10", run = "zombies_roundby -10" },
+				{ label = "Special Round Next", run = "zombies_special" },
 				{ label = "Set Round", items = {
 					{ label = "Round 1", run = "zombies_round 1" },
 					{ label = "Round 5", run = "zombies_round 5" },
@@ -427,6 +437,7 @@ return {
 					{ label = "All Walk", run = "zombies_speed walk" },
 					{ label = "All Run", run = "zombies_speed run" },
 					{ label = "All Sprint", run = "zombies_speed sprint" },
+					{ label = "All Ice Zombies", run = "zombies_speed ice" },
 				} },
 				{ label = "Zombie Counter", run = function() setCounter(counter == nil) end, on = function() return counter ~= nil end },
 			} },

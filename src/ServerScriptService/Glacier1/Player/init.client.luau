@@ -855,6 +855,13 @@ task.spawn(function()
 			remoteBuffers[puppet] = nil
 			npcFeet[puppet] = nil
 			remoteHolding[puppet] = nil
+			-- ONE THAT SHATTERS (an ice zombie: DeathEffect): it breaks like
+			-- glass where it stood -- no ragdoll, no pool (Player/PropFX).
+			if puppet:GetAttribute("DeathEffect") == "Shatter" then
+				local okS, errS = pcall(PropFX.ShatterBody, puppet, info)
+				if not okS then warn("[PropFX] " .. tostring(errS)) end
+				return
+			end
 			local rec = nil
 			if Config.Values.cl_ragdolls ~= false then
 				local ok, result = pcall(Ragdoll.Become, puppet, info)

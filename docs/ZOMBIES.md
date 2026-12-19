@@ -219,6 +219,31 @@ players).
   standing, that one glows orange for everyone, seen through walls. Past
   round 10 (`sv_zombies_last_sprint_after`) it also runs flat out
   (`sv_zombies_last_speed`, 22). A crawler stays crawling, but glows.
+- **Special rounds.** Every few rounds, a round of something else
+  (`Gamemodes/Zombies/Specials`; `sv_zombies_specials`, and the lobby's
+  Special Rounds, turn them off). The default is the **Ice Round**:
+  - the first falls on round 5, 6 or 7, then one every 4 to 6 rounds (a
+    game started later has its first a few rounds in);
+  - **ice zombies**: pale blue ice from head to foot, cold air coming off
+    them. They **walk, but fast** (13-15 studs a second, a runner's pace),
+    and they are **brittle**: a fifth of the round's usual health (at
+    least 40). Hits throw ice, not blood;
+  - 6 per player the first time, 2 more each time after (up to 16), coming
+    in quicker than usual (0.6 s apart);
+  - they **shatter like glass** when they die: shards of every part, thrown
+    the way the shot went, with the sound of breaking glass -- no body, no
+    pool;
+  - **the last one drops a Full Reload**, whatever killed it (out of reach,
+    it drifts over to its killer);
+  - the round is announced by name, the round counter turns ice blue while
+    it lasts, and the world goes cold: a blue tint, strong as it starts,
+    settling to a chill, gone when the round is.
+
+  The round still counts: the round after is one higher, and back to the
+  usual zombies. Add your own in Specials' `ROUNDS`: a name, the NPC kind
+  its zombies are (any kind -- one of any shape made in Dev Tools, a hound
+  with its own run and bite), when it comes, how many, their health, what
+  the last one leaves, its colours. Several are taken in turn.
 - **Melee** (V, R3 on a controller) does 150 here, so at the default
   health a zombie dies to one swing on rounds 1 and 2, two on rounds 3 to
   5 (at x1: one on round 1, two on round 2, three on round 3).
@@ -1114,6 +1139,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_sprint_after` | 10 | ...only on rounds past this one (0: every round) |
 | `sv_zombies_last_speed` | 22 | studs a second it runs at |
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
+| `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |
@@ -1207,7 +1233,8 @@ Revive / Down. The switches go off for each new game.
 | `zombies_bring <x> <y> <z>` | every zombie put down at a point (the menu: where you aim) |
 | `zombies_spawns [on\|off]` | no more zombies come until it is on again |
 | `zombies_headless [on\|off]` | zombies' heads hidden (still there to be shot) |
-| `zombies_speed <walk\|run\|sprint\|round>` | every zombie from now walks, runs or sprints |
+| `zombies_speed <walk\|run\|sprint\|ice\|round>` | every zombie from now walks, runs or sprints (or is an ice zombie) |
+| `zombies_special [ice]` | the next round is a special round (none named: the next in turn). Mod menu: Round Editor, Special Round Next |
 | `zombies_cratestay [on\|off]` | the Mystery Crate never moves on by itself |
 | `zombies_crateprice <n>` | what the Mystery Crate costs |
 | `zombies_upgrade [player]` | the gun in their hands upgraded, as the Upgrader would |
