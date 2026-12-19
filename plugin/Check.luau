@@ -143,8 +143,21 @@ local function checkPack(out, pack, owners, held)
 	local npcs = pack:FindFirstChild("NPCs")
 	if npcs then
 		for _, child in ipairs(npcs:GetChildren()) do
-			if not child:IsA("Configuration") then
-				add(out, "warn", ("%s: NPCs.%s is ignored -- an NPC kind's settings are a Configuration (NPCs tab)")
+			if child:IsA("Folder") and child.Name == "Rigs" then
+				-- Kinds' own body models (GlacierModules.NPCRig): each checked as the engine will.
+				local NPCs = require(script.Parent.NPCs)
+				for _, rig in ipairs(child:GetChildren()) do
+					if not rig:IsA("Model") then
+						add(out, "warn", ("%s: NPCs.Rigs.%s is ignored -- a body model is a Model"):format(pack.Name, rig.Name), rig)
+					else
+						for _, p in ipairs(NPCs.CheckRig(rig) or {}) do
+							add(out, p.fixable and "info" or "error", ("%s: body model %s: %s%s"):format(pack.Name, rig.Name, p.text,
+								p.fixable and " (the engine fixes a copy as it spawns; NPCs tab, Put it right, fixes the model)" or ""), rig)
+						end
+					end
+				end
+			elseif not child:IsA("Configuration") then
+				add(out, "warn", ("%s: NPCs.%s is ignored -- an NPC kind's settings are a Configuration, and body models go in NPCs.Rigs (NPCs tab)")
 					:format(pack.Name, child.Name), child)
 			end
 		end

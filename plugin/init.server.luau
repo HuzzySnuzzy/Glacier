@@ -1262,6 +1262,144 @@ local function npcTargets(parent, k, cfg, factions)
 	UI.Label(parent, "Lit: what it fights. \"all\" is every NPC not of its own faction.", { dim = true, small = true })
 end
 
+-- MAKE A KIND FROM A MODEL: a character model of your own rigged as a
+-- kind's body (GlacierModules.NPCRig), with its settings and a sample
+-- behaviour (docs/NPC.md, A body of its own).
+local npcMake = { model = nil, name = "", base = nil, pack = nil }
+
+local function npcMakeSection(kinds)
+	local section = UI.Section(body, "MAKE A KIND FROM A MODEL", true)
+	UI.Label(section, "Your own character as a kind of NPC. It must be R6-shaped: a Head, a Torso, a Left Arm, a Right Arm, a Left Leg and a Right Leg -- any size, any mesh. Those are the parts that move; anything else on it is welded to the nearest of them. Select it in the Explorer, then Check selected.",
+		{ dim = true, small = true })
+	local row = UI.Row(section)
+	UI.Button(row, "Check selected", function()
+		local picked = NPCs.ModelOf(Selection:Get())
+		if not picked then
+			report(false, "select the character model first")
+			return
+		end
+		if picked ~= npcMake.model then npcMake.name = NPCs.CleanName(picked.Name) end
+		npcMake.model = picked
+		build()
+	end, { width = 120 })
+	local model = npcMake.model
+	if model and not model.Parent then
+		npcMake.model = nil
+		model = nil
+	end
+	if not model then
+		UI.Label(row, "Nothing checked yet.", { dim = true, small = true, width = UDim.new(1, -126) })
+		return
+	end
+	UI.Button(row, "Select it", function() Selection:Set({ model }) end, { width = 80 })
+
+	local problems, err = NPCs.CheckRig(model)
+	if not problems then
+		UI.Label(section, err, { small = true, color = "ErrorText" })
+		return
+	end
+	UI.Label(section, model:GetFullName(), { bold = true })
+	local blocking, fixable = 0, 0
+	for _, p in ipairs(problems) do
+		if p.fixable then fixable = fixable + 1 else blocking = blocking + 1 end
+		UI.Label(section, (p.fixable and "to fix:  " or "needs:  ") .. p.text,
+			{ small = true, color = p.fixable and "WarningText" or "ErrorText" })
+	end
+	if #problems == 0 then
+		UI.Label(section, "Ready: every part, joint and weld is in place.", { small = true })
+	end
+
+	-- NAME A PART: pick one of its parts, press what it is.
+	UI.Label(section, "NAME A PART", { bold = true })
+	UI.Label(section, "Select one part of it, then press what that part is. It is renamed to that (and moved to the top of the model). Lit: it has one.",
+		{ dim = true, small = true })
+	local grid = UI.Grid(section, 96, 22)
+	for _, slot in ipairs({ "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "HumanoidRootPart" }) do
+		local has = model:FindFirstChild(slot) ~= nil
+		UI.Button(grid, slot == "HumanoidRootPart" and "Root" or slot, function()
+			local picked = Selection:Get()[1]
+			local ok, e = NPCs.NamePart(model, picked, slot)
+			report(ok, e, (picked and picked.Name or "?") .. " is now its " .. slot)
+			build()
+		end, { active = has })
+	end
+	if fixable > 0 then
+		local fixRow = UI.Row(section)
+		UI.Button(fixRow, "Put it right", function()
+			local ok, e, did = NPCs.FixRig(model)
+			local said = "Nothing to put right"
+			if did and #did > 0 then said = "Done: " .. table.concat(did, "; ") end
+			report(ok, e, said)
+			build()
+		end, { width = 110 })
+		UI.Label(fixRow, "Makes what is missing (Make the kind does too). Every part stays where it is.",
+			{ dim = true, small = true, width = UDim.new(1, -116) })
+	end
+	if blocking > 0 then return end
+
+	-- THE KIND: a name, what it starts as, where it goes.
+	UI.Label(section, "THE KIND", { bold = true })
+	local nameRow = UI.Row(section)
+	UI.Label(nameRow, "Name", { width = UDim.new(0, 60) })
+	local box = UI.TextBox(nameRow, "e.g. brute", UDim.new(1, -66))
+	box.Text = npcMake.name
+	box.FocusLost:Connect(function()
+		if not box.Parent then return end
+		npcMake.name = NPCs.CleanName(box.Text)
+		box.Text = npcMake.name
+	end)
+
+	UI.Label(section, "Starts as: how it fights and moves until you change it (its settings below, once made).",
+		{ dim = true, small = true })
+	local bases = UI.Grid(section, 96, 22)
+	local any = false
+	for _, k in ipairs(kinds) do
+		if k.script then
+			any = true
+			if not npcMake.base then npcMake.base = k.name end
+			UI.Button(bases, k.name, function()
+				npcMake.base = k.name
+				build()
+			end, { active = npcMake.base == k.name })
+		end
+	end
+	if not any then
+		UI.Label(section, "No kind is defined in a script here to start from. Load a pack that defines one (Packs tab): Entropy Station's zed or soldier, the Zombies pack's zombie.",
+			{ small = true, color = "WarningText" })
+		return
+	end
+
+	UI.Label(section, "Goes in: a pack (it travels with it) or this place.", { dim = true, small = true })
+	local where = UI.Grid(section, 96, 22)
+	UI.Button(where, "This place", function()
+		npcMake.pack = nil
+		build()
+	end, { active = npcMake.pack == nil })
+	for _, pack in ipairs(Packs.List()) do
+		UI.Button(where, pack.Name, function()
+			npcMake.pack = pack
+			build()
+		end, { active = npcMake.pack == pack })
+	end
+
+	local go = UI.Row(section)
+	UI.Button(go, "Make the kind", function()
+		local name = NPCs.CleanName(box.Text ~= "" and box.Text or npcMake.name)
+		local module, e = NPCs.MakeKind(model, name, npcMake.base, npcMake.pack)
+		if module then
+			pcall(function() plugin:OpenScript(module) end)
+			report(true, nil, ("Made %s: its body, its settings and a sample behaviour (opened). In a test: npc_create %s"):format(name, name))
+			npcMake.model = nil
+			npcMake.name = ""
+		else
+			report(false, e)
+		end
+		build()
+	end, { width = 120 })
+	UI.Label(go, "Copies the model as its body (NPCs.Rigs), makes its settings (NPCs) and a sample behaviour (Behaviors) to change.",
+		{ dim = true, small = true, width = UDim.new(1, -126) })
+end
+
 local function renderNPCs()
 	local F, live = NPCs.Fields()
 	if not live then
@@ -1282,6 +1420,8 @@ local function renderNPCs()
 			build()
 		end, { width = 120 })
 	end
+
+	npcMakeSection(kinds)
 
 	if #kinds == 0 then
 		UI.Label(body, "No kinds of NPC found: none defined (DefineNPC) in any script here, no settings made, no NPCSpawner. A pack from Roblox defines its own -- insert it with the Packs tab's pack loader to dress them.",
@@ -1316,10 +1456,12 @@ local function renderNPCs()
 		local whence = "Not defined in any script here (a pack from Roblox, or a spawner's typo)"
 		if k.script then
 			whence = "Defined in " .. (k.pack and k.pack.Name or k.script:GetFullName())
+		elseif k.madeFrom then
+			whence = ("Made from %s, no code (%s)"):format(k.madeFrom, k.pack and k.pack.Name or "this place")
 		end
 		local spawners = #k.spawners
 		UI.Label(section, ("%s  --  %d spawner%s"):format(whence, spawners, spawners == 1 and "" or "s"),
-			{ small = true, color = k.script and "MainText" or "WarningText" })
+			{ small = true, color = (k.script or k.madeFrom) and "MainText" or "WarningText" })
 		local setCount = 0
 		if cfg then
 			for _ in pairs(cfg:GetAttributes()) do setCount = setCount + 1 end
@@ -1358,6 +1500,10 @@ local function renderNPCs()
 		end)
 		if spawners > 0 then
 			UI.Button(actions, "Spawners", function() Selection:Set(k.spawners) end)
+		end
+		local ownBody = NPCs.RigFor(k)
+		if ownBody then
+			UI.Button(actions, "Its body", function() Selection:Set({ ownBody }) end)
 		end
 		if k.script then
 			UI.Button(actions, "Its code", function()

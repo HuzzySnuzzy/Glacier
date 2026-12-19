@@ -280,6 +280,8 @@ local NPC_BEHAVIOR = [[
 --   ai:Order(goal, { within, face, walk, direct })   ai:Order(nil)  ai:Arrived()
 --   ai:Vault(to, via, seconds)  ai:Moving()  ai:Swing()  ai:Stunned()
 --   ai:Stranded()  ai:Despawn()  ai:SetAct("Tear")  ai:Act()  ai:Beat("PoseActBeat")
+--   ai:Tune({ crowd, push, lane, slotRange })  ai:Pace(scale)  ai:Health()
+--   ai:TargetPosition()  ai:Sound(key)
 
 local Behavior = {}
 
@@ -302,6 +304,128 @@ return Behavior
 
 function Templates.NPCBehavior(name, kind)
 	return fill(NPC_BEHAVIOR, { name = name, kind = kind or name })
+end
+
+-- A SAMPLE MIND for a kind made from a model (NPCs tab, Make a kind from a
+-- model): something to see working straight away, and to change.
+local NPC_SAMPLE = [[
+-- ModuleScript: Behaviors/$name
+--
+-- WHAT A $name DOES -- a sample to start from, made with it in Glacier Dev
+-- Tools (NPCs tab, Make a kind from a model). It is made from a $base, so
+-- the engine already walks it, plans its routes, climbs, swims, fights the
+-- way a $base fights and shows it on every screen. On top of that, this:
+--
+--   * stops and roars the first time it spots someone
+--   * now and then charges straight at them when they are close
+--   * gets faster when it is badly hurt
+--   * walks back to where it came in when it has seen no one for a while
+--
+-- Change any of it, cut it down, or start again (docs/NPC.md, Behaviours).
+-- Think runs about every 0.15 s BEFORE the engine's own mind. Return true:
+-- the engine's mind is skipped that time (you steered it). Return nothing:
+-- it goes on as ever -- its order if it has one, else its chase or roam.
+--
+--   ai.model  ai.kind  ai.def  ai.data (its spawner's)  ai.memory (yours)
+--   ai:Position()  ai:Target()  ai:State()  ai:Alive()  ai:Now()
+--   ai:Order(goal, { within, face, walk, direct })  ai:Order(nil)  ai:Arrived()
+--   ai:Vault(to, via, seconds)  ai:Moving()  ai:Swing()  ai:Stunned()
+--   ai:Stranded()  ai:Despawn()  ai:SetAct("Tear")  ai:Act()  ai:Beat("PoseActBeat")
+--   ai:Tune({ crowd, push, lane, slotRange })  ai:Pace(scale)  ai:Health()
+--   ai:TargetPosition()  ai:Sound(key)
+
+local Mind = {}
+
+-- NUMBERS TO PLAY WITH
+local ROAR_SOUND = "zombie_growl" -- a sound key (the Zombies pack's; any pack's Sounds work); "" for none
+local ROAR_TIME = 1.0             -- seconds it stands roaring
+local CHARGE_RANGE = 20           -- studs: nearer than this, it may charge
+local CHARGE_TIME = 1.2           -- seconds a charge lasts
+local CHARGE_EVERY = 7            -- seconds between charges
+local CHARGE_PACE = 1.8           -- how much faster it goes while charging
+local ANGRY_BELOW = 0.35          -- share of its health left: below it, it stays faster...
+local ANGRY_PACE = 1.35           -- ...by this much
+local HOME_AFTER = 12             -- seconds seeing no one before it heads back
+
+local function pace(ai, extra)
+	ai:Pace((ai.memory.angry and ANGRY_PACE or 1) * (extra or 1))
+end
+
+function Mind.Spawned(ai)
+	ai.memory.home = ai:Position()
+	ai.memory.lastSeen = ai:Now()
+	ai.memory.nextCharge = 0
+end
+
+function Mind.Think(ai, now, dt)
+	local m = ai.memory
+	if ai:Stunned() or ai:Moving() then return end
+
+	-- Badly hurt: faster from now on.
+	local hp, most = ai:Health()
+	if not m.angry and most > 0 and hp / most < ANGRY_BELOW then
+		m.angry = true
+		pace(ai)
+	end
+
+	-- Roaring, or charging: its order carries it until the time is up.
+	if m.roarUntil or m.chargeUntil then
+		if now < (m.roarUntil or m.chargeUntil) and not (m.chargeUntil and ai:Arrived()) then return end
+		m.roarUntil, m.chargeUntil = nil, nil
+		ai:Order(nil)
+		pace(ai)
+	end
+
+	local target = ai:Target()
+	if target then
+		m.lastSeen = now
+		if m.goingHome then
+			m.goingHome = nil
+			ai:Order(nil)
+		end
+		local at = ai:TargetPosition()
+		-- First sight of them: stand, face them and roar.
+		if m.saw ~= target then
+			m.saw = target
+			m.roarUntil = now + ROAR_TIME
+			ai:Order(ai:Position(), { within = 100, face = at })
+			ai:Sound(ROAR_SOUND)
+			return
+		end
+		-- Close: now and then, a charge straight at where they are.
+		if at and now >= m.nextCharge and (at - ai:Position()).Magnitude < CHARGE_RANGE then
+			m.nextCharge = now + CHARGE_EVERY
+			m.chargeUntil = now + CHARGE_TIME
+			pace(ai, CHARGE_PACE)
+			ai:Order(at, { direct = true, within = 2 })
+		end
+		return   -- otherwise the engine chases and fights, as a $base does
+	end
+
+	-- No one for a while: back home, at a walk.
+	if not m.goingHome and m.home and now - (m.lastSeen or now) > HOME_AFTER then
+		m.goingHome = true
+		m.saw = nil
+		ai:Order(m.home, { walk = true, within = 3 })
+	elseif m.goingHome and ai:Arrived() then
+		m.goingHome = nil
+		m.lastSeen = now
+		ai:Order(nil)
+	end
+end
+
+function Mind.Hurt(ai, amount, attacker)
+	-- e.g. a flinch: ai:Swing(), or a sound.
+end
+
+function Mind.Died(ai, attacker)
+end
+
+return Mind
+]]
+
+function Templates.NPCSampleBehavior(name, base)
+	return fill(NPC_SAMPLE, { name = name, base = base or "zed" })
 end
 
 return Templates

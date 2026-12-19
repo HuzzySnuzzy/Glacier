@@ -131,10 +131,11 @@ that spawns afterwards.
 
 | Group | Fields |
 |---|---|
-| **Look** | display name; a user's whole avatar (their user id); shirt, pants, T-shirt, face, hair (asset ids); accessories (all worn); skin colour (a palette of skin tones to click, and **Pick a colour...** for any other: drag on the square and the hue bar, or type `#rrggbb`, then **Add**) |
+| **Look** | display name; a body model of its own (Rig: below); a user's whole avatar (their user id); shirt, pants, T-shirt, face, hair (asset ids); accessories (all worn); skin colour (a palette of skin tones to click, and **Pick a colour...** for any other: drag on the square and the hue bar, or type `#rrggbb`, then **Add**) |
 | **Targets** | switches for **players** and for each faction (`human`, `zombie`, any other a kind names, and `all`: every NPC not of its own faction); its own faction; a friendly team |
 | **Fighting** | health, armour, weapons (`none`: unarmed, it fights with its fists), accuracy (degrees of aim error), reaction, headshot chance, strength (gun damage times this; melee damage) |
 | **Moving** | walk, run and sprint speed, sight, hearing, roam, leash |
+| **Mind** | its behaviour; for a kind with no code, the kind it is made from |
 
 **Variety.** Where a look field holds several (`"111, 222, 333"` for three
 shirts, or several skin colours clicked on), each NPC gets one at random.
@@ -176,7 +177,8 @@ anyway.
 
 **The same body a player has.** It gets the hull and the Puppet the
 lifecycle builds for every player (`Lifecycle.BuildBody`), from the same
-templates, with Health on the puppet. It bleeds as a player does (blood on
+templates, with Health on the puppet -- unless its kind has a body model of
+its own (A body of its own, below). It bleeds as a player does (blood on
 the wall behind a hit, a pool where it falls: Player/Gore): set
 `BloodColor` (a Color3) on its puppet for another colour -- a zed's green --
 or `NoBlood` true for none (a robot). A gun goes in its hand the way a
@@ -241,6 +243,88 @@ what killed it. A client with `cl_ragdolls 0` plays the `Death` animation
 instead (`AnimDefs.PUPPET`, or the kind's `animations.Death`), held on its
 last frame. Players have no melee animation, so without a swap a blow just
 lands.
+
+## A body of its own (Dev Tools: Make a kind from a model)
+
+A kind can wear a **character model of your own** instead of the players'
+body: a brute, a skeleton, a robot. Everything else about the body stays
+the engine's (moving, routes, climbing, swimming, hit boxes, guns in hand,
+gore, ragdolls, every screen drawing it), so the model has to be built the
+way the players' body is: **R6-shaped**.
+
+- Seven parts, by these names, at the top of the model: `HumanoidRootPart`,
+  `Torso`, `Head`, `Left Arm`, `Right Arm`, `Left Leg`, `Right Leg`. Any size,
+  any shape, meshes or parts. These are the parts that move.
+- Six Motor6Ds: `RootJoint` (in the root, to the Torso), and `Neck`,
+  `Right Shoulder`, `Left Shoulder`, `Right Hip`, `Left Hip` (in the Torso).
+- A Humanoid, and a `RightGripAttachment` in the Right Arm (where a gun is
+  held).
+- Anything else on it (horns, armour plates, a tail) is welded to one of the
+  seven.
+
+An R15 body (UpperTorso, LowerTorso...) and a four-legged one can't be used:
+the engine animates R6 bodies. It plays the players' animations, or the
+kind's own (`animations`, above).
+
+**In Dev Tools**, at the top of the NPCs tab, **Make a kind from a model**:
+
+1. Select your model in the Explorer and press **Check selected**. It lists
+   what is missing. *needs* stops it; *to fix* is made for you.
+2. **Name a part**: select one of its parts and press what it is (Head,
+   Torso, Left Arm...). It is renamed, and moved to the top of the model if
+   it was deeper. One already called that is renamed "Head (old)" and welded
+   on as an extra.
+3. **Put it right** makes what is missing: the Humanoid, an invisible root
+   where the Torso is, the joints, the grip, the welds. **Every part stays
+   where it is**: the joints are fitted to the pose it stands in, so stand it
+   upright, arms down, before you do. It faces the way its Torso's front
+   face does.
+4. Give the kind a **name**, pick what it **starts as** (a kind a script
+   defines: zed, soldier, the Zombies pack's zombie...) and where it **goes**
+   (a pack, or this place), then **Make the kind**.
+
+That makes three things, and opens the last:
+
+| | In a pack | In this place |
+|---|---|---|
+| its body: a put-right copy of your model | `<Pack>/NPCs/Rigs/<name>` | `ServerStorage.NPCRigs/<name>` |
+| its settings: `BaseKind`, `Rig`, `Behavior` | `<Pack>/NPCs/<name>` | `ServerStorage.NPCKinds/<name>` |
+| a sample behaviour | `<Pack>/Behaviors/<name>` | `ServerStorage.NPCBehaviors/<name>` |
+
+Your model is left as it was; scripts in it are not copied (a body runs no
+code: the engine moves it). The kind is listed below with the rest, made
+from its base kind, and **Preview** stands its body in the viewport; **Its
+body** selects the copy. Spawn one in a test with `npc_create <name>`, or put
+its name in an `NPCSpawner`'s Kind. For a pack in the repo, export the three
+into the pack's folders, or a rebuild loses them.
+
+**The sample behaviour** does something you can see straight away, on top
+of how its base kind fights: it stops and roars (`zombie_growl`, if the
+Zombies pack is in) the first time it spots someone, charges straight at
+them now and then when they're close, gets faster when badly hurt, and walks
+back to where it came in after a while seeing no one. The numbers are at the
+top. Change it, cut it down, or start again (Behaviours, below).
+
+**A kind made with no code.** A Configuration in `ServerStorage.NPCKinds` that
+no script's `DefineNPC` names, with `BaseKind` set to one that is, is a kind
+of its own: a copy of that kind under its name, its settings laid over as
+ever. It keeps the base kind's behaviour unless it has its own (its
+Behaviour setting, or a module named after it). The **Made from** box under
+Mind sets it.
+
+**In game:**
+
+- The body is built from the model in `ServerStorage.NPCRigs` that the
+  kind's `Rig` setting (or its definition's `rig`) names. A pack's
+  `NPCs/Rigs` folder is installed there; the place's own of a name wins.
+- Missing only what **Put it right** makes, it is built from a put-right copy
+  (made once). Not R6-shaped at all, it is warned about once in the output
+  and the kind gets the players' body.
+- Its look settings (clothes, avatar) are **not** put on it: the model is its
+  look.
+- A body a good deal taller, shorter or wider than a player's gets a hull its
+  size (up to 14 studs tall and 6 wide), so it fits under what it fits under,
+  and its routes are planned for that height and width.
 
 ## Senses
 
@@ -456,6 +540,8 @@ errors is warned about once and the engine's mind carries on.
 | `ai:Vault(to, via, seconds)`, `ai:Moving()` | over a sill or a gap; true mid-climb |
 | `ai:Swing()`, `ai:Stunned()`, `ai:Stranded()`, `ai:Despawn()` | its melee animation; stunned or flung; seconds since it found it can't reach its target; gone |
 | `ai:SetAct("Tear")`, `ai:Act()`, `ai:Beat("PoseActBeat")` | a pose act on every screen (Tear, Climb...) and a beat within it |
+| `ai:Pace(scale)`, `ai:Health()` | its walk, run and sprint times `scale` (1: as it spawned); its health and its most (`40, 150`) |
+| `ai:TargetPosition()`, `ai:Sound(key)` | where its target's feet are now (nil: none); a sound key (SoundKeys, or a pack's Sounds) from its head, for everyone in earshot |
 | `ai:Tune({ crowd, push, lane, slotRange })`, `ai:Tune(nil)` | how it moves among others: share of `sv_npc_crowd`'s gap, how hard it is shoved apart, share of `sv_npc_flock_spread` (0 = single file), studs from its target at which it heads for its own spot round them (12); nil = the defaults |
 
 **Dev Tools:** each kind in the NPCs tab has a **Behaviour** button. It
@@ -617,7 +703,8 @@ All optional.
 | `faction` | none | what it is to other NPCs: `"human"`, `"zombie"`, ... |
 | `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }`; `"all"`: every NPC not of its side |
 | `look` | none | `{ shirt, pants, tshirt, face, hair = { asset ids }, accessories = { ids }, skin = { Color3 }, avatar = { user ids } }`: one of each list at random (accessories all worn). A kind's settings (NPCs tab) go over it |
-| `agentRadius` | 1.8 | the width routes are planned for |
+| `agentRadius` | 1.8 | the width routes are planned for (at least half its hull's width) |
+| `rig` | the players' body | a body model of its own: a name in `ServerStorage.NPCRigs` (a pack's `NPCs/Rigs`), or a Model. R6-shaped (A body of its own, above); `look` is not put on it |
 | `swims` | true | swims in deep water (afloat, head out, `sv_swimspeed` of its pace; climbs out at banks); false: keeps out of water |
 | `jumps` | true | false: never jumps; walks up steps (2.2 studs) and no higher, and its routes leave out jumps and jump links |
 | `runAnimAt` | past `sv_maxspeed` | studs a second at which it plays its run (`Sprint`) instead of `Walk` (a zombie runner: 11) |

@@ -1029,7 +1029,9 @@ Lifecycle_API.Spawned = PlayerSpawned.Event
 -- puppet, Roblox's Animate removed -- with nobody's avatar on it. NPCServer
 -- moves it; every client animates the puppet exactly as it does another
 -- player's. Returns hull, puppet.
-function Lifecycle_API.BuildBody(name, cframe)
+-- `rig`: a body model of its own (an NPC kind's: NPCServer, GlacierModules.
+-- NPCRig) in place of the players' R6Rig. nil: the players'.
+function Lifecycle_API.BuildBody(name, cframe, rig)
 	local body = bodyTemplate():Clone()
 	body.Name = name
 	body.Anchored = true
@@ -1044,7 +1046,18 @@ function Lifecycle_API.BuildBody(name, cframe)
 		body.CollisionGroup = "GlacierBodies"
 	end)
 
-	local puppet = rigTemplate():Clone()
+	local puppet = nil
+	if typeof(rig) == "Instance" and rig:IsA("Model") then
+		local wasArchivable = rig.Archivable
+		rig.Archivable = true
+		puppet = rig:Clone()
+		rig.Archivable = wasArchivable
+		-- A body runs no code of its own: whatever came with the model stays out.
+		for _, d in ipairs(puppet and puppet:GetDescendants() or {}) do
+			if d:IsA("LuaSourceContainer") then d:Destroy() end
+		end
+	end
+	puppet = puppet or rigTemplate():Clone()
 	local root = puppet:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
 		puppet.PrimaryPart = root

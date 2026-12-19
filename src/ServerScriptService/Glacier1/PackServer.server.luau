@@ -499,10 +499,27 @@ end
 -- NPC KIND SETTINGS (NPCs/<kind>: Configurations) -> ServerStorage.NPCKinds,
 -- where NPCServer reads them at every spawn. A later pack's replace an
 -- earlier one's; the place's own for a kind (put there in Studio) are kept.
+-- Kinds' own BODY MODELS (NPCs/Rigs/<name>: Models, GlacierModules.NPCRig)
+-- -> ServerStorage.NPCRigs, the same way.
 local function installKinds(source, pack)
 	local dest = ensureFolder(ServerStorage, "NPCKinds")
 	for _, cfg in ipairs(source:GetChildren()) do
-		if cfg:IsA("Configuration") then
+		if cfg:IsA("Folder") and cfg.Name == "Rigs" then
+			local rigs = ensureFolder(ServerStorage, "NPCRigs")
+			for _, model in ipairs(cfg:GetChildren()) do
+				local existing = rigs:FindFirstChild(model.Name)
+				if not model:IsA("Model") then
+					table.insert(pack.notes, ("ignored %s %s in NPCs/Rigs -- a body model is a Model")
+						:format(model.ClassName, model.Name))
+				elseif existing and not fromPack[existing] then
+					print(("[Packs] %s: kept the place's own NPC body model %s over the pack's")
+						:format(pack.name, existing.Name))
+					model:Destroy()
+				else
+					place(model, rigs, pack, "NPC body model")
+				end
+			end
+		elseif cfg:IsA("Configuration") then
 			local existing = nil
 			for _, other in ipairs(dest:GetChildren()) do
 				if other.Name:lower() == cfg.Name:lower() then existing = other break end

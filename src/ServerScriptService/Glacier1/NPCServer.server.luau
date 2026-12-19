@@ -163,6 +163,9 @@ local DEFAULTS = {
 	                      -- of its pace, and climbs out at a bank. false: keeps out of water
 	                      -- (one spawned in it swims all the same)
 	look = nil,           -- { shirt, pants, tshirt, face, hair, accessories, skin, avatar } (above)
+	rig = nil,            -- a body model of its own: a name in ServerStorage.NPCRigs (a pack's
+	                      -- NPCs/Rigs) or a Model. R6-shaped (GlacierModules.NPCRig); worn as it
+	                      -- is -- its look is not put on it. nil: the players' body
 	corpseTime = nil,     -- seconds the body lies; nil: sv_npc_corpsetime
 	agentRadius = 1.8,    -- the width pathfinding plans for
 	jumps = true,         -- false: never jumps -- walks up steps (STEP_UP) and no higher; its routes leave jumps out
@@ -307,6 +310,9 @@ local CRAWL_HEIGHT = 0.8
 --=====================================================================
 
 local API = {}
+-- What a kind's own body model needs (GlacierModules.NPCRig). On API, not a
+-- local: this script is at Lua's 200-local limit.
+API.Rig = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCRig"))
 
 -- WHO HUNTS WHOM, for a kind that names its faction and not its `hunts`:
 -- every human NPC goes for every zombie, of whatever kind, and every zombie
@@ -328,12 +334,20 @@ function API.Define(name, def)
 	if def.roam == nil and def.wander ~= nil then full.roam = def.wander end
 	if full.hunts == nil and full.faction ~= nil then full.hunts = FACTION_HUNTS[full.faction] end
 	defs[name:lower()] = full
-	-- The kinds there are, for screens that list them (the mod menu).
+	API.PublishKinds()
+	return true
+end
+
+-- The kinds there are, for screens that list them (the mod menu): those
+-- defined, and those made in Dev Tools (API.Kinds, below).
+function API.PublishKinds()
 	local names = {}
-	for kind in pairs(defs) do table.insert(names, kind) end
+	for _, def in ipairs(API.Kinds and API.Kinds() or {}) do table.insert(names, def.name:lower()) end
+	if not API.Kinds then
+		for kind in pairs(defs) do table.insert(names, kind) end
+	end
 	table.sort(names)
 	pcall(function() ReplicatedStorage:SetAttribute("GlacierNPCKinds", table.concat(names, ",")) end)
-	return true
 end
 
 --=====================================================================
@@ -445,11 +459,122 @@ end
 
 API.KindSettings = kindSettings
 
+-- A KIND MADE IN DEV TOOLS, with no code: a Configuration in
+-- ServerStorage.NPCKinds that no script's DefineNPC names, whose BaseKind
+-- names one that is (zed, soldier, zombie...). It is that kind under its own
+-- name -- its own settings laid over as ever (a body model, a behaviour, a
+-- look, speeds...). Made when first asked for; again if BaseKind changes.
+-- It keeps the base kind's behaviour unless it has one of its own: its
+-- settings' Behaviour, or a module named after it.
+API.madeKinds = {}   -- [lower name] = { base, def } (internal)
+function API.MadeKind(name)
+	local lower = string.lower(tostring(name))
+	local cfg = kindSettings(lower)
+	local baseName = cfg and cfg:GetAttribute("BaseKind")
+	if type(baseName) ~= "string" or not baseName:match("%S") then return nil end
+	local base = defs[string.lower(trim(baseName))]
+	if not base or string.lower(base.name) == lower then return nil end
+	local made = API.madeKinds[lower]
+	if made and made.base == base and made.def.name == cfg.Name then return made.def end
+	local def = table.clone(base)
+	def.name = cfg.Name
+	def.displayName = nil
+	def.madeFrom = base.name
+	local own = ServerStorage:FindFirstChild(Behaviors.FOLDER)
+	for _, child in ipairs(own and own:GetChildren() or {}) do
+		if child:IsA("ModuleScript") and string.lower(child.Name) == lower then def.behavior = nil break end
+	end
+	API.madeKinds[lower] = { base = base, def = def }
+	return def
+end
+
+-- Every kind there is: the defined, and the made (above).
+function API.Kinds()
+	local out = {}
+	for _, def in pairs(defs) do table.insert(out, def) end
+	local folder = ServerStorage:FindFirstChild(KindFields.FOLDER)
+	for _, cfg in ipairs(folder and folder:GetChildren() or {}) do
+		if cfg:IsA("Configuration") and not defs[string.lower(cfg.Name)] then
+			local def = API.MadeKind(cfg.Name)
+			if def then table.insert(out, def) end
+		end
+	end
+	return out
+end
+
 -- The kind's definition, with its settings (above) laid over it.
 function API.Defined(name)
-	local base = type(name) == "string" and defs[name:lower()] or nil
+	if type(name) ~= "string" then return nil end
+	local base = defs[name:lower()] or API.MadeKind(name)
 	if not base then return nil end
 	return withSettings(base)
+end
+
+-- A made kind shows up in the lists as soon as its settings are in (a pack
+-- installs them, or Dev Tools makes one mid-test).
+do
+	local function watch(folder)
+		folder.ChildAdded:Connect(function() task.defer(API.PublishKinds) end)
+		folder.ChildRemoved:Connect(function() task.defer(API.PublishKinds) end)
+		task.defer(API.PublishKinds)
+	end
+	local existing = ServerStorage:FindFirstChild(KindFields.FOLDER)
+	if existing then watch(existing) end
+	ServerStorage.ChildAdded:Connect(function(child)
+		if child.Name == KindFields.FOLDER and child:IsA("Folder") then watch(child) end
+	end)
+end
+
+-- A KIND'S OWN BODY (def.rig): a Model, or the name of one in
+-- ServerStorage.NPCRigs (a pack's NPCs/Rigs, installed there). nil: the
+-- players' body. One missing only what can be made (joints, a root, a grip,
+-- welds: API.Rig.Fix) is built from a put-right copy; one that is not
+-- R6-shaped at all (API.Rig.Check) is warned about once and passed over.
+API.rigReady = setmetatable({}, { __mode = "k" })   -- [model] = the copy spawns are built from (internal)
+function API.RigOf(def)
+	local want = def and def.rig
+	local model = nil
+	if typeof(want) == "Instance" then
+		model = want:IsA("Model") and want or nil
+	elseif type(want) == "string" and want:match("%S") then
+		local folder = ServerStorage:FindFirstChild(API.Rig.FOLDER)
+		local lower = string.lower(trim(want))
+		for _, child in ipairs(folder and folder:GetChildren() or {}) do
+			if child:IsA("Model") and string.lower(child.Name) == lower then model = child break end
+		end
+		if not model then
+			if not Behaviors.warned["rig " .. lower] then
+				Behaviors.warned["rig " .. lower] = true
+				warn(("[NPC] %s's body model '%s' is not in ServerStorage.%s -- it gets the players' body")
+					:format(tostring(def.name), want, API.Rig.FOLDER))
+			end
+			return nil
+		end
+	end
+	if not model then return nil end
+	local rigReady = API.rigReady
+	if rigReady[model] ~= nil then return rigReady[model] or nil end
+	local problems = API.Rig.Check(model)
+	if not API.Rig.Ready(model) then
+		local first = nil
+		for _, p in ipairs(problems) do
+			if not p.fixable then first = p break end
+		end
+		warn(("[NPC] %s's body model %s can't be used (%s) -- it gets the players' body. Dev Tools' NPCs tab puts it right.")
+			:format(tostring(def.name), model.Name, first and first.text or "?"))
+		rigReady[model] = false
+		return nil
+	end
+	local use = model
+	if #problems > 0 then
+		local was = model.Archivable
+		model.Archivable = true
+		use = model:Clone()
+		model.Archivable = was
+		API.Rig.Fix(use)
+	end
+	rigReady[model] = use
+	return use
 end
 
 --=====================================================================
@@ -529,7 +654,7 @@ local function hipOf(puppet)
 		end
 	end
 	if not (root and lowest) then return 3 end
-	return math.clamp(root.Position.Y - lowest, 1, 8)
+	return math.clamp(root.Position.Y - lowest, 1, 12)   -- a tall body of its own: long legs
 end
 
 -- ITS LOOK (a kind's `look`, from its settings or its definition), put on
@@ -1546,8 +1671,8 @@ end
 -- A ROUTE PLANNER for this NPC: its width, whether it jumps, what it keeps out of.
 newPath = function(npc)
 	return PathfindingService:CreatePath({
-		AgentRadius = npc.def.agentRadius,
-		AgentHeight = 5.2,
+		AgentRadius = math.max(tonumber(npc.def.agentRadius) or 1.8, npc.hullSize.X / 2),
+		AgentHeight = math.max(5.2, npc.hullSize.Y + 0.2),
 		AgentCanJump = npc.def.jumps ~= false,
 		AgentCanClimb = true,
 		WaypointSpacing = 5,
@@ -2893,6 +3018,33 @@ end
 function AI:Beat(which)
 	self.model:SetAttribute(which or "PoseActBeat", workspace:GetServerTimeNow())
 end
+-- Its walk, run and sprint times `scale` (1: as it spawned) -- a burst of
+-- rage, a limp.
+function AI:Pace(scale)
+	local npc = self.npc
+	npc.basePace = npc.basePace or { npc.walkSpeed, npc.runSpeed, npc.sprintSpeed }
+	local s, b = math.max(tonumber(scale) or 1, 0), npc.basePace
+	if b[1] then npc.walkSpeed = b[1] * s end
+	if b[2] then npc.runSpeed = b[2] * s end
+	if b[3] then npc.sprintSpeed = b[3] * s end
+end
+-- Where its target's feet are now, or nil (no target).
+function AI:TargetPosition()
+	local target = self.npc.target
+	if not target then return nil end
+	return (motionOf(target))
+end
+-- A sound key (SoundKeys; a pack's Sounds) from its head, for everyone in earshot.
+function AI:Sound(key)
+	if type(key) ~= "string" or key == "" then return false end
+	soundAt(key, eyeOf(self.npc))
+	return true
+end
+-- Its health and its most: 40, 150.
+function AI:Health()
+	local h = Health.Get(self.model)
+	return h and h.health or 0, h and h.maxHealth or 100
+end
 
 function Behaviors.Attach(npc, opts)
 	local b = Behaviors.Resolve(npc.def)
@@ -2947,10 +3099,20 @@ function API.Spawn(name, where, opts)
 	local stats = class and ItemRegistry.Stats(class) or nil
 
 	nextId += 1
-	local body, puppet = life.BuildBody(("NPC%d"):format(nextId), CFrame.new(cf.Position + Vector3.new(0, 2.5, 0)))
+	local rig = API.RigOf(def)
+	local body, puppet = life.BuildBody(("NPC%d"):format(nextId), CFrame.new(cf.Position + Vector3.new(0, 2.5, 0)), rig)
 	if not (body and puppet and puppet.PrimaryPart) then
 		if body then body:Destroy() end
 		return nil, "could not build a body"
+	end
+	-- A body of its own a good deal taller, shorter or wider than a player's:
+	-- a hull its size, so it fits under what it fits under (and routes so).
+	if rig then
+		local tall, wide = API.Rig.Size(puppet)
+		if tall and (math.abs(tall - body.Size.Y) > 0.75 or wide > body.Size.X + 0.5) then
+			local w = math.clamp(math.max(wide, 2), 2, 6)
+			body.Size = Vector3.new(w, math.clamp(tall, 2.5, 14), w)
+		end
 	end
 	puppet:SetAttribute("NPC", def.name)
 	puppet:SetAttribute("NPCId", nextId)
@@ -3037,7 +3199,8 @@ function API.Spawn(name, where, opts)
 	-- Its own mind, if its kind has one (a pack's behaviour).
 	Behaviors.Attach(npc, opts)
 	if npc.behavior then Behaviors.Call(npc, "Spawned") end
-	if type(def.look) == "table" and next(def.look) ~= nil then
+	-- A body of its own is worn as it is: its look is its model.
+	if not rig and type(def.look) == "table" and next(def.look) ~= nil then
 		task.spawn(dress, npc, def.look)
 	end
 	return puppet, npc
@@ -3393,9 +3556,10 @@ end
 -- and why.
 function API.MatchKind(name)
 	if type(name) ~= "string" or name == "" then return nil, "no kind given" end
-	if defs[name:lower()] then return defs[name:lower()].name end
+	local exact = defs[name:lower()] or API.MadeKind(name)
+	if exact then return exact.name end
 	local names = {}
-	for _, def in pairs(defs) do names[def.name] = true end
+	for _, def in ipairs(API.Kinds()) do names[def.name] = true end
 	return Config.Match(name, names, "NPC kind")
 end
 
@@ -3541,7 +3705,7 @@ end
 -- The nearest kind defined (Config.Match): `npc_create sol 3`.
 local function matchKind(name)
 	local names = {}
-	for _, def in pairs(defs) do names[def.name] = true end
+	for _, def in ipairs(API.Kinds()) do names[def.name] = true end
 	return Config.Match(tostring(name), names, "NPC kind") or name
 end
 
@@ -3600,7 +3764,7 @@ Config.Command("npc_list", {
 	help = "the NPC kinds that can be spawned, and the ones alive",
 	run = function(ctx)
 		local names = {}
-		for _, def in pairs(defs) do
+		for _, def in ipairs(API.Kinds()) do
 			local carry = #(def.weapons or {}) > 0 and table.concat(def.weapons, "/")
 				or (def.melee and "melee") or "unarmed"
 			table.insert(names, ("%s (%s, %s)"):format(def.name, carry, def.senses))

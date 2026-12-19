@@ -44,10 +44,14 @@ return {
 		-- MIND
 		{ attr = "Behavior", type = "string", group = "Mind", label = "Behaviour", def = "behavior",
 			help = "The behaviour module it runs, by name (ServerStorage.NPCBehaviors). Empty: one named after the kind, if there is one; else the engine's own." },
+		{ attr = "BaseKind", type = "string", group = "Mind", label = "Made from",
+			help = "For a kind no script defines (one made in Dev Tools): the kind it starts as a copy of -- zed, soldier, zombie... -- before its own settings go over it. Ignored for a kind a script defines." },
 
 		-- LOOK
 		{ attr = "DisplayName", type = "string", group = "Look", label = "Display name", def = "displayName",
 			help = "Its name over its head and in the kill feed." },
+		{ attr = "Rig", type = "string", group = "Look", label = "Body model", def = "rig",
+			help = "A body model of its own, by name: ServerStorage.NPCRigs (a pack's NPCs/Rigs folder). R6-shaped -- the NPCs tab's Make a kind from a model rigs one. It is worn as it is: the clothes and avatar fields below are not put on it. Empty: the players' body." },
 		{ attr = "AvatarUserId", type = "ids", look = "avatar", group = "Look", label = "Avatar of user",
 			help = "Wear a Roblox user's whole avatar (their user id; several: one each). The fields below go on top of it." },
 		{ attr = "Shirt", type = "ids", look = "shirt", group = "Look", label = "Shirt",

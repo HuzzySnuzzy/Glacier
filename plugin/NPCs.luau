@@ -46,7 +46,8 @@ local CACHE_SECONDS = 3
 local cache, cachedLive, cachedAt = nil, false, 0
 
 local function requireCopy(name)
-	local module = ReplicatedStorage:FindFirstChild(name)
+	local modules = ReplicatedStorage:FindFirstChild("GlacierModules")
+	local module = (modules and modules:FindFirstChild(name)) or ReplicatedStorage:FindFirstChild(name)
 	if not (module and module:IsA("ModuleScript")) then return nil end
 	local copy = module:Clone()
 	local ok, value = pcall(require, copy)
@@ -233,6 +234,21 @@ function NPCs.Kinds()
 				if cfg:IsA("Configuration") then
 					local k = kind(cfg.Name)
 					if not k.pack then k.pack = pack end
+				end
+			end
+		end
+	end
+	-- Made in Dev Tools (no code): a copy of the kind its BaseKind names --
+	-- shown with that kind's own values greyed in its boxes.
+	for _, k in ipairs(list) do
+		if not k.script then
+			local cfg = NPCs.Settings(k)
+			local base = cfg and cfg:GetAttribute("BaseKind")
+			if type(base) == "string" and string.match(base, "%S") then
+				k.madeFrom = base
+				local from = byKey[string.lower(base)]
+				if from and from ~= k then
+					for key, v in pairs(from.defaults) do k.defaults[key] = v end
 				end
 			end
 		end
@@ -430,9 +446,11 @@ end
 -- (ReplicatedStorage.GlacierModules.NPCLook): one of each list at random, so Preview again
 -- for another. Not saved with the place. Yields on the web.
 function NPCs.Preview(k)
+	local cfg = NPCs.Settings(k)
+	local ownRig = NPCs.RigFor(k)
+	if ownRig then return NPCs.PreviewRig(k, ownRig, cfg) end
 	local Look = requireCopy("NPCLook")
 	if type(Look) ~= "table" then return false, "ReplicatedStorage.GlacierModules.NPCLook is missing" end
-	local cfg = NPCs.Settings(k)
 	local look = Look.FromAttributes(cfg and cfg:GetAttributes() or {}, nil) or {}
 
 	local desc = nil
@@ -481,6 +499,237 @@ function NPCs.Preview(k)
 	local hipToRoot = 3   -- an R6 body: its root this far over its feet
 	local base = Vector3.new(feet.X, feet.Y + hipToRoot, feet.Z)
 	rig:PivotTo(CFrame.lookAt(base, Vector3.new(at.Position.X, base.Y, at.Position.Z)))
+	rig.Parent = workspace
+	return true
+end
+
+--=====================================================================
+-- A BODY OF ITS OWN (GlacierModules.NPCRig; docs/NPC.md)
+--=====================================================================
+-- A model rigged as a kind's body: R6-shaped, kept in <Pack>.NPCs.Rigs (or
+-- the place's ServerStorage.NPCRigs), named by the kind's Rig setting.
+
+local RIGS = "Rigs"                 -- <Pack>.NPCs.<this>
+local PLACE_RIGS = "NPCRigs"        -- ServerStorage.<this>: the place's own
+
+function NPCs.RigRules()
+	return requireCopy("NPCRig")
+end
+
+local function ensureFolder(parent, name)
+	local folder = parent:FindFirstChild(name)
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = name
+		folder.Parent = parent
+	end
+	return folder
+end
+
+local function modelIn(folder, lower)
+	if not folder then return nil end
+	for _, child in ipairs(folder:GetChildren()) do
+		if child:IsA("Model") and string.lower(child.Name) == lower then return child end
+	end
+	return nil
+end
+
+-- The body model its Rig setting names: in its pack, any pack, or the place.
+function NPCs.RigFor(k)
+	local cfg = NPCs.Settings(k)
+	local named = cfg and cfg:GetAttribute("Rig")
+	if type(named) ~= "string" or not string.match(named, "%S") then return nil end
+	local F = NPCs.Fields()
+	local lower = string.lower(named)
+	local function inPack(pack)
+		local npcs = pack and pack:FindFirstChild(F.PACK_FOLDER)
+		return modelIn(npcs and npcs:FindFirstChild(RIGS), lower)
+	end
+	local found = inPack(k.pack)
+	if not found then
+		for _, pack in ipairs(Packs.List()) do
+			found = inPack(pack)
+			if found then break end
+		end
+	end
+	return found or modelIn(ServerStorage:FindFirstChild(PLACE_RIGS), lower)
+end
+
+-- The model a selection means: the Model picked, or the outermost one a
+-- picked part is in.
+function NPCs.ModelOf(selected)
+	for _, inst in ipairs(selected or {}) do
+		if inst:IsA("Model") and inst ~= workspace then return inst end
+		local found, at = nil, inst
+		while at and at ~= workspace and at ~= game do
+			if at:IsA("Model") then found = at end
+			at = at.Parent
+		end
+		if found then return found end
+	end
+	return nil
+end
+
+-- What is wrong with it: { { text, fixable } }, or nil and why.
+function NPCs.CheckRig(model)
+	local Rig = NPCs.RigRules()
+	if type(Rig) ~= "table" then return nil, "ReplicatedStorage.GlacierModules.NPCRig is missing -- sync or rebuild the place" end
+	return Rig.Check(model)
+end
+
+-- The picked part becomes one of the seven (renamed, and moved to the top of
+-- the model if it was deeper). One already called that is renamed out of
+-- the way ("Head (old)") and welded on as an extra.
+function NPCs.NamePart(model, picked, slot)
+	if not model then return false, "check a model first" end
+	if not (picked and picked:IsA("BasePart")) then return false, "select one part of " .. model.Name .. " first" end
+	if not picked:IsDescendantOf(model) then return false, picked.Name .. " is not part of " .. model.Name end
+	return History.Record(("Name %s's %s"):format(model.Name, slot), function()
+		local old = model:FindFirstChild(slot)
+		if old and old ~= picked then old.Name = slot .. " (old)" end
+		picked.Name = slot
+		if picked.Parent ~= model then picked.Parent = model end
+	end)
+end
+
+-- Everything Check calls fixable, put right where it stands. ok, err, what it did.
+function NPCs.FixRig(model)
+	local Rig = NPCs.RigRules()
+	if type(Rig) ~= "table" then return false, "ReplicatedStorage.GlacierModules.NPCRig is missing -- sync or rebuild the place" end
+	local did = {}
+	local ok, err = History.Record("Rig " .. model.Name, function() did = Rig.Fix(model) end)
+	if not ok then return false, err end
+	return true, nil, did
+end
+
+local function cleanName(text)
+	text = string.gsub(tostring(text or ""), "^%s+", "")
+	text = string.gsub(text, "%s+$", "")
+	text = string.gsub(text, "[^%w_%-]", "_")
+	return text
+end
+NPCs.CleanName = cleanName
+
+-- A NEW KIND from the model: a put-right copy of it as the kind's body
+-- (NPCs/Rigs/<name>), its settings (NPCs/<name>: BaseKind, Rig, Behavior)
+-- and a sample behaviour (Behaviors/<name>) -- in `pack`, else the place's
+-- own folders. The model itself is left as it is. Returns the behaviour
+-- module, or nil and why.
+function NPCs.MakeKind(model, name, base, pack)
+	local Rig = NPCs.RigRules()
+	if type(Rig) ~= "table" then return nil, "ReplicatedStorage.GlacierModules.NPCRig is missing -- sync or rebuild the place" end
+	name = cleanName(name)
+	if name == "" then return nil, "give the kind a name" end
+	if not (type(base) == "string" and string.match(base, "%S")) then return nil, "pick a kind for it to start from" end
+	if string.lower(base) == string.lower(name) then return nil, "it can't be made from itself: give it another name" end
+	for _, k in ipairs(NPCs.Kinds()) do
+		if k.key == string.lower(name) then return nil, "there is already a kind called " .. k.name end
+	end
+	if not Rig.Ready(model) then
+		local first = nil
+		for _, p in ipairs(Rig.Check(model)) do
+			if not p.fixable then first = p break end
+		end
+		return nil, "the model is not ready: " .. (first and first.text or "check it")
+	end
+	local F = NPCs.Fields()
+	local Templates = require(script.Parent.Templates)
+	local module = nil
+	local ok, err = History.Record("Make NPC kind " .. name, function()
+		local npcsFolder, rigsFolder, behFolder
+		if pack then
+			npcsFolder = ensureFolder(pack, F.PACK_FOLDER)
+			rigsFolder = ensureFolder(npcsFolder, RIGS)
+			behFolder = ensureFolder(pack, BEHAVIORS)
+		else
+			npcsFolder = ensureFolder(ServerStorage, F.FOLDER)
+			rigsFolder = ensureFolder(ServerStorage, PLACE_RIGS)
+			behFolder = ensureFolder(ServerStorage, PLACE_BEHAVIORS)
+		end
+		local was = model.Archivable
+		model.Archivable = true
+		local copy = model:Clone()
+		model.Archivable = was
+		copy.Name = name
+		-- Its body runs no code (the engine moves it): scripts that came with it stay out.
+		for _, d in ipairs(copy:GetDescendants()) do
+			if d:IsA("LuaSourceContainer") then d:Destroy() end
+		end
+		Rig.Fix(copy)
+		local old = modelIn(rigsFolder, string.lower(name))
+		if old then old:Destroy() end
+		copy.Parent = rigsFolder
+
+		local cfg = Instance.new("Configuration")
+		cfg.Name = name
+		cfg:SetAttribute("BaseKind", base)
+		cfg:SetAttribute("Rig", name)
+		cfg:SetAttribute("Behavior", name)
+		cfg.Parent = npcsFolder
+
+		module = moduleIn(behFolder, string.lower(name))
+		if not module then
+			module = Instance.new("ModuleScript")
+			module.Name = name
+			module.Source = Templates.NPCSampleBehavior(name, base)
+			module.Parent = behFolder
+		end
+	end)
+	NPCs.Invalidate()
+	if not ok then return nil, err end
+	return module
+end
+
+-- A rigged kind standing in front of the camera, as it is (no look put on).
+function NPCs.PreviewRig(k, model, cfg)
+	local Rig = NPCs.RigRules()
+	local was = model.Archivable
+	model.Archivable = true
+	local rig = model:Clone()
+	model.Archivable = was
+	if type(Rig) == "table" then pcall(Rig.Fix, rig) end
+	for _, old in ipairs(previewsOf(k.key)) do old:Destroy() end
+	rig.Name = "Preview: " .. k.name
+	rig:SetAttribute(PREVIEW_ATTR, k.key)
+	rig.Archivable = false
+	local root = rig:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		rig:Destroy()
+		return false, model.Name .. " has no HumanoidRootPart"
+	end
+	root.Anchored = true
+	rig.PrimaryPart = root
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local name = cfg and cfg:GetAttribute("DisplayName")
+		if type(name) ~= "string" or name == "" then name = k.defaults.displayName or k.name end
+		hum.DisplayName = name
+	end
+	-- Its root this far over its feet (the lowest leg), as the engine reads it.
+	local lowest = nil
+	for _, legName in ipairs({ "Left Leg", "Right Leg" }) do
+		local leg = rig:FindFirstChild(legName)
+		if leg and leg:IsA("BasePart") then
+			local bottom = leg.Position.Y - leg.Size.Y / 2
+			if not lowest or bottom < lowest then lowest = bottom end
+		end
+	end
+	local hip = lowest and math.clamp(root.Position.Y - lowest, 1, 8) or 3
+	local cam = workspace.CurrentCamera
+	local at = cam and cam.CFrame or CFrame.new()
+	local ahead = Vector3.new(at.LookVector.X, 0, at.LookVector.Z)
+	if ahead.Magnitude < 0.01 then ahead = Vector3.new(0, 0, -1) end
+	local spot = at.Position + ahead.Unit * 10
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = previewsOf(nil)
+	local ground = workspace:Raycast(spot, Vector3.new(0, -500, 0), params)
+	local feet = ground and ground.Position or spot
+	local stand = Vector3.new(feet.X, feet.Y + hip, feet.Z)
+	-- Turned by its root: the rest of it follows on its joints.
+	local offset = root.CFrame:ToObjectSpace(rig:GetPivot())
+	local rootAt = CFrame.lookAt(stand, Vector3.new(at.Position.X, stand.Y, at.Position.Z))
+	rig:PivotTo(rootAt * offset)
 	rig.Parent = workspace
 	return true
 end
