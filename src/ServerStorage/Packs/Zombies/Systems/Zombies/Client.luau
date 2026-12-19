@@ -806,9 +806,15 @@ function Client.Start(ctx)
 			local s = Instance.new("Sound")
 			s.SoundId = "rbxassetid://" .. id
 			s.Volume = 1
-			local body = typeof(speaker) == "Instance" and speaker:IsA("Player") and speaker ~= plr
-				and workspace:FindFirstChild(speaker.UserId .. "RawBody")
-			local root = body and body:FindFirstChild("Puppet") and body.Puppet.PrimaryPart
+			-- From the speaker: a teammate's body, or a soldier who is one of
+			-- the four (its own model); your own lines in your ears.
+			local root = nil
+			if typeof(speaker) == "Instance" and speaker:IsA("Player") and speaker ~= plr then
+				local body = workspace:FindFirstChild(speaker.UserId .. "RawBody")
+				root = body and body:FindFirstChild("Puppet") and body.Puppet.PrimaryPart
+			elseif typeof(speaker) == "Instance" and speaker:IsA("Model") and speaker.Parent then
+				root = speaker.PrimaryPart or speaker:FindFirstChild("Head")
+			end
 			if root then
 				s.RollOffMaxDistance = 140
 				s.Parent = root

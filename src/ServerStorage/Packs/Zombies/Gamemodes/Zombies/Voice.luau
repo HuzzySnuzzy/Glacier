@@ -21,6 +21,13 @@
 --     exchange said once before any comes round again, the same two not
 --     again for several minutes.
 --
+-- THE SOLDIERS (the mode's companions) can be one of the four too -- one
+-- no player is: players come first, and a player who needs one a soldier
+-- has takes it (the soldier goes back to its own name, or takes another
+-- nobody has). A soldier who is one of the four is called it (env.
+-- crewCharacter) and talks like any player. sv_zombies_bot_characters 0:
+-- soldiers keep their own names and say nothing.
+--
 -- sv_zombies_voices 0 (the lobby's Character Voices) keeps them quiet. The
 -- lines swear (the pack is 18+); sv_zombies_voices_bleep 1 (the lobby's
 -- Bleep Swearing) shows every swear as #@$% (Bleep).
@@ -100,6 +107,15 @@ function Voice.Enabled()
 	return Config.Get("sv_zombies_voices") ~= false
 end
 
+-- Soldiers can be one of the four (sv_zombies_bot_characters).
+function Voice.CrewEnabled()
+	return Config.Get("sv_zombies_bot_characters") ~= false
+end
+
+local function isPlayer(x)
+	return typeof(x) == "Instance" and x:IsA("Player")
+end
+
 local function castById(id)
 	for _, c in ipairs(Cast) do
 		if c.id == id then return c end
@@ -119,25 +135,54 @@ local function publishOn(plr, c)
 	plr:SetAttribute("ZombiesCharacter", c and c.name or nil)
 	plr:SetAttribute("ZombiesCharacterId", c and c.id or nil)
 	plr:SetAttribute("ZombiesCharacterColour", c and c.colour or nil)
+	-- A soldier: called it (or its own name again), in its colour.
+	if not isPlayer(plr) and env and env.crewCharacter then
+		pcall(env.crewCharacter, plr, c)
+	end
+end
+
+-- A soldier's one of the four, or nil (its own name again).
+local function setCrew(model, c)
+	if assigned[model] == c then return end
+	assigned[model] = c
+	if model.Parent then publishOn(model, c) end
+end
+
+-- One of the four nobody (player or soldier) is, or nil.
+local function freeCharacter()
+	local used = {}
+	for p, c in pairs(assigned) do
+		if p.Parent then used[c.id] = true end
+	end
+	local free = {}
+	for _, c in ipairs(Cast) do
+		if not used[c.id] then table.insert(free, c) end
+	end
+	return #free > 0 and free[math.random(1, #free)] or nil
 end
 
 -- One of the four for `plr`: the one they asked for (zombies_character) if
--- it's free, else one nobody has, else the one fewest have.
+-- no other player is it, else one nobody is (a soldier's only if it must
+-- be), else the one fewest players are. A soldier who was it lets it go.
 local function assign(plr)
-	local used = {}
+	local used, crewHas = {}, {}
 	for p, c in pairs(assigned) do
-		if p ~= plr and p.Parent then used[c.id] = (used[c.id] or 0) + 1 end
+		if p ~= plr and p.Parent then
+			if isPlayer(p) then used[c.id] = (used[c.id] or 0) + 1 else crewHas[c.id] = true end
+		end
 	end
 	local want = castById(tostring(plr:GetAttribute("ZombiesWantCharacter") or ""))
 	local pick = nil
 	if want and not used[want.id] then pick = want end
 	if not pick then
-		local free = {}
+		local free, crewOnly = {}, {}
 		for _, c in ipairs(Cast) do
-			if not used[c.id] then table.insert(free, c) end
+			if not used[c.id] then table.insert(crewHas[c.id] and crewOnly or free, c) end
 		end
 		if #free > 0 then
 			pick = free[math.random(1, #free)]
+		elseif #crewOnly > 0 then
+			pick = crewOnly[math.random(1, #crewOnly)]
 		else
 			local fewest = math.huge
 			for _, c in ipairs(Cast) do
@@ -147,12 +192,17 @@ local function assign(plr)
 	end
 	assigned[plr] = pick
 	publishOn(plr, pick)
+	for p, c in pairs(assigned) do
+		if c == pick and not isPlayer(p) then setCrew(p, nil) end
+	end
 	return pick
 end
 
-function Voice.CharacterOf(plr)
-	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return nil end
-	return assigned[plr] or assign(plr)
+-- Who `who` is: a player always one of the four; a soldier, if it is one.
+function Voice.CharacterOf(who)
+	if typeof(who) ~= "Instance" then return nil end
+	if isPlayer(who) then return assigned[who] or assign(who) end
+	return assigned[who]
 end
 
 -- Asked for by name ("einar", "Maude"...): theirs now, swapped with whoever had it.
@@ -170,8 +220,12 @@ function Voice.Choose(plr, name)
 	local mine = assigned[plr]
 	for p, c in pairs(assigned) do
 		if p ~= plr and c == want and p.Parent then
-			assigned[p] = mine or assign(p)
-			publishOn(p, assigned[p])
+			if isPlayer(p) then
+				assigned[p] = mine or assign(p)
+				publishOn(p, assigned[p])
+			else
+				setCrew(p, nil)
+			end
 		end
 	end
 	assigned[plr] = want
@@ -179,16 +233,32 @@ function Voice.Choose(plr, name)
 	return true, "you are " .. want.full
 end
 
--- Everyone in the game one of the four; anyone gone let go.
+-- Everyone in the game one of the four; anyone gone let go. Then the
+-- soldiers: each without one takes one nobody is, while there is one.
 function Voice.Sync()
+	local crew = {}
+	if env and env.crew then
+		for _, model in ipairs(env.crew()) do crew[model] = true end
+	end
 	for p in pairs(assigned) do
 		if not p.Parent then
 			assigned[p], lastSaid[p], busyUntil[p], kills[p] = nil, nil, nil, nil
+		elseif not isPlayer(p) and not (crew[p] and Voice.CrewEnabled()) then
+			setCrew(p, nil)
 		end
 	end
 	if env and env.joined then
 		for _, p in ipairs(env.joined()) do
 			if not assigned[p] then assign(p) end
+		end
+	end
+	if Voice.CrewEnabled() then
+		for model in pairs(crew) do
+			if not assigned[model] then
+				local c = freeCharacter()
+				if not c then break end
+				setCrew(model, c)
+			end
 		end
 	end
 end
@@ -255,6 +325,9 @@ local function lengthOf(text)
 end
 
 local function positionOf(p)
+	if typeof(p) == "Instance" and p:IsA("Model") then
+		return p.Parent and p:GetPivot().Position or nil
+	end
 	if env and env.positionOf then
 		local ok, at = pcall(env.positionOf, p)
 		if ok and typeof(at) == "Vector3" then return at end
@@ -286,18 +359,38 @@ local function speak(plr, c, line, ctx)
 	return len
 end
 
+-- Whether a player is near enough to hear a line said at `at`.
+local function heard(at)
+	if not at then return false end
+	for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
+		local pAt = positionOf(p)
+		if pAt and (pAt - at).Magnitude <= Voice.HEAR then return true end
+	end
+	return false
+end
+
+-- Those on their feet who can speak: players, and soldiers who are one of
+-- the four (with a player near enough to hear them).
 local function standingPlayers()
 	local out = {}
 	if env and env.players then
 		for _, p in ipairs(env.players()) do
-			if typeof(p) == "Instance" and p:IsA("Player") then table.insert(out, p) end
+			if isPlayer(p) then table.insert(out, p) end
+		end
+	end
+	if env and env.crew then
+		for _, model in ipairs(env.crew()) do
+			if assigned[model] and model:GetAttribute("Downed") ~= true and heard(positionOf(model)) then
+				table.insert(out, model)
+			end
 		end
 	end
 	return out
 end
 
--- SOMETHING HAPPENED TO `who` (a Player; nil: one of those on their feet,
--- at random): they may say something about it. ctx: sub (which perk /
+-- SOMETHING HAPPENED TO `who` (a Player, or a soldier who is one of the
+-- four; nil: one of those on their feet, at random): they may say something
+-- about it. ctx: sub (which perk /
 -- power-up / special round), name (for {name}: a teammate's character).
 function Voice.Say(who, moment, ctx)
 	if not Voice.Enabled() then return false end
@@ -307,7 +400,8 @@ function Voice.Say(who, moment, ctx)
 		if #list == 0 then return false end
 		who = list[math.random(1, #list)]
 	end
-	if typeof(who) ~= "Instance" or not who:IsA("Player") or not who.Parent then return false end
+	if typeof(who) ~= "Instance" or not who.Parent then return false end
+	if not isPlayer(who) and not (assigned[who] and heard(positionOf(who))) then return false end
 	local rule = Voice.MOMENTS[moment]
 	if not rule then return false end
 	local c = Voice.CharacterOf(who)
@@ -329,13 +423,18 @@ end
 -- A teammate's name, as their character: for {name}.
 function Voice.NameOf(plr)
 	local c = Voice.CharacterOf(plr)
-	return c and c.name or (typeof(plr) == "Instance" and plr.Name) or "you"
+	if c then return c.name end
+	if env and env.nameOf then
+		local ok, name = pcall(env.nameOf, plr)
+		if ok and type(name) == "string" then return name end
+	end
+	return (typeof(plr) == "Instance" and plr.Name) or "you"
 end
 
 -- A KILL by `plr`: now and then a word on it; three in a moment, a
 -- multikill (said far more often).
 function Voice.Kill(plr, headshot, melee)
-	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return end
+	if typeof(plr) ~= "Instance" or not (isPlayer(plr) or assigned[plr]) then return end
 	local t = now()
 	local list = kills[plr] or {}
 	kills[plr] = list
@@ -396,6 +495,7 @@ local function tryBanter()
 			local ca, cb = assigned[a], assigned[b]
 			local pa, pb = positionOf(a), positionOf(b)
 			if ca and cb and ca ~= cb and pa and pb and (pa - pb).Magnitude <= Voice.BANTER_RANGE
+				and (isPlayer(a) or isPlayer(b) or heard(pa))
 				and t >= (busyUntil[a] or 0) and t >= (busyUntil[b] or 0) and calm(pa) and calm(pb) then
 				local ids = { ca.id, cb.id }
 				table.sort(ids)

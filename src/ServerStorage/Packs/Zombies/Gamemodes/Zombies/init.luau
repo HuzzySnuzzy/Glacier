@@ -140,6 +140,7 @@ Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on ro
 Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
 Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
 Config.Define("sv_zombies_specials", true, FLAG)                -- special rounds now and then (Specials: the Ice Round); 0 never
+Config.Define("sv_zombies_bot_characters", true, FLAG)          -- soldiers can be one of the four (one no player is: players first) and talk
 Config.Define("sv_zombies_voices_bleep", false, FLAG)          -- the four's swearing shows as #@$% (Bleep); off, as written (the pack is 18+)
 Config.Define("sv_zombies_voices", true, FLAG)                  -- the four talk (Cast, Lines, Voice): subtitles, and audio once recorded; 0 quiet
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below (all of it by default: the weapons are balanced for it)
@@ -193,6 +194,8 @@ local RULES = {
 		desc = "Zombies only come in at spawns no player can see." },
 	{ key = "sv_zombies_voices", label = "Character Voices", choices = { true, false },
 		desc = "Each player is one of the four -- Einar, Maude, Horst and Gerrit -- and they talk: at perks, the crate, kills, going down, and to each other when they're close." },
+	{ key = "sv_zombies_bot_characters", label = "Soldiers as the Four", choices = { true, false },
+		desc = "Companion soldiers become whichever of the four no player is, and talk like them. Players always come first." },
 	{ key = "sv_zombies_voices_bleep", label = "Bleep Swearing", choices = { false, true },
 		desc = "The four swear like they mean it. On: every swear in their lines shows as #@$%." },
 	{ key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
@@ -1813,18 +1816,19 @@ local function getUp(who, by, health)
 	if isPlayer(who) then
 		m.lastHurt[who] = GameClock.Now()
 		event(who, "revived", by and nameOf(by) or nil)
-		-- The one who got them up says so; then thanks (Voice).
-		if by and by ~= who then
-			if isPlayer(by) then Zombies.Voice.Say(by, "reviving", { name = Zombies.Voice.NameOf(who) }) end
-			local byName = isPlayer(by) and Zombies.Voice.NameOf(by) or nameOf(by)
-			task.delay(2.2, function() Zombies.Voice.Say(who, "revived", { name = byName }) end)
-		end
+	end
+	-- The one who got them up says so; then thanks (Voice: a player, or a
+	-- soldier who is one of the four).
+	if by and by ~= who then
+		Zombies.Voice.Say(by, "reviving", { name = Zombies.Voice.NameOf(who) })
+		local byName = Zombies.Voice.NameOf(by)
+		task.delay(2.2, function() Zombies.Voice.Say(who, "revived", { name = byName }) end)
 	end
 	local byCrew, whoCrew = crewOf(by), crewOf(who)
 	if byCrew then
-		bot.say(byCrew, "Up you get.", { wait = 0.4 })
+		if not bot.voiced(byCrew) then bot.say(byCrew, "Up you get.", { wait = 0.4 }) end
 	elseif by and whoCrew then
-		bot.say(whoCrew, "Thanks.")
+		if not bot.voiced(whoCrew) then bot.say(whoCrew, "Thanks.") end
 	elseif by then
 		eventAll("note", ("%s got %s up"):format(nameOf(by), nameOf(who)))
 	end
@@ -1870,20 +1874,27 @@ local function onWentDown(model)
 				event(p, "note", ("%s is down -- revive them!"):format(who.DisplayName))
 			end
 		end
-		-- They cry out; the nearest of the rest calls it (Voice).
-		Zombies.Voice.Say(who, "downed")
-		do
-			local downAt, nearest, best = positionOf(who), nil, 120
-			for p in pairs(m.joined) do
-				local pAt = p ~= who and p.Parent and not m.down[p] and positionOf(p)
-				if pAt and downAt and (pAt - downAt).Magnitude < best then nearest, best = p, (pAt - downAt).Magnitude end
-			end
-			if nearest then
-				task.delay(1.4, function() Zombies.Voice.Say(nearest, "teammate_down", { name = Zombies.Voice.NameOf(who) }) end)
+	elseif not bot.voiced(crew) then
+		bot.say(crew, "I'm down! Revive me!", { wait = 0.5 })
+	end
+	-- They cry out; the nearest of the rest on their feet (a player, or a
+	-- soldier who is one of the four) calls it (Voice).
+	Zombies.Voice.Say(who, "downed")
+	do
+		local downAt, nearest, best = isPlayer(who) and positionOf(who) or who:GetPivot().Position, nil, 120
+		for p in pairs(m.joined) do
+			local pAt = p ~= who and p.Parent and not m.down[p] and positionOf(p)
+			if pAt and downAt and (pAt - downAt).Magnitude < best then nearest, best = p, (pAt - downAt).Magnitude end
+		end
+		for model, b in pairs(m.crew) do
+			if model ~= who and botStanding(b) and bot.voiced(b) and downAt then
+				local dist = (model:GetPivot().Position - downAt).Magnitude
+				if dist < best then nearest, best = model, dist end
 			end
 		end
-	else
-		bot.say(crew, "I'm down! Revive me!", { wait = 0.5 })
+		if nearest then
+			task.delay(1.4, function() Zombies.Voice.Say(nearest, "teammate_down", { name = Zombies.Voice.NameOf(who) }) end)
+		end
 	end
 	bot.publish()
 end
@@ -2345,10 +2356,10 @@ end
 -- (Registry.NPC), with its own name, points (`points`), perks and mind.
 function bot.adopt(puppet, npc, points, before)
 	m.crewJoins = (m.crewJoins or 0) + 1
-	local name = freeName(before and before.name)
+	local name = freeName(before and (before.ownName or before.name))
 	local b = {
 		model = puppet, npc = npc, name = name, joined = m.crewJoins,
-		colour = bot.freeColour(before and before.colour),
+		colour = bot.freeColour(before and (before.ownColour or before.colour)),
 		points = points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
 		-- gunScore: how good its gun is (gunScore); it buys only better.
 		perks = {}, gunScore = gunScore(npc.weapon), skip = {},
@@ -2377,6 +2388,39 @@ function bot.adopt(puppet, npc, points, before)
 	refreshLastStand()
 	bot.publish()
 	return b
+end
+
+-- ONE OF THE FOUR (Voice): a soldier who is one is called it, behind the
+-- crew's tag ("[GLCR] Einar"), in the character's colour; `c` nil, its own
+-- name and colour again (a player took the character).
+function bot.character(b, c)
+	if not b or not m or m.crew[b.model] ~= b then return end
+	if c then
+		b.ownName = b.ownName or b.name
+		b.ownColour = b.ownColour or b.colour
+		local tag = tostring(Config.Get("sv_zombies_bot_tag") or "")
+		b.name = tag ~= "" and (tag .. " " .. c.name) or c.name
+		b.colour = c.colour
+	elseif b.ownName then
+		local own, ownColour = b.ownName, b.ownColour
+		b.ownName, b.ownColour = nil, nil
+		b.name = freeName(own)
+		b.colour = bot.freeColour(ownColour)
+	else
+		return
+	end
+	local puppet = b.model
+	puppet:SetAttribute("ZombiesName", b.name)
+	puppet:SetAttribute("ZombiesNameColor", b.colour)
+	puppet:SetAttribute("SpectateName", b.name)
+	local hum = puppet:FindFirstChildOfClass("Humanoid")
+	if hum then hum.DisplayName = b.name end
+	bot.publish()
+end
+
+-- Whether a soldier talks as one of the four (else it says it in chat).
+function bot.voiced(b)
+	return b ~= nil and Zombies.Voice.Enabled() and Zombies.Voice.CharacterOf(b.model) ~= nil
 end
 
 -- One the mode brings in (m.bots), near `near`; `before`: the one it takes
@@ -2851,6 +2895,7 @@ local function doErrand(b, t, now)
 			local score = gunScore(t.class)
 			b.gunScore = t.wish and math.max(b.gunScore, score) or score
 			sound(SOUND.buy, centreOf(wb.inst))
+			Zombies.Voice.Say(b.model, "wallbuy")
 		else
 			b.points += wb.cost
 			b.skip[t.inst] = now + 120
@@ -2866,6 +2911,7 @@ local function doErrand(b, t, now)
 		bot.applyPerks(b)
 		if pm.perk == "ironhide" then pcall(G.Heal, b.model, 1e6) end
 		sound(SOUND.perk, centreOf(pm.inst))
+		task.delay(1.2, function() Zombies.Voice.Say(b.model, "perk", { sub = pm.perk }) end)
 		bot.publish()
 		return true
 	elseif t.kind == "door" then
@@ -2874,6 +2920,7 @@ local function doErrand(b, t, now)
 		if b.points < d.cost then return true end
 		b.points -= d.cost
 		openDoor(d)
+		Zombies.Voice.Say(b.model, "door")
 		bot.publish()
 		return true
 	elseif t.kind == "upgrade" then
@@ -2895,7 +2942,9 @@ local function doErrand(b, t, now)
 			if okA and took then
 				b.gunScore = gunScore(target)
 				local s = ItemRegistry.Stats(target)
-				bot.say(b, ("Got the %s!"):format(s and s.name or target))
+				if not Zombies.Voice.Say(b.model, "upgrade") then
+					bot.say(b, ("Got the %s!"):format(s and s.name or target))
+				end
 			else
 				b.points += cost
 				bot.publish()
@@ -3695,6 +3744,19 @@ local EXTRA_ENV = {
 		return out
 	end,
 	phase = function() return m and m.phase or nil end,
+	-- The soldiers alive (down or not), who can be one of the four; one
+	-- renamed for the character it is (nil: its own name again).
+	crew = function()
+		local out = {}
+		if m then
+			for model, b in pairs(m.crew) do
+				if botAlive(b) then table.insert(out, model) end
+			end
+		end
+		return out
+	end,
+	crewCharacter = function(model, c) bot.character(crewOf(model), c) end,
+	nameOf = function(who) return nameOf(who) end,
 	ItemRegistry = ItemRegistry,
 	now = function() return GameClock.Now() end,
 	tagged = tagged,
@@ -3764,7 +3826,7 @@ local EXTRA_ENV = {
 		if m then
 			for _, b in ipairs(m.bots) do
 				if botStanding(b) and typeof(b.npc.pos) == "Vector3" then
-					table.insert(out, { who = nameOf(b.model), pos = b.npc.pos + Vector3.new(0, 2.5, 0),
+					table.insert(out, { who = nameOf(b.model), by = b.model, pos = b.npc.pos + Vector3.new(0, 2.5, 0),
 						avoids = function(id) return bot.avoidsPowerup(id) end })
 				end
 			end
@@ -4434,6 +4496,8 @@ local function onDamaged(model, damage, attacker, group, _armor, cause, explosiv
 	local hurtCrew = crewOf(model)
 	if hurtCrew then
 		hurtCrew.lastHurt = GameClock.Now()
+		local hp, most = tonumber(model:GetAttribute("Health")) or 0, tonumber(model:GetAttribute("MaxHealth")) or 100
+		if hp > 0 and most > 0 and hp / most < 0.35 then Zombies.Voice.Say(model, "hurt_low") end
 		return
 	end
 	-- ONE HIT'S POINTS PER SHOT, PER ZOMBIE: a shotgun's pellets in one
@@ -4549,6 +4613,7 @@ local function onKilled(victim, attacker, group)
 		if killer then
 			local melee = victim:GetAttribute("DeathCause") == "melee" or z.lastCause == "melee"
 			bot.earn(killer, POINTS.kill + (melee and POINTS.melee or (group == "head" and POINTS.headshot or 0)))
+			Zombies.Voice.Kill(killer.model, group == "head", melee)
 			stat(killer, "kills")
 			if group == "head" then stat(killer, "heads") end
 			bot.publish()   -- (its kills on the scoreboard)

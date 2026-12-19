@@ -175,6 +175,7 @@ menu is the usual one again.
 | Soldiers Play On | `sv_zombies_bot_carry_on` | on |
 | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
 | Character Voices | `sv_zombies_voices` | on |
+| Soldiers as the Four | `sv_zombies_bot_characters` | on |
 | Bleep Swearing | `sv_zombies_voices_bleep` | off |
 | Special Rounds | `sv_zombies_specials` | on |
 
@@ -332,6 +333,20 @@ studs. When it happens to them:
 - badly hurt, going down, the nearest teammate calling it ("Horst's down!"),
   the revive and the thanks;
 - no points for something; game over; an idle thought in a break.
+
+**The soldiers too**: a companion soldier (The companion, below) becomes
+one of the four no player is -- the players always come first. With two
+players and two soldiers, everyone is someone; with four players, the
+soldiers keep their own names. A player who joins later, or asks for a
+character (`zombies_character`), takes it from the soldier who had it, and
+that soldier takes another nobody is, or goes back to its own name. A
+soldier who is one is called it, behind the crew's tag ("[GLCR] Einar"),
+in the character's colour, over its head, on the points and in chat, and
+talks like a player: its kills, buys, perks, doors, power-ups, going down,
+reviving and being revived, and banter with you (and with another soldier,
+when a player is near enough to hear). Its chat lines about those it then
+leaves to the voice. `sv_zombies_bot_characters 0` (the lobby's Soldiers as
+the Four) keeps them soldiers.
 
 **Banter**: two of them close together (22 studs), nothing near them,
 everyone quiet: now and then a little exchange between those two, line by
@@ -1214,6 +1229,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
+| `sv_zombies_bot_characters` | true | companion soldiers become whichever of the four no player is (players first) and talk like them |
 | `sv_zombies_voices_bleep` | false | every swear in their lines shows as `#@$%` (`Bleep`); off, as written (18+) |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |

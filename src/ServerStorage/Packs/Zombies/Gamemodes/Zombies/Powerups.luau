@@ -355,7 +355,7 @@ function Powerups:Glide(part, to)
 	part:SetAttribute("GlideStart", start)
 end
 
-function Powerups:apply(id, who)
+function Powerups:apply(id, who, by)
 	local env, kind = self.env, Powerups.KINDS[id]
 	local now = env.now()
 	if kind.timed then
@@ -373,17 +373,18 @@ function Powerups:apply(id, who)
 		env.earnAll(200)
 	end
 	env.eventAll("powerup", id, kind.name, kind.timed and self.duration or nil, who)
-	-- Whoever took it says something (the mode's Voice; a soldier doesn't).
-	if env.voice and typeof(who) == "Instance" and who:IsA("Player") then env.voice(who, "powerup", { sub = id }) end
+	-- Whoever took it says something (the mode's Voice): `by`, the player or
+	-- the soldier (`who` is only their name).
+	if env.voice and typeof(by) == "Instance" then env.voice(by, "powerup", { sub = id }) end
 end
 
-function Powerups:take(part, who)
+function Powerups:take(part, who, by)
 	local drop = self.drops[part]
 	if not drop then return end
 	self.drops[part] = nil
 	self.env.sound("power_up", part.Position)
 	part:Destroy()
-	self:apply(drop.id, who)
+	self:apply(drop.id, who, by)
 end
 
 -- Several times a second: taken, blinking, gone.
@@ -393,7 +394,7 @@ function Powerups:Step()
 	local here = {}
 	for _, p in ipairs(self.env.players()) do
 		local pos = self.env.positionOf(p)
-		if pos then table.insert(here, { who = p.DisplayName, pos = pos }) end
+		if pos then table.insert(here, { who = p.DisplayName, by = p, pos = pos }) end
 	end
 	-- The soldiers take them too -- not one they leave alone (avoids).
 	if self.env.bots then
@@ -415,7 +416,7 @@ function Powerups:Step()
 			if drop.untilT - now < BLINK and part:GetAttribute("Blink") ~= true then part:SetAttribute("Blink", true) end
 			for _, h in ipairs(here) do
 				if (h.pos - part.Position).Magnitude <= REACH and not (h.avoids and h.avoids(drop.id)) then
-					self:take(part, h.who)
+					self:take(part, h.who, h.by)
 					break
 				end
 			end
