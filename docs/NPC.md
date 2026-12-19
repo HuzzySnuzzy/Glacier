@@ -454,7 +454,7 @@ errors is warned about once and the engine's mind carries on.
 | `ai:Position()`, `ai:Target()`, `ai:State()`, `ai:Alive()`, `ai:Now()` | where its feet are, who it is after, the engine's state (chase, attack, order...) |
 | `ai:Order(goal, { within, face, walk, direct })`, `ai:Order(nil)`, `ai:Arrived()` | go there before anything else; back to its own mind; when it got there |
 | `ai:Vault(to, via, seconds)`, `ai:Moving()` | over a sill or a gap; true mid-climb |
-| `ai:Swing()`, `ai:Stunned()`, `ai:Stranded()`, `ai:Despawn()` | its melee animation; stunned or flung; seconds stood lost; gone |
+| `ai:Swing()`, `ai:Stunned()`, `ai:Stranded()`, `ai:Despawn()` | its melee animation; stunned or flung; seconds since it found it can't reach its target; gone |
 | `ai:SetAct("Tear")`, `ai:Act()`, `ai:Beat("PoseActBeat")` | a pose act on every screen (Tear, Climb...) and a beat within it |
 | `ai:Tune({ crowd, push, lane, slotRange })`, `ai:Tune(nil)` | how it moves among others: share of `sv_npc_crowd`'s gap, how hard it is shoved apart, share of `sv_npc_flock_spread` (0 = single file), studs from its target at which it heads for its own spot round them (12); nil = the defaults |
 
@@ -641,9 +641,10 @@ on a ring round them on the ground near its level, and waits there facing
 them. With nowhere like that it stands lost and plays `IdleConfused`.
 Every three seconds it checks again whether they can be reached (they came
 down, a door opened) and goes back to the chase if so. A game mode can ask
-how long one has stood lost with `G.NPCStranded(model)` (seconds, or false);
-Zombies sends such a zombie back to a spawn after `sv_zombies_stranded`
-seconds (12).
+how long it has been since one found it can't reach them with
+`G.NPCStranded(model)` (seconds, or false) -- counted from then, whether it
+stands lost or walks between lookouts; Zombies sends such a zombie back to
+a spawn after `sv_zombies_stranded` seconds (12).
 
 "Can't reach" is judged by where the route ends: within about 3.5 studs of
 them (and 4 up or down) is reaching them, whatever the pathfinder calls it.

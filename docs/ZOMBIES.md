@@ -754,8 +754,13 @@ Zombies never jump (`jumps = false`): a ledge or a box more than a step
 high keeps them off it. Runners and sprinters play the run animation;
 walkers walk. One that can't reach anyone goes where it can see you and
 waits; with nowhere to see you from it stands lost (`IdleConfused`, its
-id goes in `ANIM_IDLE_CONFUSED` at the top of the zombie kinds) and after
-`sv_zombies_stranded` seconds (12; 0 never) it comes back from a spawn.
+id goes in `ANIM_IDLE_CONFUSED` at the top of the zombie kinds). Either
+way, `sv_zombies_stranded` seconds (12; 0 never) after it found it can't
+reach you it comes back from a spawn -- walking from lookout to lookout
+does not put that off. One stuck while hunting (still within 4 studs of
+where it was 6 seconds ago, no one in reach -- wedged, or jittering in a
+corner) comes back from a spawn too; not one frozen by the mod menu, nor
+one after no one.
 They block you as columns: no standing on a head, no jumping over one, and
 a zombie pushing into you never shoves you through a wall. Cornered by
 them, you can't slip through: kill your way out. They keep a little room

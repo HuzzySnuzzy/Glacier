@@ -846,8 +846,8 @@ function Glacier.SwingNPC(model) return npcs("SwingNPC").Swing(model) end
 -- stands and brought up over `seconds` (1.8), clawing its way out (posed on
 -- every screen). Zombies' dig spawns.
 function Glacier.RiseNPC(model, depth, seconds) return npcs("RiseNPC").Rise(model, depth, seconds) end
--- STRANDED: seconds an NPC has stood lost -- it can't get to what it is
--- after, and can't see it from anywhere it can reach -- or false.
+-- STRANDED: seconds since an NPC found it can't get to what it is after
+-- (standing lost, or walking between spots it can see them from), or false.
 function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) end
 -- A CLIMB: the NPC over to `to`, by way of `via` (up onto a sill), whatever
 -- is in the way, in about `seconds` -- a zombie in through its window.

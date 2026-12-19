@@ -47,6 +47,11 @@ local Zombie = {}
 -- range and fanning out round you inside 14 studs (ai:Tune: NPC.md).
 local HUNT_TUNE = { crowd = 0.25, push = 0.5, lane = 0.15, slotRange = 14 }
 
+-- STUCK: hunting, no one in reach, and still within STUCK_RADIUS studs of
+-- where it was STUCK_TIME seconds ago -- wedged, or jittering in a corner
+-- (a wiggle back and forth never gets it out of the ring) -- back it goes.
+local STUCK_TIME, STUCK_RADIUS = 6, 4
+
 -- Where it is, flat, from a window's outside.
 local function flatFrom(at, w)
 	return Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z).Magnitude
@@ -229,24 +234,27 @@ local function checkIn(ai, z, world, now)
 			if Vector3.new(off.X, 0, off.Z).Magnitude < 7 and math.abs(off.Y) < 6
 				and (at - w.part.Position):Dot(w.out) > 0.5 then
 				z.window, z.phase = w, "approach"
-				z.lastAt, z.stillSince, z.unsticks, z.queueWaits, z.huntAt = nil, nil, 0, 0, nil
+				z.lastAt, z.stillSince, z.unsticks, z.queueWaits, z.anchorAt = nil, nil, 0, 0, nil
 				goTo(ai, w)
 				break
 			end
 		end
 	end
-	-- STOOD STILL, hunting, with no one in reach (wedged somewhere, or with
-	-- no way to anyone): back it goes after 10 seconds.
+	-- STUCK (STUCK_TIME, STUCK_RADIUS): measured from where it was, not
+	-- from one check to the next, so jittering never resets it. Not while
+	-- someone is in reach, it is frozen (stunned: the mod menu's Freeze), or
+	-- it is after no one (Zombie Blood).
 	if not lost and at and z.phase == "hunt" and not moving then
-		if not z.huntAt or (at - z.huntAt).Magnitude > 1 or nearest < 6 then
-			z.huntAt, z.huntStill = at, now
-		elseif now - (z.huntStill or now) > 10 then
+		if nearest < 6 or ai:Stunned() or not ai:Target()
+			or not z.anchorAt or (at - z.anchorAt).Magnitude > STUCK_RADIUS then
+			z.anchorAt, z.anchorSince = at, now
+		elseif now - (z.anchorSince or now) > STUCK_TIME then
 			lost = true
 		end
 	end
-	-- LOST WHERE IT IS: it can't get to anyone and can't see them from
-	-- anywhere it can reach (the engine's stranded NPC, standing about
-	-- confused) -- back it goes.
+	-- LOST: it can't get to anyone (the engine's stranded NPC, whether it
+	-- stands about confused or walks from lookout to lookout watching them)
+	-- for sv_zombies_stranded seconds -- back it goes.
 	local giveUp = world.StrandedGiveUp()
 	if not lost and giveUp > 0 and z.phase == "hunt" then
 		local secs = ai:Stranded()
@@ -287,7 +295,7 @@ function Zombie.Think(ai, now)
 		ai:Tune(hunting and HUNT_TUNE or nil)
 	end
 	if now >= (z.nextCheck or 0) then
-		z.nextCheck = now + 2
+		z.nextCheck = now + 1
 		checkIn(ai, z, world, now)
 	end
 	-- Nothing returned: the engine goes on as ever -- its order (the

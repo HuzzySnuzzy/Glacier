@@ -2874,7 +2874,7 @@ function AI:Vault(to, via, seconds) return API.Vault(self.model, to, via, second
 function AI:Moving() return self.npc.gliding ~= nil end   -- mid-climb or vault: not its to steer
 function AI:Swing() return API.Swing(self.model) end      -- its melee animation, on every screen
 function AI:Stunned() return self.model:GetAttribute("Stunned") == true end
-function AI:Stranded() return API.Stranded(self.model) end -- seconds stood lost, or false
+function AI:Stranded() return API.Stranded(self.model) end -- seconds since it found it can't reach them, or false
 function AI:Despawn() return API.Despawn(self.model) end
 -- Its body's act on every screen (Player/BodyPose): "Tear", "Climb"...; nil ends it.
 function AI:SetAct(name)
@@ -3307,10 +3307,17 @@ end
 -- STRANDED: how many seconds this NPC has stood lost -- it can't get to
 -- what it is after and can't see it either -- or false. A game mode sends
 -- such a one back (Zombies respawns it).
+-- STRANDED: seconds since it found it can't get to what it is after,
+-- whether it stands lost or walks from lookout to lookout watching them
+-- (npc.confused is only the lost look, and starts again at every lookout:
+-- counted by it, one that kept moving between them was never stranded at
+-- all, and wandered off for good) -- or false.
 function API.Stranded(model)
 	local npc = live[model]
-	if not (npc and npc.alive and npc.confused) then return false end
-	return GameClock.Now() - npc.confused
+	if not (npc and npc.alive) then return false end
+	local st = npc.stranded
+	if type(st) == "table" and st.since then return GameClock.Now() - st.since end
+	return false
 end
 
 function API.List()
