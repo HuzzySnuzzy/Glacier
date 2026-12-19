@@ -1165,6 +1165,8 @@ reserves, the crate's guns going through a line of zombies
 outright on round 1. An upgraded gun gets its gun's numbers here times
 what the Upgrader gives it. Edit it in Dev Tools > Weapons > Balance with
 **Zombies only** picked (the module's comment has the reasoning), or by hand.
+`docs/balance/zombies_balance_1.txt` lists every base-pack weapon as
+Zombies has it, with hits to kill a zombie on rounds 1, 5, 10 and 20.
 
 ## Cheats
 

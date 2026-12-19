@@ -24,7 +24,7 @@ return {
 	["Glacier1_Base_Pack/glock"] = { damage = 28, maxReserve = 180 },
 	["Glacier1_Base_Pack/hellock"] = { damage = 1200, maxReserve = 60, collateral = 5 },
 	["Glacier1_Base_Pack/M-14"] = { damage = 110, maxReserve = 120, collateral = 2 },
-	["Glacier1_Base_Pack/M1911"] = { damage = 30, magSize = 8, maxReserve = 80 },
+	["Glacier1_Base_Pack/M1911"] = { damage = 30, maxReserve = 80 },
 	["Glacier1_Base_Pack/M4A1"] = { damage = 42, maxReserve = 270 },
 	["Glacier1_Base_Pack/negev"] = { damage = 50, maxReserve = 600 },
 	["Glacier1_Base_Pack/Railgun"] = { damage = 2500, maxReserve = 30, collateral = 8 },
