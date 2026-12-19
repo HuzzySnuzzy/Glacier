@@ -28,6 +28,7 @@ local SoundService      = game:GetService("SoundService")
 local TweenService      = game:GetService("TweenService")
 
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 
 local Client = {}
 
@@ -774,6 +775,7 @@ function Client.Start(ctx)
 		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4),
 	})
 	local subOrder = 0
+	local voiceDuck = nil   -- the engine's Sounds.Duck, found the first time a line plays
 	local function subtitle(speaker, name, hex, text, soundId, len)
 		subOrder += 1
 		local shown = {}
@@ -804,10 +806,13 @@ function Client.Start(ctx)
 		-- (A long id as a number: written out whole, never as 1.2e+14.)
 		local id = (type(soundId) == "number" and soundId > 0 and soundId == math.floor(soundId))
 			and string.format("%d", soundId) or (soundId and tostring(soundId):match("(%d+)"))
-		if id then
+		-- At the voices' volume (Settings > Audio > Voices: snd_voices), well
+		-- over the rest: a line is meant to be heard.
+		local voice = Config.cl_soundsEnabled == false and 0
+			or (tonumber(Config.volume) or 1) * (tonumber(Config.snd_voices) or 1)
+		if id and voice > 0 then
 			local s = Instance.new("Sound")
 			s.SoundId = "rbxassetid://" .. id
-			s.Volume = 1
 			-- From the speaker: a teammate's body, or a soldier who is one of
 			-- the four (its own model); your own lines in your ears.
 			local root = nil
@@ -818,11 +823,37 @@ function Client.Start(ctx)
 				root = speaker.PrimaryPart or speaker:FindFirstChild("Head")
 			end
 			if root then
-				s.RollOffMaxDistance = 140
+				-- Full up to 24 studs, falling away gently to nothing at 160:
+				-- a teammate across the room is still plain to hear.
+				s.Volume = math.clamp(2.2 * voice, 0, 10)
+				s.RollOffMode = Enum.RollOffMode.InverseTapered
+				s.RollOffMinDistance = 24
+				s.RollOffMaxDistance = 160
 				s.Parent = root
 				s:Play()
 			else
+				s.Volume = math.clamp(2.6 * voice, 0, 10)
 				pcall(function() SoundService:PlayLocalSound(s) end)
+			end
+			-- THE REST DIPS while it plays (the engine's Sounds.Duck, to
+			-- snd_voice_duck): yours, or one said near you.
+			local duck = math.clamp(tonumber(Config.snd_voice_duck) or 0.5, 0, 1)
+			local cam = workspace.CurrentCamera
+			local near = not root or (cam and (cam.CFrame.Position - root.Position).Magnitude < 70)
+			if near and duck < 0.999 then
+				voiceDuck = voiceDuck or (function()
+					local okF, folder = pcall(function() return G.ClientFolder and G.ClientFolder() end)
+					local mod = okF and folder and folder:FindFirstChild("Sounds")
+					local okS, Sounds = pcall(function() return mod and require(mod) end)
+					return (okS and type(Sounds) == "table" and Sounds.Duck) or function() end
+				end)()
+				pcall(voiceDuck, duck, math.max(tonumber(len) or 2, 1))
+				-- As long as the recording really is, once it's loaded.
+				task.spawn(function()
+					local t0 = os.clock()
+					while not s.IsLoaded and os.clock() - t0 < 3 do task.wait(0.1) end
+					if s.IsLoaded and s.TimeLength > 0 then pcall(voiceDuck, duck, s.TimeLength + 0.3) end
+				end)
 			end
 			task.delay(20, function() s:Destroy() end)
 		end

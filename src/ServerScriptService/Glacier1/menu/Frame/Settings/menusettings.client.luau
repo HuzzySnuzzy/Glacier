@@ -619,7 +619,7 @@ for _, cvar in ipairs({
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
 	"r_sun_flare", "r_lensdirt",
 	-- Audio, saving
-	"cl_soundsEnabled", "volume", "cl_weaponVolume", "snd_music", "cl_footstepVolume", "cl_ambience_volume",
+	"cl_soundsEnabled", "volume", "cl_weaponVolume", "snd_music", "snd_voices", "cl_footstepVolume", "cl_ambience_volume",
 	"snd_hitsound", "cl_save_settings",
 }) do BASIC[cvar] = true end
 local ADVANCED_PAGES = { spectating = true, network = true, developer = true }
@@ -1741,6 +1741,8 @@ local SND = "cl_soundsEnabled"
 slider("volume", "Master", "Everything, together.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND, keywords = "volume" })
 slider("cl_weaponVolume", "Weapons", "Gunfire, reloads and swings.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
 slider("snd_music", "Music", "Title songs, and any song a game plays.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND, keywords = "song" })
+slider("snd_voices", "Voices", "Characters talking: a game's spoken lines, like the Zombies four's.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND, keywords = "voice dialogue speech lines" })
+slider("snd_voice_duck", "Under voices", "How loud the rest of the game stays while someone talks to you. Lower lets their line through; 100% never lowers it.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND, keywords = "duck ducking voice dialogue" })
 slider("cl_footstepVolume", "Footsteps", "Yours, other players' and NPCs'.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
 slider("cl_jumpVolume", "Jumping", "The sound of leaving the ground.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })
 slider("cl_landVolume", "Landing", "The sound of hitting it again.", 0, 1, 0.05, pct, { parse = parsePct, needs = SND })

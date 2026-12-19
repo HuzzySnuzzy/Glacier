@@ -198,6 +198,8 @@ local graph        -- Folder under SoundService holding the graph
 local deviceOut    -- the sink
 local listener     -- on the Camera
 local underwater   -- the low-pass between them, bypassed until your view goes under
+local duckFader    -- the last step out: all of it, lowered while someone talks (Sounds.Duck)
+local duckTo, duckUntil = 1, 0
 local emitter      -- on the local body
 local emitterAtt
 local anchor       -- host part for the world emitter attachments
@@ -676,6 +678,28 @@ local function applyMuffle()
 	end
 end
 
+-- DUCKING: the game's sound lowered to `level` (0..1) for `seconds`, so a
+-- line someone says can be heard over the fighting (a game mode's voices:
+-- Zombies' four). Down quickly, back up gently once it's over; two at
+-- once hold the lower level the longer time.
+function Sounds.Duck(level, seconds)
+	level = math.clamp(tonumber(level) or 0.5, 0, 1)
+	local now = os.clock()
+	local untilT = now + math.clamp(tonumber(seconds) or 2, 0, 30)
+	duckTo = now < duckUntil and math.min(duckTo, level) or level
+	duckUntil = math.max(duckUntil, untilT)
+end
+
+local function applyDuck(dt)
+	if not duckFader then return end
+	local want = os.clock() < duckUntil and duckTo or 1
+	local v = duckFader.Volume
+	if v == want then return end
+	v += (want - v) * math.clamp(dt * (want < v and 10 or 1.5), 0, 1)
+	if math.abs(v - want) < 0.005 then v = want end
+	duckFader.Volume = v
+end
+
 -- speed: a weapon sound played faster or slower (a reload at the pace its
 -- animation was played: Visuals.PlayAnim's), and so heard by others too.
 function Sounds.Push(kind, value, speed)
@@ -734,13 +758,29 @@ function Sounds.Init()
 		f.Bypass = true
 		return f
 	end)
+	-- DUCKED, last of all: everything above lowered for a moment so a
+	-- voice can be heard over it (Sounds.Duck; a voice itself plays
+	-- outside this graph and is never lowered).
+	local out = deviceOut
+	local okD, fader = pcall(function()
+		local f = Instance.new("AudioFader")
+		f.Name = "Duck"
+		f.Volume = 1
+		return f
+	end)
+	if okD and fader then
+		fader.Parent = graph
+		wire(fader, deviceOut)
+		duckFader = fader
+		out = fader
+	end
 	if ok and filter then
 		underwater = filter
 		underwater.Parent = graph
 		wire(heard, underwater)
-		wire(underwater, deviceOut)
+		wire(underwater, out)
 	else
-		wire(heard, deviceOut)
+		wire(heard, out)
 	end
 
 	-- ---- body emitter ----
@@ -1286,6 +1326,7 @@ function Sounds.Update(deltaTime)
 	-- The room round you, for the reverb on all you hear (Player/SoundSpace).
 	SoundSpace.Update(deltaTime, earPos())
 	applyMuffle()
+	applyDuck(deltaTime)
 
 	local vel = State.velocity or Vector3.zero
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude

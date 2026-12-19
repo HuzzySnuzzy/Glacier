@@ -376,6 +376,12 @@ its own), with the subtitle as ever. Add them line by line in `Lines`; the
 rest stay subtitles. The first batch is in: every character's intro, kill
 and three-at-once lines (57: Maude's second intro, her "Cop that!" kill
 and her "Flamin' ripper!" were reworded clean, and wait for new takes).
+They're played well over the rest: your own a little louder still, a
+teammate's full up to 24 studs and fading gently out to 160. While one
+plays -- yours, or one said near you -- the rest of the game's sound dips
+(the engine's `Sounds.Duck`) and comes back after. Settings > Audio:
+Voices (`snd_voices`) sets how loud they are, Under voices
+(`snd_voice_duck`, 50%; Advanced) how low the rest goes.
 
 **Your own lines**: each moment is a list per character in `Lines`, `{name}`
 standing for a teammate's name where there is one (downs and revives). The
