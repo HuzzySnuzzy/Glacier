@@ -140,6 +140,7 @@ Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on ro
 Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
 Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
 Config.Define("sv_zombies_specials", true, FLAG)                -- special rounds now and then (Specials: the Ice Round); 0 never
+Config.Define("sv_zombies_voices_bleep", false, FLAG)          -- the four's swearing shows as #@$% (Bleep); off, as written (the pack is 18+)
 Config.Define("sv_zombies_voices", true, FLAG)                  -- the four talk (Cast, Lines, Voice): subtitles, and audio once recorded; 0 quiet
 Config.Define("sv_zombies_health", 1, FLAG)                     -- zombies' health, as a share of the curve below (all of it by default: the weapons are balanced for it)
 -- CALL OF DUTY'S CURVE (healthFor): start on round 1, `add` more each round
@@ -192,6 +193,8 @@ local RULES = {
 		desc = "Zombies only come in at spawns no player can see." },
 	{ key = "sv_zombies_voices", label = "Character Voices", choices = { true, false },
 		desc = "Each player is one of the four -- Rook, Viv, Bricks and Ada -- and they talk: at perks, the crate, kills, going down, and to each other when they're close." },
+	{ key = "sv_zombies_voices_bleep", label = "Bleep Swearing", choices = { false, true },
+		desc = "The four swear like they mean it. On: every swear in their lines shows as #@$%." },
 	{ key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
 		desc = "Every few rounds, a special round: ice zombies, quick on their feet and brittle, that shatter like glass. The last one leaves a Full Reload." },
 }

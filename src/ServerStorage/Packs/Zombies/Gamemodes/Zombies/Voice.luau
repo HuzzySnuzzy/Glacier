@@ -21,12 +21,15 @@
 --     exchange said once before any comes round again, the same two not
 --     again for several minutes.
 --
--- sv_zombies_voices 0 (the lobby's Character Voices) keeps them quiet.
+-- sv_zombies_voices 0 (the lobby's Character Voices) keeps them quiet. The
+-- lines swear (the pack is 18+); sv_zombies_voices_bleep 1 (the lobby's
+-- Bleep Swearing) shows every swear as #@$% (Bleep).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Cast = require(script.Parent:WaitForChild("Cast"))
 local Lines = require(script.Parent:WaitForChild("Lines"))
+local Bleep = require(script.Parent:WaitForChild("Bleep"))
 
 local Voice = {}
 
@@ -264,6 +267,7 @@ local function speak(plr, c, line, ctx)
 	local text, sound = textOf(line)
 	if text == "" then return 0 end
 	if ctx and ctx.name then text = text:gsub("{name}", tostring(ctx.name)) end
+	if Config.Get("sv_zombies_voices_bleep") == true then text = Bleep.Text(text) end
 	local len = lengthOf(text)
 	local t = now()
 	busyUntil[plr] = t + len

@@ -5,12 +5,16 @@
 -- them while they stay in the server. What each says, and when, is in
 -- Lines; how often, in Voice.
 --
--- None of them knows a thing about what is really going on here. They
--- found themselves in it, and they are here to fight their way out.
+-- Four countries, four mouths, and every cliche about where they're from
+-- played for laughs -- the pack is 18+, and they swear like it (Bleep
+-- bleeps it, with the lobby's Bleep Swearing). None of them knows a thing
+-- about what is really going on here. They found themselves in it, and
+-- they are here to fight their way out.
 --
 --   id        what Lines and the game call them
 --   name      shown with their lines and in the points list
 --   full      their whole name
+--   from      where they're from
 --   colour    their name's colour
 --   about     who they are (for you, writing their lines)
 
@@ -19,35 +23,44 @@ return {
 		id = "rook",
 		name = "Rook",
 		full = "Rook Halvorsen",
+		from = "Norway",
 		colour = Color3.fromRGB(143, 183, 222),
-		about = "Kept a lighthouse on a fog-bound island for forty years. Sixty-odd, calm as a "
-			.. "flat sea, says as little as he can. Talks like a sailor, underplays everything, "
-			.. "and has seen worse storms. Misses tea.",
+		about = "Norwegian. Kept a lighthouse on a frozen rock in the North Sea for forty years. "
+			.. "Sixty-odd, calm as a fjord, says as little as he can. Cold is not weather to him, "
+			.. "small talk is torture, coffee is life, and dried fish is a meal. Underplays "
+			.. "everything, mutters \"uff da\", swears in Norwegian. Has opinions about Swedes.",
 	},
 	{
 		id = "viv",
 		name = "Viv",
 		full = "Vivian Sharpe",
+		from = "Australia",
 		colour = Color3.fromRGB(255, 122, 89),
-		about = "Stunt pilot with a travelling flying circus. Loud, cocky, counts her kills out "
-			.. "loud and wants an audience for every one. Swears like a mechanic (bleeped). "
-			.. "Calls Rook \"Gramps\", Bricks \"Big Guy\", Ada \"Sparky\".",
+		about = "Australian stunt pilot from a flying circus out of Queensland. Loud, cocky, "
+			.. "counts her kills out loud, swears in every sentence. Grew up with snakes, "
+			.. "spiders and drop bears, so a few dead blokes don't scare her. Wants a cold beer "
+			.. "and a barbie. Calls Rook \"Gramps\" or \"Viking\", Bricks \"Big Fella\", Ada \"Yank\".",
 	},
 	{
 		id = "bricks",
 		name = "Bricks",
-		full = "Barnaby \"Bricks\" Thorne",
+		full = "Bruno \"Bricks\" Bellandi",
+		from = "Italy",
 		colour = Color3.fromRGB(232, 192, 96),
-		about = "Circus strongman and dock loader. A gentle giant: polite even to zombies, "
-			.. "always hungry, a little scared of everything, names his guns, quotes his Ma.",
+		about = "Italian circus strongman from Naples. A gentle giant: polite even to zombies, "
+			.. "always hungry, cries at opera, talks with his hands, and quotes his Mamma and his "
+			.. "Nonna. Food is how he loves people. Pineapple on pizza is the real horror. "
+			.. "Swears in Italian. Calls Rook \"Nonno\" and Ada and Viv \"signorina\".",
 	},
 	{
 		id = "ada",
 		name = "Ada",
 		full = "Ada Quill",
+		from = "the United States",
 		colour = Color3.fromRGB(127, 217, 154),
-		about = "Radio operator and tinkerer, sure it is all a cover-up -- the government, the "
-			.. "water, a signal, the moon. Talks fast, takes notes, has a theory for everything "
-			.. "and is wrong every time.",
+		about = "American radio operator from New Mexico, sure it is all a cover-up -- the "
+			.. "government, the Russians, the water, the moon. Talks fast, takes notes, a theory "
+			.. "for everything and wrong every time. Freedom, big portions, coffee by the pot, "
+			.. "and a gun is the answer to most things. Suspects Rook is a spy.",
 	},
 }

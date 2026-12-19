@@ -175,6 +175,7 @@ menu is the usual one again.
 | Soldiers Play On | `sv_zombies_bot_carry_on` | on |
 | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
 | Character Voices | `sv_zombies_voices` | on |
+| Bleep Swearing | `sv_zombies_voices_bleep` | off |
 | Special Rounds | `sv_zombies_specials` | on |
 
 The lobby steps each rule through a set list of values. The console sets
@@ -303,16 +304,17 @@ players).
 
 Every player is one of four characters (`Gamemodes/Zombies/Cast`), the
 first four players each a different one, a fifth sharing. Your character's
-name is beside your points, and theirs is in the list over it. None of them knows what's
-really going on. They found themselves here, and they're here to fight their
-way out.
+name is beside your points, and theirs is in the list over it. Four
+countries, and every cliche about each played for laughs -- the pack is 18+,
+and they swear like it. None of them knows what's really going on. They
+found themselves here, and they're here to fight their way out.
 
-| | Who | How they talk |
-|---|---|---|
-| **Rook** Halvorsen | Kept a lighthouse forty years | Few words, all dry. Sailor's sayings, understatement, misses tea |
-| **Viv** (Vivian) Sharpe | Stunt pilot, flying circus | Loud, cocky, counts her kills out loud. Swears (bleeped). "Gramps", "Big Guy", "Sparky" |
-| **Bricks** (Barnaby) Thorne | Circus strongman | Gentle giant: polite even to zombies, hungry, a bit scared, names his guns, quotes his Ma |
-| **Ada** Quill | Radio operator | Fast, suspicious, takes notes. A theory for everything (the water, the government, the moon) and wrong every time |
+| | From | Who | How they talk |
+|---|---|---|---|
+| **Rook** Halvorsen | Norway | Kept a lighthouse forty years | Few words, all dry. Coffee, dried fish, the cold he doesn't feel, Swedes he can't stand. "Uff da"; swears in Norwegian |
+| **Viv** (Vivian) Sharpe | Australia | Stunt pilot, flying circus | Loud, cocky, counts her kills, swears every other word. Drop bears, beer, a barbie. "Gramps", "Big Fella", "Yank" |
+| **Bricks** (Bruno) Bellandi | Italy | Circus strongman from Naples | Gentle giant: polite even to zombies, always hungry, cries at opera, quotes Mamma and Nonna, hates pineapple on pizza. Swears in Italian |
+| **Ada** Quill | the US | Radio operator from New Mexico | Fast, suspicious, takes notes. Everything's a cover-up (the Feds, the Russians, the water); freedom, guns, coffee by the pot. Thinks Rook is a spy |
 
 **They talk** (`Gamemodes/Zombies/Voice`, lines in `Lines`): as subtitles
 for now, the speaker's name in their colour, seen by anyone within 100
@@ -344,9 +346,14 @@ mid-line unless it matters (going down, a perk, the crate). Banter is at most
 every 100 seconds, the same two not again for 5 minutes. All of it is at the
 top of `Voice` (`MOMENTS`, the `BANTER_` numbers).
 
-**Censored**: a bad word is bleeped in the line itself, `#@$%`, never spelled
-out -- whatever the experience's age rating. `tools/test_zombies_lines.lua`
-fails on any spelled-out one.
+**Swearing**: written out, the way they'd say it -- the pack is for 18+
+(Roblox's 17+ rating allows strong language; slurs are out at any age, so
+there are none). `sv_zombies_voices_bleep 1` (the lobby's Bleep Swearing)
+shows every swear as `#@$%`: `Gamemodes/Zombies/Bleep` has the list, swears
+anywhere in a word (`fuck`, `shit`, ...) and whole words (`hell`, `ass`, ...
+so "hello" and "class" stay), English, Norwegian and Italian.
+`tools/test_zombies_lines.lua` fails on any line still showing a swear with
+bleeping on -- write a new one, add it to `Bleep`.
 
 **Recordings, later**: a line can be text (`"Down you go."`) or text and its
 audio (`{ text = "Down you go.", sound = 1234567890 }`). One with a sound
@@ -359,6 +366,7 @@ test checks every character has every moment.
 
 `zombies_character rook|viv|bricks|ada` is yours (whoever had them takes
 yours). `sv_zombies_voices 0` (the lobby's Character Voices) keeps them quiet.
+`sv_zombies_voices_bleep 1` (Bleep Swearing) bleeps them.
 
 ## The companion
 
@@ -1206,6 +1214,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
+| `sv_zombies_voices_bleep` | false | every swear in their lines shows as `#@$%` (`Bleep`); off, as written (18+) |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |

@@ -1,8 +1,10 @@
 -- tools/test_zombies_lines.lua: the Zombies pack's four (Gamemodes/Zombies/
 -- Cast and Lines) outside Roblox -- every one of them has something for
 -- every moment the game sets off, banter is between two of them, {name}
--- only where there is a name to put in, and no bad word is spelled out
--- (they are bleeped: #@$%). Run by tools/check_place.py; prints FAIL: lines.
+-- only where there is a name to put in, and -- the lines swear, the pack is
+-- 18+ -- with Bleep Swearing on (Bleep) not one swear is left showing, and
+-- nothing that isn't one gets bleeped. Run by tools/check_place.py; prints
+-- FAIL: lines.
 --
 --   lua5.1 tools/test_zombies_lines.lua <repo root>
 
@@ -13,6 +15,7 @@ local dir = root .. "/src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/"
 Color3 = { fromRGB = function(r, g, b) return { r, g, b } end }
 local Cast = dofile(dir .. "Cast.luau")
 local Lines = dofile(dir .. "Lines.luau")
+local Bleep = dofile(dir .. "Bleep.luau")
 
 local fails = 0
 local function check(cond, what)
@@ -32,8 +35,17 @@ local PERKS = { "any", "ironhide", "quickhands", "rapidround", "fleetfoot", "thi
 local POWERUPS = { "fullreload", "onehit", "doublepay", "blast", "boardsup", "bargain" }
 local NAMED = { teammate_down = true, revived = true, reviving = true }
 
--- Spelled out, these would not be bleeped.
-local BAD = { "fuck", "fucking", "shit", "bitch", "bastard", "asshole", "ass", "damn", "dick", "cunt", "piss", "hell", "crap" }
+-- Still showing after Bleep, these would be a swear it missed: anywhere in
+-- a word (STEMS), or the whole word (WORDS).
+local STEMS = { "fuck", "shit", "bitch", "cunt", "bastard", "bollock", "wank", "twat", "piss", "damn", "goddam",
+	"dickhead", "asshole", "arsehole", "vaffancul", "cazz", "merda", "stronz", "minchia", "faen", "helvete", "dritt" }
+local WORDS = { "ass", "arse", "hell", "crap", "dick", "tit", "tits", "prick", "turd", "bugger" }
+
+-- And these are not swears: Bleep leaves them alone.
+local CLEAN = "Hello, shell, class, pass, assume, scrap, title, Dickens, Hellas, Mississippi, cocktail, assassin."
+check(Bleep.Text(CLEAN) == CLEAN, "Bleep bleeps words that aren't swears: " .. Bleep.Text(CLEAN))
+check(Bleep.Text("Fuckin' oath, ya bastard. Holy shit! Faen. Vaffanculo!") == "#@$%' oath, ya #@$%. Holy #@$%! #@$%. #@$%!",
+	"Bleep bleeps a line: " .. Bleep.Text("Fuckin' oath, ya bastard. Holy shit! Faen. Vaffanculo!"))
 
 local function textOf(line)
 	if type(line) == "table" then return line.text end
@@ -43,9 +55,12 @@ end
 local function checkText(who, where, text, named)
 	check(type(text) == "string" and #text > 0, ("%s %s: a line with no text"):format(who, where))
 	if type(text) ~= "string" then return end
-	local lower = string.lower(text)
-	for _, word in ipairs(BAD) do
-		check(not string.find(lower, "%f[%a]" .. word .. "%f[%A]"), ("%s %s: \"%s\" says %s -- bleep it (#@$%%)"):format(who, where, text, word))
+	local lower = string.lower(Bleep.Text(text))
+	for _, stem in ipairs(STEMS) do
+		check(not string.find(lower, stem, 1, true), ("%s %s: \"%s\" still says %s with bleeping on -- add it to Bleep"):format(who, where, text, stem))
+	end
+	for _, word in ipairs(WORDS) do
+		check(not string.find(lower, "%f[%a]" .. word .. "%f[%A]"), ("%s %s: \"%s\" still says %s with bleeping on -- add it to Bleep"):format(who, where, text, word))
 	end
 	if not named then
 		check(not string.find(text, "{name}", 1, true), ("%s %s: {name} where there is no name: \"%s\""):format(who, where, text))
