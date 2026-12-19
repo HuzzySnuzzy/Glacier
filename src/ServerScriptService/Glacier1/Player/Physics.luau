@@ -890,6 +890,7 @@ function Physics.Step(deltaTime)
 		State.wantsStand = false
 		State.landLockUntil = nil
 		State.prevCrouchStance = false
+		State.isDiving, State.diveHeld, State.diveRequested = false, false, false
 		if math.abs(body.Size.Y - defaultSize.Y) > EPS then
 			body.Size = defaultSize
 		end
@@ -995,6 +996,39 @@ function Physics.Step(deltaTime)
 		State.wantsStand = true   -- back up, as soon as there is room
 	end
 	State.isDowned = downed
+
+	-- THE DIVE'S HOLD (Input): crouch held mv_diveHoldTime while sprinting
+	-- dives. Stopped sprinting first (let go of the stick, ran dry), it is
+	-- the crouch it was going to be.
+	local diveHold = tonumber(Config.mv_diveHoldTime) or 0.12
+	local heldFor = (State.gameTime or 0) - (State.diveHeldAt or 0)
+	if State.diveHeld then
+		if not State.isSprinting or not State.isGrounded or downed then
+			-- The press it was (Input's own, for hold or toggle crouch).
+			State.diveHeld = false
+			State.cIsHeld = true
+			State.wantsStand = false
+			if Config.mv_crouchHold then
+				State.isCrouching = true
+				State.isProne = false
+			end
+		elseif heldFor >= diveHold then
+			State.diveHeld = false
+			State.diveRequested = true
+			-- Letting go after it neither stands you up nor toggles a
+			-- crouch: you stay down where you land (Input).
+			State.diveSwallow = true
+		end
+	end
+	if State.padDuckHeld and State.padDuckDive and not State.padDuckProned then
+		if not State.isSprinting or not State.isGrounded or downed then
+			State.padDuckDive = false
+		elseif (State.gameTime or 0) - (State.padDuckAt or 0) >= diveHold then
+			State.padDuckDive = false
+			State.padDuckProned = true   -- the release does nothing
+			State.diveRequested = true
+		end
+	end
 
 	-- A CONTROLLER'S CROUCH HELD (B / Circle) goes prone; a tap crouches
 	-- (Input).
@@ -1254,7 +1288,16 @@ function Physics.Step(deltaTime)
 			-- Source keeps the last known value while airborne rather than
 			-- resetting to 1, so a jump off ice still lands on ice.
 			State.surfaceFriction = SurfaceFrictionFor(groundHit.Instance)
-			if State.isDiving then State.isDiving = false end
+			-- A DIVE LANDS ON YOUR FRONT: prone, sliding on what is left of
+			-- the run (ground friction takes it).
+			if State.isDiving then
+				State.isDiving = false
+				if Config.mv_canProne ~= false then
+					State.isProne = true
+					State.isCrouching = false
+					State.wantsStand = false
+				end
+			end
 		else
 			State.isGrounded = false
 		end
@@ -1478,6 +1521,39 @@ function Physics.Step(deltaTime)
 			-- and replicated as a one-shot, it started twice -- and a weapon
 			-- with a looped Jump pose swapped the whole body to it for a frame.
 			Visuals.PlayAnim("Jump", 0.0, nil, false, true)
+			Sounds.Push("jump")
+			ViewSway.Jump()
+		end
+	end
+
+	--------------------------------------------------------------
+	-- 5a. THE DIVE
+	--------------------------------------------------------------
+	-- Off the ground, forward along the run (or where you face), at least
+	-- mv_diveForceForward and a hop up; a low hull in the air, prone on the
+	-- landing (section 3). No steering on the way (Input zeroes the wish).
+	if State.diveRequested then
+		State.diveRequested = false
+		if Config.sv_dive ~= false and State.isGrounded and not jumpedThisFrame and not State.isDiving
+			and not landLocked and not State.isDowned and not swimming and not State.onLadder then
+			local flat = Vector3.new(vel.X, 0, vel.Z)
+			local dir = flat.Magnitude > 1 and flat.Unit
+				or CFrame.Angles(0, math.rad(State.cameraX or 0), 0).LookVector
+			local speed = math.max(flat.Magnitude * (tonumber(Config.mv_diveSpeedScale) or 1.25),
+				tonumber(Config.mv_diveForceForward) or 30)
+			speed = math.min(speed, tonumber(Config.sv_maxvelocity) or 320)
+			vel = dir * speed + Vector3.new(0, tonumber(Config.mv_diveForceUp) or 12, 0)
+			State.isDiving = true
+			State.diveStartTime = State.gameTime
+			State.isGrounded = false
+			State.isJumping = true   -- no ground probe until it comes back down
+			State.isCrouching = true
+			State.isProne = false
+			State.wantsStand = false
+			State.wantsSprint = false
+			State.coyoteTimer = 0
+			State.jumpBufferTimer = 0
+			jumpedThisFrame = true
 			Sounds.Push("jump")
 			ViewSway.Jump()
 		end

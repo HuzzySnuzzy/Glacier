@@ -632,6 +632,24 @@ function ItemRegistry.All()
 	return statsByClass
 end
 
+-- KEPT OUT OF EVERY LIST a player picks or rolls from (the Mystery Crate,
+-- random and give-all, the mod menu's weapons, the gunsmith's guns): the
+-- empty-hands placeholder "Non" from the early builds (and "None"), and any
+-- module with `hidden = true` -- a dev test gun, say. It still loads, and a
+-- console `give` still finds it by name.
+local PLACEHOLDERS = { non = true, none = true }
+
+function ItemRegistry.Hidden(name)
+	local class, stats = ItemRegistry.Resolve(name)
+	class = class or name
+	if type(class) == "string" and PLACEHOLDERS[string.lower(class)] then return true end
+	if type(stats) ~= "table" then return false end
+	if stats.hidden == true or stats.devOnly == true then return true end
+	-- An upgraded or kitted copy of a hidden gun is hidden too.
+	local base = ItemRegistry.BaseOf(class)
+	return base ~= nil and base ~= class and PLACEHOLDERS[string.lower(base)] == true
+end
+
 -- The class a loaded definition table is (the server's damage carries the
 -- table, not the name), or nil.
 function ItemRegistry.ClassOf(stats)

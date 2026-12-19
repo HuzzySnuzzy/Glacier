@@ -90,13 +90,21 @@ local COMBOS = {
 }
 local COMBO_ORDER = { "aim+melee", "aim+inspect", "crouch+inspect", "aim+use" }
 
-local PANEL_W = 360
-local ROW_H = 32
-local HEADER_H = 138
-local FOOTER_H = 54
-local MAX_ROWS = 16
-local TITLE_FONT = Enum.Font.Oswald
-local TEXT_FONT = Enum.Font.SourceSansBold
+-- THE CLASSIC LOOK: a box, not a wall -- a banner in the menu's colour with
+-- its name on it, the page's name and where you are in it (3/14) under
+-- that, the options on a see-through black shader with a solid bar behind
+-- the one you are on, a thin coloured outline, and it grows and shrinks to
+-- the page. The controls run along the bottom of the screen, and what it
+-- did is printed bottom left, as the old console menus printed it.
+local PANEL_W = 340
+local ROW_H = 27
+local BANNER_H = 54
+local SUB_H = 26
+local HEADER_H = BANNER_H + SUB_H + 6
+local FOOTER_H = 24
+local MAX_ROWS = 14
+local TITLE_FONT = Enum.Font.Michroma
+local TEXT_FONT = Enum.Font.ArialBold
 local GOOD = "#3CE65A"
 local BAD = "#FF4646"
 
@@ -156,76 +164,101 @@ end
 local ui = {}
 
 ui.panel = make("Frame", gui, {
-	Name = "Menu", Size = UDim2.new(0, PANEL_W, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0),
-	BackgroundTransparency = 0.28, BorderSizePixel = 0, Visible = false,
+	Name = "Menu", Size = UDim2.fromOffset(PANEL_W, 400), BackgroundColor3 = Color3.new(0, 0, 0),
+	BackgroundTransparency = 0.28, BorderSizePixel = 0, Visible = false, ClipsDescendants = true,
 })
-ui.edge = make("Frame", ui.panel, { Size = UDim2.new(0, 3, 1, 0), BorderSizePixel = 0 })
+ui.stroke = make("UIStroke", ui.panel, { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+-- (A 2-pixel strip on the panel's outer edge, in the menu's colour.)
+ui.edge = make("Frame", ui.panel, { Size = UDim2.new(0, 2, 1, 0), BorderSizePixel = 0, ZIndex = 3 })
 
-ui.title = text(ui.panel, {
-	Font = TITLE_FONT, TextSize = 52, Text = "GLACIER", Position = UDim2.fromOffset(26, 18),
-	Size = UDim2.new(1, -52, 0, 56), TextStrokeTransparency = 0.35,
+ui.banner = make("Frame", ui.panel, {
+	Size = UDim2.new(1, 0, 0, BANNER_H), BorderSizePixel = 0, BackgroundTransparency = 0.12,
 })
-ui.kicker = text(ui.panel, {
-	TextSize = 15, Text = "M O D   M E N U", Position = UDim2.fromOffset(28, 70),
-	Size = UDim2.new(1, -56, 0, 18), TextColor3 = Color3.fromRGB(200, 200, 200),
+make("UIGradient", ui.banner, {
+	Rotation = 90,
+	Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150)),
 })
--- Your status, as those menus showed it: Host, Co-Host, Admin, VIP, Verified.
-ui.status = text(ui.panel, {
-	TextSize = 15, Position = UDim2.fromOffset(28, 70), Size = UDim2.new(1, -56, 0, 18),
-	TextXAlignment = Enum.TextXAlignment.Right,
+ui.title = text(ui.banner, {
+	Font = TITLE_FONT, TextSize = 30, Text = "GLACIER", Size = UDim2.new(1, -20, 1, -14),
+	Position = UDim2.fromOffset(10, 2), TextXAlignment = Enum.TextXAlignment.Center,
+	TextStrokeTransparency = 0.3, ZIndex = 2,
 })
-ui.pageTitle = text(ui.panel, {
-	TextSize = 24, Position = UDim2.fromOffset(26, 96), Size = UDim2.new(1, -52, 0, 28),
+ui.kicker = text(ui.banner, {
+	TextSize = 11, Text = "M O D   M E N U", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3),
+	Size = UDim2.new(1, -20, 0, 12), TextXAlignment = Enum.TextXAlignment.Center,
+	TextColor3 = Color3.fromRGB(235, 235, 235), TextStrokeTransparency = 0.5, ZIndex = 2,
+})
+
+ui.sub = make("Frame", ui.panel, {
+	Position = UDim2.fromOffset(0, BANNER_H), Size = UDim2.new(1, 0, 0, SUB_H), BorderSizePixel = 0,
+	BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.25,
+})
+ui.pageTitle = text(ui.sub, {
+	TextSize = 17, Size = UDim2.new(1, -90, 1, 0), Position = UDim2.fromOffset(14, 0),
+})
+-- Where you are on the page: 3/14.
+ui.counter = text(ui.sub, {
+	TextSize = 14, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 80, 1, 0),
+	TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromRGB(190, 190, 190),
 })
 ui.rule = make("Frame", ui.panel, {
-	Position = UDim2.fromOffset(26, 128), Size = UDim2.new(1, -52, 0, 2), BorderSizePixel = 0,
+	Position = UDim2.fromOffset(0, BANNER_H + SUB_H), Size = UDim2.new(1, 0, 0, 2), BorderSizePixel = 0,
 })
 
 ui.list = make("Frame", ui.panel, {
-	Position = UDim2.fromOffset(0, HEADER_H + 6), Size = UDim2.new(1, 0, 1, -(HEADER_H + FOOTER_H + 12)),
+	Position = UDim2.fromOffset(0, HEADER_H), Size = UDim2.new(1, 0, 0, ROW_H * 8),
 	BackgroundTransparency = 1, ClipsDescendants = true,
 })
+-- The scroll bar: solid, with a brighter edge on its left.
 ui.bar = make("Frame", ui.list, {
-	Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 0, ROW_H - 2),
-	BorderSizePixel = 0, BackgroundTransparency = 0.15,
+	Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 0, ROW_H - 2),
+	BorderSizePixel = 0, BackgroundTransparency = 0.4,
 })
-make("UIGradient", ui.bar, {
-	Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 1),
-	}),
-})
+ui.barEdge = make("Frame", ui.bar, { Size = UDim2.new(0, 3, 1, 0), BorderSizePixel = 0 })
 
 ui.rows = {}
 for i = 1, MAX_ROWS do
 	local label = text(ui.list, {
-		Position = UDim2.fromOffset(28, (i - 1) * ROW_H), Size = UDim2.new(1, -130, 0, ROW_H),
-		TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2,
+		Position = UDim2.fromOffset(18, (i - 1) * ROW_H), Size = UDim2.new(1, -120, 0, ROW_H),
+		TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2, TextSize = 18,
 	})
 	local value = text(ui.list, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -26, 0, (i - 1) * ROW_H),
-		Size = UDim2.fromOffset(110, ROW_H), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 2,
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, (i - 1) * ROW_H),
+		Size = UDim2.fromOffset(110, ROW_H), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 2, TextSize = 16,
 	})
 	ui.rows[i] = { label = label, value = value }
 end
 
 ui.moreUp = text(ui.panel, {
-	Text = "▲", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center,
-	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, HEADER_H - 6), Size = UDim2.fromOffset(40, 14),
+	Text = "▲", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center,
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, HEADER_H - 2), Size = UDim2.fromOffset(14, 10), ZIndex = 3,
 })
 ui.moreDown = text(ui.panel, {
-	Text = "▼", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center,
-	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -FOOTER_H + 2), Size = UDim2.fromOffset(40, 14),
+	Text = "▼", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center,
+	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -FOOTER_H - 1), Size = UDim2.fromOffset(14, 10), ZIndex = 3,
 })
 
 ui.footRule = make("Frame", ui.panel, {
-	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -FOOTER_H + 6), Size = UDim2.new(1, -52, 0, 1),
+	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -FOOTER_H), Size = UDim2.new(1, 0, 0, 1),
 	BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(120, 120, 120), BackgroundTransparency = 0.5,
 })
-ui.footer = text(ui.panel, {
-	TextSize = 16, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -12),
-	Size = UDim2.new(1, -52, 0, 34), TextWrapped = true, TextColor3 = Color3.fromRGB(215, 215, 215),
-	TextYAlignment = Enum.TextYAlignment.Center,
+-- Your status (Host, Co-Host, Admin, VIP, Verified) and the engine's name.
+ui.status = text(ui.panel, {
+	TextSize = 13, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, 0), Size = UDim2.new(0.6, 0, 0, FOOTER_H),
 })
+ui.brand = text(ui.panel, {
+	TextSize = 13, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, 0), Size = UDim2.new(0.4, 0, 0, FOOTER_H),
+	TextXAlignment = Enum.TextXAlignment.Right, Text = "Glacier", TextColor3 = Color3.fromRGB(170, 170, 170),
+})
+
+-- THE INSTRUCTIONS, along the bottom of the screen while it is open.
+ui.footer = text(gui, {
+	TextSize = 17, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -40),
+	Size = UDim2.fromOffset(760, 26), TextXAlignment = Enum.TextXAlignment.Center,
+	BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Visible = false,
+	TextStrokeTransparency = 0.5,
+})
+ui.footStroke = make("UIStroke", ui.footer, { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.4 })
 
 -- The feed: what the menu did, bottom left, fading.
 ui.feed = make("Frame", gui, {
@@ -240,7 +273,7 @@ make("UIListLayout", ui.feed, {
 -- The how-to-open line, bottom middle, for a few seconds.
 ui.hint = text(gui, {
 	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(700, 30),
-	TextXAlignment = Enum.TextXAlignment.Center, TextSize = 22, Visible = false, TextStrokeTransparency = 0.4,
+	TextXAlignment = Enum.TextXAlignment.Center, TextSize = 20, Visible = false, TextStrokeTransparency = 0.35,
 })
 
 -- Typing a message of your own (Message Menu): Enter sends it, Escape or
@@ -279,8 +312,8 @@ local feedOrder = 0
 local function feed(message)
 	feedOrder += 1
 	local line = text(ui.feed, {
-		Text = message, TextSize = 20, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = feedOrder,
-		TextStrokeTransparency = 0.45,
+		Text = message, TextSize = 18, Size = UDim2.new(1, 0, 0, 21), LayoutOrder = feedOrder,
+		TextStrokeTransparency = 0.35,
 	})
 	local lines = {}
 	for _, c in ipairs(ui.feed:GetChildren()) do
@@ -405,7 +438,7 @@ local function givables()
 	local ok, names = pcall(ItemRegistry.MatchNames)
 	if not ok or type(names) ~= "table" then return weapons, items end
 	for key, class in pairs(names) do
-		if key == class then
+		if key == class and not ItemRegistry.Hidden(class) then
 			local stats = ItemRegistry.Stats(class)
 			local shown = (type(stats) == "table" and (stats.displayName or stats.name)) or class
 			local entry = { class = class, label = tostring(shown) }
@@ -517,32 +550,42 @@ local function comboOf()
 	return COMBOS[tostring(Config.Get("cl_modmenu_combo") or "")] or COMBOS["aim+melee"]
 end
 
+-- As many rows as the screen has room for (the box is never taller than
+-- most of it), at most MAX_ROWS.
 local function rowsFit()
-	local h = ui.list.AbsoluteSize.Y
-	return math.clamp(math.floor(h / ROW_H), 3, MAX_ROWS)
+	local screen = gui.AbsoluteSize.Y
+	if screen <= 0 then screen = 720 end
+	return math.clamp(math.floor((screen * 0.78 - HEADER_H - FOOTER_H - 8) / ROW_H), 3, MAX_ROWS)
 end
 
--- Where the panel sits, and where it slides from.
+-- The box grows and shrinks to the page: `rows` of options.
+local function sizeTo(rows)
+	rows = math.max(rows, 1)
+	local h = HEADER_H + rows * ROW_H + 8 + FOOTER_H
+	ui.panel.Size = UDim2.fromOffset(PANEL_W, h)
+	ui.list.Size = UDim2.new(1, 0, 0, rows * ROW_H)
+end
+
+-- Where the panel sits, and where it slides from: a box on the right (or
+-- left) a little down from the top, or in the middle.
 function menu.place(instant)
 	local side = Config.Get("cl_modmenu_side")
+	local inset = 24
 	if side == "center" then
-		-- In the middle, as a box: drops in from the top.
 		ui.panel.AnchorPoint = Vector2.new(0.5, 0)
-		ui.panel.Size = UDim2.new(0, PANEL_W + 40, 0.86, 0)
-		ui.edge.Position = UDim2.new(0, 0, 0, 0)
-		ui.edge.Size = UDim2.new(1, 0, 0, 3)
-		local shown = UDim2.new(0.5, 0, 0.07, 0)
+		ui.edge.Visible = false
+		local shown = UDim2.new(0.5, 0, 0.1, 0)
 		if instant then ui.panel.Position = shown end
 		return shown, UDim2.new(0.5, 0, -1, 0)
 	end
 	local left = side == "left"
-	ui.panel.Size = UDim2.new(0, PANEL_W, 1, 0)
-	ui.edge.Size = UDim2.new(0, 3, 1, 0)
+	ui.edge.Visible = true
 	ui.panel.AnchorPoint = Vector2.new(left and 0 or 1, 0)
-	local shown = left and UDim2.new(0, 0, 0, 0) or UDim2.new(1, 0, 0, 0)
-	ui.edge.Position = left and UDim2.new(1, -3, 0, 0) or UDim2.new(0, 0, 0, 0)
+	-- The coloured strip on the side nearest the middle of the screen.
+	ui.edge.Position = left and UDim2.new(1, -2, 0, 0) or UDim2.new(0, 0, 0, 0)
+	local shown = left and UDim2.new(0, inset, 0.12, 0) or UDim2.new(1, -inset, 0.12, 0)
 	if instant then ui.panel.Position = shown end
-	return shown, left and UDim2.new(0, -PANEL_W, 0, 0) or UDim2.new(1, PANEL_W, 0, 0)
+	return shown, left and UDim2.new(0, -PANEL_W - 40, 0.12, 0) or UDim2.new(1, PANEL_W + 40, 0.12, 0)
 end
 
 local function animated() return Config.Get("cl_modmenu_anim") ~= false end
@@ -557,9 +600,9 @@ local function valueText(item, selected)
 	elseif item.kind == "sub" then
 		if item.current then
 			local ok, v = pcall(item.current)
-			if ok and v ~= nil then return tostring(v) .. "  ›" end
+			if ok and v ~= nil then return tostring(v) .. "  >" end
 		end
-		return "›"
+		return ">"
 	end
 	return ""
 end
@@ -571,19 +614,29 @@ local function render()
 	local colour = accent()
 	local textColour = colourOf("cl_modmenu_text", Color3.new(1, 1, 1))
 	ui.edge.BackgroundColor3 = colour
+	ui.stroke.Color = colour
 	ui.rule.BackgroundColor3 = colour
-	ui.bar.BackgroundColor3 = colourOf("cl_modmenu_bar", colour)
-	ui.title.TextColor3 = colourOf("cl_modmenu_title", colour)
+	ui.banner.BackgroundColor3 = colourOf("cl_modmenu_title", colour)
+	local barColour = colourOf("cl_modmenu_bar", colour)
+	ui.bar.BackgroundColor3 = barColour
+	ui.barEdge.BackgroundColor3 = barColour:Lerp(Color3.new(1, 1, 1), 0.45)
+	-- The title is white on the banner (its colour is the banner's).
+	ui.title.TextColor3 = Color3.new(1, 1, 1)
+	ui.title.TextStrokeColor3 = Color3.new(0, 0, 0)
 	paintPanel()
 	local hints = Config.Get("cl_modmenu_hints") ~= false
-	ui.footer.Visible, ui.footRule.Visible = hints, hints
-	ui.pageTitle.Text = page.title
-	ui.status.Text = LEVEL_NAMES[myLevel()] or ""
-	ui.status.TextColor3 = colour
-	menu.visible = rowsFit()
+	ui.footer.Visible = hints
+	ui.footStroke.Color = colour
+	ui.pageTitle.Text = string.upper(page.title)
+	ui.pageTitle.TextColor3 = colour
+	ui.status.Text = ('Status: <font color="%s">%s</font>'):format(hex(colour), LEVEL_NAMES[myLevel()] or "?")
+	ui.status.TextColor3 = Color3.fromRGB(200, 200, 200)
+	menu.visible = math.min(rowsFit(), math.max(#page.items, 1))
+	sizeTo(menu.visible)
 
 	local n = #page.items
 	entry.index = math.clamp(entry.index, 1, math.max(n, 1))
+	ui.counter.Text = n > 0 and ("%d/%d"):format(entry.index, n) or ""
 	if entry.index < menu.top then menu.top = entry.index end
 	if entry.index > menu.top + menu.visible - 1 then menu.top = entry.index - menu.visible + 1 end
 	menu.top = math.clamp(menu.top, 1, math.max(n - menu.visible + 1, 1))
@@ -596,16 +649,17 @@ local function render()
 		if show then
 			local selected = (menu.top + i - 1) == entry.index
 			row.label.Text = item.label
-			row.label.TextColor3 = textColour
-			row.label.TextSize = selected and 24 or 22
-			row.label.TextStrokeColor3 = selected and colour or Color3.new(0, 0, 0)
-			row.label.TextStrokeTransparency = selected and 0.55 or 0.7
+			-- The one you are on in full white, the rest a shade dimmer.
+			row.label.TextColor3 = selected and textColour or textColour:Lerp(Color3.fromRGB(150, 150, 150), 0.35)
+			row.label.TextSize = selected and 19 or 18
+			row.label.TextStrokeColor3 = Color3.new(0, 0, 0)
+			row.label.TextStrokeTransparency = selected and 0.35 or 0.6
 			row.value.Text = valueText(item, selected)
 			row.value.TextColor3 = item.kind == "sub" and colour or textColour
 		end
 	end
 	ui.bar.Visible = n > 0
-	ui.bar.Position = UDim2.fromOffset(14, (entry.index - menu.top) * ROW_H + 1)
+	ui.bar.Position = UDim2.fromOffset(4, (entry.index - menu.top) * ROW_H + 1)
 	ui.moreUp.Visible = menu.top > 1
 	ui.moreDown.Visible = menu.top + menu.visible - 1 < n
 	ui.moreUp.TextColor3, ui.moreDown.TextColor3 = colour, colour
@@ -614,13 +668,12 @@ local function render()
 	-- bound to here.
 	local function key(cmd, fallback) return Input.KeyLabel(cmd, true) or fallback end
 	local use = Input.KeyLabel("+use", true) or Input.KeyLabel("+usereload", true) or "Use"
-	local line = ("%s ▲   %s ▼   %s Select   %s Back"):format(key("+attack2", "Aim"), key("+attack", "Fire"),
-		use, key("+melee", "Melee"))
-	if Input.UsingPad() then
-		ui.footer.Text = line .. "\nBack on the first page closes it"
-	else
-		ui.footer.Text = line .. "\nArrow keys work too · Back on the first page closes"
-	end
+	local c = hex(colour)
+	local line = ('<font color="%s">[%s]</font> Up    <font color="%s">[%s]</font> Down    <font color="%s">[%s]</font> Select    <font color="%s">[%s]</font> Back')
+		:format(c, key("+attack2", "Aim"), c, key("+attack", "Fire"), c, use, c, key("+melee", "Melee"))
+	if not Input.UsingPad() then line = line .. "    (arrow keys too)" end
+	ui.footer.Text = line
+	ui.footer.Size = UDim2.fromOffset(math.max(ui.footer.TextBounds.X + 36, 200), 26)
 end
 
 local function push(builder)
@@ -686,6 +739,8 @@ function menu.open()
 		return
 	end
 	menu.isOpen = true
+	-- Freeze Controls When Open: you stand where you are (Input).
+	State.menuFreeze = Config.Get("cl_modmenu_freeze") == true or nil
 	menu.stack = {}
 	ui.hint.Visible = false
 	local shown, hidden = menu.place(false)
@@ -703,6 +758,8 @@ end
 function menu.close()
 	if not menu.isOpen then return end
 	menu.isOpen = false
+	State.menuFreeze = nil
+	ui.footer.Visible = false
 	menu.held = nil
 	ui.input.Visible = false
 	local _, hidden = menu.place(false)
@@ -781,8 +838,10 @@ Input.ActionPressed.Event:Connect(function(cmd)
 		if what then
 			press(what)
 			if what == "up" or what == "down" then
-				-- Held: it keeps going, a little slower than the arrows.
-				menu.held = { cmd = cmd, what = what, every = 0.12 }
+				-- Held: it keeps going, a little slower than the arrows
+				-- (Menu Settings' Scroll Speed).
+				menu.held = { cmd = cmd, what = what,
+					every = math.clamp((tonumber(Config.Get("cl_modmenu_scroll")) or 0.07) * 1.7, 0.03, 0.4) }
 				menu.repeatAt = os.clock() + 0.4
 			end
 		elseif isCombo then
@@ -815,7 +874,7 @@ RunService.RenderStepped:Connect(function()
 	-- A game button held down (GAME_KEYS) scrolls until it is let go.
 	if menu.held and menu.held.cmd and not Input.IsDown(menu.held.cmd) then menu.held = nil end
 	if menu.held and os.clock() >= menu.repeatAt then
-		menu.repeatAt = os.clock() + (menu.held.every or 0.07)
+		menu.repeatAt = os.clock() + (menu.held.every or math.clamp(tonumber(Config.Get("cl_modmenu_scroll")) or 0.07, 0.02, 0.4))
 		press(menu.held.what)
 	end
 	-- Values change under it (the server answers, a mod goes on): kept current.

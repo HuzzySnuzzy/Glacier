@@ -230,7 +230,15 @@ Define("mv_proneHoldTime", 0.4, FCVAR.REPLICATED)      -- a controller's crouch 
 -- on your back, legs out in front, crawling at this pace; no standing,
 -- jumping or sprinting until you are back up. A game mode's last stand.
 Define("mv_downedSpeed", 3.2, FCVAR.REPLICATED)
-Define("mv_canDive", false, FCVAR.REPLICATED)
+-- THE DIVE, as Call of Duty's: sprinting, hold crouch a moment (a tap still
+-- crouches), or press prone, or a `dive` key, and you throw yourself forward
+-- onto your front and land prone, sliding on what is left of the run. No
+-- steering and no firing in the air. sv_dive 0 turns it off for a mode.
+Define("sv_dive", true, FCVAR.REPLICATED)
+Define("mv_diveHoldTime", 0.12, FCVAR.REPLICATED)       -- how long crouch is held, sprinting, before it dives (0: on the press)
+Define("mv_diveForceForward", 30, FCVAR.REPLICATED)     -- studs a second along the run, at least
+Define("mv_diveSpeedScale", 1.25, FCVAR.REPLICATED)     -- or the run's own speed times this, if that is more
+Define("mv_diveForceUp", 12, FCVAR.REPLICATED)          -- the hop: about a third of a second in the air
 
 Define("mv_coyoteTime", 0.05, FCVAR.REPLICATED)           -- grace after leaving ground
 Define("mv_jumpBuffer", 0.05, FCVAR.REPLICATED)           -- early jump press still fires
@@ -261,8 +269,6 @@ Define("mv_airStepMaxNormalY", 0.3, FCVAR.REPLICATED + FCVAR.CHEAT)
 -- so this answers "what just ate my run" without a debug build.
 Define("mv_debugStops", false, FCVAR.CLIENT)
 
-Define("mv_diveForceForward", 155, FCVAR.REPLICATED)
-Define("mv_diveForceUp", 35, FCVAR.REPLICATED)
 
 --=====================================================================
 -- ADVANCED MOVEMENT TECH
@@ -1268,6 +1274,8 @@ Define("cl_modmenu_text", "white", FCVAR.CLIENT)            -- the options' colo
 Define("cl_modmenu_alpha", 0.28, FCVAR.CLIENT)              -- how see-through the panel is, 0..0.9
 Define("cl_modmenu_anim", true, FCVAR.CLIENT)               -- slides in and out
 Define("cl_modmenu_hints", true, FCVAR.CLIENT)              -- the controls under it, and the how-to-open line
+Define("cl_modmenu_freeze", false, FCVAR.CLIENT)            -- open, you stand still (you still look, aim and fire)
+Define("cl_modmenu_scroll", 0.07, FCVAR.CLIENT)             -- seconds between steps while a scroll is held
 Define("host_timescaleMin", 0.05, FCVAR.REPLICATED + FCVAR.CHEAT) -- hard floor; 0 stalls the accumulator entirely
 Define("host_timescaleHz", 20, FCVAR.REPLICATED + FCVAR.CHEAT)    -- network step rate during a ramp
 Define("sv_lockLoadout", false, FCVAR.REPLICATED + FCVAR.CHEAT)

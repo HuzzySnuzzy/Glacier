@@ -316,7 +316,8 @@ function Crate:roll(plr, spot, cost, token)
 	self:Refresh()
 	env.sound("power_switch", topOf(spot.inst))
 	local list, total = self:pool(plr)
-	local leaving = self.uses >= self.moveAfter and #self.spots > 1 and math.random() < self.moveChance
+	-- (stays: the mod menu's Crate Never Moves -- no bear.)
+	local leaving = not self.stays and self.uses >= self.moveAfter and #self.spots > 1 and math.random() < self.moveChance
 	-- What may rise out of it while it rolls: a mix of what it holds, as
 	-- every screen draws them (Machines) -- the guns, not their names.
 	local shown, seen = {}, {}

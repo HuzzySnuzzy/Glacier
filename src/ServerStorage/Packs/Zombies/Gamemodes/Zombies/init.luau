@@ -1407,9 +1407,12 @@ local function spawnZombie()
 	-- Its record, handed to its behaviour (Behaviors/Zombie: ai.data) with
 	-- the match's side of things (m.world).
 	local z = { born = GameClock.Now(), phase = "hunt", growlAt = GameClock.Now() + 1 + math.random() * 5, world = m.world }
-	local ok, puppet, npc = pcall(G.SpawnNPC, kindFor(m.round), CFrame.new(at), { brain = z })
+	-- (The mod menu's Zombie Speed: m.forceKind; Freeze and Headless too.)
+	local ok, puppet, npc = pcall(G.SpawnNPC, m.forceKind or kindFor(m.round), CFrame.new(at), { brain = z })
 	if not (ok and puppet) then return false end
 	z.npc = npc
+	if m.frozen then pcall(G.StunNPC, puppet, 1e6) end
+	if m.headless then pcall(Zombies.HideHead, puppet) end
 	local hp = healthFor(m.round)
 	puppet:SetAttribute("MaxHealth", hp)
 	puppet:SetAttribute("Health", hp)
@@ -3212,6 +3215,11 @@ end
 -- A NEW GAME: on their feet, the crew gone (the companion comes back fresh
 -- at the next break), the map as it was, everyone's points and perks gone.
 local function resetMatch()
+	-- The mod menu's switches (Zombies.Cheat), off for a new game.
+	m.frozen, m.noSpawns, m.headless, m.forceKind, m.perkLimit = nil, nil, nil, nil, nil
+	for _, key in ipairs({ "ZombiesFrozen", "ZombiesNoSpawns", "ZombiesHeadless", "ZombiesPerkLimit" }) do
+		publish(key, nil)
+	end
 	clearZombies()
 	everyoneUp()
 	bot.removeAll()
@@ -3317,7 +3325,7 @@ local function playRound(gen)
 		if everyoneDown() then return "over" end
 		local now = GameClock.Now()
 		local cap = math.clamp(tonumber(Config.Get("sv_zombies_max_alive")) or 24, 1, 64)
-		if m.spawned < m.total and now >= nextSpawn and zombieCount() < cap then
+		if m.spawned < m.total and now >= nextSpawn and zombieCount() < cap and not m.noSpawns then
 			if spawnZombie() then m.spawned += 1 end
 			nextSpawn = now + spawnGap(m.round)
 		end
@@ -3554,7 +3562,8 @@ function crateRules.catalogue()
 	local choice = crateRules.choice
 	local out = {}
 	for class, s in pairs(ItemRegistry.All()) do
-		if type(s) == "table" and (not s.derivedFrom or specials[class]) and s.slot ~= "melee" and isGun(class) then
+		if type(s) == "table" and (not s.derivedFrom or specials[class]) and s.slot ~= "melee" and isGun(class)
+			and not ItemRegistry.Hidden(class) then
 			local w = crateRules.weight(class)
 			if not targets[class] or (w and w > 0) then
 				local on = (listed and (w or 0) > 0) or (not listed)
@@ -4241,7 +4250,9 @@ local function onUsed(plr, inst)
 			if m.hasPower and not m.power then return deny(plr, "The power is off", at) end
 			m.perks[plr] = m.perks[plr] or {}
 			if m.perks[plr][pm.perk] then return deny(plr, ("You have %s"):format(def.name), at) end
-			if #perkList(plr) >= PERK_LIMIT then return deny(plr, ("%d perks at most"):format(PERK_LIMIT), at) end
+			-- (m.perkLimit: the mod menu's Unlimited Perks.)
+			local limit = m.perkLimit or PERK_LIMIT
+			if #perkList(plr) >= limit then return deny(plr, ("%d perks at most"):format(limit), at) end
 			if not spend(plr, pm.cost, at) then return end
 			m.perks[plr][pm.perk] = true
 			applyPerks(plr)
@@ -4802,6 +4813,207 @@ function Zombies.Cheat.Boards()
 	if not ok then return ok, why end
 	for _, w in pairs(m.windows) do resetWindow(w) end
 	return true
+end
+
+-- THE MOD MENU'S (Commands: its Zombies Mods page). --------------------
+
+-- Points set outright: "start" for the game's starting points.
+function Zombies.Cheat.SetPoints(plr, n)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if n == "start" then n = tonumber(Config.Get("sv_zombies_start_points")) or 500 end
+	m.joined[plr] = true
+	setPoints(plr, math.clamp(math.floor(tonumber(n) or 0), 0, 9999999))
+	return true
+end
+
+function Zombies.Cheat.PerksOff(plr)
+	local ok, why = running()
+	if not ok then return ok, why end
+	clearPerks(plr)
+	return true
+end
+
+-- The round now `delta` on (or back) from this one.
+function Zombies.Cheat.RoundBy(delta)
+	local ok, why = running()
+	if not ok then return ok, why end
+	return Zombies.Cheat.Round(math.max((m.round or 1) + math.floor(tonumber(delta) or 0), 1))
+end
+
+-- Every zombie standing where it is until let go (the engine's stun that
+-- does not wear off), and every one that comes too.
+function Zombies.Cheat.Freeze(on)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if on == nil then on = not m.frozen end
+	m.frozen = on == true or nil
+	publish("ZombiesFrozen", m.frozen)
+	for model in pairs(m.zombies) do
+		pcall(G.StunNPC, model, m.frozen and 1e6 or 0)
+	end
+	return true, m.frozen and "zombies frozen" or "zombies let go"
+end
+
+-- Every zombie put down at `at` (where the menu's user aims).
+function Zombies.Cheat.Bring(at)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if typeof(at) ~= "Vector3" then return false, "aim at the floor" end
+	local n = 0
+	for model in pairs(m.zombies) do
+		local off = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+		local okT, moved = pcall(G.TeleportNPC, model, at + off)
+		if okT and moved then n += 1 end
+		local z = m.zombies[model]
+		if type(z) == "table" then z.window, z.phase = nil, "hunt" end
+	end
+	return true, ("%d zombies brought"):format(n)
+end
+
+-- No more zombies come until it is turned off (the round waits).
+function Zombies.Cheat.Spawns(on)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if on == nil then on = m.noSpawns == true end
+	m.noSpawns = (not on) or nil
+	publish("ZombiesNoSpawns", m.noSpawns)
+	return true, m.noSpawns and "no more zombies come" or "zombies come again"
+end
+
+-- Their heads hidden (still there to be shot), and every one that comes.
+function Zombies.HideHead(model)
+	local head = model:FindFirstChild("Head", true)
+	if head and head:IsA("BasePart") then
+		head.Transparency = 1
+		for _, d in ipairs(head:GetDescendants()) do
+			if d:IsA("Decal") then d.Transparency = 1 end
+		end
+	end
+	for _, a in ipairs(model:GetChildren()) do
+		if a:IsA("Accessory") then a:Destroy() end
+	end
+end
+function Zombies.Cheat.Headless(on)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if on == nil then on = not m.headless end
+	m.headless = on == true or nil
+	publish("ZombiesHeadless", m.headless)
+	if m.headless then
+		for model in pairs(m.zombies) do pcall(Zombies.HideHead, model) end
+	end
+	return true, m.headless and "headless zombies" or "heads back on the next ones"
+end
+
+-- Every zombie from now walking, running or sprinting ("walk", "run",
+-- "sprint"), or as the round has them (nil).
+function Zombies.Cheat.Speed(kind)
+	local ok, why = running()
+	if not ok then return ok, why end
+	local KINDS = { walk = "zombie", run = "zombie_runner", sprint = "zombie_sprinter" }
+	m.forceKind = KINDS[tostring(kind)] or nil
+	return true, m.forceKind and ("every zombie from now: %s"):format(tostring(kind)) or "zombies as the round has them"
+end
+
+-- THE CRATE: never moves on its own (no bear), and its price.
+function Zombies.Cheat.CrateStay(on)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if not m.crate then return false, "this map has no Mystery Crate" end
+	if on == nil then on = not m.crate.stays end
+	m.crate.stays = on == true or nil
+	publish("ZombiesCrateStays", m.crate.stays)
+	return true, m.crate.stays and "the crate stays put" or "the crate moves on again"
+end
+
+function Zombies.Cheat.CratePrice(n)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if not m.crate then return false, "this map has no Mystery Crate" end
+	m.crate.cost = math.clamp(math.floor(tonumber(n) or 950), 0, 100000)
+	m.crate:Refresh()
+	return true, ("the crate costs %d"):format(m.crate.cost)
+end
+
+-- The gun in their hands, upgraded as the Upgrader would.
+function Zombies.Cheat.Upgrade(plr)
+	local ok, why = running()
+	if not ok then return ok, why end
+	local okA, slot = pcall(G.ActiveSlot, plr)
+	local okI, item = pcall(G.GetSlot, plr, slot)
+	local class = okI and type(item) == "table" and item.class or nil
+	if not (okA and class and isGun(class)) then return false, "hold a gun first" end
+	local rules = m.upgradeRules
+	if not rules then return false, "nothing to upgrade with" end
+	local base = ItemRegistry.BaseOf(class) or class
+	local okT, to, whyNot = pcall(rules.TargetOf, rules, base)
+	if not (okT and to) then return false, tostring(whyNot or to or "no upgrade") end
+	if giveGun(plr, to, { upgraded = true, slot = slot }) then return true, "upgraded" end
+	return false, "could not give the upgrade"
+end
+
+-- Everyone down, up again; or just `plr`.
+function Zombies.Cheat.Revive(plr)
+	local ok, why = running()
+	if not ok then return ok, why end
+	local n = 0
+	for who in pairs(m.down) do
+		if plr == nil or who == plr then
+			if getUp(who, nil) then n += 1 end
+		end
+	end
+	return true, ("%d got up"):format(n)
+end
+
+-- No perk limit (or the usual one again).
+function Zombies.Cheat.PerkLimit(on)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if on == nil then on = m.perkLimit == nil end
+	m.perkLimit = on and 99 or nil
+	publish("ZombiesPerkLimit", m.perkLimit ~= nil or nil)
+	return true, m.perkLimit and "no perk limit" or ("%d perks at most"):format(PERK_LIMIT)
+end
+
+-- Every zombie on the map dead (the round goes on: more come).
+function Zombies.Cheat.KillAll()
+	local ok, why = running()
+	if not ok then return ok, why end
+	local list = {}
+	for model in pairs(m.zombies) do table.insert(list, model) end
+	for _, model in ipairs(list) do pcall(G.Kill, model, nil, "cheat") end
+	return true, ("%d zombies killed"):format(#list)
+end
+
+-- ZOMBIE BLOOD: no zombie goes for `plr` for `seconds` (30).
+function Zombies.Cheat.Blood(plr, seconds)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if not plr then return false, "no such player" end
+	seconds = math.clamp(tonumber(seconds) or 30, 1, 600)
+	pcall(G.SetModifier, plr, "zombieblood", "NPCIgnore", true)
+	local token = {}
+	plr:SetAttribute("ZombieBloodUntil", workspace:GetServerTimeNow() + seconds)
+	m.bloodToken = m.bloodToken or {}
+	m.bloodToken[plr] = token
+	task.delay(seconds, function()
+		if m and m.bloodToken and m.bloodToken[plr] ~= token then return end
+		pcall(G.SetModifier, plr, "zombieblood", "NPCIgnore", nil)
+		if plr.Parent then plr:SetAttribute("ZombieBloodUntil", nil) end
+	end)
+	return true, ("zombies leave %s be for %d seconds"):format(plr.DisplayName, seconds)
+end
+
+-- Down, as if the last hit landed: the last stand.
+function Zombies.Cheat.Down(plr)
+	local ok, why = running()
+	if not ok then return ok, why end
+	if not (plr and alive(plr)) or m.down[plr] then return false, "not standing" end
+	local puppet = G.PuppetOf(plr)
+	pcall(G.Damage, plr, 100000, nil, "cheat")
+	if not m.down[plr] and puppet then onWentDown(puppet) end
+	return m.down[plr] ~= nil, m.down[plr] and "down" or "could not go down"
 end
 
 return Zombies

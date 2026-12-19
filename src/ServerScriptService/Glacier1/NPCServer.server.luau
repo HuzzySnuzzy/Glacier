@@ -3248,6 +3248,29 @@ function API.Stun(model, seconds)
 	return true
 end
 
+-- No longer stunned (or frozen: a mod menu's Freeze is a stun that does not
+-- wear off).
+function API.Unstun(model)
+	local npc = live[model]
+	if not npc then return false end
+	npc.stunUntil = nil
+	return true
+end
+
+-- PUT DOWN AT `where` (its feet there), out of any wall, its route dropped.
+function API.Teleport(model, where)
+	local npc = live[model]
+	if not (npc and npc.alive) or typeof(where) ~= "Vector3" then return false end
+	if npc.gliding then return false end
+	local half = npc.hullSize.Y / 2
+	local pushed = HullCollision.Depenetrate(where + Vector3.new(0, half, 0), npc.hullSize, solidOverlaps())
+	npc.pos = pushed - Vector3.new(0, half, 0)
+	npc.vel, npc.vy = Vector3.zero, 0
+	stop(npc)
+	place(npc)
+	return true
+end
+
 function API.Stunned(model)
 	local npc = live[model]
 	return npc ~= nil and (npc.flung == true or (npc.stunUntil ~= nil and GameClock.Now() < npc.stunUntil))

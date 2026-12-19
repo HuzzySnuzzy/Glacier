@@ -17,7 +17,7 @@ and putting a finger back on the screen brings the touch controls back.
 | Right thumb | drag anywhere not a button | look. Through a scope a drag turns as far on screen as it would unzoomed |
 | Bottom right | **FIRE** (big) | fire (`+attack`). Drag from it to look while you fire |
 | | **AIM** | a tap in, a tap out (`+attack2`: sights or scope) |
-| | **CROUCH** | tap to crouch or stand; hold a moment to go prone |
+| | **CROUCH** | tap to crouch or stand; hold a moment to go prone (sprinting: dive) |
 | | **JUMP**, **RELOAD**, **NADE**, **MELEE** | jump; reload (with a gun out); throw a grenade (hold to cook); quick melee |
 | | **SWAP** | the next weapon (out of the sights first) |
 | | **USE** | comes up when there is something to use: hold it (pick up, open, buy, revive) |

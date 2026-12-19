@@ -43,6 +43,8 @@ local PackCommands = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local Glacier  = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local OnlyFor  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
 local LEVEL_NAMES = { [0] = "Unverified", "Verified", "VIP", "Admin", "Co-Host", "Host" }
 local HOST, COHOST, ADMIN, VIP, VERIFIED = 5, 4, 3, 2, 1
@@ -162,6 +164,7 @@ local COMMAND_LEVEL = {
 	god = VERIFIED, buddha = VERIFIED, heal = VERIFIED, respawn = VERIFIED, kill = VERIFIED,
 	give = VERIFIED, give_ammo = VERIFIED, dropweapon = VERIFIED, noweapons = VERIFIED,
 	wedit_mod = VERIFIED, wedit_reset = VERIFIED, nade_throw = VERIFIED, setpos = VERIFIED,
+	weapon_xp_max = VERIFIED, weapon_xp_reset = VERIFIED, weapon_xp_give = VERIFIED,
 	npc_create = VIP, npc_kill = VIP, npc_clear = VIP, vehicle_spawn = VIP,
 	host_timescale = VIP, timescale = VIP, sv_gravity = VIP, sv_maxspeed = VIP, sv_jump_impulse = VIP,
 	light_preset = ADMIN, changelevel = ADMIN, cleardrops = ADMIN, mp_restartgame = ADMIN, gamemode_restart = ADMIN,
@@ -216,6 +219,58 @@ local function flag(plr, attribute)
 	local on = not (sources and sources.modmenu == true)
 	Glacier.SetModifier(plr, "modmenu", attribute, on or nil)
 	return on
+end
+
+-- THE MENU'S GIVE: into your hands, as a wall buy swaps. The gun you are
+-- holding goes and this takes its slot, and you hold it; with a knife or a
+-- grenade in your hands, or a slot it cannot go in, it goes where a give
+-- puts it and you are handed it. Your gunsmith preset for it goes on
+-- (KittedGun). ok, its name | why.
+local function gunLike(class)
+	local s = class and ItemRegistry.Stats(class)
+	return type(s) == "table" and (s.fireRate ~= nil or s.magSize ~= nil)
+		and s.slot ~= "melee" and s.throwable == nil and s.Action ~= "throw"
+end
+
+local function swapIn(t, class)
+	local resolved = type(class) == "string" and ItemRegistry.Class(class) or nil
+	if not resolved then return false, ("No weapon called %s"):format(tostring(class)) end
+	local stats = ItemRegistry.Stats(resolved)
+	local label = (type(stats) == "table" and type(stats.name) == "string" and stats.name ~= "") and stats.name or resolved
+	if gunLike(resolved) then
+		local okK, kitted = pcall(Glacier.KittedGun, t, resolved)
+		if okK and type(kitted) == "string" and kitted ~= "" then resolved = kitted end
+	end
+	local okA, active = pcall(Glacier.ActiveSlot, t)
+	active = okA and Inventory.SlotIndex(active) or nil
+	local okH, held = pcall(Glacier.GetSlot, t, active)
+	held = okH and held or nil
+	local ok, where = false, nil
+	if active and (held == nil or gunLike(held.class)) and gunLike(resolved)
+		and Inventory.CanUseSlot(resolved, active) then
+		local okG, a, b = pcall(Glacier.GiveWeapon, t, resolved, nil, active)
+		ok, where = okG and a, b
+	end
+	if not ok then
+		local okG, a, b = pcall(Glacier.GiveWeapon, t, resolved)
+		ok, where = okG and a, b
+		if not ok then return false, tostring(b or a) end
+	end
+	local slot = Inventory.SlotIndex(where)
+	if slot then pcall(Glacier.SetActiveSlot, t, slot) end
+	pcall(Glacier.PushInventory, t)
+	return true, label
+end
+
+-- What is in their hands, thrown down -- even where the mode turns
+-- dropping off (WeaponDropServer, Registry.Drops.Drop).
+local function dropHeld(t)
+	local drops = Registry.Drops
+	if not (drops and drops.Drop) then return false, "Dropping is not loaded" end
+	local ok, result = drops.Drop(t, nil, true)
+	if not ok then return false, tostring(result) end
+	local class = typeof(result) == "Instance" and result:GetAttribute("Class") or nil
+	return true, tostring(class or "weapon")
 end
 
 -- Everything there is to give, into the free slots.
@@ -288,8 +343,12 @@ local OPS = {
 	end },
 	give = { ADMIN, function(_, t, arg)
 		if type(arg) ~= "string" or arg == "" then return "Give what?" end
-		local ok = pcall(Glacier.GiveWeapon, t, arg)
-		return ok and ("Gave %s to %s"):format(arg, t.DisplayName) or ("Could not give %s"):format(arg)
+		local ok, what = swapIn(t, arg)
+		return ok and ("Gave %s to %s"):format(what, t.DisplayName) or ("Could not give %s: %s"):format(arg, what)
+	end },
+	drop = { ADMIN, function(_, t)
+		local ok, what = dropHeld(t)
+		return ok and ("%s dropped their %s"):format(t.DisplayName, what) or ("%s: %s"):format(t.DisplayName, what)
 	end },
 	strip = { ADMIN, function(_, t)
 		for slot = 1, 10 do pcall(Glacier.ClearSlot, t, slot) end
@@ -765,9 +824,12 @@ local spinning = {}   -- [player] = true while models orbit them (clients draw i
 --=====================================================================
 
 local SELF_FLAGS = {
-	InfiniteAmmo = "Infinite Ammo", InfiniteReserve = "Unlimited Reserve", InfiniteGrenades = "Infinite Grenades", NoRecoil = "No Recoil",
-	NoSpread = "No Spread", RapidFire = "Rapid Fire", Invisible = "Invisible", Jetpack = "Jetpack",
+	InfiniteAmmo = "Infinite Ammo", InfiniteReserve = "Unlimited Reserve", InfiniteGrenades = "Infinite Equipment", NoRecoil = "No Recoil",
+	NoSpread = "No Spread", RapidFire = "Rapid Fire", Invisible = "Invisibility", Jetpack = "Jetpack",
 	NoStamina = "Unlimited Stamina", AutoRevive = "Auto Revive", Aimbot = "Aimbot", Torch = "Human Torch",
+	-- Empty: the reload starts on its own, four times as fast (ReloadSpeed).
+	-- AutoProne: firing drops you prone (Player/Weapons).
+	AutoReload = "Auto Reload", AutoProne = "Auto Drop Shot",
 }
 local SELF_NUMBERS = {
 	ModSpeed = { "Speed", 0.1, 10 }, JumpScale = { "Jump", 0, 10 }, GravityScale = { "Gravity", 0, 4 },
@@ -775,7 +837,7 @@ local SELF_NUMBERS = {
 local BULLET_MODES = {
 	explosive = "Explosive", rocket = "Rocket", nuke = "Nuke", molotov = "Molotov", lightning = "Lightning",
 	magic = "Magic", teleport = "Teleport Gun", delete = "Delete Gun", model = "Spawn Model Gun",
-	gravity = "Gravity Gun", npc = "NPC Spawn Gun",
+	gravity = "Gravity Gun", npc = "NPC Spawn Gun", quake = "Earthquake Gun",
 }
 local LOOKS = {
 	default = "Default", zombie = "Zombie", ghost = "Ghost", gold = "Gold", shadow = "Shadow",
@@ -854,6 +916,7 @@ local function setSelf(plr, name, value)
 			on = flag(plr, name)
 		end
 		if name == "Torch" then setTorch(plr, on) end
+		if name == "AutoReload" then Glacier.SetModifier(plr, "modmenu", "ReloadSpeed", on and 4 or nil) end
 		return ("%s: %s"):format(SELF_FLAGS[name], onOff(on))
 	elseif SELF_NUMBERS[name] then
 		local spec = SELF_NUMBERS[name]
@@ -880,6 +943,8 @@ local function setSelf(plr, name, value)
 end
 
 -- One-shot things on yourself.
+local botsFrozen = false
+local bloodAt = {}   -- [player] = when their AI-ignores-you began
 local DO = {
 	-- Every NPC leaves every player be (ai_ignoreplayers), or no longer.
 	aiignore = { ADMIN, function()
@@ -942,8 +1007,47 @@ local DO = {
 	random = { VERIFIED, function(plr)
 		local ok, names = pcall(Glacier.WeaponNames, "weapons")
 		if not ok or #names == 0 then return "No weapons" end
-		local class = names[math.random(1, #names)]
-		return pcall(Glacier.GiveWeapon, plr, class) and ("Random weapon: %s"):format(class) or "Your hands are full"
+		local guns = {}
+		for _, n in ipairs(names) do
+			if gunLike(n) then table.insert(guns, n) end
+		end
+		if #guns == 0 then guns = names end
+		local given, what = swapIn(plr, guns[math.random(1, #guns)])
+		return given and ("Random weapon: %s"):format(what) or what
+	end },
+	drop = { VERIFIED, function(plr)
+		local ok, what = dropHeld(plr)
+		return ok and ("Dropped: %s"):format(what) or what
+	end },
+	-- A platform at your feet (Multiplayer Mods: Platform Spawner).
+	platform = { VERIFIED, function(plr)
+		local at = positionOf(plr)
+		if not at then return "You have no body" end
+		local made = spawnModel(plr, "platform", at - Vector3.new(0, 3.6, 0), Vector3.yAxis)
+		return made and "Platform under you" or "Could not make one"
+	end },
+	-- Every NPC stands still until let go (the engine's stun that never
+	-- wears off), or let go.
+	freezebots = { ADMIN, function()
+		botsFrozen = not botsFrozen
+		local okL, list = pcall(Glacier.NPCs)
+		for _, info in ipairs(okL and list or {}) do
+			if info.model then pcall(Glacier.StunNPC, info.model, botsFrozen and 1e6 or 0) end
+		end
+		workspace:SetAttribute("ModMenuBotsFrozen", botsFrozen or nil)
+		return ("NPCs frozen: %s"):format(onOff(botsFrozen))
+	end },
+	-- ZOMBIE BLOOD, any mode: no NPC goes for you for 30 seconds.
+	aiblood = { VERIFIED, function(plr)
+		Glacier.SetModifier(plr, "modmenu_blood", "NPCIgnore", true)
+		local stamp = os.clock()
+		bloodAt[plr] = stamp
+		task.delay(30, function()
+			if bloodAt[plr] ~= stamp then return end
+			bloodAt[plr] = nil
+			if plr.Parent then Glacier.SetModifier(plr, "modmenu_blood", "NPCIgnore", nil) end
+		end)
+		return "The AI leaves you be for 30 seconds"
 	end },
 	spin = { VIP, function(plr)
 		spinning[plr] = not spinning[plr] or nil
@@ -1044,6 +1148,38 @@ WORLD.model = { VIP, function(actor, pos, kind)
 	local made = spawnModel(actor, kind, pos, Vector3.yAxis)
 	return made and ("Spawned: %s"):format(made.Name) or ("No prop %s in any pack"):format(kind)
 end }
+-- Every NPC put down where you aim (Lobby > Bots).
+WORLD.bringbots = { ADMIN, function(_, pos)
+	local okL, list = pcall(Glacier.NPCs)
+	local n = 0
+	for _, info in ipairs(okL and list or {}) do
+		local off = Vector3.new(math.random(-8, 8), 0, math.random(-8, 8))
+		local okT, moved = pcall(Glacier.TeleportNPC, info.model, pos + off)
+		if okT and moved then n += 1 end
+	end
+	return ("%d NPCs brought"):format(n)
+end }
+-- A CARE PACKAGE: a crate falls where you aim, a gun lying on it.
+WORLD.carepackage = { VIP, function(actor, pos)
+	local crate = spawnModel(actor, "crate", pos + Vector3.new(0, 40, 0), Vector3.yAxis)
+	if crate then
+		for _, d in ipairs(crate:IsA("BasePart") and { crate } or crate:GetDescendants()) do
+			if d:IsA("BasePart") then d.Anchored = false end
+		end
+	end
+	local okN, names = pcall(Glacier.WeaponNames, "weapons")
+	local guns = {}
+	for _, n in ipairs(okN and names or {}) do
+		if gunLike(n) then table.insert(guns, n) end
+	end
+	local drops = Registry.Drops
+	if #guns > 0 and drops and drops.Spawn then
+		task.delay(1.6, function()
+			pcall(drops.Spawn, guns[math.random(1, #guns)], pos + Vector3.new(0, 6, 0))
+		end)
+	end
+	return "Care package inbound"
+end }
 WORLD.clearbuilds = { VIP, function()
 	return ("Deleted %d spawned things"):format(clearBuilds())
 end }
@@ -1056,7 +1192,7 @@ end }
 
 local bulletAt = {}   -- [player] = os.clock() of the last one acted on
 local BULLET_GAP = { explosive = 0.08, rocket = 0.2, nuke = 0.8, molotov = 0.3, lightning = 0.2, magic = 0.05,
-	teleport = 0.3, delete = 0.1, model = 0.2, gravity = 0.05, npc = 0.5 }
+	teleport = 0.3, delete = 0.1, model = 0.2, gravity = 0.05, npc = 0.5, quake = 0.35 }
 
 local BULLETS = {
 	explosive = function(p, at, normal)
@@ -1114,6 +1250,17 @@ local BULLETS = {
 	npc = function(p, at, normal)
 		local kind = p:GetAttribute("BulletNPC") or firstKind()
 		if kind then pcall(Glacier.SpawnNPC, kind, CFrame.new(at + normal * 3)) end
+	end,
+	-- The ground shakes for everyone near where it lands (harder nearer).
+	quake = function(_, at)
+		fx("blood", at)
+		for _, other in ipairs(Players:GetPlayers()) do
+			local pos = positionOf(other)
+			local d = pos and (pos - at).Magnitude
+			if d and d < 90 then
+				ModMenuAction:FireClient(other, "shake", math.clamp(4 * (1 - d / 90), 0.6, 4))
+			end
+		end
 	end,
 }
 
@@ -1281,6 +1428,14 @@ ModMenuAction.OnServerEvent:Connect(function(plr, action, a, b, c)
 	elseif action == "self" and type(a) == "string" then
 		local message = setSelf(plr, a, b)
 		if message then tell(plr, message) end
+
+	elseif action == "give" and type(a) == "string" and #a <= 80 then
+		-- Into your hands, swapping the gun you hold (swapIn).
+		if levelOf(plr) < VERIFIED then return tell(plr, "That needs Verified.", true) end
+		local ok, what = swapIn(plr, a)
+		-- b: upgraded, as the weapon lab's upgrade mod makes it.
+		if ok and b == true then Config.Exec(("wedit_mod upgrade on %s"):format(a), ctxFor(plr)) end
+		tell(plr, ok and ("Given: %s%s"):format(what, b == true and " (upgraded)" or "") or what, not ok)
 
 	elseif action == "do" and type(a) == "string" then
 		local op = DO[a]

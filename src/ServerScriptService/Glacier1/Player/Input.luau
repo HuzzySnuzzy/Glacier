@@ -481,6 +481,13 @@ end
 -- For what switches the hands itself (Throwables' quick throw).
 Input.SelectSlot = selectSlot
 
+-- A DIVE CAN START: on, sprinting along the ground, not already down.
+-- (Physics makes it, off State.diveRequested; Config sv_dive.)
+local function diveReady()
+	return Config.sv_dive ~= false and State.isSprinting == true and State.isGrounded == true
+		and not State.isDiving and not State.isProne and not State.isDowned and not State.onLadder
+end
+
 local function applyPressInner(name)
 	if name == "+jump" then
 		State.spaceHeld = true
@@ -488,14 +495,24 @@ local function applyPressInner(name)
 
 	elseif name == "+duck" then
 		if State.isDiving then return end
+		local dive = diveReady()
 		-- A CONTROLLER'S CROUCH (B / Circle), as console shooters have it: a
 		-- tap crouches (or stands, or from prone, crouches), held a moment
-		-- it goes prone (Physics, mv_proneHoldTime).
+		-- it goes prone (Physics, mv_proneHoldTime) -- or, sprinting, dives
+		-- (mv_diveHoldTime).
 		-- (And a touch screen's CROUCH button, the same way.)
 		if string.find(tostring(UserInputService:GetLastInputType()), "Gamepad", 1, true) or Touch.InUse() then
 			State.padDuckHeld = true
 			State.padDuckAt = State.gameTime or 0
 			State.padDuckProned = false
+			State.padDuckDive = dive
+			return
+		end
+		-- SPRINTING, the crouch waits: held mv_diveHoldTime it dives, let go
+		-- sooner it is an ordinary crouch tap (Physics, and the release below).
+		if dive then
+			State.diveHeld = true
+			State.diveHeldAt = State.gameTime or 0
 			return
 		end
 		State.cIsHeld = true
@@ -533,22 +550,19 @@ local function applyPressInner(name)
 
 	elseif name == "prone" then
 		if not Config.mv_canProne then return end
+		-- Prone while sprinting is a dive, as Call of Duty has it.
+		if diveReady() then
+			State.diveRequested = true
+			return
+		end
 		State.isProne = not State.isProne
 		if State.isProne then State.isCrouching = false end
 
 	elseif name == "dive" then
-		if not Config.mv_canDive then return end
-		if State.isDiving or not State.isGrounded then return end
-		State.isDiving = true
-		local dir = State.wishDir
-		if dir.Magnitude < 0.1 then
-			dir = CFrame.Angles(0, math.rad(State.cameraX or 0), 0).LookVector
-		end
-		-- The one place Input writes velocity, which the header above says it
-		-- shouldn't. Left as-is to avoid changing dive behaviour in a binding
-		-- rewrite; it belongs in Physics behind a State.diveRequested flag.
-		State.velocity = (dir * Config.mv_diveForceForward)
-			+ Vector3.new(0, Config.mv_diveForceUp, 0)
+		-- Its own key, for those who want one: any time you are on your feet
+		-- on the ground (Physics checks again, and makes it).
+		if Config.sv_dive == false or State.isDiving or not State.isGrounded or State.isProne or State.isDowned then return end
+		State.diveRequested = true
 
 	elseif name == "+attack" then
 		State.triggerDown = true
@@ -638,6 +652,20 @@ local function applyRelease(name)
 		State.spaceHeld = false
 
 	elseif name == "+duck" then
+		-- Let go before the dive: the crouch tap it would have been. Held,
+		-- it crouches until let go; toggled, it toggles.
+		if State.diveHeld then
+			State.diveHeld = false
+			if not Config.mv_crouchHold then
+				State.isCrouching = not State.isCrouching
+				if State.isCrouching then State.isProne = false end
+			end
+			return
+		end
+		if State.diveSwallow then
+			State.diveSwallow = false
+			return
+		end
 		if State.padDuckHeld then
 			State.padDuckHeld = false
 			if not State.padDuckProned then
@@ -1981,7 +2009,8 @@ function Input.UpdateWishDir()
 	-- freezetime set through the other did nothing.
 	local frozen = plr:GetAttribute("Frozen") or Config.mp_frozen
 
-	if frozen or modalActive or State.isDiving then
+	-- (State.menuFreeze: the mod menu open with Freeze Controls When Open.)
+	if frozen or modalActive or State.isDiving or State.menuFreeze then
 		State.wishDir = Vector3.zero
 		-- Was omitted on the frozen path, so a freezetime jump fed ABH the
 		-- last held direction.

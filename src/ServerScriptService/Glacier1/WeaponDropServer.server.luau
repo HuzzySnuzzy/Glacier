@@ -326,9 +326,10 @@ local function isMelee(item)
 	return type(stats) == "table" and stats.slot == "melee"
 end
 
--- Returns ok, pickup | reason.
-local function dropSlot(plr, slot, carried)
-	if not Config.Get("sv_dropWeapons") then return false, "dropping is disabled" end
+-- Returns ok, pickup | reason. `force` (the mod menu's Drop): past the
+-- mode's sv_dropWeapons and sv_dropMelee.
+local function dropSlot(plr, slot, carried, force)
+	if not force and not Config.Get("sv_dropWeapons") then return false, "dropping is disabled" end
 	if not Glacier.IsAlive(plr) then return false, "you're not alive" end
 
 	if type(slot) == "string" and not Inventory.SlotIndex(slot) then
@@ -340,7 +341,7 @@ local function dropSlot(plr, slot, carried)
 	local item = Glacier.GetSlot(plr, slot)
 	if not item then return false, "that slot is empty" end
 
-	if isMelee(item) and not Config.Get("sv_dropMelee") then
+	if isMelee(item) and not force and not Config.Get("sv_dropMelee") then
 		return false, "you can't drop your knife"
 	end
 
@@ -685,6 +686,11 @@ Registry.Drops = {
 	end,
 	Count = pickupCount,
 	OnDeath = dropOnDeath,
+	-- A slot of theirs thrown down (the held one when nil). force: even
+	-- where the mode turns dropping off (the mod menu). ok, pickup | why.
+	Drop = function(plr, slot, force)
+		return dropSlot(plr, slot, nil, force == true)
+	end,
 	Clear = function()
 		for object in pairs(pickups) do destroyPickup(object) end
 	end,

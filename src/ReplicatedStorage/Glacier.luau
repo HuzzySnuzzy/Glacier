@@ -851,6 +851,16 @@ function Glacier.NPCStranded(model) return npcs("NPCStranded").Stranded(model) e
 -- A CLIMB: the NPC over to `to`, by way of `via` (up onto a sill), whatever
 -- is in the way, in about `seconds` -- a zombie in through its window.
 function Glacier.VaultNPC(model, to, via, seconds) return npcs("VaultNPC").Vault(model, to, via, seconds) end
+-- STUNNED: an NPC stands where it is for `seconds`, moving, turning and
+-- attacking nothing (a longer stun wins). 0 or false lets it go at once.
+function Glacier.StunNPC(model, seconds)
+	local api = npcs("StunNPC")
+	if not seconds or seconds == 0 then return api.Unstun(model) end
+	return api.Stun(model, seconds)
+end
+-- PUT DOWN at `where` (a Vector3, its feet), out of any wall, its route
+-- forgotten: a mod menu's "bring them here".
+function Glacier.TeleportNPC(model, where) return npcs("TeleportNPC").Teleport(model, where) end
 
 -- VEHICLES (VehicleServer). SpawnVehicle puts one down: a VehicleDefs class
 -- or a model's name in ReplicatedStorage.Vehicles ("Car"), at a CFrame on
@@ -1792,7 +1802,10 @@ function Glacier.WeaponNames(filter)
 	local registry = resolve("WeaponRegistry")
 	local out = {}
 	for class, stats in pairs(registry.All()) do
-		if filter ~= "weapons" or isWeapon(registry, class, stats) then
+		-- "weapons" is what a player is handed (random, give-all): never the
+		-- empty-hands placeholder or a hidden dev gun (ItemRegistry.Hidden).
+		if filter ~= "weapons" or (isWeapon(registry, class, stats)
+			and not (registry.Hidden and registry.Hidden(class))) then
 			table.insert(out, class)
 		end
 	end

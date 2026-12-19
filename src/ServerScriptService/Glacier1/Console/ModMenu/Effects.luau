@@ -35,6 +35,7 @@ return function(ctx)
 
 	local Mods = {
 		unfair = false, aimAt = "Head", autoShoot = false, adsOnly = true,
+		visibleCheck = true, trickshot = false,
 		wallhack = false, espBoxes = false, espNames = false,
 		showFps = false, showCoords = false, vision = "default", proMod = false,
 		ufo = false,
@@ -157,6 +158,8 @@ return function(ctx)
 		if not (given or Mods.unfair) or not allowed() or State.wheelOpen then return releaseTrigger() end
 		if not State.currentWeaponStats then return releaseTrigger() end
 		if not Mods.unfair and Mods.adsOnly and not Input.IsDown("+attack2") then return releaseTrigger() end
+		-- Trickshot: only with your feet off the ground.
+		if Mods.trickshot and State.isGrounded then return releaseTrigger() end
 		local cam = Workspace.CurrentCamera
 		if not cam then return end
 		local from = cam.CFrame.Position
@@ -169,7 +172,10 @@ return function(ctx)
 				local dist = d.Magnitude
 				if dist > 1 and dist < (Mods.unfair and 3000 or 600) then
 					local angle = math.acos(math.clamp(look:Dot(d.Unit), -1, 1))
-					local ok = Mods.unfair or (angle < math.rad(30) and canSee(from, part, t.root or t.model))
+					-- Visible Check (on): only what can be seen; off, it locks
+					-- through walls too. (The unfair one always does.)
+					local ok = Mods.unfair or (angle < math.rad(30)
+						and (Mods.visibleCheck == false or canSee(from, part, t.root or t.model)))
 					local score = Mods.unfair and dist or angle
 					if ok and score < bestScore then best, bestScore = part, score end
 				end

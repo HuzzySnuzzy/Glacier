@@ -328,6 +328,12 @@ target it searches where they were last seen for `memory` seconds.
   body leans over the sill, hands on it, a knee comes up, the legs go over
   and it drops down the far side -- as big a climb as the sill is high.
   A crawler just slides over.
+- `Glacier.StunNPC(model, seconds)` stands it still for `seconds`: no
+  moving, turning or attacking (a longer stun wins); `0` lets it go at
+  once. The mod menu's Freeze Bots and Zombies' Freeze Zombies stun for
+  good and let go with `0`.
+- `Glacier.TeleportNPC(model, where)` puts it down at `where` (its feet),
+  out of any wall, its route forgotten.
 - `Glacier.RiseNPC(model, depth, seconds)` brings it up out of the ground
   where it stands: it starts `depth` studs (5.5) under the floor and is
   lifted to it over `seconds` (1.8), posed clawing its way out (the `Rise`

@@ -442,7 +442,8 @@ local function gunList()
 	end
 	for class, s in pairs(ItemRegistry.All()) do
 		if type(s) == "table" and type(s.fireRate) == "number" and s.slot ~= "melee"
-			and type(s.throwable) ~= "table" and s.derivedFrom == nil and s.attachBase == nil then
+			and type(s.throwable) ~= "table" and s.derivedFrom == nil and s.attachBase == nil
+			and not ItemRegistry.Hidden(class) then
 			if camos or next(Gunsmith.SlotsFor(class)) ~= nil then
 				table.insert(out, { class = class, name = type(s.name) == "string" and s.name ~= "" and s.name or class,
 					sort = sortOf(s) })

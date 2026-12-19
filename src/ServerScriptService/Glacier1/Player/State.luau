@@ -63,6 +63,11 @@ return {
 	padDuckHeld = false,     -- a controller's crouch is down (Input); held long enough it goes prone
 	padDuckAt = 0,
 	padDuckProned = false,
+	padDuckDive = false,     -- ...pressed while sprinting: held mv_diveHoldTime it dives instead
+	diveHeld = false,        -- a keyboard crouch pressed while sprinting, waiting to see if it is a dive (Input, Physics)
+	diveHeldAt = 0,
+	diveRequested = false,   -- Physics makes the dive on its next tick (Config sv_dive)
+	diveSwallow = false,     -- the crouch that dived: its release does nothing (you stay prone)
 	isGrounded = false,
 	isJumping = false,
 	jumpStartTime = -1e9,   -- gameTime of the last jump; Visuals holds the jump pose 0.31 s from it

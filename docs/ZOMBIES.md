@@ -1157,7 +1157,12 @@ NPCs tab.
 ## Cheats
 
 The pack's own commands (its `Commands` module), with `sv_cheats 1`, and as
-a **Zombies Menu** page in the mod menu (VIP and up):
+the **Zombies Mods** page in the mod menu, right after Main Mods (VIP and
+up): Points, Perks, Power-Ups, Round Editor, Zombie Options (kill, freeze,
+bring to your crosshair, no more spawns, headless, all walk / run / sprint,
+a zombies-left counter), Mystery Crate (never moves, move now, price), Map
+Options (power, doors, boards, upgrade the gun you hold, easter egg) and
+Revive / Down. The switches go off for each new game.
 
 | Command | |
 |---|---|
@@ -1171,6 +1176,26 @@ a **Zombies Menu** page in the mod menu (VIP and up):
 | `zombies_egg` | the easter egg's step under way, done |
 | `zombies_powerup <kind> [player]` | a power-up at your feet: fullreload, onehit, doublepay, blast, boardsup, bargain |
 | `zombies_crate` | the Mystery Crate moves on now |
+| `zombies_setpoints <n\|start\|max> [player]` | points set outright (start: the starting points) |
+| `zombies_perksoff [player]` | every perk taken away |
+| `zombies_perklimit [on\|off]` | no perk limit (or the usual again) |
+| `zombies_roundby <n>` | the round so many on, or back (`-1`) |
+| `zombies_killall` | every zombie on the map dead; the round goes on |
+| `zombies_freeze [on\|off]` | every zombie stands still until let go, and every one that comes |
+| `zombies_bring <x> <y> <z>` | every zombie put down at a point (the menu: where you aim) |
+| `zombies_spawns [on\|off]` | no more zombies come until it is on again |
+| `zombies_headless [on\|off]` | zombies' heads hidden (still there to be shot) |
+| `zombies_speed <walk\|run\|sprint\|round>` | every zombie from now walks, runs or sprints |
+| `zombies_cratestay [on\|off]` | the Mystery Crate never moves on by itself |
+| `zombies_crateprice <n>` | what the Mystery Crate costs |
+| `zombies_upgrade [player]` | the gun in their hands upgraded, as the Upgrader would |
+| `zombies_revive [player\|all]` | back on their feet |
+| `zombies_down [player]` | down, as if the last hit landed |
+| `zombies_blood [seconds] [player]` | no zombie goes for them a while (30) |
+
+The Mystery Crate never rolls the empty-hands placeholder "Non" from the
+early builds, nor any weapon module with `hidden = true`
+(`ItemRegistry.Hidden`); neither does the mod menu's Random Weapon.
 
 ## Not here
 

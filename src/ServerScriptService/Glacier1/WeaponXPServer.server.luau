@@ -253,6 +253,35 @@ Config.Command("weapon_xp_give", {
 	end,
 })
 
+Config.Command("weapon_xp_max", {
+	args = { "string?" },
+	flag = FCVAR.REPLICATED + FCVAR.CHEAT,
+	help = "the top level, everything it unlocks unlocked: the gun in your hands, one you name, or all",
+	run = function(ctx, which)
+		local plr = ctx.player
+		if not plr then return false, "players only" end
+		local top = WeaponXP.TotalFor(WeaponXP.Settings().maxLevel)
+		if which and string.lower(which) == "all" then
+			local n = 0
+			for class, s in pairs(ItemRegistry.All()) do
+				if type(s) == "table" and type(s.fireRate) == "number" and s.slot ~= "melee"
+					and s.derivedFrom == nil and s.attachBase == nil and not ItemRegistry.Hidden(class) then
+					if API.Get(plr, class) < top then API.Set(plr, class, top) end
+					n += 1
+				end
+			end
+			sendAll(plr)
+			reply(ctx, ("%d guns at the top level"):format(n))
+			return true
+		end
+		local gun = which and gunOf(which) or heldGun(plr)
+		if not gun then return false, "hold a gun, or name one (or all)" end
+		API.Set(plr, gun, top)
+		reply(ctx, describe(plr, gun))
+		return true
+	end,
+})
+
 Config.Command("weapon_xp_reset", {
 	args = { "string?" },
 	flag = FCVAR.REPLICATED + FCVAR.CHEAT,

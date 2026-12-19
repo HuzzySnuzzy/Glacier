@@ -13,7 +13,7 @@ just picking the other one up.
 | RT | fire (`+attack`) | throttle (by trigger travel) |
 | LT | aim / alt fire (`+attack2`) | brake (by trigger travel) |
 | A | jump | handbrake |
-| B | crouch (**hold**: prone) | |
+| B | crouch (**hold**: prone; **sprinting, hold**: dive) | |
 | X | **tap** reload, **hold** use (pick up, open, buy) | get out |
 | Y | last weapon | get out |
 | RB | throw a grenade (hold to cook) | |

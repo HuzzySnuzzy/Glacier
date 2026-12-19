@@ -21,6 +21,7 @@ return function(ctx)
 
 
 	local Pages = {}
+	local savedPosition = nil   -- Save / Load Position (Main Mods, Teleport Menu)
 
 	local function me(name) return plr:GetAttribute(name) == true end
 	local function selfFlag(label, attribute)
@@ -105,10 +106,7 @@ return function(ctx)
 			end),
 			selfFlag("Infinite Ammo", "InfiniteAmmo"),
 			selfFlag("Unlimited Reserve", "InfiniteReserve"),
-			selfFlag("Infinite Grenades", "InfiniteGrenades"),
-			selfFlag("No Recoil", "NoRecoil"),
-			selfFlag("No Spread", "NoSpread"),
-			selfFlag("Rapid Fire", "RapidFire"),
+			selfFlag("Infinite Equipment", "InfiniteGrenades"),
 			toggle("No Clip", function() return State.noclip == true end, function(on)
 				exec("noclip")
 				say("No Clip", on)
@@ -124,18 +122,33 @@ return function(ctx)
 					feed(("Hold %s to fly"):format(#names > 0 and table.concat(names, " / ") or "the grenade key"))
 				end
 			end),
-			selfFlag("Invisible", "Invisible"),
-			selfScale("Super Speed", "ModSpeed", times({ 1, 2, 5, 10 })),
-			selfScale("Super Jump", "JumpScale", times({ 1, 2, 4, 8 })),
-			selfScale("Gravity", "GravityScale", GRAVITIES),
+			selfFlag("Invisibility", "Invisible"),
 			toggle("Third Person", function() return State.isThirdPerson == true end, function(on)
 				State.isThirdPerson = on
 				say("Third Person", on)
 			end),
-			choice("FOV Editor", FOVS, function() return cvarNumber("fov", 80) end, function(v)
-				Config.Set("fov", v)
-				say(("FOV: %d"):format(v))
+			selfScale("Speed", "ModSpeed", times({ 1, 2, 5, 10 })),
+			selfScale("Super Jump", "JumpScale", times({ 1, 2, 4, 8 })),
+			selfFlag("No Recoil", "NoRecoil"),
+			selfFlag("No Spread", "NoSpread"),
+			selfFlag("Rapid Fire", "RapidFire"),
+			selfFlag("Auto Reload", "AutoReload"),
+			selfFlag("Auto Drop Shot", "AutoProne"),
+			action("Clone Yourself", function() server("do", "clone") end),
+			action("Dead Clone", function() server("do", "deadclone") end),
+			action("Save Position", function()
+				savedPosition = positionOf(plr)
+				say(savedPosition and "Position saved" or "No body to save the position of")
 			end),
+			action("Load Position", function()
+				if savedPosition then
+					setpos(savedPosition)
+					say("Position loaded")
+				else
+					say("Nothing saved yet")
+				end
+			end),
+			selfScale("Gravity", "GravityScale", GRAVITIES),
 			selfFlag("Unlimited Stamina", "NoStamina"),
 			selfFlag("Auto Revive", "AutoRevive"),
 			localFlag("Show Coordinates", "showCoords"),
@@ -146,8 +159,6 @@ return function(ctx)
 			end),
 			action("Heal", function() exec("heal") say("Healed") end),
 			action("Ragdoll", function() exec("ragdoll") say("Ragdolled") end),
-			action("Clone Yourself", function() server("do", "clone") end),
-			action("Dead Clone", function() server("do", "deadclone") end),
 			action("Respawn", function() exec("respawn") say("Respawned") end),
 			action("Suicide", function() exec("kill") say("Goodbye") end),
 		} }
@@ -158,7 +169,7 @@ return function(ctx)
 	--=====================================================================
 
 	function Pages.aimbot()
-		return { title = "Aimbot Menu", items = {
+		return { title = "Aimbot", items = {
 			selfFlag("Aimbot", "Aimbot"),
 			localFlag("Unfair Aimbot", "unfair"),
 			choice("Aim Target", { { label = "Head", value = "Head" }, { label = "Chest", value = "Chest" }, { label = "Feet", value = "Feet" } },
@@ -166,11 +177,10 @@ return function(ctx)
 					Mods.aimAt = v
 					say(("Aiming at: %s"):format(v))
 				end),
+			localFlag("Required ADS", "adsOnly"),
 			localFlag("Auto Shoot", "autoShoot"),
-			localFlag("Required Aim (ADS only)", "adsOnly"),
-			localFlag("Wallhack", "wallhack"),
-			localFlag("ESP Boxes", "espBoxes"),
-			localFlag("ESP Names", "espNames"),
+			localFlag("Visible Check", "visibleCheck"),
+			localFlag("Trickshot Aimbot (in the air)", "trickshot"),
 		} }
 	end
 
@@ -200,11 +210,17 @@ return function(ctx)
 		return groups, order
 	end
 
-	local function giveFrom(title, entries)
+	-- Weapons swap the gun in your hands (the server's "give"); items go
+	-- where a console give puts them.
+	local function giveFrom(title, entries, asItem)
 		return function()
 			return list(title, entries, function(e)
-				exec("give " .. e.class)
-				say(("Given: %s"):format(e.label))
+				if asItem then
+					exec("give " .. e.class)
+					say(("Given: %s"):format(e.label))
+				else
+					server("give", e.class)
+				end
 			end, "Nothing to give")
 		end
 	end
@@ -351,14 +367,57 @@ return function(ctx)
 		return { title = "Attachments", items = items }
 	end
 
+	-- SPECIALS (special = true in a module: the crate's wonder weapons) and
+	-- every gun as it comes UPGRADED (given, then the weapon lab's upgrade).
+	local function specials()
+		local out = {}
+		for class, st in pairs(ItemRegistry.All()) do
+			if type(st) == "table" and st.special == true and not (ItemRegistry.Hidden and ItemRegistry.Hidden(class)) then
+				local shown = (type(st.name) == "string" and st.name ~= "") and st.name or class
+				table.insert(out, { class = class, label = shown })
+			end
+		end
+		table.sort(out, function(a, b) return string.lower(a.label) < string.lower(b.label) end)
+		return out
+	end
+
+	function Pages.upgradedWeapons()
+		local groups, order = weaponGroups()
+		local items = {}
+		for _, name in ipairs(order) do
+			local entries = groups[name]
+			table.insert(items, { kind = "sub", label = name, current = function() return tostring(#entries) end,
+				page = function()
+					return list(name .. " (Upgraded)", entries, function(e) server("give", e.class, true) end, "Nothing to give")
+				end })
+		end
+		if #items == 0 then table.insert(items, action("No weapons", function() end)) end
+		return { title = "Upgraded Weapons", items = items }
+	end
+
 	function Pages.weapons()
-		return { title = "Weapons Menu", items = {
-			sub("Give Weapon", Pages.giveWeapons),
+		local items = {}
+		-- The classes first, each its own page (Rifles, SMGs, Pistols...).
+		local groups, order = weaponGroups()
+		for _, name in ipairs(order) do
+			table.insert(items, { kind = "sub", label = name, page = giveFrom(name, groups[name]),
+				current = function() return tostring(#groups[name]) end })
+		end
+		local more = {
+			sub("Specials / Wonder Weapons", function()
+				return list("Specials / Wonder Weapons", specials(), function(e) server("give", e.class) end,
+					"No special weapons here yet")
+			end),
+			sub("Upgraded Weapons", Pages.upgradedWeapons),
 			sub("Camos", Pages.camos),
 			sub("Attachments", Pages.attachments),
+			action("Drop Current Weapon", function() server("do", "drop") end),
+			action("Take All Weapons", function() exec("noweapons") say("Weapons taken") end),
+			action("Random Weapon", function() server("do", "random") end),
+			action("Give All Weapons", function() server("do", "giveall") end),
 			sub("Give Item", function()
-				local _, items = givables()
-				return giveFrom("Give Item", items)()
+				local _, its = givables()
+				return giveFrom("Give Item", its, true)()
 			end),
 			sub("Equipment", Pages.grenades),
 			action("Pack-a-Punch Current Weapon", function()
@@ -367,21 +426,50 @@ return function(ctx)
 				say("Weapon upgraded")
 			end),
 			action("Upgrade All Weapons", upgradeAll),
-			sub("Weapon Mods", Pages.mods),
 			action("Death Machine", function()
 				if not heldClass() then return say("Hold a weapon first") end
 				exec("wedit_mod minigun on")
 				if not me("InfiniteAmmo") then server("self", "InfiniteAmmo", true) end
 				say("Death Machine", true)
 			end),
-			action("Give Random Weapon", function() server("do", "random") end),
-			action("Give All Weapons", function() server("do", "giveall") end),
-			action("Take All Weapons", function() exec("noweapons") say("Weapons taken") end),
-			action("Drop Current Weapon", function() exec("dropweapon") say("Dropped") end),
+			sub("Weapon Mods", Pages.mods),
 			action("Refill Ammo", function() exec("give_ammo all") say("Max Ammo") end),
 			action("Open Weapon Lab", function()
 				menu.close()
 				exec("wedit")
+			end),
+		}
+		for _, item in ipairs(more) do table.insert(items, item) end
+		return { title = "Weapons", items = items }
+	end
+
+	--=====================================================================
+	-- MULTIPLAYER MODS
+	--=====================================================================
+	-- What there is of the classic multiplayer page here: trickshots and
+	-- your guns' levels (WeaponXP). (No killstreaks: the engine has none.)
+
+	function Pages.multiplayer()
+		return { title = "Multiplayer Mods", items = {
+			sub("Trickshot Options", function()
+				return { title = "Trickshot Options", items = {
+					localFlag("Trickshot Aimbot (in the air)", "trickshot"),
+					action("Platform Spawner", function() server("do", "platform") end),
+					localFlag("Visible Check", "visibleCheck"),
+					action("Save Bot Position (yours)", function()
+						savedPosition = positionOf(plr)
+						say(savedPosition and "Position saved" or "No body to save the position of")
+					end),
+					action("Bots to Crosshair", atCrosshair("bringbots")),
+				} }
+			end),
+			sub("Stats / Weapon Levels", function()
+				return { title = "Stats / Weapon Levels", items = {
+					action("Max Held Weapon Level", function() exec("weapon_xp_max") end),
+					action("Unlock All (every gun maxed)", function() exec("weapon_xp_max all") end),
+					action("Reset Held Weapon Level", function() exec("weapon_xp_reset") end),
+					action("Reset All Weapon Levels", function() exec("weapon_xp_reset all") end),
+				} }
 			end),
 		} }
 	end
@@ -394,7 +482,8 @@ return function(ctx)
 		{ "normal", "Normal Bullets" }, { "explosive", "Explosive Bullets" }, { "rocket", "Rocket Bullets" },
 		{ "nuke", "Nuke Gun" }, { "molotov", "Molotov Bullets" }, { "lightning", "Lightning Bullets" },
 		{ "magic", "Magic Bullets" }, { "teleport", "Teleport Gun" }, { "delete", "Delete Gun" },
-		{ "model", "Spawn Model Gun" }, { "gravity", "Gravity Gun" }, { "npc", "NPC Spawn Gun" },
+		{ "model", "Spawn Object Gun" }, { "gravity", "Gravity Gun" }, { "npc", "NPC Spawn Gun" },
+		{ "quake", "Earthquake Gun" },
 	}
 	local MODELS = { "crate", "barrel", "wall", "ramp", "tower", "platform", "ball" }
 
@@ -493,7 +582,7 @@ return function(ctx)
 			table.insert(items, choice("NPC Gun Spawns", kinds, function() return plr:GetAttribute("BulletNPC") or kinds[1].value end,
 				function(v) server("self", "BulletNPC", v) end))
 		end
-		return { title = "Bullets Menu", items = items }
+		return { title = "Bullets / Projectiles", items = items }
 	end
 
 	--=====================================================================
@@ -585,6 +674,10 @@ return function(ctx)
 			end),
 			sub("Spawn NPC", Pages.spawnNPC),
 			sub("Ride a Vehicle", Pages.vehicles),
+			action("Care Package at Crosshair", atCrosshair("carepackage")),
+			action("AI Ignores You (30s)", function() server("do", "aiblood") end),
+			sub("Model Menu", Pages.models),
+			sub("Sounds Menu", Pages.sounds),
 		} }
 	end
 
@@ -614,8 +707,6 @@ return function(ctx)
 	--=====================================================================
 	-- 7. TELEPORT
 	--=====================================================================
-
-	local savedPosition = nil
 
 	function Pages.teleportPlayers()
 		local entries = {}
@@ -706,11 +797,32 @@ return function(ctx)
 					say(("Vision: %s"):format(VISIONS[id].label))
 				end })
 		end
-		table.insert(items, toggle("Pro Mod (no sway / bob)", function() return Mods.proMod end, function(on)
-			setProMod(on)
-			say("Pro Mod", on)
-		end))
-		return { title = "Visions Menu", items = items }
+		return { title = "Visions", items = items }
+	end
+
+	-- VISUALS: how the screen looks -- visions, the field of view, seeing
+	-- through walls, the HUD, and text you put up for everyone.
+	function Pages.visualsMenu()
+		return { title = "Visuals", items = {
+			{ kind = "sub", label = "Visions", page = Pages.visions,
+				current = function() return VISIONS[Mods.vision] and VISIONS[Mods.vision].label or "Default" end },
+			choice("FOV Slider", FOVS, function() return cvarNumber("fov", 80) end, function(v)
+				Config.Set("fov", v)
+				say(("FOV: %d"):format(v))
+			end),
+			localFlag("ESP / Wallhack", "wallhack"),
+			localFlag("ESP Boxes", "espBoxes"),
+			localFlag("ESP Names", "espNames"),
+			toggle("Hide HUD", function() return Config.Get("cl_hud") == false end, function(on)
+				Config.Set("cl_hud", not on)
+				say("Hide HUD", on)
+			end),
+			toggle("Pro Mod (no sway / bob)", function() return Mods.proMod end, function(on)
+				setProMod(on)
+				say("Pro Mod", on)
+			end),
+			sub("Text Spawner", Pages.messages),
+		} }
 	end
 
 	--=====================================================================
@@ -742,7 +854,7 @@ return function(ctx)
 	end
 
 	function Pages.messages()
-		return { title = "Message Menu", items = {
+		return { title = "Text Spawner", items = {
 			sub("Typewriter Text", presetPage("Typewriter Text", "typewriter")),
 			sub("Print Message to All", presetPage("Print to All", "print")),
 			action("Flashing Welcome Message", function()
@@ -873,6 +985,7 @@ return function(ctx)
 				action("Respawn", function() onPlayer(p, "respawn") end),
 				action("Kill Player", function() onPlayer(p, "kill") end),
 				action("Blow Them Up", function() onPlayer(p, "explode") end),
+				action("Drop Their Weapon", function() onPlayer(p, "drop") end),
 				action("Take Weapons", function() onPlayer(p, "strip") end),
 				toggle("Make Them Invisible", function() return p:GetAttribute("Invisible") == true end,
 					function() onPlayer(p, "invisible") end),
@@ -901,6 +1014,9 @@ return function(ctx)
 			if (a == plr) ~= (b == plr) then return a == plr end
 			return levelOf(a) > levelOf(b)
 		end)
+		if myLevel() >= ADMIN then
+			table.insert(items, sub("All Players", Pages.allPlayers))
+		end
 		for _, p in ipairs(everyone) do
 			table.insert(items, { kind = "sub", label = p == plr and (p.DisplayName .. "  (You)") or p.DisplayName,
 				page = Pages.playerPage(p), current = function() return LEVEL_NAMES[levelOf(p)] end })
@@ -991,6 +1107,20 @@ return function(ctx)
 					say(("Lighting: %s"):format(e.label))
 				end, "No lighting presets known")
 			end),
+			sub("Change Gamemode", Pages.gamemodes),
+			sub("Bots", function()
+				return { title = "Bots", items = {
+					sub("Spawn Bot", Pages.spawnNPC),
+					action("Kick All Bots", function() exec("npc_clear") say("Every bot removed") end),
+					toggle("Freeze Bots", function() return Workspace:GetAttribute("ModMenuBotsFrozen") == true end,
+						function() server("do", "freezebots") end),
+					action("Bots to Crosshair", atCrosshair("bringbots")),
+					toggle("AI Ignores All Players", function() return Config.ai_ignoreplayers == true end,
+						function() server("do", "aiignore") end),
+					toggle("Show AI Routes", function() return Config.ai_showpaths == true end,
+						function() server("do", "aipaths") end),
+				} }
+			end),
 			action("Clear Dropped Weapons", function() exec("cleardrops") say("Drops cleared") end),
 			action("Delete All Spawned Models", function() server("world", "clearbuilds") end),
 			action("Respawn Everyone", function() exec("respawn all") say("Everyone respawned") end),
@@ -1019,7 +1149,11 @@ return function(ctx)
 	end
 
 	local CUSTOM_KEYS = { "cl_modmenu_theme", "cl_modmenu_bar", "cl_modmenu_bg", "cl_modmenu_title", "cl_modmenu_text",
-		"cl_modmenu_side", "cl_modmenu_alpha", "cl_modmenu_anim", "cl_modmenu_sounds", "cl_modmenu_hints" }
+		"cl_modmenu_side", "cl_modmenu_alpha", "cl_modmenu_anim", "cl_modmenu_sounds", "cl_modmenu_hints",
+		"cl_modmenu_freeze", "cl_modmenu_scroll" }
+	local SCROLL_SPEEDS = {
+		{ label = "Slow", value = 0.12 }, { label = "Normal", value = 0.07 }, { label = "Fast", value = 0.04 },
+	}
 
 	function Pages.settings()
 		local function colours(label, key, withTheme)
@@ -1035,7 +1169,7 @@ return function(ctx)
 		for _, a in ipairs({ 0, 0.15, 0.28, 0.45, 0.6, 0.75 }) do
 			table.insert(alphas, { label = ("%d%%"):format(math.floor((1 - a) * 100 + 0.5)), value = a })
 		end
-		return { title = "Menu Customization", items = {
+		return { title = "Menu Settings", items = {
 			choice("Menu Theme", optionsOf(THEME_ORDER), function() return Config.Get("cl_modmenu_theme") end, function(v)
 				Config.Set("cl_modmenu_theme", v)
 			end),
@@ -1054,13 +1188,19 @@ return function(ctx)
 			toggle("Menu Animations", function() return Config.Get("cl_modmenu_anim") ~= false end, function(on)
 				Config.Set("cl_modmenu_anim", on)
 			end),
-			toggle("Scroll Sounds", function() return Config.Get("cl_modmenu_sounds") ~= false end, function(on)
-				Config.Set("cl_modmenu_sounds", on)
+			choice("Scroll Speed", SCROLL_SPEEDS, function() return cvarNumber("cl_modmenu_scroll", 0.07) end, function(v)
+				Config.Set("cl_modmenu_scroll", v)
 			end),
-			toggle("Instructions HUD", function() return Config.Get("cl_modmenu_hints") ~= false end, function(on)
+			toggle("Toggle Instructions", function() return Config.Get("cl_modmenu_hints") ~= false end, function(on)
 				Config.Set("cl_modmenu_hints", on)
 			end),
-			choice("Open With", optionsOf(COMBO_ORDER), function() return Config.Get("cl_modmenu_combo") end, function(v)
+			toggle("Freeze Controls When Open", function() return Config.Get("cl_modmenu_freeze") == true end, function(on)
+				Config.Set("cl_modmenu_freeze", on)
+			end),
+			toggle("Sound On/Off", function() return Config.Get("cl_modmenu_sounds") ~= false end, function(on)
+				Config.Set("cl_modmenu_sounds", on)
+			end),
+			choice("Default Binds (Open With)", optionsOf(COMBO_ORDER), function() return Config.Get("cl_modmenu_combo") end, function(v)
 				Config.Set("cl_modmenu_combo", v)
 				local c = COMBOS[v]
 				if c then say(("Opens with %s + %s"):format(c[3], c[4])) end
@@ -1112,12 +1252,29 @@ return function(ctx)
 						end))
 					end
 				elseif type(it.run) == "function" then
-					-- Runs here, on this screen.
+					-- Runs here, on this screen; a console line it hands back
+					-- runs as if picked (a "to crosshair" works out where).
 					local fn = it.run
-					table.insert(items, action(label, function()
-						local ok, why = pcall(fn, plr)
-						if not ok then feed(('<font color="%s">%s</font>'):format(BAD, tostring(why))) end
-					end))
+					local function go()
+						local ok, line = pcall(fn, plr)
+						if not ok then
+							feed(('<font color="%s">%s</font>'):format(BAD, tostring(line)))
+						elseif type(line) == "string" and line ~= "" then
+							exec(line)
+						end
+					end
+					if type(it.on) == "function" then
+						local on = it.on
+						table.insert(items, toggle(label, function()
+							local ok, v = pcall(on, plr)
+							return ok and v == true
+						end, function(now)
+							go()
+							say(label, now)
+						end))
+					else
+						table.insert(items, action(label, go))
+					end
 				end
 			end
 		end
@@ -1132,27 +1289,26 @@ return function(ctx)
 		local function add(level, item)
 			if mine >= level then table.insert(items, item) end
 		end
+		-- As the classic menus had it: your own mods, then each installed
+		-- pack's (Zombies Mods), multiplayer, weapons, bullets, aimbot,
+		-- visuals, fun, getting about, the lobby and the players, and the
+		-- menu's own settings last.
 		add(VERIFIED, sub("Main Mods", Pages.mainMods))
-		add(VERIFIED, sub("Aimbot Menu", Pages.aimbot))
-		add(VERIFIED, sub("Weapons Menu", Pages.weapons))
-		add(VERIFIED, sub("Bullets Menu", Pages.bullets))
-		add(VIP, sub("Fun Menu", Pages.fun))
-		add(VERIFIED, sub("Model Menu", Pages.models))
-		add(VERIFIED, sub("Teleport Menu", Pages.teleport))
-		add(VERIFIED, sub("Visions Menu", Pages.visions))
-		add(VIP, sub("Message Menu", Pages.messages))
-		add(VIP, sub("Sounds Menu", Pages.sounds))
-		add(ADMIN, sub("Game Modes", Pages.gamemodes))
-		add(ADMIN, sub("Players Menu", Pages.players))
-		add(ADMIN, sub("All Players Menu", Pages.allPlayers))
-		add(ADMIN, sub("Lobby / Host Menu", Pages.lobby))
-		-- Then every installed pack's own page.
 		local okMenus, menus = pcall(PackCommands.Menus)
 		for _, m in ipairs(okMenus and menus or {}) do
 			local entry = m
 			add(entry.level, sub(entry.title, function() return { title = entry.title, items = packItems(entry.items) } end))
 		end
-		add(VERIFIED, sub("Menu Customization", Pages.settings))
+		add(VERIFIED, sub("Multiplayer Mods", Pages.multiplayer))
+		add(VERIFIED, sub("Weapons", Pages.weapons))
+		add(VERIFIED, sub("Bullets / Projectiles", Pages.bullets))
+		add(VERIFIED, sub("Aimbot", Pages.aimbot))
+		add(VERIFIED, sub("Visuals", Pages.visualsMenu))
+		add(VIP, sub("Fun Menu", Pages.fun))
+		add(VERIFIED, sub("Teleport Menu", Pages.teleport))
+		add(ADMIN, sub("Lobby / Host Menu", Pages.lobby))
+		add(ADMIN, sub("Players Menu", Pages.players))
+		add(VERIFIED, sub("Menu Settings", Pages.settings))
 		add(VERIFIED, action("Close Menu", function() menu.close() end))
 		return { title = "Main Menu", items = items }
 	end

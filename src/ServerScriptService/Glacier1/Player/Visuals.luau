@@ -927,6 +927,9 @@ local function updateLocomotion(speed, isMoving)
 	-- their own (AnimDefs), BodyPose bends the limbs.
 	if State.isDowned then
 		targetState = isMoving and "DownedMove" or "Downed"
+	elseif State.isDiving then
+		-- Flat out through the air: Prone, so other players see it lie too.
+		targetState = "Prone"
 	elseif State.onLadder and tracks.Climb then
 		targetState = "Climb"
 	elseif (State.waterLevel or 0) >= 2 and not isGrounded and not State.waterJumpUntil and tracks.Swim then

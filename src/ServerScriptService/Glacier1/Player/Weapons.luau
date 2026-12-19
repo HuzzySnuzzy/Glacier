@@ -111,6 +111,23 @@ local Weapons = {}
 
 local lastTriggerDown = false
 
+-- THE WEAPON'S STATE, one name for what the hands are doing this frame
+-- (State.weaponPhase; Debug shows it): equipping, reloading, using, melee,
+-- diving, sprinting, blocked, cycling (between shots) or ready. A trigger
+-- PULL only counts in the state it was made in: nothing is saved up and
+-- fired later, so a reload, a swap or a dive that ends never lets off a
+-- shot by itself -- the press that cuts a shell reload short is spent on
+-- that (Update), and a semi-automatic or a pump action fires on the press,
+-- never on a held trigger, from every state. (The stuck-trigger loop old
+-- engines had with near-zero fire and reload times came from a saved
+-- "fire pending" surviving the reload; there is none here.)
+local lastPhase = nil
+
+-- However fast a gun is made to fire (a perk, the weapon lab, rapid
+-- fire), never more than one shot a frame's worth apart: a near-zero
+-- interval cannot fire several times in one step or skip a state.
+local MIN_SHOT_GAP = 1 / 60
+
 -- Rebuilt once per frame in PreRender, reused by fire() in the same frame.
 -- Reading nine cvars per bullet at 600 RPM is pure waste.
 local cfg = nil
@@ -153,8 +170,8 @@ local function takeReserve(item, need)
 end
 
 local function fireInterval(s)
-	return 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s)
-		* PlayerMods.FireScale(Players.LocalPlayer), 1)
+	return math.max(60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s)
+		* PlayerMods.FireScale(Players.LocalPlayer), 1), MIN_SHOT_GAP)
 end
 
 -- BURST FIRE (fireMode = "burst"; burst = { count = 3, delay = 0.3 }): one
@@ -874,16 +891,42 @@ function Weapons.Update()
 		finishReload(s)
 	end
 
-	local isBusy = busy()
+	local isBusy, busyWhy = busy()
 
 	-- ---- reload request ----
 	if State.reloadRequested then
 		State.reloadRequested = false
 		if not isBusy then
 			beginReload(s)
-			isBusy = true
+			isBusy, busyWhy = busy()
 		end
 	end
+	-- AUTO RELOAD (the mod menu): empty, it starts by itself (and the
+	-- server makes it four times as fast: ReloadSpeed).
+	if not isBusy and (State.currentAmmo or 0) <= 0 and not endless(s) and type(s.magSize) == "number"
+		and PlayerMods.On(Players.LocalPlayer, "AutoReload") then
+		beginReload(s)
+		isBusy, busyWhy = busy()
+	end
+
+	-- ---- the state, and what changing it drops ----
+	local phase = busyWhy
+		or (State.meleeUntil and "melee")
+		or (State.isDiving and "diving")
+		or ((State.isSprinting and Config.wp_noFireWhileSprinting ~= false) and "sprinting")
+		or (State.gunBlocked and "blocked")
+		or (State.gameTime < (State.nextFireTime or 0) and "cycling")
+		or "ready"
+	if phase ~= lastPhase then
+		-- Into or out of anything but the gap between two shots: a burst
+		-- still owed ends there. (A pull is never carried over at all: it
+		-- is this frame's press or nothing.)
+		if lastPhase ~= nil and phase ~= "cycling" and lastPhase ~= "cycling" then
+			burstLeft = 0
+		end
+		lastPhase = phase
+	end
+	State.weaponPhase = phase
 	-- ---- inspect ----
 	-- A press during a reload or a use is dropped: an inspect that fires the
 	-- moment a reload ends is not what the player asked for. A press during
@@ -988,7 +1031,12 @@ function Weapons.Update()
 		return
 	end
 
-	if fire(s) and burst then
+	local shot = fire(s)
+	-- AUTO DROP SHOT (the mod menu): firing on the ground drops you prone.
+	if shot and State.isGrounded and not State.isProne and PlayerMods.On(Players.LocalPlayer, "AutoProne") then
+		State.isProne, State.isCrouching, State.wantsStand = true, false, false
+	end
+	if shot and burst then
 		burstLeft -= 1
 		if burstLeft <= 0 then burstReady = State.gameTime + burst.delay end
 	end
