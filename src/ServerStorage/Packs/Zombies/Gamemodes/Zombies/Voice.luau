@@ -90,7 +90,7 @@ local lastSaid = {}         -- [Player] = { [moment] = time }
 local busyUntil = {}        -- [Player] = time their line is over
 local lastAny = -math.huge  -- when anyone last said anything
 local banterAt = -math.huge
-local pairAt = {}           -- ["ada|bricks"] = time
+local pairAt = {}           -- ["dottie|gennaro"] = time
 local kills = {}            -- [Player] = { times }
 local breakState = { phase = nil, since = 0, done = false }
 
@@ -155,7 +155,7 @@ function Voice.CharacterOf(plr)
 	return assigned[plr] or assign(plr)
 end
 
--- Asked for by name ("rook", "Viv"...): theirs now, swapped with whoever had it.
+-- Asked for by name ("einar", "Maude"...): theirs now, swapped with whoever had it.
 function Voice.Choose(plr, name)
 	local want = nil
 	for _, c in ipairs(Cast) do

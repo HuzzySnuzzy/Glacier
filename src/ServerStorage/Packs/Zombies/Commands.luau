@@ -288,7 +288,7 @@ return {
 			end,
 		},
 		zombies_character = {
-			help = "be one of the four: zombies_character rook|viv|bricks|ada (whoever had them takes yours)",
+			help = "be one of the four: zombies_character einar|maude|gennaro|dottie (whoever had them takes yours)",
 			args = { "string" },
 			level = "Verified",
 			run = function(ctx, name)

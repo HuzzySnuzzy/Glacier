@@ -28,10 +28,10 @@
 local L = {}
 
 --=====================================================================
--- ROOK HALVORSEN: Norwegian lighthouse keeper. Few words, all dry.
+-- EINAR GRIMSTAD: Norwegian lighthouse keeper. Few words, all dry.
 -- Coffee, dried fish, the cold he doesn't feel, Swedes he can't stand.
 --=====================================================================
-L.rook = {
+L.einar = {
 	intro = {
 		"Fog's rolling in. Smells like home, if home were dead.",
 		"Forty years alone on a rock. I wanted quiet company. This is not that.",
@@ -241,11 +241,11 @@ L.rook = {
 }
 
 --=====================================================================
--- VIV SHARPE: Australian stunt pilot. Loud, cocky, swears every other
+-- MAUDE "MAD MAUDE" RAFFERTY: Australian stunt pilot. Loud, cocky, swears every other
 -- word. Drop bears, spiders, beer, a barbie. Calls the others Gramps
 -- (or Viking), Big Fella and Yank.
 --=====================================================================
-L.viv = {
+L.maude = {
 	intro = {
 		"Right, ya bunch of drongos! Who wants to see some real flying?",
 		"Fair dinkum, where the fuck are we? Smells like a servo dunny.",
@@ -455,15 +455,15 @@ L.viv = {
 }
 
 --=====================================================================
--- BRUNO "BRICKS" BELLANDI: Italian circus strongman from Naples. Gentle
+-- GENNARO "IL TORO" ESPOSITO: Italian circus strongman from Naples. Gentle
 -- giant: polite even to zombies, always hungry, cries at opera, quotes
--- Mamma and Nonna. Swears in Italian. Calls Rook Nonno; Viv and Ada
+-- Mamma and Nonna. Swears in Italian. Calls Einar Nonno; Maude and Dottie
 -- signorina.
 --=====================================================================
-L.bricks = {
+L.gennaro = {
 	intro = {
 		"Mamma mia. This is not the circus.",
-		"Okay. Bruno is scared. But Bruno is also very strong.",
+		"Okay. Gennaro is scared. But Gennaro is also very strong.",
 		"Nonna always said, never trust a man who does not eat. These men do not eat. Only bite.",
 	},
 	round_start = {
@@ -478,7 +478,7 @@ L.bricks = {
 		"Is over? Grazie a Dio.",
 		"Is quiet. Now we eat, si?",
 		"Bellissimo! We are alive!",
-		"Phew. Bruno is sweating like a meatball.",
+		"Phew. Gennaro is sweating like a meatball.",
 		"Basta! Enough for now!",
 	},
 	special = {
@@ -494,7 +494,7 @@ L.bricks = {
 		"Arrivederci!",
 		"Ciao, bello!",
 		"Rest in peace, signore.",
-		"Bruno did that!",
+		"Gennaro did that!",
 		"Forgive me!",
 		"Ecco! Done!",
 	},
@@ -506,8 +506,8 @@ L.bricks = {
 		"In the head, like Nonna's wooden spoon!",
 	},
 	melee_kill = {
-		"Strong like an ox!",
-		"Sorry! Bruno does not know his strength!",
+		"Strong like a bull! Il Toro!",
+		"Sorry! Gennaro does not know his strength!",
 		"Like kneading the dough!",
 		"Pow! Like at the circus!",
 	},
@@ -515,7 +515,7 @@ L.bricks = {
 		"Three! Like three meatballs!",
 		"Mamma, look! So many!",
 		"Magnifico!",
-		"Bruno is a machine!",
+		"Gennaro is a machine!",
 	},
 	crawler = {
 		"Oh no, his legs! Poverino!",
@@ -531,7 +531,7 @@ L.bricks = {
 		"Ahia! Is bleeding!",
 		"Mamma! I am hurt!",
 		"Cazzo, that hurts!",
-		"Help! Bruno is leaking!",
+		"Help! Gennaro is leaking!",
 	},
 	downed = {
 		"Aiuto! Help me!",
@@ -547,12 +547,12 @@ L.bricks = {
 	revived = {
 		"Grazie, {name}! I make you lasagna!",
 		"Thank you, {name}! You are family now!",
-		"{name}, you saved Bruno! Come here, a hug!",
+		"{name}, you saved Gennaro! Come here, a hug!",
 	},
 	reviving = {
 		"Up you go, {name}! Like a feather!",
-		"Bruno has you, {name}!",
-		"Come, {name}, Bruno will carry you!",
+		"Gennaro has you, {name}!",
+		"Come, {name}, Gennaro will carry you!",
 	},
 	perk = {
 		any = {
@@ -575,10 +575,10 @@ L.bricks = {
 		},
 		fleetfoot = {
 			"Light like a ballerina! Big ballerina!",
-			"Bruno can run! Who knew?",
+			"Gennaro can run! Who knew?",
 		},
 		thirdhand = {
-			"Three guns! Bruno can carry ten!",
+			"Three guns! Gennaro can carry ten!",
 			"More guns! Like more pasta! Always good!",
 		},
 		secondwind = {
@@ -596,7 +596,7 @@ L.bricks = {
 		"Che cazzo is this?",
 		"This is garbage! Like pineapple on pizza!",
 		"Mannaggia! Useless!",
-		"Box, why you do this to Bruno?",
+		"Box, why you do this to Gennaro?",
 	},
 	box_special = {
 		"What is this? Is it dangerous? Is very dangerous.",
@@ -611,7 +611,7 @@ L.bricks = {
 	},
 	upgrade = {
 		"It came back purple! Like a grape!",
-		"Is stronger! Like Bruno!",
+		"Is stronger! Like Gennaro!",
 		"Molto bene!",
 	},
 	wallbuy = {
@@ -633,7 +633,7 @@ L.bricks = {
 	},
 	powerup = {
 		fullreload = { "More bullets! Like more meatballs!", "Full! Grazie!" },
-		onehit = { "One punch! Like Bruno!", "Everyone dies in one! Sorry, everyone!" },
+		onehit = { "One punch! Like Il Toro!", "Everyone dies in one! Sorry, everyone!" },
 		doublepay = { "Double money! I buy a restaurant!", "Ooh, rich! Like a banker!" },
 		blast = { "BOOM! Like Vesuvius!", "Madonna! Big boom!" },
 		boardsup = { "Boards are up! Who did that?", "Is like magic! Very good magic!" },
@@ -645,7 +645,7 @@ L.bricks = {
 	},
 	teleport = {
 		"Mamma mia, my stomach!",
-		"Bruno is in pieces! No, I am fine!",
+		"Gennaro is in pieces! No, I am fine!",
 	},
 	egg = {
 		"Did I break something? Mamma will kill me.",
@@ -670,13 +670,13 @@ L.bricks = {
 }
 
 --=====================================================================
--- ADA QUILL: American radio operator from New Mexico. Everything is a
+-- DOROTHY "DOTTIE" McCREADY: American radio operator from New Mexico. Everything is a
 -- cover-up -- the Feds, the Russians, the water. Freedom, guns, coffee by
--- the pot, portions the size of a hubcap. Thinks Rook is a spy.
+-- the pot, portions the size of a hubcap. Thinks Einar is a spy.
 --=====================================================================
-L.ada = {
+L.dottie = {
 	intro = {
-		"This is Ada Quill, broadcasting from... wherever the hell this is. Over.",
+		"This is Dottie McCready, broadcasting from... wherever the hell this is. Over.",
 		"I knew the government was hiding something. I just figured it'd be aliens.",
 		"Okay. Stay calm. I've got a notebook, a gun, and the God-given right to use both.",
 	},
@@ -749,7 +749,7 @@ L.ada = {
 	},
 	downed = {
 		"I'm down! I'm down!",
-		"Mayday! Ada down! Repeat, Ada down!",
+		"Mayday! Dottie down! Repeat, Dottie down!",
 		"Son of a bitch! Help!",
 		"Somebody help! I have rights!",
 	},
@@ -874,7 +874,7 @@ L.ada = {
 	},
 	gameover = {
 		"It's over. Tell them... tell them the truth...",
-		"Ada Quill... signing off...",
+		"Dot dot dot, dash dash dash... Dottie McCready, signing off...",
 	},
 	deny_points = {
 		"Can't afford it. Inflation!",
@@ -888,41 +888,41 @@ L.ada = {
 -- exchange, line by line: { who, what }. Each pair has its own.
 --=====================================================================
 L.banter = {
-	-- Rook and Viv
-	{ { "viv", "Oi, Gramps, how many'd you get?" }, { "rook", "Enough." }, { "viv", "That's not a number!" } },
-	{ { "viv", "Is it true Vikings drank out of skulls?" }, { "rook", "Only on weekends." }, { "viv", "Fuckin' legend." } },
-	{ { "rook", "Do you ever stop talking?" }, { "viv", "Nope! Do you ever start?" }, { "rook", "No." } },
-	{ { "viv", "Gramps, it's freezing in here!" }, { "rook", "This? This is summer." }, { "viv", "You people are fucking mad." } },
+	-- Einar and Maude
+	{ { "maude", "Oi, Gramps, how many'd you get?" }, { "einar", "Enough." }, { "maude", "That's not a number!" } },
+	{ { "maude", "Is it true Vikings drank out of skulls?" }, { "einar", "Only on weekends." }, { "maude", "Fuckin' legend." } },
+	{ { "einar", "Do you ever stop talking?" }, { "maude", "Nope! Do you ever start?" }, { "einar", "No." } },
+	{ { "maude", "Gramps, it's freezing in here!" }, { "einar", "This? This is summer." }, { "maude", "You people are fucking mad." } },
 
-	-- Rook and Bricks
-	{ { "bricks", "Nonno, you want some salami? I keep some in my sock." }, { "rook", "...No." }, { "bricks", "Is a clean sock!" } },
-	{ { "rook", "Bruno. Why are you crying?" }, { "bricks", "That zombie, he looked like my uncle Sal." }, { "rook", "Hm. Did you shoot him?" }, { "bricks", "Of course! He owed me money!" } },
-	{ { "bricks", "In Norway, what do you eat?" }, { "rook", "Fish. Dried fish. Fish soaked in lye." }, { "bricks", "Madonna. I am so sorry for you." } },
-	{ { "rook", "You lift a lot, Bruno." }, { "bricks", "At the circus I lift a horse!" }, { "rook", "Hm. Lift that door, then." }, { "bricks", "...Is heavier than a horse." } },
+	-- Einar and Gennaro
+	{ { "gennaro", "Nonno, you want some salami? I keep some in my sock." }, { "einar", "...No." }, { "gennaro", "Is a clean sock!" } },
+	{ { "einar", "Gennaro. Why are you crying?" }, { "gennaro", "That zombie, he looked like my uncle Sal." }, { "einar", "Hm. Did you shoot him?" }, { "gennaro", "Of course! He owed me money!" } },
+	{ { "gennaro", "In Norway, what do you eat?" }, { "einar", "Fish. Dried fish. Fish soaked in lye." }, { "gennaro", "Madonna. I am so sorry for you." } },
+	{ { "einar", "You lift a lot, Gennaro." }, { "gennaro", "At the circus I lift a horse!" }, { "einar", "Hm. Lift that door, then." }, { "gennaro", "...Is heavier than a horse." } },
 
-	-- Rook and Ada
-	{ { "ada", "Norway. That's right next to Russia, isn't it?" }, { "rook", "Ja." }, { "ada", "Interesting. VERY interesting." } },
-	{ { "ada", "Rook, who do you really work for?" }, { "rook", "A lighthouse." }, { "ada", "That's exactly what a spy would say." } },
-	{ { "rook", "What's in the notebook?" }, { "ada", "Evidence." }, { "rook", "Of what?" }, { "ada", "That's classified." } },
-	{ { "ada", "Coffee's the only thing keeping me going." }, { "rook", "Finally. An American who makes sense." }, { "ada", "Don't get used to it." } },
+	-- Einar and Dottie
+	{ { "dottie", "Norway. That's right next to Russia, isn't it?" }, { "einar", "Ja." }, { "dottie", "Interesting. VERY interesting." } },
+	{ { "dottie", "Einar, who do you really work for?" }, { "einar", "A lighthouse." }, { "dottie", "That's exactly what a spy would say." } },
+	{ { "einar", "What's in the notebook?" }, { "dottie", "Evidence." }, { "einar", "Of what?" }, { "dottie", "That's classified." } },
+	{ { "dottie", "Coffee's the only thing keeping me going." }, { "einar", "Finally. An American who makes sense." }, { "dottie", "Don't get used to it." } },
 
-	-- Viv and Bricks
-	{ { "viv", "Big Fella, you ever wrestle a croc?" }, { "bricks", "No! You?" }, { "viv", "Twice. Lost once. Ate the other." } },
-	{ { "bricks", "Signorina Viv, you swear so much!" }, { "viv", "Fuckin' oath I do." }, { "bricks", "Mamma would wash your mouth with soap!" } },
-	{ { "viv", "What's the worst thing you've ever eaten?" }, { "bricks", "Pineapple on pizza." }, { "viv", "That's it?!" }, { "bricks", "You don't understand. I was there." } },
-	{ { "bricks", "When this is over, I cook for you. Real food." }, { "viv", "Can I bring the beer?" }, { "bricks", "Si! But no pineapple!" } },
+	-- Maude and Gennaro
+	{ { "maude", "Big Fella, you ever wrestle a croc?" }, { "gennaro", "No! You?" }, { "maude", "Twice. Lost once. Ate the other." } },
+	{ { "gennaro", "Signorina Maude, you swear so much!" }, { "maude", "Fuckin' oath I do." }, { "gennaro", "Mamma would wash your mouth with soap!" } },
+	{ { "maude", "What's the worst thing you've ever eaten?" }, { "gennaro", "Pineapple on pizza." }, { "maude", "That's it?!" }, { "gennaro", "You don't understand. I was there." } },
+	{ { "gennaro", "When this is over, I cook for you. Real food." }, { "maude", "Can I bring the beer?" }, { "gennaro", "Si! But no pineapple!" } },
 
-	-- Viv and Ada
-	{ { "ada", "Australia's not even a real place." }, { "viv", "Fuck off, it is!" }, { "ada", "That's what they told you." } },
-	{ { "viv", "Oi, Yank, you ever shoot a kangaroo?" }, { "ada", "No. Have you?" }, { "viv", "Nah, they shoot back." }, { "ada", "...I'm writing that down." } },
-	{ { "ada", "Did you hear that? A frequency. Under the moaning." }, { "viv", "That's my stomach, ya galah." } },
-	{ { "viv", "How many guns do you Yanks own, anyway?" }, { "ada", "Not enough." }, { "viv", "Yeah, fair." } },
+	-- Maude and Dottie
+	{ { "dottie", "Australia's not even a real place." }, { "maude", "Fuck off, it is!" }, { "dottie", "That's what they told you." } },
+	{ { "maude", "Oi, Yank, you ever shoot a kangaroo?" }, { "dottie", "No. Have you?" }, { "maude", "Nah, they shoot back." }, { "dottie", "...I'm writing that down." } },
+	{ { "dottie", "Did you hear that? A frequency. Under the moaning." }, { "maude", "That's my stomach, ya galah." } },
+	{ { "maude", "How many guns do you Yanks own, anyway?" }, { "dottie", "Not enough." }, { "maude", "Yeah, fair." } },
 
-	-- Bricks and Ada
-	{ { "ada", "Bruno, is your family... connected?" }, { "bricks", "Connected? Si, we have a telephone!" }, { "ada", "That's not what I... never mind." } },
-	{ { "bricks", "Signorina Ada, you are hungry? I have meatballs." }, { "ada", "Where did you get meatballs?" }, { "bricks", "Bruno always has meatballs." } },
-	{ { "ada", "These things are government experiments." }, { "bricks", "My cousin Enzo works for the government." }, { "ada", "Then Enzo has a LOT to answer for." } },
-	{ { "bricks", "In America, the pizza, is it good?" }, { "ada", "It's huge. You fold it." }, { "bricks", "...Fold it? Madonna, I need to sit down." } },
+	-- Gennaro and Dottie
+	{ { "dottie", "Gennaro, is your family... connected?" }, { "gennaro", "Connected? Si, we have a telephone!" }, { "dottie", "That's not what I... never mind." } },
+	{ { "gennaro", "Signorina Dottie, you are hungry? I have meatballs." }, { "dottie", "Where did you get meatballs?" }, { "gennaro", "Gennaro always has meatballs." } },
+	{ { "dottie", "These things are government experiments." }, { "gennaro", "My cousin Enzo works for the government." }, { "dottie", "Then Enzo has a LOT to answer for." } },
+	{ { "gennaro", "In America, the pizza, is it good?" }, { "dottie", "It's huge. You fold it." }, { "gennaro", "...Fold it? Madonna, I need to sit down." } },
 }
 
 return L

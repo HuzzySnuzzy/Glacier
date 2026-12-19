@@ -28,9 +28,9 @@ for _, w in ipairs({
 	"piss", "pissed", "pisses", "pissing", "crap", "crappy", "crapping", "dick", "dicks",
 	"dickhead", "dickheads", "bugger", "buggered", "buggering", "prick", "pricks", "wank",
 	"wanker", "wankers", "twat", "twats", "turd", "turds", "tit", "tits", "frickin", "friggin",
-	-- Norwegian (Rook)
+	-- Norwegian (Einar)
 	"faen", "helvete", "dritt",
-	-- Italian (Bricks)
+	-- Italian (Gennaro)
 	"cazzo", "merda", "stronzo", "stronzi", "minchia",
 }) do
 	Bleep.WORDS[w] = true

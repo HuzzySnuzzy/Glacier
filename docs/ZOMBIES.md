@@ -311,10 +311,10 @@ found themselves here, and they're here to fight their way out.
 
 | | From | Who | How they talk |
 |---|---|---|---|
-| **Rook** Halvorsen | Norway | Kept a lighthouse forty years | Few words, all dry. Coffee, dried fish, the cold he doesn't feel, Swedes he can't stand. "Uff da"; swears in Norwegian |
-| **Viv** (Vivian) Sharpe | Australia | Stunt pilot, flying circus | Loud, cocky, counts her kills, swears every other word. Drop bears, beer, a barbie. "Gramps", "Big Fella", "Yank" |
-| **Bricks** (Bruno) Bellandi | Italy | Circus strongman from Naples | Gentle giant: polite even to zombies, always hungry, cries at opera, quotes Mamma and Nonna, hates pineapple on pizza. Swears in Italian |
-| **Ada** Quill | the US | Radio operator from New Mexico | Fast, suspicious, takes notes. Everything's a cover-up (the Feds, the Russians, the water); freedom, guns, coffee by the pot. Thinks Rook is a spy |
+| **Einar** Grimstad | Norway | Kept a lighthouse forty years | Few words, all dry. Coffee, dried fish, the cold he doesn't feel, Swedes he can't stand. "Uff da"; swears in Norwegian |
+| **Maude** "Mad Maude" Rafferty | Australia | Stunt pilot, flying circus | Loud, cocky, counts her kills, swears every other word. Drop bears, beer, a barbie. "Gramps", "Big Fella", "Yank" |
+| **Gennaro** "Il Toro" Esposito | Italy | Circus strongman from Naples | Gentle giant: polite even to zombies, always hungry, cries at opera, quotes Mamma and Nonna, hates pineapple on pizza. Swears in Italian |
+| **Dottie** (Dorothy) McCready | the US | Radio operator from New Mexico | Fast, suspicious, takes notes. Everything's a cover-up (the Feds, the Russians, the water); freedom, guns, coffee by the pot. Thinks Einar is a spy |
 
 **They talk** (`Gamemodes/Zombies/Voice`, lines in `Lines`): as subtitles
 for now, the speaker's name in their colour, seen by anyone within 100
@@ -329,7 +329,7 @@ studs. When it happens to them:
 - the round starting (who they are, the first round of a game; the Ice
   Round has its own), the round over, the last zombie, a crawler;
 - kills now and then: headshots, melee, three at once;
-- badly hurt, going down, the nearest teammate calling it ("Bricks's down!"),
+- badly hurt, going down, the nearest teammate calling it ("Gennaro's down!"),
   the revive and the thanks;
 - no points for something; game over; an idle thought in a break.
 
@@ -364,7 +364,7 @@ as ever. Add them line by line in `Lines`; the rest stay subtitles.
 standing for a teammate's name where there is one (downs and revives). The
 test checks every character has every moment.
 
-`zombies_character rook|viv|bricks|ada` is yours (whoever had them takes
+`zombies_character einar|maude|gennaro|dottie` is yours (whoever had them takes
 yours). `sv_zombies_voices 0` (the lobby's Character Voices) keeps them quiet.
 `sv_zombies_voices_bleep 1` (Bleep Swearing) bleeps them.
 
@@ -1309,7 +1309,7 @@ Revive / Down. The switches go off for each new game.
 | `zombies_spawns [on\|off]` | no more zombies come until it is on again |
 | `zombies_headless [on\|off]` | zombies' heads hidden (still there to be shot) |
 | `zombies_speed <walk\|run\|sprint\|ice\|round>` | every zombie from now walks, runs or sprints (or is an ice zombie) |
-| `zombies_character <rook\|viv\|bricks\|ada>` | be one of the four (whoever had them takes yours) |
+| `zombies_character <einar\|maude\|gennaro\|dottie>` | be one of the four (whoever had them takes yours) |
 | `zombies_special [ice]` | the next round is a special round (none named: the next in turn). Mod menu: Round Editor, Special Round Next |
 | `zombies_cratestay [on\|off]` | the Mystery Crate never moves on by itself |
 | `zombies_crateprice <n>` | what the Mystery Crate costs |

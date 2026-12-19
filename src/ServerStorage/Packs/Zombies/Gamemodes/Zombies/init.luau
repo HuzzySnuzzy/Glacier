@@ -192,7 +192,7 @@ local RULES = {
 	{ key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
 		desc = "Zombies only come in at spawns no player can see." },
 	{ key = "sv_zombies_voices", label = "Character Voices", choices = { true, false },
-		desc = "Each player is one of the four -- Rook, Viv, Bricks and Ada -- and they talk: at perks, the crate, kills, going down, and to each other when they're close." },
+		desc = "Each player is one of the four -- Einar, Maude, Gennaro and Dottie -- and they talk: at perks, the crate, kills, going down, and to each other when they're close." },
 	{ key = "sv_zombies_voices_bleep", label = "Bleep Swearing", choices = { false, true },
 		desc = "The four swear like they mean it. On: every swear in their lines shows as #@$%." },
 	{ key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
