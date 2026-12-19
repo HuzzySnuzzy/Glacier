@@ -17,6 +17,7 @@ Bleep.MARK = "#@$%"
 
 Bleep.STEMS = {
 	"fuck", "shit", "bitch", "cunt", "bastard", "bollock", "vaffancul", "motherf",
+	"scheiss", "arschloch", "godverdom", "klootzak",
 }
 
 Bleep.WORDS = {}
@@ -28,10 +29,12 @@ for _, w in ipairs({
 	"piss", "pissed", "pisses", "pissing", "crap", "crappy", "crapping", "dick", "dicks",
 	"dickhead", "dickheads", "bugger", "buggered", "buggering", "prick", "pricks", "wank",
 	"wanker", "wankers", "twat", "twats", "turd", "turds", "tit", "tits", "frickin", "friggin",
-	-- Norwegian (Einar)
-	"faen", "helvete", "dritt",
-	-- Italian (Gennaro)
-	"cazzo", "merda", "stronzo", "stronzi", "minchia",
+	-- German (Horst)
+	"verdammt", "verdammte", "verdammter", "kacke", "arsch",
+	-- Dutch (Gerrit)
+	"verdomme", "kut", "lul", "zak",
+	-- Norwegian and Italian, for lines of your own
+	"faen", "helvete", "dritt", "cazzo", "merda", "stronzo", "stronzi", "minchia",
 }) do
 	Bleep.WORDS[w] = true
 end

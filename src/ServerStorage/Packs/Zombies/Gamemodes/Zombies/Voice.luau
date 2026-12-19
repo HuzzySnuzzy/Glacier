@@ -90,7 +90,7 @@ local lastSaid = {}         -- [Player] = { [moment] = time }
 local busyUntil = {}        -- [Player] = time their line is over
 local lastAny = -math.huge  -- when anyone last said anything
 local banterAt = -math.huge
-local pairAt = {}           -- ["dottie|gennaro"] = time
+local pairAt = {}           -- ["gerrit|horst"] = time
 local kills = {}            -- [Player] = { times }
 local breakState = { phase = nil, since = 0, done = false }
 

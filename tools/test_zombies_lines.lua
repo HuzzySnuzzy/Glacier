@@ -38,11 +38,12 @@ local NAMED = { teammate_down = true, revived = true, reviving = true }
 -- Still showing after Bleep, these would be a swear it missed: anywhere in
 -- a word (STEMS), or the whole word (WORDS).
 local STEMS = { "fuck", "shit", "bitch", "cunt", "bastard", "bollock", "wank", "twat", "piss", "damn", "goddam",
-	"dickhead", "asshole", "arsehole", "vaffancul", "cazz", "merda", "stronz", "minchia", "faen", "helvete", "dritt" }
-local WORDS = { "ass", "arse", "hell", "crap", "dick", "tit", "tits", "prick", "turd", "bugger" }
+	"dickhead", "asshole", "arsehole", "vaffancul", "cazz", "merda", "stronz", "minchia", "faen", "helvete", "dritt",
+	"scheiss", "verdamm", "arschloch", "kacke", "godverdom", "verdomm", "klootzak" }
+local WORDS = { "ass", "arse", "hell", "crap", "dick", "tit", "tits", "prick", "turd", "bugger", "arsch", "kut", "lul", "zak" }
 
 -- And these are not swears: Bleep leaves them alone.
-local CLEAN = "Hello, shell, class, pass, assume, scrap, title, Dickens, Hellas, Mississippi, cocktail, assassin."
+local CLEAN = "Hello, shell, class, pass, assume, scrap, title, Dickens, Hellas, Mississippi, cocktail, assassin, lull, zakat, mistake."
 check(Bleep.Text(CLEAN) == CLEAN, "Bleep bleeps words that aren't swears: " .. Bleep.Text(CLEAN))
 check(Bleep.Text("Fuckin' oath, ya bastard. Holy shit! Faen. Vaffanculo!") == "#@$%' oath, ya #@$%. Holy #@$%! #@$%. #@$%!",
 	"Bleep bleeps a line: " .. Bleep.Text("Fuckin' oath, ya bastard. Holy shit! Faen. Vaffanculo!"))
