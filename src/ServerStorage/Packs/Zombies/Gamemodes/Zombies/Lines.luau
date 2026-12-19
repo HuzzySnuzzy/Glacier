@@ -271,7 +271,7 @@ L.maude = {
 		ice = {
 			"Ice?! I'm from Queensland, ya bastards, I've never seen snow!",
 			"Bloody icy poles! Smash 'em!",
-			"Cold as a witch's tit in here! Crack 'em!",
+			"Colder than a frozen fuckin' meat pie! Crack 'em!",
 		},
 	},
 	kill = {
@@ -300,7 +300,7 @@ L.maude = {
 	multikill = {
 		"Three! Count 'em, three!",
 		"Woo! Look at 'em drop!",
-		"Sick cunt! Did ya see that?!",
+		"Fuckin' ripper! Did ya see that?!",
 		"Like bowling! Strike!",
 	},
 	crawler = {
@@ -352,7 +352,7 @@ L.maude = {
 			"Tastes like pennies! I love it!",
 		},
 		quickhands = {
-			"Fast hands! Ask any bloke at the pub!",
+			"Fast hands! Like nicking the last snag off the barbie!",
 			"Woo! My fingers are buzzing!",
 		},
 		rapidround = {
@@ -446,7 +446,7 @@ L.maude = {
 	},
 	gameover = {
 		"Ah, fuck. That's a crash landing.",
-		"Well. That went tits up.",
+		"Well. That went to shit.",
 	},
 	deny_points = {
 		"Skint! Typical!",
@@ -747,7 +747,7 @@ L.gerrit = {
 		"One left. Don't waste bullets on it. Bullets cost money.",
 	},
 	hurt_low = {
-		"I'm bleeding! Kut! I'm bleeding!",
+		"I'm bleeding! Shit! On my good shirt!",
 		"Medic! Anybody!",
 		"That's going to need stitches. Is that covered by my insurance?",
 		"Godverdomme, that hurts!",
