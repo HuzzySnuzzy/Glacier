@@ -547,6 +547,14 @@ local function applyPressInner(name)
 		else
 			State.wantsSprint = true
 		end
+		-- SPRINTING FROM PRONE OR A CROUCH gets you up first (Physics
+		-- stands you the moment there is room), and you run on from there.
+		-- (A crouch stays one with crouch sprinting on: mv_crouchSprint.)
+		if State.wantsSprint and not State.isDowned
+			and (State.isProne or (State.isCrouching and Config.mv_crouchSprint ~= true)) then
+			State.wantsStand = true
+			State.padDuckProned = false
+		end
 
 	elseif name == "prone" then
 		if not Config.mv_canProne then return end

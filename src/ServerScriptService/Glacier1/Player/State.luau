@@ -68,6 +68,7 @@ return {
 	diveHeldAt = 0,
 	diveRequested = false,   -- Physics makes the dive on its next tick (Config sv_dive)
 	diveSwallow = false,     -- the crouch that dived: its release does nothing (you stay prone)
+	standJumpUntil = nil,    -- a jump from prone or a crouch, waiting for you to be fully up (Physics)
 	isGrounded = false,
 	isJumping = false,
 	jumpStartTime = -1e9,   -- gameTime of the last jump; Visuals holds the jump pose 0.31 s from it

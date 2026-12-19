@@ -321,7 +321,10 @@ A knife module's `meleeDamage` is what its blow does, in place of
 
 - **Prone** is X on a keyboard. On a controller, hold B (Circle) a moment
   (`mv_proneHoldTime`, 0.4 s); a tap crouches, and from prone a tap
-  crouches back up. Jump stands you up from prone instead of jumping. You
+  crouches back up. Jump from prone or a crouch stands you all the way up
+  first and then jumps (crouch pressed with the jump, or in the air, is
+  still the crouch-jump); sprint from either gets you up and running
+  (a crouch stays one with `mv_crouchSprint` on). You
   lie face down, arms out ahead with the gun, and crawl at `mv_proneSpeed`.
   `mv_canProne 0` turns it off.
 - **Dive**: sprinting, hold crouch a moment (`mv_diveHoldTime`, 0.12 s; a

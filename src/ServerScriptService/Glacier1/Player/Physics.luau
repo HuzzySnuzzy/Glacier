@@ -1429,14 +1429,28 @@ function Physics.Step(deltaTime)
 	-- the feet, clear more. Toggle mode keeps whatever was toggled.
 	local keepCrouched = State.cIsHeld or (not Config.mv_crouchHold and State.isCrouching)
 
-	-- FROM PRONE, JUMP GETS YOU UP rather than into the air, as console
-	-- shooters have it; downed, it does nothing at all.
-	if canJump and wantsJump and (State.isProne or State.isDowned) then
+	-- FROM PRONE OR A CROUCH, JUMP STANDS YOU ALL THE WAY UP FIRST, and
+	-- jumps the moment the body is at full height, as console shooters have
+	-- it (no room to stand, no jump). Only a body already down: crouch
+	-- pressed WITH the jump, or in the air, still tucks the feet -- the
+	-- crouch-jump. Downed, it does nothing at all.
+	local down = State.isProne or (State.isGrounded and (State.duckFraction or 0) > 0.25)
+	if canJump and wantsJump and (down or State.isDowned) then
 		State.jumpBufferTimer = 0
 		wantsJump = false
 		if not State.isDowned then
 			State.wantsStand = true
 			State.padDuckProned = false
+			State.standJumpUntil = (State.gameTime or 0) + 0.8
+		end
+	end
+	-- Up now: the jump that waited for it.
+	if State.standJumpUntil then
+		if (State.gameTime or 0) > State.standJumpUntil or State.isDowned or not State.isGrounded then
+			State.standJumpUntil = nil
+		elseif not State.isProne and not State.isCrouching and body.Size.Y >= standY - 0.05 then
+			State.standJumpUntil = nil
+			if canJump then wantsJump = true end
 		end
 	end
 

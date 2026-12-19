@@ -51,6 +51,7 @@
 		if State.velocity then State.velocity = Vector3.zero end
 		-- (A death mid-dive must not land the new body prone.)
 		State.isDiving, State.diveHeld, State.diveRequested, State.padDuckDive = false, false, false, false
+		State.standJumpUntil = nil
 
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 		Character.UpdateVisibility()
