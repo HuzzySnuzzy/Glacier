@@ -759,7 +759,7 @@ local function updateRemotePuppets()
 				-- (Not in the middle of an act -- a climb, clawing at boards: the
 				-- legs are lifted on purpose, BodyPose.)
 				if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false
-					and puppet:GetAttribute("PoseAct") == nil then
+					and puppet:GetAttribute("PoseAct") == nil and puppet:GetAttribute("FreeBody") ~= true then
 					local reach = Visuals.FeetBelowRoot(puppet)
 					local hip = Visuals.HipHeightOf(puppet)
 					if reach and hip then

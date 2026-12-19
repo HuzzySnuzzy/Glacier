@@ -644,6 +644,10 @@ end
 
 -- How far the root stands above the feet, read off the rig at rest.
 local function hipOf(puppet)
+	-- Any shape: its lowest point, whatever that is (a paw, a tail).
+	if puppet:GetAttribute("FreeBody") == true then
+		return math.clamp(API.Rig.Hip(puppet) or 3, 0.5, 12)
+	end
 	local root = puppet.PrimaryPart
 	local lowest = nil
 	for _, name in ipairs({ "Left Leg", "Right Leg", "LeftFoot", "RightFoot" }) do
@@ -3028,6 +3032,14 @@ function AI:Pace(scale)
 	if b[2] then npc.runSpeed = b[2] * s end
 	if b[3] then npc.sprintSpeed = b[3] * s end
 end
+-- One of its own animations, once, on every screen: "Roar", "Hurt", or the
+-- engine's ("Attack"/"Melee"). A body of any shape plays any in its
+-- Animations folder; a person-shaped one, its kind's `animations`.
+function AI:Play(name)
+	if type(name) ~= "string" or name == "" then return false end
+	oneShot(self.npc, name)
+	return true
+end
 -- Where its target's feet are now, or nil (no target).
 function AI:TargetPosition()
 	local target = self.npc.target
@@ -3096,10 +3108,14 @@ function API.Spawn(name, where, opts)
 			wantWeapons = def.weapons
 		end
 	end
+	-- A body of any shape (NPCRig, BodyShape "Free") has no hand to hold a
+	-- gun: it fights with its blows.
+	local rig = API.RigOf(def)
+	local free = rig ~= nil and API.Rig.IsFree(rig)
+	if free then class, wantWeapons = nil, nil end
 	local stats = class and ItemRegistry.Stats(class) or nil
 
 	nextId += 1
-	local rig = API.RigOf(def)
 	local body, puppet = life.BuildBody(("NPC%d"):format(nextId), CFrame.new(cf.Position + Vector3.new(0, 2.5, 0)), rig)
 	if not (body and puppet and puppet.PrimaryPart) then
 		if body then body:Destroy() end
@@ -3112,6 +3128,14 @@ function API.Spawn(name, where, opts)
 		if tall and (math.abs(tall - body.Size.Y) > 0.75 or wide > body.Size.X + 0.5) then
 			local w = math.clamp(math.max(wide, 2), 2, 6)
 			body.Size = Vector3.new(w, math.clamp(tall, 2.5, 14), w)
+		end
+	end
+	-- ANY SHAPE: every screen draws it from its own animations and hits it
+	-- part by part (FreeBody); a part marked "none" is not hit at all.
+	if free then
+		puppet:SetAttribute("FreeBody", true)
+		for _, p in ipairs(API.Rig.Parts(puppet)) do
+			if API.Rig.HitOf(p) == "none" then p.CanQuery = false end
 		end
 	end
 	puppet:SetAttribute("NPC", def.name)
@@ -3169,6 +3193,12 @@ function API.Spawn(name, where, opts)
 	}
 	if opts.team then
 		npc.def = setmetatable({ team = opts.team }, { __index = def })
+	end
+	-- Any shape with no blow of its own (made from a soldier): one, reaching
+	-- as far as its size does.
+	if free and type(npc.def.melee) ~= "table" then
+		local reach = 3.2 + math.max(body.Size.X - 2, 0) / 2
+		npc.def = setmetatable({ melee = { damage = 20, range = reach, cooldown = 1.1, windup = 0.3 } }, { __index = npc.def })
 	end
 	-- Its side, on the body (Health: a teammate's rounds don't hurt it).
 	if type(npc.def.team) == "string" then puppet:SetAttribute("NPCTeam", npc.def.team) end
@@ -3348,6 +3378,7 @@ end
 function API.Crawl(model, on, speed, legless)
 	local npc = live[model]
 	if not (npc and npc.alive) then return false end
+	if model:GetAttribute("FreeBody") == true then return false end   -- no legs to lose
 	npc.crawling = on and true or nil
 	npc.crawlSpeed = math.max(tonumber(speed) or 4, 0.5)
 	npc.crouched = false

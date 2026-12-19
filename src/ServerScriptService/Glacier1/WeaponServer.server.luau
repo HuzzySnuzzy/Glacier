@@ -439,6 +439,10 @@ end
 -- cover. The head is sized by its mesh, not its part: an R6 head part is a
 -- 2 x 1 x 1 slab, the head you see a 1.25 cube inside it.
 local rests = setmetatable({}, { __mode = "k" })   -- [puppet] = { [name] = { offset, size } }
+-- A BODY OF ANY SHAPE (an NPC kind's own: NPCRig, FreeBody): every part of
+-- it is a hit box, in its rest pose, except those marked HitGroup "none";
+-- the names it is tested in, in order (a name used twice gets "#2").
+local restOrder = setmetatable({}, { __mode = "k" })   -- [puppet] = { name, ... }
 
 local function restOf(puppet)
 	local cached = rests[puppet]
@@ -447,6 +451,25 @@ local function restOf(puppet)
 	if not root then return nil end
 
 	local rest = {}
+	if puppet:GetAttribute("FreeBody") == true then
+		local order = {}
+		for _, part in ipairs(puppet:GetDescendants()) do
+			if part:IsA("BasePart") and part ~= root and part:GetAttribute("HitGroup") ~= "none"
+				and not part:FindFirstAncestorOfClass("Accessory") then
+				local name, n = part.Name, 1
+				while rest[name] do
+					n += 1
+					name = part.Name .. "#" .. n
+				end
+				rest[name] = { offset = root.CFrame:ToObjectSpace(part.CFrame), size = part.Size }
+				table.insert(order, name)
+			end
+		end
+		if #order == 0 then return nil end
+		rests[puppet] = rest
+		restOrder[puppet] = order
+		return rest
+	end
 	for _, name in ipairs(HIT_PARTS) do
 		local part = puppet:FindFirstChild(name)
 		if part and part:IsA("BasePart") then
@@ -491,7 +514,7 @@ local function boxesOfPuppet(puppet, cf, pose)
 	local out = {}
 	if not rest then return out end
 	local legless = puppet:GetAttribute("Legless") == true
-	for _, name in ipairs(HIT_PARTS) do
+	for _, name in ipairs(restOrder[puppet] or HIT_PARTS) do
 		local entry = rest[name]
 		if entry and not (legless and LEGS[name]) then
 			local offset = (pose and pose[name]) or entry.offset

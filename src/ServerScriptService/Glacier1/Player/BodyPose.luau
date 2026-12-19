@@ -251,7 +251,7 @@ end
 BodyPose.Posed = posed
 
 function BodyPose.SetState(puppet, state)
-	if puppet then stateOf[puppet] = state end
+	if puppet and puppet:GetAttribute("FreeBody") ~= true then stateOf[puppet] = state end
 end
 
 local function rigOf(puppet)
@@ -308,6 +308,8 @@ end
 
 function BodyPose.Apply(puppet, holding, dt)
 	if not puppet then return end
+	-- A body of any shape (an NPC kind's own: NPCRig) has no R6 limbs to pose.
+	if puppet:GetAttribute("FreeBody") == true then return end
 	local state = stateOf[puppet]
 	local active = posed(state)
 	local actNow = actPose(puppet)

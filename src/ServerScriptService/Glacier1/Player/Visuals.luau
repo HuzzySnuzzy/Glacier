@@ -1090,7 +1090,96 @@ end
 -- attributes (Anim_<Name> = an asset id) in place of -- or beside -- them.
 -- How an NPC kind swaps its walk for a shamble or brings a melee swing; a
 -- player's body carries none and gets exactly AnimDefs.PUPPET.
+-- A BODY OF ANY SHAPE (an NPC kind's own model: GlacierModules.NPCRig,
+-- FreeBody on it): its own animations and nothing of the players' -- their
+-- walk would wrench a dog's joints about. The Animation objects and
+-- KeyframeSequences in its Animations folder, by name, and any Anim_<Name>
+-- attributes. A KeyframeSequence straight from the Animation Editor is
+-- registered on this screen as it is (for testing: publish it for a live
+-- game). A state it has nothing for borrows the nearest it has.
+local NPCRig = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCRig"))
+local registeredSeqs = setmetatable({}, { __mode = "k" })   -- [KeyframeSequence] = its temporary id
+local FREE_BORROW = {
+	Sprint = { "Run", "Walk" }, Run = { "Sprint", "Walk" }, Walk = { "Run", "Sprint" },
+	Fall = { "Jump" }, Swim = { "Walk", "Run" }, Melee = { "Attack" }, Attack = { "Melee" },
+	IdleConfused = { "Idle" }, Crouch = { "Idle" }, CrouchWalk = { "Walk" },
+	Prone = { "Idle" }, ProneMove = { "Walk" }, Climb = { "Walk" },
+}
+
+local function freeAnimDefs(puppet)
+	local found = {}
+	local folder = puppet:FindFirstChild(NPCRig.ANIMS)
+	for _, a in ipairs(folder and folder:GetChildren() or {}) do
+		if a:IsA("Animation") and a.AnimationId ~= "" then
+			found[a.Name] = { content = a.AnimationId }
+		elseif a:IsA("KeyframeSequence") then
+			local id = registeredSeqs[a]
+			if not id then
+				local ok, made = pcall(function()
+					return game:GetService("KeyframeSequenceProvider"):RegisterKeyframeSequence(a)
+				end)
+				if ok and type(made) == "string" then
+					id = made
+					registeredSeqs[a] = id
+				else
+					warnOnce("kfs_" .. a.Name, "Could not play %s's animation %s from the editor: %s -- publish it and use its id",
+						puppet.Name, a.Name, tostring(made))
+				end
+			end
+			if id then found[a.Name] = { content = id } end
+		end
+	end
+	for key, value in pairs(puppet:GetAttributes()) do
+		local name = type(key) == "string" and key:match("^Anim_(.+)$")
+		if name and (type(value) == "string" or type(value) == "number") and tostring(value) ~= "" then
+			found[name] = { id = tostring(value) }
+		end
+	end
+	for state, alts in pairs(FREE_BORROW) do
+		if not found[state] then
+			for _, alt in ipairs(alts) do
+				if found[alt] then found[state] = found[alt] break end
+			end
+		end
+	end
+	local out = {}
+	for name, f in pairs(found) do
+		local looped = NPCRig.LOOPED[name] == true
+		out[name] = {
+			content = f.content,
+			id = f.id,
+			looped = looped,
+			-- Anything not a cycle (Attack, Death, a roar) plays over the top.
+			priority = (not looped) and Enum.AnimationPriority.Action3 or nil,
+		}
+	end
+	return out
+end
+
+-- With no Death animation, a body of any shape tips onto its side, all of
+-- a piece, about the edge it falls over.
+local function tipOver(puppet)
+	local root = puppet.PrimaryPart
+	if not root then return end
+	local start = root.CFrame
+	local ok, ext = pcall(puppet.GetExtentsSize, puppet)
+	local width = (ok and typeof(ext) == "Vector3") and ext.X or 2
+	local hip = NPCRig.Hip(puppet) or 2
+	local edge = start.Position - Vector3.new(0, hip, 0) + start.RightVector * (width / 2)
+	local pivot = CFrame.new(edge) * start.Rotation
+	local rel = pivot:Inverse() * start
+	local began = os.clock()
+	local conn
+	conn = game:GetService("RunService").Heartbeat:Connect(function()
+		if not (puppet.Parent and root.Parent) then conn:Disconnect() return end
+		local t = math.min((os.clock() - began) / 0.45, 1)
+		root.CFrame = pivot * CFrame.Angles(0, 0, -math.rad(90) * t * t) * rel
+		if t >= 1 then conn:Disconnect() end
+	end)
+end
+
 local function puppetAnimDefs(puppet)
+	if puppet:GetAttribute("FreeBody") == true then return freeAnimDefs(puppet) end
 	local defs = AnimDefs.PUPPET
 	local out = nil
 	for key, value in pairs(puppet:GetAttributes()) do
@@ -1161,6 +1250,11 @@ local function remoteSetFor(puppet, weaponName)
 			safeStop(entry.currentOverlay, 0.1)
 			entry.currentOverlay = nil
 			destroyTrackSet(entry.weaponTracks)
+			-- Any shape: no hands, no weapon poses.
+			if puppet:GetAttribute("FreeBody") == true then
+				entry.weaponTracks = {}
+				return
+			end
 			entry.weaponTracks = loadTrackSet(animator,
 				armsOnly(AnimDefs.WeaponSet(statsFor(weaponName), Config.cl_sharedWeaponAnims), loadWeaponTracks),
 				Enum.AnimationPriority.Action2)
@@ -1296,6 +1390,10 @@ function Visuals.PlayRemoteDeath(puppet, weaponName)
 				end
 			end)
 		end
+	elseif puppet:GetAttribute("FreeBody") == true then
+		safeStop(entry.currentBase, 0.2)
+		entry.currentBase = nil
+		tipOver(puppet)
 	else
 		local idle = entry.base.Idle
 		if idle and entry.currentBase ~= idle then

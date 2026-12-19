@@ -51,7 +51,7 @@ return {
 		{ attr = "DisplayName", type = "string", group = "Look", label = "Display name", def = "displayName",
 			help = "Its name over its head and in the kill feed." },
 		{ attr = "Rig", type = "string", group = "Look", label = "Body model", def = "rig",
-			help = "A body model of its own, by name: ServerStorage.NPCRigs (a pack's NPCs/Rigs folder). R6-shaped -- the NPCs tab's Make a kind from a model rigs one. It is worn as it is: the clothes and avatar fields below are not put on it. Empty: the players' body." },
+			help = "A body model of its own, by name: ServerStorage.NPCRigs (a pack's NPCs/Rigs folder). Person-shaped (R6) or any shape -- the NPCs tab's Make a kind from a model rigs one. It is worn as it is: the clothes and avatar fields below are not put on it. Empty: the players' body." },
 		{ attr = "AvatarUserId", type = "ids", look = "avatar", group = "Look", label = "Avatar of user",
 			help = "Wear a Roblox user's whole avatar (their user id; several: one each). The fields below go on top of it." },
 		{ attr = "Shirt", type = "ids", look = "shirt", group = "Look", label = "Shirt",

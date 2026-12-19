@@ -262,9 +262,10 @@ way the players' body is: **R6-shaped**.
 - Anything else on it (horns, armour plates, a tail) is welded to one of the
   seven.
 
-An R15 body (UpperTorso, LowerTorso...) and a four-legged one can't be used:
-the engine animates R6 bodies. It plays the players' animations, or the
-kind's own (`animations`, above).
+An R15 body (UpperTorso, LowerTorso...) can't be used this way: the engine
+animates R6 bodies. It plays the players' animations, or the kind's own
+(`animations`, above). For anything else -- four legs, a tail, no legs at
+all -- pick **Any shape** (below).
 
 **In Dev Tools**, at the top of the NPCs tab, **Make a kind from a model**:
 
@@ -311,6 +312,70 @@ of its own: a copy of that kind under its name, its settings laid over as
 ever. It keeps the base kind's behaviour unless it has its own (its
 Behaviour setting, or a module named after it). The **Made from** box under
 Mind sets it.
+
+### Any shape: a dog, a spider, a monster
+
+Pick **Any shape** under Shape (it sets `BodyShape = "Free"` on the model)
+and nothing about its parts is fixed: four legs, six, a tail, wings, one
+blob. The engine still moves it, plans its routes, gives it senses and a
+behaviour, and hits it where it was seen. What is different:
+
+- **It moves only by its own animations.** Nothing of the players' is played
+  on it. They live in an `Animations` folder in the model, named for what
+  they are:
+
+  | Name | Played |
+  |---|---|
+  | `Idle`, `Walk`, `Run` | standing, walking, chasing (looped). One it lacks borrows the nearest: Run from Walk, Walk from Run |
+  | `Jump`, `Fall` | taking off, in the air |
+  | `Swim` | in deep water (else Walk) |
+  | `Attack` | each blow it strikes |
+  | `Hurt` | a flinch, when a behaviour plays it (the sample does) |
+  | `Death` | dying, held on its last frame. None: it tips onto its side |
+  | anything else (`Roar`, `Pounce`...) | when its behaviour says: `ai:Play("Roar")` |
+
+  Each is an **Animation** (a published id) or a **KeyframeSequence** (an
+  Animation Editor save). A KeyframeSequence plays as it is in a test: each
+  screen registers it for itself. That is for testing; publish each from the
+  Animation Editor for a live game and paste its id in.
+- **It fights with its blows**, never a gun (it has no hand). Made from a
+  kind that shoots, it gets a plain blow reaching as far as its size does.
+- **It is hit where you say.** Every part is a hit box, in its rest pose.
+  Each part's `HitGroup`: `head` (counts four times, as a headshot),
+  untagged or `chest` (the body), `leg` (a limb, three quarters), `none` (not
+  hit at all: shots go through it -- hair, a cape, a glow). A weapon's own
+  limb-by-limb damage reads them as the head, torso and a leg.
+- **No R6 extras**: no ragdoll, no limbs blown off, no aim pose or window
+  climb pose, no crawling. Blood, death sounds and the body lying where it
+  fell are as ever.
+- Its hull is its own box: as tall as it stands, and about as wide as it is
+  on average (it turns as it walks), 2 to 6 studs.
+
+**In Dev Tools**, with Any shape picked, the section gives you:
+
+1. **Put it right**: a Humanoid (it plays the animations), and a
+   HumanoidRootPart in its middle facing the way the model does. Parts that
+   hang off nothing are welded to the nearest part that does.
+2. **Front**: the blue arrow on the 3D view is the way it faces and walks.
+   **Turn it** turns its root a quarter; the rest stays put.
+3. **Joints**: the parts that move need joints for the Animation Editor to
+   turn. Select the part they hang from (its body, a hip) and press **Hang
+   from it**. Then select the parts that move from it (legs, a tail, its
+   head) and press **Join**. Each gets a Motor6D at its face nearest that
+   part, so a leg turns at its top and a tail at its base. Build it up the
+   chain: legs from the body, paws from the legs. Joining a part takes off
+   the weld Put it right gave it.
+4. **Where it is hit**: select parts and press **Head**, **Body**, **Limb**
+   or **Not hit**.
+5. **Animations**: open the Animation Editor on the model, make each one and
+   save it under its name (Idle, Walk, Attack...). Then **Take the editor's
+   saves**: copies of what it saved for this model
+   (`ServerStorage.RBX_ANIMSAVES.<model name>`) go into its Animations
+   folder. Each row shows what it has; paste a published id into a row's box
+   for the live game (`none` takes it out).
+6. **Make the kind**, as for a person-shaped one. Make its animations
+   *before*: the kind's body is a copy, and the editor saves under the
+   model's own name.
 
 **In game:**
 
@@ -541,6 +606,7 @@ errors is warned about once and the engine's mind carries on.
 | `ai:Swing()`, `ai:Stunned()`, `ai:Stranded()`, `ai:Despawn()` | its melee animation; stunned or flung; seconds since it found it can't reach its target; gone |
 | `ai:SetAct("Tear")`, `ai:Act()`, `ai:Beat("PoseActBeat")` | a pose act on every screen (Tear, Climb...) and a beat within it |
 | `ai:Pace(scale)`, `ai:Health()` | its walk, run and sprint times `scale` (1: as it spawned); its health and its most (`40, 150`) |
+| `ai:Play(name)` | one of its animations, once, on every screen: a body of any shape's (its Animations folder: `"Roar"`, `"Hurt"`), or a person-shaped kind's `animations` |
 | `ai:TargetPosition()`, `ai:Sound(key)` | where its target's feet are now (nil: none); a sound key (SoundKeys, or a pack's Sounds) from its head, for everyone in earshot |
 | `ai:Tune({ crowd, push, lane, slotRange })`, `ai:Tune(nil)` | how it moves among others: share of `sv_npc_crowd`'s gap, how hard it is shoved apart, share of `sv_npc_flock_spread` (0 = single file), studs from its target at which it heads for its own spot round them (12); nil = the defaults |
 
@@ -704,7 +770,7 @@ All optional.
 | `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }`; `"all"`: every NPC not of its side |
 | `look` | none | `{ shirt, pants, tshirt, face, hair = { asset ids }, accessories = { ids }, skin = { Color3 }, avatar = { user ids } }`: one of each list at random (accessories all worn). A kind's settings (NPCs tab) go over it |
 | `agentRadius` | 1.8 | the width routes are planned for (at least half its hull's width) |
-| `rig` | the players' body | a body model of its own: a name in `ServerStorage.NPCRigs` (a pack's `NPCs/Rigs`), or a Model. R6-shaped (A body of its own, above); `look` is not put on it |
+| `rig` | the players' body | a body model of its own: a name in `ServerStorage.NPCRigs` (a pack's `NPCs/Rigs`), or a Model. R6-shaped, or any shape with `BodyShape = "Free"` on it (A body of its own, above); `look` is not put on it |
 | `swims` | true | swims in deep water (afloat, head out, `sv_swimspeed` of its pace; climbs out at banks); false: keeps out of water |
 | `jumps` | true | false: never jumps; walks up steps (2.2 studs) and no higher, and its routes leave out jumps and jump links |
 | `runAnimAt` | past `sv_maxspeed` | studs a second at which it plays its run (`Sprint`) instead of `Walk` (a zombie runner: 11) |

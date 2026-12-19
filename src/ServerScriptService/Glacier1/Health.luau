@@ -191,6 +191,8 @@ local function goreOf(model, hit)
 	if V.sv_gore == false or not hit then return nil end
 	if ownerOf(model) and V.sv_gore_players ~= true then return nil end
 	if model:GetAttribute("NoBlood") == true then return nil end
+	-- A body of any shape has no limbs to lose (its parts are its own).
+	if model:GetAttribute("FreeBody") == true then return nil end
 	local out = {}
 	local function take(name)
 		local p = model:FindFirstChild(name)
@@ -311,6 +313,16 @@ function Health.Damage(model, amount, opts)
 
 	-- ---- hitgroup ----
 	local partName = typeof(opts.hitPart) == "Instance" and opts.hitPart.Name or opts.hitPart
+	-- A BODY OF ANY SHAPE (NPCRig, FreeBody) says part by part where it is
+	-- hit (HitGroup): read as the stock part that means the same, so the
+	-- hit groups and a weapon's limb-by-limb damage apply as ever.
+	if model:GetAttribute("FreeBody") == true and partName then
+		-- (A name the hit boxes made unique, "Leg#2", is the part named Leg.)
+		local p = typeof(opts.hitPart) == "Instance" and opts.hitPart
+			or model:FindFirstChild((tostring(partName):gsub("#%d+$", "")), true)
+		local g = p and p:GetAttribute("HitGroup")
+		partName = (g == "head" and "Head") or (g == "leg" and "Left Leg") or "Torso"
+	end
 	local group, mult = Health.HitgroupFor(partName)
 	-- THE WEAPON'S SAY, limb by limb (LimbDamage): its own limbDamage, else
 	-- its class's defaults.

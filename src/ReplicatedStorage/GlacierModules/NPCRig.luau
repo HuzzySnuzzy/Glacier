@@ -8,6 +8,17 @@
 	Humanoid. What they look like is up to you -- any size, meshes, colours,
 	clothes, anything welded on.
 
+	OR ANY SHAPE (BodyShape = "Free" on the model: a dog, a spider, a
+	monster): no set parts at all. Then it needs a HumanoidRootPart (its
+	middle, facing its front), every other part hanging off that root --
+	Motor6Ds for the parts that move (what its animations turn), welds for
+	the rest -- and a Humanoid. Its animations are all its own: an
+	`Animations` folder in it of Animation objects (published ids) or
+	KeyframeSequences (the Animation Editor's saves), named for what they
+	are: Idle, Walk, Run, Jump, Fall, Swim, Attack, Death, Hurt, and any
+	others a behaviour plays (ai:Play("Roar")). Where it can be hit is said
+	part by part (HitGroup: head, chest, leg, or none).
+
 	The engine (NPCServer) finds a kind's model by its `rig` (a name in
 	ServerStorage.NPCRigs, where a pack's NPCs/Rigs folder is installed).
 	Glacier Dev Tools' NPCs tab checks a model with Check and puts it right
@@ -85,6 +96,7 @@ end
 -- What is wrong with it, as a list of { text, fixable } -- empty: it is
 -- ready. Plain words, for Dev Tools to show.
 function NPCRig.Check(model)
+	if NPCRig.IsFree(model) then return NPCRig.CheckFree(model) end
 	local out = {}
 	local function say(text, fixable) table.insert(out, { text = text, fixable = fixable == true }) end
 	if typeof(model) ~= "Instance" or not model:IsA("Model") then
@@ -125,10 +137,11 @@ function NPCRig.Check(model)
 	return out
 end
 
--- Whether Check found nothing that stops it working (fixable ones aside).
+-- Whether Check found nothing that stops it working (fixable ones and
+-- notes aside).
 function NPCRig.Ready(model)
 	for _, problem in ipairs(NPCRig.Check(model)) do
-		if not problem.fixable then return false end
+		if not problem.fixable and not problem.note then return false end
 	end
 	return true
 end
@@ -150,6 +163,7 @@ end
 -- where it is now (the joints are fitted to the pose it stands in). Returns
 -- what it did, as a list of plain lines.
 function NPCRig.Fix(model)
+	if NPCRig.IsFree(model) then return NPCRig.FixFree(model) end
 	local did = {}
 	local torso = part(model, "Torso")
 
@@ -238,6 +252,13 @@ end
 -- How tall it stands (feet to the top of the head) and how wide its torso is:
 -- what the engine sizes its hull by.
 function NPCRig.Size(model)
+	if NPCRig.IsFree(model) then
+		-- Any shape: its box, the way its root faces. Turned about as it
+		-- moves, so its hull is about its average width.
+		local ok, ext = pcall(model.GetExtentsSize, model)
+		if not ok or typeof(ext) ~= "Vector3" then return nil end
+		return ext.Y, (ext.X + ext.Z) / 2 * 0.75
+	end
 	local top, bottom = -math.huge, math.huge
 	for _, name in ipairs({ "Head", "Left Leg", "Right Leg", "Torso" }) do
 		local p = part(model, name)
@@ -249,6 +270,332 @@ function NPCRig.Size(model)
 	local torso = part(model, "Torso")
 	if top == -math.huge then return nil end
 	return top - bottom, torso and torso.Size.X or 2
+end
+
+--=====================================================================
+-- ANY SHAPE (BodyShape = "Free")
+--=====================================================================
+
+NPCRig.SHAPE_ATTR = "BodyShape"
+NPCRig.FREE = "Free"
+NPCRig.ANIMS = "Animations"      -- the folder of its animations, in it
+NPCRig.HIT_ATTR = "HitGroup"     -- on a part: "head", "chest", "leg", "none"
+-- What each says: how hard a hit there counts (Health's hit groups), and
+-- the stock part a weapon's limb-by-limb damage reads it as.
+NPCRig.HIT_GROUPS = {
+	head = { label = "Head", part = "Head" },
+	chest = { label = "Body", part = "Torso" },
+	leg = { label = "Limb", part = "Left Leg" },
+	none = { label = "Not hit" },
+}
+-- The animations the engine plays by itself, and what each is for. Any
+-- other name is one a behaviour plays (ai:Play).
+NPCRig.STATES = {
+	{ name = "Idle", help = "standing about (looped)" },
+	{ name = "Walk", help = "walking (looped); Run too, if it has no Run" },
+	{ name = "Run", help = "chasing (looped)" },
+	{ name = "Jump", help = "taking off" },
+	{ name = "Fall", help = "in the air (looped)" },
+	{ name = "Swim", help = "in deep water (looped); else Walk" },
+	{ name = "Attack", help = "each blow it strikes" },
+	{ name = "Hurt", help = "a flinch, when a behaviour plays it" },
+	{ name = "Death", help = "dying; held on its last frame. None: it tips over" },
+}
+-- Played looped whatever the animation says.
+NPCRig.LOOPED = { Idle = true, Walk = true, Run = true, Sprint = true, Fall = true, Swim = true,
+	IdleConfused = true, Crouch = true, CrouchWalk = true, Prone = true, ProneMove = true, Climb = true }
+
+function NPCRig.IsFree(model)
+	return typeof(model) == "Instance" and model:GetAttribute(NPCRig.SHAPE_ATTR) == NPCRig.FREE
+end
+
+local function bodyParts(model)
+	local out = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and not d:FindFirstAncestorOfClass("Accessory") and not d:FindFirstAncestorOfClass("Tool") then
+			table.insert(out, d)
+		end
+	end
+	return out
+end
+NPCRig.Parts = bodyParts
+
+-- The other end of a joint or constraint from `p`, or nil.
+local function otherEnd(j, p)
+	if j:IsA("JointInstance") or j:IsA("WeldConstraint") then
+		if j.Part0 == p then return j.Part1 end
+		if j.Part1 == p then return j.Part0 end
+	elseif j:IsA("Constraint") then
+		local a, b = j.Attachment0, j.Attachment1
+		local pa, pb = a and a.Parent, b and b.Parent
+		if pa == p then return pb end
+		if pb == p then return pa end
+	end
+	return nil
+end
+
+-- Every part that hangs off the root, through any joint or weld.
+function NPCRig.Attached(model)
+	local root = part(model, NPCRig.ROOT)
+	local seen = {}
+	if not root then return seen end
+	seen[root] = true
+	local queue = { root }
+	while #queue > 0 do
+		local p = table.remove(queue)
+		for _, j in ipairs(p:GetJoints()) do
+			local o = otherEnd(j, p)
+			if o and o:IsA("BasePart") and not seen[o] and o:IsDescendantOf(model) then
+				seen[o] = true
+				table.insert(queue, o)
+			end
+		end
+	end
+	return seen
+end
+
+local function motorsIn(model)
+	local n = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") or d:IsA("Bone") then n = n + 1 end
+	end
+	return n
+end
+
+-- Its animations: { [name] = Animation | KeyframeSequence }.
+function NPCRig.AnimationsOf(model)
+	local out = {}
+	local folder = model:FindFirstChild(NPCRig.ANIMS)
+	for _, a in ipairs(folder and folder:GetChildren() or {}) do
+		if a:IsA("Animation") or a:IsA("KeyframeSequence") then out[a.Name] = a end
+	end
+	return out
+end
+
+function NPCRig.CheckFree(model)
+	local out = {}
+	local function say(text, fixable, note)
+		table.insert(out, { text = text, fixable = fixable == true, note = note == true })
+	end
+	if typeof(model) ~= "Instance" or not model:IsA("Model") then
+		say("Not a Model: select the model itself.", false)
+		return out
+	end
+	local parts = bodyParts(model)
+	if #parts == 0 then
+		say("There are no parts in it.", false)
+		return out
+	end
+	local root = part(model, NPCRig.ROOT)
+	if not root then
+		say("No HumanoidRootPart: one is made in its middle, facing the way the model does (Turn it, if that is not its front).", true)
+	end
+	if not model:FindFirstChildOfClass("Humanoid") then say("No Humanoid: one is put in (it plays the animations).", true) end
+	if root then
+		local attached = NPCRig.Attached(model)
+		local loose = 0
+		for _, p in ipairs(parts) do
+			if not attached[p] then loose = loose + 1 end
+		end
+		if loose > 0 then
+			say(("%d part%s hang%s off nothing: each is welded to the nearest part that does. Join the ones that should move first.")
+				:format(loose, loose == 1 and "" or "s", loose == 1 and "s" or ""), true)
+		end
+	end
+	if motorsIn(model) == 0 then
+		say("No joints yet: nothing in it can move, so its animations have nothing to turn. Join the parts that move (Join).", false, true)
+	end
+	local anims = NPCRig.AnimationsOf(model)
+	if not (anims.Idle or anims.Walk or anims.Run) then
+		say("No Idle, Walk or Run animation: it slides about standing still. Make them in the Animation Editor, then Take its saves.", false, true)
+	end
+	return out
+end
+
+-- Where a moving part turns on the part it hangs from: its face nearest
+-- that part (a leg at its top, a tail at its base, a head at its neck),
+-- turned as it is.
+local function pivotOf(child, parent)
+	local cf, s = child.CFrame, child.Size / 2
+	local faces = {
+		Vector3.new(s.X, 0, 0), Vector3.new(-s.X, 0, 0),
+		Vector3.new(0, s.Y, 0), Vector3.new(0, -s.Y, 0),
+		Vector3.new(0, 0, s.Z), Vector3.new(0, 0, -s.Z),
+	}
+	local best, bestD = cf.Position, math.huge
+	for _, f in ipairs(faces) do
+		local at = cf:PointToWorldSpace(f)
+		local d = (at - parent.Position).Magnitude
+		if d < bestD then best, bestD = at, d end
+	end
+	return CFrame.new(best) * cf.Rotation
+end
+
+-- Whether `part` is `child` or hangs below it (joining child to it would
+-- make a loop).
+local function below(model, child, p)
+	local at, guard = p, 0
+	while at and guard < 200 do
+		if at == child then return true end
+		local up = nil
+		for _, j in ipairs(at:GetJoints()) do
+			if j:IsA("Motor6D") and j.Part1 == at and j.Part0 and j.Part0:IsDescendantOf(model) then up = j.Part0 break end
+		end
+		at, guard = up, guard + 1
+	end
+	return false
+end
+
+-- JOIN: `child` turns on `parent` from now on -- a Motor6D (named after the
+-- child) at the child's face nearest the parent, fitted to where both are,
+-- so nothing moves. A weld Fix put on it goes. Returns the joint, or nil
+-- and why.
+function NPCRig.Join(model, child, parent)
+	if not (child and parent and child:IsA("BasePart") and parent:IsA("BasePart")) then return nil, "pick two parts" end
+	if child == parent then return nil, "pick two different parts" end
+	if child.Name == NPCRig.ROOT then return nil, "the root hangs off nothing: join other parts to it" end
+	if below(model, child, parent) then return nil, parent.Name .. " already hangs off " .. child.Name .. ": that would make a loop" end
+	for _, j in ipairs(child:GetJoints()) do
+		if (j:IsA("Weld") and j.Name == "RigWeld") or (j:IsA("Motor6D") and j.Part1 == child) then j:Destroy() end
+	end
+	local pivot = pivotOf(child, parent)
+	local m = Instance.new("Motor6D")
+	m.Name = child.Name
+	m.Part0 = parent
+	m.Part1 = child
+	m.C0 = parent.CFrame:Inverse() * pivot
+	m.C1 = child.CFrame:Inverse() * pivot
+	m.Parent = parent
+	return m
+end
+
+-- TURN: its root a quarter turn (or `degrees`) about the up axis, the rest
+-- where it is -- so its front (the root's) is where its face is.
+function NPCRig.Turn(model, degrees)
+	local root = part(model, NPCRig.ROOT)
+	if not root then return false, "it has no root yet: Put it right first" end
+	local old = root.CFrame
+	local new = old * CFrame.Angles(0, math.rad(degrees or 90), 0)
+	local touching = {}
+	for _, j in ipairs(root:GetJoints()) do
+		if j:IsA("JointInstance") or j:IsA("WeldConstraint") then
+			table.insert(touching, j)
+			j.Enabled = false
+		end
+	end
+	root.CFrame = new
+	for _, j in ipairs(touching) do
+		if j:IsA("JointInstance") then
+			if j.Part0 == root then j.C0 = new:Inverse() * old * j.C0 end
+			if j.Part1 == root then j.C1 = new:Inverse() * old * j.C1 end
+		end
+		j.Enabled = true
+	end
+	return true
+end
+
+-- WHERE IT CAN BE HIT: `group` (a key of HIT_GROUPS) on each part given.
+function NPCRig.SetHit(parts, group)
+	if not NPCRig.HIT_GROUPS[group] then return false, "no hit area called " .. tostring(group) end
+	for _, p in ipairs(parts) do
+		if p:IsA("BasePart") then p:SetAttribute(NPCRig.HIT_ATTR, group ~= "chest" and group or nil) end
+	end
+	return true
+end
+
+-- The hit group a part of a free body is: "head", "chest", "leg" or "none".
+function NPCRig.HitOf(p)
+	local g = p and p:GetAttribute(NPCRig.HIT_ATTR)
+	if type(g) == "string" and NPCRig.HIT_GROUPS[g] then return g end
+	return "chest"
+end
+
+-- How far its lowest point is below its root, as it stands.
+function NPCRig.Hip(model)
+	local root = part(model, NPCRig.ROOT) or model.PrimaryPart
+	if not root then return nil end
+	local lowest = nil
+	for _, p in ipairs(bodyParts(model)) do
+		if p ~= root then
+			local cf, s = p.CFrame, p.Size
+			local half = 0.5 * (math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z)
+			local bottom = cf.Position.Y - half
+			if not lowest or bottom < lowest then lowest = bottom end
+		end
+	end
+	if not lowest then return nil end
+	return root.Position.Y - lowest
+end
+
+function NPCRig.FixFree(model)
+	local did = {}
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		hum = Instance.new("Humanoid")
+		hum.Parent = model
+		table.insert(did, "put in a Humanoid")
+	end
+	hum.RequiresNeck = false
+	pcall(function() hum.BreakJointsOnDeath = false end)
+	if not hum:FindFirstChildOfClass("Animator") then Instance.new("Animator").Parent = hum end
+
+	local root = part(model, NPCRig.ROOT)
+	if not root then
+		local ok, box, size = pcall(model.GetBoundingBox, model)
+		if not ok then box, size = model:GetPivot(), Vector3.new(2, 2, 2) end
+		local look = model:GetPivot().LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		if flat.Magnitude < 0.01 then flat = Vector3.new(0, 0, -1) end
+		root = Instance.new("Part")
+		root.Name = NPCRig.ROOT
+		root.Size = Vector3.new(1, 1, 1)
+		root.CFrame = CFrame.lookAt(box.Position, box.Position + flat.Unit)
+		root.Transparency = 1
+		root.CanCollide = false
+		root.Anchored = true
+		root.Parent = model
+		table.insert(did, "made a HumanoidRootPart in its middle (Turn it if its front is wrong)")
+	end
+	model.PrimaryPart = root
+
+	-- Loose parts onto the nearest part already hanging off the root.
+	local attached = NPCRig.Attached(model)
+	local loose = {}
+	for _, p in ipairs(bodyParts(model)) do
+		if not attached[p] then table.insert(loose, p) end
+	end
+	local welded = 0
+	while #loose > 0 do
+		local bestI, bestTo, bestD = nil, nil, math.huge
+		for i, p in ipairs(loose) do
+			for other in pairs(attached) do
+				local d = (other.Position - p.Position).Magnitude
+				if d < bestD then bestI, bestTo, bestD = i, other, d end
+			end
+		end
+		if not bestI then break end
+		local p = table.remove(loose, bestI)
+		local weld = Instance.new("Weld")
+		weld.Name = "RigWeld"
+		weld.Part0 = bestTo
+		weld.Part1 = p
+		weld.C0 = bestTo.CFrame:Inverse() * p.CFrame
+		weld.Parent = p
+		attached[p] = true
+		welded = welded + 1
+	end
+	if welded > 0 then table.insert(did, ("welded %d loose part%s on"):format(welded, welded == 1 and "" or "s")) end
+
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.Anchored = (d == root)
+			if d ~= root then d.Massless = true end
+		end
+	end
+	local animate = model:FindFirstChild("Animate")
+	if animate then animate:Destroy() table.insert(did, "took out its Animate script (the engine animates it)") end
+	return did
 end
 
 return NPCRig

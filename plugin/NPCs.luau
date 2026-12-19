@@ -680,6 +680,185 @@ function NPCs.MakeKind(model, name, base, pack)
 	return module
 end
 
+--=====================================================================
+-- ANY SHAPE (BodyShape "Free": GlacierModules.NPCRig)
+--=====================================================================
+
+function NPCs.IsFree(model)
+	return model ~= nil and model:GetAttribute("BodyShape") == "Free"
+end
+
+-- Person-shaped (R6) or any shape.
+function NPCs.SetShape(model, free)
+	return History.Record("Shape of " .. model.Name, function()
+		model:SetAttribute("BodyShape", free and "Free" or nil)
+	end)
+end
+
+-- Its root a quarter turn, the rest where it is: its front is the root's.
+function NPCs.Turn(model)
+	local Rig = NPCs.RigRules()
+	if type(Rig) ~= "table" then return false, "ReplicatedStorage.GlacierModules.NPCRig is missing" end
+	local ok, err = nil, nil
+	local recorded, why = History.Record("Turn " .. model.Name, function() ok, err = Rig.Turn(model, 90) end)
+	if not recorded then return false, why end
+	return ok, err
+end
+
+-- `parts` turn on `parent` from now on (Motor6Ds at their faces nearest it).
+function NPCs.Join(model, parts, parent)
+	local Rig = NPCs.RigRules()
+	if type(Rig) ~= "table" then return false, "ReplicatedStorage.GlacierModules.NPCRig is missing" end
+	if not (parent and parent.Parent and parent:IsDescendantOf(model)) then return false, "press Hang from it on the part they hang from first" end
+	local joined, last = 0, nil
+	local ok, err = History.Record("Join parts of " .. model.Name, function()
+		for _, p in ipairs(parts) do
+			if p:IsA("BasePart") and p ~= parent and p:IsDescendantOf(model) then
+				local m, why = Rig.Join(model, p, parent)
+				if m then joined = joined + 1 else last = why end
+			end
+		end
+	end)
+	if not ok then return false, err end
+	if joined == 0 then return false, last or "select the parts that move from it (not the part itself)" end
+	return true, nil, joined
+end
+
+-- Where the picked parts are hit: "head", "chest", "leg" or "none".
+function NPCs.SetHit(model, parts, group)
+	local Rig = NPCs.RigRules()
+	if type(Rig) ~= "table" then return false, "ReplicatedStorage.GlacierModules.NPCRig is missing" end
+	local mine = {}
+	for _, p in ipairs(parts) do
+		if p:IsA("BasePart") and p:IsDescendantOf(model) then table.insert(mine, p) end
+	end
+	if #mine == 0 then return false, "select parts of " .. model.Name .. " first" end
+	local ok, err = History.Record("Hit area " .. group, function() Rig.SetHit(mine, group) end)
+	if not ok then return false, err end
+	return true, nil, #mine
+end
+
+-- How many of its parts are in each hit area.
+function NPCs.HitCounts(model)
+	local Rig = NPCs.RigRules()
+	local out = { head = 0, chest = 0, leg = 0, none = 0 }
+	if type(Rig) ~= "table" then return out end
+	for _, p in ipairs(Rig.Parts(model)) do
+		if p.Name ~= "HumanoidRootPart" then
+			local g = Rig.HitOf(p)
+			out[g] = (out[g] or 0) + 1
+		end
+	end
+	return out
+end
+
+-- THE ANIMATION EDITOR'S SAVES for this model: ServerStorage.RBX_ANIMSAVES
+-- keeps a folder per rig, named after it, of KeyframeSequences.
+function NPCs.EditorSaves(model)
+	local saves = ServerStorage:FindFirstChild("RBX_ANIMSAVES")
+	local out = {}
+	if not saves then return out end
+	local lower = string.lower(model.Name)
+	for _, holder in ipairs(saves:GetChildren()) do
+		if string.lower(holder.Name) == lower then
+			for _, d in ipairs(holder:GetDescendants()) do
+				if d:IsA("KeyframeSequence") then table.insert(out, d) end
+			end
+		end
+	end
+	return out
+end
+
+-- Copies of the editor's saves into its Animations folder, by their names
+-- (one of the same name is replaced). Returns how many.
+function NPCs.TakeSaves(model)
+	local saves = NPCs.EditorSaves(model)
+	if #saves == 0 then
+		return false, ("the Animation Editor has nothing saved for %s yet (ServerStorage.RBX_ANIMSAVES.%s)"):format(model.Name, model.Name)
+	end
+	local ok, err = History.Record("Take animations for " .. model.Name, function()
+		local folder = ensureFolder(model, "Animations")
+		for _, kfs in ipairs(saves) do
+			local old = folder:FindFirstChild(kfs.Name)
+			if old then old:Destroy() end
+			local copy = kfs:Clone()
+			copy.Parent = folder
+		end
+	end)
+	if not ok then return false, err end
+	return true, nil, #saves
+end
+
+-- A published animation for `name` (an asset id): an Animation in its
+-- Animations folder, over the editor's save of that name. "" takes it out.
+function NPCs.SetAnimation(model, name, id)
+	local text = string.gsub(tostring(id or ""), "%s", "")
+	local num = string.match(text, "(%d+)")
+	return History.Record(("Animation %s for %s"):format(name, model.Name), function()
+		local folder = ensureFolder(model, "Animations")
+		for _, child in ipairs(folder:GetChildren()) do
+			if child.Name == name then child:Destroy() end
+		end
+		if num then
+			local a = Instance.new("Animation")
+			a.Name = name
+			a.AnimationId = "rbxassetid://" .. num
+			a.Parent = folder
+		end
+	end)
+end
+
+-- What it has for `name`: "id 123", "from the editor (not published)", or nil.
+function NPCs.AnimationState(model, name)
+	local folder = model:FindFirstChild("Animations")
+	local a = folder and folder:FindFirstChild(name)
+	if not a then return nil end
+	if a:IsA("Animation") then
+		return "id " .. (string.match(a.AnimationId, "(%d+)") or "?"), a
+	elseif a:IsA("KeyframeSequence") then
+		return "from the editor (not published)", a
+	end
+	return nil
+end
+
+-- THE FRONT, on the 3D view: a shaft and a ball out ahead of its root,
+-- the way it will walk. Not saved; one at a time.
+local FRONT_MARK = "GlacierNPCFront"
+function NPCs.ShowFront(model)
+	local CoreGui = game:GetService("CoreGui")
+	local old = CoreGui:FindFirstChild(FRONT_MARK)
+	if old then old:Destroy() end
+	local root = model and model:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then return end
+	local ok, ext = pcall(model.GetExtentsSize, model)
+	local length = math.max((ok and ext) and math.max(ext.X, ext.Z) * 0.6 or 3, 2)
+	local holder = Instance.new("Folder")
+	holder.Name = FRONT_MARK
+	holder.Archivable = false
+	local shaft = Instance.new("BoxHandleAdornment")
+	shaft.Adornee = root
+	shaft.AlwaysOnTop = true
+	shaft.ZIndex = 5
+	shaft.Color3 = Color3.fromRGB(80, 200, 255)
+	shaft.Size = Vector3.new(0.15, 0.15, length)
+	shaft.CFrame = CFrame.new(0, 0, -length / 2)
+	shaft.Parent = holder
+	local ball = Instance.new("SphereHandleAdornment")
+	ball.Adornee = root
+	ball.AlwaysOnTop = true
+	ball.ZIndex = 5
+	ball.Color3 = Color3.fromRGB(80, 200, 255)
+	ball.Radius = 0.35
+	ball.CFrame = CFrame.new(0, 0, -length)
+	ball.Parent = holder
+	holder.Parent = CoreGui
+end
+
+function NPCs.HideFront()
+	local old = game:GetService("CoreGui"):FindFirstChild(FRONT_MARK)
+	if old then old:Destroy() end
+end
+
 -- A rigged kind standing in front of the camera, as it is (no look put on).
 function NPCs.PreviewRig(k, model, cfg)
 	local Rig = NPCs.RigRules()
@@ -705,7 +884,8 @@ function NPCs.PreviewRig(k, model, cfg)
 		if type(name) ~= "string" or name == "" then name = k.defaults.displayName or k.name end
 		hum.DisplayName = name
 	end
-	-- Its root this far over its feet (the lowest leg), as the engine reads it.
+	-- Its root this far over its feet (the lowest leg; any shape: its lowest
+	-- point), as the engine reads it.
 	local lowest = nil
 	for _, legName in ipairs({ "Left Leg", "Right Leg" }) do
 		local leg = rig:FindFirstChild(legName)
@@ -714,7 +894,8 @@ function NPCs.PreviewRig(k, model, cfg)
 			if not lowest or bottom < lowest then lowest = bottom end
 		end
 	end
-	local hip = lowest and math.clamp(root.Position.Y - lowest, 1, 8) or 3
+	local hip = lowest and math.clamp(root.Position.Y - lowest, 1, 12) or 3
+	if type(Rig) == "table" and Rig.IsFree(rig) then hip = math.clamp(Rig.Hip(rig) or 3, 0.5, 12) end
 	local cam = workspace.CurrentCamera
 	local at = cam and cam.CFrame or CFrame.new()
 	local ahead = Vector3.new(at.LookVector.X, 0, at.LookVector.Z)

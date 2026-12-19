@@ -429,6 +429,9 @@ function Ragdoll.Become(original, info, opts)
 	info = info or {}
 	opts = opts or {}
 	if typeof(original) ~= "Instance" or not original:IsA("Model") or not original.Parent then return nil end
+	-- A body of any shape (an NPC kind's own: NPCRig): the joints here are an
+	-- R6 body's, so it plays its Death animation instead (or tips over).
+	if original:GetAttribute("FreeBody") == true then return nil end
 	local existing = records[original]
 	if existing then
 		-- Already down (limp, then killed): it is dead now, and takes the hit.

@@ -1265,7 +1265,106 @@ end
 -- MAKE A KIND FROM A MODEL: a character model of your own rigged as a
 -- kind's body (GlacierModules.NPCRig), with its settings and a sample
 -- behaviour (docs/NPC.md, A body of its own).
-local npcMake = { model = nil, name = "", base = nil, pack = nil }
+local npcMake = { model = nil, name = "", base = nil, pack = nil, hangFrom = nil }
+
+-- One of an any-shape body's animations: what it has, and a box for a
+-- published id.
+local function npcAnimRow(parent, model, name, help)
+	local row = UI.Row(parent)
+	local has = NPCs.AnimationState(model, name)
+	UI.Label(row, name, { width = UDim.new(0, 72) })
+	UI.Label(row, has or "none", { width = UDim.new(0, 180), small = true, color = has and "MainText" or "DimmedText" })
+	local box = UI.TextBox(row, "published id (none: take out)", UDim.new(1, -258))
+	box.FocusLost:Connect(function()
+		if not box.Parent or box.Text == "" then return end
+		local ok, e = NPCs.SetAnimation(model, name, box.Text)
+		report(ok, e, name .. ": " .. box.Text)
+		build()
+	end)
+	if help then UI.Label(parent, help, { dim = true, small = true }) end
+end
+
+-- The any-shape tools: its front, its joints, where it is hit, its animations.
+local function npcFreeTools(section, model)
+	NPCs.ShowFront(model)
+	UI.Label(section, "FRONT", { bold = true })
+	local fRow = UI.Row(section)
+	UI.Button(fRow, "Turn it", function()
+		local ok, e = NPCs.Turn(model)
+		report(ok, e, "Turned a quarter: the blue arrow is its front")
+		build()
+	end, { width = 80 })
+	UI.Label(fRow, "The blue arrow on the 3D view is the way it faces and walks.",
+		{ dim = true, small = true, width = UDim.new(1, -86) })
+
+	UI.Label(section, "JOINTS", { bold = true })
+	UI.Label(section, "The parts that move turn on joints. Select the part they hang from (its body, a hip) and press Hang from it; then select the parts that move from it (legs, a tail, its head) and press Join. Each turns at its face nearest that part. Anything not joined is welded on.",
+		{ dim = true, small = true })
+	local hf = npcMake.hangFrom
+	if hf and not (hf.Parent and hf:IsDescendantOf(model)) then
+		npcMake.hangFrom = nil
+		hf = nil
+	end
+	local jRow = UI.Row(section)
+	UI.Button(jRow, "Hang from it", function()
+		local picked = Selection:Get()[1]
+		if not (picked and picked:IsA("BasePart") and picked:IsDescendantOf(model)) then
+			report(false, "select one part of " .. model.Name)
+			return
+		end
+		npcMake.hangFrom = picked
+		build()
+	end, { width = 110 })
+	UI.Button(jRow, "Join", function()
+		local ok, e, n = NPCs.Join(model, Selection:Get(), npcMake.hangFrom)
+		report(ok, e, n and ("Joined %d part%s to %s"):format(n, n == 1 and "" or "s", npcMake.hangFrom.Name) or nil)
+		build()
+	end, { width = 70 })
+	local motors = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") then motors = motors + 1 end
+	end
+	UI.Label(jRow, ("from: %s  --  %d joint%s"):format(hf and hf.Name or "(none yet)", motors, motors == 1 and "" or "s"),
+		{ dim = true, small = true, width = UDim.new(1, -186) })
+
+	UI.Label(section, "WHERE IT IS HIT", { bold = true })
+	local c = NPCs.HitCounts(model)
+	UI.Label(section, ("Select parts, then press what they are. Now: %d head, %d body, %d limb, %d not hit. A part left alone is body; a head hit counts four times, a limb three quarters; not hit lets shots through (hair, a cape).")
+		:format(c.head, c.chest, c.leg, c.none), { dim = true, small = true })
+	local hGrid = UI.Grid(section, 96, 22)
+	for _, g in ipairs({ { "head", "Head" }, { "chest", "Body" }, { "leg", "Limb" }, { "none", "Not hit" } }) do
+		UI.Button(hGrid, g[2], function()
+			local ok, e, n = NPCs.SetHit(model, Selection:Get(), g[1])
+			report(ok, e, n and ("%d part%s: %s"):format(n, n == 1 and "" or "s", g[2]) or nil)
+			build()
+		end)
+	end
+
+	UI.Label(section, "ANIMATIONS", { bold = true })
+	UI.Label(section, "Make them in the Animation Editor on this model, named for what they are (Idle, Walk, Run, Attack, Death...), then Take the editor's saves: they play in a test straight away. For the live game, publish each from the editor and paste its id here. Any other name is one of its own, for a behaviour to play (ai:Play).",
+		{ dim = true, small = true })
+	local saves = NPCs.EditorSaves(model)
+	local aRow = UI.Row(section)
+	UI.Button(aRow, "Take the editor's saves", function()
+		local ok, e, n = NPCs.TakeSaves(model)
+		report(ok, e, n and ("Took %d animation%s into %s.Animations"):format(n, n == 1 and "" or "s", model.Name) or nil)
+		build()
+	end, { width = 170 })
+	UI.Label(aRow, ("%d saved for %s"):format(#saves, model.Name), { dim = true, small = true, width = UDim.new(1, -176) })
+	local Rig = NPCs.RigRules()
+	local listed = {}
+	for _, st in ipairs(type(Rig) == "table" and Rig.STATES or {}) do
+		listed[st.name] = true
+		npcAnimRow(section, model, st.name, st.help)
+	end
+	local folder = model:FindFirstChild("Animations")
+	for _, a in ipairs(folder and folder:GetChildren() or {}) do
+		if not listed[a.Name] and (a:IsA("Animation") or a:IsA("KeyframeSequence")) then
+			listed[a.Name] = true
+			npcAnimRow(section, model, a.Name, ("its own: a behaviour plays it with ai:Play(\"%s\")"):format(a.Name))
+		end
+	end
+end
 
 local function npcMakeSection(kinds)
 	local section = UI.Section(body, "MAKE A KIND FROM A MODEL", true)
@@ -1288,10 +1387,29 @@ local function npcMakeSection(kinds)
 		model = nil
 	end
 	if not model then
+		NPCs.HideFront()
 		UI.Label(row, "Nothing checked yet.", { dim = true, small = true, width = UDim.new(1, -126) })
 		return
 	end
 	UI.Button(row, "Select it", function() Selection:Set({ model }) end, { width = 80 })
+
+	-- ITS SHAPE: a person (R6), or anything at all.
+	local free = NPCs.IsFree(model)
+	local shapeRow = UI.Row(section)
+	UI.Label(shapeRow, "Shape", { width = UDim.new(0, 60) })
+	UI.Button(shapeRow, "Person (R6)", function()
+		report(NPCs.SetShape(model, false))
+		build()
+	end, { width = 110, active = not free })
+	UI.Button(shapeRow, "Any shape", function()
+		report(NPCs.SetShape(model, true))
+		build()
+	end, { width = 100, active = free })
+	UI.Label(section, free
+		and "Any shape: a dog, a spider, a monster. It moves only by its own animations, fights with its blows (no gun), is hit where you say, and plays its Death animation when it dies (none: it tips over)."
+		or "Person-shaped: a torso, a head, two arms, two legs. It plays the players' animations (or its kind's), can hold a gun, ragdolls and loses limbs.",
+		{ dim = true, small = true })
+	if not free then NPCs.HideFront() end
 
 	local problems, err = NPCs.CheckRig(model)
 	if not problems then
@@ -1301,41 +1419,64 @@ local function npcMakeSection(kinds)
 	UI.Label(section, model:GetFullName(), { bold = true })
 	local blocking, fixable = 0, 0
 	for _, p in ipairs(problems) do
-		if p.fixable then fixable = fixable + 1 else blocking = blocking + 1 end
-		UI.Label(section, (p.fixable and "to fix:  " or "needs:  ") .. p.text,
-			{ small = true, color = p.fixable and "WarningText" or "ErrorText" })
+		if p.fixable then fixable = fixable + 1 elseif not p.note then blocking = blocking + 1 end
+		if p.note then
+			UI.Label(section, "note:  " .. p.text, { small = true, dim = true })
+		else
+			UI.Label(section, (p.fixable and "to fix:  " or "needs:  ") .. p.text,
+				{ small = true, color = p.fixable and "WarningText" or "ErrorText" })
+		end
 	end
 	if #problems == 0 then
 		UI.Label(section, "Ready: every part, joint and weld is in place.", { small = true })
 	end
 
+	if free then
+		if fixable > 0 then
+			local fixRow = UI.Row(section)
+			UI.Button(fixRow, "Put it right", function()
+				local ok, e, did = NPCs.FixRig(model)
+				local said = "Nothing to put right"
+				if did and #did > 0 then said = "Done: " .. table.concat(did, "; ") end
+				report(ok, e, said)
+				build()
+			end, { width = 110 })
+			UI.Label(fixRow, "Makes its root and Humanoid and welds loose parts on. Every part stays where it is.",
+				{ dim = true, small = true, width = UDim.new(1, -116) })
+		end
+		npcFreeTools(section, model)
+	end
+	if free and blocking > 0 then return end
+
 	-- NAME A PART: pick one of its parts, press what it is.
-	UI.Label(section, "NAME A PART", { bold = true })
-	UI.Label(section, "Select one part of it, then press what that part is. It is renamed to that (and moved to the top of the model). Lit: it has one.",
-		{ dim = true, small = true })
-	local grid = UI.Grid(section, 96, 22)
-	for _, slot in ipairs({ "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "HumanoidRootPart" }) do
-		local has = model:FindFirstChild(slot) ~= nil
-		UI.Button(grid, slot == "HumanoidRootPart" and "Root" or slot, function()
-			local picked = Selection:Get()[1]
-			local ok, e = NPCs.NamePart(model, picked, slot)
-			report(ok, e, (picked and picked.Name or "?") .. " is now its " .. slot)
-			build()
-		end, { active = has })
+	if not free then
+		UI.Label(section, "NAME A PART", { bold = true })
+		UI.Label(section, "Select one part of it, then press what that part is. It is renamed to that (and moved to the top of the model). Lit: it has one.",
+			{ dim = true, small = true })
+		local grid = UI.Grid(section, 96, 22)
+		for _, slot in ipairs({ "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "HumanoidRootPart" }) do
+			local has = model:FindFirstChild(slot) ~= nil
+			UI.Button(grid, slot == "HumanoidRootPart" and "Root" or slot, function()
+				local picked = Selection:Get()[1]
+				local ok, e = NPCs.NamePart(model, picked, slot)
+				report(ok, e, (picked and picked.Name or "?") .. " is now its " .. slot)
+				build()
+			end, { active = has })
+		end
+		if fixable > 0 then
+			local fixRow = UI.Row(section)
+			UI.Button(fixRow, "Put it right", function()
+				local ok, e, did = NPCs.FixRig(model)
+				local said = "Nothing to put right"
+				if did and #did > 0 then said = "Done: " .. table.concat(did, "; ") end
+				report(ok, e, said)
+				build()
+			end, { width = 110 })
+			UI.Label(fixRow, "Makes what is missing (Make the kind does too). Every part stays where it is.",
+				{ dim = true, small = true, width = UDim.new(1, -116) })
+		end
+		if blocking > 0 then return end
 	end
-	if fixable > 0 then
-		local fixRow = UI.Row(section)
-		UI.Button(fixRow, "Put it right", function()
-			local ok, e, did = NPCs.FixRig(model)
-			local said = "Nothing to put right"
-			if did and #did > 0 then said = "Done: " .. table.concat(did, "; ") end
-			report(ok, e, said)
-			build()
-		end, { width = 110 })
-		UI.Label(fixRow, "Makes what is missing (Make the kind does too). Every part stays where it is.",
-			{ dim = true, small = true, width = UDim.new(1, -116) })
-	end
-	if blocking > 0 then return end
 
 	-- THE KIND: a name, what it starts as, where it goes.
 	UI.Label(section, "THE KIND", { bold = true })
@@ -1664,6 +1805,8 @@ build = function()
 	for _, name in ipairs(TABS) do
 		UI.Button(tabs, name, function()
 			tab = name
+			-- The NPCs tab's front arrow is its own.
+			if name ~= "NPCs" then NPCs.HideFront() end
 			pcall(function() plugin:SetSetting("GlacierDevTools_tab", name) end)
 			setStatus("")
 			build()
@@ -1746,7 +1889,10 @@ end
 local function onEnabled()
 	button:SetActive(widget.Enabled)
 	Overlay.SetEnabled(overlayWanted())
-	if not widget.Enabled then ScenePreview.Hide() end
+	if not widget.Enabled then
+		ScenePreview.Hide()
+		NPCs.HideFront()
+	end
 	if widget.Enabled then build() end
 end
 

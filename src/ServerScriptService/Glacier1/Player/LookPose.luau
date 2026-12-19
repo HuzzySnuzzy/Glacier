@@ -165,6 +165,8 @@ end
 
 function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	if not puppet then return end
+	-- A body of any shape (an NPC kind's own: NPCRig): its animations are all its pose.
+	if puppet:GetAttribute("FreeBody") == true then return end
 	local rig = rigOf(puppet)
 	rig.appliedAt = os.clock()   -- for bodyoffset_debug
 	if #rig.joints == 0 then return end

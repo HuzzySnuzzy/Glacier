@@ -151,7 +151,7 @@ local function checkPack(out, pack, owners, held)
 						add(out, "warn", ("%s: NPCs.Rigs.%s is ignored -- a body model is a Model"):format(pack.Name, rig.Name), rig)
 					else
 						for _, p in ipairs(NPCs.CheckRig(rig) or {}) do
-							add(out, p.fixable and "info" or "error", ("%s: body model %s: %s%s"):format(pack.Name, rig.Name, p.text,
+							add(out, (p.fixable or p.note) and "info" or "error", ("%s: body model %s: %s%s"):format(pack.Name, rig.Name, p.text,
 								p.fixable and " (the engine fixes a copy as it spawns; NPCs tab, Put it right, fixes the model)" or ""), rig)
 						end
 					end

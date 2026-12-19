@@ -281,7 +281,7 @@ local NPC_BEHAVIOR = [[
 --   ai:Vault(to, via, seconds)  ai:Moving()  ai:Swing()  ai:Stunned()
 --   ai:Stranded()  ai:Despawn()  ai:SetAct("Tear")  ai:Act()  ai:Beat("PoseActBeat")
 --   ai:Tune({ crowd, push, lane, slotRange })  ai:Pace(scale)  ai:Health()
---   ai:TargetPosition()  ai:Sound(key)
+--   ai:TargetPosition()  ai:Sound(key)  ai:Play(name)
 
 local Behavior = {}
 
@@ -316,7 +316,8 @@ local NPC_SAMPLE = [[
 -- the engine already walks it, plans its routes, climbs, swims, fights the
 -- way a $base fights and shows it on every screen. On top of that, this:
 --
---   * stops and roars the first time it spots someone
+--   * stops and roars the first time it spots someone (its Roar animation,
+--     if it has one: a body of any shape's Animations folder)
 --   * now and then charges straight at them when they are close
 --   * gets faster when it is badly hurt
 --   * walks back to where it came in when it has seen no one for a while
@@ -332,7 +333,7 @@ local NPC_SAMPLE = [[
 --   ai:Vault(to, via, seconds)  ai:Moving()  ai:Swing()  ai:Stunned()
 --   ai:Stranded()  ai:Despawn()  ai:SetAct("Tear")  ai:Act()  ai:Beat("PoseActBeat")
 --   ai:Tune({ crowd, push, lane, slotRange })  ai:Pace(scale)  ai:Health()
---   ai:TargetPosition()  ai:Sound(key)
+--   ai:TargetPosition()  ai:Sound(key)  ai:Play(name)
 
 local Mind = {}
 
@@ -390,6 +391,7 @@ function Mind.Think(ai, now, dt)
 			m.roarUntil = now + ROAR_TIME
 			ai:Order(ai:Position(), { within = 100, face = at })
 			ai:Sound(ROAR_SOUND)
+			ai:Play("Roar")
 			return
 		end
 		-- Close: now and then, a charge straight at where they are.
@@ -415,7 +417,11 @@ function Mind.Think(ai, now, dt)
 end
 
 function Mind.Hurt(ai, amount, attacker)
-	-- e.g. a flinch: ai:Swing(), or a sound.
+	-- A flinch, now and then (its Hurt animation, if it has one).
+	if ai:Now() >= (ai.memory.nextFlinch or 0) then
+		ai.memory.nextFlinch = ai:Now() + 1.5
+		ai:Play("Hurt")
+	end
 end
 
 function Mind.Died(ai, attacker)
