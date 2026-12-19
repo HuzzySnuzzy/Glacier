@@ -801,7 +801,9 @@ function Client.Start(ctx)
 			task.delay(0.45, function() line:Destroy() end)
 		end)
 		-- Its recording, once it has one (Lines: { text, sound }).
-		local id = soundId and tostring(soundId):match("(%d+)")
+		-- (A long id as a number: written out whole, never as 1.2e+14.)
+		local id = (type(soundId) == "number" and soundId > 0 and soundId == math.floor(soundId))
+			and string.format("%d", soundId) or (soundId and tostring(soundId):match("(%d+)"))
 		if id then
 			local s = Instance.new("Sound")
 			s.SoundId = "rbxassetid://" .. id

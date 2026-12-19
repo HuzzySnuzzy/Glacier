@@ -370,10 +370,14 @@ so "hello" and "class" stay), English, German and Dutch (and a few more).
 `tools/test_zombies_lines.lua` fails on any line still showing a swear with
 bleeping on -- write a new one, add it to `Bleep`.
 
-**Recordings, later**: a line can be text (`"Down you go."`) or text and its
+**Recordings**: a line can be text (`"Down you go."`) or text and its
 audio (`{ text = "Down you go.", sound = 1234567890 }`). One with a sound
-plays it from the speaker's body (your own in your ears), with the subtitle
-as ever. Add them line by line in `Lines`; the rest stay subtitles.
+plays it from the speaker's body (your own in your ears; a soldier's from
+its own), with the subtitle as ever. Add them line by line in `Lines`; the
+rest stay subtitles. The first batch is in: every character's intro, kill
+and three-at-once lines (60). With Bleep Swearing on, a recorded line that
+swears plays its clean take, `clean = <id>` (the same line bleeped on the
+recording), or, with none, shows its subtitle without the audio.
 
 **Your own lines**: each moment is a list per character in `Lines`, `{name}`
 standing for a teammate's name where there is one (downs and revives). The

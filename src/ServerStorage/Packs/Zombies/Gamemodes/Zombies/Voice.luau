@@ -314,9 +314,10 @@ local function listFor(c, moment, sub)
 	return mine[moment], moment
 end
 
+-- A line's words, its recording, and its clean take (for Bleep Swearing).
 local function textOf(line)
-	if type(line) == "table" then return tostring(line.text or ""), line.sound end
-	return tostring(line), nil
+	if type(line) == "table" then return tostring(line.text or ""), line.sound, line.clean end
+	return tostring(line), nil, nil
 end
 
 -- How long a line is up: about as long as it takes to read.
@@ -337,10 +338,16 @@ end
 
 -- Out loud: to the speaker and everyone within earshot.
 local function speak(plr, c, line, ctx)
-	local text, sound = textOf(line)
+	local text, sound, clean = textOf(line)
 	if text == "" then return 0 end
 	if ctx and ctx.name then text = text:gsub("{name}", tostring(ctx.name)) end
-	if Config.Get("sv_zombies_voices_bleep") == true then text = Bleep.Text(text) end
+	-- Bleep Swearing: the words bleeped, and a recording that swears isn't
+	-- played -- its clean take instead, if it has one, else the subtitle
+	-- alone.
+	if Config.Get("sv_zombies_voices_bleep") == true and Bleep.Has(text) then
+		text = Bleep.Text(text)
+		sound = clean
+	end
 	local len = lengthOf(text)
 	local t = now()
 	busyUntil[plr] = t + len

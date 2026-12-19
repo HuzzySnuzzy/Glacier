@@ -6,6 +6,11 @@
 --
 --     "Down you go.",                                      -- text only
 --     { text = "Down you go.", sound = 1234567890 },       -- with its audio
+--     { text = "Get fucked!", sound = 123, clean = 456 },  -- and a bleeped take
+--
+-- With Bleep Swearing on, a line that swears plays its clean take (the same
+-- line with the swear bleeped on the recording), or, with none, shows its
+-- subtitle without the audio.
 --
 -- {name} in a line is the other one's name (who went down, who got you up).
 --
@@ -34,9 +39,9 @@ local L = {}
 --=====================================================================
 L.einar = {
 	intro = {
-		"Huh. Thought I'd seen it all in deer season.",
-		"Alright. Boots laced, coffee drunk, safety off. Let 'em come.",
-		"Uff da. This is worse than the Fourth of July at my in-laws'.",
+		{ text = "Huh. Thought I'd seen it all in deer season.", sound = 113348525054077 },
+		{ text = "Alright. Boots laced, coffee drunk, safety off. Let 'em come.", sound = 126877212962965 },
+		{ text = "Uff da. This is worse than the Fourth of July at my in-laws'.", sound = 92533137997076 },
 	},
 	round_start = {
 		"Here they come.",
@@ -61,14 +66,14 @@ L.einar = {
 		},
 	},
 	kill = {
-		"Down.",
-		"Rest now.",
-		"One less.",
-		"That's that.",
-		"Back to sleep.",
-		"Huh.",
-		"Bagged one.",
-		"Clean kill. Grandpa'd be proud.",
+		{ text = "Down.", sound = 102983348391271 },
+		{ text = "Rest now.", sound = 133747472692513 },
+		{ text = "One less.", sound = 94332859493545 },
+		{ text = "That's that.", sound = 137357663295081 },
+		{ text = "Back to sleep.", sound = 130150331010858 },
+		{ text = "Huh.", sound = 81447319471549 },
+		{ text = "Bagged one.", sound = 94063835779056 },
+		{ text = "Clean kill. Grandpa'd be proud.", sound = 102591999525655 },
 	},
 	headshot = {
 		"Clean.",
@@ -84,10 +89,10 @@ L.einar = {
 		"Personal.",
 	},
 	multikill = {
-		"Whole herd of 'em.",
-		"Huh. Several.",
-		"That's a good haul.",
-		"Bag limit's one? Nobody told me.",
+		{ text = "Whole herd of 'em.", sound = 111842110069818 },
+		{ text = "Huh. Several.", sound = 105979952958346 },
+		{ text = "That's a good haul.", sound = 126055921531449 },
+		{ text = "Bag limit's one? Nobody told me.", sound = 84797806405083 },
 	},
 	crawler = {
 		"No legs. Still coming. I respect that.",
@@ -248,9 +253,9 @@ L.einar = {
 --=====================================================================
 L.maude = {
 	intro = {
-		"Right, ya bunch of drongos! Who wants to see some real flying?",
-		"Fair dinkum, where the fuck are we? Smells like a servo dunny.",
-		"Back home the spiders are bigger than these blokes. Let's go!",
+		{ text = "Right, ya bunch of drongos! Who wants to see some real flying?", sound = 98156825087611 },
+		{ text = "Fair dinkum, where the fuck are we? Smells like a servo dunny.", sound = 110131390358427 },
+		{ text = "Back home the spiders are bigger than these blokes. Let's go!", sound = 86574821230170 },
 	},
 	round_start = {
 		"Here they come! Line 'em up!",
@@ -275,14 +280,14 @@ L.maude = {
 		},
 	},
 	kill = {
-		"Got one!",
-		"Too easy!",
-		"Another one for the scoreboard!",
-		"Get fucked!",
-		"See ya!",
-		"Ha! Gotcha!",
-		"Down ya go, ya mug!",
-		"That's how we do it in Queensland!",
+		{ text = "Got one!", sound = 73181842311064 },
+		{ text = "Too easy!", sound = 113993456642347 },
+		{ text = "Another one for the scoreboard!", sound = 125109672326924 },
+		{ text = "Get fucked!", sound = 98872006907431 },
+		{ text = "See ya!", sound = 137629419270481 },
+		{ text = "Ha! Gotcha!", sound = 120022538164488 },
+		{ text = "Down ya go, ya mug!", sound = 102773415873213 },
+		{ text = "That's how we do it in Queensland!", sound = 137135782457922 },
 	},
 	headshot = {
 		"Right in the noggin!",
@@ -298,10 +303,10 @@ L.maude = {
 		"Knife's quicker than a croc!",
 	},
 	multikill = {
-		"Three! Count 'em, three!",
-		"Woo! Look at 'em drop!",
-		"Fuckin' ripper! Did ya see that?!",
-		"Like bowling! Strike!",
+		{ text = "Three! Count 'em, three!", sound = 95807470811394 },
+		{ text = "Woo! Look at 'em drop!", sound = 121731239782813 },
+		{ text = "Fuckin' ripper! Did ya see that?!", sound = 124070659485550 },
+		{ text = "Like bowling! Strike!", sound = 103583235256975 },
 	},
 	crawler = {
 		"Legless! Like me on a Saturday!",
@@ -464,9 +469,9 @@ L.maude = {
 --=====================================================================
 L.horst = {
 	intro = {
-		"Ach du lieber. This is not the circus.",
-		"Okay. Horst is scared. But Horst is also very strong.",
-		"Oma always said, never trust a man who does not eat. These men do not eat. Only bite.",
+		{ text = "Ach du lieber. This is not the circus.", sound = 130438185474989 },
+		{ text = "Okay. Horst is scared. But Horst is also very strong.", sound = 85370831775122 },
+		{ text = "Oma always said, never trust a man who does not eat. These men do not eat. Only bite.", sound = 109734558428092 },
 	},
 	round_start = {
 		"Here they come! Achtung!",
@@ -491,14 +496,14 @@ L.horst = {
 		},
 	},
 	kill = {
-		"Entschuldigung!",
-		"Sorry, sorry!",
-		"Auf Wiedersehen!",
-		"Tschüss!",
-		"Rest in peace, mein Herr.",
-		"Horst did that!",
-		"Forgive me!",
-		"So. Done.",
+		{ text = "Entschuldigung!", sound = 84791846095836 },
+		{ text = "Sorry, sorry!", sound = 93947890063659 },
+		{ text = "Auf Wiedersehen!", sound = 72049784944312 },
+		{ text = "Tschüss!", sound = 131637571584223 },
+		{ text = "Rest in peace, mein Herr.", sound = 130596997137856 },
+		{ text = "Horst did that!", sound = 83741933318010 },
+		{ text = "Forgive me!", sound = 119559340485118 },
+		{ text = "So. Done.", sound = 101768761167925 },
 	},
 	headshot = {
 		"Right in the head! Sorry!",
@@ -514,10 +519,10 @@ L.horst = {
 		"Pow! Like at the circus!",
 	},
 	multikill = {
-		"Three! Like three sausages!",
-		"Mutti, look! So many!",
-		"Wunderbar!",
-		"Horst is a machine! A German machine!",
+		{ text = "Three! Like three sausages!", sound = 96120302061698 },
+		{ text = "Mutti, look! So many!", sound = 78468333723711 },
+		{ text = "Wunderbar!", sound = 121685360945169 },
+		{ text = "Horst is a machine! A German machine!", sound = 90936479586781 },
 	},
 	crawler = {
 		"Oh no, his legs! Der Arme!",
@@ -681,9 +686,9 @@ L.horst = {
 --=====================================================================
 L.gerrit = {
 	intro = {
-		"Gerrit Hoogendijk, optical engineering. I have measured worse things than this. Not many.",
-		"Statistically, we are all dead in eleven minutes. Let's improve the numbers.",
-		"I left a machine calibrated to half a nanometre for this. Unacceptable.",
+		{ text = "Gerrit Hoogendijk, optical engineering. I have measured worse things than this. Not many.", sound = 113257570972180 },
+		{ text = "Statistically, we are all dead in eleven minutes. Let's improve the numbers.", sound = 116204791539488 },
+		{ text = "I left a machine calibrated to half a nanometre for this. Unacceptable.", sound = 80047313217077 },
 	},
 	round_start = {
 		"Incoming. Lots of them.",
@@ -708,14 +713,14 @@ L.gerrit = {
 		},
 	},
 	kill = {
-		"Got one.",
-		"Target down.",
-		"That one's in the spreadsheet.",
-		"Hop! Gone.",
-		"Efficient.",
-		"Down. As calculated.",
-		"Confirmed.",
-		"Doei!",
+		{ text = "Got one.", sound = 109195399015184 },
+		{ text = "Target down.", sound = 116843276480931 },
+		{ text = "That one's in the spreadsheet.", sound = 73978678933709 },
+		{ text = "Hop! Gone.", sound = 131255729400742 },
+		{ text = "Efficient.", sound = 137381978463870 },
+		{ text = "Down. As calculated.", sound = 134143436562366 },
+		{ text = "Confirmed.", sound = 80848823485757 },
+		{ text = "Doei!", sound = 101964737185631 },
 	},
 	headshot = {
 		"Headshot. Textbook.",
@@ -731,10 +736,10 @@ L.gerrit = {
 		"Gotcha, klootzak!",
 	},
 	multikill = {
-		"Three at once. Like dominoes. Very satisfying.",
-		"Multiple targets down. Efficient.",
-		"Three for the price of one! Now that's a deal!",
-		"Did you see that? Nobody saw that. Typical.",
+		{ text = "Three at once. Like dominoes. Very satisfying.", sound = 96213402638718 },
+		{ text = "Multiple targets down. Efficient.", sound = 124765906582004 },
+		{ text = "Three for the price of one! Now that's a deal!", sound = 138982714329025 },
+		{ text = "Did you see that? Nobody saw that. Typical.", sound = 111027050775642 },
 	},
 	crawler = {
 		"It's still crawling. Remarkable motor function, honestly.",
