@@ -6,8 +6,8 @@
 -- Lines; how often, in Voice.
 --
 -- Four countries, four mouths, and every cliche about where they're from
--- played for laughs -- the pack is 18+, and they swear like it (Bleep
--- bleeps it, with the lobby's Bleep Swearing). None of them knows a thing
+-- played for laughs, and no swearing: each curses the clean way where
+-- they're from (Lines). None of them knows a thing
 -- about what is really going on here. They found themselves in it, and
 -- they are here to fight their way out.
 --
@@ -28,8 +28,8 @@ return {
 		about = "American, from the north woods of Minnesota; his grandpa came over from Norway. "
 			.. "Hunting guide, ice fisherman, drives a pickup older than you. Fifty-odd, says as "
 			.. "little as he can and says it dry. Guns, football, hotdish, freedom, coffee you could "
-			.. "stand a spoon in, and no idea what a metre is. \"Uff da\", \"ope\". Swears like a "
-			.. "farmer when it counts. Calls Gerrit \"Professor\".",
+			.. "stand a spoon in, and no idea what a metre is. \"Uff da\", \"ope\", \"dagnabbit\", \"jeez Louise\": a farmer's "
+			.. "cussing, clean. Calls Gerrit \"Professor\".",
 	},
 	{
 		id = "maude",
@@ -38,7 +38,7 @@ return {
 		from = "Australia",
 		colour = Color3.fromRGB(127, 217, 154),
 		about = "Australian stunt pilot from a flying circus out of Queensland. Loud, cocky, "
-			.. "counts her kills out loud, swears in every sentence. Grew up with snakes, "
+			.. "counts her kills out loud, a flamin' this and a crikey that. Grew up with snakes, "
 			.. "spiders and drop bears, so a few dead blokes don't scare her. Wants a cold beer "
 			.. "and a barbie. Calls Einar \"Yank\" or \"Cowboy\", Horst \"Big Fella\", Gerrit \"Clogs\".",
 	},
@@ -52,7 +52,7 @@ return {
 			.. "polite even to zombies, always hungry, and a stickler for order, rules and being "
 			.. "on time. Beer by the litre, sausage, proper bread, and a sense of humour he has to "
 			.. "announce. Quotes his Mutti and his Oma. Ketchup on a Weisswurst is the real horror. "
-			.. "Swears in German. Calls Einar \"Herr Grimstad\", Maude \"Fräulein\", Gerrit \"Herr Ingenieur\".",
+			.. "Curses in German (Mist! Donnerwetter!). Calls Einar \"Herr Grimstad\", Maude \"Fräulein\", Gerrit \"Herr Ingenieur\".",
 	},
 	{
 		id = "gerrit",
@@ -65,6 +65,6 @@ return {
 			.. "personally offensive. Very tall, blunt to the point of rude, precise to the "
 			.. "nanometre and careful with every cent. Bikes everywhere, lives on cheese, salty "
 			.. "liquorice and one sandwich at lunch, misses the rain. Explains everything with "
-			.. "science. Swears in Dutch. Calls Einar \"cowboy\".",
+			.. "science. Curses in Dutch (potverdorie!). Calls Einar \"cowboy\".",
 	},
 }

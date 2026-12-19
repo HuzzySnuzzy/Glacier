@@ -29,8 +29,8 @@
 -- soldiers keep their own names and say nothing.
 --
 -- sv_zombies_voices 0 (the lobby's Character Voices) keeps them quiet. The
--- lines swear (the pack is 18+); sv_zombies_voices_bleep 1 (the lobby's
--- Bleep Swearing) shows every swear as #@$% (Bleep).
+-- lines are clean (Lines); a swear that slips into one shows as #@$% all
+-- the same (Bleep).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
@@ -341,9 +341,8 @@ local function speak(plr, c, line, ctx)
 	local text, sound = textOf(line)
 	if text == "" then return 0 end
 	if ctx and ctx.name then text = text:gsub("{name}", tostring(ctx.name)) end
-	-- Bleep Swearing: the subtitle's swears bleeped. (The recordings come
-	-- bleeped already: they play either way.)
-	if Config.Get("sv_zombies_voices_bleep") == true then text = Bleep.Text(text) end
+	-- Clean, always: a swear that slipped into a line is bleeped (Bleep).
+	text = Bleep.Text(text)
 	local len = lengthOf(text)
 	local t = now()
 	busyUntil[plr] = t + len

@@ -1,9 +1,9 @@
 -- tools/test_zombies_lines.lua: the Zombies pack's four (Gamemodes/Zombies/
 -- Cast and Lines) outside Roblox -- every one of them has something for
 -- every moment the game sets off, banter is between two of them, {name}
--- only where there is a name to put in, and -- the lines swear, the pack is
--- 18+ -- with Bleep Swearing on (Bleep) not one swear is left showing, and
--- nothing that isn't one gets bleeped. Run by tools/check_place.py; prints
+-- only where there is a name to put in, no swearing at all (Bleep's list,
+-- and a few more), and Bleep catches swears without touching words that
+-- aren't. Run by tools/check_place.py; prints
 -- FAIL: lines.
 --
 --   lua5.1 tools/test_zombies_lines.lua <repo root>
@@ -40,7 +40,8 @@ local NAMED = { teammate_down = true, revived = true, reviving = true }
 local STEMS = { "fuck", "shit", "bitch", "cunt", "bastard", "bollock", "wank", "twat", "piss", "damn", "goddam",
 	"dickhead", "asshole", "arsehole", "vaffancul", "cazz", "merda", "stronz", "minchia", "faen", "helvete", "dritt",
 	"scheiss", "verdamm", "arschloch", "kacke", "godverdom", "verdomm", "klootzak" }
-local WORDS = { "ass", "arse", "hell", "crap", "dick", "tit", "tits", "prick", "turd", "bugger", "arsch", "kut", "lul", "zak" }
+local WORDS = { "ass", "arse", "hell", "crap", "dick", "tit", "tits", "prick", "turd", "bugger", "arsch", "kut", "lul", "zak",
+	"bloody", "goddamn", "scheisse", "verdammt", "verdomme", "klootzak", "piss" }
 
 -- And these are not swears: Bleep leaves them alone.
 local CLEAN = "Hello, shell, class, pass, assume, scrap, title, Dickens, Hellas, Mississippi, cocktail, assassin, lull, zakat, mistake."
@@ -56,12 +57,13 @@ end
 local function checkText(who, where, text, named)
 	check(type(text) == "string" and #text > 0, ("%s %s: a line with no text"):format(who, where))
 	if type(text) ~= "string" then return end
-	local lower = string.lower(Bleep.Text(text))
+	local lower = string.lower(text)
+	check(not Bleep.Has(text), ("%s %s: \"%s\" swears -- keep the lines clean"):format(who, where, text))
 	for _, stem in ipairs(STEMS) do
-		check(not string.find(lower, stem, 1, true), ("%s %s: \"%s\" still says %s with bleeping on -- add it to Bleep"):format(who, where, text, stem))
+		check(not string.find(lower, stem, 1, true), ("%s %s: \"%s\" says %s -- keep the lines clean"):format(who, where, text, stem))
 	end
 	for _, word in ipairs(WORDS) do
-		check(not string.find(lower, "%f[%a]" .. word .. "%f[%A]"), ("%s %s: \"%s\" still says %s with bleeping on -- add it to Bleep"):format(who, where, text, word))
+		check(not string.find(lower, "%f[%a]" .. word .. "%f[%A]"), ("%s %s: \"%s\" says %s -- keep the lines clean"):format(who, where, text, word))
 	end
 	if not named then
 		check(not string.find(text, "{name}", 1, true), ("%s %s: {name} where there is no name: \"%s\""):format(who, where, text))

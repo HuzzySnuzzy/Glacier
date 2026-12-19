@@ -7,15 +7,13 @@
 --     "Down you go.",                                      -- text only
 --     { text = "Down you go.", sound = 1234567890 },       -- with its audio
 --
--- Recordings come with their swears bleeped already, so they play as they
--- are; Bleep Swearing only bleeps the subtitle.
---
 -- {name} in a line is the other one's name (who went down, who got you up).
 --
--- The pack is 18+: lines are written the way they'd say them, swearing and
--- all, every country's cliches played for laughs (no slurs: Roblox bars
--- them at any age). With the lobby's Bleep Swearing (sv_zombies_voices_bleep)
--- Bleep swaps each swear for #@$% -- give Bleep any new swear you write.
+-- Every country's cliches played for laughs, and no swearing: each one
+-- curses the clean way where they're from (Maude's flamin' and crikey,
+-- Einar's dagnabbit, Horst's Mist and Donnerwetter, Gerrit's potverdorie).
+-- tools/test_zombies_lines.lua fails on any swear (Bleep's list), and Voice
+-- bleeps one that slips in all the same (#@$%).
 --
 -- Lines are dealt like cards: every line of a moment is said once, in a
 -- shuffled order, before any is said again. More lines = less repeating.
@@ -109,10 +107,10 @@ L.einar = {
 		"Not dead. Just leaking.",
 	},
 	downed = {
-		"Son of a bitch! I'm down!",
+		"Dagnabbit! I'm down!",
 		"Man down! That's me!",
 		"Down. Somebody throw a rope.",
-		"Goddamn it... help me up.",
+		"Jeez Louise... help me up.",
 	},
 	teammate_down = {
 		"{name}'s down! Move!",
@@ -168,7 +166,7 @@ L.einar = {
 		"Good. Real good.",
 	},
 	box_bad = {
-		"Aw, hell. What is this?",
+		"Aw, heck. What is this?",
 		"Junk. Like a foreign car.",
 		"This box has a sense of humor. I don't.",
 		"Huh. Useless.",
@@ -245,22 +243,22 @@ L.einar = {
 }
 
 --=====================================================================
--- MAUDE "MAD MAUDE" RAFFERTY: Australian stunt pilot. Loud, cocky, swears
--- every other word. Drop bears, spiders, beer, a barbie. Calls the others
--- Yank (or Cowboy), Big Fella and Clogs.
+-- MAUDE "MAD MAUDE" RAFFERTY: Australian stunt pilot. Loud, cocky, a
+-- flamin' this and a crikey that. Drop bears, spiders, beer, a barbie.
+-- Calls the others Yank (or Cowboy), Big Fella and Clogs.
 --=====================================================================
 L.maude = {
 	intro = {
 		{ text = "Right, ya bunch of drongos! Who wants to see some real flying?", sound = 98156825087611 },
-		{ text = "Fair dinkum, where the fuck are we? Smells like a servo dunny.", sound = 110131390358427 },
+		"Fair dinkum, where the heck are we? Smells like a servo dunny.",
 		{ text = "Back home the spiders are bigger than these blokes. Let's go!", sound = 86574821230170 },
 	},
 	round_start = {
 		"Here they come! Line 'em up!",
-		"Come on then, ya ugly bastards!",
+		"Come on then, ya ugly mongrels!",
 		"Another round! Shout's on me!",
 		"Strewth, more of 'em!",
-		"Let's fuckin' go!",
+		"Let's go, ya beauty!",
 		"Righto, who's first?",
 	},
 	round_end = {
@@ -268,20 +266,20 @@ L.maude = {
 		"That all you got?",
 		"Somebody crack me a cold one.",
 		"Ha! Easy as!",
-		"Phew. Bloody hell.",
+		"Phew. Struth, that was close.",
 	},
 	special = {
 		ice = {
-			"Ice?! I'm from Queensland, ya bastards, I've never seen snow!",
-			"Bloody icy poles! Smash 'em!",
-			"Colder than a frozen fuckin' meat pie! Crack 'em!",
+			"Ice?! I'm from Queensland, ya galahs, I've never seen snow!",
+			"Flamin' icy poles! Smash 'em!",
+			"Colder than a frozen meat pie! Crack 'em!",
 		},
 	},
 	kill = {
 		{ text = "Got one!", sound = 73181842311064 },
 		{ text = "Too easy!", sound = 113993456642347 },
 		{ text = "Another one for the scoreboard!", sound = 125109672326924 },
-		{ text = "Get fucked!", sound = 98872006907431 },
+		"Cop that!",
 		{ text = "See ya!", sound = 137629419270481 },
 		{ text = "Ha! Gotcha!", sound = 120022538164488 },
 		{ text = "Down ya go, ya mug!", sound = 102773415873213 },
@@ -292,7 +290,7 @@ L.maude = {
 		"Headshot! Did ya see that?!",
 		"Bang! Bullseye!",
 		"Pop goes the melon!",
-		"Fuckin' oath, what a shot!",
+		"Too right, what a shot!",
 	},
 	melee_kill = {
 		"Up close and personal!",
@@ -303,33 +301,33 @@ L.maude = {
 	multikill = {
 		{ text = "Three! Count 'em, three!", sound = 95807470811394 },
 		{ text = "Woo! Look at 'em drop!", sound = 121731239782813 },
-		{ text = "Fuckin' ripper! Did ya see that?!", sound = 124070659485550 },
+		"Flamin' ripper! Did ya see that?!",
 		{ text = "Like bowling! Strike!", sound = 103583235256975 },
 	},
 	crawler = {
 		"Legless! Like me on a Saturday!",
-		"Crawling like a bloody goanna!",
+		"Crawling like a flamin' goanna!",
 		"Ha! He's lost his legs, mate!",
 	},
 	last_zombie = {
 		"Last one! Who wants him?!",
 		"Just you and me, sunshine!",
-		"One left! Don't bugger it up!",
+		"One left! Don't stuff it up!",
 	},
 	hurt_low = {
-		"Ow! Fuck me, that hurt!",
-		"Shit, I'm bleeding like a stuck pig!",
-		"Bloody hell, back off!",
+		"Ow! Stone the flamin' crows, that hurt!",
+		"Crikey, I'm bleeding like a stuck pig!",
+		"Rack off, ya mongrel!",
 		"I need a medic! Or a beer! Both!",
 	},
 	downed = {
-		"Fuck! I'm down!",
+		"Crikey! I'm down!",
 		"Mayday! Mayday!",
-		"Shit, shit, shit! Help!",
+		"Oh, for crying out loud! Help!",
 		"I'm hit! Somebody get me up!",
 	},
 	teammate_down = {
-		"{name}'s down! Shit!",
+		"{name}'s down! Crikey!",
 		"Oi! {name} needs help!",
 		"Somebody get {name} up! Now!",
 	},
@@ -346,7 +344,7 @@ L.maude = {
 	perk = {
 		any = {
 			"*BUUURP!* 'Scuse me!",
-			"Ugh! Who brews this piss?",
+			"Ugh! Who brews this muck?",
 			"Mmm! Tastes like victory!",
 			"Gross! ...Gimme another.",
 		},
@@ -368,7 +366,7 @@ L.maude = {
 		},
 		thirdhand = {
 			"Three guns? Mate, I love it.",
-			"More guns! Fuck yeah!",
+			"More guns! Too right!",
 		},
 		secondwind = {
 			"Tastes like Vegemite gone off.",
@@ -379,29 +377,29 @@ L.maude = {
 		"Oh, ya beauty!",
 		"Now THAT'S a gun!",
 		"Come to mama!",
-		"Fuck yeah, look at this!",
+		"Fair dinkum, look at this!",
 	},
 	box_bad = {
-		"Oh, come on! What is this shit?!",
+		"Oh, come on! What is this rubbish?!",
 		"Really? REALLY?!",
 		"This box hates me.",
-		"Bloody hell, it's a pea shooter!",
+		"Strewth, it's a pea shooter!",
 	},
 	box_special = {
-		"What the fuck is this?!",
+		"What in the flamin' heck is this?!",
 		"Ooh, shiny! What's it do?",
 		"This looks like trouble. I love trouble!",
 	},
 	box_move = {
 		"Oi! Where ya going?!",
-		"Bloody box nicked off!",
+		"Flamin' box nicked off!",
 		"Rack off, then!",
 		"The box is running away! Coward!",
 	},
 	upgrade = {
 		"It's purple! I love it!",
 		"Oh, she's a beauty now!",
-		"Fuckin' oath, look at her glow!",
+		"Strewth, look at her glow!",
 	},
 	wallbuy = {
 		"Off the wall! Like a souvenir!",
@@ -422,14 +420,14 @@ L.maude = {
 	},
 	powerup = {
 		fullreload = { "Ammo! Ya beauty!", "Locked and loaded!" },
-		onehit = { "One hit! Let's fuckin' go!", "Everything dies! Even more than usual!" },
+		onehit = { "One hit! Let's flamin' go!", "Everything dies! Even more than usual!" },
 		doublepay = { "Double money! Drinks are on me!", "Ka-ching!" },
 		blast = { "KABOOM!", "Boom! Ha ha!" },
 		boardsup = { "Boards up! Too easy!", "Who needs a hammer?" },
 		bargain = { "Bargain! Like Boxing Day!", "Cheap as chips!" },
 	},
 	trap = {
-		"Fry, ya bastards!",
+		"Fry, ya mongrels!",
 		"That'll learn 'em!",
 	},
 	teleport = {
@@ -445,15 +443,15 @@ L.maude = {
 		"Back home the spiders are the size of your hand. These blokes are nothing.",
 		"Ever seen a drop bear? Nah? Lucky.",
 		"I could fly us out of here. If I had a plane. And a runway. And a beer.",
-		"Bloody hot in here. Like Brisbane in January.",
+		"Flamin' hot in here. Like Brisbane in January.",
 	},
 	gameover = {
-		"Ah, fuck. That's a crash landing.",
-		"Well. That went to shit.",
+		"Ah, crikey. That's a crash landing.",
+		"Well. That went pear-shaped.",
 	},
 	deny_points = {
 		"Skint! Typical!",
-		"Can't afford it. Bloody rip-off!",
+		"Can't afford it. Flamin' rip-off!",
 		"Nah, I'm broke, mate.",
 	},
 }
@@ -462,7 +460,7 @@ L.maude = {
 -- HORST "DER BÄR" PFEFFERKORN: German circus strongman from Bavaria.
 -- Gentle giant: polite even to zombies, always hungry, a stickler for
 -- order and being on time, announces his jokes. Beer, sausage, proper
--- bread; quotes Mutti and Oma. Swears in German. Calls Einar Herr
+-- bread; quotes Mutti and Oma. Curses (cleanly) in German. Calls Einar Herr
 -- Grimstad, Maude Fräulein, Gerrit Herr Ingenieur.
 --=====================================================================
 L.horst = {
@@ -475,7 +473,7 @@ L.horst = {
 		"Here they come! Achtung!",
 		"Okay, okay! I am ready! I think!",
 		"Los geht's!",
-		"More of them? Verdammt!",
+		"More of them? Ach, nein!",
 		"Form an orderly queue, bitte!",
 		"Right on time. At least they are punctual.",
 	},
@@ -535,14 +533,14 @@ L.horst = {
 	hurt_low = {
 		"Aua! It is bleeding!",
 		"Mutti! I am hurt!",
-		"Scheisse, that hurts!",
+		"Autsch, that hurts!",
 		"Help! Horst is leaking!",
 	},
 	downed = {
 		"Hilfe! Help me!",
-		"Ach du Scheisse, I am down!",
+		"Ach du meine Güte, I am down!",
 		"Himmel! I fall!",
-		"Verdammt! I cannot get up!",
+		"Donnerwetter! I cannot get up!",
 	},
 	teammate_down = {
 		"{name} is down! Oh no, oh no!",
@@ -598,9 +596,9 @@ L.horst = {
 		"Prima! Very good!",
 	},
 	box_bad = {
-		"Was zum Teufel is this?",
+		"Was soll das? What is this?",
 		"This is garbage! Like ketchup on a Weisswurst!",
-		"Scheisse! Useless!",
+		"So ein Mist! Useless!",
 		"Box, why you do this to Horst?",
 	},
 	box_special = {
@@ -679,7 +677,7 @@ L.horst = {
 -- machines that print computer chips at Helderlicht (a made-up firm
 -- nobody outside the trade has heard of, which offends him). Tall,
 -- blunt, precise to the nanometre, careful with money. Bikes, cheese,
--- liquorice, one sandwich for lunch, rain. Swears in Dutch. Calls Einar
+-- liquorice, one sandwich for lunch, rain. Curses (cleanly) in Dutch. Calls Einar
 -- cowboy; Maude calls him Clogs.
 --=====================================================================
 L.gerrit = {
@@ -725,13 +723,13 @@ L.gerrit = {
 		"Right in the cranium.",
 		"Dead centre. Within a millimetre.",
 		"Precision. That's what they pay me for. Not enough, by the way.",
-		"Godverdomme, what a shot!",
+		"Tjonge, what a shot!",
 	},
 	melee_kill = {
 		"Up close. Not my preferred method.",
 		"That's how we do it in Brabant!",
 		"Close quarters. Like the manual says. I wrote the manual.",
-		"Gotcha, klootzak!",
+		"Gotcha, sukkel!",
 	},
 	multikill = {
 		{ text = "Three at once. Like dominoes. Very satisfying.", sound = 96213402638718 },
@@ -750,15 +748,15 @@ L.gerrit = {
 		"One left. Don't waste bullets on it. Bullets cost money.",
 	},
 	hurt_low = {
-		"I'm bleeding! Shit! On my good shirt!",
+		"I'm bleeding! On my good shirt!",
 		"Medic! Anybody!",
 		"That's going to need stitches. Is that covered by my insurance?",
-		"Godverdomme, that hurts!",
+		"Au! Verdorie, that hurts!",
 	},
 	downed = {
 		"I'm down! I'm down!",
 		"Mayday! Gerrit down! Repeat, Gerrit down!",
-		"Verdomme! Help!",
+		"Jeetje! Help!",
 		"Somebody help! I'm too valuable to lose!",
 	},
 	teammate_down = {
@@ -818,7 +816,7 @@ L.gerrit = {
 		"What is this rubbish?!",
 		"This is rigged! The box is rigged!",
 		"All those points for this?! I want a refund!",
-		"Seriously? Godverdomme!",
+		"Seriously? Potverdorie!",
 	},
 	box_special = {
 		"That's not standard issue. That's... I don't know what that is. I need to take it apart.",
@@ -857,12 +855,12 @@ L.gerrit = {
 		fullreload = { "Ammo resupply!", "Full magazines! Free! The best price!" },
 		onehit = { "One shot each! Make it count!", "One-hit kills! Fascinating!" },
 		doublepay = { "Double the money! Straight into savings!", "Ka-ching! I'm not spending it." },
-		blast = { "BOOM! Godverdomme!", "That was a big one! Badly calibrated, but big!" },
+		blast = { "BOOM! Potverdikkie!", "That was a big one! Badly calibrated, but big!" },
 		boardsup = { "Boards are up! Who did that?!", "Barricades restored. Like a dike. Good." },
 		bargain = { "A discount! Finally!", "Half price! Best day of my life!" },
 	},
 	trap = {
-		"Fry, klootzakken!",
+		"Fry, sukkels!",
 		"Trap's live! Stand clear!",
 	},
 	teleport = {
@@ -887,7 +885,7 @@ L.gerrit = {
 	deny_points = {
 		"Can't afford it. And I wouldn't pay that anyway.",
 		"No money. And that price is a scam.",
-		"Verdomme, I'm broke!",
+		"Verdorie, I'm broke!",
 	},
 }
 
@@ -900,7 +898,7 @@ L.banter = {
 	{ { "maude", "Oi, Yank, how many'd you get?" }, { "einar", "Enough." }, { "maude", "That's not a number!" } },
 	{ { "maude", "Is it true you Yanks put cheese in a can?" }, { "einar", "Spray cheese. It's good." }, { "maude", "That's the most American thing I've ever heard." } },
 	{ { "einar", "Do you ever stop talking?" }, { "maude", "Nope! Do you ever start?" }, { "einar", "No." } },
-	{ { "maude", "Cowboy, it's freezing in here!" }, { "einar", "This? This is May in Minnesota." }, { "maude", "You people are fucking mad." } },
+	{ { "maude", "Cowboy, it's freezing in here!" }, { "einar", "This? This is May in Minnesota." }, { "maude", "You people are flamin' mad." } },
 
 	-- Einar and Horst
 	{ { "horst", "Herr Grimstad, you want some sausage? I keep some in my sock." }, { "einar", "...No." }, { "horst", "Is a clean sock!" } },
@@ -916,15 +914,15 @@ L.banter = {
 
 	-- Maude and Horst
 	{ { "maude", "Big Fella, you ever wrestle a croc?" }, { "horst", "No! You?" }, { "maude", "Twice. Lost once. Ate the other." } },
-	{ { "horst", "Fräulein Maude, you swear so much!" }, { "maude", "Fuckin' oath I do." }, { "horst", "Mutti would wash your mouth with soap!" } },
+	{ { "horst", "Fräulein Maude, what is a 'drongo'?" }, { "maude", "You are, Big Fella." }, { "horst", "...Danke?" } },
 	{ { "maude", "What's the worst thing you've ever eaten?" }, { "horst", "Ketchup on a Weisswurst." }, { "maude", "That's it?!" }, { "horst", "You don't understand. I was there." } },
 	{ { "horst", "When this is over, I cook for you. Real food. And beer." }, { "maude", "Now you're talking, Big Fella!" }, { "horst", "But we drink it at the correct temperature." }, { "maude", "...Cold?" }, { "horst", "Cool. Not cold. Cool." } },
 
 	-- Maude and Gerrit
-	{ { "gerrit", "Australia, technically, is mostly empty." }, { "maude", "Fuck off, it's full of stuff that wants to kill ya!" }, { "gerrit", "That's not a population. That's a risk assessment." } },
+	{ { "gerrit", "Australia, technically, is mostly empty." }, { "maude", "Rack off, it's full of stuff that wants to kill ya!" }, { "gerrit", "That's not a population. That's a risk assessment." } },
 	{ { "maude", "Oi, Clogs, how tall are you anyway?" }, { "gerrit", "One metre ninety-four. Average, at home." }, { "maude", "Average?! What do they feed you?" }, { "gerrit", "Milk. And cheese. And more milk." } },
 	{ { "gerrit", "Did you hear that? A resonance. Under the moaning." }, { "maude", "That's my stomach, ya galah." } },
-	{ { "maude", "When we're out, shout's on me, Clogs! Beers for everyone!" }, { "gerrit", "Everyone pays for their own, surely." }, { "maude", "Bloody Dutch." } },
+	{ { "maude", "When we're out, shout's on me, Clogs! Beers for everyone!" }, { "gerrit", "Everyone pays for their own, surely." }, { "maude", "Flamin' Dutch." } },
 
 	-- Horst and Gerrit
 	{ { "gerrit", "Horst, your lifting technique is inefficient. You use your back." }, { "horst", "My back is very strong!" }, { "gerrit", "For now." } },

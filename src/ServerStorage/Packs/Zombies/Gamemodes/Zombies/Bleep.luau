@@ -1,15 +1,13 @@
 -- ModuleScript: Gamemodes/Zombies/Bleep
 --
--- SWEARING, BLEEPED ON REQUEST. The four's lines (Lines) are written as
--- they'd say them -- the pack is for 18+. With sv_zombies_voices_bleep on
--- (the lobby's Bleep Swearing), Voice runs every line through Bleep.Text
--- before anyone sees it, and each swear shows as #@$%.
+-- NO SWEARING. The four's lines (Lines) are clean: tools/test_zombies_lines.
+-- lua fails on any line with a word from this list, and Voice runs every
+-- line through Bleep.Text before anyone sees it, so one that slips in
+-- (a line of your own, say) shows as #@$%.
 --
 -- STEMS go anywhere in a word ("fucking", "bullshit", "motherfucker" all
 -- go). WORDS go only whole ("hell" goes, "hello" and "shell" stay; "ass"
--- goes, "pass" and "class" stay). Add a swear here when a line gets one;
--- tools/test_zombies_lines.lua fails on any line still showing one with
--- bleeping on. (Plain Lua, so the test can load it.)
+-- goes, "pass" and "class" stay). (Plain Lua, so the test can load it.)
 
 local Bleep = {}
 

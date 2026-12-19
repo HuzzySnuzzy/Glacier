@@ -176,7 +176,6 @@ menu is the usual one again.
 | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
 | Character Voices | `sv_zombies_voices` | on |
 | Soldiers as the Four | `sv_zombies_bot_characters` | on |
-| Bleep Swearing | `sv_zombies_voices_bleep` | off |
 | Special Rounds | `sv_zombies_specials` | on |
 
 The lobby steps each rule through a set list of values. The console sets
@@ -306,16 +305,16 @@ players).
 Every player is one of four characters (`Gamemodes/Zombies/Cast`), the
 first four players each a different one, a fifth sharing. Your character's
 name is beside your points, and theirs is in the list over it. Four
-countries, and every cliche about each played for laughs -- the pack is 18+,
-and they swear like it. None of them knows what's really going on. They
+countries, and every cliche about each played for laughs -- with no
+swearing: each curses the clean way where they're from. None of them knows what's really going on. They
 found themselves here, and they're here to fight their way out.
 
 | | From | Who | How they talk |
 |---|---|---|---|
 | **Einar** Grimstad | the US (Minnesota) | Hunting guide, Norwegian grandpa | Few words, all dry. Guns, football, hotdish, freedom, strong coffee, no idea what a metre is. "Uff da", "ope". Calls Gerrit "Professor" |
-| **Maude** "Mad Maude" Rafferty | Australia | Stunt pilot, flying circus | Loud, cocky, counts her kills, swears every other word. Drop bears, beer, a barbie. "Yank"/"Cowboy", "Big Fella", "Clogs" |
-| **Horst** "Der Bär" Pfefferkorn | Germany (Bavaria) | Circus strongman | Gentle giant: polite even to zombies, always hungry, a stickler for order and being on time, announces his jokes. Beer, sausage, Mutti and Oma. Swears in German |
-| **Gerrit** Hoogendijk | the Netherlands | Optics engineer at Helderlicht (made up), Eindhoven | Builds chip-printing machines. Tall, blunt, precise, careful with every cent; bikes, cheese, liquorice, rain. Explains everything with science. Swears in Dutch |
+| **Maude** "Mad Maude" Rafferty | Australia | Stunt pilot, flying circus | Loud, cocky, counts her kills, a flamin' this and a crikey that. Drop bears, beer, a barbie. "Yank"/"Cowboy", "Big Fella", "Clogs" |
+| **Horst** "Der Bär" Pfefferkorn | Germany (Bavaria) | Circus strongman | Gentle giant: polite even to zombies, always hungry, a stickler for order and being on time, announces his jokes. Beer, sausage, Mutti and Oma. Curses in German ("So ein Mist!", "Donnerwetter!") |
+| **Gerrit** Hoogendijk | the Netherlands | Optics engineer at Helderlicht (made up), Eindhoven | Builds chip-printing machines. Tall, blunt, precise, careful with every cent; bikes, cheese, liquorice, rain. Explains everything with science. Curses in Dutch ("Potverdorie!", "sukkel") |
 
 **They talk** (`Gamemodes/Zombies/Voice`, lines in `Lines`): as subtitles
 for now, the speaker's name in their colour, seen by anyone within 100
@@ -361,23 +360,22 @@ mid-line unless it matters (going down, a perk, the crate). Banter is at most
 every 100 seconds, the same two not again for 5 minutes. All of it is at the
 top of `Voice` (`MOMENTS`, the `BANTER_` numbers).
 
-**Swearing**: written out, the way they'd say it -- the pack is for 18+
-(Roblox's 17+ rating allows strong language; slurs are out at any age, so
-there are none). `sv_zombies_voices_bleep 1` (the lobby's Bleep Swearing)
-shows every swear as `#@$%`: `Gamemodes/Zombies/Bleep` has the list, swears
-anywhere in a word (`fuck`, `shit`, ...) and whole words (`hell`, `ass`, ...
-so "hello" and "class" stay), English, German and Dutch (and a few more).
-`tools/test_zombies_lines.lua` fails on any line still showing a swear with
-bleeping on -- write a new one, add it to `Bleep`.
+**No swearing**: every line is clean, so nothing gets flagged. Each of
+them curses the way their country does it politely: Maude's flamin',
+crikey, strewth and mongrel; Einar's dagnabbit, heck and jeez Louise;
+Horst's Mist, Donnerwetter and ach du meine Güte; Gerrit's potverdorie,
+verdorie, tjonge and sukkel. `tools/test_zombies_lines.lua` fails on any
+line with a swear in it (`Gamemodes/Zombies/Bleep` has the list, English,
+German, Dutch and a few more), and a swear that slips into a line of your
+own shows as `#@$%` all the same.
 
 **Recordings**: a line can be text (`"Down you go."`) or text and its
 audio (`{ text = "Down you go.", sound = 1234567890 }`). One with a sound
 plays it from the speaker's body (your own in your ears; a soldier's from
 its own), with the subtitle as ever. Add them line by line in `Lines`; the
 rest stay subtitles. The first batch is in: every character's intro, kill
-and three-at-once lines (60). The recordings come with their swears
-bleeped already, so they always play; Bleep Swearing only bleeps the
-subtitle.
+and three-at-once lines (57: Maude's second intro, her "Cop that!" kill
+and her "Flamin' ripper!" were reworded clean, and wait for new takes).
 
 **Your own lines**: each moment is a list per character in `Lines`, `{name}`
 standing for a teammate's name where there is one (downs and revives). The
@@ -385,7 +383,6 @@ test checks every character has every moment.
 
 `zombies_character einar|maude|horst|gerrit` is yours (whoever had them takes
 yours). `sv_zombies_voices 0` (the lobby's Character Voices) keeps them quiet.
-`sv_zombies_voices_bleep 1` (Bleep Swearing) bleeps them.
 
 ## The companion
 
@@ -1241,7 +1238,6 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
 | `sv_zombies_bot_characters` | true | companion soldiers become whichever of the four no player is (players first) and talk like them |
-| `sv_zombies_voices_bleep` | false | every swear in their lines shows as `#@$%` (`Bleep`); off, as written (18+) |
 | `sv_zombies_bot` | 0 | how many companion soldiers come in (up to 8) |
 | `sv_zombies_bot_name` | (blank) | what they're called: blank, each its own name off a list |
 | `sv_zombies_bot_tag` | [GLCR] | in front of their names (blank: none) |
