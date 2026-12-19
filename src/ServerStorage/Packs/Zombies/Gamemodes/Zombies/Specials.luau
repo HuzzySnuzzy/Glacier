@@ -6,7 +6,7 @@
 -- higher), and the usual round comes back after it.
 --
 -- THE DEFAULT, the ICE ROUND: ice zombies. They walk -- but fast, at a
--- runner's pace; they are brittle (a fifth of the round's usual health);
+-- runner's pace; they are brittle (a tenth of the round's usual health);
 -- they break like glass when they die; and the last one leaves a Full
 -- Reload. The round counter goes ice blue and the world goes cold while it
 -- lasts.
@@ -35,7 +35,7 @@ Specials.ROUNDS = {
 		perPlayer = 6,             -- how many come per player the first time...
 		perPlayerAdd = 2,          -- ...this many more per player each time after...
 		maxPerPlayer = 16,         -- ...up to this many
-		healthShare = 0.2,         -- of the round's usual health: brittle
+		healthShare = 0.1,         -- of the round's usual health: brittle (55 on round 5, ~100 on 10)
 		minHealth = 40,
 		spawnGap = 0.6,            -- seconds between one coming in and the next
 		lastDrop = "fullreload",   -- what the last one leaves: a power-up (Powerups), or nil

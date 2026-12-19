@@ -227,8 +227,9 @@ players).
     game started later has its first a few rounds in);
   - **ice zombies**: pale blue ice from head to foot, cold air coming off
     them. They **walk, but fast** (13-15 studs a second, a runner's pace),
-    and they are **brittle**: a fifth of the round's usual health (at
-    least 40). Hits throw ice, not blood;
+    and they are **brittle**: a tenth of the round's usual health (at
+    least 40: 55 on round 5, about 100 on round 10, 270 on round 20). Hits
+    throw ice, not blood;
   - 6 per player the first time, 2 more each time after (up to 16), coming
     in quicker than usual (0.6 s apart);
   - they **shatter like glass** when they die: shards of every part, thrown

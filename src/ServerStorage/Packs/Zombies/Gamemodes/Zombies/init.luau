@@ -1251,7 +1251,7 @@ local function defineKinds()
 		agentRadius = 1.6,
 	})
 	-- THE ICE ZOMBIE (a special round's: Specials): it WALKS, but at a
-	-- runner's pace; brittle (its health is the round's); breaks like glass
+	-- runner's pace; brittle (a tenth of the round's health); breaks like glass
 	-- when it dies (the engine's shatter), and throws ice, not blood.
 	do
 		local ice = def(13, { 13, 15 })
