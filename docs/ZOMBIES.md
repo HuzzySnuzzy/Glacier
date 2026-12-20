@@ -691,7 +691,8 @@ camera** (`ZombieTeleportCamera`).
    time left counts down on everyone's screen and over the mainframe itself
    (through walls, red for the last five seconds). Miss it and the link
    times out -- try again. (A teleporter with no mainframe
-   starts linked.) Linked, it stays linked for the game.
+   starts linked.) Each trip spends the link: link it again before the
+   next (`Relink`, on; off, it stays linked for the game).
 2. **Go.** Hold use on the pad -- it's free (a map can set a `Cost`). It
    warms up for 3 seconds: everyone standing on it (within `Radius`, 6
    studs) goes. While it warms up the players on the pad are **sheltered**:
@@ -1026,7 +1027,7 @@ these tags with its attributes (the pack's `MapTags`):
   middle, lying across it. The machine itself never moves. In its last 5
   seconds the waiting gun slides back in.
 | `ZombieTrap` | a trap's handle; its zones are `Trigger` parts with the same `Trap` | `Trap`, `Cost` (1000), `Duration` (25), `Cooldown` (60), `Power`, `HurtPerSecond` (40), `Kind` (electric, fire) |
-| `ZombieTeleporter` | a teleporter's pad | `Teleporter` (its name), `Cost` (0: free), `Power`, `LinkTime` (30), `Warmup` (3), `Radius` (6), `SceneTime` (2.5), `Duration` (25), `Cooldown` (60), `ShelterTime` (3), `Reward` |
+| `ZombieTeleporter` | a teleporter's pad | `Teleporter` (its name), `Cost` (0: free), `Power`, `LinkTime` (30), `Warmup` (3), `Radius` (6), `SceneTime` (2.5), `Duration` (25), `Cooldown` (60), `ShelterTime` (3), `Reward`, `Relink` (true) |
 | `ZombieMainframe` | where a teleporter is linked (none: linked from the start) | `Teleporter` |
 | `ZombieTeleportDest` | where a teleporter sends you | `Teleporter` |
 | `ZombieTeleportCamera` | the teleport's scene: seen from here, out of its front | `Teleporter` |

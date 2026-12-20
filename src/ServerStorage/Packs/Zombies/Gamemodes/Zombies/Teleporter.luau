@@ -7,8 +7,10 @@
 --   ZombieMainframe        where it is LINKED. With one on the map the pad
 --                          starts unlinked: hold use on the pad (the power on,
 --                          when Power), then reach the mainframe within
---                          LinkTime seconds and hold use there. Linked, it
---                          stays linked. With none: linked from the start.
+--                          LinkTime seconds and hold use there. Each trip
+--                          unlinks it again (Relink, on): link it again for
+--                          the next. With none: linked from the start, and
+--                          for good.
 --   ZombieTeleportDest     where it sends you (one or more; you spread out
 --                          over them), facing the way each part faces.
 --   ZombieTeleportCamera   THE SCENE: as you go, everyone sent sees from this
@@ -34,7 +36,8 @@
 --
 -- The pad's attributes: Teleporter, Cost (0: free), Power (true), LinkTime
 -- (30), Warmup (3), Radius (6), SceneTime (2.5), Duration (25), Cooldown
--- (60), ShelterTime (3), Reward ("" or "powerup").
+-- (60), ShelterTime (3), Reward ("" or "powerup"), Relink (true: each trip
+-- needs a new link; false: linked once, for the game).
 
 local Teleporter = {}
 Teleporter.__index = Teleporter
@@ -145,6 +148,7 @@ function Teleporter.new(map, env)
 			cooldown = num(inst, "Cooldown", 60),
 			shelterAfter = num(inst, "ShelterTime", 3),
 			reward = tostring(inst:GetAttribute("Reward") or ""),
+			relink = inst:GetAttribute("Relink") ~= false,
 			mainframes = mains[n] or {},
 			dests = dests[n] or {},
 			camera = (cams[n] or {})[1],
@@ -248,6 +252,9 @@ function Teleporter:send(p, by)
 			return
 		end
 		env.sound("power_up", at)
+		-- SPENT: the link goes with the trip (Relink) -- link it again
+		-- before the next (the rest, Cooldown, still holds after).
+		if p.relink and #p.mainframes > 0 then p.linked = false end
 		-- The scene: everyone going sees it, moved while the white is up.
 		local cam = sceneOf(p, at)
 		for i, plr in ipairs(going) do

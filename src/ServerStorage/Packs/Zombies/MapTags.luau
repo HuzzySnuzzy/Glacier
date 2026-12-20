@@ -150,6 +150,7 @@ return {
 			{ name = "Cooldown", type = "number", default = 60, help = "Seconds it rests after a trip." },
 			{ name = "ShelterTime", type = "number", default = 3, help = "Seconds back at the spawn that nothing hurts you and the zombies leave you be." },
 			{ name = "Reward", type = "string", default = "", help = "\"powerup\": a power-up waiting where you arrive." },
+			{ name = "Relink", type = "boolean", default = true, help = "Each trip unlinks it: link it again at the mainframe before the next. Off: linked once, for the game." },
 		},
 	},
 	{
