@@ -443,19 +443,107 @@ end
 -- C0 * C1:Inverse() from the other -- which on many models is not where the
 -- piece was built: the animations carry it there, so the first-person gun
 -- (always animated) looks right while every other copy has pieces missing
--- or out of place. So each Motor6D inside the model is set to rest where its
--- part was built (its C0 from the parts' places now, C1 kept). Before
--- anything moves them: on a fresh clone, before HoldTogether.
+-- or out of place. So every joint inside the model is set to rest where its
+-- parts were built -- exactly as Studio shows the model:
+--   * a Motor6D, Weld, ManualWeld or Snap: its C0 from the parts' places
+--     now (C1 kept);
+--   * a WeldConstraint: made again, so it holds them as they are now, not
+--     at an offset it kept from before;
+--   * a joint reaching OUTSIDE the model -- to a part of whatever it was
+--     copied from (a rig in the workspace, the pack in ServerStorage) -- is
+--     cut: on the server it pinned a piece across the map, or held it to
+--     nothing so it fell away, while your own screen (which can't see
+--     ServerStorage) had it right. HoldTogether then welds that piece to
+--     the gun where it was built. Said once per model in the output.
+-- Before anything moves them: on a fresh clone, before HoldTogether.
+-- Returns the joints cut (their descriptions).
+local outsideWarned = {}
 function ItemRegistry.RestAsBuilt(model)
+	local cut = {}
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Motor6D") then
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
 			local p0, p1 = d.Part0, d.Part1
-			if p0 and p1 and p0:IsDescendantOf(model) and p1:IsDescendantOf(model) then
-				d.C0 = p0.CFrame:ToObjectSpace(p1.CFrame) * d.C1
-				d.Transform = CFrame.identity
+			local in0 = p0 ~= nil and p0:IsDescendantOf(model)
+			local in1 = p1 ~= nil and p1:IsDescendantOf(model)
+			if (p0 and not in0) or (p1 and not in1) then
+				table.insert(cut, ("%s (%s: %s to %s)"):format(d.Name, d.ClassName,
+					p0 and p0:GetFullName() or "nothing", p1 and p1:GetFullName() or "nothing"))
+				d:Destroy()
+			elseif in0 and in1 then
+				if d:IsA("WeldConstraint") then
+					if d.Enabled then
+						local w = Instance.new("WeldConstraint")
+						w.Name = d.Name
+						w.Part0 = p0
+						w.Part1 = p1
+						w.Parent = d.Parent
+						d:Destroy()
+					end
+				else
+					d.C0 = p0.CFrame:ToObjectSpace(p1.CFrame) * d.C1
+					if d:IsA("Motor6D") then d.Transform = CFrame.identity end
+				end
 			end
 		end
 	end
+	if #cut > 0 and not outsideWarned[model.Name] then
+		outsideWarned[model.Name] = true
+		warn(("[Weapons] %s: %d joint%s in its model reach outside it, to what it was copied from -- cut on the copies bodies hold and wear (each piece welded where it was built). Fix the model: Dev Tools, Weapons, 1. Make it animatable, on its own model. %s")
+			:format(model.Name, #cut, #cut == 1 and "" or "s", table.concat(cut, "; ")))
+	end
+	return cut
+end
+
+-- WHAT HOLDS EACH PIECE: a report of `model`'s parts (a weapon's held model,
+-- not a copy) -- what each is joined to, whether that is outside the model,
+-- whether it is anchored or unseen, and how far its joint would put it from
+-- where it was built. For the console's weapon_joints.
+function ItemRegistry.JointReport(model, handle)
+	local lines = {}
+	handle = handle or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	local function short(inst)
+		if not inst then return "nothing" end
+		if inst:IsDescendantOf(model) then return inst.Name end
+		return "OUTSIDE " .. inst:GetFullName()
+	end
+	local joints, partCount = {}, 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then partCount += 1 end
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+			local p0, p1 = d.Part0, d.Part1
+			local off = nil
+			if d:IsA("JointInstance") and p0 and p1 then
+				local at = p0.CFrame * d.C0 * d.C1:Inverse()
+				off = (at.Position - p1.Position).Magnitude
+			end
+			table.insert(joints, { d = d, p0 = p0, p1 = p1, off = off })
+		end
+	end
+	table.insert(lines, ("%s: held by %s; %d parts, %d joints; GripAttachment %s")
+		:format(model.Name, handle and handle.Name or "nothing", partCount, #joints,
+			(handle and handle:FindFirstChild("GripAttachment")) and "yes" or "no"))
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local how = {}
+			for _, j in ipairs(joints) do
+				if j.p0 == d or j.p1 == d then
+					local other = (j.p0 == d) and j.p1 or j.p0
+					local text = ("%s %s %s"):format(j.d.ClassName, j.p0 == d and "to" or "from", short(other))
+					if j.off and j.p1 == d and j.off > 0.05 then text = text .. (" (puts it %.2f studs from where it was built)"):format(j.off) end
+					if j.d:IsA("WeldConstraint") and not j.d.Enabled then text = text .. " (off)" end
+					table.insert(how, text)
+				end
+			end
+			local flags = {}
+			if d == handle then table.insert(flags, "HELD") end
+			if d.Anchored then table.insert(flags, "anchored") end
+			if d.Transparency >= 0.95 then table.insert(flags, "unseen") end
+			table.insert(lines, ("  %s [%s]%s: %s"):format(d.Name, d.ClassName,
+				#flags > 0 and (" " .. table.concat(flags, ", ")) or "",
+				#how > 0 and table.concat(how, "; ") or "NOT JOINED (welded where built by HoldTogether)"))
+		end
+	end
+	return lines
 end
 
 -- READY TO HOLD: a clone of a model about to be jointed to a hand. A
@@ -619,7 +707,7 @@ function ItemRegistry.MarkBodyOffsets(holding, name)
 	holding:SetAttribute("BodyOffsetLeft", left)
 end
 
-local function gripFor(name, handle, armGrip, view, fallback)
+local function gripBase(name, handle, armGrip, view, fallback)
 	local hold = nil
 	if view == "viewmodel" then
 		local ref = ItemRegistry.HoldLike(name, fallback)
@@ -640,6 +728,40 @@ local function gripFor(name, handle, armGrip, view, fallback)
 	local extent = math.abs(out.X) * size.X + math.abs(out.Y) * size.Y + math.abs(out.Z) * size.Z
 	local inset = math.min(0.4, extent * 0.25)   -- how much of it is in the fist
 	return CFrame.new(-out * math.max(extent / 2 - inset, 0))
+end
+
+-- HOW A BODY'S HAND HOLDS IT, turned: `bodyGrip` on the module, a CFrame in
+-- its grip's space -- the gun moved and turned by it in a body's hand (yours
+-- in third person, everyone else's view of you, an NPC's), never in your
+-- own first-person hands, nor on a back or a hip. For a gun the first-person
+-- animations hold the right way up and a body upside down or askew:
+-- CFrame.Angles(0, 0, math.rad(180)) turns it over. A live override (the
+-- console's weapon_bodygrip, on the server) wins while it runs.
+local bodyGrips = {}   -- [class] = CFrame (false: explicitly none)
+
+function ItemRegistry.BodyGrip(name)
+	local class, stats = ItemRegistry.Resolve(name)
+	if class and bodyGrips[class] ~= nil then return bodyGrips[class] or nil end
+	return asOffset(type(stats) == "table" and stats.bodyGrip or nil)
+end
+
+-- A live override; nil goes back to the module's.
+function ItemRegistry.SetBodyGrip(name, cf)
+	local class = ItemRegistry.Resolve(name)
+	if not class then return false end
+	if typeof(cf) == "CFrame" then bodyGrips[class] = cf else bodyGrips[class] = nil end
+	return true
+end
+
+-- view "puppet": a body's hand (bodyGrip on top); "gear": where a body
+-- wears it (its frame for a back or a hip: no bodyGrip).
+local function gripFor(name, handle, armGrip, view, fallback)
+	local c1, rename = gripBase(name, handle, armGrip, view, fallback)
+	if view == "puppet" then
+		local turn = ItemRegistry.BodyGrip(name)
+		if turn then c1 = c1 * turn:Inverse() end
+	end
+	return c1, rename
 end
 
 -- The grip joint's C1 for `name` held in `handle` at `armGrip`, for a

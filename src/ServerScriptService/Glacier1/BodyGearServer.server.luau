@@ -198,7 +198,7 @@ local function put(puppet, e)
 	-- Its frame, measured before anything moves it.
 	local frame
 	if e.class then
-		local grip = ItemRegistry.GripFor(e.class, handle, CFrame.identity, "puppet")
+		local grip = ItemRegistry.GripFor(e.class, handle, CFrame.identity, "gear")
 		frame = BodyGear.WeaponFrame(model, handle, grip)
 	else
 		frame = typeof(e.frame) == "CFrame" and e.frame or BodyGear.ItemFrame(model, handle)

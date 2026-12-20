@@ -315,6 +315,82 @@ for _, entry in ipairs(PARTS) do
 	})
 end
 
+-- Every body's hand holding `class` gripped again (bodyGrip changed).
+local function regripHands(class)
+	local n = 0
+	for _, inst in ipairs(workspace:GetDescendants()) do
+		if inst:IsA("Motor6D") and inst.Name == "WeaponGrip" and inst.Part1 then
+			local holding = inst.Part1:FindFirstAncestor("Holding")
+			local held = holding and holding:GetAttribute("WeaponClass")
+			if type(held) == "string" and ItemRegistry.Class(held) == class then
+				inst.C1 = ItemRegistry.GripFor(class, inst.Part1, inst.C0, "puppet")
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+local function gripLine(class, cf)
+	if not cf then return ("bodyGrip not set (in %s's module)"):format(class) end
+	local p = cf.Position
+	local rx, ry, rz = cf:ToEulerAnglesXYZ()
+	local function n(v) return (math.floor(v * 1000 + 0.5) / 1000) end
+	return ("bodyGrip = CFrame.new(%s, %s, %s) * CFrame.Angles(math.rad(%s), math.rad(%s), math.rad(%s)),  -- in %s's module")
+		:format(n(p.X), n(p.Y), n(p.Z), n(math.deg(rx)), n(math.deg(ry)), n(math.deg(rz)), class)
+end
+
+Config.Command("weapon_bodygrip", {
+	args = { "number?", "number?", "number?", "number?", "number?", "number?" },
+	flag = FLAG,
+	help = "turn the weapon in a body's hand: rx ry rz (degrees) [x y z] (studs), in its grip's space -- 0 0 180 turns it over; live on every body holding it; no numbers: show it",
+	run = function(ctx, rx, ry, rz, x, y, z)
+		local class = heldClass(ctx and ctx.player)
+		if not class then return false, "hold the weapon first" end
+		if rx == nil then
+			reply(ctx, "[weapon] " .. gripLine(class, ItemRegistry.BodyGrip(class)))
+			return true
+		end
+		local cf = CFrame.new(x or 0, y or 0, z or 0)
+			* CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0))
+		ItemRegistry.SetBodyGrip(class, cf)
+		local n = regripHands(class)
+		reply(ctx, ("[weapon] %d hand%s regripped. To keep it: %s"):format(n, n == 1 and "" or "s", gripLine(class, cf)))
+		return true
+	end,
+})
+
+Config.Command("weapon_bodygrip_reset", {
+	args = {},
+	flag = FLAG,
+	help = "the weapon in your hands back to its module's bodyGrip (drops the console's)",
+	run = function(ctx)
+		local class = heldClass(ctx and ctx.player)
+		if not class then return false, "hold the weapon first" end
+		ItemRegistry.SetBodyGrip(class, nil)
+		regripHands(class)
+		reply(ctx, "[weapon] " .. gripLine(class, ItemRegistry.BodyGrip(class)))
+		return true
+	end,
+})
+
+-- What holds each piece of a weapon's model, as the server sees it: for a
+-- gun that is whole in your own hands and has pieces missing or across the
+-- map on bodies.
+Config.Command("weapon_joints", {
+	args = { "string?" },
+	flag = Config.FCVAR.REPLICATED,
+	help = "list what holds each part of a weapon's model (the one in your hands, or a name), as the server sees it -- for pieces missing or out of place on bodies",
+	run = function(ctx, name)
+		local class = (name and ItemRegistry.Class(name)) or heldClass(ctx and ctx.player)
+		if not class then return false, "hold the weapon, or give its name" end
+		local model = ItemRegistry.HeldModel(class)
+		if not model then return false, class .. " has no model" end
+		for _, line in ipairs(ItemRegistry.JointReport(model)) do reply(ctx, line) end
+		return true
+	end,
+})
+
 Config.Command("weapon_bodyoffset_reset", {
 	args = {},
 	flag = FLAG,

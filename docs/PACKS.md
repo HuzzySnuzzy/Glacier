@@ -419,6 +419,29 @@ where the right arm goes. For an animation that never touches the left arm,
 or already has it right, leave `bodyOffset` unset and use only
 `bodyOffsetRight`: the left arm stays where its animation has it.
 
+**Turned in a body's hand:** `bodyGrip` turns (and moves) the weapon in a
+body's hand only, in its grip's space: for a gun your first-person
+animations hold the right way up while bodies hold it upside down or askew
+(the animations turn it; a body plays only their arms).
+
+```lua
+bodyGrip = CFrame.Angles(0, 0, math.rad(180)),   -- turned over in a body's hand
+```
+
+It doesn't touch your own first-person hands, or the gun on a back or a hip.
+
+**Every copy on a body is laid out as Studio shows the model.** A body's
+gun (yours in third person, everyone else's view of you, an NPC's) and a
+holstered one are copies of the weapon's model, each joint set to hold its
+pieces where they were built. A joint in the model that reaches outside it
+-- to a part of a rig in the workspace, or of the pack in ServerStorage --
+is cut on those copies and the piece welded where it was built: on the
+server such a joint left a piece across the map, or holding on to nothing
+so it fell away, while your own screen showed the gun whole. The output
+says so once per weapon, naming the joints; rig the model again (Dev Tools,
+Weapons, **1. Make it animatable**, on its own model) to fix it at the
+source.
+
 **Carried, not held**, the weapon is shown on the body too: slung on the
 back or holstered on a hip, by its sort, or where its `holster` says, moved
 by `holsterOffset` (README, *Gear on the body*; Dev Tools' Holster view).
@@ -437,6 +460,15 @@ To find the numbers, hold the weapon in third person and run, with
   arm, on top of the first.
 - Any of them on its own shows the current value.
 - `weapon_bodyoffset_reset` goes back to the module's, all three.
+- `weapon_bodygrip rx ry rz [x y z]` (degrees, studs) turns the weapon in
+  every body's hand at once (`0 0 180` turns it over) and prints the
+  `bodyGrip` line for the module; on its own it shows the current one;
+  `weapon_bodygrip_reset` goes back to the module's.
+- `weapon_joints [name]` lists what holds each part of the weapon's model
+  (the one in your hands, or by name) as the server sees it: each part's
+  joints, anything joined OUTSIDE the model, parts anchored, unseen or not
+  joined at all, and a joint that would put its part away from where it was
+  built. Paste it when a gun has pieces missing or out of place on bodies.
 
 **First person, held like another weapon:** `holdLike = "Knife"` on the
 module makes your own hands hold it as that weapon is held: its viewmodel
