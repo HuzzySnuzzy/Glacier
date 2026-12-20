@@ -280,6 +280,7 @@ local MODULES = {
 	Engineer     = { vm = "server", get = registryEntry("Engineer") },
 	LightingAPI  = { vm = "server", get = registryEntry("Lighting") },
 	Gear         = { vm = "server", get = registryEntry("Gear") },
+	BodyGear     = { vm = "server", get = registryEntry("BodyGear") },
 	Gunsmith     = { vm = "server", get = registryEntry("Gunsmith") },
 	WeaponBalance = { vm = "server", get = registryEntry("WeaponBalance") },
 	WeaponXPServer = { vm = "server", get = registryEntry("WeaponXP") },
@@ -1309,6 +1310,25 @@ end
 function Glacier.Wear(plr, slot, class)
 	requireServer("Wear")
 	return resolve("Gear").Wear(plr, slot, class)
+end
+
+-- GEAR ON THE BODY (BodyGearServer; GlacierModules/BodyGear). Guns carried
+-- but not held are shown slung and holstered by themselves; this puts
+-- anything else on a body, by name, until taken off. Server.
+--   WearOnBody(plr, name, model, opts)  on: opts.at a point ("back_shield"
+--                                       unset; "back", "hip_left", ...),
+--                                       opts.offset CFrame, opts.sound (a key
+--                                       or id; "" none), opts.jiggle (0 none)
+--   WearOnBody(plr, name, nil)          off
+--   OnBody(plr)                         { [name] = point }
+function Glacier.WearOnBody(plr, name, model, opts)
+	requireServer("WearOnBody")
+	return resolve("BodyGear").Wear(plr, name, model, opts)
+end
+
+function Glacier.OnBody(plr)
+	requireServer("OnBody")
+	return resolve("BodyGear").Worn(plr)
 end
 
 function Glacier.WornOf(plr)

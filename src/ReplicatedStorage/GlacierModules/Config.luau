@@ -923,6 +923,12 @@ Define("cl_ragdoll_force", 1, FCVAR.CLIENT)         -- how hard a killing shot o
 Define("cl_ragdoll_friction", 1, FCVAR.CLIENT)      -- stiffness in the joints: 0 swings freely
 Define("cl_deathcam", true, FCVAR.CLIENT)           -- dead, the camera pulls back to watch your body fall
 Define("sv_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with `ragdoll`
+-- GEAR ON THE BODY (BodyGearServer, Player/GearJiggle): guns carried but not
+-- held shown slung on the back and holstered on the hips; what's worn (a
+-- shield) swings a little as you move and rattles on your steps.
+Define("sv_holsters", true, FCVAR.REPLICATED)       -- 0: guns not in hand aren't shown on bodies
+Define("cl_gear_jiggle", true, FCVAR.CLIENT)        -- gear on bodies swings as they move
+Define("cl_gear_sounds", true, FCVAR.CLIENT)        -- and rattles on their steps
 -- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen
 -- sees the same body; Player/Ragdoll shows it, cl_gore 0 hides it): a
 -- headshot that kills can take the head off, a blast that kills limbs (and

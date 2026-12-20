@@ -48,6 +48,7 @@ local MenuCam = require(script.MenuCam)
 local Cutscene = require(script.Cutscene)
 local Flashlight = require(script.Flashlight)
 local WeaponGear = require(script.WeaponGear)        -- lasers, keychains, moving camos
+local GearJiggle = require(script.GearJiggle)        -- slung guns and worn gear swing and rattle
 local GunsmithMenu = require(script.GunsmithMenu)    -- N: attachments and camo
 local GunLevels = require(script.GunLevels)          -- your guns' XP and levels, the level-up banner
 local Flinch = require(script.Flinch)
@@ -498,6 +499,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- The flashlight follows the camera wherever it ended up this frame.
 	Flashlight.Update(deltaTime)
 	WeaponGear.Update(deltaTime)
+	GearJiggle.Update(deltaTime)
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
 	Suppression.Update(deltaTime)

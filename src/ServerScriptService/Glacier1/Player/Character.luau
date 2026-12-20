@@ -86,6 +86,18 @@
 		return false
 	end
 
+	-- Gear on the body (BodyGearServer): on a leg it is shown with the legs
+	-- (a pistol on the thigh), anywhere else with the torso.
+	local function gearOnLeg(part, puppet)
+		local node = part.Parent
+		while node and node ~= puppet do
+			local on = node:GetAttribute("BodyGearOn")
+			if on then return LEG_PARTS[on] == true end
+			node = node.Parent
+		end
+		return false
+	end
+
 	-- WHAT YOU SEE OF YOURSELF. Third person, or sitting in a car (whose
 	-- camera is always outside it): all of it. First person: what
 	-- cl_firstPersonBody asks for -- legs, legs and arms, arms or nothing --
@@ -128,7 +140,7 @@
 					role = "hat"
 				elseif heldByPuppet(child, puppet) or ARM_PARTS[child.Name] then
 					role = "arm"
-				elseif LEG_PARTS[child.Name] then
+				elseif LEG_PARTS[child.Name] or gearOnLeg(child, puppet) then
 					role = "leg"
 				else
 					role = "core"   -- head, torso

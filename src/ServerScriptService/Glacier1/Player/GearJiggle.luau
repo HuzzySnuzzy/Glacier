@@ -1,0 +1,211 @@
+-- ModuleScript: GearJiggle
+-- Parent: Player
+--
+-- GEAR ON BODIES, ALIVE: the guns slung on players' backs and holstered on
+-- their hips, and what they wear (a shield), put there by the server
+-- (BodyGearServer: each piece a model marked BodyGear, on a Motor6D named
+-- BodyGearJoint). On this screen each one
+--
+--   SWINGS a little as the body moves: a spring, pushed by the body's
+--   acceleration (turned into the space of the part it hangs from) -- it
+--   lags when you set off, swings on when you stop, bounces as you land, and
+--   each step knocks it. Turned in the body's space, round a
+--   point a little above its middle (where a strap would hold it). Only the
+--   joint's Transform is moved -- this screen's alone, never sent.
+--   cl_gear_jiggle 0: still. A piece's GearJiggle scales it (0: never).
+--
+--   RATTLES on the body's steps while it runs (cl_gear_sounds 0: quiet):
+--   its GearSound -- a sound key or an asset id; the weapon's holsterSound,
+--   "gear_rattle" unset -- quietly, at it.
+--
+-- Bodies further than RANGE from the camera are left still.
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
+local Config = require(Modules:WaitForChild("Config"))
+local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+
+local GearJiggle = {}
+
+local SCAN_EVERY = 0.5
+local RANGE = 140           -- studs from the camera
+local STIFF = 170           -- the spring
+local DAMP = 8.5            -- and how soon it settles
+local PUSH = 0.0022         -- radians of swing per stud/s² of acceleration, before the spring
+local BOB = 0.0009          -- studs of bob per stud/s² up or down
+local MAX_SWING = 0.4       -- radians, at most
+local MAX_BOB = 0.12        -- studs, at most
+local PIVOT_UP = 0.45       -- studs above the piece's middle it swings round
+local STEP_LEN = 5          -- studs between steps at a run
+local STEP_SPEED = 7        -- studs/s before steps rattle
+local STEP_KICK = 0.9       -- a step's knock to the swing, at a full run
+
+local pieces = {}           -- [model] = { joint, owner, x = Vector3, v = Vector3, jig, sound }
+local movers = {}           -- [puppet] = { last, vel, accel, phase, step }
+local scanAt = 0
+local wasOn = true
+
+local function bodyOf(plr)
+	local body = Workspace:FindFirstChild(plr.UserId .. "RawBody")
+	return body and body:FindFirstChild("Puppet")
+end
+
+local function scan()
+	local found = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local puppet = bodyOf(plr)
+		if puppet then
+			for _, child in ipairs(puppet:GetChildren()) do
+				if child:IsA("Model") and child:GetAttribute("BodyGear") then
+					local joint = child:FindFirstChild("BodyGearJoint", true)
+					if joint and joint:IsA("Motor6D") and joint.Part0 then
+						local p = pieces[child]
+						if not p or p.joint ~= joint then
+							p = { joint = joint, owner = puppet, x = Vector3.zero, v = Vector3.zero }
+						end
+						p.jig = tonumber(child:GetAttribute("GearJiggle")) or 1
+						p.sound = child:GetAttribute("GearSound")
+						found[child] = p
+					end
+				end
+			end
+		end
+	end
+	pieces = found
+	for puppet in pairs(movers) do
+		if not puppet.Parent then movers[puppet] = nil end
+	end
+end
+
+-- A sound key for a GearSound: a key as it is, an asset id made one.
+local function keyOf(sound)
+	if type(sound) ~= "string" or sound == "" then return nil end
+	if SoundKeys.Get(sound) then return sound end
+	local digits = string.match(sound, "^%s*(%d+)%s*$") or string.match(sound, "rbxassetid://(%d+)")
+	if not digits then return nil end
+	local key = "gear_" .. digits
+	if not SoundKeys.Get(key) then
+		SoundKeys.Defs[key] = { ids = { "rbxassetid://" .. digits }, volume = 0.3, range = 35 }
+	end
+	return key
+end
+
+local function still(p)
+	p.x, p.v = Vector3.zero, Vector3.zero
+	if p.joint.Parent then p.joint.Transform = CFrame.identity end
+end
+
+-- The joint's Transform for a swing `x` (pitch, bob, roll) in the body
+-- part's space, round a point just above the piece's middle.
+local function transformFor(c0, x)
+	local pivot = c0.Position + Vector3.new(0, PIVOT_UP, 0)
+	local turn = CFrame.new(pivot) * CFrame.Angles(x.X, 0, x.Z) * CFrame.new(-pivot)
+	return c0:Inverse() * (CFrame.new(0, x.Y, 0) * turn) * c0
+end
+
+-- How each body with gear moves (its root, so a leg's own swing isn't
+-- counted twice), and whether a foot came down this frame: m.step is how
+-- loud, or nil.
+local function moveBodies(dt, camPos)
+	local seen = {}
+	for _, p in pairs(pieces) do seen[p.owner] = true end
+	for puppet in pairs(seen) do
+		local root = puppet.PrimaryPart
+		local m = movers[puppet]
+		if not m then
+			m = { phase = 0 }
+			movers[puppet] = m
+		end
+		m.step = nil
+		if not root or (root.Position - camPos).Magnitude > RANGE then
+			m.last, m.vel, m.accel = nil, nil, Vector3.zero
+		else
+			local pos = root.Position
+			local raw = m.last and (pos - m.last) / dt or Vector3.zero
+			local jumped = m.last and (pos - m.last).Magnitude > 20
+			if jumped then raw = Vector3.zero end
+			m.last = pos
+			-- Smoothed: a body drawn from the network steps a little each frame.
+			local vel = m.vel and (m.vel + (raw - m.vel) * (1 - math.exp(-18 * dt))) or raw
+			local accel = (m.vel and not jumped) and (vel - m.vel) / dt or Vector3.zero
+			if accel.Magnitude > 400 then accel = accel.Unit * 400 end
+			m.vel, m.accel = vel, accel
+
+			local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+			if math.abs(vel.Y) > 4 or speed < STEP_SPEED then
+				m.phase = 0
+			else
+				m.phase += speed * dt / STEP_LEN
+				if m.phase >= 1 then
+					m.phase -= math.floor(m.phase)
+					m.step = math.clamp(speed / 20, 0.4, 1)
+				end
+			end
+		end
+	end
+end
+
+function GearJiggle.Update(dt)
+	local now = os.clock()
+	if now >= scanAt then
+		scanAt = now + SCAN_EVERY
+		scan()
+	end
+	if dt <= 0 then return end
+	dt = math.min(dt, 1 / 20)
+
+	local on = Config.cl_gear_jiggle ~= false
+	if not on and wasOn then
+		for _, p in pairs(pieces) do still(p) end
+	end
+	wasOn = on
+
+	local cam = Workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position or Vector3.zero
+	moveBodies(dt, camPos)
+	local rattle = Config.cl_gear_sounds ~= false
+
+	for model, p in pairs(pieces) do
+		local joint = p.joint
+		local part = joint.Part0
+		local m = movers[p.owner]
+		if not (model.Parent and joint.Parent and part) then
+			pieces[model] = nil
+		elseif m and m.last and p.jig > 0 then
+			if on then
+				local a = part.CFrame:VectorToObjectSpace(m.accel or Vector3.zero)
+				-- It lags: the bottom swings against where the body is going.
+				local push = Vector3.new(a.Z * PUSH, -a.Y * BOB, -a.X * PUSH) * STIFF * p.jig
+				local x, v = p.x, p.v
+				if m.step then
+					-- A foot coming down knocks it.
+					v += Vector3.new((math.random() - 0.5) * 2, -1, (math.random() - 0.5) * 2) * STEP_KICK * m.step * p.jig
+				end
+				v += (push - x * STIFF - v * DAMP) * dt
+				x += v * dt
+				x = Vector3.new(
+					math.clamp(x.X, -MAX_SWING, MAX_SWING),
+					math.clamp(x.Y, -MAX_BOB, MAX_BOB),
+					math.clamp(x.Z, -MAX_SWING, MAX_SWING))
+				p.x, p.v = x, v
+				-- On the joint's own C0 (the server's), so a moved point is followed.
+				joint.Transform = transformFor(joint.C0, x)
+			end
+			if m.step and rattle and (part.Position - camPos).Magnitude < RANGE * 0.5 then
+				local key = keyOf(p.sound)
+				local at = joint.Part1 and joint.Part1.Position
+				if key and at and math.random() < 0.8 then
+					Sounds.PlayAt(key, at, 0.9 + math.random() * 0.25, m.step)
+				end
+			end
+		elseif p.x ~= Vector3.zero then
+			still(p)
+		end
+	end
+end
+
+return GearJiggle
