@@ -1391,6 +1391,10 @@ note("Fire is the big button; drag from it to look while you fire. Aim is a tap 
 newPage("gameplay", "Gameplay", "How the game responds to you: weapons, using things, and how movement feels.")
 section("Weapons")
 toggle("wp_autoReloadOnEmpty", "Reload when empty", "Reloads on its own when the magazine runs out. Off, as in CS: an empty gun clicks until you press reload.", { keywords = "auto reload" })
+slider("wp_trigger_buffer", "Early click grace", "Click a semi-automatic just before it's ready to fire again and the click isn't lost: it fires the moment it can. How early still counts; 0 ms turns it off.", 0, 0.3, 0.01,
+	function(v) return string.format("%d ms", math.floor(v * 1000 + 0.5)) end,
+	{ keywords = "semi auto spam click buffer coyote fire rate trigger",
+	  parse = function(text) local n = tonumber((text:gsub("[ms%s]", ""))) return n and (n > 1 and n / 1000 or n) end })
 choice("cl_scope_hold", "Scope", "Hold: zoomed in only while you hold alt fire. Toggle: each press zooms in a step, and past the last, out.", {
 	{ label = "Hold", value = true },
 	{ label = "Toggle", value = false },

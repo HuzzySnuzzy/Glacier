@@ -241,6 +241,13 @@ draws it as the spray looks: drag a point, or click one and nudge it
 wider, lower or higher, smooth it, or start from a preset (Climb,
 S-curve, Zigzag, Kick); **Save pattern** writes it into the module.
 
+**Clicking fast:** a semi-auto fires on the press, never on a held
+trigger. A click made just before it's ready to fire again -- up to
+`wp_trigger_buffer` seconds early (0.15; Settings > Gameplay > Early click
+grace) -- isn't lost: it fires the moment the gun can. The fire rate stays
+the gun's; only a click a hair too soon is kept. A reload, a swap or a
+sprint in between drops it.
+
 **First-shot kick:** a camera jolt on the first shot, so a sniper feels
 heavy -- every shot of a semi-auto (`isAuto = false`), the first of each
 burst of an automatic (after a pause longer than one and a half shots). The

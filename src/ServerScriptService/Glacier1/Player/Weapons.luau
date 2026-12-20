@@ -121,7 +121,13 @@ local lastTriggerDown = false
 -- never on a held trigger, from every state. (The stuck-trigger loop old
 -- engines had with near-zero fire and reload times came from a saved
 -- "fire pending" surviving the reload; there is none here.)
+--
+-- The one grace: a pull made in the gap between two shots ("cycling"), at
+-- most wp_trigger_buffer seconds before the gun can fire again, fires the
+-- moment it can -- so clicking a semi-auto as fast as you can never loses
+-- a click by a hair. It goes nowhere else: into any other state, dropped.
 local lastPhase = nil
+local pullAt = nil   -- when the trigger was last pulled, until it fires or is dropped
 
 -- However fast a gun is made to fire (a perk, the weapon lab, rapid
 -- fire), never more than one shot a frame's worth apart: a near-zero
@@ -917,6 +923,9 @@ function Weapons.Update()
 		or (State.gunBlocked and "blocked")
 		or (State.gameTime < (State.nextFireTime or 0) and "cycling")
 		or "ready"
+	-- (The grace for an early pull: only across the gap between shots.)
+	if phase ~= "cycling" and phase ~= "ready" then pullAt = nil end
+	if pressedThisFrame then pullAt = State.gameTime end
 	if phase ~= lastPhase then
 		-- Into or out of anything but the gap between two shots: a burst
 		-- still owed ends there. (A pull is never carried over at all: it
@@ -995,17 +1004,22 @@ function Weapons.Update()
 		return
 	end
 
+	-- A pull this frame -- or one made a moment before the gun could fire
+	-- again, still waiting (wp_trigger_buffer).
+	local buffer = math.clamp(tonumber(Config.wp_trigger_buffer) or 0.15, 0, 0.5)
+	local pulled = pressedThisFrame or (pullAt ~= nil and State.gameTime - pullAt <= buffer)
 	local burst = burstOf(s)
 	local wantsShot
 	if burst then
-		if pressedThisFrame and burstLeft <= 0 and State.gameTime >= burstReady then
+		if pulled and burstLeft <= 0 and State.gameTime >= burstReady then
 			burstLeft = burst.count
+			pullAt = nil
 		end
 		wantsShot = burstLeft > 0
 	else
 		-- Rapid Fire (the mod menu) holds down like an automatic.
 		local auto = s.isAuto or PlayerMods.On(Players.LocalPlayer, "RapidFire")
-		wantsShot = (auto and triggerDown) or pressedThisFrame
+		wantsShot = (auto and triggerDown) or pulled
 	end
 	if not wantsShot then return end
 
@@ -1021,6 +1035,7 @@ function Weapons.Update()
 	local item = Inventory.Active(State)
 	if item and item.usesAmmo and (State.currentAmmo or 0) <= 0 and not endless(s) then
 		burstLeft = 0
+		pullAt = nil
 		-- Dry fire once per trigger pull, not once per frame.
 		if pressedThisFrame then
 			Sounds.Push("weapon", "DryFire")
@@ -1032,6 +1047,7 @@ function Weapons.Update()
 	end
 
 	local shot = fire(s)
+	if shot then pullAt = nil end
 	-- AUTO DROP SHOT (the mod menu): firing on the ground drops you prone.
 	if shot and State.isGrounded and not State.isProne and PlayerMods.On(Players.LocalPlayer, "AutoProne") then
 		State.isProne, State.isCrouching, State.wantsStand = true, false, false
@@ -1050,6 +1066,7 @@ end
 function Weapons.OnEquipped(s)
 	endCharge(true)
 	burstLeft = 0
+	pullAt = nil
 	-- SWAPPED AWAY MID-RELOAD: the reload is over, here, on the server (which
 	-- would otherwise finish it and fill the magazine anyway) and on the body.
 	if State.isReloading and State.reloadingWeapon then

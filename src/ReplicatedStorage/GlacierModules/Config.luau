@@ -703,6 +703,7 @@ Define("cl_showbody", false, FCVAR.CLIENT)           -- draws the invisible move
 
 Define("wp_noFireWhileSprinting", true, FCVAR.REPLICATED) -- Game mechanic, must be enforced globally
 Define("wp_autoReloadOnEmpty", false, FCVAR.CLIENT)       -- CS doesn't
+Define("wp_trigger_buffer", 0.15, FCVAR.CLIENT)           -- seconds: a semi-auto clicked this soon before it can fire again fires the moment it can (0 off)
 Define("weapon_recoil_scale", 1.5, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("weapon_recoil_variance", 0.0, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("weapon_recoil_cooldown", 0.25, FCVAR.REPLICATED)
