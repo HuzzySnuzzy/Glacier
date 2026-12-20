@@ -1084,6 +1084,9 @@ function Client.Start(ctx)
 				revive.start = nil
 				downBox.Visible = false
 				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
+			elseif what == "shield_hit" then
+				-- Your shield took a blow (Shield).
+				require(script.Parent:WaitForChild("CraftHud")).ShieldHit(a)
 			elseif what == "craft" then
 				-- A part found, or something built (Craft).
 				require(script.Parent:WaitForChild("CraftHud")).Event(a, b, c, d, announce)

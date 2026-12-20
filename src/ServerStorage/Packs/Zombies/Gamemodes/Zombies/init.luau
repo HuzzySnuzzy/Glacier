@@ -3821,8 +3821,10 @@ local EXTRA_ENV = {
 	hasPower = function() return m ~= nil and m.hasPower == true end,
 	-- (Traps, Teleporter.)
 	isZombie = function(model) return m ~= nil and m.zombies[model] ~= nil end,
-	-- The NPC server's API (Shield: a bash throws a zombie back).
+	-- The NPC server's API (Shield: a bash throws a zombie back), and the
+	-- weapon server's (its Shot: every swing of the shield).
 	npc = function() return Registry and Registry.NPC end,
+	weaponServer = function() return Registry and Registry.WeaponServer end,
 	zombies = function()
 		local out = {}
 		if m then
@@ -4507,8 +4509,6 @@ local function onDamaged(model, damage, attacker, group, _armor, cause, explosiv
 		end
 	end
 	-- ONE HIT: whatever lands kills it.
-	-- A SHIELD'S BASH throws it back (Shield).
-	if z and (damage or 0) > 0 and m.shield then m.shield:OnHit(model, attacker) end
 	if z and (damage or 0) > 0 and typeof(attacker) == "Instance" and m.powerups and m.powerups:Active("onehit") then
 		local hp = tonumber(model:GetAttribute("Health"))
 		if hp and hp > 0 then

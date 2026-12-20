@@ -35,17 +35,19 @@ local SCAN_EVERY = 0.5
 local RANGE = 140           -- studs from the camera
 local STIFF = 170           -- the spring
 local DAMP = 8.5            -- and how soon it settles
-local PUSH = 0.0022         -- radians of swing per stud/s² of acceleration, before the spring
-local BOB = 0.0009          -- studs of bob per stud/s² up or down
-local MAX_SWING = 0.4       -- radians, at most
-local MAX_BOB = 0.12        -- studs, at most
+local PUSH = 0.0045         -- radians of swing per stud/s² of acceleration, before the spring
+local BOB = 0.0018          -- studs of bob per stud/s² up or down
+local MAX_SWING = 0.45      -- radians, at most
+local MAX_BOB = 0.18        -- studs, at most
+local SWAY = 0.16           -- radians it sways side to side with the stride, at a full run
+local SWAY_PITCH = 0.06     -- and back and forth
 local PIVOT_UP = 0.45       -- studs above the piece's middle it swings round
 local STEP_LEN = 5          -- studs between steps at a run
 local STEP_SPEED = 7        -- studs/s before steps rattle
-local STEP_KICK = 0.9       -- a step's knock to the swing, at a full run
+local STEP_KICK = 2.2       -- a step's knock to the swing, at a full run
 
 local pieces = {}           -- [model] = { joint, owner, x = Vector3, v = Vector3, jig, sound }
-local movers = {}           -- [puppet] = { last, vel, accel, phase, step }
+local movers = {}           -- [puppet] = { last, vel, accel, phase, step, stride, pace }
 local scanAt = 0
 local wasOn = true
 
@@ -136,6 +138,13 @@ local function moveBodies(dt, camPos)
 			m.vel, m.accel = vel, accel
 
 			local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+			-- THE STRIDE: a sway left and right, a step each way, while it
+			-- walks on the ground; how hard by its pace (eased, so it
+			-- settles when it stops).
+			local onGround = math.abs(vel.Y) <= 4
+			local paceWant = onGround and math.clamp(speed / 20, 0, 1) or 0
+			m.pace = (m.pace or 0) + (paceWant - (m.pace or 0)) * (1 - math.exp(-6 * dt))
+			m.stride = ((m.stride or 0) + speed * dt / STEP_LEN * math.pi) % (2 * math.pi)
 			if math.abs(vel.Y) > 4 or speed < STEP_SPEED then
 				m.phase = 0
 			else
@@ -180,6 +189,12 @@ function GearJiggle.Update(dt)
 				local a = part.CFrame:VectorToObjectSpace(m.accel or Vector3.zero)
 				-- It lags: the bottom swings against where the body is going.
 				local push = Vector3.new(a.Z * PUSH, -a.Y * BOB, -a.X * PUSH) * STIFF * p.jig
+				-- The stride's sway, as somewhere for the spring to go.
+				local pace = m.pace or 0
+				if pace > 0.01 then
+					local s = m.stride or 0
+					push += Vector3.new(math.sin(s * 2) * SWAY_PITCH, 0, math.sin(s) * SWAY) * pace * STIFF * p.jig
+				end
 				local x, v = p.x, p.v
 				if m.step then
 					-- A foot coming down knocks it.

@@ -40,6 +40,8 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local LookPose = require(script.Parent.LookPose)
 local BodyPose = require(script.Parent.BodyPose)
 local Knife = require(script.Parent.Knife)
+-- Held in view by its module's say, not in the hand (a shield): Player/ViewHold.
+local ViewHold = require(script.Parent.ViewHold)
 local LocalHide = require(script.Parent.LocalHide)
 
 local cam = workspace.CurrentCamera
@@ -2226,6 +2228,9 @@ local function updateViewmodel(viewPunch, deltaTime)
 
 	vm:PivotTo(final)
 	updateViewmodelWeapon(vm)
+	-- Something held in view rather than in the hand (a shield): placed
+	-- from the eye, with the bob and sway (ViewHold).
+	ViewHold.Apply(vm, base * bob * sway, State.currentWeaponStats)
 
 	-- Out of sight behind a scope's picture (Player/Scope): hidden, not
 	-- moved, so its muzzle is still where rounds are drawn leaving from.
@@ -2854,6 +2859,8 @@ end
 -- it plays at too, to stay in step (a reload fitted to its time).
 function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly, fitSeconds)
 	fadeTime = fadeTime or 0.15
+	-- A shield's bash shoves it forward (ViewHold).
+	if name == "Fire" or name == "FireAim" then ViewHold.Jab() end
 	local paced = nil
 
 	--------------------------------------------------------------

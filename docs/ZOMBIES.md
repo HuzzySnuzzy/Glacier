@@ -752,14 +752,20 @@ or **d-pad up** on a controller (the `zombies_shield` command: up, or back
 to your gun).
 
 - **Held**, it takes zombies' blows from in front of you (about 72 degrees
-  either side) -- they land on it, not you -- and **fire bashes**, throwing
-  what it hits back.
+  either side) -- they land on it, not you. In first person it's low on the
+  left, face forward, clear of the crosshair (the weapon's `viewHold`), and
+  it doesn't aim down sights. **Fire bashes**: it's shoved forward and every
+  zombie within 6.5 studs in front of you (about 70 degrees either side) is
+  hurt (150, the knife's) and thrown back, reeling for a moment
+  (`shield.bash`: `damage`, `range`, `cone`, `stagger`).
 - **Carried**, it's flat on your back (over a slung gun) and takes blows
   from behind.
-- **Every blow wears it down** (`shield.durability`, 1500, on the weapon);
-  at nothing it **breaks** and is gone. Take another from the bench. Its
-  strength shows bottom right, over the points, and goes gold then red as
-  it wears.
+- **Every blow wears it down** (`shield.durability`, 1500, on the weapon):
+  each one it takes clangs (`zombies_shield_block`), throws sparks where it
+  landed, and flashes and shakes your shield bar. At nothing it **breaks**
+  (`zombies_shield_break`, "Your shield broke") and is gone. Take another
+  from the bench. Its strength shows bottom right, over the points, and goes
+  gold then red as it wears.
 
 The numbers are the weapon's `shield` table: `durability`, `front` (how far
 round in front it covers, as a dot: 0.3), `back` (covers you from behind on

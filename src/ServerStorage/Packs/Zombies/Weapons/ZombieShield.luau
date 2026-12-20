@@ -2,9 +2,12 @@
 -- workbench (Gamemodes/Zombies/Craftables: shield; Shield has the rules).
 --
 -- Held (slot 4: key 4, d-pad up) it takes zombies' blows from in front; on
--- your back it takes them from behind (holster "back_shield"); fire bashes,
--- throwing what it hits back. Its strength, `shield.durability`, comes off
--- with every blow it takes; at none it breaks.
+-- your back it takes them from behind (holster "back_shield"); fire bashes
+-- every zombie in front of you, throwing them back (`shield.bash`). Its
+-- strength, `shield.durability`, comes off with every blow it takes; at
+-- none it breaks. It doesn't aim (ads = false). In first person it is held
+-- low on the left, face forward (viewHold, Player/ViewHold), and shoved
+-- forward on a bash.
 --
 -- Its model is the boxes beside this module: Handle (held), Body, Top and
 -- Bottom -- the three parts found round a map are copies of those pieces,
@@ -23,7 +26,18 @@ return {
 	-- Carried, not held: flat on your back, over any slung gun (BodyGear).
 	holster = "back_shield",
 	holsterSound = "gear_rattle",
-	holsterJiggle = 0.5,
+	holsterJiggle = 0.8,
+	-- No aiming down its sights: it has none, and up the middle it hid
+	-- everything.
+	ads = false,
+	-- First person: low on the left, its face forward and turned a little in,
+	-- clear of the crosshair; the bare arms hidden; shoved forward on a bash.
+	viewHold = {
+		at = CFrame.new(-1.3, -1.0, -2.4) * CFrame.Angles(0, math.rad(15), math.rad(-5)),
+		arms = false,
+		jab = 1.1,
+		raise = 0.3,
+	},
 
 	maxPlayerSpeed = 19,
 	isAuto = false,
@@ -31,7 +45,9 @@ return {
 	magSize = math.huge,
 	maxReserve = math.huge,
 	reloadTime = 0,
-	damage = 80,
+	-- The bash's damage is shield.bash's, to everything in front: none from
+	-- the swing itself.
+	damage = 0,
 	range = 6,
 	recoilPitch = 4.0,
 	recoilRoll = 2.0,
@@ -43,9 +59,6 @@ return {
 	falloffEnd = 400,
 	falloffMin = 0.5,
 
-	-- In first person: low on the left, its face toward the view.
-	viewmodelOffset = CFrame.new(-0.55, -0.25, 0.35),
-
 	shield = {
 		durability = 1500,   -- damage it takes before it breaks
 		front = 0.3,         -- held: blows from this far round in front (a dot; 0.3 is about 72 degrees each side)
@@ -53,6 +66,13 @@ return {
 		behind = 0.4,        -- how far round behind
 		lets = 0,            -- share of a blocked blow that still reaches you
 		bashPush = 30,       -- studs a second a bash throws a zombie back
+		-- THE BASH (fire): every zombie this near, in front, hurt and thrown back.
+		bash = {
+			damage = 150,    -- each one (the knife's, sv_melee_damage)
+			range = 6.5,     -- studs
+			cone = 0.35,     -- how far round in front (a dot: about 70 degrees each side)
+			stagger = 0.7,   -- seconds it reels once it lands
+		},
 	},
 
 	viewmodelAnims = {

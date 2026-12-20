@@ -25,6 +25,7 @@ local Inventory = require(Modules:WaitForChild("Inventory"))
 local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
 
 local CraftHud = {}
+local shieldBar = nil   -- { row, fill, track } once Start has made it
 
 local plr = Players.LocalPlayer
 local GOLD = Color3.fromRGB(255, 214, 90)
@@ -188,6 +189,7 @@ function CraftHud.Start(gui, G)
 	end
 	plr:GetAttributeChangedSignal("ZombieShield"):Connect(paintShield)
 	paintShield()
+	shieldBar = { row = shieldRow, fill = fill, track = track, home = shieldRow.Position }
 
 	local okState, State = pcall(function() return G.State end)
 	local lastNades = -1
@@ -232,6 +234,26 @@ function CraftHud.Start(gui, G)
 		-- On a controller, d-pad up (the scoreboard's, unless you moved it).
 		Input.DefineCommand("zombies_shield", { label = "Shield", order = 41 }, nil, "dpadup")
 	end)
+end
+
+-- Your shield took a blow (Shield): its bar flashes white and shakes.
+function CraftHud.ShieldHit(left)
+	local b = shieldBar
+	if not b then return end
+	b.track.BackgroundColor3 = Color3.new(1, 1, 1)
+	b.track.BackgroundTransparency = 0.1
+	TweenService:Create(b.track, TweenInfo.new(0.35), { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4 }):Play()
+	local home = b.home
+	task.spawn(function()
+		for i = 1, 4 do
+			b.row.Position = home + UDim2.fromOffset((i % 2 == 0) and 3 or -3, 0)
+			task.wait(0.03)
+		end
+		b.row.Position = home
+	end)
+	if type(left) == "number" then
+		b.fill.Size = UDim2.fromScale(math.clamp(left, 0, 1), 1)
+	end
 end
 
 -- A "craft" event from the mode: a part found, or a thing built.

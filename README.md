@@ -569,6 +569,14 @@ offsets, and pick its **Holster spot** there.
 `cl_gear_sounds` (advanced settings) turn the swing and rattle off on your
 screen. A spot can be moved or added with `BodyGear.SetPoint(name, part, cf)`.
 
+**Held in view, not in the hand.** A weapon with `viewHold = { at, arms,
+jab, raise }` -- a shield -- is put in first person where `at` says (a
+CFrame from the eye: x right, y up, z back), the view's bob and sway on
+top, not where the hand and its animations would take it; `arms = false`
+hides the bare arms while it's out, `jab` is how far a Fire shoves it
+forward, `raise` how long it takes to come up when drawn (Player/ViewHold).
+`ads = false` keeps anything from aiming down its sights.
+
 **Damage guards.** `Glacier.AddDamageGuard(fn)` gives a game a say over every
 hit before it lands -- `fn(body, amount, opts, player)` returns what lands (0
 stops it, nil leaves it) -- and returns a function that takes it off. The

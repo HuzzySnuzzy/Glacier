@@ -4,7 +4,9 @@
 -- or d-pad up on a controller (the HUD's zombies_shield).
 --
 --   HELD     zombies' blows from in front of you land on it, not you; fire
---            bashes (it is a melee weapon), throwing what it hits back.
+--            BASHES every zombie in front of you (shield.bash: damage,
+--            range, cone), throwing them back -- off the weapon server's
+--            Shot, so it needs no target under the crosshair.
 --   CARRIED  on your back (BodyGear: holster "back_shield"): blows from
 --            behind land on it.
 --   WEAR     each blow it takes comes off its strength (the weapon's
@@ -28,13 +30,53 @@ Shield.SLOT = 4
 
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 
--- env: G, ItemRegistry, isZombie, sound, event, voice, positionOf
+-- SPARKS where a blow lands on it: a moment of them, seen by everyone.
+local function sparks(at)
+	local p = Instance.new("Part")
+	p.Name = "ShieldSparks"
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.CFrame = CFrame.new(at)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(Color3.fromRGB(255, 220, 150), Color3.fromRGB(255, 140, 40))
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.15, 0.35)
+	e.Speed = NumberRange.new(10, 22)
+	e.SpreadAngle = Vector2.new(70, 70)
+	e.Acceleration = Vector3.new(0, -40, 0)
+	e.Rate = 260
+	e.Parent = p
+	p.Parent = workspace
+	task.delay(0.08, function() e.Enabled = false end)
+	task.delay(1, function() p:Destroy() end)
+end
+Shield.Sparks = sparks
+
+-- env: G, ItemRegistry, isZombie, sound, event, voice, positionOf, zombies,
+--      npc() (the NPC server), weaponServer() (its Shot signal)
 function Shield.new(env)
-	local self = setmetatable({ env = env, hp = {}, unhook = nil }, Shield)
+	local self = setmetatable({ env = env, hp = {}, unhook = nil, shotConn = nil }, Shield)
 	local ok, off = pcall(env.G.AddDamageGuard, function(model, amount, opts, owner)
 		return self:guard(model, amount, opts, owner)
 	end)
 	if ok then self.unhook = off else warn("[Zombies] the shield can't block: " .. tostring(off)) end
+	-- Every swing of it, whatever it hit.
+	local ws = env.weaponServer and env.weaponServer()
+	if ws and ws.Shot then
+		self.shotConn = ws.Shot:Connect(function(plr, origin, hitPos, weapon)
+			if typeof(plr) == "Instance" and plr:IsA("Player") and type(weapon) == "string"
+				and env.ItemRegistry.Class(weapon) == Shield.CLASS then
+				local okB, why = pcall(self.Bash, self, plr, origin, hitPos)
+				if not okB then warn("[Zombies] shield bash: " .. tostring(why)) end
+			end
+		end)
+	else
+		warn("[Zombies] no weapon server: the shield's bash only hits what's under the crosshair")
+	end
 	return self
 end
 
@@ -49,6 +91,8 @@ end
 function Shield:Stop()
 	if self.unhook then self.unhook() end
 	self.unhook = nil
+	if self.shotConn then self.shotConn:Disconnect() end
+	self.shotConn = nil
 	self:Clear()
 end
 
@@ -62,6 +106,7 @@ function Shield:stats()
 		behind = tonumber(sh.behind) or 0.4,
 		lets = math.clamp(tonumber(sh.lets) or 0, 0, 1),
 		push = tonumber(sh.bashPush) or 30,
+		bash = type(sh.bash) == "table" and sh.bash or {},
 	}
 end
 
@@ -144,6 +189,9 @@ function Shield:guard(model, amount, opts, owner)
 	self.hp[owner] -= amount
 	local at = root.Position + towards.Unit * 1.5 + Vector3.new(0, 1, 0)
 	env.sound("zombies_shield_block", at)
+	sparks(at)
+	-- Their shield bar flashes (CraftHud).
+	env.event(owner, "shield_hit", math.max(self.hp[owner], 0) / st.durability, inHand)
 	if self.hp[owner] <= 0 then
 		-- Broken: off them, gone.
 		pcall(G.TakeItem, owner, Shield.CLASS, 1)
@@ -158,19 +206,46 @@ function Shield:guard(model, amount, opts, owner)
 	return amount * st.lets
 end
 
--- A zombie hit by a bash: thrown back from whoever swung.
-function Shield:OnHit(zombie, attacker)
+
+-- THE BASH: every zombie near and in front of the one who swung, hurt and
+-- thrown back. `origin` and `hitPos` give the way they swung.
+function Shield:Bash(plr, origin, hitPos)
 	local env = self.env
-	if not (typeof(attacker) == "Instance" and attacker:IsA("Player")) then return end
-	if not held(env.G, attacker) then return end
-	local from = env.positionOf(attacker)
-	local okZ, to = pcall(function() return zombie:GetPivot().Position end)
-	if not (from and okZ) then return end
-	local away = flat(to - from)
-	if away.Magnitude < 1e-3 then return end
-	local push = self:stats().push
+	local from = env.positionOf(plr)
+	if not (from and typeof(origin) == "Vector3" and typeof(hitPos) == "Vector3") then return end
+	local look = flat(hitPos - origin)
+	if look.Magnitude < 1e-3 then return end
+	look = look.Unit
+	local st = self:stats()
+	local b = st.bash
+	local range = tonumber(b.range) or 6.5
+	local cone = tonumber(b.cone) or 0.35
+	local damage = tonumber(b.damage) or 150
+	local stagger = tonumber(b.stagger) or 0.7
 	local npc = env.npc and env.npc()
-	if npc and npc.Push then pcall(npc.Push, zombie, away.Unit * push + Vector3.new(0, push * 0.25, 0), 0.6) end
+	local hit = 0
+	for _, z in ipairs(env.zombies and env.zombies() or {}) do
+		local okZ, pos = pcall(function() return z:GetPivot().Position end)
+		if okZ and (tonumber(z:GetAttribute("Health")) or 0) > 0 and math.abs(pos.Y - from.Y) < 5 then
+			local d = flat(pos - from)
+			local dist = d.Magnitude
+			if dist <= range and (dist < 1.5 or d.Unit:Dot(look) >= cone) then
+				local away = dist > 1e-3 and d.Unit or look
+				-- Thrown first: one it kills goes down still moving.
+				if npc and npc.Push then
+					pcall(npc.Push, z, away * st.push + Vector3.new(0, st.push * 0.3, 0), stagger)
+				end
+				pcall(env.G.Damage, z, damage, { attacker = plr, cause = "shield", hitPart = "Torso",
+					direction = away, at = pos })
+				hit += 1
+			end
+		end
+	end
+	if hit > 0 then
+		local at = from + look * 2.5 + Vector3.new(0, 1, 0)
+		env.sound("zombies_shield_block", at)
+		sparks(at)
+	end
 end
 
 return Shield
