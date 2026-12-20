@@ -39,17 +39,17 @@ local GearJiggle = {}
 local SCAN_EVERY = 0.5
 local RANGE = 140           -- studs from the camera
 local STIFF = 170           -- the spring
-local DAMP = 8.5            -- and how soon it settles
-local PUSH = 0.0045         -- radians of swing per stud/s² of acceleration, before the spring
-local BOB = 0.0018          -- studs of bob per stud/s² up or down
-local MAX_SWING = 0.45      -- radians, at most
-local MAX_BOB = 0.18        -- studs, at most
-local SWAY = 0.16           -- radians it sways side to side with the stride, at a full run
-local SWAY_PITCH = 0.06     -- and back and forth
+local DAMP = 12             -- and how soon it settles
+local PUSH = 0.0018         -- radians of swing per stud/s² of acceleration, before the spring
+local BOB = 0.0008          -- studs of bob per stud/s² up or down
+local MAX_SWING = 0.3       -- radians, at most
+local MAX_BOB = 0.1         -- studs, at most
+local SWAY = 0.035          -- radians it sways side to side with the stride, at a full run
+local SWAY_PITCH = 0.015    -- and back and forth
 local PIVOT_UP = 0.45       -- studs above the piece's middle it swings round
 local STEP_LEN = 5          -- studs between steps at a run
 local STEP_SPEED = 7        -- studs/s before steps rattle
-local STEP_KICK = 2.2       -- a step's knock to the swing, at a full run
+local STEP_KICK = 0.6       -- a step's knock to the swing, at a full run
 
 local pieces = {}           -- [model] = { joint, owner, x = Vector3, v = Vector3, jig, sound }
 local movers = {}           -- [puppet] = { last, vel, accel, phase, step, stride, pace }
