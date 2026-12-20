@@ -532,6 +532,51 @@ function ItemRegistry.StillPieces(model)
 	end
 end
 
+-- WELDED AS BUILT: every joint and constraint in a fresh copy taken out,
+-- and each of its parts welded straight to `handle` where the model has it
+-- -- the layout Studio, the Dev Tools preview and the Mystery Crate show
+-- (they pin every part where it is stored). A copy a body holds still or
+-- wears is laid out this way: whatever the model's own joints and
+-- constraints say (a piece hung from something else, a constraint pulling
+-- toward a rig, an offset kept from before), nothing in it can carry a piece
+-- off -- the M1911's Body and the M14's Barrel were left hundreds of studs
+-- away. Call it before the copy is in the world. A part stored far from the
+-- handle (past FAR studs) is said once per model: then it is the model the
+-- game loaded that has it there.
+local FAR = 25
+local farWarned = {}
+function ItemRegistry.WeldAsBuilt(model, handle)
+	handle = handle or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if not handle then return end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") or d:IsA("Constraint") then d:Destroy() end
+	end
+	local base = handle.CFrame
+	local far = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			if d ~= handle then
+				local offset = base:ToObjectSpace(d.CFrame)
+				if offset.Position.Magnitude > FAR then
+					table.insert(far, ("%s %.0f studs"):format(d.Name, offset.Position.Magnitude))
+				end
+				local w = Instance.new("Weld")
+				w.Name = "AsBuilt"
+				w.Part0 = handle
+				w.Part1 = d
+				w.C0 = offset
+				w.Parent = d
+			end
+		end
+	end
+	if #far > 0 and not farWarned[model.Name] then
+		farWarned[model.Name] = true
+		warn(("[Weapons] %s: in the model the game loaded, %s from its handle (%s) -- shown there on bodies. Check that model (its pack, or the published pack asset).")
+			:format(model.Name, table.concat(far, ", "), handle.Name))
+	end
+end
+
 -- WHAT HOLDS EACH PIECE: a report of `model`'s parts (a weapon's held model,
 -- not a copy) -- what each is joined to, whether that is outside the model,
 -- whether it is anchored or unseen, and how far its joint would put it from

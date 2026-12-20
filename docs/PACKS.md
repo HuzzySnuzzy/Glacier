@@ -425,7 +425,12 @@ and that copy still keys what hangs off the arm: the gun's grip and its
 moving pieces. First-person animations are made for the viewmodel's joints,
 not a body's, so played there they could turn the gun over in the hand and
 throw pieces off it. A body therefore holds the gun **still, as built**, in
-its `GripAttachment`: its grip a Weld, its moving pieces welded. A weapon
+its `GripAttachment`: its grip a Weld, and every part of the gun welded
+straight to its handle where the model has it (the layout the Dev Tools
+preview and the Mystery Crate show), its own joints and constraints taken
+out of the copy so none can carry a piece off. The same goes for a gun on a
+back or a hip. If a part of the model the game loaded is stored far from
+its handle (over 25 studs), the output says so once, naming it. A weapon
 with body animations of its own (`puppetAnims` with something in it) is
 animated as they say; `bodyAnimatesGun = true` (or `false`) on the module
 decides either way.

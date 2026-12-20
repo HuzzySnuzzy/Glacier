@@ -667,9 +667,12 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	-- Held still, as built, unless it has body animations of its own: the
 	-- first-person ones turned it over and threw pieces off it on a body
 	-- (ItemRegistry.BodyAnimatesGun).
+	-- Every part welded to the handle where the model has it
+	-- (ItemRegistry.WeldAsBuilt): nothing in it can carry a piece off.
 	local bodyAnimates = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).BodyAnimatesGun(weaponName)
 	if not bodyAnimates then
-		require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).StillPieces(weapon)
+		require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).WeldAsBuilt(weapon,
+			weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true))
 	end
 	weapon:SetAttribute("IsEquippedWeapon", true)
 	weapon:SetAttribute("WeaponClass", weaponName)   -- for weapon_bodyoffset, live

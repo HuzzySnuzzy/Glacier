@@ -639,7 +639,7 @@ local function attachWeapon(puppet, class)
 	-- (ItemRegistry.BodyAnimatesGun): its grip a Weld, its pieces welded.
 	ItemRegistry.RestAsBuilt(weapon)
 	local animates = ItemRegistry.BodyAnimatesGun(class)
-	if not animates then ItemRegistry.StillPieces(weapon) end
+	if not animates then ItemRegistry.WeldAsBuilt(weapon, handle) end
 	ItemRegistry.HoldTogether(weapon, handle)
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")

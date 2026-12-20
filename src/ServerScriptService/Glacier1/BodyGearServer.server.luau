@@ -206,10 +206,11 @@ local function put(puppet, e)
 	-- Its moving pieces where they were built: nothing animates a gun on a
 	-- back (ItemRegistry.RestAsBuilt).
 	ItemRegistry.RestAsBuilt(model)
-	-- NEVER ANIMATED: its Motor6Ds become Welds, which an Animator leaves
-	-- alone. It names the same parts as the gun in the hands (Handle, Mag,
-	-- Slide), so the body's Animator played that gun's animations on it too.
-	ItemRegistry.StillPieces(model)
+	-- NEVER ANIMATED, NEVER PULLED APART: every part welded to the handle
+	-- where the model has it (ItemRegistry.WeldAsBuilt) -- no Motor6D for
+	-- the body's Animator to move (it names the same parts as the gun in the
+	-- hands: Handle, Mag, Slide), no joint or constraint to carry a piece off.
+	ItemRegistry.WeldAsBuilt(model, handle)
 	ItemRegistry.HoldTogether(model, handle)
 
 	model.Name = "Gear_" .. (e.class or e.name or "piece")
