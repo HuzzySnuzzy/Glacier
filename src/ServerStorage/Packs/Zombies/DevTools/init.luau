@@ -17,6 +17,9 @@
 --                   and turning, where the camera looks
 --   Icons           an image for each perk and each thing the easter egg
 --                   has you carry
+--   Craftables      things built at a workbench from parts round the map:
+--                   a new one (1 to 6 parts) on a sample bench, its looks
+--                   kept in the pack, part spots and benches (CraftTools)
 --   On the map      a crate place or an upgrader put down where you look,
 --                   and the ones there selected
 --   Make a map      a new map, and its windows, doors, wall buys, perks,
@@ -36,6 +39,7 @@ local RunService = game:GetService("RunService")
 local LootSource = require(script.LootSource)
 local MapMaker = require(script.MapMaker)
 local MachineTools = require(script.MachineTools)
+local CraftTools = require(script.CraftTools)
 
 -- Dev Tools' kits, from ctx each time it draws.
 local UI, History, Maps, ScenePreview, SoundWriter
@@ -1139,6 +1143,9 @@ function ZombiesTab.Render(body, ctx)
 			changed(ctx)
 		end
 	end, { width = 60 })
+
+	-- ---- craftables (CraftTools) ----
+	CraftTools.Render(body, ctx, { UI = UI, History = History, parentFor = parentFor })
 
 	-- ---- on the map ----
 	local map = UI.Section(body, "On the map", true)

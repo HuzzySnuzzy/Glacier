@@ -78,6 +78,7 @@ local OFFSET_FIELDS = {
 	{ id = "both", field = "bodyOffset", label = "Body: both arms", help = "Both arms and the gun on the body others see, in the torso's space." },
 	{ id = "right", field = "bodyOffsetRight", label = "Body: right arm", help = "The right arm (and the gun in its hand) only, on top of both arms." },
 	{ id = "left", field = "bodyOffsetLeft", label = "Body: left arm", help = "The left arm only, on top of both arms." },
+	{ id = "holster", field = "holsterOffset", label = "Holster", help = "Where it sits on the body carried but not held, on top of its spot (below): slung on the back, on a hip. Watch it in the Holster view." },
 }
 
 -- What the Stats section offers, in this order: path, kind, note.
@@ -102,6 +103,8 @@ local STAT_FIELDS = {
 	{ "reloadStartTime", "number", "seconds before the first round goes in (0.4)", "shell" },
 	{ "shellTime", "number", "seconds for each round (0.5)", "shell" },
 	{ "reloadFinishTime", "number", "seconds after the last before it fires (0.35)", "shell" },
+	{ "holsterSound", "text", "the rattle on each step while it's slung or holstered: a sound key or asset id (unset: gear_rattle; \"\": none)" },
+	{ "holsterJiggle", "number", "how much it swings on the body, times (1; 0: still)" },
 	{ "loadedRound.part", "text", "the round you see in the gun (a part or Model's name, a rocket): hidden once fired, back as it reloads" },
 	{ "loadedRound.marker", "text", "the reload animation's event where that round is back in (unset: when the reload ends)" },
 	{ "pellets", "number", "rounds in one shot -- a shotgun's pellets (unset: 1); damage is each one's" },
@@ -723,7 +726,7 @@ end
 local function previewSection(body, ctx, stats)
 	local sec = UI.Section(body, "Preview")
 	local views = UI.Row(sec)
-	for _, v in ipairs({ { "eyes", "Eyes" }, { "side", "Side" }, { "body", "Body" } }) do
+	for _, v in ipairs({ { "eyes", "Eyes" }, { "side", "Side" }, { "body", "Body" }, { "holster", "Holster" } }) do
 		UI.Button(views, v[2], function()
 			state.view = v[1]
 			if state.preview then state.preview:SetView(v[1]) end
@@ -738,7 +741,8 @@ local function previewSection(body, ctx, stats)
 	preview:SetView(state.view)
 	if state.offsets then
 		preview:SetOffsets({ vm = toCFrame(state.offsets.vm), both = toCFrame(state.offsets.both),
-			right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left) })
+			right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left),
+			holster = toCFrame(state.offsets.holster) })
 	end
 
 	local names = animNames(stats)
@@ -801,7 +805,8 @@ local function positionSection(body, ctx, stats)
 	local function push()
 		if state.preview then
 			state.preview:SetOffsets({ vm = toCFrame(state.offsets.vm), both = toCFrame(state.offsets.both),
-				right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left) })
+				right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left),
+				holster = toCFrame(state.offsets.holster) })
 		end
 	end
 
@@ -827,6 +832,39 @@ local function positionSection(body, ctx, stats)
 		end
 		row("Move", 1, state.moveStep)
 		row("Turn", 4, state.turnStep)
+	end
+
+	-- WHERE IT IS CARRIED (BodyGear): its `holster` spot, written at once.
+	do
+		local GearPoints = WeaponPreview.GearPoints
+		local own = type(stats) == "table" and stats.holster or nil
+		if own == false then own = "none" end
+		local probe = {}
+		for k, v in pairs(type(stats) == "table" and stats or {}) do
+			if k ~= "holster" then probe[k] = v end
+		end
+		local auto = GearPoints.SpotFor(probe)
+		UI.Label(sec, "Holster spot  --  holster" .. (own == nil and ("  (auto: " .. tostring(auto or "none") .. ")") or ""), { bold = true, small = true })
+		local spots = UI.Row(sec)
+		for _, sp in ipairs(GearPoints.SPOTS) do
+			UI.Button(spots, sp.label, function()
+				local text = CodeIndex.SourceOf(state.module) or ""
+				local new, why
+				if sp.value == nil then
+					new, why = WeaponSource.Remove(text, "holster")
+				else
+					new, why = WeaponSource.Set(text, "holster", WeaponSource.Literal(sp.value))
+				end
+				if not new then
+					ctx.setStatus("holster: " .. tostring(why), true)
+					return
+				end
+				if new ~= text then writeModule(state.module, nil, nil, new, state.module.Name .. ".holster") end
+				state.view = "holster"
+				ctx.setStatus("holster: " .. sp.label)
+				ctx.rebuild()
+			end, { width = 74, active = own == sp.value })
+		end
 	end
 
 	local actions = UI.Row(sec)

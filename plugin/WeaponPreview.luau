@@ -13,6 +13,9 @@
 --   Body   the third-person body holding it, as others see you: the arms
 --          moved by bodyOffset / bodyOffsetRight / bodyOffsetLeft the way
 --          the game moves them (each shoulder's C0, in the torso's space).
+--   Holster  the body from behind with the weapon where it sits carried but
+--          not held -- slung on the back, on a hip (its `holster` spot,
+--          moved by holsterOffset), as BodyGear puts it in the game.
 --
 -- POSED FROM THE WEAPON'S OWN ANIMATIONS, read keyframe by keyframe
 -- (KeyframeSequenceProvider) and laid on the joints here: the arms are where
@@ -28,8 +31,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local GearPoints = require(script.Parent.GearPoints)
+
 local Preview = {}
 Preview.__index = Preview
+Preview.GearPoints = GearPoints
 
 local FOV = 80                          -- the game's default (cvar fov)
 local VM_DEFAULT = CFrame.new(0, -1.62, 0)   -- viewmodel_offset_* at their defaults
@@ -329,7 +335,8 @@ function Preview.new(parent, height)
 	self.yaw, self.pitch, self.dist = math.rad(70), math.rad(12), 5.5
 	self.time = 0
 	self.anim = "Idle"
-	self.offsets = { vm = CFrame.identity, both = CFrame.identity, right = CFrame.identity, left = CFrame.identity }
+	self.offsets = { vm = CFrame.identity, both = CFrame.identity, right = CFrame.identity, left = CFrame.identity,
+		holster = CFrame.identity }
 	self.conns = {}
 
 	-- Drag to turn round, the wheel to come closer (Side and Body).
@@ -511,6 +518,9 @@ function Preview:SetView(view)
 		self.yaw, self.pitch, self.dist = math.rad(35), math.rad(10), 9
 	elseif view == "side" then
 		self.yaw, self.pitch, self.dist = math.rad(70), math.rad(12), 5.5
+	elseif view == "holster" then
+		-- From behind, a little to the left and above.
+		self.yaw, self.pitch, self.dist = math.rad(-30), math.rad(14), 7
 	end
 	self:Render()
 end
@@ -534,6 +544,8 @@ function Preview:placeCamera()
 	local focus
 	if self.view == "body" then
 		focus = BODY_AT.Position + Vector3.new(0, 0.4, 0)
+	elseif self.view == "holster" then
+		focus = BODY_AT.Position + Vector3.new(0, 0.1, 0)
 	else
 		focus = self:eyeCF().Position + Vector3.new(0, -0.7, -0.9)
 	end
@@ -604,8 +616,10 @@ function Preview:Render()
 		if j.part1.Name == "Right Arm" or j.part1.Name == "RightUpperArm" then c0[j.part1.Name] = right * j.C0 end
 		if j.part1.Name == "Left Arm" or j.part1.Name == "LeftUpperArm" then c0[j.part1.Name] = left * j.C0 end
 	end
-	local showWhole = self.view == "body"
-	solve(self.body, BODY_AT, showWhole and bodyPoses or nil, showWhole and c0 or nil)
+	local holster = self.view == "holster"
+	local showWhole = self.view == "body" or holster
+	-- Holstered, the body stands at rest: nothing in its hands.
+	solve(self.body, BODY_AT, (showWhole and not holster) and bodyPoses or nil, (showWhole and not holster) and c0 or nil)
 	for name, part in pairs(self.body.parts) do
 		if name ~= "HumanoidRootPart" and part:IsA("BasePart") then
 			if showWhole then
@@ -622,16 +636,35 @@ function Preview:Render()
 			fade(d, showWhole and 0 or 1)
 		end
 	end
+	local spot = nil
 	if self.weaponBody then
 		local arm = self.body.parts["Right Arm"] or self.body.parts.RightHand
-		place(self.weaponBody, self.handleBody, self.handleToPivot, arm, self.stats, bodyPoses, false)
+		local shown = showWhole
+		if holster then
+			-- Where BodyGear puts it: its spot's body part, the spot, the
+			-- offset, and the gun's own frame.
+			spot = GearPoints.SpotFor(self.stats)
+			local point = spot and GearPoints.POINTS[spot]
+			local part = point and self.body.parts[point.part]
+			if part and self.handleBody then
+				local isWeapon = type(self.stats) == "table" and (self.stats.kind == "weapon" or type(self.stats.fireRate) == "number")
+				local grip = gripC1(self.stats, self.handleBody, armGripOf(arm), false)
+				local frame = GearPoints.Frame(self.weaponBody, self.handleBody, grip, isWeapon)
+				local handleCF = part.CFrame * point.cf * (o.holster or CFrame.identity) * frame:Inverse()
+				self.weaponBody:PivotTo(handleCF * self.handleToPivot)
+			else
+				shown = false
+			end
+		else
+			place(self.weaponBody, self.handleBody, self.handleToPivot, arm, self.stats, bodyPoses, false)
+		end
 		for _, d in ipairs(self.weaponBody:GetDescendants()) do
-			if d:IsA("BasePart") then fade(d, showWhole and 0 or 1) end
+			if d:IsA("BasePart") then fade(d, shown and 0 or 1) end
 		end
 	end
 
 	-- THE VIEWMODEL, from the eyes: offset defaults, then the weapon's own.
-	local vmVisible = self.view ~= "body"
+	local vmVisible = not showWhole
 	local pivot = self:eyeCF() * VM_DEFAULT * o.vm
 	solve(self.vm, rootFor(self.vm, pivot), vmPoses, nil)
 	for _, d in ipairs(self.vm.model:GetDescendants()) do
@@ -650,7 +683,10 @@ function Preview:Render()
 	if self.view == "eyes" then table.insert(bits, "From the eyes") end
 	if self.view == "side" then table.insert(bits, "Beside you -- drag to turn, wheel to zoom") end
 	if self.view == "body" then table.insert(bits, "Body -- drag to turn, wheel to zoom") end
-	if self.anim then
+	if holster then
+		table.insert(bits, spot and ("Holster: " .. spot .. " -- drag to turn") or "Not shown on the body (holster none, or not a weapon)")
+	end
+	if self.anim and not holster then
 		local len = self:Length()
 		if len > 0 then
 			table.insert(bits, string.format("%s %.2f / %.2f s", self.anim, self.time, len))
@@ -660,7 +696,7 @@ function Preview:Render()
 			table.insert(bits, self.anim .. ": rest pose")
 		end
 	end
-	if self.vmFallback and self.view ~= "body" then table.insert(bits, "no ReplicatedStorage.GlacierAssets.viewmodel: box arms") end
+	if self.vmFallback and not showWhole then table.insert(bits, "no ReplicatedStorage.GlacierAssets.viewmodel: box arms") end
 	if not self.weaponVm then table.insert(bits, "no model for this weapon") end
 	self:SetNote(table.concat(bits, "  |  "))
 end

@@ -716,6 +716,79 @@ door first. It sends you to
 a sealed room off the map (lit blue, a power-up waiting), with the camera
 in its corner.
 
+### Crafting and the shield
+
+Some things are **built**: their parts lie round the map, and once the team
+has found every one, anyone builds it at a **workbench**. After that anyone
+takes one from that bench, as often as they like, all game. What can be
+built is the pack's `Gamemodes/Zombies/Craftables` (plain data -- Dev
+Tools writes it, below); a map says where its parts and benches are:
+
+- **`CraftPart`** -- a part to find: `Craftable` (its id, e.g. `shield`)
+  and `Part` (which part, e.g. `body`). Hold use on it to pick it up: it's
+  the whole team's, everyone's **parts box** lights it ("Shield parts", on
+  the left of the screen, a cell for each part; it flashes as one is found,
+  and goes once it's built), and they say something about it. Put several
+  spots down for one part and one of them, picked at random each game,
+  holds it. An **invisible** part is only a spot: the part's look is put on
+  it (below). Anything you can see is its own look.
+- **`CraftBench`** -- a workbench. `Craftable` limits it to one thing
+  (empty: anything). With every part found, hold use on it (`buildTime`, 3
+  s) and it's built there: the finished thing stands on the bench at its
+  `CraftSpot` attachment (else on top), and everyone hears who built it.
+  Then hold use (`takeTime`) to take one (`cost` points, 0 by default).
+
+Each entry in `Craftables`: `name`, its `parts` (1 to 6, `{ id, name }`),
+what it `gives` -- `"shield"` (the shield below) or a weapon's name (handed
+to you as a gun is) -- `buildTime`, `takeTime` and `cost`. Its **looks**
+are in the pack's `Assets/Craftables/<id>`: `Finished` (the whole thing, as
+it stands on a bench) and `Parts/<part id>` (each part, shown on a spot).
+With none of its own, the shield uses its weapon model and that model's
+`Body`, `Top` and `Bottom`.
+
+**The shield** (the weapon `ZombieShield`, the pack's `Weapons`) is built
+from three parts -- body, top and bottom -- and goes in **slot 4**: key 4,
+or **d-pad up** on a controller (the `zombies_shield` command: up, or back
+to your gun).
+
+- **Held**, it takes zombies' blows from in front of you (about 72 degrees
+  either side) -- they land on it, not you -- and **fire bashes**, throwing
+  what it hits back.
+- **Carried**, it's flat on your back (over a slung gun) and takes blows
+  from behind.
+- **Every blow wears it down** (`shield.durability`, 1500, on the weapon);
+  at nothing it **breaks** and is gone. Take another from the bench. Its
+  strength shows bottom right, over the points, and goes gold then red as
+  it wears.
+
+The numbers are the weapon's `shield` table: `durability`, `front` (how far
+round in front it covers, as a dot: 0.3), `back` (covers you from behind on
+your back), `behind` (0.4), `lets` (the share of a blocked blow that still
+gets through, 0) and `bashPush` (30). Its sounds are the pack's
+`zombies_shield_block` and `zombies_shield_break`. Blocking is the engine's
+damage guard (`Glacier.AddDamageGuard`); the shield on your back is the
+engine's body gear (README, *Gear on the body*: `holster = "back_shield"`).
+
+On the Depot the workbench is in the Gatehouse by the start, the body on the
+Platform's pallets, the top on the Yard's drums, and the bottom either on
+the Roundhouse bench or the lake's bench.
+
+**In Dev Tools** (Hooks: Zombies, Craftables): each craftable with its parts
+and how many spots the map has, and
+
+- **New craftable** -- an id, a name, what it gives, and how many parts (1
+  to 6). It's written into `Craftables` with its parts named (`part1`,
+  `part2`, ...), and a **sample** goes where you look: a workbench with a
+  box for each part standing on it where the built thing will stand. Shape
+  the parts there (keep each one's name), then
+- **Store looks** -- keeps them in the pack (`Assets/Craftables/<id>`):
+  the whole as it stands on the bench, and each part on its own.
+- **Edit looks** -- the stored looks (or boxes) back on a sample bench.
+- **Part spots** -- an invisible marker for each part where you look,
+  selected, to move where they're found. **Select spots** finds them again.
+- **Workbench** -- a bench for it, with its `CraftSpot`.
+- **Gives** -- what taking one hands you.
+
 ### Power-ups
 
 Now and then a zombie killed by a player or the companion drops one: 3%
@@ -1280,7 +1353,7 @@ classic Call of Duty zombies, and puts every value back when it stops:
 | `mp_friendlyfire` | false | false | |
 | `sv_dropWeapons` | false | true | no dropping guns: you swap them at a wall buy or the crate |
 | `sv_select_empty` | false | true | an empty slot can't be chosen (number key, scroll, last slot, the wheel's hands down); empty hands go onto a gun |
-| `mp_slotrules` / `mp_slots` | free / 4 | strict / 4 | any gun in any of slots 1-3 (two guns, three with Third Hand), grenades in 4 |
+| `mp_slotrules` / `mp_slots` / `mp_slots_shown` | free / 5 / 4 | strict / 4 / all | any gun in any of slots 1-3 (two guns, three with Third Hand), the shield in 4, grenades in 5 -- a pocket off the hotbar, thrown with G (the HUD counts them) |
 
 It also turns off `mp_autorespawn` and `sv_dropOnDeath`. Change any of these
 in the `SETTINGS` table at the top of `Gamemodes/Zombies` (`Zombies/init.luau`).

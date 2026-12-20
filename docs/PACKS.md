@@ -419,6 +419,10 @@ where the right arm goes. For an animation that never touches the left arm,
 or already has it right, leave `bodyOffset` unset and use only
 `bodyOffsetRight`: the left arm stays where its animation has it.
 
+**Carried, not held**, the weapon is shown on the body too: slung on the
+back or holstered on a hip, by its sort, or where its `holster` says, moved
+by `holsterOffset` (README, *Gear on the body*; Dev Tools' Holster view).
+
 **On a ladder** none of them apply: both hands are on the rungs, so the
 arms drop every body offset (and stop aiming) while climbing, easing out as
 you get on and back in as you get off -- on your body and everyone else's.

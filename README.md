@@ -538,6 +538,47 @@ world's save (`SaveState`). Doors make sounds as they open, close, refuse
 and unlock (placeholder keys in `SoundKeys`, swappable per door). Dev Tools'
 Tag tab makes all of them in one press. See [docs/MOVERS.md](docs/MOVERS.md).
 
+## Gear on the body
+
+Every player's body shows the weapons they carry but aren't holding
+(`BodyGearServer`, `GlacierModules/BodyGear`): a long gun slung across the
+back (a second crossed over it), a pistol on the right thigh, a knife on the
+left, as copies of the held model, so camos and attachments come along.
+Anything else goes on with `Glacier.WearOnBody(plr, name, model, { at =
+"back_shield", offset, sound, jiggle })` and off with `WearOnBody(plr,
+name, nil)`. On every screen they swing a little as the body moves, get a
+knock on each step and rattle quietly while it runs (`Player/GearJiggle`).
+In first person what's on your back stays hidden with your torso; a pistol
+on your thigh shows with your legs.
+
+A weapon's own say, in its module:
+
+| Field | Meaning |
+|---|---|
+| `holster` | `"back"`, `"hip_right"`, `"hip_left"`, `"back_shield"` (flat on the back, over a slung gun) or `"none"` (`false`). Unset: by its sort |
+| `holsterOffset` | a CFrame on top of the spot |
+| `holsterSound` | its rattle on each step: a sound key or asset id (unset: `gear_rattle`; `""`: none) |
+| `holsterJiggle` | how much it swings, times (1; 0 still) |
+| `HolsterAttachment` | an Attachment in the model: exactly how it sits (its -Z the gun's front) |
+
+**Dev Tools** (Weapons tab, Preview): the **Holster** view shows it on an
+R6 body from behind; nudge `holsterOffset` in Position like the other
+offsets, and pick its **Holster spot** there.
+
+`sv_holsters 0` turns holstered guns off; `cl_gear_jiggle` and
+`cl_gear_sounds` (advanced settings) turn the swing and rattle off on your
+screen. A spot can be moved or added with `BodyGear.SetPoint(name, part, cf)`.
+
+**Damage guards.** `Glacier.AddDamageGuard(fn)` gives a game a say over every
+hit before it lands -- `fn(body, amount, opts, player)` returns what lands (0
+stops it, nil leaves it) -- and returns a function that takes it off. The
+Zombies shield is one.
+
+**Pockets.** `mp_slots_shown` shows only the first slots on the hotbar and
+the controller's wheel, and lets only those be taken with their keys and
+the scroll wheel; the rest are pockets (Zombies keeps its grenades in the
+5th: G still throws them).
+
 ## Jump pads
 
 A part tagged `JumpPad` throws whoever steps on it along an arc you shape,
