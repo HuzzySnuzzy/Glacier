@@ -209,16 +209,7 @@ local function put(puppet, e)
 	-- NEVER ANIMATED: its Motor6Ds become Welds, which an Animator leaves
 	-- alone. It names the same parts as the gun in the hands (Handle, Mag,
 	-- Slide), so the body's Animator played that gun's animations on it too.
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Motor6D") then
-			local w = Instance.new("Weld")
-			w.Name = d.Name
-			w.Part0, w.Part1 = d.Part0, d.Part1
-			w.C0, w.C1 = d.C0, d.C1
-			w.Parent = d.Parent
-			d:Destroy()
-		end
-	end
+	ItemRegistry.StillPieces(model)
 	ItemRegistry.HoldTogether(model, handle)
 
 	model.Name = "Gear_" .. (e.class or e.name or "piece")

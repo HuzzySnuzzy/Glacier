@@ -664,6 +664,13 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	-- body (ItemRegistry.RestAsBuilt). Read now, before it is in the world
 	-- and its joints have moved anything.
 	require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).RestAsBuilt(weapon)
+	-- Held still, as built, unless it has body animations of its own: the
+	-- first-person ones turned it over and threw pieces off it on a body
+	-- (ItemRegistry.BodyAnimatesGun).
+	local bodyAnimates = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).BodyAnimatesGun(weaponName)
+	if not bodyAnimates then
+		require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).StillPieces(weapon)
+	end
 	weapon:SetAttribute("IsEquippedWeapon", true)
 	weapon:SetAttribute("WeaponClass", weaponName)   -- for weapon_bodyoffset, live
 	-- Where this body's arms hold it (bodyOffset[Left|Right]): every client's LookPose.
@@ -699,7 +706,7 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	local armGrip = arm:FindFirstChild("RightGripAttachment")
 	if not armGrip then return end
 
-	local grip = Instance.new("Motor6D")
+	local grip = Instance.new(bodyAnimates and "Motor6D" or "Weld")
 	grip.Name = "WeaponGrip"
 	grip.Part0 = arm
 	grip.Part1 = handle

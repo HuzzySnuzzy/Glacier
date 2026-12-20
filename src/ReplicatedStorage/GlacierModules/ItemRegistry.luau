@@ -494,6 +494,44 @@ function ItemRegistry.RestAsBuilt(model)
 	return cut
 end
 
+-- DOES A BODY ANIMATE THE GUN IN ITS HANDS? A body (yours in third person,
+-- everyone else's view of you, an NPC's) plays an arms-only copy of the
+-- weapon's animations, and that copy still keys what hangs off the arm: the
+-- grip joint and the gun's own moving pieces. First-person animations are
+-- made for the viewmodel's joints, not a body's -- played there they turned
+-- the gun over in the hand and threw pieces of it off (an M1911's frame
+-- gone, an M14's barrel across the map). So by default a body holds the gun
+-- STILL, as built, in its GripAttachment: its grip a Weld, its moving
+-- pieces welded (StillPieces). A weapon with body animations of its own
+-- (puppetAnims) is animated as they say; `bodyAnimatesGun = true` or false
+-- on the module decides either way.
+function ItemRegistry.BodyAnimatesGun(name)
+	local _, stats = ItemRegistry.Resolve(name)
+	if type(stats) ~= "table" then return false end
+	if stats.bodyAnimatesGun ~= nil then return stats.bodyAnimatesGun == true end
+	return type(stats.puppetAnims) == "table" and next(stats.puppetAnims) ~= nil
+end
+
+-- STILL: a copy's own Motor6Ds made Welds, holding the same (C0, C1). An
+-- Animator moves Motor6Ds only, and matches them by their parts' names --
+-- a gun's Slide or Mag is named the same on every gun -- so a copy on a
+-- body is never moved by an animation meant for something else. After
+-- RestAsBuilt, before HoldTogether.
+function ItemRegistry.StillPieces(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			local w = Instance.new("Weld")
+			w.Name = d.Name
+			w.Part0 = d.Part0
+			w.Part1 = d.Part1
+			w.C0 = d.C0
+			w.C1 = d.C1
+			w.Parent = d.Parent
+			d:Destroy()
+		end
+	end
+end
+
 -- WHAT HOLDS EACH PIECE: a report of `model`'s parts (a weapon's held model,
 -- not a copy) -- what each is joined to, whether that is outside the model,
 -- whether it is anchored or unseen, and how far its joint would put it from

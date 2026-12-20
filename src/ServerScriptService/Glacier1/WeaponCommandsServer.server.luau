@@ -319,7 +319,7 @@ end
 local function regripHands(class)
 	local n = 0
 	for _, inst in ipairs(workspace:GetDescendants()) do
-		if inst:IsA("Motor6D") and inst.Name == "WeaponGrip" and inst.Part1 then
+		if inst:IsA("JointInstance") and inst.Name == "WeaponGrip" and inst.Part1 then
 			local holding = inst.Part1:FindFirstAncestor("Holding")
 			local held = holding and holding:GetAttribute("WeaponClass")
 			if type(held) == "string" and ItemRegistry.Class(held) == class then

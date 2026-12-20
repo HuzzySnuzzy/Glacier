@@ -419,10 +419,20 @@ where the right arm goes. For an animation that never touches the left arm,
 or already has it right, leave `bodyOffset` unset and use only
 `bodyOffsetRight`: the left arm stays where its animation has it.
 
+**Held still on a body:** a body (yours in third person, everyone else's
+view of you, an NPC's) plays an arms-only copy of the weapon's animations,
+and that copy still keys what hangs off the arm: the gun's grip and its
+moving pieces. First-person animations are made for the viewmodel's joints,
+not a body's, so played there they could turn the gun over in the hand and
+throw pieces off it. A body therefore holds the gun **still, as built**, in
+its `GripAttachment`: its grip a Weld, its moving pieces welded. A weapon
+with body animations of its own (`puppetAnims` with something in it) is
+animated as they say; `bodyAnimatesGun = true` (or `false`) on the module
+decides either way.
+
 **Turned in a body's hand:** `bodyGrip` turns (and moves) the weapon in a
-body's hand only, in its grip's space: for a gun your first-person
-animations hold the right way up while bodies hold it upside down or askew
-(the animations turn it; a body plays only their arms).
+body's hand only, in its grip's space: for a gun whose `GripAttachment`
+suits your first-person hands while bodies hold it upside down or askew.
 
 ```lua
 bodyGrip = CFrame.Angles(0, 0, math.rad(180)),   -- turned over in a body's hand
