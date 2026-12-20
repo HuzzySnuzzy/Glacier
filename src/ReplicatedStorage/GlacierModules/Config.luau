@@ -933,6 +933,7 @@ Define("sv_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with
 -- shield) swings a little as you move and rattles on your steps.
 Define("sv_holsters", true, FCVAR.REPLICATED)       -- 0: guns not in hand aren't shown on bodies
 Define("cl_gear_jiggle", true, FCVAR.CLIENT)        -- gear on bodies swings as they move
+Define("cl_gear_jiggle_scale", 1, FCVAR.CLIENT)     -- how much, every piece at once, live (2 twice, 0.5 half, 0 still)
 Define("cl_gear_sounds", true, FCVAR.CLIENT)        -- and rattles on their steps
 -- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen
 -- sees the same body; Player/Ragdoll shows it, cl_gore 0 hides it): a

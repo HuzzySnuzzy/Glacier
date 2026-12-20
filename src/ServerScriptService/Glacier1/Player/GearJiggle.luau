@@ -12,7 +12,9 @@
 --   each step knocks it. Turned in the body's space, round a
 --   point a little above its middle (where a strap would hold it). Only the
 --   joint's Transform is moved -- this screen's alone, never sent.
---   cl_gear_jiggle 0: still. A piece's GearJiggle scales it (0: never).
+--   cl_gear_jiggle 0: still. A piece's GearJiggle scales it (0: never), and
+--   cl_gear_jiggle_scale scales every piece's at once, read every frame (2
+--   twice as much, 0.5 half).
 --
 --   RATTLES on the body's steps while it runs (cl_gear_sounds 0: quiet):
 --   its GearSound -- a sound key or an asset id; the weapon's holsterSound,
@@ -167,7 +169,12 @@ function GearJiggle.Update(dt)
 	if dt <= 0 then return end
 	dt = math.min(dt, 1 / 20)
 
-	local on = Config.cl_gear_jiggle ~= false
+	-- How much, for everything (cl_gear_jiggle_scale), live.
+	local scale = math.max(tonumber(Config.cl_gear_jiggle_scale) or 1, 0)
+	local on = Config.cl_gear_jiggle ~= false and scale > 0
+	-- Room to swing further when it's turned up (never past ~70 degrees).
+	local maxSwing = math.min(MAX_SWING * math.max(scale, 1), 1.2)
+	local maxBob = math.min(MAX_BOB * math.max(scale, 1), 0.5)
 	if not on and wasOn then
 		for _, p in pairs(pieces) do still(p) end
 	end
@@ -188,24 +195,25 @@ function GearJiggle.Update(dt)
 			if on then
 				local a = part.CFrame:VectorToObjectSpace(m.accel or Vector3.zero)
 				-- It lags: the bottom swings against where the body is going.
-				local push = Vector3.new(a.Z * PUSH, -a.Y * BOB, -a.X * PUSH) * STIFF * p.jig
+				local amount = p.jig * scale
+				local push = Vector3.new(a.Z * PUSH, -a.Y * BOB, -a.X * PUSH) * STIFF * amount
 				-- The stride's sway, as somewhere for the spring to go.
 				local pace = m.pace or 0
 				if pace > 0.01 then
 					local s = m.stride or 0
-					push += Vector3.new(math.sin(s * 2) * SWAY_PITCH, 0, math.sin(s) * SWAY) * pace * STIFF * p.jig
+					push += Vector3.new(math.sin(s * 2) * SWAY_PITCH, 0, math.sin(s) * SWAY) * pace * STIFF * amount
 				end
 				local x, v = p.x, p.v
 				if m.step then
 					-- A foot coming down knocks it.
-					v += Vector3.new((math.random() - 0.5) * 2, -1, (math.random() - 0.5) * 2) * STEP_KICK * m.step * p.jig
+					v += Vector3.new((math.random() - 0.5) * 2, -1, (math.random() - 0.5) * 2) * STEP_KICK * m.step * amount
 				end
 				v += (push - x * STIFF - v * DAMP) * dt
 				x += v * dt
 				x = Vector3.new(
-					math.clamp(x.X, -MAX_SWING, MAX_SWING),
-					math.clamp(x.Y, -MAX_BOB, MAX_BOB),
-					math.clamp(x.Z, -MAX_SWING, MAX_SWING))
+					math.clamp(x.X, -maxSwing, maxSwing),
+					math.clamp(x.Y, -maxBob, maxBob),
+					math.clamp(x.Z, -maxSwing, maxSwing))
 				p.x, p.v = x, v
 				-- On the joint's own C0 (the server's), so a moved point is followed.
 				joint.Transform = transformFor(joint.C0, x)

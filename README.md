@@ -567,7 +567,8 @@ offsets, and pick its **Holster spot** there.
 
 `sv_holsters 0` turns holstered guns off; `cl_gear_jiggle` and
 `cl_gear_sounds` (advanced settings) turn the swing and rattle off on your
-screen. A spot can be moved or added with `BodyGear.SetPoint(name, part, cf)`.
+screen, and `cl_gear_jiggle_scale` (How much gear swings) scales every
+piece's swing at once, live: 2 twice as much, 0.5 half. A spot can be moved or added with `BodyGear.SetPoint(name, part, cf)`.
 
 **Held in view, not in the hand.** A weapon with `viewHold = { at, arms,
 jab, raise }` -- a shield -- is put in first person where `at` says (a
