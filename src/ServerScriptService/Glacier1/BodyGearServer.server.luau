@@ -12,8 +12,9 @@
 --   back -- until Glacier.WearOnBody(plr, name, nil) takes it off.
 --
 -- Each piece is a copy of its model (the held model for a gun: its camo and
--- attachments with it), welded to its body part by a Motor6D named
--- BodyGearJoint, and marked for the clients that swing it (Player/GearJiggle):
+-- attachments with it), welded to its body part by a Weld named
+-- BodyGearJoint -- its own joints Welds too, so no Animator ever moves it --
+-- and marked for the clients that swing it (Player/GearJiggle):
 --
 --   BodyGear    the point's name       GearSound   the rattle on each step
 --   BodyGearOn  the body part's name   GearJiggle  how much it swings
@@ -186,6 +187,19 @@ local function put(puppet, e)
 	-- Its moving pieces where they were built: nothing animates a gun on a
 	-- back (ItemRegistry.RestAsBuilt).
 	ItemRegistry.RestAsBuilt(model)
+	-- NEVER ANIMATED: its Motor6Ds become Welds, which an Animator leaves
+	-- alone. It names the same parts as the gun in the hands (Handle, Mag,
+	-- Slide), so the body's Animator played that gun's animations on it too.
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			local w = Instance.new("Weld")
+			w.Name = d.Name
+			w.Part0, w.Part1 = d.Part0, d.Part1
+			w.C0, w.C1 = d.C0, d.C1
+			w.Parent = d.Parent
+			d:Destroy()
+		end
+	end
 	ItemRegistry.HoldTogether(model, handle)
 
 	model.Name = "Gear_" .. (e.class or e.name or "piece")
@@ -195,7 +209,9 @@ local function put(puppet, e)
 	model:SetAttribute("GearJiggle", tonumber(e.jiggle) or 1)
 	if e.class then model:SetAttribute("WeaponClass", e.class) end
 
-	local joint = Instance.new("Motor6D")
+	-- A Weld, not a Motor6D, for the same reason: an Animator moving it (a
+	-- held gun's grip pose names the handle) would swing the gear about.
+	local joint = Instance.new("Weld")
 	joint.Name = "BodyGearJoint"
 	joint.Part0 = part
 	joint.Part1 = handle

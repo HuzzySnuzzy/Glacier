@@ -3,7 +3,7 @@
 --
 -- GEAR ON BODIES, ALIVE: the guns slung on players' backs and holstered on
 -- their hips, and what they wear (a shield), put there by the server
--- (BodyGearServer: each piece a model marked BodyGear, on a Motor6D named
+-- (BodyGearServer: each piece a model marked BodyGear, on a Weld named
 -- BodyGearJoint). On this screen each one
 --
 --   SWINGS a little as the body moves: a spring, pushed by the body's
@@ -69,7 +69,7 @@ local function scan()
 			for _, child in ipairs(puppet:GetChildren()) do
 				if child:IsA("Model") and child:GetAttribute("BodyGear") then
 					local joint = child:FindFirstChild("BodyGearJoint", true)
-					if joint and joint:IsA("Motor6D") and joint.Part0 then
+					if joint and (joint:IsA("Weld") or joint:IsA("Motor6D")) and joint.Part0 then
 						local p = pieces[child]
 						if not p or p.joint ~= joint then
 							-- Its C0 as the server made it: where it hangs still.
