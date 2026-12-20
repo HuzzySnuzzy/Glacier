@@ -505,6 +505,8 @@ seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-pl
   side rather than the middle, and steps out when the middle comes within
   60% of it -- a companion kept on a player stays a few steps off them.
 - `Glacier.ArmNPC(model, class)` puts a new gun in its hands, loaded.
+  `ArmNPC(model, class, { keep = 1 })` puts the one it had on its body
+  (holsters, under Fighting) instead of away, up to that many kept there.
 - `Glacier.SwingNPC(model)` plays its `Melee` animation on every client
   and nothing more: the blow is the caller's to deal (Zombies' swipes
   through a window).
@@ -622,6 +624,18 @@ windows, who can be hit, where everyone is: see the module's header). The
 engine's own zeds, and Entropy's, keep the engine's mind.
 
 ## Fighting
+
+**Holsters.** An NPC wears guns it isn't holding the way a player does
+(README, Gear on the body): a long gun slung on its back, a pistol on its
+right thigh, each the weapon's own model at its `holster` spot, swinging a
+little as it moves. Which ones: those it had before a new gun was put in its
+hands with `ArmNPC(..., { keep = n })` (the Zombies companion keeps its last
+gun when it buys a better one off the wall), then its kind's `carry` list
+(Dev Tools, NPCs: **Worn on the body**). Left out, an NPC holding a long gun
+wears the first pistol in its `weapons` on its hip; `carry = false` (or
+"none") wears nothing. They are for looking at: it fights with the one in
+its hands. A body of any shape has nowhere to put them; a dead one keeps
+what it had on. `sv_holsters 0` turns them off with the players'.
 
 A **gun** is a real weapon from the registry, with its damage, range, falloff,
 armour rules, fire rate, magazine, reload, sound and tracer.
@@ -745,6 +759,7 @@ All optional.
 | `displayName` | the kind's name | |
 | `health`, `armor`, `helmet` | 100, 0, false | |
 | `weapons` | none | item classes; one at random per spawn |
+| `carry` | a pistol from `weapons` while it holds a long gun | guns worn on its body, not held (holsters, below); `false` none |
 | `melee` | none | `{ damage, range, cooldown, windup }` |
 | `animations` | the players' | `{ Idle, Walk, Sprint, Jump, Fall, Melee, Death = asset id }` swaps |
 | `walkSpeed`, `runSpeed`, `sprintSpeed` | 10, 16, 26 | a number, or `{ min, max }` rolled per spawn; sprint is for running to cover |

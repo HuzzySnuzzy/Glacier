@@ -417,7 +417,9 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   that zombie and end the round before you choose to.
 - **Spends them** while it's quiet, keeping 250 back, in this order:
   1. the best gun on a wall it can afford that beats its own by 15% or more,
-     judged by how good it is, not by its price
+     judged by how good it is, not by its price. The gun it had goes on its
+     body, slung on its back or holstered on its hip, as yours would (one
+     kept)
   2. Iron Hide, once there's power
   3. **its gun upgraded** at the upgrade machine, wherever on the map it is,
      as you would (5000, or the machine's Cost): it says "Upgrading my

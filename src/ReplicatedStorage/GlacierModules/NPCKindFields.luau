@@ -86,6 +86,8 @@ return {
 			help = "Kevlar, 0-100, as a player's." },
 		{ attr = "Weapons", type = "list", group = "Fighting", label = "Weapons", def = "weapons",
 			help = "Weapon classes; each NPC carries one at random. \"none\": unarmed (it uses its melee)." },
+		{ attr = "Carry", type = "list", group = "Fighting", label = "Worn on the body", def = "carry",
+			help = "Guns it wears but doesn't hold: on its back, a pistol on its hip, as a player's holsters. Empty: a pistol from its weapons when it holds a long gun. \"none\": nothing." },
 		{ attr = "Spread", type = "number", group = "Fighting", label = "Accuracy (aim error)", def = "spread",
 			help = "Degrees of aim error once it has settled on a still target. Lower is deadlier: 1 sharp, 2.5 average, 5 poor." },
 		{ attr = "TrackLag", type = "number", group = "Fighting", label = "Tracking lag", def = "trackLag",

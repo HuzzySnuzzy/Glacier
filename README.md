@@ -549,7 +549,10 @@ Anything else goes on with `Glacier.WearOnBody(plr, name, model, { at =
 name, nil)`. On every screen they swing a little as the body moves, get a
 knock on each step and rattle quietly while it runs (`Player/GearJiggle`).
 In first person what's on your back stays hidden with your torso; a pistol
-on your thigh shows with your legs.
+on your thigh shows with your legs. NPCs wear theirs the same way: a kind's
+`carry` list, or a pistol from its weapons on its hip while it holds a long
+gun, and the gun it had before `Glacier.ArmNPC(model, class, { keep = 1 })`
+(docs/NPC.md, Fighting).
 
 A weapon's own say, in its module:
 

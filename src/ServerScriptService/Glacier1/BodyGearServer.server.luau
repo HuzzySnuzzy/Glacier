@@ -7,6 +7,13 @@
 --   back, a second crossed over it, a pistol on the right thigh, a knife on
 --   the left). Off with sv_holsters 0.
 --
+-- Every NPC's (workspace.NPCs.NPC<id>.Puppet) shows its holstered guns the
+-- same way: those its kind wears (DefineNPC carry = { ... }; left out, a
+-- pistol from its weapons when it holds a long gun) and those it had before
+-- a new one was put in its hands (Glacier.ArmNPC(model, class, { keep = 1 })).
+-- A body of any shape (FreeBody) has nowhere to wear them. A dead one keeps
+-- what it had on.
+--
 --   WORN THINGS: what a game puts on them with Glacier.WearOnBody(plr, name,
 --   model, { at = "back_shield", offset, sound, jiggle }) -- a shield on the
 --   back -- until Glacier.WearOnBody(plr, name, nil) takes it off.
@@ -36,7 +43,7 @@ local Registry = require(script.Parent:WaitForChild("Registry"))
 local LOOK_EVERY = 0.25
 
 local worn = {}    -- [player] = { [name] = { template, at, offset, sound, jiggle } }
-local built = {}   -- [player] = { puppet, sig, models = { Model } }
+local built = {}   -- [player or NPC body] = { puppet, sig, models = { Model }, joints = { Weld } }
 
 local API = {}
 
@@ -72,17 +79,51 @@ local function strip(model)
 	model:SetAttribute("IsEquippedWeapon", nil)
 end
 
+-- Guns at their spots, in the order given -- { key, class, spot, offset,
+-- sound, jiggle } -- and whether any is slung on the back. `held` (the one
+-- in the hands) is left out, once.
+local function gunsOn(classes, held)
+	local list = {}
+	local taken = {}
+	local backGuns = false
+	local heldSeen = false
+	for _, raw in ipairs(classes) do
+		local class = canonical(raw)
+		if class and class == held and not heldSeen then
+			heldSeen = true
+		elseif class then
+			local spot, offset, sound, jiggle = BodyGear.SpotFor(class)
+			if spot == "back" and taken.back then spot = "back2" end
+			if spot and not taken[spot] then
+				taken[spot] = true
+				if spot == "back" or spot == "back2" then backGuns = true end
+				table.insert(list, { key = "gun:" .. class, class = class, spot = spot,
+					offset = offset, sound = sound, jiggle = jiggle })
+			end
+		end
+	end
+	-- Something carried flat on the back (a shield, holster =
+	-- "back_shield") goes over the slung guns, not through them.
+	if backGuns then
+		for _, e in ipairs(list) do
+			if e.spot == "back_shield" then
+				e.offset = CFrame.new(0, 0, BodyGear.OVER_GUNS) * e.offset
+				e.key = e.key .. ":over"
+			end
+		end
+	end
+	return list, backGuns
+end
+
 -- What the body should show: { key, spot, offset, sound, jiggle, class | template }.
 local function wanted(plr, puppet)
 	local list = {}
-	local taken = {}
 	local backGuns = false
 	if Config.sv_holsters ~= false then
 		local lifecycle = Registry.Lifecycle
 		local inv = lifecycle and lifecycle.GetInventory and lifecycle.GetInventory(plr)
 		local holding = puppet:FindFirstChild("Holding")
 		local held = holding and canonical(holding:GetAttribute("WeaponClass"))
-		local heldSeen = false
 		local order = {}
 		if inv and type(inv.slots) == "table" then
 			for i, item in pairs(inv.slots) do
@@ -92,31 +133,9 @@ local function wanted(plr, puppet)
 			end
 		end
 		table.sort(order, function(a, b) return a[1] < b[1] end)
-		for _, entry in ipairs(order) do
-			local class = canonical(entry[2])
-			if class == held and not heldSeen then
-				heldSeen = true
-			elseif class then
-				local spot, offset, sound, jiggle = BodyGear.SpotFor(class)
-				if spot == "back" and taken.back then spot = "back2" end
-				if spot and not taken[spot] then
-					taken[spot] = true
-					if spot == "back" or spot == "back2" then backGuns = true end
-					table.insert(list, { key = "gun:" .. class, class = class, spot = spot,
-						offset = offset, sound = sound, jiggle = jiggle })
-				end
-			end
-		end
-		-- Something carried flat on the back (a shield, holster =
-		-- "back_shield") goes over the slung guns, not through them.
-		if backGuns then
-			for _, e in ipairs(list) do
-				if e.spot == "back_shield" then
-					e.offset = CFrame.new(0, 0, BodyGear.OVER_GUNS) * e.offset
-					e.key = e.key .. ":over"
-				end
-			end
-		end
+		local classes = {}
+		for _, entry in ipairs(order) do table.insert(classes, entry[2]) end
+		list, backGuns = gunsOn(classes, held)
 	end
 	local mine = worn[plr]
 	if mine then
@@ -219,16 +238,49 @@ local function put(puppet, e)
 	joint.C1 = frame
 	joint.Parent = handle
 	model.Parent = puppet
-	return model
+	return model, joint
 end
 
-local function clear(plr)
-	local b = built[plr]
+local function clear(key)
+	local b = built[key]
 	if not b then return end
 	for _, m in ipairs(b.models) do
 		if m.Parent then m:Destroy() end
 	end
-	built[plr] = nil
+	built[key] = nil
+end
+
+-- Everything built still on the body? (A body part rebuilt -- a new look put
+-- on -- leaves its gear hanging off nothing.)
+local function whole(b)
+	for i, m in ipairs(b.models) do
+		local joint = b.joints[i]
+		if m.Parent ~= b.puppet or not (joint and joint.Parent and joint.Part0 and joint.Part0.Parent == b.puppet) then
+			return false
+		end
+	end
+	return true
+end
+
+-- `key`'s body showing `list`, built again only when that changed.
+local function rebuild(key, puppet, list)
+	local sig = signature(puppet, list)
+	local b = built[key]
+	if b and b.puppet == puppet and b.sig == sig and whole(b) then return end
+	clear(key)
+	local models, joints = {}, {}
+	for _, e in ipairs(list) do
+		local ok, model, joint = pcall(put, puppet, e)
+		if ok and model then
+			table.insert(models, model)
+			table.insert(joints, joint)
+		elseif not ok then
+			warn("[BodyGear] " .. tostring(e.class or e.name) .. ": " .. tostring(model))
+		end
+	end
+	built[key] = { puppet = puppet, sig = sig, models = models, joints = joints }
+	-- For the clients that swing it (Player/GearJiggle): whether to look.
+	puppet:SetAttribute("BodyGearCount", #models)
 end
 
 local function refresh(plr)
@@ -241,28 +293,68 @@ local function refresh(plr)
 		built[plr] = nil
 		return
 	end
-	local list = wanted(plr, puppet)
-	local sig = signature(puppet, list)
-	local b = built[plr]
-	if b and b.puppet == puppet and b.sig == sig then
-		-- Still all there? (A body part rebuilt takes its gear with it.)
-		local whole = true
-		for _, m in ipairs(b.models) do
-			if not m.Parent then whole = false break end
+	rebuild(plr, puppet, wanted(plr, puppet))
+end
+
+--=====================================================================
+-- NPCs
+--=====================================================================
+
+-- The guns an NPC wears, not the one in its hands: those it had before (its
+-- game mode's ArmNPC keep), then its kind's carry -- or, left out, a pistol
+-- from its weapons on its hip while it holds a long gun.
+local function npcGuns(npc)
+	local out, seen = {}, {}
+	local held = canonical(npc.weapon)
+	if held then seen[held] = true end
+	local function add(name)
+		local class = canonical(name)
+		if class and not seen[class] and ItemRegistry.Stats(class) then
+			seen[class] = true
+			table.insert(out, class)
 		end
-		if whole then return end
 	end
-	clear(plr)
-	local models = {}
-	for _, e in ipairs(list) do
-		local ok, model = pcall(put, puppet, e)
-		if ok and model then
-			table.insert(models, model)
-		elseif not ok then
-			warn("[BodyGear] " .. tostring(e.class or e.name) .. ": " .. tostring(model))
+	for _, c in ipairs(type(npc.carried) == "table" and npc.carried or {}) do add(c) end
+	local def = type(npc.def) == "table" and npc.def or {}
+	if type(def.carry) == "table" then
+		for _, c in ipairs(def.carry) do add(c) end
+	elseif def.carry == nil and held and BodyGear.SortOf(ItemRegistry.Stats(held)) ~= "pistol" then
+		for _, c in ipairs(type(def.weapons) == "table" and def.weapons or {}) do
+			local class = canonical(c)
+			if class and class ~= held and BodyGear.SortOf(ItemRegistry.Stats(class)) == "pistol" then
+				add(class)
+				break
+			end
 		end
 	end
-	built[plr] = { puppet = puppet, sig = sig, models = models }
+	return out
+end
+
+local function refreshNPC(npc)
+	local puppet = npc.model
+	if not (puppet and puppet.Parent) then return end
+	-- Dead: what it had on stays on the body. Any shape: nowhere to wear it.
+	if npc.alive == false or puppet:GetAttribute("FreeBody") == true then return end
+	local list = {}
+	if Config.sv_holsters ~= false then list = gunsOn(npcGuns(npc), nil) end
+	-- Nothing to wear and nothing worn: nothing to do (most zombies).
+	if #list == 0 and not built[puppet] then return end
+	rebuild(puppet, puppet, list)
+end
+
+local function refreshNPCs()
+	local npcApi = Registry.NPC
+	if not (npcApi and npcApi.List) then return end
+	local alive = {}
+	for _, npc in ipairs(npcApi.List()) do
+		if npc.model then alive[npc.model] = true end
+		local ok, why = pcall(refreshNPC, npc)
+		if not ok then warn("[BodyGear] " .. tostring(npc.name) .. ": " .. tostring(why)) end
+	end
+	-- Gone: its gear went with its body (or lies with its corpse).
+	for key in pairs(built) do
+		if typeof(key) == "Instance" and key:IsA("Model") and not alive[key] then built[key] = nil end
+	end
 end
 
 --=====================================================================
@@ -315,8 +407,15 @@ function API.StripAll(plr)
 	for _, p in ipairs(Players:GetPlayers()) do refresh(p) end
 end
 
-function API.Refresh(plr)
-	if plr then refresh(plr) end
+-- A player's body, or an NPC's (its Puppet), looked at again now.
+function API.Refresh(who)
+	if typeof(who) ~= "Instance" then return end
+	if who:IsA("Player") then
+		refresh(who)
+	elseif who:IsA("Model") and Registry.NPC and Registry.NPC.Of then
+		local npc = Registry.NPC.Of(who)
+		if npc then refreshNPC(npc) end
+	end
 end
 
 Registry.BodyGear = API
@@ -351,4 +450,5 @@ RunService.Heartbeat:Connect(function(dt)
 		local ok, why = pcall(refresh, plr)
 		if not ok then warn("[BodyGear] " .. tostring(why)) end
 	end
+	refreshNPCs()
 end)

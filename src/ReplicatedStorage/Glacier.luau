@@ -826,8 +826,10 @@ function Glacier.NPCs() return npcs("NPCs").List() end
 -- again. NPCArrived says whether (and since when) it got there.
 function Glacier.OrderNPC(model, goal, opts) return npcs("OrderNPC").Order(model, goal, opts) end
 function Glacier.NPCArrived(model) return npcs("NPCArrived").Arrived(model) end
--- A new gun in an NPC's hands, loaded (a weapon's class). Returns whether it took it.
-function Glacier.ArmNPC(model, class) return npcs("ArmNPC").Arm(model, class) end
+-- A new gun in an NPC's hands, loaded (a weapon's class). Returns whether it
+-- took it. opts.keep = n: the gun it had goes on its body (a holster), up to
+-- n kept there (true: 2).
+function Glacier.ArmNPC(model, class, opts) return npcs("ArmNPC").Arm(model, class, opts) end
 -- An NPC leaves `target` (a player or an NPC's body) be while `on`: never
 -- its target, even when hurt by it.
 function Glacier.SpareNPC(model, target, on) return npcs("SpareNPC").Spare(model, target, on) end

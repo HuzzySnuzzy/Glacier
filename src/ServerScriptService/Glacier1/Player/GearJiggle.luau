@@ -1,8 +1,8 @@
 -- ModuleScript: GearJiggle
 -- Parent: Player
 --
--- GEAR ON BODIES, ALIVE: the guns slung on players' backs and holstered on
--- their hips, and what they wear (a shield), put there by the server
+-- GEAR ON BODIES, ALIVE: the guns slung on players' and NPCs' backs and
+-- holstered on their hips, and what they wear (a shield), put there by the server
 -- (BodyGearServer: each piece a model marked BodyGear, on a Weld named
 -- BodyGearJoint). On this screen each one
 --
@@ -61,26 +61,37 @@ local function bodyOf(plr)
 	return body and body:FindFirstChild("Puppet")
 end
 
+-- One body's gear into `found`.
+local function look(puppet, found)
+	for _, child in ipairs(puppet:GetChildren()) do
+		if child:IsA("Model") and child:GetAttribute("BodyGear") then
+			local joint = child:FindFirstChild("BodyGearJoint", true)
+			if joint and (joint:IsA("Weld") or joint:IsA("Motor6D")) and joint.Part0 then
+				local p = pieces[child]
+				if not p or p.joint ~= joint then
+					-- Its C0 as the server made it: where it hangs still.
+					p = { joint = joint, owner = puppet, x = Vector3.zero, v = Vector3.zero, base = joint.C0 }
+				end
+				p.jig = tonumber(child:GetAttribute("GearJiggle")) or 1
+				p.sound = child:GetAttribute("GearSound")
+				found[child] = p
+			end
+		end
+	end
+end
+
 local function scan()
 	local found = {}
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local puppet = bodyOf(plr)
-		if puppet then
-			for _, child in ipairs(puppet:GetChildren()) do
-				if child:IsA("Model") and child:GetAttribute("BodyGear") then
-					local joint = child:FindFirstChild("BodyGearJoint", true)
-					if joint and (joint:IsA("Weld") or joint:IsA("Motor6D")) and joint.Part0 then
-						local p = pieces[child]
-						if not p or p.joint ~= joint then
-							-- Its C0 as the server made it: where it hangs still.
-							p = { joint = joint, owner = puppet, x = Vector3.zero, v = Vector3.zero, base = joint.C0 }
-						end
-						p.jig = tonumber(child:GetAttribute("GearJiggle")) or 1
-						p.sound = child:GetAttribute("GearSound")
-						found[child] = p
-					end
-				end
-			end
+		if puppet then look(puppet, found) end
+	end
+	-- NPCs' (workspace.NPCs.NPC<id>.Puppet): only those the server says wear something.
+	local npcs = Workspace:FindFirstChild("NPCs")
+	if npcs then
+		for _, body in ipairs(npcs:GetChildren()) do
+			local puppet = body:FindFirstChild("Puppet")
+			if puppet and (tonumber(puppet:GetAttribute("BodyGearCount")) or 0) > 0 then look(puppet, found) end
 		end
 	end
 	pieces = found

@@ -115,6 +115,9 @@ local DEFAULTS = {
 	runSpeed = 16,        -- chasing; or { min, max }, rolled per spawn
 	sprintSpeed = 26,     -- breaking off for cover; past sv_maxspeed it plays the sprint
 	weapons = {},         -- item classes; one picked at random per spawn
+	carry = nil,          -- guns on its body, not in its hands (holsters, as a player's):
+	                      -- { "Glock" }; nil: a pistol from its weapons on its hip when it
+	                      -- holds a long gun; false: none
 	melee = nil,          -- { damage, range, cooldown, windup } -- used when unarmed
 	animations = nil,     -- { Idle/Walk/Sprint/Jump/Fall/Melee/Death = asset id } swaps
 
@@ -426,6 +429,13 @@ local function withSettings(base)
 				if #list == 1 and list[1]:lower() == "none" then list = {} end
 				def.weapons = list
 				unarmed = #list == 0
+			elseif attr == "Carry" then
+				local list = splitList(value)
+				if #list == 1 and list[1]:lower() == "none" then
+					def.carry = false
+				else
+					def.carry = list
+				end
 			elseif attr == "Faction" then
 				def.faction = trim(value):lower()
 			elseif attr == "TargetFactions" then
@@ -3527,13 +3537,26 @@ function API.SetHome(model, where, roam, keepOff)
 end
 
 -- A NEW GUN for an NPC (a game mode's: Zombies' companion buying one off the
--- wall): in its hands, loaded. Returns whether it took it.
-function API.Arm(model, class)
+-- wall): in its hands, loaded. Returns whether it took it. opts.keep: the
+-- gun it had goes on its body (a holster) rather than away, with up to that
+-- many kept there (true: 2) -- npc.carried, shown by BodyGearServer.
+function API.Arm(model, class, opts)
 	local npc = live[model]
 	if not (npc and npc.alive) then return false end
 	class = ItemRegistry.Class(class)
 	local stats = class and ItemRegistry.Stats(class)
 	if not stats then return false end
+	local carried = type(npc.carried) == "table" and npc.carried or {}
+	for i = #carried, 1, -1 do
+		if carried[i] == class then table.remove(carried, i) end
+	end
+	local keep = type(opts) == "table" and opts.keep or nil
+	if keep and npc.weapon and npc.weapon ~= class then
+		table.insert(carried, 1, npc.weapon)
+		local most = keep == true and 2 or math.max(math.floor(tonumber(keep) or 0), 0)
+		while #carried > most do table.remove(carried) end
+	end
+	npc.carried = carried
 	npc.wantWeapons = nil
 	npc.weapon, npc.stats = class, stats
 	npc.magSize = stats.magSize or 0

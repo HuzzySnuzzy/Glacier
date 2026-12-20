@@ -2899,7 +2899,8 @@ local function doErrand(b, t, now)
 		local wb = t.wb
 		if b.points - wb.cost < 0 then return true end
 		b.points -= wb.cost
-		local okA, took = pcall(G.ArmNPC, b.model, t.class)
+		-- Its old gun on its back or hip, as yours would be (one kept).
+		local okA, took = pcall(G.ArmNPC, b.model, t.class, { keep = 1 })
 		if okA and took then
 			-- Asked for (a wish): the bar stays where it was, so it keeps
 			-- what you asked for rather than buying its old gun back.
