@@ -660,6 +660,10 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	if not (arm and template) then return end
 
 	local weapon = template:Clone()
+	-- Its moving pieces where they were built: nothing animates them on a
+	-- body (ItemRegistry.RestAsBuilt). Read now, before it is in the world
+	-- and its joints have moved anything.
+	require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).RestAsBuilt(weapon)
 	weapon:SetAttribute("IsEquippedWeapon", true)
 	weapon:SetAttribute("WeaponClass", weaponName)   -- for weapon_bodyoffset, live
 	-- Where this body's arms hold it (bodyOffset[Left|Right]): every client's LookPose.

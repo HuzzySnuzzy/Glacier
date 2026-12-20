@@ -624,6 +624,8 @@ local function attachWeapon(puppet, class)
 
 	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
 	if not handle then weapon:Destroy() return nil end
+	-- Its moving pieces where they were built (ItemRegistry.RestAsBuilt).
+	ItemRegistry.RestAsBuilt(weapon)
 	ItemRegistry.HoldTogether(weapon, handle)
 
 	local armGrip = arm:FindFirstChild("RightGripAttachment")

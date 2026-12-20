@@ -436,6 +436,28 @@ local function heldLike(handle, hold)
 	return CFrame.fromMatrix(p, cols[1], cols[2], cols[3])
 end
 
+-- AS BUILT, WITH NOTHING ANIMATING IT: a clone of a gun for a body -- in
+-- someone's hands (a body plays only the ARMS of a gun's animations), on a
+-- back or a hip, in an NPC's hands. A gun's moving pieces (its mag, slide,
+-- bolt) hang on Motor6Ds, and with no animation a Motor6D puts its part at
+-- C0 * C1:Inverse() from the other -- which on many models is not where the
+-- piece was built: the animations carry it there, so the first-person gun
+-- (always animated) looks right while every other copy has pieces missing
+-- or out of place. So each Motor6D inside the model is set to rest where its
+-- part was built (its C0 from the parts' places now, C1 kept). Before
+-- anything moves them: on a fresh clone, before HoldTogether.
+function ItemRegistry.RestAsBuilt(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			local p0, p1 = d.Part0, d.Part1
+			if p0 and p1 and p0:IsDescendantOf(model) and p1:IsDescendantOf(model) then
+				d.C0 = p0.CFrame:ToObjectSpace(p1.CFrame) * d.C1
+				d.Transform = CFrame.identity
+			end
+		end
+	end
+end
+
 -- READY TO HOLD: a clone of a model about to be jointed to a hand. A
 -- Motor6D cannot move an ANCHORED part -- it stays where it is and the hand
 -- moves without it -- and a model saved for the world is anchored (every

@@ -183,6 +183,9 @@ local function put(puppet, e)
 	else
 		frame = typeof(e.frame) == "CFrame" and e.frame or BodyGear.ItemFrame(model, handle)
 	end
+	-- Its moving pieces where they were built: nothing animates a gun on a
+	-- back (ItemRegistry.RestAsBuilt).
+	ItemRegistry.RestAsBuilt(model)
 	ItemRegistry.HoldTogether(model, handle)
 
 	model.Name = "Gear_" .. (e.class or e.name or "piece")
