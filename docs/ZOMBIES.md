@@ -752,9 +752,9 @@ or **d-pad up** on a controller (the `zombies_shield` command: up, or back
 to your gun).
 
 - **Held**, it takes zombies' blows from in front of you (about 72 degrees
-  either side) -- they land on it, not you. In first person it's low on the
-  left, face forward, clear of the crosshair (the weapon's `viewHold`), and
-  it doesn't aim down sights. **Fire bashes**: it's shoved forward and every
+  either side) -- they land on it, not you. In first person it's held as the
+  Knife is (`holdLike`; give it a `grip` to hold it another way), and it
+  doesn't aim down sights. **Fire bashes**: it's shoved forward and every
   zombie within 6.5 studs in front of you (about 70 degrees either side) is
   hurt (150, the knife's) and thrown back, reeling for a moment
   (`shield.bash`: `damage`, `range`, `cone`, `stagger`).

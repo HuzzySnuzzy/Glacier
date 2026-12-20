@@ -6,8 +6,8 @@
 -- every zombie in front of you, throwing them back (`shield.bash`). Its
 -- strength, `shield.durability`, comes off with every blow it takes; at
 -- none it breaks. It doesn't aim (ads = false). In first person it is held
--- low on the left, face forward (viewHold, Player/ViewHold), and shoved
--- forward on a bash.
+-- as the Knife is (holdLike), moved by viewmodelOffset -- give it a `grip`
+-- (or a GripAttachment) to hold it another way.
 --
 -- Its model is the boxes beside this module: Handle (held), Body, Top and
 -- Bottom -- the three parts found round a map are copies of those pieces,
@@ -30,14 +30,6 @@ return {
 	-- No aiming down its sights: it has none, and up the middle it hid
 	-- everything.
 	ads = false,
-	-- First person: low on the left, its face forward and turned a little in,
-	-- clear of the crosshair; the bare arms hidden; shoved forward on a bash.
-	viewHold = {
-		at = CFrame.new(-1.3, -1.0, -2.4) * CFrame.Angles(0, math.rad(15), math.rad(-5)),
-		arms = false,
-		jab = 1.1,
-		raise = 0.3,
-	},
 
 	maxPlayerSpeed = 19,
 	isAuto = false,
@@ -48,6 +40,9 @@ return {
 	-- The bash's damage is shield.bash's, to everything in front: none from
 	-- the swing itself.
 	damage = 0,
+
+	-- In first person: low on the left, its face toward the view.
+	viewmodelOffset = CFrame.new(-0.55, -0.25, 0.35),
 	range = 6,
 	recoilPitch = 4.0,
 	recoilRoll = 2.0,
