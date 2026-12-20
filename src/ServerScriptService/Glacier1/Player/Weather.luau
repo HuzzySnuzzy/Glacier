@@ -1,0 +1,227 @@
+-- ModuleScript: Weather
+-- Parent: Player
+--
+-- THE WEATHER THE SERVER SETS (Glacier.SetWeather: ReplicatedStorage's
+-- GlacierWeather), rolled in and out on this screen:
+--
+--   FOG: the Atmosphere taken toward the weather's -- dense, close, in its
+--   colour -- over whatever the region or the place has (RegionFX.Overlay),
+--   over the weather's fadeIn seconds, and back to it over fadeOut once the
+--   server clears it.
+--   GROUND FOG: banks of mist drifting low along the floor round the
+--   camera, thickening as it comes in and thinning as it goes, in the
+--   weather's colour (cl_weather_ground 0: the distance fog only).
+--
+-- Eased in and out (slow to start, slow to settle), so it creeps in rather
+-- than switches on.
+
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local RegionFX = require(script.Parent:WaitForChild("RegionFX"))
+
+local Weather = {}
+
+local ATTR = "GlacierWeather"
+local GROUND_RATE = 22            -- mist puffs a second at amount 1, fully in
+local GROUND_SIZE = Vector3.new(120, 2, 120)
+local GROUND_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local FIND_FLOOR_EVERY = 0.25
+
+local spec = nil      -- the weather now, decoded
+local last = nil      -- the one rolling out
+local raw = 0         -- how far in, 0..1, linear
+local ground = nil    -- { part, emitter }
+local floorY, floorAt = nil, 0
+local idle = true     -- nothing on: nothing to do each frame
+
+local function smooth(x)
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- { rgb = { r, g, b } } back to a Color3, all the way down.
+local function revive(v)
+	if type(v) ~= "table" then return v end
+	if type(v.rgb) == "table" and #v.rgb == 3 then
+		return Color3.fromRGB(tonumber(v.rgb[1]) or 0, tonumber(v.rgb[2]) or 0, tonumber(v.rgb[3]) or 0)
+	end
+	local out = {}
+	for k, x in pairs(v) do out[k] = revive(x) end
+	return out
+end
+
+local function read()
+	local text = ReplicatedStorage:GetAttribute(ATTR)
+	if type(text) ~= "string" or text == "" then return nil end
+	local ok, t = pcall(function() return HttpService:JSONDecode(text) end)
+	if not ok or type(t) ~= "table" then return nil end
+	return revive(t)
+end
+
+-- The fog's fields as the Atmosphere's properties.
+local function fogProps(fog)
+	if type(fog) ~= "table" then return nil end
+	local a = {}
+	if type(fog.density) == "number" then a.Density = math.clamp(fog.density, 0, 1) end
+	if type(fog.offset) == "number" then a.Offset = math.clamp(fog.offset, 0, 1) end
+	if type(fog.haze) == "number" then a.Haze = math.clamp(fog.haze, 0, 10) end
+	if type(fog.glare) == "number" then a.Glare = math.clamp(fog.glare, 0, 10) end
+	if typeof(fog.color) == "Color3" then a.Color = fog.color end
+	if typeof(fog.decay) == "Color3" then a.Decay = fog.decay end
+	if next(a) == nil then return nil end
+	return { Atmosphere = a }
+end
+
+--=====================================================================
+-- GROUND FOG
+--=====================================================================
+
+local function makeGround()
+	local part = Instance.new("Part")
+	part.Name = "GlacierGroundFog"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = GROUND_SIZE
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Mist"
+	e.Texture = GROUND_TEXTURE
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 9),
+		NumberSequenceKeypoint.new(0.5, 15),
+		NumberSequenceKeypoint.new(1, 20),
+	})
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.84),
+		NumberSequenceKeypoint.new(0.75, 0.87),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(8, 12)
+	e.Speed = NumberRange.new(0.4, 1.2)
+	e.SpreadAngle = Vector2.new(180, 10)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Acceleration = Vector3.new(0.9, 0, 0.45)   -- a slow drift: banks rolling across
+	e.Drag = 0.4
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-6, 6)
+	e.LightInfluence = 1
+	e.LightEmission = 0
+	e.Rate = 0
+	e.Parent = part
+	part.Parent = Workspace.CurrentCamera or Workspace
+	ground = { part = part, emitter = e }
+end
+
+-- The floor under the camera (not bodies, not this mist), now and then.
+local function floorUnder(at)
+	local now = os.clock()
+	if floorY and now - floorAt < FIND_FLOOR_EVERY then return floorY end
+	floorAt = now
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip = { Workspace.CurrentCamera }
+	local npcs = Workspace:FindFirstChild("NPCs")
+	if npcs then table.insert(skip, npcs) end
+	for _, child in ipairs(Workspace:GetChildren()) do
+		if string.find(child.Name, "RawBody", 1, true) then table.insert(skip, child) end
+	end
+	params.FilterDescendantsInstances = skip
+	local hit = Workspace:Raycast(at, Vector3.new(0, -300, 0), params)
+	floorY = hit and hit.Position.Y or (at.Y - 6)
+	return floorY
+end
+
+local function stepGround(active, share)
+	local g = active and active.ground
+	local want = type(g) == "table" and Config.cl_weather_ground ~= false and share > 0.01
+	if not want then
+		if ground then
+			ground.emitter.Rate = 0
+			-- Gone once the last of it has faded.
+			if share <= 0 and not ground.dying then
+				local dead = ground
+				dead.dying = true
+				ground = nil
+				task.delay(13, function() dead.part:Destroy() end)
+			end
+		end
+		return
+	end
+	if not (ground and ground.part.Parent) then makeGround() end
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local at = cam.CFrame.Position
+	local y = floorUnder(at)
+	ground.part.CFrame = CFrame.new(at.X, y + 1.2, at.Z)
+	local colour = g.color
+	if typeof(colour) ~= "Color3" and type(active.fog) == "table" then colour = active.fog.color end
+	if typeof(colour) == "Color3" and ground.colour ~= colour then
+		ground.colour = colour
+		ground.emitter.Color = ColorSequence.new(colour)
+	end
+	local amount = math.clamp(tonumber(g.amount) or 1, 0, 3)
+	ground.emitter.Rate = GROUND_RATE * amount * share
+end
+
+--=====================================================================
+
+local function onChanged()
+	local now = read()
+	if now then
+		spec = now
+		last = now
+	else
+		spec = nil
+	end
+	idle = false
+end
+
+function Weather.Update(dt)
+	if idle then return end
+	local target = spec and 1 or 0
+	local active = spec or last
+	local time = target == 1 and (active and tonumber(active.fadeIn) or 8) or (active and tonumber(active.fadeOut) or 6)
+	time = math.max(time or 0, 0.05)
+	if raw < target then
+		raw = math.min(target, raw + dt / time)
+	elseif raw > target then
+		raw = math.max(target, raw - dt / time)
+	end
+	local share = smooth(raw)
+	RegionFX.Overlay(active and fogProps(active.fog) or nil, share)
+	stepGround(active, share)
+	if raw <= 0 and target == 0 then
+		last = nil
+		RegionFX.Overlay(nil, 0)
+		stepGround(nil, 0)
+		idle = true
+	end
+end
+
+function Weather.Init()
+	ReplicatedStorage:GetAttributeChangedSignal(ATTR):Connect(onChanged)
+	onChanged()
+end
+
+-- weather_info: what the weather is and how far in.
+Config.Command("weather_info", {
+	args = {},
+	help = "the weather the server has set and how far it has rolled in on your screen",
+	run = function(ctx)
+		local text = ReplicatedStorage:GetAttribute(ATTR)
+		local reply = ctx and ctx.reply or print
+		reply(("weather: %s\n  in: %d%%  ground fog: %s"):format(
+			(type(text) == "string" and text ~= "") and text or "none",
+			math.floor(smooth(raw) * 100 + 0.5), ground and "on" or "off"))
+		return true
+	end,
+})
+
+return Weather

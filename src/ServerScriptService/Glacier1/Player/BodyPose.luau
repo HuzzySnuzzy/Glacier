@@ -254,6 +254,11 @@ function BodyPose.SetState(puppet, state)
 	if puppet and puppet:GetAttribute("FreeBody") ~= true then stateOf[puppet] = state end
 end
 
+-- The body's locomotion state as last told (Visuals), or nil.
+function BodyPose.StateOf(puppet)
+	return puppet and stateOf[puppet] or nil
+end
+
 local function rigOf(puppet)
 	local rig = rigs[puppet]
 	if rig then
@@ -364,6 +369,13 @@ function BodyPose.Apply(puppet, holding, dt)
 		end
 	end
 	if rig.actWeight > 0.001 then applyAct(rig, actNow or rig.lastAct, rig.actWeight) end
+end
+
+-- SOMETHING ELSE HAS THE LIMBS: a pose of ours (prone, downed, a crawl) or
+-- an act (tearing a board, a vault). Player/HolsterDraw keeps off then.
+function BodyPose.Busy(puppet)
+	if not puppet then return false end
+	return posed(stateOf[puppet]) or actPose(puppet) ~= nil
 end
 
 return BodyPose

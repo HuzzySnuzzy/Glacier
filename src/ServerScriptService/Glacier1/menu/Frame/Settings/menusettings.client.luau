@@ -1688,6 +1688,7 @@ toggle("cl_flashlight_others", "Others' flashlights", "Other players' flashlight
 section("Bodies")
 toggle("cl_gear_jiggle", "Gear swings", "Guns slung on backs and holstered on hips, and what's worn (a shield), swing a little as bodies move.", { keywords = "holster jiggle gear shield back", advanced = true })
 slider("cl_gear_jiggle_scale", "How much gear swings", "Every slung gun and worn piece at once: 2 swings twice as much, 0.5 half.", 0, 3, 0.1, times, { needs = "cl_gear_jiggle", keywords = "holster jiggle gear swing intensity", advanced = true })
+toggle("cl_holster_anims", "Holster and draw", "When someone swaps guns, their hand puts the old one away on their body and draws the new one from where it is carried.", { keywords = "holster draw swap stow animation arms", advanced = true })
 toggle("cl_ragdolls", "Ragdolls", "The dead fall as bodies do, from where they stood, carried on by how they were moving and pushed by what killed them. Off: a death animation.", { keywords = "ragdoll death corpse physics" })
 slider("cl_ragdoll_time", "Bodies lie for", "Seconds before a body fades away.", 3, 120, 1, function(v) return string.format("%d s", v) end, { needs = "cl_ragdolls", keywords = "ragdoll corpse" })
 slider("cl_ragdoll_max", "At most", "Bodies on the ground at once; the oldest fades first.", 1, 40, 1, int, { needs = "cl_ragdolls", keywords = "ragdoll corpse" })
@@ -1695,6 +1696,7 @@ slider("cl_ragdoll_force", "Thrown by the killing blow", "How hard a shot or a b
 slider("cl_ragdoll_friction", "Stiffness in the joints", "0: limbs swing freely; higher: they settle sooner.", 0, 3, 0.1, times, { needs = "cl_ragdolls", keywords = "ragdoll joints" })
 toggle("cl_deathcam", "Watch yourself fall", "Dead, the camera pulls back to watch your body before spectating starts.", { needs = "cl_ragdolls", keywords = "death camera ragdoll" })
 section("World")
+toggle("cl_weather_ground", "Ground fog", "Fog drifting along the floor when the weather brings it in (an ice round). The distance fog stays either way.", { keywords = "fog weather ground mist ice", advanced = true })
 choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
 	{ label = "None", value = 0 },
 	{ label = "Normal", value = 1 },

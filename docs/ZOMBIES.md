@@ -242,7 +242,11 @@ players).
     it drifts over to its killer);
   - the round is announced by name, the round counter turns ice blue while
     it lasts, and the world goes cold: a blue tint, strong as it starts,
-    settling to a chill, gone when the round is.
+    settling to a chill, gone when the round is;
+  - **a dense freezing fog rolls in** as it starts (over 12 seconds) and back
+    out after it (9): pale blue and close, with banks of mist drifting along
+    the floor (a special round's `weather`, `Glacier.SetWeather`; Options,
+    Advanced, World: Ground fog turns the mist off on your screen).
 
   The round still counts: the round after is one higher, and back to the
   usual zombies. Add your own in Specials' `ROUNDS`: a name, the NPC kind

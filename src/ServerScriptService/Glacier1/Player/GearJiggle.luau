@@ -176,6 +176,13 @@ local function moveBodies(dt, camPos)
 	end
 end
 
+-- Where a worn piece hangs still: its joint's C0 as the server made it
+-- (kept when first seen), or nil if it is not one this screen swings.
+function GearJiggle.BaseOf(model)
+	local p = model and pieces[model]
+	return p and p.base or nil
+end
+
 function GearJiggle.Update(dt)
 	local now = os.clock()
 	if now >= scanAt then

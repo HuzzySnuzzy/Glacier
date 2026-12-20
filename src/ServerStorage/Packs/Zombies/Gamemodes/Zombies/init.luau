@@ -3350,6 +3350,7 @@ local function resetMatch()
 	m.special = nil
 	Zombies.Specials.Plan(m, m.round + 1)
 	for _, key in ipairs({ "ZombiesSpecial", "ZombiesSpecialColour", "ZombiesSpecialTint" }) do publish(key, nil) end
+	pcall(G.SetWeather, nil)
 	m.boardPoints = {}
 	if m.quest then m.quest:Reset() end
 	if m.powerups then m.powerups:Clear() end
@@ -3420,6 +3421,8 @@ local function playRound(gen)
 	-- THE BREAK: everyone down comes back, grenades topped up.
 	m.phase = "break"
 	-- A special round over: the counter and the world back as they were.
+	-- (Its weather rolls back out: Specials' weather.)
+	if m.special and type(m.special.weather) == "table" then pcall(G.SetWeather, nil) end
 	m.special = nil
 	publish("ZombiesSpecial", nil)
 	publish("ZombiesSpecialColour", nil)
@@ -3449,6 +3452,8 @@ local function playRound(gen)
 		publish("ZombiesSpecial", m.special.name or m.special.id)
 		publish("ZombiesSpecialColour", typeof(m.special.colour) == "Color3" and m.special.colour or nil)
 		publish("ZombiesSpecialTint", typeof(m.special.tint) == "Color3" and m.special.tint or nil)
+		-- Its weather rolls in (the ice round: a dense freezing fog).
+		if type(m.special.weather) == "table" then pcall(G.SetWeather, m.special.weather) end
 	else
 		m.total = zombiesFor(m.round, math.max(#livingPlayers(), 1))
 	end
@@ -4962,6 +4967,8 @@ function Zombies.Stop()
 		if m.teleporter then pcall(m.teleporter.Reset, m.teleporter) end
 		if m.song then pcall(m.song.Reset, m.song) end
 		if m.craft then pcall(m.craft.Reset, m.craft) end
+		-- An ice round's fog, if the mode stops in one.
+		pcall(G.SetWeather, nil)
 		if m.shield then
 			pcall(m.shield.Stop, m.shield)
 			if Machinery.activeShield == m.shield then Machinery.activeShield = nil end

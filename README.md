@@ -437,6 +437,11 @@ the engine has one under every map (`ReplicatedStorage.GlacierContent.DefaultReg
 ambience ids empty until you set them). Entropy Station shows a region's
 name as you come in. See [docs/REGIONS.md](docs/REGIONS.md).
 
+**Weather** over it: `Glacier.SetWeather({ fog = {...}, ground = {...},
+fadeIn, fadeOut })` (server) rolls a fog in on every screen, eased in over
+the region's look, with mist drifting along the floor, and `SetWeather(nil)`
+rolls it back out (docs/REGIONS.md, Weather over it).
+
 ## Lighting
 
 Realistic by default, from `default.project.json`:
@@ -553,6 +558,19 @@ on your thigh shows with your legs. NPCs wear theirs the same way: a kind's
 `carry` list, or a pistol from its weapons on its hip while it holds a long
 gun, and the gun it had before `Glacier.ArmNPC(model, class, { keep = 1 })`
 (docs/NPC.md, Fighting).
+
+**Putting one away and drawing another** shows on bodies too
+(`Player/HolsterDraw`): when someone swaps guns, their right hand carries
+the old one to where it is carried and seats it -- up beside the shoulder
+and behind for the back, down the thigh for a pistol, across the belly for
+the left hip -- then goes to the new one there, takes it by the nearest
+place (a pistol's grip, a slung rifle's nearest end) and brings it up in
+front of the chest, turning it into the grip. The left arm drops while the
+right works and comes back with the gun; a quiet rattle as each is seated
+and taken. Done by hand over the animations, so any gun has it, and the
+weapon's Equip animation still plays as the arms are handed back. Not while
+lying down, downed, climbing, swimming or sitting; `cl_holster_anims 0`
+(Options, Advanced, Bodies: Holster and draw) turns it off.
 
 A weapon's own say, in its module:
 

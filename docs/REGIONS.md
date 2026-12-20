@@ -118,6 +118,35 @@ On your own client only (`Player/RegionFX`):
 `region_info` (console) prints the stack where you are and which region each
 setting comes from.
 
+### Weather over it
+
+`Glacier.SetWeather(spec)` (server) rolls a weather in on every screen, over
+whatever the region or the place has; `SetWeather(nil)` rolls it back out.
+One at a time, the last set wins (`Player/Weather`):
+
+```lua
+G.SetWeather({
+	fog = { density = 0.82, offset = 0.08, haze = 2.8, glare = 0,   -- the Atmosphere's
+		color = Color3.fromRGB(196, 214, 228), decay = Color3.fromRGB(120, 142, 162) },
+	ground = { color = Color3.fromRGB(214, 228, 240), amount = 1.3 },  -- mist along the floor
+	fadeIn = 12, fadeOut = 9,   -- seconds
+})
+```
+
+- **fog**: the Atmosphere taken toward these values, eased in (slow to
+  start, slow to settle) over `fadeIn` and back over `fadeOut`. Leave a
+  field out to keep the region's. A region you walk into meanwhile fades
+  underneath, and the fog stays over it; when the weather is gone,
+  everything is as the region has it. With no Atmosphere in the place, one
+  is made for the weather and removed after.
+- **ground**: banks of mist drifting slowly along the floor round the
+  camera, thickening as the weather comes in (`amount` 0-3).
+  `cl_weather_ground 0` (Options, Advanced, World: Ground fog) keeps the
+  distance fog only.
+
+`weather_info` (console) shows the weather set and how far it has rolled
+in. Zombies' Ice Round brings a dense freezing fog this way.
+
 ## Gravity and air
 
 The **World** group is not a look, so nothing fades. The engine reads it

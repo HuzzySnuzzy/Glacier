@@ -1341,6 +1341,42 @@ function Glacier.OnBody(plr)
 	return resolve("BodyGear").Worn(plr)
 end
 
+-- WEATHER over every screen (Player/Weather), rolled in over fadeIn seconds
+-- and back out over fadeOut when cleared. Server.
+--   SetWeather({
+--     fog = { density = 0.8, offset = 0.1, haze = 2.5, glare = 0,
+--             color = Color3, decay = Color3 },     -- the Atmosphere, over the region's
+--     ground = { color = Color3, amount = 1 },      -- mist drifting along the floor
+--     fadeIn = 10, fadeOut = 8,
+--   })
+--   SetWeather(nil)                                 -- rolls back out
+-- Leave out what it shouldn't touch. One weather at a time; the last set wins.
+function Glacier.SetWeather(spec)
+	requireServer("SetWeather")
+	if type(spec) ~= "table" then
+		ReplicatedStorage:SetAttribute("GlacierWeather", nil)
+		return true
+	end
+	local function plain(v, depth)
+		if typeof(v) == "Color3" then
+			return { rgb = { math.floor(v.R * 255 + 0.5), math.floor(v.G * 255 + 0.5), math.floor(v.B * 255 + 0.5) } }
+		end
+		if type(v) == "table" and depth < 4 then
+			local out = {}
+			for k, x in pairs(v) do
+				if type(k) == "string" then out[k] = plain(x, depth + 1) end
+			end
+			return out
+		end
+		if type(v) == "number" or type(v) == "boolean" or type(v) == "string" then return v end
+		return nil
+	end
+	local ok, text = pcall(function() return game:GetService("HttpService"):JSONEncode(plain(spec, 0)) end)
+	if not ok then return false end
+	ReplicatedStorage:SetAttribute("GlacierWeather", text)
+	return true
+end
+
 function Glacier.WornOf(plr)
 	requireServer("WornOf")
 	return resolve("Gear").Worn(plr)

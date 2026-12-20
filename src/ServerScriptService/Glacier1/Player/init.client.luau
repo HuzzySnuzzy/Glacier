@@ -40,6 +40,7 @@ local Gamepad = require(script.Gamepad)
 local AimAssist = require(script.AimAssist)
 local PropFX = require(script.PropFX)
 local RegionFX = require(script.RegionFX)
+local Weather = require(script.Weather)              -- the server's weather (fog) rolled in and out
 local TimeScaleFX = require(script.TimeScaleFX)
 local SettingsSave = require(script.SettingsSave)
 local TriggerFX = require(script.TriggerFX)
@@ -49,6 +50,7 @@ local Cutscene = require(script.Cutscene)
 local Flashlight = require(script.Flashlight)
 local WeaponGear = require(script.WeaponGear)        -- lasers, keychains, moving camos
 local GearJiggle = require(script.GearJiggle)        -- slung guns and worn gear swing and rattle
+local HolsterDraw = require(script.HolsterDraw)      -- a gun swapped on a body: stowed, then drawn
 local GunsmithMenu = require(script.GunsmithMenu)    -- N: attachments and camo
 local GunLevels = require(script.GunLevels)          -- your guns' XP and levels, the level-up banner
 local Flinch = require(script.Flinch)
@@ -97,6 +99,7 @@ Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()
 task.spawn(PropFX.Init)   -- waits for its remote; nothing else should
 task.spawn(RegionFX.Init) -- its own loop, for as long as the client runs
+Weather.Init()
 TimeScaleFX.Init()        -- particles and loose shards at host_timescale
 Spectate.Init()
 
@@ -500,6 +503,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Flashlight.Update(deltaTime)
 	WeaponGear.Update(deltaTime)
 	GearJiggle.Update(deltaTime)
+	HolsterDraw.Update(deltaTime)   -- after GearJiggle: a gun being carried is ours this frame
+	Weather.Update(deltaTime)       -- the fog over the region's, before the frame is drawn
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
 	Suppression.Update(deltaTime)

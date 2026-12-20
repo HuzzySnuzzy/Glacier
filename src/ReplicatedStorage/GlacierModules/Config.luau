@@ -935,6 +935,8 @@ Define("sv_holsters", true, FCVAR.REPLICATED)       -- 0: guns not in hand aren'
 Define("cl_gear_jiggle", true, FCVAR.CLIENT)        -- gear on bodies swings as they move
 Define("cl_gear_jiggle_scale", 1, FCVAR.CLIENT)     -- how much, every piece at once, live (2 twice, 0.5 half, 0 still)
 Define("cl_gear_sounds", true, FCVAR.CLIENT)        -- and rattles on their steps
+Define("cl_holster_anims", true, FCVAR.CLIENT)      -- a body's gun swapped: stowed and drawn by hand (Player/HolsterDraw)
+Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)
 -- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen
 -- sees the same body; Player/Ragdoll shows it, cl_gore 0 hides it): a
 -- headshot that kills can take the head off, a blast that kills limbs (and

@@ -19,6 +19,12 @@
 --   THE NAME  Regions.Changed(displayName, region) when it changes -- for a
 --     pack to show (Entropy Station does).
 --
+--   WEATHER ON TOP  RegionFX.Overlay(props, share): values laid over whatever
+--     the region or the place has, by a share (Player/Weather rolls a fog in
+--     and out with it). What is under it is kept apart, so a region fading
+--     meanwhile fades what is under, and the weather goes on over that; when
+--     the share is 0 again, what is under is put back.
+--
 -- cl_regions 0 lets go of everything. region_info prints where you are.
 
 local Lighting = game:GetService("Lighting")
@@ -92,6 +98,28 @@ end
 local managed = {}   -- [obj] = { [prop] = { base, from, to, t0, fade, done, release, kind, clock, lastWrite } }
 local created = {}   -- [className] = the Atmosphere / Sky made for a region
 
+-- WEATHER ON TOP (RegionFX.Overlay): its values, its share, and what each
+-- property it covers is underneath (and what it last wrote there).
+local overlay = { props = nil, w = 0 }
+local below = {}          -- [obj] = { [prop] = { value, wrote } }
+local overlayMade = nil   -- an Atmosphere made for the weather alone
+
+-- A property as it is under the weather: what the region or the place has.
+local function rawOf(obj, prop)
+	local per = below[obj]
+	local b = per and per[prop]
+	local cur = obj[prop]
+	if b and b.wrote ~= nil and same(cur, b.wrote) then return b.value end
+	return cur
+end
+
+local function blend(a, b, w)
+	if typeof(a) == "Color3" and typeof(b) == "Color3" then return a:Lerp(b, w) end
+	if type(a) == "number" and type(b) == "number" then return a + (b - a) * w end
+	if w >= 0.5 then return b end
+	return a
+end
+
 local function targetOf(name, create)
 	if name == "Lighting" then return Lighting end
 	local obj = Lighting:FindFirstChildOfClass(name)
@@ -111,6 +139,13 @@ end
 local function write(obj, prop, value, e)
 	pcall(function() obj[prop] = value end)
 	e.lastWrite = obj[prop]
+	-- Under the weather: this is what is under it now (the weather goes
+	-- back on over it on its next step).
+	local b = below[obj] and below[obj][prop]
+	if b then
+		b.value = e.lastWrite
+		b.wrote = nil
+	end
 end
 
 local function entryFor(obj, prop)
@@ -121,7 +156,7 @@ local function entryFor(obj, prop)
 	end
 	local e = per[prop]
 	if not e then
-		local cur = obj[prop]
+		local cur = rawOf(obj, prop)
 		e = { base = cur, from = cur, to = cur, t0 = 0, fade = 0, done = true, lastWrite = cur }
 		per[prop] = e
 	end
@@ -139,7 +174,8 @@ local function stepFades()
 				if not e.done then
 					-- Changed by someone else since our last write: that is the
 					-- place's value now, to go back to.
-					if not same(obj[prop], e.lastWrite) then e.base = obj[prop] end
+					local raw = rawOf(obj, prop)
+					if not same(raw, e.lastWrite) then e.base = raw end
 					local a = e.fade > 0 and math.clamp((now - e.t0) / e.fade, 0, 1) or 1
 					local s = a * a * (3 - 2 * a)
 					write(obj, prop, lerp(e, e.from, e.to, s), e)
@@ -155,7 +191,8 @@ local function stepFades()
 	-- An Atmosphere or Sky made for a region, nobody's any more.
 	for name, obj in pairs(created) do
 		if not managed[obj] then
-			obj:Destroy()
+			-- The weather still over it: the weather's to remove.
+			if below[obj] then overlayMade = obj else obj:Destroy() end
 			created[name] = nil
 		end
 	end
@@ -199,7 +236,7 @@ local function applyLook(stack, fade)
 					local per = managed[Lighting]
 					local held = per and per[field.prop]
 					local base = want
-					if base == nil then base = held and held.base or Lighting[field.prop] end
+					if base == nil then base = held and held.base or rawOf(Lighting, field.prop) end
 					want = darken(how, base, dark)
 				end
 				local obj = targetOf(group.target, want ~= nil)
@@ -209,16 +246,16 @@ local function applyLook(stack, fade)
 					e = e or entryFor(obj, field.prop)
 					-- Someone else changed it while we held it: theirs is the
 					-- value to go back to, and ours goes straight back on.
-					if e.done and not same(obj[field.prop], e.lastWrite) then
-						e.base = obj[field.prop]
+					if e.done and not same(rawOf(obj, field.prop), e.lastWrite) then
+						e.base = rawOf(obj, field.prop)
 						if want ~= nil then write(obj, field.prop, want, e) end
 					end
 					local goal = want
 					if goal == nil then goal = e.base end
-					if not same(goal, e.to) or (e.done and not same(obj[field.prop], goal)) then
+					if not same(goal, e.to) or (e.done and not same(rawOf(obj, field.prop), goal)) then
 						e.kind = field.type
 						e.clock = field.prop == "ClockTime"
-						e.from = obj[field.prop]
+						e.from = rawOf(obj, field.prop)
 						e.to = goal
 						e.t0 = now
 						e.fade = instant(field.type) and 0 or fade
@@ -365,6 +402,79 @@ local function update()
 	if name ~= lastName then
 		lastName = name
 		Regions.FireChanged(name, region)
+	end
+end
+
+--=====================================================================
+-- WEATHER ON TOP
+--=====================================================================
+
+local function overlayTarget(name)
+	if name == "Lighting" then return Lighting end
+	local obj = Lighting:FindFirstChildOfClass(name)
+	if obj then return obj end
+	obj = Instance.new(name)
+	obj.Name = "GlacierWeather" .. name
+	if obj:IsA("Atmosphere") then
+		-- From nothing: no atmosphere at all, and the weather comes in over it.
+		obj.Density, obj.Offset, obj.Haze, obj.Glare = 0, 0, 0, 0
+	end
+	obj.Parent = Lighting
+	overlayMade = obj
+	return obj
+end
+
+-- `props` ({ Atmosphere = { Density = 0.8, Color = ... }, Lighting = {...} })
+-- laid over what is there by `share` (0..1); nil or 0 puts it all back.
+-- Call it every frame while it changes: a region fading meanwhile is
+-- covered again each time.
+function RegionFX.Overlay(props, share)
+	share = math.clamp(tonumber(share) or 0, 0, 1)
+	if type(props) ~= "table" then props, share = nil, 0 end
+	overlay.props, overlay.w = props, share
+	local live = {}
+	if props and share > 0 then
+		for targetName, set in pairs(props) do
+			local obj = type(set) == "table" and overlayTarget(targetName) or nil
+			if obj then
+				local per = below[obj] or {}
+				below[obj] = per
+				live[obj] = live[obj] or {}
+				for prop, value in pairs(set) do
+					local okRead, cur = pcall(function() return obj[prop] end)
+					if okRead then
+						local b = per[prop]
+						if not b then
+							b = { value = cur }
+							per[prop] = b
+						elseif b.wrote == nil or not same(cur, b.wrote) then
+							b.value = cur
+						end
+						local v = blend(b.value, value, share)
+						pcall(function() obj[prop] = v end)
+						b.wrote = obj[prop]
+						live[obj][prop] = true
+					end
+				end
+			end
+		end
+	end
+	-- Let go of: back to what is under it.
+	for obj, per in pairs(below) do
+		for prop, b in pairs(per) do
+			if not (live[obj] and live[obj][prop]) then
+				if obj.Parent and b.wrote ~= nil and same(obj[prop], b.wrote) then
+					pcall(function() obj[prop] = b.value end)
+				end
+				per[prop] = nil
+			end
+		end
+		if next(per) == nil then below[obj] = nil end
+	end
+	-- The weather's own Atmosphere, done with (and no region's).
+	if overlayMade and not below[overlayMade] and not managed[overlayMade] then
+		overlayMade:Destroy()
+		overlayMade = nil
 	end
 end
 
