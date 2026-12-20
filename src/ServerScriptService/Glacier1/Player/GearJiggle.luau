@@ -10,8 +10,11 @@
 --   acceleration (turned into the space of the part it hangs from) -- it
 --   lags when you set off, swings on when you stop, bounces as you land, and
 --   each step knocks it. Turned in the body's space, round a
---   point a little above its middle (where a strap would hold it). Only the
---   joint's Transform is moved -- this screen's alone, never sent.
+--   point a little above its middle (where a strap would hold it). The
+--   joint's C0 is moved, from the one the server gave it (kept when first
+--   seen) -- this screen's alone, never sent. Not its Transform: the body's
+--   Animator writes every joint's Transform each frame, so a swing put
+--   there was gone before it was drawn.
 --   cl_gear_jiggle 0: still. A piece's GearJiggle scales it (0: never), and
 --   cl_gear_jiggle_scale scales every piece's at once, read every frame (2
 --   twice as much, 0.5 half).
@@ -69,7 +72,8 @@ local function scan()
 					if joint and joint:IsA("Motor6D") and joint.Part0 then
 						local p = pieces[child]
 						if not p or p.joint ~= joint then
-							p = { joint = joint, owner = puppet, x = Vector3.zero, v = Vector3.zero }
+							-- Its C0 as the server made it: where it hangs still.
+							p = { joint = joint, owner = puppet, x = Vector3.zero, v = Vector3.zero, base = joint.C0 }
 						end
 						p.jig = tonumber(child:GetAttribute("GearJiggle")) or 1
 						p.sound = child:GetAttribute("GearSound")
@@ -100,15 +104,16 @@ end
 
 local function still(p)
 	p.x, p.v = Vector3.zero, Vector3.zero
-	if p.joint.Parent then p.joint.Transform = CFrame.identity end
+	if p.joint.Parent and p.base then p.joint.C0 = p.base end
 end
 
--- The joint's Transform for a swing `x` (pitch, bob, roll) in the body
--- part's space, round a point just above the piece's middle.
-local function transformFor(c0, x)
-	local pivot = c0.Position + Vector3.new(0, PIVOT_UP, 0)
+-- The joint's C0 for a swing `x` (pitch, bob, roll), from where it hangs
+-- still (`base`): turned in the body part's space round a point just above
+-- the piece's middle, and bobbed.
+local function swungC0(base, x)
+	local pivot = base.Position + Vector3.new(0, PIVOT_UP, 0)
 	local turn = CFrame.new(pivot) * CFrame.Angles(x.X, 0, x.Z) * CFrame.new(-pivot)
-	return c0:Inverse() * (CFrame.new(0, x.Y, 0) * turn) * c0
+	return CFrame.new(0, x.Y, 0) * turn * base
 end
 
 -- How each body with gear moves (its root, so a leg's own swing isn't
@@ -215,8 +220,8 @@ function GearJiggle.Update(dt)
 					math.clamp(x.Y, -maxBob, maxBob),
 					math.clamp(x.Z, -maxSwing, maxSwing))
 				p.x, p.v = x, v
-				-- On the joint's own C0 (the server's), so a moved point is followed.
-				joint.Transform = transformFor(joint.C0, x)
+				-- From where it hangs still (the server's C0).
+				joint.C0 = swungC0(p.base, x)
 			end
 			if m.step and rattle and (part.Position - camPos).Magnitude < RANGE * 0.5 then
 				local key = keyOf(p.sound)
@@ -230,5 +235,29 @@ function GearJiggle.Update(dt)
 		end
 	end
 end
+
+-- gear_jiggle: every piece of gear this screen swings, on whose body, how
+-- far it's swung now, and the settings -- to see whether it's found at all.
+Config.Command("gear_jiggle", {
+	args = {},
+	help = "list the gear on bodies this screen swings, and how far each is swung now",
+	run = function(ctx)
+		local lines = { ("cl_gear_jiggle %s   cl_gear_jiggle_scale %s"):format(
+			tostring(Config.cl_gear_jiggle), tostring(Config.cl_gear_jiggle_scale)) }
+		local n = 0
+		for model, p in pairs(pieces) do
+			n += 1
+			local m = movers[p.owner]
+			table.insert(lines, ("  %s on %s (%s): swing %.1f / %.1f deg, bob %.2f, jiggle %s, moving %s"):format(
+				model.Name, p.owner.Parent and p.owner.Parent.Name or "?", tostring(model:GetAttribute("BodyGear")),
+				math.deg(p.x.X), math.deg(p.x.Z), p.x.Y, tostring(p.jig),
+				m and m.vel and string.format("%.1f", Vector3.new(m.vel.X, 0, m.vel.Z).Magnitude) or "-"))
+		end
+		if n == 0 then table.insert(lines, "  none found (sv_holsters, or nobody carries anything)") end
+		local reply = ctx and ctx.reply or print
+		reply(table.concat(lines, "\n"))
+		return true
+	end,
+})
 
 return GearJiggle
