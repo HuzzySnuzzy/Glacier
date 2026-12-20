@@ -75,6 +75,11 @@ Voice.MOMENTS = {
 	idle = { chance = 1, cooldown = 0, level = 1 },
 	gameover = { chance = 1, cooldown = 0, level = 3 },
 	deny_points = { chance = 0.5, cooldown = 40, level = 1 },
+	-- Crafting (Craft) and the shield (Shield).
+	craft_part = { chance = 0.8, cooldown = 20, level = 2 },
+	craft_built = { chance = 1, cooldown = 0, level = 3 },
+	shield_take = { chance = 0.8, cooldown = 30, level = 2 },
+	shield_broke = { chance = 1, cooldown = 0, level = 3 },
 }
 
 Voice.HEAR = 100            -- studs: who sees (and hears) a line, besides its speaker

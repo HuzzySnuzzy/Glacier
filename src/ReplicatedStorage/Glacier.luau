@@ -1255,6 +1255,14 @@ function Glacier.Explode(position, opts)
 	return resolve("Explosions").Explode(position, opts)
 end
 
+-- A GUARD over every hit before it lands (Health.AddGuard): fn(body,
+-- amount, opts, player) returns what lands -- 0 to stop it, nil to leave it.
+-- A shield is one. Returns a function that takes it off again. Server.
+function Glacier.AddDamageGuard(fn)
+	requireServer("AddDamageGuard")
+	return health().AddGuard(fn)
+end
+
 function Glacier.Damage(x, amount, opts)
 	requireServer("Damage")
 	local puppet = Glacier.PuppetOf(x)

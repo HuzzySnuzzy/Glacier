@@ -229,4 +229,25 @@ return {
 		classes = { "BasePart", "Model" },
 		attributes = {},
 	},
+	{
+		name = "CraftPart",
+		label = "Craftable part",
+		help = "A part of something built at a workbench (Craftables): hold use to pick it up, and it is the whole team's. Several spots for one part: one is picked at random each game. An invisible part is only a spot -- the part's own look is put on it; anything you can see is its own look.",
+		system = "Zombies",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "Craftable", type = "string", default = "shield", help = "What it is a part of: its id in Craftables (the shield: shield)." },
+			{ name = "Part", type = "string", default = "body", help = "Which part: its id in Craftables (the shield: body, top or bottom)." },
+		},
+	},
+	{
+		name = "CraftBench",
+		label = "Workbench",
+		help = "Where parts are put together: with every part found, hold use to build it here, then anyone takes one from it whenever they like. The built thing stands at its CraftSpot attachment (else on top).",
+		system = "Zombies",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "Craftable", type = "string", default = "", help = "Only this (its id in Craftables); empty: anything." },
+		},
+	},
 }

@@ -64,7 +64,7 @@ local function buildHotbar()
 	table.clear(cells)
 	lastHotbar = nil
 
-	local count = Inventory.ActiveCount()
+	local count = Inventory.ShownCount()
 	builtCount = count
 	-- Narrower between a phone's thumbs (and tapped to take a slot up).
 	local touch = State.touchUI == true
@@ -248,7 +248,7 @@ local function keyFor(index)
 end
 
 local function updateHotbar()
-	if Inventory.ActiveCount() ~= builtCount then buildHotbar() end
+	if Inventory.ShownCount() ~= builtCount then buildHotbar() end
 	hotbar.Visible = Config.cl_hotbar ~= false
 	if not hotbar.Visible then return end
 

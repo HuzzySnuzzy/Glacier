@@ -10,7 +10,8 @@
 -- zombie_bite (a zombie's hit, and its swipe through a window), and the
 -- round start (on every screen), a purchase (anything bought) and a door's
 -- debris clearing; zombies_egg, the easter egg's (a part of it done, a
--- hidden song's egg found). `speed` is the playback speed, `eq` an equalizer's gains
+-- hidden song's egg found). zombies_shield_block and zombies_shield_break:
+-- the shield taking a blow, and giving out (Shield). `speed` is the playback speed, `eq` an equalizer's gains
 -- in dB, as Studio's PlaybackSpeed and EqualizerSoundEffect.
 return {
 	fire_upgraded = { ids = { "rbxassetid://10998895498" }, volume = 0.85, range = 300 },
@@ -21,4 +22,7 @@ return {
 	zombies_egg = { ids = { "rbxassetid://91344957998781" }, volume = 0.9, range = 70 },
 	zombies_door = { ids = { "rbxassetid://73307031750307" }, volume = 0.9, range = 90, speed = 0.35,
 		eq = { low = -8.9, mid = 0, high = 0 } },
+	zombies_shield_block = { ids = { "rbxassetid://98609496290942", "rbxassetid://93157546246483", "rbxassetid://110295421669790" },
+		volume = 0.8, range = 60, speed = 0.8 },
+	zombies_shield_break = { ids = { "rbxassetid://73307031750307" }, volume = 1, range = 80, speed = 0.6 },
 }

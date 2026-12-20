@@ -29,7 +29,7 @@ local MOMENTS = {
 	"intro", "round_start", "round_end", "kill", "headshot", "melee_kill", "multikill", "crawler",
 	"last_zombie", "hurt_low", "downed", "teammate_down", "revived", "reviving", "box_good", "box_bad",
 	"box_special", "box_move", "upgrade", "wallbuy", "door", "power", "trap", "teleport", "egg", "idle",
-	"gameover", "deny_points",
+	"gameover", "deny_points", "craft_part", "craft_built", "shield_take", "shield_broke",
 }
 local PERKS = { "any", "ironhide", "quickhands", "rapidround", "fleetfoot", "thirdhand", "secondwind" }
 local POWERUPS = { "fullreload", "onehit", "doublepay", "blast", "boardsup", "bargain" }

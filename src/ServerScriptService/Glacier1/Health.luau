@@ -19,6 +19,21 @@ local Health = {}
 Health.MAX_HEALTH = 100
 Health.MAX_ARMOR  = 100
 
+-- GUARDS (Health.AddGuard; Glacier.AddDamageGuard): a game's own say over a
+-- hit before it lands -- Zombies' shield, taking a zombie's blow from the
+-- front. Each is fn(model, amount, opts, owner) -> what lands (a number;
+-- 0 stops it) or nil to leave it be. In the order added.
+local guards = {}
+
+function Health.AddGuard(fn)
+	if type(fn) ~= "function" then return function() end end
+	table.insert(guards, fn)
+	return function()
+		local i = table.find(guards, fn)
+		if i then table.remove(guards, i) end
+	end
+end
+
 -- CS 1.6 hitgroup multipliers. Legs hurt less, stomach more.
 local HITGROUP = {
 	Head           = { mult = 4.0,  group = "head" },
@@ -303,6 +318,20 @@ function Health.Damage(model, amount, opts)
 	-- DOWN (a last stand, below): no more harm until it is up again, or it
 	-- bleeds out (Health.Kill).
 	if model:GetAttribute("Downed") == true then return 0, false, nil end
+
+	-- A GAME'S GUARDS (above): a shield may take it.
+	if #guards > 0 then
+		local owner = ownerOf(model)
+		for _, guard in ipairs(guards) do
+			local ok, left = pcall(guard, model, amount, opts, owner)
+			if not ok then
+				warn("[Health] a damage guard failed: " .. tostring(left))
+			elseif type(left) == "number" then
+				amount = math.max(left, 0)
+				if amount <= 0 then return 0, false, nil end
+			end
+		end
+	end
 
 	local hp = model:GetAttribute("Health")
 	if hp == nil then

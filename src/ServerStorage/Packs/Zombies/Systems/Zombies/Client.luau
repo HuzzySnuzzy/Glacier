@@ -132,6 +132,11 @@ function Client.Start(ctx)
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "ZombiesHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
 	})
+	-- THE PARTS BOX, the shield, the grenades, and d-pad up (CraftHud).
+	do
+		local okCraft, whyCraft = pcall(function() require(script.Parent:WaitForChild("CraftHud")).Start(gui, G) end)
+		if not okCraft then warn("[Zombies] no parts box: " .. tostring(whyCraft)) end
+	end
 
 	-- ---- the round ----
 	local round = label(gui, {
@@ -1079,6 +1084,9 @@ function Client.Start(ctx)
 				revive.start = nil
 				downBox.Visible = false
 				announce("Back up", a and ("thanks to " .. tostring(a)) or nil, GOOD)
+			elseif what == "craft" then
+				-- A part found, or something built (Craft).
+				require(script.Parent:WaitForChild("CraftHud")).Event(a, b, c, d, announce)
 			elseif what == "song" then
 				-- The hidden song: every one of the map's song eggs found.
 				require(script.Parent:WaitForChild("Music")).Song(tostring(a))

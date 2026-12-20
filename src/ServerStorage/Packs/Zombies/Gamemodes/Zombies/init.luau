@@ -70,6 +70,18 @@ local Machinery = {
 	Song = require(script:WaitForChild("Song")),
 	-- The lobby's ready-up: who has to be ready, and the countdown.
 	Ready = require(script:WaitForChild("Ready")),
+	-- Parts round the map built at a bench (Craft, from Craftables), and the
+	-- shield that's built from them (Shield).
+	Craft = require(script:WaitForChild("Craft")),
+	Shield = require(script:WaitForChild("Shield")),
+	CraftDefs = (function()
+		local mod = script:FindFirstChild("Craftables")
+		local ok, data = false, nil
+		if mod then ok, data = pcall(require, mod) end
+		if ok and type(data) == "table" then return data end
+		if mod then warn("[Zombies] Craftables did not load: " .. tostring(data)) end
+		return {}
+	end)(),
 }
 
 -- Loot: plain data (Dev Tools' Hooks tab (Zombies) writes it). Read once.
@@ -560,9 +572,11 @@ local function startWeapon()
 	return nil
 end
 
--- THE SLOTS (mp_slotrules "free", mp_slots 4): guns in 1-3, grenades in 4.
+-- THE SLOTS (mp_slotrules "free", mp_slots 5, mp_slots_shown 4): guns in
+-- 1-3, the shield in 4 (Shield), grenades in 5 -- a pocket, off the hotbar,
+-- thrown with G.
 local GUN_SLOTS = { 1, 2, 3 }
-local GRENADE_SLOT = 4
+local GRENADE_SLOT = 5
 
 -- How many guns they may carry: two, three with Third Hand.
 local function gunLimit(plr)
@@ -3343,6 +3357,8 @@ local function resetMatch()
 	if m.traps then m.traps:Reset() end
 	if m.teleporter then m.teleporter:Reset() end
 	if m.song then m.song:Reset() end
+	if m.craft then m.craft:Reset() end
+	if m.shield then m.shield:Clear() end
 	if Config.Get("sv_zombies_power_start") == true and m.hasPower and not m.power then setPower(true) end
 end
 
@@ -3805,6 +3821,8 @@ local EXTRA_ENV = {
 	hasPower = function() return m ~= nil and m.hasPower == true end,
 	-- (Traps, Teleporter.)
 	isZombie = function(model) return m ~= nil and m.zombies[model] ~= nil end,
+	-- The NPC server's API (Shield: a bash throws a zombie back).
+	npc = function() return Registry and Registry.NPC end,
 	zombies = function()
 		local out = {}
 		if m then
@@ -4216,6 +4234,18 @@ local function run(gen)
 	else
 		warn("[Zombies] the Upgrader did not set up: " .. tostring(up))
 	end
+	-- THE SHIELD (one guard for the whole game) and what is built at benches.
+	if Machinery.activeShield then pcall(Machinery.activeShield.Stop, Machinery.activeShield) end
+	local okSh, shield = pcall(Machinery.Shield.new, EXTRA_ENV)
+	if okSh then
+		m.shield = shield
+		Machinery.activeShield = shield
+		EXTRA_ENV.shield = shield
+	else
+		warn("[Zombies] the shield did not set up: " .. tostring(shield))
+	end
+	local okCr, craft = pcall(Machinery.Craft.new, map, EXTRA_ENV, Machinery.CraftDefs)
+	if okCr then m.craft = craft:Any() and craft or nil else warn("[Zombies] crafting did not set up: " .. tostring(craft)) end
 	local okT, traps = pcall(Machinery.Traps.new, map, EXTRA_ENV)
 	if okT then m.traps = traps:Any() and traps or nil else warn("[Zombies] the traps did not set up: " .. tostring(traps)) end
 	local okTp, tele = pcall(Machinery.Teleporter.new, map, EXTRA_ENV)
@@ -4304,6 +4334,7 @@ local function onUsed(plr, inst)
 	if m.upgrader and m.upgrader:OnUsed(plr, inst) then return end
 	if m.traps and m.traps:OnUsed(plr, inst) then return end
 	if m.teleporter and m.teleporter:OnUsed(plr, inst) then return end
+	if m.craft and m.craft:OnUsed(plr, inst) then return end
 	if m.song and m.song:OnUsed(plr, inst) then return end
 
 	local w = m.windows[inst]
@@ -4476,6 +4507,8 @@ local function onDamaged(model, damage, attacker, group, _armor, cause, explosiv
 		end
 	end
 	-- ONE HIT: whatever lands kills it.
+	-- A SHIELD'S BASH throws it back (Shield).
+	if z and (damage or 0) > 0 and m.shield then m.shield:OnHit(model, attacker) end
 	if z and (damage or 0) > 0 and typeof(attacker) == "Instance" and m.powerups and m.powerups:Active("onehit") then
 		local hp = tonumber(model:GetAttribute("Health"))
 		if hp and hp > 0 then
@@ -4524,6 +4557,9 @@ local function onKilled(victim, attacker, group)
 	if victim:IsA("Player") then
 		local plr = victim
 		clearDown(plr)
+		-- Their shield goes with everything else they carried (Second Wind
+		-- keeps it).
+		if m.shield then m.shield:CheckLater(plr) end
 		local has = m.perks[plr] or {}
 		if has.secondwind then
 			-- Back up where they fell, keeping the rest.
@@ -4737,10 +4773,12 @@ local SETTINGS = {
 	sv_attachments = false,        -- no free attachments: what you have is what the walls and crate give
 	sv_weapon_xp_scale = 0.5,      -- many kills a game: guns level at half the XP a kill
 	-- ANY GUN IN ANY GUN SLOT, as Call of Duty has it (giveGun): slots 1-3
-	-- for guns -- two, three with Third Hand -- and 4 for grenades. CS's
-	-- rules (a rifle only in the primary) left no room for a third gun.
+	-- for guns -- two, three with Third Hand -- 4 for the shield, and 5 for
+	-- grenades, off the hotbar (thrown with G, never held). CS's rules (a
+	-- rifle only in the primary) left no room for a third gun.
 	mp_slotrules = "free",
-	mp_slots = 4,
+	mp_slots = 5,
+	mp_slots_shown = 4,
 	mp_shiftsprint = 1,            -- Shift sprints (Alt sneaks) for everyone
 	sv_movescale = 0.8,            -- a run at ~200 units, not CS's 250
 	sv_sprintspeed = 34,           -- sprint 1.5x a run (before the pace above)
@@ -4922,6 +4960,11 @@ function Zombies.Stop()
 		if m.traps then pcall(m.traps.Reset, m.traps) end
 		if m.teleporter then pcall(m.teleporter.Reset, m.teleporter) end
 		if m.song then pcall(m.song.Reset, m.song) end
+		if m.craft then pcall(m.craft.Reset, m.craft) end
+		if m.shield then
+			pcall(m.shield.Stop, m.shield)
+			if Machinery.activeShield == m.shield then Machinery.activeShield = nil end
+		end
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
 			w.part.CanCollide = true

@@ -580,9 +580,10 @@ local function applyPressInner(name)
 		State.reloadRequested = true
 
 	elseif string.match(name, "^slot%d+$") then
-		-- Only the slots in play (mp_slots): a CS mode's 7 key does nothing.
+		-- Only the slots shown (mp_slots, mp_slots_shown): a CS mode's 7 key
+		-- does nothing, nor Zombies' 5 (its grenade pocket).
 		local index = tonumber(string.match(name, "%d+"))
-		if index and index >= 1 and index <= Inventory.ActiveCount() then
+		if index and index >= 1 and index <= Inventory.ShownCount() then
 			selectSlot(index)
 		end
 
@@ -591,7 +592,7 @@ local function applyPressInner(name)
 		-- you put your hands down, so the wheel stops on those too.
 		-- Past a grenade (holdable), to the next that can be held.
 		local step = name == "invnext" and 1 or -1
-		local count = Inventory.ActiveCount()
+		local count = Inventory.ShownCount()
 		local at = math.clamp(State.activeSlot or 1, 1, count)
 		for _ = 1, count do
 			at = (at - 1 + step) % count + 1
@@ -600,7 +601,7 @@ local function applyPressInner(name)
 
 	elseif name == "lastinv" then
 		local last = State.lastSlot
-		if last and last ~= State.activeSlot and last <= Inventory.ActiveCount() then
+		if last and last ~= State.activeSlot and last <= Inventory.ShownCount() then
 			selectSlot(last)
 		end
 

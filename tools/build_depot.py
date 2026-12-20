@@ -573,6 +573,39 @@ part("TeleportCamera_Depot", (289, 8, -51), (1, 1, 2), [1.0, 0.8392, 0.3529], "N
 # ==========================================================================
 # THE REGION: night lighting for the whole map
 # ==========================================================================
+# ==========================================================================
+# THE SHIELD: three parts round the map (Craftables: shield), built at the
+# Gatehouse's workbench. Each part spot is an invisible marker: the game
+# puts the part's look on it (the shield model's Body, Top, Bottom). The
+# bottom has two spots -- one of them, picked each game, holds it.
+# ==========================================================================
+def craft_part(name, piece, pos, yaw=None):
+    part("CraftPart_" + name, pos, (1, 1, 1), [1.0, 0.8235, 0.2353], "SmoothPlastic", tags=["CraftPart"],
+         attrs={"Craftable": "shield", "Part": piece}, ori=yaw, Transparency=1, CanCollide=False, CanTouch=False)
+
+
+part("Workbench", (-21, 1.5, -15), (6, 3, 3), [0.3843, 0.2863, 0.2], "WoodPlanks", tags=["CraftBench"],
+     attrs={"Craftable": ""},
+     # The built shield stands on it, its face to the room (east).
+     children=[attachment("CraftSpot", (0, 3.1, 0), yaw_to(-1, 0))])
+part("Workbench_Vice", (-23.4, 3.35, -15), (0.8, 0.7, 0.8), METAL, "Metal")
+part("Workbench_Board", (-21, 5, -16.4), (5, 3, 0.2), [0.2745, 0.2275, 0.1765], "WoodPlanks")
+craft_part("Body", "body", (-48, 2.75, -60), yaw_to(1, 0.3))
+craft_part("Top", "top", (42, 3.2, 4), yaw_to(0.4, 1))
+craft_part("Bottom_Hall", "bottom", (17.4, 3.2, -86))
+craft_part("Bottom_Lake", "bottom", (-28, 1.7, -140))
+
+# ==========================================================================
+# A JUMP PAD in the Yard (GlacierModules/JumpPads): from by the start's door
+# up over the container to the signal box end, for players and zombies
+# alike. Its Landing and Curve attachments shape the flight (Dev Tools'
+# debug view, Jump pads, draws it).
+# ==========================================================================
+part("JumpPad_Yard", (62, 0.25, 2), (6, 0.5, 6), [0.3176, 0.7529, 1.0], "Neon", tags=["JumpPad"],
+     attrs={"Who": "Both", "Time": 1.6, "Charge": 0, "ActiveFor": 0, "Cooldown": 0.5},
+     children=[attachment("Curve1", (2, 30, -12)), attachment("Curve2", (6, 30, -40)),
+               attachment("Landing", (4, 0.35, -58))])
+
 region = {
     "name": "Depot", "className": "Configuration",
     "properties": {"Tags": {"Tags": ["GlacierRegion"]}},

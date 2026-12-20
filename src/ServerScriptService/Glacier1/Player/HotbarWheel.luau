@@ -114,7 +114,7 @@ local function layout()
 	local u = build()
 	for _, t in ipairs(u.tiles) do t.frame:Destroy() end
 	table.clear(u.tiles)
-	local n = math.max(Inventory.ActiveCount(), 1)
+	local n = math.max(Inventory.ShownCount(), 1)
 	local radius = radiusFor(n)
 	local across = (radius + TILE.X * 0.5 + 26) * 2
 	u.disc.Size = UDim2.fromOffset(across, across)
@@ -224,7 +224,7 @@ local function putAway()
 		if last and last >= 1 and Inventory.Get(State, last) then Input.SelectSlot(last) end
 		return
 	end
-	for i = 1, Inventory.ActiveCount() do
+	for i = 1, Inventory.ShownCount() do
 		if not Inventory.Get(State, i) then
 			Input.SelectSlot(i)
 			return

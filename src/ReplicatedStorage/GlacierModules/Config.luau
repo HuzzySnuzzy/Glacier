@@ -833,6 +833,11 @@ Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo 
 -- lets anything sit anywhere, and is what a survival game wants. Set by a
 -- mode or a pack -- the Entropy Station pack sets 10 and free.
 Define("mp_slots", 4, FCVAR.REPLICATED)
+-- SLOTS SHOWN: the first this many are on the hotbar and the controller's
+-- wheel, and taken with their keys and the scroll wheel; the rest are
+-- pockets -- Zombies keeps its grenades in the 5th, thrown with G and never
+-- held. 0: every slot in play.
+Define("mp_slots_shown", 0, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
 Define("cl_scoreboard", true, FCVAR.CLIENT)          -- keep the leaderboard docked top right; it always shows while Tab is held

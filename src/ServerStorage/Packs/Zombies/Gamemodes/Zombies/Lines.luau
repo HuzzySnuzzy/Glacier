@@ -240,7 +240,25 @@ L.einar = {
 		"No money. Huh.",
 		"Too steep.",
 	},
+	craft_part = {
+		"Huh. That's a piece of something.",
+		"Grabbed it. Looks like it goes on a thing.",
+		"Scrap metal. Like Dad's garage.",
+	},
+	craft_built = {
+		"Built it. Like a deer stand, only uglier.",
+		"There. Good as anything from the hardware store.",
+	},
+	shield_take = {
+		"A door you carry. Smart.",
+		"Snow shovel for zombies. I like it.",
+	},
+	shield_broke = {
+		"Shield's done for. Ope.",
+		"There goes the shield.",
+	},
 }
+
 
 --=====================================================================
 -- MAUDE "MAD MAUDE" RAFFERTY: Australian stunt pilot. Loud, cocky, a
@@ -454,7 +472,25 @@ L.maude = {
 		"Can't afford it. Flamin' rip-off!",
 		"Nah, I'm broke, mate.",
 	},
+	craft_part = {
+		"Ooh, a bit of something! Mine!",
+		"Found a piece! Treasure!",
+		"Another bit for the pile!",
+	},
+	craft_built = {
+		"Built it! Who's a clever girl?",
+		"Look at that! Fair dinkum craftsmanship!",
+	},
+	shield_take = {
+		"A shield! Come at me!",
+		"Right, who wants a whack?",
+	},
+	shield_broke = {
+		"Me shield's gone to pieces!",
+		"Well, that's cactus.",
+	},
 }
+
 
 --=====================================================================
 -- HORST "DER BÄR" PFEFFERKORN: German circus strongman from Bavaria.
@@ -670,7 +706,25 @@ L.horst = {
 		"I cannot pay! Ach du lieber!",
 		"Too expensive! Is this Munich?",
 	},
+	craft_part = {
+		"A part! Very good quality!",
+		"This piece, I keep. For later.",
+		"Ja, this fits somewhere!",
+	},
+	craft_built = {
+		"Built! Good engineering, ja?",
+		"Finished! Ordnung muss sein!",
+	},
+	shield_take = {
+		"A shield! Now I am a tank!",
+		"Come, little zombies. Knock on my door!",
+	},
+	shield_broke = {
+		"My shield is kaputt!",
+		"Ach! The shield is finished!",
+	},
 }
+
 
 --=====================================================================
 -- GERRIT HOOGENDIJK: Dutch optics engineer from Eindhoven, builds the
@@ -887,7 +941,25 @@ L.gerrit = {
 		"No money. And that price is a scam.",
 		"Verdorie, I'm broke!",
 	},
+	craft_part = {
+		"A component! Tolerances are terrible, but fine.",
+		"Found a part. Logging it.",
+		"Spare part. Excellent.",
+	},
+	craft_built = {
+		"Assembled. Within spec. Mostly.",
+		"Built! Someone write down the procedure.",
+	},
+	shield_take = {
+		"A shield. Efficient. Very sensible.",
+		"Portable barrier acquired.",
+	},
+	shield_broke = {
+		"Structural failure! The shield is gone!",
+		"The shield failed. Should have used a better alloy.",
+	},
 }
+
 
 --=====================================================================
 -- BANTER: two of them, close together, nothing at them. Each is one

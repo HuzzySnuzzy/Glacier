@@ -106,6 +106,16 @@ local function wanted(plr, puppet)
 				end
 			end
 		end
+		-- Something carried flat on the back (a shield, holster =
+		-- "back_shield") goes over the slung guns, not through them.
+		if backGuns then
+			for _, e in ipairs(list) do
+				if e.spot == "back_shield" then
+					e.offset = CFrame.new(0, 0, BodyGear.OVER_GUNS) * e.offset
+					e.key = e.key .. ":over"
+				end
+			end
+		end
 	end
 	local mine = worn[plr]
 	if mine then

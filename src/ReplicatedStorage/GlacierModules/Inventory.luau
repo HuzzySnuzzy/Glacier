@@ -96,6 +96,15 @@ function Inventory.ActiveCount()
 	return math.clamp(n, 1, Inventory.SLOT_COUNT)
 end
 
+-- How many are SHOWN (mp_slots_shown): on the hotbar and the wheel, and
+-- taken by their keys. Never more than are in play.
+function Inventory.ShownCount()
+	local all = Inventory.ActiveCount()
+	local n = math.floor(tonumber(Config.Values.mp_slots_shown) or 0)
+	if n <= 0 then return all end
+	return math.min(n, all)
+end
+
 function Inventory.FreeSlots()
 	return Config.Values.mp_slotrules == "free"
 end
