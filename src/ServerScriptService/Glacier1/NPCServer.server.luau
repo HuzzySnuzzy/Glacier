@@ -1705,7 +1705,13 @@ local function stepGlide(npc, dt)
 	local g = npc.gliding
 	g.t += dt
 	local a = math.clamp(g.t / g.time, 0, 1)
-	npc.pos = g.from:Lerp(g.to, a)
+	if g.curve then
+		-- FLOWN (API.Fly: a jump pad): along its curve, feet on it.
+		local u = 1 - a
+		npc.pos = g.from * (u * u * u) + g.c1 * (3 * u * u * a) + g.c2 * (3 * u * a * a) + g.to * (a * a * a)
+	else
+		npc.pos = g.from:Lerp(g.to, a)
+	end
 	npc.vel, npc.vy = Vector3.zero, 0
 	-- A climb faces the way it goes (API.Vault), turned quickly -- not
 	-- side-on, still looking at whatever it last looked at.
@@ -1719,7 +1725,13 @@ local function stepGlide(npc, dt)
 			return
 		end
 		npc.gliding = nil
-		npc.grounded = true
+		npc.grounded = not g.curve
+		if g.curve then
+			-- Landed from a flight: it falls whatever is left, and finds its
+			-- way again from here (the route it had started somewhere else).
+			npc.waypoints, npc.wp = nil, nil
+			npc.nextThink = 0
+		end
 		-- The climb is over: its pose (Player/BodyPose's Climb) lets go.
 		if npc.climbing then
 			npc.climbing = nil
@@ -3442,6 +3454,23 @@ function API.Push(model, velocity, stagger)
 		npc.flungAt = GameClock.Now()
 		npc.flungStagger = tonumber(stagger) or 0.5
 	end
+	return true
+end
+
+-- FLOWN (a jump pad: JumpPadServer): carried along a curve -- from where it
+-- stands, bent by c1 and c2 (GlacierModules/JumpPads), to `to` -- over
+-- `seconds`, its feet on the curve. It lands, falls the rest, and finds its
+-- way again. Not one down, dead or mid-climb.
+function API.Fly(model, c1, c2, to, seconds)
+	local npc = live[model]
+	if not (npc and npc.alive) or npc.downed or npc.gliding then return false end
+	if typeof(c1) ~= "Vector3" or typeof(c2) ~= "Vector3" or typeof(to) ~= "Vector3" then return false end
+	npc.moveTo = nil
+	npc.flung = nil
+	npc.gliding = { from = npc.pos, c1 = c1, c2 = c2, to = to, t = 0, curve = true,
+		time = math.max(tonumber(seconds) or 1.2, 0.2) }
+	local across = Vector3.new(to.X - npc.pos.X, 0, to.Z - npc.pos.Z)
+	if across.Magnitude > 0.5 then npc.gliding.face = across.Unit end
 	return true
 end
 

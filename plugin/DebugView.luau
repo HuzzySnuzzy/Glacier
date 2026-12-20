@@ -51,6 +51,7 @@ DebugView.CATEGORIES = {
 	{ key = "clips", label = "Prop brushes", colour = Color3.fromRGB(120, 255, 210) },
 	{ key = "pclips", label = "Player-only clips", colour = Color3.fromRGB(130, 150, 255) },
 	{ key = "nclips", label = "NPC clips", colour = Color3.fromRGB(235, 235, 235) },
+	{ key = "jumppads", label = "Jump pads", colour = Color3.fromRGB(80, 255, 140) },
 }
 
 local COLOURS = {
@@ -67,6 +68,8 @@ local COLOURS = {
 	linkNear = Color3.fromRGB(150, 90, 135),
 	pclips = Color3.fromRGB(130, 150, 255),
 	nclips = Color3.fromRGB(235, 235, 235),
+	jumppads = Color3.fromRGB(80, 255, 140),
+	jumpHandles = Color3.fromRGB(40, 140, 80),
 }
 
 local wires = {}     -- [colour name] = WireframeHandleAdornment
@@ -559,6 +562,59 @@ local function drawLinks(wanted)
 	end
 end
 
+-- A JUMP PAD's flight (GlacierModules/JumpPads, the same curve): from its
+-- top, bent by Curve1 and Curve2, to Landing -- the handles dimmer.
+local function padCurve(pad)
+	local land = pad:FindFirstChild("Landing")
+	if not (land and land:IsA("Attachment")) then return nil end
+	local p0 = (pad.CFrame * CFrame.new(0, pad.Size.Y / 2, 0)).Position
+	local p3 = land.WorldPosition
+	local a, b = pad:FindFirstChild("Curve1"), pad:FindFirstChild("Curve2")
+	a = (a and a:IsA("Attachment")) and a or nil
+	b = (b and b:IsA("Attachment")) and b or nil
+	if a and b then return p0, a.WorldPosition, b.WorldPosition, p3 end
+	local span = Vector3.new(p3.X - p0.X, 0, p3.Z - p0.Z).Magnitude
+	local h = tonumber(pad:GetAttribute("Height")) or math.max(span / 3, 8)
+	local top = math.max(p0.Y, p3.Y) + h
+	local c1 = a and a.WorldPosition or Vector3.new(p0.X, top, p0.Z):Lerp(p3, 0.15)
+	local c2 = b and b.WorldPosition or Vector3.new(p3.X, top, p3.Z):Lerp(p0, 0.15)
+	return p0, Vector3.new(c1.X, math.max(c1.Y, top), c1.Z), Vector3.new(c2.X, math.max(c2.Y, top), c2.Z), p3
+end
+
+local function drawJumpPad(pad, wanted)
+	if not pad:IsA("BasePart") then return end
+	local w = wire("jumppads")
+	boxLines(w, pad.CFrame, pad.Size)
+	local p0, p1, p2, p3 = padCurve(pad)
+	if not p0 then
+		label(pad, "JUMP PAD: no Landing attachment -- it throws nobody", COLOURS.locked)
+		wanted.labels[pad] = true
+		return
+	end
+	local last = p0
+	for i = 1, 32 do
+		local t = i / 32
+		local u = 1 - t
+		local p = p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t)
+		w:AddLine(last, p)
+		last = p
+	end
+	-- Where it lands, and the curve's handles.
+	w:AddLine(p3 + Vector3.new(-1.5, 0, 0), p3 + Vector3.new(1.5, 0, 0))
+	w:AddLine(p3 + Vector3.new(0, 0, -1.5), p3 + Vector3.new(0, 0, 1.5))
+	local hw = wire("jumpHandles")
+	hw:AddLine(p0, p1)
+	hw:AddLine(p3, p2)
+	local who = tostring(pad:GetAttribute("Who") or "Both")
+	local charge = tonumber(pad:GetAttribute("Charge")) or 0
+	local text = ("JUMP PAD %s, %.1f s flight%s%s%s"):format(who, tonumber(pad:GetAttribute("Time")) or 1.2,
+		charge > 0 and (", stand %.1f s"):format(charge) or ", at once",
+		(tonumber(pad:GetAttribute("ActiveFor")) or 0) > 0 and (", live %.1f s"):format(pad:GetAttribute("ActiveFor")) or "",
+		(tonumber(pad:GetAttribute("Cooldown")) or 0) > 0 and (", rests %.1f s"):format(pad:GetAttribute("Cooldown")) or "")
+	label(pad, text, COLOURS.jumppads)
+	wanted.labels[pad] = true
+end
+
 local function drawClipTag(tag, colourName)
 	local w = wire(colourName)
 	for _, inst in ipairs(CollectionService:GetTagged(tag)) do
@@ -634,6 +690,11 @@ function DebugView.Sync(parent, on, catsOff)
 		end
 		if cats.pclips then drawClipTag("PlayerOnlyClip", "pclips") end
 		if cats.nclips then drawClipTag("NPCClip", "nclips") end
+		if cats.jumppads then
+			for _, pad in ipairs(CollectionService:GetTagged("JumpPad")) do
+				if inWorld(pad) then drawJumpPad(pad, wanted) end
+			end
+		end
 		if cats.links then drawLinks(wanted) end
 	end
 	for mover, ghost in pairs(ghosts) do

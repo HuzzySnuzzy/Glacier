@@ -538,6 +538,37 @@ world's save (`SaveState`). Doors make sounds as they open, close, refuse
 and unlock (placeholder keys in `SoundKeys`, swappable per door). Dev Tools'
 Tag tab makes all of them in one press. See [docs/MOVERS.md](docs/MOVERS.md).
 
+## Jump pads
+
+A part tagged `JumpPad` throws whoever steps on it along an arc you shape,
+the same every time (as the pads that fling you across a map in a certain
+zombies game): a cubic curve from where you stand on it to its `Landing`
+attachment, bent by its `Curve1` and `Curve2` attachments. Dev Tools'
+**New jump pad** (Tags tab, Create) makes the pad and all three, 40 studs
+on; drag the attachments about, and the debug view's Jump pads layer draws
+the flight. Without the two Curve attachments it's a plain arc, `Height`
+studs over the higher end.
+
+- `Who`: `Both` (default), `Players` or `NPCs` -- zombies and soldiers are
+  NPCs.
+- `Time` (1.2): seconds the flight takes. You're carried along the curve
+  through whatever is in the way (so draw it clear), a little of the
+  flight carries into the landing, and the landing never hurts.
+- `Charge` (0): seconds someone must stand on it before it goes, like a
+  water jet building up. 0 throws you the moment you step on.
+- `ActiveFor` (0): once charged, seconds it throws anyone who steps on (0:
+  only those on it when it went).
+- `Cooldown` (0): seconds it rests after throwing.
+- `LaunchSound`: an asset id for the throw (the `jump_pad` sound key
+  otherwise). Children named `JumpPadFX` (particles, a beam, a light, a
+  sound) switch on while it charges and is live.
+
+A player is thrown from their own screen (`Player/JumpPadRide`, in
+`Player/Physics`); an NPC by the server (`JumpPadServer`, the NPC
+server's `API.Fly`), landing and finding its way from there. The server
+runs each pad's state (`JumpPadState`: ready, charging, active, resting,
+until `JumpPadUntil`).
+
 ## Power
 
 Each region can name its power grid (`Power_Grid`); every region with the

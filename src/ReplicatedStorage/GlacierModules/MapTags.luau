@@ -164,6 +164,22 @@ return {
 		},
 	},
 	{
+		name = "JumpPad",
+		label = "Jump pad",
+		help = "Throws whoever steps on it along an arc to where it lands: its Landing attachment, the flight bent by Curve1 and Curve2 (Dev Tools: New jump pad makes all three; the debug view draws the flight). At once, or after standing on it a while (Charge), then live a while (ActiveFor). Children named JumpPadFX switch on while it charges and is live.",
+		system = "JumpPadServer, Player/JumpPadRide",
+		classes = { "BasePart" },
+		attributes = {
+			{ name = "Who", type = "string", options = { "Both", "Players", "NPCs" }, default = "Both", help = "Who it throws." },
+			{ name = "Time", type = "number", default = 1.2, help = "Seconds the flight takes." },
+			{ name = "Charge", type = "number", default = 0, help = "Seconds someone must stand on it before it goes (0: at once, the moment they step on)." },
+			{ name = "ActiveFor", type = "number", default = 0, help = "Once charged, seconds it throws anyone who steps on (0: only those on it when it went)." },
+			{ name = "Cooldown", type = "number", default = 0, help = "Seconds it rests after throwing (0: never rests)." },
+			{ name = "Height", type = "number", help = "With no Curve1/Curve2: studs the arc rises over the higher end (a third of the distance, at least 8)." },
+			{ name = "LaunchSound", type = "string", help = "A sound asset id for the throw (the jump_pad sound otherwise)." },
+		},
+	},
+	{
 		name = "Trigger",
 		label = "Trigger (volume that runs code)",
 		help = "A box that does something while someone is in it: its Behavior's OnEnter / OnStay / OnLeave (server, and client for the player's own screen), and built in a hazard's hurt and a message. Invisible in play. Players by default; NPCs too with TriggerFor.",

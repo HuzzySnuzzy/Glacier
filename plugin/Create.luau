@@ -77,6 +77,62 @@ function Create.Trigger()
 	return true, nil, "Made a trigger in front of the camera -- its script is open. Size it to the area it covers."
 end
 
+-- A JUMP PAD 20 studs in front of the camera (GlacierModules/JumpPads):
+-- the pad, where it lands 40 studs on, and the two handles that bend the
+-- flight -- attachments to drag about; the debug view draws the arc.
+function Create.JumpPad()
+	local cam = workspace.CurrentCamera
+	local look = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 1e-3 then flat = Vector3.new(0, 0, -1) end
+	local at = cam and (cam.CFrame * CFrame.new(0, 0, -20)).Position or Vector3.new(0, 4, 0)
+	local made
+	local ok, err = History.Record("New jump pad", function()
+		local part = Instance.new("Part")
+		part.Name = "JumpPad"
+		part.Size = Vector3.new(6, 1, 6)
+		part.CFrame = CFrame.lookAt(at, at + flat.Unit)
+		part.Anchored = true
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(60, 220, 255)
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.Parent = parentFor()
+		CollectionService:AddTag(part, "JumpPad")
+		part:SetAttribute("Who", "Both")
+		part:SetAttribute("Time", 1.2)
+		part:SetAttribute("Charge", 0)
+		part:SetAttribute("ActiveFor", 0)
+		part:SetAttribute("Cooldown", 0)
+		local function point(name, offset)
+			local a = Instance.new("Attachment")
+			a.Name = name
+			a.Position = offset
+			a.Visible = true
+			a.Parent = part
+		end
+		-- (The pad's front is -Z: it throws you the way you were looking.)
+		point("Curve1", Vector3.new(0, 30, -8))
+		point("Curve2", Vector3.new(0, 30, -32))
+		point("Landing", Vector3.new(0, 0.5, -40))
+		local fx = Instance.new("ParticleEmitter")
+		fx.Name = "JumpPadFX"
+		fx.Enabled = false
+		fx.Rate = 40
+		fx.Speed = NumberRange.new(18, 26)
+		fx.Lifetime = NumberRange.new(0.5, 0.8)
+		fx.SpreadAngle = Vector2.new(8, 8)
+		fx.Size = NumberSequence.new(0.6, 0)
+		fx.EmissionDirection = Enum.NormalId.Top
+		fx.LightEmission = 1
+		fx.Parent = part
+		made = part
+	end)
+	if not ok then return false, err end
+	Selection:Set({ made })
+	return true, nil, "Made a jump pad in front of the camera. Drag its Landing, Curve1 and Curve2 attachments "
+		.. "to shape the flight (Debug view: Jump pads draws it); Who, Time, Charge, ActiveFor and Cooldown are in the Tag tab."
+end
+
 -- Each selected part or model: a sliding door, its width to one side,
 -- opened and closed with +use, and left as players leave it (SaveState).
 function Create.Door()

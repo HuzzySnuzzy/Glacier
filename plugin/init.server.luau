@@ -414,12 +414,16 @@ local function renderTag()
 
 	-- MAKERS: a trigger, and the selection made into a door or a lift.
 	local create = UI.Section(body, "CREATE", true)
-	UI.Label(create, "A trigger runs code while someone is in it (a hazard, a message). "
-		.. "Door and Lift make the selection a mover; a call button sends a selected mover.",
+	UI.Label(create, "A trigger runs code while someone is in it (a hazard, a message). A jump pad throws "
+		.. "whoever steps on it along an arc you shape. Door and Lift make the selection a mover; a call button sends a selected mover.",
 		{ dim = true, small = true })
 	local grid = UI.Grid(create, 120, 24)
 	UI.Button(grid, "New trigger", function()
 		report(Create.Trigger())
+		renderTagList()
+	end)
+	UI.Button(grid, "New jump pad", function()
+		report(Create.JumpPad())
 		renderTagList()
 	end)
 	UI.Button(grid, "Make door", function()

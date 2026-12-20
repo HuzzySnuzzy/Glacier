@@ -29,6 +29,7 @@ local MoveShapes = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wait
 local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
+local JumpPadRide = require(script.Parent:WaitForChild("JumpPadRide"))
 
 -- GRAVITY WHERE YOU ARE (a region's World_Gravity: 0.16 the Moon, 0 none),
 -- looked up a few times a second rather than every tick.
@@ -843,6 +844,34 @@ function Physics.Step(deltaTime)
 	local vel = State.velocity
 	local pos = body.Position
 
+	--------------------------------------------------------------
+	-- 0a. JUMP PAD  (Player/JumpPadRide, GlacierModules/JumpPads)
+	--------------------------------------------------------------
+	-- On a live pad: thrown along its curve, feet on it, whatever the keys
+	-- say, through nothing in the way (the map maker draws a clear arc).
+	-- At the end, a little of the flight carried into the landing, and the
+	-- landing never hurts.
+	if State.padFlight and (State.noclip or State.ufoFlying) then State.padFlight = nil end
+	JumpPadRide.Check(pos - Vector3.new(0, body.Size.Y / 2, 0))
+	if State.padFlight then
+		local feet, fly, done = JumpPadRide.Step()
+		if feet then
+			State.isGrounded = false
+			State.isJumping = false
+			State.onLadder = false
+			State.coyoteTimer = 0
+			State.fallSpeed = 0
+			State.lunge = nil
+			State.isDiving, State.diveHeld, State.diveRequested = false, false, false
+			if done then
+				State.padLanding = true
+				fly = Vector3.new(fly.X * 0.35, math.max(fly.Y, -20) * 0.25, fly.Z * 0.35)
+			end
+			Commit(body, feet + Vector3.new(0, body.Size.Y / 2, 0), fly, deltaTime)
+			return
+		end
+	end
+
 	-- A KNIFE LUNGE (Player/Knife): carried at what you lunge at, for a
 	-- moment, whatever the keys say.
 	local lunge = State.lunge
@@ -1341,6 +1370,11 @@ function Physics.Step(deltaTime)
 		-- counted at all.
 		local impact = math.max(-math.min(vel.Y, 0), State.fallSpeed or 0)
 		State.fallSpeed = 0
+		-- Off a jump pad (State.padLanding): a landing that never hurts.
+		if State.padLanding then
+			impact = math.min(impact, 0)
+			State.padLanding = nil
+		end
 		-- Stepping off the foot of a ladder (on it last tick: 5b has not run
 		-- yet) is not a fall. Climbing down at climb speed, it was a thud --
 		-- and while the ladder still held you it let go and took you back
