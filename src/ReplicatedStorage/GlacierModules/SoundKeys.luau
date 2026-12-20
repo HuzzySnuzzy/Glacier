@@ -38,7 +38,7 @@ SoundKeys.Defs = {
 	jump_pad     = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 1, range = 120 },
 	-- GEAR ON A BODY rattling on each step of a run (Player/GearJiggle): a
 	-- slung or holstered gun without its own holsterSound, a worn shield.
-	gear_rattle  = { ids = {"rbxasset://sounds/clickfast.wav"}, volume = 0.16, range = 30 },
+	gear_rattle  = { ids = {"rbxassetid://9113815240"}, volume = 0.16, range = 30 },
 	-- LADDER: one rung, a random one of these, every 0.35 s of climbing
 	-- (Player/Sounds), in place of steps -- as CS's ladder1-4.
 	ladder       = { ids = {
