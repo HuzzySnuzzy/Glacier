@@ -1699,6 +1699,7 @@ section("World")
 toggle("cl_weather_ground", "Ground fog", "Fog drifting along the floor when the weather brings it in (an ice round). The distance fog stays either way.", { keywords = "fog weather ground mist ice", advanced = true })
 slider("cl_weather_rain", "Rain", "How thick rain falls on your screen. 0 hides it (you still hear it); lower is lighter on a slow machine.", 0, 2, 0.1, times, { keywords = "weather rain downpour performance" })
 slider("cl_weather_lens", "Rain on the lens", "Drops that land on your view and run down it while you are out in the rain. 0 for none.", 0, 2, 0.1, times, { keywords = "weather rain drops screen water" })
+slider("cl_weather_wet", "Wet bodies and guns", "How wet people, your arms and your gun look out in the rain. 0 keeps them dry.", 0, 2, 0.1, times, { keywords = "weather rain wet shiny drip performance" })
 choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
 	{ label = "None", value = 0 },
 	{ label = "Normal", value = 1 },

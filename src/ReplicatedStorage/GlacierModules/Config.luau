@@ -942,6 +942,7 @@ Define("cl_holster_anims", true, FCVAR.CLIENT)      -- a body's gun swapped: sto
 Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)
 Define("cl_weather_rain", 1, FCVAR.CLIENT)          -- how thick rain falls on your screen, 0..2 (Player/Rain; 0 none, its sound stays)
 Define("cl_weather_lens", 1, FCVAR.CLIENT)          -- rain running down your lens, 0..2 (0 none)
+Define("cl_weather_wet", 1, FCVAR.CLIENT)           -- how wet bodies and guns look out in the rain, 0..2 (Player/Wetness)
 Define("r_rainlens_clear", 0.9, FCVAR.CLIENT)       -- how clear its glass drops are, 0..0.99
 Define("r_rainlens_bulge", 0.6, FCVAR.CLIENT)       -- how far they bulge: more bends the view more, 0.05..2
 -- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen

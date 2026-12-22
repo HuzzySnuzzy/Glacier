@@ -1,0 +1,223 @@
+-- tools/test_wetness.lua: bodies and guns wet in the rain (Player/Wetness),
+-- outside Roblox, on stand-ins for the few things of it that it uses. Run by
+-- tools/check_place.py; prints FAIL: lines.
+--
+--   lua5.1 tools/test_wetness.lua <repo root>
+
+local root = arg[1] or "."
+local fails = 0
+local function check(cond, what) if not cond then fails = fails + 1 print("FAIL: " .. what) end end
+
+-- STAND-INS ------------------------------------------------------------------
+math.clamp = function(v, a, b) return math.max(a, math.min(b, v)) end
+local V = {}
+V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end return V[k] end
+local function vec(x, y, z) return setmetatable({ X = x, Y = y, Z = z }, V) end
+V.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+V.__mul = function(a, k) return vec(a.X * k, a.Y * k, a.Z * k) end
+V.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
+Vector3 = { new = vec, zero = vec(0, 0, 0) }
+Vector2 = { zero = {} }
+local C = {}
+C.__index = C
+C.__eq = function(a, b) return a.R == b.R and a.G == b.G and a.B == b.B end
+Color3 = { new = function(r, g, b) return setmetatable({ R = r, G = g, B = b }, C) end }
+local function byte(c) local function q(v) return math.floor(v * 255 + 0.5) / 255 end return Color3.new(q(c.R), q(c.G), q(c.B)) end
+NumberRange = { new = function(...) return { ... } end }
+NumberSequence = NumberRange
+function typeof(v)
+	local m = getmetatable(v)
+	return m == V and "Vector3" or m == C and "Color3" or type(v)
+end
+Enum = setmetatable({}, { __index = function(t, k)
+	local e = setmetatable({ GetEnumItems = function() return { 1, 2, 3, 4, 5, 6 } end }, { __index = function(_, n) return k .. n end })
+	rawset(t, k, e)
+	return e
+end })
+
+local PROPS = {
+	Part = { Transparency = 0, LocalTransparencyModifier = 0, Reflectance = 0, Color = Color3.new(1, 1, 1), Size = vec(1, 1, 1), Position = vec(0, 5, 0) },
+	Shirt = { Color3 = Color3.new(1, 1, 1) },
+	SpecialMesh = { TextureId = "", VertexColor = vec(1, 1, 1) },
+	SurfaceAppearance = { Color = Color3.new(1, 1, 1) },
+	Texture = { Transparency = 0, LocalTransparencyModifier = 0 },
+	ParticleEmitter = { Rate = 20 },
+	Model = {}, Folder = {},
+}
+local IS = { Part = "BasePart", Texture = "Decal" }
+local I = {}
+local function make(class, name, parent, props)
+	local o = setmetatable({}, I)
+	rawset(o, "p", { ClassName = class, Name = name or class })
+	rawset(o, "kids", {})
+	rawset(o, "attrs", {})
+	for k, v in pairs(PROPS[class]) do o.p[k] = v end
+	for k, v in pairs(props or {}) do o[k] = v end
+	if parent then o.Parent = parent end
+	return o
+end
+local M = {}
+function M:IsA(c) return self.p.ClassName == c or IS[self.p.ClassName] == c end
+function M:GetChildren() local t = {} for i, k in ipairs(self.kids) do t[i] = k end return t end
+function M:GetDescendants()
+	local t = {}
+	for _, k in ipairs(self.kids) do t[#t + 1] = k for _, d in ipairs(k:GetDescendants()) do t[#t + 1] = d end end
+	return t
+end
+function M:FindFirstChild(n) for _, k in ipairs(self.kids) do if k.Name == n then return k end end end
+function M:FindFirstChildWhichIsA(c) for _, k in ipairs(self.kids) do if k:IsA(c) then return k end end end
+function M:GetAttribute(k) return self.attrs[k] end
+function M:SetAttribute(k, v) self.attrs[k] = v end
+function M:Destroy() self.Parent = nil end
+function M:Clone()
+	local c = make(self.p.ClassName, self.p.Name)
+	for k, v in pairs(self.p) do if k ~= "Parent" then c.p[k] = v end end
+	for k, v in pairs(self.attrs) do c.attrs[k] = v end
+	for _, k in ipairs(self.kids) do k:Clone().Parent = c end
+	return c
+end
+I.__index = function(o, k)
+	if M[k] then return M[k] end
+	local v = o.p[k]
+	if v == nil and k ~= "Parent" and k ~= "PrimaryPart" then error(k .. " is not a member of " .. o.p.ClassName) end
+	return v
+end
+I.__newindex = function(o, k, v)
+	if k == "Parent" then
+		local old = o.p.Parent
+		if old then for i, c in ipairs(old.kids) do if c == o then table.remove(old.kids, i) break end end end
+		if v then table.insert(v.kids, o) end
+	elseif k == "Color" and o.p.ClassName == "Part" then
+		v = byte(v)   -- a part keeps its colour in bytes
+	end
+	o.p[k] = v
+end
+Instance = { new = function(class) return make(class) end }
+
+local world, npcs, corpses = make("Folder", "Workspace"), make("Folder", "NPCs"), make("Folder", "Corpses")
+npcs.Parent, corpses.Parent = world, world
+rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0, 5, 0) } } }, { __index = world.p }))
+
+local clock, rain, dry = 0, 0, false
+os.clock = function() return clock end
+local Config, State = { cl_weather_wet = 1 }, {}
+local stubs = {
+	Config = Config, State = State,
+	Gunsmith = { IsGlass = function(p) return p.Transparency > 0.05 or p.Name == "Lens" end },
+	Rain = { Image = function(k) return "rbxassetid://" .. #k end, Amount = function() return rain end, Over = function() return dry and 0 or rain end },
+	Ragdoll = { Folder = function() return corpses end },
+}
+local function finder() return setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end }) end
+game = { GetService = function(_, n)
+	if n == "Workspace" then return world end
+	if n == "Players" then return { GetPlayers = function() return {} end } end
+	return { WaitForChild = finder }
+end }
+script = { Parent = finder() }
+require = function(n) return assert(stubs[n], "no stand-in for " .. tostring(n)) end
+
+local Wet = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/Wetness.luau"))()
+local function run(s) for _ = 1, math.ceil(s / 0.1) do clock = clock + 0.1 Wet.Update(0.1) end end
+
+-- A BODY WITH A GUN ------------------------------------------------------------
+local function body(at)
+	local hull = make("Part", "NPC1", npcs)
+	local p = make("Model", "Puppet", hull)
+	local head = make("Part", "Head", p, { Position = at, Color = Color3.new(0.8, 0.6, 0.5) })
+	make("Part", "Torso", p, { Color = Color3.new(0.31, 0.42, 0.17), Reflectance = 0.05 })
+	make("Part", "Left Arm", p)
+	make("Shirt", "Shirt", p, { Color3 = Color3.new(1, 0.9, 0.8) })
+	make("SpecialMesh", "Hair", make("Part", "Handle", p), { TextureId = "rbxassetid://1" })
+	local gun = make("Model", "Holding", p)
+	make("Part", "Receiver", gun, { Color = Color3.new(0.2, 0.2, 0.2), Size = vec(0.3, 0.4, 3) })
+	make("SurfaceAppearance", "Skin", make("Part", "Barrel", gun))
+	make("Part", "Lens", gun)
+	return p, hull, head
+end
+-- Everything about it, as one string, to compare.
+local function look(m)
+	local t = {}
+	for _, d in ipairs(m:GetDescendants()) do
+		local line = { d.Name, d.ClassName }
+		for _, k in ipairs({ "Color", "Color3", "VertexColor", "Reflectance" }) do
+			local v = d.p[k]
+			if v ~= nil then line[#line + 1] = type(v) == "number" and ("%.4f"):format(v) or ("%.4f %.4f %.4f"):format(v.R or v.X, v.G or v.Y, v.B or v.Z) end
+		end
+		for k in pairs(d.attrs) do line[#line + 1] = "@" .. k end
+		t[#t + 1] = table.concat(line, "|")
+	end
+	table.sort(t)
+	return table.concat(t, "\n")
+end
+local function count(m, name) local n = 0 for _, d in ipairs(m:GetDescendants()) do if d.Name == name then n = n + 1 end end return n end
+
+local p, hull, head = body(vec(3, 5, 0))
+local before = look(p)
+run(2)
+check(look(p) == before, "no rain changes nothing")
+
+rain = 1.6
+run(10)
+local torso, gun = p:FindFirstChild("Torso"), p:FindFirstChild("Holding")
+local recv = gun:FindFirstChild("Receiver")
+check(torso.Color.G < 0.36 and torso.Reflectance > 0.12, "a body out in the rain is darker and shinier")
+check(p:FindFirstChild("Shirt").Color3.R < 0.7, "its clothes darker still")
+check(recv.Color.R == 51 / 255 and recv.Reflectance > 0.18, "its gun shines and keeps its colour")
+check(gun:FindFirstChild("Lens").Reflectance == 0 and count(gun:FindFirstChild("Lens"), "GlacierWet") == 0, "a lens is left alone")
+check(count(p, "GlacierWet") > 0 and count(p, "GlacierWetSpray") == 3 and torso:FindFirstChild("GlacierWetDrip").Rate > 1, "beads, spray and drips")
+local soaked = look(p)
+run(20)
+check(look(p) == soaked, "soaked is as wet as it gets: nothing builds up")
+
+-- A corpse is a copy of it, wet: it dries to the look of the living, dry.
+local corpse = p:Clone()
+corpse.Name = "Puppet_Ragdoll"
+corpse.Parent = corpses
+-- Something recolours the torso while it is wet: that is its dry colour now.
+torso.Color = Color3.new(0, 0, 1)
+run(4)
+check(torso.Color.B < 0.9 and torso.Color.B > 0.7, "recoloured while wet: wet in its new colour")
+
+dry = true
+run(4)
+check(torso:FindFirstChild("GlacierWetSpray").Rate == 0 and torso:FindFirstChild("GlacierWetDrip").Rate > 0, "under a roof it drips and nothing bursts on it")
+run(45)
+check(torso.Color == Color3.new(0, 0, 1), "and dries to that colour")
+torso.Color = Color3.new(0.31, 0.42, 0.17)
+check(look(p) == before, "dry again under a roof, exactly as it was")
+check(look(corpse) == before, "a corpse of a wet body dries to its dry look")
+
+-- Out of sight: nothing left running on it. The rain over: dry.
+dry = false
+run(10)
+head.Position = vec(500, 5, 0)
+run(1)
+check(count(p, "GlacierWetSpray") + count(p, "GlacierWetDrip") + count(p, "GlacierWet") == 0, "nothing runs on one too far to see")
+rain = 0
+run(1)
+check(look(p) == before, "and it is dry once the rain is over")
+
+-- Switched off.
+head.Position, rain = vec(3, 5, 0), 1.6
+run(10)
+check(look(p) ~= before, "wet again")
+Config.cl_weather_wet = 0
+run(0.5)
+check(look(p) == before and look(corpse) == before, "cl_weather_wet 0 puts everything back")
+
+-- Your arms: beads that hide with the gun they are on.
+Config.cl_weather_wet = 1
+local vm = make("Model", "Viewmodel", world)
+make("Part", "Right Arm", vm)
+local mine = make("Part", "Handle", make("Model", "LocalWeapon", vm), { LocalTransparencyModifier = 1 })
+State.viewmodel = vm
+run(10)
+local bead, spray = mine:FindFirstChild("GlacierWet"), mine:FindFirstChild("GlacierWetSpray")
+check(bead and bead.LocalTransparencyModifier == 1, "beads hidden with a hidden gun")
+check(not spray or spray.Rate == 0, "nothing bursts on a hidden gun")
+mine.LocalTransparencyModifier = 0
+run(0.5)
+check(mine:FindFirstChild("GlacierWetSpray").Rate > 5, "and does once it is shown")
+
+print(fails == 0 and "wetness: ok" or (fails .. " failed"))
+os.exit(fails == 0 and 0 or 1)

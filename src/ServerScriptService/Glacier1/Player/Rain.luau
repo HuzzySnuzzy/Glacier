@@ -64,6 +64,7 @@ end
 
 local rng = Random.new()
 local running = false
+local falling = 0           -- how much, as last told
 local folder = nil
 local colour = Color3.new(1, 1, 1)
 
@@ -504,6 +505,7 @@ end
 -- Every frame: `amount` of it now (0 none), in `color`.
 function Rain.Update(dt, amount, color)
 	amount = tonumber(amount) or 0
+	falling = amount
 	local cam = Workspace.CurrentCamera
 	if amount <= 0.01 or not cam then
 		if running then stop() end
@@ -522,6 +524,17 @@ function Rain.Update(dt, amount, color)
 	if thick > 0.01 then stepSplashes(dt, cam, thick) end
 	stepLens(dt, cam, amount, overNow)
 	stepSound(amount)
+end
+
+-- One of RainImages' pictures as an id, or nil.
+Rain.Image = imageOf
+
+-- How much is falling now (0 none), and how much on `point`: none under a roof.
+function Rain.Amount() return running and falling or 0 end
+function Rain.Over(point)
+	if not running or falling <= 0.01 then return 0 end
+	local hit = skyHit(point.X, point.Z, point.Y)
+	return (not hit or hit.Y <= point.Y + 0.6) and falling or 0
 end
 
 -- Drops still on the lens after it: keep calling Update until they are gone.

@@ -4,6 +4,8 @@
                        a whole picture of them
     splash.png   512   a drop bursting: four frames, 2 x 2 (a flipbook)
     ripple.png   256   the ring it leaves on the ground
+    beads.png    512   water beaded on a body or a gun; tiles
+    drip.png      64   a drop falling off one
 
     python3 tools/make_rain_textures.py
 
@@ -36,9 +38,11 @@ def over(a, b):
     return 1 - (1 - a) * (1 - np.clip(b, 0, 1))
 
 
-def save(name, alpha):
+def save(name, alpha, shade=None):
     n = alpha.shape[0]
     out = np.full((n, n, 4), 255, np.uint8)
+    if shade is not None:
+        out[..., :3] = (np.clip(shade, 0, 1) * 255 + 0.5).astype(np.uint8)[..., None]
     out[..., 3] = (np.clip(alpha, 0, 1) * 255 + 0.5).astype(np.uint8)
     write_png(os.path.join(OUT, name + ".png"), n, n, [row.tobytes() for row in out])
     print("wrote", name + ".png", n)
@@ -96,8 +100,51 @@ def ripple():
             + 0.08 * (1 - step(0.7, 0.85, r))) * (1 - step(0.94, 1, r))
 
 
+def beads():
+    """Drops standing on a surface: faint, a dark foot, a lit edge, a glint.
+    Laid out round the edges, so it tiles."""
+    n = 512
+    A, S, placed = np.zeros((n, n)), np.full((n, n), 0.7), []
+    for _ in range(6000):
+        r = 2.2 + 15 * rng.random() ** 5
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        gap = lambda a, b: min(abs(a - b), n - abs(a - b))
+        if any(math.hypot(gap(x, a), gap(y, b)) < (r + c) * 1.15 for a, b, c in placed):
+            continue
+        placed.append((x, y, r))
+        if len(placed) >= 330:
+            break
+    ax = np.arange(n) + 0.5
+    for x, y, r in placed:
+        wob = [(rng.normal(0, 0.09) / k, k, rng.uniform(0, 6)) for k in range(2, 5)]
+        dx = ((ax - x + n / 2) % n - n / 2)[None, :] / r
+        dy = ((ax - y + n / 2) % n - n / 2)[:, None] / (r * 1.12)
+        near = (np.abs(dx) < 1.5) & (np.abs(dy) < 1.5)
+        dx, dy = np.broadcast_to(dx, (n, n))[near], np.broadcast_to(dy, (n, n))[near]
+        th = np.arctan2(dy, dx)
+        d = np.hypot(dx, dy) / (1 + sum(a * np.sin(k * th + p) for a, k, p in wob))
+        inside = 1 - step(0.86, 1.08, d)
+        glint = np.exp(-(((dx + 0.3) / 0.24) ** 2 + ((dy + 0.4) / 0.2) ** 2))
+        lit = step(0.25, 0.9, dy) * (1 - step(0.8, 1.0, d))
+        dark = step(0.5, 0.95, d) * step(-0.9, 0.4, -dy)
+        a = inside * np.clip(0.10 + 0.95 * glint + 0.5 * lit + 0.4 * dark, 0, 1)
+        A[near] = np.maximum(A[near], a)
+        S[near] = np.where(inside > 0.01, np.clip(0.55 + 0.6 * glint + 0.35 * lit - 0.5 * dark, 0.05, 1), S[near])
+    return A, S
+
+
+def drip():
+    X, Y = grid(64)
+    w = 0.1 + 0.26 * step(-0.9, 0.45, Y)
+    foot = np.hypot(X / 0.36, (Y - 0.45) / 0.36)
+    tail = (1 - step(0.5, 1.0, np.abs(X) / w)) * step(-0.9, 0.2, Y) * (Y < 0.45)
+    return np.maximum(tail * 0.75, (1 - step(0.75, 1.0, foot)) * 0.85)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("streaks", streaks())
     save("splash", splash())
     save("ripple", ripple())
+    save("beads", *beads())
+    save("drip", drip())

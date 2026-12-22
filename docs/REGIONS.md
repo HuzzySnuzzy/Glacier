@@ -153,7 +153,9 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, fog
   cling, join, run and dry (`GlacierModules/LensDrops`; `r_rainlens_clear`,
   `r_rainlens_bulge`; the bending needs a high graphics level). It is heard
   (SoundKeys' `rain_loop`, no id yet), duller
-  indoors. Its pictures are `assets/rain` (made by
+  indoors. Bodies and guns out in it get wet (`Player/Wetness`): darker,
+  shinier, beaded, dripping, and dry again under a roof (`cl_weather_wet`).
+  Its pictures are `assets/rain` (made by
   `tools/make_rain_textures.py`): upload them and paste the ids into
   `GlacierModules/RainImages`; one without an id isn't drawn. For each
   player: `cl_weather_rain`, `cl_weather_lens` (0-2, Options, Advanced,

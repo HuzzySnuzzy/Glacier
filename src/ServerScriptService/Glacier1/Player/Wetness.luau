@@ -1,0 +1,438 @@
+-- ModuleScript: Wetness
+-- Parent: Player
+--
+-- BODIES AND GUNS GET WET in the rain, on this screen: players, NPCs, your
+-- own arms and gun. Out under the open sky one soaks through in a few
+-- seconds; under a roof it drips, and dries over half a minute.
+--
+--   DARKER AND SHINIER: clothes, skin and gear darken; everything takes a
+--   sheen (Reflectance). A gun keeps its colour (it glows when hot, a camo
+--   may move) and takes more of the sheen.
+--   BEADS of water over your arms and gun and the bodies nearest you
+--   (RainImages.beads; none without its id).
+--   SPRAY where rain bursts on heads, shoulders and guns, and DRIPS off them.
+--
+-- WHAT IT WAS, dry, is kept on each thing as an attribute, so a copy of a wet
+-- one (a corpse, the arms' sleeves) knows it too, and dries to the right look;
+-- how wet a body is, as an attribute on it.
+-- Changed by something else meanwhile: that is its dry look now.
+--
+-- cl_weather_wet: how wet it looks, 0..2 (0 none).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
+local Config = require(Modules:WaitForChild("Config"))
+local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
+local State = require(script.Parent.State)
+local Rain = require(script.Parent:WaitForChild("Rain"))
+local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
+
+local Wetness = {}
+
+local EVERY = 0.2          -- seconds between steps
+local RELOOK = 3           -- seconds before a body is looked over again (new gear)
+local SOAK = 0.12          -- wetter a second, at rain amount 1
+local DRY = 1 / 30         -- drier a second under a roof
+local NEAR = 75            -- studs: bodies further off are left as they are
+local MOST = 24            -- bodies at once, the nearest
+local BEADS_NEAR = 24      -- studs, and
+local BEADS_MOST = 5       -- bodies, that get beads
+local BEAD_PARTS = { mine = 16, other = 8 }   -- the biggest parts of each that do
+local MARK = "GlacierWet"  -- the name of what this adds
+
+-- How much of each at fully wet.
+local SHINE = { body = 0.09, gun = 0.2 }
+local DARK = { body = 0.2, cloth = 0.32, gun = 0.12 }
+local TILE = { body = 1.1, gun = 0.55 }
+
+local FACES = Enum.NormalId:GetEnumItems()
+local bodies = {}          -- [model] = { wet, items = { [inst] = item }, ... }
+local stepAt, due = 0, 0
+
+--=====================================================================
+-- ONE THING'S LOOK
+--=====================================================================
+
+local function darker(v, k)
+	if typeof(v) == "Vector3" then return v * (1 - k) end
+	return Color3.new(v.R * (1 - k), v.G * (1 - k), v.B * (1 - k))
+end
+
+local function same(a, b)
+	if typeof(a) ~= typeof(b) then return false end
+	if type(a) == "number" then return math.abs(a - b) < 0.002 end
+	if typeof(a) == "Vector3" then return (a - b).Magnitude < 0.004 end
+	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.012
+end
+
+-- `prop` of `inst` at wetness `wet`; 0 puts the dry one back.
+local function wetten(item, inst, prop, wet, k)
+	local ok, now = pcall(function() return inst[prop] end)
+	if not ok or now == nil then return end
+	local key = "Dry" .. prop
+	local wrote = item[prop]
+	local dry = inst:GetAttribute(key)
+	if dry == nil or (wrote ~= nil and not same(now, wrote)) then
+		dry = now   -- first seen, or changed by something else
+	end
+	if wet <= 0 then
+		if now ~= dry then pcall(function() inst[prop] = dry end) end   -- exactly, not nearly
+		if inst:GetAttribute(key) ~= nil then inst:SetAttribute(key, nil) end
+		item[prop] = nil
+		return
+	end
+	if inst:GetAttribute(key) ~= dry then inst:SetAttribute(key, dry) end
+	local want = type(dry) == "number" and math.min(dry + k * wet, 1) or darker(dry, math.min(k * wet, 0.8))
+	if not same(now, want) then
+		if not pcall(function() inst[prop] = want end) then return end
+		now = inst[prop]
+	end
+	item[prop] = now
+end
+
+local function applyItem(inst, item, wet)
+	local gun = item.gun
+	if item.kind == "part" then
+		wetten(item, inst, "Reflectance", wet, gun and SHINE.gun or SHINE.body)
+		if not gun then wetten(item, inst, "Color", wet, DARK.body) end
+	elseif item.kind == "cloth" then
+		wetten(item, inst, "Color3", wet, DARK.cloth)
+	elseif item.kind == "mesh" then
+		if not gun then wetten(item, inst, "VertexColor", wet, DARK.body) end
+	elseif item.kind == "surface" then
+		wetten(item, inst, "Color", wet, gun and DARK.gun or DARK.body)
+	end
+end
+
+--=====================================================================
+-- A BODY'S PARTS
+--=====================================================================
+
+local function isGun(inst, root)
+	local node = inst.Parent
+	while node and node ~= root do
+		if node.Name == "LocalWeapon" or node.Name == "Holding" or node:GetAttribute("WeaponClass") ~= nil then return true end
+		node = node.Parent
+	end
+	return false
+end
+
+local function lookOver(model, rec)
+	rec.lookAt = os.clock()
+	rec.gun = model:FindFirstChild("LocalWeapon") or model:FindFirstChild("Holding")
+	local items = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		local kind = nil
+		if d:IsA("BasePart") then
+			-- (One already wet stays so: a barrel glowing hot looks like glass.)
+			if rec.items[d] or not Gunsmith.IsGlass(d) then kind = "part" end
+		elseif d:IsA("Shirt") or d:IsA("Pants") then
+			kind = "cloth"
+		elseif d:IsA("SpecialMesh") and d.TextureId ~= "" then
+			kind = "mesh"
+		elseif d:IsA("SurfaceAppearance") then
+			kind = "surface"
+		end
+		if kind then
+			local item = rec.items[d] or { kind = kind }
+			item.gun = isGun(d, model)
+			items[d] = item
+		end
+	end
+	rec.items = items
+	rec.shown = nil   -- all of it set again
+	rec.beadParts = nil
+end
+
+--=====================================================================
+-- BEADS, SPRAY, DRIPS
+--=====================================================================
+
+local function beadsOff(rec)
+	for part in pairs(rec.beads or {}) do
+		for _, t in ipairs(part:GetChildren()) do
+			if t.Name == MARK and t:IsA("Texture") then t:Destroy() end
+		end
+	end
+	rec.beads = nil
+end
+
+local function beadsOn(rec, wet)
+	local id = Rain.Image("beads")
+	if not id then return end
+	if not rec.beadParts then
+		local list = {}
+		for inst, item in pairs(rec.items) do
+			-- Not a hat or a hair mesh: a picture on it would be all seams.
+			local ok = item.kind == "part" and math.min(inst.Size.X, inst.Size.Y, inst.Size.Z) > 0.03
+				and (item.gun or inst:FindFirstChildWhichIsA("SpecialMesh") == nil or inst.Name == "Head")
+			if ok then table.insert(list, { part = inst, gun = item.gun, big = inst.Size.X * inst.Size.Y + inst.Size.Y * inst.Size.Z + inst.Size.X * inst.Size.Z }) end
+		end
+		table.sort(list, function(a, b) return a.big > b.big end)
+		rec.beadParts = list
+	end
+	rec.beads = rec.beads or {}
+	local clear = 1 - math.clamp(0.6 * wet, 0, 0.85)
+	for i = 1, math.min(#rec.beadParts, rec.mine and BEAD_PARTS.mine or BEAD_PARTS.other) do
+		local e = rec.beadParts[i]
+		local part = e.part
+		if part.Parent then
+			local had = false
+			for _, t in ipairs(part:GetChildren()) do
+				if t.Name == MARK and t:IsA("Texture") then
+					had = true
+					if math.abs(t.Transparency - clear) > 0.01 then t.Transparency = clear end
+				end
+			end
+			if not had then
+				local tile = e.gun and TILE.gun or TILE.body
+				for _, face in ipairs(FACES) do
+					local t = Instance.new("Texture")
+					t.Name = MARK
+					t.Texture = id
+					t.Face = face
+					t.StudsPerTileU, t.StudsPerTileV = tile, tile
+					t.ZIndex = 5   -- over a camo
+					t.Transparency = clear
+					t.LocalTransparencyModifier = part.LocalTransparencyModifier   -- hidden with it
+					t.Parent = part
+				end
+			end
+			rec.beads[part] = true
+		end
+	end
+end
+
+local function emitter(part, name, texture, small)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Texture = texture
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.LightInfluence = 0.85
+	e.Rate = 0
+	if name == MARK .. "Spray" then
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+		e.Speed = NumberRange.new(0.4)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Lifetime = NumberRange.new(0.1, 0.17)
+		e.Size = NumberSequence.new(small and 0.13 or 0.42)
+		e.Transparency = NumberSequence.new(0.4, 0.8)
+	else
+		e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+		e.EmissionDirection = Enum.NormalId.Bottom
+		e.Speed = NumberRange.new(0)
+		e.SpreadAngle = Vector2.zero
+		e.Acceleration = Vector3.new(0, -46, 0)
+		e.Lifetime = NumberRange.new(0.35, 0.5)
+		e.Size = NumberSequence.new(small and 0.06 or 0.14)
+		e.Transparency = NumberSequence.new(0.25, 0.6)
+	end
+	e.Parent = part
+	return e
+end
+
+local function rateOf(part, name, image, small, rate)
+	local e = part:FindFirstChild(name)
+	if not e then
+		local id = rate > 0 and Rain.Image(image)
+		if not id then return end
+		e = emitter(part, name, id, small)
+	end
+	if part.LocalTransparencyModifier > 0.5 then rate = 0 end   -- hidden: nothing off it either
+	if math.abs(e.Rate - rate) > 0.2 or rate == 0 then e.Rate = rate end
+end
+
+-- The gun's biggest part, for what comes off it.
+local function gunPart(rec)
+	local g = rec.gunPart
+	if g and g.Parent and rec.gunOf == rec.gun then return g end
+	rec.gunOf, rec.gunPart = rec.gun, nil
+	local most = 0
+	for inst, item in pairs(rec.items) do
+		if item.gun and item.kind == "part" and inst.Size.Magnitude > most then
+			most, rec.gunPart = inst.Size.Magnitude, inst
+		end
+	end
+	return rec.gunPart
+end
+
+local function offIt(model, rec, amount, wet)
+	local mine = rec.mine
+	local function spray(part, rate, small)
+		if part and part:IsA("BasePart") then rateOf(part, MARK .. "Spray", "splash", small, rate * amount) end
+	end
+	local function drip(part, rate, small)
+		if part and part:IsA("BasePart") then
+			rateOf(part, MARK .. "Drip", "drip", small, wet > 0.25 and rate * wet or 0)
+		end
+	end
+	if not mine then
+		spray(model:FindFirstChild("Head"), 9)
+		spray(model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso"), 14)
+		drip(model:FindFirstChild("Left Arm") or model:FindFirstChild("LeftLowerArm"), 3)
+		drip(model:FindFirstChild("Right Arm") or model:FindFirstChild("RightLowerArm"), 3)
+		drip(model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso"), 4)
+	end
+	local g = gunPart(rec)
+	if g then
+		spray(g, mine and 11 or 5, true)
+		drip(g, mine and 4 or 2, true)
+	end
+end
+
+-- Nothing coming off it, no beads: too far to see, or gone dry.
+local function quiet(rec)
+	beadsOff(rec)
+	for inst in pairs(rec.items) do
+		for _, name in ipairs({ MARK .. "Spray", MARK .. "Drip" }) do
+			local e = inst:FindFirstChild(name)
+			if e then e:Destroy() end
+		end
+	end
+end
+
+-- What a copy of a wet body came with: made afresh if it is wanted.
+local function clean(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if (d.Name == MARK and d:IsA("Texture"))
+			or ((d.Name == MARK .. "Spray" or d.Name == MARK .. "Drip") and d:IsA("ParticleEmitter")) then
+			d:Destroy()
+		end
+	end
+end
+
+local function dryOff(model, rec)
+	quiet(rec)
+	for inst, item in pairs(rec.items) do
+		if inst.Parent then
+			applyItem(inst, item, 0)
+		end
+	end
+	model:SetAttribute(MARK, nil)
+end
+
+--=====================================================================
+-- EVERYONE
+--=====================================================================
+
+-- { { model, at, mine } }: your arms and gun, every body near, nearest first.
+local function everyone(cam)
+	local eye, list = cam.CFrame.Position, {}
+	local vm = State.viewmodel
+	if vm and vm.Parent and not State.isThirdPerson then
+		table.insert(list, { model = vm, at = eye, d = -1, mine = true })
+	end
+	local function add(puppet)
+		if not (puppet and puppet:IsA("Model")) then return end
+		local at = puppet:FindFirstChild("Head") or puppet.PrimaryPart
+		if not (at and at:IsA("BasePart")) then return end
+		local d = (at.Position - eye).Magnitude
+		if d < NEAR then table.insert(list, { model = puppet, at = at.Position, d = d }) end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local body = Workspace:FindFirstChild(p.UserId .. "RawBody")
+		add(body and body:FindFirstChild("Puppet"))
+	end
+	local npcs = Workspace:FindFirstChild("NPCs")
+	if npcs then
+		for _, body in ipairs(npcs:GetChildren()) do add(body:FindFirstChild("Puppet")) end
+	end
+	for _, corpse in ipairs(Ragdoll.Folder():GetChildren()) do add(corpse) end
+	table.sort(list, function(a, b) return a.d < b.d end)
+	return list
+end
+
+local function step(dt, scale)
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local beaded, seen = 0, {}
+	for i, who in ipairs(everyone(cam)) do
+		if i > MOST then break end
+		seen[who.model] = true
+		local rec = bodies[who.model]
+		local amount = Rain.Over(who.at)
+		local was = not rec and who.model:GetAttribute(MARK)
+		if not rec and (amount > 0 or was) then
+			rec = { wet = tonumber(was) or 0, items = {}, mine = who.mine }
+			-- Your arms and your body are one as far as rain goes.
+			local other = who.mine and State.playerPuppet and bodies[State.playerPuppet]
+			if other then rec.wet = other.wet end
+			if was then clean(who.model) end
+			bodies[who.model] = rec
+		end
+		if rec then
+			if amount > 0 then
+				rec.wet = math.min(rec.wet + SOAK * amount * dt, 1)
+			else
+				rec.wet = math.max(rec.wet - DRY * dt, 0)
+			end
+			if rec.wet <= 0 and amount <= 0 then
+				dryOff(who.model, rec)
+				bodies[who.model] = nil
+			else
+				local gun = who.model:FindFirstChild("LocalWeapon") or who.model:FindFirstChild("Holding")
+				if not rec.lookAt or os.clock() - rec.lookAt > RELOOK or gun ~= rec.gun then lookOver(who.model, rec) end
+				-- In steps too small to see, so most steps set nothing.
+				local look = math.floor(rec.wet * scale * 25 + 0.5) / 25
+				if look ~= rec.shown then
+					rec.shown = look
+					who.model:SetAttribute(MARK, rec.wet)
+					for inst, item in pairs(rec.items) do
+						if inst.Parent then applyItem(inst, item, look) end
+					end
+				end
+				if look > 0.05 and (who.mine or (who.d < BEADS_NEAR and beaded < BEADS_MOST)) then
+					if not who.mine then beaded = beaded + 1 end
+					beadsOn(rec, look)
+				elseif rec.beads then
+					beadsOff(rec)
+				end
+				offIt(who.model, rec, amount * math.min(scale, 1), math.min(look, 1))
+			end
+		end
+	end
+	for model, rec in pairs(bodies) do
+		if not model.Parent then
+			bodies[model] = nil
+		elseif not seen[model] then
+			-- Too far off to see: nothing off it, and dry once the rain is over.
+			if Rain.Amount() <= 0 then
+				dryOff(model, rec)
+				bodies[model] = nil
+			elseif not rec.quiet then
+				quiet(rec)
+				rec.quiet = true
+			end
+		else
+			rec.quiet = nil
+		end
+	end
+end
+
+-- Every frame, after the weather's.
+function Wetness.Update(dt)
+	local scale = math.clamp(tonumber(Config.cl_weather_wet) or 1, 0, 2)
+	if scale <= 0 or (next(bodies) == nil and Rain.Amount() <= 0) then
+		if next(bodies) ~= nil then
+			for model, rec in pairs(bodies) do
+				if model.Parent then dryOff(model, rec) end
+			end
+			bodies = {}
+		end
+		return
+	end
+	due = due + dt
+	local now = os.clock()
+	if now - stepAt < EVERY then return end
+	stepAt = now
+	step(math.min(due, 1), scale)
+	due = 0
+end
+
+return Wetness

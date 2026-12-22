@@ -1,7 +1,7 @@
 -- ModuleScript: RainImages
 -- Parent: ReplicatedStorage
 --
--- THE PICTURES rain is drawn with (Player/Rain).
+-- THE PICTURES rain is drawn with (Player/Rain, Player/Wetness).
 --
 -- The PNGs are in the repo, in assets/rain (tools/make_rain_textures.py
 -- draws them). Upload them in Studio -- View > Asset Manager > Bulk Import,
@@ -13,4 +13,6 @@ return {
 	streaks = 76233776669996,   -- streaks.png  falling drops
 	splash  = 71332451878192,   -- splash.png   a drop bursting on the ground (2 x 2 frames)
 	ripple  = 96003791140476,   -- ripple.png   the ring it leaves
+	beads   = 0,                -- beads.png    water beaded on bodies and guns (tiles)
+	drip    = 0,                -- drip.png     a drop falling off them
 }
