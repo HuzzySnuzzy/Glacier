@@ -14,20 +14,24 @@
 --     1, still worth having on 10 (6-9 headshots);
 --   the crate's (Negev, Flintlock, Hellock, Railgun): carry you, and go
 --     through a line of them (collateral);
+--   the Trench Gun: 50 a pellet, 8 pellets (the module's, weapons_balance_2):
+--     one shell on round 1, two on 5, three on 10, close in;
+--   the RPG-7: 1,200 for a direct hit, the blast on top;
 --   the starting knife (Bayonet): kills outright on round 1, two on 2;
 --   reserves as Zombies has them: many magazines, bought back at a wall.
 
 return {
-	["Glacier1_Base_Pack/ak47"] = { damage = 45, maxReserve = 270 },
+	["Glacier1_Base_Pack/ak47"] = { damage = 52, maxReserve = 270 },
 	["Glacier1_Base_Pack/Bayonet"] = { meleeDamage = 150 },
 	["Glacier1_Base_Pack/flintlock"] = { damage = 400, maxReserve = 40, collateral = 3 },
 	["Glacier1_Base_Pack/glock"] = { damage = 28, maxReserve = 180 },
 	["Glacier1_Base_Pack/hellock"] = { damage = 1200, maxReserve = 60, collateral = 5 },
 	["Glacier1_Base_Pack/M-14"] = { damage = 110, maxReserve = 120, collateral = 2 },
+	["Glacier1_Base_Pack/M1897_Trench_Gun"] = { damage = 50, maxReserve = 56, penetration = 5, collateral = 2 },
 	["Glacier1_Base_Pack/M1911"] = { damage = 30, maxReserve = 80 },
 	["Glacier1_Base_Pack/M4A1"] = { damage = 42, maxReserve = 270 },
-	["Glacier1_Base_Pack/negev"] = { damage = 50, maxReserve = 600 },
-	["Glacier1_Base_Pack/Railgun"] = { damage = 2500, maxReserve = 30, collateral = 8 },
-	["Glacier1_Base_Pack/RPG-7"] = { maxReserve = 20 },
+	["Glacier1_Base_Pack/negev"] = { damage = 55, maxReserve = 600 },
+	["Glacier1_Base_Pack/Railgun"] = { damage = 2500, maxReserve = 30, reloadTime = 1, penetration = 100, collateral = 8 },
+	["Glacier1_Base_Pack/RPG-7"] = { damage = 1200, maxReserve = 20 },
 	["Glacier1_Base_Pack/USP"] = { damage = 40, maxReserve = 108 },
 }

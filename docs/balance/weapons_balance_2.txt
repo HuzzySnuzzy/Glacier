@@ -1,0 +1,39 @@
+--[==[
+GLACIER WEAPON BALANCE 2
+For PvP. Paste over ServerStorage.GlacierWeaponBalance (Dev Tools > Weapons >
+Balance, "Weapon modules (every mode)"), Check, then Apply. Do this one
+BEFORE zombies_balance_2: that sheet keeps only what differs from these.
+Weapons and fields not listed stay as they are.
+
+What changed and why (health 100):
+- armorRatio: Health caps it at 1, so everything from the USP's 1.01 to the
+  Negev's 1.75 ignored armour altogether. They are now real shares. Players
+  without armour notice nothing.
+- Trench Gun: had no pellets, so it was one 90-damage slug. Now 8 of 15:
+  7 on the body kill up close, two shots by mid range.
+- Hellock: three one-shot kills in a second from a pistol slot. Now two to
+  the body, one to the head.
+- Flintlock: still kills with one body shot, out to ~86 studs, not ~115.
+- Negev: killed faster than the AK (0.15s to 0.2s). 4 to kill now (0.23s).
+- M1911: the USP beat it at everything. It now keeps its 3 to kill to ~170
+  studs, where the USP needs 4 past ~110.
+- Glock: a little faster; it was the slowest pistol to kill.
+- Railgun: slower to reload, 6 spare, and no longer kills through any wall.
+- Knife is the quick one, Bayonet the heavy one: it was better at everything.
+- AK-47, M4A1, M-14, USP: only their armour. RPG-7 and Non: as they were.
+
+Glacier1_Base_Pack/ak47: armorRatio=0.78
+Glacier1_Base_Pack/Bayonet: equipTime=0.7 maxPlayerSpeed=21.82
+Glacier1_Base_Pack/flintlock: damage=150
+Glacier1_Base_Pack/glock: fireRate=450 armorRatio=0.47
+Glacier1_Base_Pack/hellock: damage=75
+Glacier1_Base_Pack/Knife: fireRate=150
+Glacier1_Base_Pack/M-14: armorRatio=0.8
+Glacier1_Base_Pack/M1897_Trench_Gun: damage=15 pellets=8 pelletSpread=3.5 armorRatio=0.5 accuracy.base=0.008
+Glacier1_Base_Pack/M1911: damage=40 fireRate=330 armorRatio=0.5
+Glacier1_Base_Pack/M4A1: armorRatio=0.7
+Glacier1_Base_Pack/negev: damage=30 armorRatio=0.8
+Glacier1_Base_Pack/Railgun: maxReserve=6 reloadTime=2 penetration=25
+Glacier1_Base_Pack/USP: armorRatio=0.5
+]==]
+return nil

@@ -1,0 +1,27 @@
+--[==[
+MODE Zombies -- Zombies' own numbers, used only while it runs.
+
+ZOMBIES WEAPON BALANCE 2. Apply weapons_balance_2 FIRST. Then pick Zombies in
+Dev Tools > Weapons > Balance, paste this over
+ServerStorage.GlacierWeaponBalance_Zombies, Check, Apply. (The repo's
+Gamemodes/Zombies/Balance already has it: with Rojo, there is no need.)
+Weapons and fields not listed keep the Zombies numbers they had.
+
+What changed and why (health 150, 550, ~1,035, ~2,700 on rounds 1, 5, 10, 20):
+- Trench Gun: had no Zombies numbers (28 spare, one slug). 8 pellets of 50,
+  each through up to 2 bodies: one shell on round 1, two on 5, three on 10.
+- AK-47: the M4A1 did more damage a second for less money. The AK leads now.
+- Negev: a little more, for the slowest gun and the dearest on the wall.
+- RPG-7: a direct hit did 30. Now 1,200: one kill through round 11. Its
+  blast (140) is not on this sheet.
+- Railgun: reload and penetration kept as Zombies had them.
+- The rest: as they were. (The Glock and M1911 fire faster, from
+  weapons_balance_2.)
+
+Glacier1_Base_Pack/ak47: damage=52
+Glacier1_Base_Pack/M1897_Trench_Gun: damage=50 maxReserve=56 penetration=5 collateral=2
+Glacier1_Base_Pack/negev: damage=55
+Glacier1_Base_Pack/Railgun: reloadTime=1 penetration=100
+Glacier1_Base_Pack/RPG-7: damage=1200
+]==]
+return nil

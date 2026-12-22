@@ -1431,7 +1431,8 @@ outright on round 1. An upgraded gun gets its gun's numbers here times
 what the Upgrader gives it. Edit it in Dev Tools > Weapons > Balance with
 **Zombies only** picked (the module's comment has the reasoning), or by hand.
 `docs/balance/zombies_balance_1.txt` lists every base-pack weapon as
-Zombies has it, with hits to kill a zombie on rounds 1, 5, 10 and 20.
+Zombies had it at first, with hits to kill a zombie on rounds 1, 5, 10 and
+20; `zombies_balance_2.txt` is what has changed since, and why.
 
 ## Cheats
 
