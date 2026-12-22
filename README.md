@@ -483,7 +483,8 @@ a streak and lens flares, the moon with a soft glow. Each shows where
 Lighting puts it while it is up, fades at the horizon and through haze and
 cloud, and is hidden by whatever is in the way (`r_sun_flare`,
 `r_sun_scale`, `r_moon_scale`). **Lens dirt** (`r_lensdirt`,
-`r_lensdirt_scale`) is specks, blotches and smears on the lens that stay
+`r_lensdirt_scale`) is dust, smudges, scratches and dried droplets on the lens (one picture,
+`dirt.png`, drawn by `tools/make_lensdirt_texture.py`; no picture set, no dirt) that stay
 invisible until a bright light or the sun is in view. Then the ones near it
 light up in its colour, so the dirt follows the light across the screen.
 

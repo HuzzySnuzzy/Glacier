@@ -37,7 +37,8 @@
 -- hidden by whatever is in the way (r_sun_flare; r_sun_scale, r_moon_scale).
 -- The moon only glows, softly.
 --
--- LENS DIRT (r_lensdirt): specks and smears on the lens, invisible until a
+-- LENS DIRT (r_lensdirt): dust, smudges, scratches and dried droplets on the
+-- lens (the picture FlareImages.dirt; none set, no dirt), invisible until a
 -- bright light is in view -- then the ones near it light up in its colour,
 -- brighter the nearer and the brighter it is, so the dirt follows the light
 -- across the screen.
@@ -684,13 +685,16 @@ end
 --=====================================================================
 -- LENS DIRT
 --=====================================================================
--- Specks, blotches and a few smears, laid out once (the same every time:
--- seeded), each a soft disc. Lit per frame by the lights drawn this frame.
+-- Pictures of real grime -- dust, smudges, scratches, dried droplets, the
+-- four quarters of FlareImages.dirt -- overlapped across the screen, laid out
+-- once (the same every time: seeded). Lit per frame by the lights drawn this
+-- frame, each picture by how near they are to it. No picture set: no dirt.
 
 local DIRT_SEED = 7413
--- (dirt: { root, spots = { { s, x, y, size, aspect, turn, weight } } }, up top.)
+local DIRT_CELL = 512   -- a quarter of the sheet, pixels
+-- (dirt: { root, spots = { { inst, x, y, size, turn, weight } } }, up top.)
 
-local function buildDirt()
+local function buildDirt(id)
 	if dirt then dirt.root:Destroy() end
 	local root = Instance.new("Frame")
 	root.Name = "LensDirt"
@@ -700,14 +704,27 @@ local function buildDirt()
 	root.Parent = gui
 	local rng = Random.new(DIRT_SEED)
 	local spots = {}
-	local function spot(size, aspect, weight)
-		local s = sprite(root, "glow", 6)
-		table.insert(spots, { s = s, x = rng:NextNumber(0.03, 0.97), y = rng:NextNumber(0.04, 0.96),
-			size = size, aspect = aspect, turn = rng:NextNumber(0, 180), weight = weight })
+	-- `count` of a kind, spread evenly: a column each, up and down by turns.
+	local function lay(cellX, cellY, count, small, big, weight)
+		for i = 1, count do
+			local img = Instance.new("ImageLabel")
+			img.AnchorPoint = Vector2.new(0.5, 0.5)
+			img.BackgroundTransparency = 1
+			img.Image = id
+			img.ImageRectOffset = Vector2.new(cellX * DIRT_CELL, cellY * DIRT_CELL)
+			img.ImageRectSize = Vector2.new(DIRT_CELL, DIRT_CELL)
+			img.ImageTransparency = 1
+			img.ZIndex = 6
+			img.Parent = root
+			table.insert(spots, { inst = img, x = (i - 0.5 + rng:NextNumber(-0.4, 0.4)) / count,
+				y = ((i * 0.618) % 1) * 0.9 + 0.05 + rng:NextNumber(-0.06, 0.06),
+				size = rng:NextNumber(small, big), turn = rng:NextNumber(0, 360), weight = weight })
+		end
 	end
-	for _ = 1, 10 do spot(rng:NextNumber(0.10, 0.24), rng:NextNumber(0.8, 1.3), 0.5) end   -- blotches
-	for _ = 1, 4 do spot(rng:NextNumber(0.14, 0.30), rng:NextNumber(2.5, 4.5), 0.35) end   -- smears
-	for _ = 1, 34 do spot(rng:NextNumber(0.012, 0.035), 1, 1.0) end                        -- specks
+	lay(1, 0, 8, 0.65, 1.0, 0.8)     -- smudges, under the rest
+	lay(0, 0, 18, 0.45, 0.75, 1.0)   -- dust
+	lay(1, 1, 7, 0.35, 0.55, 0.7)    -- dried droplets
+	lay(0, 1, 7, 0.55, 0.9, 0.8)     -- scratches
 	dirt = { root = root, spots = spots }
 	dirtView = nil
 end
@@ -718,12 +735,15 @@ end
 
 -- lights: { screen = Vector2, amount = number, color = Color3 }
 local function drawDirt(view, lights)
-	if not (dirt and dirt.root.Parent) then buildDirt() end
+	local id = imageOf("dirt")
+	if not id then return hideDirt() end
+	if not (dirt and dirt.root.Parent) then buildDirt(id) end
 	if dirtView ~= view then
 		dirtView = view
 		for _, d in ipairs(dirt.spots) do
-			local h = view.Y * d.size
-			place(d.s, d.x * view.X, d.y * view.Y, h * d.aspect, h, d.turn)
+			d.inst.Position = UDim2.fromOffset(d.x * view.X, d.y * view.Y)
+			d.inst.Size = UDim2.fromOffset(view.Y * d.size, view.Y * d.size)
+			d.inst.Rotation = d.turn
 		end
 	end
 	local scale = math.max(Config.r_lensdirt_scale or 0.6, 0)
@@ -739,12 +759,14 @@ local function drawDirt(view, lights)
 			g += l.color.G * k
 			b += l.color.B * k
 		end
-		local opacity = math.clamp(lit * 0.22 * d.weight * scale, 0, 0.35)
+		local opacity = math.clamp(lit * 0.55 * d.weight * scale, 0, 0.6)
 		if opacity > 0.004 then
 			any = true
-			d.s.paint(Color3.new(r / lit, g / lit, b / lit):Lerp(WHITE, 0.35), opacity)
+			d.inst.ImageColor3 = Color3.new(r / lit, g / lit, b / lit):Lerp(WHITE, 0.35)
+			d.inst.ImageTransparency = 1 - opacity
+			d.inst.Visible = true
 		else
-			d.s.paint(WHITE, 0)
+			d.inst.Visible = false
 		end
 	end
 	dirt.root.Visible = any

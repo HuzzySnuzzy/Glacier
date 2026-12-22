@@ -10,7 +10,8 @@
 --
 -- One left empty is drawn from plain shapes instead (soft discs, rings,
 -- tapered bars), which works everywhere but looks plainer. So set them all
--- for the real look; any one on its own still works.
+-- for the real look; any one on its own still works. (Not the dirt: it is
+-- drawn with its picture or not at all.)
 --
 -- They are white on transparency: each is tinted the light's colour as it
 -- is drawn. Your own pictures work as long as they are made the same way
@@ -24,4 +25,6 @@ return {
 	hex    = 100099190550334,   -- hex.png     ghosts in the shape of the lens's iris
 	disc   = 130077417784908,   -- disc.png    soft round ghosts
 	halo   = 88722833641998,    -- halo.png    the rainbow ring round the middle of the screen
+	dirt   = 0,                 -- dirt.png    grime on the lens: a sheet of four (tools/make_lensdirt_texture.py).
+	                            --             Left at 0 there is no lens dirt: plain shapes do not pass for it
 }
