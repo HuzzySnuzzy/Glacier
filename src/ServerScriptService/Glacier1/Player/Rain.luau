@@ -30,6 +30,7 @@ local Water = require(Modules:WaitForChild("Water"))
 local Rain = {}
 
 local SPEED = 88            -- studs a second it falls
+local SPREAD = 0.08         -- faster or slower by this share, drop to drop
 local SLANT = 0.06          -- radians off straight down
 local SKY = 220             -- studs over the camera the sky is looked for from
 local CELLS_A_FRAME = 8     -- cells looked at each frame, at most
@@ -122,7 +123,7 @@ local function newDrop(def)
 	e.Texture = imageOf("streaks")
 	e.Size = NumberSequence.new(def.size)
 	e.Transparency = NumberSequence.new(def.clear)
-	e.Speed = NumberRange.new(SPEED * 0.92, SPEED * 1.08)
+	e.Speed = NumberRange.new(SPEED * (1 - SPREAD), SPEED * (1 + SPREAD))
 	e.SpreadAngle = Vector2.zero
 	e.EmissionDirection = Enum.NormalId.Bottom
 	e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
@@ -148,21 +149,39 @@ local function placeCell(layer, cell, camY, rate)
 	end
 	-- Started upwind, so it lands on its own cell.
 	cell.drop.part.CFrame = CFrame.new(cell.x - math.tan(SLANT) * fall, top, cell.z) * CFrame.Angles(0, 0, SLANT)
-	-- Gone as the picture's foot goes in, not once all of it is through.
-	cell.drop.emitter.Lifetime = NumberRange.new(math.clamp((fall - def.size * 0.3) / SPEED, 0.05, 1.6))
+	-- A roof with room under it: gone before the foot of even the fastest
+	-- picture reaches it, or it hangs through the ceiling. Solid ground hides
+	-- the foot, so there it may sink in a little.
+	local life = (fall - def.size * 0.3) / SPEED
+	if cell.hollow then life = (fall - def.size * 0.5 - 0.2) / (SPEED * (1 + SPREAD)) end
+	if life <= 0.03 then
+		cell.drop.emitter.Rate = 0
+		return
+	end
+	cell.drop.emitter.Lifetime = NumberRange.new(math.min(life, 1.6))
 	cell.drop.emitter.Rate = rate
 end
 
--- The highest of its middle and corners, a little past its edges: beside a
--- wall it lands on the roof rather than leak into the room.
+-- Whether there is room (a room, a shed) under the surface at `at`.
+local function hollowUnder(at)
+	local hit = Workspace:Raycast(at - Vector3.new(0, 0.05, 0), Vector3.new(0, -60, 0), params)
+	return hit ~= nil and at.Y - hit.Position.Y > 2
+end
+
+-- The highest of nine points over it and past its edges, by half a picture
+-- and the slant: beside a wall it lands on the roof rather than leak in.
 local function lookAt(layer, cell, camY)
-	local r = layer.def.cell / 2 + layer.def.size * 0.35
-	local high = nil
-	for _, o in ipairs({ { 0, 0 }, { r, r }, { r, -r }, { -r, r }, { -r, -r } }) do
-		local at = skyHit(cell.x + o[1], cell.z + o[2], camY)
-		if at and (not high or at.Y > high) then high = at.Y end
+	local r = layer.def.cell / 2 + layer.def.size * 0.5 + 0.8
+	local high, hollow = nil, false
+	for i = -1, 1 do
+		for j = -1, 1 do
+			local at = skyHit(cell.x + i * r, cell.z + j * r, camY)
+			if at and (not high or at.Y > high + 0.01) then
+				high, hollow = at.Y, hollowUnder(at)
+			end
+		end
 	end
-	cell.y, cell.at = high, os.clock()
+	cell.y, cell.hollow, cell.at = high, hollow, os.clock()
 end
 
 local function retire(layer, cell)
