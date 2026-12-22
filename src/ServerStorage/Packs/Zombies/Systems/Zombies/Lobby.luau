@@ -22,6 +22,8 @@
 --
 -- Up and down (arrows, the D-pad or the stick) choose; Enter, A or a click
 -- picks; Backspace or B goes back. On a rule, left and right step its value.
+-- CUSTOM RULES opens on its categories (each rule's `group`, from the
+-- server), a page each, with how many on it the host has changed.
 -- Everyone sees the same lobby; only the host and admins change anything --
 -- each change asks the server (the ZombiesLobby remote), which checks who
 -- is asking and sends everyone the new contents. Once the game starts it
@@ -69,6 +71,8 @@ do
 end
 
 local ROW_H = 46
+local ROW_GAP = 2
+local LIST_Y = 226
 local LIST_W = 470
 
 -- THE GUNSMITH, dressed as the lobby (Glacier.OpenGunsmith's theme): its
@@ -223,11 +227,28 @@ function Lobby.Start(ctx)
 	heading.MouseLeave:Connect(function() heading.TextColor3 = IDLE end)
 
 	-- ---- the list ----
-	local list = make("Frame", root, {
-		Position = UDim2.fromOffset(44, 226), Size = UDim2.fromOffset(LIST_W + 16, 520),
-		BackgroundTransparency = 1,
+	-- As many lines as there is room for above the description; a longer
+	-- page (the Mystery Crate, with a line for each gun) scrolls, by the
+	-- wheel, a finger, or the cursor going past the end of it.
+	local list = make("ScrollingFrame", root, {
+		Position = UDim2.fromOffset(44, LIST_Y), Size = UDim2.fromOffset(LIST_W + 16, 8 * (ROW_H + ROW_GAP)),
+		BackgroundTransparency = 1, BorderSizePixel = 0, Selectable = false,
+		CanvasSize = UDim2.fromOffset(0, 0), ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 5, ScrollBarImageColor3 = ACCENT, ScrollBarImageTransparency = 0.3,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
 	})
-	make("UIListLayout", list, { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder })
+	make("UIListLayout", list, { Padding = UDim.new(0, ROW_GAP), SortOrder = Enum.SortOrder.LayoutOrder })
+	local function fitList()
+		local scale = rootScale.Scale
+		local descTop = gui.AbsoluteSize.Y - 142 -- the description's (below), which is not scaled
+		local room = (descTop - root.Position.Y.Offset) / scale - LIST_Y - 8
+		local fits = math.clamp(math.floor(room / (ROW_H + ROW_GAP)), 8, 16)
+		list.Size = UDim2.fromOffset(LIST_W + 16, fits * (ROW_H + ROW_GAP))
+	end
+	root:GetPropertyChangedSignal("Size"):Connect(fitList)
+	rootScale:GetPropertyChangedSignal("Scale"):Connect(fitList)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitList)
+	task.defer(fitList)
 	local noRing = make("Frame", root, { Name = "NoRing", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), Visible = false })
 
 	-- ---- what it does ----
@@ -310,7 +331,8 @@ function Lobby.Start(ctx)
 	local remote = nil
 	local state = nil          -- what the server last said (see Zombies' lobbyState)
 	local showing = false
-	local menu = "main"        -- main | maps | rules | quit
+	local menu = "main"        -- main | maps | rules | group | crate | quit
+	local group = nil          -- the category of rules open (menu "group")
 	local cursor = 1
 	local cameFrom = {}        -- [menu] = the main line it was opened from
 	local items = {}
@@ -394,8 +416,27 @@ function Lobby.Start(ctx)
 		rebuild()
 	end
 
-	-- A page inside another goes back to it: the crate is one of the rules.
-	local PARENT = { crate = "rules" }
+	-- A page inside another goes back to it: the crate and each category
+	-- are among the rules.
+	local PARENT = { crate = "rules", group = "rules" }
+
+	-- The rules by category, in the order the server lists them:
+	-- { { name, rules = { rule }, changed = how many are not as usual } }.
+	local function ruleGroups()
+		local out, byName = {}, {}
+		for _, rule in ipairs(state and state.rules or {}) do
+			local name = tostring(rule.group or "Other")
+			local g = byName[name]
+			if not g then
+				g = { name = name, rules = {}, changed = 0 }
+				byName[name] = g
+				table.insert(out, g)
+			end
+			table.insert(g.rules, rule)
+			if rule.default ~= nil and rule.value ~= rule.default then g.changed += 1 end
+		end
+		return out
+	end
 
 	local function goBack()
 		if menu == "main" then return end
@@ -546,12 +587,31 @@ function Lobby.Start(ctx)
 			end
 			add({ text = "BACK", desc = "Back to the custom rules.", press = goBack, back = true })
 
+		elseif menu == "group" then
+			for _, g in ipairs(ruleGroups()) do
+				if g.name == group then
+					for _, rule in ipairs(g.rules) do
+						local def = rule.default ~= nil and (" Usually " .. valueText(rule, rule.default) .. ".") or ""
+						add({ text = string.upper(rule.label), value = valueText(rule, rule.value), rule = rule,
+							disabled = not can, desc = tostring(rule.desc or "") .. def,
+							press = can and function() stepRule(rule, 1) end or nil })
+					end
+				end
+			end
+			add({ text = "BACK", desc = "Back to the custom rules.", press = goBack, back = true })
+
 		elseif menu == "rules" then
-			for _, rule in ipairs(state.rules or {}) do
-				local def = rule.default ~= nil and (" Usually " .. valueText(rule, rule.default) .. ".") or ""
-				add({ text = string.upper(rule.label), value = valueText(rule, rule.value), rule = rule,
-					disabled = not can, desc = tostring(rule.desc or "") .. def,
-					press = can and function() stepRule(rule, 1) end or nil })
+			-- A line for each category: what is in it, and how many of its
+			-- rules are not as usual.
+			for _, g in ipairs(ruleGroups()) do
+				local names = {}
+				for _, rule in ipairs(g.rules) do table.insert(names, rule.label) end
+				add({ text = string.upper(g.name), value = g.changed > 0 and ("%d CHANGED"):format(g.changed) or nil,
+					desc = table.concat(names, ", ") .. ".",
+					press = function()
+						group = g.name
+						open("group")
+					end })
 			end
 			do
 				local crate = state.crate or {}
@@ -633,6 +693,29 @@ function Lobby.Start(ctx)
 		end
 	end
 
+	-- Scrolls the list until the cursor's line is on it. By how far the line
+	-- is off the edge, a frame at a time until it is on: the list is scaled
+	-- with the screen, so one step can fall a little short.
+	local revealing = 0
+	local movedAt = -1 -- when the list last moved itself (see MouseEnter)
+	local function reveal()
+		revealing += 1
+		local mine = revealing
+		task.spawn(function()
+			for _ = 1, 12 do
+				RunService.RenderStepped:Wait()
+				local row = rows[cursor]
+				if mine ~= revealing or not showing or not row then return end
+				local top = row.button.AbsolutePosition.Y - list.AbsolutePosition.Y
+				local under = top + row.button.AbsoluteSize.Y - list.AbsoluteSize.Y
+				local off = top < 0 and top or math.max(under, 0)
+				if math.abs(off) < 1 then return end
+				movedAt = os.clock()
+				list.CanvasPosition = Vector2.new(0, math.max(0, list.CanvasPosition.Y + off))
+			end
+		end)
+	end
+
 	local function press(i)
 		local item = items[i]
 		if not item then return end
@@ -645,13 +728,24 @@ function Lobby.Start(ctx)
 		end
 	end
 
+	local builtPage = nil -- the page the list was last built for
 	rebuild = function()
 		local hadPad = GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(gui)
 		for _, row in ipairs(rows) do row.button:Destroy() end
 		rows = {}
 		items = lines()
-		heading.Text = HEADINGS[menu] or ""
+		heading.Text = menu == "group" and ("<   CUSTOM RULES  /  " .. string.upper(tostring(group)))
+			or HEADINGS[menu] or ""
 		cursor = math.clamp(cursor, 1, math.max(#items, 1))
+		-- The same page again (a value changed) stays scrolled where it was;
+		-- another starts at its top, or wherever its cursor is.
+		list.CanvasSize = UDim2.fromOffset(0, #items * (ROW_H + ROW_GAP) - ROW_GAP)
+		local page = menu == "group" and ("group:" .. tostring(group)) or menu
+		if page ~= builtPage then
+			builtPage = page
+			list.CanvasPosition = Vector2.zero
+			reveal()
+		end
 		for i, item in ipairs(items) do
 			local button = make("TextButton", list, {
 				Name = "Line" .. i, LayoutOrder = i, Size = UDim2.fromOffset(LIST_W, ROW_H),
@@ -686,7 +780,10 @@ function Lobby.Start(ctx)
 			end
 			local row = { button = button, bar = bar, label = label, value = value }
 			rows[i] = row
-			button.MouseEnter:Connect(function() setCursor(i) end)
+			button.MouseEnter:Connect(function()
+				-- Not a line the list slid under a mouse lying still.
+				if os.clock() - movedAt > 0.25 then setCursor(i) end
+			end)
 			button.Activated:Connect(function()
 				cursor = i
 				paint()
@@ -958,8 +1055,10 @@ function Lobby.Start(ctx)
 		local item = items[cursor]
 		if what == "up" then
 			setCursor(cursor <= 1 and #items or cursor - 1)
+			reveal()
 		elseif what == "down" then
 			setCursor(cursor >= #items and 1 or cursor + 1)
+			reveal()
 		elseif what == "pick" then
 			press(cursor)
 		elseif what == "back" then

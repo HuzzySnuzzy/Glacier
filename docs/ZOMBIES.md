@@ -15,7 +15,9 @@ the map: everyone sees the Zombies lobby in place of the main menu
     *Readying up* below.
   - **MAP:** the maps with zombie spawns -- a pack loaded (or taken out)
     while the lobby is up adds (or takes away) its maps there and then.
-  - **CUSTOM RULES** (below), with the **MYSTERY CRATE** among them: each
+  - **CUSTOM RULES** (below), in categories -- THE GAME, ZOMBIES, PLAYERS,
+    SOLDIERS -- a page each. A category says how many of its rules the host
+    has changed ("2 CHANGED"). The **MYSTERY CRATE** is among them: each
     gun In or Out, ALL IN / ALL OUT, and UPGRADED WEAPONS on or off
     (whether upgraded guns come out too). It starts from the pack's Loot,
     and the host's changes last as long as the server runs.
@@ -158,25 +160,29 @@ menu is the usual one again.
 
 **Custom rules:**
 
-| Rule | Cvar | Default |
-|---|---|---|
-| Starting Round | `sv_zombies_start_round` | 1 |
-| Starting Points | `sv_zombies_start_points` | 500 |
-| Zombie Health | `sv_zombies_health` | x1 |
-| Zombies At Once | `sv_zombies_max_alive` | 24 |
-| Time Between Rounds | `sv_zombies_break` | 12 s |
-| Power | `sv_zombies_power_start` | find the switch |
-| Health Regeneration | `sv_zombies_regen` | on |
-| Last Stand | `sv_zombies_laststand` | on |
-| Bleed-Out Time | `sv_zombies_bleedout` | 30 s |
-| Revive Time | `sv_zombies_revive_time` | 3 s |
-| Companion Soldiers | `sv_zombies_bot` | none (0-4; the console takes up to 8) |
-| Soldier Leaves The Last Zombie | `sv_zombies_bot_spare_last` | on |
-| Soldiers Play On | `sv_zombies_bot_carry_on` | on |
-| Hidden Spawns | `sv_zombies_hidden_spawns` | on |
-| Character Voices | `sv_zombies_voices` | on |
-| Soldiers as the Four | `sv_zombies_bot_characters` | on |
-| Special Rounds | `sv_zombies_specials` | on |
+| Category | Rule | Cvar | Default |
+|---|---|---|---|
+| **The Game** | Starting Round | `sv_zombies_start_round` | 1 |
+|  | Starting Points | `sv_zombies_start_points` | 500 |
+|  | Power | `sv_zombies_power_start` | find the switch |
+|  | Time Between Rounds | `sv_zombies_break` | 12 s |
+| **Zombies** | Zombie Health | `sv_zombies_health` | x1 |
+|  | Zombies At Once | `sv_zombies_max_alive` | 24 |
+|  | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
+|  | Special Rounds | `sv_zombies_specials` | on |
+| **Players** | Health Regeneration | `sv_zombies_regen` | on |
+|  | Last Stand | `sv_zombies_laststand` | on |
+|  | Bleed-Out Time | `sv_zombies_bleedout` | 30 s |
+|  | Revive Time | `sv_zombies_revive_time` | 3 s |
+|  | Character Voices | `sv_zombies_voices` | on |
+| **Soldiers** | Companion Soldiers | `sv_zombies_bot` | none (0-4; the console takes up to 8) |
+|  | Soldier Leaves The Last Zombie | `sv_zombies_bot_spare_last` | on |
+|  | Soldiers Play On | `sv_zombies_bot_carry_on` | on |
+|  | Soldiers as the Four | `sv_zombies_bot_characters` | on |
+
+A rule's category is its `group` in the mode's `RULES` (`Gamemodes/Zombies`):
+the lobby makes a page for each name it finds there, in that order. A page
+too long for the screen (the Mystery Crate, with many guns) scrolls.
 
 The lobby steps each rule through a set list of values. The console sets
 any value, and the lobby shows that value too. RESET TO DEFAULTS puts every

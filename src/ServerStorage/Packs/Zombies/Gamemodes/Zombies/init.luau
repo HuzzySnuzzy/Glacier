@@ -173,42 +173,49 @@ Config.Define("sv_zombies_power_start", false, FLAG)            -- the power is 
 Config.Define("sv_zombies_egg_progress", true, FLAG)            -- the easter egg says "step 2 of 6" as each step is done
 
 -- THE CUSTOM RULES the lobby offers the host: each a setting above, and
--- the values it steps through. (The console sets any value at all.)
+-- the values it steps through. (The console sets any value at all.) `group`
+-- is the page it is on under CUSTOM RULES; the lobby makes a page for each
+-- name, in the order they first come up here. (About 7 fit on a small
+-- screen with BACK under them; a longer page scrolls.)
 local RULES = {
-	{ key = "sv_zombies_start_round", label = "Starting Round", choices = { 1, 5, 10, 15, 20, 25, 30, 40, 50 },
+	-- The Game
+	{ group = "The Game", key = "sv_zombies_start_round", label = "Starting Round", choices = { 1, 5, 10, 15, 20, 25, 30, 40, 50 },
 		desc = "The round the game starts on. Zombies come in that round's numbers, with that round's health." },
-	{ key = "sv_zombies_start_points", label = "Starting Points", choices = { 500, 1000, 2500, 5000, 10000, 50000 },
+	{ group = "The Game", key = "sv_zombies_start_points", label = "Starting Points", choices = { 500, 1000, 2500, 5000, 10000, 50000 },
 		desc = "Points each player starts with, and gets back on a new game." },
-	{ key = "sv_zombies_health", label = "Zombie Health", choices = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3 }, fmt = "x",
-		desc = "Zombies' health against the usual curve: x1 (the default) takes one knife on round 1, two on round 2, three on round 3; x0.5 is half of it." },
-	{ key = "sv_zombies_max_alive", label = "Zombies At Once", choices = { 8, 16, 24, 32, 48, 64 },
-		desc = "The most zombies on the map at the same time. The rest wait their turn." },
-	{ key = "sv_zombies_break", label = "Time Between Rounds", choices = { 5, 8, 12, 20, 30 }, fmt = "s",
-		desc = "Seconds between one round's last zombie and the next round." },
-	{ key = "sv_zombies_power_start", label = "Power", choices = { false, true }, names = { "Find the switch", "On from the start" },
+	{ group = "The Game", key = "sv_zombies_power_start", label = "Power", choices = { false, true }, names = { "Find the switch", "On from the start" },
 		desc = "Whether the power, and with it the perks, has to be switched on first." },
-	{ key = "sv_zombies_regen", label = "Health Regeneration", choices = { true, false },
-		desc = "Health comes back after a few seconds without being hurt." },
-	{ key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
-		desc = "With a teammate, a lethal hit puts you down to be revived instead of out." },
-	{ key = "sv_zombies_bleedout", label = "Bleed-Out Time", choices = { 15, 30, 45, 60, 90 }, fmt = "s",
-		desc = "Seconds a downed player lasts before they bleed out." },
-	{ key = "sv_zombies_revive_time", label = "Revive Time", choices = { 1, 2, 3, 5 }, fmt = "s",
-		desc = "Seconds a teammate holds use to get you up." },
-	{ key = "sv_zombies_bot", label = "Companion Soldiers", choices = { 0, 1, 2, 3, 4 }, names = { "None", "1", "2", "3", "4" },
-		desc = "Play alone and a soldier comes in with you: earns points, buys guns and perks, revives you." },
-	{ key = "sv_zombies_bot_spare_last", label = "Soldier Leaves The Last Zombie", choices = { true, false },
-		desc = "The soldier leaves each round's last zombie for you, so you choose when the round ends." },
-	{ key = "sv_zombies_bot_carry_on", label = "Soldiers Play On", choices = { true, false },
-		desc = "With every player out, the soldiers still on their feet play on while you watch them, and you are back at the next round. Off: the game ends." },
-	{ key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
+	{ group = "The Game", key = "sv_zombies_break", label = "Time Between Rounds", choices = { 5, 8, 12, 20, 30 }, fmt = "s",
+		desc = "Seconds between one round's last zombie and the next round." },
+	-- Zombies
+	{ group = "Zombies", key = "sv_zombies_health", label = "Zombie Health", choices = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3 }, fmt = "x",
+		desc = "Zombies' health against the usual curve: x1 (the default) takes one knife on round 1, two on round 2, three on round 3; x0.5 is half of it." },
+	{ group = "Zombies", key = "sv_zombies_max_alive", label = "Zombies At Once", choices = { 8, 16, 24, 32, 48, 64 },
+		desc = "The most zombies on the map at the same time. The rest wait their turn." },
+	{ group = "Zombies", key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
 		desc = "Zombies only come in at spawns no player can see." },
-	{ key = "sv_zombies_voices", label = "Character Voices", choices = { true, false },
-		desc = "Each player is one of the four -- Einar, Maude, Horst and Gerrit -- and they talk: at perks, the crate, kills, going down, and to each other when they're close." },
-	{ key = "sv_zombies_bot_characters", label = "Soldiers as the Four", choices = { true, false },
-		desc = "Companion soldiers become whichever of the four no player is, and talk like them. Players always come first." },
-	{ key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
+	{ group = "Zombies", key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
 		desc = "Every few rounds, a special round: ice zombies, quick on their feet and brittle, that shatter like glass. The last one leaves a Full Reload." },
+	-- Players
+	{ group = "Players", key = "sv_zombies_regen", label = "Health Regeneration", choices = { true, false },
+		desc = "Health comes back after a few seconds without being hurt." },
+	{ group = "Players", key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
+		desc = "With a teammate, a lethal hit puts you down to be revived instead of out." },
+	{ group = "Players", key = "sv_zombies_bleedout", label = "Bleed-Out Time", choices = { 15, 30, 45, 60, 90 }, fmt = "s",
+		desc = "Seconds a downed player lasts before they bleed out." },
+	{ group = "Players", key = "sv_zombies_revive_time", label = "Revive Time", choices = { 1, 2, 3, 5 }, fmt = "s",
+		desc = "Seconds a teammate holds use to get you up." },
+	{ group = "Players", key = "sv_zombies_voices", label = "Character Voices", choices = { true, false },
+		desc = "Each player is one of the four -- Einar, Maude, Horst and Gerrit -- and they talk: at perks, the crate, kills, going down, and to each other when they're close." },
+	-- Soldiers
+	{ group = "Soldiers", key = "sv_zombies_bot", label = "Companion Soldiers", choices = { 0, 1, 2, 3, 4 }, names = { "None", "1", "2", "3", "4" },
+		desc = "Play alone and a soldier comes in with you: earns points, buys guns and perks, revives you." },
+	{ group = "Soldiers", key = "sv_zombies_bot_spare_last", label = "Soldier Leaves The Last Zombie", choices = { true, false },
+		desc = "The soldier leaves each round's last zombie for you, so you choose when the round ends." },
+	{ group = "Soldiers", key = "sv_zombies_bot_carry_on", label = "Soldiers Play On", choices = { true, false },
+		desc = "With every player out, the soldiers still on their feet play on while you watch them, and you are back at the next round. Off: the game ends." },
+	{ group = "Soldiers", key = "sv_zombies_bot_characters", label = "Soldiers as the Four", choices = { true, false },
+		desc = "Companion soldiers become whichever of the four no player is, and talk like them. Players always come first." },
 }
 
 local POINTS = {
@@ -3972,7 +3979,7 @@ local function lobbyState(plr)
 	local rules = {}
 	for _, r in ipairs(RULES) do
 		table.insert(rules, {
-			key = r.key, label = r.label, desc = r.desc, fmt = r.fmt,
+			key = r.key, label = r.label, desc = r.desc, fmt = r.fmt, group = r.group,
 			choices = r.choices, names = r.names,
 			value = Config.Get(r.key), default = Config.GetDefault(r.key),
 		})
