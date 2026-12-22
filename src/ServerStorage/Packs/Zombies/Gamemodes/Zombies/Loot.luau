@@ -67,7 +67,7 @@ return {
 		-- below can say another (`camo`).
 		camo = "Upgraded",
 		-- Every gun the Upgrader takes: its numbers times these (a path with
-		-- dots reaches inside: "explosion.damage").
+		-- dots reaches inside: "projectile.explode.damage").
 		boost = {
 			damage = 2,
 			magSize = 1.5,
@@ -75,7 +75,7 @@ return {
 			fireRate = 1.1,
 			reloadTime = 0.85,
 			reloadTimeEmpty = 0.85,
-			["explosion.damage"] = 2,
+			["projectile.explode.damage"] = 2,
 		},
 		-- A gun of its own: `to` another weapon instead, or its own `name`
 		-- and numbers (any of boost's, over the ones above).

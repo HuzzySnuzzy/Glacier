@@ -677,8 +677,8 @@ kind: up again where they fell.)
   came from if that's still empty, full. Upgraded means one of two things:
   - **Another weapon**, if Loot names one for that gun (`to`).
   - **The same gun, better**: by default twice the damage, half as big
-    again a magazine, twice the reserve, a tenth faster, reloads 15%
-    quicker, named "Mk II".
+    again a magazine, twice the reserve, twice a launcher's blast, a
+    tenth faster, reloads 15% quicker, named "Mk II".
 
   An upgraded gun can't be upgraded again. The Flintlock becomes the Hellock
   (Loot: `flintlock = { to = "hellock" }`).
@@ -1426,10 +1426,11 @@ pack/weapon, only what differs from the weapon modules), put on when the
 mode starts and taken off when it stops (`Glacier.ApplyWeaponBalance`):
 more damage than multiplayer where the zombies' health needs it, big
 reserves, the crate's guns going through a line of zombies
-(`collateral`), and the starting knife's (`meleeDamage`, Bayonet) killing
-outright on round 1. An upgraded gun gets its gun's numbers here times
-what the Upgrader gives it. Edit it in Dev Tools > Weapons > Balance with
-**Zombies only** picked (the module's comment has the reasoning), or by hand.
+(`collateral`, with 2.5 `penetration` for each body), and the starting
+knife's (`meleeDamage`, Bayonet) killing outright on round 1. An upgraded gun gets its gun's numbers here times
+what the Upgrader gives it. A special weapon keeps the numbers Loot gives
+it (`set`), whatever its base gun's are here. Edit the module in Dev Tools >
+Weapons > Balance with **Zombies only** picked (the module's comment has the reasoning), or by hand.
 `docs/balance/zombies_balance_1.txt` lists every base-pack weapon as
 Zombies has it, with hits to kill a zombie on rounds 1, 5, 10 and 20.
 

@@ -134,8 +134,9 @@ end
 -- A key may be "Pack/weapon", as Dev Tools' Balance sheet writes it. A copy
 -- of a balanced gun (an upgraded one, one with attachments: ItemRegistry.
 -- Derive) gets the same numbers, scaled as it scaled its gun's: the copy's
--- own number over its gun's shipped one. (The weapon lab's Reset puts
--- these back too.)
+-- own number over its gun's shipped one. A special weapon's own numbers
+-- (ItemRegistry.OwnField) are not its gun's, and stay as written. (The
+-- weapon lab's Reset puts these back too.)
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local balances = {}   -- [source] = { profile = { [class] = { [path] = value } }, set = { [class] = { [path] = true } } }
 
@@ -159,7 +160,9 @@ local function balanceCopy(b, class)
 	for path, value in pairs(fields) do
 		local mine, theirs = WeaponTuning.Base(class, path), WeaponTuning.Base(base, path)
 		local v = value
-		if finite(value) and finite(mine) and finite(theirs) and theirs ~= 0 then
+		if ItemRegistry.OwnField(class, path) then
+			v = nil
+		elseif finite(value) and finite(mine) and finite(theirs) and theirs ~= 0 then
 			v = value * (mine / theirs)
 			if math.floor(value) == value and math.abs(v) >= 1 then v = math.floor(v + 0.5) end
 		elseif mine ~= theirs then

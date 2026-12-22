@@ -68,6 +68,14 @@ local function gradeFor(radius)
 end
 Explosions.GradeFor = gradeFor
 
+-- The damage an explosion set up like this does at its middle: its own, or
+-- its grade's (Explode, below, reads the same).
+function Explosions.DamageOf(opts)
+	opts = type(opts) == "table" and opts or {}
+	local grade = Explosions.GRADES[opts.grade] and opts.grade or gradeFor(opts.radius)
+	return math.max(tonumber(opts.damage) or Explosions.GRADES[grade].damage, 0)
+end
+
 -- One remote for the look of it; reliable, as they are few and each one
 -- matters (a bang that did not arrive is a grenade nobody heard).
 local ExplosionFX = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("ExplosionFX")
@@ -134,7 +142,7 @@ function Explosions.Explode(at, opts)
 	local grade = Explosions.GRADES[opts.grade] and opts.grade or gradeFor(opts.radius)
 	local g = Explosions.GRADES[grade]
 	local radius = math.max(tonumber(opts.radius) or g.radius, 0)
-	local damage = math.max(tonumber(opts.damage) or g.damage, 0)
+	local damage = Explosions.DamageOf(opts)
 	local normal = typeof(opts.normal) == "Vector3" and opts.normal.Magnitude > 1e-3 and opts.normal.Unit or nil
 	local attacker = opts.attacker
 	local def = {

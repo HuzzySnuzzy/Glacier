@@ -244,6 +244,15 @@ function Upgrader:TargetOf(class)
 	local name = (entry and type(entry.name) == "string" and entry.name ~= "") and entry.name or (baseName .. self.suffix)
 	-- Deep purple flash and tracers (the engine's fxColor), the camo or not.
 	local set = { upgraded = true, fxColor = { 105, 25, 210 } }
+	-- A launcher whose blast names no damage of its own goes off with its
+	-- grade's: there is no number in it to scale, so it is given one.
+	local blast = scale["projectile.explode.damage"]
+	local boom = type(stats.projectile) == "table" and stats.projectile.explode
+	if blast and (boom == true or (type(boom) == "table" and tonumber(boom.damage) == nil)) then
+		local own = boom == true and {} or table.clone(boom)
+		own.damage = env.G.BlastDamage(own) * blast
+		set["projectile.explode"] = own
+	end
 	-- Its shot (shotOf), over the gun's own Fire.
 	if type(stats.sounds) == "table" and type(stats.sounds.Fire) == "table" then
 		local id, key = self:shotOf(stats, entry)

@@ -26,7 +26,7 @@ LootSource.BOOSTS = {
 	{ "fireRate", "Fire rate" },
 	{ "reloadTime", "Reload time" },
 	{ "reloadTimeEmpty", "Empty reload" },
-	{ "explosion.damage", "Blast damage" },
+	{ "projectile.explode.damage", "Blast damage" },
 }
 
 local POWERUPS, BOOSTS = LootSource.POWERUPS, LootSource.BOOSTS
@@ -171,7 +171,7 @@ function LootSource.Render(d)
 	w("\t\t-- below can say another (`camo`).")
 	w(("\t\tcamo = %s,"):format(lit(tostring(u.camo == nil and "Upgraded" or u.camo))))
 	w("\t\t-- Every gun the Upgrader takes: its numbers times these (a path with")
-	w("\t\t-- dots reaches inside: \"explosion.damage\").")
+	w("\t\t-- dots reaches inside: \"projectile.explode.damage\").")
 	w("\t\tboost = {")
 	local done = {}
 	for _, b in ipairs(BOOSTS) do
