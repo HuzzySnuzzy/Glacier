@@ -75,6 +75,10 @@ return {
 			fireRate = 1.1,
 			reloadTime = 0.85,
 			reloadTimeEmpty = 0.85,
+			-- A gun loaded a round at a time (reloadStyle "shell"): these instead.
+			reloadStartTime = 0.85,
+			shellTime = 0.85,
+			reloadFinishTime = 0.85,
 			["projectile.explode.damage"] = 2,
 		},
 		-- A gun of its own: `to` another weapon instead, or its own `name`

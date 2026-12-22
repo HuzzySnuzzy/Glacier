@@ -377,15 +377,9 @@ local function balanceStats(module)
 		local e = parsed.fields[f[1]]
 		if e and e.valueEnd >= e.valueStart then
 			local written = string.match(string.sub(text, e.valueStart, e.valueEnd), "^%s*(.-)%s*$")
-			local v = Balance.Parse1(written)
+			local v = Balance.ParseFor(f[1], written)
 			if v ~= nil then
-				local a, b = string.match(f[1], "^([^%.]+)%.(.+)$")
-				if a then
-					t[a] = type(t[a]) == "table" and t[a] or {}
-					t[a][b] = v
-				else
-					t[f[1]] = v
-				end
+				Balance.Put(t, f[1], v)
 			end
 		end
 	end
@@ -455,6 +449,10 @@ local function balanceScript(make)
 end
 
 local function writeBalance()
+	-- The notes count a headshot as the weapon's class does.
+	local limbs = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("LimbDamage")
+	local okLimbs, L = pcall(function() return require(limbs:Clone()) end)
+	Balance.LimbDamage = okLimbs and type(L) == "table" and L or nil
 	local byId, order = balanceTargets()
 	local mode = currentMode()
 	local profile, lower = modeProfile(mode)

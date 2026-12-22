@@ -98,4 +98,56 @@ local okLoad, back = pcall(function() return (loadstring or load)(src)() end)
 check(okLoad and type(back) == "table" and back["Base/ak47"].damage == 50
 	and back["Base/ak47"]["accuracy.base"] == 0.001 and back["Base/ak47"].magSize == math.huge, "and it loads back")
 
+--=====================================================================
+-- EVERY STAT, NOT ONLY SOME
+--=====================================================================
+
+-- A shotgun loaded a round at a time: its reload is on the sheet, and the
+-- note times it by its shells, never its reloadTime.
+Balance.LimbDamage = dofile(root .. "/src/ReplicatedStorage/GlacierModules/LimbDamage.luau")
+local trench = { damage = 15, pellets = 8, fireRate = 70, magSize = 7, reloadTime = 3, ammoType = "shotgun",
+	reloadStyle = "shell", shellTime = 0.5, piercesHelmet = false }
+local line = Balance.Format({ { id = "Base/trench", stats = trench } })
+check(line:find("reloadStyle=shell", 1, true) and line:find("ammoType=shotgun", 1, true), "words are written")
+check(math.abs(Balance.ReloadSeconds(trench) - 4.25) < 1e-6, "a shell reload: 0.4 + 7 x 0.5 + 0.35")
+check(Balance.Note(trench):find("reload 4.3s a round at a time", 1, true) ~= nil, "the note says it loads a round at a time")
+check(Balance.Note(trench):find("kept up 82", 1, true) ~= nil, "and keeps its damage up by that: " .. Balance.Note(trench))
+check(Balance.Note({ damage = 20, fireRate = 60, ammoType = "smg" }):find("(2 head)", 1, true) ~= nil,
+	"a headshot counts as the weapon's class has it: 3x for an smg")
+check(#Balance.Diff(trench, Balance.ParseText(line)[1].values) == 0, "and it all reads back the same")
+local _, bad = Balance.ParseText("Base/trench: reloadStyle=shells")
+check(#bad == 1, "a word the field does not take is reported")
+check(Balance.Literal("shell") == '"shell"', "a word is written quoted in a module")
+check(Balance.ModeSource("Z", { ["B/t"] = { reloadStyle = "magazine" } }):find('reloadStyle = "magazine"', 1, true) ~= nil,
+	"and in a mode's")
+
+-- Three deep, as a rocket's blast is.
+local rpg = { damage = 30, fireRate = 60, magSize = 1, reloadTime = 3, projectile = { speed = 170, explode = { damage = 140 } } }
+check(Balance.Read(rpg, "projectile.explode.damage") == 140, "a blast's damage is read")
+check(Balance.Note(rpg):find("blast 140 on top", 1, true) ~= nil, "and in the note")
+local louder = Balance.Overlay(rpg, { ["projectile.explode.damage"] = 900 })
+check(louder.projectile.explode.damage == 900 and louder.projectile.speed == 170 and rpg.projectile.explode.damage == 140,
+	"a mode's blast goes over the module's")
+check(Balance.Note({ damage = 550, fireRate = 45, fireMode = "charge", charge = { time = 1.2 } }):find("dps 217", 1, true) ~= nil,
+	"a charge is part of the time a shot takes")
+
+-- The stats Dev Tools' Stats section and the weapon lab know are on the
+-- sheet, but for looks, sounds and cheats.
+local OFF = { slot = true, bottomless = true, holsterJiggle = true, barrelGlow = true, holsterSound = true,
+	["loadedRound.part"] = true, ["loadedRound.marker"] = true, ["heat.perShot"] = true, ["heat.cool"] = true,
+	["scope.overlay"] = true, ["scope.sensitivity"] = true, ["tracer.chance"] = true, ["ricochet.spread"] = true,
+	["projectile.explode.onExpire"] = true }
+local function read(path)
+	local f = assert(io.open(root .. path)); local s = f:read("*a"); f:close(); return s
+end
+local seen = 0
+local function listed(path, where)
+	seen = seen + 1
+	check(Balance.KIND[path] ~= nil or OFF[path] or path:find("^beam%."), where .. "'s " .. path .. " is not on the Balance sheet")
+end
+local stats_ = read("/plugin/WeaponsTab.luau"):match("local STAT_FIELDS = (%b{})")
+for path in stats_:gmatch('\n\t{ "([%w%.]+)"') do listed(path, "the Stats section") end
+for path in read("/src/ReplicatedStorage/GlacierModules/WeaponTuning.luau"):gmatch('\n\t{ path = "([%w%.]+)"') do listed(path, "the weapon lab") end
+check(seen > 80, "the lists were found (" .. seen .. ")")
+
 print(("balance: %d failure%s"):format(fails, fails == 1 and "" or "s"))
