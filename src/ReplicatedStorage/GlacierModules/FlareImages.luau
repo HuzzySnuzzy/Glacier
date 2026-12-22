@@ -25,6 +25,6 @@ return {
 	hex    = 100099190550334,   -- hex.png     ghosts in the shape of the lens's iris
 	disc   = 130077417784908,   -- disc.png    soft round ghosts
 	halo   = 88722833641998,    -- halo.png    the rainbow ring round the middle of the screen
-	dirt   = 0,                 -- dirt.png    grime on the lens: a sheet of four (tools/make_lensdirt_texture.py).
-	                            --             Left at 0 there is no lens dirt: plain shapes do not pass for it
+	dirt   = 122809190557346,   -- dirt.png    grime on the lens: a sheet of four (tools/make_lensdirt_texture.py).
+	                            --             At 0 there is no lens dirt: plain shapes do not pass for it
 }
