@@ -633,9 +633,47 @@ hands with `ArmNPC(..., { keep = n })` (the Zombies companion keeps its last
 gun when it buys a better one off the wall), then its kind's `carry` list
 (Dev Tools, NPCs: **Worn on the body**). Left out, an NPC holding a long gun
 wears the first pistol in its `weapons` on its hip; `carry = false` (or
-"none") wears nothing. They are for looking at: it fights with the one in
-its hands. A body of any shape has nowhere to put them; a dead one keeps
+"none") wears nothing. It draws one when its magazine runs dry up close
+(Its hands, below). A body of any shape has nowhere to put them; a dead one keeps
 what it had on. `sv_holsters 0` turns them off with the players'.
+
+**Its hands** (`NPCTactics`), for any armed kind:
+
+- **Its other gun.** Its magazine runs dry with something within 35 studs
+  and it carries another gun (its kind's `carry`, a pistol on its hip, or
+  the one it had before `ArmNPC(..., { keep })`): it draws that one (half a
+  second, the holster draw on every screen) rather than stand there
+  reloading. Each gun keeps what was in its magazine. Once it is quiet it
+  goes back to its own gun. Not when its reload is as quick as the swap;
+  `swapGuns = false` never.
+- **Topped up.** Quiet for a moment (1.2 s with nothing in sight) with its
+  magazine under 70%: it reloads before the next lot come, and after a
+  while the gun it carries is topped up too. `topUp = false` never.
+- **Backing off a crowd.** Rushed (`kiteRange`), it backs away from all of
+  them, the nearer counting more, not only from the one in front.
+
+And what a kind switches on:
+
+- **`protects = true`**: of what it sees, the one at a friend's back comes
+  first -- above all one on a player of its side who is down, then one
+  right on a friend, then one on itself -- before the nearest.
+- **`knife = { damage = 150, range = 3.4, cooldown = 0.9, time = 0.45,
+  push = 14, model = "Knife" }`**: one on top of it gets the knife. The gun
+  goes out of sight, a knife is in its hand (`model`, else
+  `sv_melee_knife`'s), the arm swings (BodyPose's Swipe), and partway through
+  the blow lands and shoves it back. It counts as a melee kill (cause
+  `"melee"`).
+- **`grenades = { count = 2, item = "dev_nade", crowd = 4, min = 10, max =
+  38, cooldown = 9 }`**: a crowd of `crowd` or more within 7 studs of each
+  other, `min` to `max` studs off, in sight and with nobody of its side near
+  them, gets a grenade thrown into the middle: GrenadeServer's own (the item's
+  numbers, or `kind`), thrown overarm (BodyPose's Throw) to land there. Its
+  blast never hurts its own side, nor it. `Glacier.SetNPCGrenades(model, n)`
+  hands out more (Zombies: two a round).
+
+`Glacier.SetNPCSkill(model, { headshotChance, spread })` sets one NPC's
+aim over its kind's (nil: its kind's again). Zombies' soldiers sharpen as the
+rounds go up this way.
 
 A **gun** is a real weapon from the registry, with its damage, range, falloff,
 armour rules, fire rate, magazine, reload, sound and tracer.
@@ -759,6 +797,10 @@ All optional.
 | `displayName` | the kind's name | |
 | `health`, `armor`, `helmet` | 100, 0, false | |
 | `weapons` | none | item classes; one at random per spawn |
+| `protects` | off | `true`: of what it sees, the one at a friend's back first (Fighting, below) |
+| `knife` | none | `{ damage, range, cooldown, time, push, model }`: one on top of it gets the knife |
+| `grenades` | none | `{ count, item or kind, crowd, min, max, cooldown }`: one into a crowd |
+| `swapGuns`, `topUp` | on | `false`: never draws the gun it carries when dry up close; never reloads early when quiet |
 | `carry` | a pistol from `weapons` while it holds a long gun | guns worn on its body, not held (holsters, below); `false` none |
 | `melee` | none | `{ damage, range, cooldown, windup }` |
 | `animations` | the players' | `{ Idle, Walk, Sprint, Jump, Fall, Melee, Death = asset id }` swaps |

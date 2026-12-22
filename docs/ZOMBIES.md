@@ -408,8 +408,21 @@ colour; in chat and on the points the tag is blue and the name its own colour. O
 bleeding out keeps its name and colour. `sv_zombies_bot_name` set names
 them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
 
-- **Fights** on its own: it sees, shoots, and backs off a zombie that gets
-  close. Your rounds and its don't hurt each other. It's tougher than you:
+- **Fights** on its own: it sees, shoots, and backs off zombies that get
+  close, away from all of them rather than the one in front. Your rounds
+  and its don't hurt each other. And it fights like one of you:
+  - **your back first**: of the zombies it can see, one on you comes before
+    the nearest -- above all one on you while you're down;
+  - **the knife** for one on top of it (your knife's 150, a melee kill's
+    points), the zombie shoved back a step;
+  - **its other gun**: its magazine dry with zombies close, it draws the gun
+    it carries (the one it had before its last wall buy) rather than stand
+    there reloading, and goes back to its own once it's quiet;
+  - **topped up** when it's quiet, before the next lot come;
+  - **grenades**, two a round as yours: into a crowd of four or more, 10 to
+    38 studs off, never near you (and its blast never hurts you);
+  - **sharper as the rounds go up**: more in the head (35% on round 1, 65%
+    by round 25) and a steadier aim. It's tougher than you:
   250 health (`sv_zombies_bot_health`), 400 with Iron Hide, and it heals
   when unhurt for a few seconds, as you do.
 - **Earns points** as you do: hits, kills (head and melee bonuses), and

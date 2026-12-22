@@ -830,6 +830,11 @@ function Glacier.NPCArrived(model) return npcs("NPCArrived").Arrived(model) end
 -- took it. opts.keep = n: the gun it had goes on its body (a holster), up to
 -- n kept there (true: 2).
 function Glacier.ArmNPC(model, class, opts) return npcs("ArmNPC").Arm(model, class, opts) end
+-- How sharp one NPC is, over its kind's: { headshotChance = 0.5, spread = 1 }
+-- (nil: its kind's again). Zombies' soldiers sharpen as the rounds go up.
+function Glacier.SetNPCSkill(model, skill) return npcs("SetNPCSkill").SetSkill(model, skill) end
+-- Grenades an NPC has to throw (a kind with `grenades`: docs/NPC.md), now `count`.
+function Glacier.SetNPCGrenades(model, count) return npcs("SetNPCGrenades").SetGrenades(model, count) end
 -- An NPC leaves `target` (a player or an NPC's body) be while `on`: never
 -- its target, even when hurt by it.
 function Glacier.SpareNPC(model, target, on) return npcs("SpareNPC").Spare(model, target, on) end

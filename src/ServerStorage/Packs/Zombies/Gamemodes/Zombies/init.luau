@@ -1265,7 +1265,14 @@ local function defineKinds()
 		reaction = 0.3,
 		spread = 1.5,
 		headshotChance = 0.35,
-		kiteRange = 10,            -- backs off a zombie that gets close
+		kiteRange = 10,            -- backs off a zombie that gets close (away from all of them)
+		-- HOW IT FIGHTS (the engine's NPCTactics, docs/NPC.md):
+		protects = true,           -- a zombie at your back -- above all on you when you're down -- first
+		knife = { damage = 150, range = 3.4, cooldown = 0.9, time = 0.45, push = 14 },   -- one on top of it: the knife (your knife's 150)
+		grenades = { count = 2, item = "dev_nade", crowd = 4, min = 10, max = 38, cooldown = 9 },   -- into a crowd; 2 a round, as yours
+		-- (Its magazine empty with zombies close, it draws the gun it carries
+		-- rather than stand there reloading; quiet, it goes back to its own
+		-- and tops up. The engine's, on for any soldier carrying two.)
 		memory = 4,
 		roam = 10,                 -- strolls about near you (its home follows you)
 		inspectEvery = false,
@@ -2573,7 +2580,8 @@ bot.SAVE_UP = 6
 -- machine, its price), or nil.
 function bot.upgradeWant(b)
 	local up = m.upgrader
-	local class = b.npc.weapon
+	-- Its own gun (not the one it carries, if it is holding that a moment).
+	local class = b.npc.primary or b.npc.weapon
 	if not (up and class and isGun(class)) then return nil end
 	local _, name = up:Describe(class)
 	if not name then return nil end   -- as good as it gets
@@ -2748,7 +2756,8 @@ local function pickErrand(b, now, anchor)
 			local class = wb and ItemRegistry.Class(wb.weapon)
 			if not (class and isGun(class)) then
 				giveUp(("Can't use the %s."):format(what))
-			elseif b.npc.weapon == class or (b.npc.weapon and ItemRegistry.SameFamily(b.npc.weapon, class)) then
+			elseif (b.npc.primary or b.npc.weapon) == class
+				or ((b.npc.primary or b.npc.weapon) and ItemRegistry.SameFamily(b.npc.primary or b.npc.weapon, class)) then
 				giveUp(("Already got the %s."):format(what))
 			else
 				task, cost = { kind = "gun", wb = wb, class = class, inst = w.inst }, wb.cost
@@ -3255,7 +3264,7 @@ local function onKnifed(plr, inst, at, isBody)
 		local wb = m.wallBuys[target]
 		local class = wb and ItemRegistry.Class(wb.weapon)
 		local score = class and isGun(class) and gunScore(class) or 0
-		local own = math.max(gunScore(b.npc.weapon), 1)
+		local own = math.max(gunScore(b.npc.primary or b.npc.weapon), 1)
 		if score < own then
 			reluctance = math.clamp(own / math.max(score, 1e-3), 1, MOST_RELUCTANCE)
 		end
@@ -3430,6 +3439,8 @@ local function playRound(gen)
 	publishState()
 	respawnEveryone()
 	for _, p in ipairs(livingPlayers()) do topUpGrenades(p) end
+	-- The soldiers' grenades too: two a round, as yours.
+	for model in pairs(m.crew) do pcall(G.SetNPCGrenades, model, 2) end
 	-- The companion in for a player alone (back if it bled out), out for more.
 	bot.refresh()
 	refreshLastStand()
@@ -3444,6 +3455,14 @@ local function playRound(gen)
 
 	m.round += 1
 	if m.powerups then m.powerups:NewRound() end
+	-- The soldiers sharpen as the rounds go up: more in the head (35% on
+	-- round 1, 65% by round 25) and a steadier aim.
+	for model in pairs(m.crew) do
+		pcall(G.SetNPCSkill, model, {
+			headshotChance = math.min(0.35 + 0.0125 * (m.round - 1), 0.65),
+			spread = 1.5 * math.max(1 - 0.02 * (m.round - 1), 0.55),
+		})
+	end
 	m.phase = "round"
 	-- A SPECIAL ROUND (Specials), now and then: its own zombies, its own count.
 	m.special = Zombies.Specials.For(m, m.round)

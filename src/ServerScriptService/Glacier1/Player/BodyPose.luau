@@ -214,6 +214,22 @@ function ACTS.Stab(u)
 	}
 end
 
+-- THROW: `u` 0..1 through an overhand throw (an NPC's grenade: NPCTactics)
+-- -- the right arm drawn back up behind the head, the body leaning back,
+-- then whipped over and forward into the release, and back.
+function ACTS.Throw(u)
+	if u >= 1 or u < 0 then return nil end
+	local draw = smooth(math.min(u / 0.4, 1))
+	local whip = smooth(math.clamp((u - 0.4) / 0.2, 0, 1))
+	local back = smooth(math.clamp((u - 0.7) / 0.3, 0, 1))
+	local pitch = mix(mix(0.3, 2.9, draw), 1.2, whip)
+	local roll = mix(mix(0, 0.3, draw), -0.15, whip)
+	return {
+		armR = { mix(pitch, 0.3, back), mix(roll, 0, back) },
+		lean = mix(-0.1 * draw, 0.22, whip) * (1 - back),
+	}
+end
+
 -- The act a body is in now, posed for this moment, or nil.
 local function actPose(puppet)
 	local act = puppet:GetAttribute("PoseAct")
@@ -222,7 +238,7 @@ local function actPose(puppet)
 	if puppet:GetAttribute("Crawling") == true then return nil end
 	local now = workspace:GetServerTimeNow()
 	local start = tonumber(puppet:GetAttribute("PoseActStart")) or now
-	if act == "Climb" or act == "Rise" or act == "Stab" or act == "Swipe" then
+	if act == "Climb" or act == "Rise" or act == "Stab" or act == "Swipe" or act == "Throw" then
 		local length = math.max(tonumber(puppet:GetAttribute("PoseActLength")) or 1.5, 0.1)
 		return ACTS[act]((now - start) / length, puppet:GetAttribute("PoseActHeight"))
 	end

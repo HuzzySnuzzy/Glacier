@@ -148,6 +148,12 @@ local DEFAULTS = {
 	alertRadius = 60,     -- studs its call reaches: its own side learns what it saw; 0 keeps quiet
 	retreatRange = 8,     -- studs: armed, with a gunman this close, it sprints for safer ground; 0 never
 	kiteRange = 18,       -- studs: armed, with something that fights at arm's length (a zed)
+	-- HOW AN ARMED ONE FIGHTS beyond aiming and firing (NPCTactics):
+	protects = nil,       -- true: of what it sees, one at a friend's back first (a downed one's above all)
+	knife = nil,          -- { damage, range, cooldown, time, push, model }: one on top of it gets the knife
+	grenades = nil,       -- { count, item | kind, crowd, min, max, cooldown }: one into a crowd
+	swapGuns = nil,       -- false: never draws the gun it carries when its magazine runs dry up close
+	topUp = nil,          -- false: never reloads early while it is quiet
 	                      -- closer than this, it backs off from it, still firing; 0 never
 	crouchRange = 60,     -- studs: armed, fighting from further than this, it may crouch to shoot; 0 never
 	crouchChance = 0.6,   -- how often it does, each time it settles its stance
@@ -1100,6 +1106,8 @@ local function perceiveSight(npc, now, dt)
 			-- The one it is already fighting is kept unless another is a lot
 			-- closer, so it does not flick between two.
 			local score = (plr == npc.target) and dist * 0.6 or dist
+			-- At a friend's back comes first (NPCTactics: protects).
+			if API.Tactics then score *= API.Tactics.Threat(npc, plr, point) end
 			if score < bestScore then best, bestPoint, bestScore = plr, point, score end
 		elseif inView and aw >= 0.35 and not npc.target then
 			-- Suspicious: something is there. Turn to it.
@@ -1898,6 +1906,8 @@ end
 local function shoot(npc, now)
 	local stats = npc.stats
 	if not stats or not npc.target then return end
+	-- Its hands busy: a knife, a grenade, a gun being swapped (NPCTactics).
+	if API.Tactics and API.Tactics.Busy(npc, now) then return end
 	if npc.reloadUntil and now < npc.reloadUntil then return end
 	if npc.reloadUntil then
 		npc.reloadUntil = nil
@@ -1905,7 +1915,8 @@ local function shoot(npc, now)
 		setRound(npc, true)
 	end
 	if npc.ammo <= 0 then
-		reload(npc, now)
+		-- Its other gun drawn, if that is quicker (NPCTactics); else a reload.
+		if not (API.Tactics and API.Tactics.EmptyMag(npc, now)) then reload(npc, now) end
 		return
 	end
 
@@ -1913,7 +1924,7 @@ local function shoot(npc, now)
 	if not (ws and ws.ShootFrom) then return end
 
 	local def = npc.def
-	local head = math.random() < def.headshotChance
+	local head = math.random() < (npc.headshotChance or def.headshotChance)
 	local point = aimPointOf(npc.target, head)
 	if not point then return end
 	-- Someone in the water up to the chest: the head is what shows.
@@ -1958,7 +1969,7 @@ local function shoot(npc, now)
 	npc.trackFeet, npc.trackAt = feet, now
 	local angular = math.deg(across / math.max((point - origin).Magnitude, 2))
 	local tracking = math.min(angular * (tonumber(def.trackLag) or 0.12), 8)
-	local spread = def.spread * settle * (npc.crouched and (tonumber(def.crouchSpread) or 1) or 1) + tracking
+	local spread = (npc.spread or def.spread) * settle * (npc.crouched and (tonumber(def.crouchSpread) or 1) or 1) + tracking
 
 	-- The body fires (the client plays its Fire off the shot's own packet).
 	local dir = cone((point - origin).Unit, spread)
@@ -2294,6 +2305,10 @@ local function think(npc, now, dt)
 		end
 	end
 
+	-- ITS HANDS (NPCTactics): a knife for one on top of it, a grenade into a
+	-- crowd, its own gun back and topped up when it is quiet.
+	if API.Tactics then API.Tactics.Step(npc, now, seen, dist) end
+
 	-- THE WATER'S EDGE. A land-bound NPC does not go in after anyone: it
 	-- chases a target in the water only as far as the shore (dryGoal), and,
 	-- armed and with them in sight, shoots from there -- however far, within
@@ -2433,7 +2448,8 @@ local function think(npc, now, dt)
 				npc.moveSpeed = npc.runSpeed
 				if now >= (npc.nextBackOff or 0) or flat(npc.vel).Magnitude < 1 then
 					npc.nextBackOff = now + 0.4
-					local spot = backOff(npc, rushFeet)
+					-- Away from all of them, the nearer counting more (NPCTactics).
+					local spot = backOff(npc, API.Tactics and API.Tactics.Away(npc, rushFeet, kiteRange) or rushFeet)
 					if spot then directTo(npc, spot) else stop(npc) end
 				end
 			end
@@ -3264,6 +3280,8 @@ function API.Spawn(name, where, opts)
 	body.Parent = folder
 	CollectionService:AddTag(puppet, AIM_TAG)
 	live[puppet] = npc
+	-- Its own gun, what it carries besides, its grenades (NPCTactics).
+	if API.Tactics then API.Tactics.Spawned(npc) end
 
 	if def.onSpawn then
 		local ok, err = pcall(def.onSpawn, npc)
@@ -3561,6 +3579,8 @@ function API.Arm(model, class, opts)
 		while #carried > most do table.remove(carried) end
 	end
 	npc.carried = carried
+	-- Its own gun from now on -- unless it only drew the one it carries.
+	if not (type(opts) == "table" and opts.swap) then npc.primary = class end
 	npc.wantWeapons = nil
 	npc.weapon, npc.stats = class, stats
 	npc.magSize = stats.magSize or 0
@@ -3683,6 +3703,31 @@ function API.Clear()
 	return n
 end
 
+-- HOW AN ARMED ONE FIGHTS beyond aiming and firing (NPCTactics): its
+-- helpers handed over, and it is called at the points above.
+API.Tactics = require(script.Parent:WaitForChild("NPCTactics")).Bind({
+	live = live, friendOf = friendOf, wants = wants, targetAlive = targetAlive, npcOf = npcOf,
+	isPlayer = isPlayer, candidates = candidates, motionOf = motionOf, aimPointOf = aimPointOf,
+	eyeOf = eyeOf, drawnRoot = drawnRoot, clearLine = clearLine, flat = flat, hurt = hurt,
+	oneShot = oneShot, soundAt = soundAt, reload = reload, setRound = setRound, rusher = rusher,
+	arm = API.Arm, push = API.Push,
+})
+
+-- SKILL for this one, over its kind's: { headshotChance, spread } (nil: its
+-- kind's again). A game mode's: Zombies' soldiers sharpen as rounds go up.
+function API.SetSkill(model, skill)
+	local npc = live[model]
+	if not npc then return false end
+	return API.Tactics.SetSkill(npc, skill)
+end
+
+-- GRENADES it has to throw (a kind with `grenades`), now `count`.
+function API.SetGrenades(model, count)
+	local npc = live[model]
+	if not npc then return false end
+	return API.Tactics.SetGrenades(npc, count)
+end
+
 Registry.NPC = API
 
 -- GAME TIME (GameClock, host_timescale) for everything an NPC does: its
@@ -3714,6 +3759,7 @@ local function rearm(npc)
 	local stats = ItemRegistry.Stats(class)
 	npc.wantWeapons = nil
 	npc.weapon, npc.stats = class, stats
+	npc.primary = class
 	npc.magSize = (stats and stats.magSize) or 0
 	npc.ammo = npc.magSize
 	if npc.model and npc.model.Parent then

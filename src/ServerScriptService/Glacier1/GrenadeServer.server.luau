@@ -101,8 +101,13 @@ local function castParams(owner)
 	local drops = workspace:FindFirstChild("WeaponDrops")
 	if drops then table.insert(ignore, drops) end
 
-	local body = Glacier.RawBody(owner)
-	if body then table.insert(ignore, body) end
+	-- An NPC's own body (NPCTactics throws for it), else the player's.
+	if typeof(owner) == "Instance" and owner:IsA("Model") then
+		table.insert(ignore, owner.Parent or owner)
+	else
+		local body = Glacier.RawBody(owner)
+		if body then table.insert(ignore, body) end
+	end
 
 	params.FilterDescendantsInstances = ignore
 	-- A decorative non-colliding part is not something a grenade bounces off,
@@ -308,7 +313,9 @@ local function throw(plr, kind, style, opts)
 	-- FROM THE EYE, along the AIM. The puppet's pivot is re-CFramed from the
 	-- client every frame and faces where the player is actually looking; the
 	-- RawBody is not, which is why a drop keyed off it flies out sideways.
-	local puppet = Glacier.PuppetOf(plr)
+	-- `plr` may be an NPC's body (NPCTactics: its own grenade): that is its puppet.
+	local npcBody = typeof(plr) == "Instance" and plr:IsA("Model")
+	local puppet = npcBody and plr or Glacier.PuppetOf(plr)
 	if not puppet then return false, "you have no body" end
 
 	local pivot = puppet:GetPivot()
@@ -491,7 +498,12 @@ end)
 -- fact that it is consumed -- is the item system's job and none of it is
 -- restated here.
 Registry.Grenades = {
+	-- Throw(plr or an NPC's body, kind, style, { def, origin, velocity, fuse, alive = false })
 	Throw = throw,
+	-- The grenade a throwable item makes (its kind's, with the item's numbers over it).
+	DefFor = function(class)
+		return throwableDef(ItemRegistry.Stats(class))
+	end,
 	Live = function() return liveCount end,
 
 	Clear = function()
