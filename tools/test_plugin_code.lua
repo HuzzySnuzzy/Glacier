@@ -446,6 +446,19 @@ do
 	check(m4 and not m4:find("Idle", 1, true), "WeaponSource.Remove: the entry's line is gone")
 	local loadedMedia = m4 and loadstring((m4:gsub("Enum%.AnimationPriority%.Action3", "3")))
 	check(loadedMedia and type(loadedMedia()) == "table", "WeaponSource: the module still loads after the media edits")
+	-- Three deep (a rocket's blast): changed, and made with its tables.
+	local rocket = "return {\n\tdamage = 30,\n\tprojectile = {\n\t\tspeed = 170,\n\t\texplode = { grade = \"large\", damage = 140 },\n\t},\n}\n"
+	local r1 = WS.Set(rocket, "projectile.explode.damage", "900")
+	r1 = r1 and WS.Set(r1, "projectile.explode.radius", "24")
+	local r1t = r1 and loadstring(r1)()
+	check(r1t and r1t.projectile.explode.damage == 900 and r1t.projectile.explode.radius == 24
+		and r1t.projectile.explode.grade == "large" and r1t.projectile.speed == 170 and r1t.damage == 30,
+		"WeaponSource.Set: a field three deep is changed, and one added beside it")
+	local r2 = WS.Set("return {\n\tdamage = 30,\n}\n", "projectile.explode.damage", "50")
+	local r2t = r2 and loadstring(r2)()
+	check(r2t and r2t.projectile.explode.damage == 50 and r2t.damage == 30, "WeaponSource.Set: its tables are made when missing")
+	check(WS.Set("return {\n\tprojectile = { explode = true },\n}\n", "projectile.explode.damage", "50") == nil,
+		"WeaponSource.Set: a plain value is not turned into a table")
 	-- A recoil pattern written back, at the field's indent, and still read.
 	local akText = read(repo .. "/docs/examples/Base/Weapons/ak47.luau")
 	local indent = WS.IndentOf(akText, "recoil.pattern")

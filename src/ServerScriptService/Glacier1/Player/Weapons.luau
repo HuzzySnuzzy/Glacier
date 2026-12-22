@@ -120,7 +120,8 @@ local lastTriggerDown = false
 -- that (Update), and a semi-automatic or a pump action fires on the press,
 -- never on a held trigger, from every state. (The stuck-trigger loop old
 -- engines had with near-zero fire and reload times came from a saved
--- "fire pending" surviving the reload; there is none here.)
+-- "fire pending" surviving the reload; there is none here. The weapon lab's
+-- Stuck Trigger does that loop on purpose: stuckOn, below.)
 --
 -- The one grace: a pull made in the gap between two shots ("cycling"), at
 -- most wp_trigger_buffer seconds before the gun can fire again, fires the
@@ -128,6 +129,26 @@ local lastTriggerDown = false
 -- a click by a hair. It goes nowhere else: into any other state, dropped.
 local lastPhase = nil
 local pullAt = nil   -- when the trigger was last pulled, until it fires or is dropped
+
+-- STUCK TRIGGER (stuckTrigger, the weapon lab's mod): the first shot jams
+-- the trigger of THAT gun. It fires by itself from then on whenever it is in
+-- your hands and could fire; put away it waits, and out again it goes on.
+-- Losing the gun (swapped at a wall, upgraded into another, a death) or
+-- turning the mod off frees it.
+local stuck = {}   -- [class] = true
+
+local function freeStuck()
+	if next(stuck) == nil then return end
+	local carried = {}
+	for i = 1, Inventory.ActiveCount() do
+		local item = Inventory.Get(State, i)
+		if item and item.class then carried[item.class] = true end
+	end
+	for class in pairs(stuck) do
+		local s = ItemRegistry.Stats(class)
+		if not carried[class] or not (s and s.stuckTrigger == true) then stuck[class] = nil end
+	end
+end
 
 -- However fast a gun is made to fire (a perk, the weapon lab, rapid
 -- fire), never more than one shot a frame's worth apart: a near-zero
@@ -847,6 +868,7 @@ function Weapons.Update()
 	lastTriggerDown = triggerDown
 
 	serviceInventoryRequests()
+	freeStuck()
 
 	-- ---- a grenade in hand ----
 	-- Put there by the server (a pickup into empty hands, a give): it is
@@ -1008,6 +1030,8 @@ function Weapons.Update()
 	-- again, still waiting (wp_trigger_buffer).
 	local buffer = math.clamp(tonumber(Config.wp_trigger_buffer) or 0.15, 0, 0.5)
 	local pulled = pressedThisFrame or (pullAt ~= nil and State.gameTime - pullAt <= buffer)
+	local held = Inventory.Active(State)
+	if held and stuck[held.class] then pulled = true end
 	local burst = burstOf(s)
 	local wantsShot
 	if burst then
@@ -1047,7 +1071,10 @@ function Weapons.Update()
 	end
 
 	local shot = fire(s)
-	if shot then pullAt = nil end
+	if shot then
+		pullAt = nil
+		if s.stuckTrigger == true and item and item.class then stuck[item.class] = true end
+	end
 	-- AUTO DROP SHOT (the mod menu): firing on the ground drops you prone.
 	if shot and State.isGrounded and not State.isProne and PlayerMods.On(Players.LocalPlayer, "AutoProne") then
 		State.isProne, State.isCrouching, State.wantsStand = true, false, false

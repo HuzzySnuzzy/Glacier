@@ -160,7 +160,8 @@ local function scanTable(m, open)
 end
 
 -- The parsed module: { text, masked, open, close, fields = { [path] = entry } }
--- or nil and why. Paths: "damage", and "accuracy.base" for one level down.
+-- or nil and why. Paths: "damage", "accuracy.base",
+-- "projectile.explode.damage", as deep as its tables go.
 function WeaponSource.Parse(text)
 	text = text or ""
 	local m = mask(text)
@@ -186,15 +187,14 @@ function WeaponSource.Parse(text)
 	if not open then return nil, "the table it returns is not the end of the module, or has no closing `}`" end
 	local fields = {}
 	local order = {}
-	for _, e in ipairs(entries) do
-		fields[e.key] = e
-		table.insert(order, e.key)
-		if e.children then
-			for _, k in ipairs(e.children) do
-				fields[e.key .. "." .. k.key] = k
-			end
+	local function index(list, prefix)
+		for _, e in ipairs(list) do
+			fields[prefix .. e.key] = e
+			if e.children then index(e.children, prefix .. e.key .. ".") end
 		end
 	end
+	index(entries, "")
+	for _, e in ipairs(entries) do table.insert(order, e.key) end
 	return { text = text, masked = m, open = open, close = close, entries = entries, fields = fields, order = order }
 end
 
@@ -256,7 +256,7 @@ function WeaponSource.Set(text, path, value)
 		if e.valueEnd < e.valueStart then return nil, path .. " has no value to change" end
 		return string.sub(text, 1, e.valueStart - 1) .. value .. string.sub(text, e.valueEnd + 1)
 	end
-	local parent, key = string.match(path, "^([%a_][%w_]*)%.([%a_][%w_]*)$")
+	local parent, key = string.match(path, "^([%a_][%w_%.]*)%.([%a_][%w_]*)$")
 	if parent then
 		local holder = p.fields[parent]
 		if holder and holder.children and holder.close then
@@ -265,7 +265,8 @@ function WeaponSource.Set(text, path, value)
 		elseif holder then
 			return nil, parent .. " is not a table here -- change it by hand"
 		end
-		return insertInto(text, p.masked, p.entries, p.close, parent, "{ " .. key .. " = " .. value .. " }", "\t")
+		-- Its table is not there either: made with this in it.
+		return WeaponSource.Set(text, parent, "{ " .. key .. " = " .. value .. " }")
 	end
 	if not string.match(path, "^[%a_][%w_]*$") then return nil, path .. " is not a field name" end
 	return insertInto(text, p.masked, p.entries, p.close, path, value, "\t")

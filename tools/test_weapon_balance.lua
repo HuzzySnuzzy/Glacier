@@ -97,7 +97,7 @@ gun("flintlock", { slot = "secondary", range = 300, damage = 150, magSize = 1, m
 gun("glock", { slot = "secondary", range = 500, damage = 30, magSize = 20, maxReserve = 120 })
 gun("hellock", { slot = "secondary", range = 400, damage = 75, magSize = 3, maxReserve = 36 })
 gun("M-14", { slot = "primary", range = 800, damage = 52, magSize = 10, maxReserve = 60 })
-gun("M1897_Trench_Gun", { slot = "primary", range = 120, damage = 15, pellets = 8, magSize = 7, maxReserve = 28 })
+gun("M1897_Trench_Gun", { slot = "primary", range = 120, damage = 15, pellets = 8, reloadStyle = "shell", shellTime = 0.5, magSize = 7, maxReserve = 28 })
 gun("M1911", { slot = "secondary", range = 400, damage = 40, magSize = 8, maxReserve = 40 })
 gun("M4A1", { slot = "primary", range = 500, damage = 33, fireRate = 666, magSize = 30, maxReserve = 120 })
 gun("negev", { slot = "primary", range = 500, damage = 30, magSize = 150, maxReserve = 300 })
@@ -227,6 +227,7 @@ local ak = upgraded("ak47")
 local akNow = Balance["Glacier1_Base_Pack/ak47"]
 check(ak.damage == akNow.damage * 2 and ak.maxReserve == akNow.maxReserve * 2,
 	"an upgraded AK: twice Zombies' damage and reserve")
+check(math.abs(upgraded("M1897_Trench_Gun").shellTime - 0.425) < 1e-6, "an upgraded Trench Gun loads each shell faster")
 -- What Loot does not give a special still comes from its gun's Zombies numbers.
 ItemRegistry.Derive("M-14", "Test_Special", { set = { special = true, damage = 999 } })
 local own = ItemRegistry.Stats("Test_Special")

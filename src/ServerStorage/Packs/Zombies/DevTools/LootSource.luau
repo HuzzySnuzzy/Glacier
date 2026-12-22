@@ -26,6 +26,9 @@ LootSource.BOOSTS = {
 	{ "fireRate", "Fire rate" },
 	{ "reloadTime", "Reload time" },
 	{ "reloadTimeEmpty", "Empty reload" },
+	{ "reloadStartTime", "Shell reload: start" },
+	{ "shellTime", "Shell reload: each" },
+	{ "reloadFinishTime", "Shell reload: end" },
 	{ "projectile.explode.damage", "Blast damage" },
 }
 

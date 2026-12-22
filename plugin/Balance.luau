@@ -11,40 +11,64 @@
 --
 -- A field left out is left as it is; one from FIELDS added is set. Numbers,
 -- true/false, and inf (math.huge). After # is a note, worked out from the
--- numbers, ignored when read back.
+-- numbers, ignored when read back. A few fields are words (reloadStyle,
+-- fireMode, ammoType): one word, no quotes. A path may go as deep as it
+-- needs to (projectile.explode.damage).
 
 local Balance = {}
 
 Balance.HEADER = "GLACIER WEAPON BALANCE 1"
 
--- What is balanced, in the order written: { path, kind, what }.
+-- What is balanced, in the order written: { path, kind, what, words }. Every
+-- stat of a weapon that changes how it fights belongs here: one left out is
+-- on no sheet, and whoever balances from the sheet does not know of it.
+-- `words`: the only ones a text field takes.
 Balance.FIELDS = {
-	{ "damage", "number", "per hit, before armour and falloff (a headshot is 4x)" },
+	{ "damage", "number", "per hit, before armour and falloff (a headshot is 4x, or its class's)" },
 	{ "pellets", "number", "rounds in one shot (a shotgun); damage is each one's" },
 	{ "pelletSpread", "number", "degrees the pellets spread" },
 	{ "fireRate", "number", "rounds a minute" },
 	{ "isAuto", "bool", "fires while the button is held" },
+	{ "fireMode", "text", "charge or burst (normal: neither)", { charge = true, burst = true, normal = true } },
 	{ "burst.count", "number", "rounds in a burst (burst guns)" },
 	{ "burst.delay", "number", "seconds after a burst before the next" },
 	{ "charge.time", "number", "seconds to a full charge (charge guns)" },
+	{ "charge.minimum", "number", "share of a full charge it fires at, at least" },
 	{ "charge.damageMin", "number", "share of damage at the least charge" },
+	{ "charge.maxHold", "number", "seconds held full before it fires itself (0: never)" },
 	{ "magSize", "number", "rounds in a magazine (inf: never reloads)" },
 	{ "maxReserve", "number", "rounds it comes with" },
-	{ "reloadTime", "number", "seconds, with rounds left" },
+	{ "ammoType", "text", "ammo class: pistol, smg, ar, shotgun, lmg, sniper (and its limb damage)" },
+	{ "reloadStyle", "text", "shell: a round at a time, reloadTime unused (magazine: all at once)", { shell = true, magazine = true } },
+	{ "reloadTime", "number", "seconds, with rounds left (not used by reloadStyle=shell)" },
 	{ "reloadTimeEmpty", "number", "seconds from empty" },
 	{ "chamber", "bool", "holds magSize + 1 reloaded with rounds left" },
-	{ "shellTime", "number", "seconds a round (one-at-a-time reloads)" },
+	{ "reloadStartTime", "number", "shell: seconds before the first round (0.4)" },
+	{ "shellTime", "number", "shell: seconds each round (0.5)" },
+	{ "reloadFinishTime", "number", "shell: seconds after the last before it fires (0.35)" },
 	{ "equipTime", "number", "seconds after drawing before it fires" },
 	{ "range", "number", "studs" },
 	{ "falloffStart", "number", "studs before damage drops" },
 	{ "falloffEnd", "number", "studs where it reaches falloffMin" },
 	{ "falloffMin", "number", "share of damage left at falloffEnd" },
 	{ "armorRatio", "number", "how much armour lets through" },
+	{ "piercesHelmet", "bool", "a headshot through a helmet still counts in full" },
+	{ "limbClass", "text", "whose limb damage it has, if not its ammoType's" },
+	{ "limbDamage.Head", "number", "times damage to the head (its class's if left out)" },
+	{ "limbDamage.Torso", "number", "times damage to the torso" },
+	{ "limbDamage.LeftArm", "number", "times damage to the left arm" },
+	{ "limbDamage.RightArm", "number", "times damage to the right arm" },
+	{ "limbDamage.LeftLeg", "number", "times damage to the left leg" },
+	{ "limbDamage.RightLeg", "number", "times damage to the right leg" },
 	{ "penetration", "number", "power through walls and bodies (studs of wood)" },
 	{ "collateral", "number", "bodies one round goes through at most" },
 	{ "maxPlayerSpeed", "number", "studs a second while held" },
 	{ "meleeDamage", "number", "the quick melee's hit with it as your knife" },
 	{ "recoil.scale", "number", "the recoil pattern, scaled" },
+	{ "recoil.variance", "number", "how much each spray differs" },
+	{ "recoil.jitterDegrees", "number", "degrees of random wobble a shot" },
+	{ "recoil.cooldownMul", "number", "times the wait before recoil settles" },
+	{ "recoil.firstShotKick", "number", "degrees the view jolts on the first shot" },
 	{ "accuracy.base", "number", "cone standing still, radians" },
 	{ "accuracy.moving", "number", "added at a full run" },
 	{ "accuracy.air", "number", "added in the air" },
@@ -52,20 +76,62 @@ Balance.FIELDS = {
 	{ "accuracy.perShot", "number", "added each shot" },
 	{ "accuracy.max", "number", "the cone at its widest" },
 	{ "accuracy.recovery", "number", "radians a second it settles" },
+	{ "accuracy.maxSpeed", "number", "studs a second that count as a full run" },
+	{ "scope.zoom", "number", "field of view scoped" },
+	{ "scope.spread", "number", "times the cone while scoped" },
+	{ "ballistic", "bool", "rounds fly (false: they hit at once)" },
+	{ "bullet.speed", "number", "studs a second a round leaves at" },
+	{ "bullet.drop", "number", "of gravity on a round" },
+	{ "bullet.drag", "number", "share of its speed lost a second" },
+	{ "ricochet.chance", "number", "of a grazing hit glancing off" },
+	{ "ricochet.maxAngle", "number", "degrees off the surface it still glances" },
+	{ "ricochet.damage", "number", "share of damage left after a glance" },
+	{ "ricochet.bounces", "number", "most glances a round" },
+	{ "projectile.speed", "number", "studs a second (a rocket, a thrown knife)" },
+	{ "projectile.launchSpeed", "number", "studs a second it leaves the tube at" },
+	{ "projectile.ignite", "number", "seconds before its motor lights" },
+	{ "projectile.thrust", "number", "studs a second gained each second once lit" },
+	{ "projectile.gravity", "number", "of gravity on it" },
+	{ "projectile.radius", "number", "how fat it is for hitting, studs" },
+	{ "projectile.life", "number", "seconds before it is gone or goes off" },
+	{ "projectile.pierce", "number", "bodies it goes through" },
+	{ "projectile.heal", "number", "health it gives a teammate" },
+	{ "projectile.explode.grade", "text", "blast size: small, medium, large", { small = true, medium = true, large = true } },
+	{ "projectile.explode.radius", "number", "studs the blast reaches" },
+	{ "projectile.explode.damage", "number", "blast damage at its centre (on top of damage)" },
+	{ "projectile.explode.falloff", "number", "how fast the blast weakens outward (1.4)" },
+	{ "projectile.explode.selfDamage", "number", "share of your own blast you take" },
+	{ "projectile.explode.armorRatio", "number", "how much of the blast armour lets through" },
 }
 local KIND = {}
-for _, f in ipairs(Balance.FIELDS) do KIND[f[1]] = f[2] end
+local WORDS = {}
+for _, f in ipairs(Balance.FIELDS) do
+	KIND[f[1]] = f[2]
+	WORDS[f[1]] = f[4]
+end
 Balance.KIND = KIND
 
--- `path` ("damage", "accuracy.base") read out of a weapon's table.
+-- `path` ("damage", "accuracy.base", "projectile.explode.damage") read out
+-- of a weapon's table.
 function Balance.Read(stats, path)
-	if type(stats) ~= "table" then return nil end
-	local a, b = string.match(path, "^([^%.]+)%.(.+)$")
-	if a then
-		local t = stats[a]
-		return type(t) == "table" and t[b] or nil
+	local at = stats
+	for key in string.gmatch(path, "[^%.]+") do
+		if type(at) ~= "table" then return nil end
+		at = at[key]
 	end
-	return stats[path]
+	return at
+end
+
+-- And put into one, making the tables on the way.
+function Balance.Put(stats, path, v)
+	local parts = {}
+	for key in string.gmatch(path, "[^%.]+") do table.insert(parts, key) end
+	local at = stats
+	for i = 1, #parts - 1 do
+		if type(at[parts[i]]) ~= "table" then at[parts[i]] = {} end
+		at = at[parts[i]]
+	end
+	at[parts[#parts]] = v
 end
 
 local function num(n)
@@ -83,6 +149,8 @@ Balance.Num = num
 function Balance.Value(v)
 	if type(v) == "number" then return num(v) end
 	if type(v) == "boolean" then return tostring(v) end
+	-- One word: anything else would not read back as it was.
+	if type(v) == "string" and string.match(v, "^[%w_%-]+$") then return v end
 	return nil
 end
 
@@ -97,9 +165,51 @@ function Balance.Parse1(text)
 	return nil, "not a number or true/false"
 end
 
+-- A value for `path`, by the field's kind: a word for a text field (quotes
+-- are taken off), else as Parse1.
+function Balance.ParseFor(path, text)
+	if KIND[path] ~= "text" then return Balance.Parse1(text) end
+	local word = string.match(text or "", "^[\"']?([%w_%-]+)[\"']?$")
+	if not word then return nil, "not one word" end
+	local words = WORDS[path]
+	if words then
+		word = string.lower(word)
+		if not words[word] then
+			local list = {}
+			for w in pairs(words) do table.insert(list, w) end
+			table.sort(list)
+			return nil, "not one of: " .. table.concat(list, ", ")
+		end
+	end
+	return word
+end
+
+-- What a hit on a limb counts for a weapon: GlacierModules.LimbDamage, put
+-- here by whoever has it (the Weapons tab, the test). Without it, the
+-- engine's plain numbers: 4 to the head, 1 to the body.
+Balance.LimbDamage = nil
+local function limb(stats, part, plain)
+	local L = Balance.LimbDamage
+	return L and tonumber((L.For(stats, part))) or plain
+end
+
+local BLAST = { small = 55, medium = 98, large = 160 }   -- Explosions' grades
+
+-- Seconds a whole reload takes, and whether it is a round at a time: that
+-- one does not use reloadTime at all (Reload.ShellTimes; its defaults).
+function Balance.ReloadSeconds(stats)
+	if Balance.Read(stats, "reloadStyle") == "shell" then
+		local mag = tonumber(Balance.Read(stats, "magSize")) or 1
+		return (tonumber(Balance.Read(stats, "reloadStartTime")) or 0.4)
+			+ mag * (tonumber(Balance.Read(stats, "shellTime")) or 0.5)
+			+ (tonumber(Balance.Read(stats, "reloadFinishTime")) or 0.35), true
+	end
+	return tonumber(Balance.Read(stats, "reloadTimeEmpty")) or tonumber(Balance.Read(stats, "reloadTime")) or 0, false
+end
+
 -- A note on a weapon, worked out from its numbers: how much it does a
--- second firing, kept up through its reloads, and how long a magazine
--- lasts.
+-- second firing (its charge or the wait between bursts counted), kept up
+-- through its reloads, how long a magazine lasts, and what a blast adds.
 function Balance.Note(stats)
 	local damage = tonumber(Balance.Read(stats, "damage"))
 	local rate = tonumber(Balance.Read(stats, "fireRate"))
@@ -107,18 +217,33 @@ function Balance.Note(stats)
 	local pellets = math.max(math.floor(tonumber(Balance.Read(stats, "pellets")) or 1), 1)
 	local perShot = damage * pellets
 	local interval = 60 / rate
-	local dps = perShot / interval
+	local mode = Balance.Read(stats, "fireMode")
+	if mode == "charge" then
+		interval = interval + (tonumber(Balance.Read(stats, "charge.time")) or 0)
+	elseif mode == "burst" then
+		local count = math.max(tonumber(Balance.Read(stats, "burst.count")) or 3, 1)
+		local wait = math.max(tonumber(Balance.Read(stats, "burst.delay")) or 0.3, interval)
+		interval = ((count - 1) * interval + wait) / count
+	end
+	local function whole(n) return num(math.floor(n + 0.5)) end
+	local function tenth(n) return num(math.floor(n * 10 + 0.5) / 10) end
 	local mag = tonumber(Balance.Read(stats, "magSize")) or 1
-	local parts = { ("dps %s"):format(num(math.floor(dps + 0.5))) }
+	local parts = { ("dps %s"):format(whole(perShot / interval)) }
 	if mag ~= math.huge and mag >= 1 then
 		local empties = mag * interval
-		local reload = tonumber(Balance.Read(stats, "reloadTime")) or 0
-		local kept = mag * perShot / (empties + reload)
-		table.insert(parts, ("kept up %s"):format(num(math.floor(kept + 0.5))))
-		table.insert(parts, ("mag %ss"):format(num(math.floor(empties * 10 + 0.5) / 10)))
+		local reload, shells = Balance.ReloadSeconds(stats)
+		table.insert(parts, ("kept up %s"):format(whole(mag * perShot / (empties + reload))))
+		table.insert(parts, ("mag %ss"):format(tenth(empties)))
+		if shells then table.insert(parts, ("reload %ss a round at a time"):format(tenth(reload))) end
 	end
-	table.insert(parts, ("%s to kill 100hp (%s head)"):format(
-		num(math.ceil(100 / perShot)), num(math.ceil(100 / (perShot * 4)))))
+	local body = perShot * limb(stats, "Torso", 1)
+	local head = perShot * limb(stats, "Head", 4)
+	table.insert(parts, ("%s to kill 100hp (%s head)"):format(num(math.ceil(100 / body)), num(math.ceil(100 / head))))
+	local boom = Balance.Read(stats, "projectile.explode")
+	if boom then
+		boom = type(boom) == "table" and boom or {}
+		table.insert(parts, ("blast %s on top"):format(num(tonumber(boom.damage) or BLAST[boom.grade] or 98)))
+	end
 	return table.concat(parts, ", ")
 end
 
@@ -128,7 +253,7 @@ function Balance.Format(entries)
 	local out = {
 		Balance.HEADER,
 		"One weapon a line: pack/weapon, a colon, then field=value. Change the",
-		"numbers (true/false for yes/no, inf for no limit). Leave a field out to",
+		"numbers (true/false for yes/no, inf for no limit, a word as it is). Leave a field out to",
 		"leave it as it is; add one from the list to set it. What follows # is a",
 		"note worked out from the numbers, and is ignored. Paste the lines back",
 		"into this script and press Apply in Dev Tools > Weapons > Balance.",
@@ -172,7 +297,7 @@ function Balance.ParseText(text)
 				if not KIND[key] then
 					table.insert(problems, { line = n, text = ("%s: %s is not a field this balances"):format(id, key) })
 				else
-					local v, why = Balance.Parse1(value)
+					local v, why = Balance.ParseFor(key, value)
 					if v == nil then
 						table.insert(problems, { line = n, text = ("%s: %s=%s is %s"):format(id, key, value, why) })
 					elseif KIND[key] == "bool" and type(v) ~= "boolean" then
@@ -214,6 +339,7 @@ end
 function Balance.Literal(v)
 	if v == math.huge then return "math.huge" end
 	if type(v) == "boolean" then return tostring(v) end
+	if type(v) == "string" then return string.format("%q", v) end
 	return num(v)
 end
 
@@ -232,13 +358,7 @@ function Balance.Overlay(stats, fields)
 		local v = Balance.Read(stats, f[1])
 		if type(fields) == "table" and fields[f[1]] ~= nil then v = fields[f[1]] end
 		if v ~= nil then
-			local a, b = string.match(f[1], "^([^%.]+)%.(.+)$")
-			if a then
-				out[a] = type(out[a]) == "table" and out[a] or {}
-				out[a][b] = v
-			else
-				out[f[1]] = v
-			end
+			Balance.Put(out, f[1], v)
 		end
 	end
 	return out

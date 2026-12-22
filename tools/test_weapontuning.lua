@@ -96,6 +96,16 @@ local laser = WT.FindMod("laser")
 local le = WT.ModEdits("knife", laser)
 check("laser skips knife accuracy", le["accuracy.base"] == nil and le.ballistic == false)
 
+-- Stuck Trigger: on, faster and bottomless; off, as it was.
+weapons.trench = { name = "trench", damage = 15, pellets = 8, fireRate = 70, magSize = 7 }
+local jam = WT.FindMod("stuck")
+check("stuck trigger is a mod", jam and jam.name == "Stuck Trigger")
+for path, value in pairs(WT.ModEdits("trench", jam)) do assert(WT.Set("trench", path, value, true)) end
+check("stuck trigger on", weapons.trench.stuckTrigger == true and weapons.trench.bottomless == true
+	and weapons.trench.fireRate == 280 and weapons.trench.damage == 15)
+WT.ResetAll("trench")
+check("stuck trigger off", weapons.trench.stuckTrigger == nil and weapons.trench.fireRate == 70)
+
 -- export says added
 WT.Set("ak47", "pellets", 9)
 local text = WT.Export("ak47")
