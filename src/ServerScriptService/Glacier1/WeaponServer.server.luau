@@ -31,6 +31,7 @@ local Debris            = game:GetService("Debris")
 local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Recoil   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
+local RapidFire = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("RapidFire"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 -- Loose things a round meets (guns and items lying about) are pushed by it.
@@ -120,7 +121,7 @@ end
 if type(Config.OnChange) == "function" then
 	for _, name in ipairs({
 		"weapon_recoil_scale", "weapon_recoil_variance", "weapon_recoil_cooldown",
-		"weapon_recoil_reset_rate", "weapon_recoil_decay_exp", "weapon_recoil_decay_lin",
+		"weapon_recoil_reset_rate", "weapon_recoil_decay_exp", "weapon_recoil_decay_lin", "weapon_recoil_sustain",
 		"weapon_accuracy_delay", "weapon_recoil_view_punch_extra", "weapon_recoil_view_ratio",
 		}) do
 		pcall(Config.OnChange, name, function()
@@ -145,6 +146,7 @@ local function newSession()
 		ammo      = {},
 		recoil    = Recoil.newState(),
 		salt      = rng:NextInteger(1, 2147483646),
+		stuck     = RapidFire.New(),
 	}
 end
 
@@ -283,7 +285,15 @@ end
 -- and with no salt could never fire.
 local function ensureSession(p)
 	if not history[p] then history[p] = {} end
-	if not sessions[p] then sessions[p] = newSession() end
+	if not sessions[p] then
+		sessions[p] = newSession()
+		for _, name in ipairs(RapidFire.FLAGS) do
+			p:GetAttributeChangedSignal(name):Connect(function()
+				local session = sessions[p]
+				if session then RapidFire.Step(p, session.stuck, nil) end
+			end)
+		end
+	end
 	return sessions[p]
 end
 Players.PlayerAdded:Connect(ensureSession)
@@ -293,6 +303,27 @@ Players.PlayerRemoving:Connect(function(p)
 	history[p] = nil
 	sessions[p] = nil
 	poses[p] = nil
+end)
+
+-- A stuck gun (RapidFire) comes free once they no longer carry it, or go down.
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		for p, session in pairs(sessions) do
+			if next(session.stuck.guns) then
+				local carried = {}
+				local Lifecycle = Registry.Lifecycle
+				local inv = Lifecycle and Lifecycle.GetInventory and Lifecycle.GetInventory(p)
+				if inv and p:GetAttribute("Downed") ~= true then
+					for i = 1, Inventory.SLOT_COUNT do
+						local item = Inventory.Get(inv, i)
+						if item and item.class then carried[item.class] = true end
+					end
+				end
+				RapidFire.Step(p, session.stuck, carried)
+			end
+		end
+	end
 end)
 
 --=====================================================================
@@ -305,6 +336,7 @@ local function syncRecoil(p, includeSalt)
 	RecoilSync:FireClient(p, {
 		salt   = includeSalt and session.salt or nil,
 		index  = session.recoil.indexAtFire,
+		tail   = session.recoil.tail,
 		shotId = session.recoil.shotId,
 	})
 end
@@ -323,6 +355,7 @@ task.spawn(function()
 	Registry.Lifecycle.Spawned:Connect(function(p)
 		local session = sessions[p]
 		if not session then return end
+		RapidFire.Step(p, session.stuck, {})   -- a new life: nothing stuck
 		Recoil.reset(session.recoil, GameClock.Now())
 		session.ammo = {}
 		syncRecoil(p, true)
@@ -1502,8 +1535,9 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- compensation, below, stays on the server's real clock.)
 	local gameNow = GameClock.Now()
 	-- A class's attack speed (worn gear) fires it faster -- as the client does.
-	-- The mod menu's Rapid Fire (PlayerMods) the same.
-	local interval = 60 / math.max((s.fireRate or 600) * Classes.SpeedScale(p, s) * PlayerMods.FireScale(p), 1)
+	-- The mod menu's Rapid Fire, and a gun it left stuck (RapidFire), the same.
+	local interval = 60 / math.max(RapidFire.Rate(p, s, item and item.class,
+		(s.fireRate or 600) * Classes.SpeedScale(p, s)), 1)
 	if gameNow - session.lastFire < interval * RATE_TOLERANCE then
 		return reject(("faster than its fire rate (%.3f s after the last, needs %.3f)")
 			:format(gameNow - session.lastFire, interval * RATE_TOLERANCE))
@@ -1513,7 +1547,9 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- As charged as the server timed it (and no more than the client
 	-- says), at least the minimum, or no shot. Before the ammo is spent.
 	local chargeScale = 1
-	if WeaponCharge.Is(s) then
+	if WeaponCharge.Is(s) and RapidFire.SkipsCharge(p) then
+		session.charge = nil   -- no charge: every round goes full
+	elseif WeaponCharge.Is(s) then
 		local c = session.charge
 		session.charge = nil
 		if not (c and c.weapon == packet.weapon) then return reject("no charge started on the server for it") end
@@ -1546,6 +1582,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- (`item`: the held one, found above.)
 	-- The mod menu's Infinite Ammo, or the weapon's Bottomless Mag (the lab).
 	local infinite = p:GetAttribute("InfiniteAmmo") == true or s.bottomless == true
+	if item then RapidFire.Fired(p, session.stuck, item.class, s) end
 	if infinite then
 		-- Nothing spent.
 	elseif item then

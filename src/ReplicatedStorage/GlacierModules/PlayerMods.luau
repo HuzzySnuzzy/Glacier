@@ -8,7 +8,8 @@
 --
 --   NoRecoil         true   the aim never kicks
 --   NoSpread         true   every round goes dead centre
---   RapidFire        true   four times the fire rate; held trigger fires
+--   RapidFire, SuperFire, FullAuto   true   how fast, and held: GlacierModules/RapidFire,
+--                           with what they do to a pump gun
 --   InfiniteAmmo     true   (Weapons / WeaponServer read it directly)
 --   InfiniteReserve  true   reloads never use up the reserve: the mag still
 --                           empties and is reloaded (Weapons / WeaponServer)
@@ -22,8 +23,6 @@
 
 local PlayerMods = {}
 
-local RAPID_FIRE = 4
-
 function PlayerMods.On(p, name)
 	return p ~= nil and p:GetAttribute(name) == true
 end
@@ -33,11 +32,6 @@ function PlayerMods.Scale(p, name, lo, hi)
 	local v = p and tonumber(p:GetAttribute(name))
 	if not v or v ~= v then return 1 end
 	return math.clamp(v, lo or 0, hi or 10)
-end
-
--- What the weapon's fire rate is multiplied by.
-function PlayerMods.FireScale(p)
-	return PlayerMods.On(p, "RapidFire") and RAPID_FIRE or 1
 end
 
 return PlayerMods

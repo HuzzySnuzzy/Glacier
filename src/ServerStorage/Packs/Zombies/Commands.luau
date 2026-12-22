@@ -413,7 +413,6 @@ return {
 				{ label = "Boards Up", run = "zombies_powerup boardsup" },
 				{ label = "Bargain", run = "zombies_powerup bargain" },
 				{ label = "Death Machine", run = "wedit_mod minigun on" },
-				{ label = "Stuck Trigger (gun in hand)", run = "wedit_mod stuck" },
 				{ label = "Zombie Blood (30s)", run = "zombies_blood 30" },
 			} },
 			{ label = "Round Editor", items = {

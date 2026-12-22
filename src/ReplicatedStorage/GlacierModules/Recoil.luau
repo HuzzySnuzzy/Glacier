@@ -42,6 +42,8 @@ export type State = {
 	accuracyAtFire: number, -- decay anchor
 	lastFire: number,
 	shotId: number,
+	climb: number,          -- highest this spray has climbed, in the pattern's degrees
+	tail: number,           -- shots fired past the pattern's end
 }
 
 export type Cfg = {
@@ -51,6 +53,7 @@ export type Cfg = {
 	resetRate: number,     -- weapon_recoil_reset_rate       (index/s)
 	decayExp: number,      -- weapon_recoil_decay_exp        (punch exponential rate)
 	decayLin: number,      -- weapon_recoil_decay_lin        (punch linear floor, deg/s)
+	sustain: number,       -- weapon_recoil_sustain          (past the pattern: share of the climb held)
 	accuracyDelay: number, -- weapon_accuracy_delay          (s before accuracy recovers)
 	viewExtra: number,     -- weapon_recoil_view_punch_extra
 	viewRatio: number,     -- weapon_recoil_view_ratio       (presentational only)
@@ -74,6 +77,8 @@ function Recoil.newState(): State
 		accuracyAtFire = 0,
 		lastFire = -1e9,
 		shotId = 0,
+		climb = 0,
+		tail = 0,
 	}
 end
 
@@ -88,6 +93,8 @@ function Recoil.reset(s: State, gameTime: number)
 	s.accuracy = 0
 	s.accuracyAtFire = 0
 	s.lastFire = -1e9
+	s.climb = 0
+	s.tail = 0
 	-- shotId deliberately NOT reset: it is the seed basis and must stay
 	-- monotonic for the whole life, or two shots share a spread vector.
 end
@@ -105,6 +112,7 @@ function Recoil.readCfg(Config: any): Cfg
 		resetRate     = v.weapon_recoil_reset_rate or 14,
 		decayExp      = v.weapon_recoil_decay_exp or 2,
 		decayLin      = v.weapon_recoil_decay_lin or 6,
+		sustain       = v.weapon_recoil_sustain or 0.9,
 		accuracyDelay = v.weapon_accuracy_delay or 0.15,
 		viewExtra     = v.weapon_recoil_view_punch_extra or 0.055,
 		viewRatio     = v.weapon_recoil_view_ratio or 0.5,
@@ -155,6 +163,46 @@ local function patternAt(pattern: Pattern, i: number): Vector2
 	local frac = i - lo
 	if frac <= 0 then return pattern[lo] end
 	return pattern[lo]:Lerp(pattern[lo + 1], frac)
+end
+
+-- What the end of a spray is made of, from the pattern itself: its biggest
+-- step, and how wide its second half swings (degrees). Kept per pattern.
+local shapes: { [any]: { reach: number, width: number } } = setmetatable({} :: any, { __mode = "k" }) :: any
+
+local function shapeOf(pattern: Pattern)
+	local shape = shapes[pattern]
+	if shape then return shape end
+	local n = #pattern
+	local reach, left, right = 0, math.huge, -math.huge
+	for i = 2, n do
+		reach = math.max(reach, (pattern[i] - pattern[i - 1]).Magnitude)
+		if i > n / 2 then
+			left, right = math.min(left, pattern[i].X), math.max(right, pattern[i].X)
+		end
+	end
+	shape = { reach = reach, width = math.max(right - left, 0) / 2 }
+	shapes[pattern] = shape
+	return shape
+end
+
+-- PAST THE PATTERN'S LAST POINT there are no more steps, and with only the
+-- decay left the view used to sink back to centre with the trigger held. So
+-- the gun levels off instead: each shot kicks it back up towards the height
+-- this spray climbed to (weapon_recoil_sustain of it), while the aim swings
+-- slowly from side to side, about as wide as the pattern did. Two swings of
+-- different lengths, so it never quite repeats, and the same every spray, so
+-- it can be learnt. No shot moves it further up than the pattern's own
+-- biggest step: after a pause it climbs again, it does not snap up.
+local function tailDelta(s: State, pattern: Pattern, sustain: number, kick: number): Vector2
+	local shape = shapeOf(pattern)
+	local k = s.tail
+	local wide = math.clamp(shape.width, s.climb * 0.12, s.climb * 0.35)
+	local wantX = (math.sin(k * 0.45) * 0.7 + math.sin(k * 0.19) * 0.3) * wide * kick
+	local wantY = s.climb * sustain * (1 + math.sin(k * 0.8) * 0.05) * kick
+	local reach = shape.reach * kick
+	return Vector2.new(
+		math.clamp((wantX - s.punch.X) * 0.35, -reach, reach),
+		math.clamp(wantY - s.punch.Y, -reach, reach))
 end
 
 --------------------------------------------------------------------------------
@@ -213,7 +261,17 @@ function Recoil.fire(s: State, gameTime: number, weapon: any, cfg: Cfg, seed: nu
 	-- Per-shot DELTA off the authored absolute pattern. Accumulating deltas is
 	-- what lets decay coexist with a pattern: punch never jumps to an absolute
 	-- value, it only ever moves by the step between two adjacent points.
-	local delta = patternAt(rec.pattern, n) - patternAt(rec.pattern, n - 1)
+	local last = #rec.pattern
+	local past = n > last and last > 1 and cfg.sustain > 0
+	local kick = cfg.scale * rec.scale * (aimScale or 1)
+	local delta = Vector2.zero
+	if past then
+		s.tail += 1
+	else
+		if n == 1 then s.climb = 0 end
+		s.tail = 0
+		delta = patternAt(rec.pattern, n) - patternAt(rec.pattern, n - 1)
+	end
 
 	-- Variance ramps in over the first few shots. Shot 1's delta is zero and
 	-- gets zero jitter, so the opening bullet is always exactly on the
@@ -227,10 +285,17 @@ function Recoil.fire(s: State, gameTime: number, weapon: any, cfg: Cfg, seed: nu
 		delta += Vector2.new(math.cos(ang), math.sin(ang)) * jit
 	end
 
-	s.punch = s.punch + delta * (cfg.scale * rec.scale * (aimScale or 1))
+	s.punch = s.punch + delta * kick
+	if past then
+		s.punch += tailDelta(s, rec.pattern, cfg.sustain, kick)
+	elseif kick > 0 then
+		s.climb = math.max(s.climb, s.punch.Y / kick)
+	end
 	s.punchAtFire = s.punch
-	s.index = n
-	s.indexAtFire = n
+	-- Held at the pattern's end, not counted on past it: a pause bleeds it
+	-- from there, so a long spray settles as soon as a short one.
+	s.index = if past then last else n
+	s.indexAtFire = s.index
 	s.shotId += 1
 	s.lastFire = gameTime
 

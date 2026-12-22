@@ -710,6 +710,9 @@ Define("weapon_recoil_cooldown", 0.25, FCVAR.REPLICATED)
 Define("weapon_recoil_reset_rate", 14, FCVAR.REPLICATED)
 Define("weapon_recoil_decay_exp", 2.0, FCVAR.REPLICATED)
 Define("weapon_recoil_decay_lin", 6.0, FCVAR.REPLICATED)
+-- A spray longer than the gun's recoil pattern: how much of its climb it
+-- holds, swaying, for as long as you fire (0: sinks back to centre).
+Define("weapon_recoil_sustain", 0.9, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("weapon_accuracy_delay", 0.15, FCVAR.REPLICATED)
 Define("weapon_recoil_view_punch_extra", 0, FCVAR.REPLICATED)
 Define("weapon_recoil_view_ratio", 1, FCVAR.REPLICATED)

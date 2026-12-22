@@ -825,7 +825,7 @@ local spinning = {}   -- [player] = true while models orbit them (clients draw i
 
 local SELF_FLAGS = {
 	InfiniteAmmo = "Infinite Ammo", InfiniteReserve = "Unlimited Reserve", InfiniteGrenades = "Infinite Equipment", NoRecoil = "No Recoil",
-	NoSpread = "No Spread", RapidFire = "Rapid Fire", Invisible = "Invisibility", Jetpack = "Jetpack",
+	NoSpread = "No Spread", RapidFire = "Rapid Fire", FullAuto = "Full Auto", SuperFire = "Super Rapid Fire", Invisible = "Invisibility", Jetpack = "Jetpack",
 	NoStamina = "Unlimited Stamina", AutoRevive = "Auto Revive", Aimbot = "Aimbot", Torch = "Human Torch",
 	-- Empty: the reload starts on its own, four times as fast (ReloadSpeed).
 	-- AutoProne: firing drops you prone (Player/Weapons).
