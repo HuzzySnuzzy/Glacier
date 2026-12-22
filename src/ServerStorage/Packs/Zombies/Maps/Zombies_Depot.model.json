@@ -18150,6 +18150,7 @@
  ],
  "attributes": {
   "MapImage": "117456070331908",
-  "OnlyFor": "examples"
+  "OnlyFor": "examples",
+  "Weather": "downpour"
  }
 }

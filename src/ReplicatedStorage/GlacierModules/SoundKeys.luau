@@ -117,6 +117,10 @@ SoundKeys.Defs = {
 	-- single beat -- loop off -- is played once a beat instead.)
 	heartbeat    = { ids = {"rbxassetid://139481207162657"}, volume = 0.6, range = 0, loop = true },
 
+	-- RAIN (Player/Rain), heard only by you: a loop, for as long as it rains,
+	-- quieter and duller under a roof. No id yet: silent until one is put in.
+	rain_loop    = { ids = {}, volume = 0.7, range = 0, loop = true },
+
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name
 	-- another key here ("none" for silence), MoverSounds = false silences

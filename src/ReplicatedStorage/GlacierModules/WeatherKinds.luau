@@ -1,0 +1,111 @@
+-- ModuleScript: WeatherKinds
+-- Parent: ReplicatedStorage
+--
+-- WEATHERS BY NAME, for Glacier.SetWeather("downpour"), a map's `Weather`
+-- attribute and the `weather` command. Add your own to KINDS: the fields
+-- are Glacier.SetWeather's (docs/REGIONS.md, Weather over it).
+--
+-- And how one weather becomes another (Look, Blend), for Player/Weather.
+-- Plain Lua, so tools/test_weather.lua can run it.
+
+local WeatherKinds = {}
+
+local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
+
+WeatherKinds.KINDS = {
+	rain = {
+		fog = { density = 0.32, offset = 0.1, haze = 1.4, glare = 0,
+			color = rgb(96, 106, 120), decay = rgb(52, 58, 68) },
+		rain = { amount = 0.6, color = rgb(196, 208, 224) },
+		fadeIn = 8, fadeOut = 8,
+	},
+	-- Heavy: sheets of it, the far end of a yard greyed out.
+	downpour = {
+		fog = { density = 0.42, offset = 0.05, haze = 2, glare = 0,
+			color = rgb(74, 84, 98), decay = rgb(38, 44, 54) },
+		rain = { amount = 1.6, color = rgb(188, 202, 220) },
+		fadeIn = 6, fadeOut = 8,
+	},
+	fog = {
+		fog = { density = 0.6, offset = 0.08, haze = 2.4, glare = 0,
+			color = rgb(150, 158, 166), decay = rgb(92, 98, 106) },
+		ground = { color = rgb(170, 178, 186), amount = 1 },
+		fadeIn = 10, fadeOut = 9,
+	},
+}
+
+-- A kind's settings by its name (any case), or nil: "", "none" and "clear"
+-- are no weather.
+function WeatherKinds.Get(name)
+	if type(name) ~= "string" then return nil end
+	return WeatherKinds.KINDS[string.lower(name)]
+end
+
+function WeatherKinds.Names()
+	local out = {}
+	for name in pairs(WeatherKinds.KINDS) do table.insert(out, name) end
+	table.sort(out)
+	return out
+end
+
+--=====================================================================
+-- FROM ONE TO THE NEXT
+--=====================================================================
+-- A LOOK is what is on screen now:
+--   { fog = { density = ... } or nil, fogShare = 0..1, ground = amount,
+--     groundColor, rain = amount, rainColor }
+
+local function clampAmount(v, most)
+	return math.max(0, math.min(tonumber(v) or 1, most))
+end
+
+-- What a weather looks like fully in; nil: none.
+function WeatherKinds.Look(spec)
+	local look = { fogShare = 0, ground = 0, rain = 0 }
+	if type(spec) ~= "table" then return look end
+	if type(spec.fog) == "table" then
+		look.fog, look.fogShare = spec.fog, 1
+	end
+	if type(spec.ground) == "table" then
+		look.ground = clampAmount(spec.ground.amount, 3)
+		look.groundColor = spec.ground.color or (look.fog and look.fog.color)
+	end
+	if type(spec.rain) == "table" then
+		look.rain = clampAmount(spec.rain.amount, 3)
+		look.rainColor = spec.rain.color
+	end
+	return look
+end
+
+local function mix(a, b, e)
+	if a == nil then return b end
+	if b == nil then return a end
+	if type(a) == "number" and type(b) == "number" then return a + (b - a) * e end
+	if type(a) == "number" or type(b) == "number" then return b end
+	return a:Lerp(b, e)
+end
+
+-- `e` (0..1) of the way from look `a` to look `b`.
+function WeatherKinds.Blend(a, b, e)
+	if e <= 0 then return a end
+	if e >= 1 then return b end
+	local out = {
+		fogShare = mix(a.fogShare, b.fogShare, e),
+		ground = mix(a.ground, b.ground, e),
+		groundColor = mix(a.groundColor, b.groundColor, e),
+		rain = mix(a.rain, b.rain, e),
+		rainColor = mix(a.rainColor, b.rainColor, e),
+	}
+	if a.fog and b.fog then
+		out.fog = {}
+		for k, v in pairs(a.fog) do out.fog[k] = mix(v, b.fog[k], e) end
+		for k, v in pairs(b.fog) do
+			if out.fog[k] == nil then out.fog[k] = v end
+		end
+	else
+		out.fog = a.fog or b.fog
+	end
+	return out
+end
+
+return WeatherKinds

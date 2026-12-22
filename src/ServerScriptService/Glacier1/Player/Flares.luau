@@ -746,7 +746,7 @@ local function drawDirt(view, lights)
 			d.inst.Rotation = d.turn
 		end
 	end
-	local scale = math.max(Config.r_lensdirt_scale or 0.6, 0)
+	local scale = math.max(Config.r_lensdirt_scale or 0.1, 0)
 	local reach = view.Y * 0.42
 	local any = false
 	for _, d in ipairs(dirt.spots) do

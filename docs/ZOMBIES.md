@@ -1231,7 +1231,8 @@ and can't be bought. The Mystery Crate starts in the gatehouse, by the
 north wall, and moves between there, the platform, the yard and the lake's
 west shore. The Upgrader is in the platform's far north-west corner, so it
 takes the platform door and the power. Each of these is one box part (`Crate_...`, `Upgrader`): the crates get a lid made for them, and the Upgrader has `GunIn`, `GunInside` and `GunOut` attachments, so guns slide in from the platform side.
-Its picture is set (`MapImage` 117456070331908). The night view drawn from its own parts is
+Its weather is a heavy downpour (`Weather` = `downpour`), all game but for an
+ice round. Its picture is set (`MapImage` 117456070331908). The night view drawn from its own parts is
 `art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload
 it and put the id on the map's `MapImage` (Dev Tools' Maps tab, Picture).
 

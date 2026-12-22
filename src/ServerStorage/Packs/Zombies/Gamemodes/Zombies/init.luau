@@ -3631,6 +3631,15 @@ local function firstRound()
 	return math.clamp(math.floor(tonumber(Config.Get("sv_zombies_start_round")) or 1), 1, 999) - 1
 end
 
+-- THE MAP'S OWN WEATHER: its `Weather` attribute, one of GlacierModules'
+-- WeatherKinds ("downpour"), the whole game through. Only a special round's
+-- (Specials' weather) takes its place, and it comes back after. None: clear.
+function Zombies.MapWeather()
+	local kind = m and m.map and m.map:GetAttribute("Weather")
+	local ran, ok, why = pcall(G.SetWeather, type(kind) == "string" and kind or nil)
+	if not (ran and ok) then warn("[Zombies] the map's Weather: " .. tostring(ran and why or ok)) end
+end
+
 -- A NEW GAME: on their feet, the crew gone (the companion comes back fresh
 -- at the next break), the map as it was, everyone's points and perks gone.
 local function resetMatch()
@@ -3654,7 +3663,7 @@ local function resetMatch()
 	m.special = nil
 	Zombies.Specials.Plan(m, m.round + 1)
 	for _, key in ipairs({ "ZombiesSpecial", "ZombiesSpecialColour", "ZombiesSpecialTint" }) do publish(key, nil) end
-	pcall(G.SetWeather, nil)
+	Zombies.MapWeather()
 	m.boardPoints = {}
 	if m.quest then m.quest:Reset() end
 	if m.powerups then m.powerups:Clear() end
@@ -3725,8 +3734,8 @@ local function playRound(gen)
 	-- THE BREAK: everyone down comes back, grenades topped up.
 	m.phase = "break"
 	-- A special round over: the counter and the world back as they were.
-	-- (Its weather rolls back out: Specials' weather.)
-	if m.special and type(m.special.weather) == "table" then pcall(G.SetWeather, nil) end
+	-- (Its weather gives way to the map's own.)
+	if m.special and type(m.special.weather) == "table" then Zombies.MapWeather() end
 	m.special = nil
 	publish("ZombiesSpecial", nil)
 	publish("ZombiesSpecialColour", nil)
@@ -4577,6 +4586,7 @@ local function run(gen)
 	publish("ZombiesActive", true)
 	publish("ZombiesHasPower", m.hasPower)
 	publishState()
+	Zombies.MapWeather()
 
 	local useLobby = Config.Get("sv_zombies_lobby") ~= false
 	if useLobby then
@@ -5281,7 +5291,7 @@ function Zombies.Stop()
 		if m.teleporter then pcall(m.teleporter.Reset, m.teleporter) end
 		if m.song then pcall(m.song.Reset, m.song) end
 		if m.craft then pcall(m.craft.Reset, m.craft) end
-		-- An ice round's fog, if the mode stops in one.
+		-- The map's weather, or an ice round's fog, if the mode stops in one.
 		pcall(G.SetWeather, nil)
 		if m.shield then
 			pcall(m.shield.Stop, m.shield)

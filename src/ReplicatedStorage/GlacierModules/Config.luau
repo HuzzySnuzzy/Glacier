@@ -880,7 +880,7 @@ Define("r_sun_flare", true, FCVAR.CLIENT)        -- the sun and moon glare and f
 Define("r_sun_scale", 0.7, FCVAR.CLIENT)           -- how bright the sun's
 Define("r_moon_scale", 0.25, FCVAR.CLIENT)       -- how bright the moon's
 Define("r_lensdirt", true, FCVAR.CLIENT)         -- dirt on the lens, lit by bright lights in view
-Define("r_lensdirt_scale", 0.6, FCVAR.CLIENT)      -- how strongly it lights up
+Define("r_lensdirt_scale", 0.1, FCVAR.CLIENT)      -- how strongly it lights up
 
 --=====================================================================
 -- HURT, BLOOD, HEAT, OUTLINES  (Player/LowHealth, Player/Gore, Player/Outlines)
@@ -940,6 +940,8 @@ Define("cl_gear_jiggle_scale", 1, FCVAR.CLIENT)     -- how much, every piece at 
 Define("cl_gear_sounds", true, FCVAR.CLIENT)        -- and rattles on their steps
 Define("cl_holster_anims", true, FCVAR.CLIENT)      -- a body's gun swapped: stowed and drawn by hand (Player/HolsterDraw)
 Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)
+Define("cl_weather_rain", 1, FCVAR.CLIENT)          -- how thick rain falls on your screen, 0..2 (Player/Rain; 0 none, its sound stays)
+Define("cl_weather_lens", 1, FCVAR.CLIENT)          -- rain running down your lens, 0..2 (0 none)
 -- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen
 -- sees the same body; Player/Ragdoll shows it, cl_gore 0 hides it): a
 -- headshot that kills can take the head off, a blast that kills limbs (and

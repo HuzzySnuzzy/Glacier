@@ -1,0 +1,60 @@
+-- tools/test_weather.lua: weathers by name and how one becomes another
+-- (ReplicatedStorage.GlacierModules.WeatherKinds), outside Roblox. Run by
+-- tools/check_place.py; prints FAIL: lines.
+--
+--   lua5.1 tools/test_weather.lua <repo root>
+
+local root = arg[1] or "."
+local fails = 0
+local function check(cond, what) if not cond then fails = fails + 1 print("FAIL: " .. what) end end
+local function near(a, b) return math.abs(a - b) < 1e-6 end
+
+local C = {}
+C.__index = C
+function C:Lerp(b, e) return Color3.fromRGB(self.r + (b.r - self.r) * e, self.g + (b.g - self.g) * e, self.b + (b.b - self.b) * e) end
+Color3 = { fromRGB = function(r, g, b) return setmetatable({ r = r, g = g, b = b }, C) end }
+
+local W = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/WeatherKinds.luau"))()
+
+for _, name in ipairs(W.Names()) do
+	local k = W.Get(name)
+	check(type(k.fadeIn) == "number" and type(k.fadeOut) == "number", name .. " has no fades")
+	for _, f in ipairs({ "density", "offset", "haze", "glare", "color", "decay" }) do
+		check(k.fog and k.fog[f] ~= nil, name .. "'s fog has no " .. f .. " (it would jump changing to another)")
+	end
+end
+check(W.Get("DownPour") == W.KINDS.downpour, "names in any case")
+check(W.Get("clear") == nil and W.Get(nil) == nil, "clear is none")
+
+local none, pour = W.Look(nil), W.Look(W.KINDS.downpour)
+local ice = W.Look({ fog = { density = 0.82, color = Color3.fromRGB(196, 214, 228) }, ground = { amount = 1.3 } })
+check(none.rain == 0 and none.fogShare == 0 and none.ground == 0, "no weather is nothing")
+check(near(W.Blend(none, pour, 0.5).rain, 0.8) and near(W.Blend(none, pour, 0.5).fogShare, 0.5), "rolls in")
+-- The downpour to the ice round's fog: never through clear.
+local mid = W.Blend(pour, ice, 0.5)
+check(near(mid.fogShare, 1), "fog stays whole between two weathers")
+check(near(mid.fog.density, (0.42 + 0.82) / 2) and near(mid.fog.color.r, (74 + 196) / 2), "fog goes across")
+check(near(mid.rain, 0.8) and near(mid.ground, 0.65), "rain thins as the mist comes")
+check(W.Blend(pour, ice, 1).rain == 0, "and stops")
+-- Turned back half way: from where it is.
+check(near(W.Blend(mid, pour, 0).rain, 0.8) and near(W.Blend(mid, pour, 1).rain, 1.6), "turned back from where it is")
+
+-- The Depot rains, and Zombies puts the map's weather back after a special round.
+local function read(p) local f = assert(io.open(root .. "/" .. p)); local s = f:read("*a"); f:close(); return s end
+local kind = read("src/ServerStorage/Packs/Zombies/Maps/Zombies_Depot.model.json"):match('"Weather": "(%w+)"')
+check(kind == "downpour" and W.Get(kind), "the Depot's weather is a downpour")
+
+-- Luau allows 200 locals at a file's top level, and Zombies' main module is
+-- at the edge: one over and the whole mode fails to load.
+local count = 0
+for line in read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/init.luau"):gmatch("[^\n]+") do
+	if line:match("^local function") then count = count + 1
+	elseif line:match("^local ") then
+		local names = line:sub(7):gsub("%-%-.*", ""):gsub("=.*", "")
+		count = count + 1 + select(2, names:gsub(",", ""))
+	end
+end
+check(count > 100 and count <= 200, "Zombies' main module has " .. count .. " top-level locals (200 at most): hang new ones on Zombies")
+
+print(fails == 0 and "weather: ok" or (fails .. " failed"))
+os.exit(fails == 0 and 0 or 1)

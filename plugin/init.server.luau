@@ -715,6 +715,30 @@ local function renderMaps()
 			setStatus(id and ("%s's picture is %s -- Export to keep it in the repo"):format(current.Name, id)
 				or (current.Name .. " has no picture now"))
 		end)
+
+		-- ITS WEATHER (Weather): one of GlacierModules.WeatherKinds, the
+		-- whole of a Zombies game on it but for special rounds.
+		local wr = UI.Row(open)
+		UI.Label(wr, "Weather", { width = UDim.new(0, 60) })
+		local kinds = { "clear" }
+		do
+			local gm = ReplicatedStorage:FindFirstChild("GlacierModules")
+			local src = gm and gm:FindFirstChild("WeatherKinds")
+			local okW, W = pcall(function() return require(src:Clone()) end)
+			if okW and type(W) == "table" then
+				for _, name in ipairs(W.Names()) do table.insert(kinds, name) end
+			end
+		end
+		local weather = tostring(current:GetAttribute("Weather") or "clear")
+		UI.Button(wr, weather, function()
+			local nextKind = kinds[(table.find(kinds, weather) or 0) % #kinds + 1]
+			History.Record("Glacier: map weather", function()
+				current:SetAttribute("Weather", nextKind ~= "clear" and nextKind or nil)
+			end)
+			setStatus(("%s's weather is %s -- Export to keep it in the repo"):format(current.Name, nextKind))
+			build()
+		end, { width = 110 })
+		UI.Label(wr, "Zombies plays the map in it; only a special round changes it.", { dim = true, small = true, width = UDim.new(1, -180) })
 	else
 		UI.Label(open, "No map open. Opening one moves it into Workspace to edit and Play-test.", { dim = true, small = true })
 	end

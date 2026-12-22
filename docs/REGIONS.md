@@ -129,8 +129,10 @@ G.SetWeather({
 	fog = { density = 0.82, offset = 0.08, haze = 2.8, glare = 0,   -- the Atmosphere's
 		color = Color3.fromRGB(196, 214, 228), decay = Color3.fromRGB(120, 142, 162) },
 	ground = { color = Color3.fromRGB(214, 228, 240), amount = 1.3 },  -- mist along the floor
+	rain = { amount = 1.6, color = Color3.fromRGB(188, 202, 220) },    -- falling rain (0-3)
 	fadeIn = 12, fadeOut = 9,   -- seconds
 })
+G.SetWeather("downpour")   -- or one by name: rain, downpour, fog
 ```
 
 - **fog**: the Atmosphere taken toward these values, eased in (slow to
@@ -143,6 +145,23 @@ G.SetWeather({
   camera, thickening as the weather comes in (`amount` 0-3).
   `cl_weather_ground 0` (Options, Advanced, World: Ground fog) keeps the
   distance fog only.
+
+- **rain** (`Player/Rain`): falls onto whatever is under the open sky -- a
+  roof, the ground -- so it stays out of rooms and is seen from inside
+  them. It splashes round you, beads and runs on your lens while no roof is
+  over you, and is heard (SoundKeys' `rain_loop`, no id yet), duller
+  indoors. Its pictures are `assets/rain` (made by
+  `tools/make_rain_textures.py`): upload them and paste the ids into
+  `GlacierModules/RainImages`; one without an id isn't drawn. For each
+  player: `cl_weather_rain`, `cl_weather_lens` (0-2, Options, Advanced,
+  World).
+- **by name**: `GlacierModules/WeatherKinds` holds them; add your own.
+  `weather <name>` (console, cheats) tries one; `weather clear` ends it.
+- One weather after another blends straight across.
+
+**A map's own weather**: its `Weather` attribute (Dev Tools' Maps tab), one
+of those names. Zombies plays the whole map in it, but for a special round
+with a weather of its own; the map's comes back after.
 
 `weather_info` (console) shows the weather set and how far it has rolled
 in. Zombies' Ice Round brings a dense freezing fog this way.

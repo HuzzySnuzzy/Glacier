@@ -266,6 +266,15 @@ Config.Command("explode", {
 	end,
 })
 
+Config.Command("weather", {
+	args = { "string" },
+	flag = SERVER_CHEAT,
+	help = "the weather, for everyone: rain, downpour, fog (GlacierModules.WeatherKinds), or clear",
+	run = function(_, name)
+		return Glacier.SetWeather(name)
+	end,
+})
+
 Config.Command("hurtme", {
 	args = { "number", "string?" },
 	flag = SERVER_CHEAT,

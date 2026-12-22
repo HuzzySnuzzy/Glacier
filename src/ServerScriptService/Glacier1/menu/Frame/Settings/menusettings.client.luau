@@ -1697,6 +1697,8 @@ slider("cl_ragdoll_friction", "Stiffness in the joints", "0: limbs swing freely;
 toggle("cl_deathcam", "Watch yourself fall", "Dead, the camera pulls back to watch your body before spectating starts.", { needs = "cl_ragdolls", keywords = "death camera ragdoll" })
 section("World")
 toggle("cl_weather_ground", "Ground fog", "Fog drifting along the floor when the weather brings it in (an ice round). The distance fog stays either way.", { keywords = "fog weather ground mist ice", advanced = true })
+slider("cl_weather_rain", "Rain", "How thick rain falls on your screen. 0 hides it (you still hear it); lower is lighter on a slow machine.", 0, 2, 0.1, times, { keywords = "weather rain downpour performance" })
+slider("cl_weather_lens", "Rain on the lens", "Drops that land on your view and run down it while you are out in the rain. 0 for none.", 0, 2, 0.1, times, { keywords = "weather rain drops screen water" })
 choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
 	{ label = "None", value = 0 },
 	{ label = "Normal", value = 1 },
@@ -1713,7 +1715,7 @@ toggle("r_flare", "Lens flare", "Reflections strung across the screen when you l
 slider("r_flare_scale", "Flare strength", "Times each light's own brightness.", 0, 3, 0.05, times, { needs = "r_flare" })
 toggle("r_sun_flare", "Sun and moon glare", "The sun glares and flares, and the moon glows, when you look toward them and nothing is in the way.")
 slider("r_sun_scale", "Sun glare", "How bright the sun's glare and flare are.", 0, 3, 0.05, times, { needs = "r_sun_flare" })
-toggle("r_lensdirt", "Lens dirt", "Specks and smears on the lens that light up near bright lights and the sun.")
+toggle("r_lensdirt", "Lens dirt", "Dust and smudges on the lens that light up near bright lights and the sun.")
 slider("r_lensdirt_scale", "Lens dirt strength", "How much the dirt lights up.", 0, 3, 0.05, times, { needs = "r_lensdirt" })
 
 newPage("spectating", "Spectating", "How you watch once you are dead.")

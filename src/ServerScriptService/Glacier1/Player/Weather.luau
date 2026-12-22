@@ -11,6 +11,10 @@
 --   GROUND FOG: banks of mist drifting low along the floor round the
 --   camera, thickening as it comes in and thinning as it goes, in the
 --   weather's colour (cl_weather_ground 0: the distance fog only).
+--   RAIN: Player/Rain, as much of it as the weather has.
+--
+-- One weather after another goes straight across: a downpour thins as the
+-- ice round's fog closes in, and comes back after it.
 --
 -- Eased in and out (slow to start, slow to settle), so it creeps in rather
 -- than switches on.
@@ -20,7 +24,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local WeatherKinds = require(ReplicatedStorage.GlacierModules:WaitForChild("WeatherKinds"))
 local RegionFX = require(script.Parent:WaitForChild("RegionFX"))
+local Rain = require(script.Parent:WaitForChild("Rain"))
 
 local Weather = {}
 
@@ -31,8 +37,9 @@ local GROUND_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local FIND_FLOOR_EVERY = 0.25
 
 local spec = nil      -- the weather now, decoded
-local last = nil      -- the one rolling out
-local raw = 0         -- how far in, 0..1, linear
+local look = WeatherKinds.Look(nil)             -- what is on screen now (WeatherKinds)
+local fromLook, toLook = look, look             -- on the way from one to the other
+local along, time = 1, 1                        -- how far, 0..1, linear; over how long
 local ground = nil    -- { part, emitter }
 local floorY, floorAt = nil, 0
 local idle = true     -- nothing on: nothing to do each frame
@@ -138,14 +145,13 @@ local function floorUnder(at)
 	return floorY
 end
 
-local function stepGround(active, share)
-	local g = active and active.ground
-	local want = type(g) == "table" and Config.cl_weather_ground ~= false and share > 0.01
+local function stepGround(now)
+	local want = Config.cl_weather_ground ~= false and now.ground > 0.01
 	if not want then
 		if ground then
 			ground.emitter.Rate = 0
 			-- Gone once the last of it has faded.
-			if share <= 0 and not ground.dying then
+			if now.ground <= 0 and not ground.dying then
 				local dead = ground
 				dead.dying = true
 				ground = nil
@@ -160,48 +166,40 @@ local function stepGround(active, share)
 	local at = cam.CFrame.Position
 	local y = floorUnder(at)
 	ground.part.CFrame = CFrame.new(at.X, y + 1.2, at.Z)
-	local colour = g.color
-	if typeof(colour) ~= "Color3" and type(active.fog) == "table" then colour = active.fog.color end
+	local colour = now.groundColor
 	if typeof(colour) == "Color3" and ground.colour ~= colour then
 		ground.colour = colour
 		ground.emitter.Color = ColorSequence.new(colour)
 	end
-	local amount = math.clamp(tonumber(g.amount) or 1, 0, 3)
-	ground.emitter.Rate = GROUND_RATE * amount * share
+	ground.emitter.Rate = GROUND_RATE * now.ground
 end
 
 --=====================================================================
 
+-- A new weather, or none: from whatever is on screen now to it.
 local function onChanged()
 	local now = read()
+	fromLook, toLook, along = look, WeatherKinds.Look(now), 0
 	if now then
-		spec = now
-		last = now
+		time = tonumber(now.fadeIn) or 8
 	else
-		spec = nil
+		time = spec and tonumber(spec.fadeOut) or 6
 	end
+	time = math.max(time, 0.05)
+	spec = now
 	idle = false
 end
 
 function Weather.Update(dt)
 	if idle then return end
-	local target = spec and 1 or 0
-	local active = spec or last
-	local time = target == 1 and (active and tonumber(active.fadeIn) or 8) or (active and tonumber(active.fadeOut) or 6)
-	time = math.max(time or 0, 0.05)
-	if raw < target then
-		raw = math.min(target, raw + dt / time)
-	elseif raw > target then
-		raw = math.max(target, raw - dt / time)
-	end
-	local share = smooth(raw)
-	RegionFX.Overlay(active and fogProps(active.fog) or nil, share)
-	stepGround(active, share)
-	if raw <= 0 and target == 0 then
-		last = nil
+	along = math.min(along + dt / time, 1)
+	look = WeatherKinds.Blend(fromLook, toLook, smooth(along))
+	RegionFX.Overlay(fogProps(look.fog), look.fogShare)
+	stepGround(look)
+	Rain.Update(dt, look.rain, look.rainColor)
+	if along >= 1 and not spec then
 		RegionFX.Overlay(nil, 0)
-		stepGround(nil, 0)
-		idle = true
+		idle = not Rain.Drying()
 	end
 end
 
@@ -217,9 +215,9 @@ Config.Command("weather_info", {
 	run = function(ctx)
 		local text = ReplicatedStorage:GetAttribute(ATTR)
 		local reply = ctx and ctx.reply or print
-		reply(("weather: %s\n  in: %d%%  ground fog: %s"):format(
+		reply(("weather: %s\n  in: %d%%  ground fog: %s\n  rain: %s"):format(
 			(type(text) == "string" and text ~= "") and text or "none",
-			math.floor(smooth(raw) * 100 + 0.5), ground and "on" or "off"))
+			math.floor(smooth(along) * 100 + 0.5), ground and "on" or "off", Rain.Info()))
 		return true
 	end,
 })

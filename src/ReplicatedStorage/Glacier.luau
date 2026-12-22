@@ -1359,12 +1359,22 @@ end
 --     fog = { density = 0.8, offset = 0.1, haze = 2.5, glare = 0,
 --             color = Color3, decay = Color3 },     -- the Atmosphere, over the region's
 --     ground = { color = Color3, amount = 1 },      -- mist drifting along the floor
+--     rain = { amount = 1, color = Color3 },        -- falling rain (Player/Rain): 1.6 is a downpour
 --     fadeIn = 10, fadeOut = 8,
 --   })
+--   SetWeather("downpour")                          -- one of GlacierModules.WeatherKinds
 --   SetWeather(nil)                                 -- rolls back out
 -- Leave out what it shouldn't touch. One weather at a time; the last set wins.
 function Glacier.SetWeather(spec)
 	requireServer("SetWeather")
+	if type(spec) == "string" then
+		local kinds = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeatherKinds"))
+		local name = string.lower(spec)
+		spec = kinds.Get(name)
+		if not spec and name ~= "" and name ~= "none" and name ~= "clear" then
+			return false, ("no weather called '%s' (%s)"):format(name, table.concat(kinds.Names(), ", "))
+		end
+	end
 	if type(spec) ~= "table" then
 		ReplicatedStorage:SetAttribute("GlacierWeather", nil)
 		return true

@@ -440,7 +440,9 @@ name as you come in. See [docs/REGIONS.md](docs/REGIONS.md).
 **Weather** over it: `Glacier.SetWeather({ fog = {...}, ground = {...},
 fadeIn, fadeOut })` (server) rolls a fog in on every screen, eased in over
 the region's look, with mist drifting along the floor, and `SetWeather(nil)`
-rolls it back out (docs/REGIONS.md, Weather over it).
+rolls it back out. `SetWeather("downpour")` brings heavy rain, with splashes
+and drops on the lens; a Zombies map keeps one weather, its `Weather`
+attribute (docs/REGIONS.md, Weather over it).
 
 ## Lighting
 
