@@ -598,7 +598,7 @@ def run_plugin_code_test():
                  "test_chattext.lua", "test_balance.lua", "test_zombies_loot.lua",
                  "test_zombies_ready.lua", "test_beat_tracker.lua", "test_weapon_xp.lua",
                  "test_soldier_sense.lua", "test_weapon_balance.lua",
-                 "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua"):
+                 "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_lensdrops.lua"):
         path = os.path.join(ROOT, "tools", name)
         if not os.path.exists(path):
             continue

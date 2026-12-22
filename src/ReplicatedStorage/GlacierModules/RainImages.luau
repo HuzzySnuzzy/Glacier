@@ -13,5 +13,4 @@ return {
 	streaks = 76233776669996,   -- streaks.png  falling drops
 	splash  = 71332451878192,   -- splash.png   a drop bursting on the ground (2 x 2 frames)
 	ripple  = 96003791140476,   -- ripple.png   the ring it leaves
-	lens    = 70732236937184,   -- lens.png     water on the lens (a sheet of four)
 }

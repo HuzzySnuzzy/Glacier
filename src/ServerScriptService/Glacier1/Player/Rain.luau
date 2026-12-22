@@ -9,13 +9,15 @@
 --   ground, a truck -- and rains down onto that and no further. So it stays
 --   out of rooms, and is seen falling outside from in one.
 --   SPLASHES and rings where it lands round you, on anything facing up.
---   ON THE LENS: beads and spatter, some running down, while the sky is open
---   over your camera; more as you look up, hardly any looking down.
+--   ON THE LENS: drops of real glass before the camera, which bend what is
+--   behind them (GlacierModules.LensDrops: they cling, join, run, dry), while
+--   the sky is open over it; more as you look up, hardly any looking down.
 --   ITS SOUND (SoundKeys' rain_loop; none without an id): full outside,
 --   lower and duller under a roof.
 --
 -- cl_weather_rain (how thick on your screen, 0 none; its sound stays),
 -- cl_weather_lens (the lens, 0 none), cl_ambience_volume (the sound).
+-- r_rainlens_clear, r_rainlens_bulge: how clear a drop is, how far it bulges.
 
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
@@ -26,6 +28,7 @@ local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
 local Water = require(Modules:WaitForChild("Water"))
+local LensDrops = require(Modules:WaitForChild("LensDrops"))
 
 local Rain = {}
 
@@ -45,9 +48,7 @@ local LAYERS = {
 local SPLASH_RATE = 110     -- a second at amount 1
 local SPLASH_REACH = 26
 local SPLASH_POOL = 40
-local LENS_MAX = 34
-local LENS_RATE = 9         -- drops a second at amount 1, looking level
-local LENS_CELL = 512       -- a quarter of the sheet, pixels
+local LENS_RATE = 12        -- drops a second at amount 1, looking level
 
 local images = {}
 do
@@ -337,111 +338,93 @@ end
 --=====================================================================
 -- ON THE LENS
 --=====================================================================
+-- Real glass, not a picture: each drop (LensDrops says where and how big) is
+-- a flattened ball of Glass just past the camera's near plane, moved
+-- with it. The engine bends what is behind through it. (Glass bends light at
+-- higher graphics levels, not on phones; elsewhere they are faint beads. And
+-- only solid things show through it, so falling rain does not, inside one.)
 
-local gui = nil
-local drops, lensDue = {}, 0
+local lens = LensDrops.new(function() return rng:NextNumber() end)
+local lensFolder = nil
+local beads, beadsUsed = {}, 0        -- the pool: { part, mesh, scale }
+local LENS_UNIT = 0.05                -- a bead's Part, studs; its mesh is scaled over it
+local AWAY = CFrame.new(0, -5000, 0)
 
-local function lensImage(cellX, cellY, z)
-	local img = Instance.new("ImageLabel")
-	img.AnchorPoint = Vector2.new(0.5, 0.5)
-	img.BackgroundTransparency = 1
-	img.Image = imageOf("lens")
-	img.ImageRectOffset = Vector2.new(cellX * LENS_CELL, cellY * LENS_CELL)
-	img.ImageRectSize = Vector2.new(LENS_CELL, LENS_CELL)
-	img.ImageTransparency = 1
-	img.ZIndex = z
-	img.Parent = gui
-	return img
+local function newBead()
+	local part = Instance.new("Part")
+	part.Name = "LensDrop"
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Material = Enum.Material.Glass
+	part.Color = Color3.fromRGB(214, 226, 236)
+	part.Size = Vector3.one * LENS_UNIT
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	part.Parent = lensFolder
+	return { part = part, mesh = mesh, scale = Vector3.zero, clear = -1 }
 end
 
-local function addDrop(view)
-	local kind = rng:NextNumber()
-	local d = { x = rng:NextNumber(0.01, 0.99), y = rng:NextNumber(-0.02, 0.98), age = 0, turn = 0 }
-	if kind < 0.2 then
-		d.img = lensImage(0, 1, 1)                        -- spatter
-		d.size, d.life, d.opacity = rng:NextNumber(0.16, 0.34), rng:NextNumber(1.5, 3), 0.55
-		d.turn = rng:NextNumber(-25, 25)
-	else
-		d.img = lensImage(rng:NextInteger(0, 1), 0, 3)    -- a bead
-		d.size = 0.014 + 0.05 * rng:NextNumber() ^ 2.4
-		d.life, d.opacity = rng:NextNumber(1.6, 4.5), rng:NextNumber(0.6, 0.85)
-		d.turn = rng:NextNumber(-12, 12)
-		-- The heavy ones run.
-		if d.size > 0.026 and rng:NextNumber() < 0.6 then
-			d.trail = lensImage(1, 1, 2)
-			d.trail.AnchorPoint = Vector2.new(0.5, 1)
-			d.runAt, d.speed, d.pace, d.paceAt = rng:NextNumber(0.2, 1), 0, 0, 0
-			d.top = d.y
-			d.life += 1.5
-		end
-	end
-	d.img.Rotation = d.turn
-	d.img.Size = UDim2.fromOffset(d.size * view.Y, d.size * view.Y)
-	table.insert(drops, d)
-end
-
-local function dropGone(i)
-	local d = drops[i]
-	d.img:Destroy()
-	if d.trail then d.trail:Destroy() end
-	table.remove(drops, i)
+local function clearLens()
+	if lensFolder then lensFolder:Destroy() end
+	lensFolder, beads, beadsUsed = nil, {}, 0
+	lens.list, lens.due = {}, 0
 end
 
 -- open: how open the sky is over the camera, 0..1.
 local function stepLens(dt, cam, amount, open)
 	local scale = math.clamp(tonumber(Config.cl_weather_lens) or 1, 0, 2)
-	local on = scale > 0 and imageOf("lens") ~= nil
-	if not on and #drops == 0 then return end
-	if not (gui and gui.Parent) then
-		local plr = Players.LocalPlayer
-		local playerGui = plr and plr:FindFirstChildOfClass("PlayerGui")
-		if not playerGui then return end
-		drops = {}
-		gui = Instance.new("ScreenGui")
-		gui.Name = "GlacierRainLens"
-		gui.IgnoreGuiInset = true
-		gui.ResetOnSpawn = false
-		gui.DisplayOrder = -9   -- over the glare, under the HUD
-		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-		gui.Parent = playerGui
+	-- Under water there are none to see.
+	if scale <= 0 or Water.Contains(cam.CFrame.Position) then
+		if lensFolder then clearLens() end
+		return
 	end
 	local view = cam.ViewportSize
-	-- Under water there are none to see.
-	local under = Water.Contains(cam.CFrame.Position)
-	if on and not under then
-		local pitch = math.clamp(0.7 + cam.CFrame.LookVector.Y * 1.6, 0.1, 2.2)
-		lensDue = math.min(lensDue + LENS_RATE * amount * scale * open * pitch * dt, 3)
-		while lensDue >= 1 do
-			lensDue -= 1
-			if #drops < LENS_MAX then addDrop(view) end
-		end
+	local aspect = view.X / math.max(view.Y, 1)
+	-- More as you look up into it, hardly any looking down.
+	local pitch = math.clamp(0.7 + cam.CFrame.LookVector.Y * 1.6, 0.1, 2.2)
+	lens:Step(math.min(dt, 0.1), LENS_RATE * amount * scale * open * pitch, aspect, 1 + 2 * (1 - open))
+	if #lens.list == 0 and beadsUsed == 0 then return end
+	if not (lensFolder and lensFolder.Parent) then
+		beads, beadsUsed = {}, 0
+		lensFolder = Instance.new("Folder")
+		lensFolder.Name = "GlacierLensDrops"
+		lensFolder.Parent = cam
 	end
-	for i = #drops, 1, -1 do
-		local d = drops[i]
-		d.age += dt * ((under or not on) and 12 or 1)
-		if d.age >= d.life or d.y > 1.08 then
-			dropGone(i)
-		else
-			local show = math.min(d.age / 0.07, 1) * math.clamp((d.life - d.age) / 0.8, 0, 1)
-			if d.trail and d.age > d.runAt then
-				-- In fits and starts: it catches, gathers, runs on.
-				if d.age > d.paceAt then
-					d.pace = rng:NextNumber() < 0.3 and 0.01 or rng:NextNumber(0.12, 0.6)
-					d.paceAt = d.age + rng:NextNumber(0.12, 0.45)
-				end
-				d.speed += (d.pace - d.speed) * math.min(dt * 9, 1)
-				d.y += d.speed * dt
-				local long = math.min(d.y - d.top, 0.34)
-				d.trail.Position = UDim2.fromOffset(d.x * view.X, d.y * view.Y)
-				d.trail.Size = UDim2.fromOffset(d.size * 2.2 * view.Y, long * view.Y)
-				d.trail.ImageColor3 = colour
-				d.trail.ImageTransparency = 1 - show * 0.5
-			end
-			d.img.Position = UDim2.fromOffset(d.x * view.X, d.y * view.Y)
-			d.img.ImageColor3 = colour
-			d.img.ImageTransparency = 1 - d.opacity * show
+
+	local away = math.abs(cam.NearPlaneZ) + 0.1
+	local high = 2 * away * math.tan(math.rad(cam.FieldOfView) / 2)   -- the view's height there, studs
+	local eye = cam.CFrame
+	local clear = math.clamp(tonumber(Config.r_rainlens_clear) or 0.9, 0, 0.99)
+	local bulge = math.clamp(tonumber(Config.r_rainlens_bulge) or 0.6, 0.05, 2)
+	local parts, frames, n = {}, {}, 0
+	local function bead(x, y, w, h, turn)
+		n += 1
+		local b = beads[n]
+		if not b then
+			b = newBead()
+			beads[n] = b
 		end
+		local size = Vector3.new(w * 2, h * 2, math.min(w, h) * 2 * bulge) * (high / LENS_UNIT)
+		if (size - b.scale).Magnitude > b.scale.Magnitude * 0.015 then
+			b.scale = size
+			b.mesh.Scale = size
+		end
+		if b.clear ~= clear then
+			b.clear = clear
+			b.part.Transparency = clear
+		end
+		parts[n] = b.part
+		frames[n] = eye * CFrame.new((x - aspect / 2) * high, (0.5 - y) * high, -away) * CFrame.Angles(0, 0, turn)
 	end
+	for _, d in ipairs(lens.list) do bead(LensDrops.Shape(d)) end
+	local used = n
+	for i = used + 1, beadsUsed do   -- not needed this frame: out of sight
+		n += 1
+		parts[n], frames[n] = beads[i].part, AWAY
+	end
+	beadsUsed = used
+	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 --=====================================================================
@@ -525,7 +508,7 @@ function Rain.Update(dt, amount, color)
 	if amount <= 0.01 or not cam then
 		if running then stop() end
 		-- What is on the lens still dries off.
-		if #drops > 0 and cam then stepLens(dt, cam, 0, 0) end
+		if #lens.list > 0 and cam then stepLens(dt, cam, 0, 0) end
 		return
 	end
 	if running and not (folder and folder.Parent) then stop() end
@@ -542,7 +525,7 @@ function Rain.Update(dt, amount, color)
 end
 
 -- Drops still on the lens after it: keep calling Update until they are gone.
-function Rain.Drying() return #drops > 0 end
+function Rain.Drying() return #lens.list > 0 end
 
 -- weather_info's line.
 function Rain.Info()
@@ -550,10 +533,10 @@ function Rain.Info()
 	local cells = 0
 	for _, layer in ipairs(layers) do cells += #layer.order end
 	local missing = {}
-	for _, key in ipairs({ "streaks", "splash", "ripple", "lens" }) do
+	for _, key in ipairs({ "streaks", "splash", "ripple" }) do
 		if not imageOf(key) then table.insert(missing, key) end
 	end
-	return ("%d cells, sky %d%% open, %d drops on the lens%s%s"):format(cells, math.floor(roundNow * 100 + 0.5), #drops,
+	return ("%d cells, sky %d%% open, %d drops on the lens%s%s"):format(cells, math.floor(roundNow * 100 + 0.5), #lens.list,
 		#missing > 0 and ("; no picture (RainImages) for " .. table.concat(missing, ", ")) or "",
 		sound and "" or "; no sound (SoundKeys rain_loop)")
 end

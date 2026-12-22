@@ -148,8 +148,11 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, fog
 
 - **rain** (`Player/Rain`): falls onto whatever is under the open sky -- a
   roof, the ground -- so it stays out of rooms and is seen from inside
-  them. It splashes round you, beads and runs on your lens while no roof is
-  over you, and is heard (SoundKeys' `rain_loop`, no id yet), duller
+  them. It splashes round you, and drops land on your lens while no roof is
+  over you: glass ones before the camera, bending what is behind them, that
+  cling, join, run and dry (`GlacierModules/LensDrops`; `r_rainlens_clear`,
+  `r_rainlens_bulge`; the bending needs a high graphics level). It is heard
+  (SoundKeys' `rain_loop`, no id yet), duller
   indoors. Its pictures are `assets/rain` (made by
   `tools/make_rain_textures.py`): upload them and paste the ids into
   `GlacierModules/RainImages`; one without an id isn't drawn. For each

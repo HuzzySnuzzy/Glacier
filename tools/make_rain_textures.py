@@ -4,8 +4,6 @@
                        a whole picture of them
     splash.png   512   a drop bursting: four frames, 2 x 2 (a flipbook)
     ripple.png   256   the ring it leaves on the ground
-    lens.png    1024   water on the lens, 2 x 2: a round bead | an uneven one
-                       / fine spatter | the trail a running bead leaves
 
     python3 tools/make_rain_textures.py
 
@@ -38,11 +36,9 @@ def over(a, b):
     return 1 - (1 - a) * (1 - np.clip(b, 0, 1))
 
 
-def save(name, alpha, shade=None):
+def save(name, alpha):
     n = alpha.shape[0]
     out = np.full((n, n, 4), 255, np.uint8)
-    if shade is not None:
-        out[..., :3] = (np.clip(shade, 0, 1) * 255 + 0.5).astype(np.uint8)[..., None]
     out[..., 3] = (np.clip(alpha, 0, 1) * 255 + 0.5).astype(np.uint8)
     write_png(os.path.join(OUT, name + ".png"), n, n, [row.tobytes() for row in out])
     print("wrote", name + ".png", n)
@@ -100,68 +96,8 @@ def ripple():
             + 0.08 * (1 - step(0.7, 0.85, r))) * (1 - step(0.94, 1, r))
 
 
-def bead(X, Y, cx, cy, r, wobble):
-    """(alpha, shade) of one drop: it shows the scene upside down, so the sky
-    is at its foot; dark at its rim, a glint near its top."""
-    dx, dy = (X - cx) / r, (Y - cy) / r
-    th = np.arctan2(dy, dx)
-    d = np.hypot(dx, dy) / (1 + sum(a * np.sin(k * th + p) for a, k, p in wobble))
-    inside = 1 - step(0.94, 1.02, d)
-    shade = 0.16 + 0.62 * step(-0.35, 0.95, dy) * (1 - step(0.72, 1, d))
-    alpha = inside * (0.20 + 0.45 * step(0.45, 0.98, d) + 0.35 * step(0.1, 0.8, dy) * (1 - step(0.75, 1, d)))
-    glint = np.exp(-(((dx + 0.34) / 0.17) ** 2 + ((dy + 0.46) / 0.11) ** 2))
-    small = 0.6 * np.exp(-(((dx - 0.3) / 0.3) ** 2 + ((dy - 0.62) / 0.09) ** 2))
-    g = np.clip(glint + small, 0, 1) * inside
-    return np.maximum(alpha, g * 0.95), shade * (1 - g) + g
-
-
-def wobble(amount):
-    return [(rng.normal(0, amount) / k, k, rng.uniform(0, 6)) for k in range(2, 6)]
-
-
-def many(places, amount):
-    X, Y = grid(512)
-    A, S = np.zeros_like(X), np.full_like(X, 0.5)
-    for x, y, r in places:
-        a, s = bead(X, Y, x, y, r, wobble(amount))
-        S = np.where(a > 0.004, s, S)
-        A = np.maximum(A, a)
-    return A, S
-
-
-def lens():
-    round_ = many([(0, 0, 0.8)], 0.05)
-    uneven = many([(-0.2, 0.2, 0.56), (0.5, -0.5, 0.27), (0.66, 0.42, 0.13), (-0.55, -0.66, 0.11)], 0.2)
-    spots = []
-    for _ in range(900):
-        r = 0.012 + 0.06 * rng.random() ** 3
-        t, q = rng.uniform(0, math.tau), 0.86 * math.sqrt(rng.random())
-        x, y = q * math.cos(t), q * math.sin(t)
-        if all(math.hypot(x - a, y - b) > (r + c) * 1.25 for a, b, c in spots):
-            spots.append((x, y, r))
-        if len(spots) >= 85:
-            break
-    spatter = many(spots, 0.12)
-    # The trail: a wet line, thinner toward its top, with beads left along it.
-    X, Y = grid(512)
-    mid = 0.05 * np.sin(Y * 5) + 0.02 * np.sin(Y * 13 + 1)
-    w = 0.05 + 0.13 * step(-1, 1, Y)
-    d = np.abs(X - mid) / w
-    ends = step(-1, -0.5, Y) * (1 - step(0.94, 1, Y))
-    A = ends * (0.10 * (1 - step(0.8, 1, d)) + 0.34 * np.exp(-((d - 0.9) / 0.16) ** 2))
-    S = np.where(X > mid, 0.75, 0.3)
-    for y in np.linspace(-0.88, 0.7, 11):
-        r = rng.uniform(0.02, 0.05)
-        a, s = bead(X, Y, 0.05 * math.sin(y * 5) + rng.uniform(-0.03, 0.03), y, r, wobble(0.1))
-        S, A = np.where(a > 0.004, s, S), np.maximum(A, a)
-    cells = (round_, uneven, spatter, (A, S))
-    lay = lambda k: np.vstack([np.hstack([cells[0][k], cells[1][k]]), np.hstack([cells[2][k], cells[3][k]])])
-    return lay(0), lay(1)
-
-
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("streaks", streaks())
     save("splash", splash())
     save("ripple", ripple())
-    save("lens", *lens())
