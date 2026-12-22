@@ -1,0 +1,25 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Box",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          6,
+          0.5,
+          6
+        ],
+        "Color": [
+          0.42,
+          0.44,
+          0.47
+        ],
+        "Material": "DiamondPlate",
+        "Anchored": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    }
+  ]
+}

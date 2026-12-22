@@ -1,0 +1,42 @@
+{
+  "className": "TextButton",
+  "properties": {
+    "Text": "Quit",
+    "Font": "SourceSansSemibold",
+    "TextSize": 30,
+    "TextColor3": [
+      0.78,
+      0.8,
+      0.84
+    ],
+    "TextXAlignment": "Left",
+    "BackgroundTransparency": 1,
+    "BorderSizePixel": 0,
+    "AutoButtonColor": false,
+    "Position": {
+      "UDim2": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          202
+        ]
+      ]
+    },
+    "Size": {
+      "UDim2": [
+        [
+          0,
+          360
+        ],
+        [
+          0,
+          38
+        ]
+      ]
+    },
+    "LayoutOrder": 2
+  }
+}

@@ -1,0 +1,3 @@
+# Tool versions for this repo. `rokit install` in the repo root fetches them.
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"

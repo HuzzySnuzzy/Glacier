@@ -1,0 +1,319 @@
+# Attachments and camos
+
+Guns take **attachments** (optics, magazines, grips, stocks, lasers and
+lights, keychains) and **camos** (a picture or a colour over the gun, still
+or moving). The shared code is `ReplicatedStorage.GlacierModules.Gunsmith`. The server half
+is `Glacier1/GunsmithServer`; on the client, `Player/GunsmithMenu` is the
+menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
+
+## Using them
+
+- **N opens the gunsmith** (`gunsmith`; Escape, Backspace or B closes it).
+  It shows the gun in your hands:
+  - **Left:** the slots the gun has a place for, plus Camo, each with what's
+    on it now.
+  - **Middle:** the gun as it would be. Drag it to turn it.
+  - **Right:** what goes in the chosen slot.
+  - **Bottom:** what that does to the gun's numbers.
+
+  Picking one puts it on at once. The gun is swapped in your hands and keeps
+  its rounds, up to what its magazine holds now.
+- **The console:**
+  - `attachments` lists what fits the gun in your hands, and the camos.
+  - `attach RedDot` puts one on.
+  - `attach none optic` takes one off (`attach none` takes them all off).
+  - `camo HexGrid` and `camo none`.
+- **A gun light** shines on the flashlight key (middle mouse) from the gun
+  instead of your chest.
+- **A laser** is always on.
+
+| Setting | Default | |
+|---|---|---|
+| `sv_gunsmith` | true | the gunsmith opens on the gun in your hands (N). Off: it doesn't, the `camo` command is refused, and only a game mode changes a gun; presets still open (Zombies turns it off) |
+| `sv_attachments` | true | players change attachments. Off: only a game mode does (Zombies turns it off) |
+| `sv_camos` | true | players change camos. Off: only a game mode does |
+| `cl_lasers_others` | true | other players' and NPCs' lasers are drawn |
+| `cl_camo_motion` | 0 | moving camos: 0 all still (the default), 1 only your own gun's, 2 everyone's (Settings, Graphics: Moving camos) |
+| `cl_camo_rate` | 15 | times a second your gun's moving camo moves on; others' a third as often, and only within 60 studs (Camo motion rate) |
+
+## How it works
+
+A gun with attachments or a camo is **a gun of its own**, a derived weapon
+(`ItemRegistry.Derive`) named `<gun>@<attachments>#<camo>`, for example
+`ak47@RedDot+ExtendedMag#HexGrid`. It's made the first time anyone asks for
+it: its model first (the gun's, with the attachments placed and the camo on,
+at the ReplicatedStorage root), then its module. Because of that, everything
+else already works with it: damage, recoil, ammo, the viewmodel, everyone's
+view of you, NPCs, drops and pickups (a dropped gun keeps its attachments).
+
+Its stats carry `attached` (`{ optic = "RedDot", ... }`), `attachBase` (the
+gun before them) and `camo`. `ItemRegistry.BaseOf(class)` goes back to the
+gun it all started as. A wall buy uses that to sell ammo to its gun however
+it has been changed.
+
+## Places on a gun
+
+Each slot goes on an **Attachment on the gun's model** with the slot's name:
+
+| Slot | Point | |
+|---|---|---|
+| optic | `Optic` | on top, where a sight sits |
+| mag | `Mag` | or, with none, the gun's own magazine (found the way the mag drop finds it). The attachment takes its place, the gun's own is hidden, and a dropped mag is the new one |
+| grip | `Grip` | under the front |
+| stock | `Stock` | at the back |
+| rail | `Rail` | where a laser or light clamps on |
+| charm | `Charm` | where a keychain hangs from |
+
+Each point is turned the way the gun is: **-Z (its LookVector) points down
+the barrel** and **+Y is the gun's up**, whatever the slot (a grip's point,
+under the gun, still has +Y up). A slot with no point takes nothing. Dev
+Tools places the points (below) and can guess them from the gun's shape.
+
+The weapon's module can narrow it:
+
+```lua
+attachments = false,                                -- none at all
+attachments = { optic = false, mag = { "AK_Drum" } }, -- no optic; only that mag
+```
+
+## Making an attachment
+
+A ModuleScript in a pack's **Attachments** folder (it goes to
+`ReplicatedStorage.GlacierContent.Attachments`), with **its model inside it** (or next to
+it, with its name):
+
+```lua
+return {
+    name = "Red Dot",
+    slot = "optic",           -- optic | mag | grip | stock | rail | charm
+    desc = "A dot to aim by", -- said in the gunsmith
+    fits = { "ak47", "ar" },  -- the guns (or ammo types) it goes on; none: any with the place
+    stats = {
+        scale = { ["recoil.scale"] = 0.85 },   -- times
+        add   = { magSize = 10 },              -- plus
+        set   = { reloadTime = 1.8 },          -- instead
+    },
+    hides = { "RearSight" },  -- the gun's own parts it hides
+    -- optic: zoom = 50 (the aimed field of view), adsTime = 0.3,
+    --        eyeRelief = 1.1 (studs from the eye, aimed),
+    --        scope = { ... } (a whole scope: a weapon's `scope`, picture and all)
+    -- rail:  laser = { color = { 255, 40, 40 }, range = 250, width = 0.035, dot = 0.12 }
+    --        flashlight = { range = 75, angle = 26, brightness = 2.8, color = { 255, 244, 228 } }
+    -- charm: image = "rbxassetid://...", back = "rbxassetid://...", size = 0.3, chain = 0.4, links = 4
+}
+```
+
+Stats use the same paths as the weapon lab (`accuracy.moving`, `ads.zoom`).
+A gun without a number is not given one by `scale`.
+
+**Its model:**
+
+- A `Mount` Attachment where it meets the gun, turned the same way as the
+  gun's point.
+- **An optic:** an `AimPoint` Attachment on its sight line. Aimed, the gun is
+  lined up by it and not by the gun's Aim animation, which knows nothing of
+  the optic: turned by the gun's own axes (its `Optic` point), so it sits
+  level with the barrel straight ahead, and the sight brought to `eyeRelief`
+  studs in front of the eye (1.1 if it has none).
+- **A laser or light:** an `Emitter` Attachment, pointing the way it shines.
+- **A keychain:** no model. Its picture goes on a card that hangs on a little
+  chain and swings as the gun moves.
+- Glass is left bare under a camo by itself (below, Which parts take a camo).
+
+## In Dev Tools
+
+**Weapons tab, 4. Attachment points** (for any gun, under the muzzle
+section):
+
+- **Guess all** puts every slot's point by the gun's shape: the optic on top,
+  the grip and the rail under the front, the stock at the back, the keychain
+  on the right by the grip, the mag on the gun's own magazine. Each slot also
+  has its own Guess and Remove.
+- **Place by hand** shows each point as a coloured marker on a copy of the gun:
+  pick one, move and turn it with Studio's tools, **Save** writes them back
+  into the gun's model.
+- Per slot: **Any**, **None**, or only some (type their names, with
+  commas), written to the module's `attachments`.
+
+**The Gunsmith tab** lists every attachment and camo (the engine's and each
+pack's):
+
+- **An attachment:** its name, slot, what it says, what it fits, the parts it
+  hides; what it does to the numbers, a row each: times, plus or instead,
+  picked from a drop-down list of every weapon number with what it means
+  (type to narrow it, or Enter a path of your own); an optic's aimed view, aim time and full scope; a laser and a light
+  with their colours and sizes; a keychain's picture, back, card size, chain
+  and links. **Use selected** makes the selected Model its model.
+- **Place on (a gun)** puts it where it goes by hand: the gun picked under
+  Preview on and the attachment go into a black room far above the map,
+  the attachment where its Mount puts it (or on the gun's point, with no
+  Mount yet). Move and turn it with Studio's Move and Rotate until it sits
+  right; an optic's **AimPoint** (the sight line) and a rail's **Emitter**
+  are markers to move too, and so is the gun's own point. **Save** works the
+  Mount out from where it sits (and writes the gun's point too when it was
+  moved, or was only a guess because the gun had none); one Ctrl+Z.
+  **Guess points** puts them by its shape instead.
+- **A camo:** its picture, tile, tint, see-through, the gun's colour and
+  material under it, meshes' own texture or tiled, and how it moves (scroll,
+  frames, rainbow, pulse).
+- **The preview** (bottom right of the 3D view) puts it on any gun you pick,
+  placed by the gun's points as the game places it; a laser draws its beam,
+  a keychain hangs its card, a moving camo moves. A gun without the slot's
+  point says so.
+- **Save** writes the module (one Ctrl+Z). **New** makes one in a pack (or
+  the engine's folder), an attachment with a box to replace.
+
+## Making a camo
+
+A ModuleScript in a pack's **Camos** folder (it goes to
+`ReplicatedStorage.GlacierContent.Camos`):
+
+```lua
+return {
+    name = "Tiger",
+    texture = "rbxassetid://...", tile = 2,     -- a tiled picture; studs a tile
+    color = { 255, 255, 255 }, transparency = 0, -- its tint
+    partColor = { 40, 40, 40 },                 -- the gun under it, recoloured
+    material = "Metal",
+    meshTexture = false,  -- on a mesh, tiled onto each side instead of by its UVs (the default)
+    -- MOVING (any of these): the same on every screen
+    scroll = { 0.5, 0 },                         -- studs a second, across and down
+    frames = { "rbxassetid://...", "rbxassetid://..." }, fps = 12,   -- a flipbook
+    hue = 0.1,                                   -- round the rainbow, turns a second
+    pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading toward the gun's own colour and back
+    fxColor = { 105, 25, 210 },  -- the gun's muzzle flash and tracers in this colour
+    hidden = true,  -- never in the gunsmith: only a game mode or the mod menu puts it on
+}
+```
+
+**A hidden camo** (`hidden = true`, the **Hidden** switch in Dev Tools)
+is a special one: the gunsmith never lists it, it can't be chosen in hand,
+by the `camo` command or as a preset, and `attachments` leaves it out of
+its list. A gun only gets it when a game mode puts it on (Zombies'
+Upgraded camo, on every upgraded gun) or from the mod menu (Weapons >
+Camos). A gun that has one keeps it: its camo can't be changed in the
+gunsmith (attachments still can), and a preset's camo doesn't replace it.
+
+**On a plain part** the picture goes on every side as a tiled Texture.
+
+**What moving costs.** A moving camo is a texture on every side of every
+part, and Roblox rebuilds a texture each time it changes, so a gun with
+many parts costs far more to move than one with few. Each frame moves
+on an even share of them: your own gun's `cl_camo_rate` (15) times a
+second, other guns' a third as often and only within 60 studs. A side
+facing away from the camera waits until it turns, and parts no bigger than
+0.2 studs keep theirs still. **By default they don't move at all**
+(`cl_camo_motion 0`, Settings, Graphics: Moving camos): a camo keeps the look
+it starts with -- on a gun of many parts, moving it cost too many frames.
+`1` moves only your own gun's, `2` everyone's. A pulse fades the picture by its tint, toward the colour of the
+part under it, never by making it see-through: a see-through texture is
+drawn in a slower pass, and hundreds of them going in and out of it every
+breath was a hitch every time.
+
+**On a mesh** (a MeshPart, or a Part with a SpecialMesh) the camo takes the
+place of the mesh's own look: its SurfaceAppearance and its texture, which
+would otherwise hide the camo's colour and material, are taken off. Its
+picture goes on by the mesh's own UVs, as its texture, and a flipbook swaps
+its frames there. It is tiled onto each side instead when the camo scrolls,
+pulses, or goes round the rainbow on a MeshPart (only a tiled picture can),
+or with `meshTexture = false`. A SpecialMesh takes the camo's tint; a
+MeshPart's own texture can't be tinted.
+
+### Which parts take a camo
+
+Every part of the gun and its attachments takes the camo, except:
+
+- **glass**: a part of Glass, ForceField or Neon, one that is see-through,
+  or one named with glass, lens or reticle (a scope's lens, a red dot's
+  reticle, a glowing dot);
+- **a part tagged `camo_ignored`** (a Roblox tag; on a model, everything in
+  it).
+
+The nearest say wins, from the part up through the models it is in. The
+`NoCamo` attribute says it too: `true` leaves it bare, and `false` makes it
+take the camo even when it looks like glass or a model it is in is tagged.
+
+**In Dev Tools** (Gunsmith tab), **Which parts take a camo** lists every
+part of the gun under Preview on (on a camo's page) or of the attachment's
+model (on an attachment's page). Each shows whether it takes the camo and
+why. Click a name to select it. **Camo it** / **Leave bare** writes the
+part's own say. **Selected: leave bare** / **Selected: camo** do it for
+whatever is selected, and **Back to auto** clears them all. The preview
+shows the result.
+
+## Unlocked by level
+
+With weapon levels on (`sv_weapon_xp`, `sv_weapon_unlocks`), an attachment
+or camo can wait for the gun's level. The game's
+`ReplicatedStorage.GlacierModules.WeaponLevels` says which, and when. The gunsmith dims
+what isn't unlocked yet and refuses it. See
+[WEAPON_LEVELS.md](WEAPON_LEVELS.md).
+
+## Presets: your guns, set up once
+
+A player sets up any gun loaded, not just the one in their hands, with
+attachments and a camo. That is kept in their save for the whole game (the
+`gunsmith` section), and a game mode gives it to them on that gun whenever
+it hands them one. The Zombies lobby's **GUNSMITH** opens the list (any
+mode: `Glacier.OpenGunsmith("presets")`, client). The same menu as N lists
+every gun; pick one for its slots, camo, preview and numbers. Escape, Backspace
+or B goes back to the list.
+
+**Tabs.** The guns are listed in tabs by sort: Pistols, SMGs, Rifles,
+Shotguns, LMGs, Snipers, Launchers, Special and Other, each with how many it
+has, and only those with guns. A gun's sort is its `ammoType` (pistol, smg,
+ar, shotgun, lmg, sniper); `special = true` puts it in Special; a gun that
+fires a `projectile` is a Launcher; the rest are Other. `sort = "..."` in a
+weapon module names its tab outright (one that is none of these gets a tab
+of its own, after them). Click a tab, or Q / E (LB / RB on a controller).
+
+**A game mode's own look.** `Glacier.OpenGunsmith("presets", theme)`
+dresses the list as the mode's own: `title`, `font` (a font family, like
+`"rbxasset://fonts/families/Oswald.json"`), `accent`, `panel`, `row`,
+`chosen`, `text`, `dim`, `good`, `bad` (Color3s), `shade` and
+`panelTransparency` (how much of what is behind shows),
+`viewportTransparency`, `flat = true` (rows without boxes, a bar beside the
+chosen one) and `upper = true` (names in capitals). Zombies' lobby uses its
+own font and colours over its moving background. The gun in your hands (N)
+is always in the engine's look.
+
+A preset counts only what still fits, is for the player (`OnlyFor`) and is
+unlocked at the gun's level. It is kept under the gun it was made from, so
+an upgraded M4A1 takes the M4A1's.
+
+## For game modes
+
+- `Glacier.GunWith(gun, attached, camo)` gives you the class, made the first
+  time. Give it like any gun: `G.GiveWeapon(plr, G.GunWith("ak47", { optic = "RedDot" }))`.
+- `Glacier.SetAttachments(plr, slot, attached, camo)` changes the gun in a
+  slot past `sv_attachments` and `sv_camos`. `attached` is
+  `{ [slot] = name | false }`; `camo` is a name, `false` (none) or `nil` (as
+  it is).
+
+- `Glacier.KittedGun(plr, class, camo)` is the class to give a player for
+  `class`: their preset for its gun on it. `camo` goes over theirs (an
+  upgraded gun's), and `false` means none. Zombies gives every gun through it.
+- `Glacier.GunPreset(plr, gun)` returns their preset: `{ attached, camo }`
+  or nil.
+
+Put a mode's own rules (unlocks, prices) in front of these.
+
+## What comes with the engine
+
+In `src/ReplicatedStorage/GlacierContent/Attachments` and `Camos`, each attachment a single
+box to replace with your own model. They are the engine's **examples**
+(`onlyFor = "examples"`): only the players in `OnlyFor.EXAMPLES` see or use
+them. Take the line out to give one to everyone (docs/PACKS.md, Only for
+some players):
+
+- **Optics:** Red Dot, 4x Scope.
+- **Mags:** Extended Mag (+10 rounds, slower reload), Fast Mag.
+- **Grip, stock and rail:** Foregrip, Heavy Stock, Laser, Weapon Light.
+- **Keychain:** the Glacier Charm.
+- **Camos:** Arctic, Gold, Prism (moving rainbow), Hex Grid (moving hexagons).
+
+## Not here yet
+
+- The left hand doesn't move to a foregrip. The animation still says where
+  it is.
+- Muzzle attachments (suppressors) aren't a slot yet.

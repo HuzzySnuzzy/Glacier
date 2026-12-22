@@ -1,0 +1,197 @@
+# Regions
+
+A region is a box in the world with a name, and its own lighting,
+atmosphere, sky and ambience. Walk into it and your screen fades to its
+look and your ears to its sound. A pack can show its name as you come in:
+Entropy Station puts "THE OFFICE" across the top of the screen.
+
+Regions are boxes given by **two corners**, not parts, so they can be any
+size. A part cannot be over 2048 studs a side, but a region can cover a whole
+district.
+
+## Making them (Dev Tools, Regions tab)
+
+- **Pick 2 corners**: click one corner in the viewport, then the opposite
+  one. Two clicks at the same height (two spots on a floor) make a box
+  `height` studs tall above them (20, the box next to the name). Corners at
+  different heights are taken as they are.
+- **Round selection**: a box round everything selected. Two small parts at
+  opposite corners will do, or the building it is for.
+- **Map default**: the map's own default region (see below).
+
+New regions go in the **open map's** `Regions` folder (Maps tab: Open), so
+they are saved, exported and loaded with it. With no map open they go in
+`Workspace.Regions`.
+
+Click a region in the list to edit it:
+
+- **Display name**: what the place is called ("The Orbital District").
+- **Priority**: where regions overlap, the higher one wins. On a tie the
+  smaller one wins, so a room inside a district needs no priority.
+- **Corners**: typed, re-picked (**Pick corners**), or **Fit to
+  selection**. **Show it** points the camera at it.
+- **Lighting**, **Atmosphere**, **Sky**, **Ambience**: one box per setting.
+  Empty means not set. **Capture current** copies what the place looks like
+  now into the region, so you can light the place with Studio's own
+  properties and then capture it. **Clear all** empties a group.
+
+Colours are typed as `r, g, b` (0 to 255) or `#rrggbb`. Ids can be a number,
+`rbxassetid://...` or a pasted link.
+
+While the panel is open every region is drawn as a blue wireframe box with
+its name over it. The selected one is yellow and drawn on top.
+
+## Seeing them in Studio
+
+With a map open (or any region in Workspace), **Region looks in the view**
+(on the Regions tab and under the open map on the Maps tab; on by default)
+puts the lighting, atmosphere and sky of the regions where the Studio
+camera is onto Lighting, as the game does in play: fly the camera through
+the map and each place fades into its own look, the map's default under
+them all. Ambience isn't played, and no power is out in Studio.
+
+The place's own lighting is noted first (`ServerStorage.GlacierLightingBase`)
+and comes back when you turn the preview off, close the map or unload the
+plugin. Saved or played with the preview on, the place carries the note,
+and the game puts the place's own lighting back from it as it starts -- so
+the preview never becomes the place's. A Lighting property you change by
+hand is left as you set it while the camera stays put (so **Capture
+current** takes what you see), but to change the place's own Lighting, turn
+the preview off first: it is put back when the preview stops.
+
+## The default region
+
+Under every region there is a default:
+
+1. **The map's default**: a region marked *map default*, with no box, that
+   covers the whole map (made with **Map default**, or **Make map default**
+   on an existing one). The loaded map's own comes first; one left anywhere
+   else in Workspace (made with no map open, in `Workspace.Regions`) is
+   under it, never in its place.
+2. **The engine's default**: `ReplicatedStorage.GlacierContent.DefaultRegion`, under every
+   map. Its ambience loop is `rbxassetid://9112795400`, at volume 0.5; its
+   one-shots ship empty. Change them on the Regions tab (it is first in the
+   list). It lives in the repo
+   (`src/ReplicatedStorage/GlacierContent/DefaultRegion.model.json`), so **Export
+   DefaultRegion...** and save the file over it, or a rebuild puts the empty
+   one back.
+
+## How a value is chosen
+
+Each setting separately, from the top of the stack where your camera is:
+
+1. the regions you are in, by priority, then smallest first
+2. the map's default (the loaded map's own, then any other in Workspace)
+3. the engine's default
+4. none of them sets it: the place's own value, left alone
+
+So a room that only sets its lighting keeps the district's ambience, and a
+district that sets no ambience plays the default's. A region that sets no
+display name takes the name of the region under it.
+
+## What it does on screen
+
+On your own client only (`Player/RegionFX`):
+
+- **Lighting, atmosphere, sky**: faded over `cl_region_fade` seconds (2).
+  Colours and numbers fade; `ClockTime` takes the short way round midnight;
+  switches and textures change at once. A setting a region took over goes
+  back to the place's value when you leave. If the server changes it in the
+  meantime (a light preset), that becomes the value to go back to. If the
+  place has no Atmosphere or Sky, one is made for the region and removed
+  again after.
+- **Ambience**: the loop crossfades when it changes. Two regions sharing a
+  loop carry it on without a restart. Every `OneShotMin` to `OneShotMax`
+  seconds (20 to 45), one of the `OneShots` ids plays (comma separated).
+  Volume is the region's times `cl_ambience_volume` (Options, Audio:
+  Ambience) times the master volume.
+- **The name**: `Regions.Changed` fires `(displayName, region)` when it
+  changes. Entropy Station shows it (`cl_entropy_region_titles`,
+  `cl_entropy_region_cooldown`).
+
+| Setting | Default | |
+|---|---|---|
+| `cl_regions` | 1 | 0: no region looks or ambience |
+| `cl_region_fade` | 2 | seconds from one region's look to the next |
+| `cl_ambience_volume` | 1 | ambience volume, times the master volume |
+
+`region_info` (console) prints the stack where you are and which region each
+setting comes from.
+
+### Weather over it
+
+`Glacier.SetWeather(spec)` (server) rolls a weather in on every screen, over
+whatever the region or the place has; `SetWeather(nil)` rolls it back out.
+One at a time, the last set wins (`Player/Weather`):
+
+```lua
+G.SetWeather({
+	fog = { density = 0.82, offset = 0.08, haze = 2.8, glare = 0,   -- the Atmosphere's
+		color = Color3.fromRGB(196, 214, 228), decay = Color3.fromRGB(120, 142, 162) },
+	ground = { color = Color3.fromRGB(214, 228, 240), amount = 1.3 },  -- mist along the floor
+	fadeIn = 12, fadeOut = 9,   -- seconds
+})
+```
+
+- **fog**: the Atmosphere taken toward these values, eased in (slow to
+  start, slow to settle) over `fadeIn` and back over `fadeOut`. Leave a
+  field out to keep the region's. A region you walk into meanwhile fades
+  underneath, and the fog stays over it; when the weather is gone,
+  everything is as the region has it. With no Atmosphere in the place, one
+  is made for the weather and removed after.
+- **ground**: banks of mist drifting slowly along the floor round the
+  camera, thickening as the weather comes in (`amount` 0-3).
+  `cl_weather_ground 0` (Options, Advanced, World: Ground fog) keeps the
+  distance fog only.
+
+`weather_info` (console) shows the weather set and how far it has rolled
+in. Zombies' Ice Round brings a dense freezing fog this way.
+
+## Gravity and air
+
+The **World** group is not a look, so nothing fades. The engine reads it
+where each player and NPC is:
+
+| Field | |
+|-------|---|
+| `World_Gravity` | gravity times this: 1 normal, 0.16 the Moon, 0 none. Players, NPCs and cars all follow it. At 0 a jump keeps rising until it meets something. |
+| `World_Oxygen` | false: no air. Entropy Station spends your breath as it does under water, then you suffocate. |
+
+From code: `Regions.GravityAt(point)`, `Regions.OxygenAt(point)`. The debug
+HUD's region row shows both where you are.
+
+## Power
+
+The **Power** group is not a look either:
+
+| Field | |
+|-------|---|
+| `Power_Grid` | the power grid the place is on: a code shared by every region on that grid. Cut the grid and all of them lose power together. A region inside another is on its grid unless it sets its own. |
+| `Power_Dark` | how much darker the place looks to players in it while its grid is off: 0 not at all, 1 black (0.7). |
+
+See [POWER.md](POWER.md).
+
+## Examples
+
+- Dev_Baseplate: `The Pool` over the water demo, in blue light; in
+  WorldDemo, the Moon Yard (gravity 0.16), a near-zero-gravity room (0.05)
+  and a vented room with no air.
+- Entropy Station's outpost: `The Yard` (the map's default), and `The
+  Office`, `The Kitchen` and `The Storeroom` inside each building, dimmer
+  indoors. Every ambience id is empty, for you to fill in.
+
+## From code
+
+```lua
+local Regions = require(game.ReplicatedStorage.GlacierModules.Regions)
+Regions.NameAt(point)          -- "The Office", and the region that names it
+Regions.Stack(point)           -- the regions there, top first, defaults last
+Regions.Value(stack, "Lighting_FogEnd")
+Regions.Changed:Connect(function(name, region) end)   -- client: where you are
+Glacier.RegionAt(playerOrPoint) -- the name, either side
+```
+
+A region is a `Configuration` tagged `GlacierRegion` with `Min`/`Max`
+(Vector3) attributes, or `IsDefault`. Every setting is an attribute, listed
+in `ReplicatedStorage.GlacierModules.RegionFields`. A field added there shows up in the
+plugin and is applied by RegionFX.

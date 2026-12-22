@@ -1,0 +1,46 @@
+{
+  "className": "Part",
+  "properties": {
+    "Anchored": true,
+    "Size": [
+      4,
+      3,
+      3
+    ],
+    "CFrame": {
+      "CFrame": {
+        "position": [
+          0,
+          2,
+          0
+        ],
+        "orientation": [
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    "Color": [
+      0.6,
+      0.18,
+      0.15
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Shape": "Cylinder"
+  }
+}

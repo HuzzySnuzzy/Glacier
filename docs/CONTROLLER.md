@@ -1,0 +1,128 @@
+# Controllers and aim assist
+
+A gamepad works with no setup: plug it in and touch it. Whichever you used
+last — keyboard and mouse, or the pad — is the one in charge, so switching is
+just picking the other one up.
+
+## Default layout
+
+| Button | On foot | Driving |
+| --- | --- | --- |
+| Left stick | move (part way over = part speed) | steer |
+| Right stick | look | look |
+| RT | fire (`+attack`) | throttle (by trigger travel) |
+| LT | aim / alt fire (`+attack2`) | brake (by trigger travel) |
+| A | jump | handbrake |
+| B | crouch (**hold**: prone; **sprinting, hold**: dive) | |
+| X | **tap** reload, **hold** use (pick up, open, buy) | get out |
+| Y | last weapon | get out |
+| RB | throw a grenade (hold to cook) | |
+| LB | hotbar wheel (hold, right stick picks) | |
+| L3 | sprint (click; lasts until you stop) | |
+| R3 | quick melee (`+melee`) | |
+| D-pad up / down / left / right | scores / drop / inspect / third person | |
+
+**X does two things.** A tap reloads; held on something you can use (a
+weapon on the floor, a door, a wall buy) it uses it once the bar under the
+prompt fills. With nothing to use in front of you it reloads the moment it
+goes down. A profile saved before this (X reload, Y use) is moved over.
+| View (Back) | menu | |
+
+Start stays with Roblox, which keeps it for its own menu.
+
+**A held button that doesn't reach its bind** (some pads' stick presses
+don't always arrive through Roblox's input actions) is pressed from the
+raw input instead, a moment later, and let go with the button. If one
+still does nothing, `input_watch` shows whether the press reaches the
+game at all, and `input_why r3` what it's bound to.
+
+The buttons are ordinary binds. Rebind them in **Options → Controls** (press
+the row, then the button) or in the console: `bind buttony +use`
+(`+usereload` is X's tap-reload, hold-use). Names are
+Roblox's (`buttona`, `buttonr2`, `dpadup`), and the console also takes the
+printed ones: `rt`, `lt`, `rb`, `lb`, `l3`, `r3`, `start`, `select`.
+A profile saved before controllers were supported gets this layout on every
+button it has not used.
+
+## Prompts follow your hands
+
+Every on-screen key prompt names the key for whatever you touched last:
+"[Hold E] Pick up AK-47" after the keyboard, "[Hold X] Pick up AK-47" (or
+"[Hold Square]") after the pad — as the keys are bound now, not as they
+shipped. That covers use prompts, the hotbar's slot keys (blank on a pad,
+where RB / LB step through slots), the spectator bar, and the Entropy Station
+backpack and building hints. Button names come from the connected controller;
+`joy_glyphs` (Options → Controller → Button names) forces Xbox or
+PlayStation if the guess is wrong.
+
+Spectating on a pad: A changes mode, RB / LB switch player, the right stick
+looks; in the free camera the left stick flies, RT / LT rise and sink, and
+d-pad up / down change speed.
+
+The Entropy Station backpack opens on d-pad up on a pad (taking it from the
+scoreboard unless you have moved that). In the box view X takes all, Y
+stores matching and B closes; moving single items still needs a mouse.
+
+Code that draws its own prompt asks `Input.KeyLabel(command)` for the name,
+and listens to `Input.DeviceChanged` if it is not redrawn every frame. A pack
+command can ship a pad button too: `Input.DefineCommand(name, def, "i", "dpadup")`.
+
+In menus the first button is selected when the menu opens; the d-pad moves,
+A presses, B backs out of Settings (or out of a search first), LB / RB change
+page, and left / right on the d-pad move a slider or step a choice. Moving
+onto a page's tab opens it, and the line under the page describes whatever
+is selected -- there are no hover tooltips a controller cannot open.
+
+## Settings (Settings → Controller)
+
+| cvar | default | |
+| --- | --- | --- |
+| `joy_enable` | 1 | 0: the sticks do nothing |
+| `joy_lookspeed` | 260 | degrees a second, stick fully over |
+| `joy_pitchscale` | 0.7 | vertical speed as a share of horizontal |
+| `joy_response_look` | 2 | curve: 1 linear, higher = finer near the centre |
+| `joy_lookaccel` | 1 | held at the edge, turning ramps up to (1 + this) times |
+| `joy_invert` | 0 | invert vertical look |
+| `joy_deadzone_move` / `joy_deadzone_look` | 0.15 / 0.12 | stick deadzones |
+| `joy_sprintToggle` | 1 | the stick click sprints until you stop |
+| `joy_vibration` | 0.6 | rumble on firing and on being hit; 0 = off |
+
+## The settings panel on a pad
+
+It goes row by row: up and down move to the setting above or below, in a
+straight line, whatever kind of control it is. Left and right (d-pad or
+left stick, held to keep going) change the selected setting: a switch on
+or off, a slider a notch, the next choice. A bright ring shows what is
+selected, the row is lit orange, and what it does is under the page.
+
+| Button | Does |
+| --- | --- |
+| up / down | the setting above / below |
+| left / right | change it (held: keeps going) |
+| A | press it; on a page's tab, go into the page |
+| X | put the selected setting back to its default |
+| Y | search |
+| LB / RB | the page before / after |
+| LT / RT | six settings up / down |
+| B | back up to the tabs, then close |
+
+## Aim assist
+
+Controller only — a mouse never gets it.
+
+- **Slowdown** (`joy_aimassist_slowdown`, 0.4): with the crosshair on or near
+  a target the look stick turns slower, so a small correction stops on it.
+- **Tracking** (`joy_aimassist_strength`, 0.5): while you are steering (either
+  stick in use) the view follows that share of a target's movement across it,
+  including the drift your own strafing causes. Thumbs off the sticks, it does
+  nothing.
+- **Snap** (`joy_aimassist_snap`, off): pressing aim with a target close to
+  the crosshair turns onto it.
+
+Targets are players who are alive, in sight and not on your team, training
+dummies, and anything tagged `AimAssistTarget` (tag a pack's bots with it).
+The help reaches about 4.5 studs either side of the chest, out to
+`sv_aimassist_range` (300) studs.
+
+`joy_aimassist 0` turns it off for yourself; `sv_aimassist 0` turns it off for
+the whole server.
