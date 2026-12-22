@@ -1,0 +1,24 @@
+--[==[
+GLACIER WEAPON BALANCE 3
+For PvP, on top of weapons_balance_2 (already applied). Paste over
+ServerStorage.GlacierWeaponBalance (Dev Tools > Weapons > Balance, "Weapon
+modules (every mode)"), Check, then Apply. Anything not listed stays as it is.
+Zombies keeps its own numbers for all of these.
+
+What changed and why (health 100):
+- RPG-7: thrust was 0.2, so the rocket never sped up: it flew at its 411
+  launch speed, not 1071. 1900 gets it there about half a second out.
+- RPG-7's blast killed out to about 45 studs, and hurt its owner for 5%. It
+  now kills within about 10, hurts out to 32, and does half to its owner.
+- Railgun: a quarter charge (0.3s) already killed. It now needs 0.6 of one
+  (0.72s) to fire at all.
+- Flintlock: a sniper's body shot counts 1.25 times, so it killed out to
+  ~109 studs, not the ~86 meant. 120 puts it there; armour as before.
+- M-14: a helmet stopped its headshot, as it did not the AK's. Not now.
+
+Glacier1_Base_Pack/flintlock: damage=120 armorRatio=0.5
+Glacier1_Base_Pack/M-14: piercesHelmet=true
+Glacier1_Base_Pack/Railgun: charge.minimum=0.6
+Glacier1_Base_Pack/RPG-7: projectile.thrust=1900 projectile.explode.radius=32 projectile.explode.damage=170 projectile.explode.selfDamage=0.5
+]==]
+return nil

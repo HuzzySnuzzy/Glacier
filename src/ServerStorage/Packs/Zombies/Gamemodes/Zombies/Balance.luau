@@ -17,7 +17,9 @@
 --     it: 2.5 a body, sv_penetration_body, or it stops short);
 --   the Trench Gun: 50 a pellet, 8 pellets (the module's, weapons_balance_2):
 --     one shell on round 1, two on 5, three on 10, close in;
---   the RPG-7: 1,200 for a direct hit, the blast on top;
+--   the RPG-7: 1,200 for a direct hit, a 700 blast over 60 studs on top
+--     (PvP's is far smaller: weapons_balance_3), and next to none on you;
+--   the Railgun: fires from a quarter charge, where PvP needs over half;
 --   the starting knife (Bayonet): kills outright on round 1, two on 2;
 --   reserves as Zombies has them: many magazines, bought back at a wall.
 
@@ -32,7 +34,8 @@ return {
 	["Glacier1_Base_Pack/M1911"] = { damage = 30, maxReserve = 80 },
 	["Glacier1_Base_Pack/M4A1"] = { damage = 42, maxReserve = 270 },
 	["Glacier1_Base_Pack/negev"] = { damage = 55, maxReserve = 600 },
-	["Glacier1_Base_Pack/Railgun"] = { damage = 2500, maxReserve = 30, reloadTime = 1, penetration = 100, collateral = 8 },
-	["Glacier1_Base_Pack/RPG-7"] = { damage = 1200, maxReserve = 20 },
+	["Glacier1_Base_Pack/Railgun"] = { damage = 2500, maxReserve = 30, reloadTime = 1, penetration = 100, collateral = 8, ["charge.minimum"] = 0.25 },
+	["Glacier1_Base_Pack/RPG-7"] = { damage = 1200, maxReserve = 20, ["projectile.explode.damage"] = 700,
+		["projectile.explode.radius"] = 60, ["projectile.explode.selfDamage"] = 0.05 },
 	["Glacier1_Base_Pack/USP"] = { damage = 40, maxReserve = 108 },
 }

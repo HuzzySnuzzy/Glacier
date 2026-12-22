@@ -101,9 +101,9 @@ gun("M1897_Trench_Gun", { slot = "primary", range = 120, damage = 15, pellets = 
 gun("M1911", { slot = "secondary", range = 400, damage = 40, magSize = 8, maxReserve = 40 })
 gun("M4A1", { slot = "primary", range = 500, damage = 33, fireRate = 666, magSize = 30, maxReserve = 120 })
 gun("negev", { slot = "primary", range = 500, damage = 30, magSize = 150, maxReserve = 300 })
-gun("Railgun", { slot = "primary", range = 100000, damage = 550, penetration = 25, reloadTime = 2, magSize = 1, maxReserve = 6 })
+gun("Railgun", { slot = "primary", range = 100000, damage = 550, fireMode = "charge", charge = { time = 1.2, minimum = 0.6 }, penetration = 25, reloadTime = 2, magSize = 1, maxReserve = 6 })
 gun("RPG-7", { slot = "primary", range = 1000, damage = 30, magSize = 1, maxReserve = 3,
-	projectile = { speed = 170, explode = { grade = "large", radius = 24, damage = 140 } } })
+	projectile = { speed = 1071, explode = { grade = "large", radius = 32, damage = 170, selfDamage = 0.5 } } })
 gun("USP", { slot = "secondary", range = 500, damage = 35, fireRate = 352, magSize = 12, maxReserve = 48 })
 -- Launchers whose blast names no damage: a grade's, and a plain `true`.
 gun("graded", { slot = "primary", range = 500, damage = 30, projectile = { explode = { grade = "large", radius = 24 } } })
@@ -236,8 +236,11 @@ check(own.damage == 999 and own.maxReserve == Balance["Glacier1_Base_Pack/M-14"]
 
 -- 3. An upgraded launcher's blast is twice as strong, and the launcher's
 -- own is as it was.
-check(upgraded("RPG-7").projectile.explode.damage == 280, "an upgraded RPG-7's blast does twice the damage")
-check(ItemRegistry.Stats("RPG-7").projectile.explode.damage == 140, "the RPG-7's own blast is unchanged")
+check(upgraded("RPG-7").projectile.explode.damage == 1400, "an upgraded RPG-7's blast does twice the damage")
+local boom = ItemRegistry.Stats("RPG-7").projectile.explode
+check(boom.damage == 700 and boom.radius == 60 and boom.selfDamage == 0.05, "the RPG-7's blast is Zombies' own")
+check(upgraded("RPG-7").projectile.explode.radius == 60, "and as wide upgraded")
+check(ItemRegistry.Stats("Railgun").charge.minimum == 0.25 and upgraded("Railgun").charge.minimum == 0.25, "the Railgun's least charge, upgraded too")
 local graded = upgraded("graded").projectile.explode
 check(graded.damage == 320 and graded.radius == 24 and graded.grade == "large",
 	"a blast with only a grade: twice the grade's damage, the rest kept")
@@ -248,6 +251,8 @@ check(ItemRegistry.Stats("ak47_Upgraded").projectile == nil, "a gun that fires n
 WeaponBalance.Clear("Zombies")
 check(ItemRegistry.Stats("flintlock").damage == 150 and ItemRegistry.Stats("flintlock").penetration == nil,
 	"the Flintlock is as its module has it once Zombies stops")
+check(ItemRegistry.Stats("RPG-7").projectile.explode.damage == 170 and ItemRegistry.Stats("Railgun").charge.minimum == 0.6,
+	"the RPG-7 and the Railgun too")
 check(ItemRegistry.Stats("Gale_Cannon").damage == Loot.specials.Gale_Cannon.set.damage, "the Gale Cannon keeps its own")
 
 print(("weapon balance: %d failures"):format(fails))

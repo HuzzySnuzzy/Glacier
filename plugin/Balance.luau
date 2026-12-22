@@ -75,6 +75,7 @@ Balance.FIELDS = {
 	{ "accuracy.crouchMul", "number", "times this crouched" },
 	{ "accuracy.perShot", "number", "added each shot" },
 	{ "accuracy.max", "number", "the cone at its widest" },
+	{ "accuracy.min", "number", "the least firing makes of it (below 0: firing steadies it, with perShot below 0)" },
 	{ "accuracy.recovery", "number", "radians a second it settles" },
 	{ "accuracy.maxSpeed", "number", "studs a second that count as a full run" },
 	{ "scope.zoom", "number", "field of view scoped" },
