@@ -13,7 +13,8 @@
 --   the wall rifles (M-14, AK, M4A1): 1 headshot, 2-4 to the body on round
 --     1, still worth having on 10 (6-9 headshots);
 --   the crate's (Negev, Flintlock, Hellock, Railgun): carry you, and go
---     through a line of them (collateral);
+--     through a line of them (collateral, with the penetration to pay for
+--     it: 2.5 a body, sv_penetration_body, or it stops short);
 --   the Trench Gun: 50 a pellet, 8 pellets (the module's, weapons_balance_2):
 --     one shell on round 1, two on 5, three on 10, close in;
 --   the RPG-7: 1,200 for a direct hit, the blast on top;
@@ -23,10 +24,10 @@
 return {
 	["Glacier1_Base_Pack/ak47"] = { damage = 52, maxReserve = 270 },
 	["Glacier1_Base_Pack/Bayonet"] = { meleeDamage = 150 },
-	["Glacier1_Base_Pack/flintlock"] = { damage = 400, maxReserve = 40, collateral = 3 },
+	["Glacier1_Base_Pack/flintlock"] = { damage = 400, maxReserve = 40, penetration = 7.5, collateral = 3 },
 	["Glacier1_Base_Pack/glock"] = { damage = 28, maxReserve = 180 },
-	["Glacier1_Base_Pack/hellock"] = { damage = 1200, maxReserve = 60, collateral = 5 },
-	["Glacier1_Base_Pack/M-14"] = { damage = 110, maxReserve = 120, collateral = 2 },
+	["Glacier1_Base_Pack/hellock"] = { damage = 1200, maxReserve = 60, penetration = 12.5, collateral = 5 },
+	["Glacier1_Base_Pack/M-14"] = { damage = 110, maxReserve = 120, penetration = 5, collateral = 2 },
 	["Glacier1_Base_Pack/M1897_Trench_Gun"] = { damage = 50, maxReserve = 56, penetration = 5, collateral = 2 },
 	["Glacier1_Base_Pack/M1911"] = { damage = 30, maxReserve = 80 },
 	["Glacier1_Base_Pack/M4A1"] = { damage = 42, maxReserve = 270 },

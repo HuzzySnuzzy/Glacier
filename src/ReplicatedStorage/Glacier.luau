@@ -1262,6 +1262,13 @@ function Glacier.Explode(position, opts)
 	return resolve("Explosions").Explode(position, opts)
 end
 
+-- The damage a blast with these settings (a weapon's projectile.explode)
+-- does at its middle: its own `damage`, or its grade's.
+function Glacier.BlastDamage(opts)
+	requireServer("BlastDamage")
+	return resolve("Explosions").DamageOf(opts)
+end
+
 -- A GUARD over every hit before it lands (Health.AddGuard): fn(body,
 -- amount, opts, player) returns what lands -- 0 to stop it, nil to leave it.
 -- A shield is one. Returns a function that takes it off again. Server.

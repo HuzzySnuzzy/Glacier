@@ -903,6 +903,30 @@ function ItemRegistry.BaseOf(name)
 	return class
 end
 
+-- Whether a SPECIAL weapon (one made with `special = true` among its `set`:
+-- the Zombies pack's Arc Pistol) was given this field as a number of its
+-- own when it was made, not its gun's. Also true of a copy of one (upgraded,
+-- kitted). Server.
+function ItemRegistry.OwnField(name, path)
+	local class = ItemRegistry.Resolve(name)
+	local mod = class and moduleByClass[class]
+	local json = mod and mod:GetAttribute("DeriveChanges")
+	if type(json) ~= "string" then return false end
+	local ok, changes = pcall(function() return HttpService:JSONDecode(json) end)
+	local depth = 0
+	while ok and type(changes) == "table" and depth < 9 do
+		local set = changes.set
+		if type(set) == "table" and set.special == true then
+			for own in pairs(set) do
+				if path == own or string.sub(path, 1, #own + 1) == own .. "." then return true end
+			end
+		end
+		changes = changes.before
+		depth += 1
+	end
+	return false
+end
+
 -- One gun, however it has been changed since: an upgraded M4A1 is still an
 -- M4A1 (a wall buy sells it ammo, not a new one).
 function ItemRegistry.SameFamily(a, b)
