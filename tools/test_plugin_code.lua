@@ -443,6 +443,21 @@ do
 	local m3 = m2 and WS.SetEntryId(m2, "sounds.Fire", "rbxassetid://888", mk)
 	check(m3 and m3:find('id = "rbxassetid://888", volume = 0.7, netKey = "fire_"..Name', 1, true), "WeaponSource.SetEntryId: a sound's id is set")
 	local m4 = m3 and WS.Remove(m3, "viewmodelAnims.Idle")
+	-- Alt fire's button (BulletScopeTools): nothing, aim, scope, never, nothing.
+	do
+		local gun = 'return {\n\tdamage = 15,\n\tfireRate = 70,\n}\n'
+		local a1 = WS.Set(gun, "ads", "{ zoom = 60, time = 0.2, sensitivity = 0.8 }")
+		local t1 = a1 and loadstring(a1)()
+		check(t1 and t1.ads.zoom == 60 and t1.damage == 15, "ads is added to a gun")
+		local a2 = WS.Set(a1, "ads.distance", "1.1")
+		check(a2 and loadstring(a2)().ads.distance == 1.1, "and a number put in it")
+		local a3 = WS.Remove(WS.Set(a2, "scope", "{ zoom = { 40 } }"), "ads")
+		local t3 = a3 and loadstring(a3)()
+		check(t3 and t3.ads == nil and t3.scope.zoom[1] == 40, "a scope in its place")
+		local a4 = WS.Set(WS.Remove(a3, "scope"), "ads", "false")
+		check(a4 and loadstring(a4)().ads == false and WS.Get(a4, "ads") == "false", "never")
+		check(loadstring(WS.Set(a4, "ads", "{ zoom = 60 }"))().ads.zoom == 60 and loadstring(WS.Remove(a4, "ads"))().ads == nil, "and back")
+	end
 	check(m4 and not m4:find("Idle", 1, true), "WeaponSource.Remove: the entry's line is gone")
 	local loadedMedia = m4 and loadstring((m4:gsub("Enum%.AnimationPriority%.Action3", "3")))
 	check(loadedMedia and type(loadedMedia()) == "table", "WeaponSource: the module still loads after the media edits")

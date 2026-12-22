@@ -1292,25 +1292,52 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	end
 	if flashOff then lockNew(sec, flashBefore, "\"Muzzle flash\" is set to none. Turn it on to use these.", ctx) end
 
-	UI.Label(sec, "SCOPE", { small = true, bold = true })
+	UI.Label(sec, "ALT FIRE: SIGHTS OR SCOPE", { small = true, bold = true })
 	local hasScope = WeaponSource.Get(text, "scope") ~= nil
 	if melee then blocked(sec, "it's a blade, so alt fire can't zoom.") end
 	local scopeBefore = snapshot(sec)
 	local r3 = UI.Row(sec)
 	UI.Label(r3, "Alt fire", { width = UDim.new(0, 130), small = true })
-	UI.Button(r3, hasScope and "zooms (scope)" or "does nothing here", function()
-		local ok, err
+	-- Each press the next: the mode's say, down the sights (ads), a scope,
+	-- never (ads = false). A scope wins over ads (WeaponScope.Of).
+	local ads = WeaponSource.Get(text, "ads")
+	local aims = not hasScope and ads ~= nil and ads ~= "false" and ads ~= "nil"
+	local never = not hasScope and ads == "false"
+	UI.Button(r3, hasScope and "zooms (scope)" or aims and "aims down sights" or never and "never aims" or "up to the mode", function()
+		local ok, err, said
 		if hasScope then
 			ok, err = deps.removeField("scope")
-		else
+			if ok then ok, err = deps.setField("ads", "false") end
+			said = "Never aims, in any mode"
+		elseif aims then
 			ok, err = deps.setField("scope", "{ zoom = { 40 }, overlay = false, sensitivity = 0.7, spread = 0.6 }")
+			if ok then ok, err = deps.removeField("ads") end
+			said = "A scope: alt fire zooms in"
+		elseif never then
+			ok, err = deps.removeField("ads")
+			said = "Up to the mode: aims down its sights where sv_ads is on (Zombies)"
+		else
+			ok, err = deps.setField("ads", "{ zoom = 60, time = 0.2, sensitivity = 0.8 }")
+			said = "Alt fire aims down its sights, in every mode"
 		end
-		ctx.setStatus(ok and (hasScope and "No scope" or "A scope: alt fire zooms in") or tostring(err), not ok)
+		ctx.setStatus(ok and said or tostring(err), not ok)
 		ctx.rebuild()
-	end, { width = 180, active = hasScope })
+	end, { width = 180, active = hasScope or aims })
 	if not hasScope then
-		UI.Label(sec, "Give it a scope for a zoom on alt fire: a sniper's with a picture over the screen, or an iron sight or red dot.",
+		UI.Label(sec, "Press to change: up to the mode (aims in Zombies), aims down sights, a scope (a sniper's picture, or a plain zoom), never.",
 			{ dim = true, small = true })
+		if aims then
+			numberRow(sec, text, "ads.zoom", "0.85 of yours", "field of view aimed (lower: closer)", deps, ctx)
+			numberRow(sec, text, "ads.time", "0.2", "seconds to aim in", deps, ctx)
+			numberRow(sec, text, "ads.sensitivity", "0.8", "look speed aimed, times this", deps, ctx)
+			numberRow(sec, text, "ads.spread", "0", "the gun's standing spread aimed, times this (0: on the sights)", deps, ctx)
+			numberRow(sec, text, "ads.moveSpread", "1", "the spread moving adds, aimed, times this", deps, ctx)
+			numberRow(sec, text, "ads.hipSpread", "1", "inaccuracy from the hip, times this", deps, ctx)
+			numberRow(sec, text, "ads.distance", "as at the hip", "studs from the eye the sight comes to", deps, ctx)
+			UI.Label(sec, "It looks along the top of the gun (its model needs a MuzzleAttachment). To aim by a point of its own, put an "
+				.. "Attachment named AimAttachment on the model, on top at the back, level with the barrel's line. An Aim animation, if it has one, is used instead.",
+				{ dim = true, small = true })
+		end
 		if melee then lockNew(sec, scopeBefore, "it's a blade, so alt fire can't zoom.", ctx) end
 		hideScope()
 		return
