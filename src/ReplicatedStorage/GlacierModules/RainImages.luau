@@ -13,6 +13,6 @@ return {
 	streaks = 76233776669996,   -- streaks.png  falling drops
 	splash  = 71332451878192,   -- splash.png   a drop bursting on the ground (2 x 2 frames)
 	ripple  = 96003791140476,   -- ripple.png   the ring it leaves
-	beads   = 0,                -- beads.png    water beaded on bodies and guns (tiles)
-	drip    = 0,                -- drip.png     a drop falling off them
+	beads   = 92196591984310,   -- beads.png    water beaded on bodies and guns (tiles)
+	drip    = 104032338790296,  -- drip.png     a drop falling off them
 }
