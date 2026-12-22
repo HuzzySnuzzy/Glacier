@@ -2788,7 +2788,10 @@ local function step(npc, now, dt)
 	-- FACING: at whatever it is fighting or looking at; otherwise the way
 	-- it is walking.
 	local pitchTo = 0
-	if npc.state == "attack" and npc.lastSeenPos then
+	-- (Under an order it may fight under: on the way, at what it can see.)
+	local onTheWay = npc.state == "order" and npc.order ~= nil and npc.order.fight and not npc.order.arrived
+		and npc.stats ~= nil and npc.visible == true and npc.target ~= nil
+	if (npc.state == "attack" or onTheWay) and npc.lastSeenPos then
 		turnToward(npc, npc.lastSeenPos, dt, npc.stats and 540 or 720)
 		local eye = eyeOf(npc)
 		local d = npc.lastSeenPos - eye
@@ -3301,7 +3304,9 @@ end
 -- before anything else, whatever it sees -- a game mode's say over its
 -- mind. opts: walk (at a walk, not a run), direct (straight there, no
 -- route: through a gap), within (studs that count as there, 1.5), face
--- (a point to turn to once there). nil clears it: its own mind again.
+-- (a point to turn to once there), fight (armed: it fires at what it sees on
+-- the way, facing it; there, its hands are for what it came to do). nil
+-- clears it: its own mind again.
 function API.Order(model, goal, opts)
 	local npc = live[model]
 	if not npc then return false end
@@ -3319,6 +3324,7 @@ function API.Order(model, goal, opts)
 		direct = opts.direct == true,
 		within = math.max(tonumber(opts.within) or 1.5, 0.5),
 		face = typeof(opts.face) == "Vector3" and opts.face or nil,
+		fight = opts.fight == true,
 	}
 	stop(npc)
 	npc.nextThink = 0

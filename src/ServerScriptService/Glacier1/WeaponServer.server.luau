@@ -2055,7 +2055,10 @@ function WeaponServer.ShootFrom(shooter, weaponName, origin, dir, opts)
 		local now = workspace:GetServerTimeNow()
 		for i, pdir in ipairs(dirs) do
 			launchFlight({
-				ownerModel = shooter, stats = s, weapon = s.name or weaponName,
+				-- (By the name it was asked for by, as the body's state goes out:
+				-- its display name made the client take it for another gun, and
+				-- load its animations over again at every shot.)
+				ownerModel = shooter, stats = s, weapon = weaponName or s.name,
 				origin = origin, dir = pdir, seed = BulletPath.PelletSeed(seed, i, #dirs),
 				t0 = now, view = now,
 				damage = (opts.damage or s.damage or 20) * (opts.damageScale or 1),

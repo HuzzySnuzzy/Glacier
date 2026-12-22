@@ -1206,6 +1206,11 @@ local function remoteSetFor(puppet, weaponName)
 	-- Empty hands arrive as "" from PuppetSync and as nil from a one-shot;
 	-- one spelling, or every one-shot would tear the set down and rebuild it.
 	if type(weaponName) ~= "string" then weaponName = "" end
+	-- By its class, however it was named ("AK-47", "ak47"): two spellings of
+	-- one gun, turn about -- the state's and the shot's -- threw its whole
+	-- set of animations away and loaded it again at every shot, so the fire
+	-- animation never got to play out.
+	if weaponName ~= "" then weaponName = WeaponRegistry.Class(weaponName) or weaponName end
 	local entry = remoteState[puppet]
 	local animator = getAnimator(puppet)
 	if not animator then return nil end

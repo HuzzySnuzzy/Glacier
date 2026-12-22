@@ -466,6 +466,9 @@ target it searches where they were last seen for `memory` seconds.
   - `direct`: straight there, no route
   - `within`: the studs that count as there (1.5)
   - `face`: a point to turn to once there
+  - `fight`: one with a gun fires at what it sees on the way, facing it
+    (without this it holds its fire until the order is done). Once there,
+    it stops: its hands are for what it was sent to do
 
   `Glacier.OrderNPC(model, nil)` hands it back to its own mind.
   `Glacier.NPCArrived(model)` says whether it got there, and when.
@@ -639,16 +642,26 @@ what it had on. `sv_holsters 0` turns them off with the players'.
 
 **Its hands** (`NPCTactics`), for any armed kind:
 
-- **Its other gun.** Its magazine runs dry with something within 35 studs
-  and it carries another gun (its kind's `carry`, a pistol on its hip, or
-  the one it had before `ArmNPC(..., { keep })`): it draws that one (half a
-  second, the holster draw on every screen) rather than stand there
-  reloading. Each gun keeps what was in its magazine. Once it is quiet it
-  goes back to its own gun. Not when its reload is as quick as the swap;
-  `swapGuns = false` never.
+- **Swap or reload** (`GunSense`). Its magazine runs dry and it carries
+  another gun (its kind's `carry`, a pistol on its hip, or the one it had
+  before `ArmNPC(..., { keep })`). It works out how long until the nearest
+  thing that fights at arm's length is on it (none at all, with someone
+  shooting at it), and:
+  - **reloads** if that is time enough, or the reload is as quick as a swap;
+  - **draws the other gun** (half a second, the holster draw on every
+    screen) if not, and that gun can take at least half the health off the
+    nearest one in the time saved;
+  - **reloads** all the same if it can't: a starting pistol is no use
+    against something with thousands of health.
+
+  Each gun keeps what was in its magazine. It goes back to its own gun as
+  soon as there is room to (and to reload it), or once it is quiet.
+  `swapGuns = false` never swaps.
 - **Topped up.** Quiet for a moment (1.2 s with nothing in sight) with its
   magazine under 70%: it reloads before the next lot come, and after a
-  while the gun it carries is topped up too. `topUp = false` never.
+  while the gun it carries is topped up too. In a fight, with a quarter of
+  a magazine or less and a second to spare, it reloads early.
+  `topUp = false` never.
 - **Backing off a crowd.** Rushed (`kiteRange`), it backs away from all of
   them, the nearer counting more, not only from the one in front.
 

@@ -115,6 +115,8 @@ local Zombies = { Name = "Zombies",
 Zombies.Specials = require(script:WaitForChild("Specials"))
 -- THE FOUR, and what they say (Cast, Lines, Voice). On the table too.
 Zombies.Voice = require(script:WaitForChild("Voice"))
+-- What a companion soldier decides: doors, who goes to revive (THE COMPANION).
+Zombies.Sense = require(script:WaitForChild("SoldierSense"))
 
 --=====================================================================
 -- TUNING
@@ -2389,8 +2391,8 @@ function bot.adopt(puppet, npc, points, before)
 		-- gunScore: how good its gun is (gunScore); it buys only better.
 		perks = {}, gunScore = gunScore(npc.weapon), skip = {},
 		-- What it worked out: where to stand at each thing, whether it can
-		-- get there with the doors as they are, doors opened for each.
-		spots = {}, reach = {}, doorsFor = {},
+		-- get there with the doors as they are.
+		spots = {}, reach = {},
 		speeds = { walk = npc.walkSpeed, run = npc.runSpeed, sprint = npc.sprintSpeed },
 	}
 	m.crew[puppet] = b
@@ -2541,17 +2543,21 @@ local function startErrand(b, task, goal, opts)
 	task.since = GameClock.Now()
 	task.goal = goal
 	b.task = task
-	pcall(G.OrderNPC, b.model, goal, opts or { within = 2 })
+	-- (It fires at what it sees on the way there: OrderNPC's fight.)
+	opts = opts or { within = 2 }
+	opts.fight = true
+	pcall(G.OrderNPC, b.model, goal, opts)
 end
 
 -- CAN IT GET THERE, with the doors as they are: a route worked out (as
 -- its own are: never through an NPC clip, never a jump) from where it
 -- stands to `spot`. true, false, or nil while it is being worked out; kept
--- until a door opens or shuts (m.opened) or a minute passes.
+-- until a door opens or shuts (m.opened) or a minute passes (a "no", a
+-- quarter of that: it may only have been wedged somewhere when it asked).
 local function reachable(b, inst, spot)
 	local key = m.opened or 0
 	local r = b.reach[inst]
-	if r and r.key == key and (r.pending or GameClock.Now() - r.at < 60) then
+	if r and r.key == key and (r.pending or GameClock.Now() - r.at < (r.ok and 60 or 15)) then
 		if r.pending then return nil end
 		return r.ok
 	end
@@ -2568,6 +2574,131 @@ local function reachable(b, inst, spot)
 		if m == match and m.crew[b.model] == b then b.reach[inst] = { ok = ok, key = key, at = GameClock.Now() } end
 	end)
 	return nil
+end
+
+function bot.flat(v) return Vector3.new(v.X, 0, v.Z) end
+
+-- WHERE TO STAND AT A DOOR: the floor in front of it on each side it can be
+-- walked up to from (worked out once a door). Every side is tried: the one
+-- nearest where it stood when it first thought about the door was often the
+-- far side, which there is no way to until the door is open -- so it never
+-- opened a second door.
+function bot.doorSides(d)
+	if d.sides then return d.sides end
+	local inst = d.inst
+	local cf, size
+	if inst:IsA("BasePart") then
+		cf, size = inst.CFrame, inst.Size
+	elseif inst:IsA("Model") then
+		cf, size = inst:GetBoundingBox()
+	else
+		cf, size = CFrame.new(centreOf(inst)), Vector3.new(4, 8, 4)
+	end
+	local filter = table.clone(viewFilter())
+	table.insert(filter, inst)
+	local out = {}
+	for _, axis in ipairs({ { cf.RightVector, size.X }, { cf.UpVector, size.Y }, { cf.LookVector, size.Z } }) do
+		local dir = Vector3.new(axis[1].X, 0, axis[1].Z)
+		if dir.Magnitude > 0.7 then
+			dir = dir.Unit
+			for _, way in ipairs({ dir, -dir }) do
+				for _, off in ipairs({ 2.5, 4 }) do
+					local p = cf.Position + way * (axis[2] / 2 + off)
+					local floor = clearView(cf.Position, p, filter) and floorBelow(p, filter)
+					if floor then
+						table.insert(out, { spot = floor })
+						break
+					end
+				end
+			end
+		end
+	end
+	if #out == 0 then
+		local spot = standSpot(inst, cf.Position, viewFilter())
+		if spot then table.insert(out, { spot = spot }) end
+	end
+	d.sides = out
+	return out
+end
+
+-- "yes" and where to stand (the nearer side it can get to), "no", "wait"
+-- (being worked out) or "skip" (given up on for now).
+function bot.doorState(b, d, now)
+	if b.skip[d.inst] and now < b.skip[d.inst] then return "skip" end
+	local best, bestD, waiting = nil, math.huge, false
+	for _, side in ipairs(bot.doorSides(d)) do
+		local r = reachable(b, side, side.spot)
+		if r == nil then
+			waiting = true
+		elseif r then
+			local dd = (side.spot - b.npc.pos).Magnitude
+			if dd < bestD then best, bestD = side.spot, dd end
+		end
+	end
+	if best then return "yes", best end
+	return waiting and "wait" or "no"
+end
+
+-- THE NEXT DOOR it would open (SoldierSense.PickDoor), of the shut ones it
+-- can get to and nobody else in the crew is on the way to. `toward`: what it
+-- wants that there is no way to, or nil. Returns { door, spot }, whether
+-- `points` pays for it -- or nil -- and whether the way to one is still
+-- being worked out.
+function bot.nextDoor(b, now, toward, points)
+	local list, waiting = {}, false
+	for inst, d in pairs(m.doors) do
+		local taken = d.open
+		for _, o in pairs(m.crew) do
+			if o ~= b and o.task and o.task.inst == inst and botStanding(o) then taken = true end
+		end
+		if not taken then
+			local st, spot = bot.doorState(b, d, now)
+			if st == "wait" then waiting = true end
+			if st == "yes" then
+				local new = #d.zones == 0
+				for _, zone in ipairs(d.zones) do
+					if not m.zones[zone] then new = true end
+				end
+				table.insert(list, { door = d, spot = spot, cost = d.cost, new = new,
+					toWant = toward and (centreOf(inst) - toward).Magnitude or nil,
+					far = (spot - b.npc.pos).Magnitude })
+			end
+		end
+	end
+	local best, pays = Zombies.Sense.PickDoor(list, points)
+	return best, pays, waiting
+end
+
+-- What a door opens onto that is still shut: the name to say for it.
+function bot.doorOnto(d)
+	for _, zone in ipairs(d.zones) do
+		if not m.zones[zone] then return zone end
+	end
+	return d.opens
+end
+
+-- OVERRUN, with a shut door close by: out through it. Four or more within a
+-- few steps, a door within 30 studs it can get to and pay for (to its last
+-- point), and not past them to reach it.
+function bot.escape(b, now, me, crowd, middle)
+	if crowd < 4 or now < (b.nextEscape or 0) then return false end
+	b.nextEscape = now + 0.8
+	local best, bestD, bestSpot = nil, 30, nil
+	for _, d in pairs(m.doors) do
+		if not d.open and d.cost <= b.points and (centreOf(d.inst) - me).Magnitude < 45 then
+			local st, spot = bot.doorState(b, d, now)
+			if st == "yes" then
+				local to, from = bot.flat(spot - me), bot.flat(middle - me)
+				local past = to.Magnitude > 3 and from.Magnitude > 0.5 and to.Unit:Dot(from.Unit) > 0.5
+				if to.Magnitude < bestD and not past then best, bestD, bestSpot = d, to.Magnitude, spot end
+			end
+		end
+	end
+	if not best then return false end
+	startErrand(b, { kind = "door", door = best, inst = best.inst, escape = true }, bestSpot,
+		{ within = 1.5, face = centreOf(best.inst) })
+	bot.say(b, "Too many! Getting this door open!", { key = "escape", every = 40 })
+	return true
 end
 
 -- THE POWER-UPS IT LEAVES ALONE: Blast, while it leaves each round's last
@@ -2688,12 +2819,15 @@ function bot.holdZone(b)
 end
 
 -- What to do while it is quiet, in this order: the best gun on a wall it
--- can afford over its own; Iron Hide; its gun upgraded (saving up for it
--- from bot.SAVE_UP); the other perks it hasn't got; the power, when perks or
--- the upgrade need it and the switch is off; a DOOR when one is in the way of
--- what it wants (the one nearest that, which it can get to and pay for);
--- and last, now and then, boards on its zone's windows.
-local function pickErrand(b, now, anchor)
+-- can afford over its own; Iron Hide; a DOOR, if less of the map is open
+-- than should be by this round (SoldierSense.DoorsBy: it doesn't get
+-- cornered in the first room); its gun upgraded (saving up for it from
+-- bot.SAVE_UP); the other perks it hasn't got; the power, when perks or
+-- the upgrade need it and the switch is off; a door when one is in the way of
+-- what it wants, or there is nothing else to want; and last, now and then,
+-- boards on its zone's windows. `fighting`: no boards (there is room to go
+-- and buy something, that's all).
+local function pickErrand(b, now, anchor, fighting)
 	if now < (b.nextErrand or 0) then return end
 	b.nextErrand = now + 1.5
 	local me = b.npc.pos
@@ -2701,13 +2835,15 @@ local function pickErrand(b, now, anchor)
 	local filter = nil
 
 	local function spotOf(inst)
-		local spot = b.spots[inst]
-		if spot == nil then
+		-- (Again whenever a door opens or shuts: from where it is now.)
+		local key = m.opened or 0
+		local rec = b.spots[inst]
+		if rec == nil or rec.key ~= key then
 			filter = filter or viewFilter()
-			spot = standSpot(inst, me, filter) or false
-			b.spots[inst] = spot
+			rec = { key = key, spot = standSpot(inst, me, filter) }
+			b.spots[inst] = rec
 		end
-		return spot or nil
+		return rec.spot
 	end
 	-- "yes", "no" (no way there), "wait" (being worked out), "skip" (given
 	-- up on for now), "far" (too far from you); and where to stand.
@@ -2730,7 +2866,8 @@ local function pickErrand(b, now, anchor)
 				line = ("Getting %s."):format(bot.buyableName("perk", task.inst, task.pm))
 			elseif task.kind == "door" then
 				local d = task.door
-				line = d and d.opens ~= "" and ("Opening the way to the %s."):format(d.opens) or "Opening this door."
+				local onto = d and bot.doorOnto(d) or ""
+				line = onto ~= "" and ("Opening the way to the %s."):format(onto) or "Opening this door."
 			elseif task.kind == "power" then
 				line = "I'll get the power on."
 			elseif task.kind == "upgrade" then
@@ -2800,9 +2937,16 @@ local function pickErrand(b, now, anchor)
 				if now - w.since > 120 then giveUp(("Couldn't save up for the %s."):format(what)) end
 				return
 			end
-			local spot = spotOf(w.inst)
-			local r = spot and reachable(b, w.inst, spot)
-			if not spot or r == false then
+			local spot, r
+			if w.kind == "door" then
+				local st
+				st, spot = bot.doorState(b, task.door, now)
+				if st == "yes" then r = true elseif st ~= "wait" then r = false end
+			else
+				spot = spotOf(w.inst)
+				r = spot and reachable(b, w.inst, spot)
+			end
+			if r == false or (not spot and w.kind ~= "door") then
 				giveUp(("Can't get to the %s."):format(what))
 			elseif r == true then
 				task.wish = true
@@ -2846,55 +2990,84 @@ local function pickErrand(b, now, anchor)
 	end
 	if upgrade and not placed then table.insert(wants, upgrade) end
 
-	-- 1. THE BEST OF IT THAT IT CAN AFFORD AND GET TO. Noted on the way:
-	-- the first thing it wants that there is no way to (a door shut).
-	local blocked = nil
+	-- THE WAY IS SHUT to something it wants: the first such, one it has the
+	-- points for if there is one (the door first, then saving up).
+	local blocked, blockedPaid = nil, false
+	local states = {}
 	for _, w in ipairs(wants) do
 		if not w.needsPower then
 			-- (The upgrade machine wherever it is: there's only the one.)
 			local st, spot = state(w.inst, w.kind == "upgrade")
-			if st == "yes" and w.cost <= spend then return go(w, spot) end
-			-- (Only for what it has the points for: the door first, then saving up.)
-			if st == "no" and not blocked and w.cost <= spend and (b.doorsFor[w.inst] or 0) < 2 then blocked = w end
+			states[w] = { st, spot }
+			if st == "no" and (not blocked or (not blockedPaid and w.cost <= spend)) then
+				blocked, blockedPaid = w, w.cost <= spend
+			end
+		end
+	end
+	-- The switch, wherever it is, when perks (or the upgrade machine) are what
+	-- it wants and the power is off.
+	local switch, switchSpot = nil, nil
+	if (wantsPerks or (upgrade and upgrade.needsPower)) and m.hasPower and not m.power then
+		for _, sw in ipairs(m.switches) do
+			local st, spot = state(sw, true)
+			if st == "yes" then
+				switch, switchSpot = sw, spot
+				break
+			end
+			if st == "no" and not blockedPaid then blocked, blockedPaid = { inst = sw }, true end
+		end
+	end
+
+	-- A DOOR: the next one, and whether it is time for one whatever else it
+	-- wants -- fewer open than there should be by this round.
+	local shut, open = 0, 0
+	for _, d in pairs(m.doors) do
+		if d.open then open += 1 else shut += 1 end
+	end
+	local due = shut > 0 and open < Zombies.Sense.DoorsBy(m.round)
+	local nextDoor, pays, waiting = nil, false, false
+	if shut > 0 and (due or blocked or m.round >= 2) then
+		-- (Due, it spends its reserve on it too.)
+		nextDoor, pays, waiting = bot.nextDoor(b, now, blocked and centreOf(blocked.inst) or nil, due and b.points or spend)
+	end
+	-- (Its points stay put until it knows whether there's a door to spend them on.)
+	if due and not nextDoor and waiting then return end
+	due = due and nextDoor ~= nil
+	local function openNext()
+		return go({ kind = "door", door = nextDoor.door, inst = nextDoor.door.inst }, nextDoor.spot)
+	end
+
+	-- 1. THE BEST OF IT THAT IT CAN AFFORD AND GET TO. With a door due, only a
+	-- better gun and Iron Hide come before it; short of the door's price, it
+	-- keeps its points for it.
+	local saving = false
+	for _, w in ipairs(wants) do
+		local st = states[w]
+		if st and st[1] == "yes" then
+			local first = w.kind == "gun" or (w.kind == "perk" and w.pm.perk == "ironhide")
+			if due and not first then
+				if pays then return openNext() end
+				break
+			end
+			if w.cost <= spend then return go(w, st[2]) end
+			saving = true
 			-- SAVING UP for the upgrade (bot.SAVE_UP): nothing after it
 			-- until it has the points.
-			if w.kind == "upgrade" and st == "yes" and m.round >= bot.SAVE_UP then
+			if w.kind == "upgrade" and m.round >= bot.SAVE_UP then
 				bot.say(b, "Saving up to upgrade my gun.", { key = "saveup", every = 240 })
 				break
 			end
 		end
 	end
 
-	-- 2. THE POWER: perks (or the upgrade machine) are what it wants, and
-	-- the switch is off.
-	if (wantsPerks or (upgrade and upgrade.needsPower)) and m.hasPower and not m.power then
-		for _, sw in ipairs(m.switches) do
-			local st, spot = state(sw)
-			if st == "yes" then return go({ kind = "power", inst = sw }, spot) end
-			if st == "no" and not blocked and (b.doorsFor[sw] or 0) < 2 then blocked = { kind = "power", inst = sw } end
-		end
-	end
+	-- 2. THE POWER.
+	if switch then return go({ kind = "power", inst = switch }, switchSpot) end
 
-	-- 3. A DOOR IN THE WAY: the shut one nearest what it can't get to,
-	-- that it can get to and pay for. (Two at most for any one thing.)
-	if blocked then
-		local target = centreOf(blocked.inst)
-		local best, bestD, bestSpot = nil, math.huge, nil
-		for inst, d in pairs(m.doors) do
-			if not d.open and d.cost <= spend then
-				local st, spot = state(inst)
-				if st == "yes" then
-					local dd = (centreOf(inst) - target).Magnitude
-					if dd < bestD then best, bestD, bestSpot = d, dd, spot end
-				end
-			end
-		end
-		if best then
-			b.doorsFor[blocked.inst] = (b.doorsFor[blocked.inst] or 0) + 1
-			return go({ kind = "door", door = best, inst = best.inst }, bestSpot)
-		end
-	end
+	-- 3. THE DOOR: due, or in the way of something it wants and can pay for,
+	-- or (from round 2) with nothing it can get to left to want.
+	if nextDoor and pays and (due or blockedPaid or (not saving and m.round >= 2)) then return openNext() end
 
+	if fighting then return end
 	-- 4. BOARDS, last and now and then: a window near you with boards down,
 	-- while boards are still worth points this round.
 	if now >= (b.restUntil or 0) and (m.boardPoints[b.model] or 0) < POINTS.boardsPerRound then
@@ -2950,6 +3123,21 @@ local function doErrand(b, t, now)
 		openDoor(d)
 		Zombies.Voice.Say(b.model, "door")
 		bot.publish()
+		-- Getting out: on through it, to the side furthest from here.
+		if t.escape then
+			local far, farD = nil, 3
+			for _, side in ipairs(bot.doorSides(d)) do
+				local dd = (side.spot - b.npc.pos).Magnitude
+				if dd > farD then far, farD = side.spot, dd end
+			end
+			if far then
+				local on = bot.flat(far - centreOf(d.inst))
+				if on.Magnitude > 0.1 then far = floorBelow(far + on.Unit * 6 + Vector3.new(0, 1, 0), viewFilter()) or far end
+				t.after = { task = { kind = "slip", inst = d.inst, escape = true }, goal = far }
+			end
+		end
+		return true
+	elseif t.kind == "slip" then
 		return true
 	elseif t.kind == "upgrade" then
 		-- Its gun in; it waits by the machine while it works (a fight
@@ -3024,6 +3212,50 @@ local function doErrand(b, t, now)
 	return true
 end
 
+-- How long it takes it to get to `at`, about: at a run, and not in a
+-- straight line.
+function bot.walkTime(b, at)
+	return (at - b.npc.pos).Magnitude * 1.25 / math.max(tonumber(b.npc.runSpeed) or 16, 4)
+end
+
+-- WHO GOES TO WHOM (SoldierSense.PairUp), worked out for the whole crew a
+-- few times a second: { [soldier's model] = who }. One to each, the nearest
+-- that can be there in time; nobody to someone a player is already getting
+-- up; and with no player on their feet, one always stays fighting.
+function bot.rescues(now)
+	if m.rescueAt and now - m.rescueAt < 0.35 then return m.rescuing or {} end
+	m.rescueAt = now
+	local downs, helpers, players = {}, {}, 0
+	for who, d in pairs(m.down) do
+		if (isPlayer(who) or crewOf(who)) and not d.selfAt and not next(d.revivers or {}) then
+			local at = bodyAt(who)
+			if at then
+				local keep = nil
+				for model, w in pairs(m.rescuing or {}) do
+					if w == who then keep = model end
+				end
+				table.insert(downs, { who = who, at = at, keep = keep,
+					left = d.pausedAt and 1e6 or (d.bleedAt or 1e6) - now })
+			end
+		end
+	end
+	for _, b in pairs(m.crew) do
+		if botStanding(b) and typeof(b.npc.pos) == "Vector3" then table.insert(helpers, b.model) end
+	end
+	for p in pairs(m.joined) do
+		if p.Parent and standing(p) then players += 1 end
+	end
+	m.rescuing = #downs == 0 and {} or Zombies.Sense.PairUp(downs, helpers,
+		function(d, h) return (m.crew[h].npc.pos - d.at).Magnitude end,
+		function(d, h) return bot.walkTime(m.crew[h], d.at) <= d.left end,
+		Zombies.Sense.MostRescuers(#helpers, players))
+	return m.rescuing
+end
+
+-- WHAT IT CARRIES ON WITH THROUGH A FIGHT, firing as it goes, until one
+-- gets close: buying something. (Not boards, nor waiting on its gun.)
+bot.THROUGH = { gun = true, perk = true, power = true, upgrade = true, door = true, slip = true }
+
 -- Its mind, a few times a second, over the engine's: what to do when it is
 -- not fighting.
 function bot.think(b, now)
@@ -3061,54 +3293,99 @@ function bot.think(b, now)
 		end
 	end
 
-	-- The nearest zombie in with us (not the one it is sparing).
-	local close = math.huge
+	-- The nearest zombie in with us (not the one it is sparing), how many are
+	-- right round it, and where they are.
+	local close, crowd, middle = math.huge, 0, Vector3.zero
 	for zm, z in pairs(m.zombies) do
 		if z.phase == "hunt" and zm ~= last then
 			local at = zombieAt(zm)
-			if at then close = math.min(close, (at - me).Magnitude) end
+			if at then
+				local dd = (at - me).Magnitude
+				close = math.min(close, dd)
+				if dd < 14 then
+					crowd += 1
+					middle += at
+				end
+			end
 		end
 	end
 
-	-- 1. SOMEONE DOWN -- a player, or another of the crew: over to them and
-	-- get them up, unless a zombie is right on it, when it fights first.
-	local downed, downAt, downD = nil, nil, math.huge
-	for who, d in pairs(m.down) do
-		if (isPlayer(who) or (crewOf(who) and who ~= model)) and not d.selfAt then
-			local at = bodyAt(who)
-			if at and (at - me).Magnitude < downD then downed, downAt, downD = who, at, (at - me).Magnitude end
-		end
-	end
-	-- It goes even with zombies about: only one right on it (3.5 studs)
-	-- makes it fight first, and not when the one down is nearly gone (10
-	-- seconds left). It kneels beside them, not on them; how far it got is
-	-- kept if it has to break off, so it carries on where it was.
+	-- 1. SOMEONE DOWN -- a player, or another of the crew -- and it is the one
+	-- to go (bot.rescues: one to each, not everyone): over to them, firing on
+	-- the way, and up they get. Not into a crowd: that it thins out first
+	-- (SoldierSense.Rescue), from a distance.
+	local downed = bot.rescues(now)[model]
+	local downAt = downed and bodyAt(downed)
 	local d = downed and m.down[downed]
-	if d and (close > 3.5 or (d.bleedAt or math.huge) - now < 10) then
-		local side = Vector3.new(me.X - downAt.X, 0, me.Z - downAt.Z)
-		side = side.Magnitude > 0.5 and side.Unit or Vector3.xAxis
-		local t = b.task
-		if not (t and t.kind == "revive" and t.who == downed) or (t.at - downAt).Magnitude > 3 then
-			startErrand(b, { kind = "revive", who = downed, at = downAt }, downAt + side * 2.2, { within = 1.2, face = downAt })
-			bot.say(b, ("Hold on, %s!"):format(nameOf(downed)), { key = "revive", every = 15 })
-		end
-		d.botProg = d.botProg or {}
-		local prog = d.botProg[model]
-		if flatDistance(downAt, me) < 4.5 and math.abs(downAt.Y - me.Y) < 5 then
-			prog = prog or { done = 0 }
-			if prog.last then prog.done += math.min(now - prog.last, 0.6) end
-			prog.last = now
-			d.botProg[model] = prog
-			if prog.done >= math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2) then
-				stopErrand(b)
-				getUp(downed, model)
+	if d and downAt then
+		local near, mine = 0, 0
+		for zm, z in pairs(m.zombies) do
+			local at = z.phase == "hunt" and zm ~= last and zombieAt(zm)
+			if at then
+				if (at - downAt).Magnitude < 12 then near += 1 end
+				if (at - me).Magnitude < 9 then mine += 1 end
 			end
-		elseif prog then
-			prog.last = nil   -- paused, not lost
 		end
-		return
+		local alone = true
+		for p in pairs(m.joined) do
+			if p.Parent and standing(p) then alone = false end
+		end
+		for _, o in pairs(m.crew) do
+			if o ~= b and botStanding(o) then alone = false end
+		end
+		local t = b.task
+		local going = t ~= nil and t.kind == "revive" and t.who == downed
+		local hum = tonumber(model:GetAttribute("MaxHealth")) or 100
+		local call = Zombies.Sense.Rescue({
+			near = near, mine = mine, last = alone, going = going,
+			health = (tonumber(model:GetAttribute("Health")) or hum) / math.max(hum, 1),
+			left = d.pausedAt and 1e6 or (d.bleedAt or 1e6) - now, takes = bot.walkTime(b, downAt),
+		})
+		if call == "go" and close > 5.5 then
+			local side = Vector3.new(me.X - downAt.X, 0, me.Z - downAt.Z)
+			side = side.Magnitude > 0.5 and side.Unit or Vector3.xAxis
+			if not going or (t.at - downAt).Magnitude > 3 then
+				startErrand(b, { kind = "revive", who = downed, at = downAt }, downAt + side * 2.2, { within = 1.2, face = downAt })
+				bot.say(b, ("Hold on, %s!"):format(nameOf(downed)), { key = "revive", every = 15 })
+			end
+			-- It kneels beside them, not on them; how far it got is kept if it
+			-- has to break off (a zombie nearly on it: it fights that first), so
+			-- it carries on where it was.
+			d.botProg = d.botProg or {}
+			local prog = d.botProg[model]
+			if flatDistance(downAt, me) < 4.5 and math.abs(downAt.Y - me.Y) < 5 then
+				prog = prog or { done = 0 }
+				if prog.last then prog.done += math.min(now - prog.last, 0.6) end
+				prog.last = now
+				d.botProg[model] = prog
+				if prog.done >= math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2) then
+					stopErrand(b)
+					getUp(downed, model)
+				end
+			elseif prog then
+				prog.last = nil   -- paused, not lost
+			end
+			return
+		end
+		local prog = d.botProg and d.botProg[model]
+		if prog then prog.last = nil end
+		if call ~= "leave" then
+			-- CLEARING THEM OFF: near enough to see and shoot them (20 studs,
+			-- closer when it can't see one), then its own mind's fight.
+			local far = flatDistance(downAt, me)
+			local blind = not (npc.target ~= nil and npc.visible == true)
+			if close > 8 and (far > 26 or (blind and far > 8)) then
+				if not (t and t.kind == "cover" and t.who == downed and t.blind == blind) then
+					startErrand(b, { kind = "cover", who = downed, blind = blind }, downAt, { within = blind and 7 or 20 })
+					bot.say(b, "Clearing them off you first!", { key = "cover", every = 25 })
+				end
+			elseif t then
+				stopErrand(b)
+			end
+			return
+		end
 	end
-	if b.task and b.task.kind == "revive" then
+	if b.task and (b.task.kind == "revive" or b.task.kind == "cover") then
 		local dd = m.down[b.task.who]
 		local prog = dd and dd.botProg and dd.botProg[model]
 		if prog then prog.last = nil end
@@ -3141,15 +3418,25 @@ function bot.think(b, now)
 		if b.task and b.task.kind == "evade" then return end
 	end
 
-	-- 2. A FIGHT: its own (the engine's) mind, nothing in the way.
-	if (npc.target ~= nil and npc.visible == true) or close < 10 then
-		if b.task then stopErrand(b) end
-		return
+	-- 2. A FIGHT: its own (the engine's) mind -- but it goes on with buying
+	-- something, firing on the way, until one gets close (bot.THROUGH), and
+	-- with none of them near it may set off to. Overrun by a shut door: out
+	-- through that.
+	local fighting = (npc.target ~= nil and npc.visible == true) or close < 10
+	if fighting then
+		local t = b.task
+		local on = t ~= nil and bot.THROUGH[t.kind] and not t.ready and not t.queued and (t.escape or close > 6)
+		if not on then
+			if t then stopErrand(b) end
+			if bot.escape(b, now, me, crowd, crowd > 0 and middle / crowd or me) then return end
+			if close > 20 then pickErrand(b, now, b.zoneHome or me, true) end
+			return
+		end
 	end
 
 	-- 2b. A POWER-UP lying near (60 studs), that it can get to: over to it
 	-- and take it -- not one it leaves alone (bot.avoidsPowerup).
-	if m.powerups and not (b.task and b.task.kind == "powerup") then
+	if m.powerups and not fighting and not (b.task and b.task.kind == "powerup") then
 		local part = m.powerups:Nearest(me, 60, bot.avoidsPowerup)
 		if part then
 			local spot = floorBelow(part.Position, viewFilter()) or part.Position
@@ -3173,8 +3460,9 @@ function bot.think(b, now)
 			if doErrand(b, t, now) then
 				if t.wish then b.wish = nil end
 				stopErrand(b)
+				if t.after then startErrand(b, t.after.task, t.after.goal) end
 			end
-		elseif now - t.since > 25 then
+		elseif now - t.since > (t.escape and 6 or 25) then
 			b.skip[t.inst] = now + 60
 			if t.wish and b.wish then
 				local by = b.wish.by

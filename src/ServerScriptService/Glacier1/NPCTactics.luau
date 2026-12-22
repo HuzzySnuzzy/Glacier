@@ -15,13 +15,16 @@
 --                    blow landing partway through and shoving it back. A
 --                    kill with it counts as a melee kill (cause "melee").
 --   ITS OTHER GUN    (on whenever it carries more than one; swapGuns =
---                    false: never) its magazine empty with something close,
---                    it draws the gun it carries rather than stand there
---                    reloading -- each keeps what was in its magazine -- and
---                    goes back to its own gun once it is quiet.
+--                    false: never) its magazine empty, it weighs it up
+--                    (GunSense): a reload, if there is time for one before
+--                    anything is on it; else the gun it carries, if that can
+--                    do some harm in the time it saves. Each keeps what was
+--                    in its magazine, and it goes back to its own gun as
+--                    soon as there is room to, or once it is quiet.
 --   TOPPED UP        (topUp = false: never) quiet for a moment with a
---                    magazine under 70%, it reloads before the next lot come;
---                    quiet a while, the gun it carries is topped up too.
+--                    magazine under 70%, it reloads before the next lot come
+--                    -- or in a fight, nearly out, while they are still far
+--                    off; quiet a while, the gun it carries is topped up too.
 --   GRENADES         (grenades = { count, item | kind, crowd, min, max,
 --                    cooldown }) a crowd of `crowd` or more within a few
 --                    studs of each other, `min` to `max` studs off, in
@@ -45,6 +48,7 @@ local GameClock = require(Modules:WaitForChild("GameClock"))
 local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
 local BodyGear = require(Modules:WaitForChild("BodyGear"))
 local GrenadeDefs = require(Modules:WaitForChild("GrenadeDefs"))
+local GunSense = require(script.Parent:WaitForChild("GunSense"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local Tactics = {}
@@ -52,7 +56,8 @@ local Tactics = {}
 local C = nil   -- NPCServer's own helpers (Bind)
 
 local SWAP_TIME = 0.55      -- seconds to put one gun away and draw the other
-local SWAP_RANGE = 35       -- studs: only worth it with something this close
+local THREAT_RANGE = 70     -- studs: nothing further off than this counts as coming
+local ARM = 4               -- studs: this close, it is on it
 local QUIET = 1.2           -- seconds with nothing in sight before topping up
 local TOP_UP = 0.7          -- of a magazine: under this, reload when quiet
 local QUIET_LONG = 4        -- seconds before the gun it carries is topped up too
@@ -274,28 +279,116 @@ local function swapTo(npc, class, now)
 	if left ~= nil then npc.ammo = math.clamp(left, 0, npc.magSize or left) end
 	mags[class] = nil
 	if npc.ammo <= 0 then C.setRound(npc, false) end
+	npc.swappedAt = now
 	npc.busyUntil = now + SWAP_TIME
 	npc.nextFire = math.max(npc.nextFire or 0, npc.busyUntil)
 	return true
 end
 
--- Its magazine just ran dry with a target: true if it drew its other gun
--- (instead of reloading).
+-- How long until something is on it, and what: the soonest of those that
+-- fight at arm's length and are coming at it (not one busy at a window), or
+-- nothing (math.huge). Someone with a gun it can see: 0, no time at all.
+local function reachIn(npc)
+	local soonest, who = math.huge, nil
+	-- (It gives ground as it fires: they gain on it slower than they run.)
+	local gain = (tonumber(npc.def.kiteRange) or 0) > 0 and 0.6 or 1
+	for model, other in pairs(C.live) do
+		if other ~= npc and other.alive and other.pos and other.stats == nil and not other.downed
+			and not C.friendOf(npc, model) then
+			local d = (other.pos - npc.pos).Magnitude
+			local coming = other.state ~= "order" and not other.gliding
+			if d < THREAT_RANGE and (coming or d < ARM + 2) then
+				local t = math.max(d - ARM, 0) / (math.max(tonumber(other.moveSpeed) or 0, 6) * gain)
+				if t < soonest then soonest, who = t, model end
+			end
+		end
+	end
+	local target = npc.target
+	if target and npc.visible and not C.rusher(target) then return 0, target end
+	return soonest, who
+end
+
+local function healthOf(who)
+	local h = typeof(who) == "Instance" and tonumber(who:GetAttribute("Health"))
+	return (h and h > 0) and h or 100
+end
+
+local function reloadOf(npc, stats)
+	return ((stats and tonumber(stats.reloadTime)) or 2) * (tonumber(npc.reloadScale) or 1)
+end
+
+-- What is in a gun it carries (it keeps count from when it put it away).
+local function roundsIn(npc, class)
+	local left = npc.mags and npc.mags[class]
+	if left ~= nil then return left end
+	local stats = ItemRegistry.Stats(class)
+	return stats and tonumber(stats.magSize) or 0
+end
+
+-- Its own gun, if it is holding the one it carries.
+local function ownGun(npc)
+	local own = npc.primary
+	if own and own ~= npc.weapon and type(npc.carried) == "table" and table.find(npc.carried, own) then return own end
+	return nil
+end
+
+-- Whether to go back to its own gun now (GunSense.Back).
+local function backToOwn(npc, now, own, reach)
+	return GunSense.Back({
+		since = now - (npc.swappedAt or 0), reach = reach, swap = SWAP_TIME,
+		rounds = npc.ammo or 0, reload = reloadOf(npc, npc.stats),
+		ownRounds = roundsIn(npc, own), ownReload = reloadOf(npc, ItemRegistry.Stats(own)),
+	})
+end
+
+-- Its magazine just ran dry with a target: true if it drew another gun, or
+-- false: a reload is the better thing (GunSense).
 function Tactics.EmptyMag(npc, now)
 	if npc.def.swapGuns == false then return false end
 	local carried = npc.carried
 	if type(carried) ~= "table" or #carried == 0 then return false end
-	local stats = npc.stats
-	local reloadTime = ((stats and tonumber(stats.reloadTime)) or 2) * (tonumber(npc.reloadScale) or 1)
-	if reloadTime <= SWAP_TIME + 0.25 then return false end
-	local target = npc.target
-	local feet = target and C.motionOf(target)
-	if not feet or (feet - npc.pos).Magnitude > SWAP_RANGE then return false end
+	local reach, who = reachIn(npc)
+	-- The gun it drew is empty now too: its own, or this one again?
+	local own = ownGun(npc)
+	if own then
+		if backToOwn(npc, now, own, reach) then return swapTo(npc, own, now) end
+		return false
+	end
+	local def = npc.def
+	local scale = tonumber(who and C.npcOf(who) and def.npcDamageScale or def.damageScale) or 1
 	for _, class in ipairs(carried) do
-		local left = npc.mags and npc.mags[class]
-		if (left == nil or left > 0) and ItemRegistry.Stats(class) then
-			return swapTo(npc, class, now)
+		local stats = ItemRegistry.Stats(class)
+		local rounds = stats and roundsIn(npc, class) or 0
+		if rounds > 0 then
+			local interval = 60 / math.max(tonumber(stats.fireRate) or 400, 1)
+			if not stats.isAuto then interval = math.max(interval, 0.35) end   -- (a trigger finger's pace)
+			local call = GunSense.Empty({
+				reload = reloadOf(npc, npc.stats), swap = SWAP_TIME, reach = reach,
+				rounds = rounds, interval = interval * (tonumber(npc.fireScale) or 1),
+				damage = (tonumber(stats.damage) or 20) * math.max(math.floor(tonumber(stats.pellets) or 1), 1) * scale,
+				hp = who and healthOf(who) or 100,
+			})
+			if call == "swap" then return swapTo(npc, class, now) end
 		end
+	end
+	return false
+end
+
+-- In a fight, a couple of times a second: back to its own gun if there is
+-- room to, or a reload before it is out while they are still far off.
+local function mindGuns(npc, now)
+	if npc.reloadUntil or now < (npc.nextGunThink or 0) then return false end
+	npc.nextGunThink = now + 0.4
+	local def = npc.def
+	local own = def.swapGuns ~= false and ownGun(npc) or nil
+	local low = def.topUp ~= false and (npc.magSize or 0) > 0 and npc.ammo > 0
+		and npc.ammo <= npc.magSize * GunSense.LOW
+	if not (own or low) then return false end
+	local reach = reachIn(npc)
+	if own and backToOwn(npc, now, own, reach) then return swapTo(npc, own, now) end
+	if low and GunSense.Early({ rounds = npc.ammo, mag = npc.magSize, reload = reloadOf(npc, npc.stats), reach = reach }) then
+		C.reload(npc, now)
+		return true
 	end
 	return false
 end
@@ -428,6 +521,10 @@ function Tactics.Step(npc, now, seen, dist)
 				return
 			end
 		end
+		-- ITS GUNS: back to its own, or an early reload, while there is time.
+		if mindGuns(npc, now) then return end
+		-- (There under an order, its hands are for what it came to do.)
+		if npc.order and npc.order.arrived then return end
 		-- A GRENADE into a crowd.
 		local g = def.grenades
 		if type(g) == "table" and (npc.grenadesLeft or 0) > 0 and now >= (npc.nextGrenade or 0) then

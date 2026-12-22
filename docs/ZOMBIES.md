@@ -421,9 +421,12 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
     the nearest -- above all one on you while you're down;
   - **the knife** for one on top of it (your knife's 150, a melee kill's
     points), the zombie shoved back a step;
-  - **its other gun**: its magazine dry with zombies close, it draws the gun
-    it carries (the one it had before its last wall buy) rather than stand
-    there reloading, and goes back to its own once it's quiet;
+  - **swap or reload**: its magazine dry, it weighs it up. With time to
+    reload before a zombie gets to it, it reloads. Without, it draws the gun
+    it carries (the one it had before its last wall buy) -- if that can do
+    some harm: a starting pistol against a round 20 zombie can't, so it
+    reloads and backs away instead. It goes back to its own gun as soon as
+    there's room to, and reloads early, nearly out, while they're far off;
   - **topped up** when it's quiet, before the next lot come;
   - **grenades**, two a round as yours: into a crowd of four or more, 10 to
     38 studs off, never near you (and its blast never hurts you);
@@ -438,27 +441,35 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   is on it. While it leaves each round's last zombie to you
   (`sv_zombies_bot_spare_last`), it leaves **Blast** alone -- it would kill
   that zombie and end the round before you choose to.
-- **Spends them** while it's quiet, keeping 250 back, in this order:
+- **Spends them** while it's quiet -- or in a fight with no zombie within 20
+  studs, firing on the way and breaking off if one gets within 6 -- keeping
+  250 back, in this order:
   1. the best gun on a wall it can afford that beats its own by 15% or more,
      judged by how good it is, not by its price. The gun it had goes on its
      body, slung on its back or holstered on its hip, as yours would (one
      kept)
   2. Iron Hide, once there's power
-  3. **its gun upgraded** at the upgrade machine, wherever on the map it is,
+  3. **a door that's due**: it opens the map up as the rounds go, so it
+     isn't cornered in the first room. One door open by round 2, two by
+     round 4, three by round 6 and so on, counting the ones you open. Behind
+     that, it buys the next door (one onto somewhere new, nearest what it
+     wants) before anything below, down to its last point, and saves for it
+     if it's short
+  4. **its gun upgraded** at the upgrade machine, wherever on the map it is,
      as you would (5000, or the machine's Cost): it says "Upgrading my
      Glock.", waits by the machine while it works, and comes away with the
      better gun ("Got the Glock Mk II!"). A gun that's already upgraded it
      keeps. From round 6 on it **saves up** for this, rather than spending
      on the perks below ("Saving up to upgrade my gun."); a better gun off
      the wall still comes first, and then it upgrades that one
-  4. the other perks, once there's power (Second Wind, Quickhands, Rapid
+  5. the other perks, once there's power (Second Wind, Quickhands, Rapid
      Round, Fleet Foot)
-  5. the power switch, when perks or the upgrade machine need it and the
-     power is off
-  6. a door, when one is in the way of something it wants and has the
-     points for: the shut door nearest that thing that it can get to and
-     afford (two doors at most for any one thing)
-  7. boards, last: its zone's windows with boards down, a few at a time
+  6. the power switch, wherever it is, when perks or the upgrade machine
+     need it and the power is off
+  7. a door, when one is in the way of something it wants and has the
+     points for (the shut door nearest that thing), or, from round 2, when
+     there's nothing left it can get to that it wants
+  8. boards, last: its zone's windows with boards down, a few at a time
      with a rest between, while boards still pay this round
 
   **How it judges a gun:** the damage it keeps up through a magazine and
@@ -468,7 +479,12 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   Glock ~45, M4A1 ~40, USP ~36, Hellock ~9, Flintlock ~5. Starting with the
   Glock, it saves for the AK-47 or the Negev.
 
-  It shops within 90 studs of its zone (the upgrade machine anywhere). It
+  **Overrun** (four or more zombies within 14 studs) with a shut door within
+  30 studs that it can pay for, it opens that and gets out through it ("Too
+  many! Getting this door open!").
+
+  It shops within 90 studs of its zone (doors, the power switch and the
+  upgrade machine anywhere). It
   works out whether it can get to each thing with the doors as they are
   (again whenever a door opens), and gives up for a minute on anything it
   can't reach in 25 s.
@@ -490,11 +506,16 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   you if it can't use the thing (Third Hand), already has it, needs the
   power first, or can't get to it. A gun you asked for it keeps: it won't
   swap it back for the better one it had.
-- **Gets you up** when you're down ("Hold on, Alex!"), even with zombies
-  about: only one right on it (3.5 studs) makes it fight first, and not
-  when you have under 10 seconds left. It kneels beside you, not on top of
-  you, and if it has to break off it carries on where it got to rather
-  than starting over.
+- **Gets you up** when you're down ("Hold on, Alex!"). **One soldier goes to
+  each of you**, the nearest that can be there in time; the rest keep
+  fighting, and with no player on their feet one always does. Nobody goes
+  to someone a player is already getting up. It fires on the way there. It
+  won't walk into a crowd: with more than two or three zombies round you (one, if
+  it's the last on its feet) it shoots them off you first, from 20 studs
+  ("Clearing them off you first!"), and it takes more of a chance when you
+  have little time left. It kneels beside you, not on top of you, and one
+  within 5.5 studs makes it fight first; it then carries on where it got to
+  rather than starting over.
 - **Holds a zone each round.** At the start of every round each soldier
   picks an open part of the map (a `Zone`, from the windows' Zone
   attribute) and keeps to it: it strolls about between that zone's
