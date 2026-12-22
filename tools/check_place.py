@@ -598,7 +598,8 @@ def run_plugin_code_test():
                  "test_chattext.lua", "test_balance.lua", "test_zombies_loot.lua",
                  "test_zombies_ready.lua", "test_beat_tracker.lua", "test_weapon_xp.lua",
                  "test_soldier_sense.lua", "test_weapon_balance.lua",
-                 "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_lensdrops.lua", "test_wetness.lua"):
+                 "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_lensdrops.lua", "test_wetness.lua",
+                 "test_teleporter.lua"):
         path = os.path.join(ROOT, "tools", name)
         if not os.path.exists(path):
             continue
@@ -608,6 +609,13 @@ def run_plugin_code_test():
             found.append(f"[{name}] the test did not run: " + (result.stderr.strip() or result.stdout.strip())[-400:])
         errors += found
     return errors, []
+
+
+def check_depot():
+    """tools/check_depot.py: the Depot's zones, doors, ramps, jump pads and
+    windows, walked."""
+    import check_depot as depot
+    return ["[Zombies_Depot] " + e for e in depot.check(depot.load())[0]]
 
 
 def check_redefinitions(dirs):
@@ -660,6 +668,7 @@ def main():
     errors += gerrors
     warnings += gwarnings
     errors += check_remote_names(os.path.join(ROOT, "src"))
+    errors += check_depot()
     errors += check_redefinitions([os.path.join(ROOT, "src"), os.path.join(ROOT, "plugin")])
 
     # The dev tools plugin builds on its own, as a model; its scripts get the

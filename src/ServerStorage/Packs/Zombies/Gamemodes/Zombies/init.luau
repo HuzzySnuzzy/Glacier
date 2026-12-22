@@ -1004,12 +1004,30 @@ end
 -- bought from, the area you walk into comes alive (named alone, bought
 -- from behind, it opened the zone you were already in). The first is the
 -- one messages name.
-local function setupDoor(inst)
+function Zombies.ZoneList(inst)
 	local zones = {}
 	for name in string.gmatch(tostring(inst:GetAttribute("Opens") or ""), "[^,]+") do
 		name = string.gsub(name, "^%s*(.-)%s*$", "%1")
 		if name ~= "" then table.insert(zones, name) end
 	end
+	return zones
+end
+
+-- WHERE ONLY A JUMP PAD GOES: a part of the map with no door to it is a
+-- zone named by the pads that land you there (their Opens). It comes alive
+-- once someone -- a player, or one of the crew -- has landed in it.
+function Zombies.SetupLandings(map)
+	m.landings = {}
+	for _, pad in ipairs(tagged(map, "JumpPad")) do
+		local land, zones = pad:FindFirstChild("Landing"), Zombies.ZoneList(pad)
+		if #zones > 0 and land and land:IsA("Attachment") then
+			table.insert(m.landings, { at = land.WorldPosition, zones = zones })
+		end
+	end
+end
+
+local function setupDoor(inst)
+	local zones = Zombies.ZoneList(inst)
 	local d = {
 		inst = inst,
 		cost = math.max(math.floor(tonumber(inst:GetAttribute("Cost")) or 750), 0),
@@ -1174,6 +1192,7 @@ local function setupFixtures(map)
 		useable(inst, "Turn on", "the power", true)
 	end
 	m.hasPower = #m.switches > 0
+	Zombies.SetupLandings(map)
 	for _, inst in ipairs(tagged(map, "ZombieLight")) do
 		table.insert(m.lights, { inst = inst, material = inst:IsA("BasePart") and inst.Material or nil })
 	end
@@ -1390,6 +1409,14 @@ local function seenByAnyone(at, players, filter)
 	return false
 end
 
+-- NEAR enough to someone to come from there: 140 studs, a stud up or down
+-- counting for three -- a floor over your head is a long way round, so on a
+-- map with several they come from yours first.
+function Zombies.NearSpawn(at, spot)
+	local d = spot - at
+	return Vector3.new(d.X, d.Y * 3, d.Z).Magnitude < 140
+end
+
 local function pickSpawn()
 	local list = openSpawns()
 	if #list == 0 then return nil end
@@ -1407,7 +1434,7 @@ local function pickSpawn()
 				table.insert(hidden, s)
 				for _, p in ipairs(players) do
 					local at = positionOf(p)
-					if at and (at - s.part.Position).Magnitude < 140 then
+					if at and Zombies.NearSpawn(at, s.part.Position) then
 						table.insert(hiddenNear, s)
 						break
 					end
@@ -1438,7 +1465,7 @@ local function pickSpawn()
 	for _, s in ipairs(list) do
 		for _, p in ipairs(players) do
 			local at = positionOf(p)
-			if at and (at - s.part.Position).Magnitude < 140 then
+			if at and Zombies.NearSpawn(at, s.part.Position) then
 				table.insert(near, s)
 				break
 			end
@@ -2734,6 +2761,137 @@ function bot.upgradeWant(b)
 		needsPower = not up:powered(best) }
 end
 
+-- BY TELEPORTER: a machine in a room only a teleporter goes to. The pad
+-- that leads to machine `mc` -- a way on foot from where it sends you to
+-- the machine, worked out once a match -- or nil; and whether that is still
+-- being worked out.
+function bot.viaPad(mc)
+	if mc.via == nil then
+		mc.via = false
+		local match, left = m, 0
+		for _, p in ipairs(m.teleporter and m.teleporter.pads or {}) do
+			local dest = p.dests[1]
+			local from = dest and centreOf(dest)
+			local spot = from and standSpot(mc.inst, from, viewFilter())
+			if spot then
+				left += 1
+				mc.via = "wait"
+				task.spawn(function()
+					local path = PathfindingService:CreatePath({ AgentRadius = 1.6, AgentHeight = 5.2, AgentCanJump = false })
+					local called = pcall(function() path:ComputeAsync(from + Vector3.new(0, 1, 0), spot) end)
+					if m ~= match then return end
+					left -= 1
+					if called and path.Status == Enum.PathStatus.Success then
+						mc.via = p
+					elseif left == 0 and mc.via == "wait" then
+						mc.via = false
+					end
+				end)
+			end
+		end
+	end
+	if mc.via == "wait" then return nil, true end
+	return mc.via or nil, false
+end
+
+-- Where to stand on a pad: the middle of its top.
+function bot.padTop(p)
+	local up = p.inst:IsA("BasePart") and p.inst.Size.Y / 2 or 0.5
+	return centreOf(p.inst) + Vector3.new(0, up, 0)
+end
+
+-- THE TRIP for the upgrade it wants (`w`), when there is no walking to the
+-- machine (`st`, what pickErrand's `state` said of it): SoldierSense.Trip,
+-- and what that comes to for pickErrand -- "yes", "no", "wait", "later" or
+-- "skip"; where to go; what is out of reach (a door in the way of it); and
+-- the errand. It links the teleporter itself, as you would -- the pad, the
+-- run to the mainframe, back to the pad -- and leaves a link of yours be
+-- until you have had time to use it.
+function bot.trip(b, w, now, state, st)
+	local tp = m.teleporter
+	if st == "wait" or st == "skip" or not tp then return st end
+	local p, asking = bot.viaPad(w.mc)
+	if asking then return "wait" end
+	if not p then return st end
+	if b.skip[p.inst] and now < b.skip[p.inst] then return "skip" end
+	w.cost += p.cost
+	local top = bot.padTop(p)
+	local mf, mfSpot, canLink = nil, nil, #p.mainframes == 0 or nil
+	for _, each in ipairs(p.mainframes) do
+		local how, spot = state(each, true)
+		if how == "yes" then
+			mf, mfSpot, canLink = each, spot, true
+			break
+		end
+		mf = mf or each
+		if how == "no" then canLink = false end
+		if how == "skip" and not p.linked then return "skip" end
+	end
+	local call = Zombies.Sense.Trip({
+		power = tp:powered(p), pad = reachable(b, p.inst, top), mainframe = canLink,
+		busy = p.busy, warming = tp:Warming(p), walk = bot.walkTime(b, top),
+		resting = p.restUntil ~= nil and now < p.restUntil,
+		linked = p.linked, linking = p.linkUntil ~= nil and now < p.linkUntil,
+		theirs = isPlayer(p.linkedBy), age = now - (p.linkedAt or 0),
+		pays = w.cost <= b.points - BOT_RESERVE,
+	})
+	if call == "power" then
+		w.needsPower = true
+		return "wait"
+	end
+	if call == "pad" then return "no", nil, p.inst end
+	if call == "mainframe" then return "no", nil, mf end
+	if call == "later" or call == "wait" then return call end
+	return "yes", top, nil, { kind = "tele", pad = p, inst = p.inst, mf = mf, mfSpot = mfSpot, class = w.class }
+end
+
+-- A PAD WARMING UP that leads where it wants to go, and it can be on it in
+-- time (your trip, or another of the crew's): along with you.
+function bot.hopOn(b, close)
+	local tp = m.teleporter
+	if not tp or close < 6 or (b.task and (b.task.kind == "tele" or b.task.wish)) then return end
+	for _, p in ipairs(tp.pads) do
+		local left = tp:Warming(p)
+		local w = left and bot.upgradeWant(b)
+		if w and bot.viaPad(w.mc) == p and w.cost <= b.points - BOT_RESERVE then
+			local top = bot.padTop(p)
+			if bot.walkTime(b, top) <= left and reachable(b, p.inst, top) then
+				startErrand(b, { kind = "tele", pad = p, inst = p.inst, class = w.class }, top, { within = 2 })
+				bot.say(b, "Coming with you!", { key = "hopon", every = 60 })
+				return
+			end
+		end
+	end
+end
+
+-- AWAY, in the room the teleporter leads to: its gun upgraded -- its turn,
+-- when someone else's is in the machine -- and then it waits to be sent back.
+function bot.away(b, now, p)
+	if b.awayBy ~= p then
+		b.awayBy, b.reach, b.spots = p, {}, {}   -- worked out for out there
+		stopErrand(b)
+	end
+	pcall(G.SetNPCHome, b.model, centreOf(p.dests[1]), 3, 0)
+	local t = b.task
+	if not t then
+		local w = bot.upgradeWant(b)
+		if not w or w.needsPower or b.points < w.cost or (b.skip[w.inst] and now < b.skip[w.inst]) then return end
+		local spot = standSpot(w.inst, b.npc.pos, viewFilter())
+		if spot then startErrand(b, w, spot, { within = 1.5, face = centreOf(w.inst) }) end
+	elseif bot.isAt(b, t.goal) then
+		if bot.doErrand(b, t, now) then stopErrand(b) end
+	elseif now - t.since > 15 then
+		stopErrand(b)
+	end
+end
+
+-- Whether it is at an errand's goal: beside it, and on that floor (not
+-- under it, nor on the roof over it).
+function bot.isAt(b, goal)
+	local at = b.npc.pos
+	return (bot.flat(goal) - bot.flat(at)).Magnitude < 3.5 and math.abs(goal.Y - at.Y) < 6
+end
+
 -- ITS ZONE FOR THE ROUND: rather than trailing you about, each of the crew
 -- takes an open part of the map (the windows' Zone) at the start of each
 -- round and holds it -- strolling about between its windows, boarding them,
@@ -2772,7 +2930,8 @@ function bot.zoneLine(zone)
 end
 
 -- A zone for it: of the open ones it can get to, one the fewest of the
--- crew hold, at random.
+-- crew hold and not a long way from the players (on a big map, too far to
+-- be any help), else at random.
 function bot.pickZone(b)
 	local before = b.zone
 	b.zone, b.zoneHome, b.zoneRoam = nil, nil, nil
@@ -2787,6 +2946,12 @@ function bot.pickZone(b)
 			if info then
 				choices += 1
 				local score = (held[zone] or 0) * 10 + math.random()
+				local far = math.huge
+				for _, p in ipairs(livingPlayers()) do
+					local at = positionOf(p)
+					if at then far = math.min(far, (at - info.home).Magnitude) end
+				end
+				if far < math.huge then score += math.max(far - 60, 0) / 8 end
 				if score < bestScore then best, bestScore, bestInfo = zone, score, info end
 			end
 		end
@@ -2857,7 +3022,7 @@ local function pickErrand(b, now, anchor, fighting)
 		return r and "yes" or "no", spot
 	end
 	local function go(task, spot)
-		startErrand(b, task, spot, { within = 1.5, face = centreOf(task.inst) })
+		startErrand(b, task, spot, { within = 1.5, face = task.kind ~= "tele" and centreOf(task.inst) or nil })
 		if not task.wish then
 			local line = nil
 			if task.kind == "gun" then
@@ -2873,6 +3038,9 @@ local function pickErrand(b, now, anchor, fighting)
 			elseif task.kind == "upgrade" then
 				local s = ItemRegistry.Stats(task.class)
 				line = ("Upgrading my %s."):format(s and s.name or task.class)
+			elseif task.kind == "tele" then
+				line = task.pad.linked and "Taking the teleporter to upgrade my gun. Get on if you're coming."
+					or "I'll link the teleporter, I want my gun upgraded."
 			end
 			if line then bot.say(b, line, { key = task.inst, every = 90 }) end
 		end
@@ -2998,9 +3166,11 @@ local function pickErrand(b, now, anchor, fighting)
 		if not w.needsPower then
 			-- (The upgrade machine wherever it is: there's only the one.)
 			local st, spot = state(w.inst, w.kind == "upgrade")
-			states[w] = { st, spot }
+			local short, errand = nil, nil   -- (short: what is out of reach, if not the thing itself)
+			if w.kind == "upgrade" and st ~= "yes" then st, spot, short, errand = bot.trip(b, w, now, state, st) end
+			states[w] = { st, spot, errand }
 			if st == "no" and (not blocked or (not blockedPaid and w.cost <= spend)) then
-				blocked, blockedPaid = w, w.cost <= spend
+				blocked, blockedPaid = { inst = short or w.inst }, w.cost <= spend
 			end
 		end
 	end
@@ -3049,7 +3219,7 @@ local function pickErrand(b, now, anchor, fighting)
 				if pays then return openNext() end
 				break
 			end
-			if w.cost <= spend then return go(w, st[2]) end
+			if w.cost <= spend then return go(st[3] or w, st[2]) end
 			saving = true
 			-- SAVING UP for the upgrade (bot.SAVE_UP): nothing after it
 			-- until it has the points.
@@ -3057,6 +3227,11 @@ local function pickErrand(b, now, anchor, fighting)
 				bot.say(b, "Saving up to upgrade my gun.", { key = "saveup", every = 240 })
 				break
 			end
+		elseif st and st[1] == "later" and m.round >= bot.SAVE_UP and w.cost <= spend then
+			-- (The teleporter is resting, or someone else's for now: it
+			-- keeps the points it has for it.)
+			saving = true
+			break
 		end
 	end
 
@@ -3083,7 +3258,7 @@ local function pickErrand(b, now, anchor, fighting)
 end
 
 -- At the errand's end: done (true), or more to do there (boards).
-local function doErrand(b, t, now)
+function bot.doErrand(b, t, now)
 	if t.kind == "gun" then
 		local wb = t.wb
 		if b.points - wb.cost < 0 then return true end
@@ -3138,6 +3313,38 @@ local function doErrand(b, t, now)
 		end
 		return true
 	elseif t.kind == "slip" then
+		return true
+	elseif t.kind == "tele" then
+		-- ON THE PAD: off it goes (or it is going already: it waits on it),
+		-- else the link first -- the run to the mainframe, and back here.
+		local tp, p = m.teleporter, t.pad
+		if not tp then return true end
+		if p.busy then
+			if tp:Warming(p) then
+				t.riding = true
+				return false
+			end
+			t.goneAt = t.goneAt or now   -- (gone any moment: bot.away)
+			return not t.riding or now - t.goneAt > 1
+		end
+		if t.riding then return true end
+		if p.linked then
+			if b.points < p.cost or not tp:Go(p, b.model) then return true end
+			b.points -= p.cost
+			bot.publish()
+			t.riding = true
+			return false
+		end
+		if t.mf and t.mfSpot and tp:StartLink(p, b.model) then
+			t.after = { task = { kind = "tele_link", pad = p, inst = t.mf, class = t.class }, goal = t.mfSpot }
+		end
+		return true
+	elseif t.kind == "tele_link" then
+		local tp, p = m.teleporter, t.pad
+		if tp and tp:Link(p, t.inst, b.model) then
+			bot.say(b, "Linked! Back to the teleporter.", { key = "linked", every = 30 })
+			t.after = { task = { kind = "tele", pad = p, inst = p.inst, class = t.class }, goal = bot.padTop(p) }
+		end
 		return true
 	elseif t.kind == "upgrade" then
 		-- Its gun in; it waits by the machine while it works (a fight
@@ -3245,16 +3452,23 @@ function bot.rescues(now)
 	for p in pairs(m.joined) do
 		if p.Parent and standing(p) then players += 1 end
 	end
+	-- (Someone away by the teleporter is no help to anyone here, nor the
+	-- other way about.)
+	local tp = m.teleporter
 	m.rescuing = #downs == 0 and {} or Zombies.Sense.PairUp(downs, helpers,
 		function(d, h) return (m.crew[h].npc.pos - d.at).Magnitude end,
-		function(d, h) return bot.walkTime(m.crew[h], d.at) <= d.left end,
+		function(d, h)
+			if tp and tp:Away(h) ~= tp:Away(d.who) then return false end
+			return bot.walkTime(m.crew[h], d.at) <= d.left
+		end,
 		Zombies.Sense.MostRescuers(#helpers, players))
 	return m.rescuing
 end
 
 -- WHAT IT CARRIES ON WITH THROUGH A FIGHT, firing as it goes, until one
 -- gets close: buying something. (Not boards, nor waiting on its gun.)
-bot.THROUGH = { gun = true, perk = true, power = true, upgrade = true, door = true, slip = true }
+bot.THROUGH = { gun = true, perk = true, power = true, upgrade = true, door = true, slip = true,
+	tele = true, tele_link = true }
 
 -- Its mind, a few times a second, over the engine's: what to do when it is
 -- not fighting.
@@ -3265,6 +3479,15 @@ function bot.think(b, now)
 	local npc, model = b.npc, b.model
 	local me = npc.pos
 	if typeof(me) ~= "Vector3" then return end
+
+	-- AWAY by the teleporter: its own business there (bot.away). Back, what
+	-- it worked out over there is no use here.
+	local trip = m.teleporter and m.teleporter:Away(model)
+	if trip then return bot.away(b, now, trip) end
+	if b.awayBy then
+		b.awayBy, b.reach, b.spots = nil, {}, {}
+		stopErrand(b)
+	end
 
 	-- THE LAST ZOMBIE of a round (sv_zombies_bot_spare_last) it leaves be:
 	-- yours to finish, or to keep about while you get ready. With you down
@@ -3422,10 +3645,13 @@ function bot.think(b, now)
 	-- something, firing on the way, until one gets close (bot.THROUGH), and
 	-- with none of them near it may set off to. Overrun by a shut door: out
 	-- through that.
+	-- (On the teleporter's pad as it warms up, nothing gets at it: it stays.)
+	bot.hopOn(b, close)
 	local fighting = (npc.target ~= nil and npc.visible == true) or close < 10
 	if fighting then
 		local t = b.task
-		local on = t ~= nil and bot.THROUGH[t.kind] and not t.ready and not t.queued and (t.escape or close > 6)
+		local on = t ~= nil and bot.THROUGH[t.kind] and not t.ready and not t.queued
+			and (t.escape or t.riding or close > 6)
 		if not on then
 			if t then stopErrand(b) end
 			if bot.escape(b, now, me, crowd, crowd > 0 and middle / crowd or me) then return end
@@ -3456,8 +3682,8 @@ function bot.think(b, now)
 	-- (cut off, a shut door), it gives that one up for a minute.
 	local t = b.task
 	if t then
-		if flatDistance(t.goal, me) < 3.5 then
-			if doErrand(b, t, now) then
+		if bot.isAt(b, t.goal) then
+			if bot.doErrand(b, t, now) then
 				if t.wish then b.wish = nil end
 				stopErrand(b)
 				if t.after then startErrand(b, t.after.task, t.after.goal) end
@@ -4179,14 +4405,26 @@ local EXTRA_ENV = {
 		end
 		return out
 	end,
-	botsUp = function()
-		local n = 0
+	-- (Teleporter.) Every soldier on its feet, and the middle of it; where
+	-- someone sent back comes back to; and a gun of theirs still in the
+	-- machine they are being sent away from.
+	soldiers = function()
+		local out = {}
 		if m then
-			for _, b in ipairs(m.bots) do
-				if botStanding(b) then n += 1 end
+			for model, b in pairs(m.crew) do
+				if botStanding(b) and typeof(b.npc.pos) == "Vector3" then
+					table.insert(out, { model = model, pos = b.npc.pos + Vector3.new(0, 2.5, 0) })
+				end
 			end
 		end
-		return n
+		return out
+	end,
+	spawnFor = function(who)
+		local ok, cf = pcall(G.GetSpawnPoint, isPlayer(who) and who or nil, not isPlayer(who) and "Survivors" or nil)
+		return ok and typeof(cf) == "CFrame" and cf or nil
+	end,
+	leaving = function(plr)
+		if m and m.upgrader then m.upgrader:HandBack(plr) end
 	end,
 	delay = function(seconds, fn) GameClock.Delay(seconds, fn) end,
 	note = function(text) chatNote(text) end,
@@ -4993,6 +5231,28 @@ local function onKilled(victim, attacker, group)
 	end
 end
 
+-- Someone landed where only a jump pad goes (m.landings): that zone is open.
+function Zombies.StepLandings()
+	for _, l in ipairs(m.landings or {}) do
+		local shut = false
+		for _, zone in ipairs(l.zones) do shut = shut or not m.zones[zone] end
+		if shut then
+			local there = false
+			local function look(pos)
+				if pos and flatDistance(pos, l.at) < 9 and math.abs(pos.Y - l.at.Y) < 7 then there = true end
+			end
+			for _, p in ipairs(livingPlayers()) do look(positionOf(p)) end
+			for _, b in pairs(m.crew) do
+				if botStanding(b) then look(b.npc.pos) end
+			end
+			if there then
+				for _, zone in ipairs(l.zones) do m.zones[zone] = true end
+				m.opened = (m.opened or 0) + 1
+			end
+		end
+	end
+end
+
 -- Several times a second: boards torn, health back, stuck zombies.
 local function tick(gen)
 	local nextSlow = 0
@@ -5010,6 +5270,7 @@ local function tick(gen)
 			-- Traps running out; a teleporter link timing out.
 			if m.traps then m.traps:Step(now) end
 			if m.teleporter then m.teleporter:Step(now) end
+			Zombies.StepLandings()
 			-- (Each zombie's growls, boards, window and climb are its own:
 			-- Behaviors/Zombie, the pack's zombie behaviour.)
 			-- HEALTH BACK after a few seconds unhurt (not while down).

@@ -99,4 +99,42 @@ function Sense.Rescue(f)
 	return "clear"
 end
 
+--=====================================================================
+-- THE TELEPORTER, to an upgrade machine only it leads to
+--=====================================================================
+
+-- A player's link is theirs to use for this long; after that a soldier may.
+Sense.THEIR_LINK = 90
+
+-- What to do about it now. f: power (on, or not needed), pad and mainframe
+-- (whether it can get there: true, false, nil while that is being worked
+-- out; mainframe nil and `linked` when there is none), busy, warming (the
+-- seconds left before it goes, while it warms up), walk (seconds to the
+-- pad), resting, linked, linking (someone is on the way to link it), theirs
+-- (a player made the link), age (seconds since), pays (the upgrade's price
+-- and the trip's).
+--   "ride"        it is about to go: get on
+--   "go"          to the pad: start the link, or go
+--   "save"        all that is missing is the points
+--   "later"       in use, resting, someone else's link
+--   "wait"        the way there is being worked out
+--   "pad", "mainframe"   no way to that: a door is in the way
+--   "power"       it needs the power on
+function Sense.Trip(f)
+	if not f.power then return "power" end
+	if f.pad == nil then return "wait" end
+	if f.pad == false then return "pad" end
+	if f.warming then
+		return (f.pays and f.walk <= f.warming) and "ride" or "later"
+	end
+	if f.busy or f.linking or f.resting then return "later" end
+	if f.linked then
+		if f.theirs and f.age < Sense.THEIR_LINK then return "later" end
+		return f.pays and "go" or "save"
+	end
+	if f.mainframe == nil then return "wait" end
+	if f.mainframe == false then return "mainframe" end
+	return f.pays and "go" or "save"
+end
+
 return Sense

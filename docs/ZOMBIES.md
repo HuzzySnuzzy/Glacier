@@ -520,7 +520,8 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   picks an open part of the map (a `Zone`, from the windows' Zone
   attribute) and keeps to it: it strolls about between that zone's
   windows, boards them, and shops from there. The crew spread out, one to
-  a zone where there are enough to go round, at random each round; it says
+  a zone where there are enough to go round, in areas not far from you,
+  at random each round; it says
   which ("I'll hold the Yard.") when there was a choice. A zone it can't
   get to (a door shut) it swaps for another. Someone down, and it still
   comes running. On a map with no windows it keeps near you instead,
@@ -670,11 +671,13 @@ kind: up again where they fell.)
   them is installed, `sv_zombies_start_weapon` (glock, USP) is used.
   Dev Tools: Hooks > Zombies > Starting weapon, which also says whether
   each one is installed.
-- **The Upgrader** (5000, needs the power). Hold use with a gun in your
+- **The Upgrader** (5000, needs the power). On the Depot it is in the room
+  the teleporter goes to, and nowhere else. Hold use with a gun in your
   hands: the gun slides into it, it works on it for 4 seconds, and the
   upgraded gun slides back out and waits there. **Take it within 30
   seconds** (use), or it's gone; only you can. It goes back in the slot it
-  came from if that's still empty, full. Upgraded means one of two things:
+  came from if that's still empty, full. Sent back by the teleporter with a
+  gun still in it, you have it in your hands, upgraded. Upgraded means one of two things:
   - **Another weapon**, if Loot names one for that gun (`to`).
   - **The same gun, better**: by default twice the damage, half as big
     again a magazine, twice the reserve, twice a launcher's blast, a
@@ -757,10 +760,20 @@ camera** (`ZombieTeleportCamera`).
 
 `Reward` "powerup" leaves a power-up waiting where you arrive. On the
 Depot, the pad is on the turntable in the middle of the roundhouse and the
-mainframe on the lake's far fence: a run across the lake, so open the lake
-door first. It sends you to
-a sealed room off the map (lit blue, a power-up waiting), with the camera
-in its corner.
+mainframe up on the lake's far shore (40 seconds to get there), so open the
+lake door first. It sends you to a sealed room off the map for 35 seconds,
+where the **Upgrader** is.
+
+**The soldiers use it too**, when the only way to an Upgrader is by
+teleporter. One that wants its gun upgraded and has the points goes to the
+pad, links it, runs to the mainframe and back, and goes; there it upgrades
+its gun (they take turns at the machine) and is sent back with everyone
+else. Any soldier with the points gets on as you go, if it can be there
+before it goes, and one that starts a trip says so, so you can get on with
+it. **A link you made is left for you** for a minute and a half. They save
+up for it (`bot.SAVE_UP` rounds in), open the doors in the way, and turn
+the power on first. What a soldier decides is `SoldierSense.Trip`; the
+going is `bot.trip`, `bot.hopOn` and `bot.away` in the mode.
 
 ### Crafting and the shield
 
@@ -1153,6 +1166,7 @@ these tags with its attributes (the pack's `MapTags`):
   seconds the waiting gun slides back in.
 | `ZombieTrap` | a trap's handle; its zones are `Trigger` parts with the same `Trap` | `Trap`, `Cost` (1000), `Duration` (25), `Cooldown` (60), `Power`, `HurtPerSecond` (40), `Kind` (electric, fire) |
 | `ZombieTeleporter` | a teleporter's pad | `Teleporter` (its name), `Cost` (0: free), `Power`, `LinkTime` (30), `Warmup` (3), `Radius` (6), `SceneTime` (2.5), `Duration` (25), `Cooldown` (60), `ShelterTime` (3), `Reward`, `Relink` (true) |
+| `JumpPad` | the engine's jump pad (README, Jump pads); here it can open a zone | `Opens`: the zone it lands in, when only pads go there |
 | `ZombieMainframe` | where a teleporter is linked (none: linked from the start) | `Teleporter` |
 | `ZombieTeleportDest` | where a teleporter sends you | `Teleporter` |
 | `ZombieTeleportCamera` | the teleport's scene: seen from here, out of its front | `Teleporter` |
@@ -1164,38 +1178,63 @@ names another zone, and that zone's spawns join in once the door is
 bought. **A door between two zones names both** (`Roundhouse, Yard`): on a
 loop, a door can be reached from either side, and one naming only the far
 zone, bought from behind, opened the zone you were already in -- the one
-you walked into stayed dead. The first named is the one messages use. An
+you walked into stayed dead. The first named is the one messages use.
+**Somewhere only a jump pad goes** has no door to name it, so the pads that
+land there do (`Opens` on the pad): the zone comes alive once someone has
+landed in it. Zombies and soldiers take the pads after you (NPCs plan routes
+over them). An
 invisible blocker (`NPCClip`, `PlayerOnlyClip`, any part you can't see)
 round something usable doesn't stop the use key reaching it. Leave a few studs of floor clear on both sides of a window: zombies
 stand outside it to tear the boards and land inside it when they climb in.
 
-**Zombies_Depot** is a rail freight depot at night, built as a loop: the
+**Zombies_Depot** is a rail freight depot at night, on several levels. The
 start opens both ways, each wing opens into the roundhouse in the middle,
-and the roundhouse opens north onto the lake. It has five areas:
+and from there and the wings the rest: a sunken coalyard west, a terraced
+hill east, the lake north, tunnels under it all, and three places overhead
+that **only a jump pad reaches**. From above:
+`art/maps/Zombies_Depot_TopDown.png`.
 
 | Area | Zone | Way in | Barricades | In it |
 |---|---|---|---|---|
-| The gatehouse (start) | `Start` | | 4 (two south, one west, one east) | USP and M4A1 on the walls, the Mystery Crate's first spot, the foreman's locker; a door west and a door east |
-| The platform | `Platform` | gatehouse's west door, 750 | 4 (north, two west, south) | a boxcar on the loading lane to run round, Quickhands and Second Wind, the Glock and flintlock, the Upgrader in the far corner |
-| The yard | `Yard` | gatehouse's east door, 750 | 4 in the fence (north, two east, south) | the power switch on the signal box, Iron Hide and Rapid Round, the AK-47, the truck and a container, the trap |
-| The roundhouse | `Roundhouse` | the platform's door or the yard's, 1000 each | 2 (west, east) | the hub: a turntable with the teleporter on it, four pillars to circle round, Fleet Foot and Third Hand, the Negev |
-| The lake | `Lake` | roundhouse's north door, 1250 | 3 in the fence (west, north, east) | a pond with a dock, the teleporter's mainframe on the far fence, the Hellock on a board |
+| The gatehouse (start) | `Start` | | 4 | USP and M4A1 on the walls, the Mystery Crate's first spot, the foreman's locker; a door west and a door east |
+| The platform | `Platform` | gatehouse's west door, 750 | 4 | a boxcar on the loading lane to run round, Quickhands and Second Wind, the Glock and flintlock |
+| The yard | `Yard` | gatehouse's east door, 750 | 4 | Iron Hide, the AK-47, the truck and a container, the trap, the pad up to the Rooftops |
+| The roundhouse | `Roundhouse` | the platform's door or the yard's, 1000 each | 2 | the hub: a turntable with the teleporter on it, four pillars to circle round, Fleet Foot, the Negev |
+| The lake | `Lake` | roundhouse's north door, 1250 | 4 | a pond with a dock, the Hellock; the far shore a terrace 7 up with two ramps: the teleporter's mainframe, a pad up to the Viaduct |
+| The coalyard | `Coalyard` | platform's west door, 1000 | 4 | an apron with the M1911, two ramps down to the coal pit (12 down), heaps to run up and over, the pad up to the Tipple |
+| The undercroft | `Undercroft` | from the coal pit or the hill, 1250 each | 4 | tunnels 12 under the map and a chamber below the roundhouse: a generator and four pillars to circle, the M4A1 again |
+| The hill | `Hill` | yard's east door, 1000 | 7 | an apron, a terrace 8 up and a top 18 up, two ramps to each; the **power switch** on the signal box at the top, Rapid Round, a pad up to the Viaduct, a ramp down to the undercroft |
+| The rooftops | `Rooftops` | **jump pads**: the yard's, the Tipple's, the Viaduct's | 3 | the platform's, the gatehouse's and the roundhouse's roofs, joined (13 up, and 17 with ramps); the M14 |
+| The viaduct | `Viaduct` | **jump pads**: the hill's, the lake's | 2, one at each end | a broken railway bridge 26 up over the lake: a boxcar to circle, Third Hand, the RPG-7 |
+| The tipple | `Tipple` | **jump pads**: the coal pit's, the Rooftops' | 3 | a coal loading house on legs over the pit, 14 up: the hopper to circle, a balcony, the Trench Gun |
 
-Either wing gets you to the roundhouse; buy the other wing's door too and
-the map is a loop: gatehouse, platform, roundhouse, yard, gatehouse. The
-whole map is made by `tools/build_depot.py`: change the layout there and
-run it again rather than editing the JSON by hand.
+Each place overhead has two pads out: the Rooftops to the Tipple and the
+yard, the Tipple to the Rooftops and the coalyard, the Viaduct to the
+Rooftops and the lake.
+
+Two loops on the ground: gatehouse, platform, roundhouse, yard; and the
+long one by the coalyard, the undercroft and the hill. The whole map is made
+by `tools/build_depot.py`: change the layout there and run it again rather
+than editing the JSON by hand, then run **`tools/check_depot.py`**, which
+walks it and says what doesn't work (a zone nothing leads to, a pad that
+lands in a wall, a barricade its zombies can't get to, a way out of the
+map, a way up without a pad). `tools/check_place.py` runs it too.
+
+**Ramps** are wedges tagged `slope`: the engine's ClipBrush gives each a
+flush, invisible brush to walk on, and hidden steps inside keep its sides
+solid. `ramp()` in the script makes one.
 
 The lake is open ground in a fence: a knee-deep shelf (you wade) round a
 deep pool (you swim, and so do zombies, though they go round when they can),
 with a dock out over it. Get out of the pool by holding Space and W at an
 edge.
 
-**Nobody leaves the map.** The rooms have roofs. Over the yard's and the
-lake's fences, invisible player-only clip walls rise to 60 studs with a
-lid over the top, so no jump, Super Jump or climb gets you out (rounds and
-zombies pass through them; UFO mode still flies through, as it's meant to).
-Windows stop players too.
+**Nobody leaves the map.** The rooms have roofs. Over the fences, invisible
+player-only clip walls rise to 60 studs with a lid over the top, so no jump,
+Super Jump or climb gets you out (rounds and zombies pass through them; UFO
+mode still flies through, as it's meant to); the same along the edges
+overhead, so nobody jumps off a roof or the Viaduct. A jump pad's flight
+goes through them. Windows stop players too.
 
 **Dig spawns** (`ZombieSpawn` with `Dig` ticked): a zombie rises out of the
 ground there, clawing its way up over a couple of seconds in a puff of
@@ -1210,7 +1249,8 @@ dirt, leaving a mound that fades. Then:
 They are used once their zone is open, like any spawn, and can sit in
 plain sight (that is the point). A window still takes its outside side from
 the ordinary spawns, so a dig spawn inside never turns one round. The Depot
-has three inside: in the Yard, and two by the Lake.
+has eight inside: one in the Yard, three by the Lake, two in the Coalyard and
+two on the Hill.
 
 Every window spawn names its window (`Window` on it) and has a wall in front of it
 (`Cover_...`), so zombies come out from behind cover, and a worn dirt path
@@ -1218,19 +1258,21 @@ Every window spawn names its window (`Window` on it) and has a wall in front of 
 other clips to try (invisible; Dev Tools' debug view draws them): a
 **player-only clip** over the truck's roof (players can't camp there;
 zombies walk through), and **NPC clips** a stud out round the boxcar, the
-truck, the container, the signal box, the pallets, the drums and the big
-rock by the lake (zombies walk round them instead of snagging; players
+truck, the container, the signal box, the pallets, the heavy things in the
+other areas (zombies walk round them instead of snagging; players
 walk through). Its lamps glare (`LightGlare`; the indoor ones
 `soft`), the yard's floodlights flare too (`LensFlare`), and the lamps and
 lamp posts cast no shadow, so they never hide their own light. The
 platform's back-lane lamps, the yard's floodlights and the roundhouse's big
 lamps come on with the power. Its wall buys
 name the Base pack's guns (`USP`, `M4A1`, `ak47`, `flintlock`, `negev`,
-`glock`, `hellock`). A gun that isn't installed reads "(not installed)"
-and can't be bought. The Mystery Crate starts in the gatehouse, by the
-north wall, and moves between there, the platform, the yard and the lake's
-west shore. The Upgrader is in the platform's far north-west corner, so it
-takes the platform door and the power. Each of these is one box part (`Crate_...`, `Upgrader`): the crates get a lid made for them, and the Upgrader has `GunIn`, `GunInside` and `GunOut` attachments, so guns slide in from the platform side.
+`glock`, `hellock`, `M1911`, `M-14`, `M1897_Trench_Gun`, `RPG-7`). A gun that
+isn't installed reads "(not installed)" and can't be bought. The Mystery
+Crate starts in the gatehouse, by the north wall, and moves between there
+and a spot in every other area but the roundhouse -- opened or not: its beam
+of light shows where. The Upgrader is in the teleporter's room, on a dais between two coils: its
+`GunIn`, `GunInside` and `GunOut` attachments slide guns in from the room's
+side.
 Its weather is a heavy downpour (`Weather` = `downpour`), all game but for an
 ice round. Its picture is set (`MapImage` 117456070331908). The night view drawn from its own parts is
 `art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload

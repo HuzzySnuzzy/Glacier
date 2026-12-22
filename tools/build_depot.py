@@ -6,26 +6,44 @@
 writes src/ServerStorage/Packs/Zombies/Maps/Zombies_Depot.model.json. Change
 the layout here and run it again rather than editing the JSON by hand.
 
-THE DEPOT, a rail freight depot at night, north up (-Z):
+THE DEPOT, a rail freight depot at night, north up (-Z). On the ground:
 
-                       +-------- THE LAKE --------+    fenced, open air
-                       |  pond, dock, MAINFRAME   |    (far end: the link)
-                       +-----------[door]---------+
-    +-- PLATFORM --+   |                          |   +---- YARD ----+
-    | boxcar, lane |   |       ROUNDHOUSE         |   | truck, trap, |
-    | perks, the   [door]  turntable + TELEPORTER [door] signal box |
-    | Upgrader     |   |  pillars to circle round |   | (POWER)      |
-    |              |   +--------------------------+   |              |
-    |              [door]       GATEHOUSE        [door]              |
-    +--------------+   |   the start: 4 windows   |   +--------------+
-                       +--------------------------+
+                          +---- THE LAKE ----+
+                          | terrace: MAINFRAME|      (a raised far shore)
+                          |   pond, dock      |
+    +--COALYARD--+        +------[door]-------+
+    | apron      |        |                   |         +---- THE HILL ----+
+    |  ramps     | PLATFORM   ROUNDHOUSE      |  YARD   | apron, terrace,  |
+    |  down to  [door] W   [door] TELEPORTER [door]  E [door] ramps up to  |
+    |  the pit   | wing   |                   |  wing   | the top (POWER)  |
+    +------------+       [door]  GATEHOUSE  [door]      +------------------+
+          |[door]              (the start)                    [door]|
+          +========== THE UNDERCROFT, under it all: tunnels ========+
 
-The start opens both ways (Platform, Yard); each wing opens into the
-Roundhouse, the hub, so the map ends up a loop you can run round; the
-Roundhouse opens north onto the lake, where the teleporter's mainframe is.
+and up above, WHERE ONLY A JUMP PAD GOES (each pad's Opens names the zone):
+
+    THE COAL TIPPLE   a loading house on legs over the coal pit
+    THE ROOFTOPS      over the Platform, the Roundhouse and the Gatehouse
+    THE VIADUCT       a broken railway bridge across the lake
+
+    Yard -> Rooftops <-> Tipple <-> Coalyard      Hill -> Viaduct <- Lake
+            Rooftops -> Yard, Viaduct -> Rooftops, Viaduct -> Lake
+
+THE UPGRADER is in the teleporter's room, off the map: linking the pad to
+the mainframe and going is the only way to it.
+
+LEVELS: everything is laid out from the floor it stands on (`with
+level(-12):`), and tools/check_depot.py walks the result -- every door,
+ramp, pad, barricade and buyable reached, nothing above reached on foot.
+Run it after a change:
+
+    python3 tools/build_depot.py && python3 tools/check_depot.py
+
 Every window has its zombie spawn out of sight behind a cover wall, with a
-dirt path round it. Every piece is a plain box to swap for your own models.
+dirt path round it. Every piece is a plain box (or a ramp's wedge) to swap
+for your own models.
 """
+import contextlib
 import json
 import math
 import os
@@ -35,6 +53,18 @@ OUT = os.path.join(ROOT, "src", "ServerStorage", "Packs", "Zombies", "Maps", "Zo
 
 IDENT = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
 parts = []
+FLOOR = [0.0]   # the height everything is laid out from now (level)
+
+
+@contextlib.contextmanager
+def level(y):
+    """Everything built inside is `y` studs up (down, below 0): a floor's top
+    is 0 to what stands on it, whichever floor it is."""
+    FLOOR.append(FLOOR[-1] + y)
+    try:
+        yield
+    finally:
+        FLOOR.pop()
 
 
 def rgb(r, g, b):
@@ -46,7 +76,8 @@ def num(v):
     return int(v) if v == int(v) else v
 
 
-def part(name, pos, size, color, material, tags=None, attrs=None, children=None, ori=None, **props):
+def part(name, pos, size, color, material, tags=None, attrs=None, children=None, ori=None, cls="Part", **props):
+    pos = (pos[0], pos[1] + FLOOR[-1], pos[2])
     p = {
         "Anchored": True,
         "Size": [num(v) for v in size],
@@ -59,7 +90,7 @@ def part(name, pos, size, color, material, tags=None, attrs=None, children=None,
     p.update(props)
     if tags:
         p["Tags"] = {"Tags": list(tags)}
-    node = {"name": name, "className": "Part", "properties": p}
+    node = {"name": name, "className": cls, "properties": p}
     if attrs:
         node["attributes"] = attrs
     if children:
@@ -131,6 +162,11 @@ LIGHT_WARM = [1.0, 0.8392, 0.6275]
 LAMP_YARD = [1.0, 0.8627, 0.5882]
 LIGHT_YARD = [1.0, 0.7843, 0.549]
 TELE_BLUE = [0.4706, 0.7843, 1.0]
+PAD_BLUE = [0.3176, 0.7529, 1.0]
+COAL = [0.09, 0.09, 0.1]
+EARTH = [0.2235, 0.1961, 0.1569]
+GRASS = [0.1725, 0.2157, 0.1451]
+BRIDGE = [0.3333, 0.2745, 0.2431]
 NPC_CLIP = [0.92, 0.92, 0.92]
 PLAYER_CLIP = [0.5098, 0.5882, 1.0]
 
@@ -217,6 +253,67 @@ def window(name, axis, fixed, at, zone, out):
     return (fixed, at) if axis == "z" else (at, fixed)
 
 
+def pocket(name, axis, fixed, at, out, height, thick=1.0, lo=7.0, hi=10.0, color=CONCRETE, material="Concrete",
+           floor=True):
+    """The space outside a window that is not at ground level, for its zombies
+    to come from: a floor (`thick` deep), and walls round the spawn, its
+    cover and the way past it -- an alcove off a tunnel, a deck off a roof."""
+    deep = 21.0
+    mid = (hi - lo) / 2
+
+    def box(what, along, depth, y, size_along, size_depth, size_y):
+        a, d = at + along, fixed + out * depth
+        if axis == "x":
+            pos, size = (a, y, d), (size_along, size_y, size_depth)
+        else:
+            pos, size = (d, y, a), (size_depth, size_y, size_along)
+        part("Pocket_%s_%s" % (name, what), pos, size, color, material)
+
+    if floor:
+        box("Floor", mid, deep / 2 + 0.25, -thick / 2, lo + hi + 1, deep + 0.5, thick)
+    box("Back", mid, deep, height / 2, lo + hi + 1, 1, height)
+    box("Side1", -lo, deep / 2, height / 2, 1, deep - 1, height)
+    box("Side2", hi, deep / 2, height / 2, 1, deep - 1, height)
+
+
+def ramp(name, x0, x1, z0, z1, rise, up, color=CONCRETE, material="Concrete"):
+    """A walkable slope over the rectangle, from this level up `rise` studs,
+    uphill to `up` ("+x", "-x", "+z", "-z"): a wedge tagged `slope`, which
+    the engine's ClipBrush gives a flush brush to walk on (movement ignores
+    wedges). Boxes hidden inside it keep its sides solid."""
+    dx, dz = {"+x": (1, 0), "-x": (-1, 0), "+z": (0, 1), "-z": (0, -1)}[up]
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    along, across = (x1 - x0, z1 - z0) if dx else (z1 - z0, x1 - x0)
+    part("Ramp_" + name, (cx, rise / 2, cz), (across, rise, along), color, material, tags=["slope"],
+         ori=yaw_to(dx, dz), cls="WedgePart")
+    steps = max(int(math.ceil(rise / 1.5)), 2)
+    for k in range(1, steps):
+        h = rise * k / steps - 0.1
+        off = along * ((k + 0.5) / steps - 0.5)
+        size = (along / steps, h, across - 0.2) if dx else (across - 0.2, h, along / steps)
+        part("RampFill_%s_%d" % (name, k), (cx + dx * off, h / 2, cz + dz * off), size, color, material, CastShadow=False)
+
+
+def jump_pad(name, at, land, opens, says, rise=12.0, time=2.0):
+    """A jump pad on the floor at `at`, to the floor at `land` (both x, y, z:
+    heights off the ground, not this level): an arc `rise` studs over the
+    higher end. `opens`: the zone it lands in. `says`: written on it."""
+    y0, y1 = at[1] + 0.5, land[1] + 0.35
+    peak = max(y0, y1) + rise
+    bend = (peak - (y0 + y1) / 8) * 4 / 3    # a cubic's top, with both handles level
+    cy = at[1] + 0.25
+    below = FLOOR[-1]                        # (part() adds it: these are off the ground)
+
+    def local(k, y):
+        return ((land[0] - at[0]) * k, y - cy, (land[2] - at[2]) * k)
+
+    part("JumpPad_" + name, (at[0], cy - below, at[2]), (6, 0.5, 6), PAD_BLUE, "Neon", tags=["JumpPad"],
+         attrs={"Who": "Both", "Time": time, "Charge": 0, "ActiveFor": 0, "Cooldown": 0.5, "Opens": opens},
+         children=[attachment("Curve1", local(0.12, bend)), attachment("Curve2", local(0.88, bend)),
+                   attachment("Landing", local(1, y1)), sign("Top", says, 24, (0.03, 0.08, 0.14)),
+                   point_light(1.2, 16, PAD_BLUE)])
+
+
 def dig_spawn(name, x, z, zone):
     """A spawn whose zombies dig up out of the ground here, in view, and come
     straight for you (no window): open ground players can stand on."""
@@ -234,12 +331,12 @@ def door(name, axis, fixed, at, cost, opens):
          children=[sign(faces[0], str(cost), 20), sign(faces[1], str(cost), 20, name="Sign2")])
 
 
-def wall_buy(name, weapon, cost, pos, face):
+def wall_buy(name, weapon, cost, pos, face, label=None):
     """A gun on a wall; `face` is the side that looks into the room."""
     size = (0.2, 2.2, 5) if face in ("Left", "Right") else (5, 2.2, 0.2)
     part("WallBuy_" + name, pos, size, [0.1569, 0.1569, 0.1725], "SmoothPlastic", tags=["ZombieWallBuy"],
          attrs={"Weapon": weapon, "Cost": cost},
-         children=[sign(face, "%s\n%d" % (weapon, cost), 40, (1, 0.85, 0.35))])
+         children=[sign(face, "%s\n%d" % (label or weapon, cost), 40, (1, 0.85, 0.35))])
 
 
 PERKS = {
@@ -284,6 +381,26 @@ def floodlight(name, pos):
          CanCollide=False, CastShadow=False)
 
 
+def clip_wall(name, axis, fixed, a0, a1, y0, y1):
+    """A player-only wall: nobody jumps off there."""
+    mid, length = (a0 + a1) / 2, a1 - a0
+    if axis == "x":
+        player_clip(name, (mid, (y0 + y1) / 2, fixed), (length, y1 - y0, 1))
+    else:
+        player_clip(name, (fixed, (y0 + y1) / 2, mid), (1, y1 - y0, length))
+
+
+def look_at(pos, at):
+    """Orientation of a part at `pos` whose front (-Z) looks at `at`."""
+    back = [pos[i] - at[i] for i in range(3)]
+    n = math.sqrt(sum(v * v for v in back))
+    b = [v / n for v in back]
+    n = math.hypot(b[0], b[2])
+    rt = [b[2] / n, 0.0, -b[0] / n]
+    up = [b[1] * rt[2] - b[2] * rt[1], b[2] * rt[0] - b[0] * rt[2], b[0] * rt[1] - b[1] * rt[0]]
+    return [[round(rt[i], 6), round(up[i], 6), round(b[i], 6)] for i in range(3)]
+
+
 def bounds(name, x0, x1, z0, z1):
     """Player-only clip walls over a fenced area's fence lines, 10..60
     studs, and a lid: nobody jumps or climbs out."""
@@ -296,26 +413,74 @@ def bounds(name, x0, x1, z0, z1):
     player_clip(name + "Bounds_Lid", (cx, 60.5, cz), (w + 1, 1, d + 1))
 
 
+def fence(name, axis, fixed, a0, a1, windows=(), doors=(), height=10):
+    """An open area's edge: a wall of old sheet metal."""
+    wall(name, axis, fixed, a0, a1, height,
+         [(w, WIN_W, WIN_TOP, WIN_SILL) for w in windows] + [(d, DOOR_W, DOOR_TOP) for d in doors],
+         FENCE, "CorrodedMetal")
+
+
+def rail(name, axis, fixed, a0, a1):
+    """A low rail along a drop: something to stop at, not to be shut in by."""
+    mid, length = (a0 + a1) / 2, a1 - a0
+    size = (length, 2.6, 0.5) if axis == "x" else (0.5, 2.6, length)
+    pos = (mid, 1.3, fixed) if axis == "x" else (fixed, 1.3, mid)
+    part("Rail_" + name, pos, size, METAL, "CorrodedMetal")
+
+
+def box(name, x0, x1, z0, z1, y0, y1, color, material, **props):
+    """A box by its sides."""
+    part(name, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), color, material, **props)
+
+
+def slab(name, x0, x1, z0, z1, holes, color, material):
+    """The ground, its top at 0, 1 thick, with rectangular holes (x0, x1,
+    z0, z1) in it: strips along Z, each cut along X."""
+    cuts = sorted({z0, z1} | {z for h in holes for z in h[2:] if z0 < z < z1})
+    n = 0
+    for za, zb in zip(cuts, cuts[1:]):
+        x = x0
+        across = sorted(h for h in holes if h[2] < zb and h[3] > za)
+        for h in across + [(x1, x1, 0, 0)]:
+            if h[0] > x:
+                n += 1
+                box("%s_%d" % (name, n), x, h[0], za, zb, -1, 0, color, material)
+            x = max(x, h[1])
+
+
+def high_window(name, axis, fixed, at, zone, out, thick=1.0, posts=None):
+    """A window up on a roof or a deck: a piece of wall for it to be in,
+    and its zombies' own deck behind (pocket), on `posts` this tall."""
+    wall("Gable_" + name, axis, fixed, at - 7.5, at + 10.5, 9, [(at, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
+    window(name, axis, fixed, at, zone, out)
+    pocket(name, axis, fixed, at, out, 9.5, thick=thick, color=FENCE, material="CorrodedMetal")
+    if posts:
+        for i, along in enumerate((at - 6, at + 9), start=1):
+            d = fixed + out * 19.5
+            pos = (along, -thick - posts / 2, d) if axis == "x" else (d, -thick - posts / 2, along)
+            part("Post_%s_%d" % (name, i), pos, (1, posts, 1), POLE, "Metal")
+
+
 # ==========================================================================
-# THE GROUND (round the pond's hole)
+# THE GROUND, with the pond's hole, the coal pit's and the tunnel ramp's. It
+# is the roof of everything under it, too (the Undercroft, the pit's alcoves).
 # ==========================================================================
-GX0, GX1, GZ0, GZ1 = -130, 135, -175, 60
+PIT = -12                                        # the coal pit's floor, and the Undercroft's
 PX0, PX1, PZ0, PZ1 = -18, 18, -134.5, -101.5     # the pond's banks, outside
-part("Ground_North", ((GX0 + GX1) / 2, -0.5, (GZ0 + PZ0) / 2), (GX1 - GX0, 1, PZ0 - GZ0), GROUND, "Ground")
-part("Ground_South", ((GX0 + GX1) / 2, -0.5, (PZ1 + GZ1) / 2), (GX1 - GX0, 1, GZ1 - PZ1), GROUND, "Ground")
-part("Ground_West", ((GX0 + PX0) / 2, -0.5, (PZ0 + PZ1) / 2), (PX0 - GX0, 1, PZ1 - PZ0), GROUND, "Ground")
-part("Ground_East", ((PX1 + GX1) / 2, -0.5, (PZ0 + PZ1) / 2), (GX1 - PX1, 1, PZ1 - PZ0), GROUND, "Ground")
+slab("Ground", -222, 234, -234, 66,
+     [(PX0, PX1, PZ0, PZ1), (-190, -112, -80, 30), (104, 128, -62, -44)], GROUND, "Ground")
 
 # ==========================================================================
 # THE WALL LINES shared between rooms
 #   x = -30 : Roundhouse | Platform | Gatehouse (west)    z -90 .. 20
 #   x =  30 : Roundhouse | Yard     | Gatehouse (east)    z -90 .. 20
 #   z = -20 : Gatehouse | Roundhouse                       x -30 .. 30
+# The Roundhouse's are 16 high; the Gatehouse's 12, so its roof runs on
+# into the Platform's (the Rooftops).
 # ==========================================================================
-wall("Wall_West", "z", -30, -90, 20, 16, [(-80, WIN_W, WIN_TOP, WIN_SILL), (-45, DOOR_W, DOOR_TOP),
-                                          (-4, DOOR_W, DOOR_TOP), (15, WIN_W, WIN_TOP, WIN_SILL)])
-wall("Wall_East", "z", 30, -90, 20, 16, [(-80, WIN_W, WIN_TOP, WIN_SILL), (-45, DOOR_W, DOOR_TOP),
-                                        (-4, DOOR_W, DOOR_TOP), (15, WIN_W, WIN_TOP, WIN_SILL)])
+for side, x in (("West", -30), ("East", 30)):
+    wall("Wall_" + side, "z", x, -90, -20, 16, [(-80, WIN_W, WIN_TOP, WIN_SILL), (-45, DOOR_W, DOOR_TOP)])
+    wall("Wall_Gate" + side, "z", x, -20, 20, 12, [(-4, DOOR_W, DOOR_TOP), (15, WIN_W, WIN_TOP, WIN_SILL)])
 wall("Wall_GateHall", "x", -20, -30, 30, 16, [])
 
 # ==========================================================================
@@ -344,17 +509,18 @@ for i, (x, z) in enumerate(((-12, -8), (12, -8), (-12, 9), (12, 9)), start=1):
 
 # ==========================================================================
 # THE PLATFORM: the west wing. A boxcar on the loading lane with room to
-# run round it; two perks, two guns, the Upgrader in the far corner.
+# run round it; two perks, two guns. West, the door out to the Coalyard.
 # ==========================================================================
 part("Platform_Floor", (-60, -0.45, -30), (60, 1, 80), [0.3294, 0.3176, 0.302], "Concrete")
-part("Platform_Roof", (-60, 12.5, -30), (61, 1, 81), [0.3137, 0.3059, 0.2902], "Concrete")
-wall("Platform_North", "x", -70, -90, -30, 12, [(-60, WIN_W, WIN_TOP, WIN_SILL)])
-wall("Platform_West", "z", -90, -70, 10, 12, [(-50, WIN_W, WIN_TOP, WIN_SILL), (-15, WIN_W, WIN_TOP, WIN_SILL)])
-wall("Platform_South", "x", 10, -90, -30, 12, [(-60, WIN_W, WIN_TOP, WIN_SILL)])
-window("PlatformNorth", "x", -70, -60, "Platform", -1)
-window("PlatformWest_1", "z", -90, -50, "Platform", -1)
-window("PlatformWest_2", "z", -90, -15, "Platform", -1)
-window("PlatformSouth", "x", 10, -60, "Platform", 1)
+part("Platform_Roof", (-60.5, 12.5, -30), (60, 1, 81), [0.3137, 0.3059, 0.2902], "Concrete")
+wall("Platform_North", "x", -70, -90, -30, 12, [(-84, WIN_W, WIN_TOP, WIN_SILL), (-60, WIN_W, WIN_TOP, WIN_SILL)])
+wall("Platform_West", "z", -90, -70, 10, 12, [(-30, DOOR_W, DOOR_TOP)])
+wall("Platform_South", "x", 10, -90, -30, 12, [(-84, WIN_W, WIN_TOP, WIN_SILL), (-60, WIN_W, WIN_TOP, WIN_SILL)])
+window("PlatformNorth_1", "x", -70, -60, "Platform", -1)
+window("PlatformNorth_2", "x", -70, -84, "Platform", -1)
+window("PlatformSouth_1", "x", 10, -60, "Platform", 1)
+window("PlatformSouth_2", "x", 10, -84, "Platform", 1)
+door("Coalyard", "z", -90, -30, 1000, "Coalyard, Platform")
 part("Platform_Boxcar", (-71, 4.5, -35), (10, 9, 30), [0.4196, 0.2, 0.149], "Metal")
 npc_clip("Boxcar", (-71, 4.5, -35), (12, 9, 32))
 part("Platform_EdgeLine", (-65.6, 0.08, -35), (0.4, 0.06, 40), [0.9, 0.75, 0.15], "SmoothPlastic", **DECOR)
@@ -365,13 +531,6 @@ perk("secondwind", (-32, 3.5, -28), "Left")
 wall_buy("Glock", "glock", 400, (-45, 4.5, 9.35), "Front")
 wall_buy("Flintlock", "flintlock", 800, (-45, 4.5, -69.35), "Back")
 crate("Platform", (-36, 1.25, 8.5), True)
-# The gun slides in from the room (east) and back out, lying across the
-# way it moves (GunIn -> GunInside, GunInside -> GunOut).
-part("Upgrader", (-86, 2.5, -66), (3, 5, 3), [0.2353, 0.251, 0.3137], "DiamondPlate", tags=["ZombieUpgrader"],
-     attrs={"Cost": 5000, "Power": True},
-     children=[attachment("GunIn", (2.4, 0.4, 0), yaw_to(1, 0)),
-               attachment("GunInside", (0, 0.4, 0), yaw_to(1, 0)),
-               attachment("GunOut", (2.1, 0.4, 0), yaw_to(1, 0))])
 ceiling_lamp("Platform_Lamp1", (-48, 11.7, -50), (6, 0.3, 1.2), False)
 ceiling_lamp("Platform_Lamp2", (-48, 11.7, -15), (6, 0.3, 1.2), False)
 ceiling_lamp("Platform_Lamp3", (-82, 11.7, -55), (1.2, 0.3, 6), True)
@@ -379,16 +538,18 @@ ceiling_lamp("Platform_Lamp4", (-82, 11.7, -15), (1.2, 0.3, 6), True)
 
 # ==========================================================================
 # THE YARD: the east wing, open air in a fence. The truck, a container,
-# the trap on the lane to the Roundhouse, the power in the signal box.
+# the trap on the lane to the Roundhouse, a jump pad up to the Rooftops.
+# East, the door out to the Hill (and the power).
 # ==========================================================================
 part("Yard_Gravel", (62.5, -0.45, -30), (65, 1, 80), [0.3451, 0.3294, 0.298], "Pebble")
-wall("Yard_FenceNorth", "x", -70, 30, 95, 10, [(62, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
-wall("Yard_FenceEast", "z", 95, -70, 10, 10, [(-50, WIN_W, WIN_TOP, WIN_SILL), (-15, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
-wall("Yard_FenceSouth", "x", 10, 30, 95, 10, [(62, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
-window("YardNorth", "x", -70, 62, "Yard", -1)
-window("YardEast_1", "z", 95, -50, "Yard", 1)
-window("YardEast_2", "z", 95, -15, "Yard", 1)
-window("YardSouth", "x", 10, 62, "Yard", 1)
+fence("Yard_FenceNorth", "x", -70, 30, 95, windows=(62, 84))
+fence("Yard_FenceEast", "z", 95, -90, 40, doors=(-30,))      # the Hill's west side too
+fence("Yard_FenceSouth", "x", 10, 30, 95, windows=(62, 84))
+window("YardNorth_1", "x", -70, 62, "Yard", -1)
+window("YardNorth_2", "x", -70, 84, "Yard", -1)
+window("YardSouth_1", "x", 10, 62, "Yard", 1)
+window("YardSouth_2", "x", 10, 84, "Yard", 1)
+door("Hill", "z", 95, -30, 1000, "Hill, Yard")
 part("Yard_Truck", (54, 3.5, -22), (8, 7, 16), [0.2353, 0.2745, 0.2431], "Metal")
 npc_clip("Truck", (54, 3.5, -22), (10, 7, 18))
 player_clip("TruckRoof", (54, 11, -22), (8, 8, 16))
@@ -398,17 +559,9 @@ part("Yard_Pallets", (68, 0.75, -6), (6, 1.5, 6), [0.5098, 0.3922, 0.2353], "Woo
 npc_clip("YardPallets", (68, 2, -6), (8, 4, 8))
 part("Yard_Drums", (42, 1.5, 4), (3, 3, 3), [0.5882, 0.1569, 0.1176], "Metal")
 npc_clip("Drums", (42, 2, 4), (5, 4, 5))
-# The signal box: the power switch on its west face.
-part("Yard_SignalBox", (88, 4.5, -62), (10, 9, 8), [0.2902, 0.2627, 0.2235], "WoodPlanks")
-part("Yard_SignalBoxRoof", (88, 9.25, -62), (11, 0.5, 9), [0.1765, 0.1608, 0.1412], "Metal")
-# Clear of the power switch on its west face (x 82.4-83).
-npc_clip("SignalBox", (88.5, 4.5, -62), (11, 9, 10))
-part("PowerSwitch", (82.7, 4, -62), (0.6, 3, 2), [0.902, 0.7451, 0.1569], "SmoothPlastic", tags=["ZombiePower"],
-     children=[sign("Left", "POWER", 30, (0.1, 0.1, 0.1))])
-perk("ironhide", (93, 3.5, -32), "Left")
-perk("rapidround", (93, 3.5, 0), "Left")
+perk("ironhide", (93, 3.5, -48), "Left")
 wall_buy("AK47", "ak47", 1400, (30.65, 4.5, -20), "Right")
-crate("Yard", (84, 1.25, 6), True)
+crate("Yard", (73, 1.25, 8.3), True)
 # The trap: across the lane from the start's door to the Roundhouse's.
 part("TrapHandle_Yard", (30.8, 3.5, -30), (0.6, 3, 1.5), [0.75, 0.2, 0.15], "Metal", tags=["ZombieTrap"],
      attrs={"Trap": "YardTrap", "Cost": 1000, "Duration": 25, "Cooldown": 60, "Power": True,
@@ -419,9 +572,10 @@ part("TrapZone_Yard", (39, 4, -38), (16, 8, 8), [0.3529, 0.6667, 1.0], "ForceFie
 part("Yard_TrapGrate", (39, 0.08, -38), (16, 0.1, 8), [0.2745, 0.2902, 0.3216], "DiamondPlate",
      CanCollide=False, CastShadow=False)
 lamp_post("Yard_Lamp", 62, -10)
-dig_spawn("Yard", 52, -55, "Yard")
+dig_spawn("Yard", 60, -52, "Yard")
 floodlight("Yard_Flood1", (34, 9.5, -66))
 floodlight("Yard_Flood2", (91, 9.5, 6))
+jump_pad("Yard_Rooftops", (44, 0, -64), (16, 17, -66), "Rooftops", "ROOFTOPS")
 
 # ==========================================================================
 # THE ROUNDHOUSE: the hub. Tall, open, a turntable in the middle with the
@@ -437,7 +591,7 @@ window("HallEast", "z", 30, -80, "Roundhouse", 1)
 # whichever side you buy it from.
 door("PlatformHall", "z", -30, -45, 1000, "Roundhouse, Platform")
 door("YardHall", "z", 30, -45, 1000, "Roundhouse, Yard")
-door("Lake", "x", -90, 0, 1250, "Lake, Platform")
+door("Lake", "x", -90, 0, 1250, "Lake, Roundhouse")
 part("Hall_Turntable", (0, 0.06, -55), (22, 0.1, 22), [0.2353, 0.2353, 0.2471], "DiamondPlate", **DECOR)
 part("Hall_Rail1", (-2.5, 0.12, -55), (0.5, 0.06, 22), [0.45, 0.42, 0.38], "Metal", **DECOR)
 part("Hall_Rail2", (2.5, 0.12, -55), (0.5, 0.06, 22), [0.45, 0.42, 0.38], "Metal", **DECOR)
@@ -445,12 +599,11 @@ for i, (x, z) in enumerate(((-16, -38), (16, -38), (-16, -72), (16, -72)), start
     part("Hall_Pillar%d" % i, (x, 8, z), (3, 16, 3), [0.4, 0.3804, 0.3529], "Concrete")
 part("TeleportPad_Depot", (0, 0.25, -55), (8, 0.4, 8), [0.3098, 0.349, 0.4314], "DiamondPlate",
      tags=["ZombieTeleporter"],
-     attrs={"Teleporter": "Depot", "Cost": 0, "Power": True, "LinkTime": 30, "Warmup": 3, "Radius": 6,
-            "SceneTime": 2.5, "Duration": 25, "Cooldown": 60, "ShelterTime": 3, "Reward": "powerup"})
+     attrs={"Teleporter": "Depot", "Cost": 0, "Power": True, "LinkTime": 40, "Warmup": 3, "Radius": 6,
+            "SceneTime": 2.5, "Duration": 35, "Cooldown": 60, "ShelterTime": 3, "Reward": "powerup"})
 part("TeleportPad_DepotRing", (0, 0.47, -55), (6.5, 0.05, 6.5), TELE_BLUE, "Neon",
      CanCollide=False, CanQuery=False, CastShadow=False, Transparency=0.4)
 perk("fleetfoot", (-20, 3.5, -22), "Front")
-perk("thirdhand", (20, 3.5, -22), "Front")
 wall_buy("Negev", "negev", 3000, (-16, 4.5, -89.35), "Back")
 part("Hall_Bench", (20, 1.5, -86), (8, 3, 3), [0.3529, 0.3333, 0.3137], "Metal")
 ceiling_lamp("Hall_Lamp1", (-14, 15.7, -55), (8, 0.3, 1.5), True, 1.8, 40)
@@ -460,17 +613,41 @@ ceiling_lamp("Hall_Lamp4", (0, 15.7, -82), (6, 0.3, 1.2), False, 0.8, 26)
 
 # ==========================================================================
 # THE LAKE: the far end, open air in a fence. The pond (a shelf you wade,
-# a pool you swim), the dock, and the teleporter's mainframe on the far
-# fence: link the pad in the Roundhouse, then run here.
+# a pool you swim), the dock, and the far shore a terrace 7 up, a ramp at
+# each end of it: the teleporter's mainframe (link the pad in the
+# Roundhouse, then run here) and a jump pad up to the Viaduct overhead.
 # ==========================================================================
-wall("Lake_FenceWest", "z", -40, -150, -90, 10, [(-120, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
-wall("Lake_FenceEast", "z", 40, -150, -90, 10, [(-120, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
-wall("Lake_FenceNorth", "x", -150, -40, 40, 10, [(-22, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
-wall("Lake_FenceSouthW", "x", -90, -40, -30, 10, [], FENCE, "CorrodedMetal")
-wall("Lake_FenceSouthE", "x", -90, 30, 40, 10, [], FENCE, "CorrodedMetal")
-window("LakeWest", "z", -40, -120, "Lake", -1)
-window("LakeEast", "z", 40, -120, "Lake", 1)
-window("LakeNorth", "x", -150, -22, "Lake", -1)
+SHORE = 7                                        # the terrace, z -205 .. -172
+fence("Lake_FenceWest", "z", -70, -172, -90, windows=(-125,))
+fence("Lake_FenceEast", "z", 70, -172, -90, windows=(-125,))
+fence("Lake_FenceSouthW", "x", -90, -70, -30)
+fence("Lake_FenceSouthE", "x", -90, 30, 70)
+window("LakeWest", "z", -70, -125, "Lake", -1)
+window("LakeEast", "z", 70, -125, "Lake", 1)
+box("Lake_Terrace", -70, 70, -205, -172, 0, SHORE, EARTH, "Ground")
+box("Lake_TerraceGrass", -69.5, 69.5, -204.5, -172, SHORE - 0.3, SHORE + 0.05, GRASS, "Grass")
+ramp("LakeWest", -60, -46, -172, -150, SHORE, "-z", EARTH, "Ground")
+ramp("LakeEast", 46, 60, -172, -150, SHORE, "-z", EARTH, "Ground")
+with level(SHORE):
+    fence("Lake_ShoreWest", "z", -70, -205, -172)
+    fence("Lake_ShoreEast", "z", 70, -205, -172)
+    fence("Lake_ShoreNorth", "x", -205, -70, 70, windows=(-30, 45))
+    window("LakeNorth_1", "x", -205, -30, "Lake", -1)
+    pocket("LakeNorth_1", "x", -205, -30, -1, 10, thick=SHORE, color=EARTH, material="Ground")
+    window("LakeNorth_2", "x", -205, 45, "Lake", -1)
+    pocket("LakeNorth_2", "x", -205, 45, -1, 10, thick=SHORE, color=EARTH, material="Ground")
+    rail("Shore_1", "x", -172, -70, -60)
+    rail("Shore_2", "x", -172, -46, 46)
+    rail("Shore_3", "x", -172, 60, 70)
+    part("Mainframe_Depot", (20, 3, -203.5), (4, 6, 2), [0.1961, 0.2196, 0.2745], "Metal", tags=["ZombieMainframe"],
+         attrs={"Teleporter": "Depot"})
+    part("Mainframe_DepotScreen", (20, 4, -202.45), (3, 2, 0.1), TELE_BLUE, "Neon",
+         CanCollide=False, CanQuery=False, CastShadow=False)
+    part("Lake_ShoreHut", (-6, 3.5, -200), (10, 7, 7), [0.2902, 0.2627, 0.2235], "WoodPlanks")
+    npc_clip("ShoreHut", (-6, 3.5, -200), (12, 8, 9))
+    lamp_post("Lake_Lamp3", 28, -200)
+    lamp_post("Lake_Lamp4", -48, -200)
+    jump_pad("Lake_Viaduct", (-64, SHORE, -192), (-66, 26, -159), "Viaduct", "VIADUCT", time=1.6)
 CX, CZ = 0, -118     # the pond's middle
 for name, dx, dy, dz, size in (
     ("ShelfNorth", 0, -2, -13, (36, 1, 8)), ("ShelfSouth", 0, -2, 13, (36, 1, 8)),
@@ -487,13 +664,11 @@ part("Lake_Water", (CX, -3.3, CZ), (34, 5.4, 32), [0.1647, 0.2941, 0.3216], "Gla
 part("Lake_Dock", (CX, 0.15, CZ - 8), (4, 0.5, 18), WOOD, "WoodPlanks")
 for i, (dx, dz) in enumerate(((-1.6, -15), (1.6, -15), (-1.6, -1.5), (1.6, -1.5)), start=1):
     part("Lake_DockPost%d" % i, (CX + dx, -2.1, CZ + dz), (0.6, 4, 0.6), WOOD, "Wood")
-part("Mainframe_Depot", (20, 3, -148.5), (4, 6, 2), [0.1961, 0.2196, 0.2745], "Metal", tags=["ZombieMainframe"],
-     attrs={"Teleporter": "Depot"})
-part("Mainframe_DepotScreen", (20, 4, -147.45), (3, 2, 0.1), TELE_BLUE, "Neon",
-     CanCollide=False, CanQuery=False, CastShadow=False)
-part("Lake_Board", (39.2, 3, -102), (0.6, 6, 6), WOOD, "WoodPlanks")
-wall_buy("Hellock", "hellock", 2000, (38.8, 4, -102), "Left")
-crate("Lake", (-37.5, 1.25, -104), False)
+part("Lake_Board", (69.2, 3, -102), (0.6, 6, 6), WOOD, "WoodPlanks")
+wall_buy("Hellock", "hellock", 2000, (68.8, 4, -102), "Left")
+crate("Lake", (-67.5, 1.25, -104), False)
+part("Lake_Boat", (48, 1, -118), (6, 2, 14), WOOD, "WoodPlanks", ori=yaw_to(0.5, 1))
+npc_clip("LakeBoat", (48, 2, -118), (12, 4, 15))
 part("Lake_Bench", (-28, 0.75, -140), (6, 1.5, 2), WOOD, "Wood")
 part("Lake_Rock1", (-30, 1.5, -128), (5, 3, 4), [0.3529, 0.3529, 0.3333], "Slate")
 npc_clip("LakeRock", (-30, 2, -128), (7, 4, 6))
@@ -501,11 +676,307 @@ part("Lake_Rock2", (28, 1, -136), (4, 2, 3), [0.3529, 0.3529, 0.3333], "Slate")
 part("Lake_Rock3", (26, 1.25, -110), (3, 2.5, 3), [0.3529, 0.3529, 0.3333], "Slate")
 lamp_post("Lake_Lamp1", -24, -96)
 lamp_post("Lake_Lamp2", 24, -142)
-dig_spawn("Lake_1", -35, -137, "Lake")
-dig_spawn("Lake_2", 22, -96, "Lake")
+lamp_post("Lake_Lamp5", 58, -96)
+dig_spawn("Lake_1", -44, -137, "Lake")
+dig_spawn("Lake_2", 44, -98, "Lake")
+dig_spawn("Lake_3", 36, -144, "Lake")
 
+# ==========================================================================
+# THE COALYARD, west of the Platform: an apron at ground level, and two ramps
+# off it down into the coal pit, 12 below. Heaps of coal to run up and over,
+# the Tipple's legs, a jump pad up to it, and the way into the Undercroft.
+# ==========================================================================
+box("Coal_Apron", -112, -90, -80, 30, -0.9, 0.05, [0.302, 0.29, 0.2706], "Concrete")
+fence("Coal_RimNorth", "x", -80, -190, -90)
+fence("Coal_RimSouth", "x", 30, -190, -90)
+fence("Coal_RimWest", "z", -190, -80, 30)
+fence("Coal_FenceNE", "z", -90, -80, -70)
+fence("Coal_FenceSE", "z", -90, 10, 30)
+rail("Apron", "z", -112, -66, 16)
+part("Coal_Shed", (-94, 4, 24), (7, 8, 11), [0.2902, 0.2627, 0.2235], "WoodPlanks")
+npc_clip("CoalShed", (-94, 4, 24), (9, 8, 13))
+lamp_post("Coal_Lamp1", -93, -76)
+lamp_post("Coal_Lamp2", -93, 4)
+wall_buy("M1911", "M1911", 600, (-90.65, 4.5, -56), "Left")
+with level(PIT):
+    box("Coal_PitFloor", -190, -112, -80, 30, -1, 0, [0.1529, 0.149, 0.1451], "Slate")
+    wall("Coal_PitWest", "z", -190, -80, 30, 12, [(-55, WIN_W, WIN_TOP, WIN_SILL), (5, WIN_W, WIN_TOP, WIN_SILL)])
+    wall("Coal_PitNorth", "x", -80, -190, -112, 12, [(-160, WIN_W, WIN_TOP, WIN_SILL)])
+    wall("Coal_PitSouth", "x", 30, -190, -112, 12, [(-160, WIN_W, WIN_TOP, WIN_SILL)])
+    wall("Coal_PitEast", "z", -112, -80, 30, 11, [(-53, DOOR_W, DOOR_TOP)])
+    for wname, axis, fixed, at, out in (("CoalWest_1", "z", -190, -55, -1), ("CoalWest_2", "z", -190, 5, -1),
+                                        ("CoalNorth", "x", -80, -160, -1), ("CoalSouth", "x", 30, -160, 1)):
+        window(wname, axis, fixed, at, "Coalyard", out)
+        pocket(wname, axis, fixed, at, out, 11)
+    ramp("CoalNorth", -140, -112, -79.5, -66, 12, "+x")
+    ramp("CoalSouth", -140, -112, 16, 29.5, 12, "+x")
+    door("UndercroftWest", "z", -112, -53, 1250, "Undercroft, Coalyard")
+    # The heaps: up one side, along the top and down the other.
+    box("Coal_HeapWest", -188, -174, -33, -27, 0, 6, COAL, "Slate")
+    ramp("HeapWest_1", -188, -174, -45, -33, 6, "+z", COAL, "Slate")
+    ramp("HeapWest_2", -188, -174, -27, -15, 6, "-z", COAL, "Slate")
+    box("Coal_HeapEast", -150, -144, -4, 8, 0, 5, COAL, "Slate")
+    ramp("HeapEast_1", -161, -150, -4, 8, 5, "+x", COAL, "Slate")
+    ramp("HeapEast_2", -144, -133, -4, 8, 5, "-x", COAL, "Slate")
+    for i, (x, z) in enumerate(((-166, -40), (-166, -10), (-130, -40), (-130, -10)), start=1):
+        part("Tipple_Leg%d" % i, (x, 12.5, z), (3, 25, 3), BRIDGE, "CorrodedMetal")
+    part("Coal_Wagon", (-148, 3, -30), (16, 6, 7), [0.3, 0.2, 0.16], "CorrodedMetal")
+    npc_clip("CoalWagon", (-148, 4, -30), (18, 8, 9))
+    for i, z in enumerate((-31.8, -28.2), start=1):
+        part("Coal_Track%d" % i, (-151, 0.08, z), (70, 0.12, 0.4), [0.45, 0.42, 0.38], "Metal", **DECOR)
+    crate("Coalyard", (-115, 1.25, -20), False)
+    dig_spawn("Coal_1", -124, -12, "Coalyard")
+    dig_spawn("Coal_2", -178, -68, "Coalyard")
+    lamp_post("Coal_Lamp3", -168, 18)
+    lamp_post("Coal_Lamp4", -124, -61)
+    jump_pad("Coalyard_Tipple", (-184, PIT, 24), (-127, 14, -32), "Tipple", "TIPPLE")
+
+# ==========================================================================
+# THE UNDERCROFT, under it all, 12 down: a vaulted chamber below the
+# Roundhouse, a tunnel west to the coal pit and one east to the Hill. The
+# ground is its roof.
+# ==========================================================================
+BLOCK = [0.2471, 0.2392, 0.2275]
+with level(PIT):
+    box("Under_FloorWest", -112, -30, -62, -44, -1, 0, BLOCK, "Cobblestone")
+    box("Under_FloorHall", -30, 30, -78, -28, -1, 0, BLOCK, "Cobblestone")
+    box("Under_FloorEast", 30, 128, -62, -44, -1, 0, BLOCK, "Cobblestone")
+    wall("Under_WestN", "x", -62, -111.5, -30, 11, [(-64, WIN_W, WIN_TOP, WIN_SILL)], BRICK, "Brick")
+    wall("Under_WestS", "x", -44, -111.5, -30, 11, [], BRICK, "Brick")
+    wall("Under_EastN", "x", -62, 30, 104, 11, [], BRICK, "Brick")
+    wall("Under_EastS", "x", -44, 30, 104, 11, [(66, WIN_W, WIN_TOP, WIN_SILL)], BRICK, "Brick")
+    wall("Under_HallN", "x", -78, -30, 30, 11, [(0, WIN_W, WIN_TOP, WIN_SILL)], BRICK, "Brick")
+    wall("Under_HallS", "x", -28, -30, 30, 11, [(0, WIN_W, WIN_TOP, WIN_SILL)], BRICK, "Brick")
+    wall("Under_HallW", "z", -30, -78, -28, 11, [(-53, 17, 9)], BRICK, "Brick")
+    wall("Under_HallE", "z", 30, -78, -28, 11, [(-53, 17, 9)], BRICK, "Brick")
+    wall("Under_EastEnd", "z", 104, -62, -44, 11, [(-53, DOOR_W, DOOR_TOP)])
+    for wname, axis, fixed, at, out in (("UnderWest", "x", -62, -64, -1), ("UnderEast", "x", -44, 66, 1),
+                                        ("UnderNorth", "x", -78, 0, -1), ("UnderSouth", "x", -28, 0, 1)):
+        window(wname, axis, fixed, at, "Undercroft", out)
+        pocket(wname, axis, fixed, at, out, 11, color=BLOCK, material="Cobblestone")
+    door("UndercroftEast", "z", 104, -53, 1250, "Undercroft, Hill")
+    # The way up to the Hill, in a cutting.
+    wall("Cut_North", "x", -62, 104, 128, 11, [])
+    wall("Cut_South", "x", -44, 104, 128, 11, [])
+    ramp("Cutting", 106, 128, -61.5, -44.5, 12, "+x")
+    for i, (x, z) in enumerate(((-14, -66), (14, -66), (-14, -40), (14, -40)), start=1):
+        part("Under_Pillar%d" % i, (x, 5.5, z), (3.5, 11, 3.5), BLOCK, "Cobblestone")
+    part("Under_Generator", (0, 3, -53), (12, 6, 7), [0.2353, 0.2745, 0.2431], "DiamondPlate")
+    npc_clip("Generator", (0, 4, -53), (14, 8, 9))
+    part("Under_GeneratorGlow", (0, 3.5, -49.4), (8, 0.5, 0.2), [0.45, 1.0, 0.55], "Neon", tags=["ZombieLight"],
+         children=[point_light(1.4, 24, [0.45, 1.0, 0.55], enabled=False)], **DECOR)
+    for i, x in enumerate((-100, -80, -48, 46, 84), start=1):
+        ceiling_lamp("Under_Lamp%d" % i, (x, 10.8, -53), (4, 0.3, 1), i % 2 == 0, 1.0, 26)
+    ceiling_lamp("Under_Lamp6", (-20, 10.8, -53), (1, 0.3, 5), False, 1.1, 30)
+    ceiling_lamp("Under_Lamp7", (20, 10.8, -53), (1, 0.3, 5), True, 1.1, 30)
+    part("Under_Pipe1", (-71, 9.6, -45), (80, 1, 1), [0.3, 0.2, 0.16], "CorrodedMetal", **DECOR)
+    part("Under_Pipe2", (67, 9.6, -61), (73, 1, 1), [0.3, 0.2, 0.16], "CorrodedMetal", **DECOR)
+    wall_buy("M4A1_Under", "M4A1", 1200, (-20, 4.5, -28.65), "Front")
+    crate("Undercroft", (24, 1.25, -76.3), True)
+rail("Cut_North", "x", -62.3, 104, 128)
+rail("Cut_South", "x", -43.7, 104, 128)
+rail("Cut_West", "z", 103.7, -62, -44)
+
+# ==========================================================================
+# THE HILL, east of the Yard: an apron at ground level, a terrace 8 up and a
+# top 18 up, two ramps to each (so there is always another way down). The
+# power is in the signal box on the top; a jump pad beside it, to the Viaduct.
+# ==========================================================================
+T1, T2 = 8, 18
+fence("Hill_FenceNorth", "x", -90, 95, 135, windows=(103,))
+fence("Hill_FenceSouth", "x", 40, 95, 135, windows=(103,))
+window("HillNorth_1", "x", -90, 103, "Hill", -1)
+window("HillSouth_1", "x", 40, 103, "Hill", 1)
+box("Hill_Terrace", 135, 205, -90, 40, 0, T1, EARTH, "Ground")
+box("Hill_TerraceGrass", 135, 204.5, -89.5, 39.5, T1 - 0.3, T1 + 0.05, GRASS, "Grass")
+box("Hill_Top", 165, 205, -60, 10, T1, T2, EARTH, "Ground")
+box("Hill_TopGrass", 165, 204.5, -60, 10, T2 - 0.3, T2 + 0.05, GRASS, "Grass")
+ramp("HillNorth", 111, 135, -86, -72, T1, "+x", EARTH, "Ground")
+ramp("HillSouth", 111, 135, 4, 18, T1, "+x", EARTH, "Ground")
+part("Hill_Tree1", (121, 6, -8), (1.6, 12, 1.6), [0.1961, 0.1569, 0.1294], "Wood")
+part("Hill_Tree1Limb", (123.5, 10, -8), (5, 0.8, 0.8), [0.1961, 0.1569, 0.1294], "Wood", **DECOR)
+part("Hill_Sleepers", (121, 1.5, -30), (6, 3, 10), WOOD, "Wood")
+npc_clip("Sleepers", (121, 2, -30), (8, 4, 12))
+lamp_post("Hill_Lamp1", 100, -12)
+dig_spawn("Hill_1", 112, 28, "Hill")
+crate("Hill", (97.3, 1.25, 8), False)
+with level(T1):
+    fence("Hill_T1North", "x", -90, 135, 205, windows=(150,))
+    fence("Hill_T1South", "x", 40, 135, 205, windows=(150,))
+    fence("Hill_T1EastN", "z", 205, -90, -60, windows=(-76,))
+    fence("Hill_T1EastS", "z", 205, 10, 40)
+    for wname, axis, fixed, at, out in (("HillNorth_2", "x", -90, 150, -1), ("HillSouth_2", "x", 40, 150, 1),
+                                        ("HillEast_1", "z", 205, -76, 1)):
+        window(wname, axis, fixed, at, "Hill", out)
+        pocket(wname, axis, fixed, at, out, 10, thick=T1, color=EARTH, material="Ground")
+    rail("T1_1", "z", 135, -90, -86)
+    rail("T1_2", "z", 135, -72, 4)
+    rail("T1_3", "z", 135, 18, 40)
+    ramp("HillTopNorth", 172, 186, -86, -60, T2 - T1, "+z", EARTH, "Ground")
+    ramp("HillTopSouth", 172, 186, 10, 36, T2 - T1, "-z", EARTH, "Ground")
+    perk("rapidround", (163, 3.5, -25), "Left")
+    part("Hill_Tree2", (143, 7, -58), (1.8, 14, 1.8), [0.1961, 0.1569, 0.1294], "Wood")
+    part("Hill_Tree2Limb", (143, 11, -55), (0.8, 0.8, 6), [0.1961, 0.1569, 0.1294], "Wood", **DECOR)
+    part("Hill_Rock", (150, 2, 0), (8, 4, 6), [0.3529, 0.3529, 0.3333], "Slate")
+    npc_clip("HillRock", (150, 3, 0), (10, 6, 8))
+    lamp_post("Hill_Lamp2", 145, -32)
+    dig_spawn("Hill_2", 146, 24, "Hill")
+with level(T2):
+    fence("Hill_T2East", "z", 205, -60, 10, windows=(-5,))
+    window("HillEast_2", "z", 205, -5, "Hill", 1)
+    pocket("HillEast_2", "z", 205, -5, 1, 10, thick=T2, color=EARTH, material="Ground")
+    rail("T2_West", "z", 165, -60, 10)
+    rail("T2_N1", "x", -60, 165, 172)
+    rail("T2_N2", "x", -60, 186, 204.5)
+    rail("T2_S1", "x", 10, 165, 172)
+    rail("T2_S2", "x", 10, 186, 204.5)
+    # The signal box: the power switch on its west face.
+    part("Hill_SignalBox", (196, 4.5, -40), (10, 9, 8), [0.2902, 0.2627, 0.2235], "WoodPlanks")
+    part("Hill_SignalBoxRoof", (196, 9.25, -40), (11, 0.5, 9), [0.1765, 0.1608, 0.1412], "Metal")
+    # Clear of the power switch on its west face (x 190.4-191).
+    npc_clip("SignalBox", (196.5, 4.5, -40), (11, 9, 10))
+    part("PowerSwitch", (190.7, 4, -40), (0.6, 3, 2), [0.902, 0.7451, 0.1569], "SmoothPlastic", tags=["ZombiePower"],
+         children=[sign("Left", "POWER", 30, (0.1, 0.1, 0.1))])
+    part("Hill_Mast", (199, 19, -52), (1.2, 38, 1.2), POLE, "Metal")
+    part("Hill_MastLight", (199, 38.5, -52), (1.2, 1.2, 1.2), [1, 0.15, 0.1], "Neon", tags=["LightGlare"],
+         children=[point_light(2, 40, [1, 0.2, 0.15])], CanCollide=False, CastShadow=False)
+    lamp_post("Hill_Lamp3", 170, -50)
+    jump_pad("Hill_Viaduct", (171, T2, 4), (66, 26, -159), "Viaduct", "VIADUCT", rise=16, time=2.6)
+
+# ==========================================================================
+# ==== WHERE ONLY A JUMP PAD GOES ==========================================
+# ==========================================================================
+# THE ROOFTOPS: the Platform's and the Gatehouse's (13 up, one into the
+# other), the Roundhouse's (17 up, a ramp from each). Low walls round the
+# edge, and nobody jumps off them.
+# ==========================================================================
+ROOF, HALL = 13, 17
+EDGE = [0.2902, 0.2824, 0.2667]
+with level(ROOF):
+    high_window("RoofWest", "z", -90, -45, "Rooftops", -1, posts=12)
+    high_window("RoofNorth", "x", -70, -60, "Rooftops", -1, posts=12)
+    high_window("RoofSouth", "x", 20, 0, "Rooftops", 1, posts=12)
+    for name, axis, fixed, a0, a1 in (
+        ("PlatW1", "z", -90, -70, -52.5), ("PlatW2", "z", -90, -34.5, 10), ("PlatN1", "x", -70, -90, -67.5),
+        ("PlatN2", "x", -70, -49.5, -30.5), ("PlatS", "x", 10, -90, -30), ("GateW", "z", -30, 10, 20),
+        ("GateS1", "x", 20, -30, -7.5), ("GateS2", "x", 20, 10.5, 30), ("GateE", "z", 30, -19.5, 20),
+    ):
+        wall("RoofEdge_" + name, axis, fixed, a0, a1, 3, [], EDGE, "Concrete")
+    ramp("RoofPlatform", -42.5, -30.5, -62, -50, HALL - ROOF, "+x", METAL, "DiamondPlate")
+    ramp("RoofGate", -6, 6, -19.5, -7.5, HALL - ROOF, "-z", METAL, "DiamondPlate")
+    part("Roof_Vent1", (-62, 1.75, -28), (8, 3.5, 6), METAL, "Metal")
+    npc_clip("RoofVent1", (-62, 2, -28), (10, 5, 8))
+    part("Roof_Vent2", (-16, 1.75, 4), (6, 3.5, 6), METAL, "Metal")
+    npc_clip("RoofVent2", (-16, 2, 4), (8, 5, 8))
+    part("Roof_Hut", (-38, 4.5, -8), (9, 9, 10), BRICK, "Brick")
+    npc_clip("RoofHut", (-38, 4.5, -8), (11, 9, 12))
+    wall_buy("M14", "M-14", 1200, (-42.65, 4.5, -8), "Left", label="M14")
+    crate("Rooftops", (-88.3, 1.25, -62), False)
+    lamp_post("Roof_Lamp1", -46, -66)
+    lamp_post("Roof_Lamp2", 26, -14)
+    jump_pad("Rooftops_Tipple", (-84, ROOF, 4), (-127, 14, -14), "Tipple", "TIPPLE", time=1.6)
+    jump_pad("Rooftops_Yard", (25, ROOF, 15), (45, 0, -9), "Yard", "YARD", time=1.6)
+with level(HALL):
+    for name, axis, fixed, a0, a1 in (("HallN", "x", -90, -30, 30), ("HallE", "z", 30, -90, -20),
+                                      ("HallW", "z", -30, -90, -70)):
+        wall("RoofEdge_" + name, axis, fixed, a0, a1, 3, [], EDGE, "Concrete")
+    part("Roof_Tank", (0, 5, -46), (12, 10, 12), WOOD, "WoodPlanks")
+    npc_clip("RoofTank", (0, 5, -46), (14, 10, 14))
+    part("Roof_Skylight1", (-16, 0.3, -60), (8, 0.6, 14), [0.6, 0.75, 0.85], "Glass", Transparency=0.35)
+    part("Roof_Skylight2", (16, 0.3, -44), (8, 0.6, 14), [0.6, 0.75, 0.85], "Glass", Transparency=0.35)
+    lamp_post("Roof_Lamp3", 26, -86)
+
+# ==========================================================================
+# THE VIADUCT: a railway bridge over the lake, 26 up, both ends fallen in.
+# A boxcar left on it to run round; the dead come at you from both ends.
+# ==========================================================================
+DECK = 26
+box("Viaduct_Deck", -110, 110, -168, -150, DECK - 2, DECK, BRIDGE, "Concrete")
+for i, x in enumerate((-105, -85, -30, 30, 85, 105), start=1):
+    box("Viaduct_Pier%d" % i, x - 2.5, x + 2.5, -165, -153, 0, DECK - 2, BRICK, "Brick")
+for i, (x0, x1, z) in enumerate(((-27.5, 27.5, -165), (-27.5, 27.5, -153), (-82.5, -32.5, -165), (32.5, 82.5, -153)), start=1):
+    box("Viaduct_Girder%d" % i, x0, x1, z - 0.5, z + 0.5, DECK - 4, DECK - 2, METAL, "CorrodedMetal")
+with level(DECK):
+    wall("Viaduct_EdgeN", "x", -168, -110, 110, 3, [], BRICK, "Brick")
+    wall("Viaduct_EdgeS", "x", -150, -110, 110, 3, [], BRICK, "Brick")
+    for side, x, out in (("West", -80, -1), ("East", 80, 1)):
+        wall("Viaduct_Block" + side, "z", x, -168, -150, 10, [(-159, WIN_W, WIN_TOP, WIN_SILL)], FENCE, "CorrodedMetal")
+        window("Viaduct" + side, "z", x, -159, "Viaduct", out)
+        pocket("Viaduct" + side, "z", x, -159, out, 10, lo=8.5, hi=8.5, color=FENCE, material="CorrodedMetal", floor=False)
+    for i, z in enumerate((-161.2, -156.8), start=1):
+        part("Viaduct_Track%d" % i, (0, 0.08, z), (158, 0.12, 0.4), [0.45, 0.42, 0.38], "Metal", **DECOR)
+    part("Viaduct_Boxcar", (-34, 4.5, -159), (26, 9, 5), [0.4196, 0.2, 0.149], "Metal")
+    npc_clip("ViaductBoxcar", (-34, 4.5, -159), (28, 9, 6))
+    part("Viaduct_Flatcar", (32, 1, -159), (18, 2, 5), [0.3, 0.2, 0.16], "CorrodedMetal")
+    npc_clip("ViaductFlatcar", (32, 2, -159), (20, 4, 6))
+    perk("thirdhand", (0, 3.5, -165.8), "Back")
+    wall_buy("RPG7", "RPG-7", 4000, (-34, 4.5, -156.35), "Back")
+    crate("Viaduct", (77.5, 1.25, -166), True)
+    lamp_post("Viaduct_Lamp1", -12, -151.6)
+    lamp_post("Viaduct_Lamp2", 50, -166.4)
+    lamp_post("Viaduct_Lamp3", -60, -166.4)
+    jump_pad("Viaduct_Rooftops", (14, DECK, -153.6), (-12, HALL, -80), "Rooftops", "ROOFTOPS", time=1.8)
+    jump_pad("Viaduct_Lake", (-76, DECK, -153.6), (-56, 0, -112), "Lake", "LAKE", time=1.6)
+
+# ==========================================================================
+# THE COAL TIPPLE: a loading house on legs over the coal pit, 14 up (26 from
+# the pit's floor), its hopper in the middle, a balcony east.
+# ==========================================================================
+LOFT = 14
+with level(LOFT):
+    box("Tipple_Deck", -178, -122, -45, -5, -1, 0, [0.2902, 0.2235, 0.1686], "WoodPlanks")
+    box("Tipple_Roof", -179, -133, -46, -4, 12, 13, [0.2, 0.18, 0.17], "CorrodedMetal")
+    wall("Tipple_West", "z", -178, -45, -5, 12, [(-25, WIN_W, WIN_TOP, WIN_SILL)], WOOD, "WoodPlanks")
+    wall("Tipple_North", "x", -45, -178, -134, 12, [(-156, WIN_W, WIN_TOP, WIN_SILL)], WOOD, "WoodPlanks")
+    wall("Tipple_South", "x", -5, -178, -134, 12, [(-156, WIN_W, WIN_TOP, WIN_SILL)], WOOD, "WoodPlanks")
+    wall("Tipple_Front", "z", -134, -45, -5, 12, [(-36, 9, 9), (-14, 9, 9)], WOOD, "WoodPlanks")
+    for wname, axis, fixed, at, out, posts in (("TippleWest", "z", -178, -25, -1, 13), ("TippleNorth", "x", -45, -156, -1, 25),
+                                               ("TippleSouth", "x", -5, -156, 1, 25)):
+        window(wname, axis, fixed, at, "Tipple", out)
+        pocket(wname, axis, fixed, at, out, 9.5, color=FENCE, material="CorrodedMetal")
+        for i, along in enumerate((at - 6, at + 9), start=1):
+            d = fixed + out * 19.5
+            pos = (along, -1 - posts / 2, d) if axis == "x" else (d, -1 - posts / 2, along)
+            part("Post_%s_%d" % (wname, i), pos, (1, posts, 1), POLE, "Metal")
+    wall("Tipple_BalconyN", "x", -45, -134, -122, 3, [], WOOD, "WoodPlanks")
+    wall("Tipple_BalconyS", "x", -5, -134, -122, 3, [], WOOD, "WoodPlanks")
+    wall("Tipple_BalconyE", "z", -122, -45, -5, 3, [], WOOD, "WoodPlanks")
+    part("Tipple_Hopper", (-156, 5, -25), (14, 10, 12), [0.3, 0.2, 0.16], "CorrodedMetal")
+    npc_clip("Hopper", (-156, 5, -25), (16, 10, 14))
+    part("Tipple_HopperCoal", (-156, 10.2, -25), (12, 0.6, 10), COAL, "Slate")
+    wall_buy("Trench", "M1897_Trench_Gun", 1500, (-134.65, 4.5, -25), "Left", label="Trench Gun")
+    crate("Tipple", (-175.9, 1.25, -38), False)
+    ceiling_lamp("Tipple_Lamp1", (-168, 11.7, -25), (1.2, 0.3, 6), False, 1.2, 28)
+    ceiling_lamp("Tipple_Lamp2", (-142, 11.7, -25), (1.2, 0.3, 6), True, 1.4, 30)
+    jump_pad("Tipple_Coalyard", (-173, LOFT, -10), (-101, 0, 8), "Coalyard", "COALYARD", time=1.8)
+    jump_pad("Tipple_Rooftops", (-139, LOFT, -8.6), (-56, ROOF, -44), "Rooftops", "ROOFTOPS", time=1.8)
+
+# ==========================================================================
+# WHERE PLAYERS STOP: over the fences, nobody jumps or climbs out; off the
+# roofs, nobody jumps down.
+# ==========================================================================
 bounds("Yard", 30, 95, -70, 10)
-bounds("Lake", -40, 40, -150, -90)
+bounds("Coal", -190, -90, -80, 30)
+bounds("Hill", 95, 205, -90, 40)
+# (Round the Lake, but under the Viaduct, which goes on past it.)
+for side, x in (("West", -70), ("East", 70)):
+    clip_wall("LakeBounds_%s1" % side, "z", x, -205, -168, 10, 60)
+    clip_wall("LakeBounds_%s2" % side, "z", x, -168, -150, 9, DECK - 2)
+    clip_wall("LakeBounds_%s3" % side, "z", x, -150, -90, 10, 60)
+clip_wall("LakeBounds_North", "x", -205, -70, 70, 10, 60)
+clip_wall("LakeBounds_South", "x", -90, -70, 70, 10, 60)
+player_clip("LakeBounds_Lid", (0, 60.5, -147.5), (141, 1, 116))
+for name, axis, fixed, a0, a1 in (("ViaductN", "x", -168, -80, 80), ("ViaductS", "x", -150, -80, 80),
+                                  ("ViaductW", "z", -80, -168, -150), ("ViaductE", "z", 80, -168, -150)):
+    clip_wall("Edge_" + name, axis, fixed, a0, a1, DECK + 3, 60)
+for name, axis, fixed, a0, a1 in (
+    ("PlatN", "x", -70, -90, -30), ("PlatS", "x", 10, -90, -30), ("GateW", "z", -30, 10, 20),
+    ("GateS", "x", 20, -30, 30), ("GateE", "z", 30, -20, 20), ("HallE", "z", 30, -90, -20), ("HallW", "z", -30, -90, -70),
+):
+    clip_wall("Edge_" + name, axis, fixed, a0, a1, ROOF + 3, 60)
+for name, axis, fixed, a0, a1 in (("TippleN", "x", -45, -134, -122), ("TippleS", "x", -5, -134, -122),
+                                  ("TippleE", "z", -122, -45, -5)):
+    clip_wall("Edge_" + name, axis, fixed, a0, a1, LOFT + 3, 60)
 
 # ==========================================================================
 # THE EASTER EGG, "The Night Shift" (see docs/ZOMBIES.md)
@@ -548,31 +1019,44 @@ part("EggLocker", (24, 3.5, -18.6), (3, 7, 1.6), [0.3529, 0.3922, 0.4314], "Meta
             "Hint": "The foreman's locker swings open in the gatehouse."})
 
 # ==========================================================================
-# THE BONUS ROOM, off the map: where the teleporter sends you
+# THE TELEPORTER'S ROOM, off the map: where the teleporter sends you, and the
+# only UPGRADER there is.
 # ==========================================================================
 BONUS_WALL = [0.1412, 0.1569, 0.2039]
-part("Bonus_Floor", (300, -0.45, -40), (28, 1, 28), [0.1569, 0.1725, 0.2196], "DiamondPlate")
-part("Bonus_Roof", (300, 12.5, -40), (30, 1, 30), [0.1176, 0.1255, 0.1569], "Concrete", CastShadow=False)
-part("Bonus_WallN", (300, 6, -54.5), (30, 12, 1), BONUS_WALL, "Concrete")
-part("Bonus_WallS", (300, 6, -25.5), (30, 12, 1), BONUS_WALL, "Concrete")
-part("Bonus_WallW", (285.5, 6, -40), (1, 12, 28), BONUS_WALL, "Concrete")
-part("Bonus_WallE", (314.5, 6, -40), (1, 12, 28), BONUS_WALL, "Concrete")
-part("Bonus_Strip1", (286.1, 6, -40), (0.2, 0.4, 26), TELE_BLUE, "Neon", CanCollide=False, CanQuery=False,
-     CastShadow=False)
-part("Bonus_Strip2", (313.9, 6, -40), (0.2, 0.4, 26), TELE_BLUE, "Neon", CanCollide=False, CanQuery=False,
-     CastShadow=False)
-part("Bonus_Lamp", (300, 11.8, -40), (4, 0.3, 4), [0.7843, 0.902, 1.0], "SmoothPlastic",
-     children=[point_light(2, 32, [0.7, 0.85, 1.0])], CanCollide=False, CastShadow=False)
-part("TeleportDest_Depot", (300, 0.25, -34), (6, 0.4, 6), TELE_BLUE, "Neon", tags=["ZombieTeleportDest"],
-     attrs={"Teleporter": "Depot"}, CanCollide=False, CastShadow=False)
-part("TeleportCamera_Depot", (289, 8, -51), (1, 1, 2), [1.0, 0.8392, 0.3529], "Neon",
-     tags=["ZombieTeleportCamera"], attrs={"Teleporter": "Depot"},
-     ori=[[-0.83957, 0.15434, -0.52087], [0.0, 0.95879, 0.28411], [0.54325, 0.23853, -0.80497]],
+box("Bonus_Floor", 440, 480, -60, -20, -1, 0.05, [0.1569, 0.1725, 0.2196], "DiamondPlate")
+box("Bonus_Roof", 439, 481, -61, -19, 14, 15, [0.1176, 0.1255, 0.1569], "Concrete", CastShadow=False)
+wall("Bonus_WallN", "x", -60, 440, 480, 14, [], BONUS_WALL, "Concrete")
+wall("Bonus_WallS", "x", -20, 440, 480, 14, [], BONUS_WALL, "Concrete")
+wall("Bonus_WallW", "z", 440, -60, -20, 14, [], BONUS_WALL, "Concrete")
+wall("Bonus_WallE", "z", 480, -60, -20, 14, [], BONUS_WALL, "Concrete")
+for i, (x, z, along_x) in enumerate(((440.6, -40, False), (479.4, -40, False), (460, -20.6, True)), start=1):
+    for j, y in enumerate((3, 6, 9), start=1):
+        part("Bonus_Strip%d_%d" % (i, j), (x, y, z), (38, 0.3, 0.2) if along_x else (0.2, 0.3, 38), TELE_BLUE, "Neon",
+             CanCollide=False, CanQuery=False, CastShadow=False)
+# The dais the Upgrader stands on, coils either side of it.
+box("Bonus_Dais", 450, 470, -59.5, -51, 0, 0.6, [0.2353, 0.251, 0.3137], "DiamondPlate")
+for i, x in enumerate((448, 472), start=1):
+    part("Bonus_Coil%d" % i, (x, 5, -56), (3, 10, 3), [0.3098, 0.349, 0.4314], "Metal")
+    for j, y in enumerate((2, 4.5, 7), start=1):
+        part("Bonus_Coil%dRing%d" % (i, j), (x, y, -56), (3.8, 0.5, 3.8), TELE_BLUE, "Neon", CanCollide=False, CanQuery=False, CastShadow=False)
+    part("Bonus_Coil%dTip" % i, (x, 11, -56), (2, 2, 2), [0.8, 0.95, 1.0], "Neon", tags=["LightGlare"],
+         children=[point_light(1.6, 26, [0.55, 0.8, 1.0])], CanCollide=False, CanQuery=False, CastShadow=False)
+# The gun slides in from the room (south) and back out, lying across the
+# way it moves (GunIn -> GunInside, GunInside -> GunOut).
+part("Upgrader", (460, 3.1, -56), (3, 5, 3), [0.2353, 0.251, 0.3137], "DiamondPlate", tags=["ZombieUpgrader"],
+     attrs={"Cost": 5000, "Power": True},
+     children=[attachment("GunIn", (0, 0.4, 2.4)), attachment("GunInside", (0, 0.4, 0)), attachment("GunOut", (0, 0.4, 2.1))])
+part("Bonus_Sign", (460, 9, -59.3), (14, 2.6, 0.3), [0.0784, 0.0941, 0.1373], "SmoothPlastic",
+     children=[sign("Back", "UPGRADER", 40, (0.6, 0.88, 1.0))], CanCollide=False, CastShadow=False)
+for i, x in enumerate((451, 469), start=1):
+    ceiling_lamp("Bonus_Lamp%d" % i, (x, 13.7, -36), (5, 0.3, 5), False, 1.8, 34)
+for i, x in enumerate((453, 467), start=1):
+    part("TeleportDest_Depot%d" % i, (x, 0.25, -31), (6, 0.4, 6), TELE_BLUE, "Neon", tags=["ZombieTeleportDest"],
+         attrs={"Teleporter": "Depot"}, CanCollide=False, CastShadow=False)
+part("TeleportCamera_Depot", (443, 10, -23), (1, 1, 2), [1.0, 0.8392, 0.3529], "Neon",
+     tags=["ZombieTeleportCamera"], attrs={"Teleporter": "Depot"}, ori=look_at((443, 10, -23), (461, 3, -52)),
      CanCollide=False, CanQuery=False, CanTouch=False, Transparency=1, CastShadow=False)
 
-# ==========================================================================
-# THE REGION: night lighting for the whole map
-# ==========================================================================
 # ==========================================================================
 # THE SHIELD: three parts round the map (Craftables: shield), built at the
 # Gatehouse's workbench. Each part spot is an invisible marker: the game
@@ -596,16 +1080,8 @@ craft_part("Bottom_Hall", "bottom", (17.4, 3.2, -86))
 craft_part("Bottom_Lake", "bottom", (-28, 1.7, -140))
 
 # ==========================================================================
-# A JUMP PAD in the Yard (GlacierModules/JumpPads): from by the start's door
-# up over the container to the signal box end, for players and zombies
-# alike. Its Landing and Curve attachments shape the flight (Dev Tools'
-# debug view, Jump pads, draws it).
+# THE REGION: night lighting for the whole map
 # ==========================================================================
-part("JumpPad_Yard", (62, 0.25, 2), (6, 0.5, 6), [0.3176, 0.7529, 1.0], "Neon", tags=["JumpPad"],
-     attrs={"Who": "Both", "Time": 1.6, "Charge": 0, "ActiveFor": 0, "Cooldown": 0.5},
-     children=[attachment("Curve1", (2, 30, -12)), attachment("Curve2", (6, 30, -40)),
-               attachment("Landing", (4, 0.35, -58))])
-
 region = {
     "name": "Depot", "className": "Configuration",
     "properties": {"Tags": {"Tags": ["GlacierRegion"]}},
@@ -616,7 +1092,7 @@ region = {
         "Lighting_OutdoorAmbient": {"Color3": [0.1804, 0.1882, 0.2353]},
         "Lighting_ExposureCompensation": 0.1,
         "Lighting_FogColor": {"Color3": [0.0549, 0.0627, 0.0784]},
-        "Lighting_FogStart": 25, "Lighting_FogEnd": 230,
+        "Lighting_FogStart": 25, "Lighting_FogEnd": 260,
         "Ambience_Loop": "", "Ambience_OneShots": "",
     },
 }

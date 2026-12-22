@@ -6,6 +6,7 @@
 -- pad's rest. NPCs are thrown from here (the NPC server's API.Fly). A pad
 -- with a Charge counts down while someone (who it throws) stands on it,
 -- then is live for ActiveFor seconds, then rests for Cooldown.
+-- Each pad that throws NPCs is a way on their routes too (syncLink).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -59,11 +60,53 @@ local function sound(pad)
 	end
 end
 
+-- THE WAY OVER IT for NPCs' routes: a one-way PathfindingLink from the top
+-- of the pad to its Landing, while it throws NPCs and has somewhere to land.
+-- Looked at again now and then (a pad resized, its Who changed).
+local function syncLink(pad)
+	local link, from = pad:FindFirstChild("JumpPadLink"), pad:FindFirstChild("JumpPadLinkFrom")
+	local land = pad:FindFirstChild("Landing")
+	if not (JumpPads.Allows(pad, "npc") and land and land:IsA("Attachment") and pad:IsDescendantOf(workspace)) then
+		if link then link:Destroy() end
+		if from then from:Destroy() end
+		return
+	end
+	if not from then
+		from = Instance.new("Attachment")
+		from.Name = "JumpPadLinkFrom"
+		from.Archivable = false
+		from.Parent = pad
+	end
+	-- (Passing by, they walk round it rather than over: NPCServer's cost for
+	-- this. The pad itself is a way only for one that wants to be thrown.)
+	if not pad:FindFirstChildOfClass("PathfindingModifier") then
+		local over = Instance.new("PathfindingModifier")
+		over.Label = "JumpPadTop"
+		over.Archivable = false
+		over.Parent = pad
+	end
+	local top = Vector3.new(0, pad.Size.Y / 2, 0)
+	if from.Position ~= top then from.Position = top end
+	if not link then
+		link = Instance.new("PathfindingLink")
+		link.Name = "JumpPadLink"
+		link.Archivable = false
+		link.IsBidirectional = false
+		link.Label = JumpPads.LINK
+		link.Attachment0, link.Attachment1 = from, land
+		link.Parent = pad
+	elseif link.Attachment0 ~= from or link.Attachment1 ~= land then
+		link.Attachment0, link.Attachment1 = from, land
+	end
+end
+
 local function arrived(pad)
 	if not pad:IsA("BasePart") or pads[pad] then return end
 	local st = {}
 	pads[pad] = st
 	setState(pad, st, "ready", nil)
+	local ok, err = pcall(syncLink, pad)
+	if not ok then warn("[JumpPads] " .. pad:GetFullName() .. " (its link): " .. tostring(err)) end
 end
 
 for _, pad in ipairs(CollectionService:GetTagged(JumpPads.TAG)) do task.defer(arrived, pad) end
@@ -186,6 +229,10 @@ task.spawn(function()
 			if not pad.Parent then
 				pads[pad] = nil
 			elseif pad:IsDescendantOf(workspace) then
+				if t >= (st.linkAt or 0) then
+					st.linkAt = t + 2
+					pcall(syncLink, pad)
+				end
 				local ok, err = pcall(stepPad, pad, st, t)
 				if not ok then warn("[JumpPads] " .. pad:GetFullName() .. ": " .. tostring(err)) end
 			end

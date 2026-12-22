@@ -26,8 +26,16 @@
 --   Cooldown   seconds it rests after it has thrown (0: never rests). An
 --              at-once pad rests after each throw.
 --   LaunchSound  a sound asset id for the throw (the jump_pad sound key).
+--   Opens      a game mode's: what area this pad lands you in, when only
+--              pads go there (Zombies: that zone comes alive once someone
+--              has landed in it; several, by commas).
 -- Children named JumpPadFX (a ParticleEmitter, Beam, light, Sound) are
 -- switched on while it charges and while it is live.
+--
+-- NPCs PLAN ROUTES OVER IT: the server gives a pad that throws NPCs a
+-- PathfindingLink from its top to its Landing, labelled JumpPads.LINK, so
+-- somewhere only a pad reaches is somewhere they can go -- they walk onto
+-- the pad, wait to be thrown, and carry on from where they land.
 --
 -- The server publishes JumpPadState on the pad: "ready" (an at-once pad,
 -- or a charge pad waiting for someone), "charging", "active", "resting";
@@ -38,6 +46,7 @@ local JumpPads = {}
 
 JumpPads.TAG = "JumpPad"
 JumpPads.FX = "JumpPadFX"
+JumpPads.LINK = "JumpPad"   -- its PathfindingLink's label (NPCServer)
 
 -- Someone this far over the top of the pad is on it (their feet).
 JumpPads.ABOVE = 3.5

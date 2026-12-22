@@ -131,7 +131,7 @@ end
 -- Back to waiting for a gun.
 function Upgrader:clear(mc)
 	mc.token += 1
-	mc.busy, mc.owner, mc.target, mc.slot = false, nil, nil, nil
+	mc.busy, mc.owner, mc.target, mc.slot, mc.pending = false, nil, nil, nil, nil
 	self:show(mc, "")
 end
 
@@ -285,6 +285,36 @@ function Upgrader:Work(mc, class, done)
 	return true, target
 end
 
+-- An upgraded gun into its owner's hands: its own slot when that is still
+-- empty, else where a bought gun goes. Whether they got it.
+function Upgrader:give(plr, target, slot, at)
+	local env, G = self.env, self.env.G
+	local okS, inSlot = pcall(G.GetSlot, plr, slot)
+	local free = slot ~= nil and okS and inSlot == nil
+	if not env.giveGun(plr, target, { slot = free and slot or nil, upgraded = true }) then
+		env.deny(plr, "Your gun couldn't be handed back", at)
+		return false
+	end
+	env.sound("door_unlock", at)
+	local s = env.ItemRegistry.Stats(target)
+	env.event(plr, "bought", s and s.name or target)
+	if env.voice then env.voice(plr, "upgrade") end
+	return true
+end
+
+-- THEY ARE BEING TAKEN AWAY from it (the teleporter, sending them back):
+-- a gun of theirs in a machine, done or not, is in their hands at once --
+-- paid for, and no way back to it.
+function Upgrader:HandBack(plr)
+	for _, mc in ipairs(self.machines) do
+		local own = mc.pending
+		if own and own.plr == plr then
+			self:clear(mc)
+			self:give(plr, own.target, own.slot, centreOf(mc.inst))
+		end
+	end
+end
+
 -- +use. True when it was an upgrader's, so the mode looks no further.
 function Upgrader:OnUsed(plr, inst)
 	local mc = nil
@@ -302,18 +332,7 @@ function Upgrader:OnUsed(plr, inst)
 		end
 		local target, slot = mc.target, mc.slot
 		self:clear(mc)
-		-- Back in its slot when that is still empty, else where a bought gun goes.
-		local okS, inSlot = pcall(G.GetSlot, plr, slot)
-		local free = slot ~= nil and okS and inSlot == nil
-		local ok = env.giveGun(plr, target, { slot = free and slot or nil, upgraded = true })
-		if ok then
-			env.sound("door_unlock", at)
-			local s = env.ItemRegistry.Stats(target)
-			env.event(plr, "bought", s and s.name or target)
-			if env.voice then env.voice(plr, "upgrade") end
-		else
-			env.deny(plr, "Your gun couldn't be handed back", at)
-		end
+		self:give(plr, target, slot, at)
 		return true
 	end
 	if mc.busy then
@@ -348,6 +367,7 @@ function Upgrader:OnUsed(plr, inst)
 	pcall(G.ClearSlot, plr, slot)
 	pcall(G.PushInventory, plr)
 	env.event(plr, "note", "Upgrading...")
+	mc.pending = { plr = plr, target = target, slot = slot }
 	self:run(mc, item.class, target, function(token)
 		if not plr.Parent then return self:clear(mc) end
 		mc.owner, mc.target, mc.slot = plr, target, slot

@@ -633,13 +633,18 @@ studs over the higher end.
 - `ActiveFor` (0): once charged, seconds it throws anyone who steps on (0:
   only those on it when it went).
 - `Cooldown` (0): seconds it rests after throwing.
+- `Opens`: for a game mode, the area it lands you in, when only pads go
+  there. In Zombies that zone comes alive once someone lands in it.
 - `LaunchSound`: an asset id for the throw (the `jump_pad` sound key
   otherwise). Children named `JumpPadFX` (particles, a beam, a light, a
   sound) switch on while it charges and is live.
 
 A player is thrown from their own screen (`Player/JumpPadRide`, in
 `Player/Physics`); an NPC by the server (`JumpPadServer`, the NPC
-server's `API.Fly`), landing and finding its way from there. The server
+server's `API.Fly`), landing and finding its way from there. **NPCs plan
+routes over pads**: each one that throws NPCs gets a one-way PathfindingLink
+to its Landing, so they walk onto it, wait to be thrown and carry on, and
+somewhere only a pad reaches is somewhere they can follow you. The server
 runs each pad's state (`JumpPadState`: ready, charging, active, resting,
 until `JumpPadUntil`).
 

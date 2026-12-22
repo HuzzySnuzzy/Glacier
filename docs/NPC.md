@@ -441,7 +441,10 @@ target it searches where they were last seen for `memory` seconds.
   it cuts corners like a person instead of touching every point.
 - **Re-routing.** When something moves into the route (`Path.Blocked`), or the
   target has moved far from the route's end, it routes again.
-- **Links.** A PathfindingLink labelled `Jump` is jumped. Any other label (a
+- **Links.** A PathfindingLink labelled `Jump` is jumped. One labelled
+  `JumpPad` is a jump pad's (the server makes them, README's Jump pads): it
+  stands on the pad until it is thrown, then goes on from where it lands.
+  Passing by, it walks round a pad rather than over it. Any other label (a
   ladder, a vault, a drop) is climbed or glided along to its far end. Place
   them in a map to teach NPCs a shortcut.
 - **Unsticking**, in stages: a hop, then a fresh route, then a step aside.

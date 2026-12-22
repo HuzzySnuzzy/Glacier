@@ -34,6 +34,12 @@
 -- up, as in a trap. Back at the spawn, the same for ShelterTime seconds,
 -- to find your feet.
 --
+-- THE SOLDIERS use it too, by the same rules (StartLink, Link, Go, and
+-- OnUsed is a player doing the same): one standing on the pad goes with
+-- everyone else, sheltered as they are -- to an upgrade machine that only a
+-- teleporter leads to (the mode's bot.trip). Away(who) says which pad
+-- someone is away by.
+--
 -- The pad's attributes: Teleporter, Cost (0: free), Power (true), LinkTime
 -- (30), Warmup (3), Radius (6), SceneTime (2.5), Duration (25), Cooldown
 -- (60), ShelterTime (3), Reward ("" or "powerup"), Relink (true: each trip
@@ -115,13 +121,17 @@ end
 -- env: G, tagged, useable, sound, deny, spend, event, eventAll, note, now,
 --      power() -> bool, hasPower() -> bool, players() (on their feet),
 --      positionOf(plr), dropPowerup(pos), zombies() -> { model },
---      zombieAt(model) -> Vector3?, botsUp() -> number (soldiers on their feet)
+--      zombieAt(model) -> Vector3?, soldiers() -> { { model, pos } } (those
+--      on their feet), spawnFor(who) -> CFrame? (where they come back to),
+--      leaving(plr) (about to be sent back: what the machine there has of
+--      theirs)
 function Teleporter.new(map, env)
 	local self = setmetatable({
 		env = env, pads = {}, mainframes = {},
 		inside = {},   -- [plr] = true: sheltered now
 		spared = {},   -- [zombie] = { [plr] = true }: told to leave them be
 		guarded = {},  -- [plr] = until: back at the spawn, still sheltered
+		away = {},     -- [plr or soldier] = the pad they went by, until they're back
 	}, Teleporter)
 	local by = {}
 	local function list(tag)
@@ -206,19 +216,51 @@ function Teleporter:Refresh()
 	end
 end
 
--- Everyone on their feet within the pad's radius.
+local function isPlayer(who) return typeof(who) == "Instance" and who:IsA("Player") end
+
+-- Everyone on their feet within the pad's radius: players, then soldiers.
 function Teleporter:onPad(p)
 	local env = self.env
 	local at = centreOf(p.inst)
 	local out = {}
-	for _, plr in ipairs(env.players()) do
-		local pos = env.positionOf(plr)
+	local function add(who, pos)
 		if pos and Vector3.new(pos.X - at.X, 0, pos.Z - at.Z).Magnitude <= p.radius
 			and math.abs(pos.Y - at.Y) < 8 then
-			table.insert(out, plr)
+			table.insert(out, who)
 		end
 	end
+	for _, plr in ipairs(env.players()) do add(plr, env.positionOf(plr)) end
+	for _, s in ipairs(env.soldiers and env.soldiers() or {}) do add(s.model, s.pos) end
 	return out
+end
+
+-- The pad someone is away by (there, not back yet), or nil.
+function Teleporter:Away(who)
+	return self.away[who]
+end
+
+-- Seconds until a pad that is warming up goes, or nil.
+function Teleporter:Warming(p)
+	if not (p.busy and p.goesAt) then return nil end
+	local left = p.goesAt - self.env.now()
+	return left > 0 and left or nil
+end
+
+-- Put down at `cf`, a soldier or a player (the middle of a body is 3 up).
+local function moveTo(G, who, cf)
+	if isPlayer(who) then
+		pcall(G.Move, who, cf)
+	else
+		pcall(G.TeleportNPC, who, cf.Position - Vector3.new(0, 2.5, 0))
+	end
+end
+
+-- The i-th of several arriving at one place: the first on it, the rest
+-- round it, so nobody arrives inside anybody.
+local function spread(cf, i)
+	if i <= 1 then return cf end
+	local a = (i - 2) * 2.4
+	return cf + Vector3.new(math.cos(a) * 3, 0, math.sin(a) * 3)
 end
 
 -- The scene's camera: the camera part, else looking down on `at`.
@@ -237,31 +279,35 @@ function Teleporter:send(p, by)
 	p.busy = true
 	-- Sheltered on the pad until they go (Guard).
 	p.shieldUntil = env.now() + p.warmup + 0.5
+	p.goesAt = env.now() + p.warmup
 	self:Refresh()
 	env.sound("power_switch", at)
 	env.eventAll("note", "The teleporter is warming up -- stand on the pad")
 	later(env, p.warmup, function()
 		if not still() then return end
 		local going = self:onPad(p)
-		p.shieldUntil = nil
+		p.shieldUntil, p.goesAt = nil, nil
 		if #going == 0 or #p.dests == 0 then
 			p.busy = false
 			p.restUntil = env.now() + math.min(p.cooldown, 10)
 			self:Refresh()
-			if by and by.Parent then env.deny(by, "Nobody was on the pad", at) end
+			if isPlayer(by) and by.Parent then env.deny(by, "Nobody was on the pad", at) end
 			return
 		end
 		env.sound("power_up", at)
 		-- SPENT: the link goes with the trip (Relink) -- link it again
 		-- before the next (the rest, Cooldown, still holds after).
-		if p.relink and #p.mainframes > 0 then p.linked = false end
+		if p.relink and #p.mainframes > 0 then p.linked, p.linkedBy = false, nil end
 		-- The scene: everyone going sees it, moved while the white is up.
 		local cam = sceneOf(p, at)
-		for i, plr in ipairs(going) do
-			env.event(plr, "cutscene", cam, p.scene)
+		for i, who in ipairs(going) do
+			if isPlayer(who) then env.event(who, "cutscene", cam, p.scene) end
 			local dest = p.dests[((i - 1) % #p.dests) + 1]
+			local turn = math.floor((i - 1) / #p.dests) + 1   -- which one it is on that dest
 			later(env, 0.15, function()
-				if still() and plr.Parent then pcall(G.Move, plr, cframeOf(dest) + Vector3.new(0, 3, 0)) end
+				if not (still() and who.Parent) then return end
+				self.away[who] = p
+				moveTo(G, who, spread(cframeOf(dest) + Vector3.new(0, 3, 0), turn))
 			end)
 		end
 		if p.reward == "powerup" then
@@ -274,16 +320,24 @@ function Teleporter:send(p, by)
 		later(env, p.scene + p.duration, function()
 			if not still() then return end
 			local pad = cframeOf(p.inst) + Vector3.new(0, 4, 0)
-			for _, plr in ipairs(going) do
-				if plr.Parent then
-					local ok, cf = pcall(G.GetSpawnPoint, plr)
+			for _, who in ipairs(going) do
+				if who.Parent and self.away[who] then
+					local ok, cf = pcall(env.spawnFor, who)
 					local home = (ok and typeof(cf) == "CFrame") and cf or pad
-					local look = home.Position
-					env.event(plr, "cutscene", CFrame.lookAt(look + Vector3.new(0, 10, 12), look), 1.2)
-					self.guarded[plr] = env.now() + 0.15 + p.shelterAfter
+					if isPlayer(who) then
+						local look = home.Position
+						env.event(who, "cutscene", CFrame.lookAt(look + Vector3.new(0, 10, 12), look), 1.2)
+						-- (A gun of theirs still in the machine there comes too.)
+						if env.leaving then pcall(env.leaving, who) end
+					end
+					self.guarded[who] = env.now() + 0.15 + p.shelterAfter
 					later(env, 0.15, function()
-						if still() and plr.Parent then pcall(G.Move, plr, home) end
+						if not still() then return end
+						self.away[who] = nil
+						if who.Parent then moveTo(G, who, home) end
 					end)
+				else
+					self.away[who] = nil
 				end
 			end
 			p.busy = false
@@ -291,6 +345,52 @@ function Teleporter:send(p, by)
 			self:Refresh()
 		end)
 	end)
+end
+
+-- THE THREE STEPS, by anyone (a player, or a soldier's body).
+-- The link begun at the pad: to the mainframe within LinkTime. False when
+-- it is linked already, being linked, in use, or without power.
+function Teleporter:StartLink(p, who)
+	local env = self.env
+	local now = env.now()
+	if p.busy or p.linked or not self:powered(p) or (p.linkUntil and now < p.linkUntil) then return false end
+	p.linkUntil = now + p.linkTime
+	p.linkedBy = who
+	env.sound("power_switch", centreOf(p.inst))
+	showLink(p, p.linkTime)
+	env.eventAll("link", p.linkTime)
+	env.eventAll("note", ("Get to the mainframe within %d seconds to link the teleporter"):format(p.linkTime))
+	self:Refresh()
+	return true
+end
+
+-- The link made, at the mainframe `mf`, in time. (The link is whoever's
+-- made it: p.linkedBy, at p.linkedAt.)
+function Teleporter:Link(p, mf, who)
+	local env = self.env
+	local now = env.now()
+	if p.linked or not (p.linkUntil and now < p.linkUntil) then return false end
+	p.linked, p.linkUntil = true, nil
+	p.linkedBy, p.linkedAt = who, now
+	showLink(p, nil)
+	env.sound("power_up", centreOf(mf))
+	env.eventAll("link_end", "linked")
+	self:Refresh()
+	return true
+end
+
+-- Whether it could go now: linked, with the power, not in use or resting.
+function Teleporter:Set(p)
+	return p.linked and not p.busy and self:powered(p)
+		and not (p.restUntil and self.env.now() < p.restUntil) and #p.dests > 0
+end
+
+-- Off it goes, with whoever is on it once it has warmed up. The caller pays.
+function Teleporter:Go(p, who)
+	if not self:Set(p) then return false end
+	if self.env.voice then self.env.voice(who, "teleport") end
+	self:send(p, who)
+	return true
 end
 
 -- +use: the pad, or a mainframe. True when it was one, so the mode looks no
@@ -301,13 +401,7 @@ function Teleporter:OnUsed(plr, inst)
 	-- A mainframe: the link made.
 	for mf, p in pairs(self.mainframes) do
 		if inst == mf or inst:IsDescendantOf(mf) then
-			if not p.linked and p.linkUntil and now < p.linkUntil then
-				p.linked, p.linkUntil = true, nil
-				showLink(p, nil)
-				env.sound("power_up", centreOf(mf))
-				env.eventAll("link_end", "linked")
-				self:Refresh()
-			end
+			self:Link(p, mf, plr)
 			return true
 		end
 	end
@@ -327,12 +421,7 @@ function Teleporter:OnUsed(plr, inst)
 		if p.linkUntil and now < p.linkUntil then
 			env.deny(plr, "Get to the mainframe!", at)
 		else
-			p.linkUntil = now + p.linkTime
-			env.sound("power_switch", at)
-			showLink(p, p.linkTime)
-			env.eventAll("link", p.linkTime)
-			env.eventAll("note", ("Get to the mainframe within %d seconds to link the teleporter"):format(p.linkTime))
-			self:Refresh()
+			self:StartLink(p, plr)
 		end
 		return true
 	end
@@ -341,8 +430,7 @@ function Teleporter:OnUsed(plr, inst)
 		return true
 	end
 	if p.cost > 0 and not env.spend(plr, p.cost, at) then return true end
-	if env.voice then env.voice(plr, "teleport") end
-	self:send(p, plr)
+	self:Go(p, plr)
 	return true
 end
 
@@ -368,9 +456,13 @@ function Teleporter:Step(now)
 	self:Guard(now)
 end
 
--- A player's body, sheltered (Health: nothing hurts it) or not.
-function Teleporter:shelter(plr, on)
-	local ok, puppet = pcall(self.env.G.PuppetOf, plr)
+-- A body, a player's or a soldier's, sheltered (Health: nothing hurts it) or not.
+function Teleporter:shelter(who, on)
+	if not isPlayer(who) then
+		who:SetAttribute("Sheltered", on or nil)
+		return
+	end
+	local ok, puppet = pcall(self.env.G.PuppetOf, who)
 	if ok and puppet then puppet:SetAttribute("Sheltered", on or nil) end
 end
 
@@ -400,12 +492,15 @@ function Teleporter:Guard(now)
 	for plr in pairs(inside) do self:shelter(plr, true) end
 	self.inside = inside
 
-	-- Left be only while there is someone else to go for.
-	local others = (env.botsUp and env.botsUp() or 0) > 0
-	if not others then
-		for _, plr in ipairs(env.players()) do
-			if not inside[plr] then others = true break end
-		end
+	-- Left be only while there is someone else to go for (out on the map:
+	-- not on the pad, nor away by one).
+	local others = false
+	for _, plr in ipairs(env.players()) do
+		if not inside[plr] and not self.away[plr] then others = true break end
+	end
+	for _, s in ipairs(env.soldiers and env.soldiers() or {}) do
+		if others then break end
+		if not inside[s.model] and not self.away[s.model] then others = true end
 	end
 	local spare = others and inside or {}
 	local seen = {}
@@ -459,6 +554,7 @@ function Teleporter:Release()
 		end
 	end
 	self.inside, self.spared, self.guarded = {}, {}, {}
+	self.away = {}
 end
 
 function Teleporter:Reset()
@@ -468,6 +564,7 @@ function Teleporter:Reset()
 		showLink(p, nil)
 		p.linked = #p.mainframes == 0
 		p.linkUntil, p.restUntil, p.busy, p.shieldUntil = nil, nil, false, nil
+		p.goesAt, p.linkedBy, p.linkedAt = nil, nil, nil
 	end
 	self:Release()
 	self:Refresh()

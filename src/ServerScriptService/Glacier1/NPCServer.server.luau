@@ -48,7 +48,8 @@
 -- straight line when the way is open, PathfindingService round anything
 -- else, waypoints skipped when a later one is in plain reach, a fresh route
 -- when the old one is blocked, PathfindingLinks followed (a "Jump" label
--- jumps, any other is climbed along), a staged way out of being stuck, and
+-- jumps, a "JumpPad" is a jump pad to stand on, any other is climbed
+-- along), a staged way out of being stuck, and
 -- a melee crowd spreading round its target rather than queueing.
 --
 -- HOW IT FIGHTS. A gun is a real weapon from the registry -- its damage,
@@ -1666,7 +1667,10 @@ local function travelTo(npc, goal, now)
 			npc.noPath = nil
 			clearPath(npc)
 			npc.waypoints = path:GetWaypoints()
-			npc.wp = math.min(2, #npc.waypoints)
+			-- (The first point is where it stands -- unless that is a link's
+			-- start, a jump pad it is waiting on: that one is still to do.)
+			local first = npc.waypoints[1]
+			npc.wp = (first and first.Action == Enum.PathWaypointAction.Custom) and 1 or math.min(2, #npc.waypoints)
 			npc.direct = false
 			-- Something moved into the way: route again, from here.
 			npc.blockedConn = path.Blocked:Connect(function(index)
@@ -1714,7 +1718,9 @@ newPath = function(npc)
 		-- NPCClip); a player clip is marked PassThrough and planned
 		-- through like air.
 		-- One that never jumps leaves out the map's jump links too.
+		-- (JumpPadTop: a jump pad is walked round, unless it is the way.)
 		Costs = { Water = landBound(npc) and math.huge or 20, Danger = 25, DangerZone = math.huge, NPCClip = math.huge,
+			JumpPadTop = 8,
 			Jump = (npc.def.jumps == false) and math.huge or nil },
 	})
 end
@@ -1774,6 +1780,22 @@ local function followPath(npc, now)
 	while wp and flat(wp.Position - feet).Magnitude < 1.5 and math.abs(wp.Position.Y - feet.Y) < 3.5 do
 		-- A LINK starts here: jump it, or climb along it to its far end.
 		if wp.Label and wp.Action == Enum.PathWaypointAction.Custom and wps[npc.wp + 1] then
+			-- A JUMP PAD (JumpPadServer's link; JumpPads.LINK): stand on it until it throws
+			-- -- the pad does the rest (API.Fly), and it finds its way again
+			-- from where it lands. Never thrown (resting for long, turned
+			-- off): a fresh route after 12 seconds.
+			if wp.Label == "JumpPad" then
+				if npc.padWp ~= wp then npc.padWp, npc.padSince = wp, now end
+				npc.moveTo = wp.Position
+				npc.stuckSince = nil
+				if now - npc.padSince > 12 then
+					npc.padWp = nil
+					clearPath(npc)
+					npc.pathAt = 0
+					npc.nextThink = 0
+				end
+				return
+			end
 			npc.wp += 1
 			if wp.Label == "Jump" then
 				npc.jump = true
@@ -2482,7 +2504,8 @@ local function think(npc, now, dt)
 	elseif npc.state == "order" then
 		local order = npc.order
 		npc.moveSpeed = order.walk and npc.walkSpeed or npc.runSpeed
-		if flat(order.goal - npc.pos).Magnitude > order.within then
+		-- (On the same floor, too: right under it, or over it, is not there.)
+		if flat(order.goal - npc.pos).Magnitude > order.within or math.abs(order.goal.Y - npc.pos.Y) > 6 then
 			order.arrived = nil
 			if order.direct then
 				if not npc.waypoints then directTo(npc, order.goal) end
@@ -3507,6 +3530,7 @@ function API.Fly(model, c1, c2, to, seconds)
 	if typeof(c1) ~= "Vector3" or typeof(c2) ~= "Vector3" or typeof(to) ~= "Vector3" then return false end
 	npc.moveTo = nil
 	npc.flung = nil
+	npc.padWp = nil
 	npc.gliding = { from = npc.pos, c1 = c1, c2 = c2, to = to, t = 0, curve = true,
 		time = math.max(tonumber(seconds) or 1.2, 0.2) }
 	local across = Vector3.new(to.X - npc.pos.X, 0, to.Z - npc.pos.Z)
