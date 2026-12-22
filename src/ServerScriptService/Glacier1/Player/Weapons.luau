@@ -33,6 +33,7 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local Config  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Recoil  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
+local RapidFire = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("RapidFire"))
 local State   = require(script.Parent.State)
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
@@ -120,8 +121,8 @@ local lastTriggerDown = false
 -- that (Update), and a semi-automatic or a pump action fires on the press,
 -- never on a held trigger, from every state. (The stuck-trigger loop old
 -- engines had with near-zero fire and reload times came from a saved
--- "fire pending" surviving the reload; there is none here. The weapon lab's
--- Stuck Trigger does that loop on purpose: stuckOn, below.)
+-- "fire pending" surviving the reload; there is none here, but for the
+-- mod menu's, put there on purpose: GlacierModules/RapidFire.)
 --
 -- The one grace: a pull made in the gap between two shots ("cycling"), at
 -- most wp_trigger_buffer seconds before the gun can fire again, fires the
@@ -129,26 +130,6 @@ local lastTriggerDown = false
 -- a click by a hair. It goes nowhere else: into any other state, dropped.
 local lastPhase = nil
 local pullAt = nil   -- when the trigger was last pulled, until it fires or is dropped
-
--- STUCK TRIGGER (stuckTrigger, the weapon lab's mod): the first shot jams
--- the trigger of THAT gun. It fires by itself from then on whenever it is in
--- your hands and could fire; put away it waits, and out again it goes on.
--- Losing the gun (swapped at a wall, upgraded into another, a death) or
--- turning the mod off frees it.
-local stuck = {}   -- [class] = true
-
-local function freeStuck()
-	if next(stuck) == nil then return end
-	local carried = {}
-	for i = 1, Inventory.ActiveCount() do
-		local item = Inventory.Get(State, i)
-		if item and item.class then carried[item.class] = true end
-	end
-	for class in pairs(stuck) do
-		local s = ItemRegistry.Stats(class)
-		if not carried[class] or not (s and s.stuckTrigger == true) then stuck[class] = nil end
-	end
-end
 
 -- However fast a gun is made to fire (a perk, the weapon lab, rapid
 -- fire), never more than one shot a frame's worth apart: a near-zero
@@ -197,8 +178,10 @@ local function takeReserve(item, need)
 end
 
 local function fireInterval(s)
-	return math.max(60 / math.max((s.fireRate or 600) * Classes.SpeedScale(Players.LocalPlayer, s)
-		* PlayerMods.FireScale(Players.LocalPlayer), 1), MIN_SHOT_GAP)
+	local me = Players.LocalPlayer
+	local held = Inventory.Active(State)
+	return math.max(60 / math.max(RapidFire.Rate(me, s, held and held.class,
+		(s.fireRate or 600) * Classes.SpeedScale(me, s)), 1), MIN_SHOT_GAP)
 end
 
 -- BURST FIRE (fireMode = "burst"; burst = { count = 3, delay = 0.3 }): one
@@ -407,7 +390,7 @@ local function fire(s, charge)
 	-- shots after the first never counted.)
 	local gap = State.gameTime - (State.kickLastShot or -math.huge)
 	State.kickLastShot = State.gameTime
-	local firstShot = not (s.isAuto or burstOf(s)) or gap > math.max(fireInterval(s) * 1.5, 0.2)
+	local firstShot = not (s.isAuto or burstOf(s) or RapidFire.Forced(Players.LocalPlayer)) or gap > math.max(fireInterval(s) * 1.5, 0.2)
 	local rec = s.recoil
 	local kickUp = type(rec) == "table" and tonumber(rec.firstShotKick) or nil
 	if kickUp and kickUp ~= 0 and firstShot and not noRecoil then
@@ -816,8 +799,10 @@ end
 local function chargeTrigger(s, triggerDown, pressed)
 	local time, minimum, _, maxHold = WeaponCharge.Config(s)
 	local c = State.charge
+	-- Full Auto (the mod menu): held, it charges again and again.
+	local fullAuto = PlayerMods.On(Players.LocalPlayer, "FullAuto")
 	if not c then
-		if not pressed then return end
+		if not (pressed or (fullAuto and triggerDown)) then return end
 		-- What stops a shot stops a charge from starting.
 		if (State.waterLevel or 0) >= 3 and Water.GunsBlocked() and Water.IsGun(s) then
 			Sounds.Push("weapon", "DryFire")
@@ -846,7 +831,7 @@ local function chargeTrigger(s, triggerDown, pressed)
 		Sounds.Push("weapon", "ChargeReady")
 	end
 	-- Held full past maxHold: it goes off by itself.
-	local overheld = maxHold > 0 and heldFor >= time + maxHold
+	local overheld = (maxHold > 0 and heldFor >= time + maxHold) or (fullAuto and fraction >= 1)
 	if triggerDown and not overheld then return end
 
 	if fraction >= minimum then
@@ -868,7 +853,6 @@ function Weapons.Update()
 	lastTriggerDown = triggerDown
 
 	serviceInventoryRequests()
-	freeStuck()
 
 	-- ---- a grenade in hand ----
 	-- Put there by the server (a pickup into empty hands, a give): it is
@@ -1021,7 +1005,11 @@ function Weapons.Update()
 	end
 	if action ~= "fire" then return end
 
-	if WeaponCharge.Is(s) then
+	-- Rapid Fire skips the charge: every round goes full, straight away.
+	local skipsCharge = WeaponCharge.Is(s) and RapidFire.SkipsCharge(Players.LocalPlayer)
+	if skipsCharge then
+		endCharge(true)
+	elseif WeaponCharge.Is(s) then
 		chargeTrigger(s, triggerDown, pressedThisFrame)
 		return
 	end
@@ -1030,9 +1018,13 @@ function Weapons.Update()
 	-- again, still waiting (wp_trigger_buffer).
 	local buffer = math.clamp(tonumber(Config.wp_trigger_buffer) or 0.15, 0, 0.5)
 	local pulled = pressedThisFrame or (pullAt ~= nil and State.gameTime - pullAt <= buffer)
+	-- The mod menu's Rapid Fire and Full Auto: held down like an automatic
+	-- (a burst gun too, with no wait between bursts). A gun they left stuck
+	-- needs no trigger at all.
+	local forced = RapidFire.Forced(Players.LocalPlayer)
 	local held = Inventory.Active(State)
-	if held and stuck[held.class] then pulled = true end
-	local burst = burstOf(s)
+	if held and RapidFire.Stuck(Players.LocalPlayer, held.class) then pulled = true end
+	local burst = not forced and burstOf(s) or nil
 	local wantsShot
 	if burst then
 		if pulled and burstLeft <= 0 and State.gameTime >= burstReady then
@@ -1041,8 +1033,7 @@ function Weapons.Update()
 		end
 		wantsShot = burstLeft > 0
 	else
-		-- Rapid Fire (the mod menu) holds down like an automatic.
-		local auto = s.isAuto or PlayerMods.On(Players.LocalPlayer, "RapidFire")
+		local auto = s.isAuto or forced
 		wantsShot = (auto and triggerDown) or pulled
 	end
 	if not wantsShot then return end
@@ -1070,11 +1061,8 @@ function Weapons.Update()
 		return
 	end
 
-	local shot = fire(s)
-	if shot then
-		pullAt = nil
-		if s.stuckTrigger == true and item and item.class then stuck[item.class] = true end
-	end
+	local shot = fire(s, skipsCharge and 1 or nil)
+	if shot then pullAt = nil end
 	-- AUTO DROP SHOT (the mod menu): firing on the ground drops you prone.
 	if shot and State.isGrounded and not State.isProne and PlayerMods.On(Players.LocalPlayer, "AutoProne") then
 		State.isProne, State.isCrouching, State.wantsStand = true, false, false
@@ -1142,6 +1130,7 @@ function Weapons.ApplyRecoilSync(packet)
 
 	local idx = packet.index or 0
 	st.index = idx
+	st.tail = tonumber(packet.tail) or 0
 	st.indexAtFire = idx   -- the anchor, not the live value, is what step() reads
 
 	-- Punch is deliberately left to decay on its own rather than being

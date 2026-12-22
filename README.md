@@ -1116,9 +1116,7 @@ Changes go through the server to everyone, NPCs holding the same weapon
 included, and are gone when the server stops: **Copy as Lua** shows them
 ready to paste into the module (and prints them). Console: `wedit_set
 damage 40`, `wedit_reset [field]`, `wedit_mod rocket [on|off]`,
-`wedit_mods`, `wedit_export`. (`wedit_mod stuck`: the old stuck-trigger
-glitch -- fire once and that gun fires by itself whenever it is in hand,
-until you lose it or turn the mod off.)
+`wedit_mods`, `wedit_export`.
 
 ## Mod menu
 
@@ -1176,7 +1174,7 @@ one from the console.
 
 | Page | In it |
 |---|---|
-| Main Mods | God Mode, Demi-God, Infinite Ammo, Unlimited Reserve (the mag still empties, but reloads never use up what you carry), Infinite Equipment, No Clip, UFO Mode (hold the grenade key -- G, R1 -- to fly the way you look while it cooks a grenade; let go and you drop as it is thrown), Invisibility (NPCs ignore you, players cannot see you), Third Person, Speed x1/x2/x5/x10, Super Jump, No Recoil, No Spread, Rapid Fire, **Auto Reload** (empty, the reload starts by itself, four times as fast), **Auto Drop Shot** (firing drops you prone), Clone Yourself, Dead Clone, Save / Load Position, Gravity (normal, low, moon, zero, heavy), Unlimited Stamina, Auto Revive (back where you fell), Show Coordinates, Show FPS, Flashlight, Heal, Ragdoll, Respawn, Suicide |
+| Main Mods | God Mode, Demi-God, Infinite Ammo, Unlimited Reserve (the mag still empties, but reloads never use up what you carry), Infinite Equipment, No Clip, UFO Mode (hold the grenade key -- G, R1 -- to fly the way you look while it cooks a grenade; let go and you drop as it is thrown), Invisibility (NPCs ignore you, players cannot see you), Third Person, Speed x1/x2/x5/x10, Super Jump, No Recoil, No Spread, **Rapid Fire** (four times the rate and at least 900 a minute: no pump, no bolt, no charge), **Full Auto** (any gun fires while held, at its own rate), **Super Rapid Fire** (2400), **Auto Reload** (empty, the reload starts by itself, four times as fast), **Auto Drop Shot** (firing drops you prone), Clone Yourself, Dead Clone, Save / Load Position, Gravity (normal, low, moon, zero, heavy), Unlimited Stamina, Auto Revive (back where you fell), Show Coordinates, Show FPS, Flashlight, Heal, Ragdoll, Respawn, Suicide |
 | A pack's page | each installed pack can add one (its `Commands` module, docs/PACKS.md), right after Main Mods: **Zombies Mods** (points, perks, power-ups, round editor, zombie options, the Mystery Crate, map options, revive / down: docs/ZOMBIES.md) and **Entropy Station** (materials, food, medical, clear builds) |
 | Multiplayer Mods | Trickshot Options (Trickshot Aimbot: only with your feet off the ground; Platform Spawner under you; Visible Check; bots to your crosshair), Stats / Weapon Levels (max the gun you hold, max every gun -- everything they unlock unlocked --, reset one or all: `weapon_xp_max`, `weapon_xp_reset`) |
 | Weapons | every class straight on the page (rifles, SMGs, LMGs, shotguns, launchers...): picking one **swaps the gun in your hands** for it (with your gunsmith preset), Specials / Wonder Weapons, Upgraded Weapons (any gun, given upgraded), **Camos** and **Attachments** for the gun in your hands (each slot, None or what fits; on at once, past the mode's rules and the gun's level, only what is yours by OnlyFor), **Drop Current Weapon** (even where the mode turns dropping off), Take All, Random Weapon, Give All, Give Item, Equipment (grenades; dev nades x16), Pack-a-Punch Current Weapon, Upgrade All, Death Machine, every weapon lab mod, Refill Ammo, the Weapon Lab. The empty-hands placeholder "Non" and any module with `hidden = true` are never listed or rolled |
@@ -1192,7 +1190,15 @@ one from the console.
 What the mods are is a set of player attributes only the server sets
 (`ReplicatedStorage.GlacierModules.PlayerMods`), read the same way by the shot on your
 screen and the server's check, so No Recoil, No Spread and Rapid Fire never
-disagree with it. Everything spawned goes in `workspace.ModMenuBuilds`.
+disagree with it.
+
+**The stuck Trench Gun**, World at War's: any of Rapid Fire, Full Auto and
+Super Rapid Fire on together with Infinite Ammo (or a Bullets mode and Auto
+Reload) sticks a pump gun at its first shot. It fires by itself whenever it
+is in hand, waits while another gun is out, and does not stop when the
+options go off. On again, one shot, and off stops it; so does losing or
+upgrading the gun, or going down. The rules: `GlacierModules/RapidFire`.
+Everything spawned goes in `workspace.ModMenuBuilds`.
 Left out, as Glacier has no such thing: prestige, clan tags, killstreaks,
 the class editor and Forge Mode.
 

@@ -132,6 +132,8 @@ return function(ctx)
 			selfFlag("No Recoil", "NoRecoil"),
 			selfFlag("No Spread", "NoSpread"),
 			selfFlag("Rapid Fire", "RapidFire"),
+			selfFlag("Full Auto", "FullAuto"),
+			selfFlag("Super Rapid Fire", "SuperFire"),
 			selfFlag("Auto Reload", "AutoReload"),
 			selfFlag("Auto Drop Shot", "AutoProne"),
 			action("Clone Yourself", function() server("do", "clone") end),
