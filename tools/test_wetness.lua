@@ -21,6 +21,8 @@ Vector2 = { zero = {} }
 local C = {}
 C.__index = C
 C.__eq = function(a, b) return a.R == b.R and a.G == b.G and a.B == b.B end
+CFrame = { new = function() return CFrame.any end, Angles = function() return CFrame.any end }
+CFrame.any = setmetatable({}, { __mul = function() return CFrame.any end })
 Color3 = { new = function(r, g, b) return setmetatable({ R = r, G = g, B = b }, C) end }
 local function byte(c) local function q(v) return math.floor(v * 255 + 0.5) / 255 end return Color3.new(q(c.R), q(c.G), q(c.B)) end
 NumberRange = { new = function(...) return { ... } end }
@@ -36,9 +38,10 @@ Enum = setmetatable({}, { __index = function(t, k)
 end })
 
 local PROPS = {
-	Part = { Transparency = 0, LocalTransparencyModifier = 0, Reflectance = 0, Color = Color3.new(1, 1, 1), Size = vec(1, 1, 1), Position = vec(0, 5, 0) },
+	Part = { Transparency = 0, LocalTransparencyModifier = 0, Reflectance = 0, Color = Color3.new(1, 1, 1), Size = vec(1, 1, 1), Position = vec(0, 5, 0), CFrame = CFrame.any },
 	Shirt = { Color3 = Color3.new(1, 1, 1) },
-	SpecialMesh = { TextureId = "", VertexColor = vec(1, 1, 1) },
+	SpecialMesh = { TextureId = "", VertexColor = vec(1, 1, 1), MeshType = "MeshTypeFileMesh", Scale = vec(1, 1, 1), Offset = vec(0, 0, 0) },
+	Weld = {},
 	SurfaceAppearance = { Color = Color3.new(1, 1, 1) },
 	Texture = { Transparency = 0, LocalTransparencyModifier = 0 },
 	ParticleEmitter = { Rate = 20 },
@@ -68,6 +71,7 @@ function M:FindFirstChild(n) for _, k in ipairs(self.kids) do if k.Name == n the
 function M:FindFirstChildWhichIsA(c) for _, k in ipairs(self.kids) do if k:IsA(c) then return k end end end
 function M:GetAttribute(k) return self.attrs[k] end
 function M:SetAttribute(k, v) self.attrs[k] = v end
+function M:IsDescendantOf(a) local n = self.Parent while n do if n == a then return true end n = n.Parent end return false end
 function M:Destroy() self.Parent = nil end
 function M:Clone()
 	local c = make(self.p.ClassName, self.p.Name)
@@ -96,6 +100,7 @@ Instance = { new = function(class) return make(class) end }
 
 local world, npcs, corpses = make("Folder", "Workspace"), make("Folder", "NPCs"), make("Folder", "Corpses")
 npcs.Parent, corpses.Parent = world, world
+for _, f in ipairs({ npcs, corpses }) do rawset(f.p, "Parent", world) end
 rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0, 5, 0) } } }, { __index = world.p }))
 
 local clock, rain, dry = 0, 0, false
@@ -124,6 +129,7 @@ local function body(at)
 	local hull = make("Part", "NPC1", npcs)
 	local p = make("Model", "Puppet", hull)
 	local head = make("Part", "Head", p, { Position = at, Color = Color3.new(0.8, 0.6, 0.5) })
+	make("SpecialMesh", "Mesh", head, { MeshType = "MeshTypeHead", Scale = vec(1.25, 1.25, 1.25) })
 	make("Part", "Torso", p, { Color = Color3.new(0.31, 0.42, 0.17), Reflectance = 0.05 })
 	make("Part", "Left Arm", p)
 	make("Shirt", "Shirt", p, { Color3 = Color3.new(1, 0.9, 0.8) })
@@ -164,8 +170,25 @@ check(torso.Color.G < 0.36 and torso.Reflectance > 0.12, "a body out in the rain
 check(p:FindFirstChild("Shirt").Color3.R < 0.7, "its clothes darker still")
 check(recv.Color.R == 51 / 255 and recv.Reflectance > 0.18, "its gun shines and keeps its colour")
 check(gun:FindFirstChild("Lens").Reflectance == 0 and count(gun:FindFirstChild("Lens"), "GlacierWet") == 0, "a lens is left alone")
-check(count(p, "GlacierWet") > 0 and count(p, "GlacierWetSpray") == 3 and torso:FindFirstChild("GlacierWetDrip").Rate > 1, "beads, spray and drips")
+check(count(p, "GlacierWet") > 0 and count(p, "GlacierWetSpray") == 2 and torso:FindFirstChild("GlacierWetDrip").Rate > 1, "beads, spray and drips")
 local soaked = look(p)
+-- A round head: its picture shows on its front alone, so all of it is on a
+-- shell round the head, outside the body.
+local shell = world:FindFirstChild("GlacierWet")
+local function pictures(m) local n = {} for _, d in ipairs(m:GetDescendants()) do if d:IsA("Texture") then n[#n + 1] = d end end return n end
+check(count(head, "GlacierWet") == 0, "no beads on the head's own mesh")
+check(shell and #shell:GetChildren() == 5 and #pictures(shell) == 9, "beads all round a round head and on top")
+check(count(shell, "GlacierWetSpray") == 1, "rain bursts on the head you see, not its box")
+for _, part in ipairs(shell:GetChildren()) do
+	check(part.Transparency == 1 and part.CanCollide == false and part.CanQuery == false and part.Size.X < 0.8 and part.Size.Z < 1.23, "the shell is not there but for its beads")
+	check(part:FindFirstChild("Weld").Part0 == head, "and goes where the head goes")
+end
+head.LocalTransparencyModifier = 1
+run(0.1)
+check(pictures(shell)[1].LocalTransparencyModifier == 1, "hidden with its head, at once")
+run(0.3)
+check(shell:GetDescendants() and (function() for _, d in ipairs(shell:GetDescendants()) do if d.Name == "GlacierWetSpray" then return d.Rate == 0 end end end)(), "nor anything bursting on it")
+head.LocalTransparencyModifier = 0
 run(20)
 check(look(p) == soaked, "soaked is as wet as it gets: nothing builds up")
 
@@ -186,6 +209,7 @@ check(torso.Color == Color3.new(0, 0, 1), "and dries to that colour")
 torso.Color = Color3.new(0.31, 0.42, 0.17)
 check(look(p) == before, "dry again under a roof, exactly as it was")
 check(look(corpse) == before, "a corpse of a wet body dries to its dry look")
+check(#shell:GetChildren() == 0, "no shells left on the dry")
 
 -- Out of sight: nothing left running on it. The rain over: dry.
 dry = false
@@ -203,7 +227,13 @@ run(10)
 check(look(p) ~= before, "wet again")
 Config.cl_weather_wet = 0
 run(0.5)
-check(look(p) == before and look(corpse) == before, "cl_weather_wet 0 puts everything back")
+check(look(p) == before and look(corpse) == before and #shell:GetChildren() == 0, "cl_weather_wet 0 puts everything back")
+Config.cl_weather_wet = 1
+run(10)
+check(#shell:GetChildren() == 10, "both heads again")
+hull:Destroy()
+run(0.1)
+check(#shell:GetChildren() == 5, "a body gone takes its shell with it")
 
 -- Your arms: beads that hide with the gun they are on.
 Config.cl_weather_wet = 1

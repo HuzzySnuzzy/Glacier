@@ -10,6 +10,8 @@
 --   may move) and takes more of the sheen.
 --   BEADS of water over your arms and gun and the bodies nearest you
 --   (RainImages.beads; none without its id).
+--   A round head shows a picture on its front only (that is all its mesh maps),
+--   so its beads are on an unseen shell round it: THE HEAD, below.
 --   SPRAY where rain bursts on heads, shoulders and guns, and DRIPS off them.
 --
 -- WHAT IT WAS, dry, is kept on each thing as an attribute, so a copy of a wet
@@ -120,6 +122,23 @@ local function isGun(inst, root)
 	return false
 end
 
+-- A head that looks round: how wide and how high it looks, and its middle
+-- from the part's. (The classic mesh is 1.2 studs at its usual scale of 1.25,
+-- whatever its part's box.) nil: a box, or a shape of its own.
+local function roundHead(head)
+	local mesh = head:FindFirstChildWhichIsA("SpecialMesh")
+	if mesh then
+		if mesh.MeshType ~= Enum.MeshType.Head then return nil end
+		local s = mesh.Scale
+		return 0.96 * math.max(s.X, s.Z), 0.96 * s.Y, mesh.Offset
+	end
+	if not head:IsA("MeshPart") then return nil end
+	local s = head.Size
+	local across = math.max(s.X, s.Z)
+	if math.min(s.X, s.Z) < across * 0.85 or math.abs(s.Y - across) > across * 0.2 then return nil end
+	return across, s.Y, Vector3.zero
+end
+
 local function lookOver(model, rec)
 	rec.lookAt = os.clock()
 	rec.gun = model:FindFirstChild("LocalWeapon") or model:FindFirstChild("Holding")
@@ -145,6 +164,120 @@ local function lookOver(model, rec)
 	rec.items = items
 	rec.shown = nil   -- all of it set again
 	rec.beadParts = nil
+	local head = model:FindFirstChild("Head")
+	rec.round = head and items[head] and roundHead(head) and head or nil
+end
+
+--=====================================================================
+-- THE HEAD
+--=====================================================================
+-- Eight flat panels stood round it and a cap on top, not drawn themselves,
+-- each with the beads on its outer face. In a folder of their own, welded to
+-- the head: never part of the body, so nothing that looks a body over (hiding
+-- your own, a ragdoll's copy) meets them.
+
+local LIFT = 0.012         -- studs off the head
+local TURN = math.tan(math.rad(22.5))
+local shells = {}          -- [head] = { cap, slabs = { part }, pictures = { Texture }, hid }
+local folder = nil
+
+local function dropShell(head)
+	local s = shells[head]
+	if not s then return end
+	shells[head] = nil
+	s.cap:Destroy()
+	for _, slab in ipairs(s.slabs) do slab:Destroy() end
+end
+
+local function shellPart(head, size, at)
+	if not (folder and folder.Parent) then
+		folder = Instance.new("Folder")
+		folder.Name = MARK
+		folder.Parent = Workspace
+	end
+	local p = Instance.new("Part")
+	p.Name = MARK
+	p.Size = size
+	p.Transparency = 1
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.AudioCanCollide = false
+	p.Massless = true
+	p.CFrame = head.CFrame * at
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1, w.C0 = head, p, at
+	w.Parent = p
+	p.Parent = folder
+	return p
+end
+
+-- The cap alone: rain bursts on it, not on the head's box, which is wider
+-- than the head you see.
+local function shellOf(head)
+	local s = shells[head]
+	if s then
+		if s.cap.Parent then return s end
+		dropShell(head)
+	end
+	local across, high, offset = roundHead(head)
+	if not across then return nil end
+	s = { across = across, high = high, offset = offset, slabs = {}, pictures = {}, hid = head.LocalTransparencyModifier }
+	local wide, thick = across * 0.62, 0.06
+	s.cap = shellPart(head, Vector3.new(wide, thick, wide), CFrame.new(offset) * CFrame.new(0, high / 2 + LIFT - thick / 2, 0))
+	shells[head] = s
+	return s
+end
+
+local function shellBeads(head, id, clear)
+	local s = shellOf(head)
+	if not s then return end
+	if #s.pictures == 0 then
+		-- Two panels to a tile, so the picture runs on unbroken all round.
+		local deep = s.across + 2 * LIFT
+		local wide = deep * TURN
+		local function picture(part, face, along)
+			local t = Instance.new("Texture")
+			t.Name = MARK
+			t.Texture = id
+			t.Face = face
+			t.StudsPerTileU, t.StudsPerTileV = wide * 2, wide * 2
+			t.OffsetStudsU = along
+			t.Transparency = clear
+			t.LocalTransparencyModifier = s.hid
+			t.Parent = part
+			table.insert(s.pictures, t)
+		end
+		for k = 0, 3 do
+			local slab = shellPart(head, Vector3.new(wide, s.high * 0.83, deep), CFrame.new(s.offset) * CFrame.Angles(0, math.rad(45 * k), 0))
+			table.insert(s.slabs, slab)
+			picture(slab, Enum.NormalId.Front, k % 2 * wide)
+			picture(slab, Enum.NormalId.Back, k % 2 * wide)
+		end
+		picture(s.cap, Enum.NormalId.Top, 0)
+	end
+	for _, t in ipairs(s.pictures) do
+		if math.abs(t.Transparency - clear) > 0.01 then t.Transparency = clear end
+	end
+end
+
+local function shellBare(head)
+	local s = shells[head]
+	if not s then return end
+	for _, t in ipairs(s.pictures) do t:Destroy() end
+	for _, slab in ipairs(s.slabs) do slab:Destroy() end
+	s.pictures, s.slabs = {}, {}
+end
+
+-- Every frame: hidden when its head is (first person, a scope, a corpse's
+-- original), gone when it is.
+local function stepShells()
+	for head, s in pairs(shells) do
+		if not head:IsDescendantOf(Workspace) then
+			dropShell(head)
+		elseif head.LocalTransparencyModifier ~= s.hid then
+			s.hid = head.LocalTransparencyModifier
+			for _, t in ipairs(s.pictures) do t.LocalTransparencyModifier = s.hid end
+		end
+	end
 end
 
 --=====================================================================
@@ -158,6 +291,7 @@ local function beadsOff(rec)
 		end
 	end
 	rec.beads = nil
+	if rec.round then shellBare(rec.round) end
 end
 
 local function beadsOn(rec, wet)
@@ -167,7 +301,7 @@ local function beadsOn(rec, wet)
 		local list = {}
 		for inst, item in pairs(rec.items) do
 			-- Not a hat or a hair mesh: a picture on it would be all seams.
-			local ok = item.kind == "part" and math.min(inst.Size.X, inst.Size.Y, inst.Size.Z) > 0.03
+			local ok = item.kind == "part" and inst ~= rec.round and math.min(inst.Size.X, inst.Size.Y, inst.Size.Z) > 0.03
 				and (item.gun or inst:FindFirstChildWhichIsA("SpecialMesh") == nil or inst.Name == "Head")
 			if ok then table.insert(list, { part = inst, gun = item.gun, big = inst.Size.X * inst.Size.Y + inst.Size.Y * inst.Size.Z + inst.Size.X * inst.Size.Z }) end
 		end
@@ -176,6 +310,7 @@ local function beadsOn(rec, wet)
 	end
 	rec.beads = rec.beads or {}
 	local clear = 1 - math.clamp(0.6 * wet, 0, 0.85)
+	if rec.round then shellBeads(rec.round, id, clear) end
 	for i = 1, math.min(#rec.beadParts, rec.mine and BEAD_PARTS.mine or BEAD_PARTS.other) do
 		local e = rec.beadParts[i]
 		local part = e.part
@@ -273,7 +408,9 @@ local function offIt(model, rec, amount, wet)
 		end
 	end
 	if not mine then
-		spray(model:FindFirstChild("Head"), 9)
+		local s = rec.round and shellOf(rec.round)
+		-- (Hidden with its head, which the cap does not know of.)
+		spray(s and s.cap or model:FindFirstChild("Head"), s and s.hid > 0.5 and 0 or 9)
 		spray(model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso"), 14)
 		drip(model:FindFirstChild("Left Arm") or model:FindFirstChild("LeftLowerArm"), 3)
 		drip(model:FindFirstChild("Right Arm") or model:FindFirstChild("RightLowerArm"), 3)
@@ -289,6 +426,7 @@ end
 -- Nothing coming off it, no beads: too far to see, or gone dry.
 local function quiet(rec)
 	beadsOff(rec)
+	if rec.round then dropShell(rec.round) end
 	for inst in pairs(rec.items) do
 		for _, name in ipairs({ MARK .. "Spray", MARK .. "Drip" }) do
 			local e = inst:FindFirstChild(name)
@@ -425,8 +563,10 @@ function Wetness.Update(dt)
 			end
 			bodies = {}
 		end
+		for head in pairs(shells) do dropShell(head) end
 		return
 	end
+	stepShells()
 	due = due + dt
 	local now = os.clock()
 	if now - stepAt < EVERY then return end
