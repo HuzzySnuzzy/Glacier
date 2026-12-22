@@ -1116,7 +1116,9 @@ Changes go through the server to everyone, NPCs holding the same weapon
 included, and are gone when the server stops: **Copy as Lua** shows them
 ready to paste into the module (and prints them). Console: `wedit_set
 damage 40`, `wedit_reset [field]`, `wedit_mod rocket [on|off]`,
-`wedit_mods`, `wedit_export`.
+`wedit_mods`, `wedit_export`. (`wedit_mod stuck`: the old stuck-trigger
+glitch -- fire once and that gun fires by itself whenever it is in hand,
+until you lose it or turn the mod off.)
 
 ## Mod menu
 

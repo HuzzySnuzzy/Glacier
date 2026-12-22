@@ -139,6 +139,8 @@ WeaponTuning.SCHEMA = {
 		text = "hold to keep firing" },
 	{ path = "bottomless", group = "Firing", label = "Bottomless mag", kind = "bool", default = false,
 		text = "fires without spending a round: never empties, never reloads" },
+	{ path = "stuckTrigger", group = "Firing", label = "Trigger sticks", kind = "bool", default = false,
+		text = "fire it once and it fires by itself until you lose it; put away, it waits" },
 	{ path = "magSize", group = "Firing", label = "Magazine", kind = "number", min = 1, max = 500, step = 1,
 		whole = true, floor = 1, default = 30, text = "rounds a load (reload to fill a bigger one)" },
 	{ path = "reloadTime", group = "Firing", label = "Reload time", kind = "number", min = 0.05, max = 10, step = 0.05,
@@ -319,6 +321,15 @@ WeaponTuning.MODS = {
 				pellets = 12, pelletSpread = 8, isAuto = true, fireRate = 2400, bottomless = true,
 				damage = math.max(round(num(base("damage"), 25) * 0.5), 5),
 				["recoil.scale"] = 0.15,
+			}
+		end },
+	-- The old mod menus' glitch: a rapid-fire loop left running on one gun.
+	{ id = "stuck", name = "Stuck Trigger", colour = Color3.fromRGB(215, 95, 45),
+		text = "Fire it once and it never stops. Swap away and it waits; swap back and it is off again.",
+		edits = function(base)
+			return {
+				stuckTrigger = true, bottomless = true,
+				fireRate = math.max(num(base("fireRate"), 600), math.min(round(num(base("fireRate"), 600) * 4, 10), 1200)),
 			}
 		end },
 	{ id = "onetap", name = "One Tap", colour = Color3.fromRGB(240, 70, 70),

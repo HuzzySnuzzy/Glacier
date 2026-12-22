@@ -133,7 +133,7 @@ check(Balance.Note({ damage = 550, fireRate = 45, fireMode = "charge", charge = 
 
 -- The stats Dev Tools' Stats section and the weapon lab know are on the
 -- sheet, but for looks, sounds and cheats.
-local OFF = { slot = true, bottomless = true, holsterJiggle = true, barrelGlow = true, holsterSound = true,
+local OFF = { slot = true, bottomless = true, stuckTrigger = true, holsterJiggle = true, barrelGlow = true, holsterSound = true,
 	["loadedRound.part"] = true, ["loadedRound.marker"] = true, ["heat.perShot"] = true, ["heat.cool"] = true,
 	["scope.overlay"] = true, ["scope.sensitivity"] = true, ["tracer.chance"] = true, ["ricochet.spread"] = true,
 	["projectile.explode.onExpire"] = true }
