@@ -185,7 +185,7 @@ with a weather of its own; the map's comes back after.
 `weather_info` (console) shows the weather set and how far it has rolled
 in. Zombies' Ice Round brings a dense freezing fog, and frost, this way.
 
-## Gravity and air
+## Gravity, warmth and air
 
 The **World** group is not a look, so nothing fades. The engine reads it
 where each player and NPC is:
@@ -193,10 +193,30 @@ where each player and NPC is:
 | Field | |
 |-------|---|
 | `World_Gravity` | gravity times this: 1 normal, 0.16 the Moon, 0 none. Players, NPCs and cars all follow it. At 0 a jump keeps rising until it meets something. |
+| `World_Temperature` | how warm it is, in degrees Celsius. 21 is comfortable, and what everywhere is until a region says otherwise. |
 | `World_Oxygen` | false: no air. Entropy Station spends your breath as it does under water, then you suffocate. |
 
-From code: `Regions.GravityAt(point)`, `Regions.OxygenAt(point)`. The debug
-HUD's region row shows both where you are.
+From code: `Regions.GravityAt(point)`, `Regions.TemperatureAt(point)`,
+`Regions.OxygenAt(point)`. The debug HUD's region row shows them where you
+are.
+
+**What a temperature does** (`GlacierModules/Temperature`), by degrees between
+these:
+
+| | |
+|---|---|
+| -10 and under | bodies, arms and guns freeze over all the way, the edges of your view with them; barrels cool fastest |
+| 5 | the frost starts, from here down |
+| 21 | comfortable: nothing |
+| 30 | the heat starts, from here up |
+| 50 and over | the light is warm, air rises off the floor (`Player/Heat`); barrels cool at half the pace, wet and frost are soon gone, and a cold weather's frost stays off |
+
+A cold region freezes who is in it under a roof as much as out of doors (it is
+the room that is cold), and firing warms a gun there as it does in the weather.
+A region inside another that sets none has the outer one's, so a heated hut in
+the snow needs its own. It hurts nobody: put a `Trigger` with `HurtPerSecond`
+over it for that ([MOVERS.md](MOVERS.md)). For each player: `cl_weather_frost`
+and `cl_weather_heat` (0-2, Options, World: Frost, Heat).
 
 ## Power
 
@@ -212,8 +232,8 @@ See [POWER.md](POWER.md).
 ## Examples
 
 - Dev_Baseplate: `The Pool` over the water demo, in blue light; in
-  WorldDemo, the Moon Yard (gravity 0.16), a near-zero-gravity room (0.05)
-  and a vented room with no air.
+  WorldDemo, the Moon Yard (gravity 0.16), a near-zero-gravity room (0.05),
+  a vented room with no air, a freezer (-20) and a boiler room (55).
 - Entropy Station's outpost: `The Yard` (the map's default), and `The
   Office`, `The Kitchen` and `The Storeroom` inside each building, dimmer
   indoors. Every ambience id is empty, for you to fill in.
@@ -227,6 +247,7 @@ Regions.Stack(point)           -- the regions there, top first, defaults last
 Regions.Value(stack, "Lighting_FogEnd")
 Regions.Changed:Connect(function(name, region) end)   -- client: where you are
 Glacier.RegionAt(playerOrPoint) -- the name, either side
+Glacier.TemperatureAt(playerOrPoint) -- degrees Celsius, either side
 ```
 
 A region is a `Configuration` tagged `GlacierRegion` with `Min`/`Max`

@@ -21,7 +21,7 @@ path = sys.argv[1]
 AZ = math.radians(float(sys.argv[2]) if len(sys.argv) > 2 else 35)
 EL = math.radians(float(sys.argv[3]) if len(sys.argv) > 3 else 38)
 
-SKIP_TAGS = {"PlayerOnlyClip", "NPCClip", "PlayerClip", "ZombieSpawn", "spawn_any", "GlacierRegion"}
+SKIP_TAGS = {"PlayerOnlyClip", "NPCClip", "PlayerClip", "ZombieSpawn", "spawn_any", "DeathBarrier", "GlacierRegion"}
 SKIP_NAMES = ("Roof", "Lid", "Cover_", "Path_", "PlayerClip", "Clip_", "EggSouls")
 
 data = json.load(open(path))

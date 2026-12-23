@@ -52603,6 +52603,66 @@
    }
   },
   {
+   "name": "DeathBarrier_Under",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     2048,
+     8,
+     2048
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       130,
+       -60,
+       -84
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1,
+     0.2,
+     0.2
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false,
+    "Transparency": 1,
+    "CastShadow": false,
+    "Tags": {
+     "Tags": [
+      "DeathBarrier"
+     ]
+    }
+   },
+   "attributes": {
+    "BarrierFor": "all",
+    "BarrierCause": "fell out of the world"
+   }
+  },
+  {
    "name": "Depot",
    "className": "Configuration",
    "properties": {

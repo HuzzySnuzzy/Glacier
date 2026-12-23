@@ -24,7 +24,7 @@
 -- group's target), type ("number" | "Color3" | "boolean" | "string" |
 -- "content" -- an asset id), help. A group with `world = true` is not a
 -- look: nothing is faded or captured for it -- the engine reads its fields
--- where it needs them (Regions.GravityAt, Regions.OxygenAt, Power.GridAt).
+-- where it needs them (Regions.GravityAt, Regions.TemperatureAt, Regions.OxygenAt, Power.GridAt).
 
 return {
 	TAG = "GlacierRegion",
@@ -87,6 +87,7 @@ return {
 			help = "How the place behaves for whoever is in it, rather than how it looks. Read where each player or NPC is.",
 			fields = {
 				{ attr = "World_Gravity", prop = "Gravity", type = "number", help = "Gravity times this: 1 normal, 0.16 the Moon, 0 none -- you float, and a jump keeps rising until it meets something." },
+				{ attr = "World_Temperature", prop = "Temperature", type = "number", help = "Degrees Celsius. 21 is comfortable, and what a place is when nothing sets it. Below 5 people and guns in it frost over, all the way at -10; above 30 it is hot, most at 50: a warm light, air rising off the floor, barrels slow to cool, frost and wet soon gone. It hurts nobody: a Trigger with HurtPerSecond does." },
 				{ attr = "World_Oxygen", prop = "Oxygen", type = "boolean", help = "false: no air. Breathing is as under water (Entropy Station: breath runs down, then you suffocate)." },
 			},
 		},

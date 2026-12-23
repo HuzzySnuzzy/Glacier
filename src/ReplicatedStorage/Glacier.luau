@@ -1898,6 +1898,17 @@ function Glacier.RegionAt(x)
 	return Regions.NameAt(point)
 end
 
+-- How warm it is there, in degrees Celsius: 21, comfortable, where no region
+-- says otherwise (World_Temperature). Either side.
+function Glacier.TemperatureAt(x)
+	local point = x
+	if typeof(x) == "Instance" then point = Glacier.PositionOf(x) end
+	if typeof(point) ~= "Vector3" then return 21 end
+	local ok, Regions = pcall(require, (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):WaitForChild("Regions", 5))
+	if not ok or type(Regions) ~= "table" then return 21 end
+	return Regions.TemperatureAt(point)
+end
+
 -- Every item class, sorted. WeaponNames("weapons"): only the weapons --
 -- what fires or swings (ItemRegistry.Action "fire"), and the grenades --
 -- not the food, tools and building kits.

@@ -14,8 +14,9 @@
 --   so its beads are on an unseen shell round it: THE HEAD, below.
 --   SPRAY where rain bursts on heads, shoulders and guns, and DRIPS off them.
 --
--- AND THEY FREEZE where the weather is cold (its `frost`: an ice round's):
--- everywhere, less under a roof.
+-- AND THEY FREEZE where it is cold: in the weather's `frost` (an ice round's),
+-- less under a roof, and in a cold region (World_Temperature) wherever in it
+-- they are. A hot region keeps the weather's off, and dries and thaws them soon.
 --   PALER: skin, clothes and gear go toward ice; a gun keeps its colour.
 --   FROST grows over arms, guns and bodies in the same picture the beads
 --   gather in, over them (RainImages.frost), out from where its crystals start
@@ -47,6 +48,8 @@ local Rain = require(script.Parent:WaitForChild("Rain"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Live = require(script.Parent:WaitForChild("LivePictures"))
 local BarrelHeat = require(script.Parent:WaitForChild("BarrelHeat"))
+local Regions = require(Modules:WaitForChild("Regions"))
+local Temperature = require(Modules:WaitForChild("Temperature"))
 
 local Wetness = {}
 
@@ -57,6 +60,7 @@ local DRY = 1 / 30         -- drier a second under a roof
 local FREEZE = 1 / 14      -- more frozen a second, at frost amount 1
 local THAW = 1 / 10        -- less, out of the cold
 local MELT = 0.6           -- how wet all of it leaves one
+local BAKED = 3            -- times more of both, dry and thaw, where it is hottest
 local INDOORS = 0.55       -- as frozen as one gets under a roof
 local GUN_HEAT = 0.75      -- of the frost gone off a gun fired hot
 local NEAR = 75            -- studs: bodies further off are left as they are
@@ -671,14 +675,15 @@ local function everyone(cam)
 	return list
 end
 
--- How wet and how frozen `rec` is after `dt` more: `amount` of rain on it, and
--- `cold` of frost to be had where it is.
-local function weather(rec, dt, amount, cold)
+-- How wet and how frozen `rec` is after `dt` more: `amount` of rain on it,
+-- `cold` of frost to be had where it is, and how hot it is there.
+local function weather(rec, dt, amount, cold, hot)
 	local wet, ice = rec.wet, rec.ice
+	local baked = 1 + BAKED * hot
 	if ice < cold then
 		ice = math.min(ice + FREEZE * math.max(cold, 0.3) * dt, cold)
 	elseif ice > cold then
-		local left = math.max(ice - THAW * dt, cold)
+		local left = math.max(ice - THAW * baked * dt, cold)
 		if cold <= 0 then wet = wet + (ice - left) * MELT end
 		ice = left
 	end
@@ -687,7 +692,7 @@ local function weather(rec, dt, amount, cold)
 	elseif cold > 0 then
 		wet = wet - FREEZE * dt      -- it freezes
 	elseif ice <= 0 then
-		wet = wet - DRY * dt
+		wet = wet - DRY * baked * dt
 	end
 	wet = math.clamp(wet, 0, 1)
 	rec.melting = ice > 0 and cold <= 0
@@ -703,11 +708,11 @@ local function stepOff(a, b, most)
 end
 
 -- wetness, frostiness: how much of each is wanted (the settings); cold: how
--- cold it is out.
-local function step(dt, wetness, frostiness, cold)
+-- cold the weather is; places: whether some region is.
+local function step(dt, wetness, frostiness, cold, places)
 	local cam = Workspace.CurrentCamera
 	if not cam then return end
-	if frostiness <= 0 then cold = 0 end
+	if frostiness <= 0 then cold, places = 0, false end
 	local thick = math.clamp(0.6 * wetness, 0.1, 0.85)
 	if thick ~= solid then      -- the setting changed: beads made again, as solid as that
 		solid, coats[WET] = thick, false
@@ -730,6 +735,8 @@ local function step(dt, wetness, frostiness, cold)
 		local rec = bodies[who.model]
 		local amount = wetness > 0 and Rain.Over(who.at) or 0
 		local frost = cold > 0 and math.min(cold, 1) * (Rain.Open(who.at) and 1 or INDOORS) or 0
+		local warmth = (frost > 0 or places or rec) and Regions.TemperatureAt(who.at) or Temperature.COMFORTABLE
+		if frostiness > 0 then frost = Temperature.Frost(warmth, frost) end
 		local was = not rec and (who.model:GetAttribute(MARK) or who.model:GetAttribute(MARK .. "Frost"))
 		if not rec and (amount > 0 or frost > 0 or was) then
 			rec = { wet = tonumber(who.model:GetAttribute(MARK)) or 0, ice = tonumber(who.model:GetAttribute(MARK .. "Frost")) or 0,
@@ -742,7 +749,7 @@ local function step(dt, wetness, frostiness, cold)
 		end
 		if rec then
 			local gun = who.model:FindFirstChild("LocalWeapon") or who.model:FindFirstChild("Holding")
-			weather(rec, dt, amount, frost * (1 - GUN_HEAT * BarrelHeat.Of(gun)))
+			weather(rec, dt, amount, frost * (1 - GUN_HEAT * BarrelHeat.Of(gun)), Temperature.Heat(warmth))
 			if wetness <= 0 then rec.wet = 0 end
 			if frostiness <= 0 then rec.ice = 0 end
 			if rec.wet <= 0 and rec.ice <= 0 and amount <= 0 and frost <= 0 then
@@ -790,7 +797,7 @@ local function step(dt, wetness, frostiness, cold)
 			bodies[model] = nil
 		elseif not seen[model] then
 			-- Too far off to see: nothing off it, and dry once the weather is over.
-			if Rain.Amount() <= 0 and cold <= 0 then
+			if Rain.Amount() <= 0 and cold <= 0 and not places then
 				dryOff(model, rec)
 				bodies[model] = nil
 			elseif not rec.quiet then
@@ -809,7 +816,8 @@ local function setting(v) return math.clamp(tonumber(v) or 1, 0, 2) end
 function Wetness.Update(dt, cold)
 	cold = tonumber(cold) or 0
 	local wetness, frostiness = setting(Config.cl_weather_wet), setting(Config.cl_weather_frost)
-	if (wetness <= 0 and frostiness <= 0) or (next(bodies) == nil and Rain.Amount() <= 0 and cold <= 0) then
+	local places = Regions.AnyCold()
+	if (wetness <= 0 and frostiness <= 0) or (next(bodies) == nil and Rain.Amount() <= 0 and cold <= 0 and not places) then
 		if next(bodies) ~= nil then
 			for model, rec in pairs(bodies) do
 				if model.Parent then dryOff(model, rec) end
@@ -824,7 +832,7 @@ function Wetness.Update(dt, cold)
 	local now = os.clock()
 	if now - stepAt < EVERY then return end
 	stepAt = now
-	step(math.min(due, 1), wetness, frostiness, cold)
+	step(math.min(due, 1), wetness, frostiness, cold, places)
 	due = 0
 end
 

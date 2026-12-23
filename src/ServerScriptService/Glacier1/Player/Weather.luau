@@ -147,6 +147,8 @@ local function floorUnder(at)
 	return floorY
 end
 
+Weather.FloorUnder = floorUnder   -- (Player/Heat's air comes off it too)
+
 local function stepGround(now)
 	local want = Config.cl_weather_ground ~= false and now.ground > 0.01
 	if not want then

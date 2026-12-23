@@ -200,6 +200,19 @@ return {
 		},
 	},
 	{
+		name = "DeathBarrier",
+		label = "Death barrier",
+		help = "Kills whoever touches it, at once, whatever their health or armour: under a map, at the bottom of a pit, a pool of lava. A Part, or a Model or Folder (every part of it). Not solid, and invisible in play unless BarrierVisible. NPCs walk round it, and count as dead if they fall in; a vehicle is destroyed. God mode is spared. Make one under a fall a few studs thick.",
+		system = "DeathBarrierServer",
+		classes = { "BasePart", "Model", "Folder" },
+		attributes = {
+			{ name = "BarrierFor", type = "string", options = { "all", "players", "npcs" }, default = "all", help = "Who it kills." },
+			{ name = "BarrierEnabled", type = "boolean", help = "false: harmless -- a script can switch it on later." },
+			{ name = "BarrierVisible", type = "boolean", help = "true: keep its look in play (lava). Otherwise it is invisible." },
+			{ name = "BarrierCause", type = "string", help = "What it says killed them: \"lava\" (\"death barrier\" when left out)." },
+		},
+	},
+	{
 		name = "Mover",
 		label = "Mover (lift, platform, door)",
 		help = "Moves on a path from where it was placed: there and back for ever (loop), between two ends when used or called (toggle: doors, lifts), or turning in place (spin). The same on every screen, and players standing on it are carried. Toggle movers are Usable unless MoverUse is false.",

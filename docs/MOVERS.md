@@ -153,6 +153,32 @@ model, `kind` `player` or `npc`. Zombies' traps are triggers this way: the
 mode turns `TriggerEnabled` on while a trap runs and kills what it hears
 about.
 
+## Death barriers
+
+Tag a Part **`DeathBarrier`** (or a Model or Folder: every part of it) and
+whoever touches it dies, at once: under a map, at the bottom of a pit, a pool
+of lava. It is not solid, and invisible in play unless `BarrierVisible` is set.
+
+| Attribute | |
+|-----------|---|
+| `BarrierFor` | `all` (default), `players`, `npcs` |
+| `BarrierEnabled` | false: harmless (a script can turn it on) |
+| `BarrierVisible` | true: keep its look in play |
+| `BarrierCause` | what the kill feed says killed them (`death barrier`) |
+
+- Armour, a shield, or being down makes no difference, and nobody is credited.
+  God mode is spared.
+- An NPC counts as dead, so a Zombies round still ends; it earns no points.
+  Second Wind brings a player back at a spawn, not in there again.
+- A vehicle that touches one is destroyed, and whoever is in it dies.
+- Touching is any part of the body, feet included, unlike a trigger. Someone
+  falling fast is caught on the way through, but give one under a long drop a
+  few studs anyway.
+- NPCs route round one that kills them.
+
+`barrier_list` shows every one. Both Dev_Baseplate and the Depot have one under
+the whole map (`DeathBarrier_Under`).
+
 ## Making them in Studio
 
 Glacier Dev Tools, **Tag** tab, **CREATE**:
@@ -160,6 +186,7 @@ Glacier Dev Tools, **Tag** tab, **CREATE**:
 | Button | Makes |
 |--------|-------|
 | New trigger | an 8-stud trigger box in front of the camera, with its Behavior open |
+| Death barrier | a slab in front of the camera, or the selected parts, into death barriers |
 | Make door | the selection into a sliding door: its width to one side, `SaveState` on |
 | Make lift | the selection into a lift that goes 12 studs up |
 | Add call button | a button beside the selected mover that calls it |
@@ -169,7 +196,7 @@ Each is one undo step. The Tag tab edits everything after.
 **The scene's own panel** -- bottom left of the 3D view, there whether
 Dev Tools is open or not -- switches the debug view and the tag labels on
 and off, and each kind of drawing on its own (Movers, Door locks, Call
-buttons, Triggers, Ladders, Water, Saved state; the colour by each is its
+buttons, Triggers, Death barriers, Ladders, Water, Saved state; the colour by each is its
 legend). Click GLACIER to fold it to one line. **Debug: on** beside Labels
 at the top of the Tag tab does the same, and so does the "Glacier: debug
 view" shortcut (File > Advanced > Customize Shortcuts). All of it is
@@ -177,7 +204,7 @@ remembered. The debug view draws each mover's path and a ghost
 where it ends up (yellow), a spin's circle, a locked door's unlock side
 (green) and locked side (red), each call button's line to what it calls
 (cyan; red text when it names nothing), trigger boxes (orange) with what
-they do, ladders' climb faces, water volumes, and what each saved thing is
+they do, death barriers (red), ladders' climb faces, water volumes, and what each saved thing is
 saved as -- two things sharing a save id in red. The tag labels come on
 with it.
 
@@ -189,7 +216,8 @@ with it.
   north door, and its east door only unlocks from inside.
 - **WorldDemo** (south-east): a radiation field that hurts, a trigger that
   greets you (and tints your screen), the Moon Yard (gravity 0.16), a
-  near-zero-gravity room (0.05), and a vented room with no air.
+  near-zero-gravity room (0.05), a vented room with no air, a freezer (-20
+  degrees), a boiler room (55) and a pool of lava that is a death barrier.
 - **PowerDemo** (further south): rooms on power grids, a breaker, two
   generators, a powered door and lift, a laser fence. See
   [POWER.md](POWER.md).

@@ -392,6 +392,9 @@ that only one side's movement queries meet (`MoveShapes`,
 Dev Tools' Props tab and Zombies' windows make them) is a different thing:
 it stops players and NPCs, and lets rounds through.
 
+**`DeathBarrier`** is a tag too: whoever touches it dies, for under a map or a
+pool of lava (docs/MOVERS.md, Death barriers).
+
 NPCs also keep off walls better: a route is planned from a step out from a
 wall they are pressed against, and the straight-line check takes their
 width, so they go round corners rather than into them.
@@ -432,8 +435,9 @@ fall out of the map, leaving only its brush.
 
 Boxes of any size, made on the Dev Tools Regions tab, with a name and their
 own lighting, atmosphere, sky and ambience, faded in as you enter -- and
-their own gravity (0.16 for the Moon, 0 for none) and air (none: Entropy
-Station's breath runs out). A map has a default region under the rest, and
+their own gravity (0.16 for the Moon, 0 for none), temperature (21 degrees is
+comfortable; a cold one freezes bodies and guns, a hot one looks and feels it)
+and air (none: Entropy Station's breath runs out). A map has a default region under the rest, and
 the engine has one under every map (`ReplicatedStorage.GlacierContent.DefaultRegion`,
 ambience ids empty until you set them). Entropy Station shows a region's
 name as you come in. See [docs/REGIONS.md](docs/REGIONS.md).

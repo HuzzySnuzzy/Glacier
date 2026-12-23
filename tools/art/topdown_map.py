@@ -26,7 +26,7 @@ add = out.append
 TIP = ("Tipple_", "Gable_Tipple", "Pocket_Tipple", "Window_Tipple", "Cover_Tipple")
 VIA = ("Viaduct_", "Window_Viaduct", "Pocket_Viaduct", "Cover_Viaduct")
 ROOF = ("Roof", "RoofEdge", "Ramp_Roof", "Gable_Roof", "Pocket_Roof", "Window_Roof", "Cover_Roof", "Gate_Roof", "Platform_Roof", "Hall_Roof")
-SKIP = {"NPCClip", "PlayerOnlyClip", "ZombieSpawn", "Trigger", "CraftPart", "spawn_any", "ZombieTeleportCamera", "ZombieLight"}
+SKIP = {"NPCClip", "PlayerOnlyClip", "ZombieSpawn", "Trigger", "DeathBarrier", "CraftPart", "spawn_any", "ZombieTeleportCamera", "ZombieLight"}
 NEVER = ("RampFill_", "Path_", "Post_", "Egg", "SongEgg", "Ground_", "Bonus_", "TeleportDest")
 
 

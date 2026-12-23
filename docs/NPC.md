@@ -437,7 +437,8 @@ target it searches where they were last seen for `memory` seconds.
   smoother and more responsive than waypoints.
 - **PathfindingService otherwise**, with cost avoidance: water costs more, a
   PathfindingModifier labelled `Danger` costs a lot, and `DangerZone` is never
-  crossed. Partial routes are used when the goal itself cannot be reached.
+  crossed. Death barriers that kill NPCs are given that one themselves, and no
+  straight walk crosses them either. Partial routes are used when the goal itself cannot be reached.
 - **Corner cutting.** A later waypoint in plain reach is gone to directly, so
   it cuts corners like a person instead of touching every point.
 - **Re-routing.** When something moves into the route (`Path.Blocked`), or the

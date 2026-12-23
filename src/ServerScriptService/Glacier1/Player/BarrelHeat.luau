@@ -26,6 +26,7 @@
 --   cool      smoke heat lost per second, from 0.3 s after the last shot
 --   glowRate  share of perShot that goes to the glow (slower: a long burst)
 --   glowCool  glow lost per second, from 0.8 s after the last shot
+-- (Both sooner in a cold region, slower in a hot one: World_Temperature.)
 --
 -- All of it is drawn on your screen only: nothing goes over the network.
 
@@ -35,6 +36,8 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local BarrelGlow = require(script.Parent:WaitForChild("BarrelGlow"))
+local Regions = require(ReplicatedStorage.GlacierModules:WaitForChild("Regions"))
+local Temperature = require(ReplicatedStorage.GlacierModules:WaitForChild("Temperature"))
 
 local BarrelHeat = {}
 
@@ -300,8 +303,14 @@ function BarrelHeat.Update(dt)
 			local ok, err = pcall(function()
 			local heat = heatOf(rec.stats)
 			local idle = now - rec.last
-			if idle > 0.3 then rec.smoke = math.max(rec.smoke - (tonumber(heat.cool) or 0.22) * dt, 0) end
-			if idle > 0.8 then rec.hot = math.max(rec.hot - (tonumber(heat.glowCool) or 0.06) * dt, 0) end
+			-- How fast it cools where it is, asked now and then.
+			if now >= (rec.airAt or 0) and rec.att and rec.att.Parent then
+				rec.airAt = now + 0.5
+				rec.air = Temperature.Cooling(Regions.TemperatureAt(rec.att.WorldPosition))
+			end
+			local cooling = dt * (rec.air or 1)
+			if idle > 0.3 then rec.smoke = math.max(rec.smoke - (tonumber(heat.cool) or 0.22) * cooling, 0) end
+			if idle > 0.8 then rec.hot = math.max(rec.hot - (tonumber(heat.glowCool) or 0.06) * cooling, 0) end
 
 			-- Smoke once the shooting stops (the flash makes its own while firing).
 			local want = smokeOn and idle > 0.12 and rec.smoke > 0.25

@@ -1096,6 +1096,7 @@ Registry.Vehicles = {
 	Spawn  = spawnVehicle,
 	Remove = removeVehicle,
 	SeatOf = seatOf,
+	PoseOf = poseOf,   -- where it is (the model itself lags behind its driver)
 	Driver = driverOf,
 	Enter  = tryEnter,
 	Exit   = tryExit,

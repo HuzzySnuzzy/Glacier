@@ -51,6 +51,7 @@ DebugView.CATEGORIES = {
 	{ key = "clips", label = "Prop brushes", colour = Color3.fromRGB(120, 255, 210) },
 	{ key = "pclips", label = "Player-only clips", colour = Color3.fromRGB(130, 150, 255) },
 	{ key = "nclips", label = "NPC clips", colour = Color3.fromRGB(235, 235, 235) },
+	{ key = "barriers", label = "Death barriers", colour = Color3.fromRGB(255, 50, 50) },
 	{ key = "jumppads", label = "Jump pads", colour = Color3.fromRGB(80, 255, 140) },
 }
 
@@ -68,6 +69,7 @@ local COLOURS = {
 	linkNear = Color3.fromRGB(150, 90, 135),
 	pclips = Color3.fromRGB(130, 150, 255),
 	nclips = Color3.fromRGB(235, 235, 235),
+	barriers = Color3.fromRGB(255, 50, 50),
 	jumppads = Color3.fromRGB(80, 255, 140),
 	jumpHandles = Color3.fromRGB(40, 140, 80),
 }
@@ -690,6 +692,7 @@ function DebugView.Sync(parent, on, catsOff)
 		end
 		if cats.pclips then drawClipTag("PlayerOnlyClip", "pclips") end
 		if cats.nclips then drawClipTag("NPCClip", "nclips") end
+		if cats.barriers then drawClipTag("DeathBarrier", "barriers") end
 		if cats.jumppads then
 			for _, pad in ipairs(CollectionService:GetTagged("JumpPad")) do
 				if inWorld(pad) then drawJumpPad(pad, wanted) end

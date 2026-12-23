@@ -5144,6 +5144,9 @@ local function onKilled(victim, attacker, group)
 			-- Back up where they fell, keeping the rest.
 			has.secondwind = nil
 			local at = m.lastPos[plr]
+			-- (Not back into the death barrier that killed them: at a spawn.)
+			local body = G.PuppetOf(plr)
+			if body and body:GetAttribute("InBarrier") == true then at = nil end
 			local match = m
 			event(plr, "note", "Second Wind: back on your feet")
 			-- Standing, as far as the game is concerned, until they are up.

@@ -5,7 +5,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAP = os.path.join(HERE, "..", "..", "..", "src/ServerStorage/Packs/Zombies/Maps/Zombies_Depot.model.json")
-SKIP = {"NPCClip", "PlayerOnlyClip", "PlayerClip", "ZombieSpawn", "Trigger", "CraftPart", "spawn_any", "ZombieTeleportCamera", "GlacierRegion"}
+SKIP = {"NPCClip", "PlayerOnlyClip", "PlayerClip", "ZombieSpawn", "Trigger", "DeathBarrier", "CraftPart", "spawn_any", "ZombieTeleportCamera", "GlacierRegion"}
 STUFF = {"WoodPlanks": 41, "Wood": 41, "Brick": 42, "Grass": 43, "LeafyGrass": 43, "Ground": 43, "Mud": 43, "Neon": 44, "Glass": 45,
          "Metal": 46, "DiamondPlate": 46, "CorrodedMetal": 46, "Slate": 47, "Basalt": 47, "Rock": 47}
 

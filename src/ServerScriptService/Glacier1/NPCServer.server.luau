@@ -1501,10 +1501,19 @@ function API.SlopeClear(from, to, most)
 	return math.abs(at.Y - to.Y) < 2
 end
 
+-- (On API: this file is near Luau's 200 locals.)
+API.Barriers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("DeathBarriers"))
+
+-- Whether a death barrier that kills NPCs is on the way, feet to feet.
+function API.Deadly(from, to)
+	local up = Vector3.new(0, 2.5, 0)
+	return API.Barriers.Hit(from + up, to + up, "npc") ~= nil
+end
+
 local function walkable(from, to)
 	local dist, rise = flat(to - from).Magnitude, math.abs(to.Y - from.Y)
 	if dist < 0.5 then return rise < 4 end   -- (not one on the floor above)
-	if dist > 90 then return false end
+	if dist > 90 or API.Deadly(from, to) then return false end
 	if rise <= 2.5 and API.LevelClear(from, to) then return true end
 	return rise > 0.5 and API.SlopeClear(from, to, 40)
 end
@@ -2095,7 +2104,7 @@ function API.DropTo(npc, feet, now)
 				local hull = Vector3.new(npc.hullSize.X, 0.05, npc.hullSize.Z)
 				local floor = workspace:Blockcast(CFrame.new(over), hull, Vector3.new(0, -most - 4, 0), params)
 				if floor and floor.Normal.Y > 0.3 then land = Vector3.new(out.X, floor.Position.Y, out.Z) end
-				if land and land.Y > feet.Y - 2.5 and API.RoomAt(npc, over) and API.Footing(land) and walkable(land, feet) then
+				if land and land.Y > feet.Y - 2.5 and not API.Deadly(over, land) and API.RoomAt(npc, over) and API.Footing(land) and walkable(land, feet) then
 					npc.dropAt = { feet = feet, from = last, via = Vector3.new(last.X, top, last.Z), over = over }
 				end
 				break

@@ -1079,6 +1079,11 @@ craft_part("Top", "top", (42, 3.2, 4), yaw_to(0.4, 1))
 craft_part("Bottom_Hall", "bottom", (17.4, 3.2, -86))
 craft_part("Bottom_Lake", "bottom", (-28, 1.7, -140))
 
+# Under it all: whoever gets out of the map dies there, not falls for ever.
+part("DeathBarrier_Under", (130, -60, -84), (2048, 8, 2048), [1, 0.2, 0.2], "SmoothPlastic", tags=["DeathBarrier"],
+     attrs={"BarrierFor": "all", "BarrierCause": "fell out of the world"},
+     CanCollide=False, CanQuery=False, CanTouch=False, Transparency=1, CastShadow=False)
+
 # ==========================================================================
 # THE REGION: night lighting for the whole map
 # ==========================================================================

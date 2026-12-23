@@ -123,6 +123,10 @@ local stubs = {
 	BarrelHeat = { Of = function() return heat end },
 	Ragdoll = { Folder = function() return corpses end },
 }
+-- How warm it is where a body is (Regions), by its X.
+local places = nil
+stubs.Temperature = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Temperature.luau"))()
+stubs.Regions = { TemperatureAt = function(at) return places and places(at) or 21 end, AnyCold = function() return places ~= nil end }
 -- Live pictures: none at first (a game that doesn't allow them), then below
 -- with them: a picture is a number of drops, 0 to 40, and of steps of frost.
 local live, made, drawn = false, 0, 0
@@ -430,6 +434,38 @@ do
 	seldom = select(2, watch(part, 20))
 	check(seldom <= 8, "frost alone comes in a few steps too (" .. seldom .. ")")
 	Config.cl_weather_wet = 1
+end
+
+-- A COLD PLACE, with no weather at all; and a hot one.
+do
+	local q, part = fresh(true)
+	rain, cold, heat, dry = 0, 0, 0, true
+	places = function() return 21 end
+	run(20)
+	check(not part:FindFirstChild("GlacierWet"), "nothing freezes where it is comfortable")
+	places = function() return -20 end
+	run(20)
+	local pic = part:FindFirstChild("GlacierWet")
+	check(pic and pic.ColorMapContent.frost == 40, "a freezer freezes all the way, under its roof")
+	places = function() return 0 end
+	run(20)
+	check(pic.ColorMapContent.frost > 5 and pic.ColorMapContent.frost < 25, "0 degrees, part of the way (" .. pic.ColorMapContent.frost .. ")")
+	-- Out of it, into the warm, and into the heat: that much sooner dry.
+	local function dryIn(t)
+		places = function() return -20 end
+		run(20)
+		places = function() return t end
+		local n = 0
+		while part:FindFirstChild("GlacierWet") and n < 200 do run(1) n = n + 1 end
+		return n
+	end
+	local warm, hot = dryIn(21), dryIn(55)
+	check(warm < 60 and hot < warm / 2, ("thawed and dry in %d s, %d in the heat"):format(warm, hot))
+	cold = 1
+	run(20)
+	check(not part:FindFirstChild("GlacierWet"), "the ice round's frost stays out of a hot room")
+	places, cold, dry = nil, 0, false
+	run(60)
 end
 
 -- How frozen you are, for the edges of your view.

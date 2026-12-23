@@ -35,6 +35,7 @@ local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
+local Temperature = require(ReplicatedStorage.GlacierModules:WaitForChild("Temperature"))
 local State = require(script.Parent.State)
 
 local RegionFX = {}
@@ -399,6 +400,7 @@ local function update()
 	State.regionName = name
 	State.regionDepth = #stack
 	State.regionOxygen = Regions.Value(stack, "World_Oxygen") ~= false
+	State.regionTemperature = Temperature.Clean((Regions.Value(stack, "World_Temperature")))   -- (Player/Heat)
 	if name ~= lastName then
 		lastName = name
 		Regions.FireChanged(name, region)

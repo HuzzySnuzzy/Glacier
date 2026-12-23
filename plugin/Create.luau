@@ -77,6 +77,46 @@ function Create.Trigger()
 	return true, nil, "Made a trigger in front of the camera -- its script is open. Size it to the area it covers."
 end
 
+-- A DEATH BARRIER: a slab 40 studs across, 20 in front of the camera, to put at
+-- the bottom of a fall -- or, with parts selected, those.
+function Create.DeathBarrier()
+	local list = {}
+	for _, inst in ipairs(Selection:Get()) do
+		if inst:IsA("BasePart") then table.insert(list, inst) end
+	end
+	local cam = workspace.CurrentCamera
+	local at = cam and (cam.CFrame * CFrame.new(0, 0, -20)).Position or Vector3.new(0, 4, 0)
+	local n = #list
+	local ok, err = History.Record("Death barrier", function()
+		if n == 0 then
+			local part = Instance.new("Part")
+			part.Name = "DeathBarrier"
+			part.Size = Vector3.new(40, 6, 40)
+			part.CFrame = CFrame.new(at)
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Material = Enum.Material.SmoothPlastic
+			part.Color = Color3.fromRGB(255, 50, 50)
+			part.Transparency = 0.6
+			part.Parent = parentFor()
+			list = { part }
+		end
+		for _, part in ipairs(list) do
+			CollectionService:AddTag(part, "DeathBarrier")
+			part:SetAttribute("BarrierFor", "all")
+		end
+	end)
+	if not ok then return false, err end
+	Selection:Set(list)
+	if n > 0 then
+		return true, nil, ("Made %d part(s) death barriers: they kill whoever touches them. BarrierVisible (below) keeps their look in play."):format(n)
+	end
+	return true, nil, "Made a death barrier in front of the camera. Size it to the area under the fall."
+end
+
 -- A JUMP PAD 20 studs in front of the camera (GlacierModules/JumpPads):
 -- the pad, where it lands 40 studs on, and the two handles that bend the
 -- flight -- attachments to drag about; the debug view draws the arc.

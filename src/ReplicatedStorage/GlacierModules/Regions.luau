@@ -24,6 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fields = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("RegionFields"))
+local Temperature = require(ReplicatedStorage.GlacierModules:WaitForChild("Temperature"))
 
 local Regions = {}
 
@@ -160,6 +161,29 @@ function Regions.GravityAt(point)
 	v = tonumber(v)
 	if v == nil or v ~= v then return 1 end
 	return math.max(v, 0)
+end
+
+-- WARMTH where `point` is, in degrees Celsius: World_Temperature from its
+-- stack, comfortable (21) where no region sets it.
+function Regions.TemperatureAt(point)
+	return Temperature.Clean((Regions.Value(Regions.Stack(point), "World_Temperature")))
+end
+
+-- Whether anywhere in the world is cold enough to freeze in (looked at once a
+-- second: for whatever would otherwise ask of every body, on a map with none).
+local coldAt, anyCold = -math.huge, false
+function Regions.AnyCold()
+	local now = os.clock()
+	if now - coldAt >= 1 then
+		coldAt, anyCold = now, false
+		local list = Regions.All()
+		local base = Regions.EngineDefault()
+		if base then table.insert(list, base) end
+		for _, region in ipairs(list) do
+			if Temperature.Cold(Temperature.Clean(region:GetAttribute("World_Temperature"))) > 0 then anyCold = true break end
+		end
+	end
+	return anyCold
 end
 
 -- AIR where `point` is: false only where a region sets World_Oxygen false.
