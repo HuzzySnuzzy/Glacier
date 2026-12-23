@@ -33,6 +33,10 @@ Nothing for yourself, for a mate, or for anything with a `NoXP` attribute.
 What is earned before a player's save has loaded is paid when it has.
 `sv_career_scale 2` is a double XP weekend.
 
+**Custom games pay half** (`sv_custom_pay 0.5`), and so do private servers:
+XP, credits and weapon XP. Lower it to pay less, 0 for nothing. A host can't
+change it without cheats, and then nothing is saved.
+
 ## Ranks and prestige
 
 Recruit, Private, Corporal, Sergeant, Staff Sergeant, Master Sergeant,
@@ -122,6 +126,7 @@ controller, the keyboard, a mouse or a finger.
 |---|---|
 | `sv_career` | credits and ranks (1). 0: none of it, and every weapon is everybody's |
 | `sv_career_scale` | XP and credits paid, times this (1; needs `sv_cheats`) |
+| `sv_custom_pay` | the share a custom game or a private server pays, weapon XP too (0.5; needs `sv_cheats`) |
 | `sv_career_unlocks` | what has a price has to be bought (1). 0: all of it is open here |
 | `career` | your rank, prestige and credits |
 | `buy <gun \| camo> <name>` | `buy camo Glitter` |

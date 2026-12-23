@@ -90,6 +90,7 @@ list names them (with `unlisted = "open"`).
 |---|---|
 | `sv_weapon_xp` | guns earn XP (1) |
 | `sv_weapon_xp_scale` | XP a kill gives, times this (1; Zombies 0.5; needs `sv_cheats` to change on a live server) |
+| `sv_custom_pay` | the share of it a custom game or a private server pays (0.5; docs/CAREER.md) |
 | `sv_weapon_unlocks` | attachments and camos wait for the gun's level (1) |
 | `weapon_xp [gun]` | the held gun's (or a named gun's) level, XP and next unlock |
 | `weapon_xp_give <amount> [gun]` | XP for it (sv_cheats) |

@@ -683,6 +683,14 @@ end)
 Registry.Hub = {
 	Role = function() return ROLE end,
 	Match = function() return match end,
+	-- HOW MUCH OF ITS XP AND CREDITS a game here pays (CareerServer,
+	-- WeaponXPServer): all of it on a public or an official server,
+	-- sv_custom_pay of it in a game somebody runs for themselves -- a custom
+	-- one, or a private server's.
+	Pay = function()
+		local own = match ~= nil and match.kind == "custom" or match == nil and game.PrivateServerOwnerId ~= 0
+		return own and math.clamp(tonumber(Config.Values.sv_custom_pay) or 1, 0, 1) or 1
+	end,
 	Status = function(t)
 		if type(t) ~= "table" then return end
 		local text = t.text ~= nil and string.sub(tostring(t.text), 1, 40) or nil

@@ -60,6 +60,14 @@ local function ask(...)
 	if remote then remote:FireServer(...) end
 end
 
+-- What a custom game pays, said wherever one is started or joined.
+local function pays()
+	local share = tonumber(Config.sv_custom_pay)
+	if not share or share >= 1 or Config.sv_career == false then return "" end
+	if share <= 0 then return " It pays no XP or credits." end
+	return share == 0.5 and " It pays half the XP and credits." or (" It pays %d%% of the XP and credits."):format(math.max(math.floor(share * 100 + 0.5), 1))
+end
+
 local function upper(s) return string.upper(tostring(s or "")) end
 
 -- A module's name, as words.
@@ -286,8 +294,8 @@ local function frontOf(id)
 					ask("list", id)
 				end })
 		end
-		page:Add({ text = "CUSTOM GAME", desc = id == "mp" and "A game of your own: the mode, the map, the packs, and who can join."
-				or "A game of your own: the map, more packs with maps and guns, and who can join. The rules are set in its lobby.",
+		page:Add({ text = "CUSTOM GAME", desc = (id == "mp" and "A game of your own: the mode, the map, the packs, and who can join."
+				or "A game of your own: the map, more packs with maps and guns, and who can join. The rules are set in its lobby.") .. pays(),
 			press = function() screen:Open("custom", id) end })
 		page:Add({ text = "CREATE A CLASS", desc = id == "mp" and "What you go in with: guns with their attachments and camos, a blade, a grenade and an ability."
 				or "What you start with: a pistol with its attachments and camo, and an ability.",
@@ -369,7 +377,7 @@ pages.browser = function(page)
 			cells = { custom and ("%s's game"):format(tostring(r.host or "?")) or "Official server", labelOf(g.modes, r.mode), labelOf(g.maps, r.map),
 				tostring(r.text or ""), ("%d / %d"):format(r.n, r.x) },
 			disabled = r.full == true, why = "That game is full",
-			desc = (r.full and "Full." or custom and (r.join == "friends" and "A custom game, for its host's friends." or "A custom game: its host sets the rules.")
+			desc = (r.full and "Full." or custom and (r.join == "friends" and "A custom game, for its host's friends." or "A custom game: its host sets the rules.") .. pays()
 				or (r.late and "Well under way, but there is room." or "Join it.")) .. packs,
 			press = function()
 				going = { text = "JOINING", map = r.map, mode = r.mode }
@@ -421,7 +429,7 @@ pages.custom = function(page)
 		page:Add({ text = "NO MAP TO PLAY ON", disabled = true, desc = "No map here suits any of the modes." })
 		return page:Back()
 	end
-	page:Add({ text = "START GAME", desc = ("%s on %s, on a server of its own, with you as its host."):format(mode.label, labelOf(g.maps, c.map)),
+	page:Add({ text = "START GAME", desc = ("%s on %s, on a server of its own, with you as its host."):format(mode.label, labelOf(g.maps, c.map)) .. pays(),
 		card = mapCard(id, c.map),
 		press = function()
 			local packs = {}

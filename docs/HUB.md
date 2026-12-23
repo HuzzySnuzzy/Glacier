@@ -45,6 +45,9 @@ Multiplayer unticked**: a match installs what it needs.
 `ReplicatedStorage`'s `GlacierRole` attribute says which it is, as
 `Glacier.ServerRole()` does.
 
+A custom game pays half the XP and credits of an official one, weapon XP too
+(`sv_custom_pay`, docs/CAREER.md).
+
 ## Finding, or making, a server
 
 Pick a mode and you are sent to the fullest official server of it that has

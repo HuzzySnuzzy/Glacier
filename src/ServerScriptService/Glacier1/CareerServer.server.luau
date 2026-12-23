@@ -122,7 +122,9 @@ function API.Earn(plr, what, times)
 		if #pending[plr] < 200 then table.insert(pending[plr], { what, times }) end
 		return nil
 	end
-	local xp, credits, new = Career.Earn(c, what, times, Config.Values.sv_career_scale)
+	-- (Less in a custom game: HubServer, Pay.)
+	local share = Registry.Hub and Registry.Hub.Pay and Registry.Hub.Pay() or 1
+	local xp, credits, new = Career.Earn(c, what, times, (tonumber(Config.Values.sv_career_scale) or 1) * share)
 	if not xp then return nil end
 	Remote:FireClient(plr, "earn", what, xp, credits, { xp = c.xp, total = c.total, credits = c.credits, count = c.count[what] })
 	promoted(plr, c, new)

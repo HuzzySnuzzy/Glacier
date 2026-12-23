@@ -167,7 +167,8 @@ Health.Killed.Event:Connect(function(model, attacker, group)
 	if type(stats) ~= "table" or type(stats.fireRate) ~= "number" then return end
 	local class = ItemRegistry.ClassOf(stats)
 	if not class then return end
-	local scale = tonumber(Config.Values.sv_weapon_xp_scale) or 1
+	-- (Less in a custom game: HubServer, Pay.)
+	local scale = (tonumber(Config.Values.sv_weapon_xp_scale) or 1) * (Registry.Hub and Registry.Hub.Pay and Registry.Hub.Pay() or 1)
 	if scale <= 0 then return end
 	API.Give(attacker, class, WeaponXP.KillXP(group == "head") * scale, group == "head" and "headshot" or "kill")
 end)
