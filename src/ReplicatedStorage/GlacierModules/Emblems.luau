@@ -13,13 +13,13 @@
 --
 -- THE PICTURES are two sheets of 8 by 8, 128 pixels each: prestige 0's eleven
 -- ranks, then prestige 1's, and so on, and a credit after the last of them.
--- tools/make_emblems.py draws them (assets/emblems/). Until their ids are
+-- tools/make_emblems.py draws them (assets/emblems/). Without their ids
 -- here the rank's number stands in for its emblem.
 
 local Emblems = {}
 
 -- (rbxassetid numbers of emblems_1.png and emblems_2.png; 0: not uploaded)
-Emblems.SHEETS = { 0, 0 }
+Emblems.SHEETS = { 129512493546983, 135297213153510 }
 Emblems.RANKS = 11
 local ACROSS, CELL = 8, 128
 local CREDIT = 121             -- the cell after the last emblem

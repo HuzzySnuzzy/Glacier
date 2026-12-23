@@ -55,9 +55,10 @@ camos, credits and weapon levels stay.
 | 10 | black and red, and the last a glowing red star in barbed wire |
 
 **The pictures** are `assets/emblems/emblems_1.png` and `emblems_2.png`, drawn
-by `tools/make_emblems.py`. Upload both and put their ids in
-`GlacierModules.Emblems` (`Emblems.SHEETS`). Until then a plate in the
-prestige's colour with the rank's number stands in.
+by `tools/make_emblems.py`; their uploaded ids are in `GlacierModules.Emblems`
+(`Emblems.SHEETS`). After drawing them again, upload both and put the new ids
+there. With an id at 0 a plate in the prestige's colour with the rank's number
+stands in.
 
 ## Weapons for sale
 

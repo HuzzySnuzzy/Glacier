@@ -8,7 +8,7 @@ return {
 	-- flaring over them, painted by the game (GlacierModules.CamoArt).
 	drawn = { kind = "glitter", seed = 11, speed = 1,
 		colors = { { 158, 8, 84 }, { 255, 84, 172 }, { 255, 255, 255 } } },
-	texture = "",                           -- it, still, where the game may not paint its own: assets/camos/glitter.png, once uploaded
+	texture = "rbxassetid://103328699325938",  -- it, still, where the game may not paint its own: assets/camos/glitter.png, uploaded
 	tile = 1.2,                             -- studs a tile
 	partColor = { 214, 44, 132 },
 	material = "SmoothPlastic",
