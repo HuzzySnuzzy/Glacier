@@ -1115,7 +1115,8 @@ end
 --                              loadout = { primary = "ak47" } (in place of
 --                              theirs). Returns what they were given.
 --   PlayerClass(plr, index)    the same, only looked at: { name, primary,
---                              secondary, melee, grenade }
+--                              secondary, melee, grenade, own = { [part] =
+--                              true: what they picked, not made up for } }
 function Glacier.GiveClass(plr, opts)
 	requireServer("GiveClass")
 	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
