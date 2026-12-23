@@ -10,6 +10,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 script.Parent = game.ServerScriptService
 
@@ -585,6 +586,12 @@ ConsoleEvent.OnServerEvent:Connect(function(player, commandString)
 		admin = true,
 		source = "console",
 		forceOverride = true,
+		-- A host is an admin of a game of their own, but what they and their
+		-- friends earn in it is kept for the whole game: what sv_cheats locks
+		-- (sv_career_scale) stays locked until they turn it on, and from then
+		-- on nothing is kept (HubServer, CHEATS AND WHAT IS KEPT). Not for the
+		-- developers, nor in Studio.
+		lockCheats = not RunService:IsStudio() and not isDeveloper(player),
 
 		-- Commands that produce OUTPUT (as opposed to just succeeding) need a
 		-- way back to the person who typed the line. print() goes to the server

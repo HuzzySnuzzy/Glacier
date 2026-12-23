@@ -710,10 +710,10 @@ Registry.Hub = {
 
 ReplicatedStorage:SetAttribute("GlacierRole", ROLE)
 
--- CHEATS AND WHAT IS KEPT: levels and unlocks are one save for the whole
--- game, so on a live server that has had cheats on, what is earned from
--- then on is not saved (WeaponXPServer).
-if OFFERED and not RunService:IsStudio() then
+-- CHEATS AND WHAT IS KEPT: levels, credits and ranks are one save for the
+-- whole game, so on any live server that has had cheats on, what is earned
+-- from then on is not saved (WeaponXPServer, CareerServer).
+if not RunService:IsStudio() then
 	local function cheated()
 		local v = Config.Values.sv_cheats
 		if (v == true or v == 1) and not workspace:GetAttribute("GlacierCheated") then

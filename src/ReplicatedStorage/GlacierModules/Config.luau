@@ -494,7 +494,7 @@ Define("cl_ads_hold", true, FCVAR.CLIENT)                               -- aimin
 Define("sv_gunsmith", true, FCVAR.REPLICATED)                          -- the gunsmith on the gun in your hands opens (N); 0: it doesn't, and only a game mode changes guns (presets stay)
 Define("sv_attachments", true, FCVAR.REPLICATED)                       -- players change their guns' attachments (the gunsmith, N); 0: only a game mode does
 Define("sv_weapon_xp", true, FCVAR.REPLICATED)                        -- guns earn XP and levels from kills, kept in each player's save for the whole game (docs/WEAPON_LEVELS.md)
-Define("sv_weapon_xp_scale", 1, FCVAR.REPLICATED)                      -- XP a kill gives, times this (Zombies: 0.5)
+Define("sv_weapon_xp_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)              -- XP a kill gives, times this (Zombies: 0.5)
 Define("sv_weapon_unlocks", true, FCVAR.REPLICATED)                    -- attachments and camos wait for the gun's level (ReplicatedStorage.GlacierModules.WeaponLevels); 0: all open
 Define("sv_career", true, FCVAR.REPLICATED)                            -- players earn credits and ranks, kept in their save for the whole game (docs/CAREER.md); 0: none of it, and every gun is everybody's
 Define("sv_career_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)           -- what is paid for a kill, a match, a round, times this (2: a double XP weekend)
@@ -1912,6 +1912,16 @@ function Config.Usage(name)
 	return table.concat(parts, " ") .. (cmd.help and ("  -- " .. cmd.help) or "")
 end
 
+-- A cvar somebody typed. ctx.lockCheats: a CHEAT one is locked until sv_cheats
+-- is on, as a cheat command is (init.server sets it for a live server's hosts
+-- and admins; Config.Set by itself never asks: code sets what it likes).
+local function setFor(ctx, key, value)
+	if ctx.lockCheats and Config.HasFlag(key, FCVAR.CHEAT) and not Config.Values.sv_cheats then
+		return false, ("'%s' is locked. Enable sv_cheats 1."):format(key)
+	end
+	return Config.Set(key, value, ctx.forceOverride)
+end
+
 -- ctx = { player = <who typed it>, admin = <bool>, reply = fn, source = "console"|"server" }
 local function runCommand(name, tokens, ctx)
 	local cmd = Config.Commands[name]
@@ -1993,7 +2003,7 @@ function Config.Exec(line, ctx)
 		-- round the whole of it ("false", 'Zombies_Depot') come off.
 		local value = table.concat(tokens, " ", 2)
 		value = string.match(value, '^"(.*)"$') or string.match(value, "^'(.*)'$") or value
-		local ok, reason = Config.Set(name, value, ctx.forceOverride)
+		local ok, reason = setFor(ctx, name, value)
 		if not ok and reason then reply(ctx, reason) end
 		return ok, reason
 	end
@@ -2043,7 +2053,7 @@ Config.Command("reset", {
 		local def = Config.Defaults[key]
 		if def == nil then return false, ("'%s' does not exist."):format(key) end
 
-		local ok, reason = Config.Set(key, def, ctx.forceOverride)
+		local ok, reason = setFor(ctx, key, def)
 		if not ok then return false, reason end
 		reply(ctx, ("%s = %s"):format(key, tostring(def)))
 	end,
@@ -2060,7 +2070,7 @@ Config.Command("toggle", {
 			return false, ("'%s' is a %s, not a boolean."):format(key, typeof(cur))
 		end
 
-		local ok, reason = Config.Set(key, not cur, ctx.forceOverride)
+		local ok, reason = setFor(ctx, key, not cur)
 		if not ok then return false, reason end
 		reply(ctx, ("%s = %s"):format(key, tostring(not cur)))
 	end,
@@ -2170,7 +2180,7 @@ Config.Command("incrementvar", {
 		if next_ > maxValue then next_ = minValue
 		elseif next_ < minValue then next_ = maxValue end
 
-		local ok, reason = Config.Set(key, next_, ctx.forceOverride)
+		local ok, reason = setFor(ctx, key, next_)
 		if not ok then return false, reason end
 		reply(ctx, ("%s = %s"):format(key, tostring(next_)))
 		return true

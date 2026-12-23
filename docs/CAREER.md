@@ -128,8 +128,13 @@ controller, the keyboard, a mouse or a finger.
 | `clan_tag [ICE]` | up to four letters; nothing: none |
 | `credits_give <n>`, `rank_xp <n>`, `rank_set <rank> [prestige]`, `unbuy` | for trying it out (`sv_cheats`) |
 
-On a live server that has had cheats on, a career is a copy: it works while
-the player is there and is not saved. The developers' own are.
+**Who can change it:** on the hub and on official servers nobody but the
+developers: there is no host, so nobody is an admin, and console commands and
+settings are refused by the server. A custom game's host is an admin of that
+game only, and can turn `sv_cheats` on in it. Until they do, what cheats lock
+(`sv_career_scale`, `credits_give`, `rank_set`) is refused. Once they have, a
+career there is a copy for as long as that server runs: it works while the
+player is there and is not saved. The developers' own are.
 
 ## From a pack (server)
 
