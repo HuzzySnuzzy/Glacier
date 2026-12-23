@@ -32,6 +32,18 @@ middle and your eyes:
 | 2 | waist in | **swimming** |
 | 3 | eyes under | swimming, the view tinted and blurred, sound muffled, guns will not fire |
 
+## Wet
+
+What goes into the water comes out wet, on every screen (`Player/Wetness`,
+as the rain does it): darker, shinier and covered in beads of water, at once.
+Only what went in: wading past the shins wets the legs, swimming everything
+under the surface, a dive all of you. Players, NPCs, corpses, their guns; your
+own arms and gun from waist-deep on. Out of it, water streams off for a few
+seconds, then drips, and each part dries over half a minute from when it left
+the water -- sooner somewhere hot; in the cold it freezes on. The options'
+**Wet bodies and guns** (`cl_weather_wet`, 0-2) is how much; 0 turns it off.
+The beads are the rain's picture (`beads` in `GlacierModules/RainImages`).
+
 ## Swimming
 
 - **Steer with your view.** W goes where you look, pitch and all: look down

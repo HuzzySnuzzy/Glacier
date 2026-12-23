@@ -1,5 +1,5 @@
 -- tools/test_wetness.lua: bodies and guns wet in the rain and frozen in the
--- cold (Player/Wetness),
+-- cold, and in water (Player/Wetness),
 -- outside Roblox, on stand-ins for the few things of it that it uses. Run by
 -- tools/check_place.py; prints FAIL: lines.
 --
@@ -24,7 +24,7 @@ local C = {}
 C.__index = C
 C.__eq = function(a, b) return a.R == b.R and a.G == b.G and a.B == b.B end
 CFrame = { new = function() return CFrame.any end, Angles = function() return CFrame.any end }
-CFrame.any = setmetatable({}, { __mul = function() return CFrame.any end })
+CFrame.any = setmetatable({ RightVector = vec(1, 0, 0), UpVector = vec(0, 1, 0), LookVector = vec(0, 0, -1) }, { __mul = function() return CFrame.any end })
 Color3 = { new = function(r, g, b) return setmetatable({ R = r, G = g, B = b }, C) end }
 Color3.fromRGB = function(r, g, b) return Color3.new(r / 255, g / 255, b / 255) end
 function C.Lerp(a, b, k) return Color3.new(a.R + (b.R - a.R) * k, a.G + (b.G - a.G) * k, a.B + (b.B - a.B) * k) end
@@ -45,7 +45,7 @@ end })
 
 local PROPS = {
 	Part = { Transparency = 0, LocalTransparencyModifier = 0, Reflectance = 0, Color = Color3.new(1, 1, 1), Size = vec(1, 1, 1), Position = vec(0, 5, 0), CFrame = CFrame.any },
-	Shirt = { Color3 = Color3.new(1, 1, 1) },
+	Shirt = { Color3 = Color3.new(1, 1, 1) }, Pants = { Color3 = Color3.new(1, 1, 1) },
 	SpecialMesh = { TextureId = "", VertexColor = vec(1, 1, 1), MeshType = "MeshTypeFileMesh", Scale = vec(1, 1, 1), Offset = vec(0, 0, 0) },
 	Weld = {},
 	SurfaceAppearance = { Color = Color3.new(1, 1, 1) },
@@ -127,6 +127,11 @@ local stubs = {
 local places = nil
 stubs.Temperature = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Temperature.luau"))()
 stubs.Regions = { TemperatureAt = function(at) return places and places(at) or 21 end, AnyCold = function() return places ~= nil end }
+-- Water: one pool, up to `pool`, its bottom at `bed`; none while nil.
+local pool, bed = nil, -100
+stubs.Water = { WAIST = 2, Any = function() return pool ~= nil end,
+	Contains = function(at) return pool ~= nil and at.Y <= pool and at.Y >= bed end,
+	Surface = function(at) return pool ~= nil and at.Y <= pool and at.Y >= bed and pool or nil end }
 -- Live pictures: none at first (a game that doesn't allow them), then below
 -- with them: a picture is a number of drops, 0 to 40, and of steps of frost.
 local live, made, drawn = false, 0, 0
@@ -466,6 +471,165 @@ do
 	check(not part:FindFirstChild("GlacierWet"), "the ice round's frost stays out of a hot room")
 	places, cold, dry = nil, 0, false
 	run(60)
+end
+
+-- IN WATER ------------------------------------------------------------------------
+-- A whole body standing with its feet at 0: legs to 2, torso to 4, head to 5.
+local function stander(isLive)
+	local q, part, chest = fresh(isLive)
+	q:FindFirstChild("Head").Position = vec(3, 4.5, 0)
+	chest.Position, chest.Size = vec(3, 3, 0), vec(2, 2, 1)
+	q:FindFirstChild("Left Arm").Position, q:FindFirstChild("Left Arm").Size = vec(2, 3, 0), vec(1, 2, 1)
+	q:FindFirstChild("Handle").Position = vec(3, 5, 0)
+	local legs = {}
+	for i, name in ipairs({ "Left Leg", "Right Leg" }) do
+		legs[i] = make("Part", name, q, { Position = vec(2.5 + i / 2, 1, 0), Size = vec(1, 2, 1), Color = Color3.new(0.31, 0.42, 0.17) })
+	end
+	make("Pants", "Pants", q, { Color3 = Color3.new(1, 0.9, 0.8) })
+	for _, d in ipairs(q:FindFirstChild("Holding"):GetDescendants()) do if d:IsA("Part") then d.Position = vec(3, 3.5, -2) end end
+	pool, places = nil, nil
+	return q, part, chest, legs
+end
+local function rate(part, what) local e = part:FindFirstChild("GlacierWet" .. what) return e and e.Rate or 0 end
+for _, mode in ipairs({ "plain", "live" }) do
+	local q, part, chest, legs = stander(mode == "live")
+	local was = look(q)
+	pool = -1
+	run(2)
+	check(look(q) == was, mode .. ": water it is not in changes nothing")
+	-- Wading to the knee and over.
+	pool = 1.4
+	run(1)
+	check(legs[1].Color.G < 0.36 and legs[1].Reflectance > 0.08, mode .. ": wading, its legs are wet at once")
+	check(q:FindFirstChild("Pants").Color3.R < 0.72, mode .. ": its trousers too")
+	check(count(legs[1], "GlacierWet") == 6 and count(legs[2], "GlacierWet") == 6, mode .. ": beads on them")
+	check(near(chest.Color.G, 0.42, 0.003) and chest.Reflectance == 0.05 and q:FindFirstChild("Shirt").Color3.R == 1, mode .. ": and the rest of it is dry")
+	check(count(chest, "GlacierWet") + count(part, "GlacierWet") + #pictures(world:FindFirstChild("GlacierWet") or q:FindFirstChild("Handle")) == 0, mode .. ": without a bead")
+	check(rate(legs[1], "Drip") == 0, mode .. ": nothing drips under water")
+	-- Its belt only just touched: that is not in the water.
+	pool = 2.3
+	run(1)
+	check(near(chest.Color.G, 0.42, 0.003) and count(chest, "GlacierWet") == 0, mode .. ": a part the water only touches stays dry")
+	-- Under altogether.
+	pool = 8
+	run(1)
+	check(chest.Color.G < 0.36 and part.Reflectance > 0.18, mode .. ": under, all of it is wet, its gun too")
+	check(count(chest, "GlacierWet") == 6 and count(part, "GlacierWet") == 6, mode .. ": beads all over")
+	check(near(part.Color.R, 0.2), mode .. ": the gun keeps its colour")
+	local soaked = look(q)
+	run(20)
+	check(look(q) == soaked, mode .. ": and stays so in it")
+	-- Out: it streams off, then drips, then is dry.
+	pool = nil
+	run(0.3)
+	local pours = rate(chest, "Drip")
+	check(pours > 12 and rate(legs[1], "Drip") > 9, mode .. ": out, it streams off (" .. pours .. ")")
+	check(count(part, "GlacierWet") == 6, mode .. ": the beads stay on")
+	run(8)
+	check(rate(chest, "Drip") > 0 and rate(chest, "Drip") < pours / 3, mode .. ": then only drips (" .. rate(chest, "Drip") .. ")")
+	if mode == "live" then
+		local drops = part:FindFirstChild("GlacierWet").ColorMapContent.drops
+		check(drops > 20 and drops < 36, "the beads go one by one (" .. drops .. ")")
+	end
+	-- Killed on the way: the corpse is as wet, and dries too.
+	local dead = q:Clone()
+	dead.Name, dead.Parent = "Puppet_Ragdoll", corpses
+	run(0.5)
+	check(near(dead:FindFirstChild("Torso").Color.G, chest.Color.G, 0.02), mode .. ": a corpse is as wet as it was")
+	run(35)
+	check(look(q) == was, mode .. ": dry again, exactly as it was")
+	check(look(dead) == was, mode .. ": so is the corpse")
+end
+-- Waist-deep for long after a dive: what is out of the water dries.
+do
+	local q, part, chest, legs = stander(true)
+	pool = 8
+	run(1)
+	pool = 1.4
+	run(45)
+	check(count(legs[1], "GlacierWet") == 6 and count(chest, "GlacierWet") == 0 and near(chest.Color.G, 0.42, 0.003), "out to the knees, the rest dries and the legs don't")
+	-- And rain on it: the rest beads once it is wet as well.
+	rain = 1
+	run(12)
+	check(count(chest, "GlacierWet") == 6 and chest.Color.G < 0.36, "then rain wets the rest")
+	rain, pool = 0, nil
+end
+-- Put on once and off once, as in the rain.
+do
+	local q, part = stander(true)
+	pool = 8
+	run(1)
+	pool = nil
+	local set, sheens = watch(part, 20)
+	check(set == 0, "nothing is set on a bead while it dries (" .. set .. " steps did)")
+	check(sheens >= 2 and sheens <= 5, "its sheen goes in a few steps (" .. sheens .. ")")
+end
+-- Your own arms go by how deep you are, not where the camera holds them.
+do
+	restart()
+	live = true
+	local arms = make("Model", "Viewmodel", world)
+	local arm = make("Part", "Right Arm", arms, { Position = vec(0, 5, 0) })
+	local gun = make("Part", "Receiver", make("Model", "LocalWeapon", arms), { Size = vec(0.3, 0.4, 3), Position = vec(0, 5, 0) })
+	State.viewmodel, State.waterLevel, pool = arms, 1, 1.4
+	run(1)
+	check(count(arm, "GlacierWet") == 0, "wading, your hands are dry")
+	State.waterLevel = 2
+	run(0.5)
+	check(count(arm, "GlacierWet") == 6 and count(gun, "GlacierWet") == 6, "swimming, beads on your arms and gun")
+	State.waterLevel, pool = 0, nil
+	run(0.3)
+	check(rate(gun, "Drip") > 10, "out, your gun streams (" .. rate(gun, "Drip") .. ")")
+	run(40)
+	check(count(arm, "GlacierWet") == 0 and gun.Reflectance == 0, "and dries")
+	-- Switched off: none of it.
+	Config.cl_weather_wet, State.waterLevel, pool = 0, 3, 8
+	run(1)
+	check(count(arm, "GlacierWet") == 0, "cl_weather_wet 0: dry in the water too")
+	Config.cl_weather_wet, State.waterLevel, pool, State.viewmodel = 1, 0, nil, nil
+	arms:Destroy()
+end
+-- In the cold it freezes on.
+do
+	local q, part = stander(true)
+	pool = 8
+	run(1)
+	pool, cold = nil, 1
+	run(20)
+	local pic = part:FindFirstChild("GlacierWet")
+	check(pic and pic.ColorMapContent.frost == 40 and pic.ColorMapContent.drops < 10, "out of the water into the cold, it freezes over")
+	cold = 0
+end
+
+-- HOW HIGH THE WATER COMES (GlacierModules/Water, itself) --------------------------
+do
+	local names = { Water = {} }
+	local function box(at, size)
+		local b = { Position = at, Size = size, Parent = world, IsA = function(_, c) return c == "BasePart" end, IsDescendantOf = function() return true end }
+		b.CFrame = { Position = at, RightVector = vec(1, 0, 0), UpVector = vec(0, 1, 0), LookVector = vec(0, 0, -1),
+			PointToObjectSpace = function(_, p) return p - at end }
+		names.Water[#names.Water + 1] = b
+	end
+	box(vec(0, 5, 0), vec(20, 10, 20))
+	box(vec(0, 11, 0), vec(20, 2, 20))      -- another on top of it
+	local signal = { Connect = function() end }
+	local wasGame, wasRequire, wasWorkspace = game, require, workspace
+	workspace = { FindFirstChildOfClass = function() return nil end }
+	game = { GetService = function(_, n)
+		if n == "CollectionService" then
+			return { GetTagged = function(_, t) return names[t] end, GetInstanceAddedSignal = function() return signal end, GetInstanceRemovedSignal = function() return signal end }
+		end
+		return { WaitForChild = finder }
+	end }
+	require = function() return { Values = {} } end
+	local W = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Water.luau"))()
+	check(W.Surface(vec(0, 1, 0)) == 12, "the top of a pool, through both its parts (" .. tostring(W.Surface(vec(0, 1, 0))) .. ")")
+	check(W.Surface(vec(0, 13, 0)) == nil and W.Surface(vec(30, 1, 0)) == nil, "none where it is dry")
+	check(W.Any(), "a map with a pool has water")
+	names.Water = {}
+	W = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Water.luau"))()
+	check(not W.Any(), "one with neither has none")
+	game, require, workspace = wasGame, wasRequire, wasWorkspace
 end
 
 -- How frozen you are, for the edges of your view.

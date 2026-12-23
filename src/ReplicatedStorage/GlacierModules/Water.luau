@@ -117,7 +117,7 @@ local function cellOf(point)
 		end
 	end
 	if cacheSize > 512 then table.clear(cache) cacheSize = 0 end
-	if not hit then cacheSize += 1 end
+	if not hit then cacheSize = cacheSize + 1 end
 	cache[key] = { t = now, water = water, fill = fill }
 	return min, water, fill
 end
@@ -137,6 +137,42 @@ end
 function Water.Contains(point)
 	if typeof(point) ~= "Vector3" then return false end
 	return Water.PartAt(point) ~= nil or Water.InTerrain(point)
+end
+
+-- How high the water over `point` comes: its surface's height, through as many
+-- volumes as lie on one another. nil where `point` is dry.
+function Water.Surface(point)
+	local top = nil
+	for _ = 1, 8 do
+		local y
+		local part = Water.PartAt(point)
+		if part then
+			local cf, h = part.CFrame, part.Size * 0.5
+			y = cf.Position.Y + math.abs(cf.RightVector.Y) * h.X + math.abs(cf.UpVector.Y) * h.Y + math.abs(cf.LookVector.Y) * h.Z
+		elseif Water.InTerrain(point) then
+			local min, _, fill = cellOf(point)
+			y = min.Y + fill * CELL
+		else
+			break
+		end
+		top = y
+		point = Vector3.new(point.X, y + 0.05, point.Z)
+	end
+	return top
+end
+
+-- Whether there may be any water at all: a cheap no for a map without.
+local terrainAt, terrainAny = -math.huge, false
+function Water.Any()
+	if next(parts) ~= nil then return true end
+	if Config.Values.sv_terrainwater == false then return false end
+	if os.clock() - terrainAt > 5 then
+		terrainAt = os.clock()
+		terrain = terrain or workspace:FindFirstChildOfClass("Terrain")
+		local ok, cells = pcall(function() return terrain and terrain:CountCells() or 0 end)
+		terrainAny = not ok or cells > 0
+	end
+	return terrainAny
 end
 
 -- How deep a body is: its feet (bottom), its middle, and its eyes.
