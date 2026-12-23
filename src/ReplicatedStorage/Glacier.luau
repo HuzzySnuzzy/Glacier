@@ -1623,11 +1623,12 @@ end
 
 -- Defaults to mp_startmap so a game loop never has to hardcode a map name.
 -- A MAP'S PICTURE: the MapImage attribute on its model (an image id), for
--- its loading screen and menus. Both sides; nil when it has none.
-function Glacier.MapImage(name)
+-- its loading screen and menus. Both sides; nil when it has none. `which`:
+-- another of its pictures, by its attribute ("MapTopDown": it from above).
+function Glacier.MapImage(name, which)
 	local maps = ReplicatedStorage:FindFirstChild("Maps")
 	local map = maps and type(name) == "string" and maps:FindFirstChild(name)
-	local id = map and map:GetAttribute("MapImage")
+	local id = map and map:GetAttribute(which or "MapImage")
 	if id == nil or id == "" or id == 0 then return nil end
 	id = tostring(id)
 	if string.match(id, "^%d+$") then return "rbxassetid://" .. id end

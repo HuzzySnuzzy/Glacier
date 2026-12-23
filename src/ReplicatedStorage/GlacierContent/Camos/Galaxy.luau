@@ -6,7 +6,7 @@ return {
 	-- the game (GlacierModules.CamoArt).
 	drawn = { kind = "stars", seed = 5, speed = 1,
 		colors = { { 12, 14, 46 }, { 74, 30, 140 }, { 196, 48, 158 }, { 34, 128, 196 } } },
-	texture = "",                           -- it, still, where the game may not paint its own: assets/camos/galaxy.png, uploaded
+	texture = "rbxassetid://119426106993459",  -- it, still, where the game may not paint its own: assets/camos/galaxy.png, uploaded
 	tile = 1.5,                             -- studs a tile
 	partColor = { 14, 12, 36 },
 	material = "SmoothPlastic",

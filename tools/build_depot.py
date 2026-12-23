@@ -1101,7 +1101,7 @@ names = [p["name"] for p in parts]
 dupes = sorted({n for n in names if names.count(n) > 1})
 assert not dupes, "duplicate part names: %s" % dupes
 
-model = {"className": "Folder", "children": parts + [region], "attributes": {"MapImage": "117456070331908", "OnlyFor": "examples", "Weather": "downpour"}}
+model = {"className": "Folder", "children": parts + [region], "attributes": {"MapImage": "118119011711709", "MapTopDown": "133858391771275", "OnlyFor": "examples", "Weather": "downpour"}}
 with open(OUT, "w") as f:
     f.write(json.dumps(model, indent=1))
     f.write("\n")

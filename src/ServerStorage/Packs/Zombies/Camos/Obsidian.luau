@@ -12,7 +12,7 @@ return {
 	streaks = { seed = 23 },
 	-- The same one still, for where the game can't draw it, and the sharper
 	-- glow map where it can: assets/camos/obsidian.png, uploaded.
-	texture = "",                       -- "rbxassetid://..."
+	texture = "rbxassetid://82197690020726",
 	tile = 1.3,                         -- studs a tile
 	partColor = { 9, 8, 13 },           -- the glass
 	material = "SmoothPlastic",

@@ -52648,7 +52648,8 @@
   }
  ],
  "attributes": {
-  "MapImage": "117456070331908",
+  "MapImage": "118119011711709",
+  "MapTopDown": "133858391771275",
   "OnlyFor": "examples",
   "Weather": "downpour"
  }

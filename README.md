@@ -210,7 +210,8 @@ map's parts arriving on your client, but never finishes faster than
 loading does. Then it holds at full for a moment and fades.
 - `Glacier.ShowMapLoading(name, [seconds])` (server) puts it up for a map
   that's already there. Zombies does this when a game starts.
-- `Glacier.MapImage(name)` gives a map's picture.
+- `Glacier.MapImage(name)` gives a map's picture; `Glacier.MapImage(name,
+  "MapTopDown")` the one of it from above, if it has one.
 - `cl_maploading 0` turns it off for you.
 - `tools/art/map_image.py <map.model.json>` draws a repo map's picture from
   its own parts: a night view from above, with lamps glowing and windows

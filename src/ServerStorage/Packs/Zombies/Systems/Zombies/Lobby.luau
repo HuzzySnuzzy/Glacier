@@ -17,6 +17,8 @@
 -- The server (Zombies' Ready) starts a 10 second countdown once three in
 -- four are ready, and everyone goes in at 0; one player alone goes in as
 -- soon as they ready up.
+--   MAP           each map's picture (MapImage); TOP-DOWN VIEW, for one that
+--                 has it (MapTopDown), is that over the whole screen
 --   behind        an image: sv_zombies_lobby_image (blank: dark), in layers
 --                 that move with the mouse and to the music (LobbyFX)
 --
@@ -292,6 +294,30 @@ function Lobby.Start(ctx)
 		return id
 	end
 
+	-- ---- the map from above (its MapTopDown): the whole screen, until a
+	-- click or back ----
+	local above = make("TextButton", gui, {
+		Name = "TopDown", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BG, BackgroundTransparency = 0.04,
+		BorderSizePixel = 0, Text = "", AutoButtonColor = false, Selectable = false, Visible = false, ZIndex = 10,
+	})
+	text(above, {
+		Size = UDim2.new(1, 0, 1, -48), Text = "LOADING THE PICTURE", TextSize = 18, TextColor3 = DIM,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local aboveImage = make("ImageLabel", above, {
+		Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 1, -60),
+		BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Image = "",
+	})
+	text(above, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(500, 24),
+		Text = "Click, or press back, to close", TextSize = 16, TextColor3 = IDLE,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local aboveCountdown = text(above, {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -12), Size = UDim2.fromOffset(300, 28),
+		Text = "", TextSize = 22, TextColor3 = ACCENT, TextXAlignment = Enum.TextXAlignment.Right,
+	})
+
 	-- ---- who is here ----
 	local side = make("Frame", root, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 196), Size = UDim2.fromOffset(380, 460),
@@ -331,7 +357,7 @@ function Lobby.Start(ctx)
 	local remote = nil
 	local state = nil          -- what the server last said (see Zombies' lobbyState)
 	local showing = false
-	local menu = "main"        -- main | maps | rules | group | crate | quit
+	local menu = "main"        -- main | maps | above | rules | group | crate | quit
 	local group = nil          -- the category of rules open (menu "group")
 	local cursor = 1
 	local cameFrom = {}        -- [menu] = the main line it was opened from
@@ -364,12 +390,17 @@ function Lobby.Start(ctx)
 		return true
 	end
 
-	local function mapLabel(name)
-		if state then
-			for _, m in ipairs(state.maps or {}) do
-				if m.name == name then return m.label end
-			end
+	-- What the server said of a map: { name, label, image, top }.
+	local function mapEntry(name)
+		for _, m in ipairs(state and state.maps or {}) do
+			if m.name == name then return m end
 		end
+		return nil
+	end
+
+	local function mapLabel(name)
+		local entry = mapEntry(name)
+		if entry then return entry.label end
 		local label = string.gsub(tostring(name or ""), "^Zombies_", "")
 		label = string.gsub(label, "_", " ")
 		return label
@@ -417,8 +448,8 @@ function Lobby.Start(ctx)
 	end
 
 	-- A page inside another goes back to it: the crate and each category
-	-- are among the rules.
-	local PARENT = { crate = "rules", group = "rules" }
+	-- are among the rules, a map from above among the maps.
+	local PARENT = { crate = "rules", group = "rules", above = "maps" }
 
 	-- The rules by category, in the order the server lists them:
 	-- { { name, rules = { rule }, changed = how many are not as usual } }.
@@ -448,6 +479,9 @@ function Lobby.Start(ctx)
 
 	heading.Activated:Connect(function()
 		if showing and not covered() then goBack() end
+	end)
+	above.Activated:Connect(function()
+		if showing and menu == "above" and not covered() then goBack() end
 	end)
 
 	local function stepRule(rule, step)
@@ -547,7 +581,15 @@ function Lobby.Start(ctx)
 						goBack()
 					end or nil })
 			end
+			local entry = mapEntry(mapName)
+			if entry and entry.top then
+				add({ text = "TOP-DOWN VIEW", map = mapName, desc = ("%s from above, over the whole screen."):format(mapText),
+					press = function() open("above") end })
+			end
 			add({ text = "BACK", desc = "Back to the lobby.", press = goBack, back = true })
+
+		elseif menu == "above" then
+			add({ text = "BACK", desc = "Back to the maps.", press = goBack, back = true })
 
 		elseif menu == "crate" then
 			local crate = state.crate or { guns = {} }
@@ -643,7 +685,7 @@ function Lobby.Start(ctx)
 		return out
 	end
 
-	local HEADINGS = { main = "", maps = "<   MAP", rules = "<   CUSTOM RULES", crate = "<   MYSTERY CRATE", quit = "<   LEAVE GAME" }
+	local HEADINGS = { main = "", maps = "<   MAP", above = "<   MAP", rules = "<   CUSTOM RULES", crate = "<   MYSTERY CRATE", quit = "<   LEAVE GAME" }
 
 	local function paintRow(i)
 		local row, item = rows[i], items[i]
@@ -667,10 +709,7 @@ function Lobby.Start(ctx)
 			preview.Visible = false
 			return
 		end
-		local entry = nil
-		for _, m in ipairs(state and state.maps or {}) do
-			if m.name == name then entry = m end
-		end
+		local entry = mapEntry(name)
 		previewImage.Image = imageId(entry and entry.image)
 		previewNone.Visible = previewImage.Image == ""
 		previewName.Text = string.upper(entry and entry.label or mapLabel(name))
@@ -682,6 +721,11 @@ function Lobby.Start(ctx)
 		local item = items[cursor]
 		desc.Text = item and item.desc or ""
 		paintPreview(item)
+		if menu == "above" then
+			local entry = mapEntry(state and (state.map ~= "" and state.map or state.current))
+			aboveImage.Image = imageId(entry and entry.top)
+		end
+		above.Visible = menu == "above" and gui:GetAttribute("SmithUp") ~= true
 	end
 
 	local function setCursor(i, fromPad)
@@ -1127,6 +1171,7 @@ function Lobby.Start(ctx)
 	local function paintCountdown()
 		if not countdownEnds then
 			countdown.Visible = false
+			aboveCountdown.Text = ""
 			shownSecond = nil
 			return
 		end
@@ -1136,6 +1181,7 @@ function Lobby.Start(ctx)
 		shownSecond = left
 		countdown.Text = left > 0 and ("STARTING IN %d"):format(left) or "STARTING"
 		countdown.TextColor3 = left <= 3 and READY_ON or ACCENT
+		aboveCountdown.Text, aboveCountdown.TextColor3 = countdown.Text, countdown.TextColor3
 		countdownScale.Scale = 1.25
 		TweenService:Create(countdownScale, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end

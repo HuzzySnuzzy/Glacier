@@ -130,7 +130,9 @@ To get around:
 | Change a rule | Left and right | D-pad left and right | Click forward, right-click back |
 
 MAP, and each map in its list, shows that map's picture (its `MapImage`)
-beside the menu. Everyone sees the same lobby, and only the host and admins
+beside the menu. A map with a picture of it from above (`MapTopDown`) has a
+TOP-DOWN VIEW line under the list, which anyone can open: it fills the
+screen until a click or back. Everyone sees the same lobby, and only the host and admins
 can change the map and the rules. On a server with neither in it, anyone
 can.
 
@@ -1126,7 +1128,8 @@ Ctrl+Z:
 
 The crate places, upgrader, traps and teleporter are under **On the map**
 in the same hooks. Save the map as any other (Dev Tools > Maps), and give
-it a picture for the lobby (its `MapImage`).
+it a picture for the lobby (its `MapImage`, and `MapTopDown` for one of it
+from above).
 
 Or by hand: tag the parts with Dev Tools' Tag tab, which offers each of
 these tags with its attributes (the pack's `MapTags`):
@@ -1277,7 +1280,8 @@ of light shows where. The Upgrader is in the teleporter's room, on a dais betwee
 `GunIn`, `GunInside` and `GunOut` attachments slide guns in from the room's
 side.
 Its weather is a heavy downpour (`Weather` = `downpour`), all game but for an
-ice round. Its picture is set (`MapImage` 117456070331908).
+ice round. Its pictures are set: the splash (`MapImage` 118119011711709) and it
+from above (`MapTopDown` 133858391771275).
 
 **Its pictures**, all drawn from its own parts, in `art/maps`:
 
@@ -1287,9 +1291,9 @@ ice round. Its picture is set (`MapImage` 117456070331908).
 | `Zombies_Depot_TopDown.png` | the map from above, its levels, prices and pads | `tools/art/topdown_map.py` |
 | `Zombies_Depot.png` | a night view of the earlier, smaller Depot | `tools/art/map_image.py` |
 
-To use one in the game, upload it and put its id on the map's `MapImage` (Dev
-Tools' Maps tab, Picture; and in `tools/build_depot.py`, or the next build
-puts the old one back).
+To use one in the game, upload it and put its id on the map's `MapImage` or
+`MapTopDown` (Dev Tools' Maps tab, Picture and Top-down; and in
+`tools/build_depot.py`, or the next build puts the old one back).
 
 ## The easter egg
 

@@ -4500,7 +4500,7 @@ local function lobbyState(plr)
 	local maps = {}
 	local visible = zombieMaps(plr)
 	for _, name in ipairs(visible) do
-		table.insert(maps, { name = name, label = mapLabel(name), image = G.MapImage(name) })
+		table.insert(maps, { name = name, label = mapLabel(name), image = G.MapImage(name), top = G.MapImage(name, "MapTopDown") })
 	end
 	-- The map chosen, as this player may see it: one not for them shows as
 	-- the first that is.

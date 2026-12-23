@@ -715,6 +715,21 @@ local function renderMaps()
 			setStatus(id and ("%s's picture is %s -- Export to keep it in the repo"):format(current.Name, id)
 				or (current.Name .. " has no picture now"))
 		end)
+		-- And it from above (MapTopDown), if it has one drawn: the Zombies
+		-- lobby's TOP-DOWN VIEW.
+		local top = UI.Row(open)
+		UI.Label(top, "Top-down", { width = UDim.new(0, 60) })
+		local topBox = UI.TextBox(top, "image id, if it has one", UDim.new(1, -70))
+		topBox.Text = tostring(current:GetAttribute("MapTopDown") or "")
+		topBox.FocusLost:Connect(function()
+			local id = idOf(topBox.Text)
+			History.Record("Glacier: map from above", function()
+				current:SetAttribute("MapTopDown", id)
+			end)
+			topBox.Text = id or ""
+			setStatus(id and ("%s from above is %s -- Export to keep it in the repo"):format(current.Name, id)
+				or (current.Name .. " has no top-down view now"))
+		end)
 
 		-- ITS WEATHER (Weather): one of GlacierModules.WeatherKinds, the
 		-- whole of a Zombies game on it but for special rounds.

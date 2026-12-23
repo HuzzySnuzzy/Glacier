@@ -5,7 +5,7 @@ return {
 	-- MOVING: cells lighting up as waves go through them, painted by the
 	-- game (GlacierModules.CamoArt).
 	drawn = { kind = "hex", seed = 5, speed = 1 },
-	texture = "",                           -- it, still, where the game may not paint its own: assets/camos/hexgrid.png, uploaded
+	texture = "rbxassetid://120446693451159",  -- it, still, where the game may not paint its own: assets/camos/hexgrid.png, uploaded
 	tile = 1,                               -- studs a tile
 	color = { 96, 214, 255 },               -- the light
 	partColor = { 17, 21, 28 },             -- the gun under it
