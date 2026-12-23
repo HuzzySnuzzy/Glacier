@@ -615,7 +615,7 @@ for _, cvar in ipairs({
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
 	"cl_hud", "cl_hotbar", "cl_scoreboard", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
-	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx",
+	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
 	"r_sun_flare", "r_lensdirt",
 	-- Audio, saving
@@ -1671,6 +1671,7 @@ toggle("cl_bullet_crack", "Supersonic cracks", "Rounds faster than sound crack a
 toggle("cl_muzzleflash", "Muzzle flash", "Guns flash at the barrel as they fire.", { keywords = "flash fire" })
 toggle("cl_muzzleflash_light", "Flash lights the room", "The flash lights up what is around the gun for a moment.", { needs = "cl_muzzleflash", keywords = "muzzle light" })
 toggle("cl_weaponfx", "Extra weapon effects", "Flame and sparks out of the barrel, smoke from the ejection port, dust that hangs, metal left glowing, shock rings, electricity. Off keeps the plain flash and impacts, which is easier on a slow computer.", { keywords = "particles flipbook sparks smoke performance fps" })
+slider("cl_muzzledust", "Dust from big guns", "How much dust a powerful gun kicks up around whoever fires it. Lower is easier to see through. 0 is none.", 0, 2, 0.1, times, { keywords = "particles haze blast sniper performance" })
 toggle("cl_bulletHoles", "Bullet holes", "A mark where each shot hit, went in, came out or glanced off.", { keywords = "decals" })
 slider("cl_bulletHoleLife", "Holes last", "Seconds before a hole fades.", 1, 60, 1, function(v) return string.format("%d s", v) end, { needs = "cl_bulletHoles" })
 slider("cl_explosion_shake", "Explosion shake", "How hard a blast near you shakes your view. 0 is off.", 0, 2, 0.1, times, { keywords = "explosion grenade blast shake camera" })

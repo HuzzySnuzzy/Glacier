@@ -24,6 +24,7 @@ WeaponFX.SHEETS = {
 	flash      = { grid = 2, play = "one", stock = FIRE },
 	jet        = { grid = 2, play = "one", stock = FIRE },
 	puff       = { grid = 4, play = "once", stock = SMOKE },
+	haze       = { grid = 2, play = "one", stock = SMOKE },
 	burst      = { grid = 4, play = "once", stock = SMOKE },
 	blood      = { grid = 4, play = "once", stock = SMOKE },
 	splash     = { grid = 4, play = "once", stock = SMOKE },
@@ -48,15 +49,17 @@ WeaponFX.SHEETS = {
 --   gas      puffs of smoke each shot: few for what fires fast, or you could
 --            not see past your own barrel
 --   thick    how solid that smoke is, 0..1
+--   dust     how much its blast raises off the ground round whoever fired it
+--            (Player/MuzzleDust; 1: a sniper rifle)
 WeaponFX.STYLES = {
-	pistol  = { size = 0.80, jet = 0.7, side = 0,   sparks = 1.5, gas = 0.8, thick = 0.16 },
-	smg     = { size = 0.85, jet = 0.8, side = 0,   sparks = 1.5, gas = 0.4, thick = 0.13 },
-	rifle   = { size = 1.00, jet = 1.1, side = 0.8, sparks = 2.5, gas = 0.45, thick = 0.15 },
-	lmg     = { size = 1.15, jet = 1.3, side = 0.9, sparks = 3,   gas = 0.45, thick = 0.15 },
-	shotgun = { size = 1.35, jet = 1.5, side = 0,   sparks = 12,  gas = 3, thick = 0.42 },
-	sniper  = { size = 1.40, jet = 1.6, side = 1.8, sparks = 6,   gas = 3, thick = 0.40 },
-	heavy   = { size = 1.30, jet = 1.4, side = 0,   sparks = 9,   gas = 4, thick = 0.55 },   -- a hand cannon, black powder
-	energy  = { size = 1.20, jet = 1.6, side = 0,   sparks = 5,   gas = 1, thick = 0.20, arcs = true },   -- a charge gun
+	pistol  = { size = 0.80, jet = 0.7, side = 0,   sparks = 1.5, gas = 0.8, thick = 0.16, dust = 0 },
+	smg     = { size = 0.85, jet = 0.8, side = 0,   sparks = 1.5, gas = 0.4, thick = 0.13, dust = 0 },
+	rifle   = { size = 1.00, jet = 1.1, side = 0.8, sparks = 2.5, gas = 0.45, thick = 0.15, dust = 0.22 },
+	lmg     = { size = 1.15, jet = 1.3, side = 0.9, sparks = 3,   gas = 0.45, thick = 0.15, dust = 0.4 },
+	shotgun = { size = 1.35, jet = 1.5, side = 0,   sparks = 12,  gas = 3, thick = 0.42, dust = 0.65 },
+	sniper  = { size = 1.40, jet = 1.6, side = 1.8, sparks = 6,   gas = 3, thick = 0.40, dust = 1 },
+	heavy   = { size = 1.30, jet = 1.4, side = 0,   sparks = 9,   gas = 4, thick = 0.55, dust = 0.9 },   -- a hand cannon, black powder
+	energy  = { size = 1.20, jet = 1.6, side = 0,   sparks = 5,   gas = 1, thick = 0.20, dust = 1.2, arcs = true },   -- a charge gun
 }
 
 local CLASS = { pistol = "pistol", smg = "smg", ar = "rifle", lmg = "lmg", shotgun = "shotgun", sniper = "sniper" }
@@ -77,6 +80,27 @@ function WeaponFX.StyleOf(stats)
 	if hits >= 80 then return "sniper" end
 	if tonumber(stats.magSize) and stats.magSize >= 60 and stats.magSize < math.huge then return "lmg" end
 	return "rifle"
+end
+
+-- HOW MUCH DUST its blast raises: its style's, times its muzzleFlash.dust
+-- (false: none). A rifle with a big round (50 or more a hit) raises more than
+-- the rest. One that throws or launches raises none here: `launcher` is what
+-- a rocket's launch raises instead.
+WeaponFX.BIG_ROUND = 50
+function WeaponFX.DustOf(stats, launcher)
+	if type(stats) ~= "table" or stats.muzzleFlash == false then return 0 end
+	local mf = type(stats.muzzleFlash) == "table" and stats.muzzleFlash or {}
+	if mf.dust == false then return 0 end
+	local much = tonumber(launcher)
+	if not much then
+		if type(stats.projectile) == "table" then return 0 end
+		local name = WeaponFX.StyleOf(stats)
+		much = WeaponFX.STYLES[name].dust or 0
+		if name == "rifle" and (tonumber(stats.damage) or 0) >= WeaponFX.BIG_ROUND then much = 0.6 end
+	end
+	-- (A pistol asked for some gets some.)
+	if much == 0 and tonumber(mf.dust) then much = 0.2 end
+	return math.min(much * math.max(tonumber(mf.dust) or 1, 0), 3)
 end
 
 -- A weapon's effects colour (`fxColor`, plain numbers: an upgraded gun's, a

@@ -14,6 +14,7 @@ return {
 	flash       = 0,   -- flash.png        four muzzle flashes
 	jet         = 0,   -- jet.png          four tongues of flame out of the barrel
 	puff        = 0,   -- puff.png         gun smoke billowing (barrels, rockets, blasts)
+	haze        = 0,   -- haze.png         four drifts of dust hanging in the air (big guns)
 	burst       = 0,   -- burst.png        dust kicked off a surface
 	blood       = 0,   -- blood.png        a spray of blood
 	splash      = 0,   -- splash.png       a round going into water

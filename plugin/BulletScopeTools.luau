@@ -1299,6 +1299,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		numberRow(sec, text, "muzzleFlash.side", "1", "times the flame out of its sides (a rifle's, an LMG's, a sniper's)", deps, ctx)
 		numberRow(sec, text, "muzzleFlash.sparks", "1", "times its style's sparks", deps, ctx)
 		numberRow(sec, text, "muzzleFlash.gas", "1", "times its style's smoke", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.dust", "1", "times the dust its blast raises off the ground (0: none)", deps, ctx)
 		if ownFlash and not flashOff then lockNew(sec, builtBefore, "the model's own emitters in its MuzzleAttachment are the flash.", ctx) end
 		numberRow(sec, text, "muzzleFlash.time", "0.05", "seconds the flash and its light last", deps, ctx)
 		numberRow(sec, text, "muzzleFlash.light", "10", "how far its light reaches, studs (0: no light)", deps, ctx)

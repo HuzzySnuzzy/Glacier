@@ -28,7 +28,12 @@ V3.__index = function(v, k)
 	local m = math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2)
 	if k == "Magnitude" then return m end
 	if k == "Unit" then return vec(v.X / m, v.Y / m, v.Z / m) end
+	if k == "Dot" then return function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end end
+	if k == "Cross" then return function(a, b)
+		return vec(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+	end end
 end
+V3.__div = function(a, k) return vec(a.X / k, a.Y / k, a.Z / k) end
 V3.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V3.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 V3.__unm = function(a) return vec(-a.X, -a.Y, -a.Z) end
@@ -40,10 +45,17 @@ Vector2 = { new = function(x, y) return tag("Vector2", { X = num(x, "x"), Y = nu
 local CF = {}
 CF.__index = CF
 CF.__mul = function(a) return a end
+CF.__add = function(a, v) return CFrame.fromMatrix(a.Position + v, a.RightVector, a.UpVector, -a.LookVector) end
 local function frame(p) return tag("CFrame", setmetatable({ Position = p or vec(0, 0, 0), LookVector = vec(0, 0, -1),
 	RightVector = vec(1, 0, 0), UpVector = vec(0, 1, 0) }, CF)) end
 CFrame = { new = function(p) return frame(typeof(p) == "Vector3" and p or nil) end, lookAt = function(p) return frame(p) end,
-	Angles = function() return frame() end, identity = frame() }
+	Angles = function() return frame() end, identity = frame(),
+	fromMatrix = function(p, x, y, z)
+		-- As Roblox would have it: square, and right-handed.
+		for _, v in ipairs({ x, y, z }) do assert(math.abs(v.Magnitude - 1) < 1e-6, "a side of a frame is not 1 long") end
+		assert(math.abs(x:Dot(y)) < 1e-6 and (x:Cross(y) - z).Magnitude < 1e-6, "a frame that is not square, or inside out")
+		return tag("CFrame", setmetatable({ Position = p, LookVector = -z, RightVector = x, UpVector = y }, CF))
+	end }
 
 local C3 = {}
 C3.__index = C3
@@ -110,7 +122,7 @@ local CLASSES = {
 	Model = { PrimaryPart = "any" }, Folder = {},
 }
 local wrong = {}   -- what was set wrong, even inside a pcall
-local START = { CFrame = frame(), Enabled = true, FlipbookLayout = false }
+local START = { CFrame = frame(), WorldCFrame = frame(), WorldPosition = vec(0, 0, 0), Enabled = true, FlipbookLayout = false }
 local made = {}
 local M = {}
 local I = {}
@@ -267,7 +279,11 @@ local function run(list, label)
 	local hits = true
 	rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0, 0, 0) } } }, { __index = world.p }))
 	workspace = world
-	M.Raycast = function() return hits and {} or nil end
+	local cast = nil    -- a world to cast into, for what needs one
+	M.Raycast = function(_, ...)
+		if cast then return cast(...) end
+		return hits and {} or nil
+	end
 	local modules = {
 		Config = Config, WeaponFX = FX, State = State, BarrelHeat = { Shot = function() end, Update = function() end }, BulletSounds = { Impact = function() end },
 		GameClock = { Debris = function() end, Delay = function(_, fn) table.insert(clock.delayed, fn) end,
@@ -278,6 +294,8 @@ local function run(list, label)
 		ProjectileMotor = { Of = function(c) return c.thrust and {} or nil end, LaunchSpeed = function(c) return c.speed or 50 end,
 			Lit = function() return true end, Push = function(_, v) return v end },
 	}
+	local dusty = {}    -- what MuzzleFlash and Projectiles asked of MuzzleDust
+	modules.MuzzleDust = { Shot = function(_, _, _, power, share) table.insert(dusty, { power, share }) end }
 	modules.ImpactEffects = assert(loadstring(converted(read(SHARED .. "ImpactEffects.luau")), "ImpactEffects"))()
 	local holder = setmetatable({ WaitForChild = function(_, name)
 		if name == "ProjectileFX" then return { OnClientEvent = { Connect = function() end } } end
@@ -432,6 +450,38 @@ local function run(list, label)
 	check(mine.texture == "rbxassetid://77" and not mine.painted and mine.jet == 0 and mine.sparks == 0, "a weapon's own flash is used")
 	check(Flash.Of({ range = 5 }) == nil and Flash.Of({ projectile = {} }) == nil and Flash.Of({ muzzleFlash = false }) == nil, "blades and rockets do not flash")
 
+	-- WHO RAISES DUST: big guns, not small ones; your own drawn thinner.
+	do
+		local mine = gun("LocalWeapon")
+		State.viewmodel = inst("Model", "Viewmodel", world)
+		mine.Parent = State.viewmodel
+		local function raised(stats, own)
+			dusty = {}
+			if own then
+				try("your shot", Flash.Own, stats)
+			else
+				local body = inst("Model", "Body", world)
+				gun("Holding").Parent = body
+				try("a shot", Flash.Remote, body, stats)
+			end
+			return dusty[1] and dusty[1][1] or 0, dusty[1] and dusty[1][2]
+		end
+		check(raised({ ammoType = "pistol", damage = 34 }) == 0 and raised({ ammoType = "smg", damage = 25 }) == 0, "a pistol raises none")
+		local ak, m14, big = raised({ ammoType = "ar", damage = 36 }), raised({ ammoType = "ar", damage = 52 }), raised({ ammoType = "sniper", damage = 110 })
+		check(0 < ak and ak < m14 and m14 < big, "the bigger the round the more")
+		check(raised({ ammoType = "sniper", muzzleFlash = { dust = 0 } }) == 0 and raised({ ammoType = "sniper", muzzleFlash = { dust = false } }) == 0
+			and raised({ ammoType = "sniper", muzzleFlash = false }) == 0, "a weapon can have none")
+		check(raised({ ammoType = "sniper", muzzleFlash = { dust = 2 } }) == 2 * big, "or twice as much")
+		check(raised({ ammoType = "pistol", damage = 34, muzzleFlash = { dust = 1 } }) > 0, "or some, for a pistol")
+		check(raised({ range = 5, damage = 55 }) == 0, "a knife raises none")
+		local all, share = raised({ ammoType = "sniper", damage = 110 }, true)
+		check(all == big and share < 1, "yours is drawn thinner")
+		State.scoped = true
+		local _, zoomed = raised({ ammoType = "sniper", damage = 110 }, true)
+		check(zoomed < share, "and thinner yet through a scope")
+		State.scoped = nil
+	end
+
 	-- CHARGING: it crackles while it charges, grows, and stops.
 	local vm = inst("Model", "Viewmodel", world)
 	local held, heldBarrel = gun("LocalWeapon")
@@ -483,16 +533,171 @@ local function run(list, label)
 
 	-- A ROCKET: backblast as it goes, and its motor's flame and smoke.
 	local Rockets = load("Projectiles")
+	dusty = {}
 	local was = total("backblast")
 	try("a rocket", Rockets.Predict, { projectile = { speed = 200, thrust = 1 } }, vec(0, 0, -10), vec(0, 0, -1), 1)
 	check(total("backblast") > was, label .. ": a rocket blows back")
+	check(#dusty == 1 and dusty[1][1] > 1, label .. ": and raises dust")
 	for _ = 1, 3 do try("its flight", clock.frame, 0.02) end
 	local lit = {}
 	for _, e in ipairs(emitters()) do if e.Name == "Flame" or e.Name == "Smoke" then lit[e.Name] = e end end
 	check(lit.Flame and lit.Smoke and lit.Flame.Rate > 0, label .. ": its motor lights")
 	was = total("backblast")
+	dusty = {}
 	try("a thrown knife", Rockets.Predict, { projectile = { speed = 90 } }, vec(0, 0, -10), vec(0, 0, -1), 2)
-	check(total("backblast") == was, label .. ": a knife does not")
+	check(total("backblast") == was and #dusty == 0, label .. ": a knife does not")
+
+	-- THE DUST ITSELF, in a world of boxes: { low corner, high corner, material }.
+	do
+		local boxes, now, raining, pond = {}, 100, 0, nil
+		cast = function(from, way)
+			local best, found = 1, nil
+			for _, b in ipairs(boxes) do
+				local near, far, face, inside = 0, 1, nil, true
+				for _, k in ipairs({ "X", "Y", "Z" }) do
+					local o, d = from[k], way[k]
+					if math.abs(d) < 1e-9 then
+						if o < b[1][k] or o > b[2][k] then inside = false break end
+					else
+						local t0, t1 = (b[1][k] - o) / d, (b[2][k] - o) / d
+						if t0 > t1 then t0, t1 = t1, t0 end
+						if t0 > near then near, face = t0, k end
+						far = math.min(far, t1)
+					end
+				end
+				-- (One it starts inside of is not hit, as in Roblox.)
+				if inside and face and near <= far and near <= best then
+					best = near
+					local n = { X = 0, Y = 0, Z = 0 }
+					n[face] = way[face] > 0 and -1 or 1
+					found = { Position = from + way * near, Normal = vec(n.X, n.Y, n.Z), Material = b[3], Instance = { Transparency = b[4] or 0 } }
+				end
+			end
+			return found
+		end
+		modules.Players = nil
+		modules.GameClock.Now = function() return now end
+		modules.Rain = { Over = function() return raining end }
+		modules.Water = { Contains = function(p) return pond ~= nil and p.Y < pond.Position.Y + pond.Size.Y / 2 end, PartAt = function() return pond end }
+		local Dust = load("MuzzleDust")
+		local FLOOR = { vec(-200, -1, -200), vec(200, 0, 200), "Ground" }
+		local level = vec(0, 0, -1)
+		-- What a shot throws: how many of each, and the part it came from.
+		local function shot(gunKey, at, power, share, look)
+			local was = {}
+			for _, o in ipairs(made) do if o.class == "ParticleEmitter" then was[o] = o.emitted end end
+			try("dust", Dust.Shot, gunKey, at, look or level, power, share)
+			local got, part = { Haze = 0, Skirt = 0, Grit = 0 }, nil
+			for _, o in ipairs(made) do
+				if o.class == "ParticleEmitter" and o.emitted > (was[o] or 0) then
+					got[o.Name] = (got[o.Name] or 0) + o.emitted - (was[o] or 0)
+					if o.Name == "Haze" and not part then part = o.Parent end
+				end
+			end
+			got.all = got.Haze + got.Skirt + got.Grit
+			got.part = part
+			return got
+		end
+		-- As an average, each with a gun that has not fired.
+		local function mean(n, ...)
+			local sum = 0
+			for _ = 1, n do now = now + 10 sum = sum + shot({}, ...).all end
+			return sum / n
+		end
+
+		boxes = { FLOOR }
+		local one = shot({}, vec(0, 4.5, 0), 1)
+		check(one.Haze >= 6 and one.Skirt >= 3 and one.Grit >= 5, ("%s: a big shot raises all three: %d %d %d"):format(label, one.Haze, one.Skirt, one.Grit))
+		check(one.part and math.abs(one.part.CFrame.Position.Y - 0.25) < 1e-6 and one.part.Size.X > 12, label .. ": off the ground, all round")
+		check(mean(30, vec(0, 3, 0), 1) > mean(30, vec(0, 7, 0), 1), label .. ": crouched raises more")
+		check(mean(5, vec(0, 11, 0), 1) == 0, label .. ": from high up, none")
+		check(mean(60, vec(0, 4.5, 0), 0.4) < mean(60, vec(0, 4.5, 0), 1), label .. ": a lesser gun less")
+		check(mean(60, vec(0, 4.5, 0), 1, 0.45) < mean(60, vec(0, 4.5, 0), 1), label .. ": drawn thinner is less")
+		check(mean(3, vec(0, 4.5, -500), 1) == 0, label .. ": far off, none")
+		try("straight down", Dust.Shot, {}, vec(0, 4, 0), vec(0, -1, 0), 1)
+
+		-- BY THE GROUND, and the settings.
+		boxes = { { FLOOR[1], FLOOR[2], "Glass" } }
+		local slick = mean(60, vec(0, 4.5, 0), 1)
+		boxes = { { FLOOR[1], FLOOR[2], "Sand" } }
+		check(slick * 3 < mean(60, vec(0, 4.5, 0), 1), label .. ": sand far more than glass")
+		boxes = { FLOOR }
+		Config.cl_muzzledust = 0
+		check(mean(5, vec(0, 4.5, 0), 1) == 0, label .. ": none, set to 0")
+		Config.cl_muzzledust = nil
+		Config.cl_weaponfx = false
+		check(mean(5, vec(0, 4.5, 0), 1) == 0, label .. ": none with the extras off")
+		Config.cl_weaponfx = nil
+
+		-- WALLS keep it in, and shed some; a ledge does not let it out.
+		boxes = { FLOOR, { vec(3, 0, -50), vec(4, 20, 50), "Concrete" } }
+		now = now + 10
+		local by = shot({}, vec(0, 4.5, 0), 1)
+		local reach = by.part.CFrame.Position.X + by.part.Size.X / 2
+		check(reach < 3 and reach > 2, label .. ": not through a wall: " .. reach)
+		check(by.all > one.all * 0.6 and #emitters("MuzzleDust") > 6, label .. ": the wall sheds some")
+		boxes = { { vec(-50, -1, -50), vec(2, 0, 50), "Concrete" } }
+		now = now + 10
+		local edge = shot({}, vec(0, 4.5, 0), 1)
+		check(edge.part.CFrame.Position.X + edge.part.Size.X / 2 <= 2.01, label .. ": not out over a drop")
+		boxes = { FLOOR, { vec(1, 0, -50), vec(1.2, 20, 50), "Plastic", 1 } }
+		now = now + 10
+		local clip = shot({}, vec(0, 4.5, 0), 1)
+		check(clip.part.Size.X > 12, label .. ": a wall nobody sees is no wall")
+
+		-- A CEILING trickles: downward, out of a face that looks down.
+		boxes = { FLOOR, { vec(-50, 9, -50), vec(50, 10, 50), "Concrete" } }
+		now = now + 10
+		shot({}, vec(0, 4.5, 0), 1)
+		local under = 0
+		for _, o in ipairs(made) do
+			if o.class == "Part" and o.Name == "MuzzleDust" and o.CFrame.UpVector and o.CFrame.UpVector.Y < -0.99 then under = under + 1 end
+		end
+		check(under == 1, label .. ": a ceiling trickles: " .. under)
+
+		-- RAIN and WATER: a spray in place of a haze.
+		local function kindOf(got)
+			local e = got.part and got.part:FindFirstChild("Haze")
+			return e and e.Lifetime.Max < 2 and "wet" or "dry"
+		end
+		boxes = { FLOOR }
+		now = now + 10
+		check(kindOf(shot({}, vec(0, 4.5, 0), 1)) == "dry", label .. ": dry ground, dust")
+		raining, now = 1, now + 10
+		check(kindOf(shot({}, vec(0, 4.5, 0), 1)) == "wet", label .. ": rained on, spray")
+		raining, now = 0, now + 10
+		pond = { Position = vec(0, 1, 0), Size = vec(400, 2, 400) }
+		local splash = shot({}, vec(0, 6, 0), 1)
+		check(kindOf(splash) == "wet" and splash.part.CFrame.Position.Y >= 2 - 1e-6, label .. ": off the top of water")
+		pond = nil
+
+		-- A LONG BURST levels off, and a crowd's is held down.
+		local function burst(power, rate, seconds)
+			now = now + 10
+			local key, last = {}, 0
+			for i = 1, rate * seconds do
+				now = now + 1 / rate
+				local got = shot(key, vec(0, 4.5, 0), power)
+				if i > rate * (seconds - 4) then last = last + got.Haze end
+			end
+			return last / 4 * 3.8    -- hanging there at once: as many as come in the time one lasts
+		end
+		local lmg, ak = burst(0.4, 13, 10), burst(0.22, 10, 10)
+		check(lmg > 10 and lmg < 40, ("%s: a machine gun stands in haze, not a wall: %.0f"):format(label, lmg))
+		check(ak < lmg, ("%s: a rifle in less: %.0f"):format(label, ak))
+		local thrown = 0
+		now = now + 10
+		for _ = 1, 200 do
+			now = now + 0.01
+			local got = shot({}, vec(0, 4.5, 0), 1.2)
+			thrown = thrown + got.Haze + got.Skirt
+		end
+		check(thrown < 260, label .. ": a hundred big guns a second do not swamp it: " .. thrown)
+		local parts = 0
+		for _, o in ipairs(made) do if o.class == "Part" and o.Name == "MuzzleDust" then parts = parts + 1 end end
+		check(parts <= 3 * 7, label .. ": out of a pool: " .. parts)
+		cast = nil
+	end
 	for _, what in ipairs(wrong) do check(false, label .. ": " .. what) end
 	wrong = {}
 	for _, fn in ipairs(clock.delayed) do try("the light going out", fn) end

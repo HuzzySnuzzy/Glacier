@@ -36,6 +36,7 @@ local ProjectileMotor = require(ReplicatedStorage:WaitForChild("GlacierModules")
 local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
 local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local ImpactFX = require(script.Parent:WaitForChild("ImpactFX"))
+local MuzzleDust = require(script.Parent:WaitForChild("MuzzleDust"))
 
 local plr = Players.LocalPlayer
 
@@ -295,10 +296,11 @@ local function start(stats, origin, velocity, opts)
 	}
 	table.insert(live, entry)
 	place(entry)
-	-- A ROCKET'S BACKBLAST, behind whoever fired it.
+	-- A ROCKET'S BACKBLAST, behind whoever fired it, and the dust it raises.
 	if entry.motor and cfg.exhaust ~= false and velocity.Magnitude > 1e-3 then
 		local look = velocity.Unit
 		ImpactFX.Throw("backblast", origin - look * 4, -look, 1)
+		MuzzleDust.Shot(entry, origin - look * 4, -look, WeaponFX.DustOf(stats, 1.3), opts.own and 0.8 or 1)
 	end
 	return entry
 end

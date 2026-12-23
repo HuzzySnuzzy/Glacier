@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "weaponfx")
 W, H, FPS, FRAMES = 320, 240, 25, 50
-GRID = {"flash": 2, "jet": 2, "puff": 4, "burst": 4, "blood": 4, "splash": 4, "arcs": 4}
+GRID = {"flash": 2, "jet": 2, "haze": 2, "puff": 4, "burst": 4, "blood": 4, "splash": 4, "arcs": 4}
 WARM = ((255, 215, 150), (255, 196, 120))
 _sheets, _cells = {}, {}
 
@@ -46,7 +46,7 @@ class Stage:
         self.bits, self.lights, self.marks = [], [], []
 
     def throw(self, name, count, at, born, life, speed=(0, 0), aim=0.0, spread=180.0, size=(1, 1), fade=(0, 1), color=(255, 255, 255),
-              to=None, fall=0.0, drag=0.0, glow=0.0, along=False, spin=(0, 0), turn=True, lie=None, squash=1.0):
+              to=None, fall=0.0, drag=0.0, glow=0.0, along=False, spin=(0, 0), turn=True, lie=None, ease=0.0):
         """As a ParticleEmitter's Emit. `aim`: degrees, 0 to the right."""
         rng = self.rng
         for _ in range(int(count)):
@@ -55,7 +55,7 @@ class Stage:
             self.bits.append(dict(name=name, x=at[0], y=at[1], vx=math.cos(a) * v, vy=math.sin(a) * v, born=born, life=rng.uniform(*life),
                                   size=size, vary=rng.uniform(0.85, 1.15), fade=fade, a=color, b=to or color, fall=fall, drag=drag, glow=glow,
                                   along=along, lie=lie, spin=rng.uniform(*spin), rot=rng.uniform(0, 360) if turn else 0,
-                                  pick=int(rng.integers(0, 16)), squash=squash))
+                                  pick=int(rng.integers(0, 16)), ease=ease))
 
     def light(self, at, born, life, reach, color, power):
         self.lights.append((at, born, life, reach, np.array(color) / 255, power))
@@ -99,12 +99,14 @@ class Stage:
             x, y = b["x"] + b["vx"] * gone, b["y"] + b["vy"] * gone - 0.5 * b["fall"] * age * age
             size = (b["size"][0] + (b["size"][1] - b["size"][0]) * k) * b["vary"]
             a = 1 - (b["fade"][0] + (b["fade"][1] - b["fade"][0]) * k)
+            if b["ease"]:
+                a *= min(k / b["ease"], 1) * min((1 - k) * 2, 1)
             colour = (np.array(b["a"]) + (np.array(b["b"]) - np.array(b["a"])) * k) / 255 * (2.3 if b["glow"] else 1)
             name = b["name"]
             g = GRID.get(name, 1)
             if name == "glow":
                 sprite = GLOW
-            elif name in ("flash", "jet"):
+            elif name in ("flash", "jet", "haze"):
                 sprite = cell(name, b["pick"] % 4)
             elif name == "arcs":
                 sprite = cell(name, (b["pick"] + int(age * 24)) % 16)
@@ -339,6 +341,124 @@ def reel(i):
     return out
 
 
+# THE DUST A BIG GUN RAISES (Player/MuzzleDust), with whoever fired it.
+DW, DH, DPX, DFRAMES, DFPS = 520, 300, 30, 84, 20
+
+
+def shooter(back, long, floor, crouched=False):
+    """Somebody in black, side on, aiming to the right: the muzzle at 0."""
+    im = Image.fromarray((np.clip(back, 0, 1) * 255).astype(np.uint8))
+    k = 3
+    im = im.resize((W * k, H * k), Image.BICUBIC)
+    d = ImageDraw.Draw(im)
+    cx, dark, mid = W / 2, (30, 32, 36), (44, 47, 52)
+    def at(x, y):
+        return ((cx + x * DPX) * k, (floor - y * DPX) * k)
+    def limb(points, wide, c):
+        d.line([at(*q) for q in points], fill=c, width=int(wide * DPX * k), joint="curve")
+        for q in points:
+            r = wide * DPX * k / 2
+            p = at(*q)
+            d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=c)
+    h = 4.25
+    b = -long - 0.55                       # where the shoulder is
+    limb([(b - 0.2, 2.35), (b + 0.45, 1.25), (b + 0.35, 0.12), (b + 0.7, 0.1)], 0.46, dark)
+    limb([(b - 0.3, 2.35), (b - 0.75, 1.25), (b - 1.15, 0.12), (b - 0.8, 0.1)], 0.46, mid)
+    limb([(b - 0.25, 2.5), (b, 3.75)], 0.95, dark)
+    limb([(b + 0.1, 4.75), (b + 0.12, 4.85)], 0.72, mid)
+    limb([(-long - 0.75, h - 0.02), (-long * 0.55, h)], 0.24, (22, 23, 26))
+    limb([(-long * 0.6, h + 0.02), (0, h + 0.02)], 0.10, (22, 23, 26))
+    limb([(b + 0.05, 3.95), (b + 0.35, 3.3), (b + 0.75, h - 0.2)], 0.34, mid)
+    limb([(b + 0.2, 3.95), (b + 0.95, 3.45), (-long * 0.55, h - 0.12)], 0.34, dark)
+    return np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+
+
+def raised(s, t, power, level, color, grit, much, wet=False, low=0.2, size=1.0, height=4.25):
+    """One shot's worth, as MuzzleDust.Shot has it. Returns the gun's level."""
+    rng = s.rng
+    fresh = max(1 - level / min(max(power * 1.5, 0.2), 1), 0)
+    k = power * min((10 - height) / 6.5, 1) * fresh * much
+    def some(n):
+        return int(n) + (rng.random() < n % 1)
+    for _ in range(some(9 * k)):
+        s.throw("haze", 1, (rng.uniform(-6.5, 6.5), low), t, (0.9, 1.8) if wet else (2.6, 5), speed=(3, 9) if wet else (2, 8), aim=90, spread=48,
+                size=(4.6, 10), fade=(0.66, 0.80), color=color, fall=5 if wet else -0.2, drag=1.5, spin=(-12, 12), ease=0.1)
+    s.throw("haze", some(5 * k), (0, low), t, (0.5, 1.1), speed=(7, 17), aim=90, spread=84, size=(0.9, 4.2), fade=(0.35, 1), color=color, fall=9 if wet else 3, drag=5)
+    for _ in range(some(9 * k)):
+        s.throw("spark" if wet else "chip", 1, (rng.uniform(-6.5, 6.5), low), t, (0.3, 0.6), speed=(4, 12), aim=90, spread=24, size=(0.16, 0.12), fade=(0, 0.2), color=grit, fall=42)
+    return level + min(power, 1.5) * 0.3 * fresh
+
+
+def dust_scene(i):
+    global W, H
+    W, H = DW, DH
+    floor, line = 246, 246 / 300
+    title, power, times, style, look = [
+        ("Sniper rifle, dry earth", 1.0, (0.3, 1.9, 3.3), (1.4, 1.6, 1.8, 6, 3, 0.4), ((152, 130, 102), (92, 72, 52), 1.1)),
+        ("Machine gun, sand", 0.4, tuple(0.3 + 0.08 * n for n in range(28)), (1.15, 1.3, 0.9, 3, 0.45, 0.2), ((218, 200, 156), (196, 174, 124), 1.4)),
+        ("Shotgun, indoors", 0.65, (0.3, 1.2, 2.1, 3.0), (1.35, 1.5, 0, 9, 3, 0.42), ((184, 179, 170), (118, 114, 108), 0.75)),
+        ("Sniper rifle, in the rain", 1.0, (0.3, 1.9, 3.3), (1.4, 1.6, 1.8, 6, 3, 0.4), ((196, 206, 214), (225, 235, 245), 0.8)),
+    ][i]
+    if i == 2:
+        back = wall((112, 110, 106), 31, 0.10, tiles=104)
+        yy = np.mgrid[0:H, 0:W][0]
+        back = np.where((yy > floor)[..., None], wall((84, 82, 80), 32, 0.16), back)
+        back = np.where((yy < 14)[..., None], wall((70, 68, 66), 33, 0.12), back).astype(np.float32)
+    else:
+        sky, earth = [((150, 170, 190), (112, 94, 72)), ((172, 178, 178), (190, 170, 126)), None, ((86, 94, 104), (66, 62, 56))][i]
+        back = ground(sky, earth, 30 + i, line)
+    long = (2.3, 1.7, 1.6, 2.3)[i]
+    s = Stage(shooter(back, long, floor), DPX, W / 2, floor, 60 + i)
+    level, was = 0.0, 0.0
+    size, jet, side, sparks, gas, thick = style
+    for t in times:
+        # (flash_of draws at 0, 0; the muzzle is up here.)
+        n = len(s.bits)
+        flash_of(s, t, size, jet, side, sparks if i != 1 else s.rng.integers(0, 4), gas if gas >= 1 else int(s.rng.random() < gas), thick)
+        for b in s.bits[n:]:
+            b["y"] += 4.27
+        at, *rest = s.lights[-1]
+        s.lights[-1] = ((at[0], 4.27), *rest)
+        level = raised(s, t, power, level * math.exp(-0.5 * (t - was)), *look, wet=i == 3)
+        was = t
+        if i == 2:                          # and a little off the ceiling
+            s.throw("haze", 1 + int(s.rng.random() < 0.4), (s.rng.uniform(-3, 3), 7.6), t, (2.6, 5), speed=(2, 8), aim=-90, spread=48, size=(4.6, 10), fade=(0.66, 0.8), color=look[0], fall=-0.2, drag=1.5, ease=0.1)
+            s.throw("chip", 5, (0, 7.6), t, (0.4, 0.6), speed=(4, 9), aim=-90, spread=50, size=(0.14, 0.1), fade=(0, 0.2), color=look[1], fall=42)
+    f, out, rng = font(17), [], np.random.default_rng(5)
+    for k in range(DFRAMES):
+        img = s.frame(k / DFPS)
+        im = Image.fromarray((img * 255).astype(np.uint8))
+        d = ImageDraw.Draw(im, "RGBA")
+        if i == 3:
+            for _ in range(70):
+                x, y, n = rng.uniform(0, W), rng.uniform(-20, H), rng.uniform(14, 34)
+                d.line([x, y, x - n * 0.06, y + n], fill=(200, 215, 230, 60), width=1)
+        d.text((12, H - 29), title, font=f, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+        out.append(np.asarray(im.convert("RGB")))
+    return out
+
+
+def dust(where):
+    with multiprocessing.Pool(4) as pool:
+        reels = pool.map(dust_scene, range(4), chunksize=1)
+    pad = lambda a: np.pad(a, ((2, 2), (2, 2), (0, 0)), constant_values=14)
+    frames = [Image.fromarray(np.vstack([np.hstack([pad(reels[r * 2 + c][k]) for c in range(2)]) for r in range(2)])) for k in range(DFRAMES)]
+    os.makedirs(where, exist_ok=True)
+    frames[46].save(os.path.join(where, "muzzle_dust.png"))
+    gif(frames, os.path.join(where, "muzzle_dust.gif"), DFPS, 960)
+    print("wrote muzzle_dust.gif and .png in", where)
+
+
+def gif(frames, path, fps=FPS, wide=1040):
+    # (ffmpeg keeps only what changes from frame to frame: a tenth the size.)
+    with tempfile.TemporaryDirectory() as tmp:
+        for k, f in enumerate(frames):
+            f.save(os.path.join(tmp, "%03d.png" % k))
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", os.path.join(tmp, "%03d.png"),
+                        "-vf", "scale=%d:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" % wide,
+                        path], check=True)
+
+
 # When each panel is at its best, for the still.
 BEST = (3, 3, 6, 28, 21, 19, 21, 21, 13, 14, 18, 14)
 
@@ -356,11 +476,6 @@ def main(where):
     os.makedirs(where, exist_ok=True)
     lay(lambda i: BEST[i]).save(os.path.join(where, "weapon_effects.png"))
     frames = [lay(lambda i, k=k: k) for k in range(FRAMES)]
-    # (ffmpeg keeps only what changes from frame to frame: a tenth the size.)
-    with tempfile.TemporaryDirectory() as tmp:
-        for k, f in enumerate(frames):
-            f.save(os.path.join(tmp, "%03d.png" % k))
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(tmp, "%03d.png"),
-                        "-vf", "scale=1040:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
-                        os.path.join(where, "weapon_effects.gif")], check=True)
+    gif(frames, os.path.join(where, "weapon_effects.gif"))
     print("wrote weapon_effects.gif and .png in", where)
+    dust(where)

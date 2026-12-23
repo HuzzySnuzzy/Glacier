@@ -645,6 +645,7 @@ muzzleFlash = {
 	side = 1,          -- times the flame out of its sides
 	sparks = 1,        -- times its style's sparks
 	gas = 1,           -- times its style's smoke
+	dust = 1,          -- times the dust its blast raises (0 or false: none)
 	time = 0.05,       -- seconds the flash and its light last
 	light = 10,        -- its light's reach, studs (0: no light)
 	brightness = 4,
@@ -676,16 +677,42 @@ effects `cl_weaponfx` turns off.
 **In Dev Tools** (Weapons tab, **Bullet, shells, flash & scope**): on or
 off, a colour, its style, the numbers above, and the two images.
 
+## Dust from big guns
+
+A powerful gun's blast lifts the dust off the ground round whoever fires
+it: a skirt of it driven outward, grit hopping, and a haze that rises and
+hangs for a few seconds (`Player/MuzzleDust`). Indoors it is shaken off
+walls close by and trickles from the ceiling. Everyone sees everyone's, and
+each screen draws its own, so nothing goes over the network.
+
+How much depends on:
+
+- **The gun:** its style's `dust` in `WeaponFX.STYLES`, 1 for a sniper
+  rifle, 1.2 for a charge gun, 0.9 for a hand cannon, 0.65 for a shotgun,
+  0.4 for an LMG, 0.22 for a rifle (0.6 when it hits for 50 or more), none
+  for a pistol or an SMG. A rocket launcher raises 1.3, behind it. A
+  weapon's `muzzleFlash.dust` is times that.
+- **How near the ground:** crouched raises more, over 10 studs up nothing.
+- **The ground:** `ImpactEffects.Dust` has each surface's colour and how
+  `much` it gives. Sand and dirt give most, glass next to none.
+- **The weather:** out in the rain, or over water, it is a spray that
+  falls back, not dust.
+
+A long burst builds it up and levels off. Your own is drawn thinner so you
+can see out of it, and thinner again when zoomed in. `cl_muzzledust` (Settings
+> Dust from big guns) is how much of it you see, 0 for none.
+
 ## The painted pictures
 
 The effects' own pictures are painted by `tools/make_weaponfx_textures.py`
-into `assets/weaponfx`. Seven are flipbooks, 1024x1024 with the frames in a
+into `assets/weaponfx`. Eight are flipbooks, 1024x1024 with the frames in a
 grid, which is the size Roblox asks of a flipbook:
 
 | Picture | Frames | Used for |
 |---|---|---|
 | `flash`, `jet` | 2x2, one picked a shot | the burst at the muzzle, the flame out of it, a rocket's motor |
 | `puff` | 4x4, played once | gun smoke, dust haze, a rocket's trail, a blast's smoke |
+| `haze` | 2x2, one picked a puff | the dust a big gun raises |
 | `burst` | 4x4, played once | dust kicked off a surface, and along the ground from a blast |
 | `blood`, `splash` | 4x4, played once | bodies, water |
 | `arcs` | 4x4, looping | lightning on upgraded and charge guns, and where their rounds land |
@@ -874,6 +901,7 @@ made (an upgraded special) keeps both sets of changes.
 | `cl_muzzleflash` | 1 | guns flash at the muzzle |
 | `cl_muzzleflash_light` | 1 | the flash lights up what is around it |
 | `cl_weaponfx` | 1 | the extra effects: flame, sparks and lightning at the muzzle, a charge gun's crackle, and more off what is hit and blown up |
+| `cl_muzzledust` | 1 | how much dust a big gun's blast raises round whoever fires it, 0..2 (0: none) |
 | `cl_impactFX` | 1 | particles where shots land |
 | `cl_impactParticles` | 8 | how many: 8 as each surface says, 16 twice, 0 none |
 | `cl_impactBlood` | 1 | blood on hits to bodies (off: a plain puff) |

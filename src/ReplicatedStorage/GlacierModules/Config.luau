@@ -825,6 +825,7 @@ Define("cl_debug_impact_sounds", false, FCVAR.CLIENT)  -- print each impact: wha
 Define("cl_muzzleflash", true, FCVAR.CLIENT)           -- guns flash at the muzzle (Player/MuzzleFlash)
 Define("cl_muzzleflash_light", true, FCVAR.CLIENT)     -- ...and light up what is around them
 Define("cl_weaponfx", true, FCVAR.CLIENT)              -- the extras: flame and sparks out of the barrel, hot metal, lingering dust, shock rings, electricity (WeaponFX)
+Define("cl_muzzledust", 1, FCVAR.CLIENT)               -- how much dust a big gun's blast raises round whoever fires it, 0..2 (0: none) (Player/MuzzleDust)
 Define("cl_bulletHoles", true, FCVAR.CLIENT)
 Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://6032220890", FCVAR.CLIENT)

@@ -5,6 +5,7 @@ into assets/weaponfx/:
     flash.png     2 x 2   four muzzle flashes; each shot shows one of them
     jet.png       2 x 2   four tongues of flame out of the barrel, upright
     puff.png      4 x 4   gun smoke billowing out and thinning to nothing
+    haze.png      2 x 2   four drifts of dust hanging in the air
     burst.png     4 x 4   dust kicked off a surface
     blood.png     4 x 4   a spray of blood
     splash.png    4 x 4   a round going into water, from the side
@@ -175,6 +176,25 @@ def puff():
         a = a * (1 - step(0.55, 1.06, t)) * window(n, 0.80, 0.98)
         frames.append(rgba(lum, a))
     save("puff", sheet(frames, 4))
+
+
+def haze():
+    """Dust hanging in the air: soft, uneven, no edge to it anywhere."""
+    n, rng = 512, np.random.default_rng(41)
+    x, y = grid(n)
+    cells = []
+    for i in range(4):
+        big, mid = noise(n, rng, 0.60, 2.6), noise(n, rng, 0.34, 2.3)
+        # A few banks of it run together, pushed out of round.
+        px, py = x + 0.16 * big, y + 0.16 * np.roll(big, n // 3, 1)
+        d = np.zeros((n, n))
+        for _ in range(9):
+            turn, out, wide = rng.uniform(0, 6.283), rng.uniform(0, 0.42), rng.uniform(0.20, 0.36)
+            d += rng.uniform(0.35, 0.8) * np.exp(-((px - math.cos(turn) * out) ** 2 + (py - math.sin(turn) * out * 0.8) ** 2) / wide ** 2)
+        a = 1 - np.exp(-0.75 * d * np.clip(1 + 0.75 * mid, 0.2, 2))
+        lum = 0.90 + 0.12 * mid - 0.06 * y
+        cells.append(rgba(np.clip(lum, 0, 1), a * np.exp(-(np.hypot(x, y) / 0.80) ** 5) * window(n, 0.72, 0.97)))
+    save("haze", sheet(cells, 2))
 
 
 def flung(n, t, bits, fast, wide):
@@ -639,7 +659,7 @@ def hole_glass():
     save("hole_glass", rgba(rgb, a * window(n, 0.90, 0.995)))
 
 
-ALL = [flash, jet, puff, burst, blood, splash, arcs, ring, spark, chip, splinter, shard, leaf,
+ALL = [flash, jet, puff, haze, burst, blood, splash, arcs, ring, spark, chip, splinter, shard, leaf,
        hole_stone, hole_metal, hole_wood, hole_glass]
 
 if __name__ == "__main__":

@@ -276,6 +276,27 @@ ImpactEffects.Sets = {
 	},
 }
 
+-- WHAT A BIG GUN'S BLAST RAISES off each surface round whoever fired it
+-- (Player/MuzzleDust): its colour, how `much` (1: dry earth) and the colour of
+-- the `grit` that jumps with it (left out: the same). `wet`: a spray, which
+-- falls back, not a haze. "wet" is any of them out in the rain.
+ImpactEffects.Dust = {
+	default  = { color = rgb(172, 166, 156), much = 0.7, grit = rgb(120, 116, 110) },
+	concrete = { color = rgb(184, 179, 170), much = 0.75, grit = rgb(118, 114, 108) },
+	dirt     = { color = rgb(152, 130, 102), much = 1.1, grit = rgb(92, 72, 52) },
+	grass    = { color = rgb(144, 130, 100), much = 0.7, grit = rgb(98, 106, 60) },
+	sand     = { color = rgb(218, 200, 156), much = 1.4, grit = rgb(196, 174, 124) },
+	snow     = { color = rgb(240, 245, 255), much = 1.3 },
+	ice      = { color = rgb(226, 238, 252), much = 0.35 },
+	wood     = { color = rgb(172, 148, 116), much = 0.5, grit = rgb(126, 92, 58) },
+	metal    = { color = rgb(150, 148, 146), much = 0.35 },
+	plastic  = { color = rgb(196, 194, 190), much = 0.3 },
+	fabric   = { color = rgb(200, 193, 181), much = 0.35 },
+	glass    = { color = rgb(222, 228, 234), much = 0.15 },
+	water    = { color = rgb(214, 228, 238), much = 1.0, wet = true },
+	wet      = { color = rgb(196, 206, 214), much = 0.8, wet = true },
+}
+
 -- Enum.Material name -> surface. Names Roblox does not have are skipped.
 ImpactEffects.MATERIALS = {
 	Concrete = "concrete", Brick = "concrete", Cobblestone = "concrete", Pavement = "concrete",

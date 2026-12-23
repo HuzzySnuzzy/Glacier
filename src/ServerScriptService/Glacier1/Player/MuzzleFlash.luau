@@ -24,6 +24,8 @@
 --       side = 1,           -- ...and out of its sides
 --       sparks = 1,         -- times the style's sparks
 --       gas = 1,            -- times the style's smoke
+--       dust = 1,           -- times the dust its blast raises (false: none;
+--                           -- Player/MuzzleDust)
 --   },
 --   muzzleFlash = false,   -- none
 --
@@ -48,6 +50,7 @@ local WeaponFX  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local State     = require(script.Parent:WaitForChild("State"))
 
 local BarrelHeat = require(script.Parent.BarrelHeat)
+local MuzzleDust = require(script.Parent:WaitForChild("MuzzleDust"))
 
 local MuzzleFlash = {}
 
@@ -440,6 +443,14 @@ local function ownGun()
 	return vm and vm:FindFirstChild("LocalWeapon")
 end
 
+-- What its blast raises off the ground. `share`: of it, how much to draw.
+local function dust(gun, stats, share)
+	local power = WeaponFX.DustOf(stats)
+	if power <= 0 then return end
+	local att = attachmentOf(gun)
+	if att then MuzzleDust.Shot(gun, att.WorldPosition, att.WorldCFrame.LookVector, power, share) end
+end
+
 -- YOUR SHOT: from the gun you see. Looking through a scope that hides the
 -- gun, only its light -- a flare drawn at a hidden barrel sits in the lens.
 function MuzzleFlash.Own(stats)
@@ -449,6 +460,8 @@ function MuzzleFlash.Own(stats)
 	if not gun then return end
 	-- The gun warms with every shot, flash or none (Player/BarrelHeat).
 	BarrelHeat.Shot(gun, stats, attachmentOf(gun))
+	-- (You stand in your own: thinner, so you can see out, and more so zoomed.)
+	dust(gun, stats, State.isThirdPerson and 1 or State.scoped and 0.45 or 0.7)
 	if State.scoped and State.scopeHideViewmodel and not State.isThirdPerson then
 		local rig = rigOf(gun)
 		if rig and rig.light and cfg.light > 0 then
@@ -465,7 +478,9 @@ function MuzzleFlash.Remote(model, stats)
 	if not model then return end
 	local gun = model:FindFirstChild("Holding")
 	if gun then BarrelHeat.Shot(gun, stats, attachmentOf(gun)) end
-	MuzzleFlash.Flash(gun, MuzzleFlash.Of(stats))
+	local cfg = MuzzleFlash.Of(stats)
+	if gun and cfg then dust(gun, stats) end
+	MuzzleFlash.Flash(gun, cfg)
 end
 
 --=====================================================================
