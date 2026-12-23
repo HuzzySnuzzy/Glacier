@@ -197,6 +197,12 @@ function PropFX.ShatterBody(puppet, info)
 	playSound(DEFAULT_SOUND.shatter, at)
 end
 
+-- Every shard gone (Player/MapClean).
+function PropFX.Clear()
+	for _, shard in ipairs(live) do retire(shard) end
+	table.clear(live)
+end
+
 function PropFX.Init()
 	local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("PropBreakFX", 10)
 	if not remote then

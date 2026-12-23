@@ -4151,6 +4151,19 @@ function API.KillAll(name)
 	return n
 end
 
+-- The dead ones' bodies gone, before their time is up. The living are left be.
+function API.ClearDead()
+	local n = 0
+	for _, body in ipairs(folder:GetChildren()) do
+		local model = body:FindFirstChild("Puppet")
+		if model and model:GetAttribute("NPC") and model:GetAttribute("Dead") == true and not live[model] then
+			body:Destroy()
+			n += 1
+		end
+	end
+	return n
+end
+
 -- Gone without dying: no death pose, no corpse, no drops, no kill. For a
 -- spawner putting away an NPC nobody is near (NPCSpawnerServer). True when
 -- there was one to put away.

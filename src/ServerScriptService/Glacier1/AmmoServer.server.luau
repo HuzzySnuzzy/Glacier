@@ -107,6 +107,20 @@ end)
 
 -- Full already: told so, and the box keeps its rounds.
 Registry.UseGuards = Registry.UseGuards or {}
+
+-- Every box on the map full again, and back if it had been emptied (but not one
+-- that was there once, AmmoOnce).
+Registry.Ammo = {
+	Refill = function()
+		for _, box in ipairs(CollectionService:GetTagged(TAG)) do
+			if box:IsDescendantOf(workspace) then
+				box:SetAttribute("AmmoLeft", nil)
+				show(box)
+				relabel(box)
+			end
+		end
+	end,
+}
 table.insert(Registry.UseGuards, function(plr, inst)
 	if not CollectionService:HasTag(inst, TAG) then return nil end
 	local key = typeOf(inst)

@@ -44,7 +44,7 @@ is tagged, and opens it. Press Play.
 |-----------|---------|---|
 | `MaxHealth` | 100 | damage it takes to break. A rifle shot is about 30; 1 breaks on any hit |
 | `BreakEffect` | `auto` | `shatter` (thin shards), `crumble` (chunks), `vanish` (just gone), `none` (nothing shown: the script does it). `auto`: glass or see-through shatters, the rest crumbles |
-| `RespawnTime` | 0 | seconds until it is whole again; 0 stays broken until the map reloads |
+| `RespawnTime` | 0 | seconds until it is whole again; 0 stays broken until the map reloads, or is cleaned (`Glacier.CleanMap`) |
 | `BreakSound` | glass / crumble | a sound id for the break |
 
 The engine keeps `Health` (what is left) and `Broken` on it while the map

@@ -580,7 +580,7 @@ function Shells.Hook(tracks, stats, whose, model)
 	end
 end
 
--- Every shell on the ground gone (a map change).
+-- Every shell on the ground gone (Player/MapClean).
 function Shells.Clear()
 	for _, rec in ipairs(live) do
 		if rec.inst.Parent then rec.inst:Destroy() end

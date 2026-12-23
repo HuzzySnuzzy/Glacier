@@ -31,7 +31,7 @@
 --   health      HealthOf Damage Heal GiveArmor SetGod SetBuddha PuppetOf
 --   roster      PlayersWhere AlivePlayers PlayersOnTeam NearestPlayer
 --               PlayersInRadius Distance TeamOf SetTeam ResolveTeam
---   world       LoadMap ClearMap CurrentMap SetTimescale SoundAt SoundKeyAt GetSpawnPoint RegionAt
+--   world       LoadMap ClearMap CleanMap CurrentMap SetTimescale SoundAt SoundKeyAt GetSpawnPoint RegionAt
 --   weapons     WeaponClass WeaponStats WeaponNames DropItem ClearDrops
 --   console     Exec Get Set OnChange Command Alias Log Broadcast Tell
 --   chat/scores ChatSystem SetScoreColumns
@@ -275,6 +275,7 @@ local MODULES = {
 	NPC          = { vm = "server", get = registryEntry("NPC") },
 	Props        = { vm = "server", get = registryEntry("Props") },
 	Drops        = { vm = "server", get = registryEntry("Drops") },
+	Maps         = { vm = "server", get = registryEntry("Maps") },
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
 	Hub          = { vm = "server", get = registryEntry("Hub") },
@@ -1934,6 +1935,18 @@ function Glacier.ClearMap()
 	return true
 end
 
+-- The map as it was when it loaded, without loading it again -- for between
+-- two rounds. Gone: bodies, dropped guns, grenades and smoke, blood, bullet
+-- holes, scorch marks, shells, shards. As they were: Destructibles, doors and
+-- lifts, ammo boxes, triggers that go off once. Left: everyone alive, and what
+-- players built or drove. Then Glacier.On("MapCleaned", fn), for your own.
+function Glacier.CleanMap()
+	requireServer("CleanMap")
+	local maps = resolve("Maps", true) or Glacier.Await("Maps", 10)
+	if not maps then return false, "MapServer is not loaded" end
+	return maps.Clean()
+end
+
 --------------------------------------------------------------
 -- roster & teams
 --------------------------------------------------------------
@@ -2308,6 +2321,13 @@ local SIGNALS = {
 	-- map should listen here rather than polling workspace for the tag.
 	MapChanged = { vm = "server", get = function()
 		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("MapChanged")
+		return e and e.Event or nil
+	end },
+
+	-- (map) once Glacier.CleanMap has put the map back as it was: for what you
+	-- keep of a round yourself.
+	MapCleaned = { vm = "server", get = function()
+		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("MapCleaned")
 		return e and e.Event or nil
 	end },
 

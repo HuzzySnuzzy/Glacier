@@ -30,6 +30,8 @@ if not MapsFolder then
 		.. "Maps live in src/ReplicatedStorage/Maps/, one .rbxm each, or come in a pack's Maps")
 end
 
+local Registry = require(script.Parent:WaitForChild("Registry"))
+
 local MAP_TAG = "GlacierMap"
 
 -- EVERY MAP ITS OWN TERRAIN (ReplicatedStorage.GlacierModules.MapTerrain): a map with a
@@ -70,6 +72,12 @@ if not MapChanged then
 	MapChanged.Name = "MapChanged"
 	MapChanged.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 end
+
+-- Fired once a map has been put back as it was (Map.Clean), for whatever else
+-- keeps something of a round: a mode, a pack. And every screen's own litter,
+-- cleared by this (Player/MapClean).
+local MapCleaned = Glacier.EnsureRemote("MapCleaned", "BindableEvent")
+local CleanFX = Glacier.EnsureRemote("MapCleanFX", "RemoteEvent")
 
 local Map = {}
 
@@ -146,6 +154,41 @@ function Map.Current()
 	return nil
 end
 
+-- One thing that cannot be cleared does not keep the rest from it.
+local function tidy(owner, verb)
+	local api = Registry[owner]
+	if not (api and api[verb]) then return end
+	local ok, err = pcall(api[verb])
+	if not ok then warn(("[Maps] cleaning up (%s.%s): %s"):format(owner, verb, tostring(err))) end
+end
+
+-- WHAT A FIGHT LEAVES LYING ABOUT: bodies, dropped guns, grenades and smoke,
+-- rockets in the air; and on every screen the ragdolls, blood, bullet holes,
+-- scorch marks, shells and shards.
+local function sweep()
+	tidy("WeaponServer", "ClearProjectiles")
+	tidy("Grenades", "Clear")
+	tidy("Drops", "Clear")
+	tidy("NPC", "ClearDead")
+	CleanFX:FireAllClients()
+end
+
+-- THE MAP AS IT WAS WHEN IT LOADED, without loading it again -- between two
+-- rounds: swept, everything Destructible whole, every door and lift back at
+-- the end it began at, the ammo boxes full, the triggers that go off once
+-- ready to. What players built (turrets, stations), drove here or put on
+-- stays, and so do the living: players, NPCs.
+function Map.Clean()
+	sweep()
+	tidy("Props", "RepairAll")
+	tidy("Movers", "Home")
+	tidy("Ammo", "Refill")
+	tidy("Triggers", "Reset")
+	MapCleaned:Fire(Map.Current())
+	return true
+end
+Registry.Maps = Map
+
 -- notify=false is used by Load: firing MapChanged(nil) an instant before
 -- MapChanged(model) makes every listener tear down and immediately rebuild,
 -- which for HullGenerator means regenerating collision for a map that is
@@ -167,6 +210,7 @@ local function clear(notify, keepTerrain)
 	-- The weather and the warmth it was given (Glacier.SetWeather,
 	-- SetTemperature) were that map's.
 	if removed then
+		sweep()
 		ReplicatedStorage:SetAttribute("GlacierWeather", nil)
 		ReplicatedStorage:SetAttribute("GlacierTemperature", nil)
 	end
@@ -308,6 +352,17 @@ Config.Command("clearmap", {
 	end,
 })
 
+Config.Command("cleanmap", {
+	args = {},
+	flag = Config.FCVAR.REPLICATED,
+	help = "the map as it was when it loaded: no bodies, blood, holes or dropped guns, props whole, doors as they were",
+	run = function(ctx)
+		Map.Clean()
+		reply(ctx, "[Maps] cleaned")
+		return true
+	end,
+})
+
 Config.Command("maps", {
 	args = {},
 	flag = Config.FCVAR.REPLICATED,
@@ -423,7 +478,6 @@ local startMap = Config.Get("mp_startmap")
 if require(script.Parent:WaitForChild("HubRole")).Get() ~= "open" then startMap = "" end
 if startMap and startMap ~= "" then
 	if not MapsFolder:FindFirstChild(startMap) then
-		local Registry = require(script.Parent:WaitForChild("Registry"))
 		local deadline = os.clock() + 20
 		while not (Registry.Packs and Registry.Packs.Ready) and os.clock() < deadline do
 			task.wait(0.25)

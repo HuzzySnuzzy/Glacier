@@ -490,6 +490,12 @@ function Explosions.Play(data)
 	end
 end
 
+-- Every scorch mark gone (Player/MapClean).
+function Explosions.Clear()
+	for _, s in ipairs(scorches) do SurfaceMark.Destroy(s.rec) end
+	table.clear(scorches)
+end
+
 -- Old marks fade and go.
 function Explosions.Update()
 	if #scorches == 0 then return end

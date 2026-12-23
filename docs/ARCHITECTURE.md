@@ -197,6 +197,7 @@ back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
 | PlayerLifecycleServer  | PlayerLifecycle, InventorySync, CreateBody, CreatePuppet |
 | WeaponServer           | FireWeapon, BulletFX, RecoilSync, ReloadWeapon |
 | WeaponDropServer       | DropWeapon, PickupWeapon |
+| MapServer              | MapCleanFX: every screen clears its own ragdolls, blood, bullet holes, scorch marks, shells and shards (`Player/MapClean`) |
 | ItemServer             | UseItem |
 | GrenadeServer          | NadeEvent, Flashed (unreliable) |
 | VehicleServer          | EnterVehicle, ExitVehicle, VehicleSync, VehicleState |
@@ -214,12 +215,28 @@ back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
 Server-to-server **bindables**, also in ReplicatedStorage:
 
 - events, surfaced as `Glacier.On(name, fn)`: `OnPlayerKilled`,
-  `OnPlayerSpawned`, `OnPlayerJoined`, `OnDamage`, `MapChanged`
+  `OnPlayerSpawned`, `OnPlayerJoined`, `OnDamage`, `MapChanged`, `MapCleaned`
 - calls, wrapped by Glacier verbs (`G.LoadMap`, `G.GetSpawnPoint`,
   `G.SetTimescale`, ...): `SetMap`, `GetMap`, `GetSpawnPoint`,
   `HasSpawnPoints`, `SetTimescale`
 - loadout plumbing for gamemodes (Player_Gametuner): `setPlayerDefaultLoadout`,
   `setPlayerSpawnReq`, `setPlayerGGLevel`
+
+## A map between two rounds
+
+`Glacier.CleanMap()` on the server (or `cleanmap` in the console) puts the
+map back as it was when it loaded, without loading it again. Loading it again
+costs everyone a loading screen.
+
+| | |
+|---|---|
+| gone | bodies, dropped guns, grenades and smoke, rockets in the air, blood, bullet holes, scorch marks, shells, shards |
+| as they were | everything `Destructible` (whole, full health), doors and lifts (their end and their lock), ammo boxes, triggers with `TriggerOnce` |
+| left alone | players and NPCs who are alive, what players built, vehicles, an ammo box with `AmmoOnce` that was taken |
+
+A mode or a pack that keeps something of a round itself hears it done:
+`Glacier.On("MapCleaned", function(map) end)`. The Multiplayer pack calls it
+before every countdown. Going to another map sweeps up the same litter.
 
 ## Maps and the editor
 

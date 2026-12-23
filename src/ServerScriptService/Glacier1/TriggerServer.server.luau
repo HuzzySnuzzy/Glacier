@@ -156,6 +156,13 @@ local function step(dt)
 	end
 end
 
+-- Those that go off once (TriggerOnce) can again.
+Registry.Triggers = {
+	Reset = function()
+		for trigger in pairs(inside) do trigger:SetAttribute("TriggerSpent", nil) end
+	end,
+}
+
 task.spawn(function()
 	while true do
 		local waited = GameClock.Wait(STEP)

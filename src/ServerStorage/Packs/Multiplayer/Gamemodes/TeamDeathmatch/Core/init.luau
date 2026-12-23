@@ -619,8 +619,11 @@ function Match:switch(plr)
 end
 
 -- EVERYONE IN, on their own side, held until it starts.
+-- On a clean map: nothing of the round before, or of the warm-up, is left on it.
 function Match:kickoff(seconds)
 	self:phase("countdown", seconds)
+	local ok, err = pcall(G.CleanMap)
+	if not ok then warn("[Multiplayer] could not clean the map: " .. tostring(err)) end
 	for _, plr in ipairs(self:everyone()) do
 		task.spawn(function()
 			self.deadUntil[plr] = nil

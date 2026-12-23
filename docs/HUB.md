@@ -176,6 +176,11 @@ down with everyone held at their spawn, plays, shows who won, and
 goes on to another map. Sides are kept even. Health comes back after 5
 seconds unhurt.
 
+Every match, and every round of Search and Destroy, starts on a clean map
+(`Glacier.CleanMap`, docs/ARCHITECTURE.md): no bodies, dropped guns, smoke,
+blood or bullet holes from before, everything broken whole again, doors as
+they were.
+
 ### How it feels
 
 Zombies' movement, with what Black Ops' multiplayer has on top. While a

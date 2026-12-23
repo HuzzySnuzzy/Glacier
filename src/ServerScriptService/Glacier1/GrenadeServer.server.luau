@@ -503,8 +503,12 @@ Registry.Grenades = {
 	end,
 	Live = function() return liveCount end,
 
+	-- Those in the air, and the smoke of those that went off.
 	Clear = function()
 		for part in pairs(live) do part:Destroy() end
+		for _, part in ipairs(folder:GetChildren()) do
+			if part:GetAttribute("Smoke") == true then part:Destroy() end
+		end
 		live = {}
 		liveCount = 0
 	end,
@@ -548,7 +552,7 @@ Config.Command("nade_list", {
 Config.Command("nade_clear", {
 	args = {},
 	flag = SERVER_CHEAT,
-	help = "remove every grenade in the air",
+	help = "remove every grenade in the air, and every smoke cloud",
 	run = function(ctx)
 		local was = liveCount
 		Registry.Grenades.Clear()

@@ -104,6 +104,7 @@ Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()
 task.spawn(PropFX.Init)   -- waits for its remote; nothing else should
+task.spawn(require(script.MapClean).Init)   -- a round's litter gone, when the server says
 task.spawn(RegionFX.Init) -- its own loop, for as long as the client runs
 Weather.Init()
 TimeScaleFX.Init()        -- particles and loose shards at host_timescale

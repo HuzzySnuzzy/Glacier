@@ -131,6 +131,7 @@ end
 --=====================================================================
 
 local API = {}
+local placed = setmetatable({}, { __mode = "k" })   -- [toggle mover] = how the map had it: { at, locked }
 
 -- Where along its path a mover is now (0 home .. 1 the far end).
 function API.At(mover)
@@ -201,6 +202,17 @@ function API.Toggle(mover)
 	return API.Set(mover, at >= 0.5 and 0 or 1)
 end
 
+-- Every toggle mover -- the doors, the lifts on a button -- at the end the map
+-- had it at, and locked if it was, without a sound.
+function API.Home()
+	for mover, was in pairs(placed) do
+		if mover.Parent and inWorld(mover) then
+			API.Lock(mover, was.locked, true)
+			API.Set(mover, was.at, true)
+		end
+	end
+end
+
 Registry.Movers = API
 
 local function setUpMover(mover)
@@ -228,6 +240,10 @@ local function setUpMover(mover)
 			mover:SetAttribute("MoverAt", 0)
 			mover:SetAttribute("MoverFrom", 0)
 			mover:SetAttribute("MoverSince", -1e9)
+		end
+		-- (Before the world's save puts it anywhere.)
+		if not placed[mover] then
+			placed[mover] = { at = tonumber(mover:GetAttribute("MoverAt")) or 0, locked = mover:GetAttribute("MoverLocked") == true }
 		end
 		if mover:GetAttribute("MoverUse") ~= false and not CollectionService:HasTag(mover, USE_TAG) then
 			CollectionService:AddTag(mover, USE_TAG)

@@ -2193,6 +2193,12 @@ function WeaponServer.ResetRecoil(p)
 	syncRecoil(p, false)
 end
 
+-- Every rocket and bolt in the air gone, without going off.
+function WeaponServer.ClearProjectiles()
+	for _, proj in ipairs(flying) do ProjectileFX:FireAllClients({ id = proj.id, stop = proj.pos }) end
+	table.clear(flying)
+end
+
 -- The gun in their hands showing its round or not (equips, from init).
 WeaponServer.SyncRound = syncRound
 

@@ -225,6 +225,24 @@ function API.Repair(inst)
 	return true
 end
 
+-- Every one on the map whole, and at full health, again. How many were not.
+function API.RepairAll()
+	local n = 0
+	for _, root in ipairs(CollectionService:GetTagged(TAG)) do
+		if inWorld(root) then
+			local health = tonumber(root:GetAttribute("Health"))
+			if root:GetAttribute("Broken") == true then
+				API.Repair(root)
+				n += 1
+			elseif health and health < maxHealth(root) then
+				root:SetAttribute("Health", maxHealth(root))   -- (hurt, not broken: nothing to mend but this)
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
 function API.SetHealth(inst, n)
 	local root = inst and rootOf(inst)
 	if not root then return false end
@@ -360,13 +378,7 @@ Config.Command("prop_repair", {
 	flag = Config.FCVAR.REPLICATED + Config.FCVAR.CHEAT,
 	help = "mend every broken Destructible on the map",
 	run = function(ctx)
-		local n = 0
-		for _, root in ipairs(CollectionService:GetTagged(TAG)) do
-			if inWorld(root) and root:GetAttribute("Broken") == true then
-				API.Repair(root)
-				n += 1
-			end
-		end
+		local n = API.RepairAll()
 		if ctx and ctx.reply then ctx.reply(("[props] mended %d"):format(n)) end
 		return true
 	end,

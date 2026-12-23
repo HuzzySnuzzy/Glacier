@@ -261,6 +261,7 @@ local function colourOf(hit)
 	return part.Color
 end
 
+local HOLE = "BulletHole"
 local function hole(def, pos, normal, stats, folder)
 	if Config.cl_bulletHoles == false or def.hole == false then return end
 	local cfg = type(stats) == "table" and type(stats.impact) == "table" and stats.impact or nil
@@ -289,6 +290,7 @@ local function hole(def, pos, normal, stats, folder)
 		end
 	end
 	local p = Instance.new("Part")
+	p.Name = HOLE
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
@@ -342,6 +344,15 @@ function ImpactFX.Mark(pos, folder)
 	p.CFrame = CFrame.new(pos)
 	p.Parent = folder or workspace:FindFirstChild("BulletFX") or workspace
 	GameClock.Debris(p, 4)
+end
+
+-- Every bullet hole gone (Player/MapClean).
+function ImpactFX.ClearHoles()
+	local folder = workspace:FindFirstChild("BulletFX")
+	if not folder then return end
+	for _, p in ipairs(folder:GetChildren()) do
+		if p.Name == HOLE then p:Destroy() end
+	end
 end
 
 -- The pool gone (the folder it was in went).

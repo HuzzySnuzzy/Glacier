@@ -1163,13 +1163,25 @@ function Ragdoll.Update(dt)
 	end
 end
 
--- Every ragdoll gone (a map change).
+-- Every body on the ground gone, and what came off them (Player/MapClean). Not
+-- somebody alive who has only gone limp. The body a ragdoll stood for stays
+-- hidden for as long as it is dead: it would be standing there.
 function Ragdoll.Clear()
 	for i = #order, 1, -1 do
 		local rec = order[i]
-		forget(rec)
-		unhide(rec)
-		if rec.model.Parent then rec.model:Destroy() end
+		if not rec.limp then
+			forget(rec)
+			local original = rec.original
+			if original:GetAttribute("Dead") == true then
+				original:GetAttributeChangedSignal("Dead"):Once(function() unhide(rec) end)
+			else
+				unhide(rec)
+			end
+			if rec.model.Parent then rec.model:Destroy() end
+		end
+	end
+	for _, bit in ipairs(Ragdoll.Folder():GetChildren()) do
+		if bit.Name == "Gib" then bit:Destroy() end
 	end
 end
 
