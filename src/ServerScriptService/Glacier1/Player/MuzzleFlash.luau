@@ -18,6 +18,12 @@
 --       chance = 1,        -- of a shot flashing (0..1)
 --       texture = "rbxassetid://...",  -- the flash's core image
 --       star = "rbxassetid://...",     -- the spiky flare over it (false: none)
+--       style = "shotgun",  -- which of WeaponFX.STYLES; left out, by its class:
+--                           -- pistol, smg, rifle, lmg, shotgun, sniper, heavy, energy
+--       jet = 1,            -- times the style's flame out of the barrel (0: none)
+--       side = 1,           -- ...and out of its sides
+--       sparks = 1,         -- times the style's sparks
+--       gas = 1,            -- times the style's smoke
 --   },
 --   muzzleFlash = false,   -- none
 --
@@ -26,12 +32,19 @@
 -- `EmitCount` attribute (1 when unset) per shot and each light comes on for
 -- `time` -- in place of the built one.
 --
--- Settings: cl_muzzleflash, cl_muzzleflash_light.
+-- A FLASH IS: the burst itself; a tongue of flame down the barrel's line and,
+-- on some, out of its sides; sparks; a puff of smoke; and for an upgraded or
+-- a charge gun a crackle of electricity in its colour. The pictures are
+-- WeaponFX's flipbooks once they are uploaded, Roblox's own until then. A
+-- charge gun crackles as it charges, too (Update; your own only).
+--
+-- Settings: cl_muzzleflash, cl_muzzleflash_light, cl_weaponfx (the extras).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local WeaponFX  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local State     = require(script.Parent:WaitForChild("State"))
 
 local BarrelHeat = require(script.Parent.BarrelHeat)
@@ -82,8 +95,23 @@ function MuzzleFlash.Of(stats)
 		if isMelee(stats) or type(stats.projectile) == "table" then return nil end
 		mf = {}
 	end
+	local name = WeaponFX.StyleOf(stats)
+	local style = WeaponFX.STYLES[name]
+	local function times(key)
+		if mf[key] == false then return 0 end
+		return (style[key] or 0) * math.clamp(tonumber(mf[key]) or 1, 0, 10)
+	end
+	local tint = fxColorOf(stats)
 	return {
-		color = fxColorOf(stats) or (typeof(mf.color) == "Color3" and mf.color) or DEFAULT.color,
+		style = name,
+		jet = times("jet"), side = times("side"), sparks = times("sparks"), gas = times("gas"),
+		thick = style.thick,
+		wide = style.size,
+		arcs = style.arcs == true or tint ~= nil,
+		-- The painted flash, unless the weapon names a picture of its own.
+		painted = cleanTexture(mf.texture) == nil and WeaponFX.Painted("flash") ~= nil,
+		ownStar = cleanTexture(mf.star) ~= nil,
+		color = tint or (typeof(mf.color) == "Color3" and mf.color) or DEFAULT.color,
 		size = math.clamp(tonumber(mf.size) or 1, 0.05, 10),
 		time = math.clamp(tonumber(mf.time) or 0.05, 0.01, 1),
 		light = math.clamp(tonumber(mf.light) or 10, 0, 60),
@@ -150,11 +178,116 @@ local function customOf(att)
 	return { emitters = emitters, lights = lights }
 end
 
+local WHITE = Color3.new(1, 1, 1)
+
+-- One of the extras' emitters, made the first time it is wanted. `ahead`:
+-- studs in front of the muzzle, on a point of its own (its middle is there).
+local function extra(rig, name, ahead)
+	local e = rig[name]
+	if e and e.Parent then return e end
+	local parent = rig.att
+	if ahead then
+		parent = Instance.new("Attachment")
+		parent.Name = "Flash" .. name
+		parent:SetAttribute(OURS, true)
+		parent.Parent = rig.att.Parent
+	end
+	e = emitter(parent, "Flash" .. name)
+	rig[name] = e
+	return e
+end
+
+-- What every flame has in common.
+local function burning(e, cfg, white)
+	e.Color = ColorSequence.new(cfg.color:Lerp(WHITE, white or 0.15), cfg.color)
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Brightness = 2.4
+end
+
+local function size(from, to, vary)
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, from, from * (vary or 0)),
+		NumberSequenceKeypoint.new(1, to, to * (vary or 0)),
+	})
+end
+
+-- The extras a flash has, set up for this weapon.
+local function configureExtras(rig, cfg)
+	local s = cfg.size
+	if cfg.jet > 0 then
+		local long = cfg.jet * s
+		local e = extra(rig, "Jet", long)
+		e.Parent.CFrame = rig.att.CFrame * CFrame.new(0, 0, -long * 0.42)
+		local own = WeaponFX.Dress(e, "jet")
+		burning(e, cfg)
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		if not own then pcall(function() e.Squash = NumberSequence.new(1.1) end) end
+		e.Speed = NumberRange.new(0.05)
+		e.Lifetime = NumberRange.new(cfg.time * 0.8, cfg.time * 1.2)
+		e.Size = own and size(long * 1.15, long * 0.7, 0.18) or size(long * 0.6, long * 0.3, 0.18)
+		e.Transparency = NumberSequence.new(own and 0 or 0.25, 0.8)
+		e.LockedToPart = true
+		e.ZOffset = 0.2
+	end
+	if cfg.side > 0 then
+		-- One across the muzzle: a flame out of each side of it.
+		local wide = cfg.side * s
+		local e = extra(rig, "Side")
+		local own = WeaponFX.Dress(e, "jet")
+		burning(e, cfg)
+		e.EmissionDirection = Enum.NormalId.Right
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		if not own then pcall(function() e.Squash = NumberSequence.new(1.4) end) end
+		e.Speed = NumberRange.new(0.05)
+		e.Lifetime = NumberRange.new(cfg.time * 0.7, cfg.time)
+		e.Size = own and size(wide * 1.1, wide * 0.6, 0.2) or size(wide * 0.55, wide * 0.25, 0.2)
+		e.Transparency = NumberSequence.new(own and 0.1 or 0.4, 0.9)
+		e.LockedToPart = true
+		e.ZOffset = 0.15
+	end
+	if cfg.sparks > 0 then
+		local e = extra(rig, "Sparks")
+		local own = WeaponFX.Dress(e, "spark")
+		e.Color = ColorSequence.new(cfg.color:Lerp(WHITE, 0.4), cfg.color)
+		e.LightEmission = 1
+		e.LightInfluence = 0
+		e.Brightness = 2
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		if not own then pcall(function() e.Squash = NumberSequence.new(1.6) end) end
+		e.Speed = NumberRange.new(10, 34)
+		local wide = cfg.style == "shotgun" and 17 or cfg.style == "heavy" and 14 or 9
+		e.SpreadAngle = Vector2.new(wide, wide)
+		e.Lifetime = NumberRange.new(0.07, 0.24)
+		e.Size = own and NumberSequence.new(0.42 * s, 0.06) or NumberSequence.new(0.09 * s, 0.02)
+		e.Transparency = NumberSequence.new(0, 0.4)
+		e.Acceleration = Vector3.new(0, -26, 0)
+		e.Drag = 5
+	end
+	if cfg.arcs and WeaponFX.Painted("arcs") then
+		local e = extra(rig, "Arcs")
+		WeaponFX.Dress(e, "arcs")
+		e.Color = ColorSequence.new(cfg.color:Lerp(WHITE, 0.45), cfg.color)
+		e.LightEmission = 1
+		e.LightInfluence = 0
+		e.Brightness = 3
+		e.Speed = NumberRange.new(0)
+		e.Lifetime = NumberRange.new(0.09, 0.16)
+		e.Size = size(0.75 * s, 1.1 * s, 0.25)
+		e.Transparency = NumberSequence.new(0.05, 0.7)
+		e.Rotation = NumberRange.new(0, 360)
+		e.LockedToPart = true
+		e.ZOffset = 0.35
+	end
+end
+
 local function configure(rig, cfg)
-	local key = ("%s|%.3f|%.3f|%.2f|%.2f|%s|%s|%s"):format(tostring(cfg.color), cfg.size, cfg.time,
-		cfg.light, cfg.brightness, tostring(cfg.smoke), cfg.texture, tostring(cfg.star))
+	local key = ("%s|%.3f|%.3f|%.2f|%.2f|%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%s"):format(tostring(cfg.color), cfg.size, cfg.time,
+		cfg.light, cfg.brightness, tostring(cfg.smoke), cfg.texture, tostring(cfg.star),
+		cfg.style, cfg.jet, cfg.side, cfg.sparks, cfg.gas, tostring(cfg.arcs))
 	if rig.key == key then return end
 	rig.key = key
+	configureExtras(rig, cfg)
 	local s = cfg.size
 	local core = rig.core
 	core.Texture = cfg.texture
@@ -168,9 +301,17 @@ local function configure(rig, cfg)
 	core.Rotation = NumberRange.new(0, 360)
 	core.LockedToPart = true
 	core.ZOffset = 0.25
+	if cfg.painted then
+		-- One of the painted bursts: it fills its picture less, and has its own
+		-- spikes.
+		WeaponFX.Dress(core, "flash")
+		burning(core, cfg, 0.1)
+		core.Size = size(1.25 * s * cfg.wide, 0.75 * s * cfg.wide, 0.2)
+		core.Transparency = NumberSequence.new(0, 0.6)
+	end
 
 	local star = rig.star
-	star.Enabled = cfg.star ~= nil
+	star.Enabled = cfg.star ~= nil and not (cfg.painted and not cfg.ownStar)
 	if cfg.star then
 		star.Texture = cfg.star
 		star.Color = ColorSequence.new(cfg.color:Lerp(Color3.new(1, 1, 1), 0.4))
@@ -199,6 +340,21 @@ local function configure(rig, cfg)
 	smoke.Rotation = NumberRange.new(0, 360)
 	smoke.RotSpeed = NumberRange.new(-30, 30)
 	smoke.LockedToPart = false
+	if WeaponFX.Dress(smoke, "puff") then
+		-- Blown out ahead and stopped by the air, then drifting.
+		local clear = 1 - cfg.thick
+		smoke.Lifetime = NumberRange.new(0.5, 1.0)
+		smoke.Speed = NumberRange.new(2, 7 + 8 * cfg.thick)
+		smoke.SpreadAngle = Vector2.new(14, 14)
+		smoke.Size = size(0.45 * s * cfg.wide, 1.25 * s * cfg.wide, 0.2)
+		smoke.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, math.min(clear + 0.1, 1)),
+			NumberSequenceKeypoint.new(0.15, clear),
+			NumberSequenceKeypoint.new(1, math.min(clear + 0.3, 1)),
+		})
+		smoke.Drag = 6
+		smoke.Color = ColorSequence.new(Color3.fromRGB(196, 194, 190))
+	end
 
 	local light = rig.light
 	light.Range = cfg.light
@@ -241,6 +397,13 @@ local function lightUp(rig, lights, time)
 	end)
 end
 
+-- `n` out of an emitter: a fraction left over is as often one more as it is
+-- a fraction of one.
+local function throw(e, n)
+	n = math.floor(n) + ((math.random() < n % 1) and 1 or 0)
+	if e and n > 0 then e:Emit(n) end
+end
+
 -- A flash at `gun` (a weapon model: a viewmodel's LocalWeapon, a body's
 -- Holding), as `cfg` (MuzzleFlash.Of) says.
 function MuzzleFlash.Flash(gun, cfg)
@@ -256,10 +419,25 @@ function MuzzleFlash.Flash(gun, cfg)
 		return
 	end
 	configure(rig, cfg)
-	rig.core:Emit(2)
-	if cfg.star then rig.star:Emit(1) end
-	if cfg.smoke then rig.smoke:Emit(2) end
+	rig.core:Emit(cfg.painted and 1 or 2)
+	if cfg.star and rig.star.Enabled then rig.star:Emit(1) end
+	if cfg.smoke then throw(rig.smoke, WeaponFX.Painted("puff") and cfg.gas or 2) end
 	if cfg.light > 0 then lightUp(rig, { rig.light }, cfg.time) end
+	if Config.cl_weaponfx == false then return end
+	if cfg.jet > 0 then throw(rig.Jet, 1) end
+	if cfg.side > 0 then throw(rig.Side, 1) end
+	if cfg.sparks > 0 then throw(rig.Sparks, cfg.sparks) end
+	if cfg.arcs then throw(rig.Arcs, 0.8) end
+end
+
+-- The gun you see: the viewmodel's in first person, your body's in third.
+local function ownGun()
+	if State.isThirdPerson then
+		local puppet = State.playerPuppet
+		return puppet and puppet:FindFirstChild("Holding")
+	end
+	local vm = State.viewmodel
+	return vm and vm:FindFirstChild("LocalWeapon")
 end
 
 -- YOUR SHOT: from the gun you see. Looking through a scope that hides the
@@ -267,14 +445,7 @@ end
 function MuzzleFlash.Own(stats)
 	local cfg = MuzzleFlash.Of(stats)
 	if not cfg then return end
-	local gun
-	if State.isThirdPerson then
-		local puppet = State.playerPuppet
-		gun = puppet and puppet:FindFirstChild("Holding")
-	else
-		local vm = State.viewmodel
-		gun = vm and vm:FindFirstChild("LocalWeapon")
-	end
+	local gun = ownGun()
 	if not gun then return end
 	-- The gun warms with every shot, flash or none (Player/BarrelHeat).
 	BarrelHeat.Shot(gun, stats, attachmentOf(gun))
@@ -295,6 +466,102 @@ function MuzzleFlash.Remote(model, stats)
 	local gun = model:FindFirstChild("Holding")
 	if gun then BarrelHeat.Shot(gun, stats, attachmentOf(gun)) end
 	MuzzleFlash.Flash(gun, MuzzleFlash.Of(stats))
+end
+
+--=====================================================================
+-- CHARGING UP (WeaponCharge): your own gun, while you hold the trigger
+--=====================================================================
+-- Electricity crawls out of the muzzle, more and bigger the fuller it is,
+-- with a light that grows and, once full, trembles.
+local charging = nil     -- { gun, arcs, glow, light }
+
+local function endCharging()
+	local c = charging
+	if not c then return end
+	charging = nil
+	if c.arcs.Parent then c.arcs.Rate = 0 end
+	if c.motes.Parent then c.motes.Rate = 0 end
+	if c.light.Parent then c.light.Enabled = false end
+end
+
+local function chargeRig(gun)
+	local att = attachmentOf(gun)
+	if not att then return nil end
+	local arcs = att:FindFirstChild("ChargeArcs") or emitter(att, "ChargeArcs")
+	local motes = att:FindFirstChild("ChargeMotes") or emitter(att, "ChargeMotes")
+	local light = att:FindFirstChild("ChargeLight")
+	if not light then
+		light = Instance.new("PointLight")
+		light.Name = "ChargeLight"
+		light:SetAttribute(OURS, true)
+		light.Shadows = false
+		light.Parent = att
+	end
+	return { gun = gun, arcs = arcs, motes = motes, light = light }
+end
+
+function MuzzleFlash.Update()
+	local charge = State.charge
+	local level = tonumber(State.chargeFraction)
+	local stats = charge and charge.stats or nil
+	local hidden = State.scoped and State.scopeHideViewmodel and not State.isThirdPerson
+	if not (charge and level and stats) or Config.cl_weaponfx == false or Config.cl_muzzleflash == false or hidden then
+		endCharging()
+		return
+	end
+	local gun = ownGun()
+	if not gun then
+		endCharging()
+		return
+	end
+	if not (charging and charging.gun == gun and charging.arcs.Parent) then
+		endCharging()
+		charging = chargeRig(gun)
+		if not charging then return end
+		local mf = type(stats.muzzleFlash) == "table" and stats.muzzleFlash or {}
+		local beam = type(stats.beam) == "table" and stats.beam or {}
+		local color = fxColorOf(stats) or (typeof(beam.color) == "Color3" and beam.color)
+			or (typeof(mf.color) == "Color3" and mf.color) or Color3.fromRGB(150, 205, 255)
+		local scale = math.clamp(tonumber(mf.size) or 1, 0.05, 10)
+		charging.scale = scale
+		local arcs, motes = charging.arcs, charging.motes
+		charging.own = WeaponFX.Dress(arcs, "arcs")
+		arcs.Color = ColorSequence.new(color:Lerp(WHITE, 0.45), color)
+		arcs.LightEmission, arcs.LightInfluence, arcs.Brightness = 1, 0, 3
+		arcs.Speed = NumberRange.new(0)
+		arcs.Lifetime = NumberRange.new(0.08, 0.18)
+		arcs.Rotation = NumberRange.new(0, 360)
+		arcs.Transparency = NumberSequence.new(0.1, 0.8)
+		arcs.LockedToPart = true
+		arcs.ZOffset = 0.3
+		-- Motes of light drawn off it.
+		local streak = WeaponFX.Dress(motes, "spark")
+		motes.Color = ColorSequence.new(WHITE, color)
+		motes.LightEmission, motes.LightInfluence, motes.Brightness = 1, 0, 2
+		motes.Orientation = Enum.ParticleOrientation.VelocityParallel
+		motes.Speed = NumberRange.new(1, 3.5)
+		motes.SpreadAngle = Vector2.new(180, 180)
+		motes.Lifetime = NumberRange.new(0.15, 0.35)
+		motes.Size = streak and NumberSequence.new(0.24 * scale, 0.03) or NumberSequence.new(0.05 * scale, 0.01)
+		motes.Transparency = NumberSequence.new(0, 0.6)
+		motes.LockedToPart = true
+		charging.light.Color = color
+		charging.step = nil
+	end
+	-- In steps, not every frame: emitters are not free to change.
+	local step = math.floor(math.clamp(level, 0, 1) * 12 + 0.5)
+	local c = charging
+	if c.step ~= step then
+		c.step = step
+		local k = step / 12
+		local wide = (0.22 + 0.75 * k) * c.scale * (c.own and 1 or 0.4)
+		c.arcs.Size = size(wide, wide * 1.2, 0.25)
+		c.arcs.Rate = 8 + 26 * k
+		c.motes.Rate = 6 + 34 * k
+		c.light.Range = 4 + 9 * k
+	end
+	c.light.Enabled = Config.cl_muzzleflash_light ~= false
+	c.light.Brightness = 0.4 + 2.6 * level + (level >= 1 and math.random() * 1.4 or 0)
 end
 
 return MuzzleFlash

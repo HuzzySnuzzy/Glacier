@@ -30,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 
 local BarrelHeat = {}
 
@@ -101,6 +102,14 @@ local function emitterOf(rec)
 	})
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-40, 40)
+	if WeaponFX.Dress(e, "puff") then
+		e.Size = NumberSequence.new(0.12, 0.7)
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.12, 0.62),
+			NumberSequenceKeypoint.new(1, 0.9),
+		})
+	end
 	e.LockedToPart = false
 	e.Rate = 0
 	e.Parent = att

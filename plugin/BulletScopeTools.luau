@@ -1275,7 +1275,30 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 		end
 		local builtBefore = snapshot(sec)
 		colourRow(sec, text, module, "muzzleFlash.color", Color3.fromRGB(255, 196, 120), deps, ctx)
-		numberRow(sec, text, "muzzleFlash.size", "1", "times a rifle's flash", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.size", "1", "times its style's flash", deps, ctx)
+		-- WHICH KIND OF FLASH: by its class unless one is picked.
+		local written = WeaponSource.Get(text, "muzzleFlash.style")
+		local style = written and string.lower(WeaponSource.Unquote(written) or written)
+		for i, names in ipairs({ { false, "pistol", "smg", "rifle", "lmg" }, { "shotgun", "sniper", "heavy", "energy" } }) do
+			local r = UI.Row(sec)
+			UI.Label(r, i == 1 and "muzzleFlash.style" or "", { width = UDim.new(0, 130), small = true })
+			for _, name in ipairs(names) do
+				UI.Button(r, name or "by class", function()
+					local ok, err
+					if name then
+						ok, err = deps.setField("muzzleFlash.style", string.format("%q", name))
+					else
+						ok, err = deps.removeField("muzzleFlash.style")
+					end
+					ctx.setStatus(ok and ("Flashes like " .. (name and ("a " .. name) or "its class")) or tostring(err), not ok)
+					ctx.rebuild()
+				end, { width = 66, active = (name or nil) == style })
+			end
+		end
+		numberRow(sec, text, "muzzleFlash.jet", "1", "times its style's flame out of the barrel (0: none)", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.side", "1", "times the flame out of its sides (a rifle's, an LMG's, a sniper's)", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.sparks", "1", "times its style's sparks", deps, ctx)
+		numberRow(sec, text, "muzzleFlash.gas", "1", "times its style's smoke", deps, ctx)
 		if ownFlash and not flashOff then lockNew(sec, builtBefore, "the model's own emitters in its MuzzleAttachment are the flash.", ctx) end
 		numberRow(sec, text, "muzzleFlash.time", "0.05", "seconds the flash and its light last", deps, ctx)
 		numberRow(sec, text, "muzzleFlash.light", "10", "how far its light reaches, studs (0: no light)", deps, ctx)

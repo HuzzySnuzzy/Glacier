@@ -824,6 +824,7 @@ Define("cl_bullet_crack", true, FCVAR.CLIENT)          -- others' rounds faster 
 Define("cl_debug_impact_sounds", false, FCVAR.CLIENT)  -- print each impact: what it hit, the sound key, the id it played
 Define("cl_muzzleflash", true, FCVAR.CLIENT)           -- guns flash at the muzzle (Player/MuzzleFlash)
 Define("cl_muzzleflash_light", true, FCVAR.CLIENT)     -- ...and light up what is around them
+Define("cl_weaponfx", true, FCVAR.CLIENT)              -- the extras: flame and sparks out of the barrel, hot metal, lingering dust, shock rings, electricity (WeaponFX)
 Define("cl_bulletHoles", true, FCVAR.CLIENT)
 Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://6032220890", FCVAR.CLIENT)

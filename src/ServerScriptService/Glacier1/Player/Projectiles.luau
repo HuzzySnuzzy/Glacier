@@ -20,7 +20,8 @@
 --
 -- A ROCKET (launchSpeed below speed: ReplicatedStorage.GlacierModules.ProjectileMotor)
 -- leaves slowly, and when its motor lights a flame and a smoke trail start
--- from its tail (exhaust = false: none) and it drives up to speed.
+-- from its tail (exhaust = false: none) and it drives up to speed. As it is
+-- fired, fire and smoke blow out of the back of the launcher.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +34,8 @@ local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):
 local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 local ProjectileMotor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ProjectileMotor"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
+local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
+local ImpactFX = require(script.Parent:WaitForChild("ImpactFX"))
 
 local plr = Players.LocalPlayer
 
@@ -166,6 +169,16 @@ local function lightMotor(entry)
 	flame.Rate = 120
 	flame.Speed = NumberRange.new(2, 4)
 	flame.LockedToPart = true
+	if WeaponFX.Dress(flame, "jet") then
+		-- Tongues of flame laid along the way it came.
+		flame.Orientation = Enum.ParticleOrientation.VelocityParallel
+		flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.6, 0.5), NumberSequenceKeypoint.new(1, 1.5, 0.3) })
+		flame.Transparency = NumberSequence.new(0, 0.7)
+		flame.Brightness = 2.4
+		flame.LightInfluence = 0
+		flame.Speed = NumberRange.new(6, 9)
+		flame.Rate = 70
+	end
 	flame.Parent = att
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Name = "Smoke"
@@ -181,6 +194,12 @@ local function lightMotor(entry)
 	smoke.Acceleration = Vector3.new(0, 1.2, 0)
 	smoke.RotSpeed = NumberRange.new(-40, 40)
 	smoke.Rotation = NumberRange.new(0, 360)
+	if WeaponFX.Dress(smoke, "puff") then
+		smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.3, 0.3), NumberSequenceKeypoint.new(1, 4.2, 0.8) })
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.6) })
+		smoke.Lifetime = NumberRange.new(1.4, 2.8)
+		smoke.Rate = 55
+	end
 	smoke.Parent = att
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 160, 80)
@@ -276,6 +295,11 @@ local function start(stats, origin, velocity, opts)
 	}
 	table.insert(live, entry)
 	place(entry)
+	-- A ROCKET'S BACKBLAST, behind whoever fired it.
+	if entry.motor and cfg.exhaust ~= false and velocity.Magnitude > 1e-3 then
+		local look = velocity.Unit
+		ImpactFX.Throw("backblast", origin - look * 4, -look, 1)
+	end
 	return entry
 end
 

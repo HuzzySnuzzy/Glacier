@@ -639,7 +639,12 @@ server and the network nothing (`Player/MuzzleFlash`).
 ```lua
 muzzleFlash = {
 	color = Color3.fromRGB(255, 196, 120),
-	size = 1,          -- times a rifle's
+	style = "shotgun", -- pistol, smg, rifle, lmg, shotgun, sniper, heavy, energy; left out: by its class
+	size = 1,          -- times its style's
+	jet = 1,           -- times its style's flame out of the barrel (0: none)
+	side = 1,          -- times the flame out of its sides
+	sparks = 1,        -- times its style's sparks
+	gas = 1,           -- times its style's smoke
 	time = 0.05,       -- seconds the flash and its light last
 	light = 10,        -- its light's reach, studs (0: no light)
 	brightness = 4,
@@ -658,8 +663,44 @@ model's `MuzzleAttachment`. They become the flash: each emitter emits its
 
 Looking through a scope that hides the gun, only the light flashes.
 
+**Its style** (`WeaponFX.STYLES`) is how that kind of gun flashes: a
+shotgun throws a long flame, a dozen sparks and thick smoke, a rifle a
+short one with flame out of both sides of the brake. It goes by
+`ammoType`; more than one pellet is a shotgun, a pistol that hits for 70 or
+more is `heavy`, and a charge gun is `energy`. An upgraded gun (one with an
+`fxColor`) and a charge gun crackle with lightning in their colour. A
+charge gun crackles while it charges too, more the fuller it is, on the
+screen of whoever holds it. The flame, sparks and lightning are the extra
+effects `cl_weaponfx` turns off.
+
 **In Dev Tools** (Weapons tab, **Bullet, shells, flash & scope**): on or
-off, a colour, the numbers above, and the two images.
+off, a colour, its style, the numbers above, and the two images.
+
+## The painted pictures
+
+The effects' own pictures are painted by `tools/make_weaponfx_textures.py`
+into `assets/weaponfx`. Seven are flipbooks, 1024x1024 with the frames in a
+grid, which is the size Roblox asks of a flipbook:
+
+| Picture | Frames | Used for |
+|---|---|---|
+| `flash`, `jet` | 2x2, one picked a shot | the burst at the muzzle, the flame out of it, a rocket's motor |
+| `puff` | 4x4, played once | gun smoke, dust haze, a rocket's trail, a blast's smoke |
+| `burst` | 4x4, played once | dust kicked off a surface, and along the ground from a blast |
+| `blood`, `splash` | 4x4, played once | bodies, water |
+| `arcs` | 4x4, looping | lightning on upgraded and charge guns, and where their rounds land |
+| `ring`, `spark`, `chip`, `splinter`, `shard`, `leaf` | still | shock rings, sparks, and bits of what was hit |
+| `hole_stone`, `hole_metal`, `hole_wood`, `hole_glass` | still | bullet holes |
+
+Upload them (Asset Manager, Bulk Import) and put each id by its name in
+`ReplicatedStorage.GlacierModules.WeaponFXImages`. One left at 0 keeps
+Roblox's stock picture, and what only suits the painted one (its size, how
+long it lasts) stays off until its id is in. How each is cut up and played
+is `WeaponFX.SHEETS`. A device short of memory shows flipbooks as stills:
+Roblox does that by itself.
+
+`python3 tools/make_weaponfx_textures.py --examples DIR` draws a moving
+example of them all.
 
 ## Barrel heat
 
@@ -698,6 +739,14 @@ one data module, `ReplicatedStorage.GlacierModules.ImpactEffects`, not per weapo
 - **`Surfaces`:** per surface, its emitters (count, life, speed, spread,
   size, fade, fall, drag, glow, streak, spin), and optionally its own
   bullet hole decal (`hole`, or `false` for none, as water has) and size.
+  An emitter's `sheet` is the painted picture it uses once that has an id,
+  `painted` what else changes with it, and `extra = true` one that
+  `cl_weaponfx 0` leaves out. `holeSheet` and `holeScale` are the painted
+  hole and how many times wider it is; one that would hang over an edge is
+  drawn smaller.
+- **`Sets`:** bursts that are not a surface's: `energy` (where an upgraded
+  or charge gun's round lands, in its colour), `eject` (smoke out of the
+  port with a case), `backblast` (behind a rocket launcher).
 - **`MATERIALS`:** which surface each `Enum.Material` is; one not listed
   is `default`.
 
@@ -824,6 +873,7 @@ made (an upgraded special) keeps both sets of changes.
 | `sv_loose_push` | 1 | how hard rounds push guns and items lying loose (0: not at all) |
 | `cl_muzzleflash` | 1 | guns flash at the muzzle |
 | `cl_muzzleflash_light` | 1 | the flash lights up what is around it |
+| `cl_weaponfx` | 1 | the extra effects: flame, sparks and lightning at the muzzle, a charge gun's crackle, and more off what is hit and blown up |
 | `cl_impactFX` | 1 | particles where shots land |
 | `cl_impactParticles` | 8 | how many: 8 as each surface says, 16 twice, 0 none |
 | `cl_impactBlood` | 1 | blood on hits to bodies (off: a plain puff) |

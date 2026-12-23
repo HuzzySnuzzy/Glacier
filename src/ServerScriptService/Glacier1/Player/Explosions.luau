@@ -35,6 +35,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local SurfaceMark = require(script.Parent:WaitForChild("SurfaceMark"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
@@ -42,8 +43,7 @@ local Explosions = {}
 
 local FLIPBOOK = "rbxassetid://9180053225"   -- 8x8 fireball, played once
 local SCORCH = { "rbxassetid://4798385858", "rbxassetid://272673730", "rbxassetid://272673660" }
-local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+-- (Its smoke, sparks, dust and ring are WeaponFX's pictures.)
 
 local LOOK = {
 	small  = { fire = 9,  light = 10, lightRange = 26, shadows = false, sparks = 10, smoke = 4,  scorch = 5,  shake = 0.5, sound = "explosion_small" },
@@ -122,7 +122,6 @@ end
 
 local function debris(host, look, scale)
 	local sparks = emitter(host, {
-		Texture = SPARK,
 		Color = ColorSequence.new(Color3.fromRGB(255, 200, 120), Color3.fromRGB(255, 120, 40)),
 		Lifetime = NumberRange.new(0.5, 1.3),
 		Speed = NumberRange.new(30 * scale, 70 * scale),
@@ -136,10 +135,14 @@ local function debris(host, look, scale)
 		LightEmission = 1,
 		LightInfluence = 0,
 	})
+	if WeaponFX.Dress(sparks, "spark") then
+		sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
+		sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.2, 0.8), NumberSequenceKeypoint.new(1, 0.3) })
+		sparks.Brightness = 2
+	end
 	sparks:Emit(look.sparks)
 
 	local smoke = emitter(host, {
-		Texture = SMOKE,
 		Color = ColorSequence.new(Color3.fromRGB(70, 66, 62), Color3.fromRGB(120, 116, 112)),
 		Lifetime = NumberRange.new(2.5, 4.5),
 		Speed = NumberRange.new(3 * scale, 9 * scale),
@@ -160,7 +163,85 @@ local function debris(host, look, scale)
 		RotSpeed = NumberRange.new(-20, 20),
 		LightInfluence = 1,
 	})
+	if WeaponFX.Dress(smoke, "puff") then
+		-- It billows by itself: thicker, and not turned so fast.
+		smoke.RotSpeed = NumberRange.new(-8, 8)
+		smoke.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, look.fire * scale * 0.55, look.fire * scale * 0.1),
+			NumberSequenceKeypoint.new(1, look.fire * scale * 1.15, look.fire * scale * 0.2),
+		})
+		smoke.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.6, 0.3),
+			NumberSequenceKeypoint.new(1, 0.7),
+		})
+	end
 	task.delay(0.12, function() if smoke.Parent then smoke:Emit(look.smoke) end end)
+end
+
+-- THE EXTRAS (cl_weaponfx): the shock running out along what it went off
+-- against, dust driven along with it, and embers that hang and wink out.
+local function shock(at, normal, look, scale)
+	if Config.cl_weaponfx == false then return end
+	local up = normal or Vector3.yAxis
+	local host = anchorPart(at + up * 0.2)
+	host.CFrame = CFrame.lookAt(at + up * 0.2, at + up * 1.2)
+	host.Parent = folder()
+	local reach = look.fire * scale
+	if normal then
+		local ring = emitter(host, {
+			Color = ColorSequence.new(Color3.fromRGB(255, 236, 205), Color3.fromRGB(190, 180, 168)),
+			Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+			EmissionDirection = Enum.NormalId.Front,
+			Speed = NumberRange.new(0.02),
+			Lifetime = NumberRange.new(0.38, 0.38),
+			Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, reach * 0.2),
+				NumberSequenceKeypoint.new(0.35, reach * 1.3),
+				NumberSequenceKeypoint.new(1, reach * 2.1),
+			}),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }),
+			LightEmission = 0.6,
+			LightInfluence = 0.3,
+			Rotation = NumberRange.new(0, 360),
+		})
+		WeaponFX.Dress(ring, "ring")
+		ring:Emit(1)
+		local dust = emitter(host, {
+			Color = ColorSequence.new(Color3.fromRGB(150, 140, 126)),
+			EmissionDirection = Enum.NormalId.Front,
+			Speed = NumberRange.new(reach * 0.5, reach * 1.1),
+			SpreadAngle = Vector2.new(88, 88),
+			Drag = 4,
+			Lifetime = NumberRange.new(0.9, 1.6),
+			Rotation = NumberRange.new(0, 360),
+			LightInfluence = 1,
+		})
+		local own = WeaponFX.Dress(dust, "burst")
+		dust.Size = own and NumberSequence.new(reach * 0.45, reach * 0.7) or NumberSequence.new(reach * 0.2, reach * 0.5)
+		dust.Transparency = own and NumberSequence.new(0.15, 0.6) or NumberSequence.new(0.6, 1)
+		dust:Emit(math.floor(look.smoke * 0.8 + 0.5))
+	end
+	local embers = emitter(host, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 205, 120), Color3.fromRGB(255, 70, 15)),
+		EmissionDirection = Enum.NormalId.Front,
+		Speed = NumberRange.new(reach * 0.35, reach * 1.2),
+		SpreadAngle = Vector2.new(75, 75),
+		Acceleration = Vector3.new(0, -5, 0),
+		Drag = 2.2,
+		Lifetime = NumberRange.new(1.1, 2.6),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.22, 0.1), NumberSequenceKeypoint.new(1, 0.05) }),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.1), NumberSequenceKeypoint.new(0.55, 0.6),
+			NumberSequenceKeypoint.new(0.65, 0.1), NumberSequenceKeypoint.new(1, 1),
+		}),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 2,
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	})
+	embers:Emit(look.sparks)
+	GameClock.Debris(host, 4)
 end
 
 local function flash(host, look)
@@ -385,6 +466,7 @@ function Explosions.Play(data)
 		fireball(host, look, scale)
 		debris(host, look, scale)
 		flash(host, look)
+		shock(at, normal, look, scale)
 		GameClock.Debris(host, 6)
 		scorch(at, normal, look, scale)
 	end

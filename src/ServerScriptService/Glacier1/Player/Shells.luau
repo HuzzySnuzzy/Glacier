@@ -71,6 +71,7 @@ local RoundView = require(script.Parent:WaitForChild("RoundView"))
 local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local Sounds    = require(script.Parent:WaitForChild("Sounds"))
+local ImpactFX  = require(script.Parent:WaitForChild("ImpactFX"))
 
 local Shells = {}
 
@@ -296,6 +297,8 @@ function Shells.Eject(gun, cfg, count, carry)
 	local pos, out = portOf(gun)
 	if not pos then return end
 	carry = carry or Vector3.zero
+	-- A breath of smoke out of the port with it.
+	ImpactFX.Throw("eject", pos, out + Vector3.new(0, 0.35, 0), 1)
 	for i = 1, count or 1 do
 		makeRoom()
 		local inst, root, fix = makeShell(cfg)

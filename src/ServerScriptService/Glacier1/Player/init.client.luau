@@ -61,6 +61,7 @@ local Suppression = require(script.Suppression)
 local LowHealth = require(script.LowHealth)
 local Gore = require(script.Gore)
 local BarrelHeat = require(script.BarrelHeat)
+local MuzzleFlash = require(script.MuzzleFlash)
 local Outlines = require(script.Outlines)
 local Explosions = require(script.Explosions)
 local RoundView = require(script.RoundView)
@@ -516,6 +517,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- Blood fading, hot guns cooling (Player/Gore, Player/BarrelHeat).
 	Gore.Update()
 	BarrelHeat.Update(deltaTime)
+	-- A charge gun crackling as it charges (Player/MuzzleFlash).
+	MuzzleFlash.Update()
 	-- What your use key would use, and teammates through walls (Player/Outlines).
 	Outlines.Update(deltaTime)
 	-- Old blast marks fading (Player/Explosions).

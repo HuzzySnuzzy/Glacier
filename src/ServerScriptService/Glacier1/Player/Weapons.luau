@@ -815,7 +815,7 @@ local function chargeTrigger(s, triggerDown, pressed)
 			if Config.wp_autoReloadOnEmpty then beginReload(s) end
 			return
 		end
-		State.charge = { weapon = s.name, start = State.gameTime, ready = false }
+		State.charge = { weapon = s.name, stats = s, start = State.gameTime, ready = false }
 		State.chargeFraction = 0
 		Sounds.HoldWeapon("ChargeStart")
 		if s.viewmodelAnims and s.viewmodelAnims.Charge then Visuals.PlayAnim("Charge", 0.1) end

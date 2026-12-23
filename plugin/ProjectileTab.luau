@@ -350,6 +350,19 @@ local function impactData()
 	return nil
 end
 
+-- WeaponFX, with WeaponFXImages' ids as they are now (copies, as above).
+local function weaponFX()
+	local folder = ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage
+	local module, ids = folder:FindFirstChild("WeaponFX"), folder:FindFirstChild("WeaponFXImages")
+	if not (module and ids and module:IsA("ModuleScript") and ids:IsA("ModuleScript")) then return nil end
+	local ok, fx = pcall(function()
+		local fx = require(module:Clone())
+		fx.Use(require(ids:Clone()))
+		return fx
+	end)
+	return ok and type(fx) == "table" and fx or nil
+end
+
 local function texturesSection(body)
 	local sec = UI.Section(body, "TEXTURES", true)
 	local data = impactData()
@@ -358,8 +371,15 @@ local function texturesSection(body)
 		return
 	end
 	UI.Label(sec, "What each surface throws up where a shot lands (ImpactEffects): each emitter's image, tinted its colour, "
-		.. "then its bullet hole. Change them in ReplicatedStorage.GlacierModules.ImpactEffects (TEX at the top, or an emitter's texture).",
+		.. "then its bullet hole. A painted one (WeaponFXImages, once its id is in) shows as its whole sheet of frames; "
+		.. "the rest are Roblox's own. Change them in ReplicatedStorage.GlacierModules: WeaponFXImages for the painted, "
+		.. "ImpactEffects for the others (TEX at the top, or an emitter's texture).",
 		{ dim = true, small = true })
+	local fx = weaponFX()
+	-- The picture `sheet` is drawn with now, or `other` while it has none.
+	local function drawn(sheet, other)
+		return sheet and fx and fx.Painted(sheet) or other
+	end
 	for _, name in ipairs(SURFACE_ORDER) do
 		local def = data.Surfaces[name]
 		if def then
@@ -368,20 +388,22 @@ local function texturesSection(body)
 			for _, spec in ipairs(def.emit or {}) do
 				local c = spec.color
 				local tint = typeof(c) == "Color3" and c or (type(c) == "table" and typeof(c[1]) == "Color3" and c[1]) or nil
-				thumb(row, cleanTexture(spec.texture), tint)
+				thumb(row, drawn(spec.sheet, cleanTexture(spec.texture)), tint)
 			end
 			if def.hole ~= false then
 				UI.Label(row, "hole", { width = UDim.new(0, 30), small = true, dim = true })
-				thumb(row, def.hole and cleanTexture(def.hole) or "rbxassetid://6032220890")
+				thumb(row, drawn(def.holeSheet, def.hole and cleanTexture(def.hole) or "rbxassetid://6032220890"))
 			end
 		end
 	end
 	local flash = UI.Row(sec, 38)
 	UI.Label(flash, "muzzle flash", { width = UDim.new(0, 70), small = true })
-	thumb(flash, "rbxasset://textures/particles/fire_main.dds", Color3.fromRGB(255, 196, 120))
-	thumb(flash, "rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(255, 225, 190))
-	thumb(flash, "rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(170, 170, 170))
-	UI.Label(flash, "the defaults: core, flare, smoke (a weapon's own: Weapons tab)", { dim = true, small = true, width = UDim.new(1, -200) })
+	thumb(flash, drawn("flash", "rbxasset://textures/particles/fire_main.dds"), Color3.fromRGB(255, 196, 120))
+	thumb(flash, drawn("jet", "rbxasset://textures/particles/fire_main.dds"), Color3.fromRGB(255, 225, 190))
+	thumb(flash, drawn("spark", "rbxasset://textures/particles/sparkles_main.dds"), Color3.fromRGB(255, 225, 190))
+	thumb(flash, drawn("puff", "rbxasset://textures/particles/smoke_main.dds"), Color3.fromRGB(170, 170, 170))
+	thumb(flash, drawn("arcs", "rbxasset://textures/particles/sparkles_main.dds"), Color3.fromRGB(150, 190, 255))
+	UI.Label(flash, "core, jet, sparks, smoke, arcs (a weapon's own: Weapons tab)", { dim = true, small = true, width = UDim.new(1, -276) })
 end
 
 function ProjectileTab.Render(body, ctx)
