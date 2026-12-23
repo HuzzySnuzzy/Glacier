@@ -469,7 +469,7 @@ KNOWN_GLOBALS = {
     "task", "math", "string", "table", "bit32", "os", "utf8", "coroutine", "debug",
     "print", "warn", "error", "assert", "pcall", "xpcall", "type", "typeof",
     "tostring", "tonumber", "pairs", "ipairs", "next", "select", "unpack",
-    "setmetatable", "getmetatable", "rawget", "rawset", "rawequal", "tick", "time",
+    "setmetatable", "getmetatable", "rawget", "rawset", "rawequal", "tick", "time", "Content",
 }
 
 
@@ -503,7 +503,7 @@ def check_plugin_source(plugin_dir):
 # Luau names the engine may read as globals on top of KNOWN_GLOBALS.
 ENGINE_GLOBALS = KNOWN_GLOBALS | {
     "_G", "shared", "Random", "DateTime", "Font", "buffer", "SharedTable",
-    "Vector3int16", "Vector2int16", "Region3int16", "PathWaypoint", "Content",
+    "Vector3int16", "Vector2int16", "Region3int16", "PathWaypoint",
     "CatalogSearchParams", "FloatCurveKey", "RotationCurveKey", "UserSettings",
     "SecurityCapabilities", "vector", "gcinfo", "newproxy", "elapsedTime",
     "version", "stats", "delay", "spawn", "wait",
