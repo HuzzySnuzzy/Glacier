@@ -69,7 +69,7 @@ same moment as the rest, in no guaranteed order. They meet through:
 | `Gamemode`        | GamemodeServer          | What mode is running, for the debug HUD. |
 | `IsAdmin`         | Glacier1                | The admin rule. |
 | `Hub`             | HubServer               | The match this server plays, if the hub made it ([HUB.md](HUB.md)). `HubRole` says what the server is, before anything loads. |
-| `Loadouts`        | LoadoutServer           | Players' classes: `Give`, `Resolve`. |
+| `Loadouts`        | LoadoutServer           | Players' classes: `Give`, `Resolve`, `Pick`. |
 | `Packs`           | PackServer              | What is installed (`Installed`), `Load(assetId)`, and `Ready` once every listed pack has been tried. |
 
 `Health` is a ModuleScript, not a system: CS 1.6 hitgroups and armour on
@@ -223,7 +223,7 @@ back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
 | Screenfx               | fx_Death |
 | Player_Gametuner       | ShowJoinUI, RequestSpawn |
 | HubServer              | GlacierHub: the main menu's asks (find, create, join, list, leave), and what it shows |
-| LoadoutServer          | GlacierClasses |
+| LoadoutServer          | GlacierClasses, ClassPicked (server only) |
 
 Server-to-server **bindables**, also in ReplicatedStorage:
 

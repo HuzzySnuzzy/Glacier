@@ -361,6 +361,13 @@ asker.Name = "AskResume"
 asker.Parent = gui
 asker.Event:Connect(resume)
 
+-- (Asked which class first: SELECT A CLASS is an answer too, and going back
+-- from it must not leave a button that does nothing.)
+plr:GetAttributeChangedSignal("PickingClass"):Connect(function()
+	sentToken += 1
+	sent = false
+end)
+
 ShowJoinUI.OnClientEvent:Connect(function(visible)
 	-- Bumped either way, so a timeout still pending from the click that
 	-- caused this answer cannot fire afterwards and unlatch a fresh request.

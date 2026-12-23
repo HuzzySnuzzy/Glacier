@@ -22,6 +22,8 @@
 --   Glacier.PlayerClass(plr, index, set)   only looked at
 --   Glacier.ClassAbility(plr, set)    the ability in it, if it is unlocked
 --   Glacier.ClassParts()              what there is to make one of, here
+--   Glacier.PickClass(plr, set, till) SELECT A CLASS on their screen, before
+--                                     they go in (PICKING ONE, below)
 --
 -- `set`: "mp" (when left out) or "zombies" (Loadouts.SETS).
 --
@@ -30,8 +32,10 @@
 -- (GunsmithServer), an ability they have the XP for (GlacierModules.Abilities).
 --
 -- Remote GlacierClasses. Client -> server: "get"; "set", set, index, class
--- (as Loadouts.CleanOne has it); "choose", set, index. Server -> client:
--- "classes", { mp = { list, at }, zombies = { list, at } }.
+-- (as Loadouts.CleanOne has it); "choose", set, index; "picking", set, true or
+-- false, as the screen to pick one opens and closes; "pick", set, index.
+-- Server -> client: "classes", { mp = { list, at }, zombies = { list, at } };
+-- "pick", set, till: that screen, up (no set: down).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55,6 +59,14 @@ if not Remote then
 	Remote = Instance.new("RemoteEvent")
 	Remote.Name = "GlacierClasses"
 	Remote.Parent = Remotes
+end
+-- (plr, index, set), heard with Glacier.On("ClassPicked"): made by whoever is
+-- first to want it, this or a mode.
+local Picked = Remotes:FindFirstChild("ClassPicked")
+if not Picked then
+	Picked = Instance.new("BindableEvent")
+	Picked.Name = "ClassPicked"
+	Picked.Parent = Remotes
 end
 
 -- Theirs ({ list, at }), cleaned the first time it is read; nil until their
@@ -115,15 +127,64 @@ function API.Ability(plr, set) return API.Resolve(plr, nil, set).ability end
 -- its ability's modifiers.
 local worn = setmetatable({}, { __mode = "k" })
 
-function API.TakeOff(plr)
+-- PICKING ONE (Player/ClassMenu's SELECT A CLASS): put up by a mode before it
+-- lets somebody in, or by themselves while they are dead. While it is up they
+-- have the attribute PickingClass, and a mode need not bring them back in the
+-- middle of it. It is told what they pick, or that they went back without
+-- (index nil), by the signal ClassPicked. Given a class, it is down again: a
+-- mode that will not wait gives them the one they had.
+local NO_ANSWER = 5          -- seconds for the screen to say it is up
+local picking = setmetatable({}, { __mode = "k" })      -- [plr] = { set, seen }
+
+local function picked(plr, index)
+	local p = picking[plr]
+	if not p then return end
+	picking[plr] = nil
+	plr:SetAttribute("PickingClass", nil)
+	Picked:Fire(plr, index, p.set)
+end
+
+function API.Pick(plr, set, till)
+	if not set then
+		if picking[plr] then
+			picking[plr] = nil
+			plr:SetAttribute("PickingClass", nil)
+			Remote:FireClient(plr, "pick")
+		end
+		return true
+	end
+	set = set == "zombies" and set or "mp"
+	local p = { set = set, seen = false }
+	picking[plr] = p
+	plr:SetAttribute("PickingClass", true)
+	Remote:FireClient(plr, "pick", set, tonumber(till))
+	-- Nobody is kept out by a screen that did not come.
+	task.delay(NO_ANSWER, function()
+		if picking[plr] ~= p or p.seen or not plr.Parent then return end
+		warn("[Loadouts] no class screen for " .. plr.Name .. ": in with the class they have")
+		local mine = classesOf(plr, set)
+		picked(plr, mine and mine.at or 1)
+	end)
+	return true
+end
+
+local function strip(plr)
 	worn[plr] = nil
 	Glacier.ClearModifiers(plr, ABILITY)
+	API.Pick(plr, nil)
+end
+
+function API.TakeOff(plr)
+	strip(plr)
+	plr:SetAttribute("ClassOn", nil)
 end
 
 function API.Wear(plr, set, index)
 	local class = API.Resolve(plr, index, set)
-	API.TakeOff(plr)
+	strip(plr)
 	worn[plr] = class.kits
+	-- (Whose classes they play with here: ClassMenu, for changing it while dead.)
+	plr:SetAttribute("ClassOn", set == "zombies" and set or "mp")
 	for key, value in pairs(class.ability and class.ability.modifiers or {}) do Glacier.SetModifier(plr, ABILITY, key, value) end
 	return class
 end
@@ -168,22 +229,48 @@ local function send(plr)
 	if mp then Remote:FireClient(plr, "classes", { mp = { list = mp.list, at = mp.at }, zombies = zombies }) end
 end
 
-local asked = setmetatable({}, { __mode = "k" })
-Remote.OnServerEvent:Connect(function(plr, op, set, a, b)
-	-- A bucket of twenty, two back a second: a class is clicked through fast.
-	local t, now = asked[plr], os.clock()
+-- A bucket of twenty, two back a second: a class is clicked through fast.
+-- (And one of its own for picking, which must not wait for that.)
+local buckets = { change = setmetatable({}, { __mode = "k" }), pick = setmetatable({}, { __mode = "k" }) }
+local function spare(plr, kind)
+	local t, now = buckets[kind][plr], os.clock()
 	if not t then
 		t = { n = 20, at = now }
-		asked[plr] = t
+		buckets[kind][plr] = t
 	end
 	t.n, t.at = math.min(20, t.n + (now - t.at) * 2), now
-	if t.n < 1 then return send(plr) end
+	if t.n < 1 then return false end
 	t.n -= 1
+	return true
+end
+
+Remote.OnServerEvent:Connect(function(plr, op, set, a, b)
+	local toPick = op == "pick" or op == "picking"
+	if not spare(plr, toPick and "pick" or "change") then
+		if not toPick then send(plr) end
+		return
+	end
 	set = set == "zombies" and set or "mp"
-	local mine = classesOf(plr, set)
-	if not mine then return end
 	local index = tonumber(a)
 	if index and not Loadouts.DEFAULTS[index] then return end
+	local mine = classesOf(plr, set)
+	if op == "picking" then
+		if a == true then
+			local p = picking[plr] or { set = set }
+			p.seen = true
+			picking[plr] = p
+			plr:SetAttribute("PickingClass", true)
+		else
+			picked(plr, nil)
+		end
+		return
+	elseif op == "pick" then
+		-- (Their save not in yet: the one they have, but in they go.)
+		if index and mine then mine.at = index end
+		if index then picked(plr, index) end
+		return
+	end
+	if not mine then return end
 	if op == "set" and index and type(b) == "table" then
 		mine.list[index] = Loadouts.CleanOne(b, index, set)
 	elseif op == "choose" and index then

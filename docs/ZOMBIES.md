@@ -27,6 +27,8 @@ the map: everyone sees the Zombies lobby in place of the main menu
     pistol you start with, its camo and three attachments, and an ability.
     What of it counts is the host's **Starting Class** rule
     (`sv_zombies_class`): all of it, as shipped.
+    As the game starts everyone picks which of the five to go in with
+    (`sv_zombies_class_time`); what is in one is only changed here.
   - **GUNSMITH:** your guns, in the lobby's own look (its font and colours
     over the moving background) and in tabs by sort -- Pistols, SMGs, Rifles,
     Shotguns, LMGs, Snipers, Launchers, Special (Q / E or LB / RB). Every gun
@@ -1442,6 +1444,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_start_points` | 500 | |
 | `sv_zombies_start_weapon` | glock,USP | if none of Loot's starting weapons (M1911) is installed: the first of these that is |
 | `sv_zombies_class` | sidearm | what of their class (docs/HUB.md) players start each life with: `pistol` (nothing: the map's own), `sidearm` (the pistol of their Zombies class, with its attachments and camo, and its ability), `all` (and the guns, blade and grenade of their multiplayer class) |
+| `sv_zombies_class_time` | 20 | seconds everyone has to pick a class as a game starts, which it does once all have (0: nobody is asked; they go in with the one they used last) |
 | `sv_zombies_late_round` | 5 | the main menu sends nobody new to a game past this round (0: always) |
 | `sv_zombies_break` | 12 | seconds between rounds |
 | `sv_zombies_max_alive` | 24 | zombies on the map at once (the engine's `sv_npc_max` caps it too) |

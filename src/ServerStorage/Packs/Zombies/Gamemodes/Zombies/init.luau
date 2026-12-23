@@ -130,6 +130,7 @@ Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each p
 Config.Define("sv_zombies_upgraded_ammo_cost", 4500, FLAG)   -- a wall buy's ammo for its gun upgraded (the wall's UpgradedAmmoCost over this)
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- with none of Loot's start installed: the first of these that is
 Config.Define("sv_zombies_class", "sidearm", FLAG)              -- what of your classes you go in with: pistol (nothing: the map's), sidearm (your starting pistol and ability), all (your multiplayer class too)
+Config.Define("sv_zombies_class_time", 20, FLAG)               -- seconds everyone has to pick a class as a game starts (it starts once all have); 0: not asked, in with the last one
 Config.Define("sv_zombies_late_round", 5, FLAG)                -- the main menu sends nobody new to a game past this round (0: always)
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
@@ -1666,6 +1667,7 @@ local function spawnPlayer(plr, keepPerks)
 		return false
 	end
 	if ShowJoinUI then ShowJoinUI:FireClient(plr, false) end
+	if m.asking then m.asking[plr] = nil end
 	if not keepPerks then m.perks[plr] = {} end
 	m.lastHurt[plr] = 0
 	task.defer(kit, plr)
@@ -1679,7 +1681,59 @@ local function respawnEveryone()
 	table.clear(m.queued)
 end
 
+-- WHICH CLASS FIRST: SELECT A CLASS on their screen (Glacier.PickClass), and
+-- in when they have (Chosen). False: nothing of theirs counts here
+-- (sv_zombies_class), or they are not asked (sv_zombies_class_time 0).
+function Zombies.Ask(plr, till)
+	if (tonumber(Config.Get("sv_zombies_class_time")) or 20) <= 0 or not Zombies.Online.OwnClass(Config.Get("sv_zombies_class")) then return false end
+	local ok, up = pcall(G.PickClass, plr, "zombies", till)
+	if not (ok and up and m) then
+		if not ok then warn("[Zombies] no class screen: " .. tostring(up)) end
+		return false
+	end
+	m.asking = m.asking or {}
+	m.asking[plr] = true
+	return true
+end
+
+-- (index nil: back to the menu, where JOIN GAME asks again. One picked while
+-- dead is for when they are next brought back.)
+function Zombies.Chosen(plr, index, set)
+	if not (m and index and set == "zombies" and m.asking and m.asking[plr]) then return end
+	m.asking[plr] = nil
+	m.chose = m.chose or {}
+	m.chose[plr] = os.clock()
+	if not alive(plr) then Zombies.GoIn(plr) end
+end
+
+-- A NEW GAME: everyone picks at once, and goes in as they do. True once all of
+-- them have, or the time is up (whoever has not goes in with their last one).
+function Zombies.PickClasses(gen)
+	local till = workspace:GetServerTimeNow() + (tonumber(Config.Get("sv_zombies_class_time")) or 20)
+	m.pickTill = till
+	for _, p in ipairs(Players:GetPlayers()) do
+		-- (Not one who has just said so, on the way in to an empty server.)
+		local just = m.chose and m.chose[p] and os.clock() - m.chose[p] < 10
+		if m.joined[p] and not alive(p) and not just then Zombies.Ask(p, till) end
+	end
+	local function anyLeft()
+		for p in pairs(m.asking or {}) do
+			if p.Parent and m.joined[p] then return true end
+		end
+		return false
+	end
+	while gen == generation and anyLeft() and workspace:GetServerTimeNow() < till do task.wait(0.1) end
+	if m then m.pickTill = nil end
+	return gen == generation
+end
+
 local function deploy(plr)
+	if not m then return end
+	if m.phase ~= "lobby" and m.phase ~= "loading" and not alive(plr) and Zombies.Ask(plr, m.pickTill) then return end
+	Zombies.GoIn(plr)
+end
+
+function Zombies.GoIn(plr)
 	if not m then return end
 	-- In the lobby everyone goes in together, once enough are ready.
 	if m.phase == "lobby" or m.phase == "loading" then
@@ -4052,6 +4106,7 @@ local function playRound(gen)
 	publish("ZombiesSpecialColour", nil)
 	publish("ZombiesSpecialTint", nil)
 	publishState()
+	if m.fresh and not Zombies.PickClasses(gen) then return false end
 	respawnEveryone()
 	for _, p in ipairs(livingPlayers()) do topUpGrenades(p) end
 	-- The soldiers' grenades too: two a round, as yours.
@@ -4663,8 +4718,10 @@ local function lobbyPhase(gen)
 	if m.mapName and Config.Get("sv_zombies_map") ~= m.mapName then
 		pcall(G.Set, "sv_zombies_map", m.mapName, true)
 	end
+	m.asking = nil
 	for _, p in ipairs(Players:GetPlayers()) do
 		if alive(p) then pcall(G.Unload, p) end
+		pcall(G.PickClass, p, nil)
 	end
 	publishState()
 	lobbyPush()
@@ -5547,6 +5604,7 @@ function Zombies.Start()
 	task.spawn(defineKinds)
 
 	track(RequestSpawn.OnServerEvent:Connect(deploy))
+	track(G.On("ClassPicked", Zombies.Chosen))
 	track(Lobby.OnServerEvent:Connect(onLobby))
 	on("PlayerJoined", function(plr)
 		-- In the lobby they see the lobby (it asks for its contents too),
@@ -5622,6 +5680,7 @@ function Zombies.Start()
 		if m.quest then m.quest:OnLeft(plr) end
 		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
 		if m.nades then m.nades[plr] = nil end
+		for _, list in ipairs({ m.asking or {}, m.chose or {} }) do list[plr] = nil end
 		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
 	end))
 

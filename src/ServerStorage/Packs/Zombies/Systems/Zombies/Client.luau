@@ -1063,8 +1063,9 @@ function Client.Start(ctx)
 	RunService.RenderStepped:Connect(function(dt)
 		local on = ReplicatedStorage:GetAttribute("ZombiesActive") == true
 		local phase0 = ReplicatedStorage:GetAttribute("ZombiesPhase")
-		-- Not over the lobby: nothing to show until the game starts.
-		gui.Enabled = on and phase0 ~= "lobby" and phase0 ~= "loading"
+		-- Not over the lobby: nothing to show until the game starts. Nor under
+		-- SELECT A CLASS.
+		gui.Enabled = on and phase0 ~= "lobby" and phase0 ~= "loading" and not G.ClassesOpen()
 		nameAt += dt
 		if nameAt > 0.2 then
 			nameAt = 0

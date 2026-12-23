@@ -8,7 +8,8 @@
 --   WAITING     until there are enough players (mp_minPlayers; one is enough
 --               in Studio and in somebody's own game): run about, nothing
 --               counts
---   COUNTDOWN   everyone put in on their side, held (mp_countdown)
+--   COUNTDOWN   everyone put in on their side, held (mp_countdown); those who
+--               have not picked a class for this match do so now (mp_pickclass)
 --   LIVE        until the score or the clock says so
 --   FINAL       the kill that won it, or the last of a round, in slow motion
 --               (Glacier.SlowMotion; sv_slowmo 0: none), before who won is said
@@ -66,6 +67,8 @@ local STEP = 0.1
 local MEND = 40                  -- health back a second, once it starts (mp_regen)
 local OVER_FOR = 12              -- seconds of who won
 local WARMUP_RESPAWN = 2
+local LAST_CALL = 1.5            -- seconds before it starts, those still picking a class go in with their last
+local TO_PICK = 4                -- and a countdown shorter than this asks nobody
 local EMPTY_FOR = 30             -- a side with nobody on it this long has lost
 
 -- What the engine is set to while a match runs, put back after.
@@ -513,9 +516,40 @@ local function shelter(plr, on)
 	if ok and puppet then puppet:SetAttribute("Sheltered", on or nil) end
 end
 
+-- WHICH CLASS FIRST (mp_pickclass): asked once a match, on the way in, and
+-- whenever somebody asks to go in from the menu. They are spawned when they
+-- say (Match:chosen), or when it starts, with the one they had.
+function Match:ask(plr)
+	if isBot(plr) or Config.Get("mp_pickclass") == false then return false end
+	local ok, up = pcall(G.PickClass, plr, "mp", self.at == "countdown" and self.till and self.till - LAST_CALL or nil)
+	if not (ok and up) then
+		if not ok then warn("[Multiplayer] no class screen: " .. tostring(up)) end
+		return false
+	end
+	self.asking[plr] = true
+	return true
+end
+
+-- The screen is up: the server's asking, or theirs while they were dead.
+local function isPicking(plr) return not isBot(plr) and plr:GetAttribute("PickingClass") == true end
+
+-- `index` nil: they went back without. Put up in the menu, that is where they
+-- are; while dead, they are due back in.
+function Match:chosen(plr, index)
+	local asked, due = self.asking[plr], self.due[plr]
+	self.due[plr] = nil
+	if index then
+		self.asking[plr] = nil
+		self.picked[plr] = true
+	end
+	if alive(plr) then return end
+	if (index and asked) or due then self:goIn(plr) end
+end
+
 function Match:spawn(plr, first)
 	if not self.on or self.pending[plr] or plr.Parent ~= Players then return false end
 	self.pending[plr] = true
+	self.asking[plr], self.due[plr] = nil, nil
 	self:assign(plr)
 	local at = self:pickSpawn(plr, first)
 	local ok, why = false, "this map has no spawns"
@@ -576,12 +610,23 @@ function Match:back(plr, seconds)
 	task.delay(seconds, function()
 		if not self.on or self.deadUntil[plr] ~= till or not self:isIn(plr) or alive(plr) then return end
 		self.deadUntil[plr] = nil
-		if self:maySpawn(plr) then self:spawn(plr) end
+		-- (In the middle of changing class: when they are done.)
+		if isPicking(plr) then
+			self.due[plr] = true
+		elseif self:maySpawn(plr) then
+			self:spawn(plr)
+		end
 	end)
 end
 
--- JOIN: out of the menu, into the match.
+-- JOIN: which class, and then out of the menu and into the match.
 function Match:deploy(plr)
+	if not self.on then return end
+	if not G.IsAlive(plr) and self:ask(plr) then return end
+	self:goIn(plr)
+end
+
+function Match:goIn(plr)
 	if not self.on then return end
 	if not self.inside[plr] then
 		self.inside[plr] = os.clock()
@@ -593,7 +638,7 @@ function Match:deploy(plr)
 	end
 	local may, why = self:maySpawn(plr)
 	if may then
-		self:spawn(plr)
+		self:spawn(plr, self.at == "countdown")
 	else
 		self.showJoin:FireClient(plr, false)
 		if why then self:tellEvent(plr, "say", "STAND BY", why) end
@@ -630,11 +675,28 @@ function Match:kickoff(seconds)
 	for _, plr in ipairs(self:everyone()) do
 		task.spawn(function()
 			self.deadUntil[plr] = nil
+			-- (Someone who has not picked for this match, or is at it now.)
+			if seconds >= TO_PICK and (not self.picked[plr] or isPicking(plr)) and self:ask(plr) then
+				if alive(plr) then pcall(G.Unload, plr) end
+				return
+			end
 			self:spawn(plr, true)
 		end)
 		task.wait()
 	end
-	while self.on and self.till and now() < self.till do task.wait(0.05) end
+	local called = false
+	while self.on and self.till and now() < self.till do
+		if not called and now() >= self.till - LAST_CALL then
+			called = true
+			for _, plr in ipairs(self:players()) do
+				if not alive(plr) then task.spawn(function() self:spawn(plr, true) end) end
+			end
+		end
+		task.wait(0.05)
+	end
+	-- (All of them on their feet before anyone counts who is.)
+	local late = now() + 2
+	while self.on and next(self.pending) and now() < late do task.wait(0.05) end
 	if not self.on then return false end
 	return true
 end
@@ -732,7 +794,7 @@ end
 
 function Match:onLeft(plr)
 	if self.hooks.left then pcall(self.hooks.left, self, plr) end
-	for _, list in ipairs({ self.inside, self.side, self.kills, self.deadUntil, self.pending, self.lastHurt, self.hurt, self.shieldUntil }) do
+	for _, list in ipairs({ self.inside, self.side, self.kills, self.deadUntil, self.pending, self.lastHurt, self.hurt, self.shieldUntil, self.asking, self.due, self.picked }) do
 		list[plr] = nil
 	end
 	for _, list in pairs(self.hurt) do list[plr] = nil end
@@ -883,6 +945,8 @@ function Match:playOut()
 end
 
 function Match:finish(winner, why)
+	-- (A class picked from here on is for the next match; the rest pick again.)
+	self.picked = {}
 	self:set("Why", why)
 	local someone = typeof(winner) == "Instance" or (isBot(winner))
 	if someone then
@@ -944,7 +1008,7 @@ function Match:run()
 		self:set("Why", nil)
 		self:phase("waiting")
 		for _, plr in ipairs(self:everyone()) do
-			if not alive(plr) then task.spawn(function() self:spawn(plr) end) end
+			if not alive(plr) then task.spawn(function() if not self:ask(plr) then self:spawn(plr) end end) end
 		end
 		local ready, short = self:enough()
 		while self.on and not ready do
@@ -997,6 +1061,7 @@ function Core.Mode(id, hooks)
 			event = G.EnsureRemote("MultiplayerEvent", "RemoteEvent"),
 			showJoin = G.Remote("ShowJoinUI"),
 			inside = {}, side = {}, kills = {}, deadUntil = {}, pending = {}, hurt = {}, lastHurt = {}, shieldUntil = {},
+			asking = {}, due = {}, picked = {},      -- (Match:ask)
 			score = { CT = 0, T = 0 }, spots = {}, limit = def.score, minutes = def.time, respawn = def.respawn,
 			team = {},
 		}, Match)
@@ -1067,6 +1132,9 @@ function Core.Mode(id, hooks)
 		end)
 		hear("PlayerKilled", Match.onKilled)
 		hear("Damaged", Match.onDamaged)
+		hear("ClassPicked", function(match, plr, index, set)
+			if set == "mp" then match:chosen(plr, index) end
+		end)
 		hear("MapChanged", function(match)
 			-- Someone else changed the map: the match starts over on it.
 			if match.loading then return end
@@ -1120,7 +1188,7 @@ function Core.Mode(id, hooks)
 				n = (n + 1) % 10
 				if n == 0 and (mine.at == "waiting" or (mine.at == "live" and not def.rounds)) then
 					for _, plr in ipairs(mine:everyone()) do
-						if not mine.deadUntil[plr] and not mine.pending[plr] and not alive(plr) then mine:back(plr, 1) end
+						if not mine.deadUntil[plr] and not mine.pending[plr] and not mine.asking[plr] and not mine.due[plr] and not alive(plr) then mine:back(plr, 1) end
 					end
 				end
 			end

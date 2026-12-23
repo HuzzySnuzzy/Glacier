@@ -1152,6 +1152,14 @@ end
 --                              it as it has it (KittedGun). Returns it.
 --   TakeOffClass(plr)          and off again. A mode does it as it stops.
 --   ClassAbility(plr, set)     the ability they go in with, or nil
+--   PickClass(plr, set, till)  SELECT A CLASS on their screen: ask before you
+--                              let somebody in, and spawn them when
+--                              Glacier.On("ClassPicked") says which (or nil:
+--                              they went back). till: workspace's server time
+--                              when you put them in all the same, counted down
+--                              there. Giving them a class takes it down, as
+--                              PickClass(plr, nil) does. False: there is no
+--                              such screen here.
 -- set: "mp" (when left out) or "zombies", which has five of its own.
 function Glacier.GiveClass(plr, opts)
 	requireServer("GiveClass")
@@ -1181,6 +1189,12 @@ function Glacier.ClassAbility(plr, set)
 	requireServer("ClassAbility")
 	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
 	return api and api.Ability(plr, set) or nil
+end
+
+function Glacier.PickClass(plr, set, till)
+	requireServer("PickClass")
+	local api = resolve("LoadoutServer", true) or (set and Glacier.Await("Loadouts", 10))
+	return api ~= nil and api.Pick(plr, set, till)
 end
 
 -- What a class can be made of here, by part: { primary = { "ak47", ... },
@@ -2344,6 +2358,20 @@ local SIGNALS = {
 	MapCleaned = { vm = "server", get = function()
 		local e = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("MapCleaned")
 		return e and e.Event or nil
+	end },
+
+	-- (plr, index, set) when somebody picks the class they go in with on the
+	-- screen Glacier.PickClass puts up, or they did themselves while dead;
+	-- index nil: they went back without. (LoadoutServer.)
+	ClassPicked = { vm = "server", get = function()
+		local remotes = ReplicatedStorage:WaitForChild("GlacierRemotes")
+		local e = remotes:FindFirstChild("ClassPicked")
+		if not e then
+			e = Instance.new("BindableEvent")
+			e.Name = "ClassPicked"
+			e.Parent = remotes
+		end
+		return e.Event
 	end },
 
 	ActionPressed = { vm = "client", get = function()

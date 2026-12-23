@@ -12,6 +12,12 @@
 -- In Zombies it is five of their own: the pistol you start with, its camo and
 -- attachments, and an ability.
 --
+-- SELECT A CLASS is the same five on the way into a game (Glacier.PickClass,
+-- on the server): pick one, with A (Cross) or a click, and in you go with it.
+-- X (Square), a right click or E opens the one the cursor is on to change it
+-- first -- in multiplayer; Zombies' are changed in its lobby. Dead, the same
+-- button puts it up, and you are not brought back until you have picked.
+--
 --   Glacier.OpenClasses(theme)   theme.look: "glacier" (multiplayer's) or
 --                                "zombies" (Zombies' classes, and colours)
 --   Glacier.ClassesOpen()        so the menu under it can hide its own lines
@@ -23,6 +29,8 @@
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService        = game:GetService("RunService")
+local UserInputService  = game:GetService("UserInputService")
 
 local Modules      = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config       = require(Modules:WaitForChild("Config"))
@@ -36,6 +44,9 @@ local MenuScreen   = require(Modules:WaitForChild("MenuScreen"))
 local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
 local GunsmithMenu = require(script.Parent:WaitForChild("GunsmithMenu"))
+local Gamepad      = require(script.Parent:WaitForChild("Gamepad"))
+local Input        = require(script.Parent:WaitForChild("Input"))
+local State        = require(script.Parent:WaitForChild("State"))
 
 local ClassMenu = {}
 ClassMenu.Changed = Instance.new("BindableEvent")   -- your classes, or the one chosen
@@ -49,6 +60,13 @@ local screen = nil
 local theme = nil
 local set = "mp"                   -- whose classes are up
 local shown = 1                    -- and which of the five
+
+-- SELECT A CLASS is up: { set, till = when they go in regardless, asked = the
+-- server put it up, menu = the engine's menu is under it, at = since when,
+-- dead = they have been, done = when they picked }.
+local picking = nil
+local LINGER = 2                   -- seconds it stays once picked, for the spawn
+local OWNER = "GlacierClasses"
 
 local GAP = 10
 local BELOW = 190                  -- what is said of a thing, under those to pick from
@@ -295,10 +313,93 @@ local function abilityBox(page, r, x, y, w, h)
 		press = function() screen:Open("ability") end }))
 end
 
+-- What is in the class looked at, from `x0` to the right edge, `high` in all.
+local function contents(page, x0, high)
+	local r = ClassMenu.Resolved(shown)
+	local w = page.w - x0
+	local gw = math.floor((w - GAP) / 2)
+	if set == "zombies" then
+		local small = 104
+		local top = math.min(high - small - 6, 460)
+		gunBoxes(page, r, "secondary", x0, 0, gw, top, small)
+		abilityBox(page, r, x0 + gw + GAP, 0, gw, top + small + 6)
+		return
+	end
+	local small = 88
+	local low = math.floor((high - small) * 0.36)
+	local top = high - small - low - 6 - GAP
+	gunBoxes(page, r, "primary", x0, 0, gw, top, small)
+	gunBoxes(page, r, "secondary", x0 + gw + GAP, 0, gw, top, small)
+	local y = top + small + 6 + GAP
+	local bw = math.floor((w - GAP * 2) / 3)
+	for n, part in ipairs({ "melee", "grenade" }) do
+		local class = r[part]
+		page:Box({ id = part, x = x0 + (n - 1) * (bw + GAP), y = y, w = bw, h = low, head = partName(part), size = 22, text = upper(nameOf(class)),
+			model = class and dressed(class) or nil, glyph = class and "" or "+", disabled = #available()[part] == 0, why = "There is nothing for it here",
+			desc = ("Pick another %s."):format(part == "melee" and "blade" or "grenade"),
+			press = function() screen:Open("item", { part = part }) end })
+	end
+	abilityBox(page, r, x0 + 2 * (bw + GAP), y, bw, low)
+end
+
+-- In with class `i`.
+local function goIn(i)
+	if not picking or picking.done then return end
+	mine[set].at = i
+	send("pick", set, i)
+	picking.done = os.clock()
+	-- (Dead and not due yet: back to watching. Else until they are in.)
+	if picking.asked then screen:Refresh() else ClassMenu.Close() end
+	ClassMenu.Changed:Fire()
+end
+
+pages.pick = function(page)
+	page.title, page.accent = "SELECT A CLASS", MenuScreen.Accent(theme and theme.look or "glacier")
+	page.subtitle = set == "zombies" and "ZOMBIES" or "MULTIPLAYER"
+	page.backdrop = "world"
+	local mayEdit = set ~= "zombies"
+	page.keys = { pick = "go in", alt = mayEdit and "edit" or nil }
+	page.heading = picking and (picking.menu or not picking.asked) and "<  BACK" or nil
+	local all, lw, high = mine[set], 320, 72
+	for i, class in ipairs(all.list) do
+		local function look()
+			if shown == i then return end
+			shown = i
+			screen:Refresh()
+		end
+		page:Box({ id = "class" .. i, group = "classes", current = i == shown, plain = true, x = 0, y = (i - 1) * (high + 8), w = lw, h = high, size = 30,
+			text = ("%d   %s"):format(i, upper(class.name)), note = i == all.at and "LAST USED" or nil, picked = picking ~= nil and picking.done ~= nil and i == all.at,
+			desc = mayEdit and "Go in with it, or change what is in it first." or "Go in with it.",
+			show = look, hover = look, press = function() goIn(i) end,
+			alt = mayEdit and function()
+				shown = i
+				screen:Open("main")
+				screen:Focus("primary")
+			end or nil })
+	end
+	local x0, foot = lw + 28, mayEdit and 56 or 0
+	local first = #page.items + 1
+	contents(page, x0, page.h - foot)
+	for n = first, #page.items do
+		local item = page.items[n]
+		item.still = true
+		if item.glyph == "+" then item.glyph = "" end      -- (nothing to add from here)
+	end
+	-- (For a finger, and to be seen: nothing else says it can be done. Beside
+	-- the classes, not under them: on the way down there, others go by.)
+	if mayEdit then
+		page:Box({ id = "edit", plain = true, x = x0, y = page.h - 46, w = 300, h = 46, size = 22, text = "EDIT THIS CLASS", desc = "Change what is in it, then go in.",
+			press = function()
+				screen:Open("main")
+				screen:Focus("primary")
+			end })
+	end
+end
+
 pages.main = function(page)
 	page.title, page.accent = "CREATE A CLASS", MenuScreen.Accent(theme and theme.look or "glacier")
 	page.subtitle = set == "zombies" and "ZOMBIES" or "MULTIPLAYER"
-	page.backdrop, page.heading = "world", "<  BACK"
+	page.backdrop, page.heading = "world", picking and "BACK" or "<  BACK"
 	local all = mine[set]
 	local lw = 250
 
@@ -318,45 +419,29 @@ pages.main = function(page)
 			end })
 	end
 	local y = Loadouts.COUNT * 52 + 12
-	page:Box({ id = "use", plain = true, x = 0, y = y, w = lw, h = 46, size = 22, text = shown == all.at and "IN USE" or "USE THIS CLASS", picked = shown ~= all.at,
-		disabled = shown == all.at, why = "It is the one you go in with", desc = shown == all.at and "This is the class you go in with." or "Go in with this one, from your next spawn.",
-		press = function()
-			ClassMenu.Choose(shown, set)
-			screen:Refresh()
-		end })
+	if picking then
+		page:Box({ id = "use", plain = true, x = 0, y = y, w = lw, h = 46, size = 22, text = "GO IN WITH IT", picked = true, desc = "Into the game, with this class.",
+			press = function() goIn(shown) end })
+	else
+		page:Box({ id = "use", plain = true, x = 0, y = y, w = lw, h = 46, size = 22, text = shown == all.at and "IN USE" or "USE THIS CLASS", picked = shown ~= all.at,
+			disabled = shown == all.at, why = "It is the one you go in with", desc = shown == all.at and "This is the class you go in with." or "Go in with this one, from your next spawn.",
+			press = function()
+				ClassMenu.Choose(shown, set)
+				screen:Refresh()
+			end })
+	end
 	page:Box({ id = "name", plain = true, x = 0, y = y + 52, w = lw, h = 46, size = 22, text = "NAME", note = upper(classAt(shown).name), desc = "What you call it.",
 		press = function() screen:Open("name") end })
 
-	-- What is in it.
-	local r = ClassMenu.Resolved(shown)
-	local x0 = lw + 28
-	local w = page.w - x0
-	local gw = math.floor((w - GAP) / 2)
-	if set == "zombies" then
-		local small = 104
-		local high = math.min(page.h - small - 6, 460)
-		gunBoxes(page, r, "secondary", x0, 0, gw, high, small)
-		abilityBox(page, r, x0 + gw + GAP, 0, gw, high + small + 6)
-	else
-		local small = 88
-		local low = math.floor((page.h - small) * 0.36)
-		local high = page.h - small - low - 6 - GAP
-		gunBoxes(page, r, "primary", x0, 0, gw, high, small)
-		gunBoxes(page, r, "secondary", x0 + gw + GAP, 0, gw, high, small)
-		local top = high + small + 6 + GAP
-		local bw = math.floor((w - GAP * 2) / 3)
-		for n, part in ipairs({ "melee", "grenade" }) do
-			local class = r[part]
-			page:Box({ id = part, x = x0 + (n - 1) * (bw + GAP), y = top, w = bw, h = low, head = partName(part), size = 22, text = upper(nameOf(class)),
-				model = class and dressed(class) or nil, glyph = class and "" or "+", disabled = #available()[part] == 0, why = "There is nothing for it here",
-				desc = ("Pick another %s."):format(part == "melee" and "blade" or "grenade"),
-				press = function() screen:Open("item", { part = part }) end })
-		end
-		abilityBox(page, r, x0 + 2 * (bw + GAP), top, bw, low)
-	end
+	contents(page, lw + 28, page.h)
 
-	-- Back is first back to the list of classes.
+	-- Back is first back to the list of classes; or to picking one.
 	page.goBack = function()
+		if picking then
+			screen:Back()
+			screen:Focus("class" .. shown)
+			return true
+		end
 		local at = screen.items[screen.cursor]
 		if at and at.group ~= "classes" then return screen:Focus("class" .. shown) end
 		return false
@@ -561,19 +646,116 @@ end
 
 function ClassMenu.IsOpen() return screen ~= nil and screen.showing end
 
+-- Whether SELECT A CLASS is what is up.
+function ClassMenu.Picking() return picking ~= nil end
+
 function ClassMenu.Close()
-	if screen then screen:Hide() end
+	if not screen then return end
+	local was = picking
+	picking, State.pickingClass = nil, false
+	screen:Hide()
+	pcall(Input.SetModal, OWNER, false)
+	if was then
+		if not was.done then send("picking", was.set, false) end
+		ClassMenu.Changed:Fire()
+	end
+end
+
+local function up(name)
+	send("get")
+	if smithRemote then smithRemote:FireServer("presets") end
+	screen:Corner("")
+	screen:Show(name)
+	screen:Focus("class" .. shown)
+	pcall(Input.SetModal, OWNER, true)
 end
 
 function ClassMenu.Open(with)
-	if with == false then return ClassMenu.Close() end
+	if with == false then
+		-- (What it was over has gone. SELECT A CLASS is over the game.)
+		if not picking then ClassMenu.Close() end
+		return
+	end
+	if picking then ClassMenu.Close() end
 	theme = type(with) == "table" and with or { look = "glacier" }
 	set = theme.look == "zombies" and "zombies" or "mp"
 	shown = mine[set].at
-	send("get")
-	if smithRemote then smithRemote:FireServer("presets") end
-	screen:Show("main")
-	screen:Focus("class" .. shown)
+	up("main")
+end
+
+local menu = nil      -- the engine's (PlayerGui.menu)
+
+-- `asked`: the server is waiting for it. `till`: until when.
+function ClassMenu.Pick(of, till, asked)
+	send("picking", of, true)
+	if picking and picking.set == of and not picking.done then
+		picking.till, picking.asked = till, picking.asked or asked
+		return
+	end
+	picking = { set = of, till = till, asked = asked, menu = menu ~= nil and menu.Enabled, at = os.clock(), dead = not G.IsAlive(plr) }
+	theme, set = { look = of == "zombies" and "zombies" or "glacier" }, of
+	shown = mine[set].at
+	State.pickingClass = true
+	up("pick")
+	ClassMenu.Changed:Fire()
+end
+
+local function loading()
+	local gui = plr.PlayerGui:FindFirstChild("GlacierMapLoading")
+	return gui ~= nil and gui.Enabled
+end
+
+-- Every frame it is up.
+local function step()
+	if not picking then return end
+	local t = os.clock()
+	if G.IsAlive(plr) then
+		-- (Put back in, as a round starts. The body of before does not count.)
+		if picking.dead then return ClassMenu.Close() end
+	else
+		picking.dead = true
+	end
+	if picking.done and t - picking.done > LINGER then return ClassMenu.Close() end
+	local left = picking.till and picking.till - workspace:GetServerTimeNow()
+	screen:Corner(picking.done and "GOING IN" or left and left < 100 and ("STARTS IN %d"):format(math.max(math.ceil(left), 0)) or "")
+end
+
+-- DEAD: the same button puts it up, and says so.
+local function prompt(playerGui)
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder, gui.Enabled = "GlacierClassPrompt", false, true, 7, false
+	local button = Instance.new("TextButton")
+	button.AnchorPoint, button.Position, button.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.66, 58), UDim2.fromOffset(320, 30)
+	button.BackgroundTransparency, button.AutoButtonColor, button.Selectable = 1, false, false
+	button.Font, button.TextSize, button.TextColor3 = Enum.Font.Oswald, 21, Color3.fromRGB(214, 214, 214)
+	button.TextStrokeTransparency, button.Text = 0.6, ""
+	button.Parent = gui
+	gui.Parent = playerGui
+
+	local function may()
+		return plr:GetAttribute("ClassOn") ~= nil and not G.IsAlive(plr) and not screen.showing and not Input.IsModal() and not loading()
+	end
+	local function open()
+		-- (After this press has been dealt with: on that screen the button is "edit".)
+		task.defer(function()
+			if may() then ClassMenu.Pick(plr:GetAttribute("ClassOn")) end
+		end)
+	end
+	button.Activated:Connect(open)
+	UserInputService.InputBegan:Connect(function(input, taken)
+		if not taken and (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX) and may() then open() end
+	end)
+	local last = 0
+	RunService.Heartbeat:Connect(function()
+		if os.clock() - last < 0.15 then return end
+		last = os.clock()
+		local on = may()
+		if gui.Enabled ~= on then gui.Enabled = on end
+		if not on then return end
+		local touch = UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+		local key = touch and "" or (Input.UsingPad() and Gamepad.ButtonName("buttonx") or "E") .. "   "
+		button.Text = key .. "CHANGE CLASS"
+	end)
 end
 
 local function alike(a, b)
@@ -587,8 +769,15 @@ function ClassMenu.Init()
 	local playerGui = plr:WaitForChild("PlayerGui")
 	screen = MenuScreen.new({
 		-- Over the menus (49), under the gunsmith (60).
-		name = "GlacierClassMenu", order = 52, pages = pages, onBack = ClassMenu.Close,
+		name = "GlacierClassMenu", order = 52, pages = pages, step = step,
+		onBack = function()
+			-- (Between matches there is nothing behind it to go back to.)
+			if picking and picking.asked and not picking.menu then return screen:Say("Pick a class to go in") end
+			ClassMenu.Close()
+		end,
 		covered = function()
+			-- (Nothing is picked by the press that brought it up, nor twice.)
+			if picking and (picking.done or os.clock() - picking.at < 0.25 or loading()) then return true end
 			local ok, smith = pcall(G.GunsmithOpen)
 			return (ok and smith) or G.SettingsOpen()
 		end,
@@ -598,18 +787,37 @@ function ClassMenu.Init()
 	opener.Parent = screen.gui
 	opener.Event:Connect(ClassMenu.Open)
 
-	-- It goes when the menu it is over goes.
-	local menu = playerGui:WaitForChild("menu")
+	-- It goes when the menu it is over goes: but not one still to be picked
+	-- from, which is over the game then. And the menu put up over that one is
+	-- what they want instead.
+	menu = playerGui:WaitForChild("menu")
 	menu:GetPropertyChangedSignal("Enabled"):Connect(function()
-		if not menu.Enabled then ClassMenu.Close() end
+		if menu.Enabled then
+			if picking and not picking.menu then ClassMenu.Close() end
+		elseif picking and picking.asked and not picking.done and not G.IsAlive(plr) then
+			picking.menu = false
+			screen:Refresh()
+		else
+			ClassMenu.Close()
+		end
 	end)
+	prompt(playerGui)
 	Config.OnChange("sv_class_banned", function() stock = nil end)
 
 	task.spawn(function()
 		local remotes = ReplicatedStorage:WaitForChild("GlacierRemotes")
 		remote = remotes:WaitForChild("GlacierClasses", 60)
 		if not remote then return end
-		remote.OnClientEvent:Connect(function(what, got)
+		remote.OnClientEvent:Connect(function(what, got, till)
+			if what == "pick" then
+				if got == "mp" or got == "zombies" then
+					ClassMenu.Pick(got, till, true)
+				elseif picking then
+					picking.done = picking.done or os.clock()      -- (it knows)
+					ClassMenu.Close()
+				end
+				return
+			end
 			if what ~= "classes" or type(got) ~= "table" then return end
 			local fresh = { mp = Loadouts.Clean(got.mp), zombies = Loadouts.Clean(got.zombies, "zombies") }
 			-- (An echo of a change of ours changes nothing on the screen.)

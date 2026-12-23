@@ -33,6 +33,7 @@ local MenuScreen = require(Modules:WaitForChild("MenuScreen"))
 local MenuMusic  = require(Modules:WaitForChild("MenuMusic"))
 local HubLogic   = require(Modules:WaitForChild("HubLogic"))
 local ClassMenu  = require(script.Parent:WaitForChild("ClassMenu"))
+local Gamepad    = require(script.Parent:WaitForChild("Gamepad"))
 
 local FrontMenu = {}
 
@@ -87,6 +88,8 @@ end
 
 -- The picture and the songs, or the game behind it all.
 local function artShown()
+	-- (SELECT A CLASS is over the game itself.)
+	if ClassMenu.Picking() then return false end
 	if not hub then return ReplicatedStorage:GetAttribute("GlacierRole") == "hub" end
 	return hub.offered and not hub.match and not alive()
 end
@@ -115,11 +118,13 @@ local function addClassLines(page, look)
 	local at = ClassMenu.Chosen(set)
 	local class = list[at]
 	if not class then return end
+	-- (Zombies' are changed in its lobby, not in the middle of a game.)
+	local mayEdit = set ~= "zombies"
 	page:Add({
 		text = "CLASS", value = upper(class.name), card = ClassMenu.CardFor(at, set),
-		desc = "The class you go in with next. Pick it to change what is in it.",
+		desc = mayEdit and "The class you go in with next. Pick it to change what is in it." or "The class you go in with next. What is in it is changed in the lobby.",
 		step = function(by) ClassMenu.Choose((at - 1 + by) % #list + 1, set) end,
-		press = function() ClassMenu.Open(themeFor(look)) end,
+		press = mayEdit and function() ClassMenu.Open(themeFor(look)) end or nil,
 	})
 end
 
@@ -169,7 +174,7 @@ pages.main = function(page)
 		elseif alive() then
 			page:Add({ text = "RESUME", desc = "Back into the game.", press = resume })
 		else
-			page:Add({ text = "DEPLOY", desc = "Into the game.", press = resume, card = match.game == "mp" and ClassMenu.CardFor(ClassMenu.Chosen()) or nil })
+			page:Add({ text = "DEPLOY", desc = "Pick a class, and into the game.", press = resume, card = match.game == "mp" and ClassMenu.CardFor(ClassMenu.Chosen()) or nil })
 		end
 		addClassLines(page, match.game == "zm" and "zombies" or "glacier")
 	else
@@ -577,6 +582,7 @@ function FrontMenu.Init()
 		end,
 	})
 	menuGui:SetAttribute("Front", true)
+	MenuScreen.NameOf = Gamepad.ButtonName
 	ClassMenu.Init()
 	ClassMenu.Changed.Event:Connect(refresh)
 

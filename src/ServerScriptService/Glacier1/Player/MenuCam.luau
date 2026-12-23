@@ -22,6 +22,9 @@
 --   5. a spawn point;
 --   6. nothing: the camera stays where it is and turns slowly on the spot.
 --
+-- SELECT A CLASS (Player/ClassMenu), with no menu under it, has the same shot
+-- behind it.
+--
 -- HOW FAR OUT: as far as the place allows. Twice a second it measures the
 -- room round what it circles -- a ring of sweeps out to the walls, and one
 -- up to the ceiling -- and goes round most of the way to the walls, up to
@@ -95,7 +98,7 @@ end
 
 local function menuOpen()
 	local menu = findMenu()
-	return menu ~= nil and menu.Enabled
+	return (menu ~= nil and menu.Enabled) or State.pickingClass
 end
 
 local function blurAmount()

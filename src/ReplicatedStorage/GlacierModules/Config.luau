@@ -1115,6 +1115,7 @@ Define("mp_scorelimit", 0, FCVAR.REPLICATED)           -- what wins it (rounds, 
 Define("mp_timelimit", -1, FCVAR.REPLICATED)           -- minutes (a round's, in rounds); 0: no clock, -1: the mode's own
 Define("mp_respawndelay", -1, FCVAR.REPLICATED)        -- seconds dead before you are back; -1: the mode's own
 Define("mp_countdown", 8, FCVAR.REPLICATED)            -- seconds held at the spawn before it starts
+Define("mp_pickclass", true, FCVAR.REPLICATED)         -- SELECT A CLASS on the way into a match; 0: in with the last one
 Define("mp_spawnshield", 1.5, FCVAR.REPLICATED)        -- seconds nothing hurts you after spawning, or until you fire
 Define("mp_regen", 5, FCVAR.REPLICATED)                -- seconds unhurt before health comes back; 0: it does not
 Define("mp_hardpoint_time", 60, FCVAR.REPLICATED)      -- seconds before the hardpoint moves

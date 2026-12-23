@@ -58,6 +58,10 @@
 --       group, current, skip    BoxNav's
 --       press, desc, disabled, why     as a line's
 --       show = function() end   the cursor came to it by keys (not a mouse)
+--       hover = function() end  or a mouse did; a finger's first touch
+--       alt = function() end    the other thing to do with it: Square (X on
+--                               an Xbox pad), a right click, or E
+--       still                   only to be looked at: nothing lands on it
 --       facts = function() end  what is said of it below the board, given
 --                               page.below (its height): { title, words,
 --                               bars = WeaponBars.Compare(..), model, side =
@@ -65,6 +69,9 @@
 --   })
 --   page.start                  the box it opens on
 --   page.goBack                 function: true if it dealt with Back itself
+--   page.keys                   { pick = "go in", alt = "edit" }: what the
+--                               buttons do here, said along the bottom
+--   screen:Corner(text)         a word in the top right of a board
 --
 -- Arrows, the D-pad or the stick choose; Enter, A or a click picks; Left and
 -- Right step a value; Backspace or B goes back. It moves its own cursor:
@@ -92,6 +99,11 @@ MenuScreen.ORANGE = Color3.fromRGB(255, 146, 38)
 MenuScreen.ICE = Color3.fromRGB(120, 210, 255)
 MenuScreen.GOOD = Color3.fromRGB(70, 232, 112)
 MenuScreen.FONT = "rbxasset://fonts/families/Oswald.json"
+
+-- What a button is called on the pad in their hands: Cross and Square on a
+-- PlayStation one (Player/FrontMenu gives it Gamepad.ButtonName).
+local XBOX = { buttona = "A", buttonb = "B", buttonx = "X" }
+MenuScreen.NameOf = function(button) return XBOX[button] or button end
 
 -- The accent that goes with a backdrop's light.
 function MenuScreen.Accent(look)
@@ -310,6 +322,10 @@ function MenuScreen.new(opts)
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 60, 1, -28), Size = UDim2.fromOffset(800, 22),
 		Text = "", TextSize = 16, TextColor3 = DIM,
 	})
+	self.corner = text(root, {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 44), Size = UDim2.fromOffset(420, 36), Text = "", TextSize = 30,
+		TextXAlignment = Enum.TextXAlignment.Right, Visible = false,
+	}, true)
 	self.notice = text(root, {
 		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(900, 28),
 		Text = "", TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center,
@@ -577,6 +593,7 @@ end
 function MenuScreen:dress(board)
 	self.list.Visible, self.board.Visible = not board, board
 	for _, rail in ipairs(self.rails) do rail.Visible = board end
+	self.corner.Visible = board
 	if self.boarded == board then return end
 	self.boarded = board
 	self.title.Position, self.title.TextSize = UDim2.fromOffset(60, board and 24 or 52), board and 56 or 82
@@ -675,6 +692,13 @@ function MenuScreen:buildBox(i, item)
 	return row
 end
 
+-- A word in the top right of a board: how long there is.
+function MenuScreen:Corner(words)
+	words = tostring(words or "")
+	if self.corner.Text ~= words then self.corner.Text = words end
+	self.corner.TextColor3 = self.accent
+end
+
 local function byTouch() return UserInputService:GetLastInputType() == Enum.UserInputType.Touch end
 
 function MenuScreen:buildBoard(fresh)
@@ -683,17 +707,31 @@ function MenuScreen:buildBoard(fresh)
 		bottom = math.max(bottom, item.y + item.h)
 		local row = self:buildBox(i, item)
 		self.rows[i] = row
+		if item.still then
+			row.button.Active, item.skip = false, true
+			continue
+		end
+		-- (`hover` last: it may build the page again.)
+		local function onto()
+			self:setCursor(i)
+			if item.hover then item.hover() end
+		end
 		row.button.MouseEnter:Connect(function()
-			if os.clock() - self.movedAt > 0.25 and not byTouch() and self:Live() then self:setCursor(i) end
+			if os.clock() - self.movedAt > 0.25 and not byTouch() and self:Live() then onto() end
 		end)
 		row.button.Activated:Connect(function()
 			if not self:Live() then return end
 			-- A finger does not hover: the first touch says what it is. (It
 			-- does "enter", though.)
-			if byTouch() and item.facts and self.cursor ~= i then return self:setCursor(i) end
+			if byTouch() and (item.facts or item.hover) and self.cursor ~= i then return onto() end
 			self.cursor = i
 			self:paint()
 			self:press(i)
+		end)
+		row.button.MouseButton2Click:Connect(function()
+			if not (self:Live() and item.alt) then return end
+			self:setCursor(i)
+			self:act("alt")
 		end)
 	end
 	self.board.CanvasSize = UDim2.fromOffset(0, bottom + PAD * 2)
@@ -1040,14 +1078,30 @@ function MenuScreen:step(dt)
 	if self.slow > 0.25 then
 		self.slow = 0
 		local pad = string.find(UserInputService:GetLastInputType().Name, "Gamepad") ~= nil
-		self.hints.Text = self.boarded and (pad and "A  select        B  back        D-pad or stick  choose" or "Arrows  choose        Enter  select        Backspace  back")
-			or pad and "A  select        B  back        D-pad  choose / change"
-			or "Arrows  choose        Enter  select        Backspace  back        Left / Right  change"
+		self.hints.Text = self:hintLine(pad)
 	end
 	if self:Live() then
 		local sel = GuiService.SelectedObject
 		if sel ~= nil and sel:IsDescendantOf(self.gui) then GuiService.SelectedObject = nil end
 	end
+end
+
+-- What the buttons do, along the bottom.
+function MenuScreen:hintLine(pad)
+	local keys = self.page and self.page.keys or {}
+	local pick, out = keys.pick or "select", nil
+	if pad then
+		out = { MenuScreen.NameOf("buttona") .. "  " .. pick }
+		if keys.alt then table.insert(out, MenuScreen.NameOf("buttonx") .. "  " .. keys.alt) end
+		table.insert(out, MenuScreen.NameOf("buttonb") .. "  back")
+		table.insert(out, self.boarded and "D-pad or stick  choose" or "D-pad  choose / change")
+	else
+		out = { "Arrows  choose", (keys.pick and "Left click or Enter  " or "Enter  ") .. pick }
+		if keys.alt then table.insert(out, "Right click or E  " .. keys.alt) end
+		table.insert(out, "Backspace  back")
+		if not self.boarded then table.insert(out, "Left / Right  change") end
+	end
+	return table.concat(out, "        ")
 end
 
 --=====================================================================
@@ -1058,6 +1112,7 @@ local KEYS = {
 	[Enum.KeyCode.Up] = "up", [Enum.KeyCode.DPadUp] = "up", [Enum.KeyCode.Down] = "down", [Enum.KeyCode.DPadDown] = "down",
 	[Enum.KeyCode.Return] = "pick", [Enum.KeyCode.KeypadEnter] = "pick", [Enum.KeyCode.Space] = "pick", [Enum.KeyCode.ButtonA] = "pick",
 	[Enum.KeyCode.Backspace] = "back", [Enum.KeyCode.ButtonB] = "back",
+	[Enum.KeyCode.E] = "alt", [Enum.KeyCode.ButtonX] = "alt",
 	[Enum.KeyCode.Left] = "left", [Enum.KeyCode.DPadLeft] = "left", [Enum.KeyCode.Right] = "right", [Enum.KeyCode.DPadRight] = "right",
 }
 
@@ -1067,6 +1122,10 @@ function MenuScreen:act(what)
 		return
 	end
 	local item = self.items[self.cursor]
+	if what == "alt" then
+		if item and item.alt and not item.disabled then item.alt() end
+		return
+	end
 	if self.page and self.page.board and what ~= "pick" then
 		if what == "back" then
 			if not (self.page.goBack and self.page.goBack()) then self:Back() end

@@ -113,11 +113,33 @@ still be found, bought or given. A class keeps what you picked even where a
 server does not have it: there you get the closest it has.
 
 - **Multiplayer:** the class you have chosen at every spawn. Change it from
-  the menu whenever you like; it is yours from the next spawn.
+  the menu whenever you like, or while you are dead; it is yours from the
+  next spawn.
 - **Zombies:** at the start of each life, what `sv_zombies_class` allows
   (the lobby's **Starting Class**): `sidearm` (**Your pistol**), your Zombies
   class; `all` (**Whole class**), the guns, blade and grenade of your
   multiplayer class with it; `pistol` (**Map's pistol**), none of it.
+
+### Select a class
+
+On the way into a game the same five come up, with what is in the one you are
+on beside them. Pick one, and in you go with it.
+
+| | PlayStation | Xbox | Mouse and keys | Touch |
+|---|---|---|---|---|
+| Go in with it | Cross | A | left click, Enter | touch it twice |
+| Change what is in it first | Square | X | right click, E | EDIT THIS CLASS |
+
+- **Multiplayer:** when you join a match, and as each new match starts. The
+  others can begin without you: whoever has not picked goes in with the one
+  they used last as the countdown ends. Rounds and respawns do not ask again.
+  Dead, Square (or E) is **CHANGE CLASS**: you are not brought back until you
+  have picked, and no sooner than you would have been.
+  `mp_pickclass 0`: nobody is asked.
+- **Zombies:** as a game starts, and when you join one. The first round waits
+  until everyone has picked, or `sv_zombies_class_time` (20 seconds; 0: nobody
+  is asked). What is in a class cannot be changed here, only in the lobby.
+  Not asked when `sv_zombies_class` is `pistol`: nothing of theirs would count.
 
 ### Abilities
 
@@ -150,6 +172,14 @@ with. Their pictures are one sheet, `assets/menu/abilities.png`
   mode that hands them out itself: its ability works, and each of its guns
   comes with its attachments and camo however they get it (`KittedGun`).
   `Glacier.TakeOffClass(plr)` when the mode stops.
+- `Glacier.PickClass(plr, set, till)` puts **SELECT A CLASS** up before you let
+  somebody in. `Glacier.On("ClassPicked", function(plr, index, set) end)` says
+  which they picked: spawn them then. `index` is nil when they went back
+  without. `till` (the server's time, or nil) is when you put them in all the
+  same; it is only counted down there. Giving them a class takes the screen
+  down, and so does `Glacier.PickClass(plr, nil)`. It returns false when there
+  is no such screen: spawn them at once. While it is up the player has the
+  attribute `PickingClass`, also when they put it up themselves while dead.
 - `Glacier.OpenClasses(theme)` opens the screen over any menu:
   `theme.look = "zombies"` for the Zombies ones.
 
@@ -171,7 +201,8 @@ board (boxes in place of a list; `page:Box`).
 | Search and Destroy | one life a round; plant the bomb or stop it. Sides change every 3 rounds | 4 rounds |
 
 A match starts with one player, bots making up the rest (with `mp_bots 0`
-it waits for two, except in Studio and in somebody's own game). It counts
+it waits for two, except in Studio and in somebody's own game). Everyone
+picks a class on the way in (above). It counts
 down with everyone held at their spawn, plays, shows who won, and
 goes on to another map. Sides are kept even. Health comes back after 5
 seconds unhurt.
@@ -220,6 +251,7 @@ page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).
 | `mp_respawndelay` | -1 | seconds before you are back; -1: the mode's own |
 | `mp_minPlayers` | 2 | how many it waits for |
 | `mp_countdown` | 8 | seconds held at the spawn first |
+| `mp_pickclass` | 1 | everyone picks a class on the way into a match (0: in with the one they used last) |
 | `mp_spawnshield` | 1.5 | seconds nothing hurts you after spawning, or until you fire |
 | `mp_regen` | 5 | seconds unhurt before health comes back; 0: it does not |
 | `mp_hardpoint_time` | 60 | seconds before the hardpoint moves |

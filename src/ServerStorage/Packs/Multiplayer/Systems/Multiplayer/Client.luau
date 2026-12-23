@@ -457,7 +457,7 @@ function Client.Start(ctx)
 
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt)
-		local on = state ~= nil and not G.MenuOpen()
+		local on = state ~= nil and not G.MenuOpen() and not G.ClassesOpen()
 		if gui.Enabled ~= on then gui.Enabled = on end
 		if on then world:Step(state, dt) else world:Hide() end
 		acc += dt
