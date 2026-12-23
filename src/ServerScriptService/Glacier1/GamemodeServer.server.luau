@@ -99,6 +99,8 @@ Config.Command("gamemode_restart", {
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 task.spawn(function()
+	-- The hub plays nothing, and a match what it was made for (HubServer).
+	if require(script.Parent:WaitForChild("HubRole")).Get() ~= "open" then return end
 	local deadline = os.clock() + 10
 	while not Registry.Lifecycle do
 		if os.clock() > deadline then
@@ -157,6 +159,9 @@ Registry.Gamemodes = function()
 	end
 	return out
 end
+
+-- Nothing running (HubServer, going back to the menu).
+Registry.StopGamemode = stopCurrent
 
 Registry.Gamemode = function()
 	if not current then return nil end

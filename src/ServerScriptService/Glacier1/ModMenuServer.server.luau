@@ -75,6 +75,23 @@ local function listedAdmin(plr)
 end
 
 local function pickHost()
+	-- The hub and official matches have no host; a custom game's is whoever
+	-- made it, and when they leave, whoever has been in it longest.
+	local role = require(script.Parent:WaitForChild("HubRole")).Get()
+	if role == "hub" then return nil end
+	if role == "match" then
+		local match = Registry.Hub and Registry.Hub.Match()
+		if not match or match.kind ~= "custom" then return nil end
+		local maker = match.hid and Players:GetPlayerByUserId(match.hid)
+		if maker then return maker end
+		local first, firstAt = nil, math.huge
+		for _, p in ipairs(Players:GetPlayers()) do
+			if (joinedAt[p] or 0) < firstAt then first, firstAt = p, joinedAt[p] or 0 end
+		end
+		-- Its maker is on the way in: nobody else until they have had time.
+		if not match.madeIt and os.clock() - (match.began or os.clock()) < 45 then return nil end
+		return first
+	end
 	local owner = game.PrivateServerOwnerId
 	if owner and owner ~= 0 then
 		local p = Players:GetPlayerByUserId(owner)
@@ -150,6 +167,8 @@ end)
 
 Registry.Host = {
 	Get = function() return host end,
+	-- Who hosts, worked out again (HubServer, once it knows what this is).
+	Pick = function() setHost(pickHost()) end,
 	Is = function(plr) return plr ~= nil and plr == host end,
 	Level = levelOf,
 	LevelName = function(level) return LEVEL_NAMES[level] or "?" end,

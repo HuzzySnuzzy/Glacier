@@ -971,6 +971,21 @@ Config.Command("pack_list", {
 	end,
 })
 
+-- A REPO PACK THAT IS OFF, installed by its name with its systems started
+-- (HubServer, for a match that has it on): true -- also when it is in
+-- already -- or false and why.
+function Registry.Packs.Install(name)
+	if installedNamed(name) then return true end
+	local wanted = tostring(name):lower()
+	local entry = available[wanted]
+	if not entry then return false, ("there is no pack called %s"):format(tostring(name)) end
+	local ok, result = pcall(install, entry.root, "local")
+	if not ok then return false, ("%s failed to install: %s"):format(entry.name, tostring(result)) end
+	available[wanted] = nil
+	startSystems()
+	return true
+end
+
 -- Server-side, so only an elevated admin reaches it (Glacier1 gates every
 -- forwarded console line). Not CHEAT: installing content is not a cheat, and
 -- what can be installed is already limited to what the game's owner owns.

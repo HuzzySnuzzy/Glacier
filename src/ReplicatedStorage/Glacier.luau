@@ -274,6 +274,7 @@ local MODULES = {
 	Drops        = { vm = "server", get = registryEntry("Drops") },
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
+	Hub          = { vm = "server", get = registryEntry("Hub") },
 	Admins       = { vm = "server", get = registryEntry("Admins") },
 	Movers       = { vm = "server", get = registryEntry("Movers") },
 	ClassServer  = { vm = "server", get = registryEntry("Classes") },
@@ -913,6 +914,44 @@ function Glacier.SaveStatus() return saves("SaveStatus").Status() end
 -- Everything the world's save holds, dropped but the sections in `keep`
 -- ({ admins = true }); clear what you hold in memory first, SaveNow after.
 function Glacier.WipeWorldSave(keep) return saves("WipeWorldSave").WipeWorld(keep) end
+
+-- THE HUB (HubServer; docs/HUB.md): what this server is, and the match it
+-- plays when the hub made it.
+--   ServerRole()      "hub" (the main menu), "match" or "open" (neither)
+--   Match()           both sides: { kind = "official" | "custom", game =
+--                     "mp" | "zm", mode, label, host, map, x (seats) }, or
+--                     nil when nobody picked this from the hub's menus
+--   MatchStatus(t)    server, for the mode: what the server browser says it
+--                     is doing: { text = "ROUND 6", late = true (nobody
+--                     looking for a game is sent here), shut = true (nobody
+--                     at all) }
+--   MatchMaps()       server: the names of the maps this match can go on to
+--   LeaveMatch(list)  server: those players, back to the main menu
+function Glacier.ServerRole()
+	return ReplicatedStorage:GetAttribute("GlacierRole") or "open"
+end
+function Glacier.Match()
+	local text = ReplicatedStorage:GetAttribute("GlacierMatch")
+	if type(text) ~= "string" then return nil end
+	local ok, out = pcall(game:GetService("HttpService").JSONDecode, game:GetService("HttpService"), text)
+	return ok and type(out) == "table" and out or nil
+end
+local function hub(what)
+	requireServer(what)
+	return resolve("Hub", true)
+end
+function Glacier.MatchStatus(t)
+	local h = hub("MatchStatus")
+	if h then h.Status(t) end
+end
+function Glacier.MatchMaps()
+	local h = hub("MatchMaps")
+	return h and h.Maps() or {}
+end
+function Glacier.LeaveMatch(list, why)
+	local h = hub("LeaveMatch")
+	if h then h.SendHome(list, why) end
+end
 
 -- ADMINS (init.server.luau, WHO IS AN ADMIN). The host is one; others are
 -- made one by the host and kept in the host's world save. Server only.

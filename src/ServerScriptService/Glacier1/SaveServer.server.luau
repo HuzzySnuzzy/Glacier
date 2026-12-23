@@ -319,6 +319,21 @@ end
 local function worldKey()
 	local v = tostring(Config.Values.sv_save_world or "host")
 	if v == "off" or v == "" then return nil end
+	-- The hub and official matches are nobody's world: nothing of a player's
+	-- own (the admins they made) comes in with them. A custom game is its
+	-- host's.
+	local role = require(script.Parent:WaitForChild("HubRole")).Get()
+	if role == "hub" then return nil end
+	if role == "match" then
+		while not (Registry.Hub and Registry.Hub.Match()) do task.wait(0.5) end
+		local match = Registry.Hub.Match()
+		if match.kind ~= "custom" then return nil end
+		if v == "host" and match.hid then
+			world.owner = match.hid
+			workspace:SetAttribute("GlacierWorldOwner", world.owner)
+			return "host_" .. tostring(world.owner)
+		end
+	end
 	if v == "host" then
 		world.owner = worldOwner()
 		workspace:SetAttribute("GlacierWorldOwner", world.owner)

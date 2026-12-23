@@ -419,6 +419,8 @@ end
 -- over the network after boot. Waited for only then, and not for long --
 -- every other start goes straight ahead.
 local startMap = Config.Get("mp_startmap")
+-- The hub has no world, and a match loads its own map (HubServer).
+if require(script.Parent:WaitForChild("HubRole")).Get() ~= "open" then startMap = "" end
 if startMap and startMap ~= "" then
 	if not MapsFolder:FindFirstChild(startMap) then
 		local Registry = require(script.Parent:WaitForChild("Registry"))

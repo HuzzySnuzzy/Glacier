@@ -42,6 +42,7 @@ end
 
 local API = {}
 local pending = {}   -- [plr] = { [gun] = xp } earned before their save was in
+local unkept = {}    -- [plr] = { xp } on a live server with cheats on (below)
 
 -- The gun a class was made from (its XP's owner), or nil for no such gun.
 local function gunOf(name)
@@ -60,6 +61,17 @@ local function section(plr)
 	if waiting then
 		pending[plr] = nil
 		for gun, xp in pairs(waiting) do s.xp[gun] = (tonumber(s.xp[gun]) or 0) + xp end
+	end
+	-- XP IS ONE SAVE FOR THE WHOLE GAME (docs/HUB.md), so on a live server
+	-- that has had cheats on (GlacierCheated: HubServer) it goes on a copy:
+	-- theirs for as long as they are here, and never written. Not for the
+	-- developers.
+	if workspace:GetAttribute("GlacierCheated") and not OnlyFor.IsDeveloper(plr) then
+		if not unkept[plr] then
+			unkept[plr] = { xp = {} }
+			for gun, xp in pairs(s.xp) do unkept[plr].xp[gun] = xp end
+		end
+		return unkept[plr]
 	end
 	return s
 end
@@ -177,7 +189,7 @@ Players.PlayerRemoving:Connect(function(plr)
 	asked[plr] = nil
 	-- Anything still waiting goes in, if the save is there to take it.
 	section(plr)
-	pending[plr] = nil
+	pending[plr], unkept[plr] = nil, nil
 end)
 
 --=====================================================================

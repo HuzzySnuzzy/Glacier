@@ -1038,6 +1038,14 @@ Define("mp_gamemode", "Custom", FCVAR.REPLICATED + FCVAR.CHEAT)   -- module name
 -- default (the first such pack, in install order). A place that set
 -- mp_gamemode itself keeps its own. 0: always mp_gamemode.
 Define("mp_packmode", true, FCVAR.REPLICATED)
+-- THE HUB (HubServer; docs/HUB.md): public servers are the main menu, from
+-- which players go to matches on servers of their own. "auto": unless the
+-- place plays something of its own (mp_gamemode set, or a pack with a game
+-- mode ticked to load at Play). "on", "off". Read once, as a server starts.
+Define("sv_hub", "off", FCVAR.REPLICATED)
+-- Music in the main menu while you are in the hub (cl_menu_music), and how
+-- loud: Settings > Audio > Music.
+Define("cl_menu_music", true, FCVAR.CLIENT)
 -- GRENADES IN HAND: off, as in Call of Duty, a grenade (anything with
 -- `throwable`) is only thrown -- the grenade key, from whatever you hold --
 -- never selected and held; 1 lets the hotbar take one out (CS).
