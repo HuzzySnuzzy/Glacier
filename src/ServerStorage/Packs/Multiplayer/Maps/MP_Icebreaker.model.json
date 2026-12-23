@@ -2,6 +2,8 @@
  "className": "Folder",
  "attributes": {
   "DisplayName": "Icebreaker",
+  "MapImage": "75851726846142",
+  "MapTopDown": "116985984042395",
   "Weather": "rain",
   "TeamCT": "Northwatch",
   "TeamT": "Redline"

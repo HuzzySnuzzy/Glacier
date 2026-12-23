@@ -2,6 +2,8 @@
  "className": "Folder",
  "attributes": {
   "DisplayName": "Foundry",
+  "MapImage": "105949998476984",
+  "MapTopDown": "105385620342046",
   "TeamCT": "Northwatch",
   "TeamT": "Redline"
  },

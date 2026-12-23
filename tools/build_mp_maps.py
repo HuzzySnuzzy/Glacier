@@ -291,7 +291,7 @@ def icebreaker():
         "Lighting_Ambient": {"Color3": rgb(96, 108, 124)}, "Lighting_OutdoorAmbient": {"Color3": rgb(128, 142, 160)},
         "Lighting_ExposureCompensation": 0, "Lighting_FogColor": {"Color3": rgb(176, 192, 208)}, "Lighting_FogStart": 60, "Lighting_FogEnd": 520,
     })
-    m.write({"DisplayName": "Icebreaker", "Weather": "rain", "TeamCT": "Northwatch", "TeamT": "Redline"})
+    m.write({"DisplayName": "Icebreaker", "MapImage": "75851726846142", "MapTopDown": "116985984042395", "Weather": "rain", "TeamCT": "Northwatch", "TeamT": "Redline"})
 
 
 # ==========================================================================
@@ -396,7 +396,7 @@ def foundry():
     })
     m.part("HallRegion", (0, 10, 0), (66, 24, 54), rgb(255, 140, 60), "ForceField", tags=["GlacierRegion"],
            attrs={"DisplayName": "Furnace hall", "Priority": 5, "World_Temperature": 44}, CanQuery=False, **INVISIBLE)
-    m.write({"DisplayName": "Foundry", "TeamCT": "Northwatch", "TeamT": "Redline"})
+    m.write({"DisplayName": "Foundry", "MapImage": "105949998476984", "MapTopDown": "105385620342046", "TeamCT": "Northwatch", "TeamT": "Redline"})
 
 
 if __name__ == "__main__":
