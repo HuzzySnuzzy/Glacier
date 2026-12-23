@@ -1,10 +1,16 @@
 -- ModuleScript: Loadouts
 --
--- CLASSES (docs/HUB.md): five kits of a player's own -- a primary, a
--- secondary, a blade and a grenade -- set up in the main menu, kept in their
--- save for the whole game, and given to them by whatever mode is running
--- (Glacier.GiveClass): multiplayer at every spawn, Zombies at the start of a
--- game. The guns come as they were set up in the gunsmith.
+-- CLASSES (docs/HUB.md): five kits of a player's own, made in CREATE A
+-- CLASS, kept in their save for the whole game, and given to them by
+-- whatever mode is running. There are two SETS of five:
+--
+--   mp        a primary, a secondary, a blade, a grenade and an ability
+--             (Glacier.GiveClass: at every spawn)
+--   zombies   a starting pistol and an ability (Glacier.WearClass: at the
+--             start of each life)
+--
+-- A gun in a class has its own KIT there: up to three attachments and a
+-- camo. One never touched comes as the gun is set up in the gunsmith.
 --
 -- (Players see CLASSES. The code says Loadouts, since Classes is already
 -- the word for what a weapon fights as: melee, ranged, magic.)
@@ -27,6 +33,12 @@
 local Loadouts = {}
 
 Loadouts.COUNT = 5
+Loadouts.ATTACHMENTS = 3      -- on a gun in a class, at most
+
+-- Where on a gun they go, in the order shown (Gunsmith.SLOTS, less the
+-- charm: that is looks only, takes none of the three, and is the
+-- gunsmith's).
+Loadouts.PLACES = { "optic", "mag", "grip", "stock", "rail" }
 
 Loadouts.PARTS = {
 	{ key = "primary", label = "Primary" },
@@ -51,6 +63,38 @@ Loadouts.DEFAULTS = {
 	{ name = "Breacher", primary = { "M1897_Trench_Gun" }, secondary = { "M1911" }, melee = BLADES },
 	{ name = "Support", primary = { "negev" }, secondary = { "USP" }, melee = BLADES },
 }
+
+-- ... and in Zombies: the map's own pistol, until another is picked.
+local PISTOL = { "M1911", "USP", "glock" }
+local ZOMBIE_DEFAULTS = {
+	{ name = "Last Stand", secondary = PISTOL }, { name = "Nightshift", secondary = PISTOL }, { name = "Hunter", secondary = PISTOL },
+	{ name = "Warden", secondary = PISTOL }, { name = "Plan B", secondary = PISTOL },
+}
+
+-- What each set of classes is made of.
+Loadouts.SETS = {
+	mp = { parts = { "primary", "secondary", "melee", "grenade" }, guns = { "primary", "secondary" }, defaults = Loadouts.DEFAULTS },
+	zombies = { parts = { "secondary" }, guns = { "secondary" }, defaults = ZOMBIE_DEFAULTS },
+}
+
+-- THE SORTS OF GUN, in the order they are listed. A gun's own `sort` that is
+-- none of these is one more, after them.
+Loadouts.SORTS = {
+	{ key = "pistol", label = "Pistols" }, { key = "smg", label = "SMGs" }, { key = "ar", label = "Rifles" },
+	{ key = "shotgun", label = "Shotguns" }, { key = "lmg", label = "LMGs" }, { key = "sniper", label = "Snipers" },
+	{ key = "launcher", label = "Launchers" }, { key = "special", label = "Special" }, { key = "other", label = "Other" },
+}
+function Loadouts.SortOf(stats)
+	local own = type(stats.sort) == "string" and string.lower(stats.sort) or ""
+	if own ~= "" then return own end
+	if stats.special == true then return "special" end
+	local ammo = type(stats.ammoType) == "string" and string.lower(stats.ammoType) or ""
+	for _, t in ipairs(Loadouts.SORTS) do
+		if t.key == ammo then return ammo end
+	end
+	if type(stats.projectile) == "table" then return "launcher" end
+	return "other"
+end
 
 local LONGEST = 64
 
@@ -118,25 +162,82 @@ local function name(v)
 	return type(v) == "string" and v ~= "" and #v <= LONGEST and v or nil
 end
 
--- One class as it may be kept: its parts' names and one of the NAMES.
--- Anything else in it is dropped; "none" is a part left empty on purpose.
-function Loadouts.CleanOne(raw, index)
+local function setOf(set) return Loadouts.SETS[set or "mp"] or Loadouts.SETS.mp end
+
+function Loadouts.DefaultsFor(set) return setOf(set).defaults end
+
+-- What is on a gun, in order: { { place, name }, ... }. (Not a charm.)
+function Loadouts.Worn(attached)
+	local out = {}
+	for _, place in ipairs(Loadouts.PLACES) do
+		local n = name(type(attached) == "table" and attached[place] or nil)
+		if n then table.insert(out, { place = place, name = n }) end
+	end
+	return out
+end
+
+-- No more than there may be: the first three, in order.
+local function few(attached)
+	local out = {}
+	for i, a in ipairs(Loadouts.Worn(attached)) do
+		if i <= Loadouts.ATTACHMENTS then out[a.place] = a.name end
+	end
+	return out
+end
+
+-- An attachment into one of a gun's boxes (1 to 3), in place of what is in
+-- it -- and of whatever else is on the same place of the gun. No name: the
+-- box emptied. Returns what is on it then.
+function Loadouts.PutOn(attached, box, place, what)
+	local out = few(attached)
+	local was = Loadouts.Worn(out)[box]
+	if was then out[was.place] = nil end
+	if what then out[place] = what end
+	return few(out)
+end
+
+-- One class as it may be kept: its parts' names, its guns' kits, its ability
+-- and one of the NAMES. Anything else in it is dropped; "none" is a part
+-- left empty on purpose.
+function Loadouts.CleanOne(raw, index, set)
 	raw = type(raw) == "table" and raw or {}
-	local default = Loadouts.DEFAULTS[index] or Loadouts.DEFAULTS[1]
-	local out = { name = has(Loadouts.NAMES, raw.name) and raw.name or default.name }
-	for _, p in ipairs(Loadouts.PARTS) do out[p.key] = name(raw[p.key]) end
+	local made = setOf(set)
+	local default = made.defaults[index] or made.defaults[1]
+	local out = { name = has(Loadouts.NAMES, raw.name) and raw.name or default.name, ability = name(raw.ability) }
+	for _, part in ipairs(made.parts) do out[part] = name(raw[part]) end
+	local kits = type(raw.kits) == "table" and raw.kits or {}
+	for _, part in ipairs(made.guns) do
+		local k = kits[part]
+		if type(k) == "table" and name(k.gun) then
+			out.kits = out.kits or {}
+			out.kits[part] = { gun = k.gun, attached = few(k.attached), camo = name(k.camo) }
+		end
+	end
 	return out
 end
 
 -- A save's classes: five, whatever was in it, and the one chosen.
-function Loadouts.Clean(raw)
+function Loadouts.Clean(raw, set)
 	raw = type(raw) == "table" and raw or {}
 	local list = type(raw.list) == "table" and raw.list or {}
 	local out = { list = {}, at = 1 }
-	for i = 1, Loadouts.COUNT do out.list[i] = Loadouts.CleanOne(list[i], i) end
+	for i = 1, Loadouts.COUNT do out.list[i] = Loadouts.CleanOne(list[i], i, set) end
 	local at = tonumber(raw.at)
 	if at and at == math.floor(at) and at >= 1 and at <= Loadouts.COUNT then out.at = at end
 	return out
+end
+
+-- How `gun` comes in a class's part: { attached, camo }, and whether that is
+-- the class's own say -- else it is `preset`, the gun as the gunsmith has it
+-- ({ attached, camo }), with no more on it than a class may have.
+function Loadouts.KitOf(class, part, gun, preset)
+	local k = class and class.kits and class.kits[part]
+	local own = k ~= nil and k.gun == gun
+	preset = type(preset) == "table" and preset or {}
+	local out = { attached = few(own and k.attached or preset.attached), camo = own and k.camo or nil }
+	if not own then out.camo = name(preset.camo) end
+	out.attached.charm = name(type(preset.attached) == "table" and preset.attached.charm or nil)
+	return out, own
 end
 
 -- Whether `class` can go in `part` here.
@@ -147,25 +248,26 @@ end
 -- A class as this server can give it: what was picked where it is there,
 -- else what a new player's has, else the first there is. nil: nothing goes
 -- there (or it was left empty). own[part]: it is what they picked.
-function Loadouts.Resolve(class, index, available)
-	local default = Loadouts.DEFAULTS[index] or Loadouts.DEFAULTS[1]
-	local out = { name = class.name or default.name, own = {} }
-	for _, p in ipairs(Loadouts.PARTS) do
-		local list = (available or {})[p.key] or {}
-		local pick = class[p.key]
+function Loadouts.Resolve(class, index, available, set)
+	local made = setOf(set)
+	local default = made.defaults[index] or made.defaults[1]
+	local out = { name = class.name or default.name, own = {}, ability = class.ability }
+	for _, key in ipairs(made.parts) do
+		local list = (available or {})[key] or {}
+		local pick = class[key]
 		if pick == "none" then
-			out[p.key], out.own[p.key] = nil, true
+			out[key], out.own[key] = nil, true
 		elseif pick and has(list, pick) then
-			out[p.key], out.own[p.key] = pick, true
+			out[key], out.own[key] = pick, true
 		else
 			local found = nil
-			for _, want in ipairs(default[p.key] or {}) do
+			for _, want in ipairs(default[key] or {}) do
 				if has(list, want) then
 					found = want
 					break
 				end
 			end
-			out[p.key] = found or list[1]
+			out[key] = found or list[1]
 		end
 	end
 	return out

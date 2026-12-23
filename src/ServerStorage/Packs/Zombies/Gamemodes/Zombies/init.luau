@@ -129,7 +129,7 @@ Config.Define("sv_zombies_map", "Zombies_Depot", FLAG)          -- loaded when t
 Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each player starts with
 Config.Define("sv_zombies_upgraded_ammo_cost", 4500, FLAG)   -- a wall buy's ammo for its gun upgraded (the wall's UpgradedAmmoCost over this)
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- with none of Loot's start installed: the first of these that is
-Config.Define("sv_zombies_class", "sidearm", FLAG)              -- what of your class you go in with: pistol (nothing: the map's), sidearm (secondary, knife, grenades), all
+Config.Define("sv_zombies_class", "sidearm", FLAG)              -- what of your classes you go in with: pistol (nothing: the map's), sidearm (your starting pistol and ability), all (your multiplayer class too)
 Config.Define("sv_zombies_late_round", 5, FLAG)                -- the main menu sends nobody new to a game past this round (0: always)
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
@@ -204,8 +204,8 @@ local RULES = {
 		desc = "Every few rounds, a special round: ice zombies, quick on their feet and brittle, that shatter like glass. The last one leaves a Full Reload." },
 	-- Players
 	{ group = "Players", key = "sv_zombies_class", label = "Starting Class", choices = { "pistol", "sidearm", "all" },
-		names = { "Map's pistol", "Sidearm and knife", "Whole class" },
-		desc = "What of their own class each player goes in with: nothing, its sidearm, knife and grenades, or its primary too." },
+		names = { "Map's pistol", "Your pistol", "Whole class" },
+		desc = "What of their own each player goes in with: nothing, the starting pistol and ability of their Zombies class, or their multiplayer class's guns too." },
 	{ group = "Players", key = "sv_zombies_regen", label = "Health Regeneration", choices = { true, false },
 		desc = "Health comes back after a few seconds without being hurt." },
 	{ group = "Players", key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
@@ -497,12 +497,26 @@ local function perkList(plr)
 	return out
 end
 
+-- What their class's ability (THE CLASS) adds of something: 0, or a number.
+function Zombies.OfAbility(plr, what)
+	local ability = m and m.ability and m.ability[plr]
+	return ability and tonumber(ability[what]) or 0
+end
+
+-- Points to start a game with: the rule's, and their ability's.
+function Zombies.StartPoints(plr)
+	local n = tonumber(Config.Get("sv_zombies_start_points")) or 500
+	if not Zombies.Online.OwnClass(Config.Get("sv_zombies_class")) then return n end
+	local ok, ability = pcall(G.ClassAbility, plr, "zombies")
+	return n + (ok and ability and ability.points or 0)
+end
+
 local function applyPerks(plr)
 	if not m then return end
 	local has = m.perks[plr] or {}
 	local okP, puppet = pcall(G.PuppetOf, plr)
 	if okP and puppet then
-		local maxHp = has.ironhide and 250 or 100
+		local maxHp = (has.ironhide and 250 or 100) + Zombies.OfAbility(plr, "health")
 		puppet:SetAttribute("MaxHealth", maxHp)
 		local hum = puppet:FindFirstChildOfClass("Humanoid")
 		if hum then hum.MaxHealth = maxHp end
@@ -667,36 +681,49 @@ local function refill(plr, class)
 	return slot ~= nil
 end
 
--- Two grenades to start a life, topped up to two each round: their class's
--- (THE CLASS, Online.Kit), else dev_nade.
+-- Two grenades to start a life (more with an ability for it), topped up each
+-- round: their class's (THE CLASS, Online.Kit), else dev_nade.
 local function topUpGrenades(plr)
+	local most = 2 + Zombies.OfAbility(plr, "grenades")
 	local nade = m and m.nades and m.nades[plr] or "dev_nade"
 	if not ItemRegistry.Class(nade) then nade = "dev_nade" end
 	if not ItemRegistry.Class(nade) then return end
 	local okC, have = pcall(G.CountItem, plr, nade)
 	local n = okC and tonumber(have) or 0
-	if n >= 2 then return end
+	if n >= most then return end
 	-- Into the grenade slot when there are none yet (and it is free),
 	-- onto the stack after that.
 	local okS, there = pcall(G.GetSlot, plr, GRENADE_SLOT)
 	local done = false
 	if n == 0 and okS and there == nil then
-		local okG, ok = pcall(G.GiveWeapon, plr, nade, { count = 2 }, GRENADE_SLOT)
+		local okG, ok = pcall(G.GiveWeapon, plr, nade, { count = most }, GRENADE_SLOT)
 		done = okG and ok
 	end
-	if not done then pcall(G.GiveWeapon, plr, nade, { count = 2 - n }) end
+	if not done then pcall(G.GiveWeapon, plr, nade, { count = most - n }) end
 end
 
 local function kit(plr)
 	-- THE CLASS (sv_zombies_class): what they chose themselves goes before
-	-- the map's own.
+	-- the map's own, the pistol with its attachments and camo on it, and its
+	-- ability is on them for this life.
+	local ability = nil
 	local okK, own = pcall(function()
-		return Zombies.Online.Kit(Config.Get("sv_zombies_class"), G.PlayerClass(plr))
+		local rule = Config.Get("sv_zombies_class")
+		if not Zombies.Online.OwnClass(rule) then
+			G.TakeOffClass(plr)
+			return {}
+		end
+		local class = G.WearClass(plr, "zombies")
+		ability = class and class.ability
+		return Zombies.Online.Kit(rule, class, rule == "all" and G.PlayerClass(plr) or nil)
 	end)
-	if not (okK and type(own) == "table") then own = {} end
+	if not (okK and type(own) == "table") then
+		if not okK then warn("[Zombies] no class for " .. plr.Name .. ": " .. tostring(own)) end
+		own = {}
+	end
 	if m then
-		m.nades = m.nades or {}
-		m.nades[plr] = own.grenade
+		m.nades, m.ability = m.nades or {}, m.ability or {}
+		m.nades[plr], m.ability[plr] = own.grenade, ability
 	end
 	-- THE KNIFE (Loot's knife): this map's own, else every map's; blank, the
 	-- engine's (sv_melee_knife). Every life starts with it -- a knife bought
@@ -725,6 +752,8 @@ local function kit(plr)
 	topUpGrenades(plr)
 	pcall(G.PushInventory, plr)
 	applyPerks(plr)
+	local more = Zombies.OfAbility(plr, "health")
+	if more > 0 then pcall(G.Heal, plr, more) end
 end
 
 --=====================================================================
@@ -1655,7 +1684,7 @@ local function deploy(plr)
 		return
 	end
 	m.joined[plr] = true
-	if m.points[plr] == nil then setPoints(plr, tonumber(Config.Get("sv_zombies_start_points")) or 500) end
+	if m.points[plr] == nil then setPoints(plr, Zombies.StartPoints(plr)) end
 	if m.phase == "waiting" or m.phase == "break" or #livingPlayers() == 0 then
 		spawnPlayer(plr)
 	else
@@ -3916,7 +3945,7 @@ local function resetMatch()
 	bot.removeAll()
 	resetFixtures()
 	for p in pairs(m.points) do
-		if p.Parent then setPoints(p, tonumber(Config.Get("sv_zombies_start_points")) or 500) end
+		if p.Parent then setPoints(p, Zombies.StartPoints(p)) end
 	end
 	for p in pairs(m.perks) do
 		if p.Parent then clearPerks(p) end
@@ -4670,10 +4699,9 @@ end
 
 -- Everyone ready (or the lobby off): everyone in the server is in it.
 local function beginMatch()
-	local start = tonumber(Config.Get("sv_zombies_start_points")) or 500
 	for _, p in ipairs(Players:GetPlayers()) do
 		m.joined[p] = true
-		setPoints(p, start)
+		setPoints(p, Zombies.StartPoints(p))
 		if m.perks[p] then clearPerks(p) end
 		p.Team = survivors()
 	end
@@ -4882,7 +4910,7 @@ local function run(gen)
 		for _, p in ipairs(Players:GetPlayers()) do
 			if alive(p) then
 				m.joined[p] = true
-				setPoints(p, tonumber(Config.Get("sv_zombies_start_points")) or 500)
+				setPoints(p, Zombies.StartPoints(p))
 				p.Team = survivors()
 				for slot = 1, Inventory.SLOT_COUNT do pcall(G.ClearSlot, p, slot) end
 				kit(p)
@@ -5615,6 +5643,7 @@ function Zombies.Stop()
 			pcall(G.SetLastStand, p, false)
 			pcall(G.ClearModifiers, p, "zombies_perks")
 			pcall(G.SetClassBonus, p, "zombies_perks", nil)
+			pcall(G.TakeOffClass, p)
 		end
 		-- Off the scoreboard.
 		if m.scoreBots then

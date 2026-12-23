@@ -76,5 +76,47 @@ for i, d in ipairs(L.DEFAULTS) do
 end
 check(#L.DEFAULTS == L.COUNT, "a default for each")
 
+-- ---- kits: three attachments and a camo on a class's gun ----
+local worn = L.Worn({ rail = "Laser", optic = "RedDot", charm = "Bear", mag = "" })
+check(#worn == 2 and worn[1].name == "RedDot" and worn[2].place == "rail", "what is on it, in order, no charm")
+local on = L.PutOn({}, 1, "grip", "Foregrip")
+on = L.PutOn(on, 2, "optic", "RedDot")
+on = L.PutOn(on, 3, "mag", "FastMag")
+check(on.grip == "Foregrip" and on.optic == "RedDot" and on.mag == "FastMag" and #L.Worn(on) == 3, "three go on")
+local swapped = L.PutOn(on, 1, "stock", "HeavyStock")      -- box 1 is the first in order: the optic
+check(swapped.optic == nil and swapped.stock == "HeavyStock" and #L.Worn(swapped) == 3, "a fourth goes in place of the one in its box")
+swapped = L.PutOn(on, 1, "mag", "ExtendedMag")
+check(swapped.mag == "ExtendedMag" and swapped.optic == nil and #L.Worn(swapped) == 2, "and of the one in its place on the gun")
+check(#L.Worn(L.PutOn(on, 2, nil, nil)) == 2 and #L.Worn(on) == 3, "a box emptied; what it was given is left alone")
+local c = L.CleanOne({ ability = "light_foot", kits = { primary = { gun = "ak47", junk = 1, camo = "Gold", attached = { optic = "RedDot", mag = "FastMag", grip = "Foregrip", stock = "HeavyStock", rail = 5, charm = "Bear" } },
+	secondary = { attached = {} }, melee = { gun = "Knife" }, x = 1 } }, 1)
+check(#L.Worn(c.kits.primary.attached) == 3 and c.kits.primary.attached.stock == nil and c.kits.primary.attached.charm == nil and c.kits.primary.camo == "Gold", "no more than three are kept")
+check(c.kits.secondary == nil and c.kits.melee == nil and c.kits.x == nil and c.kits.primary.junk == nil and c.ability == "light_foot", "nor what does not belong")
+check(L.CleanOne({}, 1).kits == nil, "none, unless there are some")
+local preset = { attached = { optic = "Scope4x", mag = "FastMag", grip = "Foregrip", stock = "HeavyStock", charm = "Bear" }, camo = "Tiger" }
+local kit, own = L.KitOf(c, "primary", "ak47", preset)
+check(own and kit.attached.optic == "RedDot" and kit.camo == "Gold" and kit.attached.charm == "Bear", "the class's own, with the gunsmith's charm")
+kit, own = L.KitOf(c, "primary", "M4A1", preset)
+check(not own and kit.attached.optic == "Scope4x" and kit.attached.stock == nil and kit.camo == "Tiger", "another gun: as the gunsmith has it, three at most")
+c.kits.primary.camo = nil
+check(L.KitOf(c, "primary", "ak47", preset).camo == nil, "no camo, if the class says none")
+check(next(L.KitOf({}, "primary", "ak47", nil).attached) == nil, "nothing on it anywhere")
+
+-- ---- Zombies' own five ----
+local z = L.Clean({ at = 2, list = { { primary = "ak47", secondary = "USP", ability = "head_start" } } }, "zombies")
+check(z.at == 2 and #z.list == 5 and z.list[1].primary == nil and z.list[1].secondary == "USP" and z.list[1].ability == "head_start", "a pistol and an ability, no more")
+local guns = { primary = { "ak47" }, secondary = { "glock", "M1911", "USP" }, melee = { "Knife" }, grenade = {} }
+r = L.Resolve(z.list[2], 2, guns, "zombies")
+check(r.secondary == "M1911" and r.primary == nil and r.melee == nil and not r.own.secondary, "the M1911, until another is picked")
+check(L.Resolve(z.list[1], 1, guns, "zombies").own.secondary, "and then it is theirs")
+for set, made in pairs(L.SETS) do
+	check(#made.defaults == L.COUNT and L.DefaultsFor(set) == made.defaults, set .. ": five to start with")
+	for _, d in ipairs(made.defaults) do check(L.CleanOne({ name = d.name }, 1, set).name == d.name, d.name .. " is one of the names") end
+end
+
+-- ---- sorts ----
+check(L.SortOf({ ammoType = "AR" }) == "ar" and L.SortOf({ ammoType = "pg7", projectile = {} }) == "launcher" and L.SortOf({ special = true, ammoType = "ar" }) == "special", "sorted by its ammo, or what it says")
+check(L.SortOf({ sort = "Crossbows", ammoType = "ar" }) == "crossbows" and L.SortOf({}) == "other", "or a sort of its own")
+
 print(("loadouts: %d checks, %d failed"):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

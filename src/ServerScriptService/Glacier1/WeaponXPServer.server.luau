@@ -27,6 +27,7 @@ local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Health       = require(script.Parent:WaitForChild("Health"))
 local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
+local Abilities    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Abilities"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 
 local FCVAR = Config.FCVAR
@@ -135,6 +136,13 @@ function API.Unlocked(plr, gun, kind, name)
 	local g = gunOf(gun) or gun
 	local _, level = API.Get(plr, g)
 	return WeaponXP.IsUnlocked(g, kind, name, level)
+end
+
+-- All of it together, which unlocks abilities (GlacierModules.Abilities);
+-- nil where everything is open.
+function API.ForAbilities(plr)
+	if not on() or Config.Values.sv_weapon_unlocks == false then return nil end
+	return Abilities.Total(API.All(plr))
 end
 
 Registry.WeaponXP = API

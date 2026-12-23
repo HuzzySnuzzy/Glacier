@@ -79,9 +79,25 @@ It is all kept in MemoryStores (`GlacierHubSetups`, `GlacierHub_<list>`,
 
 ## Classes
 
-CLASSES on the main menu, in the Zombies lobby and in a match: five kits,
-each a primary, a secondary, a blade and a grenade, with a name picked from
-a list. The guns come as you set them up in the gunsmith.
+**CREATE A CLASS** on the main menu, in the Zombies lobby and in a match:
+five classes down the left, and what is in the one you are looking at beside
+them, a box for each thing. Pick a box to change it.
+
+| Box | |
+|---|---|
+| **PRIMARY**, **SECONDARY** | the guns by sort (Pistols, SMGs, Rifles, Shotguns, LMGs, Snipers, Launchers..), each with what it is like against the one you have: green squares gained, red ones lost |
+| the four under a gun | its **CAMO**, and three **attachments**. "!": it goes where another one is, which comes off. LEVEL 9: it unlocks when that gun gets there (docs/WEAPON_LEVELS.md) |
+| **MELEE**, **GRENADE** | the blade V swings, and what you throw |
+| **ABILITY** | one small extra (below) |
+
+**Zombies has five classes of its own:** the pistol you start with, its camo
+and attachments, and an ability.
+
+All of it works with a controller (D-pad or stick, A, B), the arrows, Enter
+and Backspace, a mouse, or a finger (the first touch on a thing to pick says
+what it is, the second takes it). A change is saved as you make it, and yours
+from the next spawn. A gun you did not change here comes as the gunsmith has
+it; one you did comes as this class has it, in this class only.
 
 Every weapon loaded can go in one, by its module:
 
@@ -99,15 +115,48 @@ server does not have it: there you get the closest it has.
 - **Multiplayer:** the class you have chosen at every spawn. Change it from
   the menu whenever you like; it is yours from the next spawn.
 - **Zombies:** at the start of each life, what `sv_zombies_class` allows
-  (the lobby's **Starting Class**): `sidearm`, the secondary, blade and
-  grenades you picked; `all`, the primary too; `pistol`, none of it. A part
-  you never picked is the map's own (the M1911, the map's knife).
+  (the lobby's **Starting Class**): `sidearm` (**Your pistol**), your Zombies
+  class; `all` (**Whole class**), the guns, blade and grenade of your
+  multiplayer class with it; `pistol` (**Map's pistol**), none of it.
 
-A mode gives one with `Glacier.GiveClass(plr, opts)` (`knife = true`: its
-blade is what V swings, not a weapon in a slot), and looks at one with
-`Glacier.PlayerClass(plr)`; `Glacier.OpenClasses(theme)` opens the editor
-from any menu (server: `LoadoutServer`; the rules: `Loadouts`, tested by
-`tools/test_loadouts.lua`).
+### Abilities
+
+One a class, in `GlacierModules/Abilities`. They unlock with the XP of all
+your guns together (`sv_weapon_xp 0` or
+`sv_weapon_unlocks 0`: all open).
+
+| Ability | XP | |
+|---|---|---|
+| Light Foot | 0 | moves 5% faster |
+| Long Wind | 2,500 | sprints for twice as long |
+| Deft Hands | 7,500 | reloads 25% faster |
+| Deep Pockets | 15,000 | one more grenade |
+| Head Start (Zombies) | 10,000 | 500 more points at the start of a game |
+| Thick Skin (Zombies) | 30,000 | 50 more health |
+
+A new one is a line in `Abilities.LIST`: `modifiers` are any of
+`Glacier.SetModifier`'s; `grenades`, `points` and `health` are more to start
+with. Their pictures are one sheet, `assets/menu/abilities.png`
+(`tools/make_ability_icons.py` draws it): upload it and put its id in
+`Abilities.SHEET`. Until then each shows its first letters.
+
+### In a game mode
+
+- `Glacier.GiveClass(plr, opts)` gives the multiplayer class (`knife = true`:
+  its blade is what V swings, not a weapon in a slot).
+- `Glacier.PlayerClass(plr, index, set)` looks at one. `set` is `"mp"` (when
+  left out) or `"zombies"`.
+- `Glacier.WearClass(plr, set)` puts one on without giving its guns, for a
+  mode that hands them out itself: its ability works, and each of its guns
+  comes with its attachments and camo however they get it (`KittedGun`).
+  `Glacier.TakeOffClass(plr)` when the mode stops.
+- `Glacier.OpenClasses(theme)` opens the screen over any menu:
+  `theme.look = "zombies"` for the Zombies ones.
+
+Server: `LoadoutServer`. The rules: `Loadouts`, `Abilities`, `WeaponBars` (the
+squares) and `BoxNav` (which box is next), tested by `tools/test_loadouts.lua`
+and `tools/test_classmenu.lua`. The screen: `Player/ClassMenu`, a `MenuScreen`
+board (boxes in place of a list; `page:Box`).
 
 ## The Multiplayer pack
 

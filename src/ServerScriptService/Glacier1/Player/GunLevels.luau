@@ -17,6 +17,7 @@ local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local Rules        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponXP"))
 local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
+local Abilities    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Abilities"))
 
 local plr = Players.LocalPlayer
 
@@ -54,6 +55,13 @@ function GunLevels.Unlocked(class, kind, name)
 	local gun = GunLevels.GunOf(class)
 	local _, level = GunLevels.Get(gun)
 	return Rules.IsUnlocked(gun, kind, name, level)
+end
+
+-- All of it together, which unlocks abilities (GlacierModules.Abilities);
+-- nil where everything is open.
+function GunLevels.ForAbilities()
+	if not GunLevels.On() or Config.sv_weapon_unlocks == false then return nil end
+	return Abilities.Total(xpOf)
 end
 
 -- The last gain, summed while they keep coming: amount, seconds since, gun.

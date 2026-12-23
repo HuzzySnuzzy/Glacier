@@ -23,9 +23,10 @@ the map: everyone sees the Zombies lobby in place of the main menu
     and the host's changes last as long as the server runs.
   - **GAME MODE** (admins; not in a match from the main menu): the engine's
     Packs page, to play something else.
-  - **CLASSES:** your five kits, the same in every game (docs/HUB.md). What
-    of the one you choose you go in with is the host's **Starting Class**
-    rule (`sv_zombies_class`): its sidearm, blade and grenades, as shipped.
+  - **CREATE A CLASS:** five classes for Zombies alone (docs/HUB.md): the
+    pistol you start with, its camo and three attachments, and an ability.
+    What of it counts is the host's **Starting Class** rule
+    (`sv_zombies_class`): all of it, as shipped.
   - **GUNSMITH:** your guns, in the lobby's own look (its font and colours
     over the moving background) and in tabs by sort -- Pistols, SMGs, Rifles,
     Shotguns, LMGs, Snipers, Launchers, Special (Q / E or LB / RB). Every gun
@@ -697,7 +698,7 @@ kind: up again where they fell.)
   installed is used. `start.maps` gives a map its own over that. If none of
   them is installed, `sv_zombies_start_weapon` (glock, USP) is used.
   Dev Tools: Hooks > Zombies > Starting weapon, which also says whether
-  each one is installed. A sidearm you picked for your own class
+  each one is installed. The starting pistol of your own Zombies class
   (`sv_zombies_class`, docs/HUB.md) goes before it.
 - **The Upgrader** (5000, needs the power). On the Depot it is in the room
   the teleporter goes to, and nowhere else. Hold use with a gun in your
@@ -1437,7 +1438,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_egg_progress` | true | the easter egg says "Something has changed (2 / 6)" as each step is done |
 | `sv_zombies_start_points` | 500 | |
 | `sv_zombies_start_weapon` | glock,USP | if none of Loot's starting weapons (M1911) is installed: the first of these that is |
-| `sv_zombies_class` | sidearm | what of their class (docs/HUB.md) players start each life with: `pistol` (nothing: the map's own), `sidearm` (the secondary, blade and grenades they picked), `all` (the primary too) |
+| `sv_zombies_class` | sidearm | what of their class (docs/HUB.md) players start each life with: `pistol` (nothing: the map's own), `sidearm` (the pistol of their Zombies class, with its attachments and camo, and its ability), `all` (and the guns, blade and grenade of their multiplayer class) |
 | `sv_zombies_late_round` | 5 | the main menu sends nobody new to a game past this round (0: always) |
 | `sv_zombies_break` | 12 | seconds between rounds |
 | `sv_zombies_max_alive` | 24 | zombies on the map at once (the engine's `sv_npc_max` caps it too) |

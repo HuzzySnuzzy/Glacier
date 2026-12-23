@@ -1,17 +1,25 @@
 -- ModuleScript: Player/ClassMenu
 --
--- YOUR CLASSES (GlacierModules.Loadouts; LoadoutServer keeps them): the five
--- kits you go in with, looked at, chosen and changed. One screen of its own,
--- in the look of the menu it is opened over -- the main menu, Zombies'
--- lobby, a pack's -- which leaves its background up behind it:
+-- CREATE A CLASS (GlacierModules.Loadouts; LoadoutServer keeps them): your
+-- five classes down the left, and all that is in the one you are looking at
+-- beside them, a box for each thing. Pick a box to change it:
 --
---   Glacier.OpenClasses(theme)   theme.look: "glacier" or "zombies" (colours)
+--   a gun         the guns, by sort (rifles, SMGs, snipers..), with what each
+--                 is like against the one you have
+--   under it      its camo, and its three attachments
+--   the rest      the blade, the grenade, the ability
+--
+-- In Zombies it is five of their own: the pistol you start with, its camo and
+-- attachments, and an ability.
+--
+--   Glacier.OpenClasses(theme)   theme.look: "glacier" (multiplayer's) or
+--                                "zombies" (Zombies' classes, and colours)
 --   Glacier.ClassesOpen()        so the menu under it can hide its own lines
 --
--- The numbers on a gun's card are the gun's own (after sv_ balance), and the
--- gun on it is dressed as you have it in the gunsmith. A change is sent as
--- it is made, and is what you have from the next time a mode gives you a
--- class: your next spawn in multiplayer, the next game in Zombies.
+-- It is one MenuScreen, over whatever menu is up, all of it done with the
+-- D-pad or stick and A, the arrows and Enter, a mouse or a finger. A change
+-- is sent as it is made, and is what you have the next time a mode gives you
+-- the class: your next spawn. What you may have is checked again there.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,20 +30,28 @@ local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
 local OnlyFor      = require(Modules:WaitForChild("OnlyFor"))
 local Gunsmith     = require(Modules:WaitForChild("Gunsmith"))
 local Loadouts     = require(Modules:WaitForChild("Loadouts"))
+local Abilities    = require(Modules:WaitForChild("Abilities"))
+local WeaponBars   = require(Modules:WaitForChild("WeaponBars"))
 local MenuScreen   = require(Modules:WaitForChild("MenuScreen"))
 local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
+local GunsmithMenu = require(script.Parent:WaitForChild("GunsmithMenu"))
 
 local ClassMenu = {}
 ClassMenu.Changed = Instance.new("BindableEvent")   -- your classes, or the one chosen
 
 local plr = Players.LocalPlayer
 
-local mine = Loadouts.Clean(nil)   -- { list, at }
+local mine = { mp = Loadouts.Clean(nil), zombies = Loadouts.Clean(nil, "zombies") }   -- { list, at } each
 local presets = {}                 -- your guns as the gunsmith has them
 local remote, smithRemote = nil, nil
 local screen = nil
 local theme = nil
+local set = "mp"                   -- whose classes are up
+local shown = 1                    -- and which of the five
+
+local GAP = 10
+local BELOW = 190                  -- what is said of a thing, under those to pick from
 
 local function upper(s) return string.upper(tostring(s or "")) end
 
@@ -62,8 +78,8 @@ end
 local function nameOf(class)
 	if class == nil then return "None" end
 	local stats = ItemRegistry.Stats(class)
-	local shown = type(stats) == "table" and type(stats.name) == "string" and stats.name ~= "" and stats.name or class
-	return (string.gsub(shown, "_", " "))
+	local called = type(stats) == "table" and type(stats.name) == "string" and stats.name ~= "" and stats.name or class
+	return (string.gsub(called, "_", " "))
 end
 
 local function round(v, places)
@@ -72,142 +88,471 @@ local function round(v, places)
 	return n == math.floor(n) and tostring(math.floor(n)) or tostring(n)
 end
 
--- The gun, blade or grenade's own card.
-local function itemCard(class)
-	if not class then return { title = "NOTHING", lines = { { "Nothing goes here." } } } end
+local function thousands(n)
+	local s = tostring(math.floor(n))
+	repeat
+		local more
+		s, more = string.gsub(s, "^(%d+)(%d%d%d)", "%1,%2")
+	until more == 0
+	return s
+end
+
+local PART_NAMES = { primary = "PRIMARY", secondary = "SECONDARY", melee = "MELEE", grenade = "GRENADE" }
+local function partName(part) return set == "zombies" and part == "secondary" and "STARTING PISTOL" or PART_NAMES[part] end
+
+-- A line about it: what it says of itself, else its magazine and trigger.
+local function wordsFor(class)
 	local s = ItemRegistry.Stats(class)
-	if type(s) ~= "table" then return { title = upper(nameOf(class)) } end
-	local lines = {}
-	local function line(label, value) table.insert(lines, { label, value }) end
-	local damage, rate = tonumber(s.damage), tonumber(s.fireRate)
-	if type(s.throwable) == "table" then
-		if type(s.description) == "string" and s.description ~= "" then table.insert(lines, { s.description }) end
-	else
-		if damage and damage > 0 then
-			local pellets = tonumber(s.pellets) or 1
-			line("Damage", pellets > 1 and ("%s x %d"):format(round(damage, 1), pellets) or round(damage, 1))
-		end
-		if rate then line(s.slot == "melee" and "Swings a minute" or "Rounds a minute", round(rate)) end
-		if tonumber(s.magSize) and s.magSize < math.huge then
-			local reserve = tonumber(s.maxReserve)
-			line("Magazine", round(s.magSize) .. (reserve and reserve < math.huge and (" / " .. round(reserve)) or ""))
-		end
-		if tonumber(s.reloadTime) and s.reloadTime > 0 then line("Reload", round(s.reloadTime, 1) .. " s") end
-		if s.slot ~= "melee" and rate then line("Fire", s.isAuto and "Automatic" or "One a click") end
-		if tonumber(s.maxPlayerSpeed) then line("Speed held", round(s.maxPlayerSpeed, 1)) end
-		if s.slot ~= "melee" and rate and GunLevels.On() then
-			local _, level = GunLevels.Get(class)
-			line("Weapon level", tostring(level))
-		end
+	if type(s) ~= "table" then return "" end
+	if type(s.description) == "string" and s.description ~= "" then return s.description end
+	local out = {}
+	if tonumber(s.magSize) and s.magSize < math.huge then
+		local spare = tonumber(s.maxReserve)
+		table.insert(out, round(s.magSize) .. (spare and spare < math.huge and (" / " .. round(spare)) or "") .. " rounds")
 	end
-	local p = presets[class] or {}
-	local dressed = Gunsmith.ClassFor(class, p.attached or {}, p.camo)
-	return { title = upper(nameOf(class)), gun = class, attached = p.attached, camo = p.camo, key = dressed, lines = lines }
+	if tonumber(s.fireRate) and s.slot ~= "melee" then table.insert(out, s.isAuto and "automatic" or "one a click") end
+	return table.concat(out, ", ")
+end
+
+local function levelNote(gun)
+	if not GunLevels.On() then return nil end
+	local _, level, _, need = GunLevels.Get(gun)
+	return need == math.huge and "LEVEL MAX" or "LEVEL " .. tostring(level)
 end
 
 --=====================================================================
--- FOR THE MENUS THAT SHOW THEM
+-- ONE CLASS
 --=====================================================================
 
-function ClassMenu.Classes() return mine.list end
-function ClassMenu.Chosen() return mine.at end
+local function classAt(i, of) return mine[of or set].list[i] or {} end
 
 -- Class `i` as this server would give it.
-function ClassMenu.Resolved(i)
-	return Loadouts.Resolve(mine.list[i] or {}, i, available())
+function ClassMenu.Resolved(i, of)
+	of = of or set
+	return Loadouts.Resolve(classAt(i, of), i, available(), of)
 end
 
-function ClassMenu.Choose(i)
-	if not mine.list[i] or i == mine.at then return end
-	mine.at = i
-	send("choose", i)
+-- How a gun comes in it: { attached, camo } (Loadouts.KitOf).
+local function kitOf(i, part, gun, of)
+	return (Loadouts.KitOf(classAt(i, of), part, gun, presets[gun]))
+end
+
+local function changed(i)
+	send("set", set, i, mine[set].list[i])
 	ClassMenu.Changed:Fire()
 end
 
-function ClassMenu.CardFor(i)
-	local r = ClassMenu.Resolved(i)
-	local p = r.primary and presets[r.primary] or {}
-	local lines = {}
-	for _, part in ipairs(Loadouts.PARTS) do table.insert(lines, { part.label, nameOf(r[part.key]) }) end
-	return { title = upper(r.name), gun = r.primary or r.secondary, attached = p and p.attached, camo = p and p.camo,
-		key = tostring(i) .. tostring(p and p.camo), lines = lines }
+local function setPart(i, part, value)
+	local class = mine[set].list[i]
+	local kit = class.kits and class.kits[part]
+	class[part] = value
+	-- (Its attachments go with the gun they were on.)
+	if kit and kit.gun ~= value then class.kits[part] = nil end
+	changed(i)
+end
+
+-- Its attachments and camo in this class: the gun with it, so that they are
+-- still on that gun wherever another one would have been given.
+local function setKit(i, part, gun, attached, camo)
+	local class = mine[set].list[i]
+	class[part] = gun
+	class.kits = class.kits or {}
+	class.kits[part] = { gun = gun, attached = attached, camo = camo }
+	changed(i)
+end
+
+-- What is on it, in the order of its boxes: { { place, name, a }, ... }.
+local function wornOn(kit)
+	local out = {}
+	for _, w in ipairs(Loadouts.Worn(kit.attached)) do
+		local a = Gunsmith.Attachment(w.name)
+		if a then table.insert(out, { place = w.place, name = w.name, a = a }) end
+	end
+	return out
+end
+
+-- Every attachment there is for a gun and for you, whatever its place.
+local function attachmentsFor(gun)
+	local options, out = Gunsmith.OptionsFor(gun), {}
+	for _, place in ipairs(Loadouts.PLACES) do
+		for _, a in ipairs(options[place] or {}) do
+			if OnlyFor.Allows(plr, a.def) then table.insert(out, a) end
+		end
+	end
+	return out
+end
+
+local function camosFor()
+	local out = {}
+	for _, c in ipairs(Gunsmith.Camos()) do
+		if not Gunsmith.Hidden(c) and OnlyFor.Allows(plr, c.def) then table.insert(out, c) end
+	end
+	return out
+end
+
+local function dressed(gun, attached, camo)
+	return function() return Gunsmith.Build(gun, attached or {}, camo, "Preview") end
+end
+
+-- An attachment by itself.
+local function piece(a)
+	return a.model and function() return a.model:Clone() end or nil
+end
+
+-- A camo's picture, or its colour where it has none.
+local function camoPicture(name)
+	local c = name and Gunsmith.Camo(name)
+	local def = c and c.def
+	if not def then return nil end
+	if type(def.texture) == "string" and def.texture ~= "" then return def.texture end
+	return type(def.frames) == "table" and def.frames[1] or nil
+end
+
+local function abilityPicture(a, box)
+	box.glyph = a and string.upper((string.gsub(a.name, "(%a)%a*%s*", "%1"))) or "+"
+	box.glyphSize = 44
+	if a and Abilities.SHEET ~= 0 then
+		local cell, at = Abilities.CELL, a.icon - 1
+		box.image, box.fit = Abilities.SHEET, Enum.ScaleType.Fit
+		box.rect = { Vector2.new(at % Abilities.ACROSS * cell, math.floor(at / Abilities.ACROSS) * cell), Vector2.new(cell, cell) }
+	end
+	return box
 end
 
 --=====================================================================
--- PAGES
+-- FOR THE MENUS THAT SHOW THEM ("mp" when they do not say whose)
+--=====================================================================
+
+function ClassMenu.Classes(of) return mine[of or "mp"].list end
+function ClassMenu.Chosen(of) return mine[of or "mp"].at end
+
+function ClassMenu.Choose(i, of)
+	local all = mine[of or "mp"]
+	if not all.list[i] or i == all.at then return end
+	all.at = i
+	send("choose", of or "mp", i)
+	ClassMenu.Changed:Fire()
+end
+
+function ClassMenu.CardFor(i, of)
+	of = of or "mp"
+	local r = ClassMenu.Resolved(i, of)
+	local lines = {}
+	for _, part in ipairs(Loadouts.SETS[of].parts) do
+		table.insert(lines, { of == "zombies" and "Starting pistol" or string.sub(PART_NAMES[part], 1, 1) .. string.lower(string.sub(PART_NAMES[part], 2)), nameOf(r[part]) })
+	end
+	local ability = Abilities.Allowed(r.ability, of)
+	table.insert(lines, { "Ability", ability and ability.name or "None" })
+	local part = r.primary and "primary" or "secondary"
+	local gun = r[part]
+	local kit = gun and kitOf(i, part, gun, of) or {}
+	return { title = upper(r.name), gun = gun, attached = kit.attached, camo = kit.camo,
+		key = of .. i .. (gun and Gunsmith.ClassFor(gun, kit.attached, kit.camo) or ""), lines = lines }
+end
+
+--=====================================================================
+-- THE CLASS: ITS BOXES
 --=====================================================================
 
 local pages = {}
 
-local function change(i, part, value)
-	local class = mine.list[i]
-	class[part] = value
-	send("set", i, class)
-	ClassMenu.Changed:Fire()
+-- A gun's boxes: itself, and under it its camo and three attachments.
+local function gunBoxes(page, r, part, x, y, w, high, small)
+	local i, gun = shown, r[part]
+	local picked = classAt(i)[part]
+	local missing = picked ~= nil and picked ~= "none" and picked ~= gun
+	local kit = gun and kitOf(i, part, gun) or { attached = {} }
+	local label = partName(part)
+	page:Box({ id = part, x = x, y = y, w = w, h = high, head = label, size = 28, text = gun and upper(nameOf(gun)) or "NONE",
+		note = gun and levelNote(gun) or nil, model = gun and dressed(gun, kit.attached, kit.camo) or nil, glyph = "+",
+		disabled = #available()[part] == 0, why = "There is nothing for it here",
+		desc = missing and ("Your %s is not in this game, so you have the %s here."):format(nameOf(picked), nameOf(gun))
+			or ("Pick another %s."):format(string.lower(label)),
+		press = function() screen:Open("gun", { part = part }) end })
+	y += high + 6
+	local cw = math.floor(w * 0.2)
+	local aw = math.floor((w - cw - 6 * Loadouts.ATTACHMENTS) / Loadouts.ATTACHMENTS)
+	local camo = kit.camo and Gunsmith.Camo(kit.camo)
+	page:Box({ id = part .. "_camo", x = x, y = y, w = cw, h = small, head = "CAMO", image = camo and camoPicture(kit.camo), glyph = camo and camo.label or "+",
+		glyphSize = camo and 15 or 30, disabled = gun == nil, why = "There is no gun to put it on",
+		desc = camo and ("%s. Pick another."):format(camo.label) or "A camo for it.",
+		press = function() screen:Open("camo", { part = part }) end })
+	local worn, any = wornOn(kit), gun ~= nil and #attachmentsFor(gun) > 0
+	for box = 1, Loadouts.ATTACHMENTS do
+		local w1 = worn[box]
+		page:Box({ id = part .. "_" .. box, x = x + cw + 6 + (box - 1) * (aw + 6), y = y, w = aw, h = small, size = 16,
+			text = w1 and upper(w1.a.label) or nil, model = w1 and piece(w1.a) or nil, glyph = w1 and "" or "+",
+			disabled = not any, why = gun and "Nothing here goes on it" or "There is no gun to put it on",
+			desc = w1 and GunsmithMenu.Summary(w1.a.def) or any and "An attachment: three go on a gun." or "Nothing here goes on it.",
+			press = function() screen:Open("attachment", { part = part, box = math.min(box, #worn + 1) }) end })
+	end
+end
+
+local function abilityBox(page, r, x, y, w, h)
+	local a = Abilities.Allowed(r.ability, set, GunLevels.ForAbilities())
+	page:Box(abilityPicture(a, { id = "ability", x = x, y = y, w = w, h = h, head = "ABILITY", size = 22, text = a and upper(a.name) or "NONE",
+		desc = a and a.desc or "Something extra, for as long as you have the class.",
+		press = function() screen:Open("ability") end }))
 end
 
 pages.main = function(page)
-	page.title, page.subtitle, page.accent = "CLASSES", "THE SAME FIVE IN EVERY GAME", MenuScreen.Accent(theme and theme.look or "glacier")
-	page.backdrop = "world"
-	page.heading = "PICK ONE"
-	for i, class in ipairs(mine.list) do
-		page:Add({ text = ("%d   %s"):format(i, upper(class.name)), value = i == mine.at and "CHOSEN" or "", card = ClassMenu.CardFor(i),
-			desc = i == mine.at and "The one you go in with. Pick it to change it." or "Pick it to go in with it, or to change it.",
-			press = function() screen:Open("class", i) end })
-	end
-	page:Add({ text = "GUNSMITH", gap = true, desc = "Attachments and a camo on each of your guns: every class has them so.",
-		press = function() pcall(G.OpenGunsmith, "presets", theme) end })
-	page:Back("BACK")
-end
+	page.title, page.accent = "CREATE A CLASS", MenuScreen.Accent(theme and theme.look or "glacier")
+	page.subtitle = set == "zombies" and "ZOMBIES" or "MULTIPLAYER"
+	page.backdrop, page.heading = "world", "<  BACK"
+	local all = mine[set]
+	local lw = 250
 
-pages.class = function(page)
-	local i = page.arg
-	local class, r = mine.list[i], ClassMenu.Resolved(i)
-	page.heading = ("CLASS %d"):format(i)
-	page:Add({ text = i == mine.at and "CHOSEN" or "GO IN WITH THIS", card = ClassMenu.CardFor(i),
-		desc = i == mine.at and "This is the class you go in with." or "Your class from the next time you go in.",
-		press = function()
-			ClassMenu.Choose(i)
+	-- The five.
+	for i, class in ipairs(all.list) do
+		local function look()
+			if shown == i then return end
+			shown = i
 			screen:Refresh()
-		end })
-	page:Add({ text = "NAME", value = upper(class.name), card = ClassMenu.CardFor(i), gap = true, desc = "What you call it.", step = function(by)
-		local at = table.find(Loadouts.NAMES, class.name) or 1
-		change(i, "name", Loadouts.NAMES[(at - 1 + by) % #Loadouts.NAMES + 1])
-		screen:Refresh()
-	end })
-	for _, part in ipairs(Loadouts.PARTS) do
-		local picked = class[part.key]
-		local missing = picked ~= nil and picked ~= "none" and picked ~= r[part.key]
-		page:Add({ text = upper(part.label), value = upper(nameOf(r[part.key])), card = itemCard(r[part.key]), disabled = #available()[part.key] == 0,
-			why = "There is nothing for it here",
-			desc = missing and ("Your %s is not in this game, so you have the %s here."):format(nameOf(picked), nameOf(r[part.key]))
-				or ("Pick its %s."):format(string.lower(part.label)),
-			press = function() screen:Open("pick", { i, part.key }) end })
-	end
-	page:Back()
-end
-
-pages.pick = function(page)
-	local i, key = page.arg[1], page.arg[2]
-	local r = ClassMenu.Resolved(i)
-	local label = key
-	for _, part in ipairs(Loadouts.PARTS) do if part.key == key then label = part.label end end
-	page.heading = upper(label)
-	for _, class in ipairs(available()[key]) do
-		page:Add({ text = upper(nameOf(class)), small = true, value = r[key] == class and "CARRIED" or "", card = itemCard(class),
-			desc = r[key] == class and "What this class has now." or ("Put it in class %d."):format(i),
-			press = function()
-				change(i, key, class)
-				screen:Back()
+		end
+		page:Box({ id = "class" .. i, group = "classes", current = i == shown, plain = true, x = 0, y = (i - 1) * 52, w = lw, h = 46,
+			text = ("%d   %s"):format(i, upper(class.name)), note = i == all.at and "IN USE" or nil,
+			desc = i == all.at and "The class you go in with. Pick it to change what is in it." or "Pick it to change what is in it.",
+			show = look, press = function()
+				look()
+				screen:Focus(set == "zombies" and "secondary" or "primary")
 			end })
 	end
-	if key ~= "primary" then
-		page:Add({ text = "NONE", small = true, value = r[key] == nil and "CARRIED" or "", desc = "Go in without one.", press = function()
-			change(i, key, "none")
-			screen:Back()
+	local y = Loadouts.COUNT * 52 + 12
+	page:Box({ id = "use", plain = true, x = 0, y = y, w = lw, h = 46, size = 22, text = shown == all.at and "IN USE" or "USE THIS CLASS", picked = shown ~= all.at,
+		disabled = shown == all.at, why = "It is the one you go in with", desc = shown == all.at and "This is the class you go in with." or "Go in with this one, from your next spawn.",
+		press = function()
+			ClassMenu.Choose(shown, set)
+			screen:Refresh()
 		end })
+	page:Box({ id = "name", plain = true, x = 0, y = y + 52, w = lw, h = 46, size = 22, text = "NAME", note = upper(classAt(shown).name), desc = "What you call it.",
+		press = function() screen:Open("name") end })
+
+	-- What is in it.
+	local r = ClassMenu.Resolved(shown)
+	local x0 = lw + 28
+	local w = page.w - x0
+	local gw = math.floor((w - GAP) / 2)
+	if set == "zombies" then
+		local small = 104
+		local high = math.min(page.h - small - 6, 460)
+		gunBoxes(page, r, "secondary", x0, 0, gw, high, small)
+		abilityBox(page, r, x0 + gw + GAP, 0, gw, high + small + 6)
+	else
+		local small = 88
+		local low = math.floor((page.h - small) * 0.36)
+		local high = page.h - small - low - 6 - GAP
+		gunBoxes(page, r, "primary", x0, 0, gw, high, small)
+		gunBoxes(page, r, "secondary", x0 + gw + GAP, 0, gw, high, small)
+		local top = high + small + 6 + GAP
+		local bw = math.floor((w - GAP * 2) / 3)
+		for n, part in ipairs({ "melee", "grenade" }) do
+			local class = r[part]
+			page:Box({ id = part, x = x0 + (n - 1) * (bw + GAP), y = top, w = bw, h = low, head = partName(part), size = 22, text = upper(nameOf(class)),
+				model = class and dressed(class) or nil, glyph = class and "" or "+", disabled = #available()[part] == 0, why = "There is nothing for it here",
+				desc = ("Pick another %s."):format(part == "melee" and "blade" or "grenade"),
+				press = function() screen:Open("item", { part = part }) end })
+		end
+		abilityBox(page, r, x0 + 2 * (bw + GAP), top, bw, low)
 	end
-	page:Back()
+
+	-- Back is first back to the list of classes.
+	page.goBack = function()
+		local at = screen.items[screen.cursor]
+		if at and at.group ~= "classes" then return screen:Focus("class" .. shown) end
+		return false
+	end
+end
+
+--=====================================================================
+-- WHAT TO PUT IN IT
+--=====================================================================
+
+-- The top of a page of things to pick, and where each goes: a function that
+-- gives the next box's x, y, w and h, `across` in a row from `x0`.
+local function picker(page, title, across, high, x0)
+	page.title, page.subtitle = title, ("CLASS %d  /  %s"):format(shown, upper(classAt(shown).name))
+	page.heading, page.below = "BACK", BELOW
+	x0 = x0 or 0
+	local w = math.floor((page.w - x0 - GAP * (across - 1)) / across)
+	if high > 60 then high = math.clamp(math.floor(w * 0.42), high, 180) end
+	local n = 0
+	return function(box)
+		box.x, box.y, box.w, box.h = x0 + n % across * (w + GAP), math.floor(n / across) * (high + GAP), w, high
+		n += 1
+		if box.picked then page.start = box.id end
+		return page:Box(box)
+	end
+end
+
+-- Taken, and back to the class.
+local function taking(fn, ...)
+	local with = { ... }
+	return function()
+		fn(unpack(with))
+		screen:Back()
+	end
+end
+
+pages.gun = function(page)
+	local part, r = page.arg.part, ClassMenu.Resolved(shown)
+	local now = r[part]
+	local bySort, other = {}, {}
+	for _, gun in ipairs(available()[part]) do
+		local sort = Loadouts.SortOf(ItemRegistry.Stats(gun) or {})
+		if not bySort[sort] then
+			bySort[sort] = {}
+			local known = false
+			for _, s in ipairs(Loadouts.SORTS) do known = known or s.key == sort end
+			if not known then table.insert(other, { key = sort, label = sort }) end
+		end
+		table.insert(bySort[sort], gun)
+	end
+	local sorts = {}
+	for _, list in ipairs({ Loadouts.SORTS, other }) do
+		for _, s in ipairs(list) do if bySort[s.key] then table.insert(sorts, s) end end
+	end
+	if not (page.arg.sort and bySort[page.arg.sort]) then
+		page.arg.sort = now and Loadouts.SortOf(ItemRegistry.Stats(now) or {}) or sorts[1] and sorts[1].key
+	end
+	for n, s in ipairs(sorts) do
+		local function look()
+			if page.arg.sort == s.key then return end
+			page.arg.sort = s.key
+			screen:Refresh()
+		end
+		page:Box({ id = "sort_" .. s.key, group = "sorts", current = s.key == page.arg.sort, plain = true, x = 0, y = (n - 1) * 46, w = 200, h = 40, size = 22,
+			text = upper(s.label), note = tostring(#bySort[s.key]), desc = "", show = look, press = function()
+				look()
+				if not screen:Focus("now") then screen:Focus("first") end
+			end })
+	end
+	local put = picker(page, partName(part), 4, 118, 200 + 24)
+	local kitNow = now and kitOf(shown, part, now)
+	local before = now and Gunsmith.PreviewStats(now, kitNow.attached, kitNow.camo) or nil
+	for n, gun in ipairs(bySort[page.arg.sort] or {}) do
+		local kit = kitOf(shown, part, gun)
+		put({ id = gun == now and "now" or n == 1 and "first" or gun, text = upper(nameOf(gun)), note = levelNote(gun), picked = gun == now, size = 18,
+			model = dressed(gun, kit.attached, kit.camo), desc = gun == now and "What this class has now." or "Put it in this class.",
+			press = taking(setPart, shown, part, gun),
+			facts = function()
+				local after = Gunsmith.PreviewStats(gun, kit.attached, kit.camo)
+				return { title = upper(nameOf(gun)), words = wordsFor(gun), bars = WeaponBars.Compare(before or after, after), model = dressed(gun, kit.attached, kit.camo),
+					side = now and gun ~= now and { title = "AGAINST", lines = { upper(nameOf(now)) } } or nil }
+			end })
+	end
+	if part ~= "primary" and set ~= "zombies" then
+		put({ id = "none", text = "NONE", glyph = "-", picked = now == nil, size = 18, desc = "Go in without one.", press = taking(setPart, shown, part, "none") })
+	end
+end
+
+pages.attachment = function(page)
+	local part, box = page.arg.part, page.arg.box
+	local gun = ClassMenu.Resolved(shown)[part]
+	if not gun then return picker(page, "ATTACHMENTS", 6, 104) end
+	local put = picker(page, upper(nameOf(gun)) .. " ATTACHMENTS", 6, 104)
+	local kit = kitOf(shown, part, gun)
+	local worn = wornOn(kit)
+	local here = worn[box]
+	local before = Gunsmith.PreviewStats(gun, kit.attached, kit.camo)
+	local names = {}
+	for n = 1, Loadouts.ATTACHMENTS do names[n] = worn[n] and worn[n].a.label or "-" end
+	-- With `a` in this box, or out of it if it is on already.
+	local function with(a)
+		if not a then return Loadouts.PutOn(kit.attached, box, nil, nil) end
+		for n, w in ipairs(worn) do
+			if w.a.name == a.name then return Loadouts.PutOn(kit.attached, n, nil, nil) end
+		end
+		return Loadouts.PutOn(kit.attached, box, a.slot, a.name)
+	end
+	local function facts(a, title, words)
+		return function()
+			local attached = with(a)
+			attached.charm = kit.attached.charm
+			return { title = title, words = words, bars = WeaponBars.Compare(before, Gunsmith.PreviewStats(gun, attached, kit.camo)),
+				model = dressed(gun, attached, kit.camo), side = { title = "EQUIPPED", lines = names } }
+		end
+	end
+	put({ id = "none", text = "NONE", glyph = "-", size = 17, picked = here == nil, desc = here and "Leave this one empty." or "Nothing is in this one.",
+		press = taking(function() setKit(shown, part, gun, with(nil), kit.camo) end), facts = facts(nil, "NONE", "Nothing in this one.") })
+	for _, a in ipairs(attachmentsFor(gun)) do
+		local on, clash = false, nil
+		for n, w in ipairs(worn) do
+			if w.a.name == a.name then on = true elseif w.place == a.slot and n ~= box then clash = w.a end
+		end
+		local open, need = GunLevels.Unlocked(gun, "attachment", a.name)
+		local locked = not open and not on
+		put({ id = here and here.a.name == a.name and "here" or a.name, text = upper(a.label), model = piece(a), glyph = a.label, glyphSize = 18, size = 17, picked = on, locked = locked,
+			warn = clash ~= nil and not on, note = locked and (need and "LEVEL " .. need or "LOCKED") or nil, disabled = locked,
+			why = need and ("It unlocks when the gun is level %d"):format(need) or "It is locked",
+			desc = locked and (need and ("Unlocks at weapon level %d."):format(need) or "It is locked.") or on and "On it now: pick it to take it off."
+				or clash and ("It goes where the %s is, which comes off."):format(clash.label) or "Put it on.",
+			press = taking(function() setKit(shown, part, gun, with(a), kit.camo) end), facts = facts(a, upper(a.label), GunsmithMenu.Summary(a.def)) })
+		if here and here.a.name == a.name then page.start = "here" end
+	end
+end
+
+pages.camo = function(page)
+	local part = page.arg.part
+	local gun = ClassMenu.Resolved(shown)[part]
+	if not gun then return picker(page, "CAMO", 6, 104) end
+	local put = picker(page, upper(nameOf(gun)) .. " CAMO", 6, 104)
+	local kit = kitOf(shown, part, gun)
+	local now = kit.camo and Gunsmith.Camo(kit.camo)
+	local function to(camo) return taking(function() setKit(shown, part, gun, Loadouts.PutOn(kit.attached, 0, nil, nil), camo) end) end
+	put({ id = "none", text = "NONE", glyph = "-", size = 17, picked = now == nil, desc = "The gun as it was made.", press = to(nil),
+		facts = function() return { title = "NONE", words = "The gun as it was made.", model = dressed(gun, kit.attached, nil) } end })
+	for _, c in ipairs(camosFor()) do
+		local open, need = GunLevels.Unlocked(gun, "camo", c.name)
+		local on = now ~= nil and now.name == c.name
+		local locked = not open and not on
+		local moves = Gunsmith.Moves(c.def) or type(c.def.drawn) == "table" and c.def.drawn.speed ~= nil
+		put({ id = c.name, text = upper(c.label), image = camoPicture(c.name), glyph = c.label, glyphSize = 18, size = 17, picked = on, locked = locked,
+			note = locked and (need and "LEVEL " .. need or "LOCKED") or nil, disabled = locked,
+			why = need and ("It unlocks when the gun is level %d"):format(need) or "It is locked",
+			desc = locked and (need and ("Unlocks at weapon level %d."):format(need) or "It is locked.") or on and "On it now." or "Put it on.", press = to(c.name),
+			facts = function() return { title = upper(c.label), words = moves and "It moves." or "", model = dressed(gun, kit.attached, c.name) } end })
+	end
+end
+
+-- A blade or a grenade.
+pages.item = function(page)
+	local part = page.arg.part
+	local now = ClassMenu.Resolved(shown)[part]
+	local put = picker(page, partName(part), 5, 118)
+	local before = now and ItemRegistry.Stats(now)
+	for _, class in ipairs(available()[part]) do
+		put({ id = class, text = upper(nameOf(class)), model = dressed(class), glyph = nameOf(class), glyphSize = 18, size = 18, picked = class == now,
+			desc = class == now and "What this class has now." or "Put it in this class.", press = taking(setPart, shown, part, class),
+			facts = function()
+				local stats = ItemRegistry.Stats(class)
+				return { title = upper(nameOf(class)), words = part == "grenade" and (stats.description or "") or wordsFor(class), bars = WeaponBars.Compare(before or stats, stats),
+					model = dressed(class), side = now and class ~= now and part == "melee" and { title = "AGAINST", lines = { upper(nameOf(now)) } } or nil }
+			end })
+	end
+	put({ id = "none", text = "NONE", glyph = "-", size = 18, picked = now == nil, desc = "Go in without one.", press = taking(setPart, shown, part, "none") })
+end
+
+pages.ability = function(page)
+	local xp = GunLevels.ForAbilities()
+	local put = picker(page, "ABILITIES", 4, 128)
+	page.subtitle = page.subtitle .. (xp and ("  /  %s XP WITH ALL YOUR GUNS"):format(thousands(xp)) or "")
+	local now = Abilities.Allowed(classAt(shown).ability, set, xp)
+	for _, a in ipairs(Abilities.For(set)) do
+		local locked = xp ~= nil and xp < a.xp
+		put(abilityPicture(a, { id = a.key, text = upper(a.name), size = 18, picked = a == now, locked = locked, disabled = locked, note = locked and thousands(a.xp) .. " XP" or nil,
+			why = ("It unlocks at %s XP: every kill, with any gun, counts"):format(thousands(a.xp)), press = taking(setPart, shown, "ability", a.key),
+			desc = locked and ("Unlocks at %s XP, with all your guns together. You have %s."):format(thousands(a.xp), thousands(xp)) or a == now and "What this class has now." or "Put it in this class.",
+			facts = function() return { title = upper(a.name), words = a.desc } end }))
+	end
+	put({ id = "none", text = "NONE", glyph = "-", size = 18, picked = now == nil, desc = "Go in without one.", press = taking(setPart, shown, "ability", nil) })
+end
+
+pages.name = function(page)
+	local put = picker(page, "NAME", 4, 52)
+	page.below = 0
+	for _, name in ipairs(Loadouts.NAMES) do
+		put({ id = name, plain = true, text = upper(name), picked = name == classAt(shown).name, desc = "Call it that.", press = taking(setPart, shown, "name", name) })
+	end
 end
 
 --=====================================================================
@@ -223,11 +568,19 @@ end
 function ClassMenu.Open(with)
 	if with == false then return ClassMenu.Close() end
 	theme = type(with) == "table" and with or { look = "glacier" }
+	set = theme.look == "zombies" and "zombies" or "mp"
+	shown = mine[set].at
 	send("get")
 	if smithRemote then smithRemote:FireServer("presets") end
 	screen:Show("main")
-	screen.cursor = mine.at
-	screen:Refresh()
+	screen:Focus("class" .. shown)
+end
+
+local function alike(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+	for k, v in pairs(a) do if not alike(v, b[k]) then return false end end
+	for k in pairs(b) do if a[k] == nil then return false end end
+	return true
 end
 
 function ClassMenu.Init()
@@ -238,10 +591,6 @@ function ClassMenu.Init()
 		covered = function()
 			local ok, smith = pcall(G.GunsmithOpen)
 			return (ok and smith) or G.SettingsOpen()
-		end,
-		step = function()
-			local ok, smith = pcall(G.GunsmithOpen)
-			screen:SetBare(ok and smith == true)
 		end,
 	})
 	local opener = Instance.new("BindableEvent")
@@ -261,16 +610,10 @@ function ClassMenu.Init()
 		remote = remotes:WaitForChild("GlacierClasses", 60)
 		if not remote then return end
 		remote.OnClientEvent:Connect(function(what, got)
-			if what ~= "classes" then return end
-			local fresh = Loadouts.Clean(got)
+			if what ~= "classes" or type(got) ~= "table" then return end
+			local fresh = { mp = Loadouts.Clean(got.mp), zombies = Loadouts.Clean(got.zombies, "zombies") }
 			-- (An echo of a change of ours changes nothing on the screen.)
-			local same = fresh.at == mine.at
-			for i, class in ipairs(fresh.list) do
-				for k in pairs({ name = true, primary = true, secondary = true, melee = true, grenade = true }) do
-					same = same and class[k] == mine.list[i][k]
-				end
-			end
-			if same then return end
+			if alike(fresh, mine) then return end
 			mine = fresh
 			if screen.showing then screen:Refresh() end
 			ClassMenu.Changed:Fire()
@@ -281,7 +624,7 @@ function ClassMenu.Init()
 		smithRemote = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("GunsmithRequest", 60)
 		if not smithRemote then return end
 		smithRemote.OnClientEvent:Connect(function(what, got)
-			if what ~= "presets" or type(got) ~= "table" then return end
+			if what ~= "presets" or type(got) ~= "table" or alike(got, presets) then return end
 			presets = got
 			if screen.showing then screen:Refresh() end
 			ClassMenu.Changed:Fire()

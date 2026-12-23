@@ -40,6 +40,32 @@
 --   })
 --   page:Back("BACK")           the line that goes back
 --
+-- A BOARD is a page of boxes in place of the list (Create a Class): page:Box
+-- in place of page:Add, each where it is put, page.w by page.h to put them
+-- in (more, and it scrolls). Up, down, left and right go to the nearest box
+-- that way (BoxNav).
+--   page:Box({
+--       x, y, w, h
+--       head                    a word over it ("PRIMARY")
+--       text, note              its name, and a word at its right
+--       plain                   a line of a column: only the text, across it
+--       image (rect, fit)       a picture; or
+--       model = function() end  a Model to look at; or
+--       glyph                   letters, large
+--       picked                  what is on now: filled with the accent
+--       locked, warn            dimmed; a "!" in its corner
+--       id                      for screen:Focus(id) and page.start
+--       group, current, skip    BoxNav's
+--       press, desc, disabled, why     as a line's
+--       show = function() end   the cursor came to it by keys (not a mouse)
+--       facts = function() end  what is said of it below the board, given
+--                               page.below (its height): { title, words,
+--                               bars = WeaponBars.Compare(..), model, side =
+--                               { title, lines = { .. } } }
+--   })
+--   page.start                  the box it opens on
+--   page.goBack                 function: true if it dealt with Back itself
+--
 -- Arrows, the D-pad or the stick choose; Enter, A or a click picks; Left and
 -- Right step a value; Backspace or B goes back. It moves its own cursor:
 -- Roblox's controller selection is kept off it.
@@ -52,6 +78,7 @@ local GuiService        = game:GetService("GuiService")
 local TweenService      = game:GetService("TweenService")
 
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
+local BoxNav       = require(script.Parent:WaitForChild("BoxNav"))
 
 local MenuScreen = {}
 MenuScreen.__index = MenuScreen
@@ -74,6 +101,12 @@ end
 local ROW_H, SMALL_H, ROW_GAP, GROUP_GAP = 46, 38, 2, 14
 local LIST_Y, LIST_W = 226, 470
 local TABLE_W = 1160
+-- A board: under a smaller title, over one line of words and the hints. PAD:
+-- room round the boxes for their outlines.
+local BOARD_X, BOARD_Y, BOARD_FOOT, BOARD_W, BOARD_H, PAD = 60, 126, 98, 1800, 760, 4
+local SQUARES = 20
+local GOLD = Color3.fromRGB(255, 220, 110)      -- round the box the cursor is on
+local GAIN, LOSS = Color3.fromRGB(70, 232, 112), Color3.fromRGB(226, 72, 60)
 
 local function face(weight)
 	local ok, f = pcall(Font.new, MenuScreen.FONT, weight)
@@ -104,6 +137,42 @@ function MenuScreen.Picture(id)
 	if id == "" or id == "0" then return "" end
 	if string.match(id, "^%d+$") then return "rbxassetid://" .. id end
 	return id
+end
+
+-- A camera on a model, side on: along its thinnest side, whichever way it
+-- was built, filling a picture `shape` times as wide as it is high.
+local function lookAt(cam, model, shape, sway)
+	local cf, size = model:GetBoundingBox()
+	local axes = { { size.X, cf.RightVector }, { size.Y, cf.UpVector }, { size.Z, cf.LookVector } }
+	table.sort(axes, function(a, b) return a[1] < b[1] end)
+	local side, up, long, high = axes[1][2], axes[2][2], axes[3][1], axes[2][1]
+	local half = math.tan(math.rad(cam.FieldOfView / 2))
+	local dist = math.max(long / 2 / (half * math.max(shape, 0.1)), high / 2 / half) * 1.2 + axes[1][1]
+	local around = CFrame.fromAxisAngle(up, sway or 0)
+	cam.CFrame = CFrame.lookAt(cf.Position + around:VectorToWorldSpace(side) * dist, cf.Position, up)
+end
+
+-- What `build` makes, in a ViewportFrame of its own. The model and camera,
+-- or nil when it makes nothing.
+local function hang(view, build)
+	local ok, model = pcall(build)
+	if not (ok and typeof(model) == "Instance" and model:IsA("Model")) then return nil end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = true end
+	end
+	model.Parent = view
+	local cam = make("Camera", view, { FieldOfView = 30 })
+	view.CurrentCamera = cam
+	return model, cam
+end
+
+local function viewport(parent, props)
+	local v = make("ViewportFrame", parent, {
+		BackgroundTransparency = 1, BorderSizePixel = 0, Ambient = Color3.fromRGB(170, 176, 186),
+		LightColor = Color3.fromRGB(255, 252, 245), LightDirection = Vector3.new(-0.6, -1, -0.5),
+	})
+	for k, value in pairs(props) do v[k] = value end
+	return v
 end
 
 --=====================================================================
@@ -186,6 +255,41 @@ function MenuScreen.new(opts)
 	self.heading.MouseLeave:Connect(function() self.heading.TextColor3 = IDLE end)
 	self.heading.Activated:Connect(function() if self:Live() then self:Back() end end)
 
+	-- ---- a board of boxes, and what is said of one below it ----
+	self.board = make("ScrollingFrame", root, {
+		Name = "Board", Position = UDim2.fromOffset(BOARD_X - PAD, BOARD_Y - PAD), BackgroundTransparency = 1, BorderSizePixel = 0,
+		Selectable = false, Visible = false, CanvasSize = UDim2.fromOffset(0, 0), ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 4, ScrollBarImageTransparency = 0.3, ElasticBehavior = Enum.ElasticBehavior.Never,
+	})
+	self.rails = {}
+	for i = 1, 2 do
+		self.rails[i] = make("Frame", root, { BackgroundColor3 = IDLE, BackgroundTransparency = 0.7, BorderSizePixel = 0, Visible = false })
+	end
+	self.facts = make("Frame", root, { Name = "Facts", BackgroundTransparency = 1, Visible = false })
+	self.factTitle = text(self.facts, { Size = UDim2.fromOffset(520, 42), Text = "", TextSize = 38, TextTruncate = Enum.TextTruncate.AtEnd }, true)
+	self.factWords = text(self.facts, {
+		Position = UDim2.fromOffset(0, 42), Size = UDim2.fromOffset(520, 24), Text = "", TextSize = 18, TextColor3 = IDLE,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	self.bars = {}
+	for i = 1, 6 do
+		local row = make("Frame", self.facts, {
+			Position = UDim2.fromOffset(0, 74 + (i - 1) * 19), Size = UDim2.fromOffset(420, 18), BackgroundTransparency = 1, Visible = false,
+		})
+		local bar = { frame = row, squares = {}, label = text(row, { Size = UDim2.fromOffset(110, 18), Text = "", TextSize = 16, TextColor3 = IDLE }) }
+		for q = 1, SQUARES do
+			bar.squares[q] = make("Frame", row, {
+				Position = UDim2.fromOffset(112 + (q - 1) * 15, 3), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = TEXT, BorderSizePixel = 0,
+			})
+		end
+		self.bars[i] = bar
+	end
+	self.sideHead = text(self.facts, { Position = UDim2.fromOffset(450, 74), Size = UDim2.fromOffset(240, 20), Text = "", TextSize = 16, TextColor3 = DIM })
+	self.sideLines = text(self.facts, {
+		Position = UDim2.fromOffset(450, 95), Size = UDim2.fromOffset(240, 90), Text = "", TextSize = 18, TextYAlignment = Enum.TextYAlignment.Top,
+	})
+	self.factGun = viewport(self.facts, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 440, 1, 0) })
+
 	-- ---- the list ----
 	self.head = make("Frame", root, {
 		Position = UDim2.fromOffset(44, LIST_Y - 2), Size = UDim2.fromOffset(TABLE_W, 26), BackgroundTransparency = 1, Visible = false,
@@ -228,10 +332,7 @@ function MenuScreen.new(opts)
 	self.cardNone = text(self.cardImage, {
 		Size = UDim2.fromScale(1, 1), Text = "NO PICTURE", TextSize = 18, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	self.cardGun = make("ViewportFrame", card, {
-		LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 180), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
-		Ambient = Color3.fromRGB(170, 176, 186), LightColor = Color3.fromRGB(255, 252, 245), LightDirection = Vector3.new(-0.6, -1, -0.5),
-	})
+	self.cardGun = viewport(card, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 180), Visible = false })
 	self.cardTitle = text(card, {
 		LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 32), Text = "", TextSize = 22,
 	}, true)
@@ -269,7 +370,12 @@ function MenuScreen.new(opts)
 		root.Position = UDim2.fromOffset(at.X, at.Y)
 		root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
 		self.room = Vector2.new(size.X / scale, size.Y / scale)
-		self:fitList()
+		local w, h = self:boardRoom()
+		if self.page and self.page.board and (w ~= self.page.w or h ~= self.page.h) then
+			self:Refresh()      -- (laid out again for the room there is now)
+		else
+			self:fitList()
+		end
 	end
 	for _, c in ipairs({
 		safe:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit),
@@ -290,8 +396,27 @@ function MenuScreen:Destroy()
 	self.probe:Destroy()
 end
 
+-- What a board has to be laid out in, with what is said below it.
+function MenuScreen:boardRoom()
+	local room = self.room or Vector2.new(1280, 760)
+	return math.floor(math.min(BOARD_W, room.X - BOARD_X * 2)), math.floor(math.min(BOARD_H, room.Y - BOARD_Y - BOARD_FOOT))
+end
+
+function MenuScreen:fitBoard()
+	local page = self.page
+	local w, h, below = page.w, page.h, page.below or 0
+	self.board.Size = UDim2.fromOffset(w + PAD * 2 + 6, h - (below > 0 and below + 14 or 0) + PAD * 2)
+	self.facts.Position = UDim2.fromOffset(BOARD_X, BOARD_Y + h - below)
+	self.facts.Size = UDim2.fromOffset(w, below)
+	for i, rail in ipairs(self.rails) do
+		rail.Position = UDim2.fromOffset(BOARD_X - 16, i == 1 and 22 or (self.room or Vector2.new(1280, 760)).Y - 54)
+		rail.Size = UDim2.fromOffset(w + 32, 2)
+	end
+end
+
 -- As much of the list as there is room for above the description.
 function MenuScreen:fitList()
+	if self.page and self.page.board then return self:fitBoard() end
 	local room = self.room or Vector2.new(1280, 760)
 	local wide = self.page and self.page.columns ~= nil
 	local top = LIST_Y + (wide and 30 or 0)
@@ -367,6 +492,10 @@ function Page:Add(item)
 	table.insert(self.items, item)
 	return item
 end
+function Page:Box(item)
+	self.board = true
+	return self:Add(item)
+end
 function Page:Back(label, desc)
 	local screen = self.screen
 	return self:Add({ text = label or "BACK", desc = desc or "", back = true, press = function() screen:Back() end })
@@ -399,6 +528,7 @@ function MenuScreen:Refresh()
 	local page = nil
 	for i, p in ipairs(self.stack) do
 		local fresh = setmetatable({ items = {}, screen = self, arg = p.arg, name = p.name }, Page)
+		fresh.w, fresh.h = self:boardRoom()
 		if page then
 			fresh.title, fresh.subtitle, fresh.accent, fresh.backdrop = page.title, page.subtitle, page.accent, page.backdrop
 		end
@@ -415,12 +545,19 @@ function MenuScreen:Refresh()
 	self.subtitle.Text = tostring(page.subtitle or "")
 	self.subtitle.TextColor3 = self.accent
 	self.heading.Text = page.heading and ((#self.stack > 1 and "<   " or "") .. page.heading) or ""
+	self:dress(page.board == true)
 	self.list.ScrollBarImageColor3 = self.accent
 	self.cardStroke.Color = self.accent
 	local wide = page.columns ~= nil
-	self.veil.BackgroundTransparency = wide and 0.45 or 1
+	self.veil.BackgroundTransparency = wide and 0.45 or page.board and 0.35 or 1
 	self.head.Visible = wide
 	self:fitList()
+	if page.start and not top.started then
+		for i, item in ipairs(self.items) do
+			if item.id == page.start then self.cursor = i end
+		end
+	end
+	top.started = true
 	self.cursor = math.clamp(self.cursor or 1, 1, math.max(#self.items, 1))
 	-- Not onto a line that does nothing, when there is one that does.
 	if self.items[self.cursor] and self.items[self.cursor].disabled and not self.items[self.cursor].desc then
@@ -435,10 +572,200 @@ function MenuScreen:Refresh()
 	self.builtPage, self.builtDepth = top.name, #self.stack
 end
 
+-- A board's title is smaller, its way back is at the bottom, and it has two
+-- thin lines for a frame.
+function MenuScreen:dress(board)
+	self.list.Visible, self.board.Visible = not board, board
+	for _, rail in ipairs(self.rails) do rail.Visible = board end
+	if self.boarded == board then return end
+	self.boarded = board
+	self.title.Position, self.title.TextSize = UDim2.fromOffset(60, board and 24 or 52), board and 56 or 82
+	self.subtitle.Position = UDim2.fromOffset(board and 62 or 64, board and 92 or 138)
+	self.desc.Position, self.desc.Size = UDim2.new(0, 60, 1, board and -62 or -66), board and UDim2.fromOffset(1100, 24) or UDim2.fromOffset(640, 64)
+	self.hints.Position = UDim2.new(0, board and 170 or 60, 1, board and -20 or -28)
+	self.heading.AnchorPoint = Vector2.new(0, board and 1 or 0)
+	self.heading.Position = board and UDim2.new(0, 60, 1, -16) or UDim2.fromOffset(60, 190)
+	self.heading.Size = UDim2.fromOffset(board and 100 or LIST_W, 30)
+	if not board then self:paintFacts(nil) end
+end
+
+local function vertical(...)
+	local keys = {}
+	for _, k in ipairs({ ... }) do table.insert(keys, NumberSequenceKeypoint.new(k[1], k[2])) end
+	return { Rotation = 90, Transparency = NumberSequence.new(keys) }
+end
+
+function MenuScreen:buildBox(i, item)
+	local w, h = item.w, item.h
+	local button = make("TextButton", self.board, {
+		Name = "Box" .. i, Position = UDim2.fromOffset(item.x + PAD, item.y + PAD), Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = item.plain and 0.7 or 0.42, BorderSizePixel = 0, Text = "",
+		AutoButtonColor = false, Selectable = false,
+	})
+	local row = { button = button, stroke = make("UIStroke", button, {
+		Thickness = 1, Color = IDLE, Transparency = 0.75, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,      -- (else it is the text's)
+	}) }
+	-- Light from below, as on a shelf; in the accent, for what is on.
+	local glow = make("Frame", button, {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = item.picked and self.accent or IDLE, BorderSizePixel = 0,
+	})
+	make("UIGradient", glow, item.picked and vertical({ 0, 0.85 }, { 1, 0.25 }) or vertical({ 0, 1 }, { 1, 0.86 }))
+	if item.plain then
+		row.label = text(button, {
+			Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(w - 28, h), Text = tostring(item.text or ""), TextSize = item.size or 24,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, true)
+		if item.note then
+			row.note = text(button, {
+				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(w - 28, h), Text = tostring(item.note),
+				TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
+			})
+		end
+		return row
+	end
+	local top, foot = item.head and 26 or 6, item.text and (item.size or 20) + 12 or 6
+	local dim = item.locked and 0.65 or item.disabled and 0.5 or 0
+	local place = { Position = UDim2.fromOffset(8, top), Size = UDim2.fromOffset(w - 16, h - top - foot) }
+	local shown = false
+	if item.model then
+		local view = viewport(button, place)
+		view.ImageTransparency = dim
+		local model, cam = hang(view, item.model)
+		if model then
+			shown = true
+			pcall(lookAt, cam, model, (w - 16) / math.max(h - top - foot, 1))
+		else
+			view:Destroy()
+		end
+	elseif item.image and item.image ~= "" and item.image ~= 0 then
+		shown = true
+		local picture = make("ImageLabel", button, {
+			Position = place.Position, Size = place.Size, BackgroundTransparency = 1, Image = MenuScreen.Picture(item.image),
+			ImageTransparency = dim, ScaleType = item.fit or Enum.ScaleType.Crop,
+		})
+		if item.rect then picture.ImageRectOffset, picture.ImageRectSize = item.rect[1], item.rect[2] end
+	end
+	if not shown and item.glyph then
+		text(button, {
+			Position = place.Position, Size = place.Size, Text = tostring(item.glyph), TextSize = item.glyphSize or 30, TextColor3 = IDLE,
+			TextTransparency = 0.25 + dim * 0.6, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true,
+		}, true)
+	end
+	if item.head then
+		text(button, { Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(w - 20, 20), Text = tostring(item.head), TextSize = 15, TextColor3 = IDLE })
+	end
+	if item.text then
+		row.label = text(button, {
+			AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -4), Size = UDim2.new(1, item.note and -90 or -20, 0, (item.size or 20) + 6),
+			Text = tostring(item.text), TextSize = item.size or 20, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, true)
+	end
+	if item.note then
+		row.note = text(button, {
+			AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -6), Size = UDim2.fromOffset(110, 18), Text = tostring(item.note), TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+	end
+	if item.warn then
+		text(button, {
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 3), Size = UDim2.fromOffset(20, 26), Text = "!", TextSize = 24,
+			TextColor3 = MenuScreen.ORANGE, TextXAlignment = Enum.TextXAlignment.Right,
+		}, true)
+	end
+	return row
+end
+
+local function byTouch() return UserInputService:GetLastInputType() == Enum.UserInputType.Touch end
+
+function MenuScreen:buildBoard(fresh)
+	local bottom = 0
+	for i, item in ipairs(self.items) do
+		bottom = math.max(bottom, item.y + item.h)
+		local row = self:buildBox(i, item)
+		self.rows[i] = row
+		row.button.MouseEnter:Connect(function()
+			if os.clock() - self.movedAt > 0.25 and not byTouch() and self:Live() then self:setCursor(i) end
+		end)
+		row.button.Activated:Connect(function()
+			if not self:Live() then return end
+			-- A finger does not hover: the first touch says what it is. (It
+			-- does "enter", though.)
+			if byTouch() and item.facts and self.cursor ~= i then return self:setCursor(i) end
+			self.cursor = i
+			self:paint()
+			self:press(i)
+		end)
+	end
+	self.board.CanvasSize = UDim2.fromOffset(0, bottom + PAD * 2)
+	self.board.ScrollBarImageColor3 = self.accent
+	if fresh then self.board.CanvasPosition = Vector2.zero end
+	self:reveal()
+	self:paint()
+end
+
+function MenuScreen:paintBoard()
+	for i, row in ipairs(self.rows) do
+		local item = self.items[i]
+		local hot = i == self.cursor
+		row.stroke.Color, row.stroke.Thickness, row.stroke.Transparency = hot and GOLD or IDLE, hot and 2 or 1, hot and 0 or 0.75
+		if row.label then
+			-- (On the accent, the accent cannot be read.)
+			row.label.TextColor3 = (hot or item.current) and not item.picked and self.accent or (item.disabled or item.locked) and DIM or TEXT
+		end
+		if row.note then row.note.TextColor3 = item.locked and MenuScreen.ORANGE or item.disabled and DIM or item.picked and TEXT or IDLE end
+	end
+	local item, row = self.items[self.cursor], self.rows[self.cursor]
+	self.desc.Text = item and item.desc or ""
+	self:paintCard(nil)
+	if item and item.facts and not row.facts then row.facts = item.facts() end
+	self:paintFacts(row and row.facts or nil)
+end
+
+function MenuScreen:paintFacts(facts)
+	self.facts.Visible = facts ~= nil
+	if facts == self.factsShown then return end
+	self.factsShown = facts
+	if self.factModel then
+		self.factModel:Destroy()
+		self.factCamera:Destroy()
+		self.factModel, self.factCamera = nil, nil
+	end
+	if not facts then return end
+	self.factTitle.Text, self.factWords.Text = tostring(facts.title or ""), tostring(facts.words or "")
+	for i, bar in ipairs(self.bars) do
+		local b = facts.bars and facts.bars[i]
+		bar.frame.Visible = b ~= nil
+		if b then
+			bar.label.Text = b.label
+			for q, square in ipairs(bar.squares) do
+				local gain, loss = q > b.have and q <= b.have + b.gain, q > b.have and q <= b.have + b.lose
+				square.BackgroundColor3 = gain and GAIN or loss and LOSS or TEXT
+				square.BackgroundTransparency = (gain or loss) and 0 or q <= b.have and 0.15 or 0.86
+			end
+		end
+	end
+	local side = facts.side
+	self.sideHead.Text, self.sideLines.Text = side and side.title or "", side and table.concat(side.lines, "\n") or ""
+	if facts.model then self.factModel, self.factCamera = hang(self.factGun, facts.model) end
+end
+
+-- The cursor to the box called `id`.
+function MenuScreen:Focus(id)
+	for i, item in ipairs(self.items) do
+		if item.id == id then
+			self:setCursor(i)
+			self:reveal()
+			return true
+		end
+	end
+	return false
+end
+
 function MenuScreen:build(fresh)
 	for _, row in ipairs(self.rows) do row.button:Destroy() end
 	self.rows = {}
 	local page = self.page
+	if page.board then return self:buildBoard(fresh) end
 	local width = page.columns and self.tableW or LIST_W
 	for _, c in ipairs(self.head:GetChildren()) do c:Destroy() end
 	for _, col in ipairs(page.columns or {}) do
@@ -514,6 +841,7 @@ function MenuScreen:build(fresh)
 end
 
 function MenuScreen:paint()
+	if self.page and self.page.board then return self:paintBoard() end
 	for i, row in ipairs(self.rows) do
 		local item = self.items[i]
 		local hot = i == self.cursor
@@ -611,12 +939,13 @@ function MenuScreen:reveal()
 			RunService.RenderStepped:Wait()
 			local row = self.rows[self.cursor]
 			if mine ~= self.revealing or not self.showing or not row then return end
-			local top = row.button.AbsolutePosition.Y - self.list.AbsolutePosition.Y
-			local under = top + row.button.AbsoluteSize.Y - self.list.AbsoluteSize.Y
+			local list, room = self.page.board and self.board or self.list, self.page.board and PAD or 0
+			local top = row.button.AbsolutePosition.Y - list.AbsolutePosition.Y - room
+			local under = top + row.button.AbsoluteSize.Y - list.AbsoluteSize.Y + room * 2
 			local off = top < 0 and top or math.max(under, 0)
 			if math.abs(off) < 1 then return end
 			self.movedAt = os.clock()
-			self.list.CanvasPosition = Vector2.new(0, math.max(0, self.list.CanvasPosition.Y + off))
+			list.CanvasPosition = Vector2.new(0, math.max(0, list.CanvasPosition.Y + off))
 		end
 	end)
 end
@@ -675,6 +1004,7 @@ function MenuScreen:Hide()
 	self.stack = {}
 	self.cardShown = nil
 	self:showGun(nil)
+	self:paintFacts(nil)
 	-- Nothing moves behind a menu that is not up.
 	self:SetBackdrop("world")
 	local sel = GuiService.SelectedObject
@@ -701,21 +1031,17 @@ function MenuScreen:step(dt)
 		end
 	end
 	if self.gunModel and self.cardGun.Visible then
-		-- Looked at along its thinnest side, whichever way it was built.
-		local cf, size = self.gunModel:GetBoundingBox()
-		local axes = { { size.X, cf.RightVector }, { size.Y, cf.UpVector }, { size.Z, cf.LookVector } }
-		table.sort(axes, function(a, b) return a[1] < b[1] end)
-		local side, up, long = axes[1][2], axes[2][2], axes[3][1]
-		local shape = self.cardGun.AbsoluteSize.X / math.max(1, self.cardGun.AbsoluteSize.Y)
-		local dist = (long / 2) / (math.tan(math.rad(self.gunCamera.FieldOfView / 2)) * math.max(1, shape)) * 1.25 + axes[1][1]
-		local around = CFrame.fromAxisAngle(up, math.sin(os.clock() * 0.6) * 0.3)
-		self.gunCamera.CFrame = CFrame.lookAt(cf.Position + around:VectorToWorldSpace(side) * dist, cf.Position, up)
+		lookAt(self.gunCamera, self.gunModel, self.cardGun.AbsoluteSize.X / math.max(1, self.cardGun.AbsoluteSize.Y), math.sin(os.clock() * 0.6) * 0.3)
+	end
+	if self.factModel and self.facts.Visible then
+		lookAt(self.factCamera, self.factModel, self.factGun.AbsoluteSize.X / math.max(1, self.factGun.AbsoluteSize.Y), math.sin(os.clock() * 0.6) * 0.3)
 	end
 	self.slow = (self.slow or 0) + dt
 	if self.slow > 0.25 then
 		self.slow = 0
 		local pad = string.find(UserInputService:GetLastInputType().Name, "Gamepad") ~= nil
-		self.hints.Text = pad and "A  select        B  back        D-pad  choose / change"
+		self.hints.Text = self.boarded and (pad and "A  select        B  back        D-pad or stick  choose" or "Arrows  choose        Enter  select        Backspace  back")
+			or pad and "A  select        B  back        D-pad  choose / change"
 			or "Arrows  choose        Enter  select        Backspace  back        Left / Right  change"
 	end
 	if self:Live() then
@@ -741,6 +1067,18 @@ function MenuScreen:act(what)
 		return
 	end
 	local item = self.items[self.cursor]
+	if self.page and self.page.board and what ~= "pick" then
+		if what == "back" then
+			if not (self.page.goBack and self.page.goBack()) then self:Back() end
+			return
+		end
+		local to = BoxNav.Next(self.items, self.cursor, what)
+		if not to then return end
+		self:setCursor(to)
+		self:reveal()
+		if self.items[to].show then self.items[to].show() end
+		return
+	end
 	if what == "up" or what == "down" then
 		local n = #self.items
 		if n == 0 then return end

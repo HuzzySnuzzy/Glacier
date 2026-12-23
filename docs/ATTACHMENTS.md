@@ -348,6 +348,10 @@ A preset counts only what still fits, is for the player (`OnlyFor`) and is
 unlocked at the gun's level. It is kept under the gun it was made from, so
 an upgraded M4A1 takes the M4A1's.
 
+A class can have a gun its own way (CREATE A CLASS, docs/HUB.md): three
+attachments and a camo, for that class only. That goes before the preset for
+as long as the class is on.
+
 ## For game modes
 
 - `Glacier.GunWith(gun, attached, camo)` gives you the class, made the first
@@ -358,7 +362,7 @@ an upgraded M4A1 takes the M4A1's.
   it is).
 
 - `Glacier.KittedGun(plr, class, camo)` is the class to give a player for
-  `class`: their preset for its gun on it. `camo` goes over theirs (an
+  `class`: their class's attachments for its gun on it, else their preset. `camo` goes over theirs (an
   upgraded gun's), and `false` means none. Zombies gives every gun through it.
 - `Glacier.GunPreset(plr, gun)` returns their preset: `{ attached, camo }`
   or nil.

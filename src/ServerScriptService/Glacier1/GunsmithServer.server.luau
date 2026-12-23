@@ -293,9 +293,9 @@ function API.SetPreset(plr, gun, attached, camo)
 	return true
 end
 
--- THE GUN THEY ARE GIVEN, as they set it up: `class` with their preset for
--- its gun -- what still fits, is for them and is unlocked -- over what it
--- has on. opts.camo: a camo over theirs (Zombies' upgraded camo), or false
+-- THE GUN THEY ARE GIVEN, as they set it up: `class` with what the class
+-- they have on puts on its gun (LoadoutServer), or their preset for it --
+-- what still fits, is for them and is unlocked -- over what it has on. opts.camo: a camo over theirs (Zombies' upgraded camo), or false
 -- for none. Returns the class to give (the same one with nothing to add).
 function API.Kitted(plr, class, opts)
 	opts = type(opts) == "table" and opts or {}
@@ -306,7 +306,8 @@ function API.Kitted(plr, class, opts)
 	local stats = ItemRegistry.Stats(state.base)
 	if not (type(stats) == "table" and type(stats.fireRate) == "number") then return c end
 	local isPlayer = typeof(plr) == "Instance" and plr:IsA("Player")
-	local preset = isPlayer and API.Preset(plr, c) or nil
+	local loadouts = Registry.Loadouts
+	local preset = isPlayer and (loadouts and loadouts.KitFor(plr, state.base) or API.Preset(plr, c)) or nil
 	local override = opts.camo
 	if type(override) == "string" and not Gunsmith.Camo(override) then override = nil end
 	if not preset and override == nil then return c end

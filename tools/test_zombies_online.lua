@@ -33,13 +33,16 @@ check(Online.Status("round", 40, 0).late == nil, "0: always open")
 check(Online.Status("break", 0, 5).text == "ROUND 1", "before the first round")
 check(Online.Status("over", 30, 5).late == nil, "over: open again")
 
-local class = { name = "Raider", primary = "ak47", secondary = "flintlock", melee = "Bayonet", grenade = "smoke", own = { secondary = true, grenade = true } }
-local k = Online.Kit("sidearm", class)
-check(k.gun == "flintlock" and k.grenade == "smoke" and k.knife == nil and k.primary == nil, "the sidearm and grenades picked, the map's knife")
-check(Online.Kit("all", class).primary == "ak47", "the whole class")
-check(next(Online.Kit("pistol", class)) == nil, "nothing of it")
-check(next(Online.Kit("sidearm", nil)) == nil and next(Online.Kit("all", { primary = "ak47" })) == nil, "no class to be had")
-check(next(Online.Kit("sidearm", { secondary = "USP", own = {} })) == nil, "a class never touched is the map's")
+local pistol = { name = "Hunter", secondary = "flintlock", own = { secondary = true } }
+local class = { name = "Raider", primary = "ak47", secondary = "USP", melee = "Bayonet", grenade = "smoke", own = { secondary = true, grenade = true } }
+local k = Online.Kit("sidearm", pistol, class)
+check(k.gun == "flintlock" and k.grenade == nil and k.knife == nil and k.primary == nil, "the starting pistol of their Zombies class, and no more")
+k = Online.Kit("all", pistol, class)
+check(k.gun == "flintlock" and k.primary == "ak47" and k.grenade == "smoke" and k.knife == nil, "the multiplayer class with it; its blade not picked, so the map's")
+check(next(Online.Kit("pistol", pistol, class)) == nil, "nothing of it")
+check(next(Online.Kit("sidearm", nil)) == nil and next(Online.Kit("all", nil, { primary = "ak47" })) == nil, "no class to be had")
+check(next(Online.Kit("sidearm", { secondary = "M1911", own = {} })) == nil, "a class never touched is the map's")
 check(Online.Kit("sidearm", { own = { secondary = true } }).gun == nil, "a part left empty is the map's")
+check(Online.OwnClass("sidearm") and Online.OwnClass("all") and not Online.OwnClass("pistol") and not Online.OwnClass(nil), "whether their ability counts")
 
 if fails == 0 then print("ok: zombies online") else os.exit(1) end

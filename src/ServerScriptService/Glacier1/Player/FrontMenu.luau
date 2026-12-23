@@ -110,14 +110,15 @@ local function search(gameId, mode, maps)
 end
 
 local function addClassLines(page, look)
-	local list = ClassMenu.Classes()
-	local at = ClassMenu.Chosen()
+	local set = look == "zombies" and "zombies" or "mp"
+	local list = ClassMenu.Classes(set)
+	local at = ClassMenu.Chosen(set)
 	local class = list[at]
 	if not class then return end
 	page:Add({
-		text = "CLASS", value = upper(class.name), card = ClassMenu.CardFor(at),
+		text = "CLASS", value = upper(class.name), card = ClassMenu.CardFor(at, set),
 		desc = "The class you go in with next. Pick it to change what is in it.",
-		step = function(by) ClassMenu.Choose((at - 1 + by) % #list + 1) end,
+		step = function(by) ClassMenu.Choose((at - 1 + by) % #list + 1, set) end,
 		press = function() ClassMenu.Open(themeFor(look)) end,
 	})
 end
@@ -190,7 +191,7 @@ pages.main = function(page)
 				})
 			end
 		end
-		page:Add({ text = "CLASSES", desc = "What you go in with: five classes of your own, for multiplayer and zombies alike.",
+		page:Add({ text = "CREATE A CLASS", desc = "What you go in with in multiplayer: five classes of your own. (Zombies has five more, on its own page.)",
 			press = function() ClassMenu.Open(themeFor("glacier")) end })
 	end
 	if match == nil or Config.sv_gunsmith ~= false then
@@ -270,7 +271,8 @@ local function frontOf(id)
 		page:Add({ text = "CUSTOM GAME", desc = id == "mp" and "A game of your own: the mode, the map, the packs, and who can join."
 				or "A game of your own: the map, more packs with maps and guns, and who can join. The rules are set in its lobby.",
 			press = function() screen:Open("custom", id) end })
-		page:Add({ text = "CLASSES", desc = "What you go in with. The same five classes in multiplayer and zombies.",
+		page:Add({ text = "CREATE A CLASS", desc = id == "mp" and "What you go in with: guns with their attachments and camos, a blade, a grenade and an ability."
+				or "What you start with: a pistol with its attachments and camo, and an ability.",
 			press = function() ClassMenu.Open(themeFor(info.look)) end })
 		page:Add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each.",
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor(info.look)) end })

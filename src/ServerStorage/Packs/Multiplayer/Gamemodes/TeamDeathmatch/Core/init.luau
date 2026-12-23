@@ -1101,7 +1101,10 @@ function Core.Mode(id, hooks)
 		end
 		pcall(G.SetScoreColumns, nil)
 		pcall(G.ClearWeaponBalance, GUNS)
-		for _, plr in ipairs(Players:GetPlayers()) do plr:SetAttribute("MeleeKnife", nil) end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			plr:SetAttribute("MeleeKnife", nil)
+			pcall(G.TakeOffClass, plr)
+		end
 		if saved then
 			for key, value in pairs(saved) do Config.Set(key, value, true) end
 			saved = nil

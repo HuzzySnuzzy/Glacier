@@ -1264,8 +1264,8 @@ is in hand, waits while another gun is out, and does not stop when the
 options go off. On again, one shot, and off stops it; so does losing or
 upgrading the gun, or going down. The rules: `GlacierModules/RapidFire`.
 Everything spawned goes in `workspace.ModMenuBuilds`.
-Left out, as Glacier has no such thing: prestige, clan tags, killstreaks,
-the class editor and Forge Mode.
+Left out, as Glacier has no such thing: prestige, clan tags, killstreaks
+and Forge Mode.
 
 ## Admins
 

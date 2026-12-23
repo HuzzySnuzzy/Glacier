@@ -658,9 +658,9 @@ function Glacier.GunsmithOpen()
 	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
 end
 
--- YOUR CLASSES (client): the class editor, over whatever menu is up
--- (Player/ClassMenu). theme: { look = "glacier" | "zombies" }, and what the
--- gunsmith it opens takes. ClassesOpen: is it up.
+-- YOUR CLASSES (client): Create a Class, over whatever menu is up
+-- (Player/ClassMenu). theme: { look = "glacier" | "zombies" }: multiplayer's
+-- classes, or Zombies' own. ClassesOpen: is it up.
 function Glacier.OpenClasses(theme)
 	if not IS_CLIENT then error("[Glacier] OpenClasses is client-only.", 2) end
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierClassMenu", 30)
@@ -1140,19 +1140,45 @@ end
 --                              not in a slot),
 --                              loadout = { primary = "ak47" } (in place of
 --                              theirs). Returns what they were given.
---   PlayerClass(plr, index)    the same, only looked at: { name, primary,
---                              secondary, melee, grenade, own = { [part] =
---                              true: what they picked, not made up for } }
+--   PlayerClass(plr, index, set)   the same, only looked at: { name,
+--                              primary, secondary, melee, grenade, kits =
+--                              { [gun] = { attached, camo } }, ability (one
+--                              of GlacierModules.Abilities), own = { [part]
+--                              = true: what they picked, not made up for } }
+--   WearClass(plr, set)        that class on them, for a mode that hands out
+--                              the guns itself: its ability, and each gun of
+--                              it as it has it (KittedGun). Returns it.
+--   TakeOffClass(plr)          and off again. A mode does it as it stops.
+--   ClassAbility(plr, set)     the ability they go in with, or nil
+-- set: "mp" (when left out) or "zombies", which has five of its own.
 function Glacier.GiveClass(plr, opts)
 	requireServer("GiveClass")
 	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
 	return api and api.Give(plr, opts) or nil
 end
 
-function Glacier.PlayerClass(plr, index)
+function Glacier.PlayerClass(plr, index, set)
 	requireServer("PlayerClass")
 	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
-	return api and api.Resolve(plr, index) or nil
+	return api and api.Resolve(plr, index, set) or nil
+end
+
+function Glacier.WearClass(plr, set)
+	requireServer("WearClass")
+	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	return api and api.Wear(plr, set) or nil
+end
+
+function Glacier.TakeOffClass(plr)
+	requireServer("TakeOffClass")
+	local api = resolve("LoadoutServer", true)
+	if api then api.TakeOff(plr) end
+end
+
+function Glacier.ClassAbility(plr, set)
+	requireServer("ClassAbility")
+	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	return api and api.Ability(plr, set) or nil
 end
 
 -- What a class can be made of here, by part: { primary = { "ak47", ... },

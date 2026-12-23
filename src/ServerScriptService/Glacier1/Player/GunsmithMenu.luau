@@ -42,6 +42,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
+local Loadouts     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Loadouts"))
 local State        = require(script.Parent:WaitForChild("State"))
 local Input        = require(script.Parent:WaitForChild("Input"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
@@ -82,24 +83,8 @@ local function shout(s)
 	return LOOK.upper and string.upper(s) or s
 end
 
--- THE TABS the guns are listed in, in order; a gun's own `sort` that is
--- none of these gets a tab of its own after them.
-local SORTS = {
-	{ key = "pistol", label = "Pistols" }, { key = "smg", label = "SMGs" }, { key = "ar", label = "Rifles" },
-	{ key = "shotgun", label = "Shotguns" }, { key = "lmg", label = "LMGs" }, { key = "sniper", label = "Snipers" },
-	{ key = "launcher", label = "Launchers" }, { key = "special", label = "Special" }, { key = "other", label = "Other" },
-}
-local function sortOf(s)
-	local own = type(s.sort) == "string" and string.lower(s.sort) or ""
-	if own ~= "" then return own end
-	if s.special == true then return "special" end
-	local ammo = type(s.ammoType) == "string" and string.lower(s.ammoType) or ""
-	for _, t in ipairs(SORTS) do
-		if t.key == ammo then return ammo end
-	end
-	if type(s.projectile) == "table" then return "launcher" end
-	return "other"
-end
+-- THE TABS the guns are listed in, in order (Loadouts has the sorts).
+local SORTS, sortOf = Loadouts.SORTS, Loadouts.SortOf
 
 -- The numbers shown, and which way is better.
 local STAT_ROWS = {
@@ -159,6 +144,7 @@ local function summary(def)
 	table.sort(parts)
 	return table.concat(parts, ", ")
 end
+GunsmithMenu.Summary = summary      -- (Player/ClassMenu says it too)
 
 --=====================================================================
 -- THE SCREEN

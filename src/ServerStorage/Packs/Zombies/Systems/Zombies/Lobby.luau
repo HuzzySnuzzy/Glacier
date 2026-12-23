@@ -407,10 +407,9 @@ function Lobby.Start(ctx)
 		for _, rule in ipairs(state and state.rules or {}) do
 			if rule.key == "sv_zombies_class" then part = rule.value end
 		end
-		return "Your five kits, the same in every game. "
-			.. (part == "pistol" and "In this one everyone starts with the map's own pistol."
-				or part == "all" and "You go in with all of the one you choose."
-				or "You go in with the sidearm, knife and grenades you picked for the one you choose; the rest you find here.")
+		return part == "pistol" and "In this game everyone starts with the map's own pistol."
+			or part == "all" and "The pistol you start with, and an ability; and your multiplayer class's guns with them."
+			or "The pistol you start with, its attachments and camo, and an ability."
 	end
 
 	-- What the server said of a map: { name, label, image, top }.
@@ -585,7 +584,7 @@ function Lobby.Start(ctx)
 				add({ text = "GAME MODE", desc = "Another game mode, or more packs: the Packs page.",
 					press = function() pcall(G.OpenPacks, nil) end })
 			end
-			add({ text = "CLASSES", desc = classText(),
+			add({ text = "CREATE A CLASS", desc = classText(),
 				press = function() pcall(G.OpenClasses, CLASS_THEME) end })
 			add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever you get it in a game "
 				.. "-- off a wall, out of the crate, from the upgrader.",
