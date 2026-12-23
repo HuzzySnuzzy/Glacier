@@ -380,6 +380,16 @@ local function check(ctx, map)
 		end
 	end
 
+	-- RAMPS nobody can walk up: the engine takes a solid wedge for a box
+	-- until it has the slope tag (ClipBrush).
+	local flat = {}
+	for _, d in ipairs(map:GetDescendants()) do
+		if d:IsA("WedgePart") and d.CanCollide and not CollectionService:HasTag(d, "slope") then table.insert(flat, d) end
+	end
+	if #flat > 0 then
+		say(("%d solid wedge%s without the slope tag: nobody can walk up one (Tag tab, Clip brush)"):format(#flat, #flat == 1 and "" or "s"), flat)
+	end
+
 	-- WHERE THEY ARE: on the floor that is played on, joined to the rest.
 	local params = solidOnly(map)
 	local floor = measure(map)

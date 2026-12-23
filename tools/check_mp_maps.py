@@ -47,6 +47,25 @@ def load(path):
     return parts
 
 
+def ramps(path):
+    """Solid wedges without the engine's `slope` tag: it takes those for
+    boxes, and nobody walks up them (tools/check_place.py says so too)."""
+    import json
+    bad = []
+
+    def go(node):
+        p = node.get("properties", {})
+        tags = p.get("Tags", {})
+        tags = tags.get("Tags", []) if isinstance(tags, dict) else tags
+        if node["className"] == "WedgePart" and p.get("CanCollide") is not False and "slope" not in tags:
+            bad.append("%s is a solid wedge without the slope tag" % node.get("name", "?"))
+        for c in node.get("children", []):
+            go(c)
+    with open(path) as f:
+        go(json.load(f))
+    return bad
+
+
 def steps(world, starts):
     """How many studs' steps to everywhere from `starts`, on foot."""
     seen, todo = {}, collections.deque()
@@ -157,6 +176,7 @@ def all_maps():
         name = os.path.basename(path)[: -len(".model.json")]
         parts = load(path)
         bad, walked = check(parts, name)
+        bad = ramps(path) + bad
         out.append((name, bad, walked, len(parts)))
     return out
 

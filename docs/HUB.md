@@ -153,8 +153,8 @@ page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).
 3. Move what you like. **Markers** outlines and names it all in the view;
    the buttons put down one more where the camera looks.
 4. **Check this map** says which modes it can be played in and what is
-   wrong (a spawn in a wall, one the other side can see), with each thing
-   to select.
+   wrong (a spawn in a wall, one the other side can see, a ramp without the
+   `slope` tag, which nobody can walk up), with each thing to select.
 5. **About it:** its name, the two sides' names, its pictures, and whether
    official servers play it.
 

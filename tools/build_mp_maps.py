@@ -92,11 +92,19 @@ class Map:
 
     def ramp(self, name, x0, x1, z0, z1, y0, y1, up, color, material, twice=True):
         """A slope over that floor from y0 up to y1, climbing towards `up`:
-        "n", "s", "e" or "w"."""
+        "n", "s", "e" or "w". A wedge tagged `slope`: the engine lays a flush
+        brush on its face (ClipBrush) and the wedge itself stops nobody, so
+        boxes hidden inside keep its sides solid."""
         dx, dz = {"n": (0, -1), "s": (0, 1), "e": (1, 0), "w": (-1, 0)}[up]
         wide, long = (x1 - x0, z1 - z0) if dx == 0 else (z1 - z0, x1 - x0)
         put = self.both if twice else self.part
-        put(name, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (wide, y1 - y0, long), color, material, ori=yaw_to(dx, dz), cls="WedgePart")
+        put(name, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (wide, y1 - y0, long), color, material, ori=yaw_to(dx, dz), cls="WedgePart", tags=["slope"])
+        rise = y1 - y0
+        steps = max(int(math.ceil(rise / 1.5)), 2)
+        for k in range(1, steps):
+            h, off = rise * k / steps - 0.1, long * ((k + 0.5) / steps - 0.5)
+            put("%s_Fill%d" % (name, k), ((x0 + x1) / 2 + dx * off, y0 + h / 2, (z0 + z1) / 2 + dz * off),
+                (long / steps, h, wide - 0.2) if dx else (wide - 0.2, h, long / steps), color, material, CastShadow=False)
 
     def wall(self, name, axis, at, a0, a1, y0, y1, gaps, color, material, thick=1.0, twice=True):
         """A wall along x (at z = at) or along z (at x = at), from a0 to a1,

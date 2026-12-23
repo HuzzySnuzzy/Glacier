@@ -64,7 +64,7 @@ add(f"<clipPath id='m'><rect x='{x0:.1f}' y='{y0:.1f}' width='{2 * bx * S:.1f}' 
 solid = []
 for n in parts:
     p = n["properties"]
-    if p.get("Transparency", 0) >= 0.95 or tags(n) & {"PlayerOnlyClip"} or n["name"].startswith(("Berg", "Stack")):
+    if p.get("Transparency", 0) >= 0.95 or tags(n) & {"PlayerOnlyClip"} or n["name"].startswith(("Berg", "Stack")) or "_Fill" in n["name"]:
         continue
     y, h = p["CFrame"]["CFrame"]["position"][1], p["Size"][1]
     solid.append((y + h / 2, y - h / 2, n))
