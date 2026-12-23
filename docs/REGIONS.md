@@ -153,9 +153,8 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, fog, freeze
   over you: glass ones before the camera, bending what is behind them, that
   cling, join, run and dry (`GlacierModules/LensDrops`; `r_rainlens_clear`,
   `r_rainlens_bulge`; the bending needs a high graphics level). It is heard
-  (SoundKeys' `rain_loop`, no id yet), duller
-  indoors. Bodies and guns out in it get wet (`Player/Wetness`): darker,
-  shinier, beaded, dripping, and dry again under a roof (`cl_weather_wet`).
+  (SoundKeys' `rain_loop`), duller indoors. Bodies and guns out in it get
+  wet (`Player/Wetness`): darker, shinier, beaded, dripping, and dry again under a roof (`cl_weather_wet`).
   Water does the same to what goes into it, in any weather (docs/WATER.md).
   Beads gather drop by drop where the game allows live pictures
   (docs/ATTACHMENTS.md, What moving costs); where it doesn't they come all at
