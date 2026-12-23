@@ -77,6 +77,7 @@ Gunsmith.PIECE_PREFIX = "Gunsmith_"
 Gunsmith.EMITTER = "GunsmithEmitter"
 Gunsmith.CAMO_TAG = "GlacierCamo"
 Gunsmith.CAMO_PART_TAG = "GlacierCamoPart"
+Gunsmith.CAMO_GLOW = "CamoGlow"   -- on a part Player/CamoMotion made Neon, for its camo to glow
 Gunsmith.ATTACH_FOLDER = "Attachments"
 Gunsmith.CAMO_FOLDER = "Camos"
 
@@ -568,6 +569,7 @@ end
 local GLASS_WORDS = { "glass", "lens", "reticle", "reticule" }
 function Gunsmith.IsGlass(part)
 	if not (typeof(part) == "Instance" and part:IsA("BasePart")) then return false end
+	if part:GetAttribute(Gunsmith.CAMO_GLOW) then return false end   -- (Neon under its camo)
 	local m = part.Material
 	if m == Enum.Material.Glass or m == Enum.Material.ForceField or m == Enum.Material.Neon then return true end
 	if part.Transparency > 0.05 then return true end
@@ -640,7 +642,10 @@ end
 -- another place on it, with nothing on it until Player/CamoMotion puts it
 -- there. Its `texture` is the same one uploaded: what a still one wears from
 -- then on, and a moving one where the game may not paint. `glow`: it lights up
--- by itself.
+-- by itself. One the game paints does so by the gun under it being all light
+-- (Neon) and the camo see-through where it glows, which Player/CamoMotion sees
+-- to; any other asks Roblox to (EmissiveMask), which may not do it for a
+-- Texture yet.
 function Gunsmith.ApplyCamo(model, camoName)
 	local c = Gunsmith.Camo(camoName)
 	if not (model and c) then return false end

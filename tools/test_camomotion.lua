@@ -24,7 +24,9 @@ buffer = {
 	end,
 	copy = function(to, at, from, start, n) inside(to, at, n) inside(from, start, n) for i = 0, n - 1 do to[at + i] = from[start + i] end end,
 }
-task = { wait = function() end, spawn = function(f, ...) f(...) end }
+local later = {}
+task = { wait = function() end, spawn = function(f, ...) f(...) end, delay = function(s, f) table.insert(later, { at = os.clock() + s, f = f }) end }
+Enum = { Material = { Neon = "Neon" } }
 Vector2 = { new = function(x, y) return { X = x, Y = y } end, zero = { X = 0, Y = 0 } }
 local V = {}
 V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end end
@@ -151,7 +153,7 @@ end
 check(over < within, ("it tiles (%.1f over the edge, %.1f within)"):format(over, within))
 
 -- CAMOS ------------------------------------------------------------------------
-local IS = { MeshPart = "BasePart", Part = "BasePart" }
+local IS = { MeshPart = "BasePart", Part = "BasePart", SpecialMesh = "DataModelMesh" }
 local M, I = {}, {}
 local touched = 0           -- things set on a texture that is on a gun
 local tagged, signals = {}, {}
@@ -160,10 +162,14 @@ local function make(class, parent, props)
 	rawset(o, "p", { ClassName = class, Color = Color3.new(1, 0, 0), Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, 0, 0), Transparency = 0, LocalTransparencyModifier = 0 })
 	rawset(o, "attrs", {})
 	for k, v in pairs(props or {}) do o.p[k] = v end
+	rawset(o, "kids", {})
 	o.p.Parent = parent
+	if parent then table.insert(parent.kids, o) end
 	return o
 end
 function M:IsA(c) return self.p.ClassName == c or IS[self.p.ClassName] == c end
+function M:GetChildren() return self.kids end
+function M:FindFirstChildWhichIsA(c) for _, k in ipairs(self.kids) do if k:IsA(c) then return k end end end
 function M:GetAttribute(k) return self.attrs[k] end
 function M:SetAttribute(k, v) self.attrs[k] = v end
 function M:FindFirstAncestorWhichIsA(c) local n = self.p.Parent while n do if n:IsA(c) then return n end n = n.p.Parent end end
@@ -203,7 +209,7 @@ for i, id in ipairs({ "a", "b" }) do
 	for x = 1, i do dot(uploads[id].pixels, 128, x * 9, 0, 255, 255, 255, 255) end
 end
 local Gunsmith = {
-	CAMO_TAG = "tex", CAMO_PART_TAG = "part",
+	CAMO_TAG = "tex", CAMO_PART_TAG = "part", CAMO_GLOW = "CamoGlow",
 	Camo = function(n) return camos[n] and { name = n, def = camos[n], family = string.match(n, "^(Glass)_") } end,
 	Colour = function(v, other) return v or other end,
 	Moves = function(d) return d.scroll ~= nil or d.frames ~= nil or d.hue ~= nil or d.pulse ~= nil or d.streaks ~= nil or d.drawn ~= nil and d.drawn.speed ~= nil end,
@@ -259,7 +265,9 @@ local realDesc = M.IsDescendantOf
 function M:IsDescendantOf(x) if type(rawget(x, "p")) ~= "table" then return realDesc(self, place) end return realDesc(self, x) end
 local Motion
 local most = 0             -- live pictures drawn in one frame
-local function run(sec) for _ = 1, math.floor(sec * 60 + 0.5) do local was = wrote clock = clock + 1 / 60 Motion.Update() stubs.LivePictures.Update() most = math.max(most, wrote - was) end end
+local function run(sec) for _ = 1, math.floor(sec * 60 + 0.5) do local was = wrote clock = clock + 1 / 60
+	for i = #later, 1, -1 do if clock >= later[i].at then table.remove(later, i).f() end end
+	Motion.Update() stubs.LivePictures.Update() most = math.max(most, wrote - was) end end
 
 local vm = make("Model", cam)
 local mine, theirs = gun(vm, "Hex", 20), gun(world, "Hex", 5, 30)
@@ -325,13 +333,34 @@ check(touched == 0 and wrote == 0 and prism[1].Color == colour, "and nothing mov
 -- Streaks: one picture for every colour of them, there even when still.
 tagged, signals = {}, {}
 local red, bluish = gun(vm, "Glass_Red", 2), gun(world, "Glass_Blue", 2, 30)
+local old = gun(vm, "Glass_Red", 1)
+make("SpecialMesh", old[1].Parent)
 Motion = load()
-run(0.5)
+run(0.1)
+check(red[1]:GetAttribute("CamoLive") and red[1].Parent.Material ~= "Neon", "on, and the gun under it still dark")
+run(0.4)
 image = red[1].ColorMapContent and red[1].ColorMapContent.object
 check(image and image.pixels.n == 256 * 256 * 4, "still: streaks have their picture all the same")
 check(bluish[1].ColorMapContent.object == image, "one for all their colours")
-check(red[1].Color3 == camos.Glass_Red.color and bluish[1].Color3 == camos.Glass_Blue.color, "each in its own colour")
-check(red[1].EmissiveMaskContent and red[1].EmissiveMaskContent.object == image, "and it is its own glow map")
+for _, one in ipairs({ { red, "Red" }, { bluish, "Blue" } }) do
+	local part = one[1][7].Parent
+	check(one[1][7].Color3 == WHITE and part.Material == "Neon" and part.Color == camos["Glass_" .. one[2]].color and part:GetAttribute("CamoGlow"), one[2] .. ": the gun under it lit up, in its colour")
+end
+r, g, b, a = 0, 0, 0, 255
+for i = 3, image.pixels.n - 1, 4 do a = math.min(a, image.pixels[i]) r = math.max(r, image.pixels[i]) end
+check(a < 70 and r == 255, "through the streaks, the glass solid (" .. a .. " to " .. r .. ")")
+local plain = old[1].ColorMapContent.object
+check(plain ~= image and old[1].Parent.Material ~= "Neon" and old[1].Color3 == camos.Glass_Red.color and old[1].EmissiveMaskContent.object == plain,
+	"not on a SpecialMesh: the streaks themselves, in their colour")
+check(Motion.Info():find("Glass, glowing: ready"), "camo_info says it glows")
+-- A camo taken off a part that stays.
+local taken = gun(vm, "Glass_Red", 1)
+for _, t in ipairs(taken) do signals["tex+"](t) end
+run(0.5)
+local bare = taken[1].Parent
+check(bare.Material == "Neon", "a gun just drawn lights up too")
+for _, t in ipairs(taken) do signals["tex-"](t) end
+check(bare.Material ~= "Neon" and bare.Color == Color3.new(1, 0, 0) and not bare:GetAttribute("CamoGlow"), "its camo off: no light left under it")
 wrote, touched = 0, 0
 run(1)
 check(wrote == 0, "and it doesn't move")

@@ -27,6 +27,11 @@
 -- hundred) and paints only the pixels of those that changed. (caustics: each
 -- pixel from two waves.)
 --
+-- ONES THAT GLOW (hex, magma, stars, code) can be painted CUT, to go over a gun
+-- that is all light (Neon): see-through where they glow, the more the brighter
+-- (`cut` = { glass = { r, g, b }, strong = 0 to 1 }: the gun's colour, solid
+-- under a tinted one; how much of the light is let through).
+--
 -- Player/CamoMotion shows them; tools/make_camo_textures.py paints the same
 -- ones as pictures to upload (assets/camos), sharper, for where the game may
 -- not paint its own.
@@ -338,12 +343,15 @@ end }
 -- MOVING: at(x, y) -> the number of the place x, y; colour(number, t) -> r, g, b, a
 --=====================================================================
 
+-- (`glows`: its colours come with a fifth, how much of one is light, 0 to 1 --
+-- or, `tinted`, their opacity is that.)
+
 -- As it is without moving, a moment that shows it well.
 local STILL = 2.6
 
 local PH = 32              -- steps of a wave's going round (times `detail`, as all the steps below)
 
-KINDS.hex = { fine = 256, moving = function(s, rand)
+KINDS.hex = { fine = 256, glows = true, tinted = true, moving = function(s, rand)
 	local PH, SH = PH * s.detail, 14 * s.detail
 	local nx, rows = 7, 8          -- (an even number of rows: every other is half a cell over)
 	-- Waves from two places; a little out of step, cell by cell.
@@ -456,7 +464,7 @@ KINDS.facets = { fine = 256, step = 8, rate = 20, moving = function(s, rand)
 	end
 end }
 
-KINDS.magma = { fine = 256, moving = function(s, rand)
+KINDS.magma = { fine = 256, glows = true, moving = function(s, rand)
 	local PH, H, R = PH * s.detail, 20 * s.detail, 14 * s.detail
 	local near = scatter(rand, 5, 0.46)
 	local fine = scatter(rand, 12, 0.46)
@@ -482,11 +490,12 @@ KINDS.magma = { fine = 256, moving = function(s, rand)
 		local wave = 0.5 + 0.5 * cos(2 * pi * (p - t * 0.17))
 		local k = heat * (0.62 + 0.62 * wave * wave)
 		-- As hot things glow: red, orange, yellow, nearly white.
-		return 22 + 300 * smooth(0.05, 0.55, k), 12 + 235 * smooth(0.3, 1.02, k), 12 + 150 * smooth(0.72, 1.25, k), 1
+		return 22 + 300 * smooth(0.05, 0.55, k), 12 + 235 * smooth(0.3, 1.02, k), 12 + 150 * smooth(0.72, 1.25, k), 1,
+			0.9 * smooth(0.12, 0.7, k)
 	end
 end }
 
-KINDS.stars = { fine = 256, colors = { { 12, 14, 46 }, { 74, 30, 140 }, { 196, 48, 158 }, { 34, 128, 196 } }, moving = function(s, rand, size)
+KINDS.stars = { fine = 256, glows = true, colors = { { 12, 14, 46 }, { 74, 30, 140 }, { 196, 48, 158 }, { 34, 128, 196 } }, moving = function(s, rand, size)
 	local c, PH, D = s.colors, PH * s.detail, 22 * s.detail
 	local w1, w2, n1, n2, n3, hue = noise(rand, 3), noise(rand, 3), noise(rand, 3), noise(rand, 7), noise(rand, 17), noise(rand, 2)
 	local stars, at = {}, {}
@@ -525,7 +534,7 @@ KINDS.stars = { fine = 256, colors = { { 12, 14, 46 }, { 74, 30, 140 }, { 196, 4
 			local st = stars[floor((n - clouds) / 8)]
 			local v = (n - clouds) % 8 / LV
 			local k = v * (0.45 + 0.55 * (0.5 + 0.5 * sin(2 * pi * (st.when + t * (0.1 + 0.13 * st.fast)))))
-			return 40 + 215 * k, 36 + (205 - 25 * st.warm) * k + 14 * k, 80 + (175 - 60 * st.warm) * k, 1
+			return 40 + 215 * k, 36 + (205 - 25 * st.warm) * k + 14 * k, 80 + (175 - 60 * st.warm) * k, 1, 0.95 * k
 		end
 		local v = (n % D + 0.5) / D
 		local p = (floor(n / D) / PH + t * 0.045) % 1 * 3
@@ -533,11 +542,11 @@ KINDS.stars = { fine = 256, colors = { { 12, 14, 46 }, { 74, 30, 140 }, { 196, 4
 		local i, k = floor(p), p % 1
 		local r, g, b = mix(c[i + 2], c[(i + 1) % 3 + 2], smooth(0, 1, k))
 		local lit = v * v * 1.25
-		return 5 + c[1][1] * v + r * lit, 5 + c[1][2] * v + g * lit, 12 + c[1][3] * v + b * lit, 1
+		return 5 + c[1][1] * v + r * lit, 5 + c[1][2] * v + g * lit, 12 + c[1][3] * v + b * lit, 1, min(0.24, lit * 0.22)
 	end
 end }
 
-KINDS.code = { fine = 256, moving = function(_, rand)
+KINDS.code = { fine = 256, glows = true, tinted = true, moving = function(_, rand)
 	local W, SH = 16, 3
 	-- Signs, 5 x 7.
 	local signs = {
@@ -611,6 +620,12 @@ function Art.Moves(drawn)
 	return k ~= nil and k.still == nil and (tonumber(drawn.speed) or 0) ~= 0
 end
 
+-- Whether it can be painted cut.
+function Art.Glows(drawn)
+	local k = Art.Kind(drawn)
+	return k ~= nil and k.glows == true
+end
+
 -- How many times a second is enough for it.
 function Art.Rate(drawn)
 	local k = Art.Kind(drawn)
@@ -627,7 +642,7 @@ end
 -- pixels) } and, one that moves, what it is lit by. `rest`: called now and
 -- then, to wait a frame. `detail` (1): times the steps of colour in one that
 -- moves (a picture to upload: 4).
-function Art.New(drawn, size, rest, detail)
+function Art.New(drawn, size, rest, detail, cut)
 	local kind = Art.Kind(drawn)
 	if not kind then return nil end
 	local own = { colors = {}, detail = detail or 1 }
@@ -673,6 +688,14 @@ function Art.New(drawn, size, rest, detail)
 	end
 
 	local at, colour = kind.moving(own, rand, size, rest)
+	if cut and kind.glows then
+		local whole, glass, strong = colour, cut.glass, cut.strong
+		colour = function(n, t)
+			local r, g, b, a, light = whole(n, t)
+			if kind.tinted then return glass[1], glass[2], glass[3], 1 - a * strong end
+			return r, g, b, 1 - (light or 0) * strong
+		end
+	end
 	s.colour, s.of, s.lit = colour, {}, {}
 	for j = 0, size - 1 do
 		for i = 0, size - 1 do

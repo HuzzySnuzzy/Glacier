@@ -10,5 +10,6 @@ return {
 	partColor = { 26, 20, 20 },
 	material = "Slate",
 	glow = 2,                               -- how strongly it lights up by itself
+	glowColor = { 255, 130, 35 },           -- in this colour
 	fxColor = { 255, 110, 30 },             -- its flash and tracers
 }

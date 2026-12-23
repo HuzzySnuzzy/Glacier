@@ -10,8 +10,8 @@ return {
 	-- The picture, drawn by the game itself (GlacierModules.CamoStreaks); the
 	-- seed is which cracks.
 	streaks = { seed = 23 },
-	-- The same one still, for where the game can't draw it, and the sharper
-	-- glow map where it can: assets/camos/obsidian.png, uploaded.
+	-- The same one still, for where the game can't draw it:
+	-- assets/camos/obsidian.png, uploaded.
 	texture = "rbxassetid://82197690020726",
 	tile = 1.3,                         -- studs a tile
 	partColor = { 9, 8, 13 },           -- the glass

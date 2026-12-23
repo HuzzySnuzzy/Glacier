@@ -264,6 +264,8 @@ local function setGlow(rec, gun, t)
 	for _, g in ipairs(glowPartsOf(rec, gun)) do
 		local p = g.part
 		if p.Parent and (math.abs(t - g.t) > 0.015 or (t == 0 and g.t ~= 0)) then
+			-- As it is now: a camo that glows lights it up after it is drawn.
+			if g.t == 0 then g.color, g.material = p.Color, p.Material end
 			g.t = t
 			if t <= 0 then
 				p.Color = g.color

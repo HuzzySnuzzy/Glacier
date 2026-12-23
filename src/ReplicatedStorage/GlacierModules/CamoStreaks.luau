@@ -15,6 +15,10 @@
 -- textures.py paints the still one (assets/camos/obsidian.png) from this too.
 -- Its colour is white where it glows and dark grey elsewhere, so the one
 -- picture is also its glow map (EmissiveMask).
+--
+-- CUT (`cut` = { glass = { r, g, b }, strong = 0 to 1 }): the other way round,
+-- to go over a gun that is all light (Neon): the glass solid, and see-through
+-- where the streaks are, the more the brighter.
 
 local Streaks = {}
 
@@ -149,12 +153,19 @@ function Streaks.Over(sheen, lit)
 end
 
 -- The picture, ready to be lit: { size, out (its pixels), lanes }.
-function Streaks.New(seed, size, rest)
+function Streaks.New(seed, size, rest, cut)
 	local f = Streaks.Field(seed, size, rest)
-	local s = { size = size, out = buffer.create(size * size * 4), lanes = {}, lit = {}, count = 0 }
+	local s = { size = size, out = buffer.create(size * size * 4), lanes = {}, lit = {}, count = 0, strong = cut and cut.strong }
+	-- The glass and its sheen, for a cut one.
+	local function glass(sheen)
+		local c = cut.glass
+		return math.floor(c[1] + (GREY - c[1]) * sheen) + math.floor(c[2] + (GREY - c[2]) * sheen) * 256
+			+ math.floor(c[3] + (GREY - c[3]) * sheen) * 65536
+	end
 	for at = 0, size * size - 1 do
 		local grey, solid = Streaks.Over(f.sheen[at], 0)
-		buffer.writeu32(s.out, at * 4, math.floor(grey) * 65793 + math.floor(solid * 255) * 16777216)
+		buffer.writeu32(s.out, at * 4, cut and glass(f.sheen[at]) + 255 * 16777216
+			or math.floor(grey) * 65793 + math.floor(solid * 255) * 16777216)
 		if f.glow[at] then
 			local l = s.lanes[f.lane[at]]
 			if not l then
@@ -162,7 +173,7 @@ function Streaks.New(seed, size, rest)
 				s.lanes[f.lane[at]] = l
 			end
 			table.insert(l.at, at * 4)
-			table.insert(l.sheen, f.sheen[at])
+			table.insert(l.sheen, cut and glass(f.sheen[at]) or f.sheen[at])
 			table.insert(l.glow, f.glow[at])
 			s.count = s.count + 1
 		end
@@ -189,10 +200,17 @@ function Streaks.Light(s, t)
 			s.lit[lane], any = level, true
 			local k = level / LEVELS
 			local ats, sheens, glows = l.at, l.sheen, l.glow
-			for i = 1, #ats do
-				local lit, sheen = glows[i] * k, sheens[i]
-				local solid = sheen + (1 - sheen) * lit
-				buffer.writeu32(out, ats[i], math.floor(GREY + (255 - GREY) * lit / solid) * 65793 + math.floor(solid * 255) * 16777216)
+			if s.strong then
+				k = k * s.strong
+				for i = 1, #ats do
+					buffer.writeu32(out, ats[i], sheens[i] + math.floor((1 - glows[i] * k) * 255) * 16777216)
+				end
+			else
+				for i = 1, #ats do
+					local lit, sheen = glows[i] * k, sheens[i]
+					local solid = sheen + (1 - sheen) * lit
+					buffer.writeu32(out, ats[i], math.floor(GREY + (255 - GREY) * lit / solid) * 65793 + math.floor(solid * 255) * 16777216)
+				end
 			end
 		end
 	end

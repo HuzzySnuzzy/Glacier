@@ -173,7 +173,7 @@ local ORDER = {
 	"name", "onlyFor", "hidden", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
 	"image", "back", "size", "chain", "links", "hides", "stats",
 	"texture", "tile", "color", "transparency", "partColor", "material", "meshTexture",
-	"drawn", "kind", "seed", "speed", "streaks", "reflectance", "glow", "colors",
+	"drawn", "kind", "seed", "speed", "streaks", "reflectance", "glow", "glowColor", "colors",
 	"scroll", "frames", "fps", "hue", "pulse",
 }
 

@@ -83,6 +83,25 @@ for _, k in ipairs(kinds) do
 		local slow = Art.New({ kind = name, seed = 5, speed = 0.5 }, SIZE)
 		Art.Light(slow, 3.8)
 		check(same(later, slow.out), name .. ": half as fast")
+		-- Cut: solid but where it glows, more so the brighter.
+		check(Art.Glows({ kind = name }) == (name == "hex" or name == "magma" or name == "stars" or name == "code"), name .. ": whether it glows")
+		if Art.Glows({ kind = name }) then
+			local cut = Art.New({ kind = name, seed = 5, speed = 1 }, SIZE, nil, nil, { glass = { 10, 20, 30 }, strong = 1 })
+			Art.Light(cut, 1.9)
+			local lo, hi, wrong = 255, 0, 0
+			for i = 0, SIZE * SIZE * 4 - 4, 4 do
+				local solid = math.floor(cut.out[i] / 16777216)
+				lo, hi = math.min(lo, solid), math.max(hi, solid)
+				if name == "hex" or name == "code" then
+					if math.abs(solid - (255 - math.floor(later[i] / 16777216))) > 7 or cut.out[i] % 16777216 == 16777215 then wrong = wrong + 1 end
+				end
+			end
+			check(lo < 90 and hi > 225 and wrong == 0, ("%s: cut, solid where it is dark and open where it glows (%d to %d, %d wrong)"):format(name, lo, hi, wrong))
+			local half = Art.New({ kind = name, seed = 5 }, SIZE, nil, nil, { glass = { 10, 20, 30 }, strong = 0.5 })
+			local least = 255
+			for i = 0, SIZE * SIZE * 4 - 4, 4 do least = math.min(least, math.floor(half.out[i] / 16777216)) end
+			check(least >= 120, name .. ": half as strong, half as open (" .. least .. ")")
+		end
 	else
 		still = still + 1
 		check(Art.Light(a, 1) == false, name .. ": never painted again")

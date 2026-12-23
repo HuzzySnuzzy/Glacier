@@ -185,7 +185,8 @@ return {
     fxColor = { 105, 25, 210 },  -- the gun's muzzle flash and tracers in this colour
     hidden = true,  -- never in the gunsmith: only a game mode or the mod menu puts it on
     reflectance = 0.14,  -- how much the gun under it mirrors
-    glow = 2.5,          -- the picture lights up by itself, brighter where it is whiter
+    glow = 2,            -- it lights up by itself, brighter where it is whiter (2: fully)
+    glowColor = { 255, 130, 35 },  -- in this colour (its `color`, or `fxColor`, if left out)
     drawn = { kind = "magma", seed = 5, speed = 1 },  -- a pattern the game paints itself (below)
     streaks = { seed = 23 },  -- glowing cracks the game draws itself (below)
     colors = {  -- the same camo in several colours (anything in one is over the camo's own)
@@ -224,8 +225,7 @@ they stay still). `weave` and `filigree` are the same from any seed.
 
 **Uploading one.** `assets/camos` has each camo's pattern as a picture,
 four times as fine. As its `texture` a still camo wears it from then on; a
-moving one wears it, still, where live pictures aren't allowed, and as its
-glow map. After changing a pattern: `python3 tools/make_camo_textures.py
+moving one wears it, still, where live pictures aren't allowed. After changing a pattern: `python3 tools/make_camo_textures.py
 Magma` (its module's name; none: all of them) paints it again, to upload
 again.
 
@@ -234,8 +234,16 @@ shining glass, drawn by the game from `seed` (`GlacierModules.CamoStreaks`;
 another number, other cracks): nothing has to be uploaded to see them. All of
 a camo's colours share the one picture (256 x 256), tinted. Upload the still
 one as its `texture` as well: it is what shows where live pictures aren't
-allowed, and the glow map (EmissiveMask) that lights the cracks up in the
-dark (Zombies' Obsidian's: `assets/camos/obsidian.png`).
+allowed (Zombies' Obsidian's: `assets/camos/obsidian.png`).
+
+**Glowing in the dark** (`glow`). For streaks, `hex`, `magma`, `stars` and
+`code`, `Player/CamoMotion` makes the gun's parts Neon in the glow's colour,
+and paints the camo the other way round: solid where it is dark, see-through
+where it glows. So the light is the gun's own, and no darkness hides it. A
+moment after a gun is drawn, once its camo is on every side, it lights up.
+Three things don't glow this way, and only ask Roblox to (`EmissiveMask`, which
+it may not do for a Texture yet): a camo that is an uploaded picture, a part
+shaped by a SpecialMesh, and any camo where live pictures aren't allowed.
 
 **A hidden camo** (`hidden = true`, the **Hidden** switch in Dev Tools)
 is a special one: the gunsmith never lists it, it can't be chosen in hand,

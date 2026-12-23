@@ -15,6 +15,11 @@
 --     CamoStreaks), still or moving: also a live picture. One for all of a
 --     camo's colours: the colour is each texture's tint. It is there even with
 --     cl_camo_motion 0, still; a still one is painted once.
+--   * ONE THAT GLOWS (`glow`), of those: the gun under it is made Neon, in the
+--     colour it glows in, and its picture is painted CUT: the glass solid, and
+--     see-through where the light is. So it shines in the dark, whatever the
+--     light on it. Not on a part shaped by a SpecialMesh, whose sides a
+--     Texture may not cover: there it is painted as usual.
 --   * A camo that only turns THE GUN'S OWN COLOUR (hue, with no picture) sets
 --     its parts' Color, which Roblox does without building them again.
 --
@@ -35,6 +40,7 @@ local Live     = require(script.Parent:WaitForChild("LivePictures"))
 
 local CamoMotion = {}
 
+local CUT = "*"             -- ends the key of a cut one
 local SIZE = 128            -- pixels a side of a live picture
 local FINE = 256            -- of one of streaks
 local MOST_FRAMES = 32      -- of a flipbook
@@ -42,6 +48,8 @@ local RANGE = 120           -- studs: a camo no nearer than this is not drawn on
 local TINY = 0.2            -- studs: a part no bigger a side keeps its colour still
 local LOOK_EVERY = 0.25     -- seconds between looks for who can be seen
 local LIVE = "CamoLive"     -- on a texture (or part) with a live picture on it
+local GLOW = Gunsmith.CAMO_GLOW
+local SETTLE = 0.2          -- seconds a picture is on a part before it is lit up under it
 local WHITE = Color3.new(1, 1, 1)
 
 local function motion() return tonumber(Config.cl_camo_motion) or 0 end
@@ -86,6 +94,7 @@ end
 
 local pictures = {}        -- [camo name, or its family's] = { def, state, image, frames or art, drawnAt, seen }
 local textures = {}        -- [Texture, or a part worn by its UVs] = its camo's name
+local keys = {}            -- [the same] = its picture's, in `pictures`
 local wire
 
 local function pictureOf(def)
@@ -99,17 +108,24 @@ local function keyOf(name)
 	return c and c.family and Gunsmith.Drawn(c.def) and c.family or name
 end
 
+-- Whether its light comes from the part under it (ONE THAT GLOWS, above).
+local function cutOn(inst, def)
+	if not (def and inst:IsA("Texture") and Gunsmith.Drawn(def) and (tonumber(def.glow) or 0) > 0) then return false end
+	if type(def.streaks) ~= "table" and not Art.Glows(def.drawn) then return false end
+	local part = inst.Parent
+	return part ~= nil and part:IsA("BasePart") and part.Transparency < 0.05 and not part:FindFirstChildWhichIsA("DataModelMesh")
+end
+
 -- Onto every texture that waited for it, at once: each gun is built again one
 -- time.
 local function wireAll(key)
-	for inst, camo in pairs(textures) do
-		if keyOf(camo) == key then wire(inst) end
+	for inst, own in pairs(keys) do
+		if own == key then wire(inst) end
 	end
 end
 
 -- A camo's, being made ready the first time it is asked for.
-local function pictureFor(name)
-	local key = keyOf(name)
+local function pictureFor(name, key)
 	local p = pictures[key]
 	if p then return p end
 	local c = Gunsmith.Camo(name)
@@ -122,6 +138,12 @@ local function pictureFor(name)
 			p.state = "failed"
 			return p
 		end
+		local cut = nil
+		if key ~= keyOf(name) then
+			local c3 = Gunsmith.Colour(def.partColor, Color3.new(0.04, 0.04, 0.05))
+			cut = { glass = { c3.R * 255, c3.G * 255, c3.B * 255 }, strong = math.clamp(tonumber(def.glow) / 2, 0, 1) }
+		end
+		p.cut = cut ~= nil
 		p.size = streaks and FINE or Art.Size(def.drawn)
 		p.moves = streaks or Art.Moves(def.drawn)
 		p.gap = streaks and 0 or 1 / Art.Rate(def.drawn)
@@ -130,8 +152,8 @@ local function pictureFor(name)
 		p.state = p.image and "loading" or "failed"
 		if p.image then
 			task.spawn(function()
-				p.art = streaks and Streaks.New(tonumber(def.streaks.seed) or 1, p.size, Live.Breather())
-					or Art.New(def.drawn, p.size, Live.Breather())
+				p.art = streaks and Streaks.New(tonumber(def.streaks.seed) or 1, p.size, Live.Breather(), cut)
+					or Art.New(def.drawn, p.size, Live.Breather(), nil, cut)
 				p.state = "ready"
 				wireAll(key)
 			end)
@@ -186,17 +208,45 @@ local function wanted(inst)
 	return how >= 2 and inst:IsDescendantOf(Workspace) or how == 1 and cam ~= nil and inst:IsDescendantOf(cam)
 end
 
+-- A part lit up under its camo, once that is on all its sides and has had time
+-- to show: never the bare light.
+local unlit = setmetatable({}, { __mode = "k" })    -- [part] = { colour, material } it had (false: about to be lit)
+local function covered(part)
+	local n = 0
+	for _, t in ipairs(part:GetChildren()) do
+		if t:IsA("Texture") and t:GetAttribute(LIVE) then n = n + 1 end
+	end
+	return n >= 6
+end
+local function lightUp(part, def)
+	if unlit[part] ~= nil or part:GetAttribute(GLOW) or not covered(part) then return end
+	unlit[part] = false
+	task.delay(SETTLE, function()
+		unlit[part] = nil
+		if not covered(part) or part:FindFirstChildWhichIsA("DataModelMesh") then return end
+		unlit[part] = { part.Color, part.Material }
+		part:SetAttribute(GLOW, true)
+		part.Color = Gunsmith.Colour(def.glowColor or def.color or def.fxColor, WHITE)
+		part.Material = Enum.Material.Neon
+	end)
+end
+
 -- The live picture onto it, once.
 function wire(inst)
 	if inst:GetAttribute(LIVE) or not wanted(inst) then return end
-	local p = pictureFor(textures[inst])
+	local name = textures[inst]
+	local p = pictureFor(name, keys[inst])
 	if p.state ~= "ready" then return end
-	local _, on = wornBy(inst)
+	local part, on = wornBy(inst)
 	if not on then return end
 	if p.drawnAt == 0 then draw(p, os.clock(), true) end
 	if not Live.Put(on, p.image) then return end
 	inst:SetAttribute(LIVE, true)
-	if p.art then
+	if p.cut then
+		on.Color3 = WHITE       -- its colour is the part's
+		pcall(function() on.EmissiveStrength = 0 end)
+		lightUp(part, Gunsmith.Camo(name).def)
+	elseif p.art then
 		-- Its colour is the texture's own. Brightest where it glows, so without the
 		-- uploaded one it is its own glow map.
 		if on:IsA("Texture") and p.def.glow and not pictureOf(p.def) then Live.Put(on, p.image, "EmissiveMaskContent") end
@@ -248,19 +298,29 @@ local function added(inst)
 		return
 	end
 	textures[inst] = name
+	local c = Gunsmith.Camo(name)
+	keys[inst] = keyOf(name) .. (cutOn(inst, c and c.def) and CUT or "")
 	inst:SetAttribute(LIVE, nil)   -- (a copy of a gun that had one: put on again)
 	local part = wornBy(inst)
 	local gun = part and part.Parent
 	if gun then
 		guns[gun] = guns[gun] or { part = part, camos = {} }
-		guns[gun].camos[keyOf(name)] = true
+		guns[gun].camos[keys[inst]] = true
 	end
 	wire(inst)
 end
 
 local function removed(inst)
-	textures[inst] = nil
+	textures[inst], keys[inst] = nil, nil
 	parts[inst] = nil
+	-- A camo taken off a part that stays: no light under it.
+	local part = inst.Parent
+	local was = part and unlit[part]
+	if was then
+		unlit[part] = nil
+		part:SetAttribute(GLOW, nil)
+		part.Color, part.Material = was[1], was[2]
+	end
 end
 
 local function start()
@@ -351,7 +411,7 @@ function CamoMotion.Info()
 	local lines = { ("camos: %s, %d a second"):format(({ [0] = "still", "your gun only", "everyone's" })[motion()] or "everyone's", rate()) }
 	for name, p in pairs(pictures) do
 		if p.state ~= "still" then
-			table.insert(lines, ("  %s: %s%s"):format(name, p.state, p.state == "ready" and (p.art and not p.moves and ", still" or p.seen and ", moving" or ", not in view") or ""))
+			table.insert(lines, ("  %s: %s%s"):format((string.gsub(name, "%*$", ", glowing")), p.state, p.state == "ready" and (p.art and not p.moves and ", still" or p.seen and ", moving" or ", not in view") or ""))
 		end
 	end
 	if Live.Why() then

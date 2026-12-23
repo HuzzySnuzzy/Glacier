@@ -11,5 +11,6 @@ return {
 	partColor = { 14, 12, 36 },
 	material = "SmoothPlastic",
 	reflectance = 0.08,
-	glow = 1.2,                             -- how strongly it lights up by itself
+	glow = 2,                               -- how strongly it lights up by itself
+	glowColor = { 128, 112, 255 },          -- in this colour
 }
