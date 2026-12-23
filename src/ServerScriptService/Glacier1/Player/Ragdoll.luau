@@ -467,9 +467,10 @@ function Ragdoll.Become(original, info, opts)
 	clone.Name = original.Name .. "_Ragdoll"
 
 	-- No scripts or animators, and no Highlight: a glow on the living body
-	-- (Zombies' last zombie, a teammate's outline) is not the corpse's.
+	-- (Zombies' last zombie, a teammate's outline) is not the corpse's. Nor
+	-- are eyes that glow (NPCLook.Eyes): they go out.
 	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Animator") or d:IsA("AnimationController")
+		if d.Name == "GlacierEyes" or d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Animator") or d:IsA("AnimationController")
 			or d:IsA("Highlight") then
 			d:Destroy()
 		end

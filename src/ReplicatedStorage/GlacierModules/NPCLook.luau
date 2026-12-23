@@ -12,6 +12,13 @@
 --   shirt, pants, tshirt, face, hair   { assetId, ... }   one of each, at random
 --   accessories  { assetId, ... }   all of them
 --   skin         { Color3 or "#rrggbb", ... }   one, at random
+--   picture      { imageId, ... }   a picture of your own as its face, over
+--                `face` (which only takes a face from the catalog); one
+--   eyes         { Color3 or "#rrggbb", ... }   its eyes glow this colour,
+--                in the dark too; one
+--
+-- The last two are no part of an avatar: Face puts them on the body itself,
+-- after the rest.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 
@@ -21,7 +28,9 @@ local NPCLook = {}
 NPCLook.KEYS = {
 	AvatarUserId = "avatar", Shirt = "shirt", Pants = "pants", TShirt = "tshirt",
 	Face = "face", Hair = "hair", Accessories = "accessories", SkinColor = "skin",
+	FacePicture = "picture", EyeColor = "eyes",
 }
+local COLOURS = { skin = true, eyes = true }
 
 local function trim(s)
 	return (string.gsub(string.gsub(tostring(s), "^%s+", ""), "%s+$", ""))
@@ -66,7 +75,7 @@ function NPCLook.FromAttributes(attrs, base)
 	for attr, key in pairs(NPCLook.KEYS) do
 		local value = attrs[attr]
 		if type(value) == "string" and not string.match(value, "^%s*$") then
-			if key == "skin" then
+			if COLOURS[key] then
 				look[key] = NPCLook.Colours(value)
 			else
 				look[key] = NPCLook.AssetIds(value)
@@ -82,6 +91,119 @@ end
 function NPCLook.Pick(list)
 	if type(list) ~= "table" or #list == 0 then return nil end
 	return list[math.random(1, #list)]
+end
+
+local function pickColour(list)
+	local c = NPCLook.Pick(list)
+	if type(c) == "string" then c = NPCLook.Colours(c)[1] end
+	return typeof(c) == "Color3" and c or nil
+end
+
+-- Whether it has anything an avatar's description puts on: not only a
+-- picture and eyes.
+function NPCLook.Worn(look)
+	for key in pairs(look) do
+		if key ~= "picture" and key ~= "eyes" then return true end
+	end
+	return false
+end
+
+--=====================================================================
+-- THE FACE: A PICTURE, AND EYES THAT GLOW
+--=====================================================================
+-- A face is a picture on the head, lit as the head is: in the dark it is
+-- dark, eyes and all. So the glow lies over it, two soft lights to an eye that
+-- shine by themselves (Beams: no parts, nothing to hit), turned to whoever
+-- looks and hidden by the head from behind.
+
+-- Where the eyes are, shares of the picture out from its middle and up from
+-- it (EYES in tools/make_face_textures.py: change both).
+NPCLook.EYES = { 0.145, 0.10 }
+local EYE_MARK = "GlacierEyes"
+local GLOW = "rbxassetid://123412038886388"   -- FlareImages.glow: a soft round one
+local LIFT = 0.03                             -- studs off the head
+
+-- The head you see: how wide, high and deep, and its middle.
+local function headShape(head)
+	local mesh = head:FindFirstChildWhichIsA("SpecialMesh")
+	if mesh and mesh.MeshType == Enum.MeshType.Head then
+		return mesh.Scale * 0.96, mesh.Offset
+	end
+	return head.Size, Vector3.zero
+end
+
+-- An eye (`side` -1 or 1): its middle, just off the head, and the way out
+-- along the head from there, for one `size` round `middle`.
+function NPCLook.EyeAt(side, size, middle)
+	local r, deep = size.X / 2, size.Z / 2
+	-- Between where a flat picture has it and one wrapped round the head: a
+	-- head's does some of both.
+	local out = (NPCLook.EYES[1] * size.X + math.sin(NPCLook.EYES[1] * math.pi / 2) * r) / 2
+	local a = math.asin(math.min(out / r, 1))
+	local at = middle + Vector3.new(side * out, NPCLook.EYES[2] * size.Y, -(math.cos(a) * deep + LIFT))
+	return at, Vector3.new(side * math.cos(a), 0, math.sin(a))
+end
+
+-- Its eyes put out (it died, or they are put on again).
+function NPCLook.EyesOut(body)
+	for _, d in ipairs(body:GetDescendants()) do
+		if d.Name == EYE_MARK then d:Destroy() end
+	end
+end
+
+function NPCLook.Eyes(head, colour)
+	NPCLook.EyesOut(head)
+	local size, middle = headShape(head)
+	local k = size.X / 1.2   -- of the usual head
+	local function light(side, wide, high, slant, tint, clear, bright)
+		local at, out = NPCLook.EyeAt(side, size, middle)
+		local ends = {}
+		for i, way in ipairs({ -1, 1 }) do
+			local a = Instance.new("Attachment")
+			a.Name = EYE_MARK
+			a.Position = at + out * (way * wide / 2 * k) + Vector3.new(0, way * slant * k, 0)
+			a.Parent = head
+			ends[i] = a
+		end
+		local b = Instance.new("Beam")
+		b.Name = EYE_MARK
+		b.Attachment0, b.Attachment1 = ends[1], ends[2]
+		b.Texture = GLOW
+		b.TextureMode = Enum.TextureMode.Stretch
+		b.TextureLength, b.TextureSpeed = 1, 0
+		b.FaceCamera = true
+		b.Segments = 1
+		b.Width0, b.Width1 = high * k, high * k
+		b.Color = ColorSequence.new(tint)
+		b.Transparency = NumberSequence.new(clear)
+		b.LightEmission, b.LightInfluence, b.Brightness = 1, 0, bright
+		b.ZOffset = 0.1   -- not cut by the head it lies on
+		b.Parent = head
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		light(side, 0.46, 0.36, 0, colour, 0.45, 1.5)                                         -- the glow round it
+		light(side, 0.21, 0.1, 0.026, colour:Lerp(Color3.new(1, 1, 1), 0.55), 0, 3)           -- the eye, drawn down to the nose
+	end
+end
+
+-- A look's picture and eyes, on `body`: a character, or anything with a Head.
+function NPCLook.Face(body, look)
+	local head = body:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then return end
+	local picture = tonumber(NPCLook.Pick(look.picture))
+	if picture and picture > 0 then
+		local face = head:FindFirstChildOfClass("Decal")
+		if not face then
+			face = Instance.new("Decal")
+			face.Name = "face"
+			face.Face = Enum.NormalId.Front
+			face.Parent = head
+		end
+		face.Texture = ("rbxassetid://%.0f"):format(picture)
+		face.Color3 = Color3.new(1, 1, 1)
+	end
+	local colour = pickColour(look.eyes)
+	if colour then NPCLook.Eyes(head, colour) end
 end
 
 -- The description field an accessory goes in, by its catalog type (asked of
@@ -133,9 +255,8 @@ function NPCLook.Apply(look, desc)
 			desc[field] = prefix .. table.concat(byField[field], ",")
 		end
 	end
-	local skin = NPCLook.Pick(look.skin)
-	if type(skin) == "string" then skin = NPCLook.Colours(skin)[1] end
-	if typeof(skin) == "Color3" then
+	local skin = pickColour(look.skin)
+	if skin then
 		desc.HeadColor = skin
 		desc.TorsoColor = skin
 		desc.LeftArmColor = skin

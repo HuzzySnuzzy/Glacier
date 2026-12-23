@@ -786,7 +786,7 @@ local function updateRemotePuppets()
 						cf = cf + Vector3.new(0, feet.reach - feet.placed, 0)
 					end
 				end
-				-- A crawler: its prone animation may lie it down itself.
+				-- A crawler, or one down: its animation may lie it down itself.
 				if cf and not plr:IsA("Player") then cf = Visuals.RemoteLie(puppet, cf) end
 				if cf then
 					-- Aim first, root last: see LookPose.Apply.
@@ -838,9 +838,10 @@ task.spawn(function()
 					local feet = npcFeet[puppet] or {}
 					npcFeet[puppet] = feet
 					feet.placed = tonumber(packet.FEET)
-					-- (Lying, a crawler: no feet to stand it on.)
+					-- (Lying, a crawler or one down: no feet to stand it on.)
 					feet.air = packet.ANIM == "Jump" or packet.ANIM == "Fall" or packet.ANIM == "Swim"
 						or packet.ANIM == "Prone" or packet.ANIM == "ProneMove"
+						or packet.ANIM == "Downed" or packet.ANIM == "DownedMove"
 					if feet.air then feet.reach = nil end
 					-- Its legs just gone (a crawler, NPCServer's Crawl): blood
 					-- thrown on the floor under the hips, once.

@@ -227,6 +227,10 @@ players).
   for (Weapon balance, below); 0.5 halves it (75 on round 1, 125 on round 2). Each
   number is a setting (below), with an optional cap. A zombie's legs and arms take full
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
+- **Their faces** are rotten, and their **eyes glow** orange, in the dark
+  too (an ice zombie's blue), until they die. The pictures are
+  `assets/faces`, their ids in `GlacierModules/FaceImages` (docs/NPC.md, A
+  face of your own).
 - **The last zombie.** When the round has none left to come and one left
   standing, that one glows orange for everyone, seen through walls. Past
   round 10 (`sv_zombies_last_sprint_after`) it also runs flat out
@@ -508,6 +512,8 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
   you if it can't use the thing (Third Hand), already has it, needs the
   power first, or can't get to it. A gun you asked for it keeps: it won't
   swap it back for the better one it had.
+- **Goes down as you do**, onto its back, and **keeps shooting** the zombies
+  it can see from there until someone gets it up or it bleeds out.
 - **Gets you up** when you're down ("Hold on, Alex!"). **One soldier goes to
   each of you**, the nearest that can be there in time; the rest keep
   fighting, and with no player on their feet one always does. Nobody goes

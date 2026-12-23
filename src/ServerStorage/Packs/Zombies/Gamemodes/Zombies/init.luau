@@ -1220,6 +1220,7 @@ end
 local ANIM_IDLE_CONFUSED = nil
 
 local function defineKinds()
+	local Faces = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FaceImages"))
 	local function def(walk, run)
 		return {
 			animations = ANIM_IDLE_CONFUSED and { IdleConfused = ANIM_IDLE_CONFUSED } or nil,
@@ -1228,6 +1229,8 @@ local function defineKinds()
 				shirt = { 124985938421281 },
 				pants = { 81137689855035 },
 				skin = { "#7f8c6e", "#6b8e4e", "#8a9a7b", "#4f6b3a" },
+				picture = { Faces.zombie },
+				eyes = { "#ff7a14" },
 			},
 			faction = "zombie",
 			hunts = { "human" },
@@ -1318,7 +1321,7 @@ local function defineKinds()
 	do
 		local ice = def(13, { 13, 15 })
 		ice.displayName = "Ice Zombie"
-		ice.look = nil
+		ice.look = { picture = { Faces.zombie_ice }, eyes = { "#3aa0ff" } }   -- (the rest of it: IceLook)
 		ice.runAnimAt = 1000
 		ice.deathEffect = "shatter"
 		ice.bloodColor = Color3.fromRGB(200, 235, 255)

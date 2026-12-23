@@ -132,7 +132,7 @@ that spawns afterwards.
 
 | Group | Fields |
 |---|---|
-| **Look** | display name; a body model of its own (Rig: below); a user's whole avatar (their user id); shirt, pants, T-shirt, face, hair (asset ids); accessories (all worn); skin colour (a palette of skin tones to click, and **Pick a colour...** for any other: drag on the square and the hue bar, or type `#rrggbb`, then **Add**) |
+| **Look** | display name; a body model of its own (Rig: below); a user's whole avatar (their user id); shirt, pants, T-shirt, face, hair (asset ids); a face picture of your own and glowing eyes (below); accessories (all worn); skin colour (a palette of skin tones to click, and **Pick a colour...** for any other: drag on the square and the hue bar, or type `#rrggbb`, then **Add**) |
 | **Targets** | switches for **players** and for each faction (`human`, `zombie`, any other a kind names, and `all`: every NPC not of its own faction); its own faction; a friendly team |
 | **Fighting** | health, armour, weapons (`none`: unarmed, it fights with its fists), accuracy (degrees of aim error), reaction, headshot chance, strength (gun damage times this; melee damage) |
 | **Moving** | walk, run and sprint speed, sight, hearing, roam, leash |
@@ -167,6 +167,19 @@ settings as attributes (the list is `ReplicatedStorage.GlacierModules.NPCKindFie
 For a pack in the repo, **Export** the settings into the pack's folder
 (`src/ServerStorage/Packs/<Pack>/NPCs/<kind>.rbxmx`), or a rebuild loses
 them.
+
+**A face of your own, and glowing eyes.** Face takes a face from the
+catalog; **Face picture** takes any image you have uploaded, clear where the
+skin should show. **Glowing eyes** lights its eyes in a colour (a palette to
+click), and they shine in the dark, where a picture can't. They go out when
+it dies. In code: `look = { picture = { 123 }, eyes = { "#ff7a14" } }`. The
+glow sits where the eyes of the zombies' faces are (`NPCLook.EYES`: 0.145 of
+the picture out from its middle, 0.10 up), so draw yours there.
+
+Those faces are `assets/faces` (`tools/make_face_textures.py` draws them;
+`--examples DIR` shows them on a head by day and in the dark). Upload them
+and paste their ids into `GlacierModules/FaceImages`. At 0 the face is the
+usual one; the eyes glow all the same.
 
 **How it looks in game.** The look is put on the way a player's avatar is,
 as a HumanoidDescription applied on the server (`ReplicatedStorage.GlacierModules.NPCLook`),
@@ -579,7 +592,11 @@ knife and blasts don't hurt those players, nor theirs it.
 `Glacier.SetLastStand(x, true)` on a player or an NPC: a lethal hit puts the
 body **down** instead (1 health, `Downed` on it, the `WentDown` signal with
 the body and the attacker). It takes no more harm while down, and nothing
-targets it. An NPC lies still; a player lies as `SetDowned` has it.
+targets it. A player lies as `SetDowned` has it. An NPC lies on its back
+the same way, propped up, and goes nowhere -- but an armed one **keeps
+fighting from the floor**: it looks all round itself, turns to what it sees
+and shoots, with its usual aim, pace and reloads (`NPCDowned`; no knife, no
+grenades). A body model of another shape stays upright.
 `Glacier.GetUp(x, health)` stands it up again (half its most by default);
 `Glacier.Kill(x)` lets it bleed out (`Kill` takes an NPC's body too).
 `Glacier.IsDown(x)` says whether it's down. Zombies uses this for downing

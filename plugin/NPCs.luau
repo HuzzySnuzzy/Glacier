@@ -136,9 +136,9 @@ local function readDefaults(src, from)
 				if body then
 					for key, ids in string.gmatch(body, "([%a_][%w_]*)%s*=%s*{([^{}]*)}") do
 						local found = {}
-						if key == "skin" then
+						if key == "skin" or key == "eyes" then
 							for hex in string.gmatch(ids, "#%x%x%x%x%x%x") do table.insert(found, string.lower(hex)) end
-							if #found > 0 then out["look.skin"] = table.concat(found, "; ") end
+							if #found > 0 then out["look." .. key] = table.concat(found, "; ") end
 						else
 							for id in string.gmatch(ids, "%d%d%d+") do table.insert(found, id) end
 							if #found > 0 then out["look." .. key] = table.concat(found, ", ") end
@@ -470,6 +470,7 @@ function NPCs.Preview(k)
 	if not ok or not rig then return false, "could not build it: " .. tostring(rig) end
 
 	for _, old in ipairs(previewsOf(k.key)) do old:Destroy() end
+	pcall(Look.Face, rig, look)
 	rig.Name = "Preview: " .. k.name
 	rig:SetAttribute(PREVIEW_ATTR, k.key)
 	rig.Archivable = false

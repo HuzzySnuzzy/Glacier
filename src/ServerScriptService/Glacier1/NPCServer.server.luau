@@ -67,7 +67,8 @@
 -- strength. ReplicatedStorage.GlacierModules.NPCKindFields lists them. A definition can
 -- carry a look itself: `look = { shirt = { id, ... }, pants = { id },
 -- face = { id }, hair = { id }, accessories = { id, ... }, skin = { Color3 or
--- "#rrggbb" }, avatar = { userId } }`.
+-- "#rrggbb" }, avatar = { userId }, picture = { imageId }, eyes = { Color3 or
+-- "#rrggbb" } }` (the last two: a face of your own, and eyes that glow).
 --
 -- Console: npc_create <kind> [count] [roam], npc_list, npc_pads, npc_kill [kind],
 -- npc_clear. ai_disable 1 freezes them; ai_ignoreplayers 1 blinds them.
@@ -173,7 +174,7 @@ local DEFAULTS = {
 	swims = true,         -- swims: in deep water it floats with its head out, at sv_swimspeed
 	                      -- of its pace, and climbs out at a bank. false: keeps out of water
 	                      -- (one spawned in it swims all the same)
-	look = nil,           -- { shirt, pants, tshirt, face, hair, accessories, skin, avatar } (above)
+	look = nil,           -- { shirt, pants, tshirt, face, hair, accessories, skin, avatar, picture, eyes } (above)
 	rig = nil,            -- a body model of its own: a name in ServerStorage.NPCRigs (a pack's
 	                      -- NPCs/Rigs) or a Model. R6-shaped (GlacierModules.NPCRig); worn as it
 	                      -- is -- its look is not put on it. nil: the players' body
@@ -1028,6 +1029,7 @@ local function clearLine(from, to)
 end
 
 local function eyeOf(npc)
+	if npc.downed then return npc.pos + Vector3.new(0, API.Downed.EYE, 0) end
 	return npc.pos + Vector3.new(0, rootHeight(npc) + 1.5, 0)
 end
 
@@ -1048,7 +1050,7 @@ local function perceiveSight(npc, now, dt)
 	local def = npc.def
 	local eye = eyeOf(npc)
 	local facing = facingOf(npc)
-	local half = def.fov / 2
+	local half = npc.downed and 180 or def.fov / 2   -- (down, it looks all round itself)
 	local alert = now < (npc.alertUntil or 0)
 	npc.awareness = npc.awareness or setmetatable({}, { __mode = "k" })
 
@@ -1297,14 +1299,17 @@ local function moveBody(npc, dt)
 			desired = d.Unit * math.min(pace, dist / math.max(dt, 1e-3))
 		end
 	end
-	if npc.grounded then desired = crowdPush(npc, desired) end
+	if npc.grounded and not npc.downed then desired = crowdPush(npc, desired) end   -- (lying, it isn't shoved about)
 	local accel = npc.grounded and 12 or (npc.swimming and 5 or 3)
 	-- THROWN (API.Push): it flies on as it was thrown, a little air drag,
 	-- not steering back toward where it was going.
 	if npc.flung and not npc.grounded then accel = 0.4 end
 	npc.vel = npc.vel:Lerp(desired, math.clamp(accel * dt, 0, 1))
 	local delta = npc.vel * dt
-	delta = keepOffPlayers(npc, Vector3.new(delta.X, 0, delta.Z), dt) + Vector3.new(0, delta.Y, 0)
+	-- (Nor does one lying there slide away from whoever comes to revive it.)
+	if not npc.downed then
+		delta = keepOffPlayers(npc, Vector3.new(delta.X, 0, delta.Z), dt) + Vector3.new(0, delta.Y, 0)
+	end
 	-- Swimming, it reaches up onto a bank as a step (the air step, below).
 	local lift = npc.swimming and WATER_STEP or (npc.grounded and STEP_UP or airStepHeight())
 	if delta.Magnitude > 1e-4 then delta = sweep(npc, delta, lift + 0.1, npc.grounded) end
@@ -2642,16 +2647,66 @@ local function testReach(npc, feet, onResult)
 	end)
 end
 
+-- Who it has in sight now, by its kind's senses: them, their chest, how far.
+function API.Perceive(npc, now, dt)
+	if npc.def.senses == "omniscient" then return perceiveAll(npc) end
+	return perceiveSight(npc, now, dt)
+end
+
+-- IT SEES `seen`, their chest at `point`: its target, and -- newly seen -- how
+-- long before it fires.
+function API.Spot(npc, now, seen, point)
+	local def = npc.def
+	-- THE REACTION is to SEEING them, not to knowing of them: being shot
+	-- names the shooter as the target before it has turned round, and
+	-- keying this on the target changing let it fire the instant it
+	-- did -- shoot one in the back and the shot came straight back.
+	if npc.spotted ~= seen then
+		-- Already firing (a shot a moment ago): the SPRAY CARRIES OVER.
+		-- No fresh reaction and no new burst: it swings its aim onto the
+		-- new target -- as long as that takes, at `swingRate` -- and
+		-- keeps the trigger down, a little less accurate for a moment
+		-- (`switchSpread`). Otherwise a new sighting: the full reaction,
+		-- and the full settling-in.
+		local firing = npc.stats ~= nil and npc.lastShotAt ~= nil and now - npc.lastShotAt < 0.7
+		npc.spotted = seen
+		npc.acquiredAt = now
+		if firing then
+			local to = flat(point - eyeOf(npc))
+			local swing = 0
+			if to.Magnitude > 0.1 then
+				swing = math.deg(math.acos(math.clamp(facingOf(npc):Dot(to.Unit), -1, 1)))
+			end
+			local swingTime = swing / math.max(tonumber(def.swingRate) or 600, 1)
+			local most = math.max(tonumber(def.reaction) or 0.45, 0.05)   -- never slower than a fresh sighting
+			npc.nextFire = math.max(npc.nextFire or 0, now + math.clamp(swingTime, 0.05, most))
+			npc.settleBoost = tonumber(def.switchSpread) or 0.5
+		else
+			npc.nextFire = math.max(npc.nextFire or 0, now + def.reaction * rand(0.7, 1.3))
+			npc.burstLeft = math.floor(pick(def.burst) + 0.5)
+			npc.settleBoost = 1.2
+		end
+		callOut(npc, seen, point, now)
+	end
+	npc.target = seen
+	npc.visible = true
+	npc.lastSeenPos = point
+	npc.lastSeenAt = now
+	npc.investigatePos = nil
+end
+
+-- DOWN IN A LAST STAND, and firing from there (NPCDowned).
+API.Downed = require(script.Parent:WaitForChild("NPCDowned")).Bind({
+	perceive = API.Perceive, spot = API.Spot, targetAlive = targetAlive, turnToward = turnToward,
+	eyeOf = eyeOf, shoot = shoot, flat = flat,
+	disabled = function() return Config.Values.ai_disable == true end,
+})
+
 local function think(npc, now, dt)
 	local def = npc.def
 	local was = npc.state
 
-	local seen, point, dist
-	if def.senses == "omniscient" then
-		seen, point, dist = perceiveAll(npc)
-	else
-		seen, point, dist = perceiveSight(npc, now, dt)
-	end
+	local seen, point, dist = API.Perceive(npc, now, dt)
 	-- ARM'S LENGTH for a melee NPC is along the ground, from its middle: a
 	-- player lying prone at its feet is in reach, though their torso is
 	-- four studs below its eyes (and so never was).
@@ -2661,42 +2716,7 @@ local function think(npc, now, dt)
 	end
 
 	if seen then
-		-- THE REACTION is to SEEING them, not to knowing of them: being shot
-		-- names the shooter as the target before it has turned round, and
-		-- keying this on the target changing let it fire the instant it
-		-- did -- shoot one in the back and the shot came straight back.
-		if npc.spotted ~= seen then
-			-- Already firing (a shot a moment ago): the SPRAY CARRIES OVER.
-			-- No fresh reaction and no new burst: it swings its aim onto the
-			-- new target -- as long as that takes, at `swingRate` -- and
-			-- keeps the trigger down, a little less accurate for a moment
-			-- (`switchSpread`). Otherwise a new sighting: the full reaction,
-			-- and the full settling-in.
-			local firing = npc.stats ~= nil and npc.lastShotAt ~= nil and now - npc.lastShotAt < 0.7
-			npc.spotted = seen
-			npc.acquiredAt = now
-			if firing then
-				local to = flat(point - eyeOf(npc))
-				local swing = 0
-				if to.Magnitude > 0.1 then
-					swing = math.deg(math.acos(math.clamp(facingOf(npc):Dot(to.Unit), -1, 1)))
-				end
-				local swingTime = swing / math.max(tonumber(def.swingRate) or 600, 1)
-				local most = math.max(tonumber(def.reaction) or 0.45, 0.05)   -- never slower than a fresh sighting
-				npc.nextFire = math.max(npc.nextFire or 0, now + math.clamp(swingTime, 0.05, most))
-				npc.settleBoost = tonumber(def.switchSpread) or 0.5
-			else
-				npc.nextFire = math.max(npc.nextFire or 0, now + def.reaction * rand(0.7, 1.3))
-				npc.burstLeft = math.floor(pick(def.burst) + 0.5)
-				npc.settleBoost = 1.2
-			end
-			callOut(npc, seen, point, now)
-		end
-		npc.target = seen
-		npc.visible = true
-		npc.lastSeenPos = point
-		npc.lastSeenAt = now
-		npc.investigatePos = nil
+		API.Spot(npc, now, seen, point)
 		npc.state = (dist <= engageRange(npc) + (npc.stats and 0 or 1)) and "attack" or "chase"
 	else
 		npc.visible = false
@@ -3044,7 +3064,7 @@ end
 local JUMP_POSE_TIME = 0.31
 
 local function animState(npc)
-	if npc.downed then return "Downed", 1 end
+	if npc.downed then return "Downed", 1 end   -- (its root tipped over to match: rootCF)
 	-- Crawling (API.Crawl): the prone pose, its crawl paced against a
 	-- player's (mv_proneSpeed), so the arms keep time with the floor.
 	if npc.crawling then
@@ -3089,6 +3109,7 @@ local function rootCF(npc)
 		return CFrame.new(npc.pos + Vector3.new(0, CRAWL_HEIGHT, 0)) * yawCF(npc.yaw)
 			* CFrame.Angles(math.rad(-CRAWL_TILT), 0, 0)
 	end
+	if (npc.lie or 0) > 0 then return API.Downed.Root(npc, rootHeight(npc), yawCF(npc.yaw)) end
 	return CFrame.new(npc.pos + Vector3.new(0, rootHeight(npc), 0)) * yawCF(npc.yaw)
 end
 
@@ -3129,23 +3150,21 @@ end
 local function step(npc, now, dt)
 	if not npc.alive then return end
 	-- DOWN in a last stand (Health: Downed on its body, from a lethal hit
-	-- with LastStand): it lies where it fell, doing nothing, until it is
-	-- stood up (GetUp) or bleeds out.
+	-- with LastStand): it lies where it fell, firing at what it can see
+	-- (NPCDowned), until it is stood up (GetUp) or bleeds out.
 	local down = npc.model and npc.model:GetAttribute("Downed") == true
 	if down ~= (npc.downed == true) then
-		npc.downed = down or nil
 		stop(npc)
 		npc.order, npc.gliding = nil, nil
 		if npc.climbing then
 			npc.climbing = nil
 			if npc.model then npc.model:SetAttribute("PoseAct", nil) end
 		end
-		npc.target, npc.visible, npc.spotted = nil, false, nil
-		npc.state = down and "downed" or "roam"
-		npc.crouched = false
+		API.Downed.Set(npc, down)
 	end
+	API.Downed.Ease(npc, dt)
 	if npc.downed then
-		npc.moveTo = nil
+		API.Downed.Step(npc, now, dt, THINK_EVERY * rand(0.8, 1.2))
 		moveBody(npc, dt)
 		return
 	end
@@ -3267,6 +3286,7 @@ local function onDeath(model, attacker)
 	clearPath(npc)
 	place(npc)
 	CollectionService:RemoveTag(model, AIM_TAG)
+	NPCLook.EyesOut(model)   -- (its ragdoll drops them too)
 	-- Everyone stops drawing it from the stream and lays it down: as a
 	-- ragdoll, carried on at how it was moving and pushed by what killed it
 	-- (BodyDied, the remote players' deaths use) -- or, with ragdolls off on
@@ -3708,7 +3728,11 @@ function API.Spawn(name, where, opts)
 	if npc.behavior then Behaviors.Call(npc, "Spawned") end
 	-- A body of its own is worn as it is: its look is its model.
 	if not rig and type(def.look) == "table" and next(def.look) ~= nil then
-		task.spawn(dress, npc, def.look)
+		task.spawn(function()
+			if NPCLook.Worn(def.look) then dress(npc, def.look) end
+			-- Its own face and its eyes over that: an avatar's puts its own on.
+			if npc.alive and puppet.Parent then NPCLook.Face(puppet, def.look) end
+		end)
 	end
 	return puppet, npc
 end

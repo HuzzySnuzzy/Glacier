@@ -1186,7 +1186,7 @@ local function npcColours(parent, k, cfg, f)
 		end
 	end
 	local palette = UI.Grid(parent, 22, 22)
-	for _, hex in ipairs(SKIN_TONES) do
+	for _, hex in ipairs(f.swatches or SKIN_TONES) do
 		local c = UI.FromHex(hex)
 		local chip = UI.Swatch(palette, c, function()
 			if has[UI.Hex(c)] then save(without(UI.Hex(c))) else save(with(c)) end
@@ -1201,7 +1201,7 @@ local function npcColours(parent, k, cfg, f)
 	local tools = UI.Row(parent)
 	UI.Button(tools, (state and state.open) and "Hide picker" or "Pick a colour...", function()
 		if not colourPickers[key] then
-			local start = Color3.fromRGB(224, 172, 105)
+			local start = f.start and UI.FromHex(f.start) or Color3.fromRGB(224, 172, 105)
 			if list[1] then start = list[1].color end
 			colourPickers[key] = { open = false, color = start }
 		end

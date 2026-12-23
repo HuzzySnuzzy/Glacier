@@ -346,7 +346,8 @@ A knife module's `meleeDamage` is what its blow does, in place of
 - **A last stand** goes with it: `Glacier.SetLastStand(x, true)` on a player
   or an NPC, and a lethal hit puts them down instead of killing them (the
   `WentDown` signal); `Glacier.GetUp(x)` or `Glacier.Kill(x)` after. Down,
-  you can't use anything. A tagged use target with `UseNotFor` set to a
+  you can't use anything. An armed NPC lies there as you do and keeps
+  shooting (docs/NPC.md). A tagged use target with `UseNotFor` set to a
   UserId is hidden from that player (their own revive). Zombies revives
   this way (docs/ZOMBIES.md).
 
