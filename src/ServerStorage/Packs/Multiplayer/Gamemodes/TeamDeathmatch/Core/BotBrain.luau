@@ -175,7 +175,7 @@ function Jobs.SearchAndDestroy(bot, ai)
 		end
 		-- With whoever has it, if that is a player; else on ahead to the site.
 		local carrier = b.carrier
-		local with = carrier and not carrier.bot and random() < 0.5 and m:where(carrier)
+		local with = carrier and not m:isBot(carrier) and random() < 0.5 and m:where(carrier)
 		if with then return { kind = "escort", goal = crew:Near(with, 5, 14), within = 5, stay = rand(1, 3), over = over } end
 		return {
 			kind = "site", index = plan.site, goal = crew:Near(site.part.Position, 6, 24), within = 4, stay = rand(5, 12),

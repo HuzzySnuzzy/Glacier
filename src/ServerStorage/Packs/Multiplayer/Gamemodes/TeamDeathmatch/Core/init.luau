@@ -38,7 +38,8 @@
 -- BOTS (Bots, inside this) make up the numbers while there are few players.
 -- `plr`, in all of this and in the modes, may be one: it has a player's
 -- names and attributes, and m:where(plr), m:alive(plr) and m:body(plr) ask
--- after its body as after a player's. Where only real players will do, it is
+-- after its body as after a player's. m:isBot(plr) says which it is (never
+-- plr.bot: on a real Player that is an error). Where only real players will do, it is
 -- m:players(); m:everyone() is both.
 
 local CollectionService = game:GetService("CollectionService")
@@ -159,6 +160,10 @@ local function number(key, own)
 	return v
 end
 
+-- A bot, or a player? Never `plr.bot`: a Player is an Instance, and asking one
+-- for something it does not have is an error, which stops whatever asked.
+local function isBot(who) return typeof(who) == "table" and who.bot == true end
+
 local function xyz(v) return { x = v.X, y = v.Y, z = v.Z } end
 
 -- Parts with this tag in the map that is up.
@@ -213,7 +218,7 @@ function Match:phase(name, seconds)
 end
 
 function Match:tellEvent(plr, ...)
-	if plr and plr.bot then return end
+	if plr and isBot(plr) then return end
 	if plr then self.event:FireClient(plr, ...) else self.event:FireAllClients(...) end
 end
 
@@ -237,17 +242,18 @@ end
 -- what the engine knows it by (a Player; an NPC's model, nil when it has
 -- none).
 local function alive(plr)
-	if plr.bot then return plr:Alive() end
+	if isBot(plr) then return plr:Alive() end
 	return G.IsAlive(plr)
 end
 local function where(plr)
-	if plr.bot then return plr:Position() end
+	if isBot(plr) then return plr:Position() end
 	return G.PositionOf(plr, "player")
 end
 local function body(plr)
-	if plr.bot then return plr.model end
+	if isBot(plr) then return plr.model end
 	return plr
 end
+function Match:isBot(plr) return isBot(plr) end
 function Match:alive(plr) return alive(plr) end
 function Match:where(plr) return where(plr) end
 function Match:body(plr) return body(plr) end
@@ -261,7 +267,7 @@ end
 
 -- Still in it? (A bot that has left has no Parent.)
 function Match:isIn(plr)
-	return plr.Parent == Players and (plr.bot or self.inside[plr] ~= nil)
+	return plr.Parent == Players and (isBot(plr) or self.inside[plr] ~= nil)
 end
 
 -- Every player who has come in from the menu, still here.
@@ -316,7 +322,7 @@ function Match:people()
 end
 
 function Match:assign(plr)
-	if plr.bot then return end   -- (Bots has put it where it is wanted.)
+	if isBot(plr) then return end   -- (Bots has put it where it is wanted.)
 	if not self.def.teams then
 		self.side[plr] = "FFA"
 	else
@@ -493,15 +499,15 @@ function Match:pickSpawn(plr, first)
 end
 
 local function holdStill(plr, on)
-	if plr.bot then return plr:Hold(on) end
+	if isBot(plr) then return plr:Hold(on) end
 	pcall(G.SetModifier, plr, SOURCE, "Frozen", on or nil)
 	pcall(G.SetModifier, plr, SOURCE, "HoldFire", on or nil)
 end
 Match.holdStill = function(_, plr, on) holdStill(plr, on) end
 
 local function shelter(plr, on)
-	local ok, puppet = true, plr.bot and plr.model or nil
-	if not plr.bot then ok, puppet = pcall(G.PuppetOf, plr) end
+	local ok, puppet = true, isBot(plr) and plr.model or nil
+	if not isBot(plr) then ok, puppet = pcall(G.PuppetOf, plr) end
 	if ok and puppet then puppet:SetAttribute("Sheltered", on or nil) end
 end
 
@@ -513,14 +519,14 @@ function Match:spawn(plr, first)
 	local ok, why = false, "this map has no spawns"
 	if at then
 		local called, a, b
-		if plr.bot then called, a, b = pcall(plr.Spawn, plr, at) else called, a, b = pcall(G.Spawn, plr, at) end
+		if isBot(plr) then called, a, b = pcall(plr.Spawn, plr, at) else called, a, b = pcall(G.Spawn, plr, at) end
 		ok, why = called and a, called and b or a
 	end
 	self.pending[plr] = nil
 	if not self.on or plr.Parent ~= Players then return false end
 	if not ok then
 		warn(("[Multiplayer] %s could not spawn: %s"):format(plr.Name, tostring(why)))
-		if not plr.bot then G.Tell(plr, "[spawn] could not spawn: " .. tostring(why), true) end
+		if not isBot(plr) then G.Tell(plr, "[spawn] could not spawn: " .. tostring(why), true) end
 		self:back(plr, 3)
 		return false
 	end
@@ -535,7 +541,7 @@ function Match:spawn(plr, first)
 		shelter(plr, true)
 		if not held then self.shieldUntil[plr] = now() + shield end
 	end
-	if plr.bot then return true end   -- (It came with its class.)
+	if isBot(plr) then return true end   -- (It came with its class.)
 	local gave, err = pcall(G.GiveClass, plr, { knife = true })
 	if not gave then warn("[Multiplayer] no class for " .. plr.Name .. ": " .. tostring(err)) end
 	self.showJoin:FireClient(plr, false)
@@ -643,7 +649,7 @@ function Match:onKilled(victim, attacker, group)
 	if not plr then return end
 	local killer = self:who(attacker)
 	if killer == plr then killer = nil end
-	local puppet = plr.bot and victim or G.PuppetOf(plr)
+	local puppet = isBot(plr) and victim or G.PuppetOf(plr)
 	local cause = puppet and puppet:GetAttribute("DeathCause")
 	local head = group == "head"
 	local mate = killer ~= nil and self.def.teams and self.side[killer] == self.side[plr]
@@ -651,7 +657,7 @@ function Match:onKilled(victim, attacker, group)
 	local with = CAUSES[cause] or (cause and weaponLabel(cause)) or nil
 	if killer and not with then
 		local ok, class
-		if killer.bot then ok, class = true, killer.npc and killer.npc.weapon else ok, class = pcall(G.HeldClass, killer) end
+		if isBot(killer) then ok, class = true, killer.npc and killer.npc.weapon else ok, class = pcall(G.HeldClass, killer) end
 		with = ok and weaponLabel(class) or nil
 	end
 	self:tellEvent(nil, "kill", {
@@ -661,8 +667,8 @@ function Match:onKilled(victim, attacker, group)
 	})
 	-- (The engine counts a player killed by a player. What has a bot in it is
 	-- counted here.)
-	if plr.bot then self:bump(plr, "Deaths") end
-	if killer and not mate and (plr.bot or killer.bot) then self:bump(killer, "Kills") end
+	if isBot(plr) then self:bump(plr, "Deaths") end
+	if killer and not mate and (isBot(plr) or isBot(killer)) then self:bump(killer, "Kills") end
 	local at = puppet and G.PositionOf(puppet)
 	if at then self.crew:Noise(at) end
 
@@ -685,7 +691,7 @@ function Match:onKilled(victim, attacker, group)
 	self.hurt[plr] = nil
 	plr:SetAttribute("MpZone", nil)
 	-- (A bot is not quite as quick to press the button.)
-	local slow = plr.bot and math.random() * 2 or 0
+	local slow = isBot(plr) and math.random() * 2 or 0
 	if self.at == "waiting" or self.at == "countdown" then
 		self:back(plr, WARMUP_RESPAWN)
 	elseif self.at == "live" and not self.def.rounds then
@@ -833,7 +839,7 @@ end
 
 function Match:finish(winner, why)
 	self:set("Why", why)
-	local someone = typeof(winner) == "Instance" or (type(winner) == "table" and winner.bot == true)
+	local someone = typeof(winner) == "Instance" or (isBot(winner))
 	if someone then
 		self:set("Winner", winner.DisplayName)
 		self:set("WinnerId", winner.UserId)
@@ -855,7 +861,7 @@ end
 function Match:nextMap()
 	for _, plr in ipairs(self:everyone()) do
 		holdStill(plr, false)
-		if plr.bot then plr:Gone() else pcall(G.Unload, plr) end
+		if isBot(plr) then plr:Gone() else pcall(G.Unload, plr) end
 	end
 	self:phase("loading")
 	self:clearObjectives()
@@ -1047,8 +1053,14 @@ function Core.Mode(id, hooks)
 			end
 		end
 		task.spawn(function()
-			local ok, err = xpcall(function() mine:run() end, debug.traceback)
-			if not ok then warn("[Multiplayer] " .. tostring(err)) end
+			-- (A mistake in it starts the match over; it does not leave a server
+			-- where nobody can come in.)
+			while mine.on do
+				local ok, err = xpcall(function() mine:run() end, debug.traceback)
+				if ok then break end
+				warn("[Multiplayer] " .. tostring(err))
+				task.wait(3)
+			end
 		end)
 		task.spawn(function()
 			local n = 0

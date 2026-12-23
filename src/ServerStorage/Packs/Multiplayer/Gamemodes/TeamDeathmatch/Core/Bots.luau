@@ -15,7 +15,8 @@
 -- Name, DisplayName, UserId (below 0), Parent (Players while it is in the
 -- match), GetAttribute and SetAttribute. What they ask the engine about a
 -- Player's body goes through Core.alive, Core.where and Core.body instead.
--- `bot` is true on it.
+-- m:isBot(who) tells them apart (`bot` is true on one of these; a Player has
+-- no such thing, and to ask it is an error).
 --
 -- Its row on the scoreboard is a ScoreBot's (tagged BOT, and saying so is
 -- the point: nobody should have to wonder).

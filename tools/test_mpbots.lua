@@ -125,6 +125,23 @@ for _, s in pairs(posts) do n[s] = n[s] + 1 end
 check(n[1] == 2 and n[2] == 2, "defenders on both sites")
 check(next(R.Posts({ "a" }, 0, random)) == nil, "no sites, no posts")
 
+-- A BOT OR A PLAYER is asked of the match (m:isBot), never `plr.bot`: on a real
+-- Player that throws, and once stopped every player from spawning.
+local PACK = (arg[1] or ".") .. "/src/ServerStorage/Packs/Multiplayer/Gamemodes/"
+for _, name in ipairs({ "TeamDeathmatch/Core/init", "TeamDeathmatch/Core/BotBrain", "Hardpoint", "Domination", "SearchAndDestroy", "FreeForAll" }) do
+	local f = io.open(PACK .. name .. ".luau", "r")
+	check(f ~= nil, "no " .. name .. ".luau")
+	local n = 0
+	for line in f and f:lines() or function() end do
+		n = n + 1
+		local code = line:gsub("%-%-.*$", "")
+		for who in code:gmatch("([%w_]+)%.bot%f[^%w_]") do
+			check(who == "data" or code:find("local function isBot", 1, true) ~= nil, ("%s:%d asks %s.bot"):format(name, n, who))
+		end
+	end
+	if f then f:close() end
+end
+
 if failed > 0 then
 	print(("%d of %d checks failed"):format(failed, count))
 	os.exit(1)

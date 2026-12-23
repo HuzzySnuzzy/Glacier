@@ -242,7 +242,7 @@ local function playRound(m)
 	-- (To a player, if there is one attacking.)
 	local people = {}
 	for _, plr in ipairs(began.attackers) do
-		if not plr.bot then table.insert(people, plr) end
+		if not m:isBot(plr) then table.insert(people, plr) end
 	end
 	if #people == 0 then people = began.attackers end
 	if #people > 0 then give(m, people[math.random(#people)]) end
