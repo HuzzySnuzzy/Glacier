@@ -1,6 +1,6 @@
--- tools/test_barrelglow.lua: a hot barrel's fade (Player/BarrelGlow): which
--- pieces of a gun it is on, that every side of one fades back from the muzzle,
--- that nothing but pictures is touched as it heats, and the gun as it was after.
+-- tools/test_barrelglow.lua: a hot barrel's glow (Player/BarrelGlow): which
+-- pieces of a gun it is on, that it shines by itself and hottest at the muzzle,
+-- that nothing of the gun is touched as it heats, and the gun as it was after.
 --   lua5.1 tools/test_barrelglow.lua .
 
 local root = arg[1] or "."
@@ -37,7 +37,7 @@ Enum = setmetatable({}, { __index = function(t, k) local e = setmetatable({}, { 
 buffer = { create = function() return {} end, writeu32 = function(b, at, v) b[at / 4] = v end }
 table.clear = table.clear or function(t) for k in pairs(t) do t[k] = nil end end
 
-local steel = { Lerp = function() return "hot" end }
+local steel = {}
 local set = {}              -- [instance] = how many times a property of it was set
 local I = {}
 local function make(class, props)
@@ -59,32 +59,39 @@ I.__newindex = function(o, k, v)
 	end
 	o.p[k] = v
 end
-function I.IsA(o, c) return o.ClassName == c or c == "BasePart" and (o.ClassName == "Part" or o.ClassName == "MeshPart") end
+function I.IsA(o, c) return o.ClassName == c or c == "BasePart" and (o.ClassName == "Part" or o.ClassName == "MeshPart") or c == "DataModelMesh" and o.ClassName == "SpecialMesh" end
 function I.GetDescendants(o) local t = {} local function go(x) for _, c in ipairs(x.kids) do t[#t + 1] = c go(c) end end go(o) return t end
 function I.FindFirstChildWhichIsA(o, c) for _, k in ipairs(o.kids) do if k.ClassName == c or c == "DataModelMesh" and k.ClassName == "SpecialMesh" then return k end end end
+function I.GetChildren(o) local t = {} for i, c in ipairs(o.kids) do t[i] = c end return t end
+function I.GetAttributes(o) local t = {} for k, v in pairs(o.attrs) do t[k] = v end return t end
+function I.SetAttribute(o, k, v) o.attrs[k] = v end
 function I.GetAttribute(o, k) return o.attrs[k] end
 function I.Destroy(o) o.Parent = nil o.dead = true end
 Instance = { new = function(class) return make(class, { LocalTransparencyModifier = 0 }) end }
 
 local tagged = {}
-local pictures, drawn, noLive = 0, 0, false
-local Live = {
-	New = function() pictures = pictures + 1 return { Destroy = function() end } end,
-	Put = function(t, image) if noLive then return false end t.ColorMapContent = image return true end,
-	Write = function(image, _, out) image.out = out end,
-	Draw = function(image, _, out) image.out = out drawn = drawn + 1 end,
-}
-local world_ = { CurrentCamera = { CFrame = frame(vec(0, 0, 0)) } }
+function I.Clone(o)
+	local c = make(o.p.ClassName, {})
+	for k, v in pairs(o.p) do if k ~= "Parent" then c.p[k] = v end end
+	for k, v in pairs(o.attrs) do c.attrs[k] = v end
+	if tagged[o] then tagged[c] = tagged[o] end
+	for _, kid in ipairs(o.kids) do kid:Clone().Parent = c end
+	return c
+end
+local cam = make("Camera", { CFrame = frame(vec(5, 2.5, 0)) })
+local world_ = { CurrentCamera = cam }
 game = { GetService = function(_, n)
 	if n == "Workspace" then return world_ end
 	if n == "CollectionService" then return {
-		AddTag = function(_, o) tagged[o] = true end,
-		GetTagged = function() local t = {} for o in pairs(tagged) do if not o.dead then t[#t + 1] = o end end return t end } end
+		AddTag = function(_, o) tagged[o] = "GlacierHeat" end,
+		GetTags = function(_, o) return { tagged[o] } end,
+		RemoveTag = function(_, o) tagged[o] = nil end,
+		GetTagged = function() local t = {} for o, tag in pairs(tagged) do if tag == "GlacierHeat" and not o.dead then t[#t + 1] = o end end return t end } end
 	return { WaitForChild = function() return { WaitForChild = function(_, k) return k end } end }
 end }
 script = { Parent = { WaitForChild = function(_, k) return k end } }
 local function load_()
-	require = function(k) return k == "LivePictures" and Live or { glow = 5 } end
+	require = function() return { glow = 5 } end
 	return assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/BarrelGlow.luau"))()
 end
 local Glow = load_()
@@ -137,96 +144,90 @@ check(#named == 1 and named[1].part == parts.guard, "only the part named, if one
 parts.mag.attrs.BarrelGlow = true
 check(#Glow.Pieces(g, att, nil) == 3, "and one marked")
 parts.mag.attrs.BarrelGlow = nil
+-- What the barrel runs through is not it, however slim.
+parts.guard.p.Size, parts.barrel.p.Size = vec(0.13, 0.13, 1), vec(1.4, 0.07, 0.07)
+parts.barrel.p.Position = vec(5, 2, -2.2) parts.barrel.p.CFrame.Position = vec(5, 2, -2.2)
+check(#Glow.Pieces(g, att, nil) == 2, "not a slim guard round it")
+parts.guard.p.Size, parts.barrel.p.Size = vec(0.2, 0.2, 1), vec(0.8, 0.07, 0.07)
+parts.barrel.p.Position = vec(5, 2, -2.5) parts.barrel.p.CFrame.Position = vec(5, 2, -2.5)
+parts.brake.p.Material = "Wood"
+check(#Glow.Pieces(g, att, nil) == 1, "nor wood")
+parts.brake.p.Material = "Metal"
 -- All one mesh.
 local whole = make("Model")
-local mesh = make("MeshPart", { Name = "Gun", Size = vec(0.4, 1, 4), Transparency = 0, CFrame = frame(vec(0, 0, 0)), Position = vec(0, 0, 0) })
+local mesh = make("MeshPart", { Name = "Gun", Size = vec(0.4, 1, 4), Transparency = 0, LocalTransparencyModifier = 0, CFrame = frame(vec(0, 0, 0)), Position = vec(0, 0, 0) })
 mesh.Parent = whole
 local tip = make("Attachment", { WorldPosition = vec(0, 0.3, -2), WorldCFrame = frame(vec(0, 0.3, -2)) })
 tip.Parent = mesh
 local one, long = Glow.Pieces(whole, tip, nil)
 check(#one == 1 and long < 2.4, "a gun of one mesh is one piece, glowing part of the way (" .. long .. ")")
 
--- EVERY SIDE FADES BACK FROM THE MUZZLE -------------------------------------------
--- Where a point of a side is on its picture, as Roblox lays one: from the
--- side's top left corner, `u` across and `v` down.
-local WAY = { Front = { "X", -1, "Y", -1, "Z", -1 }, Back = { "X", 1, "Y", -1, "Z", 1 }, Right = { "Z", -1, "Y", -1, "X", 1 },
-	Left = { "Z", 1, "Y", -1, "X", -1 }, Top = { "Z", -1, "X", 1, "Y", 1 }, Bottom = { "Z", -1, "X", -1, "Y", -1 } }
-local function solid(out, u, v)
-	local x, y = math.floor(u % 1 * 64), math.floor(v % 1 * 64)
-	return math.floor(out[y * 64 + x] / 16777216)
-end
-for _, turned in ipairs({ false, true }) do
-	for _, off in ipairs({ 1, -1 }) do      -- (whichever way Roblox moves a tile by its offset)
-		local g2, a2 = gun(turned)
-		for _, piece in ipairs((Glow.Pieces(g2, a2, nil))) do
-			local out, n = {}, 0
-			Glow.Paint(piece, 1.4, 1, out)
-			for side, put in pairs(Glow.Sides(piece)) do
-				n = n + 1
-				local w = WAY[side]
-				local half = piece.part.Size * 0.5
-				for s = 0.05, 0.95, 0.1 do
-					for c = 0.05, 0.95, 0.3 do
-						-- s along and c across, or the other way about.
-						for _, uv in ipairs({ { s, c }, { c, s } }) do
-							local at = { X = 0, Y = 0, Z = 0 }
-							at[w[1]] = w[2] * (uv[1] * 2 - 1) * half[w[1]]
-							at[w[3]] = w[4] * (uv[2] * 2 - 1) * half[w[3]]
-							at[w[5]] = w[6] * half[w[5]]
-							local back = world(piece.part.CFrame, vec(at.X, at.Y, at.Z)).Z + 3.1
-							local _, _, _, want = Glow.Colour(Glow.At(back / 1.4, 1))
-							local got = solid(out, (uv[1] * piece.part.Size[w[1]] + off * put.ou) / put.u, (uv[2] * piece.part.Size[w[3]] + off * put.ov) / put.v) / 255
-							check(math.abs(got - want) < 0.06, ("%s, %s: %.2f back is %.2f solid, not %.2f"):format(piece.part.Name, side, back, got, want))
-						end
-					end
-				end
-			end
-			check(n == 5, "its four sides and its end")
-		end
-	end
-end
-
 -- HEATED AND COOLED -----------------------------------------------------------------
+-- A camo's Texture, its tag and a weld on the barrel: none of it on the copy.
+local camo = make("Texture", { Name = "GunsmithCamo" }) camo.Parent = parts.barrel
+make("SpecialMesh", { Scale = vec(1, 1, 1), TextureId = "a" }).Parent = parts.brake
+parts.barrel.attrs.Camo = "Magma"
+tagged[parts.barrel] = "GlacierCamoPart"
+local function hot() return cam.kids[1] and cam.kids[1].kids or {} end
 local rec = {}
 Glow.Set(rec, g, att, nil, 0)
-check(rec.glow == nil and #parts.barrel.kids == 0, "nothing on a cold gun")
+check(rec.glow == nil and #hot() == 0, "nothing on a cold gun")
 Glow.Set(rec, g, att, nil, 0.05)
-local tex = parts.barrel.kids[1]
-check(#parts.barrel.kids == 5 and tex.ClassName == "Texture" and #parts.guard.kids == 0 and pictures == 2, "a picture on each piece, put on once")
-check(rec.glow.beam.Enabled and rec.glow.beam.LightEmission == 1 and rec.glow.light.Enabled, "and its own light")
+check(#hot() == 2 and #parts.barrel.kids == 1 and #parts.guard.kids == 0, "a copy of each piece, none of it in the gun")
+local brake, barrel = hot()[1], hot()[2]
+check(barrel.Material == "Neon" and barrel.Weld == nil and barrel.kids[1].ClassName == "Weld" and barrel.kids[1].Part0 == parts.barrel and barrel.kids[1].Part1 == barrel, "Neon, welded to it")
+check(#barrel.kids == 1 and barrel.attrs.Camo == nil and tagged[barrel] == "GlacierHeat", "with nothing of the camo on it")
+check(brake.kids[1].TextureId == "" and brake.kids[1].Scale.X > 1, "one shaped by a mesh keeps its shape, not its picture")
+check(barrel.Size.Y > parts.barrel.Size.Y and barrel.Size.Y < parts.barrel.Size.Y + 0.02, "a hair bigger")
+check(not barrel.CanCollide and not barrel.CanQuery and not barrel.CanTouch and barrel.Massless and not barrel.CastShadow and not barrel.Anchored, "and in nobody's way")
+check(rec.glow.beam.Enabled and rec.glow.beam.LightEmission == 1 and rec.glow.beam.LightInfluence == 0 and rec.glow.light.Enabled, "and its own light")
+-- Down your own gun you look some 15 degrees off it: the strip has to clear the metal.
+check(rec.glow.beam.ZOffset * math.sin(math.rad(15)) > parts.barrel.Size.Y / 2, "the strip is drawn over the barrel, not in it")
+local lamp = rec.glow.light.Parent.WorldPosition
+check(lamp.Y > 2.2 and lamp.Z > -3.1, "the light is over it, on the side you see")
 set = {}
-for t = 0.05, 1, 0.01 do Glow.Set(rec, g, att, nil, t) end
+local before, seen, solids = -1, 0, 0
+for t = 0.05, 1, 0.01 do
+	Glow.Set(rec, g, att, nil, t)
+	local r = barrel.Transparency < 1 and barrel.Color[1] or 0
+	check(r >= before, "hotter and hotter") before = r
+end
+check(barrel.Transparency < 0.35 and brake.Transparency <= barrel.Transparency, "hot, it hides the metal (" .. barrel.Transparency .. ")")
+check(barrel.Color[1] > 150 and brake.Color[2] > barrel.Color[2] + 60, "redder back from the muzzle, whiter at it")
 for t = 1, 0, -0.01 do Glow.Set(rec, g, att, nil, t) end
+check(barrel.Transparency == 1 and brake.Transparency == 1 and not rec.glow.beam.Enabled, "cold: nothing to see")
 local touched = 0
-for inst in pairs(set) do if inst.ClassName == "Texture" or inst.ClassName == "Part" then touched = touched + 1 end end
-check(touched == 0, "no part or Texture is set as it heats and cools (" .. touched .. ")")
-check(drawn > 40 and drawn < 110, "only pictures are drawn, and not too often (" .. drawn .. ")")
-check(parts.barrel.Color == steel and parts.barrel.Material == "Metal", "the gun its own colour")
+for inst in pairs(set) do
+	for _, part in pairs(parts) do if inst == part then touched = touched + 1 end end
+	if inst == camo then touched = touched + 1 end
+end
+check(touched == 0 and parts.barrel.Color == steel and parts.barrel.Material == "Metal", "nothing of the gun is set as it heats and cools (" .. touched .. ")")
+check(set[barrel] < 120, "nor its copies too often (" .. set[barrel] .. ")")
 Glow.Set(rec, g, att, nil, 0.6)
 parts.brake.p.LocalTransparencyModifier = 1
 Glow.Set(rec, g, att, nil, 0.6)
-check(not rec.glow.beam.Enabled, "no light of a gun put out of sight")
+check(not rec.glow.beam.Enabled and barrel.LocalTransparencyModifier == 1, "no glow of a gun put out of sight")
 parts.brake.p.LocalTransparencyModifier = 0
--- A copy of it (a corpse's) is made with its glow on: swept.
-local copy = make("Texture")
-tagged[copy] = true
+Glow.Set(rec, g, att, nil, 0.6)
+check(rec.glow.beam.Enabled and barrel.LocalTransparencyModifier == 0, "and there again with it")
+-- A copy of the gun (a corpse's) is made with its light on: swept.
+local copy = make("Beam")
+tagged[copy] = "GlacierHeat"
 Glow.Sweep()
-check(copy.dead and #parts.barrel.kids == 5, "a copy's is taken off, its own is not")
+check(copy.dead and not barrel.dead, "a copy's is taken off, its own is not")
 Glow.Drop(rec)
-check(rec.glow == nil and #parts.barrel.kids == 0 and #parts.brake.kids == 1, "all of it off")
-Glow.Set(rec, g, att, nil, 0.5)
-check(pictures == 2, "pictures are used again")
-Glow.Drop(rec)
-
--- No live pictures: slim pieces turn colour whole, and back.
-noLive = true
-Glow = load_()
-g, att, parts = gun()
+check(rec.glow == nil and #hot() == 0 and #parts.brake.kids == 2 and #parts.barrel.kids == 1, "all of it off")
+-- One mesh: the strip and the light, no copy of the whole gun.
 rec = {}
-Glow.Set(rec, g, att, nil, 0.9)
-check(parts.barrel.Material == "Neon" and parts.guard.Material == "Metal" and #parts.barrel.kids == 0, "without pictures the barrel glows whole")
-Glow.Set(rec, g, att, nil, 0)
-check(parts.barrel.Material == "Metal" and parts.barrel.Color == steel, "and is as it was")
+Glow.Set(rec, whole, tip, nil, 0.9)
+check(#hot() == 0 and rec.glow.beam.Enabled and rec.glow.beam.Width1 < 0.6, "a gun of one mesh has the strip alone")
+Glow.Drop(rec)
+-- The camera replaced: a new place for them.
+world_.CurrentCamera = make("Camera", { CFrame = frame(vec(5, 2.5, 0)) })
+cam.kids[1].Parent = nil
+Glow.Set(rec, g, att, nil, 0.5)
+check(world_.CurrentCamera.kids[1] and #world_.CurrentCamera.kids[1].kids == 2, "and by a new camera")
+Glow.Drop(rec)
 
 print(fails == 0 and "barrel glow: ok" or ("barrel glow: %d failed"):format(fails))
 os.exit(fails == 0 and 0 or 1)

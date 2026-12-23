@@ -45,7 +45,9 @@ def setup(w, h, scale):
     def screen(x):
         p = np.array([x, 0.03, 0]) - np.array([0.33, -0.09, 0])
         return w / 2 + p @ right * scale, h / 2 - p @ up * scale
-    W.update(scene=s, q=(MUZZLE - at[..., 0]) / LENGTH, on=on, size=(w, h), scale=scale, back=screen(1.36), tip=screen(MUZZLE + 0.3 * 0.7), muzzle=screen(MUZZLE), at=at)
+    back = MUZZLE - at[..., 0]
+    # Its brake, and its tube.
+    W.update(scene=s, piece=np.where(back < 0.16, 0.08, 0.43) / LENGTH, on=on, size=(w, h), scale=scale, back=screen(1.36), tip=screen(MUZZLE + 0.3 * 0.7), muzzle=screen(MUZZLE), at=at)
 
 
 def frame(job):
@@ -55,15 +57,16 @@ def frame(job):
     small = lambda a: a.reshape(h, k, w, k, -1).mean((1, 3))  # noqa: E731
     lit = (s.light * 1.15)[..., None]
     base = np.where((s.wears == 1)[..., None], np.array([0.15, 0.155, 0.165]), np.array([0.05, 0.06, 0.08]))
-    rgb, solid = colour(heat(W["q"], t))
-    solid = (solid * W["on"])[..., None]
-    # The small light at the muzzle, on what is near it.
-    near = np.linalg.norm(W["at"] - np.array([MUZZLE, 0.1, 0.25]), axis=-1)
+    rgb, solid = colour(heat(W["piece"], t))
+    # Neon, whatever the light, each piece as hot as the middle of it.
+    solid = (np.round(solid * 6) / 6 * W["on"])[..., None]
+    # The small light over the barrel, on what is near it.
+    near = np.linalg.norm(W["at"] - np.array([MUZZLE - 0.3 * 0.7, 0.4, 0]), axis=-1)
     glow = (2 * t * t * np.clip(1 - near / 5, 0, 1) ** 2 * 0.5)[..., None] * colour(np.array(0.35 + 0.4 * t))[0]
     level = 1.5 if day else 0.16
     light = lit * level + glow
     img = (base * light + (s.mirror * (0.1 + 0.4 * (1 - s.facing) ** 4))[..., None] * level * 0.8)
-    img = img * (1 - solid) + rgb * np.minimum(light, 1.3) * solid
+    img = img * (1 - solid) + rgb * solid
     sky = np.array([0.42, 0.5, 0.58]) if day else np.array([0.018, 0.02, 0.028])
     img = small(np.where(s.hit[..., None], img, sky))
     # The strip of light along it.
@@ -72,7 +75,7 @@ def frame(job):
     d = b - a
     along = ((xx - a[0]) * d[0] + (yy - a[1]) * d[1]) / (d @ d)
     off = np.abs((xx - a[0]) * d[1] - (yy - a[1]) * d[0]) / np.linalg.norm(d)
-    wide = 0.062 * (2.5 + 2.5 * t) * W["scale"] / 2
+    wide = 0.062 * (3 + 2 * t) * W["scale"] / 2
     disc = np.clip(1 - np.sqrt((2 * along - 1) ** 2 + (off / wide) ** 2), 0, 1) ** 1.6
     mid, tip, m = heat(0.35, t), heat(0.0, t), 1 / 1.3
     show = 2 * np.interp(along, [0, 0.5, m, 1], [0, 0.75 * mid, 0.9 * tip, 0]) * disc * (t > 0)

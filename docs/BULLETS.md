@@ -753,10 +753,11 @@ heat = { perShot = 0.06, cool = 0.22, glowRate = 0.2, glowCool = 0.06 },  -- all
 Left out (or true) it is whatever is round the barrel: the pieces the line
 back from the `MuzzleAttachment` goes through, so nothing has to be named, and
 a gun that is one mesh works too. A part with a `BarrelGlow` attribute set true
-glows as well. The fade is a live picture on each piece (`Player/LivePictures`),
-put on once, over any camo, and only painted again after; a strip of light
-along the barrel and a small one at the muzzle carry it in the dark. Where live
-pictures aren't allowed the slim pieces turn colour whole. `perShot` is the
+glows as well. It all shines by itself, so it shows in the dark: over each
+piece, any camo and all, a see-through Neon copy of it, as hot as that piece is
+(welded to it, kept out of the gun, so the gun itself is never touched); a soft
+strip of light along the barrel for the fade, all there is on a gun of one mesh;
+and a small light on what is near. `perShot` is the
 heat a shot adds (smoke shows past 0.25), `cool` what is lost a second,
 `glowRate` the share of it that goes to the glow (so it takes a long
 burst), `glowCool` how fast the glow fades. The weapon lab has them under **Barrel heat**.
