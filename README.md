@@ -1040,6 +1040,21 @@ banks (a kind with `swims = false` keeps out). See
 network keep real time. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 (Time).
 
+The big moments are slowed by themselves, and time comes back by itself:
+
+- **Multiplayer:** the kill that wins the match, a match ending on the clock or
+  on points, each Search and Destroy round's last kill or defuse, and the bomb
+  going off. Who won is said as time comes back.
+- **Zombies:** the round's last zombie, a Blast, and game over.
+- **Gun Game:** the winning kill.
+
+The picture drains, the view closes in a little, black bars come in for the
+biggest, and a low hit sounds under it. `sv_slowmo 0` turns them off for the
+server, `sv_zombies_last_slowmo 0` only the last zombie's and the Blast's.
+**Settings > Slow motion look** (`cl_slowmo`) is how much is drawn on your own
+screen. `slowmo final` (a cheat) plays one, to see it: `kill`, `big`, `finish`,
+`blast`, `down` or `final`.
+
 ## Grenades
 
 Press **G** (a controller's **R1**; `+grenade`) with anything in your hands: the

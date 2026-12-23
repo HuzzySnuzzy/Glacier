@@ -938,6 +938,7 @@ Define("cl_npcFootsteps", true, FCVAR.CLIENT)   -- hear NPCs' steps (per floor, 
 Define("cl_explosion_shake", 1, FCVAR.CLIENT)        -- how hard a blast near you shakes your view, 0..2 (0: off) (Player/Explosions)
 Define("cl_explosion_scorch", true, FCVAR.CLIENT)     -- blast marks on what an explosion went off against
 Define("cl_explosion_deafen", true, FCVAR.CLIENT)     -- a blast close by muffles everything for a few seconds
+Define("cl_slowmo", 1, FCVAR.CLIENT)                 -- how much goes with a slowed moment -- the drained picture, the bars, the hit -- 0..2 (0: none) (Player/SlowMotionFX)
 Define("cl_suppression", 1, FCVAR.CLIENT)            -- how strongly near misses shake and drain your screen, 0..2 (0: off) (Player/Suppression)
 Define("cl_flashlight_shadows", true, FCVAR.CLIENT)  -- your flashlight's beam casts shadows (Player/Flashlight)
 Define("cl_flashlight_others", true, FCVAR.CLIENT)   -- other players' flashlights are drawn
@@ -1347,6 +1348,7 @@ Define("cl_modmenu_anim", true, FCVAR.CLIENT)               -- slides in and out
 Define("cl_modmenu_hints", true, FCVAR.CLIENT)              -- the controls under it, and the how-to-open line
 Define("cl_modmenu_freeze", false, FCVAR.CLIENT)            -- open, you stand still (you still look, aim and fire)
 Define("cl_modmenu_scroll", 0.07, FCVAR.CLIENT)             -- seconds between steps while a scroll is held
+Define("sv_slowmo", true, FCVAR.REPLICATED)                       -- the big moments in slow motion: a round's last kill, the kill that wins, the bomb, game over (Glacier.SlowMotion)
 Define("host_timescaleMin", 0.05, FCVAR.REPLICATED + FCVAR.CHEAT) -- hard floor; 0 stalls the accumulator entirely
 Define("host_timescaleHz", 20, FCVAR.REPLICATED + FCVAR.CHEAT)    -- network step rate during a ramp
 Define("sv_lockLoadout", false, FCVAR.REPLICATED + FCVAR.CHEAT)

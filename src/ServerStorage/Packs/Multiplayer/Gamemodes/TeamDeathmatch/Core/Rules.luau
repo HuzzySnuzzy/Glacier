@@ -147,6 +147,8 @@ function Rules.Winner(sides, limit, timeUp)
 	return best.name
 end
 
+Rules.TIME_UP = "Time ran out"
+
 -- A SEARCH AND DESTROY ROUND as it stands: "attackers" or "defenders" and
 -- why, or nil to play on. A side counts as wiped out only if it had anyone.
 --   attackers, defenders     how many began it
@@ -158,7 +160,7 @@ function Rules.Round(r)
 	if r.defenders > 0 and r.aliveD <= 0 then return "attackers", "The defenders were eliminated" end
 	if r.planted then return nil end
 	if r.attackers > 0 and r.aliveA <= 0 then return "defenders", "The attackers were eliminated" end
-	if r.timeUp then return "defenders", "Time ran out" end
+	if r.timeUp then return "defenders", Rules.TIME_UP end
 	return nil
 end
 

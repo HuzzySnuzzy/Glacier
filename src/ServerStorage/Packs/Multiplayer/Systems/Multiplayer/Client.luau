@@ -285,7 +285,7 @@ function Client.Start(ctx)
 		timeText.Text = live and (seconds and clock(seconds) or "--:--") or (phase == "waiting" and "WARM-UP" or "")
 		timeText.TextColor3 = live and seconds and seconds <= 30 and THEIRS or LOOK.text
 		local ahead = a[1] - b[1]
-		if live or phase == "roundover" then
+		if live or phase == "roundover" or phase == "final" then
 			standing.Text = ahead > 0 and "WINNING" or (ahead < 0 and "LOSING" or "TIED")
 			standing.TextColor3 = ahead > 0 and OURS or (ahead < 0 and THEIRS or LOOK.dim)
 			if get("Rounds") then
@@ -354,7 +354,7 @@ function Client.Start(ctx)
 		local dead = not G.IsAlive(plr)
 		local wait_ = back and back - workspace:GetServerTimeNow() or 0
 		lowTrack.Visible = false
-		if dead and (live or phase == "waiting") and (wait_ > 0 or (rounds and lastDeath)) then
+		if dead and (live or phase == "waiting" or phase == "final") and (wait_ > 0 or (rounds and lastDeath)) then
 			lowTitle.Text = lastDeath and (lastDeath.by and ("KILLED BY %s%s"):format(string.upper(lastDeath.by), lastDeath.with and "  -  " .. lastDeath.with or "") or "YOU DIED") or "YOU DIED"
 			lowTitle.TextColor3 = THEIRS
 			lowUnder.Text = wait_ > 0 and ("BACK IN %d"):format(math.ceil(wait_)) or "BACK NEXT ROUND"

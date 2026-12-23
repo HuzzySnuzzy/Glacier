@@ -104,9 +104,11 @@ local function throwPiece(effect, piece, count, point, direction, into)
 		local away = shard.Position - from
 		away = away.Magnitude > 1e-3 and away.Unit or Vector3.new(rng:NextNumber(-1, 1), 0.5, rng:NextNumber(-1, 1)).Unit
 		local push = typeof(direction) == "Vector3" and direction or Vector3.zero
-		shard.AssemblyLinearVelocity = away * rng:NextNumber(4, 14) + push * rng:NextNumber(4, 12)
-			+ Vector3.new(0, rng:NextNumber(2, 7), 0)
-		shard.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-12, 12), rng:NextNumber(-12, 12), rng:NextNumber(-12, 12))
+		-- (At the game's time scale, as everything Roblox moves.)
+		local pace = GameClock.Scale()
+		shard.AssemblyLinearVelocity = (away * rng:NextNumber(4, 14) + push * rng:NextNumber(4, 12)
+			+ Vector3.new(0, rng:NextNumber(2, 7), 0)) * pace
+		shard.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-12, 12), rng:NextNumber(-12, 12), rng:NextNumber(-12, 12)) * pace
 		track(shard)
 	end
 end

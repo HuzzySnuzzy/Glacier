@@ -450,14 +450,10 @@ local function session()
 		local myRound = roundId
 
 		if WIN_SLOWMO then
-			G.SetTimescale(WIN_SLOWMO_SCALE, WIN_SLOWMO_IN)
-
-			task.delay(WIN_SLOWMO_IN + WIN_SLOWMO_HOLD, function()
-				-- Stale check: if the round already cycled, startNewRound has
-				-- restored the timescale and this ramp would drag it back down.
-				if roundId ~= myRound then return end
-				G.SetTimescale(1, WIN_SLOWMO_OUT)
-			end)
+			-- It comes back by itself, or when startNewRound sets the time
+			-- scale. (sv_slowmo 0: not at all.)
+			G.SlowMotion("final", { scale = WIN_SLOWMO_SCALE, into = WIN_SLOWMO_IN,
+				hold = WIN_SLOWMO_HOLD, out = WIN_SLOWMO_OUT })
 		end
 
 		task.delay(WIN_FREEZE_TIME, function()

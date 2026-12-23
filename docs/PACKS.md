@@ -799,6 +799,9 @@ stop the others.
 - `Wait(s)` and `Delay(s, fn)`, instead of `task.wait` and `task.delay`;
 - `Debris(inst, s)`, instead of `Debris:AddItem`.
 
+For a big moment of your own in slow motion, call `Glacier.SlowMotion("kill")`
+on the server (docs/ARCHITECTURE.md, Time).
+
 Keep the real clock for rate limits on what clients send, and for UI.
 Entropy Station's needs, breath and refills run this way.
 

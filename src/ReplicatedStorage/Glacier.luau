@@ -31,7 +31,7 @@
 --   health      HealthOf Damage Heal GiveArmor SetGod SetBuddha PuppetOf
 --   roster      PlayersWhere AlivePlayers PlayersOnTeam NearestPlayer
 --               PlayersInRadius Distance TeamOf SetTeam ResolveTeam
---   world       LoadMap ClearMap CleanMap CurrentMap SetTimescale SoundAt SoundKeyAt GetSpawnPoint RegionAt
+--   world       LoadMap ClearMap CleanMap CurrentMap SetTimescale SlowMotion SoundAt SoundKeyAt GetSpawnPoint RegionAt
 --   weapons     WeaponClass WeaponStats WeaponNames DropItem ClearDrops
 --   console     Exec Get Set OnChange Command Alias Log Broadcast Tell
 --   chat/scores ChatSystem SetScoreColumns
@@ -276,6 +276,7 @@ local MODULES = {
 	Props        = { vm = "server", get = registryEntry("Props") },
 	Drops        = { vm = "server", get = registryEntry("Drops") },
 	Maps         = { vm = "server", get = registryEntry("Maps") },
+	TimeScale    = { vm = "server", get = registryEntry("TimeScale") },
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
 	Hub          = { vm = "server", get = registryEntry("Hub") },
@@ -1842,6 +1843,20 @@ function Glacier.SetTimescale(scale, rampTime)
 	if not e then return false, "TimescaleServer is not loaded" end
 	e:Fire(scale, rampTime or 0)
 	return true
+end
+
+-- A BIG MOMENT, SLOWED, that comes back by itself. `kind`: "kill" (it ends a
+-- round), "big", "blast", "finish" (a match over without a kill), "down" (game
+-- over) or "final" (the kill that wins it). own: some of its numbers changed --
+-- scale, and into, hold and out in REAL seconds (GlacierModules/SlowMotion).
+-- Returns the real seconds until time starts to come back -- when to say who
+-- won -- and until it is over: 0 and 0 when it does not play (sv_slowmo 0, or a
+-- bigger one is on).
+function Glacier.SlowMotion(kind, own)
+	requireServer("SlowMotion")
+	local api = resolve("TimeScale", true)
+	if not api then return 0, 0 end
+	return api.SlowMotion(kind, own)
 end
 
 -- Defaults to mp_startmap so a game loop never has to hardcode a map name.

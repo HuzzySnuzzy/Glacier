@@ -1678,6 +1678,7 @@ slider("cl_bulletHoleLife", "Holes last", "Seconds before a hole fades.", 1, 60,
 slider("cl_explosion_shake", "Explosion shake", "How hard a blast near you shakes your view. 0 is off.", 0, 2, 0.1, times, { keywords = "explosion grenade blast shake camera" })
 toggle("cl_explosion_deafen", "Deafened by blasts", "A blast close by muffles everything you hear for a few seconds, as it rings and comes back.", { keywords = "explosion grenade blast deaf ringing muffle audio" })
 toggle("cl_explosion_scorch", "Blast marks", "Scorch marks where explosions went off, fading after half a minute.", { keywords = "explosion grenade decal scorch" })
+slider("cl_slowmo", "Slow motion look", "What goes with the big moments in slow motion -- the last kill, the bomb, game over: the drained picture, the black bars, the low hit. 0 is none of it.", 0, 2, 0.1, times, { keywords = "slow motion final kill bars cinematic" })
 slider("cl_suppression", "Under fire", "How much rounds passing close shake your view and drain the colour from the screen. 0 is off.", 0, 2, 0.1, times, { keywords = "suppression shake blur near miss" })
 toggle("cl_gore", "Blood on surfaces", "Hits spray blood on the wall or floor behind, and bodies leave a pool where they fall.", { keywords = "gore blood splatter pool decals" })
 slider("cl_blood_time", "Blood stays", "Seconds before blood fades.", 10, 300, 10, int, { needs = "cl_gore", keywords = "gore" })

@@ -176,6 +176,11 @@ down with everyone held at their spawn, plays, shows who won, and
 goes on to another map. Sides are kept even. Health comes back after 5
 seconds unhurt.
 
+The kill that wins a match, a Search and Destroy round's last kill or defuse,
+and the bomb going off are in slow motion (`sv_slowmo 0`: not). Everyone is
+free to move meanwhile, and who won is said as time comes back. A match that
+ends on the clock or on points is slowed a little too.
+
 Every match, and every round of Search and Destroy, starts on a clean map
 (`Glacier.CleanMap`, docs/ARCHITECTURE.md): no bodies, dropped guns, smoke,
 blood or bullet holes from before, everything broken whole again, doors as

@@ -32,6 +32,7 @@ local ViewBob  = require(script.Parent.ViewBob)
 local ViewSway = require(script.Parent.ViewSway)
 local Flinch   = require(script.Parent.Flinch)
 local Suppression = require(script.Parent.Suppression)
+local SlowMotionFX = require(script.Parent:WaitForChild("SlowMotionFX"))
 local ExplosionFX = require(script.Parent.Explosions)
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
@@ -2841,7 +2842,8 @@ function Visuals.Update(deltaTime)
 	end
 	sprintFov += (fovTarget - sprintFov) * (1 - math.exp(-6 * deltaTime))
 	-- A SCOPE (Player/Scope) narrows the view instead, eased in and out.
-	cam.FieldOfView = State.scopeFov or ((Config.fov or 70) + sprintFov)
+	-- (A slowed moment closes it in a little: Player/SlowMotionFX.)
+	cam.FieldOfView = State.scopeFov or ((Config.fov or 70) + sprintFov - SlowMotionFX.Push())
 	ViewBob.Update(deltaTime, speed)
 	ViewSway.Update(deltaTime, speed)
 

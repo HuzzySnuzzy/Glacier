@@ -60,6 +60,7 @@ local GunLevels = require(script.GunLevels)          -- your guns' XP and levels
 local Flinch = require(script.Flinch)
 Flinch.Init()
 local Suppression = require(script.Suppression)
+local SlowMotionFX = require(script.SlowMotionFX)
 local LowHealth = require(script.LowHealth)
 local Gore = require(script.Gore)
 local BarrelHeat = require(script.BarrelHeat)
@@ -518,6 +519,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	LivePictures.Update()           -- after what draws them: moving camos, beads of rain, frost
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
+	SlowMotionFX.Update(deltaTime)  -- REAL time: what goes with a slowed moment
 	Suppression.Update(deltaTime)
 	LowHealth.Update(deltaTime)
 	-- Blood fading, hot guns cooling (Player/Gore, Player/BarrelHeat).

@@ -65,6 +65,10 @@ local partOwner = setmetatable({}, { __mode = "k" })   -- [ragdoll part] = rec
 
 local function now() return os.clock() end
 
+-- What Roblox moves has no time scale: a speed given to it is given at the
+-- game's (a body thrown in slow motion is thrown as far, slower).
+local function pace() return GameClock.Scale() end
+
 function Ragdoll.Folder()
 	if folder and folder.Parent then return folder end
 	folder = Instance.new("Folder")
@@ -724,7 +728,7 @@ function Ragdoll.Become(original, info, opts)
 	Ragdoll.Lift(rec)
 
 	-- Carrying on at the speed it had.
-	local vel = typeof(info.vel) == "Vector3" and info.vel or Vector3.zero
+	local vel = (typeof(info.vel) == "Vector3" and info.vel or Vector3.zero) * pace()
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("BasePart") and not d.Massless then d.AssemblyLinearVelocity = vel end
 	end
@@ -732,7 +736,7 @@ function Ragdoll.Become(original, info, opts)
 	for _, d in ipairs(clone:GetChildren()) do
 		local spec = d:IsA("BasePart") and JOINTS[d.Name]
 		if spec and spec.arm then
-			d.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 5
+			d.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 5 * pace()
 		end
 	end
 	-- The legs give (not under a blast, which throws it whole), then the
@@ -783,8 +787,8 @@ local function gibs(at, dir, count, group, colour)
 		if group then pcall(function() p.CollisionGroup = group end) end
 		p.Parent = folderNow
 		local out = dir + Vector3.new(math.random() - 0.5, 0.3 + math.random() * 0.9, math.random() - 0.5)
-		p.AssemblyLinearVelocity = (out.Magnitude > 1e-3 and out.Unit or Vector3.yAxis) * (9 + math.random() * 14)
-		p.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 20
+		p.AssemblyLinearVelocity = (out.Magnitude > 1e-3 and out.Unit or Vector3.yAxis) * (9 + math.random() * 14) * pace()
+		p.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 20 * pace()
 		task.delay(5 + math.random() * 4, function()
 			if not p.Parent then return end
 			TweenService:Create(p, TweenInfo.new(FADE_TIME), { Transparency = 1 }):Play()
@@ -872,9 +876,9 @@ dismember = function(rec, info)
 				end
 				local out = part.Position - torso.Position
 				out = out.Magnitude > 1e-3 and out.Unit or Vector3.yAxis
-				local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25)
+				local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25) * pace()
 				part:ApplyImpulse((out + push * 0.7 + Vector3.new(0, 0.6, 0)) * part.AssemblyMass * 22 * scale)
-				part.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+				part.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14 * pace()
 				local stump = torso.CFrame:PointToObjectSpace(part.Position)
 				stump = Vector3.new(math.clamp(stump.X, -torso.Size.X / 2, torso.Size.X / 2),
 					math.clamp(stump.Y, -torso.Size.Y / 2, torso.Size.Y / 2), 0)
@@ -903,7 +907,7 @@ buckle = function(rec, dir, strength)
 	end
 	if fall.Magnitude < 1e-3 then fall = Vector3.new(0, 0, 1) end
 	fall = fall.Unit
-	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25) * strength
+	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25) * strength * pace()
 	local up = torso.CFrame.UpVector * (torso.Size.Y * 0.45)
 	torso:ApplyImpulseAtPosition(fall * 6 * scale * torso.AssemblyMass, torso.Position + up)
 	for _, name in ipairs({ "Right Leg", "Left Leg", "RightLowerLeg", "LeftLowerLeg" }) do
@@ -923,7 +927,7 @@ function Ragdoll.Strike(rec, info)
 	local dir = typeof(info.dir) == "Vector3" and info.dir or nil
 	if not dir or dir.Magnitude < 1e-3 then return end
 	dir = dir.Unit
-	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0)
+	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0) * pace()
 	local damage = math.max(tonumber(info.damage) or 30, 0)
 	if info.blast then
 		local dv = math.clamp(damage * 0.25, 8, 35) * scale
@@ -931,7 +935,7 @@ function Ragdoll.Strike(rec, info)
 		for _, d in ipairs(rec.model:GetDescendants()) do
 			if d:IsA("BasePart") and not d.Massless then
 				d:ApplyImpulse(push * d.AssemblyMass)
-				d.AssemblyAngularVelocity = d.AssemblyAngularVelocity + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 4
+				d.AssemblyAngularVelocity = d.AssemblyAngularVelocity + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 4 * pace()
 			end
 		end
 		return

@@ -9,6 +9,12 @@
 --   ReplicatedStorage.GlacierRemotes.SetTimescale:Fire(1, 0.6)     -- ease back
 --   ReplicatedStorage.GlacierRemotes.SetTimescale:Fire(1, 0)       -- snap, cancels any ramp
 --
+-- THE BIG MOMENTS (Glacier.SlowMotion(kind): the kill that wins it, a bomb,
+-- game over) go down and come back by themselves: GlacierModules/SlowMotion has
+-- how slow and how long. sv_slowmo 0: none of them. While one plays, every
+-- screen is told which (ReplicatedStorage's GlacierSlowMotion) and draws what
+-- goes with it (Player/SlowMotionFX).
+--
 -- EVERYTHING FOLLOWS IT. Players' movement, animations and recoil run on
 -- their client's game time; every other gameplay timer, on either side, on
 -- ReplicatedStorage.GlacierModules.GameClock. And Roblox's own physics, which has no time
@@ -20,6 +26,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local SlowMotion = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SlowMotion"))
+local Registry = require(script.Parent:WaitForChild("Registry"))
 
 -- Bumped on every new request. An in-flight ramp captures the value it started
 -- under and aborts the moment it no longer matches -- same generation-guard
@@ -32,6 +40,14 @@ local generation = 0
 -- `timescale` command -- is meant, and stays.
 local byEffect = false
 local lastApplied = nil
+
+local playing = nil        -- the moment being played: its def
+local handScale = 1        -- the time scale without the effect: what a moment comes back to
+
+-- Which moment it is, for every screen.
+local function show(kind)
+	ReplicatedStorage:SetAttribute("GlacierSlowMotion", kind)
+end
 
 local function clampScale(v)
 	local min = Config.Get("host_timescaleMin") or 0.05
@@ -58,6 +74,8 @@ local function ramp(target, duration, fromEffect)
 
 	target = clampScale(target)
 	byEffect = fromEffect == true and target < 0.999
+	playing, handScale = nil, 1
+	show(byEffect and "effect" or nil)
 
 	if not duration or duration <= 0 then
 		apply(target)
@@ -93,6 +111,50 @@ local function ramp(target, duration, fromEffect)
 	end)
 end
 
+-- ONE OF THE BIG MOMENTS. `own`: some of its numbers changed. Returns the real
+-- seconds until it starts to come back (when what it was about can be said),
+-- and until it is over; 0 and 0 when it is not played: there are none
+-- (sv_slowmo), or a bigger one is on.
+local looseAt = -math.huge   -- (when the loose parts were last gathered: below)
+local function moment(kind, own)
+	if Config.Get("sv_slowmo") == false then return 0, 0 end
+	local def = SlowMotion.Def(kind, own)
+	if not def then
+		warn(("[Timescale] there is no slow motion called %q"):format(tostring(kind)))
+		return 0, 0
+	end
+	if playing and playing.rank >= def.rank then return 0, 0 end
+
+	local from = tonumber(Config.Get("host_timescale")) or 1
+	-- Somebody's own (host_timescale 0.5, typed) is what it comes back to.
+	local ours = byEffect and lastApplied ~= nil and math.abs(from - lastApplied) < 1e-4
+	if not ours then handScale = from end
+	generation += 1
+	local myGen = generation
+	playing, byEffect = def, true
+	looseAt = -math.huge     -- (what the last blow threw is slowed with the rest)
+	show(kind)
+
+	task.spawn(function()
+		local t0 = os.clock()
+		local step = 1 / math.max(1, tonumber(Config.Get("host_timescaleHz")) or 20)
+		while true do
+			local scale, over = SlowMotion.At(def, os.clock() - t0, from, handScale)
+			apply(over and scale or clampScale(scale))
+			if over then break end
+			task.wait(step)
+			if generation ~= myGen then return end   -- superseded
+			-- Set by hand meanwhile: that is meant, and stays.
+			if math.abs((tonumber(Config.Get("host_timescale")) or 1) - lastApplied) > 1e-4 then break end
+		end
+		playing, byEffect = nil, false
+		show(nil)
+	end)
+	return SlowMotion.Length(def)
+end
+
+Registry.TimeScale = { SlowMotion = moment }
+
 --=====================================================================
 -- BINDABLE
 --=====================================================================
@@ -117,6 +179,18 @@ Config.Command("timescale", {
 	help = "ramp host_timescale to <target> over <seconds>",
 	run = function(ctx, target, duration)
 		ramp(target, duration)
+		return true
+	end,
+})
+
+Config.Command("slowmo", {
+	args = { "string?" },
+	flag = Config.FCVAR.CHEAT,
+	help = "play one of the big moments' slow motion, to see it: kill, big, finish, blast, down, final",
+	run = function(ctx, kind)
+		kind = string.lower(kind or "final")
+		if not SlowMotion.KINDS[kind] then return false, ("no slow motion called %s"):format(kind) end
+		if select(2, moment(kind)) == 0 then return false, "not now: sv_slowmo is off, or one is playing" end
 		return true
 	end,
 })
@@ -150,8 +224,7 @@ task.spawn(function()
 		if current < 0.999 and not ramping and stranded then
 			heldSince = heldSince or os.clock()
 			if os.clock() - heldSince > STUCK_AFTER then
-				warn("[Timescale] stuck at %.3f for %ds; restoring to 1")
-					:format(current, STUCK_AFTER)
+				warn(("[Timescale] stuck at %.3f for %ds; restoring to 1"):format(current, STUCK_AFTER))
 				ramp(1, 0)
 				heldSince = nil
 			end
@@ -172,7 +245,7 @@ end)
 
 local baseGravity = workspace.Gravity / (GameClock.Scale() ^ 2)
 local setGravity = nil
-local loose, looseAt = {}, -math.huge
+local loose = {}
 
 -- Unanchored parts in the world, gathered at most every two seconds: a ramp
 -- changes the scale twenty times a second.
@@ -186,6 +259,13 @@ local function looseParts()
 	end
 	return loose
 end
+
+-- What comes into the world since they were gathered (a gun dropped just then),
+-- so that it speeds up with everything else. (Later than that, they are
+-- gathered again anyway.)
+workspace.DescendantAdded:Connect(function(d)
+	if os.clock() - looseAt <= 2 and d:IsA("BasePart") then table.insert(loose, d) end
+end)
 
 GameClock.ScaleChanged:Connect(function(new, old)
 	-- Someone else set gravity since: theirs is the new base, at the old scale.

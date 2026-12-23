@@ -308,8 +308,10 @@ function Shells.Eject(gun, cfg, count, carry)
 			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2
 			local speed = cfg.speed * (0.85 + math.random() * 0.3) * (i > 1 and 0.6 or 1)
 			inst.Parent = getFolder()
-			root.AssemblyLinearVelocity = carry + out * speed + Vector3.new(0, 3 + math.random() * 2, 0) + jitter
-			root.AssemblyAngularVelocity = Vector3.new(math.random() * 20 - 10, math.random() * 20 - 10, math.random() * 20 - 10)
+			-- (At the game's time scale, as everything Roblox moves.)
+			local pace = GameClock.Scale()
+			root.AssemblyLinearVelocity = (carry + out * speed + Vector3.new(0, 3 + math.random() * 2, 0) + jitter) * pace
+			root.AssemblyAngularVelocity = Vector3.new(math.random() * 20 - 10, math.random() * 20 - 10, math.random() * 20 - 10) * pace
 			-- A tink when it first lands -- on the world, not off a body (the
 			-- shooter's arm as it leaves the gun, anyone's) or a part that
 			-- doesn't collide (a viewmodel, a held gun). A sound key plays as
@@ -469,7 +471,8 @@ function Shells.DropMag(gun, mcfg, carry)
 	local inst, root = wrap(look, MAG_PHYSICS, false, "Mag")
 	inst.Parent = getFolder()
 	local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
-	root.AssemblyLinearVelocity = (carry or Vector3.zero) + Vector3.new(0, -mcfg.speed, 0) + jitter
+	local pace = GameClock.Scale()
+	root.AssemblyLinearVelocity = ((carry or Vector3.zero) + Vector3.new(0, -mcfg.speed, 0) + jitter) * pace
 	-- END OVER END as it falls, about a level line across its long side, so
 	-- it lands at a slant and falls on its side -- dropped straight, a mag
 	-- lands on its base and can stay standing.
@@ -482,8 +485,8 @@ function Shells.DropMag(gun, mcfg, carry)
 		across = Vector3.new(math.cos(a), 0, math.sin(a))
 	end
 	local turn = mcfg.tumble * (0.7 + math.random() * 0.6) * (math.random() < 0.5 and -1 or 1)
-	root.AssemblyAngularVelocity = across.Unit * turn
-		+ Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
+	root.AssemblyAngularVelocity = (across.Unit * turn
+		+ Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)) * pace
 	keep(inst, root, mcfg.life, mcfg.fade, long, 2)
 end
 
@@ -624,8 +627,9 @@ local function topple(rec, age)
 	local a = math.random() * math.pi * 2
 	local axis = Vector3.new(math.cos(a), 0, math.sin(a))
 	local root = rec.root
-	root.AssemblyAngularVelocity = axis * 6
-	root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + axis:Cross(Vector3.yAxis) * 1.2 + Vector3.new(0, 1.5, 0)
+	local pace = GameClock.Scale()
+	root.AssemblyAngularVelocity = axis * 6 * pace
+	root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + (axis:Cross(Vector3.yAxis) * 1.2 + Vector3.new(0, 1.5, 0)) * pace
 	rec.freeUntil = age + 0.5    -- its turning not damped away meanwhile
 	rec.settleBy = age + 1.5
 end
@@ -658,8 +662,9 @@ local function kick(rec, dv)
 	local root = rec.root
 	if not (root and root.Parent) then return end
 	wake(rec, GameClock.Now() - rec.born)
-	root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + dv
-	local spin = rec.long and 6 or 18
+	local pace = GameClock.Scale()
+	root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + dv * pace
+	local spin = (rec.long and 6 or 18) * pace
 	root.AssemblyAngularVelocity = root.AssemblyAngularVelocity
 		+ Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1) * spin
 	Shells.Watch()
@@ -718,6 +723,7 @@ end
 local function step(dt)
 	local now = GameClock.Now()
 	local gdt = GameClock.Delta(dt)
+	local pace = math.max(GameClock.Scale(), 0.01)
 	local i = 1
 	while i <= #live do
 		local rec = live[i]
@@ -729,14 +735,15 @@ local function step(dt)
 			if not rec.asleep and age >= REST_AFTER then
 				local root = rec.root
 				if root and root.Parent then
-					local speed = root.AssemblyLinearVelocity.Magnitude
+					-- (In the game's time: one falling in slow motion is not at rest.)
+					local speed = root.AssemblyLinearVelocity.Magnitude / pace
 					local spin = root.AssemblyAngularVelocity
 					-- Down, or as good as: its turning dies away, as friction
 					-- would take it from a real one.
 					if speed < 2 and spin.Magnitude > 0 and age >= (rec.freeUntil or 0) then
 						root.AssemblyAngularVelocity = spin * math.exp(-SPIN_DAMP * gdt)
 					end
-					if speed < REST_SPEED and spin.Magnitude < REST_SPIN then
+					if speed < REST_SPEED and spin.Magnitude / pace < REST_SPIN then
 						rec.still += gdt
 						if rec.still >= REST_TIME then
 							if standing(rec) then topple(rec, age) else sleep(rec) end

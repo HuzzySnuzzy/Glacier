@@ -222,7 +222,7 @@ local function spawnPickup(item, cframe, velocity, owner)
 	object.Parent = dropFolder
 
 	if velocity then
-		root.AssemblyLinearVelocity = velocity
+		root.AssemblyLinearVelocity = velocity * GameClock.Scale()   -- (what Roblox moves has no time scale of its own)
 		-- A random DIRECTION at a fixed magnitude, not three independent random
 		-- components: the latter can land near zero on all three axes, and
 		-- those are exactly the drops that come to rest flat and upright like
@@ -233,7 +233,7 @@ local function spawnPickup(item, cframe, velocity, owner)
 			local dir = Vector3.new(
 				math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
 			if dir.Magnitude < 1e-3 then dir = Vector3.xAxis end
-			root.AssemblyAngularVelocity = dir.Unit * spin * (0.7 + math.random() * 0.6)
+			root.AssemblyAngularVelocity = dir.Unit * spin * (0.7 + math.random() * 0.6) * GameClock.Scale()
 		end
 	end
 

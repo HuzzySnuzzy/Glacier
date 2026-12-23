@@ -185,6 +185,7 @@ menu is the usual one again.
 | **Zombies** | Zombie Health | `sv_zombies_health` | x1 |
 |  | Zombies At Once | `sv_zombies_max_alive` | 24 |
 |  | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
+|  | Slow Motion | `sv_zombies_last_slowmo` | on |
 |  | Special Rounds | `sv_zombies_specials` | on |
 | **Players** | Health Regeneration | `sv_zombies_regen` | on |
 |  | Last Stand | `sv_zombies_laststand` | on |
@@ -248,7 +249,9 @@ players).
 - **The last zombie.** When the round has none left to come and one left
   standing, that one glows orange for everyone, seen through walls. Past
   round 10 (`sv_zombies_last_sprint_after`) it also runs flat out
-  (`sv_zombies_last_speed`, 22). A crawler stays crawling, but glows.
+  (`sv_zombies_last_speed`, 22). A crawler stays crawling, but glows. Killed
+  by a player or a soldier, it falls in slow motion (`sv_zombies_last_slowmo`),
+  longer on a special round.
 - **Special rounds.** Every few rounds, a round of something else
   (`Gamemodes/Zombies/Specials`; `sv_zombies_specials`, and the lobby's
   Special Rounds, turn them off). The default is the **Ice Round**:
@@ -324,7 +327,7 @@ players).
   (`sv_zombies_regen`).
 - **Grenades.** You start each life with two dev nades (G throws one),
   topped up to two at each break.
-- **Game over** shows everyone the end screen: GAME OVER, the rounds you
+- **Game over** slows down as the last of you falls, then shows everyone the end screen: GAME OVER, the rounds you
   survived, and every player's and soldier's tally -- points earned, kills,
   headshots, downs, revives -- best score first, your own row lit. Under it,
   the best round on this map, kept in the host's world save, with NEW BEST
@@ -1458,6 +1461,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_sprint_after` | 10 | ...only on rounds past this one (0: every round) |
 | `sv_zombies_last_speed` | 22 | studs a second it runs at |
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
+| `sv_zombies_last_slowmo` | true | the round's last zombie, and all a Blast catches, fall in slow motion (`sv_slowmo 0`: no slow motion at all, game over's too) |
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
 | `sv_zombies_bot_characters` | true | companion soldiers become whichever of the four no player is (players first) and talk like them |

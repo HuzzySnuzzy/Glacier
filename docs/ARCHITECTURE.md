@@ -181,9 +181,22 @@ This covers the engine's one-shots and loops, vehicles and region ambience.
 **Roblox's physics** has no time scale, so it is given one.
 `TimeScaleServer` sets gravity to the scale squared, and multiplies each
 loose part's velocity by every change of the scale: the server's parts
-there, a client's own shards in `Player/TimeScaleFX`. A dropped gun then
+there, a client's own shards, shells and ragdolls in `Player/TimeScaleFX`.
+Anything given a speed is given it times `GameClock.Scale()`. A dropped gun then
 falls, bounces and slides along the same path, slower. Particle emitters'
 `TimeScale` follows it too.
+
+**The big moments.** `Glacier.SlowMotion(kind)` on the server slows one down
+and brings time back by itself, to whatever `host_timescale` was. The kinds,
+how slow each is and for how long, are in `GlacierModules/SlowMotion`: `kill`,
+`big`, `finish`, `blast`, `down`, `final`. A kind only cuts in on one of a lower
+rank. It returns the real seconds until time starts to come back, which is when
+to say who won, and until it is over; both 0 if it does not play
+(`sv_slowmo 0`, or a bigger one is on). A second argument changes its numbers:
+`Glacier.SlowMotion("kill", { scale = 0.5, hold = 0.4 })`.
+`Glacier.SetTimescale(1, 0)` ends one. `ReplicatedStorage`'s
+`GlacierSlowMotion` attribute says which is playing; `Player/SlowMotionFX`
+draws what goes with it.
 
 **The safety.** It puts the scale back to 1 after 30 seconds, but only for
 slow motion an effect started (the `SetTimescale` bindable) that never came

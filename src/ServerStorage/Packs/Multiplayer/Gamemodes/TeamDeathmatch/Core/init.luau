@@ -10,6 +10,8 @@
 --               counts
 --   COUNTDOWN   everyone put in on their side, held (mp_countdown)
 --   LIVE        until the score or the clock says so
+--   FINAL       the kill that won it, or the last of a round, in slow motion
+--               (Glacier.SlowMotion; sv_slowmo 0: none), before who won is said
 --   OVER        who won, the scoreboard, then the next map of the rotation
 --               (Glacier.MatchMaps, for a match the hub made)
 --
@@ -227,7 +229,7 @@ function Match:tell()
 	local sides = self:sides()
 	local rounds = self.def.rounds and self.round or nil
 	local text = Rules.Status(self.at, sides, rounds)
-	local late = self.at == "over"
+	local late = self.at == "over" or (self.at == "final" and not rounds)
 		or (self.at == "live" and not rounds and Rules.Late(sides, self.limit, self.till and self.till - now(), self.minutes * 60))
 		or (rounds ~= nil and rounds > 0 and sides[1].score >= self.limit - 1 and sides[2].score >= self.limit - 1)
 	if text ~= self.told or late ~= self.toldLate then
@@ -534,7 +536,7 @@ function Match:spawn(plr, first)
 	self.hurt[plr] = nil
 	plr:SetAttribute("MpBack", nil)
 	-- (Spawning takes a moment: a countdown may have begun or ended in it.)
-	local held = self.at == "countdown" or self.at == "over"
+	local held = self.at == "countdown" or self.at == "over" or self.at == "final"
 	holdStill(plr, held)
 	local shield = tonumber(Config.Get("mp_spawnshield")) or 0
 	if held or shield > 0 then
@@ -558,7 +560,7 @@ end
 -- Can they come in right now? If not, why.
 function Match:maySpawn(plr)
 	if self.at == "waiting" or self.at == "countdown" then return true end
-	if self.at == "over" then return false, "The next match starts in a moment" end
+	if self.at == "over" or (self.at == "final" and not self.def.rounds) then return false, "The next match starts in a moment" end
 	if self.at == "problem" then return false, self.state:GetAttribute("Why") end
 	if self.def.rounds then return false, "You are in from the next round" end
 	local till = self.deadUntil[plr]
@@ -622,6 +624,7 @@ end
 -- On a clean map: nothing of the round before, or of the warm-up, is left on it.
 function Match:kickoff(seconds)
 	self:phase("countdown", seconds)
+	self.slowTill, self.decided = nil, nil
 	local ok, err = pcall(G.CleanMap)
 	if not ok then warn("[Multiplayer] could not clean the map: " .. tostring(err)) end
 	for _, plr in ipairs(self:everyone()) do
@@ -690,6 +693,11 @@ function Match:onKilled(victim, attacker, group)
 			local ok, err = pcall(self.hooks.killed, self, plr, (not mate) and killer or nil, head)
 			if not ok then warn("[Multiplayer] killed: " .. tostring(err)) end
 		end
+		-- THE KILL THAT WINS IT, slowed from the moment it lands.
+		if killer and not self.def.rounds and not self.decided and Rules.Winner(self:sides(), self.limit, false) then
+			self.decided = true
+			self:slow("final")
+		end
 	end
 	self.hurt[plr] = nil
 	plr:SetAttribute("MpZone", nil)
@@ -697,7 +705,7 @@ function Match:onKilled(victim, attacker, group)
 	local slow = isBot(plr) and math.random() * 2 or 0
 	if self.at == "waiting" or self.at == "countdown" then
 		self:back(plr, WARMUP_RESPAWN)
-	elseif self.at == "live" and not self.def.rounds then
+	elseif self.at == "live" and not self.def.rounds and not self.decided then
 		self:back(plr, math.max(self.respawn, 0.5) + slow)
 	end
 end
@@ -810,13 +818,41 @@ function Match:verdict()
 		local empty = (n.CT == 0 and n.T > 0 and "CT") or (n.T == 0 and n.CT > 0 and "T") or nil
 		if empty and self.hadBoth then
 			self.emptyAt = self.emptyAt or now()
-			if now() - self.emptyAt > EMPTY_FOR then return self:other(empty), "The other team left" end
+			if now() - self.emptyAt > EMPTY_FOR then return self:other(empty), "The other team left", true end
 		else
 			self.emptyAt = nil
 			if n.CT > 0 and n.T > 0 then self.hadBoth = true end
 		end
 	end
 	return nil
+end
+
+-- A BIG MOMENT, SLOWED (GlacierModules/SlowMotion has the kinds). A bigger one
+-- already playing goes on as it is.
+function Match:slow(kind)
+	local ok, hold = pcall(G.SlowMotion, kind)
+	if not ok then
+		warn("[Multiplayer] no slow motion: " .. tostring(hold))
+	elseif hold > 0 then
+		self.slowTill = now() + hold
+	end
+end
+
+-- It is seen through, everyone free to move, before anyone is told who won:
+-- until time starts to come back. `ended`: the match is over with it, so
+-- nobody else is hurt.
+function Match:linger(ended)
+	local till = self.slowTill
+	self.slowTill = nil
+	if not till or till <= now() then return end
+	self:phase("final")
+	if ended then
+		for _, plr in ipairs(self:everyone()) do
+			self.shieldUntil[plr] = nil
+			if alive(plr) then shelter(plr, true) end
+		end
+	end
+	while self.on and now() < till do task.wait(0.05) end
 end
 
 -- The usual match: one long life of it.
@@ -834,8 +870,14 @@ function Match:playOut()
 		if self.hooks.step then self.hooks.step(self, dt) end
 		if #self:players() == 0 then return nil end
 		self:tell()
-		local winner, why = self:verdict()
-		if winner then return winner, why end
+		local winner, why, left = self:verdict()
+		if winner then
+			-- (Won on the clock or on points, not by a kill; not when they left.)
+			if not self.decided and not left then self:slow("finish") end
+			self:linger(true)
+			if not self.on then return nil end
+			return winner, why
+		end
 	end
 	return self.ended and "draw" or nil, self.ended
 end

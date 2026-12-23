@@ -7,11 +7,11 @@
 --
 --   every ParticleEmitter   its TimeScale: its own (a map's slow smoke stays
 --                           slow) times host_timescale
---   the loose parts this    a breaking prop's shards (in BulletFX): their
---   client makes itself     speed times each change of the scale. Gravity,
---                           the other half, is set for everyone by the
---                           server (TimeScaleServer), as is the speed of
---                           loose parts the server owns.
+--   the loose parts this    a breaking prop's shards and shells (in BulletFX),
+--   client makes itself     ragdolls (in Ragdolls): their speed times each
+--                           change of the scale. Gravity, the other half, is
+--                           set for everyone by the server (TimeScaleServer),
+--                           as is the speed of loose parts the server owns.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -40,8 +40,10 @@ function TimeScaleFX.Init()
 		for emitter, own in pairs(base) do
 			if emitter.Parent then emitter.TimeScale = own * new end
 		end
-		local fx = workspace:FindFirstChild("BulletFX")
-		if fx then GameClock.RescaleVelocities(fx:GetDescendants(), new / old) end
+		for _, name in ipairs({ "BulletFX", "Ragdolls" }) do
+			local fx = workspace:FindFirstChild(name)
+			if fx then GameClock.RescaleVelocities(fx:GetDescendants(), new / old) end
+		end
 	end)
 end
 

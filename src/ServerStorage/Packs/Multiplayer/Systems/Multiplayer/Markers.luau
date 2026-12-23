@@ -220,7 +220,7 @@ function Markers:Step(state, dt)
 	if not cam then return end
 	if not self.gui.Enabled then self.gui.Enabled = true end
 	local phase = state:GetAttribute("Phase")
-	local on = phase == "live" or phase == "countdown" or phase == "roundover"
+	local on = phase == "live" or phase == "final" or phase == "countdown" or phase == "roundover"
 	for _, s in pairs(self.signs) do s.seen = false end
 	for _, l in pairs(self.lines) do l.seen = false end
 	local eye, view = cam.CFrame.Position, cam.ViewportSize

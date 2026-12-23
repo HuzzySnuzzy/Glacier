@@ -117,6 +117,10 @@ SoundKeys.Defs = {
 	-- single beat -- loop off -- is played once a beat instead.)
 	heartbeat    = { ids = {"rbxassetid://139481207162657"}, volume = 0.6, range = 0, loop = true },
 
+	-- A SLOWED MOMENT (Player/SlowMotionFX), heard only by you: a low hit
+	-- under it.
+	slowmo       = { ids = { "rbxassetid://126212934401370", "rbxassetid://101767123218902" }, volume = 0.7, range = 200, speed = 0.45 },
+
 	-- RAIN (Player/Rain), heard only by you: a loop, for as long as it rains,
 	-- quieter and duller under a roof.
 	rain_loop    = { ids = {"rbxassetid://1516791621"}, volume = 0.7, range = 0, loop = true },

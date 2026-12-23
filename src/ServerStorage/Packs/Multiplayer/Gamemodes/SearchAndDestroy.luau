@@ -225,6 +225,7 @@ local function bang(m)
 	b.boom = nil
 	show(m)
 	m:tellEvent(nil, "boom", at)
+	m:slow("blast")
 	pcall(G.Explode, at, { grade = "large", radius = 55, damage = 700, attacker = b.planter and b.planter.Parent and m:body(b.planter) or nil, cause = "bomb" })
 end
 
@@ -293,8 +294,19 @@ local function play(m)
 		m:add(side, 1)
 		m:set("RoundWinner", side)
 		m:set("Why", why)
+		-- THE LAST KILL, or the bomb made safe, slowed -- longer when it wins
+		-- the match -- before who won is said. (The bomb going off: bang. A
+		-- round that ran out of time just ends.)
+		local won = Rules.Winner(m:sides(), m.limit, false)
+		if why ~= Rules.TIME_UP then
+			m:slow(won and "final" or "kill")
+		elseif won then
+			m:slow("finish")
+		end
 		for _, s in ipairs(m.sites) do s.part:SetAttribute("UseEnabled", false) end
 		if m.bomb.model then m.bomb.model:SetAttribute("UseEnabled", false) end
+		m:linger(false)
+		if not m.on then return nil end
 		m:phase("roundover", ROUND_OVER)
 		local till = Core.now() + ROUND_OVER
 		while m.on and Core.now() < till do task.wait(0.1) end

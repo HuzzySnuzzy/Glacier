@@ -156,6 +156,7 @@ Config.Define("sv_zombies_sprinters_after", 6, FLAG)            -- sprinting zom
 Config.Define("sv_zombies_last_sprint", true, FLAG)             -- the round's last zombie runs flat out (a crawler stays crawling)
 Config.Define("sv_zombies_last_sprint_after", 10, FLAG)         -- ...only on rounds past this one (0: every round)
 Config.Define("sv_zombies_last_speed", 22, FLAG)                -- studs a second it runs at
+Config.Define("sv_zombies_last_slowmo", true, FLAG)             -- the round's last zombie, and the Blast, in slow motion (sv_slowmo 0: no slow motion at all, game over's too)
 Config.Define("sv_zombies_last_highlight", true, FLAG)          -- the round's last zombie glows, seen through walls by everyone
 Config.Define("sv_zombies_specials", true, FLAG)                -- special rounds now and then (Specials: the Ice Round); 0 never
 Config.Define("sv_zombies_bot_characters", true, FLAG)          -- soldiers can be one of the four (one no player is: players first) and talk
@@ -200,6 +201,8 @@ local RULES = {
 		desc = "The most zombies on the map at the same time. The rest wait their turn." },
 	{ group = "Zombies", key = "sv_zombies_hidden_spawns", label = "Hidden Spawns", choices = { true, false },
 		desc = "Zombies only come in at spawns no player can see." },
+	{ group = "Zombies", key = "sv_zombies_last_slowmo", label = "Slow Motion", choices = { true, false },
+		desc = "Each round's last zombie falls in slow motion, and so does everything a Blast catches." },
 	{ group = "Zombies", key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
 		desc = "Every few rounds, a special round: ice zombies, quick on their feet and brittle, that shatter like glass. The last one leaves a Full Reload." },
 	-- Players
@@ -4005,9 +4008,25 @@ local function endSummary()
 	return { rows = rows, map = mapLabel, best = best, newBest = newBest }
 end
 
+-- A BIG MOMENT, SLOWED (GlacierModules/SlowMotion has the kinds): the round's
+-- last zombie, the Blast, game over. Returns the real seconds until time
+-- starts to come back.
+function Zombies.Slow(kind)
+	if kind ~= "down" and Config.Get("sv_zombies_last_slowmo") == false then return 0 end
+	local ok, hold = pcall(G.SlowMotion, kind)
+	return ok and tonumber(hold) or 0
+end
+
 local function gameOver(gen)
 	m.phase = "over"
 	publishState()
+	-- The last of you going down, slowed, with them still coming; then the
+	-- end screen, as time comes back.
+	local hold = Zombies.Slow("down")
+	if hold > 0 then
+		task.wait(hold)
+		if gen ~= generation then return end
+	end
 	for p in pairs(m.joined) do
 		if p.Parent then
 			Zombies.Voice.Say(p, "gameover")
@@ -4423,6 +4442,7 @@ local EXTRA_ENV = {
 		if not m then return end
 		local list = {}
 		for model in pairs(m.zombies) do table.insert(list, model) end
+		if #list > 0 then Zombies.Slow("big") end   -- (all of them thrown at once)
 		for _, model in ipairs(list) do pcall(G.Kill, model, nil, "blast") end
 	end,
 	boardAll = function()
@@ -5255,6 +5275,11 @@ local function onKilled(victim, attacker, group)
 		if victim:FindFirstChild("LastZombie") then victim.LastZombie:Destroy() end
 		m.left = math.max(m.left - 1, 0)
 		local killer = crewOf(attacker)
+		-- THE ROUND'S LAST, by someone's hand: slowed as it falls
+		-- (sv_zombies_last_slowmo).
+		if m.left == 0 and m.phase == "round" and (killer or (typeof(attacker) == "Instance" and attacker:IsA("Player"))) then
+			Zombies.Slow(z.special and "big" or "kill")
+		end
 		-- A power-up now and then, from a kill by a player or the companion.
 		-- One that died outside (not yet climbed in) leaves it out of reach:
 		-- it drifts over to where its killer stood.

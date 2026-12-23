@@ -23,6 +23,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local State  = require(script.Parent.State)
 local LocalHide = require(script.Parent.LocalHide)
 local Gamepad = require(script.Parent.Gamepad)
+local SlowMotionFX = require(script.Parent:WaitForChild("SlowMotionFX"))
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -620,7 +621,7 @@ function Spectate.Update(dt)
 	end
 	if not Spectate.active then Spectate.Start() end
 
-	camera.FieldOfView = (Config.spec_fov > 0) and Config.spec_fov or Config.fov
+	camera.FieldOfView = ((Config.spec_fov > 0) and Config.spec_fov or Config.fov) - SlowMotionFX.Push()
 
 	-- Death cam: hold the last view for a beat before the observer takes over.
 	if os.clock() < holdUntil then
