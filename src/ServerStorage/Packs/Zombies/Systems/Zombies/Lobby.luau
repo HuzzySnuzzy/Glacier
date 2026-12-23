@@ -20,7 +20,7 @@
 --   MAP           each map's picture (MapImage); TOP-DOWN VIEW, for one that
 --                 has it (MapTopDown), is that over the whole screen
 --   behind        an image: sv_zombies_lobby_image (blank: dark), in layers
---                 that move with the mouse and to the music (LobbyFX)
+--                 that move with the mouse and to the music (MenuBackdrop)
 --
 -- Up and down (arrows, the D-pad or the stick) choose; Enter, A or a click
 -- picks; Backspace or B goes back. On a rule, left and right step its value.
@@ -158,12 +158,12 @@ function Lobby.Start(ctx)
 		Name = "Background", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BG, BorderSizePixel = 0,
 		AutoButtonColor = false, Selectable = false, ScaleType = Enum.ScaleType.Crop, Image = "",
 	})
-	-- The picture in layers, alive and moving to the music (LobbyFX): inside
+	-- The picture in layers, alive and moving to the music (MenuBackdrop): inside
 	-- the background, under the shade. Without it, the one picture as it is.
 	local fx = nil
 	do
 		local ok, made = pcall(function()
-			return require(script.Parent:WaitForChild("LobbyFX")).new(back)
+			return require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MenuBackdrop")).new(back, "zombies")
 		end)
 		if ok then fx = made else warn("[Zombies] the lobby's moving background did not start: " .. tostring(made)) end
 	end
@@ -1039,8 +1039,8 @@ function Lobby.Start(ctx)
 		paintRoster()
 		paintHints()
 		paintBackground()
-		-- The title songs while it is up (Music).
-		pcall(function() require(script.Parent:WaitForChild("Music")).Title() end)
+		-- The title songs while it is up (MenuMusic).
+		pcall(function() require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MenuMusic")).Title() end)
 	end
 
 	local function hide()
@@ -1050,7 +1050,7 @@ function Lobby.Start(ctx)
 		-- The next lobby starts with nobody ready and no countdown.
 		countdownEnds = nil
 		if state then state.ready, state.countdown = {}, nil end
-		pcall(function() require(script.Parent:WaitForChild("Music")).Stop("title") end)
+		pcall(function() require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MenuMusic")).Stop("title") end)
 		pcall(function() if Input then Input.SetModal(OWNER, false) end end)
 		local sel = GuiService.SelectedObject
 		if sel and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end

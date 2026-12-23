@@ -1,11 +1,12 @@
--- ModuleScript: Zombies/Music -- what plays over the game, on this screen:
--- the title songs while the lobby is up (Lobby), the hidden song once every
--- one of a map's song eggs is found (Client, from Gamemodes/Zombies/Song).
+-- ModuleScript: MenuMusic -- what plays over the game, on this screen: the
+-- title songs while the main menu is up (Player/FrontMenu) or Zombies' lobby
+-- is, the hidden song once every one of a zombies map's song eggs is found.
 --
 -- Heard at the music volume (Settings > Audio > Music: snd_music) times
 -- the master one. One thing plays at a time; a new one takes over, the old
 -- fading out as it fades in. Songs fade in and out (FADE_IN, FADE_OUT), and
--- the title songs cross into each other (CROSS seconds).
+-- the title songs cross into each other (CROSS seconds) -- and play on from
+-- one menu to the next.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -41,7 +42,7 @@ Music.FADE_OUT = 1.5
 Music.CROSS = 3
 
 Music.mode = nil      -- "title", "song" or nil
-Music.serial = 0      -- counts the songs started (a new one: LobbyFX finds its beat afresh)
+Music.serial = 0      -- counts the songs started (a new one: MenuBackdrop finds its beat afresh)
 local current = nil   -- the entry playing now: { sound, fade, target, rate, onEnded, handed }
 local playing = {}    -- it, and any still fading out
 
@@ -63,7 +64,7 @@ local function start(id, onEnded)
 	if current then release(current, Music.FADE_OUT) end
 	Music.serial += 1
 	local s = Instance.new("Sound")
-	s.Name = "ZombiesMusic"
+	s.Name = "GlacierMusic"
 	s.SoundId = id
 	s.Volume = 0
 	s.Parent = SoundService
@@ -127,7 +128,7 @@ function Music.Stop(mode)
 end
 
 -- How loud the music is right now, as Roblox hears it (0 to about 1000):
--- what the lobby's background moves to (LobbyFX). The song playing now
+-- what a menu's background moves to (MenuBackdrop). The song playing now
 -- (the one fading in, in a cross); else the loudest still fading out.
 function Music.Loudness()
 	local function read(e)

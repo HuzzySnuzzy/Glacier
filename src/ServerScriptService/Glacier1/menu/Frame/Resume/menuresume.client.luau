@@ -162,11 +162,19 @@ local function covered()
 	return gui:GetAttribute("Covered") == true
 end
 
+-- FRONT (Player/FrontMenu): the menu in the look of Zombies' lobby draws all
+-- of it now -- this panel is only what stands in for it until it has loaded
+-- (or if it never does). What this script still does is say when the menu
+-- is up, and what Resume means.
+local function drawn()
+	return not covered() and gui:GetAttribute("Front") ~= true
+end
+
 local function syncBackdrop()
 	local blurred = (tonumber(Config.cl_menu_blur) or 0) > 0
 	local circling = Config.cl_menu_cinematic ~= false
 	local plain = not blurred and not circling
-	backdrop.Visible = plain and not covered()
+	backdrop.Visible = plain and drawn()
 	shadowWords(not plain)
 end
 Config.OnChange("cl_menu_blur", syncBackdrop)
@@ -271,7 +279,7 @@ local function open(newMode)
 	if closeTween then closeTween:Cancel() closeTween = nil end
 
 	gui.Enabled = true
-	panel.Visible = not covered()
+	panel.Visible = drawn()
 	scale.Scale = 0.97
 	TweenService:Create(scale, OPEN_INFO, { Scale = 1 }):Play()
 end
@@ -318,7 +326,7 @@ local RETRY_AFTER = 2
 local sent = false
 local sentToken = 0
 
-button.Activated:Connect(function()
+local function resume()
 	if not gui.Enabled then return end
 
 	-- DECIDED FROM THE WORLD. See alive(): the mode attribute goes stale on
@@ -344,7 +352,14 @@ button.Activated:Connect(function()
 	end
 
 	close()
-end)
+end
+button.Activated:Connect(resume)
+
+-- The same, from the menu in front (FrontMenu's JOIN GAME, DEPLOY, RESUME).
+local asker = Instance.new("BindableEvent")
+asker.Name = "AskResume"
+asker.Parent = gui
+asker.Event:Connect(resume)
 
 ShowJoinUI.OnClientEvent:Connect(function(visible)
 	-- Bumped either way, so a timeout still pending from the click that
@@ -387,10 +402,12 @@ local function toggle()
 	end
 end
 
-gui:GetAttributeChangedSignal("Covered"):Connect(function()
-	panel.Visible = not covered()
-	syncBackdrop()
-end)
+for _, name in ipairs({ "Covered", "Front" }) do
+	gui:GetAttributeChangedSignal(name):Connect(function()
+		panel.Visible = drawn()
+		syncBackdrop()
+	end)
+end
 
 if Input then
 	-- The bind (f1 by default) resolves to this command through the console

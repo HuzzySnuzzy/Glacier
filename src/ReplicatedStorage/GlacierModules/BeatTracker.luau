@@ -1,4 +1,4 @@
--- ModuleScript: Zombies/BeatTracker -- finding the beat in a song, from its
+-- ModuleScript: BeatTracker -- finding the beat in a song, from its
 -- loudness alone (Sound.PlaybackLoudness, read once a frame)
 --
 -- 1. HITS: a jump in loudness well over the usual jump lately (log loudness

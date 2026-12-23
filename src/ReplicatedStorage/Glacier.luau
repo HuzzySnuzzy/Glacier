@@ -241,6 +241,9 @@ local MODULES = {
 	ArmorSets      = { vm = "both",   get = sharedModule("ArmorSets") },  -- gear that, all worn, gives more
 	WeaponXP       = { vm = "both",   get = sharedModule("WeaponXP") },   -- weapon levels: the curve and the unlocks
 	OnlyFor        = { vm = "both",   get = sharedModule("OnlyFor") },    -- content only some players (UserIds) see
+	Loadouts       = { vm = "both",   get = sharedModule("Loadouts") },   -- players' classes: five kits each
+	MenuScreen     = { vm = "client", get = sharedModule("MenuScreen") },  -- a full-screen menu, as Zombies' lobby looks
+	MenuMusic      = { vm = "client", get = sharedModule("MenuMusic") },
 
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
@@ -275,6 +278,7 @@ local MODULES = {
 	Vehicles     = { vm = "server", get = registryEntry("Vehicles") },
 	Save         = { vm = "server", get = registryEntry("Save") },
 	Hub          = { vm = "server", get = registryEntry("Hub") },
+	LoadoutServer = { vm = "server", get = registryEntry("Loadouts") },
 	Admins       = { vm = "server", get = registryEntry("Admins") },
 	Movers       = { vm = "server", get = registryEntry("Movers") },
 	ClassServer  = { vm = "server", get = registryEntry("Classes") },
@@ -585,15 +589,19 @@ function Glacier.IsHost(plr)
 	return plr ~= nil and Glacier.Host() == plr
 end
 
--- A BUTTON IN THE MAIN MENU, for a pack's own page (client only): under
--- Options, styled and lit like the engine's own, with Quit moved down to
--- make room. `order` places it among other packs' (50 by default).
+-- A LINE IN THE MAIN MENU, for a pack's own page (client only): among the
+-- engine's own, over Options, and in the Zombies lobby's look like them
+-- (Player/FrontMenu). `order` places it among other packs' (50 by default);
+-- `desc` is what it says at the bottom of the menu while it is chosen.
 --
 --   Glacier.AddMenuButton("Entropy Station", function() openMyPage() end)
 --
+-- Give your page's ScreenGui an OverMenu attribute (true), and while it is
+-- Enabled the menu under it leaves the keys alone.
+--
 -- Returns the TextButton; Destroy it to take it away. Glacier.MenuOpen()
 -- says whether the menu is up -- close your page when it goes.
-function Glacier.AddMenuButton(text, onClick, order)
+function Glacier.AddMenuButton(text, onClick, order, desc)
 	if not IS_CLIENT then error("[Glacier] AddMenuButton is client-only.", 2) end
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("menu", 60)
 	local panel = gui and gui:FindFirstChild("Frame")
@@ -615,7 +623,13 @@ function Glacier.AddMenuButton(text, onClick, order)
 	button:SetAttribute("MenuOrder", tonumber(order) or 50)
 	if type(onClick) == "function" then
 		button.Activated:Connect(function() task.spawn(onClick) end)
+		-- The menu in front lists it, and presses it so.
+		local press = Instance.new("BindableEvent")
+		press.Name = "Press"
+		press.Event:Connect(function() task.spawn(onClick) end)
+		press.Parent = button
 	end
+	if desc ~= nil then button:SetAttribute("MenuDesc", tostring(desc)) end
 	button.Parent = panel
 	return button
 end
@@ -641,6 +655,25 @@ function Glacier.GunsmithOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local g = gui and gui:FindFirstChild("GlacierGunsmith")
+	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
+end
+
+-- YOUR CLASSES (client): the class editor, over whatever menu is up
+-- (Player/ClassMenu). theme: { look = "glacier" | "zombies" }, and what the
+-- gunsmith it opens takes. ClassesOpen: is it up.
+function Glacier.OpenClasses(theme)
+	if not IS_CLIENT then error("[Glacier] OpenClasses is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierClassMenu", 30)
+	local open = gui and gui:FindFirstChild("Open")
+	if not open then return false, "the class editor is not there" end
+	open:Fire(type(theme) == "table" and theme or nil)
+	return true
+end
+
+function Glacier.ClassesOpen()
+	if not IS_CLIENT then return false end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local g = gui and gui:FindFirstChild("GlacierClassMenu")
 	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
 end
 
@@ -1050,6 +1083,26 @@ end
 
 function Glacier.GiveWeapon(plr, class, opts, slot)
 	return lifecycle().GiveWeapon(plr, class, opts, slot)
+end
+
+-- A PLAYER'S CLASS (server; LoadoutServer, docs/HUB.md): one of the five kits
+-- they set up in the menu, in place of all they carry.
+--   GiveClass(plr, opts)       opts, all optional: parts = { "secondary",
+--                              "melee" } (only those), grenades = 2, index,
+--                              loadout = { primary = "ak47" } (in place of
+--                              theirs). Returns what they were given.
+--   PlayerClass(plr, index)    the same, only looked at: { name, primary,
+--                              secondary, melee, grenade }
+function Glacier.GiveClass(plr, opts)
+	requireServer("GiveClass")
+	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	return api and api.Give(plr, opts) or nil
+end
+
+function Glacier.PlayerClass(plr, index)
+	requireServer("PlayerClass")
+	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	return api and api.Resolve(plr, index) or nil
 end
 
 -- A NEW WEAPON FROM AN OLD ONE (server): a copy of `base` named `class`,

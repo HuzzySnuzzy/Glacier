@@ -51,6 +51,9 @@ local function retitle(menu)
 	title.TextSize = 58
 	title.Text = ('ENTROPY\n<font size="28" color="%s">S T A T I O N</font>'):format(hex)
 
+	-- The menu in front of that panel (Player/FrontMenu) takes these.
+	menu:SetAttribute("FrontTitle", "ENTROPY STATION")
+
 	local status = make("TextLabel", {
 		Name = "EntropyStatus", BackgroundTransparency = 1, BorderSizePixel = 0,
 		Position = UDim2.fromOffset(6, 86), Size = UDim2.new(1, -6, 0, 18),
@@ -59,6 +62,7 @@ local function retitle(menu)
 	}, panel)
 	local function crew()
 		status.Text = STATUS:format(#Players:GetPlayers())
+		menu:SetAttribute("FrontSubtitle", status.Text)
 	end
 	crew()
 	Players.PlayerAdded:Connect(crew)

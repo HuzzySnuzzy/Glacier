@@ -259,6 +259,7 @@ local function build()
 		Name = "EntropyManage", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 55,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = false,
 	}, plr:WaitForChild("PlayerGui"))
+	gui:SetAttribute("OverMenu", true)   -- the main menu under it leaves the keys alone
 
 	panel = make("Frame", {
 		Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.62, 0.5),

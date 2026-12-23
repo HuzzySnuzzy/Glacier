@@ -50,7 +50,7 @@ the map: everyone sees the Zombies lobby in place of the main menu
   draws it as an SVG (another seed number gives another arrangement), and
   `tools/art/render.js` turns that into a PNG.
 
-**The background moves** (`Systems/Zombies/LobbyFX`). It is the picture in
+**The background moves** (`GlacierModules/MenuBackdrop`). It is the picture in
 layers, back to front:
 
 | Layer | What | How it moves |
@@ -65,14 +65,14 @@ layers, back to front:
 Each layer shifts with the mouse by its depth, so the picture has depth to
 it. On a controller or a phone it sways slowly instead.
 
-**It moves to the music** (the title songs' loudness, `Music.Loudness`):
+**It moves to the music** (the title songs' loudness, `MenuMusic.Loudness`):
 
 - The louder it gets, the brighter the glows, the faster the rings and
   slivers turn, the faster the chips fly and the embers rise.
 - **On the beat**, the rings and the front shards kick and sparks flash, and
   on the first beat of every four the glint sweeps.
 
-The beat comes from `Systems/Zombies/BeatTracker`, which works it out from
+The beat comes from `GlacierModules/BeatTracker`, which works it out from
 the song's loudness:
 
 1. It hears each hit: a jump in loudness well over the usual jump lately.
@@ -100,7 +100,7 @@ the same picture:
 - `sprites.png`: a 4x4 sheet of the particles (8 ice chips, 4 crystal
   slivers, an ember, a spark, a soft glow, a hex ring)
 
-They're uploaded, and their ids are in `Systems/Zombies/LobbyArt` (sky
+They're uploaded, and their ids are in `GlacierModules/MenuArt`'s `zombies` (sky
 125738956720810, ice_back 138802143883054, ice_front 92801462694609, sprites
 102252819486805). To swap one, upload the new PNG (View > Asset Manager >
 Bulk Import) and paste its id there. Set an id to 0 to go without it: with
@@ -112,7 +112,7 @@ again: `python3 tools/art/zombies_backdrop.py --layer sky` (or `ice_back`,
 (`--transparent` for all but the sky; `1024 1024` for the sprites).
 
 The layers and the Earth's rings go only with the picture they were cut
-from (LobbyArt's `base`, the default `sv_zombies_lobby_image`). A lobby
+from (MenuArt's `base`, the default `sv_zombies_lobby_image`). A lobby
 image of your own gets the embers, sparks and glow, and nothing laid over
 it.
 
@@ -1387,7 +1387,7 @@ The lobby plays a title song while it's up: the first one of a session is
 one of three openers, picked at random; after that, songs come from the
 rest in a shuffled order, each crossing into the next, until the game
 starts (when it fades out). The lists are at the top of
-`Systems/Zombies/Music`. The music slider
+`GlacierModules/MenuMusic`. The music slider
 (`snd_music`, Settings > Audio) sets how loud both the title songs and the
 hidden song are.
 

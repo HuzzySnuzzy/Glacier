@@ -1,4 +1,4 @@
--- tools/test_beat_tracker.lua: the Zombies lobby's BeatTracker on made-up
+-- tools/test_beat_tracker.lua: the menus' BeatTracker on made-up
 -- songs, outside Roblox. Each song: kicks on the beat at a tempo, hats on the
 -- off-beats (quieter), noise, loudness only refreshed 30 times a second (as
 -- PlaybackLoudness can be), read at an uneven 60 frames a second. Checks
@@ -9,7 +9,7 @@
 --   lua5.1 tools/test_beat_tracker.lua <repo root>
 
 local root = arg[1] or "."
-local BeatTracker = dofile(root .. "/src/ServerStorage/Packs/Zombies/Systems/Zombies/BeatTracker.luau")
+local BeatTracker = dofile(root .. "/src/ReplicatedStorage/GlacierModules/BeatTracker.luau")
 
 local fails = 0
 local function check(cond, what)

@@ -325,6 +325,7 @@ local function build()
 		Name = "GlacierPacks", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 56,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = false,
 	}, plr:WaitForChild("PlayerGui"))
+	gui:SetAttribute("OverMenu", true)   -- the main menu under it leaves the keys alone
 	-- Glacier.OpenPacks(mode) fires this.
 	local open = make("BindableEvent", { Name = "Open" }, gui)
 	open.Event:Connect(function(mode) PacksPage.Open(mode) end)
@@ -430,7 +431,8 @@ function PacksPage.Init()
 	end)
 	task.spawn(function()
 		local ok, why = pcall(G.AddMenuButton, "Packs", PacksPage.Toggle, 10)
-		if not ok then warn("[PacksPage] no menu button: " .. tostring(why)) end
+		if not ok then return warn("[PacksPage] no menu button: " .. tostring(why)) end
+		if typeof(why) == "Instance" then why:SetAttribute("FrontMenu", false) end   -- the menu in front has a line of its own for it
 	end)
 end
 

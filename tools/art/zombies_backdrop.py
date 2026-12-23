@@ -2,7 +2,10 @@
 """The Zombies lobby's backdrop: orange ice, shattered, in front of a
 corrupted Earth. Writes an SVG; tools/art/render.js renders it to PNG.
 
-    python3 tools/art/zombies_backdrop.py [seed] [--layer NAME] > out.svg
+    python3 tools/art/zombies_backdrop.py [seed] [--look glacier] [--layer NAME] > out.svg
+
+--look glacier is the main menu's: blue ice in front of a frozen world,
+whole and quiet under an aurora -- no rot, no glitches, snow for embers.
 
 Everything is drawn from shapes and SVG filters, so another seed gives
 another arrangement. 1920x1080; the left third is kept quieter, because the
@@ -34,7 +37,13 @@ if "--layer" in ARGS:
     i = ARGS.index("--layer")
     LAYER = ARGS[i + 1]
     del ARGS[i:i + 2]
-SEED = int(ARGS[0]) if ARGS else 7
+LOOK = "zombies"
+if "--look" in ARGS:
+    i = ARGS.index("--look")
+    LOOK = ARGS[i + 1]
+    del ARGS[i:i + 2]
+COLD = LOOK == "glacier"
+SEED = int(ARGS[0]) if ARGS else (12 if COLD else 7)
 rng = random.Random(SEED)
 
 # Each part of the picture goes into its own buffer; the layer asked for
@@ -57,6 +66,27 @@ ICE_DARK = (70, 18, 4)
 ICE_MID = (235, 96, 18)
 ICE_HOT = (255, 150, 40)
 ICE_PALE = (255, 226, 170)
+if COLD:
+    ICE_DARK, ICE_MID, ICE_HOT, ICE_PALE = (5, 22, 50), (26, 108, 186), (104, 196, 255), (226, 247, 255)
+
+# The other look's light: every fixed colour of the picture, and what it is
+# in the cold. Swapped in the finished SVG (out).
+COLDER = {
+    "#fff1d0": "#ffffff", "#ffb060": "#c8ecff", "#ff5a00": "#58b8ff", "#ff3000": "#2a86ff",   # embers: snow
+    "#ffe7c0": "#e4f7ff", "#ffe2aa": "#dcf4ff", "#fff1d6": "#f2fbff", "#fff4dc": "#f6fcff", "#fff6e6": "#ffffff",
+    "#ff7a1a": "#2b9dff", "#ff8a2a": "#a8e4ff", "#ff9a40": "#9adcff",
+    "#ff6a00": "#2088ff", "#c02800": "#0c3f9e",                                                # the glow under the ice
+    "#1b0f2e": "#0c2440", "#0b0716": "#061222", "#020104": "#01040a",                          # space
+    "#2f6fb0": "#7fb8dc", "#123a6b": "#2d6a9c", "#050f24": "#0a2038",                          # the sea, frozen
+    "#7dff9a": "#9fdcff", "#5ef0a0": "#72c8ff", "#b6ff5a": "#d8f4ff",                          # its air
+    "#ffe9d0": "#e4f4ff", "#ffd2a0": "#bfe4ff",
+}
+
+def out(text):
+    if COLD:
+        for a, b in COLDER.items():
+            text = text.replace(a, b)
+    print(text)
 
 def ice(t):
     """0: shadow .. 1: lit."""
@@ -174,7 +204,7 @@ def sprites():
     return "\n".join(o)
 
 if LAYER == "sprites":
-    print(sprites())
+    out(sprites())
     sys.exit(0)
 
 w(f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
@@ -295,6 +325,42 @@ w('''
 <clipPath id="globe"><circle cx="%EX%" cy="%EY%" r="%ER%"/></clipPath>
 '''.replace("%EX%", str(EX)).replace("%EY%", str(EY)).replace("%ER%", str(ER)))
 w('</defs>')
+if COLD:
+    defs = bufs["defs"][-2]
+    for a, b in ((""" 0.9 0.2 0   0 -0.25
+     0.1 0.15 0.2 0 -0.18
+     0.4 0.1 0.9 0 -0.22""", """ 0.1 0.1 0   0 -0.06
+     0.7 0.2 0.3 0 -0.24
+     0.7 0.1 0.9 0 -0.26"""),
+                 ("""0 0 0 0 0.14
+     0 0 0 0 0.33
+     0 0 0 0 0.12""", """0 0 0 0 0.74
+     0 0 0 0 0.87
+     0 0 0 0 0.96"""),
+                 ("""0 0 0 0 0.46
+     0 0 0 0 0.34
+     0 0 0 0 0.18""", """0 0 0 0 0.94
+     0 0 0 0 0.98
+     0 0 0 0 1.00"""),
+                 ("""0 0 0 0 1
+     0 0 0 0 0.85
+     0 0 0 0 0.6""", """0 0 0 0 0.85
+     0 0 0 0 0.95
+     0 0 0 0 1""")):
+        assert a in defs, a
+        defs = defs.replace(a, b)
+    bufs["defs"][-2] = defs + '''
+<filter id="curtain" x="-20%" y="-20%" width="140%" height="140%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.0045 0.0004" numOctaves="4" seed="17" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="150" xChannelSelector="R" yChannelSelector="G" result="d"/>
+  <feGaussianBlur in="d" stdDeviation="14 34"/>
+</filter>
+<linearGradient id="aurora" x1="0" y1="1" x2="0" y2="0">
+  <stop offset="0" stop-color="#52ffd0" stop-opacity="0"/>
+  <stop offset="0.12" stop-color="#52ffd0" stop-opacity="0.55"/>
+  <stop offset="0.5" stop-color="#3ea8ff" stop-opacity="0.26"/>
+  <stop offset="1" stop-color="#6a5cff" stop-opacity="0"/>
+</linearGradient>'''
 
 # ------------------------------------------------------------------ space
 part("sky")
@@ -307,6 +373,20 @@ for _ in range(520):
     col = rng.choice(["#ffffff", "#ffe9d0", "#cfe0ff", "#ffd2a0"])
     w(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{col}" opacity="{o:.2f}"/>')
 
+if COLD:
+    # Curtains of light hanging across the sky, behind the planet.
+    ra = random.Random(SEED + 5)
+    w('<g filter="url(#curtain)">')
+    x = 180
+    while x < W + 100:
+        wd = ra.uniform(16, 74)
+        base = 430 + 120 * math.sin(x / 260) + ra.uniform(-30, 30)
+        tall = ra.uniform(260, 520)
+        w(f'<rect x="{x:.0f}" y="{base - tall:.0f}" width="{wd:.0f}" height="{tall:.0f}" fill="url(#aurora)" '
+          f'opacity="{ra.uniform(0.35, 1.0):.2f}"/>')
+        x += wd + ra.uniform(-6, 26)
+    w('</g>')
+
 # ------------------------------------------------------------------ Earth
 # Drawn once, then shown again in glitched slices and split colours.
 w('<g id="earth" clip-path="url(#globe)">')
@@ -314,7 +394,8 @@ w(f'<circle cx="{EX}" cy="{EY}" r="{ER}" fill="url(#ocean)"/>')
 w(f'<rect x="{EX-ER}" y="{EY-ER}" width="{2*ER}" height="{2*ER}" filter="url(#land)"/>')
 w(f'<rect x="{EX-ER}" y="{EY-ER}" width="{2*ER}" height="{2*ER}" filter="url(#clouds)" opacity="0.55"/>')
 # The rot, spreading from the lower right.
-w(f'<g mask="url(#rotMask)"><rect x="{EX-ER}" y="{EY-ER}" width="{2*ER}" height="{2*ER}" filter="url(#rot)"/></g>')
+if not COLD:
+    w(f'<g mask="url(#rotMask)"><rect x="{EX-ER}" y="{EY-ER}" width="{2*ER}" height="{2*ER}" filter="url(#rot)"/></g>')
 w(f'<circle cx="{EX}" cy="{EY}" r="{ER}" fill="url(#night)"/>')
 w(f'<circle cx="{EX}" cy="{EY}" r="{ER}" fill="url(#shine)"/>')
 w('</g>')
@@ -348,13 +429,14 @@ w('</g>')
 w(f'<circle cx="{EX}" cy="{EY}" r="{ER*1.06:.0f}" fill="url(#atmo)"/>')
 
 # Chromatic split: a red copy one way, a cyan copy the other.
-w(f'<use xlink:href="#earth" href="#earth" filter="url(#redOnly)" transform="translate(-9 0)" '
-  f'opacity="0.45" style="mix-blend-mode:screen"/>')
-w(f'<use xlink:href="#earth" href="#earth" filter="url(#cyanOnly)" transform="translate(9 2)" '
-  f'opacity="0.35" style="mix-blend-mode:screen"/>')
+if not COLD:
+    w(f'<use xlink:href="#earth" href="#earth" filter="url(#redOnly)" transform="translate(-9 0)" '
+      f'opacity="0.45" style="mix-blend-mode:screen"/>')
+    w(f'<use xlink:href="#earth" href="#earth" filter="url(#cyanOnly)" transform="translate(9 2)" '
+      f'opacity="0.35" style="mix-blend-mode:screen"/>')
 
 # Glitch: bands of the Earth slid sideways, some in the wrong colours.
-for i in range(10):
+for i in range(0 if COLD else 10):
     by = rng.uniform(EY - ER * 0.2, EY + ER * 0.95)
     bh = rng.choice([3, 4, 6, 10, 16, 24])
     dx = rng.choice([-1, 1]) * rng.uniform(12, 70)
@@ -364,7 +446,7 @@ for i in range(10):
     w(f'<g clip-path="url(#{cid})"><use xlink:href="#earth" href="#earth" transform="translate({dx:.1f} 0)"{filt}/></g>')
 
 # Dead pixels: blocks where the picture has broken up.
-for _ in range(70):
+for _ in range(0 if COLD else 70):
     bx = EX + rng.uniform(-ER * 0.2, ER * 1.25)
     by = EY + rng.uniform(-ER * 0.3, ER * 1.05)
     if (bx - EX) ** 2 + (by - EY) ** 2 > (ER * 1.2) ** 2:
@@ -375,7 +457,8 @@ for _ in range(70):
       f'opacity="{rng.uniform(0.35, 0.9):.2f}"/>')
 
 # Scanlines over it.
-w(f'<circle cx="{EX}" cy="{EY}" r="{ER*1.04:.0f}" fill="url(#scan)" opacity="0.6"/>')
+if not COLD:
+    w(f'<circle cx="{EX}" cy="{EY}" r="{ER*1.04:.0f}" fill="url(#scan)" opacity="0.6"/>')
 
 # ------------------------------------------------------------------ ice
 # A shard: a long crystal, faceted -- a ridge from its foot to its point,
@@ -517,4 +600,4 @@ lines = list(bufs.get("head", []))
 for name in ORDER[LAYER]:
     lines += bufs.get(name, [])
 lines.append('</svg>')
-print("\n".join(lines))
+out("\n".join(lines))

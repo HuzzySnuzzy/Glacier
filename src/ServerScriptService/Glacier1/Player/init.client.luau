@@ -99,6 +99,7 @@ Throwables.Init()
 HotbarWheel.Init()
 GunsmithMenu.Init()
 GunLevels.Init()
+require(script.FrontMenu).Init()   -- the main menu, and the class editor over it
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()

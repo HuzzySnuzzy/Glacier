@@ -1,32 +1,38 @@
--- ModuleScript: Zombies/LobbyFX -- the lobby's background, alive
+-- ModuleScript: MenuBackdrop -- a menu's background, alive
 --
--- Behind the lobby's menu, the picture in layers, each at its own depth --
--- back to front:
+-- Behind the main menu (Player/FrontMenu) and Zombies' lobby, a picture in
+-- layers, each at its own depth -- back to front:
 --
---   sky     space and the corrupted Earth (LobbyArt.sky), drifting slowly
---   halo    round the Earth: its sick green rim, two hex rings turning
---           opposite ways, and the orange glow the ice stands in
---   back    the tall shards behind (LobbyArt.iceBack)
---   mid     chips of ice flung out from the Earth, and a ring of crystal
+--   sky     space and the planet (MenuArt's sky), drifting slowly
+--   halo    round the planet: its rim of light, two hex rings turning
+--           opposite ways, and the glow the ice stands in
+--   back    the tall shards behind (iceBack)
+--   mid     chips of ice flung out from the planet, and a ring of crystal
 --           slivers orbiting it (fading as they pass behind it)
---   front   the shards in front (LobbyArt.iceFront), a glint sweeping over
---           them now and then
---   fore    embers rising, sparks, a few big chips drifting past close up
+--   front   the shards in front (iceFront), a glint sweeping over them now
+--           and then
+--   fore    embers (or snow) rising, sparks, a few big chips drifting past
+--           close up
+--
+--   MenuBackdrop.new(host, look)   look: "zombies" (default) or "glacier"
+--   fx:SetImage(id)   a whole picture (sv_zombies_lobby_image), or true for the
+--                     look's own layers
+--   fx:Step(dt), fx:Destroy()
 --
 -- Each layer shifts with the mouse by its depth (on a controller or a
 -- phone, a slow sway), so the picture has depth to it.
 --
--- TO THE MUSIC (Music.Loudness: the title songs): the louder it gets, the
--- brighter the glows, the faster the rings and slivers turn and the faster
--- the embers rise. ON THE BEAT (BeatTracker: the song's tempo and where its
--- beat falls, found from its hits): the rings and the front shards kick,
--- sparks flash, and every fourth beat the glint sweeps. Until it has the
--- beat (a song's first seconds), each hit does instead.
+-- TO THE MUSIC (MenuMusic.Loudness: the title songs): the louder it gets,
+-- the brighter the glows, the faster the rings and slivers turn and the
+-- faster the embers rise. ON THE BEAT (BeatTracker: the song's tempo and
+-- where its beat falls, found from its hits): the rings and the front
+-- shards kick, sparks flash, and every fourth beat the glint sweeps. Until
+-- it has the beat (a song's first seconds), each hit does instead.
 --
--- Without the layers uploaded (LobbyArt at 0) the one picture stands in for
+-- Without the layers uploaded (MenuArt at 0) the one picture stands in for
 -- all three, with everything else still over it; without the sprite sheet,
--- the particles are plain shapes. A lobby image of your own gets only the
--- embers, sparks and glow (no Earth to ring). Settings > Graphics > Moving
+-- the particles are plain shapes. An image of your own gets only the
+-- embers, sparks and glow (no planet to ring). Settings > Graphics > Moving
 -- menu backgrounds (cl_menu_fx) off: the picture stands still.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,12 +40,12 @@ local UserInputService = game:GetService("UserInputService")
 local ContentProvider = game:GetService("ContentProvider")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
-local Art = require(script.Parent:WaitForChild("LobbyArt"))
-local Music = require(script.Parent:WaitForChild("Music"))
+local Art = require(script.Parent:WaitForChild("MenuArt"))
+local Music = require(script.Parent:WaitForChild("MenuMusic"))
 local BeatTracker = require(script.Parent:WaitForChild("BeatTracker"))
 
-local LobbyFX = {}
-LobbyFX.__index = LobbyFX
+local MenuBackdrop = {}
+MenuBackdrop.__index = MenuBackdrop
 
 local function asset(v)
 	if type(v) == "number" then
@@ -63,21 +69,43 @@ do
 	end
 end
 
-local SKY, BACK, FRONT, SHEET = asset(Art.sky), asset(Art.iceBack), asset(Art.iceFront), asset(Art.sprites)
-local BASE = asset(Art.base)
 
 local W, H = Art.size[1], Art.size[2]
 local ASPECT = W / H
 local OVERSCAN = 1.08   -- the picture a little bigger than the screen: room to move
 local EARTH = Art.earth
 
-local ICE_HOT = Color3.fromRGB(255, 150, 40)
-local ICE_PALE = Color3.fromRGB(255, 226, 170)
-local ICE_MID = Color3.fromRGB(235, 96, 18)
-local ICE_DARK = Color3.fromRGB(70, 18, 4)
-local EMBER = Color3.fromRGB(255, 140, 50)
-local SICK = Color3.fromRGB(120, 255, 160)
-local UNDERGLOW = Color3.fromRGB(255, 96, 20)
+-- A LOOK'S LIGHT: the ice (hot, pale, mid, dark), what rises, the planet's
+-- rim, the glow the ice stands in, and chips close up (out of focus).
+local LOOKS = {
+	zombies = {
+		hot = Color3.fromRGB(255, 150, 40), pale = Color3.fromRGB(255, 226, 170),
+		mid = Color3.fromRGB(235, 96, 18), dark = Color3.fromRGB(70, 18, 4),
+		ember = Color3.fromRGB(255, 140, 50), rim = Color3.fromRGB(120, 255, 160),
+		under = Color3.fromRGB(255, 96, 20), near = Color3.fromRGB(150, 110, 95),
+		glint = Color3.fromRGB(255, 246, 228),
+	},
+	glacier = {
+		hot = Color3.fromRGB(110, 200, 255), pale = Color3.fromRGB(224, 246, 255),
+		mid = Color3.fromRGB(30, 120, 200), dark = Color3.fromRGB(6, 24, 52),
+		ember = Color3.fromRGB(200, 236, 255), rim = Color3.fromRGB(140, 220, 255),
+		under = Color3.fromRGB(40, 140, 255), near = Color3.fromRGB(100, 130, 155),
+		glint = Color3.fromRGB(236, 250, 255),
+	},
+}
+
+-- A look's pictures: its own when all three layers are there, else
+-- zombies'. `whole`: an image shown whole (SetImage) that means "the layers".
+local function picturesOf(look)
+	local own = type(Art[look]) == "table" and Art[look] or {}
+	local lent = Art.zombies or {}
+	local from = (asset(own.sky) and asset(own.iceBack) and asset(own.iceFront)) and own or lent
+	return {
+		sky = asset(from.sky), back = asset(from.iceBack), front = asset(from.iceFront),
+		sheet = asset(from.sprites),
+		base = asset(lent.base), mine = from == own,
+	}
+end
 
 -- Back to front: how far each moves with the mouse (a share of the width)
 -- and how much it slowly swells and settles.
@@ -112,7 +140,8 @@ local function cellOf(kind, variant)
 	return sheet[kind]
 end
 
-local function sprite(kind, variant, parent, z)
+local function sprite(self, kind, variant, parent, z)
+	local C, SHEET = self.colours, self.pictures.sheet
 	local base = { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = z or 1 }
 	if SHEET then
 		local c = Art.sheet.cell
@@ -130,7 +159,7 @@ local function sprite(kind, variant, parent, z)
 		local img = make("ImageLabel", parent, base)
 		img.BackgroundTransparency = 1
 		img.Image = flare
-		img.ImageColor3 = kind == "ember" and EMBER or Color3.new(1, 1, 1)
+		img.ImageColor3 = kind == "ember" and C.ember or Color3.new(1, 1, 1)
 		return { gui = img, image = true, aspect = 1 }
 	end
 	-- Plain shapes.
@@ -141,13 +170,13 @@ local function sprite(kind, variant, parent, z)
 		make("UIGradient", f, {
 			Rotation = 45,
 			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, ICE_PALE),
-				ColorSequenceKeypoint.new(0.45, ICE_HOT),
-				ColorSequenceKeypoint.new(0.75, ICE_MID),
-				ColorSequenceKeypoint.new(1, ICE_DARK),
+				ColorSequenceKeypoint.new(0, C.pale),
+				ColorSequenceKeypoint.new(0.45, C.hot),
+				ColorSequenceKeypoint.new(0.75, C.mid),
+				ColorSequenceKeypoint.new(1, C.dark),
 			}),
 		})
-		local stroke = make("UIStroke", f, { Color = ICE_PALE, Thickness = 1, Transparency = 0.4 })
+		local stroke = make("UIStroke", f, { Color = C.pale, Thickness = 1, Transparency = 0.4 })
 		return { gui = f, image = false, aspect = kind == "sliver" and 0.24 or 1, stroke = stroke, turn = kind == "chip" and 45 or 0 }
 	end
 	if kind == "hex" then
@@ -159,7 +188,7 @@ local function sprite(kind, variant, parent, z)
 	end
 	-- A soft round dot (ember, glow, spark).
 	make("UICorner", f, { CornerRadius = UDim.new(0.5, 0) })
-	f.BackgroundColor3 = kind == "ember" and EMBER or Color3.new(1, 1, 1)
+	f.BackgroundColor3 = kind == "ember" and C.ember or Color3.new(1, 1, 1)
 	return { gui = f, image = false, aspect = 1, dot = true }
 end
 
@@ -194,8 +223,21 @@ end
 -- MAKING IT
 --=====================================================================
 
-function LobbyFX.new(host)
-	local self = setmetatable({}, LobbyFX)
+-- The look `look` really comes to: "zombies" while its own pictures are not
+-- uploaded. (The main menu's colours go by it.)
+function MenuBackdrop.Look(look)
+	return LOOKS[look] and picturesOf(look).mine and look or "zombies"
+end
+
+function MenuBackdrop.new(host, look)
+	local self = setmetatable({}, MenuBackdrop)
+	look = LOOKS[look] and look or "zombies"
+	self.pictures = picturesOf(look)
+	-- Borrowed pictures keep their own light: blue sparks over orange ice
+	-- would look like a mistake.
+	self.look = self.pictures.mine and look or "zombies"
+	self.colours = LOOKS[self.look]
+	local C = self.colours
 	self.host = host
 	self.t = 0
 	-- The music, heard: level (0..1, the loudness against the loudest
@@ -208,7 +250,7 @@ function LobbyFX.new(host)
 	self.nextSpark = 1.5
 
 	self.canvas = make("Frame", host, {
-		Name = "LobbyFX", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Name = "MenuBackdrop", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundTransparency = 1, ZIndex = 1,
 	})
 	self.layers = {}
@@ -230,7 +272,7 @@ function LobbyFX.new(host)
 	-- The glint: the front shards again, pale, seen only through a band
 	-- that sweeps across them.
 	self.glint = picture("front", "Glint", 2)
-	self.glint.ImageColor3 = Color3.fromRGB(255, 246, 228)
+	self.glint.ImageColor3 = C.glint
 	self.glint.Visible = false
 	self.glintBand = make("UIGradient", self.glint, {
 		Rotation = 25, Offset = Vector2.new(-2, 0),
@@ -243,55 +285,55 @@ function LobbyFX.new(host)
 
 	-- Round the Earth.
 	local halo = self.layers.halo.frame
-	self.under = sprite("glow", 0, halo, 1)
-	setTint(self.under, UNDERGLOW)
+	self.under = sprite(self, "glow", 0, halo, 1)
+	setTint(self.under, C.under)
 	if FLARE.ring then
 		self.rim = { gui = make("ImageLabel", halo, {
 			AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = FLARE.ring,
-			ImageColor3 = SICK, ZIndex = 2,
+			ImageColor3 = C.rim, ZIndex = 2,
 		}), image = true, aspect = 1 }
 	else
 		-- No glare ring: the hex ring stands in for the rim.
-		self.rim = sprite("hex", 0, halo, 2)
-		setTint(self.rim, SICK)
+		self.rim = sprite(self, "hex", 0, halo, 2)
+		setTint(self.rim, C.rim)
 	end
-	self.hexA = sprite("hex", 0, halo, 3)
-	self.hexB = sprite("hex", 0, halo, 3)
-	setTint(self.hexA, ICE_HOT)
-	setTint(self.hexB, ICE_PALE)
+	self.hexA = sprite(self, "hex", 0, halo, 3)
+	self.hexB = sprite(self, "hex", 0, halo, 3)
+	setTint(self.hexA, C.hot)
+	setTint(self.hexB, C.pale)
 	self.hexA.rot, self.hexB.rot = 0, 30
 
 	local mid, fore = self.layers.mid.frame, self.layers.fore.frame
 	self.slivers = {}
 	for i = 1, COUNT.slivers do
 		table.insert(self.slivers, {
-			s = sprite("sliver", i, mid, 3),
+			s = sprite(self, "sliver", i, mid, 3),
 			a = (i - 1) / COUNT.slivers * math.pi * 2 + rand(-0.2, 0.2),
 			size = rand(0.045, 0.07),
 		})
 	end
 	self.chips = {}
 	for i = 1, COUNT.chips do
-		local c = { s = sprite("chip", i, mid, 2) }
+		local c = { s = sprite(self, "chip", i, mid, 2) }
 		self:spawnChip(c, true)
 		table.insert(self.chips, c)
 	end
 	self.embers = {}
 	for i = 1, COUNT.embers do
-		local e = { s = sprite("ember", 0, fore, 2) }
+		local e = { s = sprite(self, "ember", 0, fore, 2) }
 		self:spawnEmber(e, true)
 		table.insert(self.embers, e)
 	end
 	self.fore = {}
 	for i = 1, COUNT.fore do
-		local c = { s = sprite("chip", i + 3, fore, 1) }
-		setTint(c.s, Color3.fromRGB(150, 110, 95))   -- out of focus: dimmer
+		local c = { s = sprite(self, "chip", i + 3, fore, 1) }
+		setTint(c.s, C.near)   -- out of focus: dimmer
 		self:spawnFore(c, true)
 		table.insert(self.fore, c)
 	end
 	self.sparks = {}
 	for i = 1, COUNT.sparks do
-		local k = { s = sprite("spark", 0, fore, 3), life = 1, maxLife = 0 }
+		local k = { s = sprite(self, "spark", 0, fore, 3), life = 1, maxLife = 0 }
 		k.s.gui.Visible = false
 		table.insert(self.sparks, k)
 	end
@@ -307,16 +349,17 @@ end
 -- The lobby's image (sv_zombies_lobby_image, as the server sends it): the
 -- picture the layers were cut from gets them, and the Earth's rings; any
 -- other gets only what floats; none leaves it dark.
-function LobbyFX:SetImage(raw)
-	local id = asset(raw)
+function MenuBackdrop:SetImage(raw)
+	local id = raw == true and self.pictures.base or asset(raw)
 	if self.image == id and self.set then return end
 	self.set = true
 	self.image = id
-	self.earth = id ~= nil and id == BASE
+	self.earth = id ~= nil and id == self.pictures.base
 	self.custom = id ~= nil and not self.earth
 	self.layered = false
 	self.loadToken = nil
-	self.sky.Image = id or ""
+	-- (The whole picture is zombies': another look starts from its own sky.)
+	self.sky.Image = (self.earth and self.look ~= "zombies" and self.pictures.sky) or id or ""
 	self.sky.ScaleType = self.custom and Enum.ScaleType.Crop or Enum.ScaleType.Stretch
 	self.iceBack.Image, self.iceFront.Image, self.glint.Image = "", "", ""
 	self.glint.Visible = false
@@ -324,6 +367,7 @@ function LobbyFX:SetImage(raw)
 	for _, v in ipairs(self.slivers) do v.s.gui.Visible = self.earth end
 	-- Chips fly off the Earth, or anywhere without one.
 	for _, c in ipairs(self.chips) do self:spawnChip(c, true) end
+	local SKY, BACK, FRONT = self.pictures.sky, self.pictures.back, self.pictures.front
 	if self.earth and SKY and BACK and FRONT then
 		-- The layers once they have loaded (the one picture until then).
 		local token = {}
@@ -346,7 +390,7 @@ end
 --=====================================================================
 
 -- A chip of ice, flung out from the Earth (or up from the ice, without one).
-function LobbyFX:spawnChip(c, anywhere)
+function MenuBackdrop:spawnChip(c, anywhere)
 	if self.earth then
 		c.cx, c.cy = EARTH.x, EARTH.y
 		c.ang = rand(0, math.pi * 2)
@@ -364,7 +408,7 @@ function LobbyFX:spawnChip(c, anywhere)
 	c.r += c.speed * c.life
 end
 
-function LobbyFX:spawnEmber(e, anywhere)
+function MenuBackdrop:spawnEmber(e, anywhere)
 	e.x = rand(0.3, 1.0)
 	e.y = anywhere and rand(0.3, 1.05) or rand(1.02, 1.08)
 	e.vy = rand(0.03, 0.08)
@@ -374,7 +418,7 @@ function LobbyFX:spawnEmber(e, anywhere)
 	e.life, e.maxLife = 0, rand(6, 12)
 end
 
-function LobbyFX:spawnFore(c, anywhere)
+function MenuBackdrop:spawnFore(c, anywhere)
 	c.x = anywhere and rand(0.45, 1.05) or rand(1.05, 1.12)
 	c.y = rand(0.15, 0.95)
 	c.vx, c.vy = -rand(0.004, 0.012), -rand(0.002, 0.008)
@@ -383,7 +427,7 @@ function LobbyFX:spawnFore(c, anywhere)
 end
 
 -- A spark: on the Earth's edge, or on the tips of the ice.
-function LobbyFX:spark()
+function MenuBackdrop:spark()
 	for _, k in ipairs(self.sparks) do
 		if k.life >= k.maxLife then
 			if self.earth and math.random() < 0.5 then
@@ -406,7 +450,7 @@ end
 -- THE MUSIC, HEARD
 --=====================================================================
 
-function LobbyFX:listen(dt, now)
+function MenuBackdrop:listen(dt, now)
 	local ok, raw = pcall(Music.Loudness)
 	raw = ok and tonumber(raw) or 0
 	-- LOUDNESS against the loudest lately (so it follows any song, at any
@@ -449,7 +493,7 @@ local function placeAt(s, x, y, px, rot)
 	if rot then s.gui.Rotation = rot + (s.turn or 0) end
 end
 
-function LobbyFX:Step(dt)
+function MenuBackdrop:Step(dt)
 	dt = math.min(dt, 0.1)
 	self.t += dt
 	local t = self.t
@@ -620,9 +664,9 @@ function LobbyFX:Step(dt)
 	end
 end
 
-function LobbyFX:Destroy()
+function MenuBackdrop:Destroy()
 	self.loadToken = nil
 	self.canvas:Destroy()
 end
 
-return LobbyFX
+return MenuBackdrop
