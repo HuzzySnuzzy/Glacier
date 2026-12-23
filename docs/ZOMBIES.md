@@ -1274,9 +1274,19 @@ of light shows where. The Upgrader is in the teleporter's room, on a dais betwee
 `GunIn`, `GunInside` and `GunOut` attachments slide guns in from the room's
 side.
 Its weather is a heavy downpour (`Weather` = `downpour`), all game but for an
-ice round. Its picture is set (`MapImage` 117456070331908). The night view drawn from its own parts is
-`art/maps/Zombies_Depot.png` (made with `tools/art/map_image.py`). Upload
-it and put the id on the map's `MapImage` (Dev Tools' Maps tab, Picture).
+ice round. Its picture is set (`MapImage` 117456070331908).
+
+**Its pictures**, all drawn from its own parts, in `art/maps`:
+
+| File | What | Made with |
+|---|---|---|
+| `Zombies_Depot_Splash.png` (and `_Large`) | the splash: a comic page of the pack's four and the dead in the map's own places | `tools/art/depot_splash.py` |
+| `Zombies_Depot_TopDown.png` | the map from above, its levels, prices and pads | `tools/art/topdown_map.py` |
+| `Zombies_Depot.png` | a night view of the earlier, smaller Depot | `tools/art/map_image.py` |
+
+To use one in the game, upload it and put its id on the map's `MapImage` (Dev
+Tools' Maps tab, Picture; and in `tools/build_depot.py`, or the next build
+puts the old one back).
 
 ## The easter egg
 
