@@ -223,7 +223,8 @@ end
 local realDesc = M.IsDescendantOf
 function M:IsDescendantOf(x) if type(rawget(x, "p")) ~= "table" then return realDesc(self, place) end return realDesc(self, x) end
 local Motion
-local function run(sec) for _ = 1, math.floor(sec * 60 + 0.5) do clock = clock + 1 / 60 Motion.Update() end end
+local most = 0             -- live pictures drawn in one frame
+local function run(sec) for _ = 1, math.floor(sec * 60 + 0.5) do local was = wrote clock = clock + 1 / 60 Motion.Update() stubs.LivePictures.Update() most = math.max(most, wrote - was) end end
 
 local vm = make("Model", cam)
 local mine, theirs = gun(vm, "Hex", 20), gun(world, "Hex", 5, 30)
@@ -238,12 +239,21 @@ check(mine[1].Color3 == WHITE, "its tint is in the picture")
 check(film[1].TextureContent and film[1].TextureContent.object ~= image, "a mesh's flipbook, on its own texture")
 check(lost[1].ColorMapContent == nil and Motion.Info():find("Lost: failed"), "one that can't be read stays as it is, and is told of")
 
-touched, wrote = 0, 0
-local before = Motion.At(camos.Hex, clock)
+touched, wrote, most = 0, 0, 0
 local colour = prism[1].Color
 run(2)
 check(touched == 0, "moving sets nothing on a gun (" .. touched .. ")")
 check(wrote >= 100 and wrote <= 130, "two pictures drawn 30 times a second, whatever the guns (" .. wrote .. ")")
+check(most == 1, "one a frame: Roblox shows no more")
+Config.cl_camo_rate = 60
+local hexed, filmed = 0, 0
+local real = image.WritePixelsBuffer
+image.WritePixelsBuffer = function(...) hexed = hexed + 1 return real(...) end
+wrote = 0
+run(2)
+filmed = wrote - hexed
+check(math.abs(hexed - filmed) <= 2 and hexed >= 58, "asked for more than that they take turns (" .. hexed .. ", " .. filmed .. ")")
+Config.cl_camo_rate = 30
 check(not (prism[1].Color == colour), "a rainbow gun's own colour turns")
 local v = Motion.At(camos.Hex, 1)
 check(math.abs(v.u - 0.5) < 1e-9 and v.v == 0 and v.strong <= 0.8 and v.strong >= 0.4, "how far on and how strong, by the clock")

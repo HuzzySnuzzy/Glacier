@@ -204,14 +204,16 @@ nothing is set on a gun to move its camo. Each moving camo is one **live
 picture** (an EditableImage, 128 x 128, `Player/LivePictures`), put once on
 every gun in it, and only the picture is drawn again, `cl_camo_rate` times a
 second (`Player/CamoMotion`). A gun's triangles don't come into it, and ten
-guns in a camo cost what one does. A camo that only turns the gun's own
+guns in a camo cost what one does. Roblox shows a change to one live picture
+a frame, so they take turns: four moving camos in view at 60 frames a second
+move 15 times a second each. A camo that only turns the gun's own
 colour (`hue`, no picture: Prism) sets the parts' Color, which is cheap.
 
 **Live pictures have to be allowed.** In Studio they work as they are. A
-published game needs **Allow Mesh / Image APIs** on (Experience Settings,
-Security), which its owner can turn on once their age (13+) and ID are
-verified. The camo's picture may have to be one the game's owner uploaded.
-Without them a camo with a picture stays still, as it starts; `camo_info` in
+published game needs **Allow Mesh / Image APIs** on (Studio: Experience
+Settings, Security; Roblox may have its owner verify their age and ID first).
+The camo's picture has to be owned by the game's owner or shared with them.
+Without that a camo with a picture stays still, as it starts; `camo_info` in
 the console says which camos move and what is wrong with the others. Beads of
 rain gather the same way.
 

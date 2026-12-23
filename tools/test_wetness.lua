@@ -127,6 +127,7 @@ stubs.LivePictures = {
 	Gather = function(_, p, step) local was = p.step p.step = step p.out = step return was ~= step end,
 	Write = function(image, _, out) image.drops = out drawn = drawn + 1 end,
 }
+stubs.LivePictures.Draw = stubs.LivePictures.Write
 local function finder() return setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end }) end
 game = { GetService = function(_, n)
 	if n == "Workspace" then return world end

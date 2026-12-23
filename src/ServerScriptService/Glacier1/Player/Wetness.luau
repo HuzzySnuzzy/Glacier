@@ -207,7 +207,11 @@ end
 
 local function gather(p, wet, afresh)
 	local changed = Live.Gather(gathering, p, math.floor(wet * BEAD_STEPS + 0.5))
-	if changed or afresh then Live.Write(p.image, BEAD_SIZE, p.out) end
+	if afresh then
+		Live.Write(p.image, BEAD_SIZE, p.out)
+	elseif changed then
+		Live.Draw(p.image, BEAD_SIZE, p.out)
+	end
 end
 
 local function newPicture(wet)

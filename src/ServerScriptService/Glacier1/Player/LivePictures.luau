@@ -13,8 +13,12 @@
 -- gun's, and one picture serves every part and every gun that wears it.
 --
 -- EditableImages work in a published game only when it allows them: the
--- experience's settings, Security, "Allow Mesh / Image APIs". Without them
--- (Live.Why says) nothing here is drawn, and who uses it goes without.
+-- experience's settings, Security, "Allow Mesh / Image APIs". One is made
+-- from an uploaded picture only if the game's owner (or the player) owns it or
+-- has it shared with them. Without them (Live.Why says) nothing here is drawn,
+-- and who uses it goes without.
+--
+-- Roblox shows a change to ONE of them a frame, so they take turns (Draw).
 --
 -- Used by CamoMotion (moving camos) and Wetness (beads of water).
 
@@ -42,6 +46,32 @@ end
 
 function Live.Write(image, size, pixels)
 	return pcall(function() image:WritePixelsBuffer(Vector2.zero, Vector2.new(size, size), pixels) end)
+end
+
+-- Drawn in its turn: one a frame, the one that has waited longest. (Asked for
+-- again meanwhile: once, as it is by then.)
+local waiting, asked = {}, 0      -- [image] = { size, pixels, nth }
+function Live.Draw(image, size, pixels)
+	local w = waiting[image]
+	if w then
+		w.pixels = pixels
+	else
+		asked = asked + 1
+		waiting[image] = { size = size, pixels = pixels, nth = asked }
+	end
+end
+
+function Live.Waiting(image) return waiting[image] ~= nil end
+
+-- Every frame, after who draws them.
+function Live.Update()
+	local image, first = nil, nil
+	for i, w in pairs(waiting) do
+		if not first or w.nth < first.nth then image, first = i, w end
+	end
+	if not first then return end
+	waiting[image] = nil
+	Live.Write(image, first.size, first.pixels)
 end
 
 -- Onto a Texture, a Decal or a mesh: once.

@@ -9,7 +9,8 @@
 --     put once on every texture that camo put on a gun. Then only the picture
 --     is drawn again, cl_camo_rate times a second: no gun is touched, so a gun
 --     of a thousand triangles or a hundred thousand costs the same, and ten
---     guns the same as one.
+--     guns the same as one. (They take turns, one a frame: four camos in view
+--     at 60 frames a second move 15 times a second each.)
 --   * A camo that only turns THE GUN'S OWN COLOUR (hue, with no picture) sets
 --     its parts' Color, which Roblox does without building them again.
 --
@@ -117,10 +118,11 @@ local function pictureFor(name)
 	return p
 end
 
-local function draw(p, now)
+local function draw(p, now, atOnce)
 	local v = CamoMotion.At(p.def, now)
 	p.drawnAt = now
-	Live.Write(p.image, SIZE, Live.Slide(p.frames[v.frame], v.u, v.v, v.tint, v.strong))
+	local put = atOnce and Live.Write or Live.Draw
+	put(p.image, SIZE, Live.Slide(p.frames[v.frame], v.u, v.v, v.tint, v.strong))
 end
 
 -- What a texture hangs on, and the mesh that wears a part's picture.
@@ -142,7 +144,7 @@ function wire(inst)
 	if p.state ~= "ready" then return end
 	local _, on = wornBy(inst)
 	if not on then return end
-	if p.drawnAt == 0 then draw(p, os.clock()) end
+	if p.drawnAt == 0 then draw(p, os.clock(), true) end
 	if not Live.Put(on, p.image) then return end
 	inst:SetAttribute(LIVE, true)
 	if on:IsA("Texture") then
@@ -262,7 +264,7 @@ function CamoMotion.Update()
 	if now >= lookAt then look(now, cam) end
 	local gap = 1 / rate()
 	for _, p in pairs(pictures) do
-		if p.seen and p.state == "ready" and now - p.drawnAt >= gap - 0.002 then draw(p, now) end
+		if p.seen and p.state == "ready" and now - p.drawnAt >= gap - 0.002 and not Live.Waiting(p.image) then draw(p, now) end
 	end
 	-- Colours round the rainbow: your own gun's as often, others' a third.
 	local memo = {}
@@ -294,7 +296,7 @@ function CamoMotion.Info()
 	end
 	if Live.Why() then
 		table.insert(lines, "  live pictures: " .. Live.Why())
-		table.insert(lines, "  (they need Allow Mesh / Image APIs on in the game's settings, Security; and the game's owner may have to own the picture)")
+		table.insert(lines, "  (they need Allow Mesh / Image APIs on in the game's settings, Security; and the picture owned by the game's owner or shared with them)")
 	end
 	return table.concat(lines, "\n")
 end
