@@ -909,7 +909,7 @@ ships a starter set. The starter set and the Zombies test map are examples
 only their owner sees (`OnlyFor`, docs/PACKS.md). **Presets:** a player
 sets up any gun once (the Zombies lobby's GUNSMITH) and gets it that way
 whenever a game gives them that gun (`Glacier.KittedGun`); Zombies'
-upgraded guns wear the Upgraded camo over it. `sv_gunsmith`, `sv_attachments` and `sv_camos` let players change them
+upgraded guns wear the Obsidian camo over it, its colour rolled each time. `sv_gunsmith`, `sv_attachments` and `sv_camos` let players change them
 (Zombies closes the gunsmith in a match: guns come from your presets). See [docs/ATTACHMENTS.md](docs/ATTACHMENTS.md).
 
 ## Weapon levels

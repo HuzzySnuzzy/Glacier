@@ -128,6 +128,7 @@ local loaded = {
 	Glacier = { EnsureRemote = function() return remote end },
 	Registry = registryModule,
 	SoundKeys = { Defs = {} },
+	Gunsmith = {},   -- (what it looks like: not its numbers)
 }
 local tree
 tree = { WaitForChild = function(_, name) return name == "GlacierModules" and tree or name end,

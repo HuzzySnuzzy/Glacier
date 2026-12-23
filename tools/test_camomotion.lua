@@ -122,6 +122,33 @@ r, g, b, a = at(p.out, 8, 7, 2)
 check(r == 90 and g == 100 and b == 110 and a == 200, "as they were painted")
 check(Live.Gather(drops, p, 10) == false and Live.Gather(drops, p, 0) == true and shows(p.out) == 0, "and back to none")
 
+-- STREAKS ----------------------------------------------------------------------
+local STREAKS = root .. "/src/ReplicatedStorage/GlacierModules/CamoStreaks.luau"
+local Streaks = assert(loadfile(STREAKS))()
+local one = Streaks.New(23, 64)
+check(one.count > 64 * 64 * 0.1 and one.count < 64 * 64 * 0.45, "cracks, not a sheet of light (" .. one.count .. ")")
+Streaks.Light(one, 1)
+Streaks.Light(one, 1.7)
+local two = Streaks.New(23, 64)
+Streaks.Light(two, 1.7)
+local differ = 0
+for i = 0, one.out.n - 1 do if one.out[i] ~= two.out[i] then differ = differ + 1 end end
+check(differ == 0, "drawn on from what it was, it is as if drawn afresh")
+check(Streaks.Light(one, 1.7) == false, "nothing moved, nothing drawn")
+local lo, hi = 9, 0
+for lane = 0, 143 do for t = 0, 20 do local k = Streaks.Bright(lane, t * 0.37) lo, hi = math.min(lo, k), math.max(hi, k) end end
+check(lo >= 0.19 and lo < 0.25 and hi <= 1 and hi > 0.95, "never quite out, never past full")
+check(Streaks.Bright(3) == Streaks.Bright(90), "still: lit evenly")
+-- It tiles: no more of a step over the edge than anywhere else.
+local f = Streaks.Field(23, 64)
+local function step(ax, ay, bx, by) return math.abs((f.glow[ay * 64 + ax] or 0) - (f.glow[by * 64 + bx] or 0)) end
+local over, within = 0, 0
+for i = 0, 63 do
+	over = over + step(63, i, 0, i) + step(i, 63, i, 0)
+	within = within + step(31, i, 32, i) + step(i, 31, i, 32) + step(15, i, 16, i) + step(i, 47, i, 48)
+end
+check(over < within, ("it tiles (%.1f over the edge, %.1f within)"):format(over, within))
+
 -- CAMOS ------------------------------------------------------------------------
 local IS = { MeshPart = "BasePart", Part = "BasePart" }
 local M, I = {}, {}
@@ -161,6 +188,8 @@ local camos = {
 	Film = { frames = { "a", "b" }, fps = 10 },
 	Prism = { hue = 0.1 },
 	Lost = { texture = "nothing", scroll = { 1, 0 } },
+	Glass_Red = { streaks = { seed = 23 }, glow = 2, color = Color3.new(1, 0, 0) },
+	Glass_Blue = { streaks = { seed = 23 }, glow = 2, color = Color3.new(0, 0, 1) },
 }
 uploads.hex = { w = 128, h = 128, pixels = blank(128) }
 dot(uploads.hex.pixels, 128, 5, 5, 255, 255, 255, 255)
@@ -170,9 +199,9 @@ for i, id in ipairs({ "a", "b" }) do
 end
 local Gunsmith = {
 	CAMO_TAG = "tex", CAMO_PART_TAG = "part",
-	Camo = function(n) return camos[n] and { name = n, def = camos[n] } end,
+	Camo = function(n) return camos[n] and { name = n, def = camos[n], family = string.match(n, "^(Glass)_") } end,
 	Colour = function(v, other) return v or other end,
-	Moves = function(d) return d.scroll ~= nil or d.frames ~= nil or d.hue ~= nil or d.pulse ~= nil end,
+	Moves = function(d) return d.scroll ~= nil or d.frames ~= nil or d.hue ~= nil or d.pulse ~= nil or d.streaks ~= nil end,
 	MeshOf = function(o) return o end,
 }
 local Config = { cl_camo_motion = 2, cl_camo_rate = 30, Command = function() end }
@@ -195,9 +224,9 @@ local function gun(parent, camo, n, far)
 	local m, list = make("Model", parent), {}
 	for _ = 1, n do
 		local part = make("MeshPart", m, { Position = Vector3.new(far or 0, 0, 0) })
-		if camos[camo].texture then
+		if camos[camo].texture or camos[camo].streaks then
 			for _ = 1, 6 do
-				local t = make("Texture", part, { Color3 = WHITE, Texture = "hex" })
+				local t = make("Texture", part, { Color3 = camos[camo].streaks and camos[camo].color or WHITE, Texture = camos[camo].texture or "" })
 				t:SetAttribute("Camo", camo)
 				tagged.tex = tagged.tex or {}
 				table.insert(tagged.tex, t)
@@ -214,7 +243,7 @@ local function gun(parent, camo, n, far)
 	return list
 end
 local function load()
-	stubs = { Config = Config, Gunsmith = Gunsmith, LivePictures = assert(loadfile(LIVE))() }
+	stubs = { Config = Config, Gunsmith = Gunsmith, LivePictures = assert(loadfile(LIVE))(), CamoStreaks = Streaks }
 	-- (`gun:IsDescendantOf(game)`: the stand-in place is not that table.)
 	local motion = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/CamoMotion.luau"))
 	setfenv(motion, setmetatable({ game = setmetatable({ GetService = game.GetService }, { __index = place }) }, { __index = _G }))
@@ -286,6 +315,24 @@ touched, wrote = 0, 0
 colour = prism[1].Color
 run(1)
 check(touched == 0 and wrote == 0 and prism[1].Color == colour, "and nothing moves")
+
+-- Streaks: one picture for every colour of them, there even when still.
+tagged, signals = {}, {}
+local red, bluish = gun(vm, "Glass_Red", 2), gun(world, "Glass_Blue", 2, 30)
+Motion = load()
+run(0.5)
+image = red[1].ColorMapContent and red[1].ColorMapContent.object
+check(image and image.pixels.n == 256 * 256 * 4, "still: streaks have their picture all the same")
+check(bluish[1].ColorMapContent.object == image, "one for all their colours")
+check(red[1].Color3 == camos.Glass_Red.color and bluish[1].Color3 == camos.Glass_Blue.color, "each in its own colour")
+check(red[1].EmissiveMaskContent and red[1].EmissiveMaskContent.object == image, "and it is its own glow map")
+wrote, touched = 0, 0
+run(1)
+check(wrote == 0, "and it doesn't move")
+Config.cl_camo_motion = 2
+run(2)
+check(wrote >= 50 and touched == 0, "light runs along them, the guns not touched (" .. wrote .. ")")
+Config.cl_camo_motion = 0
 
 -- A game that doesn't allow them: still, colours turn all the same.
 allowed, tagged, signals = false, {}, {}

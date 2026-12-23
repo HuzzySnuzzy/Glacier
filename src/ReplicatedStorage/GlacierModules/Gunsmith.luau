@@ -199,12 +199,40 @@ function Gunsmith.Attachment(name)
 	return nil
 end
 
--- Every camo: { name, label, def }.
+-- A camo IN SEVERAL COLOURS (`colors = { { name = "Red", color = {...} },
+-- ... }`; anything else in one is over the camo's own): each is a camo by
+-- itself, Name_Red, of that `family`. Its flash and tracers are in its colour
+-- unless it says another.
+local coloursOf = setmetatable({}, { __mode = "k" })   -- [module] = { camo }
+local function inColours(mod, def)
+	local list = coloursOf[mod]
+	if list then return list end
+	list = {}
+	for i, c in ipairs(def.colors) do
+		if type(c) == "table" then
+			local own = {}
+			for k, v in pairs(def) do own[k] = v end
+			for k, v in pairs(c) do own[k] = v end
+			own.colors = nil
+			own.fxColor = c.fxColor or def.fxColor or c.color
+			local called = type(c.name) == "string" and c.name or tostring(i)
+			local label = type(def.name) == "string" and def.name ~= "" and def.name or mod.Name
+			own.name = ("%s (%s)"):format(label, called)
+			table.insert(list, { name = mod.Name .. "_" .. called, label = own.name, def = own, module = mod, family = mod.Name })
+		end
+	end
+	coloursOf[mod] = list
+	return list
+end
+
+-- Every camo: { name, label, def } (and `family`, one of several colours).
 function Gunsmith.Camos()
 	local out = {}
 	for _, mod in ipairs(modulesIn(Gunsmith.CAMO_FOLDER)) do
 		local def = load(mod)
-		if def then
+		if def and type(def.colors) == "table" and #def.colors > 0 then
+			for _, c in ipairs(inColours(mod, def)) do table.insert(out, c) end
+		elseif def then
 			table.insert(out, {
 				name = mod.Name,
 				label = type(def.name) == "string" and def.name ~= "" and def.name or mod.Name,
@@ -231,7 +259,26 @@ function Gunsmith.Camo(name)
 			return c
 		end
 	end
+	-- One in several colours, by its own name: the first of them.
+	for _, c in ipairs(Gunsmith.Camos()) do
+		if c.family and lower(c.family) == want then
+			camoCache[name] = c
+			return c
+		end
+	end
 	return nil
+end
+
+-- A camo's name to put on a gun: itself, or one of its colours at random.
+function Gunsmith.RollCamo(name)
+	local c = Gunsmith.Camo(name)
+	if not c then return nil end
+	if not c.family or lower(c.family) ~= lower(name) then return c.name end
+	local all = {}
+	for _, o in ipairs(Gunsmith.Camos()) do
+		if o.family == c.family then table.insert(all, o.name) end
+	end
+	return all[math.random(1, #all)]
 end
 
 -- Whether a camo is HIDDEN (`hidden = true`): a special one the gunsmith
@@ -247,7 +294,7 @@ end
 function Gunsmith.Moves(def)
 	if type(def) ~= "table" then return false end
 	return type(def.scroll) == "table" or (type(def.frames) == "table" and #def.frames > 1)
-		or (tonumber(def.hue) or 0) ~= 0 or type(def.pulse) == "table"
+		or (tonumber(def.hue) or 0) ~= 0 or type(def.pulse) == "table" or type(def.streaks) == "table"
 end
 
 --=====================================================================
@@ -579,6 +626,10 @@ end
 -- on a MeshPart) or says meshTexture = false: then it is tiled onto each
 -- side of it, as on a plain part. A Part's SpecialMesh takes the camo's
 -- tint too (VertexColor).
+--
+-- `streaks` (CamoStreaks) is a picture the game draws: tiled too, each part's
+-- from another place on it, with nothing on it until Player/CamoMotion puts it
+-- there (or its `texture`, the still one). `glow`: it lights up by itself.
 function Gunsmith.ApplyCamo(model, camoName)
 	local c = Gunsmith.Camo(camoName)
 	if not (model and c) then return false end
@@ -591,12 +642,17 @@ function Gunsmith.ApplyCamo(model, camoName)
 	local partColour = colourOf(def.partColor, nil)
 	local material = type(def.material) == "string" and Enum.Material[def.material] or nil
 	local hue = (tonumber(def.hue) or 0) ~= 0
+	local streaks = type(def.streaks) == "table"
+	local glow, shine = tonumber(def.glow), tonumber(def.reflectance)
+	local nth = 0
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and d.Transparency < 0.95 and not bareOf(d, model) then
 			local mesh, prop = meshOf(d)
 			if mesh then bareMesh(d) end
 			if material then pcall(function() d.Material = material end) end
 			if partColour then d.Color = partColour end
+			if shine then d.Reflectance = shine end
+			nth = nth + 1
 			if hue and not texture then
 				d:SetAttribute("CamoColor", d.Color)
 				d:SetAttribute("Camo", c.name)
@@ -604,9 +660,9 @@ function Gunsmith.ApplyCamo(model, camoName)
 			end
 			-- By its UVs: a still picture, or a flipbook.
 			local byUV = mesh and texture and def.meshTexture ~= false
-				and type(def.scroll) ~= "table" and type(def.pulse) ~= "table"
+				and type(def.scroll) ~= "table" and type(def.pulse) ~= "table" and not streaks
 				and not (hue and d:IsA("MeshPart"))
-			if texture then
+			if texture or streaks then
 				if byUV then
 					pcall(function() mesh[prop] = texture end)
 					if mesh:IsA("SpecialMesh") then mesh.VertexColor = Vector3.new(tint.R, tint.G, tint.B) end
@@ -619,12 +675,22 @@ function Gunsmith.ApplyCamo(model, camoName)
 					for _, face in ipairs(FACES) do
 						local t = Instance.new("Texture")
 						t.Name = "GunsmithCamo"
-						t.Texture = texture
+						t.Texture = texture or ""
 						t.Face = face
 						t.StudsPerTileU = tile
 						t.StudsPerTileV = tile
 						t.Color3 = tint
 						t.Transparency = math.clamp(tonumber(def.transparency) or 0, 0, 1)
+						if streaks then
+							t.OffsetStudsU, t.OffsetStudsV = nth * 0.618 % 1 * tile, nth * 0.382 % 1 * tile
+						end
+						if glow then
+							pcall(function()
+								t.EmissiveStrength = glow
+								t.EmissiveTint = tint:Lerp(Color3.new(1, 1, 1), 0.35)
+								if texture then t.EmissiveMaskContent = Content.fromUri(texture) end
+							end)
+						end
 						if moves then
 							t:SetAttribute("Camo", c.name)
 							t:AddTag(Gunsmith.CAMO_TAG)

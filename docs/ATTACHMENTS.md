@@ -184,14 +184,35 @@ return {
     pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading toward the gun's own colour and back
     fxColor = { 105, 25, 210 },  -- the gun's muzzle flash and tracers in this colour
     hidden = true,  -- never in the gunsmith: only a game mode or the mod menu puts it on
+    reflectance = 0.14,  -- how much the gun under it mirrors
+    glow = 2.5,          -- the picture lights up by itself, brighter where it is whiter
+    streaks = { seed = 23 },  -- glowing cracks the game draws itself (below)
+    colors = {  -- the same camo in several colours (anything in one is over the camo's own)
+        { name = "Red", color = { 255, 42, 36 } }, { name = "Blue", color = { 48, 130, 255 } },
+    },
 }
 ```
+
+**In several colours** (`colors`): each is a camo by itself, `Obsidian_Red`,
+`Obsidian_Blue`..., with its flash and tracers in its colour unless it says
+another `fxColor`. `Gunsmith.RollCamo("Obsidian")` gives the name of one at
+random; given one's own name, that one.
+
+**Streaks** (`streaks`): cracks with light running along them over faintly
+shining glass, drawn by the game from `seed` (`GlacierModules.CamoStreaks`;
+another number, other cracks): nothing has to be uploaded to see them. All of
+a camo's colours share the one picture (256 x 256), tinted. Upload the still
+one as its `texture` as well: it is what shows where live pictures aren't
+allowed, and the glow map (EmissiveMask) that lights the cracks up in the
+dark. `python3 tools/make_camo_textures.py` paints Zombies' Obsidian's
+(`assets/camos/obsidian.png`) from the camo's own seed; run it, and upload
+again, after changing that.
 
 **A hidden camo** (`hidden = true`, the **Hidden** switch in Dev Tools)
 is a special one: the gunsmith never lists it, it can't be chosen in hand,
 by the `camo` command or as a preset, and `attachments` leaves it out of
 its list. A gun only gets it when a game mode puts it on (Zombies'
-Upgraded camo, on every upgraded gun) or from the mod menu (Weapons >
+Obsidian camo, on every upgraded gun) or from the mod menu (Weapons >
 Camos). A gun that has one keeps it: its camo can't be changed in the
 gunsmith (attachments still can), and a preset's camo doesn't replace it.
 

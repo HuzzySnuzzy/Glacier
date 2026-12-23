@@ -225,7 +225,8 @@ do
 		},
 		ItemRegistry = { Stats = function(c) return stats[c] end, Class = function(c) return stats[c] and c or nil end },
 		isGun = function() return true end, spend = function(_, n) points = points - n return true end,
-		giveGun = function(_, class, o) got[#got + 1] = { class = class, slot = o.slot } return true end,
+		giveGun = function(_, class, o) got[#got + 1] = { class = class, slot = o.slot, camo = o.camo } return true end,
+		upgradeCamo = function() return "Obsidian_Red" end,
 	}, { __index = env })
 	local up = Upgrader.new({}, uenv, { weapons = { glock = { to = "hellock" } } })
 	up:OnUsed(you, machine)

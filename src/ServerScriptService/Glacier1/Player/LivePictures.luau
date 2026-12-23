@@ -74,10 +74,11 @@ function Live.Update()
 	Live.Write(image, first.size, first.pixels)
 end
 
--- Onto a Texture, a Decal or a mesh: once.
-function Live.Put(inst, image)
+-- Onto a Texture, a Decal or a mesh: once. (`only`: that property of it, not
+-- its picture.)
+function Live.Put(inst, image, only)
 	local content = Content.fromObject(image)
-	for _, prop in ipairs({ "ColorMapContent", "TextureContent" }) do
+	for _, prop in ipairs(only and { only } or { "ColorMapContent", "TextureContent" }) do
 		if pcall(function() inst[prop] = content end) then return true end
 	end
 	return false

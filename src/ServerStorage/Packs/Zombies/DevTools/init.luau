@@ -891,8 +891,8 @@ function ZombiesTab.Render(body, ctx)
 		-- The camo every upgraded gun wears, over the player's own.
 		local row = UI.Row(up)
 		UI.Label(row, "Upgraded camo", { width = UDim.new(0, 150) })
-		local box = UI.TextBox(row, "Upgraded (blank: none)", UDim.new(0, 150))
-		box.Text = tostring(d.upgrade.camo == nil and "Upgraded" or d.upgrade.camo)
+		local box = UI.TextBox(row, "Obsidian (blank: none)", UDim.new(0, 150))
+		box.Text = tostring(d.upgrade.camo == nil and "Obsidian" or d.upgrade.camo)
 		box.FocusLost:Connect(function()
 			d.upgrade.camo = box.Text
 			changed(ctx)

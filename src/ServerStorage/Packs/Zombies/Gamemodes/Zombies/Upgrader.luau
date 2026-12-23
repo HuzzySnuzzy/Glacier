@@ -32,11 +32,38 @@
 -- key (heard by all), or an id (yours; others hear fire_upgraded). One that
 -- becomes another weapon (`to`) fires as that one does.
 
+--
+-- ITS CAMO (CamoFor): Loot's upgrade.camo, or the gun's own entry's. One in
+-- several colours (the pack's Camos/Obsidian) is rolled as the gun comes out,
+-- shown on it in the machine (UpgradeCamo), and stays on it.
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 
+local Gunsmith = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
+
 local Upgrader = {}
 Upgrader.__index = Upgrader
+
+-- The camo an upgraded `class` wears (cfg: Loot's upgrade): its name, or false
+-- for none. Rolled, unless the gun has one of that camo's colours already.
+function Upgrader.CamoFor(ItemRegistry, cfg, class)
+	cfg = type(cfg) == "table" and cfg or {}
+	local camo = type(cfg.camo) == "string" and cfg.camo or "Obsidian"
+	local mine, root = ItemRegistry.Class(class), ItemRegistry.BaseOf(class)
+	for key, e in pairs(type(cfg.weapons) == "table" and cfg.weapons or {}) do
+		if type(e) == "table" and type(e.camo) == "string" then
+			local k = ItemRegistry.Class(tostring(key))
+			if (k and k == root) or (type(e.to) == "string" and ItemRegistry.Class(e.to) == mine) then camo = e.camo end
+		end
+	end
+	if camo == "" then return false end
+	local want = Gunsmith.Camo(camo)
+	local state = Gunsmith.StateOf(class)
+	local has = state and state.camo and Gunsmith.Camo(state.camo)
+	if want and has and has.family and has.family == want.family then return has.name end
+	return Gunsmith.RollCamo(camo) or camo
+end
 
 local DEFAULT_SHOT = "fire_upgraded"
 
@@ -55,7 +82,7 @@ local function centreOf(inst)
 end
 
 -- env: G, ItemRegistry, tagged, useable, sound, deny, spend, event,
---      isGun, power() -> bool, hasPower() -> bool
+--      isGun, power() -> bool, hasPower() -> bool, upgradeCamo(class)
 function Upgrader.new(map, env, cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	local u = setmetatable({
@@ -116,13 +143,14 @@ function Upgrader:Refresh()
 end
 
 -- What every screen draws (Machines).
-function Upgrader:show(mc, state, gun, upgraded)
+function Upgrader:show(mc, state, gun, upgraded, camo)
 	mc.state = state
 	local inst = mc.inst
 	inst:SetAttribute("UpgradeState", state ~= "" and state or nil)
 	inst:SetAttribute("UpgradeAt", serverNow())
 	inst:SetAttribute("UpgradeGun", gun)
 	inst:SetAttribute("UpgradeUpgraded", upgraded == true or nil)
+	inst:SetAttribute("UpgradeCamo", upgraded and camo or nil)
 	inst:SetAttribute("UpgradeSlide", SLIDE)
 	if state ~= "ready" then inst:SetAttribute("UpgradeUntil", nil) end
 	self:Refresh()
@@ -136,8 +164,8 @@ function Upgrader:clear(mc)
 end
 
 -- In it goes (shown as `from`), it works, out comes `target`; then
--- onReady(token) with it in reach.
-function Upgrader:run(mc, from, target, onReady)
+-- onReady(token) with it in reach. camo: what it comes out in.
+function Upgrader:run(mc, from, target, camo, onReady)
 	mc.token += 1
 	local token = mc.token
 	local at = centreOf(mc.inst)
@@ -150,7 +178,7 @@ function Upgrader:run(mc, from, target, onReady)
 		task.delay(WORK, function()
 			if mc.token ~= token then return end
 			self.env.sound("power_up", at)
-			self:show(mc, "out", target, true)
+			self:show(mc, "out", target, true, camo)
 			task.delay(SLIDE, function()
 				if mc.token ~= token then return end
 				onReady(token)
@@ -242,7 +270,8 @@ function Upgrader:TargetOf(class)
 	end
 	local baseName = (type(stats.name) == "string" and stats.name ~= "") and stats.name or class
 	local name = (entry and type(entry.name) == "string" and entry.name ~= "") and entry.name or (baseName .. self.suffix)
-	-- Deep purple flash and tracers (the engine's fxColor), the camo or not.
+	-- Deep purple flash and tracers (the engine's fxColor), unless its camo
+	-- has a colour of its own.
 	local set = { upgraded = true, fxColor = { 105, 25, 210 } }
 	-- A launcher whose blast names no damage of its own goes off with its
 	-- grade's: there is no number in it to scale, so it is given one.
@@ -270,7 +299,7 @@ end
 
 -- FOR THE MODE'S SOLDIERS, who have no inventory: the machine works on
 -- `class` as it would on your gun -- busy, the same sounds, the same few
--- seconds -- then calls done(target). The caller pays. false and why when
+-- seconds -- then calls done(target, its camo). The caller pays. false and why when
 -- it can't (busy, no power, a gun it won't take).
 function Upgrader:Work(mc, class, done)
 	if mc.busy then return false, "It's busy" end
@@ -278,20 +307,21 @@ function Upgrader:Work(mc, class, done)
 	local target, why = self:TargetOf(class)
 	if not target then return false, why end
 	-- The same slide in and out; a soldier takes it at once.
-	self:run(mc, class, target, function()
+	local camo = self.env.upgradeCamo(target)
+	self:run(mc, class, target, camo, function()
 		self:clear(mc)
-		done(target)
+		done(target, camo)
 	end)
 	return true, target
 end
 
 -- An upgraded gun into its owner's hands: its own slot when that is still
 -- empty, else where a bought gun goes. Whether they got it.
-function Upgrader:give(plr, target, slot, at)
+function Upgrader:give(plr, target, slot, at, camo)
 	local env, G = self.env, self.env.G
 	local okS, inSlot = pcall(G.GetSlot, plr, slot)
 	local free = slot ~= nil and okS and inSlot == nil
-	if not env.giveGun(plr, target, { slot = free and slot or nil, upgraded = true }) then
+	if not env.giveGun(plr, target, { slot = free and slot or nil, upgraded = true, camo = camo }) then
 		env.deny(plr, "Your gun couldn't be handed back", at)
 		return false
 	end
@@ -310,7 +340,7 @@ function Upgrader:HandBack(plr)
 		local own = mc.pending
 		if own and own.plr == plr then
 			self:clear(mc)
-			self:give(plr, own.target, own.slot, centreOf(mc.inst))
+			self:give(plr, own.target, own.slot, centreOf(mc.inst), own.camo)
 		end
 	end
 end
@@ -330,9 +360,9 @@ function Upgrader:OnUsed(plr, inst)
 			env.deny(plr, "That one isn't yours", at)
 			return true
 		end
-		local target, slot = mc.target, mc.slot
+		local target, slot, camo = mc.target, mc.slot, mc.pending and mc.pending.camo
 		self:clear(mc)
-		self:give(plr, target, slot, at)
+		self:give(plr, target, slot, at, camo)
 		return true
 	end
 	if mc.busy then
@@ -367,11 +397,12 @@ function Upgrader:OnUsed(plr, inst)
 	pcall(G.ClearSlot, plr, slot)
 	pcall(G.PushInventory, plr)
 	env.event(plr, "note", "Upgrading...")
-	mc.pending = { plr = plr, target = target, slot = slot }
-	self:run(mc, item.class, target, function(token)
+	local camo = env.upgradeCamo(target)
+	mc.pending = { plr = plr, target = target, slot = slot, camo = camo }
+	self:run(mc, item.class, target, camo, function(token)
 		if not plr.Parent then return self:clear(mc) end
 		mc.owner, mc.target, mc.slot = plr, target, slot
-		self:show(mc, "ready", target, true)
+		self:show(mc, "ready", target, true, camo)
 		mc.inst:SetAttribute("UpgradeUntil", serverNow() + TAKE)
 		env.event(plr, "note", ("Take your gun -- %d seconds"):format(TAKE))
 		task.delay(TAKE, function()

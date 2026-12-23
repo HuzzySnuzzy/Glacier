@@ -15,12 +15,13 @@
 --   * guns rise out of it one after another, slower and slower, at its
 --     WeaponSpot attachment (lying along its yellow arrow), else over its
 --     middle along its long side; then the one it settled on floats there,
---     sinking back in as the time to take it runs out (in the Upgraded camo
---     when it is an upgrade). Idle, it shows nothing.
+--     sinking back in as the time to take it runs out (an upgrade in the
+--     camo it will have: CrateCamo). Idle, it shows nothing.
 --
 -- THE UPGRADER (ZombieUpgrader, UpgradeState and the rest): the gun slides
 -- from GunIn into GunInside, is gone while it works, slides out from
--- GunInside to GunOut (else GunIn) upgraded, and waits there, bobbing,
+-- GunInside to GunOut (else GunIn) upgraded, in its camo and a light of that
+-- colour (UpgradeCamo), and waits there, bobbing,
 -- sliding back in over its last seconds. Without those attachments: out of
 -- the machine's Front face, at its middle, lying across it.
 
@@ -76,12 +77,12 @@ end
 -- THE GUNS SHOWN: this screen's own copies, kept and used again
 --=====================================================================
 
-local guns = {}      -- [class .. upgraded] = { model, fix, centre }
-local missing = {}   -- [class .. upgraded] = os.clock() it was last looked for and not there
+local guns = {}      -- [class .. camo] = { model, fix, centre }
+local missing = {}   -- [class .. camo] = os.clock() it was last looked for and not there
 
-local function gunOf(class, upgraded)
+local function gunOf(class, camo)
 	if type(class) ~= "string" or class == "" then return nil end
-	local key = class .. (upgraded and "#up" or "")
+	local key = class .. "#" .. tostring(camo or "")
 	local g = guns[key]
 	if g then return g end
 	-- Not there (yet: an upgrade made this moment can reach this screen just
@@ -103,7 +104,7 @@ local function gunOf(class, upgraded)
 	for _, p in ipairs(partsOf(model)) do
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 	end
-	if upgraded then pcall(Gunsmith.ApplyCamo, model, "Upgraded") end
+	if camo then pcall(Gunsmith.ApplyCamo, model, camo) end
 	-- Laid along a CFrame's X (its RightVector), centred on it.
 	local fix = ModelAxis.Fix(model, Vector3.xAxis)
 	local boxCF = ModelAxis.Box(model)
@@ -308,12 +309,12 @@ local function stepCrate(rec, dt, now)
 			-- Slower and slower as it settles.
 			rec.nextSwap = now + 0.07 + 0.3 * p * p
 		end
-		show = rec.lastShown and gunOf(rec.lastShown, false)
+		show = rec.lastShown and gunOf(rec.lastShown)
 		rise = -1.1 + 1.1 * smooth(p * 1.4)
 	elseif state == "offer" then
 		local offer = math.max(tonumber(inst:GetAttribute("CrateOffer")) or 10, 0.1)
 		local p = math.clamp((now - at) / offer, 0, 1)
-		show = gunOf(inst:GetAttribute("CrateGun"), inst:GetAttribute("CrateUpgraded") == true)
+		show = gunOf(inst:GetAttribute("CrateGun"), inst:GetAttribute("CrateCamo"))
 		-- Floats, then sinks back in over the second half.
 		rise = -1.3 * smooth((p - 0.45) / 0.55) + 0.06 * math.sin(now * 2.4)
 	end
@@ -358,7 +359,7 @@ local function stepMachine(rec, now)
 	local show, where = nil, nil
 	if state == "in" or state == "out" or state == "ready" then
 		local gunIn, inside, gunOut = pointsOf(rec)
-		show = gunOf(inst:GetAttribute("UpgradeGun"), inst:GetAttribute("UpgradeUpgraded") == true)
+		show = gunOf(inst:GetAttribute("UpgradeGun"), inst:GetAttribute("UpgradeCamo"))
 		if state == "in" then
 			where = gunIn:Lerp(inside, smooth((now - at) / slide))
 		elseif state == "out" then
@@ -384,7 +385,9 @@ local function stepMachine(rec, now)
 		p.Transparency = 1
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = UPGRADE_GLOW, 8, 1.4, false
+		local camo = Gunsmith.Camo(inst:GetAttribute("UpgradeCamo"))
+		l.Color = camo and Gunsmith.Colour(camo.def.fxColor or camo.def.color, UPGRADE_GLOW) or UPGRADE_GLOW
+		l.Range, l.Brightness, l.Shadows = 8, 1.4, false
 		l.Parent = p
 		p.Parent = folder()
 		rec.glow = p

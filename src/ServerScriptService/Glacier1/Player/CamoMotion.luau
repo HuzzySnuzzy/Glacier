@@ -11,6 +11,10 @@
 --     of a thousand triangles or a hundred thousand costs the same, and ten
 --     guns the same as one. (They take turns, one a frame: four camos in view
 --     at 60 frames a second move 15 times a second each.)
+--   * STREAKS (`streaks`; GlacierModules.CamoStreaks): a picture the game draws
+--     itself, light running along cracks. One picture for all of a camo's
+--     colours: the colour is each texture's tint. It is there even with
+--     cl_camo_motion 0, lit evenly and still.
 --   * A camo that only turns THE GUN'S OWN COLOUR (hue, with no picture) sets
 --     its parts' Color, which Roblox does without building them again.
 --
@@ -25,11 +29,13 @@ local Workspace         = game:GetService("Workspace")
 local Modules  = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config   = require(Modules:WaitForChild("Config"))
 local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
+local Streaks  = require(Modules:WaitForChild("CamoStreaks"))
 local Live     = require(script.Parent:WaitForChild("LivePictures"))
 
 local CamoMotion = {}
 
 local SIZE = 128            -- pixels a side of a live picture
+local FINE = 256            -- of one of streaks
 local MOST_FRAMES = 32      -- of a flipbook
 local RANGE = 120           -- studs: a camo no nearer than this is not drawn on
 local TINY = 0.2            -- studs: a part no bigger a side keeps its colour still
@@ -77,7 +83,7 @@ end
 -- THE LIVE PICTURES
 --=====================================================================
 
-local pictures = {}        -- [camo name] = { def, state, image, frames, drawnAt, seen }
+local pictures = {}        -- [camo name, or its family's] = { def, state, image, frames or streaks, drawnAt, seen }
 local textures = {}        -- [Texture, or a part worn by its UVs] = its camo's name
 local wire
 
@@ -86,14 +92,44 @@ local function pictureOf(def)
 	return type(def.frames) == "table" and type(def.frames[1]) == "string" and def.frames[1] or nil
 end
 
+local function hasStreaks(def) return type(def) == "table" and type(def.streaks) == "table" end
+
+-- What its picture goes by.
+local function keyOf(name)
+	local c = Gunsmith.Camo(name)
+	return c and c.family and hasStreaks(c.def) and c.family or name
+end
+
+-- Onto every texture that waited for it, at once: each gun is built again one
+-- time.
+local function wireAll(key)
+	for inst, camo in pairs(textures) do
+		if keyOf(camo) == key then wire(inst) end
+	end
+end
+
 -- A camo's, being made ready the first time it is asked for.
 local function pictureFor(name)
-	local p = pictures[name]
+	local key = keyOf(name)
+	local p = pictures[key]
 	if p then return p end
 	local c = Gunsmith.Camo(name)
 	local def = c and c.def
-	p = { state = "still", drawnAt = 0, frames = {}, def = def }
-	pictures[name] = p
+	p = { state = "still", drawnAt = 0, frames = {}, def = def, size = SIZE }
+	pictures[key] = p
+	if hasStreaks(def) then
+		p.size = FINE
+		p.image = Live.New(FINE)
+		p.state = p.image and "loading" or "failed"
+		if p.image then
+			task.spawn(function()
+				p.streaks = Streaks.New(tonumber(def.streaks.seed) or 1, FINE, Live.Breather())
+				p.state = "ready"
+				wireAll(key)
+			end)
+		end
+		return p
+	end
 	if not (def and Gunsmith.Moves(def) and pictureOf(def)) then return p end
 	p.state = "loading"
 	local ids = type(def.frames) == "table" and #def.frames > 0 and def.frames or { pictureOf(def) }
@@ -109,20 +145,22 @@ local function pictureFor(name)
 			end
 			p.image = Live.New(SIZE)
 			p.state = p.image and "ready" or "failed"
-			-- All of them at once: each gun is built again one time.
-			for inst, camo in pairs(textures) do
-				if camo == name then wire(inst) end
-			end
+			wireAll(key)
 		end)
 	end
 	return p
 end
 
 local function draw(p, now, atOnce)
-	local v = CamoMotion.At(p.def, now)
 	p.drawnAt = now
 	local put = atOnce and Live.Write or Live.Draw
-	put(p.image, SIZE, Live.Slide(p.frames[v.frame], v.u, v.v, v.tint, v.strong))
+	if p.streaks then
+		local changed = Streaks.Light(p.streaks, motion() > 0 and now or nil)
+		if changed or atOnce then put(p.image, p.size, p.streaks.out) end
+		return
+	end
+	local v = CamoMotion.At(p.def, now)
+	put(p.image, p.size, Live.Slide(p.frames[v.frame], v.u, v.v, v.tint, v.strong))
 end
 
 -- What a texture hangs on, and the mesh that wears a part's picture.
@@ -132,6 +170,9 @@ local function wornBy(inst)
 end
 
 local function wanted(inst)
+	-- (Without it streaks have no picture at all.)
+	local c = Gunsmith.Camo(textures[inst])
+	if c and hasStreaks(c.def) then return true end
 	local cam = Workspace.CurrentCamera
 	local how = motion()
 	return how >= 2 and inst:IsDescendantOf(Workspace) or how == 1 and cam ~= nil and inst:IsDescendantOf(cam)
@@ -147,7 +188,11 @@ function wire(inst)
 	if p.drawnAt == 0 then draw(p, os.clock(), true) end
 	if not Live.Put(on, p.image) then return end
 	inst:SetAttribute(LIVE, true)
-	if on:IsA("Texture") then
+	if p.streaks then
+		-- Its colour is the texture's own. White where it glows, so without the
+		-- uploaded one it is its own glow map.
+		if on:IsA("Texture") and p.def.glow and not pictureOf(p.def) then Live.Put(on, p.image, "EmissiveMaskContent") end
+	elseif on:IsA("Texture") then
 		on.Color3 = WHITE       -- the picture has the tint
 	elseif on:IsA("SpecialMesh") then
 		on.VertexColor = Vector3.new(1, 1, 1)
@@ -195,16 +240,14 @@ local function added(inst)
 		return
 	end
 	textures[inst] = name
+	inst:SetAttribute(LIVE, nil)   -- (a copy of a gun that had one: put on again)
 	local part = wornBy(inst)
 	local gun = part and part.Parent
 	if gun then
 		guns[gun] = guns[gun] or { part = part, camos = {} }
-		guns[gun].camos[name] = true
+		guns[gun].camos[keyOf(name)] = true
 	end
-	if motion() > 0 then
-		pictureFor(name)
-		wire(inst)
-	end
+	wire(inst)
 end
 
 local function removed(inst)
@@ -252,9 +295,13 @@ function CamoMotion.Update()
 	local how = motion()
 	if how ~= wasMotion then
 		wasMotion = how
-		if how > 0 and not started then start() end
+		if not started then start() end
 		for inst in pairs(textures) do
 			if wanted(inst) then wire(inst) else unwire(inst) end
+		end
+		-- Streaks stay, lit evenly.
+		for _, p in pairs(pictures) do
+			if how <= 0 and p.streaks and p.drawnAt > 0 then draw(p, os.clock()) end
 		end
 		lookAt = 0
 	end

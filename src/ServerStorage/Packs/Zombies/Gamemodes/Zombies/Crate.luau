@@ -81,6 +81,7 @@ local function publish(spot, state, extra)
 	inst:SetAttribute("CrateGuns", extra.guns)
 	inst:SetAttribute("CrateGun", extra.gun)
 	inst:SetAttribute("CrateUpgraded", extra.upgraded == true or nil)
+	inst:SetAttribute("CrateCamo", extra.upgraded and extra.camo or nil)
 end
 
 local function topOf(inst)
@@ -214,7 +215,7 @@ function Crate:Clear()
 	for _, s in ipairs(self.spots) do
 		setShown(s, true)
 		s.inst:SetAttribute("UseEnabled", false)
-		for _, a in ipairs({ "CrateState", "CrateAt", "CrateRoll", "CrateOffer", "CrateGuns", "CrateGun", "CrateUpgraded" }) do
+		for _, a in ipairs({ "CrateState", "CrateAt", "CrateRoll", "CrateOffer", "CrateGuns", "CrateGun", "CrateUpgraded", "CrateCamo" }) do
 			s.inst:SetAttribute(a, nil)
 		end
 	end
@@ -367,6 +368,7 @@ function Crate:roll(plr, spot, cost, token)
 	end
 	self.state, self.offer, self.offerName = "offer", class, chosen.label
 	self.offerUpgraded = chosen.upgraded == true
+	self.offerCamo = self.offerUpgraded and env.upgradeCamo(class) or nil
 	-- What they make of it (Voice): something strange, a rare one (or
 	-- upgraded), or the common stuff.
 	if env.voice and plr.Parent then
@@ -380,7 +382,7 @@ function Crate:roll(plr, spot, cost, token)
 		task.delay(0.6, function() env.voice(plr, moment) end)
 	end
 	self.sign.Text = self.offerName
-	publish(spot, "offer", { gun = class, upgraded = self.offerUpgraded })
+	publish(spot, "offer", { gun = class, upgraded = self.offerUpgraded, camo = self.offerCamo })
 	self:Refresh()
 	local until_ = os.clock() + OFFER
 	while os.clock() < until_ do
@@ -410,14 +412,14 @@ function Crate:OnUsed(plr, inst)
 			env.deny(plr, "That one isn't yours", at)
 			return true
 		end
-		local class, upgraded = self.offer, self.offerUpgraded
+		local class, upgraded, camo = self.offer, self.offerUpgraded, self.offerCamo
 		self.state, self.buyer, self.offer, self.offerName = "idle", nil, nil, nil
 		self.offerUpgraded = nil
 		self.sign.Text = ""
 		publish(spot, "idle")
 		self:Refresh()
 		-- As they set it up (their preset); an upgraded one in the upgraded camo.
-		if env.giveGun(plr, class, { upgraded = upgraded }) then
+		if env.giveGun(plr, class, { upgraded = upgraded, camo = camo }) then
 			env.sound("door_unlock", at)
 			env.event(plr, "bought", nameOf(env, class))
 		end

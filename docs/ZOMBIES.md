@@ -687,14 +687,17 @@ kind: up again where they fell.)
   (Loot: `flintlock = { to = "hellock" }`).
 
   **It comes back as you set it up** (your GUNSMITH preset for that gun) and
-  in the **Upgraded camo** over your own: an orange hex grid drifting and
-  breathing over a dark violet gun (the pack's `Camos/Upgraded`). It is a
-  **hidden** camo: never in the gunsmith, only on upgraded guns (or from
-  the mod menu), and it stays on -- the gunsmith can't swap it. It fires
-  **deep purple**: its muzzle flash and tracers (the engine's `fxColor`,
-  which the camo and the Upgrader's own copy both carry). Every
-  upgraded gun wears it, the crate's too. Loot's `upgrade.camo` names
-  another (`""` for none), and a gun's own entry can say its own
+  in the **Obsidian camo** over your own: black volcanic glass with glowing
+  cracks in it, light running along them, **in a colour rolled for each
+  upgrade**: red, purple, green, yellow, blue or orange (the pack's
+  `Camos/Obsidian`). The gun slides out of the machine in that colour, a
+  light of it over it, and keeps it. It is a **hidden** camo: never in the
+  gunsmith, only on upgraded guns (or from the mod menu), and it stays on --
+  the gunsmith can't swap it. Its muzzle flash and tracers are in its colour
+  too (the engine's `fxColor`). Every upgraded gun wears it: the crate's, and
+  your soldiers'. Loot's `upgrade.camo` names another (`"Obsidian_Red"`:
+  always red; `"Upgraded"`: the orange hex grid on violet; `""`: none), and a
+  gun's own entry can say its own
   (`flintlock = { to = "hellock", camo = "Gold" }`). The copy is made with the
   engine's `Glacier.DeriveWeapon` the first time, and looks like the gun it
   came from.
@@ -1157,7 +1160,7 @@ these tags with its attributes (the pack's `MapTags`):
      works.
 - **The guns float** at a `WeaponSpot` attachment in it, lying along its
   yellow arrow; else 1.6 studs over its middle, along its long side. An
-  upgrade that comes out wears the Upgraded camo.
+  upgrade that comes out wears the camo you will get, its colour rolled.
 - **The Upgrader's slide**: attachments in the machine -- `GunIn` (where the
   gun starts, in front of it), `GunInside` (in it), `GunOut` (where the
   upgraded gun waits; else GunIn). The gun lies along each one's yellow

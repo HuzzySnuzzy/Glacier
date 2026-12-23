@@ -597,7 +597,8 @@ end
 -- THEIR OWN GUN: as they set it up in the gunsmith (its preset, from the
 -- lobby's GUNSMITH: G.KittedGun), and an upgraded one (opts.upgraded, or a
 -- gun the Upgrader made) in the upgraded camo over theirs (Loot's
--- upgrade.camo; a gun's own upgrade.weapons entry `camo`). opts.slot: that
+-- upgrade.camo; a gun's own upgrade.weapons entry `camo`), or opts.camo, the
+-- colour of it that was rolled where they saw it. opts.slot: that
 -- slot (the Upgrader hands it back where it was).
 local function giveGun(plr, class, opts)
 	opts = type(opts) == "table" and opts or {}
@@ -606,16 +607,8 @@ local function giveGun(plr, class, opts)
 		local up = opts.upgraded == true or (type(st) == "table" and st.upgraded == true)
 		local camo = nil
 		if up then
-			local u = type(LOOT.upgrade) == "table" and LOOT.upgrade or {}
-			camo = type(u.camo) == "string" and u.camo or "Upgraded"
-			local mine, root = ItemRegistry.Class(class), ItemRegistry.BaseOf(class)
-			for key, e in pairs(type(u.weapons) == "table" and u.weapons or {}) do
-				if type(e) == "table" and type(e.camo) == "string" then
-					local k = ItemRegistry.Class(tostring(key))
-					if (k and k == root) or (type(e.to) == "string" and ItemRegistry.Class(e.to) == mine) then camo = e.camo end
-				end
-			end
-			if camo == "" then camo = false end
+			camo = opts.camo
+			if camo == nil then camo = Upgrader.CamoFor(ItemRegistry, LOOT.upgrade, class) end
 		end
 		local okK, kitted = pcall(G.KittedGun, plr, class, camo)
 		if okK and type(kitted) == "string" and kitted ~= "" then class = kitted end
@@ -3359,9 +3352,10 @@ function bot.doErrand(b, t, now)
 		end
 		if not up:powered(mc) or b.points < mc.cost then return true end
 		local cost = mc.cost
-		local ok = up:Work(mc, t.class, function(target)
+		local ok = up:Work(mc, t.class, function(target, camo)
 			if not m or not botAlive(b) or m.crew[b.model] ~= b then return end
-			local okA, took = pcall(G.ArmNPC, b.model, target)
+			local okK, dressed = pcall(G.KittedGun, nil, target, camo)
+			local okA, took = pcall(G.ArmNPC, b.model, okK and dressed or target)
 			if okA and took then
 				b.gunScore = gunScore(target)
 				local s = ItemRegistry.Stats(target)
@@ -4456,6 +4450,7 @@ local EXTRA_ENV = {
 		if not rules then return nil end
 		return (rules:TargetOf(class))
 	end,
+	upgradeCamo = function(class) return Upgrader.CamoFor(ItemRegistry, LOOT.upgrade, class) end,
 }
 
 local QUEST_ENV = {

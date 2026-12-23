@@ -63,9 +63,10 @@ return {
 		-- module, comes first; one that becomes another weapon keeps that one's.
 		sound = "fire_upgraded",
 		-- The camo every upgraded gun wears, over the player's own (a camo's
-		-- name: the pack's Camos/Upgraded; "" for none). A gun's own entry
-		-- below can say another (`camo`).
-		camo = "Upgraded",
+		-- name; "" for none): the pack's Camos/Obsidian, in one of its colours
+		-- at random (Obsidian_Red: always that one), or Camos/Upgraded. A gun's
+		-- own entry below can say another (`camo`).
+		camo = "Obsidian",
 		-- Every gun the Upgrader takes: its numbers times these (a path with
 		-- dots reaches inside: "projectile.explode.damage").
 		boost = {
