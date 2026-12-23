@@ -1188,7 +1188,8 @@ you walked into stayed dead. The first named is the one messages use.
 **Somewhere only a jump pad goes** has no door to name it, so the pads that
 land there do (`Opens` on the pad): the zone comes alive once someone has
 landed in it. Zombies and soldiers take the pads after you (NPCs plan routes
-over them). An
+over them), and zombies above you climb over the edge and drop, up to 30
+studs. An
 invisible blocker (`NPCClip`, `PlayerOnlyClip`, any part you can't see)
 round something usable doesn't stop the use key reaching it. Leave a few studs of floor clear on both sides of a window: zombies
 stand outside it to tear the boards and land inside it when they climb in.

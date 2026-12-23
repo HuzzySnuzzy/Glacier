@@ -1035,6 +1035,11 @@ local function setupDoor(inst)
 	return d
 end
 
+function Zombies.RoutesChanged()
+	local npcs = Registry and Registry.NPC
+	if npcs and npcs.RoutesChanged then pcall(npcs.RoutesChanged) end
+end
+
 local function openDoor(d)
 	d.open = true
 	d.inst:SetAttribute("UseEnabled", false)
@@ -1047,14 +1052,17 @@ local function openDoor(d)
 		TweenService:Create(rec.part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
 	end
 	for _, zone in ipairs(d.zones) do m.zones[zone] = true end
-	-- (Routes the companion worked out are worked out again: THE COMPANION.)
+	-- (Routes the companion worked out are worked out again: THE COMPANION.
+	-- And what joins up on foot, for everything that takes the jump pads.)
 	m.opened = (m.opened or 0) + 1
+	Zombies.RoutesChanged()
 	sound(SOUND.door, centreOf(d.inst))
 end
 
 local function closeDoor(d)
 	d.open = false
 	if m then m.opened = (m.opened or 0) + 1 end
+	Zombies.RoutesChanged()
 	for _, rec in ipairs(d.parts) do
 		rec.part.Transparency = rec.transparency
 		rec.part.CanCollide = rec.collide
@@ -1186,6 +1194,7 @@ local function setupFixtures(map)
 	end
 	m.hasPower = #m.switches > 0
 	Zombies.SetupLandings(map)
+	Zombies.RoutesChanged()   -- (the jump pads' routes, before the first of them wants one)
 	for _, inst in ipairs(tagged(map, "ZombieLight")) do
 		table.insert(m.lights, { inst = inst, material = inst:IsA("BasePart") and inst.Material or nil })
 	end
@@ -1229,6 +1238,8 @@ local function defineKinds()
 			agentRadius = 1.4,
 			-- They shamble, run and climb in at windows -- never jump.
 			jumps = false,
+			-- But off a roof or a terrace after you, over its rail: 30 studs.
+			drops = 30,
 			-- Runners and sprinters RUN (the run animation, made for about
 			-- 16 studs a second); walkers walk.
 			runAnimAt = 11,
@@ -2591,6 +2602,11 @@ local function reachable(b, inst, spot)
 		})
 		local called = pcall(function() path:ComputeAsync(from, spot) end)
 		local ok = called and path.Status == Enum.PathStatus.Success
+		-- (Or over the jump pads: the engine takes it that way.)
+		if not ok and Registry and Registry.NPC and Registry.NPC.CanReach then
+			local asked, there = pcall(Registry.NPC.CanReach, b.model, spot)
+			ok = asked and there == true
+		end
 		if m == match and m.crew[b.model] == b then b.reach[inst] = { ok = ok, key = key, at = GameClock.Now() } end
 	end)
 	return nil

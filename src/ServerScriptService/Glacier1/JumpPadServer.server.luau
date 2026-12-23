@@ -6,7 +6,9 @@
 -- pad's rest. NPCs are thrown from here (the NPC server's API.Fly). A pad
 -- with a Charge counts down while someone (who it throws) stands on it,
 -- then is live for ActiveFor seconds, then rests for Cooldown.
--- Each pad that throws NPCs is a way on their routes too (syncLink).
+-- Each pad that throws NPCs is a way on their routes too (PadRoutes, which
+-- NPCServer asks): one is thrown by the pad it is taking, not by any it
+-- happens to walk over -- except off a pad for NPCs alone, which throws all.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -60,44 +62,15 @@ local function sound(pad)
 	end
 end
 
--- THE WAY OVER IT for NPCs' routes: a one-way PathfindingLink from the top
--- of the pad to its Landing, while it throws NPCs and has somewhere to land.
--- Looked at again now and then (a pad resized, its Who changed).
-local function syncLink(pad)
-	local link, from = pad:FindFirstChild("JumpPadLink"), pad:FindFirstChild("JumpPadLinkFrom")
-	local land = pad:FindFirstChild("Landing")
-	if not (JumpPads.Allows(pad, "npc") and land and land:IsA("Attachment") and pad:IsDescendantOf(workspace)) then
-		if link then link:Destroy() end
-		if from then from:Destroy() end
-		return
-	end
-	if not from then
-		from = Instance.new("Attachment")
-		from.Name = "JumpPadLinkFrom"
-		from.Archivable = false
-		from.Parent = pad
-	end
-	-- (Passing by, they walk round it rather than over: NPCServer's cost for
-	-- this. The pad itself is a way only for one that wants to be thrown.)
-	if not pad:FindFirstChildOfClass("PathfindingModifier") then
-		local over = Instance.new("PathfindingModifier")
-		over.Label = "JumpPadTop"
-		over.Archivable = false
-		over.Parent = pad
-	end
-	local top = Vector3.new(0, pad.Size.Y / 2, 0)
-	if from.Position ~= top then from.Position = top end
-	if not link then
-		link = Instance.new("PathfindingLink")
-		link.Name = "JumpPadLink"
-		link.Archivable = false
-		link.IsBidirectional = false
-		link.Label = JumpPads.LINK
-		link.Attachment0, link.Attachment1 = from, land
-		link.Parent = pad
-	elseif link.Attachment0 ~= from or link.Attachment1 ~= land then
-		link.Attachment0, link.Attachment1 = from, land
-	end
+-- PASSING BY, NPCs walk round it rather than over: NPCServer's cost for this
+-- label. (No PathfindingLink from it to its landing: Roblox does not use one
+-- whose ends are far apart. The way over it is PadRoutes'.)
+local function markTop(pad)
+	if not JumpPads.Allows(pad, "npc") or pad:FindFirstChildOfClass("PathfindingModifier") then return end
+	local over = Instance.new("PathfindingModifier")
+	over.Label = "JumpPadTop"
+	over.Archivable = false
+	over.Parent = pad
 end
 
 local function arrived(pad)
@@ -105,8 +78,7 @@ local function arrived(pad)
 	local st = {}
 	pads[pad] = st
 	setState(pad, st, "ready", nil)
-	local ok, err = pcall(syncLink, pad)
-	if not ok then warn("[JumpPads] " .. pad:GetFullName() .. " (its link): " .. tostring(err)) end
+	pcall(markTop, pad)
 end
 
 for _, pad in ipairs(CollectionService:GetTagged(JumpPads.TAG)) do task.defer(arrived, pad) end
@@ -128,12 +100,15 @@ local function occupants(pad)
 		end
 	end
 	local api = Registry.NPC
+	-- (All of them, off a pad that is for NPCs alone: a trap, a conveyor.)
+	local all = not JumpPads.Allows(pad, "player")
 	if JumpPads.Allows(pad, "npc") and api and api.List then
 		local ok, list = pcall(api.List)
 		if ok and type(list) == "table" then
 			for _, npc in ipairs(list) do
 				if npc.alive and not npc.downed and not npc.gliding and npc.model and npc.model.Parent
-					and typeof(npc.pos) == "Vector3" and JumpPads.On(pad, npc.pos) then
+					and typeof(npc.pos) == "Vector3" and JumpPads.On(pad, npc.pos)
+					and (all or api.WantsPad(npc, pad)) then
 					table.insert(out, { who = npc.model, kind = "npc", npc = npc })
 				end
 			end
@@ -148,7 +123,8 @@ local function throwNPC(pad, o, t, s)
 	local p0, c1, c2, p3 = JumpPads.Curve(pad, o.npc.pos)
 	if not p0 then return false end
 	local api = Registry.NPC
-	local ok, went = pcall(api.Fly, o.who, c1, c2, p3, s.time)
+	local okBy, by = pcall(api.LandingBy, o.npc, p3)
+	local ok, went = pcall(api.Fly, o.who, c1, c2, okBy and by or p3, s.time, pad)
 	if ok and went then
 		thrown[o.who] = t
 		return true
@@ -214,6 +190,11 @@ Launched.OnServerEvent:Connect(function(plr, pad)
 	thrown[plr] = t
 	sound(pad)
 	local st, s = pads[pad], JumpPads.Read(pad)
+	-- (Whatever is after them heads for where they will land.)
+	local land = pad:FindFirstChild("Landing")
+	if land and land:IsA("Attachment") and Registry.NPC and Registry.NPC.Riding then
+		pcall(Registry.NPC.Riding, plr, land.WorldPosition, s.time)
+	end
 	if s.charge <= 0 and s.cooldown > 0 and st.state ~= "resting" then
 		setState(pad, st, "resting", t + s.cooldown)
 	end
@@ -229,10 +210,6 @@ task.spawn(function()
 			if not pad.Parent then
 				pads[pad] = nil
 			elseif pad:IsDescendantOf(workspace) then
-				if t >= (st.linkAt or 0) then
-					st.linkAt = t + 2
-					pcall(syncLink, pad)
-				end
 				local ok, err = pcall(stepPad, pad, st, t)
 				if not ok then warn("[JumpPads] " .. pad:GetFullName() .. ": " .. tostring(err)) end
 			end

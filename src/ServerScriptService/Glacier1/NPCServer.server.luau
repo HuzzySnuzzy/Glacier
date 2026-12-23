@@ -48,7 +48,7 @@
 -- straight line when the way is open, PathfindingService round anything
 -- else, waypoints skipped when a later one is in plain reach, a fresh route
 -- when the old one is blocked, PathfindingLinks followed (a "Jump" label
--- jumps, a "JumpPad" is a jump pad to stand on, any other is climbed
+-- jumps, any other is climbed
 -- along), a staged way out of being stuck, and
 -- a melee crowd spreading round its target rather than queueing.
 --
@@ -69,7 +69,7 @@
 -- face = { id }, hair = { id }, accessories = { id, ... }, skin = { Color3 or
 -- "#rrggbb" }, avatar = { userId } }`.
 --
--- Console: npc_create <kind> [count] [roam], npc_list, npc_kill [kind],
+-- Console: npc_create <kind> [count] [roam], npc_list, npc_pads, npc_kill [kind],
 -- npc_clear. ai_disable 1 freezes them; ai_ignoreplayers 1 blinds them.
 
 local Players = game:GetService("Players")
@@ -87,6 +87,7 @@ local NPCLook = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+local JumpPads = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("JumpPads"))
 local HullCollision = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HullCollision"))
 local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
@@ -182,6 +183,8 @@ local DEFAULTS = {
 	bloodColor = nil,     -- a Color3: what its hits throw (ice, oil...); nil: blood
 	agentRadius = 1.8,    -- the width pathfinding plans for
 	jumps = true,         -- false: never jumps -- walks up steps (STEP_UP) and no higher; its routes leave jumps out
+	drops = 0,            -- studs it drops, over a rail or off a ledge, to land by whoever it is after
+	                      -- when that is quicker than its way round; 0: never
 	runAnimAt = nil,      -- studs/s: at this pace or over it plays its run (Sprint) instead of Walk; nil: past sv_maxspeed
 	walkPace = nil,       -- studs/s its Walk is made for (plays at 1 there); nil: sv_maxspeed
 	runPace = nil,        -- studs/s its run (Sprint) is made for; nil: sv_sprintspeed
@@ -1415,10 +1418,19 @@ end
 -- off the floor: the straight walk said no (too big a climb), a route was
 -- asked for to a point in the air, that route "fell short" of it, and the
 -- chaser lurched between the two every time its target hopped.
+-- On a jump pad's flight, where it lands: they are on their way there
+-- while the target is still in the air, not standing under it.
 local function chaseFeet(target)
 	local feet, _, _, grounded = motionOf(target)
+	local other = live[target]
+	local ride = API.Riders[target]
+	if other and other.gliding and other.gliding.curve then return other.gliding.to end
+	if ride then
+		if GameClock.Now() < ride.till then return ride.to end
+		API.Riders[target] = nil
+	end
 	if feet and grounded == false then
-		local hit = workspace:Raycast(feet + Vector3.new(0, 0.5, 0), Vector3.new(0, -14, 0), solid())
+		local hit = workspace:Raycast(feet + Vector3.new(0, 0.5, 0), Vector3.new(0, -60, 0), solid())
 		if hit then feet = hit.Position end
 	end
 	return feet
@@ -1458,20 +1470,56 @@ end
 -- the chest, no big climb or drop, and floor all the way (sampled).
 -- How wide a body is, either side of its middle, for the straight-line
 -- test: a line clear down the middle can still put a shoulder into a corner.
-local HALF_WIDTH = 0.75
+local HALF_WIDTH = 0.95
 
-local function walkable(from, to)
+-- UP AND DOWN A SLOPE: the same asked of ground that is not level, felt out
+-- a couple of studs at a time -- each piece of floor no higher than a step
+-- over the last, nor much under it, and nothing in the way between them,
+-- measured from the ground there (a line held level runs into the slope).
+-- No further than `most` studs: it is several casts a step.
+function API.SlopeClear(from, to, most)
 	local d = flat(to - from)
 	local dist = d.Magnitude
-	if dist < 0.5 then return true end
-	if dist > 90 or math.abs(to.Y - from.Y) > 2.5 then return false end
+	if dist > most or math.abs(to.Y - from.Y) > dist * 0.9 + 1 then return false end
+	local params = solid()
+	local side = dist > 0.1 and Vector3.new(-d.Z, 0, d.X) / dist * HALF_WIDTH * (math.abs(d.X) + math.abs(d.Z)) / dist or Vector3.zero
+	local steps = math.max(math.ceil(dist / 2), 1)
+	local over = STEP_UP + 0.2
+	local at = from
+	for i = 1, steps do
+		local flatAt = from + d * (i / steps)
+		local hit = workspace:Raycast(Vector3.new(flatAt.X, at.Y + over, flatAt.Z), Vector3.new(0, -over - 2.5, 0), params)
+		if not hit or hit.Normal.Y < 0.3 then return false end
+		local nextAt = hit.Position
+		local a, b = at + Vector3.new(0, over, 0), nextAt + Vector3.new(0, over, 0)
+		if workspace:Raycast(a + side, b - a, params) or workspace:Raycast(a - side, b - a, params)
+			or workspace:Raycast(a + Vector3.new(0, 1.8, 0), b - a, params) then
+			return false
+		end
+		at = nextAt
+	end
+	return math.abs(at.Y - to.Y) < 2
+end
+
+local function walkable(from, to)
+	local dist, rise = flat(to - from).Magnitude, math.abs(to.Y - from.Y)
+	if dist < 0.5 then return rise < 4 end   -- (not one on the floor above)
+	if dist > 90 then return false end
+	if rise <= 2.5 and API.LevelClear(from, to) then return true end
+	return rise > 0.5 and API.SlopeClear(from, to, 40)
+end
+
+function API.LevelClear(from, to)
+	local d = flat(to - from)
+	local dist = d.Magnitude
 	local params = solid()
 	local dir = d.Unit * dist
 	for _, lift in ipairs({ 1.0, 2.6 }) do   -- knee and chest, from the feet
 		if workspace:Raycast(Vector3.new(from.X, from.Y + lift, from.Z), dir, params) then return false end
 	end
 	-- And either side, at the hip: past a corner, not through it.
-	local side = Vector3.new(-d.Unit.Z, 0, d.Unit.X) * HALF_WIDTH
+	-- (Its body is square to the world, so it is widest on a diagonal.)
+	local side = Vector3.new(-d.Unit.Z, 0, d.Unit.X) * HALF_WIDTH * (math.abs(d.Unit.X) + math.abs(d.Unit.Z))
 	for _, off in ipairs({ side, -side }) do
 		if workspace:Raycast(Vector3.new(from.X, from.Y + 1.6, from.Z) + off, dir, params) then return false end
 	end
@@ -1609,6 +1657,7 @@ end
 local function travelTo(npc, goal, now)
 	goal = dryGoal(npc, leashed(npc, goal))
 	local from = npc.pos
+	npc.padWant = nil
 
 	-- (Not after a straight walk toward here stalled a moment ago: the test
 	-- said open ground and the hull met something -- a shape it doesn't
@@ -1622,6 +1671,24 @@ local function travelTo(npc, goal, now)
 		directTo(npc, goal)
 		npc.pathReach = { goal = goal, ok = true, at = now }
 		return
+	end
+
+	-- OVER A JUMP PAD (API.Pads, PadRoutes): somewhere there is no walking
+	-- to. It goes for the pad that is first on the way, and is thrown once
+	-- it stands on it (JumpPadServer asks API.WantsPad); from where it lands
+	-- it finds its way again.
+	local who = API.GoalOf(npc, goal)
+	local final = goal
+	local leg = API.Pads:Leg(npc, from, who, goal)
+	if leg then
+		npc.pathReach = { goal = goal, ok = true, at = now }
+		npc.padWant = leg.key
+		goal = leg.top
+		if walkable(from, goal) then
+			npc.goal = goal
+			directTo(npc, goal)
+			return
+		end
 	end
 
 	-- The route it has still goes nearly there and is fresh: keep it.
@@ -1659,9 +1726,34 @@ local function travelTo(npc, goal, now)
 			local wps = path:GetWaypoints()
 			last = wps[#wps] and wps[#wps].Position or nil
 			reached = routeReaches(npc, last, goal)
-			npc.pathReach = { goal = goal, ok = reached, last = last, at = GameClock.Now() }
+			if leg then
+				-- (No way to the pad after all: it is not where it was
+				-- thought to be. Placed afresh, below.)
+				if not reached then API.Pads:Forget(npc) end
+			else
+				npc.pathReach = { goal = goal, ok = reached, last = last, at = GameClock.Now() }
+				if reached then API.Pads:Same(npc, who, goal) end
+			end
 		else
 			npc.pathReach = nil
+		end
+		-- NOT ON FOOT: over a pad, then? (Not said to be out of reach until
+		-- that is known.)
+		if not reached and not npc.padAsking then
+			local short = npc.pathReach
+			npc.pathReach = nil
+			npc.padAsking = true
+			task.spawn(function()
+				local ok2, over = pcall(API.Pads.Reaches, API.Pads, npc, npc.pos, who, final)
+				npc.padAsking = nil
+				if not npc.alive then return end
+				if ok2 and over then
+					npc.pathAt, npc.nextPathAt, npc.nextThink, npc.noPath = 0, 0, 0, nil
+				elseif ok2 and over == false and npc.pathReach == nil and short then
+					short.at = GameClock.Now()
+					npc.pathReach = short
+				end
+			end)
 		end
 		if routed(status) then
 			npc.noPath = nil
@@ -1750,13 +1842,15 @@ local function stepGlide(npc, dt)
 		-- A climb in two legs (API.Vault: up onto a sill, then down).
 		if g.next then
 			local to = g.next
-			npc.gliding = { from = npc.pos, to = to, t = 0, face = g.face,
+			npc.gliding = { from = npc.pos, to = to, t = 0, face = g.face, fall = g.fall,
 				time = g.nextTime or math.max((to - npc.pos).Magnitude / 8, 0.2) }
 			return
 		end
 		npc.gliding = nil
-		npc.grounded = not g.curve
-		if g.curve then
+		npc.grounded = not (g.curve or g.fall)   -- (it falls whatever is left)
+		API.Pads:Forget(npc)   -- (wherever it is now, it did not walk there)
+		if g.curve or g.fall then
+			if g.pad then API.Pads:Landed(npc, g.pad) end
 			-- Landed from a flight: it falls whatever is left, and finds its
 			-- way again from here (the route it had started somewhere else).
 			npc.waypoints, npc.wp = nil, nil
@@ -1770,6 +1864,273 @@ local function stepGlide(npc, dt)
 	end
 end
 
+-- PADS: what others ask, and what the navigator does off the flat ------------
+
+-- THE JUMP PADS, as ways to go (PadRoutes): which parts of the map join up
+-- on foot, and which pad leads from one to another.
+API.PadBody = { def = { agentRadius = 1.5, jumps = false }, hullSize = Vector3.new(2, 5, 2) }
+API.Pads = require(script.Parent:WaitForChild("PadRoutes")).New({
+	now = GameClock.Now,
+	spawn = task.spawn,
+	walk = function(from, to)
+		while pathsInFlight >= PATH_BUDGET do task.wait(0.05) end
+		pathsInFlight += 1
+		local path = newPath(API.PadBody)
+		local ok = pcall(path.ComputeAsync, path, from + Vector3.new(0, 2.5, 0), to)
+		pathsInFlight -= 1
+		if not (ok and routed(path.Status)) then return nil end
+		local wps = path:GetWaypoints()
+		return routeReaches(API.PadBody, wps[#wps] and wps[#wps].Position, to)
+	end,
+	pads = function()
+		local out = {}
+		for _, pad in ipairs(JumpPads.All()) do
+			local land = pad:FindFirstChild("Landing")
+			if land and land:IsA("Attachment") and JumpPads.Allows(pad, "npc") then
+				table.insert(out, { key = pad, top = JumpPads.Top(pad), land = land.WorldPosition, time = JumpPads.Read(pad).time })
+			end
+		end
+		return out
+	end,
+})
+CollectionService:GetInstanceAddedSignal(JumpPads.TAG):Connect(function() API.Pads:Changed() end)
+CollectionService:GetInstanceRemovedSignal(JumpPads.TAG):Connect(function() API.Pads:Changed() end)
+
+-- The ground is not as it was (a game mode's: a door bought, a bridge down).
+-- Worked out again soon after, not when the next one is lost.
+function API.RoutesChanged()
+	API.Pads:Changed()
+	task.delay(1, function() API.Pads:Ready() end)
+end
+
+-- Whose place a goal is, for PadRoutes: its target's (it moves, and the
+-- whole horde is after it), or nil for a plain spot.
+function API.GoalOf(npc, goal)
+	if npc.order or not npc.target then return nil end
+	local feet = chaseFeet(npc.target)
+	return feet and (feet - goal).Magnitude < 8 and npc.target or nil
+end
+
+-- Whether the pad it stands on should throw it: one it is taking, not one it
+-- is only walking over -- else a zombie after you across a yard was thrown
+-- onto the roof.
+function API.WantsPad(npc, pad) return npc.padWant == pad end
+
+-- Where it comes down off a pad: beside the landing, each its own place, so a
+-- crowd thrown together does not land in one body.
+function API.LandingBy(npc, land)
+	local a, r = (npc.id * 2.39996) % (2 * math.pi), 0.8 + (npc.id * 0.618034) % 1 * 1.8
+	local spot = land + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+	local up = Vector3.new(0, 2.5, 0)
+	if workspace:Raycast(land + up, spot - land, solid()) then return land end
+	local floor = workspace:Raycast(spot + up, Vector3.new(0, -4, 0), solid())
+	return floor and math.abs(floor.Position.Y - land.Y) < 1 and spot or land
+end
+
+-- A PLAYER in the air off a pad (JumpPadServer): where they land, and when.
+API.Riders = setmetatable({}, { __mode = "k" })
+function API.Riding(plr, land, seconds)
+	API.Riders[plr] = { to = land, till = GameClock.Now() + seconds + 0.2 }
+end
+
+-- Whether it can get to `spot`, on foot or over the pads (may wait): true,
+-- false, or nil when there is no telling.
+function API.CanReach(model, spot)
+	local npc = live[model]
+	if not (npc and npc.alive) then return nil end
+	local path = newPath(npc)
+	local ok = pcall(path.ComputeAsync, path, routeStart(npc) + Vector3.new(0, 2.5, 0), spot)
+	local wps = ok and routed(path.Status) and path:GetWaypoints() or {}
+	if routeReaches(npc, wps[#wps] and wps[#wps].Position, spot) then return true end
+	return API.Pads:Reaches(npc, npc.pos, nil, spot)
+end
+
+-- Room for its hull with its feet at `at`.
+function API.RoomAt(npc, at)
+	local up = Vector3.new(0, npc.hullSize.Y / 2 + 0.1, 0)
+	return not HullCollision.IsOccupied(at + up, npc.hullSize, solidOverlaps(), 0.05)
+end
+
+-- UP, OVER AND ON: a climb in two legs, as a zombie's over a sill -- to `via`,
+-- then `to`, where it is on its feet, or falls (a ledge). Posed as one when
+-- it is more than a step.
+function API.Clamber(npc, via, to)
+	local rise = via.Y - npc.pos.Y
+	local first = math.max((via - npc.pos).Magnitude / 9, 0.12)
+	npc.gliding = { from = npc.pos, to = via, t = 0, time = first, next = to, fall = true }
+	local across = flat(to - npc.pos)
+	if across.Magnitude > 0.1 then npc.gliding.face = across.Unit end
+	if rise > 1.5 and not npc.crawling and npc.model then
+		npc.climbing = true
+		npc.model:SetAttribute("PoseActLength", first + math.max((to - via).Magnitude / 8, 0.2))
+		npc.model:SetAttribute("PoseActHeight", rise)
+		npc.model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
+		npc.model:SetAttribute("PoseAct", "Climb")
+	end
+end
+
+-- Ground to stand on at `at`, not the top of a rail or a lip.
+function API.Footing(at)
+	local under = 0
+	for _, d in ipairs(NUDGE_DIRS) do
+		if workspace:Raycast(at + d * 0.8 + Vector3.new(0, 0.5, 0), Vector3.new(0, -1.5, 0), solid()) then under += 1 end
+	end
+	return under >= 6
+end
+
+-- ROUND THE CORNER it is caught on, on its way to `to`: the nearest spot to
+-- one side that it can shuffle to and walk on from; nil: nothing is in the
+-- way, or there is no such spot.
+function API.RoundCorner(npc, to)
+	local way = flat(to - npc.pos)
+	if way.Magnitude < 0.3 then return nil end
+	local tall = math.max(npc.hullSize.Y - STEP_UP - 0.2, 0.5)
+	local hull = Vector3.new(npc.hullSize.X - 0.05, tall, npc.hullSize.Z - 0.05)
+	local up = Vector3.new(0, STEP_UP + 0.2 + tall / 2, 0)
+	local function clear(from, by)
+		return workspace:Blockcast(CFrame.new(from + up), hull, by, solid()) == nil
+	end
+	local function on(from)
+		local d = flat(to - from)
+		return clear(from, d.Magnitude > 2.5 and d.Unit * 2.5 or d)
+	end
+	if on(npc.pos) then return nil end
+	local side = Vector3.new(-way.Z, 0, way.X).Unit
+	for _, off in ipairs({ 0.7, 1.3, 2, 3 }) do
+		for _, s in ipairs({ off, -off }) do
+			local spot = npc.pos + side * s
+			if clear(npc.pos, side * s) and on(spot)
+				and workspace:Raycast(spot + Vector3.new(0, 1.5, 0), Vector3.new(0, -4, 0), solid()) then
+				return spot
+			end
+		end
+	end
+	return nil
+end
+
+-- ONTO WHAT IT IS STUCK AGAINST, on its way to `to`: something with a top no
+-- higher than CLIMB over its feet, and room for it there -- or, too thin to
+-- stand on (a rail), over it, where the ground goes on beyond. Never onto an
+-- NPC clip. True when it is climbing.
+API.CLIMB = 4.2
+function API.ClimbOver(npc, to)
+	local way = to and flat(to - npc.pos) or Vector3.zero
+	if not npc.grounded or npc.crawling or npc.swimming or way.Magnitude < 0.3 then return false end
+	way = way.Unit
+	for _, ahead in ipairs({ 0.8, 1.5, 2.2, 3 }) do
+		local spot = npc.pos + way * ahead
+		local hull = Vector3.new(npc.hullSize.X - 0.1, 0.05, npc.hullSize.Z - 0.1)
+		local top = workspace:Blockcast(CFrame.new(spot + Vector3.new(0, API.CLIMB + 0.2, 0)), hull, Vector3.new(0, -API.CLIMB, 0), solid())
+		if top and top.Normal.Y > 0.3 and not CollectionService:HasTag(top.Instance, "NPCClip") then
+			local at = Vector3.new(spot.X, top.Position.Y + 0.05, spot.Z)
+			local up = Vector3.new(npc.pos.X, at.Y, npc.pos.Z)
+			if at.Y - npc.pos.Y > 0.3 and API.RoomAt(npc, at) and API.RoomAt(npc, up) then
+				if API.Footing(at) then
+					API.Clamber(npc, up, at)
+					return true
+				end
+				for _, past in ipairs({ 1.5, 2.2, 3 }) do
+					local over = at + way * past
+					local ground = workspace:Raycast(over + Vector3.new(0, 0.4, 0), Vector3.new(0, at.Y - npc.pos.Y + 0.4 + 2.5, 0) * -1, solid())
+					if ground and ground.Normal.Y > 0.3 and at.Y - ground.Position.Y > 0.5 and API.RoomAt(npc, over)
+						and API.Footing(ground.Position) then
+						API.Clamber(npc, up, over)
+						return true
+					end
+				end
+				return false
+			end
+		end
+	end
+	return false
+end
+
+-- OFF A LEDGE AFTER THEM (def.drops): they are below, and straight on there is
+-- an edge -- a rail along it is climbed over -- with a clear drop to ground
+-- they can be run at from. Only where its way round is a good deal longer.
+-- True while it is on its way to the edge, or over it.
+function API.DropTo(npc, feet, now)
+	if npc.gliding then return true end
+	local most = tonumber(npc.def.drops) or 0
+	local down = npc.pos.Y - feet.Y
+	if most <= 0 or down < 3.5 or down > most or not npc.grounded or npc.crawling or npc.swimming then
+		npc.dropAt = nil
+		return false
+	end
+	if npc.dropAt and flat(npc.dropAt.feet - feet).Magnitude > 6 then npc.dropAt = nil end
+	if now >= (npc.nextDrop or 0) then
+		npc.nextDrop = now + 0.4
+		npc.dropAt = nil
+		local d = flat(feet - npc.pos)
+		local dist = d.Magnitude
+		-- What is left of its way round, as it knows it (none: over a pad, or
+		-- not worked out).
+		local round = math.huge
+		if npc.waypoints and npc.wp and not npc.direct and not npc.padWant then
+			round = 0
+			local at = npc.pos
+			for k = npc.wp, #npc.waypoints do
+				round += (npc.waypoints[k].Position - at).Magnitude
+				at = npc.waypoints[k].Position
+			end
+		end
+		if dist < 1 or dist > 45 or round < (dist + down) * 1.4 + 6 then return false end
+		local way = d.Unit
+		local params = solid()
+		local ground, last, rail = npc.pos.Y, npc.pos, nil
+		for s = 1, math.ceil(dist) do
+			local p = npc.pos + way * s
+			local hit = workspace:Raycast(Vector3.new(p.X, ground + API.CLIMB, p.Z), Vector3.new(0, -API.CLIMB - most - 2, 0), params)
+			if not hit then break end
+			local y = hit.Position.Y
+			if y > ground + STEP_UP then
+				-- A rail: one thin thing it can climb. A wall is the end of it.
+				if y > ground + API.CLIMB - 0.3 or (rail and s - rail.s > 1) then break end
+				rail = { s = s, y = y }
+			elseif y < ground - 3 then
+				-- THE EDGE. Over it, a hull's width clear of the side.
+				local top = (rail and rail.y or ground) + 0.1
+				local out = npc.pos + way * (s + 1.2)
+				local over, land = Vector3.new(out.X, top, out.Z), nil
+				local hull = Vector3.new(npc.hullSize.X, 0.05, npc.hullSize.Z)
+				local floor = workspace:Blockcast(CFrame.new(over), hull, Vector3.new(0, -most - 4, 0), params)
+				if floor and floor.Normal.Y > 0.3 then land = Vector3.new(out.X, floor.Position.Y, out.Z) end
+				if land and land.Y > feet.Y - 2.5 and API.RoomAt(npc, over) and API.Footing(land) and walkable(land, feet) then
+					npc.dropAt = { feet = feet, from = last, via = Vector3.new(last.X, top, last.Z), over = over }
+				end
+				break
+			else
+				ground, last = y, Vector3.new(p.X, y, p.Z)
+				-- (Room to stand short of the rail, not in it.)
+				if rail then rail = nil end
+			end
+		end
+		-- The last spot its whole body fits, back from the rail.
+		local drop = npc.dropAt
+		if drop then
+			for _ = 1, 3 do
+				if API.RoomAt(npc, drop.from) then break end
+				drop.from -= way * 0.6
+			end
+			drop.via = Vector3.new(drop.from.X, drop.via.Y, drop.from.Z)
+			if not API.RoomAt(npc, drop.via) or not walkable(npc.pos, drop.from) then npc.dropAt = nil end
+		end
+	end
+	local drop = npc.dropAt
+	if not drop then return false end
+	npc.pathReach = { goal = feet, ok = true, at = now }
+	if flat(drop.from - npc.pos).Magnitude < 1.8 then
+		npc.dropAt = nil
+		stop(npc)
+		API.Clamber(npc, Vector3.new(npc.pos.X, drop.via.Y, npc.pos.Z), drop.over)
+		return true
+	end
+	npc.goal = drop.from
+	directTo(npc, drop.from)
+	return true
+end
+-- (end of PADS) --------------------------------------------------------------
+
 local function followPath(npc, now)
 	local wps = npc.waypoints
 	if not wps or not npc.wp then return end
@@ -1780,22 +2141,6 @@ local function followPath(npc, now)
 	while wp and flat(wp.Position - feet).Magnitude < 1.5 and math.abs(wp.Position.Y - feet.Y) < 3.5 do
 		-- A LINK starts here: jump it, or climb along it to its far end.
 		if wp.Label and wp.Action == Enum.PathWaypointAction.Custom and wps[npc.wp + 1] then
-			-- A JUMP PAD (JumpPadServer's link; JumpPads.LINK): stand on it until it throws
-			-- -- the pad does the rest (API.Fly), and it finds its way again
-			-- from where it lands. Never thrown (resting for long, turned
-			-- off): a fresh route after 12 seconds.
-			if wp.Label == "JumpPad" then
-				if npc.padWp ~= wp then npc.padWp, npc.padSince = wp, now end
-				npc.moveTo = wp.Position
-				npc.stuckSince = nil
-				if now - npc.padSince > 12 then
-					npc.padWp = nil
-					clearPath(npc)
-					npc.pathAt = 0
-					npc.nextThink = 0
-				end
-				return
-			end
 			npc.wp += 1
 			if wp.Label == "Jump" then
 				npc.jump = true
@@ -1857,12 +2202,34 @@ local function followPath(npc, now)
 		if npc.laneAt then npc.moveTo = npc.laneAt end
 	end
 
+	-- CAUGHT ON A CORNER: not a stud further in half a second, with the side
+	-- of a wall or a crate in the way. Along it until that is clear.
+	if not npc.heldAt or flat(npc.heldAt - feet).Magnitude > 1 then
+		npc.heldAt, npc.heldSince = feet, now
+	elseif now - npc.heldSince > 0.5 and npc.grounded then
+		npc.heldSince = now
+		local spot = API.RoundCorner(npc, npc.moveTo)
+		npc.sidle = spot and { at = spot, till = now + 0.6 } or nil
+	end
+	if npc.sidle then
+		if now < npc.sidle.till and flat(npc.sidle.at - feet).Magnitude > 0.3 then
+			npc.moveTo = npc.sidle.at
+		else
+			npc.sidle = nil
+		end
+	end
+
 	-- STUCK: meant to be moving and is not. A hop; then a fresh route; then
 	-- a step to one side and another route.
 	if npc.vel.Magnitude < 0.6 and npc.grounded then
 		npc.stuckSince = npc.stuckSince or now
 		local stuck = now - npc.stuckSince
-		if stuck > 0.8 and not npc.stuckHop then
+		if stuck > 0.4 and not npc.stuckClimb then
+			-- Against something it could step over if it were a little lower
+			-- (the side of a ramp, a crate, a low wall): up onto it.
+			npc.stuckClimb = true
+			if API.ClimbOver(npc, npc.moveTo) then return end
+		elseif stuck > 0.8 and not npc.stuckHop then
 			npc.stuckHop = true
 			npc.jump = true
 		elseif stuck > 1.2 and npc.direct and not npc.stuckRepath then
@@ -1880,13 +2247,13 @@ local function followPath(npc, now)
 			npc.pathAt, npc.nextPathAt = 0, 0
 			npc.direct = false
 		elseif stuck > 2.6 then
-			npc.stuckSince, npc.stuckHop, npc.stuckRepath = nil, nil, nil
+			npc.stuckSince, npc.stuckHop, npc.stuckRepath, npc.stuckClimb = nil, nil, nil, nil
 			local right = yawCF(npc.yaw).RightVector
 			directTo(npc, npc.pos + right * (math.random() < 0.5 and -1 or 1) * 4)
 			npc.pathAt, npc.nextPathAt = 0, 0
 		end
 	else
-		npc.stuckSince, npc.stuckHop, npc.stuckRepath = nil, nil, nil
+		npc.stuckSince, npc.stuckHop, npc.stuckRepath, npc.stuckClimb = nil, nil, nil, nil
 	end
 end
 
@@ -2076,9 +2443,15 @@ end
 
 -- Where a melee NPC heads when close: its own place round the target, so a
 -- crowd surrounds rather than queues.
+-- (On the ground there, up or down a slope; past a wall or a ledge there is
+-- no place to stand, and it goes straight for them.)
 local function slotAround(npc, feet)
 	local a = (npc.id * 2.39996) % (2 * math.pi)   -- golden angle: spread evenly
-	return feet + Vector3.new(math.cos(a), 0, math.sin(a)) * 2.2
+	local off = Vector3.new(math.cos(a), 0, math.sin(a)) * 2.2
+	local up = Vector3.new(0, STEP_UP + 0.2, 0)
+	if workspace:Raycast(feet + up, off, solid()) then return feet end
+	local ground = workspace:Raycast(feet + off + up, Vector3.new(0, -STEP_UP - 2.2, 0), solid())
+	return ground and ground.Position or feet
 end
 
 --=====================================================================
@@ -2250,6 +2623,12 @@ local function testReach(npc, feet, onResult)
 			last = wps[#wps] and wps[#wps].Position or nil
 			reached = routeReaches(npc, last, feet)
 		end
+		if reached == false then
+			-- (Or over a jump pad.)
+			local ok2, over = pcall(API.Pads.Reaches, API.Pads, npc, npc.pos, npc.target, feet)
+			if not npc.alive then return end
+			if ok2 and over ~= false then reached = over end
+		end
 		onResult(reached, last)
 	end)
 end
@@ -2383,7 +2762,7 @@ local function think(npc, now, dt)
 	-- few seconds it asks again whether they can be reached.
 	if not npc.stats and npc.target and targetAlive(npc.target)
 		and (npc.state == "chase" or npc.state == "search") then
-		local feet = motionOf(npc.target)
+		local feet = chaseFeet(npc.target)
 		local st = npc.stranded
 		if st and st.target ~= npc.target then
 			st = nil
@@ -2411,6 +2790,8 @@ local function think(npc, now, dt)
 		end
 		if st and feet then
 			npc.state = "stranded"
+			-- (Straight below it: over the edge, then.)
+			if API.DropTo(npc, feet, now) then npc.stranded, npc.state = nil, "chase" end
 			-- They came down, a door opened: back to the chase.
 			if now >= st.nextCheck then
 				st.nextCheck = now + 3
@@ -2525,7 +2906,7 @@ local function think(npc, now, dt)
 		-- straight at you (ai:Tune's slotRange, 12 studs by default).
 		local slotRange = npc.tune and tonumber(npc.tune.slotRange) or 12
 		if not npc.stats and (feet - npc.pos).Magnitude < slotRange then feet = slotAround(npc, feet) end
-		travelTo(npc, feet, now)
+		if not API.DropTo(npc, feet, now) then travelTo(npc, feet, now) end
 	elseif npc.state == "stranded" then
 		local st = npc.stranded
 		local feet = motionOf(npc.target) or npc.pos
@@ -3523,15 +3904,16 @@ end
 -- FLOWN (a jump pad: JumpPadServer): carried along a curve -- from where it
 -- stands, bent by c1 and c2 (GlacierModules/JumpPads), to `to` -- over
 -- `seconds`, its feet on the curve. It lands, falls the rest, and finds its
--- way again. Not one down, dead or mid-climb.
-function API.Fly(model, c1, c2, to, seconds)
+-- way again (`pad`: the pad that threw it, so it knows where it is). Not one
+-- down, dead or mid-climb.
+function API.Fly(model, c1, c2, to, seconds, pad)
 	local npc = live[model]
 	if not (npc and npc.alive) or npc.downed or npc.gliding then return false end
 	if typeof(c1) ~= "Vector3" or typeof(c2) ~= "Vector3" or typeof(to) ~= "Vector3" then return false end
 	npc.moveTo = nil
 	npc.flung = nil
-	npc.padWp = nil
-	npc.gliding = { from = npc.pos, c1 = c1, c2 = c2, to = to, t = 0, curve = true,
+	npc.padWant = nil
+	npc.gliding = { from = npc.pos, c1 = c1, c2 = c2, to = to, t = 0, curve = true, pad = pad,
 		time = math.max(tonumber(seconds) or 1.2, 0.2) }
 	local across = Vector3.new(to.X - npc.pos.X, 0, to.Z - npc.pos.Z)
 	if across.Magnitude > 0.5 then npc.gliding.face = across.Unit end
@@ -3936,6 +4318,28 @@ Config.Command("npc_create", {
 		end
 		reply(ctx, ("spawned %d %s"):format(made, name))
 		return true
+	end,
+})
+
+Config.Command("npc_pads", {
+	args = {},
+	help = "the jump pads as NPCs' routes know them: which parts of the map each one joins",
+	run = function(ctx)
+		local r = API.Pads
+		if not r:Ready() then
+			reply(ctx, "being worked out: ask again in a few seconds")
+			return
+		end
+		reply(ctx, ("%d pads that throw NPCs, joining %d parts of the map (one part: they all think it can be walked)"):format(#r.legs, #r.isles))
+		for _, leg in ipairs(r.legs) do
+			reply(ctx, ("  %s: part %d to part %d"):format(leg.key.Name, leg.from, leg.to))
+		end
+		for _, npc in ipairs(API.List()) do
+			if npc.padWant or r.on[npc] then
+				reply(ctx, ("  #%d %s  %s  in part %s%s"):format(npc.id, npc.name, npc.state, tostring(r.on[npc] or "?"),
+					npc.padWant and ("  taking " .. npc.padWant.Name) or ""))
+			end
+		end
 	end,
 })
 

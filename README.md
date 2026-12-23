@@ -643,9 +643,10 @@ studs over the higher end.
 A player is thrown from their own screen (`Player/JumpPadRide`, in
 `Player/Physics`); an NPC by the server (`JumpPadServer`, the NPC
 server's `API.Fly`), landing and finding its way from there. **NPCs plan
-routes over pads**: each one that throws NPCs gets a one-way PathfindingLink
-to its Landing, so they walk onto it, wait to be thrown and carry on, and
-somewhere only a pad reaches is somewhere they can follow you. The server
+routes over pads** (docs/NPC.md, Jump pads), over several if that's the way:
+they walk onto one, are thrown and carry on, and somewhere only a pad reaches
+is somewhere they can follow you. One that's just walking across a pad isn't
+thrown, unless the pad is for `NPCs` alone. The server
 runs each pad's state (`JumpPadState`: ready, charging, active, resting,
 until `JumpPadUntil`).
 

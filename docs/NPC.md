@@ -25,6 +25,7 @@ local model, npc = Glacier.SpawnNPC("soldier", cframeAtFeet, { roam = 50 })
 | --- | --- |
 | `npc_create <kind> [count] [roam]` | spawn in front of you; `roam` overrides how far they patrol (cheat) |
 | `npc_list` | the kinds, and every one alive with its state and target |
+| `npc_pads` | the jump pads as NPCs' routes know them, and who is taking which |
 | `npc_kill [kind]` | kill every NPC, or every one of a kind (cheat) |
 | `npc_clear` | remove every NPC, living or dead (cheat) |
 | `ai_disable 1` | freeze every NPC (cheat) |
@@ -441,13 +442,26 @@ target it searches where they were last seen for `memory` seconds.
   it cuts corners like a person instead of touching every point.
 - **Re-routing.** When something moves into the route (`Path.Blocked`), or the
   target has moved far from the route's end, it routes again.
-- **Links.** A PathfindingLink labelled `Jump` is jumped. One labelled
-  `JumpPad` is a jump pad's (the server makes them, README's Jump pads): it
-  stands on the pad until it is thrown, then goes on from where it lands.
-  Passing by, it walks round a pad rather than over it. Any other label (a
+- **Links.** A PathfindingLink labelled `Jump` is jumped. Any other label (a
   ladder, a vault, a drop) is climbed or glided along to its far end. Place
-  them in a map to teach NPCs a shortcut.
-- **Unsticking**, in stages: a hop, then a fresh route, then a step aside.
+  them in a map to teach NPCs a shortcut, a short one: Roblox doesn't seem to
+  use a link whose ends are far apart.
+- **Jump pads** (README's; `Glacier1/PadRoutes`). The server works out which
+  parts of the map can be walked between and which pads lead from one to
+  another, again whenever a door opens, so an NPC after you over the pads
+  takes the quickest chain of them. It stands on the pad, is thrown, and goes
+  on from where it lands. One that is only walking across a pad isn't thrown
+  (`Who = NPCs` throws every one). While you're in the air off a pad they head
+  for where you will land. A script that opens or shuts a way calls
+  `Registry.NPC.RoutesChanged()`. `npc_pads` lists what it worked out.
+- **Slopes** are walked straight up or down when nothing is in the way, not
+  only along a route.
+- **Drops** (`drops`). After somebody below, over a ledge or a rail and down,
+  when that is a good deal shorter than the way round and the ground there is
+  clear.
+- **Unsticking**, in stages: along the wall it caught a corner of, up onto
+  something low (4 studs) or over a rail, a hop, then a fresh route, then a
+  step aside.
 - **Crowds.** NPCs pass through each other the way players do, and route
   through players' stale server-side hulls. Melee NPCs close on their own
   spot round the target, so a horde surrounds you rather than queueing.
@@ -846,6 +860,7 @@ All optional.
 | `rig` | the players' body | a body model of its own: a name in `ServerStorage.NPCRigs` (a pack's `NPCs/Rigs`), or a Model. R6-shaped, or any shape with `BodyShape = "Free"` on it (A body of its own, above); `look` is not put on it |
 | `swims` | true | swims in deep water (afloat, head out, `sv_swimspeed` of its pace; climbs out at banks); false: keeps out of water |
 | `jumps` | true | false: never jumps; walks up steps (2.2 studs) and no higher, and its routes leave out jumps and jump links |
+| `drops` | 0 | studs it will drop off a ledge, over a rail if there is one, after somebody below it; 0: never (zombies: 30) |
 | `runAnimAt` | past `sv_maxspeed` | studs a second at which it plays its run (`Sprint`) instead of `Walk` (a zombie runner: 11) |
 | `walkPace`, `runPace` | `sv_maxspeed`, `sv_sprintspeed` | studs a second its `Walk` and run are made for: each plays at 1 there |
 | `animations.IdleConfused` | Idle | looped: standing lost (below) |

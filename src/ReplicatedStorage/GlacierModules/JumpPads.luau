@@ -32,10 +32,10 @@
 -- Children named JumpPadFX (a ParticleEmitter, Beam, light, Sound) are
 -- switched on while it charges and while it is live.
 --
--- NPCs PLAN ROUTES OVER IT: the server gives a pad that throws NPCs a
--- PathfindingLink from its top to its Landing, labelled JumpPads.LINK, so
--- somewhere only a pad reaches is somewhere they can go -- they walk onto
--- the pad, wait to be thrown, and carry on from where they land.
+-- NPCs PLAN ROUTES OVER IT (Glacier1/PadRoutes): somewhere only a pad
+-- reaches is somewhere they can go -- over several, if that is the way.
+-- They walk onto the pad, are thrown, and carry on from where they land.
+-- One only walking across it is not thrown (Who "NPCs" throws every one).
 --
 -- The server publishes JumpPadState on the pad: "ready" (an at-once pad,
 -- or a charge pad waiting for someone), "charging", "active", "resting";
@@ -46,7 +46,6 @@ local JumpPads = {}
 
 JumpPads.TAG = "JumpPad"
 JumpPads.FX = "JumpPadFX"
-JumpPads.LINK = "JumpPad"   -- its PathfindingLink's label (NPCServer)
 
 -- Someone this far over the top of the pad is on it (their feet).
 JumpPads.ABOVE = 3.5
