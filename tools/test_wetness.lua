@@ -142,8 +142,9 @@ stubs.LivePictures = {
 	Gathering = function(_, _, steps) return { steps = steps, clear = 1 } end,
 	Growing = function(_, _, steps, seeds) return { steps = steps, clear = 2, seeds = seeds } end,
 	Empty = function(_, _, was) local p = was or {} p.at, p.out = {}, { 0, 0 } return p end,
-	New = function() made = made + 1 return { Destroy = function() end } end,
-	Put = function(t, image) t.ColorMapContent = image return true end,
+	New = function(size) if size > 100 then made = made + 1 end return {} end,
+	Drop = function(image) image.gone = true end,
+	Put = function(t, image) assert(not image.gone, "a picture let go was put on again") t.ColorMapContent = image return true end,
 	Lay = function(coats, p, k, step)
 		if not coats[k] then return false end
 		local was = p.at[k] or 0
@@ -353,13 +354,14 @@ for _, mode in ipairs({ "plain", "live" }) do
 	check(set == 0 and count(part, "GlacierWet") == 6, mode .. ": nor while it dries")
 	run(15)
 	check(count(q, "GlacierWet") == 0 and part.Reflectance == 0, mode .. ": and off when it has")
-	-- The next to come out in the rain wears a picture already made.
+	-- The next to come out in the rain has a new one: Roblox may show one that has
+	-- been taken off blank for good.
 	for _, m in ipairs(npcs:GetChildren()) do m:Destroy() end
 	run(0.3)
 	dry = false
 	body(vec(3, 5, 0))
 	run(10)
-	if live then check(made == 5, "a picture is used again (" .. made .. ")") end
+	if live then check(made == 6, "a new picture, not one taken off (" .. made .. ")") end
 end
 
 -- FROZEN ------------------------------------------------------------------------

@@ -8,9 +8,12 @@
 --   * A PICTURE that moves is one live picture for each camo (LivePictures),
 --     put once on every texture that camo put on a gun. Then only the picture
 --     is drawn again, cl_camo_rate times a second: no gun is touched, so a gun
---     of a thousand triangles or a hundred thousand costs the same, and ten
---     guns the same as one. (They take turns, one a frame: four camos in view
---     at 60 frames a second move 15 times a second each.)
+--     of a thousand triangles or a hundred thousand costs the same. (They take
+--     turns, one a frame, your own gun's every other one.)
+--   * A SHEET is one of those pictures as it is put on. Guns share one until it
+--     has come off something -- a gun put away, a menu's preview shut, somebody
+--     dead. From then on Roblox may show it blank for good (LivePictures), so
+--     the next gun gets a new sheet with the same on it.
 --   * ONE THE GAME PAINTS ITSELF (`drawn`: GlacierModules.CamoArt; `streaks`:
 --     CamoStreaks), still or moving: also a live picture. One for all of a
 --     camo's colours: the colour is each texture's tint. It is there even with
@@ -44,6 +47,7 @@ local CUT = "*"             -- ends the key of a cut one
 local SIZE = 128            -- pixels a side of a live picture
 local FINE = 256            -- of one of streaks
 local MOST_FRAMES = 32      -- of a flipbook
+local MOST_SHEETS = 6       -- of one camo at once, but for the gun in your hands
 local RANGE = 120           -- studs: a camo no nearer than this is not drawn on
 local TINY = 0.2            -- studs: a part no bigger a side keeps its colour still
 local LOOK_EVERY = 0.25     -- seconds between looks for who can be seen
@@ -92,9 +96,12 @@ end
 -- THE LIVE PICTURES
 --=====================================================================
 
-local pictures = {}        -- [camo name, or its family's] = { def, state, image, frames or art, drawnAt, seen }
+local pictures = {}        -- [camo name, or its family's] = { def, state, sheets, frames or art, pixels, drawnAt }
 local textures = {}        -- [Texture, or a part worn by its UVs] = its camo's name
 local keys = {}            -- [the same] = its picture's, in `pictures`
+local sheetOn = {}         -- [the same] = the sheet it wears: { image, on = how many wear it, off, written, seen, mine }
+local guns = {}            -- [model] = { part (one to look at), sheets = { [sheet] = true }, idle }
+local lookAt = 0
 local wire
 
 local function pictureOf(def)
@@ -124,13 +131,22 @@ local function wireAll(key)
 	end
 end
 
+-- Another sheet of a picture, clear; nil when there can't be one.
+local function newSheet(p)
+	local image = Live.New(p.size)
+	if not image then return nil end
+	local s = { image = image, on = 0 }
+	table.insert(p.sheets, s)
+	return s
+end
+
 -- A camo's, being made ready the first time it is asked for.
 local function pictureFor(name, key)
 	local p = pictures[key]
 	if p then return p end
 	local c = Gunsmith.Camo(name)
 	local def = c and c.def
-	p = { state = "still", drawnAt = 0, frames = {}, def = def, size = SIZE }
+	p = { state = "still", drawnAt = 0, frames = {}, sheets = {}, def = def, size = SIZE }
 	pictures[key] = p
 	if Gunsmith.Drawn(def) then
 		local streaks = type(def.streaks) == "table"
@@ -148,9 +164,8 @@ local function pictureFor(name, key)
 		p.moves = streaks or Art.Moves(def.drawn)
 		p.gap = streaks and 0 or 1 / Art.Rate(def.drawn)
 		p.light = streaks and Streaks.Light or Art.Light
-		p.image = Live.New(p.size)
-		p.state = p.image and "loading" or "failed"
-		if p.image then
+		p.state = newSheet(p) and "loading" or "failed"
+		if p.state == "loading" then
 			task.spawn(function()
 				p.art = streaks and Streaks.New(tonumber(def.streaks.seed) or 1, p.size, Live.Breather(), cut)
 					or Art.New(def.drawn, p.size, Live.Breather(), nil, cut)
@@ -173,24 +188,83 @@ local function pictureFor(name, key)
 			for k = 1, most do
 				if not p.frames[k] then p.state = "failed" return end
 			end
-			p.image = Live.New(SIZE)
-			p.state = p.image and "ready" or "failed"
+			p.state = newSheet(p) and "ready" or "failed"
 			wireAll(key)
 		end)
 	end
 	return p
 end
 
-local function draw(p, now, atOnce)
+-- Its pixels as they are now. Whether they changed.
+local function paint(p, now)
 	p.drawnAt = now
-	local put = atOnce and Live.Write or Live.Draw
 	if p.art then
 		local changed = p.light(p.art, p.moves and motion() > 0 and now or nil)
-		if changed or atOnce then put(p.image, p.size, p.art.out) end
-		return
+		p.pixels = p.art.out
+		return changed
 	end
 	local v = CamoMotion.At(p.def, now)
-	put(p.image, p.size, Live.Slide(p.frames[v.frame], v.u, v.v, v.tint, v.strong))
+	p.pixels = Live.Slide(p.frames[v.frame], v.u, v.v, v.tint, v.strong)
+	return true
+end
+
+-- Onto every sheet of it that can be seen (`all`: on every one).
+local function draw(p, now, all)
+	if not paint(p, now) then return end
+	for _, s in ipairs(p.sheets) do
+		if s.written and (all or s.seen) then Live.Draw(s.image, p.size, p.pixels, s.mine) end
+	end
+end
+
+-- Whether what is drawn waits its turn still: your own gun's, or without it
+-- anybody's.
+local function busy(p)
+	local any, mine = false, nil
+	for _, s in ipairs(p.sheets) do
+		if s.seen then
+			local waits = Live.Waiting(s.image)
+			any = any or waits
+			if s.mine then mine = mine or waits end
+		end
+	end
+	if mine ~= nil then return mine end
+	return any
+end
+
+-- The sheet for one more to wear, drawn: one that has never come off anything,
+-- or a new one. `own`: for the gun in your hands. nil: there can't be any more,
+-- and none is worn.
+local function sheetFor(p, own)
+	local s = nil
+	for _, x in ipairs(p.sheets) do
+		if not x.off then s = x end
+	end
+	if not s and (own or #p.sheets < MOST_SHEETS) then s = newSheet(p) end
+	if not s then
+		-- The last still on something: likeliest to show.
+		for _, x in ipairs(p.sheets) do
+			if x.on > 0 then s = x end
+		end
+	end
+	if s and not s.written then
+		if not p.pixels then paint(p, os.clock()) end
+		Live.Write(s.image, p.size, p.pixels)
+		s.written = true
+	end
+	return s
+end
+
+-- A texture that has lost its live picture, or is gone itself.
+local function letGo(inst)
+	local s = sheetOn[inst]
+	if not s then return end
+	sheetOn[inst] = nil
+	s.on, s.off = s.on - 1, true
+	if s.on > 0 then return end
+	local p = pictures[keys[inst]]
+	local at = p and table.find(p.sheets, s)
+	if at then table.remove(p.sheets, at) end
+	Live.Drop(s.image)
 end
 
 -- What a texture hangs on, and the mesh that wears a part's picture.
@@ -199,7 +273,14 @@ local function wornBy(inst)
 	return inst.Parent, inst
 end
 
+-- Somewhere it can be seen: the world, a menu. (Not the model guns are copied
+-- from: its sheet would be on every copy before that has one of its own.)
+local function placed(inst)
+	return inst:IsDescendantOf(Workspace) or inst:FindFirstAncestorWhichIsA("LayerCollector") ~= nil
+end
+
 local function wanted(inst)
+	if not placed(inst) then return false end
 	-- (Without it one the game paints has no picture at all.)
 	local c = Gunsmith.Camo(textures[inst])
 	if c and Gunsmith.Drawn(c.def) then return true end
@@ -231,16 +312,34 @@ local function lightUp(part, def)
 	end)
 end
 
+-- A copy of a gun already lit up, with no picture of its own on it yet: dark
+-- until it has.
+local function dim(part, def)
+	if unlit[part] ~= nil or not part:GetAttribute(GLOW) then return end
+	part:SetAttribute(GLOW, nil)
+	part.Color = Gunsmith.Colour(def.partColor, Color3.new(0.04, 0.04, 0.05))
+	part.Material = type(def.material) == "string" and Enum.Material[def.material] or Enum.Material.SmoothPlastic
+end
+
 -- The live picture onto it, once.
 function wire(inst)
 	if inst:GetAttribute(LIVE) or not wanted(inst) then return end
 	local name = textures[inst]
 	local p = pictureFor(name, keys[inst])
-	if p.state ~= "ready" then return end
+	-- (Ready at once: it has been put on already, by wireAll.)
+	if p.state ~= "ready" or sheetOn[inst] then return end
 	local part, on = wornBy(inst)
 	if not on then return end
-	if p.drawnAt == 0 then draw(p, os.clock(), true) end
-	if not Live.Put(on, p.image) then return end
+	local cam = Workspace.CurrentCamera
+	local s = sheetFor(p, cam ~= nil and part:IsDescendantOf(cam))
+	if not (s and Live.Put(on, s.image)) then return end
+	sheetOn[inst] = s
+	s.on = s.on + 1
+	local g = guns[part.Parent]
+	if g then
+		if not s.seen then lookAt = 0 end    -- (moving from the next frame on)
+		g.sheets[s] = true
+	end
 	inst:SetAttribute(LIVE, true)
 	if p.cut then
 		on.Color3 = WHITE       -- its colour is the part's
@@ -249,7 +348,7 @@ function wire(inst)
 	elseif p.art then
 		-- Its colour is the texture's own. Brightest where it glows, so without the
 		-- uploaded one it is its own glow map.
-		if on:IsA("Texture") and p.def.glow and not pictureOf(p.def) then Live.Put(on, p.image, "EmissiveMaskContent") end
+		if on:IsA("Texture") and p.def.glow and not pictureOf(p.def) then Live.Put(on, s.image, "EmissiveMaskContent") end
 	elseif on:IsA("Texture") then
 		on.Color3 = WHITE       -- the picture has the tint
 	elseif on:IsA("SpecialMesh") then
@@ -261,6 +360,7 @@ end
 local function unwire(inst)
 	if not inst:GetAttribute(LIVE) then return end
 	inst:SetAttribute(LIVE, nil)
+	letGo(inst)
 	local c = Gunsmith.Camo(textures[inst])
 	local _, on = wornBy(inst)
 	if not (c and on) then return end
@@ -283,8 +383,7 @@ end
 --=====================================================================
 
 local parts = {}           -- [part whose own colour turns] = { own, tiny, turned }
-local guns = {}            -- [model] = { part (one to look at), camos = { [name] = true } }
-local started, lookAt, wasMotion = false, 0, nil
+local started, wasMotion = false, nil
 
 local function added(inst)
 	local name = inst:GetAttribute("Camo")
@@ -300,17 +399,24 @@ local function added(inst)
 	textures[inst] = name
 	local c = Gunsmith.Camo(name)
 	keys[inst] = keyOf(name) .. (cutOn(inst, c and c.def) and CUT or "")
-	inst:SetAttribute(LIVE, nil)   -- (a copy of a gun that had one: put on again)
+	inst:SetAttribute(LIVE, nil)   -- (a copy of a gun that had one: a sheet of its own)
 	local part = wornBy(inst)
+	if part and c then dim(part, c.def) end
 	local gun = part and part.Parent
 	if gun then
-		guns[gun] = guns[gun] or { part = part, camos = {} }
-		guns[gun].camos[keys[inst]] = true
+		local g = guns[gun] or { part = part, sheets = {} }
+		guns[gun] = g
+		if not placed(inst) then
+			-- Put where it can be seen later on (look).
+			g.idle = g.idle or {}
+			table.insert(g.idle, inst)
+		end
 	end
 	wire(inst)
 end
 
 local function removed(inst)
+	letGo(inst)
 	textures[inst], keys[inst] = nil, nil
 	parts[inst] = nil
 	-- A camo taken off a part that stays: no light under it.
@@ -345,22 +451,39 @@ local function shown(part, cam, eye)
 end
 
 local function look(now, cam)
-	lookAt = now + LOOK_EVERY
 	local eye = cam.CFrame.Position
-	for _, p in pairs(pictures) do p.seen = false end
+	for _, p in pairs(pictures) do
+		for _, s in ipairs(p.sheets) do s.seen, s.mine = false, false end
+	end
 	for gun, g in pairs(guns) do
 		if not (gun:IsDescendantOf(game) and g.part.Parent) then
 			guns[gun] = nil
-		elseif shown(g.part, cam, eye) then
-			for name in pairs(g.camos) do
-				if pictures[name] then pictures[name].seen = true end
+		else
+			if g.idle and placed(g.part) then
+				local list = g.idle
+				g.idle = nil
+				for _, inst in ipairs(list) do
+					if textures[inst] then wire(inst) end
+				end
+			end
+			if shown(g.part, cam, eye) then
+				local mine = g.part:IsDescendantOf(cam)
+				for s in pairs(g.sheets) do s.seen, s.mine = true, s.mine or mine end
 			end
 		end
 	end
+	lookAt = now + LOOK_EVERY
 	for part, info in pairs(parts) do
 		info.shown = not info.tiny and part.Transparency < 0.99 and shown(part, cam, eye)
 		info.own = info.shown and part:IsDescendantOf(cam)
 	end
+end
+
+local function inView(p)
+	for _, s in ipairs(p.sheets) do
+		if s.seen then return true end
+	end
+	return false
 end
 
 -- Every frame.
@@ -374,7 +497,7 @@ function CamoMotion.Update()
 		end
 		-- What the game paints stays, still.
 		for _, p in pairs(pictures) do
-			if how <= 0 and p.art and p.drawnAt > 0 then draw(p, os.clock()) end
+			if how <= 0 and p.art and p.drawnAt > 0 then draw(p, os.clock(), true) end
 		end
 		lookAt = 0
 	end
@@ -384,7 +507,7 @@ function CamoMotion.Update()
 	if now >= lookAt then look(now, cam) end
 	local gap = 1 / rate()
 	for _, p in pairs(pictures) do
-		if p.seen and p.state == "ready" and (p.moves or not p.art) and now - p.drawnAt >= math.max(gap, p.gap or 0) - 0.002 and not Live.Waiting(p.image) then draw(p, now) end
+		if p.state == "ready" and (p.moves or not p.art) and now - p.drawnAt >= math.max(gap, p.gap or 0) - 0.002 and inView(p) and not busy(p) then draw(p, now) end
 	end
 	-- Colours round the rainbow: your own gun's as often, others' a third.
 	local memo = {}
@@ -411,7 +534,8 @@ function CamoMotion.Info()
 	local lines = { ("camos: %s, %d a second"):format(({ [0] = "still", "your gun only", "everyone's" })[motion()] or "everyone's", rate()) }
 	for name, p in pairs(pictures) do
 		if p.state ~= "still" then
-			table.insert(lines, ("  %s: %s%s"):format((string.gsub(name, "%*$", ", glowing")), p.state, p.state == "ready" and (p.art and not p.moves and ", still" or p.seen and ", moving" or ", not in view") or ""))
+			table.insert(lines, ("  %s: %s%s"):format((string.gsub(name, "%*$", ", glowing")), p.state, p.state == "ready" and (p.art and not p.moves and ", still" or inView(p) and ", moving" or ", not in view")
+				.. (#p.sheets > 1 and (", %d pictures of it"):format(#p.sheets) or "") or ""))
 		end
 	end
 	if Live.Why() then

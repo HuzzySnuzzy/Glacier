@@ -76,6 +76,8 @@ local BEADS_KEEP = 34      -- studs: one that has them keeps them to here
 local BEADS_MOST = 5       -- bodies, that get beads
 local BEAD_PARTS = { mine = 16, other = 8 }   -- the biggest parts of each that do
 local BEAD_SIZE = 256      -- pixels a side of a live picture of beads
+local TEST_SIZE = 8        -- of one that only finds out whether a Texture will have one
+local SPARE_MOST = 8       -- of what they are drawn in, kept to be used again
 local BEAD_STEPS = 40      -- steps from the first drop, or crystal, to all of them
 local PLAIN_ON, PLAIN_OFF = 0.35, 0.15   -- how wet, for beads that can't gather
 local SHINE_STEPS = 5      -- steps from dry to the full sheen
@@ -385,7 +387,8 @@ local coats = { false, false }         -- each as LivePictures has it, once read
 local asked = {}                       -- [k] = nil: not asked for; "waiting"; "ready"; "none"
 local noLive = false                   -- this Roblox will not have one on a Texture
 local solid = 0.6                      -- how solid the beads are (cl_weather_wet)
-local spare = {}                       -- pictures nobody wears
+local tried = false                    -- (whether it will has been found out)
+local spare = {}                       -- what pictures were drawn in, their image gone (LivePictures: never put on twice)
 
 -- Asked for the first time one is wanted. Whether it can be drawn now.
 local function ready(k)
@@ -425,20 +428,16 @@ end
 
 local function newPicture(much)
 	local clear = (coats[FROST] or coats[WET]).clear
-	local p = table.remove(spare)
-	if not p then
-		local image = Live.New(BEAD_SIZE)
-		if not image then return nil end
-		if not Live.Put(Instance.new("Texture"), image) then
-			noLive = true
-			image:Destroy()
-			return nil
-		end
-		p = Live.Empty(BEAD_SIZE, clear)
-		p.image = image
-	else
-		Live.Empty(BEAD_SIZE, clear, p)
+	if not tried then
+		local test = Live.New(TEST_SIZE)
+		if not test then return nil end
+		noLive, tried = not Live.Put(Instance.new("Texture"), test), true
+		Live.Drop(test)
 	end
+	local image = not noLive and Live.New(BEAD_SIZE)
+	if not image then return nil end
+	local p = Live.Empty(BEAD_SIZE, clear, table.remove(spare))
+	p.image = image
 	gather(p, much, true)
 	return p
 end
@@ -569,7 +568,9 @@ local function beadsOff(rec)
 	end
 	rec.beads, rec.look = nil, nil
 	if rec.picture then
-		table.insert(spare, rec.picture)
+		Live.Drop(rec.picture.image)
+		rec.picture.image = nil
+		if #spare < SPARE_MOST then table.insert(spare, rec.picture) end
 		rec.picture = nil
 	end
 	if rec.round then shellBare(rec.round) end

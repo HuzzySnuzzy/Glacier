@@ -10,6 +10,7 @@ local fails = 0
 local function check(cond, what) if not cond then fails = fails + 1 print("FAIL: " .. what) end end
 
 -- STAND-INS ------------------------------------------------------------------
+table.find = function(t, v) for i, x in ipairs(t) do if x == v then return i end end end
 math.clamp = function(v, a, b) return math.max(a, math.min(b, v)) end
 local function inside(b, at, n) assert(at % 1 == 0 and at >= 0 and at + n <= b.n, "outside the buffer: " .. at) end
 buffer = {
@@ -26,7 +27,7 @@ buffer = {
 }
 local later = {}
 task = { wait = function() end, spawn = function(f, ...) f(...) end, delay = function(s, f) table.insert(later, { at = os.clock() + s, f = f }) end }
-Enum = { Material = { Neon = "Neon" } }
+Enum = { Material = { Neon = "Neon", SmoothPlastic = "SmoothPlastic" } }
 Vector2 = { new = function(x, y) return { X = x, Y = y } end, zero = { X = 0, Y = 0 } }
 local V = {}
 V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end end
@@ -54,14 +55,19 @@ Content = { fromUri = function(u) return { uri = u } end, fromObject = function(
 local clock = 100
 os.clock = function() return clock end
 local allowed, uploads, wrote = true, {}, 0
+room, imagesMade = nil, 0   -- how many more live pictures there is memory for; how many were made
 local assets = {
 	CreateEditableImage = function(_, o)
 		if not allowed then error("Mesh / Image APIs are not enabled") end
+		if room and room <= 0 then return nil end
+		if room then room = room - 1 end
+		imagesMade = imagesMade + 1
 		return { Size = o.Size, WritePixelsBuffer = function(self, _, size, b)
 			assert(size.X * size.Y * 4 == b.n, "the wrong size")
 			self.pixels = b
 			wrote = wrote + 1
-		end, Destroy = function() end }
+			assert(not self.gone, "drawn into after it was let go")
+		end, Destroy = function(self) self.gone = true if room then room = room + 1 end end }
 	end,
 	CreateEditableImageAsync = function(_, content)
 		if not allowed then error("Mesh / Image APIs are not enabled") end
@@ -422,6 +428,91 @@ wrote = 0
 run(1)
 check(wrote == 0, "not in a closed one")
 Config.cl_camo_motion = 0
+
+-- PUT AWAY AND DRAWN AGAIN: Roblox may show a picture that has come off
+-- something blank for good, wherever it is put on next. So it never is.
+local function off(list)
+	for _, t in ipairs(list) do
+		local im = t.ColorMapContent and t.ColorMapContent.object
+		if im then im.wasOff = true end
+		t.Parent.Parent.p.Parent = nil
+		signals["tex-"](t)
+	end
+end
+local function on(list) for _, t in ipairs(list) do signals["tex+"](t) end return list end
+local function image1(list) return list[1].ColorMapContent and list[1].ColorMapContent.object end
+tagged, signals = {}, {}
+Motion = load()
+Config.cl_camo_motion = 2
+run(0.1)
+local one_ = on(gun(vm, "Glass_Red", 2))
+run(0.5)
+local first = image1(one_)
+check(first and one_[1].Parent.Material == "Neon", "a gun drawn: its camo on, lit up")
+off(one_)
+check(first.gone, "put away: its picture let go")
+local again = on(gun(vm, "Glass_Red", 2))
+check(image1(again) and image1(again) ~= first and not image1(again).wasOff and image1(again).pixels, "drawn again: a new one, with the camo on it already")
+check(image1(again) == again[12].ColorMapContent.object, "one for all of the gun")
+check(again[1].Parent.Material ~= "Neon", "dark until it has had time to show")
+run(0.5)
+check(again[1].Parent.Material == "Neon", "then lit up")
+-- Somebody else still wears it: theirs stays, yours is new all the same.
+local bot, bot2 = on(gun(world, "Glass_Blue", 1, 30)), on(gun(world, "Glass_Blue", 1, 40))
+check(image1(bot) == image1(again) and image1(bot2) == image1(bot), "shared while nobody has put theirs away")
+local shared = image1(bot)
+off(again)
+check(not shared.gone, "still worn: not let go")
+again = on(gun(vm, "Glass_Red", 1))
+check(image1(again) ~= shared, "but on nothing new")
+wrote = 0
+local seenMine, seenTheirs = 0, 0
+local a1, a2 = image1(again).WritePixelsBuffer, shared.WritePixelsBuffer
+image1(again).WritePixelsBuffer = function(...) seenMine = seenMine + 1 return a1(...) end
+shared.WritePixelsBuffer = function(...) seenTheirs = seenTheirs + 1 return a2(...) end
+run(2)
+check(seenMine >= 50 and seenTheirs >= 50, ("both go on moving (%d, %d)"):format(seenMine, seenTheirs))
+-- Fifty deaths: no more pictures than guns that wear them.
+imagesMade, most = 0, 0
+for i = 1, 50 do
+	off(bot)
+	bot = on(gun(world, "Glass_Blue", 1, 30))
+	run(0.1)
+	check(image1(bot) and not image1(bot).gone, "each has one that is there")
+end
+check(imagesMade <= 50 and #tostring(Motion.Info():match("(%d+) pictures of it") or "1") == 1 and tonumber(Motion.Info():match("(%d+) pictures of it") or 1) <= 4, "never more of them than are worn: " .. imagesMade .. " " .. Motion.Info())
+check(most <= 1, "one a frame all the while (" .. most .. ")")
+-- A crowd: so many, and then they share.
+local crowd = {}
+for i = 1, 12 do crowd[i] = on(gun(world, "Glass_Blue", 1, 30)) off(bot) bot = on(gun(world, "Glass_Blue", 1, 30)) end
+check(tonumber(Motion.Info():match("(%d+) pictures of it") or 1) <= 7, "a crowd has six at most, and yours")
+check(image1(crowd[12]) and not image1(crowd[12]).gone, "and wears one all the same")
+-- No memory left for another: one that somebody still wears.
+room = 0
+off(bot)
+bot = on(gun(world, "Glass_Blue", 1, 30))
+check(image1(bot) and not image1(bot).gone, "no room for another: one that is on somebody")
+room = nil
+-- A copy of a gun that is lit (its magazine dropping): dark until its own is on.
+local copy = gun(world, "Glass_Red", 1, 5)
+local cp = copy[1].Parent
+cp.p.Material, cp.p.Color = "Neon", camos.Glass_Red.color
+cp:SetAttribute("CamoGlow", true)
+for _, t in ipairs(copy) do t.p.ColorMapContent = { object = shared } t:SetAttribute("CamoLive", true) end
+on(copy)
+check(cp.Material ~= "Neon" and not cp:GetAttribute("CamoGlow") and image1(copy) ~= shared, "a copy of a lit gun: no bare light, its own picture")
+run(0.5)
+check(cp.Material == "Neon" and cp:GetAttribute("CamoGlow"), "then lit too")
+-- The model guns are copied from: nothing on it, until it is put in the world.
+local store = make("Folder", place)
+local kept = on(gun(store, "Glass_Red", 1))
+run(0.5)
+check(kept[1].ColorMapContent == nil and kept[1].Parent.Material ~= "Neon", "what guns are copied from has none")
+kept[1].Parent.p.Parent.p.Parent = world
+run(0.5)
+check(image1(kept) and kept[1].Parent.Material == "Neon", "until it is where it can be seen")
+Config.cl_camo_motion = 0
+run(0.1)
 
 -- A game that doesn't allow them: still, colours turn all the same.
 allowed, tagged, signals = false, {}, {}

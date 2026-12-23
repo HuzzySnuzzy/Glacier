@@ -26,7 +26,7 @@ camos.
   - `camo HexGrid` and `camo none`.
 - **A gun light** shines on the flashlight key (middle mouse) from the gun
   instead of your chest.
-- **A laser** is always on.
+- **A laser** is always on while whoever holds it is alive and in sight.
 
 | Setting | Default | |
 |---|---|---|
@@ -263,13 +263,19 @@ and the arms that hold it: the finer the mesh, the longer the hitch. So
 nothing is set on a gun to move its camo. Each moving camo is one **live
 picture** (an EditableImage, 128 x 128, `Player/LivePictures`), put once on
 every gun in it, and only the picture is drawn again, `cl_camo_rate` times a
-second (`Player/CamoMotion`). A gun's triangles don't come into it, and ten
-guns in a camo cost what one does. Roblox shows a change to one live picture
-a frame, so they take turns: four moving camos in view at 60 frames a second
-move 15 times a second each. A camo that only turns the gun's own
+second (`Player/CamoMotion`). A gun's triangles don't come into it. Roblox
+shows a change to one live picture a frame, so they take turns, the gun in
+your hands having every other one. A camo that only turns the gun's own
 colour (`hue`, no picture) sets the parts' Color, which is cheap. One the
 game paints is 256 x 256 (water 128), only what changed in it painted again,
 20 or 30 times a second; a still one is painted once.
+
+**A gun is never given a used picture.** Roblox has a fault where a live
+picture that has come off something can stay blank for good wherever it is put
+next, which on a camo that glows leaves a bare shape of light. So guns share a
+camo's picture only until one of them is put away; after that the next gun
+drawn gets a new one, and the old one is let go when nothing wears it (at most
+six of a camo at once, besides your own; `camo_info` says how many).
 
 **Live pictures have to be allowed.** In Studio they work as they are. A
 published game needs **Allow Mesh / Image APIs** on (Studio: Experience

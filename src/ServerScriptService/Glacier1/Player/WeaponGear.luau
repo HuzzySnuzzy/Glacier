@@ -48,6 +48,16 @@ end
 local held = {}          -- [gun model] = { stats, own, holder }
 local scanAt = 0
 
+-- SOMEBODY DEAD, or whose body is out of sight: the one that died stands where
+-- it fell, hidden, while its ragdoll lies there (Player/Ragdoll) and for as
+-- long as the server keeps it, its gun still in its hands. No laser out of
+-- thin air, nor keychain.
+local function away(puppet, gun)
+	if puppet and puppet:GetAttribute("Dead") == true then return true end
+	local handle = gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart", true)
+	return handle ~= nil and handle.LocalTransparencyModifier >= 0.99
+end
+
 local function scan()
 	local found = {}
 	-- Yours, in first person: the viewmodel's.
@@ -58,7 +68,7 @@ local function scan()
 	end
 	local function fromPuppet(puppet, mine)
 		local holding = puppet and puppet:FindFirstChild("Holding")
-		if not (holding and holding:GetAttribute("IsEquippedWeapon")) then return end
+		if not (holding and holding:GetAttribute("IsEquippedWeapon")) or away(puppet, holding) then return end
 		if mine and not State.isThirdPerson then return end   -- the viewmodel's instead
 		local class = holding:GetAttribute("WeaponClass")
 		local stats = type(class) == "string" and ItemRegistry.Stats(class) or nil
@@ -343,7 +353,7 @@ function WeaponGear.Update(dt)
 		if f then table.insert(ignore, f) end
 	end
 	for gun, info in pairs(held) do
-		if gun.Parent then
+		if gun.Parent and (info.own or not away(info.holder, gun)) then
 			local filter = table.clone(ignore)
 			if info.holder then table.insert(filter, info.holder) end
 			rayParams.FilterDescendantsInstances = filter

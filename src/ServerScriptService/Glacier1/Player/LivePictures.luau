@@ -20,6 +20,12 @@
 --
 -- Roblox shows a change to ONE of them a frame, so they take turns (Draw).
 --
+-- ONE THAT HAS COME OFF WHAT IT WAS ON IS NOT PUT ON ANYTHING ELSE: Roblox may
+-- never draw it again (a known fault of its own: blank for good, whatever is
+-- then drawn into it), and a gun that glows would be a bare shape of light. A
+-- new one is made (New, Write), which always shows, and the old one let go
+-- once nothing wears it (Drop).
+--
 -- Used by CamoMotion (moving camos) and Wetness (beads of water, frost).
 
 local AssetService = game:GetService("AssetService")
@@ -44,34 +50,61 @@ function Live.New(size)
 	return image
 end
 
-function Live.Write(image, size, pixels)
+local function write(image, size, pixels)
 	return pcall(function() image:WritePixelsBuffer(Vector2.zero, Vector2.new(size, size), pixels) end)
 end
 
+-- Drawn at once: a new one, before it is put on. The others wait a frame for
+-- it, so that it is the one Roblox shows.
+local hold, HOLD_MOST = 0, 10
+function Live.Write(image, size, pixels)
+	hold = math.min(hold + 1, HOLD_MOST)
+	return write(image, size, pixels)
+end
+
 -- Drawn in its turn: one a frame, the one that has waited longest. (Asked for
--- again meanwhile: once, as it is by then.)
-local waiting, asked = {}, 0      -- [image] = { size, pixels, nth }
-function Live.Draw(image, size, pixels)
+-- again meanwhile: once, as it is by then.) `mine`: on the gun in your own
+-- hands, which has every other turn.
+local waiting, asked = {}, 0      -- [image] = { size, pixels, nth, mine }
+local wasMine = false
+function Live.Draw(image, size, pixels, mine)
 	local w = waiting[image]
 	if w then
-		w.pixels = pixels
+		w.pixels, w.mine = pixels, mine
 	else
 		asked = asked + 1
-		waiting[image] = { size = size, pixels = pixels, nth = asked }
+		waiting[image] = { size = size, pixels = pixels, nth = asked, mine = mine }
 	end
 end
 
 function Live.Waiting(image) return waiting[image] ~= nil end
 
+-- Done with: nothing wears it any more. Its memory back at once.
+function Live.Drop(image)
+	waiting[image] = nil
+	pcall(function() image:Destroy() end)
+end
+
 -- Every frame, after who draws them.
 function Live.Update()
+	if hold > 0 then
+		hold = hold - 1
+		return
+	end
 	local image, first = nil, nil
 	for i, w in pairs(waiting) do
-		if not first or w.nth < first.nth then image, first = i, w end
+		local before = first == nil
+		if first and (w.mine == true) ~= (first.mine == true) then
+			before = (w.mine == true) ~= wasMine
+		elseif first then
+			before = w.nth < first.nth
+		end
+		if before then image, first = i, w end
 	end
 	if not first then return end
 	waiting[image] = nil
-	Live.Write(image, first.size, first.pixels)
+	wasMine = first.mine == true
+	write(image, first.size, first.pixels)
 end
 
 -- Onto a Texture, a Decal or a mesh: once. (`only`: that property of it, not

@@ -598,7 +598,7 @@ def run_plugin_code_test():
                  "test_chattext.lua", "test_balance.lua", "test_zombies_loot.lua",
                  "test_zombies_ready.lua", "test_beat_tracker.lua", "test_weapon_xp.lua",
                  "test_soldier_sense.lua", "test_weapon_balance.lua",
-                 "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_lensdrops.lua", "test_wetness.lua", "test_camomotion.lua", "test_obsidian.lua", "test_camoart.lua",
+                 "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_lensdrops.lua", "test_wetness.lua", "test_camomotion.lua", "test_weapongear.lua", "test_obsidian.lua", "test_camoart.lua",
                  "test_teleporter.lua", "test_padroutes.lua", "test_weaponfx.lua",
                  "test_eyeheight.lua", "test_barrelglow.lua", "test_barrelsmoke.lua", "test_ammohud.lua", "test_temperature.lua", "test_npc_downed.lua", "test_npc_look.lua", "test_snow.lua", "test_hub.lua", "test_loadouts.lua", "test_classmenu.lua", "test_multiplayer.lua", "test_career.lua", "test_mpbots.lua", "test_mapclean.lua", "test_slowmotion.lua", "test_sprintout.lua", "test_multiplayer_layout.lua", "test_zombies_online.lua"):
         path = os.path.join(ROOT, "tools", name)
