@@ -7,7 +7,7 @@
 
 Skin shows through where they are clear, so one picture does for every skin
 colour. Upload them (Studio: View > Asset Manager > Bulk Import) and paste each
-id into src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Faces.luau. Needs
+id into src/ReplicatedStorage/GlacierModules/FaceImages.luau. Needs
 numpy and Pillow. --examples also draws them on a head, by day and in the dark
 (a drawing, not the game).
 
