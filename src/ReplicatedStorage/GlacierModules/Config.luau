@@ -945,7 +945,7 @@ Define("cl_gear_jiggle_scale", 1, FCVAR.CLIENT)     -- how much, every piece at 
 Define("cl_gear_sounds", true, FCVAR.CLIENT)        -- and rattles on their steps
 Define("cl_holster_anims", true, FCVAR.CLIENT)      -- a body's gun swapped: stowed and drawn by hand (Player/HolsterDraw)
 Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)
-Define("cl_weather_rain", 1, FCVAR.CLIENT)          -- how thick rain falls on your screen, 0..2 (Player/Rain; 0 none, its sound stays)
+Define("cl_weather_rain", 1, FCVAR.CLIENT)          -- how thick rain and snow fall on your screen, 0..2 (Player/Rain; 0 none, its sound stays)
 Define("cl_weather_lens", 1, FCVAR.CLIENT)          -- rain running down your lens, 0..2 (0 none)
 Define("cl_weather_wet", 1, FCVAR.CLIENT)           -- how wet bodies and guns look out in the rain and out of water, 0..2 (Player/Wetness)
 Define("cl_weather_frost", 1, FCVAR.CLIENT)         -- how far bodies, guns and the edges of your view freeze over in the cold, 0..2 (Player/Wetness, Player/FrostEdge)

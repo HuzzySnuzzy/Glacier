@@ -1359,7 +1359,8 @@ end
 --     fog = { density = 0.8, offset = 0.1, haze = 2.5, glare = 0,
 --             color = Color3, decay = Color3 },     -- the Atmosphere, over the region's
 --     ground = { color = Color3, amount = 1 },      -- mist drifting along the floor
---     rain = { amount = 1, color = Color3 },        -- falling rain (Player/Rain): 1.6 is a downpour
+--     rain = { amount = 1, color = Color3 },        -- falling rain (Player/Rain): 1.6 is a downpour;
+--                                                   -- snow wherever it is freezing (SetTemperature)
 --     frost = { amount = 1 },                       -- everyone and their guns freeze over (0-1)
 --     fadeIn = 10, fadeOut = 8,
 --   })
@@ -1372,6 +1373,10 @@ function Glacier.SetWeather(spec)
 		local kinds = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeatherKinds"))
 		local name = string.lower(spec)
 		spec = kinds.Get(name)
+		if spec then
+			spec = table.clone(spec)
+			spec.name = name      -- (what WeatherNow calls it)
+		end
 		if not spec and name ~= "" and name ~= "none" and name ~= "clear" then
 			return false, ("no weather called '%s' (%s)"):format(name, table.concat(kinds.Names(), ", "))
 		end
@@ -1398,6 +1403,39 @@ function Glacier.SetWeather(spec)
 	if not ok then return false end
 	ReplicatedStorage:SetAttribute("GlacierWeather", text)
 	return true
+end
+
+-- HOW WARM THE MAP IS, in degrees Celsius, until it is set again or the map
+-- goes; nil: back to the map's own (its default region's World_Temperature,
+-- else 21). A region with a temperature of its own keeps it: a freezer, a
+-- boiler room. At 0 and under, rain is snow. Server.
+function Glacier.SetTemperature(degrees)
+	requireServer("SetTemperature")
+	degrees = tonumber(degrees)
+	if degrees ~= nil and degrees ~= degrees then degrees = nil end
+	ReplicatedStorage:SetAttribute("GlacierTemperature", degrees and math.clamp(degrees, -100, 200) or nil)
+	return true
+end
+
+-- The weather now, out of doors: { name = "downpour" (nil for one with none,
+-- or for no weather), rain = how much falls, snow = how much of that is snow
+-- (0..1), temperature = the map's, in degrees }. Either side.
+function Glacier.WeatherNow()
+	local modules = ReplicatedStorage:WaitForChild("GlacierModules")
+	local spec = nil
+	local text = ReplicatedStorage:GetAttribute("GlacierWeather")
+	if type(text) == "string" and text ~= "" then
+		local ok, t = pcall(function() return game:GetService("HttpService"):JSONDecode(text) end)
+		if ok and type(t) == "table" then spec = t end
+	end
+	local look = require(modules:WaitForChild("WeatherKinds")).Look(spec)
+	local degrees = require(modules:WaitForChild("Regions")).MapTemperature()
+	return {
+		name = spec and spec.name or nil,
+		rain = look.rain,
+		snow = look.rain > 0 and require(modules:WaitForChild("Temperature")).Snow(degrees, look.frost) or 0,
+		temperature = degrees,
+	}
 end
 
 function Glacier.WornOf(plr)

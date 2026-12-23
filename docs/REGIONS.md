@@ -133,7 +133,7 @@ G.SetWeather({
 	frost = { amount = 1 },     -- everyone and their guns freeze over (0-1)
 	fadeIn = 12, fadeOut = 9,   -- seconds
 })
-G.SetWeather("downpour")   -- or one by name: rain, downpour, fog, freeze
+G.SetWeather("downpour")   -- or one by name: rain, downpour, snow, fog, freeze
 ```
 
 - **fog**: the Atmosphere taken toward these values, eased in (slow to
@@ -164,6 +164,15 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, fog, freeze
   `GlacierModules/RainImages`; one without an id isn't drawn. For each
   player: `cl_weather_rain`, `cl_weather_lens` (0-2, Options, Advanced,
   World).
+- **snow**: rain is snow wherever it is 0 degrees or under, and some of each
+  from 3 down to there (Gravity, warmth and air, below): flakes drifting
+  through the air, silent, with no splash, nothing on the lens and nobody wet.
+  It goes by what it lands on, so it snows in a cold valley while it rains
+  beside it, and a freezer indoors changes nothing out of doors. A weather with
+  a hard `frost` of its own snows on a map of any warmth, unless it is hot
+  there: that is the one named `snow`. Its picture is `snow` in
+  `GlacierModules/RainImages` (`assets/rain/snow.png`); without an id plain
+  round flakes fall instead. `cl_weather_rain` is how thick, as for rain.
 - **frost** (`Player/Wetness`): bodies, arms and guns freeze over, wherever
   they are, about half as far under a roof: paler, ice crystals growing
   across them, cold air sinking off them. Beads of rain on them freeze
@@ -184,6 +193,15 @@ with a weather of its own; the map's comes back after.
 
 `weather_info` (console) shows the weather set and how far it has rolled
 in. Zombies' Ice Round brings a dense freezing fog, and frost, this way.
+`Glacier.WeatherNow()` (either side) says what it is out of doors: `name`,
+`rain` (how much falls), `snow` (how much of that is snow, 0-1) and
+`temperature`. A map that is unloaded takes its weather with it.
+
+**To try it:** Dev_Baseplate has a board of buttons ahead of the spawns
+(`WeatherPanel`). Shoot one, or press use on it: clear, rain, downpour or fog
+above; colder, freezing, normal, hot or warmer below. Rain and FREEZING is snow.
+Each button is a part with a `Weather`, `Temperature` or `Step` attribute, so a
+copy with another value is a new one.
 
 ## Gravity, warmth and air
 
@@ -206,6 +224,7 @@ these:
 | | |
 |---|---|
 | -10 and under | bodies, arms and guns freeze over all the way, the edges of your view with them; barrels cool fastest |
+| 0 and under | rain is snow (sleet from 3) |
 | 5 | the frost starts, from here down |
 | 21 | comfortable: nothing |
 | 30 | the heat starts, from here up |
@@ -217,6 +236,12 @@ A region inside another that sets none has the outer one's, so a heated hut in
 the snow needs its own. It hurts nobody: put a `Trigger` with `HurtPerSecond`
 over it for that ([MOVERS.md](MOVERS.md)). For each player: `cl_weather_frost`
 and `cl_weather_heat` (0-2, Options, World: Frost, Heat).
+
+**The whole map warmer or colder, while it is played:**
+`Glacier.SetTemperature(-15)` (server), or `temperature -15` in the console
+(cheats). It stands in for the map's default region; a region with a
+temperature of its own keeps it. `Glacier.SetTemperature(nil)`, or
+`temperature clear`, puts it back, and so does loading another map.
 
 ## Power
 

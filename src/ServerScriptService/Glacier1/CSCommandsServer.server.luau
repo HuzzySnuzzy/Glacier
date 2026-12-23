@@ -269,9 +269,24 @@ Config.Command("explode", {
 Config.Command("weather", {
 	args = { "string" },
 	flag = SERVER_CHEAT,
-	help = "the weather, for everyone: rain, downpour, fog, freeze (GlacierModules.WeatherKinds), or clear",
+	help = "the weather, for everyone: rain, downpour, snow, fog, freeze (GlacierModules.WeatherKinds), or clear",
 	run = function(_, name)
 		return Glacier.SetWeather(name)
+	end,
+})
+
+Config.Command("temperature", {
+	args = { "string?" },
+	flag = SERVER_CHEAT,
+	help = "how warm the map is, in degrees Celsius (21 is comfortable; rain is snow at 0 and under), or clear for its own",
+	run = function(ctx, degrees)
+		if degrees == nil or degrees == "" then
+			if ctx and ctx.reply then ctx.reply(("%.0f degrees"):format(Glacier.WeatherNow().temperature)) end
+			return true
+		end
+		if string.lower(degrees) == "clear" then return Glacier.SetTemperature(nil) end
+		if not tonumber(degrees) then return false, "temperature <degrees>, or clear" end
+		return Glacier.SetTemperature(tonumber(degrees))
 	end,
 })
 

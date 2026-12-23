@@ -48,7 +48,8 @@ local services = {
 }
 local engineDefault = thing({ World_Temperature = 21 })
 local modules = setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end })
-services.ReplicatedStorage = { GlacierModules = modules, WaitForChild = function() return modules end,
+local mapSet = nil   -- Glacier.SetTemperature
+services.ReplicatedStorage = { GetAttribute = function(_, k) return k == "GlacierTemperature" and mapSet or nil end, GlacierModules = modules, WaitForChild = function() return modules end,
 	FindFirstChild = function(_, n) return n == "GlacierContent" and { FindFirstChild = function() return engineDefault end } or nil end }
 game = { GetService = function(_, n) return services[n] end }
 Instance = { new = function() return { Event = signal, Fire = function() end } end }
@@ -91,6 +92,16 @@ check(Regions.TemperatureAt(far) == 12, "the map's default where no region is")
 check(Regions.TemperatureAt(vec(40, 0, 0)) == -20, "a region's own")
 check(Regions.TemperatureAt(vec(0, 0, 0)) == 24, "a warm hut in the snow")
 check(Regions.TemperatureAt(vec(25, 0, 25)) == -20, "a region that sets none has the one's under it")
+
+-- The map's warmth set while it is played, in its default region's place.
+mapSet = -15
+check(Regions.TemperatureAt(far) == -15 and Regions.TemperatureAt(vec(0, 0, 0)) == 24, "set for the map: not for a region with its own")
+tagged.GlacierRegion = {}
+clock = 4
+check(Regions.TemperatureAt(far) == -15 and Regions.AnyCold(), "on a map with no regions at all, and it counts as cold")
+mapSet = nil
+clock = 6
+check(Regions.TemperatureAt(far) == 21 and not Regions.AnyCold(), "and put back")
 
 -- DEATH BARRIERS --------------------------------------------------------------
 local slab = thing({}, { CFrame = frame(vec(0, -60, 0)), Size = vec(200, 1, 200) })

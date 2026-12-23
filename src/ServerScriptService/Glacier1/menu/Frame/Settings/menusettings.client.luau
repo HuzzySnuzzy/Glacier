@@ -1700,7 +1700,7 @@ slider("cl_ragdoll_friction", "Stiffness in the joints", "0: limbs swing freely;
 toggle("cl_deathcam", "Watch yourself fall", "Dead, the camera pulls back to watch your body before spectating starts.", { needs = "cl_ragdolls", keywords = "death camera ragdoll" })
 section("World")
 toggle("cl_weather_ground", "Ground fog", "Fog drifting along the floor when the weather brings it in (an ice round). The distance fog stays either way.", { keywords = "fog weather ground mist ice", advanced = true })
-slider("cl_weather_rain", "Rain", "How thick rain falls on your screen. 0 hides it (you still hear it); lower is lighter on a slow machine.", 0, 2, 0.1, times, { keywords = "weather rain downpour performance" })
+slider("cl_weather_rain", "Rain and snow", "How thick rain and snow fall on your screen. 0 hides them (you still hear rain); lower is lighter on a slow machine.", 0, 2, 0.1, times, { keywords = "weather rain downpour performance" })
 slider("cl_weather_lens", "Rain on the lens", "Drops that land on your view and run down it while you are out in the rain. 0 for none.", 0, 2, 0.1, times, { keywords = "weather rain drops screen water" })
 slider("cl_weather_wet", "Wet bodies and guns", "How wet people, your arms and your gun look in the rain and after being in water. 0 keeps them dry.", 0, 2, 0.1, times, { keywords = "weather rain wet shiny drip performance" })
 slider("cl_weather_frost", "Frost", "How far people, your arms, your gun and the edges of your view freeze over in the cold (an ice round, a cold room). 0 for none.", 0, 2, 0.1, times, { keywords = "weather ice freeze frozen cold snow screen performance" })

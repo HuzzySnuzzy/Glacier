@@ -163,10 +163,31 @@ function Regions.GravityAt(point)
 	return math.max(v, 0)
 end
 
+-- THE MAP'S WARMTH AS SET JUST NOW (Glacier.SetTemperature), or nil: in place
+-- of its default region's. A region with a temperature of its own keeps it.
+Regions.MAP_TEMPERATURE = "GlacierTemperature"   -- ReplicatedStorage's attribute
+function Regions.SetNow()
+	local v = tonumber(ReplicatedStorage:GetAttribute(Regions.MAP_TEMPERATURE))
+	if v == nil or v ~= v then return nil end
+	return v
+end
+
 -- WARMTH where `point` is, in degrees Celsius: World_Temperature from its
 -- stack, comfortable (21) where no region sets it.
+function Regions.TemperatureOf(stack)
+	local v, region = Regions.Value(stack, "World_Temperature")
+	local now = Regions.SetNow()
+	if now and (region == nil or isDefault(region) or region == Regions.EngineDefault()) then v = now end
+	return Temperature.Clean(v)
+end
+
 function Regions.TemperatureAt(point)
-	return Temperature.Clean((Regions.Value(Regions.Stack(point), "World_Temperature")))
+	return Regions.TemperatureOf(Regions.Stack(point))
+end
+
+-- The map's own, out of any region.
+function Regions.MapTemperature()
+	return Regions.TemperatureAt(nil)
 end
 
 -- Whether anywhere in the world is cold enough to freeze in (looked at once a
@@ -175,7 +196,7 @@ local coldAt, anyCold = -math.huge, false
 function Regions.AnyCold()
 	local now = os.clock()
 	if now - coldAt >= 1 then
-		coldAt, anyCold = now, false
+		coldAt, anyCold = now, Temperature.Cold(Regions.SetNow() or Temperature.COMFORTABLE) > 0
 		local list = Regions.All()
 		local base = Regions.EngineDefault()
 		if base then table.insert(list, base) end

@@ -447,8 +447,11 @@ name as you come in. See [docs/REGIONS.md](docs/REGIONS.md).
 fadeIn, fadeOut })` (server) rolls a fog in on every screen, eased in over
 the region's look, with mist drifting along the floor, and `SetWeather(nil)`
 rolls it back out. `SetWeather("downpour")` brings heavy rain, with splashes
-and drops on the lens; a Zombies map keeps one weather, its `Weather`
-attribute (docs/REGIONS.md, Weather over it).
+and drops on the lens; where it is freezing it falls as snow
+(`Glacier.SetTemperature(-15)`, or a cold region). A Zombies map keeps one
+weather, its `Weather` attribute (docs/REGIONS.md, Weather over it).
+Dev_Baseplate has a board of buttons to shoot, ahead of the spawns, that set
+both.
 
 ## Lighting
 

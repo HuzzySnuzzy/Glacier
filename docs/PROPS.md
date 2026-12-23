@@ -15,7 +15,9 @@ shot), a plank wall (a Model: its planks break together), brick and
 concrete walls, an explosive barrel whose Behavior sets off a large
 explosion (`Glacier.Explode`: whoever is near is hurt, and the props in
 reach go off too), a moon and a sun (`TimeTargets`) whose
-Behaviors ease the lighting to night or day when shot, a bullet whiz test
+Behaviors ease the lighting to night or day when shot (ahead of the spawns,
+`WeatherPanel`: buttons that set the weather and the temperature, shot or used,
+and never break), a bullet whiz test
 (`WhizTest`: stand on the pad, +use the button, and the box down range fires
 12 harmless rounds just past your head through `Glacier.WeaponServer.ShootFrom`;
 Closer / Farther move the box from 20 to 1100 studs away -- past 420 it

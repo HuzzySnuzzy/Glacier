@@ -1,4 +1,4 @@
-"""Draws the pictures rain uses (Player/Rain) into assets/rain/:
+"""Draws the pictures rain and snow use (Player/Rain) into assets/rain/:
 
     streaks.png  512   falling drops, white on transparency: one particle is
                        a whole picture of them
@@ -6,6 +6,8 @@
     ripple.png   256   the ring it leaves on the ground
     beads.png    512   water beaded on a body or a gun; tiles
     drip.png      64   a drop falling off one
+    snow.png     512   snowflakes, near and far: one particle is a whole
+                       picture of them, turning slowly
 
     python3 tools/make_rain_textures.py
 
@@ -141,6 +143,33 @@ def drip():
     return np.maximum(tail * 0.75, (1 - step(0.75, 1.0, foot)) * 0.85)
 
 
+def snow():
+    """Soft tufts, never two alike: a few near ones with some shape to them, the
+    rest little more than blurs. Kept off the edges, so it can turn."""
+    n, size = 512, 512
+    A, placed = np.zeros((n, n)), []
+    ax = np.arange(n) + 0.5
+    X, Y = np.meshgrid(ax, ax)
+    radii = [9.5, 8.5, 8, 7.2, 6.6, 6.2, 5.6, 5.2, 4.8, 4.5] + list(rng.uniform(2.4, 4.2, 16))
+    for r in radii:
+        for _ in range(400):
+            a, d = rng.uniform(0, 2 * math.pi), 0.9 * size / 2 * math.sqrt(rng.random())
+            x, y = size / 2 + d * math.cos(a), size / 2 + d * math.sin(a)
+            if all(math.hypot(x - u, y - v) > 34 + r + w for u, v, w in placed):
+                break
+        placed.append((x, y, r))
+        near = (np.abs(X - x) < r * 3) & (np.abs(Y - y) < r * 3)
+        dx, dy = (X[near] - x) / r, (Y[near] - y) / r
+        # Clumped: a few soft lumps leaning on each other.
+        a = np.exp(-(dx ** 2 + dy ** 2) / 0.42) * 0.85
+        for _ in range(5 if r > 4.4 else 2):
+            t, o, w = rng.uniform(0, 2 * math.pi), rng.uniform(0.35, 0.75), rng.uniform(0.22, 0.42)
+            a = over(a, rng.uniform(0.35, 0.7) * np.exp(-((dx - o * math.cos(t)) ** 2 + (dy - o * math.sin(t)) ** 2) / w ** 2))
+        a *= 1 - step(1.5, 2.6, np.hypot(dx, dy))
+        A[near] = over(A[near], a * (0.95 if r > 4.4 else 0.7))
+    return A
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("streaks", streaks())
@@ -148,3 +177,4 @@ if __name__ == "__main__":
     save("ripple", ripple())
     save("beads", *beads())
     save("drip", drip())
+    save("snow", snow())

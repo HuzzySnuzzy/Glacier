@@ -400,7 +400,7 @@ local function update()
 	State.regionName = name
 	State.regionDepth = #stack
 	State.regionOxygen = Regions.Value(stack, "World_Oxygen") ~= false
-	State.regionTemperature = Temperature.Clean((Regions.Value(stack, "World_Temperature")))   -- (Player/Heat)
+	State.regionTemperature = Regions.TemperatureOf(stack)   -- (Player/Heat)
 	if name ~= lastName then
 		lastName = name
 		Regions.FireChanged(name, region)

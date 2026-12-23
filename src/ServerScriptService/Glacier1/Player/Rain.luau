@@ -8,6 +8,10 @@
 --   big ones far. Each finds what is under the open sky there -- a roof, the
 --   ground, a truck -- and rains down onto that and no further. So it stays
 --   out of rooms, and is seen falling outside from in one.
+--   SNOW where it is freezing (GlacierModules.Temperature.Snow), cell by cell:
+--   flakes drifting down all through the air instead of streaks, silent, with
+--   no splash and nothing on the lens. One turns into the other over a few
+--   seconds. A cold valley snows while it rains outside it.
 --   SPLASHES and rings where it lands round you, on anything facing up.
 --   ON THE LENS: drops of real glass before the camera, which bend what is
 --   behind them (GlacierModules.LensDrops: they cling, join, run, dry), while
@@ -15,7 +19,7 @@
 --   ITS SOUND (SoundKeys' rain_loop; none without an id): full outside,
 --   lower and duller under a roof.
 --
--- cl_weather_rain (how thick on your screen, 0 none; its sound stays),
+-- cl_weather_rain (how thick on your screen, snow too, 0 none; its sound stays),
 -- cl_weather_lens (the lens, 0 none), cl_ambience_volume (the sound).
 -- r_rainlens_clear, r_rainlens_bulge: how clear a drop is, how far it bulges.
 
@@ -29,6 +33,8 @@ local Config = require(Modules:WaitForChild("Config"))
 local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
 local Water = require(Modules:WaitForChild("Water"))
 local LensDrops = require(Modules:WaitForChild("LensDrops"))
+local Regions = require(Modules:WaitForChild("Regions"))
+local Temperature = require(Modules:WaitForChild("Temperature"))
 
 local Rain = {}
 
@@ -40,11 +46,21 @@ local CELLS_A_FRAME = 8     -- cells looked at each frame, at most
 local RECHECK = 6           -- seconds before one is looked at again
 -- `cell`: a cell's side; from `inner` to `outer` studs round you; `size` the
 -- picture's, `rate` pictures a second in each at amount 1, `up` how high
--- over the camera it starts.
+-- over the camera it starts. `snow`: the size of its picture of flakes, and
+-- how many hang in a cell 30 studs high; `dot`, `dots` the same for single
+-- flakes, with no picture.
 local LAYERS = {
-	{ cell = 6, inner = 0, outer = 32, size = 4.5, rate = 13, up = 24, clear = 0.35 },
-	{ cell = 18, inner = 32, outer = 92, size = 14, rate = 7.5, up = 40, clear = 0.5 },
+	{ cell = 6, inner = 0, outer = 32, size = 4.5, rate = 13, up = 24, clear = 0.35,
+		snow = { size = 5.5, many = 3, dot = 0.17, dots = 10 } },
+	{ cell = 18, inner = 32, outer = 92, size = 14, rate = 7.5, up = 40, clear = 0.5,
+		snow = { size = 15, many = 3.4, dot = 0.36, dots = 6 } },
 }
+-- Snow: studs a second, give or take that share, degrees off straight down,
+-- seconds a flake is there (over a roof with a room under it: less, so it is
+-- gone before it is through), how far under the camera it is drawn.
+local FLAKE = { speed = 7, spread = 0.3, sway = 16, life = 2.6, short = 0.7, down = 40 }
+local FLAKE_DOT = "rbxassetid://123412038886388"   -- FlareImages.glow: soft and round
+local TURN = 0.4            -- of rain into snow a second, and back
 local SPLASH_RATE = 110     -- a second at amount 1
 local SPLASH_REACH = 26
 local SPLASH_POOL = 40
@@ -67,6 +83,10 @@ local running = false
 local falling = 0           -- how much, as last told
 local folder = nil
 local colour = Color3.new(1, 1, 1)
+local frost = 0             -- the weather's own cold
+local snowing = 0           -- how much of it is snow where you are, eased
+local warmthOf = 0          -- counts the map's warmth being set
+ReplicatedStorage:GetAttributeChangedSignal(Regions.MAP_TEMPERATURE):Connect(function() warmthOf += 1 end)
 
 --=====================================================================
 -- THE SKY
@@ -138,6 +158,36 @@ local function newDrop(def)
 	return { part = part, emitter = e }
 end
 
+-- Flakes come up all through the cell's air, not from the top of it: they
+-- fall too slowly to be waited for as you run into it.
+local function newFlakes(def)
+	local own = imageOf("snow")
+	local part = Instance.new("Part")
+	part.Name = "Snow"
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Transparency = 1
+	part.Size = Vector3.new(def.cell, 10, def.cell)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = own or FLAKE_DOT
+	e.Size = own and NumberSequence.new(def.snow.size) or NumberSequence.new({
+		NumberSequenceKeypoint.new(0, def.snow.dot, def.snow.dot * 0.4), NumberSequenceKeypoint.new(1, def.snow.dot, def.snow.dot * 0.4) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.18, 0.1),
+		NumberSequenceKeypoint.new(0.82, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Speed = NumberRange.new(FLAKE.speed * (1 - FLAKE.spread), FLAKE.speed * (1 + FLAKE.spread))
+	e.SpreadAngle = Vector2.new(FLAKE.sway, FLAKE.sway)
+	e.Acceleration = Vector3.new(0.8, 0, 0.4)      -- a breath of wind
+	e.EmissionDirection = Enum.NormalId.Bottom
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-14, 14)
+	e.LightInfluence = 0.85
+	e.LightEmission = 0.05
+	e.Rate = 0
+	e.Parent = part
+	part.Parent = folder
+	return { part = part, emitter = e, many = own and def.snow.many or def.snow.dots, half = own and def.snow.size * 0.5 or 0 }
+end
+
 local function keyOf(i, j) return (i + 4096) * 8192 + (j + 4096) end
 
 -- A cell's emitter over what it lands on, `top` studs up.
@@ -164,6 +214,34 @@ local function placeCell(layer, cell, camY, rate)
 	cell.drop.emitter.Rate = rate
 end
 
+-- A cell's flakes, `amount` of them, from what they land on to over the camera.
+local function placeFlakes(layer, cell, camY, amount)
+	local set, def = cell.flakes, layer.def
+	local foot, life = camY - FLAKE.down, FLAKE.life
+	if cell.y and cell.y > foot then
+		foot = cell.y
+		if cell.hollow then
+			life = FLAKE.short
+			foot += FLAKE.speed * (1 + FLAKE.spread) * life + set.half
+		end
+	end
+	local high = camY + def.up - foot
+	if high < 2 then
+		set.emitter.Rate = 0
+		return
+	end
+	set.part.Size = Vector3.new(def.cell, high, def.cell)
+	set.part.CFrame = CFrame.new(cell.x, foot + high / 2, cell.z)
+	set.emitter.Color = ColorSequence.new(colour:Lerp(Color3.new(1, 1, 1), 0.75))
+	set.emitter.Lifetime = NumberRange.new(life * 0.8, life)
+	set.emitter.Rate = set.many * amount * high / 30 / life
+end
+
+-- How warm it is over what a cell lands on: over a roof, not in the room.
+local function feel(cell, camY)
+	cell.warm, cell.felt = Regions.TemperatureAt(Vector3.new(cell.x, (cell.y or camY) + 3, cell.z)), warmthOf
+end
+
 -- Whether there is room (a room, a shed) under the surface at `at`.
 local function hollowUnder(at)
 	local hit = Workspace:Raycast(at - Vector3.new(0, 0.05, 0), Vector3.new(0, -60, 0), params)
@@ -184,17 +262,44 @@ local function lookAt(layer, cell, camY)
 		end
 	end
 	cell.y, cell.hollow, cell.at = high, hollow, os.clock()
+	feel(cell, camY)
 end
 
 local function retire(layer, cell)
-	if not cell.drop then return end
-	cell.drop.emitter.Rate = 0
-	table.insert(layer.pool, cell.drop)
-	cell.drop = nil
+	for name, pool in pairs({ drop = layer.pool, flakes = layer.snowPool }) do
+		if cell[name] then
+			cell[name].emitter.Rate = 0
+			table.insert(pool, cell[name])
+			cell[name] = nil
+		end
+	end
 end
 
-local function stepFalling(at, amount)
-	local budget = CELLS_A_FRAME
+-- As much rain and as much snow as its `mix` says.
+local function drawCell(layer, cell)
+	cell.drawn = cell.mix
+	local rain, snow = layer.rate * (1 - cell.mix), layer.amount * cell.mix
+	if rain > 0.01 and imageOf("streaks") then
+		cell.drop = cell.drop or table.remove(layer.pool) or newDrop(layer.def)
+		cell.drop.emitter.Color = ColorSequence.new(colour)
+		placeCell(layer, cell, layer.y, rain)
+	elseif cell.drop then
+		cell.drop.emitter.Rate = 0
+	end
+	if snow > 0.01 then
+		cell.flakes = cell.flakes or table.remove(layer.snowPool) or newFlakes(layer.def)
+		placeFlakes(layer, cell, layer.y, snow)
+	elseif cell.flakes then
+		cell.flakes.emitter.Rate = 0
+	end
+end
+
+local function toward(v, goal, by)
+	return v < goal and math.min(v + by, goal) or math.max(v - by, goal)
+end
+
+local function stepFalling(dt, at, amount)
+	local budget, feels = CELLS_A_FRAME, CELLS_A_FRAME * 3
 	for _, layer in ipairs(layers) do
 		local def = layer.def
 		local ci, cj = math.floor(at.X / def.cell), math.floor(at.Z / def.cell)
@@ -231,7 +336,7 @@ local function stepFalling(at, amount)
 		local moved = layer.y == nil or math.abs(at.Y - layer.y) > 3
 		if moved then layer.y = at.Y end
 		local again = moved or math.abs(rate - (layer.rate or -1)) > 0.05
-		if again then layer.rate = rate end
+		if again then layer.rate, layer.amount = rate, amount end
 		local now = os.clock()
 		for _, cell in ipairs(layer.order) do
 			local fresh = false
@@ -240,10 +345,16 @@ local function stepFalling(at, amount)
 				lookAt(layer, cell, at.Y)
 				fresh = true
 			end
-			if cell.at > 0 and (fresh or again) then
-				cell.drop = cell.drop or table.remove(layer.pool) or newDrop(def)
-				cell.drop.emitter.Color = ColorSequence.new(colour)
-				placeCell(layer, cell, layer.y, layer.rate)
+			if cell.at > 0 then
+				if cell.felt ~= warmthOf and feels > 0 then
+					feels -= 1
+					feel(cell, at.Y)
+				end
+				local goal = Temperature.Snow(cell.warm, frost)
+				cell.mix = cell.mix and toward(cell.mix, goal, TURN * dt) or goal
+				local turned = cell.mix ~= cell.drawn
+					and (cell.mix == goal or cell.drawn == nil or math.abs(cell.mix - cell.drawn) > 0.08)
+				if fresh or again or turned then drawCell(layer, cell) end
 			end
 		end
 	end
@@ -436,6 +547,7 @@ local sound, duller = nil, nil
 local over, round = 1, 1          -- 0..1: straight over the camera; and round it
 local overNow, roundNow = 1, 1    -- eased
 local openAt = -math.huge
+local snowGoal = nil
 
 local function stepOpen(dt, at)
 	local now = os.clock()
@@ -446,6 +558,11 @@ local function stepOpen(dt, at)
 			return (not hit or hit.Y <= at.Y + 0.5) and 1 or 0
 		end
 		over = clear(at.X, at.Z)
+		-- In the air over the roof you are under, if you are under one.
+		local top = skyHit(at.X, at.Z, at.Y)
+		local first = snowGoal == nil
+		snowGoal = Temperature.Snow(Regions.TemperatureAt(Vector3.new(at.X, math.max(top and top.Y + 3 or at.Y, at.Y), at.Z)), frost)
+		if first then snowing = snowGoal end
 		local sum = over * 2
 		for i = 0, 5 do
 			local a = i / 6 * 2 * math.pi
@@ -453,6 +570,7 @@ local function stepOpen(dt, at)
 		end
 		round = sum / 8
 	end
+	snowing = toward(snowing, snowGoal or 0, TURN * dt)
 	overNow += (over - overNow) * math.min(dt * 7, 1)
 	roundNow += (round - roundNow) * math.min(dt * 3, 1)
 end
@@ -488,9 +606,10 @@ local function start()
 	folder.Parent = Workspace.CurrentCamera or Workspace
 	layers = {}
 	for i, def in ipairs(LAYERS) do
-		layers[i] = { def = def, cells = {}, pool = {}, order = {} }
+		layers[i] = { def = def, cells = {}, pool = {}, snowPool = {}, order = {} }
 	end
 	splashes, splashDue = nil, 0
+	snowGoal, openAt = nil, -math.huge
 end
 
 local function stop()
@@ -498,14 +617,16 @@ local function stop()
 	if folder then folder:Destroy() end
 	folder, splashes = nil, nil
 	layers = {}
+	snowing = 0
 	if sound then sound:Destroy() end
 	sound, duller = nil, nil
 end
 
--- Every frame: `amount` of it now (0 none), in `color`.
-function Rain.Update(dt, amount, color)
+-- Every frame: `amount` of it now (0 none), in `color`; `cold`: the weather's
+-- own frost (0..1), which makes it snow as a cold place does.
+function Rain.Update(dt, amount, color, cold)
 	amount = tonumber(amount) or 0
-	falling = amount
+	falling, frost = amount, tonumber(cold) or 0
 	local cam = Workspace.CurrentCamera
 	if amount <= 0.01 or not cam then
 		if running then stop() end
@@ -520,21 +641,26 @@ function Rain.Update(dt, amount, color)
 	local at = cam.CFrame.Position
 	stepOpen(dt, at)
 	local thick = amount * math.clamp(tonumber(Config.cl_weather_rain) or 1, 0, 2)
-	if imageOf("streaks") then stepFalling(at, thick) end
-	if thick > 0.01 then stepSplashes(dt, cam, thick) end
-	stepLens(dt, cam, amount, overNow)
-	stepSound(amount)
+	stepFalling(dt, at, thick)
+	local wet = 1 - snowing
+	if thick * wet > 0.01 then stepSplashes(dt, cam, thick * wet) end
+	stepLens(dt, cam, amount * wet, overNow)
+	stepSound(amount * wet)
 end
 
 -- One of RainImages' pictures as an id, or nil.
 Rain.Image = imageOf
 
--- How much is falling now (0 none), and how much on `point`: none under a roof.
+-- How much is falling now (0 none), and how much rain on `point`: none under a
+-- roof, and snow is not wet.
 function Rain.Amount() return running and falling or 0 end
 function Rain.Over(point)
-	if not running or falling <= 0.01 then return 0 end
-	return Rain.Open(point) and falling or 0
+	if not running or falling <= 0.01 or not Rain.Open(point) then return 0 end
+	return falling * (1 - Temperature.Snow(Regions.TemperatureAt(point), frost))
 end
+
+-- How much of it is snow where you are, 0..1.
+function Rain.Snow() return running and snowing or 0 end
 
 -- Whether the sky is open over `point`, raining or not.
 function Rain.Open(point)
@@ -552,10 +678,11 @@ function Rain.Info()
 	local cells = 0
 	for _, layer in ipairs(layers) do cells += #layer.order end
 	local missing = {}
-	for _, key in ipairs({ "streaks", "splash", "ripple" }) do
+	for _, key in ipairs({ "streaks", "splash", "ripple", "snow" }) do
 		if not imageOf(key) then table.insert(missing, key) end
 	end
-	return ("%d cells, sky %d%% open, %d drops on the lens%s%s"):format(cells, math.floor(roundNow * 100 + 0.5), #lens.list,
+	return ("%d cells, %d%% snow, sky %d%% open, %d drops on the lens%s%s"):format(cells, math.floor(snowing * 100 + 0.5),
+		math.floor(roundNow * 100 + 0.5), #lens.list,
 		#missing > 0 and ("; no picture (RainImages) for " .. table.concat(missing, ", ")) or "",
 		sound and "" or "; no sound (SoundKeys rain_loop)")
 end

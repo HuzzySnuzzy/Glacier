@@ -26,6 +26,15 @@ WeatherKinds.KINDS = {
 		rain = { amount = 1.6, color = rgb(188, 202, 220) },
 		fadeIn = 6, fadeOut = 8,
 	},
+	-- Any rain is snow where it is freezing (Temperature.Snow). This one is snow
+	-- on a map of any warmth: it brings its own cold.
+	snow = {
+		fog = { density = 0.4, offset = 0.08, haze = 1.8, glare = 0,
+			color = rgb(172, 182, 194), decay = rgb(112, 122, 136) },
+		rain = { amount = 1, color = rgb(214, 222, 232) },
+		frost = { amount = 0.7 },
+		fadeIn = 8, fadeOut = 8,
+	},
 	fog = {
 		fog = { density = 0.6, offset = 0.08, haze = 2.4, glare = 0,
 			color = rgb(150, 158, 166), decay = rgb(92, 98, 106) },

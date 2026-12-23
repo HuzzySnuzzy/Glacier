@@ -11,7 +11,8 @@
 --   GROUND FOG: banks of mist drifting low along the floor round the
 --   camera, thickening as it comes in and thinning as it goes, in the
 --   weather's colour (cl_weather_ground 0: the distance fog only).
---   RAIN: Player/Rain, as much of it as the weather has.
+--   RAIN: Player/Rain, as much of it as the weather has: snow where it is
+--   freezing, and the fog paler with it.
 --   FROST: how cold it is (Weather.Cold): bodies, guns and the edges of your
 --   view freeze over (Player/Wetness, Player/FrostEdge).
 --
@@ -70,16 +71,18 @@ local function read()
 	return revive(t)
 end
 
--- The fog's fields as the Atmosphere's properties.
-local function fogProps(fog)
+-- The fog's fields as the Atmosphere's properties. `snow`: how much of what
+-- falls is snow, which is lighter to look through than rain.
+local SNOWY, SNOWY_FAR = Color3.fromRGB(198, 206, 216), Color3.fromRGB(140, 150, 164)
+local function fogProps(fog, snow)
 	if type(fog) ~= "table" then return nil end
 	local a = {}
 	if type(fog.density) == "number" then a.Density = math.clamp(fog.density, 0, 1) end
 	if type(fog.offset) == "number" then a.Offset = math.clamp(fog.offset, 0, 1) end
 	if type(fog.haze) == "number" then a.Haze = math.clamp(fog.haze, 0, 10) end
 	if type(fog.glare) == "number" then a.Glare = math.clamp(fog.glare, 0, 10) end
-	if typeof(fog.color) == "Color3" then a.Color = fog.color end
-	if typeof(fog.decay) == "Color3" then a.Decay = fog.decay end
+	if typeof(fog.color) == "Color3" then a.Color = fog.color:Lerp(SNOWY, 0.6 * snow) end
+	if typeof(fog.decay) == "Color3" then a.Decay = fog.decay:Lerp(SNOWY_FAR, 0.6 * snow) end
 	if next(a) == nil then return nil end
 	return { Atmosphere = a }
 end
@@ -198,9 +201,9 @@ function Weather.Update(dt)
 	if idle then return end
 	along = math.min(along + dt / time, 1)
 	look = WeatherKinds.Blend(fromLook, toLook, smooth(along))
-	RegionFX.Overlay(fogProps(look.fog), look.fogShare)
+	RegionFX.Overlay(fogProps(look.fog, Rain.Snow()), look.fogShare)
 	stepGround(look)
-	Rain.Update(dt, look.rain, look.rainColor)
+	Rain.Update(dt, look.rain, look.rainColor, look.frost)
 	if along >= 1 and not spec then
 		RegionFX.Overlay(nil, 0)
 		idle = not Rain.Drying()

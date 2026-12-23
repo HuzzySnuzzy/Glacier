@@ -164,6 +164,12 @@ local function clear(notify, keepTerrain)
 			removed = true
 		end
 	end
+	-- The weather and the warmth it was given (Glacier.SetWeather,
+	-- SetTemperature) were that map's.
+	if removed then
+		ReplicatedStorage:SetAttribute("GlacierWeather", nil)
+		ReplicatedStorage:SetAttribute("GlacierTemperature", nil)
+	end
 
 	if Config.Get("mp_map") ~= "" then Config.Set("mp_map", "") end
 	if notify ~= false then MapChanged:Fire(nil) end
