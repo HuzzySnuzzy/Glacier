@@ -63,7 +63,7 @@ do
 	-- but not off anyone's body, a dropped weapon, a ragdoll or each other.
 	local SHELL_GROUP = "GlacierShells"
 	pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, SHELL_GROUP)
-	for _, other in ipairs({ BODY_GROUP, DROP_GROUP, SHELL_GROUP, "GlacierRagdoll", "GlacierRagdollStill" }) do
+	for _, other in ipairs({ BODY_GROUP, DROP_GROUP, SHELL_GROUP, "GlacierRagdoll", "GlacierRagdollLimp" }) do
 		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, other)
 		pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, SHELL_GROUP, other, false)
 	end

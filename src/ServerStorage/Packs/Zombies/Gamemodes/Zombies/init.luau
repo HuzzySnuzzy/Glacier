@@ -866,6 +866,8 @@ local function setupWindow(part)
 	-- (BulletPath), and Dev Tools draws it with the other clips.
 	part:SetAttribute("PlayerClip", true)
 	CollectionService:AddTag(part, "PlayerClip")
+	-- The dead fall through it, or they hang in the gap (PlayerLifecycleServer).
+	pcall(function() part.CollisionGroup = "GlacierWindow" end)
 	local folder = Instance.new("Folder")
 	folder.Name = part.Name .. "_Boards"
 	folder.Parent = part.Parent
@@ -5578,6 +5580,7 @@ function Zombies.Stop()
 		for _, w in pairs(m.windows) do
 			if w.folder then w.folder:Destroy() end
 			w.part.CanCollide = true
+			w.part.CollisionGroup = "Default"
 		end
 		for _, p in ipairs(Players:GetPlayers()) do
 			p:SetAttribute("ZombiePoints", nil)

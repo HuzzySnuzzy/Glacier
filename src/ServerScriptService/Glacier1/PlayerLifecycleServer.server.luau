@@ -260,26 +260,27 @@ end)
 local RagdollLimp = ensureRemote("RagdollLimp")
 
 -- RAGDOLLS COLLIDE WITH THE WORLD AND NOTHING ELSE: not players, NPCs,
--- dropped weapons or vehicles (Player/Ragdoll). Two groups: a body still
--- falling (GlacierRagdoll) passes through other falling bodies -- two
--- landing on each other would fling each other off -- and lands on a body
--- that has settled (GlacierRagdollStill: anchored where it came to rest),
--- so a pile stacks. Registered here, on the server, so every client has
--- them.
+-- dropped weapons or vehicles, nor each other (Player/Ragdoll). Two groups:
+-- the dead (GlacierRagdoll) also fall through a window's unseen barrier
+-- (GlacierWindow: a part put in that group stops everything else), so none
+-- hangs in the gap; the living gone limp (GlacierRagdollLimp) are stopped by
+-- it. Registered here, on the server, so every client has them.
 do
 	local PhysicsService = game:GetService("PhysicsService")
 	local others = { "GlacierDrops", "GlacierBodies", "GlacierVehicles" }
 	for _, g in ipairs(others) do pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, g) end
-	local moving, still = "GlacierRagdoll", "GlacierRagdollStill"
-	for _, g in ipairs({ moving, still }) do
+	local dead, limp, window = "GlacierRagdoll", "GlacierRagdollLimp", "GlacierWindow"
+	pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, window)
+	for _, g in ipairs({ dead, limp }) do
 		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, g)
 		for _, o in ipairs(others) do
 			pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, g, o, false)
 		end
 	end
-	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, moving, moving, false)
-	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, still, still, false)
-	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, moving, still, true)
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, dead, dead, false)
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, limp, limp, false)
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, dead, limp, false)
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, dead, window, false)
 end
 local limpAt = {}
 RagdollLimp.OnServerEvent:Connect(function(plr, on, vel)

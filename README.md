@@ -774,15 +774,13 @@ pose it was drawing at that moment. From there:
   leg 16%.
 - **Collision:** each limb has its own invisible collider (a Humanoid turns
   limbs' own collision off), so nothing sinks into the floor. Bodies collide
-  with the world only: not players, NPCs, dropped weapons or cars. A body
-  still falling passes through other falling bodies (two landing on each
-  other would fling each other off) and through its own limbs.
+  with the world only: not players, NPCs, dropped weapons or cars, not each
+  other, not their own limbs. Nor a window's unseen barrier (Zombies'
+  windows; any part in the `GlacierWindow` collision group), so none hangs
+  in the gap. Whoever has only gone limp (`ragdoll`) is stopped by that one.
 - **Settling:** once every limb has been still for 0.6 s -- or 15 s after it
   fell, whatever it is doing -- a body is anchored where it lies. It costs
-  nothing from then on, and what falls on it lands on it, so a pile
-  stacks; a body that starts inside a settled one is let through where
-  they overlap. A round through a settled body wakes it, and anything lying
-  on it.
+  nothing from then on. A round through a settled body wakes it.
 - **Momentum:** it keeps the speed it was moving at.
 - **The killing hit:** a shot moves the body by up to 4.5 studs/s, more for
   more damage, sized by the whole body's weight -- the struck limb takes a

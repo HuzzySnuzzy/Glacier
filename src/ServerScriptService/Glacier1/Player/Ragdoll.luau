@@ -251,14 +251,12 @@ local R6_JOINTS = {
 	{ "Left Hip", "Torso", "Left Leg", r6(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), r6(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0) },
 }
 
--- COLLISION: the world, and nothing else. Four groups (registered by the
--- server: PlayerLifecycleServer), none colliding with the others, with
--- players' hulls, dropped weapons or vehicles; each with itself, so a
--- body's own limbs stay out of each other. A new body takes the group no
--- body near it is using.
--- A body falling passes through other falling bodies and lands on settled
--- ones (PlayerLifecycleServer registers both, server side).
-local MOVING, STILL = "GlacierRagdoll", "GlacierRagdollStill"
+-- COLLISION: the world, and nothing else: no other body, falling or settled,
+-- nor its own limbs, players' hulls, dropped weapons or vehicles -- nor a
+-- window's unseen barrier (GlacierWindow), which would hold a body up in the
+-- empty gap. Whoever has only gone limp is still stopped by that one: it is no
+-- way out. PlayerLifecycleServer registers all three, server side.
+local DEAD, LIMP = "GlacierRagdoll", "GlacierRagdollLimp"
 
 -- SETTLING: a body whose every limb has been slower than these (studs/s,
 -- radians/s) for SETTLE_TIME seconds is anchored where it lies -- it costs
@@ -356,62 +354,23 @@ local function setGroup(rec, name)
 	end
 end
 
--- Limbs of `rec` that are inside limbs of another body near it (`which`:
--- "still" or "moving" bodies) stop colliding with them: pushed apart, two
--- bodies that start out overlapping fling each other off.
-local function separate(rec, which)
-	if not (rec.colliders and rec.torso and rec.torso.Parent) then return end
-	rec.sep = rec.sep or {}
-	for _, other in ipairs(order) do
-		local wanted = (which == "still") == (other.frozen == true)
-		if other ~= rec and wanted and other.colliders and other.torso and other.torso.Parent
-			and (other.torso.Position - rec.torso.Position).Magnitude < 12 then
-			for _, a in ipairs(rec.colliders) do
-				for _, b in ipairs(other.colliders) do
-					if a.Parent and b.Parent and not (rec.sep[a] and rec.sep[a][b])
-						and boxesOverlap(a.CFrame, a.Size, b.CFrame, b.Size, 0.05) then
-						local c = Instance.new("NoCollisionConstraint")
-						c.Part0, c.Part1 = a, b
-						c.Parent = a
-						rec.sep[a] = rec.sep[a] or {}
-						rec.sep[a][b] = true
-					end
-				end
-			end
-		end
-	end
-end
-
 -- Anchored where it lies: settled.
 local function settle(rec)
 	if rec.frozen or not rec.model.Parent then return end
-	separate(rec, "moving")
 	for _, d in ipairs(rec.model:GetDescendants()) do
 		if d:IsA("BasePart") then d.Anchored = true end
 	end
 	rec.frozen = true
-	setGroup(rec, STILL)
 end
 
--- Moving again (shot, or what it lay on moved): and the bodies lying on it,
--- or they would hang in the air.
-local function wake(rec, depth)
+-- Moving again (shot).
+local function wake(rec)
 	if not rec.frozen or not rec.model.Parent then return end
 	rec.frozen = false
 	rec.stillFor = 0
 	rec.wokeAge = rec.age or 0
-	setGroup(rec, MOVING)
-	separate(rec, "still")
 	for _, d in ipairs(rec.model:GetDescendants()) do
 		if d:IsA("BasePart") then d.Anchored = false end
-	end
-	if (depth or 0) < 3 and rec.torso and rec.torso.Parent then
-		for _, other in ipairs(order) do
-			if other ~= rec and other.frozen and other.torso and other.torso.Parent
-				and (other.torso.Position - rec.torso.Position).Magnitude < 5 then
-				wake(other, (depth or 0) + 1)
-			end
-		end
 	end
 end
 
@@ -436,6 +395,7 @@ function Ragdoll.Become(original, info, opts)
 	if existing then
 		-- Already down (limp, then killed): it is dead now, and takes the hit.
 		existing.limp = opts.limp == true
+		setGroup(existing, existing.limp and LIMP or DEAD)
 		existing.dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1)
 		Ragdoll.Strike(existing, info)
 		return existing
@@ -643,7 +603,8 @@ function Ragdoll.Become(original, info, opts)
 	-- A COLLIDER ON EACH LIMB, the limb's own size, invisible and welded to
 	-- it: what meets the world. (The limb cannot: its Humanoid turns limbs'
 	-- collision off, and leaves arms and legs through the floor.)
-	local group = groupReady(MOVING) and MOVING or nil
+	local group = opts.limp == true and LIMP or DEAD
+	if not groupReady(group) then group = nil end
 	local colliders = {}
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("BasePart") and isLimb(d) then
@@ -753,8 +714,6 @@ function Ragdoll.Become(original, info, opts)
 		hidden = {}, conns = {}, fading = nil,
 	}
 	for _, c in pairs(colliders) do table.insert(rec.colliders, c) end
-	-- Starting inside a body that has settled: those limbs pass through it.
-	separate(rec, "still")
 	records[original] = rec
 	table.insert(order, rec)
 	for _, d in ipairs(clone:GetDescendants()) do
