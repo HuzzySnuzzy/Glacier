@@ -8,23 +8,20 @@
 --   * KEYCHAINS: a picture on a short chain, hanging from the gun's Charm
 --     point, swinging as the gun moves and turns (a little chain of points,
 --     pulled down and held to their lengths, a few steps a frame).
---   * CAMOS THAT MOVE: every texture a moving camo put on a gun, scrolled,
---     flipped through its frames, turned round the rainbow or faded in and
---     out, as its camo says -- the same on every screen, by the clock. Only
---     when asked (cl_camo_motion 1 or 2): by default every camo stays still.
+--   * CAMOS THAT MOVE: Player/CamoMotion.
 --
 -- A gun's light is the flashlight's (Player/Flashlight): it shines from the
 -- gun's light when there is one, on the same key.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CollectionService = game:GetService("CollectionService")
 local Workspace         = game:GetService("Workspace")
 
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 local State        = require(script.Parent:WaitForChild("State"))
+local CamoMotion   = require(script.Parent:WaitForChild("CamoMotion"))
 
 local WeaponGear = {}
 
@@ -308,221 +305,6 @@ local function stepCharm(gun, info, dt, camPos)
 end
 
 --=====================================================================
--- CAMOS THAT MOVE
---=====================================================================
-
--- HOW OFTEN: your own gun's (the viewmodel's) cl_camo_rate times a second,
--- 15 by default; everyone else's a third as often, and only near. A moving
--- camo is a texture on every side of every part, and each change to one
--- has Roblox rebuild it -- so the fewer, the smoother. Left still too: a
--- side facing away from the camera (until it turns), and tiny parts.
--- cl_camo_motion: 0 all still, 1 only your own gun's, 2 everyone's.
-local CAMO_RANGE = 60             -- studs: camos further from the camera stand still
-local CAMO_TINY = 0.2             -- studs: a part no bigger than this a side keeps its camo still
-local function camoRate()
-	return math.clamp(tonumber(Config.cl_camo_rate) or 15, 1, 60)
-end
-
--- The textures and parts camos put on, in lists kept as they are tagged and
--- untagged. Every frame turns its share of them, a few at a time and round
--- and round, rather than all of them every other frame: the same work,
--- spread evenly, so no one frame takes the lot -- that was a stutter.
-local camoTex, camoParts = nil, nil
-local function newRing() return { list = {}, at = {}, cursor = 1, owe = 0 } end
-local function ringAdd(r, inst)
-	if r.at[inst] then return end
-	table.insert(r.list, inst)
-	r.at[inst] = #r.list
-end
-local function ringRemove(r, inst)
-	local i = r.at[inst]
-	if not i then return end
-	local last = r.list[#r.list]
-	r.list[i] = last
-	r.at[last] = i
-	r.list[#r.list] = nil
-	r.at[inst] = nil
-end
-local function trackCamos()
-	camoTex, camoParts = newRing(), newRing()
-	for tag, ring in pairs({ [Gunsmith.CAMO_TAG] = camoTex, [Gunsmith.CAMO_PART_TAG] = camoParts }) do
-		for _, inst in ipairs(CollectionService:GetTagged(tag)) do ringAdd(ring, inst) end
-		CollectionService:GetInstanceAddedSignal(tag):Connect(function(inst) ringAdd(ring, inst) end)
-		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst) ringRemove(ring, inst) end)
-	end
-end
--- How many of a ring this frame: each of them camoRate() times a second.
-local function ringShare(r, dt)
-	local n = #r.list
-	if n == 0 then return 0 end
-	r.owe = math.min(r.owe + n * camoRate() * dt, n)
-	local count = math.floor(r.owe)
-	r.owe -= count
-	return count
-end
-local function ringNext(r)
-	if r.cursor > #r.list then r.cursor = 1 end
-	local inst = r.list[r.cursor]
-	r.cursor += 1
-	return inst
-end
-
--- What a moving camo looks like at time t, worked out once a step for all
--- its textures: nil when it does not move.
-local function camoAt(name, t, memo)
-	local v = memo[name]
-	if v ~= nil then return v or nil end
-	local c = Gunsmith.Camo(name)
-	local def = c and c.def
-	if not (def and Gunsmith.Moves(def)) then
-		memo[name] = false
-		return nil
-	end
-	v = { def = def }
-	local tile = math.max(tonumber(def.tile) or 2, 0.05)
-	if type(def.scroll) == "table" then
-		v.u = (t * (tonumber(def.scroll[1]) or 0)) % tile
-		v.v = (t * (tonumber(def.scroll[2]) or 0)) % tile
-	end
-	if type(def.frames) == "table" and #def.frames > 1 then
-		local frame = def.frames[math.floor(t * (tonumber(def.fps) or 10)) % #def.frames + 1]
-		if type(frame) == "string" then v.frame = frame end
-	end
-	local hue = tonumber(def.hue) or 0
-	if hue ~= 0 then
-		v.shift = t * hue
-		local h, sat, val = Gunsmith.Colour(def.color, Color3.new(1, 0.4, 0.4)):ToHSV()
-		if sat < 0.05 then sat = 0.6 end
-		v.tint = Color3.fromHSV((h + v.shift) % 1, sat, val)
-	end
-	-- PULSE: the picture fading toward the gun's own colour under it, done
-	-- with its tint, not its Transparency. A texture at 0 is drawn solid and
-	-- one above it see-through, and Roblox re-sorts the lot each time
-	-- hundreds of them cross over -- once a breath, a hitch every time.
-	if type(def.pulse) == "table" then
-		local lo = tonumber(def.pulse.min) or 0
-		local hi = tonumber(def.pulse.max) or 0.6
-		local k = 0.5 + 0.5 * math.sin(t * (tonumber(def.pulse.speed) or 1) * math.pi * 2)
-		v.fade = math.clamp(lo + (hi - lo) * k, 0, 1)
-		v.base = Gunsmith.Colour(def.color, Color3.new(1, 1, 1))
-	end
-	memo[name] = v
-	return v
-end
-
--- What a camo'd part is, for good: on your own gun (the viewmodel's, in
--- the camera) or not, and too small to bother. [part] = { own, tiny }
-local camoPartInfo = setmetatable({}, { __mode = "k" })
-local lastTurned = setmetatable({}, { __mode = "k" })   -- [texture or part] = os.clock() it was last moved on
-
--- Whether a part's camo is worth moving now, and whether it is on your own
--- gun: in the world, drawn on this screen (not your body's hidden copy of
--- the gun in first person, nor the viewmodel behind a scope), near enough,
--- big enough, and wanted (cl_camo_motion). Once a frame per part.
-local function camoShown(part, cam, camPos, seen)
-	local v = seen[part]
-	if v ~= nil then return v end
-	v = false
-	if part:IsA("BasePart") then
-		local info = camoPartInfo[part]
-		if not info then
-			local size = part.Size
-			info = { own = cam ~= nil and part:IsDescendantOf(cam),
-				tiny = math.max(size.X, size.Y, size.Z) <= CAMO_TINY }
-			camoPartInfo[part] = info
-		end
-		local motion = tonumber(Config.cl_camo_motion) or 0
-		if not info.tiny and (motion >= 2 or (motion == 1 and info.own))
-			and part.LocalTransparencyModifier < 0.99 and part.Transparency < 0.99
-			and (info.own or (part.Position - camPos).Magnitude <= CAMO_RANGE)
-			and part:IsDescendantOf(Workspace) then
-			v = info.own and "own" or "other"
-		end
-	end
-	seen[part] = v
-	return v
-end
-
--- Time to move this one on: your gun's every visit (cl_camo_rate a
--- second), another's a third as often.
-local function camoDue(inst, shown, now)
-	if shown == "own" then return true end
-	local last = lastTurned[inst]
-	return not last or now - last >= 3 / camoRate()
-end
-
--- A texture's side facing the camera (or near enough): one facing away is
--- not seen, and is moved on when it turns.
-local NORMAL = {}
-for _, id in ipairs(Enum.NormalId:GetEnumItems()) do NORMAL[id] = Vector3.FromNormalId(id) end
-local function facesCamera(tex, part, camPos)
-	local n = NORMAL[tex.Face]
-	if not n then return true end
-	local toCam = camPos - part.Position
-	local m = toCam.Magnitude
-	if m < 1e-3 then return true end
-	return part.CFrame:VectorToWorldSpace(n):Dot(toCam / m) > -0.15
-end
-
-local function stepCamos(dt)
-	-- Still (cl_camo_motion 0, the default): nothing moved, nothing kept.
-	if (tonumber(Config.cl_camo_motion) or 0) <= 0 then return end
-	if not camoTex then trackCamos() end
-	local t = os.clock()
-	local cam = Workspace.CurrentCamera
-	local camPos = cam and cam.CFrame.Position or Vector3.zero
-	local memo, seen = {}, {}
-	for _ = 1, ringShare(camoTex, dt) do
-		local tex = ringNext(camoTex)
-		local part = tex and tex.Parent
-		local shown = part and tex:IsA("Texture") and camoShown(part, cam, camPos, seen)
-		if shown and camoDue(tex, shown, t) and facesCamera(tex, part, camPos) then
-			lastTurned[tex] = t
-			local v = camoAt(tex:GetAttribute("Camo"), t, memo)
-			if v then
-				if v.u then tex.OffsetStudsU, tex.OffsetStudsV = v.u, v.v end
-				if v.frame and tex.Texture ~= v.frame then tex.Texture = v.frame end
-				if v.fade then
-					tex.Color3 = (v.tint or v.base):Lerp(part.Color, v.fade)
-				elseif v.tint then
-					tex.Color3 = v.tint
-				end
-			end
-		end
-	end
-	for _ = 1, ringShare(camoParts, dt) do
-		local part = ringNext(camoParts)
-		local shown = part and camoShown(part, cam, camPos, seen)
-		if shown and camoDue(part, shown, t) then
-			lastTurned[part] = t
-			local v = camoAt(part:GetAttribute("Camo"), t, memo)
-			if v then
-				-- Its own colour round the rainbow.
-				if v.shift then
-					local base = part:GetAttribute("CamoColor")
-					if typeof(base) == "Color3" then
-						local h, sat, val = base:ToHSV()
-						if sat < 0.05 then sat = 0.6 end
-						part.Color = Color3.fromHSV((h + v.shift) % 1, sat, math.max(val, 0.4))
-					end
-				end
-				-- A mesh wearing it by its UVs: a flipbook's frame as its
-				-- texture; a SpecialMesh's tint round the rainbow.
-				if part:GetAttribute("CamoMesh") then
-					local mesh, prop = Gunsmith.MeshOf(part)
-					if mesh and v.frame and mesh[prop] ~= v.frame then
-						pcall(function() mesh[prop] = v.frame end)
-					end
-					if mesh and v.tint and mesh:IsA("SpecialMesh") then
-						mesh.VertexColor = Vector3.new(v.tint.R, v.tint.G, v.tint.B)
-					end
-				end
-			end
-		end
-	end
-end
-
---=====================================================================
 -- EACH FRAME (after the viewmodel is placed)
 --=====================================================================
 
@@ -574,7 +356,7 @@ function WeaponGear.Update(dt)
 		end
 	end
 
-	stepCamos(math.min(dt, 0.1))
+	CamoMotion.Update()
 end
 
 -- The gun's light, for the flashlight: its Emitter and the light's settings,

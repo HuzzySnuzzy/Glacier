@@ -1,0 +1,299 @@
+-- tools/test_camomotion.lua: pictures that change on a gun without touching
+-- the gun (Player/LivePictures) and the camos that move by them
+-- (Player/CamoMotion), outside Roblox, on stand-ins. Run by
+-- tools/check_place.py; prints FAIL: lines.
+--
+--   lua5.1 tools/test_camomotion.lua <repo root>
+
+local root = arg[1] or "."
+local fails = 0
+local function check(cond, what) if not cond then fails = fails + 1 print("FAIL: " .. what) end end
+
+-- STAND-INS ------------------------------------------------------------------
+math.clamp = function(v, a, b) return math.max(a, math.min(b, v)) end
+local function inside(b, at, n) assert(at % 1 == 0 and at >= 0 and at + n <= b.n, "outside the buffer: " .. at) end
+buffer = {
+	create = function(n) local b = { n = n } for i = 0, n - 1 do b[i] = 0 end return b end,
+	readu8 = function(b, at) inside(b, at, 1) return b[at] end,
+	writeu8 = function(b, at, v) inside(b, at, 1) assert(v % 1 == 0 and v >= 0 and v < 256, "not a byte: " .. v) b[at] = v end,
+	readu32 = function(b, at) inside(b, at, 4) return b[at] + b[at + 1] * 256 + b[at + 2] * 65536 + b[at + 3] * 16777216 end,
+	writeu32 = function(b, at, v)
+		inside(b, at, 4)
+		assert(v % 1 == 0 and v >= 0 and v < 4294967296, "not a u32: " .. v)
+		for i = 0, 3 do b[at + i] = v % 256 v = math.floor(v / 256) end
+	end,
+	copy = function(to, at, from, start, n) inside(to, at, n) inside(from, start, n) for i = 0, n - 1 do to[at + i] = from[start + i] end end,
+}
+task = { wait = function() end, spawn = function(f, ...) f(...) end }
+Vector2 = { new = function(x, y) return { X = x, Y = y } end, zero = { X = 0, Y = 0 } }
+local V = {}
+V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end end
+V.__sub = function(a, b) return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+Vector3 = { new = function(x, y, z) return setmetatable({ X = x, Y = y, Z = z }, V) end }
+local C = {}
+C.__index = C
+C.__eq = function(a, b) return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 1e-6 end
+function C.ToHSV(c)
+	local hi, lo = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+	local d, h = hi - lo, 0
+	if d > 0 then
+		if hi == c.R then h = (c.G - c.B) / d % 6 elseif hi == c.G then h = (c.B - c.R) / d + 2 else h = (c.R - c.G) / d + 4 end
+	end
+	return h / 6, hi > 0 and d / hi or 0, hi
+end
+Color3 = { new = function(r, g, b) return setmetatable({ R = r, G = g, B = b }, C) end }
+Color3.fromHSV = function(h, s, v)
+	local function f(n) local k = (n + h * 6) % 6 return v - v * s * math.max(0, math.min(k, 4 - k, 1)) end
+	return Color3.new(f(5), f(3), f(1))
+end
+function typeof(v) return getmetatable(v) == C and "Color3" or type(v) end
+Content = { fromUri = function(u) return { uri = u } end, fromObject = function(o) return { object = o } end }
+
+local clock = 100
+os.clock = function() return clock end
+local allowed, uploads, wrote = true, {}, 0
+local assets = {
+	CreateEditableImage = function(_, o)
+		if not allowed then error("Mesh / Image APIs are not enabled") end
+		return { Size = o.Size, WritePixelsBuffer = function(self, _, size, b)
+			assert(size.X * size.Y * 4 == b.n, "the wrong size")
+			self.pixels = b
+			wrote = wrote + 1
+		end, Destroy = function() end }
+	end,
+	CreateEditableImageAsync = function(_, content)
+		if not allowed then error("Mesh / Image APIs are not enabled") end
+		local u = assert(uploads[content.uri], "no such picture")
+		return { Size = Vector2.new(u.w, u.h), ReadPixelsBuffer = function() return u.pixels end, Destroy = function() end }
+	end,
+}
+
+-- THE PICTURES ---------------------------------------------------------------
+local function blank(size) return buffer.create(size * size * 4) end
+local function dot(b, size, x, y, r, g, bl, a)
+	for i, v in ipairs({ r, g, bl, a }) do buffer.writeu8(b, (y * size + x) * 4 + i - 1, v) end
+end
+local function at(b, size, x, y)
+	local k = (y * size + x) * 4
+	return b[k], b[k + 1], b[k + 2], b[k + 3]
+end
+local function shows(b) local n = 0 for i = 3, b.n - 1, 4 do if b[i] > 0 then n = n + 1 end end return n end
+
+game = { GetService = function() return assets end }
+local LIVE = root .. "/src/ServerScriptService/Glacier1/Player/LivePictures.luau"
+local Live = assert(loadfile(LIVE))()
+
+local big = blank(8)
+dot(big, 8, 0, 0, 200, 100, 0, 255)
+dot(big, 8, 1, 0, 0, 0, 0, 0)
+local small = Live.Shrink(big, 8, 8, 4)
+local r, g, b, a = at(small, 4, 0, 0)
+check(r == 200 and g == 100 and b == 0 and a == 64, "shrunk: a quarter of a dot, its colour kept")
+check(shows(small) == 1, "and only that")
+check(shows(Live.Shrink(small, 4, 4, 8)) == 4, "a small picture made bigger")
+
+local pic = blank(4)
+dot(pic, 4, 3, 1, 200, 100, 50, 255)
+local s = Live.Sliding(pic, 4)
+local out = Live.Slide(s, 0.25, 0.5, Color3.new(1, 0.5, 1), 0.5)
+r, g, b, a = at(out, 4, 0, 3)
+check(r == 200 and g == 50 and b == 50 and a == 127, "slid over the edge and on at the other, tinted, half gone")
+check(shows(out) == 1, "one dot is still one")
+r, g, b, a = at(out, 4, 2, 2)
+check(r == 255 and g == 127 and a == 0, "clear is clear, in the tint")
+check(shows(Live.Slide(s, 0, 0, Color3.new(1, 1, 1), 0)) == 0, "gone is gone")
+
+-- Drops: one of four over the edge, five of one.
+local rain = blank(8)
+for _, p in ipairs({ { 0, 2 }, { 7, 2 }, { 0, 3 }, { 7, 3 }, { 2, 0 }, { 4, 0 }, { 6, 5 }, { 3, 5 }, { 4, 7 } }) do dot(rain, 8, p[1], p[2], 90, 100, 110, 200) end
+local drops = Live.Gathering(rain, 8, 10)
+check(drops.bits == 5, "drops told apart, one over the edge being one (" .. drops.bits .. ")")
+local p = Live.Empty(drops)
+check(shows(p.out) == 0, "none at first")
+local last = 0
+for step = 1, 10 do
+	Live.Gather(drops, p, step)
+	local n = shows(p.out)
+	check(n >= last, "more and more")
+	last = n
+end
+check(last == 9, "to all of them")
+r, g, b, a = at(p.out, 8, 7, 2)
+check(r == 90 and g == 100 and b == 110 and a == 200, "as they were painted")
+check(Live.Gather(drops, p, 10) == false and Live.Gather(drops, p, 0) == true and shows(p.out) == 0, "and back to none")
+
+-- CAMOS ------------------------------------------------------------------------
+local IS = { MeshPart = "BasePart", Part = "BasePart" }
+local M, I = {}, {}
+local touched = 0           -- things set on a texture that is on a gun
+local tagged, signals = {}, {}
+local function make(class, parent, props)
+	local o = setmetatable({}, I)
+	rawset(o, "p", { ClassName = class, Color = Color3.new(1, 0, 0), Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, 0, 0), Transparency = 0, LocalTransparencyModifier = 0 })
+	rawset(o, "attrs", {})
+	for k, v in pairs(props or {}) do o.p[k] = v end
+	o.p.Parent = parent
+	return o
+end
+function M:IsA(c) return self.p.ClassName == c or IS[self.p.ClassName] == c end
+function M:GetAttribute(k) return self.attrs[k] end
+function M:SetAttribute(k, v) self.attrs[k] = v end
+function M:IsDescendantOf(x) local n = self.p.Parent while n do if n == x then return true end n = n.p.Parent end return false end
+I.__index = function(o, k) return M[k] or o.p[k] end
+I.__newindex = function(o, k, v)
+	if o.p.ClassName == "Texture" then
+		if (k == "ColorMapContent" or k == "TextureContent") and noContent then error("no such property") end
+		touched = touched + 1
+	elseif k == "ColorMapContent" then
+		error("ColorMapContent is not a member of " .. o.p.ClassName)
+	end
+	o.p[k] = v
+end
+local place = make("DataModel")
+local world = make("Workspace", place)
+local cam = make("Camera", world)
+rawset(cam.p, "CFrame", { Position = Vector3.new(0, 0, 0) })
+world.p.CurrentCamera = cam
+
+local WHITE = Color3.new(1, 1, 1)
+local camos = {
+	Hex = { texture = "hex", tile = 0.5, color = Color3.new(0, 1, 1), scroll = { 0.25, 0 }, pulse = { speed = 0.5, min = 0.2, max = 0.6 } },
+	Film = { frames = { "a", "b" }, fps = 10 },
+	Prism = { hue = 0.1 },
+	Lost = { texture = "nothing", scroll = { 1, 0 } },
+}
+uploads.hex = { w = 128, h = 128, pixels = blank(128) }
+dot(uploads.hex.pixels, 128, 5, 5, 255, 255, 255, 255)
+for i, id in ipairs({ "a", "b" }) do
+	uploads[id] = { w = 128, h = 128, pixels = blank(128) }
+	for x = 1, i do dot(uploads[id].pixels, 128, x * 9, 0, 255, 255, 255, 255) end
+end
+local Gunsmith = {
+	CAMO_TAG = "tex", CAMO_PART_TAG = "part",
+	Camo = function(n) return camos[n] and { name = n, def = camos[n] } end,
+	Colour = function(v, other) return v or other end,
+	Moves = function(d) return d.scroll ~= nil or d.frames ~= nil or d.hue ~= nil or d.pulse ~= nil end,
+	MeshOf = function(o) return o end,
+}
+local Config = { cl_camo_motion = 2, cl_camo_rate = 30, Command = function() end }
+local stubs = {}
+local function finder() return setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end }) end
+local function signal(tag, what) return { Connect = function(_, f) signals[tag .. what] = f end } end
+script = { Parent = finder() }
+require = function(n) return assert(stubs[n], "no stand-in for " .. tostring(n)) end
+local CollectionService = {
+	GetTagged = function(_, tag) return tagged[tag] or {} end,
+	GetInstanceAddedSignal = function(_, tag) return signal(tag, "+") end,
+	GetInstanceRemovedSignal = function(_, tag) return signal(tag, "-") end,
+}
+place.IsLoaded = true
+local services = { AssetService = assets, CollectionService = CollectionService, Workspace = world, ReplicatedStorage = { WaitForChild = finder } }
+game = setmetatable({ GetService = function(_, n) return services[n] end }, { __eq = function() return true end })
+
+-- A gun of `n` parts in a camo, before any of this looks.
+local function gun(parent, camo, n, far)
+	local m, list = make("Model", parent), {}
+	for _ = 1, n do
+		local part = make("MeshPart", m, { Position = Vector3.new(far or 0, 0, 0) })
+		if camos[camo].texture then
+			for _ = 1, 6 do
+				local t = make("Texture", part, { Color3 = WHITE, Texture = "hex" })
+				t:SetAttribute("Camo", camo)
+				tagged.tex = tagged.tex or {}
+				table.insert(tagged.tex, t)
+				list[#list + 1] = t
+			end
+		else
+			part:SetAttribute("Camo", camo)
+			if camos[camo].frames then part:SetAttribute("CamoMesh", true) else part:SetAttribute("CamoColor", part.Color) end
+			tagged.part = tagged.part or {}
+			table.insert(tagged.part, part)
+			list[#list + 1] = part
+		end
+	end
+	return list
+end
+local function load()
+	stubs = { Config = Config, Gunsmith = Gunsmith, LivePictures = assert(loadfile(LIVE))() }
+	-- (`gun:IsDescendantOf(game)`: the stand-in place is not that table.)
+	local motion = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/CamoMotion.luau"))
+	setfenv(motion, setmetatable({ game = setmetatable({ GetService = game.GetService }, { __index = place }) }, { __index = _G }))
+	return motion()
+end
+local realDesc = M.IsDescendantOf
+function M:IsDescendantOf(x) if type(rawget(x, "p")) ~= "table" then return realDesc(self, place) end return realDesc(self, x) end
+local Motion
+local function run(sec) for _ = 1, math.floor(sec * 60 + 0.5) do clock = clock + 1 / 60 Motion.Update() end end
+
+local vm = make("Model", cam)
+local mine, theirs = gun(vm, "Hex", 20), gun(world, "Hex", 5, 30)
+local film, prism = gun(world, "Film", 1), gun(vm, "Prism", 3)
+local lost = gun(world, "Lost", 1)
+Motion = load()
+run(0.5)
+check(mine[1].ColorMapContent and mine[1].ColorMapContent.object, "a live picture on a moving camo")
+local image = mine[1].ColorMapContent.object
+check(theirs[1].ColorMapContent.object == image, "the same one on every gun in it")
+check(mine[1].Color3 == WHITE, "its tint is in the picture")
+check(film[1].TextureContent and film[1].TextureContent.object ~= image, "a mesh's flipbook, on its own texture")
+check(lost[1].ColorMapContent == nil and Motion.Info():find("Lost: failed"), "one that can't be read stays as it is, and is told of")
+
+touched, wrote = 0, 0
+local before = Motion.At(camos.Hex, clock)
+local colour = prism[1].Color
+run(2)
+check(touched == 0, "moving sets nothing on a gun (" .. touched .. ")")
+check(wrote >= 100 and wrote <= 130, "two pictures drawn 30 times a second, whatever the guns (" .. wrote .. ")")
+check(not (prism[1].Color == colour), "a rainbow gun's own colour turns")
+local v = Motion.At(camos.Hex, 1)
+check(math.abs(v.u - 0.5) < 1e-9 and v.v == 0 and v.strong <= 0.8 and v.strong >= 0.4, "how far on and how strong, by the clock")
+check(Motion.At(camos.Film, 0.05).frame == 1 and Motion.At(camos.Film, 0.15).frame == 2, "a flipbook by the clock")
+
+-- Out of sight: not drawn.
+for _, t in ipairs(mine) do t.Parent.p.LocalTransparencyModifier = 1 end
+for _, t in ipairs(theirs) do t.Parent.p.Position = Vector3.new(500, 0, 0) end
+film[1].p.Position = Vector3.new(500, 0, 0)
+run(0.5)
+wrote = 0
+run(1)
+check(wrote == 0, "nobody to see it: not drawn (" .. wrote .. ")")
+for _, t in ipairs(mine) do t.Parent.p.LocalTransparencyModifier = 0 end
+
+-- A gun taken out later.
+local late = gun(vm, "Hex", 1)
+for _, t in ipairs(late) do signals["tex+"](t) end
+check(late[1].ColorMapContent and late[1].ColorMapContent.object == image, "a gun just taken out has it at once")
+
+-- Yours only; then still.
+Config.cl_camo_motion = 1
+run(0.5)
+check(mine[1].ColorMapContent.object == image and theirs[1].Texture == "hex" and theirs[1]:GetAttribute("CamoLive") == nil, "yours only: the others' own picture back")
+check(theirs[1].Color3 == camos.Hex.color, "and tint")
+Config.cl_camo_motion = 0
+run(0.5)
+check(mine[1]:GetAttribute("CamoLive") == nil and mine[1].Color3 == camos.Hex.color, "still: all of them back")
+touched, wrote = 0, 0
+colour = prism[1].Color
+run(1)
+check(touched == 0 and wrote == 0 and prism[1].Color == colour, "and nothing moves")
+
+-- A game that doesn't allow them: still, colours turn all the same.
+allowed, tagged, signals = false, {}, {}
+Config.cl_camo_motion = 2
+mine, prism = gun(vm, "Hex", 2), gun(vm, "Prism", 1)
+Motion = load()
+touched, colour = 0, prism[1].Color
+run(1)
+check(touched == 0 and mine[1].ColorMapContent == nil, "not allowed: a camo with a picture stays still")
+check(not (prism[1].Color == colour), "and one that is only colour moves")
+check(Motion.Info():find("Allow Mesh"), "camo_info says what to turn on")
+
+-- A Roblox whose textures won't have one: as it was, not blank.
+allowed, noContent, tagged, signals = true, true, {}, {}
+mine = gun(vm, "Hex", 1)
+Motion = load()
+run(1)
+check(mine[1].Texture == "hex" and mine[1].Color3 == WHITE and mine[1]:GetAttribute("CamoLive") == nil, "a texture that won't have one is left alone")
+
+print(fails == 0 and "camo motion: ok" or (fails .. " failed"))
+os.exit(fails == 0 and 0 or 1)

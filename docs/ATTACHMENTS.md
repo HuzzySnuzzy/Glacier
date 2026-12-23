@@ -4,7 +4,8 @@ Guns take **attachments** (optics, magazines, grips, stocks, lasers and
 lights, keychains) and **camos** (a picture or a colour over the gun, still
 or moving). The shared code is `ReplicatedStorage.GlacierModules.Gunsmith`. The server half
 is `Glacier1/GunsmithServer`; on the client, `Player/GunsmithMenu` is the
-menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
+menu and `Player/WeaponGear` draws lasers and keychains, `Player/CamoMotion` moves
+camos.
 
 ## Using them
 
@@ -33,8 +34,8 @@ menu and `Player/WeaponGear` draws lasers, keychains and moving camos.
 | `sv_attachments` | true | players change attachments. Off: only a game mode does (Zombies turns it off) |
 | `sv_camos` | true | players change camos. Off: only a game mode does |
 | `cl_lasers_others` | true | other players' and NPCs' lasers are drawn |
-| `cl_camo_motion` | 0 | moving camos: 0 all still (the default), 1 only your own gun's, 2 everyone's (Settings, Graphics: Moving camos) |
-| `cl_camo_rate` | 15 | times a second your gun's moving camo moves on; others' a third as often, and only within 60 studs (Camo motion rate) |
+| `cl_camo_motion` | 2 | moving camos: 0 all still, 1 only your own gun's, 2 everyone's (Settings, Graphics: Moving camos) |
+| `cl_camo_rate` | 30 | times a second a moving camo moves on (Camo motion rate); a camo nobody within 120 studs has in view isn't drawn |
 
 ## How it works
 
@@ -196,19 +197,23 @@ gunsmith (attachments still can), and a preset's camo doesn't replace it.
 
 **On a plain part** the picture goes on every side as a tiled Texture.
 
-**What moving costs.** A moving camo is a texture on every side of every
-part, and Roblox rebuilds a texture each time it changes, so a gun with
-many parts costs far more to move than one with few. Each frame moves
-on an even share of them: your own gun's `cl_camo_rate` (15) times a
-second, other guns' a third as often and only within 60 studs. A side
-facing away from the camera waits until it turns, and parts no bigger than
-0.2 studs keep theirs still. **By default they don't move at all**
-(`cl_camo_motion 0`, Settings, Graphics: Moving camos): a camo keeps the look
-it starts with -- on a gun of many parts, moving it cost too many frames.
-`1` moves only your own gun's, `2` everyone's. A pulse fades the picture by its tint, toward the colour of the
-part under it, never by making it see-through: a see-through texture is
-drawn in a slower pass, and hundreds of them going in and out of it every
-breath was a hitch every time.
+**What moving costs.** Setting anything on a Texture (its offset, its tint,
+how see-through it is) appears to have Roblox build again the gun it is on,
+and the arms that hold it: the finer the mesh, the longer the hitch. So
+nothing is set on a gun to move its camo. Each moving camo is one **live
+picture** (an EditableImage, 128 x 128, `Player/LivePictures`), put once on
+every gun in it, and only the picture is drawn again, `cl_camo_rate` times a
+second (`Player/CamoMotion`). A gun's triangles don't come into it, and ten
+guns in a camo cost what one does. A camo that only turns the gun's own
+colour (`hue`, no picture: Prism) sets the parts' Color, which is cheap.
+
+**Live pictures have to be allowed.** In Studio they work as they are. A
+published game needs **Allow Mesh / Image APIs** on (Experience Settings,
+Security), which its owner can turn on once their age (13+) and ID are
+verified. The camo's picture may have to be one the game's owner uploaded.
+Without them a camo with a picture stays still, as it starts; `camo_info` in
+the console says which camos move and what is wrong with the others. Beads of
+rain gather the same way.
 
 **On a mesh** (a MeshPart, or a Part with a SpecialMesh) the camo takes the
 place of the mesh's own look: its SurfaceAppearance and its texture, which

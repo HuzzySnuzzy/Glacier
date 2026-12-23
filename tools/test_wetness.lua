@@ -49,6 +49,7 @@ local PROPS = {
 }
 local IS = { Part = "BasePart", Texture = "Decal" }
 local I = {}
+writes = 0
 local function make(class, name, parent, props)
 	local o = setmetatable({}, I)
 	rawset(o, "p", { ClassName = class, Name = name or class })
@@ -87,6 +88,7 @@ I.__index = function(o, k)
 	return v
 end
 I.__newindex = function(o, k, v)
+	if o.p.ClassName == "Texture" and o.p.Parent then writes = writes + 1 end   -- (one on a body: each has it built again)
 	if k == "Parent" then
 		local old = o.p.Parent
 		if old then for i, c in ipairs(old.kids) do if c == o then table.remove(old.kids, i) break end end end
@@ -111,6 +113,19 @@ local stubs = {
 	Gunsmith = { IsGlass = function(p) return p.Transparency > 0.05 or p.Name == "Lens" end },
 	Rain = { Image = function(k) return "rbxassetid://" .. #k end, Amount = function() return rain end, Over = function() return dry and 0 or rain end },
 	Ragdoll = { Folder = function() return corpses end },
+}
+-- Live pictures: none at first (a game that doesn't allow them), then below
+-- with them: a picture is a number of drops, 0 to 40.
+local live, made, drawn = false, 0, 0
+stubs.LivePictures = {
+	Load = function(_, _, done) done(live and "pixels" or nil) end,
+	Breather = function() end,
+	Gathering = function(_, _, steps) return { steps = steps } end,
+	Empty = function() return { step = 0 } end,
+	New = function() made = made + 1 return { Destroy = function() end } end,
+	Put = function(t, image) t.ColorMapContent = image return true end,
+	Gather = function(_, p, step) local was = p.step p.step = step p.out = step return was ~= step end,
+	Write = function(image, _, out) image.drops = out drawn = drawn + 1 end,
 }
 local function finder() return setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end }) end
 game = { GetService = function(_, n)
@@ -248,6 +263,78 @@ check(not spray or spray.Rate == 0, "nothing bursts on a hidden gun")
 mine.LocalTransparencyModifier = 0
 run(0.5)
 check(mine:FindFirstChild("GlacierWetSpray").Rate > 5, "and does once it is shown")
+
+-- PUT ON ONCE, TAKEN OFF ONCE -------------------------------------------------
+-- (Setting anything on a Texture has the gun it is on built again.)
+local function restart()
+	State.viewmodel = nil
+	for _, f in ipairs({ npcs, corpses }) do for _, m in ipairs(f:GetChildren()) do m:Destroy() end end
+	vm:Destroy()
+	run(0.3)
+	rain, dry = 0, false
+	run(1)
+	Wet = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/Wetness.luau"))()
+end
+-- Every change of anything set seldom, over `s` seconds: how many of the steps
+-- set a Texture, and how many the gun's sheen.
+local function watch(gunPart, s)
+	local set, sheens, was = 0, 0, gunPart.Reflectance
+	for _ = 1, math.ceil(s / 0.1) do
+		local before = writes
+		run(0.1)
+		if writes > before then set = set + 1 end
+		if gunPart.Reflectance ~= was then sheens, was = sheens + 1, gunPart.Reflectance end
+	end
+	return set, sheens
+end
+for _, mode in ipairs({ "plain", "live" }) do
+	restart()
+	live = mode == "live"
+	local q = body(vec(3, 5, 0))
+	local part = q:FindFirstChild("Holding"):FindFirstChild("Receiver")
+	local others = {}
+	for i = 1, 11 do others[i] = body(vec(4 + i, 5, 0)) end
+	rain, made = 1, 0
+	run(1)
+	check((count(part, "GlacierWet") == 6) == live, mode .. ": beads at once only where they can gather")
+	local set, sheens = watch(part, 12)
+	check(count(part, "GlacierWet") == 6, mode .. ": beads on a wet gun")
+	check(set == 0, mode .. ": nothing is set on a bead while it soaks (" .. set .. " steps did)")
+	check(sheens >= 3 and sheens <= 6, mode .. ": its sheen comes in a few steps (" .. sheens .. ")")
+	check(math.abs(part.Reflectance - 0.2) < 0.001, mode .. ": and all the way")
+	local beaded = 0
+	for _, o in ipairs(others) do
+		if count(o, "GlacierWet") > 0 then beaded = beaded + 1 end
+		check(math.abs(o:FindFirstChild("Holding"):FindFirstChild("Receiver").Reflectance - 0.2) < 0.001, mode .. ": everyone's sheen comes")
+	end
+	check(beaded == 4, mode .. ": beads on the five nearest only")
+	if live then
+		local bead = part:FindFirstChild("GlacierWet")
+		check(made == 5, "a live picture for each body (" .. made .. ")")
+		check(bead.ColorMapContent.drops == 40, "all its drops there")
+		drawn = 0
+		run(5)
+		check(drawn == 0, "and it is not drawn again once they are")
+		-- Another gun in its hands, wet as the rest of it at once.
+		part.Parent.Parent = nil
+		local new = make("Part", "Receiver", make("Model", "Holding", q), { Size = vec(0.3, 0.4, 3) })
+		run(0.3)
+		check(count(new, "GlacierWet") == 6 and new:FindFirstChild("GlacierWet").ColorMapContent == bead.ColorMapContent, "a gun just drawn has the same beads")
+		part = new
+	end
+	dry = true
+	set = watch(part, 20)
+	check(set == 0 and count(part, "GlacierWet") == 6, mode .. ": nor while it dries")
+	run(15)
+	check(count(q, "GlacierWet") == 0 and part.Reflectance == 0, mode .. ": and off when it has")
+	-- The next to come out in the rain wears a picture already made.
+	for _, m in ipairs(npcs:GetChildren()) do m:Destroy() end
+	run(0.3)
+	dry = false
+	body(vec(3, 5, 0))
+	run(10)
+	if live then check(made == 5, "a picture is used again (" .. made .. ")") end
+end
 
 print(fails == 0 and "wetness: ok" or (fails .. " failed"))
 os.exit(fails == 0 and 0 or 1)

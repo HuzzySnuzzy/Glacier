@@ -471,8 +471,8 @@ Define("cl_bullet_size", 1, FCVAR.CLIENT)                               -- round
 Define("sv_bullet_model", "BulletProjectile", FCVAR.REPLICATED)
 Define("sv_shell_model", "Case", FCVAR.REPLICATED)
 Define("sv_shell_sound", "shell_drop", FCVAR.REPLICATED)                -- a spent shell's tink as it lands (a sound key or an asset id; "" none), unless its gun names its own
-Define("cl_camo_motion", 0, FCVAR.CLIENT)                              -- moving camos: 0 still (the default: a gun of many parts costs a lot to move), 1 only your own gun's, 2 everyone's
-Define("cl_camo_rate", 15, FCVAR.CLIENT)                               -- times a second your gun's moving camo is turned (others' a third as often)
+Define("cl_camo_motion", 2, FCVAR.CLIENT)                              -- moving camos (Player/CamoMotion): 0 still, 1 only your own gun's, 2 everyone's (one picture for each camo, however many guns; camo_info)
+Define("cl_camo_rate", 30, FCVAR.CLIENT)                               -- times a second a moving camo's picture is drawn
 Define("cl_shells", true, FCVAR.CLIENT)                                 -- spent shells thrown from guns that throw them
 Define("cl_shells_max", 120, FCVAR.CLIENT)                              -- most lying around at once (dropped mags too); past it the oldest goes
 Define("cl_magdrop", true, FCVAR.CLIENT)                                -- guns that drop their mag on reload drop it

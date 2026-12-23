@@ -155,6 +155,9 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, fog
   (SoundKeys' `rain_loop`, no id yet), duller
   indoors. Bodies and guns out in it get wet (`Player/Wetness`): darker,
   shinier, beaded, dripping, and dry again under a roof (`cl_weather_wet`).
+  Beads gather drop by drop where the game allows live pictures
+  (docs/ATTACHMENTS.md, What moving costs); where it doesn't they come all at
+  once on something wet enough.
   Its pictures are `assets/rain` (made by
   `tools/make_rain_textures.py`): upload them and paste the ids into
   `GlacierModules/RainImages`; one without an id isn't drawn. For each

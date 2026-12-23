@@ -8,8 +8,8 @@
 --   DARKER AND SHINIER: clothes, skin and gear darken; everything takes a
 --   sheen (Reflectance). A gun keeps its colour (it glows when hot, a camo
 --   may move) and takes more of the sheen.
---   BEADS of water over your arms and gun and the bodies nearest you
---   (RainImages.beads; none without its id).
+--   BEADS of water gather over your arms and gun and the bodies nearest you
+--   (RainImages.beads; none without its id): THE PICTURE OF BEADS, below.
 --   A round head shows a picture on its front only (that is all its mesh maps),
 --   so its beads are on an unseen shell round it: THE HEAD, below.
 --   SPRAY where rain bursts on heads, shoulders and guns, and DRIPS off them.
@@ -18,6 +18,11 @@
 -- one (a corpse, the arms' sleeves) knows it too, and dries to the right look;
 -- how wet a body is, as an attribute on it.
 -- Changed by something else meanwhile: that is its dry look now.
+--
+-- WHAT IT COSTS. Setting a part's Color is cheap. Nearly anything else set on
+-- a body or a gun in its hands may have Roblox build it again, every triangle,
+-- so that is done seldom: the sheen and the clothes in SHINE_STEPS steps, a
+-- few bodies at a time, and beads put on once and taken off once.
 --
 -- cl_weather_wet: how wet it looks, 0..2 (0 none).
 
@@ -31,6 +36,7 @@ local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
 local State = require(script.Parent.State)
 local Rain = require(script.Parent:WaitForChild("Rain"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
+local Live = require(script.Parent:WaitForChild("LivePictures"))
 
 local Wetness = {}
 
@@ -41,8 +47,14 @@ local DRY = 1 / 30         -- drier a second under a roof
 local NEAR = 75            -- studs: bodies further off are left as they are
 local MOST = 24            -- bodies at once, the nearest
 local BEADS_NEAR = 24      -- studs, and
+local BEADS_KEEP = 34      -- studs: one that has them keeps them to here
 local BEADS_MOST = 5       -- bodies, that get beads
 local BEAD_PARTS = { mine = 16, other = 8 }   -- the biggest parts of each that do
+local BEAD_SIZE = 256      -- pixels a side of a live picture of beads
+local BEAD_STEPS = 40      -- steps from the first drop to all of them
+local PLAIN_ON, PLAIN_OFF = 0.35, 0.15   -- how wet, for beads that can't gather
+local SHINE_STEPS = 5      -- steps from dry to the full sheen
+local SHINE_TURNS = 3      -- bodies given one at once
 local MARK = "GlacierWet"  -- the name of what this adds
 
 -- How much of each at fully wet.
@@ -95,17 +107,18 @@ local function wetten(item, inst, prop, wet, k)
 	item[prop] = now
 end
 
-local function applyItem(inst, item, wet)
+-- (`sheen`: how wet, for what is set seldom.)
+local function applyItem(inst, item, wet, sheen)
 	local gun = item.gun
 	if item.kind == "part" then
-		wetten(item, inst, "Reflectance", wet, gun and SHINE.gun or SHINE.body)
+		wetten(item, inst, "Reflectance", sheen, gun and SHINE.gun or SHINE.body)
 		if not gun then wetten(item, inst, "Color", wet, DARK.body) end
 	elseif item.kind == "cloth" then
-		wetten(item, inst, "Color3", wet, DARK.cloth)
+		wetten(item, inst, "Color3", sheen, DARK.cloth)
 	elseif item.kind == "mesh" then
-		if not gun then wetten(item, inst, "VertexColor", wet, DARK.body) end
+		if not gun then wetten(item, inst, "VertexColor", sheen, DARK.body) end
 	elseif item.kind == "surface" then
-		wetten(item, inst, "Color", wet, gun and DARK.gun or DARK.body)
+		wetten(item, inst, "Color", sheen, gun and DARK.gun or DARK.body)
 	end
 end
 
@@ -164,8 +177,67 @@ local function lookOver(model, rec)
 	rec.items = items
 	rec.shown = nil   -- all of it set again
 	rec.beadParts = nil
+	for part in pairs(rec.beads or {}) do
+		if not part.Parent then rec.beads[part] = nil end   -- the last gun's
+	end
 	local head = model:FindFirstChild("Head")
 	rec.round = head and items[head] and roundHead(head) and head or nil
+end
+
+--=====================================================================
+-- THE PICTURE OF BEADS
+--=====================================================================
+-- Each body has a picture of its own (LivePictures), on all its beaded parts,
+-- put there once and clear; as it gets wetter drops are drawn into it. Where
+-- there are no live pictures the uploaded one is put on, once, when it is wet
+-- enough for beads, and taken off when it is nearly dry.
+
+local gathering = nil      -- nil: not asked for; "waiting"; false: none; or its drops
+local spare = {}           -- pictures nobody wears
+
+local function drops()
+	if gathering == nil then
+		gathering = "waiting"
+		Live.Load(Rain.Image("beads"), BEAD_SIZE, function(pixels)
+			gathering = pixels and Live.Gathering(pixels, BEAD_SIZE, BEAD_STEPS, Live.Breather()) or false
+		end)
+	end
+	return gathering
+end
+
+local function gather(p, wet, afresh)
+	local changed = Live.Gather(gathering, p, math.floor(wet * BEAD_STEPS + 0.5))
+	if changed or afresh then Live.Write(p.image, BEAD_SIZE, p.out) end
+end
+
+local function newPicture(wet)
+	local p = table.remove(spare)
+	if not p then
+		local image = Live.New(BEAD_SIZE)
+		if not image then return nil end
+		if not Live.Put(Instance.new("Texture"), image) then
+			gathering = false      -- (this Roblox will not have one on a Texture)
+			image:Destroy()
+			return nil
+		end
+		p = Live.Empty(gathering)
+		p.image = image
+	end
+	gather(p, wet, true)
+	return p
+end
+
+-- One side's beads, as `look` ({ id, image, clear }) has them.
+local function beadTexture(part, face, tile, look, hid)
+	local t = Instance.new("Texture")
+	t.Name = MARK
+	if not (look.image and Live.Put(t, look.image)) then t.Texture = look.id end
+	t.Face = face
+	t.StudsPerTileU, t.StudsPerTileV = tile, tile
+	t.ZIndex = 5   -- over a camo
+	t.Transparency = look.clear
+	t.LocalTransparencyModifier = hid   -- hidden with it
+	return t
 end
 
 --=====================================================================
@@ -227,36 +299,25 @@ local function shellOf(head)
 	return s
 end
 
-local function shellBeads(head, id, clear)
+local function shellBeads(head, look)
 	local s = shellOf(head)
-	if not s then return end
-	if #s.pictures == 0 then
-		-- Two panels to a tile, so the picture runs on unbroken all round.
-		local deep = s.across + 2 * LIFT
-		local wide = deep * TURN
-		local function picture(part, face, along)
-			local t = Instance.new("Texture")
-			t.Name = MARK
-			t.Texture = id
-			t.Face = face
-			t.StudsPerTileU, t.StudsPerTileV = wide * 2, wide * 2
-			t.OffsetStudsU = along
-			t.Transparency = clear
-			t.LocalTransparencyModifier = s.hid
-			t.Parent = part
-			table.insert(s.pictures, t)
-		end
-		for k = 0, 3 do
-			local slab = shellPart(head, Vector3.new(wide, s.high * 0.83, deep), CFrame.new(s.offset) * CFrame.Angles(0, math.rad(45 * k), 0))
-			table.insert(s.slabs, slab)
-			picture(slab, Enum.NormalId.Front, k % 2 * wide)
-			picture(slab, Enum.NormalId.Back, k % 2 * wide)
-		end
-		picture(s.cap, Enum.NormalId.Top, 0)
+	if not s or #s.pictures > 0 then return end
+	-- Two panels to a tile, so the picture runs on unbroken all round.
+	local deep = s.across + 2 * LIFT
+	local wide = deep * TURN
+	local function picture(part, face, along)
+		local t = beadTexture(part, face, wide * 2, look, s.hid)
+		t.OffsetStudsU = along
+		t.Parent = part
+		table.insert(s.pictures, t)
 	end
-	for _, t in ipairs(s.pictures) do
-		if math.abs(t.Transparency - clear) > 0.01 then t.Transparency = clear end
+	for k = 0, 3 do
+		local slab = shellPart(head, Vector3.new(wide, s.high * 0.83, deep), CFrame.new(s.offset) * CFrame.Angles(0, math.rad(45 * k), 0))
+		table.insert(s.slabs, slab)
+		picture(slab, Enum.NormalId.Front, k % 2 * wide)
+		picture(slab, Enum.NormalId.Back, k % 2 * wide)
 	end
+	picture(s.cap, Enum.NormalId.Top, 0)
 end
 
 local function shellBare(head)
@@ -290,53 +351,54 @@ local function beadsOff(rec)
 			if t.Name == MARK and t:IsA("Texture") then t:Destroy() end
 		end
 	end
-	rec.beads = nil
+	rec.beads, rec.look = nil, nil
+	if rec.picture then
+		table.insert(spare, rec.picture)
+		rec.picture = nil
+	end
 	if rec.round then shellBare(rec.round) end
 end
 
-local function beadsOn(rec, wet)
+-- The parts that get beads, biggest first.
+local function beadParts(rec)
+	if rec.beadParts then return rec.beadParts end
+	local list = {}
+	for inst, item in pairs(rec.items) do
+		-- Not a hat or a hair mesh: a picture on it would be all seams.
+		local ok = item.kind == "part" and inst ~= rec.round and math.min(inst.Size.X, inst.Size.Y, inst.Size.Z) > 0.03
+			and (item.gun or inst:FindFirstChildWhichIsA("SpecialMesh") == nil or inst.Name == "Head")
+		if ok then table.insert(list, { part = inst, gun = item.gun, big = inst.Size.X * inst.Size.Y + inst.Size.Y * inst.Size.Z + inst.Size.X * inst.Size.Z }) end
+	end
+	table.sort(list, function(a, b) return a.big > b.big end)
+	rec.beadParts = list
+	return list
+end
+
+local function beadsOn(rec, wet, scale)
 	local id = Rain.Image("beads")
 	if not id then return end
-	if not rec.beadParts then
-		local list = {}
-		for inst, item in pairs(rec.items) do
-			-- Not a hat or a hair mesh: a picture on it would be all seams.
-			local ok = item.kind == "part" and inst ~= rec.round and math.min(inst.Size.X, inst.Size.Y, inst.Size.Z) > 0.03
-				and (item.gun or inst:FindFirstChildWhichIsA("SpecialMesh") == nil or inst.Name == "Head")
-			if ok then table.insert(list, { part = inst, gun = item.gun, big = inst.Size.X * inst.Size.Y + inst.Size.Y * inst.Size.Z + inst.Size.X * inst.Size.Z }) end
-		end
-		table.sort(list, function(a, b) return a.big > b.big end)
-		rec.beadParts = list
+	local g = drops()
+	if g == "waiting" then return end
+	local clear = 1 - math.clamp(0.6 * scale, 0.1, 0.85)
+	if rec.beads and (rec.look.clear ~= clear or not rec.picture and wet < PLAIN_OFF) then beadsOff(rec) end
+	if not rec.beads then
+		rec.picture = g and newPicture(wet) or nil
+		if not rec.picture and wet < PLAIN_ON then return end
+		rec.beads = {}
+		rec.look = { id = id, clear = clear, image = rec.picture and rec.picture.image }
+	elseif rec.picture then
+		gather(rec.picture, wet)
 	end
-	rec.beads = rec.beads or {}
-	local clear = 1 - math.clamp(0.6 * wet, 0, 0.85)
-	if rec.round then shellBeads(rec.round, id, clear) end
-	for i = 1, math.min(#rec.beadParts, rec.mine and BEAD_PARTS.mine or BEAD_PARTS.other) do
-		local e = rec.beadParts[i]
-		local part = e.part
-		if part.Parent then
-			local had = false
-			for _, t in ipairs(part:GetChildren()) do
-				if t.Name == MARK and t:IsA("Texture") then
-					had = true
-					if math.abs(t.Transparency - clear) > 0.01 then t.Transparency = clear end
-				end
-			end
-			if not had then
-				local tile = e.gun and TILE.gun or TILE.body
-				for _, face in ipairs(FACES) do
-					local t = Instance.new("Texture")
-					t.Name = MARK
-					t.Texture = id
-					t.Face = face
-					t.StudsPerTileU, t.StudsPerTileV = tile, tile
-					t.ZIndex = 5   -- over a camo
-					t.Transparency = clear
-					t.LocalTransparencyModifier = part.LocalTransparencyModifier   -- hidden with it
-					t.Parent = part
-				end
-			end
+	-- On what has none yet: all of it the first time, then a gun just drawn.
+	if rec.round then shellBeads(rec.round, rec.look) end
+	local list = beadParts(rec)
+	for i = 1, math.min(#list, rec.mine and BEAD_PARTS.mine or BEAD_PARTS.other) do
+		local part = list[i].part
+		if part.Parent and not rec.beads[part] then
 			rec.beads[part] = true
+			for _, face in ipairs(FACES) do
+				beadTexture(part, face, list[i].gun and TILE.gun or TILE.body, rec.look, part.LocalTransparencyModifier).Parent = part
+			end
 		end
 	end
 end
@@ -449,7 +511,7 @@ local function dryOff(model, rec)
 	quiet(rec)
 	for inst, item in pairs(rec.items) do
 		if inst.Parent then
-			applyItem(inst, item, 0)
+			applyItem(inst, item, 0, 0)
 		end
 	end
 	model:SetAttribute(MARK, nil)
@@ -489,8 +551,17 @@ end
 local function step(dt, scale)
 	local cam = Workspace.CurrentCamera
 	if not cam then return end
-	local beaded, seen = 0, {}
-	for i, who in ipairs(everyone(cam)) do
+	local beaded, seen, turns, newly = 0, {}, SHINE_TURNS, false
+	local all = everyone(cam)
+	-- Who has beads keeps them a little further off than one gets them: a horde
+	-- milling about would swap them back and forth.
+	for i, who in ipairs(all) do
+		local rec = bodies[who.model]
+		if rec and rec.beads and not who.mine then
+			if i > MOST or who.d > BEADS_KEEP then beadsOff(rec) else beaded = beaded + 1 end
+		end
+	end
+	for i, who in ipairs(all) do
 		if i > MOST then break end
 		seen[who.model] = true
 		local rec = bodies[who.model]
@@ -501,7 +572,7 @@ local function step(dt, scale)
 			-- Your arms and your body are one as far as rain goes.
 			local other = who.mine and State.playerPuppet and bodies[State.playerPuppet]
 			if other then rec.wet = other.wet end
-			if was then clean(who.model) end
+			if was then clean(who.model) else rec.sheen = 0 end
 			bodies[who.model] = rec
 		end
 		if rec then
@@ -518,18 +589,27 @@ local function step(dt, scale)
 				if not rec.lookAt or os.clock() - rec.lookAt > RELOOK or gun ~= rec.gun then lookOver(who.model, rec) end
 				-- In steps too small to see, so most steps set nothing.
 				local look = math.floor(rec.wet * scale * 25 + 0.5) / 25
-				if look ~= rec.shown then
-					rec.shown = look
+				-- The sheen in bigger ones, a few bodies at a time.
+				local sheen = rec.sheen or look
+				if sheen ~= look and turns > 0 and (rec.wet >= 1 or math.abs(look - sheen) >= scale / SHINE_STEPS - 0.001) then
+					sheen = look
+					turns = turns - 1
+				end
+				if look ~= rec.shown or sheen ~= rec.sheen then
+					rec.shown, rec.sheen = look, sheen
 					who.model:SetAttribute(MARK, rec.wet)
 					for inst, item in pairs(rec.items) do
-						if inst.Parent then applyItem(inst, item, look) end
+						if inst.Parent then applyItem(inst, item, look, sheen) end
 					end
 				end
-				if look > 0.05 and (who.mine or (who.d < BEADS_NEAR and beaded < BEADS_MOST)) then
-					if not who.mine then beaded = beaded + 1 end
-					beadsOn(rec, look)
-				elseif rec.beads then
-					beadsOff(rec)
+				-- (Another body's put on one body a step.)
+				local free = not newly and beaded < BEADS_MOST and who.d < BEADS_NEAR
+				if who.mine or rec.beads or free then
+					local had = rec.beads
+					beadsOn(rec, math.min(rec.wet, 1), scale)
+					if rec.beads and not had and not who.mine then
+						beaded, newly = beaded + 1, true
+					end
 				end
 				offIt(who.model, rec, amount * math.min(scale, 1), math.min(look, 1))
 			end
@@ -537,6 +617,7 @@ local function step(dt, scale)
 	end
 	for model, rec in pairs(bodies) do
 		if not model.Parent then
+			beadsOff(rec)   -- its picture for the next one
 			bodies[model] = nil
 		elseif not seen[model] then
 			-- Too far off to see: nothing off it, and dry once the rain is over.
