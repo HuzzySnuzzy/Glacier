@@ -1096,6 +1096,19 @@ Define("sv_debug_hitreg", false, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("sv_pack_respawn", true, FCVAR.REPLICATED)     -- pack_load of a pack with systems respawns everyone playing
 Define("mp_round_restart_delay", 5, FCVAR.REPLICATED)
 Define("mp_minPlayers", 2, FCVAR.REPLICATED)                    -- 1 = solo testing
+-- A MATCH (the Multiplayer pack's modes; docs/HUB.md). At what they are here
+-- each mode has its own numbers.
+Define("mp_scorelimit", 0, FCVAR.REPLICATED)           -- what wins it (rounds, in Search and Destroy); 0: the mode's own
+Define("mp_timelimit", -1, FCVAR.REPLICATED)           -- minutes (a round's, in rounds); 0: no clock, -1: the mode's own
+Define("mp_respawndelay", -1, FCVAR.REPLICATED)        -- seconds dead before you are back; -1: the mode's own
+Define("mp_countdown", 8, FCVAR.REPLICATED)            -- seconds held at the spawn before it starts
+Define("mp_spawnshield", 1.5, FCVAR.REPLICATED)        -- seconds nothing hurts you after spawning, or until you fire
+Define("mp_regen", 5, FCVAR.REPLICATED)                -- seconds unhurt before health comes back; 0: it does not
+Define("mp_hardpoint_time", 60, FCVAR.REPLICATED)      -- seconds before the hardpoint moves
+Define("mp_flagtime", 8, FCVAR.REPLICATED)             -- seconds one person takes to bring a flag down, and to put theirs up
+Define("mp_planttime", 5, FCVAR.REPLICATED)            -- seconds of holding use to plant the bomb
+Define("mp_defusetime", 7, FCVAR.REPLICATED)           -- and to defuse it
+Define("mp_bombtimer", 45, FCVAR.REPLICATED)           -- seconds from planted to bang
 Define("mp_ignoreRoundWinConditions", false, FCVAR.REPLICATED)  -- rounds only end on the clock
 
 --=====================================================================

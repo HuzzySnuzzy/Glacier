@@ -804,6 +804,7 @@ local function chargeTrigger(s, triggerDown, pressed)
 	if not c then
 		if not (pressed or (fullAuto and triggerDown)) then return end
 		-- What stops a shot stops a charge from starting.
+		if Players.LocalPlayer:GetAttribute("HoldFire") == true then return end
 		if (State.waterLevel or 0) >= 3 and Water.GunsBlocked() and Water.IsGun(s) then
 			Sounds.Push("weapon", "DryFire")
 			return
@@ -1037,6 +1038,9 @@ function Weapons.Update()
 		wantsShot = (auto and triggerDown) or pulled
 	end
 	if not wantsShot then return end
+
+	-- WEAPONS HELD (HoldFire on you: a game mode's countdown): nothing fires.
+	if Players.LocalPlayer:GetAttribute("HoldFire") == true then return end
 
 	-- HEAD UNDER WATER: a gun will not fire (Water.IsGun, sv_water_noguns);
 	-- a blade still swings. A click, once per pull.

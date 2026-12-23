@@ -256,7 +256,8 @@ end
 -- Begin a throw. source: "key" (G), "trigger" or "alt".
 local function begin(source, quiet)
 	if cur then return end
-	if not alive() then return end
+	-- (HoldFire: a game mode's countdown.)
+	if not alive() or plr:GetAttribute("HoldFire") == true then return end
 	local slot, stats = findThrowable()
 	if not slot then
 		if source == "key" and not quiet then say("No grenades") end

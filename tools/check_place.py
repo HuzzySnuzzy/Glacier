@@ -600,7 +600,7 @@ def run_plugin_code_test():
                  "test_soldier_sense.lua", "test_weapon_balance.lua",
                  "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_lensdrops.lua", "test_wetness.lua", "test_camomotion.lua", "test_obsidian.lua", "test_camoart.lua",
                  "test_teleporter.lua", "test_padroutes.lua", "test_weaponfx.lua",
-                 "test_eyeheight.lua", "test_barrelglow.lua", "test_barrelsmoke.lua", "test_ammohud.lua", "test_temperature.lua", "test_npc_downed.lua", "test_npc_look.lua", "test_snow.lua", "test_hub.lua", "test_loadouts.lua"):
+                 "test_eyeheight.lua", "test_barrelglow.lua", "test_barrelsmoke.lua", "test_ammohud.lua", "test_temperature.lua", "test_npc_downed.lua", "test_npc_look.lua", "test_snow.lua", "test_hub.lua", "test_loadouts.lua", "test_multiplayer.lua", "test_multiplayer_layout.lua"):
         path = os.path.join(ROOT, "tools", name)
         if not os.path.exists(path):
             continue
@@ -617,6 +617,12 @@ def check_depot():
     windows, walked."""
     import check_depot as depot
     return ["[Zombies_Depot] " + e for e in depot.check(depot.load())[0]]
+
+
+def check_mp_maps():
+    """tools/check_mp_maps.py: the Multiplayer pack's maps, walked."""
+    import check_mp_maps as maps
+    return ["[%s] %s" % (name, e) for name, bad, _, _ in maps.all_maps() for e in bad]
 
 
 def check_redefinitions(dirs):
@@ -670,6 +676,7 @@ def main():
     warnings += gwarnings
     errors += check_remote_names(os.path.join(ROOT, "src"))
     errors += check_depot()
+    errors += check_mp_maps()
     errors += check_redefinitions([os.path.join(ROOT, "src"), os.path.join(ROOT, "plugin")])
 
     # The dev tools plugin builds on its own, as a model; its scripts get the

@@ -26,6 +26,7 @@
 --   SprintTime    how long a sprint lasts, where sv_sprint_time limits it (Physics)
 --   ReloadSpeed   reload speed (Reload.SpeedOf)
 --   Frozen        no movement (Physics)
+--   HoldFire      nothing they hold fires or is thrown (Weapons, WeaponServer)
 --   ModSpeed, JumpScale, GravityScale, and the mod menu's flags (PlayerMods)
 
 local Players = game:GetService("Players")

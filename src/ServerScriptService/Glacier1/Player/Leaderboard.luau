@@ -307,7 +307,9 @@ local function teamBand(group, columns, order)
 		Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = tint, BorderSizePixel = 0,
 	}, band)
 	local cols = shownColumns(columns)
-	label(band, ("%s   %d"):format((team and team.Name or "Players"):upper(), #group.players), {
+	-- (A team's Label, where a mode calls it something of its own.)
+	local called = team and (team:GetAttribute("Label") or team.Name) or "Players"
+	label(band, ("%s   %d"):format(tostring(called):upper(), #group.players), {
 		Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -14 - numbersWidth(cols) - 10, 1, 0),
 		Font = FONT, TextSize = 16,
 	})

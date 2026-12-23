@@ -1,0 +1,57 @@
+-- Multiplayer: team against team, or everyone for themselves. Team
+-- Deathmatch, Free for All, Hardpoint, Domination, Search and Destroy.
+--
+-- It is what MULTIPLAYER on the main menu plays (Hub, below): official
+-- matches on this pack's maps, and custom games on any map that has what
+-- the mode needs. `gamemode TeamDeathmatch` starts one by hand.
+-- docs/HUB.md describes the whole thing.
+
+local SCORE = "Score limit"
+
+local function rules(scoreName, scores, own, minutes, ownMinutes)
+	return {
+		{ Key = "mp_scorelimit", Label = scoreName, Desc = "What wins the match", Choices = scores, Default = own },
+		{ Key = "mp_timelimit", Label = "Time limit", Desc = "Minutes. None: until somebody wins", Choices = minutes, Default = ownMinutes, Names = { [0] = "None" }, Fmt = "%g min" },
+	}
+end
+
+local function with(list, ...)
+	for _, more in ipairs({ ... }) do table.insert(list, more) end
+	return list
+end
+
+local function respawn(own)
+	return { Key = "mp_respawndelay", Label = "Respawn delay", Desc = "Seconds before you are back in", Choices = { 0, 1, 2, 3, 4, 5, 7.5, 10 }, Default = own, Fmt = "%g s" }
+end
+local FRIENDLY = { Key = "mp_friendlyfire", Label = "Friendly fire", Desc = "Your own side can be hurt too", Choices = { false, true }, Default = false }
+
+-- Somewhere to come in: a side's own spawns, or anyone's.
+local SIDES = { "spawn_CT", "spawn_any" }
+
+return {
+	Name = "Multiplayer",
+	Author = "Glacier",
+	Version = "1",
+	-- Off: the hub installs it in a server that plays it. Or the main menu's
+	-- Packs page, `pack_load Multiplayer`, Dev Tools' Autoload tick.
+	Enabled = false,
+	Gamemode = "TeamDeathmatch",
+	Hub = {
+		Game = "mp",
+		Modes = {
+			{ Mode = "TeamDeathmatch", Name = "Team Deathmatch", Desc = "Two teams. Every kill is a point.", Max = 12, Min = 2, Needs = { SIDES },
+				Rules = with(rules(SCORE, { 25, 50, 75, 100, 150 }, 75, { 5, 10, 15, 20, 0 }, 10), respawn(3), FRIENDLY) },
+			{ Mode = "Hardpoint", Name = "Hardpoint", Desc = "Hold the hardpoint for a point a second. It moves every minute.", Max = 12, Min = 2, Needs = { SIDES, "mp_hardpoint" },
+				Rules = with(rules(SCORE, { 100, 150, 200, 250, 300 }, 250, { 5, 8, 10, 15, 0 }, 8), respawn(4),
+					{ Key = "mp_hardpoint_time", Label = "Moves every", Desc = "Seconds the hardpoint stays in one place", Choices = { 30, 45, 60, 90, 120 }, Fmt = "%g s" }, FRIENDLY) },
+			{ Mode = "Domination", Name = "Domination", Desc = "Capture the flags. Each one you hold scores.", Max = 12, Min = 2, Needs = { SIDES, "mp_flag" },
+				Rules = with(rules(SCORE, { 100, 150, 200, 300 }, 200, { 5, 10, 15, 20, 0 }, 15), respawn(4),
+					{ Key = "mp_flagtime", Label = "Capture time", Desc = "Seconds for one player to turn a flag", Choices = { 4, 6, 8, 10, 15 }, Fmt = "%g s" }, FRIENDLY) },
+			{ Mode = "SearchAndDestroy", Name = "Search and Destroy", Desc = "One life a round. Plant the bomb, or stop it.", Max = 12, Min = 2, Needs = { SIDES, "mp_bombsite" },
+				Rules = with(rules("Rounds to win", { 2, 3, 4, 5, 6, 8 }, 4, { 1.5, 2, 2.5, 3, 5 }, 2.5),
+					{ Key = "mp_bombtimer", Label = "Bomb timer", Desc = "Seconds from planted to the explosion", Choices = { 30, 40, 45, 60 }, Fmt = "%g s" }, FRIENDLY) },
+			{ Mode = "FreeForAll", Name = "Free for All", Desc = "Everyone for themselves. Most kills wins.", Max = 8, Min = 2, Needs = { { "spawn_FFA", "spawn_any", "spawn_CT" } },
+				Rules = with(rules(SCORE, { 10, 15, 20, 30, 50 }, 30, { 5, 10, 15, 0 }, 10), respawn(2)) },
+		},
+	},
+}

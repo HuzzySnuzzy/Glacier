@@ -1521,6 +1521,9 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 		syncRecoil(p, false)
 	end
 
+	-- Nor one in the hands of someone told to hold their fire (Modifiers).
+	if p:GetAttribute("HoldFire") == true then return reject("holding fire") end
+
 	-- A gun with its muzzle under water does not fire (sv_water_noguns);
 	-- the client already refuses, so this is a lying client. Before the ammo
 	-- is spent.

@@ -12,6 +12,10 @@
 -- hears the signal is hearing about a real, alive player within reach of a
 -- real tagged thing in the world.
 --
+-- WHO MAY: UseTeam (a team's name), UseWith (an attribute the player must
+-- have true), UseNotFor, UseEnabled -- Glacier.MayUse, which the prompt goes
+-- by as well.
+--
 -- ITEMS. A thing can call for items (ReplicatedStorage.GlacierModules.ItemList lists:
 -- "Keycard, Battery x2"), counted wherever the player keeps them -- their
 -- slots, and every source a pack adds (Glacier.AddItemSource: Entropy
@@ -162,8 +166,7 @@ end
 local function mayHold(plr, instance)
 	if typeof(instance) ~= "Instance" or not CollectionService:HasTag(instance, TAG) then return false end
 	if instance:GetAttribute("UseHoldTell") ~= true or not instance:IsDescendantOf(workspace) then return false end
-	if not Glacier.IsAlive(plr) or plr:GetAttribute("Downed") == true then return false end
-	if instance:GetAttribute("UseNotFor") == plr.UserId or instance:GetAttribute("UseEnabled") == false then return false end
+	if not Glacier.IsAlive(plr) or not Glacier.MayUse(plr, instance) then return false end
 	local at = Glacier.PositionOf(plr, "player")
 	if not at then return false end
 	return reach(at, instance) <= (tonumber(Config.Values.sv_pickupRange) or 12) + 6
@@ -191,10 +194,9 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	if not CollectionService:HasTag(instance, TAG) then return end
 	if not instance:IsDescendantOf(workspace) then return end
 	if not Glacier.IsAlive(plr) then return end
-	-- Down in a last stand: nothing to use. UseNotFor: not theirs to use
-	-- (their own revive).
-	if plr:GetAttribute("Downed") == true then return end
-	if instance:GetAttribute("UseNotFor") == plr.UserId then return end
+	-- Switched off (a locked door, a spent terminal), broken, or not theirs
+	-- to use (their own revive, the other team's bomb): Glacier.MayUse.
+	if not Glacier.MayUse(plr, instance) then return end
 
 	local now = os.clock()
 	if last[plr] and now - last[plr] < 1 / RATE then return end
@@ -212,9 +214,6 @@ remote.OnServerEvent:Connect(function(plr, instance)
 	local range = (tonumber(Config.Values.sv_pickupRange) or 12) + 4
 	if reach(at, instance) > range then return end
 
-	-- Switched off (UseEnabled = false: a locked door, a spent terminal), or
-	-- broken (a Destructible at 0): there is nothing to use.
-	if instance:GetAttribute("UseEnabled") == false or instance:GetAttribute("Broken") == true then return end
 	local cooldown = tonumber(instance:GetAttribute("UseCooldown")) or 0
 	if cooldown > 0 and readyAt[instance] and GameClock.Now() < readyAt[instance] then return end
 

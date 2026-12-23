@@ -111,6 +111,7 @@ function HubCatalog.Read()
 	local out = {}
 	for _, id in ipairs(HubCatalog.GAMES) do out[id] = { modes = {}, maps = {}, packs = {} } end
 	local maps, packs = {}, {}
+	local gameOfPack = {}   -- [pack] = "mp", "zm", or false
 	local packsFolder = ServerStorage:FindFirstChild("Packs")
 	for _, root in ipairs(packsFolder and packsFolder:GetChildren() or {}) do
 		if root:IsA("Folder") or root:IsA("Model") then
@@ -118,6 +119,7 @@ function HubCatalog.Read()
 			local name = tostring(info.Name or root.Name)
 			local hub = type(info.Hub) == "table" and info.Hub or nil
 			local gameOf = hub and out[hub.Game] and hub.Game or nil
+			gameOfPack[name] = gameOf or false
 			if gameOf then
 				for _, raw in ipairs(type(hub.Modes) == "table" and hub.Modes or {}) do
 					local mode = cleanMode(raw, name)
@@ -129,7 +131,7 @@ function HubCatalog.Read()
 			for _, map in ipairs(mapsIn and mapsIn:GetChildren() or {}) do
 				if isMap(map) then
 					count += 1
-					table.insert(maps, { inst = map, pack = name, own = gameOf ~= nil })
+					table.insert(maps, { inst = map, pack = name })
 				end
 			end
 			for _, n in pairs(mapPack) do
@@ -148,7 +150,7 @@ function HubCatalog.Read()
 	end
 	local mapsFolder = ReplicatedStorage:FindFirstChild("Maps")
 	for _, map in ipairs(mapsFolder and mapsFolder:GetChildren() or {}) do
-		if isMap(map) then table.insert(maps, { inst = map, pack = mapPack[map.Name], here = true, own = true }) end
+		if isMap(map) then table.insert(maps, { inst = map, pack = mapPack[map.Name], here = true }) end
 	end
 
 	for _, id in ipairs(HubCatalog.GAMES) do
@@ -165,9 +167,9 @@ function HubCatalog.Read()
 				table.insert(game_.maps, {
 					name = m.inst.Name, label = mapLabel(m.inst), pack = m.pack, fits = fits,
 					image = picture(m.inst, "MapImage"), top = picture(m.inst, "MapTopDown"),
-					-- Official matches keep to the game's own maps and the
+					-- Official matches keep to this game's own maps and the
 					-- place's, not some other pack's, and to those for everyone.
-					official = m.own and m.inst:GetAttribute("HubOfficial") ~= false
+					official = (m.pack == nil or gameOfPack[m.pack] == id) and m.inst:GetAttribute("HubOfficial") ~= false
 						and OnlyFor.Ids(OnlyFor.Of(m.inst)) == nil or nil,
 					only = OnlyFor.Of(m.inst),
 				})

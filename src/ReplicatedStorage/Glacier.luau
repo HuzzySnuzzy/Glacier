@@ -824,6 +824,23 @@ end
 function Glacier.IsAlive(plr)
 	return Glacier.Alive(Glacier.RawBody(plr))
 end
+
+-- MAY THIS PLAYER USE THAT (a thing tagged GlacierUse), as far as its own
+-- attributes say -- the one answer the prompt and the server both go by:
+--   UseEnabled   false: nobody            Broken    true: nobody
+--   UseNotFor    a UserId: not them (your own revive)
+--   UseTeam      a team's name: only its players (a bomb to defuse)
+--   UseWith      an attribute's name: only players who have it true (the one
+--                carrying the bomb)
+-- Down in a last stand, nothing.
+function Glacier.MayUse(plr, thing)
+	if thing:GetAttribute("UseEnabled") == false or thing:GetAttribute("Broken") == true then return false end
+	if thing:GetAttribute("UseNotFor") == plr.UserId or plr:GetAttribute("Downed") == true then return false end
+	local team, with = thing:GetAttribute("UseTeam"), thing:GetAttribute("UseWith")
+	if type(team) == "string" and team ~= "" and not (plr.Team and plr.Team.Name == team) then return false end
+	if type(with) == "string" and with ~= "" and plr:GetAttribute(with) ~= true then return false end
+	return true
+end
 -- A player, or an NPC's body (a game mode letting one bleed out).
 function Glacier.Kill(plr, by, why)
 	if typeof(plr) == "Instance" and not plr:IsA("Player") then

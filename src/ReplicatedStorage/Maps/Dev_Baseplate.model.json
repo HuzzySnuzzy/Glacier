@@ -1,5 +1,8 @@
 {
   "className": "Folder",
+  "attributes": {
+    "HubOfficial": false
+  },
   "children": [
     {
       "name": "Baseplate",

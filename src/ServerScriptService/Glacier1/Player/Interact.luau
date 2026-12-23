@@ -46,6 +46,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
+local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Recoil = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
@@ -330,13 +331,8 @@ Interact.AddSource("tagged", function(add)
 	for _, object in ipairs(CollectionService:GetTagged(Interact.TAG)) do
 		-- Tagged instances are global; the ones in ReplicatedStorage or in
 		-- somebody's Backpack are not in the world and must not be offered.
-		-- Nor one switched off (UseEnabled = false) or broken.
-		-- Not for you (UseNotFor: your own UserId -- your own revive), and
-		-- nothing at all while you are down in a last stand.
-		if object:IsDescendantOf(workspace) and object:GetAttribute("UseEnabled") ~= false
-			and object:GetAttribute("Broken") ~= true
-			and object:GetAttribute("UseNotFor") ~= plr.UserId
-			and plr:GetAttribute("Downed") ~= true then
+		-- Nor one that is not yours to use just now (Glacier.MayUse).
+		if object:IsDescendantOf(workspace) and Glacier.MayUse(plr, object) then
 			local verb = object:GetAttribute("UseVerb") or "Use"
 			-- A DOOR LOCKED ON ONE SIDE says which side you are on: Unlock
 			-- from the side it opens from, Locked from the other (Movers).
@@ -660,7 +656,7 @@ function holdTimeFor(t, pad)
 	if not t then return 0 end
 	local own = t.instance and tonumber(t.instance:GetAttribute("UseHold"))
 	local need = own or num(t.hold, num(Config.cl_use_hold, 0.2))
-	need = math.clamp(need, 0, 5)
+	need = math.clamp(need, 0, 15)
 	if pad then need = math.max(need, PAD_MIN_HOLD) end
 	return need
 end

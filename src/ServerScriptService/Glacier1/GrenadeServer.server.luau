@@ -460,6 +460,7 @@ local function onCancel(plr)
 end
 
 NadeThrow.OnServerEvent:Connect(function(plr, action, a, b)
+	if plr:GetAttribute("HoldFire") == true and action ~= "cancel" then return onCancel(plr) end
 	if action == "pin" then onPin(plr, a)
 	elseif action == "throw" then onThrow(plr, a, b)
 	elseif action == "cancel" then onCancel(plr)
