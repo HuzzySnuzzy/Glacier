@@ -4,7 +4,7 @@ Glacier keeps two kinds of save in Roblox's DataStore (`SaveServer`):
 
 | Save | One per | Holds |
 |------|---------|-------|
-| **Player** | player | their engine settings (`settings`: client cvars and key binds), their guns' XP (`weaponXP`, for the whole game: docs/WEAPON_LEVELS.md), and each pack's own section |
+| **Player** | player | their engine settings (`settings`: client cvars and key binds), their credits, rank and what they bought (`career`: docs/CAREER.md) and their guns' XP (`weaponXP`: docs/WEAPON_LEVELS.md), both for the whole game, and each pack's own section |
 | **World** | world (`sv_save_world`) | the map's saved props (`props`: doors left open, switches left off), and each pack's own section |
 
 A save is a table of **sections**. A pack takes its own by name and changes
@@ -80,6 +80,12 @@ wrote. So:
 
 If a player's save cannot be read at all (the DataStore is down), they
 play unsaved and are told; their real save is not overwritten.
+
+## Starting again
+
+**Account Reset** (Barracks, docs/CAREER.md) empties a player's save, every
+pack's section with it, writes that at once and sends them out. What anything
+still puts in their sections until they have left is thrown away.
 
 ## The world's key
 

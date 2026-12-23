@@ -84,6 +84,7 @@ local OFFSET_FIELDS = {
 -- What the Stats section offers, in this order: path, kind, note.
 local STAT_FIELDS = {
 	{ "slot", "slot", "which hotbar slot it takes" },
+	{ "price", "number", "credits it costs to own (0: everybody has it; unset: GlacierModules.CareerSettings' price for it)" },
 	{ "ammoType", "ammo", "the ammo class it reloads from" },
 	{ "isAuto", "bool", "fires while the button is held" },
 	{ "fireMode", "firemode", "\"charge\": hold to charge, let go to fire; \"burst\": one pull, a burst" },
@@ -448,17 +449,33 @@ local function balanceScript(make)
 	return s
 end
 
-local function writeBalance()
+-- What the engine knows and the sheet uses, as it is now.
+local function balanceRules()
+	local modules = ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage
+	local function fresh(name)
+		local ok, got = pcall(function() return require(modules:FindFirstChild(name):Clone()) end)
+		return ok and type(got) == "table" and got or nil
+	end
 	-- The notes count a headshot as the weapon's class does.
-	local limbs = (ReplicatedStorage:FindFirstChild("GlacierModules") or ReplicatedStorage):FindFirstChild("LimbDamage")
-	local okLimbs, L = pcall(function() return require(limbs:Clone()) end)
-	Balance.LimbDamage = okLimbs and type(L) == "table" and L or nil
+	Balance.LimbDamage = fresh("LimbDamage")
+	-- A gun with no price of its own costs what the engine's list says. (A
+	-- clone has nothing beside it: the list is handed to it.)
+	local career, settings = fresh("Career"), fresh("CareerSettings")
+	if career and settings then
+		career.Use(settings)
+		career.Loadouts = fresh("Loadouts") or false
+	end
+	Balance.Career = career and settings and career or nil
+end
+
+local function writeBalance()
+	balanceRules()
 	local byId, order = balanceTargets()
 	local mode = currentMode()
 	local profile, lower = modeProfile(mode)
 	local entries, failed = {}, {}
 	for _, id in ipairs(order) do
-		local stats = balanceStats(byId[id])
+		local stats = Balance.Priced(byId[id].Name, balanceStats(byId[id]))
 		if stats then
 			if mode then
 				local key = profile[id] and id or lower[id:lower()]
@@ -501,6 +518,7 @@ local function readBalance()
 	local text = CodeIndex.SourceOf(script) or script.Source
 	local entries, problems = Balance.ParseText(text)
 	if #entries == 0 then return nil, "No weapon lines in it (pack/weapon: field=value ...)." end
+	balanceRules()
 	local byId = balanceTargets()
 	local out = {}
 	local lowerIds = {}
@@ -510,11 +528,11 @@ local function readBalance()
 		if not module then
 			table.insert(problems, { line = e.line, text = ("%s: no such weapon here"):format(e.id) })
 		else
-			local stats = balanceStats(module)
+			local stats = Balance.Priced(module.Name, balanceStats(module))
 			-- A mode's: against the weapon as that mode has it.
 			local key = mode and (profile[e.id] and e.id or lower[e.id:lower()]) or nil
 			local seen = (mode and stats) and Balance.Overlay(stats, key and profile[key] or nil) or stats
-			local diff = seen and Balance.Diff(seen, e.values) or {}
+			local diff = seen and Balance.Diff(seen, e.values, mode ~= nil) or {}
 			if #diff > 0 then
 				table.insert(out, { module = module, id = key or e.id, diff = diff, stats = stats, values = e.values })
 			end

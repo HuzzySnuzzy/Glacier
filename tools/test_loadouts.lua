@@ -59,7 +59,9 @@ for i = 1, L.COUNT do
 	check(L.Resolve(L.CleanOne({}, i), i, blades).melee == "Bayonet", "class " .. i .. " starts with the Bayonet")
 end
 r = L.Resolve(L.CleanOne({}, 3), 3, have)
-check(r.primary == "ak47" and r.secondary == "USP", "a default this place has not got: the first there is")
+check(r.primary == "M4A1" and r.secondary == "USP", "a default this place has not got: the free gun after it")
+r = L.Resolve(L.CleanOne({}, 3), 3, { primary = { "ak47" }, secondary = have.secondary, melee = have.melee, grenade = have.grenade })
+check(r.primary == "ak47", "and without that one: the first there is")
 local mine = L.CleanOne({ name = "Ghost", primary = "Railgun", secondary = "none", grenade = "none" }, 2)
 r = L.Resolve(mine, 2, have)
 check(r.primary == "ak47" and r.secondary == nil and r.grenade == nil and r.melee == "Knife", "a banned gun is made up for, and none stays none")

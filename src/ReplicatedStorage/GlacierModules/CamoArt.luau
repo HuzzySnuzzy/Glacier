@@ -21,13 +21,15 @@
 --   stars      a nebula turning colour, stars twinkling (Galaxy)
 --   caustics   light through water: the deep, the shallow, the light (Tide)
 --   code       signs falling in columns (white: tinted)
+--   glitter    flakes catching the light one after another, and sparks that
+--              flare over them: the deep, the light, the sparks (Glitter)
 --
 -- HOW ONE MOVES: every pixel has a number, and pixels of the same number are
 -- always of the same colour. A frame works out each number's colour (a few
 -- hundred) and paints only the pixels of those that changed. (caustics: each
 -- pixel from two waves.)
 --
--- ONES THAT GLOW (hex, magma, stars, code) can be painted CUT, to go over a gun
+-- ONES THAT GLOW (hex, magma, stars, code, glitter) can be painted CUT, to go over a gun
 -- that is all light (Neon): see-through where they glow, the more the brighter
 -- (`cut` = { glass = { r, g, b }, strong = 0 to 1 }: the gun's colour, solid
 -- under a tinted one; how much of the light is let through).
@@ -581,6 +583,72 @@ KINDS.code = { fine = 256, glows = true, tinted = true, moving = function(_, ran
 		local other = (swap[cell] + t * 0.23) % 1 < 0.35
 		if kind ~= 3 and (kind == 2) ~= other then return 255, 255, 255, 0.015 + 0.075 * lit end
 		return 255, 255, 255, behind < 1 and 1 or 0.09 + 0.7 * lit
+	end
+end }
+
+-- Glitter: flakes of foil lying every way, each flashing as the light comes
+-- round to it, and here and there a spark that flares and is gone.
+KINDS.glitter = { fine = 256, glows = true, colors = { { 158, 8, 84 }, { 255, 84, 172 }, { 255, 255, 255 } }, moving = function(s, rand, size)
+	local c, T, F = s.colors, 6 * s.detail, 24 * s.detail
+	local n = 52
+	local near = scatter(rand, n, 0.45)
+	local satin, sheen = noise(rand, 2, 3), noise(rand, 5)
+	local phase, wide = {}, {}
+	for i = 0, n * n - 1 do phase[i], wide[i] = floor(rand(0, 0.9999) * F), rand(0.16, 0.44) / n end
+	-- The sparks: a middle, four long points and four short.
+	local LV, FLAKES = 6, 3
+	local sparks, at = {}, {}
+	for i = 1, 54 do
+		local r = i <= 20 and rand(0.050, 0.085) or rand(0.022, 0.036)
+		sparks[i] = { x = rand(0, 1), y = rand(0, 1), r = r, when = rand(0, 1), fast = rand(0.22, 0.5) }
+	end
+	for i, sp in ipairs(sparks) do
+		for py = floor((sp.y - sp.r) * size), floor((sp.y + sp.r) * size) do
+			for px = floor((sp.x - sp.r) * size), floor((sp.x + sp.r) * size) do
+				local dx, dy = abs((px + 0.5) / size - sp.x) / sp.r, abs((py + 0.5) / size - sp.y) / sp.r
+				local d = sqrt(dx * dx + dy * dy)
+				local long = max(0, 1 - max(dx, dy)) * max(0, 1 - min(dx, dy) / 0.075)
+				local q, w = (dx + dy) * 0.7071, abs(dx - dy) * 0.7071
+				local short = max(0, 1 - q / 0.5) * max(0, 1 - w / 0.075)
+				local v = min(1, max(long ^ 0.7, short ^ 0.8 * 0.8, 1.5 - d / 0.13, 0.7 * exp(-d * 5.5)))
+				local level = floor(v * LV + 0.4)
+				local place = py % size * size + px % size
+				if level > 0 and level > (at[place] or 0) % 8 then at[place] = i * 8 + min(level, LV) end
+			end
+		end
+	end
+	local flakes = T
+	local over = flakes + F * 4
+	return function(x, y, i, j)
+		local own, dx, dy, d1 = near(x, y)
+		-- (A flake is a bit of a square, turned its own way.)
+		local a = phase[own] / F * 6.283
+		local u, v = abs(dx * cos(a) + dy * sin(a)), abs(dy * cos(a) - dx * sin(a))
+		local on = max(u, v, d1 * 0.8) < wide[own]
+		local spark = at[j * size + i]
+		if spark then return over + spark * (FLAKES + 1) + (on and 1 + phase[own] % FLAKES or 0) end
+		if on then return flakes + phase[own] * 4 + min(3, floor((0.5 + 0.7 * satin(x, y)) * 4)) end
+		return max(0, min(T - 1, floor((0.42 + 0.75 * satin(x, y) + 0.35 * sheen(x, y)) * T)))
+	end, function(num, t)
+		if num < flakes then
+			local r, g, b = mix(c[1], c[2], 0.7 * (num + 0.5) / T)
+			return r, g, b, 1, 0
+		end
+		if num < over then
+			local p, tone = floor((num - flakes) / 4) / F, (num - flakes) % 4
+			local flash = max(0, cos(2 * pi * (p + t * 0.27))) ^ 26
+			local r, g, b = mix(c[1], c[2], 0.12 + 0.2 * tone + 0.42 * abs(cos(pi * (p * 5 + t * 0.09))))
+			return r + (c[3][1] - r) * flash, g + (c[3][2] - g) * flash, b + (c[3][3] - b) * flash, 1, 0.75 * flash
+		end
+		num = num - over
+		local under = num % (FLAKES + 1)
+		num = floor(num / (FLAKES + 1))
+		local sp = sparks[floor(num / 8)]
+		-- It opens from the middle out, and shuts again.
+		local open = max(0, cos(2 * pi * (sp.when + t * sp.fast))) ^ 3
+		local v = max(0, min(1, (num % 8 / LV - (1 - open)) * 1.5))
+		local r, g, b = mix(c[1], c[2], under == 0 and 0.35 or 0.25 + 0.2 * under)
+		return r + (c[3][1] - r) * v, g + (c[3][2] - g) * v, b + (c[3][3] - b) * v, 1, 0.97 * v
 	end
 end }
 

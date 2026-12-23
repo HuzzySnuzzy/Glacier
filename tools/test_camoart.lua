@@ -84,7 +84,7 @@ for _, k in ipairs(kinds) do
 		Art.Light(slow, 3.8)
 		check(same(later, slow.out), name .. ": half as fast")
 		-- Cut: solid but where it glows, more so the brighter.
-		check(Art.Glows({ kind = name }) == (name == "hex" or name == "magma" or name == "stars" or name == "code"), name .. ": whether it glows")
+		check(Art.Glows({ kind = name }) == (name == "hex" or name == "magma" or name == "stars" or name == "code" or name == "glitter"), name .. ": whether it glows")
 		if Art.Glows({ kind = name }) then
 			local cut = Art.New({ kind = name, seed = 5, speed = 1 }, SIZE, nil, nil, { glass = { 10, 20, 30 }, strong = 1 })
 			Art.Light(cut, 1.9)
@@ -137,10 +137,20 @@ end
 local files = io.popen('ls "' .. CAMOS .. '"')
 for f in files:lines() do
 	local n = string.match(f, "^(.+)%.luau$")
-	check(not n or at[n], tostring(n) .. " is on the ladder")
+	-- (One with a price is for sale instead: on no gun's ladder.)
+	local ok, def = pcall(dofile, CAMOS .. f)
+	local sold = ok and type(def) == "table" and type(def.price) == "number" and def.price > 0
+	check(not n or (at[n] ~= nil) ~= sold, tostring(n) .. (sold and " is for sale, not on the ladder" or " is on the ladder"))
+	if n and sold then
+		count = count + 1
+		check(Art.Kind(def.drawn) and type(def.name) == "string" and type(def.partColor) == "table", n .. ": all it needs")
+		local png = io.open(root .. "/assets/camos/" .. string.lower(n) .. ".png", "rb")
+		check(png, n .. ": a picture to upload (python3 tools/make_camo_textures.py)")
+		if png then png:close() end
+	end
 end
 files:close()
-check(count == 13, "thirteen of them (" .. count .. ")")
+check(count == 14, "fourteen of them (" .. count .. ")")
 check(at.Arctic == 5 and at.HexGrid == 10 and at.Prism == 16 and at.Gold == 20, "the first four where they were")
 
 print(fails == 0 and "camo art: ok" or (fails .. " failed"))

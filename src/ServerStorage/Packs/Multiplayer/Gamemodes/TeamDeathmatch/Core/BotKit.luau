@@ -5,6 +5,7 @@
 -- add to:
 --
 --   NAMES    what they are called on the scoreboard (tagged BOT there)
+--   TAGS     clan tags
 --   SKINS    #rrggbb
 --   HAIR, FACES, SHIRTS, PANTS    asset ids from the catalog, all Roblox's own
 --   CLOTH    colours of the kit: { main, straps, hard }
@@ -31,6 +32,9 @@ BotKit.NAMES = {
 	"Odessa", "Flint", "Quill", "Harbor", "Mako", "Sorrel", "Denim", "Echo Nine", "Pepper", "Tinker", "Solstice", "Rusty",
 	"Umber", "Finch", "Drift", "Copper", "Maple", "Zephyr", "Boots", "Cinder", "Lark", "Otis", "Pixel", "Winter",
 }
+
+-- Clan tags some of them wear.
+BotKit.TAGS = { "ICE", "FRST", "GLCR", "COLD", "SNOW", "WOLF", "RAIN", "NVA", "OWL", "TEA", "MINT", "CRT" }
 
 BotKit.SKINS = { "#f6d7b8", "#eec39a", "#d9a06b", "#c58c5c", "#a86f43", "#8a5a36", "#6b4226", "#4e2f1b", "#ffe0c4", "#b97c50" }
 BotKit.HAIR = { 63690008, 62234425, 62724852, 48474294, 376524487, 451221329, 376526888, 376548738, 451220849, 20573078, 1772336109 }
@@ -288,6 +292,9 @@ function BotKit.Someone(taken, random)
 		temper = BotRules.Temper(random),
 		classes = {},
 		worn = {},      -- [side] = { [point] = model }
+		-- As far along as the people it stands in for: most of them not very.
+		rank = math.floor(random() * 11) + 1, prestige = random() < 0.35 and math.floor(random() ^ 2 * 6) + 1 or 0,
+		tag = random() < 0.4 and BotRules.Pick(BotKit.TAGS, random) or nil,
 	}
 end
 

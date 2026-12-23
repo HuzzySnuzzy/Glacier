@@ -22,8 +22,10 @@ Balance.HEADER = "GLACIER WEAPON BALANCE 1"
 -- What is balanced, in the order written: { path, kind, what, words }. Every
 -- stat of a weapon that changes how it fights belongs here: one left out is
 -- on no sheet, and whoever balances from the sheet does not know of it.
--- `words`: the only ones a text field takes.
+-- `words`: the only ones a text field takes. `game`: the whole game's, not a
+-- mode's to change: left out of a mode's own sheet.
 Balance.FIELDS = {
+	{ "price", "number", "credits it costs to own, in every mode (0: everybody has it)", nil, "game" },
 	{ "damage", "number", "per hit, before armour and falloff (a headshot is 4x, or its class's)" },
 	{ "pellets", "number", "rounds in one shot (a shotgun); damage is each one's" },
 	{ "pelletSpread", "number", "degrees the pellets spread" },
@@ -106,9 +108,11 @@ Balance.FIELDS = {
 }
 local KIND = {}
 local WORDS = {}
+local GAME = {}
 for _, f in ipairs(Balance.FIELDS) do
 	KIND[f[1]] = f[2]
 	WORDS[f[1]] = f[4]
+	GAME[f[1]] = f[5] == "game"
 end
 Balance.KIND = KIND
 
@@ -192,6 +196,21 @@ Balance.LimbDamage = nil
 local function limb(stats, part, plain)
 	local L = Balance.LimbDamage
 	return L and tonumber((L.For(stats, part))) or plain
+end
+
+-- What a gun costs where its own module has no `price`: GlacierModules.Career,
+-- put here in the same way. Priced(name, stats) is its table with that in
+-- it, so that the sheet shows it and only another price is a change.
+Balance.Career = nil
+function Balance.Priced(name, stats)
+	local C = Balance.Career
+	if type(stats) ~= "table" or stats.price ~= nil or not C then return stats end
+	local ok, price = pcall(C.GunPrice, name, stats)
+	if not ok or type(price) ~= "number" then return stats end
+	local out = {}
+	for k, v in pairs(stats) do out[k] = v end
+	out.price = price
+	return out
 end
 
 local BLAST = { small = 55, medium = 98, large = 160 }   -- Explosions' grades
@@ -317,11 +336,12 @@ function Balance.ParseText(text)
 end
 
 -- What would change: { { path, from, to } } -- the values in `wanted`
--- that differ from the weapon's own.
-function Balance.Diff(stats, wanted)
+-- that differ from the weapon's own. `mode`: read back from a mode's sheet.
+function Balance.Diff(stats, wanted, mode)
 	local out = {}
 	for _, f in ipairs(Balance.FIELDS) do
 		local to = wanted[f[1]]
+		if mode and GAME[f[1]] then to = nil end
 		if to ~= nil then
 			local from = Balance.Read(stats, f[1])
 			local same
@@ -358,7 +378,7 @@ function Balance.Overlay(stats, fields)
 	for _, f in ipairs(Balance.FIELDS) do
 		local v = Balance.Read(stats, f[1])
 		if type(fields) == "table" and fields[f[1]] ~= nil then v = fields[f[1]] end
-		if v ~= nil then
+		if v ~= nil and not GAME[f[1]] then
 			Balance.Put(out, f[1], v)
 		end
 	end
@@ -382,7 +402,7 @@ function Balance.ModeFields(stats, had, wanted)
 		local path = f[1]
 		local v = wanted[path]
 		if v == nil and type(had) == "table" then v = had[path] end
-		if v ~= nil and not same(v, Balance.Read(stats, path)) then
+		if v ~= nil and not GAME[path] and not same(v, Balance.Read(stats, path)) then
 			out[path] = v
 			any = true
 		end

@@ -54,14 +54,15 @@ Loadouts.NAMES = {
 	"Black Ice", "Nightshift", "Last Stand", "Plan B",
 }
 
--- The five a new player starts with: the first of each list the server has.
+-- The five a new player starts with: the first of each list the server has,
+-- and they own (a gun with a price has to be bought: docs/CAREER.md).
 local BLADES = { "Bayonet", "Knife" }
 Loadouts.DEFAULTS = {
 	{ name = "Rifleman", primary = { "M4A1" }, secondary = { "USP" }, melee = BLADES },
-	{ name = "Assault", primary = { "ak47" }, secondary = { "glock" }, melee = BLADES },
-	{ name = "Marksman", primary = { "M-14" }, secondary = { "M1911" }, melee = BLADES },
+	{ name = "Assault", primary = { "ak47", "M4A1" }, secondary = { "glock", "USP" }, melee = BLADES },
+	{ name = "Marksman", primary = { "M-14", "M4A1" }, secondary = { "M1911" }, melee = BLADES },
 	{ name = "Breacher", primary = { "M1897_Trench_Gun" }, secondary = { "M1911" }, melee = BLADES },
-	{ name = "Support", primary = { "negev" }, secondary = { "USP" }, melee = BLADES },
+	{ name = "Support", primary = { "negev", "M4A1" }, secondary = { "USP" }, melee = BLADES },
 }
 
 -- ... and in Zombies: the map's own pistol, until another is picked.

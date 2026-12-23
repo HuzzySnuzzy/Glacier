@@ -86,10 +86,13 @@ local function classesOf(plr, set)
 	return set == "zombies" and section.zombies or section
 end
 
+-- (And bought, if it has a price: CareerServer.)
 local function available(plr)
 	local banned = Loadouts.Banned(Config.sv_class_banned)
+	local career = plr and Registry.Career
 	return Loadouts.Available(ItemRegistry.All(), function(class, stats)
 		return banned[string.lower(class)] == true or ItemRegistry.Hidden(class) or not OnlyFor.Allows(plr, stats)
+			or career ~= nil and not career.Owns(plr, "gun", class)
 	end)
 end
 

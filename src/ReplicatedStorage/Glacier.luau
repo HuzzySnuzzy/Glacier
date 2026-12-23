@@ -240,6 +240,8 @@ local MODULES = {
 	Classes        = { vm = "both",   get = sharedModule("Classes") },    -- melee, ranged, rogue, healer, engineer
 	ArmorSets      = { vm = "both",   get = sharedModule("ArmorSets") },  -- gear that, all worn, gives more
 	WeaponXP       = { vm = "both",   get = sharedModule("WeaponXP") },   -- weapon levels: the curve and the unlocks
+	Career         = { vm = "both",   get = sharedModule("Career") },     -- credits, ranks and prices: the rules
+	Emblems        = { vm = "both",   get = sharedModule("Emblems") },    -- a rank's emblem, and a name with it
 	OnlyFor        = { vm = "both",   get = sharedModule("OnlyFor") },    -- content only some players (UserIds) see
 	Loadouts       = { vm = "both",   get = sharedModule("Loadouts") },   -- players' classes: five kits each
 	MenuScreen     = { vm = "client", get = sharedModule("MenuScreen") },  -- a full-screen menu, as Zombies' lobby looks
@@ -291,6 +293,7 @@ local MODULES = {
 	Gunsmith     = { vm = "server", get = registryEntry("Gunsmith") },
 	WeaponBalance = { vm = "server", get = registryEntry("WeaponBalance") },
 	WeaponXPServer = { vm = "server", get = registryEntry("WeaponXP") },
+	CareerServer = { vm = "server", get = registryEntry("Career") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -682,6 +685,30 @@ function Glacier.ClassesOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local g = gui and gui:FindFirstChild("GlacierClassMenu")
+	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
+end
+
+-- THE STORE AND THE BARRACKS (client): what credits buy, and your rank, clan
+-- tag and record, over whatever menu is up (Player/CareerMenu). `page`:
+-- "store" or "barracks"; theme.look as OpenClasses'. CareerOpen: is it up.
+function Glacier.OpenCareer(page, theme)
+	if not IS_CLIENT then error("[Glacier] OpenCareer is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierCareerMenu", 30)
+	local open = gui and gui:FindFirstChild("Open")
+	if not open then return false, "the store is not there" end
+	open:Fire(page == "store" and "store" or "barracks", type(theme) == "table" and theme or nil)
+	return true
+end
+
+function Glacier.CloseCareer()
+	if not Glacier.CareerOpen() then return end
+	Players.LocalPlayer.PlayerGui.GlacierCareerMenu.Open:Fire(false)
+end
+
+function Glacier.CareerOpen()
+	if not IS_CLIENT then return false end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local g = gui and gui:FindFirstChild("GlacierCareerMenu")
 	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
 end
 
@@ -1163,19 +1190,19 @@ end
 -- set: "mp" (when left out) or "zombies", which has five of its own.
 function Glacier.GiveClass(plr, opts)
 	requireServer("GiveClass")
-	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	local api = resolve("LoadoutServer", true) or Glacier.Await("LoadoutServer", 10)
 	return api and api.Give(plr, opts) or nil
 end
 
 function Glacier.PlayerClass(plr, index, set)
 	requireServer("PlayerClass")
-	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	local api = resolve("LoadoutServer", true) or Glacier.Await("LoadoutServer", 10)
 	return api and api.Resolve(plr, index, set) or nil
 end
 
 function Glacier.WearClass(plr, set)
 	requireServer("WearClass")
-	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	local api = resolve("LoadoutServer", true) or Glacier.Await("LoadoutServer", 10)
 	return api and api.Wear(plr, set) or nil
 end
 
@@ -1187,13 +1214,13 @@ end
 
 function Glacier.ClassAbility(plr, set)
 	requireServer("ClassAbility")
-	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	local api = resolve("LoadoutServer", true) or Glacier.Await("LoadoutServer", 10)
 	return api and api.Ability(plr, set) or nil
 end
 
 function Glacier.PickClass(plr, set, till)
 	requireServer("PickClass")
-	local api = resolve("LoadoutServer", true) or (set and Glacier.Await("Loadouts", 10))
+	local api = resolve("LoadoutServer", true) or (set and Glacier.Await("LoadoutServer", 10))
 	return api ~= nil and api.Pick(plr, set, till)
 end
 
@@ -1202,7 +1229,7 @@ end
 -- (the Multiplayer pack's bots).
 function Glacier.ClassParts()
 	requireServer("ClassParts")
-	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	local api = resolve("LoadoutServer", true) or Glacier.Await("LoadoutServer", 10)
 	return api and api.Parts() or {}
 end
 
@@ -1732,6 +1759,49 @@ end
 function Glacier.GunUnlocked(plr, gun, kind, name)
 	requireServer("GunUnlocked")
 	return resolve("WeaponXPServer").Unlocked(plr, gun, kind, name)
+end
+
+-- CREDITS AND RANKS (CareerServer; docs/CAREER.md). Server. Kept in the
+-- player's save for the whole game; Glacier.Career is the shared rules
+-- (Rank, RankName, GunPrice, Words...), Glacier.Emblems what draws them. A
+-- kill pays by itself; a mode pays for the rest.
+--   CareerEarn(plr, what, times)    paid for `what` (CareerSettings.pay:
+--                                   "match", "win", "round", "objective",
+--                                   "assist"...), `times` over. XP, credits.
+--   Credits(plr)                    how many; nil until their save is in
+--   GiveCredits(plr, amount)        outright (below 0: taken)
+--   Owns(plr, kind, name)           whether they may use it: kind "gun" or
+--                                   "camo". What has no price is everybody's
+-- An NPC is worth its CareerPay attribute, one of CareerSettings.pay ("npc").
+local function careerServer()
+	return resolve("CareerServer", true) or Glacier.Await("CareerServer", 10)
+end
+
+function Glacier.CareerEarn(plr, what, times)
+	requireServer("CareerEarn")
+	local api = careerServer()
+	if api then return api.Earn(plr, what, times) end
+	return nil
+end
+
+function Glacier.Credits(plr)
+	requireServer("Credits")
+	local api = careerServer()
+	local c = api and api.Get(plr)
+	return c and c.credits or nil
+end
+
+function Glacier.GiveCredits(plr, amount)
+	requireServer("GiveCredits")
+	local api = careerServer()
+	if not api then return nil, "not ready" end
+	return api.GiveCredits(plr, amount)
+end
+
+function Glacier.Owns(plr, kind, name)
+	requireServer("Owns")
+	local api = careerServer()
+	return api == nil or api.Owns(plr, kind, name)
 end
 
 -- Every armour set ({ [id] = { name, pieces, bonuses, description } }), and
@@ -2279,6 +2349,16 @@ local SIGNALS = {
 	-- (plr, gun, level): a player's gun reached a new level (WeaponXPServer).
 	WeaponLevelUp = { vm = "server", get = function()
 		local e = game:GetService("ServerStorage"):FindFirstChild("OnWeaponLevelUp")
+		return e and e.Event or nil
+	end },
+	-- (plr, rank, prestige): a player reached a new rank (CareerServer).
+	Promoted = { vm = "server", get = function()
+		local e = game:GetService("ServerStorage"):FindFirstChild("OnPromoted")
+		return e and e.Event or nil
+	end },
+	-- (plr, kind, name): a player bought a gun or a camo with credits.
+	Bought = { vm = "server", get = function()
+		local e = game:GetService("ServerStorage"):FindFirstChild("OnBought")
 		return e and e.Event or nil
 	end },
 	-- (body, attacker, group): a body with a last stand went down instead of

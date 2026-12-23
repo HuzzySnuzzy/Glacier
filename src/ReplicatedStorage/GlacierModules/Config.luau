@@ -496,6 +496,9 @@ Define("sv_attachments", true, FCVAR.REPLICATED)                       -- player
 Define("sv_weapon_xp", true, FCVAR.REPLICATED)                        -- guns earn XP and levels from kills, kept in each player's save for the whole game (docs/WEAPON_LEVELS.md)
 Define("sv_weapon_xp_scale", 1, FCVAR.REPLICATED)                      -- XP a kill gives, times this (Zombies: 0.5)
 Define("sv_weapon_unlocks", true, FCVAR.REPLICATED)                    -- attachments and camos wait for the gun's level (ReplicatedStorage.GlacierModules.WeaponLevels); 0: all open
+Define("sv_career", true, FCVAR.REPLICATED)                            -- players earn credits and ranks, kept in their save for the whole game (docs/CAREER.md); 0: none of it, and every gun is everybody's
+Define("sv_career_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)           -- what is paid for a kill, a match, a round, times this (2: a double XP weekend)
+Define("sv_career_unlocks", true, FCVAR.REPLICATED)                    -- guns and camos with a price have to be bought (CareerSettings); 0: all open here
 Define("sv_camos", true, FCVAR.REPLICATED)                             -- players change their guns' camos (the gunsmith); 0: only a game mode does
 Define("sv_ads", false, FCVAR.REPLICATED)                               -- every gun with no scope of its own aims down its sights with alt fire (Zombies turns it on)
 -- Under the health bar, what last hurt you and how much (Player/Hud).

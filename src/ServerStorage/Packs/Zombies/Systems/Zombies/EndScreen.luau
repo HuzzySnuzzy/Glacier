@@ -10,6 +10,7 @@
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local Emblems = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 
 local EndScreen = {}
 
@@ -59,6 +60,9 @@ local function fade(root, to, seconds)
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("TextLabel") then
 			TweenService:Create(d, TweenInfo.new(seconds), { TextTransparency = to, TextStrokeTransparency = math.max(to, 0.5) }):Play()
+			if d.Name == "Stand" then TweenService:Create(d, TweenInfo.new(seconds), { BackgroundTransparency = to }):Play() end
+		elseif d:IsA("ImageLabel") and d.Name == "Emblem" then
+			TweenService:Create(d, TweenInfo.new(seconds), { ImageTransparency = to }):Play()
 		elseif d:IsA("Frame") and d:GetAttribute("Fades") then
 			TweenService:Create(d, TweenInfo.new(seconds), { BackgroundTransparency = math.max(to, d:GetAttribute("Fades")) }):Play()
 		end
@@ -118,14 +122,15 @@ function EndScreen.Show(round, summary)
 
 	-- THE TALLY: a header, then a row each.
 	local rows = type(summary.rows) == "table" and summary.rows or {}
-	local function row(order, cells, colour, lit)
+	local function row(order, cells, colour, lit, mark)
 		local r = make("Frame", column, {
 			LayoutOrder = order, Size = UDim2.new(1, 0, 0, 28), BorderSizePixel = 0,
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = lit and 0.88 or 1,
 		})
 		if lit then r:SetAttribute("Fades", 0.88) end
+		if mark then Emblems.Make(r, mark, 26, { Position = UDim2.fromOffset(6, 1) }) end
 		text(r, {
-			Size = UDim2.new(0.34, 0, 1, 0), Position = UDim2.fromOffset(8, 0), Text = cells[1],
+			Size = UDim2.new(0.34, mark and -30 or 0, 1, 0), Position = UDim2.fromOffset(mark and 36 or 8, 0), Text = Emblems.Name(cells[1], mark),
 			TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour, TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 		for i = 2, #cells do
@@ -149,7 +154,7 @@ function EndScreen.Show(round, summary)
 		for _, c in ipairs(COLUMNS) do table.insert(cells, tostring(math.floor(tonumber(r[c.key]) or 0))) end
 		local mine = not r.crew and r.name == me
 		local colour = r.crew and hex(r.colour, Color3.fromRGB(200, 200, 190)) or (mine and GOLD or Color3.new(1, 1, 1))
-		row(4 + i, cells, colour, mine)
+		row(4 + i, cells, colour, mine, type(r.mark) == "table" and r.mark or nil)
 	end
 
 	-- THE BEST ROUND on this map.
@@ -168,6 +173,9 @@ function EndScreen.Show(round, summary)
 		if d:IsA("TextLabel") then
 			d.TextTransparency = 1
 			d.TextStrokeTransparency = 1
+			if d.Name == "Stand" then d.BackgroundTransparency = 1 end
+		elseif d:IsA("ImageLabel") and d.Name == "Emblem" then
+			d.ImageTransparency = 1
 		end
 	end
 	shownAt = os.clock()

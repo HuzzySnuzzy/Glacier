@@ -35,7 +35,8 @@
 --       press = function() end
 --       step = function(by) end -- Left and Right, and "<  value  >"
 --       card = { title, image, gun = class (attached, camo), lines =
---                { { label, value } or { words } } }
+--                { { label, value } or { words } }, mark = a rank's
+--                emblem (Emblems), bar = 0 to 1 }
 --       disabled, small, gap    (gap: a little room above it)
 --   })
 --   page:Back("BACK")           the line that goes back
@@ -51,7 +52,10 @@
 --       plain                   a line of a column: only the text, across it
 --       image (rect, fit)       a picture; or
 --       model = function() end  a Model to look at; or
---       glyph                   letters, large
+--       glyph                   letters, large; or
+--       mark                    a rank's emblem (Emblems)
+--       bar                     0 to 1: how far along it is, across its foot
+--       noteColor, noteSize     its note's (a price)
 --       picked                  what is on now: filled with the accent
 --       locked, warn            dimmed; a "!" in its corner
 --       id                      for screen:Focus(id) and page.start
@@ -86,6 +90,7 @@ local TweenService      = game:GetService("TweenService")
 
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local BoxNav       = require(script.Parent:WaitForChild("BoxNav"))
+local Emblems      = require(script.Parent:WaitForChild("Emblems"))
 
 local MenuScreen = {}
 MenuScreen.__index = MenuScreen
@@ -142,6 +147,13 @@ local function text(parent, props, heavy)
 	if f then t.FontFace = f end
 	for k, v in pairs(props) do t[k] = v end
 	return t
+end
+
+-- A bar to be filled: what fills it.
+local function track(parent, props)
+	local back = make("Frame", parent, { BackgroundColor3 = IDLE, BackgroundTransparency = 0.75, BorderSizePixel = 0 })
+	for k, v in pairs(props) do back[k] = v end
+	return make("Frame", back, { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = TEXT, BorderSizePixel = 0 })
 end
 
 function MenuScreen.Picture(id)
@@ -349,12 +361,16 @@ function MenuScreen.new(opts)
 		Size = UDim2.fromScale(1, 1), Text = "NO PICTURE", TextSize = 18, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	self.cardGun = viewport(card, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 180), Visible = false })
+	self.cardMark = make("Frame", card, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 176), BackgroundTransparency = 1, Visible = false })
+	self.cardEmblem = Emblems.Make(self.cardMark, nil, 168, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	self.cardTitle = text(card, {
 		LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 32), Text = "", TextSize = 22,
 	}, true)
 	make("UIPadding", self.cardTitle, { PaddingLeft = UDim.new(0, 8) })
+	self.cardBar = make("Frame", card, { LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 12), BackgroundTransparency = 1, Visible = false })
+	self.cardFill = track(self.cardBar, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 5) })
 	self.cardLines = make("Frame", card, {
-		LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+		LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 	})
 	make("UIListLayout", self.cardLines, { SortOrder = Enum.SortOrder.LayoutOrder })
 
@@ -635,7 +651,7 @@ function MenuScreen:buildBox(i, item)
 		if item.note then
 			row.note = text(button, {
 				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(w - 28, h), Text = tostring(item.note),
-				TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
+				TextSize = item.noteSize or 15, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 		end
 		return row
@@ -662,6 +678,15 @@ function MenuScreen:buildBox(i, item)
 		})
 		if item.rect then picture.ImageRectOffset, picture.ImageRectSize = item.rect[1], item.rect[2] end
 	end
+	if item.mark then
+		shown = true
+		local side = math.min(place.Size.X.Offset, place.Size.Y.Offset)
+		local emblem = Emblems.Make(button, item.mark, side, {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(w / 2, top + (h - top - foot) / 2), ImageTransparency = dim,
+		})
+		local stand = emblem:FindFirstChild("Stand")
+		if stand then stand.BackgroundTransparency, stand.TextTransparency = dim, dim end
+	end
 	if not shown and item.glyph then
 		text(button, {
 			Position = place.Position, Size = place.Size, Text = tostring(item.glyph), TextSize = item.glyphSize or 30, TextColor3 = IDLE,
@@ -682,6 +707,10 @@ function MenuScreen:buildBox(i, item)
 			AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -6), Size = UDim2.fromOffset(110, 18), Text = tostring(item.note), TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		})
+	end
+	if item.bar then
+		local fill = track(button, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 5) })
+		fill.Size, fill.BackgroundColor3 = UDim2.fromScale(math.clamp(item.bar, 0, 1), 1), self.accent
 	end
 	if item.warn then
 		text(button, {
@@ -750,7 +779,7 @@ function MenuScreen:paintBoard()
 			-- (On the accent, the accent cannot be read.)
 			row.label.TextColor3 = (hot or item.current) and not item.picked and self.accent or (item.disabled or item.locked) and DIM or TEXT
 		end
-		if row.note then row.note.TextColor3 = item.locked and MenuScreen.ORANGE or item.disabled and DIM or item.picked and TEXT or IDLE end
+		if row.note then row.note.TextColor3 = item.noteColor or item.locked and MenuScreen.ORANGE or item.disabled and DIM or item.picked and TEXT or IDLE end
 	end
 	local item, row = self.items[self.cursor], self.rows[self.cursor]
 	self.desc.Text = item and item.desc or ""
@@ -912,6 +941,10 @@ function MenuScreen:paintCard(card)
 		self.cardNone.Visible = self.cardImage.Image == ""
 	end
 	self:showGun(gun, card)
+	self.cardMark.Visible = card.mark ~= nil
+	if card.mark then Emblems.Set(self.cardEmblem, card.mark) end
+	self.cardBar.Visible = card.bar ~= nil
+	if card.bar then self.cardFill.Size, self.cardFill.BackgroundColor3 = UDim2.fromScale(math.clamp(card.bar, 0, 1), 1), self.accent end
 	self.cardTitle.Text = tostring(card.title or "")
 	self.cardTitle.Visible = card.title ~= nil
 	for _, c in ipairs(self.cardLines:GetChildren()) do

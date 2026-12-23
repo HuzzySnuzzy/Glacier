@@ -29,6 +29,7 @@ local Health       = require(script.Parent:WaitForChild("Health"))
 local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 local Abilities    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Abilities"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
+local Career       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Career"))
 
 local FCVAR = Config.FCVAR
 local SECTION = "weaponXP"
@@ -130,8 +131,13 @@ function API.Set(plr, gun, xp)
 end
 
 -- Whether `gun` (as this player has it) takes the attachment (kind
--- "attachment") or camo (kind "camo") `name` yet. ok, the level it needs.
+-- "attachment") or camo (kind "camo") `name` yet. ok, the level it needs. A
+-- camo with a price is not the gun's to unlock: it is bought, once, for all
+-- of them (CareerServer). ok, nil, the price.
 function API.Unlocked(plr, gun, kind, name)
+	local camo = kind == "camo" and Gunsmith.Camo(name)
+	local cost = camo and Career.CamoPrice(camo.def)
+	if cost then return Registry.Career ~= nil and Registry.Career.Owns(plr, "camo", camo.name), nil, cost end
 	if not on() or Config.Values.sv_weapon_unlocks == false then return true, 1 end
 	local g = gunOf(gun) or gun
 	local _, level = API.Get(plr, g)

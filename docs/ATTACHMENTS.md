@@ -183,6 +183,7 @@ return {
     hue = 0.1,                                   -- round the rainbow, turns a second
     pulse = { speed = 1, min = 0, max = 0.6 },   -- the picture fading toward the gun's own colour and back
     fxColor = { 105, 25, 210 },  -- the gun's muzzle flash and tracers in this colour
+    price = 2500,   -- FOR SALE: bought with credits, for every gun (docs/CAREER.md); without one a gun's level unlocks it, for that gun
     hidden = true,  -- never in the gunsmith: only a game mode or the mod menu puts it on
     reflectance = 0.14,  -- how much the gun under it mirrors
     glow = 2,            -- it lights up by itself, brighter where it is whiter (2: fully)
@@ -219,6 +220,7 @@ random; given one's own name, that one.
 | `stars` * | a nebula and stars (Galaxy) | the dark, then three lights |
 | `caustics` * | light through water (Tide) | deep, shallow, light |
 | `code` * | signs falling in columns (Code Rain) | white: the camo's `color` |
+| `glitter` * | foil with flakes flashing and sparks flaring over it (Pink Glitter) | the dark, the foil, the sparks |
 
 Those with a * move with `speed` (1 as made, 2 twice as fast; without it
 they stay still). `weave` and `filigree` are the same from any seed.

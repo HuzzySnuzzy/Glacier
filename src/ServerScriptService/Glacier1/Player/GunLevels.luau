@@ -18,6 +18,8 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local Rules        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponXP"))
 local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 local Abilities    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Abilities"))
+local Career       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Career"))
+local MyCareer     = require(script.Parent:WaitForChild("MyCareer"))
 
 local plr = Players.LocalPlayer
 
@@ -49,8 +51,13 @@ function GunLevels.Get(class)
 	return xp, level, into, need
 end
 
--- Whether the gun in your hands takes it yet: ok, the level it needs.
+-- Whether the gun in your hands takes it yet: ok, the level it needs. A
+-- camo with a price is bought, not unlocked (MyCareer): ok, nil, the price.
 function GunLevels.Unlocked(class, kind, name)
+	if kind == "camo" and MyCareer.Price("camo", name) then
+		local owned, cost = MyCareer.Owns("camo", name)
+		return owned, nil, cost
+	end
 	if not GunLevels.On() or Config.sv_weapon_unlocks == false then return true, 1 end
 	local gun = GunLevels.GunOf(class)
 	local _, level = GunLevels.Get(gun)
@@ -121,7 +128,7 @@ local function labelOf(u)
 	local ok, def = pcall(require, module)
 	if not (ok and type(def) == "table") then return nil end
 	if not OnlyFor.Allows(plr, def) then return nil end
-	if u.kind == "camo" and def.hidden == true then return nil end
+	if u.kind == "camo" and (def.hidden == true or Career.CamoPrice(def)) then return nil end
 	local name = type(def.name) == "string" and def.name ~= "" and def.name or u.name
 	return u.kind == "camo" and (name .. " camo") or name
 end

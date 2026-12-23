@@ -184,8 +184,9 @@ A public server is the **main menu**, in the style of Zombies' lobby:
 MULTIPLAYER and ZOMBIES, each with official servers (found, or made when
 there is none with room), a server browser and custom games with packs of
 your choice; CLASSES, five kits of your own that work in both; the gunsmith
-and options. Every match is a server of its own, and leaving it comes back
-here. Levels, unlocks and classes are one save for the whole game.
+and options; the store and the barracks. Every match is a server of its own,
+and leaving it comes back here. Credits, ranks, levels, unlocks and classes
+are one save for the whole game.
 
 In Studio, whatever you pick is played right there. `sv_hub` turns it off; a
 place with Zombies (or any pack with a game mode) ticked to load at Play has
@@ -879,7 +880,7 @@ old dark backdrop comes back so the words stay readable.
 
 ## Saves
 
-Each player's settings and key binds are kept between sessions, and packs
+Each player's settings, key binds, classes and career are kept between sessions, and packs
 keep what they like per player and per world (Entropy Station keeps
 everything a player carries and is, and every build). DataStore, one server
 at a time, memory-only in Studio without API access. See
@@ -980,6 +981,18 @@ edits. The HUD shows the held gun's level and XP. A banner says what a new
 level unlocked, and the gunsmith dims what isn't unlocked yet.
 `sv_weapon_xp`, `sv_weapon_xp_scale` (Zombies 0.5), `sv_weapon_unlocks`. See
 [docs/WEAPON_LEVELS.md](docs/WEAPON_LEVELS.md).
+
+## Credits and ranks
+
+Kills, matches and rounds pay **credits** and XP, in every mode. Credits buy
+weapons (each has a `price`, in its module or the balance sheet) and the
+camos that have one; a bought camo is for every weapon, a camo without a price
+is earned by a weapon's level, for that weapon. XP fills eleven **ranks**, and
+a full last one can **prestige**, ten times. Each of the 121 has its emblem,
+shown before the player's clan tag and name on the scoreboard, in chat and in
+the lobbies. The main menu has the STORE and the BARRACKS (rank, clan tag,
+record, account reset). `sv_career 0` turns it all off, `sv_career_unlocks 0`
+only the prices. See [docs/CAREER.md](docs/CAREER.md).
 
 ## Explosions
 

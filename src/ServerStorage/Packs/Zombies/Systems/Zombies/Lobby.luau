@@ -39,6 +39,7 @@ local RunService        = game:GetService("RunService")
 local UserInputService  = game:GetService("UserInputService")
 local GuiService        = game:GetService("GuiService")
 local TweenService      = game:GetService("TweenService")
+local Emblems           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 
 local Lobby = {}
 
@@ -451,6 +452,8 @@ function Lobby.Start(ctx)
 		if G.SettingsOpen() then return true end
 		local okC, classes = pcall(G.ClassesOpen)
 		if okC and classes then return true end
+		local okS, store = pcall(G.CareerOpen)
+		if okS and store then return true end
 		local okG, smith = pcall(G.GunsmithOpen)
 		if okG and smith then return true end
 		local packs = playerGui:FindFirstChild("GlacierPacks")
@@ -589,6 +592,10 @@ function Lobby.Start(ctx)
 			add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever you get it in a game "
 				.. "-- off a wall, out of the crate, from the upgrader.",
 				press = function() pcall(G.OpenGunsmith, "presets", SMITH_THEME) end })
+			add({ text = "STORE", desc = "Weapons, and camos for all of them, for the credits you earn by playing.",
+				press = function() pcall(G.OpenCareer, "store", CLASS_THEME) end })
+			add({ text = "BARRACKS", desc = "Your rank and its emblem, prestige, your clan tag, and what you have done.",
+				press = function() pcall(G.OpenCareer, "barracks", CLASS_THEME) end })
 			add({ text = "OPTIONS", desc = "Controls, sound, graphics: your own settings.",
 				press = function() pcall(G.OpenSettings) end })
 			add({ text = "LEAVE GAME", desc = state.match and "Back to the main menu." or "Leave this server.",
@@ -978,7 +985,7 @@ function Lobby.Start(ctx)
 			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(100, 36),
 			Text = "", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right,
 		})
-		r = { frame = frame, name = name, tag = tag, ball = readyBall(frame) }
+		r = { frame = frame, name = name, tag = tag, ball = readyBall(frame), emblem = Emblems.Make(frame, nil, 32, { Position = UDim2.fromOffset(36, 2) }) }
 		rosterRows[i] = r
 		return r
 	end
@@ -1002,7 +1009,7 @@ function Lobby.Start(ctx)
 			end
 			local on = ready[p.UserId] == true
 			if on then readyN += 1 end
-			table.insert(entries, { name = p.DisplayName, me = p == plr, tag = tag, colour = colour, ready = on })
+			table.insert(entries, { name = p.DisplayName, mark = Emblems.MarkOf(p), me = p == plr, tag = tag, colour = colour, ready = on })
 		end
 		-- The soldiers the mode brings in (Companion Soldiers): Soldier,
 		-- Soldier 2...
@@ -1022,7 +1029,9 @@ function Lobby.Start(ctx)
 		for i, e in ipairs(entries) do
 			local r = rosterRow(i)
 			r.frame.Visible = true
-			r.name.Text = e.name
+			r.name.Text = Emblems.Name(e.name, e.mark)
+			r.name.Position, r.name.Size = UDim2.fromOffset(e.mark and 74 or 38, 0), UDim2.new(1, e.mark and -172 or -136, 1, 0)
+			Emblems.Set(r.emblem, e.mark)
 			r.name.TextColor3 = e.bot and IDLE or (e.me and TEXT or Color3.fromRGB(205, 205, 205))
 			r.tag.Text = e.tag
 			r.tag.TextColor3 = e.colour
@@ -1094,6 +1103,7 @@ function Lobby.Start(ctx)
 		showing = false
 		gui.Enabled = false
 		pcall(G.CloseClasses)
+		pcall(G.CloseCareer)
 		-- The next lobby starts with nobody ready and no countdown.
 		countdownEnds = nil
 		if state then state.ready, state.countdown = {}, nil end
@@ -1290,7 +1300,8 @@ function Lobby.Start(ctx)
 		smithUp = okS and smithUp == true
 		if not smithUp then
 			local okC, classes = pcall(G.ClassesOpen)
-			smithUp = okC and classes == true
+			local okB, store = pcall(G.CareerOpen)
+			smithUp = okC and classes == true or okB and store == true
 		end
 		if smithUp ~= (gui:GetAttribute("SmithUp") == true) then
 			gui:SetAttribute("SmithUp", smithUp)

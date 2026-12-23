@@ -718,7 +718,7 @@ if OFFERED and not RunService:IsStudio() then
 		local v = Config.Values.sv_cheats
 		if (v == true or v == 1) and not workspace:GetAttribute("GlacierCheated") then
 			workspace:SetAttribute("GlacierCheated", true)
-			pcall(G.ChatSystem, "Cheats are on: weapon XP from here on is not saved")
+			pcall(G.ChatSystem, "Cheats are on: XP and credits from here on are not saved")
 		end
 	end
 	Config.OnChange("sv_cheats", cheated)

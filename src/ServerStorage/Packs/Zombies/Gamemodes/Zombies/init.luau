@@ -4032,14 +4032,15 @@ end
 local function endSummary()
 	local rows = {}
 	for id, s in pairs(m.stats) do
-		local name, colour = s.name, s.colour
+		local name, colour, mark = s.name, s.colour, nil
 		if typeof(id) == "Instance" then
 			name = id.Parent and id.DisplayName or nil
+			mark = id.Parent and G.Emblems.MarkOf(id) or nil
 		end
 		if name then
 			local c = typeof(colour) == "Color3" and colour or nil
 			table.insert(rows, {
-				name = tostring(name), crew = typeof(id) ~= "Instance" or nil,
+				name = tostring(name), crew = typeof(id) ~= "Instance" or nil, mark = mark,
 				colour = c and ("%02x%02x%02x"):format(math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5),
 					math.floor(c.B * 255 + 0.5)) or nil,
 				score = s.score, kills = s.kills, heads = s.heads, downs = s.downs, revives = s.revives,
@@ -4209,6 +4210,12 @@ local function playRound(gen)
 		GameClock.Wait(0.2)
 	end
 	eventAll("roundover", m.round)
+	-- Survived: credits and XP for everyone in it (docs/CAREER.md), more each
+	-- round -- of those they have been through, not the number it is up to.
+	m.lasted = (m.lasted or 0) + 1
+	for p in pairs(m.joined) do
+		if p.Parent then pcall(G.CareerEarn, p, "round", math.min(m.lasted, 20)) end
+	end
 	task.delay(1, function() Zombies.Voice.Say(nil, "round_end") end)
 	return true
 end

@@ -84,6 +84,7 @@ function Bot:Row()
 	pcall(G.ScoreBot, self.key, {
 		DisplayName = self.DisplayName, Team = self.m.side[self], Dead = not self:Alive(),
 		MpScore = a.MpScore or 0, MpAssists = a.MpAssists or 0, Kills = a.Kills or 0, Deaths = a.Deaths or 0,
+		Rank = a.Rank, Prestige = a.Prestige, ClanTag = a.ClanTag,
 	})
 end
 
@@ -153,6 +154,8 @@ function Bot:Spawn(at)
 	self.model, self.npc = model, npc
 	self.crew.of[model] = self
 	model:SetAttribute("BotPlayer", true)
+	model:SetAttribute("CareerPay", "bot")      -- what one is worth (CareerSettings.pay)
+	for _, key in ipairs({ "Rank", "Prestige", "ClanTag" }) do model:SetAttribute(key, self.attrs[key]) end
 	model:SetAttribute("Spectatable", true)
 	model:SetAttribute("SpectateName", self.DisplayName)
 	if self.attrs.MpBomb then model:SetAttribute("MpBomb", true) end
@@ -222,7 +225,7 @@ function Crew:Join(side, later)
 	self.made += 1
 	local bot = setmetatable({
 		bot = true, Name = who.name, DisplayName = who.name, UserId = -1000 - self.made, key = "mpbot_" .. self.made,
-		Parent = Players, attrs = { MpScore = 0, MpAssists = 0, Kills = 0, Deaths = 0 },
+		Parent = Players, attrs = { MpScore = 0, MpAssists = 0, Kills = 0, Deaths = 0, Rank = who.rank, Prestige = who.prestige, ClanTag = who.tag },
 		who = who, temper = who.temper, m = m, crew = self,
 	}, Bot)
 	m.side[bot] = side

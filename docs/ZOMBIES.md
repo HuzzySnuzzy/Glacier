@@ -41,6 +41,8 @@ the map: everyone sees the Zombies lobby in place of the main menu
     and what is for you counts. Guns can't be changed during a game: the
     gunsmith key (N) does nothing there (`sv_gunsmith 0`), so this is where
     you set them.
+  - **STORE**, **BARRACKS:** weapons and camos for credits; your rank, clan
+    tag and record (docs/CAREER.md). Rounds and kills here pay for them.
   - **OPTIONS:** the engine's settings, opened over the lobby.
   - **LEAVE GAME:** to the main menu, when the game was started from there.
 - **Bottom left:** what the highlighted line does.

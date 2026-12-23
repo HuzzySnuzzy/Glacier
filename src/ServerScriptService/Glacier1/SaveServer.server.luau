@@ -36,6 +36,10 @@
 --   save_status            what is open, how, and when it last saved
 --   save_now               save everything now
 --   save_wipe_me           forget your own save (cheat)
+--
+-- A PLAYER STARTING AGAIN (WipePlayer: Account Reset, CareerServer): their
+-- save is emptied and written so at once. Whatever is still kept for them
+-- after that, until they leave, is thrown away.
 
 local Players           = game:GetService("Players")
 local DataStoreService  = game:GetService("DataStoreService")
@@ -235,7 +239,7 @@ end
 -- PLAYERS
 --=====================================================================
 
-local sessions = {}   -- [plr] = { data, loaded, held, savedAt, why }
+local sessions = {}   -- [plr] = { data, loaded, held, savedAt, why, wiped }
 
 local function playerKey(plr) return "p_" .. plr.UserId end
 
@@ -271,9 +275,9 @@ end
 local function savePlayer(plr, why, release)
 	local session = sessions[plr]
 	if not session or not session.loaded then return false end
-	pcall(function() Saving:Fire(plr, why) end)
+	if not session.wiped then pcall(function() Saving:Fire(plr, why) end) end
 	if not session.held then return false end
-	local ok, err = commit(PLAYER_STORE, playerKey(plr), session.data, release)
+	local ok, err = commit(PLAYER_STORE, playerKey(plr), session.wiped and {} or session.data, release)
 	if ok then
 		session.savedAt = os.time()
 	elseif err == "lost" then
@@ -450,6 +454,19 @@ function API.SaveNow(plr)
 	if plr then return savePlayer(plr, "manual", false) end
 	for p in pairs(sessions) do task.spawn(savePlayer, p, "manual", false) end
 	return saveWorld("manual", false)
+end
+
+-- THEIR SAVE, FORGOTTEN: every section, now and for as long as they stay
+-- (what is written to a section from here on is not kept). They have to leave
+-- and come back to begin again. False and why when it could not be written:
+-- it is tried again as they leave.
+function API.WipePlayer(plr)
+	local session = sessions[plr]
+	if not session or not session.loaded then return false, "the save has not loaded yet" end
+	if not session.held then return false, "the save is not being kept on this server: try on another" end
+	session.wiped, session.data = true, {}
+	if savePlayer(plr, "wipe", false) then return true end
+	return false, "the save could not be reached: it is tried again when you leave"
 end
 
 -- A FRESH WORLD: every section of the world's save dropped but those named
@@ -669,7 +686,8 @@ Config.Command("save_wipe_me", {
 		local plr = ctx and ctx.player
 		local session = plr and sessions[plr]
 		if not session then return false, "no save open for you" end
-		table.clear(session.data)
+		local ok, why = API.WipePlayer(plr)
+		if not ok then return false, why end
 		if ctx.reply then ctx.reply("[save] your save is wiped; rejoin to start clean") end
 		return true
 	end,

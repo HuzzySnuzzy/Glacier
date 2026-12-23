@@ -121,6 +121,23 @@ check(Balance.Literal("shell") == '"shell"', "a word is written quoted in a modu
 check(Balance.ModeSource("Z", { ["B/t"] = { reloadStyle = "magazine" } }):find('reloadStyle = "magazine"', 1, true) ~= nil,
 	"and in a mode's")
 
+-- THE PRICE: the engine's where the module has none, and the game's own: a
+-- mode's sheet leaves it out.
+check(Balance.Priced("ak47", ak) == ak, "without the engine's list, as it is")
+local Career = dofile(root .. "/src/ReplicatedStorage/GlacierModules/Career.luau")
+Career.Use(dofile(root .. "/src/ReplicatedStorage/GlacierModules/CareerSettings.luau"))
+Balance.Career = Career
+local priced = Balance.Priced("ak47", ak)
+check(priced.price == 1500 and ak.price == nil, "a gun with no price of its own: the engine's")
+check(Balance.Priced("ak47", { price = 0 }).price == 0, "its own goes over it")
+local sheet = Balance.Format({ { id = "Base/ak47", stats = priced } })
+check(sheet:find("Base/ak47: price=1500 damage=", 1, true) ~= nil, "it is on the sheet, first")
+check(#Balance.Diff(priced, Balance.ParseText(sheet)[1].values) == 0, "left as it was: no change")
+local cheaper = Balance.Diff(priced, { price = 900 })
+check(#cheaper == 1 and cheaper[1].path == "price" and cheaper[1].from == 1500 and cheaper[1].to == 900, "another is one")
+check(Balance.Overlay(priced, { damage = 50, price = 3 }).price == nil, "not on a mode's sheet")
+check(#Balance.Diff(priced, { price = 900 }, true) == 0 and Balance.ModeFields(priced, { price = 3 }, { price = 900 }) == nil, "nor a mode's to change")
+
 -- Three deep, as a rocket's blast is.
 local rpg = { damage = 30, fireRate = 60, magSize = 1, reloadTime = 3, projectile = { speed = 170, explode = { damage = 140 } } }
 check(Balance.Read(rpg, "projectile.explode.damage") == 140, "a blast's damage is read")

@@ -65,7 +65,8 @@ The engine ships with an every-gun ladder for its own attachments and camos:
 Red Dot 2, Foregrip 3, Fast Mag 4, Woodland and Arctic 5, Laser 6, Heavy
 Stock and Digital 7, Extended Mag 8, Weapon Light and Tiger 9, Hex Grid 10,
 Carbon Fibre 11, 4x Scope 12, Tide 13, Glacier Charm and Damascus 14, Code
-Rain 15, Prism 16, Magma 17, Galaxy 18, Gold 20. A pack's own attachments are open from level 1 until a
+Rain 15, Prism 16, Magma 17, Galaxy 18, Gold 20. A camo with a `price` is on
+no ladder: credits buy it, for every gun at once ([CAREER.md](CAREER.md)). A pack's own attachments are open from level 1 until a
 list names them (with `unlisted = "open"`).
 
 ## Dev Tools

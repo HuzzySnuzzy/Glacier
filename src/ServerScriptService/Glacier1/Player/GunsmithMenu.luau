@@ -46,6 +46,8 @@ local Loadouts     = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local State        = require(script.Parent:WaitForChild("State"))
 local Input        = require(script.Parent:WaitForChild("Input"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
+local MyCareer     = require(script.Parent:WaitForChild("MyCareer"))
+local Goods        = require(script.Parent:WaitForChild("Goods"))
 
 local GunsmithMenu = {}
 
@@ -402,6 +404,7 @@ end
 -- kept in your save for the whole game.
 local mode = "held"        -- held | presets
 local presetGun = nil      -- the gun being set up (presets), nil: the list
+local buying, buyingAt = nil, 0      -- a camo picked once to be bought, and when
 local presets = {}         -- yours, from the server: [gun] = { attached, camo }
 local wantFocus = nil      -- where a controller's cursor goes after the next redraw: { list, order }
 
@@ -543,9 +546,9 @@ local function drawEditor(state, item)
 	end
 	-- Not unlocked yet: dimmed, the level it takes said, and refused.
 	local function locked(kind, name)
-		local ok, need = GunLevels.Unlocked(state.base, kind, name)
+		local ok, need, cost = GunLevels.Unlocked(state.base, kind, name)
 		if ok then return nil end
-		return need and ("Unlocks at level " .. need) or "Locked"
+		return need and ("Unlocks at level " .. need) or cost and Goods.Price(kind, name) or "Locked", cost
 	end
 	local slots = Gunsmith.SlotsFor(state.base)
 	local options = Gunsmith.OptionsFor(state.base)
@@ -582,6 +585,24 @@ local function drawEditor(state, item)
 		if camoDelta ~= nil then camo = camoDelta or nil end
 		sendPreset(state.base, attached, camo)
 		refresh()
+	end
+
+	-- A camo that is for sale: picked twice, it is bought, and goes on.
+	local function buy(c, cost)
+		local short = cost - MyCareer.Credits()
+		if short > 0 then return say(("%s: you need %d more credits"):format(c.label, short), true) end
+		if buying ~= c.name or os.clock() - buyingAt > 4 then
+			buying, buyingAt = c.name, os.clock()
+			return say(("Buy %s, for every weapon? Pick it again"):format(c.label))
+		end
+		buying = nil
+		MyCareer.Buy("camo", c.name, function(done, why)
+			if not done then return say(c.label .. ": " .. tostring(why), true) end
+			say(c.label .. " is yours, on every weapon")
+			-- (If they are still at that gun.)
+			local at = isPreset and presetGun or (not isPreset and State.playerBody and (heldItem() or {}).class or nil)
+			if isOpen and at == (isPreset and state.base or item.class) then choose({}, c.name) elseif isOpen then refresh() end
+		end)
 	end
 
 	-- The slots this gun has (and Camo); a preset's list back first.
@@ -636,9 +657,11 @@ local function drawEditor(state, item)
 		end)
 		for i, c in ipairs(camos) do
 			local moves = Gunsmith.Moves(c.def)
-			local why = state.camo ~= c.name and locked("camo", c.name) or nil
+			local why, cost
+			if state.camo ~= c.name then why, cost = locked("camo", c.name) end
 			local b = button(optionList, c.label, why or (moves and "Moving" or nil), state.camo == c.name, i, function()
 				if not camoOk then return say("Camos can't be changed here", true) end
+				if cost then return buy(c, cost) end
 				if why then return say(c.label .. ": " .. string.lower(why), true) end
 				choose({}, c.name)
 			end)

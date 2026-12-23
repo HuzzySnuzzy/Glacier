@@ -34,6 +34,7 @@ local TweenService      = game:GetService("TweenService")
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
+local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 
 local Client = {}
 
@@ -784,20 +785,31 @@ function Client.Start(ctx)
 				Size = UDim2.new(0, ROW_W - PTS_W - GAP - 12, 1, 0), TextSize = 19, RichText = true,
 				TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
+			emblem = Emblems.Make(frame, nil, 22, { AnchorPoint = Vector2.new(1, 0) }),
 		}
 		rows[key] = r
 		return r
 	end
-	local function setRow(key, order, nameRich, colour, n, down, out)
+	local function setRow(key, order, nameRich, colour, n, down, out, mark)
 		local r = rowFor(key)
 		r.frame.LayoutOrder = order
 		r.name.Text = nameRich .. (down and '  <font color="#ff5a50">DOWN</font>' or "")
 		r.name.TextColor3 = down and BAD or (out and Color3.fromRGB(140, 130, 120) or colour)
 		r.pts.Text = tostring(n)
 		r.pts.TextColor3 = out and Color3.fromRGB(140, 130, 120) or colour
-		-- A gain or a spend since it was last drawn: off the left of its name.
+		-- Their emblem, off the left of their name.
+		local key_ = Emblems.Key(mark)
+		if r.mark ~= key_ then
+			r.mark = key_
+			Emblems.Set(r.emblem, mark)
+			r.name.Size = UDim2.new(0, ROW_W - PTS_W - GAP - (mark and 38 or 12), 1, 0)
+		end
+		local x = ROW_W - 8 - PTS_W - GAP - math.min(r.name.TextBounds.X, r.name.Size.X.Offset) - 4
+		r.emblem.Position = UDim2.fromOffset(x, 0)
+		if mark then x -= 24 end
+		-- A gain or a spend since it was last drawn: to the left of that.
 		if r.n ~= nil and n ~= r.n then
-			local x = ROW_W - 8 - PTS_W - GAP - math.min(r.name.TextBounds.X, ROW_W - PTS_W - GAP - 12) - 6
+			x -= 2
 			pop(r.frame, n - r.n, x)
 		end
 		r.n = n
@@ -818,12 +830,14 @@ function Client.Start(ctx)
 					local colour = NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1]
 					-- As one of the four (Cast): their name in their colour, the player's after it.
 					local who, whoColour = p:GetAttribute("ZombiesCharacter"), p:GetAttribute("ZombiesCharacterColour")
-					local rich = esc(p.DisplayName)
+					local mark = Emblems.MarkOf(p)
+					local called = esc(Emblems.Name(p.DisplayName, mark))
+					local rich = called
 					if type(who) == "string" and who ~= "" then
 						if typeof(whoColour) == "Color3" then colour = whoColour end
-						rich = ('%s <font size="16" color="#bdb5a5">%s</font>'):format(esc(who), esc(p.DisplayName))
+						rich = ('%s <font size="16" color="#bdb5a5">%s</font>'):format(esc(who), called)
 					end
-					setRow(key, order, rich, colour, n, p:GetAttribute("Downed") == true, false)
+					setRow(key, order, rich, colour, n, p:GetAttribute("Downed") == true, false, mark)
 				end
 			end
 		end
@@ -958,6 +972,7 @@ function Client.Start(ctx)
 		if p == plr then return end
 		p:GetAttributeChangedSignal("ZombiePoints"):Connect(paintOthers)
 		p:GetAttributeChangedSignal("Downed"):Connect(paintOthers)
+		for _, key in ipairs({ "Rank", "Prestige", "ClanTag" }) do p:GetAttributeChangedSignal(key):Connect(paintOthers) end
 	end
 	for _, p in ipairs(Players:GetPlayers()) do watchPlayer(p) end
 	Players.PlayerAdded:Connect(watchPlayer)
@@ -980,13 +995,22 @@ function Client.Start(ctx)
 		bb.LightInfluence = 0
 		bb.MaxDistance = 160
 		bb.ResetOnSpawn = false
-		local l = label(bb, {
-			Size = UDim2.fromScale(1, 1), TextSize = 21, Font = TEXT_FONT,
-			TextStrokeTransparency = 0.35,
+		-- (The emblem and the name side by side, together in the middle.)
+		local holder = Instance.new("Frame")
+		holder.BackgroundTransparency, holder.Size = 1, UDim2.fromScale(1, 1)
+		local side = Instance.new("UIListLayout")
+		side.FillDirection, side.HorizontalAlignment, side.VerticalAlignment = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
+		side.SortOrder, side.Padding = Enum.SortOrder.LayoutOrder, UDim.new(0, 3)
+		side.Parent = holder
+		holder.Parent = bb
+		local emblem = Emblems.Make(holder, nil, 24, { LayoutOrder = 1 })
+		local l = label(holder, {
+			Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, TextSize = 21, Font = TEXT_FONT,
+			TextStrokeTransparency = 0.35, LayoutOrder = 2,
 		})
 		l.RichText = true
 		bb.Parent = nameFolder
-		tag = { gui = bb, label = l }
+		tag = { gui = bb, label = l, emblem = emblem }
 		nameTags[model] = tag
 		return tag
 	end
@@ -997,11 +1021,16 @@ function Client.Start(ctx)
 	local function rich(text)
 		return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 	end
-	local function show(model, text, colour, seen, down)
+	local function show(model, text, colour, seen, down, mark)
 		local head = model:FindFirstChild("Head")
 		if not head then return end
 		local tag = tagFor(model)
 		tag.gui.Adornee = head
+		if tag.mark ~= Emblems.Key(mark) then
+			tag.mark = Emblems.Key(mark)
+			Emblems.Set(tag.emblem, mark)
+		end
+		text = Emblems.Name(text, mark)
 		local crewTag, rest = string.match(tostring(text), "^(%[[^%]]+%])%s+(.+)$")
 		if crewTag and not down then
 			tag.label.Text = ('<font color="%s">%s</font> %s'):format(TAG_COLOUR, rich(crewTag), rich(rest))
@@ -1027,7 +1056,7 @@ function Client.Start(ctx)
 					local puppet = body and body:FindFirstChild("Puppet")
 					if puppet and puppet:GetAttribute("Dead") ~= true then
 						local down = p:GetAttribute("Downed") == true or puppet:GetAttribute("Downed") == true
-						show(puppet, p.DisplayName, down and NAME_DOWN or NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1], seen, down)
+						show(puppet, p.DisplayName, down and NAME_DOWN or NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1], seen, down, Emblems.MarkOf(p))
 					end
 				end
 			end

@@ -24,6 +24,7 @@ local TweenService      = game:GetService("TweenService")
 local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
 local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
+local Emblems   = require(Modules:WaitForChild("Emblems"))
 local Markers   = require(script.Parent:WaitForChild("Markers"))
 
 local LOOK = HudImages.Look
@@ -163,19 +164,46 @@ function Client.Start(ctx)
 	local function feedLine(k)
 		feedAt += 1
 		local mine = k.byId == plr.UserId or k.whoId == plr.UserId
-		local middle = ("<font color='%s' size='16'>%s%s</font>"):format(hex(LOOK.dim), k.with and safe(k.with) or "KILLED", k.head and "  HEADSHOT" or "")
-		local victim = ("<font color='%s'>%s</font>"):format(hex(k.whoId == plr.UserId and OURS or colourOf(k.side)), safe(k.who))
-		local text = k.by and ("<font color='%s'>%s</font>   %s   %s"):format(hex(k.byId == plr.UserId and OURS or colourOf(k.bySide)), safe(k.by), middle, victim)
-			or ("%s   %s"):format(victim, middle)
-		local row = label(feed, {
-			LayoutOrder = feedAt, Size = UDim2.new(1, 0, 0, 22), TextSize = 19, RichText = true, Text = text, TextXAlignment = Enum.TextXAlignment.Left,
-			TextStrokeTransparency = mine and 0.2 or 0.6,
+		-- Pieces side by side: each name with its emblem and its tag before it.
+		local row = make("Frame", nil, { LayoutOrder = feedAt, Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1 })
+		make("UIListLayout", row, {
+			FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4),
 		})
+		local n = 0
+		local function word(text, colour, size, room)
+			n += 1
+			local l = label(row, {
+				LayoutOrder = n, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Text = text, TextColor3 = colour,
+				TextSize = size or 19, TextStrokeTransparency = mine and 0.2 or 0.6,
+			})
+			if room then make("UIPadding", l, { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) end
+		end
+		local function person(name, mark, id, side)
+			mark = type(mark) == "table" and mark or nil
+			if mark then
+				n += 1
+				Emblems.Make(row, mark, 22, { LayoutOrder = n })
+			end
+			word(Emblems.Name(tostring(name), mark), id == plr.UserId and OURS or colourOf(side))
+		end
+		local how = (k.with or "KILLED") .. (k.head and "  HEADSHOT" or "")
+		if k.by then
+			person(k.by, k.byMark, k.byId, k.bySide)
+			word(how, LOOK.dim, 16, true)
+		end
+		person(k.who, k.whoMark, k.whoId, k.side)
+		if not k.by then word(how, LOOK.dim, 16, true) end
+		row.Parent = feed
 		table.insert(feedRows, row)
 		if #feedRows > 6 then table.remove(feedRows, 1):Destroy() end
 		task.delay(6.5, function()
 			if not row.Parent then return end
-			TweenService:Create(row, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			for _, d in ipairs(row:GetDescendants()) do
+				local gone = d:IsA("TextLabel") and { TextTransparency = 1, TextStrokeTransparency = 1, BackgroundTransparency = 1 }
+					or d:IsA("ImageLabel") and { ImageTransparency = 1 } or nil
+				if gone then TweenService:Create(d, TweenInfo.new(0.5), gone):Play() end
+			end
 			task.wait(0.55)
 			local i = table.find(feedRows, row)
 			if i then table.remove(feedRows, i) end

@@ -55,6 +55,7 @@ local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Modules      = ReplicatedStorage:WaitForChild("GlacierModules")
 local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
 local HubLogic     = require(Modules:WaitForChild("HubLogic"))
+local Emblems      = require(Modules:WaitForChild("Emblems"))
 local Rules        = require(script:WaitForChild("Rules"))
 local Bots         = require(script:WaitForChild("Bots"))
 local Config       = G.Config
@@ -67,6 +68,7 @@ local STEP = 0.1
 local MEND = 40                  -- health back a second, once it starts (mp_regen)
 local OVER_FOR = 12              -- seconds of who won
 local WARMUP_RESPAWN = 2
+local FULL_PAY = 300            -- seconds in a match that are worth all of what one pays (CareerSettings)
 local LAST_CALL = 1.5            -- seconds before it starts, those still picking a class go in with their last
 local TO_PICK = 4                -- and a countdown shorter than this asks nobody
 local EMPTY_FOR = 30             -- a side with nobody on it this long has lost
@@ -371,6 +373,10 @@ function Match:points(plr, n, why, quiet)
 	if not plr or plr.Parent ~= Players then return end
 	plr:SetAttribute("MpScore", (tonumber(plr:GetAttribute("MpScore")) or 0) + n)
 	if not quiet then self:tellEvent(plr, "points", n, why) end
+	-- (Their career: a kill has paid for itself.)
+	if not isBot(plr) and why ~= "KILL" and why ~= "HEADSHOT" then
+		if why == "ASSIST" then pcall(G.CareerEarn, plr, "assist") else pcall(G.CareerEarn, plr, "objective", n) end
+	end
 end
 
 function Match:bump(plr, key)
@@ -731,6 +737,7 @@ function Match:onKilled(victim, attacker, group)
 	self:tellEvent(nil, "kill", {
 		by = killer and killer.DisplayName or nil, byId = killer and killer.UserId or nil, bySide = killer and self.side[killer] or nil,
 		who = plr.DisplayName, whoId = plr.UserId, side = self.side[plr],
+		byMark = Emblems.MarkOf(killer), whoMark = Emblems.MarkOf(plr),
 		with = with and string.upper(with) or nil, head = head or nil,
 	})
 	-- (The engine counts a player killed by a player. What has a bot in it is
@@ -836,6 +843,7 @@ function Match:readMap()
 end
 
 function Match:reset()
+	self.began = os.clock()
 	self.limit = number("mp_scorelimit", self.def.score)
 	self.minutes = number("mp_timelimit", self.def.time)
 	self.respawn = number("mp_respawndelay", self.def.respawn)
@@ -944,7 +952,22 @@ function Match:playOut()
 	return self.ended and "draw" or nil, self.ended
 end
 
+-- CREDITS AND XP for having played it (docs/CAREER.md): more the longer they
+-- were in it, all of it at FULL_PAY, and as much again for winning. Nothing
+-- for standing at the spawn.
+function Match:pay(winner)
+	for _, plr in ipairs(self:players()) do
+		local did = (tonumber(plr:GetAttribute("MpScore")) or 0) + (tonumber(plr:GetAttribute("Deaths")) or 0)
+		if not isBot(plr) and did > 0 then
+			local share = math.min((os.clock() - math.max(self.inside[plr] or 0, self.began or 0)) / FULL_PAY, 1.5)
+			pcall(G.CareerEarn, plr, "match", share)
+			if winner == plr or (self.def.teams and winner == self.side[plr]) then pcall(G.CareerEarn, plr, "win", share) end
+		end
+	end
+end
+
 function Match:finish(winner, why)
+	self:pay(winner)
 	-- (A class picked from here on is for the next match; the rest pick again.)
 	self.picked = {}
 	self:set("Why", why)

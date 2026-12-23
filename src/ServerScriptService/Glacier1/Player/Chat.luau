@@ -34,6 +34,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local ChatText = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ChatText"))
+local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local Input = require(script.Parent.Input)
 
 local Chat = {}
@@ -122,7 +123,9 @@ local function atomsOf(pieces, animate)
 		table.insert(atoms, { text = text, color = piece.color, effects = effects, brk = brk })
 	end
 	for _, piece in ipairs(pieces) do
-		if animate and piece.effects then
+		if piece.mark then
+			table.insert(atoms, { text = "", mark = piece.mark })      -- (an emblem, as wide as the line is high)
+		elseif animate and piece.effects then
 			for ch in piece.text:gmatch(utf8.charpattern) do
 				animated += 1
 				add(ch, piece, animated <= MAX_ANIMATED and piece.effects or nil, ch:match("^%s$") ~= nil)
@@ -149,7 +152,7 @@ end
 local function layout(atoms, width, size)
 	local rowH = math.floor(size * 1.25 + 0.5)
 	for _, a in ipairs(atoms) do
-		a.w = widthOf(a.text, size)
+		a.w = a.mark and rowH + 3 or widthOf(a.text, size)
 		a.ink = a.brk and widthOf((a.text:gsub("%s+$", "")), size) or a.w
 	end
 	local x, row = 0, 0
@@ -202,7 +205,9 @@ local function addLine(pieces)
 	local line = { frame = frame, born = os.clock(), labels = {}, anim = nil, alpha = -1 }
 	local typed = 0
 	for index, a in ipairs(atoms) do
-		if a.text ~= "" and not a.text:match("^%s+$") then
+		if a.mark then
+			line.emblem = Emblems.Make(frame, a.mark, rowH, { Position = UDim2.fromOffset(a.x, a.y) })
+		elseif a.text ~= "" and not a.text:match("^%s+$") then
 			local l = Instance.new("TextLabel")
 			l.BackgroundTransparency = 1
 			l.Font = FONT
@@ -294,6 +299,11 @@ local function step()
 			if alpha ~= line.alpha then
 				line.alpha = alpha
 				for _, l in ipairs(line.labels) do setAlpha(l, alpha) end
+				if line.emblem then
+					line.emblem.ImageTransparency = alpha
+					local stand = line.emblem:FindFirstChild("Stand")
+					if stand then stand.BackgroundTransparency, stand.TextTransparency = alpha, alpha end
+				end
 			end
 			if line.anim then animate(line, now, alpha) end
 		else
@@ -374,6 +384,9 @@ local function onMessage(message)
 
 	local pieces = {}
 	if toTeam then table.insert(pieces, { text = "(Team) ", color = GREY }) end
+	local mark = Emblems.MarkOf(sender)
+	if mark then table.insert(pieces, { text = "", mark = mark }) end
+	name = Emblems.Name(name, mark)
 	table.insert(pieces, { text = name, color = teamColour or NO_TEAM })
 	table.insert(pieces, { text = ": ", color = WHITE })
 	for _, piece in ipairs(piecesFrom(text, WHITE, teamColour, codeLevel())) do table.insert(pieces, piece) end

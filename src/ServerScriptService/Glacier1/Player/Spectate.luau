@@ -20,6 +20,7 @@ local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local State  = require(script.Parent.State)
 local LocalHide = require(script.Parent.LocalHide)
 local Gamepad = require(script.Parent.Gamepad)
@@ -91,10 +92,10 @@ end
 
 -- What the HUD calls a target.
 local function nameOf(t)
-	if isPlayer(t) then return t.DisplayName end
+	if isPlayer(t) then return Emblems.Name(t.DisplayName, Emblems.MarkOf(t)) end
 	local p = t and t:FindFirstChild("Puppet")
 	local name = p and (p:GetAttribute("SpectateName") or p:GetAttribute("ZombiesName"))
-	return type(name) == "string" and name or (t and t.Name or "?")
+	return type(name) == "string" and Emblems.Name(name, Emblems.MarkOf(p)) or (t and t.Name or "?")
 end
 Spectate.NameOf = nameOf
 

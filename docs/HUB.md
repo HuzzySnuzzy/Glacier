@@ -12,11 +12,14 @@ MAIN MENU ─┬─ MULTIPLAYER ─┬─ FIND A MATCH  quick play, or a mode   
            │  (its own     ├─ SERVER BROWSER                         both
            │   main menu)  └─ CUSTOM GAME   map, add-on packs        yours
            ├─ CLASSES      five of your own, the same in both
+           ├─ STORE        weapons and camos, for credits
+           ├─ BARRACKS     rank, prestige, clan tag, account reset
            └─ GUNSMITH, OPTIONS, QUIT
 ```
 
-Levels, unlocks, gun presets and classes are one save for the whole game:
-a gun levelled in Zombies is as far along in Team Deathmatch.
+Credits, ranks, levels, unlocks, gun presets and classes are one save for
+the whole game: a gun levelled in Zombies is as far along in Team Deathmatch,
+and one bought there is yours here ([CAREER.md](CAREER.md)).
 
 **Try it in Studio:** press Play. There are no other servers there, so
 whatever you pick is played in the server you are in, and LEAVE MATCH puts
@@ -96,7 +99,8 @@ and attachments, and an ability.
 All of it works with a controller (D-pad or stick, A, B), the arrows, Enter
 and Backspace, a mouse, or a finger (the first touch on a thing to pick says
 what it is, the second takes it). A change is saved as you make it, and yours
-from the next spawn. A gun you did not change here comes as the gunsmith has
+from the next spawn. What you do not own has its price on it: picking it
+sells it to you there (docs/CAREER.md). A gun you did not change here comes as the gunsmith has
 it; one you did comes as this class has it, in this class only.
 
 Every weapon loaded can go in one, by its module:
@@ -105,6 +109,7 @@ Every weapon loaded can go in one, by its module:
 |---|---|
 | `slot = "primary"`, `"secondary"`, `"melee"` | the part it goes in. A gun with none goes by its `ammoType`: a pistol is a secondary |
 | `throwable` | a grenade |
+| `price` | credits it costs to own; 0: everybody has it |
 | `loadout = false` | never offered |
 | `loadout = "primary"` (or another part) | offered there, whatever its slot |
 
@@ -386,4 +391,4 @@ uses Zombies' own, tinted blue.
 
 ## Not here
 
-Parties and ranks.
+Parties.

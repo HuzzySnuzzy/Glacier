@@ -56,6 +56,7 @@ local WeaponGear = require(script.WeaponGear)        -- lasers, keychains, movin
 local GearJiggle = require(script.GearJiggle)        -- slung guns and worn gear swing and rattle
 local HolsterDraw = require(script.HolsterDraw)      -- a gun swapped on a body: stowed, then drawn
 local GunsmithMenu = require(script.GunsmithMenu)    -- N: attachments and camo
+local MyCareer = require(script.MyCareer)            -- your credits, rank and what you own, the PROMOTED banner
 local GunLevels = require(script.GunLevels)          -- your guns' XP and levels, the level-up banner
 local Flinch = require(script.Flinch)
 Flinch.Init()
@@ -100,6 +101,7 @@ Throwables.Init()
 HotbarWheel.Init()
 GunsmithMenu.Init()
 GunLevels.Init()
+MyCareer.Init()
 require(script.FrontMenu).Init()   -- the main menu, and the class editor over it
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Visuals.onWeaponEquipped = Weapons.OnEquipped

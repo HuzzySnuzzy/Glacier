@@ -17,7 +17,8 @@
 -- Glacier.SetScoreColumns (Zombies: points, kills, downs). Rows are sorted
 -- by the first column, then the next. Ping is always last.
 --
--- Beside a name: HOST for the host, ADMIN for an admin with their powers
+-- Before a name: their rank's emblem and their clan tag (GlacierModules
+-- .Emblems). Beside it: HOST for the host, ADMIN for an admin with their powers
 -- on, the mod menu's VIP / ADMIN / CO-HOST while the mod menu is on, DEAD
 -- while their body is down, MUTED if you muted them in chat.
 --
@@ -36,6 +37,7 @@ local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local Input = require(script.Parent.Input)
 local Chat = require(script.Parent.Chat)
 local State = require(script.Parent.State)
@@ -110,6 +112,9 @@ local function nameOf(p)
 	if isBot(p) then return tostring(p:GetAttribute("DisplayName") or p.Name) end
 	return p.DisplayName
 end
+
+-- With their clan tag, as it is drawn (nameOf is what they are sorted by).
+local function shownName(p) return Emblems.Name(nameOf(p), Emblems.MarkOf(p)) end
 
 local function idOf(p)
 	return isBot(p) and ("bot:" .. p.Name) or tostring(p.UserId)
@@ -247,7 +252,7 @@ local function signatureOf(groupList, columns, spec)
 			local tagNames = {}
 			for _, tag in ipairs(tags) do table.insert(tagNames, tag[1]) end
 			local colour = isBot(p) and p:GetAttribute("NameColor")
-			table.insert(parts, ("%s|%s|%s|%d|%s|%s|%s"):format(idOf(p), nameOf(p),
+			table.insert(parts, ("%s|%s|%s|%s|%d|%s|%s|%s"):format(idOf(p), nameOf(p), Emblems.Key(Emblems.MarkOf(p)),
 				table.concat(values, ","), stat(p, "Ping"), table.concat(tagNames, ","), state,
 				typeof(colour) == "Color3" and colour:ToHex() or ""))
 		end
@@ -348,6 +353,11 @@ local function playerRow(p, rank, tint, columns, order, stripe)
 
 	local cols = shownColumns(columns)
 	local nameX = RANK_W + 16
+	local mark = Emblems.MarkOf(p)
+	if mark then
+		Emblems.Make(row, mark, ROW_H - 2, { Position = UDim2.fromOffset(nameX - 2, 1), ImageTransparency = faded and 0.45 or 0 })
+		nameX += ROW_H + 3
+	end
 	local nameRoom = (held and WIDE or DOCKED) - 16 - nameX - numbersWidth(cols) - 14
 	-- The name, then its tags after it, as much of them as fits.
 	local tagW = 0
@@ -358,11 +368,11 @@ local function playerRow(p, rank, tint, columns, order, stripe)
 	local nameColour = isMe and GOLD
 		or (typeof(botColour) == "Color3" and not faded and botColour)
 		or textColour
-	local nameLabel = label(row, nameOf(p), {
+	local nameLabel = label(row, shownName(p), {
 		Position = UDim2.fromOffset(nameX, 0), Size = UDim2.new(0, nameW, 1, 0),
 		Font = isMe and Enum.Font.GothamBold or FONT_ROW, TextColor3 = nameColour,
 	})
-	local ok, size = pcall(TextService.GetTextSize, TextService, nameOf(p), nameLabel.TextSize,
+	local ok, size = pcall(TextService.GetTextSize, TextService, shownName(p), nameLabel.TextSize,
 		nameLabel.Font, Vector2.new(2000, 100))
 	local used = math.min(ok and size.X or nameW, nameW)
 	local x = nameX + used + 8

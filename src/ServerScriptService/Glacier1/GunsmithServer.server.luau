@@ -148,11 +148,12 @@ function API.Set(plr, slot, attached, camo, forced)
 				end
 			end
 			if camoNow and camoNow ~= state.camo then
-				local ok, need = levels.Unlocked(plr, state.base, "camo", camoNow)
+				local ok, need, cost = levels.Unlocked(plr, state.base, "camo", camoNow)
 				if not ok then
 					local c = Gunsmith.Camo(camoNow)
 					local label = (c and c.label or camoNow) .. " camo"
-					return nil, need and ("%s unlocks at level %d"):format(label, need) or (label .. " is locked")
+					return nil, need and ("%s unlocks at level %d"):format(label, need)
+						or cost and ("%s has to be bought: %d credits"):format(label, cost) or (label .. " is locked")
 				end
 			end
 		end
@@ -231,9 +232,9 @@ local function allowedOn(plr, gun, kind, name)
 	end
 	local levels = Registry.WeaponXP
 	if levels then
-		local ok, need = levels.Unlocked(plr, gun, kind, name)
+		local ok, need, cost = levels.Unlocked(plr, gun, kind, name)
 		if not ok then
-			return false, need and ("it unlocks at level %d"):format(need) or "it is locked"
+			return false, need and ("it unlocks at level %d"):format(need) or cost and ("it has to be bought: %d credits"):format(cost) or "it is locked"
 		end
 	end
 	return true

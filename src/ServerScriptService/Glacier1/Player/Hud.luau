@@ -24,6 +24,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local State = require(script.Parent.State)
 local Input = require(script.Parent.Input)
 local GunLevels = require(script.Parent.GunLevels)
+local MyCareer = require(script.Parent.MyCareer)
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local AmmoHud = require(script.Parent.AmmoHud)
 
@@ -235,7 +236,7 @@ function Hud.Init()
 	xp.fill.BorderSizePixel = 0
 	xp.fill.Parent = xp.bar
 	xp.gain = label(right, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -158, 0, 70), Size = UDim2.fromOffset(140, 18),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -158, 0, 70), Size = UDim2.fromOffset(200, 18),
 		TextSize = 19, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = LOOK.key, Text = "",
 	})
 
@@ -419,7 +420,11 @@ function Hud.Update()
 	-- The held gun's level: with its name, and as XP comes in.
 	local amount, ago = GunLevels.LastGain()
 	local earned = amount > 0 and math.clamp((1.8 - ago) / 0.6, 0, 1) or 0
-	xp.gain.Text = earned > 0 and ("+%d XP"):format(amount) or ""
+	-- (And the credits that came with it: Player/MyCareer.)
+	local credits, since = MyCareer.LastGain()
+	local paid = credits > 0 and math.clamp((1.8 - since) / 0.6, 0, 1) or 0
+	xp.gain.Text = (earned > 0 and ("+%d XP"):format(amount) or "") .. (earned > 0 and paid > 0 and "   " or "") .. (paid > 0 and ("+%d CR"):format(credits) or "")
+	earned = math.max(earned, paid)
 	xp.gain.TextTransparency = 1 - earned
 	xp.gain.TextStrokeTransparency = 1 - 0.4 * earned
 	local lit = levels and math.max(solid, earned) or 0

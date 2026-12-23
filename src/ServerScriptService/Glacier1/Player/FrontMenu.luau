@@ -33,6 +33,8 @@ local MenuScreen = require(Modules:WaitForChild("MenuScreen"))
 local MenuMusic  = require(Modules:WaitForChild("MenuMusic"))
 local HubLogic   = require(Modules:WaitForChild("HubLogic"))
 local ClassMenu  = require(script.Parent:WaitForChild("ClassMenu"))
+local CareerMenu = require(script.Parent:WaitForChild("CareerMenu"))
+local MyCareer   = require(script.Parent:WaitForChild("MyCareer"))
 local Gamepad    = require(script.Parent:WaitForChild("Gamepad"))
 
 local FrontMenu = {}
@@ -128,6 +130,16 @@ local function addClassLines(page, look)
 	})
 end
 
+-- The store and the barracks (Player/CareerMenu), and your card beside the
+-- lines that have none of their own.
+local function addCareerLines(page, look)
+	if not MyCareer.On() then return end
+	page:Add({ text = "STORE", desc = "Weapons, and camos for all of them, for the credits you earn by playing.", press = function() CareerMenu.Open("store", themeFor(look)) end })
+	page:Add({ text = "BARRACKS", desc = "Your rank and its emblem, prestige, your clan tag, and what you have done.",
+		press = function() CareerMenu.Open("barracks", themeFor(look)) end })
+	page.card = CareerMenu.Card()
+end
+
 -- Packs' own lines (Glacier.AddMenuButton).
 local function addPackLines(page)
 	local frame = menuGui and menuGui:FindFirstChild("Frame")
@@ -203,6 +215,7 @@ pages.main = function(page)
 		page:Add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever a game gives you one.",
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor("glacier")) end })
 	end
+	addCareerLines(page, match and match.game == "zm" and "zombies" or "glacier")
 	addPackLines(page)
 	if hub == nil or hub.role == "open" then
 		page:Add({ text = "PACKS", desc = "What this server runs: its game mode, its map, its packs.", press = function() pcall(G.OpenPacks, nil) end })
@@ -281,6 +294,7 @@ local function frontOf(id)
 			press = function() ClassMenu.Open(themeFor(info.look)) end })
 		page:Add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each.",
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor(info.look)) end })
+		addCareerLines(page, info.look)
 		page:Back("BACK", "Back to the main menu.")
 	end
 end
@@ -512,7 +526,7 @@ end
 
 -- Something of the engine's is up over it.
 local function covered()
-	if ClassMenu.IsOpen() or G.SettingsOpen() then return true end
+	if ClassMenu.IsOpen() or CareerMenu.IsOpen() or G.SettingsOpen() then return true end
 	local ok, smith = pcall(G.GunsmithOpen)
 	if ok and smith then return true end
 	-- A page of the engine's or a pack's own (Glacier.AddMenuButton).
@@ -561,9 +575,9 @@ local function step()
 	local over = covered()
 	local bare = false
 	if over then
-		-- Only the background behind the gunsmith and the class editor.
+		-- Only the background behind the gunsmith, the classes and the store.
 		local ok, smith = pcall(G.GunsmithOpen)
-		bare = ClassMenu.IsOpen() or (ok and smith == true)
+		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or (ok and smith == true)
 	end
 	screen:SetBare(bare)
 	local now, admin = alive(), G.IsAdmin(plr)
@@ -585,6 +599,8 @@ function FrontMenu.Init()
 	MenuScreen.NameOf = Gamepad.ButtonName
 	ClassMenu.Init()
 	ClassMenu.Changed.Event:Connect(refresh)
+	CareerMenu.Init()
+	MyCareer.Changed.Event:Connect(refresh)
 
 	-- Where a teleport here came from, and what went wrong, if anything did.
 	local ok, data = pcall(function() return TeleportService:GetLocalPlayerTeleportData() end)
