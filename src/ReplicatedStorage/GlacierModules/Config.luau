@@ -1042,7 +1042,7 @@ Define("mp_packmode", true, FCVAR.REPLICATED)
 -- which players go to matches on servers of their own. "auto": unless the
 -- place plays something of its own (mp_gamemode set, or a pack with a game
 -- mode ticked to load at Play). "on", "off". Read once, as a server starts.
-Define("sv_hub", "off", FCVAR.REPLICATED)
+Define("sv_hub", "auto", FCVAR.REPLICATED)
 -- CLASSES (GlacierModules.Loadouts): weapons nobody can start with, by name
 -- ("Railgun, RPG-7"). They can still be found, bought or given.
 Define("sv_class_banned", "Railgun, hellock", FCVAR.REPLICATED)

@@ -117,6 +117,8 @@ Zombies.Specials = require(script:WaitForChild("Specials"))
 Zombies.Voice = require(script:WaitForChild("Voice"))
 -- What a companion soldier decides: doors, who goes to revive (THE COMPANION).
 Zombies.Sense = require(script:WaitForChild("SoldierSense"))
+-- One of the main menu's matches, and what of a player's class goes in (THE CLASS).
+Zombies.Online = require(script:WaitForChild("Online"))
 
 --=====================================================================
 -- TUNING
@@ -127,6 +129,8 @@ Config.Define("sv_zombies_map", "Zombies_Depot", FLAG)          -- loaded when t
 Config.Define("sv_zombies_start_points", 500, FLAG)             -- points each player starts with
 Config.Define("sv_zombies_upgraded_ammo_cost", 4500, FLAG)   -- a wall buy's ammo for its gun upgraded (the wall's UpgradedAmmoCost over this)
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- with none of Loot's start installed: the first of these that is
+Config.Define("sv_zombies_class", "sidearm", FLAG)              -- what of your class you go in with: pistol (nothing: the map's), sidearm (secondary, knife, grenades), all
+Config.Define("sv_zombies_late_round", 5, FLAG)                -- the main menu sends nobody new to a game past this round (0: always)
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
 Config.Define("sv_zombies_hidden_spawns", true, FLAG)            -- a zombie only comes in at a spawn no player can see; 0: any of them
@@ -199,6 +203,9 @@ local RULES = {
 	{ group = "Zombies", key = "sv_zombies_specials", label = "Special Rounds", choices = { true, false },
 		desc = "Every few rounds, a special round: ice zombies, quick on their feet and brittle, that shatter like glass. The last one leaves a Full Reload." },
 	-- Players
+	{ group = "Players", key = "sv_zombies_class", label = "Starting Class", choices = { "pistol", "sidearm", "all" },
+		names = { "Map's pistol", "Sidearm and knife", "Whole class" },
+		desc = "What of their own class each player goes in with: nothing, its sidearm, knife and grenades, or its primary too." },
 	{ group = "Players", key = "sv_zombies_regen", label = "Health Regeneration", choices = { true, false },
 		desc = "Health comes back after a few seconds without being hurt." },
 	{ group = "Players", key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
@@ -660,10 +667,13 @@ local function refill(plr, class)
 	return slot ~= nil
 end
 
--- Two grenades to start a life, topped up to two each round.
+-- Two grenades to start a life, topped up to two each round: their class's
+-- (THE CLASS, Online.Kit), else dev_nade.
 local function topUpGrenades(plr)
-	if not ItemRegistry.Class("dev_nade") then return end
-	local okC, have = pcall(G.CountItem, plr, "dev_nade")
+	local nade = m and m.nades and m.nades[plr] or "dev_nade"
+	if not ItemRegistry.Class(nade) then nade = "dev_nade" end
+	if not ItemRegistry.Class(nade) then return end
+	local okC, have = pcall(G.CountItem, plr, nade)
 	local n = okC and tonumber(have) or 0
 	if n >= 2 then return end
 	-- Into the grenade slot when there are none yet (and it is free),
@@ -671,13 +681,23 @@ local function topUpGrenades(plr)
 	local okS, there = pcall(G.GetSlot, plr, GRENADE_SLOT)
 	local done = false
 	if n == 0 and okS and there == nil then
-		local okG, ok = pcall(G.GiveWeapon, plr, "dev_nade", { count = 2 }, GRENADE_SLOT)
+		local okG, ok = pcall(G.GiveWeapon, plr, nade, { count = 2 }, GRENADE_SLOT)
 		done = okG and ok
 	end
-	if not done then pcall(G.GiveWeapon, plr, "dev_nade", { count = 2 - n }) end
+	if not done then pcall(G.GiveWeapon, plr, nade, { count = 2 - n }) end
 end
 
 local function kit(plr)
+	-- THE CLASS (sv_zombies_class): what they chose themselves goes before
+	-- the map's own.
+	local okK, own = pcall(function()
+		return Zombies.Online.Kit(Config.Get("sv_zombies_class"), G.PlayerClass(plr))
+	end)
+	if not (okK and type(own) == "table") then own = {} end
+	if m then
+		m.nades = m.nades or {}
+		m.nades[plr] = own.grenade
+	end
 	-- THE KNIFE (Loot's knife): this map's own, else every map's; blank, the
 	-- engine's (sv_melee_knife). Every life starts with it -- a knife bought
 	-- off a wall lasts until you are out.
@@ -693,14 +713,15 @@ local function kit(plr)
 		if pick ~= "" and not knifeClass then
 			warn(("[Zombies] the knife %q (Loot's knife) is not installed -- the engine's is used"):format(pick))
 		end
-		plr:SetAttribute("MeleeKnife", knifeClass)
+		plr:SetAttribute("MeleeKnife", own.knife and ItemRegistry.Class(own.knife) or knifeClass)
 	end
-	local class = startWeapon()
+	local class = own.gun and ItemRegistry.Class(own.gun) or startWeapon()
 	if class then
 		giveGun(plr, class)
 	else
 		event(plr, "note", "No starting weapon is installed (Loot's start, or sv_zombies_start_weapon)")
 	end
+	if own.primary and ItemRegistry.Class(own.primary) then giveGun(plr, own.primary) end
 	topUpGrenades(plr)
 	pcall(G.PushInventory, plr)
 	applyPerks(plr)
@@ -3864,6 +3885,7 @@ local function publishState()
 	publish("ZombiesRound", m.round)
 	publish("ZombiesLeft", math.max(m.left, 0))
 	publish("ZombiesPhase", m.phase)
+	pcall(G.MatchStatus, Zombies.Online.Status(m.phase, m.round, Config.Get("sv_zombies_late_round")))
 end
 
 -- The round a new game starts on (sv_zombies_start_round), less one: the
@@ -4507,13 +4529,11 @@ local function mapLabel(name)
 end
 
 -- Who runs the lobby: the host and admins -- or, with neither here (a public
--- server), anyone, or nobody could ever start.
+-- server), anyone, or nobody could ever start. An official match: nobody.
 local function canRun(plr)
-	if G.IsAdmin(plr) then return true end
-	for _, p in ipairs(Players:GetPlayers()) do
-		if G.IsAdmin(p) then return false end
-	end
-	return true
+	local any = false
+	for _, p in ipairs(Players:GetPlayers()) do any = any or G.IsAdmin(p) end
+	return Zombies.Online.CanRun(G.Match(), G.IsAdmin(plr), any)
 end
 
 local function lobbyState(plr)
@@ -4542,7 +4562,9 @@ local function lobbyState(plr)
 		maps = maps,
 		rules = rules,
 		image = tostring(Config.Get("sv_zombies_lobby_image") or ""),
-		maxPlayers = Players.MaxPlayers,
+		maxPlayers = (G.Match() or {}).x or Players.MaxPlayers,
+		-- From the main menu, "official" or "custom"; nil: not from there.
+		match = (G.Match() or {}).kind,
 		bots = botCount(),
 		crate = (function()
 			local guns = {}
@@ -4558,7 +4580,7 @@ local function lobbyState(plr)
 		ready = readyIds,
 		countdown = countdownLeft,
 		need = Machinery.Ready.Status(m and m.ready or {}, Players:GetPlayers(), botCount(),
-			Config.Get("sv_zombies_ready_share")).need,
+			Zombies.Online.Share(G.Match(), Config.Get("sv_zombies_ready_share"))).need,
 	}
 end
 
@@ -4603,7 +4625,7 @@ local function lobbyPhase(gen)
 		-- player alone readying) starts the game (Ready).
 		while gen == generation and not m.startAsked do
 			local what = Machinery.Ready.Tick(m, Players:GetPlayers(), botCount(), os.clock(),
-				Config.Get("sv_zombies_countdown"), Config.Get("sv_zombies_ready_share"))
+				Config.Get("sv_zombies_countdown"), Zombies.Online.Share(G.Match(), Config.Get("sv_zombies_ready_share")))
 			if what == "start" then
 				m.startAsked = true
 			elseif what == "changed" then
@@ -4686,7 +4708,9 @@ local function onLobby(plr, op, a, b)
 		lobbyPushSoon()
 		return
 	end
-	if not canRun(plr) then return refuse("Only the host can change the game") end
+	if not canRun(plr) then
+		return refuse(Zombies.Online.Official(G.Match()) and "An official match plays by the usual rules" or "Only the host can change the game")
+	end
 	if m.phase ~= "lobby" then return refuse("The game has already started") end
 
 	if op == "map" then
@@ -5544,6 +5568,7 @@ function Zombies.Start()
 		if m.phase == "lobby" then lobbyPushSoon() end
 		if m.quest then m.quest:OnLeft(plr) end
 		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
+		if m.nades then m.nades[plr] = nil end
 		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
 	end))
 

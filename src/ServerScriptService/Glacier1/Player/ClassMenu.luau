@@ -221,6 +221,7 @@ function ClassMenu.Close()
 end
 
 function ClassMenu.Open(with)
+	if with == false then return ClassMenu.Close() end
 	theme = type(with) == "table" and with or { look = "glacier" }
 	send("get")
 	if smithRemote then smithRemote:FireServer("presets") end

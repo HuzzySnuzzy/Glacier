@@ -50,6 +50,12 @@ order, and a place that set `mp_gamemode` itself keeps its own.
 `mp_packmode 0`, or the pack's Autoload off, keeps Custom. The Zombies pack
 ships this way.
 
+**A pack can be on the main menu.** `Hub` in its PackInfo lists its modes
+under MULTIPLAYER or ZOMBIES, each played on servers of its own that install
+the pack when they need it: official ones, and players' custom games
+([HUB.md](HUB.md)). Such a pack stays off at Play: one with a `Gamemode`
+ticked to load is what the place plays, and the hub is then off.
+
 **Editing a pack from Roblox (Dev Tools: Load a pack).** Type its asset id,
 or click **Insert** by an entry of PackList. A copy goes in
 `ServerStorage.Packs` and can be edited with every tab: its maps on Maps, its
@@ -80,7 +86,8 @@ Base: ..."), so a pack that overrides another goes after it.
 RiflePack                (Model or Folder; the name is up to you)
   PackInfo               ModuleScript, optional: return { Name = "Rifles", Author = "you", Version = "1",
                            Enabled = false, -- only for a repo pack that should wait for pack_load
-                           Gamemode = "Zombies" -- optional: the mode it is played as, started at boot }
+                           Gamemode = "Zombies", -- optional: the mode it is played as, started at boot
+                           Hub = { Game = "mp", Modes = { ... } } -- optional: its modes on the main menu (HUB.md) }
   Weapons                Folder
     ak47                 ModuleScript: the weapon's definition
     ak47                 Model, same name: how it looks, in hand and on the floor

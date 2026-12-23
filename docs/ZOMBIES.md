@@ -21,7 +21,11 @@ the map: everyone sees the Zombies lobby in place of the main menu
     gun In or Out, ALL IN / ALL OUT, and UPGRADED WEAPONS on or off
     (whether upgraded guns come out too). It starts from the pack's Loot,
     and the host's changes last as long as the server runs.
-  - **GAME MODE** (admins): the engine's Packs page, to play something else.
+  - **GAME MODE** (admins; not in a match from the main menu): the engine's
+    Packs page, to play something else.
+  - **CLASSES:** your five kits, the same in every game (docs/HUB.md). What
+    of the one you choose you go in with is the host's **Starting Class**
+    rule (`sv_zombies_class`): its sidearm, blade and grenades, as shipped.
   - **GUNSMITH:** your guns, in the lobby's own look (its font and colours
     over the moving background) and in tabs by sort -- Pistols, SMGs, Rifles,
     Shotguns, LMGs, Snipers, Launchers, Special (Q / E or LB / RB). Every gun
@@ -35,7 +39,7 @@ the map: everyone sees the Zombies lobby in place of the main menu
     gunsmith key (N) does nothing there (`sv_gunsmith 0`), so this is where
     you set them.
   - **OPTIONS:** the engine's settings, opened over the lobby.
-  - **LEAVE GAME.**
+  - **LEAVE GAME:** to the main menu, when the game was started from there.
 - **Bottom left:** what the highlighted line does.
 - **Right:** who is here, the host marked, and the companion soldiers that
   will come in (Companion Soldiers). Before each name is a ball: red, or
@@ -135,6 +139,15 @@ TOP-DOWN VIEW line under the list, which anyone can open: it fills the
 screen until a click or back. Everyone sees the same lobby, and only the host and admins
 can change the map and the rules. On a server with neither in it, anyone
 can.
+
+**From the main menu** (docs/HUB.md), ZOMBIES has a page of its own, in this
+look: FIND A GAME (tick the maps you would play, and you are sent to an
+official server on one of them), the server browser, and CUSTOM GAME.
+- **Custom:** whoever made it is the host, and the lobby is theirs.
+- **Official:** nobody is. The map is one of those ticked, the rules are
+  the usual ones and only to be read, up to four play, and half of those
+  here ready is enough. Past round 5 (`sv_zombies_late_round`) nobody new is
+  sent to it; after game over it is open again.
 
 **Readying up.** Everyone picks READY UP when they're set. Once at least
 three in four are ready (`sv_zombies_ready_share`, 0.75), counting the
@@ -684,7 +697,8 @@ kind: up again where they fell.)
   installed is used. `start.maps` gives a map its own over that. If none of
   them is installed, `sv_zombies_start_weapon` (glock, USP) is used.
   Dev Tools: Hooks > Zombies > Starting weapon, which also says whether
-  each one is installed.
+  each one is installed. A sidearm you picked for your own class
+  (`sv_zombies_class`, docs/HUB.md) goes before it.
 - **The Upgrader** (5000, needs the power). On the Depot it is in the room
   the teleporter goes to, and nowhere else. Hold use with a gun in your
   hands: the gun slides into it, it works on it for 4 seconds, and the
@@ -1423,6 +1437,8 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_egg_progress` | true | the easter egg says "Something has changed (2 / 6)" as each step is done |
 | `sv_zombies_start_points` | 500 | |
 | `sv_zombies_start_weapon` | glock,USP | if none of Loot's starting weapons (M1911) is installed: the first of these that is |
+| `sv_zombies_class` | sidearm | what of their class (docs/HUB.md) players start each life with: `pistol` (nothing: the map's own), `sidearm` (the secondary, blade and grenades they picked), `all` (the primary too) |
+| `sv_zombies_late_round` | 5 | the main menu sends nobody new to a game past this round (0: always) |
 | `sv_zombies_break` | 12 | seconds between rounds |
 | `sv_zombies_max_alive` | 24 | zombies on the map at once (the engine's `sv_npc_max` caps it too) |
 | `sv_zombies_regen` | true | health back after a few seconds unhurt |

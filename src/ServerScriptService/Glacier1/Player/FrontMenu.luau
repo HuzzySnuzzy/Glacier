@@ -109,7 +109,7 @@ local function search(gameId, mode, maps)
 	ask("find", gameId, mode, maps)
 end
 
-local function addClassLines(page)
+local function addClassLines(page, look)
 	local list = ClassMenu.Classes()
 	local at = ClassMenu.Chosen()
 	local class = list[at]
@@ -118,7 +118,7 @@ local function addClassLines(page)
 		text = "CLASS", value = upper(class.name), card = ClassMenu.CardFor(at),
 		desc = "The class you go in with next. Pick it to change what is in it.",
 		step = function(by) ClassMenu.Choose((at - 1 + by) % #list + 1) end,
-		press = function() ClassMenu.Open(themeFor("glacier")) end,
+		press = function() ClassMenu.Open(themeFor(look)) end,
 	})
 end
 
@@ -170,7 +170,7 @@ pages.main = function(page)
 		else
 			page:Add({ text = "DEPLOY", desc = "Into the game.", press = resume, card = match.game == "mp" and ClassMenu.CardFor(ClassMenu.Chosen()) or nil })
 		end
-		if match.game == "mp" then addClassLines(page) end
+		addClassLines(page, match.game == "zm" and "zombies" or "glacier")
 	else
 		page.subtitle = menuGui:GetAttribute("FrontSubtitle") or hub == nil and "CONNECTING" or (hub.role == "hub" or art) and "MAIN MENU" or upper(words(Config.mp_map))
 		if hub and hub.role ~= "hub" then

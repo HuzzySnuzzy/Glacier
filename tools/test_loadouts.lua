@@ -60,6 +60,7 @@ local mine = L.CleanOne({ name = "Ghost", primary = "Railgun", secondary = "none
 r = L.Resolve(mine, 2, have)
 check(r.primary == "ak47" and r.secondary == nil and r.grenade == nil and r.melee == "Knife", "a banned gun is made up for, and none stays none")
 check(mine.primary == "Railgun", "and what they picked is kept")
+check(not r.own.primary and r.own.secondary and not r.own.melee and r.own.grenade, "own: what they picked, and this place gave")
 check(L.Resolve(mine, 2, L.Available(all)).primary == "Railgun", "for where it is allowed")
 r = L.Resolve({}, 1, {})
 check(r.primary == nil and r.name == "Rifleman", "a server with nothing gives nothing")

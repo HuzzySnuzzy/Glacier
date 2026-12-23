@@ -68,6 +68,8 @@ same moment as the rest, in no guaranteed order. They meet through:
 | `Vehicles`        | VehicleServer           | Spawning and seats. Driving is simulated on the client. |
 | `Gamemode`        | GamemodeServer          | What mode is running, for the debug HUD. |
 | `IsAdmin`         | Glacier1                | The admin rule. |
+| `Hub`             | HubServer               | The match this server plays, if the hub made it ([HUB.md](HUB.md)). `HubRole` says what the server is, before anything loads. |
+| `Loadouts`        | LoadoutServer           | Players' classes: `Give`, `Resolve`. |
 | `Packs`           | PackServer              | What is installed (`Installed`), `Load(assetId)`, and `Ready` once every listed pack has been tried. |
 
 `Health` is a ModuleScript, not a system: CS 1.6 hitgroups and armour on
@@ -110,7 +112,8 @@ from that the engine does not know a pack exists; it only sees content arrive.
 **Gamemodes.** `GamemodeServer` boots the module named by `mp_gamemode` from
 `Glacier1/Gamemode/` once `Registry.Lifecycle` exists and `Registry.Packs`
 is ready (or ~20s have passed) -- `Custom` unless a
-script or the `gamemode` command says otherwise. A mode is a module returning
+script or the `gamemode` command says otherwise. (Not on the hub, which plays
+nothing, nor on a match it made: HubServer starts that one.) A mode is a module returning
 `{ Name, Start, Stop, Status? }`; Stop must undo everything Start connected,
 because `gamemode X` stops one and starts the next in the same server. The
 join screen, Resume and respawning belong to the mode: `Custom` is free play,
@@ -205,6 +208,8 @@ back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
 | VehicleTuneServer, WeaponTuneServer | VehicleTune, WeaponTune |
 | Screenfx               | fx_Death |
 | Player_Gametuner       | ShowJoinUI, RequestSpawn |
+| HubServer              | GlacierHub: the main menu's asks (find, create, join, list, leave), and what it shows |
+| LoadoutServer          | GlacierClasses |
 
 Server-to-server **bindables**, also in ReplicatedStorage:
 

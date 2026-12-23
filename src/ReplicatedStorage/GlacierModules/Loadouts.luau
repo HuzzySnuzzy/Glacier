@@ -145,17 +145,17 @@ end
 
 -- A class as this server can give it: what was picked where it is there,
 -- else what a new player's has, else the first there is. nil: nothing goes
--- there (or it was left empty).
+-- there (or it was left empty). own[part]: it is what they picked.
 function Loadouts.Resolve(class, index, available)
 	local default = Loadouts.DEFAULTS[index] or Loadouts.DEFAULTS[1]
-	local out = { name = class.name or default.name }
+	local out = { name = class.name or default.name, own = {} }
 	for _, p in ipairs(Loadouts.PARTS) do
 		local list = (available or {})[p.key] or {}
 		local pick = class[p.key]
 		if pick == "none" then
-			out[p.key] = nil
+			out[p.key], out.own[p.key] = nil, true
 		elseif pick and has(list, pick) then
-			out[p.key] = pick
+			out[p.key], out.own[p.key] = pick, true
 		else
 			local found = nil
 			for _, want in ipairs(default[p.key] or {}) do

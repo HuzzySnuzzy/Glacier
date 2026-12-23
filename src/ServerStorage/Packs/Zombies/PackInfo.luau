@@ -17,4 +17,13 @@ return {
 	-- Played as Zombies when it is installed at Play: the engine starts this
 	-- mode at boot instead of Custom (mp_packmode 0 keeps Custom).
 	Gamemode = "Zombies",
+	-- ZOMBIES on the main menu (docs/HUB.md): official matches on the maps
+	-- with zombie spawns, four to a game, and custom games -- whose rules the
+	-- host sets in the lobby.
+	Hub = {
+		Game = "zm",
+		Modes = {
+			{ Mode = "Zombies", Name = "Zombies", Desc = "Hold out against the dead, round after round.", Max = 4, Min = 1, Needs = { "ZombieSpawn" } },
+		},
+	},
 }

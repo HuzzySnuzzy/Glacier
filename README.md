@@ -117,6 +117,9 @@ src/
     Packs/Entropy_Station/    Abiotic Factor in space: scavenging, crafting,
                               building, needs (docs/ENTROPY_STATION.md);
                               ships off -- `pack_load Entropy_Station`
+    Packs/Multiplayer/        team deathmatch, free for all, hardpoint,
+                              domination, search and destroy, and two maps
+                              (docs/HUB.md)
     Packs/Zombies/            round-based survival: barricades, wall buys,
                               points, doors, perks, power, downs and
                               revives, companion soldiers, crawlers,
@@ -174,6 +177,20 @@ them):
 
 A folder or model of the same name at the top of ReplicatedStorage is still
 found after these, so content you put there yourself in Studio keeps working.
+
+## The hub
+
+A public server is the **main menu**, in the style of Zombies' lobby:
+MULTIPLAYER and ZOMBIES, each with official servers (found, or made when
+there is none with room), a server browser and custom games with packs of
+your choice; CLASSES, five kits of your own that work in both; the gunsmith
+and options. Every match is a server of its own, and leaving it comes back
+here. Levels, unlocks and classes are one save for the whole game.
+
+In Studio, whatever you pick is played right there. `sv_hub` turns it off; a
+place with Zombies (or any pack with a game mode) ticked to load at Play has
+none, and plays that. Dev Tools > Hooks > **Multiplayer** gets a map ready for
+all five modes. All of it: [docs/HUB.md](docs/HUB.md).
 
 ## Content packs
 

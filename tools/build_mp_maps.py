@@ -202,8 +202,11 @@ def icebreaker():
     m.bounds(X, Z, 20, rgb(148, 178, 198), "Glacier")
     # The ice beyond, over the walls: crags, their backs sloping away.
     far = {"CanCollide": False, "CanTouch": False, "CanQuery": False}
-    for i, (x, z, w, h, d, turn) in enumerate([(-86, -96, 46, 34, 30, 0.2), (-46, -102, 54, 58, 44, -0.15), (6, -98, 48, 40, 34, 0.1), (46, -106, 60, 76, 50, -0.25),
-                                               (92, -96, 50, 46, 34, 0.3), (-134, -40, 40, 52, 60, 1.4), (-138, 22, 44, 70, 66, 1.75)], 1):
+    for i, (x, z, w, h, d, turn) in enumerate([(-86, -104, 46, 34, 30, 0.2), (-46, -110, 54, 58, 44, -0.15), (6, -106, 48, 40, 34, 0.1), (46, -118, 60, 76, 50, -0.25),
+                                               (92, -106, 50, 46, 34, 0.3), (-152, -40, 40, 52, 60, 1.4), (-158, 22, 44, 70, 66, 1.75)], 1):
+        # (None of it inside the walls.)
+        c, sn = abs(math.cos(turn)), abs(math.sin(turn))
+        assert abs(x) - (w * c + d * sn) / 2 > 113 or abs(z) - (w * sn + d * c) / 2 > 77, i
         away = yaw_to(math.sin(turn) if abs(turn) < 1 else 1, (1 if abs(turn) < 1 else turn - 1.57))
         m.both("Berg%d" % i, (x, h / 2 - 6, z), (w, h, d), rgb(168, 200, 220), "Glacier", ori=away, **far)
         m.both("Crag%d" % i, (x, h - 6 + h * 0.2, z), (w, h * 0.4, d), rgb(204, 222, 234), "Glacier", ori=away, cls="WedgePart", **far)

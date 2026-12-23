@@ -6,8 +6,10 @@
 --
 --   left          ZOMBIES, and the menu under it: READY UP (everyone's own;
 --                 CANCEL READY once ready), MAP, CUSTOM RULES, GAME MODE
---                 (admins: the engine's Packs page), OPTIONS (the
---                 engine's), LEAVE GAME
+--                 (admins: the engine's Packs page), CLASSES and GUNSMITH
+--                 (the engine's), OPTIONS (the engine's), LEAVE GAME -- to
+--                 the main menu when the game was started from there. An
+--                 official match has no host: map and rules are only looked at
 --   bottom left   what the highlighted line does
 --   right         who is here, each with a ball before their name -- red,
 --                 or green and glowing once ready -- the host marked, and
@@ -86,6 +88,10 @@ local SMITH_THEME = {
 	text = TEXT, dim = IDLE, good = READY_ON, bad = BAD,
 	shade = 0.45, panelTransparency = 1, viewportTransparency = 0.55, flat = true, upper = true,
 }
+
+-- YOUR CLASSES, in the lobby's colours, and the gunsmith from there too.
+local CLASS_THEME = table.clone(SMITH_THEME)
+CLASS_THEME.look = "zombies"
 
 local function face(weight)
 	local ok, f = pcall(Font.new, "rbxasset://fonts/families/Oswald.json", weight or Enum.FontWeight.Bold)
@@ -365,6 +371,7 @@ function Lobby.Start(ctx)
 	local rows = {}
 	local noticeToken = 0
 	local countdownEnds = nil  -- os.clock() when the countdown reaches 0 (nil: none)
+	local leaving = false      -- asked to go back to the main menu
 
 	local function send(...)
 		if remote then remote:FireServer(...) end
@@ -381,13 +388,29 @@ function Lobby.Start(ctx)
 		return readySet()[plr.UserId] == true
 	end
 
+	local function official() return state ~= nil and state.match == "official" end
+
 	-- The host and admins -- or anyone, with neither here (the server's rule).
+	-- An official match: nobody.
 	local function canChange()
+		if official() then return false end
 		if G.IsAdmin(plr) then return true end
 		for _, p in ipairs(Players:GetPlayers()) do
 			if G.IsAdmin(p) then return false end
 		end
 		return true
+	end
+
+	-- What of their class they go in with here (sv_zombies_class).
+	local function classText()
+		local part = "sidearm"
+		for _, rule in ipairs(state and state.rules or {}) do
+			if rule.key == "sv_zombies_class" then part = rule.value end
+		end
+		return "Your five kits, the same in every game. "
+			.. (part == "pistol" and "In this one everyone starts with the map's own pistol."
+				or part == "all" and "You go in with all of the one you choose."
+				or "You go in with the sidearm, knife and grenades you picked for the one you choose; the rest you find here.")
 	end
 
 	-- What the server said of a map: { name, label, image, top }.
@@ -423,10 +446,12 @@ function Lobby.Start(ctx)
 		return ok and yes == true
 	end
 
-	-- Something of the engine's is up over the lobby: Options, Packs or
-	-- the gunsmith.
+	-- Something of the engine's is up over the lobby: Options, Packs, the
+	-- classes or the gunsmith.
 	local function covered()
 		if G.SettingsOpen() then return true end
+		local okC, classes = pcall(G.ClassesOpen)
+		if okC and classes then return true end
 		local okG, smith = pcall(G.GunsmithOpen)
 		if okG and smith then return true end
 		local packs = playerGui:FindFirstChild("GlacierPacks")
@@ -486,7 +511,9 @@ function Lobby.Start(ctx)
 
 	local function stepRule(rule, step)
 		if not (state and rule) then return end
-		if not canChange() then return say("Only the host can change the rules", true) end
+		if not canChange() then
+			return say(official() and "An official match plays by the usual rules" or "Only the host can change the rules", true)
+		end
 		local choices = rule.choices or {}
 		if #choices == 0 then return end
 		local at = table.find(choices, rule.value)
@@ -548,22 +575,25 @@ function Lobby.Start(ctx)
 				end
 			end
 			add({ text = "MAP", value = string.upper(mapText), map = mapName,
-				desc = can and "Choose the map." or "The map the host picked.",
+				desc = can and "Choose the map." or official() and "The map this match is on." or "The map the host picked.",
 				press = function() open("maps") end })
-			add({ text = "CUSTOM RULES",
+			add({ text = official() and "RULES" or "CUSTOM RULES",
 				desc = can and "Starting round, points, zombie health, the power, the companions, the Mystery Crate and more."
-					or "The rules the host set for this game.",
+					or official() and "The usual rules: every official match plays by them." or "The rules the host set for this game.",
 				press = function() open("rules") end })
-			if can then
+			if can and not state.match then
 				add({ text = "GAME MODE", desc = "Another game mode, or more packs: the Packs page.",
 					press = function() pcall(G.OpenPacks, nil) end })
 			end
+			add({ text = "CLASSES", desc = classText(),
+				press = function() pcall(G.OpenClasses, CLASS_THEME) end })
 			add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever you get it in a game "
 				.. "-- off a wall, out of the crate, from the upgrader.",
 				press = function() pcall(G.OpenGunsmith, "presets", SMITH_THEME) end })
 			add({ text = "OPTIONS", desc = "Controls, sound, graphics: your own settings.",
 				press = function() pcall(G.OpenSettings) end })
-			add({ text = "LEAVE GAME", desc = "Leave this server.", press = function() open("quit") end })
+			add({ text = "LEAVE GAME", desc = state.match and "Back to the main menu." or "Leave this server.",
+				press = function() open("quit") end })
 
 		elseif menu == "maps" then
 			local maps = state.maps or {}
@@ -678,8 +708,21 @@ function Lobby.Start(ctx)
 			add({ text = "BACK", desc = "Back to the lobby.", press = goBack, back = true })
 
 		elseif menu == "quit" then
-			add({ text = "LEAVE THE GAME", desc = "You will be taken out of this server.",
-				press = function() plr:Kick("You left the game.") end })
+			if leaving then
+				add({ text = "LEAVING", disabled = true, desc = "On the way back to the main menu." })
+				return out
+			end
+			if state.match then
+				add({ text = "TO THE MAIN MENU", desc = "Leave this match, and back to the main menu.",
+					press = function()
+						leaving = true
+						G.Remote("GlacierHub"):FireServer("leave")
+						rebuild()
+					end })
+			else
+				add({ text = "LEAVE THE GAME", desc = "You will be taken out of this server.",
+					press = function() plr:Kick("You left the game.") end })
+			end
 			add({ text = "BACK", desc = "Stay, and back to the lobby.", press = goBack, back = true })
 		end
 		return out
@@ -767,6 +810,8 @@ function Lobby.Start(ctx)
 			item.step(1)
 		elseif item.press then
 			item.press()
+		elseif item.rule then
+			stepRule(item.rule, 1) -- (not theirs to change: it says so)
 		elseif item.disabled and menu ~= "main" then
 			say(item.desc or "", true)
 		end
@@ -780,6 +825,7 @@ function Lobby.Start(ctx)
 		items = lines()
 		heading.Text = menu == "group" and ("<   CUSTOM RULES  /  " .. string.upper(tostring(group)))
 			or HEADINGS[menu] or ""
+		if official() then heading.Text = string.gsub(heading.Text, "CUSTOM RULES", "RULES") end
 		cursor = math.clamp(cursor, 1, math.max(#items, 1))
 		-- The same page again (a value changed) stays scrolled where it was;
 		-- another starts at its top, or wherever its cursor is.
@@ -1012,7 +1058,8 @@ function Lobby.Start(ctx)
 		end
 		shade.BackgroundTransparency = 0
 		local mapName = state and (state.map ~= "" and state.map or state.current) or nil
-		subtitle.Text = mapName and ("CUSTOM GAME  /  " .. string.upper(mapLabel(mapName))) or "CUSTOM GAME"
+		local kind = official() and "OFFICIAL MATCH" or "CUSTOM GAME"
+		subtitle.Text = mapName and (kind .. "  /  " .. string.upper(mapLabel(mapName))) or kind
 	end
 
 	--=================================================================
@@ -1028,7 +1075,7 @@ function Lobby.Start(ctx)
 	local function show()
 		if showing then return end
 		showing = true
-		menu, cursor = "main", 1
+		menu, cursor, leaving = "main", 1, false
 		gui.Enabled = true
 		fade.BackgroundTransparency = 0
 		TweenService:Create(fade, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
@@ -1047,6 +1094,7 @@ function Lobby.Start(ctx)
 		if not showing then return end
 		showing = false
 		gui.Enabled = false
+		pcall(G.CloseClasses)
 		-- The next lobby starts with nobody ready and no countdown.
 		countdownEnds = nil
 		if state then state.ready, state.countdown = {}, nil end
@@ -1079,6 +1127,19 @@ function Lobby.Start(ctx)
 			end
 		end)
 		if showing then send("state") end
+	end)
+	-- The way back to the main menu, if it does not work out.
+	task.spawn(function()
+		local hub = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("GlacierHub", math.huge)
+		hub.OnClientEvent:Connect(function(what, a, b)
+			if not (showing and leaving) then return end
+			if what == "going" and a == nil then
+				leaving = false
+				rebuild()
+			elseif what == "notice" then
+				say(a, b)
+			end
+		end)
 	end)
 
 	-- ---- keys ----
@@ -1228,6 +1289,10 @@ function Lobby.Start(ctx)
 		-- and title hidden (put back as they were when it closes).
 		local okS, smithUp = pcall(G.GunsmithOpen)
 		smithUp = okS and smithUp == true
+		if not smithUp then
+			local okC, classes = pcall(G.ClassesOpen)
+			smithUp = okC and classes == true
+		end
 		if smithUp ~= (gui:GetAttribute("SmithUp") == true) then
 			gui:SetAttribute("SmithUp", smithUp)
 			for _, c in ipairs(gui:GetChildren()) do

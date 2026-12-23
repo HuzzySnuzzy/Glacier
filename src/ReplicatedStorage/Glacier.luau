@@ -670,6 +670,12 @@ function Glacier.OpenClasses(theme)
 	return true
 end
 
+-- (Down again, when what it is over goes: a game starting.)
+function Glacier.CloseClasses()
+	if not Glacier.ClassesOpen() then return end
+	Players.LocalPlayer.PlayerGui.GlacierClassMenu.Open:Fire(false)
+end
+
 function Glacier.ClassesOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
