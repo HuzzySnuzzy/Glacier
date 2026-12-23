@@ -732,13 +732,14 @@ example of them all.
 ## Barrel heat
 
 Every shot warms the gun that fired it, on each screen (Player/BarrelHeat;
-nothing goes over the network). After a sustained burst, a thin ribbon of
-smoke curls off the muzzle once the trigger is let go (`cl_barrel_smoke`)
-and rises: points let go at the muzzle float up on their own (lift, drag, a
-slow sway) and thin as they age, joined by beams, so the ribbon curls up off
-the barrel and is left hanging where the gun moved. Longer and thicker the
-hotter the gun got, and on game time (`host_timescale`). `cl_barrel_smoke_trail
-0` puffs particles up from it instead. And its barrel glows (`cl_barrel_glow`,
+nothing goes over the network). After a sustained burst, a thin strand of
+smoke curls off the muzzle once the trigger is let go (`cl_barrel_smoke`,
+`Player/BarrelSmoke`) and rises: points let go at the muzzle float up on their
+own (lift, drag, a sway that grows as they climb) and thin as they age, with
+one smooth soft-edged line drawn through them all, so it curls up off the
+barrel and is left hanging, drawn out fainter, where the gun moved. Longer and
+thicker the hotter the gun got, and on game time (`host_timescale`). It needs
+no picture. `cl_barrel_smoke_trail 0` puffs particles up from it instead. And its barrel glows (`cl_barrel_glow`,
 `Player/BarrelGlow`): brightest at the muzzle, fading back along the gun from
 nearly white through orange and red to its own colour, further back the hotter
 it is. Any gun does, fired enough: an LMG in one belt, a rifle in two or three
