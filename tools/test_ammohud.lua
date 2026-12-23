@@ -1,0 +1,118 @@
+-- tools/test_ammohud.lua: the rounds, count, grenades and warnings bottom
+-- right (Player/AmmoHud), and that its picture's pieces are laid out right
+-- (GlacierModules/HudImages).
+--   lua5.1 tools/test_ammohud.lua .
+
+local root = arg[1] or "."
+local fails = 0
+local function check(ok, what) if not ok then fails = fails + 1 print("FAIL: " .. what) end end
+
+function math.clamp(v, a, b) return math.max(a, math.min(b, v)) end
+Vector2 = { new = function(x, y) return { X = x, Y = y } end }
+UDim = { new = function(s, o) return { s, o } end }
+UDim2 = { new = function(a, b, c, d) return { X = b, Y = d } end, fromOffset = function(x, y) return { X = x, Y = y } end, fromScale = function() return { X = 0, Y = 0 } end }
+local function colour(r, g, b) return { r, g, b, Lerp = function(s) return s end } end
+Color3 = { new = colour, fromRGB = colour }
+ColorSequence = { new = function(t) return t end }
+NumberSequence = ColorSequence
+ColorSequenceKeypoint = { new = function(...) return { ... } end }
+NumberSequenceKeypoint = ColorSequenceKeypoint
+Enum = setmetatable({}, { __index = function(t, k) local e = setmetatable({}, { __index = function(_, n) return n end }) rawset(t, k, e) return e end })
+local made = {}
+Instance = { new = function(class) local o = { ClassName = class, Visible = true } made[#made + 1] = o return o end }
+local Images = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HudImages.luau"))()
+game = { GetService = function() return { WaitForChild = function() return { WaitForChild = function(_, k) return k end } end } end }
+require = function() return Images end
+local function fresh()
+	made = {}
+	return assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/AmmoHud.luau"))()
+end
+local Ammo = fresh()
+
+-- THE SHEET ------------------------------------------------------------------------
+local list = {}
+for name, p in pairs(Images.PIECES) do
+	check(p[1] >= 0 and p[2] >= 0 and p[1] + p[3] <= 1024 and p[2] + p[4] <= 1024, name .. " is on the sheet")
+	list[#list + 1] = { name, p }
+end
+for i = 1, #list do
+	for j = i + 1, #list do
+		local a, b = list[i][2], list[j][2]
+		check(a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1] or a[2] + a[4] <= b[2] or b[2] + b[4] <= a[2], list[i][1] .. " and " .. list[j][1] .. " are apart")
+	end
+end
+
+-- WHICH ROUND ------------------------------------------------------------------------
+check(Ammo.Kind({ ammoType = "shotgun" }) == "shell" and Ammo.Kind({ ammoType = "ar" }) == "rifle" and Ammo.Kind({ ammoType = "sniper" }) == "big", "by its ammo")
+check(Ammo.Kind({ ammoType = "pg7", projectile = { explode = {} } }) == "rocket" and Ammo.Kind({ projectile = { speed = 90 } }) == "knife", "a launcher's, a thrown knife")
+check(Ammo.Kind({ fireMode = "charge", ammoType = "tungstenrod" }) == "rod" and Ammo.Kind({ slot = "secondary" }) == "pistol" and Ammo.Kind(nil) == "rifle", "a charge gun's, a sidearm's, anything's")
+check(Ammo.Kind({ hudRound = "shell", ammoType = "ar" }) == "shell" and Ammo.Kind({ hudRound = "nothing", ammoType = "ar" }) == "rifle", "its own, if it names one there is")
+
+-- HOW THEY FIT ------------------------------------------------------------------------
+for _, kind in ipairs({ "pistol", "rifle", "shell", "big", "rocket", "rod", "knife" }) do
+	for _, n in ipairs({ 1, 3, 7, 8, 20, 30, 31, 45, 75, 100, 150, 151, 250, 1000 }) do
+		local p = Ammo.Layout(n, 300, 28, Images.Shape(kind))
+		check(p.per * (p.w + 1) - 1 <= 300 and p.rows * (p.h + 2) - 2 <= 28 and p.shown * p.each >= n and p.per * p.rows >= p.shown and p.w >= 2, ("%d %s fit"):format(n, kind))
+	end
+end
+check(Ammo.Layout(30, 300, 28, Images.Shape("rifle")).rows == 1 and Ammo.Layout(150, 300, 28, Images.Shape("rifle")).each == 1, "thirty in a row, a belt round for round")
+
+-- LOW ------------------------------------------------------------------------------------
+local function low(...) local a, b = Ammo.Low(...) return tostring(a) .. " " .. tostring(b) end
+check(low(30, 90, 30) == "false nil" and low(8, 90, 30) == "false nil" and low(7, 90, 30) == "true reload", "a quarter left")
+check(low(7, 0, 30) == "true low" and low(0, 0, 30) == "true empty" and low(1, 5, 1) == "false nil" and low(0, 5, 1) == "true reload", "nothing to reload with; a gun of one round")
+check(low(nil, 0, 30) == "false nil" and low(3, 0, math.huge) == "false nil", "no magazine")
+
+-- DRAWN -----------------------------------------------------------------------------------
+for _, sheet in ipairs({ 0, 5 }) do
+	Images.SHEET = sheet
+	local by = sheet > 0 and "pictures" or "plain"
+	Ammo = fresh()
+	local gui, right = { }, { }
+	Ammo.Init(right, gui)
+	local function named(n) for _, o in ipairs(made) do if o.Name == n then return o end end end
+	local rounds, count, warn, name = named("Rounds"), named("Count"), named("LowAmmo"), named("Weapon")
+	local function live()
+		local n = 0
+		for _, o in ipairs(made) do
+			if o.Parent == rounds and o.Visible and ((o.Image or "") ~= "" and o.ImageTransparency == 0 or o.BackgroundTransparency == 0) then n = n + 1 end
+		end
+		return n
+	end
+	local gun = { class = "gun", slot = 1, stats = { name = "Trench Gun", magSize = 7, ammoType = "shotgun" }, mag = 7, reserve = 28, key = "R", note = " - LV 4" }
+	check(Ammo.Update(10, gun, 2) == 1 and live() == 7 and name.Text == "Trench Gun - LV 4", by .. ": a full magazine, its name")
+	check(count.Text:find("^7<") and count.Text:find("28"), by .. ": the count")
+	gun.mag = 6
+	Ammo.Update(10.05, gun, 2)
+	Ammo.Update(10.1, gun, 2)
+	Ammo.Update(10.5, gun, 2)
+	check(live() == 6 and not warn.Visible, by .. ": one fired")
+	local before = #made
+	gun.mag = 1
+	Ammo.Update(14, gun, 2)
+	Ammo.Update(14.5, gun, 2)
+	check(live() == 1 and warn.Visible and warn.Text:find("reload") and warn.Text:find("R<"), by .. ": low, and says to reload")
+	check(name.TextTransparency == 1, by .. ": its name gone again")
+	gun.reloading = true
+	gun.mag = 3
+	Ammo.Update(15, gun, 2)
+	check(live() == 3 and not warn.Visible, by .. ": filling as it reloads, and no more said")
+	gun.mag, gun.reserve, gun.reloading = 0, 0, false
+	Ammo.Update(16, gun, 6)
+	Ammo.Update(16.5, gun, 6)
+	check(live() == 0 and warn.Text == "No ammo", by .. ": empty")
+	check(#made == before, by .. ": nothing made as it is fired")
+	local shown = 0
+	for _, o in ipairs(made) do if o.Parent == named("Grenades") and o.ClassName == "ImageLabel" and o.Visible then shown = shown + 1 end end
+	check(shown == 1, by .. ": six grenades, one and a number")
+	Ammo.Update(17, { class = "belt", slot = 2, stats = { name = "LMG", magSize = 150, ammoType = "lmg" }, mag = 151, reserve = math.huge }, 0)
+	check(live() == 151, by .. ": a belt, and one in the chamber")
+	Ammo.Update(18, { class = "knife", slot = 3, stats = { name = "Knife", magSize = math.huge }, mag = math.huge }, 0)
+	check(not rounds.Visible and count.Text == "" and not warn.Visible, by .. ": nothing for a knife")
+	Ammo.Update(19, { class = "bandage", slot = 4, stats = { name = "Bandage" }, stack = 10 }, 0)
+	check(count.Text == "x10", by .. ": a stack")
+	check(Ammo.Update(20, nil, 0) == 0 and count.Text == "", by .. ": empty hands")
+end
+
+print(fails == 0 and "ammo hud: ok" or ("ammo hud: %d failed"):format(fails))
+os.exit(fails == 0 and 0 or 1)

@@ -1,11 +1,13 @@
 -- ModuleScript: Hud
 -- Parent: Player
 --
--- What a player needs on screen, and nothing else: health and armour bottom
--- left, what they are holding and its ammo bottom right, and the HOTBAR
--- along the bottom -- every slot, its key, what is in it and its ammo, the
--- held one lit. Plain text, so it reads at any resolution and anyone can
--- restyle it.
+-- What a player needs on screen, and nothing else, after World at War's:
+-- health and armour bottom left; the rounds in the gun, the count and the
+-- grenades bottom right (Player/AmmoHud); and the HOTBAR along the bottom --
+-- every slot, its key, what is in it and its ammo, the held one lit -- up for
+-- a moment as you switch, then out of the way (cl_hotbar_fade; it stays on a
+-- touch screen, where it is tapped, and with more than five slots). Its look
+-- and its pictures are GlacierModules/HudImages; without them plain shapes.
 --
 -- The debug overlays (Player/Debug) used to be the only place health and
 -- ammo were shown, which tied seeing your own health to having a page of
@@ -22,13 +24,16 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local State = require(script.Parent.State)
 local Input = require(script.Parent.Input)
 local GunLevels = require(script.Parent.GunLevels)
+local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
+local AmmoHud = require(script.Parent.AmmoHud)
 
 local Hud = {}
 
 local plr = Players.LocalPlayer
-local gui, healthLabel, armorLabel, healthFill, weaponLabel, ammoLabel
--- The held gun's level: its bar under the name, "LV 4" by it, and the XP
--- just earned over the ammo count (GunLevels).
+local gui, healthLabel, armorLabel, healthFill
+local shieldIcon, helmetIcon
+-- The held gun's level: its bar under the name, up with it or as XP comes
+-- in, and the XP just earned beside it (GunLevels).
 local xp = {}
 local hotbar, cells = nil, {}
 local leftBox, rightBox          -- health, and ammo: their corners swap for touch
@@ -41,14 +46,16 @@ local hurtLabel = nil
 local hurtShownAt = -math.huge
 local HURT_SHOW = 3
 
-local ACTIVE = Color3.fromRGB(255, 205, 110)
-local CELL_BG = Color3.fromRGB(18, 20, 24)
+local LOOK = HudImages.Look
+-- The hotbar: how long it is up after a switch, and to come and go.
+local BAR_SHOW, BAR_FADE = 2.4, 0.3
+local bar = { solid = 1, at = -math.huge, slot = nil, drawn = nil }
 
 local function label(parent, props)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBold
-	l.TextColor3 = Color3.new(1, 1, 1)
+	l.Font = LOOK.font
+	l.TextColor3 = LOOK.text
 	l.TextStrokeTransparency = 0.6
 	for key, value in pairs(props) do l[key] = value end
 	l.Parent = parent
@@ -87,44 +94,53 @@ local function buildHotbar()
 		local cell = Instance.new("Frame")
 		cell.LayoutOrder = index
 		cell.Size = UDim2.fromOffset(width, 58)
-		cell.BackgroundColor3 = CELL_BG
-		cell.BackgroundTransparency = 0.35
+		cell.BackgroundTransparency = 1
 		cell.BorderSizePixel = 0
 		cell.Parent = hotbar
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 5)
-		corner.Parent = cell
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = ACTIVE
-		stroke.Thickness = 2
-		stroke.Enabled = false
-		stroke.Parent = cell
 
 		cells[index] = {
 			frame = cell,
-			stroke = stroke,
+			back = HudImages.Back(cell, {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 14, 1, 6),
+			}, Color3.new(0, 0, 0)),
 			key = label(cell, {
-				Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(30, 14),
-				TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = Color3.fromRGB(170, 175, 180),
+				Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(30, 16),
+				TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = LOOK.key,
 			}),
 			-- The slot's name means something only when slots have rules.
 			slot = label(cell, {
 				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.fromOffset(80, 14),
-				TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.Gotham,
-				TextColor3 = Color3.fromRGB(130, 135, 140), Text = named and Inventory.SlotName(index) or "",
+				TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = LOOK.dim, Text = named and Inventory.SlotName(index) or "",
 			}),
 			name = label(cell, {
 				Position = UDim2.fromOffset(6, 18), Size = UDim2.new(1, -12, 0, 20),
-				TextSize = width > 100 and 15 or (width < 70 and 11 or 12), TextXAlignment = Enum.TextXAlignment.Left,
+				TextSize = width > 100 and 19 or (width < 70 and 15 or 16), TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
 			ammo = label(cell, {
 				AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -3), Size = UDim2.fromOffset(100, 16),
-				TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium,
-				TextColor3 = Color3.fromRGB(200, 205, 210),
+				TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = LOOK.dim,
 			}),
 		}
+	end
+	bar.drawn = nil
+end
+
+-- The hotbar that solid, 0..1. What is held is in full; the rest dimmer.
+local function fadeHotbar(solid)
+	local key = solid .. "|" .. tostring(State.activeSlot)
+	if key == bar.drawn then return end
+	bar.drawn = key
+	for index, cell in ipairs(cells) do
+		local k = solid * (index == State.activeSlot and 1 or 0.62)
+		for _, l in ipairs({ cell.key, cell.slot, cell.name, cell.ammo }) do
+			l.TextTransparency = 1 - k
+			l.TextStrokeTransparency = 1 - 0.4 * k
+		end
+		local clear = 1 - (index == State.activeSlot and 0.68 or 0.30) * solid
+		cell.back.ImageTransparency = clear
+		if not HudImages.Has() then cell.back.BackgroundTransparency = clear end
 	end
 end
 
@@ -137,6 +153,7 @@ function Hud.Init()
 	-- (nothing, on a monitor).
 	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	gui.DisplayOrder = 1
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Global   -- (smears under everything)
 	gui.Parent = plr:WaitForChild("PlayerGui")
 
 	local left = Instance.new("Frame")
@@ -147,21 +164,33 @@ function Hud.Init()
 	left.Size = UDim2.fromOffset(220, 70)
 	left.Parent = gui
 
+	HudImages.Back(left, {
+		Position = UDim2.fromOffset(-40, -12), Size = UDim2.fromOffset(290, 84), Rotation = 180,
+	}, Color3.new(0, 0, 0))
 	healthLabel = label(left, {
-		Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(120, 36),
-		TextSize = 34, TextXAlignment = Enum.TextXAlignment.Left, Text = "100",
+		Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(74, 38),
+		TextSize = 40, TextXAlignment = Enum.TextXAlignment.Left, Text = "100",
 	})
+	shieldIcon = Instance.new("ImageLabel")
+	shieldIcon.BackgroundTransparency = 1
+	shieldIcon.Position, shieldIcon.Size = UDim2.fromOffset(78, 11), UDim2.fromOffset(20, 20)
+	shieldIcon.Parent = left
+	helmetIcon = Instance.new("ImageLabel")
+	helmetIcon.BackgroundTransparency = 1
+	helmetIcon.Position, helmetIcon.Size = UDim2.fromOffset(140, 10), UDim2.fromOffset(23, 23)
+	helmetIcon.Parent = left
+	HudImages.Put(shieldIcon, "shield", LOOK.dim)
+	HudImages.Put(helmetIcon, "helmet", LOOK.dim)
 	armorLabel = label(left, {
-		Position = UDim2.fromOffset(110, 8), Size = UDim2.fromOffset(110, 26),
-		TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(150, 190, 255), Text = "",
+		Position = UDim2.fromOffset(HudImages.Has() and 102 or 80, 8), Size = UDim2.fromOffset(110, 26),
+		TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Text = "",
 	})
 	local back = Instance.new("Frame")
-	back.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
-	back.BackgroundTransparency = 0.4
+	back.BackgroundColor3 = Color3.new(0, 0, 0)
+	back.BackgroundTransparency = 0.45
 	back.BorderSizePixel = 0
-	back.Position = UDim2.fromOffset(0, 42)
-	back.Size = UDim2.fromOffset(200, 8)
+	back.Position = UDim2.fromOffset(0, 43)
+	back.Size = UDim2.fromOffset(160, 4)
 	back.Parent = left
 	healthFill = Instance.new("Frame")
 	healthFill.BorderSizePixel = 0
@@ -169,8 +198,8 @@ function Hud.Init()
 	healthFill.Parent = back
 
 	hurtLabel = label(left, {
-		Position = UDim2.fromOffset(0, 54), Size = UDim2.fromOffset(340, 16),
-		TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(0, 52), Size = UDim2.fromOffset(340, 18),
+		TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Color3.fromRGB(240, 125, 110), Text = "", TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 	task.spawn(function()
@@ -188,42 +217,26 @@ function Hud.Init()
 	right.BackgroundTransparency = 1
 	right.AnchorPoint = Vector2.new(1, 1)
 	right.Position = UDim2.new(1, -20, 1, -20)
-	right.Size = UDim2.fromOffset(260, 74)
+	right.Size = UDim2.fromOffset(320, 78)
 	right.Parent = gui
+	AmmoHud.Init(right, gui)
 
 	xp.bar = Instance.new("Frame")
 	xp.bar.AnchorPoint = Vector2.new(1, 0)
-	xp.bar.Position = UDim2.new(1, 0, 0, 66)
-	xp.bar.Size = UDim2.fromOffset(150, 4)
-	xp.bar.BackgroundColor3 = Color3.fromRGB(40, 46, 56)
-	xp.bar.BackgroundTransparency = 0.25
+	xp.bar.Position = UDim2.new(1, 0, 0, 80)
+	xp.bar.Size = UDim2.fromOffset(150, 3)
+	xp.bar.BackgroundColor3 = Color3.new(0, 0, 0)
 	xp.bar.BorderSizePixel = 0
 	xp.bar.Visible = false
 	xp.bar.Parent = right
 	xp.fill = Instance.new("Frame")
 	xp.fill.Size = UDim2.fromScale(0, 1)
-	xp.fill.BackgroundColor3 = Color3.fromRGB(120, 200, 255)
+	xp.fill.BackgroundColor3 = LOOK.key
 	xp.fill.BorderSizePixel = 0
 	xp.fill.Parent = xp.bar
-	xp.level = label(right, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -156, 0, 61), Size = UDim2.fromOffset(70, 14),
-		TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamBold,
-		TextColor3 = Color3.fromRGB(150, 205, 255), Text = "",
-	})
 	xp.gain = label(right, {
-		Position = UDim2.fromOffset(0, -20), Size = UDim2.new(1, 0, 0, 18),
-		TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamBold,
-		TextColor3 = Color3.fromRGB(255, 214, 120), Text = "",
-	})
-
-	ammoLabel = label(right, {
-		Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 36),
-		TextSize = 34, TextXAlignment = Enum.TextXAlignment.Right, Text = "",
-	})
-	weaponLabel = label(right, {
-		Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 20),
-		TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right,
-		Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(200, 205, 210), Text = "",
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -158, 0, 70), Size = UDim2.fromOffset(140, 18),
+		TextSize = 19, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = LOOK.key, Text = "",
 	})
 
 	buildHotbar()
@@ -249,8 +262,16 @@ end
 
 local function updateHotbar()
 	if Inventory.ShownCount() ~= builtCount then buildHotbar() end
-	hotbar.Visible = Config.cl_hotbar ~= false
+	-- Up as you switch, and for a moment after; or for good.
+	local now = os.clock()
+	if State.activeSlot ~= bar.slot then bar.slot, bar.at = State.activeSlot, now end
+	local up = Config.cl_hotbar_fade == false or touchLayout or builtCount > 5 or now - bar.at < BAR_SHOW
+	local dt = math.clamp(now - (bar.last or now), 0, 0.1)
+	bar.last = now
+	bar.solid = math.clamp(bar.solid + (up and dt or -dt) / BAR_FADE, 0, 1)
+	hotbar.Visible = Config.cl_hotbar ~= false and bar.solid > 0
 	if not hotbar.Visible then return end
+	fadeHotbar(bar.solid)
 
 	-- What would be drawn, as one string: the cells are rebuilt only when it
 	-- changes, which is almost never between two frames.
@@ -282,13 +303,10 @@ local function updateHotbar()
 
 	for index, cell in ipairs(cells) do
 		local row = rows[index]
-		local active = index == State.activeSlot
 		cell.key.Text = row.key
 		cell.name.Text = row.name or "empty"
-		cell.name.TextColor3 = row.name and Color3.new(1, 1, 1) or Color3.fromRGB(110, 115, 120)
+		cell.name.TextColor3 = row.name and LOOK.text or LOOK.dim
 		cell.ammo.Text = row.ammo or ""
-		cell.stroke.Enabled = active
-		cell.frame.BackgroundTransparency = active and 0.15 or 0.4
 	end
 end
 
@@ -307,8 +325,6 @@ local function applyLayout(touch)
 		rightBox.AnchorPoint = touch and Vector2.new(1, 0) or Vector2.new(1, 1)
 		rightBox.Position = touch and UDim2.new(1, -14, 0, 6) or UDim2.new(1, -20, 1, -20)
 	end
-	-- The XP just earned: over the ammo, or under the box at the top.
-	if xp.gain then xp.gain.Position = touch and UDim2.fromOffset(0, 78) or UDim2.fromOffset(0, -20) end
 	buildHotbar()
 end
 
@@ -347,57 +363,71 @@ function Hud.Update()
 	local frac = math.clamp(hp / maxHp, 0, 1)
 	healthLabel.Text = tostring(math.max(math.ceil(hp), 0))
 	healthFill.Size = UDim2.fromScale(frac, 1)
-	local color = frac > 0.5 and Color3.fromRGB(235, 235, 235)
-		or frac > 0.25 and Color3.fromRGB(240, 190, 90)
-		or Color3.fromRGB(235, 90, 80)
+	local color = frac > 0.5 and LOOK.text or frac > 0.25 and Color3.fromRGB(240, 190, 90) or LOOK.low
 	healthLabel.TextColor3 = color
 	healthFill.BackgroundColor3 = color
 
 	local armor = puppet:GetAttribute("Armor") or 0
-	armorLabel.Text = armor > 0
-		and (("%d%s"):format(math.floor(armor), puppet:GetAttribute("Helmet") == true and " +H" or ""))
-		or ""
+	local helmet = puppet:GetAttribute("Helmet") == true
+	local pictures = HudImages.Has()
+	shieldIcon.Visible = pictures and armor > 0
+	helmetIcon.Visible = pictures and armor > 0 and helmet
+	armorLabel.Text = armor <= 0 and ""
+		or pictures and tostring(math.floor(armor))
+		or ("%d ARMOUR%s"):format(math.floor(armor), helmet and " +H" or "")
 
+	-- What is in your hands.
+	local now = os.clock()
 	local s = State.currentWeaponStats
 	local held = Inventory.Get(State, State.activeSlot)
-	if s then
-		weaponLabel.Text = type(s.name) == "string" and s.name or ""
-		if held and (held.count or 1) > 1 then
-			-- A stack in hand (ten bandages): how many, where ammo would be.
-			ammoLabel.Text = "x" .. held.count
-		elseif type(s.magSize) == "number" and s.magSize ~= math.huge then
-			ammoLabel.Text = ("%s / %s"):format(count(State.currentAmmo), count(State.reserveAmmo))
-			-- Which pool it reloads from, for a gun of an ammo class, under
-			-- the count with its name: "AK47  ·  Rifle Ammo".
-			local kind = Inventory.AmmoType(held)
-			local def = kind and AmmoTypes.Def(kind)
-			if def then weaponLabel.Text = weaponLabel.Text .. "  \u{00B7}  " .. def.name end
-		else
-			ammoLabel.Text = ""
-		end
-	else
-		weaponLabel.Text, ammoLabel.Text = "", ""
+	local isGun = s and type(s.fireRate) == "number" and s.slot ~= "melee" and held ~= nil
+	local levels = isGun and GunLevels.On() and GunLevels.Loaded()
+	local level, into, need
+	if levels then
+		local _
+		_, level, into, need = GunLevels.Get(held.class)
 	end
+	local hand = nil
+	if s then
+		-- After its name: the pool it reloads from (a gun of an ammo class),
+		-- and its level.
+		local kind = held and Inventory.AmmoType(held)
+		local def = kind and AmmoTypes.Def(kind)
+		hand = {
+			class = held and held.class, slot = State.activeSlot, stats = s,
+			mag = State.currentAmmo, reserve = State.reserveAmmo,
+			stack = held and (held.count or 1) > 1 and held.count or nil,
+			reloading = State.isReloading == true,
+			key = (Input.UsingPad and Input.UsingPad() and Input.KeyLabel("+usereload", true)) or Input.KeyLabel("+reload"),
+			note = (def and ("  \u{00B7}  " .. def.name) or "")
+				.. (levels and ("  \u{00B7}  " .. (need == math.huge and "LV MAX" or "LV " .. level)) or ""),
+		}
+	end
+	-- Grenades, whichever slot or pocket they are in.
+	if now >= (Hud.grenadesAt or 0) then
+		Hud.grenadesAt = now + 0.2
+		local n = 0
+		for i = 1, Inventory.SLOT_COUNT do
+			local item = Inventory.Get(State, i)
+			local stats = item and ItemRegistry.Stats(item.class)
+			if type(stats) == "table" and type(stats.throwable) == "table" then n = n + math.max(tonumber(item.count) or 1, 1) end
+		end
+		Hud.grenades = n
+	end
+	local solid = AmmoHud.Update(now, hand, Hud.grenades)
 
-	-- The held gun's level.
-	if xp.bar then
-		local isGun = s and type(s.fireRate) == "number" and s.slot ~= "melee" and held ~= nil
-		if isGun and GunLevels.On() and GunLevels.Loaded() then
-			local _, level, into, need = GunLevels.Get(held.class)
-			xp.bar.Visible = true
-			xp.fill.Size = UDim2.fromScale(need == math.huge and 1 or math.clamp(into / need, 0, 1), 1)
-			xp.level.Text = need == math.huge and "LV MAX" or ("LV " .. level)
-		else
-			xp.bar.Visible = false
-			xp.level.Text = ""
-		end
-		local amount, ago = GunLevels.LastGain()
-		if amount > 0 and ago < 1.8 then
-			xp.gain.Text = ("+%d XP"):format(amount)
-			xp.gain.TextTransparency = ago < 1.2 and 0 or (ago - 1.2) / 0.6
-		else
-			xp.gain.Text = ""
-		end
+	-- The held gun's level: with its name, and as XP comes in.
+	local amount, ago = GunLevels.LastGain()
+	local earned = amount > 0 and math.clamp((1.8 - ago) / 0.6, 0, 1) or 0
+	xp.gain.Text = earned > 0 and ("+%d XP"):format(amount) or ""
+	xp.gain.TextTransparency = 1 - earned
+	xp.gain.TextStrokeTransparency = 1 - 0.4 * earned
+	local lit = levels and math.max(solid, earned) or 0
+	xp.bar.Visible = lit > 0
+	if lit > 0 then
+		xp.fill.Size = UDim2.fromScale(need == math.huge and 1 or math.clamp(into / need, 0, 1), 1)
+		xp.fill.BackgroundTransparency = 1 - lit
+		xp.bar.BackgroundTransparency = 1 - 0.55 * lit
 	end
 
 	updateHotbar()

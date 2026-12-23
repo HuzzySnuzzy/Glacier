@@ -59,6 +59,7 @@ local Interact = {}
 local ItemList = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemList"))
 local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
 local Power = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Power"))
+local LOOK = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages")).Look
 
 -- The tag a plugin puts on anything it wants +use to reach.
 Interact.TAG = "GlacierUse"
@@ -344,13 +345,16 @@ Interact.AddSource("tagged", function(add)
 				verb = Movers.LockFor(object, body and body.Position) == "unlock" and "Unlock" or "Locked"
 			end
 			-- No power: said before it is pressed, not only after.
-			if Power.Blocked(object) then verb = Power.DeniedText(object) end
+			local blocked = Power.Blocked(object)
+			if blocked then verb = Power.DeniedText(object) end
 			add({
 				instance = object,
 				kind = "tagged",
 				command = "+use",
 				verb = verb,
 				label = object:GetAttribute("UseLabel") or object.Name,
+				-- (Said as it is, with no "Press E to" before it.)
+				said = blocked or verb == "Locked",
 			})
 		end
 	end
@@ -469,17 +473,12 @@ local function build()
 	-- BELOW the crosshair, not on it. A label centred on the aim point covers
 	-- the thing it is describing.
 	panel.Position = UDim2.new(0.5, 0, 0.5, 42)
-	panel.Size = UDim2.new(0, 10, 0, 26)
+	panel.Size = UDim2.new(0, 10, 0, 30)
 	panel.AutomaticSize = Enum.AutomaticSize.X
-	panel.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
-	panel.BackgroundTransparency = 0.25
+	panel.BackgroundTransparency = 1
 	panel.BorderSizePixel = 0
 	panel.Visible = false
 	panel.Parent = gui
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 4)
-	corner.Parent = panel
 
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 10)
@@ -491,9 +490,10 @@ local function build()
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.new(0, 0, 1, 0)
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Font = Enum.Font.Code
-	label.TextSize = 15
-	label.TextColor3 = Color3.fromRGB(235, 235, 240)
+	label.Font = LOOK.font
+	label.TextSize = 25
+	label.TextColor3 = LOOK.text
+	label.TextStrokeTransparency = 0.45
 	label.RichText = true
 	label.Text = ""
 	label.Parent = panel
@@ -502,9 +502,9 @@ local function build()
 	bar = Instance.new("Frame")
 	bar.Name = "Hold"
 	bar.AnchorPoint = Vector2.new(0, 1)
-	bar.Position = UDim2.new(0, -10, 1, 0)
+	bar.Position = UDim2.new(0, 0, 1, 3)
 	bar.Size = UDim2.new(0, 0, 0, 3)
-	bar.BackgroundColor3 = Color3.fromRGB(255, 214, 90)
+	bar.BackgroundColor3 = LOOK.key
 	bar.BorderSizePixel = 0
 	bar.Visible = false
 	bar.ZIndex = 2
@@ -562,8 +562,10 @@ function Interact.PromptText(target)
 	if not target then return "" end
 
 	local what = target.label
-	local verb = target.verb or "Use"
-	local phrase = what and (verb .. " " .. what) or verb
+	local verb = tostring(target.verb or "Use")
+	local phrase = escape((what and what ~= "") and (verb .. " " .. tostring(what)) or verb)
+	-- A price at the end of it ("Ammo -- 500"), as Call of Duty has them.
+	phrase = phrase:gsub("%s+%-%-%s+(%d+)$", "  [Cost: %1]")
 
 	-- A tagged thing that takes items says which: in amber, or -- just after
 	-- a refusal -- why, in red.
@@ -594,9 +596,10 @@ function Interact.PromptText(target)
 	if not key then
 		return ("%s -- no key bound"):format(phrase) .. extra
 	end
+	if target.said then return phrase .. extra end
 	local pad = Input.UsingPad and Input.UsingPad() and command == "+use"
-	if command == "+use" and holdTimeFor(target, pad) > 0 then key = "Hold " .. key end
-	return ("[%s] %s"):format(key, phrase) .. extra
+	local how = command == "+use" and holdTimeFor(target, pad) > 0 and "Hold" or "Press"
+	return ('%s <font color="%s">%s</font> to %s'):format(how, LOOK.keyHex, escape(key), phrase:sub(1, 1):lower() .. phrase:sub(2)) .. extra
 end
 
 --=====================================================================
@@ -987,7 +990,7 @@ Config.Command("use_report", {
 
 		local current = Interact.Target()
 		table.insert(lines, ("  target: %s"):format(
-			current and Interact.PromptText(current) or "none"))
+			current and Interact.PromptText(current):gsub("<[^>]->", "") or "none"))
 
 		ctx.reply(table.concat(lines, "\n"))
 	end,

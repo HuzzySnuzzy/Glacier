@@ -106,7 +106,7 @@ Packs tab.
   inside the west wall brings you back out.
 - **The divider:** a concrete wall down the middle, up when the map loads,
   so the two camps cannot see each other and stay quiet. The switch on the
-  stand's parapet (`[E] Lower Arena divider`) drops it and the fight starts;
+  stand's parapet (`Press E to lower Arena divider`) drops it and the fight starts;
   press it again to raise it. Green is up, red is down. Its `Up` attribute
   sets how it starts.
 

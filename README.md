@@ -536,6 +536,25 @@ Player/Outlines), all on each screen only:
 
 Settings > HUD and Settings > Effects have each of them.
 
+## The HUD
+
+After World at War's. Bottom right, the magazine drawn round by round (rifle
+rounds, pistol rounds, shells, a rocket), one gone as each is fired and back
+as you reload; the count, red as it runs low; your grenades; and the gun's
+name, ammo and level for a moment as you take it up. Low, it says so under
+the crosshair: Press R to reload, Low ammo, No ammo. Bottom left, health and
+armour. The hotbar comes up as you switch and goes again (`cl_hotbar_fade 0`
+keeps it up; it stays on a touch screen and with more than five slots).
+Prompts read "Hold F to open the crate  [Cost: 950]".
+
+Its brush strokes, blood, rounds and figures are one picture,
+`assets/hud/hud.png` (`tools/make_hud_texture.py` draws it): upload it and
+put its id in `GlacierModules/HudImages` (`SHEET`). At 0, plain shapes stand
+in. The same module has its font and colours (`Look`), which the Zombies HUD
+uses too. A gun's module can say which round it shows: `hudRound = "shell"`
+(pistol, rifle, shell, big, rocket, rod, knife).
+`tools/art/hud_examples.py` draws the HUD as its code lays it out.
+
 ## Movers, doors and triggers
 
 Tag a part or model `Mover` and it moves on a path -- there and back, on

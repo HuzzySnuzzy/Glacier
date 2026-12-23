@@ -89,7 +89,7 @@ slots, and every source a pack adds. Entropy Station adds its backpack, so
 a keycard in the bag opens the door as well as one in hand. With
 `UseRequiresHeld`, one of them has to be the thing in hand.
 
-- **The prompt says what it takes**, in amber: `[E] Open Door  (needs Keycard)`,
+- **The prompt says what it takes**, in amber: `Press E to open Door  (needs Keycard)`,
   `(uses Battery x2)`.
 - **Short of something**: nothing happens. No cooldown starts, nothing is
   taken, `OnUse` does not run, and the prompt says why in red for a moment

@@ -770,7 +770,7 @@ Define("sv_pickupMax", 40, FCVAR.REPLICATED)        -- oldest is culled past thi
 -- The RANGE is deliberately not here. Reach is sv_pickupRange, which the
 -- server enforces -- a client range of its own would produce prompts for
 -- things the server then refuses, which is a worse failure than no prompt.
-Define("cl_usePrompts", true)      -- show "[E] Pick up ..." on what you are looking at
+Define("cl_usePrompts", true)      -- show "Press E to pick up ..." on what you are looking at
 Define("cl_useSlack", 1.5)         -- studs of aim forgiveness around a thing's own size
 Define("cl_useLos", true)          -- and you must be able to see it
 Define("cl_useRate", 20)           -- scans per second; the label does not need your frame rate
@@ -847,6 +847,7 @@ Define("mp_slots", 4, FCVAR.REPLICATED)
 Define("mp_slots_shown", 0, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
+Define("cl_hotbar_fade", true, FCVAR.CLIENT)         -- ...only as you switch (it stays on touch, and past five slots)
 Define("cl_scoreboard", true, FCVAR.CLIENT)          -- keep the leaderboard docked top right; it always shows while Tab is held
 
 --=====================================================================

@@ -556,14 +556,17 @@ ammoType = "ar",      -- pistol, smg, ar, shotgun, lmg, sniper
   puts the rounds it carries in the player's pool for its class, as far as
   they fit; what does not fit stays with the gun and is spent after the pool.
 - **Reloading** takes from the pool first, then the gun's own. The HUD shows
-  the two together, with the class under the gun's name.
+  the two together, with the class after the gun's name as you take it up.
+  Which round it draws the magazine in goes by the class; `hudRound =
+  "shell"` in the gun's module picks one (pistol, rifle, shell, big, rocket,
+  rod, knife).
 - **A loadout** is the whole kit, rounds included: it empties the pools and
   refills them from the guns it gives. **Dying** loses the pools with the
   guns. Entropy Station keeps them in each player's save.
 - **A gun without `ammoType`** keeps a reserve of its own, as before.
 
 **Ammo boxes:** tag a part or model **AmmoBox** with `AmmoType` (and, if you
-like, `AmmoAmount` and `AmmoRespawn` seconds). It gets an [E] Take prompt;
+like, `AmmoAmount` and `AmmoRespawn` seconds). It gets a "Press E to take" prompt;
 the player takes as much as they can carry, the rest stays in the box, and
 an empty box hides until it respawns -- or, with `AmmoOnce`, is gone for
 good (a box dropped on the floor). Dev_Baseplate has a button by the

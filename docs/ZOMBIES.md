@@ -559,7 +559,13 @@ them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
 | A kill with a melee | 130 |
 | A board put back | 10 (500 a round at most) |
 
-The HUD shows your points bottom right, and everyone else's above yours,
+The HUD counts the rounds as World at War does: marks scratched in blood
+bottom left, five and five more, then figures from eleven. The first comes
+up in the middle of the screen under "Round" and goes down to its corner;
+after that the count goes white and back as a round is survived, and blinks
+as the next begins. Only a special round is announced by name.
+
+It shows your points bottom right in a splash of blood, and everyone else's above yours,
 a row each, every name in its colour (a soldier's tag in Glacier's blue,
 its name in its own colour; red while down, grey while out). Every gain
 bursts off the score it went to -- yours and each teammate's, as in Call

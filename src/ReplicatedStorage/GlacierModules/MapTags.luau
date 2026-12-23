@@ -144,7 +144,7 @@ return {
 		classes = { "BasePart", "Model" },
 		behavior = true,
 		attributes = {
-			{ name = "UseVerb", type = "string", default = "Use", help = "The prompt's verb: [E] Open ..." },
+			{ name = "UseVerb", type = "string", default = "Use", help = "The prompt's verb: Press E to open ..." },
 			{ name = "UseLabel", type = "string", help = "What it is called in the prompt (the name when left out)." },
 			{ name = "UseCooldown", type = "number", help = "Seconds before anyone can use it again (none when left out)." },
 			{ name = "UseEnabled", type = "boolean", help = "false hides the prompt and refuses the use -- a script can switch it (a locked door)." },

@@ -1,8 +1,12 @@
 -- ModuleScript: Zombies/Client -- the Zombies HUD
 --
 -- Shown while the Zombies game mode runs (ReplicatedStorage's ZombiesActive):
---   bottom left   the round, big, and how many are left in it -- above the
---                 engine's health, never over it
+--   bottom left   the round, as World at War counts it: marks scratched in
+--                 blood, five and five, then figures from eleven -- and how
+--                 many are left in it -- above the engine's health, never
+--                 over it. The first comes up in the middle and goes down
+--                 to its corner; after that they blink as a round ends and
+--                 the next begins, and nothing else is said
 --   bottom right  your points (and everyone else's above, each name in its
 --                 colour), every gain bursting off the score it went to --
 --                 yours and each teammate's -- above the ammo
@@ -11,7 +15,7 @@
 --   the lobby     before a game (and after game over): the Lobby module,
 --                 in place of the main menu -- the map, the custom rules,
 --                 who is here; it starts once enough are ready
---   the middle    round starts and ends, the power coming on, being down,
+--   the middle    special rounds, the power coming on, being down,
 --                 game over -- and why a buy was refused, below the crosshair
 --   the egg       a quiet line up top as the map's easter egg moves on,
 --                 souls flying into what collects them, what you carry
@@ -29,14 +33,15 @@ local TweenService      = game:GetService("TweenService")
 
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 
 local Client = {}
 
 local plr = Players.LocalPlayer
 
-local RED = Color3.fromRGB(200, 24, 24)
-local DARK_RED = Color3.fromRGB(110, 8, 8)
-local GOLD = Color3.fromRGB(255, 214, 90)
+local RED = Color3.fromRGB(150, 10, 6)
+local DARK_RED = Color3.fromRGB(60, 2, 2)
+local GOLD = HudImages.Look.key
 local GOOD = Color3.fromRGB(110, 230, 110)
 local BAD = Color3.fromRGB(255, 90, 80)
 -- How far up from the bottom the engine's own HUD reaches (Player/Hud:
@@ -44,7 +49,7 @@ local BAD = Color3.fromRGB(255, 90, 80)
 -- 70 px tall, 20 px up). Everything here sits above it.
 local HUD_CLEAR = 98
 local ROUND_FONT = Enum.Font.Fondamento
-local TEXT_FONT = Enum.Font.GothamBold
+local TEXT_FONT = HudImages.Look.font
 
 local PERK_COLOURS = {
 	ironhide = Color3.fromRGB(200, 40, 40), quickhands = Color3.fromRGB(60, 200, 90),
@@ -78,7 +83,7 @@ end
 local function label(parent, props)
 	local l = make("TextLabel", parent, {
 		BackgroundTransparency = 1, Font = TEXT_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.4, TextStrokeColor3 = Color3.new(0, 0, 0), Text = "",
+		TextStrokeTransparency = 0.55, TextStrokeColor3 = Color3.new(0, 0, 0), Text = "",
 	})
 	for k, v in pairs(props or {}) do l[k] = v end
 	return l
@@ -131,6 +136,7 @@ function Client.Start(ctx)
 
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "ZombiesHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Global,   -- (a smear goes under its label's own letters)
 	})
 	-- THE PARTS BOX, the shield, the grenades, and d-pad up (CraftHud).
 	do
@@ -144,45 +150,70 @@ function Client.Start(ctx)
 		Font = ROUND_FONT, TextSize = 104, TextColor3 = RED, TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeColor3 = DARK_RED, TextStrokeTransparency = 0.2,
 	})
-	-- THE TALLY: rounds one to five as marks scratched in a row, the fifth
-	-- struck through the other four; the number from six on.
+	-- THE TALLY: marks scratched in a row, the fifth struck through the other
+	-- four, and five more beside them; the number from eleven on (painted
+	-- figures, or without the HUD's pictures, letters).
 	local tally = make("Frame", gui, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -HUD_CLEAR), Size = UDim2.fromOffset(260, 110),
 		BackgroundTransparency = 1, Visible = false,
 	})
 	local TILT = { -3, 2, -1.5, 3.5 }
-	local marks = {}
-	for i = 1, 5 do
-		local bar = make("Frame", tally, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = i < 5 and UDim2.new(0, 22 + (i - 1) * 24, 0.5, 4) or UDim2.new(0, 58, 0.5, 4),
-			Size = i < 5 and UDim2.fromOffset(11, 84) or UDim2.fromOffset(11, 124),
-			Rotation = i < 5 and TILT[i] or 62,
-			BackgroundColor3 = RED, BorderSizePixel = 0, Visible = false,
-		})
-		make("UICorner", bar, { CornerRadius = UDim.new(0, 3) })
-		make("UIStroke", bar, { Color = DARK_RED, Thickness = 2, Transparency = 0.2 })
-		marks[i] = bar
+	local marks = {}      -- [1..10] = the mark
+	local figures = {}    -- the number's, up to three
+	local COUNTED = 10
+	local painted = HudImages.Has()
+	for n = 1, COUNTED do
+		local i, x = (n - 1) % 5 + 1, n > 5 and 132 or 0
+		local bar
+		if painted then
+			bar = make("ImageLabel", tally, {
+				AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false,
+				Position = i < 5 and UDim2.new(0, x + 18 + (i - 1) * 25, 0.5, 0) or UDim2.new(0, x + 56, 0.5, 0),
+				Size = i < 5 and UDim2.fromOffset(34, 106) or UDim2.fromOffset(142, 94),
+			})
+			HudImages.Put(bar, "mark" .. i, RED)
+		else
+			bar = make("Frame", tally, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = i < 5 and UDim2.new(0, x + 22 + (i - 1) * 24, 0.5, 4) or UDim2.new(0, x + 58, 0.5, 4),
+				Size = i < 5 and UDim2.fromOffset(11, 84) or UDim2.fromOffset(11, 124),
+				Rotation = i < 5 and TILT[i] or 62,
+				BackgroundColor3 = RED, BorderSizePixel = 0, Visible = false,
+			})
+			make("UICorner", bar, { CornerRadius = UDim.new(0, 3) })
+			make("UIStroke", bar, { Color = DARK_RED, Thickness = 2, Transparency = 0.2 })
+		end
+		marks[n] = bar
 	end
+	for i = 1, painted and 3 or 0 do
+		figures[i] = make("ImageLabel", tally, {
+			Position = UDim2.fromOffset((i - 1) * 50, 0), Size = UDim2.fromOffset(49, 110), BackgroundTransparency = 1, Visible = false,
+		})
+	end
+	-- What is coloured of it: the property that holds its colour.
+	local INK = painted and "ImageColor3" or "BackgroundColor3"
 	local left = label(gui, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 110), Size = UDim2.fromOffset(260, 22),
-		TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(220, 200, 200),
+		TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = HudImages.Look.dim,
 	})
 
 	-- ---- points ----
 	local pointsBox = make("Frame", gui, {
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR), Size = UDim2.fromOffset(190, 44),
-		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR), Size = UDim2.fromOffset(150, 44),
+		BackgroundTransparency = 1,
 	})
-	make("UICorner", pointsBox, { CornerRadius = UDim.new(0, 6) })
-	make("UIStroke", pointsBox, { Color = GOLD, Thickness = 1, Transparency = 0.4 })
+	-- (In a splash of blood, as World at War's.)
+	HudImages.Back(pointsBox, {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 24, 0.5, -4), Size = UDim2.fromOffset(206, 66), ImageTransparency = 0.12,
+	}, HudImages.Look.blood, "blood")
 	local points = label(pointsBox, {
-		Size = UDim2.fromScale(1, 1), TextSize = 30, TextColor3 = GOLD, Text = "0",
+		Size = UDim2.new(1, -4, 1, -8), TextSize = 40, TextColor3 = HudImages.Look.text, Text = "0",
+		TextXAlignment = Enum.TextXAlignment.Right,
 	})
 	-- WHO YOU ARE: one of the four (the mode's Cast), beside your points.
 	local whoAmI = label(pointsBox, {
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -10, 0.5, 0), Size = UDim2.fromOffset(160, 24),
-		TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right,
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -22, 0.5, 0), Size = UDim2.fromOffset(160, 24),
+		TextSize = 24, TextXAlignment = Enum.TextXAlignment.Right,
 	})
 	local function paintWho()
 		local name = plr:GetAttribute("ZombiesCharacter")
@@ -215,12 +246,12 @@ function Client.Start(ctx)
 	-- ---- the middle ----
 	local big = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(0.8, 0, 0, 70),
-		Font = ROUND_FONT, TextSize = 56, TextColor3 = RED, TextStrokeColor3 = DARK_RED,
+		TextSize = 60, TextColor3 = RED, TextStrokeColor3 = Color3.new(0, 0, 0),
 		TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 	local small = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 40), Size = UDim2.new(0.8, 0, 0, 26),
-		TextSize = 20, TextTransparency = 1, TextStrokeTransparency = 1,
+		TextSize = 24, TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 	-- DOWN: how long until you bleed out (or Second Wind has you up).
 	local downBox = make("Frame", gui, {
@@ -228,7 +259,7 @@ function Client.Start(ctx)
 		BackgroundTransparency = 1, Visible = false,
 	})
 	local downText = label(downBox, {
-		Size = UDim2.new(1, 0, 0, 24), TextSize = 20, TextColor3 = BAD, Text = "",
+		Size = UDim2.new(1, 0, 0, 26), TextSize = 24, TextColor3 = BAD, Text = "",
 	})
 	local downTrack = make("Frame", downBox, {
 		Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 8),
@@ -243,14 +274,14 @@ function Client.Start(ctx)
 	local revive = { start = nil, len = 3, left = 0 }
 
 	local refusal = label(gui, {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 60), Size = UDim2.fromOffset(500, 24),
-		TextSize = 18, TextColor3 = BAD, TextTransparency = 1, TextStrokeTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 76), Size = UDim2.fromOffset(500, 24),
+		TextSize = 22, TextColor3 = BAD, TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 
 	-- ---- the easter egg ----
 	local eggLine = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96), Size = UDim2.fromOffset(700, 24),
-		TextSize = 19, TextColor3 = GOLD, TextTransparency = 1, TextStrokeTransparency = 1,
+		TextSize = 23, TextColor3 = GOLD, TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 	local eggToken = 0
 	local function eggSay(text, colour)
@@ -324,10 +355,11 @@ function Client.Start(ctx)
 		local r = running[id]
 		if not r then
 			local l = label(timers, {
-				Size = UDim2.fromOffset(150, 30), TextSize = 18, TextColor3 = POWERUP_COLOURS[id] or GOLD,
-				BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
+				Size = UDim2.fromOffset(150, 30), TextSize = 22, TextColor3 = POWERUP_COLOURS[id] or GOLD,
 			})
-			make("UICorner", l, { CornerRadius = UDim.new(0, 6) })
+			HudImages.Back(l, {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 24, 1, 14),
+			}, Color3.new(0, 0, 0))
 			r = { label = l, name = name }
 			running[id] = r
 		end
@@ -475,7 +507,7 @@ function Client.Start(ctx)
 	-- it fades. The bigger the gain the bigger and brighter (a hundred and up
 	-- glows); a spend drops away in red. `x`: where it starts, from the left
 	-- of `host`.
-	local POP_FONT = Enum.Font.Oswald
+	local POP_FONT = TEXT_FONT
 	local pops = {}
 	local function pop(host, n, x)
 		n = math.floor(tonumber(n) or 0)
@@ -525,21 +557,66 @@ function Client.Start(ctx)
 	local shownRound = -1
 	local roundAnim = 0
 	local function showRound(r)
-		local marked = r >= 1 and r <= 5
-		tally.Visible = marked
-		round.Visible = not marked
+		local marked = r >= 1 and r <= COUNTED
+		tally.Visible = marked or painted
+		round.Visible = not tally.Visible
 		round.Text = (r > 0 and not marked) and tostring(r) or ""
 		for i, bar in ipairs(marks) do bar.Visible = marked and i <= r end
+		local digits = (r > COUNTED) and tostring(r) or ""
+		for i, figure in ipairs(figures) do
+			local d = digits:sub(i, i)
+			figure.Visible = d ~= "" and HudImages.Put(figure, "digit" .. d)
+		end
+	end
+	-- Every part of it, `fn(part, the property its colour is in)`.
+	local function eachMark(fn)
+		fn(round, "TextColor3")
+		for _, bar in ipairs(marks) do fn(bar, INK) end
+		for _, figure in ipairs(figures) do fn(figure, "ImageColor3") end
 	end
 	local function paintRound(colour)
-		round.TextColor3 = colour
-		for _, bar in ipairs(marks) do bar.BackgroundColor3 = colour end
+		eachMark(function(part, ink) part[ink] = colour end)
+	end
+	local function settleRound(seconds, colour)
+		local info = TweenInfo.new(seconds)
+		eachMark(function(part, ink) TweenService:Create(part, info, { [ink] = colour }):Play() end)
 	end
 	-- A SPECIAL ROUND (the mode's Specials): the count in its colour while it
 	-- lasts (ZombiesSpecialColour), red again after.
 	local function roundColour()
 		local c = ReplicatedStorage:GetAttribute("ZombiesSpecialColour")
 		return typeof(c) == "Color3" and c or RED
+	end
+	-- THE FIRST ROUND: "Round" and its mark in the middle of the screen, big,
+	-- then down to their corner.
+	local intro = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.42, -70), Size = UDim2.fromOffset(300, 60),
+		TextSize = 54, TextColor3 = RED, TextStrokeTransparency = 1, TextTransparency = 1, Text = "Round",
+	})
+	local function openRound(colour)
+		local touch = plr:GetAttribute("GlacierTouch") == true
+		local info = TweenInfo.new(1.4)
+		local mark, scale = marks[1], shrink[tally]
+		local size = scale.Scale
+		intro.TextColor3, intro.TextTransparency, intro.TextStrokeTransparency = Color3.new(1, 1, 1), 1, 1
+		-- (One mark is at the left of the tally: its place, not the tally's middle.)
+		tally.AnchorPoint = Vector2.new(0.07, 0.5)
+		tally.Position = UDim2.new(0.5, 0, 0.42, 0)
+		scale.Scale = size * 1.35
+		mark[INK] = Color3.new(1, 1, 1)
+		TweenService:Create(intro, TweenInfo.new(0.7), { TextTransparency = 0, TextStrokeTransparency = 0.6 }):Play()
+		TweenService:Create(intro, info, { TextColor3 = colour }):Play()
+		TweenService:Create(mark, info, { [INK] = colour }):Play()
+		task.wait(2.6)
+		TweenService:Create(intro, TweenInfo.new(0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.wait(0.5)
+		-- Down to where relayout keeps it.
+		local home = touch and UDim2.fromOffset(14, 140 + 55 * size) or UDim2.new(0, 24, 1, -HUD_CLEAR - 55 * size)
+		local go = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+		TweenService:Create(tally, go, { Position = home + UDim2.fromOffset(0.07 * 260 * size, 0) }):Play()
+		TweenService:Create(scale, go, { Scale = size }):Play()
+		task.wait(1.15)
+		relayout()
 	end
 	-- A NEW ROUND: the count blinks white a few times, then settles back to
 	-- red. (Coming in mid-game, it is simply there.)
@@ -551,8 +628,12 @@ function Client.Start(ctx)
 			paintRound(roundColour())
 			return
 		end
+		if r == 1 then
+			task.spawn(openRound, roundColour())
+			return
+		end
 		paintRound(Color3.new(1, 1, 1))
-		local holder = (r <= 5) and tally or round
+		local holder = tally.Visible and tally or round
 		task.spawn(function()
 			for _ = 1, 3 do
 				holder.Visible = false
@@ -562,17 +643,27 @@ function Client.Start(ctx)
 				task.wait(0.2)
 				if roundAnim ~= mine then return end
 			end
-			local info = TweenInfo.new(1.6)
-			local settle = roundColour()
-			TweenService:Create(round, info, { TextColor3 = settle }):Play()
-			for _, bar in ipairs(marks) do TweenService:Create(bar, info, { BackgroundColor3 = settle }):Play() end
+			settleRound(1.6, roundColour())
+		end)
+	end
+	-- A ROUND SURVIVED: the count goes white and back, three slow beats, till
+	-- the next one starts.
+	local function restRound()
+		roundAnim += 1
+		local mine = roundAnim
+		task.spawn(function()
+			for _ = 1, 3 do
+				settleRound(0.7, Color3.new(1, 1, 1))
+				task.wait(0.8)
+				if roundAnim ~= mine then return end
+				settleRound(0.7, roundColour())
+				task.wait(0.8)
+				if roundAnim ~= mine then return end
+			end
 		end)
 	end
 	ReplicatedStorage:GetAttributeChangedSignal("ZombiesSpecialColour"):Connect(function()
-		local info = TweenInfo.new(1.2)
-		local to = roundColour()
-		TweenService:Create(round, info, { TextColor3 = to }):Play()
-		for _, bar in ipairs(marks) do TweenService:Create(bar, info, { BackgroundColor3 = to }):Play() end
+		settleRound(1.2, roundColour())
 	end)
 	-- ...and the world goes cold (ZombiesSpecialTint): a tint over the picture,
 	-- strong as the round starts, settling to a chill while it lasts, gone after.
@@ -681,17 +772,16 @@ function Client.Start(ctx)
 		local frame = make("Frame", others, { Size = UDim2.fromOffset(ROW_W, 22), BackgroundTransparency = 1, Name = key })
 		r = {
 			frame = frame,
-			bar = make("Frame", frame, {
-				AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(3, 18),
-				BorderSizePixel = 0,
-			}),
+			bar = HudImages.Back(frame, {
+				AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 14, 0.5, 0), Size = UDim2.fromOffset(110, 32), ImageTransparency = 0.45,
+			}, HudImages.Look.blood, "blood"),
 			pts = label(frame, {
 				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, PTS_W, 1, 0),
-				TextSize = 17, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromRGB(240, 230, 200),
+				TextSize = 22, TextXAlignment = Enum.TextXAlignment.Right,
 			}),
 			name = label(frame, {
 				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8 - PTS_W - GAP, 0, 0),
-				Size = UDim2.new(0, ROW_W - PTS_W - GAP - 12, 1, 0), TextSize = 16, RichText = true,
+				Size = UDim2.new(0, ROW_W - PTS_W - GAP - 12, 1, 0), TextSize = 19, RichText = true,
 				TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
 		}
@@ -703,10 +793,8 @@ function Client.Start(ctx)
 		r.frame.LayoutOrder = order
 		r.name.Text = nameRich .. (down and '  <font color="#ff5a50">DOWN</font>' or "")
 		r.name.TextColor3 = down and BAD or (out and Color3.fromRGB(140, 130, 120) or colour)
-		r.bar.BackgroundColor3 = down and BAD or colour
-		r.bar.BackgroundTransparency = out and 0.7 or 0
 		r.pts.Text = tostring(n)
-		r.pts.TextColor3 = out and Color3.fromRGB(140, 130, 120) or Color3.fromRGB(240, 230, 200)
+		r.pts.TextColor3 = out and Color3.fromRGB(140, 130, 120) or colour
 		-- A gain or a spend since it was last drawn: off the left of its name.
 		if r.n ~= nil and n ~= r.n then
 			local x = ROW_W - 8 - PTS_W - GAP - math.min(r.name.TextBounds.X, ROW_W - PTS_W - GAP - 12) - 6
@@ -733,7 +821,7 @@ function Client.Start(ctx)
 					local rich = esc(p.DisplayName)
 					if type(who) == "string" and who ~= "" then
 						if typeof(whoColour) == "Color3" then colour = whoColour end
-						rich = ('%s <font size="13" color="#bdb5a5">%s</font>'):format(esc(who), esc(p.DisplayName))
+						rich = ('%s <font size="16" color="#bdb5a5">%s</font>'):format(esc(who), esc(p.DisplayName))
 					end
 					setRow(key, order, rich, colour, n, p:GetAttribute("Downed") == true, false)
 				end
@@ -790,7 +878,7 @@ function Client.Start(ctx)
 		table.sort(shown, function(x, y) return x.LayoutOrder < y.LayoutOrder end)
 		while #shown >= 3 do table.remove(shown, 1):Destroy() end
 		local line = label(subs, {
-			AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), TextSize = 19,
+			AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), TextSize = 22,
 			RichText = true, TextWrapped = true, LayoutOrder = subOrder,
 			BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
 			Text = ('<font color="#%s"><b>%s:</b></font> %s'):format(
@@ -893,7 +981,7 @@ function Client.Start(ctx)
 		bb.MaxDistance = 160
 		bb.ResetOnSpawn = false
 		local l = label(bb, {
-			Size = UDim2.fromScale(1, 1), TextSize = 17, Font = TEXT_FONT,
+			Size = UDim2.fromScale(1, 1), TextSize = 21, Font = TEXT_FONT,
 			TextStrokeTransparency = 0.35,
 		})
 		l.RichText = true
@@ -1038,12 +1126,10 @@ function Client.Start(ctx)
 				-- A special round says what it is (b: its name), in its colour.
 				if b then
 					announce(tostring(b), ("Round %d"):format(tonumber(a) or 0), roundColour())
-				else
-					announce(("Round %d"):format(tonumber(a) or 0), "They're coming")
 				end
 				cue(CUE.round)
 			elseif what == "roundover" then
-				announce(("Round %d survived"):format(tonumber(a) or 0), "Get ready", GOOD)
+				restRound()
 				cue(CUE.roundover)
 			elseif what == "power" then
 				announce("The power is on", a and ("thrown by " .. tostring(a)) or nil, GOLD)
