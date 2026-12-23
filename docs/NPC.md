@@ -172,7 +172,7 @@ them.
 catalog; **Face picture** takes any image you have uploaded, clear where the
 skin should show. **Glowing eyes** lights its eyes in a colour (a palette to
 click), and they shine in the dark, where a picture can't. They go out when
-it dies. In code: `look = { picture = { 123 }, eyes = { "#ff7a14" } }`. The
+it dies. In code: `look = { picture = { 123 }, eyes = { "#ff961e" } }`. The
 glow sits where the eyes of the zombies' faces are (`NPCLook.EYES`: 0.145 of
 the picture out from its middle, 0.10 up), so draw yours there.
 
@@ -180,6 +180,10 @@ Those faces are `assets/faces` (`tools/make_face_textures.py` draws them;
 `--examples DIR` shows them on a head by day and in the dark). Upload them
 and paste their ids into `GlacierModules/FaceImages`. At 0 the face is the
 usual one; the eyes glow all the same.
+
+**Keep blood and wounds out of a face you upload.** Roblox checks every
+picture and takes gore down, with a warning on your account. The script
+refuses to write one with red in it anywhere but the glow of the eyes.
 
 **How it looks in game.** The look is put on the way a player's avatar is,
 as a HumanoidDescription applied on the server (`ReplicatedStorage.GlacierModules.NPCLook`),

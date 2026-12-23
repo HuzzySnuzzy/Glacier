@@ -16,7 +16,7 @@ return {
 	puff        = 0,   -- puff.png         gun smoke billowing (barrels, rockets, blasts)
 	haze        = 0,   -- haze.png         four drifts of dust hanging in the air (big guns)
 	burst       = 0,   -- burst.png        dust kicked off a surface
-	blood       = 0,   -- blood.png        a spray of blood
+	blood       = 0,   -- blood.png        a spray of blood (grey: coloured in game). Can stay 0: a puff of mist stands in
 	splash      = 0,   -- splash.png       a round going into water
 	arcs        = 0,   -- arcs.png         crackling electricity (upgraded and charge guns)
 

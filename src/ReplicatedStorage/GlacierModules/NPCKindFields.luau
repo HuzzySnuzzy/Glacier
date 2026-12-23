@@ -65,7 +65,7 @@ return {
 		{ attr = "FacePicture", type = "ids", look = "picture", group = "Look", label = "Face picture",
 			help = "A picture of your own as its face (an uploaded image's id), over the one above; several: one each. The zombies' are in assets/faces, their ids in GlacierModules.FaceImages." },
 		{ attr = "EyeColor", type = "colors", look = "eyes", group = "Look", label = "Glowing eyes",
-			swatches = { "#ff7a14", "#ffc21a", "#ff2a1a", "#46ff5a", "#3aa0ff", "#b45cff", "#ffffff" }, start = "#ff7a14",
+			swatches = { "#ff961e", "#ffc21a", "#ff2a1a", "#46ff5a", "#3aa0ff", "#b45cff", "#ffffff" }, start = "#ff961e",
 			help = "Its eyes glow this colour, in the dark too, until it dies; several, `;` between: one each. Empty: they don't." },
 		{ attr = "Hair", type = "ids", look = "hair", group = "Look", label = "Hair",
 			help = "Hair accessory ids; several: one each." },

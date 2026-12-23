@@ -144,7 +144,7 @@ do
 	end
 	check(read("src/ServerScriptService/Glacier1/Player/Ragdoll.luau"):find('"GlacierEyes"', 1, true), "a corpse's eyes are out")
 	check(read("src/ServerScriptService/Glacier1/NPCServer.server.luau"):find("NPCLook.EyesOut(model)", 1, true), "and the body's, killed")
-	for _, f in ipairs({ "zombieface", "zombieface_ice" }) do
+	for _, f in ipairs({ "zombieface2", "zombieface2_ice" }) do
 		local png = io.open(root .. "/assets/faces/" .. f .. ".png", "rb")
 		check(png ~= nil, f .. ".png is there")
 		if png then png:close() end

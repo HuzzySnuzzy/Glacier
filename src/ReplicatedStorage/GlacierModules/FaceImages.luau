@@ -6,12 +6,13 @@
 -- skin colour.
 --
 -- The PNGs are in the repo, in assets/faces (tools/make_face_textures.py
--- draws them). Upload them in Studio -- View > Asset Manager > Bulk Import,
+-- draws them; no blood, no wounds, nothing red: Roblox takes such pictures
+-- down). Upload them in Studio -- View > Asset Manager > Bulk Import,
 -- then right-click each > Copy Asset ID -- and paste the ids here. One left
 -- at 0 is not put on: the face is the usual one. (The glow of the eyes needs
 -- no picture of these: NPCLook.Eyes.)
 
 return {
-	zombie     = 0,   -- zombieface.png      rotting, its eyes burning orange
-	zombie_ice = 0,   -- zombieface_ice.png  the ice zombie's: frozen, its eyes blue
+	zombie     = 0,   -- zombieface2.png      long dead, its eyes burning amber
+	zombie_ice = 0,   -- zombieface2_ice.png  the ice zombie's: frozen, its eyes blue
 }

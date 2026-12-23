@@ -1,7 +1,7 @@
 """Draws the zombies' faces into assets/faces/:
 
-    zombieface.png      512   rotting, its eyes burning orange
-    zombieface_ice.png  512   the ice zombie's: frozen, its eyes blue
+    zombieface2.png      512   long dead, its eyes burning amber
+    zombieface2_ice.png  512   the ice zombie's: frozen, its eyes blue
 
     python3 tools/make_face_textures.py [--examples DIR]
 
@@ -10,6 +10,11 @@ colour. Upload them (Studio: View > Asset Manager > Bulk Import) and paste each
 id into src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Faces.luau. Needs
 numpy and Pillow. --examples also draws them on a head, by day and in the dark
 (a drawing, not the game).
+
+NO GORE. Roblox looks over every picture uploaded and takes down blood and
+wounds (it did the first of these). So these are shadow, bone and teeth: no
+blood, no cuts, no torn flesh, nothing red -- which `clean` holds them to.
+Keep your own the same.
 
 EYES, where the eyes are, is also in GlacierModules/NPCLook, whose glow lies
 over them: change both (tools/test_npc_look.lua checks).
@@ -27,16 +32,14 @@ N = 1024                  # drawn at, then halved
 SIZE = 512
 
 LOOKS = {
-    "zombieface": {
-        "seed": 7, "deep": (17, 9, 8), "bruise": (74, 26, 34), "shade": (38, 32, 20), "vein": (62, 34, 58),
-        "flesh": (122, 24, 20), "gum": (104, 34, 32), "tooth": (196, 178, 128), "rot": (92, 66, 32),
-        "blood": (96, 6, 6), "wet": (186, 40, 30), "crack": None,
-        "eye": [(196, 44, 4), (255, 118, 8), (255, 196, 58), (255, 250, 214)], "cast": (255, 98, 12),
+    "zombieface2": {
+        "seed": 7, "deep": (15, 17, 14), "bruise": (42, 48, 36), "shade": (36, 42, 28), "vein": (44, 58, 48),
+        "tooth": (206, 200, 168), "rot": (112, 112, 78), "crack": None,
+        "eye": [(214, 118, 10), (255, 164, 24), (255, 216, 96), (255, 252, 226)], "cast": (232, 150, 30),
     },
-    "zombieface_ice": {
+    "zombieface2_ice": {
         "seed": 11, "deep": (8, 18, 34), "bruise": (34, 62, 104), "shade": (40, 78, 118), "vein": (70, 128, 178),
-        "flesh": (58, 104, 150), "gum": (64, 100, 140), "tooth": (214, 234, 246), "rot": (120, 160, 190),
-        "blood": (70, 126, 176), "wet": (206, 238, 255), "crack": (226, 246, 255),
+        "tooth": (214, 234, 246), "rot": (120, 160, 190), "crack": (226, 246, 255),
         "eye": [(10, 72, 200), (40, 150, 255), (130, 218, 255), (240, 252, 255)], "cast": (60, 160, 255),
     },
 }
@@ -212,56 +215,35 @@ def draw(look):
                ([(0.34, 0.175), (0.44, 0.158), (0.53, 0.17), (0.65, 0.153)], 0.007)]
     f.over(L["deep"], f.torn(f.strokes(creases, 0.0022), 0.004) * 0.72)
 
-    # THE NOSE, rotted to its hole.
-    hole = [(0.5, 0.478), (0.524, 0.525), (0.549, 0.571), (0.53, 0.594), (0.505, 0.573), (0.477, 0.596), (0.452, 0.573), (0.478, 0.523)]
-    f.over(L["bruise"], f.shape([(0.5 + (x - 0.5) * 1.5, 0.542 + (y - 0.542) * 1.35) for x, y in hole], blur=0.012, ragged=0.008) * 0.9)
-    f.over(L["flesh"], f.shape([(0.5 + (x - 0.5) * 1.2, 0.542 + (y - 0.542) * 1.14) for x, y in hole], blur=0.004, ragged=0.006) * 0.9)
-    f.over(L["deep"], f.shape(hole, blur=0.003, ragged=0.005))
+    # THE NOSE: sunken, only its shadow and two nostrils.
+    for side in (-1, 1):
+        f.over(L["shade"], f.strokes([([(0.5 + side * 0.022, 0.43), (0.5 + side * 0.030, 0.50), (0.5 + side * 0.058, 0.558), (0.5 + side * 0.040, 0.588)], 0.016)], 0.006) * 0.8)
+        f.over(L["deep"], 1 - step(0.6, 1.15, f.round(0.5 + side * 0.026, 0.583, 0.019, 0.0105, side * 0.45)))
+    f.over(L["shade"], np.exp(-(f.round(0.5, 0.612, 0.05, 0.016) ** 2) * 1.5) * 0.6)
 
-    # THE MOUTH, torn up one cheek: what it bleeds first, then the hole of it.
-    mouth = [(0.285, 0.70), (0.36, 0.683), (0.44, 0.69), (0.5, 0.679), (0.57, 0.688), (0.66, 0.672), (0.735, 0.626), (0.772, 0.606),
-             (0.757, 0.655), (0.712, 0.737), (0.655, 0.805), (0.575, 0.842), (0.49, 0.85), (0.405, 0.832), (0.333, 0.775)]
-    grow = lambda k: [(0.52 + (x - 0.52) * k, 0.745 + (y - 0.745) * (k + (k - 1) * 0.9)) for x, y in mouth]
-    f.over(L["bruise"], f.shape(grow(1.17), blur=0.018, ragged=0.012) * 0.9)
-    f.over(L["blood"], f.shape(grow(1.1), blur=0.007, ragged=0.016) * 0.95)
-    f.over(L["flesh"], f.shape(grow(1.04), blur=0.003, ragged=0.008))
-    inside = f.shape(mouth, blur=0.002, ragged=0.006)
+    # THE CHEEKS, drawn: a crease from the nose round each corner of the mouth.
+    folds = []
+    for side in (-1, 1):
+        folds.append(([(0.5 + side * 0.085, 0.575), (0.5 + side * 0.165, 0.635), (0.5 + side * 0.232, 0.715), (0.5 + side * 0.238, 0.80)], 0.013))
+        folds.append(([(0.5 + side * 0.285, 0.60), (0.5 + side * 0.305, 0.68), (0.5 + side * 0.288, 0.755)], 0.009))
+    f.over(L["shade"], f.strokes([(p, w * 2.2) for p, w in folds], 0.007) * 0.6)
+    f.over(L["deep"], f.strokes(folds, 0.0022) * 0.75)
+
+    # THE MOUTH: a snarl, the lips dried back off the teeth.
+    mouth = [(0.292, 0.792), (0.325, 0.735), (0.395, 0.694), (0.455, 0.690), (0.5, 0.698), (0.55, 0.686), (0.615, 0.690), (0.682, 0.728), (0.712, 0.780),
+             (0.690, 0.832), (0.61, 0.838), (0.5, 0.832), (0.395, 0.843), (0.315, 0.840)]
+    grow = lambda k: [(0.5 + (x - 0.5) * k, 0.768 + (y - 0.768) * (k + (k - 1) * 1.1)) for x, y in mouth]
+    f.over(L["shade"], f.shape(grow(1.17), blur=0.02) * 0.85)
+    f.over(L["bruise"], f.shape(grow(1.07), blur=0.008, ragged=0.004) * 0.9)
+    inside = f.shape(mouth, blur=0.002, ragged=0.003)
     f.over(L["deep"], inside)
     keep = f.rgb.copy(), f.a.copy()
-    f.over(L["gum"], f.shape([(0.29, 0.698), (0.5, 0.676), (0.7, 0.655), (0.76, 0.612), (0.725, 0.683), (0.6, 0.715), (0.45, 0.718), (0.33, 0.72)], blur=0.005))
-    f.over(L["gum"], f.shape([(0.34, 0.775), (0.42, 0.815), (0.5, 0.826), (0.6, 0.815), (0.68, 0.765), (0.65, 0.81), (0.5, 0.86), (0.38, 0.83)], blur=0.005))
-    teeth(f, [(0.318, 0.703), (0.42, 0.705), (0.52, 0.702), (0.63, 0.69), (0.752, 0.632)], 1, 11, 0.068, L, (3,))
-    teeth(f, [(0.352, 0.79), (0.43, 0.827), (0.51, 0.835), (0.6, 0.82), (0.69, 0.752)], -1, 9, 0.05, L, (5,))
-    # (The teeth stay in the mouth; strings of what's in there across it.)
-    k = np.clip(inside * 1.4 - 0.2, 0, 1)
+    teeth(f, [(0.302, 0.772), (0.355, 0.716), (0.43, 0.698), (0.5, 0.703), (0.575, 0.696), (0.65, 0.716), (0.702, 0.764)], 1, 11, 0.078, L, (3,))
+    teeth(f, [(0.312, 0.832), (0.39, 0.834), (0.5, 0.824), (0.61, 0.830), (0.694, 0.824)], -1, 10, 0.05, L, (6,))
+    k = np.clip(inside * 1.4 - 0.2, 0, 1)                           # (the teeth stay in the mouth)
     f.rgb, f.a = f.rgb * k[..., None] + keep[0] * (1 - k[..., None]), f.a * k + keep[1] * (1 - k)
-    strings = [([(0.43, 0.725), (0.437, 0.77), (0.433, 0.82)], 0.0055), ([(0.622, 0.71), (0.617, 0.76), (0.628, 0.80)], 0.005),
-               ([(0.70, 0.665), (0.697, 0.70), (0.703, 0.735)], 0.007), ([(0.724, 0.65), (0.722, 0.675), (0.73, 0.70)], 0.006)]
-    f.over(L["flesh"], f.strokes(strings) * 0.95)
-
-    # BLOOD (its ice): runs from the lip and the tear, spatter round them.
-    runs = []
-    for x, y, long, w in [(0.375, 0.815, 0.10, 0.015), (0.43, 0.842, 0.055, 0.011), (0.505, 0.85, 0.115, 0.019), (0.57, 0.845, 0.05, 0.010),
-                          (0.635, 0.822, 0.09, 0.014), (0.70, 0.765, 0.075, 0.012), (0.315, 0.745, 0.06, 0.010), (0.752, 0.665, 0.07, 0.010)]:
-        runs.append(([(x, y - 0.012), (x + rng.uniform(-0.006, 0.006), y + long * 0.5), (x + rng.uniform(-0.008, 0.008), y + long)], w))
-    run = f.strokes(runs, 0.0014)
-    for (_, _), (x, y), w in [(p[0], p[-1], w) for p, w in runs]:
-        run = np.maximum(run, 1 - step(0.7, 1.05, f.round(x, y, w * 0.62, w * 0.8)))
-    drops = np.zeros((N, N))
-    for _ in range(46):
-        t, d = rng.uniform(0, 2 * math.pi), rng.uniform(0.9, 1.75)
-        x, y, r = 0.52 + math.cos(t) * 0.24 * d, 0.75 + math.sin(t) * 0.12 * d, rng.uniform(0.0014, 0.0065) * (2 - d) + 0.001
-        drops = np.maximum(drops, 1 - step(0.7, 1.1, f.round(x, y, r, r * rng.uniform(1, 1.7))))
-    f.over(L["blood"], np.maximum(run, drops * 0.9) * (1 - step(0.93, 0.99, f.y)))
-    shine = f.strokes([([(px - w * 0.2, py + 0.006) for px, py in p], w * 0.24) for p, w in runs], 0.001)
-    f.over(L["wet"], shine * 0.6 * (1 - step(0.92, 0.98, f.y)))
-
-    # A GASH over one eye.
-    gash = [(0.255, 0.205), (0.29, 0.232), (0.325, 0.272), (0.345, 0.318), (0.318, 0.30), (0.28, 0.262), (0.25, 0.225)]
-    f.over(L["bruise"], f.shape([(0.298 + (x - 0.298) * 1.6, 0.262 + (y - 0.262) * 1.25) for x, y in gash], blur=0.011) * 0.85)
-    f.over(L["flesh"], f.shape(gash, blur=0.0025, ragged=0.006))
-    f.over(L["deep"], f.strokes([([(0.262, 0.215), (0.295, 0.247), (0.322, 0.283), (0.338, 0.31)], 0.012)], 0.002))
-    f.over(L["wet"], f.strokes([([(0.27, 0.213), (0.303, 0.243), (0.33, 0.28)], 0.0035)], 0.001) * 0.55)
+    # The chin's shadow under it.
+    f.over(L["shade"], f.strokes([([(0.40, 0.905), (0.45, 0.888), (0.5, 0.884), (0.55, 0.888), (0.60, 0.905)], 0.020)], 0.007) * 0.7)
 
     # FROZEN: cracks through all of it.
     if L["crack"]:
@@ -295,7 +277,19 @@ def draw(look):
     small = np.dstack([np.asarray(Image.fromarray(pre[..., i].astype(np.float32)).resize((SIZE, SIZE), Image.LANCZOS)) for i in range(4)])
     sa = np.clip(small[..., 3:4] / 255, 0, 1)
     out = np.where(sa > 0.004, small[..., :3] / np.maximum(sa, 0.004), under)
-    return Image.fromarray(np.dstack([np.clip(out, 0, 255), sa * 255]).round().astype(np.uint8), "RGBA")
+    return clean(np.dstack([np.clip(out, 0, 255), sa * 255]).round().astype(np.uint8))
+
+
+def clean(px):
+    """As it is, if nothing in it could be blood: red over green and blue
+    both, anywhere but in the glow of the eyes."""
+    y, x = np.meshgrid((np.arange(SIZE) + 0.5) / SIZE, (np.arange(SIZE) + 0.5) / SIZE, indexing="ij")
+    eyes = np.minimum(np.hypot(x - 0.5 - EYES[0], y - 0.5 + EYES[1]), np.hypot(x - 0.5 + EYES[0], y - 0.5 + EYES[1])) < 0.14
+    c = px.astype(int)
+    red = (c[..., 3] > 12) & (c[..., 0] > 48) & (c[..., 0] > c[..., 1] * 1.35) & (c[..., 0] > c[..., 2] * 1.35) & ~eyes
+    if red.any():
+        raise SystemExit(f"{red.sum()} red pixels: Roblox would take it for blood")
+    return Image.fromarray(px, "RGBA")
 
 
 # ---------------------------------------------------------------------------
@@ -337,7 +331,7 @@ def on_head(face, skin, light, glow, turn=0.0, px=460):
 def examples(where, faces):
     os.makedirs(where, exist_ok=True)
     day, dusk = (0.42, 0.72, (92, 98, 104)), (0.035, 0.05, (6, 7, 9))
-    rows = [("zombieface", [(127, 140, 110), (107, 142, 78), (79, 107, 58)], (255, 120, 20)), ("zombieface_ice", [(176, 216, 240)], (50, 150, 255))]
+    rows = [("zombieface2", [(127, 140, 110), (107, 142, 78), (79, 107, 58)], (255, 154, 30)), ("zombieface2_ice", [(176, 216, 240)], (50, 150, 255))]
     cells = []
     for name, skins, glow in rows:
         for i, skin in enumerate(skins):

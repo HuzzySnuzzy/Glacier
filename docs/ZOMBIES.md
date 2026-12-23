@@ -227,7 +227,7 @@ players).
   for (Weapon balance, below); 0.5 halves it (75 on round 1, 125 on round 2). Each
   number is a setting (below), with an optional cap. A zombie's legs and arms take full
   damage, as in Call of Duty (CS's legs take 0.75); a headshot is still 4x.
-- **Their faces** are rotten, and their **eyes glow** orange, in the dark
+- **Their faces** are long dead, and their **eyes glow** amber, in the dark
   too (an ice zombie's blue), until they die. The pictures are
   `assets/faces`, their ids in `GlacierModules/FaceImages` (docs/NPC.md, A
   face of your own).

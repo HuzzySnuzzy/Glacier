@@ -1230,7 +1230,7 @@ local function defineKinds()
 				pants = { 81137689855035 },
 				skin = { "#7f8c6e", "#6b8e4e", "#8a9a7b", "#4f6b3a" },
 				picture = { Faces.zombie },
-				eyes = { "#ff7a14" },
+				eyes = { "#ff961e" },
 			},
 			faction = "zombie",
 			hunts = { "human" },
