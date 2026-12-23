@@ -31,8 +31,8 @@ return {
 	maxPlayerSpeed = 13.64,
 	isAuto = true,
 	fireRate = 800,
-	-- A long burst heats the barrel to a glow (Player/BarrelHeat): parts of
-	-- the model named "Barrel", or with a BarrelGlow attribute set true.
+	-- A long burst heats the barrel to a glow (Player/BarrelHeat). Every gun
+	-- does unless it says false; a name here keeps it to the parts called that.
 	barrelGlow = true,
 	magSize = 150,
 	-- Which pool of rounds it reloads from: every gun of this class shares

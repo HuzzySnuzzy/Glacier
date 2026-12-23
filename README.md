@@ -528,8 +528,8 @@ Player/Outlines), all on each screen only:
   are its own). `cl_gore 0` shows none of it. NPCs only, unless
   `sv_gore_players`. Corpses, NPCs and dropped things are never a ceiling
   to the camera, nor in a third-person camera's way.
-- **Hot guns**: smoke from the muzzle after a long burst; a gun with
-  `barrelGlow` (the Negev) glows red to orange (docs/BULLETS.md, Barrel heat).
+- **Hot guns**: smoke from the muzzle after a long burst, and the barrel
+  glows, fading back from the muzzle (docs/BULLETS.md, Barrel heat).
 - **Outlines**: what your use key would use is outlined, turning gold as
   you hold it; teammates are outlined through walls in co-op or on your
   team (`cl_outline_use`, `cl_outline_team`).

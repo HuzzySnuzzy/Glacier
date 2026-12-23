@@ -897,7 +897,7 @@ Define("cl_blood_time", 90, FCVAR.CLIENT)        -- seconds blood stays before i
 Define("cl_blood_max", 60, FCVAR.CLIENT)         -- the most splashes and pools at once; the oldest go first
 Define("cl_barrel_smoke_trail", true, FCVAR.CLIENT)   -- barrel smoke as a rising ribbon off the muzzle; 0: puffs of particles
 Define("cl_barrel_smoke", true, FCVAR.CLIENT)    -- smoke from a gun's muzzle after sustained fire
-Define("cl_barrel_glow", true, FCVAR.CLIENT)     -- a hot barrel glows (weapons with barrelGlow)
+Define("cl_barrel_glow", true, FCVAR.CLIENT)     -- a hot barrel glows (Player/BarrelGlow; a weapon's barrelGlow = false: not its)
 Define("cl_outline_use", true, FCVAR.CLIENT)     -- an outline on what your use key would use
 Define("cl_outline_team", true, FCVAR.CLIENT)    -- teammates outlined through walls, in co-op or on your team
 

@@ -1683,7 +1683,7 @@ slider("cl_blood_time", "Blood stays", "Seconds before blood fades.", 10, 300, 1
 slider("cl_blood_max", "Most blood at once", "Past this many splashes and pools, the oldest goes first.", 10, 200, 10, int, { needs = "cl_gore", keywords = "gore" })
 toggle("cl_barrel_smoke", "Barrel smoke", "Smoke trails from a gun's muzzle after a long burst.", { keywords = "heat smoke gun" })
 toggle("cl_barrel_smoke_trail", "Smoke as a trail", "On: a ribbon of smoke curls up off the barrel and is left hanging where the gun moved. Off: puffs curl up from it instead.", { keywords = "heat smoke gun trail particles" })
-toggle("cl_barrel_glow", "Hot barrels glow", "Guns made to (an LMG) glow red to orange through a long burst.", { keywords = "heat glow gun overheat" })
+toggle("cl_barrel_glow", "Hot barrels glow", "A gun fired long enough glows at the barrel, red to orange, and fades back as it cools.", { keywords = "heat glow gun overheat" })
 section("Flashlight")
 toggle("cl_flashlight_shadows", "Flashlight shadows", "Your flashlight's beam casts shadows. Off is cheaper on slow machines.", { keywords = "torch light shadow" })
 toggle("cl_flashlight_others", "Others' flashlights", "Other players' flashlights light the world.", { keywords = "torch light" })

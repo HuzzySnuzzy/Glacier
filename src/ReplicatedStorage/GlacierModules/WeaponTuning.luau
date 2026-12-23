@@ -243,8 +243,10 @@ WeaponTuning.SCHEMA = {
 	{ path = "tracer.chance", group = "Bullet flight", label = "Tracers", kind = "number", min = 0, max = 1, step = 0.05,
 		floor = 0, ceil = 1, default = 1, text = "share of rounds that glow" },
 	-- Player/BarrelHeat: drawn on each screen, never sent anywhere.
-	{ path = "barrelGlow", group = "Barrel heat", label = "Barrel glows", kind = "bool", default = false,
-		text = "parts named Barrel glow red to orange through a long burst" },
+	{ path = "barrelGlow", group = "Barrel heat", label = "Barrel glows", kind = "bool", default = true,
+		text = "it glows from the muzzle back through a long burst" },
+	{ path = "heat.glowRate", group = "Barrel heat", label = "Glows sooner", kind = "number", min = 0, max = 1, step = 0.02,
+		floor = 0, ceil = 1, default = 0.2, text = "share of a shot's heat that goes to the glow" },
 	{ path = "heat.perShot", group = "Barrel heat", label = "Heat a shot", kind = "number", min = 0, max = 0.5, step = 0.01,
 		floor = 0, ceil = 1, default = 0.06, text = "smoke shows past 0.25 once you stop" },
 	{ path = "heat.cool", group = "Barrel heat", label = "Cools", kind = "number", min = 0.01, max = 2, step = 0.01,

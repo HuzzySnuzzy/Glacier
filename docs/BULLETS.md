@@ -738,20 +738,28 @@ and rises: points let go at the muzzle float up on their own (lift, drag, a
 slow sway) and thin as they age, joined by beams, so the ribbon curls up off
 the barrel and is left hanging where the gun moved. Longer and thicker the
 hotter the gun got, and on game time (`host_timescale`). `cl_barrel_smoke_trail
-0` puffs particles up from it instead. A gun made to glows dull red to orange
-through a long burst, and cools back (`cl_barrel_glow`):
+0` puffs particles up from it instead. And its barrel glows (`cl_barrel_glow`,
+`Player/BarrelGlow`): brightest at the muzzle, fading back along the gun from
+nearly white through orange and red to its own colour, further back the hotter
+it is. Any gun does, fired enough: an LMG in one belt, a rifle in two or three
+magazines, a pistol hardly.
 
 ```lua
-barrelGlow = true,            -- parts named "Barrel" (any case)
-barrelGlow = "Shroud",        -- parts with this name; or a list of names
+barrelGlow = false,           -- never
+barrelGlow = "Shroud",        -- only the parts with this name; or a list of names
 heat = { perShot = 0.06, cool = 0.22, glowRate = 0.2, glowCool = 0.06 },  -- all optional
 ```
 
-A part with a `BarrelGlow` attribute set true glows too. `perShot` is the
+Left out (or true) it is whatever is round the barrel: the pieces the line
+back from the `MuzzleAttachment` goes through, so nothing has to be named, and
+a gun that is one mesh works too. A part with a `BarrelGlow` attribute set true
+glows as well. The fade is a live picture on each piece (`Player/LivePictures`),
+put on once, over any camo, and only painted again after; a strip of light
+along the barrel and a small one at the muzzle carry it in the dark. Where live
+pictures aren't allowed the slim pieces turn colour whole. `perShot` is the
 heat a shot adds (smoke shows past 0.25), `cool` what is lost a second,
 `glowRate` the share of it that goes to the glow (so it takes a long
-burst), `glowCool` how fast the glow fades. The Negev ships with
-`barrelGlow = true`. The weapon lab has them under **Barrel heat**.
+burst), `glowCool` how fast the glow fades. The weapon lab has them under **Barrel heat**.
 
 ## Impacts
 

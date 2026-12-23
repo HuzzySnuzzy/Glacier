@@ -9,13 +9,16 @@
 --           longer and thicker the hotter it got (cl_barrel_smoke). Points
 --           let go at the muzzle that drift up on their own, joined by
 --           beams; cl_barrel_smoke_trail 0 puffs particles instead.
---   GLOW    a gun whose module says barrelGlow heats slower and glows from
---           dull red to orange through a long burst, cooling back over a few
---           seconds -- an LMG's barrel (cl_barrel_glow):
---             barrelGlow = true          parts named "Barrel" (any case)
---             barrelGlow = "Shroud"      parts with that name
---             barrelGlow = { "A", "B" }  any of these
---           and any part with a BarrelGlow attribute set true.
+--   GLOW    slower, through a long burst, its barrel glows: from the muzzle
+--           back, dull red to orange to nearly white, and back to cold over
+--           a few seconds (Player/BarrelGlow; cl_barrel_glow). Any gun does,
+--           fired enough: an LMG in one belt, a rifle in two or three
+--           magazines, a pistol hardly. Per weapon:
+--             barrelGlow = false         never
+--             barrelGlow = "Shroud"      on the parts with that name alone
+--             barrelGlow = { "A", "B" }  on any of these
+--           (true, or left out: on whatever is round its barrel), and on any
+--           part with a BarrelGlow attribute set true.
 --
 -- How fast, per weapon (all optional):
 --   heat = { perShot = 0.06, cool = 0.22, glowRate = 0.2, glowCool = 0.06 }
@@ -31,13 +34,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
+local BarrelGlow = require(script.Parent:WaitForChild("BarrelGlow"))
 
 local BarrelHeat = {}
 
 local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local MARK = "GlacierFlash"   -- MuzzleFlash's mark for what the engine made under a muzzle
-local DULL = Color3.fromRGB(110, 26, 12)
-local HOT = Color3.fromRGB(255, 125, 45)
 
 -- [gun model] = record. Held STRONGLY: a weak key let a destroyed gun (a
 -- weapon swapped, a body taken away) be collected before Update saw it
@@ -51,6 +53,24 @@ local nextSweep = 0
 
 local function heatOf(stats)
 	return type(stats) == "table" and type(stats.heat) == "table" and stats.heat or {}
+end
+
+-- Whether a gun's barrel glows at all: it says, or it shoots rounds of its own
+-- out of a magazine (not a blade, a rocket, a wand's bolt).
+function BarrelHeat.Glows(stats)
+	if type(stats) ~= "table" then return false end
+	if stats.barrelGlow ~= nil then return stats.barrelGlow ~= false end
+	return stats.slot ~= "melee" and stats.projectile == nil
+		and (stats.ammoType ~= nil or type(stats.magSize) == "number" and stats.magSize ~= math.huge)
+end
+
+-- The parts it glows on, by name; nil: those round the barrel.
+local function namesOf(stats)
+	local spec = stats and stats.barrelGlow
+	if type(spec) ~= "string" and type(spec) ~= "table" then return nil end
+	local names = {}
+	for _, n in ipairs(type(spec) == "table" and spec or { spec }) do names[tostring(n):lower()] = true end
+	return names
 end
 
 -- A shot from `gun` (a viewmodel's LocalWeapon, a body's Holding). `att` is
@@ -67,7 +87,7 @@ function BarrelHeat.Shot(gun, stats, att)
 	local heat = heatOf(rec.stats)
 	local per = math.clamp(tonumber(heat.perShot) or 0.06, 0, 1)
 	rec.smoke = math.min(rec.smoke + per, 1)
-	if rec.stats and rec.stats.barrelGlow then
+	if BarrelHeat.Glows(rec.stats) then
 		rec.hot = math.min(rec.hot + per * (tonumber(heat.glowRate) or 0.2), 1)
 	end
 	rec.last = os.clock()
@@ -246,61 +266,20 @@ local function dropRibbon(rec)
 	rec.ribbon = nil
 end
 
-local function glowPartsOf(rec, gun)
-	if rec.glowParts then return rec.glowParts end
-	local spec = rec.stats and rec.stats.barrelGlow
-	local list = {}
-	if spec then
-		local names = {}
-		if type(spec) == "string" then
-			names[spec:lower()] = true
-		elseif type(spec) == "table" then
-			for _, n in ipairs(spec) do names[tostring(n):lower()] = true end
-		else
-			names.barrel = true
-		end
-		for _, d in ipairs(gun:GetDescendants()) do
-			if d:IsA("BasePart") and (names[d.Name:lower()] or d:GetAttribute("BarrelGlow") == true) then
-				table.insert(list, { part = d, color = d.Color, material = d.Material, t = 0 })
-			end
-		end
-	end
-	rec.glowParts = list
-	return list
-end
-
-local function setGlow(rec, gun, t)
-	for _, g in ipairs(glowPartsOf(rec, gun)) do
-		local p = g.part
-		if p.Parent and (math.abs(t - g.t) > 0.015 or (t == 0 and g.t ~= 0)) then
-			-- As it is now: a camo that glows lights it up after it is drawn.
-			if g.t == 0 then g.color, g.material = p.Color, p.Material end
-			g.t = t
-			if t <= 0 then
-				p.Color = g.color
-				p.Material = g.material
-			else
-				local colour = t < 0.5 and g.color:Lerp(DULL, t * 2) or DULL:Lerp(HOT, (t - 0.5) * 2)
-				p.Color = colour
-				p.Material = t > 0.4 and Enum.Material.Neon or g.material
-			end
-		end
-	end
-end
-
 local function drop(gun, rec)
 	guns[gun] = nil
 	if rec.emitter then pcall(rec.emitter.Destroy, rec.emitter) end
 	dropRibbon(rec)
-	if gun.Parent then pcall(setGlow, rec, gun, 0) end
+	pcall(BarrelGlow.Drop, rec)
 end
 
--- Smoke of ours in Terrain that no ribbon owns (left by anything that
+-- Smoke of ours in Terrain that no ribbon owns, or glow no gun of ours (left by anything that
 -- went wrong): gone.
 local function sweep()
 	for _, d in ipairs(workspace.Terrain:GetChildren()) do
 		if d.Name == "BarrelSmoke" and d:GetAttribute(MARK) == true and not owned[d] then d:Destroy() end
 	end
+	BarrelGlow.Sweep()
 end
 
 function BarrelHeat.Update(dt)
@@ -341,7 +320,7 @@ function BarrelHeat.Update(dt)
 			end
 
 			local t = glowOn and math.clamp((rec.hot - 0.3) / 0.7, 0, 1) or 0
-			if rec.glowParts or t > 0 then setGlow(rec, gun, t) end
+			if rec.glow or t > 0 then BarrelGlow.Set(rec, gun, rec.att, namesOf(rec.stats), t) end
 
 			if rec.smoke <= 0 and rec.hot <= 0 and idle > 4 then drop(gun, rec) end
 			end)
