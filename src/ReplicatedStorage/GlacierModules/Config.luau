@@ -498,16 +498,18 @@ Define("cl_proneCamHeight", 0.6, FCVAR.REPLICATED + FCVAR.CHEAT)   -- above the 
 -- LYING DOWN the arms in view are raised this far (studs), eased in: at a
 -- prone eye their usual place, 1.5 under it, is in the floor.
 Define("vm_proneLift", 0.9, FCVAR.CLIENT)
--- The eye at the body's head, in whatever pose is playing, rather than at the
--- fixed heights above -- so crouching lowers the view as far as the head
--- goes. mv_camHeadOffset is studs above the head's centre (eye level).
+-- The eye at the body's head, standing and crouched, rather than at the fixed
+-- heights above -- so crouching lowers the view as far as the head goes. Only
+-- your stance moves it, never a reload, a shot or a nod (Player/EyeHeight).
+-- mv_camHeadOffset is studs above the head's centre (eye level).
 Define("mv_camAtHead", true, FCVAR.REPLICATED)
 Define("mv_camHeadOffset", 0.1, FCVAR.REPLICATED)
 -- ...but never more than this many studs above or below the fixed height, so
--- an animation that swings the head (a reload, an inspect) cannot carry the
--- view -- and where shots start -- through the floor or a wall.
+-- a rig or a crouch of odd proportions cannot put the view -- and where shots
+-- start -- in the floor or through a wall.
 Define("mv_camHeadRange", 1, FCVAR.REPLICATED)
 -- Keep the eye under a ceiling the head pokes through (vents, low beams).
+-- Bodies are no ceiling, yours least of all. eye_debug says what holds it down.
 Define("mv_camCeilingClip", true, FCVAR.REPLICATED)
 -- The body leans into its motion, up to this many degrees; 0 = upright.
 Define("mv_puppetLean", 12, FCVAR.REPLICATED)

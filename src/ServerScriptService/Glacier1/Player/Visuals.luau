@@ -43,6 +43,7 @@ local Knife = require(script.Parent.Knife)
 -- Held in view by its module's say, not in the hand (a shield): Player/ViewHold.
 local ViewHold = require(script.Parent.ViewHold)
 local LocalHide = require(script.Parent.LocalHide)
+local EyeHeight = require(script.Parent.EyeHeight)
 
 local cam = workspace.CurrentCamera
 
@@ -1756,13 +1757,9 @@ local pushFilterBody = nil
 local pushExtra = {}   -- [Model] = true: a body the cast met
 local pushClear = {}   -- [BasePart] = true: an invisible part the cast met
 
-local function refreshPushFilter(force)
-	local t = os.clock()
-	if not force and State.playerBody == pushFilterBody and t - pushFilterAt < 0.5 then return end
-	pushFilterAt, pushFilterBody = t, State.playerBody
-
-	local list = {}
-	local function add(inst) if inst then table.insert(list, inst) end end
+-- Bodies and loose things, everyone's and yours: for the gun's cast here and
+-- the camera's (ceilingFilter), so neither meets what the other passes.
+local function addBodies(add)
 	add(State.playerBody)
 	add(State.playerPuppet)
 	for _, name in ipairs(PUSH_IGNORE_FOLDERS) do add(workspace:FindFirstChild(name)) end
@@ -1783,8 +1780,18 @@ local function refreshPushFilter(force)
 			pushExtra[model] = nil
 		end
 	end
+end
+
+local function refreshPushFilter(force)
+	local t = os.clock()
+	if not force and State.playerBody == pushFilterBody and t - pushFilterAt < 0.5 then return end
+	pushFilterAt, pushFilterBody = t, State.playerBody
+
+	local list = {}
+	local function add(inst) if inst then table.insert(list, inst) end end
+	addBodies(add)
 	-- (One made visible since counts again.)
-	kept = 0
+	local kept = 0
 	for part in pairs(pushClear) do
 		if part.Parent and part.Transparency >= 0.95 and kept < 96 then
 			add(part)
@@ -2270,6 +2277,7 @@ end
 -- For the default R6 it is 3: legs 2, half a torso 1. Any rig, scaled or
 -- not, R6 or R15, gets its own answer.
 local hipHeights = setmetatable({}, { __mode = "k" })
+local headHeights = setmetatable({}, { __mode = "k" })   -- the head's centre over the root, at rest
 
 local function hipHeightOf(puppet)
 	local cached = hipHeights[puppet]
@@ -2315,9 +2323,64 @@ local function hipHeightOf(puppet)
 		end
 	end
 
+	local head = puppet:FindFirstChild("Head")
+	headHeights[puppet] = head and rest[head] and rest[head].Position.Y or nil
 	local hip = lowest < math.huge and -lowest or nil
 	hipHeights[puppet] = hip or false
 	return hip
+end
+
+-- The eye standing, over the hull's centre: the head of the rig at rest, its
+-- feet on the floor (or at the offset a hand-tuned rig carries). nil: a rig
+-- with no head on its joints.
+local function standingEye(puppet, bodyScale)
+	local hip = hipHeightOf(puppet)
+	local head = headHeights[puppet]
+	if not (hip and head) then return nil end
+	local fh = puppet:FindFirstChild("forcedheightoffset")
+	local root = fh and fh.Value or hip - State.baseSize.Y * bodyScale / 2
+	return head + root + (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale
+end
+
+-- How far the head's centre is over the root in the pose on the body now --
+-- where the neck carries it, so a nod (LookPose turns the head with your
+-- view, and its centre sinks as it turns) does not count. nil: no head.
+local necks = setmetatable({}, { __mode = "k" })
+
+local function headOverRoot(puppet)
+	local head = puppet:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then return nil end
+	local rootY = puppet.PrimaryPart.Position.Y
+	local neck = necks[puppet]
+	if not (neck and neck.Part1 == head and neck:IsDescendantOf(puppet)) then
+		neck = nil
+		for _, j in ipairs(puppet:GetDescendants()) do
+			if j:IsA("Motor6D") and j.Part1 == head and j.Part0 then
+				neck = j
+				break
+			end
+		end
+		necks[puppet] = neck
+	end
+	if not (neck and neck.Part0) then return head.Position.Y - rootY end
+	return (neck.Part0.CFrame * neck.C0 * neck.C1:Inverse()).Position.Y - rootY
+end
+
+local eyeKnown, eyeBody, eyeScale = EyeHeight.New(), nil, nil
+
+local CROUCHES = { CrouchIdle = true, CrouchWalk = true }
+
+-- The body is not in its plain crouch, so its head says nothing about how low
+-- one goes: a reload, a shot, a draw or a vault is on it; it is in the air
+-- (its feet hang); a weapon's pose is played whole until its arms-only copy
+-- comes -- or a scope is up, where every sway shakes the whole view.
+local function bodyBusy(puppet)
+	return State.scopeFov ~= nil
+		or not State.isGrounded
+		or not CROUCHES[Visuals.lastTargetState]
+		or (trackAlive(puppetOneShot) and puppetOneShot.IsPlaying)
+		or next(maskWaiters) ~= nil
+		or BodyPose.Busy(puppet)
 end
 
 -- HOW FAR BELOW THE ROOT THE FEET ARE IN THE POSE PLAYING NOW -- not at
@@ -2387,41 +2450,49 @@ local function leanAboutFeet(body, dt, lying)
 	return CFrame.new(0, -half, 0) * CFrame.Angles(leanPitch, 0, leanRoll) * CFrame.new(0, half, 0)
 end
 
--- What the camera's ceiling check ignores: every player's body and puppet
--- (ours included), the viewmodel, effects -- and bodies and loose things:
--- NPCs, corpses and their pieces, dropped guns, grenades (a limb flung
--- over your head is no ceiling to duck under). Rebuilt twice a second.
+-- What the camera's own checks -- the ceiling, and the third-person camera's
+-- walls -- pass through: every body and loose thing the gun's cast does
+-- (addBodies), what you hold in view, and grenades, drones and turrets (a limb
+-- flung over your head is no ceiling to duck under). Rebuilt twice a second,
+-- and AT ONCE with a new body, puppet or viewmodel: Roblox can make a rig's
+-- torso and head solid again whatever they are set to, and until the list knew
+-- them your own could be a ceiling, and the view drop under it. A body the cast
+-- still meets is left out from then on (EyeHeight.Past), not ducked under.
 local ceilingParams = RaycastParams.new()
 ceilingParams.FilterType = Enum.RaycastFilterType.Exclude
 ceilingParams.RespectCanCollide = true
 local ceilingFilterAt = -math.huge
+local ceilingFor = {}   -- the body, puppet, viewmodel and camera it was built for
 -- The third-person camera's: the same, and water is no wall to it.
 local thirdParams = RaycastParams.new()
 thirdParams.FilterType = Enum.RaycastFilterType.Exclude
 thirdParams.RespectCanCollide = true
 thirdParams.IgnoreWater = true
 
-local function ceilingFilter()
-	if os.clock() - ceilingFilterAt < 0.5 then return ceilingParams end
-	ceilingFilterAt = os.clock()
+local function ceilingFilter(force)
+	local t, c = os.clock(), ceilingFor
+	if not force and t - ceilingFilterAt < 0.5
+		and c.body == State.playerBody and c.puppet == State.playerPuppet
+		and c.viewmodel == State.viewmodel and c.camera == workspace.CurrentCamera then
+		return ceilingParams
+	end
+	ceilingFilterAt = t
+	c.body, c.puppet, c.viewmodel, c.camera =
+		State.playerBody, State.playerPuppet, State.viewmodel, workspace.CurrentCamera
 	local ignore = {}
-	for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
-		local raw = workspace:FindFirstChild(p.UserId .. "RawBody")
-		if raw then table.insert(ignore, raw) end
-	end
-	-- Counted, not ipairs: ipairs stops at the first nil (no viewmodel).
-	local list = table.pack(State.playerBody, State.playerPuppet, State.viewmodel,
-		workspace.CurrentCamera, workspace:FindFirstChild("BulletFX"))
-	for i = 1, list.n do
-		if list[i] then table.insert(ignore, list[i]) end
-	end
-	for _, name in ipairs({ "NPCs", "Ragdolls", "WeaponDrops", "Grenades", "Drones", "Turrets" }) do
-		local f = workspace:FindFirstChild(name)
-		if f then table.insert(ignore, f) end
-	end
+	local function add(inst) if inst then table.insert(ignore, inst) end end
+	addBodies(add)
+	add(State.viewmodel)
+	add(workspace.CurrentCamera)
+	for _, name in ipairs({ "Grenades", "Drones", "Turrets" }) do add(workspace:FindFirstChild(name)) end
 	ceilingParams.FilterDescendantsInstances = ignore
 	thirdParams.FilterDescendantsInstances = ignore
 	return ceilingParams
+end
+
+local function leaveOut(body)
+	pushExtra[body] = true
+	ceilingFilter(true)
 end
 
 -- THE THIRD-PERSON CAMERA, over your shoulder and held out of walls: a ball
@@ -2441,7 +2512,9 @@ local function thirdPersonCamera(base, bodyScale, deltaTime)
 		local delta = (base * CFrame.new(offset)).Position - origin
 		local length = delta.Magnitude
 		if length > 1e-3 then
-			local hit = workspace:Spherecast(origin, THIRD_RADIUS * bodyScale, delta, thirdParams)
+			local hit = EyeHeight.Past(function()
+				return workspace:Spherecast(origin, THIRD_RADIUS * bodyScale, delta, thirdParams)
+			end, bodyOfPart, leaveOut)
 			if hit then allowed = math.clamp(hit.Distance / length, 0, 1) end
 		end
 	end
@@ -2641,39 +2714,39 @@ function Visuals.Update(deltaTime)
 	--------------------------------------------------------------
 	-- 3. CAMERA
 	--------------------------------------------------------------
-	-- THE EYE'S HEIGHT above the hull's centre. With mv_camAtHead, where the
-	-- body's head actually is in the pose playing, so a crouch that lowers
-	-- the head lowers the view with it -- the fixed crouch height put the eye
-	-- in the torso. Otherwise the fixed heights (cl_*CamHeight), blended
-	-- through the duck. Lying down always uses the prone height.
+	-- THE EYE'S HEIGHT above the hull's centre. With mv_camAtHead, at the
+	-- body's head, so a crouch lowers the view as far as the head goes -- the
+	-- fixed crouch height put the eye in the torso. By the STANCE alone
+	-- (Player/EyeHeight): a reload, a shot, the weapon's hold or a nod moves
+	-- the head too, and none of them may move the view, or where shots start.
+	-- Otherwise the fixed heights (cl_*CamHeight), blended through the duck.
+	-- Lying down always uses the prone height.
 	local standH  = Config.cl_standingCamHeight * bodyScale
 	local duckH   = Config.cl_crouchingCamHeight * bodyScale
 	local proneH  = Config.cl_proneCamHeight * bodyScale
+	if eyeBody ~= puppet or eyeScale ~= bodyScale then
+		eyeKnown, eyeBody, eyeScale = EyeHeight.New(), puppet, bodyScale
+	end
 	local targetCamHeight
 	if lying then
 		-- Downed sits propped up: a little higher than prone.
 		targetCamHeight = State.isDowned and (proneH + 0.7 * bodyScale) or proneH
-	else
+	elseif Config.mv_camAtHead == false then
 		targetCamHeight = standH + (duckH - standH) * (State.duckFraction or 0)
-		-- Not through a scope: the head sways with every idle and breath,
-		-- and zoomed in that sway shook the whole view.
-		local head = Config.mv_camAtHead ~= false and not State.scopeFov and puppet:FindFirstChild("Head")
-		if head and head:IsA("BasePart") then
-			-- From the root placed above, so it is this frame's pose; the root
-			-- sits (offset) above the hull's centre.
-			local above = (head.Position.Y - puppet.PrimaryPart.Position.Y) + targetHeightOffset + forcedHeight
-			local atHead = above + (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale
-			-- Only so far from the fixed height (mv_camHeadRange). The head
-			-- follows EVERY animation on the body, a weapon's included -- and
-			-- a reload or inspect made for the first-person arms can swing
-			-- the torso and head far down, or play whole for a moment before
-			-- its arms-only copy is ready (cl_puppetArmsOnly). Unclamped, the
-			-- eye went with it: through the floor, into the wall, and the
-			-- shots with it. A crouch's lean still moves it; a reload cannot
-			-- put it outside the body.
-			local range = math.max(tonumber(Config.mv_camHeadRange) or 1, 0) * bodyScale
-			targetCamHeight = math.clamp(atHead, targetCamHeight - range, targetCamHeight + range)
-		end
+	else
+		-- From the root placed above, so it is this frame's pose; the root
+		-- sits (offset) above the hull's centre.
+		local over = headOverRoot(puppet)
+		targetCamHeight = EyeHeight.Target(eyeKnown, {
+			stand = standH, duck = duckH,
+			range = (tonumber(Config.mv_camHeadRange) or 1) * bodyScale,
+			rest = standingEye(puppet, bodyScale),
+			head = over and over + targetHeightOffset + forcedHeight
+				+ (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale or nil,
+			fraction = State.duckFraction or 0,
+			busy = bodyBusy(puppet),
+			now = os.clock(), scale = bodyScale,
+		})
 	end
 
 	local camAlpha = 1 - math.exp(-12 * deltaTime)
@@ -2719,10 +2792,15 @@ function Visuals.Update(deltaTime)
 	local eyeY = State.currentCamHeight + eyeLag
 	-- Never below the hull's centre: under it is the floor you stand on.
 	if not lying then eyeY = math.max(eyeY, 0) end
+	State.eyeUnder = nil   -- what holds the eye down now (eye_debug)
 	if Config.mv_camCeilingClip ~= false and eyeY > 0 then
 		local margin = 0.35 * bodyScale
-		local hit = workspace:Raycast(renderPos, Vector3.new(0, eyeY + margin, 0), ceilingFilter())
+		local up = Vector3.new(0, eyeY + margin, 0)
+		local hit = EyeHeight.Past(function()
+			return workspace:Raycast(renderPos, up, ceilingFilter())
+		end, bodyOfPart, leaveOut)
 		if hit then
+			State.eyeUnder = hit.Instance
 			eyeY = math.max(hit.Position.Y - renderPos.Y - margin, 0)
 		end
 	end
@@ -2971,6 +3049,31 @@ function Visuals.Debug()
 		end
 	end
 end
+
+-- eye_debug: how high your eye is and what is holding it down, for a view
+-- that sits lower than it should.
+Config.Command("eye_debug", {
+	args = {},
+	help = "your eye: its height, the heights it stands and crouches at, and what is holding it down",
+	run = function(ctx)
+		local function n(v) return type(v) == "number" and ("%.2f"):format(v) or "--" end
+		local puppet = State.playerPuppet
+		local rest = puppet and puppet.PrimaryPart and standingEye(puppet, eyeScale or 1)
+		local over = puppet and puppet.PrimaryPart and headOverRoot(puppet)
+		local under = State.eyeUnder
+		local lines = {
+			("eye %s over the hull's middle (wants %s)   ducked %d%%"):format(
+				n(State.eyeHeight), n(State.currentCamHeight), math.floor((State.duckFraction or 0) * 100 + 0.5)),
+			("stands at %s   crouches at %s"):format(n(rest), eyeKnown.crouch and n(eyeKnown.crouch) or "not learnt yet"),
+			("the body's head is %s over its root now%s"):format(n(over),
+				puppet and bodyBusy(puppet) and " (not a plain crouch: not followed)" or ""),
+			"held down by: " .. (under and under:GetFullName() or "nothing"),
+		}
+		local reply = ctx and ctx.reply or print
+		reply(table.concat(lines, "\n"))
+		return true
+	end,
+})
 
 -- For drawing other bodies the way your own is drawn (init.client, NPCs):
 -- how far the feet of the pose playing hang below the root, and the rig's
