@@ -32,6 +32,14 @@ WeatherKinds.KINDS = {
 		ground = { color = rgb(170, 178, 186), amount = 1 },
 		fadeIn = 10, fadeOut = 9,
 	},
+	-- Freezing: a pale, close cold that frosts over everyone and their guns.
+	freeze = {
+		fog = { density = 0.5, offset = 0.12, haze = 2.2, glare = 0,
+			color = rgb(196, 214, 228), decay = rgb(120, 142, 162) },
+		ground = { color = rgb(214, 228, 240), amount = 0.8 },
+		frost = { amount = 1 },
+		fadeIn = 10, fadeOut = 8,
+	},
 }
 
 -- A kind's settings by its name (any case), or nil: "", "none" and "clear"
@@ -53,7 +61,7 @@ end
 --=====================================================================
 -- A LOOK is what is on screen now:
 --   { fog = { density = ... } or nil, fogShare = 0..1, ground = amount,
---     groundColor, rain = amount, rainColor }
+--     groundColor, rain = amount, rainColor, frost = amount }
 
 local function clampAmount(v, most)
 	return math.max(0, math.min(tonumber(v) or 1, most))
@@ -61,7 +69,7 @@ end
 
 -- What a weather looks like fully in; nil: none.
 function WeatherKinds.Look(spec)
-	local look = { fogShare = 0, ground = 0, rain = 0 }
+	local look = { fogShare = 0, ground = 0, rain = 0, frost = 0 }
 	if type(spec) ~= "table" then return look end
 	if type(spec.fog) == "table" then
 		look.fog, look.fogShare = spec.fog, 1
@@ -74,6 +82,7 @@ function WeatherKinds.Look(spec)
 		look.rain = clampAmount(spec.rain.amount, 3)
 		look.rainColor = spec.rain.color
 	end
+	if type(spec.frost) == "table" then look.frost = clampAmount(spec.frost.amount, 1) end
 	return look
 end
 
@@ -95,6 +104,7 @@ function WeatherKinds.Blend(a, b, e)
 		groundColor = mix(a.groundColor, b.groundColor, e),
 		rain = mix(a.rain, b.rain, e),
 		rainColor = mix(a.rainColor, b.rainColor, e),
+		frost = mix(a.frost, b.frost, e),
 	}
 	if a.fog and b.fog then
 		out.fog = {}

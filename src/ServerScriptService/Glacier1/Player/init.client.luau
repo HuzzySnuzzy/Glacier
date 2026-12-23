@@ -40,7 +40,8 @@ local Gamepad = require(script.Gamepad)
 local AimAssist = require(script.AimAssist)
 local PropFX = require(script.PropFX)
 local RegionFX = require(script.RegionFX)
-local Wetness = require(script.Wetness)              -- bodies and guns wet in the rain
+local Wetness = require(script.Wetness)              -- bodies and guns wet in the rain, frozen in the cold
+local FrostEdge = require(script.FrostEdge)          -- and the edges of your view
 local LivePictures = require(script.LivePictures)    -- pictures that change on a gun without touching it
 local Weather = require(script.Weather)              -- the server's weather (fog) rolled in and out
 local TimeScaleFX = require(script.TimeScaleFX)
@@ -508,8 +509,9 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	GearJiggle.Update(deltaTime)
 	HolsterDraw.Update(deltaTime)   -- after GearJiggle: a gun being carried is ours this frame
 	Weather.Update(deltaTime)       -- the fog over the region's, before the frame is drawn
-	Wetness.Update(deltaTime)       -- what is out in its rain
-	LivePictures.Update()           -- after what draws them: moving camos, beads of rain
+	Wetness.Update(deltaTime, Weather.Cold())   -- what is out in its rain, or its frost
+	FrostEdge.Update(deltaTime)
+	LivePictures.Update()           -- after what draws them: moving camos, beads of rain, frost
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
 	Suppression.Update(deltaTime)

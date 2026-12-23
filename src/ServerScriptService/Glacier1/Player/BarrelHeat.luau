@@ -353,6 +353,12 @@ function BarrelHeat.Update(dt)
 	end
 end
 
+-- How hot `gun` is from firing, 0..1 (frost melts off it: Player/Wetness).
+function BarrelHeat.Of(gun)
+	local rec = gun and guns[gun]
+	return rec and rec.smoke or 0
+end
+
 -- Everything taken away at once (a map change, the client resetting).
 function BarrelHeat.Clear()
 	for gun, rec in pairs(guns) do drop(gun, rec) end

@@ -1360,6 +1360,7 @@ end
 --             color = Color3, decay = Color3 },     -- the Atmosphere, over the region's
 --     ground = { color = Color3, amount = 1 },      -- mist drifting along the floor
 --     rain = { amount = 1, color = Color3 },        -- falling rain (Player/Rain): 1.6 is a downpour
+--     frost = { amount = 1 },                       -- everyone and their guns freeze over (0-1)
 --     fadeIn = 10, fadeOut = 8,
 --   })
 --   SetWeather("downpour")                          -- one of GlacierModules.WeatherKinds

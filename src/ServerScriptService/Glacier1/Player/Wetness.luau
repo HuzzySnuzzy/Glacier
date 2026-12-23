@@ -14,6 +14,15 @@
 --   so its beads are on an unseen shell round it: THE HEAD, below.
 --   SPRAY where rain bursts on heads, shoulders and guns, and DRIPS off them.
 --
+-- AND THEY FREEZE where the weather is cold (its `frost`: an ice round's):
+-- everywhere, less under a roof.
+--   PALER: skin, clothes and gear go toward ice; a gun keeps its colour.
+--   FROST grows over arms, guns and bodies in the same picture the beads
+--   gather in, over them (RainImages.frost), out from where its crystals start
+--   (SEEDS), and COLD AIR sinks off them.
+--   Firing warms a gun, and the frost draws back from it. Out of the cold it
+--   melts, and leaves them wet.
+--
 -- WHAT IT WAS, dry, is kept on each thing as an attribute, so a copy of a wet
 -- one (a corpse, the arms' sleeves) knows it too, and dries to the right look;
 -- how wet a body is, as an attribute on it.
@@ -24,7 +33,7 @@
 -- so that is done seldom: the sheen and the clothes in SHINE_STEPS steps, a
 -- few bodies at a time, and beads put on once and taken off once.
 --
--- cl_weather_wet: how wet it looks, 0..2 (0 none).
+-- cl_weather_wet, cl_weather_frost: how wet, how frozen it looks, 0..2 (0 none).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,6 +46,7 @@ local State = require(script.Parent.State)
 local Rain = require(script.Parent:WaitForChild("Rain"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Live = require(script.Parent:WaitForChild("LivePictures"))
+local BarrelHeat = require(script.Parent:WaitForChild("BarrelHeat"))
 
 local Wetness = {}
 
@@ -44,6 +54,11 @@ local EVERY = 0.2          -- seconds between steps
 local RELOOK = 3           -- seconds before a body is looked over again (new gear)
 local SOAK = 0.12          -- wetter a second, at rain amount 1
 local DRY = 1 / 30         -- drier a second under a roof
+local FREEZE = 1 / 14      -- more frozen a second, at frost amount 1
+local THAW = 1 / 10        -- less, out of the cold
+local MELT = 0.6           -- how wet all of it leaves one
+local INDOORS = 0.55       -- as frozen as one gets under a roof
+local GUN_HEAT = 0.75      -- of the frost gone off a gun fired hot
 local NEAR = 75            -- studs: bodies further off are left as they are
 local MOST = 24            -- bodies at once, the nearest
 local BEADS_NEAR = 24      -- studs, and
@@ -51,7 +66,7 @@ local BEADS_KEEP = 34      -- studs: one that has them keeps them to here
 local BEADS_MOST = 5       -- bodies, that get beads
 local BEAD_PARTS = { mine = 16, other = 8 }   -- the biggest parts of each that do
 local BEAD_SIZE = 256      -- pixels a side of a live picture of beads
-local BEAD_STEPS = 40      -- steps from the first drop to all of them
+local BEAD_STEPS = 40      -- steps from the first drop, or crystal, to all of them
 local PLAIN_ON, PLAIN_OFF = 0.35, 0.15   -- how wet, for beads that can't gather
 local SHINE_STEPS = 5      -- steps from dry to the full sheen
 local SHINE_TURNS = 3      -- bodies given one at once
@@ -60,6 +75,19 @@ local MARK = "GlacierWet"  -- the name of what this adds
 -- How much of each at fully wet.
 local SHINE = { body = 0.09, gun = 0.2 }
 local DARK = { body = 0.2, cloth = 0.32, gun = 0.12 }
+-- And of each at fully frozen: toward ICE, and what sheen it leaves. (A
+-- picture is multiplied by its colour, so a texture can only go blue by
+-- Color, but white by a mesh's VertexColor.)
+local ICY = { body = 0.5, cloth = 0.7, gun = 0.35 }
+local GLAZE = { body = 0.03, gun = 0.07 }
+local ICE = Color3.fromRGB(206, 224, 240)
+local ICE_CLOTH = Color3.fromRGB(196, 222, 250)
+local ICE_MESH = Vector3.new(1.35, 1.5, 1.65)
+local OPAQUE = 0.9         -- how solid the picture of them is, at most
+-- Where the crystals of assets/frost/frost.png start, shares of the tile:
+-- SEEDS in tools/make_frost_textures.py.
+local SEEDS = { { 0.13, 0.16 }, { 0.47, 0.08 }, { 0.82, 0.22 }, { 0.29, 0.43 }, { 0.64, 0.41 },
+	{ 0.95, 0.57 }, { 0.12, 0.72 }, { 0.45, 0.70 }, { 0.77, 0.80 }, { 0.30, 0.93 } }
 local TILE = { body = 1.1, gun = 0.55 }
 
 local FACES = Enum.NormalId:GetEnumItems()
@@ -82,8 +110,15 @@ local function same(a, b)
 	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.012
 end
 
--- `prop` of `inst` at wetness `wet`; 0 puts the dry one back.
-local function wetten(item, inst, prop, wet, k)
+-- `v` a share `k` of the way to `ice`.
+local function icier(v, ice, k)
+	return v:Lerp(ice, math.clamp(k, 0, 0.9))
+end
+
+-- `prop` of `inst` at `look` ({ wet, ice }), of which it takes `k` and
+-- `frozen`; none of either puts the dry one back. `ice`: what it goes toward
+-- frozen, for a colour.
+local function wetten(item, inst, prop, look, k, frozen, ice)
 	local ok, now = pcall(function() return inst[prop] end)
 	if not ok or now == nil then return end
 	local key = "Dry" .. prop
@@ -92,14 +127,22 @@ local function wetten(item, inst, prop, wet, k)
 	if dry == nil or (wrote ~= nil and not same(now, wrote)) then
 		dry = now   -- first seen, or changed by something else
 	end
-	if wet <= 0 then
+	if look.wet <= 0 and look.ice <= 0 then
 		if now ~= dry then pcall(function() inst[prop] = dry end) end   -- exactly, not nearly
 		if inst:GetAttribute(key) ~= nil then inst:SetAttribute(key, nil) end
 		item[prop] = nil
 		return
 	end
 	if inst:GetAttribute(key) ~= dry then inst:SetAttribute(key, dry) end
-	local want = type(dry) == "number" and math.min(dry + k * wet, 1) or darker(dry, math.min(k * wet, 0.8))
+	-- (Under the frost the wet does not show.)
+	local wet = k * look.wet * (1 - math.min(look.ice, 1))
+	local want
+	if type(dry) == "number" then
+		want = math.min(dry + wet + frozen * look.ice, 1)
+	else
+		want = darker(dry, math.min(wet, 0.8))
+		if look.ice > 0 then want = icier(want, ice, frozen * look.ice) end
+	end
 	if not same(now, want) then
 		if not pcall(function() inst[prop] = want end) then return end
 		now = inst[prop]
@@ -107,20 +150,22 @@ local function wetten(item, inst, prop, wet, k)
 	item[prop] = now
 end
 
--- (`sheen`: how wet, for what is set seldom.)
-local function applyItem(inst, item, wet, sheen)
-	local gun = item.gun
+-- (`seldom`: the look, for what is set seldom.)
+local function applyItem(inst, item, look, seldom)
+	local of = item.gun and "gun" or "body"
 	if item.kind == "part" then
-		wetten(item, inst, "Reflectance", sheen, gun and SHINE.gun or SHINE.body)
-		if not gun then wetten(item, inst, "Color", wet, DARK.body) end
+		wetten(item, inst, "Reflectance", seldom, SHINE[of], GLAZE[of])
+		if not item.gun then wetten(item, inst, "Color", look, DARK.body, ICY.body, ICE) end
 	elseif item.kind == "cloth" then
-		wetten(item, inst, "Color3", sheen, DARK.cloth)
+		wetten(item, inst, "Color3", seldom, DARK.cloth, ICY.cloth, ICE_CLOTH)
 	elseif item.kind == "mesh" then
-		if not gun then wetten(item, inst, "VertexColor", sheen, DARK.body) end
+		if not item.gun then wetten(item, inst, "VertexColor", seldom, DARK.body, ICY.body, ICE_MESH) end
 	elseif item.kind == "surface" then
-		wetten(item, inst, "Color", sheen, gun and DARK.gun or DARK.body)
+		wetten(item, inst, "Color", seldom, DARK[of], ICY[of], ICE_CLOTH)
 	end
 end
+
+local BARE = { wet = 0, ice = 0 }
 
 --=====================================================================
 -- A BODY'S PARTS
@@ -185,28 +230,51 @@ local function lookOver(model, rec)
 end
 
 --=====================================================================
--- THE PICTURE OF BEADS
+-- THE PICTURE OF BEADS AND FROST
 --=====================================================================
 -- Each body has a picture of its own (LivePictures), on all its beaded parts,
--- put there once and clear; as it gets wetter drops are drawn into it. Where
--- there are no live pictures the uploaded one is put on, once, when it is wet
--- enough for beads, and taken off when it is nearly dry.
+-- put there once and clear; as it gets wetter drops are drawn into it, and as
+-- it freezes, frost over them. Where there are no live pictures the uploaded
+-- one of either is put on, once, when there is enough of it, and taken off
+-- when it is nearly gone.
 
-local gathering = nil      -- nil: not asked for; "waiting"; false: none; or its drops
-local spare = {}           -- pictures nobody wears
+local WET, FROST = 1, 2
+local NAMES = { "beads", "frost" }     -- of RainImages, the undermost first
+local coats = { false, false }         -- each as LivePictures has it, once read
+local asked = {}                       -- [k] = nil: not asked for; "waiting"; "ready"; "none"
+local noLive = false                   -- this Roblox will not have one on a Texture
+local solid = 0.6                      -- how solid the beads are (cl_weather_wet)
+local spare = {}                       -- pictures nobody wears
 
-local function drops()
-	if gathering == nil then
-		gathering = "waiting"
-		Live.Load(Rain.Image("beads"), BEAD_SIZE, function(pixels)
-			gathering = pixels and Live.Gathering(pixels, BEAD_SIZE, BEAD_STEPS, Live.Breather()) or false
+-- Asked for the first time one is wanted. Whether it can be drawn now.
+local function ready(k)
+	if asked[k] == nil then
+		asked[k] = "waiting"
+		local nth = solid
+		Live.Load(Rain.Image(NAMES[k]), BEAD_SIZE, function(pixels)
+			if not pixels then
+				asked[k] = "none"
+				return
+			end
+			local rest, coat = Live.Breather(), nil
+			if k == WET then
+				coat = Live.Gathering(Live.Fade(pixels, BEAD_SIZE, nth / OPAQUE), BEAD_SIZE, BEAD_STEPS, rest)
+				if nth ~= solid then return end   -- (asked for again meanwhile, otherwise solid)
+			else
+				coat = Live.Growing(pixels, BEAD_SIZE, BEAD_STEPS, SEEDS, rest)
+			end
+			coats[k], asked[k] = coat, "ready"
 		end)
 	end
-	return gathering
+	return asked[k] == "ready"
 end
 
-local function gather(p, wet, afresh)
-	local changed = Live.Gather(gathering, p, math.floor(wet * BEAD_STEPS + 0.5))
+-- `much`: { how wet, how frozen }, 0..1 of each.
+local function gather(p, much, afresh)
+	local changed = false
+	for k = WET, FROST do
+		if Live.Lay(coats, p, k, math.floor(much[k] * BEAD_STEPS + 0.5)) then changed = true end
+	end
 	if afresh then
 		Live.Write(p.image, BEAD_SIZE, p.out)
 	elseif changed then
@@ -214,20 +282,23 @@ local function gather(p, wet, afresh)
 	end
 end
 
-local function newPicture(wet)
+local function newPicture(much)
+	local clear = (coats[FROST] or coats[WET]).clear
 	local p = table.remove(spare)
 	if not p then
 		local image = Live.New(BEAD_SIZE)
 		if not image then return nil end
 		if not Live.Put(Instance.new("Texture"), image) then
-			gathering = false      -- (this Roblox will not have one on a Texture)
+			noLive = true
 			image:Destroy()
 			return nil
 		end
-		p = Live.Empty(gathering)
+		p = Live.Empty(BEAD_SIZE, clear)
 		p.image = image
+	else
+		Live.Empty(BEAD_SIZE, clear, p)
 	end
-	gather(p, wet, true)
+	gather(p, much, true)
 	return p
 end
 
@@ -346,7 +417,7 @@ local function stepShells()
 end
 
 --=====================================================================
--- BEADS, SPRAY, DRIPS
+-- BEADS, FROST, SPRAY, DRIPS
 --=====================================================================
 
 local function beadsOff(rec)
@@ -378,21 +449,42 @@ local function beadParts(rec)
 	return list
 end
 
-local function beadsOn(rec, wet, scale)
-	local id = Rain.Image("beads")
-	if not id then return end
-	local g = drops()
-	if g == "waiting" then return end
-	local clear = 1 - math.clamp(0.6 * scale, 0.1, 0.85)
-	if rec.beads and (rec.look.clear ~= clear or not rec.picture and wet < PLAIN_OFF) then beadsOff(rec) end
-	if not rec.beads then
-		rec.picture = g and newPicture(wet) or nil
-		if not rec.picture and wet < PLAIN_ON then return end
-		rec.beads = {}
-		rec.look = { id = id, clear = clear, image = rec.picture and rec.picture.image }
-	elseif rec.picture then
-		gather(rec.picture, wet)
+-- Which uploaded picture it has where it can't have a live one: frost, or
+-- beads, or none yet.
+local function plainOne(rec, much)
+	local has = rec.look and rec.look.of
+	for k = FROST, WET, -1 do
+		if Rain.Image(NAMES[k]) and much[k] >= (has == k and PLAIN_OFF or PLAIN_ON) then return k end
 	end
+	return nil
+end
+
+local function beadsOn(rec, much)
+	local want = { much[WET] > 0 and Rain.Image(NAMES[WET]) ~= nil, much[FROST] > 0 and Rain.Image(NAMES[FROST]) ~= nil }
+	if not (want[WET] or want[FROST] or rec.beads) then return end
+	local any = false
+	for k = WET, FROST do
+		if want[k] and ready(k) then any = true end
+	end
+	local live = not noLive and asked[WET] ~= "none" and asked[FROST] ~= "none"
+	if rec.picture and not live then beadsOff(rec) end
+	if rec.picture then
+		gather(rec.picture, much)
+	else
+		if live and not rec.beads then
+			if not any then return end   -- being read
+			rec.picture = newPicture(much)
+			if rec.picture then rec.look = { image = rec.picture.image, clear = 1 - OPAQUE } end
+		end
+		if not rec.picture then
+			local of = plainOne(rec, much)
+			local clear = 1 - (of == WET and solid or OPAQUE)
+			if rec.beads and (rec.look.of ~= of or rec.look.clear ~= clear) then beadsOff(rec) end
+			if not of then return end
+			rec.look = rec.look or { of = of, id = Rain.Image(NAMES[of]), clear = clear }
+		end
+	end
+	rec.beads = rec.beads or {}
 	-- On what has none yet: all of it the first time, then a gun just drawn.
 	if rec.round then shellBeads(rec.round, rec.look) end
 	local list = beadParts(rec)
@@ -424,6 +516,21 @@ local function emitter(part, name, texture, small)
 		e.Lifetime = NumberRange.new(0.1, 0.17)
 		e.Size = NumberSequence.new(small and 0.13 or 0.42)
 		e.Transparency = NumberSequence.new(0.4, 0.8)
+	elseif name == MARK .. "Mist" then
+		-- Cold air, sinking.
+		e.Color = ColorSequence.new(Color3.fromRGB(226, 240, 252))
+		e.Speed = NumberRange.new(0.1, 0.4)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Acceleration = Vector3.new(0, small and -0.8 or -1.4, 0)
+		e.Lifetime = NumberRange.new(0.9, 1.6)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-25, 25)
+		e.Size = NumberSequence.new(small and 0.15 or 0.6, small and 0.5 or 1.9)
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, small and 0.9 or 0.84),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 	else
 		e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
 		e.EmissionDirection = Enum.NormalId.Bottom
@@ -438,10 +545,12 @@ local function emitter(part, name, texture, small)
 	return e
 end
 
+local MIST = "rbxasset://textures/particles/smoke_main.dds"
+
 local function rateOf(part, name, image, small, rate)
 	local e = part:FindFirstChild(name)
 	if not e then
-		local id = rate > 0 and Rain.Image(image)
+		local id = rate > 0 and (image == "mist" and MIST or Rain.Image(image))
 		if not id then return end
 		e = emitter(part, name, id, small)
 	end
@@ -463,7 +572,7 @@ local function gunPart(rec)
 	return rec.gunPart
 end
 
-local function offIt(model, rec, amount, wet)
+local function offIt(model, rec, amount, wet, ice)
 	local mine = rec.mine
 	local function spray(part, rate, small)
 		if part and part:IsA("BasePart") then rateOf(part, MARK .. "Spray", "splash", small, rate * amount) end
@@ -473,19 +582,28 @@ local function offIt(model, rec, amount, wet)
 			rateOf(part, MARK .. "Drip", "drip", small, wet > 0.25 and rate * wet or 0)
 		end
 	end
+	local function mist(part, rate, small)
+		if part and part:IsA("BasePart") then
+			rateOf(part, MARK .. "Mist", "mist", small, ice > 0.3 and rate * ice or 0)
+		end
+	end
+	local torso = model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso")
+	-- (An ice zombie has cold air of its own.)
+	if not mine and not (torso and torso:FindFirstChild("Frost")) then mist(torso, 3) end
 	if not mine then
 		local s = rec.round and shellOf(rec.round)
 		-- (Hidden with its head, which the cap does not know of.)
 		spray(s and s.cap or model:FindFirstChild("Head"), s and s.hid > 0.5 and 0 or 9)
-		spray(model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso"), 14)
+		spray(torso, 14)
 		drip(model:FindFirstChild("Left Arm") or model:FindFirstChild("LeftLowerArm"), 3)
 		drip(model:FindFirstChild("Right Arm") or model:FindFirstChild("RightLowerArm"), 3)
-		drip(model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso"), 4)
+		drip(torso, 4)
 	end
 	local g = gunPart(rec)
 	if g then
 		spray(g, mine and 11 or 5, true)
 		drip(g, mine and 4 or 2, true)
+		mist(g, mine and 1.6 or 1, true)
 	end
 end
 
@@ -494,7 +612,7 @@ local function quiet(rec)
 	beadsOff(rec)
 	if rec.round then dropShell(rec.round) end
 	for inst in pairs(rec.items) do
-		for _, name in ipairs({ MARK .. "Spray", MARK .. "Drip" }) do
+		for _, name in ipairs({ MARK .. "Spray", MARK .. "Drip", MARK .. "Mist" }) do
 			local e = inst:FindFirstChild(name)
 			if e then e:Destroy() end
 		end
@@ -505,7 +623,7 @@ end
 local function clean(model)
 	for _, d in ipairs(model:GetDescendants()) do
 		if (d.Name == MARK and d:IsA("Texture"))
-			or ((d.Name == MARK .. "Spray" or d.Name == MARK .. "Drip") and d:IsA("ParticleEmitter")) then
+			or ((d.Name == MARK .. "Spray" or d.Name == MARK .. "Drip" or d.Name == MARK .. "Mist") and d:IsA("ParticleEmitter")) then
 			d:Destroy()
 		end
 	end
@@ -515,10 +633,11 @@ local function dryOff(model, rec)
 	quiet(rec)
 	for inst, item in pairs(rec.items) do
 		if inst.Parent then
-			applyItem(inst, item, 0, 0)
+			applyItem(inst, item, BARE, BARE)
 		end
 	end
 	model:SetAttribute(MARK, nil)
+	model:SetAttribute(MARK .. "Frost", nil)
 end
 
 --=====================================================================
@@ -552,9 +671,49 @@ local function everyone(cam)
 	return list
 end
 
-local function step(dt, scale)
+-- How wet and how frozen `rec` is after `dt` more: `amount` of rain on it, and
+-- `cold` of frost to be had where it is.
+local function weather(rec, dt, amount, cold)
+	local wet, ice = rec.wet, rec.ice
+	if ice < cold then
+		ice = math.min(ice + FREEZE * math.max(cold, 0.3) * dt, cold)
+	elseif ice > cold then
+		local left = math.max(ice - THAW * dt, cold)
+		if cold <= 0 then wet = wet + (ice - left) * MELT end
+		ice = left
+	end
+	if amount > 0 then
+		wet = wet + SOAK * amount * dt
+	elseif cold > 0 then
+		wet = wet - FREEZE * dt      -- it freezes
+	elseif ice <= 0 then
+		wet = wet - DRY * dt
+	end
+	wet = math.clamp(wet, 0, 1)
+	rec.melting = ice > 0 and cold <= 0
+	rec.still = wet == rec.wet and ice == rec.ice
+	rec.wet, rec.ice = wet, ice
+end
+
+local function same2(a, b) return a.wet == b.wet and a.ice == b.ice end
+
+-- Whether `a` is a whole one of the big steps from `b`, of `most`.
+local function stepOff(a, b, most)
+	return a ~= b and math.abs(a - b) >= most / SHINE_STEPS - 0.001
+end
+
+-- wetness, frostiness: how much of each is wanted (the settings); cold: how
+-- cold it is out.
+local function step(dt, wetness, frostiness, cold)
 	local cam = Workspace.CurrentCamera
 	if not cam then return end
+	if frostiness <= 0 then cold = 0 end
+	local thick = math.clamp(0.6 * wetness, 0.1, 0.85)
+	if thick ~= solid then      -- the setting changed: beads made again, as solid as that
+		solid, coats[WET] = thick, false
+		if asked[WET] ~= "none" then asked[WET] = nil end
+		for _, rec in pairs(bodies) do beadsOff(rec) end
+	end
 	local beaded, seen, turns, newly = 0, {}, SHINE_TURNS, false
 	local all = everyone(cam)
 	-- Who has beads keeps them a little further off than one gets them: a horde
@@ -569,53 +728,59 @@ local function step(dt, scale)
 		if i > MOST then break end
 		seen[who.model] = true
 		local rec = bodies[who.model]
-		local amount = Rain.Over(who.at)
-		local was = not rec and who.model:GetAttribute(MARK)
-		if not rec and (amount > 0 or was) then
-			rec = { wet = tonumber(was) or 0, items = {}, mine = who.mine }
-			-- Your arms and your body are one as far as rain goes.
+		local amount = wetness > 0 and Rain.Over(who.at) or 0
+		local frost = cold > 0 and math.min(cold, 1) * (Rain.Open(who.at) and 1 or INDOORS) or 0
+		local was = not rec and (who.model:GetAttribute(MARK) or who.model:GetAttribute(MARK .. "Frost"))
+		if not rec and (amount > 0 or frost > 0 or was) then
+			rec = { wet = tonumber(who.model:GetAttribute(MARK)) or 0, ice = tonumber(who.model:GetAttribute(MARK .. "Frost")) or 0,
+				items = {}, mine = who.mine }
+			-- Your arms and your body are one as far as the weather goes.
 			local other = who.mine and State.playerPuppet and bodies[State.playerPuppet]
-			if other then rec.wet = other.wet end
-			if was then clean(who.model) else rec.sheen = 0 end
+			if other then rec.wet, rec.ice = other.wet, other.ice end
+			if was then clean(who.model) else rec.seldom = BARE end
 			bodies[who.model] = rec
 		end
 		if rec then
-			if amount > 0 then
-				rec.wet = math.min(rec.wet + SOAK * amount * dt, 1)
-			else
-				rec.wet = math.max(rec.wet - DRY * dt, 0)
-			end
-			if rec.wet <= 0 and amount <= 0 then
+			local gun = who.model:FindFirstChild("LocalWeapon") or who.model:FindFirstChild("Holding")
+			weather(rec, dt, amount, frost * (1 - GUN_HEAT * BarrelHeat.Of(gun)))
+			if wetness <= 0 then rec.wet = 0 end
+			if frostiness <= 0 then rec.ice = 0 end
+			if rec.wet <= 0 and rec.ice <= 0 and amount <= 0 and frost <= 0 then
 				dryOff(who.model, rec)
 				bodies[who.model] = nil
 			else
-				local gun = who.model:FindFirstChild("LocalWeapon") or who.model:FindFirstChild("Holding")
 				if not rec.lookAt or os.clock() - rec.lookAt > RELOOK or gun ~= rec.gun then lookOver(who.model, rec) end
 				-- In steps too small to see, so most steps set nothing.
-				local look = math.floor(rec.wet * scale * 25 + 0.5) / 25
+				local look = { wet = math.floor(rec.wet * wetness * 25 + 0.5) / 25, ice = math.floor(rec.ice * frostiness * 25 + 0.5) / 25 }
 				-- The sheen in bigger ones, a few bodies at a time.
-				local sheen = rec.sheen or look
-				if sheen ~= look and turns > 0 and (rec.wet >= 1 or math.abs(look - sheen) >= scale / SHINE_STEPS - 0.001) then
-					sheen = look
+				local seldom = rec.seldom or look
+				if turns > 0 and not same2(seldom, look) and (rec.still
+					or stepOff(look.wet, seldom.wet, wetness) or stepOff(look.ice, seldom.ice, frostiness)) then
+					seldom = look
 					turns = turns - 1
 				end
-				if look ~= rec.shown or sheen ~= rec.sheen then
-					rec.shown, rec.sheen = look, sheen
+				if not rec.shown or not same2(look, rec.shown) or seldom ~= rec.seldom then
+					rec.shown, rec.seldom = look, seldom
 					who.model:SetAttribute(MARK, rec.wet)
+					who.model:SetAttribute(MARK .. "Frost", rec.ice)
 					for inst, item in pairs(rec.items) do
-						if inst.Parent then applyItem(inst, item, look, sheen) end
+						if inst.Parent then applyItem(inst, item, look, seldom) end
 					end
 				end
 				-- (Another body's put on one body a step.)
 				local free = not newly and beaded < BEADS_MOST and who.d < BEADS_NEAR
 				if who.mine or rec.beads or free then
 					local had = rec.beads
-					beadsOn(rec, math.min(rec.wet, 1), scale)
+					beadsOn(rec, { rec.wet, math.min(look.ice, 1) })
 					if rec.beads and not had and not who.mine then
 						beaded, newly = beaded + 1, true
 					end
 				end
-				offIt(who.model, rec, amount * math.min(scale, 1), math.min(look, 1))
+				local ice = math.min(look.ice, 1)
+				-- What drips: the wet that is not frozen, and what melts.
+				local runs = math.min(look.wet, 1) * (1 - ice)
+				if rec.melting and wetness > 0 then runs = math.max(runs, 0.6) end
+				offIt(who.model, rec, amount * math.min(wetness, 1), runs, ice)
 			end
 		end
 	end
@@ -624,8 +789,8 @@ local function step(dt, scale)
 			beadsOff(rec)   -- its picture for the next one
 			bodies[model] = nil
 		elseif not seen[model] then
-			-- Too far off to see: nothing off it, and dry once the rain is over.
-			if Rain.Amount() <= 0 then
+			-- Too far off to see: nothing off it, and dry once the weather is over.
+			if Rain.Amount() <= 0 and cold <= 0 then
 				dryOff(model, rec)
 				bodies[model] = nil
 			elseif not rec.quiet then
@@ -638,10 +803,13 @@ local function step(dt, scale)
 	end
 end
 
--- Every frame, after the weather's.
-function Wetness.Update(dt)
-	local scale = math.clamp(tonumber(Config.cl_weather_wet) or 1, 0, 2)
-	if scale <= 0 or (next(bodies) == nil and Rain.Amount() <= 0) then
+local function setting(v) return math.clamp(tonumber(v) or 1, 0, 2) end
+
+-- Every frame, after the weather's. cold: its frost.
+function Wetness.Update(dt, cold)
+	cold = tonumber(cold) or 0
+	local wetness, frostiness = setting(Config.cl_weather_wet), setting(Config.cl_weather_frost)
+	if (wetness <= 0 and frostiness <= 0) or (next(bodies) == nil and Rain.Amount() <= 0 and cold <= 0) then
 		if next(bodies) ~= nil then
 			for model, rec in pairs(bodies) do
 				if model.Parent then dryOff(model, rec) end
@@ -656,8 +824,14 @@ function Wetness.Update(dt)
 	local now = os.clock()
 	if now - stepAt < EVERY then return end
 	stepAt = now
-	step(math.min(due, 1), scale)
+	step(math.min(due, 1), wetness, frostiness, cold)
 	due = 0
+end
+
+-- How frozen you are, 0..1 (Player/FrostEdge).
+function Wetness.MyFrost()
+	local rec = State.playerPuppet and bodies[State.playerPuppet] or State.viewmodel and bodies[State.viewmodel]
+	return rec and rec.shown and math.min(rec.shown.ice, 1) or 0
 end
 
 return Wetness

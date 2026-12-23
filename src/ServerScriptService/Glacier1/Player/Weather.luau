@@ -12,6 +12,8 @@
 --   camera, thickening as it comes in and thinning as it goes, in the
 --   weather's colour (cl_weather_ground 0: the distance fog only).
 --   RAIN: Player/Rain, as much of it as the weather has.
+--   FROST: how cold it is (Weather.Cold): bodies, guns and the edges of your
+--   view freeze over (Player/Wetness, Player/FrostEdge).
 --
 -- One weather after another goes straight across: a downpour thins as the
 -- ice round's fog closes in, and comes back after it.
@@ -203,6 +205,9 @@ function Weather.Update(dt)
 	end
 end
 
+-- How cold it is now: the weather's frost, as far in as it is (0 none).
+function Weather.Cold() return look.frost end
+
 function Weather.Init()
 	ReplicatedStorage:GetAttributeChangedSignal(ATTR):Connect(onChanged)
 	onChanged()
@@ -215,9 +220,9 @@ Config.Command("weather_info", {
 	run = function(ctx)
 		local text = ReplicatedStorage:GetAttribute(ATTR)
 		local reply = ctx and ctx.reply or print
-		reply(("weather: %s\n  in: %d%%  ground fog: %s\n  rain: %s"):format(
+		reply(("weather: %s\n  in: %d%%  ground fog: %s  frost: %.2f\n  rain: %s"):format(
 			(type(text) == "string" and text ~= "") and text or "none",
-			math.floor(smooth(along) * 100 + 0.5), ground and "on" or "off", Rain.Info()))
+			math.floor(smooth(along) * 100 + 0.5), ground and "on" or "off", look.frost, Rain.Info()))
 		return true
 	end,
 })

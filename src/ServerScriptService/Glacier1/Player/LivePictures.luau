@@ -20,7 +20,7 @@
 --
 -- Roblox shows a change to ONE of them a frame, so they take turns (Draw).
 --
--- Used by CamoMotion (moving camos) and Wetness (beads of water).
+-- Used by CamoMotion (moving camos) and Wetness (beads of water, frost).
 
 local AssetService = game:GetService("AssetService")
 
@@ -145,7 +145,7 @@ function Live.Load(id, size, done)
 		table.insert(l.waiting, done)
 		return
 	elseif l then
-		done(l.pixels)
+		task.spawn(done, l.pixels)
 		return
 	end
 	l = { waiting = { done } }
@@ -192,6 +192,17 @@ local function rgba(r, g, b, a)
 	return math.floor(r) + math.floor(g) * 256 + math.floor(b) * 65536 + math.floor(a) * 16777216
 end
 
+-- One pixel all over it: written once, then doubled.
+local function fill(out, size, px)
+	local whole, done = size * size * 4, 4
+	buffer.writeu32(out, 0, px)
+	while done < whole do
+		local count = math.min(done, whole - done)
+		buffer.copy(out, done, out, 0, count)
+		done = done + count
+	end
+end
+
 -- Moved on by u, v (0 to 1 of a tile), tinted, `strong` 0 (gone) to 1. Into
 -- s.out, or `out`.
 function Live.Slide(s, u, v, tint, strong, out)
@@ -200,14 +211,8 @@ function Live.Slide(s, u, v, tint, strong, out)
 	local dx, dy = math.floor(u * size) % size, math.floor(v * size) % size
 	local tr, tg, tb = tint.R, tint.G, tint.B
 	-- Clear all over, in the tint (a clear pixel of another colour would show
-	-- as a dark edge): one written, then doubled.
-	local whole, done = size * size * 4, 4
-	buffer.writeu32(out, 0, rgba(tr * 255, tg * 255, tb * 255, 0))
-	while done < whole do
-		local count = math.min(done, whole - done)
-		buffer.copy(out, done, out, 0, count)
-		done = done + count
-	end
+	-- as a dark edge).
+	fill(out, size, rgba(tr * 255, tg * 255, tb * 255, 0))
 	if strong <= 0 then return out end
 	local xs, ys, rs, gs, bs, as = s.x, s.y, s.r, s.g, s.b, s.a
 	for i = 1, #xs do
@@ -220,12 +225,51 @@ function Live.Slide(s, u, v, tint, strong, out)
 end
 
 --=====================================================================
--- A PICTURE THAT GATHERS
+-- A PICTURE THAT GATHERS, OR GROWS
 --=====================================================================
+-- A COAT: an uploaded picture and when each pixel of it comes, in `steps`
+-- steps from none of it to all:
+--   { size, steps, at, px = the pixels in the order they come, upto = [step]
+--     how many are there by then, comes = when each does, pixels, clear }
 
--- A picture of many separate bits (drops) taken apart, each given its time to
--- come, small ones sooner: `steps` steps from none of them to all. (A bit over
--- the picture's edge goes on at the other side, as it is tiled.)
+local NEVER = 255
+
+local function coat(size, steps, pixels)
+	local g = { size = size, steps = steps, at = {}, px = {}, upto = { [0] = 0 }, pixels = pixels,
+		comes = buffer.create(size * size), sum = { 0, 0, 0 } }
+	for i = 0, size * size - 1 do buffer.writeu8(g.comes, i, NEVER) end
+	return g
+end
+
+local function comes(g, i, step)
+	local n = #g.at + 1
+	g.at[n], g.px[n] = i * 4, buffer.readu32(g.pixels, i * 4)
+	buffer.writeu8(g.comes, i, step)
+	for c = 1, 3 do g.sum[c] = g.sum[c] + buffer.readu8(g.pixels, i * 4 + c - 1) end
+end
+
+-- All in: how many by each step, and the colour of a clear pixel (the mean of
+-- the rest, or edges would go dark).
+local function done(g)
+	for step = 1, g.steps do g.upto[step] = g.upto[step] or g.upto[step - 1] end
+	local n = math.max(#g.at, 1)
+	g.clear = rgba(g.sum[1] / n, g.sum[2] / n, g.sum[3] / n, 0)
+	return g
+end
+
+-- `pixels` with all of it `k` as solid.
+function Live.Fade(pixels, size, k)
+	local out = buffer.create(size * size * 4)
+	buffer.copy(out, 0, pixels, 0, size * size * 4)
+	for at = 3, size * size * 4 - 1, 4 do
+		buffer.writeu8(out, at, math.floor(math.min(buffer.readu8(pixels, at) * k, 255) + 0.5))
+	end
+	return out
+end
+
+-- GATHERING: a picture of many separate bits (drops) taken apart, each given
+-- its time to come, small ones sooner. (A bit over the picture's edge goes on
+-- at the other side, as it is tiled.)
 function Live.Gathering(pixels, size, steps, rest)
 	local n = size * size
 	local bit, bits = {}, {}
@@ -257,40 +301,84 @@ function Live.Gathering(pixels, size, steps, rest)
 		b.when = 0.65 * seed / 2147483647 + 0.35 * math.sqrt(#b / most)
 	end
 	table.sort(bits, function(p, q) return p.when < q.when or (p.when == q.when and p.nth < q.nth) end)
-	local g = { size = size, steps = steps, at = {}, px = {}, upto = { [0] = 0 }, bits = #bits }
-	local sr, sg, sb, count = 0, 0, 0, 0
+	local g = coat(size, steps, pixels)
+	g.bits = #bits
 	for i, b in ipairs(bits) do
-		for _, j in ipairs(b) do
-			count = count + 1
-			g.at[count] = j * 4
-			g.px[count] = buffer.readu32(pixels, j * 4)
-			sr = sr + buffer.readu8(pixels, j * 4)
-			sg = sg + buffer.readu8(pixels, j * 4 + 1)
-			sb = sb + buffer.readu8(pixels, j * 4 + 2)
-		end
-		for step = math.floor((i - 1) / #bits * steps) + 1, math.floor(i / #bits * steps) do g.upto[step] = count end
+		local step = math.max(math.ceil(i / #bits * steps - 1e-9), 1)
+		for _, j in ipairs(b) do comes(g, j, step) end
+		g.upto[step] = #g.at
 		if rest then rest() end
 	end
-	for step = 1, steps do g.upto[step] = g.upto[step] or g.upto[step - 1] end
-	count = math.max(count, 1)
-	g.clear = rgba(sr / count, sg / count, sb / count, 0)
-	return g
+	return done(g)
 end
 
--- One with none of it there yet: { out, step }.
-function Live.Empty(g)
-	local out = buffer.create(g.size * g.size * 4)
-	for i = 0, g.size * g.size - 1 do buffer.writeu32(out, i * 4, g.clear) end
-	return { out = out, step = 0 }
+-- GROWING: outward from `seeds` ({ { x, y } }, shares of the tile), on round
+-- its edges: a pixel comes when the front reaches it, the faint ones between
+-- the crystals after them.
+local LAG = 0.12           -- of a tile, that the faintest come behind
+function Live.Growing(pixels, size, steps, seeds, rest)
+	local when, far = {}, 1e-6
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local i = y * size + x
+			local a = buffer.readu8(pixels, i * 4 + 3)
+			if a > 3 then
+				local near = 2
+				for _, s in ipairs(seeds) do
+					local dx, dy = math.abs((x + 0.5) / size - s[1]), math.abs((y + 0.5) / size - s[2])
+					dx, dy = math.min(dx, 1 - dx), math.min(dy, 1 - dy)
+					near = math.min(near, dx * dx + dy * dy)
+				end
+				local w = math.sqrt(near) + LAG * (1 - a / 255) + 0.02 * (i * 7919 % 101) / 101
+				when[i] = w
+				far = math.max(far, w)
+			end
+		end
+		if rest then rest() end
+	end
+	local by = {}
+	for step = 1, steps do by[step] = {} end
+	for i = 0, size * size - 1 do
+		if when[i] then table.insert(by[math.min(math.floor(when[i] / far * steps) + 1, steps)], i) end
+	end
+	local g = coat(size, steps, pixels)
+	for step, list in ipairs(by) do
+		for _, i in ipairs(list) do comes(g, i, step) end
+		g.upto[step] = #g.at
+		if rest then rest() end
+	end
+	return done(g)
 end
 
--- As far as `step`: only what comes or goes is drawn. Whether anything did.
-function Live.Gather(g, p, step)
+-- A picture that wears coats, one over another, with none of them there yet:
+-- { out, at = { [nth coat] = its step } }. `was`: one to be used again.
+function Live.Empty(size, clear, was)
+	local p = was or { out = buffer.create(size * size * 4) }
+	fill(p.out, size, clear)
+	p.at = {}
+	return p
+end
+
+-- The k-th of `coats` ({ coat or false }, the undermost first) taken to
+-- `step`: only what comes or goes is drawn, under those over it and over those
+-- under. Whether anything did.
+function Live.Lay(coats, p, k, step)
+	local g = coats[k]
+	if not g then return false end
 	step = math.max(0, math.min(g.steps, step))
-	local a, b = g.upto[p.step], g.upto[step]
-	p.step = step
-	for i = a + 1, b do buffer.writeu32(p.out, g.at[i], g.px[i]) end
-	for i = b + 1, a do buffer.writeu32(p.out, g.at[i], g.clear) end
+	local a, b = g.upto[p.at[k] or 0], g.upto[step]
+	p.at[k] = step
+	for n = math.min(a, b) + 1, math.max(a, b) do
+		local at, px = g.at[n], g.clear
+		for j = #coats, 1, -1 do
+			local o = coats[j]
+			if o and buffer.readu8(o.comes, at / 4) <= (p.at[j] or 0) then
+				px = buffer.readu32(o.pixels, at)
+				break
+			end
+		end
+		buffer.writeu32(p.out, at, px)
+	end
 	return a ~= b
 end
 

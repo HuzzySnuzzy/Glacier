@@ -1,4 +1,5 @@
--- tools/test_wetness.lua: bodies and guns wet in the rain (Player/Wetness),
+-- tools/test_wetness.lua: bodies and guns wet in the rain and frozen in the
+-- cold (Player/Wetness),
 -- outside Roblox, on stand-ins for the few things of it that it uses. Run by
 -- tools/check_place.py; prints FAIL: lines.
 --
@@ -15,15 +16,20 @@ V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v
 local function vec(x, y, z) return setmetatable({ X = x, Y = y, Z = z }, V) end
 V.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 V.__mul = function(a, k) return vec(a.X * k, a.Y * k, a.Z * k) end
+function V.Lerp(a, b, k) return vec(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k, a.Z + (b.Z - a.Z) * k) end
 V.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
 Vector3 = { new = vec, zero = vec(0, 0, 0) }
-Vector2 = { zero = {} }
+Vector2 = { zero = {}, new = function(x, y) return { X = x, Y = y } end }
 local C = {}
 C.__index = C
 C.__eq = function(a, b) return a.R == b.R and a.G == b.G and a.B == b.B end
 CFrame = { new = function() return CFrame.any end, Angles = function() return CFrame.any end }
 CFrame.any = setmetatable({}, { __mul = function() return CFrame.any end })
 Color3 = { new = function(r, g, b) return setmetatable({ R = r, G = g, B = b }, C) end }
+Color3.fromRGB = function(r, g, b) return Color3.new(r / 255, g / 255, b / 255) end
+function C.Lerp(a, b, k) return Color3.new(a.R + (b.R - a.R) * k, a.G + (b.G - a.G) * k, a.B + (b.B - a.B) * k) end
+ColorSequence = { new = function(...) return { ... } end }
+NumberSequenceKeypoint = ColorSequence
 local function byte(c) local function q(v) return math.floor(v * 255 + 0.5) / 255 end return Color3.new(q(c.R), q(c.G), q(c.B)) end
 NumberRange = { new = function(...) return { ... } end }
 NumberSequence = NumberRange
@@ -105,27 +111,37 @@ npcs.Parent, corpses.Parent = world, world
 for _, f in ipairs({ npcs, corpses }) do rawset(f.p, "Parent", world) end
 rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0, 5, 0) } } }, { __index = world.p }))
 
-local clock, rain, dry = 0, 0, false
+local clock, rain, dry, cold, heat = 0, 0, false, 0, 0
 os.clock = function() return clock end
 local Config, State = { cl_weather_wet = 1 }, {}
+local ids = { beads = "rbxassetid://5", splash = "rbxassetid://6", drip = "rbxassetid://4", frost = "rbxassetid://55" }
 local stubs = {
 	Config = Config, State = State,
 	Gunsmith = { IsGlass = function(p) return p.Transparency > 0.05 or p.Name == "Lens" end },
-	Rain = { Image = function(k) return "rbxassetid://" .. #k end, Amount = function() return rain end, Over = function() return dry and 0 or rain end },
+	Rain = { Image = function(k) return ids[k] end, Amount = function() return rain end, Over = function() return dry and 0 or rain end,
+		Open = function() return not dry end },
+	BarrelHeat = { Of = function() return heat end },
 	Ragdoll = { Folder = function() return corpses end },
 }
 -- Live pictures: none at first (a game that doesn't allow them), then below
--- with them: a picture is a number of drops, 0 to 40.
+-- with them: a picture is a number of drops, 0 to 40, and of steps of frost.
 local live, made, drawn = false, 0, 0
 stubs.LivePictures = {
-	Load = function(_, _, done) done(live and "pixels" or nil) end,
+	Load = function(id, _, done) done(live and id or nil) end,
 	Breather = function() end,
-	Gathering = function(_, _, steps) return { steps = steps } end,
-	Empty = function() return { step = 0 } end,
+	Fade = function(pixels) return pixels end,
+	Gathering = function(_, _, steps) return { steps = steps, clear = 1 } end,
+	Growing = function(_, _, steps, seeds) return { steps = steps, clear = 2, seeds = seeds } end,
+	Empty = function(_, _, was) local p = was or {} p.at, p.out = {}, { 0, 0 } return p end,
 	New = function() made = made + 1 return { Destroy = function() end } end,
 	Put = function(t, image) t.ColorMapContent = image return true end,
-	Gather = function(_, p, step) local was = p.step p.step = step p.out = step return was ~= step end,
-	Write = function(image, _, out) image.drops = out drawn = drawn + 1 end,
+	Lay = function(coats, p, k, step)
+		if not coats[k] then return false end
+		local was = p.at[k] or 0
+		p.at[k], p.out[k] = step, step
+		return was ~= step
+	end,
+	Write = function(image, _, out) image.drops, image.frost = out[1], out[2] drawn = drawn + 1 end,
 }
 stubs.LivePictures.Draw = stubs.LivePictures.Write
 local function finder() return setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end }) end
@@ -138,7 +154,7 @@ script = { Parent = finder() }
 require = function(n) return assert(stubs[n], "no stand-in for " .. tostring(n)) end
 
 local Wet = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/Wetness.luau"))()
-local function run(s) for _ = 1, math.ceil(s / 0.1) do clock = clock + 0.1 Wet.Update(0.1) end end
+local function run(s) for _ = 1, math.ceil(s / 0.1) do clock = clock + 0.1 Wet.Update(0.1, cold) end end
 
 -- A BODY WITH A GUN ------------------------------------------------------------
 local function body(at)
@@ -163,7 +179,7 @@ local function look(m)
 		local line = { d.Name, d.ClassName }
 		for _, k in ipairs({ "Color", "Color3", "VertexColor", "Reflectance" }) do
 			local v = d.p[k]
-			if v ~= nil then line[#line + 1] = type(v) == "number" and ("%.4f"):format(v) or ("%.4f %.4f %.4f"):format(v.R or v.X, v.G or v.Y, v.B or v.Z) end
+			if v ~= nil and typeof(v) ~= "table" then line[#line + 1] = type(v) == "number" and ("%.4f"):format(v) or ("%.4f %.4f %.4f"):format(v.R or v.X, v.G or v.Y, v.B or v.Z) end
 		end
 		for k in pairs(d.attrs) do line[#line + 1] = "@" .. k end
 		t[#t + 1] = table.concat(line, "|")
@@ -335,6 +351,124 @@ for _, mode in ipairs({ "plain", "live" }) do
 	body(vec(3, 5, 0))
 	run(10)
 	if live then check(made == 5, "a picture is used again (" .. made .. ")") end
+end
+
+-- FROZEN ------------------------------------------------------------------------
+local function near(a, b, by) return math.abs(a - b) <= (by or 0.01) end
+local function fresh(isLive)
+	cold, heat, dry, rain = 0, 0, false, 0
+	restart()
+	live, made = isLive, 0
+	local q = body(vec(3, 5, 0))
+	return q, q:FindFirstChild("Holding"):FindFirstChild("Receiver"), q:FindFirstChild("Torso")
+end
+for _, mode in ipairs({ "plain", "live" }) do
+	local q, part, chest = fresh(mode == "live")
+	local was = look(q)
+	run(1)
+	cold = 1
+	run(20)
+	check(chest.Color.B > 0.5 and chest.Color.R > 0.5 and chest.Color.B - chest.Color.R > -0.05, mode .. ": a body in the cold goes pale and blue")
+	check(near(part.Color.R, 0.2) and part.Reflectance > 0.05 and part.Reflectance < 0.1, mode .. ": its gun keeps its colour, glazed")
+	check(q:FindFirstChild("Handle"):FindFirstChild("Hair").VertexColor.Z > 1.2, mode .. ": its hair white")
+	check(count(part, "GlacierWet") == 6, mode .. ": frost on the gun")
+	check(chest:FindFirstChild("GlacierWetMist").Rate > 2, mode .. ": cold air off it")
+	check(not chest:FindFirstChild("GlacierWetSpray") or chest:FindFirstChild("GlacierWetSpray").Rate == 0, mode .. ": no rain on it")
+	local pic = part:FindFirstChild("GlacierWet")
+	if mode == "live" then
+		check(pic.ColorMapContent.frost == 40 and pic.ColorMapContent.drops == 0, "all its frost there, and no drops")
+	else
+		check(pic.Texture == ids.frost, "the uploaded frost, where there is no live one")
+	end
+	local frozen = look(q)
+	run(10)
+	check(look(q) == frozen, mode .. ": frozen is as frozen as it gets")
+	-- Killed: the corpse is as frozen, and thaws as the living do.
+	local dead = q:Clone()
+	dead.Name, dead.Parent = "Puppet_Ragdoll", corpses
+	run(0.5)
+	check(near(dead:FindFirstChild("Torso").Color.B, chest.Color.B), mode .. ": a corpse stays frozen")
+	cold = 0
+	run(5)
+	check(chest:FindFirstChild("GlacierWetDrip").Rate > 0, mode .. ": it drips as it melts")
+	run(3)
+	run(3)
+	check(chest.Color.G < 0.42 and chest.Color.B < 0.17, mode .. ": and is wet after")
+	run(40)
+	check(look(q) == was and look(dead) == was, mode .. ": then dry, exactly as it was")
+end
+
+-- Put on once: from the first drop, through the freeze, to dry again.
+do
+	local q, part = fresh(true)
+	rain = 1
+	run(12)
+	local pic = part:FindFirstChild("GlacierWet")
+	check(pic.ColorMapContent.drops == 40 and pic.ColorMapContent.frost == 0, "beads first")
+	rain, cold = 0, 1
+	local set, sheens = watch(part, 6)
+	check(set == 0 and pic.ColorMapContent.frost > 10 and pic.ColorMapContent.frost < 30, "frost grows over the beads, in the same picture (" .. set .. " steps set a Texture)")
+	set = set + watch(part, 14)
+	check(set == 0 and part:FindFirstChild("GlacierWet") == pic and pic.ColorMapContent.frost == 40 and made == 1, "nothing on the gun is set for it")
+	-- Fired hot, it draws back; cooled, it comes again.
+	heat = 1
+	run(12)
+	check(pic.ColorMapContent.frost > 5 and pic.ColorMapContent.frost < 15, "firing melts it off the gun (" .. pic.ColorMapContent.frost .. ")")
+	heat = 0
+	run(15)
+	check(pic.ColorMapContent.frost == 40, "and it comes back")
+	dry = true
+	run(15)
+	check(near(pic.ColorMapContent.frost, 22, 1), "under a roof, about half (" .. pic.ColorMapContent.frost .. ")")
+	Config.cl_weather_frost = 0
+	run(0.5)
+	check(pic.ColorMapContent.frost == 0 or not pic.Parent, "cl_weather_frost 0: none")
+	Config.cl_weather_frost, dry = nil, false
+	local seldom
+	Config.cl_weather_wet = 0
+	run(0.5)
+	seldom = select(2, watch(part, 20))
+	check(seldom <= 8, "frost alone comes in a few steps too (" .. seldom .. ")")
+	Config.cl_weather_wet = 1
+end
+
+-- How frozen you are, for the edges of your view.
+do
+	local q = fresh(true)
+	State.playerPuppet = q
+	check(Wet.MyFrost() == 0, "not frozen at first")
+	cold = 1
+	run(7)
+	local half = Wet.MyFrost()
+	run(20)
+	check(half > 0.3 and half < 0.7 and Wet.MyFrost() == 1, "then more and more")
+	cold = 0
+	run(60)
+	check(Wet.MyFrost() == 0, "and not again")
+	State.playerPuppet = nil
+end
+
+-- No picture for frost yet (RainImages.frost 0): the rest of it still shows.
+do
+	local q, part, chest = fresh(true)
+	ids.frost, cold = nil, 1
+	run(20)
+	check(chest.Color.B > 0.5 and count(part, "GlacierWet") == 0, "no picture: pale all the same")
+end
+
+-- Its crystals grow from where the picture has them start.
+do
+	local function seeds(path, from, to)
+		local f = assert(io.open(root .. "/" .. path)) local t = f:read("*a") f:close()
+		local a = assert(t:find(from, 1, true), path) local list = {}
+		for x, y in t:sub(a, (t:find(to, a, true))):gmatch("[%({]%s*(0%.%d+), (0%.%d+)%s*[%)}]") do
+			list[#list + 1] = tonumber(x) .. "," .. tonumber(y)
+		end
+		return #list, table.concat(list, " ")
+	end
+	local n, a = seeds("tools/make_frost_textures.py", "SEEDS = [", "]")
+	local m, b = seeds("src/ServerScriptService/Glacier1/Player/Wetness.luau", "local SEEDS = {", "\n\n")
+	check(n == 10 and m == 10 and a == b, "SEEDS are the same in Wetness and make_frost_textures.py (" .. n .. ", " .. m .. ")")
 end
 
 print(fails == 0 and "wetness: ok" or (fails .. " failed"))

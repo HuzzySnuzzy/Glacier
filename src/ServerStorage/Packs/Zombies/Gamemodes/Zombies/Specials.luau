@@ -43,11 +43,12 @@ Specials.ROUNDS = {
 		tint = Color3.fromRGB(205, 230, 255),     -- the world's (a cold light); nil: none
 		-- A dense freezing fog rolls in as it starts and back out after
 		-- (Glacier.SetWeather): close, pale blue, and banks of mist along
-		-- the floor. nil: none.
+		-- the floor, and everyone and their guns frost over. nil: none.
 		weather = {
 			fog = { density = 0.82, offset = 0.08, haze = 2.8, glare = 0,
 				color = Color3.fromRGB(196, 214, 228), decay = Color3.fromRGB(120, 142, 162) },
 			ground = { color = Color3.fromRGB(214, 228, 240), amount = 1.3 },
+			frost = { amount = 1 },
 			fadeIn = 12, fadeOut = 9,
 		},
 	},

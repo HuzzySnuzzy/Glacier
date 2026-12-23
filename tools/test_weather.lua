@@ -36,6 +36,9 @@ check(near(mid.fogShare, 1), "fog stays whole between two weathers")
 check(near(mid.fog.density, (0.42 + 0.82) / 2) and near(mid.fog.color.r, (74 + 196) / 2), "fog goes across")
 check(near(mid.rain, 0.8) and near(mid.ground, 0.65), "rain thins as the mist comes")
 check(W.Blend(pour, ice, 1).rain == 0, "and stops")
+-- Cold comes and goes with it.
+check(W.KINDS.freeze and W.Look(W.KINDS.freeze).frost == 1 and pour.frost == 0, "a freeze is cold, a downpour is not")
+check(near(W.Blend(pour, W.Look(W.KINDS.freeze), 0.5).frost, 0.5) and W.Look({ frost = { amount = 9 } }).frost == 1, "frost rolls in")
 -- Turned back half way: from where it is.
 check(near(W.Blend(mid, pour, 0).rain, 0.8) and near(W.Blend(mid, pour, 1).rain, 1.6), "turned back from where it is")
 

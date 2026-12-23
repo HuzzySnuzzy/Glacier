@@ -130,9 +130,10 @@ G.SetWeather({
 		color = Color3.fromRGB(196, 214, 228), decay = Color3.fromRGB(120, 142, 162) },
 	ground = { color = Color3.fromRGB(214, 228, 240), amount = 1.3 },  -- mist along the floor
 	rain = { amount = 1.6, color = Color3.fromRGB(188, 202, 220) },    -- falling rain (0-3)
+	frost = { amount = 1 },     -- everyone and their guns freeze over (0-1)
 	fadeIn = 12, fadeOut = 9,   -- seconds
 })
-G.SetWeather("downpour")   -- or one by name: rain, downpour, fog
+G.SetWeather("downpour")   -- or one by name: rain, downpour, fog, freeze
 ```
 
 - **fog**: the Atmosphere taken toward these values, eased in (slow to
@@ -163,6 +164,16 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, fog
   `GlacierModules/RainImages`; one without an id isn't drawn. For each
   player: `cl_weather_rain`, `cl_weather_lens` (0-2, Options, Advanced,
   World).
+- **frost** (`Player/Wetness`): bodies, arms and guns freeze over, wherever
+  they are, about half as far under a roof: paler, ice crystals growing
+  across them, cold air sinking off them. Beads of rain on them freeze
+  under it. Firing warms a gun, and the frost draws back from it; out of the
+  cold it melts and leaves them wet. The frozen's own view frosts at the
+  edges (`Player/FrostEdge`), and clears while they aim through a scope. Its
+  pictures are `assets/frost` (`tools/make_frost_textures.py`), their ids
+  `frost` and `frostedge` in `GlacierModules/RainImages`; without them there
+  is only the paleness and the cold air. For each player:
+  `cl_weather_frost` (0-2, Options, World: Frost). `weather freeze` tries it.
 - **by name**: `GlacierModules/WeatherKinds` holds them; add your own.
   `weather <name>` (console, cheats) tries one; `weather clear` ends it.
 - One weather after another blends straight across.
@@ -172,7 +183,7 @@ of those names. Zombies plays the whole map in it, but for a special round
 with a weather of its own; the map's comes back after.
 
 `weather_info` (console) shows the weather set and how far it has rolled
-in. Zombies' Ice Round brings a dense freezing fog this way.
+in. Zombies' Ice Round brings a dense freezing fog, and frost, this way.
 
 ## Gravity and air
 

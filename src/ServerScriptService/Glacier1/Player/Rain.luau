@@ -533,8 +533,14 @@ Rain.Image = imageOf
 function Rain.Amount() return running and falling or 0 end
 function Rain.Over(point)
 	if not running or falling <= 0.01 then return 0 end
+	return Rain.Open(point) and falling or 0
+end
+
+-- Whether the sky is open over `point`, raining or not.
+function Rain.Open(point)
+	refreshParams()
 	local hit = skyHit(point.X, point.Z, point.Y)
-	return (not hit or hit.Y <= point.Y + 0.6) and falling or 0
+	return not hit or hit.Y <= point.Y + 0.6
 end
 
 -- Drops still on the lens after it: keep calling Update until they are gone.

@@ -110,11 +110,11 @@ local rain = blank(8)
 for _, p in ipairs({ { 0, 2 }, { 7, 2 }, { 0, 3 }, { 7, 3 }, { 2, 0 }, { 4, 0 }, { 6, 5 }, { 3, 5 }, { 4, 7 } }) do dot(rain, 8, p[1], p[2], 90, 100, 110, 200) end
 local drops = Live.Gathering(rain, 8, 10)
 check(drops.bits == 5, "drops told apart, one over the edge being one (" .. drops.bits .. ")")
-local p = Live.Empty(drops)
+local p = Live.Empty(8, drops.clear)
 check(shows(p.out) == 0, "none at first")
 local last = 0
 for step = 1, 10 do
-	Live.Gather(drops, p, step)
+	Live.Lay({ drops }, p, 1, step)
 	local n = shows(p.out)
 	check(n >= last, "more and more")
 	last = n
@@ -122,7 +122,31 @@ end
 check(last == 9, "to all of them")
 r, g, b, a = at(p.out, 8, 7, 2)
 check(r == 90 and g == 100 and b == 110 and a == 200, "as they were painted")
-check(Live.Gather(drops, p, 10) == false and Live.Gather(drops, p, 0) == true and shows(p.out) == 0, "and back to none")
+check(Live.Lay({ drops }, p, 1, 10) == false and Live.Lay({ drops }, p, 1, 0) == true and shows(p.out) == 0, "and back to none")
+
+-- Frost: from its seeds outward, round the tile's edges, over the drops and
+-- off them again.
+local ice = blank(8)
+for i = 0, 63 do dot(ice, 8, i % 8, math.floor(i / 8), 240, 250, 255, 255) end
+local grown = Live.Growing(ice, 8, 10, { { 0, 0 } })
+local both = { drops, grown }
+p = Live.Empty(8, drops.clear, p)
+Live.Lay(both, p, 1, 10)
+Live.Lay(both, p, 2, 3)
+local function iced(x, y) return at(p.out, 8, x, y) == 240 end
+check(iced(0, 0) and iced(7, 7) and not iced(4, 4) and not iced(4, 0), "frost starts at its seed and goes on over the edge")
+local some = shows(p.out)
+check(some > 9 and some < 40, "a part of it (" .. some .. ")")
+Live.Lay(both, p, 1, 0)
+check(iced(0, 0) and select(4, at(p.out, 8, 6, 5)) == 0, "drops go from under it, not it")
+Live.Lay(both, p, 1, 10)
+check(iced(0, 0) and at(p.out, 8, 6, 5) == 90, "and come only where it is not")
+Live.Lay(both, p, 2, 10)
+check(shows(p.out) == 64 and iced(4, 4) and iced(6, 5), "to all over")
+Live.Lay(both, p, 2, 0)
+check(shows(p.out) == 9 and at(p.out, 8, 7, 2) == 90, "melted: the drops under it again")
+check(select(4, at(Live.Fade(rain, 8, 0.5), 8, 0, 2)) == 100, "half as solid")
+check(Live.Lay({ false, grown }, Live.Empty(8, grown.clear), 1, 5) == false, "one not ready yet is not drawn")
 
 -- STREAKS ----------------------------------------------------------------------
 local STREAKS = root .. "/src/ReplicatedStorage/GlacierModules/CamoStreaks.luau"
