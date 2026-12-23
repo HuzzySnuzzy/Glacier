@@ -2,13 +2,14 @@
 return {
 	name = "Hex Grid",
 	onlyFor = "examples",                   -- an engine example: only its owner sees it (ReplicatedStorage.GlacierModules.OnlyFor)
-	-- MOVING: a tiled picture of hexagons over a dark gun, drifting and
-	-- breathing.
-	texture = "rbxassetid://100099190550334",
-	tile = 0.6,                       -- studs a tile
-	color = { 120, 220, 255 },        -- the picture's tint
-	partColor = { 22, 26, 32 },
+	-- MOVING: cells lighting up as waves go through them, painted by the
+	-- game (GlacierModules.CamoArt).
+	drawn = { kind = "hex", seed = 5, speed = 1 },
+	texture = "",                           -- it, still, where the game may not paint its own: assets/camos/hexgrid.png, uploaded
+	tile = 1,                               -- studs a tile
+	color = { 96, 214, 255 },               -- the light
+	partColor = { 17, 21, 28 },             -- the gun under it
 	material = "SmoothPlastic",
-	scroll = { 0.25, 0.12 },          -- studs a second, across and down
-	pulse = { speed = 0.5, min = 0.15, max = 0.6 },
+	reflectance = 0.06,
+	glow = 2,                               -- how strongly it lights up by itself
 }

@@ -11,10 +11,10 @@
 --     of a thousand triangles or a hundred thousand costs the same, and ten
 --     guns the same as one. (They take turns, one a frame: four camos in view
 --     at 60 frames a second move 15 times a second each.)
---   * STREAKS (`streaks`; GlacierModules.CamoStreaks): a picture the game draws
---     itself, light running along cracks. One picture for all of a camo's
---     colours: the colour is each texture's tint. It is there even with
---     cl_camo_motion 0, lit evenly and still.
+--   * ONE THE GAME PAINTS ITSELF (`drawn`: GlacierModules.CamoArt; `streaks`:
+--     CamoStreaks), still or moving: also a live picture. One for all of a
+--     camo's colours: the colour is each texture's tint. It is there even with
+--     cl_camo_motion 0, still; a still one is painted once.
 --   * A camo that only turns THE GUN'S OWN COLOUR (hue, with no picture) sets
 --     its parts' Color, which Roblox does without building them again.
 --
@@ -29,6 +29,7 @@ local Workspace         = game:GetService("Workspace")
 local Modules  = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config   = require(Modules:WaitForChild("Config"))
 local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
+local Art      = require(Modules:WaitForChild("CamoArt"))
 local Streaks  = require(Modules:WaitForChild("CamoStreaks"))
 local Live     = require(script.Parent:WaitForChild("LivePictures"))
 
@@ -83,7 +84,7 @@ end
 -- THE LIVE PICTURES
 --=====================================================================
 
-local pictures = {}        -- [camo name, or its family's] = { def, state, image, frames or streaks, drawnAt, seen }
+local pictures = {}        -- [camo name, or its family's] = { def, state, image, frames or art, drawnAt, seen }
 local textures = {}        -- [Texture, or a part worn by its UVs] = its camo's name
 local wire
 
@@ -92,12 +93,10 @@ local function pictureOf(def)
 	return type(def.frames) == "table" and type(def.frames[1]) == "string" and def.frames[1] or nil
 end
 
-local function hasStreaks(def) return type(def) == "table" and type(def.streaks) == "table" end
-
 -- What its picture goes by.
 local function keyOf(name)
 	local c = Gunsmith.Camo(name)
-	return c and c.family and hasStreaks(c.def) and c.family or name
+	return c and c.family and Gunsmith.Drawn(c.def) and c.family or name
 end
 
 -- Onto every texture that waited for it, at once: each gun is built again one
@@ -117,13 +116,22 @@ local function pictureFor(name)
 	local def = c and c.def
 	p = { state = "still", drawnAt = 0, frames = {}, def = def, size = SIZE }
 	pictures[key] = p
-	if hasStreaks(def) then
-		p.size = FINE
-		p.image = Live.New(FINE)
+	if Gunsmith.Drawn(def) then
+		local streaks = type(def.streaks) == "table"
+		if not streaks and not Art.Kind(def.drawn) then
+			p.state = "failed"
+			return p
+		end
+		p.size = streaks and FINE or Art.Size(def.drawn)
+		p.moves = streaks or Art.Moves(def.drawn)
+		p.gap = streaks and 0 or 1 / Art.Rate(def.drawn)
+		p.light = streaks and Streaks.Light or Art.Light
+		p.image = Live.New(p.size)
 		p.state = p.image and "loading" or "failed"
 		if p.image then
 			task.spawn(function()
-				p.streaks = Streaks.New(tonumber(def.streaks.seed) or 1, FINE, Live.Breather())
+				p.art = streaks and Streaks.New(tonumber(def.streaks.seed) or 1, p.size, Live.Breather())
+					or Art.New(def.drawn, p.size, Live.Breather())
 				p.state = "ready"
 				wireAll(key)
 			end)
@@ -154,9 +162,9 @@ end
 local function draw(p, now, atOnce)
 	p.drawnAt = now
 	local put = atOnce and Live.Write or Live.Draw
-	if p.streaks then
-		local changed = Streaks.Light(p.streaks, motion() > 0 and now or nil)
-		if changed or atOnce then put(p.image, p.size, p.streaks.out) end
+	if p.art then
+		local changed = p.light(p.art, p.moves and motion() > 0 and now or nil)
+		if changed or atOnce then put(p.image, p.size, p.art.out) end
 		return
 	end
 	local v = CamoMotion.At(p.def, now)
@@ -170,9 +178,9 @@ local function wornBy(inst)
 end
 
 local function wanted(inst)
-	-- (Without it streaks have no picture at all.)
+	-- (Without it one the game paints has no picture at all.)
 	local c = Gunsmith.Camo(textures[inst])
-	if c and hasStreaks(c.def) then return true end
+	if c and Gunsmith.Drawn(c.def) then return true end
 	local cam = Workspace.CurrentCamera
 	local how = motion()
 	return how >= 2 and inst:IsDescendantOf(Workspace) or how == 1 and cam ~= nil and inst:IsDescendantOf(cam)
@@ -188,8 +196,8 @@ function wire(inst)
 	if p.drawnAt == 0 then draw(p, os.clock(), true) end
 	if not Live.Put(on, p.image) then return end
 	inst:SetAttribute(LIVE, true)
-	if p.streaks then
-		-- Its colour is the texture's own. White where it glows, so without the
+	if p.art then
+		-- Its colour is the texture's own. Brightest where it glows, so without the
 		-- uploaded one it is its own glow map.
 		if on:IsA("Texture") and p.def.glow and not pictureOf(p.def) then Live.Put(on, p.image, "EmissiveMaskContent") end
 	elseif on:IsA("Texture") then
@@ -265,9 +273,14 @@ local function start()
 end
 
 -- Drawn on this screen, near enough: not your body's hidden copy of the gun in
--- first person, nor the viewmodel behind a scope.
+-- first person, nor the viewmodel behind a scope. In a menu (the gunsmith's
+-- preview): while it is open.
 local function shown(part, cam, eye)
-	if part.LocalTransparencyModifier >= 0.99 or not part:IsDescendantOf(Workspace) then return false end
+	if part.LocalTransparencyModifier >= 0.99 then return false end
+	if not part:IsDescendantOf(Workspace) then
+		local gui = part:FindFirstAncestorWhichIsA("LayerCollector")
+		return gui ~= nil and gui.Enabled
+	end
 	return part:IsDescendantOf(cam) or motion() >= 2 and (part.Position - eye).Magnitude <= RANGE
 end
 
@@ -299,9 +312,9 @@ function CamoMotion.Update()
 		for inst in pairs(textures) do
 			if wanted(inst) then wire(inst) else unwire(inst) end
 		end
-		-- Streaks stay, lit evenly.
+		-- What the game paints stays, still.
 		for _, p in pairs(pictures) do
-			if how <= 0 and p.streaks and p.drawnAt > 0 then draw(p, os.clock()) end
+			if how <= 0 and p.art and p.drawnAt > 0 then draw(p, os.clock()) end
 		end
 		lookAt = 0
 	end
@@ -311,7 +324,7 @@ function CamoMotion.Update()
 	if now >= lookAt then look(now, cam) end
 	local gap = 1 / rate()
 	for _, p in pairs(pictures) do
-		if p.seen and p.state == "ready" and now - p.drawnAt >= gap - 0.002 and not Live.Waiting(p.image) then draw(p, now) end
+		if p.seen and p.state == "ready" and (p.moves or not p.art) and now - p.drawnAt >= math.max(gap, p.gap or 0) - 0.002 and not Live.Waiting(p.image) then draw(p, now) end
 	end
 	-- Colours round the rainbow: your own gun's as often, others' a third.
 	local memo = {}
@@ -335,10 +348,10 @@ function CamoMotion.Update()
 end
 
 function CamoMotion.Info()
-	local lines = { ("moving camos: %s, %d a second"):format(({ [0] = "still", "your gun only", "everyone's" })[motion()] or "everyone's", rate()) }
+	local lines = { ("camos: %s, %d a second"):format(({ [0] = "still", "your gun only", "everyone's" })[motion()] or "everyone's", rate()) }
 	for name, p in pairs(pictures) do
 		if p.state ~= "still" then
-			table.insert(lines, ("  %s: %s%s"):format(name, p.state, p.state == "ready" and (p.seen and ", moving" or ", not in view") or ""))
+			table.insert(lines, ("  %s: %s%s"):format(name, p.state, p.state == "ready" and (p.art and not p.moves and ", still" or p.seen and ", moving" or ", not in view") or ""))
 		end
 	end
 	if Live.Why() then
@@ -350,7 +363,7 @@ end
 
 Config.Command("camo_info", {
 	args = {},
-	help = "the moving camos on your screen, and whether their live pictures work",
+	help = "the live camos on your screen, and whether their pictures work",
 	run = function(ctx)
 		local reply = ctx and ctx.reply or print
 		reply(CamoMotion.Info())

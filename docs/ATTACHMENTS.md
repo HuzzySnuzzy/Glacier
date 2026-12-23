@@ -186,6 +186,7 @@ return {
     hidden = true,  -- never in the gunsmith: only a game mode or the mod menu puts it on
     reflectance = 0.14,  -- how much the gun under it mirrors
     glow = 2.5,          -- the picture lights up by itself, brighter where it is whiter
+    drawn = { kind = "magma", seed = 5, speed = 1 },  -- a pattern the game paints itself (below)
     streaks = { seed = 23 },  -- glowing cracks the game draws itself (below)
     colors = {  -- the same camo in several colours (anything in one is over the camo's own)
         { name = "Red", color = { 255, 42, 36 } }, { name = "Blue", color = { 48, 130, 255 } },
@@ -198,15 +199,43 @@ return {
 another `fxColor`. `Gunsmith.RollCamo("Obsidian")` gives the name of one at
 random; given one's own name, that one.
 
+**Painted by the game** (`drawn`): a pattern it paints itself from `seed`
+(`GlacierModules.CamoArt`), so nothing has to be uploaded to see it.
+`colors = { { r, g, b }, ... }` in it are its colours, if not its own.
+
+| `kind` | | its colours |
+|---|---|---|
+| `blobs` | patches of paint (Woodland) | the ground, then each patch over it |
+| `shards` | splinters of ice (Arctic) | light to dark, the first the most |
+| `stripes` | a tiger's | coat, lighter coat, stripes |
+| `pixels` | blocks (Digital) | light to dark |
+| `weave` | carbon fibre | dark, light |
+| `folds` | folded steel (Damascus) | dark, light |
+| `filigree` | engraved scrolls, the gun's colour between (Gold) | the cut, its shining edge |
+| `hex` * | cells lit by waves going through them | white: the camo's `color` |
+| `facets` * | cut glass going round the rainbow (Prism) | |
+| `magma` * | glowing cracks in rock | |
+| `stars` * | a nebula and stars (Galaxy) | the dark, then three lights |
+| `caustics` * | light through water (Tide) | deep, shallow, light |
+| `code` * | signs falling in columns (Code Rain) | white: the camo's `color` |
+
+Those with a * move with `speed` (1 as made, 2 twice as fast; without it
+they stay still). `weave` and `filigree` are the same from any seed.
+
+**Uploading one.** `assets/camos` has each camo's pattern as a picture,
+four times as fine. As its `texture` a still camo wears it from then on; a
+moving one wears it, still, where live pictures aren't allowed, and as its
+glow map. After changing a pattern: `python3 tools/make_camo_textures.py
+Magma` (its module's name; none: all of them) paints it again, to upload
+again.
+
 **Streaks** (`streaks`): cracks with light running along them over faintly
 shining glass, drawn by the game from `seed` (`GlacierModules.CamoStreaks`;
 another number, other cracks): nothing has to be uploaded to see them. All of
 a camo's colours share the one picture (256 x 256), tinted. Upload the still
 one as its `texture` as well: it is what shows where live pictures aren't
 allowed, and the glow map (EmissiveMask) that lights the cracks up in the
-dark. `python3 tools/make_camo_textures.py` paints Zombies' Obsidian's
-(`assets/camos/obsidian.png`) from the camo's own seed; run it, and upload
-again, after changing that.
+dark (Zombies' Obsidian's: `assets/camos/obsidian.png`).
 
 **A hidden camo** (`hidden = true`, the **Hidden** switch in Dev Tools)
 is a special one: the gunsmith never lists it, it can't be chosen in hand,
@@ -228,7 +257,9 @@ second (`Player/CamoMotion`). A gun's triangles don't come into it, and ten
 guns in a camo cost what one does. Roblox shows a change to one live picture
 a frame, so they take turns: four moving camos in view at 60 frames a second
 move 15 times a second each. A camo that only turns the gun's own
-colour (`hue`, no picture: Prism) sets the parts' Color, which is cheap.
+colour (`hue`, no picture) sets the parts' Color, which is cheap. One the
+game paints is 256 x 256 (water 128), only what changed in it painted again,
+20 or 30 times a second; a still one is painted once.
 
 **Live pictures have to be allowed.** In Studio they work as they are. A
 published game needs **Allow Mesh / Image APIs** on (Studio: Experience
@@ -338,7 +369,9 @@ some players):
 - **Mags:** Extended Mag (+10 rounds, slower reload), Fast Mag.
 - **Grip, stock and rail:** Foregrip, Heavy Stock, Laser, Weapon Light.
 - **Keychain:** the Glacier Charm.
-- **Camos:** Arctic, Gold, Prism (moving rainbow), Hex Grid (moving hexagons).
+- **Camos, still:** Woodland, Arctic, Digital, Tiger, Carbon Fibre, Damascus,
+  Gold (engraved).
+- **Camos, moving:** Hex Grid, Tide, Code Rain, Prism, Magma, Galaxy.
 
 ## Not here yet
 

@@ -173,6 +173,7 @@ local ORDER = {
 	"name", "onlyFor", "hidden", "slot", "desc", "fits", "zoom", "adsTime", "eyeRelief", "scope", "laser", "flashlight",
 	"image", "back", "size", "chain", "links", "hides", "stats",
 	"texture", "tile", "color", "transparency", "partColor", "material", "meshTexture",
+	"drawn", "kind", "seed", "speed", "streaks", "reflectance", "glow", "colors",
 	"scroll", "frames", "fps", "hue", "pulse",
 }
 
@@ -316,13 +317,49 @@ local function setCamo(part, model, take)
 	end
 end
 
+-- ONE THE GAME PAINTS ITSELF (GlacierModules.CamoArt, CamoStreaks): painted
+-- here too, coarser, one picture for each way it is set up.
+local AssetService = game:GetService("AssetService")
+local PAINT = 128
+local painted = {}      -- [how it is set up] = { image, art, light, moves } or false
+local function painter(name)
+	local folder = ReplicatedStorage:FindFirstChild("GlacierModules")
+	local module = folder and folder:FindFirstChild(name)
+	local ok, got = pcall(function() return require(module:Clone()) end)
+	return ok and got or nil
+end
+
+local function paintOf(def)
+	local streaks = type(def.streaks) == "table"
+	local spec = streaks and def.streaks or def.drawn
+	if type(spec) ~= "table" then return nil end
+	local key = tostring(streaks) .. lit(spec, "")
+	if painted[key] == nil then
+		painted[key] = false
+		pcall(function()
+			local Painter = painter(streaks and "CamoStreaks" or "CamoArt")
+			local art = Painter.New(streaks and (tonumber(spec.seed) or 1) or spec, PAINT)
+			Painter.Light(art, nil)
+			local image = AssetService:CreateEditableImage({ Size = Vector2.new(PAINT, PAINT) })
+			image:WritePixelsBuffer(Vector2.zero, image.Size, art.out)
+			painted[key] = { image = image, art = art, light = Painter.Light, moves = streaks or Painter.Moves(spec), at = 0 }
+		end)
+	end
+	return painted[key] or nil
+end
+
 local function applyCamo(model, def)
 	local texture = type(def.texture) == "string" and def.texture ~= "" and def.texture
 		or (type(def.frames) == "table" and type(def.frames[1]) == "string" and def.frames[1]) or nil
 	if texture and string.match(texture, "^%d+$") then texture = "rbxassetid://" .. texture end
+	local paint = paintOf(def)
+	local content = paint and Content.fromObject(paint.image) or nil
 	local tile = math.max(tonumber(def.tile) or 2, 0.05)
-	local tint = colourOf(def.color, Color3.new(1, 1, 1))
+	-- (In several colours: the first of them.)
+	local first = type(def.colors) == "table" and type(def.colors[1]) == "table" and def.colors[1] or {}
+	local tint = colourOf(def.color or first.color, Color3.new(1, 1, 1))
 	local partColour = colourOf(def.partColor, nil)
+	local shine = tonumber(def.reflectance)
 	local material = nil
 	if type(def.material) == "string" then pcall(function() material = Enum.Material[def.material] end) end
 	local hue = (tonumber(def.hue) or 0) ~= 0
@@ -344,11 +381,12 @@ local function applyCamo(model, def)
 			end
 			if material then pcall(function() d.Material = material end) end
 			if partColour then d.Color = partColour end
+			if shine then d.Reflectance = shine end
 			d:SetAttribute("CamoHueBase", d.Color)
-			local byUV = mesh and texture and def.meshTexture ~= false
+			local byUV = mesh and texture and def.meshTexture ~= false and not paint
 				and type(def.scroll) ~= "table" and type(def.pulse) ~= "table"
 				and not (hue and d:IsA("MeshPart"))
-			if texture then
+			if texture or content then
 				if byUV then
 					pcall(function() mesh[prop] = texture end)
 					if mesh:IsA("SpecialMesh") then mesh.VertexColor = Vector3.new(tint.R, tint.G, tint.B) end
@@ -357,7 +395,10 @@ local function applyCamo(model, def)
 					for _, face in ipairs(FACES) do
 						local t = Instance.new("Texture")
 						t.Name = "GunsmithCamo"
-						t.Texture = texture
+						if texture then t.Texture = texture end
+						if content and not pcall(function() t.ColorMapContent = content end) then
+							pcall(function() t.TextureContent = content end)
+						end
 						t.Face = face
 						t.StudsPerTileU, t.StudsPerTileV = tile, tile
 						t.Color3 = tint
@@ -473,6 +514,13 @@ local function animate()
 		if not copy then return end
 		local def = state.form
 		local t = os.clock()
+		local paint = paintOf(def)
+		if paint and paint.moves and t - paint.at >= 1 / 20 then
+			paint.at = t
+			if paint.light(paint.art, t) then
+				pcall(function() paint.image:WritePixelsBuffer(Vector2.zero, paint.image.Size, paint.art.out) end)
+			end
+		end
 		local tile = math.max(tonumber(def.tile) or 2, 0.05)
 		local hue = tonumber(def.hue) or 0
 		for _, d in ipairs(copy:GetDescendants()) do
@@ -1358,6 +1406,41 @@ local function camoForm(body, ctx, f)
 	UI.Label(sec, "On a mesh the camo takes the place of its own look (its texture and SurfaceAppearance). Its picture goes "
 		.. "on by the mesh's UVs; tiled onto each side instead when it scrolls, pulses or goes round the rainbow, or "
 		.. "with Meshes: tiled.", { dim = true, small = true })
+
+	-- A picture the game paints (GlacierModules.CamoArt).
+	local ps = UI.Section(body, "Painted by the game", type(f.drawn) ~= "table")
+	UI.Label(ps, "A pattern the game paints itself: nothing to upload. Its Picture above, if it has one, is the same "
+		.. "pattern uploaded.", { dim = true, small = true })
+	local Art = painter("CamoArt")
+	local kinds = UI.Grid(ps, 92, 22)
+	UI.Button(kinds, "None", function()
+		f.drawn = nil
+		changed(ctx)
+	end, { active = type(f.drawn) ~= "table" })
+	local own = nil
+	for _, k in ipairs(Art and Art.Kinds() or {}) do
+		local on = type(f.drawn) == "table" and f.drawn.kind == k.name
+		if on then own = k end
+		UI.Button(kinds, k.name .. (k.moves and " *" or ""), function()
+			f.drawn = { kind = k.name, seed = type(f.drawn) == "table" and f.drawn.seed or 1, speed = k.moves and 1 or nil }
+			changed(ctx)
+		end, { active = on })
+	end
+	UI.Label(ps, "* can move", { dim = true, small = true })
+	if own then
+		numberRow(ps, ctx, "Seed", f.drawn.seed, function(n) f.drawn.seed = n end, "another number, another pattern")
+		if own.moves then
+			numberRow(ps, ctx, "Speed", f.drawn.speed, function(n) f.drawn.speed = n end, "1; blank: still")
+		end
+		for i, c in ipairs(own.colors or {}) do
+			rgbRow(ps, ctx, "Colour " .. i, type(f.drawn.colors) == "table" and f.drawn.colors[i] or c, function(v)
+				local all = {}
+				for n, was in ipairs(own.colors) do all[n] = type(f.drawn.colors) == "table" and f.drawn.colors[n] or was end
+				all[i] = v or c
+				f.drawn.colors = all
+			end)
+		end
+	end
 
 	local mv = UI.Section(body, "How it moves", false)
 	UI.Label(mv, "Any of these makes it move, on every screen. Leave them blank for a still camo.", { dim = true, small = true })

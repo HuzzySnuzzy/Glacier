@@ -49,6 +49,8 @@
 --       frames = { "rbxassetid://..", .. }, fps = 12,   -- a flipbook
 --       hue = 0.1,               -- the tint (or the colour) round the rainbow, turns a second
 --       pulse = { speed = 1, min = 0, max = 0.6 },     -- the picture fading toward the gun's colour and back
+--       -- Or a picture the game paints itself, still or moving (GlacierModules.CamoArt)
+--       drawn = { kind = "magma", seed = 5, speed = 1 },
 --   }
 --
 -- A part (or a model, and all in it) tagged camo_ignored -- or glass -- is left bare:
@@ -290,11 +292,18 @@ function Gunsmith.Hidden(c)
 	return type(c) == "table" and type(c.def) == "table" and c.def.hidden == true
 end
 
--- Whether a camo moves (CamoFX animates it on every screen).
+-- Whether the game paints its picture itself: `drawn` (CamoArt) or `streaks`
+-- (CamoStreaks). Player/CamoMotion puts it on.
+function Gunsmith.Drawn(def)
+	return type(def) == "table" and (type(def.drawn) == "table" or type(def.streaks) == "table")
+end
+
+-- Whether a camo moves (CamoMotion moves it on every screen).
 function Gunsmith.Moves(def)
 	if type(def) ~= "table" then return false end
 	return type(def.scroll) == "table" or (type(def.frames) == "table" and #def.frames > 1)
 		or (tonumber(def.hue) or 0) ~= 0 or type(def.pulse) == "table" or type(def.streaks) == "table"
+		or (type(def.drawn) == "table" and (tonumber(def.drawn.speed) or 0) ~= 0)
 end
 
 --=====================================================================
@@ -627,9 +636,11 @@ end
 -- side of it, as on a plain part. A Part's SpecialMesh takes the camo's
 -- tint too (VertexColor).
 --
--- `streaks` (CamoStreaks) is a picture the game draws: tiled too, each part's
--- from another place on it, with nothing on it until Player/CamoMotion puts it
--- there (or its `texture`, the still one). `glow`: it lights up by itself.
+-- A picture the game paints (Gunsmith.Drawn) is tiled too, each part's from
+-- another place on it, with nothing on it until Player/CamoMotion puts it
+-- there. Its `texture` is the same one uploaded: what a still one wears from
+-- then on, and a moving one where the game may not paint. `glow`: it lights up
+-- by itself.
 function Gunsmith.ApplyCamo(model, camoName)
 	local c = Gunsmith.Camo(camoName)
 	if not (model and c) then return false end
@@ -642,7 +653,8 @@ function Gunsmith.ApplyCamo(model, camoName)
 	local partColour = colourOf(def.partColor, nil)
 	local material = type(def.material) == "string" and Enum.Material[def.material] or nil
 	local hue = (tonumber(def.hue) or 0) ~= 0
-	local streaks = type(def.streaks) == "table"
+	local drawn = Gunsmith.Drawn(def)
+	local live = moves or (drawn and not texture)
 	local glow, shine = tonumber(def.glow), tonumber(def.reflectance)
 	local nth = 0
 	for _, d in ipairs(model:GetDescendants()) do
@@ -660,9 +672,9 @@ function Gunsmith.ApplyCamo(model, camoName)
 			end
 			-- By its UVs: a still picture, or a flipbook.
 			local byUV = mesh and texture and def.meshTexture ~= false
-				and type(def.scroll) ~= "table" and type(def.pulse) ~= "table" and not streaks
+				and type(def.scroll) ~= "table" and type(def.pulse) ~= "table" and not drawn
 				and not (hue and d:IsA("MeshPart"))
-			if texture or streaks then
+			if texture or drawn then
 				if byUV then
 					pcall(function() mesh[prop] = texture end)
 					if mesh:IsA("SpecialMesh") then mesh.VertexColor = Vector3.new(tint.R, tint.G, tint.B) end
@@ -681,7 +693,7 @@ function Gunsmith.ApplyCamo(model, camoName)
 						t.StudsPerTileV = tile
 						t.Color3 = tint
 						t.Transparency = math.clamp(tonumber(def.transparency) or 0, 0, 1)
-						if streaks then
+						if drawn then
 							t.OffsetStudsU, t.OffsetStudsV = nth * 0.618 % 1 * tile, nth * 0.382 % 1 * tile
 						end
 						if glow then
@@ -691,7 +703,7 @@ function Gunsmith.ApplyCamo(model, camoName)
 								if texture then t.EmissiveMaskContent = Content.fromUri(texture) end
 							end)
 						end
-						if moves then
+						if live then
 							t:SetAttribute("Camo", c.name)
 							t:AddTag(Gunsmith.CAMO_TAG)
 						end

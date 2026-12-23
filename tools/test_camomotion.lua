@@ -125,6 +125,7 @@ check(Live.Gather(drops, p, 10) == false and Live.Gather(drops, p, 0) == true an
 -- STREAKS ----------------------------------------------------------------------
 local STREAKS = root .. "/src/ReplicatedStorage/GlacierModules/CamoStreaks.luau"
 local Streaks = assert(loadfile(STREAKS))()
+local Art = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/CamoArt.luau"))()
 local one = Streaks.New(23, 64)
 check(one.count > 64 * 64 * 0.1 and one.count < 64 * 64 * 0.45, "cracks, not a sheet of light (" .. one.count .. ")")
 Streaks.Light(one, 1)
@@ -165,6 +166,7 @@ end
 function M:IsA(c) return self.p.ClassName == c or IS[self.p.ClassName] == c end
 function M:GetAttribute(k) return self.attrs[k] end
 function M:SetAttribute(k, v) self.attrs[k] = v end
+function M:FindFirstAncestorWhichIsA(c) local n = self.p.Parent while n do if n:IsA(c) then return n end n = n.p.Parent end end
 function M:IsDescendantOf(x) local n = self.p.Parent while n do if n == x then return true end n = n.p.Parent end return false end
 I.__index = function(o, k) return M[k] or o.p[k] end
 I.__newindex = function(o, k, v)
@@ -190,6 +192,9 @@ local camos = {
 	Lost = { texture = "nothing", scroll = { 1, 0 } },
 	Glass_Red = { streaks = { seed = 23 }, glow = 2, color = Color3.new(1, 0, 0) },
 	Glass_Blue = { streaks = { seed = 23 }, glow = 2, color = Color3.new(0, 0, 1) },
+	Steel = { drawn = { kind = "weave", seed = 1 } },
+	Sea = { drawn = { kind = "caustics", seed = 1, speed = 1 } },
+	Odd = { drawn = { kind = "nope" } },
 }
 uploads.hex = { w = 128, h = 128, pixels = blank(128) }
 dot(uploads.hex.pixels, 128, 5, 5, 255, 255, 255, 255)
@@ -201,7 +206,8 @@ local Gunsmith = {
 	CAMO_TAG = "tex", CAMO_PART_TAG = "part",
 	Camo = function(n) return camos[n] and { name = n, def = camos[n], family = string.match(n, "^(Glass)_") } end,
 	Colour = function(v, other) return v or other end,
-	Moves = function(d) return d.scroll ~= nil or d.frames ~= nil or d.hue ~= nil or d.pulse ~= nil or d.streaks ~= nil end,
+	Moves = function(d) return d.scroll ~= nil or d.frames ~= nil or d.hue ~= nil or d.pulse ~= nil or d.streaks ~= nil or d.drawn ~= nil and d.drawn.speed ~= nil end,
+	Drawn = function(d) return d.streaks ~= nil or d.drawn ~= nil end,
 	MeshOf = function(o) return o end,
 }
 local Config = { cl_camo_motion = 2, cl_camo_rate = 30, Command = function() end }
@@ -224,7 +230,7 @@ local function gun(parent, camo, n, far)
 	local m, list = make("Model", parent), {}
 	for _ = 1, n do
 		local part = make("MeshPart", m, { Position = Vector3.new(far or 0, 0, 0) })
-		if camos[camo].texture or camos[camo].streaks then
+		if camos[camo].texture or camos[camo].streaks or camos[camo].drawn then
 			for _ = 1, 6 do
 				local t = make("Texture", part, { Color3 = camos[camo].streaks and camos[camo].color or WHITE, Texture = camos[camo].texture or "" })
 				t:SetAttribute("Camo", camo)
@@ -243,7 +249,7 @@ local function gun(parent, camo, n, far)
 	return list
 end
 local function load()
-	stubs = { Config = Config, Gunsmith = Gunsmith, LivePictures = assert(loadfile(LIVE))(), CamoStreaks = Streaks }
+	stubs = { Config = Config, Gunsmith = Gunsmith, LivePictures = assert(loadfile(LIVE))(), CamoStreaks = Streaks, CamoArt = Art }
 	-- (`gun:IsDescendantOf(game)`: the stand-in place is not that table.)
 	local motion = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/CamoMotion.luau"))
 	setfenv(motion, setmetatable({ game = setmetatable({ GetService = game.GetService }, { __index = place }) }, { __index = _G }))
@@ -332,6 +338,36 @@ check(wrote == 0, "and it doesn't move")
 Config.cl_camo_motion = 2
 run(2)
 check(wrote >= 50 and touched == 0, "light runs along them, the guns not touched (" .. wrote .. ")")
+Config.cl_camo_motion = 0
+
+-- Pictures the game paints (CamoArt): a still one once, a moving one no more
+-- often than it needs; in a menu while it is open.
+tagged, signals = {}, {}
+local steel, sea, odd = gun(vm, "Steel", 2), gun(vm, "Sea", 2), gun(vm, "Odd", 1)
+Motion = load()
+Config.cl_camo_motion = 2
+run(0.2)
+image = steel[1].ColorMapContent and steel[1].ColorMapContent.object
+check(image and image.pixels.n == 256 * 256 * 4 and steel[12].ColorMapContent.object == image, "a still one: painted, on every side")
+check(sea[1].ColorMapContent and sea[1].ColorMapContent.object ~= image, "a moving one its own")
+check(odd[1].ColorMapContent == nil, "one of no kind there is: left alone")
+wrote, touched = 0, 0
+run(2)
+check(wrote >= 30 and wrote <= 42 and touched == 0, "only the moving one painted again, 20 a second (" .. wrote .. ")")
+check(string.find(Motion.Info(), "Steel: ready, still") and string.find(Motion.Info(), "Sea: ready, moving"), "camo_info says which")
+tagged, signals = {}, {}
+local screen = make("LayerCollector", place, { Enabled = true })
+sea = gun(make("ViewportFrame", screen), "Sea", 1)
+Motion = load()
+run(0.5)
+wrote = 0
+run(1)
+check(wrote >= 14, "it moves in an open menu (" .. wrote .. ")")
+screen.p.Enabled = false
+run(0.5)
+wrote = 0
+run(1)
+check(wrote == 0, "not in a closed one")
 Config.cl_camo_motion = 0
 
 -- A game that doesn't allow them: still, colours turn all the same.

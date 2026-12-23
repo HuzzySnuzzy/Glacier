@@ -61,6 +61,7 @@ local camos = make("Folder", "Camos", make("Folder", "GlacierContent", storage))
 local files = {}
 for _, n in ipairs({ "Obsidian", "Upgraded" }) do files[make("ModuleScript", n, camos)] = PACK .. "Camos/" .. n .. ".luau" end
 files[make("ModuleScript", "Gold", camos)] = root .. "/src/ReplicatedStorage/GlacierContent/Camos/Gold.luau"
+files[make("ModuleScript", "Magma", camos)] = root .. "/src/ReplicatedStorage/GlacierContent/Camos/Magma.luau"
 files[make("ModuleScript", "Gunsmith", modules)] = root .. "/src/ReplicatedStorage/GlacierModules/Gunsmith.luau"
 local stubs = {}
 game = { GetService = function(_, n) return n == "ReplicatedStorage" and storage or make("Service", n) end }
@@ -131,6 +132,23 @@ check(#g.kids[4].kids == 0, "a lens left bare")
 local h = gun()
 Gunsmith.ApplyCamo(h, "Upgraded")
 check(h.kids[1].kids[1].Texture == Gunsmith.Camo("Upgraded").def.texture and h.kids[1].Reflectance == 0 and h.kids[1].kids[1].OffsetStudsU == nil, "a camo without streaks as before")
+
+-- One the game paints (CamoArt): on by CamoMotion until its picture is
+-- uploaded; from then on a still one is a plain texture.
+local gold, magma = Gunsmith.Camo("Gold").def, Gunsmith.Camo("Magma").def
+check(Gunsmith.Drawn(gold) and not Gunsmith.Moves(gold) and Gunsmith.Drawn(magma) and Gunsmith.Moves(magma), "Gold still, Magma moving")
+local kept = { gold.texture, magma.texture }
+for _, id in ipairs({ "", "rbxassetid://1" }) do
+	gold.texture, magma.texture = id, id
+	local p, q = gun(), gun()
+	Gunsmith.ApplyCamo(p, "Gold")
+	Gunsmith.ApplyCamo(q, "Magma")
+	local t, u = p.kids[2].kids[1], q.kids[2].kids[1]
+	check(#p.kids[2].kids == 6 and t.Texture == id and p.kids[2].TextureID == "", "tiled on a mesh too")
+	check((t.tags[Gunsmith.CAMO_TAG] == true) == (id == ""), "a still one is painted only without a picture")
+	check(u.tags[Gunsmith.CAMO_TAG] == true and u.EmissiveStrength == magma.glow, "a moving one always, and it glows")
+end
+gold.texture, magma.texture = kept[1], kept[2]
 
 -- WHICH AN UPGRADED GUN GETS ------------------------------------------------------
 local worn = {}
