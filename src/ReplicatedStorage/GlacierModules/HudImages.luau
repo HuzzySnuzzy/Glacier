@@ -11,7 +11,7 @@
 
 local HudImages = {}
 
-HudImages.SHEET = 0   -- hud.png   1024 x 1024
+HudImages.SHEET = 139253142414938   -- hud.png   1024 x 1024
 
 -- x, y, width, height on the sheet. White ones are tinted where they are
 -- used; the rounds are in their own colours.

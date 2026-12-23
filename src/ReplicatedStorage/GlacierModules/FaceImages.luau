@@ -13,6 +13,6 @@
 -- no picture of these: NPCLook.Eyes.)
 
 return {
-	zombie     = 0,   -- zombieface2.png      long dead, its eyes burning amber
-	zombie_ice = 0,   -- zombieface2_ice.png  the ice zombie's: frozen, its eyes blue
+	zombie     = 120305225100984,   -- zombieface2.png      long dead, its eyes burning amber
+	zombie_ice = 140417851656738,   -- zombieface2_ice.png  the ice zombie's: frozen, its eyes blue
 }

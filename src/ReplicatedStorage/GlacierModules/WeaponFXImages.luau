@@ -11,26 +11,26 @@
 
 return {
 	-- Flipbooks
-	flash       = 0,   -- flash.png        four muzzle flashes
-	jet         = 0,   -- jet.png          four tongues of flame out of the barrel
-	puff        = 0,   -- puff.png         gun smoke billowing (barrels, rockets, blasts)
-	haze        = 0,   -- haze.png         four drifts of dust hanging in the air (big guns)
-	burst       = 0,   -- burst.png        dust kicked off a surface
-	blood       = 0,   -- blood.png        a spray of blood (grey: coloured in game). Can stay 0: a puff of mist stands in
-	splash      = 0,   -- splash.png       a round going into water
-	arcs        = 0,   -- arcs.png         crackling electricity (upgraded and charge guns)
+	flash       = 115354674688680,   -- flash.png        four muzzle flashes
+	jet         = 130288802849490,   -- jet.png          four tongues of flame out of the barrel
+	puff        = 131999084464801,   -- puff.png         gun smoke billowing (barrels, rockets, blasts)
+	haze        = 117388805524822,   -- haze.png         four drifts of dust hanging in the air (big guns)
+	burst       = 113896926003148,   -- burst.png        dust kicked off a surface
+	blood       = 95941460852575,    -- blood.png        a spray of blood (grey: coloured in game). Can stay 0: a puff of mist stands in
+	splash      = 78202851686894,    -- splash.png       a round going into water
+	arcs        = 77188827051485,    -- arcs.png         crackling electricity (upgraded and charge guns)
 
 	-- Stills
-	ring        = 0,   -- ring.png         a shock ring
-	spark       = 0,   -- spark.png        one spark
-	chip        = 0,   -- chip.png         a chip of stone
-	splinter    = 0,   -- splinter.png     a sliver of wood
-	shard       = 0,   -- shard.png        a piece of glass
-	leaf        = 0,   -- leaf.png         a leaf
+	ring        = 119430523270992,   -- ring.png         a shock ring
+	spark       = 108920055613957,   -- spark.png        one spark
+	chip        = 95685873654397,    -- chip.png         a chip of stone
+	splinter    = 116550712403794,   -- splinter.png     a sliver of wood
+	shard       = 133709882313068,   -- shard.png        a piece of glass
+	leaf        = 136962797566236,   -- leaf.png         a leaf
 
 	-- Bullet holes
-	hole_stone  = 0,   -- hole_stone.png
-	hole_metal  = 0,   -- hole_metal.png
-	hole_wood   = 0,   -- hole_wood.png
-	hole_glass  = 0,   -- hole_glass.png
+	hole_stone  = 114905054744030,   -- hole_stone.png
+	hole_metal  = 104040762991465,   -- hole_metal.png
+	hole_wood   = 84296240906163,    -- hole_wood.png
+	hole_glass  = 118877383804041,   -- hole_glass.png
 }
