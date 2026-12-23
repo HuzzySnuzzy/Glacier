@@ -137,8 +137,8 @@ your guns together (`sv_weapon_xp 0` or
 A new one is a line in `Abilities.LIST`: `modifiers` are any of
 `Glacier.SetModifier`'s; `grenades`, `points` and `health` are more to start
 with. Their pictures are one sheet, `assets/menu/abilities.png`
-(`tools/make_ability_icons.py` draws it): upload it and put its id in
-`Abilities.SHEET`. Until then each shows its first letters.
+(`tools/make_ability_icons.py` draws it): after a change, upload it and put its id in
+`Abilities.SHEET` (0: each shows its first letters).
 
 ### In a game mode
 

@@ -19,9 +19,9 @@
 
 local Abilities = {}
 
--- The pictures, one image of eight (tools/make_ability_icons.py draws it). 0:
--- none yet, and each shows its first letters.
-Abilities.SHEET = 0
+-- The pictures, one image of eight (assets/menu/abilities.png, which
+-- tools/make_ability_icons.py draws). 0: none, and each shows its first letters.
+Abilities.SHEET = 100954906465363
 Abilities.CELL, Abilities.ACROSS = 256, 4
 
 local BOTH = { mp = true, zombies = true }
