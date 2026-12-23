@@ -616,7 +616,8 @@ on the server (and every screen, late joiners too, and any upgraded or
 kitted copy of those guns, scaled as the copy is), and
 `Glacier.ClearWeaponBalance(source)` to put the modules' back. Zombies
 keeps its own in `Gamemodes/Zombies/Balance` (docs/ZOMBIES.md, Weapon
-balance), edited in Dev Tools' Balance with the mode picked. The sheet lists
+balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` (docs/HUB.md),
+edited in Dev Tools' Balance with the mode picked. The sheet lists
 every stat that changes how a weapon fights (`plugin/Balance.luau`, FIELDS):
 its reload style and shell times, limb damage and blast too.
 

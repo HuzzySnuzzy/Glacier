@@ -31,6 +31,10 @@ local function start(name, label)
 	return { label = label, run = "gamemode " .. name, on = function() return state("Mode") == name end }
 end
 
+local function bots(n, label)
+	return { label = label, run = "mp_bots " .. n, on = function() return tonumber(require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier")).Get("mp_bots")) == n end }
+end
+
 return {
 	commands = {
 		mp_match_restart = {
@@ -78,6 +82,9 @@ return {
 			{ label = "Mode", items = {
 				start("TeamDeathmatch", "Team Deathmatch"), start("FreeForAll", "Free for All"), start("Hardpoint", "Hardpoint"),
 				start("Domination", "Domination"), start("SearchAndDestroy", "Search and Destroy"),
+			} },
+			{ label = "Bots", items = {
+				bots(-1, "As the Mode Has It"), bots(0, "None"), bots(4, "Up to 4"), bots(6, "Up to 6"), bots(8, "Up to 8"), bots(10, "Up to 10"), bots(12, "Up to 12"),
 			} },
 			{ label = "+10 for CT", run = "mp_match_score CT 10" },
 			{ label = "+10 for T", run = "mp_match_score T 10" },

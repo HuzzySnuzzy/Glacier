@@ -43,12 +43,13 @@ Loadouts.NAMES = {
 }
 
 -- The five a new player starts with: the first of each list the server has.
+local BLADES = { "Bayonet", "Knife" }
 Loadouts.DEFAULTS = {
-	{ name = "Rifleman", primary = { "M4A1" }, secondary = { "USP" } },
-	{ name = "Assault", primary = { "ak47" }, secondary = { "glock" } },
-	{ name = "Marksman", primary = { "M-14" }, secondary = { "M1911" } },
-	{ name = "Breacher", primary = { "M1897_Trench_Gun" }, secondary = { "M1911" } },
-	{ name = "Support", primary = { "negev" }, secondary = { "USP" } },
+	{ name = "Rifleman", primary = { "M4A1" }, secondary = { "USP" }, melee = BLADES },
+	{ name = "Assault", primary = { "ak47" }, secondary = { "glock" }, melee = BLADES },
+	{ name = "Marksman", primary = { "M-14" }, secondary = { "M1911" }, melee = BLADES },
+	{ name = "Breacher", primary = { "M1897_Trench_Gun" }, secondary = { "M1911" }, melee = BLADES },
+	{ name = "Support", primary = { "negev" }, secondary = { "USP" }, melee = BLADES },
 }
 
 local LONGEST = 64

@@ -97,6 +97,11 @@ function Tactics.Spawned(npc)
 	npc.primary = npc.weapon
 	local g = type(def.grenades) == "table" and def.grenades or nil
 	npc.grenadesLeft = g and math.max(math.floor(tonumber(g.count) or 2), 0) or 0
+	-- (Not before so long: grenades.first = { 5, 30 }.)
+	if g and type(g.first) == "table" then
+		local lo, hi = tonumber(g.first[1]) or 0, tonumber(g.first[2]) or 0
+		npc.nextGrenade = GameClock.Now() + lo + math.random() * math.max(hi - lo, 0)
+	end
 	if type(npc.carried) == "table" and #npc.carried > 0 then return end
 	local carried = {}
 	local held = npc.weapon and ItemRegistry.Class(npc.weapon)
@@ -241,8 +246,7 @@ local function knife(npc, now, target)
 	local reach = tonumber(k.range) or 3.4
 	npc.nextKnife = now + math.max(tonumber(k.cooldown) or 0.9, time)
 	npc.busyUntil = now + time
-	local class = type(k.model) == "string" and k.model or tostring(Config.Values.sv_melee_knife or "Knife")
-	if not ItemRegistry.Class(class) then class = nil end
+	local class = ItemRegistry.KnifeClass(type(k.model) == "string" and k.model or Config.Values.sv_melee_knife)
 	showKnife(npc, time, class)
 	C.soundAt("melee_swing", npc.pos)
 	GameClock.Delay(time * 0.42, function()
@@ -417,7 +421,7 @@ end
 local function crowdFor(npc, g)
 	local most = tonumber(g.max) or 40
 	local least = tonumber(g.min) or 9
-	local need = math.max(math.floor(tonumber(g.crowd) or 4), 2)
+	local need = math.max(math.floor(tonumber(g.crowd) or 4), 1)
 	local feetOf = {}
 	for _, who in ipairs(C.candidates(npc)) do
 		if C.wants(npc, who) and C.targetAlive(who) and not C.friendOf(npc, who) then

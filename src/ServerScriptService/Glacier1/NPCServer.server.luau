@@ -167,6 +167,10 @@ local DEFAULTS = {
 	roam = 30,            -- studs from its spawn it strolls; 0 stands guard
 	leash = nil,          -- studs from its spawn it strays out of a fight; nil: anywhere
 	team = nil,           -- a Team name; players on it are friends
+	sides = nil,          -- true: friend or foe by team alone, NPCs too, whatever their kind:
+	                      -- its own team's are friends, everyone else is not (Glacier.SideOf:
+	                      -- on "FFA", everyone). The Multiplayer pack's bots
+	strafe = nil,         -- { every = { 1.5, 3.5 }, far = { 3, 7 } }: its side-steps as it shoots
 	hostile = true,       -- false: only fights whoever hurt it (players; `hunts` still hunts)
 	faction = nil,        -- what it is, to other NPCs: "human", "zombie", ...
 	hunts = nil,          -- NPC factions it fights on sight, as it does players: { "zombie" }
@@ -832,6 +836,7 @@ end
 -- A player on its team, or an NPC of its own kind or its own faction.
 local function friendOf(npc, who)
 	local other = npcOf(who)
+	if npc.def.sides then return other == npc or Glacier.SameSide(npc.model, who) end
 	if other then
 		return other == npc or other.name == npc.name
 			or (npc.def.faction ~= nil and other.def.faction == npc.def.faction)
@@ -846,7 +851,7 @@ local function wants(npc, who)
 	if npc.ignorePlayers and isPlayer(who) then return false end
 	local grudge = npc.grudge ~= nil and npc.grudge[who] == true
 	local other = npcOf(who)
-	if other then return grudge or huntsFaction(npc, other.def.faction) end
+	if other then return grudge or npc.def.sides == true or huntsFaction(npc, other.def.faction) end
 	return npc.def.hostile ~= false or grudge
 end
 
@@ -868,10 +873,11 @@ local function candidates(npc)
 		end
 	end
 	local grudge = npc.grudge
-	if type(npc.def.hunts) == "table" or grudge ~= nil then
+	local sides = npc.def.sides == true
+	if sides or type(npc.def.hunts) == "table" or grudge ~= nil then
 		for puppet, other in pairs(live) do
 			if other ~= npc and other.alive and not friendOf(npc, puppet) and not spared(npc, puppet) and not graced(puppet)
-				and (huntsFaction(npc, other.def.faction) or (grudge ~= nil and grudge[puppet] == true)) then
+				and (sides or huntsFaction(npc, other.def.faction) or (grudge ~= nil and grudge[puppet] == true)) then
 				table.insert(out, puppet)
 			end
 		end
@@ -2848,8 +2854,8 @@ local function think(npc, now, dt)
 		npc.retreatUntil, npc.retreatGoal = nil, nil
 	end
 
-	-- Crouched only while it stands and shoots.
-	if npc.state ~= "attack" then npc.crouched = false end
+	-- Crouched only while it stands and shoots (or its own mind says so).
+	if npc.state ~= "attack" then npc.crouched = npc.stoop == true end
 
 	npc.faceMove = true
 	if npc.state == "attack" then
@@ -2901,9 +2907,10 @@ local function think(npc, now, dt)
 				stop(npc)
 			-- A side-step now and then, so it is not a standing target.
 			elseif now >= (npc.nextStrafe or 0) then
-				npc.nextStrafe = now + rand(1.5, 3.5)
+				local strafe = type(def.strafe) == "table" and def.strafe or {}
+				npc.nextStrafe = now + (pick(strafe.every) or rand(1.5, 3.5))
 				local right = yawCF(npc.yaw).RightVector
-				local spot = leashed(npc, npc.pos + right * (math.random() < 0.5 and -1 or 1) * rand(3, 7))
+				local spot = leashed(npc, npc.pos + right * (math.random() < 0.5 and -1 or 1) * (pick(strafe.far) or rand(3, 7)))
 				if walkable(npc.pos, spot) and not (landBound(npc) and wet(spot)) then
 					directTo(npc, spot)
 				else
@@ -2913,7 +2920,7 @@ local function think(npc, now, dt)
 		end
 	elseif npc.state == "order" then
 		local order = npc.order
-		npc.moveSpeed = order.walk and npc.walkSpeed or npc.runSpeed
+		npc.moveSpeed = order.walk and npc.walkSpeed or (order.sprint and npc.sprintSpeed) or npc.runSpeed
 		-- (On the same floor, too: right under it, or over it, is not there.)
 		if flat(order.goal - npc.pos).Magnitude > order.within or math.abs(order.goal.Y - npc.pos.Y) > 6 then
 			order.arrived = nil
@@ -3237,7 +3244,9 @@ local function step(npc, now, dt)
 		-- Under orders: facing its way, or what it was told to once there
 		-- (a zombie at its window, the boards); a swing at anyone in reach.
 		if npc.faceMove and flat(npc.vel).Magnitude > 0.5 then
-			turnToward(npc, npc.pos + npc.vel, dt, 480)
+			-- (Or a look to one side as it goes: AI:Glance.)
+			local aside = npc.glance and now < npc.glance.till and npc.glance.turn or 0
+			turnToward(npc, npc.pos + yawCF(aside) * flat(npc.vel), dt, aside ~= 0 and 300 or 480)
 		elseif npc.order and npc.order.face then
 			turnToward(npc, npc.order.face, dt, 480)
 		end
@@ -3383,8 +3392,9 @@ end
 -- Spawn one. `where` is a CFrame or a Vector3 at its FEET -- its home, the
 -- middle of where it roams. opts: weapon (instead of a random one), team,
 -- roam, leash, ignorePlayers (never fights players), drops (false: its
--- kind's onDeath is not run). Returns the puppet and the NPC's table, or nil
--- and why.
+-- kind's onDeath is not run), own (definition fields for this one alone,
+-- over its kind's: { look = ..., reaction = 1 }). Returns the puppet and the
+-- NPC's table, or nil and why.
 -- PACKS FIRST: every listed pack installed (PackServer), or long enough that
 -- one is not coming. An NPC spawned before then that finds none of its
 -- weapons waits for them (rearm, below) rather than staying unarmed.
@@ -3492,6 +3502,37 @@ function AI:Vault(to, via, seconds) return API.Vault(self.model, to, via, second
 function AI:Moving() return self.npc.gliding ~= nil end   -- mid-climb or vault: not its to steer
 function AI:Swing() return API.Swing(self.model) end      -- its melee animation, on every screen
 function AI:Stunned() return self.model:GetAttribute("Stunned") == true end
+-- What it can see of its target right now, and where it last did (its chest)
+-- and when; its health running out, somewhere safer to go, away from it (or nil).
+function AI:Sees() return self.npc.visible == true and self.npc.target ~= nil end
+function AI:LastSeen() return self.npc.lastSeenPos, self.npc.lastSeenAt end
+function AI:SaferSpot()
+	local feet = self.npc.target and motionOf(self.npc.target) or self.npc.lastSeenPos
+	return feet and saferSpot(self.npc, feet) or nil
+end
+-- Its mind off whoever it lost, or any noise it was off to look into.
+function AI:Forget()
+	local npc = self.npc
+	if npc.visible then return end
+	npc.target, npc.lastSeenPos, npc.investigatePos = nil, nil, nil
+end
+-- Standing where its order sent it: turned to this point. On its way: a look
+-- `degrees` to one side (left is more), for `seconds`.
+function AI:Face(point)
+	if self.npc.order and typeof(point) == "Vector3" then self.npc.order.face = point end
+end
+function AI:Glance(degrees, seconds)
+	self.npc.glance = { turn = math.rad(tonumber(degrees) or 0), till = GameClock.Now() + (tonumber(seconds) or 1) }
+end
+-- On its way somewhere: at a sprint, or a run.
+function AI:Sprint(on)
+	if self.npc.order then self.npc.order.sprint = on == true end
+end
+function AI:Jump()
+	if self.npc.grounded and not self.npc.gliding then self.npc.jump = true end
+end
+-- Down in a crouch with nothing to shoot at (over a bomb), until told not to.
+function AI:Stoop(on) self.npc.stoop = on and true or nil end
 function AI:Stranded() return API.Stranded(self.model) end -- seconds since it found it can't reach them, or false
 function AI:Despawn() return API.Despawn(self.model) end
 -- Its body's act on every screen (Player/BodyPose): "Tear", "Climb"...; nil ends it.
@@ -3562,6 +3603,8 @@ function API.Spawn(name, where, opts)
 	opts = opts or {}
 	local def = API.Defined(name)
 	if not def then return nil, ("no NPC called '%s' (npc_list)"):format(tostring(name)) end
+	-- Its own say over its kind's, for this one alone.
+	if type(opts.own) == "table" then def = setmetatable(table.clone(opts.own), { __index = def }) end
 	if countLive() >= (tonumber(Config.Values.sv_npc_max) or 32) then
 		return nil, "sv_npc_max reached"
 	end
@@ -3740,7 +3783,7 @@ end
 -- AN ORDER: go to `goal` (a Vector3; put down on the ground below it)
 -- before anything else, whatever it sees -- a game mode's say over its
 -- mind. opts: walk (at a walk, not a run), direct (straight there, no
--- route: through a gap), within (studs that count as there, 1.5), face
+-- route: through a gap), sprint, within (studs that count as there, 1.5), face
 -- (a point to turn to once there), fight (armed: it fires at what it sees on
 -- the way, facing it; there, its hands are for what it came to do). nil
 -- clears it: its own mind again.
@@ -3759,6 +3802,7 @@ function API.Order(model, goal, opts)
 		goal = ground or goal,
 		walk = opts.walk == true,
 		direct = opts.direct == true,
+		sprint = opts.sprint == true,
 		within = math.max(tonumber(opts.within) or 1.5, 0.5),
 		face = typeof(opts.face) == "Vector3" and opts.face or nil,
 		fight = opts.fight == true,

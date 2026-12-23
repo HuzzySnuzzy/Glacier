@@ -150,13 +150,13 @@ local function session()
 	-- Progression
 	--==========================================================
 	local GunGameWeaponCycle = {
-		[1] = { primary = "ak47",      secondary = "Non", melee = "Knife" },
-		[2] = { primary = "M4A1",      secondary = "Non", melee = "Knife" },
-		[3] = { primary = "negev",     secondary = "Non", melee = "Knife" },
-		[4] = { primary = "USP",       secondary = "Non", melee = "Knife" },
-		[5] = { primary = "glock",     secondary = "Non", melee = "Knife" },
-		[6] = { primary = "hellock",   secondary = "Non", melee = "Knife" },
-		[7] = { primary = "flintlock", secondary = "Non", melee = "Knife" },
+		[1] = { primary = "ak47",      secondary = "Non", melee = "Bayonet" },
+		[2] = { primary = "M4A1",      secondary = "Non", melee = "Bayonet" },
+		[3] = { primary = "negev",     secondary = "Non", melee = "Bayonet" },
+		[4] = { primary = "USP",       secondary = "Non", melee = "Bayonet" },
+		[5] = { primary = "glock",     secondary = "Non", melee = "Bayonet" },
+		[6] = { primary = "hellock",   secondary = "Non", melee = "Bayonet" },
+		[7] = { primary = "flintlock", secondary = "Non", melee = "Bayonet" },
 	}
 
 	local MAX_LEVEL = #GunGameWeaponCycle

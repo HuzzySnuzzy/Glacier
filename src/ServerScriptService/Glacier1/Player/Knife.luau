@@ -5,7 +5,7 @@
 -- goes down out of view, a knife comes up in your right hand, slashes
 -- across, and goes away again.
 --
---   * sv_melee_knife names the knife: a weapon (Base's "Knife") whose
+--   * sv_melee_knife names the knife: a weapon (Base's "Bayonet") whose
 --     model is held and whose Melee animation -- else its Fire -- plays on a
 --     second pair of arms (the `viewmodel` rig, dressed as yours are). A
 --     player's MeleeKnife attribute (a game mode's) is theirs instead, and
@@ -38,6 +38,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
 local KnifeTrail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("KnifeTrail"))
+local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local plr = Players.LocalPlayer
@@ -129,10 +130,7 @@ end
 -- knife, a knife off a wall), else everyone's (sv_melee_knife).
 local function knifeClass()
 	local own = plr:GetAttribute("MeleeKnife")
-	local name = tostring((type(own) == "string" and own ~= "") and own or Config.sv_melee_knife or "")
-	if name == "" then return nil end
-	local ok, class = pcall(ItemRegistry.Class, name)
-	return ok and class or nil
+	return ItemRegistry.KnifeClass((type(own) == "string" and own ~= "") and own or Config.sv_melee_knife)
 end
 
 -- Its swing: Melee, else Fire (a knife's fire is its slash).
@@ -343,12 +341,6 @@ end
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
 
-local function teammates(other)
-	if not (plr.Team and other.Team) then return false end
-	if plr.Neutral or other.Neutral then return false end
-	return plr.Team == other.Team
-end
-
 -- The nearest thing to hit in front of you, in sight, within lunge reach.
 local function lungeTarget(eye, look)
 	local reach = tonumber(Config.sv_melee_lunge) or 0
@@ -379,7 +371,7 @@ local function lungeTarget(eye, look)
 		best, bestDist = { model = model, chest = chest }, dist
 	end
 	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= plr and not teammates(other) then
+		if other ~= plr and not Glacier.SameSide(plr, other) then
 			local body = workspace:FindFirstChild(other.UserId .. "RawBody")
 			local puppet = body and body:FindFirstChild("Puppet")
 			if puppet then consider(puppet, body) end
@@ -389,9 +381,7 @@ local function lungeTarget(eye, look)
 		for _, model in ipairs(CollectionService:GetTagged(tag)) do
 			if model:IsA("Model") and model:IsDescendantOf(workspace) then
 				-- Not a friend (a companion soldier; one on your team).
-				local team = model:GetAttribute("NPCTeam")
-				local friend = model:GetAttribute("NPCPeaceful") == true
-					or (type(team) == "string" and plr.Team ~= nil and plr.Team.Name == team)
+				local friend = model:GetAttribute("NPCPeaceful") == true or Glacier.SameSide(plr, model)
 				-- An NPC's puppet hangs off its hull: a hit on that is a hit on it.
 				local hull = model.Parent
 				if not friend then consider(model, (hull and hull:IsA("BasePart")) and hull or nil) end

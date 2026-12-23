@@ -29,11 +29,17 @@
 -- optional, are given the match `m` (its functions are below):
 --   begin(m)     the map is up and a match starts: find the objectives
 --   step(m, dt)  ten times a second while it is live
---   killed(m, victim, killer, head)   players both; killer nil for a fall
+--   killed(m, victim, killer, head)   in the match both; killer nil for a fall
 --   left(m, plr) somebody went, or changed sides
 --   play(m)      in place of the usual run of a match (rounds): returns who
 --                won and why, or nil if everyone left
 --   clear(m)     take down what you put up
+--
+-- BOTS (Bots, inside this) make up the numbers while there are few players.
+-- `plr`, in all of this and in the modes, may be one: it has a player's
+-- names and attributes, and m:where(plr), m:alive(plr) and m:body(plr) ask
+-- after its body as after a player's. Where only real players will do, it is
+-- m:players(); m:everyone() is both.
 
 local CollectionService = game:GetService("CollectionService")
 local Players           = game:GetService("Players")
@@ -46,6 +52,7 @@ local Modules      = ReplicatedStorage:WaitForChild("GlacierModules")
 local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
 local HubLogic     = require(Modules:WaitForChild("HubLogic"))
 local Rules        = require(script:WaitForChild("Rules"))
+local Bots         = require(script:WaitForChild("Bots"))
 local Config       = G.Config
 
 local Core = { Rules = Rules }
@@ -63,7 +70,66 @@ local SETTINGS = {
 	mp_autorespawn = false, mp_respawn = false, mp_respawn_on_mapchange = false, mp_coop = false,
 	sv_gunsmith = false,      -- guns come as your classes have them, not changed mid-match
 	sv_attachments = false,
+
+	-- THE FEEL: Zombies' (its SETTINGS), and what Black Ops' multiplayer has
+	-- on top. In its units: a run of 190 forwards, 0.8 of that sideways and
+	-- 0.7 back, a sprint 1.5 times it for four seconds, 39 high in a jump.
+	mp_shiftsprint = 1,       -- Shift sprints, Alt sneaks, for everyone
+	sv_movescale = 0.8,
+	sv_sprintspeed = 34,
+	sv_sprint_time = 4,
+	sv_sprint_recharge = 2.5,
+	sv_sprint_min = 1,
+	sv_sprint_cancel = true,  -- firing or aiming ends a sprint
+	sv_sprint_outtime = 0.2,  -- and the gun takes this long to come up
+	sv_backspeed = 0.7,
+	sv_sidespeed = 0.8,
+	sv_duckspeed = 14.5,
+	mv_proneSpeed = 5,
+	sv_jump_impulse = 22.7,
+	sv_accelerate = 8,
+	sv_friction = 5,
+	sv_airaccelerate = 3,
+	sv_falldamage_safe = 41,
+	sv_falldamage_fatal = 63,
+	sv_tagging = 0.9,         -- a hit hardly slows you; it knocks your view (sv_flinch)
+	sv_tagging_time = 0.25,
+	-- Aiming: every gun down its sights, slower on your feet, and rounds go
+	-- where the sights are. From the hip they spread (Balance).
+	sv_ads = true,
+	sv_ads_movespeed = 0.5,
+	weapon_spread_ads_scale = 0,
+	-- The knife is a key (V), not a weapon you hold: one blow, and a lunge.
+	sv_melee_damage = 150,
+	sv_melee_lunge = 11,
+	-- Any two guns, one swapped for one on the floor, and grenades in a
+	-- pocket off the hotbar (G).
+	mp_slotrules = "free",
+	mp_slots = 3,
+	mp_slots_shown = 2,
+	sv_select_empty = false,
 }
+local GUNS = "Multiplayer"   -- what Balance's numbers are applied as
+
+-- The weapon numbers `id` is played with: { [weapon] = { field = value } }.
+-- Every mode has TeamDeathmatch's Balance; a mode with a Balance module of
+-- its own, beside its code, has what is in it over that.
+function Core.Balance(id)
+	local out = {}
+	local modes = script.Parent.Parent
+	local own = id ~= "TeamDeathmatch" and modes and modes:FindFirstChild(id) or nil
+	for _, holder in ipairs({ script.Parent, own }) do
+		local mod = holder:FindFirstChild("Balance")
+		local ok, profile = false, nil
+		if mod and mod:IsA("ModuleScript") then ok, profile = pcall(require, mod) end
+		for gun, fields in pairs(ok and type(profile) == "table" and profile or {}) do
+			local all = out[gun] or {}
+			for key, value in pairs(type(fields) == "table" and fields or {}) do all[key] = value end
+			out[gun] = all
+		end
+	end
+	return out
+end
 
 local TEAM_LOOKS = {
 	CT = { label = "Northwatch", colour = BrickColor.new("Electric blue") },
@@ -147,6 +213,7 @@ function Match:phase(name, seconds)
 end
 
 function Match:tellEvent(plr, ...)
+	if plr and plr.bot then return end
 	if plr then self.event:FireClient(plr, ...) else self.event:FireAllClients(...) end
 end
 
@@ -166,7 +233,38 @@ end
 
 -- ---- who is in it ------------------------------------------------------
 
--- Everyone who has come in from the menu, still here.
+-- A player's body, or a bot's: whether it is on its feet, where it is, and
+-- what the engine knows it by (a Player; an NPC's model, nil when it has
+-- none).
+local function alive(plr)
+	if plr.bot then return plr:Alive() end
+	return G.IsAlive(plr)
+end
+local function where(plr)
+	if plr.bot then return plr:Position() end
+	return G.PositionOf(plr, "player")
+end
+local function body(plr)
+	if plr.bot then return plr.model end
+	return plr
+end
+function Match:alive(plr) return alive(plr) end
+function Match:where(plr) return where(plr) end
+function Match:body(plr) return body(plr) end
+
+-- Who in the match a body, a model or a player is; nil for anyone else.
+function Match:who(x)
+	local who, kind = G.Identify(x)
+	if kind == "player" then return who and self.inside[who] and who or nil end
+	return self.crew:Of(who) or self.crew:Of(x)
+end
+
+-- Still in it? (A bot that has left has no Parent.)
+function Match:isIn(plr)
+	return plr.Parent == Players and (plr.bot or self.inside[plr] ~= nil)
+end
+
+-- Every player who has come in from the menu, still here.
 function Match:players(side)
 	local out = {}
 	for plr in pairs(self.inside) do
@@ -175,10 +273,17 @@ function Match:players(side)
 	return out
 end
 
+-- And the bots with them.
+function Match:everyone(side)
+	local out = self:players(side)
+	for _, bot in ipairs(self.crew:On(side)) do table.insert(out, bot) end
+	return out
+end
+
 function Match:living(side)
 	local out = {}
-	for _, plr in ipairs(self:players(side)) do
-		if G.IsAlive(plr) then table.insert(out, plr) end
+	for _, plr in ipairs(self:everyone(side)) do
+		if alive(plr) then table.insert(out, plr) end
 	end
 	return out
 end
@@ -197,24 +302,30 @@ function Match:sides()
 		return { { name = "CT", score = self.score.CT }, { name = "T", score = self.score.T } }
 	end
 	local out = {}
-	for _, plr in ipairs(self:players()) do table.insert(out, { name = plr, score = self.kills[plr] or 0 }) end
+	for _, plr in ipairs(self:everyone()) do table.insert(out, { name = plr, score = self.kills[plr] or 0 }) end
 	return out
 end
 
+-- How many are on each side; and how many of them are players, which is
+-- what players are shared out by (the bots make up the rest).
 function Match:counts()
+	return { CT = #self:everyone("CT"), T = #self:everyone("T") }
+end
+function Match:people()
 	return { CT = #self:players("CT"), T = #self:players("T") }
 end
 
 function Match:assign(plr)
+	if plr.bot then return end   -- (Bots has put it where it is wanted.)
 	if not self.def.teams then
 		self.side[plr] = "FFA"
 	else
 		local side = self.side[plr]
 		if side ~= "CT" and side ~= "T" then
-			self.side[plr] = Rules.PickTeam(SIDES, self:counts(), self.score, math.random())
+			self.side[plr] = Rules.PickTeam(SIDES, self:people(), self.score, math.random())
 		elseif Config.Get("mp_autoteambalance") ~= false and not self.def.rounds and self.at == "live" then
 			-- Two more on this side than on that: they go over.
-			local n = self:counts()
+			local n = self:people()
 			if n[side] - n[self:other(side)] >= 2 then
 				self.side[plr] = self:other(side)
 				self:tellEvent(plr, "say", "TEAMS BALANCED", "You are now with " .. self:teamLabel(self.side[plr]))
@@ -227,6 +338,12 @@ end
 function Match:teamLabel(side)
 	return self.team[side] and self.team[side]:GetAttribute("Label") or tostring(side)
 end
+
+function Match:colourOf(side)
+	return self.team[side] and self.team[side].TeamColor.Color or Color3.new(1, 1, 1)
+end
+
+function Match:setting(key) return Config.Get(key) end
 
 -- ---- score -------------------------------------------------------------
 
@@ -285,7 +402,7 @@ end
 function Match:inZone(part, living)
 	local counts, who = {}, {}
 	for _, plr in ipairs(living) do
-		local at = G.PositionOf(plr, "player")
+		local at = where(plr)
 		if at then
 			local p, s = part.CFrame:PointToObjectSpace(at), part.Size
 			if Rules.Inside(p.X, p.Y, p.Z, s.X, s.Y, s.Z) then
@@ -332,7 +449,7 @@ function Match:pickSpawn(plr, first)
 	local mine = self.side[plr]
 	local friends, enemies, eyes = {}, {}, {}
 	for _, p in ipairs(self:living()) do
-		local at = p ~= plr and G.PositionOf(p, "player")
+		local at = p ~= plr and where(p)
 		if at then
 			if mine ~= "FFA" and self.side[p] == mine then
 				table.insert(friends, xyz(at))
@@ -347,6 +464,7 @@ function Match:pickSpawn(plr, first)
 		local body = G.RawBody(p)
 		if body then table.insert(ignore, body) end
 	end
+	table.insert(ignore, workspace:FindFirstChild("NPCs"))
 	sight.FilterDescendantsInstances = ignore
 	for _, spot in ipairs(self.spots) do
 		spot.seen, spot.hot = false, false
@@ -375,13 +493,15 @@ function Match:pickSpawn(plr, first)
 end
 
 local function holdStill(plr, on)
+	if plr.bot then return plr:Hold(on) end
 	pcall(G.SetModifier, plr, SOURCE, "Frozen", on or nil)
 	pcall(G.SetModifier, plr, SOURCE, "HoldFire", on or nil)
 end
 Match.holdStill = function(_, plr, on) holdStill(plr, on) end
 
 local function shelter(plr, on)
-	local ok, puppet = pcall(G.PuppetOf, plr)
+	local ok, puppet = true, plr.bot and plr.model or nil
+	if not plr.bot then ok, puppet = pcall(G.PuppetOf, plr) end
 	if ok and puppet then puppet:SetAttribute("Sheltered", on or nil) end
 end
 
@@ -392,14 +512,15 @@ function Match:spawn(plr, first)
 	local at = self:pickSpawn(plr, first)
 	local ok, why = false, "this map has no spawns"
 	if at then
-		local called, a, b = pcall(G.Spawn, plr, at)
+		local called, a, b
+		if plr.bot then called, a, b = pcall(plr.Spawn, plr, at) else called, a, b = pcall(G.Spawn, plr, at) end
 		ok, why = called and a, called and b or a
 	end
 	self.pending[plr] = nil
 	if not self.on or plr.Parent ~= Players then return false end
 	if not ok then
 		warn(("[Multiplayer] %s could not spawn: %s"):format(plr.Name, tostring(why)))
-		G.Tell(plr, "[spawn] could not spawn: " .. tostring(why), true)
+		if not plr.bot then G.Tell(plr, "[spawn] could not spawn: " .. tostring(why), true) end
 		self:back(plr, 3)
 		return false
 	end
@@ -414,7 +535,8 @@ function Match:spawn(plr, first)
 		shelter(plr, true)
 		if not held then self.shieldUntil[plr] = now() + shield end
 	end
-	local gave, err = pcall(G.GiveClass, plr)
+	if plr.bot then return true end   -- (It came with its class.)
+	local gave, err = pcall(G.GiveClass, plr, { knife = true })
 	if not gave then warn("[Multiplayer] no class for " .. plr.Name .. ": " .. tostring(err)) end
 	self.showJoin:FireClient(plr, false)
 	return true
@@ -444,7 +566,7 @@ function Match:back(plr, seconds)
 	self.deadUntil[plr] = till
 	plr:SetAttribute("MpBack", till)
 	task.delay(seconds, function()
-		if not self.on or self.deadUntil[plr] ~= till or not self.inside[plr] or G.IsAlive(plr) then return end
+		if not self.on or self.deadUntil[plr] ~= till or not self:isIn(plr) or alive(plr) then return end
 		self.deadUntil[plr] = nil
 		if self:maySpawn(plr) then self:spawn(plr) end
 	end)
@@ -474,7 +596,7 @@ end
 function Match:switch(plr)
 	if not (self.def.teams and self.inside[plr]) then return end
 	local mine = self.side[plr]
-	local n, limit = self:counts(), math.max(tonumber(Config.Get("mp_limitteams")) or 1, 0)
+	local n, limit = self:people(), math.max(tonumber(Config.Get("mp_limitteams")) or 1, 0)
 	local other = self:other(mine)
 	if limit > 0 and (n[other] + 1) - (n[mine] - 1) > limit then
 		return self:tellEvent(plr, "say", "TEAMS ARE EVEN", "There is no room on the other side")
@@ -493,7 +615,7 @@ end
 -- EVERYONE IN, on their own side, held until it starts.
 function Match:kickoff(seconds)
 	self:phase("countdown", seconds)
-	for _, plr in ipairs(self:players()) do
+	for _, plr in ipairs(self:everyone()) do
 		task.spawn(function()
 			self.deadUntil[plr] = nil
 			self:spawn(plr, true)
@@ -506,7 +628,7 @@ function Match:kickoff(seconds)
 end
 
 function Match:release()
-	for _, plr in ipairs(self:players()) do
+	for _, plr in ipairs(self:everyone()) do
 		holdStill(plr, false)
 		self.shieldUntil[plr] = now() + 0.2
 	end
@@ -517,18 +639,19 @@ end
 --=====================================================================
 
 function Match:onKilled(victim, attacker, group)
-	local plr, kind = G.Identify(victim)
-	if kind ~= "player" or not plr or not self.inside[plr] then return end
-	local killer, killerKind = G.Identify(attacker)
-	killer = killerKind == "player" and killer ~= plr and killer or nil
-	local puppet = G.PuppetOf(plr)
+	local plr = self:who(victim)
+	if not plr then return end
+	local killer = self:who(attacker)
+	if killer == plr then killer = nil end
+	local puppet = plr.bot and victim or G.PuppetOf(plr)
 	local cause = puppet and puppet:GetAttribute("DeathCause")
 	local head = group == "head"
 	local mate = killer ~= nil and self.def.teams and self.side[killer] == self.side[plr]
 
 	local with = CAUSES[cause] or (cause and weaponLabel(cause)) or nil
 	if killer and not with then
-		local ok, class = pcall(G.HeldClass, killer)
+		local ok, class
+		if killer.bot then ok, class = true, killer.npc and killer.npc.weapon else ok, class = pcall(G.HeldClass, killer) end
 		with = ok and weaponLabel(class) or nil
 	end
 	self:tellEvent(nil, "kill", {
@@ -536,6 +659,12 @@ function Match:onKilled(victim, attacker, group)
 		who = plr.DisplayName, whoId = plr.UserId, side = self.side[plr],
 		with = with and string.upper(with) or nil, head = head or nil,
 	})
+	-- (The engine counts a player killed by a player. What has a bot in it is
+	-- counted here.)
+	if plr.bot then self:bump(plr, "Deaths") end
+	if killer and not mate and (plr.bot or killer.bot) then self:bump(killer, "Kills") end
+	local at = puppet and G.PositionOf(puppet)
+	if at then self.crew:Noise(at) end
 
 	if self.at == "live" then
 		if killer and not mate then
@@ -555,18 +684,21 @@ function Match:onKilled(victim, attacker, group)
 	end
 	self.hurt[plr] = nil
 	plr:SetAttribute("MpZone", nil)
+	-- (A bot is not quite as quick to press the button.)
+	local slow = plr.bot and math.random() * 2 or 0
 	if self.at == "waiting" or self.at == "countdown" then
 		self:back(plr, WARMUP_RESPAWN)
 	elseif self.at == "live" and not self.def.rounds then
-		self:back(plr, math.max(self.respawn, 0.5))
+		self:back(plr, math.max(self.respawn, 0.5) + slow)
 	end
 end
 
 function Match:onDamaged(model, damage, attacker)
-	local plr, kind = G.Identify(model)
-	if kind == "player" and plr then self.lastHurt[plr] = os.clock() end
-	local who, whoKind = G.Identify(attacker)
-	if kind ~= "player" or whoKind ~= "player" or who == plr then return end
+	local plr = self:who(model)
+	if not plr then return end
+	self.lastHurt[plr] = os.clock()
+	local who = self:who(attacker)
+	if not who or who == plr then return end
 	local list = self.hurt[plr] or {}
 	self.hurt[plr] = list
 	list[who] = (list[who] or 0) + (tonumber(damage) or 0)
@@ -577,7 +709,7 @@ function Match:mend(dt)
 	local after = tonumber(Config.Get("mp_regen")) or 0
 	if after <= 0 then return end
 	for _, plr in ipairs(self:living()) do
-		if os.clock() - (self.lastHurt[plr] or 0) > after then pcall(G.Heal, plr, MEND * dt) end
+		if os.clock() - (self.lastHurt[plr] or 0) > after then pcall(G.Heal, body(plr), MEND * dt) end
 	end
 end
 
@@ -597,7 +729,7 @@ function Match:enough()
 	local n = #self:players()
 	local match = G.Match()
 	local need = math.max(tonumber(Config.Get("mp_minPlayers")) or 2, 1)
-	if RunService:IsStudio() or not match or match.kind == "custom" then need = 1 end
+	if RunService:IsStudio() or not match or match.kind == "custom" or self.crew:Wanted() then need = 1 end
 	return n >= need, need - n
 end
 
@@ -616,6 +748,7 @@ function Match:readMap()
 			self:set("Name" .. side, self:teamLabel(side))
 		end
 	end
+	self.crew:NewMap()
 	if self:findSpawns() == 0 then return false, "This map has no player spawns (spawn_any, spawn_CT, spawn_T)" end
 	for _, tag in ipairs(self.def.needs) do
 		if #tagged(tag) == 0 then return false, ("This map has no %s, which %s needs"):format(tag, self.def.label) end
@@ -638,7 +771,9 @@ function Match:reset()
 	self:set("Winner", nil)
 	self:set("Why", nil)
 	self:clearObjectives()
-	for _, plr in ipairs(Players:GetPlayers()) do
+	local all = Players:GetPlayers()
+	for _, bot in ipairs(self.crew:On()) do table.insert(all, bot) end
+	for _, plr in ipairs(all) do
 		for _, key in ipairs({ "MpScore", "MpAssists", "Kills", "Deaths" }) do plr:SetAttribute(key, 0) end
 	end
 	if self.def.teams and Config.Get("mp_autoteambalance") ~= false then
@@ -651,6 +786,7 @@ function Match:reset()
 			plr.Team = self.team[side]
 		end
 	end
+	self.crew:Fit()
 end
 
 -- Who has won, if anyone: the score, the clock, or the other side gone.
@@ -697,7 +833,8 @@ end
 
 function Match:finish(winner, why)
 	self:set("Why", why)
-	if typeof(winner) == "Instance" then
+	local someone = typeof(winner) == "Instance" or (type(winner) == "table" and winner.bot == true)
+	if someone then
 		self:set("Winner", winner.DisplayName)
 		self:set("WinnerId", winner.UserId)
 	else
@@ -705,20 +842,20 @@ function Match:finish(winner, why)
 		self:set("Winner", winner)
 	end
 	self:phase("over", OVER_FOR)
-	for _, plr in ipairs(self:players()) do
+	for _, plr in ipairs(self:everyone()) do
 		holdStill(plr, true)
-		if G.IsAlive(plr) then shelter(plr, true) end
+		if alive(plr) then shelter(plr, true) end
 	end
-	print(("[Multiplayer] %s: %s (%s)"):format(self.def.label, typeof(winner) == "Instance" and winner.Name or tostring(winner), tostring(why)))
+	print(("[Multiplayer] %s: %s (%s)"):format(self.def.label, someone and winner.Name or tostring(winner), tostring(why)))
 	local till = now() + OVER_FOR
 	while self.on and now() < till do task.wait(0.2) end
 end
 
 -- On to the next map: the rotation's, or this one put back as it was.
 function Match:nextMap()
-	for _, plr in ipairs(self:players()) do
+	for _, plr in ipairs(self:everyone()) do
 		holdStill(plr, false)
-		pcall(G.Unload, plr)
+		if plr.bot then plr:Gone() else pcall(G.Unload, plr) end
 	end
 	self:phase("loading")
 	self:clearObjectives()
@@ -755,8 +892,8 @@ function Match:run()
 		-- WAITING: about in the map meanwhile.
 		self:set("Why", nil)
 		self:phase("waiting")
-		for _, plr in ipairs(self:players()) do
-			if not G.IsAlive(plr) then task.spawn(function() self:spawn(plr) end) end
+		for _, plr in ipairs(self:everyone()) do
+			if not alive(plr) then task.spawn(function() self:spawn(plr) end) end
 		end
 		local ready, short = self:enough()
 		while self.on and not ready do
@@ -812,11 +949,19 @@ function Core.Mode(id, hooks)
 			score = { CT = 0, T = 0 }, spots = {}, limit = def.score, minutes = def.time, respawn = def.respawn,
 			team = {},
 		}, Match)
+		m.crew = Bots.New(m)
 		local mine = m
 		task.spawn(function()
 			while mine.on do
 				local dt = task.wait(0.25)
-				if mine.on then mine:mend(dt) end
+				if mine.on then
+					mine:mend(dt)
+					local ok, err = pcall(mine.crew.Step, mine.crew)
+					if not ok and not mine.crew.told then
+						mine.crew.told = true
+						warn("[Multiplayer] bots: " .. tostring(err))
+					end
+				end
 			end
 		end)
 		for _, side in ipairs(def.teams and SIDES or { "FFA" }) do m.team[side] = team(side) end
@@ -837,6 +982,22 @@ function Core.Mode(id, hooks)
 				Config.Set(key, value, true)
 			end
 		end
+		-- Its weapon numbers: every mode's (TeamDeathmatch's Balance), and the
+		-- mode's own over them, if it has any.
+		task.spawn(function()
+			local ok, set, missing = pcall(G.ApplyWeaponBalance, GUNS, Core.Balance(id))
+			if not ok then
+				warn("[Multiplayer] Balance: " .. tostring(set))
+			elseif type(missing) == "table" and #missing > 0 then
+				warn(("[Multiplayer] Balance: no weapon called %s (left out)"):format(table.concat(missing, ", ")))
+			end
+			-- (It can wait for the server to be up: over by now, or another.)
+			if m == nil then
+				pcall(G.ClearWeaponBalance, GUNS)
+			elseif m ~= mine then
+				pcall(G.ApplyWeaponBalance, GUNS, Core.Balance(m.id))
+			end
+		end)
 		pcall(G.SetScoreColumns, {
 			{ attr = "MpScore", label = "SCORE" }, { attr = "Kills", label = "KILLS" },
 			{ attr = "MpAssists", label = "ASSISTS" }, { attr = "Deaths", label = "DEATHS", low = true },
@@ -901,8 +1062,8 @@ function Core.Mode(id, hooks)
 				-- bring them back (their body went some way no kill told of).
 				n = (n + 1) % 10
 				if n == 0 and (mine.at == "waiting" or (mine.at == "live" and not def.rounds)) then
-					for _, plr in ipairs(mine:players()) do
-						if not mine.deadUntil[plr] and not mine.pending[plr] and not G.IsAlive(plr) then mine:back(plr, 1) end
+					for _, plr in ipairs(mine:everyone()) do
+						if not mine.deadUntil[plr] and not mine.pending[plr] and not alive(plr) then mine:back(plr, 1) end
 					end
 				end
 			end
@@ -918,6 +1079,7 @@ function Core.Mode(id, hooks)
 			m = nil
 			was.on = false
 			if hooks.clear then pcall(hooks.clear, was) end
+			was.crew:Clear()
 			for _, plr in ipairs(Players:GetPlayers()) do
 				holdStill(plr, false)
 				shelter(plr, false)
@@ -926,6 +1088,8 @@ function Core.Mode(id, hooks)
 			was.state:Destroy()
 		end
 		pcall(G.SetScoreColumns, nil)
+		pcall(G.ClearWeaponBalance, GUNS)
+		for _, plr in ipairs(Players:GetPlayers()) do plr:SetAttribute("MeleeKnife", nil) end
 		if saved then
 			for key, value in pairs(saved) do Config.Set(key, value, true) end
 			saved = nil

@@ -124,11 +124,7 @@ end
 -- needs to know about a victim.
 local function relationOf(owner, victim)
 	if victim == owner then return "self" end
-	if typeof(owner) == "Instance" and owner:IsA("Player")
-		and typeof(victim) == "Instance" and victim:IsA("Player")
-		and owner.Team and victim.Team and owner.Team == victim.Team then
-		return "team"
-	end
+	if Glacier.SameSide(owner, victim) then return "team" end
 	return "enemy"
 end
 

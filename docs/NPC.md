@@ -497,7 +497,7 @@ target it searches where they were last seen for `memory` seconds.
 - `Glacier.OrderNPC(model, point, opts)` sends it to `point` (put down on
   the ground below) before anything else, whatever it sees. On the way and
   once there it still swings at anyone in reach. `opts`:
-  - `walk`: at a walk, not a run
+  - `walk`: at a walk, not a run; `sprint`: at a sprint
   - `direct`: straight there, no route
   - `within`: the studs that count as there (1.5)
   - `face`: a point to turn to once there
@@ -591,6 +591,16 @@ NPC is a friend to that team's players: never their target, nor they its.
 Its body carries `NPCTeam`, and unless `mp_friendlyfire` is on, its rounds,
 knife and blasts don't hurt those players, nor theirs it.
 
+**`sides = true`** in its definition goes by team alone, for NPCs that play
+in a match: its own team's players and NPCs are friends, whatever their
+kind, and everyone else is not (on the team `FFA`, everyone). Multiplayer's
+bots have it (docs/HUB.md). `Glacier.SideOf(x)` is the side a player or an
+NPC's body is on, and `Glacier.SameSide(a, b)` whether two share one.
+
+**One alone.** `SpawnNPC`'s `own` is a table of definition fields for that
+one, over its kind's: its look, its aim, its speed. `Glacier.DespawnNPC(model)`
+takes one away as if it had never been: no body, no kill.
+
 ### A last stand
 
 `Glacier.SetLastStand(x, true)` on a player or an NPC: a lethal hit puts the
@@ -645,10 +655,13 @@ errors is warned about once and the engine's mind carries on.
 | `ai.data` | what its spawner handed over (`SpawnNPC(kind, where, { brain = t })`) |
 | `ai.memory` | a table of your own, per NPC |
 | `ai:Position()`, `ai:Target()`, `ai:State()`, `ai:Alive()`, `ai:Now()` | where its feet are, who it is after, the engine's state (chase, attack, order...) |
-| `ai:Order(goal, { within, face, walk, direct })`, `ai:Order(nil)`, `ai:Arrived()` | go there before anything else; back to its own mind; when it got there |
+| `ai:Order(goal, { within, face, walk, sprint, direct })`, `ai:Order(nil)`, `ai:Arrived()` | go there before anything else; back to its own mind; when it got there |
 | `ai:Vault(to, via, seconds)`, `ai:Moving()` | over a sill or a gap; true mid-climb |
 | `ai:Swing()`, `ai:Stunned()`, `ai:Stranded()`, `ai:Despawn()` | its melee animation; stunned or flung; seconds since it found it can't reach its target; gone |
 | `ai:SetAct("Tear")`, `ai:Act()`, `ai:Beat("PoseActBeat")` | a pose act on every screen (Tear, Climb...) and a beat within it |
+| `ai:Sees()`, `ai:LastSeen()`, `ai:Forget()` | its target in sight now; where it last saw it, and when; its mind off whoever it lost |
+| `ai:Sprint(on)`, `ai:Glance(degrees, seconds)`, `ai:Jump()` | on its way somewhere: at a sprint, with a look to one side (left is more), a hop |
+| `ai:Face(point)`, `ai:Stoop(on)`, `ai:SaferSpot()` | where it was sent: turned to a point; down in a crouch; somewhere away from who it is after (or nil) |
 | `ai:Pace(scale)`, `ai:Health()` | its walk, run and sprint times `scale` (1: as it spawned); its health and its most (`40, 150`) |
 | `ai:Play(name)` | one of its animations, once, on every screen: a body of any shape's (its Animations folder: `"Roar"`, `"Hurt"`), or a person-shaped kind's `animations` |
 | `ai:TargetPosition()`, `ai:Sound(key)` | where its target's feet are now (nil: none); a sound key (SoundKeys, or a pack's Sounds) from its head, for everyone in earshot |
@@ -851,7 +864,8 @@ All optional.
 | `weapons` | none | item classes; one at random per spawn |
 | `protects` | off | `true`: of what it sees, the one at a friend's back first (Fighting, below) |
 | `knife` | none | `{ damage, range, cooldown, time, push, model }`: one on top of it gets the knife |
-| `grenades` | none | `{ count, item or kind, crowd, min, max, cooldown }`: one into a crowd |
+| `grenades` | none | `{ count, item or kind, crowd, min, max, cooldown, first }`: one into a crowd (`crowd = 1`: at anyone); `first = { 5, 30 }`: none before that many seconds |
+| `strafe` | `{ every = { 1.5, 3.5 }, far = { 3, 7 } }` | its side-steps as it shoots: seconds between them, and studs |
 | `swapGuns`, `topUp` | on | `false`: never draws the gun it carries when dry up close; never reloads early when quiet |
 | `carry` | a pistol from `weapons` while it holds a long gun | guns worn on its body, not held (holsters, below); `false` none |
 | `melee` | none | `{ damage, range, cooldown, windup }` |
@@ -874,6 +888,7 @@ All optional.
 | `crouchRange`, `crouchChance`, `crouchSpread`, `crouchDrop` | 60, 0.6, 0.6, 1.3 | crouching to shoot at range; 0 range never |
 | `inspectEvery` | {20, 45} | seconds between weapon inspects on its rounds; false never |
 | `team` | none | a Team name whose players it ignores |
+| `sides` | false | true: friend or foe by team alone, NPCs too (On a side, above) |
 | `hostile` | true | false: only fights players who hurt it (it still hunts its `hunts`) |
 | `faction` | none | what it is to other NPCs: `"human"`, `"zombie"`, ... |
 | `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }`; `"all"`: every NPC not of its side |
@@ -893,7 +908,7 @@ All optional.
 | `sounds` | none | `{ melee = key, alert = key, death = key }` (SoundKeys); a gun brings its own. `death` left out plays the shared `death` key (anyone's death); `false` is silent |
 | `build(puppet, npc)`, `onSpawn(npc)`, `onDeath(npc, killer)` | | |
 
-Spawn options: `weapon`, `team`, `roam`, `leash`. `npc` tables carry `id`,
+Spawn options: `weapon`, `team`, `roam`, `leash`, `own`. `npc` tables carry `id`,
 `name`, `body` (the hull), `model` (the puppet), `root`, `pos` (feet),
 `weapon`, `stats`, `state`, `target`, `home`, `roam` and `leash`.
 

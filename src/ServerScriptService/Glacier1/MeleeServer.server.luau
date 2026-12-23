@@ -25,10 +25,8 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 -- blow does instead of sv_melee_damage.
 local function knifeOf(plr)
 	local own = plr:GetAttribute("MeleeKnife")
-	local name = (type(own) == "string" and own ~= "") and own or tostring(Config.Values.sv_melee_knife or "")
-	if name == "" then return nil, nil end
-	local ok, class = pcall(ItemRegistry.Class, name)
-	if not (ok and class) then return nil, nil end
+	local class = ItemRegistry.KnifeClass((type(own) == "string" and own ~= "") and own or Config.Values.sv_melee_knife)
+	if not class then return nil, nil end
 	local okS, stats = pcall(ItemRegistry.Stats, class)
 	return class, okS and stats or nil
 end
@@ -135,8 +133,7 @@ end
 
 local function friendly(attacker, victim)
 	if Config.Values.mp_friendlyfire == true then return false end
-	return typeof(victim) == "Instance" and victim:IsA("Player")
-		and attacker.Team ~= nil and victim.Team == attacker.Team
+	return Glacier.SameSide(attacker, victim)
 end
 
 -- THE KNIFE IN THE HAND, for everyone watching (Player/Knife does your own
@@ -268,7 +265,7 @@ remote.OnServerEvent:Connect(function(plr, look, lunged, knife)
 	if npcs and npcs.List then
 		for _, npc in ipairs(npcs.List()) do
 			local model = npc.model
-			if model and model.Parent and not model:GetAttribute("Dead") then
+			if model and model.Parent and not model:GetAttribute("Dead") and not friendly(plr, model) then
 				local r = npc.root or model.PrimaryPart
 				consider(model, r and r.Position or model:GetPivot().Position, model)
 			end

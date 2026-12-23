@@ -206,13 +206,25 @@ Define("sv_melee_cooldown", 0.75, FCVAR.REPLICATED) -- seconds between swings
 -- knife and slash. THE LUNGE: something in front, in sight, within
 -- sv_melee_lunge studs (0: none) and you are carried at it at
 -- sv_melee_lunge_speed, the blade landing when you get there.
-Define("sv_melee_knife", "Knife", FCVAR.REPLICATED)
+Define("sv_melee_knife", "Bayonet", FCVAR.REPLICATED)   -- (not installed: "Knife", then the built-in one)
 Define("sv_melee_lunge", 9, FCVAR.REPLICATED)
 Define("sv_melee_lunge_speed", 40, FCVAR.REPLICATED)
 -- EVERYONE'S PACE, as a share: every stance, sprint included, after the
 -- held weapon's speed. A mode with a slower, heavier feel sets it (Zombies:
 -- 0.8, Call of Duty's 190 units against CS's 250).
 Define("sv_movescale", 1, FCVAR.REPLICATED)
+-- BACKWARDS AND SIDEWAYS, as shares of your speed forwards (Call of Duty:
+-- 0.7 and 0.8). 1: the same every way, as CS and Quake have it.
+Define("sv_backspeed", 1, FCVAR.REPLICATED)
+Define("sv_sidespeed", 1, FCVAR.REPLICATED)
+-- AIMED (down the sights or a scope), your speed times this, unless the gun
+-- says its own (ads.moveSpeed, scope.moveSpeed). 1: not slowed.
+Define("sv_ads_movespeed", 1, FCVAR.REPLICATED)
+-- PULLING THE TRIGGER OR AIMING ENDS A SPRINT, as in Call of Duty: the gun
+-- comes up in sv_sprint_outtime seconds, then fires (a click made while it
+-- is coming up counts). Off, a gun does nothing until you let go of sprint.
+Define("sv_sprint_cancel", false, FCVAR.REPLICATED)
+Define("sv_sprint_outtime", 0, FCVAR.REPLICATED)    -- seconds after any sprint before a gun fires
 Define("sv_sprint_recharge", 3, FCVAR.REPLICATED)
 Define("sv_sprint_min", 1, FCVAR.REPLICATED)
 -- Per-weapon movement speed (CS:GO MaxPlayerSpeed). Each weapon module may
@@ -1109,6 +1121,8 @@ Define("mp_flagtime", 8, FCVAR.REPLICATED)             -- seconds one person tak
 Define("mp_planttime", 5, FCVAR.REPLICATED)            -- seconds of holding use to plant the bomb
 Define("mp_defusetime", 7, FCVAR.REPLICATED)           -- and to defuse it
 Define("mp_bombtimer", 45, FCVAR.REPLICATED)           -- seconds from planted to bang
+Define("mp_bots", -1, FCVAR.REPLICATED)                -- a match is made up to this many with bots; 0: none, -1: the mode's own
+Define("mp_bots_most", 4, FCVAR.REPLICATED)            -- more players in it than this, and there are none
 Define("mp_ignoreRoundWinConditions", false, FCVAR.REPLICATED)  -- rounds only end on the clock
 
 --=====================================================================

@@ -831,6 +831,26 @@ function Glacier.IsAlive(plr)
 	return Glacier.Alive(Glacier.RawBody(plr))
 end
 
+-- WHOSE SIDE a player or an NPC's body is on: its team's name (an NPC's is
+-- the one it was spawned on), or nil: on nobody's. Free for all's "FFA",
+-- the team everyone is on and nobody is together on, is nobody's.
+function Glacier.SideOf(who)
+	if typeof(who) ~= "Instance" then return nil end
+	local side
+	if who:IsA("Player") then
+		side = not who.Neutral and who.Team and who.Team.Name or nil
+	else
+		side = who:GetAttribute("NPCTeam")
+	end
+	return type(side) == "string" and side ~= "" and side ~= "FFA" and side or nil
+end
+
+-- Two players, two NPCs' bodies, or one of each: on the same side?
+function Glacier.SameSide(a, b)
+	local side = Glacier.SideOf(a)
+	return side ~= nil and side == Glacier.SideOf(b)
+end
+
 -- MAY THIS PLAYER USE THAT (a thing tagged GlacierUse), as far as its own
 -- attributes say -- the one answer the prompt and the server both go by:
 --   UseEnabled   false: nobody            Broken    true: nobody
@@ -873,8 +893,12 @@ end
 function Glacier.DefineNPC(name, def) return npcs("DefineNPC").Define(name, def) end
 
 -- One of them at a place (a CFrame or Vector3 at its feet). opts.weapon,
--- opts.team. Returns the model and its NPC table, or nil and why.
+-- opts.team; opts.own: fields of its definition for this one alone (its
+-- look, its aim). Returns the model and its NPC table, or nil and why.
 function Glacier.SpawnNPC(name, where, opts) return npcs("SpawnNPC").Spawn(name, where, opts) end
+
+-- One of them gone, as if it had never been: no body left, no kill.
+function Glacier.DespawnNPC(model) return npcs("DespawnNPC").Despawn(model) end
 
 -- Every living NPC's table: { id, name, model, weapon, state, target, ... }.
 function Glacier.NPCs() return npcs("NPCs").List() end
@@ -1112,6 +1136,8 @@ end
 -- they set up in the menu, in place of all they carry.
 --   GiveClass(plr, opts)       opts, all optional: parts = { "secondary",
 --                              "melee" } (only those), grenades = 2, index,
+--                              knife = true (its blade is their quick melee's,
+--                              not in a slot),
 --                              loadout = { primary = "ak47" } (in place of
 --                              theirs). Returns what they were given.
 --   PlayerClass(plr, index)    the same, only looked at: { name, primary,
@@ -1127,6 +1153,15 @@ function Glacier.PlayerClass(plr, index)
 	requireServer("PlayerClass")
 	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
 	return api and api.Resolve(plr, index) or nil
+end
+
+-- What a class can be made of here, by part: { primary = { "ak47", ... },
+-- secondary, melee, grenade } -- for whoever has no classes of their own
+-- (the Multiplayer pack's bots).
+function Glacier.ClassParts()
+	requireServer("ClassParts")
+	local api = resolve("LoadoutServer", true) or Glacier.Await("Loadouts", 10)
+	return api and api.Parts() or {}
 end
 
 -- A NEW WEAPON FROM AN OLD ONE (server): a copy of `base` named `class`,
@@ -1462,6 +1497,12 @@ end
 function Glacier.WearOnBody(plr, name, model, opts)
 	requireServer("WearOnBody")
 	return resolve("BodyGear").Wear(plr, name, model, opts)
+end
+
+-- After several put on with opts.later: all of them on the body, at once.
+function Glacier.RefreshBody(who)
+	requireServer("RefreshBody")
+	return resolve("BodyGear").Refresh(who)
 end
 
 function Glacier.OnBody(plr)

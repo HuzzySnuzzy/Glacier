@@ -608,6 +608,20 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 	return flatPos, flatVel
 end
 
+-- HOW FAST you may go that way: sv_backspeed of your speed straight back,
+-- sv_sidespeed of it sideways, all of it forwards, and between them on a
+-- diagonal.
+local function PaceFor(wish)
+	local back = math.clamp(tonumber(Config.sv_backspeed) or 1, 0.1, 1)
+	local side = math.clamp(tonumber(Config.sv_sidespeed) or 1, 0.1, 1)
+	if back == 1 and side == 1 then return 1 end
+	local flat = Vector3.new(wish.X, 0, wish.Z)
+	if flat.Magnitude < 0.1 then return 1 end
+	local ahead = flat.Unit:Dot(CFrame.Angles(0, math.rad(State.cameraX or 0), 0).LookVector)
+	local along = ahead * (ahead < 0 and back or 1)
+	return math.sqrt(along * along + math.max(1 - ahead * ahead, 0) * side * side)
+end
+
 --=====================================================================
 -- STRAFE ASSIST
 --=====================================================================
@@ -1179,6 +1193,13 @@ function Physics.Step(deltaTime)
 	-- CROUCH SPRINTING (mv_crouchSprint): the sprint key works crouched too,
 	-- at the crouch speed scaled by sprint over run. Off, crouching ends it.
 	local crouchSprint = Config.mv_crouchSprint == true
+	-- FIRING OR AIMING ENDS IT (sv_sprint_cancel): the key has to be pressed
+	-- again. A trigger already down as the sprint starts counts too -- you
+	-- do not sprint with it held.
+	if Config.sv_sprint_cancel == true and State.wantsSprint and (State.triggerDown == true or State.trigger2Down == true) then
+		local held = State.currentWeaponStats
+		if held and held.slot ~= "melee" then State.wantsSprint = false end
+	end
 	if (Config.mv_sprintKeyToggle or State.sprintToggle) and State.wantsSprint
 		and (not tryingToMove or State.isProne or (State.isCrouching and not crouchSprint)) then
 		State.wantsSprint = false
@@ -1213,6 +1234,10 @@ function Physics.Step(deltaTime)
 		State.sprintLeft = left
 	else
 		State.sprintLeft, State.sprintDry = nil, false
+	end
+	-- The gun on its way back up (sv_sprint_outtime; Weapons).
+	if State.isSprinting and not sprinting then
+		State.sprintOutUntil = (State.gameTime or 0) + math.clamp(tonumber(Config.sv_sprint_outtime) or 0, 0, 1)
 	end
 	State.isSprinting = sprinting
 
@@ -1260,6 +1285,12 @@ function Physics.Step(deltaTime)
 	if analog < 1 then
 		targetSpeed = targetSpeed * math.max(analog, 0)
 	end
+
+	-- Slower backwards and sideways (sv_backspeed, sv_sidespeed): between
+	-- the two on a diagonal, by how far off straight ahead you are going.
+	targetSpeed = targetSpeed * PaceFor(wish)
+	-- Slower aimed (sv_ads_movespeed; Scope).
+	targetSpeed = targetSpeed * (tonumber(State.aimMoveScale) or 1)
 
 	-- TAGGING (Player/Flinch): a hit slows you a moment, easing back.
 	targetSpeed = targetSpeed * Flinch.SpeedScale()

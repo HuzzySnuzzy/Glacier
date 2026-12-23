@@ -54,6 +54,10 @@ check(L.Clean({ at = 2.5 }).at == 1 and L.Clean({ at = 0 }).at == 1, "a class th
 -- ---- given ----
 local r = L.Resolve(L.CleanOne({}, 1), 1, have)
 check(r.primary == "M4A1" and r.secondary == "USP" and r.melee == "Knife" and r.grenade == "HE", "a new player's first class")
+local blades = { primary = have.primary, secondary = have.secondary, grenade = have.grenade, melee = { "Knife", "Bayonet" } }
+for i = 1, L.COUNT do
+	check(L.Resolve(L.CleanOne({}, i), i, blades).melee == "Bayonet", "class " .. i .. " starts with the Bayonet")
+end
 r = L.Resolve(L.CleanOne({}, 3), 3, have)
 check(r.primary == "ak47" and r.secondary == "USP", "a default this place has not got: the first there is")
 local mine = L.CleanOne({ name = "Ghost", primary = "Railgun", secondary = "none", grenade = "none" }, 2)

@@ -128,7 +128,7 @@ return {
 	-- Loadout (UPDATED FOR CS 1.6 STYLE)
 	primary = "ak47", 
 	secondary = "USP", 
-	melee = "Knife",
+	melee = "Bayonet",
 	activeSlot = 1, -- Starts with Slot 1 (Primary) equipped
 	currentWeaponStats = nil, -- Holds the data from the weapon module
 	-- Held weapon's maxPlayerSpeed as a fraction of sv_maxspeed. Published by

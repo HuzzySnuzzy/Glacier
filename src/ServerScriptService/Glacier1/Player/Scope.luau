@@ -394,6 +394,7 @@ function Scope.Drop()
 		State.isThirdPerson = true
 	end
 	State.adsAmount = 0
+	State.aimMoveScale = 1
 	State.adsSpec = nil
 	State.scopeFov = nil
 	State.scopeSensitivity = nil
@@ -458,7 +459,9 @@ function Scope.Update(deltaTime)
 			Scope.Out()
 		end
 	end
-	lastDown = down
+	-- (Pressed out of a sprint it ends, sv_sprint_cancel: still a press once
+	-- it has.)
+	if not (blocked and State.isSprinting and Config.sv_sprint_cancel == true) then lastDown = down end
 	-- A bolt action back in, ready to fire again.
 	if rescopeAt and sc and (State.gameTime or 0) >= rescopeAt.time then
 		local back = rescopeAt.level
@@ -500,6 +503,7 @@ function Scope.Update(deltaTime)
 	-- What the rest reads: the view, the mouse, the crosshair, the gun.
 	local eased = progress * progress * (3 - 2 * progress)
 	State.adsAmount = (sc and sc.ads) and eased or 0
+	State.aimMoveScale = sc and 1 + (sc.moveSpeed - 1) * eased or 1   -- (Physics)
 	State.adsSpec = (sc and sc.ads) and sc or nil
 	State.adsAnimated = aimTrack ~= nil or aimTrackOf() ~= nil
 	if sc and progress > 0 then

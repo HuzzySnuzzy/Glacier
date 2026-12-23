@@ -18,6 +18,8 @@ local WeaponScope = {}
 --                             -- aimed, times this: 0, on the sights
 --       moveSpread = 1,       -- the spread moving and jumping adds, aimed, times this
 --       hipSpread = 1,        -- inaccuracy from the hip, times this
+--       moveSpeed = 0.5,      -- your speed aimed, times this (default:
+--                             -- sv_ads_movespeed)
 --       time = 0.2,           -- seconds to aim in (out is a third quicker)
 --       offset = Vector3/CFrame, -- the viewmodel's place aimed, on top of its
 --                             -- own (camera space); in place of the sight below
@@ -37,6 +39,10 @@ local WeaponScope = {}
 local function isGun(stats)
 	if type(stats.throwable) == "table" or stats.slot == "melee" then return false end
 	return stats.kind == "weapon" or type(stats.fireRate) == "number"
+end
+
+local function moveSpeedOf(spec)
+	return math.clamp(tonumber(spec.moveSpeed) or tonumber(Config.Values.sv_ads_movespeed) or 1, 0.05, 2)
 end
 
 local function adsOf(stats)
@@ -60,6 +66,7 @@ local function adsOf(stats)
 		spread = math.max(tonumber(ads.spread) or 0, 0),
 		moveSpread = math.max(tonumber(ads.moveSpread) or 1, 0),
 		hipSpread = math.max(tonumber(ads.hipSpread) or 1, 0),
+		moveSpeed = moveSpeedOf(ads),
 		time = math.clamp(tonumber(ads.time) or 0.2, 0, 2),
 		unscopeOnFire = false,
 		hideViewmodel = false,
@@ -101,6 +108,7 @@ function WeaponScope.Of(stats)
 		sensitivity = math.clamp(tonumber(sc.sensitivity) or (overlay and 0.45 or 0.7), 0.05, 2),
 		spread = math.max(tonumber(sc.spread) or (overlay and 0.25 or 0.6), 0),
 		hipSpread = math.max(tonumber(sc.hipSpread) or 1, 0),
+		moveSpeed = moveSpeedOf(sc),
 		time = math.clamp(tonumber(sc.time) or 0.15, 0, 2),
 		unscopeOnFire = sc.unscopeOnFire == true,
 		hideViewmodel = (sc.hideViewmodel == nil and overlay) or sc.hideViewmodel == true,

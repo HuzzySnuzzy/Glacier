@@ -291,8 +291,8 @@ one. The swing:
 
 **The knife comes out** (`Player/Knife`): the gun goes down out of view and
 a knife comes up in your right hand, slashes across and goes away again --
-on its own pair of arms, dressed as yours. `sv_melee_knife` (`Knife`)
-names the knife: that weapon's model is held and its `Melee` animation
+on its own pair of arms, dressed as yours. `sv_melee_knife` (`Bayonet`;
+where that is not installed, `Knife`) names the knife: that weapon's model is held and its `Melee` animation
 (else its `Fire`) plays. No animation on it: its own model, swung by the
 built-in motion -- a **swipe** (from the right, across to the left, the
 blade pointing at what it cuts and its edge leading) or, when you lunge, a
@@ -424,6 +424,17 @@ width, so they go round corners rather than into them.
 - `sv_sprint_time` limits a sprint to so many seconds, Call of Duty style,
   with `sv_sprint_recharge` and `sv_sprint_min`. The `SprintTime` modifier
   stretches it per player.
+- `sv_sprint_cancel`: firing or aiming ends a sprint (the key has to be
+  pressed again); off, a gun does nothing until you let go of sprint.
+  `sv_sprint_outtime` is the seconds after a sprint before a gun fires. A
+  click made while it comes up counts.
+- `sv_backspeed` and `sv_sidespeed`: your speed backwards and sideways, as
+  shares of it forwards (Call of Duty: 0.7 and 0.8).
+- `sv_ads_movespeed`: your speed aimed, times this; a gun's own is
+  `ads.moveSpeed` or `scope.moveSpeed`.
+
+  All of these are off by default. Multiplayer turns them on
+  ([docs/HUB.md](docs/HUB.md), How it feels).
 
 ## Props
 
@@ -655,7 +666,8 @@ Zombies shield is one.
 **Pockets.** `mp_slots_shown` shows only the first slots on the hotbar and
 the controller's wheel, and lets only those be taken with their keys and
 the scroll wheel; the rest are pockets (Zombies keeps its grenades in the
-5th: G still throws them).
+5th: G still throws them). With `mp_slotrules free`, what is thrown goes in
+a pocket first, and nothing else ever does.
 
 ## Jump pads
 

@@ -8,10 +8,13 @@
 --                                  all they carry. opts (all optional):
 --         parts     { "secondary", "melee" }: only these parts of it
 --         grenades  how many of its grenade (2)
+--         knife     true: its blade is the one their quick melee swings
+--                   (MeleeKnife), not a weapon in a slot
 --         index     another of the five
 --         loadout   { primary = "ak47" }: what a mode gives in place of a part
 --      -> what they were given ({ name, primary, secondary, melee, grenade })
 --   Glacier.PlayerClass(plr, index)   the same, only looked at
+--   Glacier.ClassParts()              what there is to make one of, here
 --
 -- Remote GlacierClasses. Client -> server: "get"; "set", index, class (as
 -- Loadouts.CleanOne has it); "choose", index. Server -> client: "classes",
@@ -62,6 +65,9 @@ end
 
 local API = {}
 
+-- What there is, for nobody in particular (Loadouts.Available's lists).
+function API.Parts() return available(nil) end
+
 function API.Resolve(plr, index)
 	local mine = classesOf(plr)
 	index = tonumber(index)
@@ -87,8 +93,10 @@ function API.Give(plr, opts)
 	end
 	local life = Registry.Lifecycle or Glacier.Await("Lifecycle", 10)
 	if not life then return nil end
+	if opts.knife == true then plr:SetAttribute("MeleeKnife", class.melee) end
 	life.GiveLoadout(plr, {
-		primary = kitted(class.primary) or "Non", secondary = kitted(class.secondary) or "Non", melee = class.melee or "Non",
+		primary = kitted(class.primary) or "Non", secondary = kitted(class.secondary) or "Non",
+		melee = opts.knife ~= true and class.melee or "Non",
 	})
 	local count = math.floor(tonumber(opts.grenades) or GRENADES)
 	if class.grenade and count > 0 then

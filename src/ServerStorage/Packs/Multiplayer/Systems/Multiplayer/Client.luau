@@ -145,9 +145,15 @@ function Client.Start(ctx)
 		local best, who = 0, nil
 		for _, p in ipairs(Players:GetPlayers()) do
 			local k = tonumber(p:GetAttribute("Kills")) or 0
-			if p ~= plr and p.Team and p.Team.Name == "FFA" and (who == nil or k > best) then best, who = k, p end
+			if p ~= plr and p.Team and p.Team.Name == "FFA" and (who == nil or k > best) then best, who = k, p.DisplayName end
 		end
-		return { tonumber(plr:GetAttribute("Kills")) or 0, string.upper(plr.DisplayName), OURS }, { best, who and string.upper(who.DisplayName) or "NOBODY ELSE", THEIRS }
+		-- (The bots, by their rows on the scoreboard.)
+		local bots = ReplicatedStorage:FindFirstChild("GlacierScoreBots")
+		for _, row in ipairs(bots and bots:GetChildren() or {}) do
+			local k = tonumber(row:GetAttribute("Kills")) or 0
+			if row:GetAttribute("Team") == "FFA" and (who == nil or k > best) then best, who = k, tostring(row:GetAttribute("DisplayName")) end
+		end
+		return { tonumber(plr:GetAttribute("Kills")) or 0, string.upper(plr.DisplayName), OURS }, { best, who and string.upper(who) or "NOBODY ELSE", THEIRS }
 	end
 
 	-- ---- who killed whom --------------------------------------------------

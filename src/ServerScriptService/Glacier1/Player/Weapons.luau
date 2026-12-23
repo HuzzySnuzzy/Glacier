@@ -129,6 +129,7 @@ local lastTriggerDown = false
 -- moment it can -- so clicking a semi-auto as fast as you can never loses
 -- a click by a hair. It goes nowhere else: into any other state, dropped.
 local lastPhase = nil
+local lastRise = false   -- the pull waiting was made as the gun came up out of a sprint
 local pullAt = nil   -- when the trigger was last pulled, until it fires or is dropped
 
 -- However fast a gun is made to fire (a perk, the weapon lab, rapid
@@ -927,12 +928,17 @@ function Weapons.Update()
 		or (State.meleeUntil and "melee")
 		or (State.isDiving and "diving")
 		or ((State.isSprinting and Config.wp_noFireWhileSprinting ~= false) and "sprinting")
+		or ((State.gameTime < (State.sprintOutUntil or 0) and Config.wp_noFireWhileSprinting ~= false) and "raising")
 		or (State.gunBlocked and "blocked")
 		or (State.gameTime < (State.nextFireTime or 0) and "cycling")
 		or "ready"
 	-- (The grace for an early pull: only across the gap between shots.)
-	if phase ~= "cycling" and phase ~= "ready" then pullAt = nil end
+	-- A sprint the trigger ends (sv_sprint_cancel; Physics) keeps the pull
+	-- that ended it, until the gun is up.
+	local rising = phase == "raising" or (phase == "sprinting" and Config.sv_sprint_cancel == true and s.slot ~= "melee")
+	if phase ~= "cycling" and phase ~= "ready" and not rising then pullAt = nil end
 	if pressedThisFrame then pullAt = State.gameTime end
+	if rising and pullAt then pullAt = State.gameTime end
 	if phase ~= lastPhase then
 		-- Into or out of anything but the gap between two shots: a burst
 		-- still owed ends there. (A pull is never carried over at all: it
@@ -943,6 +949,7 @@ function Weapons.Update()
 		lastPhase = phase
 	end
 	State.weaponPhase = phase
+	if rising then lastRise = true elseif pullAt == nil or pullAt == State.gameTime then lastRise = false end
 	-- ---- inspect ----
 	-- A press during a reload or a use is dropped: an inspect that fires the
 	-- moment a reload ends is not what the player asked for. A press during
@@ -980,6 +987,10 @@ function Weapons.Update()
 		burstLeft = 0
 		return
 	end
+	if phase == "raising" then
+		burstLeft = 0
+		return
+	end
 
 	-- Pushed back against a wall far enough to be lowered (Visuals,
 	-- wp_wallBlock): it does not fire until you step back.
@@ -1011,14 +1022,17 @@ function Weapons.Update()
 	if skipsCharge then
 		endCharge(true)
 	elseif WeaponCharge.Is(s) then
-		chargeTrigger(s, triggerDown, pressedThisFrame)
+		-- (A pull that ended a sprint, still held, starts it.)
+		local waited = lastRise and pullAt ~= nil and triggerDown and State.gameTime - pullAt <= 0.15
+		pullAt = nil
+		chargeTrigger(s, triggerDown, pressedThisFrame or waited)
 		return
 	end
 
 	-- A pull this frame -- or one made a moment before the gun could fire
 	-- again, still waiting (wp_trigger_buffer).
 	local buffer = math.clamp(tonumber(Config.wp_trigger_buffer) or 0.15, 0, 0.5)
-	local pulled = pressedThisFrame or (pullAt ~= nil and State.gameTime - pullAt <= buffer)
+	local pulled = pressedThisFrame or (pullAt ~= nil and State.gameTime - pullAt <= (lastRise and math.max(buffer, 0.1) or buffer))
 	-- The mod menu's Rapid Fire and Full Auto: held down like an automatic
 	-- (a burst gun too, with no wait between bursts). A gun they left stuck
 	-- needs no trigger at all.

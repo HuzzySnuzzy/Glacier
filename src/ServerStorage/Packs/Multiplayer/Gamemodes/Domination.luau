@@ -45,7 +45,7 @@ return Core.Mode("Domination", {
 			m:mark(flag.entry, "Contested", flag.contested == true)
 			m:mark(flag.entry, "Progress", math.floor(flag.p * 40 + 0.5) / 40)
 		end
-		for _, plr in ipairs(m:players()) do
+		for _, plr in ipairs(m:everyone()) do
 			if plr:GetAttribute("MpZone") ~= on[plr] then plr:SetAttribute("MpZone", on[plr]) end
 		end
 		m.paid += dt

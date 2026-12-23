@@ -57,7 +57,7 @@ return Core.Mode("Hardpoint", {
 		m:mark(zone.entry, "Contested", hp.contested)
 		local on = {}
 		for _, plr in ipairs(who) do on[plr] = zone.entry.Name end
-		for _, plr in ipairs(m:players()) do
+		for _, plr in ipairs(m:everyone()) do
 			if plr:GetAttribute("MpZone") ~= on[plr] then plr:SetAttribute("MpZone", on[plr]) end
 		end
 	end,

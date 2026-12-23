@@ -715,7 +715,7 @@ function ZombiesTab.Render(body, ctx)
 	-- ---- special weapons ----
 	-- ---- the knife ----
 	local kn = UI.Section(body, "Knife", true)
-	UI.Label(kn, "The knife everyone starts each life with: its model, its swing and its meleeDamage on the quick melee. Engine's: sv_melee_knife (Knife). A map's own is over every map's. A knife on a wall buy (Make a map > Wall buy, with a knife's name) changes yours until you are out.", { small = true, dim = true })
+	UI.Label(kn, "The knife everyone starts each life with: its model, its swing and its meleeDamage on the quick melee. Engine's: sv_melee_knife (Bayonet). A map's own is over every map's. A knife on a wall buy (Make a map > Wall buy, with a knife's name) changes yours until you are out.", { small = true, dim = true })
 	local knives = state.knives or {}
 	local function knifeRow(label, current, set)
 		local row = UI.Row(kn)

@@ -60,6 +60,7 @@ local function floor(at)
 		local body = G.RawBody(plr)
 		if body then table.insert(ignore, body) end
 	end
+	table.insert(ignore, workspace:FindFirstChild("NPCs"))
 	params.FilterDescendantsInstances = ignore
 	local hit = workspace:Raycast(at + Vector3.new(0, 1, 0), Vector3.new(0, -60, 0), params)
 	return hit and hit.Position or nil
@@ -71,7 +72,7 @@ local function putAway(m)
 	if not b then return end
 	if b.carrier then
 		b.carrier:SetAttribute("MpBomb", nil)
-		pcall(G.WearOnBody, b.carrier, WORN, nil)
+		pcall(G.WearOnBody, m:body(b.carrier), WORN, nil)
 		b.carrier = nil
 	end
 	if b.model then
@@ -103,7 +104,7 @@ local function give(m, plr)
 	plr:SetAttribute("MpBomb", true)
 	-- (Kept: whoever wears it wears a copy of this one.)
 	wornBomb = wornBomb or bombModel()
-	local ok, why = pcall(G.WearOnBody, plr, WORN, wornBomb, {
+	local ok, why = pcall(G.WearOnBody, m:body(plr), WORN, wornBomb, {
 		at = "back_shield", sound = "", jiggle = 0, offset = CFrame.Angles(math.rad(90), 0, 0),
 	})
 	if not ok then warn("[Multiplayer] the bomb is not on " .. plr.Name .. ": " .. tostring(why)) end
@@ -131,7 +132,7 @@ end
 local function dropIf(m, plr)
 	local b = m.bomb
 	if not (b and b.carrier == plr) then return end
-	local at = G.PositionOf(plr, "player") or b.last
+	local at = m:where(plr) or b.last
 	down(m, at or Vector3.new(0, 10, 0), "dropped")
 	for _, mate in ipairs(m:players(m.attackers)) do m:tellEvent(mate, "say", "THE BOMB IS DOWN", plr.DisplayName .. " dropped it") end
 end
@@ -153,7 +154,7 @@ end
 
 local function plant(m, plr, site)
 	local b = m.bomb
-	local at = G.PositionOf(plr, "player") or site.part.Position
+	local at = m:where(plr) or site.part.Position
 	-- On the floor between them and it, not inside it.
 	local toward = Vector3.new(site.part.Position.X - at.X, 0, site.part.Position.Z - at.Z)
 	if toward.Magnitude > 1.5 then at += toward.Unit * math.min(1.5, toward.Magnitude - 1) end
@@ -174,6 +175,30 @@ end
 local function longEnough(m, plr, inst, need)
 	local h = m.holds[plr]
 	return h ~= nil and h.inst == inst and os.clock() - h.at >= need * 0.8 - 0.1
+end
+
+-- Use held on a site, or on the bomb, for as long as it takes: planted, or
+-- defused. True if it was.
+local function use(m, plr, inst)
+	local b = m.bomb
+	if m.at ~= "live" or not b or not m:isIn(plr) then return false end
+	if b.state == "planted" and inst == b.model then
+		if m.side[plr] == m.attackers or not longEnough(m, plr, inst, seconds("mp_defusetime", 7)) then return false end
+		b.defused, b.state, b.boom = true, "defused", nil
+		b.model:SetAttribute("UseEnabled", false)
+		show(m)
+		m:points(plr, Rules.POINTS.defuse, "DEFUSED")
+		m:tellEvent(nil, "defused", plr.DisplayName)
+		return true
+	end
+	if b.state ~= "carried" or b.carrier ~= plr then return false end
+	for _, s in ipairs(m.sites) do
+		if s.part == inst and longEnough(m, plr, inst, seconds("mp_planttime", 5)) then
+			plant(m, plr, s)
+			return true
+		end
+	end
+	return false
 end
 
 --=====================================================================
@@ -200,7 +225,7 @@ local function bang(m)
 	b.boom = nil
 	show(m)
 	m:tellEvent(nil, "boom", at)
-	pcall(G.Explode, at, { grade = "large", radius = 55, damage = 700, attacker = b.planter and b.planter.Parent and b.planter or nil, cause = "bomb" })
+	pcall(G.Explode, at, { grade = "large", radius = 55, damage = 700, attacker = b.planter and b.planter.Parent and m:body(b.planter) or nil, cause = "bomb" })
 end
 
 -- One round, from the countdown to who won it.
@@ -214,7 +239,13 @@ local function playRound(m)
 	if not m:kickoff(math.max(tonumber(wait_) or 6, 1)) then return nil end
 
 	local began = { attackers = m:living(m.attackers), defenders = m:living(m:other(m.attackers)) }
-	if #began.attackers > 0 then give(m, began.attackers[math.random(#began.attackers)]) end
+	-- (To a player, if there is one attacking.)
+	local people = {}
+	for _, plr in ipairs(began.attackers) do
+		if not plr.bot then table.insert(people, plr) end
+	end
+	if #people == 0 then people = began.attackers end
+	if #people > 0 then give(m, people[math.random(#people)]) end
 	m:phase("live", m.minutes > 0 and m.minutes * 60 or nil)
 	m:release()
 
@@ -226,13 +257,13 @@ local function playRound(m)
 		m:set("Alive" .. m.attackers, #living)
 		m:set("Alive" .. m:other(m.attackers), #m:living(m:other(m.attackers)))
 		if b.state == "carried" then
-			b.last = b.carrier and G.PositionOf(b.carrier, "player") or b.last
-			if not (b.carrier and G.IsAlive(b.carrier)) then
+			b.last = b.carrier and m:where(b.carrier) or b.last
+			if not (b.carrier and m:alive(b.carrier)) then
 				down(m, b.last or Vector3.new(0, 10, 0), "dropped")
 			end
 		elseif b.state == "dropped" then
 			for _, plr in ipairs(living) do
-				local at = G.PositionOf(plr, "player")
+				local at = m:where(plr)
 				if at and (at - b.at).Magnitude < REACH then
 					give(m, plr)
 					break
@@ -283,7 +314,7 @@ return Core.Mode("SearchAndDestroy", {
 	Name = "Search and Destroy",
 	play = play,
 	begin = function(m)
-		m.sites, m.holds, m.bomb = {}, {}, { state = "gone" }
+		m.sites, m.holds, m.bomb, m.use = {}, {}, { state = "gone" }, use
 		for i, part in ipairs(Core.sorted(Core.tagged("mp_bombsite"), "Site")) do
 			local letter = part:GetAttribute("Site")
 			letter = type(letter) == "string" and letter ~= "" and letter:sub(1, 1):upper() or string.char(64 + math.min(i, 26))
@@ -307,26 +338,7 @@ return Core.Mode("SearchAndDestroy", {
 		UseHolding = function(m, plr, inst, holding)
 			if m.holds then m.holds[plr] = holding and { inst = inst, at = os.clock() } or nil end
 		end,
-		Used = function(m, plr, inst)
-			local b = m.bomb
-			if m.at ~= "live" or not b or not m.inside[plr] then return end
-			if b.state == "planted" and inst == b.model then
-				if m.side[plr] == m.attackers or not longEnough(m, plr, inst, seconds("mp_defusetime", 7)) then return end
-				b.defused, b.state, b.boom = true, "defused", nil
-				b.model:SetAttribute("UseEnabled", false)
-				show(m)
-				m:points(plr, Rules.POINTS.defuse, "DEFUSED")
-				m:tellEvent(nil, "defused", plr.DisplayName)
-				return
-			end
-			if b.state ~= "carried" or b.carrier ~= plr then return end
-			for _, s in ipairs(m.sites) do
-				if s.part == inst and longEnough(m, plr, inst, seconds("mp_planttime", 5)) then
-					plant(m, plr, s)
-					return
-				end
-			end
-		end,
+		Used = use,
 	},
 	clear = function(m)
 		putAway(m)

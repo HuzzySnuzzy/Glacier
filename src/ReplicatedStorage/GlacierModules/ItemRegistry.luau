@@ -254,6 +254,15 @@ function ItemRegistry.Class(name)
 	return class
 end
 
+-- The knife that name is (sv_melee_knife's, a player's own), or the first of
+-- the usual ones where it is not installed. nil: neither, or no name -- the
+-- built-in one.
+function ItemRegistry.KnifeClass(name)
+	name = tostring(name or "")
+	if name == "" then return nil end
+	return ItemRegistry.Class(name) or ItemRegistry.Class("Bayonet") or ItemRegistry.Class("Knife")
+end
+
 --=====================================================================
 -- BEHAVIOUR
 --=====================================================================

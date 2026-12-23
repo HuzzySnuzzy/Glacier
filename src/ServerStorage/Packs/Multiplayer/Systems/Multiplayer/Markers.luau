@@ -103,6 +103,13 @@ function Markers:reading(state, entry)
 				local at = p:GetAttribute("MpBomb") == true and self.G.PositionOf(p, "player")
 				if at then return { word = "BOMB", colour = ours, letter = "!", at = at, tilt = 0 } end
 			end
+			-- (A bot has it: it says so on its body.)
+			local npcs = workspace:FindFirstChild("NPCs")
+			for _, body in ipairs(npcs and npcs:GetChildren() or {}) do
+				local puppet = body:FindFirstChild("Puppet")
+				local at = puppet and puppet:GetAttribute("MpBomb") == true and self.G.PositionOf(puppet)
+				if at then return { word = "BOMB", colour = ours, letter = "!", at = at, tilt = 0 } end
+			end
 		end
 	end
 	return nil

@@ -5,7 +5,7 @@ Join the game and you are on the main menu. From it you go into
 own, and leaving a match brings you back.
 
 ```
-MAIN MENU ─┬─ MULTIPLAYER ─┬─ QUICK PLAY, or one of the five modes   official
+MAIN MENU ─┬─ MULTIPLAYER ─┬─ FIND A MATCH  quick play, or a mode     official
            │               ├─ SERVER BROWSER                         both
            │               └─ CUSTOM GAME   mode, map, packs, rules  yours
            ├─ ZOMBIES ─────┬─ FIND A GAME   tick the maps first      official
@@ -103,7 +103,8 @@ server does not have it: there you get the closest it has.
   grenades you picked; `all`, the primary too; `pistol`, none of it. A part
   you never picked is the map's own (the M1911, the map's knife).
 
-A mode gives one with `Glacier.GiveClass(plr, opts)`, and looks at one with
+A mode gives one with `Glacier.GiveClass(plr, opts)` (`knife = true`: its
+blade is what V swings, not a weapon in a slot), and looks at one with
 `Glacier.PlayerClass(plr)`; `Glacier.OpenClasses(theme)` opens the editor
 from any menu (server: `LoadoutServer`; the rules: `Loadouts`, tested by
 `tools/test_loadouts.lua`).
@@ -120,10 +121,35 @@ from any menu (server: `LoadoutServer`; the rules: `Loadouts`, tested by
 | Domination | three flags: stand by one to take it. A point for each every 5 seconds | 200, or 15 minutes |
 | Search and Destroy | one life a round; plant the bomb or stop it. Sides change every 3 rounds | 4 rounds |
 
-A match waits for two players (one, in Studio or somebody's own game),
-counts down with everyone held at their spawn, plays, shows who won, and
+A match starts with one player, bots making up the rest (with `mp_bots 0`
+it waits for two, except in Studio and in somebody's own game). It counts
+down with everyone held at their spawn, plays, shows who won, and
 goes on to another map. Sides are kept even. Health comes back after 5
 seconds unhurt.
+
+### How it feels
+
+Zombies' movement, with what Black Ops' multiplayer has on top. While a
+match runs it sets these, and puts every one back when it stops:
+
+| | |
+|---|---|
+| Sprint | Shift, for everyone: 1.5 times a run, for 4 seconds. Firing or aiming ends it, and the gun takes 0.2 s to come up |
+| Run | 0.8 of the engine's own; 0.8 of that sideways, 0.7 back, and by the gun: a pistol or the shotgun all of it, a rifle 0.95, the machine gun 0.875 |
+| Stopping, jumping, falling | quick to stop, 39 units high, no air strafing; a fall hurts from 128 units |
+| Aiming | every gun, at half speed. Aimed, rounds go where the sights are, moving or not; from the hip they spread |
+| Being hit | knocks your view and hardly slows you |
+| Knife | V, one blow, with a lunge. It is your class's blade and takes no slot |
+| Carrying | two guns, any two: with both hands full, one off the floor is swapped for the one you hold. Grenades are in a pocket (G) |
+
+They are the `SETTINGS` table at the top of `TeamDeathmatch/Core`.
+
+**The guns** have numbers of their own there, in `TeamDeathmatch/Balance`:
+three or four hits kill, a headshot counts 1.4, not four. The weapon
+modules are not touched, and Zombies keeps its own. Change them in Dev
+Tools > Weapons > **Balance** with **TeamDeathmatch** picked: every mode of
+the pack uses them. Pick another of its modes there for numbers that are
+that mode's alone, on top of these (`Balance` inside its script).
 
 `gamemode Hardpoint` starts one by hand, and the mod menu has a Multiplayer
 page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).
@@ -141,6 +167,40 @@ page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).
 | `mp_flagtime` | 8 | seconds one person takes to take a flag |
 | `mp_planttime`, `mp_defusetime` | 5, 7 | seconds holding use |
 | `mp_bombtimer` | 45 | seconds from planted to bang |
+| `mp_bots` | -1 | bots make a match up to this many; 0 none, -1 the mode's own (8, or 6 in Free for All) |
+| `mp_bots_most` | 4 | more players in the match than this, and there are no bots |
+
+### Bots
+
+Easy ones fill a match up while there are few players: four a side, or six
+in Free for All. A player who joins takes a bot's place on their side, and
+**with more than four players there are none** (in Search and Destroy they
+finish the round first). They slip away when nobody is looking, or after
+five seconds.
+
+- **They play the mode.** They hold the hardpoint and watch the ways in,
+  take and mind flags, carry, plant, guard and defuse the bomb, and look for
+  a fight in the rest. A player on the attack gets the bomb before a bot
+  does.
+- **They play like people.** They run and sprint by turns, look aside, hop
+  now and then, stop to watch a lane, chase one they have hit or let go,
+  break off when badly hurt and come back once they have mended. They only
+  know what they have seen or heard.
+- **Easy:** slow to react, a wide aim that trails anyone moving, 80% of a
+  gun's damage. No two are quite alike.
+- **Each is somebody:** a name, a face, clothes and kit of its own (helmets,
+  vests, rigs, belts, knee pads, a band in its side's colour), and one or
+  two classes: a gun with its own attachments and camo, a sidearm, a blade,
+  a grenade. `sv_class_banned` goes for them too. They drop their gun like
+  anyone.
+- They are tagged BOT on the scoreboard, kills on them count, and you can
+  watch your own side's while you are dead.
+
+`mp_bots` and `mp_bots_most` set how many, a custom game has **Bots** among
+its rules, and the mod menu's Multiplayer page has them too. The code is in
+`TeamDeathmatch/Core`: `Bots` (who comes and goes), `BotBrain` (what they
+do), `BotRules` (numbers, tested by `tools/test_mpbots.lua`), and `BotKit`,
+whose lists of names, clothes and kit are there to add to.
 
 ## Maps for it: Dev Tools > Hooks > Multiplayer
 
@@ -228,11 +288,11 @@ orange ice for Zombies, moving with the mouse and the music
 `Glacier.AddMenuButton`; `FrontTitle` and `FrontSubtitle` on the menu name
 the game.
 
-**Its pictures are images to upload:** `art/menu_backdrop/` (`sky`,
-`ice_back`, `ice_front`, `sprites`), their ids in `MenuArt`'s `glacier`.
-Until then it uses Zombies' own, tinted blue.
-`tools/art/zombies_backdrop.py --look glacier` draws them.
+**Its pictures** are in `art/menu_backdrop/` (`sky`, `ice_back`,
+`ice_front`, `sprites`), drawn by `tools/art/zombies_backdrop.py --look
+glacier`, and their uploaded ids in `MenuArt`'s `glacier`. One with no id
+uses Zombies' own, tinted blue.
 
 ## Not here
 
-Parties, ranks, and bots to fill a quiet multiplayer server.
+Parties and ranks.

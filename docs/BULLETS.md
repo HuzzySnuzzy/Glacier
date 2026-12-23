@@ -428,7 +428,8 @@ change or a sprint.
 **Where it lands:** aimed (and settled in), a shot goes **on the sights**:
 where the view points as you fire it (its recoil as shown, the first-shot
 kick, a flinch), with none of the gun's standing spread or the bloom of
-firing. Moving and jumping still throw it, as much as from the hip. The
+firing. Moving and jumping still throw it, by `weapon_spread_ads_scale`
+of what they do from the hip (0.5; 0, as in Multiplayer: not at all). The
 recoil still climbs the view between shots, so a spray walks up the sights.
 The server rolls the same spread from the same numbers.
 
@@ -440,6 +441,7 @@ ads = {
 	moveSpread = 1,         -- the spread moving and jumping add aimed, times this
 	hipSpread = 1,          -- inaccuracy from the hip, times this
 	time = 0.2,             -- seconds to aim in (coming out is a third quicker)
+	moveSpeed = 0.5,        -- your speed aimed, times this (default: sv_ads_movespeed, 1)
 	offset = Vector3.new(-0.6, 0.35, 0.3), -- the viewmodel's place aimed, by hand
 	sight = "AimAttachment", -- what on the gun to put on the line of fire
 	distance = 1.1,         -- studs from the eye the sight comes to (left out: as far off as at the hip)

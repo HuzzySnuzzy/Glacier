@@ -404,8 +404,14 @@ function Inventory.SlotFor(name, hint, state)
 	if not stats then return nil, ("unknown weapon: " .. tostring(name)) end
 
 	if Inventory.FreeSlots() then
-		local count = Inventory.ActiveCount()
+		-- POCKETS (slots past mp_slots_shown) are for what is thrown, never
+		-- held: a grenade goes in one first, and anything else never does.
+		local all, count = Inventory.ActiveCount(), Inventory.ShownCount()
+		local thrown = type(stats.throwable) == "table"
 		if state then
+			for i = thrown and count + 1 or all + 1, all do
+				if not Inventory.Get(state, i) then return i end
+			end
 			for i = 1, count do
 				if not Inventory.Get(state, i) then return i end
 			end

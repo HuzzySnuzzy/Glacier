@@ -61,12 +61,6 @@ local aimWasDown = false
 
 AimAssist.target = nil   -- the model being helped onto, for anyone curious
 
-local function teammates(a, b)
-	if not a or not b then return false end
-	if a.Neutral or b.Neutral then return false end
-	return a.Team ~= nil and a.Team == b.Team
-end
-
 -- Who could be helped onto, rebuilt a few times a second.
 local function candidateList()
 	local now = os.clock()
@@ -74,7 +68,7 @@ local function candidateList()
 	candidatesAt = now
 	table.clear(candidates)
 	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= plr and not teammates(plr, other) then
+		if other ~= plr and not Glacier.SameSide(plr, other) then
 			local body = workspace:FindFirstChild(other.UserId .. "RawBody")
 			local puppet = body and body:FindFirstChild("Puppet")
 			if puppet then table.insert(candidates, { root = body, model = puppet }) end
@@ -82,7 +76,7 @@ local function candidateList()
 	end
 	for _, tag in ipairs(TAGS) do
 		for _, model in ipairs(CollectionService:GetTagged(tag)) do
-			if model:IsA("Model") and model:IsDescendantOf(workspace) then
+			if model:IsA("Model") and model:IsDescendantOf(workspace) and not Glacier.SameSide(plr, model) then
 				table.insert(candidates, { root = model, model = model })
 			end
 		end

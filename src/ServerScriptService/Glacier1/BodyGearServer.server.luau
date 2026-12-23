@@ -16,7 +16,8 @@
 --
 --   WORN THINGS: what a game puts on them with Glacier.WearOnBody(plr, name,
 --   model, { at = "back_shield", offset, sound, jiggle }) -- a shield on the
---   back -- until Glacier.WearOnBody(plr, name, nil) takes it off.
+--   back -- until Glacier.WearOnBody(plr, name, nil) takes it off. An NPC's
+--   body (what SpawnNPC returns) wears them the same way.
 --
 -- Each piece is a copy of its model (the held model for a gun: its camo and
 -- attachments with it), welded to its body part by a Weld named
@@ -42,7 +43,7 @@ local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local LOOK_EVERY = 0.25
 
-local worn = {}    -- [player] = { [name] = { template, at, offset, sound, jiggle } }
+local worn = {}    -- [player or NPC body] = { [name] = { template, at, offset, sound, jiggle } }
 local built = {}   -- [player or NPC body] = { puppet, sig, models = { Model }, joints = { Weld } }
 
 local API = {}
@@ -115,6 +116,25 @@ local function gunsOn(classes, held)
 	return list, backGuns
 end
 
+-- What a game put on them (API.Wear), after the guns.
+local function addWorn(list, who, backGuns)
+	local mine = worn[who]
+	if mine then
+		local names = {}
+		for name in pairs(mine) do table.insert(names, name) end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			local w = mine[name]
+			local offset = w.offset
+			-- Over the slung guns, not through them.
+			if w.at == "back_shield" and backGuns then offset = CFrame.new(0, 0, BodyGear.OVER_GUNS) * offset end
+			table.insert(list, { key = "worn:" .. name .. ":" .. tostring(backGuns), name = name, template = w.template,
+				spot = w.at, offset = offset, sound = w.sound, jiggle = w.jiggle, frame = w.frame })
+		end
+	end
+	return list
+end
+
 -- What the body should show: { key, spot, offset, sound, jiggle, class | template }.
 local function wanted(plr, puppet)
 	local list = {}
@@ -137,21 +157,7 @@ local function wanted(plr, puppet)
 		for _, entry in ipairs(order) do table.insert(classes, entry[2]) end
 		list, backGuns = gunsOn(classes, held)
 	end
-	local mine = worn[plr]
-	if mine then
-		local names = {}
-		for name in pairs(mine) do table.insert(names, name) end
-		table.sort(names)
-		for _, name in ipairs(names) do
-			local w = mine[name]
-			local offset = w.offset
-			-- Over the slung guns, not through them.
-			if w.at == "back_shield" and backGuns then offset = CFrame.new(0, 0, BodyGear.OVER_GUNS) * offset end
-			table.insert(list, { key = "worn:" .. name .. ":" .. tostring(backGuns), name = name, template = w.template,
-				spot = w.at, offset = offset, sound = w.sound, jiggle = w.jiggle, frame = w.frame })
-		end
-	end
-	return list
+	return addWorn(list, plr, backGuns)
 end
 
 local function signature(puppet, list)
@@ -327,8 +333,9 @@ local function refreshNPC(npc)
 	if not (puppet and puppet.Parent) then return end
 	-- Dead: what it had on stays on the body. Any shape: nowhere to wear it.
 	if npc.alive == false or puppet:GetAttribute("FreeBody") == true then return end
-	local list = {}
-	if Config.sv_holsters ~= false then list = gunsOn(npcGuns(npc), nil) end
+	local list, backGuns = {}, false
+	if Config.sv_holsters ~= false then list, backGuns = gunsOn(npcGuns(npc), nil) end
+	list = addWorn(list, puppet, backGuns)
 	-- Nothing to wear and nothing worn: nothing to do (most zombies).
 	if #list == 0 and not built[puppet] then return end
 	rebuild(puppet, puppet, list)
@@ -347,19 +354,35 @@ local function refreshNPCs()
 	for key in pairs(built) do
 		if typeof(key) == "Instance" and key:IsA("Model") and not alive[key] then built[key] = nil end
 	end
+	for key in pairs(worn) do
+		if key:IsA("Model") and not alive[key] then worn[key] = nil end
+	end
 end
 
 --=====================================================================
 -- API (Glacier.WearOnBody)
 --=====================================================================
 
+-- A player's body, or an NPC's (its Puppet), looked at again now.
+function API.Refresh(who)
+	if typeof(who) ~= "Instance" then return end
+	if who:IsA("Player") then
+		refresh(who)
+	elseif who:IsA("Model") and Registry.NPC and Registry.NPC.Of then
+		local npc = Registry.NPC.Of(who)
+		if npc then refreshNPC(npc) end
+	end
+end
+
 -- Put `template` (a Model or a part) on plr's body as `name`, at opts.at (a
 -- BodyGear point; "back_shield" unset), moved by opts.offset; opts.sound
 -- (a key or id, "" none) rattles on its steps, opts.jiggle swings it
--- (times; 0 none), opts.frame overrides its own frame. nil template takes
--- `name` off.
+-- (times; 0 none), opts.frame overrides its own frame, opts.later leaves the
+-- body as it is until API.Refresh (several put on together). nil template
+-- takes `name` off.
 function API.Wear(plr, name, template, opts)
-	if typeof(plr) ~= "Instance" or not plr:IsA("Player") or type(name) ~= "string" or name == "" then return false end
+	if typeof(plr) ~= "Instance" or type(name) ~= "string" or name == "" then return false end
+	if not plr:IsA("Player") and not (plr:IsA("Model") and Registry.NPC and Registry.NPC.Of(plr)) then return false end
 	worn[plr] = worn[plr] or {}
 	if template == nil then
 		worn[plr][name] = nil
@@ -377,7 +400,7 @@ function API.Wear(plr, name, template, opts)
 			frame = typeof(opts.frame) == "CFrame" and opts.frame or nil,
 		}
 	end
-	refresh(plr)
+	if not (type(opts) == "table" and opts.later) then API.Refresh(plr) end
 	return true
 end
 
@@ -392,22 +415,11 @@ end
 function API.StripAll(plr)
 	if plr then
 		worn[plr] = nil
-		refresh(plr)
+		API.Refresh(plr)
 		return
 	end
 	table.clear(worn)
 	for _, p in ipairs(Players:GetPlayers()) do refresh(p) end
-end
-
--- A player's body, or an NPC's (its Puppet), looked at again now.
-function API.Refresh(who)
-	if typeof(who) ~= "Instance" then return end
-	if who:IsA("Player") then
-		refresh(who)
-	elseif who:IsA("Model") and Registry.NPC and Registry.NPC.Of then
-		local npc = Registry.NPC.Of(who)
-		if npc then refreshNPC(npc) end
-	end
 end
 
 Registry.BodyGear = API

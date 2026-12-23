@@ -5,8 +5,8 @@
 -- gui still says WHEN -- the join screen, F1, a pack's screen over it
 -- (Glacier.CoverMenu) -- and still has Options; this draws the rest.
 --
---   IN THE HUB     MULTIPLAYER   quick play, a mode, the server browser, a
---                                game of your own
+--   IN THE HUB     MULTIPLAYER   find a match (quick play, or one of the
+--                                modes), the server browser, a game of your own
 --                  ZOMBIES       its own main menu: find a game on the maps
 --                                you tick, the browser, a game of your own
 --                  CLASSES, GUNSMITH, OPTIONS, QUIT
@@ -250,18 +250,12 @@ end
 -- MULTIPLAYER, and ZOMBIES' own main menu.
 local function frontOf(id)
 	return function(page)
-		local g, info = gameOf(id), GAMES[id]
+		local info = GAMES[id]
 		page.title, page.backdrop, page.accent = info.title, page.backdrop == "world" and "world" or info.look, MenuScreen.Accent(info.look)
 		page.subtitle = "OFFICIAL SERVERS AND CUSTOM GAMES"
 		page.heading = "MAIN MENU"
 		if id == "mp" then
-			page:Add({ text = "QUICK PLAY", desc = "Into whatever is being played: the fullest game with room, or a new one.",
-				press = function() search("mp", nil, nil) end })
-			for _, mode in ipairs(g.modes) do
-				if mode.official then
-					page:Add({ text = upper(mode.label), small = true, desc = mode.desc, press = function() search("mp", mode.name, nil) end })
-				end
-			end
+			page:Add({ text = "FIND A MATCH", desc = "Quick play, or the mode you want.", press = function() screen:Open("match", id) end })
 		else
 			page:Add({ text = "FIND A GAME", desc = "Pick the maps you would play, then be sent to a game on one of them.",
 				press = function() screen:Open("pool", id) end })
@@ -285,6 +279,22 @@ local function frontOf(id)
 end
 pages.mp = frontOf("mp")
 pages.zm = frontOf("zm")
+
+-- FIND A MATCH: any mode, or one of them.
+pages.match = function(page)
+	local id = page.arg
+	page.heading = "FIND A MATCH"
+	page:Add({ text = "QUICK PLAY", desc = "Into whatever is being played: the fullest game with room, or a new one.",
+		press = function() search(id, nil, nil) end })
+	local first = true
+	for _, mode in ipairs(gameOf(id).modes) do
+		if mode.official then
+			page:Add({ text = upper(mode.label), small = true, gap = first, desc = mode.desc, press = function() search(id, mode.name, nil) end })
+			first = false
+		end
+	end
+	page:Back()
+end
 
 -- THE MAP POOL: tick the maps to be sent to.
 pages.pool = function(page)

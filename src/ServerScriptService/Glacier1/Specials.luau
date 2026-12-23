@@ -89,7 +89,8 @@ local function playerFair(attacker, victim)
 	if victim == attacker then return false end
 	if not (typeof(attacker) == "Instance" and attacker:IsA("Player")) then return true end
 	if Config.Values.mp_friendlyfire == true then return true end
-	return attacker.Team ~= nil and victim.Team ~= nil and attacker.Team ~= victim.Team
+	if attacker.Team == nil or victim.Team == nil then return false end
+	return not Glacier.SameSide(attacker, victim)
 end
 
 -- Every body there is to hit, but the attacker's own: { model, pos }.

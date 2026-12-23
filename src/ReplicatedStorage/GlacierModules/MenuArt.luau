@@ -13,19 +13,19 @@
 -- "rbxassetid://123".
 --
 -- A look with any of its three layers at 0 borrows "zombies"' pictures and
--- colours (the main menu turns ice blue once its own are in). Without those either, the backdrop shows the one picture
--- (`base`) or nothing, and draws its shards and sparks from plain shapes:
--- everything still moves, and still moves to the music.
+-- colours. Without those either, the backdrop shows the one picture (`base`)
+-- or nothing, and draws its shards and sparks from plain shapes: everything
+-- still moves, and still moves to the music.
 --
 -- Plain data (no Luau-only syntax).
 
 return {
 	-- THE MAIN MENU.
 	glacier = {
-		sky = 0,          -- art/menu_backdrop/sky.png        space and the frozen planet (opaque)
-		iceBack = 0,      -- art/menu_backdrop/ice_back.png   the tall shards behind, and their glow
-		iceFront = 0,     -- art/menu_backdrop/ice_front.png  the shards in front, and the dark edges
-		sprites = 0,      -- art/menu_backdrop/sprites.png    the particles: a 4x4 sheet of 256px cells
+		sky = 118102995899270,      -- art/menu_backdrop/sky.png        space and the frozen planet (opaque)
+		iceBack = 80429344424438,   -- art/menu_backdrop/ice_back.png   the tall shards behind, and their glow
+		iceFront = 73747709238858,  -- art/menu_backdrop/ice_front.png  the shards in front, and the dark edges
+		sprites = 106864660248075,  -- art/menu_backdrop/sprites.png    the particles: a 4x4 sheet of 256px cells
 	},
 
 	-- ZOMBIES' LOBBY, and its page of the main menu.

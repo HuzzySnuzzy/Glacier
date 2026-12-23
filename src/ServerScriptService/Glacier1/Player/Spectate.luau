@@ -125,6 +125,9 @@ local function isValidTarget(t)
 	end
 	-- An NPC: only one marked to be watched, and not dead.
 	if puppet:GetAttribute("Spectatable") ~= true or puppet:GetAttribute("Dead") == true then return false end
+	-- (One on the other side, where only your own may be watched.)
+	local side = puppet:GetAttribute("NPCTeam")
+	if not Config.spec_everyone and type(side) == "string" and LocalPlayer.Team and LocalPlayer.Team.Name ~= side then return false end
 	return isAlive(t, puppet)
 end
 

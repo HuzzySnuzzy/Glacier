@@ -256,5 +256,24 @@ check(ItemRegistry.Stats("RPG-7").projectile.explode.damage == 170 and ItemRegis
 	"the RPG-7 and the Railgun too")
 check(ItemRegistry.Stats("Gale_Cannon").damage == Loot.specials.Gale_Cannon.set.damage, "the Gale Cannon keeps its own")
 
+-- 5. MULTIPLAYER'S (TeamDeathmatch's Balance): how many hits kill, near and
+-- far, as its comment says.
+local Multiplayer = dofile(root .. "/src/ServerStorage/Packs/Multiplayer/Gamemodes/TeamDeathmatch/Balance.luau")
+local _, gone = WeaponBalance.Apply("Multiplayer", Multiplayer)
+check(#gone == 1 and gone[1]:match("Knife$") ~= nil, "every gun Multiplayer's lists is found: " .. table.concat(gone, ", "))
+local function hits(class, at)
+	local s = ItemRegistry.Stats(class)
+	local t = math.max(0, math.min(1, (at - s.falloffStart) / (s.falloffEnd - s.falloffStart)))
+	return math.ceil(100 / (s.damage * (s.pellets or 1) * (1 + (s.falloffMin - 1) * t)) - 1e-9)
+end
+for class, want in pairs({ ak47 = { 3, 145, 4 }, M4A1 = { 3, 98, 4 }, ["M-14"] = { 2, 170, 3 }, negev = { 4, 160, 4 }, M1897_Trench_Gun = { 1, 25, 2 },
+	M1911 = { 3, 65, 5 }, USP = { 3, 45, 4 }, glock = { 4, 65, 5 } }) do
+	check(hits(class, 5) == want[1] and hits(class, want[2]) == want[1] and hits(class, 400) == want[3],
+		("%s: %d, %d and %d hits"):format(class, hits(class, 5), hits(class, want[2]), hits(class, 400)))
+end
+check(ItemRegistry.Stats("ak47").limbDamage.Head == 1.4 and ItemRegistry.Stats("Bayonet").meleeDamage == 150, "headshots of 1.4, and a knife that kills")
+WeaponBalance.Clear("Multiplayer")
+check(ItemRegistry.Stats("ak47").damage == 36, "and off again")
+
 print(("weapon balance: %d failures"):format(fails))
 os.exit(fails == 0 and 0 or 1)

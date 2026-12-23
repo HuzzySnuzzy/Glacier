@@ -56,6 +56,15 @@ BodyGear.POINTS = {
 	-- Something worn flat on the back facing out behind you (its front -z
 	-- turned to the body's +z): a shield.
 	back_shield = { part = "Torso", cf = along(Vector3.new(0, 0, 0.72), Vector3.new(0, 0, 1), Vector3.new(0, 1, 0)) },
+	-- The middle of a body part, facing as it does: clothing and kit built
+	-- round it (a vest, a helmet, an armband; WearOnBody's frame says which
+	-- point of the model goes there).
+	head = { part = "Head", cf = CFrame.identity },
+	chest = { part = "Torso", cf = CFrame.identity },
+	arm_left = { part = "Left Arm", cf = CFrame.identity },
+	arm_right = { part = "Right Arm", cf = CFrame.identity },
+	leg_left = { part = "Left Leg", cf = CFrame.identity },
+	leg_right = { part = "Right Leg", cf = CFrame.identity },
 }
 
 -- Worn on the back over slung guns: this much further out.

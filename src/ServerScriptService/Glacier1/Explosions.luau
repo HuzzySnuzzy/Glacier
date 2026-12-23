@@ -128,11 +128,7 @@ end
 -- "self", "team" or "enemy", as GrenadeDefs.BlastDamage wants it.
 local function relationOf(attacker, victim)
 	if victim == attacker then return "self" end
-	if typeof(attacker) == "Instance" and attacker:IsA("Player")
-		and typeof(victim) == "Instance" and victim:IsA("Player")
-		and attacker.Team and victim.Team and attacker.Team == victim.Team then
-		return "team"
-	end
+	if Glacier.SameSide(attacker, victim) then return "team" end
 	return "enemy"
 end
 
