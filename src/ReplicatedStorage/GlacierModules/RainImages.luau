@@ -18,7 +18,7 @@ return {
 	ripple  = 96003791140476,   -- ripple.png   the ring it leaves
 	beads   = 92196591984310,   -- beads.png    water beaded on bodies and guns (tiles)
 	drip    = 104032338790296,  -- drip.png     a drop falling off them
-	snow    = 0,   -- snow.png     falling snowflakes
+	snow    = 76646131393068,   -- snow.png     falling snowflakes
 	frost     = 85167431015296,   -- frost.png      ice grown over bodies and guns (tiles)
 	frostedge = 95958800578514,   -- frostedge.png  frost at the edges of your view
 }
