@@ -113,7 +113,7 @@ local CLASSES = {
 		Transparency = "NumberSequence", ZOffset = "number" },
 	PointLight = { Range = "number", Brightness = "number", Color = "Color3", Shadows = "boolean", Enabled = "boolean" },
 	Attachment = { Position = "Vector3", CFrame = "CFrame", WorldCFrame = "CFrame", WorldPosition = "Vector3" },
-	Decal = { Texture = "string", Face = "NormalId" },
+	Decal = { Texture = "string", Face = "NormalId", Color3 = "Color3" },
 	Part = { Anchored = "boolean", CanCollide = "boolean", CanQuery = "boolean", CanTouch = "boolean", CastShadow = "boolean",
 		Transparency = "number", Size = "Vector3", CFrame = "CFrame", Color = "Color3", Material = "any", Shape = "any",
 		AudioCanCollide = "boolean" },
@@ -280,9 +280,18 @@ local function run(list, label)
 	rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0, 0, 0) } } }, { __index = world.p }))
 	workspace = world
 	local cast = nil    -- a world to cast into, for what needs one
+	local function solid(color, more)       -- a part a ray meets
+		local p = { Transparency = 0, Color = color, TextureID = "", IsA = function(self, c) return self.class == c end, FindFirstChildOfClass = function() return nil end }
+		for k, v in pairs(more or {}) do p[k] = v end
+		return p
+	end
+	local wall, front = solid(colour(0.33, 0.38, 0.48)), {}   -- what is hit; what is in front of it
 	M.Raycast = function(_, ...)
 		if cast then return cast(...) end
-		return hits and {} or nil
+		if not hits then return nil end
+		local from, way = ...
+		local part = table.remove(front, 1) or wall
+		return { Instance = part, Position = from + way * 0.3, Normal = vec(0, 0, 1), Material = "Concrete" }
 	end
 	local modules = {
 		Config = Config, WeaponFX = FX, State = State, BarrelHeat = { Shot = function() end, Update = function() end }, BulletSounds = { Impact = function() end },
@@ -362,7 +371,7 @@ local function run(list, label)
 		for i = before + 1, #made do
 			if made[i].class == "Decal" then decal = made[i] part = decal.Parent end
 		end
-		return decal and decal.Texture, part and part.Size.X
+		return decal and decal.Texture, part and part.Size.X, decal and decal.Color3
 	end
 	local image, wide = holeOf("Glass")
 	check((image == "rbxassetid://" .. (list.hole_glass or "")) == own, label .. ": glass cracks once it is painted: " .. tostring(image))
@@ -371,8 +380,32 @@ local function run(list, label)
 	local _, narrow = holeOf("Glass")
 	check(narrow <= 0.26, label .. ": a hole by an edge does not hang off it: " .. tostring(narrow))
 	hits = true
+	-- ITS COLOUR is the part's, near enough: the wall's blue stays blue.
+	local function tintOf(material, part, inFront)
+		wall, front = part, inFront or {}
+		local _, _, c = holeOf(material)
+		return c
+	end
+	local blue = tintOf("Concrete", solid(colour(0.33, 0.38, 0.48)))
+	check(blue and blue.B > blue.R + 0.08 and blue.R < 0.45 and blue.B < 0.6, label .. ": a hole in a blue wall is blue")
+	local dark, pale = tintOf("Concrete", solid(colour(0.1, 0.1, 0.1))), tintOf("Concrete", solid(colour(0.9, 0.9, 0.88)))
+	check(dark.R < 0.32 and pale.R > 0.85 and pale.R <= 1 and pale.B <= 1, label .. ": dark in a dark one, pale in a pale one")
+	local red = colour(0.7, 0.1, 0.1)
+	local steel, board = tintOf("Metal", solid(red)), tintOf("Wood", solid(red))
+	check(steel.G > 0.3 and steel.R > steel.G, label .. ": bare metal shows under the paint")
+	check(board.R > board.G and board.G > 0.2 and board.R <= 1, label .. ": and pale wood")
+	local seen = tintOf("Concrete", solid(red), { solid(colour(0, 1, 0), { Transparency = 1 }) })
+	check(seen.R > 0.5 and seen.G < 0.3, label .. ": not a clip wall's colour, the wall's behind it")
+	local mesh = tintOf("Concrete", solid(red, { class = "MeshPart", TextureID = "rbxassetid://9" }))
+	check(mesh.G > seen.G + 0.1, label .. ": a mesh with a picture round it: part way to grey")
+	local terrain = tintOf("Concrete", solid(nil, { class = "Terrain", GetMaterialColor = function() return red end }))
+	check(terrain.R > 0.5 and terrain.G < 0.3, label .. ": terrain's own colour")
+	hits = false
+	check(tintOf("Concrete", solid(red)) == nil, label .. ": nothing found there: as painted")
+	hits = true
 	Config.cl_bulletHoleTexture = "rbxassetid://123"
 	check(holeOf("Glass") == "rbxassetid://123", label .. ": a hole texture somebody chose is used")
+	check(select(3, holeOf("Glass")) == nil, label .. ": in its own colours")
 	Config.cl_bulletHoleTexture = nil
 	check(holeOf("Water") == nil, label .. ": no hole in water")
 	check(holeOf("Concrete", { impact = { holeSize = 0 } }) == nil, label .. ": holeSize 0 leaves none")

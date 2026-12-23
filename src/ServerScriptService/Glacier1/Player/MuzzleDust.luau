@@ -203,8 +203,8 @@ local function newRig(kind)
 	haze.Drag = 1.5
 	haze.RotSpeed = NumberRange.new(-12, 12)
 	haze.Size = keys({ 0, own and 2.6 or 1.8, 0.5 }, { 0.2, own and 6.5 or 4.6, 1.2 }, { 1, own and 10 or 7, 1.8 })
-	local clear = own and 0.68 or 0.84
-	haze.Transparency = keys({ 0, 1 }, { 0.08, clear }, { 0.5, clear + 0.1 }, { 1, 1 })
+	local clear = own and 0.83 or 0.91     -- thin: a shot's worth is barely there, a burst's a haze
+	haze.Transparency = keys({ 0, 1 }, { 0.08, clear }, { 0.5, clear + 0.06 }, { 1, 1 })
 
 	-- THE SKIRT: driven out along the ground, and stopped by the air.
 	local skirt, kicked = emitter(middle, "Skirt", "haze", def.color)
@@ -215,7 +215,7 @@ local function newRig(kind)
 	skirt.Drag = 5
 	skirt.RotSpeed = NumberRange.new(-20, 20)
 	skirt.Size = kicked and NumberSequence.new(0.9, 4.2) or NumberSequence.new(0.6, 2.8)
-	skirt.Transparency = kicked and NumberSequence.new(0.35, 1) or NumberSequence.new(0.6, 1)
+	skirt.Transparency = kicked and NumberSequence.new(0.66, 1) or NumberSequence.new(0.8, 1)
 
 	-- THE GRIT: whatever was lying there, jumping (drops, off wet ground).
 	local grit = emitter(p, "Grit", wet and "spark" or "chip", def.grit or def.color)

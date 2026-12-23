@@ -780,6 +780,12 @@ one data module, `ReplicatedStorage.GlacierModules.ImpactEffects`, not per weapo
   `cl_weaponfx 0` leaves out. `holeSheet` and `holeScale` are the painted
   hole and how many times wider it is; one that would hang over an edge is
   drawn smaller.
+- **`HOLES`:** what colour a hole is. It takes the colour of the part (or
+  terrain) it is in, with some of what is under its face: `under` that
+  colour, `share` how much shows -- bare metal through paint, pale torn
+  wood, stone a little lighter than its face. A surface's `broken` says
+  which of them it is (stone when left out). A picture of your own
+  (`hole`, `cl_bulletHoleTexture`) keeps its own colours.
 - **`Sets`:** bursts that are not a surface's: `energy` (where an upgraded
   or charge gun's round lands, in its colour), `eject` (smoke out of the
   port with a case), `backblast` (behind a rocket launcher).

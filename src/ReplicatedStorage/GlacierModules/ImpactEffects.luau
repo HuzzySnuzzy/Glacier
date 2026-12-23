@@ -18,6 +18,8 @@
 --                               crater, or cracks, round the hole in it
 --   upright = true              not turned at random (wood's grain)
 --   size = 0.25                 that hole's width, studs
+--   broken = "stone"            what shows where it broke (HOLES): with it the
+--                               hole takes the colour of the part it is in
 --   emit = { ... }              its particle emitters, each thrown once per
 --                               impact:
 --
@@ -70,17 +72,17 @@ local rgb = Color3.fromRGB
 local function dust(color, count, big)
 	big = big or 1
 	return { texture = TEX.dust, color = color, count = count or 3, life = { 0.6, 1.2 }, speed = { 2, 5 },
-		spread = 30, size = { 0.3 * big, 1.4 * big }, fade = { 0.45, 1 }, drag = 3, fall = 1, spin = { -40, 40 },
+		spread = 30, size = { 0.3 * big, 1.4 * big }, fade = { 0.7, 1 }, drag = 3, fall = 1, spin = { -40, 40 },
 		sheet = "burst", painted = { count = 1, life = { 0.5, 0.8 }, speed = { 1, 2.5 }, spread = 20,
-			size = { 1.5 * big, 2.1 * big }, fade = { 0.08, 0.45 }, spin = { -15, 15 } } }
+			size = { 1.5 * big, 2.1 * big }, fade = { 0.55, 0.85 }, spin = { -15, 15 } } }
 end
 
 -- The haze it leaves, hanging where the round went in.
 local function haze(color, big)
 	big = big or 1
 	return { texture = TEX.dust, color = color, count = 1, life = { 1.2, 2 }, speed = { 0.8, 2 }, spread = 25,
-		size = { 0.5 * big, 1.8 * big }, fade = { 0.75, 1 }, drag = 2, fall = -0.6, spin = { -20, 20 }, extra = true,
-		sheet = "puff", painted = { size = { 1.1 * big, 2.4 * big }, fade = { 0.62, 0.9 } } }
+		size = { 0.5 * big, 1.8 * big }, fade = { 0.87, 1 }, drag = 2, fall = -0.6, spin = { -20, 20 }, extra = true,
+		sheet = "puff", painted = { size = { 1.1 * big, 2.4 * big }, fade = { 0.82, 0.96 } } }
 end
 
 -- Bits of the surface itself: `sheet` what they are.
@@ -122,7 +124,7 @@ ImpactEffects.Surfaces = {
 		},
 	},
 	metal = {
-		holeSheet = "hole_metal", holeScale = 1.8,
+		holeSheet = "hole_metal", holeScale = 1.8, broken = "metal",
 		emit = {
 			{ texture = TEX.spark, color = { rgb(255, 235, 170), rgb(255, 120, 40) }, count = 10, life = { 0.12, 0.35 },
 				speed = { 16, 32 }, spread = 60, size = { 0.18, 0.02 }, fade = { 0, 0.2 }, fall = 70, glow = 1, streak = true,
@@ -135,7 +137,7 @@ ImpactEffects.Surfaces = {
 		},
 	},
 	wood = {
-		holeSheet = "hole_wood", holeScale = 2.1, upright = true,
+		holeSheet = "hole_wood", holeScale = 2.1, upright = true, broken = "wood",
 		emit = {
 			dust(rgb(150, 118, 82), 3),
 			{ texture = TEX.splint, color = rgb(126, 92, 58), count = 7, life = { 0.4, 0.8 }, speed = { 8, 15 },
@@ -146,7 +148,7 @@ ImpactEffects.Surfaces = {
 		},
 	},
 	glass = {
-		holeSheet = "hole_glass", holeScale = 3.6,
+		holeSheet = "hole_glass", holeScale = 3.6, broken = "glass",
 		emit = {
 			{ texture = TEX.shard, color = rgb(215, 232, 255), count = 12, life = { 0.5, 1 }, speed = { 6, 14 },
 				spread = 55, size = { 0.14, 0.1 }, fade = { 0.1, 0.6 }, fall = 50, glow = 0.35, spin = { -400, 400 },
@@ -192,7 +194,7 @@ ImpactEffects.Surfaces = {
 		},
 	},
 	ice = {
-		holeSheet = "hole_glass", holeScale = 3,
+		holeSheet = "hole_glass", holeScale = 3, broken = "glass",
 		emit = {
 			{ texture = TEX.shard, color = rgb(200, 228, 255), count = 9, life = { 0.4, 0.8 }, speed = { 7, 14 },
 				spread = 50, size = { 0.13, 0.09 }, fade = { 0.1, 0.6 }, fall = 50, glow = 0.3, spin = { -400, 400 },
@@ -241,6 +243,27 @@ ImpactEffects.Surfaces = {
 		},
 	},
 }
+
+-- A HOLE'S COLOUR is the part's, and some of what is under its face: `under`
+-- that colour, `share` how much of it shows, `ink` the colour its picture is
+-- painted in already (taken back out). Bare metal shines through paint, wood
+-- tears pale, stone breaks a little lighter than it has weathered.
+ImpactEffects.HOLES = {
+	stone = { under = rgb(196, 192, 184), share = 0.27, ink = rgb(255, 247, 235) },
+	metal = { under = rgb(214, 218, 226), share = 0.45 },
+	wood  = { under = rgb(214, 172, 120), share = 0.50, ink = rgb(255, 204, 143) },
+	glass = { under = rgb(255, 255, 255), share = 0.75 },
+}
+
+-- The colour to draw a hole in (its Decal's Color3) where the part is
+-- `colour`; nil for a surface whose hole keeps its own.
+function ImpactEffects.HoleColour(def, colour)
+	local kind = type(def) == "table" and ImpactEffects.HOLES[def.broken or "stone"]
+	if not kind or typeof(colour) ~= "Color3" then return nil end
+	local c, ink = colour:Lerp(kind.under, kind.share), kind.ink
+	if not ink then return c end
+	return Color3.new(math.min(c.R / ink.R, 1), math.min(c.G / ink.G, 1), math.min(c.B / ink.B, 1))
+end
 
 -- THROWN BY THINGS OTHER THAN A SURFACE (ImpactFX.Throw), each a list of
 -- emitters as above. Those marked `tint` are drawn in the colour they are

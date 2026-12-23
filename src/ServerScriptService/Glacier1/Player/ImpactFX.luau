@@ -20,6 +20,10 @@
 -- `impact = { particles = 8, size = 1, holeSize = 0.25 }` scales its own:
 -- particles 8 is as many as ImpactEffects says (16 twice), size their size,
 -- holeSize its holes (0: none) over the surface's.
+--
+-- A HOLE is the colour of what it is in: the part under it is looked up, and
+-- its colour, with some of what is under its face (ImpactEffects.HOLES), tints
+-- the picture. One somebody chose for themselves is left as it is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -226,16 +230,50 @@ local function room(cf, half, folder)
 	return true
 end
 
+-- The face a round met at `pos`, or nil: through clip walls and triggers, and
+-- not the gun held up against it.
+local function faceAt(pos, normal, folder)
+	holeRay.FilterDescendantsInstances = { folder or workspace:FindFirstChild("BulletFX") or workspace.CurrentCamera, workspace.CurrentCamera }
+	local from, left = pos + normal * 0.2, 0.5
+	for _ = 1, 4 do
+		local hit = workspace:Raycast(from, normal * -left, holeRay)
+		if not hit then return nil end
+		if hit.Instance.Transparency < 0.95 then return hit end
+		left = left - (hit.Position - from).Magnitude - 0.01
+		if left <= 0 then return nil end
+		from = hit.Position - normal * 0.01
+	end
+	return nil
+end
+
+-- The colour it is there. A picture wrapped round a mesh hides the part's own:
+-- half way to a plain grey.
+local GREY = Color3.fromRGB(150, 147, 142)
+local function colourOf(hit)
+	local part = hit.Instance
+	if part:IsA("Terrain") then
+		local ok, c = pcall(part.GetMaterialColor, part, hit.Material)
+		return ok and c or GREY
+	end
+	if (part:IsA("MeshPart") and part.TextureID ~= "") or part:FindFirstChildOfClass("SurfaceAppearance") then
+		return part.Color:Lerp(GREY, 0.5)
+	end
+	return part.Color
+end
+
 local function hole(def, pos, normal, stats, folder)
 	if Config.cl_bulletHoles == false or def.hole == false then return end
 	local cfg = type(stats) == "table" and type(stats.impact) == "table" and stats.impact or nil
 	local wanted = cfg and tonumber(cfg.holeSize)
 	if wanted and wanted <= 0 then return end
 	local size = math.clamp(wanted or tonumber(def.size) or 0.25, 0.02, 4)
+	-- (Where a round came out, `normal` is the way it flew: lie on the face.)
+	local face = faceAt(pos, normal, folder)
+	if face then pos, normal = face.Position, face.Normal end
 	-- Facing out of the surface (LookVector = the normal), a hair off it, and
 	-- turned at random so a wall of holes is not a wall of the same hole.
 	local facing = CFrame.lookAt(pos + normal * 0.015, pos + normal * 2)
-	local turn = math.random() * math.pi * 2
+	local turn, squash = math.random() * math.pi * 2, 1
 	-- Its own picture: the surface's `hole`, else the one painted for it --
 	-- unless cl_bulletHoleTexture has been set to something -- else that.
 	local plain = Config.cl_bulletHoleTexture or OWN_HOLE
@@ -243,8 +281,10 @@ local function hole(def, pos, normal, stats, folder)
 	if not texture and def.holeSheet and plain == OWN_HOLE then
 		texture = WeaponFX.Painted(def.holeSheet)
 		if texture then
-			local wide = size * (tonumber(def.holeScale) or 1) * (0.88 + math.random() * 0.24)
-			size = room(facing, wide * 0.42, folder) and wide or size
+			local wide = size * (tonumber(def.holeScale) or 1) * (0.72 + math.random() * 0.42)
+			if room(facing, wide * 0.42, folder) then
+				size, squash = wide, 0.88 + math.random() * 0.24   -- no two quite the same shape
+			end
 			if def.upright then turn = math.random(0, 1) * math.pi + (math.random() - 0.5) * 0.2 end
 		end
 	end
@@ -254,12 +294,16 @@ local function hole(def, pos, normal, stats, folder)
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
-	p.Size = Vector3.new(size, size, 0.02)
+	p.Size = Vector3.new(size * squash, size / squash, 0.02)
 	p.Transparency = 1
 	p.CFrame = facing * CFrame.Angles(0, 0, turn)
 	p.Parent = folder or workspace
 	local decal = Instance.new("Decal")
 	decal.Texture = texture or plain
+	-- (Not one somebody chose.)
+	local ours = plain == OWN_HOLE and not (type(def.hole) == "string" or type(def.hole) == "number")
+	local tint = face and ours and ImpactEffects.HoleColour(def, colourOf(face))
+	if tint then decal.Color3 = tint end
 	decal.Face = Enum.NormalId.Front
 	decal.Parent = p
 	GameClock.Debris(p, Config.cl_bulletHoleLife or 12)

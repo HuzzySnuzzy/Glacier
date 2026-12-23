@@ -235,8 +235,8 @@ def hits(back, sheet, scale, do, seed, upright=False, px=78):
 
 def dusty(color, big=1.0):
     def do(s, at, t):
-        s.throw("puff", 1, at, t, (1.2, 2), speed=(0.2, 0.8), size=(1.1 * big, 2.4 * big), fade=(0.62, 0.9), color=color, drag=2)
-        s.throw("burst", 1, at, t, (0.5, 0.8), speed=(0, 0.5), size=(1.5 * big, 2.1 * big), fade=(0.08, 0.45), color=color)
+        s.throw("puff", 1, at, t, (1.2, 2), speed=(0.2, 0.8), size=(1.1 * big, 2.4 * big), fade=(0.82, 0.96), color=color, drag=2)
+        s.throw("burst", 1, at, t, (0.5, 0.8), speed=(0, 0.5), size=(1.5 * big, 2.1 * big), fade=(0.55, 0.85), color=color)
     return do
 
 
@@ -382,8 +382,8 @@ def raised(s, t, power, level, color, grit, much, wet=False, low=0.2, size=1.0, 
         return int(n) + (rng.random() < n % 1)
     for _ in range(some(9 * k)):
         s.throw("haze", 1, (rng.uniform(-6.5, 6.5), low), t, (0.9, 1.8) if wet else (2.6, 5), speed=(3, 9) if wet else (2, 8), aim=90, spread=48,
-                size=(4.6, 10), fade=(0.66, 0.80), color=color, fall=5 if wet else -0.2, drag=1.5, spin=(-12, 12), ease=0.1)
-    s.throw("haze", some(5 * k), (0, low), t, (0.5, 1.1), speed=(7, 17), aim=90, spread=84, size=(0.9, 4.2), fade=(0.35, 1), color=color, fall=9 if wet else 3, drag=5)
+                size=(4.6, 10), fade=(0.83, 0.89), color=color, fall=5 if wet else -0.2, drag=1.5, spin=(-12, 12), ease=0.1)
+    s.throw("haze", some(5 * k), (0, low), t, (0.5, 1.1), speed=(7, 17), aim=90, spread=84, size=(0.9, 4.2), fade=(0.66, 1), color=color, fall=9 if wet else 3, drag=5)
     for _ in range(some(9 * k)):
         s.throw("spark" if wet else "chip", 1, (rng.uniform(-6.5, 6.5), low), t, (0.3, 0.6), speed=(4, 12), aim=90, spread=24, size=(0.16, 0.12), fade=(0, 0.2), color=grit, fall=42)
     return level + min(power, 1.5) * 0.3 * fresh
