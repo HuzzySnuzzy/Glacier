@@ -2,9 +2,9 @@
 --
 -- WHERE CONTENT LIVES in ReplicatedStorage, so its top stays short:
 --
---   GlacierContent/   folders of content: the build's Attachments, Camos,
---                     GlacierItems and DefaultRegion, and what packs install
---                     at boot -- Weapons, Items, Vehicles, PackSystems,
+--   GlacierContent/   folders of content: the build's Camos, GlacierItems
+--                     and DefaultRegion, and what packs install at boot --
+--                     Weapons, Attachments, Items, Vehicles, PackSystems,
 --                     PackSounds, PackAmmo, PackArmorSets,
 --                     PackCommandModules -- and PowerGrids
 --   GlacierAssets/    models found by name: each weapon's and item's world

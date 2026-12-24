@@ -134,9 +134,12 @@ function ClassMenu.Resolved(i, of)
 	return Loadouts.Resolve(classAt(i, of), i, available(), of)
 end
 
--- How a gun comes in it: { attached, camo } (Loadouts.KitOf).
+-- How a gun comes in it: { attached, camo } (Loadouts.KitOf). One no longer
+-- in the game would take up one of its boxes, unseen.
 local function kitOf(i, part, gun, of)
-	return (Loadouts.KitOf(classAt(i, of), part, gun, presets[gun]))
+	local kit = Loadouts.KitOf(classAt(i, of), part, gun, presets[gun])
+	kit.attached = Gunsmith.Known(kit.attached)
+	return kit
 end
 
 local function changed(i)

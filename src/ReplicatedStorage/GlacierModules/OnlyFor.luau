@@ -7,8 +7,8 @@
 --   a module's table:  onlyFor = { 32358526 }   or   onlyFor = "examples"
 --   an Instance:       attribute OnlyFor = "32358526, 1234"   or   "examples"
 --
--- "examples" is the engine's own examples -- its built-in attachments and
--- camos, the Zombies test map: the players in EXAMPLES below.
+-- "examples" is the engine's own examples -- its built-in camos, the
+-- Zombies test map: the players in EXAMPLES below.
 
 local OnlyFor = {}
 

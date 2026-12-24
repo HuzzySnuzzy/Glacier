@@ -296,6 +296,22 @@ local function loadTrackSet(animator, defs, defaultPriority)
 	return out
 end
 
+-- THE IDLE, HELD ON ITS FIRST FRAME (IdleHeld): what the arms do while you
+-- aim. Aiming only brings the gun to the middle; it is turned as the arms
+-- hold it, so an idle that goes on breathing and swaying turned it off the
+-- line. A second track of the same animation, stopped at its start, so that
+-- going to it and back is a fade like any other.
+local function holdIdle(animator, set)
+	local idle = set and set.Idle
+	if not (animator and trackAlive(idle) and idle.Animation) then return end
+	local ok, held = pcall(animator.LoadAnimation, animator, idle.Animation)
+	if not (ok and held) then return end
+	held.Looped = true
+	held.Priority = idle.Priority
+	baseSpeed[held] = 0   -- (kept at every play and timescale)
+	set.IdleHeld = held
+end
+
 --=====================================================================
 -- THE WEAPON LAYER DRIVES THE ARMS, AND ONLY THE ARMS
 --=====================================================================
@@ -697,6 +713,8 @@ function Visuals.SetupViewmodel(viewmodel)
 	State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
 	State.vmWeaponTracks = loadTrackSet(animator, vmWeaponSet(), Enum.AnimationPriority.Action2)
 	Shells.Hook(State.vmWeaponTracks, State.currentWeaponStats, "viewmodel")   -- its shell events
+	holdIdle(animator, State.vmTracks)
+	holdIdle(animator, State.vmWeaponTracks)
 
 	local idle = State.vmTracks.Idle
 	if idle then
@@ -1024,6 +1042,10 @@ local function updateLocomotion(speed, isMoving)
 			vmTarget = (vmTarget == "Sprint" or vmTarget == "CrouchWalk") and "Walk" or "Idle"
 			if not vmTracks[vmTarget] then vmTarget = "Idle" end
 		end
+		-- Aimed down the sights: still, walking or not (holdIdle). What moves
+		-- the gun then is the bob and the sway, turned down.
+		local aimed = State.adsSpec ~= nil and State.scoped == true and vmTracks.IdleHeld ~= nil
+		if aimed then vmTarget = "IdleHeld" end
 
 		local nextVm = vmTracks[vmTarget]
 		switchVmTrack(nextVm, 0.15)
@@ -1039,6 +1061,8 @@ local function updateLocomotion(speed, isMoving)
 				if weaponTrack then
 					setVmOverlay(weaponTrack, 0.15)
 					if isCycleState(vmTarget) then safeSpeed(weaponTrack, ratio) end
+				elseif aimed then
+					setVmOverlay(nil, 0.15)   -- (a gun with a walk of its own and no idle)
 				end
 			end
 		end
@@ -1571,6 +1595,8 @@ local function rebuildVmTracks(viewmodel)
 	State.vmTracks = loadTrackSet(animator, AnimDefs.VIEWMODEL, Enum.AnimationPriority.Movement)
 	State.vmWeaponTracks = loadTrackSet(animator, vmWeaponSet(), Enum.AnimationPriority.Action2)
 	Shells.Hook(State.vmWeaponTracks, State.currentWeaponStats, "viewmodel")   -- its shell events
+	holdIdle(animator, State.vmTracks)
+	holdIdle(animator, State.vmWeaponTracks)
 
 	local idle = State.vmTracks.Idle
 	if idle then

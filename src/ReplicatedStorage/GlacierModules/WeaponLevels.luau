@@ -16,21 +16,16 @@ return {
 	-- WHAT UNLOCKS AT EACH LEVEL: attachments by name, camos as "camo:Name".
 	-- "*" is every gun; a gun's own list (its name -- the gun it started as,
 	-- so an upgraded one counts as it) goes over it for the names it has.
+	-- (The engine has camos and no attachments: put a pack's on a level here.)
 	unlocks = {
 		["*"] = {
-			[2] = { "RedDot" },
-			[3] = { "Foregrip" },
-			[4] = { "FastMag" },
 			[5] = { "camo:Woodland", "camo:Arctic" },
-			[6] = { "Laser" },
-			[7] = { "HeavyStock", "camo:Digital" },
-			[8] = { "ExtendedMag" },
-			[9] = { "Flashlight", "camo:Tiger" },
+			[7] = { "camo:Digital" },
+			[9] = { "camo:Tiger" },
 			[10] = { "camo:HexGrid" },
 			[11] = { "camo:Carbon" },
-			[12] = { "Scope4x" },
 			[13] = { "camo:Tide" },
-			[14] = { "GlacierCharm", "camo:Damascus" },
+			[14] = { "camo:Damascus" },
 			[15] = { "camo:Code" },
 			[16] = { "camo:Prism" },
 			[17] = { "camo:Magma" },

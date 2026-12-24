@@ -896,8 +896,8 @@ On a map's Model (or any Instance) it is the attribute `OnlyFor`:
 `"32358526, 1234"`, or `"examples"`.
 
 **"examples"** means the engine's own examples, the players in
-`OnlyFor.EXAMPLES` (32358526). The engine's built-in attachments and camos
-and the Zombies test map (Zombies_Depot) are marked that way. Players'
+`OnlyFor.EXAMPLES` (32358526). The engine's built-in camos and the
+Zombies test map (Zombies_Depot) are marked that way. Players'
 own content is open to everyone.
 
 - **The gunsmith** (N and the console's `attach` / `camo` / `attachments`)

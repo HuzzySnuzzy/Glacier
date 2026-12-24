@@ -28,7 +28,7 @@ for gun, list in pairs(game_settings.unlocks or {}) do
 		end
 	end
 end
--- Each built-in attachment and camo it names is there.
+-- Each built-in camo it names is there, and no attachment: the engine has none.
 local function exists(path)
 	local f = io.open(path, "r")
 	if f then f:close() return true end
@@ -39,7 +39,7 @@ for _, names in pairs((game_settings.unlocks or {})["*"] or {}) do
 		if string.sub(n, 1, 5) == "camo:" then
 			check(exists(root .. "/src/ReplicatedStorage/GlacierContent/Camos/" .. string.sub(n, 6) .. ".luau"), "no built-in camo " .. n)
 		else
-			check(exists(root .. "/src/ReplicatedStorage/GlacierContent/Attachments/" .. n .. "/init.luau"), "no built-in attachment " .. n)
+			check(false, "the engine has no attachment " .. n)
 		end
 	end
 end

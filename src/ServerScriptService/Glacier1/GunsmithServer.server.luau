@@ -241,13 +241,13 @@ local function allowedOn(plr, gun, kind, name)
 end
 
 -- Their preset for a gun: { attached = { [slot] = name }, camo = name|nil },
--- or nil.
+-- or nil. (An attachment that is no longer in the game is left out.)
 function API.Preset(plr, gun)
 	local key = presetKey(gun)
 	local all = key and presetsOf(plr)
 	local p = all and all[key]
 	if type(p) ~= "table" then return nil end
-	return { attached = table.clone(type(p.attached) == "table" and p.attached or {}), camo = p.camo }
+	return { attached = Gunsmith.Known(p.attached), camo = p.camo }
 end
 
 -- Every preset of theirs: { [gun] = { attached, camo } }.
@@ -255,7 +255,7 @@ function API.Presets(plr)
 	local out = {}
 	for gun, p in pairs(presetsOf(plr) or {}) do
 		if type(p) == "table" then
-			out[gun] = { attached = table.clone(type(p.attached) == "table" and p.attached or {}), camo = p.camo }
+			out[gun] = { attached = Gunsmith.Known(p.attached), camo = p.camo }
 		end
 	end
 	return out

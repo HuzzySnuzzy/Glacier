@@ -36,6 +36,10 @@
 -- `attachments = { optic = false, mag = { "AK_Drum" } }` (no optic; only
 -- that mag).
 --
+-- ONE ATTACHMENT'S OWN PLACE ON ONE GUN: a point on the gun's model named
+-- after both, Optic_RedDot. Its Mount goes on that one rather than on the
+-- gun's Optic, on this gun only (Dev Tools' Gunsmith tab, Place on).
+--
 -- A CAMO is a ModuleScript in a pack's Camos folder:
 --
 --   return {
@@ -202,6 +206,17 @@ function Gunsmith.Attachment(name)
 	return nil
 end
 
+-- What is still there of what was on a gun ({ [slot] = name }, from a save):
+-- one taken out of the game since is left out.
+function Gunsmith.Known(attached)
+	local out = {}
+	for slot, name in pairs(type(attached) == "table" and attached or {}) do
+		local a = Gunsmith.Attachment(name)
+		if a and a.slot == slot then out[slot] = a.name end
+	end
+	return out
+end
+
 -- A camo IN SEVERAL COLOURS (`colors = { { name = "Red", color = {...} },
 -- ... }`; anything else in one is over the camo's own): each is a camo by
 -- itself, Name_Red, of that `family`. Its flash and tracers are in its colour
@@ -331,31 +346,41 @@ local function insidePiece(inst, model)
 	return false
 end
 
+-- The gun's own magazine (a part), as the mag drop finds it.
+local function magPartOf(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") and isMagName(d.Name) and d.Part1 and d.Part1:IsDescendantOf(model) then
+			return d.Part1
+		end
+	end
+	local best, bestV = nil, -1
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and isMagName(d.Name) and not insidePiece(d, model) then
+			local v = d.Size.X * d.Size.Y * d.Size.Z
+			if v > bestV then best, bestV = d, v end
+		end
+	end
+	return best
+end
+
+local function pointNamed(model, name)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Attachment") and d.Name == name and not insidePiece(d, model) then return d end
+	end
+	return nil
+end
+
 -- Where a slot goes on a gun's model: its point (an Attachment), or for a
--- mag the gun's own magazine (a part).
-function Gunsmith.PointOf(model, slot)
+-- mag the gun's own magazine (a part). With an attachment's name: that one's
+-- own place on this gun (Optic_RedDot) if it has one there. A gun with no
+-- point for the slot takes nothing on it, whatever own places it has.
+function Gunsmith.PointOf(model, slot, attachment)
 	if not model then return nil end
 	local pname = Gunsmith.POINT[slot]
 	if not pname then return nil end
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Attachment") and d.Name == pname and not insidePiece(d, model) then return d end
-	end
-	if slot == "mag" then
-		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("Motor6D") and isMagName(d.Name) and d.Part1 and d.Part1:IsDescendantOf(model) then
-				return d.Part1
-			end
-		end
-		local best, bestV = nil, -1
-		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("BasePart") and isMagName(d.Name) and not insidePiece(d, model) then
-				local v = d.Size.X * d.Size.Y * d.Size.Z
-				if v > bestV then best, bestV = d, v end
-			end
-		end
-		return best
-	end
-	return nil
+	local point = pointNamed(model, pname) or (slot == "mag" and magPartOf(model)) or nil
+	if point and attachment then return pointNamed(model, pname .. "_" .. attachment) or point end
+	return point
 end
 
 local function isGun(stats)
@@ -731,7 +756,7 @@ function Gunsmith.Build(base, attached, camo, name)
 	model.Name = name or "GunsmithPreview"
 	for _, slot in ipairs(Gunsmith.SLOTS) do
 		local a = attached and attached[slot] and Gunsmith.Attachment(attached[slot])
-		local point = a and Gunsmith.PointOf(model, slot)
+		local point = a and Gunsmith.PointOf(model, slot, a.name)
 		if a and point then
 			local host = point:IsA("Attachment") and point.Parent or point
 			local target = point:IsA("Attachment") and point.WorldCFrame or point.CFrame
@@ -755,9 +780,9 @@ function Gunsmith.Build(base, attached, camo, name)
 				end
 				-- A mag under the gun's magazine, so a dropped one carries it,
 				-- and the gun's own magazine out of sight.
-				if slot == "mag" and point:IsA("BasePart") then
-					piece.Parent = point
-					point.Transparency = 1
+				if slot == "mag" and host == magPartOf(model) then
+					piece.Parent = host
+					host.Transparency = 1
 				else
 					piece.Parent = model
 				end

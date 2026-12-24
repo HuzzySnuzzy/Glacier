@@ -15,6 +15,9 @@
 -- and Rotate tools move them, and Save copies them back onto the weapon's
 -- own model. Every change is one Ctrl+Z.
 --
+-- ONE ATTACHMENT'S OWN PLACE on the gun is a point too, named after both
+-- (Optic_RedDot; GunsmithPlace): listed under its slot, to take away.
+--
 -- WHAT EACH SLOT TAKES: the weapon module's `attachments` -- any (left
 -- out), none (false), or only some by name.
 --
@@ -532,6 +535,23 @@ function GunsmithPoints.Section(body, ctx, model, stats, api)
 			text = text .. "  [only " .. table.concat(r, ", ") .. "]"
 		end
 		UI.Label(sec, text, { small = true, color = (att or (slot == "mag" and mag)) and "BrightText" or "WarningText" })
+		-- The attachments with a place of their own on this gun (GunsmithPlace).
+		local head, own = name .. "_", {}
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("Attachment") and string.sub(d.Name, 1, #head) == head and pointOf(model, d.Name) == d then
+				table.insert(own, d.Name)
+			end
+		end
+		table.sort(own)
+		for _, ownName in ipairs(own) do
+			local ownRow = UI.Row(sec)
+			UI.Label(ownRow, ("%s: a place of its own here"):format(string.sub(ownName, #head + 1)), { small = true, dim = true, width = UDim.new(0, 200) })
+			UI.Button(ownRow, "As on any gun", function()
+				GunsmithPoints.Remove(model, ownName)
+				ctx.setStatus(string.sub(ownName, #head + 1) .. " goes on " .. model.Name .. "'s " .. name .. " point again (Ctrl+Z brings its own place back)")
+				ctx.rebuild()
+			end, { width = 100 })
+		end
 		local row = UI.Row(sec)
 		UI.Button(row, "Guess", function()
 			local ok, byGrip = GunsmithPoints.Place(model, { name })
@@ -593,6 +613,7 @@ end
 GunsmithPoints.POINTS = POINTS
 GunsmithPoints.PointOf = pointOf
 GunsmithPoints.Put = put          -- (model, name, worldCFrame, onPart?)
+GunsmithPoints.Counterpart = counterpart   -- (copy, source, part of the copy) -> the source's
 GunsmithPoints.Marker = marker    -- (attachment, size) -> folder, connections
 GunsmithPoints.SPOT = SPOT
 

@@ -65,6 +65,15 @@ Each slot goes on an **Attachment on the gun's model** with the slot's name:
 | rail | `Rail` | where a laser or light clamps on |
 | charm | `Charm` | where a keychain hangs from |
 
+**One attachment's own place on one gun.** An attachment sits in the same
+place against that point on every gun. Where that is wrong for one gun (a
+rail that is higher, a shorter handguard), the gun's model has a point named
+after both, `Optic_RedDot`: that attachment goes there instead, on that gun
+only. Dev Tools writes it (**Place on**, below). It is on the gun's model, so
+a copy of the gun has it too, and the name is the attachment's module: rename
+the module and the point has to be renamed with it. The gun still needs the
+slot's own point to take anything there.
+
 Each point is turned the way the gun is: **-Z (its LookVector) points down
 the barrel** and **+Y is the gun's up**, whatever the slot (a grip's point,
 under the gun, still has +Y up). A slot with no point takes nothing. Dev
@@ -135,9 +144,11 @@ section):
   into the gun's model.
 - Per slot: **Any**, **None**, or only some (type their names, with
   commas), written to the module's `attachments`.
+- Under a slot, the attachments with a place of their own on this gun, each
+  with **As on any gun** to take that away.
 
-**The Gunsmith tab** lists every attachment and camo (the engine's and each
-pack's):
+**The Gunsmith tab** lists every attachment and camo (each pack's, this
+place's own, and the engine's camos):
 
 - **An attachment:** its name, slot, what it says, what it fits, the parts it
   hides; what it does to the numbers, a row each: times, plus or instead,
@@ -147,13 +158,24 @@ pack's):
   and links. **Use selected** makes the selected Model its model.
 - **Place on (a gun)** puts it where it goes by hand: the gun picked under
   Preview on and the attachment go into a black room far above the map,
-  the attachment where its Mount puts it (or on the gun's point, with no
+  the attachment where it is on that gun (or on the gun's point, with no
   Mount yet). Move and turn it with Studio's Move and Rotate until it sits
-  right; an optic's **AimPoint** (the sight line) and a rail's **Emitter**
-  are markers to move too, and so is the gun's own point. **Save** works the
-  Mount out from where it sits (and writes the gun's point too when it was
-  moved, or was only a guess because the gun had none); one Ctrl+Z.
-  **Guess points** puts them by its shape instead.
+  right, then:
+  - **Save on** that gun keeps it for **that gun alone** (its own point,
+    `Optic_RedDot`). Every other gun stays as it was. Left where it goes on
+    any gun, it needs no point of its own, and one it had is taken away.
+  - **Save for every gun** works its Mount out from where it sits, so it
+    moves on all of them -- but the guns with a place of their own for it
+    keep that.
+  - The first time an attachment is placed there is one **Save**: that makes
+    its Mount.
+
+  An optic's **AimPoint** (the sight line) and a rail's **Emitter** are
+  markers to move too, the same on every gun. The gun's own point can be
+  moved as well: it is saved with either, and when it was only a guess
+  because the gun had none. Each is one Ctrl+Z.
+  **Guess points** puts them by its shape instead (a gun with a place of its
+  own keeps it), and **as on any gun** takes a gun's own place away.
 - **A camo:** its picture, tile, tint, see-through, the gun's colour and
   material under it, meshes' own texture or tiled, and how it moves (scroll,
   frames, rainbow, pulse).
@@ -162,7 +184,7 @@ pack's):
   a keychain hangs its card, a moving camo moves. A gun without the slot's
   point says so.
 - **Save** writes the module (one Ctrl+Z). **New** makes one in a pack (or
-  the engine's folder), an attachment with a box to replace.
+  this place), an attachment with a box to replace.
 
 ## Making a camo
 
@@ -379,16 +401,14 @@ Put a mode's own rules (unlocks, prices) in front of these.
 
 ## What comes with the engine
 
-In `src/ReplicatedStorage/GlacierContent/Attachments` and `Camos`, each attachment a single
-box to replace with your own model. They are the engine's **examples**
-(`onlyFor = "examples"`): only the players in `OnlyFor.EXAMPLES` see or use
-them. Take the line out to give one to everyone (docs/PACKS.md, Only for
-some players):
+**No attachments:** they are your packs' (and a place's own). A gun, a preset
+or a class saved with one that is no longer in the game goes on without it.
 
-- **Optics:** Red Dot, 4x Scope.
-- **Mags:** Extended Mag (+10 rounds, slower reload), Fast Mag.
-- **Grip, stock and rail:** Foregrip, Heavy Stock, Laser, Weapon Light.
-- **Keychain:** the Glacier Charm.
+**Camos**, in `src/ReplicatedStorage/GlacierContent/Camos`. They are the
+engine's **examples** (`onlyFor = "examples"`): only the players in
+`OnlyFor.EXAMPLES` see or use them. Take the line out to give one to everyone
+(docs/PACKS.md, Only for some players):
+
 - **Camos, still:** Woodland, Arctic, Digital, Tiger, Carbon Fibre, Damascus,
   Gold (engraved).
 - **Camos, moving:** Hex Grid, Tide, Code Rain, Prism, Magma, Galaxy.
