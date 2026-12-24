@@ -1,0 +1,18 @@
+--[==[
+MODE TeamDeathmatch -- Multiplayer's own numbers, for all of its modes.
+
+MULTIPLAYER WEAPON BALANCE 1. Apply weapons_balance_4 FIRST. Then pick
+TeamDeathmatch in Dev Tools > Weapons > Balance, paste this over
+ServerStorage.GlacierWeaponBalance_TeamDeathmatch, Check, Apply. (The repo's
+Gamemodes/TeamDeathmatch/Balance already has it: with Rojo, there is no need.)
+Weapons and fields not listed keep the Multiplayer numbers they had.
+
+What changed and why (health 100, no armour):
+- MP40, new: 3 hits out to 80 studs, 4 to 105, then 5. It fires slower than the
+  rifles but hardly spreads on the move: from the hip it beats them past 25
+  studs or so, and loses to them down the sights. A head and a body kill inside
+  55. As quick on its feet as a sidearm.
+
+Glacier1_Base_Pack/mp40: damage=42 fireRate=550 magSize=32 falloffStart=55 falloffEnd=120 falloffMin=0.5 limbDamage.Head=1.4 limbDamage.LeftLeg=1 limbDamage.RightLeg=1 maxPlayerSpeed=22.7 accuracy.base=0.014 accuracy.moving=0.016 accuracy.air=0.06 accuracy.perShot=0.003 accuracy.max=0.04 accuracy.recovery=0.12
+]==]
+return nil

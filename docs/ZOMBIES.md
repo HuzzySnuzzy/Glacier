@@ -1531,8 +1531,8 @@ it (`set`), whatever its base gun's are here. Edit the module in Dev Tools >
 Weapons > Balance with **Zombies only** picked (the module's comment has the reasoning), or by hand.
 `docs/balance/zombies_balance_1.txt` lists every base-pack weapon as
 Zombies had it at first, with hits to kill a zombie on rounds 1, 5, 10 and
-20; `zombies_balance_2.txt` is what has changed since, and why. The MP40 came
-after both: its Zombies numbers are in the module.
+20; `zombies_balance_2.txt` and `zombies_balance_3.txt` (the MP40) are what has
+changed since, and why.
 
 ## Cheats
 

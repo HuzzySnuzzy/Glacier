@@ -1,0 +1,17 @@
+--[==[
+MODE Zombies -- Zombies' own numbers, used only while it runs.
+
+ZOMBIES WEAPON BALANCE 3. Apply weapons_balance_4 FIRST. Then pick Zombies in
+Dev Tools > Weapons > Balance, paste this over
+ServerStorage.GlacierWeaponBalance_Zombies, Check, Apply. (The repo's
+Gamemodes/Zombies/Balance already has it: with Rojo, there is no need.)
+Weapons and fields not listed keep the Zombies numbers they had.
+
+What changed and why (health 150 on round 1):
+- MP40, new: one headshot (an SMG's is 3 times, not 4) or three to the body on
+  round 1. As much a second to the body as the AK, less to the head. 192
+  spare, six magazines. Rate, magazine and reload are the gun's own.
+
+Glacier1_Base_Pack/mp40: damage=55 fireRate=550 magSize=32 maxReserve=192
+]==]
+return nil
