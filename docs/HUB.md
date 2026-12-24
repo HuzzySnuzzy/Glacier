@@ -392,6 +392,29 @@ the game.
 glacier`, and their uploaded ids in `MenuArt`'s `glacier`. One with no id
 uses Zombies' own, tinted blue.
 
+## Its page on Roblox: the icon and thumbnails
+
+In `art/game/`, all rendered from the engine's own parts (its bodies, camos,
+zombie faces, menu sky and maps' looks) by `tools/art/key_art.py`:
+
+| File | For |
+|---|---|
+| `icon_512.png` (`icon_1024.png`, larger) | **Icon**. No words on it: at 150 pixels they can't be read |
+| `thumbnail_main.jpg` | The first **Thumbnail** |
+| `thumbnail_zombies.jpg`, `thumbnail_multiplayer.jpg` | The other two. With two to five, Roblox can show each player the one they are likelier to pick |
+| `clean/` | The three without a name on them |
+| `name.png` | The name alone, see-through round it |
+
+Upload them at create.roblox.com: the game, **Configurations** > **Places**, the
+start place, then **Icon** and **Thumbnails**.
+
+Another name goes on in under a minute, without rendering the scenes again:
+
+    FONT=Oswald.ttf python3 tools/art/key_art.py letter art/game --title "ANOTHER NAME"
+
+They keep to what Roblox allows on a game's page: no gun at the viewer or at
+anybody, no crosshair, no blood, nothing gory. Keep a new one to that too.
+
 ## Not here
 
 Parties.
