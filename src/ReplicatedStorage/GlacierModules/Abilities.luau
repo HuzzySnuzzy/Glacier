@@ -23,9 +23,9 @@ local Abilities = {}
 
 -- The pictures, one image of eight (assets/menu/abilities.png, which
 -- tools/make_ability_icons.py draws). 0: none, and each shows its first letters.
-Abilities.SHEET = 100954906465363
+Abilities.SHEET = 131990247186266
 Abilities.CELL, Abilities.ACROSS = 256, 4
-Abilities.DRAWN = 6      -- how many of the cells the uploaded one has: those after show their letters
+Abilities.DRAWN = 7      -- how many of the cells the uploaded one has: those after show their letters
 
 local BOTH = { mp = true, zombies = true }
 Abilities.LIST = {
