@@ -106,7 +106,6 @@ local PATH_BUDGET = 6                -- routes being worked out at once, server-
 local SYNC_EVERY = 1 / 15            -- state to clients, like a player's PuppetSync
 local PLACE_EVERY = 0.1              -- the server's own copy of the body
 local HISTORY_SECONDS = 1            -- for rewound hit boxes
-local SYNC_BATCH = 7                 -- packets per NPCSync event (unreliable size limit)
 local STEP_UP = 2.2                  -- the highest step it walks up
 
 -- What a definition leaves out. Every field is optional.
@@ -1553,7 +1552,8 @@ function API.LevelClear(from, to)
 	return true
 end
 
-local pathsInFlight = 0
+-- (On API: this file is near Luau's 200 locals.)
+API.Slots = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("RouteSlots")).New(PATH_BUDGET, task.delay)
 
 -- OFF THE WALL. A route is planned for a body agentRadius wide, and one
 -- that starts nearer a wall than that starts inside it, as far as the
@@ -1620,6 +1620,24 @@ end
 local function routed(status)
 	return status == Enum.PathStatus.Success or status == Enum.PathStatus.ClosestNoPath
 		or status == Enum.PathStatus.ClosestOutOfRange
+end
+
+-- A ROUTE for `who`, from where it stands (or `from`) to `goal`, in a slot of
+-- its own (RouteSlots) with who[flag] set meanwhile. Waits for it; the path, or
+-- nil if none could be worked out.
+function API.Route(who, flag, from, goal)
+	local ok, path = API.Slots:Run(who, flag, function()
+		local path = newPath(who)
+		local start = (from or routeStart(who)) + Vector3.new(0, 2.5, 0)
+		-- (The route finder's own no -- too far, no ground there -- is not news.)
+		return pcall(path.ComputeAsync, path, start, goal) and path or nil
+	end)
+	if ok then return path end
+	if not API.routeTold then
+		API.routeTold = true
+		warn("[NPC] a route could not be worked out: " .. tostring(path))
+	end
+	return nil
 end
 
 -- A CROWD SHARES ONE ROUTE (sv_npc_flock). An NPC that needs a way
@@ -1720,22 +1738,17 @@ local function travelTo(npc, goal, now)
 	npc.goal = goal
 	if not npc.computing and borrowRoute(npc, goal, now) then return end
 	if not npc.waypoints then npc.moveTo = goal end
-	if npc.computing or pathsInFlight >= PATH_BUDGET then return end
+	if npc.computing or not API.Slots:Free() then return end
 	if now < (npc.nextPathAt or 0) then return end
-	npc.computing = true
 	npc.pathAt = now
-	pathsInFlight += 1
 
 	local token = {}
 	npc.pathToken = token
 	task.spawn(function()
-		local path = newPath(npc)
-		local ok = pcall(path.ComputeAsync, path, routeStart(npc) + Vector3.new(0, 2.5, 0), goal)
-		pathsInFlight -= 1
-		npc.computing = false
+		local path = API.Route(npc, "computing", nil, goal)
 		if not npc.alive or npc.pathToken ~= token then return end
 
-		local status = ok and path.Status or nil
+		local status = path and path.Status or nil
 		-- WHETHER IT GETS THERE: a route that ends well short of the goal
 		-- (the closest the pathfinder could do) does not (stranded, think).
 		-- One that could not even start -- no route at all: wedged against
@@ -1893,12 +1906,9 @@ API.Pads = require(script.Parent:WaitForChild("PadRoutes")).New({
 	now = GameClock.Now,
 	spawn = task.spawn,
 	walk = function(from, to)
-		while pathsInFlight >= PATH_BUDGET do task.wait(0.05) end
-		pathsInFlight += 1
-		local path = newPath(API.PadBody)
-		local ok = pcall(path.ComputeAsync, path, from + Vector3.new(0, 2.5, 0), to)
-		pathsInFlight -= 1
-		if not (ok and routed(path.Status)) then return nil end
+		while not API.Slots:Free() do task.wait(0.05) end
+		local path = API.Route(API.PadBody, nil, from, to)
+		if not (path and routed(path.Status)) then return nil end
 		local wps = path:GetWaypoints()
 		return routeReaches(API.PadBody, wps[#wps] and wps[#wps].Position, to)
 	end,
@@ -2627,15 +2637,10 @@ end
 -- gets whether it gets there (nil: no route could start from here, so no
 -- answer), and the closest point it got to.
 local function testReach(npc, feet, onResult)
-	if npc.reachTesting or pathsInFlight >= PATH_BUDGET then return end
-	npc.reachTesting = true
-	pathsInFlight += 1
+	if npc.reachTesting or not API.Slots:Free() then return end
 	task.spawn(function()
-		local path = newPath(npc)
-		local ok = pcall(path.ComputeAsync, path, routeStart(npc) + Vector3.new(0, 2.5, 0), feet)
-		pathsInFlight -= 1
-		npc.reachTesting = nil
-		if not (ok and npc.alive) then return end
+		local path = API.Route(npc, "reachTesting", nil, feet)
+		if not (path and npc.alive) then return end
 		local status = path.Status
 		local reached, last = nil, nil
 		if routed(status) then
@@ -4269,6 +4274,30 @@ local function rearm(npc)
 		attachWeapon(npc.model, class)
 	end
 end
+
+API.Packet = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCPacket"))
+
+-- Each on its own: something wrong with one of them (its body half gone, say)
+-- is that one's, said once, and never keeps the rest from being moved and told
+-- of. Returns what fn did, or nil.
+function API.Alone(npc, what, fn, ...)
+	local ok, result = pcall(fn, npc, ...)
+	if ok then return result end
+	npc.wrong = npc.wrong or {}
+	if not npc.wrong[what] then
+		npc.wrong[what] = true
+		warn(("[NPC] %s #%s, %s: %s"):format(tostring(npc.name), tostring(npc.id), what, tostring(result)))
+	end
+	return nil
+end
+
+function API.PacketOf(npc)
+	local anim, speed = animState(npc)
+	-- (FEET: how high over its feet that root was put. Each client re-plants it
+	-- on the feet of the pose it is actually showing.)
+	return API.Packet.Make(npc.model, rootCF(npc), rootHeight(npc), npc.pitch, anim, speed)
+end
+
 RunService.Heartbeat:Connect(function()
 	frameNo += 1
 	local now = GameClock.Now()
@@ -4276,7 +4305,7 @@ RunService.Heartbeat:Connect(function()
 	lastStep = now
 	local real = os.clock()
 	for puppet, npc in pairs(live) do
-		if not npc.body.Parent then
+		if not (npc.body and npc.body.Parent) then
 			live[puppet] = nil
 		else
 			local ok, err = pcall(step, npc, now, dt)
@@ -4290,11 +4319,11 @@ RunService.Heartbeat:Connect(function()
 	local serverNow = workspace:GetServerTimeNow()
 	if real >= nextRecord then
 		nextRecord = real + 1 / 30
-		for _, npc in pairs(live) do recordHistory(npc, serverNow) end
+		for _, npc in pairs(live) do API.Alone(npc, "where it was", recordHistory, serverNow) end
 	end
 	if real >= nextPlace then
 		nextPlace = real + PLACE_EVERY
-		for _, npc in pairs(live) do place(npc) end
+		for _, npc in pairs(live) do API.Alone(npc, "its body", place) end
 	end
 	if real >= nextArm then
 		nextArm = real + 1
@@ -4310,27 +4339,11 @@ RunService.Heartbeat:Connect(function()
 	end
 	if real >= nextSync and next(live) ~= nil then
 		nextSync = real + SYNC_EVERY
-		local batch = {}
-		for puppet, npc in pairs(live) do
-			local anim, speed = animState(npc)
-			table.insert(batch, {
-				P = puppet,
-				T = serverNow,
-				CFRAME = rootCF(npc),
-				-- How high over its feet that root was put: each client re-plants
-				-- it on the feet of the pose it is actually showing.
-				FEET = rootHeight(npc),
-				LOOK_PITCH = npc.pitch,
-				ANIM = anim,
-				ANIM_SPEED = speed,
-				WEAPON = npc.weapon or "",
-			})
-			if #batch >= SYNC_BATCH then
-				NPCSync:FireAllClients(batch)
-				batch = {}
-			end
+		local packets = {}
+		for _, npc in pairs(live) do
+			table.insert(packets, API.Alone(npc, "its place, told", API.PacketOf))
 		end
-		if #batch > 0 then NPCSync:FireAllClients(batch) end
+		API.Packet.Send(packets, function(batch) NPCSync:FireAllClients(serverNow, batch) end)
 	end
 end)
 

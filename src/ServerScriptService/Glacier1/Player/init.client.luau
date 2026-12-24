@@ -755,6 +755,62 @@ local remoteHolding = {}   -- [Player] = true while their last packet named some
 local npcFeet = {}         -- [puppet] = { placed = root height the server used, air = bool, reach = eased }
 local lastRemoteUpdate = os.clock()
 
+-- One of them, as it was at the time being drawn.
+local function drawRemote(plr, buf, interp, dt)
+	local renderTime = renderClock(buf, interp)
+	-- NPCs' clock is the server's: what time they are being drawn at
+	-- is what a shot at one is rewound to (Bullets).
+	if not plr:IsA("Player") then State.npcViewTime = renderTime end
+	local puppet = puppetOf(plr)
+	-- Someone sitting in a car we are drawing is put in their seat by
+	-- Vehicle, on the car as it is drawn this frame; their own stream
+	-- arrives on a different clock and would shake them about in it.
+	if plr:IsA("Player") and Vehicle.RiderDrawn(plr.UserId) then puppet = nil end
+	if puppet and puppet.PrimaryPart then
+		local cf, pitch = sampleAt(buf, renderTime)
+		local feet = cf and not plr:IsA("Player") and npcFeet[plr]
+		-- (Not in the middle of an act -- a climb, clawing at boards: the
+		-- legs are lifted on purpose, BodyPose.)
+		if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false
+			and puppet:GetAttribute("PoseAct") == nil and puppet:GetAttribute("FreeBody") ~= true then
+			local reach = Visuals.FeetBelowRoot(puppet)
+			local hip = Visuals.HipHeightOf(puppet)
+			if reach and hip then
+				reach = math.clamp(reach, hip * 0.3, hip * 1.2)
+				feet.reach = feet.reach and (feet.reach + (reach - feet.reach) * (1 - math.exp(-20 * dt))) or reach
+				cf = cf + Vector3.new(0, feet.reach - feet.placed, 0)
+			end
+		end
+		-- A crawler, or one down: its animation may lie it down itself.
+		if cf and not plr:IsA("Player") then cf = Visuals.RemoteLie(puppet, cf) end
+		if cf then
+			-- Aim first, root last: see LookPose.Apply.
+			BodyPose.Apply(puppet, remoteHolding[plr], dt)
+			LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
+			puppet.PrimaryPart.CFrame = cf
+			-- An NPC's feet are heard from how it is drawn (Sounds).
+			if not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end
+		end
+	end
+
+	-- Anything older than the two samples bracketing renderTime is
+	-- dead weight; keep one spare for the extrapolation velocity.
+	-- Reusing renderTime rather than asking again: renderClock steps
+	-- the offset filter, and calling it twice a frame would advance
+	-- that filter at double rate.
+	while #buf > 2 and buf[2].t < renderTime do table.remove(buf, 1) end
+end
+
+-- Each on its own: something wrong with one body (a limb gone from under an
+-- animation) is said once, and never leaves the rest standing still.
+local remoteTold = {}
+local function alone(what, fn, ...)
+	local ok, err = pcall(fn, ...)
+	if ok or remoteTold[what] then return end
+	remoteTold[what] = true
+	warn(("[Remote bodies] %s: %s"):format(what, tostring(err)))
+end
+
 local function updateRemotePuppets()
 	local interp = Config.cl_interp or 0.1
 	local now = os.clock()
@@ -765,51 +821,8 @@ local function updateRemotePuppets()
 		if not plr.Parent then
 			remoteBuffers[plr] = nil
 			npcFeet[plr] = nil
-		elseif #buf == 0 then
-			-- nothing to draw from yet
-		else
-			local renderTime = renderClock(buf, interp)
-			-- NPCs' clock is the server's: what time they are being drawn at
-			-- is what a shot at one is rewound to (Bullets).
-			if not plr:IsA("Player") then State.npcViewTime = renderTime end
-			local puppet = puppetOf(plr)
-			-- Someone sitting in a car we are drawing is put in their seat by
-			-- Vehicle, on the car as it is drawn this frame; their own stream
-			-- arrives on a different clock and would shake them about in it.
-			if plr:IsA("Player") and Vehicle.RiderDrawn(plr.UserId) then puppet = nil end
-			if puppet and puppet.PrimaryPart then
-				local cf, pitch = sampleAt(buf, renderTime)
-				local feet = cf and not plr:IsA("Player") and npcFeet[plr]
-				-- (Not in the middle of an act -- a climb, clawing at boards: the
-				-- legs are lifted on purpose, BodyPose.)
-				if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false
-					and puppet:GetAttribute("PoseAct") == nil and puppet:GetAttribute("FreeBody") ~= true then
-					local reach = Visuals.FeetBelowRoot(puppet)
-					local hip = Visuals.HipHeightOf(puppet)
-					if reach and hip then
-						reach = math.clamp(reach, hip * 0.3, hip * 1.2)
-						feet.reach = feet.reach and (feet.reach + (reach - feet.reach) * (1 - math.exp(-20 * dt))) or reach
-						cf = cf + Vector3.new(0, feet.reach - feet.placed, 0)
-					end
-				end
-				-- A crawler, or one down: its animation may lie it down itself.
-				if cf and not plr:IsA("Player") then cf = Visuals.RemoteLie(puppet, cf) end
-				if cf then
-					-- Aim first, root last: see LookPose.Apply.
-					BodyPose.Apply(puppet, remoteHolding[plr], dt)
-					LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
-					puppet.PrimaryPart.CFrame = cf
-					-- An NPC's feet are heard from how it is drawn (Sounds).
-					if not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end
-				end
-			end
-
-			-- Anything older than the two samples bracketing renderTime is
-			-- dead weight; keep one spare for the extrapolation velocity.
-			-- Reusing renderTime rather than asking again: renderClock steps
-			-- the offset filter, and calling it twice a frame would advance
-			-- that filter at double rate.
-			while #buf > 2 and buf[2].t < renderTime do table.remove(buf, 1) end
+		elseif #buf > 0 then   -- (else nothing to draw from yet)
+			alone("drawing one", drawRemote, plr, buf, interp, dt)
 		end
 	end
 end
@@ -826,39 +839,43 @@ end)
 task.spawn(function()
 	local NPCSync = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("NPCSync", 60)
 	if NPCSync then
-		NPCSync.OnClientEvent:Connect(function(batch)
-			if type(batch) ~= "table" then return end
-			for _, packet in ipairs(batch) do
-				local puppet = type(packet) == "table" and packet.P
-				if typeof(puppet) == "Instance" and puppet:IsA("Model") and puppet.Parent
-					and typeof(packet.CFRAME) == "CFrame" then
-					if Config.cl_interpolateRemotes == false then
-						BodyPose.Apply(puppet, remoteHolding[puppet], nil)
-						LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[puppet], nil)
-						if puppet.PrimaryPart then puppet.PrimaryPart.CFrame = packet.CFRAME end
-						if type(packet.T) == "number" then State.npcViewTime = packet.T end
-					else
-						pushSnapshot(puppet, packet)
-					end
-					remoteHolding[puppet] = type(packet.WEAPON) == "string" and packet.WEAPON ~= ""
-					local feet = npcFeet[puppet] or {}
-					npcFeet[puppet] = feet
-					feet.placed = tonumber(packet.FEET)
-					-- (Lying, a crawler or one down: no feet to stand it on.)
-					feet.air = packet.ANIM == "Jump" or packet.ANIM == "Fall" or packet.ANIM == "Swim"
-						or packet.ANIM == "Prone" or packet.ANIM == "ProneMove"
-						or packet.ANIM == "Downed" or packet.ANIM == "DownedMove"
-					if feet.air then feet.reach = nil end
-					-- Its legs just gone (a crawler, NPCServer's Crawl): blood
-					-- thrown on the floor under the hips, once.
-					if puppet:GetAttribute("Legless") == true and not feet.legless then
-						feet.legless = true
-						local torso = puppet:FindFirstChild("Torso") or puppet.PrimaryPart
-						if torso then Gore.BodyHit(torso.Position, Vector3.new(0, -1, 0), 150) end
-					end
-					Visuals.ApplyRemoteState(puppet, packet.ANIM, packet.ANIM_SPEED, packet.WEAPON)
-				end
+		local NPCPacket = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCPacket"))
+		local function hear(packet, t)
+			local puppet, cf, reach, pitch, anim, animSpeed = NPCPacket.Read(packet)
+			if not (typeof(puppet) == "Instance" and puppet:IsA("Model") and puppet.Parent and typeof(cf) == "CFrame") then return end
+			-- (What is in its hands is on the body: a gun's name is too long
+			-- to be said fifteen times a second, NPCPacket.)
+			local weapon = puppet:GetAttribute("NPCWeapon")
+			if type(weapon) ~= "string" then weapon = "" end
+			if Config.cl_interpolateRemotes == false then
+				BodyPose.Apply(puppet, remoteHolding[puppet], nil)
+				LookPose.Apply(puppet, pitch, remoteHolding[puppet], nil)
+				if puppet.PrimaryPart then puppet.PrimaryPart.CFrame = cf end
+				if type(t) == "number" then State.npcViewTime = t end
+			else
+				pushSnapshot(puppet, { T = t, CFRAME = cf, LOOK_PITCH = pitch })
 			end
+			remoteHolding[puppet] = weapon ~= ""
+			local feet = npcFeet[puppet] or {}
+			npcFeet[puppet] = feet
+			feet.placed = tonumber(reach)
+			-- (Lying, a crawler or one down: no feet to stand it on.)
+			feet.air = anim == "Jump" or anim == "Fall" or anim == "Swim"
+				or anim == "Prone" or anim == "ProneMove"
+				or anim == "Downed" or anim == "DownedMove"
+			if feet.air then feet.reach = nil end
+			-- Its legs just gone (a crawler, NPCServer's Crawl): blood
+			-- thrown on the floor under the hips, once.
+			if puppet:GetAttribute("Legless") == true and not feet.legless then
+				feet.legless = true
+				local torso = puppet:FindFirstChild("Torso") or puppet.PrimaryPart
+				if torso then Gore.BodyHit(torso.Position, Vector3.new(0, -1, 0), 150) end
+			end
+			Visuals.ApplyRemoteState(puppet, anim, animSpeed, weapon)
+		end
+		NPCSync.OnClientEvent:Connect(function(t, batch)
+			if type(batch) ~= "table" then return end
+			for _, packet in ipairs(batch) do alone("hearing of one", hear, packet, t) end
 		end)
 	end
 	-- ANY BODY DYING -- a player's (yours too), an NPC's, a dummy's: it

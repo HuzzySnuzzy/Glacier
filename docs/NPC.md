@@ -223,7 +223,12 @@ kind has a look (above).
   stops a player stops an NPC too.
 - **Animation:** the server sends each NPC's state to clients (`NPCSync`):
   root, look pitch, animation state (Idle / Walk / Sprint / Jump / Fall) and
-  speed, and weapon. That is what a player's client sends for its own body.
+  speed. That is what a player's client sends for its own body. What it is
+  holding is on the body itself (its `NPCWeapon` attribute). These messages are
+  unreliable ones, and Roblox drops one of those whole when it is over 1,000
+  bytes, so they are filled by weight (`GlacierModules.NPCPacket`): anything
+  added to them has to stay small, or every NPC in the message stands still on
+  every screen.
   Every client draws NPCs with the code that draws other players: the same
   interpolation, the same animation set, the same arms-only weapon pose and
   the same aim with the look pitch. Reload, melee and death come as
