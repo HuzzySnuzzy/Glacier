@@ -5,9 +5,9 @@
 -- a while. Nothing about them crosses the network.
 --
 --   shells = {
---       fire = { marker = "Eject" },          -- each shot: when its Fire (or
---                                             -- ScopeFire) animation reaches
---                                             -- the event "Eject"
+--       fire = { marker = "Eject" },          -- each shot: when its Fire,
+--                                             -- FireAim or ScopeFire animation
+--                                             -- reaches the event "Eject"
 --       reload = { marker = "Dump", count = 6 },  -- a revolver: six, when the
 --                                             -- Reload animation reaches "Dump"
 --       model = "RifleCasing",                -- a Model or part at the
@@ -16,7 +16,9 @@
 --                                             -- Case), else a brass cylinder;
 --                                             -- false: the cylinder
 --       color = Color3.fromRGB(200, 160, 70), size = 0.25,
---       speed = 8, sound = "shell_drop",      -- a tink on landing: a sound
+--       speed = 8, spin = 6,                  -- studs/s it leaves at, and
+--                                             -- turns a second, end over end
+--       sound = "shell_drop",                 -- a tink on landing: a sound
 --                                             -- key or an asset id; left out,
 --                                             -- sv_shell_sound's; false: none
 --       life = 20, fade = 1.5,                -- seconds on the ground, and
@@ -28,8 +30,16 @@
 -- Animation Event; a named keyframe works too), count, delay (seconds after,
 -- when there is no marker). Either, both, or neither.
 --
+-- A SHOT WITH NO SUCH EVENT still throws its shell: aimed down the sights with
+-- no FireAim (no animation plays: it would take the gun off the line), or in
+-- an animation that turns out not to have it. Then it comes out as long after
+-- the shot as the event last did.
+--
 -- WHERE FROM: an Attachment named ShellEject on the weapon's model, along
 -- its yellow arrow (Axis) and a little up; without one, the gun's right side.
+-- It leaves lying along the barrel (MuzzleAttachment), neck forward, and
+-- swings out end over end (ModelAxis.Throw). A model whose neck comes out at
+-- the back says which way it faces: ForwardAxis (ModelAxis.Long).
 --
 -- MAGAZINE DROP: on reload, a copy of the gun's magazine falls from where
 -- it is at that moment and lies with the shells:
@@ -87,7 +97,8 @@ local stepConn = nil
 local hooked = setmetatable({}, { __mode = "k" })   -- [track] = true once its marker is connected
 local magHooked = setmetatable({}, { __mode = "k" })   -- the same, for a Reload track's mag drop
 
-local FIRE_TRACKS = { Fire = true, ScopeFire = true }
+local FIRE_TRACKS = { Fire = true, FireAim = true, ScopeFire = true }
+local FAR = 120            -- studs: past this, nobody else's shells are thrown (too small to see)
 
 -- One side's settings, filled in: { marker, count, delay } or nil.
 local function sideOf(v)
@@ -119,6 +130,7 @@ function Shells.Of(stats)
 		color = typeof(sh.color) == "Color3" and sh.color or nil,
 		size = tonumber(sh.size),
 		speed = tonumber(sh.speed) or 8,
+		spin = math.clamp(tonumber(sh.spin) or 6, 0, 30),
 		life = math.clamp(tonumber(sh.life) or 20, 0.5, 300),
 		fade = math.max(tonumber(sh.fade) or 1.5, 0),
 		sound = type(sound) == "string" and sound ~= "" and sound or nil,
@@ -175,6 +187,26 @@ local function portOf(gun)
 	local root = gun:IsA("BasePart") and gun or (gun:IsA("Model") and (gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart", true)))
 	if not root then return nil end
 	return root.Position + root.CFrame.RightVector * (root.Size.X * 0.3), root.CFrame.RightVector
+end
+
+-- Which way its barrel points, now. Worked out once a gun, and kept as its
+-- muzzle sees it.
+local barrelFound = setmetatable({}, { __mode = "k" })
+local function barrelOf(gun)
+	local got = barrelFound[gun]
+	if got == nil or (got and not got.att.Parent) then
+		local att = gun:FindFirstChild("MuzzleAttachment", true)
+		got = false
+		if att and att:IsA("Attachment") then
+			local parts = {}
+			for _, d in ipairs(gun:GetDescendants()) do
+				if d:IsA("BasePart") then table.insert(parts, d) end
+			end
+			got = { att = att, way = att.WorldCFrame:VectorToObjectSpace(ModelAxis.Barrel(att, parts)) }
+		end
+		barrelFound[gun] = got
+	end
+	return got and got.att.WorldCFrame:VectorToWorldSpace(got.way) or nil
 end
 
 -- A SHELL is a small box that does the physics, carrying the look welded to
@@ -235,7 +267,7 @@ local function makeShell(cfg)
 	if cfg.model then
 		local template = Content.Find(cfg.model)
 		if template and (template:IsA("BasePart") or template:IsA("Model")) then
-			-- Its long side where the cylinder's is (X), however it was built.
+			-- Its long side where the cylinder's is (X), its front at the +X end.
 			fix = ModelAxis.Fix(template, Vector3.xAxis)
 			look = template:Clone()
 		end
@@ -297,21 +329,20 @@ function Shells.Eject(gun, cfg, count, carry)
 	local pos, out = portOf(gun)
 	if not pos then return end
 	carry = carry or Vector3.zero
+	local barrel = barrelOf(gun)
 	-- A breath of smoke out of the port with it.
 	ImpactFX.Throw("eject", pos, out + Vector3.new(0, 0.35, 0), 1)
 	for i = 1, count or 1 do
 		makeRoom()
 		local inst, root, fix = makeShell(cfg)
 		if root then
-			local cf = CFrame.lookAt(pos, pos + out) * CFrame.Angles(0, math.rad(90), 0) * fix
-			if inst:IsA("Model") then inst:PivotTo(cf) else inst.CFrame = cf end
-			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2
-			local speed = cfg.speed * (0.85 + math.random() * 0.3) * (i > 1 and 0.6 or 1)
+			local turn, velocity, spin = ModelAxis.Throw(out, barrel, cfg.speed, cfg.spin, i, math.random)
+			inst:PivotTo(CFrame.new(pos) * turn * fix)
 			inst.Parent = getFolder()
 			-- (At the game's time scale, as everything Roblox moves.)
 			local pace = GameClock.Scale()
-			root.AssemblyLinearVelocity = (carry + out * speed + Vector3.new(0, 3 + math.random() * 2, 0) + jitter) * pace
-			root.AssemblyAngularVelocity = Vector3.new(math.random() * 20 - 10, math.random() * 20 - 10, math.random() * 20 - 10) * pace
+			root.AssemblyLinearVelocity = (carry + velocity) * pace
+			root.AssemblyAngularVelocity = spin * pace
 			-- A tink when it first lands -- on the world, not off a body (the
 			-- shooter's arm as it leaves the gun, anyone's) or a part that
 			-- doesn't collide (a viewmodel, a held gun). A sound key plays as
@@ -361,13 +392,58 @@ local function later(seconds, fn)
 	if seconds and seconds > 0 then GameClock.Delay(seconds, fn) else fn() end
 end
 
--- YOUR SHOT: thrown now (or after its delay) -- unless the Fire animation's
--- event throws it.
-function Shells.Fired(stats)
+-- WHOSE EVENT IS STILL TO COME: a shot whose animation (`track`) throws its
+-- shell. One whose event never came is found out by the next shot.
+local due = setmetatable({}, { __mode = "k" })      -- ["own", or a puppet] = { track, at, name }
+local without = setmetatable({}, { __mode = "k" })  -- [track] = true: played through, and no event came
+local eventAfter = {}                               -- [weapon] = seconds from the shot to its event, last time
+
+-- A shot, by an event: whether a shell is to be thrown here all the same, and
+-- how long from now.
+local function unseen(who, track, stats)
+	local last, now = due[who], GameClock.Now()
+	due[who] = nil
+	if not track then return true, eventAfter[stats.name] end
+	local late = last ~= nil and last.track == track
+	if late then
+		local ok, length = pcall(function() return track.Length end)
+		if ok and length > 0 and now - last.at > length + 0.1 then without[track], late = true, false end
+	end
+	if without[track] then return true, eventAfter[stats.name] end
+	due[who] = { track = track, at = now, name = stats.name }
+	-- (Fired again before the last one's event could come: that one's, now.)
+	return late, 0
+end
+
+-- `track`'s event has come: false when that shot's shell is out already.
+local function seen(who, track)
+	local shot = due[who]
+	if without[track] then
+		without[track] = nil
+		return false
+	end
+	if shot and shot.track == track then
+		due[who] = nil
+		if shot.name then eventAfter[shot.name] = math.clamp(GameClock.Now() - shot.at, 0, 1.5) end
+	end
+	return true
+end
+
+-- YOUR SHOT: thrown now (or after its delay) -- unless the event of the
+-- animation played for it (`anim`; nil: none) throws it.
+function Shells.Fired(stats, anim)
 	local cfg = Shells.Of(stats)
 	local side = cfg and cfg.fire
-	if not side or side.marker then return end
-	later(side.delay, function() Shells.Eject(ownGun(), cfg, side.count, ownCarry()) end)
+	if not side then return end
+	local delay = side.delay
+	if side.marker then
+		local tracks = State.vmWeaponTracks
+		if State.isThirdPerson then tracks = State.puppetWeaponTracks end
+		local now, after = unseen("own", anim and tracks and tracks[anim] or nil, stats)
+		if not now then return end
+		delay = after or delay
+	end
+	later(delay, function() Shells.Eject(ownGun(), cfg, side.count, ownCarry()) end)
 end
 
 -- YOUR RELOAD starting.
@@ -497,9 +573,15 @@ function Shells.ReloadFinished(stats)
 	Shells.DropMag(ownGun(), mag, ownCarry())
 end
 
+local function tooFar(model)
+	local cam = workspace.CurrentCamera
+	return cam ~= nil and (model:GetPivot().Position - cam.CFrame.Position).Magnitude > FAR
+end
+
 -- SOMEONE ELSE'S shot or reload ("Fire" / "Reload"), from `model` (their
--- puppet or an NPC's), with no animation event to wait for.
-function Shells.Remote(model, stats, kind)
+-- puppet or an NPC's). `track`: the animation their body plays for it, if any,
+-- whose event throws them if it has one.
+function Shells.Remote(model, stats, kind, track)
 	-- Their mag, as their reload finishes (no event to wait for): still the
 	-- gun they started it with.
 	local mag = kind == "Reload" and Shells.MagOf(stats) or nil
@@ -514,8 +596,15 @@ function Shells.Remote(model, stats, kind)
 	end
 	local cfg = Shells.Of(stats)
 	local side = cfg and (kind == "Reload" and cfg.reload or cfg.fire)
-	if not side or side.marker or not model then return end
-	later(side.delay, function() Shells.Eject(model:FindFirstChild("Holding"), cfg, side.count) end)
+	if not side or not model or tooFar(model) then return end
+	local delay = side.delay
+	if side.marker then
+		if kind ~= "Fire" then return end
+		local now, after = unseen(model, track, stats)
+		if not now then return end
+		delay = after or delay
+	end
+	later(delay, function() Shells.Eject(model:FindFirstChild("Holding"), cfg, side.count) end)
 end
 
 -- A weapon's animations, loaded: its events throw shells. `whose` is
@@ -569,6 +658,8 @@ function Shells.Hook(tracks, stats, whose, model)
 				else
 					gun = model and model:FindFirstChild("Holding")
 				end
+				if FIRE_TRACKS[name] and not seen(whose == "remote" and model or "own", track) then return end
+				if whose == "remote" and model and tooFar(model) then return end
 				Shells.Eject(gun, cfg, side.count, carry)
 			end
 			pcall(function()

@@ -225,6 +225,7 @@ local function testInfo(entry)
 	end
 	info.caseSize = num("shells.size", 0.22)
 	info.caseSpeed = num("shells.speed", 8)
+	info.caseSpin = math.clamp(num("shells.spin", 6), 0, 30)
 	info.caseColor = colorOf(get("shells.color"))
 	if get("muzzleFlash") == "false" or melee or info.thrown then info.flash = false end
 	info.flashColor = colorOf(get("muzzleFlash.color"))

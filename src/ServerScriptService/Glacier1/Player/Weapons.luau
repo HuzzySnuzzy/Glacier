@@ -435,7 +435,7 @@ local function fire(s, charge)
 	local fireAnim = Scope.OnFire(s, fireInterval(s))
 	if fireAnim then Visuals.PlayAnim(fireAnim, 0.02, nil, false) end
 	Sounds.Push("weapon", "Fire")
-	Shells.Fired(s)   -- a spent shell, unless the Fire animation's event throws it
+	Shells.Fired(s, fireAnim)   -- a spent shell, unless that animation's event throws it
 	-- A kick in the hands on a controller, harder for a harder-hitting gun.
 	local kick = math.clamp((tonumber(s.damage) or 30) / 100, 0.15, 0.7)
 	Gamepad.Rumble(kick, 0.06, false)

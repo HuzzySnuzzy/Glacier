@@ -90,8 +90,12 @@ game = { GetService = function(_, n)
 	return { WaitForChild = function() return { WaitForChild = function(_, k) return k end } end }
 end }
 script = { Parent = { WaitForChild = function(_, k) return k end } }
+Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)
+V.__unm = function(a) return a * -1 end
+local Axis = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/ModelAxis.luau"))()
 local function load_()
-	require = function() return { glow = 5 } end
+	-- (GlacierModules/ModelAxis: which way the barrel points.)
+	require = function(k) return k == "ModelAxis" and Axis or { glow = 5 } end
 	return assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/BarrelGlow.luau"))()
 end
 local Glow = load_()

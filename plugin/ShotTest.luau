@@ -300,7 +300,7 @@ end
 
 -- info: gun (Model), ballistic, bulletSpeed, bulletDrop, bulletModel,
 -- bulletSize, bulletColor, casesOnFire, caseModel, caseSize, caseColor,
--- caseSpeed, flash (false: none), flashColor.
+-- caseSpeed, caseSpin, flash (false: none), flashColor.
 -- opts: passes (indexes into PASSES, all by default), slow (0..1),
 -- status(text), onDone().
 function ShotTest.Run(info, opts)
@@ -498,11 +498,10 @@ function ShotTest.Run(info, opts)
 		local rng = Random.new()
 		local c = { look = look, half = half, offset = offset, still = 0, done = false }
 		c.pos = port
-		c.rot = (CFrame.lookAt(port, port + out) * CFrame.Angles(0, math.rad(90), 0) * fix).Rotation
-		local speed = (info.caseSpeed or 8) * (0.85 + rng:NextNumber() * 0.3) * (i > 1 and 0.6 or 1)
-		c.vel = out * speed + Vector3.new(0, 3 + rng:NextNumber() * 2, 0)
-			+ Vector3.new(rng:NextNumber() - 0.5, rng:NextNumber() - 0.5, rng:NextNumber() - 0.5) * 2
-		c.spin = Vector3.new(rng:NextNumber(-10, 10), rng:NextNumber(-10, 10), rng:NextNumber(-10, 10))
+		-- (The gun is held with its barrel down +X.)
+		local turn
+		turn, c.vel, c.spin = Axis.Throw(out, Vector3.xAxis, info.caseSpeed or 8, info.caseSpin or 6, i, function() return rng:NextNumber() end)
+		c.rot = turn * fix
 		c.long = (Axis.Long(info.caseModel or look))
 		place(look, CFrame.new(c.pos) * c.rot * offset)
 		table.insert(shot.cases, c)

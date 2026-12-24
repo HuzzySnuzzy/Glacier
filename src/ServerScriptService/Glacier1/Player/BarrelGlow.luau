@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Images = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FlareImages"))
+local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 
 local Glow = {}
 
@@ -78,30 +79,6 @@ end
 
 local AXES = { "X", "Y", "Z" }
 
--- Which way the barrel points: the muzzle's own way if that is away from the
--- gun, or whichever way of its part's is most.
-local function forward(att, parts)
-	local mid, weight = Vector3.zero, 0
-	for _, p in ipairs(parts) do
-		local w = p.Size.Magnitude
-		mid, weight = mid + p.Position * w, weight + w
-	end
-	local out = weight > 0 and att.WorldPosition - mid * (1 / weight) or Vector3.zero
-	if out.Magnitude < 0.05 then return att.WorldCFrame.LookVector end
-	out = out.Unit
-	local best, most = nil, -1
-	for _, cf in ipairs({ att.WorldCFrame, att.Parent.CFrame }) do
-		for i, way in ipairs({ cf.LookVector, cf.RightVector, cf.UpVector }) do
-			for sign = 1, -1, -2 do
-				local dot = out:Dot(way * sign)
-				if best == nil and i == 1 and sign == 1 and dot > 0.6 then return way end
-				if dot > most then best, most = way * sign, dot end
-			end
-		end
-	end
-	return best
-end
-
 -- The pieces to glow, nearest the muzzle first, and the studs they do:
 --   { part, axis, sign = the muzzle's way along it, from, long = studs from
 --     the muzzle to its near end, and its length; thick }
@@ -113,7 +90,7 @@ function Glow.Pieces(gun, att, names)
 	end
 	local list, length = {}, 0
 	if #parts == 0 then return list, 1, nil end
-	local way, muzzle = forward(att, parts), att.WorldPosition
+	local way, muzzle = ModelAxis.Barrel(att, parts), att.WorldPosition
 	local back = 0
 	for _, p in ipairs(parts) do
 		local cf = p.CFrame

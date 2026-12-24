@@ -488,11 +488,12 @@ so they cost the server and the network nothing.
 
 ```lua
 shells = {
-	fire = { marker = "Eject" },              -- each shot, when the Fire (or ScopeFire) animation reaches "Eject"
+	fire = { marker = "Eject" },              -- each shot, when the Fire (FireAim, ScopeFire) animation reaches "Eject"
 	reload = { marker = "Dump", count = 6 },  -- a revolver: six, when the Reload animation reaches "Dump"
 	model = "RifleCasing",                    -- a Model or part at the ReplicatedStorage root; sv_shell_model's when left out; false: a brass cylinder
 	color = Color3.fromRGB(205, 165, 75), size = 0.22,
 	speed = 8,        -- studs/s they leave at
+	spin = 6,         -- turns a second, end over end (0: none)
 	life = 20,        -- seconds they lie there
 	fade = 1.5,       -- the last of those spent fading out
 	sound = "shell_drop",  -- a tink as one first lands: a sound key or an asset id; left out, sv_shell_sound's; false: none
@@ -509,14 +510,26 @@ shells = {
   - **`delay`**: seconds after, used when there's no marker.
 - **Either, both, or neither.**
 
+**Every shot throws its shell**, whether or not an animation is there to do
+it. Aimed down the sights with no `FireAim`, no fire animation plays, so there
+is no event: the shell comes out all the same, as long after the shot as the
+event last came. The same goes for an animation that turns out not to have the
+event.
+
 **Where they come from:** an Attachment named `ShellEject` on the weapon's
 model. They fly along its yellow arrow (its Axis), a little up, plus the
 shooter's own speed. Without one, they come out of the gun's right side.
 
+**How they leave:** lying along the barrel (the gun's `MuzzleAttachment` says
+which way that is), neck forward, and flung out end over end at `spin` turns a
+second. The model's longest side is its length. If the neck comes out at the
+back, give the model the attribute `ForwardAxis` (`"X"`, `"-X"`, `"Y"`,
+`"-Y"`, `"Z"` or `"-Z"`): the way its neck points.
+
 **Whose gun:**
 - **In first person:** the viewmodel's gun.
 - **In third person, and for everyone else:** the gun in the body's hands.
-  If the event is only in the viewmodel's animation, the body throws none.
+  Other people's are not thrown past 120 studs, where nobody would see them.
 
 They don't hit anyone's body, a dropped weapon, a ragdoll or each other
 (`GlacierShells`), and your movement, camera, crosshair and aim assist
@@ -551,8 +564,8 @@ off.
   animations are listed to pick from, or type a name. A count and a delay
   sit alongside.
 - **Look:** use the selected model (copied into the pack's Assets) or the
-  brass cylinder, plus colour (a colour picker), size, speed and how long
-  they lie.
+  brass cylinder, plus colour (a colour picker), size, speed, spin and how
+  long they lie.
 - **Landing sound:** type a sound key or an id (a bare number gets
   `rbxassetid://`); blank is the game's (`shell_drop`). **None** keeps them
   silent.

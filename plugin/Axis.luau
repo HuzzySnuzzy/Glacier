@@ -85,4 +85,57 @@ function Axis.SetPrimary(model, part)
 	part.PivotOffset = part.CFrame:ToObjectSpace(pivot)
 end
 
+-- WHICH WAY A GUN'S BARREL POINTS, in the world: its muzzle's
+-- (MuzzleAttachment) own way if that is away from the gun, or whichever way of
+-- its part's is most. `parts`: the gun's.
+function Axis.Barrel(att, parts)
+	local mid, weight = Vector3.zero, 0
+	for _, p in ipairs(parts) do
+		local w = p.Size.Magnitude
+		mid, weight = mid + p.Position * w, weight + w
+	end
+	local out = weight > 0 and att.WorldPosition - mid * (1 / weight) or Vector3.zero
+	if out.Magnitude < 0.05 then return att.WorldCFrame.LookVector end
+	out = out.Unit
+	local best, most = nil, -1
+	for _, cf in ipairs({ att.WorldCFrame, att.Parent.CFrame }) do
+		for i, way in ipairs({ cf.LookVector, cf.RightVector, cf.UpVector }) do
+			for sign = 1, -1, -2 do
+				local dot = out:Dot(way * sign)
+				if best == nil and i == 1 and sign == 1 and dot > 0.6 then return way end
+				if dot > most then best, most = way * sign, dot end
+			end
+		end
+	end
+	return best
+end
+
+-- A SPENT CASE leaving a gun, as a real one does: lying along the barrel, its
+-- neck forward and just begun to swing out, flung out end over end.
+--   out      the way out of the port (ShellEject's arrow)
+--   barrel   the barrel's; nil: out is to its right
+--   speed    studs/s, and `spin` turns a second, a little more or less each time
+--   i        which of a handful: the first goes furthest
+--   random   a function: 0 to 1
+-- Returns how it is turned (a CFrame, the case's length along its X), its
+-- velocity, and how it turns (radians/s about the world's axes).
+function Axis.Throw(out, barrel, speed, spin, i, random)
+	out = out.Unit
+	if not barrel or barrel.Magnitude < 1e-3 then barrel = Vector3.yAxis:Cross(out) end
+	if barrel.Magnitude < 0.2 then barrel = -Vector3.zAxis end
+	barrel = barrel.Unit
+	local side = out - barrel * out:Dot(barrel)
+	if side.Magnitude < 0.2 then side = barrel:Cross(math.abs(barrel.Y) < 0.9 and Vector3.yAxis or Vector3.xAxis) end
+	side = side.Unit
+	-- Turning about this takes the neck out, away from the gun.
+	local about = barrel:Cross(side)
+	local turn = CFrame.fromAxisAngle(about, math.rad(10 + random() * 20))
+		* CFrame.fromMatrix(Vector3.zero, barrel, side:Cross(barrel), side)
+	local handful = (i or 1) > 1
+	local velocity = out * (speed * (0.85 + random() * 0.3) * (handful and 0.6 or 1)) + Vector3.new(0, 3 + random() * 2, 0)
+		+ Vector3.new(random() - 0.5, random() - 0.5, random() - 0.5) * 2
+	local w = spin * 2 * math.pi * (0.75 + random() * 0.5) * (handful and 0.5 or 1)
+	return turn, velocity, (about + (barrel * (random() - 0.5) + side * (random() - 0.5)) * 0.8) * w
+end
+
 return Axis

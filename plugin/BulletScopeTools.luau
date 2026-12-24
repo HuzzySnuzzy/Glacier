@@ -1006,7 +1006,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			ctx.rebuild()
 		end)
 	end
-	if fireSide then sideRows("fire", fireSide, { "Fire", "ScopeFire" }) end
+	if fireSide then sideRows("fire", fireSide, { "Fire", "FireAim", "ScopeFire" }) end
 	if reloadSide then sideRows("reload", reloadSide, { "Reload" }) end
 
 	local noShells = (not blockReason and mode == "none")
@@ -1071,6 +1071,7 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			lockNew(sec, brassBefore, ("it throws its own case model (%s), which keeps its own size and colours."):format(shellModel), ctx)
 		end
 		numberRow(sec, text, "shells.speed", "8", "studs/s they leave at", deps, ctx)
+		numberRow(sec, text, "shells.spin", "6", "turns a second, end over end (0: none)", deps, ctx)
 		numberRow(sec, text, "shells.life", "20", "seconds they lie there", deps, ctx)
 		numberRow(sec, text, "shells.fade", "1.5", "seconds of that spent fading out", deps, ctx)
 		-- The tink as one lands: a sound key (shell_drop: seven at random) or

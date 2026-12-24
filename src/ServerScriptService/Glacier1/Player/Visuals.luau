@@ -1433,10 +1433,12 @@ end
 -- One-shots from AnimationSync. These interrupt, then hand back to state.
 function Visuals.PlayRemoteOneShot(puppet, name, weaponName)
 	if not (puppet and name) then return end
-	-- Their shells, now, if the weapon throws them with no animation event.
-	if name == "Fire" or name == "Reload" then Shells.Remote(puppet, statsFor(weaponName), name) end
-
 	local entry = remoteSetFor(puppet, weaponName)
+	-- Their shells, now, unless an event of their body's animation throws them.
+	if name == "Fire" or name == "Reload" then
+		local track = entry and entry.weaponTracks[name]
+		Shells.Remote(puppet, statsFor(weaponName), name, trackAlive(track) and track or nil)
+	end
 	if not entry then return end
 
 	-- A looped BASE pose (the jump) is a state, which PuppetSync already
