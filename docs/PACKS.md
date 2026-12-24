@@ -235,7 +235,8 @@ From empty it plays `ReloadEmpty` (animation and sound) if the weapon has
 one, else `Reload`. A shell-by-shell reload plays `ReloadStart`, then
 `ReloadShell` for each round, then `ReloadEnd` (animations and sounds; any
 missing are skipped, and with no `ReloadShell` animation, `Reload` plays for
-each round). Pulling the trigger with a round in stops it; so does a swap.
+each round). Each round, the last too, has its `shellTime`: make that as long
+as the `ReloadShell` animation, or the next one cuts it short. Pulling the trigger with a round in stops it; so does a swap.
 The server loads the rounds in step and stops with you. Dev Tools' **Stats**
 has all of these: the burst rows show once `fireMode` is `"burst"`, the
 shell timings once `reloadStyle` is `"shell"`.

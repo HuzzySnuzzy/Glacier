@@ -560,7 +560,9 @@ local function endShellReload(s, stopped)
 end
 
 -- One round in each shellTime; a pull of the trigger with a round in
--- stops it.
+-- stops it. THE LAST ONE HAS ITS TIME TOO: it is over the next time round, not
+-- as that round goes in -- ReloadEnd played on the same frame wiped out the
+-- last ReloadShell, and with one round to load that was all of them.
 local function stepShellReload(s, pressed)
 	local sr = State.shellReload
 	if not sr then return end
@@ -571,6 +573,10 @@ local function stepShellReload(s, pressed)
 	local guard = 0
 	while State.shellReload == sr and State.gameTime >= sr.nextAt and guard < 32 do
 		guard += 1
+		if (State.currentAmmo or 0) >= (State.reloadCap or s.magSize or 0) then
+			endShellReload(s, false)
+			return
+		end
 		local item = Inventory.Active(State)
 		local take = takeReserve(item, 1)
 		if take <= 0 then
@@ -584,10 +590,6 @@ local function stepShellReload(s, pressed)
 		local pace = Reload.SpeedOf(Players.LocalPlayer)
 		pace = Visuals.PlayAnim(hasAnim(s, "ReloadShell") and "ReloadShell" or "Reload", 0.03, pace ~= 1 and pace or nil)
 		Sounds.Push("weapon", "ReloadShell", pace)
-		if State.currentAmmo >= (State.reloadCap or s.magSize or 0) then
-			endShellReload(s, false)
-			return
-		end
 		sr.nextAt += sr.each
 	end
 end
@@ -1104,7 +1106,7 @@ function Weapons.OnEquipped(s)
 	-- would otherwise finish it and fill the magazine anyway) and on the body.
 	if State.isReloading and State.reloadingWeapon then
 		if ReloadWeapon then ReloadWeapon:FireServer(State.reloadingWeapon, State.reloadingSlot, "cancel") end
-		for _, name in ipairs({ "Reload", "ReloadEmpty", "ReloadStart", "ReloadLoop" }) do
+		for _, name in ipairs({ "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd" }) do
 			pcall(Visuals.StopAnim, name, 0.1)
 		end
 	end

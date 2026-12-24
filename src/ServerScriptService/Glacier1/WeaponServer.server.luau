@@ -1910,8 +1910,7 @@ local function startShell(p, session, s, weaponName, slot, cap)
 			if not item or (wanted and active and active ~= wanted) then break end
 			if (item.ammo or 0) >= sr.cap or not loadOne(p, weaponName, slot) then break end
 			sr.loaded += 1
-			if (item.ammo or 0) >= sr.cap then break end
-			GameClock.Wait(each)
+			GameClock.Wait(each)   -- (the last one's time too, as the client has it)
 		end
 		endShell(p, session, sr)
 	end)
