@@ -9,6 +9,7 @@
 -- Setup:
 --   local Bullets = require(script.Bullets)
 --   Bullets.onRecoilSync = Weapons.ApplyRecoilSync   -- before Init
+--   Bullets.onShot = function(body)                  -- somebody else fired
 --   Bullets.Init()
 
 local Players           = game:GetService("Players")
@@ -50,6 +51,7 @@ local Bullets = {}
 -- Set by Player to Weapons.ApplyRecoilSync. A require would be circular:
 -- Weapons already requires Bullets.
 Bullets.onRecoilSync = nil
+Bullets.onShot = nil
 
 local fxFolder
 local fadeConn
@@ -352,6 +354,11 @@ end
 
 local MELEE_IMPACT = { impact = { particles = 5, size = 0.8, holeSize = 0.14 } }
 
+-- Somebody else fired: their body (Player/Minimap marks where).
+local function heard(body)
+	if body and type(Bullets.onShot) == "function" then pcall(Bullets.onShot, body) end
+end
+
 local function onBulletFX(packet)
 	if type(packet) ~= "table" then return end
 
@@ -394,6 +401,7 @@ local function onBulletFX(packet)
 			if model and (tonumber(packet.pellet) or 1) <= 1 then
 				Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon)
 				MuzzleFlash.Remote(model, statsFor(packet.weapon))
+				heard(model)
 			end
 		end
 		Ballistics.OnPacket(packet, muzzle)
@@ -408,6 +416,7 @@ local function onBulletFX(packet)
 		if model then
 			Visuals.PlayRemoteOneShot(model, "Fire", packet.weapon)
 			MuzzleFlash.Remote(model, stats)
+			heard(model)
 		end
 		local from = (model and muzzleOf(model)) or packet.origin
 		drawPellets(packet, from, stats)
@@ -442,6 +451,7 @@ local function onBulletFX(packet)
 	if puppet then
 		Visuals.PlayRemoteOneShot(puppet, "Fire", packet.weapon)
 		MuzzleFlash.Remote(puppet, stats)
+		heard(puppet)
 	end
 
 	local from = remoteMuzzle(packet.shooter)

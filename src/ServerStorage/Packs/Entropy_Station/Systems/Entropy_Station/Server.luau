@@ -2470,6 +2470,8 @@ function Server.Start(ctx)
 
 	-- Names over heads are this pack's own cards, with the level on them.
 	Config.Set("sv_names", "off")
+	-- No minimap: its worlds are built from pieces all round you, all the time.
+	Config.Set("sv_minimap", "off")
 
 	-- EVERY WORLD HAS A HOST: in a public server too, the first player in
 	-- hosts when no admin is here. The world saved is theirs, and the host

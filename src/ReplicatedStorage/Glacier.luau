@@ -721,6 +721,25 @@ function Glacier.OpenPacks(mode)
 	return true
 end
 
+-- ON THE MINIMAP (client): a letter on a plate at `at`, held at its edge when it
+-- is off it -- an objective, a dropped bomb. `name` is yours to pick: the same
+-- one again moves it, MinimapMark(name) takes it off. Drawn by Player/Minimap;
+-- a mode turns the whole map off with sv_minimap.
+Glacier.MinimapMarks = {}
+function Glacier.MinimapMark(name, at, colour, letter)
+	if not IS_CLIENT then error("[Glacier] MinimapMark is client-only.", 2) end
+	if typeof(at) ~= "Vector3" then
+		Glacier.MinimapMarks[name] = nil
+		return
+	end
+	local m = Glacier.MinimapMarks[name]
+	if not m then
+		m = {}
+		Glacier.MinimapMarks[name] = m
+	end
+	m.at, m.colour, m.letter = at, colour or Color3.new(1, 1, 1), letter and tostring(letter) or ""
+end
+
 -- DOWNED (server): a player on their back, legs out, crawling at
 -- mv_downedSpeed with their gun -- no standing, jumping or sprinting -- until
 -- it is turned off or they respawn. A game mode's last stand: reviving

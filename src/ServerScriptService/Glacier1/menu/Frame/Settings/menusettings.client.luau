@@ -613,7 +613,7 @@ for _, cvar in ipairs({
 	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
-	"cl_hud", "cl_hotbar", "cl_scoreboard", "cl_names", "cl_lowhealth", "cl_chat", "cl_chat_size",
+	"cl_hud", "cl_hotbar", "cl_scoreboard", "cl_minimap", "cl_names", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
 	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
@@ -1625,6 +1625,10 @@ toggle("cl_hud", "Health and ammo", "Health and armour bottom left; what you hol
 toggle("cl_hotbar", "Hotbar", "Every slot along the bottom: its key, what is in it, its ammo.")
 toggle("cl_hotbar_fade", "Hotbar only when you switch", "It comes up as you change weapon and goes again. Off keeps it on screen.", { keywords = "slots hide" })
 toggle("cl_scoreboard", "Leaderboard in the corner", "Hold Tab for the full scoreboard. On also keeps a small one top right.", { keywords = "scores" })
+toggle("cl_minimap", "Minimap", "The map from above, top left, without the roofs and floors over your head. Your side is on it; an enemy shows for a moment where they fire. A game mode may have none.", { keywords = "radar map" })
+toggle("cl_minimap_rotate", "Minimap turns with you", "Up on it is the way you look. Off keeps north up.", { keywords = "radar map rotate north" })
+slider("cl_minimap_size", "Minimap size", "How big it is on screen.", 100, 400, 10, int, { keywords = "radar map" })
+slider("cl_minimap_range", "Minimap zoom", "How many studs across it shows: fewer is closer.", 60, 400, 10, int, { keywords = "radar map range" })
 toggle("cl_hurtinfo", "What hurt you", "How much damage you took and from what, briefly under your health.", { keywords = "damage" })
 slider("cl_lowhealth", "Hurt on screen", "The edges flash red when you are hit; low on health they pulse with your heartbeat, the colour drains and sounds go muffled. 0 is off.", 0, 2, 0.1, times, { keywords = "damage blood vignette heartbeat health" })
 slider("cl_lowhealth_at", "Low health below", "The share of your health the heartbeat starts below.", 0.1, 0.8, 0.05, pct, { keywords = "damage vignette heartbeat" })

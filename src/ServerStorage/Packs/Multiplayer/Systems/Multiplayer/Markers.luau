@@ -5,6 +5,8 @@
 -- letter, what to do with it, how far it is, how far it has been taken.
 -- It thins out as you look straight at it, so you can shoot past it.
 --
+-- The same letters on the minimap (Glacier.MinimapMark).
+--
 -- On the ground: a line round each zone, in the colour of whoever has it.
 -- And the planted bomb, blinking and beeping faster as it runs out.
 --
@@ -205,6 +207,7 @@ end
 
 function Markers:Hide()
 	if self.gui.Enabled then self.gui.Enabled = false end
+	for name in pairs(self.signs) do self.G.MinimapMark("Mp" .. name) end
 	for name, l in pairs(self.lines) do
 		l.model:Destroy()
 		self.lines[name] = nil
@@ -233,6 +236,7 @@ function Markers:Step(state, dt)
 			s.seen = true
 			local x, y, held = place(cam, r.at + Vector3.new(0, 7, 0))
 			s.root.Position = UDim2.fromOffset(x, y)
+			self.G.MinimapMark("Mp" .. entry.Name, r.at, r.colour, r.letter)
 			s.word.Text = r.word
 			s.letter.Text = tostring(r.letter or "")
 			s.far.Text = ("%dm"):format(math.floor((eye - r.at).Magnitude * METRES + 0.5))
@@ -255,8 +259,11 @@ function Markers:Step(state, dt)
 			end
 		end
 	end
-	for _, s in pairs(self.signs) do
-		if s.root.Visible ~= s.seen then s.root.Visible = s.seen end
+	for name, s in pairs(self.signs) do
+		if s.root.Visible ~= s.seen then
+			s.root.Visible = s.seen
+			if not s.seen then self.G.MinimapMark("Mp" .. name) end
+		end
 	end
 	for name, l in pairs(self.lines) do
 		if not l.seen then

@@ -611,6 +611,20 @@ uses too. A gun's module can say which round it shows: `hudRound = "shell"`
 (pistol, rifle, shell, big, rocket, rod, knife).
 `tools/art/hud_examples.py` draws the HUD as its code lays it out.
 
+**The minimap**, top left (`cl_minimap`; `Player/Minimap`): the map's own
+parts seen straight down by an orthographic camera, turning with your view
+(`cl_minimap_rotate 0` keeps north up). What starts over your head is left
+out -- roofs, ceilings, the floor upstairs -- and comes in as you go up. The
+higher a thing stands the lighter it is. You are the yellow arrow; your side
+is blue, held at the edge when it is off the map, orange when down; an enemy
+is a red spot for two seconds where they fired; objectives have their
+letters. Dead, it follows a team mate you watch, never whoever got you.
+`cl_minimap_size` (px) and `cl_minimap_range` (studs across) are in Settings >
+HUD. A mode sets `sv_minimap` to `all`, `friends` (no enemies) or `off`
+(Entropy Station has none) and marks things with `Glacier.MinimapMark`. Tag a
+part or model `NoMinimap` to leave it out. Terrain is not drawn: a
+ViewportFrame can't show it.
+
 ## Movers, doors and triggers
 
 Tag a part or model `Mover` and it moves on a path -- there and back, on

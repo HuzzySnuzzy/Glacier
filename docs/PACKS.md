@@ -860,6 +860,13 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 - **`Glacier.AddMenuButton(text, onClick, order)`** (client): a button in
   the main menu under Options, for your pack's own page; `Glacier.MenuOpen()`
   to close the page with the menu. Entropy Station's station page uses it.
+- **`Glacier.MinimapMark(name, at, colour, letter)`** (client): a letter on
+  the minimap at a point in the world, held at its edge when it is further
+  off; the same name again moves it, `MinimapMark(name)` alone takes it off.
+  Multiplayer's flags, sites and bomb are on it so. `sv_minimap` is your
+  mode's say in the minimap itself: `all`, `friends` or `off`. A HUD of your
+  own at the top left keeps clear of it by the player's `GlacierMinimap`
+  attribute: how many px down it ends (none: there is none).
 - **`Glacier.CoverMenu(owner, on)`** (client): your own screen IN PLACE of
   the main menu. The menu keeps the input (the mouse is free and the game
   keys are off) but shows nothing of itself, and F1 leaves it alone.

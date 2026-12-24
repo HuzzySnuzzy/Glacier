@@ -925,6 +925,13 @@ Define("cl_names", true, FCVAR.CLIENT)
 Define("sv_names", "all", FCVAR.REPLICATED)      -- "all", "friends" (your own side alone) or "off"
 Define("sv_names_near", 30, FCVAR.REPLICATED)    -- studs: an enemy this close is named without aiming at them; 0: never
 Define("sv_names_range", 300, FCVAR.REPLICATED)  -- studs: past this, not under your crosshair either
+-- THE MINIMAP (Player/Minimap), top left: the map from above, without what is
+-- over your head.
+Define("cl_minimap", true, FCVAR.CLIENT)
+Define("cl_minimap_rotate", true, FCVAR.CLIENT)  -- turns with your view; 0: north stays up
+Define("cl_minimap_size", 200, FCVAR.CLIENT)     -- px across, 100..400 (a phone: 0.6 of it)
+Define("cl_minimap_range", 140, FCVAR.CLIENT)    -- studs across it, 40..600
+Define("sv_minimap", "all", FCVAR.REPLICATED)    -- "all", "friends" (no enemies' shots) or "off"
 
 --=====================================================================
 -- SOUND

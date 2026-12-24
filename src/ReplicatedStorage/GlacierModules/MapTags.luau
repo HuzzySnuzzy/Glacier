@@ -51,6 +51,13 @@ return {
 		classes = { "BasePart" },
 	},
 	{
+		name = "NoMinimap",
+		label = "Not on the minimap",
+		help = "This, and everything in it, is left off the minimap: clutter that hides the way through, a secret. (What is over a player's head is left off by itself, and so is anything invisible or tiny.)",
+		system = "Minimap",
+		classes = { "BasePart", "Model", "Folder" },
+	},
+	{
 		name = "MenuCamera",
 		label = "Menu camera",
 		help = "What the main menu's camera circles before you have spawned (the join screen): it goes slowly round this part, the game blurred behind the menu. Make it invisible and not solid; it is hidden in play. Once you are alive the camera circles you instead.",

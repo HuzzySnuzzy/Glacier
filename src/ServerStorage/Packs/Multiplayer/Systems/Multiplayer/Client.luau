@@ -500,11 +500,14 @@ function Client.Start(ctx)
 			feed.Position = UDim2.fromOffset(14, 208)
 		else
 			score.AnchorPoint, score.Position = Vector2.new(0, 1), UDim2.new(0, 20, 1, -HUD_CLEAR)
-			feed.Position = UDim2.fromOffset(20, 66)
+			-- (Under the minimap, when there is one: Player/Minimap says how far down it goes.)
+			local map = tonumber(plr:GetAttribute("GlacierMinimap"))
+			feed.Position = UDim2.fromOffset(20, map and map + 10 or 66)
 		end
 	end
 	relayout()
 	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
+	plr:GetAttributeChangedSignal("GlacierMinimap"):Connect(relayout)
 
 	-- ---- a match, or none -------------------------------------------------
 	local function look()

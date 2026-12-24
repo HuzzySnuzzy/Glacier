@@ -68,6 +68,7 @@ local BarrelHeat = require(script.BarrelHeat)
 local MuzzleFlash = require(script.MuzzleFlash)
 local Outlines = require(script.Outlines)
 local NameTags = require(script.NameTags)
+local Minimap = require(script.Minimap)
 local Explosions = require(script.Explosions)
 local RoundView = require(script.RoundView)
 local InView = require(script.InView)
@@ -107,6 +108,7 @@ GunLevels.Init()
 MyCareer.Init()
 require(script.FrontMenu).Init()   -- the main menu, and the class editor over it
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
+Bullets.onShot           = Minimap.Shot
 Visuals.onWeaponEquipped = Weapons.OnEquipped
 Bullets.Init()
 task.spawn(PropFX.Init)   -- waits for its remote; nothing else should
@@ -536,6 +538,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Outlines.Update(deltaTime)
 	-- Names over heads (Player/NameTags).
 	NameTags.Update(deltaTime)
+	-- The map from above (Player/Minimap).
+	Minimap.Update()
 	-- Old blast marks fading (Player/Explosions).
 	Explosions.Update()
 	-- A fired rocket gone from its launcher until the reload (Player/RoundView).
