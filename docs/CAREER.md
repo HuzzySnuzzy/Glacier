@@ -83,6 +83,7 @@ still be picked up, bought off a wall or given by a mode without that.
 |---|---|
 | Glock | 500 |
 | AK-47 | 1,500 |
+| MP40 | 1,500 |
 | M-14 | 2,000 |
 | Flintlock | 2,500 |
 | Negev | 3,500 |

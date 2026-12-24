@@ -100,6 +100,7 @@ gun("M-14", { slot = "primary", range = 800, damage = 52, magSize = 10, maxReser
 gun("M1897_Trench_Gun", { slot = "primary", range = 120, damage = 15, pellets = 8, reloadStyle = "shell", shellTime = 0.5, magSize = 7, maxReserve = 28 })
 gun("M1911", { slot = "secondary", range = 400, damage = 40, magSize = 8, maxReserve = 40 })
 gun("M4A1", { slot = "primary", range = 500, damage = 33, fireRate = 666, magSize = 30, maxReserve = 120 })
+gun("mp40", { slot = "primary", range = 250, damage = 34, fireRate = 550, magSize = 32, maxReserve = 128, reloadTime = 2, ammoType = "smg" })
 gun("negev", { slot = "primary", range = 500, damage = 30, magSize = 150, maxReserve = 300 })
 gun("Railgun", { slot = "primary", range = 100000, damage = 550, fireMode = "charge", charge = { time = 1.2, minimum = 0.6 }, penetration = 25, reloadTime = 2, magSize = 1, maxReserve = 6 })
 gun("RPG-7", { slot = "primary", range = 1000, damage = 30, magSize = 1, maxReserve = 3,
@@ -228,6 +229,13 @@ local ak = upgraded("ak47")
 local akNow = Balance["Glacier1_Base_Pack/ak47"]
 check(ak.damage == akNow.damage * 2 and ak.maxReserve == akNow.maxReserve * 2,
 	"an upgraded AK: twice Zombies' damage and reserve")
+-- The MP40, on round 1 (150 health): a headshot (an SMG's 3 times), or three.
+local mp = ItemRegistry.Stats("mp40")
+check(mp.damage * 3 >= 150 and math.ceil(150 / mp.damage) == 3, "the MP40: one to the head or three to the body on round 1")
+local second = function(s) return s.damage * s.fireRate / 60 end
+check(math.abs(second(mp) / (akNow.damage * 600 / 60) - 1) < 0.05, "and what the AK does a second to the body")
+local mp2 = upgraded("mp40")
+check(mp2.damage == 110 and mp2.magSize == 48 and mp2.maxReserve == 384 and math.abs(mp2.reloadTime - 1.7) < 1e-6, "upgraded: twice as hard, 48 rounds, quicker to load")
 check(math.abs(upgraded("M1897_Trench_Gun").shellTime - 0.425) < 1e-6, "an upgraded Trench Gun loads each shell faster")
 -- What Loot does not give a special still comes from its gun's Zombies numbers.
 ItemRegistry.Derive("M-14", "Test_Special", { set = { special = true, damage = 999 } })
@@ -266,11 +274,14 @@ local function hits(class, at)
 	local t = math.max(0, math.min(1, (at - s.falloffStart) / (s.falloffEnd - s.falloffStart)))
 	return math.ceil(100 / (s.damage * (s.pellets or 1) * (1 + (s.falloffMin - 1) * t)) - 1e-9)
 end
-for class, want in pairs({ ak47 = { 3, 145, 4 }, M4A1 = { 3, 98, 4 }, ["M-14"] = { 2, 170, 3 }, negev = { 4, 160, 4 }, M1897_Trench_Gun = { 1, 25, 2 },
+for class, want in pairs({ ak47 = { 3, 145, 4 }, M4A1 = { 3, 98, 4 }, ["M-14"] = { 2, 170, 3 }, mp40 = { 3, 80, 5 }, negev = { 4, 160, 4 }, M1897_Trench_Gun = { 1, 25, 2 },
 	M1911 = { 3, 65, 5 }, USP = { 3, 45, 4 }, glock = { 4, 65, 5 } }) do
 	check(hits(class, 5) == want[1] and hits(class, want[2]) == want[1] and hits(class, 400) == want[3],
 		("%s: %d, %d and %d hits"):format(class, hits(class, 5), hits(class, want[2]), hits(class, 400)))
 end
+check(hits("mp40", 90) == 4 and hits("mp40", 105) == 4 and hits("mp40", 115) == 5, "the MP40 takes four from 80 or so to 105")
+local smg = ItemRegistry.Stats("mp40")
+check(smg.damage * (1 + smg.limbDamage.Head) >= 100 and smg.maxPlayerSpeed > ItemRegistry.Stats("M4A1").maxPlayerSpeed, "a head and a body kill, and it is quicker on its feet than a rifle")
 check(ItemRegistry.Stats("ak47").limbDamage.Head == 1.4 and ItemRegistry.Stats("Bayonet").meleeDamage == 150, "headshots of 1.4, and a knife that kills")
 WeaponBalance.Clear("Multiplayer")
 check(ItemRegistry.Stats("ak47").damage == 36, "and off again")

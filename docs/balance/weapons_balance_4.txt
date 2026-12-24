@@ -1,0 +1,20 @@
+--[==[
+GLACIER WEAPON BALANCE 4
+The new MP40. Paste over ServerStorage.GlacierWeaponBalance (Dev Tools >
+Weapons > Balance, "Weapon modules (every mode)"), Check, then Apply. Anything
+not listed stays as it is. Zombies and Multiplayer have their own numbers for
+it in their Balance modules (with Rojo, there is no need to paste those).
+
+What changed and why (health 100):
+- It had the New Weapon tool's starting numbers for any SMG: 800 a minute and
+  30 rounds. The real one fired 500 to 550 a minute from 32.
+- Slower, so each round does more: 34. Three hits kill inside 60 studs or so,
+  where the free M4A1 takes four; four out to 160, where the M4A1 leads.
+- Its reload animation is 2 seconds long: 2.4 played it slowed down.
+- A little faster on its feet than a rifle. A helmet stops its headshot, as
+  it does the M4A1's and the pistols'.
+- Price: 1,500, an SMG's and the AK's, as it was.
+
+Glacier1_Base_Pack/mp40: damage=34 fireRate=550 magSize=32 maxReserve=128 reloadTime=2 piercesHelmet=false maxPlayerSpeed=21
+]==]
+return nil

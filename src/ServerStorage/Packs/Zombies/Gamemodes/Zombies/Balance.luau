@@ -12,6 +12,8 @@
 --     falling off by round 3 -- buy something;
 --   the wall rifles (M-14, AK, M4A1): 1 headshot, 2-4 to the body on round
 --     1, still worth having on 10 (6-9 headshots);
+--   the MP40: 3 to the body on round 1 or 1 to the head, as much a second to
+--     the body as the AK and less to the head (an SMG's is 3 times, not 4);
 --   the crate's (Negev, Flintlock, Hellock, Railgun): carry you, and go
 --     through a line of them (collateral, with the penetration to pay for
 --     it: 2.5 a body, sv_penetration_body, or it stops short);
@@ -33,6 +35,7 @@ return {
 	["Glacier1_Base_Pack/M1897_Trench_Gun"] = { damage = 50, maxReserve = 56, penetration = 5, collateral = 2 },
 	["Glacier1_Base_Pack/M1911"] = { damage = 30, maxReserve = 80 },
 	["Glacier1_Base_Pack/M4A1"] = { damage = 42, maxReserve = 270 },
+	["Glacier1_Base_Pack/mp40"] = { damage = 55, fireRate = 550, magSize = 32, maxReserve = 192 },
 	["Glacier1_Base_Pack/negev"] = { damage = 55, maxReserve = 600 },
 	["Glacier1_Base_Pack/Railgun"] = { damage = 2500, maxReserve = 30, reloadTime = 1, penetration = 100, collateral = 8, ["charge.minimum"] = 0.25 },
 	["Glacier1_Base_Pack/RPG-7"] = { damage = 1200, maxReserve = 20, ["projectile.explode.damage"] = 700,

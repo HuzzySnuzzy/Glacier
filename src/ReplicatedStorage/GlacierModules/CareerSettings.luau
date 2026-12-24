@@ -36,7 +36,7 @@ return {
 	-- Weapons, and the balance sheet, write that). 0: everybody has it.
 	prices = {
 		M4A1 = 0, M1897_Trench_Gun = 0, M1911 = 0, USP = 0, Knife = 0, Bayonet = 0, Non = 0,
-		glock = 500, ak47 = 1500, ["M-14"] = 2000, flintlock = 2500, negev = 3500, hellock = 4000,
+		glock = 500, ak47 = 1500, mp40 = 1500, ["M-14"] = 2000, flintlock = 2500, negev = 3500, hellock = 4000,
 		["RPG-7"] = 5000, Railgun = 10000,
 	},
 	-- One with no price anywhere: by its sort (Loadouts.SortOf), or by where
