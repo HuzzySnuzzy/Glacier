@@ -361,6 +361,9 @@ A knife module's `meleeDamage` is what its blow does, in place of
   in the air; letting go of crouch afterwards leaves you down. On a
   controller hold B (Circle) while sprinting. `sv_dive 0` turns it off for
   a mode.
+  Prone, a dive and a last stand all play the lying animations in `AnimDefs`;
+  the engine tips the body over only by what the animation does not do itself
+  (`Player/Lying`).
 - **Downed** is a game mode's last stand: `Glacier.SetDowned(player, true)`.
   You lie on your back, propped up, legs out in front, and crawl at
   `mv_downedSpeed` (3.2) with your gun. You can't stand, jump or sprint

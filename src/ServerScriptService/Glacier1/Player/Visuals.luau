@@ -45,6 +45,7 @@ local Knife = require(script.Parent.Knife)
 local ViewHold = require(script.Parent.ViewHold)
 local LocalHide = require(script.Parent.LocalHide)
 local EyeHeight = require(script.Parent.EyeHeight)
+local Lying = require(script.Parent.Lying)
 
 local cam = workspace.CurrentCamera
 
@@ -832,18 +833,10 @@ local LYING_STATES = { Prone = true, ProneMove = true, Downed = true, DownedMove
 
 -- AN ANIMATION THAT LAYS THE BODY DOWN ITSELF -- its root joint turned more
 -- than 45 degrees, as a prone one made in the editor is -- needs no tipping
--- over by the engine: the joint, or nil.
-local function rootJointOf(puppet)
-	local root = puppet.PrimaryPart
-	if not root then return nil end
-	for _, j in ipairs(root:GetChildren()) do
-		if j:IsA("Motor6D") and j.Part1 and j.Part1.Name == "Torso" then return j end
-	end
-	return nil
-end
-
+-- over by the engine: the joint, or nil. (Another's body, as its owner or the
+-- server sends it; your own: Lying.Step.)
 local function animationLies(puppet)
-	local joint = rootJointOf(puppet)
+	local joint = Lying.Joint(puppet)
 	if not joint then return nil end
 	local _, angle = joint.Transform:ToAxisAngle()
 	if math.abs(angle) < math.rad(45) then return nil end
@@ -2613,6 +2606,7 @@ end
 
 local rollShown = 0
 local sprintFov = 0
+local lie = Lying.New()   -- your body, going down and getting up
 
 function Visuals.Update(deltaTime)
 	local body   = State.playerBody
@@ -2621,6 +2615,7 @@ function Visuals.Update(deltaTime)
 
 	if Visuals.currentPuppet ~= puppet then
 		State.puppetRootCFrame = nil   -- the last body's; this one is placed below
+		lie = Lying.New()
 		if not puppet:GetAttribute("VisualsTag") then
 			-- Virtual clock, not os.clock(): every other timestamp in the
 			-- project is gameTime, and mixing the two makes host_timescale
@@ -2638,7 +2633,7 @@ function Visuals.Update(deltaTime)
 	--------------------------------------------------------------
 	-- 1. PUPPET PLACEMENT
 	--------------------------------------------------------------
-	local targetPitch, targetHeightOffset, forcedHeight = 0, 0, 0
+	local targetHeightOffset, forcedHeight = 0, 0
 
 	local lying = State.isDiving or State.isProne
 
@@ -2672,31 +2667,13 @@ function Visuals.Update(deltaTime)
 		end
 	end
 
-	local liesItself = lying and not State.isDiving and animationLies(puppet) or nil
-	if liesItself then
-		-- The animation lays it down: kept upright, and lowered so the torso,
-		-- where the animation puts it, rests just off the floor -- eased, so
-		-- the crawl's own rise and fall still shows.
-		local rel = liesItself.C0 * liesItself.Transform * liesItself.C1:Inverse()
-		local rest = (State.isDowned and 1.0 or 0.55) * bodyScale
-		local want = rest - rel.Position.Y
-		State.lieLift = (State.lieLift or want) + (want - (State.lieLift or want)) * (1 - math.exp(-4 * deltaTime))
-		targetPitch = 0
-		targetHeightOffset = -(body.Size.Y / 2) + State.lieLift
-	elseif State.isDowned then
-		State.lieLift = nil
-		-- On its back, propped up, legs out in front (BodyPose).
-		targetPitch = math.rad(55)
-		targetHeightOffset = -(body.Size.Y / 2) + (1.15 * bodyScale)
-	elseif lying then
-		State.lieLift = nil
-		targetPitch = math.rad(-80)
-		targetHeightOffset = -(body.Size.Y / 2) + (0.8 * bodyScale)
-	end
-
-	local alpha = 1 - math.exp(-10 * deltaTime)
-	State.currentPuppetPitch = (State.currentPuppetPitch or 0)
-		+ (targetPitch - (State.currentPuppetPitch or 0)) * alpha
+	-- LYING DOWN, a dive's flight too (Lying): the root tipped over by what
+	-- the animation playing does not do itself, and lowered onto the floor.
+	-- (Standing, a hand-tuned rig's root is at the hull's middle.)
+	local pitch, lift = Lying.Step(lie, deltaTime, lying, State.isDowned == true, Lying.Joint(puppet), bodyScale,
+		not fh and hipHeightOf(puppet) or body.Size.Y / 2)
+	State.currentPuppetPitch = pitch
+	if lift then targetHeightOffset = lift - body.Size.Y / 2 end
 
 	local lean = leanAboutFeet(body, deltaTime, lying)
 	-- What we SEE of our own body: upright in first person. The lean turns

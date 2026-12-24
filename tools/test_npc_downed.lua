@@ -136,9 +136,9 @@ for what, over in pairs({
 end
 
 -- THE SAME WAY DOWN AS A PLAYER'S BODY, and drawn there ------------------------
-local visuals = read("src/ServerScriptService/Glacier1/Player/Visuals.luau")
-check(visuals:find("math.rad(" .. Downed.TILT .. ")", 1, true), "tipped as far back as a player's (Visuals)")
-check(visuals:find(Downed.HEIGHT .. " * bodyScale", 1, true) or visuals:find(Downed.HEIGHT .. "*bodyScale", 1, true), "as high off the floor as a player's (Visuals)")
+local lying = read("src/ServerScriptService/Glacier1/Player/Lying.luau")
+check(lying:find("Lying.DOWNED = math.rad(" .. Downed.TILT .. ")", 1, true), "tipped as far back as a player's (Lying)")
+check(lying:find("local TIPPED = { prone = 0.8, downed = " .. Downed.HEIGHT .. " }", 1, true), "as high off the floor as a player's (Lying)")
 local client = read("src/ServerScriptService/Glacier1/Player/init.client.luau")
 check(client:find('anim == "Downed"', 1, true), "the client doesn't stand a downed body back on its feet")
 local server = read("src/ServerScriptService/Glacier1/NPCServer.server.luau")
