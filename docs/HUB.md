@@ -431,6 +431,34 @@ the game.
 glacier`, and their uploaded ids in `MenuArt`'s `glacier`. One with no id
 uses Zombies' own, tinted blue.
 
+## The loading screen
+
+One screen, in place of Roblox's own, for **joining** and for **moving
+between servers** (Find a Match, the server browser, back to the menu). The
+picture fills it and drifts slowly, snow falls in front of it, the logo is
+top left, and a tip at the bottom changes every few seconds. Joining, it has
+the bar, what is loading and **Skip** (Cross / A on a controller); moving, it
+says where to: "HARDPOINT / ICEBREAKER".
+
+- **`ReplicatedFirst/LoadLook`** is all of how it looks, and what to change:
+  `PICTURE` and `LOGO` (image ids; 0: a plain night sky, and `NAME` in
+  letters), `NAME`, and `TIPS` -- a line each, `"mp"` or `"zm"` for one shown
+  only on the way to that game.
+- **`ReplicatedFirst/LoadScreen`** shows it on joining. Roblox carries the
+  screen from the last server into the next, and this one takes it over
+  there, so nothing flashes in between.
+- **`Player/TravelScreen`** hands it to Roblox as a teleport starts, and
+  takes it down again if that fails. Studio has no teleports, so there you
+  only see the joining one.
+
+**Its pictures** are in `art/loading/`: `loading_screen.jpg` (a frozen
+valley, an icebound ship and a hut with its lights on; nobody in it) and
+`logo.png`. Upload both and put the ids in `LoadLook`. Rendered by
+`tools/art/key_art.py loading <out folder>`.
+
+A map being loaded has a screen of its own over the game, with that map's
+picture (`Player/MapLoading`, README.md).
+
 ## Its page on Roblox: the icon and thumbnails
 
 In `art/game/`, all rendered from the engine's own parts (its bodies, camos,

@@ -4,9 +4,11 @@
 
   <picture>  icon: <out>/icon_512.png and icon_1024.png (no words on it);
              main, zombies, multiplayer: <out>/clean/<picture>.jpg, a
-             thumbnail without words, some minutes each; letter: the name set
+             thumbnail without words, some minutes each; loading: the loading
+             screen's, <out>/clean/loading.jpg (nobody in it, and no guns); letter: the name set
              over those, <out>/thumbnail_<picture>.jpg, under a minute (so
-             another name needs only this one)
+             another name needs only this one), and <out>/logo.png, the name
+             with nothing behind it
   --draft    half the size, quickly
 
 Wants Blender as a package, numpy, scipy and Pillow (pip install bpy==5.2.6
@@ -407,6 +409,180 @@ def multiplayer(w, h, spp):
     return finish(col, far, sky, np.array(K.lin("#9cc4e4")) * 0.75, (26, 120, 0.45), 8, 0.3, snow, 0.95, 1.24, 0.42)
 
 
+def ship(at, yaw, list_=5.0, size=1.0):
+    """An icebreaker, held fast: its bow to -X, a list on it, lights still on."""
+    e = K.empty(None, at, (list_, -2.5, yaw))
+    e.scale = (size,) * 3
+    red, white = K.mat("icehull", "#b83000", 0.9, wear=0.1), K.mat("iceshipwhite", "#cfd6da", 0.75, wear=0.08)
+    dark, rail = K.mat("shipdark", "#2a2d31", 0.6, 0.3, wear=0.3), K.mat("rail", "#9aa3aa", 0.5, 0.4)
+    warm = K.mat("shiplit", "#000000", emit="#ffb055", strength=9)
+    # The hull: ribs from the bow back, each as wide and as high as it is there.
+    def rib(t):
+        full = min(1, (t / 0.3) ** 0.62) if t < 0.3 else (1 if t < 0.9 else 1 - (t - 0.9) * 1.4)
+        return -30 + 62 * t, 6.2 * full, 11.2 + 3.4 * max(0, 1 - t / 0.34) ** 1.6
+
+    def loft(rows, m, top):
+        bm, out = K.bmesh.new(), []
+        for r in rows:
+            out.append([bm.verts.new(v) for v in r])
+        for p, q in zip(out, out[1:]):
+            for i in range(len(p) - 1):
+                bm.faces.new((p[i], q[i], q[i + 1], p[i + 1]))
+        if top:
+            for p, q in zip(out, out[1:]):
+                bm.faces.new((p[0], p[-1], q[-1], q[0]))
+        K.bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+        K.bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return K.add(bm, m, e, smooth=False)
+    ts = [0.004 + 0.996 * (i / 44) ** 1.35 for i in range(45)]
+    rows, stripe = [], []
+    for t in ts:
+        x, w, h = rib(t)
+        rake = 7 * max(0, 1 - t / 0.3) ** 1.3          # the bow leans out over the ice
+        r = []
+        for z, k in ((h, 1.0), (h * 0.8, 0.97), (h * 0.5, 0.9), (h * 0.2, 0.74), (-3, 0.4)):
+            r.append((x + rake * (1 - max(z, 0) / h), w * k, z))
+        rows.append([(a, -b, c) for a, b, c in r][::1] + [(a, b, c) for a, b, c in reversed(r)])
+        stripe.append((x, w, h, rake))
+    loft([list(r) for r in rows], red, False)
+    loft([[(x, -w * 0.98, h - 0.05), (x, w * 0.98, h - 0.05)] for x, w, h, _ in stripe], dark, False)
+    for side in (-1, 1):
+        loft([[(x + rk * 0.02, side * (w * 1.0 + 0.09), h + 0.25), (x + rk * 0.12, side * (w * 0.985 + 0.1), h - 1.0)] for x, w, h, rk in stripe], white, False)
+        for i in range(5, 44, 2):
+            x, w, h, _ = stripe[i]
+            K.cyl(0.05, 1.3, rail, e, (x, side * w * 0.95, h + 0.8), bevel=0, n=8)
+    seam = K.mat("iceseam", "#6d1c04", 0.9)
+    for i in range(9, 44, 3):                          # its plates
+        q = rows[i]
+        for half in (q[:5], q[5:]):
+            for a, b in zip(half, half[1:]):
+                a, b = K.Vector(a), K.Vector(b)
+                o = K.box((0.1, 0.16, (b - a).length), seam, e, bevel=0)
+                o.matrix_basis = K.Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
+    # What stands on it.
+    K.box((17, 9.4, 5.4), white, e, (13, 0, 13.8), bevel=0.15)
+    K.box((14, 8.6, 4.6), white, e, (13.4, 0, 18.7), bevel=0.15)
+    K.box((9, 10.6, 3.6), white, e, (10.2, 0, 22.7), bevel=0.15)
+    K.box((10, 11.4, 0.4), dark, e, (10.2, 0, 24.7), bevel=0.08)
+    K.box((0.3, 9.8, 1.7), warm, e, (5.62, 0, 23.0), bevel=0)
+    for y in (-1, 1):
+        K.box((7.6, 0.3, 1.7), warm, e, (10.0, 5.22 * y, 23.0), bevel=0)
+        for i in range(5):
+            K.box((0.22, 0.4, 1.9), dark, e, (6.6 + i * 1.7, 5.3 * y, 23.0), bevel=0.02)
+        for i in range(6):
+            K.box((1.1, 0.3, 1.1), warm if i not in (1, 4) else dark, e, (7.0 + i * 2.3, 4.62 * y, 14.6), bevel=0.05)
+        for i in range(5):
+            K.box((1.1, 0.3, 1.1), warm if i not in (3,) else dark, e, (8.2 + i * 2.3, 4.22 * y, 19.2), bevel=0.05)
+    for i in range(5):
+        K.box((0.4, 0.22, 1.9), dark, e, (5.55, -4.0 + i * 2.0, 23.0), bevel=0.02)
+    K.cyl(2.0, 7, dark, e, (21.5, 0, 21), (0, 6, 0), 0.1)
+    K.cyl(2.05, 1.8, K.mat("band", "#e09a1c", 0.55, wear=0.3), e, (21.7, 0, 22.4), (0, 6, 0), 0.05)
+    K.cyl(0.22, 14, rail, e, (11.4, 0, 31), bevel=0.02, n=12)
+    for z, L in ((29, 5.5), (33, 3.6)):
+        K.box((0.16, L, 0.16), rail, e, (11.4, 0, z), bevel=0.02)
+    K.box((3.2, 0.3, 0.5), white, e, (11.4, 0, 35.4), (0, 0, 24), 0.05)
+    K.ball((0.42, 0.42, 0.42), K.mat("beacon", "#000000", emit="#ff3a24", strength=60), e, (11.4, 0, 38.3), n=16)
+    # The crane over its forward deck.
+    K.cyl(0.8, 6, dark, e, (-8, 0, 14), bevel=0.05)
+    K.box((15, 0.7, 0.7), K.mat("crane", "#d99a22", 0.5, wear=0.35), e, (-13.8, 0, 19.2), (0, 18, 0), 0.05)
+    K.box((2.2, 1.8, 2.0), K.mat("crane"), e, (-8, 0, 17.4), bevel=0.08)
+    return e
+
+
+def cabin(at, yaw):
+    """A hut with somebody's lamp left on in it: its door and window to -Y."""
+    e = K.empty(None, at, (0, 0, yaw))
+    wood, beam = K.mat("wood", "#5b3d28", 0.85, wear=0.5, bump=0.4, bump_scale=7), K.mat("beam", "#3a271a", 0.85, wear=0.4)
+    snow = K.mat("roofsnow", "#eaf3fc", 0.65, bump=0.5, bump_scale=3)
+    lit = K.mat("hutlit", "#000000", emit="#ffa64a", strength=7)
+    for i in range(9):
+        K.box((11, 7.4, 0.66), wood, e, (0, 0, 0.35 + i * 0.68), bevel=0.09)
+    for x in (-5.5, 5.5):
+        for y in (-3.7, 3.7):
+            K.box((0.6, 0.6, 6.5), beam, e, (x, y, 3.2), bevel=0.05)
+    for k in (-1, 1):
+        K.box((12.8, 5.6, 0.4), beam, e, (0, 2.35 * k, 7.55), (-34 * k, 0, 0), 0.05)
+        K.box((13.2, 5.9, 0.9), snow, e, (0, 2.4 * k, 8.1), (-34 * k, 0, 0), 0.42)
+    for x in (-5.3, 5.3):
+        bm = K.bmesh.new()
+        vs = [bm.verts.new(v) for v in ((x, -3.7, 6.2), (x, 3.7, 6.2), (x, 0, 8.8))]
+        bm.faces.new(vs)
+        K.add(bm, wood, e)
+    K.box((3.0, 0.2, 2.4), lit, e, (1.6, -3.72, 3.8), bevel=0)
+    for x in (0.02, 1.6, 3.18):
+        K.box((0.22, 0.34, 2.9), beam, e, (x, -3.82, 3.8), bevel=0.03)
+    for z in (2.5, 3.8, 5.1):
+        K.box((3.5, 0.34, 0.22), beam, e, (1.6, -3.82, z), bevel=0.03)
+    K.box((3.7, 0.8, 0.3), snow, e, (1.6, -4.0, 2.42), bevel=0.14)
+    K.box((2.3, 0.3, 4.7), beam, e, (-2.9, -3.8, 2.6), bevel=0.05)
+    K.box((0.9, 0.34, 0.9), lit, e, (-2.9, -3.86, 3.9), bevel=0.02)
+    K.box((0.4, 0.4, 0.6), K.mat("hang", "#000000", emit="#ffb868", strength=40), e, (-4.7, -4.2, 5.0), bevel=0.05)
+    K.cyl(0.55, 3.4, K.mat("flue", "#33373b", 0.6, 0.5, wear=0.3), e, (3.4, 1.4, 9.6), bevel=0.04)
+    K.cyl(0.07, 15, K.mat("mast", "#59626b", 0.5, 0.6), e, (6.6, 2.0, 7.5), bevel=0, n=10)
+    for z in (11.4, 12.6, 13.8):
+        K.box((3.0 - (z - 11.4) * 0.6, 0.08, 0.08), K.mat("mast"), e, (6.6, 2.0, z), bevel=0)
+    K.spot(e.matrix_basis @ K.Vector((1.6, -4.6, 4.4)), e.matrix_basis @ K.Vector((1.6, -11, -0.5)), 120, 1500, "#ffa04a", 1.0)
+    return e
+
+
+def loading(w, h, spp):
+    """The loading screen's: nobody in it, and no guns. A ship held fast in the
+    ice under the menu's planet, and a hut with its lamp on. The name goes at
+    the top left, the bar along the foot."""
+    K.clear()
+    K.SNOW[0] = 0.6
+    K.world("#1f4a78", 0.5)
+    way = lambda y: 1.0 + 3.0 * math.sin(y * 0.05 + 0.4)          # the path to the ship
+    rise = lambda x, y: 0.10 * max(0, abs(x - way(y)) - 11) ** 1.12 * (1 if y < 70 else 0.4) + max(0, y - 90) * 0.03
+    K.ground(420, 420, 0.7, 5, rise)
+    # Close by, finer: a sledge's two ruts and somebody's steps, going out to it.
+    steps = [(way(-13 + i * 1.5) - 2.2 + (0.42 if i % 2 else -0.42), -13 + i * 1.5) for i in range(40)]
+
+    def trodden(x, y):
+        z = rise(x, y) + 0.03
+        d = min(abs(x - way(y) - 1.5), abs(x - way(y) - 3.3))
+        z -= 0.26 * math.exp(-(d / 0.2) ** 2) - 0.09 * math.exp(-((d - 0.42) / 0.16) ** 2)
+        if abs(x - way(y) + 2.2) < 1.4:
+            for a, b in steps:
+                if abs(y - b) < 1:
+                    k = ((x - a) / 0.26) ** 2 + ((y - b) / 0.42) ** 2
+                    z -= 0.34 * math.exp(-k * k) - 0.06 * math.exp(-(k - 2.2) ** 2)
+        return z
+    near = K.bvh(K.ground(84, 560, 0.7, 5, trodden).data)
+    on = lambda x, y, up=0.0: (x, y, near.ray_cast(K.Vector((x, y, 60)), K.Vector((0, 0, -1)))[0].z + up)
+    ship((19, 62, -2.2), 24, 5, 0.92)
+    cabin(on(-14.6, 25, -0.35), 24)
+    for x, y, s in ((-4.6, 12, 1), (7.6, 21, -1), (-2.6, 31, 1), (8.4, 41, -1)):
+        lamp(on(x, y, -0.1), 6.4, s, 2100)
+    crate(on(-7.4, 19.0, -0.08), 1.7, 20)
+    crate(on(-9.2, 17.9, -0.08), 1.35, -14)
+    crate(on(-7.5, 19.0, 1.55), 1.2, 41)
+    # Ice: thrown up by the ship, at both sides, and mountains of it far off.
+    K.shards((-3.5, 49, -1), 14, 4.5, 8, 21, lean=34)
+    K.shards((18, 47, -1), 14, 9, 6, 22, lean=32)
+    K.shards((16.5, 5.5, 0), 15, 2.6, 9.5, 2, lean=28)
+    K.shards((22, 20, 1), 12, 4, 14, 3, lean=22)
+    K.shards((-14.6, 6, 0), 13, 2.4, 6.6, 8, lean=30)
+    K.shards((-29, 24, 1), 12, 3.4, 15, 14, lean=22)
+    K.shards((-34, 40, 2), 14, 6, 24, 5, lean=20)
+    K.shards((-22, 95, 0), 18, 18, 38, 6, lean=16)
+    K.shards((62, 88, 0), 16, 16, 44, 7, lean=16)
+    K.shards((-64, 110, 0), 14, 18, 34, 9, lean=14)
+    K.shards((8, 150, 0), 14, 34, 40, 10, lean=12)
+    K.shards((9.2, -4.4, -0.3), 7, 1.0, 1.7, 9, lean=36)
+    K.shards((-9.8, -3.8, -0.3), 7, 1.1, 2.0, 12, lean=36)
+    K.area((-20, -16, 26), (0, 22, 0), 14, 1900, "#8cc4ff")
+    K.area((60, 90, 60), (18, 60, 8), 26, 60000, "#7cc8ff")
+    K.area((-2, 36, 24), (20, 62, 9), 9, 11000, "#ffd9b4")
+    K.area((-26, 6, 5), (2, 8, 0), 3, 900, "#7ab8ff")
+    K.area((0, 118, 26), (0, 90, 2), 40, 42000, "#58b8ff")
+    K.camera((0.0, -14.5, 5.2), (0.6, 20, 7.4), 30, blur=5.0, focus=34)
+    col, far = K.render(w, h, spp, OUT + "/loading")
+    sky = backdrop(w, h, 1.06, (0.47, 0.60), 1.0) + glow(w, h, (0.7, 0.42), 0.5, "#3a9cf0", 0.08)
+    snow = [(flakes(w, h, 3, 300, 1.2, (1.4, 1.0), 0.4, 0.4), (0.8, 0.92, 1))]
+    return finish(col, far, sky, K.lin("#2f86c8"), (40, 120, 0.7), 3, 0.55, snow, 1.0, 1.12, 0.55)
+
+
 # ---------------------------------------------------------------- the name
 def name_layer(text, w, spp):
     """`text` as blocks of ice with snow on them: a picture w across with its
@@ -554,6 +730,24 @@ def set_name(base, name, box, tag=None, colour="#ffffff"):
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
+def logo(name, w=1024, pad=30):
+    """The name on its own, for the loading screen: its dark edge and a soft
+    shadow, and nothing behind it."""
+    nw = w - 2 * pad
+    art = name.resize((nw, round(name.height * nw / name.width)), Image.LANCZOS)
+    layer = Image.new("RGBA", (w, art.height + 2 * pad), (0, 0, 0, 0))
+    layer.alpha_composite(art, (pad, pad))
+    x = np.asarray(layer, np.float32) / 255
+    a = x[..., 3]
+    under = np.maximum(np.clip(gaussian_filter(a, 2.4) * 5, 0, 1) * 0.92, 0.6 * np.clip(gaussian_filter(a, 11) * 1.3, 0, 1))
+    # (Nothing at the picture's own edge, or it would show as a line.)
+    v, u = np.mgrid[0:a.shape[0], 0:w]
+    under = under * np.clip(np.minimum(np.minimum(u, w - 1 - u), np.minimum(v, a.shape[0] - 1 - v)) / 14, 0, 1)
+    cover = a + under * (1 - a)
+    rgb = (x[..., :3] * a[..., None] + np.array([4, 22, 44]) / 255 * (under * (1 - a))[..., None]) / np.maximum(cover, 1e-4)[..., None]
+    return Image.fromarray((np.clip(np.dstack([rgb, cover]), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
 #        where the name goes, and the line under it
 PLACES = {"main": ((0.03, 0.055, 0.56), None, "#ffffff"), "zombies": ((0.03, 0.05, 0.5), "ZOMBIES", "#ffb347"), "multiplayer": ((0.24, 0.03, 0.52), "MULTIPLAYER", "#ffd23f")}
 
@@ -561,13 +755,14 @@ PLACES = {"main": ((0.03, 0.055, 0.56), None, "#ffffff"), "zombies": ((0.03, 0.0
 def letter(text, spp):
     art = name_layer(text, 1500, spp)
     art.save(os.path.join(OUT, "name.png"), optimize=True)
+    logo(art).save(os.path.join(OUT, "logo.png"), optimize=True)
     for k, (box, tag, colour) in PLACES.items():
         p = os.path.join(OUT, "clean", k + ".jpg")
         if os.path.exists(p):
             set_name(Image.open(p), art, box, tag, colour).save(os.path.join(OUT, "thumbnail_" + k + ".jpg"), quality=94, subsampling=0)
 
 
-SIZES = {"icon": (1024, 1024), "main": (1920, 1080), "zombies": (1920, 1080), "multiplayer": (1920, 1080)}
+SIZES = {"icon": (1024, 1024), "main": (1920, 1080), "zombies": (1920, 1080), "multiplayer": (1920, 1080), "loading": (1920, 1080)}
 
 if __name__ == "__main__":
     args = sys.argv[1:]

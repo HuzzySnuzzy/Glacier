@@ -236,8 +236,10 @@ loading does. Then it holds at full for a moment and fades.
   lit. `tools/art/render.js` turns it into a PNG; upload that and set the
   id with Dev Tools' Maps tab (Picture).
 
-**The load screen** (`ReplicatedFirst/LoadScreen`) covers joining until the
-place is in and every pack has been installed on the server -- a bar, the
+**The load screen** (`ReplicatedFirst/LoadScreen`, drawn by `LoadLook` next
+to it) covers joining until the
+place is in and every pack has been installed on the server -- the game's
+picture drifting behind falling snow, its logo, tips to read, a bar, the
 pack being loaded ("Loading pack 12345... (2 of 3)") -- and has a **Skip**
 button after a second (packs still coming arrive while you play). The
 server says how it's going in attributes on ReplicatedStorage:
@@ -248,6 +250,8 @@ sound in ReplicatedStorage, the world, Lighting and SoundService, and the
 ids that live only in modules -- each weapon's and item's sounds,
 animations and images, and every sound key's -- so nothing pops in or
 plays late. It waits 60 s at most (the rest keeps loading behind).
+The same screen covers moving between servers (`Player/TravelScreen`). Its
+pictures, name and tips: [docs/HUB.md](docs/HUB.md#the-loading-screen).
 
 **Packs first.** On the server, NPC spawners spawn nothing until every pack
 is installed (`GlacierPacksReady`, or 90 s), so a soldier is never made
@@ -923,7 +927,8 @@ the crosshair hidden while in. Guns without a scope can **aim down their
 sights** (a weapon's `ads`, or every gun with `sv_ads 1`, which Zombies
 turns on): an `Aim` animation held on its last frame and played backwards
 coming out, or, with none, the gun brought to the middle of the view by its
-sight. See [docs/BULLETS.md](docs/BULLETS.md).
+sight. The arms are frozen while aimed unless the gun has an `AimIdle` or
+`AimWalk` animation. See [docs/BULLETS.md](docs/BULLETS.md).
 
 ## Sound
 

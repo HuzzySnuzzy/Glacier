@@ -36,6 +36,7 @@ local ClassMenu  = require(script.Parent:WaitForChild("ClassMenu"))
 local CareerMenu = require(script.Parent:WaitForChild("CareerMenu"))
 local MyCareer   = require(script.Parent:WaitForChild("MyCareer"))
 local Gamepad    = require(script.Parent:WaitForChild("Gamepad"))
+local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local FrontMenu = {}
 
@@ -254,17 +255,24 @@ pages.leave = function(page)
 	page:Back("STAY")
 end
 
+-- "HARDPOINT  /  ICEBREAKER", and which game that is; nil for anywhere else.
+local function whereTo(g)
+	for id in pairs(GAMES) do
+		if g.map and HubLogic.Find(gameOf(id).maps, g.map) then
+			return ("%s  /  %s"):format(upper(labelOf(gameOf(id).modes, g.mode)), upper(labelOf(gameOf(id).maps, g.map))), id
+		end
+	end
+	return nil
+end
+
 pages.going = function(page)
 	local g = going or { text = "JOINING" }
 	page.heading = nil
 	page.title = g.text
 	page.subtitle = "ONE MOMENT"
-	local gameId = nil
-	for id in pairs(GAMES) do
-		if g.map and HubLogic.Find(gameOf(id).maps, g.map) then gameId = id end
-	end
-	if gameId then
-		page.subtitle = ("%s  /  %s"):format(upper(labelOf(gameOf(gameId).modes, g.mode)), upper(labelOf(gameOf(gameId).maps, g.map)))
+	local where, gameId = whereTo(g)
+	if where then
+		page.subtitle = where
 		page.card = mapCard(gameId, g.map)
 	end
 	page:Add({ text = "CANCEL", desc = "Stay here.", press = function()
@@ -644,9 +652,11 @@ function FrontMenu.Init()
 			elseif what == "going" then
 				if a == nil then
 					going = nil
+					TravelScreen.Going(nil)
 					if screen:Current() == "going" then screen:Back() end
 				else
 					going = { text = tostring(a), map = b, mode = c }
+					TravelScreen.Going(going.text, whereTo(going))
 					if not screen.showing then return end
 					if screen:Current() == "going" then refresh() else screen:Open("going") end
 				end

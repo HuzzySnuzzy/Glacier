@@ -8,118 +8,42 @@
 -- away for it. It runs before anything else has arrived (no Config here),
 -- so it is always shown and always skippable; a server that never says how
 -- its packs are going (no attribute 10 s after the place is in) lets it go.
+--
+-- What it looks like is LoadLook's. Sent here by another of the game's servers,
+-- it carries on with the screen that came along (Player/TravelScreen).
 
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
-
-local ICON = "rbxassetid://139773569388926"   -- Glacier's icon (the plugin's too)
-
--- The icon's own colours: deep sea navy, ice blue.
-local BACK = Color3.fromRGB(9, 24, 34)
-local TRACK = Color3.fromRGB(22, 52, 70)
-local ICE = Color3.fromRGB(141, 225, 255)
+local LoadLook = require(script.Parent:WaitForChild("LoadLook"))
 
 local SKIP_AFTER = 1        -- seconds before Skip shows
 local MIN_SHOWN = 0.6       -- seconds it shows at least (no flash)
 local ASSET_CAP = 60        -- seconds it waits for assets at most (the rest load behind)
 local ASSET_BATCH = 25      -- assets a PreloadAsync call
 local ASSET_WORKERS = 4     -- calls at once
+local PACKS = 0.35          -- the packs' share of the bar; the assets have the rest
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "GlacierLoadScreen"
-gui.IgnoreGuiInset = true
-gui.ResetOnSpawn = false
-gui.DisplayOrder = 2000
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-local back = Instance.new("Frame")
-back.Size = UDim2.fromScale(1, 1)
-back.BackgroundColor3 = BACK
-back.BorderSizePixel = 0
-back.Parent = gui
-
--- The icon above the name. It fades in once it has loaded rather than
--- popping in half drawn.
-local logo = Instance.new("ImageLabel")
-logo.BackgroundTransparency = 1
-logo.AnchorPoint = Vector2.new(0.5, 1)
-logo.Position = UDim2.new(0.5, 0, 0.42, -36)
-logo.Size = UDim2.fromOffset(112, 112)
-logo.Image = ICON
-logo.ImageTransparency = 1
-logo.ScaleType = Enum.ScaleType.Fit
-logo.Parent = back
-local leaving = false   -- set as the screen fades out: the icon stays faded then
-local function showLogo()
-	if leaving then return end
-	TweenService:Create(logo, TweenInfo.new(0.35), { ImageTransparency = 0 }):Play()
-end
-if logo.IsLoaded then
-	showLogo()
-else
-	logo:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-		if logo.IsLoaded then showLogo() end
+local came, arriving = pcall(function() return TeleportService:GetArrivingTeleportGui() end)
+local screen = came and arriving and LoadLook.From(arriving) or nil
+if not screen then
+	screen = LoadLook.new({ fade = true })
+	-- (Its own pictures before anything else's.)
+	task.spawn(function()
+		pcall(function() game:GetService("ContentProvider"):PreloadAsync({ screen.picture, screen.logo }) end)
 	end)
 end
-
-local title = Instance.new("TextLabel")
-title.BackgroundTransparency = 1
-title.AnchorPoint = Vector2.new(0.5, 0.5)
-title.Position = UDim2.fromScale(0.5, 0.42)
-title.Size = UDim2.new(0.8, 0, 0, 60)
-title.Font = Enum.Font.GothamBlack
-title.TextSize = 46
-title.TextColor3 = Color3.fromRGB(235, 238, 245)
-title.Text = "GLACIER"
-title.Parent = back
-
-local status = Instance.new("TextLabel")
-status.BackgroundTransparency = 1
-status.AnchorPoint = Vector2.new(0.5, 0)
-status.Position = UDim2.new(0.5, 0, 0.42, 48)
-status.Size = UDim2.new(0.8, 0, 0, 22)
-status.Font = Enum.Font.Gotham
-status.TextSize = 15
-status.TextColor3 = Color3.fromRGB(150, 156, 170)
-status.Text = "Loading..."
-status.Parent = back
-
-local barBack = Instance.new("Frame")
-barBack.AnchorPoint = Vector2.new(0.5, 0)
-barBack.Position = UDim2.new(0.5, 0, 0.42, 80)
-barBack.Size = UDim2.new(0, 320, 0, 4)
-barBack.BackgroundColor3 = TRACK
-barBack.BorderSizePixel = 0
-barBack.Parent = back
-local bar = Instance.new("Frame")
-bar.Size = UDim2.fromScale(0, 1)
-bar.BackgroundColor3 = ICE
-bar.BorderSizePixel = 0
-bar.Parent = barBack
-
-local skip = Instance.new("TextButton")
-skip.AnchorPoint = Vector2.new(1, 1)
-skip.Position = UDim2.new(1, -24, 1, -24)
-skip.Size = UDim2.fromOffset(110, 34)
-skip.BackgroundColor3 = TRACK
-skip.BorderSizePixel = 0
-skip.Font = Enum.Font.GothamBold
-skip.TextSize = 15
-skip.TextColor3 = Color3.fromRGB(235, 238, 245)
-skip.Text = "Skip"
-skip.Visible = false
-skip.Parent = back
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 6)
-corner.Parent = skip
-
-gui.Parent = playerGui
+pcall(function()
+	local data = TeleportService:GetLocalPlayerTeleportData()
+	if type(data) == "table" and type(data.glacierGame) == "string" then screen:For(data.glacierGame) end
+end)
+screen:Status("Loading...")
+screen:Show(playerGui)
 pcall(function() ReplicatedFirst:RemoveDefaultLoadingScreen() end)
 
 local started = os.clock()
@@ -128,23 +52,11 @@ local done = false
 local function finish()
 	if done then return end
 	done = true
-	leaving = true
-	local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	for _, inst in ipairs(gui:GetDescendants()) do
-		if inst:IsA("Frame") then
-			TweenService:Create(inst, info, { BackgroundTransparency = 1 }):Play()
-		elseif inst:IsA("TextLabel") or inst:IsA("TextButton") then
-			TweenService:Create(inst, info, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
-		elseif inst:IsA("ImageLabel") then
-			TweenService:Create(inst, info, { ImageTransparency = 1 }):Play()
-		end
-	end
-	task.delay(0.45, function() gui:Destroy() end)
+	screen:Leave()
 end
 
-skip.Activated:Connect(finish)
 task.delay(SKIP_AFTER, function()
-	if not done then skip.Visible = true end
+	if not done then screen:Skip(finish) end
 end)
 
 -- The share of the way there, and what is happening.
@@ -156,16 +68,16 @@ local function update()
 	local ready = flag == true or (flag == nil and loaded and os.clock() - started > 10)
 	local share = (loaded and 0.3 or 0.1) + (total > 0 and 0.7 * math.clamp(count / total, 0, 1) or (ready and 0.7 or 0))
 	if ready then share = 1 end
-	bar.Size = UDim2.fromScale(share, 1)
+	screen:Share(share * PACKS)
 	if not loaded then
-		status.Text = "Loading the game..."
+		screen:Status("Loading the game...")
 	elseif ready then
-		status.Text = "Ready"
+		screen:Status("Ready")
 	else
 		local text = ReplicatedStorage:GetAttribute("GlacierPacksStatus")
-		status.Text = (type(text) == "string" and text ~= "") and
+		screen:Status((type(text) == "string" and text ~= "") and
 			(total > 0 and ("%s  (%d of %d)"):format(text, count, total) or text)
-			or "Waiting for the server..."
+			or "Waiting for the server...")
 	end
 	return loaded and ready
 end
@@ -260,8 +172,7 @@ local function collect()
 end
 
 local function preloadAssets()
-	status.Text = "Finding assets..."
-	bar.Size = UDim2.fromScale(0, 1)
+	screen:Status("Finding assets...")
 	local ok, list = pcall(collect)
 	if not ok or type(list) ~= "table" or #list == 0 then return end
 	local total = #list
@@ -279,12 +190,12 @@ local function preloadAssets()
 	end
 	for _ = 1, ASSET_WORKERS do task.spawn(worker) end
 	while not done and finished < total and os.clock() - t0 < ASSET_CAP do
-		bar.Size = UDim2.fromScale(finished / total, 1)
-		status.Text = ("Loading assets  %d of %d"):format(finished, total)
+		screen:Share(PACKS + (1 - PACKS) * finished / total)
+		screen:Status(("Loading assets  %d of %d"):format(finished, total))
 		RunService.Heartbeat:Wait()
 	end
-	bar.Size = UDim2.fromScale(1, 1)
-	status.Text = "Ready"
+	screen:Share(1)
+	screen:Status("Ready")
 end
 
 if not done then preloadAssets() end
