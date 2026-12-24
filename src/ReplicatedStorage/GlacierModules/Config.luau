@@ -196,9 +196,10 @@ Define("mp_shiftsprint", -1, FCVAR.REPLICATED)
 Define("sv_sprint_time", 0, FCVAR.REPLICATED)
 -- QUICK MELEE (+melee, Z): a swing with whatever is in your hands
 -- (MeleeServer). The nearest thing alive within range, in front, takes the
--- damage. Zombies sets it to 150: a zombie on round 1 in one, round 2 in two.
+-- damage: 150 is a player in one blow, a zombie on round 1 in one and round 2
+-- in two. THE SAME EVERYWHERE: no pack or mode sets these.
 Define("sv_melee", true, FCVAR.REPLICATED)
-Define("sv_melee_damage", 50, FCVAR.REPLICATED)
+Define("sv_melee_damage", 150, FCVAR.REPLICATED)
 Define("sv_melee_range", 5, FCVAR.REPLICATED)       -- studs from your eyes (~55 units)
 Define("sv_melee_cooldown", 0.75, FCVAR.REPLICATED) -- seconds between swings
 -- THE KNIFE (Player/Knife): the weapon whose model comes out and whose Melee

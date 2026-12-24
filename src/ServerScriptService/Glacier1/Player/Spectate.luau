@@ -220,7 +220,8 @@ local function targetPitchDeg(plr)
 	-- SIGN NOTE: this assumes State.cameraY is positive-up, same convention the
 	-- torso bend in CustomController uses. If in-eye spectating looks inverted
 	-- vertically, negate this one return value.
-	return info and info.pitch or 0
+	-- As its body is drawn (NotePitch), else as it last said.
+	return info and (info.drawn or info.pitch) or 0
 end
 
 -- THE MODE THE SERVER INSISTS ON (spec_forcemode), or nil when the player
@@ -612,6 +613,13 @@ function Spectate.NoteRemote(plr, packet)
 	end
 	info.pitch = packet.LOOK_PITCH or info.pitch
 	info.crouched = packet.CROUCHED or false
+	if Config.cl_interpolateRemotes == false then info.drawn = nil end
+end
+
+-- Its pitch as drawn this frame, eased between what it said as its body is.
+function Spectate.NotePitch(plr, pitch)
+	local info = remoteInfo[plr]
+	if info then info.drawn = pitch end
 end
 
 function Spectate.Update(dt)

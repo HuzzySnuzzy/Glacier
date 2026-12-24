@@ -1150,6 +1150,15 @@ local function dropNpcSteps(puppet)
 	npcSteps[puppet] = nil
 end
 
+-- The furthest any step carries (SoundKeys; metal, at a sprint): an NPC beyond
+-- it is not asked about.
+Sounds.STEPS_HEARD = 0
+for key, def in pairs(SoundKeys.Defs) do
+	if string.sub(key, 1, 5) == "step_" then
+		Sounds.STEPS_HEARD = math.max(Sounds.STEPS_HEARD, tonumber(def.range) or 0)
+	end
+end
+
 -- `position` is where the NPC's root is drawn this frame; `dt` the real
 -- time since the last.
 function Sounds.NPCStep(puppet, position, dt)

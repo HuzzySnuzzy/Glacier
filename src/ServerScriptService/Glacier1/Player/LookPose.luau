@@ -74,13 +74,19 @@ local function writeJoint(joint, now)
 	local base = current
 	if h then current = (h.w >= 0.999) and h.target or current:Lerp(h.target, h.w) end
 	if t then current = t.turn * current end
-	wrote[joint] = { written = current, base = base }
+	if last then
+		last.written, last.base = current, base
+	else
+		wrote[joint] = { written = current, base = base }
+	end
 	joint.Transform = current
 end
 
+local done = {}
+
 RunService.Stepped:Connect(function()
 	local now = os.clock()
-	local done = {}
+	table.clear(done)
 	for joint in pairs(holds) do
 		done[joint] = true
 		writeJoint(joint, now)

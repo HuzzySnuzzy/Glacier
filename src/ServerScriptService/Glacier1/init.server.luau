@@ -85,7 +85,17 @@ local PuppetSyncEvent = Instance.new("UnreliableRemoteEvent")
 PuppetSyncEvent.Name = "PuppetSync"
 PuppetSyncEvent.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 
+-- PASSED ON THIRTY TIMES A SECOND, not each time it comes: everyone draws the
+-- others from what came in the last tenth of a second (cl_interp), so more made
+-- nobody smoother, and each one goes to everybody. The server's own copy, and
+-- where shots are judged from (WeaponServer), still take every one. The limbs'
+-- places (POSE) are the server's alone.
+local BodyDetail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyDetail"))
+local RELAY_RATE = 30
+local relayPace = setmetatable({}, { __mode = "k" })   -- [Player] = its stream's
+
 PuppetSyncEvent.OnServerEvent:Connect(function(plr, packet)
+	if type(packet) ~= "table" then return end
 	local ID = plr.UserId
 	local Body = workspace:FindFirstChild(ID .. "RawBody")
 	if not Body then
@@ -94,10 +104,21 @@ PuppetSyncEvent.OnServerEvent:Connect(function(plr, packet)
 	end
 
 	local Puppet = Body:FindFirstChild("Puppet")
-	if Puppet and packet.CFRAME then
+	if Puppet and Puppet.PrimaryPart and typeof(packet.CFRAME) == "CFrame" then
 		Puppet.PrimaryPart.CFrame = packet.CFRAME
 	end
 
+	if #game:GetService("Players"):GetPlayers() < 2 then return end   -- (nobody to tell)
+	local pace = relayPace[plr]
+	if not pace then
+		pace = {}
+		relayPace[plr] = pace
+	end
+	if not BodyDetail.Pace(pace, os.clock(), RELAY_RATE) then return end
+	if packet.POSE ~= nil then
+		packet = table.clone(packet)
+		packet.POSE = nil
+	end
 	PuppetSyncEvent:FireAllClients(plr, packet)
 end)
 

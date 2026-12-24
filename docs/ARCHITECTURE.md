@@ -140,7 +140,28 @@ PackSystems.Init (after every other Init) starts each pack system's client half.
 ```
 
 Stepping before drawing is deliberate (see the comment above that loop).
-Heartbeat sends the body's state to the server (`PuppetSync`).
+Heartbeat sends the body's state to the server (`PuppetSync`), sixty times a
+second at most; the server passes it on to the others thirty times.
+
+### What nobody can see
+
+Roblox itself does not draw what is off the screen, or hidden behind walls: we
+add nothing to that. What it can't know of is the work our own code does for
+each body and gun every frame, so that is put off when nobody can see it:
+
+- **Where a body is** is set every frame, always. It is what shots, footsteps
+  and rounds through walls go by.
+- **How it holds itself** -- the aim of its arms and head, a crawl, its feet put
+  on the floor -- every frame while it may be on the screen, ten times a second
+  when it can't be, thirty when it is far off (`GlacierModules/BodyDetail`,
+  `Player/InView`). Through a scope far off counts as near. Behind a wall counts
+  as seen: finding out takes a ray for each, and a round may go through.
+- **A moving camo** on someone else's gun, and **gear swinging** on a body, stop
+  while they are off the screen.
+- **An NPC's footsteps** are worked out only as far off as a step can be heard.
+
+Anything new that does something for every body each frame should ask
+`InView.Of` the same way.
 
 **`State` is the blackboard.** Input writes intent, Physics and Vehicle write
 motion, Weapons writes fire state, Visuals/Sounds/HUDs read. Modules talk

@@ -69,6 +69,7 @@ local MuzzleFlash = require(script.MuzzleFlash)
 local Outlines = require(script.Outlines)
 local Explosions = require(script.Explosions)
 local RoundView = require(script.RoundView)
+local InView = require(script.InView)
 Explosions.Init()
 -- What special weapons do, drawn: chain lightning, air blasts (Specials).
 require(script.SpecialFX).Init()
@@ -78,6 +79,7 @@ local Scope = require(script.Scope)
 local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
+local BodyDetail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyDetail"))
 local InventorySync = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("InventorySync")
 Debug.Physics = Physics     -- lets it read the step counter
 
@@ -569,6 +571,7 @@ end)
 local HIT_PARTS = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 local POSE_INTERVAL = 0.1
 local lastPoseAt = -math.huge
+local syncPace = {}
 
 local function measurePose(puppet)
 	local root = puppet.PrimaryPart
@@ -588,7 +591,9 @@ RunService.Heartbeat:Connect(function()
 	-- and there is no point sending faster than they can draw.
 	Vehicle.Sync()
 
-	if State.playerPuppet and State.playerPuppet.PrimaryPart then
+	-- SIXTY A SECOND and no more (BodyDetail.Pace): it was once a frame, so a
+	-- screen running at 240 sent, and had passed on, four times the rest's.
+	if State.playerPuppet and State.playerPuppet.PrimaryPart and BodyDetail.Pace(syncPace, os.clock(), 60) then
 		
 		-- WHAT IS IN OUR HANDS NOW, and "" when nothing is. This used to send
 		-- the last weapon we HAD held, kept across an empty slot -- so everyone
@@ -627,7 +632,6 @@ RunService.Heartbeat:Connect(function()
 	
 end)
 
-local lastSeenWeapon = nil
 --=====================================================================
 -- REMOTE PUPPET INTERPOLATION
 --=====================================================================
@@ -755,7 +759,8 @@ local remoteHolding = {}   -- [Player] = true while their last packet named some
 local npcFeet = {}         -- [puppet] = { placed = root height the server used, air = bool, reach = eased }
 local lastRemoteUpdate = os.clock()
 
--- One of them, as it was at the time being drawn.
+-- One of them, as it was at the time being drawn. Where it is, every frame;
+-- how it holds itself, as often as anyone can see (BodyDetail).
 local function drawRemote(plr, buf, interp, dt)
 	local renderTime = renderClock(buf, interp)
 	-- NPCs' clock is the server's: what time they are being drawn at
@@ -768,28 +773,40 @@ local function drawRemote(plr, buf, interp, dt)
 	if plr:IsA("Player") and Vehicle.RiderDrawn(plr.UserId) then puppet = nil end
 	if puppet and puppet.PrimaryPart then
 		local cf, pitch = sampleAt(buf, renderTime)
+		local due, since, far = false, 0, 0
+		if cf then
+			local seen, looks
+			seen, far, looks = InView.Of(cf.Position)
+			due, since = BodyDetail.Due(buf, dt, seen, looks)
+		end
+		if pitch and plr:IsA("Player") then Spectate.NotePitch(plr, pitch) end
 		local feet = cf and not plr:IsA("Player") and npcFeet[plr]
 		-- (Not in the middle of an act -- a climb, clawing at boards: the
 		-- legs are lifted on purpose, BodyPose.)
 		if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false
 			and puppet:GetAttribute("PoseAct") == nil and puppet:GetAttribute("FreeBody") ~= true then
-			local reach = Visuals.FeetBelowRoot(puppet)
-			local hip = Visuals.HipHeightOf(puppet)
-			if reach and hip then
-				reach = math.clamp(reach, hip * 0.3, hip * 1.2)
-				feet.reach = feet.reach and (feet.reach + (reach - feet.reach) * (1 - math.exp(-20 * dt))) or reach
-				cf = cf + Vector3.new(0, feet.reach - feet.placed, 0)
+			if due or not feet.reach then
+				local reach = Visuals.FeetBelowRoot(puppet)
+				local hip = Visuals.HipHeightOf(puppet)
+				if reach and hip then
+					reach = math.clamp(reach, hip * 0.3, hip * 1.2)
+					feet.reach = feet.reach and (feet.reach + (reach - feet.reach) * (1 - math.exp(-20 * since))) or reach
+				end
 			end
+			if feet.reach then cf = cf + Vector3.new(0, feet.reach - feet.placed, 0) end
 		end
 		-- A crawler, or one down: its animation may lie it down itself.
 		if cf and not plr:IsA("Player") then cf = Visuals.RemoteLie(puppet, cf) end
 		if cf then
 			-- Aim first, root last: see LookPose.Apply.
-			BodyPose.Apply(puppet, remoteHolding[plr], dt)
-			LookPose.Apply(puppet, pitch, remoteHolding[plr], dt)
+			if due then
+				BodyPose.Apply(puppet, remoteHolding[plr], since)
+				LookPose.Apply(puppet, pitch, remoteHolding[plr], since)
+			end
 			puppet.PrimaryPart.CFrame = cf
-			-- An NPC's feet are heard from how it is drawn (Sounds).
-			if not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end
+			-- An NPC's feet are heard from how it is drawn (Sounds), as far
+			-- off as any step can be.
+			if far <= Sounds.STEPS_HEARD and not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end
 		end
 	end
 
@@ -816,6 +833,7 @@ local function updateRemotePuppets()
 	local now = os.clock()
 	local dt = math.min(now - lastRemoteUpdate, 0.1)
 	lastRemoteUpdate = now
+	InView.Look()
 
 	for plr, buf in pairs(remoteBuffers) do
 		if not plr.Parent then
@@ -943,10 +961,6 @@ PuppetSync.OnClientEvent:Connect(function(plr, packet)
 	if plr == Players.LocalPlayer then return end
 	if type(packet) ~= "table" then return end
 	
-	if packet.WEAPON ~= lastSeenWeapon then
-		print("[remote] weapon changed:", lastSeenWeapon, "->", packet.WEAPON)
-		lastSeenWeapon = packet.WEAPON
-	end
 	local rawBody = workspace:FindFirstChild(plr.UserId .. "RawBody")
 	local puppet = rawBody and rawBody:FindFirstChild("Puppet")
 	if not puppet then return end

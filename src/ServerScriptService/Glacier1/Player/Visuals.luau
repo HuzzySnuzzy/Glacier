@@ -2412,15 +2412,12 @@ local function feetBelowRoot(puppet)
 	local lowest = math.huge
 	for _, part in ipairs(legs) do
 		if part.Parent then
+			-- The lowest of its eight corners: how far each half of it reaches
+			-- down, whichever way up it is. (For every body, most frames.)
 			local cf = inv * part.CFrame
 			local h = part.Size / 2
-			for _, x in ipairs({ -h.X, h.X }) do
-				for _, y in ipairs({ -h.Y, h.Y }) do
-					for _, z in ipairs({ -h.Z, h.Z }) do
-						lowest = math.min(lowest, (cf * Vector3.new(x, y, z)).Y)
-					end
-				end
-			end
+			lowest = math.min(lowest, cf.Position.Y - math.abs(cf.RightVector.Y) * h.X
+				- math.abs(cf.UpVector.Y) * h.Y - math.abs(cf.LookVector.Y) * h.Z)
 		end
 	end
 	return lowest < math.huge and -lowest or nil

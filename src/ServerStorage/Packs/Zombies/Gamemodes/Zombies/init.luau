@@ -5545,7 +5545,6 @@ local SETTINGS = {
 	sv_falldamage_fatal = 63,      -- 300 kills
 	sv_tagging = 0.8,              -- a swipe slows you a little, briefly
 	sv_tagging_time = 0.3,
-	sv_melee_damage = 150,         -- the knife: one on round 1, two on round 2
 	sv_ads = true,                 -- every gun aims down its sights (alt fire)
 }
 

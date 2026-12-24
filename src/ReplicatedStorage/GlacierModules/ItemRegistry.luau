@@ -263,6 +263,16 @@ function ItemRegistry.KnifeClass(name)
 	return ItemRegistry.Class(name) or ItemRegistry.Class("Bayonet") or ItemRegistry.Class("Knife")
 end
 
+-- THE BLADE IN YOUR HANDS: `name`'s class if it is a melee weapon with
+-- something to hold (not bare hands), which the quick melee then swings. nil:
+-- a gun, a grenade, nothing.
+function ItemRegistry.BladeOf(name)
+	local class, stats = ItemRegistry.Resolve(name)
+	if not class or type(stats) ~= "table" or stats.slot ~= "melee" or stats.throwable ~= nil then return nil end
+	if ItemRegistry.Hidden(class) or not ItemRegistry.HeldModel(class) then return nil end
+	return class
+end
+
 --=====================================================================
 -- BEHAVIOUR
 --=====================================================================

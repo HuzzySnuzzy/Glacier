@@ -5,9 +5,10 @@
 -- of Duty's knife. The client sends where it is looking (Player/Weapons);
 -- here the server finds what that swing reaches -- the nearest player, NPC
 -- or training dummy within sv_melee_range, in front of you, with nothing
--- solid between -- and hurts it by sv_melee_damage (Zombies: 150, a zombie
--- on round 1 in one, round 2 in two). Window clips (PlayerClip) do not
--- stop it: a zombie at the boards can be knifed through them.
+-- solid between -- and hurts it by sv_melee_damage (150: a player in one
+-- blow; a zombie on round 1 in one, round 2 in two). THE SAME IN EVERY MODE,
+-- and with none: no pack has numbers of its own for it. Window clips
+-- (PlayerClip) do not stop it: a zombie at the boards can be knifed through.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,16 +20,23 @@ local Registry = require(script.Parent:WaitForChild("Registry"))
 local Health   = require(script.Parent:WaitForChild("Health"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 
--- THE KNIFE a player swings: theirs (the MeleeKnife attribute a game mode
--- sets -- Zombies' map knife, one off a wall), else everyone's
--- (sv_melee_knife). Its module's `meleeDamage`, when it has one, is what a
--- blow does instead of sv_melee_damage.
+-- THE KNIFE a player swings: the melee weapon in their hands, else theirs
+-- (the MeleeKnife attribute a game mode sets -- Zombies' map knife, one off a
+-- wall), else everyone's (sv_melee_knife). Its module's `meleeDamage`, when it
+-- has one, is what a blow does instead of sv_melee_damage. Third: whether it
+-- is the one in their hands.
 local function knifeOf(plr)
+	local okH, held = pcall(Glacier.HeldClass, plr)
+	held = okH and ItemRegistry.BladeOf(held) or nil
+	if held then
+		local okS, stats = pcall(ItemRegistry.Stats, held)
+		return held, okS and stats or nil, true
+	end
 	local own = plr:GetAttribute("MeleeKnife")
 	local class = ItemRegistry.KnifeClass((type(own) == "string" and own ~= "") and own or Config.Values.sv_melee_knife)
-	if not class then return nil, nil end
+	if not class then return nil, nil, false end
 	local okS, stats = pcall(ItemRegistry.Stats, class)
-	return class, okS and stats or nil
+	return class, okS and stats or nil, false
 end
 
 local function knifeDamage(plr)
@@ -149,12 +157,13 @@ local function showStab(plr, knife, lunged)
 	puppet:SetAttribute("PoseActStart", start)
 	-- A lunge's blow is a stab straight ahead; any other, a swipe.
 	puppet:SetAttribute("PoseAct", lunged and "Stab" or "Swipe")
-	local arm = knife and puppet:FindFirstChild("Right Arm")
+	-- (One in its hands already swings that.)
+	local class, _, inHand = knifeOf(plr)
+	local arm = knife and not inHand and puppet:FindFirstChild("Right Arm")
 	local made = nil
 	local handPoint = nil   -- where the hand holds it, in the knife's place as it lies
 	-- The knife's own model when it has one, held as a weapon is held.
-	local class = arm and knifeOf(plr)
-	local template = class and ItemRegistry.HeldModel(class)
+	local template = arm and class and ItemRegistry.HeldModel(class)
 	local armGrip = arm and arm:FindFirstChild("RightGripAttachment")
 	if template and armGrip and arm:IsA("BasePart") and not arm:FindFirstChild("GlacierKnife") then
 		made = template:Clone()
@@ -237,7 +246,7 @@ remote.OnServerEvent:Connect(function(plr, look, lunged, knife)
 	if lunged == true then
 		range = math.max(range, math.clamp(tonumber(Config.Values.sv_melee_lunge) or 0, 0, 20) + 1)
 	end
-	local damage = math.max(tonumber(Config.Values.sv_melee_damage) or 50, 0)
+	local damage = math.max(tonumber(Config.Values.sv_melee_damage) or 150, 0)
 	-- A knife that came out, with its own say over what it does.
 	if knife == true then damage = knifeDamage(plr) or damage end
 

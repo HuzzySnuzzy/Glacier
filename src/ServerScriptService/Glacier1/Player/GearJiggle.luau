@@ -33,6 +33,7 @@ local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local InView = require(script.Parent:WaitForChild("InView"))
 
 local GearJiggle = {}
 
@@ -145,6 +146,7 @@ local function moveBodies(dt, camPos)
 			m.last, m.vel, m.accel = nil, nil, Vector3.zero
 		else
 			local pos = root.Position
+			m.seen = InView.Of(pos)
 			local raw = m.last and (pos - m.last) / dt or Vector3.zero
 			local jumped = m.last and (pos - m.last).Magnitude > 20
 			if jumped then raw = Vector3.zero end
@@ -205,6 +207,7 @@ function GearJiggle.Update(dt)
 
 	local cam = Workspace.CurrentCamera
 	local camPos = cam and cam.CFrame.Position or Vector3.zero
+	InView.Look()
 	moveBodies(dt, camPos)
 	local rattle = Config.cl_gear_sounds ~= false
 
@@ -215,7 +218,10 @@ function GearJiggle.Update(dt)
 		if not (model.Parent and joint.Parent and part) then
 			pieces[model] = nil
 		elseif m and m.last and p.jig > 0 then
-			if on then
+			-- (Off the screen it hangs still. It is heard all the same.)
+			if on and not m.seen then
+				if p.x ~= Vector3.zero then still(p) end
+			elseif on then
 				local a = part.CFrame:VectorToObjectSpace(m.accel or Vector3.zero)
 				-- It lags: the bottom swings against where the body is going.
 				local amount = p.jig * scale

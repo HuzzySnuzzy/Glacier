@@ -1,6 +1,7 @@
 	-- ModuleScript: Character
 	local State = require(script.Parent.State)
 	local LocalHide = require(script.Parent.LocalHide)
+	local Knife = require(script.Parent.Knife)
 	local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 	local Character = {}
 	local Inventory = require(game.ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
@@ -175,6 +176,8 @@
 		elseif holding and vmMode == 2 then
 			showArms = true           -- world only: the body holds it in view
 		end
+		-- The knife out, on arms of its own (Player/Knife): not these as well.
+		if Knife.HidesArms() then showArms = false end
 
 		-- The menu's shot (MenuCam) circles you from outside: all of you, solid.
 		local whole = State.isThirdPerson or State.inVehicle == true or State.menuShot == true

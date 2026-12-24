@@ -285,7 +285,9 @@ local function gun(parent, camo, n, far)
 	return list
 end
 local function load()
-	stubs = { Config = Config, Gunsmith = Gunsmith, LivePictures = assert(loadfile(LIVE))(), CamoStreaks = Streaks, CamoArt = Art }
+	stubs = { Config = Config, Gunsmith = Gunsmith, LivePictures = assert(loadfile(LIVE))(), CamoStreaks = Streaks, CamoArt = Art,
+		-- (What is on the screen: all but what is `behind` you.)
+		InView = { Look = function() end, Of = function(at) return not behind, at.Magnitude end } }
 	-- (`gun:IsDescendantOf(game)`: the stand-in place is not that table.)
 	local motion = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/CamoMotion.luau"))
 	setfenv(motion, setmetatable({ game = setmetatable({ GetService = game.GetService }, { __index = place }) }, { __index = _G }))
@@ -328,6 +330,17 @@ filmed = wrote - hexed
 check(math.abs(hexed - filmed) <= 2 and hexed >= 58, "asked for more than that they take turns (" .. hexed .. ", " .. filmed .. ")")
 Config.cl_camo_rate = 30
 check(not (prism[1].Color == colour), "a rainbow gun's own colour turns")
+-- Off the side of the screen another's is not drawn; yours is.
+behind = true
+run(0.5)
+wrote, hexed = 0, 0
+run(1)
+check(hexed >= 28 and wrote == hexed, "nobody else's is drawn while they are off the screen (" .. hexed .. ", " .. wrote - hexed .. ")")
+behind = false
+run(0.5)
+wrote, hexed = 0, 0
+run(1)
+check(wrote - hexed >= 28, "and is again once they are back on it (" .. wrote - hexed .. ")")
 local v = Motion.At(camos.Hex, 1)
 check(math.abs(v.u - 0.5) < 1e-9 and v.v == 0 and v.strong <= 0.8 and v.strong >= 0.4, "how far on and how strong, by the clock")
 check(Motion.At(camos.Film, 0.05).frame == 1 and Motion.At(camos.Film, 0.15).frame == 2, "a flipbook by the clock")

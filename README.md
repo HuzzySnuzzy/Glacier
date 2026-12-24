@@ -276,6 +276,9 @@ Zombies uses both to send each zombie to its own window. See
 
 ## Quick melee
 
+**The same in every game mode, and with no pack at all**: no mode has numbers
+of its own for it, and the same knife comes out whatever is in your hands.
+
 V, or R3 on a controller (rebind it in Options > Keys), swings whatever is
 in your hands, or your bare hands, like Call of Duty's knife. Third person
 has no keyboard key of its own any more: it's the d-pad's right, or bind
@@ -283,8 +286,8 @@ one. The swing:
 - stops a reload or a charge, ends a sprint, and holds the trigger for a
   moment
 - hits the nearest player, NPC or training dummy within `sv_melee_range`
-  (5 studs) in front of you, for `sv_melee_damage` (50; Zombies 150), once
-  every `sv_melee_cooldown` (0.75 s)
+  (5 studs) in front of you, for `sv_melee_damage` (150: a player in one
+  blow, a zombie on round 1 in one), once every `sv_melee_cooldown` (0.75 s)
 - reaches through window clips but not walls
 - leaves an impact everyone sees and hears, as a round does: blood on a
   body, or on a wall or floor in front of you that surface's particles, a
@@ -312,8 +315,10 @@ a little way back toward its `TrailBase` attachment (Dev Tools' Weapons tab
 > Knife trail, for a melee weapon: make them from the guess, select them
 to move, or nudge them), or the game's guess: the end furthest from the
 grip and a third of the way back. A weapon with a `Melee` viewmodel
-animation of its own swings that instead (a rifle butt), and a melee
-weapon in hand is the knife already. Everyone else sees your right arm
+animation of its own swings that instead (a rifle butt). A melee weapon in
+your hands goes down like a gun does, and is the blade that comes up. With
+empty hands the arms you see are your body's own (`cl_firstPersonBody`): they
+are out of sight until the knife is away again. Everyone else sees your right arm
 swipe, or stab after a lunge (BodyPose's `Swipe` and `Stab` acts), with
 the knife -- its own model -- and its trail in your hand.
 

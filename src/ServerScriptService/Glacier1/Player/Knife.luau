@@ -13,9 +13,12 @@
 --   * No animation on it: its own model, swung by the slash done here
 --     (a SWIPE, or a STAB when you lunge; below). Not installed at all: a knife built
 --     here, of boxes, and the same slash. Nothing to set up either way.
---   * A held weapon with a Melee animation of its own swings that (a rifle
---     butt, say), and a melee weapon in hand is a knife already: neither
---     pulls one out.
+--   * THE SAME WHATEVER IS IN YOUR HANDS, in every mode and with none: a gun,
+--     nothing, or a melee weapon -- that one goes down with the rest and is
+--     the blade that comes up. Only a weapon with a Melee animation of its own
+--     swings that instead (a rifle butt, say).
+--   * Empty-handed, the arms you see are your body's (Character): out of sight
+--     while the knife is out (Knife.HidesArms).
 --
 -- THE LUNGE, as Call of Duty has it: something to hit in front of you, in
 -- sight, past arm's reach but within sv_melee_lunge studs -- you are carried
@@ -126,9 +129,13 @@ local function strip(model)
 end
 
 -- The knife weapon, if there is one installed.
--- Yours (the MeleeKnife attribute a game mode gives you: Zombies' map
--- knife, a knife off a wall), else everyone's (sv_melee_knife).
-local function knifeClass()
+-- The melee weapon in your hands (`held`), else yours (the MeleeKnife
+-- attribute a game mode gives you: Zombies' map knife, a knife off a wall),
+-- else everyone's (sv_melee_knife). The server's say is the same: knifeOf in
+-- MeleeServer.
+local function knifeClass(held)
+	held = ItemRegistry.BladeOf(held)
+	if held then return held end
 	local own = plr:GetAttribute("MeleeKnife")
 	return ItemRegistry.KnifeClass((type(own) == "string" and own ~= "") and own or Config.sv_melee_knife)
 end
@@ -395,17 +402,18 @@ end
 -- THE SWING
 --=====================================================================
 
--- A swing starts: `s` the held weapon's stats, `land(lunged)` what to do
--- when the blade lands (Player/Weapons sends it to the server).
-function Knife.Start(s, land)
+-- A swing starts: `s` the held weapon's stats and `held` its class (nil:
+-- empty hands), `land(lunged)` what to do when the blade lands
+-- (Player/Weapons sends it to the server).
+function Knife.Start(s, land, held)
 	local now = State.gameTime or 0
 	local cam = workspace.CurrentCamera
 	local own = s and s.viewmodelAnims and s.viewmodelAnims.Melee
-	local pull = not own and not (s and s.slot == "melee")
+	local pull = not own
 	local swing = { start = now, pull = pull, land = land }
 
 	if pull then
-		local class = knifeClass()
+		local class = knifeClass(held)
 		local def = class and animOf(class)
 		local rig = build(class, def)
 		if rig then
@@ -526,6 +534,17 @@ function Knife.Update(dt)
 	if over and (not swing.animLength or now >= swing.start + swing.animLength) then
 		State.knife = nil
 	end
+end
+
+-- YOUR BODY'S OWN ARMS in first person (what you see of yourself with empty
+-- hands): away while the knife's are out, and until the body's own swing is
+-- over -- it stabs along for everyone else (MeleeServer), and would be seen
+-- at it as the knife went.
+function Knife.HidesArms()
+	if State.knife and State.knife.pull then return true end
+	local puppet = State.playerPuppet
+	local act = puppet and puppet:GetAttribute("PoseAct")
+	return act == "Swipe" or act == "Stab"
 end
 
 -- Cancelled (a death, a vehicle): no lunge, nothing shown.

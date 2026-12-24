@@ -40,6 +40,7 @@ local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
 local Art      = require(Modules:WaitForChild("CamoArt"))
 local Streaks  = require(Modules:WaitForChild("CamoStreaks"))
 local Live     = require(script.Parent:WaitForChild("LivePictures"))
+local InView   = require(script.Parent:WaitForChild("InView"))
 
 local CamoMotion = {}
 
@@ -438,7 +439,8 @@ local function start()
 	end
 end
 
--- Drawn on this screen, near enough: not your body's hidden copy of the gun in
+-- Drawn on this screen, near enough and not off the side of it (it moves again
+-- once it is back on, at the next look): not your body's hidden copy of the gun in
 -- first person, nor the viewmodel behind a scope. In a menu (the gunsmith's
 -- preview): while it is open.
 local function shown(part, cam, eye)
@@ -447,11 +449,12 @@ local function shown(part, cam, eye)
 		local gui = part:FindFirstAncestorWhichIsA("LayerCollector")
 		return gui ~= nil and gui.Enabled
 	end
-	return part:IsDescendantOf(cam) or motion() >= 2 and (part.Position - eye).Magnitude <= RANGE
+	return part:IsDescendantOf(cam) or motion() >= 2 and (part.Position - eye).Magnitude <= RANGE and (InView.Of(part.Position))
 end
 
 local function look(now, cam)
 	local eye = cam.CFrame.Position
+	InView.Look()
 	for _, p in pairs(pictures) do
 		for _, s in ipairs(p.sheets) do s.seen, s.mine = false, false end
 	end

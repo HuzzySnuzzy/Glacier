@@ -107,9 +107,6 @@ local SETTINGS = {
 	sv_ads = true,
 	sv_ads_movespeed = 0.5,
 	weapon_spread_ads_scale = 0,
-	-- The knife is a key (V), not a weapon you hold: one blow, and a lunge.
-	sv_melee_damage = 150,
-	sv_melee_lunge = 11,
 	-- Any two guns, one swapped for one on the floor, and grenades in a
 	-- pocket off the hotbar (G).
 	mp_slotrules = "free",

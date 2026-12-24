@@ -1170,13 +1170,14 @@ quickMelee = function(s)
 	if State.isReloading then Weapons.CancelReload() end
 	if State.charge then endCharge(false) end
 	State.meleeAnim = (s and s.viewmodelAnims and s.viewmodelAnims.Melee) and true or false
+	local item = s and Inventory.Active(State) or nil
 	if State.meleeAnim then Visuals.PlayAnim("Melee", 0.05) end
 	-- Sent when the blade lands -- after a lunge, at the end of it.
 	Knife.Start(s, function(lunged, pulled)
 		meleeRemote = meleeRemote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GlacierMelee")
 		local cam = workspace.CurrentCamera
 		if meleeRemote and cam then meleeRemote:FireServer(cam.CFrame.LookVector, lunged == true, pulled == true) end
-	end)
+	end, item and item.class or nil)
 end
 
 function Weapons.CancelReload()

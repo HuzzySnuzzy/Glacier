@@ -1500,7 +1500,6 @@ classic Call of Duty zombies, and puts every value back when it stops:
 | `sv_airaccelerate` | 3 | 10 | next to no air strafing |
 | `sv_falldamage_safe` / `_fatal` | 41 / 63 | 52.7 / 93.1 | a fall of 128 units starts to hurt, 300 kills |
 | `sv_tagging` / `_time` | 0.8 / 0.3 | 0.55 / 0.4 | a swipe slows you a little, briefly |
-| `sv_melee_damage` | 150 | 50 | the knife |
 | `mp_friendlyfire` | false | false | |
 | `sv_dropWeapons` | false | true | no dropping guns: you swap them at a wall buy or the crate |
 | `sv_select_empty` | false | true | an empty slot can't be chosen (number key, scroll, last slot, the wheel's hands down); empty hands go onto a gun |
