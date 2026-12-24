@@ -12,7 +12,8 @@ local Rules = {}
 -- What each mode is, and its own numbers (a server's mp_scorelimit,
 -- mp_timelimit and mp_respawndelay go over them).
 --   score    what wins it          time     minutes (a round's, in rounds)
---   respawn  seconds dead          rounds   one life a round
+--   respawn  seconds dead before you may come back in (mp_respawnauto: by
+--            yourself)             rounds   one life a round
 Rules.MODES = {
 	TeamDeathmatch = {
 		label = "TEAM DEATHMATCH", short = "TDM", teams = true, score = 75, time = 10, respawn = 3,

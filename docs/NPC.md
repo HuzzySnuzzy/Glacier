@@ -580,7 +580,9 @@ seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-pl
   when they are revived.
 - **Watched when you're dead:** the puppet's `Spectatable` attribute true
   puts the NPC among who a dead player spectates (after the players), named
-  by its `SpectateName` attribute. Zombies' companion soldiers are.
+  by its `SpectateName` attribute. Zombies' companion soldiers are. Seen in
+  first person with their aim, up and down as well. A number in `SpectateId`
+  is for `SpectateOnly` (docs/HUB.md, Dead).
 - A game mode can also set `reloadScale` and `fireScale` on the NPC's table
   (the second thing `SpawnNPC` returns): 0.5 reloads in half the time, or
   fires twice as often.

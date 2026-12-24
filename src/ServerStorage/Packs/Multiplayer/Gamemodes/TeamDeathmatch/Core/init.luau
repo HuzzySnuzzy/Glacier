@@ -22,6 +22,11 @@
 -- mp_flag zones, Search and Destroy mp_bombsite things. The map's DisplayName, TeamCT
 -- and TeamT attributes name it and its two sides.
 --
+-- DEAD, you look through the eyes of whoever got you (Player/Spectate, by the
+-- SpectateOnly attribute) until you are back: when you ask, once the mode's
+-- delay is over, or by yourself after mp_respawnauto. In a mode with rounds
+-- you watch your own side, and nobody else.
+--
 -- WHAT PLAYERS SEE is drawn by the pack's system (Systems/Multiplayer) from
 -- ReplicatedStorage.MultiplayerMatch, kept here: Mode, Label, Goal, Phase,
 -- Until (server time), Limit, ScoreCT, ScoreT, Round, Attackers, Winner,
@@ -546,7 +551,11 @@ function Match:chosen(plr, index)
 		self.picked[plr] = true
 	end
 	if alive(plr) then return end
-	if (index and asked) or due then self:goIn(plr) end
+	if (index and asked) or due then
+		self:goIn(plr)
+	elseif index then
+		self:comeBack(plr)   -- (Picked while dead: that is asking to be back in, too.)
+	end
 end
 
 function Match:spawn(plr, first)
@@ -571,7 +580,7 @@ function Match:spawn(plr, first)
 	end
 	self.deadUntil[plr] = nil
 	self.hurt[plr] = nil
-	plr:SetAttribute("MpBack", nil)
+	for _, key in ipairs({ "MpBack", "MpAuto", "SpectateOnly" }) do plr:SetAttribute(key, nil) end
 	-- (Spawning takes a moment: a countdown may have begun or ended in it.)
 	local held = self.at == "countdown" or self.at == "over" or self.at == "final"
 	holdStill(plr, held)
@@ -605,12 +614,15 @@ function Match:maySpawn(plr)
 	return true
 end
 
--- Back in once they have been dead long enough.
-function Match:back(plr, seconds)
+-- Back in once they have been dead long enough. With `auto`, more seconds than
+-- that: from the first on when they ask (Match:comeBack), at the second anyway.
+function Match:back(plr, seconds, auto)
 	local till = now() + seconds
-	self.deadUntil[plr] = till
+	auto = auto and auto > seconds and auto or nil
+	self.deadUntil[plr], self.eager[plr] = till, nil
 	plr:SetAttribute("MpBack", till)
-	task.delay(seconds, function()
+	plr:SetAttribute("MpAuto", auto and now() + auto or nil)
+	local function bring()
 		if not self.on or self.deadUntil[plr] ~= till or not self:isIn(plr) or alive(plr) then return end
 		self.deadUntil[plr] = nil
 		-- (In the middle of changing class: when they are done.)
@@ -619,7 +631,24 @@ function Match:back(plr, seconds)
 		elseif self:maySpawn(plr) then
 			self:spawn(plr)
 		end
-	end)
+	end
+	if auto then
+		task.delay(seconds, function()
+			if self.eager[plr] and not isPicking(plr) then bring() end
+		end)
+	end
+	task.delay(auto or seconds, bring)
+end
+
+-- RESPAWN, asked for by someone dead: now, or as soon as they may.
+function Match:comeBack(plr)
+	local till = self.deadUntil[plr]
+	if not till or not self.inside[plr] or self.pending[plr] or alive(plr) then return end
+	if till > now() then
+		self.eager[plr] = true
+	elseif not isPicking(plr) and self:maySpawn(plr) then
+		self:spawn(plr)
+	end
 end
 
 -- JOIN: which class, and then out of the menu and into the match.
@@ -767,12 +796,15 @@ function Match:onKilled(victim, attacker, group)
 	end
 	self.hurt[plr] = nil
 	plr:SetAttribute("MpZone", nil)
+	-- WHOSE EYES they see it through until they are back: whoever got them, a
+	-- bot as well; 0, nobody (a fall): their own body.
+	if not isBot(plr) then plr:SetAttribute("SpectateOnly", not self.def.rounds and (killer and killer.UserId or 0) or nil) end
 	-- (A bot is not quite as quick to press the button.)
 	local slow = isBot(plr) and math.random() * 2 or 0
 	if self.at == "waiting" or self.at == "countdown" then
 		self:back(plr, WARMUP_RESPAWN)
 	elseif self.at == "live" and not self.def.rounds and not self.decided then
-		self:back(plr, math.max(self.respawn, 0.5) + slow)
+		self:back(plr, math.max(self.respawn, 0.5) + slow, not isBot(plr) and tonumber(Config.Get("mp_respawnauto")) or nil)
 	end
 end
 
@@ -798,7 +830,7 @@ end
 
 function Match:onLeft(plr)
 	if self.hooks.left then pcall(self.hooks.left, self, plr) end
-	for _, list in ipairs({ self.inside, self.side, self.kills, self.deadUntil, self.pending, self.lastHurt, self.hurt, self.shieldUntil, self.asking, self.due, self.picked }) do
+	for _, list in ipairs({ self.inside, self.side, self.kills, self.deadUntil, self.pending, self.lastHurt, self.hurt, self.shieldUntil, self.asking, self.due, self.picked, self.eager }) do
 		list[plr] = nil
 	end
 	for _, list in pairs(self.hurt) do list[plr] = nil end
@@ -1082,6 +1114,7 @@ function Core.Mode(id, hooks)
 			showJoin = G.Remote("ShowJoinUI"),
 			inside = {}, side = {}, kills = {}, deadUntil = {}, pending = {}, hurt = {}, lastHurt = {}, shieldUntil = {},
 			asking = {}, due = {}, picked = {},      -- (Match:ask)
+			eager = {},                              -- (Match:comeBack)
 			score = { CT = 0, T = 0 }, spots = {}, limit = def.score, minutes = def.time, respawn = def.respawn,
 			team = {},
 		}, Match)
@@ -1109,7 +1142,9 @@ function Core.Mode(id, hooks)
 		m:set("Rounds", def.rounds == true)
 
 		saved = {}
+		-- (With rounds, the dead see what their own side sees, and no more.)
 		local settings = { spec_everyone = not def.teams }
+		if def.rounds then settings.spec_forcemode, settings.spec_allowFreecam = 0, false end
 		for key, value in pairs(SETTINGS) do settings[key] = value end
 		for key, value in pairs(settings) do
 			local was = Config.Get(key)
@@ -1165,6 +1200,7 @@ function Core.Mode(id, hooks)
 		for name, fn in pairs(hooks.on or {}) do hear(name, fn) end
 		track(G.Remote("RequestSpawn").OnServerEvent:Connect(function(plr) mine:deploy(plr) end))
 		track(m.event.OnServerEvent:Connect(function(plr, op)
+			if op == "back" then return mine:comeBack(plr) end
 			local t = os.clock()
 			if mine.asked and mine.asked[plr] and t - mine.asked[plr] < 1 then return end
 			mine.asked = mine.asked or setmetatable({}, { __mode = "k" })
@@ -1228,7 +1264,7 @@ function Core.Mode(id, hooks)
 			for _, plr in ipairs(Players:GetPlayers()) do
 				holdStill(plr, false)
 				shelter(plr, false)
-				for _, key in ipairs({ "MpScore", "MpAssists", "MpZone", "MpBack", "MpBomb" }) do plr:SetAttribute(key, nil) end
+				for _, key in ipairs({ "MpScore", "MpAssists", "MpZone", "MpBack", "MpAuto", "MpBomb", "SpectateOnly" }) do plr:SetAttribute(key, nil) end
 			end
 			was.state:Destroy()
 		end

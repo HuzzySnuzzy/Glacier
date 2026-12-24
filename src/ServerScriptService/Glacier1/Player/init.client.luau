@@ -782,7 +782,7 @@ local function drawRemote(plr, buf, interp, dt)
 			seen, far, looks = InView.Of(cf.Position)
 			due, since = BodyDetail.Due(buf, dt, seen, looks)
 		end
-		if pitch and plr:IsA("Player") then Spectate.NotePitch(plr, pitch) end
+		if pitch and plr:IsA("Player") then Spectate.NotePitch(plr, pitch) else buf.pitch = pitch end
 		local feet = cf and not plr:IsA("Player") and npcFeet[plr]
 		-- (Not in the middle of an act -- a climb, clawing at boards: the
 		-- legs are lifted on purpose, BodyPose.)
@@ -829,6 +829,12 @@ local function alone(what, fn, ...)
 	if ok or remoteTold[what] then return end
 	remoteTold[what] = true
 	warn(("[Remote bodies] %s: %s"):format(what, tostring(err)))
+end
+
+-- Where an NPC looks, for whoever watches through its eyes.
+Spectate.PitchOfNPC = function(puppet)
+	local buf, feet = remoteBuffers[puppet], npcFeet[puppet]
+	return buf and buf.pitch or feet and feet.pitch or 0
 end
 
 local function updateRemotePuppets()
@@ -879,7 +885,7 @@ task.spawn(function()
 			remoteHolding[puppet] = weapon ~= ""
 			local feet = npcFeet[puppet] or {}
 			npcFeet[puppet] = feet
-			feet.placed = tonumber(reach)
+			feet.placed, feet.pitch = tonumber(reach), pitch
 			-- (Lying, a crawler or one down: no feet to stand it on.)
 			feet.air = anim == "Jump" or anim == "Fall" or anim == "Swim"
 				or anim == "Prone" or anim == "ProneMove"

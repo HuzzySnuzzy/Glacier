@@ -143,6 +143,7 @@ on beside them. Pick one, and in you go with it.
   they used last as the countdown ends. Rounds and respawns do not ask again.
   Dead, Square (or E) is **CHANGE CLASS**: you are not brought back until you
   have picked, and no sooner than you would have been.
+  Then you are in as soon as you may be, without asking (below).
   `mp_pickclass 0`: nobody is asked.
 - **Zombies:** as a game starts, and when you join one. The first round waits
   until everyone has picked, or `sv_zombies_class_time` (20 seconds; 0: nobody
@@ -265,7 +266,8 @@ page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).
 |---|---|---|
 | `mp_scorelimit` | 0 | what wins (rounds, in Search and Destroy); 0: the mode's own |
 | `mp_timelimit` | -1 | minutes (a round's, in rounds); 0: no clock, -1: the mode's own |
-| `mp_respawndelay` | -1 | seconds before you are back; -1: the mode's own |
+| `mp_respawndelay` | -1 | seconds dead before you may come back in; -1: the mode's own |
+| `mp_respawnauto` | 5 | seconds dead and you are back in without asking; 0: as soon as you may be |
 | `mp_minPlayers` | 2 | how many it waits for |
 | `mp_countdown` | 8 | seconds held at the spawn first |
 | `mp_pickclass` | 1 | everyone picks a class on the way into a match (0: in with the one they used last) |
@@ -277,6 +279,27 @@ page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).
 | `mp_bombtimer` | 45 | seconds from planted to bang |
 | `mp_bots` | -1 | bots make a match up to this many; 0 none, -1 the mode's own (8, or 6 in Free for All) |
 | `mp_bots_most` | 4 | more players in the match than this, and there are no bots |
+
+### Dead
+
+**With respawns** (Team Deathmatch, Hardpoint, Domination, Free for All):
+your body falls, and a second later you see through the eyes of whoever got
+you, player or bot, until you are back. Nobody else can be picked. If they
+die the view stays where it was, and goes back to them once they are up. A
+fall, or your own grenade: you watch your own body.
+
+**RESPAWN** is Space, a click, Cross / A, or a tap on the words, once the
+mode's delay is over (2 to 4 seconds). Pressed sooner, you are in the moment
+it is. Not pressed, you are in after five seconds (`mp_respawnauto`).
+
+**With rounds** (Search and Destroy): your own side's eyes only, bots with
+them, and no roaming camera. Click, RB / LB or tap for the next one. With
+nobody left of yours the view stays where it was.
+
+For a mode of your own: `plr:SetAttribute("SpectateOnly", id)` on the server
+as they die, with a player's `UserId` or an NPC's `SpectateId` (an attribute
+you give its puppet); 0 for nobody, nil for the usual.
+(`tools/test_spectate.lua`)
 
 ### Bots
 

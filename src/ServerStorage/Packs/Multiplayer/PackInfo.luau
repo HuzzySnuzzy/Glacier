@@ -21,7 +21,7 @@ local function with(list, ...)
 end
 
 local function respawn(own)
-	return { Key = "mp_respawndelay", Label = "Respawn delay", Desc = "Seconds before you are back in", Choices = { 0, 1, 2, 3, 4, 5, 7.5, 10 }, Default = own, Fmt = "%g s" }
+	return { Key = "mp_respawndelay", Label = "Respawn delay", Desc = "Seconds before you can come back in", Choices = { 0, 1, 2, 3, 4, 5, 7.5, 10 }, Default = own, Fmt = "%g s" }
 end
 -- (Bots make up the numbers: Core/Bots. Gone once there are more than
 -- mp_bots_most players.)

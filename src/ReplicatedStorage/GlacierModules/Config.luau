@@ -1125,7 +1125,8 @@ Define("mp_minPlayers", 2, FCVAR.REPLICATED)                    -- 1 = solo test
 -- each mode has its own numbers.
 Define("mp_scorelimit", 0, FCVAR.REPLICATED)           -- what wins it (rounds, in Search and Destroy); 0: the mode's own
 Define("mp_timelimit", -1, FCVAR.REPLICATED)           -- minutes (a round's, in rounds); 0: no clock, -1: the mode's own
-Define("mp_respawndelay", -1, FCVAR.REPLICATED)        -- seconds dead before you are back; -1: the mode's own
+Define("mp_respawndelay", -1, FCVAR.REPLICATED)        -- seconds dead before you may come back in; -1: the mode's own
+Define("mp_respawnauto", 5, FCVAR.REPLICATED)         -- seconds dead and you are back in without asking; 0: as soon as you may be
 Define("mp_countdown", 8, FCVAR.REPLICATED)            -- seconds held at the spawn before it starts
 Define("mp_pickclass", true, FCVAR.REPLICATED)         -- SELECT A CLASS on the way into a match; 0: in with the last one
 Define("mp_spawnshield", 1.5, FCVAR.REPLICATED)        -- seconds nothing hurts you after spawning, or until you fire

@@ -6,7 +6,8 @@
 --   the middle    the countdown, how a round or the match ended, what has
 --                 just happened (a flag taken, the bomb planted); below the
 --                 crosshair the points you made, and the zone you stand in
---   when dead     who got you, and how long until you are back
+--   when dead     who got you, and how long until you are back; RESPAWN, on
+--                 Space, a click, Cross / A or a tap, once you may
 --   the world     where the objectives are (Markers)
 --
 -- On the menu: CHANGE TEAM, while there are teams.
@@ -20,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local SoundService      = game:GetService("SoundService")
 local TweenService      = game:GetService("TweenService")
+local UserInputService  = game:GetService("UserInputService")
 
 local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
 local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
@@ -89,6 +91,8 @@ Client.Side = mySide
 function Client.Start(ctx)
 	local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
 	local state = nil               -- MultiplayerMatch, while there is one
+	local Input = nil               -- the engine's: which device, and what its buttons are called
+	pcall(function() Input = G.Input end)
 
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "MultiplayerHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
@@ -278,6 +282,39 @@ function Client.Start(ctx)
 	local lowFill = make("Frame", lowTrack, { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0, BackgroundColor3 = OURS })
 	local lastDeath = nil     -- the kill that got you
 
+	-- ---- RESPAWN ----------------------------------------------------------
+	-- Asked for any time from a second after you fell (what you were pressing
+	-- as you did is not it); the server has you in as soon as you may be.
+	local event = nil         -- MultiplayerEvent, once there is one
+	local autoAt, askedFor = 0, nil
+	plr:GetAttributeChangedSignal("MpAuto"):Connect(function() autoAt = os.clock() end)
+	local function askBack()
+		local for_ = plr:GetAttribute("MpAuto")
+		if not (event and state and for_) or askedFor == for_ or os.clock() - autoAt < 1 then return end
+		if G.IsAlive(plr) or G.MenuOpen() or G.ClassesOpen() then return end
+		askedFor = for_
+		event:FireServer("back")
+	end
+	UserInputService.InputBegan:Connect(function(input, taken)
+		if taken then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then askBack() end
+	end)
+	local lowPress = make("TextButton", low, { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Selectable = false, Visible = false })
+	lowPress.Activated:Connect(askBack)
+	local function backLine(wait_)
+		local for_ = plr:GetAttribute("MpAuto")
+		if not for_ then return ("BACK IN %d"):format(math.ceil(wait_)) end
+		if askedFor == for_ then return wait_ > 0 and ("RESPAWNING IN %d"):format(math.ceil(wait_)) or "RESPAWNING" end
+		if wait_ > 0 then return ("RESPAWN IN %d"):format(math.ceil(wait_)) end
+		local key = "SPACE   "
+		if UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
+			key = "TAP HERE TO "
+		elseif Input and Input.UsingPad() then
+			key = Input.KeyName("buttona") .. "   "
+		end
+		return ("%sRESPAWN   (%d)"):format(key, math.max(math.ceil(for_ - workspace:GetServerTimeNow()), 1))
+	end
+
 	-- The words for the zone you are in: title, colour, how far (0-1) or nil.
 	local function zoneLine()
 		local name = plr:GetAttribute("MpZone")
@@ -382,10 +419,12 @@ function Client.Start(ctx)
 		local dead = not G.IsAlive(plr)
 		local wait_ = back and back - workspace:GetServerTimeNow() or 0
 		lowTrack.Visible = false
-		if dead and (live or phase == "waiting" or phase == "final") and (wait_ > 0 or (rounds and lastDeath)) then
+		local asks = dead and live and plr:GetAttribute("MpAuto") ~= nil
+		if lowPress.Visible ~= asks then lowPress.Visible = asks end
+		if dead and (live or phase == "waiting" or phase == "final") and (wait_ > 0 or asks or (rounds and lastDeath)) then
 			lowTitle.Text = lastDeath and (lastDeath.by and ("KILLED BY %s%s"):format(string.upper(lastDeath.by), lastDeath.with and "  -  " .. lastDeath.with or "") or "YOU DIED") or "YOU DIED"
 			lowTitle.TextColor3 = THEIRS
-			lowUnder.Text = wait_ > 0 and ("BACK IN %d"):format(math.ceil(wait_)) or "BACK NEXT ROUND"
+			lowUnder.Text = (wait_ > 0 or asks) and backLine(wait_) or "BACK NEXT ROUND"
 		else
 			lowUnder.Text = ""
 			local title, colour, p = nil, nil, nil
@@ -428,7 +467,6 @@ function Client.Start(ctx)
 		end,
 	}
 	-- (It is made with the first match, which may be a while.)
-	local event = nil
 	task.spawn(function()
 		event = ReplicatedStorage:WaitForChild("GlacierRemotes"):WaitForChild("MultiplayerEvent", 1e6)
 		event.OnClientEvent:Connect(function(op, ...)

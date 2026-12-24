@@ -158,6 +158,7 @@ function Bot:Spawn(at)
 	for _, key in ipairs({ "Rank", "Prestige", "ClanTag" }) do model:SetAttribute(key, self.attrs[key]) end
 	model:SetAttribute("Spectatable", true)
 	model:SetAttribute("SpectateName", self.DisplayName)
+	model:SetAttribute("SpectateId", self.UserId)   -- (the same one, each time it is back)
 	if self.attrs.MpBomb then model:SetAttribute("MpBomb", true) end
 	if self.held then pcall(G.StunNPC, model, LONG) end
 	local side = self.m.side[self]

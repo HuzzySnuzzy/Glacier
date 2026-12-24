@@ -9,8 +9,14 @@
 -- soldiers), named by its SpectateName. A target is a Player or an NPC's
 -- body Model.
 --
+-- WHO GOT YOU, and nobody else, where the game mode says so on the server: the
+-- player attribute SpectateOnly, a player's UserId or an NPC's SpectateId (an
+-- attribute of its puppet, the same for each body it has). Their eyes from a
+-- second after you fell; the view stays where it was once they are dead, and
+-- goes back to them if they are up again. 0: nobody, only your own body.
+--
 -- Controls while spectating:
---   Mouse1 / Mouse2  next / previous target
+--   Mouse1 / Mouse2  next / previous target (a tap: next, on the left previous)
 --   Space            cycle mode
 --   WASD + Space/Ctrl  freecam move (LeftShift fast, LeftAlt slow)
 --   Wheel            freecam speed
@@ -116,20 +122,21 @@ local function isAlive(plr, puppet)
 	return hp > 0
 end
 
-local function isValidTarget(t)
+-- `any`: whichever side they are on.
+local function isValidTarget(t, any)
 	if t == LocalPlayer or typeof(t) ~= "Instance" then return false end
 	local puppet = getPuppet(t)
 	if not puppet then return false end
 	if isPlayer(t) then
 		if not isAlive(t, puppet) then return false end
-		if not Config.spec_everyone and not sameTeam(LocalPlayer, t) then return false end
+		if not any and not Config.spec_everyone and not sameTeam(LocalPlayer, t) then return false end
 		return true
 	end
 	-- An NPC: only one marked to be watched, and not dead.
 	if puppet:GetAttribute("Spectatable") ~= true or puppet:GetAttribute("Dead") == true then return false end
 	-- (One on the other side, where only your own may be watched.)
 	local side = puppet:GetAttribute("NPCTeam")
-	if not Config.spec_everyone and type(side) == "string" and LocalPlayer.Team and LocalPlayer.Team.Name ~= side then return false end
+	if not any and not Config.spec_everyone and type(side) == "string" and LocalPlayer.Team and LocalPlayer.Team.Name ~= side then return false end
 	return isAlive(t, puppet)
 end
 
@@ -151,6 +158,25 @@ function Spectate.Targets()
 		for _, body in ipairs(found) do table.insert(out, body) end
 	end
 	return out
+end
+
+-- The one to watch and nobody else (SpectateOnly): nil, anyone as usual.
+local function onlyId()
+	local id = LocalPlayer:GetAttribute("SpectateOnly")
+	return type(id) == "number" and id or nil
+end
+
+-- Whoever has this number, if they can be watched now.
+local function withId(id)
+	if id == 0 then return nil end
+	local who = Players:GetPlayerByUserId(id)
+	if who then return isValidTarget(who, true) and who or nil end
+	local npcs = workspace:FindFirstChild("NPCs")
+	for _, body in ipairs(npcs and npcs:GetChildren() or {}) do
+		local puppet = body:FindFirstChild("Puppet")
+		if puppet and puppet:GetAttribute("SpectateId") == id and isValidTarget(body, true) then return body end
+	end
+	return nil
 end
 
 local function refreshCastFilter()
@@ -176,7 +202,9 @@ end
 -- CS's death camera does. cl_deathcam 0: the view simply holds.
 local deathFocus = nil      -- function() -> Vector3, where your body is now
 local holdStart = 0
+local watchedOnly = false   -- seen through the eyes of whoever got you yet, this time
 local DEATHCAM_MIN = 2.5    -- seconds held at least, with a body to watch
+local ONLY_AFTER = 1        -- and before the eyes of whoever got you
 
 function Spectate.SetDeathFocus(fn)
 	deathFocus = fn
@@ -215,7 +243,14 @@ local function puppetYawDeg(puppet)
 	return math.deg(y)
 end
 
+-- An NPC's, as its body is drawn: set by init.client, which draws them.
+Spectate.PitchOfNPC = nil    -- function(puppet) -> degrees, up is more
+
 local function targetPitchDeg(plr)
+	if not isPlayer(plr) then
+		local puppet = getPuppet(plr)
+		return puppet and Spectate.PitchOfNPC and Spectate.PitchOfNPC(puppet) or 0
+	end
 	local info = remoteInfo[plr]
 	-- SIGN NOTE: this assumes State.cameraY is positive-up, same convention the
 	-- torso bend in CustomController uses. If in-eye spectating looks inverted
@@ -352,10 +387,18 @@ local function updateHud()
 		modeHint = name("buttona")
 		switchHint = name("buttonr1") .. "/" .. name("buttonl1")
 		speedHint = "D-pad Up/Down"
+	elseif UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
+		switchHint = "Tap"
+	end
+
+	-- (Whoever got you: there is nothing to switch.)
+	if onlyId() then
+		hudLabel.Text = Spectate.target and "SPECTATING  " .. nameOf(Spectate.target) or ""
+		return
 	end
 
 	local forced = forcedMode() ~= nil
-	local modeStr = (MODE_NAME[Spectate.mode] or "?") .. (forced and ", forced" or "")
+	local modeStr = forced and "" or ("   [%s]"):format(MODE_NAME[Spectate.mode] or "?")
 	local modeKey = forced and "" or ("   " .. modeHint .. ": mode")
 	if Spectate.mode == Spectate.MODE.FREE then
 		hudLabel.Text = string.format(
@@ -363,7 +406,7 @@ local function updateHud()
 			forced and " (forced)" or "", freeSpeed, modeKey, speedHint)
 	elseif Spectate.target then
 		hudLabel.Text = string.format(
-			"SPECTATING  %s   [%s]   |   %s: switch%s",
+			"SPECTATING  %s%s   |   %s: switch%s",
 			nameOf(Spectate.target), modeStr, switchHint, modeKey)
 	else
 		hudLabel.Text = "NO ONE TO SPECTATE" .. (forced and "" or ("   |   " .. modeHint .. ": mode"))
@@ -493,6 +536,29 @@ local function updateFirstPerson(dt, puppet)
 	applyGoal(CFrame.new(eyePos(puppet)) * rot, dt)
 end
 
+-- THE EYES OF WHOEVER GOT YOU (SpectateOnly), and only theirs.
+local onlyLook = 0
+local function updateOnly(dt, id)
+	local target = Spectate.target
+	if target and not isValidTarget(target, true) then target = nil end
+	if not target and os.clock() >= onlyLook then
+		onlyLook = os.clock() + 0.2
+		target = withId(id)
+	end
+	if target ~= Spectate.target then
+		Spectate.target = target
+		snapNext = true
+		watchedOnly = watchedOnly or target ~= nil
+	end
+	local puppet = target and getPuppet(target)
+	hideBodyOf(puppet and Config.spec_firstPersonBody ~= true and puppet or nil)
+	if puppet then
+		updateFirstPerson(dt, puppet)
+	elseif not watchedOnly then
+		deathCamera()
+	end
+end
+
 local function updateThirdPerson(dt, puppet)
 	local yaw, pitch
 	if Config.spec_thirdPersonFreeLook then
@@ -580,7 +646,7 @@ function Spectate.Start()
 	if deathFocus and Config.cl_deathcam ~= false then
 		holdUntil = math.max(holdUntil, holdStart + DEATHCAM_MIN)
 	end
-	snapNext = true
+	snapNext, watchedOnly = true, false
 
 	Spectate.mode = wantedMode()
 
@@ -633,8 +699,15 @@ function Spectate.Update(dt)
 	camera.FieldOfView = ((Config.spec_fov > 0) and Config.spec_fov or Config.fov) - SlowMotionFX.Push()
 
 	-- Death cam: hold the last view for a beat before the observer takes over.
-	if os.clock() < holdUntil then
+	local only = onlyId()
+	if os.clock() < (only and holdStart + ONLY_AFTER or holdUntil) then
 		if not deathCamera() and holdCFrame then camera.CFrame = holdCFrame end
+		updateHud()
+		return
+	end
+
+	if only then
+		updateOnly(dt, only)
 		updateHud()
 		return
 	end
@@ -693,8 +766,13 @@ function Spectate.Init()
 	buildHud()
 
 	UserInputService.InputBegan:Connect(function(input, gpe)
-		if gpe or not Spectate.active then return end
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if gpe or not Spectate.active or onlyId() then return end
+		if input.UserInputType == Enum.UserInputType.Touch then
+			-- (In the other modes a finger may be turning the view.)
+			if Spectate.mode == Spectate.MODE.FIRST and os.clock() >= holdUntil then
+				Spectate.Cycle(input.Position.X < camera.ViewportSize.X / 3 and -1 or 1)
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			Spectate.Cycle(1)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			Spectate.Cycle(-1)
@@ -732,7 +810,9 @@ function Spectate.Init()
 	Players.PlayerRemoving:Connect(function(plr)
 		remoteInfo[plr] = nil
 		if Spectate.target == plr then hideBodyOf(nil) end
-		if Spectate.target == plr then Spectate.Cycle(1) end
+		if Spectate.target == plr then
+			if onlyId() then Spectate.target = nil else Spectate.Cycle(1) end
+		end
 		refreshCastFilter()
 	end)
 	Players.PlayerAdded:Connect(refreshCastFilter)
