@@ -159,6 +159,7 @@ your guns together (`sv_weapon_xp 0` or
 |---|---|---|
 | Light Foot | 0 | moves 5% faster |
 | Long Wind | 2,500 | sprints for twice as long |
+| Scavenger (multiplayer) | 5,000 | walk over a gun of a kind you carry and take its ammo |
 | Deft Hands | 7,500 | reloads 25% faster |
 | Deep Pockets | 15,000 | one more grenade |
 | Head Start (Zombies) | 10,000 | 500 more points at the start of a game |
@@ -166,9 +167,17 @@ your guns together (`sv_weapon_xp 0` or
 
 A new one is a line in `Abilities.LIST`: `modifiers` are any of
 `Glacier.SetModifier`'s; `grenades`, `points` and `health` are more to start
-with. Their pictures are one sheet, `assets/menu/abilities.png`
+with; `scavenger` is the one below. Their pictures are one sheet, `assets/menu/abilities.png`
 (`tools/make_ability_icons.py` draws it): after a change, upload it and put its id in
-`Abilities.SHEET` (0: each shows its first letters).
+`Abilities.SHEET` (0: each shows its first letters), and how many of its cells
+have a sign in `Abilities.DRAWN` (those after show their letters).
+
+**Scavenger.** Walk over a gun lying there of a kind you carry (its
+attachments and camo don't matter) and its rounds are yours: what was in it,
+and what its owner had spare for it, as far as you have room. **+17  AK-47**
+shows over your ammo. Emptied, the gun is gone; with no room it stays. It works
+while the class with it is on you. `sv_pickupAmmo` is who can: `scavenger`
+(this ability), `all` (everybody, in any mode) or `off`.
 
 ### In a game mode
 

@@ -5518,6 +5518,7 @@ end
 local SETTINGS = {
 	mp_autorespawn = false, mp_respawn = false, sv_dropOnDeath = false,
 	mp_friendlyfire = false,
+	sv_names = "off",              -- the crew's names are the pack's own, a colour each (its Client)
 	sv_dropWeapons = false,        -- no dropping guns: you swap them at a wall or the crate
 	sv_select_empty = false,       -- no empty hands: an empty slot can't be chosen
 	sv_gunsmith = false,           -- no gunsmith in a match (N): guns come set up from your presets (the lobby's GUNSMITH)

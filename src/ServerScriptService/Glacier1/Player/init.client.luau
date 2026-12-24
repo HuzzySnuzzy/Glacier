@@ -67,6 +67,7 @@ local Gore = require(script.Gore)
 local BarrelHeat = require(script.BarrelHeat)
 local MuzzleFlash = require(script.MuzzleFlash)
 local Outlines = require(script.Outlines)
+local NameTags = require(script.NameTags)
 local Explosions = require(script.Explosions)
 local RoundView = require(script.RoundView)
 local InView = require(script.InView)
@@ -533,6 +534,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	MuzzleFlash.Update()
 	-- What your use key would use, and teammates through walls (Player/Outlines).
 	Outlines.Update(deltaTime)
+	-- Names over heads (Player/NameTags).
+	NameTags.Update(deltaTime)
 	-- Old blast marks fading (Player/Explosions).
 	Explosions.Update()
 	-- A fired rocket gone from its launcher until the reload (Player/RoundView).
@@ -1024,6 +1027,11 @@ end)
 
 InventorySync.OnClientEvent:Connect(function(packet)
 	if type(packet) ~= "table" then return end
+	-- Rounds out of a gun you walked over (WeaponDropServer): only those.
+	if type(packet.gained) == "table" then
+		Hud.GainedAmmo(packet.gained.n, Inventory.Gained(State, packet.gained.slot, packet.gained.key, packet.gained.n))
+		return
+	end
 
 	-- The ammo pools first: ApplyAll ends by reading the held gun's reserve,
 	-- which for a gun of an ammo class is its pool.

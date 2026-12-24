@@ -613,7 +613,7 @@ for _, cvar in ipairs({
 	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
-	"cl_hud", "cl_hotbar", "cl_scoreboard", "cl_lowhealth", "cl_chat", "cl_chat_size",
+	"cl_hud", "cl_hotbar", "cl_scoreboard", "cl_names", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
 	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
@@ -1631,6 +1631,7 @@ slider("cl_lowhealth_at", "Low health below", "The share of your health the hear
 toggle("cl_lowhealth_sound", "Heartbeat and muffling", "Near death you hear your heart, and the world goes muffled.", { keywords = "damage heartbeat audio" })
 toggle("cl_outline_use", "Outline what you can use", "A soft outline round what your use key would use, turning gold as you hold it.", { keywords = "highlight interact pick up" })
 toggle("cl_outline_team", "Outline teammates", "Teammates outlined through walls, in co-op or on your team.", { keywords = "highlight team friends coop" })
+toggle("cl_names", "Names over heads", "Your own side's whenever they are in view; an enemy's when you can see them and they are close or under your crosshair.", { keywords = "nametag name player team enemy" })
 toggle("cl_usePrompts", "Use prompts", "A label on what you look at, saying what the use key would do to it. Off hides the label; the key still works.", { keywords = "interact" })
 
 section("Chat")

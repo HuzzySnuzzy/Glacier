@@ -174,6 +174,7 @@ end
 local function strip(plr)
 	worn[plr] = nil
 	Glacier.ClearModifiers(plr, ABILITY)
+	plr:SetAttribute("Scavenger", nil)
 	API.Pick(plr, nil)
 end
 
@@ -189,6 +190,7 @@ function API.Wear(plr, set, index)
 	-- (Whose classes they play with here: ClassMenu, for changing it while dead.)
 	plr:SetAttribute("ClassOn", set == "zombies" and set or "mp")
 	for key, value in pairs(class.ability and class.ability.modifiers or {}) do Glacier.SetModifier(plr, ABILITY, key, value) end
+	if class.ability and class.ability.scavenger then plr:SetAttribute("Scavenger", true) end   -- (WeaponDropServer)
 	return class
 end
 

@@ -22,7 +22,7 @@ for _, a in ipairs(Abilities.LIST) do
 	check(not seen[a.key] and not icons[a.icon], a.key .. " is there once, with a picture of its own")
 	seen[a.key], icons[a.icon] = true, true
 	check(type(a.name) == "string" and type(a.desc) == "string" and a.xp >= 0 and next(a.sets) ~= nil, a.key .. " says what it is")
-	check(a.modifiers or a.grenades or a.points or a.health, a.key .. " does something")
+	check(a.modifiers or a.grenades or a.points or a.health or a.scavenger, a.key .. " does something")
 	check(not (a.points or a.health) or not a.sets.mp, a.key .. ": points and health are Zombies'")
 end
 for _, set in ipairs({ "mp", "zombies" }) do
@@ -34,6 +34,8 @@ check(Abilities.Allowed("head_start", "mp", 1e9) == nil and Abilities.Allowed("h
 check(Abilities.Allowed("long_wind", "mp", 2499) == nil and Abilities.Allowed("long_wind", "mp", 2500) ~= nil, "unlocked at its XP")
 check(Abilities.Allowed("long_wind", "mp", nil) ~= nil, "or with unlocks off")
 check(Abilities.Allowed("nothing", "mp", 1e9) == nil and Abilities.Allowed(nil, "mp") == nil, "nor one there is not")
+check(Abilities.Allowed("scavenger", "zombies", 1e9) == nil and Abilities.Allowed("scavenger", "mp", 5000) ~= nil, "nothing to scavenge in Zombies: no gun is dropped there")
+for i = 1, Abilities.DRAWN do check(icons[i], "cell " .. i .. " of the uploaded picture is somebody's") end
 check(Abilities.Total({ ak47 = 1500, USP = "250", x = "y" }) == 1750 and Abilities.Total(nil) == 0, "all the guns together")
 
 -- ---- bars ----

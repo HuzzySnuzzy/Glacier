@@ -109,8 +109,23 @@ def thick_skin(d):
     d.polygon(pts([(94, 118), (162, 118), (128, 162)]), fill=255)
 
 
-SIGNS = [light_foot, long_wind, deft_hands, deep_pockets, head_start, thick_skin]
-TINTS = [(58, 128, 168), (58, 128, 168), (64, 132, 104), (150, 102, 46), (150, 102, 46), (136, 58, 52)]
+def scavenger(d):
+    """A gun lying there, and its rounds coming up out of it."""
+    for x, y in ((92, 104), (128, 84), (164, 104)):
+        d.polygon(pts([(x - 11, y), (x - 9, y - 16), (x, y - 34), (x + 9, y - 16), (x + 11, y)]), fill=255)
+        d.rectangle(((x - 11) * K, (y + 5) * K, (x + 11) * K, (y + 38) * K), fill=255)
+        d.rectangle(((x - 14) * K, (y + 42) * K, (x + 14) * K, (y + 49) * K), fill=255)
+    # The gun: stock, body, magazine, barrel.
+    d.polygon(pts([(42, 170), (84, 166), (84, 180), (50, 194), (42, 194)]), fill=255)
+    d.polygon(pts([(80, 164), (160, 164), (160, 182), (80, 182)]), fill=255)
+    d.polygon(pts([(122, 182), (144, 182), (152, 212), (132, 216)]), fill=255)
+    d.polygon(pts([(92, 182), (106, 182), (100, 204), (86, 204)]), fill=255)
+    d.rectangle((160 * K, 167 * K, 214 * K, 175 * K), fill=255)
+    d.rectangle((196 * K, 158 * K, 202 * K, 168 * K), fill=255)
+
+
+SIGNS = [light_foot, long_wind, deft_hands, deep_pockets, head_start, thick_skin, scavenger]
+TINTS = [(58, 128, 168), (58, 128, 168), (64, 132, 104), (150, 102, 46), (150, 102, 46), (136, 58, 52), (64, 132, 104)]
 PLATE = [(128, 14), (222, 48), (226, 142), (192, 206), (128, 244), (64, 206), (30, 142), (34, 48)]
 
 

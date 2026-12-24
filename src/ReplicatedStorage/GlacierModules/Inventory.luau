@@ -309,6 +309,47 @@ function Inventory.TakeReserve(state, item, n)
 	return taken + more
 end
 
+-- THE ROUNDS OF A GUN LYING THERE (`from`, its item) for one you carry of the
+-- same kind: into what that reloads from, as much as fits -- its pool (an ammo
+-- class), else its own reserve, up to its module's maxReserve. The loose
+-- ones go first, then those in its magazine. Returns how many, and the pool's
+-- key. The server's; the client is told, and does Gained.
+function Inventory.TakeRounds(state, item, from)
+	local stats = Inventory.Stats(item)
+	local size = type(stats) == "table" and tonumber(stats.magSize) or nil
+	if not size or size == math.huge or type(from) ~= "table" then return 0 end
+	local function whole(v) return math.max(0, math.floor(tonumber(v) or 0)) end
+	local loose, loaded = whole(from.reserve), whole(from.ammo)
+	if loose + loaded <= 0 then return 0 end
+	local key, took = Inventory.AmmoType(item), 0
+	if key then
+		took = Inventory.AddAmmo(state, key, math.min(loose + loaded, 1e6))
+	else
+		local own, most = whole(item.reserve), tonumber(stats.maxReserve) or 0
+		took = own < most and math.min(loose + loaded, most - own) or 0
+		item.reserve = own + took
+	end
+	local spare = math.min(took, loose)
+	from.reserve, from.ammo = loose - spare, loaded - (took - spare)
+	return took, key
+end
+
+-- What TakeRounds gave, on the client: added to what it has, never a count of
+-- the server's -- shots it has not heard of yet would come back as rounds.
+function Inventory.Gained(state, slot, key, n)
+	n = math.max(0, math.floor(tonumber(n) or 0))
+	local item, active = Inventory.Get(state, slot), Inventory.Active(state)
+	if key then
+		n = Inventory.AddAmmo(state, key, n)
+	elseif item then
+		item.reserve = (tonumber(item.reserve) or 0) + n
+	end
+	if active and (key and Inventory.AmmoType(active) == key or not key and active == item) then
+		state.reserveAmmo = (tonumber(state.reserveAmmo) or 0) + n
+	end
+	return item
+end
+
 -- The pool as it goes on the wire, and back: { [type] = count }, positive
 -- whole numbers of known types only.
 function Inventory.SerializePool(state)

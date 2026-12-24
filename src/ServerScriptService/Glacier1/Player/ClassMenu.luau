@@ -205,7 +205,7 @@ end
 local function abilityPicture(a, box)
 	box.glyph = a and string.upper((string.gsub(a.name, "(%a)%a*%s*", "%1"))) or "+"
 	box.glyphSize = 44
-	if a and Abilities.SHEET ~= 0 then
+	if a and Abilities.SHEET ~= 0 and a.icon <= Abilities.DRAWN then
 		local cell, at = Abilities.CELL, a.icon - 1
 		box.image, box.fit = Abilities.SHEET, Enum.ScaleType.Fit
 		box.rect = { Vector2.new(at % Abilities.ACROSS * cell, math.floor(at / Abilities.ACROSS) * cell), Vector2.new(cell, cell) }

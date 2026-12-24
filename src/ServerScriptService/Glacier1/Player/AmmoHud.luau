@@ -10,6 +10,7 @@
 --   THE COUNT: what is in it, and smaller, what you have left. It turns red
 --     as the magazine runs low.
 --   GRENADES beside it, one for each you carry.
+--   ROUNDS PICKED UP, for a moment: +17  AK-47 (Gained).
 --   THE GUN'S NAME as you take it up, gone again after a moment.
 --   and under the crosshair, when it is low: Press R to reload, Low ammo, No
 --   ammo.
@@ -29,6 +30,7 @@ local ROWS = 3              -- at most
 local WIDTH, HEIGHT = 300, 28   -- the rounds' room
 local POP = 0.16            -- seconds a fired one takes to go
 local NAME_SHOW, NAME_FADE = 2.6, 0.5
+local GAIN_SHOW, GAIN_FADE = 1.6, 0.4
 local LOW = 0.25            -- of the magazine
 local GRENADES = 4          -- drawn one by one; more, a number
 
@@ -90,6 +92,8 @@ local plan = nil
 local live = 0          -- how many are drawn in it
 local popping = {}      -- [icon] = when it was fired
 local nameUntil = 0
+local gainLabel = nil
+local gain = { n = 0, name = nil, till = 0 }
 
 local function label(parent, props)
 	local l = Instance.new("TextLabel")
@@ -126,6 +130,10 @@ function AmmoHud.Init(right, gui)
 	nameLabel = label(box, {
 		Name = "Weapon", Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 18),
 		TextSize = 19, TextXAlignment = Enum.TextXAlignment.Right, TextTransparency = 1, TextStrokeTransparency = 1,
+	})
+	gainLabel = label(box, {
+		Name = "Gained", Size = UDim2.new(1, 0, 0, 22), TextSize = 22, TextColor3 = LOOK.key,
+		TextXAlignment = Enum.TextXAlignment.Right, Visible = false,
 	})
 	warnLabel = label(gui, {
 		Name = "LowAmmo", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 108),
@@ -274,6 +282,17 @@ local function drawGrenades(n)
 	grenades.more.Text = n > GRENADES and ("x" .. n) or ""
 end
 
+-- `n` rounds came in for the gun called `name`. Again while it is up: together.
+function AmmoHud.Gained(now, n, name)
+	n = math.floor(tonumber(n) or 0)
+	if n <= 0 or not gainLabel then return end
+	gain.n = (gain.name == name and now < gain.till and gain.n or 0) + n
+	gain.name, gain.till = name, now + GAIN_SHOW
+	gainLabel.Text = ("+%d  %s"):format(gain.n, name)
+	-- Over the box; under it where that is at the top (a touch screen).
+	gainLabel.Position = UDim2.fromOffset(0, box.AnchorPoint.Y == 0 and 88 or -30)
+end
+
 -- `held`: what is in your hands, or nil --
 --   { class, stats, mag, reserve, stack, reloading, note, key }
 -- (`stack`: how many of a thing that is not a gun; `note`: said after the
@@ -329,6 +348,13 @@ function AmmoHud.Update(now, held, grenadeCount)
 	end
 	nameLabel.TextTransparency = 1 - solid
 	nameLabel.TextStrokeTransparency = 1 - 0.4 * solid
+
+	local left = gain.till - now
+	gainLabel.Visible = left > 0
+	if left > 0 then
+		gainLabel.TextTransparency = 1 - math.min(left / GAIN_FADE, 1)
+		gainLabel.TextStrokeTransparency = 1 - 0.4 * math.min(left / GAIN_FADE, 1)
+	end
 
 	drawGrenades(grenadeCount or 0)
 	return solid

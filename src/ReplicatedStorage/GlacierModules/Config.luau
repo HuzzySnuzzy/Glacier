@@ -772,6 +772,7 @@ Define("sv_pickupRange", 12, FCVAR.REPLICATED)      -- studs from the body to +u
 Define("sv_pickupFeedback", true, FCVAR.REPLICATED) -- say why a drop or pickup was refused
 Define("sv_pickupAuto", false, FCVAR.REPLICATED)    -- walk-over pickup into an EMPTY slot
 Define("sv_pickupAutoRange", 4, FCVAR.REPLICATED)   -- tighter: you must walk onto it
+Define("sv_pickupAmmo", "scavenger", FCVAR.REPLICATED) -- walk over a gun of a kind you carry and take its rounds: "scavenger" (players whose class has that ability), "all", or "off"
 Define("sv_pickupOwnerDelay", 1, FCVAR.REPLICATED)  -- seconds before you can re-grab your own drop
 Define("sv_pickupLifetime", 90, FCVAR.REPLICATED)   -- seconds before a drop despawns; 0 = never
 Define("sv_loose_push", 1, FCVAR.REPLICATED)        -- how hard rounds push guns and items lying loose (0: not at all)
@@ -918,6 +919,12 @@ Define("cl_barrel_smoke", true, FCVAR.CLIENT)    -- smoke from a gun's muzzle af
 Define("cl_barrel_glow", true, FCVAR.CLIENT)     -- a hot barrel glows (Player/BarrelGlow; a weapon's barrelGlow = false: not its)
 Define("cl_outline_use", true, FCVAR.CLIENT)     -- an outline on what your use key would use
 Define("cl_outline_team", true, FCVAR.CLIENT)    -- teammates outlined through walls, in co-op or on your team
+-- NAMES OVER HEADS (Player/NameTags): your own side in view; anybody else in
+-- plain sight, close or under your crosshair.
+Define("cl_names", true, FCVAR.CLIENT)
+Define("sv_names", "all", FCVAR.REPLICATED)      -- "all", "friends" (your own side alone) or "off"
+Define("sv_names_near", 30, FCVAR.REPLICATED)    -- studs: an enemy this close is named without aiming at them; 0: never
+Define("sv_names_range", 300, FCVAR.REPLICATED)  -- studs: past this, not under your crosshair either
 
 --=====================================================================
 -- SOUND

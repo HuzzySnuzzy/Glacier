@@ -575,6 +575,13 @@ Player/Outlines), all on each screen only:
 - **Outlines**: what your use key would use is outlined, turning gold as
   you hold it; teammates are outlined through walls in co-op or on your
   team (`cl_outline_use`, `cl_outline_team`).
+- **Names over heads** (`cl_names`): emblem, clan tag and name. Your own
+  side's in pale blue whenever they are in view, fainter behind a wall or far
+  off. An enemy's in red, only with a clear line to them (no wall, no smoke)
+  and either within `sv_names_near` (30 studs) or under your crosshair, up to
+  `sv_names_range` (300). Bots playing as players have theirs. A mode sets
+  `sv_names` to `all`, `friends` or `off`; Zombies and Entropy Station draw
+  their own.
 
 Settings > HUD and Settings > Effects have each of them.
 
@@ -582,7 +589,7 @@ Settings > HUD and Settings > Effects have each of them.
 
 After World at War's. Bottom right, the magazine drawn round by round (rifle
 rounds, pistol rounds, shells, a rocket), one gone as each is fired and back
-as you reload; the count, red as it runs low; your grenades; and the gun's
+as you reload; the count, red as it runs low; rounds you pick up; your grenades; and the gun's
 name, ammo and level for a moment as you take it up. Low, it says so under
 the crosshair: Press R to reload, Low ammo, No ammo. Bottom left, health and
 armour. The hotbar comes up as you switch and goes again (`cl_hotbar_fade 0`
@@ -841,7 +848,9 @@ pose it was drawing at that moment. From there:
 **Dropped on death.** Whoever dies drops the gun they were holding, with
 what was in it (`sv_dropOnDeath`): players, and NPCs too, unless a kind
 says `dropWeapon = false`. `sv_dropAllOnDeath 1` drops every weapon they
-carried, spread around the body. A melee weapon -- one whose `slot` is
+carried, spread around the body. Walk over one of a kind you carry and its
+rounds are yours, with the Scavenger ability or `sv_pickupAmmo all`
+(docs/HUB.md). A melee weapon -- one whose `slot` is
 `"melee"`, wherever it sits on the hotbar -- drops only with
 `sv_dropMelee 1`.
 

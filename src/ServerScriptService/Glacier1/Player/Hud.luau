@@ -329,6 +329,11 @@ local function applyLayout(touch)
 	buildHotbar()
 end
 
+-- Rounds came in for one of your guns (its item): "+17  AK-47".
+function Hud.GainedAmmo(n, item)
+	if gui and item then AmmoHud.Gained(os.clock(), n, displayName(ItemRegistry.BaseOf(item.class) or item.class)) end
+end
+
 -- The hotbar slot under a point on screen (a touch), or nil.
 function Hud.SlotAt(pos)
 	if not (gui and gui.Enabled and hotbar and hotbar.Visible) then return nil end

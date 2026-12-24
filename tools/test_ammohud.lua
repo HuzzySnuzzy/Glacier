@@ -111,7 +111,26 @@ for _, sheet in ipairs({ 0, 5 }) do
 	check(not rounds.Visible and count.Text == "" and not warn.Visible, by .. ": nothing for a knife")
 	Ammo.Update(19, { class = "bandage", slot = 4, stats = { name = "Bandage" }, stack = 10 }, 0)
 	check(count.Text == "x10", by .. ": a stack")
-	check(Ammo.Update(20, nil, 0) == 0 and count.Text == "", by .. ": empty hands")
+	-- Rounds picked up.
+	local gained = named("Gained")
+	right.AnchorPoint = { X = 1, Y = 1 }
+	check(not gained.Visible, by .. ": nothing picked up")
+	Ammo.Gained(30, 17, "AK-47")
+	Ammo.Update(30.1, nil, 0)
+	check(gained.Visible and gained.Text == "+17  AK-47" and gained.Position.Y < 0 and gained.TextTransparency == 0, by .. ": rounds picked up, said over the box")
+	Ammo.Gained(30.5, 30, "AK-47")
+	check(gained.Text == "+47  AK-47", by .. ": two guns, one after the other, together")
+	Ammo.Gained(31, 5, "USP")
+	check(gained.Text == "+5  USP", by .. ": another gun's, on its own")
+	Ammo.Gained(31.1, 0, "USP")
+	Ammo.Update(32.4, nil, 0)
+	check(gained.Text == "+5  USP" and gained.TextTransparency > 0.3 and gained.Visible, by .. ": going")
+	Ammo.Update(33, nil, 0)
+	check(not gained.Visible, by .. ": gone")
+	right.AnchorPoint = { X = 1, Y = 0 }
+	Ammo.Gained(40, 5, "USP")
+	check(gained.Text == "+5  USP" and gained.Position.Y > 60, by .. ": on a touch screen, under it")
+	check(Ammo.Update(50, nil, 0) == 0 and count.Text == "", by .. ": empty hands")
 end
 
 print(fails == 0 and "ammo hud: ok" or ("ammo hud: %d failed"):format(fails))

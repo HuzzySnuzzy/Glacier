@@ -2468,6 +2468,9 @@ function Server.Start(ctx)
 	Config.Set("sv_dropOnDeath", true)
 	Config.Set("sv_dropAllOnDeath", true)
 
+	-- Names over heads are this pack's own cards, with the level on them.
+	Config.Set("sv_names", "off")
+
 	-- EVERY WORLD HAS A HOST: in a public server too, the first player in
 	-- hosts when no admin is here. The world saved is theirs, and the host
 	-- is an admin of it (`admin <name>` makes others admins, kept in it).

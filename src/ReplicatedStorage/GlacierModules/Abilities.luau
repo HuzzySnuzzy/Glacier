@@ -13,6 +13,8 @@
 --   grenades    that many more to start a life with
 --   points      Zombies: that many more points to start a game with
 --   health      Zombies: that much more health
+--   scavenger   true: walk over a gun of a kind you carry and take its
+--               rounds (WeaponDropServer; sv_pickupAmmo)
 --   icon        which picture of the sheet (SHEET: four across, two down)
 --
 -- Pure (tools/test_classmenu.lua).
@@ -23,6 +25,7 @@ local Abilities = {}
 -- tools/make_ability_icons.py draws). 0: none, and each shows its first letters.
 Abilities.SHEET = 100954906465363
 Abilities.CELL, Abilities.ACROSS = 256, 4
+Abilities.DRAWN = 6      -- how many of the cells the uploaded one has: those after show their letters
 
 local BOTH = { mp = true, zombies = true }
 Abilities.LIST = {
@@ -30,6 +33,8 @@ Abilities.LIST = {
 		modifiers = { MoveScale = 1.05 } },
 	{ key = "long_wind", name = "Long Wind", desc = "Sprint for twice as long.", xp = 2500, sets = BOTH, icon = 2,
 		modifiers = { SprintTime = 2 } },
+	{ key = "scavenger", name = "Scavenger", desc = "Walk over a gun like yours to take its ammo.", xp = 5000, sets = { mp = true }, icon = 7,
+		scavenger = true },
 	{ key = "deft_hands", name = "Deft Hands", desc = "Reload 25% faster.", xp = 7500, sets = BOTH, icon = 3,
 		modifiers = { ReloadSpeed = 1.25 } },
 	{ key = "deep_pockets", name = "Deep Pockets", desc = "Carry one more grenade.", xp = 15000, sets = BOTH, icon = 4,

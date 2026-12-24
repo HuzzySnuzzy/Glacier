@@ -697,6 +697,75 @@ Registry.Drops = {
 }
 
 --=====================================================================
+-- ITS ROUNDS, WALKED OVER (sv_pickupAmmo)
+--=====================================================================
+-- A gun of a kind you carry -- upgraded or with attachments, it is the same
+-- kind -- gives you its rounds as you walk over it, as many as you have room
+-- for (Inventory.TakeRounds); emptied, it is gone. For players whose class has
+-- the Scavenger ability (their attribute Scavenger, LoadoutServer), or all.
+
+local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local InventorySync = ensureRemote("InventorySync")
+local BELOW, ABOVE = 6, 3      -- studs from your middle: at your feet, not a floor away
+
+local function scavenges(plr)
+	local who = string.lower(tostring(Config.Get("sv_pickupAmmo") or "off"))
+	return who == "all" or who == "scavenger" and plr:GetAttribute("Scavenger") == true
+end
+
+local function takeRounds(plr, object, info, position)
+	local life = Registry.Lifecycle
+	local inv = life and life.GetInventory(plr)
+	local kind = inv and ItemRegistry.BaseOf(info.class)
+	if not kind then return end
+	local order = { inv.activeSlot }
+	for i = 1, Inventory.SLOT_COUNT do
+		if i ~= inv.activeSlot then table.insert(order, i) end
+	end
+	for _, slot in ipairs(order) do
+		local item = Inventory.Get(inv, slot)
+		if item and ItemRegistry.BaseOf(item.class) == kind then
+			local n, key = Inventory.TakeRounds(inv, item, info.item)
+			if n > 0 then
+				InventorySync:FireClient(plr, { gained = { slot = slot, key = key, n = n } })
+				pcall(Glacier.SoundKeyAt, "ammo_pickup", position)
+				if info.item.ammo + info.item.reserve <= 0 then return destroyPickup(object) end
+				object:SetAttribute("Ammo", info.item.ammo)
+				object:SetAttribute("Reserve", info.item.reserve)
+			end
+		end
+	end
+end
+
+local function scavenge(plr)
+	local from = Glacier.PositionOf(plr, "player")
+	if not from then return end
+	local reach, now = Config.Get("sv_pickupAutoRange") or 4, GameClock.Now()
+	for object, info in pairs(pickups) do
+		local position = object.Parent and positionOf(object) or nil
+		local off = position and position - from
+		if off and off.Y > -BELOW and off.Y < ABOVE and off.X * off.X + off.Z * off.Z <= reach * reach
+			and not (info.owner == plr and now - info.time < (Config.Get("sv_pickupOwnerDelay") or 0)) then
+			takeRounds(plr, object, info, position)
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		if next(pickups) then
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if scavenges(plr) and Glacier.IsAlive(plr) and plr:GetAttribute("Downed") ~= true then
+					local ok, why = pcall(scavenge, plr)
+					if not ok then warn("[WeaponDrop] ammo for " .. plr.Name .. ": " .. tostring(why)) end
+				end
+			end
+		end
+	end
+end)
+
+--=====================================================================
 -- COMMANDS
 --=====================================================================
 
