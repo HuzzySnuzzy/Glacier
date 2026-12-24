@@ -62,9 +62,13 @@
 --       group, current, skip    BoxNav's
 --       press, desc, disabled, why     as a line's
 --       show = function() end   the cursor came to it by keys (not a mouse)
---       hover = function() end  or a mouse did; a finger's first touch
+--       hovers                  a mouse coming to it does the same
 --       alt = function() end    the other thing to do with it: Square (X on
---                               an Xbox pad), a right click, or E
+--                               an Xbox pad), a right click, or E. (A finger
+--                               has only the one: its first touch shows it,
+--                               the second is `press`.)
+--       keys = { pick, alt }    what those two do here ("go in", "edit"),
+--                               said along the bottom while it is on it
 --       still                   only to be looked at: nothing lands on it
 --       facts = function() end  what is said of it below the board, given
 --                               page.below (its height): { title, words,
@@ -73,8 +77,6 @@
 --   })
 --   page.start                  the box it opens on
 --   page.goBack                 function: true if it dealt with Back itself
---   page.keys                   { pick = "go in", alt = "edit" }: what the
---                               buttons do here, said along the bottom
 --   screen:Corner(text)         a word in the top right of a board
 --
 -- Arrows, the D-pad or the stick choose; Enter, A or a click picks; Left and
@@ -740,10 +742,10 @@ function MenuScreen:buildBoard(fresh)
 			row.button.Active, item.skip = false, true
 			continue
 		end
-		-- (`hover` last: it may build the page again.)
+		-- (`show` last: it may build the page again.)
 		local function onto()
 			self:setCursor(i)
-			if item.hover then item.hover() end
+			if item.show and (item.hovers or byTouch()) then item.show() end
 		end
 		row.button.MouseEnter:Connect(function()
 			if os.clock() - self.movedAt > 0.25 and not byTouch() and self:Live() then onto() end
@@ -752,7 +754,7 @@ function MenuScreen:buildBoard(fresh)
 			if not self:Live() then return end
 			-- A finger does not hover: the first touch says what it is. (It
 			-- does "enter", though.)
-			if byTouch() and (item.facts or item.hover) and self.cursor ~= i then return onto() end
+			if byTouch() and (item.facts or item.alt or item.hovers) and self.cursor ~= i then return onto() end
 			self.cursor = i
 			self:paint()
 			self:press(i)
@@ -998,6 +1000,7 @@ end
 function MenuScreen:setCursor(i)
 	if #self.items == 0 then return end
 	self.cursor = math.clamp(i, 1, #self.items)
+	self.slow = 1      -- (what the buttons do on this one: said at once)
 	self:paint()
 end
 
@@ -1121,7 +1124,8 @@ end
 
 -- What the buttons do, along the bottom.
 function MenuScreen:hintLine(pad)
-	local keys = self.page and self.page.keys or {}
+	local item = self.items[self.cursor]
+	local keys = item and item.keys or {}
 	local pick, out = keys.pick or "select", nil
 	if pad then
 		out = { MenuScreen.NameOf("buttona") .. "  " .. pick }

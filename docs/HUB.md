@@ -87,7 +87,14 @@ It is all kept in MemoryStores (`GlacierHubSetups`, `GlacierHub_<list>`,
 
 **CREATE A CLASS** on the main menu, in the Zombies lobby and in a match:
 five classes down the left, and what is in the one you are looking at beside
-them, a box for each thing. Pick a box to change it.
+them, a box for each thing. The same two buttons wherever there are classes:
+
+| On a class | PlayStation | Xbox | Mouse and keys | Touch |
+|---|---|---|---|---|
+| Use it (**IN USE**) | Cross | A | left click, Enter | touch it twice |
+| Edit it | Square | X | right click, E | touch it, then a box |
+
+Pick a box to change what is in it.
 
 | Box | |
 |---|---|
@@ -131,7 +138,7 @@ server does not have it: there you get the closest it has.
 ### Select a class
 
 On the way into a game the same five come up, with what is in the one you are
-on beside them. Pick one, and in you go with it.
+on beside them, and the same two buttons. Use one, and in you go with it.
 
 | | PlayStation | Xbox | Mouse and keys | Touch |
 |---|---|---|---|---|

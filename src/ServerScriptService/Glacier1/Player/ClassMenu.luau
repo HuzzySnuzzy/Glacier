@@ -2,7 +2,9 @@
 --
 -- CREATE A CLASS (GlacierModules.Loadouts; LoadoutServer keeps them): your
 -- five classes down the left, and all that is in the one you are looking at
--- beside them, a box for each thing. Pick a box to change it:
+-- beside them, a box for each thing. On a class, A (Cross) or a click makes it
+-- the one you go in with; X (Square), a right click or E goes into it, to
+-- change it. Pick a box to change it:
 --
 --   a gun         the guns, by sort (rifles, SMGs, snipers..), with what each
 --                 is like against the one you have
@@ -13,10 +15,10 @@
 -- attachments, and an ability.
 --
 -- SELECT A CLASS is the same five on the way into a game (Glacier.PickClass,
--- on the server): pick one, with A (Cross) or a click, and in you go with it.
--- X (Square), a right click or E opens the one the cursor is on to change it
--- first -- in multiplayer; Zombies' are changed in its lobby. Dead, the same
--- button puts it up, and you are not brought back until you have picked.
+-- on the server), with the same two buttons: pick one, and in you go with it,
+-- or change it first -- in multiplayer; Zombies' are changed in its lobby.
+-- Dead, the second button puts it up, and you are not brought back until you
+-- have picked.
 --
 --   Glacier.OpenClasses(theme)   theme.look: "glacier" (multiplayer's) or
 --                                "zombies" (Zombies' classes, and colours)
@@ -331,29 +333,39 @@ local function goIn(i)
 	ClassMenu.Changed:Fire()
 end
 
+-- To change what is in class `i`: into its boxes.
+local function goInto(i)
+	shown = i
+	if screen:IsOpen("main") then screen:Refresh() else screen:Open("main") end
+	screen:Focus(set == "zombies" and "secondary" or "primary")
+end
+
+-- One of the five, on either page. Two things can be done with it, the same
+-- everywhere: `press` takes it, and `alt` goes into it (nil: not from here).
+local function classLine(page, i, class, line)
+	line.id, line.group, line.current, line.plain = "class" .. i, "classes", i == shown, true
+	line.text = ("%d   %s"):format(i, upper(class.name))
+	line.show = function()
+		if shown == i then return end
+		shown = i
+		screen:Refresh()
+	end
+	line.keys = { pick = picking and "go in" or "use", alt = line.alt and "edit" or nil }
+	page:Box(line)
+end
+
 pages.pick = function(page)
 	page.title, page.accent = "SELECT A CLASS", MenuScreen.Accent(theme and theme.look or "glacier")
 	page.subtitle = set == "zombies" and "ZOMBIES" or "MULTIPLAYER"
 	page.backdrop = "world"
 	local mayEdit = set ~= "zombies"
-	page.keys = { pick = "go in", alt = mayEdit and "edit" or nil }
 	page.heading = picking and (picking.menu or not picking.asked) and "<  BACK" or nil
 	local all, lw, high = mine[set], 320, 72
 	for i, class in ipairs(all.list) do
-		local function look()
-			if shown == i then return end
-			shown = i
-			screen:Refresh()
-		end
-		page:Box({ id = "class" .. i, group = "classes", current = i == shown, plain = true, x = 0, y = (i - 1) * (high + 8), w = lw, h = high, size = 30,
-			text = ("%d   %s"):format(i, upper(class.name)), note = i == all.at and "LAST USED" or nil, picked = picking ~= nil and picking.done ~= nil and i == all.at,
+		classLine(page, i, class, { x = 0, y = (i - 1) * (high + 8), w = lw, h = high, size = 30, hovers = true,
+			note = i == all.at and "LAST USED" or nil, picked = picking ~= nil and picking.done ~= nil and i == all.at,
 			desc = mayEdit and "Go in with it, or change what is in it first." or "Go in with it.",
-			show = look, hover = look, press = function() goIn(i) end,
-			alt = mayEdit and function()
-				shown = i
-				screen:Open("main")
-				screen:Focus("primary")
-			end or nil })
+			press = function() goIn(i) end, alt = mayEdit and function() goInto(i) end or nil })
 	end
 	local x0, foot = lw + 28, mayEdit and 56 or 0
 	local first = #page.items + 1
@@ -367,10 +379,7 @@ pages.pick = function(page)
 	-- the classes, not under them: on the way down there, others go by.)
 	if mayEdit then
 		page:Box({ id = "edit", plain = true, x = x0, y = page.h - 46, w = 300, h = 46, size = 22, text = "EDIT THIS CLASS", desc = "Change what is in it, then go in.",
-			press = function()
-				screen:Open("main")
-				screen:Focus("primary")
-			end })
+			press = function() goInto(shown) end })
 	end
 end
 
@@ -381,27 +390,28 @@ pages.main = function(page)
 	local all = mine[set]
 	local lw = 250
 
-	-- The five.
+	-- The five. (A mouse going over one does not show it: on its way from a
+	-- class to what is in it, it crosses the others.)
 	for i, class in ipairs(all.list) do
-		local function look()
-			if shown == i then return end
-			shown = i
-			screen:Refresh()
-		end
-		page:Box({ id = "class" .. i, group = "classes", current = i == shown, plain = true, x = 0, y = (i - 1) * 52, w = lw, h = 46,
-			text = ("%d   %s"):format(i, upper(class.name)), note = i == all.at and "IN USE" or nil,
-			desc = i == all.at and "The class you go in with. Pick it to change what is in it." or "Pick it to change what is in it.",
-			show = look, press = function()
-				look()
-				screen:Focus(set == "zombies" and "secondary" or "primary")
-			end })
+		local on = i == all.at
+		classLine(page, i, class, { x = 0, y = (i - 1) * 52, w = lw, h = 46, note = on and (picking and "LAST USED" or "IN USE") or nil, picked = on and not picking,
+			desc = picking and "Go in with it, or change what is in it first." or on and "The class you go in with. Edit it to change what is in it."
+				or "Make it the one you go in with, or edit what is in it.",
+			press = function()
+				if picking then return goIn(i) end
+				if on then screen:Say("You go in with this one already") end
+				shown = i
+				ClassMenu.Choose(i, set)
+				screen:Refresh()
+			end,
+			alt = function() goInto(i) end })
 	end
 	local y = Loadouts.COUNT * 52 + 12
 	if picking then
 		page:Box({ id = "use", plain = true, x = 0, y = y, w = lw, h = 46, size = 22, text = "GO IN WITH IT", picked = true, desc = "Into the game, with this class.",
 			press = function() goIn(shown) end })
 	else
-		page:Box({ id = "use", plain = true, x = 0, y = y, w = lw, h = 46, size = 22, text = shown == all.at and "IN USE" or "USE THIS CLASS", picked = shown ~= all.at,
+		page:Box({ id = "use", plain = true, x = 0, y = y, w = lw, h = 46, size = 22, text = shown == all.at and "IN USE" or "USE THIS CLASS",
 			disabled = shown == all.at, why = "It is the one you go in with", desc = shown == all.at and "This is the class you go in with." or "Go in with this one, from your next spawn.",
 			press = function()
 				ClassMenu.Choose(shown, set)
