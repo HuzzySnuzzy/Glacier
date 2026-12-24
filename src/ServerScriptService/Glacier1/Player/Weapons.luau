@@ -965,7 +965,9 @@ function Weapons.Update()
 	end
 	if State.inspectQueued and not isBusy then
 		State.inspectQueued = false
-		if s.viewmodelAnims and s.viewmodelAnims.Inspect then
+		-- (Not over the sights: the arms are still while you aim.)
+		local aiming = State.adsSpec ~= nil and State.scoped == true
+		if s.viewmodelAnims and s.viewmodelAnims.Inspect and not aiming then
 			Visuals.PlayAnim("Inspect", 0.1)
 			Sounds.Push("weapon", "Inspect")
 		end

@@ -1422,8 +1422,8 @@ end
 -- each (its asset id: change it and press Enter; Play; x to take it out),
 -- and a list to add one from.
 local ANIM_SLOTS = { "Idle", "Walk", "Jump", "Equip", "Fire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Inspect", "Charge",
-	"ScopeIn", "ScopeIdle", "ScopeFire", "ScopeOut", "Aim", "FireAim" }
-local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true, ScopeIdle = true }
+	"ScopeIn", "ScopeIdle", "ScopeFire", "ScopeOut", "Aim", "AimIdle", "AimWalk", "FireAim" }
+local ANIM_LOOPED = { Idle = true, Walk = true, Jump = true, ScopeIdle = true, AimIdle = true, AimWalk = true }
 local SOUND_SLOTS = { "Fire", "FireDistant", "FireUpgraded", "DryFire", "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd", "Equip", "Inspect", "ChargeStart", "ChargeReady", "ChargeCancel", "ScopeIn", "ScopeOut", "AimIn", "AimOut" }
 local SLOT_NOTE = {
 	Idle = "held still", Walk = "while moving", Jump = "in the air", Equip = "drawing it",
@@ -1433,6 +1433,8 @@ local SLOT_NOTE = {
 	ChargeReady = "fully charged", ChargeCancel = "let go too soon", ScopeIn = "aiming in", ScopeOut = "aiming out",
 	ScopeIdle = "held while scoped in", ScopeFire = "each shot while scoped in",
 	Aim = "aiming down the sights: played once going in and held on its last frame, backwards coming out",
+	AimIdle = "held while aimed down the sights (none: the arms are frozen while aimed)",
+	AimWalk = "walking while aimed down the sights (none: AimIdle, or frozen)",
 	FireAim = "each shot aimed down the sights (none: no fire animation while aimed)",
 	AimIn = "aiming down the sights", AimOut = "lowering from the sights",
 }

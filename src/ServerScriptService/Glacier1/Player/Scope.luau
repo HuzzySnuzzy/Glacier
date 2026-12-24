@@ -23,7 +23,8 @@
 -- frame, and runs backwards coming out, timed to the aim; with none, the gun
 -- is brought to the middle of the view by its sight (Player/Visuals reads
 -- State.adsAmount). Shots aimed play FireAim (or ScopeFire) if it has one,
--- and no hip Fire over the sights otherwise.
+-- and no hip Fire over the sights otherwise. The arms are still while aimed
+-- (Visuals: holdIdle) unless the gun has an AimIdle or AimWalk of its own.
 --
 -- While in: the crosshair is hidden, the view narrows (eased), the mouse
 -- slows, and the viewmodel plays ScopeIn, then ScopeIdle (looped) -- with
@@ -252,6 +253,20 @@ local function aimTrackOf()
 	return wt and (wt.Aim or wt.ADS or wt.ScopeIn) or nil
 end
 
+-- A gun with an animation to hold the sights with (AimIdle, AimWalk; Visuals
+-- plays it under this one): once in, the Aim animation is thinned away to
+-- show it, and is back as you come out.
+local thinned = false
+local function thinAim(on)
+	if thinned == on or not aimTrack then return end
+	thinned = on
+	pcall(aimTrack.AdjustWeight, aimTrack, on and 0.001 or 1, on and 0.15 or 0.05)
+end
+local function hasAimedPose()
+	local wt = State.vmWeaponTracks
+	return wt ~= nil and (wt.AimIdle or wt.AimWalk) ~= nil
+end
+
 local function aimSpeed(sc, out)
 	local len = aimTrack and aimTrack.Length or 0
 	local time = math.max((sc and sc.time or 0.2) / (out and 1.5 or 1), 0.05)
@@ -264,6 +279,7 @@ local function aimIn(sc)
 	if not track then return end
 	aimTrack = track
 	aimDir = 1
+	thinAim(false)
 	pcall(function()
 		track.Looped = true
 		if track.Priority.Value < Enum.AnimationPriority.Action3.Value then
@@ -286,6 +302,7 @@ local function aimOut(sc, now)
 		return
 	end
 	aimDir = -1
+	thinAim(false)
 	aimLast = aimTrack.TimePosition
 	pcall(function() aimTrack:AdjustSpeed(aimSpeed(sc, true)) end)
 end
@@ -320,6 +337,7 @@ local function stepAim()
 				track:AdjustSpeed(0)
 			end)
 			aimDir = 0
+			thinAim(hasAimedPose())
 		end
 	elseif aimDir < 0 then
 		if tp <= 0.03 or tp > aimLast + 0.001 then

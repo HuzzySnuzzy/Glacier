@@ -18,12 +18,17 @@ local function lift(name)
 end
 local from = assert(src:find("	-- ---- viewmodel base layer ----", 1, true))
 local layer = src:sub(from, assert(src:find("\nend\n", from, true)))
-local code = { "local State, warnOnce, AnimDefs = ...\nlocal baseSpeed, playRate, vmOneShot = {}, {}, nil\n" }
-for _, name in ipairs({ "trackAlive", "safePlay", "safeStop", "safeSpeed", "holdIdle", "switchVmTrack", "setVmOverlay", "rescaleSet", "isCycleState" }) do
+local code = { "local State, warnOnce, AnimDefs = ...\nlocal baseSpeed, playRate, vmOneShot = {}, {}, nil\n"
+	.. assert(src:match("\nlocal HIP_ONLY = [^\n]+")) .. "\n" }
+for _, name in ipairs({ "trackAlive", "safePlay", "safeStop", "safeSpeed", "holdIdle", "aimedPose", "aimedNow", "stopHipShots", "playVmOneShot",
+	"switchVmTrack", "setVmOverlay", "rescaleSet", "isCycleState" }) do
 	table.insert(code, lift(name))
 end
 table.insert(code, "local function arms(targetState, ratio, airCrouch)\n" .. layer .. "\nend\n")
-table.insert(code, "return holdIdle, arms, rescaleSet, function(t) vmOneShot = t end")
+-- (The viewmodel's part of Visuals.PlayAnim.)
+local play = assert(src:match("\n(	if vmTrack and not vmTrack%.Looped.-\n	end\n)"))
+table.insert(code, "local function fitSpeed() end\nlocal function playAnim(name, vmTrack)\nlocal fadeTime, speed, fitSeconds, paced = 0.1, nil, nil, nil\n" .. play .. "\nend\n")
+table.insert(code, "return holdIdle, arms, rescaleSet, function(t) vmOneShot = t end, playAnim")
 
 typeof = function(v) return type(v) == "table" and v.IsA and "Instance" or type(v) end
 local clock = 0
@@ -38,7 +43,7 @@ end
 local loaded = {}
 local animator = { LoadAnimation = function(_, anim) local t = track("held " .. anim, anim) table.insert(loaded, t) return t end }
 local State = { timeScale = 1 }
-local holdIdle, arms, rescaleSet, oneShot = assert(loadstring(table.concat(code, "\n")))(State, function() end, {})
+local holdIdle, arms, rescaleSet, oneShot, playAnim = assert(loadstring(table.concat(code, "\n")))(State, function() end, {})
 local function run(sec, target, ratio)
 	for _ = 1, math.floor(sec * 60) do
 		arms(target, ratio or 1, false)
@@ -54,6 +59,7 @@ local function gun(weapon)
 	State.vmTracks = { Idle = track("idle", "arms_idle"), Walk = track("walk", "arms_walk"), Sprint = track("sprint", "arms_sprint"), Fall = track("fall", "arms_fall") }
 	State.vmWeaponTracks = weapon
 	State.currentVmTrack, State.currentVmOverlay, State.adsSpec, State.scoped = nil, nil, nil, false
+	oneShot(nil)
 	holdIdle(animator, State.vmTracks)
 	holdIdle(animator, State.vmWeaponTracks)
 end
@@ -103,6 +109,94 @@ run(0.3, "Walk")
 aim(true)
 run(0.3, "Walk")
 check(playing(State.vmWeaponTracks) == "" and playing(State.vmTracks) == "IdleHeld", "no idle of its own: its walk stops, the arms hold")
+-- What is only for the hip: a jump or an inspect stops as you aim and does not
+-- start while you do; a draw and a shot play out, a reload always starts.
+for _, name in ipairs({ "Jump", "Inspect", "Equip", "Fire" }) do
+	local cut = name == "Jump" or name == "Inspect"
+	local t = track(name, name)
+	gun({ Idle = track("gun idle", "gun_idle"), [name] = t })
+	playAnim(name, t)
+	run(0.2, "Idle")
+	check(t.IsPlaying, name .. " plays from the hip")
+	aim(true)
+	run(0.2, "Idle")
+	check(t.IsPlaying == not cut, name .. (cut and " stops as you aim" or " plays out"))
+	if cut then
+		check(playing(State.vmWeaponTracks) == "IdleHeld", name .. ": and the arms are held at once")
+		playAnim(name, t)
+		check(not t.IsPlaying, name .. " does not start aimed")
+	end
+end
+local reload = track("reload", "reload")
+playAnim("Reload", reload)
+check(reload.IsPlaying, "a reload starts, aimed or not")
+-- A gun with animations of its own to aim with.
+gun({ Idle = track("gun idle", "gun_idle"), AimIdle = track("aim idle", "aim_idle"), AimWalk = track("aim walk", "aim_walk") })
+run(0.2, "Idle")
+check(playing(State.vmWeaponTracks) == "Idle", "its AimIdle is not for the hip")
+aim(true)
+run(1, "Idle")
+check(playing(State.vmWeaponTracks) == "AimIdle" and State.vmWeaponTracks.AimIdle.at > 0.9, "aimed: its AimIdle plays, not frozen")
+check(playing(State.vmTracks) == "IdleHeld", "over arms that are still")
+run(1, "Walk", 1.5)
+check(playing(State.vmWeaponTracks) == "AimWalk" and State.vmWeaponTracks.AimWalk.speed == 1.5, "walking: its AimWalk, at your pace")
+run(0.2, "Idle")
+check(playing(State.vmWeaponTracks) == "AimIdle" and State.vmWeaponTracks.AimIdle.speed == 1, "standing again: AimIdle at its own")
+aim(false)
+run(0.2, "Walk")
+check(playing(State.vmWeaponTracks) == "Idle", "let go: back to the hip's")
+gun({ Idle = track("gun idle", "gun_idle"), AimIdle = track("aim idle", "aim_idle") })
+aim(true)
+run(0.5, "Walk", 1.5)
+check(playing(State.vmWeaponTracks) == "AimIdle" and State.vmWeaponTracks.AimIdle.speed == 1, "no AimWalk: AimIdle walking too, not hurried")
+gun({ Idle = track("gun idle", "gun_idle"), AimWalk = track("aim walk", "aim_walk") })
+aim(true)
+run(0.5, "Idle")
+check(playing(State.vmWeaponTracks) == "IdleHeld", "only an AimWalk: still, standing")
+
+-- THE AIM ANIMATION (Player/Scope) makes way for them once it is in.
+do
+	local sf = assert(io.open(root .. "/src/ServerScriptService/Glacier1/Player/Scope.luau"))
+	local ss = sf:read("*a")
+	sf:close()
+	local a = assert(ss:find("local function aimTrackOf(", 1, true))
+	local b = assert(ss:find("\nlocal function setLevel(", a, true))
+	local St = { timeScale = 1, currentWeaponStats = {} }
+	local env = setmetatable({ State = St, Enum = { AnimationPriority = { Action3 = { Value = 5 } } } }, { __index = _G })
+	local fn = assert(loadstring("local aimTrack, aimDir, aimLast = nil, 0, 0\n" .. ss:sub(a, b)
+		.. "\nreturn aimIn, aimOut, stepAim, function() return aimTrack, aimDir end"))
+	setfenv(fn, env)
+	local aimIn, aimOut, stepAim, now = fn()
+	local function aimAnim()
+		local t = track("aim", "aim")
+		t.Length, t.TimePosition, t.Speed, t.weight, t.Priority = 0.5, 0, 1, 1, { Value = 4 }
+		function t:Play() self.IsPlaying, self.weight = true, 1 end
+		function t:AdjustSpeed(v) self.Speed = v end
+		function t:AdjustWeight(w) self.weight = w end
+		return t
+	end
+	local function frames(sec, t)
+		for _ = 1, math.floor(sec * 60) do
+			if t.IsPlaying then t.TimePosition = math.max(t.TimePosition + t.Speed / 60, 0) end
+			stepAim()
+		end
+	end
+	for _, own in ipairs({ false, true }) do
+		local t = aimAnim()
+		St.vmWeaponTracks = { Aim = t, AimIdle = own and track("aim idle", "aim_idle") or nil }
+		aimIn({ time = 0.2 })
+		frames(0.1, t)
+		check(t.IsPlaying and t.weight == 1, "going in, the Aim animation shows")
+		frames(0.4, t)
+		check(t.IsPlaying and t.Speed == 0 and t.TimePosition > 0.49, "held on its last frame")
+		check(t.weight == (own and 0.001 or 1), own and "and makes way for the gun's AimIdle" or "and stays, with none")
+		aimOut({ time = 0.2 })
+		check(t.weight == 1 and t.Speed < 0, "coming out it is back, run backwards")
+		frames(0.4, t)
+		check(not t.IsPlaying and now() == nil, "and done")
+	end
+end
+
 -- Nothing in the hands, an idle that would not load.
 animator.LoadAnimation = function() error("no") end
 gun({})

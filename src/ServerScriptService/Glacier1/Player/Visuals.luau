@@ -732,6 +732,34 @@ end
 
 local vmOneShot = nil
 
+-- AIMED DOWN THE SIGHTS the arms are still, but for what was made for it.
+-- What a gun brings of its own to aim with: AimWalk while walking, else
+-- AimIdle (or ScopeIdle, given to a gun that aims), looped. nil: none, held
+-- still (IdleHeld).
+local function aimedPose(wt, walking)
+	return wt and ((walking and wt.AimWalk) or wt.AimIdle or wt.ScopeIdle) or nil
+end
+
+-- What is played from the hip and never over the sights: cut short as you
+-- aim, and not started while you do. A shot already fired plays out (its
+-- shell may leave on it), and so does a draw; a reload takes you out of the
+-- aim by itself.
+local HIP_ONLY = { Jump = true, Inspect = true }
+local function aimedNow()
+	return State.adsSpec ~= nil and State.scoped == true
+end
+local function stopHipShots()
+	if not (trackAlive(vmOneShot) and vmOneShot.IsPlaying) then return end
+	for name in pairs(HIP_ONLY) do
+		if (State.vmWeaponTracks and State.vmWeaponTracks[name] == vmOneShot)
+			or (State.vmTracks and State.vmTracks[name] == vmOneShot) then
+			safeStop(vmOneShot, 0.15)
+			vmOneShot = nil
+			return
+		end
+	end
+end
+
 local function playVmOneShot(track, fade)
 	if not trackAlive(track) then return false end
 	safeStop(vmOneShot, 0.05)
@@ -1036,9 +1064,13 @@ local function updateLocomotion(speed, isMoving)
 			if not vmTracks[vmTarget] then vmTarget = "Idle" end
 		end
 		-- Aimed down the sights: still, walking or not (holdIdle). What moves
-		-- the gun then is the bob and the sway, turned down.
+		-- the gun then is the bob and the sway, turned down -- and what the
+		-- gun has of its own for it (aimedPose).
 		local aimed = State.adsSpec ~= nil and State.scoped == true and vmTracks.IdleHeld ~= nil
-		if aimed then vmTarget = "IdleHeld" end
+		if aimed then
+			vmTarget = "IdleHeld"
+			stopHipShots()
+		end
 
 		local nextVm = vmTracks[vmTarget]
 		switchVmTrack(nextVm, 0.15)
@@ -1050,10 +1082,13 @@ local function updateLocomotion(speed, isMoving)
 			-- A one-shot (equip, reload, fire) owns the arms while it plays.
 			local busy = trackAlive(vmOneShot) and vmOneShot.IsPlaying
 			if not busy then
-				local weaponTrack = wt[vmTarget] or wt.Idle
+				local walking = isCycleState(targetState)
+				local weaponTrack = aimed and aimedPose(wt, walking) or nil
+				local paced = weaponTrack and weaponTrack == wt.AimWalk or isCycleState(vmTarget)
+				weaponTrack = weaponTrack or wt[vmTarget] or wt.Idle
 				if weaponTrack then
 					setVmOverlay(weaponTrack, 0.15)
-					if isCycleState(vmTarget) then safeSpeed(weaponTrack, ratio) end
+					if paced then safeSpeed(weaponTrack, walking and ratio or 1) end
 				elseif aimed then
 					setVmOverlay(nil, 0.15)   -- (a gun with a walk of its own and no idle)
 				end
@@ -2955,7 +2990,7 @@ function Visuals.PlayAnim(name, fadeTime, speed, replicate, vmOnly, fitSeconds)
 	--------------------------------------------------------------
 	local vmTrack = (State.vmWeaponTracks and State.vmWeaponTracks[name])
 		or (State.vmTracks and State.vmTracks[name])
-	if vmTrack and not vmTrack.Looped then
+	if vmTrack and not vmTrack.Looped and not (HIP_ONLY[name] and aimedNow()) then
 		if playVmOneShot(vmTrack, fadeTime) then
 			-- The pace asked for (a perk's faster reload), or to fit.
 			local vmSpeed = fitSpeed(vmTrack, fitSeconds) or speed

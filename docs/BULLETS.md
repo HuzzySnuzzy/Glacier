@@ -466,10 +466,16 @@ ads = {
   across, its highest point just under the middle. Put an `AimAttachment`
   on the rear sight for a clean iron sight, or set `ads.offset` to place it
   by hand.
-- **The arms hold still, aimed:** on the first frame of the gun's `Idle`,
-  walking or not, faded to and from. An idle that breathes or sways would
-  turn the gun off the line. So author that first frame with the gun held
-  straight; what moves it then is the view's bob and sway, turned down.
+- **The arms are frozen, aimed, unless the gun has an animation for it:** held
+  on the first frame of the gun's `Idle`, walking or not, faded to and from.
+  An idle that breathes or sways would turn the gun off the line. So author
+  that first frame with the gun held straight; what moves it then is the
+  view's bob and sway, turned down. A jump or an inspect still playing is cut
+  short as you aim, and neither starts while you do; a draw plays out first.
+- **With an `AimIdle`** (looped), that plays while aimed instead, and an
+  **`AimWalk`** while walking, at the pace of your steps. With an `Aim`
+  animation too, they take over from its last frame once you are in. On a gun
+  placed by its sight, the sight stays on the line whatever they do.
 - **An optic from the gunsmith** (docs/ATTACHMENTS.md) is always placed by
   its sight: the gun turned by its own axes (its `Optic` point: barrel
   straight ahead, top up) and the sight brought to the optic's `eyeRelief`
