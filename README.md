@@ -1065,7 +1065,7 @@ banks (a kind with `swims = false` keeps out). See
 - every gameplay timer, from respawns and cooldowns to hunger;
 - animations, particles, tracers, and Roblox's own physics (dropped guns,
   shards);
-- the pitch of every sound.
+- the speed and pitch of every sound in the game, for as long as it plays.
 
 `timescale 0.25 1` ramps there over a second. Menus, the console and the
 network keep real time. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

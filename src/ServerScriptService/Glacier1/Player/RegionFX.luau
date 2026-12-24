@@ -37,6 +37,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
 local Temperature = require(ReplicatedStorage.GlacierModules:WaitForChild("Temperature"))
 local State = require(script.Parent.State)
+local SoundClock = require(script.Parent:WaitForChild("SoundClock"))
 
 local RegionFX = {}
 
@@ -287,6 +288,7 @@ local function newSound(id, looped)
 	s.SoundId = id
 	s.Looped = looped
 	s.Volume = 0
+	SoundClock.Set(s, 1)   -- slow motion lowers it, as every other sound
 	s.Parent = SoundService
 	return s
 end
@@ -298,8 +300,6 @@ local function stepAmbience()
 		local a = loop.fade > 0 and math.clamp((now - loop.t0) / loop.fade, 0, 1) or 1
 		loop.level = loop.from + (loop.to - loop.from) * a
 		loop.sound.Volume = loop.level * m
-		-- Slow motion lowers it, as every other sound.
-		loop.sound.PlaybackSpeed = GameClock.Scale()
 	end
 	for i = #fadingOut, 1, -1 do
 		local f = fadingOut[i]
@@ -363,9 +363,8 @@ local function applySound(stack, fade)
 		local s = newSound(oneShots.ids[math.random(1, #oneShots.ids)], false)
 		s.Volume = (tonumber(valueOf(stack, "Ambience_OneShotVolume")) or 0.5) * master()
 		s.Ended:Connect(function() s:Destroy() end)
-		s.PlaybackSpeed = GameClock.Scale()
 		s:Play()
-		task.delay(60 / GameClock.Scale(), function() if s.Parent then s:Destroy() end end)
+		GameClock.Debris(s, 60)
 	end
 end
 

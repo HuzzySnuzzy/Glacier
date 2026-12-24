@@ -27,6 +27,8 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local State = require(script.Parent.State)
 local Sounds = require(script.Parent.Sounds)
+local SoundClock = require(script.Parent:WaitForChild("SoundClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local LowHealth = {}
 
@@ -152,13 +154,13 @@ function LowHealth.Update(dt)
 	-- heartbeat, loop) plays all the while, louder and quicker the lower; a
 	-- single beat is played once a beat.
 	local period = SLOW_BEAT + (FAST_BEAT - SLOW_BEAT) * level
-	beatPhase += dt / period
+	beatPhase += GameClock.Delta(dt) / period   -- (slower in slow motion, with its sound)
 	local now = os.clock()
 	local loopSound, looping = nil, false
 	if SoundKeys.Defs.heartbeat and SoundKeys.Defs.heartbeat.loop then loopSound, looping = heartSound() end
 	if looping and loopSound then
 		if level > 0.05 then
-			loopSound.PlaybackSpeed = 1 + 0.25 * level
+			SoundClock.Set(loopSound, 1 + 0.25 * level)
 			loopSound.Volume = (tonumber(SoundKeys.Defs.heartbeat.volume) or 0.6) * math.min(level * 1.5, 1)
 			if not loopSound.IsPlaying then loopSound:Play() end
 		elseif loopSound.IsPlaying then
@@ -171,7 +173,7 @@ function LowHealth.Update(dt)
 			lastBeatAt = now
 			local sound = heartSound()
 			if sound then
-				sound.PlaybackSpeed = 1 + 0.25 * level
+				SoundClock.Set(sound, 1 + 0.25 * level)
 				sound.Volume = (tonumber(SoundKeys.Defs.heartbeat.volume) or 0.6) * math.min(level * 1.5, 1)
 				sound:Play()
 			end

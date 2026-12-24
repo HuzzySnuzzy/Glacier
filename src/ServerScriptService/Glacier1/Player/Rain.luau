@@ -35,6 +35,7 @@ local Water = require(Modules:WaitForChild("Water"))
 local LensDrops = require(Modules:WaitForChild("LensDrops"))
 local Regions = require(Modules:WaitForChild("Regions"))
 local Temperature = require(Modules:WaitForChild("Temperature"))
+local SoundClock = require(script.Parent:WaitForChild("SoundClock"))
 
 local Rain = {}
 
@@ -584,6 +585,7 @@ local function stepSound(amount)
 		sound.Name = "GlacierRain"
 		sound.Looped = true
 		sound.Volume = 0
+		SoundClock.Set(sound, tonumber(def.speed) or 1)
 		duller = Instance.new("EqualizerSoundEffect")
 		duller.LowGain, duller.MidGain, duller.HighGain = 0, 0, 0
 		duller.Parent = sound

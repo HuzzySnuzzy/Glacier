@@ -190,6 +190,8 @@ local cam = make("Camera", { Name = "Camera", CFrame = frame(vec(0, 5, 0)), View
 world.CurrentCamera = cam
 region({ Min = vec(-300, -10, -300), Max = vec(-40, 60, 300), World_Temperature = -12 })     -- a cold valley to the west
 region({ Min = vec(5, -1, -15), Max = vec(31, 11, 15), World_Temperature = -20 })            -- the shed is a freezer
+loaded.SoundClock = { Set = function(s, own) s.PlaybackSpeed = own end }      -- (tools/test_soundclock.lua is about it)
+script = { Parent = { WaitForChild = function(_, n) return n end } }
 local Rain = assert(loadstring(converted(read("ServerScriptService/Glacier1/Player/Rain.luau")), "Rain"))()
 local function run(seconds, amount, cold)
 	for _ = 1, math.floor(seconds * 30 + 0.5) do clock = clock + 1 / 30 Rain.Update(1 / 30, amount, Color3.new(0.7, 0.75, 0.8), cold or 0) end

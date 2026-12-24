@@ -145,7 +145,7 @@ local cam = { CFrame = { Position = 0 } }
 local playerGui = {}
 local State = { timeScale = 1 }
 local client = { cl_slowmo = 1 }
-local fxmods = { Config = client, SlowMotion = Slow, State = State, Sounds = { PlayAt = function(key, _, pitch, v) played[#played + 1] = { key, v, pitch } end } }
+local fxmods = { Config = client, SlowMotion = Slow, State = State, Sounds = { PlayAt = function(key, _, pitch, v, opts) played[#played + 1] = { key, v, pitch, opts.real } end } }
 local FX = load51("ServerScriptService/Glacier1/Player/SlowMotionFX.luau", {
 	game = { GetService = function(_, s)
 		if s == "Players" then return { LocalPlayer = { WaitForChild = function() return playerGui end } } end
@@ -168,7 +168,7 @@ end
 check(#made == 4 and cc.Parent == cam and gui.Parent == playerGui, "one of each, however many frames: " .. #made)
 check(cc.Enabled and near(cc.Saturation, -0.4, 0.01) and cc.Contrast > 0.1, "the picture drains")
 check(gui.Enabled and near(top.Size.y, 0.09, 0.002), "the bars are in: " .. top.Size.y)
-check(#played == 1 and played[1][1] == "slowmo" and played[1][2] == 1 and near(played[1][3] * 0.2, 1), "one hit, at its own pitch")
+check(#played == 1 and played[1][1] == "slowmo" and played[1][2] == 1 and played[1][3] == 1 and played[1][4], "one hit, at its own pitch")
 State.timeScale = 0.6 frames(60) check(near(FX.Push(), 3.5, 0.05), "it goes as time comes back: " .. FX.Push())
 attrs.GlacierSlowMotion, State.timeScale = nil, 1 frames(120)
 check(FX.Push() == 0 and cc.Enabled == false and gui.Enabled == false, "and is gone")

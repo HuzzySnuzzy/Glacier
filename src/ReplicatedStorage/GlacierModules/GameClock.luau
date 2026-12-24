@@ -74,8 +74,10 @@ function GameClock.Wait(seconds)
 	seconds = math.max(tonumber(seconds) or 0, 0)
 	local start = now
 	local target = now + seconds
+	-- (Slowed, no longer at a time than it would take at full speed: time may
+	-- come back in the middle of it.)
 	repeat
-		task.wait(math.max((target - now) / math.max(read(), MIN), 0))
+		task.wait(math.max((target - now) / math.max(read(), 1), 0))
 	until now >= target - 1e-4
 	return now - start
 end

@@ -197,8 +197,20 @@ wired through it would silently do nothing.
 Each side counts its own game time, so never compare a server game time
 with a client's.
 
-**Sound.** Its speed, and so its pitch, is times the scale, as in Source.
-This covers the engine's one-shots and loops, vehicles and region ambience.
+**Sound.** Its speed, and so its pitch, is times the scale, as in Source, all
+the while it plays: one already ringing slows with everything else, and one
+that began in slow motion is itself again after it. `Player/SoundClock` keeps
+each sound's own speed and sets it again whenever the scale changes. This covers
+the engine's one-shots and loops, footsteps, vehicles, region ambience, rain,
+the heartbeat, and every `Sound` in the world, a map's or a pack's
+(`Player/TimeScaleFX` finds those). Menus, the chat and HUD cues
+(`PlayLocalSound`) keep real time.
+
+- In the engine's client code, give a sound its speed with
+  `SoundClock.Set(sound, speed)`, never `sound.PlaybackSpeed = speed`: the test
+  (`tools/test_soundclock.lua`) looks for that.
+- `Sounds.PlayAt(key, pos, pitch, volume, { real = true })` plays one at its own
+  speed however slow the game is (the hit under a slowed moment).
 
 **Roblox's physics** has no time scale, so it is given one.
 `TimeScaleServer` sets gravity to the scale squared, and multiplies each

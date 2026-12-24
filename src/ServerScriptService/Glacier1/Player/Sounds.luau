@@ -38,6 +38,8 @@ local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
 local State = require(script.Parent.State)
 local SoundSpace = require(script.Parent.SoundSpace)
+local SoundClock = require(script.Parent:WaitForChild("SoundClock"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 
 local Sounds = {}
 
@@ -254,10 +256,7 @@ local function acquire()
 end
 
 -- SLOW MOTION LOWERS EVERY SOUND, as in Source: its speed (and so its pitch)
--- times host_timescale, set as it starts (a loop's, every time it is set).
-local function scaled(speed)
-	return speed * (State.timeScale or 1)
-end
+-- times host_timescale, all the while it plays (SoundClock.Set).
 
 local function play(id, volume, pitch)
 	-- NORMALISED, the same way animation ids are. A weapon or item written
@@ -277,7 +276,7 @@ local function play(id, volume, pitch)
 	local p = acquire()
 	p.Asset = asset
 	p.Volume = math.clamp(volume * (Config.volume or 1), 0, 10)
-	p.PlaybackSpeed = scaled(math.clamp(pitch, 0.05, 20))
+	SoundClock.Set(p, math.clamp(pitch, 0.05, 20))
 	-- AudioPlayer:Play() resumes from TimePosition; Sound:Play() rewound.
 	p.TimePosition = 0
 	playWhenReady(p)
@@ -394,6 +393,7 @@ end
 -- (snd_delay), quieter and duller through walls unless it comes round
 -- (snd_raytrace), and a gunshot past its range is heard as distant gunfire
 -- (snd_distant). opts.now: no delay (a round's whiz arrives with the round).
+-- opts.real: at its own speed, however slow the game is.
 function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	if not worldPool[1] then return end
 	if Config.cl_soundsEnabled == false then return end
@@ -436,7 +436,8 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	local echo = far and far.echo or nil
 	local volume = math.clamp(def.volume * (volScale or 1) * (Config.volume or 1) * gain, 0, 10)
 	-- Its own playback speed (SoundKeys' speed), times the pitch it was sent.
-	local speed = scaled(math.clamp((pitch or 1) * (tonumber(def.speed) or 1), 0.05, 20))
+	local speed = math.clamp((pitch or 1) * (tonumber(def.speed) or 1), 0.05, 20)
+	local pace = opts and opts.real and SoundClock.Real or SoundClock.Set
 	local eq = def.eq
 
 	local function start()
@@ -448,7 +449,7 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 		p:Stop()
 		p.Asset = id
 		p.Volume = volume
-		p.PlaybackSpeed = speed
+		pace(p, speed)
 		p.TimePosition = 0
 		playWhenReady(p)
 	end
@@ -456,7 +457,7 @@ function Sounds.PlayAt(key, position, pitch, volScale, opts)
 	-- THE TIME IT TAKES to get here, slowed with the game (host_timescale).
 	local delay = (ear and not (opts and opts.now)) and SoundSpace.Delay(position, ear) or 0
 	if delay > 0.02 then
-		task.delay(delay / math.max(State.timeScale or 1, 0.05), start)
+		GameClock.Delay(delay, start)
 	else
 		start()
 	end
@@ -974,7 +975,7 @@ function Sounds.SetLoop(channel, key, pitch, volScale, gain)
 			p.Asset = asset
 			p.TimePosition = 0
 		end
-		p.PlaybackSpeed = scaled(pitch)
+		SoundClock.Set(p, pitch)
 		p.Volume = math.clamp(volScale * (gain or def.volume) * (Config.volume or 1), 0, 10)
 		if not p.IsPlaying then p:Play() end
 	elseif p.IsPlaying then
@@ -1063,7 +1064,7 @@ local function applyRemote(userId, loop)
 		p.Asset = asset
 		p.TimePosition = 0
 	end
-	p.PlaybackSpeed = scaled(math.clamp(loop.pitch, 0.25, 4))
+	SoundClock.Set(p, math.clamp(loop.pitch, 0.25, 4))
 	-- Someone's held weapon's loop (a minigun's spin) follows your Weapons volume.
 	local weaponScale = (loop.channel == "weapon" or Sounds.IsWeaponKey(loop.key))
 		and (tonumber(Config.cl_weaponVolume) or 1) or 1
@@ -1234,7 +1235,7 @@ function Sounds.NPCStep(puppet, position, dt)
 		p.TimePosition = 0
 	end
 	local ratio = st.speed / run
-	p.PlaybackSpeed = scaled(math.clamp((0.75 + ratio * 0.25) * (def.rate or 1), 0.25, 4))
+	SoundClock.Set(p, math.clamp((0.75 + ratio * 0.25) * (def.rate or 1), 0.25, 4))
 	p.Volume = math.clamp(def.volume * math.clamp(ratio, 0.3, 1) * (Config.volume or 1), 0, 10)
 	if not p.IsPlaying then p:Play() end
 end

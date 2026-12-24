@@ -33,8 +33,8 @@
 -- original Sound instead, with the same methods. Callers never branch.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local SoundClock = require(script.Parent:WaitForChild("SoundClock"))
 
 local AudioVoice = {}
 AudioVoice.__index = AudioVoice
@@ -173,7 +173,7 @@ local function buildGraph(sound, volume, pitch)
 		local emitter = existing:FindFirstChildOfClass("AudioEmitter")
 		if player and emitter then
 			player.Volume = volume
-			player.PlaybackSpeed = pitch
+			SoundClock.Set(player, pitch)
 			return { player = player, emitter = emitter, attachment = existing }
 		end
 		-- Half-built: start over rather than reason about which half.
@@ -201,7 +201,7 @@ local function buildGraph(sound, volume, pitch)
 	player.Name = sound.Name .. "_Player"
 	player.Asset = sound.SoundId
 	player.Volume = volume
-	player.PlaybackSpeed = pitch
+	SoundClock.Set(player, pitch)
 	trySet(player, "Looping", sound.Looped)
 	player.Parent = attachment or host
 
@@ -226,6 +226,7 @@ function AudioVoice.From(sound)
 	local self = setmetatable({}, AudioVoice)
 	self.sound = sound
 	self.baseVolume = remembered(sound, "FXBaseVolume", "Volume", 0.5)
+	SoundClock.Release(sound)   -- (its own speed, not a slowed one: Player/TimeScaleFX)
 	self.basePitch = remembered(sound, "FXBasePitch", "PlaybackSpeed", 1)
 
 	if Config.snd_audioApi ~= false and apiAvailable() then
@@ -265,12 +266,7 @@ end
 
 -- Times host_timescale: slow motion lowers it, as every other sound.
 function AudioVoice:SetPitch(pitch)
-	local clamped = math.clamp(pitch, 0.05, 20) * GameClock.Scale()
-	if self.mode == "audio" then
-		self.player.PlaybackSpeed = clamped
-	else
-		self.sound.PlaybackSpeed = clamped
-	end
+	SoundClock.Set(self.mode == "audio" and self.player or self.sound, math.clamp(pitch, 0.05, 20))
 end
 
 function AudioVoice:IsPlaying()

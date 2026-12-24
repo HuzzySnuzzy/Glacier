@@ -71,9 +71,8 @@ function SlowMotionFX.Update(dt)
 	if kind ~= kindNow then
 		kindNow = kind
 		if def and def.boom > 0 then
-			-- (At its own pitch, however slow the game already is.)
-			Sounds.PlayAt("slowmo", cam.CFrame.Position, 1 / math.max(tonumber(State.timeScale) or 1, 0.05),
-				def.boom * math.min(strength, 1), { now = true })
+			-- (At its own pitch all the way, however slow the game is.)
+			Sounds.PlayAt("slowmo", cam.CFrame.Position, 1, def.boom * math.min(strength, 1), { now = true, real = true })
 		end
 	end
 

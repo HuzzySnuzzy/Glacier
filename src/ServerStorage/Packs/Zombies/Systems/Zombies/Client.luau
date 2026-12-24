@@ -939,8 +939,11 @@ function Client.Start(ctx)
 				s.Parent = root
 				s:Play()
 			else
+				-- (Straight under workspace: heard everywhere, and slowed with
+				-- the rest of the world in slow motion.)
 				s.Volume = math.clamp(2.6 * voice, 0, 10)
-				pcall(function() SoundService:PlayLocalSound(s) end)
+				s.Parent = workspace
+				s:Play()
 			end
 			-- THE REST DIPS while it plays (the engine's Sounds.Duck; Settings >
 			-- Audio > Quieter under voices, snd_voice_ducking, to snd_voice_duck):
