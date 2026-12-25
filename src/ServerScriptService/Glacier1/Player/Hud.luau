@@ -61,6 +61,7 @@ local function label(parent, props)
 	l.Font = LOOK.font
 	l.TextColor3 = LOOK.text
 	l.TextStrokeTransparency = 0.6
+	l.Text = ""   -- (a new one says "Label")
 	for key, value in pairs(props) do l[key] = value end
 	l.Parent = parent
 	return l
@@ -429,7 +430,7 @@ function Hud.Update()
 		Hud.grenades, Hud.tacticals = n, tactical
 	end
 	-- (Without a face that tells them apart: all of them.)
-	local face = Glacier.ammoFace
+	local face = Glacier.ammoFace or nil
 	local solid = AmmoHud.Update(now, hand, (Hud.grenades or 0) + (face and 0 or Hud.tacticals or 0), face, Hud.tacticals)
 
 	-- The held gun's level: with its name, and as XP comes in.

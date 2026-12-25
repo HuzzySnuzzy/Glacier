@@ -855,13 +855,14 @@ end
 --                                    (320 x 78, the name along its bottom)
 -- Those the engine still draws, and "Press R to reload" under the crosshair.
 -- Glacier.AmmoFace(nil) gives it back. One at a time.
-Glacier.ammoFace = nil
+-- (false, never nil, for none: what Glacier has not got is an error to read.)
+Glacier.ammoFace = false
 function Glacier.AmmoFace(face)
 	if not IS_CLIENT then error("[Glacier] AmmoFace is client-only.", 2) end
 	if face ~= nil and (type(face) ~= "table" or type(face.draw) ~= "function") then
 		error("[Glacier] AmmoFace needs { draw = function } or nil.", 2)
 	end
-	Glacier.ammoFace = face
+	Glacier.ammoFace = face or false
 end
 
 -- DOWNED (server): a player on their back, legs out, crawling at

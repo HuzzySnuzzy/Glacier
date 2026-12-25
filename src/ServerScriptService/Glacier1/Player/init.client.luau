@@ -502,6 +502,21 @@ local function frame(deltaTime)
 	Sounds.Update(sdt)
 end
 
+-- WHAT ONLY DRAWS, one by one: an error in one is said (once each, with where)
+-- and the rest go on. Without this, one of them failing takes everything after
+-- it off the screen, every frame -- the ammo and the crosshair, for a name tag.
+local told, tellings = {}, 0
+local function said(err)
+	local text = tostring(err)
+	if not told[text] and tellings < 30 then
+		told[text], tellings = true, tellings + 1
+		warn("[Player] " .. text .. "\n" .. debug.traceback(nil, 2))
+	end
+end
+local function draw(update, ...)
+	xpcall(update, said, ...)
+end
+
 RunService.RenderStepped:Connect(function(deltaTime)
 	-- The game's own camera back from the menu's shot (MenuCam) and any
 	-- cutscene's (Cutscene, put on last: taken off first), before anything
@@ -523,47 +538,47 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Cutscene.Update(deltaTime)
 	-- The flashlight follows the camera wherever it ended up this frame.
 	Flashlight.Update(deltaTime)
-	WeaponGear.Update(deltaTime)
-	GearJiggle.Update(deltaTime)
-	HolsterDraw.Update(deltaTime)   -- after GearJiggle: a gun being carried is ours this frame
+	draw(WeaponGear.Update, deltaTime)
+	draw(GearJiggle.Update, deltaTime)
+	draw(HolsterDraw.Update, deltaTime)   -- after GearJiggle: a gun being carried is ours this frame
 	Weather.Update(deltaTime)       -- the fog over the region's, before the frame is drawn
-	Wetness.Update(deltaTime, Weather.Cold())   -- what is out in its rain, or its frost
-	FrostEdge.Update(deltaTime)
-	Heat.Update(deltaTime)          -- a hot region's warm light and rising air
-	LivePictures.Update()           -- after what draws them: moving camos, beads of rain, frost
+	draw(Wetness.Update, deltaTime, Weather.Cold())   -- what is out in its rain, or its frost
+	draw(FrostEdge.Update, deltaTime)
+	draw(Heat.Update, deltaTime)          -- a hot region's warm light and rising air
+	draw(LivePictures.Update)           -- after what draws them: moving camos, beads of rain, frost
 	-- Being shot at: the screen's drain and blur (Player/Suppression).
 	if State.dead or not State.playerBody then Suppression.Reset() end
-	SlowMotionFX.Update(deltaTime)  -- REAL time: what goes with a slowed moment
-	Suppression.Update(deltaTime)
-	LowHealth.Update(deltaTime)
+	draw(SlowMotionFX.Update, deltaTime)  -- REAL time: what goes with a slowed moment
+	draw(Suppression.Update, deltaTime)
+	draw(LowHealth.Update, deltaTime)
 	-- Blood fading, hot guns cooling (Player/Gore, Player/BarrelHeat).
-	Gore.Update()
-	BarrelHeat.Update(deltaTime)
+	draw(Gore.Update)
+	draw(BarrelHeat.Update, deltaTime)
 	-- A charge gun crackling as it charges (Player/MuzzleFlash).
-	MuzzleFlash.Update()
+	draw(MuzzleFlash.Update)
 	-- What your use key would use, and teammates through walls (Player/Outlines).
-	Outlines.Update(deltaTime)
+	draw(Outlines.Update, deltaTime)
 	-- Names over heads (Player/NameTags).
-	NameTags.Update(deltaTime)
+	draw(NameTags.Update, deltaTime)
 	-- The map from above (Player/Minimap).
-	Minimap.Update()
+	draw(Minimap.Update)
 	-- Old blast marks fading (Player/Explosions).
-	Explosions.Update()
+	draw(Explosions.Update)
 	-- A fired rocket gone from its launcher until the reload (Player/RoundView).
-	RoundView.Update()
+	draw(RoundView.Update)
 	-- AFTER the frame, whichever way it went -- dead, driving or on foot --
 	-- because it draws where lights are on screen, and that is only known
 	-- once something has placed the camera. Inside frame() it would be cut
 	-- off by the early returns, and a glare would hang on screen through a
 	-- death or a ride in a car.
-	Flares.Update(deltaTime)
-	Hud.Update()
+	draw(Flares.Update, deltaTime)
+	draw(Hud.Update)
 	-- The HUD hangs in front of the camera, wherever that ended up.
-	HudMotion.Update(deltaTime, State.adsAmount)
+	draw(HudMotion.Update, deltaTime, State.adsAmount)
 	-- Out here for the same reason: it decides for itself when to hide --
 	-- dead, spectating, a menu open -- and inside frame() a death froze it
 	-- on screen as it was.
-	Crosshair.Update(deltaTime)
+	draw(Crosshair.Update, deltaTime)
 end)
 
 -- THE ZOOM HAS THE LAST WORD before the frame is drawn. A scope's field of
