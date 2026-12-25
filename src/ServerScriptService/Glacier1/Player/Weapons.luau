@@ -38,6 +38,7 @@ local State   = require(script.Parent.State)
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
 local Knife   = require(script.Parent.Knife)
+local CardHand = require(script.Parent.CardHand)
 local Water   = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Bullets = require(script.Parent.Bullets)
 local Scope = require(script.Parent.Scope)
@@ -906,6 +907,7 @@ function Weapons.Update()
 		quickMelee(s)
 	end
 	Knife.Update()
+	CardHand.Update()
 	if State.meleeUntil and (State.gameTime or 0) >= State.meleeUntil then State.meleeUntil = nil end
 
 	if not s then

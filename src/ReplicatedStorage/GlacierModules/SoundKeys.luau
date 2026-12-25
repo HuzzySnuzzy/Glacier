@@ -129,6 +129,13 @@ SoundKeys.Defs = {
 	-- it gusts, low and dull indoors.
 	wind_loop    = { ids = {"rbxassetid://93035214379043"}, volume = 0.5, range = 0, loop = true },
 
+	-- A CARD (Player/CardHand): drawn off the deck, and burning away in the
+	-- hand. Ours are assets/sounds/card_pull.ogg and card_burn.ogg
+	-- (tools/make_card_sounds.py): upload them and put their ids in `ids`;
+	-- until then a card is quiet.
+	card_pull    = { ids = {}, volume = 0.6, range = 30 },
+	card_burn    = { ids = {}, volume = 0.7, range = 60 },
+
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name
 	-- another key here ("none" for silence), MoverSounds = false silences

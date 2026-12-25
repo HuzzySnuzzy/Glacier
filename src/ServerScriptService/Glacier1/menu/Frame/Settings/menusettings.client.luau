@@ -1065,7 +1065,8 @@ local function bindRow(entry)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 
-	local function keysNow() return Input.GetKeysFor(entry.command) end
+	-- (Your own binds: a game mode's d-pad over them is not yours to change.)
+	local function keysNow() return Input.GetKeysFor(entry.command, true) end
 
 	r.isDefault = function() return sameKeys(keysNow(), Input.DefaultKeysFor(entry.command)) end
 	r.reset = function() Input.ResetBind(entry.command) end
@@ -1129,7 +1130,7 @@ local function bindRow(entry)
 					notify(("%s was already on %s."):format((keycap(key)), entry.label))
 				elseif before then
 					local other = bindLabels[before] or before
-					local left = #Input.GetKeysFor(before) == 0
+					local left = #Input.GetKeysFor(before, true) == 0
 					notify(("%s moved from %s to %s.%s"):format((keycap(key)), other, entry.label,
 						left and (" " .. other .. " has no key now.") or ""), left and C.warn or nil)
 				end

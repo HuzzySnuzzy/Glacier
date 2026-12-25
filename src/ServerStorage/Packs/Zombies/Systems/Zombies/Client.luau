@@ -12,6 +12,8 @@
 --                 yours and each teammate's -- above the ammo
 --   above them    your perks
 --   over heads    everyone else's name, and the companion's (red when down)
+--   the d-pad     beside the ammo: your cards, shield, trip mines and quest
+--                 item (Pad)
 --   the lobby     before a game (and after game over): the Lobby module,
 --                 in place of the main menu -- the map, the custom rules,
 --                 who is here; it starts once enough are ready
@@ -36,6 +38,8 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local CardImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("CardImages"))
+local Cards = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Cards"))
 
 local Client = {}
 
@@ -147,9 +151,11 @@ function Client.Start(ctx)
 		Name = "ZombiesHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Global,   -- (a smear goes under its label's own letters)
 	})
-	-- THE PARTS BOX, the shield, the grenades, and d-pad up (CraftHud).
+	-- THE PARTS BOX, the shield, the grenades (CraftHud), and the d-pad (Pad).
 	do
 		local okCraft, whyCraft = pcall(function() require(script.Parent:WaitForChild("CraftHud")).Start(gui, G) end)
+		local okPad, whyPad = pcall(function() require(script.Parent:WaitForChild("Pad")).Start(gui, G) end)
+		if not okPad then warn("[Zombies] the d-pad did not start: " .. tostring(whyPad)) end
 		if not okCraft then warn("[Zombies] no parts box: " .. tostring(whyCraft)) end
 	end
 
@@ -382,7 +388,8 @@ function Client.Start(ctx)
 				r.label:Destroy()
 				running[id] = nil
 			else
-				r.label.Text = ("%s  %d"):format(r.name, math.ceil(left))
+				-- (One that waits for something, no clock on it: Haggle.)
+				r.label.Text = left == math.huge and r.name or ("%s  %d"):format(r.name, math.ceil(left))
 				r.label.TextTransparency = (left < 5 and math.floor(left * 4) % 2 == 0) and 0.6 or 0
 			end
 		end
@@ -1275,6 +1282,38 @@ function Client.Start(ctx)
 				if tonumber(c) then powerupTimer(a, tostring(b or a), tonumber(c)) end
 			elseif what == "powerup_clear" then
 				clearTimers()
+			elseif what == "card" then
+				-- A card has burnt (Cards): a, which; b, seconds, for one that
+				-- lasts; c, who burnt an Exotic (that is everyone's).
+				local card, colour = Cards.Get(a), CardImages.Colour(a)
+				if card then
+					if c then announce(card.name, "burnt by " .. tostring(c), colour) end
+					local waits = a == "Haggle"
+					if tonumber(b) or waits then
+						powerupTimer("card_" .. a, waits and "NEXT BUY HALF PRICE" or string.upper(card.name), waits and math.huge or tonumber(b))
+						local r = running["card_" .. a]
+						r.label.TextColor3 = colour
+						r.label.Size = UDim2.fromOffset(math.max(150, #r.name * 11 + 44), 30)
+					end
+				end
+			elseif what == "card_end" then
+				-- One is over (a), or all of them.
+				for id, r in pairs(running) do
+					if a and id == "card_" .. a or not a and string.sub(id, 1, 5) == "card_" then
+						r.label:Destroy()
+						running[id] = nil
+					end
+				end
+			elseif what == "exotic" then
+				-- A mission done: an Exotic of your own.
+				local card = Cards.Get(a)
+				if card then
+					announce(card.name, "Exotic card earned: yours for good", CardImages.Colour(a))
+					cue(CUE.perk)
+				end
+			elseif what == "cards" then
+				-- What the game was worth in cards, on its end screen.
+				EndScreen.Cards(a)
 			elseif what == "crate_moved" then
 				eggSay("The Mystery Crate has moved on", Color3.fromRGB(120, 200, 255))
 			elseif what == "egg" then

@@ -74,6 +74,10 @@ local Machinery = {
 	-- shield that's built from them (Shield).
 	Craft = require(script:WaitForChild("Craft")),
 	Shield = require(script:WaitForChild("Shield")),
+	-- The five cards of your class (Cards: d-pad up), and trip mines, a
+	-- special gun's other way of firing and the quest item (Gear: right, left).
+	Cards = require(script:WaitForChild("Cards")),
+	Gear = require(script:WaitForChild("Gear")),
 	CraftDefs = (function()
 		local mod = script:FindFirstChild("Craftables")
 		local ok, data = false, nil
@@ -131,6 +135,7 @@ Config.Define("sv_zombies_upgraded_ammo_cost", 4500, FLAG)   -- a wall buy's amm
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- with none of Loot's start installed: the first of these that is
 Config.Define("sv_zombies_class", "sidearm", FLAG)              -- what of your classes you go in with: pistol (nothing: the map's), sidearm (your starting pistol and ability), all (your multiplayer class too)
 Config.Define("sv_zombies_class_time", 20, FLAG)               -- seconds everyone has to pick a class as a game starts (it starts once all have); 0: not asked, in with the last one
+Config.Define("sv_zombies_cards", 1, FLAG)                     -- cards each player may pull a round (Exotics not counted); 0 none, -1 any number
 Config.Define("sv_zombies_late_round", 5, FLAG)                -- the main menu sends nobody new to a game past this round (0: always)
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
@@ -212,6 +217,9 @@ local RULES = {
 	{ group = "Players", key = "sv_zombies_class", label = "Starting Class", choices = { "pistol", "sidearm", "all" },
 		names = { "Map's pistol", "Your pistol", "Whole class" },
 		desc = "What of their own each player goes in with: nothing, the starting pistol and ability of their Zombies class, or their multiplayer class's guns too." },
+	{ group = "Players", key = "sv_zombies_cards", label = "Cards", choices = { 1, 2, 3, -1, 0 },
+		names = { "One a round", "Two a round", "Three a round", "Any number", "None" },
+		desc = "How many of the five cards on their class each player can pull in a round. Exotic cards do not count: they are only for fun." },
 	{ group = "Players", key = "sv_zombies_regen", label = "Health Regeneration", choices = { true, false },
 		desc = "Health comes back after a few seconds without being hurt." },
 	{ group = "Players", key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
@@ -364,7 +372,10 @@ local function eventAll(...)
 end
 
 local function sound(key, at)
-	if key and typeof(at) == "Vector3" then pcall(G.SoundKeyAt, key, at) end
+	if not key or typeof(at) ~= "Vector3" then return end
+	-- (Helium, the card: a zombie's own voice, that much higher.)
+	local high = (key == "zombie_growl" or key == "zombie_bite") and workspace:GetAttribute("Fun_voices") or nil
+	pcall(G.SoundKeyAt, key, at, high and high * (0.96 + math.random() * 0.08) or nil)
 end
 
 local function positionOf(plr)
@@ -441,7 +452,7 @@ end
 
 -- Double Pay doubles what is earned by playing (not power-ups' own, the
 -- easter egg's, a refund or the console's).
-local UNDOUBLED = { powerup = true, egg = true, cheat = true, refund = true }
+local UNDOUBLED = { powerup = true, egg = true, cheat = true, refund = true, card = true }
 local function doublePay()
 	return m ~= nil and m.powerups ~= nil and m.powerups:Active("doublepay")
 end
@@ -480,6 +491,9 @@ end
 
 local function spend(plr, cost, at)
 	cost = math.max(math.floor(tonumber(cost) or 0), 0)
+	-- (Half of it, with the card Haggle waiting.)
+	local full, cards = cost, m and m.cards
+	if cards then cost = cards:Cost(plr, full) end
 	if pointsOf(plr) < cost then
 		deny(plr, ("Not enough points (%d)"):format(cost), at)
 		Zombies.Voice.Say(plr, "deny_points")
@@ -487,7 +501,24 @@ local function spend(plr, cost, at)
 	end
 	setPoints(plr, pointsOf(plr) - cost)
 	if cost > 0 then event(plr, "points", -cost, "spent") end
+	if m then
+		m.paid = m.paid or {}
+		m.paid[plr] = { full = full, paid = cost, haggled = cards and cards:Bought(plr, full) or nil }
+	end
 	return true
+end
+
+-- Their points back for something that came to nothing: what they paid for it
+-- (and the Haggle, if it went on this). Returns how many.
+function Zombies.Refund(plr, cost)
+	local last = m and m.paid and m.paid[plr]
+	if last and last.full == cost then
+		cost = last.paid
+		if last.haggled and m.cards then m.cards:Refunded(plr) end
+		m.paid[plr] = nil
+	end
+	setPoints(plr, pointsOf(plr) + cost)
+	return cost
 end
 
 --=====================================================================
@@ -689,8 +720,8 @@ end
 
 -- Two grenades to start a life (more with an ability for it), topped up each
 -- round: their class's (THE CLASS, Online.Kit), else dev_nade.
-local function topUpGrenades(plr)
-	local most = 2 + Zombies.OfAbility(plr, "grenades")
+local function topUpGrenades(plr, over)
+	local most = 2 + Zombies.OfAbility(plr, "grenades") + (over or 0)
 	local nade = m and m.nades and m.nades[plr] or "dev_nade"
 	if not ItemRegistry.Class(nade) then nade = "dev_nade" end
 	if not ItemRegistry.Class(nade) then return end
@@ -760,6 +791,8 @@ local function kit(plr)
 	applyPerks(plr)
 	local more = Zombies.OfAbility(plr, "health")
 	if more > 0 then pcall(G.Heal, plr, more) end
+	-- The class's five cards, in their hand.
+	if m and m.cards then m.cards:Deal(plr) end
 end
 
 --=====================================================================
@@ -1028,6 +1061,7 @@ local function resetWindow(w)
 end
 
 local function wallBuyLabel(wb)
+	if Machinery.Gear.IsMines(wb.weapon) then return ("%s -- %d  (more %d)"):format(Machinery.Gear.NAME, wb.cost, wb.ammoCost), true end
 	local class = ItemRegistry.Class(wb.weapon)
 	local s = class and ItemRegistry.Stats(class)
 	local name = (type(s) == "table" and (s.displayName or s.name)) or wb.weapon
@@ -1894,7 +1928,8 @@ local function refreshLastStand()
 	for p in pairs(m.joined) do
 		if p.Parent and alive(p) then
 			-- Second Wind goes down even alone; a double already out does not.
-			local mine = on or (m.perks[p] or {}).secondwind == true
+			-- (And so does Not Today, the card.)
+			local mine = on or (m.perks[p] or {}).secondwind == true or (m.cards ~= nil and m.cards:Has(p, "NotToday"))
 			local d = m.down[p]
 			if d and d.double then mine = false end
 			pcall(G.SetLastStand, p, mine)
@@ -1929,6 +1964,8 @@ local function markDown(who, own)
 	-- The server hears when someone starts and stops holding use on it: the
 	-- bleed-out waits meanwhile, and the one down is told who (stepDowns).
 	part:SetAttribute("UseHoldTell", true)
+	-- (A Field Medic, the card, holds it that much less.)
+	part:SetAttribute("UseHoldFaster", "ReviveSpeed")
 	local marker = Instance.new("BillboardGui")
 	marker.Name = "Marker"
 	marker.Size = UDim2.fromOffset(30, 30)
@@ -1977,7 +2014,10 @@ local function getUp(who, by, health)
 		who:SetAttribute("NPCGraceUntil", GameClock.Shared() + grace)
 	end
 	-- A revive, for the one who did it (not a soldier's own Second Wind).
-	if by and by ~= who then stat(crewOf(by) or by, "revives") end
+	if by and by ~= who then
+		stat(crewOf(by) or by, "revives")
+		if isPlayer(by) and m.cards then m.cards:Did(by, "revive") end
+	end
 	local double = m.down[who].double
 	clearDown(who)
 	if double then
@@ -2024,10 +2064,14 @@ local function onWentDown(model)
 	stat(crewOf(who) or who, "downs")
 	local crew = crewOf(who)
 	local perks = isPlayer(who) and (m.perks[who] or {}) or crew.perks
+	-- Not Today (the card): up again in a moment, every perk still on.
+	local notToday = isPlayer(who) and m.cards ~= nil and m.cards:WentDown(who)
 	-- A player's Second Wind: up again at once as their double, a little way
 	-- off, to come back and revive the body they left (SECOND WIND).
-	if perks.secondwind and isPlayer(who) and secondWind.start(who, d, now) then return end
-	if perks.secondwind then
+	if not notToday and perks.secondwind and isPlayer(who) and secondWind.start(who, d, now) then return end
+	if notToday then
+		d.selfAt = now + 2.5
+	elseif perks.secondwind then
 		-- Second Wind: up again in a moment, the rest kept.
 		perks.secondwind = nil
 		d.selfAt = now + 2.5
@@ -2098,7 +2142,8 @@ local function stepDowns(now)
 			if by and not d.pausedAt then
 				d.pausedAt = now
 				if isPlayer(who) and not d.double then
-					event(who, "reviving", nameOf(by), math.max(tonumber(Config.Get("sv_zombies_revive_time")) or 3, 0.2), done)
+					local fast = isPlayer(by) and tonumber(by:GetAttribute("ReviveSpeed")) or 1
+					event(who, "reviving", nameOf(by), math.max((tonumber(Config.Get("sv_zombies_revive_time")) or 3) / math.max(fast, 0.1), 0.2), done)
 				end
 			elseif not by and d.pausedAt then
 				d.bleedAt += now - d.pausedAt
@@ -4000,6 +4045,8 @@ local function resetMatch()
 		publish(key, nil)
 	end
 	clearZombies()
+	if m.cards then m.cards:Reset() end
+	if m.gear then m.gear:Reset() end
 	everyoneUp()
 	bot.removeAll()
 	resetFixtures()
@@ -4092,6 +4139,8 @@ local function gameOver(gen)
 	end
 	local okS, summary = pcall(endSummary)
 	eventAll("over", m.round, okS and summary or nil)
+	-- Cards for it, on the end screen: by the rounds each got through.
+	if m.cards then m.cards:Award() end
 	clearZombies()
 	GameClock.Wait(9)
 	if gen ~= generation then return end
@@ -4123,11 +4172,15 @@ local function playRound(gen)
 	local untilAt = GameClock.Now() + breakFor
 	while GameClock.Now() < untilAt do
 		if gen ~= generation then return false end
+		-- (Long Night, the card: this break, or the next.)
+		if m.cards then untilAt += m.cards:TakeLonger() end
 		GameClock.Wait(0.25)
 	end
 
 	m.round += 1
 	if m.powerups then m.powerups:NewRound() end
+	if m.cards then m.cards:NewRound() end
+	if m.gear then m.gear:NewRound() end
 	-- The soldiers sharpen as the rounds go up: more in the head (35% on
 	-- round 1, 65% by round 25) and a steadier aim.
 	for model in pairs(m.crew) do
@@ -4215,6 +4268,7 @@ local function playRound(gen)
 	-- Survived: credits and XP for everyone in it (docs/CAREER.md), more each
 	-- round -- of those they have been through, not the number it is up to.
 	m.lasted = (m.lasted or 0) + 1
+	if m.cards then m.cards:RoundOver() end
 	for p in pairs(m.joined) do
 		if p.Parent then pcall(G.CareerEarn, p, "round", math.min(m.lasted, 20)) end
 	end
@@ -4608,6 +4662,12 @@ local EXTRA_ENV = {
 		return (rules:TargetOf(class))
 	end,
 	upgradeCamo = function(class) return Upgrader.CamoFor(ItemRegistry, LOOT.upgrade, class) end,
+	-- Their points back (what they paid), and a special gun back to its first
+	-- way of firing (before it goes in the Upgrader).
+	refund = function(plr, cost) return Zombies.Refund(plr, cost) end,
+	plainGun = function(plr)
+		if m and m.gear then m.gear:Plain(plr) end
+	end,
 }
 
 local QUEST_ENV = {
@@ -4621,7 +4681,106 @@ local QUEST_ENV = {
 	deny = deny,
 	power = function() return m ~= nil and m.power == true end,
 	reward = eggReward,
+	-- Done, all of it: a mission of everyone's who is in the game.
+	finished = function()
+		if not (m and m.cards) then return end
+		for p in pairs(m.joined) do
+			if p.Parent then m.cards:Did(p, "egg") end
+		end
+	end,
 }
+
+-- The gun in their hands upgraded on the spot (the card Cold Forge); `dry`:
+-- only whether it could be. False and why.
+function Zombies.UpgradeHeld(plr, dry)
+	local rules = m and m.upgradeRules
+	local okA, slot = pcall(G.ActiveSlot, plr)
+	local okI, item = pcall(G.GetSlot, plr, okA and slot or 0)
+	local class = okI and type(item) == "table" and item.class or nil
+	if not (okA and class and isGun(class)) then return false, "Hold the gun you want upgraded" end
+	local st = ItemRegistry.Stats(class) or {}
+	-- (Its other way of firing: the gun itself is what is upgraded.)
+	if type(st.altOf) == "string" then
+		if not dry and m.gear then m.gear:Plain(plr) end
+		class = st.altOf
+		st = ItemRegistry.Stats(class) or {}
+	end
+	if st.upgraded == true then return false, "It is upgraded already" end
+	local okP, set = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith")).StateOf(class)
+	end)
+	if okP and type(set) == "table" and type(set.base) == "string" then class = set.base end
+	local okT, to, why = false, nil, nil
+	if rules then okT, to, why = pcall(rules.TargetOf, rules, class) end
+	if not (okT and to) then return false, okT and why or "It cannot be upgraded" end
+	if dry then return true end
+	if giveGun(plr, to, { upgraded = true, slot = slot }) then return true end
+	return false, "It cannot be upgraded"
+end
+
+-- What Cards and Gear need besides.
+Zombies.HandEnv = setmetatable({
+	playing = function() return m ~= nil and (m.phase == "round" or m.phase == "break") end,
+	round = function() return m and m.round or 1 end,
+	standing = function(plr) return standing(plr) end,
+	isDown = function(plr) return m ~= nil and m.down[plr] ~= nil and isDown(plr) end,
+	earn = earn,
+	refill = refill,
+	grenades = topUpGrenades,
+	powerups = function() return m and m.powerups end,
+	quest = function() return m and m.quest end,
+	perksLeft = function(plr)
+		local has, out = m and m.perks[plr] or {}, {}
+		for _, id in ipairs(PERK_ORDER) do
+			if not has[id] then table.insert(out, id) end
+		end
+		return out
+	end,
+	givePerks = function(plr, list)
+		m.perks[plr] = m.perks[plr] or {}
+		for _, id in ipairs(list) do m.perks[plr][id] = true end
+		applyPerks(plr)
+		if table.find(list, "ironhide") then pcall(G.Heal, plr, 250) end
+		sound(SOUND.perk, positionOf(plr))
+		if #list == 1 then event(plr, "perk", list[1], PERKS[list[1]].name) end
+	end,
+	upgradeHeld = function(plr, dry) return Zombies.UpgradeHeld(plr, dry) end,
+	-- Nobody down, nobody out.
+	allUp = function()
+		if not m or next(m.down) ~= nil then return false end
+		for p in pairs(m.joined) do
+			if p.Parent and not alive(p) then return false end
+		end
+		return true
+	end,
+	-- Everyone up again and whole: the ones down, the ones out, the soldiers.
+	raiseAll = function()
+		local down = {}
+		for who in pairs(m.down) do table.insert(down, who) end
+		for _, who in ipairs(down) do getUp(who, nil, 1e6) end
+		respawnEveryone()
+		bot.refresh()
+		for _, p in ipairs(livingPlayers()) do pcall(G.Heal, p, 1e6) end
+	end,
+	-- The way they look, along the ground.
+	facing = function(plr)
+		local ok, puppet = pcall(G.PuppetOf, plr)
+		local look = ok and puppet and puppet:GetPivot().LookVector
+		look = look and Vector3.new(look.X, 0, look.Z)
+		return look and look.Magnitude > 0.05 and look.Unit or nil
+	end,
+	floor = function(at) return floorBelow(at, viewFilter()) end,
+	-- What is set down, all in one place.
+	folder = function()
+		local f = workspace:FindFirstChild("ZombiesGear")
+		if not f then
+			f = Instance.new("Folder")
+			f.Name = "ZombiesGear"
+			f.Parent = workspace
+		end
+		return f
+	end,
+}, { __index = EXTRA_ENV })
 
 --=====================================================================
 -- THE LOBBY
@@ -4968,6 +5127,15 @@ local function run(gen)
 	else
 		warn("[Zombies] the shield did not set up: " .. tostring(shield))
 	end
+	-- THE D-PAD: the cards (one guard and one lot of fun at a time), the rest.
+	if Machinery.activeCards then pcall(Machinery.activeCards.Stop, Machinery.activeCards) end
+	local okHand, hand = pcall(Machinery.Cards.new, Zombies.HandEnv)
+	if okHand then
+		m.cards, Machinery.activeCards = hand, hand
+	else
+		warn("[Zombies] the cards did not set up: " .. tostring(hand))
+	end
+	m.gear = Machinery.Gear.new(Zombies.HandEnv)
 	local okCr, craft = pcall(Machinery.Craft.new, map, EXTRA_ENV, Machinery.CraftDefs)
 	if okCr then m.craft = craft:Any() and craft or nil else warn("[Zombies] crafting did not set up: " .. tostring(craft)) end
 	local okT, traps = pcall(Machinery.Traps.new, map, EXTRA_ENV)
@@ -5083,6 +5251,7 @@ local function onUsed(plr, inst)
 
 	local wb = m.wallBuys[inst]
 	if wb then
+		if m.gear and m.gear:OnWallBuy(plr, wb, at) then return end
 		local class = ItemRegistry.Class(wb.weapon)
 		if not class then return deny(plr, ("%s is not installed"):format(wb.weapon), at) end
 		local st = ItemRegistry.Stats(class)
@@ -5149,7 +5318,7 @@ local function onUsed(plr, inst)
 				event(plr, "bought", wb.weapon)
 				Zombies.Voice.Say(plr, "wallbuy")
 			else
-				setPoints(plr, pointsOf(plr) + wb.cost)
+				Zombies.Refund(plr, wb.cost)
 				deny(plr, "Your hands are full", at)
 			end
 		end
@@ -5283,6 +5452,7 @@ local function onKilled(victim, attacker, group)
 		-- Their shield goes with everything else they carried (Second Wind
 		-- keeps it).
 		if m.shield then m.shield:CheckLater(plr) end
+		if m.cards then m.cards:Out(plr) end
 		local has = m.perks[plr] or {}
 		if has.secondwind then
 			-- Back up where they fell, keeping the rest.
@@ -5310,6 +5480,7 @@ local function onKilled(victim, attacker, group)
 			end)
 		else
 			m.perks[plr] = {}
+			if m.gear then m.gear:Out(plr) end
 			plr:SetAttribute("ZombiePerks", "")
 			pcall(G.ClearModifiers, plr, "zombies_perks")
 			pcall(G.SetClassBonus, plr, "zombies_perks", nil)
@@ -5390,6 +5561,7 @@ local function onKilled(victim, attacker, group)
 			attacker:SetAttribute("ZombieKills", (tonumber(attacker:GetAttribute("ZombieKills")) or 0) + 1)
 			stat(attacker, "kills")
 			if group == "head" then stat(attacker, "heads") end
+			if m.cards then m.cards:OnKill(attacker, group == "head", melee) end
 		end
 	end
 end
@@ -5433,6 +5605,9 @@ local function tick(gen)
 			-- Traps running out; a teleporter link timing out.
 			if m.traps then m.traps:Step(now) end
 			if m.teleporter then m.teleporter:Step(now) end
+			-- Cards that have run out; a mine walked into.
+			if m.cards then m.cards:Step() end
+			if m.gear then m.gear:Step() end
 			Zombies.StepLandings()
 			-- (Each zombie's growls, boards, window and climb are its own:
 			-- Behaviors/Zombie, the pack's zombie behaviour.)
@@ -5617,6 +5792,22 @@ function Zombies.Start()
 	track(RequestSpawn.OnServerEvent:Connect(deploy))
 	track(G.On("ClassPicked", Zombies.Chosen))
 	track(Lobby.OnServerEvent:Connect(onLobby))
+	-- THE D-PAD (the HUD's Pad): up a card, held the next one; right, left.
+	track(G.EnsureRemote("ZombiesPad").OnServerEvent:Connect(function(plr, what)
+		if not (m and m.joined[plr]) then return end
+		m.padAt = m.padAt or {}
+		if os.clock() - (m.padAt[plr] or 0) < 0.1 then return end
+		m.padAt[plr] = os.clock()
+		if what == "card" and m.cards then
+			m.cards:Pull(plr)
+		elseif what == "turn" and m.cards then
+			m.cards:Turn(plr)
+		elseif what == "gear" and m.gear then
+			m.gear:Use(plr)
+		elseif what == "item" and m.gear then
+			m.gear:Item(plr)
+		end
+	end))
 	on("PlayerJoined", function(plr)
 		-- In the lobby they see the lobby (it asks for its contents too),
 		-- and everyone sees one more who has to ready up.
@@ -5689,6 +5880,9 @@ function Zombies.Start()
 		if m.ready then m.ready[plr] = nil end
 		if m.phase == "lobby" then lobbyPushSoon() end
 		if m.quest then m.quest:OnLeft(plr) end
+		if m.cards then m.cards:Forget(plr) end
+		if m.gear then m.gear:Out(plr) end
+		for _, list in ipairs({ m.padAt or {}, m.paid or {} }) do list[plr] = nil end
 		m.points[plr], m.perks[plr], m.joined[plr], m.queued[plr] = nil, nil, nil, nil
 		if m.nades then m.nades[plr] = nil end
 		for _, list in ipairs({ m.asking or {}, m.chose or {} }) do list[plr] = nil end
@@ -5719,6 +5913,11 @@ function Zombies.Stop()
 		if m.teleporter then pcall(m.teleporter.Reset, m.teleporter) end
 		if m.song then pcall(m.song.Reset, m.song) end
 		if m.craft then pcall(m.craft.Reset, m.craft) end
+		if m.gear then pcall(m.gear.Reset, m.gear) end
+		if m.cards then
+			pcall(m.cards.Stop, m.cards)
+			if Machinery.activeCards == m.cards then Machinery.activeCards = nil end
+		end
 		-- The map's weather, or an ice round's fog, if the mode stops in one.
 		pcall(G.SetWeather, nil)
 		if m.shield then

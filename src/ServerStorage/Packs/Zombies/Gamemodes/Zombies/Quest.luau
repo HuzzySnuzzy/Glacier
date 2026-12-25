@@ -300,6 +300,17 @@ function Quest:finish()
 	self:Refresh()
 	self.env.eventAll("egg", "done", hint)
 	if hint then self.env.note(hint) end
+	if self.env.finished then self.env.finished() end
+end
+
+-- Where what they are carrying goes: the part of this step that needs it,
+-- within `reach` studs of `at`; nil with none.
+function Quest:PlaceFor(plr, at, reach)
+	local item = self.items[plr]
+	for _, rec in ipairs(item and self.steps[self:stepNumber()] or {}) do
+		if rec.needs == item and self:active(rec) and (centreOf(rec.inst) - at).Magnitude <= reach then return rec end
+	end
+	return nil
 end
 
 function Quest:advance()

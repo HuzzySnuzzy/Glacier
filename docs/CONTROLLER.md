@@ -20,7 +20,7 @@ just picking the other one up.
 | LB | hotbar wheel (hold, right stick picks) | |
 | L3 | sprint (click; lasts until you stop) | |
 | R3 | quick melee (`+melee`) | |
-| D-pad up / down / left / right | scores / drop / inspect / third person | |
+| D-pad up / down / left / right | scores / drop / inspect / third person (Zombies has its own, below) | |
 
 **X does two things.** A tap reloads; held on something you can use (a
 weapon on the floor, a door, a wall buy) it uses it once the bar under the
@@ -35,6 +35,24 @@ don't always arrive through Roblox's input actions) is pressed from the
 raw input instead, a moment later, and let go with the button. If one
 still does nothing, `input_watch` shows whether the press reaches the
 game at all, and `input_why r3` what it's bound to.
+
+## The d-pad in Zombies
+
+While Zombies runs the d-pad is Black Ops 3's:
+
+| D-pad | Key | |
+| --- | --- | --- |
+| Up | Z | **tap** pulls a card, **hold** brings up the next (docs/CARDS.md) |
+| Down | 4 | your shield up, or back to your gun |
+| Right | B | a trip mine at your feet, or a special gun's other way of firing |
+| Left | N | the quest item you carry, put where it goes |
+
+It lies over the layout above, not in place of it: a button you gave something
+of your own keeps that, and one of these four put on another button stays
+there. A pack does the same with `Input.Overlay({ dpadup = "my_command" })`,
+and `Input.Overlay(nil)` when it is over.
+
+## Changing them
 
 The buttons are ordinary binds. Rebind them in **Options → Controls** (press
 the row, then the button) or in the console: `bind buttony +use`
@@ -66,6 +84,7 @@ stores matching and B closes; moving single items still needs a mouse.
 Code that draws its own prompt asks `Input.KeyLabel(command)` for the name,
 and listens to `Input.DeviceChanged` if it is not redrawn every frame. A pack
 command can ship a pad button too: `Input.DefineCommand(name, def, "i", "dpadup")`.
+One that is held rather than pressed has `onPress` and `onRelease` in its `def`.
 
 In menus the first button is selected when the menu opens; the d-pad moves,
 A presses, B backs out of Settings (or out of a search first), LB / RB change

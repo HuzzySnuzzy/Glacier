@@ -415,6 +415,32 @@ local function tableFor(command)
 	return BIND_SETS[setOf(command)] or binds
 end
 
+-- A GAME MODE'S OWN BUTTONS (Input.Overlay): what some of a controller's
+-- buttons do while it runs -- Zombies' d-pad. Over what the engine ships them
+-- doing, never over a button you chose for something, nor for a command you
+-- have on another; and your binds are not touched, so the next game has them
+-- as they were.
+local overlay = nil       -- { [keyName] = command }: what was asked
+local overlaid = {}       -- and what of it holds, over your binds as they are
+
+local function ownPad(command)
+	for keyName, cmd in pairs(binds) do
+		if cmd == command and isPadKey(keyName) then return true end
+	end
+	return false
+end
+
+local function layOver()
+	table.clear(overlaid)
+	for keyName, command in pairs(overlay or {}) do
+		local now, shipped = binds[keyName], binds[keyName] == nil
+		for _, pair in ipairs(GAMEPAD_DEFAULTS) do
+			if pair[1] == keyName and pair[2] == now then shipped = true end
+		end
+		if shipped and now ~= command and not ownPad(command) then overlaid[keyName] = command end
+	end
+end
+
 -- WHAT THIS KEY DOES RIGHT NOW. The one lookup every dispatch path uses, so
 -- there is exactly one place that knows about the fallthrough.
 local function commandFor(keyName)
@@ -422,7 +448,7 @@ local function commandFor(keyName)
 		local override = BIND_SETS[activeSet]
 		if override and override[keyName] then return override[keyName] end
 	end
-	return binds[keyName]
+	return overlaid[keyName] or binds[keyName]
 end
 
 local buttonSources = {}   -- [command] = { [source] = true }
@@ -430,6 +456,7 @@ local buttonDown = {}      -- [command] = bool
 local scrollPulse = {}     -- [command] = gameTime expiry
 
 local conns = {}
+local releaseHardwareButtons   -- (MODALS, below)
 local modalCount = 0
 local modalActive = false
 
@@ -664,8 +691,11 @@ local claims = {}   -- [command] = { press = fn, release = fn }
 
 local function applyPress(name)
 	local claim = claims[name]
+	local def = COMMANDS[name]
 	if claim then
 		if claim.press then task.spawn(claim.press) end
+	elseif def and def.onPress then
+		task.spawn(def.onPress)   -- a pack's own held command (DefineCommand)
 	else
 		applyPressInner(name)
 	end
@@ -676,6 +706,11 @@ local function applyRelease(name)
 	local claim = claims[name]
 	if claim then
 		if claim.release then task.spawn(claim.release) end
+		return
+	end
+	local def = COMMANDS[name]
+	if def and def.onPress then
+		if def.onRelease then task.spawn(def.onRelease) end
 		return
 	end
 
@@ -874,6 +909,7 @@ end
 -- Binds change only when someone types `bind`, so the churn is irrelevant and
 -- a single source of truth is worth far more than incremental updates.
 local function syncActionBindings()
+	layOver()
 	if not context then return end
 
 	for cmd in pairs(actions) do
@@ -886,6 +922,7 @@ local function syncActionBindings()
 	-- an InputBinding that exists is a key that fires.
 	local effective = {}
 	for keyName, cmd in pairs(binds) do effective[keyName] = cmd end
+	for keyName, cmd in pairs(overlaid) do effective[keyName] = cmd end
 	if activeSet ~= "player" then
 		for keyName, cmd in pairs(BIND_SETS[activeSet] or {}) do
 			effective[keyName] = cmd
@@ -1047,6 +1084,9 @@ end
 --   label, order       how the Controls menu lists it (it lists COMMANDS)
 --   modalPassthrough   keep working while a menu is open, so the key that
 --                      opened a panel can also close it
+--   onPress, onRelease one that is HELD, run here rather than as a console
+--                      line (Zombies' card: tapped, or held). Let go for you
+--                      when a menu opens.
 --
 -- `defaultKey` is what it ships on, and it is only ever taken if FREE: a
 -- player who already put something on that key keeps it, and one who has
@@ -1082,7 +1122,7 @@ end
 
 local function applyExtraDefault(key, command)
 	command = shiftSwapped(command)
-	if #Input.GetKeysFor(command) == 0 and not Input.GetBind(key) then
+	if #Input.GetKeysFor(command, true) == 0 and not Input.GetBind(key) then
 		Input.Bind(key, command)
 	end
 end
@@ -1100,6 +1140,11 @@ function Input.DefineCommand(command, def, defaultKey, padKey)
 		modalPassthrough = def.modalPassthrough == true,
 		exec = true,
 	}
+	if type(def.onPress) == "function" then
+		local made = COMMANDS[command]
+		made.button, made.exec = true, nil
+		made.onPress, made.onRelease = def.onPress, def.onRelease
+	end
 	-- A button for it on a touch screen's top row: def.touch = its label
 	-- (or true, for its own).
 	if def.touch then
@@ -1120,15 +1165,26 @@ function Input.DefineCommand(command, def, defaultKey, padKey)
 		end
 		table.insert(GAMEPAD_DEFAULTS, { padName, command })
 		local current = binds[padName]
-		local hasPad = false
-		for _, k in ipairs(Input.GetKeysFor(command)) do
-			if isPadKey(k) then hasPad = true break end
-		end
-		if not hasPad and (current == nil or current == shipped) then
+		if not ownPad(command) and (current == nil or current == shipped) then
 			Input.Bind(padName, command)
 		end
 	end
 	return true
+end
+
+-- A game mode's own buttons, { dpadup = "+zombies_card", ... }, until nil
+-- (AN OVERLAY, above). What was held is let go first.
+function Input.Overlay(map)
+	releaseHardwareButtons()
+	overlay = nil
+	if type(map) == "table" then
+		overlay = {}
+		for key, command in pairs(map) do
+			local keyName = normalizeKey(key)
+			if keyName and isPadKey(keyName) and type(command) == "string" then overlay[keyName] = command end
+		end
+	end
+	syncActionBindings()
 end
 
 function Input.BindDefaults()
@@ -1153,11 +1209,20 @@ function Input.GetBind(key, set)
 end
 
 -- Every key bound to a command. A command can have several -- that is the
--- point of a bind table -- so this returns a list, not a single key.
-function Input.GetKeysFor(command)
+-- point of a bind table -- so this returns a list, not a single key. Now:
+-- with a game mode's own buttons over them (Input.Overlay). `own`: your binds
+-- alone, whatever is running.
+function Input.GetKeysFor(command, own)
 	local out = {}
-	for keyName, cmd in pairs(tableFor(command)) do
-		if cmd == command then table.insert(out, keyName) end
+	local set = tableFor(command)
+	local over = not own and set == binds
+	for keyName, cmd in pairs(set) do
+		if cmd == command and not (over and overlaid[keyName]) then table.insert(out, keyName) end
+	end
+	if over then
+		for keyName, cmd in pairs(overlaid) do
+			if cmd == command then table.insert(out, keyName) end
+		end
 	end
 	table.sort(out)
 	return out
@@ -1176,7 +1241,7 @@ function Input.GetBindingList()
 			-- Carried so a menu can say WHICH keyboard this row is on. Without
 			-- it the vehicle rows read as duplicates of the movement ones.
 			set = setOf(cmd),
-			keys = Input.GetKeysFor(cmd),
+			keys = Input.GetKeysFor(cmd, true),
 		})
 	end
 	table.sort(out, function(a, b) return a.order < b.order end)
@@ -1215,7 +1280,7 @@ local function applyShiftSprint(quiet)
 		end
 		return
 	end
-	local walkKeys, sprintKeys = Input.GetKeysFor("+speed"), Input.GetKeysFor("+sprint")
+	local walkKeys, sprintKeys = Input.GetKeysFor("+speed", true), Input.GetKeysFor("+sprint", true)
 	-- Not the controller's: its stick click is sprint either way.
 	for _, keyName in ipairs(walkKeys) do
 		if not isPadKey(keyName) then Input.Bind(keyName, "+sprint") end
@@ -1241,7 +1306,7 @@ Input.ApplyShiftSprint = applyShiftSprint
 -- quietly restoring in turn.
 function Input.ResetBind(command)
 	local set = setOf(command)
-	for _, keyName in ipairs(Input.GetKeysFor(command)) do
+	for _, keyName in ipairs(Input.GetKeysFor(command, true)) do
 		Input.Unbind(keyName, set)
 	end
 	for _, keyName in ipairs(Input.DefaultKeysFor(command)) do
@@ -1253,7 +1318,7 @@ end
 -- Clear every key on one command.
 function Input.ClearBind(command)
 	local set = setOf(command)
-	for _, keyName in ipairs(Input.GetKeysFor(command)) do
+	for _, keyName in ipairs(Input.GetKeysFor(command, true)) do
 		Input.Unbind(keyName, set)
 	end
 end
@@ -1262,7 +1327,7 @@ end
 -- `v` counts the times a default key was given another command: a profile
 -- from before is moved over once (LoadBindings), and one that has been may
 -- have the old command on that key again, if its owner puts it there.
-local BINDS_VERSION = 2   -- 2: Q and Triangle switch guns (they were "last slot")
+local BINDS_VERSION = 3   -- 2: Q and Triangle switch guns (they were "last slot"); 3: d-pad up is the scoreboard's outside Zombies
 
 function Input.SaveBindings()
 	return { v = BINDS_VERSION, player = table.clone(binds), vehicle = table.clone(vehicleBinds) }
@@ -1314,7 +1379,7 @@ function Input.LoadBindings(data)
 	-- the old default -- G on drop, nothing on +grenade -- moves to the new
 	-- one: G throws, drop goes to H (if H is free), and the d-pad's down
 	-- does the same. A G the player chose for something else is left alone.
-	if binds["g"] == "drop" and #Input.GetKeysFor("+grenade") <= (binds["dpaddown"] == "+grenade" and 1 or 0) then
+	if binds["g"] == "drop" and #Input.GetKeysFor("+grenade", true) <= (binds["dpaddown"] == "+grenade" and 1 or 0) then
 		Input.Bind("g", "+grenade")
 		if Input.GetBind("h") == nil then Input.Bind("h", "drop") end
 	end
@@ -1339,11 +1404,14 @@ function Input.LoadBindings(data)
 			if binds[key] == "lastinv" then Input.Bind(key, "nextgun") end
 		end
 	end
+	-- D-PAD UP was taken for Zombies' shield, in every game. Zombies lays its
+	-- own d-pad over these now (Input.Overlay): the scoreboard has it back.
+	if (tonumber(data.v) or 1) < 3 and binds["dpadup"] == "zombies_shield" then Input.Bind("dpadup", "+showscores") end
 
 	-- MELEE is V and R3 now. A profile from before: V off third person
 	-- (still on the d-pad's right) and onto melee, R3 off prone (B held
 	-- goes prone) and onto melee, and the Z melee of the first try gone.
-	if binds["v"] == "thirdperson" or (binds["v"] == nil and #Input.GetKeysFor("+melee") == 0) then
+	if binds["v"] == "thirdperson" or (binds["v"] == nil and #Input.GetKeysFor("+melee", true) == 0) then
 		Input.Bind("v", "+melee")
 	end
 	if binds["z"] == "+melee" and binds["v"] == "+melee" then Input.Unbind("z") end
@@ -1375,7 +1443,7 @@ function Input.ApplyPadDefaults()
 		local set = tableFor(command)
 		if set[key] == nil then
 			local hasPad = false
-			for _, k in ipairs(Input.GetKeysFor(command)) do
+			for _, k in ipairs(Input.GetKeysFor(command, true)) do
 				if isPadKey(k) then hasPad = true break end
 			end
 			if not hasPad then Input.Bind(key, command) end
@@ -1908,7 +1976,7 @@ end
 -- A held button can't deliver its release once the context is disabled, so
 -- every hardware source is dropped by hand. The console source is left alone:
 -- a +jump typed into the console is meant to latch until -jump.
-local function releaseHardwareButtons()
+function releaseHardwareButtons()
 	for cmd, def in pairs(COMMANDS) do
 		if def.button then
 			local silent = def.keepOnModal or false

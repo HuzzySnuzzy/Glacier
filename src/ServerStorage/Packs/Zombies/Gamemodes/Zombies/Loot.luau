@@ -35,6 +35,8 @@ return {
 	--                                                     burns (percent: of
 	--                                                     its full health/sec)
 	--   projectile = { ..., explode = ... }               a splash on impact
+	-- And in its `set`, ANOTHER WAY OF FIRING, d-pad right changes over to:
+	--   alt = { name, scale, set }                        over the numbers above
 	specials = {
 		Arc_Pistol = {
 			base = "USP",
@@ -43,6 +45,14 @@ return {
 				damage = 1200, fireRate = 150, magSize = 6, maxReserve = 42, reloadTime = 2.4,
 				chain = { hops = 8, range = 16, falloff = 1, color = { 130, 220, 255 } },
 				shock = { stun = 2.5, time = 3, dps = 400, percent = 0.35, color = { 130, 220, 255 } },
+				-- Slower, and further from one to the next.
+				alt = {
+					name = "Arc Pistol: Storm", scale = { fireRate = 0.45, damage = 1.4 },
+					set = {
+						chain = { hops = 16, range = 26, falloff = 1, color = { 190, 140, 255 } },
+						shock = { stun = 4, time = 4, dps = 500, percent = 0.35, color = { 190, 140, 255 } },
+					},
+				},
 			},
 		},
 		Gale_Cannon = {
@@ -51,6 +61,11 @@ return {
 			set = {
 				damage = 1500, fireRate = 70, isAuto = false, magSize = 2, maxReserve = 24, reloadTime = 2.6,
 				blast = { cone = 28, range = 24, falloff = 0.5, push = 85, lift = 40, color = { 200, 230, 255 } },
+				-- A narrow one, twice as far.
+				alt = {
+					name = "Gale Cannon: Lance",
+					set = { blast = { cone = 9, range = 52, falloff = 0.3, push = 130, lift = 18, color = { 150, 255, 220 } } },
+				},
 			},
 		},
 	},

@@ -347,8 +347,7 @@ function Crate:roll(plr, spot, cost, token)
 	if leaving or #list == 0 then
 		-- Their points back, and off it goes.
 		if plr.Parent then
-			env.setPoints(plr, env.pointsOf(plr) + cost)
-			env.event(plr, "points", cost, "refund")
+			env.event(plr, "points", env.refund(plr, cost), "refund")
 			env.event(plr, "note", #list == 0 and "Nothing in it for you" or "The crate moves on -- your points are back")
 		end
 		if #list == 0 then

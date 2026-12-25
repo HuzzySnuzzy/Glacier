@@ -21,6 +21,7 @@
 --   Glacier.TakeOffClass(plr)         no longer: the mode is over
 --   Glacier.PlayerClass(plr, index, set)   only looked at
 --   Glacier.ClassAbility(plr, set)    the ability in it, if it is unlocked
+--                                     (its cards: Glacier.DealCards)
 --   Glacier.ClassParts()              what there is to make one of, here
 --   Glacier.PickClass(plr, set, till) SELECT A CLASS on their screen, before
 --                                     they go in (PICKING ONE, below)
@@ -125,6 +126,12 @@ function API.Resolve(plr, index, set)
 end
 
 function API.Ability(plr, set) return API.Resolve(plr, nil, set).ability end
+
+-- The cards in it, as they were picked (CardServer.Deal: which they have).
+function API.Cards(plr, set)
+	local class, at = classAt(plr, nil, set)
+	return class.cards or Loadouts.DefaultsFor(set)[at].cards or {}
+end
 
 -- THE CLASS THEY HAVE ON: its guns' kits, however they come by the gun, and
 -- its ability's modifiers.

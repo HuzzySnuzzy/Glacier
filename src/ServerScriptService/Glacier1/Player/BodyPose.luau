@@ -28,6 +28,8 @@
 --                    hands on it, a knee up, legs over, dropping down the
 --                    far side, over PoseActLength seconds from
 --                    PoseActStart; as big a climb as PoseActHeight (studs).
+--   PoseAct "Card"   a card burning in the left hand, over PoseActLength
+--                    (CardServer; Player/CardHand draws the card).
 -- Times are the shared game time (GameClock.Shared()), so every screen sees
 -- the same moment, and slow motion and a pause slow and hold it.
 
@@ -231,6 +233,14 @@ function ACTS.Throw(u)
 	}
 end
 
+-- CARD: `u` 0..1 through burning one (CardServer) -- the left arm brought up
+-- in front, held there, a glance at it, and down.
+function ACTS.Card(u)
+	if u >= 1 or u < 0 then return nil end
+	local k = smooth(math.min(u / 0.15, 1)) * (1 - smooth((u - 0.86) / 0.14))
+	return { armL = { mix(0.3, 1.35, k), mix(0, 0.3, k) }, head = { -0.12 * k, 0 } }
+end
+
 -- The act a body is in now, posed for this moment, or nil.
 local function actPose(puppet)
 	local act = puppet:GetAttribute("PoseAct")
@@ -239,7 +249,7 @@ local function actPose(puppet)
 	if puppet:GetAttribute("Crawling") == true then return nil end
 	local now = GameClock.Shared()
 	local start = tonumber(puppet:GetAttribute("PoseActStart")) or now
-	if act == "Climb" or act == "Rise" or act == "Stab" or act == "Swipe" or act == "Throw" then
+	if act == "Climb" or act == "Rise" or act == "Stab" or act == "Swipe" or act == "Throw" or act == "Card" then
 		local length = math.max(tonumber(puppet:GetAttribute("PoseActLength")) or 1.5, 0.1)
 		return ACTS[act]((now - start) / length, puppet:GetAttribute("PoseActHeight"))
 	end

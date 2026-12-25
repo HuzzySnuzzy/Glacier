@@ -41,6 +41,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local LookPose = require(script.Parent.LookPose)
 local BodyPose = require(script.Parent.BodyPose)
 local Knife = require(script.Parent.Knife)
+local CardHand = require(script.Parent.CardHand)
 -- Held in view by its module's say, not in the hand (a shield): Player/ViewHold.
 local ViewHold = require(script.Parent.ViewHold)
 local LocalHide = require(script.Parent.LocalHide)
@@ -2244,7 +2245,8 @@ local function updateViewmodel(viewPunch, deltaTime)
 	local meleeOffset = CFrame.identity
 	-- The knife out (Player/Knife), on its own arms: the gun down out of
 	-- the way while it is.
-	local dip = Knife.Place(base * offset)
+	-- (Or a card in your left hand: Player/CardHand.)
+	local dip = math.max(Knife.Place(base * offset), CardHand.Place(cam.CFrame))
 	if dip > 0.001 then
 		meleeOffset = CFrame.new(0.25 * dip, -1.7 * dip, 0.4 * dip)
 			* CFrame.Angles(math.rad(-40 * dip), math.rad(-10 * dip), math.rad(20 * dip))
@@ -2940,6 +2942,7 @@ function Visuals.Update(deltaTime)
 		local firstPerson = not State.isThirdPerson and not State.dead and State.playerBody ~= nil
 		guard("knife", Knife.Place, firstPerson and cam.CFrame * CFrame.new(
 			Config.viewmodel_offset_x or -0.8, Config.viewmodel_offset_y or -1.5, Config.viewmodel_offset_z or 0.25) or nil)
+		guard("card", CardHand.Place, firstPerson and cam.CFrame or nil)
 		-- The draw delay is set when the viewmodel takes a weapon out. With
 		-- no viewmodel to do it, it is set here, or hiding the viewmodel
 		-- would be a way to skip it.
@@ -2962,6 +2965,7 @@ function Visuals.PutAway()
 	State.gunBlocked = false
 	if State.viewmodel then guard("viewmodel", destroyViewmodel) end
 	guard("knife", Knife.Place, nil)
+	guard("card", CardHand.Place, nil)
 end
 
 --=====================================================================

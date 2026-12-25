@@ -35,6 +35,9 @@
 --   a head      round, the size of the head you see -- not the R6 head's
 --               two-stud box, which propped bodies up off the floor.
 --
+--   for fun     an NPC's may be thrown many times as hard, float away, or
+--               light up: GlacierModules/BodyFun.
+--
 -- The real body is hidden while its ragdoll lies there (and taken out of
 -- this client's shots, which the server never sees the ragdoll in either).
 -- A ragdoll fades after cl_ragdoll_time seconds, the oldest first past
@@ -49,6 +52,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local LookPose = require(script.Parent.LookPose)
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local BodyFun = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyFun"))
 local Gore = require(script.Parent.Gore)
 local LocalHide = require(script.Parent.LocalHide)
 local TweenService = game:GetService("TweenService")
@@ -57,6 +61,8 @@ local Ragdoll = {}
 
 local FADE_TIME = 1
 local REHIDE_EVERY = 0.25
+local FLOAT_UP = 5          -- studs a second a floating one rises
+local FLOAT_FOR = 9         -- and for how long
 
 local folder = nil
 local records = {}          -- [original model] = rec
@@ -383,6 +389,7 @@ end
 -- there -- every ragdoll stopped at it, unpushed, standing up.
 local buckle
 local dismember
+local funny
 
 -- The body it stands for, as a ragdoll this client simulates. info (from
 -- the server, all optional): dir, at, part, damage, blast, vel. opts: limp
@@ -716,7 +723,9 @@ function Ragdoll.Become(original, info, opts)
 		lift = lift, liftFor = nil, colliders = {}, frozen = false, stillFor = 0,
 		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1),
 		hidden = {}, conns = {}, fading = nil,
+		fun = opts.limp ~= true and BodyFun.For(original) or nil,
 	}
+	if rec.fun then funny(rec) end
 	for _, c in pairs(colliders) do table.insert(rec.colliders, c) end
 	records[original] = rec
 	table.insert(order, rec)
@@ -741,7 +750,8 @@ function Ragdoll.Become(original, info, opts)
 	end
 	-- The legs give (not under a blast, which throws it whole), then the
 	-- blow itself.
-	if not info.blast then buckle(rec, info.dir) end
+	-- (Nor one that floats: it has nothing to fall over with.)
+	if not info.blast and not (rec.fun and rec.fun.float) then buckle(rec, info.dir) end
 	Ragdoll.Strike(rec, info)
 	-- What the killing blow took off (Health.RagdollInfo's gore).
 	if type(info.gore) == "table" then dismember(rec, info) end
@@ -890,6 +900,25 @@ dismember = function(rec, info)
 	end
 end
 
+-- FOR FUN (GlacierModules/BodyFun): what is on it as it falls.
+funny = function(rec)
+	if rec.fun.float then rec.dieAt = math.min(rec.dieAt, now() + FLOAT_FOR) end
+	if rec.fun.disco then
+		rec.glows = {}
+		for _, d in ipairs(rec.model:GetDescendants()) do
+			if d:IsA("BasePart") and d.Transparency < 0.95 then
+				d.Material = Enum.Material.Neon
+				if d:IsA("MeshPart") then d.TextureID = "" end
+				table.insert(rec.glows, d)
+			elseif d:IsA("SurfaceAppearance") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") then
+				d:Destroy()       -- (or it would be that and not the light that shows)
+			elseif d:IsA("SpecialMesh") then
+				d.TextureId = ""
+			end
+		end
+	end
+end
+
 -- THE LEGS GIVE: the trunk is pushed over, high up, and the feet the other
 -- way along the floor, so the body tips -- the way the blow sent it, or,
 -- with no blow to go by, backward and a little to one side. A body that
@@ -929,6 +958,11 @@ function Ragdoll.Strike(rec, info)
 	dir = dir.Unit
 	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0) * pace()
 	local damage = math.max(tonumber(info.damage) or 30, 0)
+	-- (Thrown for fun: up as well as away, or the floor would have it. A blast
+	-- throws hard already.)
+	local thrown = rec.fun and tonumber(rec.fun.knockback) or 1
+	if thrown > 1 then dir = (dir + Vector3.new(0, 0.4, 0)).Unit end
+	scale *= info.blast and math.min(thrown, 3) or thrown
 	if info.blast then
 		local dv = math.clamp(damage * 0.25, 8, 35) * scale
 		local push = (dir + Vector3.new(0, 0.45, 0)).Unit * dv
@@ -1083,6 +1117,10 @@ function Ragdoll.Lift(rec)
 	if not rec.lift then return end
 	local scale = GameClock.Scale and GameClock.Scale() or 1
 	local want = (tonumber(Config.Values.sv_gravity) or 72.7) * scale * scale
+	if rec.fun and rec.fun.float then
+		-- Up, at a drift: gravity that eases it to that and keeps it there.
+		want = math.clamp((rec.torso.AssemblyLinearVelocity.Y - FLOAT_UP * scale) * 2 * scale, -30, 30)
+	end
 	local gap = workspace.Gravity - want
 	if rec.liftFor and math.abs(rec.liftFor - gap) < 0.01 then return end
 	rec.liftFor = gap
@@ -1114,6 +1152,7 @@ function Ragdoll.Update(dt)
 					if d:IsA("BasePart") or d:IsA("Decal") then rec.base[d] = d.Transparency end
 				end
 			end
+			if rec.fun and rec.fun.float then Ragdoll.Lift(rec) end
 			local a = math.clamp((t - rec.fading) / FADE_TIME, 0, 1)
 			for inst, base in pairs(rec.base) do
 				if inst.Parent then inst.Transparency = base + (1 - base) * a end
@@ -1125,6 +1164,12 @@ function Ragdoll.Update(dt)
 				rec.model:Destroy()
 			end
 		else
+			if rec.glows then
+				-- Round the colours, each part a little behind the last.
+				for n, part in ipairs(rec.glows) do
+					if part.Parent then part.Color = Color3.fromHSV((t * 0.45 + n * 0.09) % 1, 0.85, 1) end
+				end
+			end
 			if not rec.frozen and not GameClock.Paused() then
 				Ragdoll.Lift(rec)
 				local scale = math.max(GameClock.Scale and GameClock.Scale() or 1, 0.01)
@@ -1148,7 +1193,9 @@ function Ragdoll.Update(dt)
 				-- each time and a new way (UPRIGHT_PUSHES at most), and only
 				-- settled once it is down.
 				local upright = rec.torso.CFrame.UpVector.Y > 0.6
-				if upright and since > 0.35 and rec.stillFor >= 0.2 and (rec.pushes or 0) < UPRIGHT_PUSHES
+				if rec.fun and rec.fun.float then
+					rec.stillFor = 0      -- (never at rest, never settled)
+				elseif upright and since > 0.35 and rec.stillFor >= 0.2 and (rec.pushes or 0) < UPRIGHT_PUSHES
 					and since <= SETTLE_MAX then
 					rec.pushes = (rec.pushes or 0) + 1
 					rec.stillFor = 0

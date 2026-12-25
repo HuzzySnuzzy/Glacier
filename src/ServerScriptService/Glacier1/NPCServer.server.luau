@@ -769,6 +769,11 @@ end
 local function soundAt(key, position)
 	Glacier.SoundKeyAt(key, position)
 end
+-- ... and one of its voice: higher, for fun (GlacierModules/BodyFun).
+local function voiceAt(key, position)
+	local high = tonumber(workspace:GetAttribute("Fun_voices"))
+	Glacier.SoundKeyAt(key, position, high and high * (0.96 + math.random() * 0.08) or nil)
+end
 
 -- The gun's own (its netKey, or the key its own sound is given:
 -- SoundKeys.NetKeyFor), as a player firing it is heard.
@@ -2635,7 +2640,7 @@ local function melee(npc, now)
 			hurt(target, m.damage or 25, { hitPart = "Torso", attacker = npc.model,
 				direction = push.Magnitude > 1e-3 and push.Unit or nil, at = p2 })
 			local key = npc.def.sounds and npc.def.sounds.melee
-			if key then soundAt(key, p2) end
+			if key then voiceAt(key, p2) end
 		end
 	end)
 end
@@ -2685,7 +2690,7 @@ local function callOut(npc, threat, point, now)
 		end
 	end
 	local key = npc.def.sounds and npc.def.sounds.alert
-	if key then soundAt(key, eyeOf(npc)) end
+	if key then voiceAt(key, eyeOf(npc)) end
 end
 
 -- SOMEWHERE SAFER from a threat standing at `threat` (its feet): ground
@@ -3758,7 +3763,7 @@ end
 -- A sound key (SoundKeys; a pack's Sounds) from its head, for everyone in earshot.
 function AI:Sound(key)
 	if type(key) ~= "string" or key == "" then return false end
-	soundAt(key, eyeOf(self.npc))
+	voiceAt(key, eyeOf(self.npc))
 	return true
 end
 -- Its health and its most: 40, 150.

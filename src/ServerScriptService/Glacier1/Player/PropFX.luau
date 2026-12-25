@@ -24,6 +24,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local PropFX = {}
 
 local PER_BREAK = 48       -- shards a break throws at cl_prop_debris 1
+local POP_SOUND = "rbxasset://sounds/clickfast.wav"
 local MAX_LIVE = 260       -- shards alive at once, oldest go first
 local LIFE = 5             -- seconds before a shard fades
 local FADE = 0.8
@@ -197,6 +198,39 @@ function PropFX.ShatterBody(puppet, info)
 		end
 	end
 	playSound(DEFAULT_SOUND.shatter, at)
+end
+
+-- CONFETTI, out of the middle of a body (BodyFun's): bits of bright paper
+-- thrown up, that come down slowly.
+local PAPER = 26
+function PropFX.Confetti(puppet)
+	local root = puppet.PrimaryPart or puppet:FindFirstChildWhichIsA("BasePart")
+	local amount = math.clamp(tonumber(Config.cl_prop_debris) or 1, 0, 3)
+	if not root or amount <= 0 then return end
+	local into, pace = folder(), GameClock.Scale()
+	for _ = 1, math.floor(PAPER * amount) do
+		local bit = Instance.new("Part")
+		bit.Name = "Confetti"
+		bit.Size = Vector3.new(rng:NextNumber(0.14, 0.26), 0.03, rng:NextNumber(0.1, 0.18))
+		bit.CFrame = root.CFrame * CFrame.new(rng:NextNumber(-0.7, 0.7), rng:NextNumber(-0.5, 1.5), rng:NextNumber(-0.4, 0.4))
+		bit.Color = Color3.fromHSV(rng:NextNumber(), 0.75, 1)
+		bit.Material = Enum.Material.SmoothPlastic
+		bit.CastShadow, bit.CanCollide, bit.CanTouch, bit.CanQuery = false, false, false, false
+		local at = Instance.new("Attachment")
+		at.Parent = bit
+		-- Most of its weight held up, and drag: paper.
+		local hold = Instance.new("VectorForce")
+		hold.Attachment0, hold.RelativeTo, hold.ApplyAtCenterOfMass = at, Enum.ActuatorRelativeTo.World, true
+		hold.Force = Vector3.new(0, bit:GetMass() * workspace.Gravity * 0.88, 0)
+		hold.Parent = bit
+		bit.Parent = into
+		local a = rng:NextNumber(0, math.pi * 2)
+		local out = rng:NextNumber(2, 9)
+		bit.AssemblyLinearVelocity = Vector3.new(math.cos(a) * out, rng:NextNumber(8, 20), math.sin(a) * out) * pace
+		bit.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-14, 14), rng:NextNumber(-14, 14), rng:NextNumber(-14, 14)) * pace
+		track(bit)
+	end
+	playSound(POP_SOUND, root.Position)
 end
 
 -- Every shard gone (Player/MapClean).

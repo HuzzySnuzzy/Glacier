@@ -454,6 +454,8 @@ function Lobby.Start(ctx)
 		if okC and classes then return true end
 		local okS, store = pcall(G.CareerOpen)
 		if okS and store then return true end
+		local okD, cards = pcall(G.CardsOpen)
+		if okD and cards then return true end
 		local okG, smith = pcall(G.GunsmithOpen)
 		if okG and smith then return true end
 		local packs = playerGui:FindFirstChild("GlacierPacks")
@@ -592,6 +594,8 @@ function Lobby.Start(ctx)
 			add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever you get it in a game "
 				.. "-- off a wall, out of the crate, from the upgrader.",
 				press = function() pcall(G.OpenGunsmith, "presets", SMITH_THEME) end })
+			add({ text = "CARDS", desc = "Your deck for this game, every card there is, and Essence to get more.",
+				press = function() pcall(G.OpenCards, CLASS_THEME) end })
 			add({ text = "STORE", desc = "Weapons, and camos for all of them, for the credits you earn by playing.",
 				press = function() pcall(G.OpenCareer, "store", CLASS_THEME) end })
 			add({ text = "BARRACKS", desc = "Your rank and its emblem, prestige, your clan tag, and what you have done.",
@@ -1104,6 +1108,7 @@ function Lobby.Start(ctx)
 		gui.Enabled = false
 		pcall(G.CloseClasses)
 		pcall(G.CloseCareer)
+		pcall(G.CloseCards)
 		-- The next lobby starts with nobody ready and no countdown.
 		countdownEnds = nil
 		if state then state.ready, state.countdown = {}, nil end
@@ -1301,7 +1306,8 @@ function Lobby.Start(ctx)
 		if not smithUp then
 			local okC, classes = pcall(G.ClassesOpen)
 			local okB, store = pcall(G.CareerOpen)
-			smithUp = okC and classes == true or okB and store == true
+			local okD, cards = pcall(G.CardsOpen)
+			smithUp = okC and classes == true or okB and store == true or okD and cards == true
 		end
 		if smithUp ~= (gui:GetAttribute("SmithUp") == true) then
 			gui:SetAttribute("SmithUp", smithUp)

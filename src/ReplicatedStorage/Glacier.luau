@@ -242,6 +242,8 @@ local MODULES = {
 	WeaponXP       = { vm = "both",   get = sharedModule("WeaponXP") },   -- weapon levels: the curve and the unlocks
 	Career         = { vm = "both",   get = sharedModule("Career") },     -- credits, ranks and prices: the rules
 	Emblems        = { vm = "both",   get = sharedModule("Emblems") },    -- a rank's emblem, and a name with it
+	Cards          = { vm = "both",   get = sharedModule("Cards") },      -- cards, decks and Essence: the rules
+	CardImages     = { vm = "client", get = sharedModule("CardImages") }, -- a card, drawn
 	OnlyFor        = { vm = "both",   get = sharedModule("OnlyFor") },    -- content only some players (UserIds) see
 	Loadouts       = { vm = "both",   get = sharedModule("Loadouts") },   -- players' classes: five kits each
 	MenuScreen     = { vm = "client", get = sharedModule("MenuScreen") },  -- a full-screen menu, as Zombies' lobby looks
@@ -255,6 +257,7 @@ local MODULES = {
 	Weapons      = { vm = "client", get = clientModule("Weapons") },
 	Bullets      = { vm = "client", get = clientModule("Bullets") },
 	Input        = { vm = "client", get = clientModule("Input") },
+	Touch        = { vm = "client", get = clientModule("Touch") },
 	Sounds       = { vm = "client", get = clientModule("Sounds") },
 	SoundReceiver= { vm = "client", get = clientModule("SoundReceiver") },
 	Cutscene     = { vm = "client", get = clientModule("Cutscene") },
@@ -294,6 +297,7 @@ local MODULES = {
 	WeaponBalance = { vm = "server", get = registryEntry("WeaponBalance") },
 	WeaponXPServer = { vm = "server", get = registryEntry("WeaponXP") },
 	CareerServer = { vm = "server", get = registryEntry("Career") },
+	CardServer   = { vm = "server", get = registryEntry("Cards") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -726,6 +730,29 @@ function Glacier.CareerOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local g = gui and gui:FindFirstChild("GlacierCareerMenu")
+	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
+end
+
+-- THE CARDS (client): every card there is, your deck, and distilling
+-- (Player/CardMenu; docs/CARDS.md), over whatever menu is up. CardsOpen: is it.
+function Glacier.OpenCards(theme)
+	if not IS_CLIENT then error("[Glacier] OpenCards is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierCardMenu", 30)
+	local open = gui and gui:FindFirstChild("Open")
+	if not open then return false, "the cards are not there" end
+	open:Fire(type(theme) == "table" and theme or nil)
+	return true
+end
+
+function Glacier.CloseCards()
+	if not Glacier.CardsOpen() then return end
+	Players.LocalPlayer.PlayerGui.GlacierCardMenu.Open:Fire(false)
+end
+
+function Glacier.CardsOpen()
+	if not IS_CLIENT then return false end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local g = gui and gui:FindFirstChild("GlacierCardMenu")
 	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
 end
 
@@ -1709,6 +1736,24 @@ function Glacier.SetWind(speed, direction)
 	return true
 end
 
+-- THE DEAD, FOR FUN (GlacierModules/BodyFun): what every NPC's body does as it
+-- dies, on every screen, until it is turned off: "knockback" (times as hard),
+-- "float", "shatter", "disco", "confetti"; and "voices", how high NPCs' voices
+-- are. nil or false: off. No name: all of it off. Server.
+function Glacier.SetBodyFun(what, value)
+	requireServer("SetBodyFun")
+	local fun = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyFun"))
+	for _, one in ipairs(fun.ALL) do
+		if what == nil then
+			workspace:SetAttribute("Fun_" .. one, nil)
+		elseif one == what then
+			workspace:SetAttribute("Fun_" .. one, fun.Clean(one, value))
+			return true
+		end
+	end
+	return what == nil
+end
+
 -- The weather now, out of doors: { name = "downpour" (nil for one with none,
 -- or for no weather), rain = how much falls, snow = how much of that is snow
 -- (0..1), temperature = the map's, in degrees, wind = how hard it blows without
@@ -1874,6 +1919,62 @@ function Glacier.Owns(plr, kind, name)
 	requireServer("Owns")
 	local api = careerServer()
 	return api == nil or api.Owns(plr, kind, name)
+end
+
+-- CARDS (CardServer; docs/CARDS.md). Server. Kept in the player's save for
+-- the whole game; Glacier.Cards is the shared rules. Essence comes with what
+-- CareerEarn is told of; the rest is a mode's:
+--   DealCards(plr)           the five of their Zombies class, for a game: a
+--                            list of ids, first to be pulled first, the mode's
+--                            to keep (turned with Glacier.Cards.Turn)
+--   PullCard(plr, hand)      the first of that list pulled: theirs no more, if
+--                            it is one that runs out, and the list put right.
+--                            Its id; nil for none. What it does is the mode's
+--   BurnCard(plr, id)        seen to burn, in their hand, by everybody
+--   AwardCards(plr, rounds)  for a game over (CardSettings.awards): the ids
+--                            they got, the best last
+--   GiveCard(plr, id, n)     outright
+--   CardMission(plr, what, n)  they have done something CardSettings.missions
+--                            may be about ("headshot", 1): the ids of the
+--                            Exotics that earned them, if any
+local function cardServer()
+	return resolve("CardServer", true) or Glacier.Await("CardServer", 10)
+end
+
+function Glacier.DealCards(plr)
+	requireServer("DealCards")
+	local api = cardServer()
+	return api and api.Deal(plr) or {}
+end
+
+function Glacier.PullCard(plr, hand)
+	requireServer("PullCard")
+	local api = cardServer()
+	return api and api.Pull(plr, hand) or nil
+end
+
+function Glacier.BurnCard(plr, id)
+	requireServer("BurnCard")
+	local api = cardServer()
+	if api then api.Show(plr, id) end
+end
+
+function Glacier.AwardCards(plr, rounds)
+	requireServer("AwardCards")
+	local api = cardServer()
+	return api and api.Award(plr, rounds) or {}
+end
+
+function Glacier.GiveCard(plr, id, n)
+	requireServer("GiveCard")
+	local api = cardServer()
+	return api ~= nil and api.Give(plr, id, n)
+end
+
+function Glacier.CardMission(plr, what, n)
+	requireServer("CardMission")
+	local api = resolve("CardServer", true)
+	return api and api.Mission(plr, what, n) or {}
 end
 
 -- Every armour set ({ [id] = { name, pieces, bonuses, description } }), and

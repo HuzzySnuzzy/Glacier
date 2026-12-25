@@ -12,7 +12,7 @@
 --   the rest      the blade, the grenade, the ability
 --
 -- In Zombies it is five of their own: the pistol you start with, its camo and
--- attachments, and an ability.
+-- attachments, an ability, and the five cards you go in with (docs/CARDS.md).
 --
 -- SELECT A CLASS is the same five on the way into a game (Glacier.PickClass,
 -- on the server), with the same two buttons: pick one, and in you go with it,
@@ -41,6 +41,8 @@ local OnlyFor      = require(Modules:WaitForChild("OnlyFor"))
 local Gunsmith     = require(Modules:WaitForChild("Gunsmith"))
 local Loadouts     = require(Modules:WaitForChild("Loadouts"))
 local Abilities    = require(Modules:WaitForChild("Abilities"))
+local CardImages   = require(Modules:WaitForChild("CardImages"))
+local Cards        = require(Modules:WaitForChild("Cards"))
 local WeaponBars   = require(Modules:WaitForChild("WeaponBars"))
 local MenuScreen   = require(Modules:WaitForChild("MenuScreen"))
 local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -49,6 +51,7 @@ local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
 local GunsmithMenu = require(script.Parent:WaitForChild("GunsmithMenu"))
 local Gamepad      = require(script.Parent:WaitForChild("Gamepad"))
 local Input        = require(script.Parent:WaitForChild("Input"))
+local MyCards      = require(script.Parent:WaitForChild("MyCards"))
 local MyCareer     = require(script.Parent:WaitForChild("MyCareer"))
 local State        = require(script.Parent:WaitForChild("State"))
 
@@ -230,6 +233,20 @@ function ClassMenu.Choose(i, of)
 	ClassMenu.Changed:Fire()
 end
 
+-- ITS CARDS, first to be pulled first: as picked, whether or not there are any
+-- of them left (Zombies' classes only).
+function ClassMenu.Cards(i)
+	return mine.zombies.list[i or mine.zombies.at].cards or {}
+end
+
+function ClassMenu.SetCards(i, list)
+	local all = mine.zombies
+	i = i or all.at
+	all.list[i].cards = list
+	send("set", "zombies", i, all.list[i])
+	ClassMenu.Changed:Fire()
+end
+
 function ClassMenu.CardFor(i, of)
 	of = of or "mp"
 	local r = ClassMenu.Resolved(i, of)
@@ -239,6 +256,10 @@ function ClassMenu.CardFor(i, of)
 	end
 	local ability = Abilities.Allowed(r.ability, of)
 	table.insert(lines, { "Ability", ability and ability.name or "None" })
+	if of == "zombies" and MyCards.Get() then
+		local n = #Cards.DeckOf(MyCards.Get(), ClassMenu.Cards(i))
+		table.insert(lines, { "Cards", n > 0 and tostring(n) or "None" })
+	end
 	local part = r.primary and "primary" or "secondary"
 	local gun = r[part]
 	local kit = gun and kitOf(i, part, gun, of) or {}
@@ -293,16 +314,34 @@ local function abilityBox(page, r, x, y, w, h)
 		press = function() screen:Open("ability") end }))
 end
 
+-- Its five cards, a box each.
+local function cardBoxes(page, x, y, w, h)
+	local c, size = MyCards.Get(), Cards.Settings().deck
+	local bw = math.floor((w - GAP * (size - 1)) / size)
+	local list = ClassMenu.Cards(shown)
+	for n = 1, size do
+		local card = Cards.Get(list[n])
+		local out = card and c and Cards.Has(c, card.id) < 1
+		page:Box({ id = "card" .. n, x = x + (n - 1) * (bw + GAP), y = y, w = bw, h = h, head = n == 1 and "CARDS" or nil, size = 16,
+			draw = card and CardImages.Draw(card.id, out and 0.72 or nil) or nil, glyph = not card and "+" or nil,
+			note = out and "NONE LEFT" or nil, disabled = c == nil, why = "Your save has not loaded yet",
+			desc = out and "You have run out of it. Pick another." or card and ("%s: %s"):format(card.name, card.text) or "A card to pull in the game.",
+			press = function() screen:Open("card", { slot = n }) end })
+	end
+end
+
 -- What is in the class looked at, from `x0` to the right edge, `high` in all.
 local function contents(page, x0, high)
 	local r = ClassMenu.Resolved(shown)
 	local w = page.w - x0
 	local gw = math.floor((w - GAP) / 2)
 	if set == "zombies" then
-		local small = 104
-		local top = math.min(high - small - 6, 460)
+		local small = 88
+		local low = MyCards.On() and math.clamp(math.floor(high * 0.36), 150, 250) or 0
+		local top = math.min(high - small - 6 - (low > 0 and low + GAP or 0), 460)
 		gunBoxes(page, r, "secondary", x0, 0, gw, top, small)
 		abilityBox(page, r, x0 + gw + GAP, 0, gw, top + small + 6)
+		if low > 0 then cardBoxes(page, x0, top + small + 6 + GAP, w, low) end
 		return
 	end
 	local small = 88
@@ -634,6 +673,56 @@ pages.ability = function(page)
 	put({ id = "none", text = "NONE", glyph = "-", size = 18, picked = now == nil, desc = "Go in without one.", press = taking(setPart, shown, "ability", nil) })
 end
 
+-- A card for one of the five places: any you have, those you have not dimmed,
+-- with how they are come by.
+pages.card = function(page)
+	local c, slot = MyCards.Get(), page.arg.slot
+	local across = math.max(math.floor((page.w + GAP) / 138), 4)
+	local w = math.floor((page.w - GAP * (across - 1)) / across)
+	local h = math.floor((w - 16) * CardImages.H / CardImages.W) + 42
+	page.title, page.subtitle = "CARDS", ("CLASS %d  /  %s  /  CARD %d OF %d"):format(shown, upper(classAt(shown).name), slot, Cards.Settings().deck)
+	page.heading, page.below = "BACK", BELOW
+	if not c then return end
+	local list = ClassMenu.Cards(shown)
+	local now, n = list[slot], 0
+	local function put(box)
+		box.x, box.y, box.w, box.h = n % across * (w + GAP), math.floor(n / across) * (h + GAP), w, h
+		n += 1
+		if box.picked then page.start = box.id end
+		page:Box(box)
+	end
+	-- Into this place (from another, where it was: they change over), or out.
+	local function set_(id)
+		local new = table.clone(list)
+		local at = id and table.find(new, id)
+		if not id then
+			if now then table.remove(new, slot) end
+		elseif at and now then
+			new[at], new[slot] = now, id
+		elseif not at then
+			new[math.min(slot, #new + 1)] = id
+		end
+		ClassMenu.SetCards(shown, new)
+	end
+	put({ id = "none", text = "NONE", glyph = "-", size = 18, picked = now == nil, desc = "One card fewer.", press = taking(set_, nil) })
+	for _, id in ipairs(Cards.All()) do
+		local card, r, have = Cards.Get(id), Cards.Rarity(id), Cards.Has(c, id)
+		local at = table.find(list, id)
+		local job, far = Cards.Mission(c, id)
+		local how = job and ("%s %s of %s."):format(job.text, thousands(far), thousands(job.n)) or card.from or "Distil it, or choose it, under CARDS."
+		put({ id = id, draw = CardImages.Draw(id, have < 1 and 0.72 or nil), text = have == math.huge and "ALWAYS" or r.earned and have > 0 and "KEPT" or have > 0 and "x" .. have or " ", size = 16,
+			picked = id == now, disabled = have < 1, why = "You have none of it", note = at and at ~= slot and "CARD " .. at or have < 1 and r.name or nil,
+			noteColor = not at and CardImages.Colour(id) or nil,
+			desc = have < 1 and how or id == now and "What is here now." or at and "In this class already: the two change places." or "Put it in this class.",
+			press = taking(set_, id),
+			facts = function()
+				return { title = upper(card.name), words = card.text .. (card.seconds and ("  Lasts %d seconds."):format(card.seconds) or ""), side = { title = upper(r.name), lines = {
+					have == math.huge and "Everyone's, and never runs out" or r.earned and (have > 0 and "Yours for good" or "Has to be earned") or ("You have %d: one is used up each time"):format(have),
+				} } }
+			end })
+	end
+end
+
 pages.buy = Goods.BuyPage
 
 pages.name = function(page)
@@ -807,6 +896,9 @@ function ClassMenu.Init()
 	end)
 	prompt(playerGui)
 	Config.OnChange("sv_class_banned", function() stock = nil end)
+	MyCards.Changed.Event:Connect(function()
+		if screen.showing and set == "zombies" then screen:Refresh() end
+	end)
 	-- (Bought, or their save has come in: what is theirs has changed.)
 	local before = nil
 	MyCareer.Changed.Event:Connect(function()

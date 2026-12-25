@@ -6,8 +6,8 @@
 --
 --   mp        a primary, a secondary, a blade, a grenade and an ability
 --             (Glacier.GiveClass: at every spawn)
---   zombies   a starting pistol and an ability (Glacier.WearClass: at the
---             start of each life)
+--   zombies   a starting pistol, an ability and five cards to pull
+--             (Glacier.WearClass: at the start of each life; docs/CARDS.md)
 --
 -- A gun in a class has its own KIT there: up to three attachments and a
 -- camo. One never touched comes as the gun is set up in the gunsmith.
@@ -68,14 +68,17 @@ Loadouts.DEFAULTS = {
 -- ... and in Zombies: the map's own pistol, until another is picked.
 local PISTOL = { "M1911", "USP", "glock" }
 local ZOMBIE_DEFAULTS = {
-	{ name = "Last Stand", secondary = PISTOL }, { name = "Nightshift", secondary = PISTOL }, { name = "Hunter", secondary = PISTOL },
-	{ name = "Warden", secondary = PISTOL }, { name = "Plan B", secondary = PISTOL },
+	{ name = "Last Stand", secondary = PISTOL, cards = { "LooseChange", "SpareRounds", "ThickCoat", "BoardedIn", "FullPockets" } },
+	{ name = "Nightshift", secondary = PISTOL, cards = { "Tailwind", "LooseChange", "SteadyHand", "SpareRounds", "ThickCoat" } },
+	{ name = "Hunter", secondary = PISTOL, cards = { "SteadyHand", "SpareRounds", "FullPockets", "Tailwind", "LooseChange" } },
+	{ name = "Warden", secondary = PISTOL, cards = { "BoardedIn", "ThickCoat", "FullPockets", "LooseChange", "SpareRounds" } },
+	{ name = "Plan B", secondary = PISTOL, cards = { "FullPockets", "Tailwind", "BoardedIn", "SteadyHand", "ThickCoat" } },
 }
 
 -- What each set of classes is made of.
 Loadouts.SETS = {
 	mp = { parts = { "primary", "secondary", "melee", "grenade" }, guns = { "primary", "secondary" }, defaults = Loadouts.DEFAULTS },
-	zombies = { parts = { "secondary" }, guns = { "secondary" }, defaults = ZOMBIE_DEFAULTS },
+	zombies = { parts = { "secondary" }, guns = { "secondary" }, defaults = ZOMBIE_DEFAULTS, cards = 5 },
 }
 
 -- THE SORTS OF GUN, in the order they are listed. A gun's own `sort` that is
@@ -197,9 +200,10 @@ function Loadouts.PutOn(attached, box, place, what)
 	return few(out)
 end
 
--- One class as it may be kept: its parts' names, its guns' kits, its ability
--- and one of the NAMES. Anything else in it is dropped; "none" is a part
--- left empty on purpose.
+-- One class as it may be kept: its parts' names, its guns' kits, its ability,
+-- one of the NAMES, and in Zombies its cards (each once; which of them they
+-- have is CardServer's to say). Anything else in it is dropped; "none" is a
+-- part left empty on purpose.
 function Loadouts.CleanOne(raw, index, set)
 	raw = type(raw) == "table" and raw or {}
 	local made = setOf(set)
@@ -212,6 +216,12 @@ function Loadouts.CleanOne(raw, index, set)
 		if type(k) == "table" and name(k.gun) then
 			out.kits = out.kits or {}
 			out.kits[part] = { gun = k.gun, attached = few(k.attached), camo = name(k.camo) }
+		end
+	end
+	if made.cards then
+		out.cards = {}
+		for _, id in ipairs(type(raw.cards) == "table" and raw.cards or default.cards or {}) do
+			if #out.cards < made.cards and name(id) and not has(out.cards, id) then table.insert(out.cards, id) end
 		end
 	end
 	return out
@@ -252,7 +262,7 @@ end
 function Loadouts.Resolve(class, index, available, set)
 	local made = setOf(set)
 	local default = made.defaults[index] or made.defaults[1]
-	local out = { name = class.name or default.name, own = {}, ability = class.ability }
+	local out = { name = class.name or default.name, own = {}, ability = class.ability, cards = class.cards or default.cards }
 	for _, key in ipairs(made.parts) do
 		local list = (available or {})[key] or {}
 		local pick = class[key]

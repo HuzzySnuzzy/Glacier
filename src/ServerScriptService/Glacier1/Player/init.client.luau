@@ -39,6 +39,7 @@ local ServerDebug = require(script.ServerDebug)
 local Gamepad = require(script.Gamepad)
 local AimAssist = require(script.AimAssist)
 local PropFX = require(script.PropFX)
+local BodyFun = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyFun"))
 local RegionFX = require(script.RegionFX)
 local Wetness = require(script.Wetness)              -- bodies and guns wet in the rain, frozen in the cold
 local FrostEdge = require(script.FrostEdge)          -- and the edges of your view
@@ -57,6 +58,7 @@ local GearJiggle = require(script.GearJiggle)        -- slung guns and worn gear
 local HolsterDraw = require(script.HolsterDraw)      -- a gun swapped on a body: stowed, then drawn
 local GunsmithMenu = require(script.GunsmithMenu)    -- N: attachments and camo
 local MyCareer = require(script.MyCareer)            -- your credits, rank and what you own, the PROMOTED banner
+local MyCards = require(script.MyCards)              -- your cards, deck and Essence
 local GunLevels = require(script.GunLevels)          -- your guns' XP and levels, the level-up banner
 local Flinch = require(script.Flinch)
 Flinch.Init()
@@ -106,6 +108,8 @@ HotbarWheel.Init()
 GunsmithMenu.Init()
 GunLevels.Init()
 MyCareer.Init()
+MyCards.Init()
+require(script.CardHand).Init()    -- a card burnt, in your hand and in others'
 require(script.FrontMenu).Init()   -- the main menu, and the class editor over it
 require(script.PauseSay).Init()    -- tells the server when the pause menu is up
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
@@ -929,9 +933,12 @@ task.spawn(function()
 			remoteBuffers[puppet] = nil
 			npcFeet[puppet] = nil
 			remoteHolding[puppet] = nil
-			-- ONE THAT SHATTERS (an ice zombie: DeathEffect): it breaks like
-			-- glass where it stood -- no ragdoll, no pool (Player/PropFX).
-			if puppet:GetAttribute("DeathEffect") == "Shatter" then
+			local fun = BodyFun.For(puppet)
+			if fun and fun.confetti then alone("confetti", PropFX.Confetti, puppet) end
+			-- ONE THAT SHATTERS (an ice zombie: DeathEffect; or all of them, for
+			-- fun): it breaks like glass where it stood -- no ragdoll, no pool
+			-- (Player/PropFX).
+			if puppet:GetAttribute("DeathEffect") == "Shatter" or fun and fun.shatter then
 				local okS, errS = pcall(PropFX.ShatterBody, puppet, info)
 				if not okS then warn("[PropFX] " .. tostring(errS)) end
 				return

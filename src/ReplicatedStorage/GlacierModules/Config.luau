@@ -527,6 +527,7 @@ Define("sv_career", true, FCVAR.REPLICATED)                            -- player
 Define("sv_career_scale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)           -- what is paid for a kill, a match, a round, times this (2: a double XP weekend)
 Define("sv_custom_pay", 0.5, FCVAR.REPLICATED + FCVAR.CHEAT)           -- the share of XP and credits, weapon XP too, a custom game or a private server pays (1: as an official one; 0: none)
 Define("sv_career_unlocks", true, FCVAR.REPLICATED)                    -- guns and camos with a price have to be bought (CareerSettings); 0: all open here
+Define("sv_cards", true, FCVAR.REPLICATED)                             -- players earn Essence and cards, kept in their save for the whole game, and take a deck into a mode that plays with them (Zombies; docs/CARDS.md); 0: none of it
 Define("sv_camos", true, FCVAR.REPLICATED)                             -- players change their guns' camos (the gunsmith); 0: only a game mode does
 Define("sv_ads", false, FCVAR.REPLICATED)                               -- every gun with no scope of its own aims down its sights with alt fire (Zombies turns it on)
 -- Under the health bar, what last hurt you and how much (Player/Hud).

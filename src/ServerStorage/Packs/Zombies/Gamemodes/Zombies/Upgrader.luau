@@ -374,6 +374,7 @@ function Upgrader:OnUsed(plr, inst)
 		env.deny(plr, "It needs the power on", at)
 		return true
 	end
+	if env.plainGun then env.plainGun(plr) end   -- (not its other way of firing)
 	local okA, slot = pcall(G.ActiveSlot, plr)
 	local okI, item = pcall(G.GetSlot, plr, okA and slot or 0)
 	if not (okA and okI and type(item) == "table" and item.class and env.isGun(item.class)) then

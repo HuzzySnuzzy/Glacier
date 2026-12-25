@@ -528,6 +528,7 @@ local function weaponNames()
 		for _, root in ipairs(packs:GetChildren()) do from(root:FindFirstChild("Weapons")) end
 	end
 	from(ReplicatedStorage:FindFirstChild("Weapons"))
+	names.tripmines = true   -- (no weapon of its own: Gamemodes/Zombies/Gear)
 	return names
 end
 

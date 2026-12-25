@@ -640,6 +640,7 @@ end
 --
 --   cl_use_hold          seconds, for everything (0: a plain press)
 --   UseHold (attribute)  a thing's own: a wall buy 0.25, a barricade 0.2
+--   UseHoldFaster        the player attribute it is divided by (ReviveSpeed)
 --   UseRepeat            seconds: still held after it fires, it fires again
 --                        this often (boarding up a window)
 --
@@ -656,6 +657,10 @@ function holdTimeFor(t, pad)
 	if not t then return 0 end
 	local own = t.instance and tonumber(t.instance:GetAttribute("UseHold"))
 	local need = own or num(t.hold, num(Config.cl_use_hold, 0.2))
+	-- One of the holder's own that makes it shorter: UseHoldFaster names the
+	-- player attribute (Zombies' downed teammate: ReviveSpeed).
+	local faster = own and t.instance:GetAttribute("UseHoldFaster")
+	if type(faster) == "string" then need = need / math.max(num(Players.LocalPlayer:GetAttribute(faster), 1), 0.05) end
 	need = math.clamp(need, 0, 15)
 	if pad then need = math.max(need, PAD_MIN_HOLD) end
 	return need

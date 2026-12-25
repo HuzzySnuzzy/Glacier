@@ -192,7 +192,8 @@ menu is the usual one again.
 |  | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
 |  | Slow Motion | `sv_zombies_last_slowmo` | on |
 |  | Special Rounds | `sv_zombies_specials` | on |
-| **Players** | Health Regeneration | `sv_zombies_regen` | on |
+| **Players** | Cards | `sv_zombies_cards` | 1 a round ([CARDS.md](CARDS.md)) |
+|  | Health Regeneration | `sv_zombies_regen` | on |
 |  | Last Stand | `sv_zombies_laststand` | on |
 |  | Bleed-Out Time | `sv_zombies_bleedout` | 30 s |
 |  | Revive Time | `sv_zombies_revive_time` | 3 s |
@@ -632,6 +633,9 @@ key.
   stays upgraded. That costs `sv_zombies_upgraded_ammo_cost` (4500), or the
   wall's own `UpgradedAmmoCost`. A companion soldier with the upgraded gun
   doesn't buy the plain one either.
+- **Trip mines.** A wall buy whose `Weapon` is `TripMines` (1000 on the
+  Depot's Platform). Two, filled up every round until you are out; d-pad right
+  or B sets one down where you look (THE D-PAD, below).
 - **Doors.** A door opens the way into another area. Its zombie spawns and
   windows only come alive once it is open.
 - **Perks**, from a machine, once the power is on. Four at most; going
@@ -857,7 +861,7 @@ With none of its own, the shield uses its weapon model and that model's
 
 **The shield** (the weapon `ZombieShield`, the pack's `Weapons`) is built
 from three parts -- body, top and bottom -- and goes in **slot 4**: key 4,
-or **d-pad up** on a controller (the `zombies_shield` command: up, or back
+or **d-pad down** on a controller (the `zombies_shield` command: up, or back
 to your gun).
 
 - **Held**, it takes zombies' blows from in front of you (about 72 degrees
@@ -903,6 +907,29 @@ and how many spots the map has, and
   selected, to move where they're found. **Select spots** finds them again.
 - **Workbench** -- a bench for it, with its `CraftSpot`.
 - **Gives** -- what taking one hands you.
+
+### The d-pad
+
+Beside the ammo, and on the pad's d-pad or the keys Z, 4, B and N
+(docs/CONTROLLER.md). On a touch screen each has a button in the top row.
+
+- **Up, a card.** Tap to pull the one on top, hold for the next. One a round
+  (`sv_zombies_cards`). All of it: [CARDS.md](CARDS.md).
+- **Down, the shield**, or back to your gun.
+- **Right, special equipment.** A **trip mine** at your feet: live after a
+  second, its red line 9 studs out in front; the first zombie through it sets
+  off a blast of 1500, and 100 more each round, 17 studs round, that hurts no
+  player. Six of yours can be out. With a special gun in your hands it changes
+  how the gun fires instead: the **Arc Pistol**'s Storm (slower, sixteen jumps,
+  further apart) and the **Gale Cannon**'s Lance (narrow, twice as far). That is
+  the `alt` in a special's `set` (`Gamemodes/Zombies/Loot`): `{ name, scale,
+  set }` over its numbers. An upgraded one has it too.
+- **Left, the quest item** you carry goes in where it goes, if you are beside
+  it; else you are told what it is.
+
+`Gamemodes/Zombies/Gear` is the mines, the other way of firing and the item;
+`Systems/Zombies/Pad` draws it and has the commands: `zombies_card`,
+`zombies_card_next`, `zombies_shield`, `zombies_gear`, `zombies_item`.
 
 ### Power-ups
 
@@ -1187,7 +1214,7 @@ these tags with its attributes (the pack's `MapTags`):
 | `spawn_any` | where players come in (the engine's) | |
 | `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; with a `Window`, then to that window; without, straight for you) |
 | `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside, unless `Outside` says otherwise. A player clip | `Boards` (6), `Style` (empty: boards; `Wall`: chunks of the wall), `Outside` (empty: worked out; `Front`: the part's front, -Z; `Back`: the other side), `Zone` |
-| `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost`, `UpgradedAmmoCost` (ammo for it upgraded; else `sv_zombies_upgraded_ammo_cost`), `MapColor` (its icon's colour on the minimap), `NoMinimapIcon` (true: not on it) |
+| `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class, or `TripMines`), `Cost`, `AmmoCost`, `UpgradedAmmoCost` (ammo for it upgraded; else `sv_zombies_upgraded_ammo_cost`), `MapColor` (its icon's colour on the minimap), `NoMinimapIcon` (true: not on it) |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it; a door between two zones names both, by a comma) |
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost`, `MapColor`, `NoMinimapIcon` |
 | `ZombiePower` | the power switch | `Grid` (an engine power grid to turn on with it) |
@@ -1486,6 +1513,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_last_slowmo` | true | the round's last zombie, and all a Blast catches, fall in slow motion (`sv_slowmo 0`: no slow motion at all, game over's too) |
 | `sv_pause_all` | true (the engine's own is off) | everyone's pause menu up: the game stops until one of them resumes |
+| `sv_zombies_cards` | 1 | cards each player may pull a round, Exotics not counted; 0 none, -1 any number |
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
 | `sv_zombies_bot_characters` | true | companion soldiers become whichever of the four no player is (players first) and talk like them |
@@ -1602,6 +1630,7 @@ early builds, nor any weapon module with `hidden = true`
 
 The game mode is `Gamemodes/Zombies/init.luau`, with modules beside it:
 - `Quest`: the easter egg.
+- `Cards`: what each card does, and `Gear`: trip mines, a gun's other way of firing.
 - `Powerups`.
 - `Crate`: the Mystery Crate.
 - `Upgrader`.

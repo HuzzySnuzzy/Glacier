@@ -54,7 +54,7 @@ return {
 		system = "Zombies",
 		classes = { "BasePart", "Model" },
 		attributes = {
-			{ name = "Weapon", type = "string", required = true, help = "The weapon's class (its module's name), e.g. ak47." },
+			{ name = "Weapon", type = "string", required = true, help = "The weapon's class (its module's name), e.g. ak47 -- or TripMines." },
 			{ name = "Cost", type = "number", default = 500, help = "Points for the gun." },
 			{ name = "AmmoCost", type = "number", help = "Points to fill it up again (half the Cost when left out)." },
 			{ name = "UpgradedAmmoCost", type = "number", help = "Points to fill it up when yours is upgraded (sv_zombies_upgraded_ammo_cost, 4500, when left out)." },

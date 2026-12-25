@@ -220,24 +220,17 @@ local function aimFor(model, ref, hand, K0)
 	return { hand = hand, K0 = K0, L = CFrame.fromMatrix(Vector3.zero, a, e) }
 end
 
--- THE ARMS, from the same rig as yours: holding the knife weapon (and ready
--- to play its swing), or holding the built-in one with the arm straight out.
-local function build(class, def)
-	local key = (class or "built") .. (def and "+anim" or "")
-	if arms and armsFor == key and arms.PrimaryPart then return arms end
-	if arms then arms:Destroy() end
-	arms, armsFor, track, wrist, trail = nil, nil, nil, nil, nil
-	aim = nil
-
+-- A PAIR OF ARMS of its own, from the same rig as yours, ready to be placed
+-- by its torso: the knife's, and the card's (Player/CardHand). nil: no rig.
+local function bareRig(name)
 	local template = Content.Find("viewmodel")
 	if not template then return nil end
 	local rig = template:Clone()
-	rig.Name = "KnifeArms"
+	rig.Name = name
 	local animate = rig:FindFirstChild("Animate")
 	if animate then animate:Destroy() end
 	rig.PrimaryPart = rig.PrimaryPart or rig:FindFirstChild("Torso")
-	local torso, hand = rig.PrimaryPart, rig:FindFirstChild("Right Arm")
-	if not (torso and hand) then
+	if not rig.PrimaryPart then
 		rig:Destroy()
 		return nil
 	end
@@ -253,7 +246,28 @@ local function build(class, def)
 	for _, d in ipairs(rig:GetDescendants()) do
 		if d:IsA("BasePart") then d.Anchored = false end
 	end
-	torso.Anchored = true
+	rig.PrimaryPart.Anchored = true
+	return rig
+end
+Knife.Rig, Knife.Strip = bareRig, strip
+
+-- THE ARMS, from the same rig as yours: holding the knife weapon (and ready
+-- to play its swing), or holding the built-in one with the arm straight out.
+local function build(class, def)
+	local key = (class or "built") .. (def and "+anim" or "")
+	if arms and armsFor == key and arms.PrimaryPart then return arms end
+	if arms then arms:Destroy() end
+	arms, armsFor, track, wrist, trail = nil, nil, nil, nil, nil
+	aim = nil
+
+	local rig = bareRig("KnifeArms")
+	if not rig then return nil end
+	local torso, hand = rig.PrimaryPart, rig:FindFirstChild("Right Arm")
+	if not hand then
+		rig:Destroy()
+		return nil
+	end
+	local hum = rig:FindFirstChildOfClass("Humanoid")
 
 	-- The knife weapon's own model, held as it holds it -- with its own
 	-- animation, or (none) the built-in slash: held as a weapon is, it lies
@@ -340,6 +354,7 @@ local function dress(rig)
 		if src then src:Clone().Parent = rig end
 	end
 end
+Knife.Dress = dress
 
 --=====================================================================
 -- THE LUNGE

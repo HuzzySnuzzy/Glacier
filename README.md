@@ -126,6 +126,7 @@ src/
                               special rounds (ice zombies that shatter),
                               four characters who talk (subtitles, banter),
                               special weapons, traps, a teleporter, the
+                              cards to pull (docs/CARDS.md), the
                               end screen (docs/ZOMBIES.md);
                               `gamemode Zombies`
 docs/examples/Base/           the old starter pack, to copy weapons and items from

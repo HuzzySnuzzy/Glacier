@@ -9,8 +9,8 @@
 --   THE SHIELD, bottom right over everyone's points: how much is left of
 --   yours (your ZombieShield attribute), red as it gets low.
 --   (Your grenades are by the ammo count: the engine's Player/AmmoHud.)
---   D-PAD UP (zombies_shield): your shield up, or back to your gun. Key 4
---   does the same off the hotbar.
+--   D-PAD DOWN (zombies_shield; Pad has the d-pad): your shield up, or back
+--   to your gun. Key 4 does the same off the hotbar.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -189,7 +189,7 @@ function CraftHud.Start(gui, G)
 
 	local okState, State = pcall(function() return G.State end)
 
-	-- ---- d-pad up: the shield ----
+	-- ---- d-pad down: the shield ----
 	pcall(function()
 		local Input = G.Input
 		Config.Command("zombies_shield", {
@@ -206,8 +206,7 @@ function CraftHud.Start(gui, G)
 				return true
 			end,
 		})
-		-- On a controller, d-pad up (the scoreboard's, unless you moved it).
-		Input.DefineCommand("zombies_shield", { label = "Shield", order = 41 }, nil, "dpadup")
+		Input.DefineCommand("zombies_shield", { label = "Zombies: Shield", order = 41.1 })
 	end)
 end
 

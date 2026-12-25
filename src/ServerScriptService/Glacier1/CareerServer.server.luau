@@ -112,9 +112,12 @@ end
 --=====================================================================
 
 -- Paid for `what` (CareerSettings.pay), `times` over. Returns the XP and
--- credits it came to; nil for nothing.
-function API.Earn(plr, what, times)
-	if not on() or not (typeof(plr) == "Instance" and plr:IsA("Player")) then return nil end
+-- credits it came to; nil for nothing. (`again`: paid once the save was in,
+-- not a second time.) The same thing pays Essence too (CardServer).
+function API.Earn(plr, what, times, again)
+	if not (typeof(plr) == "Instance" and plr:IsA("Player")) then return nil end
+	if not again and Registry.Cards then Registry.Cards.Paid(plr, what) end
+	if not on() then return nil end
 	local c = careerOf(plr)
 	if not c then
 		-- (Not for ever: a save that will not load is not made up for.)
@@ -346,7 +349,7 @@ local function welcome(plr)
 	if not (save and save.AwaitPlayer(plr, SECTION, 60) and plr.Parent) then return end
 	local waiting = pending[plr] or {}
 	pending[plr] = nil
-	for _, p in ipairs(waiting) do API.Earn(plr, p[1], p[2]) end
+	for _, p in ipairs(waiting) do API.Earn(plr, p[1], p[2], true) end
 	show(plr)
 	sendAll(plr)
 end

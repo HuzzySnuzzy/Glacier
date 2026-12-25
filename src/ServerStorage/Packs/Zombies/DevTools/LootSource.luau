@@ -147,6 +147,8 @@ function LootSource.Render(d)
 	w("\t--                                                     burns (percent: of")
 	w("\t--                                                     its full health/sec)")
 	w("\t--   projectile = { ..., explode = ... }               a splash on impact")
+	w("\t-- And in its `set`, ANOTHER WAY OF FIRING, d-pad right changes over to:")
+	w("\t--   alt = { name, scale, set }                        over the numbers above")
 	w("\tspecials = {")
 	local specials = type(d.specials) == "table" and d.specials or {}
 	for _, k in ipairs(sortedKeys(specials)) do

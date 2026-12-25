@@ -54,6 +54,8 @@
 --       model = function() end  a Model to look at; or
 --       glyph                   letters, large; or
 --       mark                    a rank's emblem (Emblems)
+--       draw = function(button, place, dim) end    drawn by you, in the box
+--                               (place: Position and Size; dim: 0 to 1)
 --       bar                     0 to 1: how far along it is, across its foot
 --       noteColor, noteSize     its note's (a price)
 --       picked                  what is on now: filled with the accent
@@ -679,6 +681,10 @@ function MenuScreen:buildBox(i, item)
 			ImageTransparency = dim, ScaleType = item.fit or Enum.ScaleType.Crop,
 		})
 		if item.rect then picture.ImageRectOffset, picture.ImageRectSize = item.rect[1], item.rect[2] end
+	end
+	if item.draw then
+		shown = true
+		item.draw(button, place, dim)
 	end
 	if item.mark then
 		shown = true

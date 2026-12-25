@@ -400,7 +400,7 @@ function Craft:OnUsed(plr, inst)
 			env.sound("zombies_purchase", at)
 			if def.gives == "shield" and env.voice then env.voice(plr, "shield_take") end
 		elseif cost > 0 then
-			env.setPoints(plr, env.pointsOf(plr) + cost)
+			env.refund(plr, cost)
 		end
 		return true
 	elseif what == "parts" then

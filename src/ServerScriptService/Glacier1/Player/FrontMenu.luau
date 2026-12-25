@@ -34,6 +34,8 @@ local MenuMusic  = require(Modules:WaitForChild("MenuMusic"))
 local HubLogic   = require(Modules:WaitForChild("HubLogic"))
 local ClassMenu  = require(script.Parent:WaitForChild("ClassMenu"))
 local CareerMenu = require(script.Parent:WaitForChild("CareerMenu"))
+local CardMenu   = require(script.Parent:WaitForChild("CardMenu"))
+local MyCards    = require(script.Parent:WaitForChild("MyCards"))
 local MyCareer   = require(script.Parent:WaitForChild("MyCareer"))
 local Gamepad    = require(script.Parent:WaitForChild("Gamepad"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
@@ -142,6 +144,12 @@ end
 -- The store and the barracks (Player/CareerMenu), and your card beside the
 -- lines that have none of their own.
 local function addCareerLines(page, look)
+	-- (And, for Zombies, the cards: Player/CardMenu.)
+	local cards = look == "zombies" and CardMenu.Line()
+	if cards then
+		cards.press = function() CardMenu.Open(themeFor(look)) end
+		page:Add(cards)
+	end
 	if not MyCareer.On() then return end
 	page:Add({ text = "STORE", desc = "Weapons, and camos for all of them, for the credits you earn by playing.", press = function() CareerMenu.Open("store", themeFor(look)) end })
 	page:Add({ text = "BARRACKS", desc = "Your rank and its emblem, prestige, your clan tag, and what you have done.",
@@ -556,7 +564,7 @@ end
 
 -- Something of the engine's is up over it.
 local function covered()
-	if ClassMenu.IsOpen() or CareerMenu.IsOpen() or G.SettingsOpen() then return true end
+	if ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or G.SettingsOpen() then return true end
 	local ok, smith = pcall(G.GunsmithOpen)
 	if ok and smith then return true end
 	-- A page of the engine's or a pack's own (Glacier.AddMenuButton).
@@ -607,7 +615,7 @@ local function step()
 	if over then
 		-- Only the background behind the gunsmith, the classes and the store.
 		local ok, smith = pcall(G.GunsmithOpen)
-		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or (ok and smith == true)
+		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or (ok and smith == true)
 	end
 	screen:SetBare(bare)
 	local now, admin = alive(), G.IsAdmin(plr)
@@ -631,6 +639,8 @@ function FrontMenu.Init()
 	ClassMenu.Changed.Event:Connect(refresh)
 	CareerMenu.Init()
 	MyCareer.Changed.Event:Connect(refresh)
+	CardMenu.Init()
+	MyCards.Changed.Event:Connect(refresh)
 
 	-- Where a teleport here came from, and what went wrong, if anything did.
 	local ok, data = pcall(function() return TeleportService:GetLocalPlayerTeleportData() end)

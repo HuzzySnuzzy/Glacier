@@ -1,0 +1,148 @@
+# Cards
+
+A card is pulled in a game of Zombies: d-pad up (or Z), it comes up in your
+hand, turns over, burns away from its corner, and does what it says. Five go
+in with you, the ones on your Zombies class. A picture of every one:
+`assets/cards`.
+
+| | |
+|---|---|
+| Which cards, odds, prices, missions | `ReplicatedStorage/GlacierModules/CardSettings` |
+| The rules (plain Lua, `tools/test_cards.lua`) | `GlacierModules/Cards` |
+| Who has what, every draw | `Glacier1/CardServer` |
+| The menu | `Player/CardMenu` (main menu, **CARDS**) |
+| The card burning in the hand | `Player/CardHand` |
+| What each one does | Zombies' `Gamemodes/Zombies/Cards` |
+| The pictures | `GlacierModules/CardImages` |
+
+## Three sorts
+
+- **Common cards never run out.** Everyone has all seven, from the start.
+  They are never drawn, won or bought.
+- **Uncommon, rare, epic and legendary cards are used up.** One is gone each
+  time it is pulled. One you have run out of keeps its place in the class and
+  is dealt again as soon as you get another; until then you go in with one card
+  fewer.
+- **Exotic cards are kept for good**, however often you pull them, and are
+  only for fun: they change how the dead look and sound for everyone in the
+  game for two minutes, and help nobody. They do not count towards the
+  round's card.
+
+## The cards
+
+| Card | | Does |
+|---|---|---|
+| Loose Change | common | 500 points |
+| Spare Rounds | common | the gun in your hands filled |
+| Thick Coat | common | half the damage, 60 s |
+| Tailwind | common | a fifth faster, 60 s |
+| Boarded In | common | every window boarded up |
+| Steady Hand | common | no kick, 60 s |
+| Full Pockets | common | your grenades filled, and two over |
+| Slick Mags | uncommon | reloads twice as fast, 90 s |
+| Keen Eye | uncommon | kills to the head pay 100 more, 60 s |
+| Haggle | uncommon | the next thing you buy costs half |
+| Cold Snap | uncommon | zombies within 34 studs frozen, 8 s |
+| Field Medic | uncommon | you revive in a moment, 180 s |
+| Long Night | uncommon | the next break is 25 s longer |
+| Whiteout | rare | no zombie sees you, 15 s |
+| Glass Jaw | rare | One Hit |
+| Payday | rare | Double Pay |
+| Supply Drop | rare | Full Reload |
+| Bulwark | rare | a whole shield, or yours mended |
+| Avalanche | epic | the Blast |
+| On the House | epic | a perk you have not got |
+| Cold Forge | epic | the gun in your hands upgraded |
+| Not Today | epic | go down and get up by yourself, perks kept, 180 s |
+| The Works | legendary | every perk |
+| Dead of Winter | legendary | every zombie frozen, 20 s, those that come too |
+| Sunrise | legendary | everyone back up, the ones out as well. Can be pulled lying down |
+| Featherweight | exotic | the dead float away |
+| Haymaker | exotic | killed zombies fly ten times as hard |
+| Porcelain | exotic | zombies shatter as they die |
+| Disco Dead | exotic | the dead go through every colour |
+| Party Popper | exotic | kills go off in confetti |
+| Helium | exotic | zombies' voices are high |
+
+## Pulling one
+
+**Tap** d-pad up or Z: the card on top of your hand. **Hold** it: the next one
+comes to the top. What is next is on the screen, beside the ammo.
+
+- **One a round** each (`sv_zombies_cards`, the lobby's **Cards** rule: up to
+  three, any number, or none). A new round, another one. Exotics are free.
+- The hand goes round: a card that does not run out goes to the bottom.
+- One that would do nothing is not spent: Cold Snap with no zombie near, On
+  the House with every perk, Boarded In on a map with no windows. You are told
+  why. If it comes to nothing as it burns (the gun put away), you have it back.
+- One that lasts shows its seconds at the bottom of the screen.
+
+## Getting them
+
+- **Playing.** At the end of a game, by the rounds *you* lasted: a card at 5,
+  two at 10, three at 15, up to five at 30, with a rare or an epic among them
+  from 15 and 25. They are dealt on the game over screen.
+- **Distilling.** Essence comes from playing (30 a match, 15 more for a win, 5
+  a round of Zombies; less on custom servers, as credits). 100 of it distils
+  into one random card. The odds are on the page, every time: 56% uncommon,
+  28% rare, 12% epic, 4% legendary, and one in fifteen is an epic at least.
+- **Choosing.** Every card that can be drawn can be had outright for a set
+  price in Essence instead: 120, 250, 600 or 1800.
+- **Melting** one you do not want gives some Essence back.
+- **Exotics**, by a mission of their own (each is on its card in the menu), or
+  from the developers:
+
+| Exotic | How |
+|---|---|
+| Featherweight | finish a map's easter egg |
+| Haymaker | 250 kills hand to hand |
+| Porcelain | 1,000 kills to the head |
+| Disco Dead | 25 teammates revived |
+| Party Popper | reach round 25 by playing (starting there does not count) |
+| Helium | given by the developers |
+
+`card_award <player> <card> [n]` in the console gives one for good. Only the
+experience's developers can use it, on any server, official ones too. The
+cheats `card_give` and `essence_give` are for trying things out: a live server
+with cheats on saves nobody's cards.
+
+## Never for money
+
+Nothing here is sold for Robux, nor for anything Robux buys, and no player can
+give, sell or swap a card. That is what keeps the random draw clear of both
+sets of rules it could fall under:
+
+- **Roblox** asks for odds, and closes random items to some players, when they
+  are paid for with Robux or with something Robux buys
+  ([paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items)).
+  These are not; the odds are shown anyway.
+- **The Netherlands**: the regulator's objection to loot boxes was to prizes
+  that can be traded for money
+  ([its 2018 study](https://kansspelautoriteit.nl/publish/library/17/study_into_loot_boxes_-_a_treasure_or_a_burden_-_eng.pdf)).
+  Cards belong to one account and cannot leave it, and cost nothing to play for.
+
+This is how it was designed, not legal advice. **If you ever sell Essence or
+cards, set `paid = true` in CardSettings**: the draw then closes for everyone
+Roblox's PolicyService says may not be sold one. Have it looked at first.
+
+## Adding one
+
+1. A line in `CardSettings.cards`: `id`, `rarity`, `name`, `text`, and
+   `seconds` if it lasts. Put it last, so the others keep their pictures, and
+   give it an `image` of its own.
+2. What it does, in `Gamemodes/Zombies/Cards`: `DO.<id> = function(self, plr,
+   env, card)`. Return `false, "why"` if it came to nothing. `CAN.<id>` says
+   why it cannot be pulled now; `END.<id>` takes off what lasted.
+3. `lua5.1 tools/test_zombies_cards.lua .` pulls every card there is.
+
+An Exotic for a mission of your own: a line in `CardSettings.missions`, and
+`Glacier.CardMission(plr, what, n)` where it is done.
+
+## The pictures
+
+`assets/cards/cards_1.png`, `cards_2.png` and `cards_3.png`, fifteen to a
+sheet, the shared back after the last (`tools/art/cards.py` draws them). Upload
+them and put their ids in `CardImages.SHEETS`, in that order. Until then a
+plain card in its rarity's colour stands in. The two sounds,
+`assets/sounds/card_pull.ogg` and `card_burn.ogg`, go in `SoundKeys` the same
+way (`card_pull`, `card_burn`).

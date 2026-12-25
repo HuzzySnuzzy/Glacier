@@ -1,7 +1,7 @@
 -- ModuleScript: Zombies/Shield -- the shield you build (Craftables: shield)
 --
 -- The weapon ZombieShield (the pack's Weapons), always in slot 4 -- key 4,
--- or d-pad up on a controller (the HUD's zombies_shield).
+-- or d-pad down on a controller (the HUD's zombies_shield).
 --
 --   HELD     zombies' blows from in front of you land on it, not you; fire
 --            BASHES every zombie in front of you (shield.bash: damage,
@@ -139,6 +139,20 @@ function Shield:Give(plr)
 	publish(plr, st.durability, st.durability)
 	pcall(G.SetActiveSlot, plr, Shield.SLOT)
 	pcall(G.PushInventory, plr)
+	return true
+end
+
+-- Theirs, without a scratch on it.
+function Shield:Whole(plr)
+	return self.hp[plr] ~= nil and self:Has(plr) and self.hp[plr] >= self:stats().durability
+end
+
+-- As good as new, if they have one.
+function Shield:Mend(plr)
+	if not self:Has(plr) then return false end
+	local st = self:stats()
+	self.hp[plr] = st.durability
+	publish(plr, st.durability, st.durability)
 	return true
 end
 
