@@ -3,16 +3,16 @@
 -- of them down, an enemy who fired, a gun for sale on a wall. One sheet, each
 -- picture a piece of it.
 --
--- It is assets/hud/map_icons.png, drawn by tools/make_map_icons.py. Upload it
--- (Studio: View > Asset Manager > Bulk Import) and put its id in SHEET. LEFT AT
--- 0 NOTHING IS MISSED: plain shapes and letters stand in for them.
+-- It is assets/hud/map_icons.png, drawn by tools/make_map_icons.py; SHEET is
+-- its id as uploaded. Drawn again, upload it (Studio: View > Asset Manager >
+-- Bulk Import) and put the new one in. At 0 plain shapes and letters stand in.
 --
 -- Your own works as long as it is laid out the same way (PIECES), whatever has
 -- a front facing up.
 
 local MapIcons = {}
 
-MapIcons.SHEET = 0   -- map_icons.png   256 x 128
+MapIcons.SHEET = 73056486887396   -- map_icons.png   256 x 128
 
 -- x, y, width, height on the sheet, and how big it is on the map (px). All of
 -- it is greys: each takes the colour it is given (cl_minimap_color..., a

@@ -5,9 +5,9 @@
 --
 -- The sheets are assets/cards/cards_1.png to cards_3.png, drawn by
 -- tools/art/cards.py: fifteen cards on each, in CardSettings' order, and the
--- back after the last. Upload them (Studio: View > Asset Manager > Bulk
--- Import) and put their ids in SHEETS. LEFT AT 0 NOTHING IS MISSED: a plain
--- card in its rarity's colour stands in.
+-- back after the last. SHEETS has their ids as uploaded; drawn again, upload
+-- them (Studio: View > Asset Manager > Bulk Import) and put the new ones in.
+-- At 0 a plain card in its rarity's colour stands in.
 --
 --   CardImages.Make(parent, id, props)   a card (id nil: its back) in an
 --                                        ImageLabel; make it W by H, or any
@@ -24,7 +24,7 @@ Cards.Use(require(script.Parent:WaitForChild("CardSettings")))
 
 local CardImages = {}
 
-CardImages.SHEETS = { 0, 0, 0 }   -- cards_1.png, cards_2.png   1024 x 1024; cards_3.png   1024 x 341
+CardImages.SHEETS = { 113196643829113, 129988034085000, 89427535308728 }   -- cards_1.png, cards_2.png   1024 x 1024; cards_3.png   1024 x 341
 
 local W, H, ACROSS, DOWN = 204, 341, 5, 3
 CardImages.W, CardImages.H = W, H

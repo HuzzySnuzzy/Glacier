@@ -141,8 +141,8 @@ An Exotic for a mission of your own: a line in `CardSettings.missions`, and
 ## The pictures
 
 `assets/cards/cards_1.png`, `cards_2.png` and `cards_3.png`, fifteen to a
-sheet, the shared back after the last (`tools/art/cards.py` draws them). Upload
-them and put their ids in `CardImages.SHEETS`, in that order. Until then a
-plain card in its rarity's colour stands in. The two sounds,
-`assets/sounds/card_pull.ogg` and `card_burn.ogg`, go in `SoundKeys` the same
-way (`card_pull`, `card_burn`).
+sheet, the shared back after the last (`tools/art/cards.py` draws them), are
+uploaded, their ids in `CardImages.SHEETS` in that order. After drawing them
+again, upload them and put the new ids there; at 0 a plain card in its rarity's
+colour stands in. The two sounds, `assets/sounds/card_pull.ogg` and
+`card_burn.ogg`, are in `SoundKeys` (`card_pull`, `card_burn`).
