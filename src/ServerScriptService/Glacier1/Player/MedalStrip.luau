@@ -28,6 +28,7 @@ local LOOK = HudImages.Look
 local SIZE = 104           -- a medal, on a screen 1080 high
 local REACH = 430          -- how far off the middle it comes in and goes out
 local TOP = 10
+local SAY = Color3.fromRGB(232, 240, 248)
 local TIERS = {
 	Color3.fromRGB(196, 210, 224), Color3.fromRGB(242, 170, 118), Color3.fromRGB(226, 238, 250),
 	Color3.fromRGB(255, 206, 92), Color3.fromRGB(140, 220, 255), Color3.fromRGB(208, 166, 255),
@@ -65,7 +66,7 @@ local function card()
 	if c then return c end
 	c = {}
 	c.root = make("CanvasGroup", belt, {
-		Name = "Medal", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(340, SIZE + 52), BackgroundTransparency = 1, Visible = false,
+		Name = "Medal", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(340, SIZE + 54), BackgroundTransparency = 1, Visible = false,
 	})
 	c.picture = make("ImageLabel", c.root, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, SIZE / 2), Size = UDim2.fromOffset(SIZE, SIZE), BackgroundTransparency = 1,
@@ -81,9 +82,11 @@ local function card()
 	c.mark = make("TextLabel", c.disc, words)
 	c.mark.Size, c.mark.TextSize, c.mark.Text = UDim2.fromScale(1, 1), 36, ""
 	c.name = make("TextLabel", c.root, words)
-	c.name.Position, c.name.Size, c.name.TextSize = UDim2.fromOffset(0, SIZE - 2), UDim2.new(1, 0, 0, 28), 26
+	c.name.Size, c.name.TextSize = UDim2.new(1, 0, 0, 28), 26
+	c.say = make("TextLabel", c.root, words)
+	c.say.Position, c.say.Size, c.say.TextSize, c.say.TextColor3 = UDim2.fromOffset(0, SIZE + 17), UDim2.new(1, 0, 0, 19), 17, SAY
 	c.note = make("TextLabel", c.root, words)
-	c.note.Position, c.note.Size, c.note.TextSize, c.note.TextColor3 = UDim2.fromOffset(0, SIZE + 25), UDim2.new(1, 0, 0, 20), 17, LOOK.dim
+	c.note.Size, c.note.TextSize = UDim2.new(1, 0, 0, 20), 17
 	return c
 end
 
@@ -101,7 +104,13 @@ local function put(c, item)
 	end
 	c.mark.Text, c.mark.TextColor3, c.edge.Color = def.mark or "", colour, colour
 	c.name.TextColor3 = colour
-	c.note.Text = item.note or ""
+	-- What it is for, and the note (its XP). All of it stays above what a mode
+	-- says under it (Multiplayer's banner): with both, the lines sit closer.
+	local say = def.say
+	c.say.Text, c.note.Text = say or "", item.note or ""
+	c.name.Position = UDim2.fromOffset(0, say and SIZE - 8 or SIZE - 2)
+	c.note.Position = UDim2.fromOffset(0, say and SIZE + 34 or SIZE + 25)
+	c.note.TextColor3 = say and colour or LOOK.dim
 	c.root.Visible = true
 end
 

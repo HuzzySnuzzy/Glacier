@@ -25,7 +25,10 @@ for id in pairs(ids) do check(art:find("[%(, ]" .. id .. "="), id .. ": drawn") 
 check(Medals.Clean("nope") == nil and Medals.Clean(3) == nil and Medals.Clean({}) == nil and Medals.Clean({ name = "" }) == nil, "nothing else")
 local own = Medals.Clean({ name = "Goal", tier = 9, image = "rbxassetid://12", junk = true })
 check(own.name == "Goal" and own.tier == 6 and own.mark == "G" and own.image == "rbxassetid://12" and own.junk == nil, "a mode's own")
--- What a streak is, and pays.
+-- What a streak is, says and pays.
+for _, d in ipairs(Medals.List) do check((d.say ~= nil) == (d.family == "streak") and (d.say == nil or #d.say <= 26), d.id .. ": a few words under a streak") end
+check(Medals.Get("streak15").say == "15 kills without dying", "as many as it is")
+check(Medals.Clean({ name = "x", say = ("w"):rep(99) }).say == ("w"):rep(40) and Medals.Clean({ name = "x", say = 5 }).say == nil and Medals.Clean({ name = "x", say = "" }).say == nil, "a mode's own words")
 local pays = {}
 for _, d in ipairs(Medals.List) do if d.family == "streak" then table.insert(pays, d.chain .. "=" .. d.xp) else check(d.xp == nil, d.id .. ": pays nothing more") end end
 check(table.concat(pays, " ") == "5=250 10=500 15=750 20=1000 25=1000 30=1000 31=100", "streaks pay " .. table.concat(pays, " "))
@@ -105,6 +108,8 @@ check(run(quick + 0.1) == "headshot payback streak5", "several: quickly, one aft
 check(quick < 1.5, "quickly")
 run(Medals.LAST) check(#s.shown == 1 and s.shown[1].def.id == "streak5", "the last stays longer")
 run(1) check(s:Empty(), "then none")
+for _, id in ipairs({ "streak5", "headshot" }) do s:Add(def(id)) end
+check(run(Medals.IN + Medals.HOLD + Medals.READ - 0.05) == "streak5" and run(0.15) == "headshot", "one with words is there long enough to read") s:Clear()
 s:Add(def("headshot")) run(1)
 s:Add(def("headshot")) s:Add(def("headshot")) s:Add(def("double"))  s:Add(def("triple"))
 check(#s.waiting == 2, "the same again counts up; a triple takes the double's place")

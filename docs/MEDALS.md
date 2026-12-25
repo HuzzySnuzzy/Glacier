@@ -48,7 +48,8 @@ A medal's edge says how good it is: iron, copper, silver, gold, ice, black ice.
 
 - "One right after the other" is within 4 seconds (`Medals.SOON`); a long way is
   120 studs (`Medals.LONG`); next to no health is 20% (`Medals.LOW`).
-- A streak pays XP on top of the kill's own, and says how much under the medal.
+- A streak says what it is for under its name (`say` in `Medals.List`), and pays
+  XP on top of the kill's own: how much is under that.
   Half when the kill that made it was a bot's, as a bot is worth half; half in a
   custom game, as everything is. The bomb's blast in Search and Destroy counts
   towards none of these. The amounts are each medal's `xp` in `Medals.List`; what
@@ -81,11 +82,12 @@ A medal's edge says how good it is: iron, copper, silver, gold, ice, black ice.
 ```lua
 Glacier.Medal(plr, "captured", "Flag B")          -- one of these, words under it
 Glacier.Medal(plr, { name = "Goal", mark = "G",   -- your own
-	tier = 4, image = "rbxassetid://123" })
+	tier = 4, image = "rbxassetid://123", say = "From behind the line" })
 Glacier.On("Medal", function(plr, medal, note) end)
 ```
 
-`tier` is 1 (iron) to 6 (black ice); without `image` it is a disc with `mark` on it. A
+`tier` is 1 (iron) to 6 (black ice); without `image` it is a disc with `mark` on it; `say`
+is a few words under its name. A
 bot, or somebody who has left, gets none, and it says false.
 
 When they are won is in `GlacierModules/Medals` too, to use as it is:

@@ -9,7 +9,7 @@
 local MedalImages = {}
 
 MedalImages.SHEET = 113515398863757   -- medals.png    1020 x 1020
-MedalImages.SHEET2 = 0                -- medals2.png   1020 x 170
+MedalImages.SHEET2 = 124022209970530  -- medals2.png   1020 x 170
 
 -- "rbxassetid://..." for a sheet (1, 2), or nil while there is none.
 function MedalImages.Id(sheet)

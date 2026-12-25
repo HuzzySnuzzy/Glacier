@@ -21,7 +21,8 @@ local Medals = {}
 -- takes the place of a smaller still waiting its turn (not an `after` one:
 -- that is for each more, on top). `tier`: 1 iron, 2 copper, 3 silver, 4 gold,
 -- 5 ice, 6 black ice. `mark`: what stands in for its picture. `xp`: what it
--- pays besides, where a mode does (Multiplayer: docs/CAREER.md).
+-- pays besides, where a mode does (Multiplayer: docs/CAREER.md). `say`: a few
+-- words under its name as it goes by.
 -- (In the order they are on the sheets, 36 on each: tools/art/medals.py reads
 -- this, so a new one goes at the end.)
 Medals.List = {
@@ -38,10 +39,10 @@ Medals.List = {
 	{ id = "penta", name = "Penta Kill", family = "multi", tier = 4, chain = 5, mark = "5", what = "Five" },
 	{ id = "avalanche", name = "Avalanche", family = "multi", tier = 5, chain = 6, mark = "6+", what = "Six, and every one after that" },
 	-- without dying
-	{ id = "streak5", name = "Cold Streak", family = "streak", tier = 2, chain = 5, xp = 250, mark = "5", what = "Five kills without dying" },
-	{ id = "streak10", name = "Blizzard", family = "streak", tier = 3, chain = 10, xp = 500, mark = "10", what = "Ten" },
-	{ id = "streak15", name = "Whiteout", family = "streak", tier = 4, chain = 15, xp = 750, mark = "15", what = "Fifteen" },
-	{ id = "streak20", name = "Ice Age", family = "streak", tier = 5, chain = 20, xp = 1000, mark = "20", what = "Twenty" },
+	{ id = "streak5", name = "Cold Streak", family = "streak", tier = 2, chain = 5, xp = 250, say = "5 kills without dying", mark = "5", what = "Five kills without dying" },
+	{ id = "streak10", name = "Blizzard", family = "streak", tier = 3, chain = 10, xp = 500, say = "10 kills without dying", mark = "10", what = "Ten" },
+	{ id = "streak15", name = "Whiteout", family = "streak", tier = 4, chain = 15, xp = 750, say = "15 kills without dying", mark = "15", what = "Fifteen" },
+	{ id = "streak20", name = "Ice Age", family = "streak", tier = 5, chain = 20, xp = 1000, say = "20 kills without dying", mark = "20", what = "Twenty" },
 	-- turns of events
 	{ id = "first", name = "First Strike", family = "turn", tier = 3, mark = "1st", what = "The first kill of the match" },
 	{ id = "payback", name = "Payback", family = "turn", tier = 1, mark = "PB", what = "You got the one who got you" },
@@ -68,9 +69,9 @@ Medals.List = {
 	{ id = "exterminator", name = "Exterminator", family = "dead", tier = 4, mark = "EX", what = "100, 250, 500, 1000 kills in one game" },
 	{ id = "sharpshooter", name = "Sharpshooter", family = "dead", tier = 3, mark = "SS", what = "Ten kills in a row, all to the head" },
 	-- without dying, the far end of it (the second sheet)
-	{ id = "streak25", name = "Absolute Zero", family = "streak", tier = 5, chain = 25, xp = 1000, mark = "25", what = "Twenty-five" },
-	{ id = "streak30", name = "Nuclear Winter", family = "streak", tier = 6, chain = 30, xp = 1000, mark = "30", what = "Thirty" },
-	{ id = "streak31", name = "Endless Winter", family = "streak", tier = 6, chain = 31, after = true, xp = 100, mark = "30+", what = "Every kill after thirty" },
+	{ id = "streak25", name = "Absolute Zero", family = "streak", tier = 5, chain = 25, xp = 1000, say = "25 kills without dying", mark = "25", what = "Twenty-five" },
+	{ id = "streak30", name = "Nuclear Winter", family = "streak", tier = 6, chain = 30, xp = 1000, say = "30 kills without dying", mark = "30", what = "Thirty" },
+	{ id = "streak31", name = "Endless Winter", family = "streak", tier = 6, chain = 31, after = true, xp = 100, say = "Every kill after 30", mark = "30+", what = "Every kill after thirty" },
 }
 
 Medals.TIERS = 6
@@ -94,7 +95,8 @@ function Medals.Cell(def)
 end
 
 -- What a mode asks for, made safe to send: one of the above by its id, or its
--- own, { name = "Goal", mark = "G", tier = 3, image = "rbxassetid://..." }.
+-- own, { name = "Goal", mark = "G", tier = 3, image = "rbxassetid://...",
+-- say = "From behind the line" }.
 -- nil for neither.
 function Medals.Clean(what)
 	if type(what) == "string" then return byId[what] and what or nil end
@@ -104,6 +106,7 @@ function Medals.Clean(what)
 		name = what.name:sub(1, 40),
 		tier = math.max(1, math.min(tier, Medals.TIERS)),
 		mark = type(what.mark) == "string" and what.mark:sub(1, 3) or what.name:sub(1, 1):upper(),
+		say = type(what.say) == "string" and what.say ~= "" and what.say:sub(1, 40) or nil,
 		image = type(what.image) == "string" and what.image:match("^rbxassetid://%d+$") or nil,
 	}
 end
@@ -253,6 +256,7 @@ end
 -- goes out to the left as the next comes in. With more waiting it is quick;
 -- the last stands there longer.
 Medals.IN, Medals.HOLD, Medals.LAST, Medals.OUT = 0.24, 0.42, 1.9, 0.24
+Medals.READ = 0.35         -- more, for one with words to read, when others wait
 Medals.WAITING = 6         -- more than this and the least of them are let go
 
 local Strip = {}
@@ -311,7 +315,7 @@ function Strip:Step(dt)
 	local next_ = self.waiting[1]
 	if now and not now.leaving then
 		local stay = now.age - Medals.IN
-		if stay >= Medals.LAST or (next_ and stay >= Medals.HOLD) then now.leaving, now.left = true, now.age end
+		if stay >= Medals.LAST or (next_ and stay >= Medals.HOLD + (now.def.say and Medals.READ or 0)) then now.leaving, now.left = true, now.age end
 	end
 	if next_ and (not now or now.leaving) then
 		table.remove(self.waiting, 1)

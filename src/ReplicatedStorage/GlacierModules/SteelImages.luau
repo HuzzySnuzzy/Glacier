@@ -10,7 +10,7 @@
 
 local SteelImages = {}
 
-SteelImages.SHEET = 0   -- steel.png   1024 x 1024
+SteelImages.SHEET = 108072170182931   -- steel.png   1024 x 1024
 
 -- x, y, width, height on the sheet. `body`: the box and the ring; `wheel`: a counter's
 -- figures unrolled, 0 to 9 and 0 again; `blank`, `endless`: a wheel with nothing on it,
