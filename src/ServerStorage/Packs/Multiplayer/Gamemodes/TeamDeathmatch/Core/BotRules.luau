@@ -90,28 +90,28 @@ local HOW = {
 		swingRate = { 210, 320 }, switchSpread = { 0.9, 0.9 }, headshotChance = { 0.02, 0.07 }, damageScale = { 0.8, 0.8 },
 		burst = { { 2, 4 }, { 2, 6 } }, burstPause = { { 0.4, 1.1 }, { 0.4, 0.8 } }, pistolPace = { { 0.38, 0.75 }, { 0.3, 0.6 } },
 		strafe = { { 1.4, 3.2 }, { 0.7, 2 } }, hearing = { 18, 18 }, gunHearing = { 90, 90 }, knifeDamage = { 50, 50 },
-		turn = { 0.3, 0.8 }, nades = 0.6, rank = { 1, 6 }, prestige = 0.05,
+		turn = { 0.3, 0.8 }, nades = 0.6, rank = { 1, 6 }, prestige = { 0, 1 },
 	},
 	normal = {
 		reaction = { 0.62, 0.45 }, noticeTime = { 0.8, 0.6 }, spread = { 3.5, 2.6 }, trackLag = { 0.18, 0.13 },
 		swingRate = { 320, 440 }, switchSpread = { 0.75, 0.75 }, headshotChance = { 0.05, 0.09 }, damageScale = { 0.9, 0.9 },
 		burst = { { 3, 5 }, { 3, 7 } }, burstPause = { { 0.35, 0.85 }, { 0.3, 0.65 } }, pistolPace = { { 0.32, 0.6 }, { 0.26, 0.48 } },
 		strafe = { { 1, 2.6 }, { 0.6, 1.8 } }, hearing = { 20, 22 }, gunHearing = { 100, 100 }, knifeDamage = { 55, 55 },
-		turn = { 0.25, 0.6 }, nades = 0.7, rank = { 3, 9 }, prestige = 0.2,
+		turn = { 0.25, 0.6 }, nades = 0.7, rank = { 1, 11 }, prestige = { 2, 5 },
 	},
 	hard = {
 		reaction = { 0.42, 0.32 }, noticeTime = { 0.55, 0.42 }, spread = { 2.5, 1.8 }, trackLag = { 0.12, 0.09 },
 		swingRate = { 450, 600 }, switchSpread = { 0.6, 0.6 }, headshotChance = { 0.08, 0.13 }, damageScale = { 1, 1 },
 		burst = { { 3, 7 }, { 4, 9 } }, burstPause = { { 0.28, 0.6 }, { 0.22, 0.45 } }, pistolPace = { { 0.26, 0.46 }, { 0.21, 0.36 } },
 		strafe = { { 0.8, 2 }, { 0.5, 1.4 } }, hearing = { 24, 26 }, gunHearing = { 120, 120 }, knifeDamage = { 65, 65 },
-		turn = { 0.18, 0.4 }, nades = 0.8, rank = { 6, 11 }, prestige = 0.5,
+		turn = { 0.18, 0.4 }, nades = 0.8, rank = { 1, 11 }, prestige = { 5, 9 },
 	},
 	pro = {
 		reaction = { 0.27, 0.2 }, noticeTime = { 0.36, 0.26 }, spread = { 1.6, 1.1 }, trackLag = { 0.07, 0.05 },
 		swingRate = { 700, 900 }, switchSpread = { 0.4, 0.4 }, headshotChance = { 0.14, 0.2 }, damageScale = { 1, 1 },
 		burst = { { 5, 10 }, { 6, 13 } }, burstPause = { { 0.18, 0.38 }, { 0.14, 0.28 } }, pistolPace = { { 0.2, 0.32 }, { 0.17, 0.26 } },
 		strafe = { { 0.5, 1.3 }, { 0.35, 0.9 } }, hearing = { 28, 32 }, gunHearing = { 140, 140 }, knifeDamage = { 75, 75 },
-		turn = { 0.1, 0.25 }, nades = 0.9, rank = { 8, 11 }, prestige = 1,
+		turn = { 0.1, 0.25 }, nades = 0.9, rank = { 11, 11 }, prestige = { 10, 10 },
 	},
 }
 
@@ -189,11 +189,13 @@ function BotRules.Temper(level, random)
 	}
 end
 
--- How far along it is, by its level: a rank, and a prestige (0 for most).
+-- How far along it is, by its level, so that its emblem says how good it is: a
+-- rank and a prestige. An easy one is new here; a pro has the Red Star, the last
+-- rank of the last prestige.
 function BotRules.Career(level, random)
 	local how = HOW[level] or HOW.easy
-	local rank = math.min(math.floor(between(random, how.rank[1], how.rank[2] + 1)), how.rank[2])
-	return rank, random() < how.prestige and math.floor(random() ^ 2 * 6) + 1 or 0
+	local function whole(pair) return math.min(math.floor(between(random, pair[1], pair[2] + 1)), pair[2]) end
+	return whole(how.rank), whole(how.prestige)
 end
 
 --=====================================================================

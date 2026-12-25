@@ -262,7 +262,10 @@ function Crew:Grade()
 			if who.level ~= level then
 				who.level = level
 				who.skill, who.temper = BotRules.Skill(level, random), BotRules.Temper(level, random)
-				if not who.rank then who.rank, who.prestige = BotRules.Career(level, random) end
+				-- Its emblem is its level's: another level, another emblem (on its
+				-- body from its next life on).
+				who.rank, who.prestige = BotRules.Career(level, random)
+				bot.attrs.Rank, bot.attrs.Prestige = who.rank, who.prestige
 				bot:Row()
 			end
 		end

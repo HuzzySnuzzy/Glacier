@@ -53,7 +53,7 @@ end
 -- no better than the worst of the next.
 local LESS = { "reaction", "noticeTime", "spread", "trackLag", "switchSpread" }
 local MORE = { "swingRate", "headshotChance", "damageScale", "hearing", "gunHearing", "knifeDamage" }
-local lo, hi = {}, {}
+local lo, hi, worn = {}, {}, {}
 for _, level in ipairs(R.LEVELS) do
 	lo[level], hi[level] = {}, {}
 	for _ = 1, 300 do
@@ -68,9 +68,15 @@ for _, level in ipairs(R.LEVELS) do
 		end
 		local rank, prestige = R.Career(level, random)
 		check(rank >= 1 and rank <= 11 and rank % 1 == 0 and prestige >= 0 and prestige <= 10 and prestige % 1 == 0, "a rank there is")
-		if level == "pro" then check(prestige >= 1 and rank >= 8, "a pro has been round before") end
+		local least, most = unpack(({ easy = { 0, 1 }, normal = { 2, 5 }, hard = { 5, 9 }, pro = { 10, 10 } })[level])
+		check(prestige >= least and prestige <= most, level .. "'s prestige: " .. prestige)
+		worn[level] = worn[level] or {}
+		worn[level][prestige] = true
+		if level == "easy" then check(rank <= 6, "an easy one is new here") end
+		if level == "pro" then check(rank == 11, "a pro has the Red Star") end
 	end
 end
+check(worn.easy[0] and worn.easy[1] and worn.normal[2] and worn.normal[5] and worn.hard[5] and worn.hard[9], "every prestige of a level is seen")
 check(hi.easy.spread <= 5.5 and lo.easy.reaction > 0.5 and hi.easy.headshotChance <= 0.08 and hi.easy.damageScale < 1, "easy is easy")
 check(lo.pro.reaction > 0.15 and lo.pro.spread > 0.9 and hi.pro.headshotChance <= 0.2 and hi.pro.damageScale == 1, "a pro is a person, not a machine")
 for i = 2, 4 do

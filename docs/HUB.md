@@ -367,6 +367,10 @@ five seconds.
   | hard | 0.3 to 0.45 s | 1.8 to 2.5° | 8 to 13% | all of it | 1.5 / 2.4 s |
   | pro | 0.2 to 0.3 s | 1.1 to 1.6° | 14 to 20% | all of it | 0.9 / 1.2 s |
 
+  **Their emblem says which.** Easy ones are new: prestige 0 or 1, of the
+  lower ranks. Normal ones are prestige 2 to 5, hard ones 5 to 9, of any rank,
+  and a pro has the **Red Star**, the last rank of prestige 10.
+
   (The last column: worked out for a rifle, from coming into view, on someone
   with no armour running across.) Better ones also trail a moving target
   less, fire longer bursts, turn on whoever shoots them in the back sooner,
