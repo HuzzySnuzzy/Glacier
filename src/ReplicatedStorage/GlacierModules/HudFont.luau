@@ -27,7 +27,7 @@
 
 local HudFont = {}
 
-HudFont.SHEET = 0   -- hudfont.png   1024 x 1024
+HudFont.SHEET = 111496996703914   -- hudfont.png   1024 x 1024
 
 -- Where each letter is on it, and how wide (x, y, wide); `line` high, its capitals
 -- `cap` of that, `pad` clear round them.
