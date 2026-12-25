@@ -9,6 +9,7 @@
 --   when dead     who got you, and how long until you are back; RESPAWN, on
 --                 Space, a click, Cross / A or a tap, once you may
 --   the world     where the objectives are (Markers)
+--   bottom right  the ammo and the d-pad, a hologram (Pad)
 --
 -- On the menu: CHANGE TEAM, while there are teams.
 --
@@ -28,6 +29,7 @@ local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Emblems   = require(Modules:WaitForChild("Emblems"))
 local Markers   = require(script.Parent:WaitForChild("Markers"))
+local Pad       = require(script.Parent:WaitForChild("Pad"))
 
 local LOOK = HudImages.Look
 local OURS = Color3.fromRGB(150, 208, 255)
@@ -99,6 +101,7 @@ function Client.Start(ctx)
 	})
 	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	local world = Markers.New(plr:WaitForChild("PlayerGui"), Client, G)
+	local pad = Pad.New(gui, G)
 
 	local function get(name)
 		return state and state:GetAttribute(name)
@@ -541,6 +544,7 @@ function Client.Start(ctx)
 			for _, row in ipairs(feedRows) do row:Destroy() end
 			table.clear(feedRows)
 			table.clear(queue)
+			pad.Paint(nil)
 		end
 		task.spawn(menu)
 	end
@@ -557,6 +561,7 @@ function Client.Start(ctx)
 		if on and acc >= 0.1 then
 			acc = 0
 			draw()
+			pad.Paint(state)
 		end
 	end)
 	-- For drawing it without a match (tools).

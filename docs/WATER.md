@@ -34,14 +34,16 @@ middle and your eyes:
 
 ## Wet
 
-What goes into the water comes out wet, on every screen (`Player/Wetness`,
-as the rain does it): darker, shinier and covered in beads of water, at once.
+What goes into the water comes out wet (`Player/Wetness`, as the rain does it):
+darker, shinier and covered in beads of water, at once. You see it on your own
+arms and gun (your body, in third person), and on everyone else with
+`cl_weather_bodies 1` (Options, World: Everyone wet and frozen).
 Only what went in: wading past the shins wets the legs, swimming everything
 under the surface, a dive all of you. Players, NPCs, corpses, their guns; your
 own arms and gun from waist-deep on. Out of it, water streams off for a few
 seconds, then drips, and each part dries over half a minute from when it left
 the water -- sooner somewhere hot; in the cold it freezes on. The options'
-**Wet bodies and guns** (`cl_weather_wet`, 0-2) is how much; 0 turns it off.
+**Wet arms and gun** (`cl_weather_wet`, 0-2) is how much; 0 turns it off.
 The beads are the rain's picture (`beads` in `GlacierModules/RainImages`).
 
 ## Swimming

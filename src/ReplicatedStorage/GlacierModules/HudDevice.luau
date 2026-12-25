@@ -12,8 +12,11 @@
 -- card standing in it. It hangs in front of you as the rest of the HUD does
 -- (HudMotion), its parts at depths of their own.
 --
+-- Or, with look = "holo", THE HOLOGRAM (GlacierModules/HudHolo): the same calls on a
+-- thing made of thin light, for what is not frozen over; Multiplayer has that one.
+--
 --   local d = G.HudDevice({ gui = screenGui, pouch = true })     nil without its pictures
---                                                                (DialImages)
+--                                                                (DialImages, HoloImages)
 --   d.On(true)                      up, for as long as the engine's HUD is; false: away
 --   d.Plate("right", {              up, right, down or left; nil: nothing on it
 --       icon = "mine",              card, mine, shield, case; one of HudImages' pieces
@@ -26,6 +29,7 @@
 --   d.Card({ image, offset, size,   a card in the pouch; nil: none
 --       name, colour, id })         (id: another one slides in)
 --   d.Flare(0.5)                    the ball, for a moment
+--   d.Middle, d.Jolt                the hologram's (HudHolo); nothing on this one
 --   d.Layout()                      again (how big: cl_hud_device_size), after the screen or the device changed
 --   d.Room                          { side, up }: px from the right edge, and from the
 --                                   bottom (on a touch screen from the top), that are
@@ -79,7 +83,27 @@ local function at(name)
 	return (a[1] + a[3] / 2) * K, (a[2] + a[4] / 2) * K, a[3] * K, a[4] * K
 end
 
+-- What to say about what is in your hands (AmmoHud's `held`): { gun = it has a
+-- magazine, mag, reserve and name to write, hot = low, dry = nothing left }.
+local function whole(n)
+	if n == nil then return "" end
+	if n == math.huge then return "\u{221E}" end
+	return tostring(math.floor(n))
+end
+function HudDevice.Read(held, low)
+	local stats = held and held.stats
+	local known = type(stats) == "table"
+	local gun = held ~= nil and not held.stack and held.mag ~= nil and known and type(stats.magSize) == "number" and stats.magSize ~= math.huge
+	return {
+		gun = gun, hot = gun and low == true, dry = gun and held.reserve == 0,
+		mag = held and held.stack and tostring(held.stack) or (gun and whole(held.mag) or ""),
+		reserve = gun and whole(held.reserve) or "",
+		name = known and type(stats.name) == "string" and stats.name ~= "" and stats.name or tostring(held and held.class or ""),
+	}
+end
+
 function HudDevice.New(G, o)
+	if o.look == "holo" then return require(Modules:WaitForChild("HudHolo")).New(G, o) end
 	if not DialImages.Has() then return nil end
 	local self = { on = false, Moved = nil, ICE = HudDevice.ICE, WARN = HudDevice.WARN, BAD = HudDevice.BAD }
 	local MIDDLE = Vector2.new(0.5, 0.5)
@@ -225,12 +249,6 @@ function HudDevice.New(G, o)
 	local nx, ny, nw = at("window_name")
 	local name = words("Name", nx, ny, nw - 10, 16, 13)
 
-	local function whole(n)
-		if n == nil then return "" end
-		if n == math.huge then return "\u{221E}" end
-		return tostring(math.floor(n))
-	end
-
 	local flare = 0            -- how much brighter the ball is, for a moment
 	function self.Flare(much) flare = math.min(math.max(flare, 0) + much, 1.2) end
 
@@ -238,23 +256,19 @@ function HudDevice.New(G, o)
 	local seen, loaded, holding = -1, nil, nil
 	local function ammo(now, held, lethal, low, tactical)
 		seen = now
-		local stats = held and held.stats
-		local gun = held and not held.stack and held.mag ~= nil and type(stats) == "table" and type(stats.magSize) == "number" and stats.magSize ~= math.huge
-		mag.Set(held and held.stack and tostring(held.stack) or (gun and whole(held.mag) or ""))
-		reserve.Set(gun and whole(held.reserve) or "")
-		local hot = gun and low == true
-		mag.Colour(hot and HOT[1] or ICE[1], hot and HOT[2] or ICE[2])
-		local dry = gun and held.reserve == 0
-		reserve.Colour(dry and HOT[1] or ICE[1], dry and HOT[2] or ICE[2])
+		local r = HudDevice.Read(held, low)
+		mag.Set(r.mag)
+		reserve.Set(r.reserve)
+		mag.Colour(r.hot and HOT[1] or ICE[1], r.hot and HOT[2] or ICE[2])
+		reserve.Colour(r.dry and HOT[1] or ICE[1], r.dry and HOT[2] or ICE[2])
 		mag.Fade(held and held.reloading and math.floor((0.35 + 0.3 * math.sin(now * 9)) * 20) / 20 or 0)
 		carry(1, lethal)
 		carry(2, tactical)
 		-- (A shot: the ball feels it.)
 		local class = held and held.class
-		if gun and class == holding and loaded and held.mag < loaded then self.Flare(0.22) end
-		loaded, holding = gun and held.mag or nil, class
-		local called = type(stats) == "table" and type(stats.name) == "string" and stats.name ~= "" and stats.name or tostring(class or "")
-		if string.upper(called) ~= string.upper(name.text) then name.Write(called) end
+		if r.gun and class == holding and loaded and held.mag < loaded then self.Flare(0.22) end
+		loaded, holding = r.gun and held.mag or nil, class
+		if string.upper(r.name) ~= string.upper(name.text) then name.Write(r.name) end
 	end
 	-- (`names`: the gun's name is on it, the engine says only what goes with that.)
 	local face = { draw = ammo, names = true }
@@ -331,6 +345,9 @@ function HudDevice.New(G, o)
 		label()
 		clock()
 	end
+
+	function self.Middle() end
+	function self.Jolt() end
 
 	function self.Card(what)
 		if not pouch then return end

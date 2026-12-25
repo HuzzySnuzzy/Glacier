@@ -834,8 +834,9 @@ function Glacier.HudMount(gui, x, y)
 end
 
 -- THE DEVICE (client): ammo, d-pad, a ball of energy and a card pouch in one, in the
--- corner; what is on it is the mode's (GlacierModules/HudDevice says how). nil while
--- its pictures have no ids (GlacierModules/DialImages).
+-- corner; what is on it is the mode's (GlacierModules/HudDevice says how). Frozen over,
+-- or with look = "holo" a hologram (GlacierModules/HudHolo). nil while its pictures
+-- have no ids (GlacierModules/DialImages, HoloImages).
 function Glacier.HudDevice(options)
 	if not IS_CLIENT then error("[Glacier] HudDevice is client-only.", 2) end
 	if type(options) ~= "table" or typeof(options.gui) ~= "Instance" then error("[Glacier] HudDevice needs { gui = a ScreenGui }.", 2) end

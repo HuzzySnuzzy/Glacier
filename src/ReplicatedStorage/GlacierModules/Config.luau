@@ -958,7 +958,7 @@ Define("sv_names_range", 300, FCVAR.REPLICATED)  -- studs: past this, not under 
 -- over your head.
 Define("cl_minimap", true, FCVAR.CLIENT)
 Define("cl_minimap_rotate", true, FCVAR.CLIENT)  -- turns with your view; 0: north stays up
-Define("cl_hud_device_size", 1, FCVAR.CLIENT)        -- how big the device in the corner is (HudDevice: Zombies' ammo and d-pad), 0.6..1.6
+Define("cl_hud_device_size", 1, FCVAR.CLIENT)        -- how big the device in the corner is (HudDevice, HudHolo: ammo and d-pad in Zombies and Multiplayer), 0.6..1.6
 Define("cl_minimap_size", 200, FCVAR.CLIENT)     -- px across, 100..400 (a phone: 0.6 of it)
 Define("cl_minimap_range", 140, FCVAR.CLIENT)    -- studs across it, 40..600
 Define("cl_minimap_smooth", 0.1, FCVAR.CLIENT)   -- seconds it turns behind your view, 0..0.5 (0: with it)
@@ -1018,8 +1018,9 @@ Define("cl_holster_anims", true, FCVAR.CLIENT)      -- a body's gun swapped: sto
 Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)
 Define("cl_weather_rain", 1, FCVAR.CLIENT)          -- how thick rain and snow fall on your screen, 0..2 (Player/Rain; 0 none, its sound stays)
 Define("cl_weather_lens", 1, FCVAR.CLIENT)          -- rain running down your lens, 0..2 (0 none)
-Define("cl_weather_wet", 1, FCVAR.CLIENT)           -- how wet bodies and guns look out in the rain and out of water, 0..2 (Player/Wetness)
-Define("cl_weather_frost", 1, FCVAR.CLIENT)         -- how far bodies, guns and the edges of your view freeze over in the cold, 0..2 (Player/Wetness, Player/FrostEdge)
+Define("cl_weather_wet", 1, FCVAR.CLIENT)           -- how wet your arms and gun look out in the rain and out of water, 0..2 (Player/Wetness)
+Define("cl_weather_frost", 1, FCVAR.CLIENT)         -- how far your arms, gun and the edges of your view freeze over in the cold, 0..2 (Player/Wetness, Player/FrostEdge)
+Define("cl_weather_bodies", false, FCVAR.CLIENT)   -- wet and frozen: everyone, not only your own arms and gun (Player/Wetness)
 Define("cl_weather_heat", 1, FCVAR.CLIENT)          -- how warm the light and the air of a hot region look, 0..2 (Player/Heat; 0 none)
 Define("cl_weather_wind", 1, FCVAR.CLIENT)          -- how much of the wind there is on your screen: grass, clouds, smoke, dust, slanting rain, 0..2 (Player/Wind; 0 still air)
 Define("r_rainlens_clear", 0.9, FCVAR.CLIENT)       -- how clear its glass drops are, 0..0.99

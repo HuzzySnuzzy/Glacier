@@ -702,21 +702,25 @@ none with Roblox's Reduce Motion. A pack's HUD can hang there too:
 `Glacier.HudMount`.
 
 **The device** (`GlacierModules/HudDevice`): ammo and d-pad in one, a ball of
-energy in the middle and a pouch for a card on top. Zombies uses it
-([docs/ZOMBIES.md](docs/ZOMBIES.md), The d-pad), and any mode can put one up
-with its own things on it: `Glacier.HudDevice`
-([docs/PACKS.md](docs/PACKS.md)). How big is `SIZE` at the top of the module,
+energy in the middle and a pouch for a card on top, frozen over. Zombies uses it
+([docs/ZOMBIES.md](docs/ZOMBIES.md), The d-pad). **The hologram**
+(`GlacierModules/HudHolo`) is the other look of it, thin light and no ice:
+Multiplayer's ([docs/HUB.md](docs/HUB.md), On the screen). Any mode can put up
+either with its own things on it: `Glacier.HudDevice`
+([docs/PACKS.md](docs/PACKS.md)). How big is `SIZE` at the top of each module,
 times each player's Settings > HUD > Ammo device size (`cl_hud_device_size`, 0.6
-to 1.6). Three pictures to upload:
+to 1.6). Four pictures to upload:
 
 | Picture | Drawn by | Its id goes in |
 | --- | --- | --- |
 | `assets/hud/dial.png` | `tools/art/dial.py` | `GlacierModules/DialImages`, `SHEET` |
 | `assets/hud/core.png` | `tools/art/core.py` | `GlacierModules/DialImages`, `CORE` |
 | `assets/hud/hudfont.png` | `tools/art/hudfont.py` | `GlacierModules/HudFont`, `SHEET` |
+| `assets/hud/holo.png` | `tools/art/holo.py` | `GlacierModules/HoloImages`, `SHEET` |
 
-Without the first two the ammo above stays (and Zombies draws a plain cross);
-without the third the lettering is the HUD's plain face.
+Without the first two the ammo above stays in Zombies (which draws a plain cross
+beside it); without `holo.png` it stays in Multiplayer. Without `hudfont.png` the
+lettering is the HUD's plain face.
 
 **Lethal and tactical.** A grenade is lethal unless its module says
 `throwable = { tactical = true, ... }`; the device has a pocket for each.
@@ -1195,7 +1199,7 @@ Tag a part `Water` (or use Terrain water) and it is swimmable, Source-style:
 you swim where you look, Space rises, Ctrl sinks, idle you drift down, and
 Space + W at an edge hops you out. Waist-deep water takes a fall; with your
 head under, the view goes blue and muffled and guns will not fire. What was in
-it comes out dripping, beads of water over bodies, arms and guns. NPCs
+it comes out dripping, beads of water over your arms and gun. NPCs
 swim too: afloat with their heads out, at swim pace, climbing out at the
 banks (a kind with `swims = false` keeps out). See
 [docs/WATER.md](docs/WATER.md).

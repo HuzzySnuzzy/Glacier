@@ -113,7 +113,7 @@ rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0,
 
 local clock, rain, dry, cold, heat = 0, 0, false, 0, 0
 os.clock = function() return clock end
-local Config, State = { cl_weather_wet = 1 }, {}
+local Config, State = { cl_weather_wet = 1, cl_weather_bodies = true }, {}
 -- [body] = its ragdoll's record, [ragdoll] = its body (Player/Ragdoll).
 local fallen, stoodFor = {}, {}
 buffer = { copy = function(to, _, from) to[1], to[2] = from[1], from[2] end }
@@ -727,6 +727,67 @@ do
 	ids.frost, cold = nil, 1
 	run(20)
 	check(chest.Color.B > 0.5 and count(part, "GlacierWet") == 0, "no picture: pale all the same")
+end
+
+-- ONLY YOU (cl_weather_bodies off, as it is unless switched on) ----------------
+do
+	ids.frost = "rbxassetid://55"
+	local q, _, chest = fresh(true)
+	local plain = look(q)
+	cold, rain, dry = 0, 1.6, false
+	run(12)
+	check(look(q) ~= plain and count(q, "GlacierWet") > 0, "everyone's, with cl_weather_bodies")
+	Config.cl_weather_bodies = false
+	run(0.5)
+	check(look(q) == plain, "off: everyone else dry at once")
+	local arms = make("Model", "Viewmodel", world)
+	local arm = make("Part", "Right Arm", arms)
+	local mine = make("Part", "Handle", make("Model", "LocalWeapon", arms))
+	State.viewmodel, State.isThirdPerson, State.playerPuppet = arms, false, nil
+	local me = body(vec(3, 5, 0))
+	local bare = look(me)
+	State.playerPuppet = me
+	run(12)
+	check(count(mine, "GlacierWet") > 0 and mine.Reflectance > 0.15, "your gun is wet")
+	check(look(q) == plain and look(me) == bare, "nobody's body is, nor your own that you do not see")
+	cold = 1
+	run(20)
+	check(Wet.MyFrost() == 1, "your view freezes by your arms")
+	check(look(q) == plain, "nobody else freezes")
+	-- Third person: your body, as wet and as frozen as your arms were.
+	cold, rain, State.isThirdPerson = 0, 0, true
+	run(0.4)
+	check(look(me) ~= bare and Wet.MyFrost() > 0.8, "in third person your body has it")
+	check(count(arms, "GlacierWet") == 0, "and the arms nothing on them")
+	State.isThirdPerson = false
+	run(0.4)
+	check(look(me) == bare and mine.Reflectance > 0.05 and Wet.MyFrost() > 0.8, "and back")
+	-- Killed in third person: what is left of you dries, though nobody else's is wet.
+	State.isThirdPerson, rain = true, 1.6
+	run(12)
+	local left = me:Clone()
+	left.Name, left.Parent = "Puppet_Ragdoll", corpses
+	stoodFor[left], fallen[me] = me, { limp = false }
+	State.viewmodel, State.playerPuppet = nil, nil
+	run(1)
+	check(look(left) ~= bare, "your corpse lies there wet")
+	rain = 0
+	run(60)
+	check(look(left) == bare and look(q) == plain, "and dries")
+	-- One out of the water: your arms, then your body.
+	fallen[me], stoodFor[left] = nil, nil
+	left:Destroy()
+	State.viewmodel, State.playerPuppet, State.isThirdPerson, State.waterLevel = arms, me, false, 2
+	pool = 100
+	run(2)
+	check(mine.Reflectance > 0.15 and look(q) == plain, "out of water it is your arms alone")
+	pool, State.waterLevel, State.isThirdPerson = -50, 0, true
+	run(1)
+	check(look(me) ~= bare, "and your body, once you see that")
+	run(60)
+	check(look(me) == bare, "which dries")
+	pool, State.waterLevel, State.isThirdPerson, State.viewmodel, State.playerPuppet = nil, 0, false, nil, nil
+	Config.cl_weather_bodies = true
 end
 
 -- Its crystals grow from where the picture has them start.

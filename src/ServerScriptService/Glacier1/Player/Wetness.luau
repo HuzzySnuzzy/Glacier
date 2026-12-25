@@ -1,9 +1,13 @@
 -- ModuleScript: Wetness
 -- Parent: Player
 --
--- BODIES AND GUNS GET WET in the rain, on this screen: players, NPCs, your
--- own arms and gun. Out under the open sky one soaks through in a few
--- seconds; under a roof it drips, and dries over half a minute.
+-- BODIES AND GUNS GET WET in the rain, on this screen. Out under the open sky
+-- one soaks through in a few seconds; under a roof it drips, and dries over
+-- half a minute.
+--
+-- WHOSE. Your own arms and gun, and nobody else's (in third person your body,
+-- which is as wet as they were). With cl_weather_bodies everyone's: players,
+-- NPCs, corpses. All below is for whoever it is.
 --
 --   DARKER AND SHINIER: clothes, skin and gear darken; everything takes a
 --   sheen (Reflectance). A gun keeps its colour (it glows when hot, a camo
@@ -44,6 +48,7 @@
 -- it leaves behind is nobody's business.
 --
 -- cl_weather_wet, cl_weather_frost: how wet, how frozen it looks, 0..2 (0 none).
+-- cl_weather_bodies: on everyone, not on you alone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -929,8 +934,17 @@ end
 -- EVERYONE
 --=====================================================================
 
--- { { model, at, mine, corpse } }: your arms and gun, every body near, nearest
--- first. Not one that lies dead and hidden: its ragdoll is there for it.
+local everybody = false    -- cl_weather_bodies, as the last round had it
+local you = nil            -- { puppet, wet, ice, water }: how you were last seen to be
+
+local function marked(model)
+	return model:GetAttribute(MARK) or model:GetAttribute(MARK .. "Frost") or model:GetAttribute(DIP)
+end
+
+-- { { model, at, mine, own, corpse } }: your arms and gun (mine), every body
+-- near (own: yours), nearest first. Not one that lies dead and hidden: its
+-- ragdoll is there for it. Not `everybody`: of the bodies only yours, in third
+-- person, and what is left of it.
 local function everyone(cam)
 	local eye, list = cam.CFrame.Position, {}
 	local vm = State.viewmodel
@@ -944,17 +958,26 @@ local function everyone(cam)
 		local at = puppet:FindFirstChild("Head") or puppet.PrimaryPart
 		if not (at and at:IsA("BasePart")) then return end
 		local d = (at.Position - eye).Magnitude
-		if d < NEAR then table.insert(list, { model = puppet, at = at.Position, d = d, corpse = corpse }) end
+		if d < NEAR then
+			table.insert(list, { model = puppet, at = at.Position, d = d, corpse = corpse, own = puppet == State.playerPuppet })
+		end
 	end
-	for _, p in ipairs(Players:GetPlayers()) do
-		local body = Workspace:FindFirstChild(p.UserId .. "RawBody")
-		add(body and body:FindFirstChild("Puppet"))
+	if everybody then
+		for _, p in ipairs(Players:GetPlayers()) do
+			local body = Workspace:FindFirstChild(p.UserId .. "RawBody")
+			add(body and body:FindFirstChild("Puppet"))
+		end
+		local npcs = Workspace:FindFirstChild("NPCs")
+		if npcs then
+			for _, body in ipairs(npcs:GetChildren()) do add(body:FindFirstChild("Puppet")) end
+		end
+	elseif State.isThirdPerson then
+		add(State.playerPuppet)
 	end
-	local npcs = Workspace:FindFirstChild("NPCs")
-	if npcs then
-		for _, body in ipairs(npcs:GetChildren()) do add(body:FindFirstChild("Puppet")) end
+	for _, corpse in ipairs(Ragdoll.Folder():GetChildren()) do
+		-- (A copy of a wet one is wet: it has to dry.)
+		if everybody or bodies[corpse] or marked(corpse) then add(corpse, true) end
 	end
-	for _, corpse in ipairs(Ragdoll.Folder():GetChildren()) do add(corpse, true) end
 	table.sort(list, function(a, b) return a.d < b.d end)
 	return list
 end
@@ -1020,6 +1043,16 @@ local function begin(dt, frames, wetness, frostiness, cold, places, water)
 		if asked[WET] ~= "none" then asked[WET] = nil end
 		for _, rec in pairs(bodies) do beadsOff(rec) end
 	end
+	local all = Config.cl_weather_bodies == true
+	if everybody and not all then      -- switched off: everyone else dry
+		for model, rec in pairs(bodies) do
+			if not rec.mine and model ~= State.playerPuppet then
+				if model.Parent then dryOff(model, rec) end
+				bodies[model] = nil
+			end
+		end
+	end
+	everybody = all
 	local r = { all = everyone(cam), nth = 1, dt = dt, beaded = 0, seen = {}, turns = SHINE_TURNS, newly = false,
 		wetness = wetness, frostiness = frostiness, cold = cold, places = places, water = water, eye = cam.CFrame.Position }
 	r.last = math.min(#r.all, MOST)
@@ -1062,16 +1095,20 @@ local function see(r, who)
 		rec = handOver(model)
 		bodies[model] = rec
 	end
-	local was = not rec and (model:GetAttribute(MARK) or model:GetAttribute(MARK .. "Frost") or model:GetAttribute(DIP))
-	if not rec and (amount > 0 or frost > 0 or was or top) then
+	local was = not rec and marked(model)
+	-- Your arms and your body are one as far as the weather goes.
+	local yours = who.mine or who.own
+	local other = not rec and yours and you and you.puppet == State.playerPuppet and you or nil
+	if not rec and (amount > 0 or frost > 0 or was or top or other) then
 		rec = { wet = tonumber(model:GetAttribute(MARK)) or 0, ice = tonumber(model:GetAttribute(MARK .. "Frost")) or 0,
 			items = {}, mine = who.mine, dips = {}, off = {}, copied = was and true or nil }
-		-- Your arms and your body are one as far as the weather goes.
-		local other = who.mine and State.playerPuppet and bodies[State.playerPuppet]
 		if other then
 			rec.wet, rec.ice = other.wet, other.ice
-			local arm = other.dips[firstOf(State.playerPuppet, "Right Arm", "RightLowerArm") or false]
-			if arm then rec.all = { at = arm.at, shown = 0, seldom = 0 } end
+			if other.water > 0 and who.mine then
+				rec.all = { at = other.water, shown = 0, seldom = 0 }
+			elseif other.water > 0 then
+				rec.water = other.water
+			end
 		end
 		if was then clean(model) else rec.seldom = BARE end
 		bodies[model] = rec
@@ -1084,16 +1121,27 @@ local function see(r, who)
 	if rec.wet <= 0 and rec.ice <= 0 and amount <= 0 and frost <= 0 and not top and not dipped(rec) and not rec.copied then
 		dryOff(model, rec)
 		bodies[model] = nil
+		if yours then you = nil end
 		return
 	end
 	-- (Nothing is put on a corpse once it lies there.)
 	if not rec.lookAt or (not who.corpse and os.clock() - rec.lookAt > RELOOK) or gun ~= rec.gun then
 		lookOver(model, rec)
 		r.busy = true
+		if rec.water then      -- your body, as your arms were out of the water
+			for inst, item in pairs(rec.items) do
+				if item.kind == "part" and not rec.dips[inst] then rec.dips[inst] = { at = rec.water, shown = 0, seldom = 0 } end
+			end
+			rec.water = nil
+		end
 	end
 	-- (In the cold it freezes on, as the rain on it does.)
 	local moved, took = dip(rec, dt, top, frost > 0 and FREEZE or DRY * (1 + BAKED * Temperature.Heat(warmth)), r.turns > 0)
 	if took then r.turns = r.turns - 1 end
+	if yours then
+		local arm = rec.all or rec.dips[firstOf(model, "Right Arm", "RightLowerArm") or false]
+		you = { puppet = State.playerPuppet, wet = rec.wet, ice = rec.ice, water = arm and arm.at or 0 }
+	end
 	-- In steps too small to see, so most steps set nothing.
 	local look = { wet = math.floor(rec.wet * wetness * 25 + 0.5) / 25, ice = math.floor(rec.ice * frostiness * 25 + 0.5) / 25 }
 	-- The sheen in bigger ones, a few bodies at a time.
@@ -1139,8 +1187,10 @@ local function finish(r)
 			if rec.round then dropShell(rec.round) end
 			bodies[model] = nil
 		elseif not r.seen[model] then
-			-- Nothing off it, and dry once the weather is over.
-			if Rain.Amount() <= 0 and r.cold <= 0 and not r.places then
+			-- Nothing off it, and dry once the weather is over; at once what is
+			-- not looked at while it is only you (your arms in third person, your
+			-- body in first: `you` has how wet they are).
+			if (Rain.Amount() <= 0 and r.cold <= 0 and not r.places) or not (everybody or Ragdoll.Original(model)) then
 				dryOff(model, rec)
 				bodies[model] = nil
 			elseif not rec.quiet then

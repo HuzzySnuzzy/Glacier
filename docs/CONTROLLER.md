@@ -20,7 +20,7 @@ just picking the other one up.
 | LB | hotbar wheel (hold, right stick picks) | |
 | L3 | sprint (click; lasts until you stop) | |
 | R3 | quick melee (`+melee`) | |
-| D-pad up / down / right | scores / drop / third person; left is free (Zombies has its own, below) | |
+| D-pad up / down / right | scores / drop / third person; left is free (Multiplayer: your classes; Zombies has its own, below) | |
 | View (Back) | menu | |
 
 **X does two things.** A tap reloads; held on something you can use (a

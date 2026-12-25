@@ -881,8 +881,9 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   instead, placed as it would be in the gui. `x`, `y`: where on the screen the
   panel is, -1 left or top to 1 right or bottom. `HudMotion.Layer(frame, 0.3)`
   makes a part of a panel stand off it.
-- **`Glacier.HudDevice(options)`** (client): the device Zombies has in the
-  corner, with your mode's things on it. Below.
+- **`Glacier.HudDevice(options)`** (client): the device in the corner, frozen
+  over as Zombies has it or a hologram as Multiplayer has it (`look = "holo"`),
+  with your mode's things on it. Below.
 - **`Glacier.HudFont.New(parent, options)`** (client): a word in the HUD's own
   crystal lettering (`GlacierModules/HudFont` has the options; `Set`, `Write`,
   `Colour`, `Fade`).
@@ -949,8 +950,31 @@ end
   `Moved` is called when that changes. `Layout()` sets it out again; `Destroy()`
   takes it down.
 - What the d-pad does in your mode is `Glacier.Input.Overlay` (Zombies' `Pad`).
-- Multiplayer does not have one up. To try it there, the same lines go in
-  `Systems/Multiplayer/Client`.
+
+**The hologram** is the same with `look = "holo"`: thin light instead of ice, no
+pouch and no ball (`GlacierModules/HudHolo`). Every line above works on it, so a
+mode can change its mind.
+
+```lua
+local d = G.HudDevice({ gui = myScreenGui, look = "holo", colour = Color3.fromRGB(96, 226, 255) })
+if d then
+	d.On(true)
+	d.Plate("up", { icon = "scores", colour = d.ICE, count = "2ND", key = "TAB" })
+	d.Middle({ icon = "bomb", colour = Color3.fromRGB(255, 206, 92), pulse = true })
+	d.Burn(d.BAD, 45)      -- 45 s in the middle, large, lights going out round it
+end
+```
+
+- **`colour`** is what all of it is made in.
+- **Its icons**: `scores`, `person`, `drop`, `classes`, `bomb`, the abilities by
+  their keys (`GlacierModules/Abilities`), `HudImages`' pieces, your own white ones.
+- **`Plate`** takes `strong = true` for one that is to stand out from those that
+  merely have something to use. All four have room for a `count`.
+- **`Middle(what)`** is what the ring has in it, nil for nothing.
+- **`Jolt(0.5)`** breaks it up for a moment.
+- The scale round it turns with the camera: its arrow is north.
+
+Multiplayer's is `Systems/Multiplayer/Pad`.
 
 ## Only for some players
 

@@ -271,6 +271,27 @@ Every match, and every round of Search and Destroy, starts on a clean map
 blood or bullet holes from before, everything broken whole again, doors as
 they were.
 
+### On the screen
+
+The match itself is bottom left (time, score, the flags or the bomb). Bottom
+right is a **hologram** (`Systems/Multiplayer/Pad`, on `Glacier.HudDevice` with
+`look = "holo"`: docs/PACKS.md): your ammo, its magazine as a row of lights, both
+kinds of grenade, the gun's name, and a ring with the d-pad on it.
+
+| | D-pad | Key | |
+|---|---|---|---|
+| up | the scoreboard | Tab | your place in the match; gold when it is first |
+| down | drop the gun | H | dark with a blade in hand |
+| left | your classes | L (`mp_classes`) | opens Create a Class; what you change is there when you next spawn |
+| right | third person | (none) | bright while it is on |
+
+In the middle is your class's ability, or the bomb while you carry it. Once a
+bomb is planted its seconds are there, large and red, for everyone. A hit makes
+all of it flicker, and the scale round it turns with you (its arrow is north).
+A key bound to something else is the one it shows. Its picture is
+`assets/hud/holo.png`; until that has an id (`GlacierModules/HoloImages`) the
+engine's own ammo is there. Tested by `tools/test_hudholo.lua`.
+
 ### How it feels
 
 Zombies' movement, with what Black Ops' multiplayer has on top. While a
