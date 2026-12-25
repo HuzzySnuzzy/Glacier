@@ -2552,14 +2552,14 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     12,
+     16,
      12.6,
      2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
-       2,
+       4,
        6.3,
        -28
       ],
@@ -2598,14 +2598,14 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     12,
+     16,
      12.6,
      2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
-       -2,
+       -4,
        6.3,
        28
       ],
@@ -2644,14 +2644,14 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     12,
+     16,
      2,
      2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
-       2,
+       4,
        19,
        -28
       ],
@@ -2690,14 +2690,14 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     12,
+     16,
      2,
      2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
-       -2,
+       -4,
        19,
        28
       ],
@@ -2736,14 +2736,14 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     5.5,
+     1.5,
      20,
      2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
-       10.75,
+       12.75,
        10,
        -28
       ],
@@ -2782,14 +2782,14 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     5.5,
+     1.5,
      20,
      2
     ],
     "CFrame": {
      "CFrame": {
       "position": [
-       -10.75,
+       -12.75,
        10,
        28
       ],
@@ -10984,98 +10984,6 @@
    "properties": {
     "Anchored": true,
     "Size": [
-     5,
-     4,
-     5
-    ],
-    "CFrame": {
-     "CFrame": {
-      "position": [
-       20,
-       2,
-       -38
-      ],
-      "orientation": [
-       [
-        1,
-        0,
-        0
-       ],
-       [
-        0,
-        1,
-        0
-       ],
-       [
-        0,
-        0,
-        1
-       ]
-      ]
-     }
-    },
-    "Color": [
-     0.502,
-     0.3059,
-     0.2039
-    ],
-    "Material": "Metal",
-    "TopSurface": "Smooth",
-    "BottomSurface": "Smooth"
-   }
-  },
-  {
-   "name": "FlankCrate3_E",
-   "className": "Part",
-   "properties": {
-    "Anchored": true,
-    "Size": [
-     5,
-     4,
-     5
-    ],
-    "CFrame": {
-     "CFrame": {
-      "position": [
-       -20,
-       2,
-       38
-      ],
-      "orientation": [
-       [
-        1,
-        0,
-        0
-       ],
-       [
-        0,
-        1,
-        0
-       ],
-       [
-        0,
-        0,
-        1
-       ]
-      ]
-     }
-    },
-    "Color": [
-     0.502,
-     0.3059,
-     0.2039
-    ],
-    "Material": "Metal",
-    "TopSurface": "Smooth",
-    "BottomSurface": "Smooth"
-   }
-  },
-  {
-   "name": "FlankCrate4_W",
-   "className": "Part",
-   "properties": {
-    "Anchored": true,
-    "Size": [
      6,
      4,
      4
@@ -11117,7 +11025,7 @@
    }
   },
   {
-   "name": "FlankCrate4_E",
+   "name": "FlankCrate3_E",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -11163,7 +11071,7 @@
    }
   },
   {
-   "name": "FlankCrate5_W",
+   "name": "FlankCrate4_W",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -11209,7 +11117,7 @@
    }
   },
   {
-   "name": "FlankCrate5_E",
+   "name": "FlankCrate4_E",
    "className": "Part",
    "properties": {
     "Anchored": true,
@@ -11252,6 +11160,392 @@
     "Material": "Metal",
     "TopSurface": "Smooth",
     "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Plate_W",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     8,
+     0.6,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       19.371,
+       2.285,
+       -37.605
+      ],
+      "orientation": [
+       [
+        0.30782,
+        -0.779378,
+        -0.545726
+       ],
+       [
+        0.0,
+        0.573576,
+        -0.819152
+       ],
+       [
+        0.951445,
+        0.252152,
+        0.176558
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3843,
+     0.4157
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Plate_E",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     8,
+     0.6,
+     6
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -19.371,
+       2.285,
+       37.605
+      ],
+      "orientation": [
+       [
+        -0.30782,
+        0.779378,
+        0.545726
+       ],
+       [
+        0.0,
+        0.573576,
+        -0.819152
+       ],
+       [
+        -0.951445,
+        -0.252152,
+        -0.176558
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3608,
+     0.3843,
+     0.4157
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Plate_Post1_W",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.5,
+     3.047,
+     0.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       21.268,
+       1.524,
+       -34.856
+      ],
+      "orientation": [
+       [
+        0.30782,
+        0,
+        -0.951445
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.951445,
+        0,
+        0.30782
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2588,
+     0.251,
+     0.2431
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Plate_Post1_E",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.5,
+     3.047,
+     0.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -21.268,
+       1.524,
+       34.856
+      ],
+      "orientation": [
+       [
+        -0.30782,
+        0.0,
+        0.951445
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.951445,
+        0.0,
+        -0.30782
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2588,
+     0.251,
+     0.2431
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Plate_Post2_W",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.5,
+     3.047,
+     0.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       19.298,
+       1.524,
+       -40.945
+      ],
+      "orientation": [
+       [
+        0.30782,
+        0,
+        -0.951445
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.951445,
+        0,
+        0.30782
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2588,
+     0.251,
+     0.2431
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Plate_Post2_E",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.5,
+     3.047,
+     0.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -19.298,
+       1.524,
+       40.945
+      ],
+      "orientation": [
+       [
+        -0.30782,
+        0.0,
+        0.951445
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.951445,
+        0.0,
+        -0.30782
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2588,
+     0.251,
+     0.2431
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "NPCClip_Plate_W",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     9,
+     6,
+     5.333
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       19.371,
+       3,
+       -37.605
+      ],
+      "orientation": [
+       [
+        0.30782,
+        0,
+        -0.951445
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0.951445,
+        0,
+        0.30782
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.4706,
+     0.2353
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 1,
+    "CastShadow": false,
+    "CanCollide": false,
+    "CanTouch": false,
+    "Tags": {
+     "Tags": [
+      "NPCClip"
+     ]
+    }
+   }
+  },
+  {
+   "name": "NPCClip_Plate_E",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     9,
+     6,
+     5.333
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -19.371,
+       3,
+       37.605
+      ],
+      "orientation": [
+       [
+        -0.30782,
+        0.0,
+        0.951445
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        -0.951445,
+        0.0,
+        -0.30782
+       ]
+      ]
+     }
+    },
+    "Color": [
+     1.0,
+     0.4706,
+     0.2353
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Transparency": 1,
+    "CastShadow": false,
+    "CanCollide": false,
+    "CanTouch": false,
+    "Tags": {
+     "Tags": [
+      "NPCClip"
+     ]
+    }
    }
   },
   {

@@ -35,7 +35,7 @@ end
 local LEVEL = { Key = "mp_bots_level", Label = "Bot difficulty", Desc = "Mixed: easy, normal and hard at random, with one pro on each side", Choices = { "mixed", "easy", "normal", "hard", "pro" },
 	Default = "mixed", Names = { "Mixed", "Easy", "Normal", "Hard", "Pro" } }
 local FRIENDLY = { Key = "mp_friendlyfire", Label = "Friendly fire", Desc = "Your own side can be hurt too", Choices = { false, true }, Default = false }
--- (Always off in official matches: Core.)
+-- (Official matches have the bounces and not the downhill hops: Core.)
 local TRICKS = { Key = "mv_tricks", Label = "Movement tricks", Desc = "Bounce off steep faces, gain speed hopping downhill", Choices = { true, false }, Default = true }
 
 -- Somewhere to come in: a side's own spawns, or anyone's.

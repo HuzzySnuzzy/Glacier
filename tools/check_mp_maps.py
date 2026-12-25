@@ -14,6 +14,7 @@ WHAT IT CHECKS
     sites are nearer those who defend them
   - nobody sees the other side from where they start
   - no player gets out, by any jump
+  - there is something to bounce off (mv_bounce), the same on both halves
 """
 import collections
 import glob
@@ -160,6 +161,12 @@ def check(parts, name):
         for b in ends["spawn_T"]:
             if sees(world, eye(a), eye(b)):
                 bad.append("the sides see each other from %s to %s" % (a[0], b[0]))
+    lean = [p for p in parts if p.solid and p.cls == "Part" and 0.34 <= p.ori[1][1] <= 0.75]
+    if len(lean) < 2:
+        bad.append("nothing to bounce off: a sheet leant 41 to 70 degrees on each half (build_mp_maps: lean)")
+    for p in lean:
+        if not any(math.dist((-p.pos[0], p.pos[1], -p.pos[2]), q.pos) < 0.1 for q in lean):
+            bad.append("%s has no double across the map" % p.name)
     walls = [p for p in parts if p.name.startswith("Bound_")]
     x1 = max(p.pos[0] for p in walls)
     z1 = max(p.pos[2] for p in walls)

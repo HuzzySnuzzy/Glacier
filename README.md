@@ -372,7 +372,7 @@ tricks below.
 
 Two that take timing, both on (`mv_tricks`) in the engine, in Zombies and in
 custom games, where they are a rule of the game (**Movement tricks**).
-Official Multiplayer matches have them off.
+Official Multiplayer matches have the bounces, and no downhill hops.
 
 - **Downhill hops.** Jump as you land running down a slope and part of the
   fall becomes speed: steeper gives more, and each hop adds to the last.
@@ -401,6 +401,14 @@ pace you had over the ground, in every mode.
 | `mv_bounceMinFall` | 28 | studs/s down, at least (from about 5.5 studs up) |
 | `mv_bounceScale` | 1 | times the speed you come off with |
 | `mv_trickMaxSpeed` | 60 | the fastest over the ground either makes you; 0 no limit |
+
+**In Multiplayer** each map has a place for one, and the same across the map:
+
+- **Icebreaker:** sprint off the shed's roof onto the slab of ice off the bow
+  (or the stern), and land on the containers over the lane.
+- **Foundry:** sprint along the hall's catwalk and out of the upper window,
+  slantwise, onto the steel plate leaning outside, and land on the wagon's
+  roof.
 
 **To try them:** Dev_Baseplate has a course west of the spawns
 (`TrickCourse`). Lane 1 is a tower, a steel plate and a ledge higher than the

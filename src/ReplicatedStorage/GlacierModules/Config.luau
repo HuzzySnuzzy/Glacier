@@ -294,8 +294,8 @@ Define("mv_debugStops", false, FCVAR.CLIENT)
 --=====================================================================
 
 -- TRICKS THAT TAKE TIMING (Player/Physics; README, Movement tricks). mv_tricks
--- is both of them on or off: off in official Multiplayer matches, a rule in
--- custom games.
+-- is both of them on or off, a rule in custom games. Official Multiplayer
+-- matches have bounces, and no downhill hops.
 Define("mv_tricks", true, FCVAR.REPLICATED + FCVAR.CHEAT)
 -- DOWNHILL HOPS: jump as you land running down a slope, and this share of
 -- what the fall gives along it is yours. 0: none. Within mv_hopWindow seconds

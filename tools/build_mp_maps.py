@@ -21,7 +21,8 @@ MP_FOUNDRY      a steelworks. A furnace hall in the middle with a catwalk
                 along each side, offices over two floors on one flank and a
                 rail yard with a loading dock on the other. The hall is hot.
 
-Every piece is a plain box or a ramp's wedge, to swap for your own models.
+Every piece is a plain box or a ramp's wedge, to swap for your own models. Each
+has a sheet to bounce off on either half (`lean`): keep its angle if you do.
 """
 import json
 import math
@@ -105,6 +106,31 @@ class Map:
             h, off = rise * k / steps - 0.1, long * ((k + 0.5) / steps - 0.5)
             put("%s_Fill%d" % (name, k), ((x0 + x1) / 2 + dx * off, y0 + h / 2, (z0 + z1) / 2 + dz * off),
                 (long / steps, h, wide - 0.2) if dx else (wide - 0.2, h, long / steps), color, material, CastShadow=False)
+
+    def lean(self, name, x, z, climbs, wide, long, deg, color, material, thick=0.6, posts=None):
+        """SOMETHING TO BOUNCE OFF (mv_bounce; README, Movement tricks): a
+        sheet stood on its edge at (x, z) and leant back `deg` up, climbing
+        towards `climbs` (x, z). Come down on it fast at a strafe angle and it
+        throws you on that way. Too steep to walk up; bots go round it.
+        `posts`: the colour of the two props behind it."""
+        assert 45 <= deg <= 65, "a bounce wants 41 to 70 degrees"
+        n = math.hypot(*climbs)
+        dx, dz = climbs[0] / n, climbs[1] / n
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        up, back = (-dx * s, c, -dz * s), (-dx * c, -s, -dz * c)
+        right = (up[1] * back[2] - up[2] * back[1], up[2] * back[0] - up[0] * back[2], up[0] * back[1] - up[1] * back[0])
+        ori = [[round(v, 6) + 0.0 for v in row] for row in zip(right, up, back)]
+        at = [(x, 0, z)[i] - back[i] * long / 2 - up[i] * thick / 2 for i in range(3)]
+        self.both(name, at, (wide, thick, long), color, material, ori=ori)
+        flat = yaw_to(-dx, -dz)
+        far = c * long + s * thick
+        if posts:
+            for k, side in enumerate((-1, 1), 1):
+                h, off = s * long * 0.62, c * long * 0.62 + s * thick + 0.3
+                self.both("%s_Post%d" % (name, k), (x + dx * off + side * dz * (wide / 2 - 0.8), h / 2, z + dz * off - side * dx * (wide / 2 - 0.8)),
+                          (0.5, h, 0.5), posts, "Metal", ori=flat)
+        self.both("NPCClip_" + name, (x + dx * far / 2, 3, z + dz * far / 2), (wide + 1, 6, far + 1.4), rgb(255, 120, 60), "SmoothPlastic",
+                  tags=["NPCClip"], ori=flat, **INVISIBLE)
 
     def wall(self, name, axis, at, a0, a1, y0, y1, gaps, color, material, thick=1.0, twice=True):
         """A wall along x (at z = at) or along z (at x = at), from a0 to a1,
@@ -282,6 +308,9 @@ def icebreaker():
 
     # ---- off her bow and her stern
     crates(m, "BowCrate", [(-8, -62, 7, 5, 5), (10, -46, 5, 4, 5), (4, -70, 9, 4, 4), (-9, -42, 5, 3.6, 5)], WOOD)
+    # A slab of ice off the bow: run off the shed's roof onto it, and it throws
+    # you over the lane to the tops of the containers.
+    m.lean("IceSlab", -2, -50, (1, 0), 9, 6, 53, ICE, "Glacier", thick=1.4)
     m.lamp("BowLamp", 0, 19, -73, LAMP, 1.6, 50)
     m.lamp("BaseLamp", -109, 16, 0, LAMP, 1.6, 50)
 
@@ -337,7 +366,7 @@ def foundry():
 
     # ---- the furnace hall
     m.wall("HallWest", "z", -34, -28, 28, 0, 20, [(15, 11, 0, 9), (-14, 10, 13, 18)], STEEL, "CorrodedMetal", 2)
-    m.wall("HallNorth", "x", -28, -33, 33, 0, 20, [(-15, 9, 0, 9), (18, 9, 0, 9), (2, 12, 12.6, 18)], STEEL, "CorrodedMetal", 2)
+    m.wall("HallNorth", "x", -28, -33, 33, 0, 20, [(-15, 9, 0, 9), (18, 9, 0, 9), (4, 16, 12.6, 18)], STEEL, "CorrodedMetal", 2)
     m.part("HallFloor", (0, 0.1, 0), (66, 0.2, 54), DARK, "Concrete")
     m.box("Beam", -34, 34, 20, 21.5, -10, -8, DARK, "Metal")
     m.part("Furnace", (0, 8, 0), (15, 16, 15), DARK, "CorrodedMetal")
@@ -389,7 +418,10 @@ def foundry():
     # ---- the middle of each flank
     m.both("FlatWagon", (0, 1.8, -46), (24, 3.6, 8), RUST, "Metal")
     m.both("Pipes", (-6, 5, -46), (9, 3, 5), STEEL, "Metal")
-    crates(m, "FlankCrate", [(-18, -58, 6, 5, 5), (14, -64, 8, 5, 5), (20, -38, 5, 4, 5), (-20, -36, 6, 4, 4), (0, -72, 10, 4, 4)], RUST, "Metal")
+    crates(m, "FlankCrate", [(-18, -58, 6, 5, 5), (14, -64, 8, 5, 5), (-20, -36, 6, 4, 4), (0, -72, 10, 4, 4)], RUST, "Metal")
+    # A steel plate left leaning: out of the hall's upper window onto it, and
+    # it throws you up on the wagon's roof.
+    m.lean("Plate", 17.5, -37, (34, -11), 8, 6, 55, STEEL, "DiamondPlate", posts=DARK)
     m.lamp("FlankLamp", 0, 20, -77, WARM, 1.6, 54)
     m.lamp("BaseLamp", -99, 17, 0, WARM, 1.6, 50)
 
